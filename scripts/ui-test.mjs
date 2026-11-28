@@ -9,6 +9,8 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DRAG_FULL_PX, WHEEL_SLACK } from '../src/ui/wheel.js';
+import { INTRO_LINES } from '../src/systems/tutorial.js';
+import { HELD_LINE, TRACK_HELD_LINE, PARKED_LINE, WRONG_WAY_LINE } from '../src/systems/events.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -1371,12 +1373,21 @@ try {
     await hudCar({ pending: 2450, combo: 3, flow: 0.6, flowTier: 3 });
     fl = await flowNow();
     check(`Flow meter ${w}x${h}: the pill is dropped, the bar runs along the bottom of the score pill`, !fl.shown && /^60% 3px/.test(fl.scoreSize), JSON.stringify(fl));
-    for (const line of ['Trap 980 ft \u00b7 gold 91 mph', 'Passes 12/12 \u00b7 0:45', 'Ramp 310 ft \u00b7 gold 106 ft', '1:12 \u00b7 gold 0:41', 'Lose them 1:29 \u00b7 gold 0:37', 'Smashed 11/12 \u00b7 0:40', 'Trap 980 ft \u00b7 silver 77 mph', 'Trap 0.2 mi \u00b7 bronze 58 mph', '1:12 \u00b7 silver 0:51', 'Lose them 1:29 \u00b7 silver 0:44', 'Lose them 1:29 \u00b7 bronze 0:57']) {
+    for (const line of ['Trap 980 ft \u00b7 gold 91 mph', 'Passes 12/12 \u00b7 0:45', 'Ramp 310 ft \u00b7 gold 106 ft', '1:12 \u00b7 gold 0:41', 'Lose them 1:29 \u00b7 gold 0:37', 'Smashed 11/12 \u00b7 0:40', 'Trap 980 ft \u00b7 silver 77 mph', 'Trap 0.2 mi \u00b7 bronze 58 mph', '1:12 \u00b7 silver 0:51', 'Lose them 1:29 \u00b7 silver 0:44', 'Lose them 1:29 \u00b7 bronze 0:57',
+      // 0.14.1: the counting lines name their medal; after a missed medal the strip says what fell short
+      'Passes 12/12 silver \u00b7 0:45', 'Smashed 11/12 silver \u00b7 0:40', '12 mph short of silver', '12 ft short of bronze', 'Land flat for 106 ft',
+      '0.4 mi to the drop', '3 stars still on you', 'Trap line 980 ft on', 'Ramp 310 ft on', '0:12 over bronze', '11 of 12 for gold']) {
       await page.evaluate((t) => rw.hud.setEvent(t), line);
       const q = await promptNow();
       check(`event line ${w}x${h}: "${line}" fits 190 px, in the prompt strip's own rect (190 by 20, 8 px above the bottom)`, q.sw <= q.cw && Math.abs(q.w - 190) < 1 && Math.abs(q.h - 20) < 1 && Math.abs(q.b - (h - 8)) < 1, JSON.stringify(q));
     }
     await page.evaluate(() => rw.hud.setEvent(null));
+    // every intro line and the gate lines are whole in the top stack (0.14.1: at 700x278 the longer ones were cut off)
+    for (const line of [...Object.values(INTRO_LINES), HELD_LINE, TRACK_HELD_LINE, PARKED_LINE, WRONG_WAY_LINE, 'Pass 2 slow cars for bronze', 'Lose them: 1:03 for bronze', 'Trap: 58 mph for bronze', 'Bronze! 3 more for silver', 'Silver! 84 mph  New best!']) {
+      const q = await page.evaluate((t) => { rw.hud.stack.reset(); rw.hud.toast(t, 5, 'objective'); const e = document.querySelector('.rw-m1'); return { sw: e.scrollWidth, cw: e.clientWidth, text: e.textContent }; }, line);
+      check(`top stack ${w}x${h}: "${line}" is whole`, q.text === line && q.sw <= q.cw, JSON.stringify(q));
+    }
+    await page.evaluate(() => rw.hud.stack.reset());
   }
   await page.setViewportSize({ width: 915, height: 412 });
   await page.waitForTimeout(150);

@@ -101,6 +101,11 @@ const POP_SMALL = [{ transform: 'scale(1.16)' }, { transform: 'none' }], POP_SMA
 const POP_BIG = [{ transform: 'scale(1.45)' }, { transform: 'none' }], POP_BIG_T = { duration: 400, easing: 'ease-out' };
 const FLASH_KEYS = [{ opacity: 0.85 }, { opacity: 0 }], FLASH_T = { duration: 340, easing: 'ease-out' }, FLASH_LONG_T = { duration: 520, easing: 'ease-out' };
 const FLASH_COLORS = { tier: '', bank: '#8bd66f', crash: '#ff4a3a', medal: '#ffd34d' };
+// A pass or smash that counts for the running event: the event line pops and flashes green (0.14.1 review:
+// the count must be seen at once). Under reduced motion only the color flashes.
+const EVENT_POP = [{ transform: 'scale(1.22)', backgroundColor: 'rgba(38, 122, 58, 0.95)' }, { transform: 'none' }];
+const EVENT_FLASH = [{ backgroundColor: 'rgba(38, 122, 58, 0.95)' }, {}];
+const EVENT_POP_T = { duration: 450, easing: 'ease-out' };
 function injectNavStyles() {
   if (!document.getElementById('rw-flow-styles')) {
     const st = document.createElement('style');
@@ -580,6 +585,10 @@ export function createHud(root) {
     flashEl.style.setProperty('--flashc', FLASH_COLORS[kind] || TIER_COLORS[Math.max(1, Math.min(5, tier | 0))]);
     flashEl.animate(FLASH_KEYS, kind === 'bank' || kind === 'medal' ? FLASH_LONG_T : FLASH_T);
   }
+  function eventPop() {
+    if (!promptEl.animate || !last.event) return;
+    promptEl.animate(calm && calm.matches ? EVENT_FLASH : EVENT_POP, EVENT_POP_T);
+  }
   function setPrompt(text) {
     const v = text || null;
     if (v === last.prompt) return;
@@ -640,5 +649,5 @@ export function createHud(root) {
     hud.remove();
   }
 
-  return { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') };
+  return { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, eventPop, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') };
 }

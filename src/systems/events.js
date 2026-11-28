@@ -7,16 +7,44 @@
 import * as THREE from 'three';
 import { placeEvents, eventRamps, regionSlug } from '../world/eventspots.js';
 import {
-  createEventRun, statusKey, statusLine, startLine, resultLine, eventPoints, TEMPLATE_INFO, GATE_MIN_SPEED, WRECK_POINTS, cap, heatCeiling,
+  createEventRun, statusKey, statusLine, eventPoints, TEMPLATE_INFO, GATE_MIN_SPEED, WRECK_POINTS, cap, heatCeiling,
+  valueText, clock,
 } from '../core/streetevents.js';
+import { formatDistance } from '../core/units.js';
 import { loopOf, recordEvent, recordTry, noteBest } from '../core/records.js';
 import { resetHeat } from './police.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 
 export const RETRY_S = 9; // seconds the RETRY button stays after an event
+// After a run that missed a medal (or the next one) RETRY stays longer: the player reads what fell
+// short, and one tap still puts them back before the gate (0.14.1 review: failure was not useful).
+export const RETRY_MISS_S = 20;
+// While the GPS leads to a gate the player chose (Records Route, Daily Go, RETRY), another gate
+// on the way does not start (0.14.1 review: 6 of 36 approaches started the wrong event). Driving
+// through that same gate again within HELD_AGAIN_S starts it: the player meant it.
+export const HELD_AGAIN_S = 40;
+export const TRACK_HELD_LINE = 'Not on route: again to start.';
+// The intro's first run teaches passing moving cars ("Pass the slow cars"): there only near
+// misses, head-on misses and clean passes count, not close shaves of parked cars (0.14.1 review:
+// the bronze came from parked cars while the player saw no pass on a moving one).
+export const PARKED_LINE = 'Parked cars do not count.';
+export const WRONG_WAY_LINE = 'Wrong way: turn around.';
+// Every line this system puts in the top stack fits it at 700x278 (232 px: about 30 characters).
+export function eventStartLine(ev, intro = false) {
+  const t = ev.targets, v = (m) => valueText(ev.tpl, t[m]);
+  switch (ev.tpl) {
+    case 'trap': return 'Trap: ' + v('bronze') + ' for bronze';
+    case 'miss': return intro ? 'Pass ' + t.bronze + ' slow cars for bronze' : 'Pass cars: ' + t.bronze + ' for bronze';
+    case 'jump': return 'Ramp: ' + v('bronze') + ' for bronze';
+    case 'dash': return 'Drop: ' + v('bronze') + ' for bronze';
+    case 'heat': return 'Lose them: ' + v('bronze') + ' for bronze';
+    default: return 'Smash: ' + t.bronze + ' for bronze';
+  }
+}
 export const GATE_H = 5; // m, the posts
 export const HELD_LINE = 'Not now: follow the GPS first.'; // a gate driven through while the intro leads elsewhere
 export const TRACK_NEAR = 32; // m: this close to a tracked gate the GPS lets go (it would call the gate "arrived")
+export const LINE_UP_M = 130; // m: on the gate's street, facing its way, within this of it the GPS lets go as well
 const CURTAIN_OPACITY = 0.2;
 // A jump's run-up and landing are kept clear of driven traffic in the lane (0.13.4 play test:
 // on a one-lane street between parked rows, Ocean Dr, a car pulling in at the light ahead left
@@ -47,6 +75,8 @@ export function createStreetEvents(game, opts = {}) {
   }
   const run = createEventRun();
   const loop = () => loopOf(game.progress);
+  // The intro's own first run (the first gate while the intro is not done): it counts passes on moving cars only.
+  const introRun = (ev) => !!ev.intro && !loop().intro.done;
   const toast = (text, s, kind) => { if (game.hud && game.hud.toast) game.hud.toast(text, s, kind); };
 
   let last = null; // the event last run (for RETRY)
@@ -59,14 +89,18 @@ export function createStreetEvents(game, opts = {}) {
   let jumpSeen = 0, escaped = false, busted = false;
   let lineKey = -2, shownLine = null;
   let px = NaN, pz = NaN;
-  let nearGate = false;
+  let nearGate = false, linedUp = false;
   let wrongT = 0;
   let clearT = 0;
   // The intro's gate (or garage): while set, every other gate stays shut (holdOthers).
   let only = null;
+  let heldEv = null, heldT = 0; // a gate refused while the GPS led elsewhere, and how long ago
+  let shaves = 0; // close shaves of parked cars so far (the intro's first run does not count them)
+  let shaves0 = 0, parkedSaid = false;
   let chosen = null; // a gate the player was put before (RETRY, Daily Go): it starts even while held
   const F = { x: 0, z: 0, px: 0, pz: 0, speed: 0, inCar: false, wrecked: false, passes: 0, smashes: 0, jump: 0, escaped: false, busted: false, stars: 0 };
-  const OBJ = { x: 0, z: 0, label: '', heading: NaN }; // heading: the way the GPS arrives (a gate: from behind)
+  // heading: the way the GPS arrives (a gate: from behind); direct: the arrow points at it, no route (systems/objective.js)
+  const OBJ = { x: 0, z: 0, label: '', heading: NaN, direct: false };
 
   const smashCount = () => {
     const f = game.flow;
@@ -85,7 +119,10 @@ export function createStreetEvents(game, opts = {}) {
     retryT = 0;
     if (tracked === ev) { tracked = null; trackLabel = ''; }
     passes0 = game.flow ? game.flow.passes : 0;
+    shaves0 = shaves;
+    parkedSaid = false;
     smash0 = smashCount();
+    heldEv = null;
     jumpSeen = 0;
     escaped = busted = false;
     lineKey = -2;
@@ -104,7 +141,7 @@ export function createStreetEvents(game, opts = {}) {
       }
     }
     run.daily = game.daily ? game.daily.slotFor(ev, v) : -1;
-    toast(startLine(ev), 4, 'objective');
+    toast(eventStartLine(ev, introRun(ev)), 4, 'objective');
     if (bus) {
       bus.emit('checkpoint', 'event');
       bus.emit('streetEventStart', ev);
@@ -143,6 +180,7 @@ export function createStreetEvents(game, opts = {}) {
     const r = RESULT;
     r.id = ev.id; r.tpl = ev.tpl; r.result = result; r.medal = run.medal; r.value = run.value; r.why = run.why;
     r.points = 0; r.newBest = false; r.newMedal = false; r.daily = -1;
+    r.next = ''; r.short = NaN; r.shortText = '';
     if (result === 'done') {
       const rec = recordEvent(L, ev, run.value, run.medal);
       r.newBest = rec.newBest;
@@ -153,14 +191,15 @@ export function createStreetEvents(game, opts = {}) {
       if (r.points > 0 && game.score && game.score.bankFlow) game.score.bankFlow(r.points, true);
       if (run.medal) r.daily = run.daily;
     } else recordTry(L, ev);
+    shortOf(ev, result, r);
     lastResult = r;
-    retryT = RETRY_S;
+    retryT = run.medal === 'gold' ? RETRY_S : RETRY_MISS_S;
     if (game.flow) {
       game.flow.setEvent(false);
       // Finishing an event banks the run (with the tier bonus).
       if (result === 'done') game.flow.bank('event');
     }
-    toast(resultLine(run) + (r.newBest && run.medal ? '  New best!' : ''), 4.5, 'objective');
+    toast(resultText(run) + (r.newBest && run.medal ? '  New best!' : ''), 4.5, 'objective');
     if (game.hud && game.hud.flowPop && run.medal) game.hud.flowPop('medal', 1);
     const calm = !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
     if (run.medal && !calm) {
@@ -177,7 +216,77 @@ export function createStreetEvents(game, opts = {}) {
     markTarget(null);
     if (game.hud && game.hud.setEvent) game.hud.setEvent(null);
     shownLine = null;
+    retryShown = false;
   }
+
+  // What fell short of the next medal, into r: r.next (the medal), r.short (in the value's own
+  // unit: mph, ft, passes, smashes, seconds; meters or stars on a fail), r.shortText ("7 mph short
+  // of bronze"). On a fail without a value: how far the run was from its end ("0.1 mi to the drop").
+  function shortOf(ev, result, r) {
+    const t = ev.targets, more = TEMPLATE_INFO[ev.tpl].more;
+    const m = run.medal === 'gold' ? '' : run.medal === 'silver' ? 'gold' : run.medal === 'bronze' ? 'silver' : 'bronze';
+    r.next = m;
+    if (!m) return;
+    const p = game.player;
+    if (result === 'done' && Number.isFinite(run.value)) {
+      const gap = more ? t[m] - run.value : run.value - t[m];
+      r.short = gap;
+      const n = Math.max(1, Math.ceil(gap));
+      if (ev.tpl === 'trap') r.shortText = n + ' mph short of ' + m;
+      else if (ev.tpl === 'jump') r.shortText = n + ' ft short of ' + m;
+      else if (ev.tpl === 'dash' || ev.tpl === 'heat') r.shortText = clock(n) + ' over ' + m;
+      else r.shortText = n + ' short of ' + m;
+      return;
+    }
+    // A fail: the count so far still says what was missing; else where the run stood.
+    if (ev.tpl === 'miss' || ev.tpl === 'wreck') {
+      r.short = Math.max(1, t[m] - run.count);
+      r.shortText = run.count + ' of ' + t[m] + ' for ' + m;
+    } else if (ev.tpl === 'trap' || ev.tpl === 'jump' || ev.tpl === 'dash') {
+      const d = Math.hypot(ev.tx - p.x, ev.tz - p.z);
+      r.short = d;
+      const far = formatDistance(Math.max(3, Math.round(d / 3) * 3));
+      if (ev.tpl === 'trap') r.shortText = 'trap line ' + far + ' on';
+      else if (ev.tpl === 'dash') r.shortText = far + ' to the drop';
+      else if (run.why === 'Bad landing') { r.short = NaN; r.shortText = 'land flat for ' + valueText(ev.tpl, t[m]); }
+      else r.shortText = 'ramp ' + far + ' on';
+    } else if (ev.tpl === 'heat') {
+      const stars = game.police && game.police.heat ? game.police.heat.level : 0;
+      r.short = stars;
+      r.shortText = stars > 0 ? (stars === 1 ? '1 star' : stars + ' stars') + ' still on you' : 'stay out of sight';
+    }
+  }
+  // The result line, short enough for the narrowest top stack ("Silver! 84 mph", "Out of time:
+  // no medal", "No medal: 55 mph"); what fell short of the next medal is in the prompt strip
+  // while RETRY is on offer ("7 mph short of gold").
+  function resultText(st) {
+    if (st.medal) return cap(st.medal) + '! ' + valueText(st.ev.tpl, st.value);
+    if (st.result === 'fail') return st.why + ': no medal';
+    return 'No medal: ' + valueText(st.ev.tpl, st.value);
+  }
+  // The running line of a counting event names the medal its target is for ("Passes 1/2 bronze · 0:31").
+  function countLine(st) {
+    const ev = st.ev, t = ev.targets, n = st.count;
+    const m = n < t.bronze ? 'bronze' : n < t.silver ? 'silver' : 'gold';
+    return (ev.tpl === 'miss' ? 'Passes ' : 'Smashed ') + n + '/' + t[m] + ' ' + m + ' \u00b7 ' + clock(Math.max(0, Math.ceil(ev.limit - st.t)));
+  }
+  // A counted pass or smash: the event line pops, and on reaching a medal (or on the first pass
+  // of the intro's run) one line says so: the player sees at once what counted.
+  function counted(ev, before, now) {
+    if (game.hud && game.hud.eventPop) game.hud.eventPop();
+    const t = ev.targets;
+    let reached = '';
+    if (before < t.bronze && now >= t.bronze) reached = 'bronze';
+    if (before < t.silver && now >= t.silver) reached = 'silver';
+    if (before < t.gold && now >= t.gold) reached = 'gold';
+    if (reached) {
+      const nx = reached === 'bronze' ? 'silver' : reached === 'silver' ? 'gold' : '';
+      toast(cap(reached) + '!' + (nx ? ' ' + (t[nx] - now) + ' more for ' + nx : ''), 2.5, 'objective');
+    } else if (introRun(ev) && before === 0) {
+      toast('1 pass! ' + (t.bronze - now) + ' more for bronze', 2.5, 'objective');
+    }
+  }
+  let retryShown = false; // the prompt strip shows what fell short while RETRY is on offer
 
   // Put the player's car `back` m before the gate, facing it, standing
   // still. With `specId`, in a fresh car of that class (the daily twist).
@@ -235,6 +344,7 @@ export function createStreetEvents(game, opts = {}) {
     retryT = 0;
     tracked = ev;
     chosen = ev;
+    heldEv = null;
     trackLabel = '';
     if (bus) bus.emit('ui', 'event');
     return true;
@@ -253,6 +363,8 @@ export function createStreetEvents(game, opts = {}) {
       jumpSeen = e.ok ? e.dist : -1;
     });
     bus.on('policeEscaped', () => { escaped = true; });
+    // Close shaves of parked cars: the flow counts them as passes, the intro's first run does not.
+    bus.on('scored', (amount, reason) => { if (amount > 0 && reason === 'Close shave') shaves++; });
     bus.on('busted', () => { busted = true; });
     bus.on('progressReset', () => { if (run.on) { run.abort('Reset'); markTarget(null); } last = null; lastResult = null; retryT = 0; tracked = null; only = null; });
   }
@@ -346,7 +458,10 @@ export function createStreetEvents(game, opts = {}) {
     // Lead the player to a gate (GPS turn by turn through game.missions.objective).
     // `ev`: an event, or any { x, z, name } (the intro's garage). `label`:
     // the line the objective shows instead of the event's name (the intro's line).
-    track(ev, label = '') { tracked = ev || null; trackLabel = label || ''; },
+    track(ev, label = '') {
+      if ((ev || null) !== tracked) { nearGate = false; linedUp = false; heldEv = null; }
+      tracked = ev || null; trackLabel = label || '';
+    },
     // The intro leads to one gate (or a garage) at a time: meanwhile a gate already played does
     // not start again when driven through (0.13.4 play test: the GPS line to the purple gate ran
     // back through the red gate just escaped, and the ramp beat became three police chases).
@@ -394,7 +509,7 @@ export function createStreetEvents(game, opts = {}) {
     get objective() {
       if (run.on) {
         if (run.ev.tpl !== 'dash') return null;
-        OBJ.x = run.ev.tx; OBJ.z = run.ev.tz; OBJ.label = 'Drop on ' + run.ev.to; OBJ.heading = NaN;
+        OBJ.x = run.ev.tx; OBJ.z = run.ev.tz; OBJ.label = 'Drop on ' + run.ev.to; OBJ.heading = NaN; OBJ.direct = false;
         return OBJ;
       }
       if (tracked) {
@@ -405,9 +520,27 @@ export function createStreetEvents(game, opts = {}) {
         const ax = a ? tracked.x - tracked.dx * a - tracked.dz * (tracked.side || 0) : tracked.x;
         const az = a ? tracked.z - tracked.dz * a + tracked.dx * (tracked.side || 0) : tracked.z;
         const d = Math.hypot(ax - p.x, az - p.z);
-        if (d < TRACK_NEAR) nearGate = true; else if (d > TRACK_NEAR + 14) nearGate = false;
+        // On the gate's own street, before it and facing its way, the gate is straight ahead: the GPS
+        // lets go there too (0.14.1 approach grid: a car weaving round parked cars near the junction
+        // behind the gate snapped to the cross street, the route flipped to a 2.8 km loop and back,
+        // and the car circled 40 to 70 m short of the gate).
+        if (a) {
+          const ox = p.x - tracked.x, oz = p.z - tracked.z;
+          const al = ox * tracked.dx + oz * tracked.dz, lat = Math.abs(-ox * tracked.dz + oz * tracked.dx);
+          const v = p.vehicle;
+          const c = Math.cos((v ? v.heading : p.heading || 0) - tracked.heading);
+          if (!linedUp) linedUp = al > -LINE_UP_M && al < -2 && lat < tracked.w + 3 && c > 0.7;
+          else linedUp = al > -LINE_UP_M - 20 && al < 0 && lat < tracked.w + 6 && c > 0.3;
+        } else linedUp = false;
+        if (d < TRACK_NEAR || linedUp) nearGate = true; else if (d > TRACK_NEAR + 14) nearGate = false;
+        OBJ.label = trackLabel || cap(tracked.name);
+        if (nearGate && a) {
+          // the arrow (and its distance) on the gate itself: no route, so no "arrived" before it is crossed
+          OBJ.x = tracked.x; OBJ.z = tracked.z; OBJ.heading = NaN; OBJ.direct = true;
+          return OBJ;
+        }
         if (nearGate) return null;
-        OBJ.x = ax; OBJ.z = az; OBJ.label = trackLabel || cap(tracked.name);
+        OBJ.x = ax; OBJ.z = az; OBJ.direct = false;
         // The route arrives the gate's way, so it never leads through the gate backward to its approach point.
         OBJ.heading = a ? tracked.heading : NaN;
         return OBJ;
@@ -419,6 +552,7 @@ export function createStreetEvents(game, opts = {}) {
       const v = p.vehicle;
       if (retryT > 0) retryT -= dt;
       if (wrongT > 0) wrongT -= dt;
+      if (heldEv) { heldT += dt; if (heldT >= HELD_AGAIN_S) heldEv = null; }
       if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : 4;
       const inCar = !!v && v.kind === 'car';
       if (run.on) {
@@ -429,12 +563,22 @@ export function createStreetEvents(game, opts = {}) {
         const f = game.flow;
         const pn = f ? f.passes : 0, sn = smashCount();
         F.passes = pn - passes0; passes0 = pn;
+        if (shaves !== shaves0) {
+          if (introRun(run.ev)) {
+            // parked cars are not what the first run teaches: they pay flow, not the count
+            F.passes = Math.max(0, F.passes - (shaves - shaves0));
+            if (!parkedSaid && run.count < run.ev.targets.bronze) { parkedSaid = true; toast(PARKED_LINE, 3, 'objective'); }
+          }
+          shaves0 = shaves;
+        }
+        const count0 = run.count;
         F.smashes = sn - smash0; smash0 = sn;
         F.jump = jumpSeen; jumpSeen = 0;
         F.escaped = escaped; F.busted = busted;
         escaped = busted = false;
         F.stars = game.police ? game.police.heat.level : 0;
         const res = run.step(dt, F);
+        if ((run.ev.tpl === 'miss' || run.ev.tpl === 'wreck') && run.count > count0) counted(run.ev, count0, run.count);
         if (res) finish(res);
         else if (run.ev.tpl === 'jump' && (clearT -= dt) <= 0) { clearT = JUMP_CLEAR_EVERY; clearRunUp(run.ev, JUMP_CLEAR_NEAR); }
         else if (run.ev.tpl === 'miss' && (clearT -= dt) <= 0) { clearT = MISS_STAGE_EVERY; stagePass(v); }
@@ -454,13 +598,20 @@ export function createStreetEvents(game, opts = {}) {
                 if (wrongT <= 0) { wrongT = 6; toast(HELD_LINE, 3, 'info'); }
                 break;
               }
+              // A gate the player chose is on the GPS (not the intro's own lead): another one on the
+              // way stays shut, unless it is driven through a second time.
+              if (tracked && tracked !== only && tracked.tpl && ev !== tracked && ev !== chosen && !(heldEv === ev && heldT < HELD_AGAIN_S)) {
+                heldEv = ev; heldT = 0;
+                toast(TRACK_HELD_LINE, 3, 'info');
+                break;
+              }
               begin(ev);
               break;
             }
             // Through it the wrong way: say so, once in a while.
             if (a0 > 0 && a1 <= 0 && a0 - a1 < 6 && across && wrongT <= 0) {
               wrongT = 6;
-              toast('Wrong way: turn around, then drive through.', 3, 'info');
+              toast(WRONG_WAY_LINE, 3, 'info');
             }
           }
         }
@@ -473,14 +624,18 @@ export function createStreetEvents(game, opts = {}) {
       const hud = game.hud;
       if (!hud || !hud.setEvent) return;
       if (!run.on) {
-        if (shownLine !== null) { shownLine = null; hud.setEvent(null); }
+        // After a missed medal the strip says what fell short while RETRY is on offer.
+        const showRetry = retryT > 0 && !!last && !!lastResult && !!lastResult.shortText;
+        if (showRetry && !retryShown) { retryShown = true; shownLine = cap(lastResult.shortText); hud.setEvent(shownLine); }
+        else if (!showRetry && (retryShown || shownLine !== null)) { retryShown = false; shownLine = null; hud.setEvent(null); }
         return;
       }
+      retryShown = false;
       const d = targetDist(run.ev, game.player);
       const k = statusKey(run, d);
       if (k !== lineKey) {
         lineKey = k;
-        shownLine = statusLine(run, d);
+        shownLine = run.ev.tpl === 'miss' || run.ev.tpl === 'wreck' ? countLine(run) : statusLine(run, d);
         hud.setEvent(shownLine);
       }
     },

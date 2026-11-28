@@ -106,7 +106,9 @@ export function navPill(tr, out, walk = false) {
 export function createObjective(game) {
   let shownAngle = 1e9, shownDist = -1, shownOn = null, shownText = '';
   let distText = '';
-  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN }; // h: the heading to arrive in (a street event gate), NaN any
+  // h: the heading to arrive in (a street event gate), NaN any; direct: the arrow points straight at it, no route
+  // (a gate straight ahead on the player's street: a route there could only call it "arrived" early)
+  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN, direct: false };
   const city = game.city;
   const canRoute = !!(city && Array.isArray(city.nodes) && city.nodes.length > 1 && Array.isArray(city.edges) && city.edges.length);
   const router = canRoute ? createRouter(city) : null;
@@ -136,6 +138,7 @@ export function createObjective(game) {
   function pickGoal() {
     goal.on = false;
     goal.h = NaN;
+    goal.direct = false;
     const act = game.activities && game.activities.active;
     if (act && act.course && act.course.checkpoints) {
       const cp = act.course.checkpoints[act.index];
@@ -149,13 +152,15 @@ export function createObjective(game) {
       }
     }
     const m = game.missions && game.missions.objective;
-    if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) {
+    // A gate straight ahead (direct, no route) yields to a destination the player set on the map.
+    if (m && Number.isFinite(m.x) && Number.isFinite(m.z) && !(m.direct === true && game.waypoint)) {
       goal.x = m.x;
       goal.z = m.z;
       goal.on = true;
       goal.text = m.label || 'Objective';
       goal.src = 'mission';
       if (Number.isFinite(m.heading)) goal.h = m.heading;
+      goal.direct = m.direct === true;
       return;
     }
     // A destination the player set on the map comes before a merely tracked
@@ -187,7 +192,7 @@ export function createObjective(game) {
   function syncRoute(force) {
     if (!tracker) return;
     const p = game.player;
-    const want = goal.on && !!p && ROAD_MODES[p.mode] === true;
+    const want = goal.on && !goal.direct && !!p && ROAD_MODES[p.mode] === true;
     const legal = !p || p.mode !== 'foot';
     if (!want) {
       if (routed.on) { tracker.clear(); routed.on = false; }

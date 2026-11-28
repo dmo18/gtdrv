@@ -42,23 +42,25 @@ export function carHints(settings) {
   return ['Hold GAS to drive.', steerHint(settings), 'Tap EXIT to get out of the car.', 'Walk up to a car and tap ENTER.'];
 }
 
-// The intro's beats and lines (US English, 9 words at most each).
+// The intro's beats and lines (US English, 9 words at most each). Each fits the top stack at
+// 700x278 (232 px, 13 px type: about 30 characters; 0.14.1 review: the longer ones were cut off there).
 export const INTRO_STEPS = ['run', 'medal', 'police', 'ramp', 'garage'];
 export const INTRO_LINES = {
-  run: 'Hold GAS. Drive through the blue gate.',
-  runOn: 'Pass close. Every pass counts.',
+  run: 'Hold GAS. Blue gate ahead.',
+  runOn: 'Pass the slow cars ahead.',
   medalMiss: 'No medal yet. Tap RETRY.',
-  medal: 'First medal! Gates glow on the map.',
-  police: 'Red gate next: it calls the police.',
-  wanted: 'Police! Break their line of sight.',
-  escaped: 'You lost them. That pays big.',
-  ramp: 'Purple gate: hit the ramp fast.',
-  air: 'Brake flips, steer rolls. Land flat.',
-  garage: 'Last stop: a garage. Paint is free.',
-  done: 'You are set. Three dailies wait in Pause.',
-  bank: 'Stop anywhere to bank your flow.',
-  tier: 'Flow x2: everything pays double.',
+  medal: 'Medal! More gates on the map.',
+  police: 'Red gate next: police chase.',
+  wanted: 'Police! Break line of sight.',
+  escaped: 'Lost them! That pays big.',
+  ramp: 'Purple gate: jump the ramp.',
+  air: 'Brake flips, steer rolls.',
+  garage: 'Garage next: paint is free.',
+  done: 'All set! Dailies are in Pause.',
+  bank: 'Stop to bank your flow.',
+  tier: 'Flow x2: all pays double.',
 };
+export const INTRO_MAX_CHARS = 30; // the longest line that fits the narrowest top stack
 export const INTRO_REPEAT_S = 35; // a beat's line comes again after this long without progress
 export const INTRO_GAP_S = 5; // seconds between two intro lines
 export const GARAGE_NEAR = 40; // m from the garage that ends the last beat

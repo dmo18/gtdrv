@@ -879,6 +879,7 @@ export function createMenu(root, game, economy) {
   }
 
   // ---------- Records (docs/LOOP.md section c) ----------
+  const triesText = (n) => (n === 1 ? '1 try' : n + ' tries');
   const medalDot = (m) => {
     const d = h('i', 'rw-lp-medal' + (m ? ' rw-lp-' + m : ''));
     d.setAttribute('aria-hidden', 'true');
@@ -924,7 +925,8 @@ export function createMenu(root, game, economy) {
         row.dataset.event = ev.id;
         const name = h('span', '', '');
         name.append(medalDot(r ? r.m : ''), document.createTextNode(cap(ev.name)));
-        const tgt = h('i', '', (r && Number.isFinite(r.b) ? valueText(ev.tpl, r.b) + ' \u2192 ' : '') + want + ' ' + valueText(ev.tpl, ev.targets[want]));
+        // a try without a value (a fail) is still shown: "2 tries · bronze 52 ft"
+        const tgt = h('i', '', (r && Number.isFinite(r.b) ? valueText(ev.tpl, r.b) + ' \u2192 ' : r && r.n > 0 ? triesText(r.n) + ' \u00b7 ' : '') + want + ' ' + valueText(ev.tpl, ev.targets[want]));
         const b = button('Route', '', () => routeTo(ev), 'Route to ' + ev.name);
         b.dataset.role = 'route';
         row.append(name, tgt, b);
@@ -959,7 +961,7 @@ export function createMenu(root, game, economy) {
           line.dataset.event = it.ev.id;
           const name = h('span', '', '');
           name.append(medalDot(it.medal), document.createTextNode(cap(it.ev.tpl === 'dash' ? it.ev.name : it.ev.street)));
-          const best = h('i', '', Number.isFinite(it.best) ? valueText(row.tpl, it.best) : 'gold ' + valueText(row.tpl, it.ev.targets.gold));
+          const best = h('i', '', Number.isFinite(it.best) ? valueText(row.tpl, it.best) : it.tries > 0 ? triesText(it.tries) + ' \u00b7 bronze ' + valueText(row.tpl, it.ev.targets.bronze) : 'gold ' + valueText(row.tpl, it.ev.targets.gold));
           const b = button('Route', '', () => routeTo(it.ev), 'Route to ' + it.ev.name);
           line.append(name, best, b);
           body.appendChild(line);

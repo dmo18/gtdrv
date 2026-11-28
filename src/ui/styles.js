@@ -674,6 +674,8 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   .rw-combo, .rw-btn.rw-ammo { display: none !important; }
   /* the prompt strip: 20 high under the keep-out rect (it ends at 90 percent of the height), 190 wide */
   .rw-prompt { width: 190px; margin-left: -95px; height: 20px; line-height: 18px; font-size: 12px; }
+  /* the stack is about 232 px wide at 700x278: 13 px type and a slimmer pad keep a 30 character line whole */
+  .rw-msg { font-size: 13px; padding: 0 8px; }
 }
 
 /* Accessibility (0.13.0, core/access.js): data attributes on <html>. Larger HUD text uses --rw-text-scale; high

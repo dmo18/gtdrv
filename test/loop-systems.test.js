@@ -6,9 +6,9 @@ import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { createScore, POINTS, SHAVE_GAP } from '../src/systems/score.js';
 import { createMissions } from '../src/systems/missions.js';
-import { createStreetEvents, RETRY_S, TRACK_NEAR, JUMP_CLEAR_PAST, JUMP_CLEAR_NEAR, MISS_STAGE_EVERY, HELD_LINE } from '../src/systems/events.js';
+import { createStreetEvents, RETRY_S, RETRY_MISS_S, TRACK_NEAR, JUMP_CLEAR_PAST, JUMP_CLEAR_NEAR, MISS_STAGE_EVERY, HELD_LINE, TRACK_HELD_LINE, HELD_AGAIN_S, PARKED_LINE, WRONG_WAY_LINE, eventStartLine } from '../src/systems/events.js';
 import { markMedal } from '../src/core/streetevents.js';
-import { createTutorial, INTRO_LINES, INTRO_MAX_WORDS, INTRO_STEPS, STAGE_AT, STAGE_SPEED } from '../src/systems/tutorial.js';
+import { createTutorial, INTRO_LINES, INTRO_MAX_WORDS, INTRO_MAX_CHARS, INTRO_STEPS, STAGE_AT, STAGE_SPEED } from '../src/systems/tutorial.js';
 import { createHeat, updateHeat } from '../src/systems/police.js';
 import { PASS_POINTS, SMASH_POINTS, SMASH_CHAIN_BONUS, RAM_POINTS } from '../src/systems/flow.js';
 import { BANK_STILL_S, BANK_BONUS, CRASH_LOSS } from '../src/core/flow.js';
@@ -194,7 +194,7 @@ test('driving through a gate the right way starts its event; the result is recor
   g.place(90, 400);
   g.run(0.6, 20 * DT, 0);
   assert.ok(se.active && se.active.ev === trap);
-  assert.ok(g.toasts.some((t) => t[0] === 'objective' && /Speed trap ahead/.test(t[1])));
+  assert.ok(g.toasts.some((t) => t[0] === 'objective' && t[1] === 'Trap: ' + trap.targets.bronze + ' mph for bronze'));
   // the line shows the mark of the next medal above the speed the car is doing
   const mark = markMedal(se.active);
   assert.equal(mark, mph(20) < trap.targets.bronze ? 'bronze' : mph(20) < trap.targets.silver ? 'silver' : 'gold');
@@ -214,8 +214,11 @@ test('driving through a gate the right way starts its event; the result is recor
   assert.equal(g.progress.loop.events[trap.id].m, 'bronze');
   assert.equal(g.score.total, 1000 + 500 + 150, 'bronze, a new best, and the flow run banked by the event');
   assert.equal(g.flow.run, 0);
-  assert.equal(g.eventLine, null);
-  assert.ok(g.toasts.some((t) => /^Bronze! 67 mph \(silver \d+ mph\) {2}New best!$/.test(t[1])), JSON.stringify(g.toasts.slice(-3)));
+  // while RETRY is on offer the strip says what fell short of the next medal
+  assert.equal(r.next, 'silver');
+  assert.equal(r.shortText, Math.max(1, Math.ceil(trap.targets.silver - r.value)) + ' mph short of silver');
+  assert.equal(g.eventLine, r.shortText);
+  assert.ok(g.toasts.some((t) => t[1] === 'Bronze! 67 mph  New best!'), JSON.stringify(g.toasts.slice(-3)));
   assert.ok(se.retryLeft > RETRY_S - 2);
   // RETRY: back before the gate, standing still, facing it; stars cleared
   g.police.heat.level = 2;
@@ -247,7 +250,7 @@ test('each template runs on the game: passes, a jump, a drop with the GPS, stars
   g.flow.feed('drift', 100); // not a pass
   g.tick(20 * DT, 0);
   assert.equal(se.active.count, 3);
-  assert.match(g.eventLine, /^Passes 3\/5 · 0:\d\d$/);
+  assert.match(g.eventLine, /^Passes 3\/5 gold · 0:\d\d$/, 'the line names the medal the target is for');
   g.flow.feed('nearMiss', 150);
   g.flow.feed('nearMiss', 150);
   g.run(1, 20 * DT, 0);
@@ -325,7 +328,23 @@ test('a tracked gate: the GPS leads to a point before it and lets go close by', 
   se.track(trap, 'Purple gate: hit the ramp fast.');
   assert.equal(g.missions.objective.label, 'Purple gate: hit the ramp fast.');
   g.place(trap.x - 18 - TRACK_NEAR + 2, 400);
-  assert.equal(g.missions.objective, null, 'no "arrived" before the gate is crossed');
+  {
+    // no route there (so no "arrived" before the gate is crossed): the arrow points at the gate itself
+    const o2 = g.missions.objective;
+    assert.ok(o2 && o2.direct === true, 'no "arrived" before the gate is crossed');
+    assert.deepEqual([o2.x, o2.z, Number.isNaN(o2.heading)], [trap.x, trap.z, true]);
+  }
+  // lined up on the gate's street 100 m back, facing its way: the gate is straight ahead, no route either
+  g.place(trap.x - 100, 400 + 2);
+  assert.equal(g.missions.objective.direct, true);
+  // the same spot facing away, or off to the side: the GPS leads as before
+  g.player.vehicle.heading = Math.PI;
+  g.place(trap.x - 200, 400);
+  assert.equal(g.missions.objective.direct, false);
+  g.player.vehicle.heading = 0;
+  g.place(trap.x - 100, 400 + 30);
+  assert.equal(g.missions.objective.direct, false);
+  g.place(trap.x - 18 - TRACK_NEAR + 2, 400);
   g.run(3, 20 * DT, 0);
   assert.ok(se.active);
   assert.equal(se.tracked, null);
@@ -654,4 +673,163 @@ test('the garage beat: a locked garage is not the last stop, and the GPS arrivin
   h.events.emit('gpsArrived', 'waypoint', 0, 0);
   h.run(0.1);
   assert.equal(h.tutorialSys.introStep, 'garage');
+});
+
+test('the intro run counts the passes it teaches: moving cars, not close shaves of parked ones, and says so at once', () => {
+  const g = world({ intro: true });
+  const se = g.streetEvents;
+  const miss = se.list[0];
+  const pops = [];
+  g.hud.eventPop = () => pops.push(g.time);
+  g.place(miss.x - 10, miss.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.ok(se.active && se.active.ev === miss);
+  assert.ok(g.toasts.some((t) => t[1] === 'Pass ' + miss.targets.bronze + ' slow cars for bronze'), 'the start line names what counts');
+  // two close shaves of parked cars: flow points, but no count
+  g.score.add(50, 'Close shave', 0, 0, false, 'shave');
+  g.tick(20 * DT, 0);
+  g.score.add(50, 'Close shave', 0, 0, false, 'shave');
+  g.tick(20 * DT, 0);
+  assert.equal(se.active.count, 0);
+  assert.ok(g.flow.run >= 100, 'a shave still pays flow');
+  assert.equal(g.toasts.filter((t) => t[1] === PARKED_LINE).length, 1, 'said once');
+  assert.equal(pops.length, 0);
+  // a near miss on a moving car: counted, the line pops, one line says it
+  g.score.add(150, 'Near miss', 0, 0, false, 'nearMiss');
+  g.tick(20 * DT, 0);
+  assert.equal(se.active.count, 1);
+  assert.equal(pops.length, 1);
+  assert.ok(g.toasts.some((t) => t[0] === 'objective' && t[1] === '1 pass! ' + (miss.targets.bronze - 1) + ' more for bronze'));
+  assert.match(g.eventLine, new RegExp('^Passes 1/' + miss.targets.bronze + ' bronze · 0:\\d\\d$'));
+  // a clean pass reaches bronze
+  g.flow.feed('overtake', 60);
+  g.tick(20 * DT, 0);
+  assert.equal(se.active.count, 2);
+  assert.ok(g.toasts.some((t) => t[1] === 'Bronze! ' + (miss.targets.silver - 2) + ' more for silver'));
+  // after the intro the same gate counts shaves like every near-miss run
+  const h = world();
+  const m2 = h.streetEvents.list[0];
+  h.place(m2.x - 10, m2.z);
+  h.run(0.6, 20 * DT, 0);
+  h.score.add(50, 'Close shave', 0, 0, false, 'shave');
+  h.tick(20 * DT, 0);
+  assert.equal(h.streetEvents.active.count, 1);
+  assert.ok(!h.toasts.some((t) => t[1] === PARKED_LINE));
+});
+
+test('a missed medal says what fell short, keeps RETRY longer and records the try, on every template', () => {
+  const g = world();
+  const se = g.streetEvents;
+  const [miss, trap, jump, dash, heat, wreck] = se.list;
+  const through = (ev) => { g.place(ev.x - 10, ev.z); g.run(0.6, 20 * DT, 0); assert.ok(se.active && se.active.ev === ev, ev.id); };
+  // a trap at 20 m/s: under bronze
+  through(trap);
+  g.run(16, 20 * DT, 0);
+  let r = se.lastResult;
+  assert.equal(r.result, 'done');
+  assert.equal(r.medal, null);
+  assert.equal(r.next, 'bronze');
+  assert.equal(r.shortText, Math.ceil(trap.targets.bronze - r.value) + ' mph short of bronze');
+  assert.ok(g.toasts.some((t) => t[1] === 'No medal: ' + Math.round(r.value) + ' mph'));
+  assert.ok(se.retryLeft > RETRY_MISS_S - 2 && RETRY_MISS_S > RETRY_S, 'RETRY stays longer after a miss');
+  g.tick();
+  assert.equal(g.eventLine, r.shortText, 'the strip says it while RETRY is on offer');
+  g.run(RETRY_MISS_S, 0, 0);
+  assert.equal(se.retryLeft <= 0, true);
+  assert.equal(g.eventLine, null, 'gone with RETRY');
+  // a jump with a bad landing: the try counts, the line says how to get the medal
+  through(jump);
+  g.player.vehicle.air = { on: false, spot: jump.ramp, t: 1.2 };
+  g.events.emit('stunt', { spot: jump.ramp, ok: false, dist: 20, air: 1.2 });
+  g.tick(20 * DT, 0);
+  r = se.lastResult;
+  assert.equal(r.result, 'fail');
+  assert.equal(r.shortText, 'land flat for ' + jump.targets.bronze + ' ft');
+  assert.ok(g.toasts.some((t) => t[1] === 'Bad landing: no medal'));
+  assert.deepEqual(g.progress.loop.events[jump.id], { m: '', b: NaN, n: 1 }, 'the attempt is in Records');
+  // a rush drop out of time: how far from the drop
+  through(dash);
+  g.run(dash.limit + 1, 0, 0);
+  r = se.lastResult;
+  assert.equal(r.why, 'Out of time');
+  assert.match(r.shortText, /^[\d.]+ (ft|mi) to the drop$/);
+  assert.ok(r.short > 400, String(r.short));
+  // a heat escape out of time: the stars still on
+  through(heat);
+  g.police.heat.level = 2;
+  g.run(heat.limit + 1, 0, 0);
+  r = se.lastResult;
+  assert.equal(r.why, 'Out of time');
+  assert.equal(r.shortText, '2 stars still on you');
+  g.police.heat.level = 0;
+  // a wrecking spree with one smash, then out of the car: the count so far
+  through(wreck);
+  g.events.emit('propBreak', { byPlayer: true });
+  g.tick(20 * DT, 0);
+  const v = g.player.vehicle;
+  g.player.vehicle = null;
+  g.tick();
+  g.player.vehicle = v;
+  r = se.lastResult;
+  assert.equal(r.result, 'fail');
+  assert.equal(r.shortText, '1 of ' + wreck.targets.bronze + ' for bronze');
+  assert.equal(g.progress.loop.events[wreck.id].n, 1);
+  // a medal short of gold names the gap to the next one; gold says nothing more
+  through(miss);
+  for (let i = 0; i < miss.targets.silver; i++) g.flow.feed('nearMiss', 150);
+  g.run(miss.limit + 1, 20 * DT, 0);
+  r = se.lastResult;
+  assert.equal(r.medal, 'silver');
+  assert.equal(r.shortText, (miss.targets.gold - miss.targets.silver) + ' short of gold');
+  assert.ok(g.toasts.some((t) => t[1].startsWith('Silver! ' + miss.targets.silver)));
+});
+
+test('a gate the player chose is on the GPS: another gate on the way stays shut, unless driven through again', () => {
+  const g = world();
+  const se = g.streetEvents;
+  const [, trap, jump] = se.list;
+  se.track(jump);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.equal(se.active, null, 'the trap on the way does not start');
+  assert.ok(g.toasts.some((t) => t[1] === TRACK_HELD_LINE));
+  assert.equal(se.tracked, jump, 'the GPS stays on the chosen gate');
+  // the chosen gate starts
+  g.place(jump.x - 10, jump.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.ok(se.active && se.active.ev === jump);
+  se.cancel();
+  // driven through the held gate a second time (within HELD_AGAIN_S): the player meant it
+  se.track(jump);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.equal(se.active, null);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.ok(se.active && se.active.ev === trap, 'the second time it starts');
+  se.cancel();
+  // too long after the first time: held again
+  se.track(jump);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  g.run(HELD_AGAIN_S + 1, 0, 0);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.equal(se.active, null);
+  // nothing tracked: every gate starts as always
+  se.track(null);
+  g.run(0.1);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.ok(se.active && se.active.ev === trap);
+});
+
+test('every line of the intro and the events fits the narrowest top stack (700x278)', () => {
+  for (const line of Object.values(INTRO_LINES)) assert.ok(line.length <= INTRO_MAX_CHARS, line);
+  assert.ok(INTRO_MAX_CHARS <= 30);
+  for (const line of [HELD_LINE, TRACK_HELD_LINE, PARKED_LINE, WRONG_WAY_LINE]) assert.ok(line.length <= 30, line);
+  for (const ev of LIST()) {
+    assert.ok(eventStartLine(ev).length <= 30, eventStartLine(ev));
+    assert.ok(eventStartLine(ev, true).length <= 30, eventStartLine(ev, true));
+  }
 });
