@@ -1580,3 +1580,6 @@ Tank no longer drives through the Little Havana fence and building wedge (and ca
 
 ## 2026-11-28: 0.14.0 roads that make sense (published)
 Roads rebuilt from the diagnosis in docs/ROADS.md: fake divided streets merged into one street (pairmerge.js), one cross section per street, junctions treat two halves of one street as one arm, slivers of grass and sidewalk paved, parking lots drawn as lots, curbs hold parked cars, one-curb parking on local streets, GPS re-route fix, tank fence wedge, burning car wreck, Playwright pinned and the browser smoke job now blocks publishing. Whole-box build 1.7 to 1.24 s locally (part of the cut moves work to first read). Still wrong: 5th St at Alton Rd junction blob, 10 node junction at (-2643, 162), N Miami Ave at 31st link road, Washington Ave parking lanes, strip over strip 324 m.
+
+## 2026-11-28: owner phone check 0.14.0 (miami-downtown)
+RW 0.14.0, 780x360, median 16.6 ms, worst 33.3 ms, over33 2, res 2.30, start 2.9 s, mem 242 MB, fullscreen yes, bad none, handling standard. slowsys peds 12.8 ms (was 1.9 ms on 0.13.8 South): investigating (possible cost from WP4 curb cars or WP1 street changes, or a one-off spike).
