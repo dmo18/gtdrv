@@ -1,0 +1,115 @@
+// Junction islands, riders and crosswalks (0.15 R1, docs/STATUS.md "0.15
+// R1 junctions"): the faces a junction's roads close are raised islands
+// cut out of its asphalt (a traffic circle's middle, the triangle a slip
+// lane cuts off, a median carried on to the crossing street), a link
+// drawn inside an avenue is not drawn and is no junction's arm, and a
+// street crossing a divided road without a signal gets crosswalks but no
+// stop bar. Numbers from scripts/road-audit.mjs in the test names.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { regionCity, REGION_IDS } from './regionfixture.js';
+import { ringArea, inJunctionArea, inIsland, isSimple, pointInRing, ISLE_MIN, edgePaint, stopDistance } from '../src/world/junctions.js';
+import { groundOf } from '../src/world/ground.js';
+
+const junctionNear = (c, x, z, r = 12) => {
+  let best = null, bd = r;
+  for (const J of c.roadGeo.junctions) { const d = Math.hypot(J.x - x, J.z - z); if (d < bd) { bd = d; best = J; } }
+  assert.ok(best, `a junction near ${x}, ${z}`);
+  return best;
+};
+// A point well inside a ring (its triangles' middles, the deepest one).
+function inner(ring) {
+  let best = null, bd = -1;
+  const n = ring.length / 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 1) % n, b = (i + 2) % n;
+    const x = (ring[2 * i] + ring[2 * a] + ring[2 * b]) / 3, z = (ring[2 * i + 1] + ring[2 * a + 1] + ring[2 * b + 1]) / 3;
+    if (!pointInRing(ring, x, z)) continue;
+    let d = Infinity;
+    for (let k = 0; k < n; k++) d = Math.min(d, Math.hypot(ring[2 * k] - x, ring[2 * k + 1] - z));
+    if (d > bd) { bd = d; best = [x, z]; }
+  }
+  return best;
+}
+
+test('islands: simple, at least ISLE_MIN m2, off the asphalt, raised in the ground', () => {
+  let n = 0;
+  for (const id of REGION_IDS) {
+    const c = regionCity(id), G = groundOf(c);
+    for (const J of c.roadGeo.junctions) {
+      if (!J.islands) continue;
+      for (const I of J.islands) {
+        n++;
+        assert.ok(isSimple(I.ring), `${id} island at ${Math.round(J.x)}, ${Math.round(J.z)}`);
+        assert.ok(ringArea(I.ring) >= ISLE_MIN, `${id} island area`);
+        assert.equal(I.fix.length, I.ring.length / 2);
+        const p = inner(I.ring);
+        if (!p) continue;
+        assert.ok(inIsland(J, p[0], p[1]));
+        assert.ok(!inJunctionArea(J, p[0], p[1]), `${id} island at ${p} is not the junction's asphalt`);
+        // Raised (median kind) unless a strip runs there.
+        const k = G.baseAt(p[0], p[1]);
+        assert.ok(k === 3 || k === 1, `${id} ground ${k} on the island at ${p}`);
+      }
+    }
+  }
+  assert.ok(n > 250, `${n} islands`);
+});
+
+test('a traffic circle has its middle island (South, SW 3rd Ave at SW 13th St)', () => {
+  const c = regionCity('miami-south'), J = junctionNear(c, -1920, 2054);
+  assert.ok(J.islands && J.islands.some((I) => pointInRing(I.ring, -1915, 2055)), 'island in the circle');
+});
+
+test('5th Street at Alton Road: slip-lane triangles and the corner pocket are islands (3074 -> under 2700 m2)', () => {
+  const c = regionCity('miami-beach'), J = junctionNear(c, 3941, 633);
+  assert.ok(J.islands && J.islands.length >= 3, `${J.islands && J.islands.length} islands`);
+  assert.ok(Math.abs(ringArea(J.ring)) < 2700, `${Math.abs(ringArea(J.ring))} m2`);
+});
+
+test('riders: North Miami Avenue at 31st Street is a plain crossing (1652 -> under 450 m2), the link is not drawn', () => {
+  const c = regionCity('miami-north'), geo = c.roadGeo, J = junctionNear(c, -1519, -2870);
+  assert.ok(Math.abs(ringArea(J.ring)) < 450, `${Math.abs(ringArea(J.ring))} m2`);
+  assert.equal(J.nodes.length, 1);
+  for (const q of J.arms) assert.ok(!/_link$/.test(c.edges[q >> 1].cls), 'no link arm');
+  const links = c.edges.filter((e) => e.cls === 'secondary_link' && Math.abs(c.nodes[e.a].x + 1518) < 8 && c.nodes[e.a].z > -2960 && c.nodes[e.a].z < -2790);
+  assert.ok(links.length >= 3);
+  for (const e of links) assert.equal(geo.inner[e.id], 1, `link e${e.id} drawn`);
+});
+
+test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', () => {
+  let o8 = 0, o15 = 0;
+  for (const id of REGION_IDS) {
+    for (const J of regionCity(id).roadGeo.junctions) {
+      const a = Math.abs(ringArea(J.ring));
+      if (a > 800) o8++;
+      if (a > 1500) o15++;
+    }
+  }
+  assert.ok(o8 <= 52, `${o8} over 800`);
+  assert.ok(o15 <= 8, `${o15} over 1500`);
+});
+
+test('crosswalks alone: painted, no stop bar, traffic does not stop', () => {
+  let n = 0;
+  const out = [];
+  for (const id of REGION_IDS) {
+    const c = regionCity(id), geo = c.roadGeo;
+    for (const e of c.edges) {
+      for (let end = 0; end < 2; end++) {
+        const q = 2 * e.id + end;
+        if (!geo.cw[q] || geo.ctrl[q] || geo.inner[e.id]) continue;
+        if (e.length - geo.trim[2 * e.id] - geo.trim[2 * e.id + 1] < 12) continue;
+        n++;
+        assert.equal(stopDistance(c, e.id, end ? e.b : e.a), -1);
+        edgePaint(c, e, out);
+        // Two crosswalk lines across the road at its end, no stop bar.
+        const d0 = end ? e.length - geo.trim[q] : geo.trim[q];
+        let cross = 0;
+        for (let k = 0; k + 5 < out.length; k += 6) if (out[k] === out[k + 2] && Math.abs(out[k] - d0) < 4) cross++;
+        assert.ok(cross >= 2, `${id} e${e.id} crosswalk lines ${cross}`);
+      }
+    }
+  }
+  assert.ok(n > 100, `${n} crosswalk ends`);
+});

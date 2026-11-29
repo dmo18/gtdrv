@@ -998,6 +998,23 @@ export function* realJunctionJob(city, B, n, own, over) {
     flatTris(B.asphalt.at(J.x, J.z), J.tris, -0.004, COL.junction);
     armUnderlay(city, geo, B.asphalt.at(J.x, J.z), J);
   }
+  // (0.15 R1) Islands the junction's roads close (world/junctions.js
+  // islandsOf): raised, planted when large, a curb on every side that is
+  // not the ring's own (where a median or the corner's ground goes on).
+  if (J.islands) {
+    const wb = B.sidewalk.at(J.x, J.z);
+    for (const I of J.islands) {
+      flatTris((I.lawn ? B.grass : B.sidewalk).at(J.x, J.z), I.tris, CURB_H, I.lawn ? COL.lawn : COL.curb);
+      const p = I.ring, n = p.length / 2;
+      for (let k = 0; k < n; k++) {
+        if (I.fix[k]) continue;
+        const k2 = (k + 1) % n, L = Math.hypot(p[2 * k2] - p[2 * k], p[2 * k2 + 1] - p[2 * k + 1]);
+        // (The ring turns counterclockwise in x, z: the curb faces out
+        // drawn from the far end back.)
+        if (L > 0.05) wb.wall(p[2 * k2], p[2 * k2 + 1], p[2 * k], p[2 * k + 1], -0.02, CURB_H, COL.curb, 0, 0, L / 4.8, 0.05, 1, 1);
+      }
+    }
+  }
   // Fork and merge gores: asphalt with white edge lines and chevrons.
   for (const G of J.gores) {
     flatTris(B.asphalt.at(J.x, J.z), G.tris, -0.004, COL.junction);

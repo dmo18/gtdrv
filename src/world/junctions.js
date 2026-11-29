@@ -120,10 +120,10 @@ function mergeClusters(nodes, edges, uf, hasArms, want) {
     const e = edges[k];
     const ra = find(uf, e.a), rb = find(uf, e.b);
     const ha = hasArms[ra] === 1, hb = hasArms[rb] === 1;
-    if (ra === rb || e.causeway || (!ha && !hb)) continue;
+    if (ra === rb || e.causeway || RIDE[k] || (!ha && !hb)) continue;
     const ta = want[2 * e.id], tb = want[2 * e.id + 1];
     const both = ha && hb;
-    const bend = !both && nodes[ha ? e.b : e.a].edges.length === 2;
+    const bend = !both && LV[ha ? e.b : e.a].length === 2;
     if (both && ta + tb > e.length - 1 && e.length < 30 && offsetTees(nodes, edges, e)) continue;
     if ((both && ta + tb > e.length - 1 && e.length < 30) || (bend && ta + tb > e.length - 1)) { union(uf, e.a, e.b); merged++; }
   }
@@ -140,13 +140,13 @@ function offsetTees(nodes, edges, e) {
   if (!e.name) return false;
   let side0 = 0, sx = 0, sz = 0;
   for (let end = 0; end < 2; end++) {
-    const n = nodes[end ? e.b : e.a];
-    if (n.edges.length !== 3) return false;
+    const n = nodes[end ? e.b : e.a], ne = LV[n.id];
+    if (ne.length !== 3) return false;
     // Along e away from this node.
     const ux = end ? -e.ux : e.ux, uz = end ? -e.uz : e.uz;
     let through = false, side = null, sd = 0, dx = 0, dz = 0;
     for (let k = 0; k < 3; k++) {
-      const f = edges[n.edges[k]];
+      const f = edges[ne[k]];
       if (f === e) continue;
       const fx = f.a === n.id ? f.ux : -f.ux, fz = f.a === n.id ? f.uz : -f.uz;
       if (f.name === e.name && fx * ux + fz * uz < -OFF_COS) through = true;
@@ -182,7 +182,7 @@ function isect(px, pz, ux, uz, qx, qz, vx, vz) {
 // An arm: one edge end at a junction, in its own frame: outward u, right r,
 // strip middle o right of the node line, half width h, sidewalks on its
 // right and left (seen outward).
-let EOFF = null, PE = null, UF = null;
+let EOFF = null, PE = null, UF = null, RIDE = new Uint8Array(0), LV = null;
 // (0.15) The cluster (junction) of the node at arm A's far end.
 const LEG_MAX = 60; // m: a leg round a triangle island is shorter
 const farOf = (A) => { const n = A.end ? A.e.a : A.e.b; return UF ? find(UF, n) : n; };
@@ -343,6 +343,7 @@ export function ringArea(ring) {
 // the same tests in the same order as with an array and splice.)
 let TRI_IDX = new Int32Array(64);
 const crossOf = (ring, a, b, c, sgn) => ((ring[2 * b] - ring[2 * a]) * (ring[2 * c + 1] - ring[2 * a + 1]) - (ring[2 * b + 1] - ring[2 * a + 1]) * (ring[2 * c] - ring[2 * a])) * sgn;
+const same = (ring, p, q) => ring[2 * p] === ring[2 * q] && ring[2 * p + 1] === ring[2 * q + 1];
 export function triangulate(ring) {
   const n = ring.length / 2;
   const out = [];
@@ -362,6 +363,9 @@ export function triangulate(ring) {
       for (let m = 0; m < len; m++) {
         const p = idx[m];
         if (p === a || p === b || p === c) continue;
+        // (A keyhole's bridge repeats two points: a copy of a corner of
+        // the ear does not block it.)
+        if (same(ring, p, a) || same(ring, p, b) || same(ring, p, c)) continue;
         if (crossOf(ring, a, b, p, sgn) >= -1e-9 && crossOf(ring, b, c, p, sgn) >= -1e-9 && crossOf(ring, c, a, p, sgn) >= -1e-9) { inside = true; break; }
       }
       if (inside) continue;
@@ -492,7 +496,10 @@ export function fanMouthHull(city, J, streetsOnly = false) {
 // triangles)?
 export function inJunctionArea(J, x, z) {
   if (x < J.x0 || x > J.x1 || z < J.z0 || z > J.z1) return false;
+  // (0.15 R1: a ring's islands are cut out of it, a keyhole; a fan's are
+  // asked for.)
   if (!J.fan) return pointInRing(J.ring, x, z);
+  if (J.islands && inIsland(J, x, z)) return false;
   for (let k = 0; k < J.tris.length; k += 6) if (inTri(J.tris, k, x, z)) return true;
   return false;
 }
@@ -526,6 +533,18 @@ export function ringDist(ring, x, z) {
 // id + (0 at node a, 1 at node b).
 export function buildRoadGeo(nodes, edges, edgesNear = null) {
   const NN = nodes.length, NE = edges.length;
+  // (0.15 R1) Riders: ways drawn inside another road's curbs along their
+  // whole length (a link or a duplicated way on top of an avenue) are not
+  // drawn and are no junction's arm; the nodes see only the live edges.
+  const ride = riders(nodes, edges, edgesNear);
+  RIDE = ride;
+  LV = new Array(NN);
+  for (let i = 0; i < NN; i++) {
+    const ne = nodes[i].edges || [];
+    let any = false;
+    for (let k = 0; k < ne.length; k++) if (ride[ne[k]]) { any = true; break; }
+    LV[i] = any ? ne.filter((k) => !ride[k]) : ne;
+  }
   const eoff = sideShifts(nodes, edges, edgesNear);
   EOFF = eoff;
   const taper = new Float64Array(2 * NE), tcl = new Float64Array(2 * NE), tcr = new Float64Array(2 * NE), tlin = new Uint8Array(2 * NE);
@@ -541,21 +560,21 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   // so their arms start where the strips do.)
   if (edgesNear) pairEnds(nodes, edges, edgesNear, eoff, taper, tcl, tcr, tlin);
   PE = { taper, tcl, tcr };
-  const deg = (id) => nodes[id].edges.length;
+  const deg = (id) => LV[id].length;
   const uf = new Int32Array(NN);
   for (let i = 0; i < NN; i++) uf[i] = i;
   UF = uf;
   for (let eIdx = 0; eIdx < edges.length; eIdx++) {
     const e = edges[eIdx];
-    if (e.causeway) continue;
+    if (e.causeway || ride[eIdx]) continue;
     const da = deg(e.a), db = deg(e.b);
     if (e.length < CLUSTER_LEN && da >= 3 && db >= 3) union(uf, e.a, e.b);
     else if (e.length < STUB_LEN && ((da >= 3 && db === 2) || (db >= 3 && da === 2))) union(uf, e.a, e.b);
   }
   // A street across both carriageways of a divided road: one junction.
   const dividedAt = (id, skip, name, other) => {
-    for (let kIdx = 0; kIdx < nodes[id].edges.length; kIdx++) {
-      const k = nodes[id].edges[kIdx];
+    for (let kIdx = 0; kIdx < LV[id].length; kIdx++) {
+      const k = LV[id][kIdx];
       const d = edges[k];
       if (d === skip || !d.divided || d.name === skip.name) continue;
       if (name === null) { if (dividedAt(other, skip, d.name, -1)) return true; } else if (d.name === name) return true;
@@ -564,7 +583,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   };
   for (let eIdx = 0; eIdx < edges.length; eIdx++) {
     const e = edges[eIdx];
-    if (e.causeway || e.divided || e.length >= DIVIDED_LINK) continue;
+    if (e.causeway || e.divided || e.length >= DIVIDED_LINK || ride[eIdx]) continue;
     if (deg(e.a) < 3 || deg(e.b) < 3) continue;
     if (dividedAt(e.a, e, null, e.b)) union(uf, e.a, e.b);
   }
@@ -573,6 +592,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   const nbr = new Int32Array(2 * NE).fill(-1), flip = new Uint8Array(2 * NE), inner = new Uint8Array(NE);
   const jEnd = new Int32Array(2 * NE).fill(-1), ctrl = new Uint8Array(2 * NE);
   const nodeJ = new Int32Array(NN).fill(-1);
+  for (let k = 0; k < NE; k++) if (ride[k]) inner[k] = 1;
   const stats = { junctions: 0, multi: 0, hull: 0, merged: 0, bends: 0, tapers: 0, capped: 0 };
 
   // Clusters, then trims; an edge between two junctions that both want more
@@ -606,7 +626,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
       if (!isJ) return;
       const list = [];
       for (let m = 0; m < g.length; m++) {
-        const id = g[m], ne = nodes[id].edges;
+        const id = g[m], ne = LV[id];
         for (let j = 0; j < ne.length; j++) {
           const e = edges[ne[j]];
           if (find(uf, e.a) === find(uf, e.b)) continue;
@@ -663,8 +683,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   // Bends: mitered joins and tapers.
   for (let i = 0; i < NN; i++) {
     if (arms.has(find(uf, i)) || deg(i) !== 2) continue;
-    const n = nodes[i];
-    const e1 = edges[n.edges[0]], e2 = edges[n.edges[1]];
+    const e1 = edges[LV[i][0]], e2 = edges[LV[i][1]];
     if (e1 === e2) continue;
     const end1 = e1.b === i ? 1 : 0, end2 = e2.b === i ? 1 : 0;
     const q1 = 2 * e1.id + end1, q2 = 2 * e2.id + end2;
@@ -714,13 +733,17 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   const sup = new Float64Array(4 * NE);
   const mthru = new Uint8Array(2 * NE);
   const junctions = [];
+  // (Every junction's inner edges first: the islands look at the others'.)
   groups.forEach((g, r) => {
-    const list = arms.get(r);
-    if (!list) return;
+    if (!arms.get(r)) return;
     for (let m = 0; m < g.length; m++) {
       const ne = nodes[g[m]].edges;
       for (let j = 0; j < ne.length; j++) { const k = ne[j]; if (find(uf, edges[k].a) === find(uf, edges[k].b)) inner[k] = 1; }
     }
+  });
+  groups.forEach((g, r) => {
+    const list = arms.get(r);
+    if (!list) return;
     let J = buildJunction(junctions.length, nodes, g, list, C, PG);
     // A ring that crosses itself: the arms a little longer, a few times.
     for (let t = 0; t < 6 && J.hull; t++) {
@@ -768,6 +791,8 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
         stats.fanKept = (stats.fanKept || 0) + 1;
       }
     }
+    for (let armIdx = 0; armIdx < list.length; armIdx++) list[armIdx].isleL = false;
+    if (edgesNear && g.length > 1) islandsOf(J, list, g, nodes, edges, inner, PG, edgesNear);
     J = finishJunction(J);
     for (const G of J.gores) {
       sup[2 * G.qa + G.sideA] = Math.max(sup[2 * G.qa + G.sideA], G.la);
@@ -779,7 +804,9 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
     // runs on past it, `mthru`, and the meshes carry it through.)
     for (let armIdx = 0; armIdx < list.length; armIdx++) {
       const A = list[armIdx];
-      if (!(medianBand(A.e) > 0)) continue;
+      // (0.15 R1: a median carried on into the junction as an island
+      // runs to the mouth; the island ends in a round nose.)
+      if (!(medianBand(A.e) > 0) || A.isleL) continue;
       const sg = A.end ? 1 : -1;
       let crossed = false;
       for (let m = 0; m < list.length; m++) { const B = list[m]; if (B !== A && (B.ux * A.rx + B.uz * A.rz) * sg > 0.35) { crossed = true; break; } }
@@ -797,6 +824,23 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
     if (J.hull) stats.hull++;
   });
   stats.junctions = junctions.length;
+  // (0.15 R1) Crosswalks alone (`cw`, no stop bar, traffic does not stop):
+  // on the street arms of a junction of 3+ arms without a signal or stop
+  // sign where a street crosses a divided road (an arm with a median, or
+  // an island the roads close). Not on links, ramps or motorways.
+  const cw = new Uint8Array(2 * NE);
+  for (let jIdx = 0; jIdx < junctions.length; jIdx++) {
+    const J = junctions[jIdx];
+    if (J.signal || J.stop || J.arms.length < 3) continue;
+    let divided = !!J.islands;
+    for (let k = 0; k < J.arms.length && !divided; k++) if (medianBand(edges[J.arms[k] >> 1]) > 0) divided = true;
+    if (!divided) continue;
+    for (let k = 0; k < J.arms.length; k++) {
+      const q = J.arms[k], e = edges[q >> 1];
+      if (e.causeway || e.ped || e.bridge || /_link$|^motorway|^trunk$/.test(e.cls || '') || e.lanesF === undefined) continue;
+      cw[q] = 1;
+    }
+  }
   // Controlled approaches: a signal or stop sign at the junction, 3+ arms.
   for (let jIdx = 0; jIdx < junctions.length; jIdx++) {
     const J = junctions[jIdx];
@@ -811,7 +855,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   // just short of another road's sidewalk meets it (no sliver between).
   for (let i = 0; i < NN; i++) {
     if (deg(i) !== 1 || nodeJ[i] >= 0) continue;
-    const e = edges[nodes[i].edges[0]];
+    const e = edges[LV[i][0]];
     trim[2 * e.id + (e.b === i ? 1 : 0)] = -1.5;
   }
   // The junctions by 32 m cell of their boxes (junctionsAt).
@@ -827,7 +871,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
       }
     }
   }
-  return { junctions, nodeJ, trim, miter, taper, tcl, tcr, tlin, nbr, flip, inner, jEnd, ctrl, stats, jGrid, eoff, sup, mthru };
+  return { junctions, nodeJ, trim, miter, taper, tcl, tcr, tlin, nbr, flip, inner, jEnd, ctrl, cw, stats, jGrid, eoff, sup, mthru };
 }
 
 // The node-end curbs of every half of a one-way pair drawn as one road
@@ -857,6 +901,91 @@ function pairEnds(nodes, edges, edgesNear, eoff, taper, tcl, tcr, tlin) {
   }
 }
 
+// (0.15 R1) Riders: an edge whose whole strip lies inside the curbs of
+// another road running the same line (under 14 degrees apart, both its
+// node points within the host's curbs less half its own width, plus
+// RIDE_SLACK): a link or an unnamed way on top of an avenue (North Miami
+// Avenue at 31st Street: a 3.9 m link drawn 66 m inside the avenue), or a
+// duplicated way of the same width (the unnamed one, else the higher id,
+// rides). Each end must be a node of its host or a node whose other edges
+// ride too, so no strip starts inside the host's asphalt. Pure: from the
+// graph and the cross sections.
+const RIDE_SLACK = 0.8, RIDE_COS = Math.cos((14 * Math.PI) / 180);
+function riders(nodes, edges, edgesNear) {
+  const NE = edges.length;
+  const out = new Uint8Array(NE);
+  if (!edgesNear) return out;
+  const near = [], hosts = [];
+  const linkish = (e) => !e.name || /_link$/.test(e.cls || '');
+  // Is point (x, z) with half width hw inside host e's curbs?
+  const inside = (e, x, z, hw) => {
+    const a = nodes[e.a], t = (x - a.x) * e.ux + (z - a.z) * e.uz;
+    if (t < -1 || t > e.length + 1) return false;
+    const s = -(x - a.x) * e.uz + (z - a.z) * e.ux - (e.off || 0);
+    return Math.abs(s) + hw <= e.width / 2 + RIDE_SLACK;
+  };
+  const hostOf = new Array(NE).fill(null);
+  for (let k = 0; k < NE; k++) {
+    const f = edges[k];
+    if (f.lanesF === undefined || f.causeway || f.bridge || f.ped || f.pair >= 0 || !(f.length > 2) || !linkish(f)) continue;
+    const a = nodes[f.a], b = nodes[f.b];
+    edgesNear((a.x + b.x) / 2, (a.z + b.z) / 2, f.length / 2 + 2, near);
+    hosts.length = 0;
+    for (let i = 0; i < near.length; i++) {
+      const e = edges[near[i]];
+      if (e === f || e.lanesF === undefined || e.causeway || e.ped || !!e.bridge !== !!f.bridge) continue;
+      if (Math.abs(e.ux * f.ux + e.uz * f.uz) < RIDE_COS || e.width < f.width - 0.01) continue;
+      // (Same width: only a duplicate, and one of the two rides.)
+      if (e.width < f.width + 0.01 && (linkish(e) ? !linkish(f) || e.id > f.id : false)) continue;
+      // (A host at one of f's nodes runs on from it the way f does: the
+      // next edge of f's own chain is no host.)
+      let chain = false;
+      for (const id of [f.a, f.b]) {
+        if (e.a !== id && e.b !== id) continue;
+        const fx = (f.a === id ? 1 : -1) * f.ux, fz = (f.a === id ? 1 : -1) * f.uz;
+        const ex = (e.a === id ? 1 : -1) * e.ux, ez = (e.a === id ? 1 : -1) * e.uz;
+        if (fx * ex + fz * ez < 0) chain = true;
+      }
+      if (!chain) hosts.push(e);
+    }
+    if (!hosts.length) continue;
+    // Every 5 m along f (ends included) inside one of the hosts.
+    const n = Math.max(1, Math.ceil(f.length / 5));
+    let ok = true;
+    for (let s = 0; s <= n && ok; s++) {
+      const x = a.x + ((b.x - a.x) * s) / n, z = a.z + ((b.z - a.z) * s) / n;
+      ok = false;
+      for (let i = 0; i < hosts.length && !ok; i++) ok = inside(hosts[i], x, z, f.width / 2);
+    }
+    if (ok) hostOf[k] = hosts.slice();
+  }
+  // Ends: on a host, or at a node whose other edges ride as well.
+  for (let k = 0; k < NE; k++) if (hostOf[k]) out[k] = 1;
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false;
+    for (let k = 0; k < NE; k++) {
+      if (!out[k]) continue;
+      const f = edges[k], H = hostOf[k];
+      for (const id of [f.a, f.b]) {
+        let on = false;
+        for (let i = 0; i < H.length && !on; i++) on = (H[i].a === id || H[i].b === id) && !out[H[i].id];
+        if (on) continue;
+        const ne = nodes[id].edges;
+        let ok = true;
+        for (let j = 0; j < ne.length; j++) if (ne[j] !== k && !out[ne[j]]) { ok = false; break; }
+        if (!ok) { out[k] = 0; changed = true; break; }
+      }
+    }
+    if (!changed) break;
+  }
+  // (Two duplicates riding each other: the lower id is drawn.)
+  for (let k = 0; k < NE; k++) {
+    if (!out[k]) continue;
+    for (const h of hostOf[k]) if (out[h.id] && h.id > k && hostOf[h.id] && hostOf[h.id].includes(edges[k])) out[k] = 0;
+  }
+  return out;
+}
+
 // Two one-way ways in the same direction drawn over each other (a turn
 // roadway beside its street, a duplicated way): each is drawn moved away
 // from the other by half the overlap (per edge, m right of its node line;
@@ -868,14 +997,14 @@ function sideShifts(nodes, edges, edgesNear) {
   const near = [];
   for (let eIdx = 0; eIdx < edges.length; eIdx++) {
     const e = edges[eIdx];
-    if (!e.oneway || e.causeway || e.pair >= 0 || e.bridge) continue;
+    if (!e.oneway || e.causeway || e.pair >= 0 || e.bridge || RIDE[eIdx]) continue;
     const a = nodes[e.a], b = nodes[e.b];
     const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
     edgesNear(mx, mz, 20, near);
     let shift = 0;
     for (let i = 0; i < near.length; i++) {
       const o = edges[near[i]];
-      if (o === e || !o.oneway || o.pair >= 0 || o.bridge || e.ux * o.ux + e.uz * o.uz < 0.95) continue;
+      if (o === e || !o.oneway || o.pair >= 0 || o.bridge || RIDE[o.id] || e.ux * o.ux + e.uz * o.uz < 0.95) continue;
       if (o.a === e.a && o.b === e.b) continue;
       const oa = nodes[o.a];
       const t = (mx - oa.x) * o.ux + (mz - oa.z) * o.uz;
@@ -892,8 +1021,7 @@ function sideShifts(nodes, edges, edgesNear) {
 // A node of two edges is a junction when the road turns sharply there or
 // the two edges are one pair of nodes twice.
 function bendIsJunction(nodes, edges, id) {
-  const n = nodes[id];
-  const e1 = edges[n.edges[0]], e2 = edges[n.edges[1]];
+  const e1 = edges[LV[id][0]], e2 = edges[LV[id][1]];
   if (e1 === e2) return false;
   const o1 = e1.a === id ? e1.b : e1.a, o2 = e2.a === id ? e2.b : e2.a;
   if (o1 === o2) return true;
@@ -1159,15 +1287,24 @@ function alignThrough(list) {
   const stiff = (A) => (!A.can || (A.mate && !A.mate.can) ? Infinity : A.mate ? 2 : 1);
   for (let i = 0; i < n; i++) {
     const P = list[i];
-    // (P runs into the junction; its best straight partner out of it.)
-    if (!P.e.oneway || !P.end || !P.e.name || P.e.ped || P.e.bridge || P.e.causeway) continue;
-    let Q = null, best = THRU_COS;
+    // (A one-way P runs into the junction; its best straight partner out
+    // of it. 0.15 R1: a two-way street too, its center line (each pair of
+    // arms once): a block parking on its left curb against one parking on
+    // its right moved the center line 2.4 m across the junction.)
+    const two = !P.e.oneway && !(P.e.pair >= 0);
+    if ((!two && (!P.e.oneway || !P.end)) || !P.e.name || P.e.ped || P.e.bridge || P.e.causeway) continue;
+    let Q = null, best = THRU_COS, nTwo = 0;
     for (let j = 0; j < n; j++) {
       const X = list[j];
-      if (X === P || !X.e.oneway || X.end || X.e.name !== P.e.name || X.e.ped || X.e.bridge || X.e.causeway) continue;
+      if (X === P || X.e.name !== P.e.name || X.e.ped || X.e.bridge || X.e.causeway) continue;
+      if (two ? X.e.oneway || X.e.pair >= 0 : !X.e.oneway || X.end) continue;
       const d = -(P.ux * X.ux + P.uz * X.uz);
+      if (two && d > THRU_COS) nTwo++;
       if (d > best) { best = d; Q = X; }
     }
+    // (Two-way: one straight partner only, each pair once; a street that
+    // forks in two of its own name is left as it is.)
+    if (two && (nTwo !== 1 || list.indexOf(Q) < i)) continue;
     if (!Q || Q.mate === P) continue;
     // The data's node lines (raw offset): over 1 m apart, a real jog.
     if (Math.abs((Q.nx - P.nx) * P.rx + (Q.nz - P.nz) * P.rz) > 1) continue;
@@ -1502,6 +1639,7 @@ function finishJunction(D) {
     id: D.id, lead: D.lead, nodes: new Int32Array(D.nodes), x: D.x, z: D.z, signal: D.signal, stop: D.stop, hull: D.hull, fan: D.fan,
     ring: new Float64Array(D.ring), tris: D.arms.length < 2 ? new Float64Array(0) : new Float64Array(D.tris || triangulate(D.ring)),
     corners, gores: D.gores, arms: new Int32Array(qs), x0: D.x0, z0: D.z0, x1: D.x1, z1: D.z1, hullRing: D.hullRing,
+    islands: D.islands || null,
   };
   for (let k = 0; k < corners.length; k++) {
     const c = corners[k];
@@ -1524,6 +1662,433 @@ function finishJunction(D) {
     corners[k] = { curb: new Float64Array(c.curb), tris, qa: c.qa, sideA: c.sideA, qb: c.qb, sideB: c.sideB };
   }
   return J;
+}
+
+// (0.15 R1, docs/ROADS.md) Islands: the faces a junction's roads close
+// inside its ring, as raised curbed islands, not asphalt. The planar graph
+// of a junction of two or more nodes: its inner edges (both ways), each arm
+// from its node to its mouth and back, and the ring from one arm's mouth to
+// the next (`chains`). Each face, walked with its inside on the right of
+// every side (the ring's own turn), is shrunk to the curbs of the roads
+// round it (an inner road ISLE_MARGIN m more, an arm flush with its curb,
+// the ring as it is), its convex corners rounded. Kept when simple, at
+// least ISLE_MIN m2 and ISLE_W m wide on average, inside the ring and off
+// every other strip:
+// - a face that reaches the ring (a pocket: between two arms) always: the
+//   median of a divided road carried on to the crossing street (two halves
+//   with a median, MEDIAN_GAP apart or more at their mouths), the ground
+//   between a slip lane and the corner;
+// - a face of inner roads alone where one of them is a link, unnamed or not
+//   a divided half: the triangle a slip lane cuts off, a traffic circle's
+//   middle, the islands between ramps. The box where two divided roads
+//   cross stays asphalt.
+// The ring loses each island: a pocket is cut off along its inner sides, a
+// face inside is joined to the ring by a two-way bridge (a keyhole), so the
+// ring's area is the asphalt's and inJunctionArea is false on an island.
+export const ISLE_STRAIGHT = 0.25, ISLE_MIN = 8, ISLE_W = 1.2, ISLE_MARGIN = 0.6, ISLE_ROUND = 2;
+const ISLE_PLANT = 25, ISLE_RING_MIN = 300; // m2: a larger island is planted
+function islandsOf(D, list, g, nodes, edges, inner, PG, edgesNear) {
+  const n = list.length, ng = g.length;
+  if (n < 2) return;
+  const ring = D.ring, nr = ring.length / 2;
+  // (A junction too small to hold an island past its roads' curbs.)
+  if (!D.hull && Math.abs(ringArea(ring)) < ISLE_RING_MIN) return;
+  const vOf = new Map();
+  for (let m = 0; m < ng; m++) vOf.set(g[m], m);
+  // Half-edges: from, to (vertices: nodes 0..ng-1, mouths ng + arm index),
+  // kind (0 inner, 1 arm out, 2 arm in, 3 chain), a line (px, pz, dx, dz)
+  // or a chain of ring indices i0..i1, and the edge or arm.
+  const H = [];
+  const addLine = (from, to, kind, px, pz, dx, dz, ref, tx, tz) => { H.push({ from, to, kind, px, pz, dx, dz, ref, i0: -1, i1: -1, ang: Math.atan2(dz, dx), tx, tz }); };
+  const seenE = new Set();
+  for (let m = 0; m < ng; m++) {
+    const ne = LV[g[m]];
+    for (let j = 0; j < ne.length; j++) {
+      const k = ne[j], e = edges[k];
+      if (seenE.has(k) || !inner[k] || e.lanesF === undefined || e.causeway) continue;
+      seenE.add(k);
+      const va = vOf.get(e.a), vb = vOf.get(e.b);
+      if (va === undefined || vb === undefined || va === vb) continue;
+      const a = nodes[e.a], b = nodes[e.b], o = (e.off || 0) + (EOFF ? EOFF[k] : 0), h = e.width / 2;
+      const cr = o + h + ISLE_MARGIN, cl = o - h - ISLE_MARGIN;
+      addLine(va, vb, 0, a.x - e.uz * cr, a.z + e.ux * cr, e.ux, e.uz, k, b.x, b.z);
+      addLine(vb, va, 0, a.x - e.uz * cl, a.z + e.ux * cl, -e.ux, -e.uz, k, a.x, a.z);
+    }
+  }
+  // Ring index nearest to a point (within 0.3 m), else -1.
+  const ringAt = (p) => {
+    let best = -1, bd = 0.09;
+    for (let i = 0; i < nr; i++) {
+      const dx = ring[2 * i] - p[0], dz = ring[2 * i + 1] - p[1], d2 = dx * dx + dz * dz;
+      if (d2 < bd) { bd = d2; best = i; }
+    }
+    return best;
+  };
+  const rIdx = new Int32Array(n), lIdx = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const A = list[i], va = vOf.get(A.node);
+    if (va === undefined) return;
+    const oR = mouthLat(PG, A, true), oL = mouthLat(PG, A, false);
+    addLine(va, ng + i, 1, A.nx + A.rx * oR, A.nz + A.rz * oR, A.ux, A.uz, i, 0, 0);
+    addLine(ng + i, va, 2, A.nx + A.rx * oL, A.nz + A.rz * oL, -A.ux, -A.uz, i, A.nx, A.nz);
+    rIdx[i] = D.hull ? -1 : ringAt(mouth(PG, A, true));
+    lIdx[i] = D.hull ? -1 : ringAt(mouth(PG, A, false));
+  }
+  // (A chain holds no other mouth: else the ring does not run round the
+  // arms in their order, and the chain is none.)
+  const okRing = ringArea(ring) > 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    let i0 = rIdx[i], i1 = lIdx[j];
+    if (i0 >= 0 && i1 >= 0) {
+      const len = (i1 - i0 + nr) % nr;
+      for (let k = 0; k < n && okRing; k++) {
+        for (const x of [lIdx[k], rIdx[k]]) {
+          if (x < 0 || (k === i && x === i0) || (k === j && x === i1)) continue;
+          const t = (x - i0 + nr) % nr;
+          if (t > 0 && t < len) { i0 = i1 = -1; }
+        }
+      }
+    }
+    if (!okRing) i0 = i1 = -1;
+    H.push({ from: ng + i, to: ng + j, kind: 3, i0, i1, ref: i, ang: 0 });
+  }
+  // Out of each vertex, and the next half-edge of a face.
+  const outOf = [];
+  for (let v = 0; v < ng + n; v++) outOf.push([]);
+  for (let h = 0; h < H.length; h++) outOf[H[h].from].push(h);
+  const next = (h) => {
+    const E = H[h];
+    if (E.to >= ng) {
+      // At a mouth: out along the arm, on along the ring; in by the ring,
+      // back down the arm.
+      const L = outOf[E.to];
+      for (let k = 0; k < L.length; k++) if (H[L[k]].kind === (E.kind === 1 ? 3 : 2)) return L[k];
+      return -1;
+    }
+    // At a node: the first side clockwise from the way back.
+    const back = E.kind === 2 ? Math.atan2(list[E.ref].uz, list[E.ref].ux) : E.ang + Math.PI;
+    const L = outOf[E.to];
+    let best = -1, br = Infinity;
+    for (let k = 0; k < L.length; k++) {
+      const G = H[L[k]];
+      let r = (back - G.ang) % TAU;
+      if (r < 0) r += TAU;
+      if (r < 1e-9) r = TAU;
+      if (r < br) { br = r; best = L[k]; }
+    }
+    return best;
+  };
+  const used = new Uint8Array(H.length);
+  const isles = [];
+  const face = [];
+  for (let h0 = 0; h0 < H.length; h0++) {
+    if (used[h0]) continue;
+    face.length = 0;
+    let h = h0, ok = true;
+    while (h >= 0 && !used[h]) { used[h] = 1; face.push(h); h = next(h); if (face.length > 48) { ok = false; break; } }
+    if (!ok || h !== h0 || face.length < 3) continue;
+    const I = isleOf(D, face, H, list, edges, nodes, edgesNear, inner);
+    if (I) isles.push(I);
+  }
+  if (!isles.length) return;
+  // Pockets first (cut off the ring along their inner sides), then the
+  // faces inside (keyholes).
+  const keep = [];
+  if (!D.hull) {
+    const pockets = isles.filter((I) => I.i0 >= 0);
+    if (pockets.length) {
+      // A start index inside no pocket's chain.
+      const inChain = (i) => pockets.some((I) => { const len = (I.i1 - I.i0 + nr) % nr; const t = (i - I.i0 + nr) % nr; return t > 0 && t <= len; });
+      let st = -1;
+      for (let i = 0; i < nr && st < 0; i++) if (!inChain(i)) st = i;
+      if (st >= 0) {
+        const out = [];
+        for (let t = 0; t < nr;) {
+          const i = (st + t) % nr;
+          out.push(ring[2 * i], ring[2 * i + 1]);
+          const P = pockets.find((I) => I.i0 === i);
+          if (P) {
+            for (let k = P.inner.length - 2; k >= 0; k -= 2) out.push(P.inner[k], P.inner[k + 1]);
+            const len = (P.i1 - P.i0 + nr) % nr;
+            t += len;
+            if (len === 0) t++;
+          } else t++;
+        }
+        if (isSimple(out)) { D.ring = out; for (const I of pockets) keep.push(I); }
+      }
+    }
+    for (const I of isles) {
+      if (I.i0 >= 0) continue;
+      const r2 = keyhole(D.ring, I.ring, isles);
+      if (r2) { D.ring = r2; keep.push(I); }
+    }
+  } else {
+    for (const I of isles) if (I.i0 < 0) keep.push(I);
+  }
+  if (!keep.length) { D.ring = ring; return; }
+  // (The cut ring's triangles must cover its area: else no islands.)
+  if (!D.hull && keep.length) {
+    const T = triangulate(D.ring);
+    let ta = 0;
+    for (let k = 0; k < T.length; k += 6) ta += Math.abs(ringArea(T.slice(k, k + 6)));
+    const ra = Math.abs(ringArea(D.ring));
+    if (Math.abs(ta - ra) > 0.005 * ra + 0.5) { D.ring = ring; return; }
+    D.tris = T;
+  }
+  D.islands = keep.map((I) => ({ ring: new Float64Array(I.ring), fix: I.fix, tris: new Float64Array(triangulate(I.ring)), lawn: I.area >= ISLE_PLANT, x0: I.x0, z0: I.z0, x1: I.x1, z1: I.z1 }));
+  for (const I of keep) for (const X of I.isleArms) X.isleL = true;
+}
+// One face as an island (or null): the shrunk polygon, its ring chain
+// (i0, i1: -1 inside), the points that are not on the ring (`inner`, for
+// the cut), which sides lie on the ring (`fix`: no curb drawn there).
+const ISLE_PT = [];
+function isleOf(D, face, H, list, edges, nodes, edgesNear, inner) {
+  const ring = D.ring, nr = ring.length / 2;
+  let chain = null, allHalves = true;
+  const isleArms = [];
+  const m = face.length;
+  // The sides in order (a chain at most once); a side whose shrunk line
+  // runs backward between its two neighbors (shorter than the curbs are
+  // moved in) is dropped and the corners worked out again.
+  const seq = [];
+  for (let k = 0; k < m; k++) {
+    const E = H[face[k]];
+    if (E.kind === 3) {
+      if (E.i0 < 0 || E.i1 < 0 || E.i0 === E.i1 || chain) return null;
+      chain = E;
+      const A = list[E.ref], B = list[(E.ref + 1) % list.length];
+      // (Two halves of one road: an island only with a median between
+      // them, as the strips have.)
+      if (A.partner === B.q && !(medianBand(A.e) > 0 && medianBand(B.e) > 0 && mouthGap(A, B) >= MEDIAN_GAP)) return null;
+      if (A.end === 1 && medianBand(A.e) > 0) isleArms.push(A);
+      if (B.end === 0 && medianBand(B.e) > 0) isleArms.push(B);
+    } else if (E.kind === 0) {
+      const e = edges[E.ref];
+      if (!(e.pair >= 0 || e.divided || e.median > 0)) allHalves = false;
+    }
+    seq.push(E);
+  }
+  if (!chain && allHalves) return null;
+  const pts = ISLE_PT, fixed = [];
+  for (let round = 0; ; round++) {
+    if (seq.length < (chain ? 3 : 3) || round > 12) return null;
+    pts.length = 0;
+    fixed.length = 0;
+    const ns = seq.length;
+    // Per side: its first and last point (corners with its neighbors).
+    const S = new Array(ns), T = new Array(ns);
+    for (let k = 0; k < ns; k++) {
+      const E = seq[k], F = seq[(k + 1) % ns];
+      if (E.kind === 3 || F.kind === 3) continue;
+      const cr = E.dx * F.dz - E.dz * F.dx;
+      // The corner where the two lines meet, when it lies near the joint's
+      // node; else, straight on (a road running on through the node), the
+      // node on each side's line, a short step where their curbs differ.
+      if (Math.abs(cr) >= 0.02 && isect(E.px, E.pz, E.dx, E.dz, F.px, F.pz, F.dx, F.dz)) {
+        const x = E.px + E.dx * ISX.s, z = E.pz + E.dz * ISX.s;
+        if (Math.abs(cr) >= ISLE_STRAIGHT || Math.hypot(x - E.tx, z - E.tz) < 8) {
+          T[k] = S[(k + 1) % ns] = [x, z];
+          continue;
+        }
+      }
+      if (E.dx * F.dx + E.dz * F.dz <= 0) return null;
+      const t = (E.tx - E.px) * E.dx + (E.tz - E.pz) * E.dz, u = (E.tx - F.px) * F.dx + (E.tz - F.pz) * F.dz;
+      T[k] = [E.px + E.dx * t, E.pz + E.dz * t];
+      S[(k + 1) % ns] = [F.px + F.dx * u, F.pz + F.dz * u];
+      if (Math.hypot(T[k][0] - S[(k + 1) % ns][0], T[k][1] - S[(k + 1) % ns][1]) > 4) return null;
+    }
+    for (let k = 0; k < ns; k++) {
+      const E = seq[k];
+      if (E.kind === 3) continue;
+      const P = seq[(k + ns - 1) % ns], N = seq[(k + 1) % ns];
+      if (P.kind === 3) S[k] = [ring[2 * P.i1], ring[2 * P.i1 + 1]];
+      if (N.kind === 3) T[k] = [ring[2 * N.i0], ring[2 * N.i0 + 1]];
+    }
+    // The side that runs backward most.
+    let worst = -1, wv = -0.05;
+    for (let k = 0; k < ns; k++) {
+      const E = seq[k];
+      if (E.kind === 3) continue;
+      const v = (T[k][0] - S[k][0]) * E.dx + (T[k][1] - S[k][1]) * E.dz;
+      if (v < wv) { wv = v; worst = k; }
+    }
+    if (worst >= 0) {
+      // (Not an arm next to the chain: the island would leave its curb.)
+      seq.splice(worst, 1);
+      continue;
+    }
+    for (let k = 0; k < ns; k++) {
+      const E = seq[k];
+      if (E.kind === 3) {
+        const len = (E.i1 - E.i0 + nr) % nr;
+        for (let t = 0; t <= len; t++) { const i = (E.i0 + t) % nr; pts.push(ring[2 * i], ring[2 * i + 1]); fixed.push(1); }
+        continue;
+      }
+      const P = seq[(k + ns - 1) % ns];
+      if (P.kind !== 3) { pts.push(S[k][0], S[k][1]); fixed.push(0); }
+      const N = seq[(k + 1) % ns];
+      if (N.kind !== 3 && Math.hypot(T[k][0] - S[(k + 1) % ns][0], T[k][1] - S[(k + 1) % ns][1]) > 0.05) { pts.push(T[k][0], T[k][1]); fixed.push(0); }
+    }
+    break;
+  }
+  // (Two points under 5 cm apart are one.)
+  for (let k = pts.length / 2 - 1; k >= 1; k--) {
+    if (Math.abs(pts[2 * k] - pts[2 * k - 2]) < 0.05 && Math.abs(pts[2 * k + 1] - pts[2 * k - 1]) < 0.05) { pts.splice(2 * k, 2); fixed[k - 1] = fixed[k - 1] || fixed[k]; fixed.splice(k, 1); }
+  }
+  const np = pts.length / 2;
+  if (np < 3) return null;
+  // Rotate so a chain starts the list.
+  let a0 = 0;
+  if (chain) { for (let i = 0; i < np; i++) if (fixed[i] && !fixed[(i + np - 1) % np]) { a0 = i; break; } }
+  let P = [], fx = [];
+  for (let t = 0; t < np; t++) { const i = (a0 + t) % np; P.push(pts[2 * i], pts[2 * i + 1]); fx.push(fixed[i]); }
+  if (!isSimple(P)) return null;
+  const area0 = ringArea(P);
+  if (!(area0 >= ISLE_MIN)) return null;
+  // Every point within reach of the junction's nodes (a far intersection
+  // of two nearly parallel sides is no island).
+  let cx = 0, cz = 0;
+  for (let i = 0; i < np; i++) { cx += P[2 * i]; cz += P[2 * i + 1]; }
+  cx /= np; cz /= np;
+  let rad = 0;
+  for (const A of list) rad = Math.max(rad, Math.hypot(A.nx - D.x, A.nz - D.z) + A.trim + 10);
+  for (let i = 0; i < np; i++) if (Math.hypot(P[2 * i] - D.x, P[2 * i + 1] - D.z) > rad) return null;
+  // Round the convex corners that are not on the ring.
+  const R = [], RF = [];
+  for (let i = 0; i < np; i++) {
+    const px = P[2 * i], pz = P[2 * i + 1];
+    if (fx[i]) { R.push(px, pz); RF.push(1); continue; }
+    const j = (i + np - 1) % np, k = (i + 1) % np;
+    const ax = P[2 * j] - px, az = P[2 * j + 1] - pz, bx = P[2 * k] - px, bz = P[2 * k + 1] - pz;
+    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+    const turn = ax * bz - az * bx; // < 0: convex in a ring with positive area
+    if (la < 0.2 || lb < 0.2 || !(turn < 0)) { R.push(px, pz); RF.push(0); continue; }
+    const th = Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (la * lb))));
+    const tn = Math.tan(th / 2);
+    let T = Math.min(0.45 * la, 0.45 * lb, ISLE_ROUND / tn);
+    const r = T * tn;
+    if (!(r > 0.1)) { R.push(px, pz); RF.push(0); continue; }
+    const tax = px + (ax / la) * T, taz = pz + (az / la) * T, tbx = px + (bx / lb) * T, tbz = pz + (bz / lb) * T;
+    let bxx = ax / la + bx / lb, bzz = az / la + bz / lb;
+    const bl = Math.hypot(bxx, bzz) || 1;
+    bxx /= bl; bzz /= bl;
+    const d = r / Math.sin(th / 2), ox = px + bxx * d, oz = pz + bzz * d;
+    const a0r = Math.atan2(taz - oz, tax - ox);
+    let sw = Math.atan2(tbz - oz, tbx - ox) - a0r;
+    while (sw > Math.PI) sw -= TAU;
+    while (sw < -Math.PI) sw += TAU;
+    const segs = th < Math.PI / 2 ? 4 : 3;
+    for (let s = 0; s <= segs; s++) { const an = a0r + (sw * s) / segs; R.push(ox + Math.cos(an) * r, oz + Math.sin(an) * r); RF.push(0); }
+  }
+  if (!isSimple(R)) return null;
+  const area = ringArea(R);
+  let per = 0;
+  const nR = R.length / 2;
+  for (let i = 0; i < nR; i++) { const j = (i + 1) % nR; per += Math.hypot(R[2 * j] - R[2 * i], R[2 * j + 1] - R[2 * i + 1]); }
+  if (!(area >= ISLE_MIN) || 2 * area / per < ISLE_W) return null;
+  // Inside the junction's asphalt: every point (the ring's own points
+  // excepted) and no side across the ring.
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < nR; i++) {
+    const x = R[2 * i], z = R[2 * i + 1];
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    if (RF[i]) continue;
+    if (D.hull) { if (!inDraftArea(D, x, z)) return null; } else if (!pointInRing(ring, x, z)) return null;
+  }
+  if (!D.hull) {
+    for (let i = 0; i < nR; i++) {
+      const j = (i + 1) % nR;
+      if (RF[i] && RF[j]) continue;
+      for (let a = 0; a < nr; a++) {
+        const b = (a + 1) % nr;
+        if (segCross(R[2 * i], R[2 * i + 1], R[2 * j], R[2 * j + 1], ring[2 * a], ring[2 * a + 1], ring[2 * b], ring[2 * b + 1])) return null;
+      }
+    }
+  }
+  // Off every road that is not this junction's: no point inside another
+  // strip.
+  const near = ISLE_NEAR;
+  edgesNear((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 2, near);
+  for (let q = 0; q < near.length; q++) {
+    const e = edges[near[q]];
+    if (inner[e.id] || RIDE[e.id] || e.lanesF === undefined || e.bridge || e.causeway) continue;
+    let arm = false;
+    for (const A of list) if (A.e === e) { arm = true; break; }
+    if (arm) continue;
+    const a = nodes[e.a], o = (e.off || 0) + (EOFF ? EOFF[e.id] : 0), h = e.width / 2 - 0.2;
+    for (let i = 0; i <= nR; i++) {
+      const x = i < nR ? R[2 * i] : cx, z = i < nR ? R[2 * i + 1] : cz;
+      const t = (x - a.x) * e.ux + (z - a.z) * e.uz;
+      if (t < 0 || t > e.length) continue;
+      const s = -(x - a.x) * e.uz + (z - a.z) * e.ux - o;
+      if (Math.abs(s) < h) return null;
+    }
+  }
+  // The points off the ring, in order after the chain (for the cut).
+  const innerPts = [];
+  if (chain) for (let i = 0; i < nR; i++) if (!RF[i]) innerPts.push(R[2 * i], R[2 * i + 1]);
+  const fix = new Uint8Array(nR);
+  for (let i = 0; i < nR; i++) fix[i] = RF[i] && RF[(i + 1) % nR] ? 1 : 0;
+  return { ring: R, fix, area, i0: chain ? chain.i0 : -1, i1: chain ? chain.i1 : -1, inner: innerPts, isleArms, x0, z0, x1, z1 };
+}
+const ISLE_NEAR = [];
+// Is (x, z) on a draft fan junction's asphalt (its triangles)?
+function inDraftArea(D, x, z) {
+  const t = D.tris;
+  if (!t) return pointInRing(D.ring, x, z);
+  for (let k = 0; k + 5 < t.length; k += 6) if (inTri(t, k, x, z)) return true;
+  return false;
+}
+// The ring with island I cut out through a two-way bridge from its
+// nearest ring point that sees it (no side of the ring or of any island
+// crossed); null when none does.
+const KEY_C = [];
+function keyhole(ring, isle, all) {
+  const nr = ring.length / 2, ni = isle.length / 2;
+  // (The pairs nearest first; the first that sees is the bridge.)
+  const C = KEY_C;
+  C.length = 0;
+  for (let v = 0; v < ni; v++) for (let w = 0; w < nr; w++) C.push(Math.floor(Math.hypot(ring[2 * w] - isle[2 * v], ring[2 * w + 1] - isle[2 * v + 1]) * 100) * 1048576 + v * 1024 + w);
+  if (ni >= 1024 || nr >= 1024) return null;
+  C.sort((a, b) => a - b);
+  let bw = -1, bv = -1;
+  for (let c = 0; c < C.length && c < 64 && bw < 0; c++) {
+    const k = C[c] % 1048576, v = k >> 10, w = k & 1023;
+    const vx = isle[2 * v], vz = isle[2 * v + 1], wx = ring[2 * w], wz = ring[2 * w + 1];
+    let blocked = false;
+    for (let a = 0; a < nr && !blocked; a++) {
+      const b = (a + 1) % nr;
+      if (segCross(vx, vz, wx, wz, ring[2 * a], ring[2 * a + 1], ring[2 * b], ring[2 * b + 1])) blocked = true;
+    }
+    for (let q = 0; q < all.length && !blocked; q++) {
+      const P = all[q].ring, np = P.length / 2;
+      for (let a = 0; a < np && !blocked; a++) {
+        const b = (a + 1) % np;
+        if (segCross(vx, vz, wx, wz, P[2 * a], P[2 * a + 1], P[2 * b], P[2 * b + 1])) blocked = true;
+      }
+    }
+    // (Not through the island itself: the bridge leaves it outward.)
+    if (!blocked && pointInRing(isle, (vx * 0.98 + wx * 0.02), (vz * 0.98 + wz * 0.02))) blocked = true;
+    if (!blocked) { bw = w; bv = v; }
+  }
+  if (bw < 0) return null;
+  const out = [];
+  for (let i = 0; i <= bw; i++) out.push(ring[2 * i], ring[2 * i + 1]);
+  // The island against the ring's turn (a hole), from bv round to bv.
+  for (let t = 0; t <= ni; t++) { const i = (bv - t + ni) % ni; out.push(isle[2 * i], isle[2 * i + 1]); }
+  for (let i = bw; i < nr; i++) out.push(ring[2 * i], ring[2 * i + 1]);
+  return out;
+}
+// Is (x, z) on one of junction J's islands?
+export function inIsland(J, x, z) {
+  const L = J.islands;
+  for (let k = 0; k < L.length; k++) {
+    const I = L[k];
+    if (x < I.x0 || x > I.x1 || z < I.z0 || z > I.z1) continue;
+    if (pointInRing(I.ring, x, z)) return true;
+  }
+  return false;
 }
 
 const JCELL = 32;
@@ -1678,14 +2243,14 @@ export function edgePaint(city, e, out) {
     let dA, dB;
     if (geo.jEnd[qa] >= 0) {
       const inc = e.oneway ? false : o <= div + 0.01;
-      dA = sA + (geo.ctrl[qa] && room ? (inc ? STOP_BAR + STOP_HW : CW_FAR + CW_HW + 0.25) : LINE_GAP);
+      dA = sA + (geo.ctrl[qa] && room ? (inc ? STOP_BAR + STOP_HW : CW_FAR + CW_HW + 0.25) : geo.cw && geo.cw[qa] && room ? CW_FAR + CW_HW + 0.25 : LINE_GAP);
     } else if (geo.nbr[qa] >= 0) {
       const p = mapAt(geo, e, 0, o);
       dA = continues(city, geo, qa, p, fam) ? geo.miter[qa] * p : Math.max(geo.taper[qa], 2);
     } else dA = 0.5;
     if (geo.jEnd[qb] >= 0) {
       const inc = e.oneway ? true : o >= div - 0.01;
-      dB = sB - (geo.ctrl[qb] && room ? (inc ? STOP_BAR + STOP_HW : CW_FAR + CW_HW + 0.25) : LINE_GAP);
+      dB = sB - (geo.ctrl[qb] && room ? (inc ? STOP_BAR + STOP_HW : CW_FAR + CW_HW + 0.25) : geo.cw && geo.cw[qb] && room ? CW_FAR + CW_HW + 0.25 : LINE_GAP);
     } else if (geo.nbr[qb] >= 0) {
       const p = mapAt(geo, e, e.length, o);
       dB = continues(city, geo, qb, p, fam) ? e.length + geo.miter[qb] * p : e.length - Math.max(geo.taper[qb], 2);
@@ -1721,13 +2286,17 @@ export function edgePaint(city, e, out) {
   // Crosswalks and stop bars.
   for (let end = 0; end < 2; end++) {
     const q = qa + end;
-    if (!geo.ctrl[q] || !room) continue;
+    const cwOnly = !geo.ctrl[q] && geo.cw && geo.cw[q];
+    if ((!geo.ctrl[q] && !cwOnly) || !room) continue;
     const dir = end ? -1 : 1, d = end ? sB : sA;
     for (const c of [CW_NEAR, CW_FAR]) {
       const dd = d + dir * c;
       curbsAt(geo, e, dd);
       out.push(dd, CURBS.l + GUTTER, dd, CURBS.r - GUTTER, CW_HW, 0);
     }
+    // (0.15 R1: a crosswalk alone where a street crosses a divided road
+    // with no signal or stop sign: no stop bar.)
+    if (cwOnly) continue;
     const dd = d + dir * STOP_BAR;
     curbsAt(geo, e, dd);
     let lo, hi;

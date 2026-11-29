@@ -10,7 +10,7 @@
 // The answer is a pure function of the city and the point.
 
 import { divideOf, GUTTER } from './roadprofile.js';
-import { inJunctionArea, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt } from './junctions.js';
+import { inJunctionArea, inIsland, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt } from './junctions.js';
 
 export const CURB_H = 0.15; // m, curb step (docs/MAP.md edge contract)
 export const SIDEWALK_W = 2.0; // m, sidewalk on an edge without `sidewalk`
@@ -155,16 +155,20 @@ export function createGround(city) {
   let nearEdges = 0;
   function geoSurface(x, z, c, fills = true) {
     const js = cellJ[c];
+    let isle = false;
     for (let q = 0; q < js.length; q++) {
       const J = geo.junctions[js[q]];
       // (The junction's box holds its ring and its gores: off it, neither
       // holds the point.)
       if (x < J.x0 || x > J.x1 || z < J.z0 || z > J.z1) continue;
+      // (0.15 R1: a junction's islands are raised, curbed like a median,
+      // unless a strip or its paved gap runs there.)
+      if (J.islands && inIsland(J, x, z)) { isle = true; continue; }
       if (inJunctionArea(J, x, z)) return 1;
       for (let gq = 0; gq < J.gores.length; gq++) if (pointInRing(J.gores[gq].poly, x, z)) return 1;
     }
     const es = cellE[c];
-    let side = false, median = false;
+    let side = false, median = isle;
     nearEdges = 0;
     for (let q = 0; q < es.length; q++) {
       const k = es[q], o = 6 * k;
