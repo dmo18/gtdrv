@@ -11,7 +11,7 @@ import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
 import { DRAWN_T, FAR_LOT_COL } from './lotmesh.js';
 import { CURB_H, MEDIAN_PLANT } from '../world/roadprofile.js';
-import { buildRoadGeo, edgeStations, edgePaint, edgePoint, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, fanMouthHull, pointInRing } from '../world/junctions.js';
+import { buildRoadGeo, edgeStations, edgePaint, edgePoint, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP } from '../world/ground.js';
 
 // Vertex tints. Textures are painted pale, so these set the real tone.
@@ -854,15 +854,15 @@ function flatTris(bld, tris, y, color) {
 const CORNER_CUT = 1.5;
 // (A generator: each ground ask goes through onRoadAsk, which only stops
 // for a point whose narrow-gap net is not known yet; see realJunctionJob.)
-function* cornerTri(wb, G, J, ax, az, bx, bz, cx, cz, depth, over) {
+function* cornerTri(wb, G, city, J, ax, az, bx, bz, cx, cz, depth, over) {
   const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
-  let n = (yield* onRoadAsk(G, J, mx, mz, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, ax * 0.75 + mx * 0.25, az * 0.75 + mz * 0.25, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, bx * 0.75 + mx * 0.25, bz * 0.75 + mz * 0.25, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, cx * 0.75 + mx * 0.25, cz * 0.75 + mz * 0.25, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, (ax + bx) * 0.375 + mx * 0.25, (az + bz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, (bx + cx) * 0.375 + mx * 0.25, (bz + cz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
-  n += (yield* onRoadAsk(G, J, (cx + ax) * 0.375 + mx * 0.25, (cz + az) * 0.375 + mz * 0.25, over)) ? 1 : 0;
+  let n = (yield* onRoadAsk(G, city, J, mx, mz, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, ax * 0.75 + mx * 0.25, az * 0.75 + mz * 0.25, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, bx * 0.75 + mx * 0.25, bz * 0.75 + mz * 0.25, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, cx * 0.75 + mx * 0.25, cz * 0.75 + mz * 0.25, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, (ax + bx) * 0.375 + mx * 0.25, (az + bz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, (bx + cx) * 0.375 + mx * 0.25, (bz + cz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
+  n += (yield* onRoadAsk(G, city, J, (cx + ax) * 0.375 + mx * 0.25, (cz + az) * 0.375 + mz * 0.25, over)) ? 1 : 0;
   if (n === 7) return;
   const lab = Math.hypot(bx - ax, bz - az), lbc = Math.hypot(cx - bx, cz - bz), lca = Math.hypot(ax - cx, az - cz);
   const long = Math.max(lab, lbc, lca);
@@ -873,26 +873,61 @@ function* cornerTri(wb, G, J, ax, az, bx, bz, cx, cz, depth, over) {
     const qx = long === lab ? bx : long === lbc ? cx : ax, qz = long === lab ? bz : long === lbc ? cz : az;
     for (let t = 1; t < long && !n; t += 1) {
       const f = t / long;
-      if (yield* onRoadAsk(G, J, (px + (qx - px) * f) * 0.75 + mx * 0.25, (pz + (qz - pz) * f) * 0.75 + mz * 0.25, over)) n = 1;
+      if (yield* onRoadAsk(G, city, J, (px + (qx - px) * f) * 0.75 + mx * 0.25, (pz + (qz - pz) * f) * 0.75 + mz * 0.25, over)) n = 1;
     }
   }
   if (n === 0 || depth >= 3 || long < CORNER_CUT) {
-    if (n > 0 && (yield* onRoadAsk(G, J, mx, mz, over))) return;
+    if (n > 0 && (yield* onRoadAsk(G, city, J, mx, mz, over))) return;
     TRI6[0] = ax; TRI6[1] = az; TRI6[2] = bx; TRI6[3] = bz; TRI6[4] = cx; TRI6[5] = cz;
     flatTris(wb, TRI6, CURB_H, COL.sidewalk);
     return;
   }
   const abx = (ax + bx) / 2, abz = (az + bz) / 2, bcx = (bx + cx) / 2, bcz = (bz + cz) / 2, cax = (cx + ax) / 2, caz = (cz + az) / 2;
-  yield* cornerTri(wb, G, J, ax, az, abx, abz, cax, caz, depth + 1, over);
-  yield* cornerTri(wb, G, J, abx, abz, bx, bz, bcx, bcz, depth + 1, over);
-  yield* cornerTri(wb, G, J, cax, caz, bcx, bcz, cx, cz, depth + 1, over);
-  yield* cornerTri(wb, G, J, abx, abz, bcx, bcz, cax, caz, depth + 1, over);
+  yield* cornerTri(wb, G, city, J, ax, az, abx, abz, cax, caz, depth + 1, over);
+  yield* cornerTri(wb, G, city, J, abx, abz, bx, bz, bcx, bcz, depth + 1, over);
+  yield* cornerTri(wb, G, city, J, cax, caz, bcx, bcz, cx, cz, depth + 1, over);
+  yield* cornerTri(wb, G, city, J, abx, abz, bcx, bcz, cax, caz, depth + 1, over);
 }
 // Road at (x, z) as a junction corner sees it: the fan's area, or road in
-// world/ground.js surfaceAt.
-function* onRoadAsk(G, J, x, z, over) {
+// world/ground.js surfaceAt. Ground another face already draws level with
+// the pad counts too (the two fought, 0.15 R1 audit): any junction's
+// island (Downtown -1023, 968, a corner of one junction on the pocket
+// island of the next), and median ground inside a strip's drawn median
+// band (South -3955, 3610, Southwest 3rd Avenue).
+function onIsland(geo, x, z) {
+  const l = junctionsAt(geo, x, z);
+  for (let k = 0; k < l.length; k++) if (l[k].islands && inIsland(l[k], x, z)) return true;
+  return false;
+}
+// (Ids of the strips near a point, reused.)
+const NEAR_E = [];
+// Does (x, z) lie in a median band realEdgeJob draws (between the
+// strip's trims, its median there, no gore or gap on the left)?
+function onMedianBand(city, G, x, z) {
+  const geo = city.roadGeo;
+  if (!city.edgesNear) return false;
+  const ids = city.edgesNear(x, z, 5, NEAR_E);
+  for (let q = 0; q < ids.length; q++) {
+    const k = ids[q], e = city.edges[k];
+    if (e.ped || geo.inner[k] || !(medianBand(e) > 0)) continue;
+    const a = city.nodes[e.a], ox = x - a.x, oz = z - a.z;
+    const d = ox * e.ux + oz * e.uz, s = -ox * e.uz + oz * e.ux;
+    // (The band's ends follow the strip's miter, as edgeStations has it.)
+    if (d < geo.trim[2 * k] + geo.miter[2 * k] * s || d > e.length - geo.trim[2 * k + 1] + geo.miter[2 * k + 1] * s) continue;
+    const cl = curbsAt(geo, e, d).l;
+    if (s > cl) continue;
+    const m = medianAt(city, e, d, cl);
+    if (!(m > 0) || s < cl - m) continue;
+    if (supAt(geo, e, 1, d) || G.gapAt(k, 1, d) > 0) continue;
+    return true;
+  }
+  return false;
+}
+function* onRoadAsk(G, city, J, x, z, over) {
   if (J.fan && inJunctionArea(J, x, z)) return true;
-  return (yield* surfaceAsk(G, x, z, over)) === 1;
+  if (onIsland(city.roadGeo, x, z)) return true;
+  const s = yield* surfaceAsk(G, x, z, over);
+  return s === 1 || (s === 3 && onMedianBand(city, G, x, z));
 }
 // G.surfaceAt(x, z); with over, the cheap answer when the ground has it
 // (surfaceTry), else the ground's sliced ask (surfaceAtJob).
@@ -1048,7 +1083,7 @@ export function* realJunctionJob(city, B, n, own, over) {
     if (c.tris) {
       const t = c.tris;
       for (let k = 0; k + 5 < t.length; k += 6) {
-        yield* cornerTri(wb, GJ, J, t[k], t[k + 1], t[k + 2], t[k + 3], t[k + 4], t[k + 5], 0, over);
+        yield* cornerTri(wb, GJ, city, J, t[k], t[k + 1], t[k + 2], t[k + 3], t[k + 4], t[k + 5], 0, over);
         if (over && over()) yield 'junction';
       }
     }
@@ -1165,7 +1200,10 @@ export function* realEdgeJob(city, B, e, own, over) {
     const cx = wx(d, oc), cz = wz(d, oc);
     for (let k = 0; k + 3 < NOSE.length; k += 2) {
       TRI6[0] = cx; TRI6[1] = cz; TRI6[2] = NOSE[k]; TRI6[3] = NOSE[k + 1]; TRI6[4] = NOSE[k + 2]; TRI6[5] = NOSE[k + 3];
-      flatTris(mb, TRI6, CURB_H, col);
+      // (Just under the sidewalks' top, as its middle fill: a nose that
+      // runs into a junction corner's pad or a crossing road's sidewalk
+      // fought it level, 0.15 R1 audit.)
+      flatTris(mb, TRI6, CURB_H - 0.002, col);
       let ax = NOSE[k], az = NOSE[k + 1], bx = NOSE[k + 2], bz = NOSE[k + 3];
       if (-(bz - az) * ((ax + bx) / 2 - cx) + (bx - ax) * ((az + bz) / 2 - cz) < 0) { const tx = ax, tz = az; ax = bx; az = bz; bx = tx; bz = tz; }
       wb.wall(ax, az, bx, bz, -0.02, CURB_H, COL.curb, 0, 0, 0.2, 0.05, 1, 1);
@@ -1351,8 +1389,11 @@ export function* realEdgeJob(city, B, e, own, over) {
         const lo0 = side ? b0 - w0 : b0, hi0 = side ? b0 : b0 + w0, lo1 = side ? b1 - w1 : b1, hi1 = side ? b1 : b1 + w1;
         // (0.13.3: beyond a planted median, lawn like the median, not a
         // pale seam of concrete down the middle of a green.)
+        // (Just under the sidewalks' top, as a median's square stop: a
+        // facing road's own fill over the same gap is concrete at CURB_H,
+        // and the two fought; South, Southwest 15th Road at -1835, 2098.)
         const lawn = side === 1 && med > 0 && e.median > MEDIAN_PLANT;
-        orientedQuad((lawn ? B.grass : B.sidewalk).at(mx, mz), wx(d0, hi0), wz(d0, hi0), wx(d1, hi1), wz(d1, hi1), wx(d1, lo1), wz(d1, lo1), wx(d0, lo0), wz(d0, lo0), CURB_H, lawn ? COL.lawn : COL.sidewalk);
+        orientedQuad((lawn ? B.grass : B.sidewalk).at(mx, mz), wx(d0, hi0), wz(d0, hi0), wx(d1, hi1), wz(d1, hi1), wx(d1, lo1), wz(d1, lo1), wx(d0, lo0), wz(d0, lo0), lawn ? CURB_H - 0.002 : CURB_H, lawn ? COL.lawn : COL.sidewalk);
       }
     }
   }

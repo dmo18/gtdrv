@@ -74,8 +74,11 @@ test('lot layers stand at least 2 cm apart (lotmesh.js)', () => {
 // Overlapping pairs under MIN_GAP apart, `same`: within one material
 // (tones of a builder's vertex colors) or across materials.
 const built = new Map();
-function fights(region, same) {
-  let F = built.get(region);
+// spots: more points whose street tile is built too (the tile holding
+// each, as the stream builds it).
+function fights(region, same, spots = null) {
+  const key = region + (spots ? ':' + spots.join(',') : '');
+  let F = built.get(key);
   if (!F) {
     const city = createMiamiCity(JSON.parse(fs.readFileSync(new URL(`../src/world/data/${region}.json`, import.meta.url), 'utf8')), { region });
     const warn = console.warn;
@@ -83,14 +86,19 @@ function fights(region, same) {
     try {
       const group = buildRealCity(city, createCollisionWorld(), { textures: tex, startNear: -1 });
       const at = { position: { x: city.spawn.x, y: 2, z: city.spawn.z } };
-      while (group.userData.stream.flush(at, 90, true));
+      const S = group.userData.stream;
+      if (spots) {
+        for (let k = 0; k + 1 < spots.length; k += 2) while (S.flush({ position: { x: spots[k], y: 0, z: spots[k + 1] } }, 1, true));
+      } else {
+        while (S.flush(at, 90, true));
+      }
       F = flatFaces(group);
     } finally {
       console.warn = warn;
     }
-    built.set(region, F);
+    built.set(key, F);
   }
-  assert.ok(F.length > 2000, `flat faces ${F.length}`);
+  assert.ok(F.length > (spots ? 500 : 2000), `flat faces ${F.length}`);
   const cells = new Map();
   F.forEach((f, i) => {
     const x0 = Math.floor(Math.min(f.v[0], f.v[3], f.v[6]) / 2), x1 = Math.floor(Math.max(f.v[0], f.v[3], f.v[6]) / 2);
@@ -139,5 +147,24 @@ for (const region of REGIONS) {
   // pieces of two tones at 0 (Downtown). Recorded as todo so it shows.
   test(`${region}: no two overlapping flat ground faces of one material in different tones within 2 mm`, { todo: 'road paint and asphalt tones in citymesh.js' }, () => {
     assert.deepEqual(fights(region, true), []);
+  });
+}
+
+// (0.15 R1 audit, every street tile of the five regions built and checked:
+// D/B/N/W/S 141 / 56 / 2 / 11 / 88 pairs before, 11 / 5 / 0 / 0 / 4 after.)
+// The spots fixed: a junction corner pad on the next junction's pocket
+// island (Downtown), a lawn fill beyond a planted median over a facing
+// road's concrete fill (Southwest 15th Road), corner pads over a drawn
+// median band (Southwest 3rd Avenue), median noses into corner pads and
+// sidewalks (Beach, Downtown, West).
+const SPOTS = {
+  'miami-downtown': [-1023, 968, -730, 925, -730, 288],
+  'miami-south': [-1835, 2098, -3955, 3610],
+  'miami-beach': [1778, 15, 5363, -3765],
+  'miami-west': [-3185, -1290],
+};
+for (const region of Object.keys(SPOTS)) {
+  test(`${region}: the island, fill, median and nose spots of the 0.15 R1 audit have no overlapping flat faces of different materials within 2 mm`, () => {
+    assert.deepEqual(fights(region, false, SPOTS[region]), []);
   });
 }
