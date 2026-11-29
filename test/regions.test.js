@@ -118,13 +118,19 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // riders (a link drawn inside an avenue, North Miami Avenue at 31st
 // Street) leave the junction there one node, so North's buildings, lots
 // and lot grid and West's buildings follow. Edges unchanged.
+// Q2 long-drive re-pin (deliberate; docs/STATUS.md "Q2"): a junction's
+// inner roads are its asphalt (junctions.js innerAsphalt), islands are cut
+// back off them, tapers no longer take a curb into the lanes and two
+// opposite one-ways that no pair parts move apart: the ring data the nodes
+// carry change on the Beach, in the South and in the whole box, whose
+// buildings, lots and lot grid follow the new asphalt. Edges unchanged.
 const PINNED = {
-  [WHOLE_BOX]: { nodes: '812ed438', edges: '385dd2ce', buildings: '980b986a', lots: '96ca1a31', lotGrid: 'c868fc35' },
+  [WHOLE_BOX]: { nodes: 'de06bed0', edges: '385dd2ce', buildings: '99270d04', lots: '0cccdf7e', lotGrid: 'fdcab9e5' },
   'miami-downtown': { nodes: '36f779e3', edges: '03f7e4c5', buildings: 'f766fff4', lots: 'aa0b92ba', lotGrid: 'd7b09806' },
-  'miami-beach': { nodes: '6b24b71b', edges: '6d7bbc13', buildings: '295fbee2', lots: 'a81384f7', lotGrid: '3623cd94' },
+  'miami-beach': { nodes: 'd2269dec', edges: '6d7bbc13', buildings: '295fbee2', lots: 'a81384f7', lotGrid: '3623cd94' },
   'miami-north': { nodes: '8d2d4ab8', edges: '9ce177fa', buildings: '860e234a', lots: '42f073e2', lotGrid: 'db271449' },
   'miami-west': { nodes: '5c2438bd', edges: '7ce5a3f0', buildings: '26db0d25', lots: '58745618', lotGrid: '1357772b' },
-  'miami-south': { nodes: '5f1bb74f', edges: '436e2f24', buildings: 'b29800fc', lots: '7e89ece9', lotGrid: '8248a05f' },
+  'miami-south': { nodes: '0cb5fa6c', edges: '436e2f24', buildings: 'b29800fc', lots: '7e89ece9', lotGrid: '8248a05f' },
 };
 const fpOf = (c) => {
   const f = cityFingerprint(c);

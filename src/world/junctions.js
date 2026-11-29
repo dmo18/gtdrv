@@ -31,7 +31,7 @@
 // Lateral offsets are meters right of the node line seen a -> b (the edge
 // frame of docs/MAP.md); along distances are meters from node a.
 
-import { GUTTER, paintLines, divideOf, PAIR_MAX, PAIR_END_MAX, endGap } from './roadprofile.js';
+import { GUTTER, paintLines, divideOf, PAIR_MAX, PAIR_END_MAX, endGap, profileLaneOffset } from './roadprofile.js';
 
 export const CLUSTER_LEN = 14;
 export const STUB_LEN = 8;
@@ -498,10 +498,28 @@ export function inJunctionArea(J, x, z) {
   if (x < J.x0 || x > J.x1 || z < J.z0 || z > J.z1) return false;
   // (0.15 R1: a ring's islands are cut out of it, a keyhole; a fan's are
   // asked for.)
-  if (!J.fan) return pointInRing(J.ring, x, z);
+  if (!J.fan) {
+    if (pointInRing(J.ring, x, z)) return true;
+    if (!J.inner) return false;
+  }
   if (J.islands && inIsland(J, x, z)) return false;
-  for (let k = 0; k < J.tris.length; k += 6) if (inTri(J.tris, k, x, z)) return true;
-  return false;
+  if (J.fan) for (let k = 0; k < J.tris.length; k += 6) if (inTri(J.tris, k, x, z)) return true;
+  // (Q2: the inner roads' strips, innerAsphalt.)
+  const T = J.inner;
+  if (!T) return false;
+  let hit = false;
+  for (let k = 0; k < T.length && !hit; k += 6) if (inTri(T, k, x, z)) hit = true;
+  if (!hit) return false;
+  // (Not on an arm's own strip past its mouth.)
+  const C = J.innerCut;
+  for (let k = 0; k < C.length; k += 6) {
+    const ox = x - C[k], oz = z - C[k + 1];
+    const s = ox * C[k + 2] + oz * C[k + 3];
+    if (s <= 0 || s > 25) continue;
+    const o = -ox * C[k + 3] + oz * C[k + 2];
+    if (o >= C[k + 4] && o <= C[k + 5]) return false;
+  }
+  return true;
 }
 
 export function pointInRing(ring, x, z) {
@@ -671,8 +689,13 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   // (One linear fade over the longer run, exact at the mouth: armMid
   // there.)
   arms.forEach((list) => alignThrough(list));
+  // (Q2) Ends whose taper parts the two halves of a pair (a pair half's
+  // end target, two arms moved side by side): `sep`.
+  const sep = new Uint8Array(2 * NE);
+  for (let q = 0; q < 2 * NE; q++) if (taper[q] > 0) sep[q] = 1;
   armAt.forEach((A) => {
     if (!((A.tl > 0 && A.shift) || (A.alT > 0 && A.al))) return;
+    if (A.tl > 0 && A.shift) sep[A.q] = 1;
     const sg = A.end ? -1 : 1, e = A.e, own = A.own * sg, T = Math.max(A.tp, A.tl, A.alT);
     const c = T > A.trim + 0.5 ? own + (armMid(A, A.trim) * sg - own) * T / (T - A.trim) : armMid(A, 0) * sg;
     tcl[A.q] = c - e.width / 2;
@@ -680,6 +703,23 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
     taper[A.q] = T;
     tlin[A.q] = 1;
   });
+  // (Q2, docs/LONGDRIVE.md) A taper never takes a curb into the lanes.
+  // Traffic drives the lanes of the cross section (roadprofile.js, moved
+  // by `eoff` and stripShift alone), not the tapered strip: a shift
+  // through a junction or a bend's mean curbs put the far curb 1 to 4 m
+  // into the outer lane (a wheel on the sidewalk on Chase Avenue, a link's
+  // whole lane on the curb). The curb on the side the strip moves away
+  // from stays where the lanes need it (the outer lane's edge; a parking
+  // lane or the gutter may go): the strip widens there instead. (Not where
+  // the taper parts a pair's halves, `sep`: both curbs move, and the lanes
+  // with them, stripShift.)
+  for (let q = 0; q < 2 * NE; q++) {
+    if (!(taper[q] > 0) || sep[q]) continue;
+    const e = edges[q >> 1];
+    const B = laneBand(e, eoff[e.id]);
+    if (tcl[q] > B.l) tcl[q] = B.l;
+    if (tcr[q] < B.r) tcr[q] = B.r;
+  }
   // Bends: mitered joins and tapers.
   for (let i = 0; i < NN; i++) {
     if (arms.has(find(uf, i)) || deg(i) !== 2) continue;
@@ -709,7 +749,10 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
     let lc2 = taper[q2] > 0 ? tcl[q2] : o2 - e2.width / 2, rc2 = taper[q2] > 0 ? tcr[q2] : o2 + e2.width / 2;
     if (f < 0) { const t = lc2; lc2 = -rc2; rc2 = -t; }
     if (Math.abs(lc1 - lc2) > 0.05 || Math.abs(rc1 - rc2) > 0.05) {
-      const ml = (lc1 + lc2) / 2, mr = (rc1 + rc2) / 2;
+      // (Q2) The wider of the two on each side, not the mean: the mean
+      // took the wider road's curb half its change into its outer lane at
+      // the node (a lane drop, a jog), where traffic still drives it.
+      const ml = Math.min(lc1, lc2), mr = Math.max(rc1, rc2);
       // (0.13.8) A linear taper as long as the change needs (1 in
       // TAPER_SLOPE, at least TAPER_LEN) up to half of each edge: a
       // 10 m smoothstep made a 3 m jog read as a kink in the street.
@@ -793,6 +836,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
     }
     for (let armIdx = 0; armIdx < list.length; armIdx++) list[armIdx].isleL = false;
     if (edgesNear && g.length > 1) islandsOf(J, list, g, nodes, edges, inner, PG, edgesNear);
+    if (g.length > 1) innerAsphalt(J, g, nodes, edges, uf, PG);
     J = finishJunction(J);
     for (const G of J.gores) {
       sup[2 * G.qa + G.sideA] = Math.max(sup[2 * G.qa + G.sideA], G.la);
@@ -986,6 +1030,26 @@ function riders(nodes, edges, edgesNear) {
   return out;
 }
 
+// The curbs the lanes of edge e need (edge frame, right of a -> b, `sh`
+// m moved): the outer edge of the outermost lane each side (Q2; the
+// gutter may go, a sedan's wheel is then still 0.9 m in from the curb).
+// The plain strip where the edge has no lane profile. (One shared object:
+// read it before the next call.)
+const BAND = { l: 0, r: 0 };
+function laneBand(e, sh) {
+  const o = (e.off || 0) + sh, h = e.width / 2;
+  BAND.l = o - h; BAND.r = o + h;
+  if (!(e.laneW > 0) || e.lanesF === undefined) return BAND;
+  let lo = Infinity, hi = -Infinity;
+  for (let k = 0; k < (e.lanesF || 0); k++) { const v = profileLaneOffset(e, k, true); if (v < lo) lo = v; if (v > hi) hi = v; }
+  for (let k = 0; k < (e.lanesB || 0); k++) { const v = -profileLaneOffset(e, k, false); if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!(hi >= lo)) return BAND;
+  const w = e.laneW / 2;
+  BAND.l = Math.max(BAND.l, lo + sh - w);
+  BAND.r = Math.min(BAND.r, hi + sh + w);
+  return BAND;
+}
+
 // Two one-way ways in the same direction drawn over each other (a turn
 // roadway beside its street, a duplicated way): each is drawn moved away
 // from the other by half the overlap (per edge, m right of its node line;
@@ -1015,7 +1079,46 @@ function sideShifts(nodes, edges, edgesNear) {
     }
     out[e.id] = shift;
   }
+  oppositeShifts(nodes, edges, edgesNear, out, near);
   return out;
+}
+// (Q2, docs/LONGDRIVE.md) Two one-ways the opposite way drawn over each
+// other that no pair parts (pairmerge.js pairs each half with its partner
+// and moves both; two unpaired links, or a half whose partner is paired
+// with another edge, were left on top of each other: traffic met head on
+// in one strip, SE 2nd Avenue at SE 4th Street, the links of the
+// MacArthur Causeway ramps): each moves clear of the other, by half the
+// overlap when the other moves for it as well, else by all of it. The
+// overlap is measured at the edge's midpoint between the strips as drawn
+// (`off` included).
+function oppositeShifts(nodes, edges, edgesNear, out, near) {
+  // (Not a short edge: one inside a junction's cluster is its asphalt.)
+  const free = (x) => x.oneway && !x.causeway && !x.bridge && !RIDE[x.id] && !x.ped && x.length >= CLUSTER_LEN && (!(x.pair >= 0) || edges[x.pair].pair !== x.id);
+  const who = new Int32Array(edges.length).fill(-1), amt = new Float64Array(edges.length);
+  for (let eIdx = 0; eIdx < edges.length; eIdx++) {
+    const e = edges[eIdx];
+    if (!free(e) || out[eIdx]) continue;
+    const a = nodes[e.a], b = nodes[e.b];
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    edgesNear(mx, mz, 20, near);
+    for (let i = 0; i < near.length; i++) {
+      const o = edges[near[i]];
+      if (o === e || !o.oneway || o.bridge || o.causeway || RIDE[o.id] || o.ped || o.length < CLUSTER_LEN || e.ux * o.ux + e.uz * o.uz > -0.9) continue;
+      if (o.pair === e.id && e.pair === o.id) continue;
+      const oa = nodes[o.a];
+      const t = (mx - oa.x) * o.ux + (mz - oa.z) * o.uz;
+      if (t < 0 || t > o.length) continue;
+      // o's node line, e's frame; the nearest lanes of the two (o's lanes
+      // are to its own right: e's left). The lanes, not the strips, part:
+      // two lane widths between their centers.
+      const lat = (oa.x + o.ux * t - mx) * -e.uz + (oa.z + o.uz * t - mz) * e.ux;
+      const eB = laneBand(e, 0), el = eB.l, er = eB.r;
+      const oB = laneBand(o, 0), ol = lat - oB.r, or = lat - oB.l;
+      const over = Math.min(er, or) - Math.max(el, ol);
+      if (over > 0.3 && over > Math.abs(amt[eIdx])) { who[eIdx] = o.id; amt[eIdx] = (ol + or) / 2 > (el + er) / 2 ? -over : over; }
+    }
+  }
+  for (let k = 0; k < edges.length; k++) if (who[k] >= 0) out[k] = who[who[k]] === k ? amt[k] / 2 : amt[k];
 }
 
 // A node of two edges is a junction when the road turns sharply there or
@@ -1624,6 +1727,117 @@ function buildJunction(id, nodes, g, list, C, PG, forceHull = false) {
     ring: poly, tris: n < 2 ? null : area, corners, gores, arms: list, x0, z0, x1, z1, hullRing: forceHull,
   };
 }
+// (Q2, docs/LONGDRIVE.md) The roads inside a junction of two or more
+// nodes are asphalt along their whole length. The ring runs from one arm's
+// mouth to the next; where the cluster is long or bent (a two-way street
+// that splits into a one-way pair over 50 m, a turning loop at a street's
+// end) the inner roads ran outside it and traffic drove their lanes over
+// lawn, curbs and sidewalk corners, with nothing drawn under the wheels.
+// `inner`: triangles (x, z, x, z, x, z) of each inner road's strip from
+// node to node, and at a node two or more of them meet, the convex hull of
+// their strip ends there (the outside of the bend). inJunctionArea holds
+// them; islands stay cut out (they keep ISLE_MARGIN off every inner road).
+// Island I (islandsOf's) off the strip of an inner road from (ax, az)
+// along (ux, uz) for L m, curbs l..r: where it reaches onto the strip it
+// is cut along the curb on its own side (the new side curbed); false when
+// nothing worth keeping is left (under ISLE_MIN m2). Left as it is where
+// the cut would take ground off it beyond the strip's ends.
+function clipIsle(I, ax, az, ux, uz, L, l, r) {
+  const P = I.ring, n = P.length / 2;
+  let cx = 0, cz = 0, inside = false;
+  for (let i = 0; i < n; i++) {
+    cx += P[2 * i]; cz += P[2 * i + 1];
+    const t = (P[2 * i] - ax) * ux + (P[2 * i + 1] - az) * uz, s = -(P[2 * i] - ax) * uz + (P[2 * i + 1] - az) * ux;
+    if (t > 0 && t < L && s > l + 0.05 && s < r - 0.05) inside = true;
+  }
+  if (!inside) return true;
+  cx /= n; cz /= n;
+  const sc = -(cx - ax) * uz + (cz - az) * ux, right = sc > (l + r) / 2, c = right ? r : l;
+  // Signed distance into the kept side.
+  const f = (i) => (right ? 1 : -1) * ((-(P[2 * i] - ax) * uz + (P[2 * i + 1] - az) * ux) - c);
+  const out = [], fx = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, fi = f(i), fj = f(j);
+    if (fi < 0) {
+      const t = (P[2 * i] - ax) * ux + (P[2 * i + 1] - az) * uz;
+      if (t < -1 || t > L + 1) return true;
+    }
+    const ix = () => { const k = fi / (fi - fj); out.push(P[2 * i] + (P[2 * j] - P[2 * i]) * k, P[2 * i + 1] + (P[2 * j + 1] - P[2 * i + 1]) * k); };
+    // (Each point carries the flag of the side it starts: a cut side is
+    // curbed.)
+    if (fi >= 0) { out.push(P[2 * i], P[2 * i + 1]); fx.push(I.fix[i]); if (fj < 0) { ix(); fx.push(0); } } else if (fj >= 0) { ix(); fx.push(I.fix[i]); }
+  }
+  if (out.length < 6 || Math.abs(ringArea(out)) < ISLE_MIN || !isSimple(out)) return false;
+  I.ring = new Float64Array(out);
+  I.fix = Uint8Array.from(fx);
+  I.tris = new Float64Array(triangulate(out));
+  I.x0 = I.z0 = Infinity; I.x1 = I.z1 = -Infinity;
+  for (let k = 0; k < out.length; k += 2) {
+    if (out[k] < I.x0) I.x0 = out[k]; if (out[k] > I.x1) I.x1 = out[k];
+    if (out[k + 1] < I.z0) I.z0 = out[k + 1]; if (out[k + 1] > I.z1) I.z1 = out[k + 1];
+  }
+  return true;
+}
+function innerAsphalt(D, g, nodes, edges, uf, PG) {
+  const tris = [], ends = new Map();
+  for (let m = 0; m < g.length; m++) {
+    const ne = LV[g[m]];
+    for (let j = 0; j < ne.length; j++) {
+      const e = edges[ne[j]];
+      // (Not a bridge: its deck is the bridge code's, render/citymesh.js.)
+      if (e.a !== g[m] || find(uf, e.a) !== find(uf, e.b) || e.ped || e.bridge || !(e.length > 0.05)) continue;
+      const a = nodes[e.a], b = nodes[e.b], ux = (b.x - a.x) / e.length, uz = (b.z - a.z) / e.length;
+      // (Its lanes and gutters: a parking lane inside a junction is no
+      // road, and lots stand on the cross section's outer parts there.)
+      const B = laneBand(e, PG.eoff[e.id]), bl = B.l - GUTTER, br = B.r + GUTTER;
+      const ca = curbsAt(PG, e, 0), sa = stripShift(PG, e, 0), la = Math.max(ca.l, bl + sa), ra = Math.min(ca.r, br + sa);
+      const cb = curbsAt(PG, e, e.length), sb = stripShift(PG, e, e.length), lb = Math.max(cb.l, bl + sb), rb = Math.min(cb.r, br + sb);
+      const p = [
+        a.x - uz * la, a.z + ux * la, a.x - uz * ra, a.z + ux * ra,
+        b.x - uz * rb, b.z + ux * rb, b.x - uz * lb, b.z + ux * lb,
+      ];
+      tris.push(p[0], p[1], p[2], p[3], p[4], p[5], p[0], p[1], p[4], p[5], p[6], p[7]);
+      // (An island the faces left on the road's lanes, a pocket whose
+      // sides did not see this road: cut back to its curb.)
+      if (D.islands) for (let k = D.islands.length - 1; k >= 0; k--) if (!clipIsle(D.islands[k], a.x, a.z, ux, uz, e.length, Math.max(la, lb), Math.min(ra, rb))) D.islands.splice(k, 1);
+      // (Per node: the two corners of this end and its direction out.)
+      for (const [id, k, sg] of [[e.a, 0, 1], [e.b, 4, -1]]) {
+        let l = ends.get(id);
+        if (!l) ends.set(id, (l = []));
+        l.push(p[k], p[k + 1], p[k + 2], p[k + 3], ux * sg, uz * sg);
+      }
+    }
+  }
+  // (Only two ends that run on through the node, over 120 degrees apart:
+  // the hull of a sharper pair or of three filled the wedge between the
+  // roads, where lots and their fences stand.)
+  ends.forEach((P) => {
+    for (let i = 0; i < P.length; i += 6) {
+      for (let j = i + 6; j < P.length; j += 6) {
+        if (P[i + 4] * P[j + 4] + P[i + 5] * P[j + 5] > -0.5) continue;
+        const H = hullOf([P[i], P[i + 1], P[i + 2], P[i + 3], P[j], P[j + 1], P[j + 2], P[j + 3]]), nh = H.length / 2;
+        for (let h = 1; h + 1 < nh; h++) tris.push(H[0], H[1], H[2 * h], H[2 * h + 1], H[2 * h + 2], H[2 * h + 3]);
+      }
+    }
+  });
+  if (D.islands && !D.islands.length) D.islands = null;
+  if (!tris.length) return;
+  D.inner = new Float64Array(tris);
+  // Past an arm's mouth its own strip takes over (its paint, its curbs):
+  // per arm the mouth point, the arm's direction out and its curbs there
+  // (arm frame, right positive), for inJunctionArea.
+  const cut = [];
+  for (const A of D.arms) {
+    const l = mouthLat(PG, A, false), r = mouthLat(PG, A, true);
+    cut.push(A.nx + A.ux * A.trim, A.nz + A.uz * A.trim, A.ux, A.uz, Math.min(l, r), Math.max(l, r));
+  }
+  D.innerCut = new Float64Array(cut);
+  for (let k = 0; k < tris.length; k += 2) {
+    if (tris[k] < D.x0) D.x0 = tris[k]; if (tris[k] > D.x1) D.x1 = tris[k];
+    if (tris[k + 1] < D.z0) D.z0 = tris[k + 1]; if (tris[k + 1] > D.z1) D.z1 = tris[k + 1];
+  }
+}
+
 // The kept draft as a junction: typed arrays, its asphalt triangulated.
 // (0.15) A sidewalk corner triangle whose middle lies on the junction's
 // own asphalt (a corner cut by a chord, a skewed ring) is left out: no
@@ -1639,7 +1853,7 @@ function finishJunction(D) {
     id: D.id, lead: D.lead, nodes: new Int32Array(D.nodes), x: D.x, z: D.z, signal: D.signal, stop: D.stop, hull: D.hull, fan: D.fan,
     ring: new Float64Array(D.ring), tris: D.arms.length < 2 ? new Float64Array(0) : new Float64Array(D.tris || triangulate(D.ring)),
     corners, gores: D.gores, arms: new Int32Array(qs), x0: D.x0, z0: D.z0, x1: D.x1, z1: D.z1, hullRing: D.hullRing,
-    islands: D.islands || null,
+    islands: D.islands || null, inner: D.inner || null, innerCut: D.innerCut || null,
   };
   for (let k = 0; k < corners.length; k++) {
     const c = corners[k];
@@ -2194,12 +2408,33 @@ export function edgeStations(geo, e, piece, out) {
 const PL = [], PN = [];
 const familyOf = (kind) => (kind === 'yellow2' || kind === 'yellow' || kind === 'turn' ? 1 : 0);
 const DS = [];
-// Where a paint line at lateral o (the untapered strip) lies at d: at the
-// same fraction of the way across the tapered strip.
+// Where a paint line at lateral o (the untapered strip) lies at d. (Q2)
+// A line on the lanes stays where traffic drives them (roadprofile.js
+// lanes, moved by `eoff` alone: the tapers do not move them); a line
+// beside them (an edge line, a parking line) moves with its curb, never
+// onto the lanes. (It was the same fraction of the way across the tapered
+// strip: lane lines 1 to 2 m off the lanes cars drive where a strip
+// tapered.)
 function mapAt(geo, e, d, o) {
-  const base = (e.off || 0) + geo.eoff[e.id] - e.width / 2;
-  const C = curbsAt(geo, e, d);
-  return C.l + ((o - base) * (C.r - C.l)) / e.width;
+  const sh = geo.eoff[e.id];
+  const ol = (e.off || 0) + sh - e.width / 2, or = ol + e.width;
+  const C = curbsAt(geo, e, d), dl = C.l - ol, dr = C.r - or;
+  const s = dl > 0 && dr > 0 ? Math.min(dl, dr) : dl < 0 && dr < 0 ? Math.max(dl, dr) : 0;
+  const B = laneBand(e, sh), lo = B.l + s, hi = B.r + s;
+  if (o + s < lo - 0.01) return Math.min(o + dl, Math.max(o + s, lo - 0.1));
+  if (o + s > hi + 0.01) return Math.max(o + dr, Math.min(o + s, hi + 0.1));
+  return o + s;
+}
+// (Q2) How far the lanes of edge e move at d m from node a (m right of a
+// -> b): the part of its curbs' taper both curbs share (a pair half drawn
+// toward the middle line at its node, two halves moved side by side at a
+// mouth), 0 where only one curb moves (a widening). Lane paint sits there
+// (mapAt); traffic's lanes should too (systems/traffic.js lanePoint adds
+// `eoff` only, docs/STATUS.md Q2).
+export function stripShift(geo, e, d) {
+  const ol = (e.off || 0) + geo.eoff[e.id] - e.width / 2;
+  const C = curbsAt(geo, e, d), dl = C.l - ol, dr = C.r - ol - e.width;
+  return dl > 0 && dr > 0 ? Math.min(dl, dr) : dl < 0 && dr < 0 ? Math.max(dl, dr) : 0;
 }
 // Does the next edge at the bend of end q have a line of this family at
 // the node within 0.3 m of p (this edge's frame)?

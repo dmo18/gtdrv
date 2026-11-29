@@ -1033,6 +1033,9 @@ export function* realJunctionJob(city, B, n, own, over) {
     flatTris(B.asphalt.at(J.x, J.z), J.tris, -0.004, COL.junction);
     armUnderlay(city, geo, B.asphalt.at(J.x, J.z), J);
   }
+  // (Q2) The inner roads' strips where they run outside the ring
+  // (world/junctions.js innerAsphalt): the same asphalt, the same height.
+  if (J.inner) flatTris(B.asphalt.at(J.x, J.z), J.inner, -0.004, COL.junction);
   // (0.15 R1) Islands the junction's roads close (world/junctions.js
   // islandsOf): raised, planted when large, a curb on every side that is
   // not the ring's own (where a median or the corner's ground goes on).
@@ -1263,6 +1266,39 @@ export function* realEdgeJob(city, B, e, own, over) {
       if (fwd) bld.wall(ax, az, bx, bz, -0.02, CURB_H, COL.curb, 0, 0, L / 4.8, 0.05, 1, 1);
       else bld.wall(bx, bz, ax, az, -0.02, CURB_H, COL.curb, 0, 0, L / 4.8, 0.05, 1, 1);
     };
+    // The sidewalk of side (0 right, 1 left) over this piece, with its
+    // curb, where the ground has it: whole when its middle and both ends
+    // are off the road, else in steps of about 2 m, each drawn when its
+    // own middle is (the piece's stations interpolated in between).
+    const sideBand = function* (wb, side) {
+      const w = side ? wL : wR;
+      const at = (t) => {
+        const l = l0 + (l1 - l0) * t, r = r0 + (r1 - r0) * t, o = side ? l - w / 2 : r + w / 2;
+        const k = k0 + (k1 - k0) * t, d = d0 + (d1 - d0) * t + k * o;
+        return surfaceAsk(G, wx(d, o), wz(d, o), over);
+      };
+      const sm = yield* at(0.5), sa = yield* at(0.02), sb = yield* at(0.98);
+      if (sm !== 1 && sa !== 1 && sb !== 1) {
+        if (side) { band(wb, l0 - w, l0, l1 - w, l1, CURB_H, COL.sidewalk); curb(wb, l0, l1, true); } else { band(wb, r0, r0 + w, r1, r1 + w, CURB_H, COL.sidewalk); curb(wb, r0, r1, false); }
+        return;
+      }
+      if (sm === 1 && sa === 1 && sb === 1) return;
+      const n = Math.max(2, Math.min(45, Math.ceil((d1 - d0) / 2)));
+      for (let s = 0; s < n; s++) {
+        const ta = s / n, tb = (s + 1) / n;
+        if ((yield* at((ta + tb) / 2)) === 1) continue;
+        const la = l0 + (l1 - l0) * ta, lb = l0 + (l1 - l0) * tb, ra = r0 + (r1 - r0) * ta, rb = r0 + (r1 - r0) * tb;
+        const ka = k0 + (k1 - k0) * ta, kb = k0 + (k1 - k0) * tb, da = d0 + (d1 - d0) * ta, db = d0 + (d1 - d0) * tb;
+        const lo0 = side ? la - w : ra, hi0 = side ? la : ra + w, lo1 = side ? lb - w : rb, hi1 = side ? lb : rb + w;
+        orientedQuad(wb, wx(da + ka * hi0, hi0), wz(da + ka * hi0, hi0), wx(db + kb * hi1, hi1), wz(db + kb * hi1, hi1),
+          wx(db + kb * lo1, lo1), wz(db + kb * lo1, lo1), wx(da + ka * lo0, lo0), wz(da + ka * lo0, lo0), CURB_H, COL.sidewalk);
+        const c0 = side ? la : ra, c1 = side ? lb : rb;
+        const ax = wx(da + ka * c0, c0), az = wz(da + ka * c0, c0), bx = wx(db + kb * c1, c1), bz = wz(db + kb * c1, c1);
+        const L = Math.hypot(bx - ax, bz - az);
+        if (side) wb.wall(ax, az, bx, bz, -0.02, CURB_H, COL.curb, 0, 0, L / 4.8, 0.05, 1, 1);
+        else wb.wall(bx, bz, ax, az, -0.02, CURB_H, COL.curb, 0, 0, L / 4.8, 0.05, 1, 1);
+      }
+    };
     if (e.ped) {
       // A pedestrian street: one paving of pavers curb to curb, flush.
       const w = e.sidewalk || 0;
@@ -1292,15 +1328,14 @@ export function* realEdgeJob(city, B, e, own, over) {
       // (Nor where the side lies on another carriageway's asphalt: two
       // strips that overlap, road first in world/ground.js, so a
       // sidewalk drawn there was a raised strip a car drove through.)
-      const rm = (r0 + r1) / 2 + wR / 2, lm = (l0 + l1) / 2 - wL / 2;
-      if (wR > 0 && !bareR && (yield* surfaceAsk(G, wx(dm, rm), wz(dm, rm), over)) !== 1) {
-        band(wb, r0, r0 + wR, r1, r1 + wR, CURB_H, COL.sidewalk);
-        curb(wb, r0, r1, false);
-      }
-      if (wL > 0 && !bareL && (yield* surfaceAsk(G, wx(dm, lm), wz(dm, lm), over)) !== 1) {
-        band(wb, l0 - wL, l0, l1 - wL, l1, CURB_H, COL.sidewalk);
-        curb(wb, l0, l1, true);
-      }
+      // (Q2, docs/LONGDRIVE.md) Asked at both ends of the piece as well:
+      // where they disagree (another strip, a junction or its inner road
+      // across part of a 90 m piece) the piece is drawn in 2 m steps,
+      // each where the ground has it, not whole on the middle's word (a
+      // slab 0.15 m over the road a car drove on, or none over physics
+      // sidewalk).
+      if (wR > 0 && !bareR) yield* sideBand(wb, 0);
+      if (wL > 0 && !bareL) yield* sideBand(wb, 1);
       if (med > 0 && !bareL) {
         const mb = e.median > MEDIAN_PLANT ? B.grass.at(mx, mz) : wb;
         const m0 = medianAt(city, e, d0, l0), m1 = medianAt(city, e, d1, l1);
