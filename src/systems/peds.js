@@ -699,6 +699,15 @@ export function createPeds(game, { max = 30 } = {}) {
   let firstLeft = 1; // s: the start fill may place people anywhere for this long
   let misses = 0;
   let warmTick = 0, warmNext = 0; // body geometry of every look, built ahead
+  // The body geometry of every look (near and far, 3 to 20 ms each at 1x),
+  // built one a drawn frame after the first frames of play (game.later), so
+  // the first crowd of a check or a teleport refill finds them cached instead
+  // of building them inside a step (the 12.8 ms peds call of 0.14.0, docs/PERF.md).
+  // The step-side cadence below stays as the fallback where there is no
+  // later queue.
+  if (game.scene && typeof game.later === 'function') {
+    for (let k = 0; k < PERSON_PALETTES.length * 2; k++) game.later(() => { personGeometry(PERSON_PALETTES[k >> 1], k & 1); });
+  }
   // Blocks with a sidewalk loop, in a grid (nearestBlock no longer walks
   // every block).
   const loopIds = [];
