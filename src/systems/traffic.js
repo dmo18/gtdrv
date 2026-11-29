@@ -37,6 +37,8 @@ const STRAIGHT = 0, RIGHT = 1, LEFT = 2, UTURN = 3;
 
 export const LANE_SPEED = { street: 11, avenue: 16, causeway: 18 };
 const TURN_SPEED = [0, 4.5, 5.5, 3.5];
+const BEND_ACC = 3; // m/s^2 of lateral acceleration a bend is driven at, at most
+const BEND_AIM_K = 1 / 40; // 1/m: a straight-on curve tighter than this is steered like a turn
 const DECEL = 3; // comfortable deceleration for speed planning (m/s^2)
 const STOP_DECEL = 3.5;
 const MIN_GAP = 3.5; // standstill gap to the car ahead (m)
@@ -45,6 +47,8 @@ const LEFT_R = 11; // left turns are wide so opposing left turns pass
 const CLOSE_GAP = 2; // m: a car this close ahead of the bumper stops this one, on the path or not
 const MERGE_NEAR = 35, MERGE_IN = 10; // m: the zipper holds this close to the exit, the other this close to its turn
 const DEAD_END_KEEP = 0.5; // m: a dead end's U-turn stays this far short of the end node
+const CURB_TURN_R = 12; // m: a turn whose inside curbs allow no wider radius is a curb turn (rear-axle aim)
+const TURN_AIM_RAMP = 4; // m before and after a turn over which the steering aim moves to the rear axle and back
 // Traffic stays off the airfield causeway for now: where it meets the
 // islet, city.shoreDist dips below 2 m and the vehicle's keep-on-land
 // push stops cars dead. Raise this once that seam is fixed.
@@ -82,7 +86,7 @@ export function createDriver(city, rng) {
     t1: STRAIGHT, t2: STRAIGHT,
     px: new Float64Array(NPTS), pz: new Float64Array(NPTS), cum: new Float64Array(NPTS),
     ux: new Float64Array(NSEG), uz: new Float64Array(NSEG), slen: new Float64Array(NSEG),
-    stopS: 0, turnSpeed: 5, rmin: 6,
+    stopS: 0, turnSpeed: 5, rmin: 6, halfW: 0.95, curbTurn: false,
     seg: 0, s: 0, lat: 0, latAbs: 0,
     tick: 0,
     // Results of the sparse scan.
@@ -97,6 +101,7 @@ export function createDriver(city, rng) {
     stopDone: false, stopWait: 0, // the stop sign of the junction ahead
     stuck: false, dead: false,
     yld: createYield(), yShift: 0, // giving way to a siren (src/core/yield.js)
+    plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
   };
 }
 
@@ -114,9 +119,23 @@ function turnType(city, ea, fa, eb, fb) {
 
 // Random next edge out of `node`, arriving along `edgeId`. No U-turns
 // unless it is a dead end; going straight is a little more likely.
+// A driver with a plan (dr.plan, an array of edge ids, and its cursor
+// dr.planI; scripts/longdrive.mjs) takes the planned edge while it leaves
+// this node, else drops the plan and picks as below.
 function pickNext(dr, edgeId, nodeId) {
   const city = dr.city;
   const n = city.nodes[nodeId];
+  if (dr.plan) {
+    if (dr.planI < dr.plan.length) {
+      const id = dr.plan[dr.planI];
+      const e = city.edges[id];
+      if (e && (e.a === nodeId || e.b === nodeId)) {
+        dr.planI++;
+        return id;
+      }
+    }
+    dr.planMiss = (dr.planMiss || 0) + 1;
+  }
   if (n.edges.length <= 1) return edgeId;
   const from = otherEnd(city.edges[edgeId], nodeId);
   let total = 0;
@@ -163,6 +182,10 @@ function weightOf(dr, ea, fa, eb, fb) {
 // Does edge `edgeId`, driven away from `from`, run (through two-way
 // bends only) into a node with no other road? 0 no, 1 a dead end (the
 // barricades of world/deadends.js), 2 the crop edge of the region.
+// A crop end reached over a one-way counts as 1: no legal way back from
+// it (scripts/longdrive.mjs: a car on the Rickenbacker Causeway's cut
+// outbound carriageway in South turned at its end onto the one-way the
+// wrong way, over the median, and back in, for good).
 // Cached per city, two entries an edge (0 unknown, else value + 1).
 const DEAD_CACHE = new WeakMap();
 const CROP_END_WEIGHT = 0.2;
@@ -180,16 +203,17 @@ export function deadEndAhead(city, edgeId, from) {
   const e0 = city.edges[edgeId];
   const slot = 2 * edgeId + (from === e0.a ? 0 : 1);
   if (c.memo[slot]) return c.memo[slot] - 1;
-  let e = e0, node = otherEnd(e0, from), res = 0;
+  let e = e0, node = otherEnd(e0, from), res = 0, oneway = !!e0.oneway;
   for (let k = 0; k < DEAD_HOPS; k++) {
     const n = city.nodes[node];
     if (n.edges.length === 1) {
-      res = c.crop && c.crop[node] ? 2 : 1;
+      res = c.crop && c.crop[node] && !oneway ? 2 : 1;
       break;
     }
     if (n.edges.length !== 2) break;
     const next = city.edges[n.edges[0] === e.id ? n.edges[1] : n.edges[0]];
     if (!canDrive(next, node)) break;
+    if (next.oneway) oneway = true;
     e = next;
     node = otherEnd(next, node);
   }
@@ -233,6 +257,7 @@ function buildPath(dr) {
   const dx = LP.x, dz = LP.z;
   const t = dr.t1;
   let back = 0; // how far the curve starts before the box edge
+  dr.curbTurn = false;
 
   if (t === UTURN) {
     // Keyhole: tangent out to a circle beyond the node, round it to the
@@ -291,6 +316,30 @@ function buildPath(dr) {
       // ran 5 to 7 m off it into each other).
       if (t === LEFT) rWant = Math.max(dr.rmin, Math.min(rWant, dC + e1.length * 0.45 - extAt(T, e1), dB + e0.length * 0.6 - extAt(T, e0)));
       const ox = bx + h0x * dB, oz = bz + h0z * dB; // corner
+      // Never wider than the inside curbs allow (scripts/longdrive.mjs: a
+      // left turn from the left lane of a one-way onto another, LEFT_R
+      // wide, ran 3 m over the corner of the junction; a wide box did the
+      // same with a curve as wide as the box). The curve keeps half the car
+      // and a margin inside both curbs of the corner; the turn starts later
+      // (and ends sooner) when the lane lines meet further off.
+      const left = t === LEFT;
+      const capR = insideCap(e0, dr.f0, dr.l0, e1, dr.f1, dr.l1, left, dr.halfW + 0.3, h0x, h0z, h1x, h1z);
+      const cap = Math.max(dr.rmin, capR);
+      // The inside corner's curbs close enough to bind (a right turn, a left
+      // from a one-way): the steering aims from the rear axle (driveStep).
+      dr.curbTurn = capR < CURB_TURN_R;
+      if (rWant > cap) rWant = cap;
+      if (dB > cap) {
+        back = cap - dB;
+        dB = cap;
+        bx = ox - h0x * dB;
+        bz = oz - h0z * dB;
+      }
+      if (dC > cap) {
+        dC = cap;
+        cx = ox + h1x * dC;
+        cz = oz + h1z * dC;
+      }
       if (dB < rWant) {
         back = rWant - dB;
         dB = rWant;
@@ -332,6 +381,55 @@ function buildPath(dr) {
   if (bar > 0) dr.stopS = Math.min(dr.stopS, dr.cum[IB] + back + extAt(T, e0) - bar);
   const ts = TURN_SPEED[t];
   dr.turnSpeed = t === STRAIGHT ? Math.min(laneSpeedOf(e0), laneSpeedOf(e1)) : ts;
+  // Straight on round a bend (a ramp's chain of short edges): no faster
+  // than the curve's tightest radius holds at BEND_ACC (scripts/
+  // longdrive.mjs: at lane speed the cars ran 1 m wide onto the curbs).
+  if (t === STRAIGHT) {
+    let kmax = 0;
+    for (let i = IB; i < IC; i++) {
+      const cr = dr.ux[i] * dr.uz[i + 1] - dr.uz[i] * dr.ux[i + 1], dt = dr.ux[i] * dr.ux[i + 1] + dr.uz[i] * dr.uz[i + 1];
+      const len = (dr.slen[i] + dr.slen[i + 1]) / 2;
+      const k = len > 0.05 ? Math.abs(Math.atan2(cr, dt)) / len : 0;
+      if (k > kmax) kmax = k;
+    }
+    if (kmax > 1e-3) dr.turnSpeed = Math.min(dr.turnSpeed, Math.max(TURN_SPEED[RIGHT], Math.sqrt(BEND_ACC / kmax)));
+    // (A real bend, not a jog: aimed from the rear axle like a turn.)
+    dr.curbTurn = kmax > BEND_AIM_K;
+  }
+}
+
+// Room from the center of `lane` (driven away from `from`) to the curb on
+// its left (left) or right at a corner: the strip's edge, gutter
+// included, less the parking lane on that side (it ends before the
+// junction, where the curb comes out to the lane).
+function curbRoom(e, from, lane, left) {
+  const fwd = e.a === from;
+  const off = e.off || 0, hw = (e.width || 0) / 2;
+  const lo = laneOffset(e, lane, fwd);
+  const park = (left === fwd ? e.parkL : e.parkR) || 0;
+  if (left) return lo + (fwd ? hw - off : hw + off) - park;
+  return (fwd ? hw + off : hw - off) - lo - park;
+}
+
+// The widest turn radius whose circle (tangent to both lane lines, which
+// meet at the corner) keeps `hw` inside the corner of the two inside
+// curbs (Infinity: no limit). h0: the way in, h1: the way out.
+function insideCap(e0, f0, l0, e1, f1, l1, left, hw, h0x, h0z, h1x, h1z) {
+  const a = curbRoom(e0, f0, l0, left), b = curbRoom(e1, f1, l1, left);
+  // Inside normals of the two lane lines.
+  const sg = left ? 1 : -1;
+  const n0x = h0z * sg, n0z = -h0x * sg, n1x = h1z * sg, n1z = -h1x * sg;
+  const det = n0x * n1z - n0z * n1x;
+  if (Math.abs(det) < 0.05) return Infinity; // near straight on
+  // u: u.n0 = u.n1 = 1 (the circle center is R u from the corner);
+  // p: p.n0 = a, p.n1 = b (the curbs' corner).
+  const ux = (n1z - n0z) / det, uz = (n0x - n1x) / det;
+  const px = (a * n1z - b * n0z) / det, pz = (b * n0x - a * n1x) / det;
+  const uu = ux * ux + uz * uz - 1, up = ux * px + uz * pz - hw, pp = px * px + pz * pz - hw * hw;
+  if (uu < 1e-6) return Infinity;
+  const disc = up * up - uu * pp;
+  if (disc < 0) return 0;
+  return (up + Math.sqrt(disc)) / uu;
 }
 
 // Angle (around q) of the tangent point from p to the circle (q, R) on
@@ -356,6 +454,7 @@ export function placeDriver(dr, v, edgeId, from, d = 0, lane = -1) {
     const s = v.spec;
     const ang = steerLock(s, 5);
     dr.rmin = Math.max(5.5, (1.1 * s.wheelBase) / Math.tan(ang));
+    dr.halfW = s.width / 2;
   }
   dr.e0 = edgeId;
   dr.f0 = from;
@@ -862,17 +961,26 @@ export function driveStep(dr, v, dt, ctx = {}) {
   dr.targetSpeed = vt;
 
   // --- Steering: pure pursuit toward a look-ahead point. ---
-  const L = clamp(3.5 + 0.45 * Math.abs(sp), 4.5, 11);
+  // Through a left or right turn it is aimed from the rear axle, where the
+  // bicycle geometry of atan(kappa * L) is exact, with a shorter look-ahead
+  // (scripts/longdrive.mjs, 0.14: aimed from the car's center the pursuit
+  // settled 0.7 to 1.4 m inside every turn of 6 to 10 m radius, and cars
+  // ran over the inside curbs of the corners). Elsewhere (lanes, U-turns,
+  // pulling over, steering round) from the center as before: there the
+  // nose swinging out from a rear-axle aim brushed the parked cars.
+  const turnK = dr.mode === 0 && !yOn && dr.curbTurn && dr.t1 !== UTURN ? clamp(1 - Math.max(dr.cum[IB] - s, s - dr.cum[IC]) / TURN_AIM_RAMP, 0, 1) : 0;
+  const L = clamp(3.5 - 1.5 * turnK + 0.45 * Math.abs(sp), 4.5 - 1.5 * turnK, 11);
   pointAt(dr, s + L, LA);
   const tx = LA.x - LA.uz * dr.offset, tz = LA.z + LA.ux * dr.offset;
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
-  const dx = tx - v.x, dz = tz - v.z;
+  const spec = v.spec;
+  const hb = turnK * 0.5 * (spec.wheelBase || spec.length * 0.6);
+  const dx = tx - (v.x - ch * hb), dz = tz - (v.z - sh * hb);
   const lx = dx * ch + dz * sh;
   const ly = -dx * sh + dz * ch;
-  const spec = v.spec;
   const maxAng = steerLock(spec, sp);
   let steer;
-  if (lx < 0.5) steer = ly >= 0 ? 1 : -1;
+  if (lx < 0.5 + hb) steer = ly >= 0 ? 1 : -1;
   else {
     const kappa = (2 * ly) / (lx * lx + ly * ly);
     steer = Math.atan(kappa * spec.wheelBase) / maxAng;
