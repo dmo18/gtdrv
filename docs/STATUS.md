@@ -1727,3 +1727,6 @@ Roads rebuilt from the diagnosis in docs/ROADS.md: fake divided streets merged i
 
 ## 2026-11-28: owner phone check 0.14.0 (miami-downtown)
 RW 0.14.0, 780x360, median 16.6 ms, worst 33.3 ms, over33 2, res 2.30, start 2.9 s, mem 242 MB, fullscreen yes, bad none, handling standard. slowsys peds 12.8 ms (was 1.9 ms on 0.13.8 South): investigating (possible cost from WP4 curb cars or WP1 street changes, or a one-off spike).
+
+## 2026-11-29: 0.14.1 roads round two, long-drive test, gameplay feedback (published)
+Junction islands and circles, one cross section per street, drawn inner junction roads, bridge decks drawn where physics says road, one-way traps and sinks fixed, lanes follow pair-end shifts, props out of lanes, AI corner cutting fixed, peds and parked geometry built off the step (worst call 40 to 9 ms and 84 to 7 ms), intro scoring and failure feedback, event routing, event gates only on reachable roads, long-drive glitch detector (npm run longdrive). Known open: roads build stage ratio is about 1.75 against a 1.9 limit and noisy; Washington Ave parking lanes; strip over strip 172 m; Rickenbacker trap; first-medal-on-first-try rate is noisy (2 to 6 of 10); 4 one-way sinks at flyover ends.
