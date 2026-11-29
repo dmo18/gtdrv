@@ -70,6 +70,8 @@ const cand = (e) => !!(e.oneway && e.name && !e.causeway && !e.ped && e.lanesF !
 // Foot of (x, z) on the polyline of node ids H (cumulative arc S): the
 // station, the distance, the foot point and the segment, into FOOT.
 const FOOT = { s: 0, d: 0, x: 0, z: 0, k: 0 };
+// (collapseRun's neighbor list: partner, next, prev, leg mate, each with its half.)
+const NB = new Int32Array(8);
 function footOn(nodes, H, S, x, z) {
   let bd = Infinity;
   for (let k = 0; k + 1 < H.length; k++) {
@@ -83,8 +85,14 @@ function footOn(nodes, H, S, x, z) {
   return FOOT;
 }
 
-// The first NE edges by GRID_M m cell of their node boxes, as CSR arrays
-// over the cells their boxes cover: { i0, j0, w, h, start, items }.
+// The first NE edges by GRID_M m cell of their node boxes (box: i0, j0,
+// i1, j1 per edge), and as CSR arrays over the 2^GRID_SH times larger cells
+// their boxes cover: { box, i0, j0, w, h, start, items } (the coarse grid).
+// (A query for the GRID_M m cells i0..i1, j0..j1 reads the coarse cells
+// over them and keeps the edges whose box meets that range: the edges of
+// the fine cells, as a CSR grid of GRID_M m cells holds them; the coarse
+// grid has 4^GRID_SH times fewer cells to make.)
+const GRID_SH = 2;
 function edgeCells(nodes, edges, NE) {
   const box = new Int32Array(4 * NE);
   let i0 = 0x7fffffff, j0 = 0x7fffffff, i1 = -0x7fffffff, j1 = -0x7fffffff;
@@ -99,17 +107,142 @@ function edgeCells(nodes, edges, NE) {
     if (jb > j1) j1 = jb;
   }
   if (!NE) { i0 = j0 = 0; i1 = j1 = 0; }
+  // (Coarse cells: the fine index >> GRID_SH, a floor for negatives too.)
+  i0 >>= GRID_SH; j0 >>= GRID_SH; i1 >>= GRID_SH; j1 >>= GRID_SH;
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
   const start = new Int32Array(w * h + 1);
-  for (let k = 0; k < NE; k++) {
-    for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) start[(j - j0) * w + (i - i0) + 1]++;
-  }
+  coarseCount(box, NE, i0, j0, w, start);
   for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
-  const items = new Int32Array(start[w * h]), fill = start.slice(0, w * h);
-  for (let k = 0; k < NE; k++) {
-    for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) items[fill[(j - j0) * w + (i - i0)]++] = k;
+  const items = new Int32Array(start[w * h]);
+  coarseFill(box, NE, i0, j0, w, start.slice(0, w * h), items);
+  // (seen, mark, near, n: nearCells's scratch.)
+  return { box, i0, j0, w, h, start, items, seen: new Int32Array(NE), mark: 0, near: new Int32Array(NE), n: 0 };
+}
+// The edge ids in the GRID_M m cells within r m of (x, z), each once, into
+// Q.near[0, Q.n) (in no set order: the answers read from it do not depend
+// on it). Q: edgeCells's grid.
+function nearCells(Q, x, z, r) {
+  const seen = Q.seen, cb = Q.box, start = Q.start, items = Q.items, near = Q.near;
+  const gi0 = Q.i0, gj0 = Q.j0, gw = Q.w, gh = Q.h;
+  const mark = ++Q.mark;
+  let n = 0;
+  const ja = Math.floor((z - r) / GRID_M), jb = Math.floor((z + r) / GRID_M);
+  const ia = Math.floor((x - r) / GRID_M), ib = Math.floor((x + r) / GRID_M);
+  const ca = Math.max(ia >> GRID_SH, gi0), cB = Math.min(ib >> GRID_SH, gi0 + gw - 1);
+  const da = Math.max(ja >> GRID_SH, gj0), dB = Math.min(jb >> GRID_SH, gj0 + gh - 1);
+  for (let j = da; j <= dB; j++) {
+    for (let i = ca; i <= cB; i++) {
+      const c = (j - gj0) * gw + (i - gi0);
+      for (let q = start[c], qe = start[c + 1]; q < qe; q++) {
+        const id = items[q];
+        if (seen[id] === mark) continue;
+        seen[id] = mark;
+        if (cb[4 * id] <= ib && cb[4 * id + 2] >= ia && cb[4 * id + 1] <= jb && cb[4 * id + 3] >= ja) near[n++] = id;
+      }
+    }
   }
-  return { i0, j0, w, h, start, items };
+  Q.n = n;
+}
+// Whether a road lies under the street through the nc points cx, cz (a
+// ramp or a link running along it within its width, w0 the run's first
+// edge's): at a quarter, a half and three quarters of each piece, an edge
+// of the grid near it that is not dead (dead), not of the run (runMark rn),
+// not an outside edge (extMark es) nor a dropped link (dropMark ds).
+function roadUnder(Q, nodes, edges, cx, cz, nc, w0, dead, runMark, rn, extMark, es, dropMark, ds) {
+  const near = Q.near;
+  for (let c = 0; c + 1 < nc; c++) {
+    const dx = cx[c + 1] - cx[c], dz = cz[c + 1] - cz[c], L = Math.hypot(dx, dz);
+    for (let t = 0.25; t < 1; t += 0.25) {
+      const px = cx[c] + dx * t, pz = cz[c] + dz * t;
+      nearCells(Q, px, pz, 30);
+      for (let q = 0, nq = Q.n; q < nq; q++) {
+        const k = near[q];
+        if (dead[k] || runMark[k] === rn || extMark[k] === es || dropMark[k] === ds) continue;
+        const g = edges[k], a = nodes[g.a], b = nodes[g.b];
+        if ((px < a.x - 30 && px < b.x - 30) || (px > a.x + 30 && px > b.x + 30) || (pz < a.z - 30 && pz < b.z - 30) || (pz > a.z + 30 && pz > b.z + 30)) continue;
+        const u = (px - a.x) * g.ux + (pz - a.z) * g.uz;
+        if (u < 0 || u > g.length) continue;
+        const lat = Math.abs(-(px - a.x) * g.uz + (pz - a.z) * g.ux);
+        if (lat < (g.width + w0) / 2 && Math.abs(g.ux * dx + g.uz * dz) > 0.9 * L) return true;
+      }
+    }
+  }
+  return false;
+}
+// The curb gap along a run (pairDivided's, the inner parking lane left
+// out): for each edge of each half (EH), the gap at its middle to the
+// other half (P its nodes, S their stations). Into out: the length near
+// (gap under COLLAPSE_GAP), all, the widest gap and the length MEDIAN_KEEP
+// or wider (both on paired edges only, inRun 1).
+function runGaps(nodes, edges, EH, P, S, inRun, out) {
+  let near = 0, all = 0, maxGap = 0, wideLen = 0;
+  for (let h = 0; h < 2; h++) {
+    const own = EH[h], O = P[1 - h], OS = S[1 - h], OE = EH[1 - h];
+    for (let t = 0; t < own.length; t++) {
+      const k = own[t], e = edges[k], a = nodes[e.a], b = nodes[e.b];
+      const f = footOn(nodes, O, OS, (a.x + b.x) / 2, (a.z + b.z) / 2);
+      const o = edges[OE[f.k]];
+      const gap = f.d - (e.width - e.parkL + (o.width - o.parkL)) / 2;
+      all += e.length;
+      if (gap < COLLAPSE_GAP) near += e.length;
+      if (inRun[k] === 1 && gap > maxGap) maxGap = gap;
+      if (inRun[k] === 1 && gap >= MEDIAN_KEEP) wideLen += e.length;
+    }
+  }
+  out[0] = near; out[1] = all; out[2] = maxGap; out[3] = wideLen;
+}
+const GAPS = new Float64Array(4);
+// The candidates of each name by GRID_M m cell: a map from (list index,
+// cell) to the edge ids there, in list order. fi0, fj0, fw, fh: the fine
+// cells (a range holding every box).
+function nameGrid(lists, box, fi0, fj0, fw, fh) {
+  const M = new Map();
+  for (let li = 0; li < lists.length; li++) {
+    const list = lists[li];
+    if (list.length < 2) continue;
+    for (let t = 0; t < list.length; t++) {
+      const k = list[t];
+      for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) {
+        for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) {
+          const key = (li * fh + (j - fj0)) * fw + (i - fi0);
+          const l = M.get(key);
+          if (l) l.push(k); else M.set(key, [k]);
+        }
+      }
+    }
+  }
+  return M;
+}
+// The candidates of name li but self in the GRID_M m cells within PAIR_MAX
+// m of (x, z), each once (seen: marked with self), into out.
+function nearNamed(M, li, self, x, z, seen, fi0, fj0, fw, fh, out) {
+  out.length = 0;
+  const ja = Math.max(Math.floor((z - PAIR_MAX) / GRID_M), fj0), jb = Math.min(Math.floor((z + PAIR_MAX) / GRID_M), fj0 + fh - 1);
+  const ia = Math.max(Math.floor((x - PAIR_MAX) / GRID_M), fi0), ib = Math.min(Math.floor((x + PAIR_MAX) / GRID_M), fi0 + fw - 1);
+  seen[self] = self;
+  for (let j = ja; j <= jb; j++) {
+    for (let i = ia; i <= ib; i++) {
+      const l = M.get((li * fh + (j - fj0)) * fw + (i - fi0));
+      if (!l) continue;
+      for (let q = 0; q < l.length; q++) {
+        const k = l[q];
+        if (seen[k] !== self) { seen[k] = self; out.push(k); }
+      }
+    }
+  }
+  return out;
+}
+function coarseCount(box, NE, i0, j0, w, start) {
+  for (let k = 0; k < NE; k++) {
+    const ia = box[4 * k] >> GRID_SH, ib = box[4 * k + 2] >> GRID_SH, ja = box[4 * k + 1] >> GRID_SH, jb = box[4 * k + 3] >> GRID_SH;
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) start[(j - j0) * w + (i - i0) + 1]++;
+  }
+}
+function coarseFill(box, NE, i0, j0, w, fill, items) {
+  for (let k = 0; k < NE; k++) {
+    const ia = box[4 * k] >> GRID_SH, ib = box[4 * k + 2] >> GRID_SH, ja = box[4 * k + 1] >> GRID_SH, jb = box[4 * k + 3] >> GRID_SH;
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) items[fill[(j - j0) * w + (i - i0)]++] = k;
+  }
 }
 
 // nodes, edges: the road graph as walkChains made it (miami.js), before
@@ -133,11 +266,16 @@ export function collapsePairs(nodes, edges, opts = {}) {
   const edgeAt = (id) => (id < NE ? edges[id] : newEdges[id - NE]);
   // ---- Edge partners (as pairDivided: same name, opposite, on the left).
   const byName = new Map();
+  // (The lists also in order, for the loop below; nameOf: each candidate's
+  // list index, -1 for the other edges: two edges are candidates of one
+  // name when their nameOf agree and is not -1.)
+  const lists = [], nameOf = new Int32Array(NE).fill(-1);
   for (let k = 0; k < NE; k++) {
     const e = edges[k];
     if (!cand(e)) continue;
     let l = byName.get(e.name);
-    if (!l) byName.set(e.name, (l = []));
+    if (!l) { byName.set(e.name, (l = [])); l.id = lists.length; lists.push(l); }
+    nameOf[k] = l.id;
     l.push(k);
   }
   // A grid of the edges (GRID_M m cells, by their boxes), for the near
@@ -146,40 +284,27 @@ export function collapsePairs(nodes, edges, opts = {}) {
   // to items[start[c + 1] - 1] in edge order; was a Map of arrays. The
   // same ids in the same order.)
   const G = edgeCells(nodes, edges, NE);
-  const gi0 = G.i0, gj0 = G.j0, gw = G.w, gh = G.h, gStart = G.start, gItems = G.items;
-  // The edge ids whose cells lie within r m of (x, z), each once, into out.
-  const seenQ = new Int32Array(NE);
-  let qMark = 0;
-  const nearIds = (x, z, r, out) => {
-    out.length = 0;
-    qMark++;
-    const ja = Math.max(Math.floor((z - r) / GRID_M), gj0), jb = Math.min(Math.floor((z + r) / GRID_M), gj0 + gh - 1);
-    const ia = Math.max(Math.floor((x - r) / GRID_M), gi0), ib = Math.min(Math.floor((x + r) / GRID_M), gi0 + gw - 1);
-    for (let j = ja; j <= jb; j++) {
-      for (let i = ia; i <= ib; i++) {
-        const c = (j - gj0) * gw + (i - gi0);
-        for (let q = gStart[c], qe = gStart[c + 1]; q < qe; q++) {
-          const id = gItems[q];
-          if (seenQ[id] !== qMark) { seenQ[id] = qMark; out.push(id); }
-        }
-      }
-    }
-    return out;
-  };
+  const gi0 = G.i0, gj0 = G.j0, gw = G.w, gh = G.h, cb = G.box;
   const NEAR = [];
   const partner = new Int32Array(NE).fill(-1);
   // The curb gap at each paired edge's middle (as collapseRun measures it).
   const gapK = new Float64Array(NE);
-  for (const list of byName.values()) {
+  // (The candidates of the name within PAIR_MAX m as nearIds finds them:
+  // the edges of the name in the GRID_M m cells within PAIR_MAX m, from a
+  // map of (name, cell) to the candidates there, each once. The best is the
+  // nearest, the lowest id of equals: the same in any order.)
+  const NG = nameGrid(lists, cb, gi0 << GRID_SH, gj0 << GRID_SH, gw << GRID_SH, gh << GRID_SH);
+  const seenP = new Int32Array(NE).fill(-1);
+  for (let li = 0; li < lists.length; li++) {
+    const list = lists[li];
     if (list.length < 2) continue;
     for (let i = 0; i < list.length; i++) {
       const e = edges[list[i]], a = nodes[e.a], b = nodes[e.b];
       const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
       let best = -1, bd = Infinity;
-      nearIds(mx, mz, PAIR_MAX, NEAR);
+      nearNamed(NG, li, list[i], mx, mz, seenP, gi0 << GRID_SH, gj0 << GRID_SH, gw << GRID_SH, gh << GRID_SH, NEAR);
       for (let j = 0; j < NEAR.length; j++) {
         const o = edges[NEAR[j]];
-        if (o === e || !cand(o) || o.name !== e.name) continue;
         if (e.ux * o.ux + e.uz * o.uz > PAIR_DOT) continue;
         const oa = nodes[o.a];
         const t = (mx - oa.x) * o.ux + (mz - oa.z) * o.uz;
@@ -197,13 +322,16 @@ export function collapsePairs(nodes, edges, opts = {}) {
   const nextOf = new Int32Array(NE).fill(-1), prevOf = new Int32Array(NE).fill(-1);
   const turnDot = new Float64Array(NE);
   for (let k = 0; k < NE; k++) {
+    const nk = nameOf[k];
+    if (nk < 0) continue;
     const e = edges[k];
-    if (!cand(e)) continue;
-    const n = nodes[e.b];
+    const l = nodes[e.b].edges;
     let best = -1, bc = LEG_DOT;
-    for (let q = 0; q < n.edges.length; q++) {
-      const f = edges[n.edges[q]];
-      if (f === e || !cand(f) || f.a !== e.b || f.name !== e.name) continue;
+    for (let q = 0; q < l.length; q++) {
+      const fk = l[q];
+      if (fk === k || nameOf[fk] !== nk) continue;
+      const f = edges[fk];
+      if (f.a !== e.b) continue;
       const c = e.ux * f.ux + e.uz * f.uz;
       if (c >= bc) { bc = c; best = f.id; }
     }
@@ -270,7 +398,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
         cur = dir ? nextOf[cur] : prevOf[cur];
       }
       if (!ok) continue;
-      for (const q of legBuf) { inRun[q] = 2; join(q, k); stats.legs++; }
+      for (let t = 0; t < legBuf.length; t++) { const q = legBuf[t]; inRun[q] = 2; join(q, k); stats.legs++; }
     }
   }
   // Leg pairs: a two-way street that ends in two short one-way legs of its
@@ -278,7 +406,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
   // where it meets a cross street).
   const legMate = new Int32Array(NE).fill(-1);
   const freeLeg = (e) => cand(e) && !inRun[e.id] && partner[e.id] < 0 && e.length < LEG_MAX;
-  for (const n of nodes) {
+  for (let ni = 0; ni < nodes.length; ni++) {
+    const n = nodes[ni];
     const l = n.edges;
     for (let q = 0; q < l.length; q++) {
       const e = edges[l[q]];
@@ -303,7 +432,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
   // Two runs meeting at a node are one run (the halves of one street that
   // cross or touch), unless the node is on the two-way street of the name
   // (two bubbles in a row meet at the two-way node between them).
-  for (const n of nodes) {
+  for (let ni = 0; ni < nodes.length; ni++) {
+    const n = nodes[ni];
     const l = n.edges;
     let first = -1;
     for (let q = 0; q < l.length; q++) {
@@ -330,24 +460,32 @@ export function collapsePairs(nodes, edges, opts = {}) {
   for (let k = 0; k < nodes.length; k++) deg0[k] = nodes[k].edges.length;
   const log = opts.log || null;
   let runInfo = null;
-  for (const list of members.values()) {
+  // (Stamps: runMark[k] is the run's number on its own edges, extMark and
+  // dropMark the stamp of the run's current ext and drop lists on theirs;
+  // a stamp read is a list membership test.)
+  const runMark = new Int32Array(NE), extMark = new Int32Array(2 * NE + 16), dropMark = new Int32Array(2 * NE + 16);
+  let runNo = 0, extStamp = 0, dropStamp = 0;
+  members.forEach((list) => {
     stats.runs++;
     if (collapseRun(list)) stats.collapsed++;
     else stats.kept++;
-  }
+  });
   function no(why) {
     if (log) log.push({ why, ...runInfo, name: edges[runInfo.k].name });
     return false;
   }
   function collapseRun(list) {
+    runNo++;
+    for (let t = 0; t < list.length; t++) runMark[list[t]] = runNo;
     runInfo = log ? { k: list[0], n: list.length, x: Math.round(nodes[edges[list[0]].a].x), z: Math.round(nodes[edges[list[0]].a].z) } : null;
     // Halves by parity: partners opposite, chain neighbors alike.
     half[list[0]] = 0;
     const queue = [list[0]];
     let odd = false;
+    const nb = NB;
     for (let qi = 0; qi < queue.length && !odd; qi++) {
       const k = queue[qi], h = half[k];
-      const nb = [partner[k], 1 - h, nextOf[k], h, prevOf[k], h, legMate[k], 1 - h];
+      nb[0] = partner[k]; nb[1] = 1 - h; nb[2] = nextOf[k]; nb[3] = h; nb[4] = prevOf[k]; nb[5] = h; nb[6] = legMate[k]; nb[7] = 1 - h;
       for (let t = 0; t < 8; t += 2) {
         const o = nb[t];
         if (o < 0 || !inRun[o] || find(o) !== find(k)) continue;
@@ -358,20 +496,20 @@ export function collapsePairs(nodes, edges, opts = {}) {
       // (0.15 R2) A short run whose partners do not agree (a small island
       // with a crossing, three short legs): the halves by direction.
       let len = 0;
-      for (const k of list) len += edges[k].length;
+      for (let t = 0; t < list.length; t++) len += edges[list[t]].length;
       if (len >= 2 * BUBBLE_LEN) return no(odd ? 'parity' : 'parity2');
       const e0 = edges[list[0]];
-      for (const k of list) half[k] = edges[k].ux * e0.ux + edges[k].uz * e0.uz >= 0 ? 0 : 1;
+      for (let t = 0; t < list.length; t++) { const k = list[t]; half[k] = edges[k].ux * e0.ux + edges[k].uz * e0.uz >= 0 ? 0 : 1; }
     }
     const H = [[], []];
-    for (const k of list) H[half[k]].push(k);
+    for (let t = 0; t < list.length; t++) H[half[list[t]]].push(list[t]);
     if (!H[0].length || !H[1].length) return no('onehalf');
     // Each half one path, in its own direction (edges, then nodes).
     const P = [null, null], S = [null, null], EH = [null, null];
     for (let h = 0; h < 2; h++) {
       let start = -1;
-      for (const k of H[h]) {
-        const p = prevOf[k];
+      for (let t = 0; t < H[h].length; t++) {
+        const k = H[h][t], p = prevOf[k];
         if (p < 0 || !inRun[p] || find(p) !== find(k)) { if (start >= 0) return no('path'); start = k; }
       }
       if (start < 0) return no('path');
@@ -379,7 +517,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
       for (let k = nextOf[start]; k >= 0 && inRun[k] && find(k) === find(start) && path.length <= H[h].length; k = nextOf[k]) path.push(k);
       if (path.length !== H[h].length) return no('path');
       const ns = [edges[path[0]].a], arc = [0];
-      for (const k of path) { ns.push(edges[k].b); arc.push(arc[arc.length - 1] + edges[k].length); }
+      for (let t = 0; t < path.length; t++) { const k = path[t]; ns.push(edges[k].b); arc.push(arc[arc.length - 1] + edges[k].length); }
       P[h] = ns; S[h] = arc; EH[h] = path;
     }
     // Half 0 is the forward half (A), half 1 runs the other way (B).
@@ -390,24 +528,12 @@ export function collapsePairs(nodes, edges, opts = {}) {
     const lenA = SA[SA.length - 1], lenB = SB[SB.length - 1];
     // ---- Gap along the run (curb to curb, the inner parking lane left out
     // as pairDivided leaves it out).
-    const wIn = (e) => e.width - e.parkL;
-    let near = 0, all = 0, maxGap = 0, wideLen = 0;
-    for (let h = 0; h < 2; h++) {
-      const own = EH[h], O = P[1 - h], OS = S[1 - h], OE = EH[1 - h];
-      for (const k of own) {
-        const e = edges[k], a = nodes[e.a], b = nodes[e.b];
-        const f = footOn(nodes, O, OS, (a.x + b.x) / 2, (a.z + b.z) / 2);
-        const gap = f.d - (wIn(e) + wIn(edges[OE[f.k]])) / 2;
-        all += e.length;
-        if (gap < COLLAPSE_GAP) near += e.length;
-        if (inRun[k] === 1 && gap > maxGap) maxGap = gap;
-        if (inRun[k] === 1 && gap >= MEDIAN_KEEP) wideLen += e.length;
-      }
-    }
+    runGaps(nodes, edges, EH, P, S, inRun, GAPS);
+    const near = GAPS[0], all = GAPS[1], maxGap = GAPS[2], wideLen = GAPS[3];
     const closed = (p, q) => p === q || (sameTwoWay(p, edges[list[0]].name) && sameTwoWay(q, edges[list[0]].name));
     const bubble = closed(A[0], B[B.length - 1]) && closed(A[A.length - 1], B[0]) && (lenA + lenB) / 2 < BUBBLE_LEN;
     let legsOnly = true;
-    for (const k of list) if (partner[k] >= 0) legsOnly = false;
+    for (let t = 0; t < list.length; t++) if (partner[list[t]] >= 0) legsOnly = false;
     // (A bubble with no stretch of median BUBBLE_GAP m or wider; a run of
     // mostly tight halves with none MEDIAN_KEEP m or wider: a real median.)
     // (0.15 R2) Halves that are one road along nearly all of the run (the
@@ -448,14 +574,17 @@ export function collapsePairs(nodes, edges, opts = {}) {
     for (let i = 0; i < m; i++) cu[i] = i;
     const cf = (v) => { while (cu[v] !== v) { cu[v] = cu[cu[v]]; v = cu[v]; } return v; };
     const cj = (p, q) => { const a = cf(p), b = cf(q); if (a !== b) cu[a] = b; };
-    const runEdge = (g) => g < NE && inRun[g] && find(g) === find(list[0]);
+    // (An edge of this run: inRun and of the run's group, the list.)
+    const rn = runNo;
+    const runEdge = (g) => g < NE && runMark[g] === rn;
     const drop = [];
     // A shape node (a bend of a half: no edge but the run's) joins a node
     // within SHAPE_TOL m of it along the street.
     const shape = new Uint8Array(m);
     for (let i = 0; i < m; i++) {
       let only = 1;
-      for (const k of nodes[itN[i]].edges) if (!runEdge(k)) only = 0;
+      const l = nodes[itN[i]].edges;
+      for (let t = 0; t < l.length; t++) if (!runEdge(l[t])) only = 0;
       shape[i] = only;
     }
     for (let p = 1; p < m; p++) {
@@ -521,6 +650,9 @@ export function collapsePairs(nodes, edges, opts = {}) {
     // ---- Check the outside edges before changing anything: none left
     // under MIN_EXT m, no two between the same nodes.
     const ext = [], seenPair = new Map(), twin = [];
+    const ds = ++dropStamp;
+    for (let t = 0; t < drop.length; t++) dropMark[drop[t]] = ds;
+    let es = ++extStamp;
     const endOf = (nid) => { const i = itemOf[nid]; return i < 0 ? nid : rep[clusterOf[i]]; };
     const xOf = (nid) => { const i = itemOf[nid]; return i < 0 ? nodes[nid].x : cx[clusterOf[i]]; };
     const zOf = (nid) => { const i = itemOf[nid]; return i < 0 ? nodes[nid].z : cz[clusterOf[i]]; };
@@ -529,9 +661,9 @@ export function collapsePairs(nodes, edges, opts = {}) {
       const l = nodes[itN[i]].edges;
       for (let q = 0; q < l.length; q++) {
         const g = edgeAt(l[q]);
-        if (runEdge(g.id) || dead[g.id] || ext.includes(g.id) || drop.includes(g.id)) continue;
+        if (runEdge(g.id) || dead[g.id] || extMark[g.id] === es || dropMark[g.id] === ds) continue;
         const na = endOf(g.a), nb = endOf(g.b);
-        if (na === nb) { ext.push(g.id); continue; } // a median crossing: dropped
+        if (na === nb) { ext.push(g.id); extMark[g.id] = es; continue; } // a median crossing: dropped
         const L = Math.hypot(xOf(g.b) - xOf(g.a), zOf(g.b) - zOf(g.a));
         const key = na < nb ? na * 1e7 + nb : nb * 1e7 + na;
         if (L < MIN_EXT) {
@@ -543,6 +675,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
           clusterOf.push(clusterOf[itemOf[g.a === out ? g.b : g.a]]);
           itN.push(out);
           ext.length = 0;
+          es = ++extStamp;
           seenPair.clear();
           twin.length = 0;
           i = -1;
@@ -556,6 +689,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
           twin.push(h.id, g.id);
         } else seenPair.set(key, g.id);
         ext.push(g.id);
+        extMark[g.id] = es;
       }
     }
     for (let c = 0; c + 1 < nc; c++) {
@@ -566,8 +700,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
     // island (a turnaround) keeps its loop (no U-turn at a dead end).
     const deg = new Int32Array(nc);
     for (let c = 0; c + 1 < nc; c++) { deg[c]++; deg[c + 1]++; }
-    for (const id of ext) {
-      const g = edgeAt(id), na = endOf(g.a), nb = endOf(g.b);
+    for (let t = 0; t < ext.length; t++) {
+      const id = ext[t], g = edgeAt(id), na = endOf(g.a), nb = endOf(g.b);
       if (na === nb || twin.indexOf(id) % 2 === 1) continue;
       if (itemOf[g.a] >= 0) deg[clusterOf[itemOf[g.a]]]++;
       if (itemOf[g.b] >= 0) deg[clusterOf[itemOf[g.b]]]++;
@@ -579,44 +713,29 @@ export function collapsePairs(nodes, edges, opts = {}) {
     for (let c = 0; c < nc; c++) if (deg[c] < 2 && !wasEnd[c] && !oneRoad) { clear(); return no('deadend'); }
     // No other road under the new one: a road (a ramp, a link) running
     // along the street within its width keeps the pair as it is.
-    for (let c = 0; c + 1 < nc; c++) {
-      const dx = cx[c + 1] - cx[c], dz = cz[c + 1] - cz[c], L = Math.hypot(dx, dz);
-      for (let t = 0.25; t < 1; t += 0.25) {
-        const px = cx[c] + dx * t, pz = cz[c] + dz * t;
-        nearIds(px, pz, 30, NEAR);
-        for (let q = 0; q < NEAR.length; q++) {
-          const k = NEAR[q], g = edges[k], a = nodes[g.a], b = nodes[g.b];
-          if ((px < a.x - 30 && px < b.x - 30) || (px > a.x + 30 && px > b.x + 30) || (pz < a.z - 30 && pz < b.z - 30) || (pz > a.z + 30 && pz > b.z + 30)) continue;
-          if (dead[k] || runEdge(k) || ext.includes(k) || drop.includes(k)) continue;
-          const u = (px - a.x) * g.ux + (pz - a.z) * g.uz;
-          if (u < 0 || u > g.length) continue;
-          const lat = Math.abs(-(px - a.x) * g.uz + (pz - a.z) * g.ux);
-          if (lat < (g.width + edges[list[0]].width) / 2 && Math.abs(g.ux * dx + g.uz * dz) > 0.9 * L) { clear(); return no('under'); }
-        }
-      }
-    }
+    if (roadUnder(G, nodes, edges, cx, cz, nc, edges[list[0]].width, dead, runMark, rn, extMark, es, dropMark, ds)) { clear(); return no('under'); }
     // ---- The street's one cross section: each half's lanes (most of its
     // length), the higher class of the two, two-way.
     const lanesOf = (path) => {
       const L = new Map();
-      for (const k of path) L.set(edges[k].lanesF, (L.get(edges[k].lanesF) || 0) + edges[k].length);
+      for (let t = 0; t < path.length; t++) { const k = path[t]; L.set(edges[k].lanesF, (L.get(edges[k].lanesF) || 0) + edges[k].length); }
       let best = 1, bl = -1;
-      for (const [v, len] of L) if (len > bl || (len === bl && v > best)) { best = v; bl = len; }
+      L.forEach((len, v) => { if (len > bl || (len === bl && v > best)) { best = v; bl = len; } });
       return best;
     };
     const clsOf = (path) => {
       const L = new Map();
-      for (const k of path) L.set(edges[k].cls, (L.get(edges[k].cls) || 0) + edges[k].length);
+      for (let t = 0; t < path.length; t++) { const k = path[t]; L.set(edges[k].cls, (L.get(edges[k].cls) || 0) + edges[k].length); }
       let best = '', bl = -1;
-      for (const [v, len] of L) if (len > bl) { best = v; bl = len; }
+      L.forEach((len, v) => { if (len > bl) { best = v; bl = len; } });
       return best;
     };
     const c0 = clsOf(EH[0]), c1 = clsOf(EH[1]);
     const cls = rankOf(c1) > rankOf(c0) ? c1 : c0;
     const name = edges[list[0]].name;
     let sidewalk = 0, mph = 0, lanesTag = 0;
-    for (const k of list) {
-      const e = edges[k];
+    for (let t = 0; t < list.length; t++) {
+      const e = edges[list[t]];
       if (e.sidewalk > sidewalk) sidewalk = e.sidewalk;
       if (e.mph > mph) mph = e.mph;
       if ((e.lanesTag || 0) > lanesTag) lanesTag = e.lanesTag;
@@ -626,10 +745,10 @@ export function collapsePairs(nodes, edges, opts = {}) {
     way.bridge = 1;
     const profBridge = roadProfile(way, { curbParking: curb.includes(name) });
     // ---- Apply.
-    for (const k of list) dead[k] = 1;
-    for (const k of drop) dead[k] = 1;
-    for (const id of ext) {
-      const g = edgeAt(id);
+    for (let t = 0; t < list.length; t++) dead[list[t]] = 1;
+    for (let t = 0; t < drop.length; t++) dead[drop[t]] = 1;
+    for (let t = 0; t < ext.length; t++) {
+      const id = ext[t], g = edgeAt(id);
       const na = endOf(g.a), nb = endOf(g.b);
       if (na === nb) { dead[id] = 1; continue; }
       g.a = na;
@@ -648,7 +767,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
       // dropped.)
       const far = nodes[itemOf[h.a] >= 0 ? h.b : h.a];
       let alive = 0;
-      for (const k of far.edges) if (!dead[k]) alive++;
+      for (let t = 0; t < far.edges.length; t++) if (!dead[far.edges[t]]) alive++;
       if (alive === 1 && h.length < STUB_MAX) dead[h.id] = 1;
     }
     for (let i = 0; i < itN.length; i++) {
@@ -657,7 +776,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
       if (rep[c] !== itN[i] || top[c] < 2) moved[itN[i]] = 1;
     }
     for (let c = 0; c < nc; c++) { const n = nodes[rep[c]]; n.x = cx[c]; n.z = cz[c]; }
-    for (const id of ext) {
+    for (let t = 0; t < ext.length; t++) {
+      const id = ext[t];
       if (dead[id]) continue;
       const g = edgeAt(id), a = nodes[g.a], b = nodes[g.b];
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
@@ -702,8 +822,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
     edges[w++] = newEdges[k];
   }
   edges.length = w;
-  for (const n of nodes) {
-    const l = n.edges;
+  for (let ni = 0; ni < nodes.length; ni++) {
+    const l = nodes[ni].edges;
     let j = 0;
     for (let q = 0; q < l.length; q++) { const v = remap[l[q]]; if (v >= 0) l[j++] = v; }
     l.length = j;

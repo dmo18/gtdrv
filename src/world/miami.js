@@ -41,6 +41,10 @@ const DRIVE = new Set([
   'trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link',
   'tertiary_link', 'residential', 'unclassified', 'living_street', 'motorway', 'motorway_link',
 ]);
+// The road classes as the source's own strings (the data's longer ones are
+// separate copies of the same text): an edge's class read as a key (class
+// tables, sets) is then found at once. The same text either way.
+const CLASS_TEXT = new Map([...DRIVE, 'pedestrian'].map((c) => [c, c]));
 // A block keeps this ring clear inside its curbs (the widest sidewalk);
 // a building outside a block keeps WALK_CLEAR m from the curb.
 const WALK_RING = SIDEWALK_WIDE;
@@ -893,6 +897,11 @@ const GROW_F64 = (a, n) => {
 function readWays(data, S, crop, landCell, coastLand, baseLand) {
   const R = {
     crop, landCell, coastLand, baseLand, districts: S.districts, curb: bothCurbs(S),
+    // (Each street name as one string: the edges of one street compare
+    // their names by identity first. The same text.)
+    names: new Map(),
+    // (TUNNEL.test of each name, once.)
+    tunnel: new Map(),
     popts: { district: '', curbParking: false }, classIds: new Map(), profiles: new Map(),
     ways: [], wayS: [], wayE: [], P: new Float64Array(1 << 16), np: 0, cuts: [],
     // decodePolyline's output for one road, reused (pts[0, m)).
@@ -904,7 +913,7 @@ function readWays(data, S, crop, landCell, coastLand, baseLand) {
     dropped: [],
   };
   const roads = data.roads;
-  for (let k = 0; k < roads.length; k++) readRoad(R, roads[k], false);
+  for (let k = 0; k < roads.length; k++) readRoadInto(R, roads[k], false);
   keepJoinedRamps(R);
   return R;
 }
@@ -1209,7 +1218,11 @@ function readRoadInto(R, r, ramp) {
     if (r.class === 'service' && !ramp) R.dropped.push(r);
     return;
   }
-  if (r.name && TUNNEL.test(r.name)) return;
+  if (r.name) {
+    let tun = R.tunnel.get(r.name);
+    if (tun === undefined) R.tunnel.set(r.name, (tun = TUNNEL.test(r.name)));
+    if (tun) return;
+  }
   const crop = R.crop;
   const p = r.p, m = p.length;
   if (m > R.pts.length) R.pts = new Float64Array(m * 2);
@@ -1254,7 +1267,13 @@ function readRoadInto(R, r, ramp) {
   // The cross section (world/roadprofile.js; docs/MAP.md "Edge contract").
   const prof = cachedProfile(R, r, districtKeyAt(R.districts, pts[0], pts[1]) === 'downtown', !!r.name && R.curb.includes(r.name));
   const oneway = prof.oneway;
-  const info = { cls: r.class, name: r.name || '', bridge: !!r.bridge, oneway, avenue: isAvenue(prof), width: prof.width, prof, mph: r.mph || 0, lanesTag: r.lanes || (r.lf || 0) + (r.lb || 0) };
+  let name = r.name || '';
+  if (name) {
+    const one = R.names.get(name);
+    if (one === undefined) R.names.set(name, name);
+    else name = one;
+  }
+  const info = { cls: CLASS_TEXT.get(r.class) || r.class, name, bridge: !!r.bridge, oneway, avenue: isAvenue(prof), width: prof.width, prof, mph: r.mph || 0, lanesTag: r.lanes || (r.lf || 0) + (r.lb || 0) };
   // Split at the crop edge: only runs of vertices inside it; where a
   // segment leaves the crop, it is cut at the edge.
   let run = R.np;
@@ -1703,7 +1722,10 @@ function adjAppend(G, a, b, wi) {
 }
 // link(a, b) and link(b, a): returns the entry a -> b.
 function adjLink(G, ways, a, b, wi) {
-  let e = adjEntry(G, a, b);
+  return adjLinkAt(G, ways, a, b, wi, adjEntry(G, a, b));
+}
+// adjLink with e = adjEntry(G, a, b) already found.
+function adjLinkAt(G, ways, a, b, wi, e) {
   if (e < 0) {
     e = adjAppend(G, a, b, wi);
     const r = adjAppend(G, b, a, wi);
@@ -1726,7 +1748,7 @@ function linkReps(seg, parent, ways, links, rx, rz) {
     // its ring and back in.)
     const was = adjEntry(G, a, b);
     if (was >= 0 && G.way[was] === seg.w[s]) folds.push(was);
-    const e = adjLink(G, ways, a, b, seg.w[s]);
+    const e = adjLinkAt(G, ways, a, b, seg.w[s], was);
     if (ways[seg.w[s]].oneway) G.legal[e] = 1;
   }
   // (0.13.8) Such a fold that ends at a rep with no other neighbor is a
@@ -1780,19 +1802,24 @@ function walkChains(G, ways, rx, rz) {
     ekHead: new Int32Array(G.nv).fill(-1), ekNext: [], ekOther: [],
     // Union-find over the nodes, joined along every edge (keepMainNetwork).
     uf: new Int32Array(G.nv + 1),
+    // isBreak of each rep (walkChains).
+    brk: new Uint8Array(G.nv),
   };
   // From every break, then (k past nOrder) the loops with no junction on
   // them (a traffic circle on its own): one loop over the reps twice.
   const nr = G.nOrder;
+  // (Whether each rep is a break, once: the adjacency does not change here.)
+  const brk = W.brk;
+  for (let k = 0; k < nr; k++) brk[G.order[k]] = isBreak(G, ways, G.order[k]) ? 1 : 0;
   for (let k = 0; k < 2 * nr; k++) {
     const r = G.order[k < nr ? k : k - nr];
-    if (k < nr && !isBreak(G, ways, r)) continue;
+    if (k < nr && !brk[r]) continue;
     for (let e = G.head[r]; e >= 0; e = G.next[e]) if (!G.seen[e]) walkFrom(W, r, e);
   }
   return { nodes: W.nodes, edges: W.edges, uf: W.uf };
 }
 function walkFrom(W, start, e0) {
-  const G = W.G, ways = W.ways, chain = W.chain, chainE = W.chainE;
+  const G = W.G, chain = W.chain, chainE = W.chainE;
   const next = G.to[e0];
   chain[0] = start;
   chain[1] = next;
@@ -1801,7 +1828,8 @@ function walkFrom(W, start, e0) {
   const wi = G.way[e0];
   G.seen[e0] = G.seen[G.mate[e0]] = 1;
   let prev = start, cur = next;
-  while (!isBreak(G, ways, cur) && cur !== start) {
+  const brk = W.brk;
+  while (!brk[cur] && cur !== start) {
     let nxt = -1, ne = -1;
     for (let e = G.head[cur]; e >= 0; e = G.next[e]) if (G.to[e] !== prev) { nxt = G.to[e]; ne = e; }
     if (nxt < 0 || G.seen[ne]) break;
@@ -1968,32 +1996,69 @@ export const CROSS_MAX = 45, INNER_CROSS_MAX = 35;
 // (The edges by a XG m grid of their boxes, made on the first ask and
 // again when the edge count changed.)
 const XG = 128;
+// (0.15 build time: the edges there at the first ask as CSR arrays over
+// their cells, the ones added since in a list with their cells, each edge's
+// cells as of the ask that first took it in, as before. An ask's answer is
+// whether any edge in its cells crosses: the same in any order.)
 let XGRID = null;
 function edgeGrid(nodes, edges) {
-  if (!XGRID || XGRID.edges !== edges || XGRID.n > edges.length) XGRID = { edges, n: 0, map: new Map() };
-  const map = XGRID.map;
-  for (let k = XGRID.n; k < edges.length; k++) {
+  if (!XGRID || XGRID.edges !== edges || XGRID.n > edges.length) XGRID = xgridOf(nodes, edges);
+  const X = XGRID;
+  for (let k = X.n; k < edges.length; k++) {
     const a = nodes[edges[k].a], b = nodes[edges[k].b];
-    for (let i = Math.floor(Math.min(a.x, b.x) / XG); i <= Math.floor(Math.max(a.x, b.x) / XG); i++) {
-      for (let j = Math.floor(Math.min(a.z, b.z) / XG); j <= Math.floor(Math.max(a.z, b.z) / XG); j++) {
-        const key = i * 65536 + j;
-        let l = map.get(key);
-        if (!l) map.set(key, (l = []));
-        l.push(k);
-      }
-    }
+    X.more.push(k, Math.floor(Math.min(a.x, b.x) / XG), Math.floor(Math.max(a.x, b.x) / XG), Math.floor(Math.min(a.z, b.z) / XG), Math.floor(Math.max(a.z, b.z) / XG));
   }
-  XGRID.n = edges.length;
-  return map;
+  X.n = edges.length;
+  return X;
+}
+function xgridOf(nodes, edges) {
+  const n = edges.length, box = new Int32Array(4 * n);
+  let i0 = 0x7fffffff, j0 = 0x7fffffff, i1 = -0x7fffffff, j1 = -0x7fffffff;
+  for (let k = 0; k < n; k++) {
+    const a = nodes[edges[k].a], b = nodes[edges[k].b];
+    const ia = Math.floor(Math.min(a.x, b.x) / XG), ib = Math.floor(Math.max(a.x, b.x) / XG);
+    const ja = Math.floor(Math.min(a.z, b.z) / XG), jb = Math.floor(Math.max(a.z, b.z) / XG);
+    box[4 * k] = ia; box[4 * k + 1] = ib; box[4 * k + 2] = ja; box[4 * k + 3] = jb;
+    if (ia < i0) i0 = ia;
+    if (ib > i1) i1 = ib;
+    if (ja < j0) j0 = ja;
+    if (jb > j1) j1 = jb;
+  }
+  if (!n) { i0 = j0 = 0; i1 = j1 = 0; }
+  const w = i1 - i0 + 1, h = j1 - j0 + 1;
+  const start = new Int32Array(w * h + 1);
+  xgridCount(box, n, i0, j0, w, start);
+  for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
+  const items = new Int32Array(start[w * h]);
+  xgridFill(box, n, i0, j0, w, start.slice(0, w * h), items);
+  return { edges, n, i0, j0, w, h, start, items, more: [] };
+}
+function xgridCount(box, n, i0, j0, w, start) {
+  for (let k = 0; k < n; k++) {
+    for (let i = box[4 * k]; i <= box[4 * k + 1]; i++) for (let j = box[4 * k + 2]; j <= box[4 * k + 3]; j++) start[(j - j0) * w + (i - i0) + 1]++;
+  }
+}
+function xgridFill(box, n, i0, j0, w, fill, items) {
+  for (let k = 0; k < n; k++) {
+    for (let i = box[4 * k]; i <= box[4 * k + 1]; i++) for (let j = box[4 * k + 2]; j <= box[4 * k + 3]; j++) items[fill[(j - j0) * w + (i - i0)]++] = k;
+  }
 }
 function crossesEdge(nodes, edges, ax, az, bx, bz, sa, sb) {
   const x0 = Math.min(ax, bx) - 1, x1 = Math.max(ax, bx) + 1, z0 = Math.min(az, bz) - 1, z1 = Math.max(az, bz) + 1;
-  const G = edgeGrid(nodes, edges);
-  for (let i = Math.floor(x0 / XG); i <= Math.floor(x1 / XG); i++) {
-    for (let j = Math.floor(z0 / XG); j <= Math.floor(z1 / XG); j++) {
-      const l = G.get(i * 65536 + j);
-      if (l) for (const k of l) if (crossesOne(nodes, edges[k], ax, az, bx, bz, sa, sb, x0, z0, x1, z1)) return true;
+  const X = edgeGrid(nodes, edges);
+  const qi0 = Math.floor(x0 / XG), qi1 = Math.floor(x1 / XG), qj0 = Math.floor(z0 / XG), qj1 = Math.floor(z1 / XG);
+  const ia = Math.max(qi0, X.i0), ib = Math.min(qi1, X.i0 + X.w - 1), ja = Math.max(qj0, X.j0), jb = Math.min(qj1, X.j0 + X.h - 1);
+  const start = X.start, items = X.items;
+  for (let i = ia; i <= ib; i++) {
+    for (let j = ja; j <= jb; j++) {
+      const c = (j - X.j0) * X.w + (i - X.i0);
+      for (let q = start[c], qe = start[c + 1]; q < qe; q++) if (crossesOne(nodes, edges[items[q]], ax, az, bx, bz, sa, sb, x0, z0, x1, z1)) return true;
     }
+  }
+  const M = X.more;
+  for (let q = 0; q < M.length; q += 5) {
+    if (M[q + 1] > qi1 || M[q + 2] < qi0 || M[q + 3] > qj1 || M[q + 4] < qj0) continue;
+    if (crossesOne(nodes, edges[M[q]], ax, az, bx, bz, sa, sb, x0, z0, x1, z1)) return true;
   }
   return false;
 }
@@ -2014,16 +2079,15 @@ function crossCropPairs(nodes, edges, crop) {
   const sideOf = (n) => (Math.abs(n.x - crop.x0) < ON ? 1 : 0) | (Math.abs(n.x - crop.x1) < ON ? 2 : 0) | (Math.abs(n.z - crop.z0) < ON ? 4 : 0) | (Math.abs(n.z - crop.z1) < ON ? 8 : 0);
   const sinks = [], sources = [];
   for (let k = 0; k < nodes.length; k++) {
-    const n = nodes[k];
-    if (!n.edges.length) continue;
-    const side = sideOf(n);
+    const n = nodes[k], l = n.edges;
+    if (!l.length) continue;
     let inn = 0, out = 0;
-    for (const id of n.edges) {
-      const e = edges[id];
+    for (let q = 0; q < l.length; q++) {
+      const e = edges[l[q]];
       if (!e.oneway) { inn++; out++; } else if (e.a === n.id) out++; else inn++;
     }
-    if (inn && !out) sinks.push(n, side);
-    else if (out && !inn) sources.push(n, side);
+    if (inn && !out) sinks.push(n, sideOf(n));
+    else if (out && !inn) sources.push(n, sideOf(n));
   }
   const used = new Set();
   // (One road: the names of the two ends agree, or one end is unnamed.)
@@ -2162,13 +2226,13 @@ function drainSinks(nodes, edges, crop, dropped) {
   // joined a stub to it brought the stub's own dead ends in.)
   const up = new Int32Array(nodes.length);
   for (let i = 0; i < up.length; i++) up[i] = i;
-  for (const e of edges) { const ra = findRoot(up, e.a), rb = findRoot(up, e.b); if (ra !== rb) up[ra] = rb; }
+  for (let k = 0; k < edges.length; k++) { const e = edges[k], ra = findRoot(up, e.a), rb = findRoot(up, e.b); if (ra !== rb) up[ra] = rb; }
   const size = new Int32Array(nodes.length);
   let main = -1;
   for (let i = 0; i < up.length; i++) { const r = findRoot(up, i); size[r]++; if (main < 0 || size[r] > size[main]) main = r; }
   const inMain = (n) => findRoot(up, n.id) === main;
   const sinks = [];
-  for (const n of nodes) if (n.edges.length && !hasOut(n) && !onCrop(n) && inMain(n)) sinks.push(n);
+  for (let k = 0; k < nodes.length; k++) { const n = nodes[k]; if (n.edges.length && !hasOut(n) && !onCrop(n) && inMain(n)) sinks.push(n); }
   if (!sinks.length || !dropped.length) return 0;
   // The left-out ways by their two end points (a 16 m grid; travel order),
   // decoded when a walk first reaches one.
@@ -2182,12 +2246,14 @@ function drainSinks(nodes, edges, crop, dropped) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near3.add((i + a) * 65536 + (j + b));
   }
   const nearSink = (x, z) => near3.has(Math.floor(x / DRAIN_LEN) * 65536 + Math.floor(z / DRAIN_LEN));
-  for (const r of dropped) {
-    const p = r.p, m = p.length;
+  for (let di = 0; di < dropped.length; di++) {
+    const r = dropped[di], p = r.p, m = p.length;
     if (m < 4 || !nearSink(p[0] / 10, p[1] / 10)) continue;
     let x = 0, z = 0;
-    for (let i = 0; i < m; i += 2) { x += p[i]; z += p[i + 1]; }
     const rev = r.oneway === -1;
+    // (The far end, x and z: read as the start of a way stored against its
+    // traffic, and as the second end of a two-way way.)
+    if (rev || !r.oneway) for (let i = 0; i < m; i += 2) { x += p[i]; z += p[i + 1]; }
     const C = { r, P: null, len: 0, ow: !!r.oneway, cross: undefined, sx: (rev ? x : p[0]) / 10, sz: (rev ? z : p[1]) / 10, ex: (rev ? p[0] : x) / 10, ez: (rev ? p[1] : z) / 10 };
     W.push(C);
     for (let e = 0; e < (C.ow ? 1 : 2); e++) {
@@ -2319,9 +2385,10 @@ const PRUNE_MAX = 250;
 function pruneTraps(nodes, edges, crop) {
   const ON = 4;
   const onCrop = (n) => Math.abs(n.x - crop.x0) < ON || Math.abs(n.x - crop.x1) < ON || Math.abs(n.z - crop.z0) < ON || Math.abs(n.z - crop.z1) < ON;
-  const outs = (n) => { let k = 0; for (const id of n.edges) if (!edges[id].oneway || edges[id].a === n.id) k++; return k; };
+  const outs = (n) => { let k = 0; const l = n.edges; for (let q = 0; q < l.length; q++) if (!edges[l[q]].oneway || edges[l[q]].a === n.id) k++; return k; };
   const drop = new Set();
-  for (const s of nodes) {
+  for (let si = 0; si < nodes.length; si++) {
+    const s = nodes[si];
     if (s.edges.length !== 1 || outs(s) || onCrop(s)) continue;
     const chain = [];
     let cur = s, len = 0, ok = false;
@@ -2443,8 +2510,9 @@ function keepNodes(nodes, edges, comp, best, jc, first, remap, juncGrid, juncs) 
     let half = 0, minLen = Infinity;
     for (let q = 0; q < deg; q++) {
       const e = edges[l[q]];
-      half = Math.max(half, e.width / 2);
-      minLen = Math.min(minLen, e.length);
+      const hw = e.width / 2;
+      if (hw > half) half = hw;
+      if (e.length < minLen) minLen = e.length;
     }
     const want = deg === 2 ? 2 : half;
     n.hx = n.hz = Math.max(1, Math.min(want, minLen * 0.4));
