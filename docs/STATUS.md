@@ -1743,3 +1743,9 @@ The build budget, 3 s whole-box, H1 spawn and dressLot timing tests fail on shar
 
 ## 2026-11-29: owner phone check 0.14.1 (miami-downtown)
 RW 0.14.1, 780x360, median 16.6 ms, worst 33.3 ms, over33 4, res 2.30, start 5.3 s (0.14.0: 2.9 s), mem 215 MB, slowsys combat 9.1 ms (peds no longer slowest), fullscreen yes, bad none, handling standard. Next: find the combat worst call (first shot or blast), check what runs at start.
+
+## Owner phone check 0.14.1, second launch
+
+`RW 0.14.1 | 780x360 | median 16.6 ms worst 33.2 ms | over33 1 | res 2.40 | start 3.6 s | map miami-downtown | mem 242 MB | slowsys police 2.1 ms | bad none`
+
+Start fell from 5.3 s (first launch of a new build, no code cache) to 3.6 s on the second launch. The worst system call is now police at 2.1 ms (was combat 9.1 ms). Frame time is steady at 16.6 ms median with one frame over 33 ms. Start is still 0.7 s above 0.14.0 (2.9 s); the helper traced about 0.18 s of that to road geometry in citymesh.js.
