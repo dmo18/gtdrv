@@ -1749,3 +1749,7 @@ RW 0.14.1, 780x360, median 16.6 ms, worst 33.3 ms, over33 4, res 2.30, start 5.3
 `RW 0.14.1 | 780x360 | median 16.6 ms worst 33.2 ms | over33 1 | res 2.40 | start 3.6 s | map miami-downtown | mem 242 MB | slowsys police 2.1 ms | bad none`
 
 Start fell from 5.3 s (first launch of a new build, no code cache) to 3.6 s on the second launch. The worst system call is now police at 2.1 ms (was combat 9.1 ms). Frame time is steady at 16.6 ms median with one frame over 33 ms. Start is still 0.7 s above 0.14.0 (2.9 s); the helper traced about 0.18 s of that to road geometry in citymesh.js.
+
+## Owner screenshots, Downtown (0.14.1)
+
+Two screenshots, no text. Map: player at SE 1st St and SE 2nd Ave, Bayfront side of Downtown. Map label clutter: street names and event names overlap at that zoom (E Flagler St, SE 1st St, SE 2nd St, SE 3rd Ave Kicker all stacked on the player marker). Drive view at that junction: a pale sidewalk wedge pokes into the middle of the asphalt, white lane and stop lines run at odd angles across the box (some end in mid air), a lane line crosses the sidewalk edge, and skid marks stay on the asphalt. Treated as the "big flat junction with stray sidewalk and marking pieces" class. Screenshots: /root/.claude/uploads/63a8be28-ec23-56bc-ab33-a9ab62ddd4c3/f55cb9ab-image.jpg (map), /root/.claude/uploads/63a8be28-ec23-56bc-ab33-a9ab62ddd4c3/8ed4d6f7-image.jpg (drive view).
