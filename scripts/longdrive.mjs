@@ -45,6 +45,7 @@ import { createVehicle, stepVehicle, CLEARANCE } from '../src/entities/vehicle.j
 import { createDriver, placeDriver, driveStep, deadEndAhead } from '../src/systems/traffic.js';
 import { canDrive } from '../src/world/citygen.js';
 import { groundOf, SEA_LEVEL } from '../src/world/ground.js';
+import { onJunction, curbsAt } from '../src/world/junctions.js';
 
 export const DT = 1 / 60;
 export const REGIONS = ['miami-beach', 'miami-downtown', 'miami-north', 'miami-west', 'miami-south'];
@@ -340,7 +341,20 @@ export function runLongDrive(W, opts = {}) {
       if (sp > 3 && !dr.inJunction && surf === 1) {
         const s = city.streetAt ? city.streetAt(car.x, car.z, SA) : null;
         const e = s && s.edge >= 0 ? E[s.edge] : null;
-        if (e && e.oneway && s.edge !== dr.e0 && s.edge !== dr.e1) {
+        // streetAt reads the untapered strip and the inner roads: only a
+        // point on the edge's own tapered strip, off junction asphalt,
+        // counts (docs/LONGDRIVE.md).
+        let real = !!e;
+        const geo = city.roadGeo;
+        if (real && geo) {
+          if (geo.inner[e.id] || onJunction(geo, car.x, car.z)) real = false;
+          else {
+            const a = city.nodes[e.a], along = (car.x - a.x) * e.ux + (car.z - a.z) * e.uz;
+            const C = curbsAt(geo, e, Math.max(0, Math.min(e.length, along)));
+            if (s.d < C.l || s.d > C.r) real = false;
+          }
+        }
+        if (real && e.oneway && s.edge !== dr.e0 && s.edge !== dr.e1) {
           const fx = e.oneway === -1 ? -e.ux : e.ux, fz = e.oneway === -1 ? -e.uz : e.uz;
           if ((car.vx * fx + car.vz * fz) / sp < -0.5) wrong = s.edge;
         }

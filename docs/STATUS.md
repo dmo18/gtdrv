@@ -7,6 +7,13 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## Q3 long drive: lanes follow the strip (2026-11-29, on its own branch, no version bump)
+- Files: systems/traffic.js (`lanePoint` adds `stripShift`), scripts/longdrive.mjs (wrongway detector), test/traffic.test.js (lane inside the curbs at shifted pair ends), test/longdrive.test.js (zero curb and wrongway on 2 km of Beach), docs/LONGDRIVE.md (Q3 section and table). No re-pins, no world change.
+- Lanes (traffic, police and crew drive through it): wheel lines outside the drawn curbs, static over every lane of every non-inner edge, m: Beach 310 -> 0, Downtown 410 -> 0, North 128 -> 0, West 74 -> 0, South 226 -> 0.
+- Detector: wrongway skips junction asphalt, inner roads and points outside the tapered curbs: 94 -> 18 on Q2's lanes, 5 with the new lanes (60 + 15 km per region, seed 1).
+- Long drive stuck/hit/offroad/wrongway/curb (sedan 60 + truck 15 km, seed 1) before -> after: Beach 4/4/19/9/10 -> 9/8/28/4/13 (the North Bay Road sink visited more), Downtown 0/1/2/0/8 -> 0/1/3/0/14, North 5/2/8/3/21 -> 5/2/8/0/21, West 2/15/11/1/5 -> 3/15/11/1/10, South 3/7/10/5/8 -> 3/7/10/0/6. Curb rises are places where ground.js reads sidewalk under the shifted strip (Atlantic Way, Downtown; NW North River Drive, West): see docs/LONGDRIVE.md.
+- Open: route.js `lp`, police.js and crew.js spawn points use citygen `lanePoint` without `eoff`/`stripShift` (the GPS line and spawns sit up to 2.5 m, at most 6 m, off the drawn lane at shifted ends); test/route.test.js "keeps out of the other event gates" fails before and after this package.
+
 ## Q2 long drive: road geometry under the car (2026-11-29, on its own branch, no version bump)
 - Files: world/junctions.js, render/citymesh.js, test/regions.test.js (re-pin). Measured with scripts/longdrive.mjs (seed 1, sedan 60 km + truck 15 km per region, mesh pass) and road-audit.
 - Junction inner roads are asphalt (`innerAsphalt`): the ring runs mouth to mouth, so in long or bent clusters the roads inside it ran over lawn, curbs and sidewalk corners, with nothing drawn (Alton Road at West 34th Street, a 58 m cluster; the Drexel Avenue turning loop, a ring of 2 points and no ground at all). Each inner road's lanes and gutters, node to node, plus the outside of a bend over 120 degrees, are junction area (`inJunctionArea`) and drawn as junction asphalt; not past an arm's mouth, not on a bridge (Q1's decks). Lane centers or sedan wheel lines over non-road on inner roads: 748/455/44/197/481 m -> 187/1/0/0/4 m (D: 31 B, the rest are the MacArthur and 41st Street bridge decks).

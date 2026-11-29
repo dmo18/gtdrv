@@ -18,6 +18,10 @@ test('2 km on the Beach: zero stuck, zero teleports, zero vertical pops, zero we
   assert.ok(r.legs.length >= 1, 'no planned leg');
   const show = (t) => r.glitches.filter((g) => g.type === t).slice(0, 3).map((g) => `${g.cause} at (${g.x}, ${g.z}) edge ${g.edge} step ${g.step}`).join('; ');
   for (const t of ['stuck', 'jump', 'pop', 'wedge']) assert.equal(r.counts[t], 0, `${t}: ${show(t)}`);
+  // Lanes follow the drawn strip (traffic.js lanePoint + stripShift): no
+  // lane over a curb, and no honest wrongway (the detector skips junction
+  // asphalt, inner roads and points outside the tapered strip).
+  for (const t of ['curb', 'wrongway']) assert.equal(r.counts[t], 0, `${t}: ${show(t)}`);
   assert.ok(ms < 10000, `${ms} ms`);
 });
 

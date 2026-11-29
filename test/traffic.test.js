@@ -481,3 +481,34 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
   const removed = rows.filter((r) => !b.vehicles.includes(r)).length;
   assert.ok(removed >= 8 && removed < rows.length * 0.75, 'a bay is cleared, not both rows (' + removed + ' of ' + rows.length + ')');
 });
+
+// ---------------------------------------------------------------------
+// Lanes follow the drawn strip: eoff plus the end shift of a tapered strip
+// (junctions.js stripShift), as the lane paint does.
+// ---------------------------------------------------------------------
+test('a lane sits inside the drawn curbs at the shifted end of a pair half', async () => {
+  const { stripShift, curbsAt } = await import('../src/world/junctions.js');
+  const beach = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/miami-beach.json', import.meta.url), 'utf8')), { region: 'miami-beach' });
+  const geo = beach.roadGeo;
+  const rng = createRng(5);
+  const dr = createDriver(beach, rng);
+  const v = createVehicle('sedan', 0, 0, 0, rng);
+  let shifted = 0, off = 0;
+  for (const e of beach.edges) {
+    if (geo.inner[e.id] || e.length < 30 || e.bridge) continue;
+    for (const from of [e.a, e.b]) {
+      if (e.oneway && from !== e.a) continue;
+      const d = 2, along = from === e.a ? d : e.length - d;
+      const sh = stripShift(geo, e, along);
+      if (Math.abs(sh) < 1) continue;
+      shifted++;
+      placeDriver(dr, v, e.id, from, d, 0);
+      const a = beach.nodes[e.a];
+      const lat = (v.x - a.x) * -e.uz + (v.z - a.z) * e.ux;
+      const C = curbsAt(geo, e, along);
+      if (lat - 0.9 < C.l - 0.05 || lat + 0.9 > C.r + 0.05) off++;
+    }
+  }
+  assert.ok(shifted >= 3, 'the Beach has pair ends with a shift over 1 m (' + shifted + ')');
+  assert.equal(off, 0, 'lanes over the curb at a shifted end');
+});

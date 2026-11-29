@@ -38,7 +38,7 @@ props, walls) and ground; seeded createRng only. Each step checks:
 | hit | a contact with a solid (logged with its tag and place) |
 | offroad | the center off the road surface (ground.js surfaceAt) for over 1 s |
 | spin | heading jump over 0.12 rad a step, yaw over 2 rad/s or slip over 45 deg with no contact |
-| wrongway | on the strip of a one-way the other way (streetAt), outside junctions |
+| wrongway | on the tapered strip of a one-way the other way (streetAt picks the edge, `curbsAt` gives the curbs), not on junction asphalt (`onJunction`), not on an inner road |
 | curb | a wheel's ground up at curb height while the car is on its lane on a road |
 | mesh | the drawn upward face under a wheel sample (every 20 m, the tiles built as the game does) over 0.08 m from groundAt, or none |
 
@@ -59,6 +59,64 @@ geometry or how it is read), `drive` when the driver is off its lane,
 No teleport, height pop, invisible wall or spin from the vehicle physics in
 375 km. Before the steering fixes the same drives (40 km) logged 155 `drive`
 glitches and South circled one trap for over an hour of simulated time.
+
+## Q3: lanes follow the strip, honest wrongway (2026-11-29)
+
+1. `lanePoint` in `src/systems/traffic.js` now adds `stripShift` (the
+   shift both curbs of a tapered strip end share, junctions.js) to the
+   edge offset `eoff`, so traffic, police and crew drivers (all drive
+   through it) sit where the lane paint does at a pair half's end.
+   Static audit (every non-inner edge, every lane, every 2 m, wheel lines
+   at +/-0.9 m against the drawn curbs, m of lane): outside the curbs
+   Beach 310 -> 0, Downtown 410 -> 0, North 128 -> 0, West 74 -> 0, South
+   226 -> 0; lane on a non-road surface (ground.js surfaceAt) 88/6/22/4/30
+   -> 0/12/0/0/0 (Downtown: Atlantic Way edge 965, edges 1062 and 2050,
+   where ground.js reads sidewalk under the shifted strip).
+2. The wrongway detector skips points on junction asphalt, on inner
+   roads, and outside the edge's tapered curbs (streetAt reads the
+   untapered strip). Q2's counts (old detector, old lanes, 60 + 15 km)
+   were Beach 35, Downtown 14, North 7, West 12, South 26 (94). With the
+   new detector on the same lanes: 9/0/3/1/5 (18), so 76 were not
+   wrongway; the new lanes take it to 4/0/0/1/0 (5), which are
+   overlapping carriageways (Terminal Island, Alton Road, West Flagler Street).
+
+Long drive, seed 1, sedan 60 km + truck 15 km, mesh pass not rerun.
+stuck/hit/offroad/wrongway/curb, before (Q2 lanes, new detector) ->
+after (shifted lanes):
+
+| region | before | after |
+|---|---|---|
+| Beach | 4/4/19/9/10 | 9/8/28/4/13 |
+| Downtown | 0/1/2/0/8 | 0/1/3/0/14 |
+| North | 5/2/8/3/21 | 5/2/8/0/21 |
+| West | 2/15/11/1/5 | 3/15/11/1/10 |
+| South | 3/7/10/5/8 | 3/7/10/0/6 |
+
+20 km sedan, seeds 1 to 3 (single-run noise is large: a changed lane
+changes every later route, and the car then visits other places):
+wrongway 8/8/3/1/10 (Q2 detector and lanes) -> 1/0/0/1/0 (new both), curb 2/0/2/2/2 -> 0/2/2/0/1,
+stuck, hit and offroad equal at seed 1. Read the table as places, not
+counts:
+
+- Beach stuck/offroad rise is one place: the North Bay Road one-way sink
+  (edges 1027 and 1033 into node 889, item 3 below). The new lanes drove
+  further (coverage 18 -> 24 %) and visited it 7 times instead of 3, with
+  the same causes at the same coordinates. No new place.
+- Curb rises (Downtown, West, Beach) are new places where ground.js reads
+  sidewalk under the shifted strip: Atlantic Way end (743, 469), (760,
+  477) and (797, 515) Downtown, NW North River Drive (-4286, -782) West.
+  The lanes are inside the drawn curbs there (static audit: 0 m), the
+  ground disagrees (ground.js, for its owner: surfaceAt at a pair half's
+  shifted end where the other half's sidewalk band overlaps).
+- West: one new prop in the lane, NW North River Drive (-4285.9, -781.9),
+  a prop placed against the unshifted curb (streetscape.js).
+- Unchanged by this package: test/route.test.js "the GPS keeps out of the
+  other event gates" fails with and without it (route.js, Q1). Police and
+  crew drive through traffic.js and follow the shifted lanes; the GPS
+  route line (`core/route.js` `lp`), police spawn points and crew spawn
+  points still use citygen's `lanePoint` without `eoff`/`stripShift` (up
+  to 2.5 m aside at a shifted end, 6 m at the largest): route.js and
+  police.js should import a shifted lane point (not in this package).
 
 ## Fixed (src/systems/traffic.js)
 

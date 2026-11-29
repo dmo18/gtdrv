@@ -16,13 +16,17 @@ import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
 import { createYield, stepYield, curbShift, collectSirens, PULL_SPEED } from '../core/yield.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
-import { stopDistance } from '../world/junctions.js';
+import { stopDistance, stripShift } from '../world/junctions.js';
 
 // A lane point, on a real map moved with its edge's drawn strip (a one-way
-// drawn over another is drawn aside: world/junctions.js `eoff`).
+// drawn over another is drawn aside: world/junctions.js `eoff`, and the
+// end shift of a tapered strip, `stripShift`).
 function lanePoint(city, e, from, d, lane, out) {
   lanePointBase(city, e, from, d, lane, out);
-  const sh = city.roadGeo ? city.roadGeo.eoff[e.id] : 0;
+  const geo = city.roadGeo;
+  // Plus the shift of the strip's end (a pair half's tapered end): the lanes
+  // sit where the paint does.
+  const sh = geo ? geo.eoff[e.id] + stripShift(geo, e, from === e.a ? d : e.length - d) : 0;
   if (sh) { out.x -= e.uz * sh; out.z += e.ux * sh; }
   return out;
 }
