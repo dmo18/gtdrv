@@ -436,8 +436,8 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
     };
     return { g, traffic: createTraffic(g, { max: 14 }), vehicles };
   };
-  const dists = [50, 90, 135];
-  // free street: all three are placed, apart, and moving along the gate's way
+  const dists = [50, 90, 130, 170];
+  // free street: all of them are placed, apart, and moving along the gate's way
   const a = mk();
   const n = a.traffic.stageAhead(ev.x, ev.z, ev.dx, ev.dz, dists, 6);
   assert.ok(n >= 2, 'placed ' + n);
@@ -451,7 +451,7 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
   const rows = [];
   for (const v of st) {
     const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
-    for (const side of [-1, 1]) for (let al = -6; al <= 70; al += 6) rows.push({ x: v.x + hx * al - hz * side * 2.7, z: v.z + hz * al + hx * side * 2.7, parked: true, row: side });
+    for (const side of [-1, 1]) for (let al = -6; al <= 125; al += 6) rows.push({ x: v.x + hx * al - hz * side * 2.7, z: v.z + hz * al + hx * side * 2.7, parked: true, row: side });
   }
   for (const r of rows) b.vehicles.push(r);
   const nb = b.traffic.stageAhead(ev.x, ev.z, ev.dx, ev.dz, dists, 6);
@@ -463,13 +463,21 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
     for (const o of b.vehicles) {
       if (!o.parked) continue;
       const rx = o.x - v.x, rz = o.z - v.z, al = rx * hx + rz * hz;
-      if (al < -6 || al > 70) continue;
+      if (al < -6 || al > 125) continue;
       const lat = -rx * hz + rz * hx;
       if (lat > 1.2 && lat < 4.2) right.push(o);
       if (lat < -1.2 && lat > -4.2) left.push(o);
     }
     assert.ok(left.length === 0 || right.length === 0, 'one side of a staged car is open to pass (' + left.length + ' left, ' + right.length + ' right)');
   }
+  // a staged car keeps its speed and lane: no stop for a light or a sign, no pause after a bump, no swing round anything
+  for (const v of st) assert.ok(v.ai.steady, 'staged cars are steady drivers');
+  const sv = st[0];
+  sv.impact = 6;
+  sv.ai.nudge = 1;
+  driveStep(sv.ai, sv, 1 / 60, { vehicles: a.vehicles, time: 0 });
+  assert.equal(sv.ai.pause, 0, 'a bump does not make a staged car stop');
+  assert.ok(sv.ai.targetSpeed > 3, 'and it keeps its speed (' + sv.ai.targetSpeed.toFixed(1) + ' m/s)');
   const removed = rows.filter((r) => !b.vehicles.includes(r)).length;
   assert.ok(removed >= 8 && removed < rows.length * 0.75, 'a bay is cleared, not both rows (' + removed + ' of ' + rows.length + ')');
 });

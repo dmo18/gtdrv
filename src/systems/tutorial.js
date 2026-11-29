@@ -72,7 +72,7 @@ export const QUEUE_NEAR = 40; // m ahead: from here on, traffic standing in the 
 // gate, put there as the player comes up to it from behind (at least
 // traffic's own spawn distance, 90 m, ahead of the player on the drive up),
 // and their speed.
-export const STAGE_AT = [50, 90, 135];
+export const STAGE_AT = [50, 90, 130, 170];
 export const STAGE_SPEED = 6; // m/s (13 mph): a car the run passes at 40 mph and more
 export const STAGE_FROM = [-45, -4]; // m along the gate's way: where the player is when they are put there
 const words = (s) => s.split(/\s+/).filter(Boolean).length;

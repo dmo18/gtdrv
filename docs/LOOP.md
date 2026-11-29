@@ -105,7 +105,8 @@ pulling in at the light left the Ocean Dr jump at 22 mph and 31 ft three runs in
 near-miss run stages one slow car (6 m/s) 125 m ahead (past traffic's 90 m spawn distance)
 every 3 s while the car is moving and no car going its way is within 7 m to the side, 25 to
 170 m ahead, because on Biscayne Blvd and Alton Rd the thumb driver met 0 to 3 cars in 45 s.
-RETRY (the offer cell above MORE, 9 s) puts the car back 14 to 40 m before the gate, standing
+A rush drop takes a queue standing in the lane 45 to 110 m ahead away every 0.5 s (`DASH_CLEAR_*`): a car at 0 mph 160 m into ev_beach_dash_2 was rammed, two stars, no medal in two tries of three.
+RETRY (the offer cell above MORE; 9 s after a gold, 20 s after any other result, `RETRY_S` and `RETRY_MISS_S` in systems/events.js) puts the car back 14 to 40 m before the gate, standing
 still, traffic on the spot removed, stars cleared: about 3 s from tap to gate. Leaving the car
 or wrecking it ends the event. The first gate (a near-miss run with bronze 2) stands 115 m ahead
 of the region's start place; the first one-star heat escape and the first jump are within
@@ -147,21 +148,26 @@ two rows of parked cars with a traffic light every block, so the first run would
 a ram: until the first medal, moving traffic 70 to 170 m ahead in the player's lane is taken
 away (and the queue at the gate once, as the run starts), and a queue standing 40 to 70 m ahead
 at a light goes before the player reaches it. The parked cars stay: they are what the player
-passes close. So the run also pays passes on moving cars, three slow cars (6 m/s, 13 mph) are
-staged in the lane 50, 90 and 135 m past the gate when the player comes within 45 m of it from
-behind (so at least traffic's own 90 m spawn distance ahead) (each approach, a RETRY too); the lane clearing keeps them while they move (0.13.0). They are at least 30 m apart, and on one side of each the row of parked cars is taken away over 6 m behind to 70 m ahead of it (a bay to pass in; one lane between two rows has no room, 0.13.2). Until the police beat a bump or a fast stretch does not call the police (the
+passes close. So the run also pays passes on moving cars, four slow cars (6 m/s, 13 mph) are
+staged in the lane 50, 90, 130 and 170 m past the gate when the player comes within 45 m of it from
+behind (so at least traffic's own 90 m spawn distance ahead) (each approach, a RETRY too); the lane clearing keeps them while they move (0.13.0). They are at least 30 m apart. A staged car is steady (`dr.steady`, systems/traffic.js): it holds its speed and its lane, goes straight on through a junction, and does not stop for a light or a sign, brake for a turn, pause after a bump or swing round anything (play test, `loop-test.mjs --first-only --one-try --seed N`, ten seeds: before, the first car sometimes braked to 3 m/s and was rammed, 4 of 10 got a medal on the first try; now the staged cars never go under 5.8 m/s unless hit, and the bot gets one in 6 of 10, the rest being its own passing: it runs into the car or a curb prop at 22 m/s). On one side of each the row of parked cars is taken away over 6 m behind to 130 m ahead of it (a bay to pass in, long enough for the pass of the first car about 100 m on; one lane between two rows has no room, 0.13.2). Until the police beat a bump or a fast stretch does not call the police (the
 first play-through got a star from a bump at 7 s, before anything had explained the police). One line at a time in the top stack, 9 words at most, the GPS on the
 beat's gate. Beats wait for what the player does; a beat's line comes again after 35 s without
 progress.
 
 | time | beat | line | ends when |
 |---|---|---|---|
-| 0:00 | run | "Hold GAS. Drive through the blue gate." (115 m ahead) | the near-miss run starts (by 0:20) |
-| 0:20 | first run | "Pass cars close: 2 for bronze", then "Pass close. Every pass counts." | a medal on any event; without one: "No medal yet. Tap RETRY." |
-| by 2:00 | medal | "First medal! Gates glow on the map." | the line is up |
-| 2:10 | police | "Red gate next: it calls the police." (one star, under 800 m) | any escape; "Police! Break their line of sight." on the first star |
-| 3:00 | ramp | "You lost them. That pays big.", "Purple gate: hit the ramp fast." | a jump lands; "Brake flips, steer rolls. Land flat." |
-| 4:00 | garage | "Last stop: a garage. Paint is free." (the nearest open one) | within 40 m of it, or the GPS's "You have arrived" within 90 m: "You are set. Three dailies wait in Pause." |
+| 0:00 | run | "Hold GAS. Blue gate ahead." (115 m ahead) | the near-miss run starts (by 0:20) |
+| 0:20 | first run | start line "Pass 2 slow cars for bronze", then "Pass the slow cars ahead."; the strip "Passes 1/2 bronze · 0:31"; the first pass "1 pass! 1 more for bronze" | a medal on any event; without one: "No medal yet. Tap RETRY." |
+| by 1:00 | medal | "Medal! More gates on the map." | the line is up |
+| 1:10 | police | "Red gate next: police chase." (one star, under 800 m) | any escape; "Police! Break line of sight." on the first star |
+| 2:00 | ramp | "Lost them! That pays big.", "Purple gate: jump the ramp." | a jump lands; "Brake flips, steer rolls." |
+| 3:00 | garage | "Garage next: paint is free." (the nearest open one) | within 40 m of it, or the GPS's "You have arrived" within 90 m: "All set! Dailies are in Pause." |
+
+On the first run only near misses, head-on misses and clean passes on moving cars count toward the
+medal; a close shave of a parked car pays flow but not the count, and says "Parked cars do not
+count." once (0.14.1 review: the bronze came from parked cars). Every intro line is 30 characters
+or fewer and 9 words or fewer (test/loop-systems.test.js).
 
 The garage beat (0.13.4): a locked garage (Key Point Shed, out on Virginia Key with no road) is
 never the last stop, and a door that stands back from the road (Sandbar Garage, 25 m up its drive)
@@ -174,6 +180,14 @@ driven through ("Not now: follow the GPS first.", at most every 6 s); gates not 
 as always (an intro left half done never shuts the map), a gate the player is put before (RETRY,
 Daily Go) still starts, and Skip intro opens them all (0.13.4: the GPS line to the purple gate ran back through the red gate
 just escaped, and the ramp beat became three police chases).
+
+Routing rules (systems/events.js, objective.js): a gate the player chose (Records Route, Daily Go,
+RETRY) is the GPS goal, and another gate driven through on the way stays shut with "Not on route:
+again to start."; driving through that same other gate again within 40 s (`HELD_AGAIN_S`) starts
+it, the player meant it. The intro's own lead is stricter: a gate already played says "Not now:
+follow the GPS first." (at most every 6 s). A gate through the wrong way says "Wrong way: turn
+around." (at most every 6 s). A heat escape starts from a clean slate: the stars are reset, then
+raised to the gate's level by the police system with its own line, whatever the player had before.
 
 Once each, when they first happen: "Flow x2: everything pays double.", "Stop anywhere to bank
 your flow." Pause, Skip intro ends it; Pause, Replay intro starts it again from where the
@@ -198,7 +212,7 @@ the glass tint are uniforms of the existing shaders: no new shader program, no n
   4 px bar along its bottom edge in the tier color; on screens 300 px high or less, where that
   pill is dropped, the same bar runs along the bottom of the score pill.
 - Event status: the existing prompt strip. Start, result, intro lines: the existing top stack.
-- RETRY: the existing offer cell (BOOST hides while it shows, 9 s). Edge flashes: 0.3 to 0.5 s.
+- RETRY: the existing offer cell (BOOST hides while it shows; 9 s after a gold, 20 s after a miss or a lesser medal). While it shows, the prompt strip says what fell short (`shortText`: "7 mph short of gold", "2 short of bronze", "0:12 over silver", "1 star still on you", "0.1 mi to the drop"). Edge flashes: 0.3 to 0.5 s.
 - The speed readout drops to 21 px at three digits (0.13.4): "100 mph" at 28 px cut the unit off
   in the 80 px box at 748x360 (a speed trap is driven at 90 mph and more). loop-test checks it.
 - Nothing new is permanent and nothing enters the keep-out rect. `scripts/ui-test.mjs` checks

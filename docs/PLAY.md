@@ -84,6 +84,16 @@ Install it on your phone:
 5. Open Rustwater. Check: it goes full screen in landscape, Play starts the
    game, the touch controls work, sound works, the Back button pauses, and it
    works with airplane mode on.
+6. Play the first five minutes once and check what the top line says. Hold GAS:
+   "Hold GAS. Blue gate ahead." Drive through the blue gate and pass the slow
+   cars (the line says "Pass 2 slow cars for bronze"; parked cars do not count,
+   and the game says so). A medal on the first or second go: "Medal! More gates
+   on the map." If you miss, "No medal yet. Tap RETRY." and the RETRY button
+   stays for 20 seconds, with a line under the screen that says what fell short
+   (for example "1 short of bronze"). Then the red gate ("Red gate next: police
+   chase."), the purple ramp and the garage ("Garage next: paint is free.").
+   Tell me if a line is cut off, a beat takes more than two minutes, or the
+   police get you before the red gate.
 
 If you have a computer and a USB cable you can instead run
 `adb install -r app-debug.apk` (USB debugging switched on in Developer options).

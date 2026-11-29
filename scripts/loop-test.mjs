@@ -55,14 +55,18 @@ const installDriver = () => {
   const st = { stuckLog: [], stuck: 0, rev: 0, revSteer: 0, revs: 0, stucks: 0, lx: 0, lz: 0, lt: 0, toasts: [], steps: 0, ms: 0, worst: 0 };
   const toast0 = g.hud.toast;
   st.trace = []; st.tt = 0;
-  st.rams = []; // what the car hit when a Ram paid (staged or ordinary traffic, how far off its lane, its speed)
+  st.rams = []; st.stag = {}; st.hits = []; st.pv = 0; // what the car hit when a Ram paid (staged or ordinary traffic, how far off its lane, its speed)
   g.hud.toast = (t, s, k) => {
     st.toasts.push([Math.round(g.time * 10) / 10, k || '', String(t)]);
-    if (/^Ram/.test(String(t)) && st.rams.length < 60) {
+    if (/^Crash/.test(String(t)) && !st.dbg) {
+      const v = g.player.vehicle, fx = Math.cos(v.heading), fz = Math.sin(v.heading);
+      st.dbg = `crash at ${g.time.toFixed(1)} s, ${Math.round(Math.abs(v.speed))} m/s, heading ${v.heading.toFixed(2)}: ` + g.vehicles.filter((c) => c !== v && Math.hypot(c.x - v.x, c.z - v.z) < 28).map((c) => { const dx = c.x - v.x, dz = c.z - v.z; return `${c.staged ? 'S' : c.parked ? 'P' : c.driver ? 'T' : '?'}[${(dx * fx + dz * fz).toFixed(0)},${(-dx * fz + dz * fx).toFixed(1)}]`; }).join(' ');
+    }
+    if (/^(Ram|Crash)/.test(String(t)) && st.rams.length < 60) {
       const v = g.player.vehicle;
       let b = null, bd = 1e9;
       for (const c of g.vehicles) { if (c === v || c.kind !== 'car') continue; const d = Math.hypot(c.x - v.x, c.z - v.z); if (d < bd) { bd = d; b = c; } }
-      st.rams.push(b ? `${Math.round(g.time * 10) / 10} s ${b.staged ? 'STAGED' : b.driver ? 'traffic' : b.parked ? 'parked' : 'car'} d ${bd.toFixed(1)} speed ${Math.round(b.speed || 0)}` : 'none');
+      st.rams.push(b ? `${Math.round(g.time * 10) / 10} s ${/^Crash/.test(String(t)) ? "CRASH " : ""}${b.staged ? 'STAGED' : b.driver ? 'traffic' : b.parked ? 'parked' : 'car'} d ${bd.toFixed(1)} speed ${Math.round(b.speed || 0)}` : 'none');
     }
     toast0(t, s, k);
   };
@@ -178,11 +182,17 @@ const installDriver = () => {
         }
         // the target is a lateral offset from the line (or the GPS line), so the player's own offset from it counts
         const own = o.line ? (v.x - o.line.x) * -o.line.dz + (v.z - o.line.z) * o.line.dx : 0;
-        side = lat + own + c.passSide * 2.9 - (o.hug || 0);
+        // swing out wider while still far (a pursuit point 28 m ahead lags: the car would only be 1.9 m over when alongside, and touch)
+        side = lat + own + c.passSide * (2.9 + Math.min(0.7, Math.max(0, al - 8) * 0.02)) - (o.hug || 0);
         if (c.staged && st.trace.length < 70 && g.time - st.tt > 0.2) { st.tt = g.time; st.trace.push(`${g.time.toFixed(1)}s al ${al.toFixed(1)} lat ${lat.toFixed(1)} side ${side.toFixed(1)} sp ${sp.toFixed(0)}`); }
       }
     }
     if (!pt) { src.throttle = 0; src.brake = 0.4; src.steer = 0; return; }
+    if (side && o.line) {
+      // passing: look less far ahead, so the car is over by the time it is alongside (a 28 m look-ahead leaves it 1 m over at the bumper)
+      const a = (v.x - o.line.x) * o.line.dx + (v.z - o.line.z) * o.line.dz + 7 + sp * 0.3, h = o.hug || 0;
+      pt = { x: o.line.x + o.line.dx * a - o.line.dz * h, z: o.line.z + o.line.dz * a + o.line.dx * h };
+    }
     if (side) { pt = { x: pt.x - fz * side, z: pt.z + fx * side }; }
     let err = Math.atan2(pt.z - v.z, pt.x - v.x) - v.heading;
     err = Math.atan2(Math.sin(err), Math.cos(err));
@@ -237,6 +247,25 @@ const installDriver = () => {
       if (i % 30 === 0 && g.streetEvents.active) g.streetEvents.render();
       const d = performance.now() - a;
       st.ms += d; st.steps++;
+      { // a sudden loss of speed (a hit): what stood around the car
+        const pv = g.player.vehicle;
+        if (pv) {
+          if (st.pv - Math.abs(pv.speed) > 2.5 && st.hits.length < 6) {
+            const fx = Math.cos(pv.heading), fz = Math.sin(pv.heading);
+            st.hits.push(`${g.time.toFixed(1)}s ${st.pv.toFixed(0)}->${Math.abs(pv.speed).toFixed(0)} h ${pv.heading.toFixed(2)}: ` + g.vehicles.filter((c) => c !== pv && Math.hypot(c.x - pv.x, c.z - pv.z) < 9).map((c) => { const dx = c.x - pv.x, dz = c.z - pv.z; return `${c.staged ? 'S' : c.parked ? 'P' : 'T'}[${(dx * fx + dz * fz).toFixed(1)},${(-dx * fz + dz * fx).toFixed(1)} w${c.spec.width}]`; }).join(' '));
+          }
+          st.pv = Math.abs(pv.speed);
+        }
+      }
+      // what the staged cars did: the lowest speed, the widest swing off their lane, and whether one left its steady mode
+      for (let k = 0; k < g.vehicles.length; k++) {
+        const c = g.vehicles[k];
+        if (!c.staged || c.removed || !c.ai) continue;
+        const e = st.stag[c.id] || (st.stag[c.id] = { min: 99, off: 0, mode: 0 });
+        if (c.speed < e.min) e.min = c.speed;
+        if (Math.abs(c.ai.offset) > e.off) e.off = Math.abs(c.ai.offset);
+        if (c.ai.mode) e.mode = c.ai.mode;
+      }
       if (d > st.worst) st.worst = d;
       if (o.until && o.until(g)) break;
     }
@@ -265,7 +294,10 @@ const installDriver = () => {
     const out = { id: evId, tpl: ev.tpl, how, start: 'ok', medal: '', value: NaN, why: '', started: [] };
     if (!cand.length || !v) { out.start = 'no spot'; return out; }
     run({ brake: true, seconds: 1.2 });
-    g.police.heat.level = 0; g.police.heat.points = 0;
+    // a clean wanted state for every approach: the stars, their timers and the police cars of the run before (they chase on their own and re-raise the stars)
+    { const h = g.police.heat; h.level = 0; h.points = 0; h.calm = 0; h.grace = 3; h.unseen = 0; h.cooldown = 0; h.speedTime = 0; h.bustTime = 0; }
+    for (let i = g.vehicles.length - 1; i >= 0; i--) { const o = g.vehicles[i]; if (o !== v && (o.police || (o.cop && !o.parked))) g.removeVehicle(o); }
+    g.player.wanted = 0;
     let best = null;
     for (let k = 0; k < Math.min(10, cand.length) && !best; k++) {
       const n = cand[k].n;
@@ -351,6 +383,9 @@ try {
   if (await page.evaluate(() => window.__rw.menu.isAsking())) await page.tap('.rw-menu-ask [data-steering="wheel"]');
   await page.evaluate(() => window.__rw.loop.stop());
   await page.evaluate(installDriver);
+  // --seed N: burn N draws of the game's seeded rng first, so the staged cars, models and lanes differ run to run (the same N is the same run).
+  const burn = Number(arg('seed', '0'));
+  if (burn > 0) await page.evaluate((n) => { for (let i = 0; i < n; i++) window.__rw.rng.next(); }, burn);
   const info = await page.evaluate(() => {
     const g = window.__rw, se = g.streetEvents;
     const n = {};
@@ -500,11 +535,14 @@ try {
   // ---- beat 2: a first medal within 2 minutes (RETRY when it takes two goes) ----
   const gate = await page.evaluate(() => { const e = window.__rw.streetEvents.list[0]; return { x: e.x, z: e.z, dx: e.dx, dz: e.dz }; });
   let medal = null;
+  let tries = 0;
   for (let go = 0; go < 4 && !medal; go++) {
+    tries = go + 1;
     await page.evaluate((line) => window.__lt.run({ seconds: 50, cruise: 22, pass: true, line, hug: 0.55, until: (g) => !g.streetEvents.active }), gate);
     s = await state();
     medal = s.last && s.last.medal;
     console.log(`   run ${go + 1}: ${JSON.stringify(s.last)} at ${s.t} s`);
+    if (process.argv.includes('--one-try')) { console.log(`ONETRY seed ${burn} medal ${medal} value ${s.last && s.last.value}`); console.log('   rams: ' + (await page.evaluate(() => window.__lt.st.rams.join(' | ')))); console.log('   hits: ' + (await page.evaluate(() => window.__lt.st.hits.join(' || ')))); console.log('   scores: ' + (await page.evaluate(() => window.__lt.st.toasts.filter((x) => x[1] === 'score').map((x) => x[0] + ' ' + x[2]).join(' | ')))); throw 'first-only'; } // the first go alone (a quick look at the seeds)
     if (!medal) {
       await page.evaluate(() => window.__lt.run({ brake: true, seconds: 0.1 }));
       s = await state();
@@ -515,12 +553,13 @@ try {
     }
   }
   check(!!medal, `a first medal (${medal}) at ${s.t} s`);
+  console.log(`FIRSTMEDAL seed ${burn} medal ${medal} tries ${tries} t ${(s.t - t0).toFixed(1)}`);
   const moving = await page.evaluate((t0) => window.__lt.st.toasts.filter((x) => x[0] >= t0 && x[1] === 'score' && /^(Clean pass|Near miss|Head-on miss)/.test(x[2])).map((x) => x[2]), firstRunT);
   check(moving.length >= 1, `the first run pays passes on moving cars, not only parked ones (${moving.length}: ${moving.slice(0, 4).join(', ')})`);
   check(moving.some((x) => /^Near miss/.test(x)), `a pass on a staged car pays a near miss (${moving.filter((x) => /^Near miss/.test(x)).length} near misses)`);
   check(s.t - t0 <= 120, `the first medal comes within 2 minutes (${(s.t - t0).toFixed(1)} s)`);
   await shot('03-first-medal');
-  if (process.argv.includes('--first-only')) { console.log('   rams: ' + (await page.evaluate(() => window.__lt.st.rams.join(' | ')))); console.log('   trace:\n' + (await page.evaluate(() => window.__lt.st.trace.join('\n')))); throw 'first-only'; } // a quick look at the first run alone
+  if (process.argv.includes('--first-only')) { console.log('   rams: ' + (await page.evaluate(() => window.__lt.st.rams.join(' | ')))); console.log('   staged: ' + (await page.evaluate(() => Object.values(window.__lt.st.stag).map((e) => `min ${e.min.toFixed(1)} off ${e.off.toFixed(1)} mode ${e.mode}`).join(' | ')))); console.log('   scores: ' + (await page.evaluate(() => window.__lt.st.toasts.filter((x) => x[1] === 'score').map((x) => x[0] + ' ' + x[2]).join(' | ')))); console.log('   trace:\n' + (await page.evaluate(() => window.__lt.st.trace.join('\n')))); throw 'first-only'; } // a quick look at the first run alone
 
   // ---- beat 3: the police, and an escape ----
   await page.evaluate(() => window.__lt.run({ brake: true, seconds: 7 }));

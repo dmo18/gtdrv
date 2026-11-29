@@ -99,6 +99,7 @@ export function createDriver(city, rng) {
     modeTime: 0, tries: 0, aroundVeh: null, offset: 0, override: 0,
     junctions: 0, targetSpeed: 0, inJunction: false,
     stopDone: false, stopWait: 0, // the stop sign of the junction ahead
+    steady: false, // a staged event car: holds its speed and lane (no lights, signs, turns, pauses)
     stuck: false, dead: false,
     yld: createYield(), yShift: 0, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
@@ -170,7 +171,7 @@ function weightOf(dr, ea, fa, eb, fb) {
   const e = dr.city.edges[eb];
   // One-way streets only along their direction (real traffic keeps the law).
   if (!canDrive(e, fb)) return 0;
-  let w = turnType(dr.city, ea, fa, eb, fb) === STRAIGHT ? 1.7 : 1;
+  let w = turnType(dr.city, ea, fa, eb, fb) === STRAIGHT ? (dr.steady ? 60 : 1.7) : 1;
   if (e.causeway) w *= CAUSEWAY_WEIGHT;
   // A street that only ends (0.13.5): through traffic does not drive into
   // a cul-de-sac; a road to the crop edge is taken now and then.
@@ -807,7 +808,7 @@ export function driveStep(dr, v, dt, ctx = {}) {
     return c;
   }
   if (dr.e0 < 0) attachNearest(dr, v);
-  if (v.impact > 3) {
+  if (v.impact > 3 && !dr.steady) {
     dr.pause = Math.max(dr.pause, 1.2 + dr.rng.next() * 1.5);
     dr.mode = 0;
     dr.aroundVeh = null;
@@ -839,13 +840,14 @@ export function driveStep(dr, v, dt, ctx = {}) {
   // --- Target speed. ---
   let vt = laneSpeedOf(e0) * dr.speedFactor;
   const ts = dr.turnSpeed * (dr.t1 === STRAIGHT ? dr.speedFactor : 1);
-  if (s < dr.cum[IB]) vt = Math.min(vt, Math.sqrt(ts * ts + 2 * DECEL * (dr.cum[IB] - s)));
-  else if (s < dr.cum[IC]) vt = Math.min(vt, ts);
+  const holdSpeed = dr.steady && dr.t1 === STRAIGHT; // a staged car goes straight on at its own speed
+  if (!holdSpeed && s < dr.cum[IB]) vt = Math.min(vt, Math.sqrt(ts * ts + 2 * DECEL * (dr.cum[IB] - s)));
+  else if (!holdSpeed && s < dr.cum[IC]) vt = Math.min(vt, ts);
 
   // Stop line: lights, giving way, oncoming traffic, queued exit.
   const distLine = dr.stopS - s - halfL;
   let mustStop = false;
-  if (distLine > -0.3) {
+  if (distLine > -0.3 && !dr.steady) {
     const light = signalState(T, e0.horizontal, ctx.time || 0);
     if (light === 'red') mustStop = distLine > (sp * sp) / (2 * 8);
     else if (light === 'amber') mustStop = distLine > (sp * sp) / (2 * 5);
@@ -919,6 +921,7 @@ export function driveStep(dr, v, dt, ctx = {}) {
     dr.noProgress += dt;
     if (dr.noProgress > 20) dr.stuck = true;
   } else dr.noProgress = 0;
+  if (dr.steady) dr.blockedTime = 0; // a staged car never swings round anything: it keeps its lane
   if (dr.mode === 0 && dr.blockedTime > dr.nextAround && ov && Math.abs(dr.obsSpeed) < 0.3) {
     dr.mode = 1;
     dr.modeTime = 0;
@@ -935,7 +938,7 @@ export function driveStep(dr, v, dt, ctx = {}) {
     } else reverse = true;
   }
   // Wide vehicles keep a little left of the lane center.
-  let offTarget = -Math.max(0, v.spec.width / 2 - 0.95) + clamp(dr.nudge, -0.6, 0.6);
+  let offTarget = -Math.max(0, v.spec.width / 2 - 0.95) + (dr.steady ? 0 : clamp(dr.nudge, -0.6, 0.6));
   if (yOn) offTarget = Math.max(offTarget, dr.yShift);
   if (dr.mode === 2 || (dr.mode === 1 && dr.tries > 0)) offTarget = -3.5;
   if (dr.mode === 2) {
@@ -1291,11 +1294,13 @@ export function createTraffic(game, { max = 14 } = {}) {
   const STAGE_TRIES = 4, STAGE_SLIDE = 12; // m
   // A staged car needs a way past it, and one lane between two rows of
   // parked cars has none. The car moves on at 6 m/s while the player closes
-  // up (up to 70 m by the time it is passed), so the side of the lane with
+  // up (up to 100 m by the time it is passed: the pass of the first car, put
+  // 95 m ahead of a player at 50 mph, ends about 130 m from where it was put),
+  // so the side of the lane with
   // fewer parked cars (strip 1.2 to 4.2 m out, from 6 m behind the car to
-  // 70 m ahead of it) is cleared of them: a bay to pass in. The other row stays.
+  // 130 m ahead of it) is cleared of them: a bay to pass in. The other row stays.
   // STAGE_APART: m between two staged cars, so the pass of one ends before the next begins.
-  const STAGE_SIDE_A = 1.2, STAGE_SIDE_B = 4.2, STAGE_BAY = [-6, 70], STAGE_APART = 30;
+  const STAGE_SIDE_A = 1.2, STAGE_SIDE_B = 4.2, STAGE_BAY = [-6, 130], STAGE_APART = 30;
   function stageBay(lp) {
     const hx = Math.cos(lp.heading), hz = Math.sin(lp.heading);
     let n1 = 0, nm = 0;
@@ -1379,6 +1384,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         v.driver = dr;
         v.traffic = true;
         v.staged = true;
+        dr.steady = true;
         v.asleep = false;
         game.addVehicle(v);
         cars.push(v);

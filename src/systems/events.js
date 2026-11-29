@@ -61,6 +61,10 @@ export const JUMP_CLEAR_PAST = 40, JUMP_CLEAR_NEAR = 30, JUMP_CLEAR_EVERY = 0.25
 // on a three-lane boulevard that is 4 to 6 m over from the middle lane).
 export const MISS_STAGE_EVERY = 3, MISS_LANE = [25, 170], MISS_SIDE = 7, MISS_STAGE_SPEED = 6, MISS_STAGE_MOVING = 8;
 const MISS_STAGE_AHEAD = [125];
+// A rush drop is a race against the clock: a queue standing at a light 45 to 110 m ahead in the
+// lane (G1 grid, ev_beach_dash_2: a car at 0 mph 160 m in, rammed, two stars, no medal in two of
+// three tries) is taken away every DASH_CLEAR_EVERY s, out of view. Moving traffic stays.
+export const DASH_CLEAR_EVERY = 0.5, DASH_CLEAR_FAR = 110, DASH_CLEAR_NEAR = 45;
 
 export function createStreetEvents(game, opts = {}) {
   const city = game.city;
@@ -138,6 +142,12 @@ export function createStreetEvents(game, opts = {}) {
         h.grace = 0;
         h.unseen = 0;
         h.cooldown = 0;
+      } else {
+        // Stars carried over from an earlier chase (or the same level, half lost): the escape is
+        // timed from a fresh set at the gate's own level, so the bronze is fair (G1 grid: runs
+        // that began with more stars than the gate's never reached it).
+        resetHeat(h);
+        h.level = ev.level;
       }
     }
     run.daily = game.daily ? game.daily.slotFor(ev, v) : -1;
@@ -582,6 +592,7 @@ export function createStreetEvents(game, opts = {}) {
         if (res) finish(res);
         else if (run.ev.tpl === 'jump' && (clearT -= dt) <= 0) { clearT = JUMP_CLEAR_EVERY; clearRunUp(run.ev, JUMP_CLEAR_NEAR); }
         else if (run.ev.tpl === 'miss' && (clearT -= dt) <= 0) { clearT = MISS_STAGE_EVERY; stagePass(v); }
+        else if (run.ev.tpl === 'dash' && (clearT -= dt) <= 0) { clearT = DASH_CLEAR_EVERY; sys.clearAhead(DASH_CLEAR_FAR, DASH_CLEAR_NEAR, false); }
       } else if (inCar && !v.wrecked && Number.isFinite(px) && !game.phoneCheckRunning) {
         // Through a gate, the right way, at more than a crawl: the event starts.
         const sp = Math.abs(v.speed || 0);
