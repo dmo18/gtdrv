@@ -9,6 +9,8 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --serve",
     "test": "node --test \"test/*.test.js\"",
+    "test:ci": "node --test --test-skip-pattern=\"build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap\" \"test/*.test.js\"",
+    "test:perf": "node --test --test-name-pattern=\"build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap\" \"test/*.test.js\"",
     "lint": "eslint .",
     "smoke": "node scripts/smoke.mjs",
     "longdrive": "node scripts/longdrive.mjs --mesh",

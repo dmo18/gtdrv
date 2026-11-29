@@ -38,12 +38,35 @@ jobs:
             exit 1
           fi
       - run: npm run lint
-      - run: npm test
+      # Speed tests (build budget, 3 s whole box, spawn and dressLot timings)
+      # depend on how fast and quiet the runner is, so they run in the separate
+      # perf job below and still block in the local gate (npm test, npm run gate).
+      - run: npm run test:ci
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref_name == github.event.repository.default_branch && github.event_name == 'push' && !contains(github.event.head_commit.message, '[wip]')
         with:
           path: dist
+  # Timing tests on their own, reported but not blocking publish: a slow or noisy
+  # shared runner stretches them without any code change. The local gate runs
+  # them (npm test) on a quiet machine and blocks on them.
+  perf:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[wip]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:perf
   # Headless browser check (build, phone size Chromium, fails on any page error).
   # playwright is a pinned devDependency, so it comes from the lockfile. The job
   # blocks publishing (publish needs it). CI cannot be

@@ -8,6 +8,7 @@ Stack: plain JavaScript modules, three.js, esbuild. No framework.
 
 Commands:
 - `npm test` unit tests (node:test, files in `test/*.test.js`)
+- `npm run test:ci` unit tests without the speed tests (CI publish check); `npm run test:perf` only the speed tests (separate CI job, non-blocking; the local gate still runs them via `npm test`)
 - `npm run lint` eslint
 - `npm run build` bundle to `dist/` (index.html + game.js)
 - `npm run smoke` build, load in headless Chromium at phone size, fail on errors
