@@ -35,6 +35,13 @@ function rnd() {
 function rs() {
   return rnd() * 2 - 1;
 }
+// The visual dice state, read and put back around a rehearsal (combatfx.js
+// warmCombatFx) so the first real blast draws the same puffs as before.
+export function fxSeed(v) {
+  const was = seed;
+  if (v !== undefined) seed = v >>> 0;
+  return was;
+}
 
 // ---- textures ------------------------------------------------------------------
 // 2x2 atlas: 0 soft noisy puff, 1 ring, 2 spark streak, 3 round glow.

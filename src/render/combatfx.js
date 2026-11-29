@@ -13,7 +13,8 @@
 // `scene` is missing (node tests).
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, GROUND_VERT, GROUND_FRAG } from './effects.js';
+import { createEvents } from '../core/events.js';
+import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
 import { PARTS_MAX, PART, createParts, addPart, launchCarParts, stepParts, partScale, liveParts } from './carparts.js';
 import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
@@ -99,7 +100,7 @@ function wheelGeometry() {
   return mergeShaded([[tire, 0.08], [rim, 0.72], [hub, 0.35]]);
 }
 
-export function createCombatFx(game) {
+export function createCombatFx(game, opts = null) {
   const scene = game && game.scene;
   const camera = game && game.camera;
   const rng = createRng(0xc0b47);
@@ -120,8 +121,10 @@ export function createCombatFx(game) {
   let time = 0;
   let tick = 0;
 
-  if (scene && typeof document !== 'undefined') {
-    atlas = makeAtlas();
+  // A rehearsal (warmCombatFx) lends the real atlas: it is made once.
+  const ownAtlas = !(opts && opts.atlas);
+  if (scene && (!ownAtlas || typeof document !== 'undefined')) {
+    atlas = ownAtlas ? makeAtlas() : opts.atlas;
     S = createPool(MAX_ALPHA, false, atlas, scene);
     G = createPool(MAX_ADD, true, atlas, scene);
     S.mesh.name = 'cfx-smoke';
@@ -1186,6 +1189,7 @@ export function createCombatFx(game) {
   const sys = {
     name: 'combatfx',
     game,
+    atlas,
     lastBlast: last,
     parts,
     counts() {
@@ -1236,9 +1240,81 @@ export function createCombatFx(game) {
         m.geometry.dispose();
         m.material.dispose();
       }
-      if (atlas) atlas.dispose();
+      if (atlas && ownAtlas) atlas.dispose();
       if (edgeView) edgeView.dispose();
     },
   };
   return sys;
+}
+
+// The first shot, kill and blast, rehearsed off the books (0.14.1 phone
+// check: the first shot cost 4.8 ms at 4x inside combat's step, the first
+// blast 7.2 ms and the first kill 3.3 ms, all of it these handlers running
+// for the first time: lazy compile and cold inline caches). A second fx on a
+// stand-in game (its own events, its own pools on a scene nothing draws,
+// the real city only read, the real atlas lent) takes one of each event;
+// the closures share their code and feedback with the real fx, so the real
+// first one is warm. Returns the jobs, small steps for game.later (one a
+// drawn frame); `jobs.stats` counts what they went through. Nothing of the
+// game changes, the visual dice are put back after each job.
+export function warmCombatFx(city, x = 0, z = 0, atlas = null) {
+  const events = createEvents();
+  const scene = { add() {}, remove() {} };
+  const camera = new THREE.PerspectiveCamera(60, 2, 0.5, 400);
+  camera.position.set(x, 12, z);
+  camera.updateMatrixWorld();
+  const g = {
+    events, scene, camera, quality: 1, paused: false, seaY: -0.6, clock: 12,
+    city: city ? Object.assign(Object.create(city), { edgeLines: null }) : null, // no sea wall view
+    player: { x, z }, vehicles: [], chase: { kick() {} }, progress: { settings: {} },
+    combat: { decals: { x: new Float32Array(SCORCH), z: new Float32Array(SCORCH), r: new Float32Array(SCORCH), t: new Float32Array(SCORCH).fill(-1e9) }, projectiles: [] },
+  };
+  const stats = { jobs: 0, events: 0, steps: 0, renders: 0, particles: 0 };
+  let fx = null;
+  const person = { x: x + 6, z: z + 1, y: 0, hp: 0, team: 'civ' };
+  const living = { x: x + 5, z: z - 1, y: 0, hp: 40, team: 'crew' };
+  const craft = { id: 1, kind: 'car', spec: { length: 4.4, width: 1.8, height: 1.4 }, color: 0x884433, x: x + 9, z: z, y: 0, heading: 0, health: 0, burning: true, removed: false };
+  const emit = (name, p) => { stats.events++; events.emit(name, p); };
+  const run = (n) => {
+    for (let i = 0; i < n; i++) { fx.fixedUpdate(1 / 60); stats.steps++; }
+    fx.render();
+    stats.renders++;
+    const c = fx.counts();
+    stats.particles = Math.max(stats.particles, c.alpha + c.additive);
+  };
+  const shot = (hitKind, hx, hz) => ({ shooter: person, weapon: 'pistol', x, y: 1.4, z, dx: 1, dy: 0, dz: 0, hx, hy: hitKind === 'ground' ? 0 : 1.2, hz, hitKind });
+  const steps = [
+    () => { fx = createCombatFx(g, { atlas }); },
+    () => {
+      emit('shot', shot('none', x + 30, z));
+      emit('shot', shot('wall', x + 20, z));
+      emit('shot', shot('ground', x + 15, z));
+      emit('hit', { target: living, source: person, amount: 10, kind: 'bullet', x: x + 5, y: 1.1, z: z - 1 });
+      emit('hit', { target: craft, source: person, amount: 10, kind: 'bullet', x: x + 9, y: 1, z });
+      run(8);
+    },
+    () => {
+      emit('down', { target: person, source: null, kind: 'bullet' });
+      emit('out', { target: living, source: null });
+      emit('burning', { craft, on: true });
+      run(20);
+    },
+    () => {
+      emit('explosion', { x: x + 9, y: 0.7, z, radius: 9, source: null, depth: 0, size: 'big', scale: 1, puff: false, craft });
+      run(30);
+    },
+    () => {
+      emit('explosion', { x: x + 12, y: 0.5, z: z + 3, radius: 6, source: null, depth: 1, size: 'mid', scale: 1, puff: false, craft: null });
+      emit('burning', { craft, on: false });
+      run(70);
+      fx.dispose();
+    },
+  ];
+  const jobs = steps.map((f) => () => {
+    const keep = fxSeed();
+    try { f(); } finally { fxSeed(keep); }
+    stats.jobs++;
+  });
+  jobs.stats = stats;
+  return jobs;
 }

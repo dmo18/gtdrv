@@ -37,7 +37,7 @@ import { createCrew } from './systems/crew.js';
 import { createMissions } from './systems/missions.js';
 import { createScore } from './systems/score.js';
 import { createStunts } from './systems/stunts.js';
-import { createCombatFx } from './render/combatfx.js';
+import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
 import { createCinematic } from './systems/cinematic.js';
 import { createTutorial } from './systems/tutorial.js';
@@ -479,6 +479,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   // nothing of the game changes), so the first real one costs no
   // first-run code (11 to 15 ms at 4x).
   game.later(() => warmCombat(city, city.spawn.x, city.spawn.z, city.spawn.heading || 0));
+  // The first shot, kill and blast of the effects the same way (render/combatfx.js
+  // warmCombatFx: five small jobs, a drawn frame each, queued once the system exists).
+  game.later(() => {
+    const jobs = warmCombatFx(city, city.spawn.x, city.spawn.z, game.combatFx && game.combatFx.atlas);
+    for (const j of jobs) game.later(j);
+  });
   game.crew = game.addSystem(createCrew(game));
   game.carjack = game.addSystem(createCarjack(game)); // after traffic, police and crew: it holds the car still
   game.service = game.addSystem(createService(game)); // after combat: water-downed people, hulls put out, the tow
