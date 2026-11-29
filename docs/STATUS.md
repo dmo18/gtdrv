@@ -1734,3 +1734,6 @@ Junction islands and circles, one cross section per street, drawn inner junction
 
 ## 2026-11-29: CI speed tests moved to a separate job (owner decision)
 The build budget, 3 s whole-box, H1 spawn and dressLot timing tests fail on shared GitHub runners (road stage 2.07 to 2.78 against 1.9, whole box 3.3 to 3.6 s) with no code change, while they pass on a quiet machine. Owner chose: keep every limit, run them in a separate non-blocking CI job (npm run test:perf); the check job runs npm run test:ci; the local gate (npm test) still blocks on them.
+
+## 2026-11-29: owner phone check 0.14.1 (miami-downtown)
+RW 0.14.1, 780x360, median 16.6 ms, worst 33.3 ms, over33 4, res 2.30, start 5.3 s (0.14.0: 2.9 s), mem 215 MB, slowsys combat 9.1 ms (peds no longer slowest), fullscreen yes, bad none, handling standard. Next: find the combat worst call (first shot or blast), check what runs at start.
