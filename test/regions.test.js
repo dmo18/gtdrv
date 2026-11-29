@@ -124,13 +124,24 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // opposite one-ways that no pair parts move apart: the ring data the nodes
 // carry change on the Beach, in the South and in the whole box, whose
 // buildings, lots and lot grid follow the new asphalt. Edges unchanged.
+// 0.15 Q1 re-pin (deliberate; docs/STATUS.md "Q1 drivable network"):
+// no one-way traps. The two halves of a road cut by the crop or the box
+// edge are joined there by a one-lane link (miami.js crossCropPairs:
+// Julia Tuttle and MacArthur Causeways, Rickenbacker Causeway, North Bay
+// Road, Biscayne Boulevard, ...), a sink inside the region gets the
+// left-out service way that drains it (drainSinks) or a link to the next
+// half's start, and a short one-way stub into nothing is left out
+// (pruneTraps). Node and edge ids and the graph change in every region
+// and the whole box; buildings, lots and lot grids follow the strips
+// (North's and South's buildings unchanged). A crop end whose join
+// would be a hairpin (Rickenbacker Causeway) is not joined.
 const PINNED = {
-  [WHOLE_BOX]: { nodes: 'de06bed0', edges: '385dd2ce', buildings: '99270d04', lots: '0cccdf7e', lotGrid: 'fdcab9e5' },
-  'miami-downtown': { nodes: '36f779e3', edges: '03f7e4c5', buildings: 'f766fff4', lots: 'aa0b92ba', lotGrid: 'd7b09806' },
-  'miami-beach': { nodes: 'd2269dec', edges: '6d7bbc13', buildings: '295fbee2', lots: 'a81384f7', lotGrid: '3623cd94' },
-  'miami-north': { nodes: '8d2d4ab8', edges: '9ce177fa', buildings: '860e234a', lots: '42f073e2', lotGrid: 'db271449' },
-  'miami-west': { nodes: '5c2438bd', edges: '7ce5a3f0', buildings: '26db0d25', lots: '58745618', lotGrid: '1357772b' },
-  'miami-south': { nodes: '0cb5fa6c', edges: '436e2f24', buildings: 'b29800fc', lots: '7e89ece9', lotGrid: '8248a05f' },
+  [WHOLE_BOX]: { nodes: '01668a68', edges: 'c63d17df', buildings: '2b526555', lots: '9118a9f3', lotGrid: 'f2ac05d7' },
+  'miami-downtown': { nodes: '1e80c90a', edges: '8d35b04a', buildings: 'e990e638', lots: '66341c4b', lotGrid: '78ff43d9' },
+  'miami-beach': { nodes: '0d3ddf51', edges: '000e3e6c', buildings: 'df024771', lots: '831cb2bd', lotGrid: '67502f5c' },
+  'miami-north': { nodes: '84f479a8', edges: '615c89ab', buildings: '860e234a', lots: '9019a342', lotGrid: 'a41191ba' },
+  'miami-west': { nodes: '7738a1fc', edges: 'a194130a', buildings: '70918ba4', lots: '57fa9151', lotGrid: 'd1b0cdeb' },
+  'miami-south': { nodes: 'e6e8f2bf', edges: 'e02e4212', buildings: 'b29800fc', lots: 'ba91199f', lotGrid: 'f93c83bf' },
 };
 const fpOf = (c) => {
   const f = cityFingerprint(c);

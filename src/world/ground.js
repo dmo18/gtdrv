@@ -29,6 +29,15 @@ const NOFILL_ALL = new Float32Array(0);
 // The sidewalk beside an edge: its own `sidewalk` (a real map's profile,
 // the island's block ring), SIDEWALK_W on an edge without one; none on a
 // bridge or causeway.
+// (Q1) A bridge or causeway edge inside one junction (both ends in its
+// cluster, not a rider): its deck is drawn and driven as a plain strip
+// end to end, over and under the junction's own asphalt.
+export function isInnerDeck(geo, e) {
+  if (!(e.bridge || e.causeway) || e.ped || !geo.inner[e.id]) return false;
+  const j = geo.nodeJ[e.a];
+  return j >= 0 && j === geo.nodeJ[e.b];
+}
+
 function sidewalkOf(e) {
   if (e.bridge || e.causeway) return 0;
   return Number.isFinite(e.sidewalk) ? e.sidewalk : SIDEWALK_W;
@@ -145,6 +154,15 @@ export function createGround(city) {
     return cellE[c];
   }
   const shore = typeof city.shoreDist === 'function' ? city.shoreDist : null;
+  // (Inner decks by edge id, worked out once; 1 m past each end, so the
+  // decks of a bend inside the cluster close over its outer corner.)
+  const innerDeck = geo ? new Uint8Array(NE) : null;
+  if (geo) for (let k = 0; k < NE; k++) if (isInnerDeck(geo, edges[k])) innerDeck[k] = 1;
+  const onInnerDeck = (k, d, s) => {
+    if (!innerDeck[k] || d < -1 || d > len[k] + 1) return false;
+    const C = curbsAt(geo, edges[k], d < 0 ? 0 : d > len[k] ? len[k] : d);
+    return s >= C.l && s <= C.r;
+  };
 
   // Real map: inside a junction polygon is road; else within a strip's
   // curbs between its ends (exact taper and miter), else its sidewalk or
@@ -178,7 +196,15 @@ export function createGround(city) {
       if (d < -rk || d > ER[o + 4] + rk) continue;
       const s = -ox * ER[o + 3] + oz * ER[o + 2];
       if (Math.abs(s) > rk) continue;
-      if (geo.inner[k]) continue;
+      if (geo.inner[k]) {
+        // (Q1) A bridge deck inside a junction whose ring does not cover
+        // it (a long fork cluster on a causeway, MacArthur at Alton Road:
+        // the ring joins the arm mouths in straight lines and the decks
+        // between bow out past them over the water): its plain strip is
+        // road, as render/citymesh.js innerDeck draws it.
+        if (onInnerDeck(k, d, s)) return 1;
+        continue;
+      }
       const e = edges[k];
       nearEdges++;
       const qa = 2 * k, qb = qa + 1;
@@ -972,7 +998,7 @@ export function createGround(city) {
       if (d < -rk || d > ER[o + 4] + rk) continue;
       const s = -ox * ER[o + 3] + oz * ER[o + 2];
       if (Math.abs(s) > rk) continue;
-      if (geo.inner[k]) continue;
+      if (geo.inner[k]) { if (onInnerDeck(k, d, s)) return 1; continue; }
       const qa = 2 * k, qb = qa + 1;
       const qf = d < geo.trim[qa] ? qa : d > len[k] - geo.trim[qb] ? qb : -1;
       if (qf >= 0 && geo.jEnd[qf] >= 0) {

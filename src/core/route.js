@@ -37,6 +37,9 @@ export const UTURN_COST = 120; // meters added for starting with a U-turn
 export const AVOID_COST = 350; // meters added for driving a street through another event's gate (a penalty, not a ban)
 const AVOID_PAD = 1.5; // m beyond a gate's posts that still counts as its footprint
 const TURN_COST_R = 8, TURN_COST_L = 16; // meters added per right / left turn
+// Goal edges besides the nearest and its pair: within GOAL_SLACK m of the
+// nearest's distance and GOAL_NEAR m of the goal, GOAL_EDGES in all.
+const GOAL_SLACK = 1.5, GOAL_NEAR = 6, GOAL_EDGES = 5;
 const MERGE_M = 32; // two turns closer than this read as one (divided roads)
 const MAX_PTS = 8192;
 const MAX_TURNS = 400;
@@ -305,7 +308,7 @@ export function createRouter(city, opts = {}) {
     push(v, g + h);
   };
 
-  const gE = new Int32Array(2), gD = new Float64Array(2);
+  const gE = new Int32Array(GOAL_EDGES), gD = new Float64Array(GOAL_EDGES);
   let gCount = 1, bestNode = -1;
   // The way the route must arrive (a street event gate is approached from
   // behind): a unit direction, or 0, 0 for any.
@@ -431,6 +434,27 @@ export function createRouter(city, opts = {}) {
       gD[1] = Math.max(0, Math.min(p2.length, (tx - a2.x) * p2.ux + (tz - a2.z) * p2.uz));
       gCount = 2;
     }
+    // (Q1) And any other road whose line passes within GOAL_SLACK m of
+    // the nearest one's distance (GOAL_NEAR at most): a goal on the lane
+    // of a street beside a one-way ramp snapped to the ramp, 2.6 m from
+    // its line against the street's 3.3, and the route ran 2.1 times the
+    // shortest way round to enter the ramp (GPS audit, Downtown, Carribean
+    // Way under the port ramps). Not with a way to arrive (an event gate
+    // stands on the nearest).
+    if (!wantArrive) {
+      const lim = Math.min(GOAL_NEAR, Math.sqrt(snapB.d2) + GOAL_SLACK), lim2 = lim * lim;
+      for (let k = 0; k < edges.length && gCount < gE.length; k++) {
+        const e = edges[k];
+        if (k === gE[0] || (gCount > 1 && k === gE[1]) || e.ped || e.cls === 'pedestrian') continue;
+        const a = nodes[e.a], b = nodes[e.b];
+        const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+        let t = ((tx - a.x) * dx + (tz - a.z) * dz) / l2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const px = a.x + dx * t - tx, pz = a.z + dz * t - tz;
+        if (px * px + pz * pz > lim2) continue;
+        gE[gCount] = k; gD[gCount] = t * e.length; gCount++;
+      }
+    }
     const fwd = Math.cos(heading) * es.ux + Math.sin(heading) * es.uz >= 0;
     const ok = legal ? canDrive : () => true;
     J.es = es; J.eg = eg; J.fwd = fwd; J.ok = ok;
@@ -505,7 +529,9 @@ export function createRouter(city, opts = {}) {
     let startFrom = -1; // node id the start edge is driven away from (its direction)
     if (!direct) {
       eg = edges[prevE[GOAL]];
-      snapB.d = gD[eg.id === gE[0] ? 0 : 1];
+      let gq = 0;
+      while (gq + 1 < gCount && gE[gq] !== eg.id) gq++;
+      snapB.d = gD[gq];
       // Walk back: GOAL <- ... <- seed node.
       let v = GOAL;
       while (v >= 0 && pc < pathN.length) {

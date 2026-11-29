@@ -12,7 +12,68 @@ import { fillCollision } from '../world/collision.js';
 import { DRAWN_T, FAR_LOT_COL } from './lotmesh.js';
 import { CURB_H, MEDIAN_PLANT } from '../world/roadprofile.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
-import { groundFn, groundOf, FILL_STEP } from '../world/ground.js';
+import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
+// (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
+// fan hulls (-0.007) and the narrow-gap net (-0.008).
+const INNER_DECK_Y = -0.01;
+
+// (Q1) Where a bridge or causeway deck crosses a street at grade (the
+// world is flat: SW 1st Street over South River Drive, MacArthur over
+// Parrot Jungle Trail), the ground is road over the street's sidewalks;
+// the sidewalk was drawn on the deck there, one test at its piece's
+// middle. Per street edge (by id), the along spans [d0, d1, ...] its
+// sidewalk band crosses a deck in: the pieces are cut there, so each is
+// wholly on or off the deck. Made once per city.
+const DECK_CROSS = new WeakMap();
+const NEAR_IDS = [];
+function deckCrossings(city) {
+  let m = DECK_CROSS.get(city);
+  if (m) return m;
+  m = new Map();
+  DECK_CROSS.set(city, m);
+  const nodes = city.nodes, edges = city.edges;
+  for (const f of edges) {
+    if (!(f.bridge || f.causeway) || f.ped) continue;
+    const fa = nodes[f.a], fb = nodes[f.b];
+    const fux = (fb.x - fa.x) / f.length, fuz = (fb.z - fa.z) / f.length;
+    const hf = f.width / 2 + Math.abs(f.off || 0) + 0.5;
+    if (city.edgesNear) city.edgesNear((fa.x + fb.x) / 2, (fa.z + fb.z) / 2, f.length / 2 + 30, NEAR_IDS);
+    else { NEAR_IDS.length = 0; for (let k = 0; k < edges.length; k++) NEAR_IDS.push(k); }
+    for (let q = 0; q < NEAR_IDS.length; q++) {
+      const e = edges[NEAR_IDS[q]];
+      if (e === f || e.bridge || e.causeway || e.ped || e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+      const wide = Math.abs(e.off || 0) + e.width / 2 + Math.max(walkOf(e), walkLeftOf(e), medianBand(e));
+      if (!(wide > e.width / 2)) continue;
+      const a = nodes[e.a], eux = e.ux ?? (nodes[e.b].x - a.x) / e.length, euz = e.uz ?? (nodes[e.b].z - a.z) / e.length;
+      const sn = eux * fuz - euz * fux;
+      if (Math.abs(sn) < 0.2) continue;
+      // Node lines a + eu t and fa + fu u: where they cross.
+      const dx = fa.x - a.x, dz = fa.z - a.z;
+      const t = (dx * fuz - dz * fux) / sn, u = (dx * euz - dz * eux) / sn;
+      if (u < -hf || u > f.length + hf || t < -wide || t > e.length + wide) continue;
+      const cs = Math.abs(eux * fux + euz * fuz) / Math.abs(sn);
+      const h = hf / Math.abs(sn) + wide * cs;
+      let l = m.get(e.id);
+      if (!l) m.set(e.id, (l = []));
+      l.push(t - h, t + h);
+    }
+  }
+  return m;
+}
+// Stations ST (d, k, l, r per station) cut at the deck crossing spans.
+function cutAtDecks(geo, e, spans, out) {
+  const d0 = out[0], d1 = out[out.length - 4];
+  for (let i = 0; i < spans.length; i++) {
+    const d = spans[i];
+    if (!(d > d0 + 0.05 && d < d1 - 0.05)) continue;
+    let j = 0;
+    while (j < out.length && out[j] < d) j += 4;
+    if (Math.abs(out[j] - d) < 0.05 || Math.abs(out[j - 4] - d) < 0.05) continue;
+    const C = curbsAt(geo, e, d);
+    out.splice(j, 0, d, 0, C.l, C.r);
+  }
+  return out;
+}
 
 // Vertex tints. Textures are painted pale, so these set the real tone.
 export const COL = {
@@ -1175,6 +1236,31 @@ export function* realEdgeJob(city, B, e, own, over) {
   const t = shade(COL.asphalt, 0.9 + 0.16 * edgeHash(e.id));
   // World x, z of (d, o) on the edge.
   const wx = (d, o) => a.x + ux * d + rx * o, wz = (d, o) => a.z + uz * d + rz * o;
+  // (Q1) Which tile draws a piece: the one of the node line point nearest
+  // the piece's middle among the points render/realcity.js lists the edge
+  // by (every ROAD_PIECE / 3 along the node line, ends included). The
+  // piece's own middle could lie in a tile the node line only clips
+  // between two of them, a tile without the edge: nothing drew the last
+  // 60 m of the bridge west of the Port Boulevard bridges, Downtown.
+  const own3 = Math.max(1, Math.ceil(e.length / (ROAD_PIECE / 3)));
+  const ownAt = (d) => {
+    const s = Math.max(0, Math.min(own3, Math.round((d / e.length) * own3)));
+    return own(a.x + ((b.x - a.x) * s) / own3, a.z + ((b.z - a.z) * s) / own3);
+  };
+  // (Q1) A bridge deck inside a junction (world/ground.js isInnerDeck):
+  // the plain strip end to end, under the junction's asphalt, where the
+  // ring does not reach over the water.
+  if (isInnerDeck(geo, e)) {
+    const n = Math.max(1, Math.ceil((e.length + 2) / ROAD_PIECE));
+    for (let i = 0; i < n; i++) {
+      const d0 = -1 + ((e.length + 2) * i) / n, d1 = -1 + ((e.length + 2) * (i + 1)) / n;
+      if (own && !ownAt((d0 + d1) / 2)) continue;
+      const c0 = curbsAt(geo, e, Math.max(0, d0)), l0 = c0.l, r0 = c0.r;
+      const c1 = curbsAt(geo, e, Math.min(e.length, d1)), l1 = c1.l, r1 = c1.r;
+      const dm = (d0 + d1) / 2, om = (l0 + r0 + l1 + r1) / 4;
+      orientedQuad(B.asphalt.at(wx(dm, om), wz(dm, om)), wx(d0, r0), wz(d0, r0), wx(d1, r1), wz(d1, r1), wx(d1, l1), wz(d1, l1), wx(d0, l0), wz(d0, l0), INNER_DECK_Y, COL.junction);
+    }
+  }
   // The round end of the median band (lateral l - m .. l) at along d,
   // bulging toward dir (-1: node a), with its curb.
   // (0.13.7: a quarter disc from the curb to the middle of the median,
@@ -1220,6 +1306,8 @@ export function* realEdgeJob(city, B, e, own, over) {
   const piece = medianBand(e) > 0 && e.median <= 8 ? 4 : ROAD_PIECE;
   if (gapped) gapStations(geo, e, gaps, piece, ST);
   else edgeStations(geo, e, piece, ST);
+  const spans = ST.length >= 8 ? deckCrossings(city).get(e.id) : undefined;
+  if (spans) cutAtDecks(geo, e, spans, ST);
   if (gapped) {
     const n = gaps.length / 2, f0 = geo.trim[2 * e.id], f1 = e.length - geo.trim[2 * e.id + 1];
     for (let i = 0; i + 1 < n; i++) {
@@ -1231,7 +1319,7 @@ export function* realEdgeJob(city, B, e, own, over) {
         const c0 = curbsAt(geo, e, d0), a0 = side ? c0.l : c0.r;
         const c1 = curbsAt(geo, e, d1), a1 = side ? c1.l : c1.r;
         const mx = wx((d0 + d1) / 2, a0), mz = wz((d0 + d1) / 2, a0);
-        if (own && !own(mx, mz)) continue;
+        if (own && !ownAt((d0 + d1) / 2)) continue;
         const b0 = side ? a0 - w : a0 + w, b1 = side ? a1 - w : a1 + w;
         const lo0 = Math.min(a0, b0), hi0 = Math.max(a0, b0), lo1 = Math.min(a1, b1), hi1 = Math.max(a1, b1);
         orientedQuad(B.asphalt.at(mx, mz), wx(d0, hi0), wz(d0, hi0), wx(d1, hi1), wz(d1, hi1), wx(d1, lo1), wz(d1, lo1), wx(d0, lo0), wz(d0, lo0), 0.008, COL.junction); // (over lot ground, BLOCK_Y)
@@ -1255,7 +1343,7 @@ export function* realEdgeJob(city, B, e, own, over) {
     const d1 = ST[i + 4], k1 = ST[i + 5], l1 = ST[i + 6], r1 = ST[i + 7];
     const mo = (l0 + r0 + l1 + r1) / 4, mx = wx((d0 + d1) / 2, mo), mz = wz((d0 + d1) / 2, mo);
     if (over && over()) yield 'edge';
-    if (own && !own(mx, mz)) continue;
+    if (own && !ownAt((d0 + d1) / 2)) continue;
     // The band from lateral o = lo..hi at both stations, as one quad.
     const band = (bld, lo0, hi0, lo1, hi1, y, col) => orientedQuad(bld,
       wx(d0 + k0 * hi0, hi0), wz(d0 + k0 * hi0, hi0), wx(d1 + k1 * hi1, hi1), wz(d1 + k1 * hi1, hi1),
@@ -1361,7 +1449,7 @@ export function* realEdgeJob(city, B, e, own, over) {
       if (!geo.mthru[q] || geo.jEnd[q] < 0 || !(geo.trim[q] > 0.05)) continue;
       const da = end ? e.length - geo.trim[q] : 0, db = end ? e.length : geo.trim[q];
       const mx = wx((da + db) / 2, 0), mz = wz((da + db) / 2, 0);
-      if (own && !own(mx, mz)) continue;
+      if (own && !ownAt((da + db) / 2)) continue;
       const lc = curbsAt(geo, e, end ? da : db).l;
       const m0 = medianAt(city, e, da, lc), m1 = medianAt(city, e, db, lc);
       if (!(m0 > 0 && m1 > 0)) continue;
@@ -1395,7 +1483,7 @@ export function* realEdgeJob(city, B, e, own, over) {
       if (!(reach > 0.5)) continue;
       const da = end ? e.length - reach : 0, db = end ? e.length : reach;
       const mx = wx((da + db) / 2, 0), mz = wz((da + db) / 2, 0);
-      if (own && !own(mx, mz)) continue;
+      if (own && !ownAt((da + db) / 2)) continue;
       const la = curbsAt(geo, e, da).l, lb = curbsAt(geo, e, db).l;
       const ga = Math.min(16, pairGap(city, e, da, la)), gb = Math.min(16, pairGap(city, e, db, lb));
       if (!(ga > 0.05 || gb > 0.05)) continue;
@@ -1418,10 +1506,14 @@ export function* realEdgeJob(city, B, e, own, over) {
         if (!(w0 > 0 || w1 > 0)) continue;
         const b0 = backAt(d0, side), b1 = backAt(d1, side);
         const mx = wx((d0 + d1) / 2, b0), mz = wz((d0 + d1) / 2, b0);
-        if (own && !own(mx, mz)) continue;
+        if (own && !ownAt((d0 + d1) / 2)) continue;
         // (Never on a junction's asphalt, nor beside a gore.)
         if (supAt(geo, e, side, (d0 + d1) / 2) || G.gapAt(e.id, side, (d0 + d1) / 2) > 0 || onJunction(geo, mx + (wx(0, side ? -1 : 1) - wx(0, 0)) * 0.5, mz + (wz(0, side ? -1 : 1) - wz(0, 0)) * 0.5)) continue;
         const lo0 = side ? b0 - w0 : b0, hi0 = side ? b0 : b0 + w0, lo1 = side ? b1 - w1 : b1, hi1 = side ? b1 : b1 + w1;
+        // (Q1: nor where the ground is road there, a deck crossing over
+        // the fill, road first in world/ground.js.)
+        const fm = (d0 + d1) / 2, fo = (lo0 + hi0 + lo1 + hi1) / 4;
+        if ((yield* surfaceAsk(G, wx(fm, fo), wz(fm, fo), over)) === 1) continue;
         // (0.13.3: beyond a planted median, lawn like the median, not a
         // pale seam of concrete down the middle of a green.)
         // (Just under the sidewalks' top, as a median's square stop: a

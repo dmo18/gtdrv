@@ -899,6 +899,9 @@ function readWays(data, S, crop, landCell, coastLand, baseLand) {
     pts: new Float64Array(4096),
     // At-grade freeway ramps left out by readRoad, for keepJoinedRamps.
     ramps: [],
+    // (Q1) Ways left out (service roads, flyovers, at-grade freeway
+    // pieces), for drainSinks.
+    dropped: [],
   };
   const roads = data.roads;
   for (let k = 0; k < roads.length; k++) readRoad(R, roads[k], false);
@@ -1160,7 +1163,11 @@ function readRoad(R, r, ramp) {
 }
 function readRoadInto(R, r, ramp) {
   // Pedestrian streets: only the named malls (2.1 item 8), drivable.
-  if (!DRIVE.has(r.class) && !(r.class === 'pedestrian' && (r.mall || PED_STREETS.has(r.name)))) return;
+  if (!DRIVE.has(r.class) && !(r.class === 'pedestrian' && (r.mall || PED_STREETS.has(r.name)))) {
+    // (Q1: a service road may be the only way out of a one-way, drainSinks.)
+    if (r.class === 'service' && !ramp) R.dropped.push(r);
+    return;
+  }
   if (r.name && TUNNEL.test(r.name)) return;
   const crop = R.crop;
   const p = r.p, m = p.length;
@@ -1193,12 +1200,16 @@ function readRoadInto(R, r, ramp) {
   // ramps; only the ones that run out to a water crossing are kept.
   if (!ramp && !r.bridge && r.class.startsWith('motorway') && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
     if (r.class === 'motorway_link') R.ramps.push(r);
+    R.dropped.push(r);
     return;
   }
   // A long bridge over land is a flyover: the flat world would make it
   // cross the streets below at grade, so it is left out. Bridges that
   // land near the water are approaches to a crossing: kept.
-  if (r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) return;
+  if (r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
+    if (!ramp) R.dropped.push(r);
+    return;
+  }
   // The cross section (world/roadprofile.js; docs/MAP.md "Edge contract").
   const prof = cachedProfile(R, r, districtKeyAt(R.districts, pts[0], pts[1]) === 'downtown', !!r.name && R.curb.includes(r.name));
   const oneway = prof.oneway;
@@ -1895,6 +1906,372 @@ function addEdge(W, na, nb, wi, both) {
   }
 }
 
+// (Q1) Crossovers at the crop. A road cut by the crop (a region's sea
+// edge or the data box's own edge) as two one-way carriageways left its
+// outbound half ending in a node with no way out: the Julia Tuttle
+// Causeway eastbound (North), the Rickenbacker Causeway outbound
+// (South), Alton Road / North Bay Road at the box edge (Beach). A legal
+// driver, the police and the GPS had no way back (the traffic driver of
+// systems/traffic.js only learned to stay out). Each such sink on the
+// crop line is joined to the nearest source on the same side (the
+// inbound half's first node) within CROSS_MAX m by a one-lane one-way
+// link along the crop line: the turnaround at the end of the region.
+// Pure, data only (no rng); returns the count made.
+// (Inside the region, a sink next to the first node of a one-way of the
+// same road, both of them cut short where the data's link between them
+// is not drivable here (a service loop, a dropped flyover): joined the
+// same way, within INNER_CROSS_MAX m, by a link that crosses no road.)
+export const CROSS_MAX = 45, INNER_CROSS_MAX = 35;
+// Whether the segment (ax, az)-(bx, bz) crosses an edge's node line (not
+// one at node sa or sb): a road put back must not cross a street at grade.
+// (The edges by a XG m grid of their boxes, made on the first ask and
+// again when the edge count changed.)
+const XG = 128;
+let XGRID = null;
+function edgeGrid(nodes, edges) {
+  if (!XGRID || XGRID.edges !== edges || XGRID.n > edges.length) XGRID = { edges, n: 0, map: new Map() };
+  const map = XGRID.map;
+  for (let k = XGRID.n; k < edges.length; k++) {
+    const a = nodes[edges[k].a], b = nodes[edges[k].b];
+    for (let i = Math.floor(Math.min(a.x, b.x) / XG); i <= Math.floor(Math.max(a.x, b.x) / XG); i++) {
+      for (let j = Math.floor(Math.min(a.z, b.z) / XG); j <= Math.floor(Math.max(a.z, b.z) / XG); j++) {
+        const key = i * 65536 + j;
+        let l = map.get(key);
+        if (!l) map.set(key, (l = []));
+        l.push(k);
+      }
+    }
+  }
+  XGRID.n = edges.length;
+  return map;
+}
+function crossesEdge(nodes, edges, ax, az, bx, bz, sa, sb) {
+  const x0 = Math.min(ax, bx) - 1, x1 = Math.max(ax, bx) + 1, z0 = Math.min(az, bz) - 1, z1 = Math.max(az, bz) + 1;
+  const G = edgeGrid(nodes, edges);
+  for (let i = Math.floor(x0 / XG); i <= Math.floor(x1 / XG); i++) {
+    for (let j = Math.floor(z0 / XG); j <= Math.floor(z1 / XG); j++) {
+      const l = G.get(i * 65536 + j);
+      if (l) for (const k of l) if (crossesOne(nodes, edges[k], ax, az, bx, bz, sa, sb, x0, z0, x1, z1)) return true;
+    }
+  }
+  return false;
+}
+function crossesOne(nodes, e, ax, az, bx, bz, sa, sb, x0, z0, x1, z1) {
+  {
+    if (e.a === sa || e.b === sa || e.a === sb || e.b === sb) return false;
+    const a = nodes[e.a], b = nodes[e.b];
+    if (Math.max(a.x, b.x) < x0 || Math.min(a.x, b.x) > x1 || Math.max(a.z, b.z) < z0 || Math.min(a.z, b.z) > z1) return false;
+    const o1 = (b.x - a.x) * (az - a.z) - (b.z - a.z) * (ax - a.x), o2 = (b.x - a.x) * (bz - a.z) - (b.z - a.z) * (bx - a.x);
+    const o3 = (bx - ax) * (a.z - az) - (bz - az) * (a.x - ax), o4 = (bx - ax) * (b.z - az) - (bz - az) * (b.x - ax);
+    return o1 * o2 < 0 && o3 * o4 < 0;
+  }
+}
+const LINK_CLASS = { motorway: 'motorway_link', trunk: 'trunk_link', primary: 'primary_link', secondary: 'secondary_link', tertiary: 'tertiary_link' };
+function crossCropPairs(nodes, edges, crop) {
+  const ON = 4; // m from the crop line: a crop end (a merged junction can sit a few m in)
+  // (The crop sides a node is on, a bit each: a corner is on two.)
+  const sideOf = (n) => (Math.abs(n.x - crop.x0) < ON ? 1 : 0) | (Math.abs(n.x - crop.x1) < ON ? 2 : 0) | (Math.abs(n.z - crop.z0) < ON ? 4 : 0) | (Math.abs(n.z - crop.z1) < ON ? 8 : 0);
+  const sinks = [], sources = [];
+  for (let k = 0; k < nodes.length; k++) {
+    const n = nodes[k];
+    if (!n.edges.length) continue;
+    const side = sideOf(n);
+    let inn = 0, out = 0;
+    for (const id of n.edges) {
+      const e = edges[id];
+      if (!e.oneway) { inn++; out++; } else if (e.a === n.id) out++; else inn++;
+    }
+    if (inn && !out) sinks.push(n, side);
+    else if (out && !inn) sources.push(n, side);
+  }
+  const used = new Set();
+  // (One road: the names of the two ends agree, or one end is unnamed.)
+  const names = (n) => n.edges.map((id) => edges[id].name).filter(Boolean);
+  const oneRoad = (s, t) => {
+    const a = names(s), b = names(t);
+    return !a.length || !b.length || a.some((x) => b.includes(x));
+  };
+  // (Inside the region: a straight link that crosses no other road.)
+  const crosses = (s, t) => crossesEdge(nodes, edges, s.x, s.z, t.x, t.z, s.id, t.id);
+  // (At the crop, nor a hairpin: a turn over 120 degrees onto or off it, where
+  // the cut halves cross; the turn back ran past the crop line into the
+  // lots of a box edge, Rickenbacker Causeway. Such an end stays a region
+  // edge dead end.)
+  const hairpin = (s, t) => {
+    const dx = t.x - s.x, dz = t.z - s.z, L = Math.hypot(dx, dz);
+    for (const id of s.edges) { const e = edges[id]; if (e.b === s.id && (e.ux * dx + e.uz * dz) / L < -0.5) return true; }
+    for (const id of t.edges) { const e = edges[id]; if (e.a === t.id && (e.ux * dx + e.uz * dz) / L < -0.5) return true; }
+    return false;
+  };
+  let made = 0;
+  for (let i = 0; i < sinks.length; i += 2) {
+    const s = sinks[i], side = sinks[i + 1];
+    let t = null, bd = side ? CROSS_MAX : INNER_CROSS_MAX;
+    for (let j = 0; j < sources.length; j += 2) {
+      const c = sources[j], cs = sources[j + 1];
+      if ((side ? !(cs & side) : cs !== 0) || Math.abs(c.x - s.x) >= bd || Math.abs(c.z - s.z) >= bd || used.has(c.id)) continue;
+      const d = Math.hypot(c.x - s.x, c.z - s.z);
+      if (d > 3 && d < bd && oneRoad(s, c) && (side ? !hairpin(s, c) : !crosses(s, c))) { bd = d; t = c; }
+    }
+    if (!t) continue;
+    used.add(t.id);
+    const ein = edges[s.edges[0]], eout = edges[t.edges[0]];
+    const P = roadProfile({ class: LINK_CLASS[ein.cls] || ein.cls, oneway: 1, lanes: 1, bridge: ein.bridge || eout.bridge ? 1 : 0 });
+    const dx = t.x - s.x, dz = t.z - s.z, length = Math.hypot(dx, dz);
+    const width = Math.round((P.lanesF * P.laneW + 0.6) * 100) / 100;
+    // (At the crop the strip lies inside it, `off` from the line between
+    // the ends: its lane on the right of the way across must not run past
+    // the crop line, where a box edge has lots: Rickenbacker Causeway.)
+    const ox = (side & 1 ? -1 : 0) + (side & 2 ? 1 : 0), oz = (side & 4 ? -1 : 0) + (side & 8 ? 1 : 0);
+    const outRight = (-dz * ox + dx * oz) / length > 0.5;
+    edges.push({
+      id: edges.length, a: s.id, b: t.id, horizontal: Math.abs(dx) >= Math.abs(dz), width, avenue: false, length,
+      ux: dx / length, uz: dz / length, bridge: !!(ein.bridge || eout.bridge), oneway: true, cls: LINK_CLASS[ein.cls] || ein.cls, name: '',
+      lanesF: P.lanesF, lanesB: 0, laneW: P.laneW, parkL: 0, parkR: 0, median: 0, center: 0, off: outRight ? -Math.round((width / 2 + 0.5) * 100) / 100 : 0,
+      sidewalk: ein.bridge || eout.bridge ? 0 : P.sidewalk, ped: false, divided: false, pair: -1, mph: Math.min(ein.mph || 25, 25), lanesTag: 1,
+    });
+    s.edges.push(edges.length - 1);
+    t.edges.push(edges.length - 1);
+    made++;
+  }
+  return made;
+}
+
+// (Q1) A one-way sink inside the region that no crossover joined: the
+// data's way on from it was left out (a service loop, a flyover, an
+// at-grade freeway piece between dropped flyovers), e.g. 19th Street at
+// the Convention Center service loop, Port Boulevard and the port's
+// one-way bridges. The left-out ways (`dropped`, in data order) that run
+// on from the sink (from their start, or either end when two-way), up to
+// DRAIN_DEPTH of them end to end and DRAIN_LEN m, to a node with a way
+// out: the shortest such chain is put back as edges (its vertices
+// nodes). Pure, data only (no rng); returns the count of chains.
+const DRAIN_SNAP = 2.5, DRAIN_DEPTH = 3, DRAIN_LEN = 600;
+// Whether a polyline (its first and last 3 m left out: they meet the
+// roads it joins) crosses a road's node line.
+function wayCrosses(nodes, edges, P) {
+  const m = P.length;
+  for (let i = 0; i + 3 < m; i += 2) {
+    let ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3];
+    const L = Math.hypot(bx - ax, bz - az);
+    if (L < 1e-6) continue;
+    const ux = (bx - ax) / L, uz = (bz - az) / L;
+    if (i === 0) { if (L <= 3) continue; ax += ux * 3; az += uz * 3; }
+    if (i + 4 === m) { if (L <= 3) continue; bx -= ux * 3; bz -= uz * 3; }
+    if (crossesEdge(nodes, edges, ax, az, bx, bz, -1, -1)) return true;
+  }
+  return false;
+}
+function drainSinks(nodes, edges, crop, dropped) {
+  const ON = 4;
+  const onCrop = (n) => Math.abs(n.x - crop.x0) < ON || Math.abs(n.x - crop.x1) < ON || Math.abs(n.z - crop.z0) < ON || Math.abs(n.z - crop.z1) < ON;
+  const hasOut = (n) => {
+    for (let q = 0; q < n.edges.length; q++) { const e = edges[n.edges[q]]; if (!e.oneway || e.a === n.id) return true; }
+    return false;
+  };
+  let any = false;
+  for (let k = 0; k < nodes.length && !any; k++) { const n = nodes[k]; if (n.edges.length && !hasOut(n) && !onCrop(n)) any = true; }
+  if (!any || !dropped.length) return 0;
+  // (The largest network only, as keepMainNetwork keeps: a chain that
+  // joined a stub to it brought the stub's own dead ends in.)
+  const up = new Int32Array(nodes.length);
+  for (let i = 0; i < up.length; i++) up[i] = i;
+  for (const e of edges) { const ra = findRoot(up, e.a), rb = findRoot(up, e.b); if (ra !== rb) up[ra] = rb; }
+  const size = new Int32Array(nodes.length);
+  let main = -1;
+  for (let i = 0; i < up.length; i++) { const r = findRoot(up, i); size[r]++; if (main < 0 || size[r] > size[main]) main = r; }
+  const inMain = (n) => findRoot(up, n.id) === main;
+  const sinks = [];
+  for (const n of nodes) if (n.edges.length && !hasOut(n) && !onCrop(n) && inMain(n)) sinks.push(n);
+  if (!sinks.length || !dropped.length) return 0;
+  // The left-out ways by their two end points (a 16 m grid; travel order),
+  // decoded when a walk first reaches one.
+  const W = [], CG = 16, ends = new Map();
+  const cellKey = (x, z) => Math.floor(x / CG) * 65536 + Math.floor(z / CG);
+  // (Only ways that start within DRAIN_LEN of a sink can be on a chain.)
+  // (A DRAIN_LEN grid: the cells round each sink's.)
+  const near3 = new Set();
+  for (const s of sinks) {
+    const i = Math.floor(s.x / DRAIN_LEN), j = Math.floor(s.z / DRAIN_LEN);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near3.add((i + a) * 65536 + (j + b));
+  }
+  const nearSink = (x, z) => near3.has(Math.floor(x / DRAIN_LEN) * 65536 + Math.floor(z / DRAIN_LEN));
+  for (const r of dropped) {
+    const p = r.p, m = p.length;
+    if (m < 4 || !nearSink(p[0] / 10, p[1] / 10)) continue;
+    let x = 0, z = 0;
+    for (let i = 0; i < m; i += 2) { x += p[i]; z += p[i + 1]; }
+    const rev = r.oneway === -1;
+    const C = { r, P: null, len: 0, ow: !!r.oneway, cross: undefined, sx: (rev ? x : p[0]) / 10, sz: (rev ? z : p[1]) / 10, ex: (rev ? p[0] : x) / 10, ez: (rev ? p[1] : z) / 10 };
+    W.push(C);
+    for (let e = 0; e < (C.ow ? 1 : 2); e++) {
+      const k = cellKey(e ? C.ex : C.sx, e ? C.ez : C.sz);
+      let l = ends.get(k);
+      if (!l) ends.set(k, (l = []));
+      l.push(W.length - 1);
+    }
+  }
+  // (Decoded in travel order; null when it leaves the crop.)
+  const polyOf = (C) => {
+    if (C.P !== null) return C.P || null;
+    const P = decodePolyline(C.r.p), m = P.length;
+    if (C.r.oneway === -1) {
+      for (let i = 0, j = m - 2; i < j; i += 2, j -= 2) {
+        const tx = P[i], tz = P[i + 1];
+        P[i] = P[j]; P[i + 1] = P[j + 1]; P[j] = tx; P[j + 1] = tz;
+      }
+    }
+    let inside = true;
+    for (let i = 0; i < m; i += 2) if (P[i] < crop.x0 || P[i] > crop.x1 || P[i + 1] < crop.z0 || P[i + 1] > crop.z1) inside = false;
+    for (let i = 0; i + 3 < m; i += 2) C.len += Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]);
+    C.P = inside ? P : false;
+    return C.P || null;
+  };
+  const CAND = [];
+  const candidates = (x, z) => {
+    CAND.length = 0;
+    const i0 = Math.floor((x - DRAIN_SNAP) / CG), i1 = Math.floor((x + DRAIN_SNAP) / CG), j0 = Math.floor((z - DRAIN_SNAP) / CG), j1 = Math.floor((z + DRAIN_SNAP) / CG);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = ends.get(i * 65536 + j); if (l) for (const w of l) if (!CAND.includes(w)) CAND.push(w); }
+    CAND.sort((a, b) => a - b);
+    return CAND.slice();
+  };
+  // A node with a way out within DRAIN_SNAP of (x, z), not `skip`.
+  // (The nodes by the same grid, made on the first ask.)
+  let nodeCells = null;
+  const exitNear = (x, z, skip) => {
+    if (!nodeCells) {
+      nodeCells = new Map();
+      for (const n of nodes) { const k = cellKey(n.x, n.z); let l = nodeCells.get(k); if (!l) nodeCells.set(k, (l = [])); l.push(n); }
+    }
+    let best = null, bd = DRAIN_SNAP;
+    for (let i = Math.floor((x - DRAIN_SNAP) / CG); i <= Math.floor((x + DRAIN_SNAP) / CG); i++) {
+      for (let j = Math.floor((z - DRAIN_SNAP) / CG); j <= Math.floor((z + DRAIN_SNAP) / CG); j++) {
+        const l = nodeCells.get(i * 65536 + j);
+        if (l) for (const n of l) {
+          if (n === skip || !n.edges.length || Math.abs(n.x - x) > bd || Math.abs(n.z - z) > bd) continue;
+          const d = Math.hypot(n.x - x, n.z - z);
+          if (d < bd || (d === bd && best && n.id < best.id)) { if (hasOut(n) && inMain(n)) { bd = d; best = n; } }
+        }
+      }
+    }
+    return best;
+  };
+  const near = (P, i, x, z) => Math.abs(P[i] - x) < DRAIN_SNAP && Math.abs(P[i + 1] - z) < DRAIN_SNAP && Math.hypot(P[i] - x, P[i + 1] - z) < DRAIN_SNAP;
+  let made = 0;
+  for (const s of sinks) {
+    if (hasOut(s)) continue;
+    // Depth-first over chains of ways; the shortest that reaches an exit.
+    let best = null, bestLen = DRAIN_LEN;
+    const path = [];
+    const walk = (x, z, depth, len) => {
+      for (const w of candidates(x, z)) {
+        const C = W[w];
+        if (path.some((q) => q.w === w)) continue;
+        const P = polyOf(C);
+        if (!P) continue;
+        const m = P.length;
+        const fwd = near(P, 0, x, z), back = !C.ow && near(P, m - 2, x, z);
+        if (!fwd && !back) continue;
+        const L = len + C.len;
+        if (L >= bestLen) continue;
+        if (C.cross === undefined) C.cross = wayCrosses(nodes, edges, P);
+        if (C.cross) continue;
+        const ex = fwd ? P[m - 2] : P[0], ez = fwd ? P[m - 1] : P[1];
+        path.push({ w, fwd });
+        const t = exitNear(ex, ez, s);
+        if (t) { best = { steps: path.slice(), t }; bestLen = L; } else if (depth + 1 < DRAIN_DEPTH) walk(ex, ez, depth + 1, L);
+        path.pop();
+      }
+    };
+    walk(s.x, s.z, 0, 0);
+    if (!best) continue;
+    // The chain as edges: every vertex a node (under 2 m apart: one).
+    let prev = s;
+    for (let q = 0; q < best.steps.length; q++) {
+      const { w, fwd } = best.steps[q], C = W[w], r = C.r, P = C.P, m = P.length;
+      const svc = r.class === 'service', cls = svc ? 'unclassified' : r.class; // (a service road as the plainest street class every system knows)
+      const P0 = roadProfile({ class: cls, oneway: 1, lanes: r.lanes || 1, bridge: r.bridge ? 1 : 0, name: r.name || '' });
+      const last = q === best.steps.length - 1;
+      for (let k = 2; k < m; k += 2) {
+        const i = fwd ? k : m - 2 - k;
+        const end = k === m - 2;
+        let n;
+        if (end && last) n = best.t;
+        else {
+          const x = P[i], z = P[i + 1];
+          if (!end && Math.hypot(x - prev.x, z - prev.z) < 2) continue;
+          n = { id: nodes.length, i: 0, j: 0, x, z, hx: 2, hz: 2, edges: [], signal: false, stop: false, blade: false, signalSrc: '' };
+          nodes.push(n);
+        }
+        const dx = n.x - prev.x, dz = n.z - prev.z, length = Math.hypot(dx, dz);
+        if (length < 0.5) { if (n !== best.t) { nodes.pop(); } continue; }
+        edges.push({
+          id: edges.length, a: prev.id, b: n.id, horizontal: Math.abs(dx) >= Math.abs(dz), width: Math.round((P0.lanesF * P0.laneW + 0.6) * 100) / 100, avenue: false, length,
+          ux: dx / length, uz: dz / length, bridge: !!r.bridge, oneway: true, cls, name: r.name || '',
+          lanesF: P0.lanesF, lanesB: 0, laneW: P0.laneW, parkL: 0, parkR: 0, median: 0, center: 0, off: 0,
+          sidewalk: r.bridge ? 0 : P0.sidewalk, ped: false, divided: false, pair: -1, mph: r.mph || (svc ? 15 : 25), lanesTag: r.lanes || 1,
+        });
+        prev.edges.push(edges.length - 1);
+        n.edges.push(edges.length - 1);
+        prev = n;
+      }
+    }
+    made++;
+  }
+  return made;
+}
+
+// (Q1) A one-way stub that only leads into a sink no crossover or
+// drained way helped (a ramp up to a dropped flyover: the 5th Street
+// ramp off the MacArthur Causeway, Beach) is a trap: a legal driver who
+// takes it can only stop. Read as left out with its flyover: from the
+// sink back to the first node with another way on, when that is under
+// PRUNE_MAX m. Longer ones stay (a causeway's main line). Returns the
+// edges removed (their nodes go with keepMainNetwork); the caller joins
+// the network afresh.
+const PRUNE_MAX = 250;
+function pruneTraps(nodes, edges, crop) {
+  const ON = 4;
+  const onCrop = (n) => Math.abs(n.x - crop.x0) < ON || Math.abs(n.x - crop.x1) < ON || Math.abs(n.z - crop.z0) < ON || Math.abs(n.z - crop.z1) < ON;
+  const outs = (n) => { let k = 0; for (const id of n.edges) if (!edges[id].oneway || edges[id].a === n.id) k++; return k; };
+  const drop = new Set();
+  for (const s of nodes) {
+    if (s.edges.length !== 1 || outs(s) || onCrop(s)) continue;
+    const chain = [];
+    let cur = s, len = 0, ok = false;
+    for (let guard = 0; guard < 40; guard++) {
+      const e = edges[cur.edges.find((id) => !drop.has(id) && !chain.includes(id))];
+      if (!e || !e.oneway || e.b !== cur.id) break;
+      chain.push(e.id);
+      len += e.length;
+      if (len > PRUNE_MAX) break;
+      const p = nodes[e.a];
+      if (outs(p) > 1) { ok = true; break; }
+      // (p's only way on is this stub: on back if it is a plain chain.)
+      if (p.edges.length !== 2 || onCrop(p)) break;
+      cur = p;
+    }
+    if (ok) for (const id of chain) drop.add(id);
+  }
+  if (!drop.size) return 0;
+  // The edges renumbered without the dropped ones, the nodes' lists too.
+  const map = new Int32Array(edges.length).fill(-1);
+  let ke = 0;
+  for (let k = 0; k < edges.length; k++) {
+    if (drop.has(k)) continue;
+    map[k] = ke;
+    edges[k].id = ke;
+    edges[ke++] = edges[k];
+  }
+  edges.length = ke;
+  for (const n of nodes) {
+    let w = 0;
+    for (let q = 0; q < n.edges.length; q++) { const m = map[n.edges[q]]; if (m >= 0) n.edges[w++] = m; }
+    n.edges.length = w;
+  }
+  return drop.size;
+}
+
 // The node with edges nearest (x, z) (the first of equals), or null.
 function nearestLinkedNode(nodes, x, z) {
   let bd = Infinity, best = null;
@@ -2122,7 +2499,7 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   const joined = pm.collapsed ? { uf: new Int32Array(g.nodes.length + 1), nodes: 0, edges: 0 } : { uf: g.uf, nodes: g.nodes.length, edges: g.edges.length };
-  return { nodes: g.nodes, edges: g.edges, joined, cuts: R.cuts, pairMerge: pm };
+  return { nodes: g.nodes, edges: g.edges, joined, cuts: R.cuts, pairMerge: pm, dropped: R.dropped };
 }
 
 // True when some item of list (x, z fields) has Math.hypot(dx, dz) < r
@@ -2380,7 +2757,7 @@ export function createMiamiCity(data, opts = {}) {
   const inCrop = (x, z) => x >= CX0 && x <= CX1 && z >= CZ0 && z <= CZ1;
   // The road graph (buildRoadGraph: module functions, so every loop of
   // the stage runs optimized).
-  const { nodes, edges, cuts, joined, pairMerge } = buildRoadGraph(data, S, crop, landCell, coastLand, baseLand);
+  const { nodes, edges, cuts, joined, pairMerge, dropped } = buildRoadGraph(data, S, crop, landCell, coastLand, baseLand);
   lap('graph');
 
   // ---- 3. Airfield islet and causeway (citygen's layout, placed here). ----
@@ -2411,9 +2788,19 @@ export function createMiamiCity(data, opts = {}) {
     extraLand.push(islet, causewayRect);
   }
 
+  // (Q1) The two carriageways of a road cut by the crop, joined there.
+  const crossovers = crossCropPairs(nodes, edges, crop);
+  // (Q1) The rest: the left-out way that is a sink's only way on.
+  const drained = drainSinks(nodes, edges, crop, dropped);
+  // (Q1) And the short one-way stubs that still lead into nothing.
+  const pruned = pruneTraps(nodes, edges, crop);
+  XGRID = null;
   // Keep the largest connected road network only.
-  const kept = keepMainNetwork(nodes, edges, joined);
+  const kept = keepMainNetwork(nodes, edges, pruned ? { uf: new Int32Array(nodes.length + 1), nodes: 0, edges: 0 } : joined);
   const graphStats = kept.stats;
+  graphStats.crossovers = crossovers;
+  graphStats.drained = drained;
+  graphStats.pruned = pruned;
   graphStats.pairMerge = { runs: pairMerge.runs, collapsed: pairMerge.collapsed, kept: pairMerge.kept, legs: pairMerge.legs };
   if (gate && (gate.id >= nodes.length || nodes[gate.id] !== gate)) throw new Error('miami: the airfield causeway is not on the main road network');
   signalsAndStops(edges, data, kept.juncGrid, kept.juncs);
