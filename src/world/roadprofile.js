@@ -458,10 +458,10 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
     fp = p;
     return r;
   };
-  const skip = (e) => e.ped || e.causeway || e.lanesF === undefined;
-  // (skip of every edge, by id: nothing below changes what it reads.)
+  // (Whether each edge is left alone, by id: a pedestrian street, a
+  // causeway, no lanes. Nothing below changes what it reads.)
   const SK = new Uint8Array(n);
-  for (let i = 0; i < n; i++) SK[i] = skip(edges[i]) ? 1 : 0;
+  for (let i = 0; i < n; i++) { const e = edges[i]; SK[i] = e.ped || e.causeway || e.lanesF === undefined ? 1 : 0; }
   // Each edge end runs on into its straightest partner; two edges join
   // where each is the other's (a fork, two carriageways or a slip lane
   // leaving one street, joins neither branch: widened to the street's
@@ -470,6 +470,7 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
   // How straight e runs on into each f through node: the cosine of the
   // turn, where f is the same street running on (else f is passed over).
   // (No name and no bend: no edge runs on.)
+  // (Returns its place in node.edges, -1 for none.)
   const bestOf = (node, e, bend) => {
     if (!bend && !e.name) return -1;
     let best = -1, bc = -2, second = -2;
@@ -482,21 +483,25 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
       const sf = f.a === nid ? 1 : -1;
       const c = -(eux * f.ux * sf + euz * f.uz * sf);
       if (c < RUN_COS || (eow && se === sf)) continue;
-      if (c > bc) { second = bc; bc = c; best = fk; } else if (c > second) second = c;
+      if (c > bc) { second = bc; bc = c; best = j; } else if (c > second) second = c;
     }
     if (bc <= -2 || (second > -2 && Math.acos(Math.min(1, second)) - Math.acos(Math.min(1, bc)) < FORK)) return -1;
     return best;
   };
+  // (Each edge's partner at a node once, BJ: its place in the node's list.)
+  let BJ = new Int32Array(16);
   for (let ni = 0; ni < nodes.length; ni++) {
     const node = nodes[ni];
     const list = node.edges;
     if (!list || list.length < 2) continue;
     const bend = list.length === 2;
+    if (list.length > BJ.length) BJ = new Int32Array(2 * list.length);
+    for (let i = 0; i < list.length; i++) BJ[i] = SK[list[i]] ? -1 : bestOf(node, edges[list[i]], bend);
     for (let i = 0; i < list.length; i++) {
-      if (SK[list[i]]) continue;
+      if (SK[list[i]] || BJ[i] < 0) continue;
       const e = edges[list[i]];
-      const f = bestOf(node, e, bend);
-      if (f < 0 || f < e.id || bestOf(node, edges[f], bend) !== e.id) continue;
+      const f = list[BJ[i]];
+      if (f < e.id || BJ[BJ[i]] < 0 || list[BJ[BJ[i]]] !== e.id) continue;
       // The same direction along the street when one arrives where the
       // other leaves.
       const rel = (e.a === node.id) === (edges[f].a === node.id) ? 1 : 0;
@@ -608,42 +613,38 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
   // counts its lanes inside the two-way lanes of its class), parking as
   // left and right in the street group's frame. The longest edge of each
   // street group places a one-curb street's side.
-  const lanesLen = new Map(), parkLen = new Map(), longest = new Int32Array(n).fill(-1), twoCls = new Map(), oneLen = new Float64Array(n), twoLen = new Float64Array(n);
+  // (0.15 build time: per group lists in typed arrays, voteTable; were maps
+  // keyed by group and section. Each group's entries in the same order.)
+  const lanesLen = voteTable(n), parkLen = voteTable(n), longest = new Int32Array(n).fill(-1), twoCls = new Map(), oneLen = new Float64Array(n), twoLen = new Float64Array(n);
   // (And per street group alone, with the tagged length of each: a half
   // street the data tags keeps its own one section.)
-  const lanesLenS = new Map(), tagLen = new Uint8Array(n);
+  const lanesLenS = voteTable(n), tagLen = new Uint8Array(n);
   laneVotes(edges, SK, G, PR, GL, mixed, made, lanesLen, lanesLenS, parkLen, twoCls, oneLen, twoLen, tagLen, longest);
-  const bestLanes = new Map(), bestPark = new Map();
-  const pick = (M, div, out) => {
-    M.forEach((len, key) => {
-      const g = Math.floor(key / div), v = key - g * div;
-      const b = out.get(g);
-      if (!b || len > b[1] + 1e-9 || (Math.abs(len - b[1]) <= 1e-9 && v > b[0])) out.set(g, [v, len]);
-    });
+  // The section of each group that covers most of it (the higher of equal
+  // ones), -1 where the group has none.
+  const bestLanes = voteBest(lanesLen, n), bestLanesS = voteBest(lanesLenS, n), bestPark = voteBest(parkLen, n);
+  // Each lane group's sections, longest first: [key, length, ...] (made
+  // when asked).
+  const rankL = (g) => {
+    const l = [];
+    for (let q = lanesLen.head[g]; q >= 0; q = lanesLen.next[q]) {
+      const key = lanesLen.key[q], len = lanesLen.len[q];
+      let i = 0;
+      while (i < l.length && (l[i + 1] > len + 1e-9 || (Math.abs(l[i + 1] - len) <= 1e-9 && l[i] > key))) i += 2;
+      l.splice(i, 0, key, len);
+    }
+    return l;
   };
-  pick(lanesLen, 64, bestLanes);
-  // Each lane group's sections, longest first: [key, length, ...].
-  const rankL = new Map();
-  lanesLen.forEach((len, key) => {
-    const g = Math.floor(key / 64);
-    let l = rankL.get(g);
-    if (!l) rankL.set(g, (l = []));
-    let i = 0;
-    while (i < l.length && (l[i + 1] > len + 1e-9 || (Math.abs(l[i + 1] - len) <= 1e-9 && l[i] > key - g * 64))) i += 2;
-    l.splice(i, 0, key - g * 64, len);
-  });
-  const bestLanesS = new Map();
-  pick(lanesLenS, 64, bestLanesS);
-  pick(parkLen, 4, bestPark);
   // A two-way street on one curb: the side by its longest edge's place.
-  bestPark.forEach((b, g) => {
-    if (b[0] !== 1 && b[0] !== 2) return;
+  for (let g = 0; g < n; g++) {
+    const b = bestPark[g];
+    if (b !== 1 && b !== 2) continue;
     const L = edges[longest[g]];
-    if (L.oneway) return;
+    if (L.oneway) continue;
     const a = nodes[L.a], bn = nodes[L.b];
     const own = sideHash(L.name || '', (a.x + bn.x) / 2, (a.z + bn.z) / 2) ? 2 : 1;
-    b[0] = PR[L.id] ? swapLR(own) : own;
-  });
+    bestPark[g] = PR[L.id] ? swapLR(own) : own;
+  }
   // (0.15 R2) Sections along a street: a street group that is all one-way
   // or all two-way is a path of edges (each end runs on into at most one
   // other); its lanes are chosen per edge so that the data's lane tags are
@@ -655,25 +656,32 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
   // a street that is 2 + 2 for a mile and 1 + 1 for the next changes once,
   // at a junction. (Was: the one section covering most of the street.)
   const secKey = new Int32Array(n).fill(-1);
-  const members = new Map();
+  // (Each street group's members in edge order: a list per group in typed
+  // arrays, mHead / mNext, and its own key of each, own.)
+  const mHead = new Int32Array(n).fill(-1), mTail = new Int32Array(n), mNext = new Int32Array(n).fill(-1), mCount = new Int32Array(n), own = new Int32Array(n);
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei];
     if (SK[ei] || !e.name || e.oneway || mixed[GL[ei]] === 3) continue;
     const g = G[ei];
-    let l = members.get(g);
-    if (!l) members.set(g, (l = []));
-    l.push(e.id);
+    if (mHead[g] < 0) mHead[g] = ei; else mNext[mTail[g]] = ei;
+    mTail[g] = ei;
+    mCount[g]++;
+    own[ei] = ownKey(e);
   }
   // (Only a street whose edges' own sections differ: else its one section
   // is the street's, as before.)
   const seen = new Uint8Array(n);
-  members.forEach((list, g) => {
-    if (list.length < 2) return;
-    const k0 = ownKey(edges[list[0]]);
+  const list = [];
+  for (let g = 0; g < n; g++) {
+    if (mCount[g] < 2) continue;
+    const k0 = own[mHead[g]];
     let same = true;
-    for (let i = 1; i < list.length && same; i++) same = ownKey(edges[list[i]]) === k0;
-    if (!same) sectionsOf(g, list);
-  });
+    for (let q = mNext[mHead[g]]; q >= 0 && same; q = mNext[q]) same = own[q] === k0;
+    if (same) continue;
+    list.length = 0;
+    for (let q = mHead[g]; q >= 0; q = mNext[q]) list.push(q);
+    sectionsOf(g, list);
+  }
   function sectionsOf(g, list) {
     // The path: from an end (a cycle is cut at its lowest id).
     let start = list[0];
@@ -692,11 +700,11 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
     for (let i = 0; i < order.length; i++) seen[order[i]] = 0;
     if (order.length !== list.length) return;
     // Candidate sections: every member's own and the street's.
-    const K = [bestLanes.get(GL[start])[0]];
+    const K = [bestLanes[GL[start]]];
     for (let i = 0; i < list.length; i++) { const o = ownKey(edges[list[i]]); if (!K.includes(o)) K.push(o); }
     const m = order.length, nk = K.length;
     const cost = new Float64Array(m * nk), from = new Int32Array(m * nk);
-    const pk = bestPark.has(g) ? bestPark.get(g)[0] : 0;
+    const pk = bestPark[g] >= 0 ? bestPark[g] : 0;
     for (let i = 0; i < m; i++) {
       const e = edges[order[i]], own = ownKey(e), tagged = !!e.lanesTag && !e.merged && !isMade(e);
       const wide = (e.lanesTag || 0) * (e.merged ? 2 : 1) >= 4;
@@ -743,9 +751,9 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
       const half = halfG.has(g) && TIER[e.cls] <= 1 && nearTier(e.cls, mainCls(twoCls.get(gl))) && 2 * twoLen[gl] >= oneLen[gl];
       // (A street on the both-curb list keeps its data: the service homes' curb
       // bays and the start streets stand on its lanes as mapped.)
-      return tagLen[g] && (!LOCAL_TIER.has(e.cls) || curb.includes(e.name)) && !half ? bestLanesS.get(g)[0] & ~1 : Math.min(bestLanes.get(gl)[0] >> 1, laneCaps(e.cls)[1]) * 2;
+      return tagLen[g] && (!LOCAL_TIER.has(e.cls) || curb.includes(e.name)) && !half ? bestLanesS[g] & ~1 : Math.min(bestLanes[gl] >> 1, laneCaps(e.cls)[1]) * 2;
     }
-    return secKey[e.id] >= 0 ? secKey[e.id] : bestLanes.get(gl)[0];
+    return secKey[e.id] >= 0 ? secKey[e.id] : bestLanes[gl];
   };
   // (0.15 R2) One width where a street turns from one-way to two-way: its
   // one-lane one-way stretch parks on both curbs and its 1 + 1 two-way
@@ -753,14 +761,13 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
   // against 12 m (a collector) or 3.9 against 9.6 m (a one-way
   // unclassified street, which parked on neither). Per mixed lane group:
   // the length of its one-way edges of one lane and of more.
-  const oneLane = new Map();
+  const oneLane = new Float64Array(n);
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei];
     if (SK[ei] || !e.oneway || e.bridge) continue;
     const gl = GL[ei];
     if (mixed[gl] !== 3) continue;
-    const v = oneLane.get(gl) || 0;
-    oneLane.set(gl, v + ((laneKeyOf(e) >> 1) === 1 ? e.length : -e.length));
+    oneLane[gl] += (laneKeyOf(e) >> 1) === 1 ? e.length : -e.length;
   }
   const PARKS = (e) => PARKING.has(e.cls) || PARK_AS_RESIDENTIAL.has(e.cls);
   let changed = 0;
@@ -771,10 +778,10 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
     if (e.ped) fitSection(e, e.lanesF * 2 + (e.center ? 1 : 0), (e.parkL > 0 ? 2 : 0) + (e.parkR > 0 ? 1 : 0), FIT);
     else {
       const g = G[ei], p = PR[ei], gl = GL[ei];
-      const bp = bestPark.get(g);
-      let pk = bp === undefined || noShoulder(e) ? 0 : bp[0];
+      const bp = bestPark[g];
+      let pk = bp < 0 || noShoulder(e) ? 0 : bp;
       const lk = laneKeyOf(e);
-      if (mixed[gl] === 3 && oneLane.get(gl) > 0 && !noShoulder(e)) {
+      if (mixed[gl] === 3 && oneLane[gl] > 0 && !noShoulder(e)) {
         if (e.oneway && (lk >> 1) === 1 && (pk || PARKS(e))) pk = 3;
         else if (!e.oneway && lk === 2 && pk === 3 && !curb.includes(e.name)) pk = 1;
       }
@@ -789,8 +796,8 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
       const own = ownKey(e);
       let done = false;
       if (!e.ped && !(e.oneway && mixed[GL[ei]] === 3)) {
-        const g = G[ei], p = PR[ei], R = rankL.get(GL[ei]);
-        const pk = !bestPark.has(g) || noShoulder(e) ? 0 : bestPark.get(g)[0];
+        const g = G[ei], p = PR[ei], R = rankL(GL[ei]);
+        const pk = bestPark[g] < 0 || noShoulder(e) ? 0 : bestPark[g];
         for (let i = 0; i < R.length && !done; i += 2) {
           fitSection(e, R[i], p ? swapLR(pk) : pk, FIT);
           done = FIT.width <= MAX_UNTAGGED_W;
@@ -828,8 +835,7 @@ function laneVotes(edges, SK, G, PR, GL, mixed, made, lanesLen, lanesLenS, parkL
     const mk = hasMade && made[ei] === 1;
     const weak = mk || (e.oneway && mixed[gl] === 3);
     const vote = e.length + (e.lanesTag && !e.merged && e.name && !e.oneway ? TAG_VOTE : 0);
-    const k1 = gl * 64 + lk;
-    lanesLen.set(k1, (lanesLen.get(k1) || 0) + (weak ? vote * 1e-3 : vote));
+    voteAdd(lanesLen, gl, lk, weak ? vote * 1e-3 : vote);
     // (The class of the two-way blocks of a split street, by length.)
     if (mixed[gl] === 3) { if (e.oneway) oneLen[gl] += e.length / 2; else twoLen[gl] += e.length; }
     if (!e.oneway && mixed[gl] === 3 && !mk) {
@@ -838,18 +844,47 @@ function laneVotes(edges, SK, G, PR, GL, mixed, made, lanesLen, lanesLenS, parkL
       m.set(e.cls, (m.get(e.cls) || 0) + e.length);
     }
     const g = G[ei], p = PR[ei];
-    const k2 = g * 64 + ok;
-    lanesLenS.set(k2, (lanesLenS.get(k2) || 0) + e.length);
+    voteAdd(lanesLenS, g, ok, e.length);
     if (e.lanesTag) tagLen[g] = 1;
     // (A two-way edge on one curb votes "one curb", either side: the side
     // is the street's, below.)
     let k = (e.parkL > 0 ? 2 : 0) + (e.parkR > 0 ? 1 : 0);
     if (!e.oneway && (k === 1 || k === 2)) k = 1;
     else if (p) k = swapLR(k);
-    if (!e.bridge) { const k3 = g * 4 + k; parkLen.set(k3, (parkLen.get(k3) || 0) + e.length); }
+    if (!e.bridge) voteAdd(parkLen, g, k, e.length);
     const L = longest[g];
     if (L < 0 || e.length > edges[L].length) longest[g] = e.id;
   }
+}
+// Lengths per (group, key) as one list per group, in the order the keys
+// first come (a key per vote: lanes or parking): head and tail per group,
+// key, len and next per entry (at most one entry per vote, so n entries).
+function voteTable(n) {
+  return { head: new Int32Array(n).fill(-1), tail: new Int32Array(n), key: new Int32Array(n), len: new Float64Array(n), next: new Int32Array(n), m: 0 };
+}
+function voteAdd(T, g, key, v) {
+  const K = T.key, nx = T.next;
+  for (let q = T.head[g]; q >= 0; q = nx[q]) if (K[q] === key) { T.len[q] += v; return; }
+  const q = T.m++;
+  K[q] = key;
+  T.len[q] = 0 + v;
+  nx[q] = -1;
+  if (T.head[g] < 0) T.head[g] = q; else nx[T.tail[g]] = q;
+  T.tail[g] = q;
+}
+// Each group's longest key (of lengths within 1e-9 the higher key, as they
+// come), -1 for a group with none.
+function voteBest(T, n) {
+  const out = new Int32Array(n).fill(-1), K = T.key, Ln = T.len, nx = T.next, head = T.head;
+  for (let g = 0; g < n; g++) {
+    let bv = -1, bl = 0;
+    for (let q = head[g]; q >= 0; q = nx[q]) {
+      const v = K[q], len = Ln[q];
+      if (bv < 0 || len > bl + 1e-9 || (Math.abs(len - bl) <= 1e-9 && v > bv)) { bv = v; bl = len; }
+    }
+    out[g] = bv;
+  }
+  return out;
 }
 const FIT = { lanesF: 0, lanesB: 0, center: 0, parkL: 0, parkR: 0, width: 0 };
 // (0.15 R2) Avenues of two lanes each way that park on both curbs (a

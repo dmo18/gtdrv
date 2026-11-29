@@ -904,6 +904,8 @@ function readWays(data, S, crop, landCell, coastLand, baseLand) {
     tunnel: new Map(),
     popts: { district: '', curbParking: false }, classIds: new Map(), profiles: new Map(),
     ways: [], wayS: [], wayE: [], P: new Float64Array(1 << 16), np: 0, cuts: [],
+    // Each run's box (x0, z0, x1, z1), for meetsWays.
+    box: new Float64Array(4096),
     // decodePolyline's output for one road, reused (pts[0, m)).
     pts: new Float64Array(4096),
     // At-grade freeway ramps left out by readRoad, for keepJoinedRamps.
@@ -913,7 +915,15 @@ function readWays(data, S, crop, landCell, coastLand, baseLand) {
     dropped: [],
   };
   const roads = data.roads;
-  for (let k = 0; k < roads.length; k++) readRoadInto(R, roads[k], false);
+  for (let k = 0; k < roads.length; k++) {
+    const r = roads[k];
+    // (readRoadInto's first test, here: most ways are service roads.)
+    if (!DRIVE.has(r.class) && !(r.class === 'pedestrian' && (r.mall || PED_STREETS.has(r.name)))) {
+      if (r.class === 'service') R.dropped.push(r);
+      continue;
+    }
+    readRoadInto(R, r, false);
+  }
   keepJoinedRamps(R);
   return R;
 }
@@ -1059,18 +1069,11 @@ function meetsWays(R, Q, nq, res) {
     if (!l) cells.set(key, (l = []));
     l.push(k);
   }
-  const P = R.P, n = R.ways.length;
+  const P = R.P, n = R.ways.length, B = R.box;
   for (let w = 0; w < n; w++) {
     const k0 = R.wayS[w], k1 = R.wayE[w];
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let k = k0; k + 1 < k1; k += 2) {
-      const x = P[k], z = P[k + 1];
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (z < z0) z0 = z;
-      if (z > z1) z1 = z;
-    }
-    x0 -= RAMP_JOIN; z0 -= RAMP_JOIN; x1 += RAMP_JOIN; z1 += RAMP_JOIN;
+    // (The run's box, as readRoadInto kept it.)
+    const x0 = B[4 * w] - RAMP_JOIN, z0 = B[4 * w + 1] - RAMP_JOIN, x1 = B[4 * w + 2] + RAMP_JOIN, z1 = B[4 * w + 3] + RAMP_JOIN;
     if (qx1 < x0 || qx0 > x1 || qz1 < z0 || qz0 > z1) continue;
     const i0 = Math.floor(x0 / RAMP_CELL), i1 = Math.floor(x1 / RAMP_CELL), j0 = Math.floor(z0 / RAMP_CELL), j1 = Math.floor(z1 / RAMP_CELL);
     for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
@@ -1156,7 +1159,7 @@ const bothCurbs = (S) => (S.curbParking || []).concat(CURB_BAY_STREETS, START_ST
 const CURB_BAYS = [-1053.16, 948.3, -2.462, -964.83, -118.63, 3.1043, -1174.5, 1739.29, -2.9102];
 const laneKey = (v) => (v === undefined || v === null || v === 0 ? 0 : Number.isInteger(v) && v > 0 && v < 16 ? v : -1);
 function cachedProfile(R, r, downtown, curb) {
-  const lanes = laneKey(r.lanes), lf = laneKey(r.lf), lb = laneKey(r.lb);
+  const lanes = r.lanes === undefined ? 0 : laneKey(r.lanes), lf = r.lf === undefined ? 0 : laneKey(r.lf), lb = r.lb === undefined ? 0 : laneKey(r.lb);
   let ci = R.classIds.get(r.class);
   if (ci === undefined) R.classIds.set(r.class, (ci = R.classIds.size));
   const popts = R.popts;
@@ -1180,9 +1183,12 @@ function cachedProfile(R, r, downtown, curb) {
   if (!prof) R.profiles.set(key, (prof = Object.freeze(roadProfile(r, popts))));
   return prof;
 }
+// (The eight offsets, Math.cos(k * 0.785) * 40 and Math.sin, made once.)
+const WATER_DX = Float64Array.from({ length: 8 }, (_, k) => Math.cos(k * 0.785) * 40);
+const WATER_DZ = Float64Array.from({ length: 8 }, (_, k) => Math.sin(k * 0.785) * 40);
 function nearWater(landCell, coastLand, x, z) {
   for (let k = 0; k < 8; k++) {
-    const c = landCell(x + Math.cos(k * 0.785) * 40, z + Math.sin(k * 0.785) * 40);
+    const c = landCell(x + WATER_DX[k], z + WATER_DZ[k]);
     if (c < 0 || !coastLand[c]) return true;
   }
   return false;
@@ -1285,7 +1291,7 @@ function readRoadInto(R, r, ramp) {
     // All inside: one run of every vertex.
     for (let k = 0; k < m; k++) P[run + k] = pts[k];
     R.np = run + m;
-    flushRun(R, run, info);
+    if (flushRun(R, run, info) > run) runBox(R, bx0, bz0, bx1, bz1);
     return;
   }
   let prevIn = false;
@@ -1298,13 +1304,18 @@ function readRoadInto(R, r, ramp) {
       P[R.np++] = z;
     } else if (prevIn) {
       edgePoint(R, pts[k - 2], pts[k - 1], x, z);
+      const w0 = R.ways.length;
       run = flushRun(R, run, info);
+      if (R.ways.length > w0) cutRunBox(R, R.wayS[w0]);
     }
     prevIn = inside;
   }
+  const w0 = R.ways.length;
   flushRun(R, run, info);
+  if (R.ways.length > w0) cutRunBox(R, R.wayS[w0]);
 }
 // The run from P[run] on becomes a way when it has two vertices or more.
+// (Returns the end of the points; at run when it does not.)
 function flushRun(R, run, info) {
   if (R.np - run >= 4) {
     R.ways.push(info);
@@ -1312,6 +1323,26 @@ function flushRun(R, run, info) {
     R.wayE.push(R.np);
   } else R.np = run;
   return R.np;
+}
+// The box of the run just made (the last way).
+function runBox(R, x0, z0, x1, z1) {
+  const o = 4 * (R.ways.length - 1);
+  if (o + 4 > R.box.length) R.box = GROW_F64(R.box, o + 4);
+  const B = R.box;
+  B[o] = x0; B[o + 1] = z0; B[o + 2] = x1; B[o + 3] = z1;
+}
+// A run cut by the crop: its box from its points.
+function cutRunBox(R, run) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const P = R.P;
+  for (let k = run; k + 1 < R.np; k += 2) {
+    const x = P[k], z = P[k + 1];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  runBox(R, x0, z0, x1, z1);
 }
 function edgePoint(R, ax, az, bx, bz) {
   const crop = R.crop;
@@ -1343,7 +1374,12 @@ function makeVertices(cap) {
   };
 }
 function vertexOf(V, x, z, flag) {
-  const ix = Math.round(x * 10 + 100000), iz = Math.round(z * 10 + 100000);
+  // (Math.round with no call, for 0 < v < 2^31: (v + 0.5) | 0, one less
+  // where the sum rounded up past v + 0.5 (r - v is exact there).)
+  const vx0 = x * 10 + 100000, vz0 = z * 10 + 100000;
+  let ix = (vx0 + 0.5) | 0, iz = (vz0 + 0.5) | 0;
+  if (!(vx0 > 0 && vx0 < 2147483647)) ix = Math.round(vx0); else if (ix - vx0 > 0.5) ix--;
+  if (!(vz0 > 0 && vz0 < 2147483647)) iz = Math.round(vz0); else if (iz - vz0 > 0.5) iz--;
   const mask = V.hmask, hid = V.hid, vix = V.ix, viz = V.iz;
   let h = (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) & mask;
   let id;
@@ -1565,7 +1601,7 @@ function splitCrossings(V, seg, gx0, gz0, gw, gh, head, next, cseg, SP) {
           const cx = vx[cc], cz = vz[cc];
           const ex = vx[d] - cx, ez = vz[d] - cz;
           const den = dx * ez - dz * ex;
-          if (Math.abs(den) < 1e-9) continue;
+          if (den < 1e-9 && den > -1e-9) continue;
           const wx = cx - ax, wz = cz - az;
           const p = (wx * ez - wz * ex) / den, qq = (wx * dz - wz * dx) / den;
           const Lb = len[u];
@@ -1800,8 +1836,6 @@ function walkChains(G, ways, rx, rz) {
     chain: new Int32Array(G.nv + 2), chainE: new Int32Array(G.nv + 2), keep: new Uint8Array(G.nv + 2), stack: new Int32Array(2 * G.nv + 8),
     // Edges by their smaller node: head per node, next and other end per edge.
     ekHead: new Int32Array(G.nv).fill(-1), ekNext: [], ekOther: [],
-    // Union-find over the nodes, joined along every edge (keepMainNetwork).
-    uf: new Int32Array(G.nv + 1),
     // isBreak of each rep (walkChains).
     brk: new Uint8Array(G.nv),
   };
@@ -1816,7 +1850,7 @@ function walkChains(G, ways, rx, rz) {
     if (k < nr && !brk[r]) continue;
     for (let e = G.head[r]; e >= 0; e = G.next[e]) if (!G.seen[e]) walkFrom(W, r, e);
   }
-  return { nodes: W.nodes, edges: W.edges, uf: W.uf };
+  return { nodes: W.nodes, edges: W.edges };
 }
 function walkFrom(W, start, e0) {
   const G = W.G, chain = W.chain, chainE = W.chainE;
@@ -1906,7 +1940,6 @@ function nodeFor(W, r) {
   if (n < 0) {
     n = W.nodes.length;
     W.nodeOfRep[r] = n;
-    W.uf[n] = n;
     // (stop, blade, signalSrc: set by keepNodes on every kept node, in
     // the literal so the node is made with room for them. hx, hz made
     // fractional, then 2: their fields hold any number from the start,
@@ -1962,8 +1995,6 @@ function addEdge(W, na, nb, wi, both) {
   edges.push(ed);
   A.edges.push(edges.length - 1);
   Bn.edges.push(edges.length - 1);
-  const ra = findRoot(W.uf, na), rb = findRoot(W.uf, nb);
-  if (ra !== rb) W.uf[ra] = rb;
   if (both && w.oneway) {
     const e = edges[edges.length - 1];
     e.oneway = false;
@@ -2013,11 +2044,15 @@ function edgeGrid(nodes, edges) {
 }
 function xgridOf(nodes, edges) {
   const n = edges.length, box = new Int32Array(4 * n);
+  // (Each node's cell once: the floor of the lower of two coordinates is
+  // the lower of their floors. The same cells.)
+  const NN = nodes.length, ci = new Int32Array(NN), cj = new Int32Array(NN);
+  for (let k = 0; k < NN; k++) { const nd = nodes[k]; ci[k] = Math.floor(nd.x / XG); cj[k] = Math.floor(nd.z / XG); }
   let i0 = 0x7fffffff, j0 = 0x7fffffff, i1 = -0x7fffffff, j1 = -0x7fffffff;
   for (let k = 0; k < n; k++) {
-    const a = nodes[edges[k].a], b = nodes[edges[k].b];
-    const ia = Math.floor(Math.min(a.x, b.x) / XG), ib = Math.floor(Math.max(a.x, b.x) / XG);
-    const ja = Math.floor(Math.min(a.z, b.z) / XG), jb = Math.floor(Math.max(a.z, b.z) / XG);
+    const e = edges[k], a = e.a, b = e.b;
+    const pa = ci[a], pb = ci[b], qa = cj[a], qb = cj[b];
+    const ia = pa < pb ? pa : pb, ib = pa < pb ? pb : pa, ja = qa < qb ? qa : qb, jb = qa < qb ? qb : qa;
     box[4 * k] = ia; box[4 * k + 1] = ib; box[4 * k + 2] = ja; box[4 * k + 3] = jb;
     if (ia < i0) i0 = ia;
     if (ib > i1) i1 = ib;
@@ -2462,8 +2497,9 @@ function keepMainNetwork(nodes, edges, J) {
   // Junctions (degree 1 or 3+) per component, for the connectivity check;
   // the first node of each component (where a lost one is).
   const jc = new Int32Array(c), first = new Array(c).fill(null), remap = new Int32Array(N).fill(-1);
-  const juncGrid = new Map(), juncs = [];
-  const kn = keepNodes(nodes, edges, comp, best, jc, first, remap, juncGrid, juncs);
+  const juncs = [];
+  const kn = keepNodes(nodes, edges, comp, best, jc, first, remap, juncs);
+  const juncGrid = juncCells(juncs);
   let jAll = 0;
   for (let k = 0; k < c; k++) jAll += jc[k];
   const stats = { components: c, junctions: jAll, mainJunctions: jc[best], nodesBefore: N, nodesKept: kn, lost: [] };
@@ -2491,8 +2527,8 @@ function componentsOf(N, uf, comp, cc) {
   cc[1] = best;
 }
 // The kept nodes renumbered in place, with their boxes; returns their count.
-function keepNodes(nodes, edges, comp, best, jc, first, remap, juncGrid, juncs) {
-  const N = nodes.length, JG = JUNC_GRID;
+function keepNodes(nodes, edges, comp, best, jc, first, remap, juncs) {
+  const N = nodes.length;
   let kn = 0;
   for (let k = 0; k < N; k++) {
     const n = nodes[k], ck = comp[k];
@@ -2515,13 +2551,10 @@ function keepNodes(nodes, edges, comp, best, jc, first, remap, juncGrid, juncs) 
       if (e.length < minLen) minLen = e.length;
     }
     const want = deg === 2 ? 2 : half;
-    n.hx = n.hz = Math.max(1, Math.min(want, minLen * 0.4));
+    const m4 = minLen * 0.4, hb = want < m4 ? want : m4;
+    n.hx = n.hz = hb > 1 ? hb : 1;
     if (deg === 2) n.bend = true;
     if (deg < 3) continue;
-    const key = Math.floor(n.x / JG) * 100000 + Math.floor(n.z / JG);
-    let g = juncGrid.get(key);
-    if (!g) juncGrid.set(key, (g = []));
-    g.push(n);
     juncs.push(n);
   }
   nodes.length = kn;
@@ -2581,16 +2614,41 @@ function signalsAndStops(edges, data, juncGrid, juncs) {
     if (!hasData || !dataNear(near, sig, stp, n.x, n.z)) { n.signal = true; n.signalSrc = 'gen'; }
   }
 }
+// The junctions (juncs, node order) by JUNC_GRID m cell as CSR arrays,
+// each cell's in node order (0.15 build time; was a map of cell keys to
+// lists, the same lists).
+function juncCells(juncs) {
+  const n = juncs.length, ci = new Int32Array(n), cj = new Int32Array(n);
+  let i0 = 0, j0 = 0, i1 = -1, j1 = -1;
+  for (let k = 0; k < n; k++) {
+    const i = Math.floor(juncs[k].x / JUNC_GRID), j = Math.floor(juncs[k].z / JUNC_GRID);
+    ci[k] = i;
+    cj[k] = j;
+    if (!k || i < i0) i0 = i;
+    if (!k || i > i1) i1 = i;
+    if (!k || j < j0) j0 = j;
+    if (!k || j > j1) j1 = j;
+  }
+  const w = i1 - i0 + 1, h = j1 - j0 + 1, start = new Int32Array(w * h + 1);
+  for (let k = 0; k < n; k++) start[(cj[k] - j0) * w + (ci[k] - i0) + 1]++;
+  for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
+  const fill = start.slice(0, w * h), items = new Array(n);
+  for (let k = 0; k < n; k++) items[fill[(cj[k] - j0) * w + (ci[k] - i0)]++] = juncs[k];
+  return { i0, j0, w, h, start, items };
+}
 function nearestJunction(juncGrid, x, z) {
-  const JG = JUNC_GRID;
+  const JG = JUNC_GRID, J = juncGrid, start = J.start, items = J.items;
   let best = null, bd = SIGNAL_SNAP * SIGNAL_SNAP;
   const ci = Math.floor(x / JG), cj = Math.floor(z / JG);
   for (let dj = -1; dj <= 1; dj++) {
+    const j = cj + dj - J.j0;
+    if (j < 0 || j >= J.h) continue;
     for (let di = -1; di <= 1; di++) {
-      const l = juncGrid.get((ci + di) * 100000 + cj + dj);
-      if (!l) continue;
-      for (let q = 0; q < l.length; q++) {
-        const n = l[q];
+      const i = ci + di - J.i0;
+      if (i < 0 || i >= J.w) continue;
+      const c = j * J.w + i;
+      for (let q = start[c], qe = start[c + 1]; q < qe; q++) {
+        const n = items[q];
         const d = (n.x - x) ** 2 + (n.z - z) ** 2;
         if (d < bd) { bd = d; best = n; }
       }
@@ -2652,7 +2710,10 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S) });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
-  const joined = pm.collapsed ? { uf: new Int32Array(g.nodes.length + 1), nodes: 0, edges: 0 } : { uf: g.uf, nodes: g.nodes.length, edges: g.edges.length };
+  // (0.15 build time: keepMainNetwork joins every edge itself; was a
+  // union-find kept up by addEdge, used only when no pair collapsed. Its
+  // groups do not depend on the order of the joins.)
+  const joined = { uf: new Int32Array(g.nodes.length + 1), nodes: 0, edges: 0 };
   return { nodes: g.nodes, edges: g.edges, joined, cuts: R.cuts, pairMerge: pm, dropped: R.dropped };
 }
 

@@ -86,20 +86,22 @@ function footOn(nodes, H, S, x, z) {
 }
 
 // The first NE edges by GRID_M m cell of their node boxes (box: i0, j0,
-// i1, j1 per edge), and as CSR arrays over the 2^GRID_SH times larger cells
-// their boxes cover: { box, i0, j0, w, h, start, items } (the coarse grid).
-// (A query for the GRID_M m cells i0..i1, j0..j1 reads the coarse cells
-// over them and keeps the edges whose box meets that range: the edges of
-// the fine cells, as a CSR grid of GRID_M m cells holds them; the coarse
-// grid has 4^GRID_SH times fewer cells to make.)
-const GRID_SH = 2;
+// i1, j1 per edge), and as CSR arrays over the cells their boxes cover,
+// cell c listing items[start[c]] to items[start[c + 1] - 1] in edge order:
+// { box, i0, j0, w, h, start, items }. (0.15 build time: GRID_M m cells; the
+// 0.15 integration 2 grid had 4 times larger ones, read with a box test,
+// so a query read hundreds of edges. The same edges answer.)
 function edgeCells(nodes, edges, NE) {
   const box = new Int32Array(4 * NE);
+  // (Each node's cell once: the floor of the lower of two coordinates is
+  // the lower of their floors.)
+  const NN = nodes.length, ci = new Int32Array(NN), cj = new Int32Array(NN);
+  for (let k = 0; k < NN; k++) { const n = nodes[k]; ci[k] = Math.floor(n.x / GRID_M); cj[k] = Math.floor(n.z / GRID_M); }
   let i0 = 0x7fffffff, j0 = 0x7fffffff, i1 = -0x7fffffff, j1 = -0x7fffffff;
   for (let k = 0; k < NE; k++) {
-    const e = edges[k], a = nodes[e.a], b = nodes[e.b];
-    const ia = Math.floor(Math.min(a.x, b.x) / GRID_M), ib = Math.floor(Math.max(a.x, b.x) / GRID_M);
-    const ja = Math.floor(Math.min(a.z, b.z) / GRID_M), jb = Math.floor(Math.max(a.z, b.z) / GRID_M);
+    const e = edges[k], a = e.a, b = e.b;
+    const pa = ci[a], pb = ci[b], qa = cj[a], qb = cj[b];
+    const ia = pa < pb ? pa : pb, ib = pa < pb ? pb : pa, ja = qa < qb ? qa : qb, jb = qa < qb ? qb : qa;
     box[4 * k] = ia; box[4 * k + 1] = ja; box[4 * k + 2] = ib; box[4 * k + 3] = jb;
     if (ia < i0) i0 = ia;
     if (ja < j0) j0 = ja;
@@ -107,37 +109,45 @@ function edgeCells(nodes, edges, NE) {
     if (jb > j1) j1 = jb;
   }
   if (!NE) { i0 = j0 = 0; i1 = j1 = 0; }
-  // (Coarse cells: the fine index >> GRID_SH, a floor for negatives too.)
-  i0 >>= GRID_SH; j0 >>= GRID_SH; i1 >>= GRID_SH; j1 >>= GRID_SH;
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
   const start = new Int32Array(w * h + 1);
-  coarseCount(box, NE, i0, j0, w, start);
+  cellCount(box, NE, i0, j0, w, start);
   for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
   const items = new Int32Array(start[w * h]);
-  coarseFill(box, NE, i0, j0, w, start.slice(0, w * h), items);
+  cellFill(box, NE, i0, j0, w, start.slice(0, w * h), items);
   // (seen, mark, near, n: nearCells's scratch.)
   return { box, i0, j0, w, h, start, items, seen: new Int32Array(NE), mark: 0, near: new Int32Array(NE), n: 0 };
+}
+function cellCount(box, NE, i0, j0, w, start) {
+  for (let k = 0; k < NE; k++) {
+    const ia = box[4 * k], ib = box[4 * k + 2], ja = box[4 * k + 1], jb = box[4 * k + 3];
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) start[(j - j0) * w + (i - i0) + 1]++;
+  }
+}
+function cellFill(box, NE, i0, j0, w, fill, items) {
+  for (let k = 0; k < NE; k++) {
+    const ia = box[4 * k], ib = box[4 * k + 2], ja = box[4 * k + 1], jb = box[4 * k + 3];
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) items[fill[(j - j0) * w + (i - i0)]++] = k;
+  }
 }
 // The edge ids in the GRID_M m cells within r m of (x, z), each once, into
 // Q.near[0, Q.n) (in no set order: the answers read from it do not depend
 // on it). Q: edgeCells's grid.
 function nearCells(Q, x, z, r) {
-  const seen = Q.seen, cb = Q.box, start = Q.start, items = Q.items, near = Q.near;
+  const seen = Q.seen, start = Q.start, items = Q.items, near = Q.near;
   const gi0 = Q.i0, gj0 = Q.j0, gw = Q.w, gh = Q.h;
   const mark = ++Q.mark;
   let n = 0;
-  const ja = Math.floor((z - r) / GRID_M), jb = Math.floor((z + r) / GRID_M);
-  const ia = Math.floor((x - r) / GRID_M), ib = Math.floor((x + r) / GRID_M);
-  const ca = Math.max(ia >> GRID_SH, gi0), cB = Math.min(ib >> GRID_SH, gi0 + gw - 1);
-  const da = Math.max(ja >> GRID_SH, gj0), dB = Math.min(jb >> GRID_SH, gj0 + gh - 1);
-  for (let j = da; j <= dB; j++) {
-    for (let i = ca; i <= cB; i++) {
+  const ia = Math.max(Math.floor((x - r) / GRID_M), gi0), ib = Math.min(Math.floor((x + r) / GRID_M), gi0 + gw - 1);
+  const ja = Math.max(Math.floor((z - r) / GRID_M), gj0), jb = Math.min(Math.floor((z + r) / GRID_M), gj0 + gh - 1);
+  for (let j = ja; j <= jb; j++) {
+    for (let i = ia; i <= ib; i++) {
       const c = (j - gj0) * gw + (i - gi0);
       for (let q = start[c], qe = start[c + 1]; q < qe; q++) {
         const id = items[q];
         if (seen[id] === mark) continue;
         seen[id] = mark;
-        if (cb[4 * id] <= ib && cb[4 * id + 2] >= ia && cb[4 * id + 1] <= jb && cb[4 * id + 3] >= ja) near[n++] = id;
+        near[n++] = id;
       }
     }
   }
@@ -192,59 +202,65 @@ function runGaps(nodes, edges, EH, P, S, inRun, out) {
   out[0] = near; out[1] = all; out[2] = maxGap; out[3] = wideLen;
 }
 const GAPS = new Float64Array(4);
-// The candidates of each name by GRID_M m cell: a map from (list index,
-// cell) to the edge ids there, in list order. fi0, fj0, fw, fh: the fine
-// cells (a range holding every box).
-function nameGrid(lists, box, fi0, fj0, fw, fh) {
-  const M = new Map();
-  for (let li = 0; li < lists.length; li++) {
-    const list = lists[li];
-    if (list.length < 2) continue;
-    for (let t = 0; t < list.length; t++) {
-      const k = list[t];
-      for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) {
-        for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) {
-          const key = (li * fh + (j - fj0)) * fw + (i - fi0);
-          const l = M.get(key);
-          if (l) l.push(k); else M.set(key, [k]);
+// Each candidate's partner (pairDivided's rule): the nearest candidate of
+// its name running the other way whose line passes within PAIR_MAX m on
+// its left, measured from its middle, among the candidates of the name in
+// the GRID_M m cells within PAIR_MAX m (lowest id of equals), into partner,
+// and the curb gap there into gapK. (0.15 build time: the candidates read
+// once, in edge order, into typed arrays, and found through G, the edge
+// grid of edgeCells; was a second grid, a map of (name, cell) to lists.
+// The same candidates, the same answer.)
+function findPartners(nodes, edges, lists, nameOf, G, partner, gapK) {
+  const NE = nameOf.length;
+  const fi0 = G.i0, fj0 = G.j0, fw = G.w, fh = G.h, start = G.start, items = G.items;
+  // (Names of two candidates or more.)
+  const two = new Uint8Array(lists.length);
+  for (let li = 0; li < lists.length; li++) two[li] = lists[li].length >= 2 ? 1 : 0;
+  // Per candidate: its middle, direction, length, node a, width and left
+  // parking lane.
+  const mx = new Float64Array(NE), mz = new Float64Array(NE), ux = new Float64Array(NE), uz = new Float64Array(NE);
+  const ax = new Float64Array(NE), az = new Float64Array(NE), len = new Float64Array(NE), wd = new Float64Array(NE), pl = new Float64Array(NE);
+  // (The candidates' names, -1 for the other edges and for names of one.)
+  const nm = new Int32Array(NE).fill(-1);
+  for (let k = 0; k < NE; k++) {
+    const li = nameOf[k];
+    if (li < 0 || !two[li]) continue;
+    nm[k] = li;
+    const e = edges[k], a = nodes[e.a], b = nodes[e.b];
+    mx[k] = (a.x + b.x) / 2; mz[k] = (a.z + b.z) / 2;
+    ux[k] = e.ux; uz[k] = e.uz; ax[k] = a.x; az[k] = a.z; len[k] = e.length; wd[k] = e.width; pl[k] = e.parkL;
+  }
+  const seen = new Int32Array(NE).fill(-1);
+  for (let self = 0; self < NE; self++) {
+    const li = nm[self];
+    if (li < 0) continue;
+    const x = mx[self], z = mz[self], eux = ux[self], euz = uz[self];
+    let best = -1, bd = Infinity;
+    const ja = Math.max(Math.floor((z - PAIR_MAX) / GRID_M), fj0), jb = Math.min(Math.floor((z + PAIR_MAX) / GRID_M), fj0 + fh - 1);
+    const ia = Math.max(Math.floor((x - PAIR_MAX) / GRID_M), fi0), ib = Math.min(Math.floor((x + PAIR_MAX) / GRID_M), fi0 + fw - 1);
+    seen[self] = self;
+    for (let j = ja; j <= jb; j++) {
+      for (let i = ia; i <= ib; i++) {
+        const c = (j - fj0) * fw + (i - fi0);
+        for (let q = start[c], qe = start[c + 1]; q < qe; q++) {
+          const o = items[q];
+          if (nm[o] !== li || seen[o] === self) continue;
+          seen[o] = self;
+          const oux = ux[o], ouz = uz[o];
+          if (eux * oux + euz * ouz > PAIR_DOT) continue;
+          const oax = ax[o], oaz = az[o];
+          const tt = (x - oax) * oux + (z - oaz) * ouz;
+          if (tt < -2 || tt > len[o] + 2) continue;
+          const lat = (oax + oux * tt - x) * -euz + (oaz + ouz * tt - z) * eux;
+          if (lat >= 0 || -lat > PAIR_MAX) continue;
+          if (-lat < bd || (-lat === bd && o < best)) { bd = -lat; best = o; }
         }
       }
     }
-  }
-  return M;
-}
-// The candidates of name li but self in the GRID_M m cells within PAIR_MAX
-// m of (x, z), each once (seen: marked with self), into out.
-function nearNamed(M, li, self, x, z, seen, fi0, fj0, fw, fh, out) {
-  out.length = 0;
-  const ja = Math.max(Math.floor((z - PAIR_MAX) / GRID_M), fj0), jb = Math.min(Math.floor((z + PAIR_MAX) / GRID_M), fj0 + fh - 1);
-  const ia = Math.max(Math.floor((x - PAIR_MAX) / GRID_M), fi0), ib = Math.min(Math.floor((x + PAIR_MAX) / GRID_M), fi0 + fw - 1);
-  seen[self] = self;
-  for (let j = ja; j <= jb; j++) {
-    for (let i = ia; i <= ib; i++) {
-      const l = M.get((li * fh + (j - fj0)) * fw + (i - fi0));
-      if (!l) continue;
-      for (let q = 0; q < l.length; q++) {
-        const k = l[q];
-        if (seen[k] !== self) { seen[k] = self; out.push(k); }
-      }
-    }
-  }
-  return out;
-}
-function coarseCount(box, NE, i0, j0, w, start) {
-  for (let k = 0; k < NE; k++) {
-    const ia = box[4 * k] >> GRID_SH, ib = box[4 * k + 2] >> GRID_SH, ja = box[4 * k + 1] >> GRID_SH, jb = box[4 * k + 3] >> GRID_SH;
-    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) start[(j - j0) * w + (i - i0) + 1]++;
+    partner[self] = best;
+    if (best >= 0) gapK[self] = bd - (wd[self] - pl[self] + wd[best] - pl[best]) / 2;
   }
 }
-function coarseFill(box, NE, i0, j0, w, fill, items) {
-  for (let k = 0; k < NE; k++) {
-    const ia = box[4 * k] >> GRID_SH, ib = box[4 * k + 2] >> GRID_SH, ja = box[4 * k + 1] >> GRID_SH, jb = box[4 * k + 3] >> GRID_SH;
-    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) items[fill[(j - j0) * w + (i - i0)]++] = k;
-  }
-}
-
 // nodes, edges: the road graph as walkChains made it (miami.js), before
 // harmonizeStreets. opts.curb: street names that park on both curbs
 // (miami.js bothCurbs); opts.log: (optional, 0.15 R2) an array that gets
@@ -272,7 +288,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
   const lists = [], nameOf = new Int32Array(NE).fill(-1);
   for (let k = 0; k < NE; k++) {
     const e = edges[k];
-    if (!cand(e)) continue;
+    // (cand(e), inline.)
+    if (!(e.oneway && e.name && !e.causeway && !e.ped && e.lanesF !== undefined)) continue;
     let l = byName.get(e.name);
     if (!l) { byName.set(e.name, (l = [])); l.id = lists.length; lists.push(l); }
     nameOf[k] = l.id;
@@ -284,39 +301,14 @@ export function collapsePairs(nodes, edges, opts = {}) {
   // to items[start[c + 1] - 1] in edge order; was a Map of arrays. The
   // same ids in the same order.)
   const G = edgeCells(nodes, edges, NE);
-  const gi0 = G.i0, gj0 = G.j0, gw = G.w, gh = G.h, cb = G.box;
-  const NEAR = [];
   const partner = new Int32Array(NE).fill(-1);
   // The curb gap at each paired edge's middle (as collapseRun measures it).
   const gapK = new Float64Array(NE);
   // (The candidates of the name within PAIR_MAX m as nearIds finds them:
-  // the edges of the name in the GRID_M m cells within PAIR_MAX m, from a
-  // map of (name, cell) to the candidates there, each once. The best is the
-  // nearest, the lowest id of equals: the same in any order.)
-  const NG = nameGrid(lists, cb, gi0 << GRID_SH, gj0 << GRID_SH, gw << GRID_SH, gh << GRID_SH);
-  const seenP = new Int32Array(NE).fill(-1);
-  for (let li = 0; li < lists.length; li++) {
-    const list = lists[li];
-    if (list.length < 2) continue;
-    for (let i = 0; i < list.length; i++) {
-      const e = edges[list[i]], a = nodes[e.a], b = nodes[e.b];
-      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      let best = -1, bd = Infinity;
-      nearNamed(NG, li, list[i], mx, mz, seenP, gi0 << GRID_SH, gj0 << GRID_SH, gw << GRID_SH, gh << GRID_SH, NEAR);
-      for (let j = 0; j < NEAR.length; j++) {
-        const o = edges[NEAR[j]];
-        if (e.ux * o.ux + e.uz * o.uz > PAIR_DOT) continue;
-        const oa = nodes[o.a];
-        const t = (mx - oa.x) * o.ux + (mz - oa.z) * o.uz;
-        if (t < -2 || t > o.length + 2) continue;
-        const lat = (oa.x + o.ux * t - mx) * -e.uz + (oa.z + o.uz * t - mz) * e.ux;
-        if (lat >= 0 || -lat > PAIR_MAX) continue;
-        if (-lat < bd || (-lat === bd && o.id < best)) { bd = -lat; best = o.id; }
-      }
-      partner[list[i]] = best;
-      if (best >= 0) gapK[list[i]] = bd - (e.width - e.parkL + edges[best].width - edges[best].parkL) / 2;
-    }
-  }
+  // the edges of the name in the GRID_M m cells within PAIR_MAX m, each
+  // once. The best is the nearest, the lowest id of equals: the same in
+  // any order.)
+  findPartners(nodes, edges, lists, nameOf, G, partner, gapK);
   // ---- Chain continuity: the straightest one-way of the name leaving
   // where an edge arrives (mutual).
   const nextOf = new Int32Array(NE).fill(-1), prevOf = new Int32Array(NE).fill(-1);
@@ -405,17 +397,23 @@ export function collapsePairs(nodes, edges, opts = {}) {
   // name, one out and one back, whose far ends lie close (a triangle island
   // where it meets a cross street).
   const legMate = new Int32Array(NE).fill(-1);
-  const freeLeg = (e) => cand(e) && !inRun[e.id] && partner[e.id] < 0 && e.length < LEG_MAX;
+  // (A free leg: a candidate (nameOf, as cand: no edge has changed yet) in
+  // no run, with no partner, under LEG_MAX m; the index tests first.)
+  const freeAt = (k) => nameOf[k] >= 0 && !inRun[k] && partner[k] < 0;
   for (let ni = 0; ni < nodes.length; ni++) {
     const n = nodes[ni];
     const l = n.edges;
     for (let q = 0; q < l.length; q++) {
-      const e = edges[l[q]];
-      if (!freeLeg(e) || e.a !== n.id || nextOf[e.id] >= 0 || legMate[e.id] >= 0 || !sameTwoWay(n.id, e.name)) continue;
+      const k = l[q];
+      if (!freeAt(k) || nextOf[k] >= 0 || legMate[k] >= 0) continue;
+      const e = edges[k];
+      if (!(e.length < LEG_MAX) || e.a !== n.id || !sameTwoWay(n.id, e.name)) continue;
       let best = -1, bc = LEG_DOT;
       for (let r = 0; r < l.length; r++) {
-        const f = edges[l[r]];
-        if (f === e || !freeLeg(f) || f.b !== n.id || f.name !== e.name || prevOf[f.id] >= 0 || legMate[f.id] >= 0) continue;
+        const fk = l[r];
+        if (fk === k || !freeAt(fk) || prevOf[fk] >= 0 || legMate[fk] >= 0) continue;
+        const f = edges[fk];
+        if (f === e || !(f.length < LEG_MAX) || f.b !== n.id || f.name !== e.name) continue;
         const P = nodes[e.b], Q = nodes[f.a];
         if (P === Q || Math.hypot(P.x - Q.x, P.z - Q.z) > LEG_SPREAD) continue;
         const c = -(e.ux * f.ux + e.uz * f.uz);
