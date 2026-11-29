@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { createMiamiCity } from '../src/world/miami.js';
 import { REGION_IDS } from '../src/world/regions.js';
-import { ringArea, curbsAt, junctionsAt, inJunctionArea } from '../src/world/junctions.js';
+import { ringArea, curbsAt, junctionsAt, inJunctionArea, inIsland, edgePaint } from '../src/world/junctions.js';
 const junctionsNear = (geo, x, z) => { const L = junctionsAt(geo, x, z); if (L) for (const J of L) if (inJunctionArea(J, x, z)) return true; return false; };
 import { paintLines, divideOf } from '../src/world/roadprofile.js';
 import { groundOf } from '../src/world/ground.js';
@@ -341,7 +341,141 @@ export function auditRoads(c) {
     if (!(runMed.get(r) > 0)) flatRuns++;
   }
   out.pairs = { runs: rl.length, p50: Math.round(pct(rl, 0.5)), under60: rl.filter((v) => v < 60).length, bubbles, bubblesUnder60: bubbles60, noMedianRuns: flatRuns };
+  out.stray = strayPieces(c, G);
+  out.marks = markEnds(c, G);
   return out;
+}
+
+// ---- (R5) Stray pieces: pockets of raised ground (sidewalk, lawn or
+// median, as the physics ground has them and the meshes draw them) under
+// 60 m2, closed in by road on every side and touching a junction's
+// asphalt, not one of the junction's own islands: a pale wedge left in
+// the middle of a crossing (Downtown, SE 2nd Avenue at SE 2nd Street).
+// 1 m lattice over each junction's box plus 12 m.
+function strayPieces(c, G) {
+  const geo = c.roadGeo;
+  const res = { junctions: 0, pieces: 0, m2: 0, list: [] };
+  const seen = new Set();
+  for (const J of geo.junctions) {
+    const x0 = Math.floor(J.x0) - 12, z0 = Math.floor(J.z0) - 12;
+    const nx = Math.ceil(J.x1) + 12 - x0, nz = Math.ceil(J.z1) + 12 - z0;
+    const kind = new Int8Array(nx * nz), inJ = new Uint8Array(nx * nz);
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const x = x0 + i + 0.5, z = z0 + j + 0.5, k = j * nx + i;
+        const s = G.baseAt(x, z);
+        kind[k] = s === 1 || (J.islands && inIsland(J, x, z)) ? 1 : s === 2 || s === 3 || s === 0 ? 2 : 0;
+        if (s === 1 && inJunctionArea(J, x, z)) inJ[k] = 1;
+      }
+    }
+    const lab = new Int32Array(nx * nz).fill(-1);
+    const stack = [], cells = [];
+    let hit = false;
+    for (let k0 = 0; k0 < nx * nz; k0++) {
+      if (kind[k0] !== 2 || lab[k0] >= 0) continue;
+      lab[k0] = k0;
+      stack.length = 0;
+      stack.push(k0);
+      let edge = false, touch = false;
+      cells.length = 0;
+      while (stack.length) {
+        const k = stack.pop(), i = k % nx, j = (k - i) / nx;
+        cells.push(k);
+        if (i === 0 || j === 0 || i === nx - 1 || j === nz - 1) edge = true;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di, b = j + dj;
+          if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+          const m = b * nx + a;
+          if (inJ[m]) touch = true;
+          if (kind[m] === 2 && lab[m] < 0) { lab[m] = k0; stack.push(m); }
+        }
+      }
+      if (edge || !touch || cells.length > 90) continue;
+      // (baseAt finds the pocket; the cells the net paves, surfaceAt,
+      // do not count.)
+      let n = 0, sx = 0, sz = 0;
+      for (const k of cells) {
+        const i = k % nx, j = (k - i) / nx;
+        if (G.surfaceAt(x0 + i + 0.5, z0 + j + 0.5) !== 1) { n++; sx += i; sz += j; }
+      }
+      if (edge || !touch || n > 60 || n < 2) continue;
+      const px = Math.round(x0 + sx / n), pz = Math.round(z0 + sz / n), key = px * 100000 + pz;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      hit = true;
+      res.pieces++;
+      res.m2 += n;
+      if (res.list.length < 60) res.list.push({ x: px, z: pz, m2: n });
+    }
+    if (hit) res.junctions++;
+  }
+  return res;
+}
+
+// ---- (R5) Markings off the asphalt: every painted line of every strip
+// (lane lines, edge lines, stop bars, crosswalks: world/junctions.js
+// edgePaint), sampled every 0.5 m on its middle. off: lines with a sample
+// on raised ground (sidewalk, lawn, median: paint across a curb). air:
+// lane and edge lines (along the strip) that end on or within 3 m of a
+// junction's asphalt that is not the junction at that end of their own
+// strip (a line clipped by a crossing it does not belong to, ending in the
+// middle of the box). bend: solid lines (over 3 m: not a dash) that stop
+// over 1 m short of a bend node (no junction there) because the next
+// strip has no line there to go on with (a line ending in mid asphalt:
+// lanes dropping at a bend also count).
+function markEnds(c, G) {
+  const geo = c.roadGeo, N = c.nodes;
+  const res = { lines: 0, off: 0, offM: 0, air: 0, bend: 0, offList: [], airList: [], bendList: [] };
+  const P = [];
+  const foreign = (e, x, z, d) => {
+    const own = geo.jEnd[2 * e.id + (d > e.length / 2 ? 1 : 0)];
+    for (const J of junctionsAt(geo, x, z)) if (J.id !== own && inJunctionArea(J, x, z)) return true;
+    return false;
+  };
+  for (const e of c.edges) {
+    if (skip(e) || geo.inner[e.id]) continue;
+    edgePaint(c, e, P);
+    const a = N[e.a];
+    for (let k = 0; k + 5 < P.length; k += 6) {
+      const d0 = P[k], o0 = P[k + 1], d1 = P[k + 2], o1 = P[k + 3];
+      const L = Math.hypot(d1 - d0, o1 - o0);
+      if (L < 0.3) continue;
+      res.lines++;
+      const n = Math.max(1, Math.ceil(L / 0.5));
+      let bad = 0;
+      for (let m = 0; m <= n; m++) {
+        const d = d0 + ((d1 - d0) * m) / n, o = o0 + ((o1 - o0) * m) / n;
+        const x = a.x + e.ux * d - e.uz * o, z = a.z + e.uz * d + e.ux * o;
+        if (G.baseAt(x, z) !== 1 && G.surfaceAt(x, z) !== 1) bad++;
+      }
+      if (bad) {
+        res.off++;
+        res.offM += (bad * L) / (n + 1);
+        if (res.offList.length < 1000) res.offList.push({ x: Math.round(a.x + e.ux * d0 - e.uz * o0), z: Math.round(a.z + e.uz * d0 + e.ux * o0), name: e.name });
+      }
+      if (Math.abs(d1 - d0) < Math.abs(o1 - o0)) continue;
+      const s = Math.sign(d1 - d0);
+      for (const [d, o] of [[d0, o0], [d1, o1]]) {
+        let hit = false;
+        const dir = d === d0 ? -s : s;
+        for (let t = 0; t <= 3 && !hit; t += 0.5) {
+          const dd = d + dir * t, x = a.x + e.ux * dd - e.uz * o, z = a.z + e.uz * dd + e.ux * o;
+          if (foreign(e, x, z, d)) hit = true;
+        }
+        const q = 2 * e.id + (d > e.length / 2 ? 1 : 0), nd = q & 1 ? e.length : 0;
+        if (!hit && L > 3.05 && geo.jEnd[q] < 0 && geo.nbr[q] >= 0 && Math.abs(d - nd) > 1) {
+          res.bend++;
+          if (res.bendList.length < 1000) res.bendList.push({ x: Math.round(a.x + e.ux * d - e.uz * o), z: Math.round(a.z + e.uz * d + e.ux * o), name: e.name });
+        }
+        if (hit) {
+          res.air++;
+          if (res.airList.length < 1000) res.airList.push({ x: Math.round(a.x + e.ux * d - e.uz * o), z: Math.round(a.z + e.uz * d + e.ux * o), name: e.name });
+        }
+      }
+    }
+  }
+  res.offM = Math.round(res.offM);
+  return res;
 }
 
 // ---- Pixel audit of an aerial PNG.
@@ -424,6 +558,8 @@ if (import.meta.url === 'file://' + process.argv[1] || process.argv[1].endsWith(
       console.log('blocks', JSON.stringify(r.blocks));
       console.log('slivers', JSON.stringify({ ...r.slivers, list: undefined }), 'overlap', JSON.stringify({ ...r.overlap, list: undefined }));
       console.log('pairs', JSON.stringify(r.pairs));
+      console.log('stray', JSON.stringify({ ...r.stray, list: r.stray.list.slice(0, 6) }));
+      console.log('marks', JSON.stringify({ ...r.marks, offList: r.marks.offList.slice(0, 4), airList: r.marks.airList.slice(0, 6), bendList: r.marks.bendList.slice(0, 6) }));
       console.log('widths', JSON.stringify(r.widths));
       void worst; void jw; void goreList;
     }

@@ -130,6 +130,68 @@ function mergeClusters(nodes, edges, uf, hasArms, want) {
   }
   return merged;
 }
+// (R5, docs/STATUS.md "R5 Downtown junction") A slip chain cutting a
+// junction's corner: a bend (a node of two live edges, in no junction)
+// whose strip runs beside two arms of one junction at once, in the sector
+// between them, its curbs within a sidewalk of both arms' curbs. OSM draws
+// a turning roadway that leaves one street before the crossing and joins
+// the other after it (SE 2nd Street into SE 2nd Avenue, Downtown); drawn
+// as its own road it laid lane lines at odd angles across the corner and
+// left the corner's sidewalk as a wedge of raised ground between it and
+// the junction's asphalt. The bend joins the junction: its two edges
+// become arms (the bend rule of mergeClusters then takes their short far
+// ends in too, their own strips running beside the arms as one street),
+// the corner is paved and its paint is the junction's.
+const CUT_NEAR = [];
+const CUT_SLACK = 3;
+const TOUCH_GAP = 1;
+const CUT_RAMP = /_link$|^motorway|^trunk/;
+function cornerCuts(nodes, edges, edgesNear, uf, hasArms, arms) {
+  let merged = 0;
+  arms.forEach((list, r) => {
+    if (list.length < 3) return;
+    const n0 = nodes[list[0].node];
+    edgesNear(n0.x, n0.z, 30, CUT_NEAR);
+    for (let k = 0; k < CUT_NEAR.length; k++) {
+      const e = edges[CUT_NEAR[k]];
+      for (let end = 0; end < 2; end++) {
+        const id = end ? e.b : e.a, ne = LV[id];
+        if (ne.length !== 2) continue;
+        const rn = find(uf, id);
+        if (rn === find(uf, r) || hasArms[rn] === 1) continue;
+        const f = edges[ne[0]], g = edges[ne[1]];
+        if (f === g || f.causeway || g.causeway || f.ped || g.ped || f.bridge || g.bridge || f.lanesF === undefined || g.lanesF === undefined) continue;
+        // (A ramp's link road keeps its own strip: islandsOf draws the
+        // island a link closes.)
+        if (CUT_RAMP.test(f.cls || '') || CUT_RAMP.test(g.cls || '')) continue;
+        // (Not a bend on an arm itself, just past the mouth: the slip
+        // chain meets the junction nowhere.)
+        const rr = find(uf, r);
+        if (find(uf, f.a === id ? f.b : f.a) === rr || find(uf, g.a === id ? g.b : g.a) === rr) continue;
+        const hn = Math.max(f.width, g.width) / 2, n = nodes[id];
+        let beside = 0, B = null;
+        for (let m = 0; m < list.length && beside < 2; m++) {
+          const A = list[m];
+          if (A.e === f || A.e === g) continue;
+          const dx = n.x - A.nx, dz = n.z - A.nz;
+          const along = dx * A.ux + dz * A.uz, lat = dx * A.rx + dz * A.rz - A.o;
+          const walk = lat > 0 ? A.wR : A.wL, gap = Math.abs(lat) - A.h;
+          if (!(along > 0 && along <= A.trim + hn + walk + 4 && gap > 0 && gap <= hn + walk + CUT_SLACK)) continue;
+          // (Two arms with a corner between them, not two halves of one
+          // street side by side.)
+          if (B && B.ux * A.ux + B.uz * A.uz > THRU_COS) continue;
+          if (!B) B = A;
+          beside++;
+        }
+        if (beside < 2) continue;
+        union(uf, id, r);
+        CUT[id] = 1;
+        merged++;
+      }
+    }
+  });
+  return merged;
+}
 // (0.15 WP2) An offset crossing: edge e is a block of a street that runs
 // straight on through both its nodes, each node a T whose side street
 // leaves on the other side of it, the two side streets' node lines over
@@ -184,6 +246,9 @@ function isect(px, pz, ux, uz, qx, qz, vx, vz) {
 // strip middle o right of the node line, half width h, sidewalks on its
 // right and left (seen outward).
 let EOFF = null, PE = null, UF = null, RIDE = new Uint8Array(0), LV = null;
+// (R5) Nodes cornerCuts took into a junction, and whether the cluster
+// whose trims are being solved holds one (pairArms' `touch`).
+let CUT = new Uint8Array(0), CUT_ON = false;
 // (0.15) The cluster (junction) of the node at arm A's far end.
 const LEG_MAX = 60; // m: a leg round a triangle island is shorter
 const farOf = (A) => { const n = A.end ? A.e.a : A.e.b; return UF ? find(UF, n) : n; };
@@ -583,6 +648,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
   const uf = new Int32Array(NN);
   for (let i = 0; i < NN; i++) uf[i] = i;
   UF = uf;
+  CUT = new Uint8Array(NN);
   for (let eIdx = 0; eIdx < edges.length; eIdx++) {
     const e = edges[eIdx];
     if (e.causeway || ride[eIdx]) continue;
@@ -652,6 +718,8 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
           list.push(makeArm(nodes, e, e.a === id ? 0 : 1));
         }
       }
+      CUT_ON = false;
+      for (let m = 0; m < g.length && !CUT_ON; m++) if (CUT[g[m]]) CUT_ON = true;
       solveTrims(list, C);
       arms.set(r, list);
     });
@@ -663,7 +731,7 @@ export function buildRoadGeo(nodes, edges, edgesNear = null) {
       hasArms[r] = 1;
       for (let m = 0; m < list.length; m++) want[list[m].q] = list[m].want;
     });
-    const merged = mergeClusters(nodes, edges, uf, hasArms, want);
+    const merged = mergeClusters(nodes, edges, uf, hasArms, want) + (edgesNear ? cornerCuts(nodes, edges, edgesNear, uf, hasArms, arms) : 0);
     stats.merged += merged;
     if (!merged) break;
   }
@@ -1307,7 +1375,12 @@ function pairArms(list) {
       const sin = Math.sqrt(Math.max(0, 1 - dot * dot));
       const tl = Math.min(TRIM_MAX, ov / Math.max(sin, 0.02) + 2, 0.45 * A.len, 0.45 * B.len);
       const shifts = ov > 0.3 && tl >= 3;
-      if (!halves && !shifts) continue;
+      // (R5) Two carriageways of one name already curb to curb at the
+      // node, at a junction that took in a slip chain (cornerCuts: the
+      // turning roadway the side shifts put beside its street): one arm
+      // too, no shift.
+      const touch = CUT_ON && same && ov > -TOUCH_GAP && ov <= 0.3;
+      if (!halves && !shifts && !touch) continue;
       best = B; bestDot = dot; bestOv = shifts ? ov : 0; bestTl = tl; bestRight = right;
     }
     if (!best) continue;
@@ -2627,6 +2700,7 @@ function paintRivals(city, e) {
 // sets of lane lines crossed): a line with a point on one keeps only its
 // pieces off them, found in 0.5 m steps.
 const CLIP = [];
+const PAINT_CRUMB = 1;
 function clipPaint(city, e, out) {
   const geo = city.roadGeo, a = city.nodes[e.a];
   const R = paintRivals(city, e);
@@ -2651,7 +2725,9 @@ function clipPaint(city, e, out) {
       if (free && run < 0) run = m;
       if ((!free || m === n) && run >= 0) {
         const end = free ? m : m - 1;
-        if (end > run) {
+        // (R5) A crumb the clip leaves (under PAINT_CRUMB m of a line it
+        // cut) is not drawn: a tick of paint alone in a crossing.
+        if (end > run && !((run > 0 || end < n) && ((end - run) / n) * L < PAINT_CRUMB)) {
           const f0 = run / n, f1 = end / n;
           CLIP.push(d0 + (d1 - d0) * f0, o0 + (o1 - o0) * f0, d0 + (d1 - d0) * f1, o0 + (o1 - o0) * f1, out[k + 4], out[k + 5]);
         }

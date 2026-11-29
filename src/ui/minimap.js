@@ -59,6 +59,8 @@ const MAX_LABELS = 160; // street names drawn at once on the full map
 const STREET_PX_PER_M = 0.35; // a real map opens at this scale round the player (about a mile across)
 // Road class rank for street name priority (bigger first).
 const SLOT_TRY = [0, -0.2, 0.2, -0.35, 0.35]; // where along its slot a name may sit
+const EVENT_LABELS = 256; // landmark and event names placed at once on the full map
+const NEAR_PX = 170; // street names within this of the player are placed first
 const CLASS_RANK = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, causeway: 3 };
 
 // Adventure and garage markers (src/systems/adventures.js, through mapui.addLayer): an adventure is
@@ -808,12 +810,13 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   root.appendChild(el);
 
   const g = canvas.getContext('2d');
+  // The map's own buttons and panels: no label under them.
+  const UI_PANELS = [title, northBtn, zoomBox, closeBtn, legend, routeEl, travelBtn];
   const view = { cx: 0, cz: 0, ppm: 1, zoom: 1 }; // ppm: css px per meter
   let fitPpm = 1;
   let cw = 1, ch = 1, dpr = 1;
   let opened = false;
   let st = { x: 0, z: 0, heading: 0, waypoint: null, markers: null };
-  let lmBoxes = new Float32Array(0);
   let waypoint = null;
   let dirty = false;
   const pointers = new Map(); // id -> {x, y}
@@ -821,10 +824,38 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   // A real map's region box: the view fits it, and the rest is dimmed.
   const crop = city.crop && Number.isFinite(city.crop.x0) ? city.crop : null;
   let runs = null; // street name runs, on first open
-  const runBoxes = new Float32Array((MAX_LABELS + 8) * 4);
+  // (R5) Every label on the full map in one list of screen boxes, placed
+  // greedily, a label that would overlap one already placed is left out
+  // (its icon still drawn): the map's own panels and the player's marker
+  // first, then street names near the player, the other street names,
+  // landmark names, and event names last. Grown only when the landmark
+  // list needs it (no allocation per frame).
+  let runBoxes = new Float32Array((MAX_LABELS + 8 + 2 + EVENT_LABELS) * 4);
+  let nBox = 0;
   const placedRun = new Array(MAX_LABELS).fill('');
   const textW = new Map(); // label -> width at the label font
-  const stats = { labels: 0, routePts: 0, roads: 0 };
+  const stats = { labels: 0, routePts: 0, roads: 0, events: 0, eventsHidden: 0 };
+  // Does the box x0..x1, y0..y1 overlap a box placed so far?
+  function boxHit(x0, y0, x1, y1) {
+    for (let q = 0; q < nBox; q++) {
+      const o = q * 4;
+      if (x0 < runBoxes[o + 2] && x1 > runBoxes[o] && y0 < runBoxes[o + 3] && y1 > runBoxes[o + 1]) return true;
+    }
+    return false;
+  }
+  function boxPut(x0, y0, x1, y1) {
+    if ((nBox + 1) * 4 > runBoxes.length) return false;
+    const o = nBox * 4;
+    runBoxes[o] = x0; runBoxes[o + 1] = y0; runBoxes[o + 2] = x1; runBoxes[o + 3] = y1;
+    nBox++;
+    return true;
+  }
+  // A label of half width hw drawn from (x, y) down 15 px: placed unless it
+  // overlaps another (then false: not drawn).
+  function labelFits(x, y, hw) {
+    if (boxHit(x - hw, y, x + hw, y + 15)) return false;
+    return boxPut(x - hw, y, x + hw, y + 15);
+  }
 
   function buildLegend() {
     legend.textContent = '';
@@ -1012,8 +1043,12 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
 
   // Street names along their roads, biggest roads first, never overlapping;
   // a name shows once its stretch is long enough on screen to hold it.
-  function drawStreetNames() {
+  function drawStreetNames(px, py) {
     stats.labels = 0;
+    nBox = 0;
+    // The player's marker (halo, arrow and the YOU label under it) and
+    // the map's own buttons and panels are taken first.
+    boxPut(px - 28, py - 28, px + 28, py + 46);
     if (!city.nodes || !city.edges) return;
     if (!runs) runs = buildStreetRuns(city);
     if (!runs.length || view.ppm < 0.035) return;
@@ -1022,19 +1057,19 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     // The map's own buttons and panels are taken first: no name under them.
-    let reserved = 0;
+    let reserved = 1;
     const cr = canvas.getBoundingClientRect();
-    for (const b of [title, northBtn, zoomBox, closeBtn, legend, routeEl, travelBtn]) {
-      if (!b || b.hidden || reserved >= 8) continue;
+    for (const b of UI_PANELS) {
+      if (!b || b.hidden || reserved >= 9) continue;
       const r = b.getBoundingClientRect();
       if (!(r.width > 0)) continue;
-      const o = reserved * 4;
-      runBoxes[o] = r.left - cr.left - 4; runBoxes[o + 1] = r.top - cr.top - 4;
-      runBoxes[o + 2] = r.right - cr.left + 4; runBoxes[o + 3] = r.bottom - cr.top + 4;
+      boxPut(r.left - cr.left - 4, r.top - cr.top - 4, r.right - cr.left + 4, r.bottom - cr.top + 4);
       reserved++;
     }
     let placed = 0;
-    for (let k = 0; k < runs.length && placed < MAX_LABELS; k++) {
+    // Two passes: names whose slot lies near the player first (the
+    // streets the player is on and about to cross), then the rest.
+    for (let pass = 0; pass < 2; pass++) for (let k = 0; k < runs.length && placed < MAX_LABELS; k++) {
       const rn = runs[k];
       const L = rn.len * view.ppm;
       let w = textW.get(rn.short);
@@ -1058,12 +1093,10 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
           const t = (j + 0.5 + SLOT_TRY[c]) / count;
           x = sx0 + (sx1 - sx0) * t; y = sy0 + (sy1 - sy0) * t;
           if (x < ex || y < ey || x > cw - ex || y > ch - ey) continue; // inside the screen
-          let hit = false;
-          for (let q = 0; q < placed + reserved && !hit; q++) {
-            const o = q * 4;
-            hit = x - ex < runBoxes[o + 2] && x + ex > runBoxes[o] && y - ey < runBoxes[o + 3] && y + ey > runBoxes[o + 1];
-          }
-          free = !hit;
+          // (Pass 0: near the player only; pass 1: the others.)
+          const near = Math.abs(x - px) < NEAR_PX && Math.abs(y - py) < NEAR_PX;
+          if (near !== (pass === 0)) continue;
+          free = !boxHit(x - ex, y - ey, x + ex, y + ey);
         }
         if (!free) continue;
         // The same name close by already (a divided road's other half): once is enough.
@@ -1075,8 +1108,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         }
         if (twin) continue;
         placedRun[placed] = rn.short;
-        const o = (placed + reserved) * 4;
-        runBoxes[o] = x - ex; runBoxes[o + 1] = y - ey; runBoxes[o + 2] = x + ex; runBoxes[o + 3] = y + ey;
+        boxPut(x - ex, y - ey, x + ex, y + ey);
         placed++;
         g.save();
         g.translate(x, y);
@@ -1090,6 +1122,17 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       }
     }
     stats.labels = placed;
+  }
+
+  // An event or place name under its icon (the 600 12px font is set):
+  // placed unless it overlaps a label already placed or the player.
+  const textW6 = new Map(); // label -> width at the event font
+  function placeEvent(label, x, y) {
+    let w = textW6.get(label);
+    if (w === undefined) { w = g.measureText(label).width; textW6.set(label, w); }
+    if (labelFits(x, y, w / 2 + 2)) { stats.events++; return true; }
+    stats.eventsHidden++;
+    return false;
   }
 
   // The route summary pill: "To Waypoint: 1.2 mi, 4 min".
@@ -1127,36 +1170,24 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       if (x0 > 0) g.fillRect(0, Math.max(0, y0), x0, Math.min(ch, y1) - Math.max(0, y0));
       if (x1 < cw) g.fillRect(x1, Math.max(0, y0), cw - x1, Math.min(ch, y1) - Math.max(0, y0));
     }
-    drawStreetNames();
+    toScreen(st.x, st.z, tmpS);
+    drawStreetNames(tmpS.x, tmpS.y);
     drawRoute();
+    stats.events = 0;
+    stats.eventsHidden = 0;
 
     // POIs.
     const iconS = 13;
     g.font = '600 12px system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'top';
-    for (const p of city.pois || []) {
-      toScreen(p.x, p.z, tmpS);
-      if (tmpS.x < -40 || tmpS.y < -40 || tmpS.x > cw + 40 || tmpS.y > ch + 40) continue;
-      g.save();
-      g.translate(tmpS.x, tmpS.y);
-      drawIcon(g, p.type, (POI_STYLE[p.type] || POI_STYLE.race).color, iconS);
-      g.restore();
-      if (p.label) {
-        g.lineWidth = 3.5;
-        g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
-        g.fillStyle = COL.text;
-        g.lineJoin = 'round';
-        g.strokeText(p.label, tmpS.x, tmpS.y + iconS + 3);
-        g.fillText(p.label, tmpS.x, tmpS.y + iconS + 3);
-      }
-    }
     // Real places: icons always, names in list order unless one would
     // overlap a name already placed (zoom in to see the rest).
     const lms = city.mapLandmarks;
     if (lms) {
-      if (lmBoxes.length < lms.length * 4) lmBoxes = new Float32Array(lms.length * 4);
-      let placed = 0;
+      // (Room for every landmark and event name after the streets'.)
+      const need = (MAX_LABELS + 10 + lms.length + EVENT_LABELS) * 4;
+      if (runBoxes.length < need) { const nb = new Float32Array(need); nb.set(runBoxes); runBoxes = nb; }
       g.font = '700 12px system-ui, sans-serif';
       for (let i = 0; i < lms.length; i++) {
         const lm = lms[i];
@@ -1166,15 +1197,9 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         g.translate(tmpS.x, tmpS.y - iconS * 0.9);
         drawIcon(g, 'landmark', POI_STYLE.landmark.color, iconS * 0.8);
         g.restore();
-        const hw = g.measureText(lm.name).width / 2 + 2, y0 = tmpS.y + 1, y1 = y0 + 15;
-        let hit = false;
-        for (let k = 0; k < placed && !hit; k++) {
-          hit = tmpS.x - hw < lmBoxes[k * 4 + 2] && tmpS.x + hw > lmBoxes[k * 4] && y0 < lmBoxes[k * 4 + 3] && y1 > lmBoxes[k * 4 + 1];
-        }
-        if (hit) continue;
-        lmBoxes[placed * 4] = tmpS.x - hw; lmBoxes[placed * 4 + 1] = y0;
-        lmBoxes[placed * 4 + 2] = tmpS.x + hw; lmBoxes[placed * 4 + 3] = y1;
-        placed++;
+        let w = textW.get(lm.name);
+        if (w === undefined) { w = g.measureText(lm.name).width; textW.set(lm.name, w); }
+        if (!labelFits(tmpS.x, tmpS.y + 1, w / 2 + 2)) continue;
         g.lineWidth = 3.5;
         g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
         g.fillStyle = '#fff6d6';
@@ -1183,6 +1208,24 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         g.fillText(lm.name, tmpS.x, tmpS.y + 2);
       }
       g.font = '600 12px system-ui, sans-serif';
+    }
+    // Fixed places (garages, marinas, races): names after the landmarks'.
+    g.font = '600 12px system-ui, sans-serif';
+    for (const p of city.pois || []) {
+      toScreen(p.x, p.z, tmpS);
+      if (tmpS.x < -40 || tmpS.y < -40 || tmpS.x > cw + 40 || tmpS.y > ch + 40) continue;
+      g.save();
+      g.translate(tmpS.x, tmpS.y);
+      drawIcon(g, p.type, (POI_STYLE[p.type] || POI_STYLE.race).color, iconS);
+      g.restore();
+      if (p.label && placeEvent(p.label, tmpS.x, tmpS.y + iconS + 3)) {
+        g.lineWidth = 3.5;
+        g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
+        g.fillStyle = COL.text;
+        g.lineJoin = 'round';
+        g.strokeText(p.label, tmpS.x, tmpS.y + iconS + 3);
+        g.fillText(p.label, tmpS.x, tmpS.y + iconS + 3);
+      }
     }
     // Activity markers (live list owned by the game).
     const marks = st.markers;
@@ -1206,7 +1249,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
           g.stroke(); g.fill();
         }
         g.restore();
-        if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && view.zoom >= LABEL_ZOOM) {
+        if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && view.zoom >= LABEL_ZOOM && placeEvent(m.label, tmpS.x, tmpS.y + iconS + 3)) {
           g.lineWidth = 3.5;
           g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
           g.fillStyle = COL.text;
@@ -1464,7 +1507,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     setZoom(z) { setZoom(z, cw / 2, ch / 2); schedule(); },
     centerOn(x, z) { view.cx = x; view.cz = z; clampView(); schedule(); },
     // What the last frame drew (tests): street names, route points, vector roads.
-    getStats: () => ({ labels: stats.labels, routePts: stats.routePts, roads: stats.roads }),
+    getStats: () => ({ labels: stats.labels, routePts: stats.routePts, roads: stats.roads, events: stats.events, eventsHidden: stats.eventsHidden }),
     renderNow: () => { if (opened) render(); },
     // Read-only view info, handy for tests.
     getView: () => ({ cx: view.cx, cz: view.cz, ppm: view.ppm, zoom: view.zoom, width: cw, height: ch }),
