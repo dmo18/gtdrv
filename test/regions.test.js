@@ -135,13 +135,20 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // and the whole box; buildings, lots and lot grids follow the strips
 // (North's and South's buildings unchanged). A crop end whose join
 // would be a hairpin (Rickenbacker Causeway) is not joined.
+// 0.15 integration 2 re-pin (deliberate; docs/STATUS.md "0.15 integration
+// 2"): a crop crossover link lies inside the crop by its two end nodes, not
+// by `off` (off stays a pair's), so those crop ends move 2.45 to 2.6 m in
+// (every region and the whole box: nodes, edges, lots, lot grids); and on
+// the Beach the Julia Tuttle Causeway westbound, a carriageway no legal
+// driver can reach, is no longer joined in at the crop (its nodes, edges,
+// buildings and lots).
 const PINNED = {
-  [WHOLE_BOX]: { nodes: '01668a68', edges: 'c63d17df', buildings: '2b526555', lots: '9118a9f3', lotGrid: 'f2ac05d7' },
-  'miami-downtown': { nodes: '1e80c90a', edges: '8d35b04a', buildings: 'e990e638', lots: '66341c4b', lotGrid: '78ff43d9' },
-  'miami-beach': { nodes: '0d3ddf51', edges: '000e3e6c', buildings: 'df024771', lots: '831cb2bd', lotGrid: '67502f5c' },
-  'miami-north': { nodes: '84f479a8', edges: '615c89ab', buildings: '860e234a', lots: '9019a342', lotGrid: 'a41191ba' },
-  'miami-west': { nodes: '7738a1fc', edges: 'a194130a', buildings: '70918ba4', lots: '57fa9151', lotGrid: 'd1b0cdeb' },
-  'miami-south': { nodes: 'e6e8f2bf', edges: 'e02e4212', buildings: 'b29800fc', lots: 'ba91199f', lotGrid: 'f93c83bf' },
+  [WHOLE_BOX]: { nodes: '5424bb94', edges: '29285a62', buildings: '2b526555', lots: 'a037cd41', lotGrid: 'db13a710' },
+  'miami-downtown': { nodes: 'ad392d72', edges: 'e8a97cfe', buildings: 'e990e638', lots: 'f4d49e33', lotGrid: 'fddb1051' },
+  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: '295fbee2', lots: 'ece612ae', lotGrid: '338a0b1c' },
+  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '860e234a', lots: 'c7f68129', lotGrid: '699ac04e' },
+  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '049c1368', lots: 'c8348bbf', lotGrid: '05169202' },
+  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'b29800fc', lots: '60655b0b', lotGrid: '185e5cbc' },
 };
 const fpOf = (c) => {
   const f = cityFingerprint(c);

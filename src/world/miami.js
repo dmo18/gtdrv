@@ -935,11 +935,31 @@ function keepJoinedRamps(R) {
   // segment of it.)
   const rbox = new Float64Array(4 * n);
   for (let j = 0; j < n; j++) ptsBox(pts[j], 0, pts[j].length, rbox, 4 * j);
+  // (0.15 integration 2: the ramps by RAMP_CELL m cells of their boxes
+  // grown by RAMP_JOIN, so an end asks only the ramps of its cell; was
+  // every ramp for every end. The groups are the same: a union-find's
+  // partition does not depend on the order of its joins.)
+  const cellKey = (x, z) => Math.floor(x / RAMP_CELL) * 65536 + Math.floor(z / RAMP_CELL);
+  const cells = new Map();
+  for (let j = 0; j < n; j++) {
+    const o = 4 * j;
+    for (let a = Math.floor((rbox[o] - RAMP_JOIN) / RAMP_CELL); a <= Math.floor((rbox[o + 2] + RAMP_JOIN) / RAMP_CELL); a++) {
+      for (let b = Math.floor((rbox[o + 1] - RAMP_JOIN) / RAMP_CELL); b <= Math.floor((rbox[o + 3] + RAMP_JOIN) / RAMP_CELL); b++) {
+        const key = a * 65536 + b;
+        let l = cells.get(key);
+        if (!l) cells.set(key, (l = []));
+        l.push(j);
+      }
+    }
+  }
   for (let i = 0; i < n; i++) {
     for (let e = 0; e < 2; e++) {
       const P = pts[i], q = e ? P.length - 2 : 0;
       const x = P[q], z = P[q + 1];
-      for (let j = 0; j < n; j++) {
+      const l = cells.get(cellKey(x, z));
+      if (!l) continue;
+      for (let t = 0; t < l.length; t++) {
+        const j = l[t];
         if (x < rbox[4 * j] - RAMP_JOIN || x > rbox[4 * j + 2] + RAMP_JOIN || z < rbox[4 * j + 1] - RAMP_JOIN || z > rbox[4 * j + 3] + RAMP_JOIN) continue;
         if (j === i || !nearLine(pts[j], 0, pts[j].length, P[q], P[q + 1], -1)) continue;
         touch[i * 2 + e] = 1;
@@ -951,15 +971,23 @@ function keepJoinedRamps(R) {
   // Ends that hang loose (no ramp, no kept road going on) keep their group
   // out; so does a group that merges into no kept freeway.
   const bad = new Uint8Array(n), onto = new Uint8Array(n);
-  const WG = wayGrid(R);
+  let nq = 0;
+  for (let i = 0; i < 2 * n; i++) if (!touch[i]) nq++;
+  const Q = new Float64Array(2 * nq), qOf = new Int32Array(nq), res = new Uint8Array(nq);
+  nq = 0;
   for (let i = 0; i < n; i++) {
     for (let e = 0; e < 2; e++) {
       if (touch[i * 2 + e]) continue;
       const P = pts[i], q = e ? P.length - 2 : 0;
-      const m = meetsWay(R, P[q], P[q + 1], WG);
-      if (!m) bad[findRoot(up, i)] = 1;
-      else if (m === 2) onto[findRoot(up, i)] = 1;
+      Q[2 * nq] = P[q];
+      Q[2 * nq + 1] = P[q + 1];
+      qOf[nq++] = i;
     }
+  }
+  meetsWays(R, Q, nq, res);
+  for (let k = 0; k < nq; k++) {
+    if (!res[k]) bad[findRoot(up, qOf[k])] = 1;
+    else if (res[k] === 2) onto[findRoot(up, qOf[k])] = 1;
   }
   // A group is kept whole or not at all: if readRoad rejects any member
   // (not drivable, outside the crop, cut to nothing), the members read so
@@ -998,30 +1026,68 @@ function nearLine(P, k0, k1, x, z, skip) {
 // Whether a road read so far goes on at (x, z) (see keepJoinedRamps):
 // 0 no, 1 yes, 2 yes and it is a freeway (motorway or trunk) going on past
 // the point (the ramp merges into it or leaves it there).
-// (WG: wayGrid. Only the runs listed in the point's cell can be within
-// RAMP_JOIN of it; the answer does not depend on the order they are
-// asked in: 2 when any is a freeway the point lies along, else 1 when
-// any rule below holds, else 0.)
-function meetsWay(R, x, z, WG) {
-  let ends = 0, got = 0;
-  const ci = Math.floor((x - WG.x0) / WAY_CELL), cj = Math.floor((z - WG.z0) / WAY_CELL);
-  if (ci < 0 || cj < 0 || ci >= WG.gw || cj >= WG.gh) return 0;
-  const c = cj * WG.gw + ci, box = WG.box;
-  for (let t = WG.start[c]; t < WG.start[c + 1]; t++) {
-    const w = WG.items[t], o = 4 * w;
-    if (x < box[o] - RAMP_JOIN || x > box[o + 2] + RAMP_JOIN || z < box[o + 1] - RAMP_JOIN || z > box[o + 3] + RAMP_JOIN) continue;
-    const k0 = R.wayS[w], k1 = R.wayE[w], info = R.ways[w];
-    if (nearLine(R.P, k0, k1, x, z, 1)) {
-      if (info.cls === 'motorway' || info.cls === 'trunk') return 2;
-      got = 1;
+// (Only the runs whose box grown by RAMP_JOIN holds the point can be
+// within RAMP_JOIN of it; each point's runs are taken in run order, the
+// answer for it: 2 when a freeway the point lies along comes first, else
+// 1 when any rule below holds, else 0.)
+// All nq points of Q (x, z pairs) at once, into res: one pass over the
+// runs, each run's box made once (0.15 integration 2: was a grid of every
+// run's cells, made for a few dozen points).
+function meetsWays(R, Q, nq, res) {
+  if (!nq) return;
+  const ends = new Uint8Array(nq), done = new Uint8Array(nq);
+  // (The points by RAMP_CELL m cell: a run asks the cells its box covers.)
+  let qx0 = Infinity, qz0 = Infinity, qx1 = -Infinity, qz1 = -Infinity;
+  const cells = new Map();
+  for (let k = 0; k < nq; k++) {
+    const x = Q[2 * k], z = Q[2 * k + 1];
+    if (x < qx0) qx0 = x;
+    if (x > qx1) qx1 = x;
+    if (z < qz0) qz0 = z;
+    if (z > qz1) qz1 = z;
+    const key = Math.floor(x / RAMP_CELL) * 65536 + Math.floor(z / RAMP_CELL);
+    let l = cells.get(key);
+    if (!l) cells.set(key, (l = []));
+    l.push(k);
+  }
+  const P = R.P, n = R.ways.length;
+  for (let w = 0; w < n; w++) {
+    const k0 = R.wayS[w], k1 = R.wayE[w];
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let k = k0; k + 1 < k1; k += 2) {
+      const x = P[k], z = P[k + 1];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    x0 -= RAMP_JOIN; z0 -= RAMP_JOIN; x1 += RAMP_JOIN; z1 += RAMP_JOIN;
+    if (qx1 < x0 || qx0 > x1 || qz1 < z0 || qz0 > z1) continue;
+    const i0 = Math.floor(x0 / RAMP_CELL), i1 = Math.floor(x1 / RAMP_CELL), j0 = Math.floor(z0 / RAMP_CELL), j1 = Math.floor(z1 / RAMP_CELL);
+    for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
+      const l = cells.get(ci * 65536 + cj);
+      if (l) meetsStep(R, P, w, k0, k1, x0, z0, x1, z1, Q, l, done, ends, res);
+    }
+  }
+}
+// One run against the points of list l (meetsWays).
+function meetsStep(R, P, w, k0, k1, x0, z0, x1, z1, Q, l, done, ends, res) {
+  for (let t = 0; t < l.length; t++) {
+    const q = l[t];
+    if (done[q]) continue;
+    const x = Q[2 * q], z = Q[2 * q + 1];
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    const info = R.ways[w];
+    if (nearLine(P, k0, k1, x, z, 1)) {
+      if (info.cls === 'motorway' || info.cls === 'trunk') { res[q] = 2; done[q] = 1; continue; }
+      res[q] = 1;
       continue;
     }
-    if (got || !nearLine(R.P, k0, k1, x, z, -1)) continue;
+    if (res[q] || !nearLine(P, k0, k1, x, z, -1)) continue;
     // At its end: a plain road goes on from there; a bridge or another
     // ramp may itself hang loose (a stub of a dropped flyover).
-    if ((!info.bridge && info.cls !== 'motorway_link') || ++ends >= 2) got = 1;
+    if ((!info.bridge && info.cls !== 'motorway_link') || ++ends[q] >= 2) res[q] = 1;
   }
-  return got;
 }
 
 // The bounding box (x0, z0, x1, z1) of points k0..k1 of P into out at o.
@@ -1036,33 +1102,8 @@ function ptsBox(P, k0, k1, out, o) {
   }
   out[o] = x0; out[o + 1] = z0; out[o + 2] = x1; out[o + 3] = z1;
 }
-// The runs read so far by WAY_CELL m cell of their boxes grown by
-// RAMP_JOIN: { box, x0, z0, gw, gh, start, items } (cell c lists
-// items[start[c]] .. items[start[c + 1] - 1]).
-const WAY_CELL = 200;
-function wayGrid(R) {
-  const n = R.ways.length, box = new Float64Array(4 * n);
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (let w = 0; w < n; w++) {
-    ptsBox(R.P, R.wayS[w], R.wayE[w], box, 4 * w);
-    x0 = Math.min(x0, box[4 * w] - RAMP_JOIN); z0 = Math.min(z0, box[4 * w + 1] - RAMP_JOIN);
-    x1 = Math.max(x1, box[4 * w + 2] + RAMP_JOIN); z1 = Math.max(z1, box[4 * w + 3] + RAMP_JOIN);
-  }
-  if (!n) { x0 = z0 = 0; x1 = z1 = 1; }
-  const gw = Math.floor((x1 - x0) / WAY_CELL) + 1, gh = Math.floor((z1 - z0) / WAY_CELL) + 1;
-  const start = new Int32Array(gw * gh + 1);
-  const cellsOf = (w, f) => {
-    const o = 4 * w;
-    const i0 = Math.floor((box[o] - RAMP_JOIN - x0) / WAY_CELL), i1 = Math.floor((box[o + 2] + RAMP_JOIN - x0) / WAY_CELL);
-    const j0 = Math.floor((box[o + 1] - RAMP_JOIN - z0) / WAY_CELL), j1 = Math.floor((box[o + 3] + RAMP_JOIN - z0) / WAY_CELL);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f(j * gw + i);
-  };
-  for (let w = 0; w < n; w++) cellsOf(w, (c) => { start[c + 1]++; });
-  for (let c = 0; c < gw * gh; c++) start[c + 1] += start[c];
-  const items = new Int32Array(start[gw * gh]), fill = start.slice(0, gw * gh);
-  for (let w = 0; w < n; w++) cellsOf(w, (c) => { items[fill[c]++] = w; });
-  return { box, x0, z0, gw, gh, start, items };
-}
+// (Ramps by RAMP_CELL m cell, keepJoinedRamps.)
+const RAMP_CELL = 200;
 
 // The district key at a point straight from the hand table (the raster
 // comes later): for the sidewalk width of a road. (The last rect holding
@@ -2003,9 +2044,33 @@ function crossCropPairs(nodes, edges, crop) {
     for (const id of t.edges) { const e = edges[id]; if (e.a === t.id && (e.ux * dx + e.uz * dz) / L < -0.5) return true; }
     return false;
   };
+  // (0.15 integration 2) Nor a half no one can drive onto: back from the
+  // sink along its plain one-way chain to a node with no way in that is
+  // not a crop end (a flyover the flat world left out fed it). Joined, it
+  // came into the network as a carriageway reachable from nowhere (the
+  // Julia Tuttle Causeway westbound, Beach: 2.4 km drawn as a divided
+  // road whose other half no legal driver reaches); left alone it is not
+  // on the main network and keepMainNetwork leaves it out.
+  const deadHalf = (s) => {
+    let cur = s;
+    for (let guard = 0; guard < 400; guard++) {
+      let inE = null, ins = 0;
+      for (const id of cur.edges) {
+        const e = edges[id];
+        if (!e.oneway || e.b === cur.id) { ins++; inE = e; }
+      }
+      if (!ins) return !sideOf(cur);
+      if (ins > 1 || !inE.oneway || cur.edges.length > 2) return false;
+      cur = nodes[inE.a];
+      if (cur === s) return false;
+    }
+    return false;
+  };
   let made = 0;
+  const moves = [];
   for (let i = 0; i < sinks.length; i += 2) {
     const s = sinks[i], side = sinks[i + 1];
+    if (deadHalf(s)) continue;
     let t = null, bd = side ? CROSS_MAX : INNER_CROSS_MAX;
     for (let j = 0; j < sources.length; j += 2) {
       const c = sources[j], cs = sources[j + 1];
@@ -2024,15 +2089,36 @@ function crossCropPairs(nodes, edges, crop) {
     // the crop line, where a box edge has lots: Rickenbacker Causeway.)
     const ox = (side & 1 ? -1 : 0) + (side & 2 ? 1 : 0), oz = (side & 4 ? -1 : 0) + (side & 8 ? 1 : 0);
     const outRight = (-dz * ox + dx * oz) / length > 0.5;
+    // (0.15 integration 2) Moved by its two crop ends, not by `off`: the
+    // edge contract keeps `off` for the halves of a pair (docs/MAP.md),
+    // and the link's node line is then where its lane is for every reader
+    // (the GPS line, spawns). The ends move after the loop, so the joins
+    // chosen do not change.
+    if (outRight) moves.push(s, t, (dz / length) * (width / 2 + 0.5), (-dx / length) * (width / 2 + 0.5));
     edges.push({
       id: edges.length, a: s.id, b: t.id, horizontal: Math.abs(dx) >= Math.abs(dz), width, avenue: false, length,
       ux: dx / length, uz: dz / length, bridge: !!(ein.bridge || eout.bridge), oneway: true, cls: LINK_CLASS[ein.cls] || ein.cls, name: '',
-      lanesF: P.lanesF, lanesB: 0, laneW: P.laneW, parkL: 0, parkR: 0, median: 0, center: 0, off: outRight ? -Math.round((width / 2 + 0.5) * 100) / 100 : 0,
+      lanesF: P.lanesF, lanesB: 0, laneW: P.laneW, parkL: 0, parkR: 0, median: 0, center: 0, off: 0,
       sidewalk: ein.bridge || eout.bridge ? 0 : P.sidewalk, ped: false, divided: false, pair: -1, mph: Math.min(ein.mph || 25, 25), lanesTag: 1,
     });
     s.edges.push(edges.length - 1);
     t.edges.push(edges.length - 1);
     made++;
+  }
+  for (let q = 0; q < moves.length; q += 4) {
+    for (const n of [moves[q], moves[q + 1]]) {
+      n.x += moves[q + 2];
+      n.z += moves[q + 3];
+    }
+  }
+  for (let q = 0; q < moves.length; q += 4) {
+    for (const n of [moves[q], moves[q + 1]]) {
+      for (const id of n.edges) {
+        const e = edges[id], a = nodes[e.a], b = nodes[e.b];
+        const ddx = b.x - a.x, ddz = b.z - a.z, L = Math.hypot(ddx, ddz);
+        e.length = L; e.ux = ddx / L; e.uz = ddz / L; e.horizontal = Math.abs(ddx) >= Math.abs(ddz);
+      }
+    }
   }
   return made;
 }

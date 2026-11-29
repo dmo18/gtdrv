@@ -9,27 +9,18 @@
 // edge it is on (A -> B), a curve through the next junction (B -> C) and
 // the lane of the following edge (C -> D). When the car gets onto C -> D
 // the route moves one hop on and the polyline is rebuilt.
-import { lanePoint as lanePointBase, lanesPerDirection, laneOffset, signalState, signalClusters, canDrive } from '../world/citygen.js';
+import { lanesPerDirection, laneOffset, signalState, signalClusters, canDrive } from '../world/citygen.js';
 import { createVehicle, steerLock, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
 import { createYield, stepYield, curbShift, collectSirens, PULL_SPEED } from '../core/yield.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
-import { stopDistance, stripShift } from '../world/junctions.js';
+import { stopDistance, drawnLanePoint } from '../world/junctions.js';
 
-// A lane point, on a real map moved with its edge's drawn strip (a one-way
-// drawn over another is drawn aside: world/junctions.js `eoff`, and the
-// end shift of a tapered strip, `stripShift`).
-function lanePoint(city, e, from, d, lane, out) {
-  lanePointBase(city, e, from, d, lane, out);
-  const geo = city.roadGeo;
-  // Plus the shift of the strip's end (a pair half's tapered end): the lanes
-  // sit where the paint does.
-  const sh = geo ? geo.eoff[e.id] + stripShift(geo, e, from === e.a ? d : e.length - d) : 0;
-  if (sh) { out.x -= e.uz * sh; out.z += e.ux * sh; }
-  return out;
-}
+// A lane point on the drawn lane (world/junctions.js drawnLanePoint: its
+// edge's drawn strip, `eoff` and a tapered end's `stripShift`).
+const lanePoint = drawnLanePoint;
 
 const K = 12; // interior samples of the junction path
 const NPTS = K + 4; // A, B, K samples, C, D

@@ -15,7 +15,8 @@ import { exitPosition } from '../entities/onfoot.js';
 import { createDriver, driveStep } from './traffic.js';
 import { createCop, chaseStep } from './police.js';
 import { createPersonMesh, updatePersonMesh } from '../render/personmesh.js';
-import { lanePoint, lanesPerDirection } from '../world/citygen.js';
+import { lanesPerDirection } from '../world/citygen.js';
+import { drawnLanePoint } from '../world/junctions.js';
 import { beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
 import {
   initActor, resetActor, addActor, removeActor, layDown, damage, canBeHit,
@@ -1240,7 +1241,7 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
         const d = Math.sqrt(dx * dx + dz * dz);
         if (d < 100 || d > 170) continue;
         const dist = rng.range(15, Math.max(16, e.length - 15));
-        lanePoint(city, e, e.a, dist, Math.floor(rng.next() * lanesPerDirection(e)), LP);
+        drawnLanePoint(city, e, e.a, dist, Math.floor(rng.next() * lanesPerDirection(e)), LP);
         if (!hiddenFromPlayer(LP.x, LP.z)) continue;
         if (!clearOfCars(LP.x, LP.z, 12)) continue;
         spawnGroup({ x: LP.x, z: LP.z, heading: LP.heading, n: 2, car: 'sedan', drive: 'patrol', ambient: true });

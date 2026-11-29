@@ -11,6 +11,7 @@
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
 import { lanePoint, lanesPerDirection } from '../world/citygen.js';
+import { drawnLanePoint } from '../world/junctions.js';
 import { createVehicle, steerLock } from '../entities/vehicle.js';
 import { createDriver, placeDriver, driveStep, LANE_SPEED, edgesAround } from './traffic.js';
 import { setVehicleLights } from '../render/vehiclemesh.js';
@@ -722,7 +723,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const from = rng.next() < 0.5 ? e.a : e.b;
       const d0 = extAt(city.nodes[from], e) + 12, d1 = e.length - extAt(city.nodes[otherEnd(e, from)], e) - 18;
       if (d1 <= d0) continue;
-      lanePoint(city, e, from, rng.range(d0, d1), 0, LP);
+      drawnLanePoint(city, e, from, rng.range(d0, d1), 0, LP);
       const dist = Math.hypot(LP.x - p.x, LP.z - p.z);
       if (dist < SPAWN_MIN || dist > SPAWN_MAX || !spotClear(LP.x, LP.z, CLEARANCE + 6)) continue;
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, LP.x, LP.z) : false;
@@ -1171,7 +1172,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       if (d1 <= d0) continue;
       const d = rng.range(d0, d1);
       const lane = rng.int(0, lanesPerDirection(e) - 1);
-      lanePoint(city, e, from, d, lane, LP);
+      drawnLanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
       if (dist < SPAWN_MIN || dist > SPAWN_MAX) continue;
@@ -1186,7 +1187,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     }
     if (be < 0 || !takeSpawn(game)) return null;
     const e = city.edges[be];
-    lanePoint(city, e, bf, bd, bl, LP);
+    drawnLanePoint(city, e, bf, bd, bl, LP);
     const v = createVehicle('police', LP.x, LP.z, LP.heading, game.rng);
     v.police = true;
     v.controls = { steer: 0, throttle: 0, brake: 0, handbrake: false };

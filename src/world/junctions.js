@@ -32,6 +32,7 @@
 // frame of docs/MAP.md); along distances are meters from node a.
 
 import { GUTTER, paintLines, divideOf, PAIR_MAX, PAIR_END_MAX, endGap, profileLaneOffset } from './roadprofile.js';
+import { lanePoint } from './citygen.js';
 
 export const CLUSTER_LEN = 14;
 export const STUB_LEN = 8;
@@ -2435,6 +2436,20 @@ export function stripShift(geo, e, d) {
   const ol = (e.off || 0) + geo.eoff[e.id] - e.width / 2;
   const C = curbsAt(geo, e, d), dl = C.l - ol, dr = C.r - ol - e.width;
   return dl > 0 && dr > 0 ? Math.min(dl, dr) : dl < 0 && dr < 0 ? Math.max(dl, dr) : 0;
+}
+// A lane point on the drawn lane (citygen lanePoint, into out): on a real
+// map moved with its edge's drawn strip (a one-way drawn over another is
+// drawn aside, `eoff`, and a pair half's tapered end, `stripShift`), so
+// the lanes sit where the paint does. Traffic drives these; the police and
+// crew spawns and the GPS line take them too (0.15 integration 2: they
+// took the plain cross section, up to 2.5 m off the drawn lane at shifted
+// pair ends). Without roadGeo (generated maps), the plain lane point.
+export function drawnLanePoint(city, e, from, d, lane, out) {
+  lanePoint(city, e, from, d, lane, out);
+  const geo = city.roadGeo;
+  const sh = geo ? geo.eoff[e.id] + stripShift(geo, e, from === e.a ? d : e.length - d) : 0;
+  if (sh) { out.x -= e.uz * sh; out.z += e.ux * sh; }
+  return out;
 }
 // Does the next edge at the bend of end q have a line of this family at
 // the node within 0.3 m of p (this edge's frame)?

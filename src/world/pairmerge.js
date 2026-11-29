@@ -83,6 +83,35 @@ function footOn(nodes, H, S, x, z) {
   return FOOT;
 }
 
+// The first NE edges by GRID_M m cell of their node boxes, as CSR arrays
+// over the cells their boxes cover: { i0, j0, w, h, start, items }.
+function edgeCells(nodes, edges, NE) {
+  const box = new Int32Array(4 * NE);
+  let i0 = 0x7fffffff, j0 = 0x7fffffff, i1 = -0x7fffffff, j1 = -0x7fffffff;
+  for (let k = 0; k < NE; k++) {
+    const e = edges[k], a = nodes[e.a], b = nodes[e.b];
+    const ia = Math.floor(Math.min(a.x, b.x) / GRID_M), ib = Math.floor(Math.max(a.x, b.x) / GRID_M);
+    const ja = Math.floor(Math.min(a.z, b.z) / GRID_M), jb = Math.floor(Math.max(a.z, b.z) / GRID_M);
+    box[4 * k] = ia; box[4 * k + 1] = ja; box[4 * k + 2] = ib; box[4 * k + 3] = jb;
+    if (ia < i0) i0 = ia;
+    if (ja < j0) j0 = ja;
+    if (ib > i1) i1 = ib;
+    if (jb > j1) j1 = jb;
+  }
+  if (!NE) { i0 = j0 = 0; i1 = j1 = 0; }
+  const w = i1 - i0 + 1, h = j1 - j0 + 1;
+  const start = new Int32Array(w * h + 1);
+  for (let k = 0; k < NE; k++) {
+    for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) start[(j - j0) * w + (i - i0) + 1]++;
+  }
+  for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
+  const items = new Int32Array(start[w * h]), fill = start.slice(0, w * h);
+  for (let k = 0; k < NE; k++) {
+    for (let j = box[4 * k + 1]; j <= box[4 * k + 3]; j++) for (let i = box[4 * k]; i <= box[4 * k + 2]; i++) items[fill[(j - j0) * w + (i - i0)]++] = k;
+  }
+  return { i0, j0, w, h, start, items };
+}
+
 // nodes, edges: the road graph as walkChains made it (miami.js), before
 // harmonizeStreets. opts.curb: street names that park on both curbs
 // (miami.js bothCurbs); opts.log: (optional, 0.15 R2) an array that gets
@@ -113,31 +142,26 @@ export function collapsePairs(nodes, edges, opts = {}) {
   }
   // A grid of the edges (GRID_M m cells, by their boxes), for the near
   // queries below.
-  const grid = new Map();
-  for (let k = 0; k < NE; k++) {
-    const e = edges[k], a = nodes[e.a], b = nodes[e.b];
-    const i0 = Math.floor(Math.min(a.x, b.x) / GRID_M), i1 = Math.floor(Math.max(a.x, b.x) / GRID_M);
-    const j0 = Math.floor(Math.min(a.z, b.z) / GRID_M), j1 = Math.floor(Math.max(a.z, b.z) / GRID_M);
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) {
-        const key = i * 100003 + j;
-        let l = grid.get(key);
-        if (!l) grid.set(key, (l = []));
-        l.push(k);
-      }
-    }
-  }
+  // (0.15 integration 2: flat CSR arrays, cell c listing items[start[c]]
+  // to items[start[c + 1] - 1] in edge order; was a Map of arrays. The
+  // same ids in the same order.)
+  const G = edgeCells(nodes, edges, NE);
+  const gi0 = G.i0, gj0 = G.j0, gw = G.w, gh = G.h, gStart = G.start, gItems = G.items;
   // The edge ids whose cells lie within r m of (x, z), each once, into out.
   const seenQ = new Int32Array(NE);
   let qMark = 0;
   const nearIds = (x, z, r, out) => {
     out.length = 0;
     qMark++;
-    for (let j = Math.floor((z - r) / GRID_M); j <= Math.floor((z + r) / GRID_M); j++) {
-      for (let i = Math.floor((x - r) / GRID_M); i <= Math.floor((x + r) / GRID_M); i++) {
-        const l = grid.get(i * 100003 + j);
-        if (!l) continue;
-        for (let q = 0; q < l.length; q++) if (seenQ[l[q]] !== qMark) { seenQ[l[q]] = qMark; out.push(l[q]); }
+    const ja = Math.max(Math.floor((z - r) / GRID_M), gj0), jb = Math.min(Math.floor((z + r) / GRID_M), gj0 + gh - 1);
+    const ia = Math.max(Math.floor((x - r) / GRID_M), gi0), ib = Math.min(Math.floor((x + r) / GRID_M), gi0 + gw - 1);
+    for (let j = ja; j <= jb; j++) {
+      for (let i = ia; i <= ib; i++) {
+        const c = (j - gj0) * gw + (i - gi0);
+        for (let q = gStart[c], qe = gStart[c + 1]; q < qe; q++) {
+          const id = gItems[q];
+          if (seenQ[id] !== qMark) { seenQ[id] = qMark; out.push(id); }
+        }
       }
     }
     return out;

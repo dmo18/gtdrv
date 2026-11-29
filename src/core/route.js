@@ -18,13 +18,15 @@
 //
 // Coordinates: x east, z south. Heading 0 faces +x and grows toward +z, so
 // a positive turn angle is a right turn.
-import { lanePoint, canDrive } from '../world/citygen.js';
+import { canDrive } from '../world/citygen.js';
+import { drawnLanePoint } from '../world/junctions.js';
 import { formatDistance, formatMiles } from './units.js';
 
 export const OFF_ROUTE_M = 18; // off the line by more than this ...
 export const OFF_ROUTE_S = 0.5; // ... for this long: re-route
 export const OFF_NEAR_M = 10; // or off by more than this while heading away from the line ...
 export const OFF_NEAR_S = 0.4; // ... for this long (a missed turn is told within about 2 s)
+export const AWAY_MS = 2.5; // m/s moving away from the line counts as heading away (a shallow fork)
 export const BACK_PEN = 4; // m a line segment against the car's heading counts further (tracker)
 // Wrong way and off the line by more than a lane (a U-turn onto the other
 // carriageway, 8 to 10 m over: inside OFF_NEAR_M, so only the 4 s wrong-way
@@ -246,6 +248,8 @@ export function createRouter(city, opts = {}) {
   // Extra cost per edge for passing through a street event gate other than
   // the goal (setAvoid): driving through one starts that event by accident.
   const extra = new Float32Array(edges.length);
+  // Where on each penalized edge a gate's beam crosses it (m from node a).
+  const gateAt = new Map();
   let avoided = 0;
   const nearAvoid = [];
   let maxOff = 0;
@@ -255,6 +259,7 @@ export function createRouter(city, opts = {}) {
   function setAvoid(gates, skipX = NaN, skipZ = NaN) {
     if (avoided) extra.fill(0);
     avoided = 0;
+    gateAt.clear();
     if (!gates) return 0;
     for (let q = 0; q < gates.length; q++) {
       const g = gates[q];
@@ -280,10 +285,30 @@ export function createRouter(city, opts = {}) {
         if (Math.abs(den) < 1e-9) continue;
         const wx = a.x - x0, wz = a.z - z0;
         const tb = (wx * ez - wz * ex) / den, te = (wx * bz - wz * bx) / den;
-        if (tb >= 0 && tb <= 1 && te >= 0 && te <= 1) { extra[k] = AVOID_COST; avoided++; }
+        if (tb >= 0 && tb <= 1 && te >= 0 && te <= 1) {
+          extra[k] = AVOID_COST;
+          avoided++;
+          let l = gateAt.get(k);
+          if (!l) gateAt.set(k, (l = []));
+          l.push(te * e.length);
+        }
       }
     }
     return avoided;
+  }
+  // (0.15 integration 2) The penalty of the piece of edge k between
+  // stations d0 and d1 (m from node a, either order): AVOID_COST when a
+  // gate's beam crosses it there. The start edge is driven from the car's
+  // place and a goal edge to the goal's, not whole: a route that starts
+  // facing another event's gate drove through it at no cost (18 of the 19
+  // gates the Beach routes still crossed were the start's own).
+  function partExtra(k, d0, d1) {
+    if (!extra[k]) return 0;
+    const l = gateAt.get(k);
+    if (!l) return 0;
+    const lo = Math.min(d0, d1), hi = Math.max(d0, d1);
+    for (let q = 0; q < l.length; q++) if (l[q] >= lo && l[q] <= hi) return AVOID_COST;
+    return 0;
   }
   const pathN = new Int32Array(N + 2), pathE = new Int32Array(N + 2);
   const jcum = new Float64Array(N + 2); // cumulative distance of path junction i
@@ -340,8 +365,8 @@ export function createRouter(city, opts = {}) {
     HL = 0;
     bestNode = -1;
     aTx = tx; aTz = tz; aOk = ok; aBestD = Infinity; aExp = 0;
-    if (ok(es, es.a) && !pastGoal(es, es.a, sd)) relax(es.b, (es.length - sd) * cost[es.id] + (fwd ? 0 : UTURN_COST), -1, es.id, tx, tz);
-    if (ok(es, es.b) && !pastGoal(es, es.b, sd)) relax(es.a, sd * cost[es.id] + (fwd ? UTURN_COST : 0), -1, es.id, tx, tz);
+    if (ok(es, es.a) && !pastGoal(es, es.a, sd)) relax(es.b, (es.length - sd) * cost[es.id] + partExtra(es.id, sd, es.length) + (fwd ? 0 : UTURN_COST), -1, es.id, tx, tz);
+    if (ok(es, es.b) && !pastGoal(es, es.b, sd)) relax(es.a, sd * cost[es.id] + partExtra(es.id, 0, sd) + (fwd ? UTURN_COST : 0), -1, es.id, tx, tz);
   }
   // 1 found, 0 no way (the heap ran dry), -1 the budget ran out first.
   function astarRun(budget) {
@@ -364,8 +389,8 @@ export function createRouter(city, opts = {}) {
       for (let q = 0; q < gCount; q++) { // onto a goal edge
         const ge = edges[gE[q]];
         if (inE === ge.id) continue;
-        if (u === ge.a && ok(ge, ge.a) && arriveOk(ge, ge.a)) relax(GOAL, gu + gD[q] * cost[ge.id] + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
-        if (u === ge.b && ok(ge, ge.b) && arriveOk(ge, ge.b)) relax(GOAL, gu + (ge.length - gD[q]) * cost[ge.id] + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
+        if (u === ge.a && ok(ge, ge.a) && arriveOk(ge, ge.a)) relax(GOAL, gu + gD[q] * cost[ge.id] + partExtra(ge.id, 0, gD[q]) + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
+        if (u === ge.b && ok(ge, ge.b) && arriveOk(ge, ge.b)) relax(GOAL, gu + (ge.length - gD[q]) * cost[ge.id] + partExtra(ge.id, gD[q], ge.length) + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
       }
       // A route that must arrive a set way may turn round at a dead end
       // (a gate on a street that ends there is reached that way).
@@ -569,7 +594,8 @@ export function createRouter(city, opts = {}) {
       return q.edges.length > 2 ? Math.max(q.hx || 0, q.hz || 0) * 0.7 : 0;
     };
     // lane point at distance d from `from` along e; d clamped into the edge
-    const lp = (e, from, d) => lanePoint(city, e, from, Math.max(0, Math.min(e.length, d)), 0, P);
+    // (on the drawn lane, as traffic drives it: world/junctions.js drawnLanePoint)
+    const lp = (e, from, d) => drawnLanePoint(city, e, from, Math.max(0, Math.min(e.length, d)), 0, P);
     if (direct) {
       const from = direct > 0 ? es.a : es.b;
       const d0 = direct > 0 ? snapA.d : es.length - snapA.d;
@@ -771,7 +797,7 @@ export function createTracker(router, opts = {}) {
   // comes back on itself a few m over (a U-turn at a dead end or round a
   // median), a car 2 m to the side of the way out is nearer the way back,
   // and the cursor jumped to it (wrong way at speed: a re-route on the line).
-  let bSeg = 0, bAlong = 0;
+  let bSeg = 0, bAlong = 0, bPx = 0, bPz = 0;
   function project(x, z, i0, i1, hx = 0, hz = 0) {
     const X = route.x, Z = route.z, C = route.cum;
     let bd = Infinity, be = Infinity;
@@ -784,7 +810,7 @@ export function createTracker(router, opts = {}) {
       const d = px * px + pz * pz;
       let e = d;
       if ((hx || hz) && dx * hx + dz * hz < -0.3 * Math.sqrt(l2)) { const r = Math.sqrt(d) + BACK_PEN; e = r * r; }
-      if (e < be - 1e-6) { be = e; bd = d; bSeg = i; bAlong = C[i] + (C[i + 1] - C[i]) * t; }
+      if (e < be - 1e-6) { be = e; bd = d; bSeg = i; bAlong = C[i] + (C[i + 1] - C[i]) * t; bPx = px; bPz = pz; }
     }
     return Math.sqrt(bd);
   }
@@ -814,9 +840,9 @@ export function createTracker(router, opts = {}) {
     let off = project(x, z, st.seg - 2, st.seg + 24, hx, hz);
     if (off > OFF_ROUTE_M * 0.5) {
       // Maybe further along (a jump): the whole line, no allocation.
-      const s0 = bSeg, a0 = bAlong;
+      const s0 = bSeg, a0 = bAlong, p0 = bPx, q0 = bPz;
       const offAll = project(x, z, 0, route.n, hx, hz);
-      if (offAll < off - 1) off = offAll; else { bSeg = s0; bAlong = a0; }
+      if (offAll < off - 1) off = offAll; else { bSeg = s0; bAlong = a0; bPx = p0; bPz = q0; }
     }
     st.seg = bSeg;
     st.along = bAlong;
@@ -830,7 +856,12 @@ export function createTracker(router, opts = {}) {
     if (off > OFF_ROUTE_M) st.offT += dt; else st.offT = 0;
     // A missed turn: moving, off the line and not along it (a car cutting a
     // corner is within a few meters of the line, so this does not fire there).
-    if (off > OFF_NEAR_M && spd > 2 && dot < 0.5) st.nearT += dt; else st.nearT = 0;
+    // (0.15 integration 2: or moving away from it at AWAY_MS or more: a
+    // road that leaves the route at a shallow fork, 17 degrees off West
+    // Avenue at Dade Boulevard, Beach, ran along it and only the 18 m rule
+    // caught it, 3 s after the car was 8 m off.)
+    const away = off > 0 ? -spd * (Math.cos(heading) * bPx + Math.sin(heading) * bPz) / off : 0;
+    if (off > OFF_NEAR_M && spd > 2 && (dot < 0.5 || away > AWAY_MS)) st.nearT += dt; else st.nearT = 0;
     const back = st.wrongT >= 4 || (off > OFF_BACK_M && st.wrongT >= OFF_BACK_S);
     if ((st.offT >= OFF_ROUTE_S || (st.nearT >= OFF_NEAR_S && st.sinceSearch >= NEAR_REROUTE_GAP_S) || back) && st.sinceSearch >= REROUTE_GAP_S) {
       if (startSearch(x, z, heading, 'reroute')) {

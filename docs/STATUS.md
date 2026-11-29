@@ -7,6 +7,35 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.15 integration 2 (2026-11-29, on its own branch, no version bump)
+Five failures on the merged tree (Q1, Q2, Q3, R1, R2). Files: world/miami.js, world/pairmerge.js, world/junctions.js, core/route.js, systems/traffic.js, police.js, crew.js, test/regions.test.js (re-pin).
+- Julia Tuttle Causeway, Beach (checklist: median on 95 % of it, allowed 20 %): Q1's crossover at the x = 1400 crop joined the westbound sink to the eastbound source, and so kept the westbound carriageway, 2.4 km that starts at a node no road leads into (its flyover is left out) and that no legal driver can reach; pairDivided then paired it with the eastbound half as a divided road with a 13 m median. crossCropPairs no longer joins a sink whose half runs back, as a plain one-way chain, to a node with no way in that is not a crop end (`deadHalf`); the half is not on the main network and keepMainNetwork leaves it out, as before Q1. Only the Beach changes (graph stats: crossovers per region drop, the dead joins were dropped later anyway). The checklist's 20 % is unchanged; Beach median share 0 %.
+- Downtown edge 2417 "off only on tight pairs": a Q1 crop crossover link (trunk_link at x = 2450), drawn inside the crop by `off` (also 11 more links in the other regions). The edge contract (docs/MAP.md) keeps `off` for the halves of a pair, so the link now lies inside the crop by its two end nodes: both crop ends move width / 2 + 0.5 m (2.45 to 2.6 m) toward the inside, the edges at them recomputed, `off` 0. The strip is where it was; every reader of the node line (GPS line, spawns, edgesNear) now sees the lane where it is drawn.
+- GPS keeps out of the event gates (Beach, 35 -> 18 against at most 17.5): 18 of the 19 gates the avoiding routes still crossed were the start event's own. The router added a gate's penalty only to whole edges; the start edge (driven from the car's place) and the goal edges (to the goal's) paid none. setAvoid now records where each beam crosses an edge and the partial start and goal pieces pay AVOID_COST when a gate lies on them (`partExtra`). Beach plain 36 -> avoid 8 crossings, detours +2.5 % (limit 15 %), no big detour (0 of 30).
+- GPS line and spawns on the drawn lane: world/junctions.js `drawnLanePoint` (citygen lanePoint plus `eoff` and `stripShift`, what traffic drove) is now traffic's lanePoint, route.js `lp`, police trySpawn and spawnTank, crew's ambient spawn. Police pursuit aim points are unchanged.
+- Wrong-turn re-route (gps-audit, a side effect of the Beach sample moving with the edge list): three seeded wrong turns at West Avenue and Dade Boulevard left the route at a 17 degree fork and only the 18 m rule caught them, 2.98 s after 8 m off (p90 bound 2.6). The tracker also counts a car moving away from the line at AWAY_MS (2.5 m/s) or more as heading away (`nearT`). p90 D/B/N/W/S 1.50/2.57/1.50/1.40/1.42 -> 0.65/0.98/0.65/0.62/0.68 s; the "car on the line" audits do not re-route.
+- Road graph cost (build-budget roads, graph and network): keepJoinedRamps asked every ramp for every ramp end and built a grid of every run's cells for a few dozen ends (about 10 ms): now a cell map of the ramps and one pass over the runs for all ends at once (`meetsWays`), 3.5 ms; pairmerge's edge grid is flat CSR arrays. Output identical (cityFingerprint of the whole box and the five regions, before and after). Roads ratio alone (5 cold runs each, best): HEAD 1.93, now 1.76 (runs 1.76 to 2.24 on a quiet box; the calibration itself moves 76 to 99 ms). Not reached: 1.6. The stage is cold code and pointer chasing (an edge to node read costs about 130 ns here, warm), spread over readWays 25, split and merge 25, linkReps and chains 20, collapsePairs 40 (228 runs, no run quadratic), harmonizeStreets 33 and the Q1 passes 16 ms (crossovers 7, drains 7, traps 2); no single cut is over 5 ms. The test can still read over 1.9 under load.
+- H1 "slowest call peds 10.10 ms": not peds. With per-call wall and CPU logged, the slow calls take 0.05 to 0.2 ms wall and 4 to 15 ms of process CPU: process.cpuUsage counts every thread, and V8's background TurboFan jobs (stepPed 17.5 ms, pickBlock 14.6, createGridIndex 15, buildAreas 12, updateLotCars 12.6, several after deopts of drive 0's code on new maps) land in whichever call runs when they end; no garbage collection runs in those calls. The same on the tree before Q1 (4.7 / 8.0 / 7.5 ms alone), and the full suite run here read "parked 9.63 ms". Alone now: 4.8 / 5.7 / 7.0 / 8.6. Not changed: no lazy first read or geometry build happens in the timed steps. Measuring main-thread CPU (process.threadCpuUsage, as build-budget does) would measure the step itself; that is a test change for the owner.
+- Re-pin (test/regions.test.js, all six: nodes, edges, lots, lot grids; Beach buildings): the crop ends of the crossover links moved 2.45 to 2.6 m inside, and the Beach's unreachable Julia Tuttle westbound left out.
+- Audit (road-audit, street-align; D/B/N/W/S; before = HEAD of this package):
+
+| Metric (D/B/N/W/S) | before | after |
+|---|---|---|
+| width change over 1 m | 54 / 49 / 12 / 43 / 51 (209) | 54 / 49 / 12 / 43 / 51 (209) |
+| width change over 3 m | 36 / 45 / 12 / 36 / 43 (172) | 36 / 45 / 12 / 36 / 43 (172) |
+| class changes at a joint | 25 / 20 / 7 / 14 / 11 (77) | 25 / 20 / 7 / 14 / 11 (77) |
+| median toggles | 6 / 11 / 8 / 4 / 10 (39) | 6 / 11 / 8 / 4 / 10 (39) |
+| jog drawn over 1 m | 43 / 29 / 9 / 20 / 27 (128) | 43 / 29 / 9 / 20 / 27 (128) |
+| junctions over 800 / 1500 m2 | 49 / 6 | 49 / 6 |
+| slivers (m) | 74 / 34 / 6 / 24 / 10 (148) | 74 / 34 / 6 / 24 / 10 (148) |
+| strip over strip (m) | 156 / 4 / 0 / 12 / 0 (172) | 156 / 4 / 0 / 12 / 0 (172) |
+| through divide / curb jumps | 53/67, 38/57, 13/19, 21/30, 35/39 | 53/67, 39/58, 13/19, 21/30, 35/39 |
+| pair runs / spread bad | 80/57, 78/53, 39/18, 68/44, 212/54 | 80/57, 75/50, 39/18, 68/44, 212/54 |
+| merged curbs apart / samples | 43/56, 155/556, 31/63, 22/72, 119/280 | the same |
+| yellow apart / samples | 2/86, 11/955, 0/131, 13/115, 10/500 | the same |
+
+- Whole box build (node --test test/miami.test.js alone, three runs): wall 1383 / 1499 / 1342 ms (cpu 2455 / 2538 / 2347), under 1.7 s.
+
 ## Q3 long drive: lanes follow the strip (2026-11-29, on its own branch, no version bump)
 - Files: systems/traffic.js (`lanePoint` adds `stripShift`), scripts/longdrive.mjs (wrongway detector), test/traffic.test.js (lane inside the curbs at shifted pair ends), test/longdrive.test.js (zero curb and wrongway on 2 km of Beach), docs/LONGDRIVE.md (Q3 section and table). No re-pins, no world change.
 - Lanes (traffic, police and crew drive through it): wheel lines outside the drawn curbs, static over every lane of every non-inner edge, m: Beach 310 -> 0, Downtown 410 -> 0, North 128 -> 0, West 74 -> 0, South 226 -> 0.
