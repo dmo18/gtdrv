@@ -102,7 +102,11 @@ test('a street dividing at a junction: its two halves end on one mouth line', ()
   // (141 pairs before WP1: world/pairmerge.js draws most halves under 4 m
   // apart as one two-way road, which has one mouth by construction; the
   // divided halves that stay are the sample.)
-  assert.ok(pairs > 30, `${pairs} pairs`);
+  // (0.15 R2: 18 pairs; pairs that are one road but for a wide spot, that
+  // run curb to curb to a street's end or whose partners disagree are one
+  // road now too. The floor keeps the sample from going empty; the share
+  // bound below is unchanged.)
+  assert.ok(pairs > 12, `${pairs} pairs`);
   assert.ok(even / pairs > 0.9, `${even} of ${pairs} on one mouth line`);
 });
 

@@ -218,18 +218,22 @@ const RAMPS = {
   // 0.15 re-pin (deliberate, docs/STATUS.md "0.15 integration"): pairs drawn
   // as one road (world/pairmerge.js) take edges out of the seeded order, so
   // the same place draws another name: a launch.
-  'miami-beach': ['stunt_palm_island_skip', 'stunt_miami_beach_launch'],
+  // 0.15 R2 re-pin (deliberate, docs/STATUS.md "0.15 roads R2"): more pairs
+  // drawn as one road change the seeded edge order again: a leap.
+  'miami-beach': ['stunt_palm_island_skip', 'stunt_miami_beach_leap'],
   'miami-north': ['stunt_wynwood_kicker', 'stunt_edgewater_launch', 'stunt_dock_kicker', 'stunt_dock_splash'],
   // 0.9.0 re-pin (deliberate): the West's generated ramp follows the settled
   // lots (junction-band boundary cells are lots now), a Little Havana launch.
   // 0.13.7 re-pin (deliberate, as the Beach above): a Civic Center launch.
   // 0.15 re-pin (deliberate, as the Beach above): an Overtown skip.
-  'miami-west': ['stunt_little_havana_hop', 'stunt_overtown_skip'],
+  // 0.15 R2 re-pin (deliberate, as the Beach above): a Little Havana kicker.
+  'miami-west': ['stunt_little_havana_hop', 'stunt_little_havana_kicker'],
   // 0.9.0 re-pin (deliberate): the South's two generated ramps follow the
   // settled lots too.
   // 0.13.7 re-pin (deliberate, as the Beach above): two launches.
   // 0.15 re-pin (deliberate, as the Beach above): a Shenandoah hop.
-  'miami-south': ['stunt_bay_heights_launch', 'stunt_shenandoah_hop'],
+  // 0.15 R2 re-pin (deliberate, as the Beach above): a leap and a skip.
+  'miami-south': ['stunt_bay_heights_leap', 'stunt_shenandoah_skip'],
 };
 
 test('regions: every region has at least two ramps, on land or in the water, clear of buildings, inside the crop', () => {

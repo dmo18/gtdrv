@@ -2118,7 +2118,7 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // street (world/pairmerge.js); a true divided road is kept.
   const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S) });
   // One cross section along each street (0.13.7 road logic).
-  harmonizeStreets(g.nodes, g.edges, pm.made || null);
+  harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S) });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   const joined = pm.collapsed ? { uf: new Int32Array(g.nodes.length + 1), nodes: 0, edges: 0 } : { uf: g.uf, nodes: g.nodes.length, edges: g.edges.length };

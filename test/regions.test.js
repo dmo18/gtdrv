@@ -105,13 +105,19 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // triangle-island legs in world/junctions.js, curb spots on 30 % of the
 // slots) move nodes (ring data), buildings, lots and lot grids; the edges
 // are WP1's, unchanged.
+// 0.15 roads R2 re-pin (deliberate; docs/STATUS.md "0.15 roads R2"): more
+// pairs are one road (curb to curb to a street's end, one road but for a
+// wide spot, partners that disagree, a link under the pair dropped), one
+// class and one section along a street, short bridges keep the street's
+// width: node and edge ids, widths, lanes and classes change in every
+// region; buildings, lots and lot grids follow the strips. All six change.
 const PINNED = {
-[WHOLE_BOX]: { nodes: '9fc55b59', edges: 'd6ed4a9b', buildings: 'bcc19ddc', lots: '53a11f4d', lotGrid: 'bec64390' },
-  'miami-downtown': { nodes: '95053c99', edges: 'd4ed92e9', buildings: '694d95a0', lots: 'a987ad35', lotGrid: '929aedac' },
-  'miami-beach': { nodes: 'aba4f55b', edges: 'f65946dc', buildings: '989177de', lots: '8d176eb9', lotGrid: '960be020' },
-  'miami-north': { nodes: '461e0c7d', edges: '4b15a088', buildings: '9ac0c507', lots: 'e4723fb8', lotGrid: 'd8a8cd53' },
-  'miami-west': { nodes: '7d721bd2', edges: '1fecb300', buildings: '1c08096b', lots: 'a94f4e3b', lotGrid: 'e6f4ef5e' },
-  'miami-south': { nodes: '317b151a', edges: '8eb8770e', buildings: '68c1e62f', lots: '7d8eb14d', lotGrid: 'c21fe27b' },
+  [WHOLE_BOX]: { nodes: '5d96b12f', edges: '385dd2ce', buildings: '7b623c05', lots: '65f9a4e9', lotGrid: '6ccca3f1' },
+  'miami-downtown': { nodes: '8c3209cc', edges: '03f7e4c5', buildings: 'f766fff4', lots: 'aa0b92ba', lotGrid: 'd7b09806' },
+  'miami-beach': { nodes: '9195f6a7', edges: '6d7bbc13', buildings: '295fbee2', lots: 'a81384f7', lotGrid: '3623cd94' },
+  'miami-north': { nodes: '8d2d4ab8', edges: '9ce177fa', buildings: '7ace9f5f', lots: 'c21a9be3', lotGrid: '63a5ad72' },
+  'miami-west': { nodes: 'b55a87f9', edges: '7ce5a3f0', buildings: '26db0d25', lots: '58745618', lotGrid: '1357772b' },
+  'miami-south': { nodes: 'a3938dd4', edges: '436e2f24', buildings: 'b29800fc', lots: '7e89ece9', lotGrid: '8248a05f' },
 };
 const fpOf = (c) => {
   const f = cityFingerprint(c);

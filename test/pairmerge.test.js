@@ -99,15 +99,35 @@ test('a tight pair (curb gap under COLLAPSE_GAP m) is one street however long', 
   assert.equal(g.edges.filter((e) => e.oneway).length, 0);
 });
 
+// (0.15 R2: the island of this case is real, the halves 16 m apart; it
+// was 8 m, 0.8 m of curb gap between two 7.2 m halves: one road, below.)
 test('a street that ends in a one-way loop round an island keeps its loop (no dead end made)', () => {
   const g = graph();
   const w0 = g.node(-100, 0), t0 = g.node(0, 0);
-  const s0 = g.node(10, 4), s1 = g.node(40, 4), n1 = g.node(40, -4), n0 = g.node(10, -4);
+  const s0 = g.node(10, 8), s1 = g.node(40, 8), n1 = g.node(40, -8), n0 = g.node(10, -8);
   g.edge(w0, t0, AVE);
   g.edge(t0, s0, HALF); g.edge(s0, s1, HALF); g.edge(s1, n1, { class: 'secondary', name: '', oneway: 1 }); g.edge(n1, n0, HALF); g.edge(n0, t0, HALF);
   const st = collapsePairs(g.nodes, g.edges);
   assert.equal(st.collapsed, 0);
   assert.equal(g.edges.length, 6);
+});
+
+// (0.15 R2) The two ways of a street drawn side by side to its end (a curb
+// gap under COLLAPSE_GAP m all along: no island) are one road even where
+// the street then ends: one two-way road to a dead end, not a loop of two
+// one-ways drawn over each other.
+test('a street whose two one-ways run curb to curb to its end is one two-way road to a dead end', () => {
+  const g = graph();
+  const w0 = g.node(-100, 0), t0 = g.node(0, 0);
+  const s0 = g.node(10, 4), s1 = g.node(60, 4), n1 = g.node(60, -4), n0 = g.node(10, -4);
+  g.edge(w0, t0, AVE);
+  g.edge(t0, s0, HALF); g.edge(s0, s1, HALF); g.edge(s1, n1, { class: 'secondary', name: '', oneway: 1 }); g.edge(n1, n0, HALF); g.edge(n0, t0, HALF);
+  const st = collapsePairs(g.nodes, g.edges);
+  assert.equal(st.collapsed, 1);
+  whole(g.nodes, g.edges);
+  const ave = g.edges.filter((e) => e.name === 'Test Avenue');
+  assert.ok(ave.length >= 2 && ave.every((e) => !e.oneway), 'two-way to the end');
+  assert.equal(g.nodes.filter((n) => n.edges.length === 1).length, 2, 'the far end is a dead end (and the start)');
 });
 
 test('a street that splits round a triangle island where it meets a cross street ends in one node', () => {

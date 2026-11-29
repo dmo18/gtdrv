@@ -23,6 +23,12 @@ import { roadProfile, PAIR_MAX } from './roadprofile.js';
 // length is one street (today's `off` pairs and sliver medians).
 export const COLLAPSE_GAP = 4;
 export const COLLAPSE_SHARE = 0.4;
+// A run whose curb gap is under COLLAPSE_GAP m along this share of it is
+// one road even where its collapse leaves the street a dead end.
+export const ONE_ROAD_SHARE = 0.85;
+// A run under COLLAPSE_GAP along SPOT_NEAR of it whose curb gap reaches
+// MEDIAN_KEEP m (but not SPOT_GAP) along at most SPOT_SHARE of it.
+const SPOT_NEAR = 0.6, SPOT_SHARE = 0.08, SPOT_GAP = 20;
 // A bubble (both ends meet the two-way street of its name) shorter than
 // BUBBLE_LEN m is one street while its curb gap stays under BUBBLE_GAP m;
 // a run of tight halves while its gap stays under MEDIAN_KEEP m (a real
@@ -79,7 +85,9 @@ function footOn(nodes, H, S, x, z) {
 
 // nodes, edges: the road graph as walkChains made it (miami.js), before
 // harmonizeStreets. opts.curb: street names that park on both curbs
-// (miami.js bothCurbs). Mutates the graph: the edges of every
+// (miami.js bothCurbs); opts.log: (optional, 0.15 R2) an array that gets
+// { why, name, x, z, ... } for every run kept as it is (a developer aid).
+// Mutates the graph: the edges of every
 // collapsed run are replaced by one two-way chain along the mean of the two
 // halves; the nodes of both halves are merged into the chain's nodes by
 // station (the cross streets that met either half end on the chain); the
@@ -136,6 +144,8 @@ export function collapsePairs(nodes, edges, opts = {}) {
   };
   const NEAR = [];
   const partner = new Int32Array(NE).fill(-1);
+  // The curb gap at each paired edge's middle (as collapseRun measures it).
+  const gapK = new Float64Array(NE);
   for (const list of byName.values()) {
     if (list.length < 2) continue;
     for (let i = 0; i < list.length; i++) {
@@ -155,6 +165,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
         if (-lat < bd || (-lat === bd && o.id < best)) { bd = -lat; best = o.id; }
       }
       partner[list[i]] = best;
+      if (best >= 0) gapK[list[i]] = bd - (e.width - e.parkL + edges[best].width - edges[best].parkL) / 2;
     }
   }
   // ---- Chain continuity: the straightest one-way of the name leaving
@@ -187,12 +198,18 @@ export function collapsePairs(nodes, edges, opts = {}) {
   const find = (v) => { while (uf[v] !== v) { uf[v] = uf[uf[v]]; v = uf[v]; } return v; };
   const join = (p, q) => { const a = find(p), b = find(q); if (a !== b) uf[a] = b; };
   const inRun = new Uint8Array(NE);
+  // (0.15 R2) A run is cut where its halves go from one road (a curb gap
+  // under COLLAPSE_GAP m) to a real median (BUBBLE_GAP m or more) or back:
+  // Alton Road, MacArthur Causeway and Pine Tree Drive are one road for
+  // long stretches and divided for others, and were kept divided all along
+  // for one wide stretch.
+  const regimeBreak = (k, f) => (gapK[k] < COLLAPSE_GAP && gapK[f] >= BUBBLE_GAP) || (gapK[f] < COLLAPSE_GAP && gapK[k] >= BUBBLE_GAP);
   for (let k = 0; k < NE; k++) {
     if (partner[k] < 0) continue;
     inRun[k] = 1;
     join(k, partner[k]);
     const f = nextOf[k];
-    if (f >= 0 && partner[f] >= 0 && turnDot[k] >= RUN_DOT) join(k, f);
+    if (f >= 0 && partner[f] >= 0 && turnDot[k] >= RUN_DOT && !regimeBreak(k, f)) join(k, f);
   }
   // Split legs: from a paired edge back (or on) through unpaired one-ways
   // of the name, under LEG_MAX m in all, to a node with the two-way street
@@ -269,7 +286,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
       const k = l[q];
       if (!inRun[k]) continue;
       if (first < 0) { first = k; continue; }
-      if (find(k) !== find(first) && edges[k].name === edges[first].name && !sameTwoWay(n.id, edges[k].name)) join(k, first);
+      if (find(k) !== find(first) && edges[k].name === edges[first].name && !sameTwoWay(n.id, edges[k].name) && !(partner[k] >= 0 && partner[first] >= 0 && regimeBreak(k, first))) join(k, first);
     }
   }
   // ---- Each run: two halves (parity along partners), each one path.
@@ -287,40 +304,56 @@ export function collapsePairs(nodes, edges, opts = {}) {
   const moved = new Uint8Array(nodes.length);
   const deg0 = new Int32Array(nodes.length);
   for (let k = 0; k < nodes.length; k++) deg0[k] = nodes[k].edges.length;
+  const log = opts.log || null;
+  let runInfo = null;
   for (const list of members.values()) {
     stats.runs++;
     if (collapseRun(list)) stats.collapsed++;
     else stats.kept++;
   }
+  function no(why) {
+    if (log) log.push({ why, ...runInfo, name: edges[runInfo.k].name });
+    return false;
+  }
   function collapseRun(list) {
+    runInfo = log ? { k: list[0], n: list.length, x: Math.round(nodes[edges[list[0]].a].x), z: Math.round(nodes[edges[list[0]].a].z) } : null;
     // Halves by parity: partners opposite, chain neighbors alike.
     half[list[0]] = 0;
     const queue = [list[0]];
-    for (let qi = 0; qi < queue.length; qi++) {
+    let odd = false;
+    for (let qi = 0; qi < queue.length && !odd; qi++) {
       const k = queue[qi], h = half[k];
       const nb = [partner[k], 1 - h, nextOf[k], h, prevOf[k], h, legMate[k], 1 - h];
       for (let t = 0; t < 8; t += 2) {
         const o = nb[t];
         if (o < 0 || !inRun[o] || find(o) !== find(k)) continue;
-        if (half[o] < 0) { half[o] = nb[t + 1]; queue.push(o); } else if (half[o] !== nb[t + 1]) return false;
+        if (half[o] < 0) { half[o] = nb[t + 1]; queue.push(o); } else if (half[o] !== nb[t + 1]) { odd = true; break; }
       }
     }
-    if (queue.length !== list.length) return false;
+    if (odd || queue.length !== list.length) {
+      // (0.15 R2) A short run whose partners do not agree (a small island
+      // with a crossing, three short legs): the halves by direction.
+      let len = 0;
+      for (const k of list) len += edges[k].length;
+      if (len >= 2 * BUBBLE_LEN) return no(odd ? 'parity' : 'parity2');
+      const e0 = edges[list[0]];
+      for (const k of list) half[k] = edges[k].ux * e0.ux + edges[k].uz * e0.uz >= 0 ? 0 : 1;
+    }
     const H = [[], []];
     for (const k of list) H[half[k]].push(k);
-    if (!H[0].length || !H[1].length) return false;
+    if (!H[0].length || !H[1].length) return no('onehalf');
     // Each half one path, in its own direction (edges, then nodes).
     const P = [null, null], S = [null, null], EH = [null, null];
     for (let h = 0; h < 2; h++) {
       let start = -1;
       for (const k of H[h]) {
         const p = prevOf[k];
-        if (p < 0 || !inRun[p] || find(p) !== find(k)) { if (start >= 0) return false; start = k; }
+        if (p < 0 || !inRun[p] || find(p) !== find(k)) { if (start >= 0) return no('path'); start = k; }
       }
-      if (start < 0) return false;
+      if (start < 0) return no('path');
       const path = [start];
       for (let k = nextOf[start]; k >= 0 && inRun[k] && find(k) === find(start) && path.length <= H[h].length; k = nextOf[k]) path.push(k);
-      if (path.length !== H[h].length) return false;
+      if (path.length !== H[h].length) return no('path');
       const ns = [edges[path[0]].a], arc = [0];
       for (const k of path) { ns.push(edges[k].b); arc.push(arc[arc.length - 1] + edges[k].length); }
       P[h] = ns; S[h] = arc; EH[h] = path;
@@ -329,12 +362,12 @@ export function collapsePairs(nodes, edges, opts = {}) {
     const A = P[0], B = P[1], SA = S[0], SB = S[1];
     // A run whose inner nodes an earlier collapse moved is kept as it is
     // (its ends may have moved: two streets' splits meeting at one place).
-    for (let h = 0; h < 2; h++) for (let i = 1; i + 1 < P[h].length; i++) if (moved[P[h][i]]) return false;
+    for (let h = 0; h < 2; h++) for (let i = 1; i + 1 < P[h].length; i++) if (moved[P[h][i]]) return no('moved');
     const lenA = SA[SA.length - 1], lenB = SB[SB.length - 1];
     // ---- Gap along the run (curb to curb, the inner parking lane left out
     // as pairDivided leaves it out).
     const wIn = (e) => e.width - e.parkL;
-    let near = 0, all = 0, maxGap = 0;
+    let near = 0, all = 0, maxGap = 0, wideLen = 0;
     for (let h = 0; h < 2; h++) {
       const own = EH[h], O = P[1 - h], OS = S[1 - h], OE = EH[1 - h];
       for (const k of own) {
@@ -344,6 +377,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
         all += e.length;
         if (gap < COLLAPSE_GAP) near += e.length;
         if (inRun[k] === 1 && gap > maxGap) maxGap = gap;
+        if (inRun[k] === 1 && gap >= MEDIAN_KEEP) wideLen += e.length;
       }
     }
     const closed = (p, q) => p === q || (sameTwoWay(p, edges[list[0]].name) && sameTwoWay(q, edges[list[0]].name));
@@ -352,7 +386,15 @@ export function collapsePairs(nodes, edges, opts = {}) {
     for (const k of list) if (partner[k] >= 0) legsOnly = false;
     // (A bubble with no stretch of median BUBBLE_GAP m or wider; a run of
     // mostly tight halves with none MEDIAN_KEEP m or wider: a real median.)
-    if (!(legsOnly || (bubble && maxGap < BUBBLE_GAP) || (near >= COLLAPSE_SHARE * all && maxGap < MEDIAN_KEEP))) return false;
+    // (0.15 R2) Halves that are one road along nearly all of the run (the
+    // two ways of a street drawn on top of each other, or a refuge in a
+    // street that ends): one road even where the street then ends.
+    const oneRoad = near >= ONE_ROAD_SHARE * all && maxGap < COLLAPSE_GAP;
+    if (runInfo) { runInfo.len = Math.round((lenA + lenB) / 2); runInfo.maxGap = Math.round(maxGap * 10) / 10; runInfo.near = Math.round((100 * near) / all); runInfo.bubble = bubble; }
+    // (0.15 R2) A long run that is one road but for a short wide spot (an
+    // island at one junction it meets): one road; the island goes.
+    const spot = near >= SPOT_NEAR * all && wideLen <= SPOT_SHARE * all && maxGap < SPOT_GAP;
+    if (!(legsOnly || (bubble && maxGap < BUBBLE_GAP) || (near >= COLLAPSE_SHARE * all && maxGap < MEDIAN_KEEP) || spot)) return no('gap');
     // ---- Stations: every node of both halves on half A's line, at the
     // middle between it and its foot on the other half.
     const inA = new Set(A), itN = [], itS = [], itX = [], itZ = [], itShared = [];
@@ -372,7 +414,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
     }
     const m = itN.length;
     // (A node twice: a loop; kept as it is.)
-    if (new Set(itN).size !== m) return false;
+    if (new Set(itN).size !== m) return no('loop');
     for (let i = 0; i < m; i++) itemOf[itN[i]] = i;
     const clear = () => { for (let i = 0; i < itN.length; i++) itemOf[itN[i]] = -1; };
     const order = Array.from({ length: m }, (_, i) => i).sort((p, q) => itS[p] - itS[q] || itN[p] - itN[q]);
@@ -413,7 +455,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
           const crosses = inA.has(itN[i]) !== inA.has(itN[o]) && !itShared[i] && !itShared[o];
           if (crosses && (!g.name || LINKCLS.test(g.cls))) { if (!drop.includes(g.id)) drop.push(g.id); continue; }
           clear();
-          return false;
+          return no('link');
         }
         cj(i, o);
       }
@@ -472,7 +514,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
           // A node just off the street ends up on its node: it joins the
           // node (its edges with it), and the check starts again.
           const out = itemOf[g.a] < 0 ? g.a : itemOf[g.b] < 0 ? g.b : -1;
-          if (out < 0 || ++absorbed > 3 || nodes[out].edges.some((k) => k < NE && inRun[k])) { clear(); return false; }
+          if (out < 0 || ++absorbed > 3 || nodes[out].edges.some((k) => k < NE && inRun[k])) { clear(); return no('absorb'); }
           itemOf[out] = itN.length;
           clusterOf.push(clusterOf[itemOf[g.a === out ? g.b : g.a]]);
           itN.push(out);
@@ -486,7 +528,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
           // The two one-ways of a cross street (its own split) now between
           // the same two nodes, opposite: one two-way road (as addEdge).
           const h = edgeAt(seenPair.get(key));
-          if (!g.oneway || !h.oneway || g.name !== h.name || endOf(g.a) !== endOf(h.b) || twin.includes(h.id)) { clear(); return false; }
+          if (!g.oneway || !h.oneway || g.name !== h.name || endOf(g.a) !== endOf(h.b) || twin.includes(h.id)) { clear(); return no('twin'); }
           twin.push(h.id, g.id);
         } else seenPair.set(key, g.id);
         ext.push(g.id);
@@ -494,7 +536,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
     }
     for (let c = 0; c + 1 < nc; c++) {
       const key = rep[c] < rep[c + 1] ? rep[c] * 1e7 + rep[c + 1] : rep[c + 1] * 1e7 + rep[c];
-      if (seenPair.has(key) || Math.hypot(cx[c + 1] - cx[c], cz[c + 1] - cz[c]) < 0.5) { clear(); return false; }
+      if (seenPair.has(key) || Math.hypot(cx[c + 1] - cx[c], cz[c + 1] - cz[c]) < 0.5) { clear(); return no('cluster'); }
     }
     // No dead end made: a street that ends in a one-way loop round an
     // island (a turnaround) keeps its loop (no U-turn at a dead end).
@@ -510,7 +552,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
     // crop, one road end is fine.)
     const wasEnd = new Uint8Array(nc).fill(1);
     for (let i = 0; i < m; i++) if (deg0[itN[i]] !== 1) wasEnd[clusterOf[i]] = 0;
-    for (let c = 0; c < nc; c++) if (deg[c] < 2 && !wasEnd[c]) { clear(); return false; }
+    for (let c = 0; c < nc; c++) if (deg[c] < 2 && !wasEnd[c] && !oneRoad) { clear(); return no('deadend'); }
     // No other road under the new one: a road (a ramp, a link) running
     // along the street within its width keeps the pair as it is.
     for (let c = 0; c + 1 < nc; c++) {
@@ -521,11 +563,11 @@ export function collapsePairs(nodes, edges, opts = {}) {
         for (let q = 0; q < NEAR.length; q++) {
           const k = NEAR[q], g = edges[k], a = nodes[g.a], b = nodes[g.b];
           if ((px < a.x - 30 && px < b.x - 30) || (px > a.x + 30 && px > b.x + 30) || (pz < a.z - 30 && pz < b.z - 30) || (pz > a.z + 30 && pz > b.z + 30)) continue;
-          if (dead[k] || runEdge(k) || ext.includes(k)) continue;
+          if (dead[k] || runEdge(k) || ext.includes(k) || drop.includes(k)) continue;
           const u = (px - a.x) * g.ux + (pz - a.z) * g.uz;
           if (u < 0 || u > g.length) continue;
           const lat = Math.abs(-(px - a.x) * g.uz + (pz - a.z) * g.ux);
-          if (lat < (g.width + edges[list[0]].width) / 2 && Math.abs(g.ux * dx + g.uz * dz) > 0.9 * L) { clear(); return false; }
+          if (lat < (g.width + edges[list[0]].width) / 2 && Math.abs(g.ux * dx + g.uz * dz) > 0.9 * L) { clear(); return no('under'); }
         }
       }
     }

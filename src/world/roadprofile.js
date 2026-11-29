@@ -133,13 +133,13 @@ export function roadProfile(way, opts = {}) {
   // collector, or a street the hand table names (opts.curbParking), on
   // both. The curb is the right one here; harmonizeStreets puts every edge
   // of one street on the same curb.
-  const byClass = PARKING.has(cls) || (!oneway && !!name && PARK_AS_RESIDENTIAL.has(cls));
+  const byClass = PARKING.has(cls) || (!oneway && !!name && PARK_AS_RESIDENTIAL.has(cls)) || AVENUE_PARK.has(name);
   const park = (byClass || opts.curbParking) && !way.bridge && !ped ? PARK_W : 0;
   let parkL = 0, parkR = 0;
   if (oneway) {
     parkR = lanesF <= 3 ? park : 0;
     parkL = lanesF <= 2 ? park : 0;
-  } else if (!center && lanesF === 1) {
+  } else if (!center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(name)))) {
     parkR = park;
     parkL = LOCAL_TIER.has(cls) && !opts.curbParking ? 0 : park;
   }
@@ -267,20 +267,57 @@ export function pairDivided(nodes, edges, edgesNear) {
     e.parkL = 0;
     e.width = profileWidth(e);
   }
+  // Raised median or one road: judged as if both halves parked on both
+  // curbs where their class parks, so a half drawn narrower (no parking
+  // against the partner, fewer lanes than a bad tag) does not turn the
+  // space it gave up into a median.
+  const tight = new Uint8Array(edges.length);
+  const gapOf = (e) => dist[e.id] - (e.width + found[e.id].width) / 2;
   for (const e of edges) {
     const best = found[e.id];
     if (!best) continue;
     const bd = dist[e.id];
-    const gap = bd - (e.width + best.width) / 2;
-    // Raised median or one road: judged as if both halves parked on both
-    // curbs where their class parks, so a half drawn narrower (no parking
-    // against the partner, fewer lanes than a bad tag) does not turn the
-    // space it gave up into a median.
     const gapN = bd - (nominalW(e) + nominalW(best)) / 2;
+    tight[e.id] = gapOf(e) >= MEDIAN_MIN && gapN >= MEDIAN_MIN ? 0 : 1;
+  }
+  // (0.15 R2) Two halves that are each other's partner agree: a median when
+  // their mean gap is MEDIAN_MIN m or more and neither overlaps the other,
+  // else one road. (Each measured at its own middle, a half where the two
+  // converge called the pair one road and its partner a median: the one
+  // drew its yellow line on the middle line, the other on its own curb.)
+  for (const e of edges) {
+    const p = found[e.id];
+    if (!p || p.id < e.id || found[p.id] !== e || tight[e.id] === tight[p.id]) continue;
+    const ge = gapOf(e), gp = gapOf(p);
+    const v = (ge + gp) / 2 >= MEDIAN_MIN ? (Math.min(ge, gp) >= 0 ? 0 : -1) : 1;
+    if (v >= 0) tight[e.id] = tight[p.id] = v;
+  }
+  // (And a one-road half whose partner has a median of its own, measured
+  // against another edge: a median too while the two gaps say so.)
+  for (const e of edges) {
+    const p = found[e.id];
+    if (!p || !tight[e.id] || tight[p.id] || !found[p.id] || found[p.id] === e) continue;
+    const ge = gapOf(e);
+    // (Or where the two meet at a node of both: the half that converges
+    // on its partner's median end.)
+    const meet = e.a === p.a || e.a === p.b || e.b === p.a || e.b === p.b;
+    if ((ge >= 0 || meet) && (Math.max(ge, 0) + gapOf(p)) / 2 >= MEDIAN_MIN) tight[e.id] = 0;
+  }
+  // (A one-road half whose partner pairs with nothing keeps its own line:
+  // its partner does not move to the middle line to meet it.)
+  for (const e of edges) {
+    const p = found[e.id];
+    if (p && tight[e.id] && !found[p.id] && gapOf(e) >= 0) tight[e.id] = 0;
+  }
+  for (const e of edges) {
+    const best = found[e.id];
+    if (!best) continue;
+    const bd = dist[e.id];
+    const gap = gapOf(e);
     e.pair = best.id;
     e.divided = true;
-    if (gap >= MEDIAN_MIN && gapN >= MEDIAN_MIN) {
-      e.median = round2(gap);
+    if (!tight[e.id]) {
+      e.median = round2(Math.max(gap, MEDIAN_MIN));
       e.off = 0;
     } else {
       e.median = 0;
@@ -336,17 +373,44 @@ const nominalW = (e) => (PARKING.has(e.cls) && !e.bridge && !e.ped ? e.width + 2
 // at a bend: OSM changes the class of one street mid-way (Meridian Avenue
 // living_street and residential, Northwest 3rd Avenue residential and
 // tertiary), and the road doubled in width there; each edge keeps its
-// class and its class's lane caps. Bridges keep no parking. Pedestrian
-// streets and causeways are left alone.
+// class and its class's lane caps (0.15 R2: no longer; see below). Bridges
+// keep no parking (0.15 R2: a short bridge of a two-way street keeps the
+// width as a shoulder). Pedestrian streets and causeways are left alone.
 // (0.15 WP1) Lanes across a split: a one-way half of a divided street that
 // runs on straight from a two-way block of its name takes the lanes per
 // direction of that street's one cross section (a 2 + 2 avenue splits into
 // halves of 2, not of 1 or 3). Parking stays per kind.
 // (0.15 WP1) One curb: a street that parks on one curb parks on the same
 // side along all its edges (the side by a position hash of the street).
-// Mutates edges (lanesF, lanesB, center, parkL, parkR, width, avenue);
+// (0.15 R2) One class along a street (within one tier), sections chosen
+// along the street (sectionsOf: tags kept where they hold for blocks, few
+// changes, at junctions), a local street's one-way stretch one lane with
+// both curbs against 1 + 1 on one curb, halves of a local or collector
+// street the lanes of its two-way blocks. opts.curb: the both-curb street
+// names (miami.js bothCurbs), whose data and curbs stay as mapped.
+// Mutates edges (cls, lanesF, lanesB, center, parkL, parkR, width, avenue);
 // returns the count of edges changed.
 const RUN_COS = Math.cos((35 * Math.PI) / 180), FORK = (15 * Math.PI) / 180;
+// Class tiers a street may be made one class across (links, service roads
+// and pedestrian ways are left alone).
+const TAG_VOTE = 1000;
+// (0.15 R2) Two classes a split joins for lanes: within one tier (5th
+// Street's primary halves are not the residential tail it ends in).
+const mainCls = (m) => {
+  let best = '', bl = -1;
+  if (m) for (const [c, len] of m) if (len > bl) { best = c; bl = len; }
+  return best;
+};
+const nearTier = (a, b) => a === b || (TIER[a] !== undefined && TIER[b] !== undefined && Math.abs(TIER[a] - TIER[b]) <= 1);
+const SECTION_JUNCTION = 3.5, SECTION_BEND = 8;
+// (0.15 R2) A short bridge of a two-way street (a canal or a bayou
+// crossing) keeps its street's width: what is the parking lane off the
+// bridge is a paved shoulder on it (nothing parks on a bridge: the curb
+// spots and curb cars skip bridges). A long bridge, or a carriageway of a
+// divided road, has none.
+const SHOULDER_BRIDGE_MAX = 250;
+const noShoulder = (e) => !!e.bridge && (e.oneway || e.length > SHOULDER_BRIDGE_MAX);
+const TIER = { living_street: 0, unclassified: 0, residential: 0, road: 0, tertiary: 1, secondary: 2, primary: 3, trunk: 4, motorway: 5 };
 // Parking key with left and right swapped (an edge running against its
 // street's frame).
 const swapLR = (k) => ((k & 1) << 1) | ((k & 2) >> 1);
@@ -363,7 +427,8 @@ function sideHash(name, x, z) {
 }
 // made: (optional) a mark per edge id, 1 on the two-way edges collapsePairs
 // made of a pair (world/pairmerge.js).
-export function harmonizeStreets(nodes, edges, made = null) {
+export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
+  const curb = opts.curb || [];
   const n = edges.length;
   const isMade = (e) => !!made && made[e.id] === 1;
   // Street groups: a union-find with each edge's direction against its
@@ -371,6 +436,8 @@ export function harmonizeStreets(nodes, edges, made = null) {
   const uf = new Int32Array(n), par = new Uint8Array(n);
   for (let i = 0; i < n; i++) uf[i] = i;
   let fp = 0;
+  // The edge each edge runs on into at its a and b ends (-1: none).
+  const linkA = new Int32Array(n).fill(-1), linkB = new Int32Array(n).fill(-1);
   const find = (v) => {
     let r = v, p = 0;
     while (uf[r] !== r) { p ^= par[r]; r = uf[r]; }
@@ -391,9 +458,6 @@ export function harmonizeStreets(nodes, edges, made = null) {
     if (f === e || skip(f)) return -2;
     if (e.oneway !== f.oneway || (e.name || '') !== (f.name || '')) return -2;
     if (!bend && !e.name) return -2;
-    // (A pair collapsed into one road joins the street where its lanes
-    // each way and turn lane agree: the data's lanes on either side stand.)
-    if ((isMade(e) || isMade(f)) && (e.lanesF !== f.lanesF || !e.center !== !f.center)) return -2;
     // Directions leaving the node: straight on when they are opposite.
     const se = e.a === node.id ? 1 : -1, sf = f.a === node.id ? 1 : -1;
     const c = -(e.ux * se * f.ux * sf + e.uz * se * f.uz * sf);
@@ -428,11 +492,52 @@ export function harmonizeStreets(nodes, edges, made = null) {
       const rel = (e.a === node.id) === (edges[f].a === node.id) ? 1 : 0;
       const ra = find(e.id), pa = fp, rb = find(f), pb = fp;
       if (ra !== rb) { uf[ra] = rb; par[ra] = pa ^ pb ^ rel; }
+      // (The street's order, for its sections below.)
+      if (e.a === node.id) linkA[e.id] = f; else linkB[e.id] = f;
+      if (edges[f].a === node.id) linkA[f] = e.id; else linkB[f] = e.id;
     }
+  }
+  // (0.15 R2) One class along a street: OSM changes the class of one
+  // street from block to block (residential and tertiary, living_street and
+  // residential, secondary and primary), and with it the width, the paint
+  // and the parking. Each edge of a street group within one tier of the
+  // class that covers most of the group's length (and on the same side of
+  // the fast-road line, whose lanes are wider) takes that class.
+  // (Per group the first class seen and whether another is there; the
+  // class lengths only for the groups of two classes or more.)
+  const cls0 = new Array(n).fill(''), mixedCls = new Uint8Array(n);
+  for (const e of edges) {
+    if (skip(e) || !e.name || TIER[e.cls] === undefined) continue;
+    const g = find(e.id);
+    if (!cls0[g]) cls0[g] = e.cls;
+    else if (cls0[g] !== e.cls) mixedCls[g] = 1;
+  }
+  const clsLen = new Map();
+  for (const e of edges) {
+    if (skip(e) || !e.name || TIER[e.cls] === undefined) continue;
+    const g = find(e.id);
+    if (!mixedCls[g]) continue;
+    let m = clsLen.get(g);
+    if (!m) clsLen.set(g, (m = new Map()));
+    m.set(e.cls, (m.get(e.cls) || 0) + e.length);
+  }
+  const domOf = new Map();
+  for (const [g, m] of clsLen) {
+    let dom = '', dl = -1;
+    for (const [c, len] of m) if (len > dl + 1e-9 || (Math.abs(len - dl) <= 1e-9 && TIER[c] > TIER[dom])) { dom = c; dl = len; }
+    domOf.set(g, dom);
+  }
+  for (const e of edges) {
+    if (skip(e) || !e.name || TIER[e.cls] === undefined) continue;
+    const dom = domOf.get(find(e.id));
+    if (dom === undefined || dom === e.cls || Math.abs(TIER[dom] - TIER[e.cls]) > 1 || FAST.has(dom) !== FAST.has(e.cls)) continue;
+    e.cls = dom;
   }
   // Lane groups: the street groups, and a one-way half joined to the
   // two-way block of its name it runs on from (either way).
   const ul = new Int32Array(n);
+  // (Street groups of one-way halves where their street splits.)
+  const halfG = new Set();
   for (let i = 0; i < n; i++) ul[i] = find(i);
   const findL = (v) => {
     while (ul[v] !== v) { ul[v] = ul[ul[v]]; v = ul[v]; }
@@ -453,29 +558,31 @@ export function harmonizeStreets(nodes, edges, made = null) {
   };
   for (const node of nodes) {
     const list = node.edges;
-    if (!list || list.length < 3) continue;
+    if (!list || list.length < 2) continue;
     for (let i = 0; i < list.length; i++) {
       const e = edges[list[i]];
       if (skip(e) || !e.oneway || !e.name || !(halvesAt(node, e.name) || LOCAL_TIER.has(e.cls))) continue;
       const se = e.a === node.id ? 1 : -1;
       for (let j = 0; j < list.length; j++) {
         const f = edges[list[j]];
-        if (skip(f) || f.oneway || f.name !== e.name) continue;
+        if (skip(f) || f.oneway || f.name !== e.name || !nearTier(e.cls, f.cls)) continue;
         const sf = f.a === node.id ? 1 : -1;
         if (-(e.ux * se * f.ux * sf + e.uz * se * f.uz * sf) < RUN_COS) continue;
         const ra = findL(e.id), rb = findL(f.id);
         if (ra !== rb) ul[ra] = rb;
+        if (halvesAt(node, e.name)) halfG.add(find(e.id));
       }
     }
   }
   const mixed = new Uint8Array(n);
+
   for (const e of edges) if (!skip(e)) mixed[findL(e.id)] |= e.oneway ? 1 : 2;
   // Length per (group, cross section): lanes as lanesF and the turn lane
   // (a two-way road has equal lanes each way; a half in a mixed group
   // counts its lanes inside the two-way lanes of its class), parking as
   // left and right in the street group's frame. The longest edge of each
   // street group places a one-curb street's side.
-  const lanesLen = new Map(), parkLen = new Map(), longest = new Map();
+  const lanesLen = new Map(), parkLen = new Map(), longest = new Map(), twoCls = new Map(), oneLen = new Map(), twoLen = new Map();
   // (And per street group alone, with the tagged length of each: a half
   // street the data tags keeps its own one section.)
   const lanesLenS = new Map(), tagLen = new Map();
@@ -483,14 +590,25 @@ export function harmonizeStreets(nodes, edges, made = null) {
   for (const e of edges) {
     if (skip(e)) continue;
     const gl = findL(e.id);
-    const lk = e.oneway && mixed[gl] === 3 ? Math.min(e.lanesF, laneCaps(e.cls)[1]) * 2 : e.lanesF * 2 + (e.center ? 1 : 0);
+    const ok = ownKey(e);
+    const lk = e.oneway && mixed[gl] === 3 ? Math.min(ok >> 1, laneCaps(e.cls)[1]) * 2 : ok;
     // (A split street's two-way blocks decide its lanes: a half takes
     // their lanes per direction, and so does a pair collapsed into one
     // road, unless the collapsed pieces are all there is.)
+    // (0.15 R2) A block the data tags votes as much as 200 m more of
+    // street: the lanes the data gives win over the class's guess.
     const weak = isMade(e) || (e.oneway && mixed[gl] === 3);
-    add(lanesLen, gl * 64 + lk, weak ? e.length * 1e-3 : e.length);
+    const vote = e.length + (e.lanesTag && !e.merged && e.name && !e.oneway ? TAG_VOTE : 0);
+    add(lanesLen, gl * 64 + lk, weak ? vote * 1e-3 : vote);
+    // (The class of the two-way blocks of a split street, by length.)
+    if (mixed[gl] === 3) add(e.oneway ? oneLen : twoLen, gl, e.oneway ? e.length / 2 : e.length);
+    if (!e.oneway && mixed[gl] === 3 && !isMade(e)) {
+      let m = twoCls.get(gl);
+      if (!m) twoCls.set(gl, (m = new Map()));
+      m.set(e.cls, (m.get(e.cls) || 0) + e.length);
+    }
     const g = find(e.id), p = fp;
-    add(lanesLenS, g * 64 + e.lanesF * 2 + (e.center ? 1 : 0), e.length);
+    add(lanesLenS, g * 64 + ok, e.length);
     if (e.lanesTag) add(tagLen, g, e.length);
     // (A two-way edge on one curb votes "one curb", either side: the side
     // is the street's, below.)
@@ -510,6 +628,16 @@ export function harmonizeStreets(nodes, edges, made = null) {
     }
   };
   pick(lanesLen, 64, bestLanes);
+  // Each lane group's sections, longest first: [key, length, ...].
+  const rankL = new Map();
+  for (const [key, len] of lanesLen) {
+    const g = Math.floor(key / 64);
+    let l = rankL.get(g);
+    if (!l) rankL.set(g, (l = []));
+    let i = 0;
+    while (i < l.length && (l[i + 1] > len + 1e-9 || (Math.abs(l[i + 1] - len) <= 1e-9 && l[i] > key - g * 64))) i += 2;
+    l.splice(i, 0, key - g * 64, len);
+  }
   const bestLanesS = new Map();
   pick(lanesLenS, 64, bestLanesS);
   pick(parkLen, 4, bestPark);
@@ -523,6 +651,123 @@ export function harmonizeStreets(nodes, edges, made = null) {
     const own = sideHash(L.name || '', (a.x + bn.x) / 2, (a.z + bn.z) / 2) ? 2 : 1;
     b[0] = fp ? swapLR(own) : own;
   }
+  // (0.15 R2) Sections along a street: a street group that is all one-way
+  // or all two-way is a path of edges (each end runs on into at most one
+  // other); its lanes are chosen per edge so that the data's lane tags are
+  // kept where they hold over several blocks and the section changes
+  // seldom: each tag not kept costs 1, a change of section SECTION_JUNCTION
+  // at a junction and SECTION_BEND at a bend (mid-block), an untagged or
+  // collapsed block almost nothing (it takes its neighbors' section). A
+  // street of 2 + 2 blocks with a turn bay every few blocks is one section;
+  // a street that is 2 + 2 for a mile and 1 + 1 for the next changes once,
+  // at a junction. (Was: the one section covering most of the street.)
+  const secKey = new Int32Array(n).fill(-1);
+  const members = new Map();
+  for (const e of edges) {
+    if (skip(e) || !e.name || e.oneway || mixed[findL(e.id)] === 3) continue;
+    const g = find(e.id);
+    let l = members.get(g);
+    if (!l) members.set(g, (l = []));
+    l.push(e.id);
+  }
+  // (Only a street whose edges' own sections differ: else its one section
+  // is the street's, as before.)
+  const seen = new Uint8Array(n);
+  for (const [g, list] of members) {
+    if (list.length < 2) continue;
+    const k0 = ownKey(edges[list[0]]);
+    let same = true;
+    for (let i = 1; i < list.length && same; i++) same = ownKey(edges[list[i]]) === k0;
+    if (!same) sectionsOf(g, list);
+  }
+  function sectionsOf(g, list) {
+    // The path: from an end (a cycle is cut at its lowest id).
+    let start = list[0];
+    for (const k of list) if (linkA[k] < 0 || linkB[k] < 0) { start = k; break; }
+    const order = [start], at = [];
+    seen[start] = 1;
+    for (let cur = start; ;) {
+      const A = linkA[cur], B = linkB[cur];
+      const nx = A >= 0 && !seen[A] ? A : B >= 0 && !seen[B] ? B : -1;
+      if (nx < 0) break;
+      at.push(nodes[A === nx ? edges[cur].a : edges[cur].b].edges.length);
+      seen[nx] = 1;
+      order.push(nx);
+      cur = nx;
+    }
+    for (const k of order) seen[k] = 0;
+    if (order.length !== list.length) return;
+    // Candidate sections: every member's own and the street's.
+    const K = [bestLanes.get(findL(start))[0]];
+    for (const k of list) { const o = ownKey(edges[k]); if (!K.includes(o)) K.push(o); }
+    const m = order.length, nk = K.length;
+    const cost = new Float64Array(m * nk), from = new Int32Array(m * nk);
+    const pk = bestPark.has(g) ? bestPark.get(g)[0] : 0;
+    for (let i = 0; i < m; i++) {
+      const e = edges[order[i]], own = ownKey(e), tagged = !!e.lanesTag && !e.merged && !isMade(e);
+      const wide = (e.lanesTag || 0) * (e.merged ? 2 : 1) >= 4;
+      for (let j = 0; j < nk; j++) {
+        let c = K[j] === own ? 0 : tagged ? 1 : 1e-4 * e.length;
+        if (K[j] !== own && !wide && fitSection(e, K[j], noShoulder(e) ? 0 : pk, FIT).width > MAX_UNTAGGED_W) c = 1e9;
+        if (i === 0) { cost[j] = c; continue; }
+        const lam = at[i - 1] >= 3 ? SECTION_JUNCTION : SECTION_BEND;
+        let best = Infinity, bj = 0;
+        for (let q = 0; q < nk; q++) {
+          const v = cost[(i - 1) * nk + q] + (q === j ? 0 : lam);
+          if (v < best) { best = v; bj = q; }
+        }
+        cost[i * nk + j] = best + c;
+        from[i * nk + j] = bj;
+      }
+    }
+    let bj = 0;
+    for (let j = 1; j < nk; j++) if (cost[(m - 1) * nk + j] < cost[(m - 1) * nk + bj]) bj = j;
+    for (let i = m - 1; i >= 0; i--) {
+      secKey[order[i]] = cost[i * nk + bj] >= 1e9 ? -1 : K[bj];
+      bj = from[i * nk + bj];
+    }
+  }
+  // The lanes key of a (not pedestrian) edge.
+  const laneKeyOf = (e) => {
+    const gl = findL(e.id);
+    // (A half in a mixed group: no more lanes than a two-way street of its
+    // class carries each way. A half street the data tags keeps its own
+    // one section: the tags say the carriageways are wider or narrower
+    // than the street's two-way blocks. 0.15 R2: not a local street: a
+    // one-way stretch of a local street carries the one lane it has each
+    // way where it is two-way, plus its parking, so it does not read as a
+    // two-lane road between 1 + 1 blocks.)
+    if (e.oneway && mixed[gl] === 3) {
+      const g = find(e.id);
+      // (0.15 R2: nor a half of a street that splits: a 2 + 2 avenue
+      // splits into halves of 2 lanes whatever the halves' own tags say,
+      // which count a turn bay as a lane; was 89 joints a half and its
+      // two-way block disagreed.)
+      // (Only where the two-way blocks are a good part of the street, at
+      // least half as long as its halves: a divided highway with a short
+      // two-way block keeps its halves' lanes.)
+      const half = halfG.has(g) && TIER[e.cls] <= 1 && nearTier(e.cls, mainCls(twoCls.get(gl))) && 2 * (twoLen.get(gl) || 0) >= (oneLen.get(gl) || 0);
+      // (A street on the both-curb list keeps its data: the service homes' curb
+      // bays and the start streets stand on its lanes as mapped.)
+      return tagLen.has(g) && (!LOCAL_TIER.has(e.cls) || curb.includes(e.name)) && !half ? bestLanesS.get(g)[0] & ~1 : Math.min(bestLanes.get(gl)[0] >> 1, laneCaps(e.cls)[1]) * 2;
+    }
+    return secKey[e.id] >= 0 ? secKey[e.id] : bestLanes.get(gl)[0];
+  };
+  // (0.15 R2) One width where a street turns from one-way to two-way: its
+  // one-lane one-way stretch parks on both curbs and its 1 + 1 two-way
+  // stretch on one (8.7 and 9.6 m), as on most such streets; was 8.7
+  // against 12 m (a collector) or 3.9 against 9.6 m (a one-way
+  // unclassified street, which parked on neither). Per mixed lane group:
+  // the length of its one-way edges of one lane and of more.
+  const oneLane = new Map();
+  for (const e of edges) {
+    if (skip(e) || !e.oneway || e.bridge) continue;
+    const gl = findL(e.id);
+    if (mixed[gl] !== 3) continue;
+    const v = oneLane.get(gl) || 0;
+    oneLane.set(gl, v + ((laneKeyOf(e) >> 1) === 1 ? e.length : -e.length));
+  }
+  const PARKS = (e) => PARKING.has(e.cls) || PARK_AS_RESIDENTIAL.has(e.cls);
   let changed = 0;
   for (const e of edges) {
     if (e.causeway || e.lanesF === undefined) continue;
@@ -530,20 +775,31 @@ export function harmonizeStreets(nodes, edges, made = null) {
     if (e.ped) fitSection(e, e.lanesF * 2 + (e.center ? 1 : 0), (e.parkL > 0 ? 2 : 0) + (e.parkR > 0 ? 1 : 0), FIT);
     else {
       const g = find(e.id), p = fp, gl = findL(e.id);
-      const pk = e.bridge || !bestPark.has(g) ? 0 : bestPark.get(g)[0];
-      // (A half in a mixed group: no more lanes than a two-way street of
-      // its class carries each way.)
-      let lk = bestLanes.get(gl)[0];
-      // (A half street the data tags keeps its own one section: the tags
-      // say the carriageways are wider or narrower than the street's
-      // two-way blocks.)
-      if (e.oneway && mixed[gl] === 3) lk = tagLen.has(g) ? bestLanesS.get(g)[0] & ~1 : Math.min(lk >> 1, laneCaps(e.cls)[1]) * 2;
+      let pk = !bestPark.has(g) || noShoulder(e) ? 0 : bestPark.get(g)[0];
+      const lk = laneKeyOf(e);
+      if (mixed[gl] === 3 && oneLane.get(gl) > 0 && !noShoulder(e)) {
+        if (e.oneway && (lk >> 1) === 1 && (pk || PARKS(e))) pk = 3;
+        else if (!e.oneway && lk === 2 && pk === 3 && !curb.includes(e.name)) pk = 1;
+      }
       fitSection(e, lk, p ? swapLR(pk) : pk, FIT);
     }
     // A block the data tags under 4 lanes is not widened past
-    // MAX_UNTAGGED_W by the rest of its street: it keeps its own lanes.
+    // MAX_UNTAGGED_W by the rest of its street: it takes the street's
+    // longest section that fits (0.15 R2: was its own lanes, so a street
+    // of 2 + 2 blocks with turn bays alternated 1 + 1 and 1 + 1 + turn
+    // lane block by block), else its own lanes.
     if (FIT.width > MAX_UNTAGGED_W && (e.lanesTag || 0) * (e.merged ? 2 : 1) < 4) {
-      fitSection(e, e.lanesF * 2 + (e.center ? 1 : 0), (e.parkL > 0 ? 2 : 0) + (e.parkR > 0 ? 1 : 0), FIT);
+      const own = ownKey(e);
+      let done = false;
+      if (!e.ped && !(e.oneway && mixed[findL(e.id)] === 3)) {
+        const g = find(e.id), p = fp, R = rankL.get(findL(e.id));
+        const pk = !bestPark.has(g) || noShoulder(e) ? 0 : bestPark.get(g)[0];
+        for (let i = 0; i < R.length && !done; i += 2) {
+          fitSection(e, R[i], p ? swapLR(pk) : pk, FIT);
+          done = FIT.width <= MAX_UNTAGGED_W;
+        }
+      }
+      if (!done) fitSection(e, own, (e.parkL > 0 ? 2 : 0) + (e.parkR > 0 ? 1 : 0), FIT);
     }
     if (e.lanesF === FIT.lanesF && e.lanesB === FIT.lanesB && (e.center || 0) === FIT.center && e.parkL === FIT.parkL && e.parkR === FIT.parkR) continue;
     e.lanesF = FIT.lanesF;
@@ -558,6 +814,24 @@ export function harmonizeStreets(nodes, edges, made = null) {
   return changed;
 }
 const FIT = { lanesF: 0, lanesB: 0, center: 0, parkL: 0, parkR: 0, width: 0 };
+// (0.15 R2) Avenues of two lanes each way that park on both curbs (a
+// two-way street of 2 + 2 lanes otherwise parks on neither): none yet.
+// Washington Avenue is one (2 + 2 with parallel parking both sides, 18.6 m,
+// 61 ft), but scripts/beach-checklist.mjs bounds its typical width at 50 ft
+// and test/beach-checklist.test.js at 60 ft (set when it was drawn as two
+// one-way halves of 31 ft each): adding it needs those bounds moved first.
+export const AVENUE_PARK = new Set();
+// The lanes key (lanesF * 2 + turn lane) of an edge's own data: its lane
+// tag read under its class as roadProfile reads it (0.15 R2: the class may
+// have changed to the street's), else its lanes as they are.
+function ownKey(e) {
+  const t = e.lanesTag | 0;
+  if (!t || e.merged) return e.lanesF * 2 + (e.center ? 1 : 0);
+  const cap = laneCaps(e.cls);
+  if (e.oneway) return clampInt(t, 1, cap[3]) * 2;
+  const total = t === 1 ? 2 : t;
+  return clampInt(total >> 1, 1, cap[1]) * 2 + (cap[4] && ((total & 1) || total > 2 * cap[1]) ? 1 : 0);
+}
 // The cross section of edge e for lanes key L (lanesF * 2 + turn lane) and
 // parking key P (2 left, 1 right), inside the class's lanes (a pair of
 // one-ways merged into one road carries both halves' lanes) and the
@@ -573,8 +847,9 @@ function fitSection(e, L, P, out) {
   out.lanesF = lanesF;
   out.lanesB = e.oneway ? 0 : lanesF;
   out.center = center;
-  out.parkL = P & 2 && (e.oneway ? lanesF <= 2 : !center && lanesF === 1) ? PARK_W : 0;
-  out.parkR = P & 1 && (e.oneway ? lanesF <= 3 : !center && lanesF === 1) ? PARK_W : 0;
+  const two = !center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(e.name)));
+  out.parkL = P & 2 && (e.oneway ? lanesF <= 2 : two) ? PARK_W : 0;
+  out.parkR = P & 1 && (e.oneway ? lanesF <= 3 : two) ? PARK_W : 0;
   out.width = round2((out.lanesF + out.lanesB) * e.laneW + center + out.parkL + out.parkR + 2 * GUTTER);
   return out;
 }
