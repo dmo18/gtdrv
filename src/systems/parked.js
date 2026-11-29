@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { garageRemove } from '../core/garage.js';
 import { createPointIndex, beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
-import { LOT_CAR_SPECS, LOT_CAR_CAP, LOT_CAR_CAP_MAX, buildLotHull } from '../render/lotmesh.js';
+import { LOT_CAR_SPECS, LOT_CAR_MIX, LOT_CAR_CAP, LOT_CAR_CAP_MAX, buildLotHull } from '../render/lotmesh.js';
 import { createParkedLotField, createParkedCurbField, CURB_MAX, COL_MAX } from '../render/parkedfield.js';
 import { mkShape } from '../world/shape.js';
 import { lotFill, lotDressCache, blockedBays, bayCount, bayScale } from '../world/lots.js';
@@ -358,6 +358,25 @@ export function createParkedCars(game) {
   const lotCache = lotField ? lotDressCache(city) : null;
   let lotTimer = 0;
   let warmAt = 0; // the next lot car model the view builds ahead
+  // With a later queue (game.js: one job a drawn frame) the real bodies are
+  // built there, never inside a step: every model ahead, the start district's
+  // first, then any (model, paint) a refresh asked for. Without one (node
+  // tests) they are built between refreshes as before. A real body costs
+  // 20 to 110 ms to build (PERF.md: the first lot cars, 80 to 130 ms).
+  const queued = !!(lotView && typeof game.later === 'function');
+  let warmBusy = false, jobSi = -1, jobColor = 0;
+  const runWarm = () => {
+    lotView.warm(jobSi, jobColor);
+    warmBusy = false;
+  };
+  if (queued) {
+    const first = LOT_CAR_MIX[city.districtOf ? city.districtOf(game.player.x, game.player.z) : 'downtown'] || [];
+    const order = [];
+    for (const id of first) { const si = LOT_CAR_SPECS.indexOf(id); if (si >= 0 && order.indexOf(si) < 0) order.push(si); }
+    for (let si = 0; si < LOT_CAR_SPECS.length; si++) if (order.indexOf(si) < 0) order.push(si);
+    for (const si of order) game.later(() => lotView.warm(si));
+    warmAt = LOT_CAR_SPECS.length;
+  }
   const blockers = new Float32Array(6 * 48);
   const nearEdges = [];
   // True when the curb spot s lies where its street has a parking lane. The
@@ -702,7 +721,16 @@ export function createParkedCars(game) {
       lotField.step(undefined, false, tilesDress ? Math.min(255, Math.ceil(1.5 / Math.max(dt, 1e-3))) : 0);
       if (curbField) curbField.step();
       if (lotView && lotTimer < 0.2 && lotTimer > 0.05) {
-        if (lotView.wantSi >= 0) {
+        if (queued) {
+          // One paint at a time, through the queue.
+          if (lotView.wantSi >= 0 && !warmBusy) {
+            warmBusy = true;
+            jobSi = lotView.wantSi;
+            jobColor = lotView.wantColor;
+            game.later(runWarm);
+          }
+          lotView.wantSi = -1;
+        } else if (lotView.wantSi >= 0) {
           lotView.warm(lotView.wantSi, lotView.wantColor);
           lotView.wantSi = -1;
         } else if (warmAt < LOT_CAR_SPECS.length && stats.scans > 2 && (stats.scans & 1) === 0) lotView.warm(warmAt++);
