@@ -193,7 +193,7 @@ step and draw timed, systems wrapped as scripts/perf.mjs does.
   t360, t480, t600 and two spike frames. Seen:
   - spike-04 (-767.3, 718.8), t 40 s: past the first block the street
     tiles are not built yet; the far copy shows flat green land and gray
-    roads with no buildings, kerbs or props, at the moment of a 158 ms
+    roads with no buildings, curbs or props, at the moment of a 158 ms
     streaming frame (popping in as the car drives on).
   - t600 (-1090.8, -926.6): a bright white glow floating over the
     junction ahead in daylight (probably tire smoke or a headlight glare
