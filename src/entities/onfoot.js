@@ -11,6 +11,9 @@ const TURN = 10; // 1/s, how quickly the body faces the travel direction
 const DRAIN = 1 / 8; // stamina per second of sprint (about 8 s from full)
 const REGEN = 1 / 5; // stamina per second while not sprinting
 const WINDED_UNTIL = 0.25; // after running dry, sprint again above this
+const SPRINT_BLEND = 4; // 1/s, how quickly the gait eases between walk and sprint (no 2.5x jump)
+const SLIDE_MIN = 0.55; // sliding along a wall keeps at least this share of the wanted speed
+const SPEED_CAP = SPRINT * 1.2; // reported speed never exceeds this (a push-out is not a run)
 const STRIDE_LEN = 1.5; // meters per full walk cycle (two steps)
 
 export function createWalker(x, z, heading = 0) {
@@ -20,7 +23,7 @@ export function createWalker(x, z, heading = 0) {
     vx: 0, vz: 0, speed: 0,
     moving: false, sprinting: false,
     stride: 0, radius: 0.35, stamina: 1,
-    winded: false,
+    winded: false, gait: 0,
     col: null, // the collision world of the last step (findEnterable)
     // Combat actor fields (docs/COMBAT.md; systems/combat.js runs them).
     team: 'player', hp: 100, maxHp: 100, height: 1.8,
@@ -81,7 +84,12 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   } else {
     w.stamina = Math.min(1, w.stamina + REGEN * dt);
   }
-  const target = (w.sprinting ? SPRINT : WALK) * mag;
+  // The gait eases between walk and sprint instead of jumping, so a thumb
+  // crossing the sprint threshold or running out of breath is a smooth
+  // change of pace, never a surge and a stall (H4).
+  const gk = Math.min(1, SPRINT_BLEND * dt);
+  w.gait += ((w.sprinting ? 1 : 0) - w.gait) * gk;
+  const target = (WALK + (SPRINT - WALK) * w.gait) * mag;
 
   // Smooth acceleration toward the wanted velocity.
   const k = Math.min(1, ACCEL * dt);
@@ -97,6 +105,28 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
     const r = col.resolveCircle(nx, nz, w.radius, 0);
     nx = r.x;
     nz = r.z;
+    if (r.hit && mag > 0) {
+      // Slide: keep the sideways part of the wanted move, with a floor so a
+      // shallow push into a wall still glides instead of crawling.
+      const mx2 = nx - ox, mz2 = nz - oz;
+      const wx = dx * target * dt, wz = dz * target * dt;
+      const want = Math.hypot(wx, wz);
+      const got = Math.hypot(mx2, mz2);
+      const nrx = r.nx, nrz = r.nz;
+      if (want > 1e-6 && got < want * SLIDE_MIN && (nrx !== 0 || nrz !== 0)) {
+        const dn = wx * nrx + wz * nrz;
+        let tx = wx - dn * nrx, tz = wz - dn * nrz;
+        const tl = Math.hypot(tx, tz);
+        if (tl > 1e-6) {
+          const sc = (want * SLIDE_MIN) / tl;
+          tx *= sc;
+          tz *= sc;
+          const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, 0);
+          nx = r2.x;
+          nz = r2.z;
+        }
+      }
+    }
   }
 
   // Craft bodies (only ones near the ground and nearby).
@@ -153,9 +183,14 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   if (dt > 0) {
     w.vx = (nx - ox) / dt;
     w.vz = (nz - oz) / dt;
+    const sp = Math.hypot(w.vx, w.vz);
+    if (sp > SPEED_CAP) {
+      w.vx *= SPEED_CAP / sp;
+      w.vz *= SPEED_CAP / sp;
+    }
   }
   const dist = Math.hypot(nx - ox, nz - oz);
-  w.speed = dt > 0 ? dist / dt : 0;
+  w.speed = dt > 0 ? Math.min(SPEED_CAP, dist / dt) : 0;
   w.moving = w.speed > 0.2;
   w.stride = (w.stride + (dist / STRIDE_LEN) * TAU) % TAU;
 

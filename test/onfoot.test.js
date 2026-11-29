@@ -148,3 +148,59 @@ test('no NaN over 2000 random steps', () => {
     assert.ok(w.stamina >= 0 && w.stamina <= 1);
   }
 });
+
+// H4: the owner saw the walker run fast and then stall or crawl.
+const bandCheck = (speeds, lo, hi, what) => {
+  for (let i = 0; i < speeds.length; i++) assert.ok(speeds[i] >= lo && speeds[i] <= hi, `${what}: step ${i} speed ${speeds[i]}`);
+};
+
+test('H4: constant stick on open ground holds a tight speed band (walk, partial, sprint)', () => {
+  for (const [mag, sprint, want] of [[1, false, 2.4], [0.5, false, 1.2], [0.9, false, 2.16]]) {
+    const w = createWalker(0, 0, 0);
+    const world = emptyWorld();
+    const sp = [];
+    for (let i = 0; i < 600; i++) {
+      stepWalker(w, { moveX: 0, moveY: mag, sprint }, DT, world, 0.7);
+      if (i > 60) sp.push(w.speed);
+    }
+    bandCheck(sp, want * 0.97, want * 1.03, `stick ${mag}`);
+  }
+});
+
+test('H4: sprint eases in and out, never jumps by more than a step of the blend', () => {
+  const w = createWalker(0, 0, 0);
+  const world = emptyWorld();
+  let prev = 0, maxJump = 0, minAfter = 99;
+  for (let i = 0; i < 60 * 40; i++) {
+    stepWalker(w, { moveX: 0, moveY: 1, sprint: true }, DT, world, 0);
+    if (i > 30) maxJump = Math.max(maxJump, Math.abs(w.speed - prev));
+    prev = w.speed;
+    if (i > 60 * 15) minAfter = Math.min(minAfter, w.speed);
+  }
+  assert.ok(maxJump < 0.35, `speed changes by at most 0.35 m/s a step, got ${maxJump}`);
+  assert.ok(minAfter > 2.3, `never stalls: ${minAfter}`);
+});
+
+test('H4: sliding along a wall at a shallow and a steep angle keeps moving', () => {
+  for (const camAngle of [0.15, 0.6, 1.0]) {
+    const world = emptyWorld();
+    world.collision.addBox(5, -500, 9, 500, 10); // wall to the east, long
+    const w = createWalker(0, 0, 0);
+    const sp = [];
+    // forward is cam heading: toward +x rotated by camAngle toward +z
+    for (let i = 0; i < 500; i++) {
+      stepWalker(w, { moveX: 0, moveY: 1, sprint: false }, DT, world, camAngle);
+      if (i > 150) sp.push(w.speed);
+    }
+    assert.ok(w.x < 5 - 0.3, 'stays out of the wall');
+    bandCheck(sp, 2.4 * 0.5, 2.4 * 1.03, `slide ${camAngle}`);
+  }
+});
+
+test('H4: a push-out never shows as a sprint (speed capped)', () => {
+  const world = emptyWorld();
+  world.collision.addBox(-1, -1, 1, 1, 10);
+  const w = createWalker(0.9, 0, 0);
+  stepWalker(w, null, DT, world, 0);
+  assert.ok(w.speed <= 7.3, `speed ${w.speed}`);
+});

@@ -10,6 +10,7 @@ import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
+import { findRespawnSpot } from './core/respawn.js';
 import { createLoop } from './core/loop.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
@@ -512,21 +513,56 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     game.player.wanted = 0;
     snapCam = true;
   });
-  // RESPAWN button: out of any craft (it stays where it is), onto dry land, full health.
+  // RESPAWN button (H4): back to the nearest legal spot near where you are.
+  // On foot: a road or sidewalk spot clear of buildings and water. In a
+  // working car or boat: the craft is set down on the nearest road (open
+  // water) with full health and you stay at the wheel. Any other craft (or
+  // a wreck): you step out onto dry land as before. Health is restored and
+  // the wanted level clears by the existing 'respawn' rule; the HUD fades in.
   const spawnSpot = { x: 0, z: 0, ok: false, craftSide: false };
+  const legalSpot = { x: 0, z: 0, ok: false };
   game.respawnPlayer = () => {
     const p = game.player;
     const w = p.walker;
     if (game.carjack && game.carjack.cancel) game.carjack.cancel();
     const v = p.vehicle;
     const combat = game.combat;
-    respawnPlacement(!!v, p.x, p.z, p.heading, findRescueSpot, (x, z, out) => combat.respawnSpot(x, z, out), spawnSpot);
+    const keepCraft = !!v && !v.wrecked && (v.kind === 'car' || v.kind === 'boat');
+    if (keepCraft) {
+      findRespawnSpot(city, collision, v.x, v.z, v.kind === 'boat' ? 'boat' : 'car', legalSpot);
+      if (legalSpot.ok) {
+        v.x = v.px = legalSpot.x;
+        v.z = v.pz = legalSpot.z;
+        v.vx = v.vz = v.speed = v.yawRate = 0;
+        if (v.vy !== undefined) v.vy = 0;
+        v.throttle = v.brake = 0;
+        v.health = v.spec.health;
+        v.onFire = false;
+        v.burning = undefined;
+        spawnSpot.x = legalSpot.x;
+        spawnSpot.z = legalSpot.z;
+        combat.reviveAt(spawnSpot.x, spawnSpot.z);
+        p.vehicle = v;
+        game.setPlayerMode(v.kind);
+        hud.toast('Respawned', 1.5);
+        return;
+      }
+    }
     if (v) {
+      respawnPlacement(true, p.x, p.z, p.heading, findRescueSpot, (x, z, out) => combat.respawnSpot(x, z, out), spawnSpot);
       v.driver = null;
       p.vehicle = null;
       w.heading = w.pheading = v.heading;
       game.setPlayerMode('foot');
       events.emit('exit', v);
+    } else {
+      findRespawnSpot(city, collision, p.x, p.z, 'foot', legalSpot);
+      if (legalSpot.ok) {
+        spawnSpot.x = legalSpot.x;
+        spawnSpot.z = legalSpot.z;
+      } else {
+        respawnPlacement(false, p.x, p.z, p.heading, null, (x, z, out) => combat.respawnSpot(x, z, out), spawnSpot);
+      }
     }
     combat.reviveAt(spawnSpot.x, spawnSpot.z);
     hud.toast('Respawned', 1.5);

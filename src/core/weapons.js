@@ -236,7 +236,10 @@ export function tryUse(arms, id = arms.weapon) {
   }
   arms.cool = 1 / w.rate;
   if (id === 'pistol' || id === 'smg') arms.lastGun = id;
-  if (w.mag > 0 && !RULES.unlimitedAmmo) {
+  // A multi-round magazine always counts down (H4): unlimitedAmmo only means
+  // every reload refills, so RELOAD has something to do and the count is
+  // honest. One-round launchers and throwables stay free under that rule.
+  if (w.mag > 0 && (w.mag > 1 || !RULES.unlimitedAmmo)) {
     arms.mag[id]--;
     if (arms.mag[id] <= 0) {
       arms.mag[id] = 0;

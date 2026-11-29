@@ -39,6 +39,7 @@ import {
 const STICK_RANGE = 56; // px of drag for full stick
 const STICK_DEAD = 0.1;
 const SPRINT_AT = 0.85;
+const SPRINT_OFF = 0.75; // hysteresis: a thumb wobbling around SPRINT_AT does not flip the gait
 const PAD_H = 56; // the slider pad is the steering slot wide (160, or 140 at 780x360; docs/REVAMP.md 6.5)
 const PAD_KNOB_RANGE = 56; // px of knob travel drawn inside the pad
 const STICK_W = 128; // 112 on short screens (300 px high or less), see stickW()
@@ -396,7 +397,7 @@ export function createTouchControls(root, input, opts = {}) {
     if (mode === 'foot') {
       src.moveX = live ? nx : 0;
       src.moveY = live ? -ny : 0; // screen y grows downward; up is forward
-      src.sprint = rawMag > SPRINT_AT;
+      src.sprint = rawMag > (stick.classList.contains('rw-sprint') ? SPRINT_OFF : SPRINT_AT);
       stick.classList.toggle('rw-sprint', src.sprint);
     } else if (mode === 'tank') {
       // Twin-stick tank (docs/ARMS.md section 3): up = forward demand,
