@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import fs from 'node:fs';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createParkedCars } from '../src/systems/parked.js';
-import { createDriver, placeDriver, driveStep, createTraffic } from '../src/systems/traffic.js';
+import { createDriver, placeDriver, driveStep, createTraffic, STEADY_M } from '../src/systems/traffic.js';
 
 const DT = 1 / 60;
 const city = generateCity();
@@ -480,6 +480,38 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
   assert.ok(sv.ai.targetSpeed > 3, 'and it keeps its speed (' + sv.ai.targetSpeed.toFixed(1) + ' m/s)');
   const removed = rows.filter((r) => !b.vehicles.includes(r)).length;
   assert.ok(removed >= 8 && removed < rows.length * 0.75, 'a bay is cleared, not both rows (' + removed + ' of ' + rows.length + ')');
+});
+
+// 0.15 review M2: a staged car is steady only for its run: past STEADY_M from
+// where it was staged it obeys lights, signs and bumps like any driver.
+test('a staged car stops being steady once it is past its run', async () => {
+  const { regionCity } = await import('./regionfixture.js');
+  const { placeEvents } = await import('../src/world/eventspots.js');
+  const bc = regionCity('miami-beach');
+  const ev = placeEvents(bc)[0];
+  const vehicles = [];
+  const g = {
+    city: bc, vehicles, rng: createRng(5), time: 0, quality: 1,
+    player: { x: ev.x - ev.dx * 40, z: ev.z - ev.dz * 40, y: 0, heading: ev.heading, vehicle: null },
+    addVehicle(v) { vehicles.push(v); },
+    removeVehicle(v) { vehicles.splice(vehicles.indexOf(v), 1); v.removed = true; },
+  };
+  const traffic = createTraffic(g, { max: 14 });
+  assert.ok(traffic.stageAhead(ev.x, ev.z, ev.dx, ev.dz, [60, 100], 6) >= 1);
+  const v = vehicles.find((c) => c.staged);
+  assert.ok(v.ai.steady);
+  g.time += 1;
+  traffic.fixedUpdate(1 / 60);
+  assert.ok(v.ai.steady, 'still steady at the staging spot');
+  const sx = v.ai.stageX, sz = v.ai.stageZ;
+  v.x = sx + STEADY_M * 0.5; v.z = sz;
+  g.player.x = v.x; g.player.z = v.z;
+  traffic.fixedUpdate(1 / 60);
+  assert.ok(v.ai.steady, 'still steady half way through the run');
+  v.x = sx + STEADY_M + 10;
+  g.player.x = v.x; g.player.z = v.z;
+  traffic.fixedUpdate(1 / 60);
+  assert.ok(!v.ai.steady, 'an ordinary driver again past the run');
 });
 
 // ---------------------------------------------------------------------

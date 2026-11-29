@@ -55,6 +55,7 @@ const lanesFrom = (e, from) => lanesPerDirection(e, e.a === from);
 // A stop sign at node n for traffic arriving on edge e (world/miami.js:
 // the minor approaches, or all of them where none is a main road).
 const STOP_WAIT = 0.8; // s at a standstill on the line
+export const STEADY_M = 450; // m a staged car stays steady (past a 420 m trap run)
 function stopSignFor(city, n, e) {
   if (!n.stop || n.signal) return false;
   if (!e.avenue) return true;
@@ -95,6 +96,7 @@ export function createDriver(city, rng) {
     junctions: 0, targetSpeed: 0, inJunction: false,
     stopDone: false, stopWait: 0, // the stop sign of the junction ahead
     steady: false, // a staged event car: holds its speed and lane (no lights, signs, turns, pauses)
+    stageX: 0, stageZ: 0, // where a steady car was staged (it is released STEADY_M m on)
     stuck: false, dead: false,
     yld: createYield(), yShift: 0, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
@@ -1380,6 +1382,8 @@ export function createTraffic(game, { max = 14 } = {}) {
         v.traffic = true;
         v.staged = true;
         dr.steady = true;
+        dr.stageX = STAGE_LP.x;
+        dr.stageZ = STAGE_LP.z;
         v.asleep = false;
         game.addVehicle(v);
         cars.push(v);
@@ -1461,6 +1465,9 @@ export function createTraffic(game, { max = 14 } = {}) {
           cars.splice(i, 1);
           continue;
         }
+        // A staged car is steady only for its run: 450 m past where it was staged it
+        // is an ordinary driver again (lights, signs, giving way, pauses after a bump).
+        if (dr.steady && (v.x - dr.stageX) * (v.x - dr.stageX) + (v.z - dr.stageZ) * (v.z - dr.stageZ) > STEADY_M * STEADY_M) dr.steady = false;
         if (idle) {
           const c = v.controls;
           c.steer = 0;

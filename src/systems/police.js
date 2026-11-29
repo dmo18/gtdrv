@@ -10,7 +10,7 @@
 // The heat rules (createHeat / updateHeat / updateBust) and the pursuit
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
-import { lanePoint, lanesPerDirection } from '../world/citygen.js';
+import { lanesPerDirection } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
 import { createVehicle, steerLock } from '../entities/vehicle.js';
 import { createDriver, placeDriver, driveStep, LANE_SPEED, edgesAround } from './traffic.js';
@@ -389,12 +389,12 @@ function roadAim2(cop, v) {
   const L = clamp(6 + 0.45 * sp, 7, 20);
   const lane = Math.min(cop.lane, lanesPerDirection(E) - 1);
   if (d + L <= E.length) {
-    lanePoint(city, E, cop.f, d + L, lane, LP);
+    drawnLanePoint(city, E, cop.f, d + L, lane, LP);
     AIM.x = LP.x - uz * cop.pass;
     AIM.z = LP.z + ux * cop.pass;
   } else {
     const lane1 = Math.min(cop.lane, lanesPerDirection(N) - 1);
-    lanePoint(city, N, cop.t, d + L - E.length, lane1, LP);
+    drawnLanePoint(city, N, cop.t, d + L - E.length, lane1, LP);
     const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
     AIM.x = LP.x - gz * cop.pass;
     AIM.z = LP.z + gx * cop.pass;

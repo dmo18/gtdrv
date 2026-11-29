@@ -6,7 +6,7 @@ import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { createScore, POINTS, SHAVE_GAP } from '../src/systems/score.js';
 import { createMissions } from '../src/systems/missions.js';
-import { createStreetEvents, RETRY_S, RETRY_MISS_S, TRACK_NEAR, JUMP_CLEAR_PAST, JUMP_CLEAR_NEAR, MISS_STAGE_EVERY, HELD_LINE, TRACK_HELD_LINE, HELD_AGAIN_S, PARKED_LINE, WRONG_WAY_LINE, eventStartLine } from '../src/systems/events.js';
+import { createStreetEvents, RETRY_S, RETRY_MISS_S, TRACK_NEAR, JUMP_CLEAR_PAST, JUMP_CLEAR_NEAR, MISS_STAGE_EVERY, HELD_LINE, TRACK_HELD_LINE, HELD_AGAIN_S, TRACK_EXPIRE_S, TRACK_EXPIRE_M, PARKED_LINE, WRONG_WAY_LINE, eventStartLine } from '../src/systems/events.js';
 import { markMedal } from '../src/core/streetevents.js';
 import { createTutorial, INTRO_LINES, INTRO_MAX_WORDS, INTRO_MAX_CHARS, INTRO_STEPS, STAGE_AT, STAGE_SPEED } from '../src/systems/tutorial.js';
 import { createHeat, updateHeat } from '../src/systems/police.js';
@@ -829,6 +829,29 @@ test('a gate the player chose is on the GPS: another gate on the way stays shut,
   g.place(trap.x - 10, trap.z);
   g.run(0.6, 20 * DT, 0);
   assert.ok(se.active && se.active.ev === trap);
+});
+
+test('a chosen gate lets the others go after 5 simulated minutes or 1500 m (0.15 review M3)', () => {
+  const g = world();
+  const se = g.streetEvents;
+  const [, trap, jump] = se.list;
+  // time: held at first, free after TRACK_EXPIRE_S
+  se.track(jump);
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.equal(se.active, null);
+  assert.equal(se.tracked, jump);
+  g.run(TRACK_EXPIRE_S + 1, 0, 0);
+  assert.equal(se.tracked, null, 'the chosen gate expired');
+  g.place(trap.x - 10, trap.z);
+  g.run(0.6, 20 * DT, 0);
+  assert.ok(se.active && se.active.ev === trap, 'the other gate starts on its first pass');
+  se.cancel();
+  // distance: farther than TRACK_EXPIRE_M from the chosen gate
+  se.track(jump);
+  g.place(jump.x + jump.dx * (TRACK_EXPIRE_M + 200), jump.z + jump.dz * (TRACK_EXPIRE_M + 200));
+  g.run(0.2, 0, 0);
+  assert.equal(se.tracked, null, 'too far from the chosen gate');
 });
 
 test('every line of the intro and the events fits the narrowest top stack (700x278)', () => {

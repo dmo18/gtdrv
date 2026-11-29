@@ -15,6 +15,8 @@ import { REGION_IDS, regionCity } from './regionfixture.js';
 import { canDrive } from '../src/world/citygen.js';
 import { groundOf } from '../src/world/ground.js';
 import { CROSS_MAX } from '../src/world/miami.js';
+import { shortStreet } from '../src/core/route.js';
+import { placeEvents, mainLegalEdges } from '../src/world/eventspots.js';
 
 const ON = 4; // m from the crop line: a crop end
 // Inside a region, the sinks left (each the end of a one-way that ran on
@@ -109,5 +111,31 @@ for (const id of REGION_IDS) {
     }
     assert.ok(n > 300, 'lane points checked ' + n);
     assert.deepEqual(bad.slice(0, 5), [], 'bridge lane points not road');
+  });
+}
+
+// 0.15 review M1: an event gate sits only on roads the legal network reaches
+// (the main strongly connected set), so the GPS and the player can get to it.
+for (const id of REGION_IDS) {
+  test('network audit ' + id + ': every event gate is on the main legal strongly connected set', () => {
+    const city = regionCity(id);
+    const main = mainLegalEdges(city);
+    assert.ok(main.reduce((a, b) => a + b, 0) > city.edges.length / 2, 'the main set is most of the network');
+    const evs = placeEvents(city);
+    assert.ok(evs.length > 0);
+    for (const ev of evs) {
+      // the edge the gate stands on: the nearest strip center line along the gate's heading
+      let best = null, bd = Infinity;
+      for (const e of city.edges) {
+        if (!e.name || shortStreet(e.name) !== ev.street) continue;
+        if (Math.abs(e.ux * ev.dx + e.uz * ev.dz) < 0.9) continue;
+        const a = city.nodes[e.a], o = e.off || 0;
+        const t = Math.max(0, Math.min(e.length, (ev.x - a.x) * e.ux + (ev.z - a.z) * e.uz));
+        const d = Math.hypot(a.x + e.ux * t - e.uz * o - ev.x, a.z + e.uz * t + e.ux * o - ev.z);
+        if (d < bd) { bd = d; best = e; }
+      }
+      assert.ok(best && bd < 8, ev.id + ' has no edge under it');
+      assert.equal(main[best.id], 1, ev.id + ' (' + ev.street + ') is on an edge outside the main legal set');
+    }
   });
 }

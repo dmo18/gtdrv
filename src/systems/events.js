@@ -64,7 +64,8 @@ const MISS_STAGE_AHEAD = [125];
 // A rush drop is a race against the clock: a queue standing at a light 45 to 110 m ahead in the
 // lane (G1 grid, ev_beach_dash_2: a car at 0 mph 160 m in, rammed, two stars, no medal in two of
 // three tries) is taken away every DASH_CLEAR_EVERY s, out of view. Moving traffic stays.
-export const DASH_CLEAR_EVERY = 0.5, DASH_CLEAR_FAR = 110, DASH_CLEAR_NEAR = 45;
+export const DASH_CLEAR_EVERY = 0.5, DASH_CLEAR_FAR = 180, DASH_CLEAR_NEAR = 90; // (0.15 review L3: a car standing 45 m ahead vanished in plain view; the near edge is at the far end of the street view)
+export const TRACK_EXPIRE_S = 300, TRACK_EXPIRE_M = 1500; // a chosen gate holds the others shut at most this long / far (M3)
 
 export function createStreetEvents(game, opts = {}) {
   const city = game.city;
@@ -89,6 +90,7 @@ export function createStreetEvents(game, opts = {}) {
   let retryT = 0;
   let tracked = null; // an event the player is being led to (intro, records, daily)
   let trackLabel = '';
+  let trackT = 0; // simulated seconds the tracked gate has been tracked
   let passes0 = 0, smash0 = 0; // flow counters when the run began
   let jumpSeen = 0, escaped = false, busted = false;
   let lineKey = -2, shownLine = null;
@@ -470,6 +472,7 @@ export function createStreetEvents(game, opts = {}) {
     // the line the objective shows instead of the event's name (the intro's line).
     track(ev, label = '') {
       if ((ev || null) !== tracked) { nearGate = false; linedUp = false; heldEv = null; }
+      if ((ev || null) !== tracked) trackT = 0;
       tracked = ev || null; trackLabel = label || '';
     },
     // The intro leads to one gate (or a garage) at a time: meanwhile a gate already played does
@@ -562,6 +565,15 @@ export function createStreetEvents(game, opts = {}) {
       const v = p.vehicle;
       if (retryT > 0) retryT -= dt;
       if (wrongT > 0) wrongT -= dt;
+      // A gate chosen from the records, the daily or RETRY holds the other gates shut only while
+      // it is near and fresh: past 5 simulated minutes or 1500 m it is let go (the intro's own lead stays).
+      if (tracked) {
+        trackT += dt;
+        if (tracked.tpl && tracked !== only) {
+          const tx = tracked.x - p.x, tz = tracked.z - p.z;
+          if (trackT > TRACK_EXPIRE_S || tx * tx + tz * tz > TRACK_EXPIRE_M * TRACK_EXPIRE_M) { tracked = null; trackLabel = ''; nearGate = false; linedUp = false; heldEv = null; }
+        }
+      }
       if (heldEv) { heldT += dt; if (heldT >= HELD_AGAIN_S) heldEv = null; }
       if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : 4;
       const inCar = !!v && v.kind === 'car';

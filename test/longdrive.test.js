@@ -11,9 +11,7 @@ import { runLongDrive } from '../scripts/longdrive.mjs';
 const W = buildWorld('miami-beach');
 
 test('2 km on the Beach: zero stuck, zero teleports, zero vertical pops, zero wedges', () => {
-  const t0 = Date.now();
   const r = runLongDrive(W, { region: 'miami-beach', seed: 1, spec: 'sedan', km: 2 });
-  const ms = Date.now() - t0;
   assert.ok(r.km >= 2, `drove ${r.km} km`);
   assert.ok(r.legs.length >= 1, 'no planned leg');
   const show = (t) => r.glitches.filter((g) => g.type === t).slice(0, 3).map((g) => `${g.cause} at (${g.x}, ${g.z}) edge ${g.edge} step ${g.step}`).join('; ');
@@ -22,7 +20,8 @@ test('2 km on the Beach: zero stuck, zero teleports, zero vertical pops, zero we
   // lane over a curb, and no honest wrongway (the detector skips junction
   // asphalt, inner roads and points outside the tapered strip).
   for (const t of ['curb', 'wrongway']) assert.equal(r.counts[t], 0, `${t}: ${show(t)}`);
-  assert.ok(ms < 10000, `${ms} ms`);
+  // (Work, not wall clock: 2 km is about 12,000 fixed steps; a drive that crawls takes many more.)
+  assert.ok(r.steps < 60000, `${r.steps} steps for ${r.km} km`);
 });
 
 test('the same seed drives the same way', () => {

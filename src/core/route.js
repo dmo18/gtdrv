@@ -251,7 +251,8 @@ export function createRouter(city, opts = {}) {
   // Where on each penalized edge a gate's beam crosses it (m from node a).
   const gateAt = new Map();
   let avoided = 0;
-  const nearAvoid = [];
+  const nearAvoid = [], nearGoal = [];
+  const byIndex = (a, b) => a - b;
   let maxOff = 0;
   for (let k = 0; k < edges.length; k++) maxOff = Math.max(maxOff, Math.abs(edges[k].off || 0));
   // gates: [{ x, z, dx, dz, w }]; skipX/skipZ: a gate within 30 m of it is
@@ -468,7 +469,15 @@ export function createRouter(city, opts = {}) {
     // stands on the nearest).
     if (!wantArrive) {
       const lim = Math.min(GOAL_NEAR, Math.sqrt(snapB.d2) + GOAL_SLACK), lim2 = lim * lim;
-      for (let k = 0; k < edges.length && gCount < gE.length; k++) {
+      // (The edges near the goal from the city's grid when it has one, in edge order; every edge otherwise.)
+      let near = null, nn = edges.length;
+      if (typeof city.edgesNear === 'function') {
+        near = city.edgesNear(tx, tz, lim + maxOff + 1, nearGoal);
+        near.sort(byIndex);
+        nn = near.length;
+      }
+      for (let q = 0; q < nn && gCount < gE.length; q++) {
+        const k = near ? near[q] : q;
         const e = edges[k];
         if (k === gE[0] || (gCount > 1 && k === gE[1]) || e.ped || e.cls === 'pedestrian') continue;
         const a = nodes[e.a], b = nodes[e.b];

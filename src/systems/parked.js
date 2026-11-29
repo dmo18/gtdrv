@@ -366,8 +366,11 @@ export function createParkedCars(game) {
   const queued = !!(lotView && typeof game.later === 'function');
   let warmBusy = false, jobSi = -1, jobColor = 0;
   const runWarm = () => {
-    lotView.warm(jobSi, jobColor);
-    warmBusy = false;
+    try {
+      lotView.warm(jobSi, jobColor);
+    } finally {
+      warmBusy = false;
+    }
   };
   if (queued) {
     const first = LOT_CAR_MIX[city.districtOf ? city.districtOf(game.player.x, game.player.z) : 'downtown'] || [];

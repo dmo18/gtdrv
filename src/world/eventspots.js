@@ -32,11 +32,51 @@ export const regionSlug = (city) => (city && SLUGS[city.mapId]) || (city && city
 const r1 = (v) => Math.round(v * 10) / 10;
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
+// The edges of the main legal strongly connected set of the road network
+// (one-ways only entered from node a): a Uint8Array per edge id, computed
+// once and cached on the city. An event gate on any other edge is a spot
+// no route (and no player) can drive to.
+export function mainLegalEdges(city) {
+  if (city._legalMain && city._legalMain.n === city.edges.length) return city._legalMain.flags;
+  const N = city.nodes.length, comp = new Int32Array(N).fill(-1), idx = new Int32Array(N).fill(-1), low = new Int32Array(N);
+  const onSt = new Uint8Array(N), st = [], cs = [], ci = new Int32Array(N);
+  const sizes = [];
+  const outs = (n) => { const r = []; for (const id of city.nodes[n].edges) { const e = city.edges[id]; if (!e.oneway || e.a === n) r.push(e.a === n ? e.b : e.a); } return r; };
+  const adj = city.nodes.map((n) => outs(n.id));
+  let t = 0;
+  for (let r = 0; r < N; r++) {
+    if (idx[r] >= 0) continue;
+    cs.push(r); idx[r] = low[r] = t++; st.push(r); onSt[r] = 1;
+    while (cs.length) {
+      const v = cs[cs.length - 1];
+      if (ci[v] < adj[v].length) {
+        const w = adj[v][ci[v]++];
+        if (idx[w] < 0) { idx[w] = low[w] = t++; st.push(w); onSt[w] = 1; cs.push(w); }
+        else if (onSt[w] && idx[w] < low[v]) low[v] = idx[w];
+      } else {
+        cs.pop();
+        if (cs.length) { const u = cs[cs.length - 1]; if (low[v] < low[u]) low[u] = low[v]; }
+        if (low[v] === idx[v]) {
+          const c = sizes.length; let k = 0, w;
+          do { w = st.pop(); onSt[w] = 0; comp[w] = c; k++; } while (w !== v);
+          sizes.push(k);
+        }
+      }
+    }
+  }
+  let main = -1;
+  for (let c = 0; c < sizes.length; c++) if (main < 0 || sizes[c] > sizes[main]) main = c;
+  const flags = new Uint8Array(city.edges.length);
+  for (const e of city.edges) flags[e.id] = comp[e.a] === main && comp[e.b] === main ? 1 : 0;
+  city._legalMain = { n: city.edges.length, flags };
+  return flags;
+}
+
 // A straight run along one street: the edges followed from `from` on edge
 // `e`, while the name holds and the street bends less than 14 degrees.
 // Writes edge ids, start nodes and lengths into the scratch arrays;
 // returns the run's length in meters.
-function walk(city, e, from, maxLen, S) {
+function walk(city, e, from, maxLen, S, main = null) {
   S.n = 0;
   let len = 0, cur = e, at = from;
   const ux0 = cur.a === at ? cur.ux : -cur.ux, uz0 = cur.a === at ? cur.uz : -cur.uz;
@@ -53,6 +93,7 @@ function walk(city, e, from, maxLen, S) {
       const o = city.edges[node.edges[k]];
       if (o === cur || o.name !== cur.name || o.bridge || NO_CLASS[o.cls]) continue;
       if (o.oneway && o.a !== end) continue;
+      if (main && !main[o.id]) continue;
       const ux = o.a === end ? o.ux : -o.ux, uz = o.a === end ? o.uz : -o.uz;
       if (ux * ux0 + uz * uz0 < 0.97) continue;
       next = o;
@@ -101,6 +142,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   for (const t of city.travelPads || []) keep.push({ x: t.x, z: t.z, r: 90 });
   const oldRamps = Array.isArray(city.rampSpots) ? city.rampSpots.filter((r) => !r.event) : [];
   for (const r of oldRamps) keep.push({ x: r.x, z: r.z, r: 70 });
+  const main = mainLegalEdges(city);
   const usable = (e) => !!e.name && !e.bridge && !e.ped && !NO_CLASS[e.cls] && e.length >= 40 && e.width >= 5; // a gate needs a street wider than one narrow ramp lane
   const S = { edge: new Int32Array(48), from: new Int32Array(48), cum: new Float64Array(48), n: 0, len: 0 };
   const P = { x: 0, z: 0, dx: 0, dz: 0, w: 0, edge: null, clear: 0, s: 0 };
@@ -139,8 +181,11 @@ export function placeEvents(city, seed = EVENT_SEED) {
     const list = [];
     for (const e of city.edges) {
       if (!usable(e) || !ok(e)) continue;
-      list.push({ e, from: e.a, k: rng.next() });
-      if (!e.oneway) list.push({ e, from: e.b, k: rng.next() });
+      // (The seeded keys are drawn for every candidate, so the order of the rest stays as it was.)
+      const k1 = rng.next(), k2 = e.oneway ? 0 : rng.next();
+      if (!main[e.id]) continue;
+      list.push({ e, from: e.a, k: k1 });
+      if (!e.oneway) list.push({ e, from: e.b, k: k2 });
     }
     list.sort((a, b) => a.k - b.k || a.e.id - b.e.id);
     // (A run that starts at a dead end has a gate no car can reach from
@@ -177,7 +222,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
     let best = null, bd = 14;
     const hx = Math.cos(spawn.heading), hz = Math.sin(spawn.heading);
     for (const e of city.edges) {
-      if (!usable(e)) continue;
+      if (!usable(e) || !main[e.id]) continue;
       const a = city.nodes[e.a];
       const t = Math.max(0, Math.min(e.length, (spawn.x - a.x) * e.ux + (spawn.z - a.z) * e.uz));
       const d = Math.hypot(a.x + e.ux * t - spawn.x, a.z + e.uz * t - spawn.z);
@@ -186,7 +231,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
     if (best) {
       const fwd = best.e.ux * hx + best.e.uz * hz >= 0;
       const from = fwd ? best.e.a : best.e.b;
-      walk(city, best.e, from, 600, S);
+      walk(city, best.e, from, 600, S, main);
       const s0 = (fwd ? best.t : best.e.length - best.t) + INTRO_AHEAD;
       for (let s = s0; s < Math.min(S.len - 20, s0 + 80); s += 5) {
         pointAt(city, S, s, P);
@@ -201,7 +246,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   // --- 1. Speed traps: a gate, then the line 260 to 420 m down a straight street. ---
   for (const c of order('trap', (e) => e.length >= 60)) {
     if ((counts.trap || 0) >= QUOTA.trap) break;
-    if (walk(city, c.e, c.from, 520, S) < TRAP_RUN[0] + 40) continue;
+    if (walk(city, c.e, c.from, 520, S, main) < TRAP_RUN[0] + 40) continue;
     const g = gateOn();
     if (g < 0 || !free(P.x, P.z, 'trap')) continue;
     const run = Math.min(TRAP_RUN[1], S.len - g - 24);
@@ -214,7 +259,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   // --- 2. Near-miss runs: main roads, where the cars are. ---
   for (const c of order('miss', (e) => MAIN[e.cls] > 0 && e.length >= 70)) {
     if ((counts.miss || 0) >= QUOTA.miss) break;
-    if (walk(city, c.e, c.from, 400, S) < 220) continue;
+    if (walk(city, c.e, c.from, 400, S, main) < 220) continue;
     const g = gateOn();
     if (g < 0 || !free(P.x, P.z, 'miss')) continue;
     const busy = MAIN[c.e.cls];
@@ -225,7 +270,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   const need = RAMP_LAND.slope * 2 + RAMP_LAND.top / 2 + 6;
   for (const c of nearFirst(order('jump', (e) => !MAIN[e.cls] || e.cls === 'tertiary'))) {
     if ((counts.jump || 0) >= QUOTA.jump) break;
-    if (walk(city, c.e, c.from, 420, S) < JUMP_RUN + JUMP_LAND + 60) continue;
+    if (walk(city, c.e, c.from, 420, S, main) < JUMP_RUN + JUMP_LAND + 60) continue;
     const g = gateOn();
     if (g < 0 || !free(P.x, P.z, 'jump')) continue;
     let ramp = null;
@@ -254,7 +299,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
     const ends = city.edges.filter((e) => usable(e) && e.length >= 50);
     for (const c of order('dash', (e) => e.length >= 60)) {
       if ((counts.dash || 0) >= QUOTA.dash) break;
-      if (walk(city, c.e, c.from, 200, S) < 80) continue;
+      if (walk(city, c.e, c.from, 200, S, main) < 80) continue;
       const g = gateOn();
       if (g < 0 || !free(P.x, P.z, 'dash')) continue;
       let drop = null;
@@ -263,7 +308,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
         const a = city.nodes[e.a], o = e.off || 0;
         const x = a.x + e.ux * e.length / 2 - e.uz * o, z = a.z + e.uz * e.length / 2 + e.ux * o;
         const m = Math.abs(x - P.x) + Math.abs(z - P.z);
-        if (m < DASH_RANGE[0] || m > DASH_RANGE[1] || !inside(x, z, 100) || !land(x, z) || e.name === c.e.name) continue;
+        if (m < DASH_RANGE[0] || m > DASH_RANGE[1] || !inside(x, z, 100) || !land(x, z) || e.name === c.e.name || !main[e.id]) continue;
         // ahead of the gate, so the run does not open with a U-turn
         if ((x - P.x) * P.dx + (z - P.z) * P.dz < 60) continue;
         drop = { x: r1(x), z: r1(z), m, to: shortStreet(e.name) };
@@ -277,7 +322,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   // --- 5. Heat escapes: the gate sets the stars (the first is one star, then two, two, three). ---
   for (const c of nearFirst(order('heat', (e) => e.length >= 60))) {
     if ((counts.heat || 0) >= QUOTA.heat) break;
-    if (walk(city, c.e, c.from, 200, S) < 80) continue;
+    if (walk(city, c.e, c.from, 200, S, main) < 80) continue;
     const g = gateOn();
     if (g < 0 || !free(P.x, P.z, 'heat')) continue;
     const level = [1, 2, 3][(counts.heat || 0) % 3];
@@ -287,7 +332,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   // --- 6. Wrecking sprees: streets with sidewalks, where the props stand. ---
   for (const c of order('wreck', (e) => (e.sidewalk || 0) > 0 && e.length >= 60)) {
     if ((counts.wreck || 0) >= QUOTA.wreck) break;
-    if (walk(city, c.e, c.from, 300, S) < 120) continue;
+    if (walk(city, c.e, c.from, 300, S, main) < 120) continue;
     const g = gateOn();
     if (g < 0 || !free(P.x, P.z, 'wreck')) continue;
     const dense = MAIN[c.e.cls] ? 1 : 0.85;
