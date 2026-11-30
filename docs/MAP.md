@@ -765,7 +765,7 @@ view). What is where:
 - `src/world/landmarkshapes.js` (B1, pure): `LANDMARK_SHAPES` (a shape
   recipe per landmark building on its real footprint: Kaseya Center,
   Freedom Tower, Miami Tower, Adrienne Arsht Center, Museum Park with
-  the Perez and Frost museums, Brickell City Centre), `landmarkShapesOf(city)` (`list` of bound
+  the Perez and Frost museums, Brickell City Ctr.), `landmarkShapesOf(city)` (`list` of bound
   landmarks with their parts, `skip` the boxes they replace when drawn)
   and `eachLandmarkSolid` (the wall outlines collision adds),
   `landmarkRoof` (the drawn roof height collision gives a replaced box).

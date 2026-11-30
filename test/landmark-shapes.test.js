@@ -15,7 +15,7 @@ const LM = landmarkShapesOf(city);
 
 test('B1: every recipe binds to boxes of its footprint, with a stable id', () => {
   assert.equal(new Set(LANDMARK_SHAPES.map((s) => s.id)).size, LANDMARK_SHAPES.length);
-  for (const id of ['kaseya-center', 'freedom-tower', 'miami-tower', 'arsht-center', 'museum-park', 'brickell-city-centre']) assert.ok(LM.list.some((l) => l.shape.id === id), id);
+  for (const id of ['kaseya-center', 'freedom-tower', 'miami-tower', 'arsht-center', 'museum-park', 'brickell-city-ctr']) assert.ok(LM.list.some((l) => l.shape.id === id), id);
   assert.equal(LM.list.length, LANDMARK_SHAPES.length);
   for (const L of LM.list) {
     const boxes = city.buildings.filter((b) => (L.shape.fps || []).includes(b.fp));

@@ -39,7 +39,7 @@ export function fillAbout(doc, parent, opts = {}) {
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
   add('p', 'rw-about-p rw-about-dim', 'The map is built from OpenStreetMap data, used under the Open Database License (ODbL).');
   add('div', 'rw-about-h', 'Names');
-  add('p', 'rw-about-p', 'Venue, shop and business names in the game are invented. Any likeness to a real place is chance.', 'about-names');
+  add('p', 'rw-about-p', 'Streets and landmarks carry their real names from the map. Shop and business names are invented. Rustwater is not affiliated with any place shown.', 'about-names');
   add('div', 'rw-about-h', 'Privacy');
   add('p', 'rw-about-p', 'Rustwater makes no network requests while you play. Your progress and settings are saved on this phone only.', 'about-privacy');
   const a = add('a', 'rw-about-link', 'Privacy page', 'about-privacy-link');

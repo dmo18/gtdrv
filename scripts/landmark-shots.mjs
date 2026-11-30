@@ -29,7 +29,7 @@ const VIEWS = [
   ['arsht-center', 'miami-downtown', [-915, 14, -850], [-916, -730], [-915, 150, -640]],
   ['perez-art-museum', 'miami-downtown', [-626, 10, -670], [-655, -565], [-500, 80, -560]],
   ['frost-museum', 'miami-downtown', [-790, 14, -600], [-800, -470], [-760, 110, -430]],
-  ['brickell-city-centre', 'miami-downtown', [-1330, 18, 1420], [-1338, 1540], [-1600, 150, 1560]],
+  ['brickell-city-ctr', 'miami-downtown', [-1330, 18, 1420], [-1338, 1540], [-1600, 150, 1560]],
   ['miami-tower', 'miami-downtown', [-1158, 100, 858], [-1010, 1040], [-1010, 150, 1130]],
 ];
 const priv = process.env.DRIVE_BUILD || join(tmpdir(), 'rustwater-landmark-build');

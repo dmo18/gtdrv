@@ -315,7 +315,7 @@ export const LANDMARK_SHAPES = [
   {
     // The shopping blocks joined by bridges and the long wavy climate
     // ribbon canopy over their roofs and the two streets.
-    id: 'brickell-city-centre', name: 'Brickell City Centre', fps: [9605], at: [-1330, 1410], conf: 'medium',
+    id: 'brickell-city-ctr', name: 'Brickell City Ctr.', fps: [9605], at: [-1330, 1410], conf: 'medium',
     build(K) {
       const o = { mat: 'office', color: 0xd9d5ca, top: 0xa9a59b, bay: 4.5, fh: 5.2 };
       for (const p of [BCC_WEST, BCC_MID, BCC_NORTH]) K.prism(p, 0, 21, o);
