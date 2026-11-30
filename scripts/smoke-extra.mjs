@@ -1076,13 +1076,17 @@ export default async function extra(page, check) {
     const meterEl = document.querySelector('.rw-hpmeter');
     g.draw(1, 1 / 60);
     out.meterShown = !!meterEl && meterEl.offsetParent !== null;
-    // RESPAWN from the car: out of it, on foot, full health.
+    // RESPAWN from the car (0.14.2): the car is set down on the road and the player stays aboard with full health.
     const car = g.player.vehicle;
     const cx = car.x, cz = car.z;
     g.input.press('respawn');
     g.step(1 / 60);
     g.input.release('respawn');
     out.afterRespawn = { mode: g.player.mode, vehicle: !!g.player.vehicle, hp: w.hp, carMoved: Math.hypot(car.x - cx, car.z - cz) < 1.5, driver: car.driver };
+    // Step out on foot for the kill and heal checks below.
+    g.exitVehicle();
+    for (let i = 0; i < 30 && g.player.mode !== 'foot'; i++) g.step(1 / 60);
+    out.footAfterExit = g.player.mode === 'foot';
     // Kill the walker: down, fade, back up elsewhere with full health.
     g.combat.damage(w, 500, null, 'bullet');
     out.dead = w.life;
@@ -1105,7 +1109,7 @@ export default async function extra(page, check) {
     return out;
   });
   check(hard.inCar && hard.meterShown, 'hard mode shows the health meter');
-  check(hard.afterRespawn.mode === 'foot' && !hard.afterRespawn.vehicle && hard.afterRespawn.hp > 99 && hard.afterRespawn.carMoved && hard.afterRespawn.driver === null, `RESPAWN in a car leaves it where it is and stands the player up (${JSON.stringify(hard.afterRespawn)})`);
+  check(hard.afterRespawn.mode === 'car' && hard.afterRespawn.vehicle && hard.afterRespawn.hp > 99 && hard.afterRespawn.driver === 'player' && hard.footAfterExit, `RESPAWN in a car sets it down on the road and the player stays aboard (${JSON.stringify(hard.afterRespawn)})`);
   check(hard.dead === 'down' && hard.revived.life === 'ok' && hard.revived.hp > 99, `in hard mode the player can die and comes back with full health (${hard.dead}, ${JSON.stringify(hard.revived)})`);
   check(hard.hurt < 100 && hard.healed > 99 && hard.text === 'HP 100', `RESPAWN on foot restores health (${hard.hurt} -> ${hard.healed}, ${hard.text})`);
   check(hard.meterHidden, 'the health meter hides again with hard mode off');
