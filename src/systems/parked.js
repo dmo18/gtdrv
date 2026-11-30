@@ -961,6 +961,8 @@ export function createParkedCars(game) {
     lotField,
     curbField,
     carField,
+    // The models of carField.spec (the lot car spec indices), for tools.
+    carSpecs: LOT_CAR_SPECS,
     curbLayer,
     lotView,
     get cap() {
