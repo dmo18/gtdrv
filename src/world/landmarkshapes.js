@@ -1,0 +1,442 @@
+// Landmark buildings (docs/STATUS.md B1): one compact shape recipe per
+// real place, built on its real footprint from the map data plus its
+// real massing (height, tiers, roof form, signature feature, color).
+// Pure data and geometry helpers: no three.js, no DOM. The renderer
+// (render/landmarkmesh.js) draws the parts in place of the generated
+// boxes of the same footprints; world/collision.js adds the outlines of
+// the solid parts, so a car or a walker cannot enter the drawn mass.
+//
+// A recipe is { id, name, fps, pts, site, at, conf, build(K, ctx) }:
+// - fps: footprint ids of the whole data file (building.fp) it replaces;
+// - pts: points, each replacing the footprint of the box that holds it
+//   (for regions whose footprint ids are not known here);
+// - site: a landmark site id (MIAMI_SPOTS.landmarks) whose boxes it replaces;
+// - cover: a polygon; every box with its middle inside is replaced, and
+//   the recipe applies wherever the anchor is inside the city (for a
+//   footprint too large for the data's box cutter);
+// - at: the anchor (the tile it is drawn with), [x, z] in meters.
+// Coordinates are the data frame: x east, z south, meters. Polygons are
+// flat arrays [x, z, x, z, ...]. Nothing here uses randomness.
+
+const TAU = Math.PI * 2;
+
+// ---- polygon helpers ------------------------------------------------------
+
+export const poly = (pairs) => pairs.flat();
+export function area2(p) {
+  let a = 0;
+  for (let i = 0, n = p.length; i < n; i += 2) {
+    const j = (i + 2) % n;
+    a += p[i] * p[j + 1] - p[j] * p[i + 1];
+  }
+  return a;
+}
+// The winding whose walls face out (meshbuilder wall(): seen from the
+// right-hand side): a negative shoelace sum in (x, z).
+export function outward(p) {
+  if (area2(p) <= 0) return p;
+  const q = new Array(p.length);
+  for (let i = 0, n = p.length; i < n; i += 2) { q[i] = p[n - 2 - i]; q[i + 1] = p[n - 1 - i]; }
+  return q;
+}
+export function centroid(p) {
+  let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
+  return [x / (p.length / 2), z / (p.length / 2)];
+}
+export function scale(p, s, cx, cz, sz = s) {
+  if (cx === undefined) [cx, cz] = centroid(p);
+  const q = new Array(p.length);
+  for (let i = 0; i < p.length; i += 2) { q[i] = cx + (p[i] - cx) * s; q[i + 1] = cz + (p[i + 1] - cz) * sz; }
+  return q;
+}
+// A rectangle l (along the heading) by w, turned by rot (heading 0 faces +x).
+export function rect(cx, cz, l, w, rot = 0) {
+  const c = Math.cos(rot), s = Math.sin(rot), hx = l / 2, hz = w / 2;
+  return [cx - hx * c - hz * s, cz - hx * s + hz * c, cx + hx * c - hz * s, cz + hx * s + hz * c, cx + hx * c + hz * s, cz + hx * s - hz * c, cx - hx * c + hz * s, cz - hx * s - hz * c];
+}
+export function oval(cx, cz, rx, rz, n, rot = 0, a0 = 0, a1 = TAU) {
+  const p = [], c = Math.cos(rot), s = Math.sin(rot), full = a1 - a0 >= TAU - 1e-9;
+  const m = full ? n : n + 1;
+  for (let i = 0; i < m; i++) {
+    const a = a0 + ((a1 - a0) * i) / n, u = Math.cos(a) * rx, v = Math.sin(a) * rz;
+    p.push(cx + u * c - v * s, cz + u * s + v * c);
+  }
+  return p;
+}
+// The part of p with nx * x + nz * z <= d (one straight cut).
+export function clip(p, nx, nz, d) {
+  const q = [], n = p.length;
+  for (let i = 0; i < n; i += 2) {
+    const j = (i + 2) % n;
+    const da = nx * p[i] + nz * p[i + 1] - d, db = nx * p[j] + nz * p[j + 1] - d;
+    if (da <= 0) q.push(p[i], p[i + 1]);
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+      const t = da / (da - db);
+      q.push(p[i] + (p[j] - p[i]) * t, p[i + 1] + (p[j + 1] - p[i + 1]) * t);
+    }
+  }
+  return q;
+}
+// Triangles of a simple polygon (ear clipping): index triples into its points.
+export function inside(p, x, z) {
+  let c = false;
+  for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
+    if ((p[i + 1] > z) !== (p[j + 1] > z) && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c;
+  }
+  return c;
+}
+export function triangulate(p) {
+  const n = p.length / 2, out = [];
+  if (n < 3) return out;
+  const idx = [];
+  for (let i = 0; i < n; i++) idx.push(i);
+  const sign = area2(p) < 0 ? -1 : 1;
+  const cross = (a, b, c) => ((p[2 * b] - p[2 * a]) * (p[2 * c + 1] - p[2 * a + 1]) - (p[2 * b + 1] - p[2 * a + 1]) * (p[2 * c] - p[2 * a])) * sign;
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 10000) {
+    let cut = false;
+    for (let i = 0; i < idx.length; i++) {
+      const a = idx[(i + idx.length - 1) % idx.length], b = idx[i], c = idx[(i + 1) % idx.length];
+      if (cross(a, b, c) <= 1e-9) continue;
+      let ear = true;
+      for (const q of idx) {
+        if (q === a || q === b || q === c) continue;
+        if (cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0) { ear = false; break; }
+      }
+      if (!ear) continue;
+      out.push(a, b, c);
+      idx.splice(i, 1);
+      cut = true;
+      break;
+    }
+    if (!cut) idx.splice(0, 1); // a degenerate corner: drop it
+  }
+  if (idx.length === 3) out.push(idx[0], idx[1], idx[2]);
+  return out;
+}
+
+// ---- the kit a recipe draws with --------------------------------------------
+// Part kinds (plain objects, read by the renderer and the collision fill):
+// prism { p, y0, y1, mat, color, top, under, s1, cx, cz, bay, fh, far, solid, sh0, sh1 }
+//   an upright extrusion of polygon p from y0 to y1; the top is p scaled
+//   by s1 about (cx, cz); top / under: the cap colors (-1: none); mat is a
+//   tile builder key ('plain', 'glass', 'office', 'stucco', 'brick',
+//   'havana', 'corrugated', 'trim'); far false: not in the far copy.
+// cyl { x, z, y0, y1, r0, r1, n, color, cap, far, solid, mat }
+// ball { x, y, z, r, color, far }
+// face { v: [x, y, z] x 3 or 4, color, two, far, mat }
+const WINDOWED = new Set(['glass', 'office', 'stucco', 'brick', 'havana']);
+export const isWindowed = (mat) => WINDOWED.has(mat);
+
+class Kit {
+  constructor() { this.parts = []; }
+  prism(p, y0, y1, o = {}) {
+    const q = outward(p), c = centroid(q);
+    const part = {
+      t: 'prism', p: q, y0, y1, mat: o.mat || 'plain', color: o.color ?? 0xdedad2, top: o.top ?? 0x8f8c84, under: o.under ?? -1,
+      s1: o.s1 ?? 1, cx: o.cx ?? c[0], cz: o.cz ?? c[1], bay: o.bay || 3.2, fh: o.fh || 3.6, far: o.far !== false,
+      solid: o.solid ?? y0 < 2.5, sh0: o.sh0 ?? 0.86, sh1: o.sh1 ?? 1, tris: null,
+    };
+    this.parts.push(part);
+    return part;
+  }
+  // Stacked prisms through levels [[y, s], ...] (s: scale about the center).
+  loft(p, levels, o = {}) {
+    const c = o.cx === undefined ? centroid(p) : [o.cx, o.cz];
+    for (let k = 0; k + 1 < levels.length; k++) {
+      const [y0, s0] = levels[k], [y1, s1] = levels[k + 1], last = k + 2 === levels.length;
+      this.prism(scale(p, s0, c[0], c[1]), y0, y1, { ...o, cx: c[0], cz: c[1], s1: s1 / s0, top: last ? o.top : -1, solid: o.solid ?? (k === 0 && y0 < 2.5) });
+    }
+  }
+  cyl(x, z, y0, y1, r0, r1, n, color, o = {}) {
+    this.parts.push({ t: 'cyl', x, z, y0, y1, r0, r1, n, color, cap: o.cap !== false && r1 > 0, top: o.top ?? color, far: o.far !== false, solid: o.solid ?? y0 < 2.5, mat: o.mat || 'plain' });
+  }
+  ball(x, y, z, r, color, o = {}) {
+    this.parts.push({ t: 'ball', x, y, z, r, color, far: o.far !== false, segs: o.segs || 12, rings: o.rings || 7 });
+  }
+  // Collision only: an upright box inside a drawn mass that the data has no box for.
+  block(x0, z0, x1, z1, h) {
+    this.parts.push({ t: 'block', x0, z0, x1, z1, h, far: false, solid: true });
+  }
+  face(v, color, o = {}) {
+    this.parts.push({ t: 'face', v, color, two: !!o.two, far: o.far !== false, mat: o.mat || 'plain' });
+  }
+}
+
+// ---- footprints from the map data (meters, rounded) -------------------------
+
+const KASEYA = poly([[-749, -204], [-774, -215], [-800, -217], [-826, -212], [-852, -196], [-864, -182], [-877, -148], [-873, -137], [-854, -108], [-847, -102], [-829, -91], [-803, -85], [-778, -86], [-751, -98], [-735, -112], [-723, -129], [-713, -154], [-724, -176], [-741, -198]]);
+const KASEYA_EAST = poly([[-741, -198], [-728, -182], [-714, -186], [-711, -175], [-654, -189], [-662, -217], [-710, -200]]);
+const FREEDOM = poly([[-975, -15], [-999, -14], [-1000, -49], [-946, -52], [-945, -15]]);
+const MIAMI_TOWER = poly([[-1182, 855], [-1160, 833], [-1128, 832], [-1131, 853], [-1134, 862], [-1147, 877], [-1160, 884], [-1180, 888], [-1181, 871]]);
+
+const OPERA = poly([[-971, -833], [-964, -827], [-964, -818], [-951, -816], [-949, -813], [-948, -810], [-954, -794], [-1016, -792], [-1020, -801], [-1035, -800], [-1051, -832], [-1049, -881], [-1019, -900], [-937, -905], [-936, -873], [-957, -857], [-970, -836]]);
+const CONCERT = poly([[-818, -885], [-816, -817], [-825, -812], [-834, -805], [-854, -797], [-884, -797], [-894, -813], [-897, -839], [-886, -858], [-895, -881], [-897, -905], [-873, -906], [-836, -902], [-831, -894], [-821, -886]]);
+const MUSEUM_PARK = poly([[-737, -639], [-744, -655], [-819, -620], [-819, -617], [-825, -614], [-827, -610], [-834, -611], [-842, -608], [-846, -600], [-845, -593], [-841, -588], [-845, -583], [-846, -573], [-846, -542], [-811, -537], [-802, -541], [-802, -544], [-757, -563], [-758, -565], [-731, -580], [-694, -592], [-663, -610], [-663, -613], [-559, -661], [-590, -727], [-694, -678], [-686, -663], [-729, -643], [-732, -649], [-734, -648], [-731, -642], [-734, -640]]);
+// The shopping blocks of the one footprint (its bridges over South
+// Miami Avenue and Southeast 7th Street are drawn above the roads).
+const BCC_WEST = poly([[-1496, 1420], [-1494, 1501], [-1347, 1496], [-1350, 1415], [-1456, 1419]]);
+const BCC_MID = poly([[-1325, 1415], [-1322, 1494], [-1221, 1491], [-1223, 1412], [-1279, 1413]]);
+const BCC_NORTH = poly([[-1227, 1304], [-1330, 1307], [-1327, 1392], [-1280, 1391], [-1225, 1389]]);
+
+const WHITE = 0xf1efe9, STONE = 0xd8cbb4, ROOF = 0xb9bbbd, CONCRETE = 0xbdb8ae;
+
+// A wavy band over a path (the Brickell climate ribbon), on thin posts
+// where it runs over a roof (`roofs`: polygons).
+function ribbon(K, path, width, y, color, postY, roofs) {
+  // Catmull-Rom through the path points.
+  const pts = [], n = path.length;
+  for (let k = 0; k + 1 < n; k++) {
+    const a = path[Math.max(0, k - 1)], b = path[k], c = path[k + 1], d = path[Math.min(n - 1, k + 2)];
+    for (let q = 0; q < 4; q++) {
+      const t = q / 4, t2 = t * t, t3 = t2 * t;
+      pts.push([
+        0.5 * (2 * b[0] + (c[0] - a[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (3 * b[0] - a[0] - 3 * c[0] + d[0]) * t3),
+        0.5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + d[1]) * t3),
+      ]);
+    }
+  }
+  pts.push(path[n - 1]);
+  const row = [];
+  let run = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+    if (i) run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const w = (width * (0.75 + 0.25 * Math.sin(run * 0.05))) / 2;
+    const yl = y + 2.2 * Math.sin(run * 0.07), yr = y + 2.2 * Math.sin(run * 0.07 + 1.9);
+    row.push([pts[i][0] + nx * w, yl, pts[i][1] + nz * w, pts[i][0] - nx * w, yr, pts[i][1] - nz * w]);
+    if (i % 4 === 2 && roofs.some((r) => inside(r, pts[i][0], pts[i][1]))) K.cyl(pts[i][0], pts[i][1], postY, Math.min(yl, yr) + 0.6, 0.35, 0.35, 5, 0xd9dde0, { far: false, solid: false, cap: false, mat: 'trim' });
+  }
+  for (let i = 0; i + 1 < row.length; i++) {
+    const a = row[i], b = row[i + 1];
+    K.face([[a[0], a[1], a[2]], [b[0], b[1], b[2]], [b[3], b[4], b[5]], [a[3], a[4], a[5]]], color, { two: true });
+  }
+}
+
+// ---- the recipes -----------------------------------------------------------------
+
+export const LANDMARK_SHAPES = [
+  {
+    // Bayfront arena: the white oval bowl with its overhanging roof disc,
+    // the glass lobby and broad stair toward Biscayne Boulevard (west).
+    id: 'kaseya-center', name: 'Kaseya Center', fps: [17186, 17197], at: [-795, -151], conf: 'high',
+    build(K) {
+      const [cx, cz] = [-795, -151];
+      // The plaza stair: three broad curved steps on the west side.
+      for (const [s, y] of [[1.085, 1.7], [1.055, 3.4], [1.028, 5.1]]) K.prism(clip(scale(KASEYA, s, cx, cz), 1, 0, -838), 0, y, { color: 0xcfc8ba, top: 0xd6d0c4, far: s > 1.08 });
+      K.prism(KASEYA, 0, 9, { color: 0xdcd8ce, top: -1 });
+      K.loft(KASEYA, [[9, 0.985], [29, 0.985]], { color: WHITE, top: -1, cx, cz, sh0: 0.92 });
+      // Glass lobby wall facing the boulevard.
+      K.prism(clip(scale(KASEYA, 1.012, cx, cz), 1, 0, -861), 5.1, 26, { mat: 'glass', color: 0x86b2c8, top: -1, solid: false, bay: 3, fh: 4.2 });
+      // A dark ribbon of windows round the bowl.
+      K.loft(KASEYA, [[17, 0.992], [19.6, 0.992]], { color: 0x33475a, top: -1, cx, cz, solid: false, far: false, sh0: 1 });
+      // The roof: an overhanging white rim, then the shallow dome.
+      K.prism(scale(KASEYA, 1.035, cx, cz), 29, 31, { color: 0xfafaf6, top: ROOF, under: 0xb8b6b0, solid: false });
+      K.loft(KASEYA, [[31, 0.9], [35, 0.78], [38, 0.55], [39.5, 0.25]], { color: ROOF, top: 0xa9acb0, cx, cz, solid: false, sh0: 1 });
+      // The bay side wing (terraces and restaurants).
+      K.prism(KASEYA_EAST, 0, 13, { mat: 'stucco', color: WHITE, top: 0xa9a7a0, fh: 4.3 });
+    },
+  },
+  {
+    // Cream Mediterranean Revival tower (1925) on a wide three storey
+    // base: square shaft, belfry, octagonal lantern and cupola.
+    id: 'freedom-tower', name: 'Freedom Tower', fps: [17242], at: [-973, -33], conf: 'high',
+    build(K) {
+      const C = 0xf6e2b0, T = 0xfaf0cc, x = -973, z = -33;
+      K.prism(FREEDOM, 0, 15.5, { mat: 'stucco', color: C, top: 0xb7a98a, fh: 5 });
+      K.prism(scale(FREEDOM, 1.025), 15, 16.2, { color: T, top: 0xb7a98a, solid: false, far: false });
+      K.prism(rect(x, z, 15.5, 15.5), 15.5, 52, { mat: 'stucco', color: C, top: -1, bay: 3.9, fh: 3.65, solid: false });
+      K.prism(rect(x, z, 17.5, 17.5), 51.2, 52.6, { color: T, top: T, under: 0xbfb08a, solid: false });
+      K.prism(rect(x, z, 12.5, 12.5), 52.6, 62, { mat: 'stucco', color: C, top: T, bay: 4.2, fh: 4.7, solid: false });
+      for (const [ox, oz] of [[-7.6, -7.6], [7.6, -7.6], [7.6, 7.6], [-7.6, 7.6]]) K.cyl(x + ox, z + oz, 52.6, 57, 0.9, 0.15, 5, T, { far: false, solid: false, cap: false });
+      K.prism(oval(x, z, 5.4, 5.4, 8, Math.PI / 8), 62, 69.5, { color: T, top: T, solid: false });
+      K.cyl(x, z, 69.5, 74.5, 4.9, 1.5, 8, 0xdcc78c, { solid: false, cap: false });
+      K.cyl(x, z, 74.5, 78, 1.5, 0.3, 6, 0xdcc78c, { solid: false, cap: false });
+      K.cyl(x, z, 78, 83, 0.18, 0.05, 4, 0x6a6458, { solid: false, cap: false, far: false });
+    },
+  },
+  {
+    // Two halls facing each other across Biscayne Boulevard: stepped
+    // stone volumes with glass lobbies, and the kept Art Deco tower.
+    id: 'arsht-center', name: 'Adrienne Arsht Center', fps: [17247, 17257], at: [-915, -850], conf: 'medium',
+    build(K) {
+      const G = { mat: 'glass', color: 0x9cc4d0, top: -1, solid: false, bay: 3, fh: 4.5 };
+      // Opera house (west of the boulevard): podium, two terraces, fly tower.
+      const O = clip(OPERA, 1, 0, -950), oc = [-1000, -850];
+      K.prism(O, 0, 13, { color: STONE, top: 0xb7ad9b });
+      K.loft(O, [[13, 0.84], [22, 0.84]], { color: STONE, top: 0xb7ad9b, cx: oc[0], cz: oc[1], solid: false });
+      K.loft(O, [[22, 0.66], [30, 0.66]], { color: 0xe0d4be, top: 0xb7ad9b, cx: oc[0], cz: oc[1], solid: false });
+      K.prism(rect(-1014, -852, 30, 44), 30, 43, { color: 0xcdbfa8, top: 0xa9a092, solid: false });
+      K.prism(clip(scale(O, 1.02, oc[0], oc[1]), -1, 0, 984), 1, 19, G);
+      // The Art Deco tower kept from the old store, at the plaza corner.
+      K.prism(oval(-940, -819, 8.6, 8.6, 8, Math.PI / 8), 0, 27, { mat: 'stucco', color: 0xf3eee2, top: 0xcfc8b8, bay: 3.3, fh: 3.8 });
+      K.prism(oval(-940, -819, 6.4, 6.4, 8, Math.PI / 8), 27, 31, { color: 0xf3eee2, top: 0xcfc8b8, solid: false });
+      K.prism(oval(-940, -819, 4, 4, 8, Math.PI / 8), 31, 34.5, { color: 0xf3eee2, top: 0xcfc8b8, solid: false, far: false });
+      // Concert hall (east of the boulevard).
+      const hc = [-857, -852];
+      K.prism(CONCERT, 0, 12, { color: STONE, top: 0xb7ad9b });
+      K.loft(CONCERT, [[12, 0.84], [22, 0.84]], { color: STONE, top: 0xb7ad9b, cx: hc[0], cz: hc[1], solid: false });
+      K.loft(CONCERT, [[22, 0.6], [37, 0.6]], { color: 0xe0d4be, top: 0xa9a092, cx: hc[0], cz: hc[1], solid: false });
+      K.prism(clip(scale(CONCERT, 1.02, hc[0], hc[1]), 1, 0, -878), 1, 19, G);
+    },
+  },
+  {
+    // Museum Park's shared podium (one footprint in the data) with the
+    // art museum (a broad flat canopy on thin columns over a raised
+    // platform, hanging gardens) and the science museum (two bars, the
+    // aquarium core, the white planetarium ball).
+    id: 'museum-park', name: 'Pérez Art Museum Miami and Frost Museum of Science', fps: [18307, 17765], at: [-700, -630], conf: 'medium',
+    build(K) {
+      K.prism(MUSEUM_PARK, 0, 4.2, { color: CONCRETE, top: 0xb1ada3 });
+      // Art museum. Long axis along the platform's long side.
+      const cx = -626.5, cz = -669.5, rot = Math.atan2(-48, 104), ux = Math.cos(rot), uz = Math.sin(rot), vx = -uz, vz = ux;
+      K.prism(rect(cx, cz, 113, 71, rot), 0, 6, { color: 0xc4bfb4, top: 0xa8a297 });
+      K.prism(rect(cx - ux * 4, cz - uz * 4, 70, 42, rot), 6, 17.5, { mat: 'office', color: 0xb4b2aa, top: 0x8f8c84, solid: false, bay: 5, fh: 5.6 });
+      K.prism(rect(cx, cz, 113, 71, rot), 19.6, 20.7, { color: 0xa69c8c, top: 0x958b7c, under: 0x6f675c, solid: false });
+      for (let u = -52; u <= 52; u += 13) {
+        for (const v of u === -52 || u === 52 ? [-32, -16, 0, 16, 32] : [-32, 32]) {
+          K.cyl(cx + ux * u + vx * v, cz + uz * u + vz * v, 6, 19.6, 0.42, 0.42, 5, 0xd3cfc6, { far: false, solid: false, cap: false, mat: 'trim' });
+        }
+      }
+      // Hanging gardens: green columns under the canopy on the bay and park sides.
+      for (let v = -26; v <= 26; v += 7.4) K.cyl(cx + ux * 45 + vx * v, cz + uz * 45 + vz * v, 8, 19.6, 0.95, 0.95, 5, 0x3f7a3a, { far: false, solid: false, cap: false });
+      for (let u = -40; u <= 36; u += 9.5) K.cyl(cx + ux * u + vx * 27, cz + uz * u + vz * 27, 8.5, 19.6, 0.95, 0.95, 5, 0x47843f, { far: false, solid: false, cap: false });
+      // Science museum.
+      const W = 0xe9e9e4, fr = Math.atan2(-35, 75);
+      K.prism(rect(-776.8, -627.5, 76, 19, fr), 4.2, 30, { mat: 'office', color: W, top: 0xb9b9b4, solid: false, bay: 4.4, fh: 4.3 });
+      K.prism(rect(-834, -573, 21, 54), 4.2, 28, { mat: 'office', color: W, top: 0xb9b9b4, solid: false, bay: 4.4, fh: 4.3 });
+      K.loft(oval(-800, -585, 14, 14, 14), [[4.2, 1], [23, 1.16]], { color: 0xdfe3e2, top: 0x3d8fb0, solid: false });
+      K.cyl(-757, -607, 4.2, 9, 6.5, 6.5, 10, 0xd4d4d0, { solid: false, cap: false });
+      K.ball(-757, 16, -607, 10.6, 0xf6f6f2);
+    },
+  },
+  {
+    // The shopping blocks joined by bridges and the long wavy climate
+    // ribbon canopy over their roofs and the two streets.
+    id: 'brickell-city-centre', name: 'Brickell City Centre', fps: [9605], at: [-1330, 1410], conf: 'medium',
+    build(K) {
+      const o = { mat: 'office', color: 0xd9d5ca, top: 0xa9a59b, bay: 4.5, fh: 5.2 };
+      for (const p of [BCC_WEST, BCC_MID, BCC_NORTH]) K.prism(p, 0, 21, o);
+      K.prism(poly([[-1350, 1444], [-1350, 1467], [-1322, 1467], [-1322, 1444]]), 8, 21, { ...o, under: 0x8f8b82, solid: false });
+      K.prism(poly([[-1307, 1390], [-1307, 1414], [-1279, 1414], [-1279, 1390]]), 8, 21, { ...o, under: 0x8f8b82, solid: false });
+      ribbon(K, [[-1278, 1312], [-1268, 1352], [-1286, 1392], [-1270, 1426], [-1284, 1462], [-1312, 1476], [-1344, 1458], [-1398, 1468], [-1448, 1452], [-1486, 1462]], 19, 30, 0xe6f0f4, 21, [BCC_WEST, BCC_MID, BCC_NORTH]);
+    },
+  },
+  {
+    // Three stepped glass tiers with curved faces (1987).
+    id: 'miami-tower', name: 'Miami Tower', fps: [9199], at: [-1158, 858], conf: 'high',
+    build(K) {
+      const o = { mat: 'office', color: 0xf1f4f6, cx: -1171, cz: 844, bay: 3, fh: 3.9 };
+      K.prism(MIAMI_TOWER, 0, 118, { ...o, top: 0xe9ecee });
+      K.prism(scale(MIAMI_TOWER, 0.85, o.cx, o.cz), 118, 158, { ...o, top: 0xe9ecee, solid: false });
+      K.prism(scale(MIAMI_TOWER, 0.7, o.cx, o.cz), 158, 191, { ...o, top: 0xe9ecee, solid: false });
+    },
+  },
+];
+
+// ---- binding to a city -------------------------------------------------------------
+
+const BOUND = new WeakMap();
+// { list: [{ shape, x, z, parts }], skip: Set of the building boxes a
+// landmark replaces } for a city (worked out once; the Set is read by
+// the renderer, the list by the renderer and the collision fill).
+export function landmarkShapesOf(city) {
+  let r = BOUND.get(city);
+  if (r) return r;
+  r = { list: [], skip: new Set(), of: new Map() };
+  BOUND.set(city, r);
+  const B = city.buildings || [];
+  if (!city.landmarkSites) return r; // the island: no real places
+  const byFp = new Map();
+  for (const S of LANDMARK_SHAPES) for (const f of S.fps || []) byFp.set(f, S);
+  const found = new Map();
+  const add = (S, b) => {
+    r.skip.add(b);
+    r.of.set(b, S);
+    found.set(S, (found.get(S) || 0) + 1);
+  };
+  const ptFp = new Map();
+  for (const b of B) {
+    if (b.fp < 0) continue;
+    const S = byFp.get(b.fp);
+    if (S) add(S, b);
+    else for (const T of LANDMARK_SHAPES) for (const q of T.pts || []) if (q[0] >= b.x0 && q[0] <= b.x1 && q[1] >= b.z0 && q[1] <= b.z1) ptFp.set(b.fp, T);
+  }
+  if (ptFp.size) for (const b of B) { const S = ptFp.get(b.fp); if (S && b.fp >= 0) add(S, b); }
+  for (const S of LANDMARK_SHAPES) {
+    let ctx = null;
+    if (S.site) {
+      const site = city.landmarkSites.find((t) => t.id === S.site);
+      if (!site) continue;
+      for (const k of site.buildings) add(S, B[k]);
+      ctx = site;
+    }
+    if (S.cover) {
+      const bd = city.bounds;
+      if (!bd || S.at[0] < bd.x0 || S.at[0] > bd.x1 || S.at[1] < bd.z0 || S.at[1] > bd.z1) continue;
+      for (const b of B) if (inside(S.cover, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) add(S, b);
+      found.set(S, (found.get(S) || 0) + 1);
+    }
+    if (!found.get(S)) continue;
+    const K = new Kit();
+    S.build(K, ctx);
+    const L = { shape: S, x: ctx ? ctx.x : S.at[0], z: ctx ? ctx.z : S.at[1], parts: K.parts };
+    r.list.push(L);
+    for (const [b, T] of r.of) if (T === S) r.of.set(b, L);
+  }
+  return r;
+}
+
+// The drawn roof height over a replaced box (its middle): the highest
+// capped prism there, else the box's own height. For landing and the
+// camera (world/collision.js gives the box this height).
+export function landmarkRoof(city, b) {
+  const L = landmarkShapesOf(city).of.get(b);
+  if (!L || !L.parts) return b.h;
+  const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+  let h = 0;
+  for (const part of L.parts) {
+    if (part.t !== 'prism' || part.top < 0 || part.y1 <= h) continue;
+    if (inside(part.s1 === 1 ? part.p : scale(part.p, part.s1, part.cx, part.cz), x, z)) h = part.y1;
+  }
+  return h || b.h;
+}
+
+// The triangles of a prism's cap (worked out once per part).
+export function capTris(part) {
+  return part.tris || (part.tris = triangulate(part.p));
+}
+
+function spotNear(city, x0, z0, x1, z1, r) {
+  const sx = x1 - x0, sz = z1 - z0, l2 = sx * sx + sz * sz || 1;
+  for (const q of city.parkingSpots || []) {
+    if (q.x < Math.min(x0, x1) - r || q.x > Math.max(x0, x1) + r || q.z < Math.min(z0, z1) - r || q.z > Math.max(z0, z1) + r) continue;
+    const t = Math.max(0, Math.min(1, ((q.x - x0) * sx + (q.z - z0) * sz) / l2));
+    if (Math.hypot(q.x - x0 - sx * t, q.z - z0 - sz * t) < r) return true;
+  }
+  return false;
+}
+
+// Collision outlines of the solid parts: fn(kind, a, b, c, d, h) with
+// kind 0 a wall segment (x0, z0, x1, z1), 1 a post (x, z, r) and 2 a box
+// (x0, z0, x1, z1).
+export function eachLandmarkSolid(city, fn) {
+  for (const L of landmarkShapesOf(city).list) {
+    for (const part of L.parts) {
+      if (!part.solid) continue;
+      if (part.t === 'block') fn(2, part.x0, part.z0, part.x1, part.z1, part.h);
+      else if (part.t === 'cyl') fn(1, part.x, part.z, Math.max(part.r0, part.r1), 0, part.y1);
+      else if (part.t === 'prism') {
+        const p = part.p, n = p.length;
+        for (let i = 0; i < n; i += 2) {
+          const j = (i + 2) % n;
+          // A wall that would stand on a listed parking spot (the data's
+          // spots in the slivers of a footprint) is left to the boxes.
+          if (!spotNear(city, p[i], p[i + 1], p[j], p[j + 1], 1.7)) fn(0, p[i], p[i + 1], p[j], p[j + 1], part.y1);
+        }
+      }
+    }
+  }
+}

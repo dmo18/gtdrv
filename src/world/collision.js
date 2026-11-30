@@ -18,6 +18,7 @@
 // BREAK_BACK_T s when the given point (the player) is BREAK_BACK_FAR away.
 import { dressLot, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
+import { eachLandmarkSolid, landmarkShapesOf, landmarkRoof } from './landmarkshapes.js';
 import { PROP_SOLIDS, createPropLayer, setBreakGroup } from './propsolid.js';
 import { createEdgeLayer } from './edgelines.js';
 import { attachGround } from './ground.js';
@@ -578,7 +579,15 @@ function rayCapsule(x, z, dx, dz, it) {
 // Also the lazy street prop and edge line layers (docs/PLAN_V3.md 2.2), and
 // city.groundAt.
 export function fillCollision(city, collision) {
-  for (const b of city.buildings) collision.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.kind);
+  const lm = landmarkShapesOf(city).skip;
+  for (const b of city.buildings) collision.addBox(b.x0, b.z0, b.x1, b.z1, lm.size && lm.has(b) ? landmarkRoof(city, b) : b.h, b.kind);
+  // The outlines of the landmark buildings' solid parts (world/landmarkshapes.js):
+  // their boxes stay (the footprint's inside), these close the drawn walls.
+  eachLandmarkSolid(city, (kind, a, b, c, d, h) => {
+    if (kind === 2) collision.addBox(a, b, c, d, h, 'building');
+    else if (kind) collision.addCircle(a, b, c, h, 'building');
+    else collision.addSegment(a, b, c, d, 0.3, h, 'building');
+  });
   fillRoadEndCollision(city, collision);
   fillLandmarkCollision(city, collision);
   fillPropCollision(city, collision);

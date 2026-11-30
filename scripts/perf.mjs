@@ -59,7 +59,7 @@ const startGaps = await page.evaluate(() => {
 });
 await page.waitForTimeout(6000);
 const quality = process.env.RW_QUALITY ? Number(process.env.RW_QUALITY) : 1;
-const out = await page.evaluate(([startGaps, breakdown, service, quality]) => {
+const out = await page.evaluate(([startGaps, breakdown, service, quality, at]) => {
   const g = window.__rw;
   g.quality = quality;
   const gaps = window.__rwGaps.slice(startGaps);
@@ -85,6 +85,8 @@ const out = await page.evaluate(([startGaps, breakdown, service, quality]) => {
   // A fixed street view: the player parking loted at the spawn point.
   const v = g.player.vehicle, c = g.city;
   if (v) { v.x = v.px = c.spawn.x; v.z = v.pz = c.spawn.z; v.heading = v.pheading = c.spawn.heading; v.vx = v.vz = 0; v.speed = 0; }
+  // RW_AT=x,z,heading: the same view from another street (landmarks, docs/STATUS.md B1).
+  if (v && at) { v.x = v.px = at[0]; v.z = v.pz = at[1]; v.heading = v.pheading = at[2] || 0; g.player.x = at[0]; g.player.z = at[1]; if (g.snapCam) g.snapCam(); }
   // RW_SERVICE=1: two service vehicles in view, lamps on (V1 budget check).
   if (service && v && g.debug) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading), rx = -fz, rz = fx;
@@ -160,7 +162,7 @@ const out = await page.evaluate(([startGaps, breakdown, service, quality]) => {
     stream: g.cityMesh.userData.stream ? { ...g.cityMesh.userData.stream.stats, lotStats: g.cityMesh.userData.stream.lotStats, worstSliceMs: +g.cityMesh.userData.stream.stats.worstSliceMs.toFixed(1), buildMs: Math.round(g.cityMesh.userData.stream.stats.buildMs) } : null,
     heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
   };
-}, [startGaps, !!process.env.RW_BREAKDOWN, !!process.env.RW_SERVICE, quality]);
+}, [startGaps, !!process.env.RW_BREAKDOWN, !!process.env.RW_SERVICE, quality, process.env.RW_AT ? process.env.RW_AT.split(',').map(Number) : null]);
 console.log(JSON.stringify(out, null, 1));
 // Budget of the street view by tier (PLAN_V3 section 7, 0.9.0).
 const BUDGET = { 0.75: null, 1: { calls: 210, tris: 295000, name: 'Normal' }, 1.25: { calls: 270, tris: 425000, name: 'High' } }[quality];

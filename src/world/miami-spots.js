@@ -156,7 +156,8 @@ export const MIAMI_SPOTS = {
   landmarks: [
     { id: 'tidewater-arena', name: 'Kaseya Center', shape: 'arena', fit: 'site', x: -749, z: -204, r: 75, h: 34, on: 'the bayfront arena' },
     { id: 'riverfront-hall', name: 'James L. Knight Center', shape: 'drum', fit: 'site', x: -1146, z: 984, r: 40, h: 64, on: 'the convention hall on the river mouth' },
-    { id: 'opal-opera', name: 'Adrienne Arsht Center', shape: 'shell', fit: 'site', x: -802, z: -1053, r: 70, h: 34, on: 'the performing arts center' },
+    // B1: on the two real halls (their footprints in the data, `fps`), not the Metromover station 150 m south.
+    { id: 'opal-opera', name: 'Adrienne Arsht Center', shape: 'shell', fit: 'site', x: -934, z: -850, r: 40, fps: [17247, 17257], h: 30, on: 'the performing arts center' },
     { id: 'wavecrest-terminal', name: 'Wavecrest Terminal', shape: 'wave', fit: 'site', x: 960, z: 348, r: 60, h: 30, on: 'a PortMiami cruise terminal' },
     { id: 'twin-spires', name: 'Brickell City Centre', shape: 'twin', fit: 'site', x: -1216, z: 1458, r: 45, h: 170, on: 'the Brickell towers by the Metromover' },
     { id: 'bayfront-sail', name: 'Bayfront Sail', shape: 'sail', fit: 'open', x: -700, z: 650, l: 30, w: 18, h: 30, on: 'Bayfront Park, by the amphitheatre' },
@@ -305,9 +306,9 @@ export const MIAMI_SPOTS = {
 // these (city.mapLandmarks).
 export const MIAMI_LANDMARKS = [
   { name: 'Kaseya Center', src: 'Kaseya Center', x: -749, z: -203.9, landmark: 'tidewater-arena' },
-  { name: 'Freedom Tower', src: 'Freedom Tower', x: -1060.9, z: -55.2 },
+  { name: 'Freedom Tower', src: 'Freedom Tower', x: -973, z: -33 }, // B1: on the building (the data label is its station, 60 m west)
   { name: 'Bayfront Park', src: 'Bayfront Park', x: -733.5, z: 762.1 },
-  { name: 'Adrienne Arsht Center', src: 'Adrienne Arsht Center', x: -802.2, z: -1052.9, landmark: 'opal-opera' },
+  { name: 'Adrienne Arsht Center', src: 'Adrienne Arsht Center', x: -940, z: -852, landmark: 'opal-opera' }, // B1: between the two halls (the data label is the station)
   { name: 'Miami Central', src: 'Miami Central', x: -1574.4, z: 261.1 },
   { name: 'Government Center', src: 'Government Center', x: -1612.6, z: 437.8 },
   { name: 'Museum Park', src: 'Museum Park', x: -797.7, z: -658.1 },

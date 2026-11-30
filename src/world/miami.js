@@ -3504,7 +3504,9 @@ export function createMiamiCity(data, opts = {}) {
       const site = { id: L.id, name: L.name, shape: L.shape, x: L.x, z: L.z, l: 0, w: 0, h: L.h, heading: 0, buildings: [] };
       if (L.fit === 'site') {
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-        for (const k of boxesWithin(buildings, L.x, L.z, L.r)) {
+        // `fps`: the boxes of those footprints (a site of several real buildings).
+        const own = L.fps ? buildings.map((q, k) => (L.fps.includes(q.fp) ? k : -1)).filter((k) => k >= 0) : boxesWithin(buildings, L.x, L.z, L.r);
+        for (const k of own) {
           const b = buildings[k];
           b.landmark = L.id;
           site.buildings.push(k);

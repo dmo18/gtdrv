@@ -27,6 +27,8 @@ import * as THREE from 'three';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, shade } from './buildings.js';
+import { landmarkShapesOf } from '../world/landmarkshapes.js';
+import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
 import { lookOf } from './miamilook.js';
 import { addProps, treeSpecies, rectColor } from './props.js';
 import { createTreeBatch, TREE_STRIDE } from './treebatch.js';
@@ -566,7 +568,11 @@ export function buildRealCity(city, collision, opts = {}) {
       group: null, small: null, shown: false, mid: false, meshes: null,
     });
   }
-  for (const b of city.buildings) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].buildings.push(b);
+  // Landmark buildings (world/landmarkshapes.js): each is drawn with the
+  // tile its anchor is in, in place of the boxes of its footprints.
+  const LM = landmarkShapesOf(city);
+  for (const b of city.buildings) if (!LM.skip.has(b)) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].buildings.push(b);
+  for (const L of LM.list) { const t = tiles[tileOf(L.x, L.z)]; (t.landmarks || (t.landmarks = [])).push(L); }
   for (const b of city.blocks) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].blocks.push(b);
   for (const n of city.nodes) tiles[tileOf(n.x, n.z)].nodes.push(n);
   {
@@ -604,7 +610,7 @@ export function buildRealCity(city, collision, opts = {}) {
   const Cnull = { city, collision, R, DR, glows, groundY };
   for (const k of TILE_KEYS) Cnull[k[0]] = NULL_B;
   // Mast lights on the tall towers (buildings.js adds them as it draws).
-  for (const b of city.buildings) if (b.h > 72 && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse') addBuilding(Cnull, b);
+  for (const b of city.buildings) if (b.h > 72 && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse' && !LM.skip.has(b)) addBuilding(Cnull, b);
   const { lamps, bulbs: allBulbs, palms } = addProps(Cnull, null, true);
   for (const b of allBulbs) tiles[tileOf(b.x, b.z)].bulbs.push(b);
   // Street items by tile, so a tile's prop pass looks only at its own.
@@ -681,6 +687,7 @@ export function buildRealCity(city, collision, opts = {}) {
         const walls = WINDOW_STYLES.has(st) || house ? (smallW ? (lo ? smallD : small) : lo ? winD : win) : lo ? plainD : plain;
         farBuilding(walls, lo ? plainD : plain, b, wall, roof, FAR_LAND_Y, house, plainD);
       }
+      if (t.landmarks) for (const L of t.landmarks) drawLandmarkFar(plain, win, L, FAR_LAND_Y);
       const sk = Math.floor((t.k % NX) / SUPER) + Math.floor(Math.floor(t.k / NX) / SUPER) * SX;
       supers[sk].push(plain, t.k, 0);
       supers[sk].push(win, t.k, 1);
@@ -872,6 +879,12 @@ export function buildRealCity(city, collision, opts = {}) {
     for (let n = 0; n < t.buildings.length; n++) {
       addBuilding(C, t.buildings[n]);
       if (over()) { yield 'buildings'; ts = now(); }
+    }
+    if (t.landmarks) {
+      for (const L of t.landmarks) {
+        drawLandmark(C, L);
+        if (over()) { yield 'buildings'; ts = now(); }
+      }
     }
     yield 'buildings';
     ts = now();

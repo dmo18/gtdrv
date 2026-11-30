@@ -762,6 +762,16 @@ view). What is where:
   L1 additions (Shaare Ezra, Convention Center, Lincoln Road, Wolfsonian,
   Perez and Frost museums, Bayside, loanDepot park, Jackson Memorial).
   Watson Island's district is now midtown (its park polygons stay parks).
+- `src/world/landmarkshapes.js` (B1, pure): `LANDMARK_SHAPES` (a shape
+  recipe per landmark building on its real footprint: Kaseya Center,
+  Freedom Tower, Miami Tower, Adrienne Arsht Center, Museum Park with
+  the Perez and Frost museums, Brickell City Centre), `landmarkShapesOf(city)` (`list` of bound
+  landmarks with their parts, `skip` the boxes they replace when drawn)
+  and `eachLandmarkSolid` (the wall outlines collision adds),
+  `landmarkRoof` (the drawn roof height collision gives a replaced box).
+  A site in `MIAMI_SPOTS.landmarks` may list `fps` (footprint ids)
+  instead of taking every box within `r` (the Arsht halls). Drawn by
+  `src/render/landmarkmesh.js`; the boxes stay in `city.buildings`.
 - `src/world/lots.js` (new, pure): `LOT_TYPES`, `FEATURE_KINDS`,
   `TREE_VARIANTS` (the `v` of a tree or shrub: royalpalm, coconut, oak,
   seagrape, ficus, pine, mahogany), the named constants of 6.2, `DRESS`

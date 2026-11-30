@@ -144,8 +144,8 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // buildings and lots).
 // R5 (0.14.2): a turning roadway that cuts a junction corner now joins that junction, so the whole box's node set changes (Downtown, SE 2nd St slip lane at SE 2nd Ave); edges, buildings and lots are unchanged.
 const PINNED = {
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '2b526555', lots: 'a037cd41', lotGrid: 'db13a710' },
-  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'e990e638', lots: 'f4d49e33', lotGrid: 'fddb1051' },
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '9572edab', lots: '4cd9ab5c', lotGrid: '10fc4bb5' },
+  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '7e09df02', lots: 'aa6abd74', lotGrid: '8689bf90' },
   'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: '295fbee2', lots: 'ece612ae', lotGrid: '338a0b1c' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '860e234a', lots: 'c7f68129', lotGrid: '699ac04e' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '049c1368', lots: 'c8348bbf', lotGrid: '05169202' },
