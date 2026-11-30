@@ -472,7 +472,20 @@ function gauge(p, cx, cz, x, z) {
 // The drawn top of one part over (x, z), 0 where it is not over it.
 function partHeight(part, x, z) {
   if (part.t === 'prism') {
-    if (part.air || !part.near || !inside(part.p, x, z)) return 0;
+    if (part.air || !part.near) return 0;
+    // The part's bounds, worked out once: most cells of a landmark's grid
+    // lie outside most of its parts.
+    let bb = part.bb;
+    if (!bb) {
+      bb = part.bb = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < part.p.length; i += 2) {
+        if (part.p[i] < bb[0]) bb[0] = part.p[i];
+        if (part.p[i] > bb[2]) bb[2] = part.p[i];
+        if (part.p[i + 1] < bb[1]) bb[1] = part.p[i + 1];
+        if (part.p[i + 1] > bb[3]) bb[3] = part.p[i + 1];
+      }
+    }
+    if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3] || !inside(part.p, x, z)) return 0;
     if (part.s1 === 1) return part.y1;
     const g = gauge(part.p, part.cx, part.cz, x, z);
     return g <= part.s1 ? part.y1 : part.y0 + ((1 - g) / (1 - part.s1)) * (part.y1 - part.y0);

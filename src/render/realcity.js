@@ -597,6 +597,7 @@ export function buildRealCity(city, collision, opts = {}) {
 
   // ---- Whole map, once: collision, lamps, bulbs, glows. ----
   fillCollision(city, collision);
+  if (collision.landmarkLayer) collision.landmarkLayer.warm();
   lap('collision');
   // The lots' solid features (fences, walls, bins, cabins, parked cars):
   // a lazy layer of the collision world, filled cell by cell by the

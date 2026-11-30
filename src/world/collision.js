@@ -587,7 +587,11 @@ export function fillCollision(city, collision) {
     const box = collision.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.kind);
     if (lm.size && lm.has(b) && box) box.off = true;
   }
-  if (lm.size && collision.addLayer) collision.addLayer(createLandmarkLayer(city));
+  if (lm.size && collision.addLayer) {
+    const layer = createLandmarkLayer(city);
+    collision.addLayer(layer);
+    collision.landmarkLayer = layer; // the loader fills it before play (render/realcity.js)
+  }
   fillRoadEndCollision(city, collision);
   fillLandmarkCollision(city, collision);
   fillPropCollision(city, collision);
@@ -634,6 +638,11 @@ function createLandmarkLayer(city) {
   };
   return {
     name: 'landmarks',
+    // Fill now (the loader calls this behind the loading screen: the first
+    // fill is about 200 ms of work, a long hitch if it fell in play).
+    warm() {
+      if (!map) fill();
+    },
     cell(cx, cz) {
       if (!map) fill();
       return map.get((cx + 4096) * 8192 + cz + 4096) || none;
