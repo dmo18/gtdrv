@@ -1897,3 +1897,7 @@ Owner, 0.14.4: "The Kaseya steps are impossible to climb." Cause: the walker sto
 ## Landmark collision built at load (0.14.5)
 
 Measured in node: the first query of the lazy `landmarks` collision layer cost 190 to 250 ms on this box (about 2400 boxes cut from the drawn height fields), which on the phone is a long frame the first time the layer is touched. The loader now fills it behind the loading screen (`landmarkLayer.warm()` after `fillCollision` in render/realcity.js). Cost moves to Downtown load time; start time to be read from the owner's next phone check. Open from the stair round: the keyboard back key did not walk the player down the stair in the browser script (the stick directions do in the node test); peds treat the stair as a wall; the Perez platform has no stair yet.
+
+## 0.14.5 release (recovery step 1)
+
+Still wrong first: keyboard back key on the stair, peds see the stair as a wall, no Perez stair, the six recovery steps 2 to 6 not started. Contents: climbable Kaseya stair (walkable landmark surfaces), landmark collision filled at load. Proof: test/landmark-walk.test.js (walker up and down on three lines, car kept off), browser walk by scripts/landmark-walk-shot.mjs (up 18.4 s, down 9.4 s, picture checked), gate passed. No separate independent review for this release (budget); the on-foot change is to be covered by the review of the step 2 release.
