@@ -768,7 +768,8 @@ view). What is where:
   the Perez and Frost museums, Brickell City Ctr.), `landmarkShapesOf(city)` (`list` of bound
   landmarks with their parts, `skip` the boxes they replace when drawn)
   and `eachLandmarkSolid` (the wall outlines collision adds),
-  `landmarkRoof` (the drawn roof height collision gives a replaced box).
+  `landmarkHeight` (the drawn top over a point; collision is boxed from
+  it in the lazy `landmarks` layer, the replaced data boxes switched off).
   A site in `MIAMI_SPOTS.landmarks` may list `fps` (footprint ids)
   instead of taking every box within `r` (the Arsht halls). Drawn by
   `src/render/landmarkmesh.js`; the boxes stay in `city.buildings`.

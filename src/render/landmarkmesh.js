@@ -83,7 +83,8 @@ export function drawLandmark(C, L) {
       const x = part.cx, z = part.cz;
       prism(C[part.mat].at(x, z), C.plain.at(x, z), part, part.y0, isWindowed(part.mat));
     } else if (part.t === 'face') faces(C[part.mat].at(part.v[0][0], part.v[0][2]), part);
-    else if (part.t !== 'block') round((part.mat ? C[part.mat] : C.plain).at(part.x, part.z), part);
+    else if (part.t === 'light') C.glow.at(part.x, part.z).box(part.x - 0.15, part.z - 0.15, part.x + 0.15, part.z + 0.15, part.y - 0.3, part.y, 0xff3020);
+    else round((part.mat ? C[part.mat] : C.plain).at(part.x, part.z), part);
   }
 }
 
@@ -109,7 +110,7 @@ export function landmarkTriangles(L) {
       if (part.under >= 0) n += capTris(part).length / 3;
     } else if (part.t === 'cyl') n = part.n * 2 + (part.cap ? part.n - 2 : 0);
     else if (part.t === 'ball') n = part.segs * 2 * (part.rings - 1);
-    else if (part.t === 'block') n = 0;
+    else if (part.t === 'light') n = 10;
     else n = (part.v.length - 2) * (part.two ? 2 : 1);
     near += n;
     if (part.far) far += n;

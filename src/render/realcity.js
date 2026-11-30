@@ -611,6 +611,8 @@ export function buildRealCity(city, collision, opts = {}) {
   for (const k of TILE_KEYS) Cnull[k[0]] = NULL_B;
   // Mast lights on the tall towers (buildings.js adds them as it draws).
   for (const b of city.buildings) if (b.h > 72 && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse' && !LM.skip.has(b)) addBuilding(Cnull, b);
+  // The landmarks' own warning lights.
+  for (const L of LM.list) for (const part of L.parts) if (part.t === 'light') glows.push({ x: part.x, y: part.y, z: part.z, r: 1, g: 0.12, b: 0.08, size: 2.6 });
   const { lamps, bulbs: allBulbs, palms } = addProps(Cnull, null, true);
   for (const b of allBulbs) tiles[tileOf(b.x, b.z)].bulbs.push(b);
   // Street items by tile, so a tile's prop pass looks only at its own.

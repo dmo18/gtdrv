@@ -18,7 +18,7 @@
 // BREAK_BACK_T s when the given point (the player) is BREAK_BACK_FAR away.
 import { dressLot, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
-import { eachLandmarkSolid, landmarkShapesOf, landmarkRoof } from './landmarkshapes.js';
+import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
 import { PROP_SOLIDS, createPropLayer, setBreakGroup } from './propsolid.js';
 import { createEdgeLayer } from './edgelines.js';
 import { attachGround } from './ground.js';
@@ -579,15 +579,15 @@ function rayCapsule(x, z, dx, dz, it) {
 // Also the lazy street prop and edge line layers (docs/PLAN_V3.md 2.2), and
 // city.groundAt.
 export function fillCollision(city, collision) {
+  // A landmark building's collision is its drawn mass, not the boxes of
+  // its footprints: those are switched off (one box per building stays)
+  // and the lazy 'landmarks' layer stands in for them.
   const lm = landmarkShapesOf(city).skip;
-  for (const b of city.buildings) collision.addBox(b.x0, b.z0, b.x1, b.z1, lm.size && lm.has(b) ? landmarkRoof(city, b) : b.h, b.kind);
-  // The outlines of the landmark buildings' solid parts (world/landmarkshapes.js):
-  // their boxes stay (the footprint's inside), these close the drawn walls.
-  eachLandmarkSolid(city, (kind, a, b, c, d, h) => {
-    if (kind === 2) collision.addBox(a, b, c, d, h, 'building');
-    else if (kind) collision.addCircle(a, b, c, h, 'building');
-    else collision.addSegment(a, b, c, d, 0.3, h, 'building');
-  });
+  for (const b of city.buildings) {
+    const box = collision.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.kind);
+    if (lm.size && lm.has(b) && box) box.off = true;
+  }
+  if (lm.size && collision.addLayer) collision.addLayer(createLandmarkLayer(city));
   fillRoadEndCollision(city, collision);
   fillLandmarkCollision(city, collision);
   fillPropCollision(city, collision);
@@ -605,6 +605,40 @@ export function fillLandmarkCollision(city, collision) {
   for (const c of L.cranes || []) for (const ox of [-7, 7]) for (const oz of [-6, 6]) collision.addCircle(c.x + ox, c.z + oz, 0.9, 27, 'crane');
   if (L.lighthouse) collision.addCircle(L.lighthouse.x, L.lighthouse.z, 3.7, 24 + 5, 'lighthouse');
   return collision;
+}
+
+// The landmark buildings (world/landmarkshapes.js) as the lazy
+// 'landmarks' layer: boxes of each drawn height field, tier by tier, the
+// outline walls of the parts on the ground and thin posts. Made at the
+// first query, a pure function of the city.
+function createLandmarkLayer(city) {
+  let map = null;
+  const none = [];
+  const fill = () => {
+    map = new Map();
+    const put = (it, x0, z0, x1, z1) => {
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+        for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
+          const k = (cx + 4096) * 8192 + cz + 4096;
+          let l = map.get(k);
+          if (!l) map.set(k, (l = []));
+          l.push(it);
+        }
+      }
+    };
+    eachLandmarkSolid(city, (kind, a, b, c, d, h) => {
+      if (kind === 2) put(mkShape(0, a, b, c, d, 0, 0, 0, h, 'building'), a, b, c, d);
+      else if (kind) put(mkShape(1, 0, 0, 0, 0, a, b, c, h, 'building'), a - c, b - c, a + c, b + c);
+      else put(mkShape(2, a, b, c, d, 0, 0, 0.3, h, 'building'), Math.min(a, c) - 0.3, Math.min(b, d) - 0.3, Math.max(a, c) + 0.3, Math.max(b, d) + 0.3);
+    });
+  };
+  return {
+    name: 'landmarks',
+    cell(cx, cz) {
+      if (!map) fill();
+      return map.get((cx + 4096) * 8192 + cz + 4096) || none;
+    },
+  };
 }
 
 // The street props (lamps, signs, signal masts, furniture, trees, palms)
