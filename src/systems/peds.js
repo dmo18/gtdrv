@@ -8,6 +8,8 @@
 // recycles and draws them.
 import { angleDiff, clamp, TAU } from '../core/rng.js';
 import { groundFn } from '../world/ground.js';
+import { pushOutOfRect } from '../world/footprint.js';
+import { craftBox } from '../entities/onfoot.js';
 import { createPersonMesh, updatePersonMesh, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
@@ -208,7 +210,9 @@ export function pairWith(a, b) {
 // VS.a): every ped tests every craft twice a step, and the craft are many
 // object shapes, so reading their fields a ped at a time was the slowest part
 // of the system and boxed a number per read (docs/PERF.md, 0.12.0).
-const VS_N = 7, VS_X = 0, VS_Z = 1, VS_VX = 2, VS_VZ = 3, VS_Y = 4, VS_R = 5, VS_F = 6; // F: 0 none, 1 craft, 2 wrecked
+// H, HL, HW: heading and half length and width of a car or tank (HL 0: a
+// circle of R, a boat or an aircraft).
+const VS_N = 10, VS_X = 0, VS_Z = 1, VS_VX = 2, VS_VZ = 3, VS_Y = 4, VS_R = 5, VS_F = 6, VS_H = 7, VS_HL = 8, VS_HW = 9; // F: 0 none, 1 craft, 2 wrecked
 export function createVehicleSnap() {
   return { n: 0, list: null, a: new Float64Array(VS_N * 64) };
 }
@@ -221,6 +225,8 @@ export function snapVehicles(vehicles, vs) {
     if (!c) { a[o + VS_F] = 0; continue; }
     a[o + VS_X] = c.x; a[o + VS_Z] = c.z; a[o + VS_VX] = c.vx; a[o + VS_VZ] = c.vz;
     a[o + VS_Y] = c.y; a[o + VS_R] = c.radius || 2; a[o + VS_F] = c.wrecked ? 2 : 1;
+    const box = craftBox(c);
+    a[o + VS_H] = box ? c.heading : 0; a[o + VS_HL] = box ? c.spec.length / 2 : 0; a[o + VS_HW] = box ? c.spec.width / 2 : 0;
   }
   vs.n = n;
   vs.list = vehicles || null;
@@ -460,40 +466,26 @@ export function stepPed(ped, dt, ctx) {
     }
   }
 
-  // Craft bodies: never stand inside one. Slow ones push gently, fast
-  // ones (a last resort, the dodge should have worked) at once.
-  if (vs.list) {
-    const a = vs.a;
-    for (let i = 0, o = 0; i < vs.n; i++, o += VS_N) {
-      if (a[o + VS_F] === 0 || a[o + VS_Y] > 3) continue;
-      const ex = nx - a[o + VS_X], ez = nz - a[o + VS_Z];
-      if (ex > 12 || ex < -12 || ez > 12 || ez < -12) continue;
-      const rr = a[o + VS_R] * 0.6 + RADIUS;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2);
-      const cvx = a[o + VS_VX], cvz = a[o + VS_VZ];
-      const fast = cvx * cvx + cvz * cvz > MOVING * MOVING;
-      const push = fast ? rr - d : Math.min(rr - d, 5 * dt);
-      if (d > 1e-6) {
-        // Remember a hard hit for combat (closing speed along the push).
-        // The car's own speed toward the ped (never the ped's, PLAN_V3 2.3 item 5).
-        const closing = (cvx || 0) * (ex / d) + (cvz || 0) * (ez / d);
-        if (closing > (ped.bumpV || 0)) {
-          ped.bumpBy = vs.list[i];
-          ped.bumpV = closing;
-        }
-        nx += (ex / d) * push;
-        nz += (ez / d) * push;
-      } else nx += push;
-    }
-  }
+  // Craft bodies: never stand inside one. A car or a tank is its rectangle
+  // (R6), left at once by the nearest side (the ped slides along it); a
+  // boat or an aircraft its circle: slow ones push gently, fast ones (a last
+  // resort, the dodge should have worked) at once.
+  let crafted = false;
+  if (vs.list) crafted = pushFromCrafts(ped, vs, nx, nz, dt);
+  if (crafted) { nx = PP.x; nz = PP.z; }
 
-  // Buildings and trees.
+  // Buildings and trees (then the craft again, when a wall moved the ped
+  // back against one).
   if (collision) {
     const r = collision.resolveCircle(nx, nz, RADIUS, 0);
-    nx = r.x;
-    nz = r.z;
+    if (r.hit && crafted && pushFromCrafts(ped, vs, r.x, r.z, dt)) {
+      const r2 = collision.resolveCircle(PP.x, PP.z, RADIUS, 0);
+      nx = r2.x;
+      nz = r2.z;
+    } else {
+      nx = r.x;
+      nz = r.z;
+    }
   }
   // Stay on the island.
   if (city && city.isGround && !city.isGround(nx, nz) && city.isGround(ox, oz)) {
@@ -521,6 +513,60 @@ export function stepPed(ped, dt, ctx) {
     ped.heading = angleDiff(ped.heading + angleDiff(want, ped.heading) * Math.min(1, 10 * dt), 0);
   }
   return ped;
+}
+
+// The craft pushes of one ped step from (nx, nz): the result in PP; true
+// when any craft touched the ped.
+const PP = { x: 0, z: 0 };
+const PR = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
+function pushFromCrafts(ped, vs, nx, nz, dt) {
+  let hit = false;
+  {
+    const a = vs.a;
+    for (let i = 0, o = 0; i < vs.n; i++, o += VS_N) {
+      if (a[o + VS_F] === 0 || a[o + VS_Y] > 3) continue;
+      const ex = nx - a[o + VS_X], ez = nz - a[o + VS_Z];
+      if (ex > 12 || ex < -12 || ez > 12 || ez < -12) continue;
+      if (a[o + VS_HL] > 0) {
+        const q = pushOutOfRect(nx, nz, RADIUS, a[o + VS_X], a[o + VS_Z], a[o + VS_H], a[o + VS_HL], a[o + VS_HW], PR);
+        if (!(q.depth > 0)) continue;
+        // The car's own speed toward the ped, from its middle (PLAN_V3 2.3
+        // item 5), whichever side the ped is pushed out by.
+        const ed = Math.sqrt(ex * ex + ez * ez) || 1;
+        const closing = (a[o + VS_VX] || 0) * (ex / ed) + (a[o + VS_VZ] || 0) * (ez / ed);
+        if (closing > (ped.bumpV || 0)) {
+          ped.bumpBy = vs.list[i];
+          ped.bumpV = closing;
+        }
+        nx = q.x;
+        nz = q.z;
+        hit = true;
+        continue;
+      }
+      const rr = a[o + VS_R] * 0.6 + RADIUS;
+      const d2 = ex * ex + ez * ez;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2);
+      const cvx = a[o + VS_VX], cvz = a[o + VS_VZ];
+      const fast = cvx * cvx + cvz * cvz > MOVING * MOVING;
+      const push = fast ? rr - d : Math.min(rr - d, 5 * dt);
+      if (d > 1e-6) {
+        // Remember a hard hit for combat (closing speed along the push).
+        // The car's own speed toward the ped (never the ped's, PLAN_V3 2.3 item 5).
+        const closing = (cvx || 0) * (ex / d) + (cvz || 0) * (ez / d);
+        if (closing > (ped.bumpV || 0)) {
+          ped.bumpBy = vs.list[i];
+          ped.bumpV = closing;
+        }
+        nx += (ex / d) * push;
+        nz += (ez / d) * push;
+      } else nx += push;
+      hit = true;
+    }
+  }
+  PP.x = nx;
+  PP.z = nz;
+  return hit;
 }
 
 // ---------------------------------------------------------------------

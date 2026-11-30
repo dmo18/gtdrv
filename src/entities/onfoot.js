@@ -3,6 +3,7 @@
 import { angleDiff, clamp, TAU } from '../core/rng.js';
 import { groundFn } from '../world/ground.js';
 import { lineOfSight } from '../core/aim.js';
+import { pushOutOfRect } from '../world/footprint.js';
 
 const WALK = 2.4; // m/s at full stick
 const SPRINT = 6; // m/s at full stick
@@ -34,6 +35,14 @@ export function createWalker(x, z, heading = 0) {
     // respawn, a blast or a stumble never gives the walker a new shape.
     ky: 0, spin: 0, spinV: 0, rag: null, ragDone: false, ragYaw: 0, ragPitch: 0, ragRoll: 0, stumbleT: 0,
   };
+}
+
+// A craft the walker meets as its rectangle (a car or a tank on its wheels),
+// not as a circle (boats, aircraft).
+const PUSH = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
+export function craftBox(c) {
+  const s = c.spec;
+  return !!s && (c.kind === 'car' || c.kind === 'tank') && s.length > 0 && s.width > 0 && Number.isFinite(c.heading);
 }
 
 function groundAt(world, x, z) {
@@ -129,14 +138,33 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
     }
   }
 
-  // Craft bodies (only ones near the ground and nearby).
+  // Craft bodies (only ones near the ground and nearby). A car or a tank is
+  // its rectangle (R6: the walker slides along its side, never into its
+  // nose); then the walls again, so a car never pushes the walker into one.
   const crafts = world && world.crafts;
   if (crafts) {
+    let pushed = false;
     for (let i = 0; i < crafts.length; i++) {
       const c = crafts[i];
       if (!c || !(c.y < 2)) continue;
       const ex = nx - c.x, ez = nz - c.z;
       if (ex > 8 || ex < -8 || ez > 8 || ez < -8) continue;
+      if (craftBox(c)) {
+        const o = pushOutOfRect(nx, nz, w.radius, c.x, c.z, c.heading, c.spec.length / 2, c.spec.width / 2, PUSH);
+        if (!(o.depth > 0)) continue;
+        // Remember a hit for combat: the car's own speed toward the walker
+        // from its middle (never the walker's, docs/PLAN_V3.md 2.3 item 5).
+        const ed = Math.sqrt(ex * ex + ez * ez) || 1;
+        const closing = (c.vx || 0) * (ex / ed) + (c.vz || 0) * (ez / ed);
+        if (closing > w.bumpV) {
+          w.bumpBy = c;
+          w.bumpV = closing;
+        }
+        nx = o.x;
+        nz = o.z;
+        pushed = true;
+        continue;
+      }
       const rr = c.radius * 0.6 + w.radius;
       const d2 = ex * ex + ez * ez;
       if (d2 >= rr * rr) continue;
@@ -154,6 +182,12 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
       } else {
         nx = c.x + rr;
       }
+      pushed = true;
+    }
+    if (pushed && col) {
+      const r = col.resolveCircle(nx, nz, w.radius, 0);
+      nx = r.x;
+      nz = r.z;
     }
   }
 

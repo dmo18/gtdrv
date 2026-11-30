@@ -193,8 +193,8 @@ export function collectTargets(W, pool = 40) {
       const base = pos;
       add('lot:car', () => {
         const all = lotL.shapesOf(k);
-        // The first standing bay car (two circles) of the lot.
-        for (let i = base; i + 1 < all.length; i += 2) if (!all[i].off) return pointTarget('lot:car', [all[i], all[i + 1]]);
+        // The first standing bay car (one box since R6) of the lot.
+        for (let i = base; i < all.length; i++) if (!all[i].off) return pointTarget('lot:car', [all[i]]);
         return null;
       });
     }

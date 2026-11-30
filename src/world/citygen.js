@@ -222,14 +222,16 @@ export function generateCity(seed = 20261) {
       return;
     }
     if ((district === 'midtown' || district === 'industrial' || district === 'beach') && rng.chance(0.08)) {
-      // An open parking lot.
+      // An open parking lot: one row of bays 3 m apart along the block's
+      // long side, each car square to the row (R6: they faced along it, nose
+      // to tail 3 m apart, every car inside its neighbors).
       const alongX = bx1 - bx0 > bz1 - bz0;
       const n = Math.floor(((alongX ? bx1 - bx0 : bz1 - bz0) - 2) / 3);
       for (let k = 0; k < n; k++) {
         if (rng.chance(0.45)) continue;
         const a = (alongX ? bx0 : bz0) + 2.5 + k * 3;
-        if (alongX) parkingSpots.push({ x: a, z: cz, heading: rng.chance(0.5) ? 0 : Math.PI, lot: true });
-        else parkingSpots.push({ x: cx, z: a, heading: rng.chance(0.5) ? Math.PI / 2 : -Math.PI / 2, lot: true });
+        if (alongX) parkingSpots.push({ x: a, z: cz, heading: rng.chance(0.5) ? Math.PI / 2 : -Math.PI / 2, lot: true });
+        else parkingSpots.push({ x: cx, z: a, heading: rng.chance(0.5) ? 0 : Math.PI, lot: true });
       }
       return;
     }

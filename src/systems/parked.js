@@ -17,6 +17,9 @@ import { createParkedLotField, createParkedCurbField, CURB_MAX, COL_MAX } from '
 import { mkShape } from '../world/shape.js';
 import { lotFill, lotDressCache, blockedBays, bayCount, bayScale } from '../world/lots.js';
 import { groundFn } from '../world/ground.js';
+import { bayRooms, staticPosts } from '../world/collision.js';
+import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
+import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
 import { createVehicleMesh } from '../render/vehiclemesh.js';
 import { paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial } from '../render/vehiclemats.js';
 import { buildCarL2, isFleetModel } from '../render/carbody.js';
@@ -48,7 +51,7 @@ function spotHash(x, z) {
 // Curbside parked cars by district (docs/FLEET.md): SUVs, crossovers and
 // pickups about half; convertibles and sports cars at the beach; vans and
 // box trucks where work is done. No buses or semis at the curb.
-const MIX = {
+export const PARKED_MIX = {
   downtown: ['midsize', 'midsize', 'sedan', 'compact', 'taxi', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'minivan', 'van', 'sports'],
   midtown: ['midsize', 'sedan', 'compact', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'crewcab', 'minivan', 'van', 'muscle'],
   residential: ['midsize', 'compact', 'sedan', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'crewcab', 'minivan', 'minivan', 'muscle', 'convertible'],
@@ -58,6 +61,136 @@ const MIX = {
   park: ['suv', 'crossover', 'midsize', 'minivan', 'compact'],
 };
 
+// ---- The room of a live parked car (R6) ----
+// A curb spot's car keeps to half the gap to the next spot along its lane
+// each way (so two neighbors never overlap, whatever their models); a listed
+// lot bay's car to its bay's room (world/collision.js bayRooms: the rows
+// behind, the lot's hedges and signs, the paving), standing square at the
+// bay center. Of the district's mix only the models that fit, and whose
+// footprint is clear of the buildings, the street props and the sea walls,
+// are parked there; a spot where none fits stays empty. Pure functions of
+// the city (and its collision layers, which are too), cached per city.
+const ROOM_CACHE = new WeakMap();
+const SPOT_CELL = 8;
+const ROOM_GAP = 0.1; // m each car keeps clear of half the gap to its neighbor
+const LANE_SIDE = 1.8; // m off a spot's line, another spot is in its lane
+function roomOf(city) {
+  let R = ROOM_CACHE.get(city);
+  if (R) return R;
+  const grid = new Map();
+  const S = city.parkingSpots || [];
+  for (let i = 0; i < S.length; i++) {
+    const k = Math.floor(S[i].x / SPOT_CELL) * 65536 + Math.floor(S[i].z / SPOT_CELL);
+    let l = grid.get(k);
+    if (!l) grid.set(k, (l = []));
+    l.push(i);
+  }
+  // The district mixes, longest model first.
+  const sorted = {};
+  for (const d of Object.keys(PARKED_MIX)) sorted[d] = [...new Set(PARKED_MIX[d])].sort((a, b) => VEHICLE_SPECS[b].length - VEHICLE_SPECS[a].length);
+  R = { grid, sorted, lists: new Map(), posts: staticPosts(city) };
+  ROOM_CACHE.set(city, R);
+  return R;
+}
+// Does a car footprint overlap a static post (a barrier, a crane leg)?
+export function staticSolidAt(city, x, z, yaw, hl, hw) {
+  const P = roomOf(city).posts, e = hl + hw;
+  for (let i = Math.floor((x - e) / 32); i <= Math.floor((x + e) / 32); i++) {
+    for (let j = Math.floor((z - e) / 32); j <= Math.floor((z + e) / 32); j++) {
+      const l = P.get(i * 65536 + j);
+      if (!l) continue;
+      for (let q = 0; q < l.length; q += 3) if (rectCircleDepth(x, z, yaw, hl, hw, l[q], l[q + 1], l[q + 2]) > 0) return true;
+    }
+  }
+  return false;
+}
+// Half the gap (less ROOM_GAP) to the nearest other spot of its kind (curb
+// or lot) in s's lane: in line with it, within LANE_SIDE of its axis.
+export function curbSpotHalf(city, s) {
+  const R = roomOf(city), S = city.parkingSpots;
+  const c = Math.cos(s.heading), sn = Math.sin(s.heading);
+  let best = 2 * 3.8 + 2 * ROOM_GAP;
+  const i0 = Math.floor((s.x - 9) / SPOT_CELL), i1 = Math.floor((s.x + 9) / SPOT_CELL);
+  const j0 = Math.floor((s.z - 9) / SPOT_CELL), j1 = Math.floor((s.z + 9) / SPOT_CELL);
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      const l = R.grid.get(i * 65536 + j);
+      if (!l) continue;
+      for (let q = 0; q < l.length; q++) {
+        const o = S[l[q]];
+        if (!o.lot !== !s.lot || (o.x === s.x && o.z === s.z)) continue;
+        if (Math.abs(Math.cos(o.heading - s.heading)) < 0.9) continue;
+        const dx = o.x - s.x, dz = o.z - s.z;
+        if (Math.abs(-dx * sn + dz * c) > LANE_SIDE) continue;
+        const along = Math.abs(dx * c + dz * sn);
+        if (along < best) best = along;
+      }
+    }
+  }
+  return best / 2 - ROOM_GAP;
+}
+// The half length a listed lot bay's car may have (-1: a blocked bay, or a
+// bay found in neither the lot given nor the lot whose cells hold it).
+export function lotSpotHalf(city, s, lot) {
+  // A city without lot dressing (the island): the spots' own spacing.
+  if (!city.lots || !city.lots.length) return curbSpotHalf(city, s);
+  const h = lot ? lotBayHalf(city, s, lot) : NaN;
+  if (h === h) return h;
+  const own = typeof city.lotAt === 'function' ? city.lotAt(s.x, s.z) : null;
+  const h2 = own && own !== lot ? lotBayHalf(city, s, own) : NaN;
+  return h2 === h2 ? h2 : -1;
+}
+function lotBayHalf(city, s, lot) {
+  const feats = lotDressCache(city).get(lot);
+  const blocked = blockedBays(feats);
+  const rooms = bayRooms(city, feats, lot);
+  let k = 0;
+  for (let q = 0; q < feats.length; q++) {
+    const f = feats[q];
+    if (f.kind !== 'bay') continue;
+    const nb = bayCount(f);
+    const ca = Math.cos(f.heading), sa = Math.sin(f.heading);
+    const half = (nb * 2.5) / 2;
+    for (let b = 0; b < nb; b++, k++) {
+      const o = -half + (b + 0.5) * 2.5;
+      if (Math.abs(f.x + ca * o - s.x) < 0.3 && Math.abs(f.z + sa * o - s.z) < 0.3) return blocked[k] ? -1 : bayHalfAt(rooms.fwd[k], rooms.back[k]);
+    }
+  }
+  return NaN;
+}
+const NO_KINDS = Object.freeze([]);
+// The models spot s may hold (a shared list; empty: none fits). lot: the
+// listed bay's lot (null for a curb spot, or a bay outside any lot box).
+export function spotKinds(city, s, collision = null, lot = null) {
+  const R = roomOf(city);
+  const half = s.lot ? lotSpotHalf(city, s, lot) : curbSpotHalf(city, s);
+  if (!(half > 0)) return NO_KINDS;
+  const district = PARKED_MIX[city.districtOf(s.x, s.z)] ? city.districtOf(s.x, s.z) : 'midtown';
+  const sorted = R.sorted[district];
+  const props = collision && collision.layerNamed ? collision.layerNamed('props') : null;
+  const edges = collision && collision.layerNamed ? collision.layerNamed('edges') : null;
+  let lim = -1;
+  for (let k = 0; k < sorted.length; k++) {
+    const sp = VEHICLE_SPECS[sorted[k]], hl = sp.length / 2, hw = sp.width / 2;
+    if (hl > half || (s.lot && hw > BAY_SIDE)) continue;
+    if (footprintInBuilding(city, s.x, s.z, s.heading, hl, hw) || staticSolidAt(city, s.x, s.z, s.heading, hl, hw)) continue;
+    // A curb car stands on the carriageway, all four corners.
+    if (!s.lot && !footprintOnRoad(city, s.x, s.z, s.heading, hl, hw)) continue;
+    if (footprintInLayer(props, s.x, s.z, s.heading, hl, hw) || footprintInLayer(edges, s.x, s.z, s.heading, hl, hw)) continue;
+    lim = hl;
+    break;
+  }
+  if (lim < 0) return NO_KINDS;
+  const key = district + '|' + lim + '|' + (s.lot ? 1 : 0);
+  let list = R.lists.get(key);
+  if (!list) {
+    // (No wider than the longest model that passed, within 4 cm.)
+    const limW = VEHICLE_SPECS[sorted.find((id) => VEHICLE_SPECS[id].length / 2 === lim)].width / 2 + 0.04;
+    list = PARKED_MIX[district].filter((id) => VEHICLE_SPECS[id].length / 2 <= lim && VEHICLE_SPECS[id].width / 2 <= limW && !(s.lot && VEHICLE_SPECS[id].width / 2 > BAY_SIDE));    R.lists.set(key, list);
+  }
+  return list;
+}
+export const spotFits = (city, s, collision = null, lot = null) => spotKinds(city, s, collision, lot).length > 0;
 
 // ---- Static cars in the lot bays (drawn, not simulated) ----
 // Real car bodies up close (the mid-level body of vehiclemesh, one instanced
@@ -250,15 +383,17 @@ function createLotCarView(game, field) {
 }
 
 // The collision shapes of the static curb cars (0.15 roads WP4) as a lazy
-// layer of the collision world: two circles a car, as the lot bay cars
-// (world/collision.js addBayCars), for the cars near the player. set()
-// moves the pooled shapes to the cars given (x, z, yaw, three floats each);
-// the cells are lists reused from one set to the next.
+// layer of the collision world: two circles a car, for the cars near the
+// player. set() moves the pooled shapes to the cars given (x, z, yaw, three
+// floats each; hl: their half lengths, so the pair reaches both ends of the
+// car, R6; without it 1.2 m off the middle); the cells are lists reused from
+// one set to the next.
 const CELL = 32;
 const NO_ITEMS = Object.freeze([]);
+const sh0r = 1.0; // the curb car circles' radius
 export function createCurbCarLayer() {
   const shapes = [];
-  for (let i = 0; i < COL_MAX * 2; i++) shapes.push(mkShape(1, 0, 0, 0, 0, 0, 0, 1.0, 1.4, 'car'));
+  for (let i = 0; i < COL_MAX * 2; i++) shapes.push(mkShape(1, 0, 0, 0, 0, 0, 0, sh0r, 1.4, 'car'));
   const lists = new Map();
   const used = [];
   const key = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -269,7 +404,7 @@ export function createCurbCarLayer() {
     cell(cx, cz) {
       return lists.get(key(cx, cz)) || NO_ITEMS;
     },
-    set(col, n) {
+    set(col, n, hl = null) {
       for (let i = 0; i < used.length; i++) used[i].length = 0;
       used.length = 0;
       if (lists.size > 600) lists.clear();
@@ -277,7 +412,8 @@ export function createCurbCarLayer() {
       for (let i = 0; i < m; i++) {
         const x = col[i * 3], z = col[i * 3 + 1], c = Math.cos(col[i * 3 + 2]), sn = Math.sin(col[i * 3 + 2]);
         for (let h = 0; h < 2; h++) {
-          const sh = shapes[i * 2 + h], o = h ? 1.2 : -1.2;
+          const reach = hl ? Math.max(0, hl[i] - sh0r) : 1.2;
+          const sh = shapes[i * 2 + h], o = h ? reach : -reach;
           sh.x = x + c * o;
           sh.z = z + sn * o;
           sh.off = false;
@@ -302,7 +438,7 @@ export function createCurbCarLayer() {
 export function createParkedCars(game) {
   // The designed start street's curb spaces (`start`, docs/REVAMP.md 6.8)
   // come first, so the first scan fills them before any other.
-  const spots = game.city.parkingSpots.map((s) => ({ ...s, vehicle: null, used: false, lane: 0, lotU: -1, lotRef: null }));
+  const spots = game.city.parkingSpots.map((s) => ({ ...s, vehicle: null, used: false, lane: 0, lotU: -1, lotRef: null, kinds: null, kHl: 0, kHw: 0 }));
   spots.sort((a, b) => (b.start ? 1 : 0) - (a.start ? 1 : 0));
   const index = createPointIndex(spots.length, (i) => spots[i].x, (i) => spots[i].z, 64);
   const nearIds = [];
@@ -318,7 +454,7 @@ export function createParkedCars(game) {
   let firstLeft = FIRST_FILL_S;
   let garageWait = false;
   let cap = PARKED_CAP_DEFAULT;
-  const stats = { scans: 0, looked: 0, spawned: 0, deferred: 0, evicted: 0, noLane: 0, lotEmpty: 0, capped: 0, relocated: 0 };
+  const stats = { scans: 0, looked: 0, spawned: 0, deferred: 0, evicted: 0, noLane: 0, noRoom: 0, lotEmpty: 0, capped: 0, relocated: 0 };
   // Static cars in the lot bays: a field of picked bays near the camera
   // (render/parkedfield.js, loaded a few lots a step) and, when the game
   // draws, the instanced meshes.
@@ -331,8 +467,22 @@ export function createParkedCars(game) {
   // has street geometry and lots. A curb station near a curb spot stays
   // empty: the live cars keep the spots.
   const spotTmp = [];
+  // R6: a station stays empty where its car would overlap a curb spot's car
+  // (the longest model the spot may hold) or a solid prop or sea wall.
+  const col = game.collision && typeof game.collision.layerNamed === 'function' ? game.collision : null;
+  const spotBlock = (x, z, yaw, hl, hw) => {
+    index.near(x, z, 9, spotTmp);
+    for (let q = 0; q < spotTmp.length; q++) {
+      const o = spots[spotTmp[q]];
+      if (o.lot || !laneOk(o)) continue;
+      if (!kindsOf(o).length) continue;
+      if (rectRectDepth(x, z, yaw, hl, hw, o.x, o.z, o.heading, o.kHl, o.kHw) > 0) return true;
+    }
+    return false;
+  };
+  const solidAt = (x, z, yaw, hl, hw) => staticSolidAt(city, x, z, yaw, hl, hw) || (col ? footprintInLayer(col.layerNamed('props'), x, z, yaw, hl, hw) || footprintInLayer(col.layerNamed('edges'), x, z, yaw, hl, hw) : false);
   const curbField = lotField && city.roadGeo && city.edges && city.edges.length
-    ? createParkedCurbField(city, { spotNear: (x, z, r) => index.near(x, z, r, spotTmp).length > 0 })
+    ? createParkedCurbField(city, { spotNear: (x, z, r) => index.near(x, z, r, spotTmp).length > 0, spotBlock, solidAt })
     : null;
   const curbLayer = curbField ? createCurbCarLayer() : null;
   if (curbLayer && game.collision && typeof game.collision.addLayer === 'function') game.collision.addLayer(curbLayer);
@@ -454,6 +604,19 @@ export function createParkedCars(game) {
     }
     const fill = s.lotRef ? lotFill(s.lotRef, hour) : LOT_SPOT_FILL;
     return s.lotU < fill;
+  }
+  // The models spot s may hold (spotKinds, once per spot), with the half
+  // length and width of the longest.
+  function kindsOf(s) {
+    if (s.kinds) return s.kinds;
+    if (s.lot && s.lotU < 0) hourWants(s, 12);
+    s.kinds = spotKinds(city, s, game.collision || null, s.lot ? s.lotRef : null);
+    for (let k = 0; k < s.kinds.length; k++) {
+      const sp = VEHICLE_SPECS[s.kinds[k]];
+      if (sp.length / 2 > s.kHl) s.kHl = sp.length / 2;
+      if (sp.width / 2 > s.kHw) s.kHw = sp.width / 2;
+    }
+    return s.kinds;
   }
   // An edge's unit direction (island edges carry no ux, uz).
   const DIR = { ux: 0, uz: 0 };
@@ -676,7 +839,14 @@ export function createParkedCars(game) {
         pHead++;
         continue;
       }
-      const kinds = MIX[game.city.districtOf(s.x, s.z)] || MIX.midtown;
+      // The models that fit the spot's room (R6); none: never a car there.
+      const kinds = kindsOf(s);
+      if (!kinds.length) {
+        s.used = true;
+        stats.noRoom++;
+        pHead++;
+        continue;
+      }
       // A car of ours far behind, as new, moves here: no new vehicle, no
       // new mesh (the record and its mesh are reused).
       if (relocate(s, px, pz, d, kinds)) {
@@ -776,7 +946,7 @@ export function createParkedCars(game) {
     lotField.update(cx, cz, fx, fz, game.clock ?? 12, Math.max(8, lotCap - curb), blockers, nb);
     if (curbField) {
       curbField.update(cx, cz, fx, fz, game.player.x, game.player.z, curbCap, blockers, nb);
-      curbLayer.set(curbField.col, curbField.nCol);
+      curbLayer.set(curbField.col, curbField.nCol, curbField.colHl);
     }
     if (carField) mergeCars();
     if (lotView) lotView.sync();

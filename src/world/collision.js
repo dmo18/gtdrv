@@ -16,7 +16,8 @@
 // PROP_SOLIDS entry) is breakable: breakShape switches it and its group
 // (`grp`) off and queues a break record; stepBroken brings it back after
 // BREAK_BACK_T s when the given point (the player) is BREAK_BACK_FAR away.
-import { dressLot, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale } from './lots.js';
+import { dressLot, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
+import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { PROP_SOLIDS, createPropLayer, setBreakGroup } from './propsolid.js';
 import { createEdgeLayer } from './edgelines.js';
 import { attachGround } from './ground.js';
@@ -106,6 +107,62 @@ export function createCollisionWorld() {
   function resolveLayer(name, x, z, r, y = 0) {
     for (let i = 1; i < layers.length; i++) if (layers[i] && layers[i].name === name) return resolveIn(x, z, r, y, i + 1);
     return resolveIn(x, z, r, y, -2);
+  }
+  // A car body's corner tip (R6, entities/vehicle.js) against the static
+  // shapes: boxes, and circles of at least THICK / 2 m (a tip at most 0.5 m
+  // in never passes their middle). A tip inside a box leaves it by the
+  // nearest face that looks toward the car's middle (fx, fz), never by the
+  // far face of a thin wall (test/collision-sweep.test.js).
+  const THICK = 1.0;
+  function resolveCorner(x, z, r, y = 0, fx = x, fz = z) {
+    out.x = x; out.z = z; out.nx = 0; out.nz = 0; out.hit = false; out.depth = 0; out.brk = null; out.bdepth = 0;
+    stamp++;
+    for (let cx = cellOf(x - r); cx <= cellOf(x + r); cx++) {
+      for (let cz = cellOf(z - r); cz <= cellOf(z + r); cz++) {
+        const list = cells.get(key(cx, cz));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i];
+          if (it.stamp === stamp) continue;
+          it.stamp = stamp;
+          let nx, nz, depth;
+          if (it.kind === 0) {
+            if (it.off || it.h <= y) continue;
+            const px = out.x < it.x0 ? it.x0 : out.x > it.x1 ? it.x1 : out.x;
+            const pz = out.z < it.z0 ? it.z0 : out.z > it.z1 ? it.z1 : out.z;
+            const dx = out.x - px, dz = out.z - pz, d2 = dx * dx + dz * dz;
+            if (d2 >= r * r) continue;
+            if (d2 > 1e-9) {
+              const d = Math.sqrt(d2);
+              nx = dx / d; nz = dz / d; depth = r - d;
+            } else {
+              // Faces whose outward normal points toward the car's middle.
+              const gx = fx - out.x, gz = fz - out.z;
+              const l = gx < 0 ? out.x - it.x0 : Infinity, rr = gx > 0 ? it.x1 - out.x : Infinity;
+              const t = gz < 0 ? out.z - it.z0 : Infinity, b = gz > 0 ? it.z1 - out.z : Infinity;
+              const m = Math.min(l, rr, t, b);
+              if (!(m < Infinity)) continue;
+              nx = m === l ? -1 : m === rr ? 1 : 0;
+              nz = nx ? 0 : m === t ? -1 : 1;
+              depth = m + r;
+            }
+          } else if (it.kind === 1) {
+            if (it.off || it.h <= y || it.r < THICK / 2) continue;
+            const dx = out.x - it.x, dz = out.z - it.z, rr = r + it.r, d2 = dx * dx + dz * dz;
+            if (d2 >= rr * rr) continue;
+            const d = Math.sqrt(d2) || 1e-6;
+            nx = dx / d; nz = dz / d; depth = rr - d;
+          } else continue;
+          out.x += nx * depth;
+          out.z += nz * depth;
+          out.nx = nx;
+          out.nz = nz;
+          out.hit = true;
+          if (depth > out.depth) out.depth = depth;
+        }
+      }
+    }
+    return out;
   }
   // only: -1 every pass, -2 none, else the one pass (0 static, k layer k - 1).
   function resolveIn(x, z, r, y, only) {
@@ -453,7 +510,7 @@ export function createCollisionWorld() {
   }
 
   return {
-    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveLayer, raycast, lineClear, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
+    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
     breakShape, stepBroken, isBroken, breaks,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
@@ -681,29 +738,211 @@ export function addLotSolids(collision, feats, n, list = null) {
 // some circles gave them a second object shape, and the circle reads in
 // resolveIn then boxed every number (docs/PERF.md, 0.12.6).
 const BAY_U = new WeakMap();
-// Two circles per static bay car (front and back half), tag 'car'.
+// One box per static bay car, tag 'car' (two circles before R6): the car of
+// the bay's pose (world/baycars.js bayPose: its model, center and facing, as
+// drawn).
+const BAY_POSE = { x: 0, z: 0, yaw: 0, spec: 0, color: 0, hl: 0, hw: 0 };
 export function addBayCars(city, collision, feats, n, list = null, lot = null) {
   let made = 0;
-  // A bay whose car would stand on a lot feature never holds one (lots.js blockedBays).
+  // A bay whose car would stand on a lot feature never holds one (lots.js
+  // blockedBays); one with no room for any model of the mix neither (bayRooms).
   const blocked = blockedBays(feats);
+  const rooms = bayRooms(city, feats, lot);
+  const mix = (lot && LOT_MIX_IDX[lot.district]) || LOT_MIX_IDX.midtown;
   let k = 0;
   for (let q = 0; q < n; q++) {
     const f = feats[q];
     if (f.kind !== 'bay') continue;
-    eachBay(f, (bx, bz, ch) => {
-      const u = blocked[k++] ? -1 : bayLotU(city, lot, bx, bz, f.v);
+    eachBay(f, (bx, bz) => {
+      const kk = k++;
+      const u = blocked[kk] ? -1 : bayLotU(city, lot, bx, bz, f.v);
       if (u < 0 || u >= FILL_MAX) return;
-      const cx = Math.cos(ch), cz = Math.sin(ch);
-      const a = collision.addCircle(bx - cx * 1.2, bz - cz * 1.2, 1.0, 1.4, 'car');
-      const b = collision.addCircle(bx + cx * 1.2, bz + cz * 1.2, 1.0, 1.4, 'car');
+      if (!bayPose(bx, bz, f.heading, rooms.fwd[kk], rooms.back[kk], mix, BAY_POSE)) return;
+      // The rows run along the world axes and a car stands within a few
+      // degrees of square to its row: its box along the axes is the car's
+      // rectangle and at most 15 cm more at the ends (corners and all: two
+      // circles left the corners open, a walker got 0.3 m into them).
+      const c = Math.abs(Math.cos(BAY_POSE.yaw)), sn = Math.abs(Math.sin(BAY_POSE.yaw));
+      const ex = BAY_POSE.hl * c + BAY_POSE.hw * sn, ez = BAY_POSE.hl * sn + BAY_POSE.hw * c;
+      const a = collision.addBox(BAY_POSE.x - ex, BAY_POSE.z - ez, BAY_POSE.x + ex, BAY_POSE.z + ez, 1.4, 'car');
       // The bay's hash: the lot layer turns the car off at a lower fill.
       if (a) BAY_U.set(a, u);
-      if (b) BAY_U.set(b, u);
-      made += 2;
-      if (list) list.push(a, b);
+      made++;
+      if (list) list.push(a);
     });
   }
   return made;
+}
+
+// The static posts of a city (road end and dead end barriers, crane legs,
+// the lighthouse) as fillCollision adds them, on a 32 m grid: cell key
+// i * 65536 + j -> [x, z, r, ...]. For the parked cars' room (R6).
+const POSTS = new WeakMap();
+export function staticPosts(city) {
+  let posts = POSTS.get(city);
+  if (posts) return posts;
+  posts = new Map();
+  const sink = {
+    addCircle(x, z, r) {
+      for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) {
+        for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
+          const k = i * 65536 + j;
+          let l = posts.get(k);
+          if (!l) posts.set(k, (l = []));
+          l.push(x, z, r);
+        }
+      }
+      return null;
+    },
+  };
+  fillRoadEndCollision(city, sink);
+  fillLandmarkCollision(city, sink);
+  POSTS.set(city, posts);
+  return posts;
+}
+
+// ---- Bay rooms (R6) ----
+// How far a car in each bay of a lot's dressing may reach from the bay
+// center along its axis (across the row) before it meets something: fwd
+// toward heading + 90 degrees, back the other way, in eachBay order. What
+// ends the room: another row's bays, a solid feature of the lot (its
+// collision shapes: hedges, walls, signs, lamps, trees), a building box,
+// and the end of the lot's paving (the cells of lot `lot`, city.lotAt; or,
+// with no lot given, city.lotTypeAt 'carpark': the next lot's hedge stands
+// on its own cells).
+// Each counts when it reaches within BAY_SIDE of the bay's center line.
+// 0 for a blocked bay. Kept per dressing array (as blockedBays); a pure
+// function of the city and the dressing.
+const roomCache = new WeakMap();
+const ROOM_SOL = [], ROOM_IDS = [], ROOM_POST = [];
+export function bayRooms(city, feats, lot = null) {
+  const kept = roomCache.get(feats);
+  if (kept && kept.first === feats[0] && kept.len === feats.length && kept.city === city && kept.lot === lot) return kept.out;
+  let n = 0;
+  for (let q = 0; q < feats.length; q++) if (feats[q].kind === 'bay') n += bayCount(feats[q]);
+  const out = { fwd: new Float32Array(n), back: new Float32Array(n) };
+  bayRoomsInto(city, feats, blockedBays(feats), out.fwd, out.back, lot);
+  roomCache.set(feats, { first: feats[0], len: feats.length, city, lot, out });
+  return out;
+}
+// The same into fwd and back (long enough), with the blocked flags given.
+export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
+  // The bays' bounds, the lot's solids and the buildings round them.
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, nBays = 0;
+  for (let q = 0; q < feats.length; q++) {
+    const f = feats[q];
+    if (f.kind !== 'bay') continue;
+    const e = f.l / 2 + 2.5 + BAY_REACH;
+    if (f.x - e < x0) x0 = f.x - e;
+    if (f.x + e > x1) x1 = f.x + e;
+    if (f.z - e < z0) z0 = f.z - e;
+    if (f.z + e > z1) z1 = f.z + e;
+    nBays += bayCount(f);
+  }
+  if (!nBays) return;
+  ROOM_SOL.length = 0;
+  addLotSolids(SHAPE_SINK, feats, feats.length, ROOM_SOL);
+  let nb = 0;
+  if (city && typeof city.buildingsNear === 'function') {
+    city.buildingsNear(x0, z0, x1, z1, ROOM_IDS);
+    nb = ROOM_IDS.length;
+  }
+  const B = city && city.buildings;
+  // The static posts round the bays (a dead end's barrier by a lot).
+  let nPost = 0;
+  if (city && city.nodes) {
+    const P = staticPosts(city);
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
+      for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+        const l = P.get(i * 65536 + j);
+        if (!l) continue;
+        for (let q = 0; q < l.length; q += 3) {
+          if (l[q] < x0 || l[q] > x1 || l[q + 1] < z0 || l[q + 1] > z1) continue;
+          ROOM_POST[nPost++] = l[q]; ROOM_POST[nPost++] = l[q + 1]; ROOM_POST[nPost++] = l[q + 2];
+        }
+      }
+    }
+  }
+  const lotAt = lot && city && typeof city.lotAt === 'function' ? city.lotAt : null;
+  const typeAt = lotAt ? null : city && typeof city.lotTypeAt === 'function' ? city.lotTypeAt : null;
+  let k = 0;
+  for (let q = 0; q < feats.length; q++) {
+    const f = feats[q];
+    if (f.kind !== 'bay') continue;
+    const nbf = bayCount(f);
+    const ca = Math.cos(f.heading), sa = Math.sin(f.heading);
+    // u along the car's axis (-sa, ca), v along the row (ca, sa).
+    const ax = -sa, az = ca;
+    const half = (nbf * 2.5) / 2;
+    for (let s = 0; s < nbf; s++, k++) {
+      if (blocked[k]) { fwd[k] = back[k] = 0; continue; }
+      const o = -half + (s + 0.5) * 2.5;
+      const bx = f.x + ca * o, bz = f.z + sa * o;
+      ROOM.f = BAY_REACH;
+      ROOM.b = BAY_REACH;
+      for (let m = 0; m < ROOM_SOL.length && ROOM.f > 0; m++) {
+        const sh = ROOM_SOL[m];
+        if (sh.kind === 0) roomBox(bx, bz, ax, az, ca, sa, (sh.x0 + sh.x1) / 2, (sh.z0 + sh.z1) / 2, (sh.x1 - sh.x0) / 2, (sh.z1 - sh.z0) / 2, 0, 1, BAY_SIDE);
+        else roomBox(bx, bz, ax, az, ca, sa, sh.x, sh.z, sh.r, sh.r, 0, 1, BAY_SIDE);
+      }
+      for (let m = 0; m < nPost && ROOM.f > 0; m += 3) roomBox(bx, bz, ax, az, ca, sa, ROOM_POST[m], ROOM_POST[m + 1], ROOM_POST[m + 2], ROOM_POST[m + 2], 0, 1, BAY_SIDE);
+      for (let m = 0; m < nb && ROOM.f > 0; m++) {
+        const b = B[ROOM_IDS[m]];
+        roomBox(bx, bz, ax, az, ca, sa, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2, 0, 1, BAY_SIDE);
+      }
+      // The other rows' bays (2.5 m wide, 5 m deep; their own cars keep
+      // within them).
+      for (let m = 0; m < feats.length && ROOM.f > 0; m++) {
+        const g = feats[m];
+        if (g === f || g.kind !== 'bay') continue;
+        // The row's box: half extents along its own axes (cos, sin) and (-sin, cos).
+        roomBox(bx, bz, ax, az, ca, sa, g.x, g.z, (bayCount(g) * 2.5) / 2, 2.5, Math.sin(g.heading), Math.cos(g.heading), BAY_SIDE - 0.2);
+      }
+      // The paving: the corners and the middle of the car's ends on the lot.
+      if ((lotAt || typeAt) && ROOM.f > 0) {
+        for (let dir = 0; dir < 2; dir++) {
+          const sg = dir ? -1 : 1, lim = dir ? ROOM.b : ROOM.f;
+          for (let e = 2.2; e <= lim + 1e-6; e += 0.1) {
+            let ok = true;
+            for (let t = -1; t <= 1 && ok; t++) {
+              const px = bx + ax * sg * e + ca * t * BAY_SIDE, pz = bz + az * sg * e + sa * t * BAY_SIDE;
+              if (lotAt ? lotAt(px, pz) !== lot : typeAt(px, pz) !== 'carpark') ok = false;
+              // Nor within PAVE_PAD of another lot (its border hedge stands
+              // on its own cells, up to its half thickness from the edge).
+              if (ok && lotAt) {
+                const o = lotAt(px + ax * sg * PAVE_PAD, pz + az * sg * PAVE_PAD);
+                if (o && o !== lot) ok = false;
+              }
+            }
+            if (!ok) {
+              if (dir) ROOM.b = e - 0.1; else ROOM.f = e - 0.1;
+              break;
+            }
+          }
+        }
+      }
+      fwd[k] = ROOM.f > 0 ? ROOM.f : 0;
+      back[k] = ROOM.b > 0 ? ROOM.b : 0;
+    }
+  }
+  ROOM_SOL.length = 0;
+}
+const ROOM = { f: 0, b: 0 };
+const PAVE_PAD = 0.4;
+// A box (center cx, cz; half extents ex, ez along its axes (c, s) and
+// (-s, c): s = 0, c = 1 for a box along the world axes) against the bay at
+// (bx, bz) with car axis (ax, az) and row axis (rx, rz): reaching within
+// band of the car's center line, it ends the room on its side (both, when
+// it covers the bay center).
+function roomBox(bx, bz, ax, az, rx, rz, cx, cz, ex, ez, s, c, band) {
+  const dx = cx - bx, dz = cz - bz;
+  const u = dx * ax + dz * az, v = dx * rx + dz * rz;
+  const a1u = c * ax + s * az, a1v = c * rx + s * rz;
+  const a2u = -s * ax + c * az, a2v = -s * rx + c * rz;
+  const eu = ex * Math.abs(a1u) + ez * Math.abs(a2u), ev = ex * Math.abs(a1v) + ez * Math.abs(a2v);
+  if (Math.abs(v) >= band + ev) return;
+  const u0 = u - eu, u1 = u + eu;
+  if (u0 >= 0) { if (u0 < ROOM.f) ROOM.f = u0; } else if (u1 <= 0) { if (-u1 < ROOM.b) ROOM.b = -u1; } else { ROOM.f = 0; ROOM.b = 0; }
 }
 
 // Every lot of the city, in lot order (deterministic: dressLot depends on

@@ -17,22 +17,18 @@
 // The cars are the same as the old field's for the same bays (same hashes,
 // same model and paint rule), so the collision world's bay cars still match
 // what is drawn. Pure: no three.js, no DOM (node tests use it).
-import { bayCar, bayLotU } from '../world/collision.js';
+import { bayCar, bayLotU, bayRooms, bayRoomsInto } from '../world/collision.js';
 import { lotDressCache, lotFill, dressLot, blockedBays, blockedBaysInto, bayCount, BAYS_ONLY_FAST } from '../world/lots.js';
-import { LOT_CAR_MIX, LOT_CAR_SPECS, LOT_CAR_CAP, LOT_CAR_CAP_MAX, lotCarColor } from './lotmesh.js';
+import { LOT_CAR_CAP, LOT_CAR_CAP_MAX } from './lotmesh.js';
+import { LOT_MIX_IDX, bayHash, bayPose, lotCarColor, lotCarHalf, lotCarHalfW } from '../world/baycars.js';
 import { curbsAt, onJunction } from '../world/junctions.js';
+import { footprintInBuilding, footprintOnRoad } from '../world/footprint.js';
 import { GUTTER, PARK_W } from '../world/roadprofile.js';
 
-const MIX_IDX = {};
-for (const k of Object.keys(LOT_CAR_MIX)) MIX_IDX[k] = LOT_CAR_MIX[k].map((id) => LOT_CAR_SPECS.indexOf(id));
-
-// The bay hash of render/lotmesh.js (model, facing, paint, a little play).
-function hash2(x, z, k) {
-  let h = Math.imul(x * 374761393 ^ z * 668265263 ^ k * 2246822519, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+const MIX_IDX = LOT_MIX_IDX;
+// The bay hash (world/baycars.js: model, facing, paint, a little play).
+const hash2 = bayHash;
+const POSE = { x: 0, z: 0, yaw: 0, spec: 0, color: 0, hl: 0, hw: 0 };
 
 const FIELD_CELL = 128;
 export const LOT_BAYS_MAX = 320; // bays a lot record holds (lots hold 256 at most)
@@ -114,20 +110,30 @@ export function createParkedLotField(city, opts = {}) {
   // (its blocked bays may differ: the features after the rows are missing).
   const SCR = [];
   const SCR_BLOCK = new Uint8Array(LOT_BAYS_MAX * 2);
+  const SCR_FWD = new Float32Array(LOT_BAYS_MAX * 2), SCR_BACK = new Float32Array(LOT_BAYS_MAX * 2);
   let provisional = 0, provAt = 0;
   function load(lot, rec = null) {
     if (!rec) rec = pool.length ? pool.pop() : makeRecord();
-    let feats, blocked;
+    let feats, blocked, fwd, back;
     if (!quick || cache.has(lot) || dress !== dressLot) {
       feats = cache.get(lot);
       blocked = blockedBays(feats);
+      const rooms = bayRooms(city, feats, lot);
+      fwd = rooms.fwd;
+      back = rooms.back;
       if (rec.prov) provisional--;
       rec.prov = false;
     } else {
       feats = dressLot(city, lot, SCR, BAYS_ONLY_FAST);
       let nb = 0;
       for (let q = 0; q < feats.length; q++) if (feats[q].kind === 'bay') nb += bayCount(feats[q]);
-      blocked = blockedBaysInto(feats, nb <= SCR_BLOCK.length ? SCR_BLOCK.subarray(0, nb) : new Uint8Array(nb));
+      const fits = nb <= SCR_BLOCK.length;
+      blocked = blockedBaysInto(feats, fits ? SCR_BLOCK.subarray(0, nb) : new Uint8Array(nb));
+      // The rows' room against each other and the paving (the features
+      // after the rows are not in this dressing).
+      fwd = fits ? SCR_FWD : new Float32Array(nb);
+      back = fits ? SCR_BACK : new Float32Array(nb);
+      bayRoomsInto(city, feats, blocked, fwd, back, lot);
       if (!rec.prov) provisional++;
       rec.prov = true;
     }
@@ -154,15 +160,14 @@ export function createParkedLotField(city, opts = {}) {
         // The occupancy hash (2: a bay the curb system fills, never here).
         const u = bayLotU(city, lot, bx, bz, f.v);
         if (u < 0) continue;
-        const bi = Math.round(bx * 5), bj = Math.round(bz * 5);
-        const r1 = hash2(bi, bj, 1), r2 = hash2(bi, bj, 2), r3 = hash2(bi, bj, 3), r4 = hash2(bi, bj, 4);
-        const sp = mix[Math.floor(r1 * mix.length)];
-        rec.x[n] = bx + ca * (r4 - 0.5) * 0.3;
-        rec.z[n] = bz + sa * (r4 - 0.5) * 0.3;
-        // Nose in or tail in, a few degrees off the bay line.
-        rec.yaw[n] = f.heading + Math.PI / 2 + (r3 < 0.3 ? Math.PI : 0) + (r2 - 0.5) * 0.12;
-        rec.spec[n] = sp;
-        rec.color[n] = lotCarColor(sp, hash2(bi, bj, 5));
+        // The model, nose in or tail in, a few degrees off the bay line, as
+        // the bay's room allows (world/baycars.js; the collision world's car).
+        if (!bayPose(bx, bz, f.heading, fwd[k], back[k], mix, POSE)) { field.stats.blocked++; continue; }
+        rec.x[n] = POSE.x;
+        rec.z[n] = POSE.z;
+        rec.yaw[n] = POSE.yaw;
+        rec.spec[n] = POSE.spec;
+        rec.color[n] = POSE.color;
         rec.u[n] = u;
         n++;
       }
@@ -272,6 +277,14 @@ export function createParkedLotField(city, opts = {}) {
     plan(cx, cz);
     while (field.step(1e9, true));
   };
+  // Every car of the loaded lots, whatever the hour (tools, tests): fn(x,
+  // z, yaw, spec index, occupancy hash, lot).
+  field.eachCar = (fn) => {
+    for (let a = 0; a < active.length; a++) {
+      const r = active[a];
+      for (let s = 0; s < r.n; s++) fn(r.x[s], r.z[s], r.yaw[s], r.spec[s], r.u[s], r.lot);
+    }
+  };
 
   // (cx, cz): the camera; (fx, fz): its look direction on the ground
   // (unit); hour: the clock; cap: cars wanted (default field.cap). blk, nBlk:
@@ -352,10 +365,16 @@ export const CURB_STEP = 6.5;
 export const CURB_FILL = 0.74;
 export const CURB_MAX = 40; // most cars the field hands back
 export const CURB_NEAR_M = 28; // within this of the player a car is drawn whatever the view
-export const COL_R = 26; // cars within this of the player get a collision shape
-export const COL_MAX = 24;
+// Cars within COL_R of the player get a collision shape, the COL_MAX nearest
+// (R6: 26 m and 24 before; set at each refresh, 4 a second, so a car met at
+// up to 80 m/s, or among 48 cars round a busy corner, is solid in time).
+export const COL_R = 40;
+export const COL_MAX = 48;
 export const CURB_APPROACH = 9; // m of lane left empty past a junction's trimmed end
 const STATIONS_STEP = 48;
+const CURB_GAP = 0.1; // m each curb car keeps clear of half the gap to its neighbor
+// A curb car's half extent along the lane with its yaw play (0.035 rad).
+const curbExtent = (si) => lotCarHalf(si) + lotCarHalfW(si) * 0.035;
 const REC0 = 48;
 const REC_CAP = 64;
 
@@ -371,8 +390,8 @@ export function createParkedCurbField(city, opts = {}) {
     n: 0, cap: opts.cap || 24,
     x: new Float32Array(MAX), z: new Float32Array(MAX), yaw: new Float32Array(MAX), y: new Float32Array(MAX),
     spec: new Uint8Array(MAX), color: new Uint32Array(MAX), dist: new Float32Array(MAX), pri: new Float32Array(MAX),
-    nCol: 0, col: new Float32Array(COL_MAX * 3), colD: new Float32Array(COL_MAX),
-    stats: { loads: 0, released: 0, stations: 0, filled: 0, updates: 0, edges: 0 },
+    nCol: 0, col: new Float32Array(COL_MAX * 3), colD: new Float32Array(COL_MAX), colHl: new Float32Array(COL_MAX),
+    stats: { loads: 0, released: 0, stations: 0, filled: 0, updates: 0, edges: 0, tight: 0 },
     update: null, step: null, plan: null, pending: null, loadAll: null,
   };
   const nodes = city.nodes, edges = city.edges || [];
@@ -387,8 +406,15 @@ export function createParkedCurbField(city, opts = {}) {
   let qKeys = new Int32Array(256), qD = new Float32Array(256), qLen = 0, qHead = 0;
   const queuedKey = new Set();
   let lastCx = NaN, lastCz = NaN;
-  const MIX = {};
-  for (const k of Object.keys(LOT_CAR_MIX)) MIX[k] = LOT_CAR_MIX[k].map((id) => LOT_CAR_SPECS.indexOf(id));
+  const MIX = LOT_MIX_IDX;
+  // R6: what else keeps a station empty, for the car's footprint (x, z,
+  // yaw, half length, half width): a live curb spot's car (opts.spotBlock,
+  // systems/parked.js; else a spot within 3.4 m of the station, spotNear) and
+  // a solid prop (opts.solidAt). A building box always does, and a corner
+  // off the carriageway (on a sidewalk or a parking lot's cells).
+  const spotBlock = opts.spotBlock || null;
+  const solidAt = opts.solidAt || null;
+  let candT = new Float32Array(REC_CAP);
 
   const parkOf = (e, side) => (side ? e.parkR : e.parkL) > 0;
   const usableEdge = (e) => !!e && !e.bridge && !e.causeway && !e.ped && !(geo && geo.inner[e.id]) && e.length > 30;
@@ -430,6 +456,7 @@ export function createParkedCurbField(city, opts = {}) {
       rec.x = new Float32Array(need); rec.z = new Float32Array(need); rec.yaw = new Float32Array(need);
       rec.spec = new Uint8Array(need); rec.color = new Uint32Array(need);
     }
+    if (need > candT.length) candT = new Float32Array(need);
     let n = 0;
     for (let k = 0; k < need; k++) {
       const d = d0 + k * CURB_STEP;
@@ -439,7 +466,7 @@ export function createParkedCurbField(city, opts = {}) {
       const x = a.x + e.ux * d + rx * off, z = a.z + e.uz * d + rz * off;
       const bi = Math.round(x * 5), bj = Math.round(z * 5);
       if (hash2(bi, bj, 11) >= CURB_FILL) continue;
-      if (spotNear && spotNear(x, z, 3.4)) continue;
+      if (!spotBlock && spotNear && spotNear(x, z, 3.4)) continue;
       if (otherRoad(e, x, z) || city.mainShore(x, z) < 3 || city.inBuilding(x, z, 1.5)) continue;
       const mix = MIX[city.districtOf(x, z)] || MIX.midtown;
       const sp = mix[Math.floor(hash2(bi, bj, 1) * mix.length)];
@@ -449,8 +476,43 @@ export function createParkedCurbField(city, opts = {}) {
       rec.yaw[n] = heading + (hash2(bi, bj, 2) - 0.5) * 0.07;
       rec.spec[n] = sp;
       rec.color[n] = lotCarColor(sp, hash2(bi, bj, 5));
+      candT[n] = d + slide;
       n++;
     }
+    // R6: each car keeps to half the gap to the next station car each way
+    // (so two neighbors never overlap, whatever their models): a longer
+    // model gives way to the longest of the mix that fits, or the station
+    // stays empty; then the footprint is checked against the buildings,
+    // the live spots' cars and the props.
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const gapA = i > 0 ? candT[i] - candT[i - 1] : 1e9, gapB = i < n - 1 ? candT[i + 1] - candT[i] : 1e9;
+      const half = (gapA < gapB ? gapA : gapB) / 2 - CURB_GAP;
+      const x = rec.x[i], z = rec.z[i], yaw = rec.yaw[i];
+      // The hashed model when it fits, else the longest of the mix that
+      // does, a shorter one each time the footprint meets something.
+      let sp = rec.spec[i], lim = half, mix = null;
+      for (;;) {
+        if (sp < 0 || curbExtent(sp) > lim) {
+          if (!mix) mix = MIX[city.districtOf(x, z)] || MIX.midtown;
+          sp = -1;
+          for (let q = 0; q < mix.length; q++) if (curbExtent(mix[q]) <= lim && (sp < 0 || lotCarHalf(mix[q]) > lotCarHalf(sp))) sp = mix[q];
+          if (sp < 0) break;
+        }
+        const hl = lotCarHalf(sp), hw = lotCarHalfW(sp);
+        const why = footprintInBuilding(city, x, z, yaw, hl, hw) ? 'building' : !footprintOnRoad(city, x, z, yaw, hl, hw) ? 'road' : spotBlock && spotBlock(x, z, yaw, hl, hw) ? 'spot' : solidAt && solidAt(x, z, yaw, hl, hw) ? 'solid' : '';
+        if (!why) break;
+        field.stats[why] = (field.stats[why] || 0) + 1;
+        lim = curbExtent(sp) - 0.01;
+        sp = -1;
+      }
+      if (sp < 0) { field.stats.tight++; continue; }
+      rec.x[m] = x; rec.z[m] = z; rec.yaw[m] = yaw;
+      if (sp !== rec.spec[i]) { const bi = Math.round(x * 5), bj = Math.round(z * 5); rec.color[m] = lotCarColor(sp, hash2(bi, bj, 5)); } else rec.color[m] = rec.color[i];
+      rec.spec[m] = sp;
+      m++;
+    }
+    n = m;
     rec.n = n;
     field.stats.filled += n;
     field.stats.loads++;
@@ -515,6 +577,14 @@ export function createParkedCurbField(city, opts = {}) {
     plan(cx, cz);
     while (field.step(1e9));
   };
+  // Every car of the loaded street sides (tools, tests): fn(x, z, yaw, spec
+  // index, edge id).
+  field.eachCar = (fn) => {
+    for (let a = 0; a < active.length; a++) {
+      const r = active[a];
+      for (let s = 0; s < r.n; s++) fn(r.x[s], r.z[s], r.yaw[s], r.spec[s], r.edge);
+    }
+  };
   // Cars of the loaded records within r m of (x, z) (tests, tools).
   field.countNear = (x, z, r) => {
     let c = 0;
@@ -560,6 +630,7 @@ export function createParkedCurbField(city, opts = {}) {
           if (slot >= 0) {
             field.col[slot * 3] = X[s]; field.col[slot * 3 + 1] = Z[s]; field.col[slot * 3 + 2] = rec.yaw[s];
             field.colD[slot] = p2;
+            field.colHl[slot] = lotCarHalf(rec.spec[s]);
           }
         }
         if (d2 > r2) continue;

@@ -12,9 +12,9 @@
 // MeshBuilder-like objects (`B.key.at(x, z)`), so node tests run them.
 // Every consumer treats a city without lots (the island) as "no lots".
 import { lotStamps } from './props.js';
-import { bayCar } from '../world/collision.js';
+import { bayCar, bayRooms } from '../world/collision.js';
+import { LOT_CAR_MIX, LOT_CAR_SPECS, LOT_MIX_IDX, lotCarColor, bayPose } from '../world/baycars.js';
 import { lotDressCache, lotFill, dressLot } from '../world/lots.js';
-import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { PROP_SOLIDS } from '../world/propsolid.js';
 const BREAKS = new Set(Object.keys(PROP_SOLIDS).filter((k) => PROP_SOLIDS[k].mode === 'break'));
 
@@ -855,33 +855,10 @@ export function lawnMottle(C, lot) {
 
 export const LOT_CAR_CAP = 40; // static parked cars in view, default
 export const LOT_CAR_CAP_MAX = 60; // the most a quality tier may ask for
-// Which cars stand in the lots of a district (spec ids of VEHICLE_SPECS).
-// The sedan and hatchback roles are the fleet bodies (docs/FLEET.md),
-// drawn as their L2 shell (systems/parked.js).
-export const LOT_CAR_MIX = {
-  // Downtown: two bodies (each body in view is a draw and a shadow draw; the paint varies).
-  downtown: ['midsize', 'midsize', 'suv', 'midsize', 'suv', 'midsize'],
-  midtown: ['midsize', 'suv', 'crewcab', 'pickup', 'van', 'muscle', 'midsize'],
-  residential: ['suv', 'midsize', 'pickup', 'midsize', 'muscle', 'crewcab'],
-  beach: ['sports', 'suv', 'muscle', 'midsize', 'pickup', 'suv'],
-  docks: ['pickup', 'van', 'midsize', 'crewcab'],
-  industrial: ['pickup', 'van', 'crewcab', 'midsize'],
-  park: ['suv', 'midsize', 'pickup'],
-};
-// Every spec id a lot can show, in a fixed order (the index is stored per car).
-export const LOT_CAR_SPECS = [...new Set(Object.values(LOT_CAR_MIX).flat())];
-const MIX_IDX = {};
-for (const k of Object.keys(LOT_CAR_MIX)) MIX_IDX[k] = LOT_CAR_MIX[k].map((id) => LOT_CAR_SPECS.indexOf(id));
-// Paint by fleet palette: the spec's own colors, plus the two most common
-// street colors (white and black), so a lot is not a row of one hue.
-const COMMON = [0xe8e8e6, 0x24272b];
-export function lotCarColor(specIdx, r) {
-  const spec = VEHICLE_SPECS[LOT_CAR_SPECS[specIdx]];
-  const cols = spec.colors;
-  const n = cols.length + COMMON.length;
-  const k = Math.floor(r * n);
-  return k < cols.length ? cols[k] : COMMON[k - cols.length];
-}
+// Which cars stand in the lots of a district, their spec order and paint:
+// world/baycars.js (R6: shared with the collision world), here as before.
+export { LOT_CAR_MIX, LOT_CAR_SPECS, lotCarColor };
+const MIX_IDX = LOT_MIX_IDX;
 
 // The car in one bay: the bay center (bx, bz), the row's variant v and the
 // lot's fill. -1 when the bay is empty (see bayCar: a listed spot is empty
@@ -891,14 +868,8 @@ export function lotCarAt(city, bx, bz, v, fill) {
   return bayCar(city, bx, bz, v, fill);
 }
 
-function hash2(x, z, k) {
-  let h = Math.imul(x * 374761393 ^ z * 668265263 ^ k * 2246822519, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
 const FIELD_CELL = 128;
+const POSE = { x: 0, z: 0, yaw: 0, spec: 0, color: 0, hl: 0, hw: 0 };
 // The field of static bay cars of one city. Make it once, call update(...)
 // a few times a second, read the arrays n, x, z, yaw (heading, rad), spec
 // (index in LOT_CAR_SPECS), color (hex), dist (m). No allocation in update.
@@ -957,10 +928,12 @@ export function createLotCarField(city, opts = {}) {
           const fill = lotFill(lot, hour);
           const mix = MIX_IDX[lot.district] || MIX_IDX.midtown;
           const feats = cache.get(lot);
-          for (let q = 0; q < feats.length; q++) {
+          const rooms = bayRooms(city, feats, lot);
+          for (let q = 0, k0 = 0; q < feats.length; q++) {
             const f = feats[q];
             if (f.kind !== 'bay') continue;
             const nb = Math.max(1, Math.round(f.l / 2.5));
+            k0 += nb;
             const ca = Math.cos(f.heading), sa = Math.sin(f.heading);
             const half = (nb * 2.5) / 2;
             for (let s = 0; s < nb; s++) {
@@ -983,6 +956,8 @@ export function createLotCarField(city, opts = {}) {
                 blocked = Math.abs(lx) < blk[o + 4] + 2.4 && Math.abs(lz) < blk[o + 5] + 1.0;
               }
               if (blocked) continue;
+              // The model and pose that fit the bay's room (world/baycars.js).
+              if (!bayPose(bx, bz, f.heading, rooms.fwd[k0 - nb + s], rooms.back[k0 - nb + s], mix, POSE)) continue;
               // Insert by distance (the arrays hold the nearest `want`).
               let at = n < want ? n++ : want - 1;
               while (at > 0 && field.dist[at - 1] > d) {
@@ -991,15 +966,11 @@ export function createLotCarField(city, opts = {}) {
                 field.spec[at] = field.spec[t]; field.color[at] = field.color[t]; field.dist[at] = field.dist[t];
                 at--;
               }
-              const bi = Math.round(bx * 5), bj = Math.round(bz * 5);
-              const r1 = hash2(bi, bj, 1), r2h = hash2(bi, bj, 2), r3 = hash2(bi, bj, 3), r4 = hash2(bi, bj, 4);
-              const sp = mix[Math.floor(r1 * mix.length)];
-              field.x[at] = bx + ca * (r4 - 0.5) * 0.3;
-              field.z[at] = bz + sa * (r4 - 0.5) * 0.3;
-              // Nose in or tail in, a few degrees off the bay line.
-              field.yaw[at] = f.heading + Math.PI / 2 + (r3 < 0.3 ? Math.PI : 0) + (r2h - 0.5) * 0.12;
-              field.spec[at] = sp;
-              field.color[at] = lotCarColor(sp, hash2(bi, bj, 5));
+              field.x[at] = POSE.x;
+              field.z[at] = POSE.z;
+              field.yaw[at] = POSE.yaw;
+              field.spec[at] = POSE.spec;
+              field.color[at] = POSE.color;
               field.dist[at] = d;
             }
           }

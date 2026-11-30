@@ -168,7 +168,9 @@ test('a walker sprinting into a parked car: no fall, no damage, the car unhurt, 
       stepWalker(w, { moveX: 0, moveY: 1, sprint: true }, DT, game.world, 0);
       game.combat.fixedUpdate(DT);
     }
-    assert.ok(w.x > 1.5, 'ran up to it');
+    // Up to the tail (R6: the car is its rectangle, the tail at 4 - 2.55 m;
+    // the old circle let the walker 0.57 m into it, to x 2.02).
+    assert.ok(w.x > 1.0 && w.x < 1.45 - 0.35 + 0.01, `ran up to it (${w.x.toFixed(2)})`);
     assert.equal(w.life, 'ok', `mode ${inv}: no fall`);
     assert.equal(w.hp, 100, 'no damage');
     assert.equal(car.health, 1, 'a person never hurts a car');

@@ -1370,6 +1370,23 @@ function collideStatic(v, col) {
       }
     }
   }
+  // R6: the corners against the static shapes too (the buildings above all:
+  // a corner meeting a wall at an angle went up to 0.38 m into it, past the
+  // circles). Only when one is within the car's reach. A tip leaves a box by
+  // a face toward the car's middle (collision.resolveCorner), so never by
+  // the far face of a thin wall.
+  if (col.resolveCorner && col.resolveCorner(v.x, v.z, s.length / 2 + 0.2, y).hit) {
+    const hl = s.length / 2 - CORNER_R, hw = s.width / 2 - CORNER_R;
+    for (let k = 0; k < 4; k++) {
+      const lo = k < 2 ? hl : -hl, la = k === 0 || k === 3 ? hw : -hw;
+      const ox = ch * lo - sh * la, oz = sh * lo + ch * la;
+      const cx = v.x + ox, cz = v.z + oz;
+      const res = col.resolveCorner(cx, cz, CORNER_R, y, v.x, v.z);
+      if (!res.hit) continue;
+      const c = contact(v, res.x - cx, res.z - cz, ox, oz, inertiaK);
+      if (c > maxClose) maxClose = c;
+    }
+  }
   return maxClose;
 }
 const CORNER_R = 0.08;

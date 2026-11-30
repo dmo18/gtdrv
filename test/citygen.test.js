@@ -170,7 +170,10 @@ function cityPrint(c, tankSpot) {
 test('task 32: the city before the military places is unchanged (buildings, roads, props, courses data)', () => {
   const cinder = city.tankSpots.find((s) => s.place === 'cinder');
   // Fingerprint of the city as generated before task 32 (same seed).
-  assert.equal(cityPrint(city, cinder), 'e0ac5ff1:249312');
+  // R6 repin (docs/STATUS.md): the open lots' spots face square to their row
+  // (they faced along it, nose to tail 3 m apart); with those headings
+  // turned back the print is the old e0ac5ff1:249312.
+  assert.equal(cityPrint(city, cinder), 'b01f7058:249185');
   assert.ok(city.parkingSpots.length >= 960, 'only a couple of parking spaces cleared');
   for (const s of city.parkingSpots) assert.ok(Math.hypot(s.x - cinder.x, s.z - cinder.z) >= 6, 'no parking loted on the Cinder Row tank');
 });
