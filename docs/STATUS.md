@@ -1924,3 +1924,18 @@ Changes (src/systems/police.js): straight-at-target only within 22 m (out at 28 
 Node chase, sums over seeds 1 to 4 (before = 0.14.5 police.js in the same harness): left the roadway farther than 28 m from the player, Downtown L1-L4 41 before, 14 after; Beach 32 before, 11 after. Police overlapping another car: Downtown 67 before, 36 after; Beach 73 before, 32 after (the rest not traced; most at heat 3 and 4). First contact (mean, worst) Downtown L1 12.6/19.9 s before, 27.0/34.6 s after; Beach L1 10.8/14 before, 9.9/16.5 after. Share within 60 m from L2 (mean): Downtown 0.64/0.72/0.84 before, 0.66/0.70/0.77 after; Beach 0.74/0.77/0.86 before, 0.61/0.72/0.69 after. The old pursuit numbers were bought by driving over sidewalks.
 
 Gate: test/police-chase.test.js (spawn on roadway, at most 9 cars leaving the roadway over 12 chases where 0.14.5 had 21, first contact under 35 s, share at least 0.4 per run and 0.6 mean in Downtown heat 2 and 3, roadblock cars apart and on the roadway).
+
+## S3 measured in the running game (caraudit, Downtown, 10 km, same route)
+
+Still wrong: 2 police cars on sidewalks, 1 on a median, 3 across a curb; traffic 1 on a sidewalk, 1 on a median, 5 overlaps; 4 live parked cars against the lane on SE 1st St at (-1088, 730); pursuit targets partly missed (see S3 entry).
+
+| Police, Downtown | 0.14.5 | after S3 |
+|---|---|---|
+| seen | 71 | 55 |
+| overlapping another car | 38 | 1 |
+| on sidewalk | 5 | 2 |
+| on median | 9 | 1 |
+| on grass | 5 | 0 |
+| across a curb | 13 | 3 |
+
+Data: docs/caraudit-before.json, docs/caraudit-after-s3.json. No page errors.
