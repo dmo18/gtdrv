@@ -2,6 +2,7 @@
 // walls and shorelines, and can find a craft to climb into. Pure logic.
 import { angleDiff, clamp, TAU } from '../core/rng.js';
 import { groundFn } from '../world/ground.js';
+import { walkSurface } from '../world/landmarkshapes.js';
 import { lineOfSight } from '../core/aim.js';
 import { pushOutOfRect } from '../world/footprint.js';
 
@@ -16,10 +17,13 @@ const SPRINT_BLEND = 4; // 1/s, how quickly the gait eases between walk and spri
 const SLIDE_MIN = 0.55; // sliding along a wall keeps at least this share of the wanted speed
 const SPEED_CAP = SPRINT * 1.2; // reported speed never exceeds this (a push-out is not a run)
 const STRIDE_LEN = 1.5; // meters per full walk cycle (two steps)
+const STEP_UP = 0.6; // m, the walker steps onto a walkable surface (a landmark stair) this far above or below its feet
+const STEP_REACH = 1.5; // m ahead that a surface's edge is looked for
+const STEP_CLEAR = 1.6; // m, on such a surface only what stands this far above it is a wall
 
 export function createWalker(x, z, heading = 0) {
   return {
-    x, z, y: 0, heading,
+    x, z, y: 0, up: 0, heading, // up: 1 on a walkable landmark surface (y is then its height)
     px: x, pz: z, pheading: heading,
     vx: 0, vz: 0, speed: 0,
     moving: false, sprinting: false,
@@ -108,10 +112,25 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   const ox = w.x, oz = w.z;
   let nx = ox + w.vx * dt, nz = oz + w.vz * dt;
 
+  // A walkable landmark surface (world/landmarkshapes.js walkSurface: a
+  // stair, a terrace) within a step of the feet is stood on, and only what
+  // rises above it is a wall; so is whatever is higher than the feet when
+  // the walker steps off its edge. Otherwise everything is a wall (fy 0).
+  const wcity = world && world.city;
+  let fy = 0;
+  if (wcity && wcity.landmarkSites) {
+    let s = walkSurface(wcity, nx, nz), reach = STEP_UP;
+    // (Its solid edge is boxed on 2 m cells: also looked for a stride
+    // ahead, where a stair has risen a little more.)
+    if (s < 0 && mag > 0) { s = walkSurface(wcity, nx + dx * STEP_REACH, nz + dz * STEP_REACH); reach = 2 * STEP_UP; }
+    if (s >= 0 && Math.abs(s - w.y) <= reach) fy = Math.max(s, w.y) + STEP_CLEAR;
+    else if (w.up) fy = w.y + STEP_CLEAR;
+  }
+
   // Static obstacles.
   const col = world && world.collision;
   if (col) {
-    const r = col.resolveCircle(nx, nz, w.radius, 0);
+    const r = col.resolveCircle(nx, nz, w.radius, fy);
     nx = r.x;
     nz = r.z;
     if (r.hit && mag > 0) {
@@ -130,13 +149,13 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
           const sc = (want * SLIDE_MIN) / tl;
           tx *= sc;
           tz *= sc;
-          const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, 0);
+          const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, fy);
           nx = r2.x;
           nz = r2.z;
           if (r2.hit) {
             // A glide that ends against a second solid (a lot car's corner)
             // is pushed out once more, never left inside it.
-            const r3 = col.resolveCircle(nx, nz, w.radius, 0);
+            const r3 = col.resolveCircle(nx, nz, w.radius, fy);
             nx = r3.x;
             nz = r3.z;
           }
@@ -192,7 +211,7 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
       pushed = true;
     }
     if (pushed && col) {
-      const r = col.resolveCircle(nx, nz, w.radius, 0);
+      const r = col.resolveCircle(nx, nz, w.radius, fy);
       nx = r.x;
       nz = r.z;
     }
@@ -218,7 +237,14 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   // Feet on the ground (curbs, the sea floor at a beach).
   const city = world && world.city;
   const g = city ? groundFn(city) : null;
-  if (g) w.y = g(nx, nz);
+  const gy = g ? g(nx, nz) : 0;
+  let on = 0;
+  if (fy > 0) {
+    const s = walkSurface(city, nx, nz);
+    if (s > gy && Math.abs(s - w.y) <= STEP_UP + 0.2) { w.y = s; on = 1; }
+  }
+  if (!on && g) w.y = gy;
+  w.up = on;
 
   // Velocity is what actually happened, so walls stop the walk cycle.
   if (dt > 0) {

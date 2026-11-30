@@ -123,6 +123,7 @@ export function triangulate(p) {
 //   by s1 about (cx, cz); top / under: the cap colors (-1: none); mat is a
 //   tile builder key ('plain', 'glass', 'office', 'stucco', 'brick',
 //   'havana', 'corrugated', 'trim'); far false: not in the far copy;
+//   near false: only in the far copy (a coarse stand-in, no mass);
 //   air true: an overhang or a skin (a roof rim, a bridge over a road, a
 //   glass wall proud of the mass) that is drawn but is no mass below it.
 // cyl { x, z, y0, y1, r0, r1, n, color, cap, far, solid, mat }
@@ -137,7 +138,7 @@ class Kit {
     const q = outward(p), c = centroid(q);
     const part = {
       t: 'prism', p: q, y0, y1, mat: o.mat || 'plain', color: o.color ?? 0xdedad2, top: o.top ?? 0x8f8c84, under: o.under ?? -1,
-      s1: o.s1 ?? 1, cx: o.cx ?? c[0], cz: o.cz ?? c[1], bay: o.bay || 3.2, fh: o.fh || 3.6, far: o.far !== false,
+      s1: o.s1 ?? 1, cx: o.cx ?? c[0], cz: o.cz ?? c[1], bay: o.bay || 3.2, fh: o.fh || 3.6, far: o.far !== false, near: o.near !== false,
       solid: o.solid ?? y0 < 2.5, air: !!o.air, sh0: o.sh0 ?? 0.86, sh1: o.sh1 ?? 1, tris: null,
     };
     this.parts.push(part);
@@ -156,6 +157,20 @@ class Kit {
   }
   ball(x, y, z, r, color, o = {}) {
     this.parts.push({ t: 'ball', x, y, z, r, color, far: o.far !== false, segs: o.segs || 12, rings: o.rings || 7 });
+  }
+  // A walkable surface (a stair, a ramp, a terrace): people on foot stand
+  // on f(x, z) inside polygon p (walkSurface below); vehicles meet the
+  // drawn mass under it as solid. Lot features under it are left out.
+  // `clear`: the polygon kept free of lot features (the surface and the
+  // way to it from the street); the surface's own when left out.
+  walk(p, f, clear = p) {
+    const box = (q) => {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); }
+      return [x0, z0, x1, z1];
+    };
+    const b = box(p), c = box(clear);
+    this.parts.push({ t: 'walk', p, f, x0: b[0], z0: b[1], x1: b[2], z1: b[3], clear, cx0: c[0], cz0: c[1], cx1: c[2], cz1: c[3], far: false });
   }
   // A red aircraft warning light (a glow at night).
   light(x, y, z) {
@@ -226,8 +241,18 @@ export const LANDMARK_SHAPES = [
     id: 'kaseya-center', name: 'Kaseya Center', fps: [17186, 17197], at: [-795, -151], conf: 'high',
     build(K) {
       const [cx, cz] = [-795, -151];
-      // The plaza stair: three broad curved steps on the west side.
-      for (const [s, y] of [[1.085, 1.7], [1.055, 3.4], [1.028, 5.1]]) K.prism(clip(scale(KASEYA, s, cx, cz), 1, 0, -838), 0, y, { color: 0xcfc8ba, top: 0xd6d0c4, far: s > 1.08 });
+      // The plaza stair on the Biscayne Boulevard side (the data's plaza
+      // lot, northwest of the bowl): STEPS low curved steps up to the lobby
+      // terrace at TERRACE m, walkable (K.walk). It keeps north of the car
+      // park's listed spots and off the road.
+      const TERRACE = 5.1, STEPS = 20, gT = 1.1, gF = 1.29;
+      const flank = (g) => clip(clip(clip(clip(scale(KASEYA, g, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -860), -1, 0, 904);
+      for (let k = 1; k <= STEPS; k++) K.prism(flank(gF - ((gF - gT) * (k - 1)) / STEPS), 0, (TERRACE * k) / STEPS, { color: 0xd3ccbf, top: k === STEPS ? 0xdcd6ca : 0xd9d3c7, solid: false, far: false, sh0: 1 });
+      for (const [g, y] of [[gF, 1.7], [(gF + gT) / 2, 3.4], [gT, TERRACE]]) K.prism(flank(g), 0, y, { color: 0xd3ccbf, top: 0xd9d3c7, solid: false, near: false, sh0: 1 });
+      K.walk(flank(gF), (x, z) => {
+        const g = gauge(KASEYA, cx, cz, x, z);
+        return Math.min(TERRACE, Math.max(0, (TERRACE * (gF - g)) / (gF - gT) + (0.5 * TERRACE) / STEPS));
+      }, clip(clip(clip(clip(scale(KASEYA, 1.7, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -858), -1, 0, 924));
       K.prism(KASEYA, 0, 9, { color: 0xdcd8ce, top: -1 });
       K.loft(KASEYA, [[9, 0.985], [31, 0.985]], { color: WHITE, top: -1, cx, cz, sh0: 0.92 });
       // Glass lobby wall facing the boulevard.
@@ -357,7 +382,7 @@ const BOUND = new WeakMap();
 export function landmarkShapesOf(city) {
   let r = BOUND.get(city);
   if (r) return r;
-  r = { list: [], skip: new Set(), of: new Map() };
+  r = { list: [], skip: new Set(), of: new Map(), walks: [] };
   BOUND.set(city, r);
   const B = city.buildings || [];
   if (!city.landmarkSites) return r; // the island: no real places
@@ -396,9 +421,36 @@ export function landmarkShapesOf(city) {
     S.build(K, ctx);
     const L = { shape: S, x: ctx ? ctx.x : S.at[0], z: ctx ? ctx.z : S.at[1], parts: K.parts };
     r.list.push(L);
+    for (const part of K.parts) if (part.t === 'walk') r.walks.push(part);
     for (const [b, T] of r.of) if (T === S) r.of.set(b, L);
   }
   return r;
+}
+
+// The height of the walkable landmark surface at (x, z) (a stair, a
+// terrace), or -1 where there is none. Allocates nothing.
+export function walkSurface(city, x, z) {
+  const W = landmarkShapesOf(city).walks;
+  for (let k = 0; k < W.length; k++) {
+    const part = W[k];
+    if (x < part.x0 || x > part.x1 || z < part.z0 || z > part.z1 || !inside(part.p, x, z)) continue;
+    return part.f(x, z);
+  }
+  return -1;
+}
+// Whether a lot feature at (x, z) is in the ground kept clear for a
+// walkable surface (world/lots.js leaves those out: no tree, parked car
+// or bench stands in a stair or across the way to it).
+export function underWalk(city, x, z) {
+  const W = landmarkShapesOf(city).walks;
+  for (let k = 0; k < W.length; k++) {
+    const part = W[k];
+    if (x >= part.cx0 && x <= part.cx1 && z >= part.cz0 && z <= part.cz1 && inside(part.clear, x, z)) return true;
+  }
+  return false;
+}
+export function walkBoxes(city) {
+  return landmarkShapesOf(city).walks;
 }
 
 // The scale about (cx, cz) at which polygon p's edge passes through
@@ -420,7 +472,7 @@ function gauge(p, cx, cz, x, z) {
 // The drawn top of one part over (x, z), 0 where it is not over it.
 function partHeight(part, x, z) {
   if (part.t === 'prism') {
-    if (part.air || !inside(part.p, x, z)) return 0;
+    if (part.air || !part.near || !inside(part.p, x, z)) return 0;
     if (part.s1 === 1) return part.y1;
     const g = gauge(part.p, part.cx, part.cz, x, z);
     return g <= part.s1 ? part.y1 : part.y0 + ((1 - g) / (1 - part.s1)) * (part.y1 - part.y0);

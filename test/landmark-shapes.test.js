@@ -25,10 +25,10 @@ test('B1: every recipe binds to boxes of its footprint, with a stable id', () =>
   assert.equal(landmarkShapesOf(city), LM, 'worked out once');
 });
 
-test('B1: each landmark is at most 800 triangles near and keeps a far copy', () => {
+test('B1: each landmark is at most 1000 triangles near and keeps a far copy', () => {
   for (const L of LM.list) {
     const [near, far] = landmarkTriangles(L);
-    assert.ok(near > 0 && near <= 800, `${L.shape.id} near ${near}`);
+    assert.ok(near > 0 && near <= 1000, `${L.shape.id} near ${near}`);
     assert.ok(far > 0 && far <= near, `${L.shape.id} far ${far}`);
     // The far copy reaches as high as the near one (the silhouette).
     const top = (f) => Math.max(...L.parts.filter((p) => p.t === 'prism' && f(p)).map((p) => p.y1));
@@ -101,7 +101,7 @@ test('B1: the solid height follows the drawn mass tier by tier, and nothing is s
         // Away from an edge of the drawn mass (the boxes are 2 m cells) and
         // from a listed parking spot (kept open, as the data has it).
         let flat = true;
-        for (const [ox, oz] of [[R, 0], [-R, 0], [0, R], [0, -R], [R, R], [-R, R], [R, -R], [-R, -R]]) if (Math.abs(landmarkHeight(L, x + ox, z + oz) - h) > 0.6) { flat = false; break; }
+        for (const [ox, oz] of [[R, 0], [-R, 0], [0, R], [0, -R], [R, R], [-R, R], [R, -R], [-R, -R]]) { const q = landmarkHeight(L, x + ox, z + oz); if (Math.abs(q - h) > 0.6 || (q > 0) !== (h > 0)) { flat = false; break; } }
         if (!flat || nearSpot(L, x, z, 6)) continue;
         const got = boxHeight(S, x, z);
         if (h > 0) { tops++; assert.ok(got > 0 && Math.abs(got - h) <= 1, `${L.shape.id} at ${x}, ${z}: drawn ${h.toFixed(1)}, solid ${got}`); } else { open++; assert.equal(got, 0, `${L.shape.id} at ${x}, ${z}: solid ${got} where nothing is drawn`); }
@@ -132,7 +132,8 @@ test('B1: the city collision has the drawn mass in place of the replaced boxes',
   // Kaseya: the roof rim line is the bowl top, the dome above it, the steps solid.
   assert.equal(at(-720, -154), 31);
   assert.ok(at(-795, -151) >= 39);
-  assert.ok(at(-884, -150) > 1 && at(-884, -150) < 6);
+  assert.ok(at(-881, -176) > 1 && at(-881, -176) < 6);
+  assert.equal(at(-884, -150), 0);
   const site = city.landmarkSites.find((s) => s.id === 'opal-opera');
   assert.ok(site && Math.hypot(site.x + 934, site.z + 850) < 20 && site.buildings.every((k) => [17247, 17257].includes(city.buildings[k].fp)), 'the Arsht site is the two halls');
 });

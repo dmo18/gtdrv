@@ -24,7 +24,7 @@ const only = opt('only') ? opt('only').split(',') : null;
 // id, region, the point looked at (x, y, z), the street eye (x, z) and
 // the air eye (x, y, z).
 const VIEWS = [
-  ['kaseya-center', 'miami-downtown', [-800, 16, -151], [-930, -135], [-1010, 130, -330]],
+  ['kaseya-center', 'miami-downtown', [-840, 12, -165], [-922, -196], [-1000, 110, -330]],
   ['freedom-tower', 'miami-downtown', [-973, 38, -33], [-900, -110], [-860, 90, -150]],
   ['arsht-center', 'miami-downtown', [-915, 14, -850], [-916, -730], [-915, 150, -640]],
   ['perez-art-museum', 'miami-downtown', [-626, 10, -670], [-655, -565], [-500, 80, -560]],

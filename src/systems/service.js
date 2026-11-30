@@ -31,7 +31,7 @@ import {
 } from '../entities/servicevehicles.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
-import { dressLot, lotDressCache } from '../world/lots.js';
+import { dressLot, clearWalkways, lotDressCache } from '../world/lots.js';
 import { inRegion } from '../world/regions.js';
 import { resetActor } from './combat.js';
 import { scarePed } from './peds.js';
@@ -71,7 +71,7 @@ const fwdSpeed = (v) => v.vx * Math.cos(v.heading) + v.vz * Math.sin(v.heading);
 function featuresOf(city, lot, cache) {
   let f = cache && cache.get(lot.id);
   if (!f) {
-    f = dressLot(city, lot, []).filter((q) => q.solid);
+    f = clearWalkways(city, lot, dressLot(city, lot, [])).filter((q) => q.solid);
     if (cache) cache.set(lot.id, f);
   }
   return f;

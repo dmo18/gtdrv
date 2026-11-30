@@ -79,6 +79,7 @@ function faces(P, part) {
 // The near level: C is a tile's builder set (render/realcity.js).
 export function drawLandmark(C, L) {
   for (const part of L.parts) {
+    if (part.t === 'walk' || part.near === false) continue;
     if (part.t === 'prism') {
       const x = part.cx, z = part.cz;
       prism(C[part.mat].at(x, z), C.plain.at(x, z), part, part.y0, isWindowed(part.mat));
@@ -111,8 +112,9 @@ export function landmarkTriangles(L) {
     } else if (part.t === 'cyl') n = part.n * 2 + (part.cap ? part.n - 2 : 0);
     else if (part.t === 'ball') n = part.segs * 2 * (part.rings - 1);
     else if (part.t === 'light') n = 10;
+    else if (part.t === 'walk') n = 0;
     else n = (part.v.length - 2) * (part.two ? 2 : 1);
-    near += n;
+    if (part.near !== false) near += n;
     if (part.far) far += n;
   }
   return [near, far];

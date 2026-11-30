@@ -18,7 +18,7 @@
 // same model and paint rule), so the collision world's bay cars still match
 // what is drawn. Pure: no three.js, no DOM (node tests use it).
 import { bayCar, bayLotU, bayRooms, bayRoomsInto } from '../world/collision.js';
-import { lotDressCache, lotFill, dressLot, blockedBays, blockedBaysInto, bayCount, BAYS_ONLY_FAST } from '../world/lots.js';
+import { lotDressCache, lotFill, dressLot, clearWalkways, blockedBays, blockedBaysInto, bayCount, BAYS_ONLY_FAST } from '../world/lots.js';
 import { LOT_CAR_CAP, LOT_CAR_CAP_MAX } from './lotmesh.js';
 import { LOT_MIX_IDX, bayHash, bayPose, lotCarColor, lotCarHalf, lotCarHalfW } from '../world/baycars.js';
 import { curbsAt, onJunction } from '../world/junctions.js';
@@ -124,7 +124,7 @@ export function createParkedLotField(city, opts = {}) {
       if (rec.prov) provisional--;
       rec.prov = false;
     } else {
-      feats = dressLot(city, lot, SCR, BAYS_ONLY_FAST);
+      feats = clearWalkways(city, lot, dressLot(city, lot, SCR, BAYS_ONLY_FAST));
       let nb = 0;
       for (let q = 0; q < feats.length; q++) if (feats[q].kind === 'bay') nb += bayCount(feats[q]);
       const fits = nb <= SCR_BLOCK.length;

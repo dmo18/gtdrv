@@ -692,7 +692,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       else stepWalker(w, input, dt, game.world, game.camHeading);
       p.x = w.x;
       p.z = w.z;
-      p.y = 0;
+      p.y = w.up ? w.y : 0; // on a landmark stair or terrace
       p.heading = w.heading;
       const up = !w.life || w.life === 'ok';
       p.near = up && !jacking && !p.vehicle ? findEnterable(w, vs, 3.2, game.carjack ? game.carjack.canEnter : null) : null;
@@ -823,7 +823,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       }
       camTarget.x = w.px + (w.x - w.px) * alpha;
       camTarget.z = w.pz + (w.z - w.pz) * alpha;
-      camTarget.y = 0;
+      camTarget.y = w.up ? w.y : 0;
       camTarget.heading = w.heading;
       camTarget.pitch = 0;
       camTarget.roll = 0;

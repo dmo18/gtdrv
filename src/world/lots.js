@@ -7,6 +7,7 @@
 //
 // Coordinates: x east, z south, meters. Heading 0 faces +x and grows
 // toward +z.
+import { walkBoxes, underWalk } from './landmarkshapes.js';
 import { createRng, firstNext } from '../core/rng.js';
 import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { onJunction, junctionsInBox, pairGap } from './junctions.js';
@@ -2247,6 +2248,31 @@ export function bayAt(f, s, out) {
 // or garages are replaced (the dressing depends on both).
 export const DRESS_CACHE_MAX = 4096;
 const dressCaches = new WeakMap();
+// Takes out of a dressed lot's features those in the ground a landmark
+// keeps clear for a walkable surface (world/landmarkshapes.js: a stair
+// or terrace drawn over lot ground, and the way to it). What is drawn
+// and what collides both come through here (lotDressCache, the parked
+// field's first bays); dressLot itself is the lot's own dressing.
+export function clearWalkways(city, lot, out) {
+  if (!out.length || !city.landmarkSites) return out;
+  const W = walkBoxes(city);
+  for (let k = 0; k < W.length; k++) {
+    const p = W[k];
+    if (lot.x1 < p.cx0 || lot.x0 > p.cx1 || lot.z1 < p.cz0 || lot.z0 > p.cz1) continue;
+    let n = 0;
+    for (let i = 0; i < out.length; i++) {
+      const q = out[i];
+      // (A row is tested at its middle and both ends.)
+      const hl = (q.l || 0) / 2, hx = Math.cos(q.heading || 0) * hl, hz = Math.sin(q.heading || 0) * hl;
+      if (underWalk(city, q.x, q.z) || (hl > 2 && (underWalk(city, q.x + hx, q.z + hz) || underWalk(city, q.x - hx, q.z - hz)))) continue;
+      out[n++] = q;
+    }
+    out.length = n;
+    break;
+  }
+  return out;
+}
+
 export function lotDressCache(city, dress = dressLot) {
   let byFn = dressCaches.get(city);
   if (!byFn) dressCaches.set(city, (byFn = new Map()));
@@ -2267,6 +2293,7 @@ export function lotDressCache(city, dress = dressLot) {
       if (f) { stats.hits++; return f; }
       f = [];
       dress(city, lot, f);
+      clearWalkways(city, lot, f);
       stats.dressed++;
       if (map.size >= DRESS_CACHE_MAX) map.delete(map.keys().next().value);
       map.set(lot.id, f);

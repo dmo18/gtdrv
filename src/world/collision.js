@@ -16,7 +16,7 @@
 // PROP_SOLIDS entry) is breakable: breakShape switches it and its group
 // (`grp`) off and queues a break record; stepBroken brings it back after
 // BREAK_BACK_T s when the given point (the player) is BREAK_BACK_FAR away.
-import { dressLot, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
+import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
 import { PROP_SOLIDS, createPropLayer, setBreakGroup } from './propsolid.js';
@@ -998,6 +998,7 @@ export function fillLotCollision(city, collision, dress = dressLot, list = []) {
     if (!lot || lot.type === 'verge' || lot.type === 'airfield') continue;
     feats.length = 0;
     dress(city, lot, feats);
+    clearWalkways(city, lot, feats);
     addLotSolids(collision, feats, feats.length, list);
     addBayCars(city, collision, feats, feats.length, list, lot);
   }
