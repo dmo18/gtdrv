@@ -1784,3 +1784,12 @@ Owner phone report: walking surges then stalls, RELOAD does nothing, RESPAWN doe
 - RELOAD: the button, input and startReload all worked, but RULES.unlimitedAmmo (default) stopped magazines from ever counting down, so the magazine was always full and reload was always correctly blocked. Now multi-round magazines (pistol, smg, shotgun) count down under the default rules and every reload refills (fixed sim steps, existing reload times); one-round launchers and throwables stay free. The ammo counter and reload bar already show it.
 - RESPAWN (game.respawnPlayer, new core/respawn.js): on foot it moves to the nearest road or sidewalk spot (dry land, not in a building, no solid) within 150 m, else the old quiet road node; in a working car or boat the craft is set down on the nearest road (open water) with full health and you stay aboard; any other craft or a wreck: step out onto dry land as before. Health restored, wanted cleared by the existing respawn event, fade in plus Respawned toast.
 - Tests: test/onfoot.test.js (4 H4 tests), test/reload-respawn.test.js, test/respawn.test.js. Not done: no blocked-reload toast (the ammo counter shows full).
+
+## 0.14.2 release: gate passed, independent review
+
+Gate passed (lint, tests, build, release check, smoke extra, touch test, smoke regions, ui test). Independent review (fresh Opus): no critical or high findings. Open lows, carried to 0.14.3:
+1. junctions.js `union` root choice: a slip bend with a lower id can fuse two nearby junctions (plausible, not confirmed).
+2. Keep-craft respawn leaves toss and roll state and does not turn the car to the road.
+3. Respawn `dry()` rejects causeways and bridges; a stalled car far out on one is left behind; spot test ignores traffic and bay cars.
+4. On-foot wall slide keeps 55 percent speed and can jitter left and right for a thumb near the wall normal.
+Respawn search cost (up to about 8000 candidates per press) is unmeasured.
