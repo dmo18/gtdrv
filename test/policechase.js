@@ -1,0 +1,221 @@
+// Scripted police chase on a real region (docs/RECOVERY.md step 3): the
+// player car is driven by a traffic driver (seeded route, city speed, no
+// yielding to sirens) while the police system runs with the heat held at
+// one level. Measures what the owner sees: how soon a cruiser gets close,
+// how much of the time one stays close, units that stop for good, units
+// off the roadway, and police cars overlapping other cars.
+// Not a test file itself (the runner only picks up *.test.js).
+import { buildWorld } from '../scripts/collision-sweep.mjs';
+import { groundOf } from '../src/world/ground.js';
+import { createVehicle, stepVehicle, collideVehicles } from '../src/entities/vehicle.js';
+import { stepTank } from '../src/entities/tank.js';
+import { createDriver, placeDriver, driveStep } from '../src/systems/traffic.js';
+import { createPolice, DIRECT_OUT } from '../src/systems/police.js';
+import { createRng } from '../src/core/rng.js';
+import { createEvents } from '../src/core/events.js';
+import { createWalker } from '../src/entities/onfoot.js';
+import { createCombat } from '../src/systems/combat.js';
+import { createArms } from '../src/core/weapons.js';
+
+export const DT = 1 / 60;
+const worlds = new Map();
+export function world(region) {
+  if (!worlds.has(region)) {
+    const W = buildWorld(region);
+    W.ground = groundOf(W.city);
+    worlds.set(region, W);
+  }
+  return worlds.get(region);
+}
+
+function chaseGame(W, seed) {
+  const { city, collision } = W;
+  const vehicles = [];
+  const walker = createWalker(0, 0, 0);
+  walker.arms = createArms('pistol');
+  const game = {
+    city, collision, events: createEvents(), rng: createRng(seed + 7), vehicles, actors: [], time: 0,
+    seaY: -0.6,
+    world: { collision, waterCollision: W.waterCollision, city, crafts: vehicles, time: 0 },
+    player: { mode: 'car', vehicle: null, walker, x: 0, z: 0, y: 0, heading: 0, health: 100, wanted: 0 },
+    progress: { settings: { police: true }, stats: {} },
+    hud: { toast: () => {} },
+    score: { add: (pts) => pts },
+    addVehicle(v) { vehicles.push(v); return v; },
+    removeVehicle(v) {
+      const i = vehicles.indexOf(v);
+      if (i >= 0) vehicles.splice(i, 1);
+      v.removed = true;
+    },
+  };
+  createCombat(game, { seed });
+  return game;
+}
+
+// A seeded start: a long drivable edge not far from the city spawn.
+function startEdge(city, rng) {
+  const ok = [];
+  for (const e of city.edges) {
+    if (e.causeway || e.bridge || e.length < 90) continue;
+    const a = city.nodes[e.a];
+    if (Math.hypot(a.x - city.spawn.x, a.z - city.spawn.z) < 900) ok.push(e.id);
+  }
+  return ok[rng.int(0, ok.length - 1)];
+}
+
+// Least overlap of two oriented car rectangles (scripts/caraudit.mjs).
+function rectDepth(A, B) {
+  let d = Infinity;
+  for (let r = 0; r < 2; r++) {
+    const R = r ? B : A;
+    for (let k = 0; k < 2; k++) {
+      const ax = k ? -Math.sin(R.heading) : Math.cos(R.heading), az = k ? Math.cos(R.heading) : Math.sin(R.heading);
+      let s = -Math.abs((B.x - A.x) * ax + (B.z - A.z) * az);
+      for (let q = 0; q < 2; q++) {
+        const Q = q ? B : A;
+        s += Math.abs(Math.cos(Q.heading) * ax + Math.sin(Q.heading) * az) * Q.spec.length / 2 +
+          Math.abs(-Math.sin(Q.heading) * ax + Math.cos(Q.heading) * az) * Q.spec.width / 2;
+      }
+      d = Math.min(d, s);
+    }
+  }
+  return d;
+}
+
+function dbg(city, v) {
+  const c = v.cop, E = city.edges[c.e];
+  if (!E) return '';
+  const F = city.nodes[c.f], T = city.nodes[c.t];
+  const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
+  const d = (v.x - F.x) * ux + (v.z - F.z) * uz, lat = (v.x - F.x) * -uz + (v.z - F.z) * ux;
+  return `e${c.e} L${E.length.toFixed(0)} d${d.toFixed(0)} lat${lat.toFixed(1)} n1=${c.n1} lane${c.lane} pass${c.pass.toFixed(1)} sp${v.speed.toFixed(0)} rev${c.reverse.toFixed(1)} lpd${E.lanes || ''} med${E.median || 0} w${E.width || ''}`;
+}
+
+export const RAM_ZONE = DIRECT_OUT; // m from the player: the final ram or box-in may leave the lane
+
+// Run one chase. Returns the metrics and the per-unit faults.
+export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, seed = 1, police = null, trace = null, make = createPolice } = {}) {
+  const W = world(region);
+  const city = W.city, surf = W.ground.surfaceAt;
+  const game = chaseGame(W, seed);
+  const rng = createRng(seed * 131 + level);
+  const car = createVehicle('sedan', 0, 0, 0, createRng(seed));
+  car.driver = 'player';
+  const dr = createDriver(city, createRng(seed + 1));
+  dr.speedFactor = 1.1;
+  const e0 = startEdge(city, rng);
+  placeDriver(dr, car, e0, city.edges[e0].a, 20);
+  car.vx = Math.cos(car.heading) * 8;
+  car.vz = Math.sin(car.heading) * 8;
+  car.speed = 8;
+  game.vehicles.push(car);
+  game.player.vehicle = car;
+  const sys = make(game, police || {});
+  game.police = sys;
+  // The player's driver sees no police car: it drives its route and pushes
+  // through a box-in the way a player would, rather than waiting behind it.
+  const dctx = { time: 0, vehicles: [car], sirens: [] };
+  const vs = game.vehicles;
+  const n = Math.round(seconds / DT);
+  let first = -1, near = 0, held = 0;
+  const born = new Map(), onRoad = new Map(), left = new Set(), still = new Map(), stuck = new Set(), off = new Set(), overlap = new Set(), seen = new Set();
+  const offAt = [], overlapAt = [];
+  let driven = 0, badSpawn = 0, playerOff = 0, playerSamples = 0;
+  for (let k = 0; k < n; k++) {
+    game.time += DT;
+    game.world.time = dctx.time = game.time;
+    const h = sys.heat;
+    h.level = level;
+    h.unseen = 0;
+    h.points = 0;
+    h.bustTime = 0;
+    h.grace = 99;
+    driveStep(dr, car, DT, dctx);
+    const p = game.player;
+    p.x = car.x; p.z = car.z; p.heading = car.heading;
+    sys.fixedUpdate(DT);
+    game.combat.fixedUpdate(DT);
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (v.asleep) continue;
+      v.px = v.x; v.pz = v.z; v.pheading = v.heading;
+      if (v.kind === 'car') stepVehicle(v, v === car ? car.controls : v.controls || null, DT, game.world);
+      else if (v.kind === 'tank') stepTank(v, v.controls, DT, game.world);
+    }
+    for (let i = 0; i < vs.length; i++) {
+      for (let j = i + 1; j < vs.length; j++) {
+        if (vs[i].kind === 'car' && vs[j].kind === 'car') collideVehicles(vs[i], vs[j]);
+      }
+    }
+    p.x = car.x; p.z = car.z; p.heading = car.heading;
+    driven += Math.abs(car.speed) * DT;
+    // Metrics.
+    let best = Infinity;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (!v.police || v.kind !== 'car' || v.removed) continue;
+      if (v.role !== 'chase' && v.role !== 'out' && v.role !== 'block' && v.role !== 'blockOut') continue;
+      seen.add(v);
+      if (!born.has(v)) {
+        born.set(v, k);
+        if (v.role === 'chase' && surf(v.x, v.z) !== 1) badSpawn++;
+      }
+      const d = Math.hypot(v.x - car.x, v.z - car.z);
+      if (d < best) best = d;
+      if (v.role === 'chase') {
+        const t = Math.abs(v.speed) < 0.5 && d > 20 ? (still.get(v) || 0) + DT : 0;
+        still.set(v, t);
+        if (t >= 5 && !stuck.has(v)) {
+          stuck.add(v);
+          if (trace && trace.get(v)) trace.stuck = (trace.stuck || []).concat([trace.get(v).slice()]);
+        }
+      }
+      if (trace && k % 10 === 0 && v.cop) {
+        if (!trace.has(v)) trace.set(v, []);
+        const T = trace.get(v);
+        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} D${d.toFixed(0)} ${dbg(city, v)}`);
+        if (T.length > (trace.keep || 14)) T.shift();
+      }
+      if (k % 6 === 0) {
+        // Off the roadway: `left` counts a car that drove off it while
+        // farther than RAM_ZONE from the player (its own steering); `off`
+        // also a car seen off it out there after a scuffle up close.
+        const s = surf(v.x, v.z), was = onRoad.has(v) ? onRoad.get(v) : true;
+        onRoad.set(v, s === 1);
+        if (s !== 1 && d > RAM_ZONE) {
+          if (trace && !off.has(v) && trace.get(v)) trace.dump = (trace.dump || []).concat([trace.get(v).slice()]);
+          if (was && !left.has(v)) left.add(v);
+          if (!off.has(v)) {
+            off.add(v);
+            offAt.push([+v.x.toFixed(1), +v.z.toFixed(1), s, v.role, +d.toFixed(0), +((k - born.get(v)) * DT).toFixed(1), v.cop ? v.cop.state : -1, v.cop ? dbg(city, v) : '']);
+          }
+        }
+      }
+      if (k % 6 === 0) {
+        for (let j = 0; j < vs.length; j++) {
+          const o = vs[j];
+          if (o === v || o === car || o.kind !== 'car' || o.removed) continue;
+          if (Math.abs(o.x - v.x) > 7 || Math.abs(o.z - v.z) > 7) continue;
+          if (rectDepth(v, o) > 0.3 && !overlap.has(v)) {
+            overlap.add(v);
+            overlapAt.push([+v.x.toFixed(1), +v.z.toFixed(1), v.role, o.police ? 'police' : 'other', +d.toFixed(0)]);
+          }
+        }
+      }
+    }
+    if (k % 6 === 0) { playerSamples++; if (surf(car.x, car.z) !== 1) playerOff++; }
+    if (best < 60) {
+      near++;
+      if (first < 0) first = k * DT;
+    }
+    held++;
+  }
+  return {
+    region, level, seed,
+    first: first < 0 ? Infinity : +first.toFixed(1),
+    share: +(near / held).toFixed(2),
+    units: seen.size, badSpawn, playerOff: +(playerOff / Math.max(1, playerSamples)).toFixed(3), stuck: stuck.size, left: left.size, off: off.size, overlap: overlap.size,
+    km: +(driven / 1000).toFixed(2), roadblocks: sys.stats.roadblocks,
+    offAt, overlapAt,
+  };
+}

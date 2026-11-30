@@ -10,10 +10,10 @@
 // The heat rules (createHeat / updateHeat / updateBust) and the pursuit
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
-import { lanesPerDirection } from '../world/citygen.js';
+import { lanesPerDirection, canDrive } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
 import { createVehicle, steerLock } from '../entities/vehicle.js';
-import { createDriver, placeDriver, driveStep, LANE_SPEED, edgesAround } from './traffic.js';
+import { createDriver, placeDriver, driveStep, LANE_SPEED, edgesAround, deadEndAhead } from './traffic.js';
 import { setVehicleLights } from '../render/vehiclemesh.js';
 import { clamp, createRng } from '../core/rng.js';
 import { exitPosition } from '../entities/onfoot.js';
@@ -232,11 +232,40 @@ export function isRam(player, other, strength, dt = 1 / 60) {
 const ROAD = 1, DIRECT = 2;
 const V_AVENUE = 36, V_STREET = 30;
 const DECEL = 7;
-const TURN_V = 10, UTURN_V = 5;
-const DIRECT_IN = 60, DIRECT_OUT = 75;
+const TURN_V = 8, UTURN_V = 5;
+// A car drives at the target itself (off its lane if it must) only this
+// close: the final ram or box-in. Farther out it keeps to the drawn lanes
+// like traffic (0.14.0 roads: 60 m of straight-line chasing cut across
+// sidewalks, medians and lawns, docs/STATUS.md S3).
+export const DIRECT_IN = 22, DIRECT_OUT = 28;
+const RAM_NEAR = 12; // this close it goes for the target even off the road
 
 const otherEnd = (e, from) => (e.a === from ? e.b : e.a);
 const LP = { x: 0, z: 0, heading: 0 };
+// Where edge e's drawn strip meets the junction at `node` (m from it): the
+// road geometry's trim on a real map, the junction half size otherwise.
+function mouthAt(city, e, node) {
+  const g = city.roadGeo;
+  if (g && g.trim) return g.trim[2 * e.id + (node === e.b ? 1 : 0)] || 0;
+  const n = city.nodes[node];
+  return (e.horizontal ? n.hx : n.hz) || 0;
+}
+// Lanes in the direction of travel from node `from` (not the forward ones).
+const lanesFrom = (e, from) => lanesPerDirection(e, from === e.a);
+// May a car pull onto the other side of this street to overtake? Two-way
+// with no median between (a one-way or a divided road has curb there).
+const otherSideFree = (e) => !(e.median > 0) && (e.lanesF === undefined || (e.lanesF > 0 && e.lanesB > 0));
+// Is the straight line from (x0, z0) to (x1, z1) on the roadway (city
+// surfaceAt 1) at both ends and three points between? True where the city has no surface map.
+function roadLine(city, x0, z0, x1, z1) {
+  const sf = city.surfaceAt;
+  if (typeof sf !== 'function') return true;
+  for (let k = 0; k <= 4; k++) {
+    const f = k / 4;
+    if (sf(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f) !== 1) return false;
+  }
+  return true;
+}
 
 export function createCop(city, rng) {
   return {
@@ -246,7 +275,7 @@ export function createCop(city, rng) {
     e: -1, f: -1, t: -1, n1: -1, n2: -1,
     lane: 0, pass: 0, passTime: 0,
     routeTimer: 0,
-    los: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
+    los: false, roadLine: false, slot: 0, ax: 0, az: 0, curbL: false, curbR: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
     side: 1,
     obsGap: Infinity, obsSpeed: 0,
     stuckTime: 0, reverse: 0,
@@ -257,22 +286,160 @@ export function createCop(city, rng) {
 }
 
 // Edge out of `nodeId` (arriving on `edgeId`) whose far node is closest
-// to the target. No U-turns unless it is a dead end.
+// to the target. No U-turns unless it is a dead end; never the wrong way
+// up a one-way (two cars meeting head on in its lanes block each other
+// for good), unless there is no other way out. A street that only ends
+// is taken only when the target is on it (the turn at its end took the
+// sidewalk).
 function pickToward(city, edgeId, nodeId, tx, tz) {
   const n = city.nodes[nodeId];
   if (n.edges.length <= 1) return edgeId;
   let best = Infinity, be = edgeId;
-  for (let i = 0; i < n.edges.length; i++) {
+  for (let pass = 0; pass < 2 && best === Infinity; pass++) for (let i = 0; i < n.edges.length; i++) {
     const id = n.edges[i];
-    if (id === edgeId) continue;
+    if (id === edgeId || (pass === 0 && !canDrive(city.edges[id], nodeId))) continue;
     const far = city.nodes[otherEnd(city.edges[id], nodeId)];
-    const d = Math.hypot(far.x - tx, far.z - tz);
+    let d = Math.hypot(far.x - tx, far.z - tz);
+    if (deadEndAhead(city, id, nodeId) && segDist(city, city.edges[id], tx, tz) > 30) d += 2000;
+    // A hairpin (a loop ramp's turn back) is no corner for a car at speed.
+    if (cornerSpeed(city, edgeId, otherEnd(city.edges[edgeId], nodeId), id, nodeId, 0) === UTURN_V) d += 1000;
     if (d < best) {
       best = d;
       be = id;
     }
   }
   return be;
+}
+
+// Shortest legal way (one-ways their way, no U-turn first) from node S to
+// the target's road: the first edge of it, or -1. Dijkstra over the road
+// graph with arrays kept per city (nothing allocated per call); it stops
+// once no cheaper way to the target can turn up, or after ROUTE_MAX nodes.
+// Greedy "the next node nearest the target" took cars the wrong way round
+// one-way blocks and away from the player for good (docs/STATUS.md S3).
+const ROUTES = new WeakMap();
+let routeCost = Infinity; // length of the way routeFirst last found (m)
+let routeTe = -1; // the target's road it took
+const TV = { x: 0, z: 0 }; // the target's velocity (chaseStep sets it)
+const ROUTE_MAX = 1500;
+function routeData(city) {
+  let r = ROUTES.get(city);
+  if (!r) {
+    const n = city.nodes.length, m = 2 * city.edges.length + 8;
+    r = {
+      dist: new Float64Array(n).fill(Infinity), via: new Int32Array(n), first: new Int32Array(n),
+      touched: new Int32Array(n), nt: 0, hn: new Int32Array(m), hk: new Float64Array(m), size: 0,
+    };
+    ROUTES.set(city, r);
+  }
+  return r;
+}
+function heapPush(r, node, key) {
+  if (r.size >= r.hn.length) return;
+  let i = r.size++;
+  while (i > 0) {
+    const p = (i - 1) >> 1;
+    if (r.hk[p] <= key) break;
+    r.hn[i] = r.hn[p];
+    r.hk[i] = r.hk[p];
+    i = p;
+  }
+  r.hn[i] = node;
+  r.hk[i] = key;
+}
+function heapPop(r) {
+  const top = r.hn[0];
+  const n = --r.size;
+  const node = r.hn[n], key = r.hk[n];
+  let i = 0;
+  for (;;) {
+    let c = 2 * i + 1;
+    if (c >= n) break;
+    if (c + 1 < n && r.hk[c + 1] < r.hk[c]) c++;
+    if (r.hk[c] >= key) break;
+    r.hn[i] = r.hn[c];
+    r.hk[i] = r.hk[c];
+    i = c;
+  }
+  r.hn[i] = node;
+  r.hk[i] = key;
+  return top;
+}
+function routeFirst(city, S, X, tx, tz) {
+  // The target's road: the nearest edge to it.
+  const ids = edgesAround(city, tx, tz, 40);
+  let te = -1, bd = 40;
+  const n0 = ids ? ids.length : 0;
+  for (let j = 0; j < n0; j++) {
+    const d = segDist(city, city.edges[ids[j]], tx, tz);
+    if (d < bd) {
+      bd = d;
+      te = ids[j];
+    }
+  }
+  routeTe = te;
+  if (te < 0) return -1;
+  const T = city.edges[te], A = city.nodes[T.a], B = city.nodes[T.b];
+  const along = clamp(((tx - A.x) * (B.x - A.x) + (tz - A.z) * (B.z - A.z)) / T.length, 0, T.length);
+  const r = routeData(city);
+  r.size = 0;
+  r.nt = 0;
+  r.dist[S] = 0;
+  r.first[S] = -1;
+  r.touched[r.nt++] = S;
+  heapPush(r, S, 0);
+  let best = Infinity, bestFirst = -1, popped = 0;
+  const lonely = city.nodes[S].edges.length <= 1;
+  while (r.size > 0 && popped < ROUTE_MAX) {
+    const k = r.hk[0], u = heapPop(r);
+    if (k > r.dist[u]) continue;
+    if (k >= best) break;
+    popped++;
+    // At an end of the target's road: the rest of the way along it.
+    if (u === T.a && canDrive(T, T.a) && k + along < best && r.first[u] >= 0) {
+      best = k + along;
+      bestFirst = r.first[u];
+    }
+    if (u === T.b && canDrive(T, T.b) && k + T.length - along < best && r.first[u] >= 0) {
+      best = k + T.length - along;
+      bestFirst = r.first[u];
+    }
+    const es = city.nodes[u].edges;
+    for (let i = 0; i < es.length; i++) {
+      const id = es[i], e = city.edges[id];
+      if (e.ped || !canDrive(e, u)) continue;
+      if (u === S && id === X && !lonely) continue;
+      const w = otherEnd(e, u), nd = k + e.length;
+      if (nd < r.dist[w]) {
+        if (r.dist[w] === Infinity) r.touched[r.nt++] = w;
+        r.dist[w] = nd;
+        r.first[w] = u === S ? id : r.first[u];
+        heapPush(r, w, nd);
+      }
+    }
+  }
+  // Starting on the target's road itself, heading its way.
+  if (bestFirst < 0 && (S === T.a || S === T.b) && te !== X && canDrive(T, S)) bestFirst = te;
+  for (let i = 0; i < r.nt; i++) r.dist[r.touched[i]] = Infinity;
+  routeCost = best;
+  return bestFirst;
+}
+// The next edge out of `nodeId` (arriving on `edgeId`) toward the target:
+// the shortest way where there is one, else the greedy pick.
+function nextToward(city, edgeId, nodeId, tx, tz) {
+  let id = routeFirst(city, nodeId, edgeId, tx, tz);
+  // The target on the road the car is on, between it and the junction: on
+  // to where the target is going (not round the block back to its tail).
+  if (routeTe === edgeId) {
+    const qx = tx + TV.x * 4, qz = tz + TV.z * 4;
+    id = TV.x * TV.x + TV.z * TV.z > 4 ? routeFirst(city, nodeId, edgeId, qx, qz) : -1;
+    if (id < 0 || routeTe === edgeId) return pickToward(city, edgeId, nodeId, qx, qz);
+  }
+  // No way found (or no edge index): the greedy pick, toward where the
+  // target will be in a few seconds.
+  const px = tx + TV.x * 4, pz = tz + TV.z * 4;
+  if (id >= 0 && deadEndAhead(city, id, nodeId) && segDist(city, city.edges[id], tx, tz) > 30) return pickToward(city, edgeId, nodeId, px, pz);
+  return id >= 0 ? id : pickToward(city, edgeId, nodeId, px, pz);
 }
 
 function segDist(city, e, x, z) {
@@ -304,16 +471,20 @@ function attach(cop, v, tx, tz) {
   const dot = Math.cos(v.heading) * ux + Math.sin(v.heading) * uz;
   let from;
   if (Math.abs(v.speed) > 4) from = (dot >= 0) === (v.speed >= 0) ? e.a : e.b;
+  // Slow but facing along the road: on the way it faces (a U-turn on the
+  // spot takes a narrow street's sidewalk); it turns at a junction.
+  else if (Math.abs(dot) > 0.5) from = dot >= 0 ? e.a : e.b;
   else {
     const ca = Math.hypot(b.x - tx, b.z - tz) + (dot < 0 ? 40 : 0);
     const cb = Math.hypot(a.x - tx, a.z - tz) + (dot > 0 ? 40 : 0);
     from = ca <= cb ? e.a : e.b;
   }
+  if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
   cop.e = be;
   cop.f = from;
   cop.t = otherEnd(e, from);
-  cop.n1 = pickToward(city, be, cop.t, tx, tz);
-  cop.n2 = pickToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
+  cop.n1 = nextToward(city, be, cop.t, tx, tz);
+  cop.n2 = nextToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
   cop.lane = 0;
   cop.state = ROAD;
 }
@@ -355,7 +526,7 @@ function roadAim(cop, v, dt, tx, tz) {
       cop.f = cop.t;
       cop.t = far;
       cop.n1 = cop.n2;
-      cop.n2 = pickToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
+      cop.n2 = nextToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
       if (cop.passTime <= 0) cop.lane = 0;
       E = city.edges[cop.e];
       F = city.nodes[cop.f];
@@ -371,8 +542,8 @@ function roadAim(cop, v, dt, tx, tz) {
   cop.routeTimer -= dt;
   if (cop.routeTimer <= 0) {
     cop.routeTimer = 0.5;
-    if (distT > (sp * sp) / (2 * DECEL) + 10) cop.n1 = pickToward(city, cop.e, cop.t, tx, tz);
-    cop.n2 = pickToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
+    if (distT > (sp * sp) / (2 * DECEL) + 10) cop.n1 = nextToward(city, cop.e, cop.t, tx, tz);
+    cop.n2 = nextToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), tx, tz);
   }
   return roadAim2(cop, v);
 }
@@ -387,22 +558,60 @@ function roadAim2(cop, v) {
   const N = city.edges[cop.n1];
   const far1 = otherEnd(N, cop.t);
   const L = clamp(6 + 0.45 * sp, 7, 20);
-  const lane = Math.min(cop.lane, lanesPerDirection(E) - 1);
-  if (d + L <= E.length) {
-    drawnLanePoint(city, E, cop.f, d + L, lane, LP);
+  const lane = Math.min(cop.lane, lanesFrom(E, cop.f) - 1);
+  // A turn: the look-ahead runs along this lane to its end at the junction
+  // mouth, then along a curve (quadratic, its corner where the two lane
+  // lines cross, as traffic's junction path) to the next lane's start, so
+  // the car never cuts the corner over the sidewalk.
+  const turn = cop.n1 !== cop.e && cornerSpeed(city, cop.e, cop.f, cop.n1, cop.t, -1) !== -1;
+  const endE = turn ? E.length - mouthAt(city, E, cop.t) : E.length;
+  // Round a corner on a short look-ahead (pure pursuit cuts inside a curve
+  // by about its look-ahead).
+  const ahead = turn && d + L > endE ? Math.max(endE, d + clamp(3 + 0.3 * sp, 4, 7)) : d + L;
+  if (ahead <= endE) {
+    drawnLanePoint(city, E, cop.f, ahead, lane, LP);
     AIM.x = LP.x - uz * cop.pass;
     AIM.z = LP.z + ux * cop.pass;
-  } else {
-    const lane1 = Math.min(cop.lane, lanesPerDirection(N) - 1);
-    drawnLanePoint(city, N, cop.t, d + L - E.length, lane1, LP);
+  } else if (!turn) {
+    const lane1 = Math.min(cop.lane, lanesFrom(N, cop.t) - 1);
+    drawnLanePoint(city, N, cop.t, Math.min(ahead - E.length, N.length), lane1, LP);
     const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
     AIM.x = LP.x - gz * cop.pass;
     AIM.z = LP.z + gx * cop.pass;
+  } else {
+    const lane1 = Math.min(cop.lane, lanesFrom(N, cop.t) - 1);
+    drawnLanePoint(city, E, cop.f, Math.max(0, endE), lane, LP);
+    const ax = LP.x, az = LP.z;
+    const startN = Math.min(mouthAt(city, N, cop.t), N.length * 0.5);
+    drawnLanePoint(city, N, cop.t, startN, lane1, LP);
+    const bx = LP.x, bz = LP.z, gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+    // Corner: a + s u = b - r g.
+    const den = ux * gz - uz * gx;
+    let cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    if (Math.abs(den) > 0.2) {
+      const sA = ((bx - ax) * gz - (bz - az) * gx) / den;
+      if (sA > 0 && sA < 40) {
+        cx = ax + ux * sA;
+        cz = az + uz * sA;
+      }
+    }
+    const len = (Math.hypot(cx - ax, cz - az) + Math.hypot(bx - cx, bz - cz) + Math.hypot(bx - ax, bz - az)) / 2;
+    const s = ahead - endE;
+    if (s < len) {
+      const q = s / len, q1 = 1 - q;
+      AIM.x = q1 * q1 * ax + 2 * q1 * q * cx + q * q * bx;
+      AIM.z = q1 * q1 * az + 2 * q1 * q * cz + q * q * bz;
+    } else {
+      drawnLanePoint(city, N, cop.t, Math.min(startN + s - len, N.length), lane1, LP);
+      AIM.x = LP.x;
+      AIM.z = LP.z;
+    }
   }
   const distT = E.length - d;
   let vt = vmaxOf(E);
   const c1 = cornerSpeed(city, cop.e, cop.f, cop.n1, cop.t, vmaxOf(N));
-  vt = Math.min(vt, Math.sqrt(c1 * c1 + 2 * DECEL * Math.max(0, distT - 4)));
+  // Down to the corner speed by the junction mouth, where the turn starts.
+  vt = Math.min(vt, Math.sqrt(c1 * c1 + 2 * DECEL * Math.max(0, distT - mouthAt(city, E, cop.t) - 2)));
   const N2 = city.edges[cop.n2];
   const c2 = cornerSpeed(city, cop.n1, cop.t, cop.n2, far1, vmaxOf(N2));
   vt = Math.min(vt, Math.sqrt(c2 * c2 + 2 * DECEL * Math.max(0, distT + N.length - 4)));
@@ -433,6 +642,12 @@ function scanAhead(cop, v, target, vehicles) {
   }
   cop.obsGap = gap;
   cop.obsSpeed = gs;
+}
+
+function slotFree(city, col, tx, tz, dx, dz, off) {
+  if (col.raycast(tx, tz, dx, dz, off + 1.5) < off + 1.2) return false;
+  const sf = city.surfaceAt;
+  return typeof sf !== 'function' || sf(tx + dx * off, tz + dz * off) === 1;
 }
 
 function wideClear(col, x0, z0, x1, z1, w) {
@@ -466,6 +681,10 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // A car-wide clear line, not just a sight line, so it never cuts
     // across a building corner.
     cop.los = dist < sightNow && (target.y || 0) < 4 && (!col || wideClear(col, v.x, v.z, tx, tz, 1.2));
+    // Straight at the target only over the roadway (or for a ram up close).
+    // (The last aim point too: the slot beside or ahead of the target.)
+    cop.roadLine = dist < DIRECT_OUT && roadLine(cop.city, v.x, v.z, tx, tz) && (
+      cop.state !== DIRECT || roadLine(cop.city, v.x, v.z, cop.ax, cop.az));
   }
   if (cop.tick % 3 === 0 && ctx.vehicles) scanAhead(cop, v, target, ctx.vehicles);
   else if (cop.obsGap < Infinity) cop.obsGap -= (sp - cop.obsSpeed) * dt;
@@ -473,11 +692,15 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   if (cop.los) cop.lostTime = 0;
   else cop.lostTime += dt;
 
-  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN);
+  // Off the roadway only for a ram, the last few meters.
+  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN) &&
+    (cop.roadLine || (!!cop.ram && dist < RAM_NEAR));
   // Heat 3: some cars ram a target craft instead of boxing it in.
   const ram = !!cop.ram && direct && !!target.spec;
   let ax, az, vt;
   const tvx = target.vx || 0, tvz = target.vz || 0;
+  TV.x = tvx;
+  TV.z = tvz;
   const tsp = Math.hypot(tvx, tvz);
   const tw = target.spec ? target.spec.width : 0.8;
   const tl = target.spec ? target.spec.length : 0.8;
@@ -499,18 +722,23 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     if (Math.abs(relLat) > 2 && (relLat > 0 ? 1 : -1) !== cop.side) cop.side = -cop.side;
     let off = tw / 2 + v.spec.width / 2 + 1.3;
     if (col && cop.tick % 4 === 1) {
-      if (col.raycast(tx, tz, rx * cop.side, rz * cop.side, off + 1.5) < off + 1.2) {
+      // The slot beside must be clear of walls and on the roadway (not the
+      // sidewalk or median beside a stopped target).
+      if (!slotFree(cop.city, col, tx, tz, rx * cop.side, rz * cop.side, off)) {
         cop.side = -cop.side;
-        if (col.raycast(tx, tz, rx * cop.side, rz * cop.side, off + 1.5) < off + 1.2) cop.blocked = true;
-        else cop.blocked = false;
+        cop.blocked = !slotFree(cop.city, col, tx, tz, rx * cop.side, rz * cop.side, off);
       } else cop.blocked = false;
     }
     const blend = clamp((28 - dist) / 14, 0, 1);
     let back = 0;
     if (ram) off = 0;
-    if (cop.blocked && !ram) {
+    // One car beside the target, the rest in a file behind it, each its
+    // own slot (cop.slot, set by the system): two never aim at one spot.
+    const slot = cop.slot || 0;
+    if ((cop.blocked || slot > 0) && !ram) {
       off = 0;
-      back = tl / 2 + v.spec.length / 2 + 2.5; // no room beside: wait behind
+      // No room beside, or the slot beside is taken: wait behind.
+      back = tl / 2 + v.spec.length / 2 + 2.5 + Math.max(0, slot - 1) * (v.spec.length + 2.5);
     }
     const lead = clamp(dist / 30, 0, 1);
     const sx = tx + tvx * lead * (1 - blend) + (rx * cop.side * off - hx * back) * blend;
@@ -542,17 +770,24 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // Overtake slower cars: change lane, or use the other side of a street.
     if (cop.obsGap < 30 && cop.obsSpeed < Math.max(0, sp) - 1 && cop.passTime <= 0) {
       const E = cop.city.edges[cop.e];
-      if (lanesPerDirection(E) > 1) cop.lane = 1 - cop.lane;
-      else cop.passTarget = -4;
+      if (lanesFrom(E, cop.f) > 1) cop.lane = 1 - cop.lane;
+      // The other side of the street only where there is one: two-way,
+      // no median between (a one-way or a divided road has curb there).
+      else if (otherSideFree(E)) cop.passTarget = -4;
       cop.passTime = 3;
     }
     if (cop.passTime > 0) cop.passTime -= dt;
     else cop.passTarget = 0;
-    const pt = cop.passTarget || 0;
+    // Closing in along the road: no faster than it can still follow the
+    // lane when it gets there (no overshoot onto a curb near the target).
+    if (dist < DIRECT_IN * 3) vt = Math.min(vt, tsp + Math.max(6, (dist - DIRECT_IN * 0.5) * 0.45));
+    const pt = otherSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0;
     cop.pass += clamp(pt - cop.pass, -4 * dt, 4 * dt);
   }
   vt = Math.min(vt * (cop.pace || 1), V_AVENUE);
 
+  cop.ax = ax;
+  cop.az = az;
   // Never ram the target (unless told to): hold back when it is right in front.
   if (!ram) {
     const rx = tx - v.x, rz = tz - v.z;
@@ -595,6 +830,21 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     const push = (sl - lh) / sl - (sl - rh) / sl;
     steer += push * (direct ? 0.7 : 0.35);
   }
+  // Curb feelers: the front corners a little ahead off the roadway (the
+  // sidewalk, a median, a lawn): ease off and steer back. Not for a ram.
+  const sf = cop.city.surfaceAt;
+  if (typeof sf === 'function' && !ram) {
+    if (cop.tick % 4 === 2) {
+      const ahead = v.spec.length / 2 + clamp(2 + 0.3 * Math.abs(sp), 2, 10);
+      const fx = v.x + ch * ahead, fz = v.z + sh * ahead, hw = v.spec.width / 2;
+      cop.curbL = sf(fx + sh * hw, fz - ch * hw) !== 1;
+      cop.curbR = sf(fx - sh * hw, fz + ch * hw) !== 1;
+    }
+    if (cop.curbL !== cop.curbR) {
+      steer += cop.curbL ? 0.5 : -0.5;
+      vt = Math.min(vt, 9);
+    } else if (cop.curbL) vt = Math.min(vt, 6);
+  }
   steer = clamp(steer, -1, 1);
   if (!Number.isFinite(steer)) steer = 0;
   if (!Number.isFinite(vt)) vt = 0;
@@ -628,6 +878,58 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     else c.handbrake = true;
   }
   return c;
+}
+
+// Roadblock placement into BLK ([x, z, heading] of two cars): across the
+// drawn roadway at `t` m along edge e (from e.a), on the side the player
+// drives (forward: a -> b). The roadway is found from the lane 0 point
+// outward while the ground is road (city.surfaceAt; else the plain cross
+// section), so it stops at a median or a curb. The two cars share it, one
+// in each half, turned from straight across as little as lets each fit
+// its half. False when the road is too narrow or a corner is off it.
+const BLK = new Float64Array(6);
+export function placeBlock(city, e, t, forward, spec, out = BLK) {
+  const from = forward ? e.a : e.b;
+  const a = city.nodes[e.a], b = city.nodes[e.b];
+  const ux = (b.x - a.x) / e.length, uz = (b.z - a.z) / e.length;
+  const nx = -uz, nz = ux;
+  drawnLanePoint(city, e, from, forward ? t : e.length - t, 0, LP);
+  const px = LP.x, pz = LP.z;
+  const sf = typeof city.surfaceAt === 'function' ? city.surfaceAt : null;
+  let lo = 0, hi = 0;
+  if (sf) {
+    if (sf(px, pz) !== 1) return false;
+    while (hi < 14 && sf(px + nx * (hi + 0.25), pz + nz * (hi + 0.25)) === 1) hi += 0.25;
+    while (lo > -14 && sf(px + nx * (lo - 0.25), pz + nz * (lo - 0.25)) === 1) lo -= 0.25;
+  } else {
+    const o = (px - a.x) * nx + (pz - a.z) * nz, w = e.width || (e.avenue ? 14 : 9);
+    lo = -w / 2 - o;
+    hi = w / 2 - o;
+  }
+  const W = hi - lo, half = W / 2 - 0.3;
+  let th = -1;
+  for (let k = 0; k <= 16 && th < 0; k++) {
+    const q = (k * 5 * Math.PI) / 180;
+    if (spec.length * Math.cos(q) + spec.width * Math.sin(q) <= half) th = q;
+  }
+  if (th < 0) return false;
+  const mid = (lo + hi) / 2, across = Math.atan2(nz, nx);
+  for (let k = 0; k < 2; k++) {
+    const sd = k === 0 ? 1 : -1;
+    const o = mid + (sd * W) / 4;
+    const x = px + nx * o, z = pz + nz * o, h = across + (sd > 0 ? th : Math.PI - th);
+    if (sf) {
+      const ch = Math.cos(h), sh = Math.sin(h), hl = spec.length / 2 - 0.3, hw = spec.width / 2 - 0.3;
+      for (let c = 0; c < 4; c++) {
+        const al = c & 1 ? hl : -hl, la = c & 2 ? hw : -hw;
+        if (sf(x + ch * al - sh * la, z + sh * al + ch * la) !== 1) return false;
+      }
+    }
+    out[3 * k] = x;
+    out[3 * k + 1] = z;
+    out[3 * k + 2] = h;
+  }
+  return true;
 }
 
 // --- The game system. ---
@@ -1162,16 +1464,23 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   function trySpawn(role) {
     if (!near.length) return null;
-    const p = game.player, rng = game.rng, col = game.collision;
+    const p = game.player, rng = game.rng, col = game.collision, pv0 = p.vehicle;
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
     for (let k = 0; k < 10; k++) {
       const e = city.edges[near[rng.int(0, near.length - 1)]];
-      const from = rng.next() < 0.5 ? e.a : e.b;
+      let from = rng.next() < 0.5 ? e.a : e.b;
+      if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
+      // A chase car faces the player where the street lets it (no loop
+      // round the block first).
+      if (role === 'chase' && canDrive(e, otherEnd(e, from))) {
+        const F = city.nodes[from], T = city.nodes[otherEnd(e, from)];
+        if ((T.x - F.x) * (p.x - F.x) + (T.z - F.z) * (p.z - F.z) < 0) from = otherEnd(e, from);
+      }
       const to = otherEnd(e, from);
       const d0 = extAt(city.nodes[from], e) + 10, d1 = e.length - extAt(city.nodes[to], e) - 15;
       if (d1 <= d0) continue;
       const d = rng.range(d0, d1);
-      const lane = rng.int(0, lanesPerDirection(e) - 1);
+      const lane = rng.int(0, lanesFrom(e, from) - 1);
       drawnLanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
@@ -1179,7 +1488,20 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       if (!spotClear(qx, qz, CLEARANCE)) continue;
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
       const toward = (Math.cos(LP.heading) * (p.x - qx) + Math.sin(LP.heading) * (p.z - qz)) / dist;
-      const score = (hidden ? 2 : 0) + (role === 'chase' ? toward * 0.5 : 0) + rng.next() * 0.3;
+      // A chase car comes from ahead of a moving player where it can.
+      let ahead = 0;
+      if (role === 'chase' && pv0) {
+        const ps = Math.hypot(pv0.vx || 0, pv0.vz || 0);
+        if (ps > 3) ahead = ((qx - p.x) * pv0.vx + (qz - p.z) * pv0.vz) / (ps * dist);
+      }
+      // ... and from where the road leads to the player (way length over
+      // straight distance: a one-way grid can make 150 m into 400).
+      let direct = 0;
+      if (role === 'chase') {
+        const to1 = otherEnd(e, from);
+        if (routeFirst(city, to1, e.id, p.x, p.z) >= 0) direct = dist / (routeCost + e.length - d);
+      }
+      const score = (hidden ? 2 : 0) + (role === 'chase' ? toward * 0.5 + ahead + 2 * direct : 0) + rng.next() * 0.3;
       if (score > best) {
         best = score;
         be = e.id; bf = from; bd = d; bl = lane;
@@ -1198,6 +1520,16 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     let v0;
     if (role === 'chase') {
       toChase(v);
+      // On the lane it was placed on (the nearest center line can be the
+      // cross street or the other half of a pair: a U-turn at once).
+      const cop = v.cop;
+      cop.e = be;
+      cop.f = bf;
+      cop.t = otherEnd(e, bf);
+      cop.n1 = nextToward(city, be, cop.t, p.x, p.z);
+      cop.n2 = nextToward(city, cop.n1, otherEnd(city.edges[cop.n1], cop.t), p.x, p.z);
+      cop.lane = bl;
+      cop.state = ROAD;
       v0 = rulesFor(heat.level).launch;
     } else {
       const dr = createDriver(city, game.rng);
@@ -1218,6 +1550,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   // Heat 4: two cars parked across a road the player is heading for.
   const blockIds = [];
+  let blockE = -1, blockT = 0;
   function tryRoadblock() {
     const p = game.player, pv = p.vehicle;
     if (!pv || pv.kind !== 'car') return false;
@@ -1226,7 +1559,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     const fx = pv.vx / sp, fz = pv.vz / sp;
     const nodes = city.nodes, col = game.collision;
     // The road nearest to a point ~140 m ahead (any edge, however long).
-    let cx = 0, cz = 0, ux = 1, uz = 0, found = false;
+    let ux = 1, uz = 0, found = false;
     for (let tries = 0; tries < 3 && !found; tries++) {
       const ahead = 140 + (tries === 1 ? -30 : tries === 2 ? 40 : 0);
       const qx = p.x + fx * ahead, qz = p.z + fz * ahead;
@@ -1253,22 +1586,26 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const lo = extAt(a, e) + 6, hi = e.length - extAt(b, e) - 6;
       if (hi <= lo) continue;
       const t = clamp((qx - a.x) * ux + (qz - a.z) * uz, lo, hi);
-      cx = a.x + ux * t;
-      cz = a.z + uz * t;
+      const cx = a.x + ux * t, cz = a.z + uz * t;
       const dx = cx - p.x, dz = cz - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d < BLOCK_MIN || d > BLOCK_MAX || (dx * fx + dz * fz) / d < 0.75) continue;
       if (col && col.lineClear && col.lineClear(p.x, p.z, cx, cz) && d < 120) continue; // too obvious
+      blockE = be;
+      blockT = t;
       found = true;
     }
     if (!found) {
       stats.blockFail = 'no road ahead';
       return false;
     }
-    const nx = -uz, nz = ux;
-    const across = Math.atan2(nz, nx);
+    // Across the drawn lanes the player is coming down (not the median or
+    // the sidewalk; the two cars side by side, never on each other).
+    if (!placeBlock(city, city.edges[blockE], blockT, fx * ux + fz * uz >= 0, VEHICLE_SPECS.police)) {
+      stats.blockFail = 'no room';
+      return false;
+    }
     for (let k = 0; k < 2; k++) {
-      const s = k === 0 ? 1 : -1;
-      const x = cx + nx * 2.4 * s, z = cz + nz * 2.4 * s;
+      const x = BLK[3 * k], z = BLK[3 * k + 1];
       if (col && col.resolveCircle(x, z, 1.2, 0).hit) {
         stats.blockFail = 'wall';
         return false;
@@ -1283,9 +1620,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       return false;
     }
     for (let k = 0; k < 2; k++) {
-      const s = k === 0 ? 1 : -1;
-      const x = cx + nx * 2.4 * s, z = cz + nz * 2.4 * s;
-      const v = createVehicle('police', x, z, across + (s > 0 ? 0.2 : Math.PI - 0.2), game.rng);
+      const v = createVehicle('police', BLK[3 * k], BLK[3 * k + 1], BLK[3 * k + 2], game.rng);
       v.police = true;
       v.role = 'block';
       v.siren = true;
@@ -1602,7 +1937,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           anySiren = true;
           const c = v.controls;
           v.outT += dt;
-          if (Math.abs(v.speed) > 1.5) {
+          if (v.speed > 1.5) {
             c.steer = 0;
             c.throttle = 0;
             c.brake = 1;
@@ -1633,6 +1968,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           anySiren = true;
           // Heat 3: every other car rams for a few seconds at a time.
           if (v.cop) {
+            v.cop.slot = chaseIx;
             v.cop.ram = heat.level >= 3 && chaseIx % 2 === 0 && (game.time % 7) < 4;
             v.cop.pace = rulesFor(heat.level).pace;
           }

@@ -1,0 +1,70 @@
+// Police placement and pursuit on the real home regions (docs/STATUS.md S3):
+// a scripted chase (test/policechase.js) with the heat held at one level.
+// Numbers on 0.14.5 (before S3) for the same runs are in the comments.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runChase, world } from './policechase.js';
+import { placeBlock } from '../src/systems/police.js';
+import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
+
+const RUNS = [];
+for (const region of ['miami-downtown', 'miami-beach']) {
+  for (const level of [1, 2, 3]) for (const seed of [1, 2]) RUNS.push({ region, level, seed });
+}
+let results = null;
+const all = () => (results ||= RUNS.map((r) => runChase({ ...r, seconds: 180 })));
+
+test('chase cars spawn on a drawn lane, on the roadway', () => {
+  for (const r of all()) assert.equal(r.badSpawn, 0, `${r.region} L${r.level} seed ${r.seed}`);
+});
+
+test('chase cars keep to the roadway away from the player (0.14.5: 21 left it in these 12 chases)', () => {
+  const left = all().reduce((n, r) => n + r.left, 0);
+  assert.ok(left <= 9, `${left} cars drove off the roadway farther than the ram zone`);
+});
+
+test('pursuit: a cruiser gets close and stays close', () => {
+  for (const r of all()) {
+    assert.ok(r.first < 35, `${r.region} L${r.level} seed ${r.seed}: first within 60 m after ${r.first} s`);
+    if (r.level >= 2) assert.ok(r.share >= 0.4, `${r.region} L${r.level} seed ${r.seed}: within 60 m ${r.share}`);
+  }
+  const dt = all().filter((r) => r.region === 'miami-downtown' && r.level >= 2);
+  const mean = dt.reduce((s, r) => s + r.share, 0) / dt.length;
+  assert.ok(mean >= 0.6, `Downtown heat 2 and 3: within 60 m ${mean.toFixed(2)} of the time`);
+});
+
+// Least overlap of two oriented rectangles.
+function depth(A, B, hl, hw) {
+  let d = Infinity;
+  for (const R of [A, B]) for (let k = 0; k < 2; k++) {
+    const ax = k ? -Math.sin(R.h) : Math.cos(R.h), az = k ? Math.cos(R.h) : Math.sin(R.h);
+    const pr = (Q) => Math.abs(Math.cos(Q.h) * ax + Math.sin(Q.h) * az) * hl + Math.abs(-Math.sin(Q.h) * ax + Math.cos(Q.h) * az) * hw;
+    d = Math.min(d, pr(A) + pr(B) - Math.abs((B.x - A.x) * ax + (B.z - A.z) * az));
+  }
+  return d;
+}
+
+test('roadblocks sit across the drawn lanes, the two cars apart (0.14.5: 5 m apart, 0.3 m into each other)', () => {
+  for (const region of ['miami-downtown', 'miami-beach']) {
+    const { city } = world(region);
+    const spec = VEHICLE_SPECS.police, hl = spec.length / 2, hw = spec.width / 2;
+    let placed = 0;
+    for (const e of city.edges) {
+      if (e.causeway || e.length < 60 || e.id % 3) continue;
+      for (const fwd of [true, false]) {
+        const BLK = [];
+        if (!placeBlock(city, e, e.length / 2, fwd, spec, BLK)) continue;
+        placed++;
+        const A = { x: BLK[0], z: BLK[1], h: BLK[2] }, B = { x: BLK[3], z: BLK[4], h: BLK[5] };
+        assert.ok(depth(A, B, hl, hw) < 0, `${region} edge ${e.id}: the two cars overlap`);
+        for (const C of [A, B]) {
+          const ch = Math.cos(C.h), sh = Math.sin(C.h);
+          for (const [al, la] of [[hl - 0.3, hw - 0.3], [hl - 0.3, 0.3 - hw], [0.3 - hl, hw - 0.3], [0.3 - hl, 0.3 - hw], [0, 0]]) {
+            assert.equal(city.surfaceAt(C.x + ch * al - sh * la, C.z + sh * al + ch * la), 1, `${region} edge ${e.id}: a roadblock car off the roadway`);
+          }
+        }
+      }
+    }
+    assert.ok(placed > 50, `${region}: ${placed} roadblocks placed`);
+  }
+});
