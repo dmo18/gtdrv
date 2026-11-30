@@ -1875,3 +1875,9 @@ Review findings 1 to 8 fixed at the root: a landmark's collision is no longer it
 ## 0.14.4 release: gate passed, independent review
 
 Contents: B1 landmark shapes on real footprints (Kaseya Center, Freedom Tower, Miami Tower with podium, Adrienne Arsht Center, Perez Art Museum and Frost Museum, Brickell City Ctr.), Arsht and Freedom Tower labels moved onto the buildings, About text now says streets and landmarks carry real names. Independent review (fresh Fable) found 3 high, 3 medium and 2 low collision and landing-height problems; all 8 were fixed by building landmark collision from the drawn recipe, with a general test per recipe (height within 1 m, nothing solid where nothing is drawn, no wall on a road, no sealed ground). The fix round itself was checked by that test and the gate, not by a second review. Not verified: walking the Kaseya steps in the game; whole-box build time on a quiet box (build-budget test passes). Owner approved the first three landmarks from pictures ("Landmarks yes").
+
+## Owner phone check 0.14.4
+
+`RW 0.14.4 | 780x360 | median 16.6 ms worst 49.9 ms | over33 5 | res 2.40 | start 2.8 s | map miami-downtown | mem 215 MB | slowsys peds 5.6 ms | bad none`
+
+Owner: "The Kaseya steps are impossible to climb." Cause: the stair shipped as three solid blocks 1.7 m tall and the walker always stands at city ground height, so it is a wall. This was listed as "not verified" in the 0.14.4 entry and shipped anyway; it should have been walked in the game first. Fix in progress: walkable stair surface with a node walker test and a browser walk. Also new: worst frame 49.9 ms (was 33.2), 5 frames over 33 ms, peds worst call 5.6 ms; suspect the lazy landmark collision layer built at first query.
