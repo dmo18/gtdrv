@@ -113,14 +113,14 @@ test('curb field: loads a few street sides a step and gives its records back', (
   assert.ok(f.stats.released > 0);
 });
 
-test('curb car layer: two circles a car, tagged car, found by the collision world', () => {
+test('curb car layer: three circles a car (ends and middle), tagged car, found by the collision world', () => {
   const col = createCollisionWorld();
   const layer = createCurbCarLayer();
   col.addLayer(layer);
   layer.set(new Float32Array([100, 200, 0, 140, 200, Math.PI / 2]), 2);
-  assert.equal(layer.count, 4);
-  assert.ok(layer.shapes.slice(0, 4).every((s) => s.tag === 'car' && !s.off));
-  assert.ok(layer.shapes.slice(4).every((s) => s.off));
+  assert.equal(layer.count, 6);
+  assert.ok(layer.shapes.slice(0, 6).every((s) => s.tag === 'car' && !s.off));
+  assert.ok(layer.shapes.slice(6).every((s) => s.off));
   // A circle pushed out of the first car.
   const r = col.resolveCircle(100, 200, 1, 0);
   assert.ok(r.hit, 'the car is solid');
@@ -132,6 +132,10 @@ test('curb car layer: two circles a car, tagged car, found by the collision worl
   assert.ok(col.resolveCircle(300, 300, 1, 0).hit);
   layer.set(new Float32Array(0), 0);
   assert.ok(!col.resolveCircle(300, 300, 1, 0).hit);
+  // A long van (half length 2.975 m): a walker (0.35 m) cannot cross its
+  // middle, its ends or the quarter points (0.14.3 review).
+  layer.set(new Float32Array([500, 500, 0]), 1, new Float32Array([2.975]));
+  for (const dx of [-2.6, -1.5, -0.9, 0, 0.9, 1.5, 2.6]) assert.ok(col.resolveCircle(500 + dx, 500, 0.35, 0).hit, `solid at ${dx} m along the van`);
 });
 
 test('parked system: the curb field feeds the drawn set and the collision layer', () => {

@@ -383,7 +383,7 @@ function createLotCarView(game, field) {
 }
 
 // The collision shapes of the static curb cars (0.15 roads WP4) as a lazy
-// layer of the collision world: two circles a car, for the cars near the
+// layer of the collision world: three circles a car, for the cars near the
 // player. set() moves the pooled shapes to the cars given (x, z, yaw, three
 // floats each; hl: their half lengths, so the pair reaches both ends of the
 // car, R6; without it 1.2 m off the middle); the cells are lists reused from
@@ -393,7 +393,7 @@ const NO_ITEMS = Object.freeze([]);
 const sh0r = 1.0; // the curb car circles' radius
 export function createCurbCarLayer() {
   const shapes = [];
-  for (let i = 0; i < COL_MAX * 2; i++) shapes.push(mkShape(1, 0, 0, 0, 0, 0, 0, sh0r, 1.4, 'car'));
+  for (let i = 0; i < COL_MAX * 3; i++) shapes.push(mkShape(1, 0, 0, 0, 0, 0, 0, sh0r, 1.4, 'car'));
   const lists = new Map();
   const used = [];
   const key = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -411,9 +411,11 @@ export function createCurbCarLayer() {
       const m = Math.min(n, COL_MAX);
       for (let i = 0; i < m; i++) {
         const x = col[i * 3], z = col[i * 3 + 1], c = Math.cos(col[i * 3 + 2]), sn = Math.sin(col[i * 3 + 2]);
-        for (let h = 0; h < 2; h++) {
+        // Three circles: both ends and the middle, so a long car has no
+        // walk-through gap between its end circles (0.14.3 review).
+        for (let h = 0; h < 3; h++) {
           const reach = hl ? Math.max(0, hl[i] - sh0r) : 1.2;
-          const sh = shapes[i * 2 + h], o = h ? reach : -reach;
+          const sh = shapes[i * 3 + h], o = (h - 1) * reach;
           sh.x = x + c * o;
           sh.z = z + sn * o;
           sh.off = false;
@@ -428,8 +430,8 @@ export function createCurbCarLayer() {
           }
         }
       }
-      for (let i = m * 2; i < shapes.length; i++) shapes[i].off = true;
-      layer.count = m * 2;
+      for (let i = m * 3; i < shapes.length; i++) shapes[i].off = true;
+      layer.count = m * 3;
     },
   };
   return layer;
