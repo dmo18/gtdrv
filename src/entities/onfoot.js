@@ -133,6 +133,13 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
           const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, 0);
           nx = r2.x;
           nz = r2.z;
+          if (r2.hit) {
+            // A glide that ends against a second solid (a lot car's corner)
+            // is pushed out once more, never left inside it.
+            const r3 = col.resolveCircle(nx, nz, w.radius, 0);
+            nx = r3.x;
+            nz = r3.z;
+          }
         }
       }
     }

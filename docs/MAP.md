@@ -756,7 +756,7 @@ view). What is where:
   in the core, the Rickenbacker Causeway shore at the south edge),
   `MIAMI_SPOTS.landmarks` (12 landmarks with their own shapes, shown under
   the real names since L1: Kaseya Center, Adrienne Arsht Center, Brickell
-  City Centre, James L. Knight Center; D1 had printed invented names for
+  City Ctr., James L. Knight Center; D1 had printed invented names for
   venue brands on 2026-11-22 and L1 reversed it on 2026-11-30 by owner
   decision; ids and `src` are unchanged). `MIAMI_LANDMARKS` also lists the
   L1 additions (Shaare Ezra, Convention Center, Lincoln Road, Wolfsonian,

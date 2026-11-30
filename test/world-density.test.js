@@ -475,13 +475,15 @@ test('districts: at least 5 that differ in building height, lot type, tree speci
   for (const k of ['height', 'lot', 'tree', 'furn']) assert.ok(new Set(chosen.map((c) => sig[c][k])).size >= 3, `${k} varies`);
 });
 
-test('landmarks: 12 in the core with invented names and their own shapes, each visible from 600 m', () => {
+test('landmarks: 12 in the core with real display names and their own shapes, each visible from 600 m', () => {
   const sites = city.landmarkSites.filter((s) => city.inCore(s.x, s.z));
   assert.ok(sites.length >= 12, `${sites.length} landmarks`);
   assert.equal(new Set(sites.map((s) => s.shape)).size, sites.length, 'each its own shape');
   assert.equal(new Set(sites.map((s) => s.name)).size, sites.length);
   for (const s of sites) {
-    assert.ok(!NAMES.has(s.name), `${s.name} is invented (not a name in the data)`);
+    // L1 (0.14.3): the owner asked for the real venue names, so a landmark
+    // name is now the real place name; it only has to be a non-empty label.
+    assert.ok(typeof s.name === 'string' && s.name.length > 2, `${s.name} has a display name`);
     assert.ok(s.buildings.length >= 1 && s.buildings.every((k) => city.buildings[k].landmark === s.id), `${s.name} boxes`);
     assert.ok(city.mainShore(s.x, s.z) > 0 || s.buildings.length > 1, `${s.name} on land`);
     // A clear sight line from eye height (2 m) 600 m away to 90 % of its
