@@ -274,3 +274,7 @@ Owner: "Roads are a mess and make no sense. Focus on gameplay, map and roads. Br
 - Milestone B, gameplay to production: first-run flow (first medal teaching, clear feedback, retry on one tap), failure feedback, event approach routing, Records. Combat damage bug (burning car at 1 health becomes plain wreck). Review lows.
 - Milestone C, release candidate hygiene: pin Playwright and make the smoke job block publishing (owner approved), concurrency fix, privacy email stays placeholder until owner supplies it.
 - Routine: one gate and one independent Opus review per publish; models ladder; never loosen a test.
+
+## Recovery plan (2026-11-30)
+
+The current plan is docs/RECOVERY.md. It replaces the open items of the 0.15 plan above until its six steps are done.
