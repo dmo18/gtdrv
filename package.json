@@ -13,6 +13,7 @@
     "test:perf": "node --test --test-name-pattern=\"build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap\" \"test/*.test.js\"",
     "lint": "eslint .",
     "smoke": "node scripts/smoke.mjs",
+    "caraudit": "node scripts/caraudit.mjs",
     "longdrive": "node scripts/longdrive.mjs --mesh",
     "perf:scenarios": "node scripts/perf-scenarios.mjs",
     "release:check": "node scripts/release-check.mjs",

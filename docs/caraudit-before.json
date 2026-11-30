@@ -1,0 +1,804 @@
+[
+ {
+  "region": "miami-beach",
+  "samples": 67,
+  "seen": {
+   "curb": 166,
+   "liveParked": 223,
+   "traffic": 139,
+   "police": 10,
+   "other": 1,
+   "lot": 6
+  },
+  "bad": {
+   "overlap|traffic": 2,
+   "curb|police": 1,
+   "curb|other": 1,
+   "grass|traffic": 1
+  },
+  "examples": {
+   "overlap|traffic": [
+    {
+     "x": 2900.4,
+     "z": 869.1,
+     "h": 2.63,
+     "spec": "midsize",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2902.2,
+     "z": 871.2,
+     "h": -2.98,
+     "spec": "muscle",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "curb|police": [
+    {
+     "x": 1566.2,
+     "z": 272,
+     "h": 1.28,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "curb|other": [
+    {
+     "x": 1408.8,
+     "z": 176.8,
+     "h": -2.64,
+     "spec": "convertible",
+     "mid": "asphalt@-0.01"
+    }
+   ],
+   "grass|traffic": [
+    {
+     "x": 1397.1,
+     "z": 178.1,
+     "h": 1.35,
+     "spec": "towtruck",
+     "mid": "grass@-0.04"
+    }
+   ]
+  },
+  "worst": [],
+  "hist": {
+   "curb:asphalt,asphalt,asphalt,asphalt,asphalt": 296,
+   "liveParked:asphalt,asphalt,asphalt,asphalt,asphalt": 583,
+   "traffic:asphalt,asphalt,asphalt,asphalt,asphalt": 348,
+   "police:asphalt,asphalt,asphalt,asphalt,asphalt": 24,
+   "police:asphalt,paved^,paved^,asphalt,asphalt": 1,
+   "other:asphalt,asphalt,asphalt,grass^,grass^": 1,
+   "traffic:grass,ground,ground,grass,grass": 1,
+   "lot:asphalt,asphalt,asphalt,asphalt,asphalt": 6,
+   "traffic:asphalt,grass,grass,asphalt,asphalt": 1
+  },
+  "km": 10,
+  "shots": []
+ },
+ {
+  "region": "miami-downtown",
+  "samples": 67,
+  "seen": {
+   "curb": 171,
+   "traffic": 213,
+   "liveParked": 66,
+   "lot": 604,
+   "police": 71,
+   "other": 3
+  },
+  "bad": {
+   "against|liveParked": 4,
+   "curb|lot": 1,
+   "median|police": 9,
+   "overlap|police": 38,
+   "grass|police": 5,
+   "overlap|traffic": 9,
+   "curb|traffic": 4,
+   "curb|police": 13,
+   "sidewalk|police": 5,
+   "overlap|curb": 3,
+   "median|other": 1,
+   "median|traffic": 1,
+   "overlap|other": 1,
+   "against|traffic": 1
+  },
+  "examples": {
+   "against|liveParked": [
+    {
+     "x": -1088.7,
+     "z": 730.7,
+     "h": 3.11,
+     "spec": "suv",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -1075.7,
+     "z": 730.2,
+     "h": 3.11,
+     "spec": "midsize",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -1062.7,
+     "z": 729.8,
+     "h": 3.11,
+     "spec": "sedan",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -1049.7,
+     "z": 729.3,
+     "h": 3.11,
+     "spec": "minivan",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "curb|lot": [
+    {
+     "x": -872.5,
+     "z": 109.2,
+     "h": 3.17,
+     "spec": "midsize",
+     "mid": "asphalt@-0.04"
+    }
+   ],
+   "median|police": [
+    {
+     "x": -937.3,
+     "z": -312.3,
+     "h": -1.65,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": -935.5,
+     "z": -362.5,
+     "h": -1.46,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1356.8,
+     "z": 155.4,
+     "h": 0.24,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1478.8,
+     "z": 212.8,
+     "h": -1.69,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1963.4,
+     "z": 105.6,
+     "h": 0.54,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 2108.9,
+     "z": 173.2,
+     "h": -1.67,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1940.2,
+     "z": 85.2,
+     "h": -0.03,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1587.1,
+     "z": 262.9,
+     "h": -2.65,
+     "spec": "police",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": 1167.2,
+     "z": 62.6,
+     "h": 1.58,
+     "spec": "police",
+     "mid": "grass@0.15"
+    }
+   ],
+   "overlap|police": [
+    {
+     "x": -927.1,
+     "z": -383.2,
+     "h": 0.2,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -932.1,
+     "z": -383.2,
+     "h": 2.95,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -928.2,
+     "z": -415.4,
+     "h": -1.62,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -722.5,
+     "z": -723.3,
+     "h": 1.16,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    },
+    {
+     "x": -725.4,
+     "z": -727.4,
+     "h": -2.39,
+     "spec": "police",
+     "mid": "asphalt@0.01"
+    },
+    {
+     "x": -407.1,
+     "z": -785,
+     "h": 1.82,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 331.7,
+     "z": -760.5,
+     "h": -0.78,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 328.8,
+     "z": -756.3,
+     "h": 1.96,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1090.1,
+     "z": 39.4,
+     "h": 2.22,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1092.3,
+     "z": 34.9,
+     "h": -1.32,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "grass|police": [
+    {
+     "x": -904.1,
+     "z": -583.2,
+     "h": -1.52,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    },
+    {
+     "x": -722.5,
+     "z": -723.3,
+     "h": 1.16,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    },
+    {
+     "x": 1600.4,
+     "z": 272.5,
+     "h": 0.56,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    },
+    {
+     "x": -780.6,
+     "z": -791.8,
+     "h": -1.47,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    },
+    {
+     "x": -780.1,
+     "z": -786.7,
+     "h": 1.28,
+     "spec": "police",
+     "mid": "grass@-0.04"
+    }
+   ],
+   "overlap|traffic": [
+    {
+     "x": -409.8,
+     "z": -787.9,
+     "h": -0.03,
+     "spec": "suv",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2095.2,
+     "z": 172.3,
+     "h": 0.42,
+     "spec": "taxi",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1737.3,
+     "z": 84.1,
+     "h": -1.07,
+     "spec": "crewcab",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1644.2,
+     "z": 285.4,
+     "h": 0.05,
+     "spec": "pickup",
+     "mid": "asphalt@-0.00"
+    },
+    {
+     "x": 1644.2,
+     "z": 281.8,
+     "h": -2.49,
+     "spec": "citybus",
+     "mid": "asphalt@-0.00"
+    },
+    {
+     "x": 657.1,
+     "z": -251.3,
+     "h": -1.6,
+     "spec": "semi",
+     "mid": "grass@0.15"
+    },
+    {
+     "x": -569.5,
+     "z": -795.8,
+     "h": 0.91,
+     "spec": "minivan",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -561.5,
+     "z": -795,
+     "h": 2.99,
+     "spec": "citybus",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": -584,
+     "z": -790.7,
+     "h": -3.12,
+     "spec": "suv",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "curb|traffic": [
+    {
+     "x": 491.6,
+     "z": -449.1,
+     "h": 1,
+     "spec": "towtruck",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1445.5,
+     "z": 212.7,
+     "h": -0.92,
+     "spec": "van",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2128.4,
+     "z": 167.8,
+     "h": -3.14,
+     "spec": "suv",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1638.6,
+     "z": 273.1,
+     "h": -2.6,
+     "spec": "crewcab",
+     "mid": "asphalt@-0.00"
+    }
+   ],
+   "curb|police": [
+    {
+     "x": 520,
+     "z": -402.3,
+     "h": 2.14,
+     "spec": "police",
+     "mid": "asphalt@-0.00"
+    },
+    {
+     "x": 1787.3,
+     "z": -43.5,
+     "h": -2.44,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1791.1,
+     "z": -40.5,
+     "h": 0.3,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2096.2,
+     "z": 177.1,
+     "h": 2.22,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2098.5,
+     "z": 172.6,
+     "h": -1.34,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 2039.7,
+     "z": 143.9,
+     "h": 0.27,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1755.8,
+     "z": -14.9,
+     "h": -0.95,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1753.8,
+     "z": -10.3,
+     "h": 1.79,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1183.1,
+     "z": 65.7,
+     "h": 1.66,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 545.6,
+     "z": -431.9,
+     "h": 2.87,
+     "spec": "police",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "sidewalk|police": [
+    {
+     "x": 722,
+     "z": -158,
+     "h": 2.7,
+     "spec": "police",
+     "mid": "paved@0.15"
+    },
+    {
+     "x": 1817,
+     "z": 11.1,
+     "h": 0.43,
+     "spec": "police",
+     "mid": "paved@0.15"
+    },
+    {
+     "x": 2080,
+     "z": 142.1,
+     "h": 0.16,
+     "spec": "police",
+     "mid": "paved@0.15"
+    },
+    {
+     "x": 270.4,
+     "z": -825.8,
+     "h": -1.29,
+     "spec": "police",
+     "mid": "paved@0.15"
+    },
+    {
+     "x": -923,
+     "z": -740,
+     "h": -2.69,
+     "spec": "police",
+     "mid": "paved@0.15"
+    }
+   ],
+   "overlap|curb": [
+    {
+     "x": 2080.5,
+     "z": 144.5,
+     "h": -2.72,
+     "spec": "suv",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 1741.5,
+     "z": 81,
+     "h": -0.88,
+     "spec": "pickup",
+     "mid": "asphalt@0.00"
+    },
+    {
+     "x": 266.7,
+     "z": -824.9,
+     "h": -2.67,
+     "spec": "midsize",
+     "mid": "asphalt@0.00"
+    }
+   ],
+   "median|other": [
+    {
+     "x": 2042.6,
+     "z": 133.2,
+     "h": -2.79,
+     "spec": "suv",
+     "mid": "grass@0.15"
+    }
+   ],
+   "median|traffic": [
+    {
+     "x": 657.1,
+     "z": -251.3,
+     "h": -1.6,
+     "spec": "semi",
+     "mid": "grass@0.15"
+    }
+   ],
+   "overlap|other": [
+    {
+     "x": 542.5,
+     "z": -430.2,
+     "h": -2.05,
+     "spec": "sedan",
+     "mid": "asphalt@-0.04"
+    }
+   ],
+   "against|traffic": [
+    {
+     "x": -586.9,
+     "z": -797.8,
+     "h": -0.2,
+     "spec": "sedan",
+     "mid": "asphalt@0.00"
+    }
+   ]
+  },
+  "worst": [
+   {
+    "cls": "median",
+    "src": "police",
+    "x": -937.3,
+    "z": -312.3,
+    "h": -1.65,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": -935.5,
+    "z": -362.5,
+    "h": -1.46,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 722,
+    "z": -158,
+    "h": 2.7,
+    "spec": "police",
+    "mid": "paved@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1356.8,
+    "z": 155.4,
+    "h": 0.24,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1478.8,
+    "z": 212.8,
+    "h": -1.69,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 1817,
+    "z": 11.1,
+    "h": 0.43,
+    "spec": "police",
+    "mid": "paved@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1963.4,
+    "z": 105.6,
+    "h": 0.54,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 2080,
+    "z": 142.1,
+    "h": 0.16,
+    "spec": "police",
+    "mid": "paved@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 2108.9,
+    "z": 173.2,
+    "h": -1.67,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1940.2,
+    "z": 85.2,
+    "h": -0.03,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "other",
+    "x": 2042.6,
+    "z": 133.2,
+    "h": -2.79,
+    "spec": "suv",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1587.1,
+    "z": 262.9,
+    "h": -2.65,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "police",
+    "x": 1167.2,
+    "z": 62.6,
+    "h": 1.58,
+    "spec": "police",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "median",
+    "src": "traffic",
+    "x": 657.1,
+    "z": -251.3,
+    "h": -1.6,
+    "spec": "semi",
+    "mid": "grass@0.15"
+   },
+   {
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 270.4,
+    "z": -825.8,
+    "h": -1.29,
+    "spec": "police",
+    "mid": "paved@0.15"
+   },
+   {
+    "cls": "sidewalk",
+    "src": "police",
+    "x": -923,
+    "z": -740,
+    "h": -2.69,
+    "spec": "police",
+    "mid": "paved@0.15"
+   }
+  ],
+  "hist": {
+   "curb:asphalt,asphalt,asphalt,asphalt,asphalt": 237,
+   "traffic:asphalt,asphalt,asphalt,asphalt,asphalt": 352,
+   "liveParked:asphalt,asphalt,asphalt,asphalt,asphalt": 80,
+   "lot:asphalt,asphalt,asphalt,asphalt,asphalt": 667,
+   "lot:asphalt,grass,grass,asphalt,asphalt": 13,
+   "lot:asphalt,asphalt,asphalt,grass,grass": 2,
+   "police:asphalt,asphalt,asphalt,asphalt,asphalt": 128,
+   "lot:asphalt,grass,paved^,asphalt,asphalt": 2,
+   "police:grass^,grass^,grass^,grass^,grass^": 7,
+   "police:grass^,asphalt,grass^,asphalt,grass^": 1,
+   "police:grass^,asphalt,grass^,grass^,grass^": 1,
+   "lot:asphalt,asphalt,asphalt,asphalt,paved": 2,
+   "police:grass,grass,grass,grass,grass": 3,
+   "police:grass,grass,grass,asphalt,asphalt": 3,
+   "lot:asphalt,asphalt,grass,asphalt,asphalt": 2,
+   "lot:asphalt,asphalt,asphalt,asphalt,grass": 4,
+   "lot:asphalt,asphalt,asphalt,grass,asphalt": 1,
+   "lot:asphalt,paved,asphalt,asphalt,asphalt": 1,
+   "traffic:asphalt,asphalt,paved^,asphalt,paved^": 1,
+   "police:asphalt,asphalt,asphalt,paved^,paved^": 1,
+   "lot:asphalt,paved,paved,asphalt,asphalt": 1,
+   "police:paved^,grass,grass,asphalt,asphalt": 2,
+   "traffic:asphalt,asphalt,asphalt,paved^,paved^": 1,
+   "police:grass,asphalt,grass^,grass^,grass^": 1,
+   "police:asphalt,paved^,paved^,asphalt,asphalt": 3,
+   "police:asphalt,grass^,grass^,asphalt,asphalt": 3,
+   "police:paved^,paved^,grass,paved^,grass": 1,
+   "police:asphalt,asphalt,grass^,asphalt,grass^": 1,
+   "police:paved^,paved^,paved^,asphalt,paved^": 1,
+   "police:paved,paved,paved,asphalt,asphalt": 1,
+   "police:grass^,grass,grass,grass^,grass^": 1,
+   "traffic:asphalt,asphalt,asphalt,paved^,asphalt": 1,
+   "police:grass^,grass^,grass^,grass,grass^": 1,
+   "other:grass^,grass^,grass^,grass^,grass^": 1,
+   "traffic:asphalt,paved^,asphalt,asphalt,asphalt": 1,
+   "police:asphalt,grass^,asphalt,asphalt,asphalt": 1,
+   "police:grass^,grass^,grass^,grass^,asphalt": 1,
+   "traffic:grass^,asphalt,asphalt,grass^,grass^": 1,
+   "other:asphalt,asphalt,asphalt,asphalt,asphalt": 5,
+   "police:asphalt,paved^,asphalt,asphalt,asphalt": 2,
+   "police:asphalt,grass,asphalt,grass,asphalt": 1,
+   "police:asphalt,asphalt,paved^,asphalt,asphalt": 2,
+   "police:paved^,sand,sand,asphalt,asphalt": 1,
+   "traffic:asphalt,asphalt,asphalt,none,asphalt": 1,
+   "traffic:asphalt,grass,asphalt,grass,asphalt": 1,
+   "police:paved^,asphalt,paved,asphalt,asphalt": 1
+  },
+  "km": 10,
+  "shots": [
+   {
+    "file": "docs/preview/s2-before-downtown-1.png",
+    "region": "miami-downtown",
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 722,
+    "z": -158,
+    "h": 2.7,
+    "spec": "police",
+    "mid": "paved@0.15"
+   },
+   {
+    "file": "docs/preview/s2-before-downtown-2.png",
+    "region": "miami-downtown",
+    "cls": "sidewalk",
+    "src": "police",
+    "x": 1817,
+    "z": 11.1,
+    "h": 0.43,
+    "spec": "police",
+    "mid": "paved@0.15"
+   }
+  ]
+ }
+]

@@ -1901,3 +1901,14 @@ Measured in node: the first query of the lazy `landmarks` collision layer cost 1
 ## 0.14.5 release (recovery step 1)
 
 Still wrong first: keyboard back key on the stair, peds see the stair as a wall, no Perez stair, the six recovery steps 2 to 6 not started. Contents: climbable Kaseya stair (walkable landmark surfaces), landmark collision filled at load. Proof: test/landmark-walk.test.js (walker up and down on three lines, car kept off), browser walk by scripts/landmark-walk-shot.mjs (up 18.4 s, down 9.4 s, picture checked), gate passed. No separate independent review for this release (budget); the on-foot change is to be covered by the review of the step 2 release.
+
+## S2 cars where they do not belong: measured (not fixed yet)
+
+Still wrong: Downtown police cars. New audit `npm run caraudit` (scripts/caraudit.mjs) drives 10 km per region in headless Chromium and tests every visible car's middle and corners against the drawn ground and roofs. Results on 0.14.5 (docs/caraudit-before.json):
+
+| Region | cars seen | on sidewalk | on median | on grass | curb straddle | overlapping | wrong way |
+|---|---|---|---|---|---|---|---|
+| Beach | 545 | 0 | 0 | 1 | 2 | 2 | 0 |
+| Downtown | 1128 | 5 | 11 | 5 | 18 | 51 | 5 |
+
+Downtown by source: police 71 seen, 38 overlapping another car, 5 on sidewalks, 9 on medians, 5 on grass, 13 straddling a curb. Lot cars 604 seen, 1 fault. Curb cars 171 seen, 3 overlaps. Traffic 213 seen, 9 overlaps, 4 curb, 1 median, 1 wrong way. Live parked 66 seen, 4 against the lane direction (SE 1st St row at (-1088, 730)). The scripted car gets a wanted level from bumps, so police gather round it: the owner's "cars in random places" and "cops that do not really pursue" are the same fault seen twice. Next: police movement and placement on the rebuilt roads (recovery steps 2 and 3 merged).
