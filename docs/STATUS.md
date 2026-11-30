@@ -1939,3 +1939,7 @@ Still wrong: 2 police cars on sidewalks, 1 on a median, 3 across a curb; traffic
 | across a curb | 13 | 3 |
 
 Data: docs/caraudit-before.json, docs/caraudit-after-s3.json. No page errors.
+
+## 0.14.6 release (recovery steps 2 and 3)
+
+Still wrong first: see "S3 measured in the running game" above (a few police and traffic cars out of place, Downtown first contact 27 s, stuck cruisers at heat 3 and 4). Independent review (fresh Fable, also covering the 0.14.5 on-foot change): no critical or high. Open medium: with the player on foot far from any lane (lawn, lot, beach), non-ram police cars may never stop and officers may never step out, so a chase can circle without resolving (not verified in play). Open lows: two police slots can share one aim point when slot 0 is blocked; a walker at 4 m or higher on a walkable surface is not seen by police; low solids beside a stair do not stop a walker on it; teleports leave the walker's height stale for one step. Recovery steps 4 (siren), 5 (pedestrians) and 6 (road lanes) are NOT started: the 60M cap is reached after this release.
