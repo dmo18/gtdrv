@@ -146,20 +146,19 @@ export const MIAMI_SPOTS = {
     { key: 'park', x0: -720, z0: -1330, x1: -480, z1: -1060 },
   ],
 
-  // Landmarks with invented names and their own shapes (docs/REVAMP.md
-  // section 2 and 6.1): each is drawn by the renderer as `shape` instead
+  // Landmarks with their own shapes (docs/REVAMP.md section 2 and 6.1): each is drawn by the renderer as `shape` instead
   // of plain boxes, and is tall or open enough to be seen from 600 m.
   // `fit` 'site': it takes over the real footprints within `r` m of the
   // point (the boxes stay for collision and are marked `landmark`);
   // 'open': it stands on free ground found within 150 m of the point, as
-  // one box of l by w m (x by z) and h m. Names are invented (D1); `on`
+  // one box of l by w m (x by z) and h m. Names are the real places' names (D1 reversed, L1); `on`
   // says what real place the site is, for the reader only.
   landmarks: [
-    { id: 'tidewater-arena', name: 'Tidewater Arena', shape: 'arena', fit: 'site', x: -749, z: -204, r: 75, h: 34, on: 'the bayfront arena' },
-    { id: 'riverfront-hall', name: 'Riverfront Hall', shape: 'drum', fit: 'site', x: -1146, z: 984, r: 40, h: 64, on: 'the convention hall on the river mouth' },
-    { id: 'opal-opera', name: 'Opal Opera House', shape: 'shell', fit: 'site', x: -802, z: -1053, r: 70, h: 34, on: 'the performing arts center' },
+    { id: 'tidewater-arena', name: 'Kaseya Center', shape: 'arena', fit: 'site', x: -749, z: -204, r: 75, h: 34, on: 'the bayfront arena' },
+    { id: 'riverfront-hall', name: 'James L. Knight Center', shape: 'drum', fit: 'site', x: -1146, z: 984, r: 40, h: 64, on: 'the convention hall on the river mouth' },
+    { id: 'opal-opera', name: 'Adrienne Arsht Center', shape: 'shell', fit: 'site', x: -802, z: -1053, r: 70, h: 34, on: 'the performing arts center' },
     { id: 'wavecrest-terminal', name: 'Wavecrest Terminal', shape: 'wave', fit: 'site', x: 960, z: 348, r: 60, h: 30, on: 'a PortMiami cruise terminal' },
-    { id: 'twin-spires', name: 'Brickell Twin Spires', shape: 'twin', fit: 'site', x: -1216, z: 1458, r: 45, h: 170, on: 'the Brickell towers by the Metromover' },
+    { id: 'twin-spires', name: 'Brickell City Centre', shape: 'twin', fit: 'site', x: -1216, z: 1458, r: 45, h: 170, on: 'the Brickell towers by the Metromover' },
     { id: 'bayfront-sail', name: 'Bayfront Sail', shape: 'sail', fit: 'open', x: -700, z: 650, l: 30, w: 18, h: 30, on: 'Bayfront Park, by the amphitheatre' },
     { id: 'harbor-wheel', name: 'Harbor Wheel', shape: 'wheel', fit: 'open', x: -660, z: 200, l: 16, w: 16, h: 62, on: 'the bayfront north of Bayfront Park' },
     { id: 'key-point-light', name: 'Key Point Light', shape: 'lighthouse', fit: 'open', x: -360, z: 1480, l: 9, w: 9, h: 34, on: 'the east shore of Brickell Key' },
@@ -297,20 +296,23 @@ export const MIAMI_SPOTS = {
 // find them (not game places). `src` is the name in the map data (a label,
 // building or park), `name` is what the map prints. Meters, same frame as
 // the data. Virginia Key lies south of the data box, so it is not listed.
-// Where the real name is a venue brand (decision D1) the map prints the
-// invented name of the landmark that stands there (MIAMI_SPOTS.landmarks)
-// or a plain description; `src` keeps the data name it was found by. The
-// city adds its other invented landmarks after these (city.mapLandmarks).
+// L1 (2026-11-30, owner decision, reverses the venue-brand renames of D1):
+// the map prints the real name of every place, including the ones that
+// carry a shaped landmark (`landmark` is its id); `src` is the data name
+// it was found by. A place the data names nowhere has `osm` (the public
+// OpenStreetMap object its point comes from, `way 484587327`) instead of
+// a `src` that matches. The city adds its other invented landmarks after
+// these (city.mapLandmarks).
 export const MIAMI_LANDMARKS = [
-  { name: 'Tidewater Arena', src: 'Kaseya Center', x: -749, z: -203.9, landmark: 'tidewater-arena' },
+  { name: 'Kaseya Center', src: 'Kaseya Center', x: -749, z: -203.9, landmark: 'tidewater-arena' },
   { name: 'Freedom Tower', src: 'Freedom Tower', x: -1060.9, z: -55.2 },
   { name: 'Bayfront Park', src: 'Bayfront Park', x: -733.5, z: 762.1 },
-  { name: 'Opal Opera House', src: 'Adrienne Arsht Center', x: -802.2, z: -1052.9, landmark: 'opal-opera' },
-  { name: 'Downtown Rail Hub', src: 'Miami Central', x: -1574.4, z: 261.1 },
+  { name: 'Adrienne Arsht Center', src: 'Adrienne Arsht Center', x: -802.2, z: -1052.9, landmark: 'opal-opera' },
+  { name: 'Miami Central', src: 'Miami Central', x: -1574.4, z: 261.1 },
   { name: 'Government Center', src: 'Government Center', x: -1612.6, z: 437.8 },
   { name: 'Museum Park', src: 'Museum Park', x: -797.7, z: -658.1 },
-  { name: 'Brickell Twin Spires', src: 'Brickell City Centre', x: -1215.7, z: 1458.1, landmark: 'twin-spires' },
-  { name: 'Design District', src: 'Miami Design District', x: -1131.4, z: -3629.8 },
+  { name: 'Brickell City Centre', src: 'Brickell City Centre', x: -1215.7, z: 1458.1, landmark: 'twin-spires' },
+  { name: 'Miami Design District', src: 'Miami Design District', x: -1131.4, z: -3629.8 },
   { name: 'Little Havana', src: 'Latin Quarter', x: -3977.3, z: 1266.4 },
   { name: 'Vizcaya', src: 'Vizcaya', x: -3178.6, z: 3367.9 },
   { name: 'Port of Miami', src: 'Cruise Terminal D', x: 960, z: 347.7 },
@@ -322,7 +324,24 @@ export const MIAMI_LANDMARKS = [
   { name: 'Torch of Friendship', src: 'Torch of Friendship', x: -636.5, z: 584.7 },
   { name: 'Brickell Key', src: 'Brickell Key', x: -502.1, z: 1406.7 },
   { name: 'Venetian Islands', src: 'Venetian Islands', x: 1692, z: -1339.1 },
-  { name: 'Flagler Street Theatre', src: 'Olympia Theater at Gusman Center', x: -1049, z: 655.6 },
-  { name: 'Riverfront Hall', src: 'James L. Knight Center Theater', x: -1145.8, z: 984.2, landmark: 'riverfront-hall' },
+  { name: 'Olympia Theater at Gusman Center', src: 'Olympia Theater at Gusman Center', x: -1049, z: 655.6 },
+  { name: 'James L. Knight Center', src: 'James L. Knight Center Theater', x: -1145.8, z: 984.2, landmark: 'riverfront-hall' },
   { name: 'Lummus Park', src: 'Lummus Park', x: -2312, z: 405.4 },
+  // L1 additions. Points are building centroids from the data, or the
+  // OSM point of a place the data does not name (`osm`), which lies on
+  // the unnamed footprint there. Fontainebleau and Eden Roc (Mid-Beach,
+  // lat 25.818 and 25.819) lie 340 and 490 m north of the data box
+  // (north edge lat 25.815), so they cannot be listed.
+  { name: 'Shaare Ezra Sephardic Congregation', src: 'Shaare Ezra Sephardic Congregation', x: 4493.8, z: -3731.8 },
+  { name: 'Miami Beach Convention Center', src: 'Miami Beach Convention Center', x: 4657, z: -1646 },
+  { name: 'Lincoln Road', src: 'Lincoln Road', x: 4350, z: -1184.4 },
+  { name: 'The Wolfsonian', src: 'The Wolfsonian - FIU', x: 4759.8, z: -102 },
+  { name: 'New World Center', src: 'New World Center', x: 4661.4, z: -1297.8 },
+  { name: 'Bass Museum of Art', src: 'Bass Museum of Art', x: 4995, z: -1953.6 },
+  { name: 'Pérez Art Museum Miami', src: '', osm: 'way 484587327', x: -634.7, z: -670.8 },
+  { name: 'Frost Museum of Science', src: '', osm: 'way 319426548', x: -786.2, z: -590.1 },
+  { name: 'Bayside Marketplace', src: '', osm: 'relation 17832055', x: -711.2, z: 196.1 },
+  { name: 'loanDepot park', src: '', osm: 'relation 8736190', x: -3960.5, z: 214.2 },
+  { name: 'Jackson Memorial Hospital', src: '', osm: 'way 503666507', x: -3231.8, z: -1338 },
+  { name: 'HistoryMiami Museum', src: 'HistoryMiami Museum', x: -1659, z: 599 },
 ];

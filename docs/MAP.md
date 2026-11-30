@@ -754,10 +754,13 @@ view). What is where:
   -2700..1900), `MIAMI_SPOTS.startView` (6.8; the spawn is shared with
   `MIAMI_SPOTS.spawn`), `MIAMI_SPOTS.beaches` (Watson Island north shore
   in the core, the Rickenbacker Causeway shore at the south edge),
-  `MIAMI_SPOTS.landmarks` (12 invented landmarks with their own shapes),
-  and the map labels of venue brands renamed (D1: Tidewater Arena, Opal
-  Opera House, Brickell Twin Spires, Riverfront Hall, Flagler Street
-  Theatre, Downtown Rail Hub, Design District; `src` keeps the data name).
+  `MIAMI_SPOTS.landmarks` (12 landmarks with their own shapes, shown under
+  the real names since L1: Kaseya Center, Adrienne Arsht Center, Brickell
+  City Centre, James L. Knight Center; D1 had printed invented names for
+  venue brands on 2026-11-22 and L1 reversed it on 2026-11-30 by owner
+  decision; ids and `src` are unchanged). `MIAMI_LANDMARKS` also lists the
+  L1 additions (Shaare Ezra, Convention Center, Lincoln Road, Wolfsonian,
+  Perez and Frost museums, Bayside, loanDepot park, Jackson Memorial).
   Watson Island's district is now midtown (its park polygons stay parks).
 - `src/world/lots.js` (new, pure): `LOT_TYPES`, `FEATURE_KINDS`,
   `TREE_VARIANTS` (the `v` of a tree or shrub: royalpalm, coconut, oak,
