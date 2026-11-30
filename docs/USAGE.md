@@ -72,3 +72,5 @@ Cap raised to 16M (about 9.6M used). Pacing rules: one helper at a time, never t
 - 0.14.0 published. Round: D1 0.34M, WP1 0.64M, WP2 0.51M, WP3 0.25M, WP4 0.27M, I1 0.43M, P1 0.37M, reviews 0.19M, C1 0.09M. Total about 39.8M of 60M (cap raised by the owner).
 - 0.14.1 round so far: R1 0.47M, R2 0.62M, G1 0.35M, G2 0.22M, H1 0.16M, H2 0.12M, I2 0.21M, L1 0.49M, Q1 0.47M, Q2 0.42M, Q3 0.15M. Total about 48.7M of 60M.
 - 0.14.1 published. Round total about 50.9M of 60M.
+
+- 0.14.2, 0.14.3 and 0.14.4 published and verified live. Round total about 57.9M of 60M. Owner: cap stays at 60M, no large runs until the work proves itself. Stopped for owner verdict after 0.14.4.
