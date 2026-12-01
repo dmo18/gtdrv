@@ -11,6 +11,13 @@ the final review and fix stage; nothing is in progress that blocks play.
 
 Owner decision: 0.15.1 is held until police and siren pass in the running game.
 
+Siren, browser, `npm run seen -- c2 --only=siren --maxs=300`: PASS. 23 moving cars,
+91.3 percent cleared the way (target 90), 87 percent pulled right and stopped, red
+light runs 0. Still wrong: the siren car needs 198 to 266 s for Washington Avenue
+(1.6 km) because cars take time to move over; at the planned 35 mph it would be about
+100 s. The default time cap of 170 s in the script is too short for that, so the
+script's end-of-route check fails without --maxs=300.
+
 Still wrong (first), browser run `npm run seen -- c3`, 8 chases:
 - Heat 1 share within 60 m: 0.45 and 0.29 (target 0.6). The one cruiser sits in
   the queue behind the scripted player at a red light on one-lane streets, and
