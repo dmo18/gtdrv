@@ -1504,7 +1504,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.seenZ = p.z;
     }
     const v = o.car;
-    const fast = p.vehicle && Math.abs(p.vehicle.speed) > 8 && d > 30;
+    // The player driving off: back to the car at once (no catching a car on
+    // foot; they came back once it was 30 m off at 8 m/s and the cars stood
+    // 20 s behind a player long gone, C3 round 3).
+    const fast = p.vehicle && Math.abs(p.vehicle.speed) > 4 && d > 15;
     // Heat 1 with the player on foot: they walk up to make the arrest
     // (the on-foot rule, C3), no shots.
     const arrest = heat.level === 1 && !p.vehicle;
@@ -1518,7 +1521,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       }
       o.tx = v.x;
       o.tz = v.z;
-      o.moveV = 4.2;
+      o.moveV = 5.5;
       return;
     }
     const want = arrest ? 2 : heat.level >= 3 ? 14 : 9;
