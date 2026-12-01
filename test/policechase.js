@@ -197,7 +197,18 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
       if (trace && k % 10 === 0 && v.cop) {
         if (!trace.has(v)) trace.set(v, []);
         const T = trace.get(v);
-        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} P(${car.x.toFixed(0)},${car.z.toFixed(0)} ${car.speed.toFixed(0)}) ${dbg(city, v)}`);
+        let nb = '';
+        if (Math.abs(v.speed) < 1.5) {
+          const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
+          for (let j = 0; j < vs.length; j++) {
+            const o = vs[j];
+            if (o === v || o.removed || Math.hypot(o.x - v.x, o.z - v.z) > 14) continue;
+            const lx = (o.x - v.x) * ch + (o.z - v.z) * sh, ly = -(o.x - v.x) * sh + (o.z - v.z) * ch;
+            nb += ` [${o === car ? 'PLAYER' : o.police ? 'cop' : o.parked ? 'parked' : o.traffic ? 'traf' : o.kind} ${lx.toFixed(1)},${ly.toFixed(1)} sp${o.speed.toFixed(1)}${o.ai && o.ai.yielding ? ' Y' : ''}]`;
+          }
+          nb += ` c(${v.controls.throttle.toFixed(1)},${v.controls.brake.toFixed(1)},${v.controls.steer.toFixed(1)}) gap${v.cop.obsGap !== undefined && Number.isFinite(v.cop.obsGap) ? v.cop.obsGap.toFixed(1) : '-'} vt${(v.cop.targetSpeed || 0).toFixed(1)}`;
+        }
+        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} P(${car.x.toFixed(0)},${car.z.toFixed(0)} ${car.speed.toFixed(0)}) ${dbg(city, v)}${nb}`);
         if (T.length > (trace.keep || 14)) T.shift();
       }
       if (k % 6 === 0) {

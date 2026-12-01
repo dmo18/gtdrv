@@ -710,6 +710,36 @@ function passRoom(cop, v, E) {
 }
 const PASS_OFF = [-1, 1];
 
+// Room ahead (m) along the car's road in the corridor `off` m right of its
+// lane line (negative: the other side of the street), to the nearest car
+// in it. The cruiser picks the side with more room: one that had pulled
+// out stopped behind a car pulled over for it on the far side, tried the
+// same side again and stood there until it was replaced (C3 round 3).
+function laneGap(cop, v, vehicles, target, off) {
+  const city = cop.city, E = city.edges[cop.e];
+  const F = city.nodes[cop.f], T = city.nodes[cop.t];
+  const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
+  const d = clamp((v.x - F.x) * ux + (v.z - F.z) * uz, 0, E.length);
+  drawnLanePoint(city, E, cop.f, d, Math.min(cop.lane, lanesFrom(E, cop.f) - 1), LP);
+  const bx = LP.x, bz = LP.z, gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+  let gap = Infinity;
+  for (let i = 0; i < vehicles.length; i++) {
+    const o = vehicles[i];
+    if (o === v || o === target || o.removed || (o.y || 0) > 2.5 || o.kind === 'plane' || o.kind === 'heli') continue;
+    const rx = o.x - bx, rz = o.z - bz;
+    const lx = rx * gx + rz * gz;
+    if (lx <= 0 || lx > 45) continue;
+    const ly = -rx * gz + rz * gx;
+    const ow = o.spec ? o.spec.width : 2, ol = o.spec ? o.spec.length : 4;
+    if (Math.abs(ly - off) > ow / 2 + v.spec.width / 2 + 0.3) continue;
+    // One coming the other way closes the room it leaves.
+    const closing = -((o.vx || 0) * gx + (o.vz || 0) * gz);
+    const g = lx - v.spec.length / 2 - ol / 2 - Math.max(0, closing) * 2;
+    if (g < gap) gap = g;
+  }
+  return gap;
+}
+
 function slotFree(city, col, tx, tz, dx, dz, off) {
   if (col.raycast(tx, tz, dx, dz, off + 1.5) < off + 1.2) return false;
   const sf = city.surfaceAt;
@@ -853,8 +883,15 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       // The other side of the street only where there is one: two-way,
       // no median between (a one-way or a divided road has curb there).
       // One lane over (4 m put it on the far parking lane of a 9.6 m street).
-      else if (otherSideFree(E) && passRoom(cop, v, E)) cop.passTarget = -(E.laneW || 3.3);
-      cop.creep = cop.waitBehind > 1.5 && (lanesFrom(E, cop.f) > 1 || cop.passTarget < 0);
+      else if (otherSideFree(E) && passRoom(cop, v, E)) {
+        const out = -(E.laneW || 3.3);
+        if (ctx.vehicles) {
+          const g0 = laneGap(cop, v, ctx.vehicles, target, 0), g1 = laneGap(cop, v, ctx.vehicles, target, out);
+          // Out only for clearly more room; already out, back when its own lane has more.
+          cop.passTarget = (cop.pass < -1 ? g1 >= g0 : g1 > g0 + 6) ? out : 0;
+        } else cop.passTarget = out;
+      }
+      cop.creep = cop.waitBehind > 1.5 && (lanesFrom(E, cop.f) > 1 || cop.passTarget < 0 || cop.pass < -1);
       // Too close to steer out: back off a car length first.
       if (cop.creep && cop.obsGap < 1) {
         cop.reverse = 0.8;
