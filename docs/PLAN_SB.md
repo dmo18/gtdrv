@@ -91,3 +91,7 @@ A2 moves first if phones other than the S24 Ultra must work from day one.
 One item at a time. A number and a picture from the running game before
 and after. "Still wrong" listed first in every release note. Nothing
 ships unverified. The owner checks each release on the phone.
+
+## Owner answers (2026-12-01)
+
+Decisions 1 to 5: yes to all. Scope asked for costing: all of A, B, C and D; B1 widened to basic, luxury and sport cars that are almost recognizable (shapes that suggest a class of real car, no badges or names); D3 is points, not a wallet (the existing score buys things); E1 and R left out of the owner's total. Design by Fable; helpers of different models in parallel where files do not overlap. Not yet told to start.
