@@ -44,10 +44,12 @@ test('South Beach: first contact under 25 s at every heat level', () => {
   for (const r of sb()) assert.ok(r.first < 25, `L${r.level} seed ${r.seed}: first within 60 m after ${r.first} s`);
 });
 
-test('South Beach: a cruiser within 60 m at least 0.6 of the time from heat 2 (heat 1 at least 0.35: still short)', () => {
+// Heat 1 too since C3 round 4 (the one unit waits at the junction the
+// player drives to instead of meeting it head on): 0.80 and 0.95 here.
+test('South Beach: a cruiser within 60 m at least 0.6 of the time at every heat level', () => {
   for (const r of sb()) {
     assert.equal(r.badSpawn, 0, `L${r.level} seed ${r.seed}: a chase car spawned off the roadway`);
-    assert.ok(r.share >= (r.level >= 2 ? 0.6 : 0.35), `L${r.level} seed ${r.seed}: within 60 m ${r.share}`);
+    assert.ok(r.share >= 0.6, `L${r.level} seed ${r.seed}: within 60 m ${r.share}`);
   }
 });
 
@@ -55,7 +57,8 @@ test('South Beach: chase cars keep to the roadway away from the player and keep 
   const left = sb().reduce((n, r) => n + r.left, 0);
   assert.ok(left <= 9, `${left} cars drove off the roadway farther than the ram zone`);
   // Still: 4 m of way made in this long, 20 m or more from the player
-  // (C3 target 8 s, not yet met at heat 3 and 4).
+  // (C3 target 8 s, not yet met at heat 4: 11.9 and 10 s in C3 round 4, a
+  // unit held behind others at the scene; heat 3 now 5 s. Not tightened.)
   for (const r of sb()) assert.ok(r.stillMax <= (r.level >= 3 ? 22 : 8), `L${r.level} seed ${r.seed}: a chase car made no way for ${r.stillMax} s`);
 });
 

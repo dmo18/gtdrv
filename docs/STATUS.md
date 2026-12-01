@@ -7,6 +7,61 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## C3 Police, round 4 (2026-12-01; not released)
+
+Still wrong (first), browser `npm run seen -- c3`, 8 chases:
+- Off the roadway away from the player: curb 11, sidewalk 3 (target 0); near
+  the player: sidewalk 4, curb 3. Left: the Lincoln Road and Meridian Avenue
+  corner (4343,-1181) at 5 to 8 m/s, Española Way (3.9 m) at 5 m/s, 14th and
+  13th Street, and roadblock cars the replayed player shoves onto the sidewalk.
+- Overlapping another car: 14 (target 0).
+- Still over 8 s: 10 cars, worst 15 s (target 0): units held in queues at red
+  lights and behind other units at the scene. The heat 3 and 4 gate stays 22 s.
+- Officer on foot reaches the player in the park: heat 2 took 50.1 s (target
+  40, round 3 22.1). In four browser runs it was 999, 19.1, 50.1 and 16.8 s;
+  in node with traffic 15 s for 6 seeds. Cause not found.
+- Node, 24 chases with traffic (`node scripts/police-sum.mjs`): heat 1 worst
+  0.54, heat 3 worst 0.51 (the browser meets 0.6 everywhere).
+
+Numbers, browser, before then after: share worst 0.25 then 0.64 (heat 1 0.25
+and 0.64 then 0.78 and 0.78; target 0.6 met), mean 0.69 then 0.80. First
+contact worst 7.8 then 8.3 s (met). Away: sidewalk 6 / off 2 / curb 16 then
+3 / 0 / 11; near: 11 then 7. Overlap 30 then 14. Still worst 10 then 15 s.
+Node, 24 chases: off the roadway (classes as seen c3) away 54 then 16, near
+37 then 10; overlap 68 then 38; heat 1 share mean 0.59 then 0.68.
+
+Causes found by tracing single chases (DBG=1 in test/policechase.js adds
+steering, aim and plan to each trace line), each fixed in src/systems/police.js:
+1. Box-in mode swung round to a target behind or beside it, a circle wider than
+   the street (34 of 85 node events). Now only with the target in front, and
+   back to the lanes when the aim swings out to the side.
+2. Dead ends (the cut-off streets west of Meridian Avenue, Collins Avenue's
+   end): the car arrived at 12 m/s and U-turned in one sweep over the sidewalk.
+   It now slows to a walk and makes a three-point turn; a unit queued behind
+   another there turns round where it is. Backing up stops short of the curb
+   behind and runs at 3.5 m/s at most (it reached 10 m/s).
+3. The first 10 m after a turn: where a junction has no box (the road geometry
+   trims nothing, as at the links between the halves of 5th Street or at Lincoln
+   Road) the corner curve collapsed to a point and the car turned past it. The
+   curve ends are now set back for a 6 m radius and the corner speed comes from
+   the curve (5 m/s2 across). The curb feeler looked straight ahead and, in a
+   turn, steered the car away from the inside corner onto the far curb; it now
+   looks along the curve. The planned slowdown starts 0.3 s earlier, and for the
+   turn after a short link (Washington Avenue at 12th Street) by that turn's
+   own mouth. Heat pace raised corner speeds too (16 percent at heat 4); it now
+   raises top speed only.
+4. Heat 1 share: the one unit met the player head on and, with no U-turn, went
+   round the block. It now waits short of the junction the player drives to and
+   follows it out; at an end of the player's road it follows straight on.
+5. Overlaps: a car standing askew (an officer's car pulled in at an angle) was
+   seen by its plain width; it is now seen as it stands. Cars ahead and
+   cruisers closing sideways are braked for earlier; a new unit arrives no
+   faster than it can stop behind the car ahead; a roadblock is not placed in
+   front of a car coming at it.
+6. A roadblock left behind joins the chase or leaves; officers go back to the
+   car when the player sits in a car 45 m off.
+Gate: South Beach share 0.6 at every heat level (node, no traffic: 0.78 or more).
+
 ## C3 Police, round 3 (2026-12-01, lead's own diagnosis; not released)
 
 Owner decision: 0.15.1 is held until police and siren pass in the running game.

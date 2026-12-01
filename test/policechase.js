@@ -83,13 +83,16 @@ function rectDepth(A, B) {
   return d;
 }
 
+// DBG=1 in the environment adds the steering, aim, target speed, mode and
+// next turns to each trace line.
+const DBG = typeof process !== 'undefined' && !!process.env.DBG;
 function dbg(city, v) {
   const c = v.cop, E = city.edges[c.e];
   if (!E) return '';
   const F = city.nodes[c.f], T = city.nodes[c.t];
   const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
   const d = (v.x - F.x) * ux + (v.z - F.z) * uz, lat = (v.x - F.x) * -uz + (v.z - F.z) * ux;
-  return `e${c.e} L${E.length.toFixed(0)} d${d.toFixed(0)} lat${lat.toFixed(1)} n1=${c.n1} lane${c.lane} pass${c.pass.toFixed(1)} sp${v.speed.toFixed(0)} rev${c.reverse.toFixed(1)} lpd${E.lanes || ''} med${E.median || 0} w${E.width || ''}`;
+  return `e${c.e} L${E.length.toFixed(0)} d${d.toFixed(0)} lat${lat.toFixed(1)} n1=${c.n1} lane${c.lane} pass${c.pass.toFixed(1)} sp${v.speed.toFixed(0)} rev${c.reverse.toFixed(1)} lpd${E.lanes || ''} med${E.median || 0} w${E.width || ''}${DBG ? ` st${(v.controls ? v.controls.steer : 0).toFixed(2)} rm${(c.room || 0).toFixed(2)} aim(${(c.ax - v.x).toFixed(1)},${(c.az - v.z).toFixed(1)}) vt${(c.targetSpeed || 0).toFixed(1)} dir${c.state} n2=${c.n2}` : ''}`;
 }
 
 export const RAM_ZONE = DIRECT_OUT; // m from the player: the final ram or box-in may leave the lane
@@ -134,6 +137,26 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
   let first = -1, near = 0, held = 0;
   const born = new Map(), onRoad = new Map(), left = new Set(), still = new Map(), stuck = new Set(), off = new Set(), overlap = new Set(), seen = new Set();
   const offAt = [], overlapAt = [];
+  // The drawn-ground classes of scripts/seen/c3.mjs: 'sidewalk' | 'median' |
+  // 'off' | 'curb' (a corner 0.3 m in off the roadway); `bad` away from the
+  // player (over 28 m), `badNear` up close, a car counted once per class.
+  // A car the player's car touched in the last 2 s does not count (shoved).
+  const bad = { sidewalk: new Set(), median: new Set(), off: new Set(), curb: new Set() };
+  const badNear = { sidewalk: new Set(), median: new Set(), off: new Set(), curb: new Set() };
+  const badAt = [];
+  const ground = (v) => {
+    const s = surf(v.x, v.z);
+    if (s === 2) return 'sidewalk';
+    if (s === 3) return 'median';
+    if (s !== 1) return 'off';
+    const ch = Math.cos(v.heading), sh = Math.sin(v.heading), hl = v.spec.length / 2 - 0.3, hw = v.spec.width / 2 - 0.3;
+    for (let c = 0; c < 4; c++) {
+      const al = c & 1 ? hl : -hl, la = c & 2 ? hw : -hw;
+      if (surf(v.x + ch * al - sh * la, v.z + sh * al + ch * la) !== 1) return 'curb';
+    }
+    return '';
+  };
+  const touch = new Map();
   let driven = 0, badSpawn = 0, playerOff = 0, playerSamples = 0, stillMax = 0;
   // Still: a chase car that has not moved 4 m from where it was, 20 m or
   // more from the player (backing and filling on one spot counts).
@@ -212,6 +235,19 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
         T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} P(${car.x.toFixed(0)},${car.z.toFixed(0)} ${car.speed.toFixed(0)}) ${dbg(city, v)}${nb}`);
         if (T.length > (trace.keep || 14)) T.shift();
       }
+      if (d < 7 && rectDepth(v, car) > -0.3) touch.set(v, k);
+      if (k % 6 === 0) {
+        const gr = ground(v);
+        const pushed = touch.has(v) && k - touch.get(v) < 120;
+        if (gr && !pushed) {
+          const set = d > 28 ? bad[gr] : badNear[gr];
+          if (!set.has(v)) {
+            set.add(v);
+            badAt.push([gr, +v.x.toFixed(1), +v.z.toFixed(1), +d.toFixed(0), v.role, +(k * DT).toFixed(1), v.cop ? dbg(city, v) : '']);
+            if (trace && trace.get(v)) trace.bad = (trace.bad || []).concat([trace.get(v).slice()]);
+          }
+        }
+      }
       if (k % 6 === 0) {
         // Off the roadway: `left` counts a car that drove off it while
         // farther than RAM_ZONE from the player (its own steering); `off`
@@ -234,6 +270,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
           if (Math.abs(o.x - v.x) > 7 || Math.abs(o.z - v.z) > 7) continue;
           if (rectDepth(v, o) > 0.3 && !overlap.has(v)) {
             overlap.add(v);
+            if (trace && trace.get(v)) trace.ov = (trace.ov || []).concat([trace.get(v).slice()]);
             overlapAt.push([+v.x.toFixed(1), +v.z.toFixed(1), v.role, o.police ? 'police' : 'other', +d.toFixed(0), +((k - born.get(v)) * DT).toFixed(1), +v.speed.toFixed(1), +o.speed.toFixed(1), o.role || '']);
           }
         }
@@ -253,6 +290,8 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     units: seen.size, badSpawn, stillMax: +stillMax.toFixed(1), playerOff: +(playerOff / Math.max(1, playerSamples)).toFixed(3), stuck: stuck.size, left: left.size, off: off.size, overlap: overlap.size,
     km: +(driven / 1000).toFixed(2), roadblocks: sys.stats.roadblocks,
     offAt, overlapAt,
+    sidewalk: bad.sidewalk.size, median: bad.median.size, offRoad: bad.off.size, curb: bad.curb.size,
+    near: badNear.sidewalk.size + badNear.median.size + badNear.off.size + badNear.curb.size, badAt,
   };
 }
 
@@ -261,7 +300,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
 // within `reach` m of the player (or the player is pulled over), Infinity
 // if not within `seconds`. Also the parked car's ground and the cars that
 // stood still while chasing.
-export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, seconds = 60, reach = 10, make = createPolice, trace = null } = {}) {
+export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, seconds = 60, reach = 10, make = createPolice, trace = null, traffic = false } = {}) {
   const W = world(region);
   const surf = W.ground.surfaceAt;
   const game = chaseGame(W, seed);
@@ -273,6 +312,16 @@ export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, sec
   p.heading = Math.PI;
   const sys = make(game, {});
   game.police = sys;
+  const extra = [];
+  if (traffic) {
+    // Parked cars and traffic, as in the running game (scripts/seen/c3.mjs).
+    game.quality = 1;
+    game.clock = 13;
+    game.kinds = { car: {}, boat: {}, plane: {}, heli: {}, tank: {} };
+    const parked = createParkedCars(game);
+    game.systems = [parked];
+    extra.push(parked, createTraffic(game));
+  }
   let busted = false;
   game.events.on('busted', () => { busted = true; });
   const vs = game.vehicles;
@@ -292,6 +341,7 @@ export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, sec
     p.x = p.walker.x = x;
     p.z = p.walker.z = z;
     sys.fixedUpdate(DT);
+    for (let i = 0; i < extra.length; i++) extra[i].fixedUpdate(DT);
     game.combat.fixedUpdate(DT);
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];

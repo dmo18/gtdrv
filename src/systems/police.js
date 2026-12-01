@@ -234,6 +234,9 @@ const ROAD = 1, DIRECT = 2;
 const V_AVENUE = 36, V_STREET = 30;
 const DECEL = 7;
 const TURN_V = 8, UTURN_V = 5;
+const KTURN_V = 2.5; // m/s turning round on the spot (a three-point turn)
+const REV_V = 3.5; // m/s backing up at most
+const MEET_NEAR = 70, MEET_MAX = 6.5; // m from the junction (both cars) to wait for the target there; s at most
 const NARROW = 5; // m: a street this narrow has room for one car and no more
 // A car drives at the target itself (off its lane if it must) only this
 // close: the final ram or box-in. Farther out it keeps to the drawn lanes
@@ -287,6 +290,7 @@ export function createCop(city, rng) {
     obsGap: Infinity, obsSpeed: 0,
     stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1, room: 0,
     targetSpeed: 0,
+    turning: false, kturn: false, directHold: 0, meet: false, meetT: 0, meetLeft: 0,
     // Fields traffic drivers read from other cars' `ai`.
     mode: 2, stuck: false, dead: false, obsVeh: null, waitTime: 0, t1: 0, f1: -1,
   };
@@ -327,6 +331,7 @@ function pickToward(city, edgeId, nodeId, tx, tz) {
 const ROUTES = new WeakMap();
 let routeCost = Infinity; // length of the way routeFirst last found (m)
 let routeTe = -1; // the target's road it took
+let routeHead = -1, routeRem = 0; // the junction a moving target drives to, m to it
 const TV = { x: 0, z: 0 }; // the target's velocity (chaseStep sets it)
 const ROUTE_MAX = 1500;
 function routeData(city) {
@@ -372,8 +377,11 @@ function heapPop(r) {
   r.hk[i] = key;
   return top;
 }
-function routeFirst(city, S, X, tx, tz) {
-  // The target's road: the nearest edge to it.
+// The target's road (the nearest edge to it, routeTe), how far along it
+// it is (routeAlong) and, moving (TV), the junction it drives to
+// (routeHead, routeRem m off; -1 when slow). Returns routeTe.
+let routeAlong = 0;
+function targetRoad(city, tx, tz) {
   const ids = edgesAround(city, tx, tz, 40);
   let te = -1, bd = 40;
   const n0 = ids ? ids.length : 0;
@@ -385,26 +393,42 @@ function routeFirst(city, S, X, tx, tz) {
     }
   }
   routeTe = te;
-  if (te < 0) return -1;
+  routeHead = -1;
+  routeRem = 0;
+  if (te < 0) return te;
   const T = city.edges[te], A = city.nodes[T.a], B = city.nodes[T.b];
-  const along = clamp(((tx - A.x) * (B.x - A.x) + (tz - A.z) * (B.z - A.z)) / T.length, 0, T.length);
+  routeAlong = clamp(((tx - A.x) * (B.x - A.x) + (tz - A.z) * (B.z - A.z)) / T.length, 0, T.length);
+  if (TV.x * TV.x + TV.z * TV.z > 9) {
+    const fwd = TV.x * (B.x - A.x) + TV.z * (B.z - A.z) > 0;
+    routeHead = fwd ? T.b : T.a;
+    routeRem = fwd ? T.length - routeAlong : routeAlong;
+  }
+  return te;
+}
+function routeFirst(city, S, X, tx, tz) {
+  const te = targetRoad(city, tx, tz);
+  if (te < 0) return -1;
+  const T = city.edges[te];
+  const along = routeAlong;
   // A moving target: the junction it is driving to is a way to it too,
   // from any side (its road may be a one-way the car can only enter far
   // behind it: cars went round the block to arrive at its tail, C3).
-  let head = -1, rem = 0;
-  if (TV.x * TV.x + TV.z * TV.z > 9) {
-    const fwd = TV.x * (B.x - A.x) + TV.z * (B.z - A.z) > 0;
-    head = fwd ? T.b : T.a;
-    rem = fwd ? T.length - along : along;
-  }
+  const head = routeHead, rem = routeRem;
   const r = routeData(city);
   r.size = 0;
   r.nt = 0;
   r.dist[S] = 0;
+  let best = Infinity, bestFirst = -1, popped = 0;
+  // At an end of the target's road with the target driving away from it:
+  // straight on after it (the search only counts ways that start with
+  // another road, and found a way round the block to its far end).
+  if ((S === T.a || S === T.b) && te !== X && canDrive(T, S) && head !== S) {
+    best = S === T.a ? along : T.length - along;
+    bestFirst = te;
+  }
   r.first[S] = -1;
   r.touched[r.nt++] = S;
   heapPush(r, S, 0);
-  let best = Infinity, bestFirst = -1, popped = 0;
   const lonely = city.nodes[S].edges.length <= 1;
   while (r.size > 0 && popped < ROUTE_MAX) {
     const k = r.hk[0], u = heapPop(r);
@@ -515,7 +539,7 @@ function attach(cop, v, tx, tz) {
 }
 
 function cornerSpeed(city, ea, fa, eb, fb, vNext) {
-  if (ea === eb) return UTURN_V;
+  if (ea === eb) return KTURN_V; // turning round: a three-point turn
   const A = city.edges[ea], B = city.edges[eb];
   const a0 = city.nodes[fa], a1 = city.nodes[otherEnd(A, fa)];
   const b0 = city.nodes[fb], b1 = city.nodes[otherEnd(B, fb)];
@@ -544,7 +568,7 @@ function roadAim(cop, v, dt, tx, tz) {
   // Onto the next edge once nearer to it than to this one.
   if (d > E.length - 30) {
     const N = city.edges[cop.n1];
-    const advanceNow = cop.n1 === cop.e ? d > E.length - 8 : segDist(city, N, v.x, v.z) < segDist(city, E, v.x, v.z);
+    const advanceNow = cop.n1 === cop.e ? (d > E.length - 8 || (d > E.length - 30 && cop.obsGap < 3)) && v.speed < KTURN_V + 1 : segDist(city, N, v.x, v.z) < segDist(city, E, v.x, v.z);
     if (advanceNow) {
       const far = otherEnd(N, cop.t);
       cop.e = cop.n1;
@@ -573,6 +597,59 @@ function roadAim(cop, v, dt, tx, tz) {
   return roadAim2(cop, v);
 }
 
+// The way round a corner from edge E (from f to t) onto N: from the end of
+// this lane (a) to the start of the next (b), a quadratic curve with its
+// corner where the two lane lines cross (c). Where a junction has no box
+// (the road geometry trims nothing, as at the links between the two halves
+// of a divided street) a and b sit on the corner and the curve is a point:
+// the car turned past it and ran 3 to 5 m wide onto the curb (C3 round 4,
+// most of the misses in the first 10 m after a turn). Each end is set back
+// from the corner far enough for a curve of TURN_R m.
+const CRN = { ax: 0, az: 0, bx: 0, bz: 0, cx: 0, cz: 0, endE: 0, startN: 0, v: 0 };
+const TURN_R = 6;
+function cornerPath(city, E, f, t, N, lane, lane1, ux, uz) {
+  let endE = E.length - mouthAt(city, E, t);
+  let startN = Math.min(mouthAt(city, N, t), N.length * 0.5);
+  let ax = 0, az = 0, bx = 0, bz = 0, cx = 0, cz = 0;
+  for (let k = 0; k < 2; k++) {
+    drawnLanePoint(city, E, f, Math.max(0, endE), lane, LP);
+    ax = LP.x;
+    az = LP.z;
+    drawnLanePoint(city, N, t, startN, lane1, LP);
+    bx = LP.x;
+    bz = LP.z;
+    const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+    // Corner: a + s u = b - r g.
+    const den = ux * gz - uz * gx;
+    cx = (ax + bx) / 2;
+    cz = (az + bz) / 2;
+    if (Math.abs(den) <= 0.2) break;
+    const sA = ((bx - ax) * gz - (bz - az) * gx) / den;
+    if (!(sA > -10 && sA < 40)) break;
+    cx = ax + ux * sA;
+    cz = az + uz * sA;
+    if (k) break;
+    const sB = (bx - cx) * gx + (bz - cz) * gz;
+    const cos = clamp(ux * gx + uz * gz, -0.95, 1);
+    const want = Math.min(8, TURN_R * Math.sqrt((1 - cos) / (1 + cos)));
+    const shortA = want - sA, shortB = want - sB;
+    if (shortA < 0.3 && shortB < 0.3) break;
+    if (shortA >= 0.3) endE = Math.max(0, endE - shortA);
+    if (shortB >= 0.3) startN = Math.min(N.length * 0.6, startN + shortB);
+  }
+  CRN.ax = ax; CRN.az = az; CRN.bx = bx; CRN.bz = bz; CRN.cx = cx; CRN.cz = cz;
+  CRN.endE = endE;
+  CRN.startN = startN;
+  // The speed the curve allows (A_TURN across): its radius is about the
+  // shorter of its two arms over tan(half the turn). At TURN_V a 6 m curve
+  // asks 10 m/s2, more than the tires give: the car ran wide (C3 round 4).
+  const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+  const cos = clamp(ux * gx + uz * gz, -0.95, 0.99);
+  const arm = Math.min(Math.hypot(cx - ax, cz - az), Math.hypot(bx - cx, bz - cz));
+  CRN.v = clamp(Math.sqrt(A_TURN * arm / Math.sqrt((1 - cos) / (1 + cos))), 4, TURN_V);
+}
+const A_TURN = 5; // m/s2 across round a corner
+
 function roadAim2(cop, v) {
   const city = cop.city;
   const E = city.edges[cop.e];
@@ -589,7 +666,9 @@ function roadAim2(cop, v) {
   // lines cross, as traffic's junction path) to the next lane's start, so
   // the car never cuts the corner over the sidewalk.
   const turn = cop.n1 !== cop.e && cornerSpeed(city, cop.e, cop.f, cop.n1, cop.t, -1) !== -1;
-  const endE = turn ? E.length - mouthAt(city, E, cop.t) : E.length;
+  const lane1 = Math.min(cop.lane, lanesFrom(N, cop.t) - 1);
+  if (turn) cornerPath(city, E, cop.f, cop.t, N, lane, lane1, ux, uz);
+  const endE = turn ? CRN.endE : E.length;
   // Round a corner on a short look-ahead (pure pursuit cuts inside a curve
   // by about its look-ahead).
   const ahead = turn && d + L > endE ? Math.max(endE, d + clamp(3 + 0.3 * sp, 4, 7)) : d + L;
@@ -598,28 +677,12 @@ function roadAim2(cop, v) {
     AIM.x = LP.x - uz * cop.pass;
     AIM.z = LP.z + ux * cop.pass;
   } else if (!turn) {
-    const lane1 = Math.min(cop.lane, lanesFrom(N, cop.t) - 1);
     drawnLanePoint(city, N, cop.t, Math.min(ahead - E.length, N.length), lane1, LP);
     const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
     AIM.x = LP.x - gz * cop.pass;
     AIM.z = LP.z + gx * cop.pass;
   } else {
-    const lane1 = Math.min(cop.lane, lanesFrom(N, cop.t) - 1);
-    drawnLanePoint(city, E, cop.f, Math.max(0, endE), lane, LP);
-    const ax = LP.x, az = LP.z;
-    const startN = Math.min(mouthAt(city, N, cop.t), N.length * 0.5);
-    drawnLanePoint(city, N, cop.t, startN, lane1, LP);
-    const bx = LP.x, bz = LP.z, gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
-    // Corner: a + s u = b - r g.
-    const den = ux * gz - uz * gx;
-    let cx = (ax + bx) / 2, cz = (az + bz) / 2;
-    if (Math.abs(den) > 0.2) {
-      const sA = ((bx - ax) * gz - (bz - az) * gx) / den;
-      if (sA > 0 && sA < 40) {
-        cx = ax + ux * sA;
-        cz = az + uz * sA;
-      }
-    }
+    const { ax, az, bx, bz, cx, cz } = CRN;
     const len = (Math.hypot(cx - ax, cz - az) + Math.hypot(bx - cx, bz - cz) + Math.hypot(bx - ax, bz - az)) / 2;
     const s = ahead - endE;
     if (s < len) {
@@ -627,19 +690,31 @@ function roadAim2(cop, v) {
       AIM.x = q1 * q1 * ax + 2 * q1 * q * cx + q * q * bx;
       AIM.z = q1 * q1 * az + 2 * q1 * q * cz + q * q * bz;
     } else {
-      drawnLanePoint(city, N, cop.t, Math.min(startN + s - len, N.length), lane1, LP);
+      drawnLanePoint(city, N, cop.t, Math.min(CRN.startN + s - len, N.length), lane1, LP);
       AIM.x = LP.x;
       AIM.z = LP.z;
     }
   }
   const distT = E.length - d;
-  let vt = vmaxOf(E);
-  const c1 = cornerSpeed(city, cop.e, cop.f, cop.n1, cop.t, vmaxOf(N));
-  // Down to the corner speed by the junction mouth, where the turn starts.
-  vt = Math.min(vt, Math.sqrt(c1 * c1 + 2 * DECEL * Math.max(0, distT - mouthAt(city, E, cop.t) - 2)));
+  // Pace raises the top speed only: on the corner speeds too it brought
+  // heat 4 cars into turns 16 percent fast and wide (C3 round 4).
+  let vt = vmaxOf(E) * (cop.pace || 1);
+  let c1 = cornerSpeed(city, cop.e, cop.f, cop.n1, cop.t, vmaxOf(N));
+  if (turn) c1 = Math.min(c1, CRN.v);
+  // Down to the corner speed by the junction mouth, where the turn starts,
+  // with 0.3 s of room for the brakes to come on (the car runs 2 to 3 m/s
+  // behind the planned slowdown: cars came into the turn onto 5th Street
+  // from Collins Avenue at 12 m/s, planned 8, C3 round 4).
+  const lag = 0.3 * sp;
+  vt = Math.min(vt, Math.sqrt(c1 * c1 + 2 * DECEL * Math.max(0, distT - (turn ? E.length - endE : mouthAt(city, E, cop.t)) - 2 - lag)));
+  // Turning round: at a walk by where the turn starts, 8 m short of the end.
+  if (cop.n1 === cop.e) vt = Math.min(vt, Math.sqrt(KTURN_V * KTURN_V + 2 * DECEL * 0.6 * Math.max(0, distT - 10)));
   const N2 = city.edges[cop.n2];
   const c2 = cornerSpeed(city, cop.n1, cop.t, cop.n2, far1, vmaxOf(N2));
-  vt = Math.min(vt, Math.sqrt(c2 * c2 + 2 * DECEL * Math.max(0, distT + N.length - 4)));
+  // (By that turn's own mouth: after a short link, Washington Avenue at 12th
+  // Street's 10 m, the turn starts about where the link does, and cars came
+  // in at 14 m/s and ran wide onto the median, C3 round 4.)
+  vt = Math.min(vt, Math.sqrt(c2 * c2 + 2 * DECEL * Math.max(0, distT + N.length - mouthAt(city, N, far1) - 2 - lag)));
   AIM.vt = vt;
   return AIM;
 }
@@ -667,17 +742,21 @@ function scanAhead(cop, v, target, vehicles) {
     const rx = o.x - v.x, rz = o.z - v.z;
     if (rx * rx + rz * rz > (range + 8) * (range + 8)) continue;
     const ow = o.spec ? o.spec.width : 2, ol = o.spec ? o.spec.length : 4;
-    // Room to pass: a parked car at the curb is no car in the lane (0.5 m
-    // spare stopped cruisers behind the parking lane on South Beach's
-    // 9.6 m streets for good).
-    const side = ow / 2 + v.spec.width / 2 + (o.parked || o.asleep ? 0.1 : 0.3);
     for (let k = 0; k < (turn ? 2 : 1); k++) {
       const dx = k ? ax : ch, dz = k ? az : sh;
       const lx = rx * dx + rz * dz;
       if (lx <= 0 || lx > range + 6) continue;
+      // Its extent across and along this way, turned as it stands (a car
+      // stopped at an angle, an officer's car pulled in askew, reaches past
+      // its plain half width: cruisers ran into its corner, C3 round 4).
+      const oc = Math.abs(Math.cos(o.heading || 0) * dx + Math.sin(o.heading || 0) * dz), os = Math.sqrt(Math.max(0, 1 - oc * oc));
+      // Room to pass: a parked car at the curb is no car in the lane (0.5 m
+      // spare stopped cruisers behind the parking lane on South Beach's
+      // 9.6 m streets for good).
+      const side = os * ol / 2 + oc * ow / 2 + v.spec.width / 2 + (o.parked || o.asleep ? 0.1 : 0.3);
       const ly = -rx * dz + rz * dx;
       if (Math.abs(ly) > side) continue;
-      const g = lx - v.spec.length / 2 - ol / 2;
+      const g = lx - v.spec.length / 2 - (oc * ol / 2 + os * ow / 2);
       if (g < gap) {
         gap = g;
         gs = (o.vx || 0) * dx + (o.vz || 0) * dz;
@@ -743,6 +822,16 @@ function laneGap(cop, v, vehicles, target, off) {
   return gap;
 }
 
+// How far (m) the car is to the right of its lane line (left: negative).
+function laneOffset(cop, v) {
+  const city = cop.city, E = city.edges[cop.e];
+  const F = city.nodes[cop.f], T = city.nodes[cop.t];
+  const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
+  const d = clamp((v.x - F.x) * ux + (v.z - F.z) * uz, 0, E.length);
+  drawnLanePoint(city, E, cop.f, d, Math.min(cop.lane, lanesFrom(E, cop.f) - 1), LP);
+  return -(v.x - LP.x) * Math.sin(LP.heading) + (v.z - LP.z) * Math.cos(LP.heading);
+}
+
 function slotFree(city, col, tx, tz, dx, dz, off) {
   if (col.raycast(tx, tz, dx, dz, off + 1.5) < off + 1.2) return false;
   const sf = city.surfaceAt;
@@ -802,7 +891,16 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     const rel = (tx - v.x) * ch + (tz - v.z) * sh;
     along = (tvx0 * ch + tvz0 * sh) / tsp0 > (cop.state === DIRECT ? 0.6 : 0.8) && rel > -3;
   }
-  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN) && cop.roadLine && along && !(cop.parkE >= 0);
+  // And only with the target in front (within about 45 degrees to start):
+  // one beside or behind is reached by a turn on the spot, a circle wider
+  // than a 10 m street (C3 round 4: 34 of 85 cars off the roadway were in
+  // this mode, most swinging round to a target behind them).
+  const relT = (tx - v.x) * ch + (tz - v.z) * sh;
+  // (Beside a target going its way is fine: no turn to make.)
+  const inFront = cop.state === DIRECT || (tsp0 > 3 && along) ? relT > -3 : relT > 0.7 * dist;
+  if (cop.directHold > 0) cop.directHold -= dt;
+  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN) && cop.roadLine && along && inFront &&
+    !(cop.directHold > 0) && !(cop.parkE >= 0);
   // Heat 3: some cars ram a target craft instead of boxing it in.
   const ram = !!cop.ram && direct && !!target.spec;
   let ax, az, vt;
@@ -814,6 +912,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   const tl = target.spec ? target.spec.length : 0.8;
   if (direct) {
     cop.state = DIRECT;
+    cop.turning = false;
     cop.pass = 0;
     cop.passTime = 0;
     let hx, hz;
@@ -869,12 +968,42 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       const behind = (sx - v.x) * hx + (sz - v.z) * hz;
       vt = tsp + clamp(behind * 0.6, -6, dist < 12 ? 4 : 10);
     }
+    // The aim swung out to the side (the target turned off, or the car is
+    // past it): back to the lanes for a moment rather than a tight circle.
+    const alx = (ax - v.x) * ch + (az - v.z) * sh, ad = Math.hypot(ax - v.x, az - v.z);
+    if (!ram && ad > 3 && alx < 0.5 * ad) cop.directHold = 1.5;
   } else {
     if (cop.state !== ROAD || cop.e < 0) attach(cop, v, tx, tz);
     roadAim(cop, v, dt, tx, tz);
     ax = AIM.x;
     az = AIM.z;
     vt = AIM.vt;
+    // Facing more than 100 degrees off the way its lane runs (turning round
+    // at a dead end, just put back on the road the other way): at a walk, a
+    // three-point turn below. A U-turn in one sweep needs some 13 m of
+    // roadway (C3 round 4: cars went over the sidewalk at the ends of the
+    // cut-off streets west of Meridian Avenue). Not in a plain turn: a car
+    // onto the next road before it faces along it is about 90 degrees off.
+    {
+      const Ed = cop.city.edges[cop.e], F = cop.city.nodes[cop.f], T = cop.city.nodes[cop.t];
+      cop.turning = (ch * (T.x - F.x) + sh * (T.z - F.z)) / Ed.length < -0.2;
+    }
+    if (cop.turning) vt = Math.min(vt, KTURN_V);
+    // The target coming down another road into the junction ahead: wait
+    // short of it and pull out after the target. Driven on, the car met it
+    // head on and, with no U-turn, went round the block (C3 round 4: most
+    // of the time lost at heat 1, the one unit 100 to 300 m off).
+    if (cop.tick % 4 === 3) {
+      targetRoad(cop.city, tx, tz);
+      const Em = cop.city.edges[cop.e], Fm = cop.city.nodes[cop.f], Tm = cop.city.nodes[cop.t];
+      const left = Em.length - ((v.x - Fm.x) * (Tm.x - Fm.x) + (v.z - Fm.z) * (Tm.z - Fm.z)) / Em.length;
+      cop.meet = routeHead === cop.t && routeTe !== cop.e && routeTe >= 0 && routeRem < MEET_NEAR && left < MEET_NEAR;
+      cop.meetLeft = left;
+    }
+    if (cop.meet && cop.meetT < MEET_MAX) {
+      cop.meetT += dt;
+      vt = Math.min(vt, Math.sqrt(2 * 5 * Math.max(0, cop.meetLeft - mouthAt(cop.city, cop.city.edges[cop.e], cop.t) - 4)));
+    } else if (!cop.meet) cop.meetT = 0;
     // Overtake slower cars: change lane, or use the other side of a street.
     // A car stopped ahead (a queue at a light, a car parked in the lane)
     // counts once the cruiser has waited behind it a moment: it pulls out.
@@ -894,7 +1023,11 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
           cop.passTarget = (cop.pass < -1 ? g1 >= g0 : g1 > g0 + 6) ? out : 0;
         } else cop.passTarget = out;
       }
-      cop.creep = cop.waitBehind > 1.5 && (lanesFrom(E, cop.f) > 1 || cop.passTarget < 0 || cop.pass < -1);
+      // (Or it is out of its lane, left there by the box-in beside the target,
+      // with the car in its way standing in the other lane: at a walk back
+      // over to its own. Held at the stopped car's bumper it stood 6 s and
+      // more, C3 round 4.)
+      cop.creep = cop.waitBehind > 1.5 && (lanesFrom(E, cop.f) > 1 || cop.passTarget < 0 || cop.pass < -1 || Math.abs(laneOffset(cop, v) - cop.pass) > 1.6);
       // Too close to steer out: back off a car length first.
       if (cop.creep && cop.obsGap < 1) {
         cop.reverse = 0.8;
@@ -914,7 +1047,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     const pt = otherSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0;
     cop.pass += clamp(pt - cop.pass, -4 * dt, 4 * dt);
   }
-  vt = Math.min(vt * (cop.pace || 1), V_AVENUE);
+  vt = Math.min(direct ? vt * (cop.pace || 1) : vt, V_AVENUE);
 
   cop.ax = ax;
   cop.az = az;
@@ -933,7 +1066,11 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     const u = Math.max(0, cop.obsSpeed);
     // (No faster than it can still stop behind it at 6 m/s2: the plain closing rate let
     // cruisers at 25 m/s run into the car ahead, C3 round 2.)
-    let lim = Math.min(u + Math.max(0, cop.obsGap - 3) * 0.9, Math.sqrt(u * u + 2 * 6 * Math.max(0, cop.obsGap - 3)));
+    // (And 0.3 s of its own speed for the brakes to come on: the car runs 2 to 5 m/s
+    // behind a sudden drop in the speed asked, and ran into a cruiser slowing
+    // for a corner ahead of it, C3 round 4.)
+    const room = Math.max(0, cop.obsGap - 3 - 0.3 * Math.max(0, sp - u));
+    let lim = Math.min(u + room * 0.9, Math.sqrt(u * u + 2 * 6 * room));
     // Pulling out round a stopped car: at a walk, steering out of its way.
     if (cop.creep && cop.obsGap > 0.6) lim = Math.max(lim, 3);
     vt = Math.min(vt, lim);
@@ -973,9 +1110,13 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       const ohl = oc * o.spec.length / 2 + os * o.spec.width / 2, ohw = os * o.spec.length / 2 + oc * o.spec.width / 2;
       const side = Math.abs(ly) - hw - ohw; // clear width beside
       const front = lx - hl - ohl; // clear length ahead
-      if (side < 1 && lx > -hl && front < 2.5 + Math.max(0, sp) * 0.4) {
+      // Closing sideways (one merging into its lane, or it into theirs) counts
+      // as in the way by what that closing takes in 0.6 s (C3 round 4: most
+      // cruiser-on-cruiser overlaps were two converging at an angle).
+      const conv = clamp(-Math.sign(ly) * (-((o.vx || 0) - (v.vx || 0)) * sh + ((o.vz || 0) - (v.vz || 0)) * ch), 0, 3) * 0.6;
+      if (side < 1 + conv && lx > -hl && front < 2.5 + Math.max(0, sp) * 0.7) {
         // Ahead in its way: no faster than it can still stop short of it.
-        if (side < 0.3 && front > -0.5) vt = Math.min(vt, Math.max(0, (o.vx || 0) * ch + (o.vz || 0) * sh) + Math.sqrt(2 * 6 * Math.max(0, front - 0.8)));
+        if (side < 0.3 + conv && front > -0.5) vt = Math.min(vt, Math.max(0, (o.vx || 0) * ch + (o.vz || 0) * sh) + Math.sqrt(2 * 6 * Math.max(0, front - 0.8)));
         else if (front < 0) push += (ly > 0 ? -1 : 1) * (1 - Math.max(0, side));
       }
     }
@@ -999,12 +1140,28 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   // Curb feelers: the front corners a little ahead off the roadway (the
   // sidewalk, a median, a lawn): ease off and steer back. Not for a ram.
   const sf = cop.city.surfaceAt;
-  if (typeof sf === 'function' && !ram) {
+  if (typeof sf === 'function' && !ram && cop.turning && !direct && sp < KTURN_V + 1.5) {
+    // Turning round: full lock toward the aim; the nose near the curb, it
+    // backs up on the other lock (a three-point turn).
+    steer = steer >= 0 ? 1 : -1;
+    if (sp > -0.5 && endOff(sf, v, ch, sh, 1, 0.6 + 0.3 * Math.max(0, sp))) {
+      cop.reverse = 1.6;
+      cop.revStraight = false;
+      cop.kturn = true;
+    }
+  } else if (typeof sf === 'function' && !ram) {
     if (cop.tick % 4 === 2) {
+      // Along the curve it is steering for, not straight on: in a turn the
+      // straight-on feeler found the inside corner and steered the car out
+      // wide onto the far curb (C3 round 4, Meridian Avenue at Lincoln Road).
       const ahead = v.spec.length / 2 + clamp(2 + 0.3 * Math.abs(sp), 2, 10);
-      const fx = v.x + ch * ahead, fz = v.z + sh * ahead, hw = v.spec.width / 2;
-      cop.curbL = sf(fx + sh * hw, fz - ch * hw) !== 1;
-      cop.curbR = sf(fx - sh * hw, fz + ch * hw) !== 1;
+      const k = (2 * ly) / (lx * lx + ly * ly || 1);
+      const phi = clamp(k * ahead, -1.2, 1.2);
+      const dxl = Math.abs(k) > 1e-3 ? Math.sin(phi) / k : ahead, dyl = Math.abs(k) > 1e-3 ? (1 - Math.cos(phi)) / k : 0;
+      const fx = v.x + ch * dxl - sh * dyl, fz = v.z + sh * dxl + ch * dyl, hw = v.spec.width / 2;
+      const cp = Math.cos(v.heading + phi), spf = Math.sin(v.heading + phi);
+      cop.curbL = sf(fx + spf * hw, fz - cp * hw) !== 1;
+      cop.curbR = sf(fx - spf * hw, fz + cp * hw) !== 1;
     }
     if (cop.curbL !== cop.curbR) {
       steer += cop.curbL ? 0.5 : -0.5;
@@ -1036,14 +1193,24 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     cop.state = 0;
     cop.revStraight = false;
   }
+  // Backing up: not over the curb behind (C3 round 4: 9 cars off the roadway
+  // were backing up, the tail swung onto the sidewalk).
+  if (cop.reverse > 0 && typeof sf === 'function' && sp < 0.3 && endOff(sf, v, ch, sh, -1, 0.5 + 0.35 * Math.max(0, -sp))) cop.reverse = Math.min(cop.reverse, dt * 0.5);
   if (cop.reverse > 0) {
     cop.reverse -= dt;
     // Straight back when it backs off to pull out or to try again (turned
     // back it swung its tail over the curb of a narrow street, C3).
     c.steer = cop.revStraight ? 0 : -steer;
     c.brake = sp > 0.8 ? 1 : 0.8;
+    // At a walk: on full reverse pedal a cruiser backed off at 10 m/s (C3 round 4).
+    if (sp < -REV_V) {
+      c.brake = 0;
+      c.throttle = sp < -REV_V - 1 ? 0.6 : 0;
+    }
     if (cop.reverse <= 0) {
-      cop.state = 0; // re-plan from where it ends up
+      // Re-plan from where it ends up (a three-point turn goes on).
+      if (!cop.kturn) cop.state = 0;
+      cop.kturn = false;
       cop.revStraight = false;
     }
     return c;
@@ -1059,6 +1226,14 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     else c.handbrake = true;
   }
   return c;
+}
+
+// Is the ground `m` m ahead of the car's nose (dir 1) or behind its tail
+// (dir -1) off the roadway, at either corner or the middle?
+function endOff(sf, v, ch, sh, dir, m) {
+  const a = dir * (v.spec.length / 2 + m), hw = v.spec.width / 2;
+  const x = v.x + ch * a, z = v.z + sh * a;
+  return sf(x, z) !== 1 || sf(x + sh * hw, z - ch * hw) !== 1 || sf(x - sh * hw, z + ch * hw) !== 1;
 }
 
 // Is there a car (or the target) within 1.2 m behind the car's tail, in its width?
@@ -1508,7 +1683,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     // The player driving off: back to the car at once (no catching a car on
     // foot; they came back once it was 30 m off at 8 m/s and the cars stood
     // 20 s behind a player long gone, C3 round 3).
-    const fast = p.vehicle && Math.abs(p.vehicle.speed) > 4 && d > 15;
+    // (Or the player in a car 45 m off, moving or not: officers walked 80 m
+    // after a car held at a light while their car stood in the junction and
+    // the other units queued behind it for 30 s, C3 round 4.)
+    const fast = p.vehicle && ((Math.abs(p.vehicle.speed) > 4 && d > 15) || d > 45);
     // Heat 1 with the player on foot: they walk up to make the arrest
     // (the on-foot rule, C3), no shots.
     const arrest = heat.level === 1 && !p.vehicle;
@@ -1679,7 +1857,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     for (let i = 0; i < vs.length; i++) {
       const o = vs[i];
       if ((o.y || 0) > 5) continue;
-      if ((o.x - qx) * (o.x - qx) + (o.z - qz) * (o.z - qz) < r * r) return false;
+      // (A moving car by how far it goes in 2 s too: traffic ran into roadblocks
+      // placed in front of it, C3 round 4.)
+      const rr = r + 2 * Math.min(15, Math.abs(o.speed || 0));
+      if ((o.x - qx) * (o.x - qx) + (o.z - qz) * (o.z - qz) < rr * rr) return false;
     }
     return true;
   }
@@ -1759,6 +1940,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       cop.lane = bl;
       cop.state = ROAD;
       v0 = rulesFor(heat.level).launch;
+      // No faster than it can stop behind a car ahead in its lane (cars that
+      // arrived at 12 to 21 m/s ran into the back of a queue, C3 round 4).
+      const ch0 = Math.cos(v.heading), sh0 = Math.sin(v.heading), vs = game.vehicles;
+      for (let i = 0; i < vs.length; i++) {
+        const o = vs[i];
+        if (o === v || (o.y || 0) > 5) continue;
+        const lx = (o.x - v.x) * ch0 + (o.z - v.z) * sh0, ly = -(o.x - v.x) * sh0 + (o.z - v.z) * ch0;
+        if (lx > 0 && lx < 60 && Math.abs(ly) < 2.6) v0 = Math.min(v0, Math.sqrt(2 * 5 * Math.max(0, lx - 7)));
+      }
     } else {
       const dr = createDriver(city, game.rng);
       placeDriver(dr, v, be, bf, bd, bl);
@@ -2186,7 +2376,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             despawn(i);
             continue;
           }
-          blocks++;
+          // Driven through and left behind: the unit takes up the chase where
+          // there is room for it (a car of it the player shoved onto the
+          // sidewalk stood there till it was out of sight, C3 round 4).
+          if (behind && d > 25 && !v.officers && v.cop && heat.level > 0) {
+            if (chasing < unitsFor(heat.level, max)) {
+              toChase(v);
+              chasing++;
+            } else toLeave(v);
+          } else blocks++;
         } else if (d > (v.role === 'chase' || v.role === 'out' || v.role === 'stage' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
           (v.role === 'patrol' && v.ai && (v.ai.stuck || v.ai.dead) && d > 120)) {
           despawn(i);
