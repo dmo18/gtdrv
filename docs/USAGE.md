@@ -87,6 +87,8 @@ Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, paral
 | A3 seen gate | Sonnet | 0.11M | merged |
 | A1 South Beach slice | Opus | 0.33M | merged, did not boot |
 | A1b boot, signals, streets | Opus | 0.45M | merged, boots, 14 tests fail |
-| A1c tests, U-turn, street faults | Opus | running | |
+| A1c tests, U-turn, street faults | Opus | 0.54M | merged |
+| Review 0.15.0 | Opus | 0.16M | 0 high, 2 medium fixed |
+| B1 cars part one, C2 traffic and siren, C3 police | Opus, Sonnet, Opus | running | |
 
-Total so far: 1.12M of 14M.
+Total so far: 1.82M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
