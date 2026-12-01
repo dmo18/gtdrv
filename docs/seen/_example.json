@@ -1,0 +1,24 @@
+{
+  "item": "_example",
+  "pass": false,
+  "ms": 63086,
+  "map": "miami-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "metersDriven": 87,
+    "calls": 120,
+    "triangles": 208691,
+    "programs": 60,
+    "stepMedianMs": 0.8,
+    "stepWorstMs": 21.8
+  },
+  "pictures": [
+    "docs/preview/seen-_example-street.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

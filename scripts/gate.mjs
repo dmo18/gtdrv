@@ -4,6 +4,7 @@
 //        npm run gate -- --regions  also loads and drives every Miami region
 //                                (scripts/smoke-regions.mjs, PLAN_V2 5.4)
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 
 const ui = process.argv.includes('--ui');
 const regions = process.argv.includes('--regions');
@@ -20,6 +21,11 @@ const steps = [
 if (regions) steps.push(['smoke regions', node, ['scripts/smoke-regions.mjs', '--no-build']]);
 if (ui) steps.push(['ui-test', node, ['scripts/ui-test.mjs']]);
 
+// Seen-in-the-game scripts (docs/SEEN.md), each with --quick.
+let seenScripts = [];
+try { seenScripts = readdirSync('scripts/seen').filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)); } catch { /* none */ }
+for (const name of seenScripts) steps.push([`seen ${name}`, node, ['scripts/seen.mjs', name, '--quick', '--no-build']]);
+
 const rows = [];
 let failed = false;
 for (const [name, cmd, args] of steps) {
@@ -30,8 +36,8 @@ for (const [name, cmd, args] of steps) {
   rows.push([name, ok ? 'pass' : 'FAIL', `${((Date.now() - t0) / 1000).toFixed(1)}s`]);
   if (!ok) { failed = true; break; }
 }
-console.log('\nstep            result  time');
-for (const [n, s, t] of rows) console.log(`${n.padEnd(15)} ${s.padEnd(7)} ${t}`);
+console.log('\nstep                     result  time');
+for (const [n, s, t] of rows) console.log(`${n.padEnd(24)} ${s.padEnd(7)} ${t}`);
 if (!regions) console.log('smoke regions   skipped (add --regions)');
 if (!ui) console.log('ui-test         skipped (add --ui)');
 console.log(failed ? 'GATE FAILED' : 'GATE PASSED');

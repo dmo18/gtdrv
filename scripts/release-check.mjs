@@ -2,7 +2,7 @@
 // Usage: node scripts/release-check.mjs            check (npm run release:check)
 //        node scripts/release-check.mjs --record   write release/last.json (npm run release:record)
 // Set RELEASE_ROOT to run against another directory (used for testing).
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -17,7 +17,21 @@ export function parseProperties(text) {
 }
 
 /** Returns a list of problem strings (empty means the gate passes). */
-export function checkRelease({ version, androidVersion, props, last, html }) {
+export const MAX_DIST_BYTES = 40 * 1024 * 1024;
+
+/** Total size in bytes of every file under dir (0 when it does not exist). */
+export function dirSize(dir) {
+  let total = 0;
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    total += e.isDirectory() ? dirSize(p) : statSync(p).size;
+  }
+  return total;
+}
+
+export function checkRelease({ version, androidVersion, props, last, html, distBytes }) {
   const problems = [];
   if (!/^\d+\.\d+\.\d+$/.test(version || '')) problems.push(`package.json version "${version}" is not x.y.z`);
   if (androidVersion !== version) problems.push(`android/package.json version "${androidVersion}" differs from package.json "${version}"`);
@@ -28,6 +42,7 @@ export function checkRelease({ version, androidVersion, props, last, html }) {
   else if (code <= last.code) problems.push(`VERSION_CODE ${code} must be greater than the last published code ${last.code} (version ${last.version}); bump it`);
   if (html == null) problems.push('dist/index.html not found; run npm run build first');
   else if (!html.includes(version)) problems.push(`dist/index.html does not contain version ${version}; the splash screen is stale, rebuild`);
+  if (typeof distBytes === 'number' && distBytes > MAX_DIST_BYTES) problems.push(`dist/ is ${(distBytes / 1048576).toFixed(1)} MB, over the 40 MB limit`);
   return problems;
 }
 
@@ -41,6 +56,7 @@ function load(root) {
     props: parseProperties(readFileSync(join(root, 'android/native/version.properties'), 'utf8')),
     last: readJson('release/last.json'),
     html,
+    distBytes: dirSize(join(root, 'dist')),
   };
 }
 

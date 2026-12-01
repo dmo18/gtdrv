@@ -20,6 +20,7 @@
     "release:record": "node scripts/release-check.mjs --record",
     "bump": "node scripts/bump-version.mjs",
     "gate": "node scripts/gate.mjs",
+    "seen": "node scripts/seen.mjs",
     "review-shots": "node scripts/review-shots.mjs"
   },
   "dependencies": {
