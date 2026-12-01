@@ -160,7 +160,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
   let driven = 0, badSpawn = 0, playerOff = 0, playerSamples = 0, stillMax = 0;
   // Still: a chase car that has not moved 4 m from where it was, 20 m or
   // more from the player (backing and filling on one spot counts).
-  const anchor = new Map();
+  const anchor = new Map(), stillSeen = new Set(), stillAt = [];
   for (let k = 0; k < n; k++) {
     game.time += DT;
     game.world.time = dctx.time = game.time;
@@ -209,6 +209,22 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
         if (!A) anchor.set(v, (A = { x: v.x, z: v.z, k }));
         if (Math.hypot(v.x - A.x, v.z - A.z) > 4 || d < 20) { A.x = v.x; A.z = v.z; A.k = k; }
         stillMax = Math.max(stillMax, (k - A.k) * DT);
+        if ((k - A.k) * DT > 8 && !stillSeen.has(v)) {
+          // What holds it: the nearest car ahead in its way (as scripts/seen/c3.mjs).
+          stillSeen.add(v);
+          const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
+          let bestL = Infinity, what = 'none';
+          for (const o of vs) {
+            if (o === v || o.removed || o.kind !== 'car') continue;
+            const lx = (o.x - v.x) * ch + (o.z - v.z) * sh, ly = -(o.x - v.x) * sh + (o.z - v.z) * ch;
+            if (lx > 0 && lx < 20 && Math.abs(ly) < 2.5 && lx < bestL) {
+              bestL = lx;
+              what = (o === car ? 'player' : o.police ? 'police:' + o.role : o.parked ? 'parked' : o.traffic ? 'traffic' : 'other') + '@' + lx.toFixed(1);
+            }
+          }
+          stillAt.push([+v.x.toFixed(1), +v.z.toFixed(1), +d.toFixed(0), +(k * DT).toFixed(1), what, v.cop ? dbg(city, v) : '']);
+          if (trace && trace.get(v)) trace.stills = (trace.stills || []).concat([trace.get(v).slice()]);
+        }
         if (trace && (k - A.k) * DT > (trace.longAt || 20) && !trace.longSeen) { trace.longSeen = true; if (trace.get(v)) trace.long = trace.get(v).slice(); }
         if (trace && (k - A.k) * DT > 8 && !trace.stillSeen) { trace.stillSeen = true; if (trace.get(v)) trace.still = trace.get(v).slice(); }
         const t = Math.abs(v.speed) < 0.5 && d > 20 ? (still.get(v) || 0) + DT : 0;
@@ -228,7 +244,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
             const o = vs[j];
             if (o === v || o.removed || Math.hypot(o.x - v.x, o.z - v.z) > 14) continue;
             const lx = (o.x - v.x) * ch + (o.z - v.z) * sh, ly = -(o.x - v.x) * sh + (o.z - v.z) * ch;
-            nb += ` [${o === car ? 'PLAYER' : o.police ? 'cop' : o.parked ? 'parked' : o.traffic ? 'traf' : o.kind} ${lx.toFixed(1)},${ly.toFixed(1)} sp${o.speed.toFixed(1)}${o.ai && o.ai.yielding ? ' Y' : ''}]`;
+            nb += ` [${o === car ? 'PLAYER' : o.police ? 'cop:' + o.role : o.parked ? 'parked' : o.traffic ? 'traf' : o.kind} ${lx.toFixed(1)},${ly.toFixed(1)} sp${o.speed.toFixed(1)}${o.ai && o.ai.yielding ? ' Y' : ''}]`;
           }
           nb += ` c(${v.controls.throttle.toFixed(1)},${v.controls.brake.toFixed(1)},${v.controls.steer.toFixed(1)}) gap${v.cop.obsGap !== undefined && Number.isFinite(v.cop.obsGap) ? v.cop.obsGap.toFixed(1) : '-'} vt${(v.cop.targetSpeed || 0).toFixed(1)}`;
         }
@@ -289,7 +305,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     share: +(near / held).toFixed(2),
     units: seen.size, badSpawn, stillMax: +stillMax.toFixed(1), playerOff: +(playerOff / Math.max(1, playerSamples)).toFixed(3), stuck: stuck.size, left: left.size, off: off.size, overlap: overlap.size,
     km: +(driven / 1000).toFixed(2), roadblocks: sys.stats.roadblocks,
-    offAt, overlapAt,
+    offAt, overlapAt, stillAt,
     sidewalk: bad.sidewalk.size, median: bad.median.size, offRoad: bad.off.size, curb: bad.curb.size,
     near: badNear.sidewalk.size + badNear.median.size + badNear.off.size + badNear.curb.size, badAt,
   };

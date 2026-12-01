@@ -24,6 +24,7 @@ for (const level of levels) {
       console.log(`L${level} s${seed} share ${r.share} first ${r.first} still ${r.stillMax}`);
       for (const b of r.badAt) console.log('  ', JSON.stringify(b));
       for (const o of r.overlapAt) console.log('   overlap', JSON.stringify(o));
+      for (const o of r.stillAt) console.log('   still', JSON.stringify(o));
     }
   }
   tot.still8 += st; tot.stillMax = Math.max(tot.stillMax, stw);

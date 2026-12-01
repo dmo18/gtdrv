@@ -7,6 +7,54 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## C3 Police, round 5 (2026-12-01; not released)
+
+Still wrong (first), browser `npm run seen -- c3`, 8 chases: FAIL.
+- Heat 1 share within 60 m: seed 2 fell to 0.56 (target 0.6; round 4 0.78).
+  The single heat 1 unit is very sensitive to small driving changes (0.96,
+  0.63 and 0.56 in three runs this round). Not traced.
+- Off the roadway: curb 5 away, curb 2 near (target 0). Left: the Lincoln Road
+  corners at Meridian Avenue (4343,-1181) and Pennsylvania Avenue (4575,-1166)
+  at 4 to 8 m/s, a unit nose to a parked car on Meridian Avenue (4363,-857),
+  one at a crawl on Pennsylvania Avenue (4581,-824).
+- Overlapping another car: 14 (target 0), mostly cruiser on cruiser.
+- Still over 8 s: 8 cars, worst 10 s (target 0): behind traffic held at red
+  lights and behind parked cars on 13th Street and Meridian Avenue.
+
+Numbers, browser, round 4 then now: curb/sidewalk/off away 14 then 5, near 7
+then 2; overlap 14 then 14; still over 8 s 10 then 8, worst 15 then 10 s;
+officer reaches the player in the park, heat 1 18.9 then 15.2 s, heat 2 50.1
+then 18.2 s (target 40, met); share worst 0.64 then 0.56; first contact worst
+8.3 then 11.7 s (met).
+
+Causes found by tracing single chases, each fixed in src/systems/police.js:
+1. Park, heat 2: the unit sent to pull over stood in a red light queue on Ocean
+   Drive 70 m short of its point, was replaced after 5 s, and the next one too.
+   The browser park run comes after the 8 chases, so the light phase it meets
+   moves with every change to them (999/19/50/17 s); alone it is 17 s every time.
+   Now a unit held in a queue within 85 m of the player on foot lets its officers
+   out there, and officers more than 30 m off run (5.5 m/s).
+2. Roadblocks: parked cars appear round the player as it comes and checked no
+   other car, so one came up inside a roadblock car. The parked spots under a
+   roadblock are now marked taken while it stands. A roadblock car the player
+   shoved over the curb takes up the chase at once (it stood on the sidewalk).
+3. Two units into one street from two sides of a junction ran into each other:
+   the later one now waits at the mouth.
+4. Curved streets drawn as short pieces (Drexel Avenue, 35 degree bends) were
+   taken as straight: bends now have a speed from their curve, a third turn is
+   planned across short links, and the look-ahead is short round a bend.
+5. Espanola Way (3.9 m): the turn curve cut the inside corner. On a narrow
+   street the curve now swings wide until a car half width inside it stays on
+   the roadway (on a two-way street the swing put cars into the units standing
+   there: limited to narrow streets).
+6. Put back on the road in a junction box, a car going straight on was put on
+   the cross street; across roads count 6 m farther when moving.
+7. A unit wedged out of its lane nose to a stopped car backs a length first;
+   one held 3 s behind a unit standing at the scene where it cannot pass turns
+   round where it is (two-way streets 7 m and wider).
+Tools: test/policechase.js reports still cars (`stillAt`, what holds them) and
+police-sum.mjs prints them with --where; c3.mjs --trace adds what holds each car.
+
 ## C3 Police, round 4 (2026-12-01; not released)
 
 Still wrong (first), browser `npm run seen -- c3`, 8 chases:

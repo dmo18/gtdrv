@@ -279,7 +279,7 @@ function pageSetup() {
       let od = Infinity;
       for (const o of P.officers) if (o.active && o.life === 'ok') od = Math.min(od, Math.hypot(o.x - x, o.z - z));
       if (od < S.minD) S.minD = od;
-      if (S.k % 120 === 0) for (const c of P.cars) S.trace.push(`${S.k / 60} ${c.role}/${c.officers || 0} (${c.x.toFixed(0)},${c.z.toFixed(0)}) sp${c.speed.toFixed(1)} park${c.cop ? c.cop.parkE : '-'} out${P.officers.filter((o) => o.active).length} act${(g.actors || []).length}`);
+      if (S.k % 120 === 0) for (const c of P.cars) S.trace.push(`${S.k / 60} ${c.role}/${c.officers || 0} (${c.x.toFixed(0)},${c.z.toFixed(0)}) sp${c.speed.toFixed(1)} park${c.cop ? c.cop.parkE : '-'} out${P.officers.filter((o) => o.active).length} act${(g.actors || []).length} ${c.cop ? why(c) : ''}`);
       for (const c of P.cars) {
         S.cars.add(c);
         if (c.role !== 'chase') continue;
