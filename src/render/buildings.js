@@ -43,6 +43,7 @@ const pz = (s, a, o) => s.az + s.tz * a + s.nz * o;
 
 // Upright picture on a wall: from a0 to a1 along side s, `o` out from it.
 function panel(b, s, a0, a1, y0, y1, o, color, r, sh = 1) {
+  if (!r) return; // a picture the atlas could not hold draws nothing
   b.wall(px(s, a0, o), pz(s, a0, o), px(s, a1, o), pz(s, a1, o), y0, y1, color, r.u0, r.v0, r.u1, r.v1, sh);
 }
 // Axis-aligned box given in a side's frame.

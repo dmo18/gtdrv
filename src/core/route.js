@@ -51,7 +51,7 @@ export function uturnFits(nodes, edges, inE, outE, u) {
   const ax = a.a === u ? -a.ux : a.ux, az = a.a === u ? -a.uz : a.uz;
   const bx = dirOf(b, u, b.ux), bz = dirOf(b, u, b.uz);
   if (ax * bx + az * bz > -0.7) return true; // not a U-turn
-  if (n.edges.length <= 1) return true; // a dead end: the turn round is drawn
+  if (n.edges.length <= 2) return true; // a dead end (the turn round is drawn) or a road that bends round on itself
   for (let k = 0; k < n.edges.length; k++) {
     const e = edges[n.edges[k]];
     if (e !== a && e !== b && e.width >= 2 * UTURN_R) return true;

@@ -336,24 +336,35 @@ export const SB_REGION = 'south-beach', SB_FROM = 'miami-beach';
 export function migrateSouthBeach(storage, stored, key = MAP_CHOICE_KEY) {
   try {
     if (!storage || storage.getItem(SB_FLAG)) return stored;
-    storage.setItem(SB_FLAG, '1');
-    if (stored !== null && stored !== SB_FROM) return stored;
+    // The flag is written last on every path, so a failed write (storage
+    // full) leaves the move to be tried again on the next start.
+    if (stored !== null && stored !== SB_FROM) { storage.setItem(SB_FLAG, '1'); return stored; }
     const sb = regionFor(SB_REGION);
     const progress = loadProgress(storage);
     const parked = progress.mapSessions;
     const hasBeach = (progress.session && progress.session.map === SB_FROM) || own(parked, SB_FROM);
-    if (stored === null && !hasBeach) return null; // a new player: the default is South Beach already
+    if (stored === null && !hasBeach) { storage.setItem(SB_FLAG, '1'); return null; } // a new player: the default is South Beach already
     if (hasBeach && sb && !own(parked, SB_REGION) && !(progress.session && progress.session.map === SB_REGION)) {
       const ses = selectMapSession(progress, SB_FROM);
       if (ses && ses.mode !== 'start' && inRegion(sb, ses.x, ses.z, MIGRATE_INSIDE)) {
-        const moved = sanitizeSession({ ...ses, map: SB_REGION });
+        // Cars left in the garage move only if they stand inside the
+        // slice; the others stay in the Beach, which keeps a slot for them.
+        const all = Array.isArray(ses.garage) ? ses.garage : [];
+        const here = all.filter((g) => inRegion(sb, g.x, g.z, 0));
+        const rest = all.filter((g) => !inRegion(sb, g.x, g.z, 0));
+        const moved = sanitizeSession({ ...ses, map: SB_REGION, garage: here });
         if (moved && moved.map === SB_REGION) {
           progress.session = moved;
-          saveProgress(storage, progress);
+          if (rest.length) {
+            const left = sanitizeSession({ map: SB_FROM, mode: 'start', garage: rest });
+            if (left) progress.mapSessions[SB_FROM] = left;
+          }
+          if (!saveProgress(storage, progress)) return stored; // try again next start
         }
       }
     }
     storage.setItem(key, SB_REGION);
+    storage.setItem(SB_FLAG, '1');
     return SB_REGION;
   } catch {
     return stored;

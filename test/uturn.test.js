@@ -45,3 +45,19 @@ test('South Beach: no planned U-turn at 5th Street and Ocean Drive; the turning 
   const near = c.edges.filter((e) => e.oneway && e.length < 15 && Math.hypot(c.nodes[e.a].x - 4890, c.nodes[e.a].z - 583) < 12);
   assert.equal(near.length, 0);
 });
+
+test('South Beach: every third edge routes to four goals across the slice (no street left without a legal route)', async () => {
+  const { createRouter, createRoute } = await import('../src/core/route.js');
+  const c = regionCity('south-beach');
+  const R = createRouter(c);
+  const route = createRoute();
+  const goals = [[4959, -124], [4500, 500], [5200, -1300], [4400, -1000]];
+  const bad = [];
+  for (let i = 0; i < c.edges.length; i += 3) {
+    const e = c.edges[i];
+    const a = c.nodes[e.a], b = c.nodes[e.b];
+    const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, h = Math.atan2(e.uz, e.ux);
+    for (const [tx, tz] of goals) if (!R.search(x, z, h, tx, tz, route, true)) bad.push(`${e.id} ${e.name}`);
+  }
+  assert.deepEqual(bad, []);
+});

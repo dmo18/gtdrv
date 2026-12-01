@@ -16,6 +16,19 @@ cars and people, street fronts, shops, phone, jobs (waves 2 to 7).
 Coordinator checks: pictures seen-a1-*-final.png looked at; test:ci 0
 failures on the merge; gate and independent review before publish.
 
+Independent review (Opus, 2026-12-01): no high findings. Fixed before
+release: (1) Lincoln Rd east of Collins Ave had no legal GPS route (the
+U-turn rule refused a road that bends round on itself; a node with two
+edges now always passes; test/uturn.test.js routes from every third slice
+edge to four goals); (2) the one-time save move took garage cars standing
+outside the slice with it (they now stay in a Beach slot;
+test/sbmigrate.test.js); (3) the move flag is written last, so a failed
+save retries; (4) buildings.js panel() skips a picture the atlas could not
+hold. Left open, low: traffic turns tight at a crop end even where the
+room check failed (traffic.js cropEnd); slice checks that are weak
+(streetalign yellowApart over 0 samples, regioncontent garage and
+adventure floor waived for the slice, regions lot share 0.72).
+
 ### A1 detail (A1c final round)
 
 Still wrong (first):
