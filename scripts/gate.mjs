@@ -24,7 +24,10 @@ if (ui) steps.push(['ui-test', node, ['scripts/ui-test.mjs']]);
 // Seen-in-the-game scripts (docs/SEEN.md), each with --quick.
 let seenScripts = [];
 try { seenScripts = readdirSync('scripts/seen').filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)); } catch { /* none */ }
-for (const name of seenScripts) steps.push([`seen ${name}`, node, ['scripts/seen.mjs', name, '--quick', '--no-build']]);
+// c2: the siren check needs 20 moving cars met, which one quick pass cannot give,
+// so the gate runs the full siren proof (same thresholds, no --quick).
+const FULL = { c2: ['--only=siren', '--maxs=300'] };
+for (const name of seenScripts) steps.push([`seen ${name}`, node, ['scripts/seen.mjs', name, ...(FULL[name] || ['--quick']), '--no-build']]);
 
 // Owner-approved open items (scripts/seen/open.json): they still run and are
 // printed as OPEN when they fail, but do not fail the gate. Each needs a reason.
