@@ -120,7 +120,10 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
   let first = -1, near = 0, held = 0;
   const born = new Map(), onRoad = new Map(), left = new Set(), still = new Map(), stuck = new Set(), off = new Set(), overlap = new Set(), seen = new Set();
   const offAt = [], overlapAt = [];
-  let driven = 0, badSpawn = 0, playerOff = 0, playerSamples = 0;
+  let driven = 0, badSpawn = 0, playerOff = 0, playerSamples = 0, stillMax = 0;
+  // Still: a chase car that has not moved 4 m from where it was, 20 m or
+  // more from the player (backing and filling on one spot counts).
+  const anchor = new Map();
   for (let k = 0; k < n; k++) {
     game.time += DT;
     game.world.time = dctx.time = game.time;
@@ -162,7 +165,12 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
       }
       const d = Math.hypot(v.x - car.x, v.z - car.z);
       if (d < best) best = d;
+      if (v.role !== 'chase') anchor.delete(v); // parked with officers out, a roadblock
       if (v.role === 'chase') {
+        let A = anchor.get(v);
+        if (!A) anchor.set(v, (A = { x: v.x, z: v.z, k }));
+        if (Math.hypot(v.x - A.x, v.z - A.z) > 4 || d < 20) { A.x = v.x; A.z = v.z; A.k = k; }
+        stillMax = Math.max(stillMax, (k - A.k) * DT);
         const t = Math.abs(v.speed) < 0.5 && d > 20 ? (still.get(v) || 0) + DT : 0;
         still.set(v, t);
         if (t >= 5 && !stuck.has(v)) {
@@ -173,7 +181,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
       if (trace && k % 10 === 0 && v.cop) {
         if (!trace.has(v)) trace.set(v, []);
         const T = trace.get(v);
-        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} D${d.toFixed(0)} ${dbg(city, v)}`);
+        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} ${dbg(city, v)}`);
         if (T.length > (trace.keep || 14)) T.shift();
       }
       if (k % 6 === 0) {
@@ -214,8 +222,67 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     region, level, seed,
     first: first < 0 ? Infinity : +first.toFixed(1),
     share: +(near / held).toFixed(2),
-    units: seen.size, badSpawn, playerOff: +(playerOff / Math.max(1, playerSamples)).toFixed(3), stuck: stuck.size, left: left.size, off: off.size, overlap: overlap.size,
+    units: seen.size, badSpawn, stillMax: +stillMax.toFixed(1), playerOff: +(playerOff / Math.max(1, playerSamples)).toFixed(3), stuck: stuck.size, left: left.size, off: off.size, overlap: overlap.size,
     km: +(driven / 1000).toFixed(2), roadblocks: sys.stats.roadblocks,
     offAt, overlapAt,
   };
+}
+
+// The player on foot standing at (x, z) with the heat held at `level`
+// (the on-foot rule, docs/DESIGN_SB.md C3): seconds until an officer is
+// within `reach` m of the player (or the player is pulled over), Infinity
+// if not within `seconds`. Also the parked car's ground and the cars that
+// stood still while chasing.
+export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, seconds = 60, reach = 10, make = createPolice, trace = null } = {}) {
+  const W = world(region);
+  const surf = W.ground.surfaceAt;
+  const game = chaseGame(W, seed);
+  const p = game.player;
+  p.mode = 'foot';
+  p.vehicle = null;
+  p.x = p.walker.x = x;
+  p.z = p.walker.z = z;
+  p.heading = Math.PI;
+  const sys = make(game, {});
+  game.police = sys;
+  let busted = false;
+  game.events.on('busted', () => { busted = true; });
+  const vs = game.vehicles;
+  const n = Math.round(seconds / DT);
+  let reached = Infinity, minD = Infinity, offRoad = 0;
+  const off = new Set();
+  for (let k = 0; k < n; k++) {
+    game.time += DT;
+    game.world.time = game.time;
+    const h = sys.heat;
+    if (!busted) {
+      h.level = level;
+      h.unseen = 0;
+      h.points = 0;
+      h.grace = 99;
+    }
+    p.x = p.walker.x = x;
+    p.z = p.walker.z = z;
+    sys.fixedUpdate(DT);
+    game.combat.fixedUpdate(DT);
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      v.px = v.x; v.pz = v.z; v.pheading = v.heading;
+      if (v.kind === 'car') stepVehicle(v, v.controls || null, DT, game.world);
+    }
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) collideVehicles(vs[i], vs[j]);
+    for (const o of sys.officers) if (o.active && o.life === 'ok') minD = Math.min(minD, Math.hypot(o.x - x, o.z - z));
+    if (k % 6 === 0) {
+      for (const v of vs) {
+        if (!v.police || off.has(v)) continue;
+        if (surf(v.x, v.z) !== 1) { off.add(v); offRoad++; }
+      }
+    }
+    if (trace && k % 60 === 0) {
+      for (const v of sys.cars) trace.push(`${(k * DT).toFixed(0)} ${v.role}/${v.officers || 0} (${v.x.toFixed(0)},${v.z.toFixed(0)}) sp${v.speed.toFixed(1)} park${v.cop ? v.cop.parkE : '-'} D${Math.hypot(v.x - x, v.z - z).toFixed(0)}`);
+      for (const o of sys.officers) if (o.active) trace.push(`  officer ${o.state} (${o.x.toFixed(0)},${o.z.toFixed(0)}) D${Math.hypot(o.x - x, o.z - z).toFixed(0)}`);
+    }
+    if (reached === Infinity && (minD < reach || busted)) reached = +(k * DT).toFixed(1);
+  }
+  return { reached, busted, minD: +minD.toFixed(1), offRoad, units: sys.cars.length };
 }

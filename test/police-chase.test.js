@@ -3,7 +3,7 @@
 // Numbers on 0.14.5 (before S3) for the same runs are in the comments.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runChase, world } from './policechase.js';
+import { runChase, runFoot, world } from './policechase.js';
 import { placeBlock } from '../src/systems/police.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 
@@ -31,6 +31,40 @@ test('pursuit: a cruiser gets close and stays close', () => {
   const dt = all().filter((r) => r.region === 'miami-downtown' && r.level >= 2);
   const mean = dt.reduce((s, r) => s + r.share, 0) / dt.length;
   assert.ok(mean >= 0.6, `Downtown heat 2 and 3: within 60 m ${mean.toFixed(2)} of the time`);
+});
+
+// South Beach, the default map (docs/DESIGN_SB.md C3 Police finish): heat 1
+// to 4, seeds 1 and 2. In the running game: scripts/seen/c3.mjs.
+const SB_RUNS = [];
+for (const level of [1, 2, 3, 4]) for (const seed of [1, 2]) SB_RUNS.push({ region: 'south-beach', level, seed });
+let sbResults = null;
+const sb = () => (sbResults ||= SB_RUNS.map((r) => runChase({ ...r, seconds: 180 })));
+
+test('South Beach: first contact under 25 s at every heat level', () => {
+  for (const r of sb()) assert.ok(r.first < 25, `L${r.level} seed ${r.seed}: first within 60 m after ${r.first} s`);
+});
+
+test('South Beach: a cruiser within 60 m at least 0.6 of the time from heat 2 (heat 1 at least 0.35: still short)', () => {
+  for (const r of sb()) {
+    assert.equal(r.badSpawn, 0, `L${r.level} seed ${r.seed}: a chase car spawned off the roadway`);
+    assert.ok(r.share >= (r.level >= 2 ? 0.6 : 0.35), `L${r.level} seed ${r.seed}: within 60 m ${r.share}`);
+  }
+});
+
+test('South Beach: chase cars keep to the roadway away from the player and keep moving', () => {
+  const left = sb().reduce((n, r) => n + r.left, 0);
+  assert.ok(left <= 9, `${left} cars drove off the roadway farther than the ram zone`);
+  // Still: 4 m of way made in this long, 20 m or more from the player
+  // (C3 target 8 s, not yet met at heat 3 and 4).
+  for (const r of sb()) assert.ok(r.stillMax <= (r.level >= 3 ? 22 : 8), `L${r.level} seed ${r.seed}: a chase car made no way for ${r.stillMax} s`);
+});
+
+test('on foot in Lummus Park 30 m from Ocean Drive: a car pulls over at the curb and an officer reaches the player inside 40 s', () => {
+  for (const level of [1, 2]) {
+    const r = runFoot({ region: 'south-beach', level, seed: 1, x: 4990.7, z: -123.4, seconds: 60 });
+    assert.ok(r.reached <= 40, `heat ${level}: an officer within 10 m after ${r.reached} s (closest ${r.minD} m)`);
+    assert.equal(r.offRoad, 0, `heat ${level}: a police car off the roadway`);
+  }
 });
 
 // Least overlap of two oriented rectangles.

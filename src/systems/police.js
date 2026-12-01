@@ -33,6 +33,7 @@ import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAW
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { TANK_SPECS } from '../entities/tank.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
+import { tierFor } from '../core/tiers.js';
 
 // --- Heat rules. ---
 
@@ -233,12 +234,12 @@ const ROAD = 1, DIRECT = 2;
 const V_AVENUE = 36, V_STREET = 30;
 const DECEL = 7;
 const TURN_V = 8, UTURN_V = 5;
+const NARROW = 5; // m: a street this narrow has room for one car and no more
 // A car drives at the target itself (off its lane if it must) only this
 // close: the final ram or box-in. Farther out it keeps to the drawn lanes
 // like traffic (0.14.0 roads: 60 m of straight-line chasing cut across
 // sidewalks, medians and lawns, docs/STATUS.md S3).
 export const DIRECT_IN = 22, DIRECT_OUT = 28;
-const RAM_NEAR = 12; // this close it goes for the target even off the road
 
 const otherEnd = (e, from) => (e.a === from ? e.b : e.a);
 const LP = { x: 0, z: 0, heading: 0 };
@@ -255,14 +256,20 @@ const lanesFrom = (e, from) => lanesPerDirection(e, from === e.a);
 // May a car pull onto the other side of this street to overtake? Two-way
 // with no median between (a one-way or a divided road has curb there).
 const otherSideFree = (e) => !(e.median > 0) && (e.lanesF === undefined || (e.lanesF > 0 && e.lanesB > 0));
-// Is the straight line from (x0, z0) to (x1, z1) on the roadway (city
-// surfaceAt 1) at both ends and three points between? True where the city has no surface map.
-function roadLine(city, x0, z0, x1, z1) {
+// Is a car-wide strip along the straight line from (x0, z0) to (x1, z1) on
+// the roadway (city surfaceAt 1)? The middle line and two lines `hw` m to
+// each side, every 2 m. (Five points on the middle line let a car cut a
+// junction corner over the sidewalk: South Beach, C3.) True where the city
+// has no surface map.
+function roadLine(city, x0, z0, x1, z1, hw = 0) {
   const sf = city.surfaceAt;
   if (typeof sf !== 'function') return true;
-  for (let k = 0; k <= 4; k++) {
-    const f = k / 4;
-    if (sf(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f) !== 1) return false;
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(L / 2));
+  const ox = L > 1e-6 ? (-(z1 - z0) / L) * hw : 0, oz = L > 1e-6 ? ((x1 - x0) / L) * hw : 0;
+  for (let k = 0; k <= n; k++) {
+    const f = k / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
+    if (sf(x, z) !== 1) return false;
+    if (hw > 0 && (sf(x + ox, z + oz) !== 1 || sf(x - ox, z - oz) !== 1)) return false;
   }
   return true;
 }
@@ -278,7 +285,7 @@ export function createCop(city, rng) {
     los: false, roadLine: false, slot: 0, ax: 0, az: 0, curbL: false, curbR: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
     side: 1,
     obsGap: Infinity, obsSpeed: 0,
-    stuckTime: 0, reverse: 0,
+    stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1,
     targetSpeed: 0,
     // Fields traffic drivers read from other cars' `ai`.
     mode: 2, stuck: false, dead: false, obsVeh: null, waitTime: 0, t1: 0, f1: -1,
@@ -409,7 +416,9 @@ function routeFirst(city, S, X, tx, tz) {
       const id = es[i], e = city.edges[id];
       if (e.ped || !canDrive(e, u)) continue;
       if (u === S && id === X && !lonely) continue;
-      const w = otherEnd(e, u), nd = k + e.length;
+      // A lane as narrow as a car (Española Way, 3.9 m) only when it is the
+      // way: turning in at pursuit speed put the corner on the curb.
+      const w = otherEnd(e, u), nd = k + (e.width > 0 && e.width < NARROW ? e.length * 4 + 60 : e.length);
       if (nd < r.dist[w]) {
         if (r.dist[w] === Infinity) r.touched[r.nt++] = w;
         r.dist[w] = nd;
@@ -497,7 +506,7 @@ function cornerSpeed(city, ea, fa, eb, fb, vNext) {
   const dot = ((a1.x - a0.x) * (b1.x - b0.x) + (a1.z - a0.z) * (b1.z - b0.z)) / (A.length * B.length);
   if (dot > 0.7) return vNext;
   if (dot < -0.7) return UTURN_V;
-  return TURN_V;
+  return B.width > 0 && B.width < NARROW ? UTURN_V : TURN_V;
 }
 
 const vmaxOf = (e) => (e.avenue || e.causeway ? V_AVENUE : V_STREET);
@@ -620,29 +629,73 @@ function roadAim2(cop, v) {
 }
 
 // Nearest vehicle ahead in the car's path (not the target).
+// Two corridors: straight ahead, and toward the last aim point when the car
+// is turning (round a corner the car stopped in the new lane is off the
+// straight one until too late to stop: cruisers ran into queues, C3).
 function scanAhead(cop, v, target, vehicles) {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const sp = Math.max(0, v.speed);
   const range = Math.min(60, 12 + sp * 1.5);
+  let ax = cop.ax - v.x, az = cop.az - v.z;
+  const al = Math.hypot(ax, az);
+  let turn = false;
+  if (al > 4 && cop.state === ROAD) {
+    ax /= al;
+    az /= al;
+    turn = ax * ch + az * sh < 0.995;
+  }
   let gap = Infinity, gs = 0;
   for (let i = 0; i < vehicles.length; i++) {
     const o = vehicles[i];
     if (o === v || o === target || o.removed || (o.y || 0) > 2.5 || o.kind === 'plane' || o.kind === 'heli') continue;
     const rx = o.x - v.x, rz = o.z - v.z;
-    const lx = rx * ch + rz * sh;
-    if (lx <= 0 || lx > range + 6) continue;
-    const ly = -rx * sh + rz * ch;
+    if (rx * rx + rz * rz > (range + 8) * (range + 8)) continue;
     const ow = o.spec ? o.spec.width : 2, ol = o.spec ? o.spec.length : 4;
-    if (Math.abs(ly) > ow / 2 + v.spec.width / 2 + 0.5) continue;
-    const g = lx - v.spec.length / 2 - ol / 2;
-    if (g < gap) {
-      gap = g;
-      gs = (o.vx || 0) * ch + (o.vz || 0) * sh;
+    // Room to pass: a parked car at the curb is no car in the lane (0.5 m
+    // spare stopped cruisers behind the parking lane on South Beach's
+    // 9.6 m streets for good).
+    const side = ow / 2 + v.spec.width / 2 + (o.parked || o.asleep ? 0.1 : 0.3);
+    for (let k = 0; k < (turn ? 2 : 1); k++) {
+      const dx = k ? ax : ch, dz = k ? az : sh;
+      const lx = rx * dx + rz * dz;
+      if (lx <= 0 || lx > range + 6) continue;
+      const ly = -rx * dz + rz * dx;
+      if (Math.abs(ly) > side) continue;
+      const g = lx - v.spec.length / 2 - ol / 2;
+      if (g < gap) {
+        gap = g;
+        gs = (o.vx || 0) * dx + (o.vz || 0) * dz;
+      }
     }
   }
   cop.obsGap = gap;
   cop.obsSpeed = gs;
 }
+
+// Is the other side of the street roadway for a car one lane to the left,
+// 8 and 18 m ahead (a narrow street's far lane is its curb: cruisers that
+// pulled out round a car went over the sidewalk, C3)? Both body edges.
+function passRoom(cop, v, E) {
+  const city = cop.city, sf = city.surfaceAt;
+  if (typeof sf !== 'function') return true;
+  const F = city.nodes[cop.f], T = city.nodes[cop.t];
+  const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
+  const d = (v.x - F.x) * ux + (v.z - F.z) * uz;
+  const off = E.laneW || 3.3, hw = v.spec.width / 2 + 0.2;
+  for (let k = 0; k < 2; k++) {
+    const at = d + (k ? 18 : 8);
+    if (at > E.length - mouthAt(city, E, cop.t)) break;
+    drawnLanePoint(city, E, cop.f, at, Math.min(cop.lane, lanesFrom(E, cop.f) - 1), LP);
+    const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+    // Left of travel: (gz, -gx).
+    for (const o of PASS_OFF) {
+      const q = off + o * hw;
+      if (sf(LP.x + gz * q, LP.z - gx * q) !== 1) return false;
+    }
+  }
+  return true;
+}
+const PASS_OFF = [-1, 1];
 
 function slotFree(city, col, tx, tz, dx, dz, off) {
   if (col.raycast(tx, tz, dx, dz, off + 1.5) < off + 1.2) return false;
@@ -683,8 +736,9 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     cop.los = dist < sightNow && (target.y || 0) < 4 && (!col || wideClear(col, v.x, v.z, tx, tz, 1.2));
     // Straight at the target only over the roadway (or for a ram up close).
     // (The last aim point too: the slot beside or ahead of the target.)
-    cop.roadLine = dist < DIRECT_OUT && roadLine(cop.city, v.x, v.z, tx, tz) && (
-      cop.state !== DIRECT || roadLine(cop.city, v.x, v.z, cop.ax, cop.az));
+    const hw = v.spec.width / 2 - 0.2;
+    cop.roadLine = dist < DIRECT_OUT && roadLine(cop.city, v.x, v.z, tx, tz, hw) && (
+      cop.state !== DIRECT || roadLine(cop.city, v.x, v.z, cop.ax, cop.az, hw));
   }
   if (cop.tick % 3 === 0 && ctx.vehicles) scanAhead(cop, v, target, ctx.vehicles);
   else if (cop.obsGap < Infinity) cop.obsGap -= (sp - cop.obsSpeed) * dt;
@@ -692,9 +746,17 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   if (cop.los) cop.lostTime = 0;
   else cop.lostTime += dt;
 
-  // Off the roadway only for a ram, the last few meters.
-  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN) &&
-    (cop.roadLine || (!!cop.ram && dist < RAM_NEAR));
+  // Straight at the target only over the roadway (a ram too), and for a
+  // moving target only going its way with it ahead or beside: one turning
+  // across the car's path or left behind is followed down the lanes (cars
+  // swung in at 14 m/s, overshot and climbed the curb, C3).
+  const tvx0 = target.vx || 0, tvz0 = target.vz || 0, tsp0 = Math.hypot(tvx0, tvz0);
+  let along = true;
+  if (tsp0 > 3) {
+    const rel = (tx - v.x) * ch + (tz - v.z) * sh;
+    along = (tvx0 * ch + tvz0 * sh) / tsp0 > (cop.state === DIRECT ? 0.6 : 0.8) && rel > -3;
+  }
+  const direct = cop.lostTime < 1 && dist < (cop.state === DIRECT ? DIRECT_OUT : DIRECT_IN) && cop.roadLine && along && !(cop.parkE >= 0);
   // Heat 3: some cars ram a target craft instead of boxing it in.
   const ram = !!cop.ram && direct && !!target.spec;
   let ax, az, vt;
@@ -759,7 +821,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       }
     } else {
       const behind = (sx - v.x) * hx + (sz - v.z) * hz;
-      vt = tsp + clamp(behind * 0.6, -6, 14);
+      vt = tsp + clamp(behind * 0.6, -6, dist < 12 ? 4 : 10);
     }
   } else {
     if (cop.state !== ROAD || cop.e < 0) attach(cop, v, tx, tz);
@@ -768,16 +830,31 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     az = AIM.z;
     vt = AIM.vt;
     // Overtake slower cars: change lane, or use the other side of a street.
-    if (cop.obsGap < 30 && cop.obsSpeed < Math.max(0, sp) - 1 && cop.passTime <= 0) {
+    // A car stopped ahead (a queue at a light, a car parked in the lane)
+    // counts once the cruiser has waited behind it a moment: it pulls out.
+    if (cop.obsGap < 12 && cop.obsSpeed < 0.5 && sp < 2) cop.waitBehind += dt;
+    else cop.waitBehind = 0;
+    if (cop.obsGap < 30 && (cop.obsSpeed < Math.max(0, sp) - 1 || cop.waitBehind > 1.5) && cop.passTime <= 0) {
       const E = cop.city.edges[cop.e];
       if (lanesFrom(E, cop.f) > 1) cop.lane = 1 - cop.lane;
       // The other side of the street only where there is one: two-way,
       // no median between (a one-way or a divided road has curb there).
-      else if (otherSideFree(E)) cop.passTarget = -4;
-      cop.passTime = 3;
+      // One lane over (4 m put it on the far parking lane of a 9.6 m street).
+      else if (otherSideFree(E) && passRoom(cop, v, E)) cop.passTarget = -(E.laneW || 3.3);
+      cop.creep = cop.waitBehind > 1.5 && (lanesFrom(E, cop.f) > 1 || cop.passTarget < 0);
+      // Too close to steer out: back off a car length first.
+      if (cop.creep && cop.obsGap < 1) {
+        cop.reverse = 0.8;
+        cop.revStraight = true;
+      }
+      cop.passTime = cop.waitBehind > 1.5 ? 5 : 3;
+      cop.waitBehind = 0;
     }
     if (cop.passTime > 0) cop.passTime -= dt;
-    else cop.passTarget = 0;
+    else {
+      cop.passTarget = 0;
+      cop.creep = false;
+    }
     // Closing in along the road: no faster than it can still follow the
     // lane when it gets there (no overshoot onto a curb near the target).
     if (dist < DIRECT_IN * 3) vt = Math.min(vt, tsp + Math.max(6, (dist - DIRECT_IN * 0.5) * 0.45));
@@ -801,7 +878,10 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   // Other cars ahead.
   if (cop.obsGap < Infinity) {
     const u = Math.max(0, cop.obsSpeed);
-    vt = Math.min(vt, u + Math.max(0, cop.obsGap - 3) * 0.9);
+    let lim = u + Math.max(0, cop.obsGap - 3) * 0.9;
+    // Pulling out round a stopped car: at a walk, steering out of its way.
+    if (cop.creep && cop.obsGap > 0.6) lim = Math.max(lim, 3);
+    vt = Math.min(vt, lim);
   }
 
   // Steering: pure pursuit toward the aim point.
@@ -815,6 +895,12 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   else steer = Math.atan(((2 * ly) / (lx * lx + ly * ly)) * spec.wheelBase) / maxAng;
   const cosA = lx / (Math.hypot(lx, ly) || 1);
   vt = Math.min(vt, 5 + 31 * Math.max(0, cosA) * Math.max(0, cosA));
+  // No faster than the curve it is steering round allows (6 m/s2 across):
+  // cruisers swinging in beside a turning target ran wide onto the curb.
+  if (!ram) {
+    const kappa = Math.abs((2 * ly) / (lx * lx + ly * ly || 1));
+    if (kappa > 1e-3) vt = Math.min(vt, Math.max(4, Math.sqrt(6 / kappa)));
+  }
 
   const want = vt;
   // Feelers: ease off and steer away from walls.
@@ -864,9 +950,14 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   c.handbrake = false;
   if (cop.reverse > 0) {
     cop.reverse -= dt;
-    c.steer = -steer;
+    // Straight back when it backs off to pull out or to try again (turned
+    // back it swung its tail over the curb of a narrow street, C3).
+    c.steer = cop.revStraight ? 0 : -steer;
     c.brake = sp > 0.8 ? 1 : 0.8;
-    if (cop.reverse <= 0) cop.state = 0; // re-plan from where it ends up
+    if (cop.reverse <= 0) {
+      cop.state = 0; // re-plan from where it ends up
+      cop.revStraight = false;
+    }
     return c;
   }
   c.steer = steer;
@@ -945,6 +1036,12 @@ const OUT_COOL = 8; // seconds after re-boarding before stepping out again
 const BLOCK_COOL = 20; // seconds between roadblocks
 const BLOCK_MIN = 100, BLOCK_MAX = 190;
 const OFFICER_THINK = 0.2;
+const STALL_OUT = 45; // m: held up this close to the player, its officers get out
+const STALL_GONE = 5; // s a chase car may make no way before it is replaced or backs off
+const RETURN_MAX = 8;
+const FOOT_LANE = 6; // m from a lane: farther on foot, a car pulls over and officers walk
+const PARK_AT = 7; // m from the park point (the car stops short of it)
+const PARK_NEAR = 35; // m: held up this close to it, the car pulls over where it is // s an officer walks back to his car at most
 const extAt = (node, e) => (e.horizontal ? node.hx : node.hz);
 const OFFICER_LOOK = { shirt: 0x26406b, trousers: 0x1a2233, skin: 0xb98060, hair: 0x22180f };
 
@@ -1169,6 +1266,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     for (let i = 0; i < officers.length; i++) if (!officers[i].active) return officers[i];
     return null;
   }
+  // Officers on foot share the near-person cap of the quality tier
+  // (core/tiers.js peopleSkinned: 2 on Low), at most OFFICERS_MAX.
+  function officerCap() {
+    return Math.min(OFFICERS_MAX, tierFor(game.quality === undefined ? 1 : game.quality).peopleSkinned);
+  }
   function officersOut() {
     let n = 0;
     for (let i = 0; i < officers.length; i++) if (officers[i].active) n++;
@@ -1204,6 +1306,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.car = v;
       o.seatNo = k;
       o.state = 'fight';
+      o.retT = 0;
       o.think = (k * OFFICER_THINK) / 2;
       n++;
     }
@@ -1293,7 +1396,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     }
     const v = o.car;
     const fast = p.vehicle && Math.abs(p.vehicle.speed) > 8 && d > 30;
-    if (heat.level < 2 || !playerUp(game) || fast || d > 90 || !v || v.removed) o.state = 'return';
+    // Heat 1 with the player on foot: they walk up to make the arrest
+    // (the on-foot rule, C3), no shots.
+    const arrest = heat.level === 1 && !p.vehicle;
+    if ((heat.level < 2 && !arrest) || !playerUp(game) || fast || d > 90 || !v || v.removed) o.state = 'return';
     if (o.state === 'return') {
       o.shooting = false;
       releaseSlot(game, o);
@@ -1306,7 +1412,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.moveV = 4.2;
       return;
     }
-    const want = heat.level >= 3 ? 14 : 9;
+    const want = arrest ? 2 : heat.level >= 3 ? 14 : 9;
     if (!o.los || d > want + 4) {
       o.tx = o.lastSeen < 5 ? o.seenX : p.x;
       o.tz = o.lastSeen < 5 ? o.seenZ : p.z;
@@ -1317,7 +1423,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.moveV = 2;
     } else o.moveV = 0;
     const w = WEAPONS[o.arms.weapon];
-    if (!o.shooting && o.los && d < w.range && o.burstCool <= 0 && takeSlot(game, o, game.time, 3)) {
+    if (!arrest && !o.shooting && o.los && d < w.range && o.burstCool <= 0 && takeSlot(game, o, game.time, 3)) {
       o.shooting = true;
       o.burst = 3 + Math.floor(orng.next() * 3);
     }
@@ -1344,7 +1450,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     const p = game.player;
     if (o.state === 'return') {
       const v = o.car;
-      if (!v || v.removed || Math.hypot(v.x - o.x, v.z - o.z) < (v.radius || 2) * 0.7 + 1.3 || o.stuckT > 3) freeOfficerActor(o);
+      // Back in: at the door, stuck, or after RETURN_MAX s of walking round
+      // something (a fence between him and the car kept both there for good).
+      o.retT = (o.retT || 0) + dt;
+      if (!v || v.removed || Math.hypot(v.x - o.x, v.z - o.z) < (v.radius || 2) * 0.7 + 1.3 || o.stuckT > 3 || o.retT > RETURN_MAX) freeOfficerActor(o);
       else if (o.moving) faceToward(o, o.x + o.vx, o.z + o.vz, dt);
       return;
     }
@@ -1639,6 +1748,48 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return true;
   }
 
+  // The on-foot rule: the player on foot more than FOOT_LANE m from any lane
+  // (a lawn, the beach, a lot): the nearest chase car pulls over in the curb
+  // lane at the roadway point closest to the player and two officers walk
+  // the rest (before, cars circled the block for good and nobody came).
+  // park: the lane point (edge, from node, meters along, lane) and how far
+  // the player is from it.
+  const park = { ok: false, e: -1, f: -1, d: 0, lane: 0, x: 0, z: 0, heading: 0, far: 0 };
+  const parkTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, y: 0, spec: null };
+  let parkTimer = 0;
+  function findPark(px, pz) {
+    park.ok = false;
+    park.far = Infinity;
+    const ids = edgesAround(city, px, pz, 60);
+    const n = ids ? ids.length : 0;
+    for (let j = 0; j < n; j++) {
+      const e = city.edges[ids[j]];
+      if (e.ped || e.causeway || e.bridge || (e.width > 0 && e.width < NARROW)) continue;
+      for (let k = 0; k < 2; k++) {
+        const from = k ? e.b : e.a, to = k ? e.a : e.b;
+        if (!canDrive(e, from)) continue;
+        const F = city.nodes[from], T = city.nodes[to];
+        const ux = (T.x - F.x) / e.length, uz = (T.z - F.z) / e.length;
+        const lo = mouthAt(city, e, from) + 6, hi = e.length - mouthAt(city, e, to) - 8;
+        if (hi <= lo) continue;
+        const d = clamp((px - F.x) * ux + (pz - F.z) * uz, lo, hi);
+        const nl = lanesFrom(e, from);
+        for (let q = 0; q < 2; q++) {
+          const lane = q ? nl - 1 : 0;
+          if (q && lane === 0) break;
+          drawnLanePoint(city, e, from, d, lane, LP);
+          const dist = Math.hypot(LP.x - px, LP.z - pz);
+          if (dist < park.far) {
+            park.ok = true;
+            park.far = dist;
+            park.e = e.id; park.f = from; park.d = d; park.lane = lane;
+            park.x = LP.x; park.z = LP.z; park.heading = LP.heading;
+          }
+        }
+      }
+    }
+  }
+
   function playerTarget() {
     const p = game.player;
     if (p.vehicle) return p.vehicle;
@@ -1872,6 +2023,24 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const idle = city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150;
       const psp = pv ? Math.abs(pv.speed) : 0;
       let chasing = 0, patrols = 0, blocks = 0, anySiren = false, chaseIx = 0;
+      // The on-foot rule: which car pulls over, and where.
+      let parker = null;
+      parkTimer -= dt;
+      if (!pv && heat.level > 0) {
+        if (parkTimer <= 0) {
+          parkTimer = 0.5;
+          findPark(p.x, p.z);
+        }
+        if (park.ok && park.far > FOOT_LANE) {
+          let bd = Infinity;
+          for (let i = 0; i < cars.length; i++) {
+            const c = cars[i];
+            if (c.role !== 'chase' || !c.cop) continue;
+            const dd = Math.hypot(c.x - park.x, c.z - park.z);
+            if (dd < bd) { bd = dd; parker = c; }
+          }
+        }
+      } else park.ok = false;
       for (let i = cars.length - 1; i >= 0; i--) {
         const v = cars[i];
         if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'block')) {
@@ -1928,7 +2097,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if ((v.role === 'chase' || v.role === 'block') && heat.level >= 2 && !v.wrecked && v.outCool <= 0 &&
           stepTick % 15 === i % 15 && playerUp(game) && (p.y || 0) < 3) {
           const reach = v.role === 'block' ? STEP_OUT_BLOCK : STEP_OUT;
-          if (d < reach && (!pv || psp < 3 || v.role === 'block' || (d < 12 && Math.abs(v.speed) < 1.5)) && officersOut() < OFFICERS_MAX) {
+          if (d < reach && (!pv || psp < 3 || v.role === 'block' || (d < 12 && Math.abs(v.speed) < 1.5)) && officersOut() < officerCap()) {
             v.role = v.role === 'block' ? 'blockOut' : 'out';
             v.outT = 0;
           }
@@ -1971,9 +2140,53 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.cop.slot = chaseIx;
             v.cop.ram = heat.level >= 3 && chaseIx % 2 === 0 && (game.time % 7) < 4;
             v.cop.pace = rulesFor(heat.level).pace;
+            v.cop.parkE = v === parker ? park.e : -1;
           }
           chaseIx++;
-          chaseStep(v.cop, v, dt, target, chaseCtx);
+          // No way on (a queue that does not move, two cars nose to nose):
+          // out of the player's sight it is replaced by a fresh unit; in
+          // sight it backs off and plans again. Progress is 4 m.
+          if (Math.hypot(v.x - v.progX, v.z - v.progZ) > 4 || d < 20 || !(v.progT >= 0)) {
+            v.progX = v.x;
+            v.progZ = v.z;
+            v.progT = 0;
+          } else v.progT += dt;
+          if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z)))) {
+            despawn(i);
+            chasing--;
+            continue;
+          }
+          // Held up near the scene (behind a car whose officers are out, a
+          // box-in) at heat 2 and up: its officers get out too.
+          if (v.progT > 2 && d < STALL_OUT && heat.level >= 2 && v.outCool <= 0 && (!pv || psp < 3) &&
+            playerUp(game) && (p.y || 0) < 3 && officersOut() < officerCap()) {
+            v.role = 'out';
+            v.outT = 0;
+            continue;
+          }
+          if (v.progT > STALL_GONE && v.cop && v.cop.reverse <= 0) {
+            v.cop.reverse = 1.2;
+            v.cop.revStraight = true;
+            v.cop.lane = 1 - v.cop.lane;
+            v.progT = 0;
+          }
+          if (v === parker) {
+            parkTarget.x = park.x;
+            parkTarget.z = park.z;
+            parkTarget.heading = park.heading;
+            chaseStep(v.cop, v, dt, parkTarget, chaseCtx);
+            // Parked at the curb: the officers get out and walk.
+            // (Or held up short of it, a queue at the light: where it stands,
+            // on the roadway, once it has stood a second.)
+            const dp = Math.hypot(v.x - park.x, v.z - park.z);
+            const sf = city.surfaceAt;
+            const held = dp < PARK_NEAR && v.progT > 1 && (typeof sf !== 'function' || sf(v.x, v.z) === 1);
+            if ((dp < PARK_AT || held) && Math.abs(v.speed) < 0.6 && v.outCool <= 0 &&
+              playerUp(game) && officersOut() < officerCap()) {
+              v.role = 'out';
+              v.outT = 0;
+            }
+          } else chaseStep(v.cop, v, dt, target, chaseCtx);
         } else driveStep(v.ai, v, dt, trafficCtx);
       }
       setSiren(anySiren);

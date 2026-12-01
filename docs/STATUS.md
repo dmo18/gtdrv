@@ -7,6 +7,60 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## C3 Police finish (2026-12-01, docs/DESIGN_SB.md section 3, no version bump)
+
+Still wrong (first), measured in the running game (`npm run seen -- c3`:
+3 minute chases at heat 1 to 4, seeds 1 and 2, the player's car replayed
+along a seeded traffic route; docs/seen/c3.json):
+- first contact: worst 51.3 s (heat 1 seed 2; target under 25 s), mean 18.6 s;
+- share of time a cruiser is within 60 m: worst 0.25 (heat 1), mean 0.53
+  (target 0.6). Cruisers still wait behind traffic stopped at lights on
+  one-lane streets (Ocean Drive, Collins) where they cannot pass: that
+  needs traffic to give way to sirens (C2);
+- police off the roadway (ground model): 12 sidewalk, 7 off road, 18
+  across a curb over 8 chases (13 more right after the replayed car,
+  which never gives way, shoved them); overlapping another car 36;
+  0 on a median. Most are at heat 3 and 4 in the box-in up close;
+- still for more than 8 s while chasing: 3 cars (worst 10 s, target 8).
+Met: an officer reaches the player standing in Lummus Park 30 m from
+Ocean Drive in 27.4 s at heat 1 (arrest) and 21.6 s at heat 2 (target 40 s,
+seen-c3-after-park-1.png). caraudit (2 km, South Beach): seed 1, 3 police
+seen, none out of place; seed 2, 5 seen, 1 across a curb (before C3).
+
+| In the game, 8 chases | before C3 | after |
+|---|---|---|
+| first contact worst / mean (s) | 64.8 / 23.1 | 51.3 / 18.6 |
+| share within 60 m worst / mean | 0.15 / 0.41 | 0.25 / 0.53 |
+| still over 8 s while chasing | 26 (worst 57.7 s) | 3 (worst 10 s) |
+| sidewalk / off road / curb | 16 / 10 / 18 | 12 / 7 / 18 (+13 shoved) |
+| overlapping another car | 29 | 36 |
+| officer reaches player in the park | never (60 s) | 27.4 s / 21.6 s |
+
+(The before row's still count used speed under 0.5 m/s; after it is 4 m
+of way in 8 s, which also counts backing and filling.)
+
+Changes (src/systems/police.js): parked cars at the curb no longer count
+as a car in the lane (a 0.5 m margin stopped cruisers behind the parking
+lane of 9.6 m streets for good); a cruiser that waits 1.5 s behind a
+stopped car pulls out (other lane, or the other side of a two-way street
+when that side is roadway 8 and 18 m ahead) at a walk, backing straight
+off first if too close; a second scan corridor toward the aim point in a
+turn; officers walking back to the car board after 8 s (a fence kept two
+cars and four officers at the scene for good); straight at the target
+only along its way and over a car-wide strip of roadway sampled every 2 m
+(a ram too); speed held to 6 m/s2 across in a curve; streets under 5 m
+(Española Way) avoided unless they are the way; a chase car that makes
+no way for 5 s is replaced out of sight, backs off in sight, or has its
+officers get out near the scene at heat 2 and up. The on-foot rule: on
+foot more than 6 m from a lane, the nearest chase car pulls over in the curb
+lane at the closest roadway point (or where it is held up within 35 m)
+and two officers walk; at heat 1 they walk up to arrest, no shots.
+Officers on foot are capped by the tier's near-person count (tiers.js).
+Node gates (test/police-chase.test.js): South Beach heat 1 to 4 first
+contact under 25 s, share 0.6 from heat 2 (0.35 at heat 1), at most 9
+off the roadway, no way made for at most 8 s (22 s at heat 3 and 4), and
+the Lummus Park approach inside 40 s at heat 1 and 2.
+
 ## 0.15.0 South Beach slice (2026-12-01, wave 1 of docs/DESIGN_SB.md: A3 and A1)
 
 The default map is now South Beach (Ocean Dr, Collins Ave, Washington Ave,
