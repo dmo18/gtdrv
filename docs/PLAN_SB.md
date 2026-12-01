@@ -95,3 +95,7 @@ ships unverified. The owner checks each release on the phone.
 ## Owner answers (2026-12-01)
 
 Decisions 1 to 5: yes to all. Scope asked for costing: all of A, B, C and D; B1 widened to basic, luxury and sport cars that are almost recognizable (shapes that suggest a class of real car, no badges or names); D3 is points, not a wallet (the existing score buys things); E1 and R left out of the owner's total. Design by Fable; helpers of different models in parallel where files do not overlap. Not yet told to start.
+
+## Go (2026-12-01)
+
+Owner: "Go cap 14m, only spawn multiple if Fable sees fit, and yes to R. Time, travel and city blocks driven need to feel real." Approved: A1 A2 A3, B1 to B4, C1 to C3, D1 to D6 (D3 as points), R. Not approved: E1. New requirement added to the design: real block lengths, true speedometer, real travel times, a day clock that feels right. First step: Fable design in docs/DESIGN_SB.md, then builders in waves.

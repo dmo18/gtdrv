@@ -76,3 +76,7 @@ Cap raised to 16M (about 9.6M used). Pacing rules: one helper at a time, never t
 - 0.14.2, 0.14.3 and 0.14.4 published and verified live. Round total about 57.9M of 60M. Owner: cap stays at 60M, no large runs until the work proves itself. Stopped for owner verdict after 0.14.4.
 
 - 0.14.5 and 0.14.6 published and verified live (recovery steps 1 to 3). Round total about 59.7M of 60M: cap reached. Stopped; steps 4 to 6 of docs/RECOVERY.md wait for the owner's cap decision.
+
+## South Beach run (started 2026-12-01)
+
+Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, parallel helpers only where the Fable design judges it safe). Counter starts at 0; the earlier round closed at about 59.7M of 60M.
