@@ -22,6 +22,7 @@ export const START_SPEED = 4; // m/s: a parked car with its siren on moves nobod
 export const KEEP_SPEED = -1; // m/s: once pulled over, cars wait whatever its speed (MAX_YIELD caps it)
 export const MAX_YIELD = 25; // s: no car is held longer than this in one go
 export const COOLDOWN = 8; // s: after a maximum hold a car drives on before it may yield again
+export const BLOCKED_SPEED = 2, BLOCKED_AHEAD = 18, BLOCKED_LAT = 2.2; // a siren car this slow, this close behind in the lane: drive on
 export const PULL_SPEED = 6; // m/s: speed cap while moving to the curb
 
 // Is this vehicle a siren vehicle that traffic should react to?
@@ -60,6 +61,10 @@ export function yieldTarget(car, siren, out, engaged = false) {
   out.lat = lat;
   if (Math.abs(lat) >= YIELD_LATERAL) return out;
   const ch = Math.cos(car.heading) * fx + Math.sin(car.heading) * fz;
+  // In its lane right ahead of a siren car that has come to a stop behind
+  // it: no room was found to pull over, so it drives on and clears the way
+  // (it stood there and held the cruiser for up to MAX_YIELD, C3 round 3).
+  if (ch > 0.5 && sp < BLOCKED_SPEED && along > 0 && along < BLOCKED_AHEAD && Math.abs(lat) < BLOCKED_LAT) return out;
   const passed = -YIELD_PAST;
   if (ch > 0.5) out.yield = along > passed && along < YIELD_RANGE;
   else if (ch < -0.5) out.yield = along > passed && along < YIELD_ONCOMING;

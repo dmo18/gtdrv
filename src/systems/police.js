@@ -492,7 +492,10 @@ function attach(cop, v, tx, tz) {
   const ux = (b.x - a.x) / e.length, uz = (b.z - a.z) / e.length;
   const dot = Math.cos(v.heading) * ux + Math.sin(v.heading) * uz;
   let from;
-  if (Math.abs(v.speed) > 4) from = (dot >= 0) === (v.speed >= 0) ? e.a : e.b;
+  // The way it faces, backing up too (a car backing off a queue was put on
+  // the road the other way and U-turned over the sidewalk, C3 round 3).
+  if (Math.abs(v.speed) > 4 && Math.abs(dot) > 0.3) from = dot >= 0 ? e.a : e.b;
+  else if (Math.abs(v.speed) > 4) from = (dot >= 0) === (v.speed >= 0) ? e.a : e.b;
   // Slow but facing along the road: on the way it faces (a U-turn on the
   // spot takes a narrow street's sidewalk); it turns at a junction.
   else if (Math.abs(dot) > 0.5) from = dot >= 0 ? e.a : e.b;
