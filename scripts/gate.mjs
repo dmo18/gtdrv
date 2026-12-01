@@ -12,7 +12,7 @@ const node = process.execPath;
 const steps = [
   ['lint', 'npx', ['eslint', '.']],
   ['test', node, ['--test', 'test/*.test.js']],
-  ['build', node, ['scripts/build.mjs']],
+  ['build', node, ['scripts/build.mjs', '--clean']],
   ['release:check', node, ['scripts/release-check.mjs']],
   ['smoke --extra', node, ['scripts/smoke.mjs', '--extra']],
   // multi-touch steering at the owner's phone sizes: no lost, stolen, reversed or stuck steer (docs/UI.md)
