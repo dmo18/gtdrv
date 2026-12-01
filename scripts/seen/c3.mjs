@@ -162,7 +162,7 @@ function pageSetup() {
     v.x = v.px = x; v.z = v.pz = z; v.heading = v.pheading = h; v.vx = v.vz = v.speed = 0;
     return v;
   };
-  const ROLES = { chase: 1, out: 1, block: 1, blockOut: 1 };
+  const ROLES = { chase: 1, out: 1, stage: 1, block: 1, blockOut: 1 };
   // One chase: state kept on window.__c3 so it can stop for a picture and go on.
   window.__c3start = (level, path) => {
     const v = inCar(path[0], path[1], path[2]);

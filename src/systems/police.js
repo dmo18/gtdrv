@@ -1140,6 +1140,7 @@ const BLOCK_COOL = 20; // seconds between roadblocks
 const BLOCK_MIN = 100, BLOCK_MAX = 190;
 const OFFICER_THINK = 0.2;
 const STALL_OUT = 45; // m: held up this close to the player, its officers get out
+const STAGE_MAX = 130, STAGE_TIME = 8; // m from a stopped player a held-up unit stands by; s before it tries the way again
 const STALL_GONE = 5; // s a chase car may make no way before it is replaced or backs off
 const RETURN_MAX = 8;
 const FOOT_LANE = 6; // m from a lane: farther on foot, a car pulls over and officers walk
@@ -1152,7 +1153,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const city = game.city;
   const heat = createHeat();
   const orng = createRng(seed); // officers' own dice (deterministic)
-  const cars = []; // managed police vehicles (v.role: 'patrol' | 'chase' | 'out' | 'block' | 'leave')
+  const cars = []; // managed police vehicles (v.role: 'patrol' | 'chase' | 'out' | 'stage' | 'block' | 'leave')
   const near = [];
   const facts = {
     speeding: 0, crashedTraffic: false, startledPed: false, seenByPolice: false,
@@ -2146,11 +2147,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       } else park.ok = false;
       for (let i = cars.length - 1; i >= 0; i--) {
         const v = cars[i];
-        if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'block')) {
+        if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage' || v.role === 'block')) {
           if (!v.officers) toLeave(v);
         }
         if (heat.level < MAX_HEAT && v.role === 'block' && !v.officers) toLeave(v);
-        if (heat.level > 0 && (v.role === 'chase' || v.role === 'out')) chasing++;
+        if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) chasing++;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
         if (v.role === 'chase' && chasing > unitsFor(heat.level, max)) {
           toLeave(v);
@@ -2171,10 +2172,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             continue;
           }
           blocks++;
-        } else if (d > (v.role === 'chase' || v.role === 'out' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
+        } else if (d > (v.role === 'chase' || v.role === 'out' || v.role === 'stage' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
           (v.role === 'patrol' && v.ai && (v.ai.stuck || v.ai.dead) && d > 120)) {
           despawn(i);
-          if (v.role === 'chase' || v.role === 'out') chasing--;
+          if (v.role === 'chase' || v.role === 'out' || v.role === 'stage') chasing--;
           continue;
         }
         if (v.role !== 'dead' && v.occ && !v.copsDead && occupantsAlive(v) === 0) {
@@ -2231,6 +2232,18 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           }
           continue;
         }
+        if (v.role === 'stage') {
+          // Standing by behind the scene: on again when the player moves
+          // off, or after a while to see if the way has cleared.
+          anySiren = true;
+          hold(v.controls);
+          v.stageT += dt;
+          if ((pv && psp >= 3) || v.stageT > STAGE_TIME || d > STAGE_MAX) {
+            v.role = 'chase';
+            v.progT = -1;
+          }
+          continue;
+        }
         if (v.role === 'block') {
           anySiren = true;
           hold(v.controls);
@@ -2265,6 +2278,14 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             playerUp(game) && (p.y || 0) < 3 && officersOut() < officerCap()) {
             v.role = 'out';
             v.outT = 0;
+            continue;
+          }
+          // The player stopped and the way to the scene full of cars (other
+          // units, their officers out): it stands by where it is. (It backed
+          // and filled behind them for 40 s, C3 round 3.)
+          if (v.progT > STALL_GONE && d < STAGE_MAX && (!pv || psp < 3) && Math.abs(v.speed) < 1) {
+            v.role = 'stage';
+            v.stageT = 0;
             continue;
           }
           if (v.progT > STALL_GONE && v.cop && v.cop.reverse <= 0) {

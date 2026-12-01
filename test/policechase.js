@@ -172,7 +172,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
       if (!v.police || v.kind !== 'car' || v.removed) continue;
-      if (v.role !== 'chase' && v.role !== 'out' && v.role !== 'block' && v.role !== 'blockOut') continue;
+      if (v.role !== 'chase' && v.role !== 'out' && v.role !== 'stage' && v.role !== 'block' && v.role !== 'blockOut') continue;
       seen.add(v);
       if (!born.has(v)) {
         born.set(v, k);
@@ -186,6 +186,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
         if (!A) anchor.set(v, (A = { x: v.x, z: v.z, k }));
         if (Math.hypot(v.x - A.x, v.z - A.z) > 4 || d < 20) { A.x = v.x; A.z = v.z; A.k = k; }
         stillMax = Math.max(stillMax, (k - A.k) * DT);
+        if (trace && (k - A.k) * DT > (trace.longAt || 20) && !trace.longSeen) { trace.longSeen = true; if (trace.get(v)) trace.long = trace.get(v).slice(); }
         if (trace && (k - A.k) * DT > 8 && !trace.stillSeen) { trace.stillSeen = true; if (trace.get(v)) trace.still = trace.get(v).slice(); }
         const t = Math.abs(v.speed) < 0.5 && d > 20 ? (still.get(v) || 0) + DT : 0;
         still.set(v, t);
