@@ -24,7 +24,8 @@ const COUNTS = {
   'miami-south': { garages: 1, adventures: 2, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
   // A1 South Beach slice, measured 2026-12-01 (docs/STATUS.md "A1 South
   // Beach slice"): no garage, adventure or course lies in the slice yet.
-  'south-beach': { garages: 0, adventures: 0, courses: 0, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
+  // A1b: the slice's own flavour (regioncontent.js FLAVOUR) adds two courses.
+  'south-beach': { garages: 0, adventures: 0, courses: 2, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
 };
 
 test('content counts per region are pinned', () => {
@@ -51,6 +52,7 @@ test('the content floor: start, garages, adventures, courses, a pier with boats,
     // Garages, adventures, courses, routes inside the crop.
     // (A1: the slice has none yet; placing them is outside A1, docs/STATUS.md.)
     if (id !== 'south-beach') assert.ok(c.garages.length >= 1 && c.adventures.length >= 1 && c.courses.length >= 1, id);
+    else assert.ok(c.courses.length >= 1, id);
     // A pier on the main land with boats beside it.
     const main = c.piers.filter((p) => p.label !== 'Airfield Dock');
     assert.ok(main.length >= 1, id + ' pier');

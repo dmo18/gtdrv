@@ -357,6 +357,8 @@ const OFFERED = {
   'miami-north': ['a-sunchaser', 'a-tidewinder'],
   'miami-west': ['a-civic-ledger'],
   'miami-south': ['a-roads-end', 'a-hammock-trail'],
+  // A1b: no adventure lies 40 m inside the South Beach slice.
+  'south-beach': [],
 };
 
 test('regions: each offers the adventures it holds (the table of PLAN_V2 3.2), every one in exactly one', () => {

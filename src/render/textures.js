@@ -324,15 +324,19 @@ function makePaint(rng, N) {
 // ------------------------------------------------------------ atlas tool ----
 // Packs named pictures onto one canvas in rows and remembers where.
 let atlasWarned = false;
-function createAtlas(size, height = size) {
-  const c = canvas(size, height), e = canvas(size, height);
-  const g = c.getContext('2d'), ge = e.getContext('2d');
-  ge.fillStyle = '#000';
-  ge.fillRect(0, 0, size, height);
+// measure: lay out only (no canvas, nothing drawn): `missed` then says
+// whether every picture fits (makeDetails sizes its atlas with it).
+function createAtlas(size, height = size, measure = false) {
+  const c = measure ? null : canvas(size, height), e = measure ? null : canvas(size, height);
+  const g = c ? c.getContext('2d') : null, ge = e ? e.getContext('2d') : null;
+  if (ge) {
+    ge.fillStyle = '#000';
+    ge.fillRect(0, 0, size, height);
+  }
   let x = 0, y = 0, rowH = 0;
   const rects = {};
-  return {
-    c, e, g, ge, rects,
+  const A = {
+    c, e, g, ge, rects, missed: 0,
     // draw(g, ge, w, h) paints at the origin; both contexts are moved.
     add(name, w, h, draw) {
       if (x + w > size) {
@@ -341,9 +345,17 @@ function createAtlas(size, height = size) {
         rowH = 0;
       }
       if (y + h > height) {
+        A.missed++;
+        if (measure) return;
         // Out of room: leave this picture out rather than stop the game.
         // Its users check for the missing entry (props.js, buildings.js).
         if (!atlasWarned) { atlasWarned = true; console.warn('atlas full, skipped: ' + name + ' (further misses not logged)'); }
+        return;
+      }
+      if (measure) {
+        rects[name] = { w, h };
+        x += w;
+        rowH = Math.max(rowH, h);
         return;
       }
       for (const ctx of [g, ge]) {
@@ -362,6 +374,7 @@ function createAtlas(size, height = size) {
       rowH = Math.max(rowH, h);
     },
   };
+  return A;
 }
 
 // -------------------------------------------------------- ground decals ----
@@ -1129,12 +1142,15 @@ function fitText(g, text, w, h, family, weight = 'bold') {
   g.textBaseline = 'middle';
 }
 
-function makeDetails(rng, streetNames) {
+function makeDetails(rng, streetNames, layoutOnly = false) {
   // The sign atlas holds every street name of the region (docs/PLAN_V3.md
   // 2.1 item 11): past 32 names the atlas doubles in height and the
   // plates (white on green, drawn last) get a little lower.
+  // The atlas is 1024 tall when everything fits (the island), else 2048:
+  // a first pass lays it out without drawing (A1b: South Beach's 27 names
+  // overflowed 1024 and the posters were left out).
   const many = streetNames.length > 32;
-  const A = createAtlas(1024, many ? 2048 : 1024);
+  const fill = (A) => {
   const addPlates = () => {
     const ph = many ? 24 : 32;
     streetNames.forEach((name, i) => {
@@ -1441,12 +1457,29 @@ function makeDetails(rng, streetNames) {
   });
   // Every name of a Miami region: in the added rows below.
   if (many) addPlates();
+  };
+  const probe = createAtlas(1024, many ? 2048 : 1024, true);
+  fill(probe);
+  const height = many || probe.missed ? 2048 : 1024;
+  if (layoutOnly) {
+    const fit = createAtlas(1024, height, true);
+    fill(fit);
+    return { height, missed: fit.missed, rects: fit.rects };
+  }
+  const A = createAtlas(1024, height);
+  fill(A);
   return {
+    // (missed: pictures left out even at 2048; 0 for every map today.)
+    missed: A.missed,
     map: toTexture(A.c, { repeat: false }),
     emissiveMap: toTexture(A.e, { repeat: false, aniso: 4 }),
     rects: A.rects,
   };
 }
+
+// The sign atlas a set of plate names gets, laid out without drawing (node
+// tests: every region's set fits). { height, missed, rects }.
+export const detailsLayout = (streetNames = []) => makeDetails(null, streetNames, true);
 
 // Builds every texture once. streetNames: plate labels, in atlas order.
 export function createTextures(seed, streetNames = []) {

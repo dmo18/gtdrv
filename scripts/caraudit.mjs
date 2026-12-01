@@ -58,7 +58,7 @@ function wayOf(region) {
   const path = [];
   let lx = NaN, lz = NaN;
   runLongDrive(W, {
-    region, seed: 1, spec: 'sedan', km: KM + 1, maxSteps: Math.round(KM * 1000 / 3 * 60),
+    region, seed: +arg('--seed', 1), spec: 'sedan', km: KM + 1, maxSteps: Math.round(KM * 1000 / 3 * 60),
     onStep(step, car) {
       const d = Math.hypot(car.x - lx, car.z - lz);
       if (!(d < 2)) { path.push(+car.x.toFixed(2), +car.z.toFixed(2)); lx = car.x; lz = car.z; }

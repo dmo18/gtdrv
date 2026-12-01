@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import { createMiamiCity } from '../../src/world/miami.js';
 import { canDrive, lanePoint, lanesPerDirection } from '../../src/world/citygen.js';
-import { etaSeconds, etaWithin, TRIPS, METERS_PER_MILE, holdSeconds } from '../../src/core/realfeel.js';
+import { etaSeconds, etaWithin, TRIPS, METERS_PER_MILE, holdSeconds, SIGNAL_PLANS } from '../../src/core/realfeel.js';
 import { SAVE_KEY } from '../../src/core/save.js';
 import { MAP_CHOICE_KEY } from '../../src/world/maps.js';
 
@@ -87,7 +87,7 @@ function tripRoute(street, from, to) {
       stops.push({ i, node: T.id, hor: !!e.horizontal, kind });
     }
   }
-  return { pts, stops, length: p.length, edges: p.steps.map((s) => s.e), signals, stopSigns };
+  return { pts, stops, length: p.length, edges: p.steps.map((s) => s.e), signals, stopSigns, plans: SIGNAL_PLANS };
 }
 
 // The in-page law-abiding driver. Signal state as systems/traffic.js reads
@@ -95,8 +95,18 @@ function tripRoute(street, from, to) {
 const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
   const g = window.__rw, v = g.player.vehicle, N = g.city.nodes;
   const SIG = { cycle: 24, green: 9, amber: 2.5 };
+  const PL = route.plans;
   const light = (n, hor) => {
     if (!n.signal) return 'green';
+    if (n.plan) {
+      // A plan of core/realfeel.js (world/citygen.js signalState).
+      const p = PL[n.plan], off = n.phase !== undefined ? n.phase : n.offset !== undefined ? n.offset : (n.sigC === undefined ? n.id : n.sigC) * 7;
+      let t = ((g.time || 0) + off) % n.plan;
+      if (t < 0) t += n.plan;
+      if (hor === n.mainH) return t < p[0] ? 'green' : t < p[0] + p[1] ? 'amber' : 'red';
+      const u = t - (p[0] + p[1] + p[2]);
+      return u >= 0 && u < p[3] ? 'green' : u >= p[3] && u < p[3] + p[4] ? 'amber' : 'red';
+    }
     const off = n.phase !== undefined ? n.phase : (n.sigC === undefined ? n.id : n.sigC) * 7;
     let t = ((g.time || 0) + off) % SIG.cycle;
     if (t < 0) t += SIG.cycle;
@@ -108,6 +118,8 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
   const odo0 = g.progress.stats.distance || 0;
   let k = 0, steps = 0, held = 0, redStops = 0, wasStopped = false, dist = 0, px = v.x, pz = v.z, si = 0, topMph = 0;
   const cars = (g.traffic && g.traffic.cars) || [];
+  const slots = (g.peds && g.peds.slots) || [];
+  let yieldS = 0;
   while (k < n - 2 && steps < maxS * 60) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
     while (k < n - 1 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++;
@@ -138,6 +150,16 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
       const rx = o.x - v.x, rz = o.z - v.z, along = rx * fx + rz * fz, lat = -rx * fz + rz * fx;
       if (along > 0 && along < 35 && Math.abs(lat) < 2.0) target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, along - 9)));
     }
+    // People on the road ahead (a crosswalk, a person stepping out): yield.
+    for (let q = 0; q < slots.length; q++) {
+      const pd = slots[q].ped;
+      if (!pd || !pd.active) continue;
+      const rx = pd.x - v.x, rz = pd.z - v.z, along = rx * fx + rz * fz, lat = -rx * fz + rz * fx;
+      if (along > 0 && along < 16 && Math.abs(lat) < 2.6 && g.city.onRoad(pd.x, pd.z)) {
+        target = Math.min(target, Math.sqrt(2 * 3 * Math.max(0, along - 4)));
+        if (sp < 0.5) yieldS += 1 / 60;
+      }
+    }
     src.steer = Math.max(-1, Math.min(1, d * 2.2));
     const err = target - sp;
     src.throttle = err > 0 ? Math.min(1, err * 0.6) : 0;
@@ -153,7 +175,14 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
   src.brake = 1;
   g.__tick(90, 0, false);
   src.brake = 0;
-  return { reached: k >= n - 2, seconds: +(steps / 60).toFixed(1), meters: Math.round(dist), odometer: Math.round((g.progress.stats.distance || 0) - odo0), stops: redStops, topMph: +topMph.toFixed(1) };
+  const near = [];
+  if (k < n - 2) {
+    for (let c = 0; c < cars.length; c++) {
+      const o = cars[c];
+      if (o && Math.hypot(o.x - v.x, o.z - v.z) < 60) near.push([o.spec && o.spec.body, Math.round(o.x), Math.round(o.z), +(o.speed || 0).toFixed(1), o.driver ? Object.keys(o.driver).filter((q) => /stop|yield|oncoming|exit|box|busy/i.test(q)).map((q) => q + '=' + JSON.stringify(o.driver[q])).join(' ') : Object.keys(o).slice(0, 12).join(',')]);
+    }
+  }
+  return { near, at: [Math.round(v.x), Math.round(v.z)], reached: k >= n - 2, yieldS: +yieldS.toFixed(1), seconds: +(steps / 60).toFixed(1), meters: Math.round(dist), odometer: Math.round((g.progress.stats.distance || 0) - odo0), stops: redStops, topMph: +topMph.toFixed(1) };
 };
 
 // The speedometer: hold the shown speed at 30 mph (the HUD text) and time
@@ -294,12 +323,24 @@ export async function run(h) {
     ['washington', 'Washington Avenue', '5th Street', '17th Street', TRIPS.washington.band],
     ['collins', 'Collins Avenue', '17th Street', '5th Street', TRIPS.collins.band],
   ];
-  for (const [key, street, from, to, band] of !want('trips') ? [] : h.quick ? trips.slice(0, 1) : trips) {
+  // --trip=<key>: one trip; --repeat=n: drive it n times from different
+  // moments of the light cycles (25 s apart) and judge the mean.
+  const only = h.flags.trip ? String(h.flags.trip) : null, rep = Math.max(1, +(h.flags.repeat || 1));
+  for (const [key, street, from, to, band] of !want('trips') ? [] : h.quick ? trips.slice(0, 1) : trips.filter((t) => !only || t[0] === only)) {
     const r = tripRoute(street, from, to);
     if (!r) { fails.push(`no legal way along ${street} from ${from} to ${to}`); continue; }
-    await h.at(r.pts[1].x, r.pts[1].z, Math.atan2(r.pts[3].z - r.pts[1].z, r.pts[3].x - r.pts[1].x));
-    await h.steps(30, 10);
-    const d = await h.page.evaluate(DRIVE_TRIP, [r, 900, drawEvery]);
+    let d = null;
+    const runs = [];
+    for (let q = 0; q < rep; q++) {
+      await h.at(r.pts[1].x, r.pts[1].z, Math.atan2(r.pts[3].z - r.pts[1].z, r.pts[3].x - r.pts[1].x));
+      await h.steps(30 + q * 25 * 60, 120);
+      const one = await h.page.evaluate(DRIVE_TRIP, [r, 600, drawEvery]);
+      runs.push(one.seconds);
+      if (!d) d = one;
+      else { d.seconds += one.seconds; d.reached = d.reached && one.reached; }
+    }
+    d.seconds = +(d.seconds / rep).toFixed(1);
+    if (rep > 1) { numbers[key + 'Runs'] = rep; console.log(key, 'runs', runs.join(' '), 'mean', d.seconds); }
     const eta = etaSeconds(r.edges, r.signals, r.stopSigns);
     numbers[key + 'Seconds'] = d.seconds;
     numbers[key + 'RouteM'] = Math.round(r.length);
@@ -309,7 +350,9 @@ export async function run(h) {
     numbers[key + 'StopSigns'] = r.stopSigns;
     numbers[key + 'EtaSeconds'] = Math.round(eta);
     numbers[key + 'TopMph'] = d.topMph;
+    numbers[key + 'PedYieldS'] = d.yieldS;
     check(d.reached, `${key}: did not arrive ${JSON.stringify(d)}`);
+    if (!d.reached) console.log('stuck near', JSON.stringify(d.at), JSON.stringify(d.near));
     check(d.seconds >= band[0] && d.seconds <= band[1], `${key}: ${d.seconds} s outside ${band}`);
     check(etaWithin(eta, d.seconds) || ETA_TOL === 0, `${key}: ETA ${Math.round(eta)} s against ${d.seconds} s`);
     if (key === 'ocean') check(numbers.oceanTripMi === 0.9, 'Ocean Drive trip meter ' + numbers.oceanTripMi);
@@ -324,15 +367,18 @@ export async function run(h) {
       ['5th Street', 'Euclid Avenue', 'Ocean Drive'], ['Lincoln Road', 'Meridian Avenue', 'Washington Avenue'], ['10th Street', 'Pennsylvania Avenue', 'Ocean Drive'],
       ['Meridian Avenue', '17th Street', '6th Street'], ['Española Way', 'Drexel Avenue', 'Washington Avenue'], ['17th Street', 'Meridian Avenue', 'Collins Avenue'],
     ];
-  for (const [street, from, to] of views) {
+  // --streets=a,b (substrings) narrows the views; --tag=before suffixes the pictures.
+  const pick = h.flags.streets ? String(h.flags.streets).toLowerCase().split(',') : null, sfx = h.flags.tag ? '-' + h.flags.tag : '';
+  for (const [street, from, to] of views.filter((v) => !pick || pick.some((q) => v[0].toLowerCase().includes(q)))) {
     const r = tripRoute(street, from, to) || tripRoute(street, to, from);
     if (!r) { fails.push('no way for pictures on ' + street); continue; }
     const tag = street.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     for (const [name, i] of [['mid', Math.floor(r.pts.length * 0.45)], ['junction', Math.max(1, (r.stops[1] || r.stops[0] || { i: 8 }).i - 8)]]) {
       const a = r.pts[Math.min(i, r.pts.length - 3)], b = r.pts[Math.min(i + 2, r.pts.length - 1)];
       await h.at(a.x, a.z, Math.atan2(b.z - a.z, b.x - a.x));
-      await h.steps(20, 10);
-      await h.shot(`${tag}-${name}`);
+      // (The city streams its near tiles in over frames: draw often.)
+      await h.steps(300, 2);
+      await h.shot(`${tag}-${name}${sfx}`);
     }
   }
 

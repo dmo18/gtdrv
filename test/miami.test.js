@@ -420,9 +420,9 @@ test('map choice: the Beach is the default, ?map=island still reaches the island
   assert.equal(mapFromSearch('?autostart&map=miami'), 'miami');
   assert.equal(mapFromSearch('?map=island'), 'island');
   assert.equal(mapFromSearch('?autostart&map=island'), 'island');
-  assert.equal(mapFromSearch('?map=Miami%00'), 'miami-beach');
-  assert.equal(mapFromSearch('?map=elsewhere'), 'miami-beach');
-  assert.equal(mapFromSearch('%%%'), 'miami-beach');
+  assert.equal(mapFromSearch('?map=Miami%00'), 'south-beach');
+  assert.equal(mapFromSearch('?map=elsewhere'), 'south-beach');
+  assert.equal(mapFromSearch('%%%'), 'south-beach');
 });
 
 test('deterministic: the same data builds the same city', () => {

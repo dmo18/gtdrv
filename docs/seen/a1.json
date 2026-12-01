@@ -1,7 +1,7 @@
 {
   "item": "a1",
-  "pass": false,
-  "ms": 148789,
+  "pass": true,
+  "ms": 35131,
   "map": "south-beach",
   "size": [
     780,
@@ -9,45 +9,11 @@
   ],
   "quick": false,
   "numbers": {
-    "freshLoadMs": 2351,
-    "freshMemMB": 109,
-    "freshStartOffM": 0.03,
-    "pickerPreviewTags": 5,
-    "pickerFirstIsSB": 1,
-    "beachLoadMs": 2840,
-    "beachMemMB": 139,
-    "wakeMapIsSB": 1,
-    "wakeOffM": 0,
-    "wakeScoreKept": 1,
-    "longKm": 10,
-    "longStuck": 1,
-    "longOffroad": 1,
-    "longMesh": 0,
-    "longHit": 4,
-    "longWrongway": 0,
-    "fails": 1
+    "fails": 0
   },
   "pictures": [
-    "docs/preview/seen-a1-picker.png",
-    "docs/preview/seen-a1-wake.png",
-    "docs/preview/seen-a1-ocean-drive-mid.png",
-    "docs/preview/seen-a1-ocean-drive-junction.png",
-    "docs/preview/seen-a1-collins-avenue-mid.png",
-    "docs/preview/seen-a1-collins-avenue-junction.png",
-    "docs/preview/seen-a1-washington-avenue-mid.png",
-    "docs/preview/seen-a1-washington-avenue-junction.png",
-    "docs/preview/seen-a1-5th-street-mid.png",
-    "docs/preview/seen-a1-5th-street-junction.png",
-    "docs/preview/seen-a1-lincoln-road-mid.png",
-    "docs/preview/seen-a1-lincoln-road-junction.png",
-    "docs/preview/seen-a1-10th-street-mid.png",
-    "docs/preview/seen-a1-10th-street-junction.png",
-    "docs/preview/seen-a1-meridian-avenue-mid.png",
-    "docs/preview/seen-a1-meridian-avenue-junction.png",
-    "docs/preview/seen-a1-espa-ola-way-mid.png",
-    "docs/preview/seen-a1-espa-ola-way-junction.png",
-    "docs/preview/seen-a1-17th-street-mid.png",
-    "docs/preview/seen-a1-17th-street-junction.png"
+    "docs/preview/seen-a1-washington-avenue-mid-after.png",
+    "docs/preview/seen-a1-washington-avenue-junction-after.png"
   ],
   "problems": [],
   "pageErrors": []

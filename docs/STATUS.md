@@ -7,47 +7,61 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## A1 South Beach slice (2026-12-01, branch sb-a1, no version bump)
+## A1 South Beach slice (2026-12-01, branch sb-a1, A1b follow-up, no version bump)
 
 Still wrong (first):
-- South Beach does not start in the browser on this branch: the sign atlas of a
-  region with 32 street names or fewer is 1024 px tall and overflows ("atlas
-  full, skipped: poster2"), then render/props.js reads the missing poster and
-  the boot fails (TypeError reading u0). The slice has 27 names; every older
-  region has 94 or more. The fix is in render/textures.js makeDetails (not an
-  A1 file): `const many = streetNames.length > 32` must also hold for small
-  regions (or props.js must skip a missing poster). All in-game numbers below
-  were measured with `many` forced true, uncommitted.
-- Washington Avenue is drawn as a plain 4-lane road: no median, no left-turn
-  bays, no parking (map: one-way pairs with turn bays; world/pairmerge.js
-  merges them). Collins Avenue and 17th Street have no curb parking and 17th
-  is 1+1 where the map has 2+2. Not fixed (docs/SB_STREETS.md).
-- 5th Street at Ocean Drive (4814, 591): the turn path runs over the corner
-  sidewalk into a lot prop; the 10 km drive logs stuck 1, off road 1, hit 4
-  there (acceptance: stuck 0). Not fixed.
-- Five node tests fail on the slice only for size floors made for the big
-  regions, not for faults: test/junctions.test.js geometry (300 junctions;
-  the slice has 106), strip ends (1,000; 774) and lane steps (300 bends; 98),
-  test/streetalign.test.js pair paint ("0 of 0 yellow samples") and curb spots
-  ("0 off the lane"). The slice's own audit is clean: paint in junctions 0,
-  bad strip ends 0 (worst 0.04 m), slivers 0, lane steps 0, overlaps 2 samples
-  (4811, -1172). Those floors need a slice value from their owners.
-- test/miami.test.js "whole box builds in under 3 s" failed once at 3.3 s
-  under load (timing, not changed by A1).
-- Signals still run the 24 s cycle of world/citygen.js SIGNAL (2.5 asks 80 s,
-  100 s on 5th Street; citygen.js and traffic.js are not A1 files), so the
-  Washington (247 s) and Collins (252 s) trips are under their 270 to 420 s
-  bands, and traffic still drives its three fixed speeds, not edge.mph.
-- Ocean Drive's one-lane one-way jams: one full trip stopped behind a bus queue
-  for 15 minutes (a quick run made it in 227 s). Traffic is C2's.
-- No garage, adventure or course lies in the slice; the craft text still names
-  Gullwing Airfield (world/regioncontent.js FLAVOUR has no South Beach entry;
-  test/regioncontent.test.js "content floor" fails on that text line).
-- caraudit on the slice was not measured: two runs were killed (memory, then a
-  400 s limit) before printing.
-- Ocean Drive is one-way southbound in the data, so the reference trip runs
-  15th to 5th, not 5th to 15th.
+- npm run test:ci: 1454 tests, 17 failed before the last fixes; still failing
+  after them (all on the slice, written for the big regions or broken by the
+  slice's street overrides): eventspots (20 to 40 events a region, the slice
+  has 23; placement test), garages (no table row for the slice), pairmerge
+  ("few short split legs": Washington kept as a pair, 7 legs), roadlogic
+  (lane change count at straight joins; routability table has no slice row),
+  roadprofile (17th Street 2 + 2 against the tertiary cap in the width check;
+  lane tags kept 159 of 205), secrets (no slice row), service (no police
+  home), streetsection (R2 audit bounds: w1 225, cls 86, park 29, kindLanes
+  55, med 40), stunts (fewer than two ramps), world-density (979 lots under
+  the feature floor), network-audit (no slice entry). Plus the old TODO in
+  coplanar (Downtown). Each needs a slice row or a slice floor from its
+  owner, or a change to the street overrides.
+- 5th Street at Ocean Drive (4814, 591): the 10 km node drive still logs
+  stuck 1, off road 1, hit 4. Cause found: the planner makes a U-turn from
+  the eastbound half of 5th Street onto the westbound half at the node where
+  both meet Ocean Drive, and the traffic driver's keyhole (radius 7 m) swings
+  1 m past the north curb into a lot prop. The fix belongs in core/route.js or
+  systems/traffic.js (no U-turn through a pair's partner where the junction is
+  narrower than the keyhole), not in the A1b files. Not fixed.
+- The Ocean Drive jam behind a stopped bus did not recur in four trips (the
+  traffic system has no bus stops; its cause was not found).
+- Washington Avenue: kept as a divided road with curb parking and a 3.6 m
+  median, but the median is drawn as asphalt between two yellow lines, not
+  planted, and there are no left-turn bays (the halves keep 2 lanes). The
+  street audit shows 23 curb jogs at through junctions (worst 7.4 m at 12th
+  Street) where the data's halves meet at one node.
+- Ocean Drive trip 15th to 5th: 200.5 s mean of three starts (185.6, 212.2,
+  203.8), under its 210 to 330 s band: 20 mph, two signals and four stop signs
+  leave nothing to wait for, and no person crosses the road (peds stay on the
+  sidewalks). Its ETA (235 s) is within 20 percent.
+- No garage or adventure in the slice.
 
+A1b done: the sign atlas is sized by a layout pass (the slice boots; a
+missing picture draws no sign; test/signatlas.test.js); 80 s signal plans
+(100 s on 5th Street) with seeded per-junction offsets in the slice only
+(core/realfeel.js SIGNAL_PLANS, citygen.js signalState reads node.plan; the
+previews keep 24 s and their pins); street overrides by region
+(regions.js `streets`: Washington kept divided with curb parking and a
+median, Collins Avenue parks on both curbs, 17th Street 2 + 2); the slice's
+own flavour text, Lummus Landing and two courses; size floors by region class
+in junctions and streetalign tests (big regions unchanged; slice: 100
+junctions, 800 strip ends, 90 bends, 800 curb spots, 40 joints, 350 arms,
+0 yellow samples apart; it measured 107, 832, 94, 864, 44, 388, 0 of 0);
+slice pins re-measured in regions.test.js (buildings 98.5 %, lots 82 %, 2.5
+% of points may differ from the whole box: the slice draws its own streets).
+Measured A1b: trips Washington 325.3 s (ETA 318), Collins 335.1 s (ETA 335),
+Ocean 200.5 s mean (ETA 235); caraudit 2 km twice (seeds 1 and 7): 0 cars on
+sidewalks, medians, buildings or water (1 curb car beside traffic once);
+fresh start 0.03 m off, load 3.1 s, 81 MB; wake 0 m.
+
+A1 (first round):
 Done:
 - New region `south-beach` (regions.js), crop x 4317 to 5500, z -1460 to 690
   (x0 moved 17 m east of the design's 4300: Jefferson Avenue ran 9 to 17 m

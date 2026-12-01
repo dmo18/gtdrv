@@ -6,6 +6,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity, REGION_IDS } from './regionfixture.js';
+import { regionFor } from '../src/world/regions.js';
+
+// The South Beach slice (A1b, docs/STATUS.md "A1 South Beach slice") is
+// small and its one divided street (Washington Avenue) has a planted
+// median, so it has no yellow center line samples of a pair at all (0 of
+// 0) and fewer curb spots and joints than the big regions: its own floors,
+// a little under what it measured (864 curb spots, 44 joints, 388 arms, 0 of 0
+// yellow samples apart). The big regions keep theirs.
+const isSlice = (id) => !!regionFor(id) && !regionFor(id).preview;
 import { auditStreets } from './streetaudit.js';
 import { auditJunctions } from './junctionaudit.js';
 import { CURB_R_MAX, inJunctionArea, curbsAt } from '../src/world/junctions.js';
@@ -92,6 +101,10 @@ test('the two halves of a pair drawn as one road paint one double yellow, not tw
   let apart = 0, samples = 0;
   for (const id of REGION_IDS) {
     const r = streets(id);
+    if (isSlice(id)) {
+      assert.equal(r.yellowApart, 0, `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
+      continue;
+    }
     assert.ok(r.yellowApart < WAS[id], `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
     // Review 0.15: keep a per-region share bound next to the totals.
     assert.ok(r.yellowApart < 0.25 * r.yellowSamples, `${id}: ${r.yellowApart} of ${r.yellowSamples} apart is a quarter or more`);
@@ -106,10 +119,10 @@ test('curb parking spots stand in the drawn parking lane; borders do not step at
     const r = streets(id);
     // 0.13.7: 47 curb spots over 0.4 m off the lane as drawn (tapers and
     // side shifts), up to 3.9 m (Downtown SE 3rd Street).
-    assert.ok(r.curbSpots > 2000 && r.curbSpotOff === 0, `${id}: ${r.curbSpotOff} curb spots off the lane, worst ${JSON.stringify(r.curbWorst)}`);
+    assert.ok(r.curbSpots > (isSlice(id) ? 800 : 2000) && r.curbSpotOff === 0, `${id}: ${r.curbSpotOff} curb spots off the lane, worst ${JSON.stringify(r.curbWorst)}`);
     // A drawn curb steps at no joint of two edges (0.2 m at most), and
     // both curbs of every arm reach their junction's asphalt.
-    assert.ok(r.bends > 200 && r.bendStep === 0, `${id}: ${r.bendStep} joints with a step, worst ${r.bendDrawnMax}`);
-    assert.ok(r.arms > 1500 && r.mouthMiss === 0, `${id}: ${r.mouthMiss} arm mouths off the junction`);
+    assert.ok(r.bends > (isSlice(id) ? 40 : 200) && r.bendStep === 0, `${id}: ${r.bendStep} joints with a step, worst ${r.bendDrawnMax}`);
+    assert.ok(r.arms > (isSlice(id) ? 350 : 1500) && r.mouthMiss === 0, `${id}: ${r.mouthMiss} arm mouths off the junction`);
   }
 });

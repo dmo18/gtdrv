@@ -275,6 +275,8 @@ function findPartners(nodes, edges, lists, nameOf, G, partner, gapK) {
 // the edges a collapse made, after a collapse).
 export function collapsePairs(nodes, edges, opts = {}) {
   const curb = opts.curb || [];
+  // opts.keep: street names never merged (a region's keepPairs, A1b).
+  const keep = opts.keep && opts.keep.length ? new Set(opts.keep) : null;
   const NE = edges.length;
   const stats = { runs: 0, collapsed: 0, kept: 0, legs: 0 };
   // (Edges a collapse adds get ids from NE on, in newEdges.)
@@ -290,6 +292,7 @@ export function collapsePairs(nodes, edges, opts = {}) {
     const e = edges[k];
     // (cand(e), inline.)
     if (!(e.oneway && e.name && !e.causeway && !e.ped && e.lanesF !== undefined)) continue;
+    if (keep && keep.has(e.name)) continue;
     let l = byName.get(e.name);
     if (!l) { byName.set(e.name, (l = [])); l.id = lists.length; lists.push(l); }
     nameOf[k] = l.id;

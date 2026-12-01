@@ -19,7 +19,7 @@ import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
 import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS } from './regions.js';
-import { limitMph } from '../core/realfeel.js';
+import { limitMph, signalMainLen } from '../core/realfeel.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -898,12 +898,15 @@ const GROW_F64 = (a, n) => {
 function readWays(data, S, crop, landCell, coastLand, baseLand) {
   const R = {
     crop, landCell, coastLand, baseLand, districts: S.districts, curb: bothCurbs(S),
+    // A1b: a region's lane cap classes by street name (regions.js streets.capClass).
+    capClass: (S.streetRules && S.streetRules.capClass) || null,
+    parkCenter: !!(S.streetRules && S.streetRules.curbParking),
     // (Each street name as one string: the edges of one street compare
     // their names by identity first. The same text.)
     names: new Map(),
     // (TUNNEL.test of each name, once.)
     tunnel: new Map(),
-    popts: { district: '', curbParking: false }, classIds: new Map(), profiles: new Map(),
+    popts: { district: '', curbParking: false, parkCenter: false, capClass: '' }, classIds: new Map(), profiles: new Map(),
     ways: [], wayS: [], wayE: [], P: new Float64Array(1 << 16), np: 0, cuts: [],
     // Each run's box (x0, z0, x1, z1), for meetsWays.
     box: new Float64Array(4096),
@@ -1166,8 +1169,10 @@ function cachedProfile(R, r, downtown, curb) {
   const popts = R.popts;
   popts.district = downtown ? 'downtown' : '';
   popts.curbParking = curb;
-  if (lanes < 0 || lf < 0 || lb < 0 || ci > 63) return roadProfile(r, popts);
+  popts.parkCenter = R.parkCenter && curb;
   const name = r.name || '';
+  popts.capClass = R.capClass && Object.prototype.hasOwnProperty.call(R.capClass, name) ? R.capClass[name] : '';
+  if (lanes < 0 || lf < 0 || lb < 0 || ci > 63 || popts.capClass || popts.parkCenter) return roadProfile(r, popts);
   let key = ci;
   key = key * 16 + lanes;
   key = key * 16 + lf;
@@ -2706,9 +2711,9 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // (0.15 roads, WP1) A pair of one-ways that is one street (a refuge
   // island, a turn bay, a sliver median, a short split) becomes one two-way
   // street (world/pairmerge.js); a true divided road is kept.
-  const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S) });
+  const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S), keep: S.streetRules ? S.streetRules.keepPairs : null });
   // One cross section along each street (0.13.7 road logic).
-  harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S) });
+  harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking } : null });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   // (0.15 build time: keepMainNetwork joins every edge itself; was a
@@ -2834,6 +2839,9 @@ export function regionSpots(base, region) {
     // build still has sea (Downtown's Palm Island Sprint ends 100 m east
     // of it): the spec is kept whole within the land margin.
     courses: whole(base.courses, -LAND_MARGIN),
+    // A1b: a region's street overrides (regions.js `streets`).
+    curbParking: region.streets && region.streets.curbParking ? (base.curbParking || []).concat(region.streets.curbParking) : base.curbParking,
+    streetRules: region.streets || null,
   };
 }
 
@@ -3078,7 +3086,7 @@ export function createMiamiCity(data, opts = {}) {
   };
   // Divided roads (2.1 item 4): one-way carriageways of one name paired,
   // with a raised median as wide as the data gap leaves.
-  graphStats.paired = pairDivided(nodes, edges, edgesNear);
+  graphStats.paired = pairDivided(nodes, edges, edgesNear, S.streetRules ? S.streetRules.medians || null : null);
   // Junction polygons, strip ends, bends and tapers (world/junctions.js).
   const roadGeo = buildRoadGeo(nodes, edges, edgesNear);
   // Where the strip of edge e starts, from node id: past the junction box
@@ -3970,6 +3978,44 @@ export function createMiamiCity(data, opts = {}) {
       cur = next;
     }
   })();
+  // A finished region's signal plans (docs/DESIGN_SB.md 2.5, A1b): 80 s
+  // where an avenue meets a street, 100 s on 5th Street (core/realfeel.js
+  // SIGNAL_PLANS; citygen.js signalState). `mainH`: the main road's
+  // direction (5th Street, else the avenue, else the most lanes). The start
+  // light keeps its first green (its approach's phase). The previews keep
+  // the old 24 s cycle and their pins.
+  if (region && !region.preview) {
+    for (const n of nodes) {
+      if (!n.signal) continue;
+      let main = null, mk = -1, fifth = false;
+      for (const id of n.edges) {
+        const e = edges[id];
+        const k = (e.name === '5th Street' ? 1000 : 0) + (e.avenue ? 100 : 0) + (e.lanesF || 0) + (e.lanesB || 0) + e.width / 100;
+        if (e.name === '5th Street') fifth = true;
+        if (k > mk) { mk = k; main = e; }
+      }
+      n.plan = fifth ? 100 : 80;
+      n.mainH = !!(main && main.horizontal);
+      if (n.phase !== undefined) n.phase = (n.phase === 0) === n.mainH ? 0 : signalMainLen(n.plan);
+    }
+    // Each junction's offset in its cycle: seeded by its lowest node id, the
+    // same for all its signal nodes (joined by edges under SIGNAL.cluster m,
+    // as citygen.js signalClusters groups them). Real lights are not one
+    // green wave: a driver meets about every other light red.
+    const root = new Int32Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) root[i] = i;
+    const find = (i) => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+    for (const e of edges) {
+      if (!(e.length < SIGNAL.cluster) || !nodes[e.a].plan || !nodes[e.b].plan) continue;
+      const ra = find(e.a), rb = find(e.b);
+      if (ra !== rb) root[Math.max(ra, rb)] = Math.min(ra, rb);
+    }
+    for (const n of nodes) {
+      if (!n.plan) continue;
+      const r = find(n.id);
+      n.offset = Math.floor(createRng(seed + 7919 * r).next() * n.plan);
+    }
+  }
 
   // ---- 11. Facade styles (citygen's rules, own random stream). ----
   (function facadeStyles() {

@@ -6,6 +6,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity, REGION_IDS } from './regionfixture.js';
+import { regionFor } from '../src/world/regions.js';
+// A region's street overrides (A1b, regions.js `streets`): the class whose
+// lane caps a street gets there, and the pairs moved apart for a median.
+const capCls = (id, e) => { const s = regionFor(id) && regionFor(id).streets; return (s && s.capClass && s.capClass[e.name]) || e.cls; };
+// eslint-disable-next-line no-unused-vars
+const medianOverride = (id, e) => { const s = regionFor(id) && regionFor(id).streets; return !!(s && s.medians && s.medians[e.name]); };
+
 import { roadProfile, laneCaps, harmonizeStreets, paintLines, PARK_W } from '../src/world/roadprofile.js';
 import { groundOf } from '../src/world/ground.js';
 import { edgePaint } from '../src/world/junctions.js';
@@ -83,7 +90,7 @@ test('every region: lanes inside the class, no lane change where a street runs s
     let joins = 0, changes = 0;
     for (const e of E) {
       if (e.causeway || e.lanesF === undefined) continue;
-      const cap = laneCaps(e.cls);
+      const cap = laneCaps(capCls(id, e));
       assert.ok(e.lanesF <= cap[e.oneway ? 3 : 1], `${id} edge ${e.id} ${e.cls} ${e.lanesF} lanes`);
       if (!e.oneway) assert.equal(e.lanesF, e.lanesB, `${id} edge ${e.id} equal each way`);
       if (local.has(e.cls) && !e.oneway) assert.ok(e.lanesF === 1 && !e.center, `${id} edge ${e.id} local ${e.lanesF} + ${e.lanesB}`);

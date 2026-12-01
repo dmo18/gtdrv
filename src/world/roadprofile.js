@@ -95,7 +95,8 @@ export function roadProfile(way, opts = {}) {
   const laneW = FAST.has(cls) ? LANE_W_FAST : LANE_W;
   let lanesF, lanesB, center = 0, tagged = false;
   const lanes = way.lanes > 0 ? way.lanes | 0 : 0;
-  const cap = laneCaps(cls);
+  // (opts.capClass: a region's override, regions.js streets.capClass.)
+  const cap = laneCaps(opts.capClass || cls);
   if (oneway) {
     lanesB = 0;
     if (lanes) tagged = true;
@@ -149,6 +150,10 @@ export function roadProfile(way, opts = {}) {
   } else if (!center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(name)))) {
     parkR = park;
     parkL = LOCAL_TIER.has(cls) && !opts.curbParking ? 0 : park;
+  } else if (opts.parkCenter && lanesF === 1) {
+    // (A1b: a region's both-curb street keeps its curbs beside a center
+    // turn lane: Collins Avenue in South Beach.)
+    parkR = parkL = park;
   }
   const width = (lanesF + lanesB) * laneW + center + parkL + parkR + 2 * GUTTER;
   const district = opts.district || '';
@@ -237,7 +242,10 @@ export function paintLines(e, out = []) {
 //   lines read as a double yellow.
 // edgesNear(x, z, r, out) is the city's grid query. Mutates edges; returns
 // the count of paired edges.
-export function pairDivided(nodes, edges, edgesNear) {
+// medians (A1b, optional): street name -> a planted median (m) a region
+// wants between the halves of a pair the data draws close together
+// (South Beach's Washington Avenue): the halves move apart to make it.
+export function pairDivided(nodes, edges, edgesNear, medians = null) {
   const near = [];
   let paired = 0;
   const found = new Array(edges.length).fill(null), dist = new Float64Array(edges.length);
@@ -323,7 +331,12 @@ export function pairDivided(nodes, edges, edgesNear) {
     const gap = gapOf(e);
     e.pair = best.id;
     e.divided = true;
-    if (!tight[e.id]) {
+    const want = medians && Object.prototype.hasOwnProperty.call(medians, e.name) ? medians[e.name] : 0;
+    if (want && (tight[e.id] || gap < want)) {
+      // Left curb half the wanted median off the middle line.
+      e.median = want;
+      e.off = round2((e.width - bd) / 2 + want / 2);
+    } else if (!tight[e.id]) {
       e.median = round2(Math.max(gap, MEDIAN_MIN));
       e.off = 0;
     } else {
@@ -434,7 +447,19 @@ function sideHash(name, x, z) {
 }
 // made: (optional) a mark per edge id, 1 on the two-way edges collapsePairs
 // made of a pair (world/pairmerge.js).
+// A region's street overrides while harmonizeStreets runs (A1b, regions.js
+// `streets`: capClass by name, parkCenter names); null for the previews.
+let RULES = null;
+const capOf = (e) => (RULES && RULES.capClass && Object.prototype.hasOwnProperty.call(RULES.capClass, e.name) ? RULES.capClass[e.name] : e.cls);
 export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
+  RULES = opts.rules || null;
+  try {
+    return harmonizeRun(nodes, edges, made, opts);
+  } finally {
+    RULES = null;
+  }
+}
+function harmonizeRun(nodes, edges, made, opts) {
   const curb = opts.curb || [];
   const n = edges.length;
   const isMade = (e) => !!made && made[e.id] === 1;
@@ -751,7 +776,7 @@ export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
       const half = halfG.has(g) && TIER[e.cls] <= 1 && nearTier(e.cls, mainCls(twoCls.get(gl))) && 2 * twoLen[gl] >= oneLen[gl];
       // (A street on the both-curb list keeps its data: the service homes' curb
       // bays and the start streets stand on its lanes as mapped.)
-      return tagLen[g] && (!LOCAL_TIER.has(e.cls) || curb.includes(e.name)) && !half ? bestLanesS[g] & ~1 : Math.min(bestLanes[gl] >> 1, laneCaps(e.cls)[1]) * 2;
+      return tagLen[g] && (!LOCAL_TIER.has(e.cls) || curb.includes(e.name)) && !half ? bestLanesS[g] & ~1 : Math.min(bestLanes[gl] >> 1, laneCaps(capOf(e))[1]) * 2;
     }
     return secKey[e.id] >= 0 ? secKey[e.id] : bestLanes[gl];
   };
@@ -826,7 +851,7 @@ function laneVotes(edges, SK, G, PR, GL, mixed, made, lanesLen, lanesLenS, parkL
     if (SK[ei]) continue;
     const gl = GL[ei];
     const ok = ownKey(e);
-    const lk = e.oneway && mixed[gl] === 3 ? Math.min(ok >> 1, laneCaps(e.cls)[1]) * 2 : ok;
+    const lk = e.oneway && mixed[gl] === 3 ? Math.min(ok >> 1, laneCaps(capOf(e))[1]) * 2 : ok;
     // (A split street's two-way blocks decide its lanes: a half takes
     // their lanes per direction, and so does a pair collapsed into one
     // road, unless the collapsed pieces are all there is.)
@@ -900,7 +925,7 @@ export const AVENUE_PARK = new Set();
 function ownKey(e) {
   const t = e.lanesTag | 0;
   if (!t || e.merged) return e.lanesF * 2 + (e.center ? 1 : 0);
-  const cap = laneCaps(e.cls);
+  const cap = laneCaps(capOf(e));
   if (e.oneway) return clampInt(t, 1, cap[3]) * 2;
   const total = t === 1 ? 2 : t;
   return clampInt(total >> 1, 1, cap[1]) * 2 + (cap[4] && ((total & 1) || total > 2 * cap[1]) ? 1 : 0);
@@ -910,7 +935,7 @@ function ownKey(e) {
 // one-ways merged into one road carries both halves' lanes) and the
 // parking rule of roadProfile, into out.
 function fitSection(e, L, P, out) {
-  const cap = laneCaps(e.cls);
+  const cap = laneCaps(capOf(e));
   let lanesF = L >> 1, center = L & 1 ? e.laneW : 0;
   if (lanesF > cap[e.oneway ? 3 : 1]) {
     lanesF = cap[e.oneway ? 3 : 1];
@@ -920,7 +945,7 @@ function fitSection(e, L, P, out) {
   out.lanesF = lanesF;
   out.lanesB = e.oneway ? 0 : lanesF;
   out.center = center;
-  const two = !center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(e.name)));
+  const two = (!center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(e.name)))) || (!!RULES && !!RULES.parkCenter && lanesF === 1 && RULES.parkCenter.includes(e.name));
   out.parkL = P & 2 && (e.oneway ? lanesF <= 2 : two) ? PARK_W : 0;
   out.parkR = P & 1 && (e.oneway ? lanesF <= 3 : two) ? PARK_W : 0;
   out.width = round2((out.lanesF + out.lanesB) * e.laneW + center + out.parkL + out.parkR + 2 * GUTTER);

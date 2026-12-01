@@ -16,6 +16,16 @@ import {
   walkOf, walkLeftOf, medianBand, medianAt, stopDistance, STOP_BAR,
 } from '../src/world/junctions.js';
 import { MEDIAN_PLANT } from '../src/world/roadprofile.js';
+import { regionFor } from '../src/world/regions.js';
+
+// Size floors by region class (A1b): the big preview regions keep the
+// floors these tests were written with; the South Beach slice (1.2 by
+// 2.15 km, docs/STATUS.md "A1 South Beach slice") has its own, pinned a
+// little under its measured counts (107 junctions, 832 strip ends, 94
+// bends). The fault checks (0 bad ends, 0 steps, ...) are the same.
+const SLICE_FLOOR = { junctions: 100, ends: 800, bends: 90 };
+const BIG_FLOOR = { junctions: 300, ends: 1000, bends: 300 };
+const floorOf = (id) => (regionFor(id) && !regionFor(id).preview ? SLICE_FLOOR : BIG_FLOOR);
 
 // Junctions whose box holds (x, z), from a 32 m grid of their boxes.
 function junctionGrid(geo) {
@@ -174,7 +184,7 @@ test('junction geometry: every region has junction polygons, simple and triangul
   for (const id of REGION_IDS) {
     const geo = regionCity(id).roadGeo;
     let fans = 0;
-    assert.ok(geo.junctions.length > 300, id);
+    assert.ok(geo.junctions.length > floorOf(id).junctions, id);
     for (const J of geo.junctions) {
       if (J.arms.length < 2) continue;
       fans += J.fan ? 1 : 0;
@@ -204,7 +214,7 @@ test('(b) road strips overlap outside junction polygons in under 0.5 % of sample
 test('(c) every strip end lies on its junction boundary within 0.3 m', () => {
   for (const id of REGION_IDS) {
     const r = results[id];
-    assert.ok(r.ends > 1000, id);
+    assert.ok(r.ends > floorOf(id).ends, id);
     assert.equal(r.badEnds, 0, `${id}: worst ${r.worstEnd.toFixed(2)} m`);
   }
 });
@@ -222,7 +232,7 @@ test('(d) no road-space sliver under 1.5 m', () => {
 test('(e) no lane count step without a taper', () => {
   for (const id of REGION_IDS) {
     const r = results[id];
-    assert.ok(r.bends > 300, id);
+    assert.ok(r.bends > floorOf(id).bends, id);
     assert.equal(r.steps, 0, id);
   }
 });

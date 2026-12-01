@@ -597,7 +597,8 @@ test('South Beach streets: present, length within 10 % of the data, at their rea
 test('the Beach region: land to the ocean beach, under 30 % infill, the start on Ocean Drive', async () => {
   const { DEFAULT_REGION } = await import('../src/world/regions.js');
   const beach = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/miami-beach.json', import.meta.url), 'utf8')), { region: 'miami-beach' });
-  assert.equal(DEFAULT_REGION, 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): the default is South Beach; the Beach preview keeps its start.
+  assert.equal(DEFAULT_REGION, 'south-beach');
   // Ocean Drive at 10th Street (the data maps it one-way southbound).
   const s = beach.streetAt(beach.spawn.x, beach.spawn.z, undefined, beach.spawn.heading);
   assert.ok(s && s.name === 'Ocean Drive', 'start on Ocean Drive');

@@ -514,7 +514,10 @@ function miamiPalmSpots(city) {
 }
 
 // Upright picture centered at (x, z), facing direction `rot`.
+// r: an atlas rect; a picture the atlas left out (render/textures.js
+// createAtlas: out of room) is no sign at all, never a throw.
 function sign(D, x, z, rot, w, y0, y1, r, color = 0xffffff, sh = 1) {
+  if (!r) return;
   const dx = Math.sin(rot) * w * 0.5, dz = -Math.cos(rot) * w * 0.5;
   D.wall(x - dx, z - dz, x + dx, z + dz, y0, y1, color, r.u0, r.v0, r.u1, r.v1, sh);
 }

@@ -4,6 +4,7 @@
 // Coordinates: x = east, z = south, meters. The ground is flat (y = 0).
 import { createRng, TAU } from '../core/rng.js';
 import { profileLaneOffset } from './roadprofile.js';
+import { planLight } from '../core/realfeel.js';
 
 export const SIDEWALK = 4;
 export const STREET_W = 11;
@@ -774,6 +775,13 @@ export function lanePoint(city, edge, from, d, lane = 0, out = { x: 0, z: 0, hea
 export const SIGNAL = { cycle: 24, green: 9, amber: 2.5, wave: 0, cluster: 30 };
 export function signalState(node, horizontal, time) {
   if (!node.signal) return 'green';
+  // A finished region's plan (world/miami.js, core/realfeel.js): 80 or 100 s.
+  if (node.plan) {
+    const off = node.phase !== undefined ? node.phase : node.offset !== undefined ? node.offset : (node.sigC === undefined ? node.id : node.sigC) * 7;
+    let t = (time + off) % node.plan;
+    if (t < 0) t += node.plan;
+    return planLight(node.plan, t, horizontal === node.mainH);
+  }
   const c = SIGNAL.cycle;
   const px = node.sigX === undefined ? node.x : node.sigX, pz = node.sigZ === undefined ? node.z : node.sigZ;
   // (node.phase: a phase set by hand, world/miami.js startLight, wins.)

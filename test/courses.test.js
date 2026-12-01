@@ -517,6 +517,8 @@ const REGION_COURSES = {
   'miami-north': ['street-north-loop', 'street-causeway', 'sky-gull', 'sky-rooftop', 'deliver-north-courier', 'deliver-airmail'],
   'miami-west': ['street-west-loop', 'deliver-west-courier'],
   'miami-south': ['street-south-loop', 'boat-south-sprint', 'deliver-south-courier'],
+  // A1b: the slice's own (regioncontent.js FLAVOUR 'south-beach').
+  'south-beach': ['street-deco-loop', 'deliver-deco-courier'],
 };
 
 test('regions: the courses each builds are pinned, ids unique across the regions that share one', () => {

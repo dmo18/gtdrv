@@ -22,7 +22,7 @@ export const REGION_RAMPS = 2; // the floor: stunt ramps in every region (3.3)
 const hyp = Math.hypot;
 const r1 = (v) => Math.round(v * 10) / 10;
 
-// Short names of the four generated regions (course ids, names, text).
+// Short names of the generated regions (course ids, names, text).
 const FLAVOUR = {
   'miami-beach': {
     slug: 'beach', loop: 'Alton Road Loop', pier: 'Sandbar Landing',
@@ -44,6 +44,15 @@ const FLAVOUR = {
     craft: 'A boat waits at the landing on the river. A helicopter stands on the open pad nearby.',
     fleet: 'The boats wait at the river landing and a helicopter waits on the open pad.',
     blurb: 'A lap of the Little Havana and Civic Center blocks, along Southwest 8th Street.',
+  },
+  // A1b: the South Beach slice (its pier is made on the Atlantic beach at
+  // Lummus Park, its helipad stands by Ocean Drive).
+  'south-beach': {
+    slug: 'deco', loop: 'Deco Loop', pier: 'Lummus Landing',
+    boot: 'Pastel fronts, palms and the long Atlantic beach.',
+    craft: 'A boat waits at Lummus Landing on the beach. A helicopter stands on the open pad by Ocean Drive.',
+    fleet: 'The boat waits at Lummus Landing and a helicopter waits on the open pad by Ocean Drive.',
+    blurb: 'Two quick laps of the South Beach blocks, along Collins Avenue and Washington Avenue.',
   },
   'miami-south': {
     slug: 'south', loop: 'Roads Run', pier: 'Roads Landing',

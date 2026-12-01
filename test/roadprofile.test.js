@@ -10,7 +10,12 @@ import {
 } from '../src/world/roadprofile.js';
 import { laneOffset, lanesPerDirection, lanePoint, canDrive, generateCity } from '../src/world/citygen.js';
 import { createMiamiCity } from '../src/world/miami.js';
-import { REGION_IDS } from '../src/world/regions.js';
+import { REGION_IDS, regionFor } from '../src/world/regions.js';
+// A region's street overrides (A1b, regions.js `streets`): the class whose
+// lane caps a street gets there, and the pairs moved apart for a median.
+const capCls = (id, e) => { const s = regionFor(id) && regionFor(id).streets; return (s && s.capClass && s.capClass[e.name]) || e.cls; };
+const medianOverride = (id, e) => { const s = regionFor(id) && regionFor(id).streets; return !!(s && s.medians && s.medians[e.name]); };
+
 
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -157,7 +162,7 @@ test('every edge: width = profile sum, lanes from the tag, no wide untagged road
         const o = c.edges[e.pair];
         assert.ok(o.oneway && o.name === e.name && e.ux * o.ux + e.uz * o.uz < -0.85, `${id} edge ${e.id} partner`);
       }
-      if (e.off) assert.ok(e.divided && e.median === 0, `${id} edge ${e.id} off only on tight pairs`);
+      if (e.off) assert.ok(e.divided && (e.median === 0 || medianOverride(id, e)), `${id} edge ${e.id} off only on tight pairs`);
       assert.ok(e.parkL === 0 || e.parkL === PARK_W);
     }
     stats.push(`${id}: ${c.edges.length} edges, ${tagged} tagged, ${wide} over 15 m, ${median} with a median`);
@@ -280,7 +285,7 @@ test('lane tags are kept up to the class cap, clamped past it', () => {
       tagged++;
       const want = clampedTag(e.cls, e.oneway, e.lanesTag);
       if (e.lanesF === want[0] && e.lanesB === want[1] && (e.center ? 1 : 0) === want[2]) kept++;
-      else assert.ok(e.lanesF <= laneCaps(e.cls)[e.oneway ? 3 : 1], `${id} edge ${e.id} over the cap`);
+      else assert.ok(e.lanesF <= laneCaps(capCls(id, e))[e.oneway ? 3 : 1], `${id} edge ${e.id} over the cap`);
     }
     console.log(`# ${id}: ${kept} of ${tagged} tagged edges keep their clamped tag`);
     assert.ok(tagged > 100 && kept >= 0.8 * tagged, `${id}: ${kept} of ${tagged}`);

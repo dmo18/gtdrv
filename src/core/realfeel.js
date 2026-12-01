@@ -55,7 +55,21 @@ export function cruiseMs(edge, f) {
 
 // ---- Signals and stop signs (seconds) ----
 export const SIGNAL_AVENUE = { cycle: 80, avenueGreen: 40, avenueYellow: 4, allRed1: 2, streetGreen: 28, streetYellow: 4, allRed2: 2 };
-export const SIGNAL_5TH = { cycle: 100 };
+export const SIGNAL_5TH = { cycle: 100, mainGreen: 56, mainYellow: 4, allRed1: 2, minorGreen: 32, minorYellow: 4, allRed2: 2 };
+// The plans by cycle: [main green, yellow, all red, minor green, yellow, all red] (s).
+export const SIGNAL_PLANS = {
+  80: [SIGNAL_AVENUE.avenueGreen, SIGNAL_AVENUE.avenueYellow, SIGNAL_AVENUE.allRed1, SIGNAL_AVENUE.streetGreen, SIGNAL_AVENUE.streetYellow, SIGNAL_AVENUE.allRed2],
+  100: [SIGNAL_5TH.mainGreen, SIGNAL_5TH.mainYellow, SIGNAL_5TH.allRed1, SIGNAL_5TH.minorGreen, SIGNAL_5TH.minorYellow, SIGNAL_5TH.allRed2],
+};
+// Seconds from the main road's green to the minor road's green.
+export const signalMainLen = (cycle) => { const p = SIGNAL_PLANS[cycle]; return p[0] + p[1] + p[2]; };
+// The light of a plan at time t (0 to cycle) for the main road or the minor.
+export function planLight(cycle, t, main) {
+  const p = SIGNAL_PLANS[cycle];
+  if (main) return t < p[0] ? 'green' : t < p[0] + p[1] ? 'amber' : 'red';
+  const u = t - (p[0] + p[1] + p[2]);
+  return u >= 0 && u < p[3] ? 'green' : u >= p[3] && u < p[3] + p[4] ? 'amber' : 'red';
+}
 export const STOP_HOLD = 1; // a full stop of 1 s
 
 // ---- Player cars (2.5) ----

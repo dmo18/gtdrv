@@ -140,6 +140,22 @@ export const REGIONS = [
   {
     id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -1460, x1: 5500, z1: 690 },
     start: { street: 'Ocean Drive', x: 4957.9, z: -124.5, heading: 1.766 },
+    // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
+    // this region only (the previews and their pins do not change):
+    // curbParking: streets that park on both curbs (Collins Avenue, one lane
+    //   each way, keeps its curbs even beside its center turn lane);
+    // keepPairs: one-way pairs kept as a divided road with a median
+    //   (world/pairmerge.js would merge Washington Avenue into one road);
+    // medians: the median those halves are moved apart to make (m);
+    // capClass: the class whose lane caps a street gets (17th Street is
+    //   tagged 2 + 2; a tertiary is capped at 1 + 1).
+    streets: {
+      curbParking: ['Washington Avenue', 'Collins Avenue'],
+      keepPairs: ['Washington Avenue'],
+      // medians: a planted median (m) between the kept pair's halves.
+      medians: { 'Washington Avenue': 3.6 },
+      capClass: { '17th Street': 'secondary' },
+    },
     // Two travel links to the Beach preview (2.4); every other cut road
     // ends at its road-end barrier. 5th Street: the eastbound carriageway
     // (arrival faces in); Collins Avenue at the north edge.
