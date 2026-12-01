@@ -29,7 +29,7 @@ const SUB = {
 
 const CSS = `
 .rw-mp-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; }
-.rw-mp-card { position: relative; box-sizing: border-box; min-height: 60px; padding: 6px 36px 6px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+.rw-mp-card { position: relative; box-sizing: border-box; min-height: 56px; padding: 6px 36px 6px 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
   text-align: left; font: inherit; color: #f3f5f8; background: rgba(255,255,255,0.06); border: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
   border-radius: 14px; cursor: pointer; touch-action: manipulation; transition: background-color 0.14s ease; }
 .rw-mp-card::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid rgba(214,222,233,0.6); border-width: 2px 2px 0 0; transform: rotate(45deg); }

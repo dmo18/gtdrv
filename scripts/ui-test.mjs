@@ -853,8 +853,9 @@ async function liveLayout(check) {
         });
         const hitM = (o) => Math.min(mp.btn.r, o.r) - Math.max(mp.btn.x, o.x) > 0.5 && Math.min(mp.btn.b, o.b) - Math.max(mp.btn.y, o.y) > 0.5;
         // 0.9.0 re-pin (deliberate): with no stored choice the title names and marks the default region, the Beach.
-        check(`${tag}: Map button 48 high, names the map, clear of everything else on the title`, mp.btn.h >= 47.5 && mp.btn.r <= w - 7.5 && /Miami Beach/.test(mp.label) && !mp.others.some(hitM), JSON.stringify(mp));
-        check(`${tag}: map picker fits without scrolling, six cards 48+, Beach marked, closes`, mp.box.r <= w + 0.5 && mp.box.b <= h + 0.5 && mp.scroll <= 1 && mp.cards === 6 && mp.small === 0 && JSON.stringify(mp.current) === '["miami-beach"]' && mp.closed, JSON.stringify(mp));
+        // 0.15.0 re-pin (deliberate, docs/DESIGN_SB.md A1): the default region is South Beach and the picker holds seven cards (South Beach plus the six older maps).
+        check(`${tag}: Map button 48 high, names the map, clear of everything else on the title`, mp.btn.h >= 47.5 && mp.btn.r <= w - 7.5 && /South Beach/.test(mp.label) && !mp.others.some(hitM), JSON.stringify(mp));
+        check(`${tag}: map picker fits without scrolling, seven cards 48+, South Beach marked, closes`, mp.box.r <= w + 0.5 && mp.box.b <= h + 0.5 && mp.scroll <= 1 && mp.cards === 7 && mp.small === 0 && JSON.stringify(mp.current) === '["south-beach"]' && mp.closed, JSON.stringify(mp));
       }
       await tc.close();
     }
