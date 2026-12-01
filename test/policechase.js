@@ -197,7 +197,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
       if (trace && k % 10 === 0 && v.cop) {
         if (!trace.has(v)) trace.set(v, []);
         const T = trace.get(v);
-        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} ${dbg(city, v)}`);
+        T.push(`${(k * DT).toFixed(1)} (${v.x.toFixed(1)},${v.z.toFixed(1)}) h${v.heading.toFixed(2)} s${surf(v.x, v.z)} st${v.cop.state} ${v.role}/${v.officers || 0} D${d.toFixed(0)} P(${car.x.toFixed(0)},${car.z.toFixed(0)} ${car.speed.toFixed(0)}) ${dbg(city, v)}`);
         if (T.length > (trace.keep || 14)) T.shift();
       }
       if (k % 6 === 0) {

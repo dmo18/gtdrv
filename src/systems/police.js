@@ -388,6 +388,15 @@ function routeFirst(city, S, X, tx, tz) {
   if (te < 0) return -1;
   const T = city.edges[te], A = city.nodes[T.a], B = city.nodes[T.b];
   const along = clamp(((tx - A.x) * (B.x - A.x) + (tz - A.z) * (B.z - A.z)) / T.length, 0, T.length);
+  // A moving target: the junction it is driving to is a way to it too,
+  // from any side (its road may be a one-way the car can only enter far
+  // behind it: cars went round the block to arrive at its tail, C3).
+  let head = -1, rem = 0;
+  if (TV.x * TV.x + TV.z * TV.z > 9) {
+    const fwd = TV.x * (B.x - A.x) + TV.z * (B.z - A.z) > 0;
+    head = fwd ? T.b : T.a;
+    rem = fwd ? T.length - along : along;
+  }
   const r = routeData(city);
   r.size = 0;
   r.nt = 0;
@@ -409,6 +418,10 @@ function routeFirst(city, S, X, tx, tz) {
     }
     if (u === T.b && canDrive(T, T.b) && k + T.length - along < best && r.first[u] >= 0) {
       best = k + T.length - along;
+      bestFirst = r.first[u];
+    }
+    if (u === head && k + rem * 0.5 < best && r.first[u] >= 0) {
+      best = k + rem * 0.5;
       bestFirst = r.first[u];
     }
     const es = city.nodes[u].edges;
