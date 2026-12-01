@@ -92,6 +92,7 @@ Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, paral
 | C3 police round 1 | Opus | 0.31M | merged wip, targets missed |
 | B1 cars part one (CC0 pack) | Opus | 0.35M | not merged: owner chose to improve the code-built cars instead (pack looked worse) |
 | C2 traffic and siren round 1 | Sonnet | about 0.4M (budget figure; the report was lost in a container restart) | merged wip, targets missed |
-| B1b code-built car classes; C2b and C3b finish | Opus, Opus | running | |
+| B1b code-built car classes | Opus | 0.37M | merged wip, ten classes, change is modest |
+| C2b and C3b finish | Opus | 0.41M | merged wip: red light runs 0; siren and police targets missed a second time |
 
-Total so far: about 2.9M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
+Total so far: about 3.7M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
