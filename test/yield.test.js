@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { createDriver, placeDriver, driveStep } from '../src/systems/traffic.js';
 import { createPed, stepPed } from '../src/systems/peds.js';
 import {
-  hasSiren, yieldTarget, wantsYield, createYield, stepYield, resumeDelay, curbShift, collectSirens, isSirenCar,
+  hasSiren, pullShift, yieldTarget, crossHold, crossHoldAny, wantsYield, createYield, stepYield, resumeDelay, curbShift, collectSirens, isSirenCar,
   asideNeed, MAX_YIELD, COOLDOWN, START_SPEED,
 } from '../src/core/yield.js';
 
@@ -40,13 +40,43 @@ test('yieldTarget: a car ahead in the same or the neighboring lane gives way', (
   assert.equal(yieldTarget(car({ z: 3.5 }), siren(), T).lat > 3, true);
 });
 
-test('yieldTarget: no yield when the siren car is behind and far, or the car is behind it', () => {
-  assert.equal(yieldTarget(car({ x: 75 }), siren(), T).yield, false, 'beyond 60 m');
-  assert.equal(yieldTarget(car({ x: 58 }), siren(), T).yield, true, 'inside 60 m');
-  assert.equal(yieldTarget(car({ x: -30 }), siren(), T).yield, false, 'car is behind the siren car');
-  // Level with it and not yet clear: still yielding; once past, free.
+test('yieldTarget: no yield when the siren car is far behind, or 30 m past the car (docs/DESIGN_SB.md C2)', () => {
+  assert.equal(yieldTarget(car({ x: 95 }), siren(), T).yield, false, 'beyond 80 m');
+  assert.equal(yieldTarget(car({ x: 78 }), siren(), T).yield, true, 'inside 80 m');
+  assert.equal(yieldTarget(car({ x: -45 }), siren(), T).yield, false, 'car is well behind the siren car');
+  // Level with it and not yet 30 m past: still yielding; once 30 m past, free.
   assert.equal(yieldTarget(car({ x: -3 }), siren(), T).yield, true);
-  assert.equal(yieldTarget(car({ x: -12 }), siren(), T).yield, false);
+  assert.equal(yieldTarget(car({ x: -12 }), siren(), T).yield, true, 'siren car only 12 m past');
+  assert.equal(yieldTarget(car({ x: -29 }), siren(), T).yield, true, 'siren car 29 m past');
+  assert.equal(yieldTarget(car({ x: -31 }), siren(), T).yield, false, 'siren car 31 m past');
+});
+
+test('yield decision table: lane, distance, direction (same lane, next lane, two lanes over)', () => {
+  const rows = [
+    // [x ahead, z lateral, heading, expected]
+    [20, 0, 0, true], [20, 3.3, 0, true], [20, -3.3, 0, true], [20, 6.6, 0, false],
+    [79, 0, 0, true], [81, 0, 0, false],
+    [30, 3, Math.PI, true], [45, 3, Math.PI, false],
+    [30, 0, Math.PI / 2, false],
+  ];
+  for (const [x, z, heading, want] of rows) {
+    assert.equal(yieldTarget(car({ x, z, heading }), siren(), T).yield, want, `x ${x} z ${z} heading ${heading}`);
+  }
+});
+
+test('crossHold: cross traffic holds while the siren car comes up to the junction and until it is past', () => {
+  const s = (x) => siren({ x, z: 0, heading: 0, speed: 15 });
+  // A junction at x = 100, a car on the crossing road heading south (+z), box half size 8.
+  assert.equal(crossHold(100, 0, 8, 0, 1, s(30)), true, '70 m before the box');
+  assert.equal(crossHold(100, 0, 8, 0, 1, s(0)), false, '100 m before the box: not yet');
+  assert.equal(crossHold(100, 0, 8, 0, 1, s(105)), true, 'in the box');
+  assert.equal(crossHold(100, 0, 8, 0, 1, s(115)), true, 'still within 12 m past the box edge');
+  assert.equal(crossHold(100, 0, 8, 0, 1, s(130)), false, 'clear of the junction');
+  assert.equal(crossHold(100, 20, 8, 0, 1, s(30)), false, 'the siren car is on another road');
+  assert.equal(crossHold(100, 0, 8, 1, 0, s(30)), false, 'a car on the siren car\'s own road is a yield, not a cross hold');
+  assert.equal(crossHold(100, 0, 8, 0, 1, siren({ x: 30, speed: 1 })), false, 'a standing siren car holds nobody');
+  assert.equal(crossHoldAny(100, 0, 8, 0, 1, [s(0), s(40)]), true);
+  assert.equal(crossHoldAny(100, 0, 8, 0, 1, []), false);
 });
 
 test('yieldTarget: crossing traffic, a parked siren and a siren that is off do nothing', () => {
@@ -134,6 +164,17 @@ test('curbShift keeps the car on the road with a margin', () => {
   assert.ok(curbShift(18, 6.1, 0.95, false) <= 18 / 2 - 6.1 - 0.95 - 0.5 + 1e-9);
   assert.ok(curbShift(18, 2.6, 0.95, true) <= 1.2);
   assert.equal(curbShift(6, 2, 1.2, false), 0);
+});
+
+test('pullShift: the outer lane goes into the parking strip, parked cars and inner lanes limit it', () => {
+  // Washington Avenue (a one-way carriageway, lane 3.3 m, parking strip 2.4 m): curb 11.05 m, lane center 7.0 m.
+  const s = pullShift(11.05, 7.0, 0.95, Infinity, false);
+  assert.ok(s > 2.5 && s <= 3.0, 'into the strip ' + s);
+  // A parked car 1.8 m right of the lane line (its left side at 1.0 m): the car stays out of it.
+  assert.ok(pullShift(11.05, 7.0, 0.95, 1.0, false) === 0, 'blocked by a standing car');
+  assert.ok(Math.abs(pullShift(11.05, 7.0, 0.95, 2.6, false) - 1.55) < 1e-9, 'half way');
+  assert.ok(pullShift(11.05, 3.7, 0.95, Infinity, true) <= 1.2, 'inner lane stays within its lane');
+  assert.equal(pullShift(3, 2.9, 1.0, Infinity, false), 0, 'no room: stays');
 });
 
 // --- Pedestrians. ---

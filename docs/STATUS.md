@@ -61,6 +61,43 @@ contact under 25 s, share 0.6 from heat 2 (0.35 at heat 1), at most 9
 off the roadway, no way made for at most 8 s (22 s at heat 3 and 4), and
 the Lummus Park approach inside 40 s at heat 1 and 2.
 
+## C2 Traffic and siren (2026-12-01, branch worktree-agent-acaafa608f04dacc7)
+
+Still wrong (first):
+- Siren: of cars moving when first met (within 80 m), 90.5 percent cleared the
+  way in time (stopped before the player was within 15 m, and pulled right, or
+  were already as far right as the road allows, or stood outside the siren's
+  lane); strictly "stopped and 0.3 m or more to the right" it is 76 percent
+  (16 of 21). Before: 40 and 30 percent (10 cars). The misses: a car inside a
+  junction box when the player arrives, a car that joined the lane late from a
+  side street, a car held at a red light (no creep forward and right: not
+  built; the brief says "may"). A siren car that itself stands (under 1.5 m/s)
+  in a queue releases the cars ahead; they drive on.
+- Red light runs are not 0: 8 in 10 minutes of sampled traffic on three streets
+  (before the change: 17). All cross the line within 0.2 m of it, at 2.7 to
+  11 m/s, on a light red for at least half a second. A standing car used to roll
+  through (fixed: it holds on red and amber); the remaining cause is not found.
+- The Ocean Drive bus jam was not reproduced (a staged probe of two cars behind
+  a stopped bus saw them stand at a light 70 m back; not a jam). Not fixed.
+- No picture of a queue at a red light: both before and after queue pictures
+  show only parked cars (the staged and the natural traffic did not queue in
+  the 2 minutes tried). The siren pictures are seen-c2-before-curb-*.png and
+  seen-c2-after-curb-*.png.
+- The 10 km caraudit classes were not run (short runs only, see below).
+
+Done: traffic cruises at the map's `edge.mph` times a seeded 0.90 to 1.08 factor
+(core/trafficspeed.js; limits 5 mph over at most), pulls away at 1.5 to 2.5 m/s2
+(throttle limiter), brakes at 2.5 to 3.5, turns at 9 to 13 mph. Free-road mean
+speed (cars at their own cruise, nothing ahead): Washington 32.3 of 35 mph,
+Collins 29.8 of 30, Ocean Drive 19.9 of 20 (before: Ocean 20.1; avenues not
+sampled enough). Siren rule (core/yield.js): cars within 80 m ahead in the
+siren's lane or the next stop short of the junction line or pull right into the
+parking strip (up to 3 m; inner lanes 1.2 m) and wait until the siren is 30 m
+past; cross traffic holds at the line while a siren car is within 80 m of the
+junction until 12 m past it. Crop-end turn points are kept on the edge
+(room check). Proof: `npm run seen -- c2` (`--only=siren|measure|pics|bus`),
+docs/seen/c2-*.json.
+
 ## 0.15.0 South Beach slice (2026-12-01, wave 1 of docs/DESIGN_SB.md: A3 and A1)
 
 The default map is now South Beach (Ocean Dr, Collins Ave, Washington Ave,

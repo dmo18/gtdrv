@@ -1,0 +1,18 @@
+{
+  "item": "c2",
+  "pass": true,
+  "ms": 22485,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "staged": 2,
+    "cleared": 0
+  },
+  "pictures": [],
+  "problems": [],
+  "pageErrors": []
+}

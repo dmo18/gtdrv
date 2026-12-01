@@ -1,0 +1,34 @@
+{
+  "item": "c2",
+  "pass": false,
+  "ms": 1246487,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "pass0Cars": 4,
+    "pass0Staged": 37,
+    "pass1Cars": 7,
+    "pass1Staged": 28,
+    "pass2Cars": 13,
+    "pass2Staged": 27,
+    "signalCrossings": 0,
+    "redLightRuns": 0,
+    "sirenOn": 1,
+    "playerMph": 35,
+    "cars": 24,
+    "stopped": 18,
+    "pulledOverAndStopped": 3,
+    "yieldFlagOn": 18,
+    "yieldShare": 0.125,
+    "stoppedShare": 0.75,
+    "stoppedAlreadyAt80": 10,
+    "driveSeconds": 510
+  },
+  "pictures": [],
+  "problems": [],
+  "pageErrors": []
+}

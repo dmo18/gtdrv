@@ -14,8 +14,9 @@
 // specs carry `police`; later fire trucks and ambulances carry `emergency`.
 export const hasSiren = (spec) => !!(spec && (spec.police || spec.emergency));
 
-export const YIELD_RANGE = 60; // m ahead of the siren vehicle (same direction)
+export const YIELD_RANGE = 80; // m ahead of the siren vehicle (same direction)
 export const YIELD_ONCOMING = 40; // m (oncoming cars close by, they are on the other side)
+export const YIELD_PAST = 30; // m: a car waits until the siren vehicle is this far past it
 export const YIELD_LATERAL = 6.5; // m: the same or the neighboring lane
 export const START_SPEED = 4; // m/s: a parked car with its siren on moves nobody
 export const KEEP_SPEED = 1.5; // m/s: once pulled over, cars wait until it really stops
@@ -36,7 +37,6 @@ export function collectSirens(vehicles, out) {
   return out;
 }
 
-const halfLen = (v) => (v.spec && v.spec.length ? v.spec.length / 2 : 2.4);
 
 // Should `car` give way to `siren`? Fills out.yield (bool), out.along (meters
 // of the car ahead of the siren vehicle, negative once passed) and out.lat
@@ -58,10 +58,33 @@ export function yieldTarget(car, siren, out, engaged = false) {
   out.lat = lat;
   if (Math.abs(lat) >= YIELD_LATERAL) return out;
   const ch = Math.cos(car.heading) * fx + Math.sin(car.heading) * fz;
-  const passed = -(halfLen(car) + halfLen(siren) + 1);
+  const passed = -YIELD_PAST;
   if (ch > 0.5) out.yield = along > passed && along < YIELD_RANGE;
   else if (ch < -0.5) out.yield = along > passed && along < YIELD_ONCOMING;
   return out;
+}
+
+// Cross traffic (docs/DESIGN_SB.md C2): a car whose next junction the siren
+// vehicle is about to cross holds at its stop line. (nx, nz) is the node,
+// `ext` the half size of its box, (hx, hz) the unit heading of the car on
+// its approach. True from when the siren is CROSS_RANGE m before the box
+// until it is CROSS_PAST m beyond it; only for a road that crosses the
+// siren's (not the same or the opposite direction: yieldTarget handles those).
+export const CROSS_RANGE = 80;
+export const CROSS_PAST = 12;
+export function crossHold(nx, nz, ext, hx, hz, siren) {
+  if (!siren || siren.removed || !((siren.speed || 0) > START_SPEED)) return false;
+  const fx = Math.cos(siren.heading), fz = Math.sin(siren.heading);
+  if (Math.abs(hx * fx + hz * fz) > 0.7) return false;
+  const dx = nx - siren.x, dz = nz - siren.z;
+  const along = dx * fx + dz * fz;
+  const lat = -dx * fz + dz * fx;
+  return Math.abs(lat) < ext + 3 && along > -(ext + CROSS_PAST) && along < CROSS_RANGE + ext;
+}
+export function crossHoldAny(nx, nz, ext, hx, hz, sirens) {
+  if (!sirens) return false;
+  for (let i = 0; i < sirens.length; i++) if (crossHold(nx, nz, ext, hx, hz, sirens[i])) return true;
+  return false;
 }
 
 const YT = { yield: false, along: 0, lat: 0 };
@@ -115,8 +138,8 @@ export function stepYield(y, car, sirens, dt, id) {
 // room between its side and the road edge, with a margin, capped so a car
 // in the inner lane of an avenue only shifts within its own lane.
 export function curbShift(roadWidth, laneOff, halfW, innerLane) {
-  const room = roadWidth / 2 - laneOff - halfW - 1.0;
-  const cap = innerLane ? 1.2 : 1.8;
+  const room = roadWidth / 2 - laneOff - halfW - 0.5;
+  const cap = innerLane ? 1.2 : 2.4;
   return room < 0 ? 0 : room > cap ? cap : room;
 }
 
@@ -150,4 +173,20 @@ export function asideNeed(ped, siren, out) {
   out.dx = -fz * side;
   out.dz = fx * side;
   return true;
+}
+
+// How far a car giving way to a siren moves to the right: from its lane
+// center to the curb side of the carriageway (`rightEdge` and `laneOff` in
+// the same frame: meters to the right of the node line), keeping 0.2 m off
+// the curb and out of the parking strip's standing cars (`clear`: meters from
+// the lane line to the nearest standing object on the right, Infinity when
+// none). A car in an inner lane (`inner`) only shifts within its lane. In the
+// outer lane the car goes into the parking strip, which leaves its lane free
+// for the siren vehicle (a car 1.9 m wide, a lane 3.3 m).
+export const PULL_MAX = 3.0, PULL_INNER = 1.2;
+export function pullShift(rightEdge, laneOff, halfW, clear, inner) {
+  let room = rightEdge - laneOff - halfW - 0.45;
+  if (clear < Infinity) room = Math.min(room, clear - halfW - 0.1);
+  const cap = inner ? PULL_INNER : PULL_MAX;
+  return room < 0 ? 0 : room > cap ? cap : room;
 }

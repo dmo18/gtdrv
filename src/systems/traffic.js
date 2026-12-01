@@ -14,7 +14,9 @@ import { createVehicle, steerLock, VEHICLE_SPECS } from '../entities/vehicle.js'
 import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
-import { createYield, stepYield, curbShift, collectSirens, PULL_SPEED } from '../core/yield.js';
+import { createYield, stepYield, pullShift, collectSirens, crossHoldAny, PULL_SPEED } from '../core/yield.js';
+import { driverFactor, edgeCruise, driverAccel, driverBrake, driverTurn, createAccelLimit, stepAccelLimit } from '../core/trafficspeed.js';
+import { limitMph, mphToMs } from '../core/realfeel.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
 import { stopDistance, drawnLanePoint } from '../world/junctions.js';
 
@@ -30,12 +32,11 @@ const IC = K + 2;
 
 const STRAIGHT = 0, RIGHT = 1, LEFT = 2, UTURN = 3;
 
+// Kept for src/systems/police.js (its cruisers read it); traffic itself reads the limit (core/realfeel.js).
 export const LANE_SPEED = { street: 11, avenue: 16, causeway: 18 };
-const TURN_SPEED = [0, 4.5, 5.5, 3.5];
+const TURN_SPEED = [0, 4.5, 5.5, 3.5]; // [straight, right, left, U-turn]; only the U-turn is used now
 const BEND_ACC = 3; // m/s^2 of lateral acceleration a bend is driven at, at most
 const BEND_AIM_K = 1 / 40; // 1/m: a straight-on curve tighter than this is steered like a turn
-const DECEL = 3; // comfortable deceleration for speed planning (m/s^2)
-const STOP_DECEL = 3.5;
 const MIN_GAP = 3.5; // standstill gap to the car ahead (m)
 const STOPLINE_BACK = 1; // stop line sits this far before the junction box
 const LEFT_R = 11; // left turns are wide so opposing left turns pass
@@ -49,7 +50,9 @@ const TURN_AIM_RAMP = 4; // m before and after a turn over which the steering ai
 // push stops cars dead. Raise this once that seam is fixed.
 const CAUSEWAY_WEIGHT = 0;
 
-const laneSpeedOf = (e) => (e.causeway ? LANE_SPEED.causeway : e.avenue ? LANE_SPEED.avenue : LANE_SPEED.street);
+const legacyLaneSpeed = (e) => (e.causeway ? LANE_SPEED.causeway : e.avenue ? LANE_SPEED.avenue : LANE_SPEED.street);
+// The limit in m/s (the map's edge.mph, else by name and class: core/realfeel.js).
+const laneSpeedOf = (e) => mphToMs(limitMph(e));
 // Lanes of an edge driven away from node `from` (docs/MAP.md "Edge contract").
 const lanesFrom = (e, from) => lanesPerDirection(e, e.a === from);
 // A stop sign at node n for traffic arriving on edge e (world/miami.js:
@@ -72,11 +75,11 @@ const LA = { x: 0, z: 0, ux: 0, uz: 0 };
 const PR = { along: 0, lat: 0, ux: 0, uz: 0 };
 
 export function createDriver(city, rng) {
-  return {
+  const dr = {
     city, rng,
     // Stagger offset for the sparse checks; seeded so runs are repeatable.
     id: Math.floor(rng.next() * 1e9),
-    speedFactor: rng.range(0.93, 1.04),
+    speedFactor: driverFactor(rng.next()),
     // Route: hop 0 (current), hop 1 (after the next junction), hop 2.
     e0: -1, f0: -1, l0: 0, e1: -1, f1: -1, l1: 0, e2: -1, f2: -1,
     t1: STRAIGHT, t2: STRAIGHT,
@@ -98,9 +101,15 @@ export function createDriver(city, rng) {
     steady: false, // a staged event car: holds its speed and lane (no lights, signs, turns, pauses)
     stageX: 0, stageZ: 0, // where a steady car was staged (it is released STEADY_M m on)
     stuck: false, dead: false,
-    yld: createYield(), yShift: 0, // giving way to a siren (src/core/yield.js)
+    // Real-feel rates (core/trafficspeed.js), spread by the driver's id.
+    accel: 2, brake: 3, turnV: 5, al: createAccelLimit(),
+    yld: createYield(), yShift: 0, crossHold: false, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
   };
+  dr.accel = driverAccel(dr.id);
+  dr.brake = driverBrake(dr.id);
+  dr.turnV = driverTurn(dr.id);
+  return dr;
 }
 
 function turnType(city, ea, fa, eb, fb) {
@@ -274,11 +283,19 @@ function buildPath(dr) {
       const qa = -(R2 + DEAD_END_KEEP), ql = (latB + latC) / 2;
       const db = latB - ql, dc = latC - ql;
       // Along the road from the node: outside the circle, before it.
-      const aB = Math.min((bx - T.x) * h0x + (bz - T.z) * h0z, qa - Math.sqrt(Math.max(0, R2 * R2 - db * db)) - 0.6);
-      const aC = Math.min((cx - T.x) * h0x + (cz - T.z) * h0z, qa - Math.sqrt(Math.max(0, R2 * R2 - dc * dc)) - 0.6);
+      let aB = Math.min((bx - T.x) * h0x + (bz - T.z) * h0z, qa - Math.sqrt(Math.max(0, R2 * R2 - db * db)) - 0.6);
+      let aC = Math.min((cx - T.x) * h0x + (cz - T.z) * h0z, qa - Math.sqrt(Math.max(0, R2 * R2 - dc * dc)) - 0.6);
       // Room on the edge for it (else the wide keyhole as before).
       const room = -(e0.length - Math.min(extAt(F, e0), e0.length * 0.3)) + 1;
-      if ((aB > room && aC > room) || T.cropEnd) {
+      const roomOk = aB > room && aC > room;
+      // A crop end turns tight even where the room check failed (its barrier
+      // stands just past the node), but its turn points are kept on the
+      // edge: never drawn back past the edge's start, over the curb (C2).
+      if (roomOk || T.cropEnd) {
+        if (!roomOk) {
+          aB = Math.max(aB, room);
+          aC = Math.max(aC, room);
+        }
         R = R2;
         qx = T.x + h0x * qa + nx * ql;
         qz = T.z + h0z * qa + nz * ql;
@@ -379,8 +396,9 @@ function buildPath(dr) {
   // front stops at it, however far the junction reaches.
   const bar = stopDistance(city, dr.e0, dr.f1);
   if (bar > 0) dr.stopS = Math.min(dr.stopS, dr.cum[IB] + back + extAt(T, e0) - bar);
-  const ts = TURN_SPEED[t];
-  dr.turnSpeed = t === STRAIGHT ? Math.min(laneSpeedOf(e0), laneSpeedOf(e1)) : ts;
+  // Turns at 9 to 13 mph by driver (a right turn no faster than 5 m/s: the curb radius); a U-turn as before.
+  const ts = t === UTURN ? TURN_SPEED[UTURN] : t === RIGHT ? Math.min(dr.turnV, 5) : dr.turnV;
+  dr.turnSpeed = t === STRAIGHT ? Math.min(legacyLaneSpeed(e0), legacyLaneSpeed(e1)) : ts; // (straight on: the old lane speeds, so cruisers are not held to the limit)
   // Straight on round a bend (a ramp's chain of short edges): no faster
   // than the curve's tightest radius holds at BEND_ACC (scripts/
   // longdrive.mjs: at lane speed the cars ran 1 m wide onto the curbs).
@@ -392,7 +410,7 @@ function buildPath(dr) {
       const k = len > 0.05 ? Math.abs(Math.atan2(cr, dt)) / len : 0;
       if (k > kmax) kmax = k;
     }
-    if (kmax > 1e-3) dr.turnSpeed = Math.min(dr.turnSpeed, Math.max(TURN_SPEED[RIGHT], Math.sqrt(BEND_ACC / kmax)));
+    if (kmax > 1e-3) dr.turnSpeed = Math.min(dr.turnSpeed, Math.max(Math.min(dr.turnV, 5), Math.sqrt(BEND_ACC / kmax)));
     // (A real bend, not a jog: aimed from the rear axle like a turn.)
     dr.curbTurn = kmax > BEND_AIM_K;
   }
@@ -633,7 +651,7 @@ function scan(dr, v, ctx) {
   const e0 = city.edges[dr.e0];
   const sp = Math.max(0, v.speed);
   const halfL = v.spec.length / 2, halfW = v.spec.width / 2;
-  const range = Math.min(70, 10 + halfL + sp * 1.2 + (sp * sp) / (2 * DECEL));
+  const range = Math.min(70, 10 + halfL + sp * 1.2 + (sp * sp) / (2 * dr.brake));
   const r2 = (range + 8) * (range + 8);
   const distLine = dr.stopS - dr.s - halfL;
   const approaching = distLine > -0.5 && distLine < 30;
@@ -837,10 +855,14 @@ export function driveStep(dr, v, dt, ctx = {}) {
   dr.inJunction = s > dr.cum[IB] && s < dr.cum[IC];
 
   // --- Target speed. ---
-  let vt = laneSpeedOf(e0) * dr.speedFactor;
-  const ts = dr.turnSpeed * (dr.t1 === STRAIGHT ? dr.speedFactor : 1);
+  // Real-feel speeds are for civil traffic; police cruisers (police.js) keep the lane speeds they were tuned on.
+  const civil = !(v.spec.police || v.siren);
+  // (Their factor is the old 0.93 to 1.04 draw: the same seeded number, mapped back.)
+  const fct = civil ? dr.speedFactor : 0.93 + ((dr.speedFactor - 0.9) / 0.18) * 0.11;
+  let vt = civil ? edgeCruise(e0, dr.speedFactor) : legacyLaneSpeed(e0) * fct;
+  const ts = dr.turnSpeed * (dr.t1 === STRAIGHT ? fct : 1);
   const holdSpeed = dr.steady && dr.t1 === STRAIGHT; // a staged car goes straight on at its own speed
-  if (!holdSpeed && s < dr.cum[IB]) vt = Math.min(vt, Math.sqrt(ts * ts + 2 * DECEL * (dr.cum[IB] - s)));
+  if (!holdSpeed && s < dr.cum[IB]) vt = Math.min(vt, Math.sqrt(ts * ts + 2 * dr.brake * (dr.cum[IB] - s)));
   else if (!holdSpeed && s < dr.cum[IC]) vt = Math.min(vt, ts);
 
   // Stop line: lights, giving way, oncoming traffic, queued exit.
@@ -848,8 +870,10 @@ export function driveStep(dr, v, dt, ctx = {}) {
   let mustStop = false;
   if (distLine > -0.3 && !dr.steady) {
     const light = signalState(T, e0.horizontal, ctx.time || 0);
-    if (light === 'red') mustStop = distLine > (sp * sp) / (2 * 8);
-    else if (light === 'amber') mustStop = distLine > (sp * sp) / (2 * 5);
+    // (A car standing at the line holds on red and amber: C2, it used to roll through once
+    // its stopping distance was at most its gap to the line, i.e. at rest right on the line.)
+    if (light === 'red') mustStop = distLine > (sp * sp) / (2 * 8) || sp < 1;
+    else if (light === 'amber') mustStop = distLine > (sp * sp) / (2 * 5) || sp < 1;
     if (dr.boxBusy && dr.yieldTime < 3) {
       mustStop = true;
       if (sp < 0.5 && distLine < 2) dr.yieldTime += dt;
@@ -859,6 +883,10 @@ export function driveStep(dr, v, dt, ctx = {}) {
       if (sp < 0.5 && distLine < 2) dr.oncomingTime += dt;
     }
     if (dr.exitBlocked || dr.boxOcc) mustStop = true;
+    // A siren vehicle about to cross this junction: cross traffic holds at
+    // the line (not when too late to stop; src/core/yield.js crossHold).
+    if (!mustStop && !v.spec.police && !v.siren && ctx.sirens && ctx.sirens.length && distLine > (sp * sp) / (2 * 8) &&
+      crossHoldAny(T.x, T.z, extAt(T, e0), dr.ux[0], dr.uz[0], ctx.sirens)) mustStop = true;
     // A stop sign: a full stop on the line, then on (giving way as above).
     if (!dr.stopDone && stopSignFor(city, T, e0)) {
       if (sp < 0.4 && distLine < 2.5) {
@@ -868,7 +896,7 @@ export function driveStep(dr, v, dt, ctx = {}) {
       if (!dr.stopDone) mustStop = true;
     }
   }
-  if (mustStop) vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * STOP_DECEL * (distLine - 0.3)));
+  if (mustStop) vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (distLine - 0.3)));
 
   // A siren vehicle behind or coming: pull over and wait (src/core/yield.js).
   // Never stopped inside a junction, nor when about to enter one at speed.
@@ -876,8 +904,14 @@ export function driveStep(dr, v, dt, ctx = {}) {
   stepYield(yl, v, ctx.sirens, dt, dr.id);
   const yFree = dr.mode === 0 && !dr.inJunction;
   const yOn = yl.on && yFree;
-  const yStop = yFree && !(sp > 1 && s < dr.cum[IB] && dr.cum[IB] - s - halfL < 14);
-  if (yOn) dr.yShift = curbShift(e0.width || 9, laneOffset(e0, dr.l0, dr.f0 === e0.a), v.spec.width / 2, !!e0.avenue && dr.l0 === 0);
+  // (Too late to stop before the line at the driver's braking rate: goes on through and pulls over past it.)
+  const yStop = yFree && !(sp > 1 && s < dr.cum[IB] && distLine < 25 && sp * sp / (2 * dr.brake) > distLine + 0.5);
+  if (yOn) {
+    const fwdE = dr.f0 === e0.a, lo = laneOffset(e0, dr.l0, fwdE);
+    dr.yShift = pullShift((e0.width || 9) / 2 - 0.3 + (fwdE ? e0.off || 0 : -(e0.off || 0)), lo, v.spec.width / 2, Infinity, e0.lanesF !== undefined && dr.l0 < lanesFrom(e0, dr.f0) - 1);
+    // Giving way ahead of a junction: stop short of its line, not in its way.
+    if (yStop && s < dr.cum[IB] && distLine < 40) vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (distLine - 0.3)));
+  }
 
   // Car (or anything) ahead on the path.
   let obsLimited = false;
@@ -1009,6 +1043,8 @@ export function driveStep(dr, v, dt, ctx = {}) {
     if (sp > 1) c.brake = clamp(-err * 0.35, 0, 1);
     else c.handbrake = true;
   }
+  // Pull away at the driver's own rate (1.5 to 2.5 m/s2, core/trafficspeed.js).
+  if (civil) c.throttle = stepAccelLimit(dr.al, sp, c.throttle, dr.accel, dt);
   return c;
 }
 
@@ -1188,7 +1224,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       v.onCall = true;
       dr.speedFactor *= TRAFFIC_RULES.onCallSpeed;
     }
-    const v0 = Math.min(laneSpeedOf(e) * dr.speedFactor, v.spec.maxSpeed * 0.8);
+    const v0 = Math.min(edgeCruise(e, dr.speedFactor), v.spec.maxSpeed * 0.8);
     v.vx = Math.cos(v.heading) * v0;
     v.vz = Math.sin(v.heading) * v0;
     v.speed = v0;
@@ -1266,7 +1302,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const v = createVehicle(rng.pick(kinds), qx, qz, SEED_LP.heading, rng);
       const dr = createDriver(city, rng);
       placeDriver(dr, v, be.id, from, d, lane);
-      const v0 = Math.min(laneSpeedOf(be) * dr.speedFactor, v.spec.maxSpeed * 0.8);
+      const v0 = Math.min(edgeCruise(be, dr.speedFactor), v.spec.maxSpeed * 0.8);
       v.vx = Math.cos(v.heading) * v0;
       v.vz = Math.sin(v.heading) * v0;
       v.speed = v0;
@@ -1372,9 +1408,9 @@ export function createTraffic(game, { max = 14 } = {}) {
         const kinds = MIX[city.districtOf(STAGE_LP.x, STAGE_LP.z)] || MIX.midtown;
         const v = createVehicle(rng.pick(kinds), STAGE_LP.x, STAGE_LP.z, STAGE_LP.heading, rng);
         const dr = createDriver(city, rng);
-        dr.speedFactor = Math.min(1, speed / laneSpeedOf(be));
+        dr.speedFactor = Math.min(1, speed / edgeCruise(be, 1));
         placeDriver(dr, v, be.id, from, along, -1);
-        const v0 = Math.min(laneSpeedOf(be) * dr.speedFactor, v.spec.maxSpeed * 0.8);
+        const v0 = Math.min(edgeCruise(be, dr.speedFactor), v.spec.maxSpeed * 0.8);
         v.vx = Math.cos(v.heading) * v0;
         v.vz = Math.sin(v.heading) * v0;
         v.speed = v0;

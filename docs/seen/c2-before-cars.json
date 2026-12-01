@@ -1,0 +1,626 @@
+[
+ {
+  "id": 93,
+  "done": true,
+  "spd80": 5.1,
+  "mps0": 5.1,
+  "body": "coupe",
+  "at80": [
+   4702,
+   80
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.8,
+  "speed": 0,
+  "right": 0.01,
+  "lat": -1.8,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 38.8,
+  "pos": [
+   4702,
+   77
+  ]
+ },
+ {
+  "id": 182,
+  "done": true,
+  "spd80": 9.9,
+  "mps0": 9.9,
+  "body": "pickup",
+  "at80": [
+   4764,
+   -262
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": 0.52,
+  "lat": -4.1,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 138.6,
+  "pos": [
+   4773,
+   -296
+  ]
+ },
+ {
+  "id": 180,
+  "done": true,
+  "spd80": 5,
+  "mps0": 5,
+  "body": "coupe",
+  "at80": [
+   4788,
+   -334
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 44.3,
+  "speed": 9.93,
+  "right": 0.01,
+  "lat": 44.2,
+  "on": false,
+  "stopped": false,
+  "moved": true,
+  "inBox": false,
+  "t": 141.8,
+  "pos": [
+   4828,
+   -325
+  ]
+ },
+ {
+  "id": 174,
+  "done": true,
+  "spd80": 9.9,
+  "mps0": 9.9,
+  "body": "coupe",
+  "at80": [
+   4789,
+   -395
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": 1.58,
+  "lat": -1.4,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 148.1,
+  "pos": [
+   4796,
+   -438
+  ]
+ },
+ {
+  "id": 304,
+  "done": true,
+  "spd80": 4.2,
+  "mps0": 4.2,
+  "body": "sedan",
+  "at80": [
+   4817,
+   -1011
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": -0.15,
+  "lat": 1.3,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 201.7,
+  "pos": [
+   4817,
+   -1010
+  ]
+ },
+ {
+  "id": 359,
+  "done": true,
+  "spd80": 4.4,
+  "mps0": 4.4,
+  "body": "sedan",
+  "at80": [
+   4804,
+   -606
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 52.1,
+  "speed": 9.92,
+  "right": 0,
+  "lat": 52.1,
+  "on": false,
+  "stopped": false,
+  "moved": true,
+  "inBox": false,
+  "t": 295.9,
+  "pos": [
+   4754,
+   -603
+  ]
+ },
+ {
+  "id": 369,
+  "done": true,
+  "spd80": 8.8,
+  "mps0": 8.8,
+  "body": "van",
+  "at80": [
+   4786,
+   -478
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 1.28,
+  "right": 0.27,
+  "lat": -2.9,
+  "on": true,
+  "stopped": false,
+  "moved": true,
+  "inBox": true,
+  "t": 303.1,
+  "pos": [
+   4785,
+   -466
+  ]
+ },
+ {
+  "id": 364,
+  "done": true,
+  "spd80": 9.9,
+  "mps0": 9.9,
+  "body": "coupe",
+  "at80": [
+   4774,
+   -395
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": -0.25,
+  "lat": 6.7,
+  "on": false,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 313.3,
+  "pos": [
+   4759,
+   -330
+  ]
+ },
+ {
+  "id": 365,
+  "done": true,
+  "spd80": 4.4,
+  "mps0": 4.4,
+  "body": "coupe",
+  "at80": [
+   4764,
+   -333
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 49.3,
+  "speed": 9.93,
+  "right": 0.03,
+  "lat": 49.3,
+  "on": false,
+  "stopped": false,
+  "moved": true,
+  "inBox": false,
+  "t": 315.1,
+  "pos": [
+   4713,
+   -328
+  ]
+ },
+ {
+  "id": 366,
+  "done": true,
+  "spd80": 1.7,
+  "mps0": 1.7,
+  "body": "sedan",
+  "at80": [
+   4750,
+   -243
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": 0,
+  "lat": -0.5,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 319.5,
+  "pos": [
+   4750,
+   -242
+  ]
+ },
+ {
+  "id": 444,
+  "done": true,
+  "spd80": 7.8,
+  "mps0": 7.8,
+  "body": "van",
+  "at80": [
+   4755,
+   -250
+  ],
+  "injunction": false,
+  "dist": 4,
+  "speed": 7.83,
+  "right": -0.04,
+  "lat": -4,
+  "on": false,
+  "stopped": false,
+  "moved": true,
+  "inBox": false,
+  "t": 338.1,
+  "pos": [
+   4755,
+   -250
+  ],
+  "seen": true
+ },
+ {
+  "id": 536,
+  "done": true,
+  "spd80": 9.9,
+  "mps0": 9.9,
+  "body": "pickup",
+  "at80": [
+   4710,
+   25
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": -0.03,
+  "lat": 0.1,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 393.6,
+  "pos": [
+   4718,
+   -9
+  ]
+ },
+ {
+  "id": 540,
+  "done": true,
+  "spd80": 2.2,
+  "mps0": 2.2,
+  "body": "coupe",
+  "at80": [
+   4727,
+   -60
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": 0.06,
+  "lat": -3.8,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 410.2,
+  "pos": [
+   4727,
+   -61
+  ]
+ },
+ {
+  "id": 541,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "suv",
+  "at80": [
+   4755,
+   -188
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": -0.19,
+  "lat": -1.2,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": true,
+  "t": 419.3,
+  "pos": [
+   4755,
+   -188
+  ]
+ },
+ {
+  "id": 568,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4754,
+   -197
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": -0.01,
+  "lat": -4.1,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 420.7,
+  "pos": [
+   4754,
+   -197
+  ]
+ },
+ {
+  "id": 569,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4758,
+   -197
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": 0,
+  "lat": -0.8,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 420.8,
+  "pos": [
+   4758,
+   -197
+  ]
+ },
+ {
+  "id": 590,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4773,
+   -298
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": -0.02,
+  "lat": -5,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 439.6,
+  "pos": [
+   4773,
+   -298
+  ]
+ },
+ {
+  "id": 577,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "sedan",
+  "at80": [
+   4775,
+   -307
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": 0,
+  "lat": -5,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 440.1,
+  "pos": [
+   4775,
+   -307
+  ]
+ },
+ {
+  "id": 599,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4794,
+   -436
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": -0.01,
+  "lat": -3,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 448.5,
+  "pos": [
+   4794,
+   -436
+  ]
+ },
+ {
+  "id": 597,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "sedan",
+  "at80": [
+   4795,
+   -444
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": 0,
+  "lat": -3,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 449.3,
+  "pos": [
+   4795,
+   -444
+  ]
+ },
+ {
+  "id": 603,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4799,
+   -444
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": -0.02,
+  "lat": 0.3,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 449.3,
+  "pos": [
+   4799,
+   -444
+  ]
+ },
+ {
+  "id": 644,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "sedan",
+  "at80": [
+   4815,
+   -581
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 15,
+  "speed": 0,
+  "right": 0,
+  "lat": 0,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 482.6,
+  "pos": [
+   4815,
+   -581
+  ]
+ },
+ {
+  "id": 654,
+  "done": true,
+  "spd80": 0,
+  "mps0": 0,
+  "body": "coupe",
+  "at80": [
+   4823,
+   -651
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 135.9,
+  "speed": 9.38,
+  "right": 0.03,
+  "lat": -135.8,
+  "on": false,
+  "stopped": false,
+  "moved": true,
+  "inBox": false,
+  "t": 521.4,
+  "pos": [
+   4703,
+   -758
+  ]
+ },
+ {
+  "id": 640,
+  "done": true,
+  "spd80": 4,
+  "mps0": 4,
+  "body": "suv",
+  "at80": [
+   4828,
+   -643
+  ],
+  "injunction": false,
+  "seen": true,
+  "dist": 14.9,
+  "speed": 0,
+  "right": 1.83,
+  "lat": 1.6,
+  "on": true,
+  "stopped": true,
+  "moved": false,
+  "inBox": false,
+  "t": 493.1,
+  "pos": [
+   4827,
+   -644
+  ]
+ }
+]

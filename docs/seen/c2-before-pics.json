@@ -1,0 +1,24 @@
+{
+  "item": "c2",
+  "pass": true,
+  "ms": 103495,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "picStaged": 2,
+    "picApproachHit": 1,
+    "picLevelHit": 1,
+    "queueCars": 0
+  },
+  "pictures": [
+    "docs/preview/seen-c2-before-curb-approach.png",
+    "docs/preview/seen-c2-before-curb-passing.png",
+    "docs/preview/seen-c2-before-queue.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}
