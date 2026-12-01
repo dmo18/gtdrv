@@ -1158,6 +1158,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const city = game.city;
   const heat = createHeat();
   const orng = createRng(seed); // officers' own dice (deterministic)
+  const srng = createRng(seed + 7); // where cruisers spawn: its own stream, so a spawn never moves the shots
   const cars = []; // managed police vehicles (v.role: 'patrol' | 'chase' | 'out' | 'stage' | 'block' | 'leave')
   const near = [];
   const facts = {
@@ -1685,7 +1686,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   function trySpawn(role) {
     if (!near.length) return null;
-    const p = game.player, rng = game.rng, col = game.collision, pv0 = p.vehicle;
+    const p = game.player, rng = srng, col = game.collision, pv0 = p.vehicle;
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
     for (let k = 0; k < (role === 'chase' ? 16 : 10); k++) {
       const e = city.edges[near[rng.int(0, near.length - 1)]];
