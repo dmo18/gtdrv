@@ -1,7 +1,7 @@
 {
   "item": "c3",
   "pass": false,
-  "ms": 79113,
+  "ms": 76529,
   "map": "south-beach",
   "size": [
     780,
@@ -51,12 +51,12 @@
     "parkL2MinDist": 10
   },
   "pictures": [
-    "docs/preview/seen-c3-after-alongside-1.png",
-    "docs/preview/seen-c3-after-alongside-3.png",
-    "docs/preview/seen-c3-after-roadblock.png",
-    "docs/preview/seen-c3-after-alongside-4.png",
-    "docs/preview/seen-c3-after-park-1.png",
-    "docs/preview/seen-c3-after-park-2.png"
+    "docs/preview/seen-c3-alongside-1.png",
+    "docs/preview/seen-c3-alongside-3.png",
+    "docs/preview/seen-c3-roadblock.png",
+    "docs/preview/seen-c3-alongside-4.png",
+    "docs/preview/seen-c3-park-1.png",
+    "docs/preview/seen-c3-park-2.png"
   ],
   "problems": [],
   "pageErrors": []
