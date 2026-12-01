@@ -227,14 +227,17 @@ for (const id in CLASS_HANDLING) Object.assign(VEHICLE_SPECS[id], CLASS_HANDLING
 for (const id in VEHICLE_SPECS) Object.assign(VEHICLE_SPECS[id], { lockRate: LOCK_RATE, returnRate: RETURN_RATE });
 // The driver's eye of each new body (car frame, the driver on the left),
 // from the cabin it is built with (carbody eyePoint; test/carmesh checks).
+// B1b moved the compact (hatchback), taxi (midsize body), police (large
+// sedan), coupe, supercar (mid-engine) and open convertible cabins.
 const FLEET_EYES = {
-  compact: [-0.31, 1.14, -0.32],
-  police: [-0.33, 1.18, -0.35],
-  taxi: [-0.33, 1.19, -0.34],
+  compact: [-0.18, 1.13, -0.32],
+  midsize: [-0.31, 1.16, -0.33],
+  police: [-0.4, 1.18, -0.35],
+  taxi: [-0.3, 1.18, -0.33],
   crossover: [-0.22, 1.41, -0.35],
-  muscle: [-0.41, 1.1, -0.34],
-  sports: [-0.55, 0.95, -0.33],
-  convertible: [-0.36, 1.13, -0.33],
+  muscle: [-0.36, 1.1, -0.34],
+  sports: [0.14, 0.94, -0.32],
+  convertible: [-0.35, 1.12, -0.34],
   minivan: [0.05, 1.44, -0.38],
   van: [0.43, 1.62, -0.41],
   truck: [1.45, 2.08, -0.48],

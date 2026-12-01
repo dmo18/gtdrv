@@ -354,15 +354,19 @@ test('fleet: the sixteen classes and the work pickup, each with a spec, an inven
   assert.ok(V.taxi.colors[0] === 0xf2b80f && V.schoolbus.colors[0] === 0xf2b400 && V.police.colors[0] < 0x202020);
 });
 
-test('fleet: the hatchback, the one-box van and the cab-over truck are retired', () => {
-  // Their ids carry the compact sedan, the conventional cargo van and the
-  // box truck: a trunk, a hood ahead of the windshield, a cab with a nose.
-  for (const id of ['compact', 'van', 'truck']) {
+test('fleet: the one-box van and the cab-over truck are retired; the compact is a hatchback again', () => {
+  // Their ids carry the conventional cargo van and the box truck: a hood
+  // ahead of the windshield, a cab with a nose.
+  for (const id of ['van', 'truck']) {
     const { sh, gs } = loftRings(VEHICLE_SPECS[id], 0);
     assert.ok(sh.x1 - gs.xA >= 1.25, id + ' hood');
     assert.notEqual(VEHICLE_SPECS[id].body, 'hatch');
   }
-  assert.ok(loftRings(VEHICLE_SPECS.compact, 0).gs.xC - loftRings(VEHICLE_SPECS.compact, 0).sh.x0 > 0.7, 'compact trunk');
+  // B1b (owner, 2026-12-01): the compact is the hatchback class: a real
+  // hood, the rear glass reaching down to the tail (no trunk).
+  const { sh, gs } = loftRings(VEHICLE_SPECS.compact, 0);
+  assert.ok(sh.x1 - gs.xA >= 1.1, 'compact hood');
+  assert.ok(gs.xC - sh.x0 < 0.15, 'compact hatch');
 });
 
 test('fleet: triangles per level (L0 about 6,000 with 4 draws, L1 about 1,300 in 1, L2 about 290 in 1; trucks and buses up to 1.5 times)', () => {
@@ -499,7 +503,10 @@ test('fleet: not a box: sloped windshield, rounded hood falling to the nose, roo
     assert.ok(sh.top(hx) > sh.yc(hx) + 0.012, `${id} hood crown`);
     // Long hood: the windshield base at least 1.25 m behind the nose (an American
     // proportion), and the roof is the highest point.
-    assert.ok(sh.x1 - gs.xA >= 1.25, `${id} hood ${(sh.x1 - gs.xA).toFixed(2)} m`);
+    // B1b: the hatchback's hood is a little shorter, the mid-engine
+    // supercar's (its engine behind the cabin) under a meter.
+    const minHood = id === 'sports' ? 0.9 : id === 'compact' ? 1.1 : 1.25;
+    assert.ok(sh.x1 - gs.xA >= minHood, `${id} hood ${(sh.x1 - gs.xA).toFixed(2)} m`);
     for (let x = sh.x0; x <= sh.x1; x += 0.1) assert.ok(sh.top(x) <= gs.roofY + gs.crown + 1e-6, `${id} deck over the roof at ${x.toFixed(1)}`);
     // Windshield: the glass climbs from its base to the roof without a dip.
     prev = -Infinity;
@@ -522,10 +529,10 @@ test('fleet: not a box: sloped windshield, rounded hood falling to the nose, roo
       assert.ok(sh.bottom(wx) >= sh.wr + sh.R - 0.01, `${id} arch over ${wx}`);
       if (sh.wheels.length === 2) assert.ok(sh.bottom((sh.wheels[0] + sh.wheels[1]) / 2) < sh.bottom(wx) - 0.3, `${id} sill between the wheels`);
     }
-    // Trunk or bed behind the cabin (no hatchback): a sedan's deck behind
+    // Trunk or bed behind the cabin (the compact is the hatchback, B1b): a sedan's deck behind
     // the rear glass, a pickup's bed, an SUV's upright tailgate, a box or a
     // fifth wheel behind a truck's cab.
-    if (['compact', 'midsize', 'sedan', 'police', 'taxi', 'convertible'].includes(id)) assert.ok(gs.xC - sh.x0 > 0.75, `${id} trunk`);
+    if (['midsize', 'sedan', 'police', 'taxi', 'convertible'].includes(id)) assert.ok(gs.xC - sh.x0 > 0.75, `${id} trunk`);
     if (id === 'crewcab') assert.ok(sh.bed && sh.bed[1] - sh.bed[0] > 1.5, 'pickup bed');
     if (id === 'pickup') assert.ok(sh.bed && sh.bed[1] - sh.bed[0] > 1.9 && gs.xA - gs.xC < 1.7, 'regular cab, long bed');
     if (id === 'suv' || id === 'minivan' || id === 'van') assert.ok(gs.xR0 - gs.xC < 0.12, `${id} upright tailgate`);
