@@ -7,7 +7,16 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## A1 South Beach slice (2026-12-01, branch sb-a1, A1c final round, no version bump)
+## 0.15.0 South Beach slice (2026-12-01, wave 1 of docs/DESIGN_SB.md: A3 and A1)
+
+The default map is now South Beach (Ocean Dr, Collins Ave, Washington Ave,
+5th St to 17th St); the five older regions stay in the picker tagged
+Preview. Still wrong is listed first below. Not in this release: modeled
+cars and people, street fronts, shops, phone, jobs (waves 2 to 7).
+Coordinator checks: pictures seen-a1-*-final.png looked at; test:ci 0
+failures on the merge; gate and independent review before publish.
+
+### A1 detail (A1c final round)
 
 Still wrong (first):
 - Washington Avenue has no left-turn bays (skipped: the profile system has

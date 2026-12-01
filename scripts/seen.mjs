@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Flip to 'south-beach' once the A1 slice lands (docs/DESIGN_SB.md 2.4).
-export const DEFAULT_MAP = 'miami-beach';
+export const DEFAULT_MAP = 'south-beach';
 export const DEFAULT_SIZE = [780, 360];
 
 /**
