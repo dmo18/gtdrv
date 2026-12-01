@@ -1684,7 +1684,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (!near.length) return null;
     const p = game.player, rng = game.rng, col = game.collision, pv0 = p.vehicle;
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < (role === 'chase' ? 16 : 10); k++) {
       const e = city.edges[near[rng.int(0, near.length - 1)]];
       let from = rng.next() < 0.5 ? e.a : e.b;
       if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
@@ -1716,12 +1716,16 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       }
       // ... and from where the road leads to the player (way length over
       // straight distance: a one-way grid can make 150 m into 400).
-      let direct = 0;
+      // (The length of the way decides: 100 m of it weighs as much as being
+      // out of sight. No way found: as 600 m.)
+      let way = 0;
       if (role === 'chase') {
         const to1 = otherEnd(e, from);
-        if (routeFirst(city, to1, e.id, p.x, p.z) >= 0) direct = dist / (routeCost + e.length - d);
+        TV.x = pv0 ? pv0.vx || 0 : 0;
+        TV.z = pv0 ? pv0.vz || 0 : 0;
+        way = routeFirst(city, to1, e.id, p.x, p.z) >= 0 ? Math.min(600, routeCost + e.length - d) : 600;
       }
-      const score = (hidden ? 2 : 0) + (role === 'chase' ? toward * 0.5 + ahead + 2 * direct : 0) + rng.next() * 0.3;
+      const score = (hidden ? 2 : 0) + (role === 'chase' ? toward * 0.5 + ahead - way / 50 : 0) + rng.next() * 0.3;
       if (score > best) {
         best = score;
         be = e.id; bf = from; bd = d; bl = lane;
@@ -2285,7 +2289,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           v.lostT = (v.lostT || 0) + dt;
           if (v.lostT >= 3) {
             v.lostT = 0;
-            const away = d > LOST_MIN && d > (v.lostD || 0) + 10 && !!col && !col.lineClear(v.x, v.z, p.x, p.z);
+            const away = v.lostD > 0 && d > LOST_MIN && d > v.lostD + 10 && !!col && !col.lineClear(v.x, v.z, p.x, p.z);
             v.lostD = d;
             v.lostN = away ? (v.lostN || 0) + 1 : 0;
             if (v.lostN >= 2) {
