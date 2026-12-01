@@ -1132,6 +1132,7 @@ export function placeBlock(city, e, t, forward, spec, out = BLK) {
 // --- The game system. ---
 
 const SPAWN_MIN = 120, SPAWN_MAX = 200;
+const SPAWN_NEAR = 70; // m: a chase car may start this near behind buildings
 const PATROL_DESPAWN = 280, CHASE_DESPAWN = 320;
 const LEAVE_GONE = 130;
 const CLEARANCE = 12;
@@ -1144,6 +1145,7 @@ const BLOCK_MIN = 100, BLOCK_MAX = 190;
 const OFFICER_THINK = 0.2;
 const STALL_OUT = 45; // m: held up this close to the player, its officers get out
 const STAGE_MAX = 130, STAGE_TIME = 8; // m from a stopped player a held-up unit stands by; s before it tries the way again
+const LOST_MIN = 90; // m: a chase car this far off, out of sight and falling back for 6 s is replaced
 const STALL_GONE = 5; // s a chase car may make no way before it is replaced or backs off
 const RETURN_MAX = 8;
 const FOOT_LANE = 6; // m from a lane: farther on foot, a car pulls over and officers walk
@@ -1664,7 +1666,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const a = city.nodes[e.a], b = city.nodes[e.b];
       const d = segDist(city, e, px, pz);
       const far = Math.max(Math.hypot(a.x - px, a.z - pz), Math.hypot(b.x - px, b.z - pz));
-      if (d < SPAWN_MAX && far > SPAWN_MIN) near.push(i);
+      if (d < SPAWN_MAX && far > SPAWN_NEAR) near.push(i);
     }
   }
 
@@ -1700,9 +1702,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       drawnLanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
-      if (dist < SPAWN_MIN || dist > SPAWN_MAX) continue;
+      if (dist < SPAWN_NEAR || dist > SPAWN_MAX) continue;
       if (!spotClear(qx, qz, CLEARANCE)) continue;
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
+      // Nearer than SPAWN_MIN only where the player cannot see the spot.
+      if (dist < SPAWN_MIN && !(hidden && role === 'chase')) continue;
       const toward = (Math.cos(LP.heading) * (p.x - qx) + Math.sin(LP.heading) * (p.z - qz)) / dist;
       // A chase car comes from ahead of a moving player where it can.
       let ahead = 0;
@@ -2274,6 +2278,21 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             despawn(i);
             chasing--;
             continue;
+          }
+          // Losing the player out of sight (it turned off behind the car: the
+          // legal way back is round the block): a fresh unit takes over from
+          // where the road leads to the player. Sampled every 3 s.
+          v.lostT = (v.lostT || 0) + dt;
+          if (v.lostT >= 3) {
+            v.lostT = 0;
+            const away = d > LOST_MIN && d > (v.lostD || 0) + 10 && !!col && !col.lineClear(v.x, v.z, p.x, p.z);
+            v.lostD = d;
+            v.lostN = away ? (v.lostN || 0) + 1 : 0;
+            if (v.lostN >= 2) {
+              despawn(i);
+              chasing--;
+              continue;
+            }
           }
           // Held up near the scene (behind a car whose officers are out, a
           // box-in) at heat 2 and up: its officers get out too.
