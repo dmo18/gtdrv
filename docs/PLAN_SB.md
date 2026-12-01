@@ -103,3 +103,7 @@ Owner: "Go cap 14m, only spawn multiple if Fable sees fit, and yes to R. Time, t
 ## Owner decision (2026-12-01): weapons and starting points
 
 Weapons are locked until bought in the gear shop (D2). For now a new game starts with 1,000,000,000 points in the player's account (D3), so everything can be bought; the starting amount is one constant to lower later. Existing saves get the same balance once.
+
+## Owner decision (2026-12-01): cars
+
+The CC0 low-poly car pack (Quaternius) was built into the game for two cars and shown to the owner beside today's code-built sedan. It looked worse. Owner chose: drop the pack, keep the code-built cars and give them ten distinct basic, luxury and sport shapes. The pack work stays unmerged on branch worktree-agent-a06e559783df885b1 (its model pipeline may be reused for people, B2).

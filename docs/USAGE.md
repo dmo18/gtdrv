@@ -89,6 +89,9 @@ Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, paral
 | A1b boot, signals, streets | Opus | 0.45M | merged, boots, 14 tests fail |
 | A1c tests, U-turn, street faults | Opus | 0.54M | merged |
 | Review 0.15.0 | Opus | 0.16M | 0 high, 2 medium fixed |
-| B1 cars part one, C2 traffic and siren, C3 police | Opus, Sonnet, Opus | running | |
+| C3 police round 1 | Opus | 0.31M | merged wip, targets missed |
+| B1 cars part one (CC0 pack) | Opus | 0.35M | not merged: owner chose to improve the code-built cars instead (pack looked worse) |
+| C2 traffic and siren round 1 | Sonnet | about 0.4M (budget figure; the report was lost in a container restart) | merged wip, targets missed |
+| B1b code-built car classes; C2b and C3b finish | Opus, Opus | running | |
 
-Total so far: 1.82M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
+Total so far: about 2.9M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
