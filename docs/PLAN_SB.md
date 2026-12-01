@@ -99,3 +99,7 @@ Decisions 1 to 5: yes to all. Scope asked for costing: all of A, B, C and D; B1 
 ## Go (2026-12-01)
 
 Owner: "Go cap 14m, only spawn multiple if Fable sees fit, and yes to R. Time, travel and city blocks driven need to feel real." Approved: A1 A2 A3, B1 to B4, C1 to C3, D1 to D6 (D3 as points), R. Not approved: E1. New requirement added to the design: real block lengths, true speedometer, real travel times, a day clock that feels right. First step: Fable design in docs/DESIGN_SB.md, then builders in waves.
+
+## Owner decision (2026-12-01): weapons and starting points
+
+Weapons are locked until bought in the gear shop (D2). For now a new game starts with 1,000,000,000 points in the player's account (D3), so everything can be bought; the starting amount is one constant to lower later. Existing saves get the same balance once.
