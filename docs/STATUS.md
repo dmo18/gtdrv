@@ -29,6 +29,14 @@ room check failed (traffic.js cropEnd); slice checks that are weak
 (streetalign yellowApart over 0 samples, regioncontent garage and
 adventure floor waived for the slice, regions lot share 0.72).
 
+Gate (2026-12-01, `npm run gate -- --regions --ui`): GATE PASSED on the
+fifth run: lint, 1462 tests, build, release check, smoke, touch test, six
+regions, ui-test 847/847, seen _example, seen a1. Earlier runs failed on:
+test harness folders counted in the size check (twice; the gate now builds
+with --clean), a timing test under load (passes alone 3 of 3), and the map
+picker needing 6 px of scroll with seven cards at 360 px high (cards are
+now 56 px; the two title checks are re-pinned to South Beach, seven cards).
+
 ### A1 detail (A1c final round)
 
 Still wrong (first):
