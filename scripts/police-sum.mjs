@@ -1,4 +1,8 @@
-import { runChase } from './policechase.js';
+// 24 scripted chases on South Beach with traffic (heat 1 to 4, seeds 1 to 6), in node,
+// about 60 s: first contact, share of time a cruiser is within 60 m, cars still over
+// 8 s, off the roadway, overlapping. A quick read before the browser proof (seen c3).
+// Run: node scripts/police-sum.mjs
+import { runChase } from '../test/policechase.js';
 const seeds = [1, 2, 3, 4, 5, 6];
 let line = '';
 const tot = { first: 0, over25: 0, still8: 0, off: 0, ov: 0, n: 0, stillMax: 0 };

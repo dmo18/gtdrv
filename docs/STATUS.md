@@ -7,6 +7,50 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## C3 Police, round 3 (2026-12-01, lead's own diagnosis; not released)
+
+Owner decision: 0.15.1 is held until police and siren pass in the running game.
+
+Still wrong (first), browser run `npm run seen -- c3`, 8 chases:
+- Heat 1 share within 60 m: 0.45 and 0.29 (target 0.6). The one cruiser sits in
+  the queue behind the scripted player at a red light on one-lane streets, and
+  goes round the block when the player turns off behind it (U-turns stay banned).
+- On the sidewalk 5, off the road 1, across a curb 13 (target 0). What is left is
+  in the first 10 m after a turn at a few junctions (e151 at 4711, 613 four
+  times in one chase). A slower corner speed did not help (tried, reverted).
+- Overlapping another car: 29 (target 0). Not worked on this round.
+- Still over 8 s: 7 cars, worst 10 s (target 0 cars).
+- A queue creeping through a red light for a stopped siren car: tried, no effect
+  in these chases (the scripted player heads the queue), reverted.
+
+Causes found and fixed (each seen in a trace, then measured):
+1. Route goal: a cruiser drove round a whole block to arrive at the tail of a
+   player on a one-way street. `routeFirst` now also takes the junction a moving
+   target is driving to as a goal, from any side.
+2. Passing: a cruiser that pulled out stopped behind a car pulled over for it on
+   the far side and tried the same side again. `laneGap` picks the side with
+   more room.
+3. Backing up flipped the car's road direction in `attach` (it then U-turned
+   over the sidewalk). It keeps the way it faces. Off-road events 25 to 14.
+4. Yield deadlock: a car that stopped in its lane for the siren (no room to pull
+   over) held the cruiser behind it for up to 25 s. `yieldTarget` releases a car
+   right ahead of a stopped siren car (`BLOCKED_*` in src/core/yield.js).
+5. Units behind a stopped player's scene backed and filled for 40 s. New role
+   `stage`: they stand by and try again every 8 s or when the player moves.
+6. Spawn spot: scored by the length of the way to the player (16 samples), and a
+   spot behind buildings may be 70 m off instead of 120 m.
+7. A unit out of sight, over 90 m off and falling back for 6 s is replaced.
+8. Officers went back to their car only once the player was 30 m off at 8 m/s;
+   the cars stood 20 s behind a player long gone. Now at 4 m/s and 15 m.
+
+Numbers, browser, before this round then now: first contact worst 65.2 s then
+15.1 s (mean 20.1 then 7.2; target under 25: met). Share mean 0.53 then 0.70;
+heat 2 to 4 all 0.73 or more (met), heat 1 not. Sidewalk, off road, curb
+14 / 6 / 15 then 5 / 1 / 13. Overlap 30 then 29. Officer reaches the player in
+the park in 22.6 s and 22.7 s (met).
+Node, 24 chases with traffic (`node scripts/police-sum.mjs`, new): first contact
+worst 22.9 s; share mean 0.59 / 0.77 / 0.82 / 0.89 for heat 1 to 4.
+
 ## C2 Traffic and siren, C3 Police finish (2026-12-01, round 2, one builder for both)
 
 Still wrong (first):
