@@ -80,3 +80,13 @@ Cap raised to 16M (about 9.6M used). Pacing rules: one helper at a time, never t
 ## South Beach run (started 2026-12-01)
 
 Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, parallel helpers only where the Fable design judges it safe). Counter starts at 0; the earlier round closed at about 59.7M of 60M.
+
+| Job | Model | Tokens | Result |
+|-----|-------|--------|--------|
+| Design (DESIGN_SB.md) | Fable | 0.23M | done |
+| A3 seen gate | Sonnet | 0.11M | merged |
+| A1 South Beach slice | Opus | 0.33M | merged, did not boot |
+| A1b boot, signals, streets | Opus | 0.45M | merged, boots, 14 tests fail |
+| A1c tests, U-turn, street faults | Opus | running | |
+
+Total so far: 1.12M of 14M.
