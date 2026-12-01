@@ -14,7 +14,7 @@ import { createVehicle, steerLock, VEHICLE_SPECS } from '../entities/vehicle.js'
 import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
-import { createYield, stepYield, pullShift, collectSirens, crossHoldAny, PULL_SPEED } from '../core/yield.js';
+import { createYield, stepYield, pullShift, collectSirens, crossHoldAny, sirenBehind, PULL_SPEED } from '../core/yield.js';
 import { driverFactor, edgeCruise, driverAccel, driverBrake, driverTurn, createAccelLimit, stepAccelLimit } from '../core/trafficspeed.js';
 import { limitMph, mphToMs } from '../core/realfeel.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
@@ -38,6 +38,8 @@ const TURN_SPEED = [0, 4.5, 5.5, 3.5]; // [straight, right, left, U-turn]; only 
 const BEND_ACC = 3; // m/s^2 of lateral acceleration a bend is driven at, at most
 const BEND_AIM_K = 1 / 40; // 1/m: a straight-on curve tighter than this is steered like a turn
 const MIN_GAP = 3.5; // standstill gap to the car ahead (m)
+const YIELD_CREEP = 2; // m/s: a car held at a line or in a queue edging right for a siren
+const YIELD_SEEK = 3; // m/s: a car giving way rolling on beside parked cars to a gap
 const STOPLINE_BACK = 1; // stop line sits this far before the junction box
 const LEFT_R = 11; // left turns are wide so opposing left turns pass
 const CLOSE_GAP = 2; // m: a car this close ahead of the bumper stops this one, on the path or not
@@ -94,16 +96,18 @@ export function createDriver(city, rng) {
     // Timers and state.
     yieldTime: 0, oncomingTime: 0, blockedTime: 0, waitTime: 0, noProgress: 0, nextAround: 6, pause: 0,
     nudge: 0, // small sideways shift away from things beside the lane
+    yClear: Infinity, yClearAll: Infinity, // m right of the lane line to the nearest standing (any) thing beside or just ahead
     mode: 0, // 0 normal, 1 backing up, 2 steering around
     modeTime: 0, tries: 0, aroundVeh: null, offset: 0, override: 0,
     junctions: 0, targetSpeed: 0, inJunction: false,
     stopDone: false, stopWait: 0, // the stop sign of the junction ahead
+    sigDec: 0, sigE: -1, sigN: -1, // the light ahead: 0 not decided, 1 stop, 2 go (for edge sigE to node sigN)
     steady: false, // a staged event car: holds its speed and lane (no lights, signs, turns, pauses)
     stageX: 0, stageZ: 0, // where a steady car was staged (it is released STEADY_M m on)
     stuck: false, dead: false,
     // Real-feel rates (core/trafficspeed.js), spread by the driver's id.
     accel: 2, brake: 3, turnV: 5, al: createAccelLimit(),
-    yld: createYield(), yShift: 0, crossHold: false, // giving way to a siren (src/core/yield.js)
+    yld: createYield(), yShift: 0, yFull: 0, crossHold: false, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
   };
   dr.accel = driverAccel(dr.id);
@@ -664,7 +668,7 @@ function scan(dr, v, ctx) {
   // Too late to stop comfortably: carry on.
   const committed = distLine < (sp * sp) / (2 * 6);
   let gap = Infinity, gSpeed = 0, gAlong = Infinity, gVeh = null;
-  let boxBusy = false, boxOcc = false, oncoming = false, nudge = 0;
+  let boxBusy = false, boxOcc = false, oncoming = false, nudge = 0, yClear = Infinity, yClearAll = Infinity;
   for (let i = 0; i < list.length; i++) {
     const o = list[i];
     if (o === v || o.removed || (o.y || 0) > 2.5) continue;
@@ -708,6 +712,17 @@ function scan(dr, v, ctx) {
         Math.abs(lat) >= need && Math.abs(lat) < need + 0.6) {
         const n = (lat > 0 ? -1 : 1) * (need + 0.6 - Math.abs(lat));
         if (Math.abs(n) > Math.abs(nudge)) nudge = n;
+      }
+      // Standing things to the right just ahead (the parking strip's cars): how far a car
+      // giving way to a siren may move over (C2: it pulled into parked cars).
+      // (yClearAll: anything to the right, moving too, for an inner lane's car moving over
+      // into the next lane once that is clear.)
+      // (Not a car ahead in its lane that is giving way too: it follows that one over; and
+      // nothing past the car ahead, last scan, which it cannot reach.)
+      if (!around && PR.along > dr.s - halfL - oHalfL - 2 && PR.along < dr.s + halfL + Math.min(10, dr.obsGap + 1) && !(o.ai && o.ai.yld && o.ai.yld.on && PR.along > dr.s + halfL)) {
+        const cl = PR.lat - oHalfW;
+        if (cl > 0.3 && cl < yClearAll && PR.along < dr.s + halfL + oHalfL + 1) yClearAll = cl;
+        if (cl > 0.3 && cl < yClear && Math.abs(o.speed) < 1) yClear = cl;
       }
       if (Math.abs(lat) < need && PR.along > dr.s + 0.5) {
         let g = PR.along - dr.s - halfL - oHalfL;
@@ -799,6 +814,8 @@ function scan(dr, v, ctx) {
   dr.boxOcc = boxOcc;
   dr.oncoming = oncoming;
   dr.nudge = nudge;
+  dr.yClear = yClear;
+  dr.yClearAll = yClearAll;
   // Do not enter the junction when the exit is queued up.
   dr.exitBlocked = gVeh !== null && gAlong > dr.cum[IB] && gSpeed < 1.5 && gAlong < dr.cum[IC] + 2 * halfL + 3;
   // Steering around: done once the obstacle is well behind.
@@ -810,6 +827,52 @@ function scan(dr, v, ctx) {
       dr.aroundVeh = null;
     }
   }
+}
+
+// Stop (1) or go (2) for a light that is not green, decided once per approach.
+// Amber: go only when it cannot stop at 5 m/s2 and is over the line (and over the
+// far line of a divided road's junction, the same signal group) before the red; else
+// it stops, at up to 9 m/s2. Red: stop unless even 8 m/s2 cannot.
+function lightDecision(dr, T, E, light, distLine, sp, time, nE, nN) {
+  if (sp < 1) return 1;
+  if (light === 'red') return distLine > (sp * sp) / (2 * 8) ? 1 : 2;
+  if (distLine > (sp * sp) / (2 * 5)) return 1;
+  let d = distLine;
+  const city = dr.city;
+  if (nE >= 0 && nN >= 0) {
+    const F = city.nodes[nN];
+    if (F.signal && F.sigC !== undefined && F.sigC === T.sigC) d += city.edges[nE].length;
+  }
+  const late = signalState(T, E.horizontal, time + d / sp) === 'red';
+  return late && distLine > (sp * sp) / (2 * 9) ? 1 : 2;
+}
+
+// The light at node nId for a car on edge eId, its line `d` m ahead: true when the car
+// holds for it. One decision per light and approach, kept to the line (C2 round 2): a car
+// that had started to stop for a red, braking at its own gentle rate, used to drop the stop
+// once within its 8 m/s2 stopping distance of the line and roll over it at 2 to 11 m/s (the
+// measured red light runs). Go is only chosen where the light changes too late to stop; a car
+// that chose to go and then slows (a car ahead) stops after all. A light seen early (the
+// line after a short edge, below) keeps its decision when the car gets onto that edge.
+function lightHold(dr, eId, nId, nE, nN, light, d, sp, time) {
+  if (light === 'green') {
+    dr.sigDec = 0;
+    return false;
+  }
+  const city = dr.city, T = city.nodes[nId];
+  if (dr.sigE !== eId || dr.sigN !== nId) {
+    // Into the next line of the same junction (a divided road's two lines): a car that
+    // went on at the first one goes on through (it was over it before the red).
+    const same = dr.sigDec === 2 && dr.sigN >= 0 && city.nodes[dr.sigN].sigC !== undefined && city.nodes[dr.sigN].sigC === T.sigC;
+    dr.sigE = eId;
+    dr.sigN = nId;
+    dr.sigDec = same ? 2 : 0;
+  }
+  // Re-decided on red when it can still stop at a firm 6 m/s2 (it slowed after choosing to go).
+  if (dr.sigDec === 0 || (dr.sigDec === 2 && (sp < 1 || (light === 'red' && d > (sp * sp) / (2 * 6) + 0.3)))) {
+    dr.sigDec = lightDecision(dr, T, city.edges[eId], light, d, sp, time, nE, nN);
+  }
+  return dr.sigDec === 1;
 }
 
 // Fill v.controls for one simulation step.
@@ -867,13 +930,13 @@ export function driveStep(dr, v, dt, ctx = {}) {
 
   // Stop line: lights, giving way, oncoming traffic, queued exit.
   const distLine = dr.stopS - s - halfL;
-  let mustStop = false;
+  let mustStop = false, lightStop = false;
   if (distLine > -0.3 && !dr.steady) {
     const light = signalState(T, e0.horizontal, ctx.time || 0);
     // (A car standing at the line holds on red and amber: C2, it used to roll through once
     // its stopping distance was at most its gap to the line, i.e. at rest right on the line.)
-    if (light === 'red') mustStop = distLine > (sp * sp) / (2 * 8) || sp < 1;
-    else if (light === 'amber') mustStop = distLine > (sp * sp) / (2 * 5) || sp < 1;
+    // (Decided once per approach and kept, lightHold below.)
+    if (T.signal) mustStop = lightStop = lightHold(dr, dr.e0, dr.f1, dr.e1, dr.f2, light, distLine, sp, ctx.time || 0);
     if (dr.boxBusy && dr.yieldTime < 3) {
       mustStop = true;
       if (sp < 0.5 && distLine < 2) dr.yieldTime += dt;
@@ -887,6 +950,10 @@ export function driveStep(dr, v, dt, ctx = {}) {
     // the line (not when too late to stop; src/core/yield.js crossHold).
     if (!mustStop && !v.spec.police && !v.siren && ctx.sirens && ctx.sirens.length && distLine > (sp * sp) / (2 * 8) &&
       crossHoldAny(T.x, T.z, extAt(T, e0), dr.ux[0], dr.uz[0], ctx.sirens)) mustStop = true;
+    // About to turn left or U-turn with a siren vehicle coming up behind: wait at the line,
+    // moved over (where there is no room to move over it turns off out of the way).
+    if (!mustStop && (dr.t1 === LEFT || dr.t1 === UTURN) && dr.yShift > 0.9 && !v.spec.police && !v.siren && ctx.sirens && ctx.sirens.length &&
+      distLine > (sp * sp) / (2 * 6) && sirenBehind(v, ctx.sirens)) mustStop = true;
     // A stop sign: a full stop on the line, then on (giving way as above).
     if (!dr.stopDone && stopSignFor(city, T, e0)) {
       if (sp < 0.4 && distLine < 2.5) {
@@ -897,20 +964,52 @@ export function driveStep(dr, v, dt, ctx = {}) {
     }
   }
   if (mustStop) vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (distLine - 0.3)));
+  // The light after a short edge (a bend node or a crop end before the junction): seen
+  // from here, not first from 10 m off its line (cars came off a short last edge too fast
+  // to stop and went over on red, C2).
+  let d2 = Infinity;
+  if (!T.signal && !dr.steady && dr.e1 >= 0 && dr.f2 >= 0 && city.nodes[dr.f2].signal) {
+    const e1 = city.edges[dr.e1], F2 = city.nodes[dr.f2];
+    const bar2 = stopDistance(city, dr.e1, dr.f2);
+    d2 = dr.cum[IC] - s - halfL + e1.length - extAt(T, e1) - (bar2 > 0 ? bar2 : extAt(F2, e1) + STOPLINE_BACK);
+    if (d2 < 80 && d2 > 0.3 && lightHold(dr, dr.e1, dr.f2, -1, -1, signalState(F2, e1.horizontal, ctx.time || 0), d2, sp, ctx.time || 0)) {
+      vt = Math.min(vt, Math.sqrt(2 * dr.brake * (d2 - 0.3)));
+      lightStop = true;
+    } else d2 = Infinity;
+  }
+  // The deceleration that still stops it on the line (fed to the brake pedal below: following
+  // the speed profile alone lagged by 1 to 2 m/s and the car ran 0 to 0.2 m over the line, C2).
+  let lineNeed = mustStop && sp > 0.5 ? (sp * sp) / (2 * Math.max(0.05, distLine - 0.3)) : 0;
+  if (d2 < Infinity && sp > 0.5) lineNeed = Math.max(lineNeed, (sp * sp) / (2 * Math.max(0.05, d2 - 0.3)));
 
   // A siren vehicle behind or coming: pull over and wait (src/core/yield.js).
   // Never stopped inside a junction, nor when about to enter one at speed.
   const yl = dr.yld;
   stepYield(yl, v, ctx.sirens, dt, dr.id);
-  const yFree = dr.mode === 0 && !dr.inJunction;
+  // (Inside a junction box going straight on it moves over but does not stop there: C2
+  // round 2, cars caught in a long box drove on in the middle of the lane.)
+  const yFree = dr.mode === 0 && (!dr.inJunction || dr.t1 === STRAIGHT);
   const yOn = yl.on && yFree;
   // (Too late to stop before the line at the driver's braking rate: goes on through and pulls over past it.)
-  const yStop = yFree && !(sp > 1 && s < dr.cum[IB] && distLine < 25 && sp * sp / (2 * dr.brake) > distLine + 0.5);
+  const yStop = yFree && !dr.inJunction && !(sp > 1 && s < dr.cum[IB] && distLine > 0.3 && distLine < 25 && sp * sp / (2 * 6) > distLine + 0.5);
   if (yOn) {
     const fwdE = dr.f0 === e0.a, lo = laneOffset(e0, dr.l0, fwdE);
-    dr.yShift = pullShift((e0.width || 9) / 2 - 0.3 + (fwdE ? e0.off || 0 : -(e0.off || 0)), lo, v.spec.width / 2, Infinity, e0.lanesF !== undefined && dr.l0 < lanesFrom(e0, dr.f0) - 1);
+    const edgeR = (e0.width || 9) / 2 - 0.3 + (fwdE ? e0.off || 0 : -(e0.off || 0)), inner = e0.lanesF !== undefined && dr.l0 < lanesFrom(e0, dr.f0) - 1;
+    // How far over it may go here (standing cars in the parking strip beside it), and
+    // how far it would with the strip clear (yFull: then it rolls on to a gap, below).
+    // An inner lane's car moves over into the next lane as far as that is clear of cars
+    // (C2 round 2: held to its own lane, both lanes of a queue at a red light still filled
+    // the road and the siren car stood behind them); it does not roll on to look for room.
+    // (Not when the siren car comes up on its right, in the next lane: it stops where it is.)
+    dr.yShift = inner ? (yl.lat < -1.2 ? 0 : pullShift(edgeR, lo, v.spec.width / 2, dr.yClearAll, false)) : pullShift(edgeR, lo, v.spec.width / 2, dr.yClear, false);
+    dr.yFull = inner ? dr.yShift : pullShift(edgeR, lo, v.spec.width / 2, Infinity, false);
     // Giving way ahead of a junction: stop short of its line, not in its way.
-    if (yStop && s < dr.cum[IB] && distLine < 40) vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (distLine - 0.3)));
+    if (yStop && s < dr.cum[IB] && distLine < 40) {
+      vt = Math.min(vt, distLine <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (distLine - 0.3)));
+      // (Braked for on the pedal too: tracking the profile a little fast, it was soon
+      // "too late to stop" and went on into the junction in front of the siren car.)
+      if (sp > 0.5) lineNeed = Math.max(lineNeed, (sp * sp) / (2 * Math.max(0.05, distLine - 0.3)));
+    }
   }
 
   // Car (or anything) ahead on the path.
@@ -923,15 +1022,44 @@ export function driveStep(dr, v, dt, ctx = {}) {
       vt = vf;
       obsLimited = true;
     }
+    // (And the deceleration that keeps the gap, for the pedal below: a car closing fast on
+    // one standing at a red light shoved it over the line, C2.)
+    if (sp > u + 0.5 && dr.mode === 0) {
+      const need = (sp * sp - u * u) / (2 * Math.max(0.05, g));
+      if (need > lineNeed) lineNeed = need;
+    }
   }
   if (dr.override > 0) vt = Math.max(Math.min(vt, 1.5), Math.min(1.5, laneSpeedOf(e0)));
+  // (The deadlock breaker's creep never takes a car over a line held by its light.)
+  const dHold = d2 < Infinity ? d2 : distLine;
+  if (lightStop) vt = Math.min(vt, dHold <= 0.3 ? 0 : Math.sqrt(2 * dr.brake * (dHold - 0.3)));
 
   // Pulling over: slow to a walk, stop once at the curb; then wait out the delay.
   const yHold = !yl.on && yl.hold > 0 && yStop;
   if ((yOn && yStop) || yHold) {
-    vt = yHold || dr.lat > dr.yShift - 0.35 ? 0 : Math.min(vt, PULL_SPEED);
+    // (Slowing as it moves over, so it stands once over: 2.5 m/s for the last of it.)
+    const left = dr.yShift > 0.05 ? clamp(1 - dr.lat / dr.yShift, 0, 1) : 0;
+    // Beside a parked car with no room yet: on at a crawl to the next gap, while the
+    // siren car is still 25 m or more back (then it stands as far over as it is).
+    const seek = yOn && dr.yShift < dr.yFull - 0.35 && dr.lat > dr.yShift - 0.35 && yl.ahead > 25;
+    // (With the siren car 20 m off it stands where it is once 0.3 m over and clear of its
+    // line: still rolling at a walk beside it, C2.)
+    // (Only once clear of the siren car's own line: stopped half way over, it held it up.)
+    // (Deeper in than the room here allows, a parked car just ahead: on, easing back out, to
+    // stop behind it with room to pull out later; it clipped the parked car pulling out, C2.)
+    const deep = dr.lat > dr.yShift + 0.5;
+    const over = (dr.lat > dr.yShift - 0.35 && !seek && !deep) || (yl.ahead < 25 && dr.lat > 0.3 && yl.lat > 1.8 && !deep);
+    vt = yHold || over ? 0 : Math.min(vt, seek ? YIELD_SEEK : 2.5 + (PULL_SPEED - 2.5) * left);
     dr.blockedTime = 0;
     dr.waitTime = 0;
+    // Held at a red light or in a queue, not yet over: creep forward and right (over the
+    // line, 4 m into the junction box going straight on, to 1.5 m of the car ahead) so the
+    // siren car gets by (C2); it stands once the siren car is 20 m off (over, above).
+    if (yOn && !yHold && !over && dr.lat < dr.yShift - 0.35 && vt < YIELD_CREEP && Math.abs(sp) < 2 && dr.obsGap > 1.5 &&
+      dr.s + halfL < dr.cum[IB] + (dr.t1 === STRAIGHT ? 4 : -0.2) && dr.pause <= 0) {
+      vt = YIELD_CREEP;
+      lineNeed = 0;
+    }
   }
 
   // Blocked: wait, back up a little, then try to steer around.
@@ -986,7 +1114,12 @@ export function driveStep(dr, v, dt, ctx = {}) {
       dr.aroundVeh = null;
     }
   }
-  const rate = dr.mode === 0 && !yOn ? 1.5 : 3;
+  // Back out of the parking strip after giving way: at a walk until near the lane again
+  // (it drove on still over to the right and clipped the parked car ahead, C2).
+  const outOfStrip = !yOn && dr.mode === 0 && dr.lat > 0.3;
+  if (outOfStrip) vt = Math.min(vt, 1.6);
+
+  const rate = dr.mode === 0 && !yOn && !outOfStrip ? 1.5 : 4;
   dr.offset += clamp(offTarget - dr.offset, -rate * dt, rate * dt);
   if (dr.mode === 0 && dr.offset === 0 && dr.blockedTime === 0) dr.aroundVeh = null;
 
@@ -1005,7 +1138,9 @@ export function driveStep(dr, v, dt, ctx = {}) {
   // pulling over, steering round) from the center as before: there the
   // nose swinging out from a rear-axle aim brushed the parked cars.
   const turnK = dr.mode === 0 && !yOn && dr.curbTurn && dr.t1 !== UTURN ? clamp(1 - Math.max(dr.cum[IB] - s, s - dr.cum[IC]) / TURN_AIM_RAMP, 0, 1) : 0;
-  const L = clamp(3.5 - 1.5 * turnK + 0.45 * Math.abs(sp), 4.5 - 1.5 * turnK, 11);
+  // (Pulling back out of the parking strip: a short look-ahead, so it is back in its lane
+  // before the parked car ahead, C2.)
+  const L = outOfStrip ? 2.8 : clamp(3.5 - 1.5 * turnK + 0.45 * Math.abs(sp), 4.5 - 1.5 * turnK, 11);
   pointAt(dr, s + L, LA);
   const tx = LA.x - LA.uz * dr.offset, tz = LA.z + LA.ux * dr.offset;
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
@@ -1042,6 +1177,12 @@ export function driveStep(dr, v, dt, ctx = {}) {
     // Gain scaled to the car's own brake, so a firm stop asks for the same pedal in every car.
     if (sp > 1) c.brake = clamp(-err * 0.35, 0, 1);
     else c.handbrake = true;
+  }
+  // Braking for a line: at least the pedal that gives the deceleration needed (with a margin).
+  if (lineNeed > 0.7 * dr.brake && dr.pause <= 0) {
+    c.throttle = 0;
+    c.handbrake = false;
+    c.brake = Math.max(c.brake, clamp((lineNeed * 1.2) / (spec.brake || 9), 0, 1));
   }
   // Pull away at the driver's own rate (1.5 to 2.5 m/s2, core/trafficspeed.js).
   if (civil) c.throttle = stepAccelLimit(dr.al, sp, c.throttle, dr.accel, dt);

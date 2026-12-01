@@ -285,7 +285,7 @@ export function createCop(city, rng) {
     los: false, roadLine: false, slot: 0, ax: 0, az: 0, curbL: false, curbR: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
     side: 1,
     obsGap: Infinity, obsSpeed: 0,
-    stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1,
+    stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1, room: 0,
     targetSpeed: 0,
     // Fields traffic drivers read from other cars' `ai`.
     mode: 2, stuck: false, dead: false, obsVeh: null, waitTime: 0, t1: 0, f1: -1,
@@ -635,7 +635,7 @@ function roadAim2(cop, v) {
 function scanAhead(cop, v, target, vehicles) {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const sp = Math.max(0, v.speed);
-  const range = Math.min(60, 12 + sp * 1.5);
+  const range = Math.min(80, 12 + sp * 2);
   let ax = cop.ax - v.x, az = cop.az - v.z;
   const al = Math.hypot(ax, az);
   let turn = false;
@@ -878,7 +878,9 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   // Other cars ahead.
   if (cop.obsGap < Infinity) {
     const u = Math.max(0, cop.obsSpeed);
-    let lim = u + Math.max(0, cop.obsGap - 3) * 0.9;
+    // (No faster than it can still stop behind it at 6 m/s2: the plain closing rate let
+    // cruisers at 25 m/s run into the car ahead, C3 round 2.)
+    let lim = Math.min(u + Math.max(0, cop.obsGap - 3) * 0.9, Math.sqrt(u * u + 2 * 6 * Math.max(0, cop.obsGap - 3)));
     // Pulling out round a stopped car: at a walk, steering out of its way.
     if (cop.creep && cop.obsGap > 0.6) lim = Math.max(lim, 3);
     vt = Math.min(vt, lim);
@@ -902,6 +904,31 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     if (kappa > 1e-3) vt = Math.min(vt, Math.max(4, Math.sqrt(6 / kappa)));
   }
 
+  // Room round the car (C3 round 2: in the box-in up close and in a file behind one
+  // another cruisers pushed into each other and into traffic): another car (not the
+  // target) within 1 m of its side or 2.5 m of its nose slows it and steers it away.
+  if (ctx.vehicles && !ram) {
+    const list = ctx.vehicles, hl = v.spec.length / 2, hw = v.spec.width / 2;
+    let push = 0;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      if (o === v || o === target || o.removed || o.kind !== 'car' || !o.spec) continue;
+      const rx = o.x - v.x, rz = o.z - v.z;
+      if (rx * rx + rz * rz > 81) continue;
+      const lx = rx * ch + rz * sh, ly = -rx * sh + rz * ch;
+      const oc = Math.abs(Math.cos(o.heading - v.heading)), os = Math.sqrt(Math.max(0, 1 - oc * oc));
+      const ohl = oc * o.spec.length / 2 + os * o.spec.width / 2, ohw = os * o.spec.length / 2 + oc * o.spec.width / 2;
+      const side = Math.abs(ly) - hw - ohw; // clear width beside
+      const front = lx - hl - ohl; // clear length ahead
+      if (side < 1 && lx > -hl && front < 2.5 + Math.max(0, sp) * 0.4) {
+        // Ahead in its way: no faster than it can still stop short of it.
+        if (side < 0.3 && front > -0.5) vt = Math.min(vt, Math.max(0, (o.vx || 0) * ch + (o.vz || 0) * sh) + Math.sqrt(2 * 6 * Math.max(0, front - 0.8)));
+        else if (front < 0) push += (ly > 0 ? -1 : 1) * (1 - Math.max(0, side));
+      }
+    }
+    if (push !== 0) cop.room = clamp(push, -1, 1) * 0.35;
+    else cop.room = 0;
+  }
   const want = vt;
   // Feelers: ease off and steer away from walls.
   if (col) {
@@ -931,6 +958,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       vt = Math.min(vt, 9);
     } else if (cop.curbL) vt = Math.min(vt, 6);
   }
+  if (cop.room) steer += cop.room;
   steer = clamp(steer, -1, 1);
   if (!Number.isFinite(steer)) steer = 0;
   if (!Number.isFinite(vt)) vt = 0;
@@ -948,6 +976,13 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   c.throttle = 0;
   c.brake = 0;
   c.handbrake = false;
+  // Backing up: not into a car behind (C3 round 2: most cruiser-on-cruiser overlaps were
+  // one backing blindly into another).
+  if (cop.reverse > 0 && ctx.vehicles && behindBlocked(v, ctx.vehicles)) {
+    cop.reverse = 0;
+    cop.state = 0;
+    cop.revStraight = false;
+  }
   if (cop.reverse > 0) {
     cop.reverse -= dt;
     // Straight back when it backs off to pull out or to try again (turned
@@ -965,10 +1000,28 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   if (vt < 0.3 && sp < 1) c.handbrake = true;
   else if (err > 0.05) c.throttle = clamp(err * 0.5, 0, 1);
   else if (err < -0.5) {
-    if (sp > 1) c.brake = clamp(-err * 0.3, 0, 1);
+    // (A firm pedal from the first meter per second over: at 0.3 per m/s the car ran 2 to
+    // 3 m/s over its planned corner speed and wide over the curb or a median, C3 round 2.)
+    if (sp > 1) c.brake = clamp(0.3 + (-err - 0.5) * 0.35, 0, 1);
     else c.handbrake = true;
   }
   return c;
+}
+
+// Is there a car (or the target) within 1.2 m behind the car's tail, in its width?
+function behindBlocked(v, list) {
+  const ch = Math.cos(v.heading), sh = Math.sin(v.heading), hl = v.spec.length / 2, hw = v.spec.width / 2;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    if (o === v || o.removed || o.kind !== 'car' || !o.spec) continue;
+    const rx = o.x - v.x, rz = o.z - v.z;
+    if (rx * rx + rz * rz > 100) continue;
+    const lx = rx * ch + rz * sh, ly = -rx * sh + rz * ch;
+    const oc = Math.abs(Math.cos(o.heading - v.heading)), os = Math.sqrt(Math.max(0, 1 - oc * oc));
+    const ohl = oc * o.spec.length / 2 + os * o.spec.width / 2, ohw = os * o.spec.length / 2 + oc * o.spec.width / 2;
+    if (lx < 0 && -lx - hl - ohl < 1.2 && Math.abs(ly) < hw + ohw + 0.3) return true;
+  }
+  return false;
 }
 
 // Roadblock placement into BLK ([x, z, heading] of two cars): across the

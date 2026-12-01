@@ -9,7 +9,8 @@ import { buildWorld } from '../scripts/collision-sweep.mjs';
 import { groundOf } from '../src/world/ground.js';
 import { createVehicle, stepVehicle, collideVehicles } from '../src/entities/vehicle.js';
 import { stepTank } from '../src/entities/tank.js';
-import { createDriver, placeDriver, driveStep } from '../src/systems/traffic.js';
+import { createDriver, placeDriver, driveStep, createTraffic } from '../src/systems/traffic.js';
+import { createParkedCars } from '../src/systems/parked.js';
 import { createPolice, DIRECT_OUT } from '../src/systems/police.js';
 import { createRng } from '../src/core/rng.js';
 import { createEvents } from '../src/core/events.js';
@@ -94,7 +95,9 @@ function dbg(city, v) {
 export const RAM_ZONE = DIRECT_OUT; // m from the player: the final ram or box-in may leave the lane
 
 // Run one chase. Returns the metrics and the per-unit faults.
-export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, seed = 1, police = null, trace = null, make = createPolice } = {}) {
+// traffic: true adds the game's parked cars and traffic (as in the running game,
+// scripts/seen/c3.mjs); the chase gates below run without, unless asked.
+export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, seed = 1, police = null, trace = null, make = createPolice, traffic = false } = {}) {
   const W = world(region);
   const city = W.city, surf = W.ground.surfaceAt;
   const game = chaseGame(W, seed);
@@ -112,6 +115,17 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
   game.player.vehicle = car;
   const sys = make(game, police || {});
   game.police = sys;
+  const extra = [];
+  if (traffic) {
+    game.quality = 1;
+    game.clock = 13;
+    game.kinds = { car: {}, boat: {}, plane: {}, heli: {}, tank: {} };
+    game.player.mode = 'car';
+    game.player.x = car.x; game.player.z = car.z;
+    const parked = createParkedCars(game);
+    game.systems = [parked];
+    extra.push(parked, createTraffic(game));
+  }
   // The player's driver sees no police car: it drives its route and pushes
   // through a box-in the way a player would, rather than waiting behind it.
   const dctx = { time: 0, vehicles: [car], sirens: [] };
@@ -137,6 +151,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     const p = game.player;
     p.x = car.x; p.z = car.z; p.heading = car.heading;
     sys.fixedUpdate(DT);
+    for (let i = 0; i < extra.length; i++) extra[i].fixedUpdate(DT);
     game.combat.fixedUpdate(DT);
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
@@ -171,6 +186,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
         if (!A) anchor.set(v, (A = { x: v.x, z: v.z, k }));
         if (Math.hypot(v.x - A.x, v.z - A.z) > 4 || d < 20) { A.x = v.x; A.z = v.z; A.k = k; }
         stillMax = Math.max(stillMax, (k - A.k) * DT);
+        if (trace && (k - A.k) * DT > 8 && !trace.stillSeen) { trace.stillSeen = true; if (trace.get(v)) trace.still = trace.get(v).slice(); }
         const t = Math.abs(v.speed) < 0.5 && d > 20 ? (still.get(v) || 0) + DT : 0;
         still.set(v, t);
         if (t >= 5 && !stuck.has(v)) {
@@ -206,7 +222,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
           if (Math.abs(o.x - v.x) > 7 || Math.abs(o.z - v.z) > 7) continue;
           if (rectDepth(v, o) > 0.3 && !overlap.has(v)) {
             overlap.add(v);
-            overlapAt.push([+v.x.toFixed(1), +v.z.toFixed(1), v.role, o.police ? 'police' : 'other', +d.toFixed(0)]);
+            overlapAt.push([+v.x.toFixed(1), +v.z.toFixed(1), v.role, o.police ? 'police' : 'other', +d.toFixed(0), +((k - born.get(v)) * DT).toFixed(1), +v.speed.toFixed(1), +o.speed.toFixed(1), o.role || '']);
           }
         }
       }

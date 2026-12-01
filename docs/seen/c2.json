@@ -1,18 +1,17 @@
 {
   "item": "c2",
-  "pass": true,
-  "ms": 22485,
+  "pass": false,
+  "ms": 594939,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
   "quick": false,
-  "numbers": {
-    "staged": 2,
-    "cleared": 0
-  },
+  "numbers": null,
   "pictures": [],
-  "problems": [],
+  "problems": [
+    "script threw: page.evaluate: Target page, context or browser has been closed\n    at Module.run (/home/user/gtdrv/.claude/worktrees/agent-aaf2a39285373f0ba/scripts/seen/c2.mjs:304:18)\n    at async runSeen (/home/user/gtdrv/.claude/worktrees/agent-aaf2a39285373f0ba/scripts/seen.mjs:259:14)\n    at async file:///home/user/gtdrv/.claude/worktrees/agent-aaf2a39285373f0ba/scripts/seen.mjs:280:15"
+  ],
   "pageErrors": []
 }

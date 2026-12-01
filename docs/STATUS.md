@@ -7,96 +7,57 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## C3 Police finish (2026-12-01, docs/DESIGN_SB.md section 3, no version bump)
-
-Still wrong (first), measured in the running game (`npm run seen -- c3`:
-3 minute chases at heat 1 to 4, seeds 1 and 2, the player's car replayed
-along a seeded traffic route; docs/seen/c3.json):
-- first contact: worst 51.3 s (heat 1 seed 2; target under 25 s), mean 18.6 s;
-- share of time a cruiser is within 60 m: worst 0.25 (heat 1), mean 0.53
-  (target 0.6). Cruisers still wait behind traffic stopped at lights on
-  one-lane streets (Ocean Drive, Collins) where they cannot pass: that
-  needs traffic to give way to sirens (C2);
-- police off the roadway (ground model): 12 sidewalk, 7 off road, 18
-  across a curb over 8 chases (13 more right after the replayed car,
-  which never gives way, shoved them); overlapping another car 36;
-  0 on a median. Most are at heat 3 and 4 in the box-in up close;
-- still for more than 8 s while chasing: 3 cars (worst 10 s, target 8).
-Met: an officer reaches the player standing in Lummus Park 30 m from
-Ocean Drive in 27.4 s at heat 1 (arrest) and 21.6 s at heat 2 (target 40 s,
-seen-c3-after-park-1.png). caraudit (2 km, South Beach): seed 1, 3 police
-seen, none out of place; seed 2, 5 seen, 1 across a curb (before C3).
-
-| In the game, 8 chases | before C3 | after |
-|---|---|---|
-| first contact worst / mean (s) | 64.8 / 23.1 | 51.3 / 18.6 |
-| share within 60 m worst / mean | 0.15 / 0.41 | 0.25 / 0.53 |
-| still over 8 s while chasing | 26 (worst 57.7 s) | 3 (worst 10 s) |
-| sidewalk / off road / curb | 16 / 10 / 18 | 12 / 7 / 18 (+13 shoved) |
-| overlapping another car | 29 | 36 |
-| officer reaches player in the park | never (60 s) | 27.4 s / 21.6 s |
-
-(The before row's still count used speed under 0.5 m/s; after it is 4 m
-of way in 8 s, which also counts backing and filling.)
-
-Changes (src/systems/police.js): parked cars at the curb no longer count
-as a car in the lane (a 0.5 m margin stopped cruisers behind the parking
-lane of 9.6 m streets for good); a cruiser that waits 1.5 s behind a
-stopped car pulls out (other lane, or the other side of a two-way street
-when that side is roadway 8 and 18 m ahead) at a walk, backing straight
-off first if too close; a second scan corridor toward the aim point in a
-turn; officers walking back to the car board after 8 s (a fence kept two
-cars and four officers at the scene for good); straight at the target
-only along its way and over a car-wide strip of roadway sampled every 2 m
-(a ram too); speed held to 6 m/s2 across in a curve; streets under 5 m
-(Española Way) avoided unless they are the way; a chase car that makes
-no way for 5 s is replaced out of sight, backs off in sight, or has its
-officers get out near the scene at heat 2 and up. The on-foot rule: on
-foot more than 6 m from a lane, the nearest chase car pulls over in the curb
-lane at the closest roadway point (or where it is held up within 35 m)
-and two officers walk; at heat 1 they walk up to arrest, no shots.
-Officers on foot are capped by the tier's near-person count (tiers.js).
-Node gates (test/police-chase.test.js): South Beach heat 1 to 4 first
-contact under 25 s, share 0.6 from heat 2 (0.35 at heat 1), at most 9
-off the roadway, no way made for at most 8 s (22 s at heat 3 and 4), and
-the Lummus Park approach inside 40 s at heat 1 and 2.
-
-## C2 Traffic and siren (2026-12-01, branch worktree-agent-acaafa608f04dacc7)
+## C2 Traffic and siren, C3 Police finish (2026-12-01, round 2, one builder for both)
 
 Still wrong (first):
-- Siren: of cars moving when first met (within 80 m), 90.5 percent cleared the
-  way in time (stopped before the player was within 15 m, and pulled right, or
-  were already as far right as the road allows, or stood outside the siren's
-  lane); strictly "stopped and 0.3 m or more to the right" it is 76 percent
-  (16 of 21). Before: 40 and 30 percent (10 cars). The misses: a car inside a
-  junction box when the player arrives, a car that joined the lane late from a
-  side street, a car held at a red light (no creep forward and right: not
-  built; the brief says "may"). A siren car that itself stands (under 1.5 m/s)
-  in a queue releases the cars ahead; they drive on.
-- Red light runs are not 0: 8 in 10 minutes of sampled traffic on three streets
-  (before the change: 17). All cross the line within 0.2 m of it, at 2.7 to
-  11 m/s, on a light red for at least half a second. A standing car used to roll
-  through (fixed: it holds on red and amber); the remaining cause is not found.
-- The Ocean Drive bus jam was not reproduced (a staged probe of two cars behind
-  a stopped bus saw them stand at a light 70 m back; not a jam). Not fixed.
-- No picture of a queue at a red light: both before and after queue pictures
-  show only parked cars (the staged and the natural traffic did not queue in
-  the 2 minutes tried). The siren pictures are seen-c2-before-curb-*.png and
-  seen-c2-after-curb-*.png.
-- The 10 km caraudit classes were not run (short runs only, see below).
+- Siren share not met: in the node port of the c2 siren drive (same driver and
+  measure as scripts/seen/c2.mjs, traffic system in node, 14 passes) strict share
+  (stopped before 15 m and pulled right 0.3 m or at the right edge) 0.76 and 0.81
+  on seeds 1 and 2 (49 and 68 cars; target 0.9). The browser run of the drive was
+  not finished this round (over 10 minutes; round 1 browser: 0.727 strict, 16/22).
+  Misses left: cars still moving over at 1 to 3 m/s when the siren car is 15 m off,
+  U-turning cars caught in Washington Avenue's long junction boxes, cars that turn
+  in late from a side street. No queue picture again (seen-c2-r2-queue.png shows no
+  queue: staged cars did not stand in line within 150 s).
+- Police (browser, `npm run seen -- c3`, 8 chases, after): first contact worst
+  65.2 s (heat 2 seed 2; the run before these police changes measured 22.6 s, the
+  number swings with where the first cruiser spawns), mean 20.1; share within 60 m
+  worst 0.30 (heat 1), mean 0.53; still over 8 s: 2 cars, worst 10 s; off the
+  roadway 14 sidewalk, 6 off, 15 curb (+8 near the player, 10 shoved); overlapping
+  30. Most curb cases repeat at the same spots on Meridian Avenue (4347,-1179),
+  (4359,-728) and Washington at 12th Street (4776,-337, a right turn after a 10 m
+  connector edge planned as straight on): road-following geometry, not fixed.
+- The two node gates were not tightened (targets not met in the game).
 
-Done: traffic cruises at the map's `edge.mph` times a seeded 0.90 to 1.08 factor
-(core/trafficspeed.js; limits 5 mph over at most), pulls away at 1.5 to 2.5 m/s2
-(throttle limiter), brakes at 2.5 to 3.5, turns at 9 to 13 mph. Free-road mean
-speed (cars at their own cruise, nothing ahead): Washington 32.3 of 35 mph,
-Collins 29.8 of 30, Ocean Drive 19.9 of 20 (before: Ocean 20.1; avenues not
-sampled enough). Siren rule (core/yield.js): cars within 80 m ahead in the
-siren's lane or the next stop short of the junction line or pull right into the
-parking strip (up to 3 m; inner lanes 1.2 m) and wait until the siren is 30 m
-past; cross traffic holds at the line while a siren car is within 80 m of the
-junction until 12 m past it. Crop-end turn points are kept on the edge
-(room check). Proof: `npm run seen -- c2` (`--only=siren|measure|pics|bus`),
-docs/seen/c2-*.json.
+Done:
+- Red light runs 0 in 600 s of sampled traffic on Washington, Collins and Ocean
+  Drive (236 signal crossings; before 6 to 8). Causes found: a car braking for a red
+  at its own gentle rate dropped the stop once inside its 8 m/s2 stopping distance;
+  the pedal lagged the speed profile by 1 to 2 m/s; a light after a short edge (bend
+  or crop node) was first seen from 10 m; the deadlock creep ignored the light; a car
+  closing on one standing at the line shoved it over. Now one stop-or-go decision per
+  light and approach (src/systems/traffic.js lightHold), the brake pedal fed the
+  deceleration needed, the next light looked up across a short edge.
+- Siren (src/systems/traffic.js, src/core/yield.js): cars stay pulled over while the
+  siren car is about at any speed (it used to release a queue when it stood); held at
+  a line they creep forward and right (4 m into the box going straight on); inner lane
+  cars move over into a clear next lane (or stop, when the siren car is on their
+  right); outer lane cars use the parking strip where it is clear beside them and roll
+  on to a gap; once clear of the siren car's line they stop when it is 25 m off;
+  turners wait for a siren car behind; pulling back out uses a short look-ahead.
+  The c2 drive keeps to the left lane of Washington Avenue and backs off when nose to
+  tail (a player steers round). Police cruisers with the siren on get the same yield.
+- Police (src/systems/police.js): brake pedal firm from the first m/s over the plan
+  (cars ran wide over curbs), following speed limited to a 6 m/s2 stop, longer scan,
+  room kept round the car, never backing into a car behind. Overlaps 39 to 30.
+- Officer on foot reaches the player in Lummus Park in 23.5 s (heat 1) and 26.1 s
+  (heat 2), target 40 s (seen-c3-after-park-1.png).
+- test/policechase.js: `traffic: true` runs the chase with the game's parked cars and
+  traffic (dev runs; the gates still run without).
+
+Pictures: seen-c2-r2-curb-approach.png, seen-c2-r2-curb-passing.png (cars ahead not
+clearly pulled over in it), seen-c3-after-alongside-1..4.png (a cruiser beside the
+player, heat 4), seen-c3-after-roadblock.png.
 
 ## 0.15.0 South Beach slice (2026-12-01, wave 1 of docs/DESIGN_SB.md: A3 and A1)
 

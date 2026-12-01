@@ -19,7 +19,7 @@ export const YIELD_ONCOMING = 40; // m (oncoming cars close by, they are on the 
 export const YIELD_PAST = 30; // m: a car waits until the siren vehicle is this far past it
 export const YIELD_LATERAL = 6.5; // m: the same or the neighboring lane
 export const START_SPEED = 4; // m/s: a parked car with its siren on moves nobody
-export const KEEP_SPEED = 1.5; // m/s: once pulled over, cars wait until it really stops
+export const KEEP_SPEED = -1; // m/s: once pulled over, cars wait whatever its speed (MAX_YIELD caps it)
 export const MAX_YIELD = 25; // s: no car is held longer than this in one go
 export const COOLDOWN = 8; // s: after a maximum hold a car drives on before it may yield again
 export const PULL_SPEED = 6; // m/s: speed cap while moving to the curb
@@ -49,6 +49,8 @@ export function yieldTarget(car, siren, out, engaged = false) {
   out.lat = 0;
   if (!car || !siren || car === siren || siren.removed) return out;
   const sp = siren.speed || 0;
+  // (Once pulled over a car waits while the siren car is about at any speed, standing
+  // in a queue too: it released them and a queue at a red light never let it through, C2.)
   if (!(sp > (engaged ? KEEP_SPEED : START_SPEED))) return out;
   const fx = Math.cos(siren.heading), fz = Math.sin(siren.heading);
   const dx = car.x - siren.x, dz = car.z - siren.z;
@@ -89,20 +91,48 @@ export function crossHoldAny(nx, nz, ext, hx, hz, sirens) {
 
 const YT = { yield: false, along: 0, lat: 0 };
 
-// True when any siren vehicle of the list asks `car` to give way.
-export function wantsYield(car, sirens, engaged) {
+// A siren vehicle coming up behind `car` in its direction within `range` m (and the
+// same or the next lane): a car about to turn across the road or U-turn waits at its
+// line for it to go by (C2: turning cars caught in a long junction box in front of it).
+export const TURN_HOLD_RANGE = 160;
+export function sirenBehind(car, sirens, range = TURN_HOLD_RANGE) {
   if (!sirens) return false;
   for (let i = 0; i < sirens.length; i++) {
-    if (yieldTarget(car, sirens[i], YT, engaged).yield) return true;
+    const sv = sirens[i];
+    if (!sv || sv === car || sv.removed || !((sv.speed || 0) > START_SPEED)) continue;
+    const fx = Math.cos(sv.heading), fz = Math.sin(sv.heading);
+    if (Math.cos(car.heading) * fx + Math.sin(car.heading) * fz < 0.7) continue;
+    const dx = car.x - sv.x, dz = car.z - sv.z, along = dx * fx + dz * fz, lat = -dx * fz + dz * fx;
+    if (along > 0 && along < range && Math.abs(lat) < YIELD_LATERAL) return true;
   }
   return false;
+}
+
+// True when any siren vehicle of the list asks `car` to give way.
+// (`y`, a yield state, gets `ahead` and `lat`: meters the car is ahead of and to the right
+// of the nearest such siren.)
+export function wantsYield(car, sirens, engaged, y = null) {
+  if (y) y.ahead = Infinity;
+  if (!sirens) return false;
+  let any = false;
+  for (let i = 0; i < sirens.length; i++) {
+    if (yieldTarget(car, sirens[i], YT, engaged).yield) {
+      if (!y) return true;
+      any = true;
+      if (YT.along < y.ahead) {
+        y.ahead = YT.along;
+        y.lat = YT.lat;
+      }
+    }
+  }
+  return any;
 }
 
 // Per-driver state. on: pulling over or waiting at the curb; hold: seconds
 // left before it drives off again; total: seconds in this yield; cool:
 // seconds before it may yield again after a maximum hold.
 export function createYield() {
-  return { on: false, hold: 0, total: 0, cool: 0 };
+  return { on: false, hold: 0, total: 0, cool: 0, ahead: Infinity, lat: 0 };
 }
 
 // Resume delay after the siren has gone: 0.8 to 1.8 s, spread over the
@@ -114,7 +144,7 @@ export const resumeDelay = (id) => 0.8 + (((id | 0) >>> 0) % 1000) / 1000;
 export function stepYield(y, car, sirens, dt, id) {
   if (y.cool > 0) y.cool -= dt;
   if (y.hold > 0) y.hold -= dt;
-  const want = y.cool <= 0 && wantsYield(car, sirens, y.on);
+  const want = y.cool <= 0 && wantsYield(car, sirens, y.on, y);
   if (want && !y.on) {
     y.on = true;
     y.total = 0;

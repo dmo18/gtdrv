@@ -17,7 +17,7 @@ export const item = 'c2';
 const MIN_CARS = 20;
 
 // In the page: the siren drive along one route. Returns the per-car records.
-const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace]) => {
+const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
   window.__c2trace = !!trace;
   const g = window.__rw, v = g.player.vehicle;
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false });
@@ -25,12 +25,12 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace]) => {
   const target = mph * 0.44704;
   const rec = new Map();
   const cars = g.traffic.cars;
-  let shiftBack = 0, shift = 0, blockedS = 0, staged = 0, k = 0, steps = 0, maxAlive = 0, maxNear = 0;
+  let backT = 0, shiftBack = 0, shift = base, blockedS = 0, staged = 0, k = 0, steps = 0, maxAlive = 0, maxNear = 0;
   const out = [];
   const shots = [];
   while (k < n - 2 && steps < maxS * 60) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
-    while (k < n - 1 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++;
+    while (k < n - 1 && Math.hypot(pts[k].x - v.x, pts[k].z - v.z) < 25 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++; // (not past points far off: a car turned round by a bump)
     const aim0 = pts[Math.min(k + 3, n - 1)], aim1 = pts[Math.min(k + 4, n - 1)];
     const al = Math.hypot(aim1.x - aim0.x, aim1.z - aim0.z) || 1;
     const aim = { x: aim0.x + ((aim1.z - aim0.z) / al) * shift, z: aim0.z - ((aim1.x - aim0.x) / al) * shift };
@@ -39,6 +39,10 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace]) => {
     while (d < -Math.PI) d += 2 * Math.PI;
     const sp = Math.abs(v.speed || 0);
     let tgt = target;
+    // The player's own offset right of the route line, and slow while moving over to the shifted line.
+    const q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(n - 1, Math.max(1, k))], ql = Math.hypot(q1.x - q0.x, q1.z - q0.z) || 1;
+    const pl = -((v.x - q0.x) * (q1.z - q0.z) - (v.z - q0.z) * (q1.x - q0.x)) / ql;
+    if (Math.abs(pl + shift) > 1) tgt = Math.min(tgt, 4);
     // Washington Avenue carries a few cars at a time (the cap is for the whole
     // ring): every 3 s, if fewer than 3 drive ahead, the game's own stageAhead
     // puts ordinary drivers 140 to 200 m on, released at once (no steady mode).
@@ -62,7 +66,9 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace]) => {
       if (Math.hypot(rx, rz) < 100) nearN++;
       const dot = Math.cos(o.heading) * fx + Math.sin(o.heading) * fz;
       // The car ahead in the lane: never closer than 6 m of gap (no ramming).
-      if (along > 0 && along < 30 && Math.abs(lat) < 2.2 && dot > 0.5) tgt = Math.min(tgt, Math.sqrt(2 * 5 * Math.max(0, along - o.spec.length / 2 - v.spec.length / 2 - 4)));
+      // The car ahead: 4 m of gap on the line it steers for (its lane, or the next one to the
+      // left once held up), 1 m from where it is while it moves over (a player steers round).
+      if (along > 0 && along < 30 && dot > 0.5 && (Math.abs(lat) < (o.spec.width + v.spec.width) / 2 + 0.15 || Math.abs(lat + shift - pl) < 2.2)) tgt = Math.min(tgt, Math.sqrt(2 * 5 * Math.max(0, along - o.spec.length / 2 - v.spec.length / 2 - (Math.abs(lat + shift - pl) < 2.2 ? 4 : 1))));
       if (dot > 0.5 && Math.abs(lat) < 6.5 && along > 0 && along < 80 && !o.ai.dead) {
         let r = rec.get(o.id);
         if (!r) {
@@ -104,13 +110,17 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace]) => {
     if (nearN > maxNear) maxNear = nearN;
     // Blocked by a standing car in the lane: take the next lane to the left (as a player does), back after 40 m.
     if (sp < 1 && tgt < 0.5) blockedS += 1 / 60; else if (sp > 4) blockedS = 0;
-    if (blockedS > 3 && shift < 3.3) shift = 3.3;
-    else if (blockedS > 9 && shift < 6.6) shift = 6.6;
-    if (shift > 0 && sp > 8 && blockedS === 0) { shiftBack += sp / 60; if (shiftBack > 60) { shift = 0; shiftBack = 0; } }
+    // Held up: the other lane (from the left lane, the right one; from the right, the left
+    // and then the one beyond), back to its own lane 60 m on.
+    // (Backing off a car length first when nose to tail with the car ahead, as a player does.)
+    if (blockedS > 3 && shift === base) { shift = base > 0 ? 0 : 3.3; backT = 1.2; }
+    else if (blockedS > 9 && base === 0 && shift < 6.6) shift = 6.6;
+    if (shift !== base && sp > 8 && blockedS === 0) { shiftBack += sp / 60; if (shiftBack > 60) { shift = base; shiftBack = 0; } }
     src.steer = Math.max(-1, Math.min(1, d * 2.2));
     const err = tgt - sp;
     src.throttle = err > 0 ? Math.min(1, err * 0.6) : 0;
     src.brake = err < -0.3 ? Math.min(1, -err * 0.5) : 0;
+    if (backT > 0) { backT -= 1 / 60; src.throttle = 0; src.brake = 0.6; src.steer = 0; blockedS = 0; }
     g.__tick(1, steps % drawEvery === 0 ? 1 : 0, false);
     steps++;
   }
@@ -137,7 +147,7 @@ const MEASURE = ([seconds, drawEvery]) => {
   };
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 1, handbrake: true });
   const cars = g.traffic.cars;
-  const sums = {}, last = new Map();
+  const sums = {}, last = new Map(), hist = new Map();
   let runs = 0, crossings = 0;
   const runList = [];
   for (let i = 0; i < seconds * 60; i++) {
@@ -149,11 +159,12 @@ const MEASURE = ([seconds, drawEvery]) => {
       const dl = dr.stopS - dr.s - o.spec.length / 2;
       const prev = last.get(o.id);
       last.set(o.id, dl);
+      if (i % 6 === 0 && dl < 25 && dl > -1) { const q = hist.get(o.id) || []; q.push(dl.toFixed(1) + '@' + o.speed.toFixed(1) + ':' + dr.targetSpeed.toFixed(1) + (dr.sigDec !== undefined ? 's' + dr.sigDec : '')); if (q.length > 12) q.shift(); hist.set(o.id, q); }
       // Crossing the stop line this step, at speed.
       if (prev !== undefined && prev > 0 && dl <= 0 && o.speed > 1.5 && T.signal) {
         crossings++;
         // A run: it entered on red that had already shown for half a second (not a car caught by the change).
-        if (light(T, e.horizontal, g.time || 0) === 'red' && light(T, e.horizontal, (g.time || 0) - 0.5) === 'red') { runs++; runList.push([o.id, Math.round(o.x), Math.round(o.z), +o.speed.toFixed(1), +(g.time || 0).toFixed(1), 't1=' + dr.t1, 'node=' + T.id, 'plan=' + T.plan, 'stopDone=' + dr.stopDone, 'steady=' + dr.steady, 'dl=' + dl.toFixed(1), 'prev=' + prev.toFixed(1), 'edge=' + e.name]); }
+        if (light(T, e.horizontal, g.time || 0) === 'red' && light(T, e.horizontal, (g.time || 0) - 0.5) === 'red') { runs++; runList.push([o.id, Math.round(o.x), Math.round(o.z), +o.speed.toFixed(1), +(g.time || 0).toFixed(1), 't1=' + dr.t1, 'node=' + T.id, 'plan=' + T.plan, 'stopDone=' + dr.stopDone, 'steady=' + dr.steady, 'dl=' + dl.toFixed(1), 'prev=' + prev.toFixed(1), 'edge=' + e.name, 'sig=' + dr.sigDec, 'ov=' + (+dr.override).toFixed(1), 'vt=' + (+dr.targetSpeed).toFixed(1), 'gap=' + (+dr.obsGap).toFixed(1), 'mode=' + dr.mode, 'y=' + (dr.yld && dr.yld.on ? 1 : 0), 'thr=' + (+o.controls.throttle).toFixed(2), 'brk=' + (+o.controls.brake).toFixed(2), 'hb=' + o.controls.handbrake, 'hist=' + (hist.get(o.id) || []).join('|')]); }
       }
       if (!dr.inJunction && dr.targetSpeed > 0 && Math.abs(dr.lat) < 1.5 && o.speed > 0.5) {
         const cruise = (e.mph > 0 ? e.mph : 25) * 0.44704;
@@ -292,7 +303,9 @@ export async function run(h) {
     const hd = Math.atan2(b.z - a.z, b.x - a.x);
     await h.page.evaluate(PLACE_POLICE, [a.x, a.z, hd, siren]);
     await h.steps(240, 20); // traffic spawns around the player
-    const res = await h.page.evaluate(SIREN_DRIVE, [r, mph, maxPassS, 40, p === 0, !!h.flags.trace]);
+    // The siren car keeps to the left lane of Washington Avenue's two (an emergency run;
+    // cars move right out of it), --lane=right for the curb lane.
+    const res = await h.page.evaluate(SIREN_DRIVE, [r, mph, maxPassS, 40, p === 0, !!h.flags.trace, h.flags.lane === 'right' ? 0 : 3.3]);
     seconds += res.seconds;
     console.log('pass', p, 'cars', res.recs.length, 'game s', res.seconds);
     for (const q of res.recs) all.push(q);
@@ -344,8 +357,11 @@ export async function run(h) {
     if (only === 'pics' || only === 'queue') return { numbers, pass: true };
   }
   // Free-road speed per street and red light runs (parked player, cars round it).
-  const secs = only === 'siren' ? 0 : h.quick ? 120 : 600;
-  const spots = ['Washington Avenue', 'Collins Avenue', 'Ocean Drive'];
+  // --secs=N: N s of sampling in all (split over the streets); --streets=w,c,o: some of them only.
+  const secs = only === 'siren' ? 0 : h.flags.secs ? +h.flags.secs : h.quick ? 120 : 600;
+  const spots0 = ['Washington Avenue', 'Collins Avenue', 'Ocean Drive'];
+  const pick = h.flags.streets ? String(h.flags.streets).split(',') : null;
+  const spots = pick ? spots0.filter((q) => pick.includes(q[0].toLowerCase())) : spots0;
   const sp = { washington: null, collins: null, ocean: null };
   let runs = 0, crossings = 0;
   const runList = [];
@@ -356,7 +372,7 @@ export async function run(h) {
     const mid = r.pts[Math.floor(r.pts.length * 0.45)], nxt = r.pts[Math.floor(r.pts.length * 0.45) + 2];
     await h.page.evaluate(PLACE_SEDAN, [mid.x, mid.z, Math.atan2(nxt.z - mid.z, nxt.x - mid.x)]);
     await h.steps(300, 30);
-    const m = await h.page.evaluate(MEASURE, [secs / 3, 40]);
+    const m = await h.page.evaluate(MEASURE, [secs / spots.length, 40]);
     runs += m.runs; crossings += m.crossings;
     for (const q of m.runList) runList.push(q);
     for (const k of Object.keys(m.speeds)) speedRows[k] = m.speeds[k];
