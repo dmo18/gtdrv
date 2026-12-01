@@ -28,6 +28,14 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
   let backT = 0, shiftBack = 0, shift = base, blockedS = 0, staged = 0, k = 0, steps = 0, maxAlive = 0, maxNear = 0;
   const out = [];
   const shots = [];
+  // The drive is at heat 0: street event gates are shut while it runs. Washington
+  // Avenue has a 'Lose them' gate near 12th Street; driven through, it started a
+  // heat 3 chase mid-drive (160 s in), and how long that chase lasted decided the
+  // traffic met in the later passes (the share went 0.91 to 0.78 with the police
+  // rounds 4 and 5 for that reason only). Any heat during the drive fails the proof.
+  const se = g.streetEvents || null;
+  const gates = se && Array.isArray(se.list) ? se.list.splice(0) : [];
+  let heatMax = 0, heatWhy = '';
   while (k < n - 2 && steps < maxS * 60) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
     while (k < n - 1 && Math.hypot(pts[k].x - v.x, pts[k].z - v.z) < 25 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++; // (not past points far off: a car turned round by a bump)
@@ -122,11 +130,16 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
     src.brake = err < -0.3 ? Math.min(1, -err * 0.5) : 0;
     if (backT > 0) { backT -= 1 / 60; src.throttle = 0; src.brake = 0.6; src.steer = 0; blockedS = 0; }
     g.__tick(1, steps % drawEvery === 0 ? 1 : 0, false);
+    if (g.police && g.police.heat && g.police.heat.level > heatMax) {
+      if (!heatMax) heatWhy = (se && se.run && se.run.on && se.run.ev ? 'event ' + se.run.ev.tpl : 'no event') + ' at ' + Math.round(g.time || 0) + ' s (' + Math.round(v.x) + ', ' + Math.round(v.z) + ')';
+      heatMax = g.police.heat.level;
+    }
     steps++;
   }
+  for (const q of gates) se.list.push(q);
   src.steer = src.throttle = src.brake = 0;
   for (const r of rec.values()) if (r.done) out.push(r);
-  return { staged, maxAlive, maxNear, recSize: rec.size, sample: cars.slice(0, 3).map((o) => [o.id, o.x | 0, o.z | 0, +o.heading.toFixed(2), +v.heading.toFixed(2), v.x | 0, v.z | 0]), recs: out, reached: k >= n - 2, seconds: +(steps / 60).toFixed(1), at: [Math.round(v.x), Math.round(v.z)] };
+  return { heatMax, heatWhy, gatesShut: gates.length, staged, maxAlive, maxNear, recSize: rec.size, sample: cars.slice(0, 3).map((o) => [o.id, o.x | 0, o.z | 0, +o.heading.toFixed(2), +v.heading.toFixed(2), v.x | 0, v.z | 0]), recs: out, reached: k >= n - 2, seconds: +(steps / 60).toFixed(1), at: [Math.round(v.x), Math.round(v.z)] };
 };
 
 
@@ -307,9 +320,11 @@ export async function run(h) {
     // cars move right out of it), --lane=right for the curb lane.
     const res = await h.page.evaluate(SIREN_DRIVE, [r, mph, maxPassS, 40, p === 0, !!h.flags.trace, h.flags.lane === 'right' ? 0 : 3.3]);
     seconds += res.seconds;
-    console.log('pass', p, 'cars', res.recs.length, 'game s', res.seconds);
+    console.log('pass', p, 'cars', res.recs.length, 'game s', res.seconds, 'heat max', res.heatMax, res.heatWhy, 'gates shut', res.gatesShut);
     for (const q of res.recs) all.push(q);
     numbers['pass' + p + 'Cars'] = res.recs.length;
+    numbers.heatMax = Math.max(numbers.heatMax || 0, res.heatMax);
+    if (res.heatMax > 0) fails.push('pass ' + p + ': heat ' + res.heatMax + ' during the siren drive (it must stay 0): ' + res.heatWhy);
     numbers['pass' + p + 'Staged'] = res.staged;
     if (!res.reached) fails.push('pass ' + p + ' did not reach the end: ' + JSON.stringify(res.at));
     if (all.filter((q) => q.spd80 >= 1 && q.dist <= 15.5).length >= MIN_CARS && p >= 1) break;

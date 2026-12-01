@@ -13,6 +13,36 @@ Still wrong (first): the police proof (`npm run seen -- c3`) does not pass. Curb
 
 Release check change (owner approved): `scripts/gate.mjs` reads `scripts/seen/open.json`. A listed proof still runs and prints OPEN with its reason, but no longer fails the gate. Only c3 is listed. The siren proof (c2) default time cap is now 300 s (it needs 200 to 270 s; at 170 s it ran out before reaching the end, which was not a siren failure).
 
+## C2 Siren proof after police rounds 4 and 5 (2026-12-01; not released)
+
+Still wrong (first): the siren proof (`npm run seen -- c2 --only=siren --maxs=300`) FAILS, now
+with a fair drive: share of moving cars that cleared the way 0.862 (25 of 29, target 0.90).
+The scripted siren car also rams traffic three times (heat 1 at 115, 294 and 995 s; the proof
+now fails on any heat) and three of four passes run out of time behind stopped cars. With the
+pre round 4 police (85eca2f) the same fair drive gives 0.773 (17 of 22), so the old 0.913 was
+not the siren working: it was luck from street events.
+
+Why the share fell from 0.913 to 0.783: not the siren, not police blocking traffic. The drive
+went through street event gates on Washington Avenue (22 gates on the map were live during the
+drive). Events that started cleared and staged traffic ahead of the player (pass 0 met 8 cars
+instead of 23), and at 153.8 s a 'Lose them' gate started a heat 3 chase. With the old police
+that chase ended after 40 s (officers out at the end of pass 0); with round 4/5 police it ran
+105 s, into pass 1. Every car met after that is a different car (ids shift by one from 176 s),
+and the new set of 23 had 5 failures instead of 2. No failing car had a police car within 100 m
+(nearest 115 to 250 m, all patrols at heat 0 by then). Reverting only the round 4 spawn spacing
+(`spotClear`) did not bring it back (0.833), so there is no single police.js line to blame.
+
+What changed: `scripts/seen/c2.mjs` shuts the street event gates for the siren drive (restored
+after), and fails a pass when heat leaves 0 (with what started it). This makes the proof stricter,
+not looser; thresholds unchanged. No src change, so `node scripts/police-sum.mjs` (L1 share worst
+0.5, overlap 30, curb 14, still>8 15/24) and the c3 numbers are as before.
+
+The 4 failures left (HEAD, fair drive), all in traffic or yield, not police: two cars inside a
+junction box still moving at 3.4 m/s (clearing the box, then turning), one stopped car that wanted
+to move 3 m right but stayed in lane (right -0.16), one van 3.4 m left of the siren car with no yield
+at all. Next: look at those in src/core/yield.js and src/systems/traffic.js, and at why the scripted
+driver's police car rams cars (not looked at yet).
+
 ## C3 Police, round 5 (2026-12-01; not released)
 
 Still wrong (first), browser `npm run seen -- c3`, 8 chases: FAIL.
