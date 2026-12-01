@@ -4,7 +4,7 @@
 //        npm run gate -- --regions  also loads and drives every Miami region
 //                                (scripts/smoke-regions.mjs, PLAN_V2 5.4)
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const ui = process.argv.includes('--ui');
 const regions = process.argv.includes('--regions');
@@ -26,6 +26,11 @@ let seenScripts = [];
 try { seenScripts = readdirSync('scripts/seen').filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)); } catch { /* none */ }
 for (const name of seenScripts) steps.push([`seen ${name}`, node, ['scripts/seen.mjs', name, '--quick', '--no-build']]);
 
+// Owner-approved open items (scripts/seen/open.json): they still run and are
+// printed as OPEN when they fail, but do not fail the gate. Each needs a reason.
+let open = {};
+try { open = JSON.parse(readFileSync('scripts/seen/open.json', 'utf8')); } catch { /* none */ }
+
 const rows = [];
 let failed = false;
 for (const [name, cmd, args] of steps) {
@@ -33,8 +38,11 @@ for (const [name, cmd, args] of steps) {
   console.log(`\n=== ${name} ===`);
   const r = spawnSync(cmd, args, { stdio: 'inherit', shell: cmd === 'npx' });
   const ok = r.status === 0;
-  rows.push([name, ok ? 'pass' : 'FAIL', `${((Date.now() - t0) / 1000).toFixed(1)}s`]);
-  if (!ok) { failed = true; break; }
+  const openKey = name.startsWith('seen ') ? name.slice(5) : '';
+  const isOpen = !ok && !!open[openKey];
+  rows.push([name, ok ? 'pass' : isOpen ? 'OPEN' : 'FAIL', `${((Date.now() - t0) / 1000).toFixed(1)}s`]);
+  if (isOpen) console.log(`OPEN (not passing, owner approved): ${open[openKey]}`);
+  else if (!ok) { failed = true; break; }
 }
 console.log('\nstep                     result  time');
 for (const [n, s, t] of rows) console.log(`${n.padEnd(24)} ${s.padEnd(7)} ${t}`);

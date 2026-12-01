@@ -294,7 +294,7 @@ export async function run(h) {
   if (!north || !south) throw new Error('no Washington Avenue route');
   const all = [];
   const only = h.flags.only ? String(h.flags.only) : '';
-  const maxPassS = +(h.flags.maxs || 170);
+  const maxPassS = +(h.flags.maxs || 300);
   const passes = only === 'measure' || only === 'bus' || only === 'pics' || only === 'queue' ? [] : h.quick ? [north] : [north, south, north, south, north, south];
   let seconds = 0;
   for (let p = 0; p < passes.length; p++) {

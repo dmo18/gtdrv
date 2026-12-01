@@ -7,6 +7,12 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.15.1 release (2026-12-01)
+
+Still wrong (first): the police proof (`npm run seen -- c3`) does not pass. Curb touches 5 (target 0), overlapping cars 14 (target 0), 8 cars still over 8 s (worst 10 s), heat 1 share 0.56 in one run (target 0.6). The owner approved shipping with this open (after rounds 3, 4 and 5). Level 2 to 4 police, the siren, red lights and the new car bodies are in.
+
+Release check change (owner approved): `scripts/gate.mjs` reads `scripts/seen/open.json`. A listed proof still runs and prints OPEN with its reason, but no longer fails the gate. Only c3 is listed. The siren proof (c2) default time cap is now 300 s (it needs 200 to 270 s; at 170 s it ran out before reaching the end, which was not a siren failure).
+
 ## C3 Police, round 5 (2026-12-01; not released)
 
 Still wrong (first), browser `npm run seen -- c3`, 8 chases: FAIL.
