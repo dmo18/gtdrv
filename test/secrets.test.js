@@ -214,6 +214,8 @@ const SECRETS = {
   'miami-north': ['roof-garden', 'tag-alley', 'lone-ride'],
   'miami-west': [],
   'miami-south': [],
+  // A1c: no secret lies 40 m inside the South Beach slice.
+  'south-beach': [],
 };
 
 test('regions: the partial spec holds the secrets 40 m inside; the six keep their ids and places in every region that holds them', () => {

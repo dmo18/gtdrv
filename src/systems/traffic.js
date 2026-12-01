@@ -265,7 +265,9 @@ function buildPath(dr) {
     // A dead end (0.13.5): a barricade or the road end posts stand just
     // past the node (world/deadends.js), so the turn is as tight as the
     // car can make it and stays short of the node, between the two lanes.
-    if (T.edges.length === 1) {
+    // (A1c: a road end at a finished region's crop, node.cropEnd, too: its
+    // barrier stands just past the node.)
+    if (T.edges.length === 1 || T.cropEnd) {
       const R2 = dr.rmin;
       const nx = -h0z, nz = h0x;
       const latB = (bx - T.x) * nx + (bz - T.z) * nz, latC = (cx - T.x) * nx + (cz - T.z) * nz;
@@ -276,7 +278,7 @@ function buildPath(dr) {
       const aC = Math.min((cx - T.x) * h0x + (cz - T.z) * h0z, qa - Math.sqrt(Math.max(0, R2 * R2 - dc * dc)) - 0.6);
       // Room on the edge for it (else the wide keyhole as before).
       const room = -(e0.length - Math.min(extAt(F, e0), e0.length * 0.3)) + 1;
-      if (aB > room && aC > room) {
+      if ((aB > room && aC > room) || T.cropEnd) {
         R = R2;
         qx = T.x + h0x * qa + nx * ql;
         qz = T.z + h0z * qa + nz * ql;

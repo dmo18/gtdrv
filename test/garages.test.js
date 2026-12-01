@@ -403,6 +403,9 @@ const HELD = {
   'miami-north': ['g-wynwood', 'g-edgewater', 'g-allapattah', 'g-design'],
   'miami-west': ['g-civic', 'g-havana'],
   'miami-south': ['g-roads'],
+  // A1c: no garage anchor lies 60 m inside the South Beach slice (adding
+  // one in the slice would also add it to the Beach preview's pinned content).
+  'south-beach': [],
 };
 
 test('regions: each builds the garages its crop holds, the table of PLAN_V2 3.2', () => {

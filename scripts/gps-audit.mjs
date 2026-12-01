@@ -3,7 +3,7 @@
 // can pin the same checks; run directly for a table: node scripts/gps-audit.mjs [pairs]
 import { createRng } from '../src/core/rng.js';
 import { canDrive, lanePoint } from '../src/world/citygen.js';
-import { createRouter, createRoute, createTracker, shortStreet } from '../src/core/route.js';
+import { createRouter, createRoute, createTracker, shortStreet, uturnFits } from '../src/core/route.js';
 
 // A point on a random edge's lane, facing along a legal direction.
 export function pickPoint(city, rng, out) {
@@ -23,6 +23,7 @@ export function pickPoint(city, rng, out) {
 // Dijkstra on pure length over legal directions (node to node), for the ratio check.
 // Shortest legal length by plain meters (malls, pedestrian and living streets left out).
 export function shortestLength(city, e0, from0, d0, e1, from1, d1) {
+  if (city.region && !city.region.preview) return shortestTurns(city, e0, from0, d0, e1, from1, d1);
   // start: after leaving e0 from `from0` we reach the far node; goal: reach the near node of e1 then drive d1.
   const nodes = city.nodes, edges = city.edges;
   const dist = new Float64Array(nodes.length).fill(Infinity);
@@ -43,6 +44,40 @@ export function shortestLength(city, e0, from0, d0, e1, from1, d1) {
       if (!canDrive(e, u) || e.ped || e.cls === 'pedestrian' || e.cls === 'living_street') continue; // a route avoids malls and living streets on purpose
       const v = e.a === u ? e.b : e.a;
       if (d + e.length < dist[v]) { dist[v] = d + e.length; push(v, dist[v]); }
+    }
+  }
+  return best;
+}
+
+// (A1c) A finished region's router turns only where the turn fits
+// (core/route.js uturnFits; a dead end and a crop end turn round): the
+// shortest legal way by the same moves, searched over arrivals (edge, node).
+function shortestTurns(city, e0, from0, d0, e1, from1, d1) {
+  const nodes = city.nodes, edges = city.edges, ck = city.crop;
+  const atCrop = (n) => !!ck && (n.x - ck.x0 < 25 || ck.x1 - n.x < 25 || n.z - ck.z0 < 25 || ck.z1 - n.z < 25);
+  const dist = new Float64Array(edges.length * 2).fill(Infinity);
+  const key = (e, u) => e.id * 2 + (e.b === u ? 1 : 0);
+  const heap = [];
+  const push = (k, d) => { heap.push([d, k]); heap.sort((a, b) => b[0] - a[0]); };
+  const e0o = e0.a === from0 ? e0.b : e0.a;
+  let best = Infinity;
+  if (e0 === e1 && from0 === from1 && d1 >= d0) best = d1 - d0;
+  dist[key(e0, e0o)] = e0.length - d0;
+  push(key(e0, e0o), e0.length - d0);
+  while (heap.length) {
+    const [d, k] = heap.pop();
+    if (d > dist[k] || d > best) continue;
+    const inE = edges[k >> 1], u = k & 1 ? inE.b : inE.a, n = nodes[u];
+    const may = (e) => {
+      if (e === inE) return n.edges.length === 1 || atCrop(n);
+      return atCrop(n) || uturnFits(nodes, edges, inE.id, e.id, u);
+    };
+    if (u === from1 && canDrive(e1, from1) && may(e1)) best = Math.min(best, d + d1);
+    for (const id of n.edges) {
+      const e = edges[id];
+      if (!canDrive(e, u) || e.ped || e.cls === 'pedestrian' || e.cls === 'living_street' || !may(e)) continue;
+      const v = e.a === u ? e.b : e.a, kk = key(e, v);
+      if (d + e.length < dist[kk]) { dist[kk] = d + e.length; push(kk, dist[kk]); }
     }
   }
   return best;

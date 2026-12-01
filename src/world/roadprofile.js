@@ -146,7 +146,7 @@ export function roadProfile(way, opts = {}) {
   let parkL = 0, parkR = 0;
   if (oneway) {
     parkR = lanesF <= 3 ? park : 0;
-    parkL = lanesF <= 2 ? park : 0;
+    parkL = lanesF <= 2 && !opts.parkRight ? park : 0;
   } else if (!center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(name)))) {
     parkR = park;
     parkL = LOCAL_TIER.has(cls) && !opts.curbParking ? 0 : park;
@@ -946,7 +946,7 @@ function fitSection(e, L, P, out) {
   out.lanesB = e.oneway ? 0 : lanesF;
   out.center = center;
   const two = (!center && (lanesF === 1 || (lanesF === 2 && AVENUE_PARK.has(e.name)))) || (!!RULES && !!RULES.parkCenter && lanesF === 1 && RULES.parkCenter.includes(e.name));
-  out.parkL = P & 2 && (e.oneway ? lanesF <= 2 : two) ? PARK_W : 0;
+  out.parkL = P & 2 && (e.oneway ? lanesF <= 2 && !(RULES && RULES.parkRight && RULES.parkRight.includes(e.name)) : two) ? PARK_W : 0;
   out.parkR = P & 1 && (e.oneway ? lanesF <= 3 : two) ? PARK_W : 0;
   out.width = round2((out.lanesF + out.lanesB) * e.laneW + center + out.parkL + out.parkR + 2 * GUTTER);
   return out;

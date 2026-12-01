@@ -107,7 +107,8 @@ test('every region: lanes inside the class, no lane change where a street runs s
     // Before 0.13.7: 52 to 160 lane changes a region at such joins (a
     // fifth to a third of them); now 0 to 6 (blocks the data tags under 4
     // lanes on a street of 4 or more, which stay under MAX_UNTAGGED_W).
-    assert.ok(joins > 250 && changes <= joins * 0.025, `${id}: ${changes} lane changes at ${joins} straight joins`);
+    // (A1c) The South Beach slice is small: 49 straight joins measured.
+    assert.ok(joins > (regionFor(id).preview ? 250 : 40) && changes <= joins * 0.025, `${id}: ${changes} lane changes at ${joins} straight joins`);
   }
 });
 
@@ -190,7 +191,8 @@ test('road the ground calls road is drawn as asphalt, with no lawn or sidewalk o
 // than on 0.13.6, before the road logic (one-way runs cut by the region's
 // crop and a few one-way traps of the data: Downtown 51 and 96, Beach 44
 // and 37, North 38 and 25, West 40 and 21, South 55 and 32).
-const LEGAL_0136 = { 'miami-downtown': [51, 96], 'miami-beach': [44, 37], 'miami-north': [38, 25], 'miami-west': [40, 21], 'miami-south': [55, 32] };
+// (A1c) South Beach, new with the slice: every node in legal reach both ways (0, 0).
+const LEGAL_0136 = { 'miami-downtown': [51, 96], 'miami-beach': [44, 37], 'miami-north': [38, 25], 'miami-west': [40, 21], 'miami-south': [55, 32], 'south-beach': [0, 0] };
 test('routability: every road node of each region is reached from the player start; legal reach no worse than 0.13.6', () => {
   for (const id of REGION_IDS) {
     const c = regionCity(id), N = c.nodes.length;

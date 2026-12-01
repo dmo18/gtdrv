@@ -148,7 +148,7 @@ test('every edge: width = profile sum, lanes from the tag, no wide untagged road
       // inside the class's lanes (0.13.7 road logic, laneCaps): a two-way
       // road equal each way, a turn lane only where the class has one.
       const tag = e.lanesTag * (e.merged ? 2 : 1);
-      const cap = laneCaps(e.cls);
+      const cap = laneCaps(capCls(id, e));
       if (e.oneway) assert.ok(e.lanesF <= cap[3] && !e.center, `${id} edge ${e.id} ${e.name} ${e.cls}: ${e.lanesF} lanes one-way`);
       else if (!e.causeway) assert.ok(e.lanesF === e.lanesB && e.lanesF <= cap[1] && (!e.center || cap[4]), `${id} edge ${e.id} ${e.name} ${e.cls}: ${e.lanesF} + ${e.lanesB}`);
       if (tag) tagged++;
@@ -283,7 +283,7 @@ test('lane tags are kept up to the class cap, clamped past it', () => {
     for (const e of cities[id].edges) {
       if (!e.lanesTag || e.merged || e.causeway || e.ped) continue;
       tagged++;
-      const want = clampedTag(e.cls, e.oneway, e.lanesTag);
+      const want = clampedTag(capCls(id, e), e.oneway, e.lanesTag);
       if (e.lanesF === want[0] && e.lanesB === want[1] && (e.center ? 1 : 0) === want[2]) kept++;
       else assert.ok(e.lanesF <= laneCaps(capCls(id, e))[e.oneway ? 3 : 1], `${id} edge ${e.id} over the cap`);
     }

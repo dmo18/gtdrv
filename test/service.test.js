@@ -1141,7 +1141,9 @@ test('SV-R2: every home of every region, hand-placed or generated, passes the pa
       assert.ok(!c.garages.some((g) => s.x > g.x0 - 2 && s.x < g.x1 + 2 && s.z > g.z0 - 2 && s.z < g.z1 + 2), `${id} ${s.name}: not on a garage`);
     }
   }
-  assert.equal(generated, 3, 'Beach, North and South have no police home of their own');
+  // (A1c: the South Beach slice has no hand-placed police home either: one
+  // generated Patrol bay, so four in all.)
+  assert.equal(generated, 4, 'Beach, North, South and the South Beach slice have no police home of their own');
 });
 
 test('SV-R3: the service system parks the region\'s homes', () => {

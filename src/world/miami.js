@@ -901,12 +901,13 @@ function readWays(data, S, crop, landCell, coastLand, baseLand) {
     // A1b: a region's lane cap classes by street name (regions.js streets.capClass).
     capClass: (S.streetRules && S.streetRules.capClass) || null,
     parkCenter: !!(S.streetRules && S.streetRules.curbParking),
+    parkRight: (S.streetRules && S.streetRules.parkRight) || null,
     // (Each street name as one string: the edges of one street compare
     // their names by identity first. The same text.)
     names: new Map(),
     // (TUNNEL.test of each name, once.)
     tunnel: new Map(),
-    popts: { district: '', curbParking: false, parkCenter: false, capClass: '' }, classIds: new Map(), profiles: new Map(),
+    popts: { district: '', curbParking: false, parkCenter: false, capClass: '', parkRight: false }, classIds: new Map(), profiles: new Map(),
     ways: [], wayS: [], wayE: [], P: new Float64Array(1 << 16), np: 0, cuts: [],
     // Each run's box (x0, z0, x1, z1), for meetsWays.
     box: new Float64Array(4096),
@@ -1172,7 +1173,8 @@ function cachedProfile(R, r, downtown, curb) {
   popts.parkCenter = R.parkCenter && curb;
   const name = r.name || '';
   popts.capClass = R.capClass && Object.prototype.hasOwnProperty.call(R.capClass, name) ? R.capClass[name] : '';
-  if (lanes < 0 || lf < 0 || lb < 0 || ci > 63 || popts.capClass || popts.parkCenter) return roadProfile(r, popts);
+  popts.parkRight = !!R.parkRight && R.parkRight.includes(name);
+  if (lanes < 0 || lf < 0 || lb < 0 || ci > 63 || popts.capClass || popts.parkCenter || popts.parkRight) return roadProfile(r, popts);
   let key = ci;
   key = key * 16 + lanes;
   key = key * 16 + lf;
@@ -2713,7 +2715,7 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // street (world/pairmerge.js); a true divided road is kept.
   const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S), keep: S.streetRules ? S.streetRules.keepPairs : null });
   // One cross section along each street (0.13.7 road logic).
-  harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking } : null });
+  harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking, parkRight: S.streetRules.parkRight } : null });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   // (0.15 build time: keepMainNetwork joins every edge itself; was a
@@ -3019,8 +3021,50 @@ export function createMiamiCity(data, opts = {}) {
   // (Q1) And the short one-way stubs that still lead into nothing.
   const pruned = pruneTraps(nodes, edges, crop);
   XGRID = null;
+  // (A1c) A finished region drops the tiny one-way turning loops the data
+  // hangs on a street end (5th Street east of Ocean Drive: four one-way
+  // edges of 8 m round a 9 m square): no car can drive their corners, the
+  // traffic driver left the road there. Unhooked here, keepMainNetwork
+  // leaves them out; the street then ends in a dead end with its drawn
+  // turnaround (world/deadends.js).
+  let loopsCut = 0;
+  if (region && !region.preview) {
+    for (const e0 of edges) {
+      if (!e0 || !e0.oneway || !(e0.length < 15) || e0.loopCut) continue;
+      const cyc = [e0];
+      let at = e0.b, len = e0.length;
+      while (at !== e0.a && cyc.length <= 6 && len < 60) {
+        let next = null;
+        for (const id of nodes[at].edges) {
+          const q = edges[id];
+          if (q !== cyc[cyc.length - 1] && q.oneway && q.a === at && q.length < 15) { next = q; break; }
+        }
+        if (!next) break;
+        cyc.push(next);
+        len += next.length;
+        at = next.b;
+      }
+      if (at !== e0.a || cyc.length < 3 || len >= 60) continue;
+      loopsCut++;
+      // (Its two edges at the street's node move to a copy of that node:
+      // the loop is then a component of its own.)
+      const X = e0.a, copy = { ...nodes[X], id: nodes.length, edges: [] };
+      nodes.push(copy);
+      for (const q of cyc) {
+        q.loopCut = true;
+        for (const end of ['a', 'b']) {
+          if (q[end] !== X) continue;
+          q[end] = copy.id;
+          const l = nodes[X].edges, k = l.indexOf(q.id);
+          if (k >= 0) l.splice(k, 1);
+          copy.edges.push(q.id);
+        }
+      }
+    }
+    for (const e of edges) if (e && e.loopCut) delete e.loopCut;
+  }
   // Keep the largest connected road network only.
-  const kept = keepMainNetwork(nodes, edges, pruned ? { uf: new Int32Array(nodes.length + 1), nodes: 0, edges: 0 } : joined);
+  const kept = keepMainNetwork(nodes, edges, pruned || loopsCut ? { uf: new Int32Array(nodes.length + 1), nodes: 0, edges: 0 } : joined);
   const graphStats = kept.stats;
   graphStats.crossovers = crossovers;
   graphStats.drained = drained;
@@ -4476,6 +4520,9 @@ export function createMiamiCity(data, opts = {}) {
       });
     }
   })();
+  // (A1c) A finished region marks the node of each road end: traffic turns
+  // round there as at a dead end, short of the barrier (systems/traffic.js).
+  if (region && !region.preview) for (const re of roadEnds) nodes[re.node].cropEnd = true;
   // Travel pads (3.4): each of the region's links snapped to the nearest
   // road end of its road (within LINK_SNAP m), with the arrival pose 30 m
   // inside on the right-hand lane, facing in. `twin` is the link of the

@@ -255,7 +255,7 @@ export async function run(h) {
     const r = await f.page.evaluate(() => ({ map: window.__rw.city.mapId, x: window.__rw.city.spawn.x, z: window.__rw.city.spawn.z, mem: performance.memory ? performance.memory.usedJSHeapSize : 0 }));
     numbers.freshLoadMs = f.ms;
     numbers.freshMemMB = Math.round(r.mem / 1e6);
-    numbers.freshStartOffM = +Math.hypot(r.x - 4957.9, r.z + 124.5).toFixed(2);
+    numbers.freshStartOffM = +Math.hypot(r.x - 4959.1, r.z + 124.3).toFixed(2);
     check(r.map === SB && numbers.freshStartOffM < 1, 'fresh profile not on Ocean Drive in South Beach: ' + JSON.stringify(r));
     await f.page.click('#mapbtn');
     await f.page.waitForSelector('[data-role="map-picker"]');
@@ -377,7 +377,7 @@ export async function run(h) {
       const a = r.pts[Math.min(i, r.pts.length - 3)], b = r.pts[Math.min(i + 2, r.pts.length - 1)];
       await h.at(a.x, a.z, Math.atan2(b.z - a.z, b.x - a.x));
       // (The city streams its near tiles in over frames: draw often.)
-      await h.steps(300, 2);
+      await h.steps(150, 3);
       await h.shot(`${tag}-${name}${sfx}`);
     }
   }

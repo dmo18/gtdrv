@@ -27,7 +27,11 @@ const INNER_LEFT = {
   'miami-north': [],
   'miami-west': [],
   'miami-south': [],
+  // A1c: the South Beach slice, measured: no sink inside.
+  'south-beach': [],
 };
+// (A1c) The South Beach slice has no bridge or causeway: nothing to check.
+const NO_BRIDGES = new Set(['south-beach']);
 
 export function oneWaySinks(city) {
   const c = city.crop;
@@ -109,7 +113,8 @@ for (const id of REGION_IDS) {
         }
       }
     }
-    assert.ok(n > 300, 'lane points checked ' + n);
+    if (NO_BRIDGES.has(id)) assert.equal(n, 0, 'the slice has no bridge lane points');
+    else assert.ok(n > 300, 'lane points checked ' + n);
     assert.deepEqual(bad.slice(0, 5), [], 'bridge lane points not road');
   });
 }

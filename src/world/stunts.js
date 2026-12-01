@@ -228,6 +228,9 @@ export function generateRegionRamps(city, count, seed = 6203) {
         const hx = e.ux * RAMP_LAND.slope * 2, hz = e.uz * RAMP_LAND.slope * 2;
         if (!inside(x, z) || !city.isLand(x + hx, z + hz) || !city.isLand(x - hx, z - hz) || city.shoreDist(x, z) < 30) continue;
         if (city.inBuilding && city.inBuilding(x, z, RAMP_LAND.width)) continue;
+        // (A1c) On the asphalt: a divided half drawn off its node line
+        // (South Beach's Washington Avenue median) has grass there.
+        if (city.onRoad && !(city.onRoad(x, z) && city.onRoad(x + hx, z + hz) && city.onRoad(x - hx, z - hz))) continue;
         if (spawn && Math.hypot(x - spawn.x, z - spawn.z) < 120) continue;
         if (taken.some((q) => Math.hypot(q.x - x, q.z - z) < MIN_GAP)) continue;
         hit = { x, z };

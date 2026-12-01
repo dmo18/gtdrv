@@ -139,7 +139,8 @@ export const REGIONS = [
   // they were (regionsAt, regionOfPoint).
   {
     id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -1460, x1: 5500, z1: 690 },
-    start: { street: 'Ocean Drive', x: 4957.9, z: -124.5, heading: 1.766 },
+    // (A1c: re-snapped 1.2 m east: Ocean Drive parks on its west curb only, 6.3 m wide.)
+    start: { street: 'Ocean Drive', x: 4959.1, z: -124.3, heading: 1.766 },
     // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
     // this region only (the previews and their pins do not change):
     // curbParking: streets that park on both curbs (Collins Avenue, one lane
@@ -153,8 +154,11 @@ export const REGIONS = [
       curbParking: ['Washington Avenue', 'Collins Avenue'],
       keepPairs: ['Washington Avenue'],
       // medians: a planted median (m) between the kept pair's halves.
-      medians: { 'Washington Avenue': 3.6 },
+      medians: { 'Washington Avenue': 6.2 },
       capClass: { '17th Street': 'secondary' },
+      // parkRight: one-way streets that park on their right curb only
+      //   (Ocean Drive runs south: the west curb; Lummus Park is the east side).
+      parkRight: ['Ocean Drive'],
     },
     // Two travel links to the Beach preview (2.4); every other cut road
     // ends at its road-end barrier. 5th Street: the eastbound carriageway

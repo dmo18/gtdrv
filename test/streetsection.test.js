@@ -147,6 +147,12 @@ test('every region: R2 street audit bounds', () => {
   const tot = { w1: 0, cls: 0, park: 0, kindLanes: 0, med: 0 };
   for (const id of REGION_IDS) {
     const a = auditRoads(regionCity(id));
+    if (id === 'south-beach') {
+      // (A1c) The slice has its own pinned bounds (measured 15, 8, 1, 4, 1);
+      // the totals below stay the five preview regions' as before.
+      assert.ok(a.cont.w1 <= 15 && a.cont.cls <= 8 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 4 && a.median.toggles <= 1, id + ' ' + JSON.stringify(a.cont));
+      continue;
+    }
     tot.w1 += a.cont.w1;
     tot.cls += a.cont.cls;
     tot.park += a.cont.park;

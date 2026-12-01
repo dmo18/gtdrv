@@ -143,10 +143,12 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // driver can reach, is no longer joined in at the crop (its nodes, edges,
 // buildings and lots).
 // R5 (0.14.2): a turning roadway that cuts a junction corner now joins that junction, so the whole box's node set changes (Downtown, SE 2nd St slip lane at SE 2nd Ave); edges, buildings and lots are unchanged.
-// South Beach (A1, A1b: signal plans and street overrides, regions.js
+// South Beach (A1, A1b: signal plans and street overrides; A1c: Ocean Drive
+// parks on its west curb only, the 5th Street turning loop left out, road
+// end nodes marked `cropEnd`; regions.js
 // `streets`): measured on its own crop and road rules; a change here
 // means the slice's build changed (docs/STATUS.md "A1 South Beach slice").
-const SB_PIN = { nodes: '27987695', edges: '646c48ff', buildings: '18c418a3', lots: 'b0b3d51b', lotGrid: 'f4e93dde' };
+const SB_PIN = { nodes: '38684bc7', edges: 'ab519cc6', buildings: '52d6d0e3', lots: '91479a7f', lotGrid: '2db8e9c9' };
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
 const SLICE = 'south-beach';
 const PINNED = {
@@ -452,11 +454,12 @@ test('a region 300 m inside its edges holds the whole box\'s buildings and lots'
     };
     const bs = share(whole.buildings, c.buildings, bkey, (b) => inner(b.x0, b.z0));
     const ls = share(whole.lots, c.lots, lkey, (l) => inner(l.x0, l.z0) && inner(l.x1, l.z1));
-    // (A1b: the slice draws its own street sections, regions.js `streets`,
+    // (A1b, A1c: the slice draws its own street sections, regions.js `streets`,
+    // a 6.2 m median on Washington Avenue and one curb on Ocean Drive:
     // so the buildings beside Washington and Collins Avenue and 17th Street
     // step back from the wider roads: its floor is its measured share.)
     assert.ok(bs >= (id === SLICE ? 0.985 : 0.99), `${id}: ${(bs * 100).toFixed(1)} % of the whole box's buildings`);
-    assert.ok(ls >= (id === SLICE ? 0.82 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
+    assert.ok(ls >= (id === SLICE ? 0.72 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
     assert.equal(c.lotGrid.cell, whole.lotGrid.cell);
     assert.equal((c.lotGrid.x0 - whole.lotGrid.x0) % 160, 0, id + ' lattice x');
     assert.equal((c.lotGrid.z0 - whole.lotGrid.z0) % 160, 0, id + ' lattice z');

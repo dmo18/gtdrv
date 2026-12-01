@@ -234,6 +234,9 @@ const RAMPS = {
   // 0.15 re-pin (deliberate, as the Beach above): a Shenandoah hop.
   // 0.15 R2 re-pin (deliberate, as the Beach above): a leap and a skip.
   'miami-south': ['stunt_bay_heights_leap', 'stunt_shenandoah_skip'],
+  // A1c: the South Beach slice's two generated ramps (named by the district
+  // under them, Miami Beach).
+  'south-beach': ['stunt_miami_beach_launch', 'stunt_miami_beach_hop'],
 };
 
 test('regions: every region has at least two ramps, on land or in the water, clear of buildings, inside the crop', () => {

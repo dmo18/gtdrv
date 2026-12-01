@@ -36,6 +36,28 @@ export const NEAR_REROUTE_GAP_S = 3; // the near-miss trigger searches at most t
 export const REROUTE_GAP_S = 0.5; // at most one search per this long
 export const ARRIVE_M = 22; // this close to the end: arrived
 export const UTURN_COST = 120; // meters added for starting with a U-turn
+// (A1c) A U-turn at a junction (onto another edge that runs back, as the
+// other half of a divided road) needs room for the traffic driver's
+// keyhole turn (systems/traffic.js: a circle of UTURN_R m past the node):
+// some road at the node at least 2 * UTURN_R m wide besides the two. At
+// 5th Street and Ocean Drive (South Beach) the turn from one half of 5th
+// Street onto the other swung 1 m over the north curb into a lot prop.
+export const UTURN_R = 7;
+const dirOf = (e, from, k) => (e.a === from ? k : -k);
+export function uturnFits(nodes, edges, inE, outE, u) {
+  const n = nodes[u];
+  const a = edges[inE], b = edges[outE];
+  // Direction of travel arriving at u, and leaving it.
+  const ax = a.a === u ? -a.ux : a.ux, az = a.a === u ? -a.uz : a.uz;
+  const bx = dirOf(b, u, b.ux), bz = dirOf(b, u, b.uz);
+  if (ax * bx + az * bz > -0.7) return true; // not a U-turn
+  if (n.edges.length <= 1) return true; // a dead end: the turn round is drawn
+  for (let k = 0; k < n.edges.length; k++) {
+    const e = edges[n.edges[k]];
+    if (e !== a && e !== b && e.width >= 2 * UTURN_R) return true;
+  }
+  return false;
+}
 export const AVOID_COST = 350; // meters added for driving a street through another event's gate (a penalty, not a ban)
 const AVOID_PAD = 1.5; // m beyond a gate's posts that still counts as its footprint
 const TURN_COST_R = 8, TURN_COST_L = 16; // meters added per right / left turn
@@ -317,6 +339,13 @@ export function createRouter(city, opts = {}) {
   const P = { x: 0, z: 0, heading: 0 };
   const GOAL = N;
 
+  // (A1c) A finished region (not a preview) plans no U-turn that does not
+  // fit (uturnFits); the previews route as before.
+  // A road the crop cuts turns round on its drawn turning pad there
+  // (world/miami.js roadEnds): nodes within CROP_TURN m of the crop line.
+  const strictU = !!(city.region && !city.region.preview);
+  const CROP_TURN = 25, ck = city.crop;
+  const atCrop = (n) => !!ck && (n.x - ck.x0 < CROP_TURN || ck.x1 - n.x < CROP_TURN || n.z - ck.z0 < CROP_TURN || ck.z1 - n.z < CROP_TURN);
   // Unit direction of edge `e` when driven away from node `from`.
   const dirX = (e, from) => (e.a === from ? e.ux : -e.ux);
   const dirZ = (e, from) => (e.a === from ? e.uz : -e.uz);
@@ -390,12 +419,16 @@ export function createRouter(city, opts = {}) {
       for (let q = 0; q < gCount; q++) { // onto a goal edge
         const ge = edges[gE[q]];
         if (inE === ge.id) continue;
+        if (strictU && inE >= 0 && !atCrop(n) && !uturnFits(nodes, edges, inE, ge.id, u)) continue;
         if (u === ge.a && ok(ge, ge.a) && arriveOk(ge, ge.a)) relax(GOAL, gu + gD[q] * cost[ge.id] + partExtra(ge.id, 0, gD[q]) + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
         if (u === ge.b && ok(ge, ge.b) && arriveOk(ge, ge.b)) relax(GOAL, gu + (ge.length - gD[q]) * cost[ge.id] + partExtra(ge.id, gD[q], ge.length) + turnCost(edges[inE], inFrom, ge, u), u, ge.id, tx, tz);
       }
       // A route that must arrive a set way may turn round at a dead end
       // (a gate on a street that ends there is reached that way).
-      const turnRound = n.edges.length === 1 && (gHx !== 0 || gHz !== 0);
+      // (A1c: in a finished region a dead end always turns round: its
+      // turnaround is drawn, world/deadends.js, and the slice's street ends
+      // have no loop to turn in.)
+      const turnRound = n.edges.length === 1 && (strictU || gHx !== 0 || gHz !== 0);
       for (let k = 0; k < n.edges.length; k++) {
         const id = n.edges[k];
         if (id === inE && !turnRound) continue; // no U-turn at a junction
@@ -406,6 +439,7 @@ export function createRouter(city, opts = {}) {
         const e = edges[id];
         if (!ok(e, u)) continue;
         if (againstGoal(e, u)) continue;
+        if (strictU && inE >= 0 && !atCrop(n) && !uturnFits(nodes, edges, inE, id, u)) continue;
         const v = e.a === u ? e.b : e.a;
         relax(v, gu + e.length * cost[id] + extra[id] + turnCost(edges[inE], inFrom, e, u), u, id, tx, tz);
       }

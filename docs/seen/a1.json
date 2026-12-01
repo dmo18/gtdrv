@@ -1,7 +1,7 @@
 {
   "item": "a1",
   "pass": true,
-  "ms": 35131,
+  "ms": 293075,
   "map": "south-beach",
   "size": [
     780,
@@ -9,11 +9,20 @@
   ],
   "quick": false,
   "numbers": {
+    "oceanRuns": 3,
+    "oceanSeconds": 230.6,
+    "oceanRouteM": 1479,
+    "oceanTripMi": 0.9,
+    "oceanStops": 6,
+    "oceanSignals": 2,
+    "oceanStopSigns": 4,
+    "oceanEtaSeconds": 235,
+    "oceanTopMph": 19.9,
+    "oceanPedYieldS": 0,
     "fails": 0
   },
   "pictures": [
-    "docs/preview/seen-a1-washington-avenue-mid-after.png",
-    "docs/preview/seen-a1-washington-avenue-junction-after.png"
+    "docs/preview/seen-a1-trip-ocean.png"
   ],
   "problems": [],
   "pageErrors": []

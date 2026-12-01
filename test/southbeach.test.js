@@ -21,7 +21,7 @@ test('the slice is the default and holds its start on Ocean Drive at 10th Street
   assert.equal(DEFAULT_MAP, SB);
   const s = city.spawn;
   assert.ok(inCrop(s.x, s.z, 300));
-  assert.ok(Math.hypot(s.x - 4957.9, s.z + 124.5) < 1 && Math.abs(s.heading - 1.766) < 0.01, JSON.stringify(s));
+  assert.ok(Math.hypot(s.x - 4959.1, s.z + 124.3) < 1 && Math.abs(s.heading - 1.766) < 0.01, JSON.stringify(s));
   assert.ok(city.edgesNear(s.x, s.z, 1, []).some((e) => city.edges[e].name === 'Ocean Drive'));
   // About 1,200 by 2,150 m, 22 km of road or more (2.4 measured 22.3 km).
   let km = 0;

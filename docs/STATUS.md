@@ -7,41 +7,42 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## A1 South Beach slice (2026-12-01, branch sb-a1, A1b follow-up, no version bump)
+## A1 South Beach slice (2026-12-01, branch sb-a1, A1c final round, no version bump)
 
 Still wrong (first):
-- npm run test:ci: 1454 tests, 17 failed before the last fixes; still failing
-  after them (all on the slice, written for the big regions or broken by the
-  slice's street overrides): eventspots (20 to 40 events a region, the slice
-  has 23; placement test), garages (no table row for the slice), pairmerge
-  ("few short split legs": Washington kept as a pair, 7 legs), roadlogic
-  (lane change count at straight joins; routability table has no slice row),
-  roadprofile (17th Street 2 + 2 against the tertiary cap in the width check;
-  lane tags kept 159 of 205), secrets (no slice row), service (no police
-  home), streetsection (R2 audit bounds: w1 225, cls 86, park 29, kindLanes
-  55, med 40), stunts (fewer than two ramps), world-density (979 lots under
-  the feature floor), network-audit (no slice entry). Plus the old TODO in
-  coplanar (Downtown). Each needs a slice row or a slice floor from its
-  owner, or a change to the street overrides.
-- 5th Street at Ocean Drive (4814, 591): the 10 km node drive still logs
-  stuck 1, off road 1, hit 4. Cause found: the planner makes a U-turn from
-  the eastbound half of 5th Street onto the westbound half at the node where
-  both meet Ocean Drive, and the traffic driver's keyhole (radius 7 m) swings
-  1 m past the north curb into a lot prop. The fix belongs in core/route.js or
-  systems/traffic.js (no U-turn through a pair's partner where the junction is
-  narrower than the keyhole), not in the A1b files. Not fixed.
-- The Ocean Drive jam behind a stopped bus did not recur in four trips (the
-  traffic system has no bus stops; its cause was not found).
-- Washington Avenue: kept as a divided road with curb parking and a 3.6 m
-  median, but the median is drawn as asphalt between two yellow lines, not
-  planted, and there are no left-turn bays (the halves keep 2 lanes). The
-  street audit shows 23 curb jogs at through junctions (worst 7.4 m at 12th
-  Street) where the data's halves meet at one node.
-- Ocean Drive trip 15th to 5th: 200.5 s mean of three starts (185.6, 212.2,
-  203.8), under its 210 to 330 s band: 20 mph, two signals and four stop signs
-  leave nothing to wait for, and no person crosses the road (peds stay on the
-  sidewalks). Its ETA (235 s) is within 20 percent.
-- No garage or adventure in the slice.
+- Washington Avenue has no left-turn bays (skipped: the profile system has
+  no bay that opens a median into a lane; more than the round's budget), and
+  its curbs still jog at 25 through junctions (worst 7.4 m) where the data's
+  two halves meet at one node: the 6.2 m median is drawn planted mid-block
+  but narrows to nothing at those nodes.
+- The police home in the slice is the generated Patrol bay at (4953, -293)
+  by Ocean Drive, not the real headquarters at 1100 Washington Avenue
+  (a hand-placed home there would also land in the Beach preview's content).
+- No garage, adventure or secret in the slice (one garage in the slice would
+  also change the Beach preview's pinned garages).
+- Slice-only pins and floors, each with its reason in the test: events 22
+  (big regions 30), pair collapses 1 (Washington kept divided), 49 straight
+  joins (floor 40), routability 0 and 0, R2 audit 15, 8, 1, 4, 1, lots over
+  400 m2 950 (979 measured), whole-box share of the slice's lots 72 %
+  (it draws its own street sections), no bridges.
+- Ocean Drive's limit is the map's 20 mph tag (kept). The trip now lands in
+  its band (mean 230.6 s of 214.4, 206.0, 271.5), but one start of three is
+  still under 210 s; people do not cross the road yet (C1).
+
+A1c done: route.js plans no U-turn that does not fit the drawn road in a
+finished region (uturnFits: a road 14 m wide at the node, or a dead end or a
+crop end), traffic turns round tight at a crop end (node.cropEnd); the 5th
+Street turning loop of four 8 m one-way edges is left out (a dead end
+instead); test/uturn.test.js. The 10 km South Beach drive, seeds 1 to 4:
+stuck 0, off road 0, mesh 0, hits 0. Ocean Drive parks on its west curb only
+(regions.js streets.parkRight). Washington's median is 6.2 m and drawn
+planted (the median path draws grass from 6 m). Generated ramps stand on
+asphalt only (stunts.js; the previews' ramps are unchanged). The Collins
+blank area and the stale "Ocean Dr" label in the A1b pictures were tiles and
+the minimap not yet updated after the harness moved the car (90 steps):
+with 150 steps drawn every third, both read right (seen-a1-*-final.png).
+npm run test:ci: tests 1456, pass 1451, fail 0 (plus the Downtown coplanar
+TODO).
 
 A1b done: the sign atlas is sized by a layout pass (the slice boots; a
 missing picture draws no sign; test/signatlas.test.js); 80 s signal plans

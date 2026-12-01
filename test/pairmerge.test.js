@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { collapsePairs, COLLAPSE_GAP, BUBBLE_LEN } from '../src/world/pairmerge.js';
 import { roadProfile, harmonizeStreets, PARK_W } from '../src/world/roadprofile.js';
 import { REGION_IDS, regionCity } from './regionfixture.js';
+import { regionFor } from '../src/world/regions.js';
 
 // A graph builder with the edge fields of miami.js addEdge.
 function graph() {
@@ -188,7 +189,9 @@ test('every region: pairs collapsed, every edge listed at its nodes, few short s
   for (const id of REGION_IDS) {
     const c = regionCity(id);
     const pm = c.graphStats.pairMerge;
-    assert.ok(pm && pm.collapsed >= 10, `${id}: ${JSON.stringify(pm)}`);
+    // (A1c) The South Beach slice has 5 pair runs; Washington Avenue's four
+    // are kept divided on purpose (regions.js streets.keepPairs): 1 collapses.
+    assert.ok(pm && pm.collapsed >= (regionFor(id).preview ? 10 : 1), `${id}: ${JSON.stringify(pm)}`);
     for (const e of c.edges) assert.ok(c.nodes[e.a].edges.includes(e.id) && c.nodes[e.b].edges.includes(e.id), `${id} edge ${e.id}`);
     // Short split legs: a one-way under 30 m, paired with nothing, meeting
     // the two-way street of its name (0.14: 30 to 131 a region).

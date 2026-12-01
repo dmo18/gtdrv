@@ -13,10 +13,13 @@ test('every region has 20 to 40 events from all six templates (30 here)', () => 
   for (const [id] of cities) {
     const ev = placed.get(id);
     assert.ok(ev.length >= 20 && ev.length <= 40, id + ': ' + ev.length);
+    // (A1c) The South Beach slice (2.6 km2, a sixth of the Beach) holds 22
+    // events, every template at least 3: its pinned count; the big regions 30.
+    const want = id === 'south-beach' ? 22 : 30;
     const n = {};
     for (const e of ev) n[e.tpl] = (n[e.tpl] || 0) + 1;
     for (const t of TEMPLATES) assert.ok(n[t] >= 3, id + ' ' + t + ': ' + n[t]);
-    assert.equal(ev.length, 30, id + ' ' + JSON.stringify(n));
+    assert.equal(ev.length, want, id + ' ' + JSON.stringify(n));
     for (const t of TEMPLATES) assert.ok(n[t] <= QUOTA[t] + (t === 'miss' ? 1 : 0));
   }
 });
@@ -34,7 +37,7 @@ test('placement is the same every time and ids are unique and savable', () => {
     }
     assert.ok(REGION_SLUGS.includes(regionSlug(c)));
   }
-  assert.equal(all.size, 150);
+  assert.equal(all.size, 150 + 22, 'the five big regions 30 each, the South Beach slice 22');
 });
 
 test('gates stand on a street, on land, inside the region, apart from each other', () => {
