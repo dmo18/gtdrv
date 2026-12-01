@@ -22,7 +22,7 @@
 // was made on (no field: the island, where every older save was made);
 // `mapSessions` keeps the sessions of the other maps, keyed by map id.
 // Both were added without a new version.
-import { sanitizeSession, sanitizeMapSessions } from './garage.js';
+import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
 import { STATION_IDS } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { SECRET_IDS, emptySecrets, secretsDone } from '../world/secrets.js';
@@ -304,7 +304,7 @@ export function migrateMapChoice(storage, key = MAP_CHOICE_KEY) {
     const progress = loadProgress(storage);
     const parked = progress.mapSessions;
     const ses = progress.session && progress.session.map === 'miami' ? progress.session : (own(parked, 'miami') ? parked.miami : null);
-    if (stored !== 'miami' && !(stored === null && ses)) return typeof stored === 'string' && stored.length < 40 && /^[a-z-]+$/.test(stored) ? stored : null;
+    if (stored !== 'miami' && !(stored === null && ses)) return migrateSouthBeach(storage, typeof stored === 'string' && stored.length < 40 && /^[a-z-]+$/.test(stored) ? stored : null, key);
     const placed = !!ses && ses.mode !== 'start';
     const id = placed ? regionOfPoint(ses.x, ses.z) : DEFAULT_REGION;
     const region = regionFor(id);
@@ -317,7 +317,44 @@ export function migrateMapChoice(storage, key = MAP_CHOICE_KEY) {
       }
     }
     storage.setItem(key, id);
-    return id;
+    return migrateSouthBeach(storage, id, key);
+  } catch {
+    return stored;
+  }
+}
+
+// South Beach becomes the default (docs/DESIGN_SB.md 2.4, item A1). Once
+// (flag SB_FLAG), a stored choice of the Beach or none becomes South
+// Beach. A saved Beach session 60 m or more inside the slice moves there
+// with its position, car and garage (the Beach slot is then empty);
+// anywhere else it stays parked under mapSessions and the slice starts
+// at its start place. Score, records and settings are global and are not
+// touched. Returns the stored choice afterwards (null: nothing stored and
+// nothing to move). Never throws.
+export const SB_FLAG = 'rustwater.sbDefault';
+export const SB_REGION = 'south-beach', SB_FROM = 'miami-beach';
+export function migrateSouthBeach(storage, stored, key = MAP_CHOICE_KEY) {
+  try {
+    if (!storage || storage.getItem(SB_FLAG)) return stored;
+    storage.setItem(SB_FLAG, '1');
+    if (stored !== null && stored !== SB_FROM) return stored;
+    const sb = regionFor(SB_REGION);
+    const progress = loadProgress(storage);
+    const parked = progress.mapSessions;
+    const hasBeach = (progress.session && progress.session.map === SB_FROM) || own(parked, SB_FROM);
+    if (stored === null && !hasBeach) return null; // a new player: the default is South Beach already
+    if (hasBeach && sb && !own(parked, SB_REGION) && !(progress.session && progress.session.map === SB_REGION)) {
+      const ses = selectMapSession(progress, SB_FROM);
+      if (ses && ses.mode !== 'start' && inRegion(sb, ses.x, ses.z, MIGRATE_INSIDE)) {
+        const moved = sanitizeSession({ ...ses, map: SB_REGION });
+        if (moved && moved.map === SB_REGION) {
+          progress.session = moved;
+          saveProgress(storage, progress);
+        }
+      }
+    }
+    storage.setItem(key, SB_REGION);
+    return SB_REGION;
   } catch {
     return stored;
   }

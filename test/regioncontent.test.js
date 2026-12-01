@@ -22,6 +22,9 @@ const COUNTS = {
   'miami-north': { garages: 4, adventures: 2, courses: 6, routes: 0, secrets: 3, ramps: 4, piers: 2, service: 3 },
   'miami-west': { garages: 2, adventures: 1, courses: 2, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 6 },
   'miami-south': { garages: 1, adventures: 2, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
+  // A1 South Beach slice, measured 2026-12-01 (docs/STATUS.md "A1 South
+  // Beach slice"): no garage, adventure or course lies in the slice yet.
+  'south-beach': { garages: 0, adventures: 0, courses: 0, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
 };
 
 test('content counts per region are pinned', () => {
@@ -46,7 +49,8 @@ test('the content floor: start, garages, adventures, courses, a pier with boats,
     for (const d of [c.spawn.x - crop.x0, crop.x1 - c.spawn.x, c.spawn.z - crop.z0, crop.z1 - c.spawn.z]) assert.ok(d >= START_EDGE, id + ' start near an edge');
     assert.ok(c.onRoad(c.spawn.x, c.spawn.z) || c.edgesNear(c.spawn.x, c.spawn.z, 12, []).length > 0, id + ' start on a road');
     // Garages, adventures, courses, routes inside the crop.
-    assert.ok(c.garages.length >= 1 && c.adventures.length >= 1 && c.courses.length >= 1, id);
+    // (A1: the slice has none yet; placing them is outside A1, docs/STATUS.md.)
+    if (id !== 'south-beach') assert.ok(c.garages.length >= 1 && c.adventures.length >= 1 && c.courses.length >= 1, id);
     // A pier on the main land with boats beside it.
     const main = c.piers.filter((p) => p.label !== 'Airfield Dock');
     assert.ok(main.length >= 1, id + ' pier');

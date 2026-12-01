@@ -188,7 +188,7 @@ test('the Blood setting survives a load only as a real boolean', () => {
 });
 
 // ---- Regions (PLAN_V2 3.5) ----
-import { migrateMapChoice } from '../src/core/save.js';
+import { migrateMapChoice, SB_FLAG } from '../src/core/save.js';
 import { MAP_CHOICE_KEY } from '../src/world/maps.js';
 import { regionOfPoint, inRegion as inRegionOf } from '../src/world/regions.js';
 
@@ -196,6 +196,11 @@ const store = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
+// A1 (docs/DESIGN_SB.md 2.4): the two tests below cover the whole-box step
+// (0.4.0 to 0.6.0 players) alone, so their stores have the South Beach
+// step done already; test/southbeach.test.js covers that step and both
+// together.
+const oldStore = (init = {}) => store({ [SB_FLAG]: '1', ...init });
 const sedan = { spec: 'sedan', color: 0x336699, health: 1 };
 const miamiSession = (x, z, mode = 'car') => ({ map: 'miami', mode, x, z, heading: 0, craft: mode === 'car' ? { ...sedan, y: 0, speed: 0 } : null, garage: [] });
 const withSession = (session) => JSON.stringify({ version: 3, session });
@@ -209,7 +214,7 @@ test('migration: stored miami becomes the region of the saved position, once', (
   ];
   for (const [x, z, want] of samples) {
     assert.equal(regionOfPoint(x, z), want, `${x},${z}`);
-    const st = store({ [SAVE_KEY]: withSession(miamiSession(x, z)), [MAP_CHOICE_KEY]: 'miami' });
+    const st = oldStore({ [SAVE_KEY]: withSession(miamiSession(x, z)), [MAP_CHOICE_KEY]: 'miami' });
     assert.equal(migrateMapChoice(st), want);
     assert.equal(st.getItem(MAP_CHOICE_KEY), want);
     const p = loadProgress(st);
@@ -229,31 +234,33 @@ test('migration: stored miami becomes the region of the saved position, once', (
 });
 
 test('migration: no saved position or no choice at all', () => {
-  const st = store({ [MAP_CHOICE_KEY]: 'miami' });
+  const st = oldStore({ [MAP_CHOICE_KEY]: 'miami' });
   // 0.9.0 re-pin (deliberate): a new game starts in the Beach (DEFAULT_REGION);
   // Downtown stays CORE_REGION, the designed first view.
-  assert.equal(migrateMapChoice(st), 'miami-beach');
-  assert.equal(st.getItem(MAP_CHOICE_KEY), 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): the default region is South Beach.
+  assert.equal(migrateMapChoice(st), 'south-beach');
+  assert.equal(st.getItem(MAP_CHOICE_KEY), 'south-beach');
   // a new player (nothing stored, no Miami session): nothing is written
-  const fresh = store();
+  const fresh = oldStore();
   assert.equal(migrateMapChoice(fresh), null);
   assert.equal(fresh.getItem(MAP_CHOICE_KEY), null);
   // an old default-map player (no stored choice, a Miami session): moved to its region
-  const old = store({ [SAVE_KEY]: withSession(miamiSession(3500, 500)) });
+  const old = oldStore({ [SAVE_KEY]: withSession(miamiSession(3500, 500)) });
   assert.equal(migrateMapChoice(old), 'miami-beach');
   assert.equal(old.getItem(MAP_CHOICE_KEY), 'miami-beach');
   // the island and region choices are left alone
-  assert.equal(migrateMapChoice(store({ [MAP_CHOICE_KEY]: 'island' })), 'island');
-  assert.equal(migrateMapChoice(store({ [MAP_CHOICE_KEY]: 'miami-west' })), 'miami-west');
+  assert.equal(migrateMapChoice(oldStore({ [MAP_CHOICE_KEY]: 'island' })), 'island');
+  assert.equal(migrateMapChoice(oldStore({ [MAP_CHOICE_KEY]: 'miami-west' })), 'miami-west');
   // a standing region session is never overwritten by the copy
-  const both = store({ [SAVE_KEY]: JSON.stringify({ version: 3, session: miamiSession(3500, 500), mapSessions: { 'miami-beach': { map: 'miami-beach', mode: 'foot', x: 3000, z: 0, heading: 0, garage: [] } } }), [MAP_CHOICE_KEY]: 'miami' });
+  const both = oldStore({ [SAVE_KEY]: JSON.stringify({ version: 3, session: miamiSession(3500, 500), mapSessions: { 'miami-beach': { map: 'miami-beach', mode: 'foot', x: 3000, z: 0, heading: 0, garage: [] } } }), [MAP_CHOICE_KEY]: 'miami' });
   migrateMapChoice(both);
   assert.equal(loadProgress(both).mapSessions['miami-beach'].mode, 'foot');
   // a start-mode Miami session has nothing to copy
-  const startOnly = store({ [SAVE_KEY]: withSession(miamiSession(0, 0, 'start')), [MAP_CHOICE_KEY]: 'miami' });
+  const startOnly = oldStore({ [SAVE_KEY]: withSession(miamiSession(0, 0, 'start')), [MAP_CHOICE_KEY]: 'miami' });
   // (0.9.0 re-pin, deliberate: no position means the default region, the Beach.)
-  assert.equal(migrateMapChoice(startOnly), 'miami-beach');
-  assert.equal(loadProgress(startOnly).mapSessions['miami-beach'], undefined);
+  // (A1 re-pin: the default region is South Beach.)
+  assert.equal(migrateMapChoice(startOnly), 'south-beach');
+  assert.equal(loadProgress(startOnly).mapSessions['south-beach'], undefined);
 });
 
 test('migration never throws on broken storage', () => {

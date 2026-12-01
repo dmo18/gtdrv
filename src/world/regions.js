@@ -33,7 +33,9 @@ export const START_EDGE = 300;
 // Beach, on Ocean Drive at 10th Street. CORE_REGION is the
 // region that holds the old core crop and its designed first view
 // (MIAMI_SPOTS.startView, Southeast 1st Street).
-export const DEFAULT_REGION = 'miami-beach';
+// South Beach (docs/DESIGN_SB.md 2.4): the default since A1; the five
+// older regions are previews (`preview: true`, "Not finished" in the picker).
+export const DEFAULT_REGION = 'south-beach';
 export const CORE_REGION = 'miami-downtown';
 
 // The map id of the whole box: tests, benches and a development build
@@ -47,6 +49,11 @@ export const WHOLE_BOX = 'miami';
 // and causeways cut over water): the pad stands at the bridge head on
 // the last land instead of mid-span.
 const L = (id, to, road, x, z) => ({ id, to, road, x, z });
+// A link whose road runs on through this region (no crop cuts it here: the
+// twin of a South Beach link in the Beach preview). The build puts its pad
+// on the road nearest (x, z) and the arrival on the lane that drives
+// toward `heading` (the way out of South Beach).
+const T = (id, to, road, x, z, heading) => ({ id, to, road, x, z, heading, through: true });
 
 // The five regions. `crop` is exact (3.2); `start` is the region's
 // designed start place (a named street, 300 m or more from every edge, a
@@ -61,7 +68,7 @@ const L = (id, to, road, x, z) => ({ id, to, road, x, z });
 // real lane count and width, not 2.0 or 2.6 m off the line).
 export const REGIONS = [
   {
-    id: 'miami-downtown', name: 'Downtown and the Bay', crop: { x0: -2700, z0: -2700, x1: 2450, z1: 1900 },
+    id: 'miami-downtown', name: 'Downtown and the Bay', crop: { x0: -2700, z0: -2700, x1: 2450, z1: 1900 }, preview: true,
     start: null, // MIAMI_SPOTS.spawn and startView (Southeast 1st Street)
     links: [
       L('downtown-beach-macarthur', 'miami-beach', 'MacArthur Causeway', 2450, 678),
@@ -74,7 +81,7 @@ export const REGIONS = [
     ],
   },
   {
-    id: 'miami-beach', name: 'Miami Beach and the Islands', crop: { x0: 1400, z0: -3891, x1: 6508, z1: 3891 },
+    id: 'miami-beach', name: 'Miami Beach and the Islands', crop: { x0: 1400, z0: -3891, x1: 6508, z1: 3891 }, preview: true,
     // Ocean Drive at 10th Street (2.1 item 10), just north of the
     // junction. The plan asks for "facing north, the sea on the right",
     // but the data maps Ocean Drive from 5th to 15th Street as one-way
@@ -86,10 +93,14 @@ export const REGIONS = [
     links: [
       L('downtown-beach-macarthur', 'miami-downtown', 'MacArthur Causeway', 1400, 176),
       L('north-beach-tuttle', 'miami-north', 'Julia Tuttle Causeway', 1400, -3392),
+      // The way back into South Beach (A1): 5th Street west of the slice
+      // (arrive westbound), Collins Avenue north of it (arrive northbound).
+      T('sb-beach-5th', 'south-beach', '5th Street', 4250, 608, Math.PI),
+      T('sb-beach-collins', 'south-beach', 'Collins Avenue', 5055, -1510, -1.68),
     ],
   },
   {
-    id: 'miami-north', name: 'Wynwood and the North Side', crop: { x0: -4505, z0: -3891, x1: 1500, z1: -1500 },
+    id: 'miami-north', name: 'Wynwood and the North Side', crop: { x0: -4505, z0: -3891, x1: 1500, z1: -1500 }, preview: true,
     start: { street: 'Northwest 34th Street', x: -2445.8, z: -3146.8, heading: -0.034 },
     links: [
       L('downtown-north-biscayne', 'miami-downtown', 'Biscayne Boulevard', -900, -1507),
@@ -99,7 +110,7 @@ export const REGIONS = [
     ],
   },
   {
-    id: 'miami-west', name: 'Little Havana and Civic Center', crop: { x0: -4505, z0: -1700, x1: -1900, z1: 2050 },
+    id: 'miami-west', name: 'Little Havana and Civic Center', crop: { x0: -4505, z0: -1700, x1: -1900, z1: 2050 }, preview: true,
     start: { street: 'Southwest 5th Street', x: -3029.4, z: 1244.9, heading: -0.036 },
     links: [
       L('downtown-west-sw8', 'miami-downtown', 'Southwest 8th Street', -1906, 1529),
@@ -109,12 +120,32 @@ export const REGIONS = [
     ],
   },
   {
-    id: 'miami-south', name: 'The Roads and the South Shore', crop: { x0: -4505, z0: 1850, x1: 1400, z1: 3891 },
+    id: 'miami-south', name: 'The Roads and the South Shore', crop: { x0: -4505, z0: 1850, x1: 1400, z1: 3891 }, preview: true,
     start: { street: 'Southwest 1st Avenue', x: -1904.3, z: 2447.2, heading: 2.488 },
     links: [
       L('downtown-south-brickell', 'miami-downtown', 'Brickell Avenue', -1145, 1850),
       L('downtown-south-miamiave', 'miami-downtown', 'South Miami Avenue', -1322, 1850),
       L('west-south-sw12', 'miami-west', 'Southwest 12th Avenue', -3439, 1850),
+    ],
+  },
+  // South Beach (docs/DESIGN_SB.md 2.4, item A1): 5th to 17th Street,
+  // Washington Avenue and one to four blocks west of it to the Atlantic.
+  // The design's crop had x0 4300; it is moved 17 m east (the 40 m A1 may
+  // move an edge) because Jefferson Avenue ran 9 to 17 m outside it for
+  // 500 m (5th to 10th Street): the line now keeps 26 m or more from
+  // Jefferson in the south and from Meridian Avenue in the north (the
+  // avenues lean against each other), so no street runs along it.
+  // Last in the table, so overlap rules of the older regions stay as
+  // they were (regionsAt, regionOfPoint).
+  {
+    id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -1460, x1: 5500, z1: 690 },
+    start: { street: 'Ocean Drive', x: 4957.9, z: -124.5, heading: 1.766 },
+    // Two travel links to the Beach preview (2.4); every other cut road
+    // ends at its road-end barrier. 5th Street: the eastbound carriageway
+    // (arrival faces in); Collins Avenue at the north edge.
+    links: [
+      L('sb-beach-5th', 'miami-beach', '5th Street', 4317, 630),
+      L('sb-beach-collins', 'miami-beach', 'Collins Avenue', 5045, -1460),
     ],
   },
 ];
@@ -200,6 +231,7 @@ const LOADERS = {
   'miami-north': () => import('./data/miami-north.json'),
   'miami-west': () => import('./data/miami-west.json'),
   'miami-south': () => import('./data/miami-south.json'),
+  'south-beach': () => import('./data/south-beach.json'),
 };
 export async function loadRegionData(id) {
   const f = Object.prototype.hasOwnProperty.call(LOADERS, id) ? LOADERS[id] : null;

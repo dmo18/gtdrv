@@ -412,9 +412,10 @@ test('street name signs: real names from the data at signal junctions, clear of 
 
 test('map choice: the Beach is the default, ?map=island still reaches the island', () => {
   // 0.9.0 re-pin (deliberate): new games start in the Beach (DEFAULT_REGION).
-  assert.equal(DEFAULT_MAP, 'miami-beach');
-  assert.equal(mapFromSearch(''), 'miami-beach');
-  assert.equal(mapFromSearch('?autostart'), 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): new games start in South Beach.
+  assert.equal(DEFAULT_MAP, 'south-beach');
+  assert.equal(mapFromSearch(''), 'south-beach');
+  assert.equal(mapFromSearch('?autostart'), 'south-beach');
   assert.equal(mapFromSearch('?map=miami'), 'miami');
   assert.equal(mapFromSearch('?autostart&map=miami'), 'miami');
   assert.equal(mapFromSearch('?map=island'), 'island');

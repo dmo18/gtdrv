@@ -30,7 +30,8 @@ test('picker: five regions and the classic island, clear names, all valid map id
   assert.equal(mapName('nonsense'), '');
   // 0.9.0 re-pin (deliberate): a new game starts in the Beach (DEFAULT_REGION);
   // Downtown stays CORE_REGION, the designed first view.
-  assert.equal(pickerCurrent('junk'), 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): South Beach is the default.
+  assert.equal(pickerCurrent('junk'), 'south-beach');
   assert.equal(pickerCurrent('island'), 'island');
   assert.equal(pickerCurrent('miami-west'), 'miami-west');
 });
@@ -179,7 +180,8 @@ test('mapFromSearch: every id by URL and by stored choice, unknown falls back to
   }
   // 0.9.0 re-pin (deliberate): a new game starts in the Beach (DEFAULT_REGION);
   // Downtown stays CORE_REGION, the designed first view.
-  assert.equal(DEFAULT_MAP, 'miami-beach');
-  assert.equal(mapFromSearch('', 'miami-nowhere'), 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): South Beach is the default.
+  assert.equal(DEFAULT_MAP, 'south-beach');
+  assert.equal(mapFromSearch('', 'miami-nowhere'), 'south-beach');
   assert.equal(mapFromSearch('?map=miami-beach', 'island'), 'miami-beach', 'the URL wins');
 });

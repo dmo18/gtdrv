@@ -1,4 +1,4 @@
-// The map picker (docs/PLAN_V2.md 3.1 and 5.3 R3): the five Miami regions
+// The map picker (docs/PLAN_V2.md 3.1 and 5.3 R3): the Miami regions
 // and the classic island as big cards, one tap each. A tap stores the
 // choice (localStorage `rustwater.map`), covers the screen with a loading
 // veil and reloads, because the region's data loads with the page. Used by
@@ -6,8 +6,19 @@
 // nothing is fetched; no wall-clock time reaches the game logic.
 import { MAP_CHOICE_KEY } from '../world/maps.js';
 import { PICKER, mapName, pickerCurrent, ISLAND } from '../core/travel.js';
+import { regionFor } from '../world/regions.js';
+
+// A1 (docs/DESIGN_SB.md 2.4): South Beach is the finished map; the five
+// older regions show a Preview tag and the line "Not finished". The
+// finished maps come first.
+export const PREVIEW_TAG = 'Preview', PREVIEW_LINE = 'Not finished';
+export const isPreview = (id) => { const r = regionFor(id); return !!(r && r.preview); };
+export function pickerOrder() {
+  return PICKER.filter((m) => m.id !== ISLAND && !isPreview(m.id)).concat(PICKER.filter((m) => isPreview(m.id)), PICKER.filter((m) => m.id === ISLAND));
+}
 
 const SUB = {
+  'south-beach': 'Ocean Drive, Collins and Washington, 5th to 17th Street',
   'miami-downtown': 'The start: towers, the bay and the airfield',
   'miami-beach': 'The causeways, the beach and the keys',
   'miami-north': 'Wynwood, warehouses and the north roads',
@@ -28,6 +39,7 @@ const CSS = `
 .rw-mp-card[data-current="true"] { background: rgba(226,115,58,0.18); box-shadow: inset 0 0 0 2px #e2733a; cursor: default; }
 .rw-mp-card[data-current="true"]::after { width: 10px; height: 10px; margin-top: -5px; border: 0; border-radius: 50%; transform: none; background: #e2733a; box-shadow: 0 0 0 3px rgba(226,115,58,0.3); }
 .rw-mp-card[data-current="true"] span { color: #ffc49e; font-weight: 600; }
+.rw-mp-tag { position: absolute; top: 6px; right: 30px; padding: 1px 6px; border-radius: 6px; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #1a1d22; background: #e8c25a; }
 .rw-mp-card:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
 .rw-mp-veil { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #1a212c, #07090d 70%); color: #f3f5f8; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; text-align: center; padding: 24px; }
 @media (prefers-reduced-motion: reduce) { .rw-mp-card { transition: none; } }
@@ -82,7 +94,7 @@ export function fillMapPicker(doc, parent, { current, onPick, regionsOnly = fals
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Choose a map');
   list.dataset.role = 'map-picker';
-  for (const m of PICKER) {
+  for (const m of pickerOrder()) {
     if (regionsOnly && m.id === ISLAND) continue;
     const b = doc.createElement('button');
     b.type = 'button';
@@ -93,9 +105,17 @@ export function fillMapPicker(doc, parent, { current, onPick, regionsOnly = fals
     const name = doc.createElement('b');
     name.textContent = m.name;
     const sub = doc.createElement('span');
-    sub.textContent = m.id === cur ? 'You are here' : hint || SUB[m.id] || '';
+    const pv = isPreview(m.id);
+    sub.textContent = m.id === cur ? 'You are here' : pv ? PREVIEW_LINE : hint || SUB[m.id] || '';
     b.append(name, sub);
-    b.setAttribute('aria-label', m.name + (m.id === cur ? ', you are here' : ''));
+    if (pv) {
+      const tag = doc.createElement('i');
+      tag.className = 'rw-mp-tag';
+      tag.dataset.role = 'map-preview-tag';
+      tag.textContent = PREVIEW_TAG;
+      b.appendChild(tag);
+    }
+    b.setAttribute('aria-label', m.name + (pv ? ', ' + PREVIEW_TAG.toLowerCase() + ', ' + PREVIEW_LINE.toLowerCase() : '') + (m.id === cur ? ', you are here' : ''));
     b.addEventListener('click', () => { if (m.id !== cur && onPick) onPick(m.id); });
     list.appendChild(b);
   }

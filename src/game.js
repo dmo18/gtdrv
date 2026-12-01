@@ -31,6 +31,7 @@ import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight } from './systems/daynight.js';
+import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
 import { createActivities } from './systems/activities.js';
 import { createPolice, resetHeat } from './systems/police.js';
 import { createCombat, layDown, warmCombat } from './systems/combat.js';
@@ -468,7 +469,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.traffic = game.addSystem(createTraffic(game));
   // The designed first view: moving cars on the start street (6.8).
   if (city.startView) game.traffic.seedStart(city.startView.traffic);
-  game.daynight = game.addSystem(createDayNight(game));
+  game.daynight = game.addSystem(createDayNight(game, { dayMinutes: DAY_MINUTES })); // SB:A1
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
   game.police = game.addSystem(createPolice(game));

@@ -5,9 +5,11 @@ import { groundFn } from '../world/ground.js';
 import { walkSurface } from '../world/landmarkshapes.js';
 import { lineOfSight } from '../core/aim.js';
 import { pushOutOfRect } from '../world/footprint.js';
+import { PLAYER_WALK, PLAYER_RUN } from '../core/realfeel.js';
 
-const WALK = 2.4; // m/s at full stick
-const SPRINT = 6; // m/s at full stick
+// m/s at full stick (docs/DESIGN_SB.md 2.5, A1: were 2.4 and 6)
+const WALK = PLAYER_WALK;
+const SPRINT = PLAYER_RUN;
 const ACCEL = 10; // 1/s, how quickly velocity follows the stick
 const TURN = 10; // 1/s, how quickly the body faces the travel direction
 const DRAIN = 1 / 8; // stamina per second of sprint (about 8 s from full)

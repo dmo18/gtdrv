@@ -14,7 +14,8 @@ test('without a parameter the stored choice is used, then Miami', () => {
   assert.equal(mapFromSearch('', null), DEFAULT_MAP);
   // 0.9.0 re-pin (deliberate): a new game starts in the Beach (DEFAULT_REGION);
   // Downtown stays CORE_REGION, the designed first view.
-  assert.equal(DEFAULT_MAP, 'miami-beach');
+  // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.4): South Beach is the default.
+  assert.equal(DEFAULT_MAP, 'south-beach');
 });
 
 test('junk values are ignored (allow-list only)', () => {

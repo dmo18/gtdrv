@@ -143,6 +143,11 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // driver can reach, is no longer joined in at the crop (its nodes, edges,
 // buildings and lots).
 // R5 (0.14.2): a turning roadway that cuts a junction corner now joins that junction, so the whole box's node set changes (Downtown, SE 2nd St slip lane at SE 2nd Ave); edges, buildings and lots are unchanged.
+// South Beach (A1): measured on its own crop and road rules; a change here
+// means the slice's build changed (docs/STATUS.md "A1 South Beach slice").
+const SB_PIN = { nodes: '325b7a85', edges: '918da1b1', buildings: 'b436182d', lots: 'd111cc69', lotGrid: '05de6cd5' };
+// The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
+const SLICE = 'south-beach';
 const PINNED = {
   [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '9572edab', lots: '4cd9ab5c', lotGrid: '10fc4bb5' },
   'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '7e09df02', lots: 'aa6abd74', lotGrid: '8689bf90' },
@@ -150,6 +155,8 @@ const PINNED = {
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '860e234a', lots: 'c7f68129', lotGrid: '699ac04e' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '049c1368', lots: 'c8348bbf', lotGrid: '05169202' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'b29800fc', lots: '60655b0b', lotGrid: '185e5cbc' },
+  // A1 South Beach slice (docs/STATUS.md "A1 South Beach slice"): new pins.
+  'south-beach': SB_PIN,
 };
 const fpOf = (c) => {
   const f = cityFingerprint(c);
@@ -157,7 +164,7 @@ const fpOf = (c) => {
   return f;
 };
 
-test('the five regions: exact crops, ids, names, the default', () => {
+test('the regions: exact crops, ids, names, the default; the five older ones are previews', () => {
   assert.deepEqual(REGIONS.map((r) => [r.id, r.name, r.crop]), [
     ['miami-downtown', 'Downtown and the Bay', { x0: -2700, z0: -2700, x1: 2450, z1: 1900 }],
     // 0.9.0: the Beach reaches the Atlantic (docs/PLAN_V3.md 2.1 item 1).
@@ -165,9 +172,14 @@ test('the five regions: exact crops, ids, names, the default', () => {
     ['miami-north', 'Wynwood and the North Side', { x0: -4505, z0: -3891, x1: 1500, z1: -1500 }],
     ['miami-west', 'Little Havana and Civic Center', { x0: -4505, z0: -1700, x1: -1900, z1: 2050 }],
     ['miami-south', 'The Roads and the South Shore', { x0: -4505, z0: 1850, x1: 1400, z1: 3891 }],
+    // A1 (docs/DESIGN_SB.md 2.4): x0 4300 moved 17 m east, off Jefferson Avenue.
+    [SLICE, 'South Beach', { x0: 4317, z0: -1460, x1: 5500, z1: 690 }],
   ]);
-  // 0.9.0 (2.1 item 10): a new game starts on the Beach; Downtown is the core.
-  assert.equal(DEFAULT_REGION, 'miami-beach');
+  // A1 re-pin (deliberate, 2.4): a new game starts in South Beach (was the
+  // Beach since 0.9.0); Downtown is still the core.
+  assert.equal(DEFAULT_REGION, SLICE);
+  assert.deepEqual(REGIONS.filter((r) => r.preview).map((r) => r.id), ['miami-downtown', 'miami-beach', 'miami-north', 'miami-west', 'miami-south']);
+  assert.ok(!regionFor(SLICE).preview);
   assert.equal(CORE_REGION, 'miami-downtown');
   assert.deepEqual(regionFor(CORE_REGION).crop, MIAMI_CORE, 'Downtown is the core');
   // Only x1 grew (the east strip); origin, x0, z0, z1 and the lattice stay.
@@ -224,7 +236,8 @@ test('every region builds from its own data file; fingerprints pinned; Downtown 
     assert.equal(c.map, 'miami');
     assert.equal(c.region, regionFor(id));
     assert.deepEqual(fpOf(c), PINNED[id], id);
-    assert.ok(c.nodes.length > 500 && c.buildings.length > 3000 && c.lots.length > 1000, id);
+    if (id === SLICE) assert.ok(c.nodes.length > 150 && c.buildings.length > 1500 && c.lots.length > 1000, id);
+    else assert.ok(c.nodes.length > 500 && c.buildings.length > 3000 && c.lots.length > 1000, id);
   }
   // Today's core crop (the crop option on the whole data file).
   const core = createMiamiCity(data, { crop: MIAMI_CORE });
@@ -255,7 +268,8 @@ test(`region budget: at most ${REGION_BUDGET.buildings} building boxes and ${REG
     }
     const km2 = (land * g.cell * g.cell) / 1e6;
     assert.ok(own <= REGION_BUDGET.buildings, `${id}: ${own} building boxes`);
-    assert.ok(km2 <= REGION_BUDGET.landKm2 && km2 > 5, `${id}: ${km2.toFixed(2)} km2`);
+    // (The slice is 2.6 km2 of crop, part of it sea.)
+    assert.ok(km2 <= REGION_BUDGET.landKm2 && km2 > (id === SLICE ? 1.5 : 5), `${id}: ${km2.toFixed(2)} km2`);
   }
 });
 
@@ -302,6 +316,19 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
     assert.equal(c.travelPads.length, r.links.length, `${id}: every link has a pad`);
     for (const p of c.travelPads) {
       const lk = r.links.find((l) => l.id === p.id);
+      if (lk.through) {
+        // A1: the Beach's way back into South Beach, on a road that runs
+        // on through the Beach: a pad on the road, the arrival on a lane
+        // of the same road 20 to 40 m on, toward lk.heading.
+        assert.equal(p.end, -1, p.id);
+        assert.ok(c.onRoad(p.x, p.z) && Math.hypot(p.x - lk.x, p.z - lk.z) < 15, `${id} ${p.id} pad on the road`);
+        assert.ok(c.onRoad(p.arrive.x, p.arrive.z) && c.edgesNear(p.arrive.x, p.arrive.z, 1, []).some((e) => c.edges[e].name === lk.road), `${id} ${p.id} arrival on ${lk.road}`);
+        const dOn = Math.hypot(p.arrive.x - p.x, p.arrive.z - p.z);
+        assert.ok(dOn > 20 && dOn < 40, `${id} ${p.id} arrives ${dOn.toFixed(0)} m on`);
+        assert.ok(Math.cos(p.arrive.heading - lk.heading) > 0.8, `${id} ${p.id} faces out of the slice`);
+        pads[id + '/' + p.id] = p;
+        continue;
+      }
       const end = c.roadEnds[p.end];
       assert.equal(end.road, lk.road, p.id);
       assert.ok(Math.hypot(end.x - lk.x, end.z - lk.z) < 60, `${id} ${p.id} snaps within 60 m`);
@@ -323,8 +350,10 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
   }
   // The named pairs of 3.4 (Beach and South share no road).
   const pairs = new Set(REGIONS.flatMap((r) => r.links.map((l) => [r.id, l.to].sort().join(' '))));
-  assert.deepEqual([...pairs].sort(), ['miami-beach miami-downtown', 'miami-beach miami-north', 'miami-downtown miami-north', 'miami-downtown miami-south',
+  assert.deepEqual([...pairs].sort(), ['miami-beach miami-downtown', 'miami-beach miami-north', 'miami-beach south-beach', 'miami-downtown miami-north', 'miami-downtown miami-south',
     'miami-downtown miami-west', 'miami-north miami-west', 'miami-south miami-west']);
+  // A1: the slice's two links are 5th Street west and Collins Avenue north (2.4).
+  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', '5th Street'], ['miami-beach', 'Collins Avenue']]);
 });
 
 test('placement filter: a region is offered only what it holds; every hand place is in some region', () => {

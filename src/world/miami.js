@@ -19,6 +19,7 @@ import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
 import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS } from './regions.js';
+import { limitMph } from '../core/realfeel.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3019,6 +3020,10 @@ export function createMiamiCity(data, opts = {}) {
   graphStats.pairMerge = { runs: pairMerge.runs, collapsed: pairMerge.collapsed, kept: pairMerge.kept, legs: pairMerge.legs };
   if (gate && (gate.id >= nodes.length || nodes[gate.id] !== gate)) throw new Error('miami: the airfield causeway is not on the main road network');
   signalsAndStops(edges, data, kept.juncGrid, kept.juncs);
+  // A finished region (not a preview, docs/DESIGN_SB.md 2.5): every edge
+  // carries its speed limit, the map's tag or the rule of core/realfeel.js.
+  // The previews keep 0 where the map has no tag (their pins hold).
+  if (region && !region.preview) for (const e of edges) if (!(e.mph > 0)) e.mph = limitMph(e);
   lap('network');
 
   // ---- 4. Spatial index of edges; shoreDist with every road on land. ----
@@ -4440,6 +4445,33 @@ export function createMiamiCity(data, opts = {}) {
           if (re.road !== lk.road) continue;
           const d = Math.hypot(re.x - lk.x, re.z - lk.z);
           if (d < bd) { bd = d; end = re; }
+        }
+        if (!end && lk.through) {
+          // A road that runs on through this region (regions.js T): the
+          // pad on the nearest edge of the road, the arrival on its lane
+          // toward lk.heading, ARRIVE m on from the pad.
+          const hx = Math.cos(lk.heading), hz = Math.sin(lk.heading);
+          let be = null, bt = 0, bdist = LINK_SNAP;
+          for (const e of edges) {
+            if (e.name !== lk.road) continue;
+            const a = nodes[e.a], b = nodes[e.b];
+            const dir = ((b.x - a.x) * hx + (b.z - a.z) * hz) / e.length;
+            if (Math.abs(dir) < 0.5 || (e.oneway && dir < 0)) continue;
+            const t = Math.max(0, Math.min(1, ((lk.x - a.x) * (b.x - a.x) + (lk.z - a.z) * (b.z - a.z)) / (e.length * e.length)));
+            const d = Math.hypot(a.x + (b.x - a.x) * t - lk.x, a.z + (b.z - a.z) * t - lk.z);
+            if (d < bdist) { bdist = d; be = e; bt = t; }
+          }
+          if (!be) continue;
+          const a = nodes[be.a], b = nodes[be.b];
+          const fwd = (b.x - a.x) * hx + (b.z - a.z) * hz > 0;
+          const from = fwd ? be.a : be.b, dPad = fwd ? bt * be.length : (1 - bt) * be.length;
+          lanePoint(city0(), be, from, Math.max(2, Math.min(dPad + ARRIVE, be.length - 2)), 0, P);
+          const px = a.x + (b.x - a.x) * bt, pz = a.z + (b.z - a.z) * bt;
+          travelPads.push({
+            id: lk.id, to: lk.to, road: lk.road, end: -1, through: true, x: Math.round(px * 10) / 10, z: Math.round(pz * 10) / 10, r: Math.round(be.width * 5) / 10, heading: Math.round(lk.heading * 1000) / 1000,
+            arrive: { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, heading: Math.round(P.heading * 1000) / 1000 },
+          });
+          continue;
         }
         if (!end) continue;
         // Walk in from the end along the road (through bends) ARRIVE m.

@@ -7,6 +7,83 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## A1 South Beach slice (2026-12-01, branch sb-a1, no version bump)
+
+Still wrong (first):
+- South Beach does not start in the browser on this branch: the sign atlas of a
+  region with 32 street names or fewer is 1024 px tall and overflows ("atlas
+  full, skipped: poster2"), then render/props.js reads the missing poster and
+  the boot fails (TypeError reading u0). The slice has 27 names; every older
+  region has 94 or more. The fix is in render/textures.js makeDetails (not an
+  A1 file): `const many = streetNames.length > 32` must also hold for small
+  regions (or props.js must skip a missing poster). All in-game numbers below
+  were measured with `many` forced true, uncommitted.
+- Washington Avenue is drawn as a plain 4-lane road: no median, no left-turn
+  bays, no parking (map: one-way pairs with turn bays; world/pairmerge.js
+  merges them). Collins Avenue and 17th Street have no curb parking and 17th
+  is 1+1 where the map has 2+2. Not fixed (docs/SB_STREETS.md).
+- 5th Street at Ocean Drive (4814, 591): the turn path runs over the corner
+  sidewalk into a lot prop; the 10 km drive logs stuck 1, off road 1, hit 4
+  there (acceptance: stuck 0). Not fixed.
+- Five node tests fail on the slice only for size floors made for the big
+  regions, not for faults: test/junctions.test.js geometry (300 junctions;
+  the slice has 106), strip ends (1,000; 774) and lane steps (300 bends; 98),
+  test/streetalign.test.js pair paint ("0 of 0 yellow samples") and curb spots
+  ("0 off the lane"). The slice's own audit is clean: paint in junctions 0,
+  bad strip ends 0 (worst 0.04 m), slivers 0, lane steps 0, overlaps 2 samples
+  (4811, -1172). Those floors need a slice value from their owners.
+- test/miami.test.js "whole box builds in under 3 s" failed once at 3.3 s
+  under load (timing, not changed by A1).
+- Signals still run the 24 s cycle of world/citygen.js SIGNAL (2.5 asks 80 s,
+  100 s on 5th Street; citygen.js and traffic.js are not A1 files), so the
+  Washington (247 s) and Collins (252 s) trips are under their 270 to 420 s
+  bands, and traffic still drives its three fixed speeds, not edge.mph.
+- Ocean Drive's one-lane one-way jams: one full trip stopped behind a bus queue
+  for 15 minutes (a quick run made it in 227 s). Traffic is C2's.
+- No garage, adventure or course lies in the slice; the craft text still names
+  Gullwing Airfield (world/regioncontent.js FLAVOUR has no South Beach entry;
+  test/regioncontent.test.js "content floor" fails on that text line).
+- caraudit on the slice was not measured: two runs were killed (memory, then a
+  400 s limit) before printing.
+- Ocean Drive is one-way southbound in the data, so the reference trip runs
+  15th to 5th, not 5th to 15th.
+
+Done:
+- New region `south-beach` (regions.js), crop x 4317 to 5500, z -1460 to 690
+  (x0 moved 17 m east of the design's 4300: Jefferson Avenue ran 9 to 17 m
+  outside it for 500 m). Own data chunk (scripts/split-map.mjs, 0.22 MB, 680
+  roads, 1,541 buildings). DEFAULT_REGION is south-beach; the five older
+  regions carry `preview: true`; the picker lists South Beach first and tags
+  the five with Preview and "Not finished" (picture seen-a1-picker.png).
+- Travel links: 5th Street west and Collins Avenue north to the Beach preview;
+  their twins in the Beach are "through" pads on the road (miami.js
+  travelPadsAt) whose arrival faces out of the slice.
+- core/realfeel.js: the numbers of 2.5 (limits, traffic bands, signal plan,
+  car bands, people, trips, ETA, a 38 minute day, trip meter). Every slice edge
+  carries a limit (a finished region only; previews keep their pins).
+  Player walk 1.6 m/s, run 5.0. game.js passes DAY_MINUTES (2 lines, SB:A1).
+- core/save.js migrateSouthBeach (flag rustwater.sbDefault), run at the end of
+  migrateMapChoice: Beach or no choice becomes South Beach once; a Beach session
+  60 m inside moves with its car; else it stays parked.
+
+New pins (deliberate): south-beach fingerprint in test/regions.test.js
+(nodes 325b7a85, edges 918da1b1, buildings b436182d, lots d111cc69, lotGrid
+05de6cd5); content counts in test/regioncontent.test.js; size floors for the
+slice (150 nodes, 1,500 buildings, 1.5 km2). Re-pins for the default map
+(maps, travel, miami, save tests) and for the walk and run speeds
+(onfoot.test.js, scaled by the constants). The older regions' and the whole
+box's fingerprints are unchanged.
+
+Measured (npm run seen -- a1 --map=south-beach, parts with --only; docs/seen/a1.json):
+fresh profile starts 0.03 m from the Ocean Drive start, load 2.35 s, JS heap
+109 MB (Beach preview 2.84 s, 139 MB); a Beach save inside the slice wakes 0 m
+from its spot with its score; picker 5 Preview tags. Speedometer: 1,000 m at a
+shown 30 mph in 74.93 s (want 74.56, 0.5 %). Trips: Ocean Drive 15th to 5th
+227 s, trip meter 0.9 mi, ETA 235 s (quick run; the full run jammed);
+Washington 5th to 17th 247 s (1.2 mi, ETA 318 s, 14 signals); Collins 17th
+to 5th 252 s (1.2 mi, ETA 335 s). 10 km drive: stuck 1, off road 1, mesh 0,
+hit 4, wrong way 0.
+
 ## 0.15 review fixes (2026-11-29, on its own branch, no version bump)
 - M1 eventspots: `mainLegalEdges(city)` (main legal strongly connected set, one-ways only entered from node a; computed once, cached on the city) now gates every event spot: gate start, the walked run, rush drop ends and the first-gate edge must be in it. The seeded keys are still drawn for every old candidate, so the other events keep their places. Beach in this tree has no gate outside the set (Lincoln Court is joined here), so its event ids are unchanged; South moves ev_south_trap_6 (Rickenbacker, an exit-only one-way) and the heat and wreck events after it in order, counts stay 30 per region. No pinned expectation changed. New test per region in test/network-audit.test.js: every gate is on an edge in the main set.
 - M2 traffic: a staged car's `steady` flag is cleared 450 m (`STEADY_M`) from where it was staged (before the idle check), so it obeys lights, signs, giving way and bump pauses after its run. Test in test/traffic.test.js. First-try medals (loop-test --first-only --one-try, seeds 1 to 10): 3 of 10 after, 2 of 10 on the unchanged tree (run here, not the 6 of 10 quoted), no worse.

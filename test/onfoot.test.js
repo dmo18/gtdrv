@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+// A1 re-pin (deliberate, docs/DESIGN_SB.md 2.5): the player walks 1.6 m/s and
+// runs 5.0 (were 2.4 and 6); the checks scale with the two constants.
+import { PLAYER_WALK as W, PLAYER_RUN as R } from '../src/core/realfeel.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from '../src/entities/onfoot.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createRng } from '../src/core/rng.js';
@@ -14,9 +17,9 @@ test('forward stick moves along the camera heading', () => {
   const cam = Math.PI / 2; // looking toward +z
   const w = createWalker(0, 0, 0);
   run(w, { moveX: 0, moveY: 1, sprint: false }, 120, emptyWorld(), cam);
-  assert.ok(w.z > 3.5, `z ${w.z}`);
+  assert.ok(w.z > W * 1.46, `z ${w.z}`); // (was 3.5 at 2.4 m/s)
   assert.ok(Math.abs(w.x) < 0.01);
-  assert.ok(Math.abs(w.speed - 2.4) < 0.05);
+  assert.ok(Math.abs(w.speed - W) < 0.05);
   assert.ok(w.moving);
   assert.ok(Math.abs(w.heading - cam) < 0.05, 'body faces travel direction');
   assert.ok(w.stride > 0, 'walk cycle advances');
@@ -26,7 +29,7 @@ test('right stick moves to the camera right', () => {
   const w = createWalker(0, 0, 0);
   run(w, { moveX: 1, moveY: 0, sprint: false }, 60, emptyWorld(), 0);
   // right of heading 0 is +z
-  assert.ok(w.z > 1.5, `z ${w.z}`);
+  assert.ok(w.z > W * 0.625, `z ${w.z}`);
   assert.ok(Math.abs(w.x) < 0.01);
 });
 
@@ -43,12 +46,12 @@ test('sprint is faster, drains stamina, then drops to walk', () => {
   const w = createWalker(0, 0, 0);
   run(w, { moveX: 0, moveY: 1, sprint: true }, 60, world);
   assert.ok(w.sprinting);
-  assert.ok(w.speed > 5.5, `speed ${w.speed}`);
+  assert.ok(w.speed > R * 0.9, `speed ${w.speed}`);
   assert.ok(w.stamina < 1 && w.stamina > 0.8);
   run(w, { moveX: 0, moveY: 1, sprint: true }, 60 * 8, world);
   assert.equal(w.sprinting, false);
   assert.ok(w.stamina < 0.25);
-  assert.ok(Math.abs(w.speed - 2.4) < 0.1, `speed ${w.speed}`);
+  assert.ok(Math.abs(w.speed - W) < 0.1, `speed ${w.speed}`);
   const s = w.stamina;
   run(w, { moveX: 0, moveY: 1, sprint: false }, 60, world);
   assert.ok(w.stamina > s, 'regenerates');
@@ -155,7 +158,7 @@ const bandCheck = (speeds, lo, hi, what) => {
 };
 
 test('H4: constant stick on open ground holds a tight speed band (walk, partial, sprint)', () => {
-  for (const [mag, sprint, want] of [[1, false, 2.4], [0.5, false, 1.2], [0.9, false, 2.16]]) {
+  for (const [mag, sprint, want] of [[1, false, W], [0.5, false, W * 0.5], [0.9, false, W * 0.9]]) {
     const w = createWalker(0, 0, 0);
     const world = emptyWorld();
     const sp = [];
@@ -178,7 +181,7 @@ test('H4: sprint eases in and out, never jumps by more than a step of the blend'
     if (i > 60 * 15) minAfter = Math.min(minAfter, w.speed);
   }
   assert.ok(maxJump < 0.35, `speed changes by at most 0.35 m/s a step, got ${maxJump}`);
-  assert.ok(minAfter > 2.3, `never stalls: ${minAfter}`);
+  assert.ok(minAfter > W * 0.95, `never stalls: ${minAfter}`);
 });
 
 test('H4: sliding along a wall at a shallow and a steep angle keeps moving', () => {
@@ -193,7 +196,7 @@ test('H4: sliding along a wall at a shallow and a steep angle keeps moving', () 
       if (i > 150) sp.push(w.speed);
     }
     assert.ok(w.x < 5 - 0.3, 'stays out of the wall');
-    bandCheck(sp, 2.4 * 0.5, 2.4 * 1.03, `slide ${camAngle}`);
+    bandCheck(sp, W * 0.5, W * 1.03, `slide ${camAngle}`);
   }
 });
 
