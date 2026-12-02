@@ -13,6 +13,54 @@ Still wrong (first): the police proof (`npm run seen -- c3`) does not pass. Curb
 
 Release check change (owner approved): `scripts/gate.mjs` reads `scripts/seen/open.json`. A listed proof still runs and prints OPEN with its reason, but no longer fails the gate. Only c3 is listed. The siren proof (c2) default time cap is now 300 s (it needs 200 to 270 s; at 170 s it ran out before reaching the end, which was not a siren failure).
 
+## C2 Siren proof, drive script and yield tries (2026-12-02; not released)
+
+Still wrong (first): the siren proof (`npm run seen -- c2 --only=siren --maxs=300`) still FAILS.
+No src change is kept: every traffic or yield change tried made the share worse in the running
+game, so they were taken out. Passes still run out of the 300 s cap behind cars stopped in the
+siren car's lane (mostly left and U-turners at Washington Avenue junctions), and the share stays
+under 0.90. Kept change measured (script fixes only, src as before): heat 0 in all 4 passes
+(was heat 1 in 3 of 4), share 0.692 (18 of 26 moving cars, was 0.862, 25 of 29), all 4 passes
+out of time at 300 s (was 3 of 4). So the heat came from the script, but the old share was helped
+by those rams and reversals reshuffling traffic; the drive is not faster.
+
+What raised heat in the old proof: the drive script, not traffic.
+- 115 s: the script only looked at cars in the traffic list and rammed a police patrol car
+  standing in its lane at 15.6 m/s (police units are not traffic cars). Fixed: it now keeps its
+  gap to any car standing where it drives (only where it is, not the line it steers for, or
+  parked cars beside the curb lane held it for good).
+- 294 s: the brake pedal is reverse at a standstill; the script held the brake to slow down
+  after backing off and drove backwards at up to 10 m/s into the sidewalk, startling people
+  (0.5 heat each). Fixed: rolling back it uses the throttle, and it never brakes at a standstill.
+- The "line it steers for" check had the sign of the player offset wrong (it read the lane two
+  to the left; while changing lanes it read the lane it was leaving and stood there). Fixed.
+- 995 s: not traced (the crash log filled up with pedestrian events first).
+Heat seen after these fixes: one run had heat from a startled pedestrian at 347 s (siren car at
+35 mph, 25 m aside warning is 1.6 s), one had a ram by a car crossing in a junction box at 559 s
+(the script does not brake for crossing cars, and that car was not held for the siren).
+
+The failing cars (traces in the script, `--trace`): the two "moving in a junction box" cars are
+U-turners in Washington Avenue's long U-turn boxes (45 m of path inside the box, still heading up
+the avenue for 20 m at 3.4 m/s; yield is off inside a box unless going straight). The stopped car
+that stayed in lane is a left turner standing 13 m past its stop line and 1 m short of the box:
+it waited with no room to the right, and once there was room it could not move over standing
+(the creep that lets held cars edge right stops 0.2 m short of the box for turners). The van
+3.4 m to the left was overtaking the siren car while it crawled under 4 m/s, when nothing yields.
+
+Tried in src and taken out (each one browser run, single runs vary a lot):
+no passing a siren car, turners in a box yield while still heading straight, turn hold judging
+room at once, turners creeping 4 m into the box, people stepping aside 2.5 s ahead. With them the
+share went 0.577 (26 cars, no heat, every pass out of time) and 0.40 (20 cars) against 0.737 for
+the script fixes alone on old src and 0.862 for the old proof. Applied to police chase units too
+they moved the police proof (share 0.56 to 0.40-0.51, stuck8s 8 to 11-14); limited to the player
+and on-call sirens, c3 was unchanged (0.56, curb 5, overlap 14, stuck8s 8).
+
+Next: the slow passes: in every run most time
+is lost behind left-lane turners and U-turners standing in the siren car's lane at the 7th, 10th,
+12th and 15th Street junctions, both lanes taken at once (a car pulled over to the right plus a
+turner on the left). The share swings 0.40 to 0.86 between runs that differ in small ways, so one
+run is not enough to judge a change; a node port of the drive would allow many seeds.
+
 ## C2 Siren proof after police rounds 4 and 5 (2026-12-01; not released)
 
 Still wrong (first): the siren proof (`npm run seen -- c2 --only=siren --maxs=300`) FAILS, now

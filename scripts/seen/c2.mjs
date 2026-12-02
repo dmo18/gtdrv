@@ -36,6 +36,17 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
   const se = g.streetEvents || null;
   const gates = se && Array.isArray(se.list) ? se.list.splice(0) : [];
   let heatMax = 0, heatWhy = '';
+  // What the drive ran into (heat comes from a ram or startled pedestrians) and what held it up.
+  const crashes = [], stalls = new Map(), path = [];
+  const evs = g.events;
+  const onCrash = (a, b, strength) => {
+    const o = a === v ? b : b === v ? a : null;
+    if (!o || crashes.length > 40) return;
+    const fx = Math.cos(v.heading), fz = Math.sin(v.heading), rx = o.x - v.x, rz = o.z - v.z;
+    crashes.push({ t: +(g.time || 0).toFixed(1), id: o.id, str: +(+strength).toFixed(1), sp: +v.speed.toFixed(1), osp: +(o.speed || 0).toFixed(1), along: +(rx * fx + rz * fz).toFixed(1), lat: +(-rx * fz + rz * fx).toFixed(1), y: o.ai && o.ai.yld && o.ai.yld.on ? 1 : 0, box: o.ai && o.ai.inJunction ? 1 : 0, mode: o.ai ? o.ai.mode : -1, off: o.ai ? +(o.ai.offset || 0).toFixed(1) : 0, dlat: o.ai ? +(o.ai.lat || 0).toFixed(1) : 0, shift, pl: 0, police: o.police ? 1 : 0, pos: [Math.round(v.x), Math.round(v.z)] });
+  };
+  const onPed = () => { if (crashes.length < 40 && Math.abs(v.speed) > 4) crashes.push({ t: +(g.time || 0).toFixed(1), ped: 1, sp: +v.speed.toFixed(1) }); };
+  const offs = evs && evs.on ? [evs.on('vehicleCrash', onCrash), evs.on('pedStartled', onPed)] : [];
   while (k < n - 2 && steps < maxS * 60) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
     while (k < n - 1 && Math.hypot(pts[k].x - v.x, pts[k].z - v.z) < 25 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++; // (not past points far off: a car turned round by a bump)
@@ -46,7 +57,7 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     const sp = Math.abs(v.speed || 0);
-    let tgt = target;
+    let tgt = target, lim = null;
     // The player's own offset right of the route line, and slow while moving over to the shifted line.
     const q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(n - 1, Math.max(1, k))], ql = Math.hypot(q1.x - q0.x, q1.z - q0.z) || 1;
     const pl = -((v.x - q0.x) * (q1.z - q0.z) - (v.z - q0.z) * (q1.x - q0.x)) / ql;
@@ -76,7 +87,11 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
       // The car ahead in the lane: never closer than 6 m of gap (no ramming).
       // The car ahead: 4 m of gap on the line it steers for (its lane, or the next one to the
       // left once held up), 1 m from where it is while it moves over (a player steers round).
-      if (along > 0 && along < 30 && dot > 0.5 && (Math.abs(lat) < (o.spec.width + v.spec.width) / 2 + 0.15 || Math.abs(lat + shift - pl) < 2.2)) tgt = Math.min(tgt, Math.sqrt(2 * 5 * Math.max(0, along - o.spec.length / 2 - v.spec.length / 2 - (Math.abs(lat + shift - pl) < 2.2 ? 4 : 1))));
+      // (A car's offset from the route line is pl + lat: the line it steers for was read as
+      // lat + shift - pl, which on that line is two lanes left, and while changing lanes it
+      // took the lane it was leaving for the one it steered for and stood behind that car.)
+      if (along > 0 && along < 30 && dot > 0.5 && (Math.abs(lat) < (o.spec.width + v.spec.width) / 2 + 0.15 || Math.abs(lat + pl + shift) < 2.2)) tgt = Math.min(tgt, Math.sqrt(2 * 5 * Math.max(0, along - o.spec.length / 2 - v.spec.length / 2 - (Math.abs(lat + pl + shift) < 2.2 ? 4 : 1))));
+      if (tgt < target - 0.01 && !lim && along > 0 && along < 30 && dot > 0.5) lim = o;
       if (dot > 0.5 && Math.abs(lat) < 6.5 && along > 0 && along < 80 && !o.ai.dead) {
         let r = rec.get(o.id);
         if (!r) {
@@ -85,7 +100,7 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
         }
       }
       const r = rec.get(o.id);
-      if (r && !r.done && steps % 20 === 0 && window.__c2trace) (r.tr = r.tr || []).push([steps / 60 | 0, Math.round(along), +o.speed.toFixed(1), +(o.ai.stopS - o.ai.s - o.spec.length / 2).toFixed(0), +o.ai.targetSpeed.toFixed(1), o.ai.yld.on ? 1 : 0, +o.ai.yld.hold.toFixed(1), o.ai.inJunction ? 1 : 0, +o.ai.offset.toFixed(1)].join(','));
+      if (r && !r.done && steps % 20 === 0 && window.__c2trace) (r.tr = r.tr || []).push([steps / 60 | 0, Math.round(along), +o.speed.toFixed(1), +(o.ai.stopS - o.ai.s - o.spec.length / 2).toFixed(0), +o.ai.targetSpeed.toFixed(1), o.ai.yld.on ? 1 : 0, +o.ai.yld.hold.toFixed(1), o.ai.inJunction ? 1 : 0, +o.ai.offset.toFixed(1), o.ai.t1, +(o.ai.s - o.ai.cum[1]).toFixed(0), +(o.ai.cum[14] - o.ai.s).toFixed(0), o.ai.obsGap < 1e3 ? +o.ai.obsGap.toFixed(1) : -1, o.ai.obsVeh ? o.ai.obsVeh.id : -1, +(o.ai.lat || 0).toFixed(1), +o.ai.yShift.toFixed(1), o.ai.l0].join(','));
       if (r && !r.done) {
         if (o.ai.yld && o.ai.yld.on && r.onAt === undefined) r.onAt = Math.round(along);
         if (r.onAt !== undefined && r.stopAt === undefined && Math.abs(o.speed) < 1) r.stopAt = Math.round(along);
@@ -109,6 +124,7 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
           r.mode = o.ai.mode;
           r.hold = +(o.ai.yld ? o.ai.yld.hold : 0).toFixed(1);
           r.l0 = o.ai.l0;
+          r.t1 = o.ai.t1;
           r.pos = [Math.round(o.x), Math.round(o.z)];
           if (shotAt && dist <= 15 && r.stopped && shots.length < 1) shots.push(r.id);
         }
@@ -116,6 +132,29 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
       }
     }
     if (nearN > maxNear) maxNear = nearN;
+    // Anything else in the lane ahead (police units, which are not in the traffic list): a player
+    // sees those too. (The drive only looked at traffic cars and rammed a patrol car standing in
+    // its lane at 15.6 m/s, heat 1 at 115 s.)
+    const all = g.vehicles || [];
+    for (let c = 0; c < all.length; c++) {
+      const o = all[c];
+      if (!o || o === v || o.removed || o.traffic || o.kind !== 'car' || !o.spec || (o.y || 0) > 2.5) continue;
+      const rx = o.x - v.x, rz = o.z - v.z, along = rx * fx + rz * fz, lat = -rx * fz + rz * fx;
+      if (!(along > 0 && along < 30)) continue;
+      const ch = Math.abs(Math.cos(o.heading) * fx + Math.sin(o.heading) * fz), sh = Math.sqrt(Math.max(0, 1 - ch * ch));
+      const oHalfL = (ch * o.spec.length + sh * o.spec.width) / 2, oHalfW = (sh * o.spec.length + ch * o.spec.width) / 2;
+      // (Where it is, not the line it steers for: parked cars beside the curb lane held it for good.)
+      if (Math.abs(lat) < oHalfW + v.spec.width / 2 + 0.15) {
+        const lim2 = Math.sqrt(2 * 5 * Math.max(0, along - oHalfL - v.spec.length / 2 - 3));
+        if (lim2 < tgt) { tgt = lim2; lim = o; }
+      }
+    }
+    if (sp < 3) {
+      const key = lim ? lim.id : -1;
+      let st = stalls.get(key);
+      if (!st) { st = { id: key, s: 0, t0: +(g.time || 0).toFixed(1), pos: [Math.round(v.x), Math.round(v.z)], shift, snap: lim && lim.ai ? [+lim.speed.toFixed(1), lim.ai.yld.on ? 1 : 0, lim.ai.mode, lim.ai.inJunction ? 1 : 0, +(lim.ai.lat || 0).toFixed(1), +(lim.ai.stopS - lim.ai.s - lim.spec.length / 2).toFixed(0), lim.ai.t1, lim.police ? 1 : 0, lim.ai.steady ? 1 : 0] : null }; stalls.set(key, st); }
+      st.s += 1 / 60;
+    }
     // Blocked by a standing car in the lane: take the next lane to the left (as a player does), back after 40 m.
     if (sp < 1 && tgt < 0.5) blockedS += 1 / 60; else if (sp > 4) blockedS = 0;
     // Held up: the other lane (from the left lane, the right one; from the right, the left
@@ -128,6 +167,12 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
     const err = tgt - sp;
     src.throttle = err > 0 ? Math.min(1, err * 0.6) : 0;
     src.brake = err < -0.3 ? Math.min(1, -err * 0.5) : 0;
+    // Rolling backwards (after backing off a car length): the brake pedal is reverse at a
+    // standstill, so holding it to slow down drove the car backwards at up to 10 m/s into
+    // the sidewalk (heat from startled pedestrians at 294 s). Forward throttle stops it.
+    if (backT <= 0 && (v.speed || 0) < -0.2) { src.brake = 0; src.throttle = Math.min(1, -(v.speed || 0) * 0.5 + 0.2); }
+    if (sp < 0.3 && err <= 0.3) src.brake = 0;
+    if (steps % 120 === 0 && (sp < 3 || (v.speed || 0) < 0) && path.length < 400) path.push([Math.round(g.time || 0), Math.round(v.x), Math.round(v.z), +(v.speed || 0).toFixed(1), +tgt.toFixed(1), shift, +blockedS.toFixed(1), k, lim ? lim.id : -1].join(','));
     if (backT > 0) { backT -= 1 / 60; src.throttle = 0; src.brake = 0.6; src.steer = 0; blockedS = 0; }
     g.__tick(1, steps % drawEvery === 0 ? 1 : 0, false);
     if (g.police && g.police.heat && g.police.heat.level > heatMax) {
@@ -137,9 +182,11 @@ const SIREN_DRIVE = ([route, mph, maxS, drawEvery, shotAt, trace, base]) => {
     steps++;
   }
   for (const q of gates) se.list.push(q);
+  for (const f of offs) if (typeof f === 'function') f();
+  const stallList = [...stalls.values()].filter((q) => q.s > 2).sort((a, b) => b.s - a.s).slice(0, 12).map((q) => ({ ...q, s: +q.s.toFixed(1) }));
   src.steer = src.throttle = src.brake = 0;
   for (const r of rec.values()) if (r.done) out.push(r);
-  return { heatMax, heatWhy, gatesShut: gates.length, staged, maxAlive, maxNear, recSize: rec.size, sample: cars.slice(0, 3).map((o) => [o.id, o.x | 0, o.z | 0, +o.heading.toFixed(2), +v.heading.toFixed(2), v.x | 0, v.z | 0]), recs: out, reached: k >= n - 2, seconds: +(steps / 60).toFixed(1), at: [Math.round(v.x), Math.round(v.z)] };
+  return { path, crashes, stallList, heatMax, heatWhy, gatesShut: gates.length, staged, maxAlive, maxNear, recSize: rec.size, sample: cars.slice(0, 3).map((o) => [o.id, o.x | 0, o.z | 0, +o.heading.toFixed(2), +v.heading.toFixed(2), v.x | 0, v.z | 0]), recs: out, reached: k >= n - 2, seconds: +(steps / 60).toFixed(1), at: [Math.round(v.x), Math.round(v.z)] };
 };
 
 
@@ -321,6 +368,9 @@ export async function run(h) {
     const res = await h.page.evaluate(SIREN_DRIVE, [r, mph, maxPassS, 40, p === 0, !!h.flags.trace, h.flags.lane === 'right' ? 0 : 3.3]);
     seconds += res.seconds;
     console.log('pass', p, 'cars', res.recs.length, 'game s', res.seconds, 'heat max', res.heatMax, res.heatWhy, 'gates shut', res.gatesShut);
+    console.log('pass', p, 'crashes', JSON.stringify(res.crashes));
+    console.log('pass', p, 'stalls', JSON.stringify(res.stallList));
+    console.log('pass', p, 'slow', res.path.join(' '));
     for (const q of res.recs) all.push(q);
     numbers['pass' + p + 'Cars'] = res.recs.length;
     numbers.heatMax = Math.max(numbers.heatMax || 0, res.heatMax);
