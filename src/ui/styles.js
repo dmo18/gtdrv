@@ -526,6 +526,15 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 /* score and combo: right aligned, left of the pause button */
 .rw-tr { position: absolute; right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 8px); width: 160px; }
 .rw-money { height: 28px; padding: 0 8px; text-align: right; font-size: 17px; font-weight: 800; line-height: 28px; letter-spacing: 0.02em; }
+/* the score is the currency (systems/wallet.js): the word POINTS, and smaller digits from a billion up */
+.rw-score.rw-points::before { content: "POINTS"; float: left; font-size: 8px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
+.rw-score.rw-long { font-size: 13px; letter-spacing: 0; }
+@media (max-height: 380px) and (max-width: 779px) { .rw-score.rw-long::before { display: none; } }
+.rw-ww-slice.rw-lock svg, .rw-ww-slice.rw-lock span { opacity: 0.5; }
+/* a padlock drawn in CSS at the slice corner: the shackle, then the body */
+.rw-ww-slice.rw-lock::before { content: ""; position: absolute; right: 5px; top: 1px; width: 8px; height: 8px; box-sizing: border-box; border: 2px solid #ffc46b; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.rw-ww-slice.rw-lock::after { content: ""; position: absolute; right: 3px; top: 6px; width: 12px; height: 9px; border-radius: 2px; background: #ffc46b; }
+.rw-ww-label { white-space: pre-line; }
 .rw-combo { height: 18px; padding: 0 8px; text-align: right; font-size: 12px; font-weight: 700; line-height: 18px; }
 .rw-slowmo {
   position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 3;

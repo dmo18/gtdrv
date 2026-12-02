@@ -74,7 +74,9 @@ export function pickWeapon(game, id) {
   if (!w || !w.arms || !wpn) return false;
   const v = p.vehicle;
   if (!v) return !!(game.combat && game.combat.pickWeapon && game.combat.pickWeapon(id));
-  if ((v.kind !== 'car' && v.kind !== 'boat') || !wpn.driveBy || w.arms.lastGun === id) return false;
+  if ((v.kind !== 'car' && v.kind !== 'boat') || !wpn.driveBy) return false;
+  if (game.wallet && game.wallet.weaponLocked(id)) { game.wallet.openShop(id); return false; } // locked: offer to buy it
+  if (w.arms.lastGun === id) return false;
   w.arms.lastGun = id;
   SWITCH.actor = w;
   SWITCH.weapon = id;

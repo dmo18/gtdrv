@@ -194,7 +194,7 @@ test('save: session round trip, v2 migration and prototype pollution', () => {
   assert.equal(saveProgress(s, p), true);
   const back = loadProgress(s);
   assert.deepEqual(back.session, p.session);
-  assert.equal(JSON.parse(s.raw()).version, 3);
+  assert.equal(JSON.parse(s.raw()).version, 4);
   // A version 2 save (no session) loads with the score kept and no session.
   const v2 = { version: 2, score: { total: 777 }, medals: { a: 'gold' }, stats: { distance: 5, flights: 1, races: 0 } };
   const m = loadProgress(memory(JSON.stringify(v2)));

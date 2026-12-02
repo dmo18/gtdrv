@@ -762,15 +762,18 @@ export function createTouchControls(root, input, opts = {}) {
   const wheelPos = { x: 0, y: 0 };
   const wheelAvoid = [{ l: 0, t: 0, r: 0, b: 0 }, { l: 0, t: 0, r: 0, b: 0 }];
   let wheelOpen = false, wheelSel = WHEEL_KEEP, swapTimer = 0, picker = null, swapFrom = null;
+  let lockOf = null; // weapon id -> price while locked, 0 when owned (setWeaponLock)
   const drivingMode = () => mode === 'car' || mode === 'boat';
   function wheelText() {
     if (wheelSel === WHEEL_CANCEL) return 'Cancel';
     const id = wheelSel >= 0 ? wheelList[wheelSel] : shown.weapon;
-    return (WEAPONS[id] && WEAPONS[id].name) || '';
+    const price = lockOf ? lockOf(id) : 0;
+    return ((WEAPONS[id] && WEAPONS[id].name) || '') + (price > 0 ? '\nLOCKED ' + price.toLocaleString('en-US') : '');
   }
   function wheelPaint() {
     for (let i = 0; i < wheelN; i++) {
       const sl = wheelSlices[wheelList[i]];
+      sl.classList.toggle('rw-lock', !!lockOf && lockOf(wheelList[i]) > 0); // locked until bought (systems/wallet.js)
       sl.classList.toggle('rw-sel', i === wheelSel);
       sl.classList.toggle('rw-cur', wheelList[i] === shown.weapon);
     }
@@ -980,6 +983,7 @@ export function createTouchControls(root, input, opts = {}) {
     registerAction: addAction,
     // fn(weaponId): called when the weapon wheel picks a weapon.
     setWeaponPicker(fn) { picker = typeof fn === 'function' ? fn : null; },
+    setWeaponLock(fn) { lockOf = typeof fn === 'function' ? fn : null; },
     isWheelOpen: () => wheelOpen,
     // 'minimal' (default): idle-shrunk primaries and the "more" fan.
     // 'full': every control shown, nothing folded or dimmed.

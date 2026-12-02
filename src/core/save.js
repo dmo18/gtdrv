@@ -22,7 +22,12 @@
 // was made on (no field: the island, where every older save was made);
 // `mapSessions` keeps the sessions of the other maps, keyed by map id.
 // Both were added without a new version.
+//
+// Version 4 adds `wallet` (core/wallet.js): points as currency. A save of
+// version 1 to 3 loads with a new wallet: the starting grant once, nothing
+// spent, nothing owned. Score, medals and everything else carry over.
 import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
+import { defaultWallet, sanitizeWallet } from './wallet.js';
 import { STATION_IDS } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { SECRET_IDS, emptySecrets, secretsDone } from '../world/secrets.js';
@@ -35,8 +40,9 @@ import { sanitizeAccess } from './access.js';
 import { validDay } from './daily.js';
 
 export const SAVE_KEY = 'rustwater.save.v1';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const SCORE_VERSION = 2; // first version that keeps `score`
+const WALLET_VERSION = 4; // first version that keeps `wallet`
 
 const MAX_NUM = 1e9;
 const MAX_MONEY = 99999999; // v1 only: the old cap, used by the migration
@@ -62,6 +68,7 @@ export function defaultProgress() {
       missions: {}, // id -> { best, time, done }
       courses: {}, // id -> best points from one run
     },
+    wallet: defaultWallet(), // { grant, spent, owned }: balance = grant + score.total - spent
     medals: {},
     bestTimes: {},
     stats: { distance: 0, flights: 0, races: 0 },
@@ -206,6 +213,9 @@ export function sanitizeProgress(raw) {
     } else if (own(raw, 'money') && isNum(raw.money)) {
       // Version 1: the old money becomes the starting total score.
       p.score.total = Math.floor(clampNum(raw.money, MAX_MONEY)) * 10;
+    }
+    if (own(raw, 'version') && Number.isInteger(raw.version) && raw.version >= WALLET_VERSION && own(raw, 'wallet')) {
+      p.wallet = sanitizeWallet(raw.wallet, p.score.total);
     }
     if (own(raw, 'session')) p.session = sanitizeSession(raw.session);
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);

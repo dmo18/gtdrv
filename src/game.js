@@ -38,6 +38,7 @@ import { createCombat, layDown, warmCombat } from './systems/combat.js';
 import { createCrew } from './systems/crew.js';
 import { createMissions } from './systems/missions.js';
 import { createScore } from './systems/score.js';
+import { createWallet } from './systems/wallet.js'; // SB:D3
 import { createStunts } from './systems/stunts.js';
 import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
@@ -496,6 +497,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.helipilot = game.addSystem(createHeliPilots(game));
   game.missions = game.addSystem(createMissions(game, uiRoot));
   game.score = game.addSystem(createScore(game));
+  game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   game.stunts = game.addSystem(createStunts(game, Array.isArray(city.rampSpots) ? { spots: city.rampSpots } : {})); // ramps, jumps and stunt medals (after score)
   game.secrets = game.addSystem(createSecrets(game));
   // Exploring (after score and stunts): game.explore, then the garages on it.

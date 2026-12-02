@@ -7,6 +7,26 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## D3 Points as currency (2026-12-02; not released)
+
+Still wrong (first):
+- The earning rate behind the prices is assumed (300 points a minute), not measured: the scripted 10 minute normal drive the design asks for was not run. Prices follow the rule on that guess.
+- Cars have prices but nothing sells them yet (the showroom is D2); every car in the street can still be taken for free.
+- The weapon in hand is not saved: after a reload the player holds the wrench and swaps to the bought gun.
+- The buy panel opens only through SWAP (lift on a locked weapon in the wheel, or a tap with nothing else owned). There is no shop place yet (D2), the game does not pause behind the panel, and it has no keyboard path of its own.
+- Drive-by fire does nothing until the Pocket Rattler or the Buzzbox is bought, and no message says why.
+- On phones narrower than 780 px the word POINTS is hidden while the balance has nine digits or more (the number alone fits the 120 px box). The HUD at 748x285 and 690x280 was not pictured, only the panel.
+- `scripts/ui-test.mjs`, `combat-e2e.mjs` and `touch-test.mjs` were not run with the locks in place; any script that expects a pistol in the player's hand at the start now finds the wrench.
+- The design named `core/points.js`, `core/prices.js` and no save version bump; the builder brief named `core/wallet.js` and a bump. The brief was followed.
+
+What works, seen in the running game (`npm run seen -- d3`, numbers in `docs/seen/d3.json`, headless Chromium, South Beach, 780x360): a new game shows 1,000,000,000 POINTS top right and holds the wrench; the weapon wheel shows 6 locks; lifting on the locked Buzzbox opens the buy panel; BUY drops the balance to 999,996,400 and puts the gun in the hand; a second tap charges nothing; a 3,000 point award raises it to 999,999,400; after a page reload the balance, the HUD and the unlock are the same and the save is version 4; a version 3 save with 5,000 points loads with 1,000,005,000, its medal kept and all 6 weapons locked. Panel buttons: 9, smallest 104 by 48 px, inside the screen and not overlapping at 780x360, 748x285 and 690x280. Pictures: `docs/preview/seen-d3-start.png`, `-wheel-locks`, `-shop`, `-shop-690x280`, `-bought-panel`, `-bought`, `-reload`.
+
+Rules: balance = starting grant + lifetime score - spent, so the lifetime score, records and medals never drop; every point the score system banks (stunts, near misses, races, jobs, missions, escapes) is spendable. The starting grant is one constant (`START_POINTS` in `src/core/wallet.js`); saves of version 1 to 3 get it once. No real money, no ads, nothing networked.
+
+Prices (points): Pocket Rattler 1,500; Fizzpop Can 2,400; Buzzbox 3,600; Barnyard Thumper 4,500; Barnacle Charge 6,000; Gull Lobber 9,000; the Pipe Wrench is free. Cars: compact 6,000; sedan and midsize 7,500; taxi 9,000; pickup, van and minivan 10,500; crossover 12,000; crew cab 13,500; SUV 15,000; convertible 18,000; truck 21,000; muscle 27,000; sports 36,000. A job should pay 900 to 1,800.
+
+What changed: `src/core/wallet.js` (pure: earn, spend, canAfford, buy, owns, price table, sanitizer), `src/core/save.js` (version 4, field `wallet`), `src/systems/wallet.js` (HUD balance, locks, buy panel), `src/ui/hud.js` and `src/ui/styles.js` (the score box shows the balance and the word POINTS; lock badge on wheel slices), `src/ui/touch.js` (`setWeaponLock`), `src/systems/combat.js` and `src/ui/combathud.js` (swap skips locked weapons, picking a locked one opens the panel), two lines in `src/game.js`. Tests: `test/wallet.test.js`; the version number in `test/save.test.js`, `test/score.test.js`, `test/garage.test.js`.
+
 ## C1 Pedestrians with sense (2026-12-02; not released)
 
 Still wrong (first): the proof (`npm run seen -- c1`, numbers in `docs/seen/c1.json`) does not pass. People on the drawn road outside a crossing are 1.5 percent of person-seconds (target under 1); chatting pairs in view on Ocean Drive swing between 0 and 2 from run to run (need 2); crossings are rare (8 in 450 s of watching three signal corners, all landed, 0 on red). Seated people have no sit clip yet (B2): they stand at the bench. The flee picture shows people far from the camera. One spot on South Beach (near x 4620, z -217, the middle of the street) pinned a person for minutes in an earlier run; pinned people out of sight are now taken off the road (a recycle, not a fix of the cause, which looks like a solid object in the roadway). People can still be on the road for up to 0.4 s before the sense step notices them.

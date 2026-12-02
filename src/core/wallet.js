@@ -1,0 +1,119 @@
+// Points as currency (docs/DESIGN_SB.md 2.8 and D3, owner decision of
+// 2026-12-01 in docs/PLAN_SB.md). The lifetime score (systems/score.js)
+// never drops, so records and medals keep working; the wallet stores what
+// was granted on top of it, what was spent and what is owned:
+//
+//   balance = grant + lifetime score - spent
+//
+// No real money, no ads, nothing bought outside the game, nothing networked.
+// Pure: runs in node tests.
+
+// A new game (and an older save, once) starts with this many points, so
+// everything can be bought. One constant, to lower later.
+export const START_POINTS = 1000000000;
+export const MAX_GRANT = 2000000000;
+export const MAX_OWNED = 200;
+
+// Assumed earning rate of normal play, points per minute. NOT yet measured
+// by the scripted 10 minute drive the design asks for (docs/STATUS.md).
+export const POINTS_PER_MINUTE = 300;
+const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
+
+// Rule: the cheapest item costs 5 minutes of normal play, the dearest car
+// 2 hours. Keys are `weapon-<id>` (core/weapons.js) and `car-<spec id>`
+// (entities/vehicle.js).
+export const PRICES = {
+  'weapon-pistol': minutes(5),
+  'weapon-fizz': minutes(8),
+  'weapon-smg': minutes(12),
+  'weapon-scatter': minutes(15),
+  'weapon-sticky': minutes(20),
+  'weapon-lobber': minutes(30),
+  'car-compact': minutes(20),
+  'car-sedan': minutes(25),
+  'car-midsize': minutes(25),
+  'car-taxi': minutes(30),
+  'car-pickup': minutes(35),
+  'car-van': minutes(35),
+  'car-minivan': minutes(35),
+  'car-crossover': minutes(40),
+  'car-crewcab': minutes(45),
+  'car-suv': minutes(50),
+  'car-convertible': minutes(60),
+  'car-truck': minutes(70),
+  'car-muscle': minutes(90),
+  'car-sports': minutes(120),
+};
+// What a job should pay (3 to 6 minutes of normal play); jobs (D5) read this.
+export const JOB_PAY = { min: minutes(3), max: minutes(6) };
+// Owned from the start and never sold: the player always has something in hand.
+export const FREE = ['weapon-wrench'];
+
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const whole = (v, max) => (isNum(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
+
+export const weaponKey = (id) => 'weapon-' + id;
+export const carKey = (id) => 'car-' + id;
+/** The price of a key, or 0 for a free or unknown one. */
+export const priceOf = (key) => (typeof key === 'string' && own(PRICES, key) ? PRICES[key] : 0);
+export const isFree = (key) => FREE.includes(key);
+
+export function defaultWallet() {
+  return { grant: START_POINTS, spent: 0, owned: [] };
+}
+
+/** Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet. */
+export function sanitizeWallet(raw, total = 0) {
+  const w = defaultWallet();
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return w;
+  if (own(raw, 'grant') && isNum(raw.grant)) w.grant = whole(raw.grant, MAX_GRANT);
+  w.spent = Math.min(whole(raw.spent, MAX_GRANT * 2), w.grant + whole(total, MAX_GRANT));
+  if (Array.isArray(raw.owned)) {
+    const n = Math.min(raw.owned.length, 2000);
+    for (let i = 0; i < n && w.owned.length < MAX_OWNED; i++) {
+      const k = raw.owned[i];
+      if (typeof k === 'string' && own(PRICES, k) && !w.owned.includes(k)) w.owned.push(k);
+    }
+  }
+  return w;
+}
+
+/** Points the player can spend now. `total` is the lifetime score. */
+export function balance(w, total = 0) {
+  return Math.max(0, whole(w.grant, MAX_GRANT) + whole(total, MAX_GRANT) - whole(w.spent, MAX_GRANT * 2));
+}
+
+export function canAfford(w, total, price) {
+  return isNum(price) && price >= 0 && Math.floor(price) <= balance(w, total);
+}
+
+/** Points paid straight into the wallet (a gift, a refund). Returns the points added. */
+export function earn(w, points) {
+  if (!isNum(points) || points <= 0) return 0;
+  const before = w.grant;
+  w.grant = Math.min(MAX_GRANT, w.grant + Math.round(points));
+  return w.grant - before;
+}
+
+/** The only way the balance goes down. Refuses a price above the balance. */
+export function spend(w, total, price) {
+  if (!isNum(price) || price < 0 || !canAfford(w, total, price)) return false;
+  w.spent += Math.floor(price);
+  return true;
+}
+
+export const owns = (w, key) => isFree(key) || w.owned.includes(key);
+
+// Results of buy.
+export const BUY_OK = 'ok', BUY_OWNED = 'owned', BUY_UNKNOWN = 'unknown', BUY_POOR = 'poor', BUY_FULL = 'full';
+
+/** Buys a priced key once: buying it again charges nothing. */
+export function buy(w, total, key) {
+  if (owns(w, key)) return BUY_OWNED;
+  if (!own(PRICES, key)) return BUY_UNKNOWN;
+  if (w.owned.length >= MAX_OWNED) return BUY_FULL;
+  if (!spend(w, total, PRICES[key])) return BUY_POOR;
+  w.owned.push(key);
+  return BUY_OK;
+}

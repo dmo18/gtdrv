@@ -2356,7 +2356,11 @@ export function createCombat(game, { seed = 23023 } = {}) {
     if (input.consume && input.consume('swap') && !v) {
       if (throwing && throwAim) throwCancel = true; // a swap tap while aiming cancels the throw
       else {
+        // Locked weapons (systems/wallet.js) are skipped; with nothing else owned the buy panel opens.
+        const wl = game.wallet, from = w.arms.weapon;
         nextWeapon(w.arms);
+        for (let n = 0; wl && n < 8 && w.arms.weapon !== from && wl.weaponLocked(w.arms.weapon); n++) nextWeapon(w.arms);
+        if (wl && w.arms.weapon === from) wl.openShop();
         const e = EV.weaponSwitch;
         e.actor = w;
         e.weapon = w.arms.weapon;
@@ -2411,7 +2415,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
       dz = Math.sin(h);
     }
     if (!v) fire(w, dx, dy, dz, null, null);
-    else if (v.kind === 'car' || v.kind === 'boat') fire(w, dx, dy, dz, v, w.arms.lastGun);
+    else if ((v.kind === 'car' || v.kind === 'boat') && !(game.wallet && game.wallet.weaponLocked(w.arms.lastGun))) fire(w, dx, dy, dz, v, w.arms.lastGun);
   }
 
   // Car and person contact (2.3 item 5): by the car's own speed, and only
@@ -2529,6 +2533,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
     pickWeapon(id) {
       const w = game.player && game.player.walker;
       if (!w || !w.arms || !WEAPONS[id] || game.player.vehicle) return false;
+      if (game.wallet && game.wallet.weaponLocked(id)) { game.wallet.openShop(id); return false; } // locked: offer to buy it
       if (throwAim) throwCancel = true;
       selectWeapon(w.arms, id);
       const e = EV.weaponSwitch;

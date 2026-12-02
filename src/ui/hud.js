@@ -410,10 +410,14 @@ export function createHud(root) {
       const wide = speed >= 100 || speed <= -10;
       if (wide !== last.speedWide) { last.speedWide = wide; speedEl.classList.toggle('rw-wide', wide); }
     }
-    const score = s.score > 0 ? Math.floor(s.score) : 0;
+    // With the wallet (systems/wallet.js) the pill shows the points that can be spent, else the lifetime score.
+    const wallet = s.points !== undefined;
+    const score = wallet ? (s.points > 0 ? Math.floor(s.points) : 0) : s.score > 0 ? Math.floor(s.score) : 0;
     if (score !== last.score) {
       last.score = score;
       scoreEl.textContent = score.toLocaleString('en-US');
+      scoreEl.classList.toggle('rw-points', wallet);
+      scoreEl.classList.toggle('rw-long', score >= 1e8);
     }
     const pending = s.pending > 0 ? Math.floor(s.pending) : 0;
     const combo = s.combo > 1 ? s.combo : 1;
