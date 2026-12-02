@@ -15,6 +15,15 @@ What works, measured in the running game (headless Chromium, South Beach, noon):
 
 What changed: `src/core/pedsense.js` (pure: crossing probe, gap and signal rule, flee heading, leave-road point), `src/systems/peds.js` (states waiting, crossing, sitting; sidewalk lines remember their street and signal node; people reaching a corner cross only where a line continues on the far side, on the street's own green or with no car within 4 s plus the walk; a person in the road hurries when a car closes; flee turns away from the roadway; fast cars within 9 m scare people; benches from the lots' dressing seat up to 8 people; chat pairs are 30 percent of spawns; `ped.act` set every step). Pedestrians startled by cars still raise police heat 0.5 each. Tests: `test/peds-sense.test.js`.
 
+## 0.15.2 release (2026-12-02)
+
+Still wrong (first):
+- Pedestrian proof (`npm run seen -- c1`) does not pass: chatting pairs in view are 1 (need 2, it swings 0 to 2 between runs), 1.5 percent of person-seconds are on the road outside a crossing (target under 1), seated people have no sit clip (they stand at the bench), crossings are rare. Listed open in `scripts/seen/open.json` with the owner's OK (2026-12-02).
+- First person: hands are flat boxes (the forearm looks like a slab at a quarter turn), the sleeve is always orange, the body shadow stays on foot, wall clipping on a walk and the button at two small phone sizes are not measured.
+- Siren and police proofs are still open (see 0.15.1).
+
+New: a VIEW button for first person (cockpit with hands in a car, eye level on foot; boats and planes use their cockpit views). Pedestrians wait at curbs, cross on green or in a gap, sit near benches, chat in pairs, and flee from danger away from the road.
+
 ## 0.15.1 release (2026-12-01)
 
 Still wrong (first): the siren proof (`npm run seen -- c2 --only=siren`) does not pass: with a fair drive (street event gates shut, script bugs fixed) 69 percent of moving cars clear the way (need 90), the drive runs out of its 300 s cap, and turners and U-turners standing in the siren car's lane at junctions hold it up. Results swing between 40 and 86 percent on small changes, so the earlier 91 percent was partly luck. The owner approved shipping with this open (2026-12-02); it is listed in `scripts/seen/open.json`. Also still wrong: the police proof (`npm run seen -- c3`) does not pass. Curb touches 5 (target 0), overlapping cars 14 (target 0), 8 cars still over 8 s (worst 10 s), heat 1 share 0.56 in one run (target 0.6). The owner approved shipping with this open (after rounds 3, 4 and 5). Level 2 to 4 police, red lights and the new car bodies are in.

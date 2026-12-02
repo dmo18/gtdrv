@@ -1,13 +1,13 @@
 {
   "item": "d1",
   "pass": true,
-  "ms": 306428,
+  "ms": 125140,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "buttonFound": 1,
     "buttonW": 48,
@@ -25,20 +25,20 @@
     "handsTris": 48,
     "handsMoveDeg": 90,
     "wheelDegAtLock": 90,
-    "wheelDegTurning": 63,
-    "carMetersDriven": 54,
+    "wheelDegTurning": 62,
+    "carMetersDriven": 44,
     "footFirst": 1,
     "footBodyHidden": 1,
     "footEyeY": 1.62,
     "footMinY": 1.592,
     "footMaxY": 1.648,
-    "footMetersWalked": 114,
+    "footMetersWalked": 43,
     "footBodyHiddenWalking": 1,
     "prefAfterExit": 1,
     "footChaseBodyShown": 1,
     "footBackToFirst": 1,
-    "calls": 108,
-    "triangles": 192530
+    "calls": 113,
+    "triangles": 196110
   },
   "pictures": [
     "docs/preview/seen-d1-car-cockpit.png",
