@@ -213,6 +213,8 @@ const CSS = `
 .rw-slot-run { --x: calc(8px + var(--pw) + 12px); --y: 8px; width: var(--pw); height: var(--ph); border-radius: 20px; }
 .rw-slot-run .rw-face { gap: 6px; }
 .rw-a-detonate .rw-face { border-color: rgba(255, 120, 90, 0.95); animation: rw-pulse 0.9s ease-in-out infinite; }
+.rw-a-detonate .rw-pip { right: 8%; top: 6%; min-width: 18px; padding: 2px 3px; border-radius: 9px; background: rgba(20, 10, 8, 0.85); font-size: 14px; text-align: center; color: #fff; }
+.rw-a-detonate.rw-close .rw-face { background: rgba(190, 30, 20, 0.85); border-color: #fff; }
 @keyframes rw-pulse { 50% { box-shadow: 0 0 14px rgba(255, 90, 60, 0.9); } }
 
 /* armed craft (docs/ARMS.md): the weapon arc sits inside the bottom right

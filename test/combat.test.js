@@ -77,7 +77,7 @@ test('weapons table: seven invented weapons with the contract numbers', () => {
     wrench: ['Pipe Wrench', 'melee', 34, 1.6, 1.8, 0], pistol: ['Pocket Rattler', 'hitscan', 25, 4, 45, 12],
     smg: ['Buzzbox', 'hitscan', 12, 12, 35, 30], scatter: ['Barnyard Thumper', 'hitscan', 9, 1.2, 18, 6],
     lobber: ['Gull Lobber', 'rocket', 100, 0.6, 150, 1], fizz: ['Fizzpop Can', 'thrown', 0, 1, 25, 1],
-    sticky: ['Barnacle Charge', 'sticky', 0, 1.5, 18, 1],
+    sticky: ['Barnacle Mine', 'sticky', 0, 1.5, 18, 1],
   };
   for (const id of WEAPON_IDS) {
     const w = WEAPONS[id], r = rows[id];

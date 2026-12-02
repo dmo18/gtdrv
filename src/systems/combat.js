@@ -30,6 +30,7 @@ import {
   RULES, WEAPONS, MOUNTS, createArms, nextWeapon, selectWeapon, startReload, stepArms, tryUse, USE_NO, USE_LAST,
   isThrown, createCraftArms, mountFor, stepCraftArms, tryMount,
 } from '../core/weapons.js';
+import { MINE_MAX, MINE_LINK, mineBlast, mineRadius, mineScale, mineSafe, clusterMines } from '../core/mines.js';
 import { createSeeker, resetSeeker, stepSeeker, noseRay } from '../core/seeker.js';
 import { targetPoint, angleTo, lineOfSight, wallAlong, AIR_REACH, airborne, pickAssist } from '../core/aim.js';
 import { createRagdolls, startRagdoll, kickRagdoll, directRagdoll, stepRagdolls, RAGDOLL_MAX } from '../core/ragdoll.js';
@@ -110,7 +111,7 @@ export const CAPS = { actors: 40, projectiles: 24, explosions: 4, burning: 4, de
 // docs/ARMS.md: live projectiles by type, stickies, throwing, mounts.
 export const TYPE_CAPS = { missile: 4, bomb: 6, shell: 4, thrown: 6 };
 export const THROWN_PER_PLAYER = 3;
-export const STICKY_MAX = 4, STICKY_LIFE = 120, STICKY_FAR = 400, STICKY_GAP = 0.08;
+export const STICKY_MAX = MINE_MAX, STICKY_LIFE = 120, STICKY_FAR = 400, STICKY_GAP = 0.08;
 export const STICKY_BEEP_SLOW = 1.1, STICKY_BEEP_FAST = 0.25; // s between beeps, speeding up
 export const MISSILE_PROX = 3.5;
 export const MISSILE_ASSIST = 18 * Math.PI / 180; // unlocked missile: homes on whatever is this close to the nose
@@ -154,12 +155,12 @@ const EV = {
   bodyLand: { target: null, x: 0, z: 0 },
   down: { target: null, source: null, kind: 'bullet' },
   out: { target: null, source: null },
-  explosion: { x: 0, y: 0, z: 0, radius: 0, source: null, depth: 0, size: 'small', puff: false, craft: null, scale: 1 },
+  explosion: { x: 0, y: 0, z: 0, radius: 0, source: null, depth: 0, size: 'small', puff: false, craft: null, scale: 1, count: 0, level: 0, vs: 0 },
   launch: { shooter: null, craft: null, weapon: null, x: 0, y: 0, z: 0 },
   bombFall: { index: 0, x: 0, y: 0, z: 0, vy: 0 },
   lock: { craft: null, target: null, state: 'seek' },
   sticky: { x: 0, y: 0, z: 0, on: false, beep: false, index: 0 },
-  detonate: { count: 0 },
+  detonate: { count: 0, groups: 0 },
   siren: { craft: null, on: false },
   bounce: { x: 0, y: 0, z: 0, v: 0, weapon: null },
   burning: { craft: null, on: false },
@@ -708,11 +709,18 @@ export function createCombat(game, { seed = 23023 } = {}) {
   const stickies = [];
   for (let i = 0; i < STICKY_MAX; i++) {
     stickies.push({
-      active: false, x: 0, y: 0, z: 0, craft: null, ox: 0, oy: 0, oz: 0, owner: null,
-      age: 0, beepT: 0, fuse: -1, seq: 0, index: i,
+      active: false, x: 0, y: 0, z: 0, craft: null, actor: null, ox: 0, oy: 0, oz: 0, owner: null,
+      age: 0, beepT: 0, fuse: -1, seq: 0, grp: -1, index: i,
     });
   }
-  let stickySeq = 0;
+  let stickySeq = 0, mineGrp = 0;
+  // Mine scratch: positions, groups and the plan of what DETONATE would do.
+  const MNX = new Float32Array(STICKY_MAX), MNZ = new Float32Array(STICKY_MAX), MNG = new Int8Array(STICKY_MAX);
+  const MNI = new Int8Array(STICKY_MAX);
+  const MB = {};
+  const minePlanOut = { n: 0, total: 0, x: new Float32Array(STICKY_MAX), z: new Float32Array(STICKY_MAX), count: new Int8Array(STICKY_MAX), r: new Float32Array(STICKY_MAX), safe: new Float32Array(STICKY_MAX) };
+  // The last mine blast in numbers (HUD, tests and the seen script read it).
+  const lastMine = { seq: 0, count: 0, radius: 0, scale: 0, level: 0, x: 0, z: 0, tossed: 0, craftHit: 0, peopleHit: 0, props: 0, playerD: 0 };
   // Throw preview (filled while FIRE is held with a thrown weapon) and
   // the bomb impact preview (while aboard a craft with bombs).
   const preview = { on: false, pts: new Float32Array(PREVIEW_PTS * 3), n: 0, hx: 0, hy: 0, hz: 0, kind: 'none', weapon: null };
@@ -725,7 +733,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
   // Explosion queue and recent start times (for the rate and live caps).
   const queue = [];
   for (let i = 0; i < CAPS.queue; i++) {
-    queue.push({ active: false, x: 0, y: 0, z: 0, r: 0, source: null, depth: 0, craft: null, delay: 0, direct: null, scale: 1 });
+    queue.push({ active: false, x: 0, y: 0, z: 0, r: 0, source: null, depth: 0, craft: null, delay: 0, direct: null, scale: 1, count: 0 });
   }
   const starts = new Float64Array(CAPS.explosions).fill(-1e9);
   let startHead = 0;
@@ -756,9 +764,9 @@ export function createCombat(game, { seed = 23023 } = {}) {
   }
   const canStart = () => countSince(RATE_WINDOW) < RATE_MAX && countSince(LIVE_T) < CAPS.explosions;
 
-  function requestExplosion(x, y, z, r, source, depth, craft = null, delay = 0, scale = 1) {
+  function requestExplosion(x, y, z, r, source, depth, craft = null, delay = 0, scale = 1, count = 0) {
     if (delay <= 0 && curDepth < 0 && canStart()) {
-      detonate(x, y, z, r, source, depth, craft, scale);
+      detonate(x, y, z, r, source, depth, craft, scale, count);
       return true;
     }
     for (let i = 0; i < queue.length; i++) {
@@ -773,6 +781,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
       q.depth = depth;
       q.craft = craft;
       q.scale = scale > 0 ? scale : 1;
+      q.count = count;
       q.delay = delay > 0 ? delay : QUEUE_DELAY;
       return true;
     }
@@ -839,12 +848,36 @@ export function createCombat(game, { seed = 23023 } = {}) {
     e.depth = 0;
     e.size = 'small';
     e.scale = 1;
+    e.count = 0;
+    e.level = 0;
+    e.vs = 0;
     e.puff = true;
     e.craft = null;
     emit(game, 'explosion');
   }
 
-  function detonate(x, y, z, r, source, depth, craft, scale = 1) {
+  // Breakable street props (posts, bins, benches, hydrants) inside a mine
+  // blast shear off, nearest contact first, at most `max` of them.
+  function clearProps(x, z, reach, max) {
+    const col = game.collision;
+    if (!col || !col.resolveCircle || !col.breakShape) return 0;
+    let n = 0;
+    while (n < max) {
+      const b = col.resolveCircle(x, z, reach, 0).brk;
+      if (!b) break;
+      const bx = b.kind === 0 ? (b.x0 + b.x1) / 2 : b.x, bz = b.kind === 0 ? (b.z0 + b.z1) / 2 : b.z;
+      const dx = bx - x, dz = bz - z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+      if (!col.breakShape(b, (dx / d) * 12, (dz / d) * 12, null)) break;
+      n++;
+    }
+    return n;
+  }
+
+  // `count` is the number of mines merged into this blast (0: not a mine).
+  function detonate(x, y, z, r, source, depth, craft, scale = 1, count = 0) {
+    const mb = count > 0 ? mineBlast(count, MB) : null;
+    const boost = mb ? mb.toss : 1;
+    let tossed = 0, craftHit = 0, peopleHit = 0;
     starts[startHead] = time;
     startHead = (startHead + 1) % starts.length;
     const e = EV.explosion;
@@ -856,12 +889,18 @@ export function createCombat(game, { seed = 23023 } = {}) {
     e.depth = depth;
     e.size = explosionSize(r);
     e.scale = scale;
+    e.count = count;
+    e.level = mb ? mb.level : 0;
+    e.vs = mb && count > 1 ? mb.vs : 0;
     e.puff = false;
     e.craft = craft || null;
     emit(game, 'explosion');
     e.craft = null;
+    e.count = 0;
+    e.level = 0;
+    e.vs = 0;
     if (craft) craft.wreckT = 0;
-    if (y < 3 && isLand(game, x, z)) addDecal(x, z, craft ? (SCORCH_CRAFT_D / 2.5) * scale : r * 0.45); // drawn 2.5 r across
+    if (y < 3 && isLand(game, x, z)) addDecal(x, z, craft ? (SCORCH_CRAFT_D / 2.5) * scale : Math.min(9, r * 0.45)); // drawn 2.5 r across
     const prev = curDepth;
     curDepth = depth;
     if (craft) {
@@ -895,6 +934,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
       setPush((fx / fl) * push, (fz / fl) * push);
       setFall(fx, fz, FALL_BLAST_V0 + FALL_BLAST_V1 * k, FALL_BLAST_UP0 + FALL_BLAST_UP1 * k);
       damage(game, a, BLAST_DMG * k * scale, source, 'blast');
+      peopleHit++;
       if (a.hp <= 0 && a.team !== 'player') launchActor(a, k);
     }
     const pv = game.player && game.player.vehicle;
@@ -920,10 +960,26 @@ export function createCombat(game, { seed = 23023 } = {}) {
       }
       if (hd > 1e-3 && !c.wrecked) setPush((ex / hd) * craftPush(scale) * k, (ez / hd) * craftPush(scale) * k);
       damage(game, c, amount, source, 'blast');
-      if (c !== pv) tossCraft(c, hd > 1e-3 ? ex / hd : 0, hd > 1e-3 ? ez / hd : 0, k, false);
+      craftHit++;
+      if (c !== pv && tossCraft(c, hd > 1e-3 ? ex / hd : 0, hd > 1e-3 ? ez / hd : 0, k, false, boost)) tossed++;
     }
     // The blown-up craft pops up out of its own fireball.
     if (craft && craft !== (game.player && game.player.vehicle)) tossCraft(craft, 0, 0, 1, true);
+    if (mb) {
+      const lm = lastMine, p = game.player;
+      lm.seq++;
+      lm.count = count;
+      lm.radius = r;
+      lm.scale = scale;
+      lm.level = mb.level;
+      lm.x = x;
+      lm.z = z;
+      lm.tossed = tossed;
+      lm.craftHit = craftHit;
+      lm.peopleHit = peopleHit;
+      lm.props = clearProps(x, z, mb.propReach, mb.props);
+      lm.playerD = p ? Math.sqrt((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z)) : 0;
+    }
     curDepth = prev;
   }
 
@@ -941,15 +997,16 @@ export function createCombat(game, { seed = 23023 } = {}) {
 
   // Launch a car (or lighter craft) from a blast at (nx, nz) unit direction,
   // k = 1 - d/r. Live cars hop and rock; wrecks may flip right over.
-  function tossCraft(c, nx, nz, k, own) {
-    if (!c || c.removed || c.kind === 'plane' || c.kind === 'heli' || c.kind === 'boat') return;
-    if (c.tossing && !own) return;
+  // `boost` lifts harder (merged mine blasts). Returns true when it flew.
+  function tossCraft(c, nx, nz, k, own, boost = 1) {
+    if (!c || c.removed || c.kind === 'plane' || c.kind === 'heli' || c.kind === 'boat') return false;
+    if (c.tossing && !own) return false;
     const m = (c.spec && c.spec.mass) || 1500;
     const heavy = c.kind === 'tank' || m > 6000;
     const f = heavy ? 0.12 : Math.max(0.45, Math.min(1.3, 1500 / m));
     const kk = own ? 0.9 : k;
-    c.tvy = (2.5 + 5.5 * kk) * f;
-    if (c.tvy < 1.2) return;
+    c.tvy = (2.5 + 5.5 * kk) * f * (boost > 1 ? 1 + (boost - 1) * kk : 1);
+    if (c.tvy < 1.2) return false;
     c.tT = Math.max(0.3, (2 * c.tvy) / TOSS_G);
     c.tt = 0;
     c.tossing = true;
@@ -963,6 +1020,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
     c.tPitchAmp = (tossRng.next() < 0.5 ? -1 : 1) * (0.1 + 0.3 * kk) * (heavy ? 0.1 : 1);
     c.tRoll = 0;
     c.tPitch = 0;
+    return true;
   }
 
   function stepToss(dt) {
@@ -1018,11 +1076,12 @@ export function createCombat(game, { seed = 23023 } = {}) {
         q.z = c.z;
       }
       // Free the slot first: detonate() can queue chain blasts into it.
-      const qx = q.x, qy = q.y, qz = q.z, qr = q.r, qs = q.source, qd = q.depth, qk = q.scale;
+      const qx = q.x, qy = q.y, qz = q.z, qr = q.r, qs = q.source, qd = q.depth, qk = q.scale, qn = q.count;
       q.scale = 1;
+      q.count = 0;
       q.craft = null;
       q.source = null;
-      detonate(qx, qy, qz, qr, qs, qd, c, qk);
+      detonate(qx, qy, qz, qr, qs, qd, c, qk, qn);
     }
   }
 
@@ -1557,16 +1616,30 @@ export function createCombat(game, { seed = 23023 } = {}) {
     st.active = false;
     emitSticky(st, false, false);
     st.craft = null;
+    st.actor = null;
     st.owner = null;
+    st.grp = -1;
   }
+  // One mine, or every mine of its group as one merged blast at their
+  // middle (core/mines.js: radius and damage grow with the count).
   function blowSticky(st) {
-    const w = WEAPONS.sticky;
-    const owner = st.owner;
-    st.active = false;
-    emitSticky(st, false, false);
-    st.craft = null;
-    st.owner = null;
-    requestExplosion(st.x, st.y + 0.2, st.z, w.blast, owner, 0, null, 0, w.blastScale);
+    const owner = st.owner, grp = st.grp;
+    let n = 0, cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < stickies.length; i++) {
+      const m = stickies[i];
+      if (m !== st && !(grp >= 0 && m.active && m.grp === grp)) continue;
+      cx += m.x;
+      cy += m.y;
+      cz += m.z;
+      n++;
+      m.active = false;
+      emitSticky(m, false, false);
+      m.craft = null;
+      m.actor = null;
+      m.owner = null;
+      m.grp = -1;
+    }
+    requestExplosion(cx / n, cy / n + 0.2, cz / n, mineRadius(n), owner, 0, null, 0, mineScale(n), n);
   }
   function blowOldest(owner) {
     let best = null;
@@ -1577,7 +1650,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
     if (best) blowSticky(best);
   }
   // Stick a flying charge where it touched (ground, wall or craft).
-  function stick(pr, kind, craft) {
+  function stick(pr, kind, craft, actor = null) {
     let st = null;
     for (let i = 0; i < stickies.length; i++) {
       if (!stickies[i].active) {
@@ -1604,8 +1677,16 @@ export function createCombat(game, { seed = 23023 } = {}) {
     st.beepT = 0.3;
     st.fuse = -1;
     st.seq = ++stickySeq;
+    st.grp = -1;
     st.craft = null;
-    if (craft) {
+    st.actor = null;
+    if (actor) {
+      // On a person: it rides along at the height it hit.
+      st.actor = actor;
+      st.ox = x - actor.x;
+      st.oz = z - actor.z;
+      st.oy = y - (actor.y || 0);
+    } else if (craft) {
       const h = craft.heading || 0, ch = Math.cos(h), sh = Math.sin(h);
       const ex = x - craft.x, ez = z - craft.z;
       st.craft = craft;
@@ -1615,22 +1696,85 @@ export function createCombat(game, { seed = 23023 } = {}) {
     }
     emitSticky(st, true, false);
   }
-  // Blow every charge the owner placed, STICKY_GAP s apart, through the
-  // normal explosion queue. Returns the count.
-  function detonateStickies(owner) {
-    let count = 0;
-    for (;;) {
-      let best = null;
-      for (let i = 0; i < stickies.length; i++) {
-        const st = stickies[i];
-        if (st.active && st.fuse < 0 && (!owner || st.owner === owner) && (!best || st.seq < best.seq)) best = st;
+  // Groups of the owner's placed mines (single-link, MINE_LINK m): fills
+  // MNI (sticky index by age), MNX, MNZ, MNG (group lead) and returns the count.
+  function groupMines(owner) {
+    let n = 0;
+    for (let i = 0; i < stickies.length; i++) {
+      const st = stickies[i];
+      if (!st.active || st.fuse >= 0 || (owner && st.owner !== owner)) continue;
+      // Insertion by seq: oldest first.
+      let k = n;
+      while (k > 0 && stickies[MNI[k - 1]].seq > st.seq) {
+        MNI[k] = MNI[k - 1];
+        k--;
       }
-      if (!best) break;
-      best.fuse = count * STICKY_GAP;
-      count++;
+      MNI[k] = i;
+      n++;
+    }
+    for (let k = 0; k < n; k++) {
+      MNX[k] = stickies[MNI[k]].x;
+      MNZ[k] = stickies[MNI[k]].z;
+    }
+    clusterMines(MNX, MNZ, n, MINE_LINK, MNG);
+    return n;
+  }
+  // What DETONATE would do now: one entry per group (middle, mine count,
+  // blast radius, safe distance). Shared object, refilled on each call.
+  function minePlan(owner) {
+    const out = minePlanOut;
+    const n = groupMines(owner);
+    out.n = 0;
+    out.total = n;
+    for (let k = 0; k < n; k++) {
+      if (MNG[k] !== k) continue;
+      let c = 0, x = 0, z = 0;
+      for (let j = k; j < n; j++) {
+        if (MNG[j] !== k) continue;
+        x += MNX[j];
+        z += MNZ[j];
+        c++;
+      }
+      const g = out.n++;
+      out.x[g] = x / c;
+      out.z[g] = z / c;
+      out.count[g] = c;
+      out.r[g] = mineRadius(c);
+      out.safe[g] = mineSafe(c);
+    }
+    return out;
+  }
+  // Meters the owner stands inside the blast of their own mines (0 = clear).
+  function mineDanger(owner) {
+    if (!owner) return 0;
+    const pl = minePlan(owner);
+    let worst = 0;
+    for (let g = 0; g < pl.n; g++) {
+      const d = Math.sqrt((owner.x - pl.x[g]) * (owner.x - pl.x[g]) + (owner.z - pl.z[g]) * (owner.z - pl.z[g]));
+      if (pl.r[g] - d > worst) worst = pl.r[g] - d;
+    }
+    return worst;
+  }
+  // Blow every mine the owner placed. Mines within MINE_LINK m of each
+  // other go off as ONE merged blast; separate groups follow STICKY_GAP s
+  // apart, through the normal explosion queue. Returns the mine count.
+  function detonateStickies(owner) {
+    const count = groupMines(owner);
+    let groups = 0;
+    for (let k = 0; k < count; k++) {
+      if (MNG[k] !== k) continue;
+      const id = ++mineGrp;
+      for (let j = k; j < count; j++) {
+        if (MNG[j] !== k) continue;
+        const st = stickies[MNI[j]];
+        st.fuse = groups * STICKY_GAP;
+        st.grp = id;
+      }
+      groups++;
     }
     if (count > 0) {
       EV.detonate.count = count;
+      EV.detonate.groups = groups;
       emit(game, 'detonate');
     }
     return count;
@@ -1651,6 +1795,15 @@ export function createCombat(game, { seed = 23023 } = {}) {
         st.z = c.z + st.ox * sh + st.oz * ch;
         st.y = craftBase(game, c) + st.oy;
       }
+      const a = st.actor;
+      if (a) {
+        if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) st.actor = null;
+        else {
+          st.x = a.x + st.ox;
+          st.z = a.z + st.oz;
+          st.y = Math.max(0.04, (a.y || 0) + (a.life === 'ok' || a.life === 'getup' || a.life === undefined ? st.oy : 0.25));
+        }
+      }
       if (st.fuse >= 0) {
         st.fuse -= dt;
         if (st.fuse <= 0) blowSticky(st);
@@ -1667,6 +1820,11 @@ export function createCombat(game, { seed = 23023 } = {}) {
       st.beepT -= dt;
       if (st.beepT <= 0) {
         st.beepT = Math.max(STICKY_BEEP_FAST, STICKY_BEEP_SLOW - st.age * 0.04);
+        // A person who left the world drops the mine where they were.
+        if (st.actor && game.actors && game.actors.indexOf(st.actor) < 0) {
+          st.actor = null;
+          st.y = 0.04;
+        }
         emitSticky(st, true, true);
       }
     }
@@ -1807,8 +1965,8 @@ export function createCombat(game, { seed = 23023 } = {}) {
         pr.z = TR.z;
         continue;
       }
-      if (type === 'sticky' && TR.kind !== 'actor') {
-        stick(pr, TR.kind, TR.kind === 'craft' ? TR.craft : null);
+      if (type === 'sticky') {
+        stick(pr, TR.kind, TR.kind === 'craft' ? TR.craft : null, TR.kind === 'actor' ? TR.actor : null);
         continue;
       }
       const e = w.bounce || 0.35;
@@ -2526,6 +2684,9 @@ export function createCombat(game, { seed = 23023 } = {}) {
     predictDrop,
     detonateStickies,
     countStickies,
+    minePlan,
+    mineDanger,
+    lastMine,
     armsOf: ensureArms,
     get throwAiming() { return throwAim; },
     // The touch weapon wheel: pick a weapon by id on foot. Same event as a

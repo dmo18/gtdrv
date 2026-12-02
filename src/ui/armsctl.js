@@ -11,7 +11,9 @@
 //   tank: CANNON (big, slot 0), COAX (hold, slot 1), LOCK; EXIT and VIEW
 //     come from touch.js. Task 32 adds the turret logic in combat's
 //     CRAFT_HOOKS.tank; nothing here needs to change.
-//   every mode: DETONATE (pulsing) while the player owns placed charges.
+//   every mode: DETONATE (pulsing) while the player owns placed mines, with
+//     the live mine count on it; it turns red and reads CLOSE while the
+//     player stands inside the blast those mines would make.
 //
 // Readouts (update(), once per frame, DOM writes only on change): the
 // magazine pip on each button, the reload ring, the seeker ring.
@@ -73,10 +75,20 @@ export function registerArmsControls(game, touch) {
   }
   const walker = () => game.player && game.player.walker;
   handles.detonate = touch.registerAction({
-    id: 'detonate', label: 'Detonate charges', icon: 'detonate', text: 'BOOM', group: 'primary',
+    id: 'detonate', label: 'Detonate mines', icon: 'detonate', text: 'BOOM', group: 'primary',
     input: 'detonate', slot: 'det',
     visible: () => !!(game.combat && game.combat.countStickies && game.combat.countStickies(walker()) > 0),
   });
+  const det = { el: handles.detonate.el, pip: null, cap: null, n: -1, close: null };
+  if (det.el && det.el.querySelector && typeof document !== 'undefined') {
+    const face = det.el.querySelector('.rw-face');
+    det.cap = det.el.querySelector('.rw-face span');
+    if (face) {
+      det.pip = document.createElement('b');
+      det.pip.className = 'rw-pip';
+      face.appendChild(det.pip);
+    }
+  }
   handles.siren = touch.registerAction({
     id: 'siren', label: 'Siren and lights', icon: 'siren', text: 'SIREN', group: 'secondary',
     modes: ['heli', 'plane', 'tank'], input: 'horn',
@@ -88,6 +100,20 @@ export function registerArmsControls(game, touch) {
 
   // Captions and rings, called once per frame.
   function update() {
+    // DETONATE: the live mine count, and red while the player is too close.
+    const cb = game.combat, wk = walker();
+    const mines = cb && cb.countStickies && wk ? cb.countStickies(wk) : 0;
+    if (mines !== det.n) {
+      det.n = mines;
+      if (det.pip) det.pip.textContent = mines > 0 ? String(mines) : '';
+      if (det.el && det.el.setAttribute) det.el.setAttribute('aria-label', mines > 0 ? `Detonate ${mines} mine${mines > 1 ? 's' : ''}` : 'Detonate mines');
+    }
+    const close = mines > 0 && !!cb.mineDanger && cb.mineDanger(wk) > 0;
+    if (close !== det.close) {
+      det.close = close;
+      if (det.el && det.el.classList) det.el.classList.toggle('rw-close', close);
+      if (det.cap) det.cap.textContent = close ? 'CLOSE' : 'BOOM';
+    }
     const v = craft();
     const a = armsOf(v);
     const sk = game.combat && game.combat.seeker;

@@ -18,6 +18,7 @@ import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, fxSe
 import { PARTS_MAX, PART, createParts, addPart, launchCarParts, stepParts, partScale, liveParts } from './carparts.js';
 import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
+import { mineBlast, mineFx } from '../core/mines.js';
 
 // Props sheared by cars (docs/PLAN_V3.md 2.2 item 2): a falling piece from
 // the wreck part pool, at most PROP_PIECES_MAX alive; a hydrant sprays.
@@ -706,11 +707,138 @@ export function createCombatFx(game, opts = null) {
   for (let i = 0; i < MAX_BLASTS; i++) blasts.push({ on: false, x: 0, y: 0, z: 0, vs: 1, t: 0, rolled: false, air: false });
   let blastHead = 0;
   // Layer counts of the last blast (tests and the shot scripts read them).
-  const last = { flash: 0, light: 0, fire: 0, roll: 0, ring: 0, dust: 0, sparks: 0, vs: 0 };
+  const last = { flash: 0, light: 0, fire: 0, roll: 0, ring: 0, dust: 0, sparks: 0, vs: 0, mines: 0, mAlpha: 0, mAdd: 0, mChunks: 0 };
+  // Merged mine blasts (core/mines.js): the rising fireball, the stem and
+  // the cap of the smoke column are fed over a few seconds from here. All
+  // of it goes through the two particle pools and the part pool: no new
+  // meshes, materials or draw calls.
+  const MAX_MEGA = 2;
+  const megas = [];
+  for (let i = 0; i < MAX_MEGA; i++) megas.push({ on: false, x: 0, y: 0, z: 0, vs: 1, level: 0, R: 0, t: 0, capY: 0, stem: 0, cap: 0, stemN: 0, capN: 0, stemT: 1, shook: 0 });
+  let megaHead = 0;
+  const MFX = {}, MPLAN = {};
+  function megaBlast(e, x, gy, z, vs, R, qq, calm, air) {
+    const fx = mineFx(e.level, qq, MFX);
+    const pl = mineBlast(e.count, MPLAN);
+    const L = e.level;
+    let nAdd = 0, nAlpha = 0;
+    // White-out flash and the hot dome.
+    nAdd += add(x, gy + 2 * vs, z, 0, 0, 0, 0.12 + 0.1 * L, R * 1.6, R * 2.6, 3 * calm, 1, 0.98, 0.92, GLOW) >= 0;
+    nAdd += add(x, gy + 1.5 * vs, z, 0, 2 * vs, 0, 0.5 + 0.5 * L, R * 0.7, R * 1.3, 1.5 * calm, 1, 0.72, 0.34, GLOW) >= 0;
+    // The same flash in the alpha pool: additive light alone washes out against a bright day sky.
+    nAlpha += alpha(x, gy + 2 * vs, z, 0, 0, 0, 0.22 + 0.2 * L, R * 0.9, R * 2, 0.95 * calm, 1, 0.99, 0.93, GLOW, 0, 0, 0) >= 0;
+    // Shockwave rings: a bright fast one out to the real blast radius, a
+    // slower pale one past it, and at high levels a ring up at the cap.
+    if (!air) {
+      nAdd += add(x, 0.35, z, 0, 0, 0, 0.35 + 0.25 * L, 2, R * 2, 1.3, 1, 0.93, 0.78, RING + 4) >= 0;
+      nAdd += add(x, 0.3, z, 0, 0, 0, 0.9 + 0.9 * L, R * 0.5, R * 3.2, 0.7, 0.9, 0.86, 0.8, RING + 4) >= 0;
+    }
+    if (fx.rings > 2) nAdd += add(x, gy + pl.capY * 0.55, z, 0, pl.capY * 0.1, 0, 1.6, R * 0.3, R * 1.9, 0.5, 0.95, 0.93, 0.9, RING + 4) >= 0;
+    // Fire billows in the alpha pool (additive fire washes out in daylight):
+    // orange, cooling to black as they roll up.
+    for (let i = 0; i < fx.core; i++) {
+      const a = (i / fx.core) * 6.28 + rnd(), rr = rnd() * 2.2 * vs;
+      const j = alpha(x + Math.cos(a) * rr, gy + (0.8 + rnd() * 2.5) * vs, z + Math.sin(a) * rr, Math.cos(a) * 2.5 * vs, pl.capY * (0.25 + rnd() * 0.3), Math.sin(a) * 2.5 * vs,
+        1.6 + rnd() * 0.6 + 1.4 * L, 3.5 * vs, (7 + rnd() * 2) * vs, 1, 1, 0.55, 0.12, PUFF, -0.3, 0.9, 0.03);
+      tintP(S, j, 0.1, 0.08, 0.07);
+      if (j >= 0) S.rotV[j] = rs() * 0.4;
+      nAlpha += j >= 0;
+    }
+    // Rising fireball: hot puffs that climb the stem and cool to dark red.
+    for (let i = 0; i < fx.fire; i++) {
+      const a = rnd() * 6.28, rr = rnd() * 1.6 * vs;
+      const j = add(x + Math.cos(a) * rr, gy + (0.5 + rnd() * 2) * vs, z + Math.sin(a) * rr, Math.cos(a) * 1.5 * vs, pl.capY * (0.45 + rnd() * 0.4), Math.sin(a) * 1.5 * vs,
+        1.1 + rnd() * 0.5 + 1.2 * L, 3 * vs, (6 + rnd() * 3) * vs, 1.25, 1, 0.9, 0.62, PUFF, -0.4, 0.8);
+      tintP(G, j, 0.5, 0.08, 0.02);
+      nAdd += j >= 0;
+    }
+    // Burning bits thrown far and high.
+    for (let i = 0; i < fx.embers; i++) {
+      const a = rnd() * 6.28, sp = (8 + rnd() * 16) * (1 + L);
+      const j = add(x, gy + 0.8, z, Math.cos(a) * sp, (8 + rnd() * 16) * (1 + 0.8 * L), Math.sin(a) * sp, 1.2 + rnd() * 1.6, 0.4, 0.1, 2.4, 1, 0.6 + rnd() * 0.25, 0.2, STREAK + 8, 9.8, 0.15);
+      if (j >= 0) G.floor[j] = 0.05;
+      nAdd += j >= 0;
+    }
+    // Dust wall racing out along the ground.
+    if (!air) {
+      const tone = dustTone(game.city && game.city.lotTypeAt ? game.city.lotTypeAt(x, z) : '');
+      for (let i = 0; i < fx.skirt; i++) {
+        const a = (i / fx.skirt) * 6.28 + rnd() * 0.3;
+        const sp = R * (0.9 + rnd() * 0.5);
+        const k = 0.8 + rnd() * 0.3;
+        nAlpha += alpha(x + Math.cos(a) * 2 * vs, 0.8, z + Math.sin(a) * 2 * vs, Math.cos(a) * sp, 0.6 + rnd() * 1.5, Math.sin(a) * sp, 1.6 + rnd() * 0.8 + L, 2.5 * vs, 6.5 * vs, 0.5, tone[0] * k, tone[1] * k, tone[2] * k, PUFF, -0.15, 1.2, 0.06) >= 0;
+      }
+    }
+    // Dark chunks from the part pool.
+    for (let i = 0; i < fx.chunks; i++) {
+      const a = rnd() * 6.28, sp = (6 + rnd() * 12) * (1 + L), sz = 0.25 + rnd() * 0.35;
+      chunk(x + Math.cos(a) * vs, gy + 0.5, z + Math.sin(a) * vs, Math.cos(a) * sp, (7 + rnd() * 10) * (1 + 0.7 * L), Math.sin(a) * sp, sz, sz * 0.7, sz, rnd() < 0.5 ? 0x2a2826 : 0x4a4640);
+    }
+    const m = megas[megaHead];
+    megaHead = (megaHead + 1) % MAX_MEGA;
+    m.on = true;
+    m.x = x;
+    m.y = gy;
+    m.z = z;
+    m.vs = vs;
+    m.level = L;
+    m.R = R;
+    m.t = 0;
+    m.capY = pl.capY;
+    m.stemN = fx.stem;
+    m.capN = fx.cap;
+    m.stem = 0;
+    m.cap = 0;
+    m.stemT = 1.2 + pl.columnT * 0.45;
+    m.shook = 0;
+    last.mines = e.count;
+    last.mAlpha = nAlpha + fx.stem + fx.cap;
+    last.mAdd = nAdd;
+    last.mChunks = fx.chunks;
+  }
+  // Feed the stem (from the flash on) and the cap (once the fire has risen).
+  function stepMegas(dt) {
+    for (let i = 0; i < MAX_MEGA; i++) {
+      const m = megas[i];
+      if (!m.on) continue;
+      m.t += dt;
+      const vs = m.vs, L = m.level;
+      // Aftershock rumble: two more shake kicks.
+      if (m.shook < 2 && m.t > 0.18 + 0.22 * m.shook) {
+        m.shook++;
+        if (game.chase && game.chase.kick && !reduceMotion()) {
+          const sh = shakeFor(vs * 0.7, Math.sqrt(dist2(m.x, m.z)));
+          if (sh > 1.5) game.chase.kick(sh);
+        }
+      }
+      const wantStem = Math.min(m.stemN, Math.floor(Math.sqrt(m.t / m.stemT) * m.stemN)); // most of it early
+      while (m.stem < wantStem) {
+        m.stem++;
+        const g = 0.1 + rnd() * 0.1, hot = m.t < 0.8 ? 1 : 0;
+        const w = (0.8 + 0.8 * L) * vs;
+        const j = alpha(m.x + rs() * w, m.y + 0.5 + rnd() * 2, m.z + rs() * w, rs() * 0.6, m.capY * (0.4 + rnd() * 0.25), rs() * 0.6, 4 + rnd() * 2 + 3 * L, 2.2 * vs, (3.6 + rnd()) * vs, 0.95, hot ? 0.9 : g * 1.6, hot ? 0.4 : g * 1.3, hot ? 0.12 : g, PUFF, -0.25, 0.75, 0.05);
+        tintP(S, j, g, g * 0.96, g * 0.92);
+        if (j >= 0) S.rotV[j] = rs() * 0.3;
+      }
+      const capT0 = 0.55, capT1 = 1.5 + 0.8 * L;
+      const wantCap = m.t < capT0 ? 0 : Math.min(m.capN, Math.floor(((m.t - capT0) / (capT1 - capT0)) * m.capN));
+      while (m.cap < wantCap) {
+        m.cap++;
+        const a = (m.cap / m.capN) * 6.28 * 2.6 + rnd() * 0.5;
+        const sp = (2.5 + rnd() * 3.5) * vs;
+        const g = 0.12 + rnd() * 0.12, hot = m.cap < m.capN * 0.25 ? 1 : 0;
+        const j = alpha(m.x + Math.cos(a) * vs, m.y + m.capY * (0.5 + rnd() * 0.25), m.z + Math.sin(a) * vs, Math.cos(a) * sp, m.capY * (0.12 + rnd() * 0.1), Math.sin(a) * sp,
+          hot ? 2.2 + rnd() : 4 + rnd() * 2 + 4 * L, 3.5 * vs, (7 + rnd() * 3) * vs, 0.95, hot ? 0.85 : g * 1.8, hot ? 0.36 : g * 1.4, hot ? 0.1 : g, PUFF, -0.12, 0.55, 0.08);
+        tintP(S, j, hot ? 0.03 : g, hot ? 0.03 : g * 0.97, hot ? 0.03 : g * 0.95);
+        if (j >= 0) S.rotV[j] = rs() * 0.2;
+      }
+      if (m.t > m.stemT && m.t > capT1) m.on = false;
+    }
+  }
   function onExplosion(e) {
     const x = e.x, y = Math.max(0, e.y), z = e.z;
     const R = Math.max(3, e.radius || 6);
-    const vs = blastScale(R, e.scale, !!e.craft);
+    const vs = e.vs > 0 ? e.vs : blastScale(R, e.scale, !!e.craft);
     const d2 = dist2(x, z);
     const dd = Math.sqrt(d2);
     if (!e.puff && game.chase && game.chase.kick && !reduceMotion()) {
@@ -723,7 +851,7 @@ export function createCombatFx(game, opts = null) {
       return;
     }
     if (!e.puff) scatterProps(x, z, R);
-    if (d2 > 240 * 240) return;
+    if (d2 > (e.vs > 0 ? 420 * 420 : 240 * 240)) return;
     const qq = q();
     const air = y > 3;
     const gy = air ? y : (y < 0.5 ? 0.4 : y);
@@ -824,14 +952,15 @@ export function createCombatFx(game, opts = null) {
     c.y = gy;
     c.z = z;
     c.t = 0;
-    c.dur = 2.4 + R * 0.08;
-    c.k = vs * 1.25;
+    c.dur = e.vs > 0 ? 2.4 + 6.5 * e.level : 2.4 + R * 0.08;
+    c.k = Math.min(3, vs * 1.25);
     c.acc = 0;
+    if (e.vs > 0 && e.count > 1) megaBlast(e, x, gy, z, vs, R, qq, calm, air);
     // Big and huge blasts (bombs, missiles, shells, tanks, jets): a second
     // shockwave and thrown black billows.
     if (e.size === 'big' || e.size === 'huge') {
       const hk = e.size === 'huge' ? 1.35 : 1;
-      if (!air) alpha(x, 0.3, z, 0, 0, 0, 1.2 * hk, 3 * vs, 30 * vs * hk, 0.45, 0.62, 0.58, 0.52, RING + 4, 0, 0, 0.03);
+      if (!air && !(e.vs > 0)) alpha(x, 0.3, z, 0, 0, 0, 1.2 * hk, 3 * vs, 30 * vs * hk, 0.45, 0.62, 0.58, 0.52, RING + 4, 0, 0, 0.03);
       const nh = Math.max(4, Math.round(10 * qq * hk));
       for (let i = 0; i < nh; i++) {
         const a = rnd() * 6.28, sp = (6 + rnd() * 10) * vs;
@@ -1071,7 +1200,17 @@ export function createCombatFx(game, opts = null) {
     if (st && (tick & 3) === 0) {
       for (let i = 0; i < st.length; i++) {
         const c = st[i];
-        if (c.active && near(c.x, c.z)) add(c.x, c.y + 0.12, c.z, 0, 0, 0, 0.1, 0.22, 0.22, 1.1, 1, 0.2, 0.12, GLOW);
+        if (c.active && near(c.x, c.z)) add(c.x, c.y + 0.12, c.z, 0, 0, 0, 0.1, 0.3, 0.3, 1.3, 1, 0.2, 0.12, GLOW);
+      }
+      // Too close: the blast radius of each group the player stands near is
+      // drawn on the ground in red (the DETONATE button says so as well).
+      const w = game.player && game.player.walker;
+      const pl = w && cb.minePlan ? cb.minePlan(w) : null;
+      const px = game.player ? game.player.x : 0, pz = game.player ? game.player.z : 0;
+      for (let g = 0; pl && g < pl.n; g++) {
+        const dx = px - pl.x[g], dz = pz - pl.z[g];
+        if (dx * dx + dz * dz > pl.safe[g] * pl.safe[g]) continue;
+        add(pl.x[g], 0.12, pl.z[g], 0, 0, 0, 0.1, pl.r[g] * 2, pl.r[g] * 2, 1.2, 1, 0.16, 0.1, RING + 4);
       }
     }
   }
@@ -1207,6 +1346,7 @@ export function createCombatFx(game, opts = null) {
       stepBurn(dt, qq);
       stepHulls(dt, qq);
       stepBlasts(dt, qq);
+      stepMegas(dt);
       stepColumns(dt, qq);
       stepProjectiles(qq);
       stepArms();

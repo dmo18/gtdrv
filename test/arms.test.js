@@ -74,7 +74,7 @@ const throwDir = (pitch, yaw = 0) => [Math.cos(yaw) * Math.cos(pitch), Math.sin(
 test('weapons: sticky row, blastScale, mounts table with invented names', () => {
   const s = WEAPONS.sticky;
   assert.deepEqual([s.name, s.type, s.blast, s.blastScale, s.rate, s.rangeMin, s.range, s.mag, s.reload],
-    ['Barnacle Charge', 'sticky', 6, 1.4, 1.5, 6, 18, 1, 0.6]);
+    ['Barnacle Mine', 'sticky', 6, 1.4, 1.5, 6, 18, 1, 0.6]);
   assert.deepEqual([WEAPONS.fizz.blastScale, WEAPONS.fizz.rangeMin, WEAPONS.fizz.fuse, WEAPONS.fizz.bounce], [1, 6, 2.2, 0.35]);
   const rows = {
     cannon: ['Thudder', 'shell', 220, 0.4, 300, 1, 2.5], coax: ['Rattlecoax', 'hitscan', 14, 10, 60, 50, 2],
@@ -207,7 +207,7 @@ test('cans: 3 in flight per player, the 4th clicks', () => {
   assert.equal(thrown, 3);
 });
 
-test('sticky: sticks to ground, walls and craft (rides along), bounces off people', () => {
+test('sticky: sticks to ground, walls and craft (rides along) and people', () => {
   const g = makeGame();
   const w = g.player.walker;
   w.arms = createArms('sticky');
@@ -237,7 +237,7 @@ test('sticky: sticks to ground, walls and craft (rides along), bounces off peopl
   c.removed = true;
   steps(g2, 1);
   assert.equal(s2.active, false);
-  // A person in the way: it bounces off and lands beyond.
+  // A person in the way: it sticks and goes where they go.
   const g3 = makeGame();
   const w3 = g3.player.walker;
   w3.arms = createArms('sticky');
@@ -246,10 +246,18 @@ test('sticky: sticks to ground, walls and craft (rides along), bounces off peopl
   g3.combat.fire(w3, 1, -0.2, 0);
   steps(g3, 200);
   const s3 = g3.combat.stickies.find((s) => s.active);
-  assert.ok(!s3 || s3.craft !== a, 'never sticks to a person');
+  assert.ok(s3 && s3.actor === a && s3.y > 0.3, 'stuck on the person');
+  a.x += 20;
+  a.z -= 7;
+  steps(g3, 1);
+  assert.ok(Math.hypot(s3.x - a.x, s3.z - a.z) < 0.6, 'rides along');
+  // The person leaves the world: the mine drops to the ground there.
+  g3.actors.splice(g3.actors.indexOf(a), 1);
+  steps(g3, 120);
+  assert.ok(s3.active && s3.actor === null && s3.y < 0.1, 'dropped where they were');
 });
 
-test('sticky: 4 placed, the 5th blows the oldest, fizzle after 120 s and on respawn', () => {
+test('sticky: STICKY_MAX placed, one more blows the oldest, fizzle after 120 s and on respawn', () => {
   const g = makeGame();
   const w = g.player.walker;
   w.arms = createArms('sticky');
@@ -258,7 +266,7 @@ test('sticky: 4 placed, the 5th blows the oldest, fizzle after 120 s and on resp
     g.combat.fire(w, Math.cos(i), 0.2, Math.sin(i));
     steps(g, 150);
   }
-  assert.equal(g.combat.countStickies(w), 4);
+  assert.equal(g.combat.countStickies(w), STICKY_MAX);
   const oldest = g.combat.stickies.reduce((a, b) => (a.seq < b.seq ? a : b));
   const ox = oldest.x;
   g.combat.fire(w, -1, 0.2, 0);
@@ -266,7 +274,7 @@ test('sticky: 4 placed, the 5th blows the oldest, fizzle after 120 s and on resp
   assert.equal(ex.length, 1, 'oldest blew');
   assert.ok(Math.abs(ex[0].x - ox) < 0.5);
   steps(g, 150);
-  assert.equal(g.combat.countStickies(w), 4);
+  assert.equal(g.combat.countStickies(w), STICKY_MAX);
   steps(g, Math.round(STICKY_LIFE * 60));
   assert.equal(g.combat.countStickies(w), 0, 'fizzled after 120 s');
   g.combat.fire(w, 1, 0.2, 0);
@@ -276,7 +284,7 @@ test('sticky: 4 placed, the 5th blows the oldest, fizzle after 120 s and on resp
   assert.equal(g.combat.countStickies(w), 0, 'fizzles on respawn');
 });
 
-test('detonate: all charges blow 0.08 s apart through the queue and the chain cap', () => {
+test('detonate: separate charges blow 0.08 s apart through the queue and the chain cap', () => {
   const g = makeGame();
   const w = g.player.walker;
   w.arms = createArms('sticky');

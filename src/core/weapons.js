@@ -42,7 +42,7 @@ export const WEAPONS = {
     fuse: 2.2, blast: 5, bounce: 0.35, blastScale: 1, rangeMin: 6,
   },
   sticky: {
-    id: 'sticky', name: 'Barnacle Charge', type: 'sticky', dmg: 0, rate: 1.5,
+    id: 'sticky', name: 'Barnacle Mine', type: 'sticky', dmg: 0, rate: 1.5,
     spread: 0, range: 18, mag: 1, reload: 0.6, pellets: 1, driveBy: false,
     blast: 6, blastScale: 1.4, bounce: 0.35, rangeMin: 6,
   },

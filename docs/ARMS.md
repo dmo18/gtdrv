@@ -10,7 +10,7 @@ Weapons table rows (src/core/weapons.js; both in the on-foot SWAP cycle):
 | id | name | type | blast r | x | rate/s | range m | mag | reload s | other |
 |---|---|---|---|---|---|---|---|---|---|
 | fizz | Fizzpop Can | thrown | 5 | 1 | 1 | 6..25 | 1 | 0.8 | fuse 2.2 s, bounces 0.35 (as now) |
-| sticky | Barnacle Charge | sticky | 6 | 1.4 | 1.5 | 6..18 | 1 | 0.6 | sticks, detonated by button |
+| sticky | Barnacle Mine | sticky | 6 | 1.4 | 1.5 | 6..18 | 1 | 0.6 | sticks, detonated by button; merged blasts grow with the count |
 `x` is the new per-weapon `blastScale`: blast damage = 120 x scale x
 (1 - d/r) for actors, x 1.5 more for craft (COMBAT.md formula, scaled).
 - Throw: for `thrown` and `sticky` weapons FIRE no longer fires on press.
@@ -22,16 +22,44 @@ Weapons table rows (src/core/weapons.js; both in the on-foot SWAP cycle):
   `out.pts` (caller's Float32Array 3 x 24), `out.n`, landing `out.hx, hy,
   hz`, `out.kind`; same integrator as the projectile step, stops at first
   contact. combatfx draws a dashed line plus a landing ring.
-- Sticky: flies like a thrown can; on first contact with ground, wall or a
-  craft it stops and sticks (people: it bounces off, never sticks). On a
-  craft it stores `craft` and a hull-local offset and rides along; a
-  removed craft drops it (fizzles). Pool of 4 placed charges per player
-  (`game.combat.stickies`); throwing a 5th detonates the oldest. A charge
-  fizzles after 120 s, on player respawn, or 400 m from the player.
-- DETONATE button: shown (pulsing) whenever the player owns a placed
-  charge, on foot and in every craft mode. Tap = all charges blow, 0.08 s
-  apart, through the normal explosion queue and chain cap.
-  `game.combat.detonateStickies(owner)` returns the count.
+- Sticky mine: flies like a thrown can; on first contact with ground, wall,
+  a craft or a person it stops and sticks. On a craft it stores `craft` and
+  a hull-local offset and rides along; a removed craft drops it (fizzles).
+  On a person it stores `actor` and rides along at the height it hit; when
+  the person leaves the world it drops to the ground there. There are no
+  animals in the game. Pool of 12 placed mines per player (`MINE_MAX` in
+  src/core/mines.js, `game.combat.stickies`); throwing a 13th blows the
+  oldest on its own. A mine fizzles after 120 s, on player respawn, or
+  400 m from the player.
+- DETONATE (touch button, V key): shown (pulsing) only while the player
+  owns a placed mine, on foot and in every craft mode, with the live mine
+  count on it. Tap = every mine blows. Mines within 12 m of each other
+  (`MINE_LINK`, linked through neighbors) go off as ONE merged blast at
+  their middle; separate groups follow 0.08 s apart through the normal
+  explosion queue and chain cap. `game.combat.detonateStickies(owner)`
+  returns the mine count; `minePlan(owner)` lists the groups a tap would
+  make, `mineDanger(owner)` the meters the owner stands inside one,
+  `lastMine` the last blast in numbers.
+- Merged blast (src/core/mines.js, pure, test/mines.test.js): for n mines
+  radius = 6 x n^0.8 m (6, 14, 32, 44 for 1, 3, 8, 12), damage scale = 1.4
+  x n^0.75 (9 at the cap, a Pelican bomb), visual scale 0.6 x n^0.7, level
+  = (n - 1) / 11. The `explosion` event carries `count`, `level` and `vs`.
+  Cars are lifted up to 1.9 times harder, breakable street props inside
+  0.8 x radius shear off (at most 4 + 20 x level). Buildings, trees and
+  walls take no damage: the game has no damage model for them.
+- Look and sound: white flash, hot dome, two ground shockwave rings (the
+  fast one ends at the real blast radius), rising fireball, dust wall,
+  thrown embers and chunks, then a stem and a cap of smoke fed over a few
+  seconds, and two aftershock shakes; a deeper, longer rumble. All of it
+  is drawn with the two combatfx particle pools and the part pool: no new
+  mesh, material, draw call or shader program. `mineFx(level, quality)`
+  sets the particle counts (at most 150 alpha, 90 additive, 24 chunks);
+  the Low tier gets half.
+- Safety: while the player stands inside the blast their mines would make,
+  DETONATE turns red and reads CLOSE, and the blast radius is drawn on the
+  ground as a red ring. The usual rules decide the rest: by default the
+  player cannot die; with the Hard switch the blast hurts the player like
+  anyone else (own craft: a quarter, never wrecked).
 - Caps: 3 thrown cans in flight per player; AI never uses sticky.
 
 ## 2. Craft weapons (mounts)

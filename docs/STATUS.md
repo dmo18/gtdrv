@@ -38,6 +38,35 @@ What works now, seen in the running game (`npm run seen -- d3`, pass, numbers in
 
 What changed: `src/core/wallet.js` (wallet fields `hand` and `gun`, kept only while owned; no save version bump, old saves read as not chosen), `src/systems/wallet.js` (panel: one tap buys, pauses the game, tags; `equip`, `pickOnFootOnly`, weapon in hand remembered and given back to new arms, drive-by gun never left on a locked weapon, the no drive-by toast), `src/ui/menu.js` (chip and Stats read the wallet, Shop tile), `src/ui/touch.js` and `src/ui/styles.js` (the wheel lists every weapon in a car too, SWAP tap skips locked guns), `src/ui/combathud.js` (pick of a weapon that is not drive-by). Tests: two more in `test/wallet.test.js`; `scripts/touch-test.mjs` now expects 7 slices in a car, 5 marked. Owner decision kept: weapons locked until bought, start 1,000,000,000 points.
 
+## Sticky mines and DETONATE (2026-12-02; not released)
+
+Still wrong (first):
+- The flash does not read in daylight. In `docs/preview/seen-mines-max-a-flash.png` (0.07 s after the tap, 59 m away) the 12 mine blast is only a pale wash at the horizon; the fireball (`-b-rise`, 1.1 s) and the smoke (`-c-column`, 3 s) read well. There is no full-screen white-out.
+- The column is a big dark cloud, not a clean mushroom: the cap is wide and the stem under it is thin and partly hidden by the burning cars' own smoke.
+- Buildings, walls, trees and fences take no damage: the game has no damage model for them. Only breakable street props (posts, bins, benches, hydrants) shear off, 0 to 4 in the proof runs because the spots had few. A mine on a wall is a blast beside an untouched wall.
+- No animals exist in the game, so nothing to stick to there. Mines stick to people; a person carrying one walks on as if nothing happened (pedestrian logic was not touched).
+- In the proof most low throws flew over the parked car and stuck to the wall behind it (on the car: 0 of 1, 0 of 3, 0 of 8, 4 of 12). The car was inside every blast and thrown each time, but "on the car" needs a careful aim with the preview arc.
+- Cars inside the blast are lifted (up to 11.3 m at 12 mines) and set on fire, then blow one by one through the chain cap: 3 of 7 were wrecked or burning 5 s after the 12 mine blast, not all at once. They rise and drop mostly in place; they are not flung far sideways.
+- Frame time was measured in headless software GL on a shared machine, not on the phone: median 3.3 ms and worst 11.1 ms (step plus draw) for the 12 mine blast, but the first blasts of a session hitched 40 to 49 ms once (1 and 3 mines), a first-use cost not tracked down. The big billboards are heavy overdraw up close; not measured on a real GPU.
+- Shader programs sit at 60 of 60 before and during the blast: the mines add none, but there is no room left.
+- The safe distance warning is the red CLOSE button and a red ground ring only; no sound or text warns. With the Hard switch off (default) the player cannot die, so the warning has no teeth there.
+- The view in the pictures is tilted up at the blast by the script (a player drags the view to do the same); the level chase view at the safe distance cuts the cloud off at the top.
+- Speed tests are machine dependent and were not run in this step (`npm run test:ci` skips them).
+
+New: the Barnacle Charge is now the Barnacle Mine. Up to 12 placed (was 4), it sticks to ground, walls, craft and people and rides along. DETONATE (touch button with the live count, V key) blows them all; mines within 12 m of each other merge into one blast that grows with the count: radius 6, 14.4, 31.7, 43.8 m and damage x1.4, 3.2, 6.7, 9.0 for 1, 3, 8, 12 mines (`src/core/mines.js`, `test/mines.test.js`). Bigger flash, fireball, two shockwave rings, dust wall, embers, chunks, stem and cap smoke, aftershock shake and a deeper rumble, all inside the existing particle pools (no new draw call or program; the Low tier gets half the particles). Still locked until bought (6,000 points).
+
+Proof (`npm run seen -- mines`, `docs/seen/mines.json`, South Beach, 780x360): locked before buying 1, after 0; button hidden with no mines, 56 px with the count on it, 0 overlaps at 780x360, 748x285 and 690x280.
+
+| mines | radius m | cars hit | cars thrown | highest car m | props cleared | frame ms before / median / worst | draw calls before / blast | programs | particles alpha / additive |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6.0 | 1 | 1 | 2.6 | 0 | 7.2 / 7.1 / 49.3 | 145 / 146 | 60 | 35 / 37 |
+| 3 | 14.4 | 2 | 2 | 2.3 | 0 | 7.5 / 4.6 / 39.7 | 131 / 138 | 60 | 90 / 79 |
+| 8 | 31.7 | 4 | 4 | 7.0 | 0 | 5.7 / 3.9 / 25.2 | 138 / 140 | 60 | 150 / 127 |
+| 12 | 43.8 | 6 | 6 | 11.3 | 2 | 2.7 / 3.3 / 11.1 | 134 / 134 | 60 | 219 / 167 |
+| 12, Low tier | 43.8 | 6 | 6 | 11.0 | 4 | 2.5 / 2.8 / 13.7 | 130 / 133 | 60 | 126 / 128 |
+
+Pictures: `docs/preview/seen-mines-{1,3,8,max}-{a-flash,b-rise,c-column}.png`, `seen-mines-max-low-b-rise.png`, `seen-mines-placed-max.png`.
+
 ## D3 Points as currency (2026-12-02; not released)
 
 Still wrong (first):

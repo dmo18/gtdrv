@@ -1210,9 +1210,11 @@ export function createAudio(game) {
   // late by distance / speed of sound and duller with distance.
   function onExplosion(e) {
     if (!ready || !e) return;
-    const rad = clamp(fin(e.radius, 6), 1, 40);
+    const rad = clamp(fin(e.radius, 6), 1, 48);
+    // Merged mine blast (core/mines.js): level 0..1 adds a deeper, longer roll.
+    const mega = e.count > 1 ? clamp(fin(e.level, 0), 0, 1) : -1;
     const sizeK = e.size === 'huge' ? 1.5 : e.size === 'big' ? 1.2 : e.size === 'small' ? 0.85 : 1;
-    const k = clamp(Math.sqrt(rad / 8) * sizeK, 0.5, 2.2);
+    const k = clamp(Math.sqrt(rad / 8) * sizeK, 0.5, mega > 0 ? 2.2 + 0.6 * mega : 2.2);
     const range = 350 + 350 * k;
     spatial(fin(e.x), fin(e.z), range);
     const d = sp.d;
@@ -1238,6 +1240,11 @@ export function createAudio(game) {
       v.add(`blastBody${pick()}`, t0 + 0.003, 0.85, rate);
       v.add('blastTail', t0 + 0.06, 0.5 + 0.2 * k + 0.4 * (1 - near), rate * 0.95);
       if (k > 1.3) v.add(`blastBody${pick()}`, t0 + 0.06, 0.5, rate * 0.7);
+      if (mega >= 0) {
+        v.add('blastThump', t0 + 0.12, 0.6 + 0.3 * mega, 0.72 - 0.14 * mega);
+        v.add('blastTail', t0 + 0.2, 0.5 + 0.5 * mega, 0.62 - 0.12 * mega);
+        if (mega >= 0.5) v.add(`blastBody${pick()}`, t0 + 0.35, 0.45 + 0.3 * mega, 0.5);
+      }
       if (d < 90) v.add(`debris${pick()}`, t0 + 0.2 + 0.1 * rng.next(), 0.55 * (1 - d / 90), 0.9 + 0.2 * rng.next());
     }, lp);
     // music and the ambience step back for a moment
