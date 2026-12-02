@@ -12,6 +12,7 @@
 // lean into braking and bumps. The cockpit puts the interior kit of
 // carinterior.js into the car and hides the exterior.
 import { angleDiff, clamp } from '../core/rng.js';
+import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
 // follow: position spring rate. turn: heading spring factor.
@@ -45,26 +46,27 @@ const VIEWS = {
     { name: 'Chase' },
     { name: 'Far chase', dist: 12.5, height: 4.8, lookHeight: 1.0, lookAhead: 7, baseFov: 66 },
     { name: 'Hood', fp: 'hood', dist: -1, fovH: 80, near: 0.12 },
-    { name: 'Cockpit', fp: 'cockpit', dist: -1, fovH: COCKPIT_FOV_H, near: 0.12 },
+    { name: 'Cockpit', first: true, fp: 'cockpit', dist: -1, fovH: COCKPIT_FOV_H, near: 0.12 },
   ],
   foot: [
     { name: 'Chase' },
     { name: 'Close', dist: 2.8, height: 1.7, lookHeight: 1.4, lookAhead: 0.4 },
+    { name: 'Eye', first: true, fp: 'eye', dist: -1, fovH: 90, near: 0.1 },
   ],
   boat: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 18, height: 6.5, lookHeight: 1.2, lookAhead: 8, baseFov: 66 },
-    { name: 'Bow', dist: -2.4, height: -0.1, lookHeight: -0.2, lookAhead: 40, baseFov: 60, follow: 30, turn: 1.6 },
+    { name: 'Bow', first: true, dist: -2.4, height: -0.1, lookHeight: -0.2, lookAhead: 40, baseFov: 60, follow: 30, turn: 1.6 },
   ],
   plane: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 28, height: 7, lookHeight: 1.8, lookAhead: 20, baseFov: 66 },
-    { name: 'Cockpit', dist: -1.4, height: 0.5, lookHeight: 0.4, lookAhead: 60, baseFov: 62, follow: 40, turn: 1.2, pitchShare: 0.9, rollShare: 0.8 },
+    { name: 'Cockpit', first: true, dist: -1.4, height: 0.5, lookHeight: 0.4, lookAhead: 60, baseFov: 62, follow: 40, turn: 1.2, pitchShare: 0.9, rollShare: 0.8 },
   ],
   heli: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 26, height: 10, lookHeight: 2, lookAhead: 6, baseFov: 66 },
-    { name: 'Cockpit', dist: -1.8, height: 0.7, lookHeight: 0.3, lookAhead: 50, baseFov: 62, follow: 30, turn: 0.9, rollShare: 0.5 },
+    { name: 'Cockpit', first: true, dist: -1.8, height: 0.7, lookHeight: 0.3, lookAhead: 50, baseFov: 62, follow: 30, turn: 0.9, rollShare: 0.5 },
   ],
   tank: [
     { name: 'Chase' },
@@ -603,6 +605,27 @@ export function createChaseCamera(camera) {
     }
   }
   const firstOn = () => !!mode.fp && modeKey === 'car';
+  // On foot, the Eye view: standing eye height, own look, body hidden by the game.
+  const footEyeOn = () => modeKey === 'foot' && mode.fp === 'eye';
+  const eye = { yaw: 0, pitch: 0, phase: 0, init: false, out: { x: 0, y: 0, z: 0, dx: 1, dy: 0, dz: 0 } };
+  let preferFirst = false;
+  function placeEye(target) {
+    const o = footEye(target.x, target.y || 0, target.z, eye.yaw, eye.pitch, bobHeight(eye.phase, target.speed || 0, !leanOn), eye.out);
+    camera.position.set(o.x, o.y, o.z);
+    camera.lookAt(o.x + o.dx * 10, o.y + o.dy * 10, o.z + o.dz * 10);
+    ray.x = o.x; ray.y = o.y; ray.z = o.z;
+    ray.dx = o.dx; ray.dy = o.dy; ray.dz = o.dz;
+    px = o.x; py = o.y; pz = o.z;
+  }
+  function stepEye(target, dt, input) {
+    if (!eye.init) { eye.yaw = target.heading; eye.pitch = 0; eye.init = true; }
+    if (input && (input.lookX || input.lookY)) {
+      lookStep(eye, input.lookX, input.lookY, LOOK.drag);
+      input.lookX = 0;
+      input.lookY = 0;
+    }
+    eye.phase = bobPhase(eye.phase, target.speed || 0, dt);
+  }
   // A car's chase views (Chase, Far chase): not first person, not aiming.
   const carChase = () => modeKey === 'car' && !mode.fp && mode.dist > 0.5 && aim.k <= 0;
 
@@ -610,6 +633,13 @@ export function createChaseCamera(camera) {
     update(target, dt, input, collision) {
       lastCol = collision || null;
       syncNear();
+      if (footEyeOn()) {
+        aim.k = 0;
+        stepEye(target, dt, input);
+        placeEye(target);
+        fovFirst();
+        return;
+      }
       if (firstOn()) {
         if (input && (input.lookX || input.lookY)) fx.touched = true;
         aim.k = 0;
@@ -703,6 +733,12 @@ export function createChaseCamera(camera) {
       aim.on = false;
       aim.k = 0;
       syncNear();
+      if (footEyeOn()) {
+        eye.yaw = target.heading; eye.pitch = 0; eye.init = true;
+        placeEye(target);
+        fovFirst();
+        return;
+      }
       if (firstOn()) {
         syncFirst(target.vehicle || null);
         fp.yaw = 0; fp.pitch = 0; fp.headX = 0; fp.headY = 0; fp.headVY = 0; fp.lastY = null;
@@ -717,6 +753,11 @@ export function createChaseCamera(camera) {
     },
     setMode(m) {
       modeKey = MODES[m] ? m : 'car';
+      // The saved choice: first person where the kind has it, else chase.
+      const list = VIEWS[modeKey] || VIEWS.car;
+      const fi = list.findIndex((v) => v.first);
+      if (fi >= 0 && (preferFirst || viewIdx[modeKey] === fi)) viewIdx[modeKey] = preferFirst ? fi : 0;
+      eye.init = false;
       applyMode();
       if (modeKey !== 'foot') setAim(false, true);
     },
@@ -739,11 +780,27 @@ export function createChaseCamera(camera) {
       orbitPitch = 0;
       return viewName;
     },
+    // The one VIEW button: Chase and the kind's first-person view. Kinds
+    // without one (tank) stay on Chase. Returns the view's name.
+    toggleFirst() {
+      const list = VIEWS[modeKey] || VIEWS.car;
+      const fi = list.findIndex((v) => v.first);
+      if (fi < 0) return viewName;
+      viewIdx[modeKey] = toggleIndex(viewIdx[modeKey], fi);
+      preferFirst = viewIdx[modeKey] === fi;
+      eye.init = false;
+      applyMode();
+      orbitYaw = 0;
+      orbitPitch = 0;
+      return viewName;
+    },
+    setPreferFirst(on) { preferFirst = !!on; },
+    getPreferFirst: () => preferFirst,
     getView() {
       return viewName;
     },
     // First person (Hood or Cockpit in a car): true while it is the view.
-    isFirstPerson: firstOn,
+    isFirstPerson: () => firstOn() || footEyeOn(),
     // The first-person state for tests and the UI test: look (degrees),
     // the eye and hood points (car local), the framing pitch (degrees),
     // the attached interior (or null).

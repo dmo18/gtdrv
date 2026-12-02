@@ -330,6 +330,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   personMesh.visible = false;
   personMesh.rotation.order = 'YXZ'; // lets the knock-down pose tip it over
   scene.add(personMesh);
+  game.personMesh = personMesh; // the seen scripts read whether it is hidden at eye level
   const exitSpot = { x: 0, z: 0, ok: false };
   const uiModeFor = (kind) => kind;
 
@@ -367,6 +368,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     const p = game.player;
     p.mode = mode;
     touch.setMode(uiModeFor(mode));
+    chase.setPreferFirst(game.progress.settings.firstPerson === true);
     chase.setMode(mode);
     personMesh.visible = mode === 'foot';
     events.emit('mode', mode);
@@ -609,7 +611,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     if (input.consume('respawn')) game.respawnPlayer();
     if (input.consume('radio') && game.radio) game.radio.cycle();
     if (input.consume('camera')) {
-      hud.toast('Camera: ' + chase.cycleView(), 1.2);
+      const name = chase.toggleFirst();
+      game.progress.settings.firstPerson = chase.getPreferFirst(); // saved with the other settings
+      hud.toast('Camera: ' + name, 1.2);
     }
     const p = game.player;
     const vs = game.vehicles;
@@ -842,6 +846,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       chase.snap(camTarget);
     }
     chase.update(camTarget, dt, input, collision);
+    if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.
     game.camHeading = chase.isFirstPerson() ? chase.viewYaw() : Math.atan2(camTarget.z - camera.position.z, camTarget.x - camera.position.x);

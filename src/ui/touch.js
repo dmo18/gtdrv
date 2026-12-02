@@ -876,7 +876,7 @@ export function createTouchControls(root, input, opts = {}) {
   extraBar.appendChild(document.createElement('i'));
   addAction({ id: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   addAction({ id: 'radio', label: 'Radio station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio' });
-  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['car', 'boat', 'plane', 'heli', 'tank'], input: 'camera' });
+  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera' });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
   // SWAP while driving (car, boat): the LOCK rect, the free cell above the

@@ -15,6 +15,7 @@
 // texture needs a canvas and falls back to a plain face without one.
 import * as THREE from 'three';
 import { CLS } from './vehiclemats.js';
+import { buildHands } from './fphands.js';
 
 // Default eye per body kind when the spec has no `eye` ({x, y, z}, car
 // local, meters). back: meters behind the windshield base; below: meters
@@ -1014,6 +1015,9 @@ export function buildInterior(spec, cab, eye) {
   const wheelKit = buildWheel(lay);
   const wheel = new THREE.Mesh(wheelKit.geometry(), m.shell);
   spinner.add(wheel);
+  // Hands at 9 and 3 o'clock turn with the wheel (fphands.js).
+  const hands = buildHands(lay.wheelR, lay.rimR);
+  spinner.add(hands.group);
   group.add(mount);
   // Dials, needles and the screen.
   const faceKit = buildFace(cab, eye, lay);
@@ -1021,10 +1025,10 @@ export function buildInterior(spec, cab, eye) {
   group.add(face);
   // The interior is opaque and near; keep it out of shadows (no flicker inside).
   group.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; });
-  const tris = shellKit.tris + wheelKit.tris + faceKit.tris;
+  const tris = shellKit.tris + wheelKit.tris + faceKit.tris + hands.tris;
   const state = { wheelDeg: 0, mph: 0, rpm: 0, speedAngle: 0, rpmAngle: 0, shown: -1 };
   const it = {
-    group, shell, wheel, spinner, mount, face, layout: lay, tris, state,
+    group, shell, wheel, spinner, mount, face, hands, layout: lay, tris, state,
     parts: shellKit.parts, wheelParts: wheelKit.parts, dialCenters: faceKit.dialCenters,
     readout: faceKit.readout, readoutH: faceKit.readoutH,
     textured: !!m.shell.map,
