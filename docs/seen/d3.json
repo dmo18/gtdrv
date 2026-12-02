@@ -1,13 +1,13 @@
 {
   "item": "d3",
   "pass": true,
-  "ms": 82662,
+  "ms": 69699,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "startBalance": 1000000000,
     "startHud": 1000000000,

@@ -1,7 +1,7 @@
 {
   "item": "a1",
   "pass": true,
-  "ms": 322988,
+  "ms": 134173,
   "map": "south-beach",
   "size": [
     780,
@@ -9,13 +9,13 @@
   ],
   "quick": true,
   "numbers": {
-    "freshLoadMs": 4465,
-    "freshMemMB": 81,
+    "freshLoadMs": 2692,
+    "freshMemMB": 92,
     "freshStartOffM": 0.02,
     "pickerPreviewTags": 5,
     "pickerFirstIsSB": 1,
-    "beachLoadMs": 4007,
-    "beachMemMB": 131,
+    "beachLoadMs": 3212,
+    "beachMemMB": 157,
     "wakeMapIsSB": 1,
     "wakeOffM": 0,
     "wakeScoreKept": 1,

@@ -7,6 +7,16 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.15.4 release (2026-12-02)
+
+Still wrong (first):
+- Sticky mines (Barnacle Mine): the flash is a pale wash in daylight (no white-out), the mushroom stem is thin and partly hidden by smoke, buildings, walls and trees take no damage (the game has no damage model for them), no animals exist, low throws often fly over a parked car and stick to the wall behind it, the too-close warning is a red button and ring only (no sound or text; the cannot-die default means it cannot hurt, Hard does), frame times were measured only in headless Chromium (a few 40 to 49 ms hitches, cause not found), 60 of 60 shader programs are used so there is no room left.
+- Wallet and shop: wheel names (PISTOL, SMG) differ from shop names (Pocket Rattler, Buzzbox); in a car with no drive-by weapon bought the ammo chip still shows a gun; a tap on a locked shop line buys at once with no confirm; the shop panel has no keyboard path. Not tried on a phone by me.
+- A2 (quality tiers) is built but NOT in this release: its proof fails its budgets (Low 55 programs vs 48, 161k triangles vs 120k; frame rate not proven on a phone). It waits on branch worktree-a2.
+- Siren and police proofs are still open (see 0.15.1).
+
+New: one points number everywhere (HUD, menu header, Stats; earned score is its own line), bought weapons show on the wheel in a car (on-foot-only ones marked), the weapon in hand and the drive-by gun are saved, a Shop tile on the pause menu, and Barnacle Mines: throw up to 12, they stick to ground, walls, cars and people, DETONATE (button or V key) blows all of them, blast radius 6 m with 1 mine up to 44 m with 12.
+
 ## 0.15.3 release (2026-12-02)
 
 Still wrong (first):
