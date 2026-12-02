@@ -9,9 +9,9 @@ the final review and fix stage; nothing is in progress that blocks play.
 
 ## 0.15.1 release (2026-12-01)
 
-Still wrong (first): the police proof (`npm run seen -- c3`) does not pass. Curb touches 5 (target 0), overlapping cars 14 (target 0), 8 cars still over 8 s (worst 10 s), heat 1 share 0.56 in one run (target 0.6). The owner approved shipping with this open (after rounds 3, 4 and 5). Level 2 to 4 police, the siren, red lights and the new car bodies are in.
+Still wrong (first): the siren proof (`npm run seen -- c2 --only=siren`) does not pass: with a fair drive (street event gates shut, script bugs fixed) 69 percent of moving cars clear the way (need 90), the drive runs out of its 300 s cap, and turners and U-turners standing in the siren car's lane at junctions hold it up. Results swing between 40 and 86 percent on small changes, so the earlier 91 percent was partly luck. The owner approved shipping with this open (2026-12-02); it is listed in `scripts/seen/open.json`. Also still wrong: the police proof (`npm run seen -- c3`) does not pass. Curb touches 5 (target 0), overlapping cars 14 (target 0), 8 cars still over 8 s (worst 10 s), heat 1 share 0.56 in one run (target 0.6). The owner approved shipping with this open (after rounds 3, 4 and 5). Level 2 to 4 police, red lights and the new car bodies are in.
 
-Release check change (owner approved): `scripts/gate.mjs` reads `scripts/seen/open.json`. A listed proof still runs and prints OPEN with its reason, but no longer fails the gate. Only c3 is listed. The siren proof (c2) default time cap is now 300 s (it needs 200 to 270 s; at 170 s it ran out before reaching the end, which was not a siren failure).
+Release check change (owner approved): `scripts/gate.mjs` reads `scripts/seen/open.json`. A listed proof still runs and prints OPEN with its reason, but no longer fails the gate. c3 and c2 are listed. The siren proof (c2) default time cap is now 300 s (it needs 200 to 270 s; at 170 s it ran out before reaching the end, which was not a siren failure).
 
 ## C2 Siren proof, drive script and yield tries (2026-12-02; not released)
 
