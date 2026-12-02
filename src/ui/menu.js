@@ -330,6 +330,7 @@ const ICON = {
   garages: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
   travel: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  shop: '<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
   records: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
   daily: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   customize: '<path d="M14 4l6 6-8 8H6v-6z"/><path d="M11 7l6 6"/>',
@@ -388,7 +389,7 @@ export function createMenu(root, game, economy) {
   groupBar.setAttribute('role', 'tablist');
   groupBar.setAttribute('aria-label', 'Settings groups');
   const pointsEl = h('span', 'rw-menu-points');
-  pointsEl.setAttribute('aria-label', 'Score');
+  pointsEl.setAttribute('aria-label', 'Points');
   // Accessibility opens its own screen from a head button (every Settings group is full at 6 rows).
   const accessBtn = h('button', 'rw-menu-btn rw-menu-access');
   accessBtn.innerHTML = icon('access');
@@ -554,6 +555,8 @@ export function createMenu(root, game, economy) {
       if (game.input && game.input.press) { game.input.press('map'); game.input.release('map'); }
     });
     if (game.city && game.city.region && game.session && game.session.travelTo) tile('travel', 'Travel', 'To another part', () => go('travel'));
+    // The buy panel opens over the paused menu (systems/wallet.js); CLOSE comes back here.
+    if (game.wallet && game.wallet.openShop) tile('shop', 'Shop', game.wallet.ownedWeapons() + ' / ' + game.wallet.weaponCount + ' weapons', () => game.wallet.openShop());
     // The loop (docs/LOOP.md): events and records, the Daily Three, the looks, the intro.
     const se = game.streetEvents;
     if (se && se.list.length) {
@@ -583,7 +586,9 @@ export function createMenu(root, game, economy) {
       s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
       stats.appendChild(s);
     };
-    add(num(live ? live.total : sc.total), 'Total score');
+    // Points is the one spendable balance (the HUD number); the lifetime score keeps its own line.
+    if (game.wallet) add(num(game.wallet.balance), 'Points');
+    add(num(live ? live.total : sc.total), 'Score earned');
     add(num(sc.sessionBest), 'Best session');
     add(sc.best.combo > 0 ? 'x' + sc.best.combo : '-', 'Best combo');
     add(sc.best.jump > 0 ? formatDistance(sc.best.jump) : '-', 'Longest jump');
@@ -1132,7 +1137,8 @@ export function createMenu(root, game, economy) {
     const atTop = isTop(active) && !parents.has(active);
     back.setAttribute('aria-label', atTop ? 'Resume game' : 'Back');
     back.dataset.mode = atTop ? 'resume' : 'back';
-    pointsEl.textContent = num(game.score ? game.score.total : game.progress.score.total) + ' pts';
+    // The same balance the HUD shows (systems/wallet.js); without a wallet, the lifetime score.
+    pointsEl.textContent = num(game.wallet ? game.wallet.balance : game.score ? game.score.total : game.progress.score.total) + ' pts';
     if (screenOf(active) === BUILTIN[active]) sc.render();
     else sc.render(body, api);
     // In a garage, in a car: the way to its look.

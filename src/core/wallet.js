@@ -60,7 +60,8 @@ export const priceOf = (key) => (typeof key === 'string' && own(PRICES, key) ? P
 export const isFree = (key) => FREE.includes(key);
 
 export function defaultWallet() {
-  return { grant: START_POINTS, spent: 0, owned: [] };
+  // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
+  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '' };
 }
 
 /** Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet. */
@@ -75,6 +76,11 @@ export function sanitizeWallet(raw, total = 0) {
       const k = raw.owned[i];
       if (typeof k === 'string' && own(PRICES, k) && !w.owned.includes(k)) w.owned.push(k);
     }
+  }
+  // The weapon in hand is kept only while it is owned.
+  for (const f of ['hand', 'gun']) {
+    const k = typeof raw[f] === 'string' ? weaponKey(raw[f]) : '';
+    if (k && (isFree(k) || w.owned.includes(k))) w[f] = raw[f];
   }
   return w;
 }

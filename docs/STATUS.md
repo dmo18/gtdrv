@@ -10,7 +10,7 @@ the final review and fix stage; nothing is in progress that blocks play.
 ## 0.15.3 release (2026-12-02)
 
 Still wrong (first):
-- Points (D3): the earning rate behind the prices is assumed (300 points a minute), not measured. Cars have prices but nothing sells them yet (showroom is D2). The weapon in hand is not saved across a reload (the unlock is). Drive-by does nothing until a pistol or SMG is bought, with no message. Scripts that expected a pistol at start were only checked by this release gate.
+- Points (D3): the earning rate behind the prices is assumed (300 points a minute), not measured. Cars have prices but nothing sells them yet (showroom is D2). Scripts that expected a pistol at start were only checked by this release gate.
 - People (B2): far people are stretched low shapes that read as people only from about 16 m, no shadow under anyone (they look like they float), stiff idle arms, no flight phase in the run, a seated person's logic body stays 1.9 m from the bench (standing up jumps, a shot at the drawn body can miss), no get-in-car crouch (clean hide), no distinct female body, police and crew figures keep the old body, shader programs 61 against a Low budget of 48 (was already over), nothing measured on a phone.
 - Pedestrian proof (`seen c1`) passed in this gate run (it was open in 0.15.2) and is off the open list; siren and police proofs are still open (see 0.15.1).
 
@@ -19,6 +19,24 @@ Release check change (owner approved 2026-12-02): `scripts/gate.mjs` runs the sp
 Test change (owner decision kept: weapons stay locked until bought): `scripts/smoke.mjs`, `scripts/smoke-extra.mjs` and `scripts/touch-test.mjs` now buy the weapon they use before using it, and the save check compares with `SAVE_VERSION` (4) instead of the literal 3. No check was removed.
 
 New: a points wallet (start 1,000,000,000, weapons locked until bought on the wheel, saved, save version 4 with migration), and better animated people (walk, run, idle, sit on benches, 20 looks, one-call crowd that cuts 40 visible people from 40 draw calls to 6).
+
+## D3b Owner report on 0.15.3: points, bought weapons, shop (2026-12-02; not released)
+
+Still wrong (first):
+- `scripts/touch-test.mjs` did not pass clean here: 1 of 309 checks failed in each of three runs, always a "touchcancel clears steer and gas" check but a different one each time (748x360 wheel twice, then 748x285 slider); the commit before this work passed 309 of 309 once on the same machine. Looks like timing on a shared machine, not proven. `scripts/ui-test.mjs` passed 847 of 847, `node scripts/smoke.mjs --extra` passed.
+- Not tried on the phone itself; all proof is headless Chromium at 780x360, 748x285 and 690x280.
+- In a car or boat the ammo chip still shows the drive-by gun even when no drive-by weapon is owned; FIRE then shows a toast ("No drive-by weapon yet. Buy one in the Shop (pause menu)") at most every 4 seconds instead of firing.
+- The SWAP tap in a car reads the weapon the HUD last drew, so right after a change of craft one tap can pick the gun already in use.
+- The wheel slices still carry the short ids (PISTOL, SMG) while the label in the middle and the shop use the names (Pocket Rattler, Buzzbox).
+- A tap on a locked line of the shop buys at once, with no second question. With a billion points this is cheap; it will need a confirm when points are scarce.
+- The buy panel has no keyboard path. It pauses the game without the pause event, so the engine sound keeps running behind it.
+- From the D3 list, still open: the earning rate is assumed, cars are not sold yet, the word POINTS hides under 780 px with nine digits.
+
+What the owner saw and why: (1) the pause menu chip and Stats showed the lifetime score while the HUD showed the wallet; (2) in a car the wheel listed only the two drive-by weapons, so every other bought weapon was missing there, and the drive-by gun stayed on the locked Pocket Rattler unless the Buzzbox was bought on foot, so FIRE did nothing; after a reload the hand went back to the default. Reproduced before the fix in headless Chromium: Buzzbox and Barnyard Thumper bought, drive-by gun still `pistol` (locked), after the reload `weapon: pistol, lastGun: pistol`. (3) the buy panel opened only from a locked wheel slice.
+
+What works now, seen in the running game (`npm run seen -- d3`, pass, numbers in `docs/seen/d3.json`): pause menu chip 999,999,400 pts = HUD 999,999,400; Stats shows Points 999,994,900 and, as its own line, Score earned 3,000 (records and medals untouched); a Shop tile on the Resume page (144 by 72, 136 by 72 and 122 by 72 px at the three sizes) opens the buy panel over the paused menu with 2 lines OWNED and 5 with price and BUY, each line tagged FOOT ONLY or FOOT + DRIVE-BY; a tap on a locked line buys it and puts it in the hand; CLOSE returns to the menu; 8 buttons, smallest 104 by 48 px, inside the screen at all three sizes. Wheel on foot: 7 slices, 4 locks, the Barnyard Thumper in hand. Wheel in a car: the same 7 slices, 4 locks, 5 marked as not for drive-by (dashed, label ON FOOT ONLY), lift on the Buzzbox makes it the drive-by gun and 7 rounds leave the magazine in 40 steps; lift on a weapon that is not drive-by puts it in the hand for the next step out and a toast says so; lift on a locked slice opens the panel and the game is paused until CLOSE. After a reload: Barnyard Thumper in hand, Buzzbox the drive-by gun, balance 999,994,900, 4 locks. Pictures: `docs/preview/seen-d3-menu.png`, `-menu-shop`, `-menu-shop-bought`, `-stats`, `-wheel-foot`, `-wheel-car`, `-car-shop`, `-car-fire`, `-shop-690x280`.
+
+What changed: `src/core/wallet.js` (wallet fields `hand` and `gun`, kept only while owned; no save version bump, old saves read as not chosen), `src/systems/wallet.js` (panel: one tap buys, pauses the game, tags; `equip`, `pickOnFootOnly`, weapon in hand remembered and given back to new arms, drive-by gun never left on a locked weapon, the no drive-by toast), `src/ui/menu.js` (chip and Stats read the wallet, Shop tile), `src/ui/touch.js` and `src/ui/styles.js` (the wheel lists every weapon in a car too, SWAP tap skips locked guns), `src/ui/combathud.js` (pick of a weapon that is not drive-by). Tests: two more in `test/wallet.test.js`; `scripts/touch-test.mjs` now expects 7 slices in a car, 5 marked. Owner decision kept: weapons locked until bought, start 1,000,000,000 points.
 
 ## D3 Points as currency (2026-12-02; not released)
 

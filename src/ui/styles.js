@@ -535,6 +535,8 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-ww-slice.rw-lock::before { content: ""; position: absolute; right: 5px; top: 1px; width: 8px; height: 8px; box-sizing: border-box; border: 2px solid #ffc46b; border-bottom: 0; border-radius: 4px 4px 0 0; }
 .rw-ww-slice.rw-lock::after { content: ""; position: absolute; right: 3px; top: 6px; width: 12px; height: 9px; border-radius: 2px; background: #ffc46b; }
 .rw-ww-label { white-space: pre-line; }
+.rw-ww-slice.rw-foot:not(.rw-lock) svg, .rw-ww-slice.rw-foot:not(.rw-lock) span { opacity: 0.6; }
+.rw-ww-slice.rw-foot:not(.rw-lock) { border-style: dashed; border-color: rgba(255, 255, 255, 0.45); }
 .rw-combo { height: 18px; padding: 0 8px; text-align: right; font-size: 12px; font-weight: 700; line-height: 18px; }
 .rw-slowmo {
   position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 3;

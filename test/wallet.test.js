@@ -197,3 +197,48 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
   assert.equal(g.wallet.buy(carKey('sports')), BUY_POOR);
   assert.equal(g.wallet.owns(carKey('sports')), false);
 });
+
+test('wallet: the weapon in hand is saved only while it is owned', () => {
+  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg' });
+  const w = sanitizeWallet({ owned: ['weapon-smg'], hand: 'scatter', gun: 'pistol' });
+  assert.equal(w.hand, '');
+  assert.equal(w.gun, '');
+  assert.equal(sanitizeWallet({ hand: 'wrench' }).hand, 'wrench');
+  assert.equal(sanitizeWallet({ hand: 7, gun: { a: 1 } }).hand, '');
+});
+
+test('wallet system: bought weapons are usable at once and the hand survives new arms', () => {
+  const g = fake();
+  const step = () => g.wallet.fixedUpdate(1 / 60);
+  step();
+  // bought on foot: in the hand; a drive-by weapon is also the drive-by gun
+  g.wallet.buy(weaponKey('smg'));
+  assert.equal(g.wallet.equip('smg'), 'hand');
+  step();
+  assert.equal(g.progress.wallet.hand, 'smg');
+  g.wallet.buy(weaponKey('scatter'));
+  g.wallet.equip('scatter');
+  g.player.walker.arms.lastGun = 'pistol'; // locked: the owned drive-by gun takes its place
+  step();
+  assert.equal(g.player.walker.arms.lastGun, 'smg');
+  assert.deepEqual([g.progress.wallet.hand, g.progress.wallet.gun], ['scatter', 'smg']);
+  // in a car a weapon that is not drive-by waits for the next step out
+  g.player.vehicle = { kind: 'car' };
+  g.wallet.buy(weaponKey('lobber'));
+  assert.equal(g.wallet.equip('lobber'), 'later');
+  assert.equal(g.player.walker.arms.weapon, 'lobber');
+  assert.equal(g.player.walker.arms.lastGun, 'smg');
+  assert.equal(g.wallet.pickOnFootOnly('fizz'), false); // locked, no panel here
+  assert.equal(g.player.walker.arms.weapon, 'lobber');
+  assert.equal(g.wallet.ownedWeapons(), 4);
+  // new arms (a reload, a respawn) get the saved weapons back
+  g.player.walker.arms = createArms('pistol');
+  step();
+  assert.equal(g.player.walker.arms.weapon, 'lobber');
+  assert.equal(g.player.walker.arms.lastGun, 'smg');
+  // and a save round trip keeps them
+  const store = memory();
+  saveProgress(store, g.progress);
+  const back = loadProgress(store).wallet;
+  assert.deepEqual([back.hand, back.gun], ['lobber', 'smg']);
+});

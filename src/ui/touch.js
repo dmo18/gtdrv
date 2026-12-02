@@ -724,7 +724,8 @@ export function createTouchControls(root, input, opts = {}) {
   // ----- weapon wheel: hold SWAP, drag to a slice, lift to choose -----
   // A tap (under HOLD_MS) still cycles. The wheel is only open while the
   // SWAP finger is down; docs/UI.md "Weapon wheel". On foot it holds every
-  // weapon; in a car or boat only the drive-by ones (WEAPONS[id].driveBy).
+  // weapon; in a car or boat too, with the ones that cannot be fired from the
+  // seat marked ON FOOT ONLY (WEAPONS[id].driveBy), never hidden.
   const footList = WEAPON_IDS.slice();
   const driveList = driveWeapons(WEAPONS, WEAPON_IDS);
   let wheelList = footList;
@@ -768,12 +769,14 @@ export function createTouchControls(root, input, opts = {}) {
     if (wheelSel === WHEEL_CANCEL) return 'Cancel';
     const id = wheelSel >= 0 ? wheelList[wheelSel] : shown.weapon;
     const price = lockOf ? lockOf(id) : 0;
-    return ((WEAPONS[id] && WEAPONS[id].name) || '') + (price > 0 ? '\nLOCKED ' + price.toLocaleString('en-US') : '');
+    const foot = drivingMode() && wheelSel >= 0 && WEAPONS[id] && !WEAPONS[id].driveBy;
+    return ((WEAPONS[id] && WEAPONS[id].name) || '') + (price > 0 ? '\nLOCKED ' + price.toLocaleString('en-US') : foot ? '\nON FOOT ONLY' : '');
   }
   function wheelPaint() {
     for (let i = 0; i < wheelN; i++) {
       const sl = wheelSlices[wheelList[i]];
       sl.classList.toggle('rw-lock', !!lockOf && lockOf(wheelList[i]) > 0); // locked until bought (systems/wallet.js)
+      sl.classList.toggle('rw-foot', drivingMode() && !WEAPONS[wheelList[i]].driveBy); // cannot be fired from the seat
       sl.classList.toggle('rw-sel', i === wheelSel);
       sl.classList.toggle('rw-cur', wheelList[i] === shown.weapon);
     }
@@ -792,7 +795,7 @@ export function createTouchControls(root, input, opts = {}) {
     swapTimer = 0;
     const from = swapFrom;
     if (!from || !from.offsetParent) return; // SWAP is not on screen: no wheel
-    layWheel(drivingMode() ? driveList : footList);
+    layWheel(footList);
     if (wheelN < 2) return;
     const r = root.getBoundingClientRect();
     const sb = from.getBoundingClientRect();
@@ -848,7 +851,12 @@ export function createTouchControls(root, input, opts = {}) {
         if (!(lifted && held)) return;
         // quick tap: cycle (on foot through the combat system's 'swap'; in a
         // car or boat to the next drive-by weapon through the picker)
-        if (drivingMode()) { const nx = nextInList(driveList, shown.weapon); if (nx && picker) picker(nx); } else { input.press('swap'); input.release('swap'); }
+        if (drivingMode()) {
+          // the next owned drive-by weapon; with none owned the pick opens the buy panel
+          let nx = nextInList(driveList, shown.weapon);
+          for (let n = 0; lockOf && nx && n < driveList.length && lockOf(nx) > 0; n++) nx = nextInList(driveList, nx);
+          if (nx && picker) picker(nx);
+        } else { input.press('swap'); input.release('swap'); }
       },
     };
   }

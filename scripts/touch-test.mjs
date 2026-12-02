@@ -309,12 +309,12 @@ try {
         const e = document.querySelector('.rw-ww');
         const sl = [...e.querySelectorAll('.rw-ww-slice')].filter((q) => getComputedStyle(q).display !== 'none').map((q) => q.dataset.weapon);
         const r = e.getBoundingClientRect();
-        return { open: e.classList.contains('rw-ww-open'), slices: sl, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+        return { open: e.classList.contains('rw-ww-open'), slices: sl, foot: e.querySelectorAll('.rw-ww-slice.rw-foot').length, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
       });
-      check(`${tag} SWAP hold in a car opens the wheel with the drive-by weapons only`, ww.open && ww.slices.length === 2, JSON.stringify(ww));
+      check(`${tag} SWAP hold in a car opens the wheel with every weapon (the ones not for drive-by are marked, not hidden)`, ww.open && ww.slices.length === 7 && ww.foot === 5, JSON.stringify(ww));
       const want = g1 === 'pistol' ? 'smg' : 'pistol';
       const idx = ww.slices.indexOf(want);
-      const ang = idx * Math.PI; // two slices: 0 up, 1 down
+      const ang = idx * Math.PI * 2 / ww.slices.length; // slice 0 up, clockwise
       await move(5, ww.cx + Math.sin(ang) * 70, ww.cy - Math.cos(ang) * 70);
       const mid = await read();
       const label = await pg.evaluate(() => document.querySelector('.rw-ww-label').textContent);
