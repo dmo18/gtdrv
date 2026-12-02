@@ -68,6 +68,8 @@ try {
       g.player.vehicle = null;
       g.setPlayerMode('foot');
     }
+    // Weapons are locked until bought (owner decision, D3): buy the pistol first, as a player would.
+    if (g.wallet && g.wallet.buy) g.wallet.buy('weapon-pistol');
     for (let i = 0; i < 30; i++) g.step(1 / 60);
     g.draw(1, 0);
     const p0 = n(), w = g.player.walker;

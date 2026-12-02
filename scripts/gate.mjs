@@ -11,7 +11,9 @@ const regions = process.argv.includes('--regions');
 const node = process.execPath;
 const steps = [
   ['lint', 'npx', ['eslint', '.']],
-  ['test', node, ['--test', 'test/*.test.js']],
+  // Speed tests are machine dependent: they run last as a warning (owner approved 2026-12-02,
+  // same as CI). Everything else blocks. See SPEED_WARN below.
+  ['test', node, ['--test', '--test-skip-pattern=build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap', 'test/*.test.js']],
   ['build', node, ['scripts/build.mjs', '--clean']],
   ['release:check', node, ['scripts/release-check.mjs']],
   ['smoke --extra', node, ['scripts/smoke.mjs', '--extra']],
@@ -46,6 +48,13 @@ for (const [name, cmd, args] of steps) {
   rows.push([name, ok ? 'pass' : isOpen ? 'OPEN' : 'FAIL', `${((Date.now() - t0) / 1000).toFixed(1)}s`]);
   if (isOpen) console.log(`OPEN (not passing, owner approved): ${open[openKey]}`);
   else if (!ok) { failed = true; break; }
+}
+// Speed tests: run and report, never block.
+{
+  const t0 = Date.now();
+  console.log('\n=== speed tests (warn only) ===');
+  const r = spawnSync(node, ['--test', '--test-name-pattern=build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap', 'test/*.test.js'], { stdio: 'inherit' });
+  rows.push(['speed tests', r.status === 0 ? 'pass' : 'SPEED WARN', `${((Date.now() - t0) / 1000).toFixed(1)}s`]);
 }
 console.log('\nstep                     result  time');
 for (const [n, s, t] of rows) console.log(`${n.padEnd(24)} ${s.padEnd(7)} ${t}`);

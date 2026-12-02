@@ -7,6 +7,19 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.15.3 release (2026-12-02)
+
+Still wrong (first):
+- Points (D3): the earning rate behind the prices is assumed (300 points a minute), not measured. Cars have prices but nothing sells them yet (showroom is D2). The weapon in hand is not saved across a reload (the unlock is). Drive-by does nothing until a pistol or SMG is bought, with no message. Scripts that expected a pistol at start were only checked by this release gate.
+- People (B2): far people are stretched low shapes that read as people only from about 16 m, no shadow under anyone (they look like they float), stiff idle arms, no flight phase in the run, a seated person's logic body stays 1.9 m from the bench (standing up jumps, a shot at the drawn body can miss), no get-in-car crouch (clean hide), no distinct female body, police and crew figures keep the old body, shader programs 61 against a Low budget of 48 (was already over), nothing measured on a phone.
+- Pedestrian proof (`seen c1`) passed in this gate run (it was open in 0.15.2) and is off the open list; siren and police proofs are still open (see 0.15.1).
+
+Release check change (owner approved 2026-12-02): `scripts/gate.mjs` runs the speed tests (build budget, H1 budget, per-call cost) last as a warning, like CI. They failed the same way on the live 0.15.2 code on a slower machine (one call 8 to 11 ms against an 8 ms limit, roads build 1.95 against 1.9), so they are listed, not blocking. Everything else still blocks.
+
+Test change (owner decision kept: weapons stay locked until bought): `scripts/smoke.mjs`, `scripts/smoke-extra.mjs` and `scripts/touch-test.mjs` now buy the weapon they use before using it, and the save check compares with `SAVE_VERSION` (4) instead of the literal 3. No check was removed.
+
+New: a points wallet (start 1,000,000,000, weapons locked until bought on the wheel, saved, save version 4 with migration), and better animated people (walk, run, idle, sit on benches, 20 looks, one-call crowd that cuts 40 visible people from 40 draw calls to 6).
+
 ## D3 Points as currency (2026-12-02; not released)
 
 Still wrong (first):

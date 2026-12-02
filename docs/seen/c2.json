@@ -1,17 +1,47 @@
 {
   "item": "c2",
   "pass": false,
-  "ms": 363727,
+  "ms": 2175732,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
   "quick": false,
-  "numbers": null,
+  "numbers": {
+    "pass0Cars": 16,
+    "heatMax": 1,
+    "pass0Staged": 40,
+    "pass1Cars": 9,
+    "pass1Staged": 35,
+    "pass2Cars": 19,
+    "pass2Staged": 48,
+    "pass3Cars": 8,
+    "pass3Staged": 70,
+    "pass4Cars": 16,
+    "pass4Staged": 23,
+    "pass5Cars": 17,
+    "pass5Staged": 55,
+    "signalCrossings": 0,
+    "redLightRuns": 0,
+    "movingClearedShare": 0.714,
+    "movingCars": 21,
+    "movingPulledOverAndStopped": 14,
+    "movingStopped": 15,
+    "movingYieldShare": 0.667,
+    "movingStoppedShare": 0.714,
+    "sirenOn": 1,
+    "playerMph": 35,
+    "cars": 80,
+    "stopped": 57,
+    "pulledOverAndStopped": 46,
+    "yieldFlagOn": 62,
+    "yieldShare": 0.575,
+    "stoppedShare": 0.713,
+    "stoppedAlreadyAt80": 59,
+    "driveSeconds": 1800
+  },
   "pictures": [],
-  "problems": [
-    "script threw: page.evaluate: TypeError: Cannot read properties of undefined (reading 'on')\n    at eval (eval at evaluate (:311:30), <anonymous>:136:176)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at Module.run (/home/user/gtdrv/scripts/seen/c2.mjs:368:30)\n    at async runSeen (/home/user/gtdrv/scripts/seen.mjs:259:14)\n    at async file:///home/user/gtdrv/scripts/seen.mjs:280:15"
-  ],
+  "problems": [],
   "pageErrors": []
 }

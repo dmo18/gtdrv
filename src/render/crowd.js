@@ -39,7 +39,11 @@ const TORSO_UP = SHOULDER_Y - HIP_Y;
 export function createCrowd(maxPeople = 48) {
   const max = maxPeople * CROWD_PARTS;
   const geo = new THREE.SphereGeometry(1, 6, 4);
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  // White vertex colors and a plain lit material with vertex colors: the same
+  // shader program as the parked cars' instanced hulls (systems/parked.js), so
+  // the crowd adds no program to the count.
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);

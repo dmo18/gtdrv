@@ -1,4 +1,5 @@
 // Extra end-to-end checks run by `npm run smoke -- --extra`.
+import { SAVE_VERSION } from '../src/core/save.js';
 export default async function extra(page, check) {
   // Advance the game by simulated seconds, independent of how fast the
   // test machine can draw frames.
@@ -296,6 +297,7 @@ export default async function extra(page, check) {
   const pre = await page.evaluate(() => {
     const g = window.__rw;
     const w = g.player.walker;
+    window.__rw.wallet.buy('weapon-fizz'); // locked until bought (D3)
     w.arms.weapon = 'fizz';
     w.arms.cool = 0;
     g.input.press('fire');
@@ -335,6 +337,7 @@ export default async function extra(page, check) {
     const yaw = ang + Math.PI;
     // Land about 2 m short of the car: a bounce off it stays in the blast.
     const pitch = -0.2 + ((7 - 6) / 19) * 0.8;
+    window.__rw.wallet.buy('weapon-fizz'); // locked until bought (D3)
     w.arms.weapon = 'fizz';
     w.arms.cool = 0;
     const thrown = g.combat.fire(w, Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
@@ -860,6 +863,7 @@ export default async function extra(page, check) {
     w.heading = w.pheading = 0;
     w.hp = w.maxHp || 100;
     w.life = 'ok';
+    window.__rw.wallet.buy('weapon-pistol'); // locked until bought (D3)
     w.arms.weapon = 'pistol';
     run(30);
     g.police.heat.level = 2;
@@ -1027,7 +1031,7 @@ export default async function extra(page, check) {
     const raw = JSON.parse(localStorage.getItem('rustwater.save.v1'));
     return { ok, spec: car.spec.id, color: car.color, x: car.x, z: car.z, health: car.health / car.spec.health, raw: raw.session, ver: raw.version, van: (raw.session.garage.find((e) => e.spec === 'van') || window.__van), garage: g.garage.length };
   });
-  check(saved.ok && saved.ver === 3 && saved.raw && saved.raw.mode === 'car' && saved.raw.craft.spec === 'pickup', `the stolen car is saved (${JSON.stringify(saved.raw ? saved.raw.craft : saved)})`);
+  check(saved.ok && saved.ver === SAVE_VERSION && saved.raw && saved.raw.mode === 'car' && saved.raw.craft.spec === 'pickup', `the stolen car is saved (${JSON.stringify(saved.raw ? saved.raw.craft : saved)})`);
   check(saved.raw && saved.raw.garage.some((e) => e.spec === 'van'), 'the van left earlier is in the saved garage');
   await page.reload();
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 30000 });

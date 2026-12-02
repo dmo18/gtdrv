@@ -1,7 +1,7 @@
 {
   "item": "c1",
-  "pass": false,
-  "ms": 261623,
+  "pass": true,
+  "ms": 190262,
   "map": "south-beach",
   "size": [
     780,
@@ -26,10 +26,10 @@
     "roadSeconds_walking": 17,
     "roadSeconds_fleeing": 0.2,
     "seatedInView": 7,
-    "chattingPairsInView": 1,
-    "shotPeopleNear": 3,
-    "shotRanWithinHalfSecond": 3,
-    "carDriveMeters": 52,
+    "chattingPairsInView": 3,
+    "shotPeopleNear": 5,
+    "shotRanWithinHalfSecond": 5,
+    "carDriveMeters": 241,
     "sidewalkPeopleHitByCar": 0,
     "pictures": 5
   },

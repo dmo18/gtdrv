@@ -49,6 +49,8 @@ try {
     await pg.waitForTimeout(1200);
     // The fleet (boats, tank, aircraft) is made over the first seconds of play: wait for it.
     await pg.waitForFunction(() => !window.__rw.fleet || window.__rw.fleet.ready, null, { timeout: 240000 });
+    // Weapons are locked until bought (owner decision, D3): buy them so the SWAP tests have weapons to switch.
+    await pg.evaluate(() => { const w = window.__rw.wallet; if (w && w.buy) for (const id of ['pistol', 'smg', 'scatter', 'lobber', 'fizz', 'sticky']) w.buy('weapon-' + id); });
     // Freeze the simulation: the test reads the touch source through input.poll() itself.
     await pg.evaluate(() => {
       const g = window.__rw;
