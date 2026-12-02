@@ -13,6 +13,9 @@ import { craftBox } from '../entities/onfoot.js';
 import { createPersonMesh, updatePersonMesh, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
+import { inRoadway, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT } from '../core/pedsense.js';
+import { PEOPLE } from '../core/realfeel.js';
+import { signalState } from '../world/citygen.js';
 import { createGridIndex, beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
 
 // Sidewalk lines checked against the buildings and the road in one step at
@@ -26,7 +29,7 @@ export const SPAWN_TRIES_PER_STEP = 4;
 const INSET = 2; // walking line, meters inside the block edge
 const RADIUS = 0.35;
 const STRIDE_LEN = 1.5;
-const FLEE_SPEED = 7;
+const FLEE_SPEED = PEOPLE.flee + 1; // m/s: the real flee speed 5.0 plus a spread down from 6
 const LOOKAHEAD_T = 1.2; // seconds
 const THREAT_DIST = 3.5; // meters (plus a share of the craft's size)
 const HYSTERESIS = 1.5;
@@ -36,6 +39,7 @@ const MOVING = 3; // m/s: faster craft are dodged, slower ones sidestepped
 const PT = { x: 0, z: 0 };
 const TH = { found: false, dx: 0, dz: 0, ox: 0, oz: 0, thr: 0 };
 const AS = { active: false, need: 0, dx: 0, dz: 0 };
+const LR = { x: 0, z: 0 }, FD = { dx: 0, dz: 0 }, SPD = { x: 0, z: 0 }, TT = { t: 0 };
 
 // ---------------------------------------------------------------------
 // Loop geometry
@@ -114,6 +118,10 @@ export function createPed(rng) {
     stuckT: 0,
     panicT: 0, // running away from gunfire (seconds left)
     asideT: 0, atx: 0, atz: 0, // stepping off the road for a siren vehicle (src/core/yield.js)
+    fax: 0, faz: 0, // the way away from the danger (fdx, fdz may turn toward a curb)
+    act: 'idle', // what the person is doing (core/pedpose.js), set every step
+    cs: { sx: 0, sz: 0, ex: 0, ez: 0, len: 0 }, cdx: 0, cdz: 0, nextBlock: null, crossNode: -1, crossHoriz: false, crossCool: rng.range(0, 8), waitT: 0, // C1: curb and crossing
+    senseT: rng.range(0, 0.2), roadT: 0, stillT: 0, vanish: false, leaveT: 0, ltx: 0, ltz: 0, hurry: false, seat: null,
   };
   return initActor(ped, 'civ');
 }
@@ -131,8 +139,8 @@ export function scarePed(ped, x, z, time = PANIC_T) {
     dz = Math.sin(ped.heading);
   }
   ped.panicT = Math.max(ped.panicT, time);
-  ped.fdx = dx;
-  ped.fdz = dz;
+  ped.fdx = ped.fax = dx;
+  ped.fdz = ped.faz = dz;
   ped.fleeSpeed = FLEE_SPEED - ped.rng.next() * 1.5;
   ped.state = 'fleeing';
   ped.fleeT = 0;
@@ -146,6 +154,8 @@ function setPos(ped, x, z) {
   ped.vx = ped.vz = ped.speed = 0;
   ped.moving = false;
   ped.startled = false;
+  ped.stillT = 0;
+  ped.vanish = false;
   ped.fleeT = 0;
   ped.stuckT = 0;
   ped.panicT = 0;
@@ -179,7 +189,7 @@ export function placePed(ped, block, rng = ped.rng, kind = 'loop') {
   const q = pointAt(block, ped.s);
   setPos(ped, q.x, q.z);
   ped.state = kind === 'chat' ? 'chatting' : 'walking';
-  if (kind === 'chat') ped.timer = rng.range(15, 45);
+  if (kind === 'chat') ped.timer = rng.range(45, 120);
   const a = pointAt(block, ped.s + ped.dir * 2);
   ped.heading = ped.pheading = Math.atan2(a.z - q.z, a.x - q.x);
   return ped;
@@ -291,14 +301,148 @@ function startFlee(ped, ctx) {
   ped.timer = 0;
 }
 
-function resumeWalking(ped) {
+function releaseSeat(ped) {
+  if (ped.seat) { ped.seat.taken = false; ped.seat = null; }
+}
+
+function resumeWalking(ped, ctx) {
+  releaseSeat(ped);
+  ped.nextBlock = null;
   if (ped.kind === 'jog') {
     ped.state = 'jogging';
     return;
   }
   ped.kind = 'loop';
   ped.state = 'walking';
-  ped.s = nearestS(ped.block, ped.x, ped.z);
+  const b = ped.block;
+  ped.s = nearestS(b, ped.x, ped.z);
+  // Ended up far from the old line (a scare in the road): take the nearest line here.
+  if (ctx && ctx.findLine && b.seg) {
+    pointAt(b, ped.s);
+    const ex = PT.x - ped.x, ez = PT.z - ped.z;
+    if (ex * ex + ez * ez > 36) {
+      const nb = ctx.findLine(ped.x, ped.z, 0, 0, b);
+      if (nb) {
+        ctx.moveBlock(ped, nb);
+        ped.s = nearestS(nb, ped.x, ped.z);
+      }
+    }
+  }
+}
+
+// What a person is doing, in the words of core/pedpose.js.
+function actOf(ped) {
+  if (ped.life && ped.life !== 'ok') return 'down';
+  switch (ped.state) {
+    case 'fleeing': return ped.panicT > 0 ? 'run' : 'flee';
+    case 'jogging': return 'run';
+    case 'walking': return ped.speed > 0.2 ? 'walk' : 'idle';
+    case 'crossing': return ped.hurry ? 'run' : 'walk';
+    case 'waiting': return 'wait';
+    case 'sitting': return 'sit';
+    case 'chatting': return 'chat';
+    default: return 'idle';
+  }
+}
+
+// Once every 0.2 s: keep out of the roadway, run from a fast car, hurry
+// across when one comes (docs/DESIGN_SB.md C1).
+function sense(ped, dt, ctx, vs) {
+  ped.senseT -= dt;
+  if (ped.senseT > 0) return;
+  if (ctx.senseLeft !== undefined) {
+    if (ctx.senseLeft <= 0) { ped.senseT = 0; return; } // a few looks a step; the rest next step
+    ctx.senseLeft--;
+  }
+  ped.senseT = 0.2;
+  const city = ctx.city;
+  if (!city || (ped.block && ped.block.onStreet)) return;
+  const st = ped.state, x = ped.x, z = ped.z;
+  const onRoad = inRoadway(city, x, z);
+  // Pinned in the road (a barrier, a prop, a jam): out of sight, the system takes the person off.
+  if (onRoad && ped.speed < 0.2) {
+    ped.stillT += 0.2;
+    if (ped.stillT >= 1.4 && ctx.player) {
+      const dx = x - ctx.player.x, dz = z - ctx.player.z;
+      if (dx * dx + dz * dz > 400) ped.vanish = true;
+    }
+  } else ped.stillT = 0;
+  if (st === 'fleeing') {
+    if (ped.panicT <= 0) return;
+    if (onRoad) {
+      // Away from the danger when that way reaches a curb within 12 m, else the nearest curb.
+      let clear = false;
+      for (let r = 3; r <= 12 && !clear; r += 3) clear = !inRoadway(city, x + ped.fdx * r, z + ped.fdz * r);
+      if (!clear && leaveRoad(city, x, z, LR)) {
+        const dx = LR.x - x, dz = LR.z - z, l = Math.sqrt(dx * dx + dz * dz) || 1;
+        ped.fdx = dx / l;
+        ped.fdz = dz / l;
+      }
+    } else if (safeFleeDir(city, x, z, ped.fdx, ped.fdz, FD)) {
+      ped.fdx = FD.dx;
+      ped.fdz = FD.dz;
+    }
+    return;
+  }
+  if (st === 'crossing') {
+    ped.hurry = carClosing(vs.a, vs.n, x, z, 25) > 4;
+    return;
+  }
+  if (onRoad) {
+    ped.roadT += 0.2;
+    if (ped.roadT > 0.4 && ped.asideT <= 0 && ped.leaveT <= 0 && leaveRoad(city, x, z, LR)) {
+      ped.leaveT = 1.5;
+      ped.ltx = LR.x;
+      ped.ltz = LR.z;
+    }
+  } else {
+    ped.roadT = 0;
+    if (speederNear(vs.a, vs.n, x, z, SPD)) scarePed(ped, SPD.x, SPD.z, 2.5);
+  }
+}
+
+// At the end of a sidewalk line: a corner to cross? Sets the ped waiting.
+function tryCross(ped, ctx) {
+  const b = ped.block, city = ctx.city;
+  const p2 = 2 * b.len;
+  let sm = ped.s % p2;
+  if (sm < 0) sm += p2;
+  const t = sm < b.len ? sm : p2 - sm;
+  const along = (sm < b.len ? 1 : -1) * ped.dir;
+  let dx, dz, node;
+  if (t > b.len - 1.2 && along > 0) { dx = b.ux; dz = b.uz; node = b.nb; } else if (t < 1.2 && along < 0) { dx = -b.ux; dz = -b.uz; node = b.na; } else return;
+  const ex = b.ax + b.ux * (along > 0 ? b.len : 0) - ped.x, ez = b.az + b.uz * (along > 0 ? b.len : 0) - ped.z;
+  if (ex * ex + ez * ez > 6.25) return;
+  ped.crossCool = 6;
+  const sts = ctx.stats;
+  if (sts) sts.atEnd++;
+  if (!ped.rng.chance(0.8)) return;
+  if (!crossingAhead(city, ped.x, ped.z, dx, dz, ped.cs)) { if (sts) sts.noRoad++; return; }
+  const nb = ctx.findLine(ped.cs.ex, ped.cs.ez, dx, dz, b);
+  if (!nb) { if (sts) sts.noLine++; return; }
+  ped.nextBlock = nb;
+  ped.cdx = dx;
+  ped.cdz = dz;
+  ped.crossNode = node;
+  ped.crossHoriz = b.horiz;
+  ped.state = 'waiting';
+  ped.waitT = 0;
+  ped.speed = 0;
+}
+
+function landCrossing(ped, ctx) {
+  const nb = ped.nextBlock;
+  ped.nextBlock = null;
+  ped.crossCool = 10;
+  ped.hurry = false;
+  if (ctx.stats) ctx.stats.landed++;
+  ped.kind = 'loop';
+  ped.state = 'walking';
+  if (!nb) return;
+  ctx.moveBlock(ped, nb);
+  const t = nearestS(nb, ped.x, ped.z);
+  ped.dir = 1;
+  ped.s = ped.cdx * nb.ux + ped.cdz * nb.uz >= 0 ? t : 2 * nb.len - t;
 }
 
 // ---------------------------------------------------------------------
@@ -314,6 +458,8 @@ export function stepPed(ped, dt, ctx) {
   if (ped.life && ped.life !== 'ok') {
     ped.vx = ped.vz = ped.speed = 0;
     ped.moving = false;
+    ped.act = 'down';
+    releaseSeat(ped);
     return ped;
   }
   const { city, collision, vehicles, player } = ctx;
@@ -326,20 +472,23 @@ export function stepPed(ped, dt, ctx) {
     ped.state = 'fleeing';
     if (ped.panicT <= 0) {
       ped.panicT = 0;
-      resumeWalking(ped);
+      resumeWalking(ped, ctx);
     }
   } else if (ped.state === 'fleeing') {
     ped.fleeT += dt;
     scanThreat(ped, vs, HYSTERESIS);
-    if (!TH.found && ped.fleeT > 0.4) resumeWalking(ped);
+    if (!TH.found && ped.fleeT > 0.4) resumeWalking(ped, ctx);
   } else {
     scanThreat(ped, vs, 0);
     if (TH.found) startFlee(ped, ctx);
   }
 
+  if (ctx.city) sense(ped, dt, ctx, vs);
+
   // A siren vehicle coming up the road: step to the curb side and wait.
   // This is not a scare: no panic, no heat, nobody runs into traffic.
   if (ped.asideT > 0) ped.asideT -= dt;
+  if (ped.leaveT > 0) ped.leaveT -= dt;
   const sirens = ctx.sirens;
   if (sirens && sirens.length && ped.panicT <= 0 && ped.state !== 'fleeing') {
     for (let i = 0; i < sirens.length; i++) {
@@ -364,12 +513,13 @@ export function stepPed(ped, dt, ctx) {
     // Running from gunfire: away from the source, sliding along walls.
     wvx = ped.fdx * ped.fleeSpeed;
     wvz = ped.fdz * ped.fleeSpeed;
-    if (ped.speed < 1 && ped.fleeT > 0.3) {
+    if (ped.vx * ped.fdx + ped.vz * ped.fdz < 1.2 && ped.fleeT > 0.3) {
       // Blocked: turn a quarter away and keep going.
       const t = ped.fdx;
       ped.fdx = -ped.fdz * ped.dir;
       ped.fdz = t * ped.dir;
       ped.fleeT = 0;
+      ped.senseT = 0.8; // let the turn run before the road sense looks again
     }
     ped.fleeT += dt;
   } else if (st === 'fleeing') {
@@ -380,10 +530,42 @@ export function stepPed(ped, dt, ctx) {
       wvx = ped.fdx * ped.fleeSpeed;
       wvz = ped.fdz * ped.fleeSpeed;
     }
+  } else if (st === 'waiting') {
+    // At the curb: stand and face the far side until the walk phase or a gap.
+    ped.waitT += dt;
+    ped.heading = Math.atan2(ped.cdz, ped.cdx);
+    if (mayCross(ctx.city.nodes[ped.crossNode], ped.crossHoriz, ctx.time || 0, vs.a, vs.n, ped.cs)) {
+      ped.state = 'crossing';
+      ped.hurry = false;
+      if (ctx.stats) {
+        ctx.stats.started++;
+        const nd = ctx.city.nodes[ped.crossNode];
+        if (nd && nd.signal && signalState(nd, ped.crossHoriz, ctx.time || 0) === 'red') ctx.stats.onRed++;
+      }
+    } else if (ped.waitT > MAX_WAIT) {
+      ped.crossCool = 20;
+      if (ctx.stats) ctx.stats.gaveUp++;
+      resumeWalking(ped, ctx);
+    }
+  } else if (st === 'crossing') {
+    // Straight across to the far curb, briskly; hurry when a car closes.
+    const ex = ped.cs.ex - ped.x, ez = ped.cs.ez - ped.z;
+    const d = Math.sqrt(ex * ex + ez * ez);
+    accel = 10;
+    if (d < 0.8) landCrossing(ped, ctx);
+    else {
+      const sp = ped.hurry ? HURRY_SPEED : CROSS_SPEED;
+      wvx = (ex / d) * sp;
+      wvz = (ez / d) * sp;
+    }
+  } else if (st === 'sitting') {
+    accel = 20;
+    ped.timer -= dt;
+    if (ped.timer <= 0) resumeWalking(ped, ctx);
   } else if (st === 'paused' || st === 'chatting') {
     ped.timer -= dt;
     if (ped.timer <= 0) {
-      if (st === 'chatting') resumeWalking(ped);
+      if (st === 'chatting') resumeWalking(ped, ctx);
       else ped.state = ped.kind === 'jog' ? 'jogging' : 'walking';
     }
   } else {
@@ -399,6 +581,7 @@ export function stepPed(ped, dt, ctx) {
       }
     } else {
       pace = ped.pace;
+      const b0 = ped.block;
       const q = pointAt(ped.block, ped.s);
       tx = q.x;
       tz = q.z;
@@ -408,8 +591,10 @@ export function stepPed(ped, dt, ctx) {
         ped.s += ped.dir * pace * dt;
         ped.travel += pace * dt;
       }
+      if (ped.crossCool > 0) ped.crossCool -= dt;
+      else if (ctx.findLine && ped.kind === 'loop' && b0.seg && !b0.onStreet && b0.na !== undefined) tryCross(ped, ctx);
       ped.nextPause -= dt;
-      if (ped.nextPause <= 0) {
+      if (ped.nextPause <= 0 && ped.state === 'walking') {
         ped.nextPause = ped.rng.range(8, 25);
         ped.state = 'paused';
         ped.timer = ped.rng.range(1.5, 5);
@@ -433,6 +618,16 @@ export function stepPed(ped, dt, ctx) {
     } else ped.stuckT = 0;
   }
 
+  if (ped.leaveT > 0 && ped.asideT <= 0 && st !== 'fleeing' && st !== 'crossing') {
+    const ex = ped.ltx - ped.x, ez = ped.ltz - ped.z;
+    const d = Math.sqrt(ex * ex + ez * ez);
+    accel = 12;
+    wvx = wvz = 0;
+    if (d > 0.1) {
+      wvx = (ex / d) * CROSS_SPEED;
+      wvz = (ez / d) * CROSS_SPEED;
+    }
+  }
   if (ped.asideT > 0 && st !== 'fleeing') {
     const ex = ped.atx - ped.x, ez = ped.atz - ped.z;
     const d = Math.sqrt(ex * ex + ez * ez);
@@ -512,6 +707,7 @@ export function stepPed(ped, dt, ctx) {
     const want = Math.atan2(nz - oz, nx - ox);
     ped.heading = angleDiff(ped.heading + angleDiff(want, ped.heading) * Math.min(1, 10 * dt), 0);
   }
+  ped.act = actOf(ped);
   return ped;
 }
 
@@ -650,12 +846,12 @@ function buildAreas(city) {
       if (e.ped) {
         // A pedestrian street is paved curb to curb: two busy lines on the
         // street itself, a quarter of its width either side of the middle.
-        for (let side = -1; side <= 1; side += 2) pushLine(areas, na, ux, uz, t0, len, mid + side * e.width / 4, district, PED_DENSITY, true);
+        for (let side = -1; side <= 1; side += 2) pushLine(areas, na, ux, uz, t0, len, mid + side * e.width / 4, district, PED_DENSITY, true, e);
         continue;
       }
       for (let side = -1; side <= 1; side += 2) {
         if (side < 0 && e.median > 0) continue;
-        pushLine(areas, na, ux, uz, t0, len, mid + side * (e.width / 2 + SIDE_GAP), district, 0, false);
+        pushLine(areas, na, ux, uz, t0, len, mid + side * (e.width / 2 + SIDE_GAP), district, 0, false, e);
       }
     }
   }
@@ -697,12 +893,13 @@ const WALK_LOTS = new Set(['park', 'plaza', 'beach']);
 const LP = { x: 0, z: 0 };
 
 // One walking line `o` m right of the node line, `len` m from t0 on.
-function pushLine(areas, na, ux, uz, t0, len, o, district, dens, onStreet) {
+function pushLine(areas, na, ux, uz, t0, len, o, district, dens, onStreet, e) {
   const ax = na.x + ux * t0 - uz * o, az = na.z + uz * t0 + ux * o;
   const bx = ax + ux * len, bz = az + uz * len;
   areas.push({
     id: areas.length, x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz),
     district, seg: true, ax, az, ux, uz, len, ok: 0, dens, onStreet,
+    na: e ? e.a : undefined, nb: e ? e.b : undefined, horiz: e ? !!e.horizontal : false,
   });
 }
 
@@ -713,23 +910,51 @@ function lineUsable(city, b) {
   let bad = 0, n = 0;
   for (let s = 0; s < b.len; s += 6, n++) {
     pointAt(b, s);
-    if ((city.inBuilding && city.inBuilding(PT.x, PT.z, 0.6)) || (!b.onStreet && city.onRoad && city.onRoad(PT.x, PT.z))) bad++;
+    if ((city.inBuilding && city.inBuilding(PT.x, PT.z, 0.6)) || (!b.onStreet && inRoadway(city, PT.x, PT.z))) bad++;
     else if (b.lot !== undefined) {
       // A lot stroll: on that lot, on land, off every road.
       const l = city.lotAt(PT.x, PT.z);
       if (!l || l.id !== b.lot || (city.onRoad && city.onRoad(PT.x, PT.z)) || (city.isLand && !city.isLand(PT.x, PT.z))) bad++;
     }
   }
-  b.ok = bad <= n * 0.15 ? 1 : 2;
+  b.ok = bad <= n * 0.08 ? 1 : 2;
   return b.ok === 1;
 }
 
 export function createPeds(game, { max = 30 } = {}) {
   const city = game.city;
   const slots = []; // { ped, mesh }
-  const ctx = { city, collision: game.collision, vehicles: game.vehicles, player: game.player, sirens: [], vs: createVehicleSnap() };
+  const ctx = { city, collision: game.collision, vehicles: game.vehicles, player: game.player, sirens: [], vs: createVehicleSnap(), time: 0, findLine: null, moveBlock: null, stats: { started: 0, landed: 0, onRed: 0, atEnd: 0, noRoad: 0, noLine: 0, gaveUp: 0 } };
   const { areas: blocks, grid } = buildAreas(city);
   const onBlock = new Int16Array(blocks.length); // active peds per block or plaza
+  // The sidewalk line (not a pedestrian street) within 4 m of (x, z), and
+  // when (dx, dz) is given, running along it; never `skip`. For landing a
+  // crossing and for a person who ended far from their line.
+  ctx.findLine = (x, z, dx, dz, skip, r2 = 16) => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    let best = null, bd = r2;
+    for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      for (let gz = cz - 1; gz <= cz + 1; gz++) {
+        const list = grid.get(gx * 8192 + gz);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const b = blocks[list[k]];
+          if (!b.seg || b.onStreet || b === skip || b.na === undefined) continue;
+          if (dx !== 0 || dz !== 0) { const dot = b.ux * dx + b.uz * dz; if (dot < 0.85 && dot > -0.85) continue; }
+          if (!b.ok && !lineUsable(city, b)) continue;
+          if (b.ok === 2) continue;
+          const d2 = segDist2(x, z, b.ax, b.az, b.ax + b.ux * b.len, b.az + b.uz * b.len, TT);
+          if (d2 < bd) { bd = d2; best = b; }
+        }
+      }
+    }
+    return best;
+  };
+  ctx.moveBlock = (ped, nb) => {
+    if (ped.block) onBlock[ped.block.id]--;
+    ped.block = nb;
+    onBlock[nb.id]++;
+  };
   const cand = new Int32Array(blocks.length);
   const candW = new Float32Array(blocks.length);
   const seenScan = new Int32Array(blocks.length);
@@ -782,6 +1007,7 @@ export function createPeds(game, { max = 30 } = {}) {
   function deactivate(slot) {
     const p = slot.ped;
     if (p.block) onBlock[p.block.id]--;
+    if (p.seat) { p.seat.taken = false; p.seat = null; }
     removeActor(game, p);
     p.active = false;
     p.block = null;
@@ -870,11 +1096,19 @@ export function createPeds(game, { max = 30 } = {}) {
     const ped = slot.ped;
     const rng = game.rng;
     const park = block.district === 'park' && !block.seg;
-    let kind = park ? (rng.chance(0.5) ? 'jog' : 'loop') : rng.chance(0.14) && active + 1 < cap() ? 'chat' : 'loop';
+    let kind = park ? (rng.chance(0.5) ? 'jog' : 'loop') : rng.chance(0.3) && active + 1 < cap() ? 'chat' : 'loop';
     if (kind === 'chat' && spawnsLeft(game) < 2) kind = 'loop'; // a pair is two spawns
     let ok = false;
     for (let tries = 0; tries < 10 && !ok; tries++) {
       placePed(ped, block, rng, kind);
+      // A third of the walkers on a street's sidewalk start 3 to 30 m from a corner, walking to it.
+      if (kind === 'loop' && block.seg && !block.onStreet && block.na !== undefined && block.len > 40 && rng.chance(0.35)) {
+        const r = rng.range(3, 30);
+        if (rng.chance(0.5)) { ped.dir = 1; ped.s = block.len - r; } else { ped.dir = -1; ped.s = r; }
+        const q = pointAt(block, ped.s);
+        setPos(ped, q.x, q.z);
+        ped.crossCool = 0;
+      }
       const d = Math.hypot(ped.x - px, ped.z - pz);
       if (d < nearMin || d > farMax) continue;
       if (unseen(px, pz, ped.x, ped.z) || anywhere) ok = true;
@@ -933,7 +1167,7 @@ export function createPeds(game, { max = 30 } = {}) {
       let far = -1, fd = -1;
       for (let i = 0; i < slots.length; i++) {
         const p = slots[i].ped;
-        if (!p.active) continue;
+        if (!p.active || p.state === 'sitting') continue;
         const d = Math.hypot(p.x - px, p.z - pz);
         if (d > fd) { fd = d; far = i; }
       }
@@ -944,6 +1178,7 @@ export function createPeds(game, { max = 30 } = {}) {
     fillLeft = first ? limit + 6 : active < limit * 0.6 ? 3 : 1;
     misses = 0;
     fill();
+    trySit(px, pz, first);
   }
 
   // The spawns the last scan asked for, a couple a step through the shared
@@ -971,6 +1206,118 @@ export function createPeds(game, { max = 30 } = {}) {
     }
     if (active >= limit) fillLeft = 0;
     if (fillLeft <= 0 && firstLeft <= 0) first = false;
+  }
+
+  // Benches: the lots' own dressing (city.dressLot), read one lot a step as
+  // the player nears it; people sit on free ones (docs/DESIGN_SB.md C1).
+  const SIT_MAX = 8;
+  const lotGrid = new Map();
+  const benchCache = new Map(); // lot id -> [{ x, z, h, taken }]
+  let lotsReady = false;
+  const benchPending = new Set();
+  function indexLots() {
+    lotsReady = true;
+    const lots = city.lots;
+    if (!lots || typeof city.dressLot !== 'function') return;
+    for (let i = 0; i < lots.length; i++) {
+      const l = lots[i];
+      if (l.type === 'carpark' || l.type === 'garage') continue;
+      for (let cx = Math.floor(l.x0 / CELL); cx <= Math.floor(l.x1 / CELL); cx++) {
+        for (let cz = Math.floor(l.z0 / CELL); cz <= Math.floor(l.z1 / CELL); cz++) {
+          const key = cx * 8192 + cz;
+          let list = lotGrid.get(key);
+          if (!list) lotGrid.set(key, (list = []));
+          list.push(l);
+        }
+      }
+    }
+  }
+  function benchesOf(l, build) {
+    let arr = benchCache.get(l.id);
+    if (arr || !build) return arr;
+    arr = [];
+    const feats = city.dressLot(l, []);
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
+      if (f.kind === 'bench') arr.push({ x: f.x, z: f.z, h: f.heading || 0, taken: false });
+    }
+    benchCache.set(l.id, arr);
+    return arr;
+  }
+  function trySit(px, pz, anywhere) {
+    if (!lotsReady) indexLots();
+    if (lotGrid.size === 0 || spawnsLeft(game) < 1) return;
+    let seated = 0;
+    for (let i = 0; i < slots.length; i++) if (slots[i].ped.active && slots[i].ped.state === 'sitting') seated++;
+    if (seated >= SIT_MAX) return;
+    const cx0 = Math.floor((px - FAR) / CELL), cx1 = Math.floor((px + FAR) / CELL);
+    const cz0 = Math.floor((pz - FAR) / CELL), cz1 = Math.floor((pz + FAR) / CELL);
+    let built = 0;
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const list = lotGrid.get(cx * 8192 + cz);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const l = list[k];
+          if (l.x1 < px - FAR || l.x0 > px + FAR || l.z1 < pz - FAR || l.z0 > pz + FAR) continue;
+          let arr = benchCache.get(l.id);
+          if (!arr) {
+            // Dressing a lot costs hundreds of map queries: in the later queue (idle frames) when there is one.
+            if (typeof game.later === 'function') {
+              if (!benchPending.has(l.id) && benchPending.size < 4) { benchPending.add(l.id); game.later(() => { benchesOf(l, true); benchPending.delete(l.id); }); }
+              continue;
+            }
+            if (built >= 1) continue;
+            built++;
+            arr = benchesOf(l, true);
+          }
+          for (let j = 0; j < arr.length; j++) {
+            const b = arr[j];
+            if (b.taken) continue;
+            const d = Math.hypot(b.x - px, b.z - pz);
+            if (d > FAR || (d < NEAR && !anywhere)) continue;
+            if (!anywhere && !unseen(px, pz, b.x, b.z) && d < FAR_SEEN) continue;
+            if (game.rng.next() > (anywhere ? 0.6 : 0.25)) continue;
+            if (seatOn(b)) return;
+          }
+        }
+      }
+    }
+  }
+  function seatOn(b) {
+    if (active >= cap()) {
+      // Full: a walker far off gives up the place (sitters count toward the cap).
+      const px = game.player.x, pz = game.player.z;
+      let far = -1, fd = 30 * 30;
+      for (let i = 0; i < slots.length; i++) {
+        const p = slots[i].ped;
+        if (!p.active || p.state === 'sitting') continue;
+        const d = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
+        if (d > fd) { fd = d; far = i; }
+      }
+      if (far < 0) return false;
+      deactivate(slots[far]);
+      active--;
+    }
+    const slot = freeSlot();
+    if (!slot) return false;
+    const line = ctx.findLine(b.x, b.z, 0, 0, null, 900); // a bench in a lawn: the nearest line within 30 m
+    if (!line) return false;
+    const ped = slot.ped;
+    placePed(ped, line, game.rng, 'loop');
+    setPos(ped, b.x, b.z);
+    if (game.actors && !addActor(game, ped)) { ped.active = false; ped.block = null; return false; }
+    takeSpawn(game);
+    ped.state = 'sitting';
+    ped.timer = game.rng.range(60, 180);
+    ped.heading = ped.pheading = b.h;
+    ped.s = nearestS(line, b.x, b.z);
+    ped.seat = b;
+    b.taken = true;
+    onBlock[line.id]++;
+    active++;
+    slot.mesh.visible = true;
+    return true;
   }
 
   // Nearest block that has a sidewalk loop (for a ped placed off-loop).
@@ -1056,6 +1403,7 @@ export function createPeds(game, { max = 30 } = {}) {
     get count() { return active; },
     slots,
     spawnFleeing,
+    stats: ctx.stats,
     fixedUpdate(dt) {
       const p = game.player;
       if (p.y > SKY || (city.shoreDist && city.shoreDist(p.x, p.z) < SEA)) {
@@ -1086,6 +1434,8 @@ export function createPeds(game, { max = 30 } = {}) {
         if (firstLeft <= 0 && fillLeft <= 0) first = false;
       } else firstLeft = 0;
       ctx.vehicles = game.vehicles;
+      ctx.time = game.time || 0;
+      ctx.senseLeft = 4;
       ctx.player = p;
       collectSirens(game.vehicles, ctx.sirens);
       snapVehicles(game.vehicles, ctx.vs);
@@ -1094,6 +1444,7 @@ export function createPeds(game, { max = 30 } = {}) {
         if (!ped.active) continue;
         stepPed(ped, dt, ctx);
         if (ped.startled) game.events.emit('pedStartled', ped);
+        if (ped.vanish) { deactivate(slots[i]); continue; }
         // Faded out after a knock-out: free the slot (respawns out of view).
         if (ped.fade >= 1) deactivate(slots[i]);
       }

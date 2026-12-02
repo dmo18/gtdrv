@@ -1,0 +1,46 @@
+{
+  "item": "c1",
+  "pass": false,
+  "ms": 269144,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "corners": 3,
+    "reachedCorner": 57,
+    "noRoadAhead": 13,
+    "noLandingLine": 17,
+    "waitedTooLong": 2,
+    "watchSeconds": 450,
+    "personSeconds": 10282,
+    "roadSecondsOutsideCrossing": 154.7,
+    "roadSharePercent": 1.5,
+    "standingInLaneOver2s": 0,
+    "crossingsStarted": 8,
+    "crossingsLanded": 8,
+    "crossingsOnRed": 0,
+    "maxPeopleActive": 30,
+    "roadSeconds_walking": 145.5,
+    "roadSeconds_fleeing": 3.5,
+    "roadSeconds_paused": 5.7,
+    "seatedInView": 7,
+    "chattingPairsInView": 0,
+    "shotPeopleNear": 4,
+    "shotRanWithinHalfSecond": 4,
+    "carDriveMeters": 490,
+    "sidewalkPeopleHitByCar": 0,
+    "pictures": 5
+  },
+  "pictures": [
+    "docs/preview/seen-c1-wait.png",
+    "docs/preview/seen-c1-cross.png",
+    "docs/preview/seen-c1-sit.png",
+    "docs/preview/seen-c1-chat.png",
+    "docs/preview/seen-c1-flee.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}
