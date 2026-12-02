@@ -11,23 +11,36 @@
 // private copy.
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
+import { makePose, makeAnim, stepAnim, poseOf } from '../core/pedanim.js';
 import { buildPerson, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
 
-// Clothing color sets for the player and pedestrians. `outfit`: tee,
-// long (long sleeves), jacket (open jacket over a shirt), hoodie, dress
+// Clothing color sets for the player and pedestrians. `outfit`: tee, tank
+// (bare arms), long (long sleeves), jacket (open jacket over a shirt), hoodie, dress
 // shirt; `hairStyle`: short, long, bun, bald, cap; `build`: 0 slim .. 1
-// broad.
+// broad; `belly` 0..1; `legs`: 'shorts' bares the lower leg; `height` and
+// `girth` scale the whole figure.
 export const PERSON_PALETTES = [
   { shirt: 0x3a6ea5, trousers: 0x2b2f3a, skin: 0xe0b48c, hair: 0x2a1c12, outfit: 'tee', hairStyle: 'short', build: 0.6 },
-  { shirt: 0xc8553d, trousers: 0x3d3a33, skin: 0x8d5a3b, hair: 0x141010, outfit: 'jacket', inner: 0xe8e4da, hairStyle: 'short', build: 0.8 },
-  { shirt: 0x6b8f4e, trousers: 0x4a3b2a, skin: 0xf1c9a5, hair: 0xb07a3a, outfit: 'long', hairStyle: 'long', build: 0.2 },
-  { shirt: 0xe8d36a, trousers: 0x29384d, skin: 0xc68e62, hair: 0x3b2516, outfit: 'tee', hairStyle: 'bun', build: 0.25 },
-  { shirt: 0x8a4f8f, trousers: 0x1f1f24, skin: 0x5e3c28, hair: 0x0f0c0a, outfit: 'hoodie', hairStyle: 'bald', build: 0.7 },
-  { shirt: 0xeeeeea, trousers: 0x6a6f78, skin: 0xd9a87e, hair: 0x6d6d6d, outfit: 'dress', hairStyle: 'short', build: 0.55 },
-  { shirt: 0x2f8f8a, trousers: 0x8a7a5c, skin: 0xa86f4a, hair: 0x1a120c, outfit: 'tee', hairStyle: 'cap', hat: 0x24303c, build: 0.5 },
-  { shirt: 0xd9833b, trousers: 0x2e3b2a, skin: 0xedc3a0, hair: 0xc9a25a, outfit: 'long', hairStyle: 'long', build: 0.15 },
-  { shirt: 0x444b55, trousers: 0x6b4a33, skin: 0x7a4b30, hair: 0x231710, outfit: 'jacket', inner: 0xb8c4cc, hairStyle: 'short', build: 0.9 },
-  { shirt: 0xb83a5e, trousers: 0x33405a, skin: 0xe6bc96, hair: 0x5a2e1a, outfit: 'tee', hairStyle: 'bun', build: 0.3 },
+  { shirt: 0xc8553d, trousers: 0x3d3a33, skin: 0x8d5a3b, hair: 0x141010, outfit: 'jacket', inner: 0xe8e4da, hairStyle: 'short', build: 0.8, height: 1.04 },
+  { shirt: 0x6b8f4e, trousers: 0x4a3b2a, skin: 0xf1c9a5, hair: 0xb07a3a, outfit: 'long', hairStyle: 'long', build: 0.2, height: 0.93, girth: 0.95 },
+  { shirt: 0xe8d36a, trousers: 0x29384d, skin: 0xc68e62, hair: 0x3b2516, outfit: 'tee', hairStyle: 'bun', build: 0.25, height: 0.95 },
+  { shirt: 0x8a4f8f, trousers: 0x1f1f24, skin: 0x5e3c28, hair: 0x0f0c0a, outfit: 'hoodie', hairStyle: 'bald', build: 0.7, height: 1.06 },
+  { shirt: 0xeeeeea, trousers: 0x6a6f78, skin: 0xd9a87e, hair: 0x6d6d6d, outfit: 'dress', hairStyle: 'short', build: 0.55, belly: 0.5 },
+  { shirt: 0x2f8f8a, trousers: 0x8a7a5c, skin: 0xa86f4a, hair: 0x1a120c, outfit: 'tee', hairStyle: 'cap', hat: 0x24303c, build: 0.5, legs: 'shorts' },
+  { shirt: 0xd9833b, trousers: 0x2e3b2a, skin: 0xedc3a0, hair: 0xc9a25a, outfit: 'long', hairStyle: 'long', build: 0.15, height: 0.97 },
+  { shirt: 0x444b55, trousers: 0x6b4a33, skin: 0x7a4b30, hair: 0x231710, outfit: 'jacket', inner: 0xb8c4cc, hairStyle: 'short', build: 0.9, girth: 1.08 },
+  { shirt: 0xb83a5e, trousers: 0x33405a, skin: 0xe6bc96, hair: 0x5a2e1a, outfit: 'tee', hairStyle: 'bun', build: 0.3, height: 0.91 },
+  // Beach wear and more builds (B2): shorts, tank tops, a belly, tall and short.
+  { shirt: 0xf2f0e8, trousers: 0x2a7fb0, skin: 0xb9794f, hair: 0x1b130d, outfit: 'tank', hairStyle: 'short', build: 0.85, legs: 'shorts', height: 1.05, girth: 1.06 },
+  { shirt: 0xff6f91, trousers: 0xf3ead8, skin: 0xf0c6a4, hair: 0xd8b56a, outfit: 'tank', hairStyle: 'long', build: 0.1, legs: 'shorts', height: 0.92, girth: 0.93 },
+  { shirt: 0x38b6a6, trousers: 0x1d2530, skin: 0x4a2f20, hair: 0x0c0a09, outfit: 'tee', hairStyle: 'short', build: 0.75, legs: 'shorts', height: 1.08 },
+  { shirt: 0xe9b949, trousers: 0x7a5a3c, skin: 0xd2a077, hair: 0x8a8a8a, outfit: 'tee', hairStyle: 'bald', build: 0.7, belly: 1, legs: 'shorts', height: 0.96, girth: 1.16 },
+  { shirt: 0x9ad0ec, trousers: 0xe6dfd0, skin: 0x9a6442, hair: 0x20150e, outfit: 'dress', hairStyle: 'bun', build: 0.2, height: 0.94, girth: 0.96 },
+  { shirt: 0x1f2a44, trousers: 0xc9b48a, skin: 0xe8c09c, hair: 0x4a3020, outfit: 'long', hairStyle: 'cap', hat: 0xb03a2e, build: 0.6, belly: 0.7, girth: 1.12 },
+  { shirt: 0xf08a4b, trousers: 0x2f6f4f, skin: 0x6a432c, hair: 0x100c0a, outfit: 'tank', hairStyle: 'bun', build: 0.3, legs: 'shorts', height: 0.98 },
+  { shirt: 0xdcdcdc, trousers: 0x3b3b40, skin: 0xf3d2b4, hair: 0xa8482a, outfit: 'hoodie', hairStyle: 'long', build: 0.25, legs: 'shorts', height: 0.9, girth: 0.94 },
+  { shirt: 0x7ac74f, trousers: 0x20242c, skin: 0xc99a6c, hair: 0x2c1d12, outfit: 'tee', hairStyle: 'cap', hat: 0xf2f0e8, build: 0.45, height: 1.1, girth: 0.95 },
+  { shirt: 0x6a4fb0, trousers: 0xd9c7a8, skin: 0x83543a, hair: 0x181210, outfit: 'tee', hairStyle: 'long', build: 0.2, belly: 0.6, legs: 'shorts', height: 0.93, girth: 1.1 },
 ];
 
 // Looks the systems pass without an outfit (police officers, the rival
@@ -42,6 +55,7 @@ export function resolveLook(p = {}) {
     shirt: p.shirt ?? d.shirt, trousers: p.trousers ?? d.trousers, skin: p.skin ?? d.skin, hair: p.hair ?? d.hair,
     outfit: p.outfit || 'tee', hairStyle: p.hairStyle || 'short', build: p.build ?? 0.6, inner: p.inner ?? 0xe6e2d8,
     shoes: p.shoes ?? 0x1c1a18, hat: p.hat ?? 0x1a1c20, vest: null,
+    legs: p.legs === 'shorts' ? 'shorts' : 'long', belly: p.belly ?? 0, height: p.height ?? 1, girth: p.girth ?? 1,
   };
   if (p.outfit === 'police' || (!p.outfit && look.shirt === POLICE_SHIRT)) {
     look.outfit = 'police';
@@ -65,7 +79,7 @@ export const PERSON_LOD_M = 40; // past this the coarse body is drawn
 
 const GEO = new Map();
 function lookKey(L) {
-  return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes].join(':');
+  return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes, L.legs, L.belly].join(':');
 }
 // Shared body geometry for a look; lod 0 near (about 2k triangles), 1 far.
 export function personGeometry(look, lod = 0) {
@@ -83,6 +97,13 @@ let MAT = null;
 function sharedMaterial() {
   if (!MAT) MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 });
   return MAT;
+}
+
+// Each new figure gets its own idle phase (a fixed sequence, no random source).
+let made = 0;
+function nextSeed() {
+  made++;
+  return (made * 0.61803398875) % 1;
 }
 
 const BOUND = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.15);
@@ -124,10 +145,12 @@ export function createPersonMesh(palette = {}) {
   lod.addLevel(mesh, 0, 0.1);
   lod.addLevel(far, PERSON_LOD_M, 0.1);
   root.add(lod);
+  // Height and girth of this look: a scale of the whole figure (geometry stays shared).
+  root.scale.set(L.girth, L.height, L.girth);
   root.updateMatrixWorld(true);
   mesh.bind(skeleton);
   far.bind(skeleton);
-  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, amp: 0, gun: null, gunId: '', raise: 0, flash: 0, fade: 0, op: 1, own: null };
+  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', raise: 0, flash: 0, fade: 0, op: 1, own: null };
   return root;
 }
 
@@ -225,13 +248,12 @@ function applyLook(mesh, P, w) {
 }
 
 // Walk cycle pose for a stride phase and swing amount (pure): leg and arm
-// swings plus knee and elbow bends, written into `out`.
+// swings plus knee and elbow bends, written into `out`. Kept for callers
+// that pose a figure by hand; the drawn people use core/pedanim.js.
 export function walkPose(stride, amp, out) {
   const s = Math.sin(stride), c = Math.cos(stride);
   out.legL = s * amp;
   out.legR = -s * amp;
-  // A knee folds while its leg swings forward and stays nearly straight
-  // while it carries the weight.
   out.kneeL = -(Math.max(0, c) * 1.15 + 0.06) * amp;
   out.kneeR = -(Math.max(0, -c) * 1.15 + 0.06) * amp;
   out.armL = -s * amp * 0.9;
@@ -240,9 +262,29 @@ export function walkPose(stride, amp, out) {
   out.bob = Math.abs(c) * 0.05 * amp;
   return out;
 }
-const POSE = { legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbow: 0, bob: 0 };
+const POSE = makePose();
+const DRAW_DT = 1 / 60; // one drawn frame of clip time (never wall-clock)
+const TORSO_UP = SHOULDER_Y - HIP_Y;
 
-// Place and animate. `w` is a walker (see entities/onfoot.js).
+// Advance a person's clip state for walker `w` and return the pose (shared
+// object, valid until the next call). Used for the skinned body and for a
+// person drawn in the far crowd, so a switch between the two does not jump.
+export function personPose(mesh, w) {
+  const P = mesh.userData.person;
+  stepAnim(P.anim, w, DRAW_DT);
+  return poseOf(P.anim, POSE);
+}
+
+// Show the coarse body at every distance (the Low tier) or only far away.
+export function setPersonCheap(mesh, cheap) {
+  const P = mesh.userData.person;
+  if (P.cheap === cheap) return;
+  P.cheap = cheap;
+  P.lod.levels[1].distance = cheap ? 0 : PERSON_LOD_M;
+}
+
+// Place and animate. `w` is a walker (see entities/onfoot.js) or a
+// pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
 export function updatePersonMesh(mesh, w, alpha = 1) {
   const P = mesh.userData.person;
   const x = w.px + (w.x - w.px) * alpha;
@@ -251,25 +293,34 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   mesh.position.set(x, w.y || 0, z);
   mesh.rotation.y = -h;
 
-  // Swing amount follows speed, eased so stopping settles into idle.
-  const want = w.moving ? Math.min(1, w.speed / 6) * 0.55 + Math.min(1, w.speed / 2.4) * 0.35 : 0;
-  P.amp += (want - P.amp) * 0.2;
-  const a = P.amp;
-  walkPose(w.stride || 0, a, POSE);
-  P.legL.rotation.z = POSE.legL;
-  P.legR.rotation.z = POSE.legR;
-  P.kneeL.rotation.z = POSE.kneeL;
-  P.kneeR.rotation.z = POSE.kneeR;
-  P.armL.rotation.z = POSE.armL;
-  P.armR.rotation.z = POSE.armR;
-  P.elbowL.rotation.z = POSE.elbow;
-  P.elbowR.rotation.z = POSE.elbow;
+  const o = personPose(mesh, w);
+  const lying = w.life && w.life !== 'ok' && w.life !== 'getup';
+  P.amp = P.anim.move;
+  P.legL.rotation.z = o.legL;
+  P.legR.rotation.z = o.legR;
+  P.kneeL.rotation.z = o.kneeL;
+  P.kneeR.rotation.z = o.kneeR;
+  P.armL.rotation.z = o.armL;
+  P.armR.rotation.z = o.armR;
+  P.elbowL.rotation.z = o.elbowL;
+  P.elbowR.rotation.z = o.elbowR;
   // Arms hang slightly away from the body.
-  P.armL.rotation.x = 0.08;
-  P.armR.rotation.x = -0.08;
-  P.body.position.y = POSE.bob;
-  P.torso.rotation.z = -0.12 * a * a; // lean into a run
-  P.head.rotation.z = 0.08 * a * a;
+  P.armL.rotation.x = o.armOut;
+  P.armR.rotation.x = -o.armOut;
+  const lean = lying ? 0 : o.lean, twist = lying ? 0 : o.twist;
+  P.body.position.y = lying ? 0 : o.bob;
+  P.body.position.x = lying ? 0 : o.shift;
+  P.body.rotation.x = lying ? 0 : o.roll;
+  P.torso.rotation.z = lean;
+  P.torso.rotation.y = twist;
+  P.head.rotation.z = lying ? 0 : o.head;
+  P.head.rotation.y = lying ? 0 : o.headYaw;
+  // The shoulders ride on the chest: move the arm roots with the lean and the twist.
+  const sx = -Math.sin(lean) * TORSO_UP, sy = HIP_Y + Math.cos(lean) * TORSO_UP;
+  const tz = Math.sin(twist) * P.az;
+  P.armL.position.x = sx - tz;
+  P.armR.position.x = sx + tz;
+  P.armL.position.y = P.armR.position.y = sy;
   if (w.arms) applyArms(mesh, P, w);
   if (w.life === 'down' || w.life === 'out') {
     // limbs flung out while lying down

@@ -1,0 +1,136 @@
+// The far crowd (docs/DESIGN_SB.md B2): every person past the near ring is
+// drawn from one InstancedMesh, so forty people cost one draw call. A figure
+// is thirteen stretched low spheres (chest, head, hair, two thighs, shins,
+// feet, upper arms and forearms), 36 triangles each, posed from the same
+// clip pose as the skinned body (core/pedanim.js). No allocation per frame:
+// matrices and colors are written straight into the instance buffers.
+import * as THREE from 'three';
+import { HIP_Y, SHOULDER_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
+
+export const CROWD_PARTS = 13;
+export const CROWD_PART_TRIANGLES = 36;
+
+// Linear colors of a look, cached on the look object:
+// shirt, legs upper, legs lower, skin, hair, shoes, arm upper, arm lower.
+const TMP = new THREE.Color();
+function colorsOf(L) {
+  if (L.crowdCols) return L.crowdCols;
+  const c = new Float32Array(24);
+  const put = (i, hex) => {
+    TMP.setHex(hex);
+    c[i * 3] = TMP.r; c[i * 3 + 1] = TMP.g; c[i * 3 + 2] = TMP.b;
+  };
+  const longSleeve = L.outfit !== 'tee' && L.outfit !== 'tank';
+  put(0, L.shirt);
+  put(1, L.trousers);
+  put(2, L.legs === 'shorts' ? L.skin : L.trousers);
+  put(3, L.skin);
+  put(4, L.hairStyle === 'cap' || L.hairStyle === 'beanie' ? L.hat : L.hairStyle === 'bald' ? L.skin : L.hair);
+  put(5, L.shoes);
+  put(6, L.outfit === 'tank' ? L.skin : L.shirt);
+  put(7, longSleeve ? L.shirt : L.skin);
+  L.crowdCols = c;
+  return c;
+}
+
+const THIGH = -KNEE_DY, SHIN = 0.4, UPPER = -ELBOW_DY, FORE = 0.32;
+const TORSO_UP = SHOULDER_Y - HIP_Y;
+
+export function createCrowd(maxPeople = 48) {
+  const max = maxPeople * CROWD_PARTS;
+  const geo = new THREE.SphereGeometry(1, 6, 4);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mesh = new THREE.InstancedMesh(geo, mat, max);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+  mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false; // the crowd is all around the camera
+  mesh.castShadow = false;
+  mesh.count = 0;
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
+  let n = 0, people = 0;
+  // Per-person frame, set by add(): origin, heading terms, scales.
+  let ox = 0, oy = 0, oz = 0, ch = 1, sh = 0, sy = 1, sg = 1, cols = null;
+
+  // One stretched sphere: center (x, y, z) in the person's frame (x forward,
+  // y up, z right), turned by `a` about z, radii rx (forward), ry (along the
+  // limb), rz (sideways); color index `ci`.
+  function part(x, y, z, a, rx, ry, rz, ci) {
+    if (n >= max) return;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const o = n * 16;
+    x *= sg; z *= sg; y *= sy;
+    rx *= sg; rz *= sg;
+    // Columns in the person's frame, then the yaw.
+    const xx = ca * rx, xy = sa * rx * sy / sg;
+    const yx = -sa * ry * sg, yy = ca * ry * sy;
+    M[o] = xx * ch; M[o + 1] = xy; M[o + 2] = xx * sh; M[o + 3] = 0;
+    M[o + 4] = yx * ch; M[o + 5] = yy; M[o + 6] = yx * sh; M[o + 7] = 0;
+    M[o + 8] = -rz * sh; M[o + 9] = 0; M[o + 10] = rz * ch; M[o + 11] = 0;
+    M[o + 12] = ox + x * ch - z * sh; M[o + 13] = oy + y; M[o + 14] = oz + x * sh + z * ch; M[o + 15] = 1;
+    const k = n * 3, c = ci * 3;
+    C[k] = cols[c]; C[k + 1] = cols[c + 1]; C[k + 2] = cols[c + 2];
+    n++;
+  }
+
+  // A limb of two segments hanging from (jx, jy, jz): angle a1 at the root, a2 more at the joint.
+  function limb(jx, jy, jz, a1, a2, l1, l2, r1, r2, c1, c2) {
+    const s1 = Math.sin(a1), c1a = Math.cos(a1);
+    part(jx + s1 * l1 * 0.5, jy - c1a * l1 * 0.5, jz, a1, r1, l1 * 0.56, r1, c1);
+    const kx = jx + s1 * l1, ky = jy - c1a * l1;
+    const a = a1 + a2, s2 = Math.sin(a), c2a = Math.cos(a);
+    part(kx + s2 * l2 * 0.5, ky - c2a * l2 * 0.5, jz, a, r2, l2 * 0.58, r2, c2);
+    limbX = kx + s2 * l2;
+    limbY = ky - c2a * l2;
+    limbA = a;
+  }
+  let limbX = 0, limbY = 0, limbA = 0;
+
+  return {
+    mesh,
+    get people() { return people; },
+    begin() {
+      n = 0;
+      people = 0;
+    },
+    /** One person at (x, y, z) facing `heading`, in pose `o`, with resolved look `L`. */
+    add(x, y, z, heading, o, L) {
+      if (n + CROWD_PARTS > max) return false;
+      ox = x; oy = y; oz = z;
+      ch = Math.cos(heading); sh = Math.sin(heading);
+      sy = L.height || 1; sg = L.girth || 1;
+      cols = colorsOf(L);
+      const wide = 0.93 + L.build * 0.15, belly = L.belly || 0;
+      const hx = o.shift, hy = HIP_Y + o.bob;
+      // Chest and hips as one shape leaning from the hips.
+      const ls = -Math.sin(o.lean), lc = Math.cos(o.lean);
+      part(hx + ls * 0.3 + belly * 0.02, hy + lc * 0.3, 0, o.lean, 0.115 + belly * 0.05, 0.36, 0.165 * wide + belly * 0.02, 0);
+      const nx = hx + ls * 0.62, ny = hy + lc * 0.62;
+      part(nx + 0.012, ny + 0.12, 0, o.lean + o.head, 0.098, 0.12, 0.082, 3);
+      part(nx - 0.004, ny + 0.15, 0, o.lean + o.head - 0.25, 0.102, 0.1, 0.088, 4);
+      // Legs, then a foot on the end of each shin.
+      limb(hx, hy, -LEG_Z, o.legL, o.kneeL, THIGH, SHIN, 0.082, 0.062, 1, 2);
+      part(limbX + 0.05 * Math.cos(limbA), limbY - 0.02, -LEG_Z, limbA, 0.12, 0.045, 0.05, 5);
+      limb(hx, hy, LEG_Z, o.legR, o.kneeR, THIGH, SHIN, 0.082, 0.062, 1, 2);
+      part(limbX + 0.05 * Math.cos(limbA), limbY - 0.02, LEG_Z, limbA, 0.12, 0.045, 0.05, 5);
+      // Arms from the shoulders, which ride on the leaning chest.
+      const az = armZ(L.build) + 0.01, sx = hx + ls * TORSO_UP, sY = hy + lc * TORSO_UP;
+      limb(sx, sY, -az, o.armL, o.elbowL, UPPER, FORE, 0.052, 0.042, 6, 7);
+      limb(sx, sY, az, o.armR, o.elbowR, UPPER, FORE, 0.052, 0.042, 6, 7);
+      people++;
+      return true;
+    },
+    end() {
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
+    },
+    dispose() {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}

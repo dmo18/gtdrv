@@ -10,7 +10,9 @@ import { angleDiff, clamp, TAU } from '../core/rng.js';
 import { groundFn } from '../world/ground.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { craftBox } from '../entities/onfoot.js';
-import { createPersonMesh, updatePersonMesh, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
+import { createCrowd } from '../render/crowd.js';
+import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
 import { inRoadway, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT } from '../core/pedsense.js';
@@ -992,6 +994,53 @@ export function createPeds(game, { max = 30 } = {}) {
     o.x0 = b.x0; o.z0 = b.z0; o.x1 = b.x1; o.z1 = b.z1;
   }, 96);
 
+  // The far crowd: one instanced draw (render/crowd.js). Only with a scene.
+  const STAGE_MAX = 48;
+  let crowd = null; // made at the first draw: nothing is built while the system is made
+  const NEAR_MAX = 25, NEAR_MIN = 12, NEAR_MIN_LOW = 8; // m: the skinned ring around the camera
+  let nearR = NEAR_MAX;
+  const drawn = { skinned: 0, crowd: 0 };
+  let drawLow = false, drawX = 0, drawZ = 0, drawR2 = 0, skinned = 0, far = 0;
+  const staged = []; // figures placed by stage(): drawn, never simulated (proof scripts, previews)
+  function drawOne(s, alpha) {
+    const ped = s.ped;
+    const dx = ped.x - drawX, dz = ped.z - drawZ;
+    // A seated person is drawn on the bench itself (the logic keeps the body beside its solid box).
+    const seat = ped.seat && ped.act === 'sit' && ped.life === 'ok' ? ped.seat : null;
+    const near = !crowd || dx * dx + dz * dz < drawR2 || ped.life !== 'ok' || ped.hitT > 0 || ped.fade > 0;
+    if (near) {
+      skinned++;
+      s.mesh.visible = true;
+      setPersonCheap(s.mesh, drawLow);
+      updatePersonMesh(s.mesh, ped, alpha);
+      if (seat) {
+        s.mesh.position.x = seat.x;
+        s.mesh.position.z = seat.z;
+        s.mesh.rotation.y = -seat.h;
+      }
+      if (ped.life !== 'ok') layDown(s.mesh, ped);
+      else if (s.mesh.rotation.z !== 0) s.mesh.rotation.z = 0;
+    } else {
+      far++;
+      s.mesh.visible = false;
+      const x = seat ? seat.x : ped.px + (ped.x - ped.px) * alpha, z = seat ? seat.z : ped.pz + (ped.z - ped.pz) * alpha;
+      const h = seat ? seat.h : ped.pheading + angleDiff(ped.heading, ped.pheading) * alpha;
+      crowd.add(x, ped.y || 0, z, h, personPose(s.mesh, ped), s.mesh.userData.person.look);
+    }
+  }
+  // Replace the staged figures. Each item: { x, z, heading, act, speed, look } (look: palette index).
+  function stage(list) {
+    for (let i = 0; i < staged.length; i++) if (game.scene) game.scene.remove(staged[i].mesh);
+    staged.length = 0;
+    for (let i = 0; list && i < list.length && i < STAGE_MAX; i++) {
+      const it = list[i], sp = it.speed || 0;
+      const mesh = createPersonMesh(PERSON_PALETTES[(it.look === undefined ? i : it.look) % PERSON_PALETTES.length]);
+      if (game.scene) game.scene.add(mesh);
+      staged.push({ mesh, ped: { active: true, x: it.x, z: it.z, px: it.x, pz: it.z, y: it.y || 0, heading: it.heading || 0, pheading: it.heading || 0, moving: sp > 0, speed: sp, stride: i * 1.3, act: it.act || (sp > 3 ? 'run' : sp > 0 ? 'walk' : 'idle'), life: 'ok', hitT: 0, fade: 0 } });
+    }
+    return staged.length;
+  }
+
   function freeSlot() {
     for (let i = 0; i < slots.length; i++) if (!slots[i].ped.active) return slots[i];
     if (slots.length >= max) return null;
@@ -1449,15 +1498,46 @@ export function createPeds(game, { max = 30 } = {}) {
         if (ped.fade >= 1) deactivate(slots[i]);
       }
     },
+    // Who is drawn how (B2): people inside the near ring get the skinned
+    // body, everybody else goes into the one-call crowd. The ring shrinks
+    // while more than the tier's skinned count are inside it, never under
+    // NEAR_MIN. People who are down, hit or fading are always skinned.
+    get crowd() { return crowd; },
+    get drawn() { return drawn; },
+    get nearRing() { return nearR; },
+    stage,
     render(alpha) {
-      if (hidden) return;
-      for (let i = 0; i < slots.length; i++) {
-        const s = slots[i];
-        if (!s.ped.active) continue;
-        updatePersonMesh(s.mesh, s.ped, alpha);
-        if (s.ped.life !== 'ok') layDown(s.mesh, s.ped);
-        else if (s.mesh.rotation.z !== 0) s.mesh.rotation.z = 0;
+      if (hidden) {
+        if (crowd) { crowd.begin(); crowd.end(); }
+        return;
       }
+      if (!crowd && game.scene) {
+        crowd = createCrowd(max + STAGE_MAX);
+        game.scene.add(crowd.mesh);
+      }
+      const q = game.quality === undefined ? 1 : game.quality;
+      const cam = game.camera && game.camera.position ? game.camera.position : game.player;
+      drawLow = q < 1;
+      drawX = cam.x;
+      drawZ = cam.z;
+      drawR2 = nearR * nearR;
+      skinned = 0;
+      far = 0;
+      if (crowd) crowd.begin();
+      for (let i = 0; i < slots.length; i++) if (slots[i].ped.active) drawOne(slots[i], alpha);
+      for (let i = 0; i < staged.length; i++) {
+        // Staged figures walk on the spot: only the stride moves.
+        const w = staged[i].ped;
+        if (w.moving) w.stride = (w.stride + (w.speed / 60 / STRIDE_LEN) * TAU) % TAU;
+        drawOne(staged[i], 1);
+      }
+      if (crowd) crowd.end();
+      drawn.skinned = skinned;
+      drawn.crowd = far;
+      const want = tierFor(q).peopleSkinned;
+      const min = drawLow ? NEAR_MIN_LOW : NEAR_MIN;
+      if (skinned > want) nearR = Math.max(min, nearR * 0.97);
+      else if (skinned < want) nearR = Math.min(NEAR_MAX, nearR * 1.02);
     },
   };
 }

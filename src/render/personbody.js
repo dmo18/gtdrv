@@ -281,8 +281,11 @@ export function buildPerson(L, far = false) {
   const jacket = o === 'jacket' || o === 'crew';
   const police = o === 'police';
   const tucked = o === 'dress' || o === 'long' || police;
-  const longSleeve = o !== 'tee';
-  const sneaker = o === 'tee' || o === 'hoodie' || o === 'long';
+  const tank = o === 'tank';
+  const longSleeve = o !== 'tee' && !tank;
+  const shorts = L.legs === 'shorts';
+  const belly = L.belly || 0;
+  const sneaker = tank || shorts || o === 'tee' || o === 'hoodie' || o === 'long';
   const sole = sneaker ? lin(0xdedad2) : lin(0x1f1c1a);
   const bw = 0.93 + L.build * 0.15; // shoulder and chest width
   const hipK = 1.05 - L.build * 0.07; // slimmer builds: relatively wider hips
@@ -298,19 +301,28 @@ export function buildPerson(L, far = false) {
     const z = side * LEG_Z;
     const tr = trousers;
     const crease = (ca, sa) => (Math.abs(sa) < 0.25 && ca > 0 ? mul(tr, 1.06) : tr);
-    loftY(bd, [
+    const low = shorts ? skin : crease; // bare below the hem
+    const legRings = [
       { y: 1.0, f: 0.07, b: 0.075, w: 0.07, cx: 0, col: tr, keep: true },
       { y: 0.93, f: 0.09, b: 0.098, w: 0.09, cx: 0.004, col: tr },
       { y: 0.83, f: 0.092, b: 0.09, w: 0.087, cx: 0.008, col: crease },
       { y: 0.71, f: 0.082, b: 0.078, w: 0.077, cx: 0.01, col: crease },
-      { y: 0.59, f: 0.07, b: 0.068, w: 0.068, cx: 0.012, col: crease },
-      { y: 0.49, f: 0.066, b: 0.064, w: 0.064, cx: 0.014, col: crease, occ: 0.97 },
-      { y: 0.4, f: 0.064, b: 0.07, w: 0.064, cx: 0.006, col: crease },
-      { y: 0.28, f: 0.062, b: 0.066, w: 0.06, cx: 0.002, col: crease },
-      { y: 0.16, f: 0.062, b: 0.064, w: 0.06, cx: 0, col: crease },
-      { y: 0.075, f: 0.066, b: 0.066, w: 0.063, cx: 0.002, col: mul(tr, 0.92), keep: true },
-      { y: 0.074, f: 0.035, b: 0.035, w: 0.032, cx: 0.0, col: mul(tr, 0.3) },
-    ], 9, z, joint(leg, knee, HIP_Y + KNEE_DY, 0.06), { inner: 0.12, ao: 0.1, grad: (y) => 0.84 + 0.16 * Math.min(1, y / 0.9) });
+      { y: 0.59, f: 0.07, b: 0.068, w: 0.068, cx: 0.012, col: shorts ? tr : crease },
+      { y: 0.49, f: 0.066, b: 0.064, w: 0.064, cx: 0.014, col: low, occ: 0.97 },
+      { y: 0.4, f: 0.064, b: 0.07, w: 0.064, cx: 0.006, col: low },
+      { y: 0.28, f: 0.062, b: 0.066, w: 0.06, cx: 0.002, col: low },
+      { y: 0.16, f: 0.062, b: 0.064, w: 0.06, cx: 0, col: low },
+      { y: 0.075, f: 0.066, b: 0.066, w: 0.063, cx: 0.002, col: shorts ? skin : mul(tr, 0.92), keep: true },
+      { y: 0.074, f: 0.035, b: 0.035, w: 0.032, cx: 0.0, col: mul(shorts ? skin : tr, 0.3) },
+    ];
+    if (shorts) {
+      // Wide hem above the knee, the bare leg slimmer under it.
+      legRings.splice(5, 0,
+        { y: 0.555, f: 0.076, b: 0.074, w: 0.074, cx: 0.012, col: tr, keep: true },
+        { y: 0.552, f: 0.062, b: 0.06, w: 0.06, cx: 0.012, col: mul(skin, 0.7) });
+      for (let k = 7; k < legRings.length - 2; k++) { legRings[k].f -= 0.006; legRings[k].w -= 0.006; }
+    }
+    loftY(bd, legRings, 9, z, joint(leg, knee, HIP_Y + KNEE_DY, 0.06), { inner: 0.12, ao: 0.1, grad: (y) => 0.84 + 0.16 * Math.min(1, y / 0.9) });
 
     // Shoe: lofted along x, flat sole, rounded toe and heel.
     const st = [
@@ -392,11 +404,11 @@ export function buildPerson(L, far = false) {
     T(0.825, 0.07, 0.08, 0.1, 0),
     T(0.86, 0.085, 0.1, 0.14 * hipK),
     T(0.93, 0.098, 0.118, 0.165 * hipK),
-    T(0.99, 0.098, 0.112, 0.161 * hipK),
-    T(1.045, 0.096, 0.1, 0.15 * waistK),
-    T(1.1, 0.095, 0.094, (soft ? 0.13 : 0.142) * waistK),
-    T(1.17, 0.103, 0.095, 0.146 * bw),
-    T(1.25, 0.115 + chest, 0.1, 0.153 * bw),
+    T(0.99, 0.098 + belly * 0.02, 0.112, 0.161 * hipK + belly * 0.008),
+    T(1.045, 0.096 + belly * 0.05, 0.1, 0.15 * waistK + belly * 0.02),
+    T(1.1, 0.095 + belly * 0.062, 0.094, (soft ? 0.13 : 0.142) * waistK + belly * 0.028),
+    T(1.17, 0.103 + belly * 0.045, 0.095, 0.146 * bw + belly * 0.018),
+    T(1.25, 0.115 + chest + belly * 0.016, 0.1, 0.153 * bw + belly * 0.006),
     T(1.32, 0.12 + chest, 0.105, 0.158 * bw, 0.002),
     T(1.38, 0.114, 0.108, 0.168 * bw, 0),
     T(1.43, 0.1, 0.1, 0.184 * bw, -0.004),
@@ -501,10 +513,10 @@ export function buildPerson(L, far = false) {
     const arm = side < 0 ? B.armL : B.armR, elbow = side < 0 ? B.elbowL : B.elbowR;
     const z = side * AZ;
     const sy = SHOULDER_Y;
-    const sl = shirt;
+    const sl = tank ? skin : shirt;
     const cuff = jacket ? mul(shirt, 0.85) : o === 'hoodie' ? mul(shirt, 0.82) : mul(shirt, 0.92);
     const d = longSleeve ? cloth + 0.006 : 0;
-    const vestTop = police ? vest : sl;
+    const vestTop = police ? vest : shirt;
     const r = (dy, f, b, w, col, cx = 0, extra = {}) => ({ y: sy + dy, f, b, w, cx, col, ...extra });
     const ring = [
       r(0.046, 0.016, 0.018, 0.018, vestTop, -0.006, { keep: true, dz: -0.014 * side }),
@@ -527,7 +539,7 @@ export function buildPerson(L, far = false) {
     } else {
       ring.push(
         r(-0.155, 0.058, 0.056, 0.058, sl, 0, { keep: true }),
-        r(-0.158, 0.049, 0.048, 0.049, mul(skin, 0.75)),
+        r(-0.158, 0.049, 0.048, 0.049, tank ? skin : mul(skin, 0.75)),
         r(-0.2, 0.049, 0.048, 0.049, skin, 0.002),
         r(-0.27, 0.044, 0.045, 0.044, skin, 0.002),
         r(-0.3, 0.043, 0.047, 0.043, skin, -0.002),

@@ -1,0 +1,166 @@
+// B2 Better people: the clip math (core/pedanim.js), the looks and the far crowd.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CLIPS, POSE_KEYS, makePose, makeAnim, stepAnim, poseOf, clipFor, cycleLength, walkClip, runClip, idleClip, sitClip, getinClip, blendPose } from '../src/core/pedanim.js';
+import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, resolveLook, PERSON_PALETTES, PERSON_LOD_M } from '../src/render/personmesh.js';
+import { createCrowd, CROWD_PARTS, CROWD_PART_TRIANGLES } from '../src/render/crowd.js';
+
+const TAU = Math.PI * 2;
+const finite = (o) => POSE_KEYS.every((k) => Number.isFinite(o[k]));
+
+test('clips: every pose key is finite, knees never bend forward', () => {
+  const o = makePose();
+  for (let k = 0; k < 40; k++) {
+    const ph = (k / 40) * TAU;
+    for (const clip of [walkClip, runClip]) {
+      clip(ph, o);
+      assert.ok(finite(o));
+      assert.ok(o.kneeL <= 0 && o.kneeR <= 0);
+      assert.ok(o.bob >= 0);
+    }
+    for (const clip of [idleClip, sitClip, getinClip]) {
+      clip(k * 0.37, k / 40, o);
+      assert.ok(finite(o));
+      assert.ok(o.kneeL <= 0.01 && o.kneeR <= 0.01);
+    }
+  }
+  assert.ok(CLIPS.includes('sit') && CLIPS.includes('getin'));
+});
+
+test('walk and run: arms swing against the legs, run leans and reaches further', () => {
+  const w = makePose(), r = makePose();
+  walkClip(Math.PI / 2, w);
+  runClip(Math.PI / 2, r);
+  assert.ok(w.legL > 0.3 && w.legR < -0.3 && w.armL < 0 && w.armR > 0);
+  assert.ok(r.legL > w.legL && r.armR > w.armR);
+  assert.ok(r.lean < w.lean && w.lean < 0);
+  assert.ok(r.elbowL > 1 && w.elbowL < 0.6);
+  // A walking step covers about the logic's 0.75 m on a 0.9 m leg.
+  const step = 0.9 * (Math.sin(w.legL) - Math.sin(w.legR));
+  assert.ok(step > 0.6 && step < 0.9, `step ${step}`);
+  assert.equal(cycleLength(1.4), 1.5);
+  assert.ok(cycleLength(5) > 2.8);
+});
+
+test('idle moves a little and differs from person to person', () => {
+  const a = makePose(), b = makePose(), c = makePose();
+  idleClip(1, 0.1, a);
+  idleClip(2.5, 0.1, b);
+  idleClip(1, 0.7, c);
+  const diff = (p, q) => POSE_KEYS.reduce((s, k) => s + Math.abs(p[k] - q[k]), 0);
+  assert.ok(diff(a, b) > 0.01 && diff(a, b) < 1.5);
+  assert.ok(diff(a, c) > 0.01);
+  assert.ok(Math.abs(a.legL) < 0.1 && Math.abs(a.lean) < 0.05);
+});
+
+test('sit: thighs level, shins down, hips lowered to a bench', () => {
+  const o = sitClip(3, 0.2, makePose());
+  assert.ok(o.legL > 1.3 && o.legR > 1.3);
+  assert.ok(Math.abs(o.legL + o.kneeL) < 0.2); // shin near vertical
+  assert.ok(o.bob < -0.3 && o.bob > -0.45);
+  assert.ok(o.lean > 0);
+});
+
+test('clip choice follows act and speed; the state eases between clips', () => {
+  assert.equal(clipFor({ act: 'sit', moving: false, speed: 0 }), 'sit');
+  assert.equal(clipFor({ act: 'walk', moving: true, speed: 1.4 }), 'walk');
+  assert.equal(clipFor({ act: 'flee', moving: true, speed: 5 }), 'run');
+  assert.equal(clipFor({ moving: true, speed: 5 }), 'run');
+  assert.equal(clipFor({ moving: false, speed: 0 }), 'idle');
+  assert.equal(clipFor({ act: 'chat', moving: false, speed: 0 }), 'chat');
+  assert.equal(clipFor({ act: 'wait', moving: false, speed: 0 }), 'wait');
+  const S = makeAnim(0.3), o = makePose();
+  const w = { act: 'sit', moving: false, speed: 0, stride: 0 };
+  let prev = poseOf(stepAnim(S, w, 1 / 60), makePose()).bob;
+  for (let i = 0; i < 120; i++) {
+    const bob = poseOf(stepAnim(S, w, 1 / 60), o).bob;
+    assert.ok(Math.abs(bob - prev) < 0.03, 'no jump while sitting down');
+    prev = bob;
+  }
+  assert.ok(S.sit > 0.98 && o.bob < -0.33);
+  // Walking: the drawn phase follows the logic stride.
+  const S2 = makeAnim(0), w2 = { act: 'walk', moving: true, speed: 1.4, stride: 0 };
+  stepAnim(S2, w2, 1 / 60);
+  const p0 = S2.phase;
+  w2.stride = 0.2;
+  stepAnim(S2, w2, 1 / 60);
+  assert.ok(Math.abs(S2.phase - p0 - 0.2) < 1e-9);
+  // Running: the drawn cycle is longer than the logic's 1.5 m.
+  w2.speed = 5;
+  w2.stride = 0.6;
+  const p1 = S2.phase;
+  stepAnim(S2, w2, 1 / 60);
+  assert.ok(S2.phase - p1 < 0.25 && S2.phase - p1 > 0.15);
+  const b = blendPose(makePose(), walkClip(1, makePose()), runClip(1, makePose()), 0.5);
+  assert.ok(finite(b));
+});
+
+test('looks: twenty palettes, shorts, tank tops, bellies, heights; budgets hold', () => {
+  assert.ok(PERSON_PALETTES.length >= 20);
+  const tris = (g) => g.index.count / 3;
+  const shapes = new Set(), skins = new Set();
+  for (const p of PERSON_PALETTES) {
+    const L = resolveLook(p);
+    shapes.add([L.build, L.belly, L.height, L.girth, L.legs, L.outfit].join(':'));
+    skins.add(L.skin);
+    const near = tris(personGeometry(p, 0)), far = tris(personGeometry(p, 1));
+    assert.ok(near >= 1500 && near <= 2500, `near ${near}`);
+    assert.ok(far >= 250 && far <= 800, `far ${far}`);
+    assert.ok(L.height >= 0.88 && L.height <= 1.12 && L.girth >= 0.9 && L.girth <= 1.2);
+  }
+  assert.ok(shapes.size >= 16, `shapes ${shapes.size}`);
+  assert.ok(skins.size >= 12, `skins ${skins.size}`);
+  assert.ok(PERSON_PALETTES.some((p) => p.legs === 'shorts') && PERSON_PALETTES.some((p) => p.outfit === 'tank') && PERSON_PALETTES.some((p) => p.belly >= 0.9));
+  const tall = createPersonMesh(PERSON_PALETTES[18]);
+  assert.ok(tall.scale.y > 1.05);
+});
+
+test('skinned person: sit lowers the body, the Low tier draws the coarse body up close', () => {
+  const m = createPersonMesh(PERSON_PALETTES[2]);
+  const P = m.userData.person;
+  const w = { x: 3, z: 4, px: 3, pz: 4, heading: 1, pheading: 1, moving: false, speed: 0, stride: 0, act: 'sit', life: 'ok' };
+  for (let i = 0; i < 90; i++) updatePersonMesh(m, w, 1);
+  assert.ok(P.body.position.y < -0.32 && P.legL.rotation.z > 1.3 && P.kneeL.rotation.z < -1);
+  assert.equal(m.position.x, 3);
+  w.act = 'idle';
+  const ys = [];
+  for (let i = 0; i < 240; i++) {
+    updatePersonMesh(m, w, 1);
+    if (i > 120) ys.push(P.head.rotation.y);
+  }
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 0.001, 'idle head moves');
+  assert.ok(Math.abs(P.body.position.y) < 0.03);
+  assert.equal(P.lod.levels[1].distance, PERSON_LOD_M);
+  setPersonCheap(m, true);
+  assert.equal(P.lod.levels[1].distance, 0);
+  setPersonCheap(m, false);
+  assert.equal(P.lod.levels[1].distance, PERSON_LOD_M);
+});
+
+test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices', () => {
+  const c = createCrowd(40);
+  assert.ok(c.mesh.isInstancedMesh);
+  assert.equal(c.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES);
+  c.begin();
+  const meshes = PERSON_PALETTES.map((p) => createPersonMesh(p));
+  for (let i = 0; i < 40; i++) {
+    const m = meshes[i % meshes.length];
+    const w = { moving: i % 3 > 0, speed: i % 3 === 2 ? 5 : 1.4, stride: i * 0.4, act: i % 7 === 0 ? 'sit' : 'walk' };
+    assert.ok(c.add(i * 2, 0, -i, i * 0.5, personPose(m, w), m.userData.person.look));
+  }
+  assert.equal(c.add(0, 0, 0, 0, personPose(meshes[0], {}), meshes[0].userData.person.look), false);
+  c.end();
+  assert.equal(c.people, 40);
+  assert.equal(c.mesh.count, 40 * CROWD_PARTS);
+  assert.ok(c.mesh.count * CROWD_PART_TRIANGLES <= 40 * 500);
+  const M = c.mesh.instanceMatrix.array;
+  for (let i = 0; i < c.mesh.count * 16; i++) assert.ok(Number.isFinite(M[i]));
+  // The first person's parts stay within a person-sized box around its place.
+  for (let k = 0; k < CROWD_PARTS; k++) {
+    const x = M[k * 16 + 12], y = M[k * 16 + 13], z = M[k * 16 + 14];
+    assert.ok(Math.abs(x) < 1 && Math.abs(z) < 1 && y > -0.1 && y < 2, `part ${k}: ${x}, ${y}, ${z}`);
+  }
+  c.begin();
+  c.end();
+  assert.equal(c.mesh.count, 0);
+});
