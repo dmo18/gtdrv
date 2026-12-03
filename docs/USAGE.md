@@ -96,3 +96,6 @@ Cap 14M delegated tokens (owner: "Go cap 14m", reviews and fixes included, paral
 | C2b and C3b finish | Opus | 0.41M | merged wip: red light runs 0; siren and police targets missed a second time |
 
 Total so far: about 3.7M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate.
+
+2026-12-03 owner direction: "Go, do not stop, and fable only for 18 hours." Until about 2026-12-03 +18 h from this entry every helper is Fable (and review). Max two helpers at a time. Each helper: 400k to 500k token cap, one build pass and one fix pass. Items not met ship listed as still wrong. Used so far about 7.6M of 14M.
+Queue: B3 Ocean Drive fronts (running), D4 phone (running), then B4 light and night, D6 radio, D2 walk-in places, D5 jobs, A2 phone tiers fix, R final review.
