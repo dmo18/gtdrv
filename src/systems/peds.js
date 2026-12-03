@@ -1073,7 +1073,9 @@ export function createPeds(game, { max = 30 } = {}) {
     const q = game.quality === undefined ? 1 : clamp(+game.quality || 1, 0.25, 1);
     // Fewer people at night and where the place is quiet at this hour.
     const busy = crowdAt(city.districtOf ? city.districtOf(game.player.x, game.player.z) : 'downtown', clockNow());
-    return Math.max(1, Math.round(max * q * (0.3 + 0.7 * busy)));
+    const n = Math.max(1, Math.round(max * q * (0.3 + 0.7 * busy)));
+    // The Low tier never has more people alive than its table row (A2).
+    return q < 1 ? Math.min(n, tierFor(q).peopleAlive) : n;
   }
 
   // Is the point probably hidden from the player?

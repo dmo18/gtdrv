@@ -19,6 +19,7 @@ import { driverFactor, edgeCruise, driverAccel, driverBrake, driverTurn, createA
 import { limitMph, mphToMs } from '../core/realfeel.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
 import { stopDistance, drawnLanePoint } from '../world/junctions.js';
+import { TIERS } from '../core/tiers.js';
 
 // A lane point on the drawn lane (world/junctions.js drawnLanePoint: its
 // edge's drawn strip, `eoff` and a tapered end's `stripShift`).
@@ -1250,7 +1251,9 @@ export function createTraffic(game, { max = 14 } = {}) {
 
   const cap = () => {
     const q = game.quality;
-    return typeof q === 'number' && q > 0 ? Math.max(1, Math.round(max * Math.min(q, 1.5))) : max;
+    const n = typeof q === 'number' && q > 0 ? Math.max(1, Math.round(max * Math.min(q, 1.5))) : max;
+    // The Low tier never has more traffic alive than its table row (A2).
+    return typeof q === 'number' && q > 0 && q < 1 ? Math.min(n, TIERS.Low.trafficAlive) : n;
   };
 
   function release(v) {

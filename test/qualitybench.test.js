@@ -87,3 +87,51 @@ test('the title writes progress as text only and clamps it', () => {
   title.endProgress();
   assert.equal(els.bootbar.hidden, true);
 });
+
+// ---- A2: device signals and the automatic tier ----
+test('device ceiling: a 2 GB or 2 core phone is Low, a 4 GB 8 core phone Normal, a flagship High', async () => {
+  const { deviceCeiling } = await import('../src/core/qualitybench.js');
+  assert.equal(deviceCeiling({ memory: 2, cores: 8, width: 780, height: 360, dpr: 2 }), LOW);
+  assert.equal(deviceCeiling({ memory: 8, cores: 2, width: 780, height: 360, dpr: 2 }), LOW);
+  assert.equal(deviceCeiling({ memory: 4, cores: 4, width: 780, height: 360, dpr: 2 }), LOW);
+  assert.equal(deviceCeiling({ memory: 4, cores: 8, width: 800, height: 360, dpr: 2 }), NORMAL);
+  assert.equal(deviceCeiling({ memory: 8, cores: 6, width: 915, height: 412, dpr: 3 }), NORMAL);
+  assert.equal(deviceCeiling({ memory: 8, cores: 8, width: 640, height: 360, dpr: 2 }), NORMAL, 'a 720 line screen');
+  assert.equal(deviceCeiling({ memory: 8, cores: 8, width: 915, height: 412, dpr: 3.5 }), HIGH);
+});
+test('device ceiling: missing or odd signals set no limit', async () => {
+  const { deviceCeiling, readDevice } = await import('../src/core/qualitybench.js');
+  assert.equal(deviceCeiling(undefined), HIGH);
+  assert.equal(deviceCeiling({}), HIGH);
+  assert.equal(deviceCeiling({ memory: NaN, cores: -1, width: 'x' }), HIGH);
+  assert.deepEqual(readDevice(null, null), { memory: 0, cores: 0, width: 0, height: 0, dpr: 1 });
+  assert.deepEqual(readDevice({ deviceMemory: 4, hardwareConcurrency: 8 }, { innerWidth: 780, innerHeight: 360, devicePixelRatio: 2 }), { memory: 4, cores: 8, width: 780, height: 360, dpr: 2 });
+});
+test('automatic tier: the probe never lifts a device over its ceiling, and may lower it', async () => {
+  const { pickTier, startQuality } = await import('../src/core/qualitybench.js');
+  const weak = { memory: 2, cores: 4 }, mid = { memory: 4, cores: 8 }, top = { memory: 8, cores: 8, width: 915, height: 412, dpr: 3 };
+  assert.equal(pickTier(weak, HIGH), LOW);
+  assert.equal(pickTier(mid, HIGH), NORMAL);
+  assert.equal(pickTier(top, HIGH), HIGH);
+  assert.equal(pickTier(top, LOW), LOW);
+  assert.equal(pickTier(top, null), NORMAL, 'no verdict: never High unmeasured');
+  assert.equal(pickTier(weak, null), LOW);
+  assert.equal(startQuality(weak), LOW);
+  assert.equal(startQuality(top), NORMAL);
+});
+test('no Low cap is above Normal, no Normal cap above High (tier table)', async () => {
+  const { TIERS } = await import('../src/core/tiers.js');
+  for (const k of Object.keys(TIERS.Low)) {
+    if (typeof TIERS.Low[k] !== 'number') continue;
+    assert.ok(TIERS.Low[k] <= TIERS.Normal[k], k);
+    assert.ok(TIERS.Normal[k] <= TIERS.High[k], k);
+  }
+});
+test('Low draws at most 720 lines; other tiers have no line cap', async () => {
+  const { linesCapFor, LOW_LINES } = await import('../src/render/adaptres.js');
+  assert.equal(linesCapFor(1280, 800, 0.75), 0.9);
+  assert.ok(800 * linesCapFor(1280, 800, 0.75) <= LOW_LINES);
+  assert.ok(linesCapFor(780, 360, 0.75) >= 1.5, 'a phone keeps its 1.5 cap');
+  assert.equal(linesCapFor(1280, 800, 1), Infinity);
+  assert.equal(linesCapFor(1280, 800, 1.25), Infinity);
+});

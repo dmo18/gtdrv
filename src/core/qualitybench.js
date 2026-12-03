@@ -72,3 +72,49 @@ export function createQualityBench() {
     },
   };
 }
+
+// ---- device signals (A2 Any Android phone) ----
+// Cheap facts read once at the first start, before any frame is measured:
+// device memory in GB (navigator.deviceMemory: 0.25 to 8, missing on some
+// browsers), logical cores, the screen in CSS pixels and its pixel ratio.
+// They give a ceiling the frame probe can never lift: a 4 GB phone that
+// draws an empty title screen fast still must not load the High tier.
+// A missing or odd signal sets no limit (the probe decides alone).
+//
+//   memory 2 GB or less, or 2 cores or fewer, or 4 cores with 4 GB: Low
+//   memory 4 GB or less, or 6 cores or fewer, or a screen whose short side
+//   is 720 physical pixels or less (High spends on pixels it cannot show): Normal
+//   anything else: High
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+export function deviceCeiling(dev) {
+  const d = dev && typeof dev === 'object' ? dev : {};
+  const mem = num(d.memory), cores = num(d.cores);
+  const w = num(d.width), h = num(d.height), dpr = num(d.dpr) || 1;
+  const short = w && h ? Math.min(w, h) * dpr : 0;
+  if ((mem && mem <= 2) || (cores && cores <= 2) || (mem && cores && mem <= 4 && cores <= 4)) return LOW;
+  if ((mem && mem <= 4) || (cores && cores <= 6) || (short && short <= 720)) return NORMAL;
+  return HIGH;
+}
+
+// The tier to start on before the probe has run: Normal, or Low on a
+// device whose ceiling is Low. Never High unmeasured.
+export function startQuality(dev) {
+  return Math.min(NORMAL, deviceCeiling(dev));
+}
+
+// The automatic choice: the probe's verdict (a quality, or null when the
+// run was too short to say) held under the device ceiling.
+export function pickTier(dev, probeQuality) {
+  const ceil = deviceCeiling(dev);
+  const q = probeQuality === LOW || probeQuality === NORMAL || probeQuality === HIGH ? probeQuality : Math.min(NORMAL, ceil);
+  return Math.min(q, ceil);
+}
+
+// Reads the signals from browser-like objects (both optional).
+export function readDevice(nav, win) {
+  const n = nav || {}, w = win || {};
+  return {
+    memory: num(n.deviceMemory), cores: num(n.hardwareConcurrency),
+    width: num(w.innerWidth), height: num(w.innerHeight), dpr: num(w.devicePixelRatio) || 1,
+  };
+}

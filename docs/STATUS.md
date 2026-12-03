@@ -7,6 +7,35 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## A2 fix pass (2026-12-03; not released)
+
+Still wrong (first):
+- `npm run seen -- a2` still FAILS, and its limits were not changed. Low at the Ocean Drive start: 55 shader programs against 48, 143,108 triangles against 120,000. Calls 82 of 130, people 12 of 12, traffic 8 of 8 are inside.
+- Programs, lowest reached 55. What blocks 48: 3 belong to the sky reflection map (made again as the day moves), about 10 are compiled at the warm-up for things that are hidden most of the time (stars, clouds, rain, lamp glow, lamp pools, lamp reflections, boat wake, jet, beams, a skinned body), 3 are clearcoat paint and glass, the rest are separate lit material variants of tiles, cars and markers. Getting 7 away means merging material variants or compiling late in play (a hitch), or dropping night and weather effects on Low. None of that is a tier count knob, so it was not done.
+- Triangles, lowest reached 143,108 (was 161,550). Measured by hiding each group: far city about 28,000, street props 26,000, near tiles 24,000, trees 16,000, cars 17,000, parked hulls 10,000, sea 6,000. Three Low range knobs were tried and changed nothing at this spot, so they were put back: near tiles 280 to 200 m, props 80 to 50 m, tree detail 30 to 16 m and 90 to 50 m (the quarters and tiles around the camera are drawn whole). Reaching 120,000 needs lighter far blocks or props split by tier in the builders.
+- The 30 fps floor cannot be proven in headless Chromium (CPU renderer: median delivered frame 200 ms with no slowdown, 250 ms with the CPU slowed 4 times). Proven on the script side only: one 30 fps frame (two steps and a draw) on Low with the CPU slowed 4 times takes 18.9 ms at the median and 31.6 ms at the 95th percentile (limit 33.3); the worst was 209 ms. No real phone.
+- Everything else in the A2 entry below still stands (one spot, noon only; hitch when switching to or from Low; device rule is a guess; toast touching the distance pill at 640 by 360).
+
+What changed: Low keeps to its table row for people (12, `src/systems/peds.js` cap) and traffic (8, `src/systems/traffic.js` cap); Low draws one car in full detail (table `carsLod0`) and switches the others to the far shell at 32 m, not 60 m (`src/render/graphics.js`). Normal and High are untouched: 114 calls, 192,400 triangles, 60 programs and 113, 196,744, 60. `node scripts/smoke.mjs --extra`: 60 programs in a fight, none compiled by the shots. `npm run test:ci`: 1558 pass, 0 fail. Numbers: `docs/seen/a2.json`.
+
+## A2 Any Android phone (2026-12-02; not released)
+
+Still wrong (first):
+- The 30 fps floor is not proven as delivered frames. Headless Chromium draws on the CPU: the real loop delivered a median frame of 217 ms with no slowdown at all and 283 ms (95th percentile 333 ms) with the CPU slowed 4 times, so those numbers measure the software renderer, not a phone. What is proven is the script side only: on Low with the CPU slowed 4 times, two simulation steps and a draw (one 30 fps frame) take 18.5 ms at the median and 28.4 ms at the 95th percentile, under the 33.3 ms of a frame; the worst single frame was 316 ms (one step of 299 ms, cause not looked for). The unit tests ran on the same machine during this run, so the times are on the high side. Nothing was measured on a real budget phone.
+- Low is over its table (`src/core/tiers.js`): 55 shader programs against 48 (was 61; turning the shadow map off on Low took 6 away), 161,550 triangles against 120,000 at the Ocean Drive start. Shortening the near draw distance on Low from 280 m to 200 m changed nothing at that spot, so it was put back; reaching 120,000 needs lighter buildings, trees or cars, not a shorter view. People alive on Low were 23 against a table value of 12 and traffic 11 against 8: those counts live in `peds.js` and `traffic.js`, which this item may not touch. Calls are inside (88 of 130). The proof script therefore fails (`npm run seen -- a2`) and is not on the open list; the gate will show it red until someone decides.
+- Normal and High differ little at the start spot: 106 calls both, 187,388 and 198,846 triangles, 60 programs both; the gain of High is the pixel ratio (2.5 against 2.25) and longer ranges.
+- Only one spot (Ocean Drive at 10th, noon) was measured, not the five spots, day and night, of the design. `scripts/perf.mjs`, `perf-scenarios.mjs`, `ui-test.mjs` and `touch-test.mjs` were not extended or run at the new sizes.
+- The 720 line limit on Low stops at the screen's floor ratio (1.0, or 1.25 on dense screens), so a tablet 800 CSS pixels high still draws 800 lines.
+- Switching to or from Low in Settings compiles the lit materials again (a hitch, and the old programs stay until a reload). A shed step in play does not do this (it keeps the shadow map).
+- At 640 by 360 the hint toast and the distance pill touch at the top of the screen (`docs/preview/seen-a2-layout-640x360.png`); the layout check covers touch controls and HUD boxes, not toasts. 673 by 841 (fold open, upright) shows the rotate message; the game was checked on it turned (841 by 673).
+- The device rule is a guess from published phone classes, not from measured phones; browsers that hide memory (no `deviceMemory`) get no limit from it.
+
+What works, seen in the running game (`npm run seen -- a2`, numbers in `docs/seen/a2.json`, South Beach, headless Chromium):
+- Tiers from a fresh start with the setting saved, 780 by 360 at a 3x screen: Low 88 calls, 161,550 triangles, 55 programs, pixel ratio 1.5 (540 lines), no shadow map; Normal 106, 187,388, 60, ratio 2.25, shadow map; High 106, 198,846, 60, ratio 2.5, shadow map.
+- Layout at 640x360, 780x360, 915x412, 1080x480 and 841x673, in the car (9 buttons) and on foot (7): smallest button 48 px (44 asked), 0 off screen, 0 overlaps. 360x800 and 673x841 show the rotate message over the whole screen.
+- Low, CPU slowed 4 times: heap 117 MB (limit 260).
+
+What changed: `src/core/qualitybench.js` (pure: `deviceCeiling`, `startQuality`, `pickTier`, `readDevice`; memory 2 GB or less, 2 cores or fewer, or 4 cores with 4 GB cap the phone at Low; 4 GB, 6 cores or a 720 line screen cap it at Normal), `src/main.js` (at the first start the device signals set the tier at once and the 3 s frame probe can only pick at or under that ceiling; a choice in Settings still wins), `src/render/graphics.js` (the Low setting draws no shadow map; cars keep the contact shadow), `src/render/adaptres.js` (`linesCapFor`: Low at most 720 lines). Proof: `scripts/seen/a2.mjs`. Tests: `test/qualitybench.test.js` (5 new). Pictures: `docs/preview/seen-a2-tier-low.png`, `-tier-normal`, `-tier-high`, `-layout-<size>.png` and `-layout-<size>-foot.png` for the five sizes, `-portrait-360x800`, `-portrait-673x841`, `-slow-phone`.
 
 ## D6 Radio music (2026-12-03; not released)
 

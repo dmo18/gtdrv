@@ -208,6 +208,15 @@ export function maxRatioFor(devicePixelRatio, quality = 1) {
   return Math.round(Math.min(dpr, cap) * 20) / 20;
 }
 
+// Low draws at most 720 lines (docs/DESIGN_SB.md A2): the pixel ratio that
+// keeps the short side of the drawing buffer at LOW_LINES for a screen of
+// w by h CSS pixels. No limit on the other tiers.
+export const LOW_LINES = 720;
+export function linesCapFor(w, h, quality = 1) {
+  if (!(Number.isFinite(quality) && quality < 1) || !(w > 0 && h > 0)) return Infinity;
+  return Math.max(0.5, Math.floor((LOW_LINES / Math.min(w, h)) * 20) / 20);
+}
+
 // The lowest pixel ratio the adaptive resolution may use on a screen:
 // 1.0 on ordinary screens, more on dense ones (1.25 at a 3 ratio or over),
 // where one drawn pixel to a CSS pixel is blown up three times or more and

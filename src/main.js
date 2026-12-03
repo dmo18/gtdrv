@@ -4,7 +4,7 @@ import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
 import { migrateMapChoice } from './core/save.js';
 import { takeTravelNote } from './core/travel.js';
-import { createQualityBench, neverChosen } from './core/qualitybench.js';
+import { createQualityBench, neverChosen, pickTier, startQuality, readDevice } from './core/qualitybench.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 
 const msg = document.getElementById('bootmsg');
@@ -156,6 +156,18 @@ function runQualityBench(game) {
   const st = game.progress && game.progress.settings;
   if (!st || !neverChosen(st) || typeof requestAnimationFrame !== 'function') return;
   const bench = createQualityBench();
+  // Device signals first (memory, cores, screen): a weak phone starts on
+  // Low at once, and the probe below can never pick above their ceiling.
+  const dev = readDevice(typeof navigator !== 'undefined' ? navigator : null, window);
+  const apply = (q) => {
+    if (st.quality === q && st.qualityBenchmarked === true) return;
+    st.quality = q;
+    st.qualityBenchmarked = true;
+    if (game.economy && game.economy.applySettings) game.economy.applySettings();
+    game.events.emit('progress');
+  };
+  const held = pickTier(dev, st.quality === undefined ? startQuality(dev) : st.quality);
+  if (held !== st.quality) apply(held);
   let last = 0;
   const tick = (now) => {
     // Not while hidden, paused or still compiling the shaders behind the
@@ -169,12 +181,7 @@ function runQualityBench(game) {
     last = now;
     if (dt > 0 && bench.push(dt)) {
       const r = bench.result();
-      if (r) {
-        st.quality = r.quality;
-        st.qualityBenchmarked = true;
-        if (game.economy && game.economy.applySettings) game.economy.applySettings();
-        game.events.emit('progress');
-      }
+      if (r) apply(pickTier(dev, r.quality));
       return;
     }
     // Play began: no more measuring (the load changes).

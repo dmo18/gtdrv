@@ -8,7 +8,7 @@
 // system exist.
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
-import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS } from './adaptres.js';
+import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, setContactGround, FLEET_L0_M, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX } from './vehiclemesh.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
@@ -23,7 +23,7 @@ import { groundUnder } from '../world/stunts.js';
 import { createShadowFrame, shadowFrame } from './shadowframe.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
-import { tierName } from '../core/tiers.js';
+import { tierName, TIERS } from '../core/tiers.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -319,6 +319,9 @@ export function createGraphics(game) {
   // always), L1 to FLEET_L2_M, the L2 shell beyond (fogCull hides them past
   // FLEET_HIDE_M). L0 candidates: index and squared distance, no allocation.
   const l0Car = new Int32Array(FLEET_L0_MAX), l0D = new Float64Array(FLEET_L0_MAX);
+  // Low (A2): the tier table's count of full-detail cars, and the far shell
+  // from the Low car distance on (Normal and High keep the fleet's own).
+  let l0Max = FLEET_L0_MAX, fleetFar = FLEET_L2_M;
   function updateCarLod() {
     const vs = game.vehicles, cx = camera.position.x, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
@@ -328,7 +331,7 @@ export function createGraphics(game) {
       if (v.kind !== 'car' || !m || !m.userData.head || !m.userData.wheels) continue;
       const ud = m.userData;
       const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
-      const fr = ud.fleet ? Math.max(farR, FLEET_L2_M) : farR;
+      const fr = ud.fleet ? Math.max(farR, fleetFar) : farR;
       const r = ud.lodDist ? fr - 4 : fr;
       const far = v !== own && d2 > r * r;
       if (far !== (ud.lodDist === true)) ud.lodDist = far;
@@ -340,7 +343,7 @@ export function createGraphics(game) {
       const r0 = ud.nearLevel === 0 ? FLEET_L0_M + 3 : FLEET_L0_M;
       const key = v === own ? -1 : d2;
       if (want || key > r0 * r0) continue;
-      if (nL0 < FLEET_L0_MAX) {
+      if (nL0 < l0Max) {
         l0Car[nL0] = i; l0D[nL0] = key; nL0++;
       } else {
         let worst = 0;
@@ -601,12 +604,19 @@ export function createGraphics(game) {
     ud.tier = tier; // for tiles a streamed map builds later
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
+    l0Max = tier === 0 ? Math.min(FLEET_L0_MAX, TIERS.Low.carsLod0) : FLEET_L0_MAX;
+    fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     for (const m of ud.tiered || []) {
       const c = m.userData.tierCounts;
       if (c) m.geometry.setDrawRange(0, c[tier]);
     }
     const sh = shadowSettings(tierName(q));
     setShadowSize(sh.map, sh.radius);
+    // The Low setting itself (not a shed step, which must not recompile
+    // in play) draws no shadow map at all: cars keep their contact
+    // shadow. Lit materials compile once more when the setting changes.
+    const mapOn = !(q0 < 1 || safeLow);
+    if (sun.castShadow !== mapOn) sun.castShadow = mapOn;
     bloom.on = bloom.ok && sys.bloomEnabled && q >= 1;
     if (bloom.on && !bloom.fb) sizeBloom();
   }
@@ -630,6 +640,8 @@ export function createGraphics(game) {
   const gpuLimits = contextLimits(renderer.getContext ? renderer.getContext() : null);
   function capFor(dpr, w, h) {
     let m = Math.min(maxRatioFor(dpr, game.quality), sizeCapFor(w, h, gpuLimits, pixelBudgetFor(game.quality)));
+    // Low: at most 720 drawn lines, but never under the screen's floor.
+    m = Math.min(m, Math.max(floorFor(dpr), linesCapFor(w, h, safeLow ? 0.75 : game.quality)));
     if (safeLow) m = Math.min(m, RATIO_CAPS.low);
     return m;
   }
@@ -1012,7 +1024,7 @@ export function createGraphics(game) {
     // drop it to Low), the pixel ratio and whether detail is being shed.
     tierNow() {
       const names = ['Low', 'Normal', 'High'];
-      return { name: names[ud.tier == null ? 1 : ud.tier], ratio: renderer.getPixelRatio(), max: res.max, shed: shedApplied };
+      return { name: names[ud.tier == null ? 1 : ud.tier], ratio: renderer.getPixelRatio(), max: res.max, shed: shedApplied, shadowMap: sun.castShadow === true };
     },
     warmMs: 0,
     warmPrograms: 0,
