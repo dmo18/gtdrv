@@ -10,17 +10,17 @@ import { createStation, createDanceComposer, createJazzComposer, createTalkCompo
 import { INST } from '../src/audio/radioplayer.js';
 import { sanitizeProgress, defaultProgress } from '../src/core/save.js';
 
-test('station list: off plus four named stations, ids unique', () => {
-  assert.deepEqual(STATION_IDS, ['off', 'chill', 'dance', 'jazz', 'talk']);
+test('station list: off, three music stations and the talk station, ids unique', () => {
+  assert.deepEqual(STATION_IDS, ['off', 'latin', 'wave', 'lounge', 'talk']);
   assert.equal(new Set(STATIONS.map((s) => s.name)).size, STATIONS.length);
   for (const s of STATIONS) assert.ok(s.name && s.tag);
   // cycling visits every station and wraps back to off
   let id = 'off';
   const seen = [];
   for (let i = 0; i < 5; i++) { id = nextStation(id, 1); seen.push(id); }
-  assert.deepEqual(seen, ['chill', 'dance', 'jazz', 'talk', 'off']);
+  assert.deepEqual(seen, ['latin', 'wave', 'lounge', 'talk', 'off']);
   assert.equal(nextStation('off', -1), 'talk');
-  assert.equal(nextStation('bogus', 1), 'chill');
+  assert.equal(nextStation('bogus', 1), 'latin');
   assert.ok(canListen('car') && canListen('boat'));
   assert.ok(!canListen('foot') && !canListen('plane') && !canListen(undefined));
 });
@@ -30,11 +30,16 @@ test('station setting: strict allow-list, default off', () => {
   for (const bad of ['', 'Talk', 'chill ', 'radio1', null, undefined, 3, {}, [], ['talk'], '__proto__', 'constructor']) {
     assert.equal(sanitizeStation(bad), 'off');
   }
+  // stations of earlier versions tune to the nearest new one
+  assert.equal(sanitizeStation('chill'), 'lounge');
+  assert.equal(sanitizeStation('dance'), 'latin');
+  assert.equal(sanitizeStation('jazz'), 'lounge');
 });
 
 test('save: station kept when known, dropped when not, old saves load', () => {
-  const ok = sanitizeProgress({ version: 3, settings: { station: 'jazz', master: 0.5 } });
-  assert.equal(ok.settings.station, 'jazz');
+  const ok = sanitizeProgress({ version: 3, settings: { station: 'wave', master: 0.5 } });
+  assert.equal(ok.settings.station, 'wave');
+  assert.equal(sanitizeProgress({ version: 3, settings: { station: 'jazz' } }).settings.station, 'lounge');
   assert.equal(ok.settings.master, 0.5);
   for (const bad of ['disco', '', 7, null, true, {}, ['talk'], 'TALK']) {
     const p = sanitizeProgress({ version: 3, settings: { station: bad } });
@@ -90,7 +95,7 @@ function bars(id, seed, n) {
 }
 
 test('every station composer: seeded, notes inside the bar, known instruments', () => {
-  for (const id of ['chill', 'dance', 'jazz', 'talk']) {
+  for (const id of ['chill', 'dance', 'jazz', 'talk', 'latin', 'wave', 'lounge']) {
     const a = bars(id, 11, 60);
     const b = bars(id, 11, 60);
     const d = bars(id, 12, 60);

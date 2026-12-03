@@ -6,17 +6,23 @@
 
 export const STATIONS = [
   { id: 'off', name: 'Radio off', tag: 'Off' },
-  { id: 'chill', name: 'Lagoon Drive', tag: 'Chill synth' },
-  { id: 'dance', name: 'Pulse Harbor', tag: 'Dance pop' },
-  { id: 'jazz', name: 'Lamplight Keys', tag: 'Evening jazz' },
+  { id: 'latin', name: 'Brisa Caliente', tag: 'Latin dance' },
+  { id: 'wave', name: 'Neon Causeway', tag: 'Night drive synth' },
+  { id: 'lounge', name: 'Sandbar Lounge', tag: 'Beach lounge' },
   { id: 'talk', name: 'Gullspeak', tag: 'Talk and jingles' },
 ];
 export const STATION_IDS = STATIONS.map((s) => s.id);
 export const DEFAULT_STATION = 'off';
 
-// Strict allow-list: anything that is not exactly a known id is 'off'.
+// Stations of earlier versions, and the one each now tunes to.
+export const LEGACY_STATIONS = { chill: 'lounge', dance: 'latin', jazz: 'lounge' };
+
+// Strict allow-list: anything that is not exactly a known id (or an id of
+// an earlier version) is 'off'.
 export function sanitizeStation(v) {
-  return typeof v === 'string' && STATION_IDS.includes(v) ? v : DEFAULT_STATION;
+  if (typeof v !== 'string') return DEFAULT_STATION;
+  if (STATION_IDS.includes(v)) return v;
+  return Object.prototype.hasOwnProperty.call(LEGACY_STATIONS, v) ? LEGACY_STATIONS[v] : DEFAULT_STATION;
 }
 
 export function stationInfo(id) {

@@ -191,22 +191,44 @@ siren; a wall in between closes their low-pass.
 
 ## Radio (src/audio/radioplayer.js, radio.js, radiosounds.js, core/radio.js)
 
-In a car or boat the RADIO button in the "more" fan (or Settings, "Car
-radio") steps through Off, **Lagoon Drive**, **Pulse Harbor**, **Lamplight
-Keys** and **Gullspeak** (station names are invented). On foot, or in a
-plane, tank or helicopter, the station stops and the background score
-returns. Everything is generated from the seeded rng; no audio files.
+In a car or boat the station strip under the minimap (tap it), the RADIO
+button in the "more" fan or Settings, "Car radio", steps through Off,
+**Brisa Caliente**, **Neon Causeway**, **Sandbar Lounge** and **Gullspeak**
+(station names are invented). On foot, or in a plane, tank or helicopter,
+the station stops and the background score returns. Everything is
+generated from the seeded rng; no audio files, no network.
 
-- **Lagoon Drive**: the existing composer (music.js) with its own seed and
-  a slower 82 to 93 BPM.
-- **Pulse Harbor**: dance pop at 118 to 124 BPM. Four-on-the-floor kick,
-  claps, offbeat hats, a rolling offbeat sub bass, syncopated chord stabs
-  and a sixteenth-note lead; intro, full, breakdown with a clap build.
-- **Lamplight Keys**: slow jazz-like, 72 to 81 BPM, swung eighths. Chord
-  voicings are generated (third, fifth, seventh and ninth of ii V I style
-  progressions, kept inside an octave), an electric-piano comp, a short
-  melody from chord tones, a walking bass with a half-step approach, and
-  brushed-style noise drums (brush swish, ride tick, feathered kick).
+Since D6 the three music stations are composed by `src/core/radioseq.js`
+(pure, tested in `test/radioseq.test.js`). Each station is a list of three
+named tracks; a track is composed once from its seed when its first bar is
+due and then played bar by bar, so it is the same music each time around.
+The earlier stations Lagoon Drive, Pulse Harbor and Lamplight Keys are off
+the dial (their composers are still in `audio/radio.js`; a save that names
+one tunes to the nearest new station).
+
+- **Brisa Caliente** (Latin dance, 98 BPM, D minor, 48 bars, 118 s a
+  track): a three and two clave, shaker, congas, a kick on every beat with
+  an offbeat snare figure, a bass that plays the root, the fifth and the
+  next root early, an eighth note figure on the keys and a lead voice.
+- **Neon Causeway** (night drive synth, 108 BPM, C minor, 56 bars, 124 s):
+  kick on every beat, snare on two and four, an eighth note bass, pads, a
+  sixteenth arpeggio and a lead voice.
+- **Sandbar Lounge** (beach lounge, 82 BPM, A major, 40 bars, 117 s):
+  seventh chords on electric keys, a round bass, brushes, a soft shaker
+  and a sparse plucked melody.
+- Each track: intro, full sections with and without the lead, a breakdown
+  on a second chord move, a last full section. Lead lines are seeded
+  random walks over the scale, pulled to a chord tone on strong beats,
+  phrased A A B A. No melody is taken from anywhere.
+- Three new samples (`r:conga`, `r:clave`, `r:lead`; the shaker is the
+  hat played quietly), about 0.1 MB (the bank stays under the 12.5 MB test limit). At most 48 notes in a bar by rule (45 seen), under 20 note
+  starts a second. Sources are kept in a ring of 128 and are all stopped
+  when the station changes, the radio goes off, the player gets out, music
+  is switched off or the tab is hidden.
+- The strip (`src/ui/radiostrip.js`) shows the station and the track on
+  air; `game.radio.stations`, `.station`, `.track`, `.setStation(id)` and
+  `.cycle()` are the API for the in-game phone.
+- Proof: `npm run seen -- d6` (`docs/seen/d6.json`).
 - **Gullspeak** (talk). Honest version: **there is no speech.** No speech
   service and no speech files exist. The station plays a jingle, then a
   stylised talk texture (one short vowel blip per syllable of the caption,

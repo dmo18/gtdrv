@@ -150,7 +150,7 @@ export async function run(h) {
   const byKey = (await state(page)).open;
   await tap('.rw-ph-app[data-app="radio"]');
   const stations = await page.evaluate(() => document.querySelectorAll('.rw-ph-btn[data-station]').length);
-  await tap('.rw-ph-btn[data-station="jazz"]');
+  await tap('.rw-ph-btn[data-station="wave"]');
   const radio = await state(page);
   await h.shot('radio');
   await judge('radio');
@@ -278,7 +278,7 @@ export async function run(h) {
     stoppedCarPaused: home.paused ? 1 : 0, secondsRunBehindPhone: +ranBehind.toFixed(2),
     movingCarPaused: moving.paused && moving.pausing ? 1 : 0, secondsRunWhileMoving: +waited.toFixed(2), resumedAfterClose: !resumed.paused && !resumed.open ? 1 : 0,
     apps: 5, jobsRows: jobsInfo.rows, activities: jobsInfo.courses, jobMarked: marked.waypoint && !marked.open ? 1 : 0, jobStarted: started,
-    radioStations: stations, radioPicked: radio.station === 'jazz' ? 1 : 0,
+    radioStations: stations, radioPicked: radio.station === 'wave' ? 1 : 0,
     qualityLow: low.quality, qualityBack: normal.quality, settingsLinkOpensMenu: viaLink.menuOpen && !viaLink.open && viaLink.paused ? 1 : 0, unpausedAfterMenu: afterMenu.paused ? 0 : 1,
     mapAppOpensFullMap: mapSt.mapOpen && !mapSt.open ? 1 : 0, unpausedAfterMap: afterMap.paused || afterMap.mapOpen ? 0 : 1,
     photoW: shot1 ? shot1.w : 0, photoH: shot1 ? shot1.h : 0, photoJpeg: shot1 && shot1.jpeg ? 1 : 0, photoBytes: shot1 ? shot1.bytes : 0, photoSpread: shot1 ? shot1.spread : 0, photoMean: shot1 ? shot1.mean : 0,

@@ -11,7 +11,7 @@ const len = (s) => Math.round(s * R.sr);
 const z = (n) => new Float32Array(n);
 
 // Reference pitches (playbackRate = f / ref).
-export const RADIO_REF = { stab: 220, sub: 55, keys: 220, dbass: 55, voc: 140 };
+export const RADIO_REF = { stab: 220, sub: 55, keys: 220, dbass: 55, voc: 140, conga: 196, lead: 440 };
 
 // Formants (F1, F2, F3 in Hz) of four vowels the blips cycle through.
 const VOWELS = {
@@ -84,7 +84,7 @@ export const RADIO_SHOTS = {
     return fadeEdges(normalize(removeDC(out), 0.8), 4, 1200);
   },
   'r:clap'(rng) {
-    const n = len(0.26);
+    const n = len(0.22);
     const b = z(n);
     for (const at of [0, 0.011, 0.023]) addBurst(b, at, 0.012, 0.8, rng);
     addBurst(b, 0.03, 0.07, 0.5, rng);
@@ -159,6 +159,46 @@ export const RADIO_SHOTS = {
     harmonize(out, 100, 0.8, { hi: 500 });
     return fadeEdges(normalize(removeDC(out), 0.6), 2, 500);
   },
+  // ---- beach stations (core/radioseq.js) ----
+  // hand drum: a skin tone that drops a little, with a soft slap at the front
+  'r:conga'(rng) {
+    const n = len(0.22);
+    const out = z(n);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / R.sr;
+      ph += (TAU * RADIO_REF.conga * (1 + 0.18 * Math.exp(-t / 0.012))) / R.sr;
+      out[i] = (Math.sin(ph) + 0.35 * Math.sin(ph * 1.59)) * Math.min(1, t / 0.002) * Math.exp(-t / 0.085);
+    }
+    const slap = z(n);
+    addBurst(slap, 0, 0.006, 0.5, rng);
+    filter(slap, out, biquad('bp', 1900, 0.9), { add: true, loop: false });
+    return fadeEdges(normalize(removeDC(out), 0.7), 2, 500);
+  },
+  // two wooden sticks: a short, bright knock
+  'r:clave'() {
+    const n = len(0.06);
+    const out = z(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / R.sr;
+      out[i] = (Math.sin(TAU * 1780 * t) + 0.18 * Math.sin(TAU * 2950 * t)) * Math.min(1, t / 0.0008) * Math.exp(-t / 0.014);
+    }
+    return fadeEdges(normalize(out, 0.5), 1, 200);
+  },
+  // lead voice: two slightly detuned saws through a closing filter, with a
+  // slow wobble that starts late in the note
+  'r:lead'() {
+    const n = len(0.34);
+    const out = z(n);
+    for (const d of [-0.004, 0.004]) saw(out, RADIO_REF.lead, 0.5, 0, 5000, d);
+    const f = svf(out, z(n), (u) => 2600 * Math.exp(-u * 1.6) + 900, 1.1, 'lp');
+    for (let i = 0; i < n; i++) {
+      const t = i / R.sr;
+      const vib = 1 + 0.12 * Math.min(1, t / 0.2) * Math.sin(TAU * 5.5 * t);
+      f[i] *= Math.min(1, t / 0.012) * Math.exp(-t / 0.17) * vib;
+    }
+    return fadeEdges(normalize(removeDC(f), 0.7), 8, 1200);
+  },
   // ---- talk ----
   'r:vocA'(rng) { return vocal('A', rng); },
   'r:vocE'(rng) { return vocal('E', rng); },
@@ -167,4 +207,4 @@ export const RADIO_SHOTS = {
 };
 
 // Samples that are low enough to be made at half rate.
-export const RADIO_LOW = ['r:sub', 'r:dbass', 'r:feather'];
+export const RADIO_LOW = ['r:sub', 'r:dbass', 'r:feather', 'r:conga', 'r:lead'];

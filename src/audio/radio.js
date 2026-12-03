@@ -7,6 +7,7 @@
 // node tests. All variation comes from the seeded rng.
 import { createComposer } from './music.js';
 import { createRng } from '../core/rng.js';
+import { createRadioSequencer } from '../core/radioseq.js';
 import { DJ_LINES, AD_LINES, createCaptionPicker, pickIndex, syllables } from '../core/radio.js';
 
 const MODES = { aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
@@ -262,5 +263,5 @@ export function createStation(id, rng) {
   if (id === 'dance') return createDanceComposer(rng);
   if (id === 'jazz') return createJazzComposer(rng);
   if (id === 'talk') return createTalkComposer(rng);
-  return null;
+  return createRadioSequencer(id, rng);
 }

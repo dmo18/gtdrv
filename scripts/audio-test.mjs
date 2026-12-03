@@ -719,7 +719,7 @@ try {
       const rmsOf = {};
       const levels = [];
       const jumpOf = {};
-      for (const id of ['chill', 'dance', 'jazz', 'talk']) {
+      for (const id of ['lounge', 'latin', 'wave', 'talk']) {
         audio.setStation(id);
         await run(40, () => {});
         let m = 0, sum = 0, cnt = 0;
@@ -742,7 +742,7 @@ try {
       peak = 0;
       jumpMax = 0;
       let swMax = 0;
-      const order = ['dance', 'jazz', 'talk', 'chill', 'dance', 'off', 'chill'];
+      const order = ['latin', 'wave', 'talk', 'lounge', 'latin', 'off', 'lounge'];
       for (const id of order) {
         audio.setStation(id);
         await run(18, () => { swMax = Math.max(swMax, watch()); });
@@ -755,7 +755,7 @@ try {
       audio.setStation('talk');
       await run(30, () => {});
       const gotCap = caps.some((c) => c.text);
-      audio.setStation('jazz');
+      audio.setStation('wave');
       await run(10, () => {});
       check('caption dismissed on station change', gotCap && caps[caps.length - 1].text === null, `${caps.length} caption events`);
       // off: the station buses are released after the fade, background music returns
@@ -764,7 +764,7 @@ try {
       const rOff = audio.debug.radio;
       check('radio off frees its bus', rOff.station === 'off' && rOff.buses === 0, `station ${rOff.station}, buses ${rOff.buses}`);
       // on foot a station stops; back in a car it resumes
-      audio.setStation('dance');
+      audio.setStation('latin');
       await run(40, () => {});
       const inCar = audio.debug.radio.station;
       game.player.mode = 'foot';
@@ -772,7 +772,7 @@ try {
       const onFoot = audio.debug.radio.station;
       game.player.mode = 'car';
       await run(40, () => {});
-      check('radio plays in a car only', inCar === 'dance' && onFoot === 'off' && audio.debug.radio.station === 'dance', `${inCar} / ${onFoot} / ${audio.debug.radio.station}`);
+      check('radio plays in a car only', inCar === 'latin' && onFoot === 'off' && audio.debug.radio.station === 'latin', `${inCar} / ${onFoot} / ${audio.debug.radio.station}`);
       const st = audio.debug.radio.stats;
       check('radio scheduling cost small (< 1 ms per bar)', st.bars > 10 && st.ms / st.bars < 1,
         `${st.bars} bars, avg ${(st.ms / st.bars).toFixed(3)} ms, max ${st.maxMs.toFixed(2)} ms, max ${st.maxNotes} notes per bar`);

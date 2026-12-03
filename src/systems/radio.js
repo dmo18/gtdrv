@@ -1,73 +1,31 @@
-// The car radio: which station is chosen, the RADIO button and the pause
-// menu setting both go through here, and the small caption strip for the
-// talk station (docs/AUDIO.md, "Radio"). The audio side (generation and
-// playback) is audio/radioplayer.js. The talk station has no speech: the
-// captions are the words, shown while a stylised vowel-blip texture plays.
-// Logic here runs in node tests when `document` is missing.
+// The car radio: which station is chosen. The RADIO button, the station
+// strip, the pause menu setting and the in-game phone all go through
+// here: `game.radio.stations`, `game.radio.station`, `game.radio.track`,
+// `game.radio.setStation(id)`, `game.radio.cycle()`. The strip
+// (ui/radiostrip.js) shows the station and the track on air while the
+// player is in a car or a boat; a tap tunes to the next station. The talk
+// station has no speech: its captions are shown in the strip while a
+// stylised vowel-blip texture plays. The audio side (generation and
+// playback) is audio/radioplayer.js with the composers of
+// core/radioseq.js. Logic here runs in node tests when `document` is missing.
 import { STATIONS, sanitizeStation, nextStation, stationInfo, canListen } from '../core/radio.js';
-
-const CSS = `
-.rw-radiocap {
-  position: absolute; left: calc(var(--rw-sl, 0px) + 10px); top: calc(var(--rw-st, 0px) + 8px); z-index: 22;
-  max-width: min(46vw, 380px); box-sizing: border-box; padding: 4px 9px 5px; border-radius: 6px;
-  background: rgba(20, 14, 11, 0.78); border-left: 3px solid var(--rw-accent, #e2733a);
-  color: #fff; font: 600 12px/1.25 system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-  pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
-}
-.rw-radiocap.rw-on { opacity: 1; }
-.rw-radiocap b { display: block; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rw-accent, #e2733a); }
-@media (prefers-reduced-motion: reduce) { .rw-radiocap { transition: none; } }
-`;
+import { createRadioStrip } from '../ui/radiostrip.js';
 
 export function createRadio(game, root) {
   const settings = () => (game.progress && game.progress.settings) || {};
   let station = sanitizeStation(settings().station);
   let capLeft = 0; // seconds the shown caption still has
-  let strip = null;
-  let textEl = null;
-  let nameEl = null;
-  let placeFn = null;
+  let capText = '';
+  let line = ''; // what the strip's second line says now
 
-  if (typeof document !== 'undefined' && root) {
-    if (!document.getElementById('rw-radio-css')) {
-      const st = document.createElement('style');
-      st.id = 'rw-radio-css';
-      st.textContent = CSS;
-      document.head.appendChild(st);
-    }
-    // under the minimap column: in landscape there is no room above it
-    const tl = root.querySelector ? root.querySelector('.rw-tl') : null;
-    strip = document.createElement('div');
-    strip.className = 'rw-radiocap';
-    strip.setAttribute('role', 'status');
-    strip.setAttribute('aria-live', 'polite');
-    nameEl = document.createElement('b');
-    textEl = document.createElement('span');
-    strip.append(nameEl, textEl);
-    (tl ? tl.parentNode : root).appendChild(strip);
-    if (tl) {
-      // sit just below the minimap block
-      placeFn = () => { strip.style.top = `calc(var(--rw-st, 0px) + 8px + ${Math.round(tl.offsetHeight) + 6}px)`; };
-    }
-  }
-
-  function show(text, dur) {
-    if (!strip) return;
-    if (!text) {
-      capLeft = 0;
-      strip.classList.remove('rw-on');
-      return;
-    }
-    if (placeFn) placeFn();
-    nameEl.textContent = stationInfo(station).name;
-    textEl.textContent = text;
-    capLeft = Math.max(1.5, Number.isFinite(dur) ? dur : 4);
-    strip.classList.add('rw-on');
+  function clearCap() {
+    capLeft = 0;
+    capText = '';
   }
 
   function push() {
     if (game.audio && game.audio.setStation) game.audio.setStation(station);
-    show(null);
+    clearCap();
   }
 
   function toastFor(id) {
@@ -79,12 +37,22 @@ export function createRadio(game, root) {
     return text;
   }
 
+  const listening = () => canListen(game.player ? game.player.mode : 'foot');
+
   const sys = {
     name: 'radio',
     get station() {
       return station;
     },
     stations: STATIONS,
+    // Name of the track on air ('' when the radio is silent or on the talk station).
+    get track() {
+      return station !== 'off' && game.audio && game.audio.radioTrack ? game.audio.radioTrack : '';
+    },
+    // What the strip shows under the station name.
+    get line() {
+      return line;
+    },
     // Choose a station; saved with the settings. announce: show a toast.
     setStation(id, announce = false) {
       const next = sanitizeStation(id);
@@ -99,11 +67,11 @@ export function createRadio(game, root) {
       if (announce) toastFor(next);
       return next;
     },
-    // The RADIO button: the next station, wrapping to off.
-    cycle() {
-      const m = game.player ? game.player.mode : 'foot';
-      if (!canListen(m)) return station;
-      return sys.setStation(nextStation(station, 1), true);
+    // The RADIO button and a tap on the strip: the next station, wrapping to off.
+    // The strip already names the station, so only the button shows a toast.
+    cycle(announce = true) {
+      if (!listening()) return station;
+      return sys.setStation(nextStation(station, 1), announce);
     },
     // Re-read the saved setting (after a reset or a loaded save).
     sync() {
@@ -113,20 +81,34 @@ export function createRadio(game, root) {
         push();
       }
     },
-    // fixed step: counts the caption down (never the wall clock)
-    update(dt) {
+    // fixed step: counts the caption down (never the wall clock) and keeps the strip current
+    fixedUpdate(dt) {
       if (capLeft > 0) {
         capLeft -= dt;
-        if (capLeft <= 0) show(null);
+        if (capLeft <= 0) clearCap();
       }
+      const on = listening();
+      if (station === 'off') line = 'Tap to tune in';
+      else if (settings().music === false) line = 'Music is off in settings';
+      else line = capText || sys.track || stationInfo(station).tag;
+      if (strip) strip.set(on, stationInfo(station).name, line, station === 'off');
     },
     dispose() {
-      if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
+      if (strip) strip.dispose();
       if (game.audio && game.audio.onCaption === onCaption) game.audio.onCaption = null;
     },
   };
+  const strip = createRadioStrip(root, () => {
+    if (game.audio && game.audio.unlock) game.audio.unlock();
+    sys.cycle(false);
+  });
   function onCaption(text, dur) {
-    show(text, dur);
+    if (!text) {
+      clearCap();
+      return;
+    }
+    capText = text;
+    capLeft = Math.max(1.5, Number.isFinite(dur) ? dur : 4);
   }
   if (game.audio) {
     game.audio.onCaption = onCaption;

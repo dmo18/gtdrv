@@ -33,15 +33,23 @@ export const INST = {
   brush: { b: 'r:brush', l: 0.3, pan: 1 },
   ride: { b: 'r:ride', l: 0.2, pan: 1 },
   feather: { b: 'r:feather', l: 0.5 },
+  conga: { b: 'r:conga', p: 1, l: 0.42, pan: 1 },
+  clave: { b: 'r:clave', l: 0.26, pan: 1 },
+  shaker: { b: 'm:hat', l: 0.1, pan: 1 }, // the hat, played quietly
+  lead: { b: 'r:lead', p: 1, l: 0.24 },
   vocA: { b: 'r:vocA', p: 1, l: 0.5 },
   vocE: { b: 'r:vocE', p: 1, l: 0.5 },
   vocO: { b: 'r:vocO', p: 1, l: 0.5 },
   vocI: { b: 'r:vocI', p: 1, l: 0.5 },
 };
-export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:sub', 'r:clap', 'r:keys', 'r:dbass', 'r:brush', 'r:ride', 'r:feather', 'r:vocA', 'r:vocE', 'r:vocO', 'r:vocI'];
+export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:sub', 'r:clap', 'r:keys', 'r:dbass', 'r:brush', 'r:ride', 'r:feather', 'r:vocA', 'r:vocE', 'r:vocO', 'r:vocI', 'r:conga', 'r:clave', 'r:lead'];
 
 // Level of each station against the others (set from measurements).
-export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 2.3 };
+export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 2.3, latin: 1.1, wave: 0.9, lounge: 1.5 };
+
+// Sources that may still be sounding or waiting: kept in a ring so they
+// can all be stopped when the radio goes off or the tab is hidden.
+export const MAX_LIVE = 128;
 
 // Schedule one bar of notes. st: { bus, panL, panR, flip }. Used by the
 // background music (audio.js) and by every station. Captions go to
@@ -74,9 +82,50 @@ export function scheduleBar(ctx, getBuf, notes, t0, barS, st, onCap, trim = 1) {
     g.connect(dest);
     src.onended = () => g.disconnect();
     src.start(at);
+    if (st.live) {
+      st.live[st.liveAt] = src;
+      st.liveAt = (st.liveAt + 1) % st.live.length;
+    }
     n++;
   }
   return n;
+}
+
+// The generator a station starts from: its own seed under the game's.
+export function stationRng(seed, id) {
+  return createRng((((seed >>> 0) ^ (id.charCodeAt(0) * 2654435761)) >>> 0) + id.length * 7);
+}
+
+// Render `seconds` of a station from bar `startBar` in an offline context
+// with the same samples, notes and levels as on air (for the proof script:
+// scripts/seen/d6.mjs measures tempo and bass from it). Also counts the
+// bass notes written, by frequency. Returns { buffer, tempo, bass }.
+export async function renderStation(Offline, getBuf, id, seed, seconds, startBar = 0, sampleRate = 44100) {
+  const comp = createStation(id, stationRng(seed, id));
+  if (!comp || !Offline) return null;
+  const ctx = new Offline(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const pan = (v) => {
+    if (!ctx.createStereoPanner) return ctx.destination;
+    const p = ctx.createStereoPanner();
+    p.pan.value = v;
+    p.connect(ctx.destination);
+    return p;
+  };
+  const st = { bus: ctx.destination, panL: pan(-0.35), panR: pan(0.35), flip: false };
+  const barS = 240 / comp.tempo;
+  const bass = {};
+  for (let k = 0; k * barS < seconds; k++) {
+    const notes = comp.bar(startBar + k);
+    scheduleBar(ctx, getBuf, notes, k * barS, barS, st, null, STATION_TRIM[id] || 1);
+    for (const nt of notes) {
+      const b = INST[nt.inst] && INST[nt.inst].b;
+      if (b !== 'm:bass' && b !== 'r:dbass' && b !== 'r:sub') continue;
+      const hz = (55 * Math.pow(2, (((((nt.semi + 5) % 12) + 12) % 12) - 5) / 12)).toFixed(2);
+      bass[hz] = (bass[hz] || 0) + 1;
+    }
+  }
+  const buffer = await ctx.startRendering();
+  return { buffer, tempo: comp.tempo, bass, track: comp.trackName ? comp.trackName(startBar) : '' };
 }
 
 // o: { ctx, out (music bus), bg (gain of the background music), getBuf,
@@ -94,7 +143,8 @@ export function createRadioPlayer(o) {
   const capText = new Array(CAP_RING).fill('');
   let capHead = 0;
   let capN = 0;
-  const stats = { bars: 0, ms: 0, maxMs: 0, notes: 0, maxNotes: 0, tunes: 0 };
+  const stats = { bars: 0, ms: 0, maxMs: 0, notes: 0, maxNotes: 0, tunes: 0, stopped: 0 };
+  const tunedIn = {}; // times each station was tuned in: the next track starts each time
 
   const panner = (dest, v) => {
     if (!ctx.createStereoPanner) return dest;
@@ -129,10 +179,22 @@ export function createRadioPlayer(o) {
     capHead = 0;
   }
 
+  // Stop every source of a station at time `at` (already ended ones throw: ignored).
+  function stopLive(st, at) {
+    const a = st.live;
+    for (let i = 0; i < a.length; i++) {
+      if (!a[i]) continue;
+      try { a[i].stop(at); } catch { /* already ended */ }
+      a[i] = null;
+      stats.stopped++;
+    }
+  }
+
   function tune(id, now) {
     // the old station fades out on its own bus; the bus is dropped later
     if (cur) {
       ramp(cur.bus.gain, 0, now, FADE);
+      stopLive(cur, now + FADE + 0.05);
       retiring.push({ bus: cur.bus, killAt: now + FADE + 0.25 });
       cur = null;
     }
@@ -149,10 +211,15 @@ export function createRadioPlayer(o) {
     bus.connect(out);
     ramp(bus.gain, 1, now, FADE);
     // every tune-in starts the station from its beginning, from its own seed
-    const rng = createRng((((o.seed >>> 0) ^ (id.charCodeAt(0) * 2654435761)) >>> 0) + id.length * 7);
+    const rng = stationRng(o.seed, id);
+    const comp = createStation(id, rng);
+    // a music station opens on the next track of its list each time it is tuned in
+    const turn = tunedIn[id] || 0;
+    tunedIn[id] = turn + 1;
     cur = {
-      id, bus, panL: panner(bus, -0.35), panR: panner(bus, 0.35), comp: createStation(id, rng),
-      bar: 0, nextT: 0, flip: false, trim: STATION_TRIM[id] || 1,
+      id, bus, panL: panner(bus, -0.35), panR: panner(bus, 0.35), comp,
+      bar: comp.barsPerTrack ? (turn % comp.tracks) * comp.barsPerTrack : 0, nextT: 0, flip: false, trim: STATION_TRIM[id] || 1,
+      live: new Array(MAX_LIVE).fill(null), liveAt: 0, wasPlaying: false,
     };
   }
 
@@ -180,10 +247,14 @@ export function createRadioPlayer(o) {
     }
     if (!cur) return;
     if (!play) {
+      // music switched off, muted or the tab hidden: nothing keeps sounding
+      if (cur.wasPlaying) stopLive(cur, now + 0.03);
+      cur.wasPlaying = false;
       cur.nextT = 0;
       clearCaps();
       return;
     }
+    cur.wasPlaying = true;
     const barS = 240 / cur.comp.tempo;
     if (cur.nextT < now + 0.05) cur.nextT = now + 0.15;
     if (cur.nextT < now + AHEAD) {
@@ -203,6 +274,14 @@ export function createRadioPlayer(o) {
   return {
     setStation(id) { want = sanitizeStation(id); },
     tick,
+    // Stop everything that sounds or waits now (tab hidden, game paused).
+    silence(now) {
+      if (!cur) return;
+      stopLive(cur, now);
+      cur.wasPlaying = false;
+      cur.nextT = 0;
+      clearCaps();
+    },
     get want() { return want; },
     get station() { return cur ? cur.id : 'off'; },
     get onAir() { return !!cur; },
@@ -210,5 +289,9 @@ export function createRadioPlayer(o) {
     get buses() { return (cur ? 1 : 0) + retiring.length; },
     get ready() { return ready; },
     get currentBus() { return cur ? cur.bus : null; },
+    // Name of the track on air ('' for none, or for a station without tracks).
+    get track() { return cur && cur.comp.trackName ? cur.comp.trackName(Math.max(0, cur.bar - 1)) : ''; },
+    get trackIndex() { return cur && cur.comp.trackIndex ? cur.comp.trackIndex(Math.max(0, cur.bar - 1)) : -1; },
+    get tempo() { return cur ? cur.comp.tempo : 0; },
   };
 }

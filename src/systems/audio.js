@@ -20,7 +20,7 @@ import { ENGINES, engineFor, isJet, pitchFor, pointsFor } from '../audio/engines
 import { categoryLevels, BUS_CATEGORY } from '../audio/levels.js';
 import { createVoices, MAX_VOICES, MAX_RAW, MAX_SPOTS } from '../audio/voices.js';
 import { createComposer } from '../audio/music.js';
-import { createRadioPlayer, scheduleBar } from '../audio/radioplayer.js';
+import { createRadioPlayer, scheduleBar, renderStation } from '../audio/radioplayer.js';
 import { canListen, sanitizeStation } from '../core/radio.js';
 import { dopplerFactor, distanceLowpass, travelDelay } from '../audio/spatial.js';
 import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
@@ -1458,7 +1458,7 @@ export function createAudio(game) {
   function updateRadio(now, play) {
     if (!radioPlayer) return;
     const m = game.player ? game.player.mode : 'foot';
-    radioPlayer.tick(now, canListen(m), play);
+    radioPlayer.tick(now, canListen(m), play && !hidden);
     // music steps back under a close siren, on its own gain after the explosion duck
     if (sirenDuck) {
       const want = sirenNear ? 0.55 : 1;
@@ -1508,6 +1508,8 @@ export function createAudio(game) {
 
   function onVisibility() {
     hidden = document.hidden === true;
+    // a hidden tab keeps no radio note sounding or waiting
+    if (hidden && radioPlayer && ctx) radioPlayer.silence(ctx.currentTime);
     syncRunState();
   }
 
@@ -1839,6 +1841,17 @@ export function createAudio(game) {
     unlock,
     render,
     setStation,
+    // Proof scripts: a station rendered offline with the bank's own samples
+    // (audio/radioplayer.js renderStation); null before the bank is ready.
+    radioRender(id, seconds, startBar = 0) {
+      const Off = typeof OfflineAudioContext !== 'undefined' ? OfflineAudioContext : null;
+      if (!ctx || !radioPlayer || !radioPlayer.ready || !Off) return null;
+      return renderStation(Off, buf, sanitizeStation(id), 0x7a11 + (hashId(game.seed) % 9973), seconds, startBar);
+    },
+    // Name of the radio track on air ('' when none).
+    get radioTrack() {
+      return radioPlayer ? radioPlayer.track : '';
+    },
     // Phone check: play the police siren as if a car were 20 m away.
     testSiren(on) {
       sirenTest = !!on;
@@ -1882,8 +1895,9 @@ export function createAudio(game) {
         limiting: pv.sim.limiting,
         boost: pv.boost,
         musicBar: mus.bar,
-        radio: radioPlayer ? { station: radioPlayer.station, stats: radioPlayer.stats, buses: radioPlayer.buses, bus: radioPlayer.currentBus, ready: radioPlayer.ready } : null,
+        radio: radioPlayer ? { station: radioPlayer.station, track: radioPlayer.track, trackIndex: radioPlayer.trackIndex, tempo: radioPlayer.tempo, stats: radioPlayer.stats, buses: radioPlayer.buses, bus: radioPlayer.currentBus, ready: radioPlayer.ready } : null,
         bgBus,
+        musicDucks: { siren: sirenDuck ? sirenDuck.gain.value : 1, boom: musicDuck ? musicDuck.gain.value : 1 },
         others: slots.map((q) => ({ v: q.v, dop: q.dop || 1 })),
         musicBus,
         renderMsAvg: perf.renderN ? perf.renderMs / perf.renderN : 0,

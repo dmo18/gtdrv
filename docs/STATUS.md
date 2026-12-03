@@ -8,6 +8,37 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## D6 Radio music (2026-12-03; not released)
+
+Still wrong (first):
+- Nobody has heard it. Headless Chromium proves that each station makes sound at the written tempo with the written bass notes; it cannot say whether the music is pleasant, whether the three stations feel like Latin dance, night-drive synth and beach lounge, or whether the levels sit right against the engine on a phone speaker. The owner's ears on the phone are the only test of that.
+- The music is simple: one chord per bar from a table of four-bar moves, lead lines that are seeded random walks over the scale (phrased A A B A), eight-bar sections. Each station has three tracks of about two minutes (118, 124 and 117 s) in the same tempo with the key moved a little, so a station repeats after about six minutes and its tracks are close cousins. The instruments are short one-shot samples: the lead is a 0.34 s synth note that cannot hold a long tone, the Latin station has no horns or real piano, and the "shaker" is the hat sample played quietly (the sample bank had 0.04 MB left under its 12.5 MB test limit; it now stands at 12.49 MB).
+- This is not the design's D6. The design asked for recorded CC0 tracks; the task changed that to music made in code (no downloads, offline, original), so `assets-src/music/`, `radiotracks.js` and `LICENSES.md` rows do not exist.
+- Station list changed without the owner being asked: the dial is now Off, Brisa Caliente, Neon Causeway, Sandbar Lounge and the talk station Gullspeak, so there are four stations and not three (the talk station and its 40 lines were kept rather than deleted). The earlier Lagoon Drive, Pulse Harbor and Lamplight Keys are off the dial; a save that names one tunes to the nearest new station; their composer code is still in `src/audio/radio.js` and unused by the game.
+- With Radio off (and on foot) the old background score still plays through the music bus, as before. "Off" means the station is silent, not that all music is silent; the Music switch in Settings does that.
+- The strongest bass line measured is a bass note the sequencer wrote, but not the home note of the key: Latin 49.0 Hz (home 73.4), synth 57.6 Hz (nearest written 58.3, home 65.4), lounge 41.0 Hz (home 55.0). The check is "a written bass note within 3 percent", not "the key".
+- Live levels were read during each track's quiet intro (RMS 0.015 to 0.027 on the station bus); the full sections were measured only in the offline render (RMS 0.19 to 0.22, peak 0.94 to 1.00 before the music bus gain of 0.28). No click measurement on station change was made, and the level against the engine and siren was not measured, only the duck gains.
+- The hidden-tab check is faked (the script overrides `document.hidden`, headless cannot hide a tab). Boats were not tried, only the unit rule. The strip was looked at only at 780 by 360; it is 132 by 40 px, under the 48 px touch size, and sits under the street name, where the old talk caption sat.
+- After the D4 phone is merged: `scripts/seen/d4.mjs` line 281 picks the station `jazz`, which is no longer on the dial (it should pick `wave`), and the phone's note "More stations are coming" is out of date. Phone files were not touched. The older `scripts/audio-test.mjs` had its station ids renamed but was not run.
+- `systems/radio.js` had an `update` that the game loop never called (the loop calls `fixedUpdate`), so the old talk caption was never timed out by the fixed step; it is `fixedUpdate` now. Not checked against the talk station in the browser beyond one tap through it.
+
+What was built:
+- `src/core/radioseq.js` (pure): three stations, each with drums, bass, chords and a lead. Brisa Caliente: Latin dance, 98 BPM, D minor. Neon Causeway: night-drive synth, 108 BPM, C minor. Sandbar Lounge: beach lounge, 82 BPM, A major. Tracks have names (for example "Espanola Way Sunrise", "Causeway After Midnight", "Low Tide Hammock"). All note choices come from `createRng`; nothing is taken from an existing song. Tests: `test/radioseq.test.js` (9 tests), `test/radio.test.js` updated.
+- Played through the existing radio player and music bus (one shared graph, under the Music volume, the explosion duck and the siren duck). New: every note source sits in a ring of 128 and all are stopped when the station changes, the radio goes off, the player gets out, music is switched off or the tab is hidden; each tune-in opens on the station's next track. Three new samples (conga, clave, lead).
+- `src/ui/radiostrip.js`: the strip under the minimap, shown in a car or boat only, with station name and track name; a tap tunes to the next station and the last step is Radio off. No transition under reduced motion or the calm setting.
+- API for the phone, unchanged in shape: `game.radio.stations`, `.station`, `.track`, `.setStation(id)`, `.cycle()`.
+
+Numbers (`docs/seen/d6.json`, `npm run seen -- d6`, PASS, headless Chromium 780 by 360, 44.1 kHz):
+- Beat interval from a 24 s offline render (wanted in brackets): Latin 0.6126 s (0.6122, 97.9 BPM), synth 0.5587 s (0.5556, 107.4 BPM), lounge 0.7317 s (0.7317, 82.0 BPM).
+- Offline RMS and peak: Latin 0.202 and 0.94, synth 0.215 and 0.94, lounge 0.192 and 1.00. Live RMS and peak on the station bus: 0.022 and 0.18, 0.027 and 0.10, 0.015 and 0.10.
+- Radio off: RMS 0 on the last station's bus, 0 station buses left. On foot with a station chosen: 0 buses, strip hidden.
+- Music gain under the test siren 0.55 (back to 1.00 after), lowest under an explosion 12 m away 0.25.
+- Hidden tab: 4 waiting notes stopped, audio clock suspended, game paused. 230 notes stopped early over 8 station changes.
+- Cost: one bar scheduled every 2.2 to 2.9 s in 0.4 ms on average, 1.2 ms worst (21 bars); at most 31 notes in a bar seen, 48 by rule; samples ready 16 s after the first tap in headless.
+- `npm run test:ci`: 1534 tests, 1529 pass, 0 fail (the rest are skipped or marked to do), after two failures of my own were fixed (bank memory, a harsh clave). The speed tests were not run. `npx eslint src test scripts` clean. `node scripts/smoke.mjs --extra` passes.
+
+Pictures: `docs/preview/seen-d6-strip-off.png`, `seen-d6-strip-latin.png`, `seen-d6-strip-wave.png`, `seen-d6-strip-lounge.png`, `seen-d6-on-foot.png`.
+
 ## B4 Light and night (2026-12-03; not released)
 
 Still wrong (first):

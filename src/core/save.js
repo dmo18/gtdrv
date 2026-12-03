@@ -28,7 +28,7 @@
 // spent, nothing owned. Score, medals and everything else carry over.
 import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
 import { defaultWallet, sanitizeWallet } from './wallet.js';
-import { STATION_IDS } from './radio.js';
+import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { SECRET_IDS, emptySecrets, secretsDone } from '../world/secrets.js';
 import { regionFor, regionOfPoint, inRegion, DEFAULT_REGION } from '../world/regions.js';
@@ -258,7 +258,7 @@ export function sanitizeProgress(raw) {
       // Map orientation (systems/mapui.js): a strict boolean; absent reads as false (heading up).
       if (own(s, 'mapNorthUp') && typeof s.mapNorthUp === 'boolean') d.mapNorthUp = s.mapNorthUp;
       // car radio: only a known station id is kept; absent means off (core/radio.js)
-      if (own(s, 'station') && typeof s.station === 'string' && STATION_IDS.includes(s.station)) d.station = s.station;
+      if (own(s, 'station') && typeof s.station === 'string' && (STATION_IDS.includes(s.station) || own(LEGACY_STATIONS, s.station))) d.station = sanitizeStation(s.station);
       // Accessibility (core/access.js): text size, reduce motion, high contrast, color-safe markers.
       sanitizeAccess(s, d);
       if (own(s, 'steerSensitivity') && isNum(s.steerSensitivity)) {

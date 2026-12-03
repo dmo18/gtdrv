@@ -345,7 +345,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
       mk('span', '', b, s.name);
       mk('small', '', b, s.tag);
     }
-    mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat. More stations are coming.');
+    mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat.');
   }
   function paintSettings() {
     mk('p', 'rw-ph-note', body, 'Graphics quality');
