@@ -8,6 +8,28 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## B4 Light and night (2026-12-03; not released)
+
+Still wrong (first):
+- Not seen on a phone. Every picture and number is from headless Chromium at 780 by 360; the 18 percent night floor is a number read from the canvas, not a check in real sun glare. Frame times are from a shared machine and swing by a factor of two between runs; only the call, triangle and program counts are solid.
+- Sunset is weak from these three views. Ocean Drive's hotels stand on the west side, so at 18:48 the sun is behind them: the whole street lies in their shade, the long shadows fall on the roadway as one flat dark area, and the sky in view is a pale lilac with no sun disc or orange band (`seen-b4-10th-sunset.png`). The warm light only shows on palm trunks and the far side. No sunset view toward the west was taken. The dawn sky is close to white in the upper right (`seen-b4-13th-dawn.png`).
+- Neon halos are a soft haze, not bloom: two to four round glow points per lit sign, so a long name glows in two blobs rather than along its letters, and the haze is faint next to lit windows (`seen-b4-10th-night.png`). Halo places are worked out again from the front's recipe (frontmesh.js was not touched), so a halo can sit up to about a meter off the real letters. Halos do not flicker. The design's "neon at least 3 times brighter than the wall beside it" was not measured.
+- With the clock running, single frames of 300 to 630 ms appear in headless drawing both in the afternoon and at the lamp switch (worst 505 ms afternoon, 630 ms at the switch, median 3 ms). They are there without B4 and look like the sky reflection map being redrawn as the sun moves; not traced, not fixed, and not measured on a phone. The design's "no frame over 33 ms when the lamps switch on" is therefore not shown.
+- Low now has no building shadows at all (the tier table says blob shadows; before this it drew a 1024 map). Streets on Low look flatter by day. Normal dropped from a 2048 to a 1024 shadow map to follow the table: edges are softer and thin shadows (lamp posts, railings) are fainter.
+- Lamps come on at 18:36 by the clock, while the sky is still a day sky: lamp heads and headlight pools are visible in daylight for about 20 game minutes before dusk.
+- Parked cars show no lights (right), but no moving traffic was in view in the night pictures: headlights and taillights are shown on the player's car only (`seen-b4-night-tail.png`, `seen-b4-night-head.png`). Unlit walls at night are still very dark (7 to 15 percent of pixels at luma 0.03 or less).
+- Not done from the design: pictures at four fixed views at 6 PM, 7:30 PM and 11 PM (this proof uses the three B3 spots at 6:54, 12:30, 18:48 and 22:30), sky to street contrast band, HUD text contrast at night, `scripts/night-shots.mjs` update, wet street neon reflections. Stars, moon, sky gradient, sun glow and the baked lamp light were already there and are unchanged.
+
+What was built:
+- `src/core/nightlook.js` (pure): lamp switch hours (on 18:36, off 6:54, a 15 game minute ramp), shadow settings per tier (Low none, Normal 1024 map with a 2 texel blur, High 2048 with 3.4), shadow length from sun height, the night brightness floor (mean picture luma at least 0.18, at most 0.35), neon halo placement. Tests: `test/nightlook.test.js` (7 tests, with the sun curve: height, side, warmth, no color jumps over the day).
+- Neon halos: 128 soft additive points on Normal (40 lit signs), written after the car bulbs into the existing lamp glow cloud: 0 new draw calls, 0 new shader programs, no full-screen pass. None on Low. The glow shader got a wide kernel for points with a negative size.
+- Street lamps light the ground through the baked lamp light map that was already there (no real lights); headlights and taillights are the existing additive pools and bulbs. Lamps, pools, bulbs and halos now switch on by the clock before sunset.
+- Low draws no shadow map (the light keeps castShadow, so no program is compiled again).
+
+Numbers (`docs/seen/b4.json`, `npm run seen -- b4`, PASS): shader programs 60 in every view (limit 60, none added); draw calls 105 to 151, triangles up to 224,813 (Normal limits 230 and 330,000); frame time 3 to 12 ms per view in headless Chromium (lower quartile of 40 draws). Mean picture luma: dawn 0.46 to 0.50, noon 0.51 to 0.58, sunset 0.36 to 0.44, night 0.22 to 0.25 (street half 0.26 to 0.31), blown pixels under 1 percent everywhere. Low at night at 13th Street: 106 calls against 126, 40,589 fewer triangles, best frame 2.9 ms against 3.7 ms, luma 0.24. The glow cloud costs no call and no measurable time.
+
+Pictures: `docs/preview/seen-b4-{8th,10th,13th}-{dawn,noon,sunset,night}.png`, `seen-b4-13th-night-cars.png`, `seen-b4-night-tail.png`, `seen-b4-night-head.png`, `seen-b4-low-sunset.png`, `seen-b4-low-night.png`.
+
 ## B3 Ocean Drive street fronts (2026-12-03; not released)
 
 Still wrong (first):

@@ -17,6 +17,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export const SKY_ORDER = { dome: -10, stars: -9, clouds: -8 };
 export const BEHIND_GLASS = { streaks: 0.4, glow: 0.45, rain: 0.5 };
 import { createRng, clamp, TAU } from '../core/rng.js';
+import { lampLevel, neonHalos } from '../core/nightlook.js';
+import { tierFor, tierName, TIERS } from '../core/tiers.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -232,10 +234,13 @@ uniform float uFadeNear;
 uniform float uFadeFar;
 varying float vA;
 varying vec3 vC;
+varying float vSoft;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   float d = max(-mv.z, 0.1);
-  float ps = size * uScale / d;
+  // A negative size marks a halo (SB:B4): a wide soft haze with no hot core.
+  vSoft = step(size, -0.001);
+  float ps = abs(size) * uScale / d;
   vA = (1.0 - smoothstep(uFadeNear, uFadeFar, d)) * clamp(ps / 3.0, 0.0, 1.0);
   vC = color;
   gl_PointSize = clamp(ps, 3.0, 220.0);
@@ -245,11 +250,13 @@ const GLOW_POINTS_FS = `
 uniform float uIntensity;
 varying float vA;
 varying vec3 vC;
+varying float vSoft;
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r = dot(c, c);
   if (r > 1.0) discard;
   float a = exp(-r * 18.0) + exp(-r * 4.0) * 0.3;
+  a = mix(a, exp(-r * 2.6) * (1.0 - r), vSoft);
   a *= (1.0 - r);
   gl_FragColor = vec4(vC * a * vA * uIntensity, 1.0);
   #include <colorspace_fragment>
@@ -588,7 +595,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const lamps = ud.lamps || [];
     const extra = ud.glows || [];
     const NL = lamps.length + extra.length, NB = (MAX_CARS + 1) * 4;
-    const lp = new Float32Array((NL + NB) * 3), lc = new Float32Array((NL + NB) * 3), ls = new Float32Array(NL + NB);
+    // SB:B4 neon halos: soft glow points at the lit signs of the street
+    // fronts, after the car bulbs in the same cloud (no new draw, no new
+    // program). Room for the High tier's signs; a tier fills what it lights.
+    const fronts = (game.city && game.city.fronts) || [];
+    const NHALO = neonHalos(fronts, TIERS.High.litNeonSigns).length;
+    const NP = NL + NB + NHALO;
+    const lp = new Float32Array(NP * 3), lc = new Float32Array(NP * 3), ls = new Float32Array(NP);
     const pool = [], poolCol = [], poolUv = [], poolIdx = [];
     for (let i = 0; i < extra.length; i++) {
       const e = extra[i], k = lamps.length + i;
@@ -639,6 +652,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     vis.lampU = lampMat.uniforms;
     vis.NL = NL;
     vis.NB = NB;
+    vis.NH = NHALO;
+    vis.fronts = fronts;
+    vis.haloTier = '';
+    vis.bulbCol = lg.attributes.color;
     vis.bulbPos = lg.attributes.position;
     vis.bulbSize = lg.attributes.size;
 
@@ -894,7 +911,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
 
     const night = S.night;
     V.night = night;
-    V.lit = clamp(Math.max(smoothstep(0.15, 0.6, night), rn * 0.6, fg * 0.5), 0, 1);
+    // Lamps, headlights and halos switch on by the clock (nightlook.js: on
+    // from 18:36, while the low sun still casts long shadows), and earlier
+    // in rain or fog.
+    V.lit = clamp(Math.max(smoothstep(0.15, 0.6, night), lampLevel(game.clock), rn * 0.6, fg * 0.5), 0, 1);
     const glow = S.windowGlow * (LS ? LS.glow : 0.95);
     // Signs glow harder than rooms; shop windows a little softer.
     const signK = 1 + 0.9 * night, shopK = 1 - 0.3 * night;
@@ -1081,6 +1101,29 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     T.instanceColor.needsUpdate = true;
     markBulbs();
   }
+  // SB:B4 the halo points of the tier's lit signs (the rest sized 0). Runs
+  // at start and when the quality tier changes, never per frame.
+  function fillHalos() {
+    const name = tierName(Number.isFinite(game.quality) ? game.quality : 1);
+    if (name === V.haloTier) return;
+    V.haloTier = name;
+    if (!V.NH) return;
+    const tier = tierFor(Number.isFinite(game.quality) ? game.quality : 1);
+    const list = tier.neonGlow ? neonHalos(V.fronts, tier.litNeonSigns) : [];
+    const bp = V.bulbPos.array, bs = V.bulbSize.array, bc = V.bulbCol.array, k0 = V.NL + V.NB;
+    for (let i = 0; i < V.NH; i++) {
+      const e = list[i], k = k0 + i;
+      bs[k] = e ? -e.size : 0; // negative: the soft halo kernel (GLOW_POINTS_VS)
+      if (!e) continue;
+      bp[k * 3] = e.x; bp[k * 3 + 1] = e.y; bp[k * 3 + 2] = e.z;
+      bc[k * 3] = e.r; bc[k * 3 + 1] = e.g; bc[k * 3 + 2] = e.b;
+    }
+    for (const attr of [V.bulbPos, V.bulbSize, V.bulbCol]) {
+      attr.clearUpdateRanges();
+      attr.needsUpdate = true;
+    }
+    sys.halos = list.length;
+  }
   function clearBulbs() {
     const bs = V.bulbSize.array;
     for (let b = V.NL; b < V.NL + V.NB; b++) bs[b] = 0;
@@ -1232,6 +1275,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       const cam = game.camera || null;
       applySky();
       revealNext();
+      fillHalos();
       if (cam) {
         V.dome.position.copy(cam.position);
         V.stars.position.copy(cam.position);

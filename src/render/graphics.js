@@ -22,6 +22,8 @@ import { groundFn } from '../world/ground.js';
 import { groundUnder } from '../world/stunts.js';
 import { createShadowFrame, shadowFrame } from './shadowframe.js';
 import { skyAt } from '../systems/daynight.js';
+import { shadowSettings } from '../core/nightlook.js';
+import { tierName } from '../core/tiers.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -176,10 +178,14 @@ export function createGraphics(game) {
     // swings over, the map is simply not redrawn and fades to nothing.
     // Never fully black: the sky still lights the shade (softer shadows,
     // docs/PLAN_V1.md W2b).
-    sun.shadow.intensity = inten > 0.03 ? Math.min(SHADOW_MAX, inten) : 0;
+    // SB:B4 the Low tier draws no shadow map at all (nightlook.js
+    // shadowSettings: cars and people keep their contact blobs); the light
+    // keeps castShadow, so no material is compiled again.
+    const on = inten > 0.03 && mapSize > 0;
+    sun.shadow.intensity = on ? Math.min(SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
-    renderer.shadowMap.autoUpdate = inten > 0.03 && !(shedApplied >= 2 && (frame & 1));
-    if (inten <= 0.03) return;
+    renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));
+    if (!on) return;
     // The light at this frame's clock (the sky's own copy moves in 0.1
     // degree steps; a smooth sun moves the shadows smoothly).
     if (sky && Number.isFinite(game.clock)) {
@@ -243,13 +249,14 @@ export function createGraphics(game) {
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this._updateMatrix(cam, this.matrix, this._frustum);
   };
-  function setShadowSize(size) {
+  function setShadowSize(size, radius = size >= 2048 ? 3.4 : 2.4) {
     if (size === mapSize) return;
     mapSize = size;
+    if (!size) return; // no shadow map on this tier: updateShadow stops drawing it
     sun.shadow.mapSize.set(size, size);
-    // Softer edges near the camera: the PCF taps spread over more texels
-    // on the big map (2048 over 144 m: about 16 cm of blur).
-    sun.shadow.radius = size >= 2048 ? 3.4 : 2.4;
+    // Softer edges near the camera: the PCF taps spread over a few texels
+    // (2048 over 144 m: about 24 cm of blur; 1024: about 28 cm).
+    sun.shadow.radius = radius;
     if (sun.shadow.map) {
       sun.shadow.map.dispose();
       sun.shadow.map = null;
@@ -597,7 +604,8 @@ export function createGraphics(game) {
       const c = m.userData.tierCounts;
       if (c) m.geometry.setDrawRange(0, c[tier]);
     }
-    setShadowSize(q < 1 ? 1024 : 2048);
+    const sh = shadowSettings(tierName(q));
+    setShadowSize(sh.map, sh.radius);
     bloom.on = bloom.ok && sys.bloomEnabled && q >= 1;
     if (bloom.on && !bloom.fb) sizeBloom();
   }
