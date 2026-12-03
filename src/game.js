@@ -42,6 +42,9 @@ import { createMissions } from './systems/missions.js';
 import { createScore } from './systems/score.js';
 import { createWallet } from './systems/wallet.js'; // SB:D3
 import { createPhone } from './systems/phone.js'; // SB:D4
+import { createInteriors } from './systems/interiors.js'; // SB:D2
+import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
+import { createShopPanel } from './ui/shop.js'; // SB:D2
 import { createStunts } from './systems/stunts.js';
 import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
@@ -62,7 +65,7 @@ import { createWalker, stepWalker, findEnterable, exitPosition } from './entitie
 import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
-import { createPersonMesh, updatePersonMesh } from './render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
 // Police helicopter pilots and the fighter's shock ring (task 33).
 import { createHeliPilots } from './systems/helipilot.js';
 import { createJetFx } from './render/jetfx.js';
@@ -509,6 +512,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
+  // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
+  game.addSystem(createInteriors(game, uiRoot, {
+    createMesh: createInteriorMesh,
+    createPanel: createShopPanel,
+    dress(look) {
+      const P = personMesh.userData.person;
+      P.skin.geometry = personGeometry(look, 0);
+      P.far.geometry = personGeometry(look, 1);
+    },
+  }));
   game.stunts = game.addSystem(createStunts(game, Array.isArray(city.rampSpots) ? { spots: city.rampSpots } : {})); // ramps, jumps and stunt medals (after score)
   game.secrets = game.addSystem(createSecrets(game));
   // Exploring (after score and stunts): game.explore, then the garages on it.
@@ -707,15 +720,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       w.pheading = w.heading;
       const jacking = !!(game.carjack && game.carjack.busy);
       if (jacking) game.carjack.stepPlayer(dt);
-      else stepWalker(w, input, dt, game.world, game.camHeading);
+      else stepWalker(w, input, dt, (game.interiors && game.interiors.world) || game.world, game.camHeading); // SB:D2 a room is its own small world
       p.x = w.x;
       p.z = w.z;
       p.y = w.up ? w.y : 0; // on a landmark stair or terrace
       p.heading = w.heading;
       const up = !w.life || w.life === 'ok';
-      p.near = up && !jacking && !p.vehicle ? findEnterable(w, vs, 3.2, game.carjack ? game.carjack.canEnter : null) : null;
-      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near);
-      if (input.consume('enter') && p.near) game.tryEnterVehicle(p.near);
+      const rooms = game.interiors; // SB:D2 a shop door or counter takes ENTER before a car does
+      p.near = up && !jacking && !p.vehicle && !(rooms && rooms.inside) ? findEnterable(w, vs, 3.2, game.carjack ? game.carjack.canEnter : null) : null;
+      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near || !!(rooms && rooms.prompt));
+      if (input.consume('enter') && !(rooms && up && !jacking && rooms.use()) && p.near) game.tryEnterVehicle(p.near);
     }
     // Every few seconds, clear away craft nobody is using or tracking
     // once they are far behind, so the world never fills up.
@@ -849,16 +863,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       camTarget.height = 1.5;
       camTarget.vehicle = null;
       camTarget.boost = 0;
-      if (p.near !== promptFor) {
-        promptFor = p.near;
-        hud.setPrompt(p.near ? `Tap ENTER: ${p.near.driver && p.near.driver !== 'player' ? 'take ' : ''}${p.near.spec.label}` : null);
+      const want = (game.interiors && game.interiors.prompt) || p.near; // SB:D2 a door's or a counter's line, else the craft in reach
+      if (want !== promptFor) {
+        promptFor = want;
+        hud.setPrompt(typeof want === 'string' ? want : want ? `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}` : null);
       }
     }
     if (snapCam) {
       snapCam = false;
       chase.snap(camTarget);
     }
-    chase.update(camTarget, dt, input, collision);
+    chase.update(camTarget, dt, input, (game.interiors && game.interiors.world && game.interiors.world.collision) || collision); // SB:D2 inside a room its walls hold the camera
     if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.

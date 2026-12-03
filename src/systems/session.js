@@ -81,7 +81,9 @@ export function createSession(game, storage) {
     }
     const craft = p.vehicle && savable(p.vehicle) ? p.vehicle : null;
     const wrecked = !!(p.vehicle && !craft);
-    const s = buildSession(wrecked ? null : p, craft, garage, mapId);
+    // SB:D2 a save made inside a shop stores the street door.
+    const at = game.interiors && game.interiors.streetPlace ? game.interiors.streetPlace(p) : p;
+    const s = buildSession(wrecked ? null : at, craft, garage, mapId);
     game.progress.session = s;
     return s;
   }

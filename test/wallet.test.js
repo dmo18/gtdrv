@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { OUTFITS } from '../src/core/shopstock.js';
 import assert from 'node:assert/strict';
 import { createEvents } from '../src/core/events.js';
 import { defaultProgress, loadProgress, saveProgress, sanitizeProgress, SAVE_KEY, SAVE_VERSION } from '../src/core/save.js';
@@ -72,6 +73,7 @@ test('wallet: every weapon and every sold car has a price by the rule', () => {
     assert.ok(Number.isInteger(PRICES[k]) && PRICES[k] > 0, k);
     assert.match(k, /^[a-z0-9_-]{1,40}$/);
     if (k.startsWith('car-')) assert.ok(SPECS[k.slice(4)], k + ' is not a car spec');
+    else if (k.startsWith('outfit-')) assert.ok(OUTFITS.some((o) => o.id === k.slice(7)), k + ' is not an outfit');
     else assert.ok(WEAPON_IDS.includes(k.slice(7)), k + ' is not a weapon');
   }
   const values = all.map((k) => PRICES[k]);
@@ -199,7 +201,7 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
 });
 
 test('wallet: the weapon in hand is saved only while it is owned', () => {
-  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg' });
+  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg', outfit: '' });
   const w = sanitizeWallet({ owned: ['weapon-smg'], hand: 'scatter', gun: 'pistol' });
   assert.equal(w.hand, '');
   assert.equal(w.gun, '');

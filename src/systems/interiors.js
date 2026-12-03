@@ -1,0 +1,364 @@
+// Walk-in places in the running game (docs/DESIGN_SB.md 2.7 and D2): three
+// doors on Ocean Drive (world/sbplaces.js), each with a small room behind
+// it (world/interiors.js), a clerk, one greeting line and a buy panel.
+//
+//   outside, on foot, within reach of a door: prompt "Tap ENTER: <shop>"
+//   ENTER: the room is built, the street is hidden, the player stands inside
+//   inside, at the counter: prompt and ENTER open the buy panel
+//   walking back out through the door: the room is disposed, the street returns
+//
+// The room is a pocket world: `world` (its own collision) is what game.js
+// hands to stepWalker while inside. Only the room and the player are drawn
+// inside (the camera looks at one drawing layer, ROOM_LAYER). The player's map position stays at the
+// building, so the street (traffic, people, police, the map) is unchanged.
+// A wanted level keeps the door shut. Nothing here can hurt the player.
+//
+// The rules run in node tests: meshes, the panel and the player's clothes
+// come in through `opts` (game.js) and are skipped when they are missing.
+//   opts.createMesh(scene, layout, frame, floorY)   render/interiormesh.js
+//   opts.createPanel(uiRoot, handlers)              ui/shop.js
+//   opts.dress(look)                                the player's body
+import { createCollisionWorld } from '../world/collision.js';
+import { planPlaces, walkReach } from '../world/sbplaces.js';
+import {
+  roomLayout, fillPocket, toWorld, toLocal, headingIn, headingOut, leaving, inRoom, clampInside, ENTER_R, ARRIVE_V, COUNTER_R,
+} from '../world/interiors.js';
+import {
+  SHOPS, CAR_IDS, CAR_PAINTS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, BUY_OK,
+} from '../core/shopstock.js';
+import { defaultWallet, carKey, outfitKey } from '../core/wallet.js';
+import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
+import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
+
+const NO_CRAFTS = [];
+export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
+const CAM_BACK = 4.4, CAM_Y = 2.5; // the room camera: m behind the player, m above the floor
+const onRoomLayer = (o) => { o.layers.enable(ROOM_LAYER); };
+const INSIDE_HEMI = 1.7; // the least sky light while inside (the room is lit at night)
+const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5]; // m along the curb tried for a free spot
+
+export function createInteriors(game, uiRoot, opts = {}) {
+  // Doors that can be walked to from the sidewalk (hedges are in the street's collision).
+  const places = planPlaces(game.city, game.collision && game.collision.resolveCircle ? walkReach(game.collision) : null);
+  const events = game.events;
+  const toast = (t, s = 3) => { if (game.hud && game.hud.toast) game.hud.toast(t, s); };
+  const wal = () => {
+    const p = game.progress;
+    if (!p) return defaultWallet();
+    if (!p.wallet || !Array.isArray(p.wallet.owned)) p.wallet = defaultWallet();
+    return p.wallet;
+  };
+  const total = () => { const p = game.progress; return p && p.score && p.score.total > 0 ? p.score.total : 0; };
+  const wanted = () => (game.police && game.police.stars > 0) || (game.player && game.player.wanted > 0);
+
+  let inside = null, layout = null, world = null, mesh = null, floorY = 0;
+  let prompt = null, doorNear = null, atCounter = false;
+  let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0;
+  let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0;
+  const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
+
+  function dress(id) {
+    if (dressed === id) return;
+    dressed = id;
+    if (opts.dress) opts.dress(outfitLook(id));
+  }
+
+  // ---- in and out ----------------------------------------------------------------
+  function enter(pl) {
+    const p = game.player, w = p && p.walker;
+    if (!pl || !w || inside || p.vehicle) return false;
+    layout = roomLayout(pl.id);
+    world = { collision: fillPocket(createCollisionWorld(), layout, pl.frame), city: null, crafts: NO_CRAFTS, time: 0 };
+    floorY = w.y || 0;
+    toWorld(pl.frame, 0, ARRIVE_V, P);
+    w.x = w.px = p.x = P.x;
+    w.z = w.pz = p.z = P.z;
+    w.heading = w.pheading = p.heading = headingIn(pl.frame);
+    w.vx = w.vz = w.speed = 0;
+    inside = pl;
+    sel = '';
+    if (opts.createMesh && game.scene) {
+      mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER);
+      if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
+    }
+    // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
+    const cam = game.camera;
+    if (cam && cam.layers) {
+      savedMask = cam.layers.mask;
+      cam.layers.set(ROOM_LAYER);
+      if (game.lights) for (const k of ['hemi', 'sun']) if (game.lights[k]) game.lights[k].layers.enable(ROOM_LAYER);
+      layerT = 0;
+    }
+    if (game.snapCam) game.snapCam();
+    visits++;
+    toast(SHOPS[pl.id].greeting, 4);
+    if (events) events.emit('interior', pl.id, true);
+    return true;
+  }
+  // move: put the player back on the street at the door (false when they are already elsewhere).
+  function leave(move = true) {
+    if (!inside) return false;
+    const pl = inside, p = game.player, w = p && p.walker;
+    closePanel();
+    if (mesh) mesh.dispose();
+    mesh = null;
+    if (game.camera && game.camera.layers && savedMask) game.camera.layers.mask = savedMask;
+    savedMask = 0;
+    inside = null;
+    layout = null;
+    world = null;
+    prompt = null;
+    atCounter = false;
+    if (move && w) {
+      w.x = w.px = p.x = pl.door.x;
+      w.z = w.pz = p.z = pl.door.z;
+      w.heading = w.pheading = p.heading = headingOut(pl.frame);
+      w.vx = w.vz = w.speed = 0;
+      if (game.snapCam) game.snapCam();
+    }
+    dress(wornOutfit(wal())); // an outfit tried on and not bought goes back on the rail
+    if (events) events.emit('interior', pl.id, false);
+    return true;
+  }
+
+  // ---- buying ---------------------------------------------------------------------
+  function carSpot(pl, out) {
+    const tx = pl.frame.tx, tz = pl.frame.tz;
+    const vs = game.vehicles || NO_CRAFTS;
+    for (const off of CAR_TRY) {
+      const x = pl.car.x + tx * off, z = pl.car.z + tz * off;
+      let free = true;
+      for (let i = 0; i < vs.length && free; i++) if (Math.hypot(vs[i].x - x, vs[i].z - z) < 5.5) free = false;
+      if (free && game.collision && game.collision.resolveCircle(x, z, 1.1).hit) free = false;
+      if (free) { out.x = x; out.z = z; return true; }
+    }
+    out.x = pl.car.x;
+    out.z = pl.car.z;
+    return false;
+  }
+  // Put the bought car at the curb in front of the door and into the garage list.
+  function deliver(pl, specId, color) {
+    if (!game.addVehicle || !VEHICLE_SPECS[specId]) return null;
+    // The car delivered last, still standing there untouched, makes room.
+    if (lastCar && !lastCar.removed && !lastCar.driver && game.player.vehicle !== lastCar && lastCar.shopFresh && Math.hypot(lastCar.x - lastCar.shopX, lastCar.z - lastCar.shopZ) < 1) {
+      if (lastCar.garageEntry && game.garage) garageRemove(game.garage, lastCar.garageEntry);
+      game.removeVehicle(lastCar);
+    }
+    carSpot(pl, P);
+    const v = createVehicle(specId, P.x, P.z, pl.car.heading, null);
+    v.color = color;
+    v.shopFresh = true;
+    v.shopX = P.x;
+    v.shopZ = P.z;
+    game.addVehicle(v);
+    if (game.garage) {
+      garageAdd(game.garage, craftRecord(v));
+      const e = game.garage[0];
+      if (e && e.spec === specId) {
+        e.vehicle = v;
+        v.garageEntry = e;
+      }
+    }
+    lastCar = v;
+    return v;
+  }
+  function buyCar(specId, paintI) {
+    const pl = inside || places.find((x) => x.id === 'showroom');
+    const r = carDeal(wal(), total(), specId, paintI);
+    if (r.result === BUY_OK) {
+      purchases++;
+      if (events) events.emit('bought', carKey(specId), r.charged);
+    }
+    if (r.deliver && pl) {
+      r.vehicle = deliver(pl, specId, r.color);
+      if (game.snapshotSession) game.snapshotSession();
+      if (events) events.emit('progress'); // saved now (systems/economy.js)
+      toast((r.result === BUY_OK ? 'Bought: ' : 'Delivered: ') + VEHICLE_SPECS[specId].label + '. It is at the door', 3);
+    }
+    return r;
+  }
+  function buyOutfit(id) {
+    const r = outfitDeal(wal(), total(), id);
+    if (r.result === BUY_OK) {
+      purchases++;
+      if (events) events.emit('bought', outfitKey(id), r.charged);
+      toast('Bought: ' + OUTFITS.find((o) => o.id === id).name, 2);
+    }
+    if (r.worn) {
+      dress(id);
+      if (events) events.emit('progress');
+    }
+    return r;
+  }
+
+  // ---- the panel -------------------------------------------------------------------
+  const SWATCHES = {};
+  for (const o of OUTFITS) SWATCHES[o.id] = [o.look.shirt, o.look.trousers].concat(o.look.hat != null ? [o.look.hat] : []);
+  function paintPanel() {
+    if (!panel || !panelOpen || !inside) return;
+    panel.show(panelView(inside.id, wal(), total(), sel, paint), inside.id === 'clothing' ? SWATCHES : null);
+  }
+  const handlers = {
+    onPick(id) {
+      if (!inside) return;
+      sel = id;
+      if (inside.id === 'showroom' && mesh) mesh.setCar(sel, CAR_PAINTS[paint][1]);
+      if (inside.id === 'clothing') dress(id); // tried on; kept only when bought
+      paintPanel();
+    },
+    onPaint(i) {
+      paint = paintIndex(i);
+      if (inside && inside.id === 'showroom' && mesh && sel) mesh.setCar(sel, CAR_PAINTS[paint][1]);
+      else if (inside && inside.id === 'showroom' && mesh) mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
+      paintPanel();
+    },
+    onAction() {
+      if (!inside || !sel) return;
+      if (inside.id === 'showroom') buyCar(sel, paint);
+      else if (inside.id === 'clothing') buyOutfit(sel);
+      paintPanel();
+    },
+    onClose() { closePanel(); },
+  };
+  function openPanel() {
+    if (!inside) return false;
+    if (inside.id === 'gear') return !!(game.wallet && game.wallet.openShop && game.wallet.openShop());
+    if (!panel && opts.createPanel) panel = opts.createPanel(uiRoot, handlers);
+    if (!panel) return false;
+    if (!game.paused) {
+      game.paused = true;
+      pausedHere = true;
+    }
+    panelOpen = true;
+    paintPanel();
+    return true;
+  }
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    if (panel) panel.hide();
+    if (pausedHere && !(game.menu && game.menu.isOpen && game.menu.isOpen())) game.paused = false;
+    pausedHere = false;
+    if (inside && inside.id === 'clothing') dress(wornOutfit(wal()));
+  }
+
+  if (events) events.on('progressReset', () => { dressed = ''; dress(wornOutfit(wal())); });
+
+  const sys = {
+    name: 'interiors',
+    places,
+    get inside() { return inside ? inside.id : ''; },
+    get world() { return world; },
+    get prompt() { return prompt; },
+    get layout() { return layout; },
+    get mesh() { return mesh; },
+    get panelOpen() { return panelOpen; },
+    get visits() { return visits; },
+    get purchases() { return purchases; },
+    get lastCar() { return lastCar; },
+    get outfit() { return wornOutfit(wal()); },
+    armorSold: false,
+    enter: (id) => enter(places.find((x) => x.id === id)),
+    leave,
+    openPanel,
+    closePanel,
+    buyCar,
+    buyOutfit,
+    pick: handlers.onPick,
+    pickPaint: handlers.onPaint,
+    /** ENTER was pressed: true when a door or a counter took it. */
+    use() {
+      if (panelOpen) return true;
+      if (inside) return atCounter ? openPanel() : false;
+      if (!doorNear) return false;
+      if (wanted()) {
+        toast('Lose the police first', 2.5);
+        return true;
+      }
+      return enter(doorNear);
+    },
+    /** Where a save made now puts the player: the street door while inside. */
+    streetPlace(p) {
+      if (!inside) return p;
+      return { mode: 'foot', x: inside.door.x, z: inside.door.z, heading: headingOut(inside.frame) };
+    },
+    /** The player's place in the room: { u, v } (null outside). */
+    local() {
+      const w = game.player && game.player.walker;
+      return inside && w ? toLocal(inside.frame, w.x, w.z, { u: 0, v: 0 }) : null;
+    },
+    fixedUpdate() {
+      const p = game.player, w = p && p.walker;
+      if (!dressed) dress(wornOutfit(wal()));
+      prompt = null;
+      doorNear = null;
+      atCounter = false;
+      if (!w) return;
+      if (inside) {
+        toLocal(inside.frame, w.x, w.z, L);
+        // Taken elsewhere (a respawn, a region change): the room goes, the player stays where they were put.
+        if (p.vehicle || !inRoom(layout, L.u, L.v, -2.5)) { leave(false); return; }
+        if (leaving(layout, L.u, L.v)) { leave(true); return; }
+        const c = layout.customer;
+        if (Math.hypot(L.u - c.u, L.v - c.v) < COUNTER_R) {
+          atCounter = true;
+          prompt = SHOPS[inside.id].counter;
+        }
+        return;
+      }
+      if (p.vehicle || (w.life && w.life !== 'ok')) return;
+      for (let i = 0; i < places.length; i++) {
+        const pl = places[i];
+        const dx = w.x - pl.door.x, dz = w.z - pl.door.z;
+        if (dx * dx + dz * dz < ENTER_R * ENTER_R) {
+          doorNear = pl;
+          prompt = 'Tap ENTER: ' + SHOPS[pl.id].name;
+          break;
+        }
+      }
+    },
+    render() {
+      if (!inside) return;
+      if (mesh) mesh.update();
+      // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
+      const hemi = game.lights && game.lights.hemi;
+      if (hemi) {
+        if (hemi.intensity < INSIDE_HEMI) hemi.intensity = INSIDE_HEMI;
+        hemi.color.setRGB(1, 0.97, 0.9);
+        hemi.groundColor.setRGB(0.5, 0.47, 0.42);
+      }
+      const cam = game.camera, w = game.player.walker, body = game.personMesh;
+      if (!cam) return;
+      // The player's body (and a weapon put in the hand since) is drawn inside.
+      if (body && --layerT < 0) {
+        layerT = 20;
+        body.traverse(onRoomLayer);
+      }
+      if (body && body.visible) {
+        // A room camera: high on the door side, behind the player, looking in.
+        toLocal(inside.frame, w.x, w.z, L);
+        C.u = L.u * 0.55;
+        C.v = L.v - CAM_BACK;
+        C.y = CAM_Y;
+        clampInside(layout, C, 0.45);
+        toWorld(inside.frame, C.u, C.v, P);
+        cam.position.set(P.x, C.y + floorY, P.z);
+        toWorld(inside.frame, L.u * 0.9, L.v + 1.0, P);
+        cam.lookAt(P.x, floorY + 1.1, P.z);
+        game.camHeading = Math.atan2(P.z - cam.position.z, P.x - cam.position.x);
+        return;
+      }
+      // First person: the eye stays inside the room.
+      toLocal(inside.frame, cam.position.x, cam.position.z, C);
+      C.y = cam.position.y - floorY;
+      const u = C.u, v = C.v, y = C.y;
+      clampInside(layout, C);
+      if (C.u !== u || C.v !== v || C.y !== y) {
+        toWorld(inside.frame, C.u, C.v, P);
+        cam.position.set(P.x, C.y + floorY, P.z);
+      }
+    },
+  };
+  game.interiors = sys;
+  return sys;
+}

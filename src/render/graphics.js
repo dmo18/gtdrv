@@ -181,7 +181,8 @@ export function createGraphics(game) {
     // SB:B4 the Low tier draws no shadow map at all (nightlook.js
     // shadowSettings: cars and people keep their contact blobs); the light
     // keeps castShadow, so no material is compiled again.
-    const on = inten > 0.03 && mapSize > 0;
+    // SB:D2 nor inside a walk-in room: nothing in it takes the street's shadows.
+    const on = inten > 0.03 && mapSize > 0 && !(game.interiors && game.interiors.inside);
     sun.shadow.intensity = on ? Math.min(SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));

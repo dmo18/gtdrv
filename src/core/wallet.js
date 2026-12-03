@@ -20,8 +20,8 @@ export const POINTS_PER_MINUTE = 300;
 const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
 
 // Rule: the cheapest item costs 5 minutes of normal play, the dearest car
-// 2 hours. Keys are `weapon-<id>` (core/weapons.js) and `car-<spec id>`
-// (entities/vehicle.js).
+// 2 hours. Keys are `weapon-<id>` (core/weapons.js), `car-<spec id>`
+// (entities/vehicle.js) and `outfit-<id>` (core/shopstock.js, D2).
 export const PRICES = {
   'weapon-pistol': minutes(5),
   'weapon-fizz': minutes(8),
@@ -43,11 +43,17 @@ export const PRICES = {
   'car-truck': minutes(70),
   'car-muscle': minutes(90),
   'car-sports': minutes(120),
+  'outfit-beach': minutes(5),
+  'outfit-deco': minutes(6),
+  'outfit-night': minutes(8),
+  'outfit-track': minutes(8),
+  'outfit-linen': minutes(10),
+  'outfit-gala': minutes(15),
 };
 // What a job should pay (3 to 6 minutes of normal play); jobs (D5) read this.
 export const JOB_PAY = { min: minutes(3), max: minutes(6) };
 // Owned from the start and never sold: the player always has something in hand.
-export const FREE = ['weapon-wrench'];
+export const FREE = ['weapon-wrench', 'outfit-street'];
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -55,13 +61,15 @@ const whole = (v, max) => (isNum(v) ? Math.max(0, Math.min(max, Math.floor(v))) 
 
 export const weaponKey = (id) => 'weapon-' + id;
 export const carKey = (id) => 'car-' + id;
+export const outfitKey = (id) => 'outfit-' + id;
 /** The price of a key, or 0 for a free or unknown one. */
 export const priceOf = (key) => (typeof key === 'string' && own(PRICES, key) ? PRICES[key] : 0);
 export const isFree = (key) => FREE.includes(key);
 
 export function defaultWallet() {
   // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
-  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '' };
+  // outfit: the clothes worn ('' = the ones the game starts with).
+  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '' };
 }
 
 /** Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet. */
@@ -82,6 +90,8 @@ export function sanitizeWallet(raw, total = 0) {
     const k = typeof raw[f] === 'string' ? weaponKey(raw[f]) : '';
     if (k && (isFree(k) || w.owned.includes(k))) w[f] = raw[f];
   }
+  // The outfit worn is kept only while it is owned.
+  if (typeof raw.outfit === 'string' && raw.outfit.length < 30 && w.owned.includes(outfitKey(raw.outfit))) w.outfit = raw.outfit;
   return w;
 }
 

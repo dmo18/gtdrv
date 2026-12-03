@@ -39,6 +39,30 @@ Numbers (`docs/seen/d6.json`, `npm run seen -- d6`, PASS, headless Chromium 780 
 
 Pictures: `docs/preview/seen-d6-strip-off.png`, `seen-d6-strip-latin.png`, `seen-d6-strip-wave.png`, `seen-d6-strip-lounge.png`, `seen-d6-on-foot.png`.
 
+## D2 Walk-in places (2026-12-03; not released)
+
+Still wrong (first):
+- No armor is sold. The player on foot has health only; no armor value is read by the damage rules, so the gear shop sells weapons and nothing else (`ARMOR_SOLD = false` in `src/core/shopstock.js`). No ammo either.
+- Nothing outside says "shop". The three doors are on Ocean Drive fronts that keep their B3 signs (REGATTA COURT, ZEPHYR CANTINA, PELICAN BAY HOUSE), cafe tables stand in front of the gun shop, and there is no sign, marker or map pin for a shop: the only hint is the "Tap ENTER: Coral Motors" line when the player stands at the door. I did not touch `frontmesh.js` or `sbfronts.js`.
+- Not where the design put them (Washington Avenue, Collins Avenue, Lincoln Road): all three are on Ocean Drive. Two are 17 m and 28 m from the start; the showroom is 175 m south, because a lot hedge blocks the door of every nearer wide front with an invented name (real venue names were not turned into shops).
+- The rooms are plain: flat boxes, one color per surface, lit by their own glow, no shadows, no window, no picture of the street in the glass. The weapons on the gear wall are black bars. The clerk only stands and idles. The showroom shows one car, not three.
+- At a door outside, the chase camera sits under the porch roof and the picture is mostly porch (`docs/preview/seen-d2-door-showroom.png`). There is no door swing and no fade: the view cuts.
+- Inside, the camera is a fixed room camera (high on the door side, behind the player); the free camera drag does nothing there. First person inside was not tried in the browser.
+- The bought car is put in the curb lane of Ocean Drive in front of the door (9.6 m from the door in the proof), where traffic drives. Whether traffic hits it or steers round it was not watched.
+- A car already owned is delivered again for free, each time in the color picked; the untouched car delivered before is taken away. Paint is the plain color only (no finish, wheels, tint).
+- Outfits change shirt, pants, hat and cut of the player's body only; the first-person hands keep their old sleeve color (not checked). The clerk and the dressed figures lean a little as people do when idle.
+- The street keeps running while the player is inside (traffic, people, police are stepped, not drawn); the design asked for them to stop. A shot fired inside is tested against the street's walls, not the room's.
+- The proof ran in headless Chromium at 780x360 only. The panels were not judged at 748x285 and 690x280 by a script (built to fit 690x280: two rows of 48 px items, one row of twelve 48 px paints); nothing was tried on a phone. The 500 random pushes against the walls ran in node, not in the browser.
+- `test/wallet.test.js` was edited (two lines): outfit keys are allowed in the price table and the wallet has a new `outfit` field.
+
+What works, seen in the running game (`npm run seen -- d2`, pass, numbers in `docs/seen/d2.json`): on foot from the sidewalk to each door (174 to 211 steps), the prompt, ENTER (the F key), the greeting line, a walk to the counter, its prompt, ENTER opens the panel. Showroom: taps on Marlow, a paint and BUY: balance down by exactly 6,000, the car at the curb in that paint and in the garage list. Gear: the wallet's own Shop panel (one buy flow), a tap bought the Pocket Rattler: down 1,500, in the hand. Clothing: Beach day picked (tried on), BUY: down 1,500, worn. Walked out through each door: back at the street door (0 to 0.29 m), room disposed. Door refused with a wanted level. After a page reload: balance 999,991,000 as before, car, weapon and outfit owned, outfit worn, car in the garage list. Shader programs 60 before, inside and after (limit 60). Inside: 13 to 29 draw calls and 5,180 to 12,032 triangles (street: about 125 and 213,000); the step and draw that builds a room took 9 to 33 ms.
+
+How it is built: a room is a pocket world (its own collision world handed to `stepWalker`), drawn at the building's place; inside, the camera looks at one three.js layer that only the room, the player and the two lights are on, and no shadow map is drawn. Rooms are built on entry and disposed on exit. Every room surface is a plain `MeshLambertMaterial` (the held weapons' program) with an emissive color; people use the shared person material, the car its car materials.
+
+Pictures: `docs/preview/seen-d2-door-<shop>.png`, `-inside-<shop>`, `-counter-<shop>`, `-panel-<shop>`, `-out-<shop>` for showroom, gear and clothing; `-panel-showroom-picked`, `-panel-showroom-bought`, `-panel-gear-bought`, `-panel-clothing-picked`, `-panel-clothing-bought`, `-inside-clothing-dressed`, `-inside-clothing-night`, `-car-delivered`, `-reload`.
+
+What changed: new `src/core/shopstock.js` (stock, deals, panel view), `src/world/interiors.js` (rooms, pocket collision), `src/world/sbplaces.js` (the three doors), `src/systems/interiors.js`, `src/render/interiormesh.js`, `src/ui/shop.js`, `test/shop.test.js` (7 tests), `test/interiors.test.js` (6 tests), `scripts/seen/d2.mjs`. Small edits: `src/core/wallet.js` (six outfit prices of 5 to 15 minutes, the free street outfit, `wallet.outfit`), `src/game.js` (system added; the walker's world, ENTER, the prompt and the camera's collision ask the room first), `src/systems/session.js` (a save made inside stores the street door), `src/render/graphics.js` (no shadow map inside a room). Gates here: eslint clean, `npm run test:ci` 0 fail, `node scripts/smoke.mjs --extra` pass, `scripts/touch-test.mjs` 309 of 309, `scripts/ui-test.mjs` 847 of 847. `npm test` with the speed tests was not run (machine dependent).
+
 ## B4 Light and night (2026-12-03; not released)
 
 Still wrong (first):
