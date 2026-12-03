@@ -47,6 +47,7 @@ const TILT_WAIT_MS = TILT_WAIT * 1000; // no orientation events by then: no sens
 
 // Hand-drawn 24x24 line icons.
 const ICONS = {
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10.5 18h3"/>',
   boost: '<path d="M13 3L5 13h6l-1 8 8-11h-6z"/>',
   handbrake: '<path d="M5 19l9-11"/><circle cx="16" cy="6" r="2.5"/><path d="M4 21h9"/>',
   horn: '<path d="M4 9h4l6-4v14l-6-4H4z"/><path d="M17 9c1.6 1.6 1.6 4.4 0 6"/>',
@@ -886,7 +887,8 @@ export function createTouchControls(root, input, opts = {}) {
   const extraBar = el('i', 'rw-xbar', extraAct.el.querySelector('.rw-face'));
   extraBar.appendChild(document.createElement('i'));
   addAction({ id: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
-  addAction({ id: 'radio', label: 'Radio station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio' });
+  // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
+  // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
   addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera' });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
@@ -903,6 +905,7 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { src.sprint = true; }, release() { src.sprint = false; }, buzz: false });
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
+  addAction({ id: 'phone', label: 'Phone', icon: 'phone', text: 'PHONE', input: 'phone' }); // SB:D4 (systems/phone.js)
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;

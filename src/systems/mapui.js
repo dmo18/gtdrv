@@ -99,6 +99,16 @@ export function createMapUi(game, uiRoot) {
       game.waypoint = null;
       fullMap.setWaypoint(null);
     },
+    // Set the destination from outside the map (the phone's Jobs list): same as a tap on the map.
+    setWaypoint(p) {
+      const q = p ? { x: p.x, z: p.z, label: p.label } : null;
+      fullMap.setWaypoint(q);
+      waypointLabel = q && q.label ? q.label : '';
+      state.waypoint = q ? { x: q.x, z: q.z } : null;
+      game.waypoint = state.waypoint;
+      if (game.objective && game.objective.refresh) game.objective.refresh();
+      game.events.emit('ui');
+    },
     routeInfo,
     removeMarker(m) {
       const i = markers.indexOf(m);

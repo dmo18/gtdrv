@@ -1,0 +1,115 @@
+// The in-game phone (docs/DESIGN_SB.md "D4"): the app list, the screen state
+// machine, the 12 hour clock and the rule for when the game waits behind the
+// phone. Pure logic, runs in node tests. No app opens a web address.
+
+export const APPS = [
+  { id: 'map', name: 'Map' },
+  { id: 'jobs', name: 'Jobs' },
+  { id: 'radio', name: 'Radio' },
+  { id: 'camera', name: 'Camera' },
+  { id: 'settings', name: 'Settings' },
+];
+export const APP_IDS = APPS.map((a) => a.id);
+
+// Slower than this (m/s) counts as stopped.
+export const STOP_SPEED = 0.5;
+
+/**
+ * The game keeps running behind the phone only on foot, or in a car, boat or
+ * tank that stands still. Moving, or in the air, it waits (pauses).
+ */
+export function keepsRunning(mode, speed) {
+  if (mode === 'foot') return true;
+  if (mode === 'car' || mode === 'boat' || mode === 'tank') return Math.abs(speed || 0) < STOP_SPEED;
+  return false;
+}
+
+/** Game hour (0 to 24, fractional) as "3:05 PM". */
+export function clock12(hour) {
+  const h = Number.isFinite(hour) ? ((hour % 24) + 24) % 24 : 0;
+  let hh = Math.floor(h), mm = Math.floor((h - hh) * 60 + 1e-6);
+  if (mm >= 60) { mm = 0; hh = (hh + 1) % 24; }
+  const pm = hh >= 12;
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return h12 + ':' + (mm < 10 ? '0' : '') + mm + (pm ? ' PM' : ' AM');
+}
+
+// Screens: 'off' (in the pocket), 'home', one per app, and inside Camera the
+// 'gallery' and the 'viewer' of one photo.
+export function createPhoneState() {
+  return { screen: 'off', index: 0 };
+}
+
+export const isOpen = (s) => s.screen !== 'off';
+
+export function openPhone(s) {
+  if (s.screen !== 'off') return false;
+  s.screen = 'home';
+  return true;
+}
+
+export function closePhone(s) {
+  if (s.screen === 'off') return false;
+  s.screen = 'off';
+  return true;
+}
+
+/** From the home screen (or another app) into an app. False for an unknown id or a phone in the pocket. */
+export function openApp(s, id) {
+  if (s.screen === 'off' || !APP_IDS.includes(id)) return false;
+  s.screen = id;
+  return true;
+}
+
+export function openGallery(s) {
+  if (s.screen !== 'camera' && s.screen !== 'viewer') return false;
+  s.screen = 'gallery';
+  return true;
+}
+
+/** Shows photo `i` of `count`. */
+export function openViewer(s, i, count) {
+  if ((s.screen !== 'gallery' && s.screen !== 'viewer' && s.screen !== 'camera') || !(i >= 0 && i < count)) return false;
+  s.screen = 'viewer';
+  s.index = i;
+  return true;
+}
+
+/** One step back: viewer, gallery, camera, home, pocket. Returns the new screen. */
+export function back(s) {
+  if (s.screen === 'viewer') s.screen = 'gallery';
+  else if (s.screen === 'gallery') s.screen = 'camera';
+  else if (s.screen === 'home') s.screen = 'off';
+  else if (s.screen !== 'off') s.screen = 'home';
+  return s.screen;
+}
+
+/** The words in the phone's top bar. */
+export function titleOf(screen) {
+  if (screen === 'gallery' || screen === 'viewer') return 'Photos';
+  const a = APPS.find((x) => x.id === screen);
+  return a ? a.name : 'Phone';
+}
+
+/**
+ * The Jobs list: every activity the game offers now, nearest first.
+ * `courses` are the activity system's courses; `isOpenFn` hides locked ones.
+ */
+export function jobList(courses, x, z, isOpenFn = null) {
+  const out = [];
+  if (!Array.isArray(courses)) return out;
+  for (const c of courses) {
+    if (!c || !c.start || (isOpenFn && !isOpenFn(c))) continue;
+    out.push({ id: c.id, name: c.name || String(c.id), type: c.type || 'street', x: c.start.x, z: c.start.z, meters: Math.round(Math.hypot(c.start.x - x, c.start.z - z)) });
+  }
+  out.sort((a, b) => a.meters - b.meters);
+  return out;
+}
+
+const TYPE_WORDS = { street: 'Street race', boat: 'Boat race', sky: 'Sky course', delivery: 'Delivery' };
+export const jobTypeWord = (type) => TYPE_WORDS[type] || 'Activity';
+
+/** "420 m" or "1.3 km". */
+export function metersText(m) {
+  return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
+}

@@ -1,0 +1,456 @@
+// The in-game phone (docs/DESIGN_SB.md "D4"): PHONE in the MORE fan or the P
+// key pulls it out. Apps: Map (the full map), Jobs (the activities that
+// exist, mark or start one), Radio (the stations), Camera (a photo of the
+// view without the HUD, the last 12 kept on this device, a viewer) and
+// Settings (graphics quality, a link to the pause menu Settings).
+//
+// The game keeps running behind the phone only on foot or in a car, boat or
+// tank that stands still (core/phone.js keepsRunning). Moving or flying, it
+// waits until the phone is put away. The controls are hidden either way.
+//
+// Nothing here opens a web address or sends anything: photos are text in the
+// page's own storage, and SAVE hands the picture to the browser's own
+// download through a link made on the spot.
+//
+// The logic runs in node tests: the panel is built only when `document`
+// and a UI root exist.
+import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord, metersText } from '../core/phone.js';
+import { createGallery, nextZoom, zoomRect, photoSize } from '../core/photo.js';
+
+// Every touch target is at least 44 px; the frame fits 690 x 280.
+const CSS = `
+.rw-ph { position: absolute; inset: 0; z-index: 61; display: none; align-items: center; justify-content: center;
+  background: rgba(4, 6, 10, 0.4); pointer-events: auto; touch-action: none;
+  font: 600 13px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef1f5; }
+.rw-ph.rw-ph-open { display: flex; }
+.rw-ph-frame { position: relative; width: min(548px, calc(100% - 24px)); height: min(304px, calc(100% - 10px)); box-sizing: border-box;
+  padding: 7px 9px 7px 26px; border-radius: 26px; background: linear-gradient(160deg, #2b2f38, #14161b 60%);
+  border: 1.5px solid #555b68; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 0 0 2px #0a0b0e; }
+.rw-ph-frame::before { content: ""; position: absolute; left: 10px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #07080a; box-shadow: 0 -34px 0 -1px #1d2430, 0 -34px 0 0 #07080a; }
+.rw-ph-frame::after { content: ""; position: absolute; right: 60px; top: -4px; width: 46px; height: 3px; border-radius: 2px 2px 0 0; background: #555b68; }
+.rw-ph-screen { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 17px; overflow: hidden; background: linear-gradient(180deg, #16324a, #0f1d2c 70%); }
+.rw-ph-bar { display: flex; align-items: center; height: 44px; flex: none; background: rgba(0, 0, 0, 0.35); }
+.rw-ph-bar b { flex: 1; padding-left: 6px; font-size: 15px; letter-spacing: 0.03em; }
+.rw-ph-bar span { padding: 0 8px; font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.rw-ph-ib { width: 48px; height: 44px; flex: none; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 20px; }
+.rw-ph-ib:active, .rw-ph-btn:active, .rw-ph-app:active { background: rgba(255, 255, 255, 0.2); }
+.rw-ph-body { flex: 1; min-height: 0; padding: 6px 8px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; }
+.rw-ph-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: center; height: 100%; }
+.rw-ph-app { min-height: 84px; padding: 4px 2px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.rw-ph-app i { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+.rw-ph-app svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ph-row { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.rw-ph-row div { flex: 1; min-width: 0; }
+.rw-ph-row div b, .rw-ph-row div small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ph-row small { font-size: 11px; font-weight: 500; opacity: 0.8; }
+.rw-ph-btn { min-width: 64px; height: 44px; flex: none; padding: 0 10px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 12px; letter-spacing: 0.04em; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.rw-ph-btn.rw-ph-on { border-color: #8fd18a; background: rgba(143, 209, 138, 0.22); }
+.rw-ph-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rw-ph-grid2 .rw-ph-btn { justify-content: flex-start; gap: 6px; text-align: left; }
+.rw-ph-grid2 .rw-ph-btn small { font-size: 10.5px; font-weight: 500; opacity: 0.75; margin-left: auto; }
+.rw-ph-note { margin: 6px 2px 2px; font-size: 11.5px; font-weight: 500; opacity: 0.85; }
+.rw-ph-seg { display: flex; gap: 6px; }
+.rw-ph-seg .rw-ph-btn { flex: 1; }
+.rw-ph-thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.rw-ph-thumb { height: 46px; padding: 0; border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 6px; overflow: hidden; background: #000; }
+.rw-ph-thumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rw-ph-view { display: flex; gap: 6px; height: 100%; }
+.rw-ph-view figure { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
+.rw-ph-view canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; border-radius: 6px; }
+.rw-ph-view figcaption { height: 16px; font-size: 11px; font-weight: 500; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ph-side { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; width: 140px; flex: none; }
+.rw-ph-side .rw-ph-btn { min-width: 0; padding: 0 4px; }
+.rw-ph-finder { display: none; position: absolute; inset: 0; }
+.rw-ph.rw-ph-cam { background: transparent; }
+.rw-ph.rw-ph-cam .rw-ph-frame { display: none; }
+.rw-ph.rw-ph-cam .rw-ph-finder { display: block; }
+/* the finder shows what the photo will hold: the view, no HUD */
+.rw-ph-shooting > :not(.rw-ph) { opacity: 0 !important; pointer-events: none !important; }
+.rw-ph-finder em { position: absolute; width: 26px; height: 26px; border: 0 solid rgba(255, 255, 255, 0.85); }
+.rw-ph-finder em:nth-child(1) { left: 12px; top: 12px; border-width: 2px 0 0 2px; }
+.rw-ph-finder em:nth-child(2) { right: 12px; top: 12px; border-width: 2px 2px 0 0; }
+.rw-ph-finder em:nth-child(3) { left: 12px; bottom: 12px; border-width: 0 0 2px 2px; }
+.rw-ph-finder em:nth-child(4) { right: 12px; bottom: 12px; border-width: 0 2px 2px 0; }
+.rw-ph-fb { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 22px); width: 56px; height: 48px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.6);
+  background: rgba(10, 12, 16, 0.6); color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 0; }
+.rw-ph-shut { top: 50%; margin-top: -32px; height: 64px; width: 64px; right: calc(env(safe-area-inset-right, 0px) + 18px); border-radius: 50%; border: 4px solid #fff; background: rgba(255, 255, 255, 0.35); }
+.rw-ph-shut:active { background: #fff; }
+.rw-ph-zoom { top: calc(50% - 96px); }
+.rw-ph-gal { top: calc(50% + 48px); }
+.rw-ph-fback { left: calc(env(safe-area-inset-left, 0px) + 22px); right: auto; top: 22px; }
+.rw-ph-fmsg { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: rgba(10, 12, 16, 0.6); font-size: 12px; white-space: nowrap; }
+.rw-ph-fmsg:empty { display: none; }
+.rw-ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.rw-ph-flash.rw-ph-pop { opacity: 0.85; transition: none; }
+`;
+
+const APP_ART = {
+  map: ['#2f8f6b', '<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2z"/><path d="M9 5v12M15 7v12"/>'],
+  jobs: ['#c7782b', '<path d="M5 4v17"/><path d="M5 5h13l-3 4 3 4H5"/>'],
+  radio: ['#7d5cc4', '<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M7 9l9-5"/><circle cx="9" cy="14" r="2.2"/><path d="M14 13h3M14 16h3"/>'],
+  camera: ['#3b6fb8', '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7l1.5-2.5h5L16 7"/><circle cx="12" cy="13" r="3.4"/>'],
+  settings: ['#5d6673', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
+};
+
+export function createPhone(game, uiRoot = null, storage = null) {
+  const state = createPhoneState();
+  const gallery = createGallery(storage);
+  let pausedHere = false, zoom = 1, shownMinute = -1, dirty = true, lastMsg = '';
+  const rect = {}, size = {};
+
+  const menuOpen = () => !!(game.menu && game.menu.isOpen && game.menu.isOpen());
+  const mapOpen = () => !!(game.map && game.map.fullMap && game.map.fullMap.isOpen());
+  const toast = (text, s = 2.5) => { if (game.hud && game.hud.toast) game.hud.toast(text, s); };
+  const settings = () => (game.progress && game.progress.settings) || {};
+  function speed() {
+    const v = game.player && game.player.vehicle;
+    if (!v) return 0;
+    return Math.hypot(v.vx || 0, v.vz || 0) || Math.abs(v.speed || 0);
+  }
+  const running = () => keepsRunning(game.player ? game.player.mode : 'car', speed());
+  const courseOpen = (c) => !c.locked || !!(game.explore && game.explore.isDone && game.explore.isDone(c.locked));
+  const jobs = () => jobList(game.activities ? game.activities.courses : null, game.player ? game.player.x : 0, game.player ? game.player.z : 0, courseOpen);
+
+  function setZoom(z) {
+    zoom = z;
+    const cv = game.renderer && game.renderer.domElement;
+    if (cv && cv.style) cv.style.transform = z > 1 && state.screen === 'camera' ? 'scale(' + z + ')' : '';
+  }
+
+  function open() {
+    if (isOpen(state) || menuOpen() || mapOpen() || game.paused) return false;
+    openPhone(state);
+    // Moving or flying: the game waits behind the phone. On foot or stopped it keeps running.
+    if (!running()) { game.paused = true; pausedHere = true; }
+    if (game.touch && game.touch.setVisible) game.touch.setVisible(false);
+    dirty = true;
+    paint();
+    return true;
+  }
+  // keepPause: the pause menu or the map takes over (they own the pause from here).
+  function close(keepPause = false) {
+    if (!closePhone(state)) return false;
+    setZoom(1);
+    if (pausedHere && !keepPause && !menuOpen()) game.paused = false;
+    pausedHere = false;
+    if (!keepPause && !menuOpen() && !mapOpen() && game.touch && game.touch.setVisible) game.touch.setVisible(true);
+    dirty = true;
+    paint();
+    return true;
+  }
+  function goBack() {
+    if (!isOpen(state)) return;
+    if (state.screen === 'home') { close(); return; }
+    back(state);
+    setZoom(1);
+    dirty = true;
+    paint();
+  }
+  function app(id) {
+    if (id === 'map') {
+      // The full map as it is (systems/mapui.js): the phone goes away, the map opens and pauses.
+      if (!isOpen(state) || !game.map) return false;
+      close();
+      game.input.press('map');
+      game.input.release('map');
+      return true;
+    }
+    if (!openApp(state, id)) return false;
+    lastMsg = '';
+    setZoom(1);
+    dirty = true;
+    paint();
+    return true;
+  }
+
+  // ---- Jobs ----
+  function markJob(id) {
+    const j = jobs().find((x) => x.id === id);
+    if (!j) return false;
+    const p = { x: j.x, z: j.z, label: j.name };
+    if (game.map && game.map.setWaypoint) game.map.setWaypoint(p);
+    else game.waypoint = { x: j.x, z: j.z };
+    toast('Marked: ' + j.name + ', ' + metersText(j.meters), 3);
+    close();
+    return true;
+  }
+  function startJob(id) {
+    const ok = !!(game.activities && game.activities.start(id));
+    if (!ok) return markJob(id) && false; // wrong craft, on foot or busy: show the way instead
+    close();
+    return true;
+  }
+
+  // ---- Radio ----
+  function setStation(id) {
+    if (!game.radio) return;
+    game.radio.setStation(id, false);
+    dirty = true;
+    paint();
+  }
+
+  // ---- Settings ----
+  function setQuality(q) {
+    const s = settings();
+    s.quality = q;
+    s.qualityChosen = true;
+    if (game.economy && game.economy.applySettings) game.economy.applySettings();
+    else game.quality = q;
+    game.events.emit('progress');
+    dirty = true;
+    paint();
+  }
+  function allSettings() {
+    if (!game.menu) return;
+    const wasPaused = pausedHere;
+    close(true);
+    if (wasPaused) game.paused = false; // the menu pauses again and says so (pause event)
+    game.menu.open('settings');
+  }
+
+  // ---- Camera ----
+  function label() {
+    let place = '';
+    const c = game.city, p = game.player;
+    if (c && c.streetAt && p) {
+      const at = c.streetAt(p.x, p.z);
+      const e = at && at.edge >= 0 && c.edges ? c.edges[at.edge] : null;
+      if (e && e.name) place = e.name + ', ';
+    }
+    return place + clock12(game.clock);
+  }
+  // The frame as drawn now, without the HUD (the HUD is not part of the canvas).
+  function capture() {
+    const cv = game.renderer && game.renderer.domElement;
+    if (!cv || typeof document === 'undefined' || !cv.width) return null;
+    if (game.draw) game.draw(1, 0); // a fresh frame: the buffer is only readable right after a draw
+    zoomRect(cv.width, cv.height, zoom, rect);
+    photoSize(rect.w, rect.h, size);
+    const out = document.createElement('canvas');
+    out.width = size.w;
+    out.height = size.h;
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(cv, rect.x, rect.y, rect.w, rect.h, 0, 0, size.w, size.h);
+    return { data: out.toDataURL('image/jpeg', 0.82), w: size.w, h: size.h, label: label() };
+  }
+  function shoot(photo = null) {
+    if (state.screen !== 'camera') return false;
+    const p = photo || capture();
+    if (!p || !gallery.add(p)) { lastMsg = 'No photo: the camera could not read the view'; dirty = true; paint(); return false; }
+    lastMsg = 'Photo ' + gallery.count + ' of ' + gallery.cap + (gallery.saved ? ' saved on this device' : ' kept until the page closes (storage is off or full)');
+    flash();
+    dirty = true;
+    paint();
+    return true;
+  }
+
+  // ---- the panel (DOM, optional) ----
+  let panel = null, body = null, titleEl = null, clockEl = null, zoomBtn = null, galBtn = null, msgEl = null, flashEl = null;
+  const mk = (tag, cls, parent, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const btn = (cls, parent, text, label, fn) => {
+    const b = mk('button', cls, parent, text);
+    b.type = 'button';
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  // A saved photo drawn into a canvas. The page's content policy allows pictures from its own
+  // files only, so the data is decoded here (no <img>, no request). maxW 0: full size.
+  function drawPhoto(cv, data, maxW) {
+    if (typeof createImageBitmap !== 'function' || typeof atob !== 'function') return;
+    const bin = atob(data.slice(data.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    createImageBitmap(new Blob([bytes], { type: data.startsWith('data:image/png') ? 'image/png' : 'image/jpeg' })).then((bmp) => {
+      const w = maxW > 0 ? Math.min(maxW, bmp.width) : bmp.width;
+      cv.width = w;
+      cv.height = Math.max(1, Math.round((w * bmp.height) / bmp.width));
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      bmp.close();
+      cv.dataset.ready = '1';
+    }).catch(() => { cv.dataset.ready = '0'; });
+  }
+  function flash() {
+    if (!flashEl) return;
+    flashEl.classList.add('rw-ph-pop');
+    setTimeout(() => flashEl.classList.remove('rw-ph-pop'), 60);
+  }
+  function build() {
+    if (panel || !uiRoot || typeof document === 'undefined') return !!panel;
+    mk('style', '', document.head).textContent = CSS;
+    panel = mk('div', 'rw-ph', uiRoot);
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Phone');
+    const frame = mk('div', 'rw-ph-frame', panel);
+    const screen = mk('div', 'rw-ph-screen', frame);
+    const bar = mk('div', 'rw-ph-bar', screen);
+    btn('rw-ph-ib rw-ph-back', bar, '‹', 'Back', goBack);
+    titleEl = mk('b', '', bar);
+    clockEl = mk('span', '', bar);
+    btn('rw-ph-ib rw-ph-x', bar, '×', 'Put the phone away', () => close());
+    body = mk('div', 'rw-ph-body', screen);
+    const finder = mk('div', 'rw-ph-finder', panel);
+    for (let i = 0; i < 4; i++) mk('em', '', finder);
+    btn('rw-ph-fb rw-ph-fback', finder, 'BACK', 'Back to the phone', goBack);
+    zoomBtn = btn('rw-ph-fb rw-ph-zoom', finder, '1x', 'Zoom', () => { setZoom(nextZoom(zoom)); dirty = true; paint(); });
+    btn('rw-ph-fb rw-ph-shut', finder, '', 'Take photo', () => shoot());
+    galBtn = btn('rw-ph-fb rw-ph-gal', finder, 'PHOTOS', 'Photos', () => { if (openGallery(state)) { setZoom(1); dirty = true; paint(); } });
+    msgEl = mk('div', 'rw-ph-fmsg', finder);
+    flashEl = mk('div', 'rw-ph-flash', panel);
+    // Touches on the phone never reach the game controls under it.
+    for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
+    return true;
+  }
+  function paintHome() {
+    const g = mk('div', 'rw-ph-home', body);
+    for (const a of APPS) {
+      const b = btn('rw-ph-app', g, '', a.name, () => app(a.id));
+      b.dataset.app = a.id;
+      const i = mk('i', '', b);
+      i.style.background = APP_ART[a.id][0];
+      i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[a.id][1] + '</svg>';
+      mk('span', '', b, a.name);
+    }
+  }
+  function paintJobs() {
+    const list = jobs();
+    const act = game.activities && game.activities.active;
+    if (act) mk('p', 'rw-ph-note', body, 'Running now: ' + (act.course.name || act.id) + '. Finish or quit it before starting another.');
+    if (!list.length) { mk('p', 'rw-ph-note', body, 'No jobs here yet.'); return; }
+    for (const j of list) {
+      const row = mk('div', 'rw-ph-row', body);
+      row.dataset.job = j.id;
+      const d = mk('div', '', row);
+      mk('b', '', d, j.name);
+      mk('small', '', d, jobTypeWord(j.type) + ', ' + metersText(j.meters) + ' away');
+      btn('rw-ph-btn rw-ph-mark', row, 'MARK', 'Mark ' + j.name + ' on the map', () => markJob(j.id));
+      btn('rw-ph-btn rw-ph-start', row, 'START', 'Start ' + j.name, () => startJob(j.id));
+    }
+    mk('p', 'rw-ph-note', body, 'START works in the right kind of craft. Otherwise the start is marked on the map.');
+  }
+  function paintRadio() {
+    const r = game.radio;
+    const g = mk('div', 'rw-ph-grid2', body);
+    for (const s of (r ? r.stations : [{ id: 'off', name: 'Radio off', tag: 'Off' }])) {
+      const b = btn('rw-ph-btn' + (r && r.station === s.id ? ' rw-ph-on' : ''), g, '', s.name, () => setStation(s.id));
+      b.dataset.station = s.id;
+      mk('span', '', b, s.name);
+      mk('small', '', b, s.tag);
+    }
+    mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat. More stations are coming.');
+  }
+  function paintSettings() {
+    mk('p', 'rw-ph-note', body, 'Graphics quality');
+    const seg = mk('div', 'rw-ph-seg', body);
+    const q = settings().quality;
+    for (const [v, name] of [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']]) {
+      const b = btn('rw-ph-btn' + (q === v ? ' rw-ph-on' : ''), seg, name, 'Graphics quality ' + name, () => setQuality(v));
+      b.dataset.q = String(v);
+    }
+    mk('p', 'rw-ph-note', body, 'Steering, sound, display and the rest are in the pause menu.');
+    btn('rw-ph-btn rw-ph-all', body, 'ALL SETTINGS', 'Open the pause menu Settings', allSettings);
+  }
+  function paintGallery() {
+    if (!gallery.count) { mk('p', 'rw-ph-note', body, 'No photos yet. Go back and press the round button.'); return; }
+    const g = mk('div', 'rw-ph-thumbs', body);
+    gallery.list().forEach((p, i) => {
+      const b = btn('rw-ph-thumb', g, '', 'Photo ' + (i + 1), () => { if (openViewer(state, i, gallery.count)) { dirty = true; paint(); } });
+      drawPhoto(mk('canvas', '', b), p.data, 164);
+    });
+    mk('p', 'rw-ph-note', body, gallery.count + ' of ' + gallery.cap + '. The newest is first; the oldest goes when the roll is full.');
+  }
+  function paintViewer() {
+    const n = gallery.count;
+    if (!n) { back(state); paintGallery(); return; }
+    if (state.index >= n) state.index = n - 1;
+    const p = gallery.at(state.index);
+    const v = mk('div', 'rw-ph-view', body);
+    const fig = mk('figure', '', v);
+    const cv = mk('canvas', 'rw-ph-photo', fig);
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', 'Photo ' + (state.index + 1));
+    drawPhoto(cv, p.data, 0);
+    mk('figcaption', '', fig, (state.index + 1) + ' of ' + n + (p.label ? ': ' + p.label : ''));
+    const side = mk('div', 'rw-ph-side', v);
+    const step = (d) => () => { state.index = (state.index + d + n) % n; dirty = true; paint(); };
+    btn('rw-ph-btn rw-ph-prev', side, 'PREV', 'Previous photo', step(-1));
+    btn('rw-ph-btn rw-ph-next', side, 'NEXT', 'Next photo', step(1));
+    // The browser's own download of the picture: a link to the data, no request leaves the device.
+    const a = mk('a', 'rw-ph-btn rw-ph-save', side, 'SAVE');
+    a.href = p.data;
+    a.download = 'rustwater-photo-' + (state.index + 1) + (p.data.startsWith('data:image/png') ? '.png' : '.jpg');
+    a.setAttribute('aria-label', 'Save this photo as a file');
+    btn('rw-ph-btn rw-ph-del', side, 'DELETE', 'Delete this photo', () => { gallery.remove(state.index); if (!gallery.count) back(state); dirty = true; paint(); });
+  }
+  function paint() {
+    if (!dirty) return;
+    if (!build()) { dirty = false; return; }
+    dirty = false;
+    const s = state.screen;
+    panel.classList.toggle('rw-ph-open', s !== 'off');
+    panel.classList.toggle('rw-ph-cam', s === 'camera');
+    uiRoot.classList.toggle('rw-ph-shooting', s === 'camera');
+    if (s === 'off') return;
+    titleEl.textContent = titleOf(s);
+    shownMinute = Math.floor((game.clock || 0) * 60);
+    clockEl.textContent = clock12(game.clock);
+    zoomBtn.textContent = zoom + 'x';
+    galBtn.textContent = 'PHOTOS ' + gallery.count;
+    msgEl.textContent = s === 'camera' ? lastMsg : '';
+    body.textContent = '';
+    body.scrollTop = 0;
+    if (s === 'home') paintHome();
+    else if (s === 'jobs') paintJobs();
+    else if (s === 'radio') paintRadio();
+    else if (s === 'settings') paintSettings();
+    else if (s === 'gallery') paintGallery();
+    else if (s === 'viewer') paintViewer();
+  }
+
+  return {
+    name: 'phone',
+    state,
+    gallery,
+    apps: APPS,
+    open,
+    close,
+    back: goBack,
+    app,
+    shoot,
+    capture,
+    markJob,
+    startJob,
+    jobs,
+    isOpen: () => isOpen(state),
+    get screen() { return state.screen; },
+    get zoom() { return zoom; },
+    setZoom(z) { setZoom(z); dirty = true; paint(); },
+    /** True while the phone itself holds the game paused. */
+    get pausing() { return pausedHere; },
+    // Runs even while paused, so the phone can be put away.
+    always() {
+      if (game.input.consume('phone')) {
+        if (isOpen(state)) close();
+        else open();
+      }
+      if (!isOpen(state)) return;
+      // The pause menu or the map came up over the phone: the phone goes away, they keep the pause.
+      if (menuOpen() || mapOpen()) { close(true); return; }
+      // Rolling away with the phone out (a key held, a hill, a push): now the game waits.
+      if (!game.paused && !running()) { game.paused = true; pausedHere = true; }
+      const minute = Math.floor((game.clock || 0) * 60);
+      if (clockEl && minute !== shownMinute) {
+        shownMinute = minute;
+        clockEl.textContent = clock12(game.clock);
+      }
+    },
+  };
+}

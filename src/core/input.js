@@ -98,7 +98,8 @@ export function attachKeyboard(input, target = window) {
     // Combat (F stays 'enter'): G fire, T lock-on, X swap, R reload.
     KeyG: 'fire', KeyT: 'lock', KeyX: 'swap', KeyR: 'reload',
     // docs/ARMS.md: craft slot 1, bomb drop, sticky detonate (H horn = police siren).
-    KeyZ: 'fire2', KeyB: 'drop', KeyV: 'detonate' };
+    KeyZ: 'fire2', KeyB: 'drop', KeyV: 'detonate',
+    KeyP: 'phone' }; // the in-game phone (systems/phone.js)
   const refresh = () => {
     const l = down.has('ArrowLeft') || down.has('KeyA');
     const r = down.has('ArrowRight') || down.has('KeyD');
