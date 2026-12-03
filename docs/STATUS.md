@@ -7,6 +7,29 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+
+## B3 Ocean Drive street fronts (2026-12-03; not released)
+
+Still wrong (first):
+- Nothing collides: the fronts, the porch columns and the cafe tables, chairs and umbrellas are drawn only. A walker passes through tables and can step up to 5 m into the hollow between a front and the building boxes behind it. The design asked for table collision through `world/propsolid.js`; not done.
+- Nobody sits on the cafe chairs, and fronts record a `door` point that nothing uses yet (D2).
+- The palms on the west sidewalk stand in front of the faces and cut through many signs (seen in `seen-b3-8th-noon.png`: CASA GRANDE SUITE is split by a trunk). Tables were not checked against palms, lamps or parked props, only against the curb, the roadway and buildings.
+- Signs are stroke letters (thin tubes), not a designed sign face: readable at night from across the street (PELICAN HOTEL, CASA GRANDE SUITE in `seen-b3-8th-night-signs.png`), thin and weak by day, and the stacked letters on a fin read badly on a narrow fin (CONGRESS in `seen-b3-10th-sunset.png`). Long map names are cut to whole words within 18 letters (CASA GRANDE SUITE for Casa Grande Suite Hotel, EUROSTARS WINTER for Eurostars Winter Haven).
+- Lit windows at night are flat cream rectangles with no frames or interiors behind them; the "lit interior" of a shop window is a bright pane with two or three dark shapes. Unlit walls at night are very dark, and fronts without a lit sign (20 of 60 on Normal, 48 on Low) show no name at all.
+- The face is a flat slab laid in front of the old box building, which is still drawn behind it (wasted triangles), and whose own side walls and roof show unchanged; from the side the join is plain. Rounded corners are a 1.6 m quarter round at most. Glass block is a pale lit strip with trim lines, not blocks.
+- Past 170 m (Normal) a front swaps to a plain face with ribbon windows and loses its sign, awning detail and tables: a visible pop when driving up the street. Neon does not flicker or animate.
+- Only Ocean Drive got fronts (60, from 5th to 15th Street; the map's Ocean Drive ends at 15th, so nothing to 17th). The design also named Collins and Washington; not done. 22 fronts have invented names because the map has no name for the footprint; chain names in the map (Walgreens, CVS, Burger King and the like) are replaced by invented ones on purpose.
+- Not measured on a phone. The Low tier view is 173,000 triangles against its 120,000 budget, as before this work (the fronts add about 4,000 there). The owner acceptance items "walk the full east sidewalk" and "props on the roadway from the drawn ground" were not run; the roadway check is the node test only.
+- `src/world/miami.js` (outside the B3 file list) gained four lines: `city.fpNames`, the map's building names by footprint id. `src/game.js` gained the plan call, the mesh and one render hook.
+
+What works, seen in the running game (`npm run seen -- b3`, numbers in `docs/seen/b3.json`, headless Chromium, South Beach, 780x360): 60 fronts on Ocean Drive, 38 with the map's own name (The Colony Hotel, The Carlyle, Park Central Hotel, Leslie Hotel, Cardozo Hotel, Hotel Breakwater, Clevelander, News Cafe, Pelican Hotel, Hotel Victor and more), 84 cafe tables with umbrellas. Three styles (stepped, streamline, Mediterranean), pastel bodies, eyebrow ledges, center fins with a stacked sign, portholes, stepped parapets, porches on columns, striped awnings, shop windows, neon letters and tubes that brighten at night, windows that light at dusk.
+
+Numbers (Normal tier, noon, at Ocean Drive north of 8th, 10th and 13th): draw calls 116, 109, 86 (budget 230), of which the fronts add 5, 8, 6; triangles 188,608, 182,878, 158,134 (budget 330,000), of which the fronts add 5,280, 5,665, 7,965; shader programs 60 day and night, 60 on Low (budget 60, none added: walls use the city's plain material, windows and neon the city's plain glow material type, letters are geometry so there is no sign texture). Plan 5.6 ms, mesh build 13 ms (29,257 triangles in all, 17,213 on Low), both after the roads stage, which is untouched (city build 134 ms in the same run). Lit signs 40 on Normal, 12 on Low, all on High (the tier table). Each front is at most 900 triangles near and 250 far (node test).
+
+Pictures: `docs/preview/seen-b3-8th-noon.png`, `-8th-sunset`, `-8th-night`, `-10th-noon`, `-10th-sunset`, `-10th-night`, `-13th-noon`, `-13th-sunset`, `-13th-night`, and head-on at night `-8th-night-signs`, `-10th-night-signs`, `-13th-night-signs`.
+
+What changed: `src/world/sbfronts.js` (pure: plan, recipe from a seeded rng, stroke letters, geometry writer), `src/render/frontmesh.js` (chunks of 220 m, near and far sets, night brightness), `src/render/buildings.js` (a fronted box skips its own relief, deco and balconies), `src/world/miami.js` (`fpNames`), `src/game.js` (hooks), `test/sbfronts.test.js` (7 tests), `scripts/seen/b3.mjs`. Checks run: eslint clean, `npm run test:ci` 1513 pass, `node scripts/smoke.mjs --extra` 83 ok (programs 60 to 60 through a fight).
+
 ## 0.15.4 release (2026-12-02)
 
 Still wrong (first):

@@ -1,0 +1,114 @@
+// B3 Ocean Drive street fronts: the meshes of world/sbfronts.js. The fronts
+// are merged into a few chunks along the street, three meshes a chunk near
+// by (walls, night-lit windows, neon) and two far off. No new shader
+// program: walls use the city's own plain material, windows and neon the
+// same plain glow material type the city's lamps use (vertex colors only;
+// the sign letters are stroke quads, not a texture).
+import * as THREE from 'three';
+import { MeshBuilder } from './meshbuilder.js';
+import { emitFront } from '../world/sbfronts.js';
+import { tierFor, tierName } from '../core/tiers.js';
+
+export const CHUNK = 220; // m of street a chunk
+// Per tier (Low, Normal, High): full detail inside NEAR_R, the cheap face to FAR_R, nothing past it.
+export const NEAR_R = [110, 170, 240];
+export const FAR_R = [260, 400, 520];
+const DAY_WIN = [0.15, 0.21, 0.3], NIGHT_WIN = [0.86, 0.84, 0.8];
+
+/** The street fronts of `city` (city.fronts) as a group with update(camera, night, quality). */
+export function createFrontMesh(city, cityMesh, quality = 1) {
+  const fronts = city.fronts || [];
+  const group = new THREE.Group();
+  group.name = 'street-fronts';
+  const M = cityMesh && cityMesh.userData && cityMesh.userData.materials;
+  const bodyMat = (M && M.plainMat) || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  winMat.name = 'front-windows';
+  neonMat.name = 'front-neon';
+  const chunks = [];
+  const stats = { fronts: fronts.length, chunks: 0, triangles: 0, neonSigns: 0, buildMs: 0, tier: '' };
+  let built = '';
+
+  function clear() {
+    for (const c of chunks) {
+      for (const m of c.meshes) { group.remove(m); m.geometry.dispose(); }
+    }
+    chunks.length = 0;
+  }
+
+  function build(q) {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    clear();
+    built = tierName(q);
+    const detail = q < 1 ? 0 : q > 1 ? 2 : 1;
+    // The tier's count of lit signs: map names first, then along the street.
+    const cap = tierFor(q).litNeonSigns;
+    const order = fronts.slice().sort((a, b) => (b.real ? 1 : 0) - (a.real ? 1 : 0) || a.id - b.id);
+    const lit = new Set(order.slice(0, cap));
+    const by = new Map();
+    for (const f of fronts) {
+      const k = Math.floor(f.oz / CHUNK);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(f);
+    }
+    const near = { body: new MeshBuilder(), win: new MeshBuilder(), neon: new MeshBuilder() };
+    const far = { body: new MeshBuilder(), win: new MeshBuilder(), neon: new MeshBuilder() };
+    let tris = 0;
+    for (const list of by.values()) {
+      for (const b of [near.body, near.win, near.neon, far.body, far.win]) b.reset();
+      let cx = 0, cz = 0;
+      for (const f of list) {
+        emitFront(f, near, detail, { neon: lit.has(f) });
+        emitFront(f, far, detail, { far: true, neon: false });
+        cx += f.ox; cz += f.oz;
+      }
+      const c = { x: cx / list.length, z: cz / list.length, meshes: [], near: [], far: [] };
+      const add = (b, mat, set, receive) => {
+        const m = b.build(mat);
+        if (!m) return;
+        m.receiveShadow = receive;
+        m.name = 'street-front';
+        m.visible = false;
+        group.add(m);
+        c.meshes.push(m);
+        set.push(m);
+        tris += b.ni / 3;
+      };
+      add(near.body, bodyMat, c.near, true);
+      add(near.win, winMat, c.near, false);
+      add(near.neon, neonMat, c.near, false);
+      add(far.body, bodyMat, c.far, true);
+      add(far.win, winMat, c.far, false);
+      chunks.push(c);
+    }
+    for (const b of [near.body, near.win, near.neon, far.body, far.win, far.neon]) b.release();
+    stats.chunks = chunks.length;
+    stats.triangles = tris;
+    stats.neonSigns = lit.size;
+    stats.tier = built;
+    stats.buildMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
+  }
+
+  /** Each frame: which chunks show at which detail, and how bright the windows and neon are. */
+  function update(camera, night, q) {
+    if (!fronts.length) return;
+    if (tierName(q) !== built) build(q);
+    const ti = q < 1 ? 0 : q > 1 ? 2 : 1;
+    const nr = NEAR_R[ti] + CHUNK / 2, fr = FAR_R[ti] + CHUNK / 2;
+    const px = camera.position.x, pz = camera.position.z;
+    for (let i = 0; i < chunks.length; i++) {
+      const c = chunks[i];
+      const d = Math.hypot(c.x - px, c.z - pz);
+      const isNear = d < nr, isFar = !isNear && d < fr;
+      for (let k = 0; k < c.near.length; k++) c.near[k].visible = isNear;
+      for (let k = 0; k < c.far.length; k++) c.far[k].visible = isFar;
+    }
+    const n = Math.max(0, Math.min(1, night));
+    winMat.color.setRGB(DAY_WIN[0] + (NIGHT_WIN[0] - DAY_WIN[0]) * n, DAY_WIN[1] + (NIGHT_WIN[1] - DAY_WIN[1]) * n, DAY_WIN[2] + (NIGHT_WIN[2] - DAY_WIN[2]) * n);
+    neonMat.color.setScalar(0.72 + 0.28 * n);
+  }
+
+  if (fronts.length) build(quality);
+  return { group, update, stats, fronts };
+}

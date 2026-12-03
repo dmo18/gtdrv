@@ -3322,6 +3322,7 @@ export function createMiamiCity(data, opts = {}) {
 
   // ---- 7. Buildings: footprints cut into axis-aligned boxes. ----
   const buildings = [];
+  const fpNames = new Map();
   // osm: the OSM building kind; fp: the footprint the box was cut from
   // (-1 for made boxes); gen: an infill box (world/lots.js planInfill).
   const addBuilding = (x0, z0, x1, z1, h, district, kind = 'building', color = null, osm = '', fp = -1, gen = false) => {
@@ -3344,6 +3345,8 @@ export function createMiamiCity(data, opts = {}) {
     // A region file (scripts/split-map.mjs) lists the source index of
     // each building: footprint ids stay those of the whole file.
     const srcIds = Array.isArray(data.buildingIds) ? data.buildingIds : null;
+    // The map's own building names by footprint id (street fronts: world/sbfronts.js).
+    for (let fp = 0; fp < data.buildings.length; fp++) if (data.buildings[fp].name) fpNames.set(srcIds ? srcIds[fp] : fp, data.buildings[fp]);
     for (let fp = 0; fp < data.buildings.length; fp++) {
       const b = data.buildings[fp];
       if (SKIP_BUILDING.has(b.kind) || !inCrop(b.p[0] / 10, b.p[1] / 10)) continue;
@@ -4602,6 +4605,7 @@ export function createMiamiCity(data, opts = {}) {
   const inCore = (x, z) => x >= MIAMI_CORE.x0 && x <= MIAMI_CORE.x1 && z >= MIAMI_CORE.z0 && z <= MIAMI_CORE.z1;
   const city = {
     map: 'miami',
+    fpNames,
     // The map id (world/maps.js): the region's id, or 'miami' for the
     // whole box (and the test crops). `region`: the region object, null
     // for the whole box; `boxSides`: which crop sides are the box's own.

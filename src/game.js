@@ -30,7 +30,9 @@ import { createPeds } from './systems/peds.js';
 import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
 import { createTraffic } from './systems/traffic.js';
-import { createDayNight } from './systems/daynight.js';
+import { createDayNight, nightAt } from './systems/daynight.js';
+import { planFronts } from './world/sbfronts.js';
+import { createFrontMesh } from './render/frontmesh.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
 import { createActivities } from './systems/activities.js';
 import { createPolice, resetHeat } from './systems/police.js';
@@ -130,6 +132,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   // Garages, adventures and locked routes go on a real map before its
   // tiles are dressed (lot dressing skips the garage rects).
   attachExplore(city);
+  // SB:B3 street fronts: planned before any tile is built (buildings.js leaves the fronted boxes plain).
+  const tFronts = performance.now();
+  city.fronts = planFronts(city);
+  city.frontsPlanMs = performance.now() - tFronts; // a load number for scripts/seen/b3.mjs, not used by any logic
   yield { label: 'Painting textures', pct: 8 };
   // A real map (city.landGrid) is streamed in tiles round the camera. Its
   // textures are drawn in their own stage (the same set buildRealCity makes).
@@ -169,6 +175,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   }
   yield { label: 'Building streets', pct: 40 };
   scene.add(cityMesh);
+  const frontMesh = createFrontMesh(city, cityMesh, 1); // SB:B3
+  scene.add(frontMesh.group);
   // Animated sea in place of the flat placeholder. Sea level sits a
   // little below the land so waves never wash over the beach.
   const SEA_Y = SEA_LEVEL; // world/ground.js: the one water surface
@@ -497,6 +505,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.helipilot = game.addSystem(createHeliPilots(game));
   game.missions = game.addSystem(createMissions(game, uiRoot));
   game.score = game.addSystem(createScore(game));
+  game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   game.stunts = game.addSystem(createStunts(game, Array.isArray(city.rampSpots) ? { spots: city.rampSpots } : {})); // ramps, jumps and stunt medals (after score)
   game.secrets = game.addSystem(createSecrets(game));

@@ -168,6 +168,8 @@ function tower(C, b) {
   const minDim = Math.min(x1 - x0, z1 - z0);
   const gf = Math.min(style === 'glass' ? 5.2 : 4.2, h * 0.45);
   const tint = L ? L.tint : b.tint;
+  // A box behind a street front (world/sbfronts.js): the front draws the relief, deco and balconies.
+  const fronted = !!(C.city && C.city.frontBoxes && C.city.frontBoxes.has(b));
   const bay = style === 'glass' ? 3 : style === 'office' ? 3.4 : style === 'stucco' || style === 'havana' ? 3.6 : 3.1;
   const floorH = style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25;
   const trim = L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
@@ -185,7 +187,7 @@ function tower(C, b) {
     }
   }
   if (style === 'brick' || style === 'stucco' || style === 'havana') P.walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
-  if (L) groundFloor(C, b, L, style, gf, trim, tint, rng);
+  if (L && !fronted) groundFloor(C, b, L, style, gf, trim, tint, rng);
 
   // Upper storeys, stepping back on tall towers.
   const tiers = [];
@@ -201,7 +203,7 @@ function tower(C, b) {
   tiers.forEach((t, k) => {
     const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
     floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1);
-    if (L) relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
+    if (L && !fronted) relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
     if (k < tiers.length - 1) {
       const nx = tiers[k + 1].i - t.i;
       P.ring(ax0, az0, ax1, az1, nx + 0.05, t.y1, L ? L.roof : rng.pick(ROOF_FLAT), 1, 0.6);
@@ -221,11 +223,11 @@ function tower(C, b) {
       });
     }
   });
-  if (L && L.deco) deco(C, b, L, gf, h, floors, trim, tint);
-  if (L && L.balconies) balconies(C, b, L, tiers, gf, h, floors, trim);
+  if (L && L.deco && !fronted) deco(C, b, L, gf, h, floors, trim, tint);
+  if (L && L.balconies && !fronted) balconies(C, b, L, tiers, gf, h, floors, trim);
 
   // Hotel balconies with solid white fronts.
-  if (style === 'stucco' && !L) {
+  if (style === 'stucco' && !L && !fronted) {
     const fh = (h - gf) / floors;
     const sides = sidesOf(x0, z0, x1, z1).filter((s) => s.L >= 8 && (b.street ? b.street & s.m : s.m === 2));
     const col = mixHex(tint, WHITE, 0.75);
