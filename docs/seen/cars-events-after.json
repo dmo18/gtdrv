@@ -1,0 +1,32 @@
+{
+ "Low": {
+  "partial": [],
+  "pops": [],
+  "swaps": [],
+  "levelFrames": [
+   0,
+   1233,
+   8020
+  ]
+ },
+ "Normal": {
+  "partial": [],
+  "pops": [],
+  "swaps": [],
+  "levelFrames": [
+   1215,
+   1881,
+   6347
+  ]
+ },
+ "High": {
+  "partial": [],
+  "pops": [],
+  "swaps": [],
+  "levelFrames": [
+   1535,
+   1711,
+   6197
+  ]
+ }
+}

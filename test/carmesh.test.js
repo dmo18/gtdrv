@@ -767,3 +767,96 @@ test('0.13.7: the contact shadow stays on the surface under a jumping car and fa
   carGlassMaterial('clean').onBeforeCompile(sh);
   assert.ok(sh.vertexShader.includes('smoothstep(0.3, 1.5, rwClr)') && sh.vertexShader.includes('modelMatrix[3].y + 0.02 - rwClr'));
 });
+
+// ---- a car is never drawn in part (owner report: wheels first, then a car) ----
+test('fleet: a level change is a cross-fade, never a part-drawn car', async () => {
+  const { stepVehicleFade, FADE_S, APPEAR_S, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX } = await import('../src/render/vehiclemesh.js');
+  const { fadeBase, FADE_STEPS, CAR_GLOSS, SHELL_FAR_M, SHELL_BAND_M } = await import('../src/render/vehiclemats.js');
+  const { TIERS } = await import('../src/core/tiers.js');
+  const spec = VEHICLE_SPECS.midsize;
+  const m = createVehicleMesh(spec, spec.colors[0]);
+  const ud = m.userData;
+  const whole = () => {
+    // Some body is always on, and the wheels are on with it: in the L0
+    // parts, or inside the one-mesh levels.
+    const body = ud.body.visible || ud.bodyMid.visible || ud.far.visible;
+    const wheels = ud.wheelLevels[0].visible || ud.bodyMid.visible || ud.far.visible;
+    assert.ok(body && wheels, 'a body with its wheels');
+    // The L0 parts go together.
+    assert.equal(ud.body.visible, ud.wheelLevels[0].visible);
+    assert.equal(ud.body.visible, ud.lamps.visible);
+    assert.equal(ud.body.visible, ud.glass.visible);
+  };
+  const dt = 1 / 30;
+  const run = (n, edge = 1) => { for (let i = 0; i < n; i++) { stepVehicleFade(m, dt, edge, true); whole(); } };
+  // Without a step (tools, node) a change is instant, as before.
+  setVehicleNearLevel(m, 1);
+  assert.ok(ud.bodyMid.visible && !ud.body.visible && !ud.fx);
+  // A new car's one-mesh level fades in: a dissolving twin of its paint,
+  // the same shader program (same cache key), then the paint itself.
+  const paint = fadeBase(ud.bodyMid.material);
+  stepVehicleFade(m, dt, 1, true);
+  assert.notEqual(ud.bodyMid.material, paint);
+  assert.equal(ud.bodyMid.material.customProgramCacheKey(), paint.customProgramCacheKey());
+  assert.equal(ud.bodyMid.material.userData.rw.uDmg, paint.userData.rw.uDmg, 'the twin shows the same damage');
+  assert.ok(ud.fadeNow > 0 && ud.fadeNow < 0.3, 'starts nearly clear');
+  run(Math.ceil(APPEAR_S / dt) + 1);
+  assert.equal(ud.bodyMid.material, paint);
+  assert.equal(ud.fadeNow, 1);
+  // L1 to L0: the L0 parts whole at once, L1 dissolving over them, then gone.
+  setVehicleNearLevel(m, 0);
+  assert.ok(ud.body.visible && ud.bodyMid.visible && ud.fx === ud.bodyMid);
+  whole();
+  run(2);
+  assert.notEqual(ud.bodyMid.material, paint);
+  run(Math.ceil(FADE_S / dt) + 1);
+  assert.ok(ud.body.visible && !ud.bodyMid.visible && !ud.fx);
+  assert.equal(ud.bodyMid.material, paint);
+  // L0 to L1: L1 dissolves in over the L0 parts, which stay until it is whole.
+  setVehicleNearLevel(m, 1);
+  assert.ok(ud.body.visible && ud.bodyMid.visible && ud.wheelLevels[0].visible);
+  run(Math.ceil(FADE_S / dt) + 1);
+  assert.ok(!ud.body.visible && ud.bodyMid.visible && !ud.wheelLevels[0].visible);
+  // L1 to L2 and back: both one mesh, the old one dissolves.
+  setVehicleLod(m, true);
+  assert.ok(ud.far.visible && ud.bodyMid.visible && ud.fx === ud.bodyMid);
+  run(3);
+  // A change in the middle of a fade ends it first: still one whole car.
+  setVehicleLod(m, false);
+  assert.ok(ud.bodyMid.visible && ud.far.visible && ud.fx === ud.far);
+  run(Math.ceil(FADE_S / dt) + 1);
+  assert.ok(ud.bodyMid.visible && !ud.far.visible);
+  // The L2 shell dissolves toward the hide distance (edge 1 to 0).
+  setVehicleLod(m, true);
+  run(Math.ceil(FADE_S / dt) + 1);
+  const farBase = fadeBase(ud.far.material);
+  stepVehicleFade(m, dt, 0.5, true);
+  assert.notEqual(ud.far.material, farBase);
+  assert.equal(ud.far.material.userData.rw.uFade.value, 0.5);
+  stepVehicleFade(m, dt, 1, true);
+  assert.equal(ud.far.material, farBase);
+  // A hidden car (past the fog) changes level at once.
+  stepVehicleFade(m, dt, 1, false);
+  setVehicleLod(m, false);
+  assert.ok(!ud.fx && ud.bodyMid.visible && !ud.far.visible);
+  // The contract in numbers.
+  assert.ok(FADE_S >= 0.25 && FADE_S <= 0.6 && APPEAR_S >= 0.4 && APPEAR_S <= 1 && EDGE_BAND_M >= 15 && EDGE_BAND_M < FLEET_HIDE_M - FLEET_L2_M);
+  assert.ok(FADE_STEPS >= 6);
+  // Full bodies by tier: Low the tier table's one car inside FLEET_L0_M,
+  // Normal and High further and more, never past the L1 range.
+  assert.deepEqual([...FLEET_L0_TIER_M], [20, 28, 34]);
+  assert.deepEqual([...FLEET_L0_TIER_MAX], [1, 5, 6]);
+  assert.equal(FLEET_L0_TIER_M[0], FLEET_L0_M);
+  assert.equal(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0);
+  assert.ok(FLEET_L0_TIER_M[2] + 3 < FLEET_L2_M);
+  // Low keeps the plain paint; Normal and High take more of the sky.
+  assert.deepEqual(CAR_GLOSS[0], [1, 1, 1]);
+  assert.ok(CAR_GLOSS[1][0] > 1.5 && CAR_GLOSS[2][0] >= CAR_GLOSS[1][0]);
+  // Lot shells dissolve in before the lot field's 150 m range.
+  assert.ok(SHELL_FAR_M < 150 && SHELL_FAR_M - SHELL_BAND_M > 100);
+  // A lot car's shell is whole where its real body starts (parked.js
+  // LOT_NEAR_M) and gone a little nearer: the two overlap, no gap.
+  const { SHELL_NEAR_M, SHELL_NEAR_BAND_M, SHELL_NEAR_FLAG } = await import('../src/render/vehiclemats.js');
+  const { LOT_NEAR_M } = await import('../src/systems/parked.js');
+  assert.ok(SHELL_NEAR_M + SHELL_NEAR_BAND_M <= LOT_NEAR_M && SHELL_NEAR_M > 10 && SHELL_NEAR_FLAG >= 2);
+});

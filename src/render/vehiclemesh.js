@@ -20,7 +20,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
-import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP } from './vehiclemats.js';
+import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
 const specCache = new Map();
@@ -303,14 +303,117 @@ export function createVehicleMesh(spec, color) {
 // game.js and setVehicleLod switch far / not far through head.visible as
 // before; graphics.js sets the near level (0 or 1) with setVehicleNearLevel.
 export const FLEET_L0_M = 20, FLEET_L2_M = 60, FLEET_HIDE_M = 170, FLEET_L0_MAX = 4;
+// The full body by quality tier (Low, Normal, High): how far out it is drawn
+// and for how many cars at once. Low keeps the tier table's one car inside
+// FLEET_L0_M. Normal and High draw it further and for more cars (the owner
+// asks for cars as real as the phone allows on those tiers, docs/FEEL.md):
+// a car coming down the street has its see-through glass, lamps and spoked
+// wheels from 92 ft or 112 ft instead of 66 ft. Cost on the Beach start
+// street: about 5,000 triangles and 3 draws a car, inside the tier budgets
+// (scripts/seen/cars.mjs reads them back).
+export const FLEET_L0_TIER_M = Object.freeze([FLEET_L0_M, 28, 34]);
+export const FLEET_L0_TIER_MAX = Object.freeze([1, 5, 6]);
 
-function applyLevel(ud) {
-  const lvl = ud.lodFar ? 2 : ud.nearLevel;
-  ud.level = lvl;
+// A car is never drawn in part (owner report: wheels first, then a car
+// around them; in the game a car turned up whole at the hide distance and
+// jumped from level to level). So:
+// - a level change is a cross-fade over FADE_S: the level that stays is
+//   drawn whole while the other dissolves over it (a screen-door pattern in
+//   the one-mesh levels' own material, vehiclemats fadeMaterial: no blending,
+//   no extra program). L2 and L1 are each one mesh with the wheels in it;
+//   between L1 and L0 the four L0 parts stay whole while L1 dissolves;
+// - a new car fades in over APPEAR_S, and the L2 shell dissolves over the
+//   last EDGE_BAND_M before the hide distance instead of popping at it.
+// graphics.js calls stepVehicleFade once a drawn frame; without it (node
+// tests, tools) every change is instant, as before.
+export const FADE_S = 0.4, APPEAR_S = 0.6, EDGE_BAND_M = 24;
+
+function setFade(mesh, f) {
+  const base = fadeBase(mesh.material);
+  const k = f >= 1 ? FADE_STEPS : Math.ceil(f * FADE_STEPS);
+  const want = k >= FADE_STEPS ? base : fadeMaterial(base, k);
+  if (mesh.material !== want) mesh.material = want;
+}
+
+function showLevel(ud, lvl) {
+  ud.l0On = lvl === 0;
   ud.body.visible = lvl === 0;
   ud.glass.visible = lvl === 0;
   ud.bodyMid.visible = lvl === 1;
   ud.far.visible = lvl === 2;
+}
+
+function finishFade(ud) {
+  const m = ud.fx;
+  if (!m) return;
+  ud.fx = null;
+  setFade(m, 1);
+  if (ud.fxDir < 0) m.visible = false;
+  else showLevel(ud, ud.level);
+}
+
+function startFade(ud, mesh, dir) {
+  ud.fx = mesh;
+  ud.fxDir = dir;
+  ud.fxV = dir > 0 ? 0 : 1;
+  mesh.visible = true;
+  setFade(mesh, dir > 0 ? 1 / FADE_STEPS : 1);
+}
+
+function applyLevel(ud) {
+  const from = ud.level, lvl = ud.lodFar ? 2 : ud.nearLevel;
+  if (lvl === from && ud.levelSet) return;
+  finishFade(ud);
+  ud.level = lvl;
+  if (!ud.levelSet || !ud.fadeOk || Math.abs(from - lvl) !== 1) {
+    ud.levelSet = true;
+    showLevel(ud, lvl);
+    return;
+  }
+  // The level that stays is whole from this frame on.
+  ud.appear = 1;
+  if (lvl === 0) {
+    // L1 to L0: the four L0 parts whole, L1 dissolves out over them.
+    ud.l0On = true;
+    ud.body.visible = ud.glass.visible = true;
+    startFade(ud, ud.bodyMid, -1);
+  } else if (from === 0) {
+    // L0 to L1: L1 dissolves in over the L0 parts, which then go.
+    startFade(ud, ud.bodyMid, 1);
+  } else if (lvl === 1) {
+    setFade(ud.bodyMid, 1);
+    ud.bodyMid.visible = true;
+    startFade(ud, ud.far, -1);
+  } else {
+    setFade(ud.far, 1);
+    ud.far.visible = true;
+    startFade(ud, ud.bodyMid, -1);
+  }
+}
+
+// One drawn frame of a fleet car's fades. dt: the frame's time (s); edge:
+// 1 inside the hide distance less EDGE_BAND_M, falling to 0 at it; when
+// `shown` is false (the root is hidden) the next level change is instant.
+// Returns the share of the car's pixels drawn now (tools read ud.fadeNow).
+export function stepVehicleFade(mesh, dt, edge = 1, shown = true) {
+  const ud = mesh.userData;
+  if (!ud.fleet) return 1;
+  ud.fadeOk = shown;
+  if (ud.fx) {
+    ud.fxV += (ud.fxDir * dt) / FADE_S;
+    if (ud.fxV <= 0 || ud.fxV >= 1 || !shown) finishFade(ud);
+    else setFade(ud.fx, ud.fxV);
+  }
+  if (ud.appear < 1) ud.appear = shown ? Math.min(1, ud.appear + dt / APPEAR_S) : 1;
+  const cur = ud.level === 1 ? ud.bodyMid : ud.level === 2 ? ud.far : null;
+  let now = 1;
+  if (cur && cur !== ud.fx) {
+    now = ud.own ? 1 : Math.min(ud.appear, edge);
+    setFade(cur, now);
+    now = Math.max(now, 1 / FADE_STEPS);
+  }
+  ud.fadeNow = now;
+  return now;
 }
 
 // Near level of a fleet car (0 full body, 1 one-draw body); false when the
@@ -358,6 +461,7 @@ function createFleetMesh(spec, col, e) {
     bar, barRed: bar, barBlue: bar, glowMesh: null,
     anchors: e.anchors,
     fleet: true, level: 0, nearLevel: 0, lodFar: false, own: false,
+    levelSet: false, l0On: true, fadeOk: false, fx: null, fxDir: 0, fxV: 1, appear: 0, fadeNow: 1,
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
     crushF: 0, crushR: 0,
@@ -365,11 +469,11 @@ function createFleetMesh(spec, col, e) {
     brakeOn: false, sirenOn: false, sirenPhase: -1, reverseOn: false, tailState: 0, headState: 'head',
     seed: (Math.abs(col * 0.618) % 97) + 1,
   };
-  // The lamps and the wheels draw at L0 only: their `visible` reads the
-  // level; writing the lamps' visible switches far / not far (game.js),
+  // The lamps and the wheels draw with the L0 parts only (also while L1
+  // dissolves over them): their `visible` reads that; writing the lamps' visible switches far / not far (game.js),
   // writing the wheels' is ignored (they follow the level).
   Object.defineProperty(lamps, 'visible', {
-    get() { return ud.level === 0; },
+    get() { return ud.l0On; },
     set(v) {
       const far = !v && !ud.own;
       if (far === ud.lodFar) return;
@@ -378,7 +482,7 @@ function createFleetMesh(spec, col, e) {
     },
     configurable: true,
   });
-  Object.defineProperty(wNear, 'visible', { get() { return ud.level === 0; }, set() {}, configurable: true });
+  Object.defineProperty(wNear, 'visible', { get() { return ud.l0On; }, set() {}, configurable: true });
   applyLevel(ud);
   writeWheels(ud, 0, 0, 0, 0);
   body.castShadow = bodyMid.castShadow = far.castShadow = true;

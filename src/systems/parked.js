@@ -21,7 +21,7 @@ import { bayRooms, staticPosts } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
 import { createVehicleMesh } from '../render/vehiclemesh.js';
-import { paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial } from '../render/vehiclemats.js';
+import { paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
 import { buildCarL2, isFleetModel } from '../render/carbody.js';
 
 const SPAWN_R = 120;
@@ -240,6 +240,7 @@ function createLotCarView(game, field) {
     m.frustumCulled = false;
     m.castShadow = true;
     m.name = 'lothull-' + id;
+    m.userData.rwShell = mat !== hullMat;
     root.add(m);
     return m;
   });
@@ -290,6 +291,7 @@ function createLotCarView(game, field) {
     return b;
   };
   const hullN = new Int32Array(nSpec);
+  let shellFar = SHELL_FAR_M;
   const view = {
     root, hulls, stats: { hull: 0, real: 0, draws: 0 },
     // Build the real body of model si ahead of its first use (and its
@@ -306,13 +308,19 @@ function createLotCarView(game, field) {
     nearM: LOT_NEAR_M,
     // Write the field's cars into the instanced meshes.
     sync() {
+      // The shells' far dissolve edge: the field's range, or the farthest
+      // car a full field keeps; it moves a few meters a refresh, so a car
+      // the cap lets in dissolves in instead of popping up.
+      const want = Math.min(SHELL_FAR_M, field.capFar > 0 ? field.capFar : SHELL_FAR_M);
+      shellFar += Math.max(-8, Math.min(3, want - shellFar));
+      setShellFar(shellFar);
       hullN.fill(0);
       for (const r of real) {
         if (!r) continue;
         r.n = 0;
         for (const b of r.byColor.values()) b.userData.n = 0;
       }
-      let nReal = 0;
+      let nReal = 0, flag = 0;
       for (let i = 0; i < field.n; i++) {
         const si = field.spec[i];
         // Heading h (x ahead, z toward +z) is a turn of -h about y.
@@ -341,13 +349,18 @@ function createLotCarView(game, field) {
             }
           }
           r.n++;
-          continue;
+          // A fleet car keeps its shell under the real body, flagged: the
+          // shell's material dissolves it as the camera closes in (render/
+          // vehiclemats.js lotShellMaterial), so the body does not jump in.
+          if (!hulls[si].userData.rwShell) continue;
+          flag = SHELL_NEAR_FLAG;
         }
         const h = hulls[si];
         const k = hullN[si]++;
         h.setMatrixAt(k, tmp);
         col.setHex(field.color[i]);
         h.setColorAt(k, col);
+        if (flag) { h.instanceColor.array[k * 3] += flag; flag = 0; }
       }
       let draws = 0, nh = 0;
       for (let si = 0; si < nSpec; si++) {
@@ -489,8 +502,9 @@ export function createParkedCars(game) {
   const curbLayer = curbField ? createCurbCarLayer() : null;
   if (curbLayer && game.collision && typeof game.collision.addLayer === 'function') game.collision.addLayer(curbLayer);
   // What the view draws: the lot cars and the curb cars in one set.
+  let lotWant = Infinity, curbWant = Infinity;
   const carField = lotField ? {
-    n: 0, x: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX), z: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX), yaw: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX),
+    n: 0, capFar: Infinity, x: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX), z: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX), yaw: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX),
     y: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX), spec: new Uint8Array(LOT_CAR_CAP_MAX + CURB_MAX), color: new Uint32Array(LOT_CAR_CAP_MAX + CURB_MAX), dist: new Float32Array(LOT_CAR_CAP_MAX + CURB_MAX),
   } : null;
   function mergeCars() {
@@ -505,6 +519,23 @@ export function createParkedCars(game) {
       carField.spec[n] = c.spec[i]; carField.color[n] = c.color[i]; carField.dist[n] = c.dist[i];
     }
     carField.n = n;
+    // When a field is full to its cap (always on the Low tier), its next car
+    // turns up wherever the cap ends, well inside the view: the view pulls
+    // the shells' dissolve edge in to the farthest car kept (sync below).
+    let far = Infinity;
+    if (f.n >= lotWant && f.n > 0) {
+      let m = 0;
+      for (let i = 0; i < f.n; i++) if (f.dist[i] > m) m = f.dist[i];
+      far = m;
+    }
+    // The curb cars' cap only when no lot car is drawn: one edge serves
+    // both, and the curb cap ends much nearer than the lots'.
+    if (c && f.n === 0 && c.n >= curbWant && c.n > 0) {
+      let m = 0;
+      for (let i = 0; i < c.n; i++) if (c.dist[i] > m) m = c.dist[i];
+      if (m < far) far = m;
+    }
+    carField.capFar = far;
   }
   const lotView = lotField && game.scene ? createLotCarView(game, carField) : null;
   const lotCache = lotField ? lotDressCache(city) : null;
@@ -971,8 +1002,10 @@ export function createParkedCars(game) {
       blockers[o + 2] = Math.cos(v.heading); blockers[o + 3] = Math.sin(v.heading);
       blockers[o + 4] = (v.spec.length || 4.5) / 2; blockers[o + 5] = (v.spec.width || 1.8) / 2;
     }
-    lotField.update(cx, cz, fx, fz, game.clock ?? 12, Math.max(8, lotCap - curb), blockers, nb);
+    lotWant = Math.max(8, lotCap - curb);
+    lotField.update(cx, cz, fx, fz, game.clock ?? 12, lotWant, blockers, nb);
     if (curbField) {
+      curbWant = curbCap;
       curbField.update(cx, cz, fx, fz, game.player.x, game.player.z, curbCap, blockers, nb);
       curbLayer.set(curbField.col, curbField.nCol, curbField.colHl);
     }

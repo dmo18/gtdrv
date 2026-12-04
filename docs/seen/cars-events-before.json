@@ -1,0 +1,831 @@
+{
+ "Normal": {
+  "partial": [
+   {
+    "f": 157,
+    "id": 3,
+    "spec": "suv",
+    "d": 3.3,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 183,
+    "id": 4,
+    "spec": "crossover",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 309,
+    "id": 20,
+    "spec": "suv",
+    "d": 3.2,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 310,
+    "id": 20,
+    "spec": "suv",
+    "d": 3.5,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 351,
+    "id": 30,
+    "spec": "crewcab",
+    "d": 3.5,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 390,
+    "id": 32,
+    "spec": "sports",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 417,
+    "id": 12,
+    "spec": "compact",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 431,
+    "id": 23,
+    "spec": "sports",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 444,
+    "id": 18,
+    "spec": "sports",
+    "d": 3,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 458,
+    "id": 17,
+    "spec": "midsize",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 513,
+    "id": 15,
+    "spec": "crewcab",
+    "d": 17.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 623,
+    "id": 31,
+    "spec": "compact",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 719,
+    "id": 3,
+    "spec": "suv",
+    "d": 3.3,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 734,
+    "id": 21,
+    "spec": "crewcab",
+    "d": 3.6,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 746,
+    "id": 13,
+    "spec": "crossover",
+    "d": 3.2,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 759,
+    "id": 11,
+    "spec": "muscle",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 788,
+    "id": 7,
+    "spec": "convertible",
+    "d": 16.9,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 911,
+    "id": 26,
+    "spec": "muscle",
+    "d": 3.2,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 965,
+    "id": 32,
+    "spec": "sports",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 1006,
+    "id": 12,
+    "spec": "compact",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 1033,
+    "id": 17,
+    "spec": "midsize",
+    "d": 3.1,
+    "bits": 8,
+    "why": "no body"
+   },
+   {
+    "f": 1047,
+    "id": 22,
+    "spec": "convertible",
+    "d": 3.2,
+    "bits": 8,
+    "why": "no body"
+   }
+  ],
+  "pops": [
+   {
+    "f": 44,
+    "spec": "lothull-suv",
+    "d": 149.4,
+    "why": "static"
+   },
+   {
+    "f": 60,
+    "spec": "lothull-suv",
+    "d": 149.6,
+    "why": "static"
+   },
+   {
+    "f": 76,
+    "spec": "lothull-pickup",
+    "d": 147.9,
+    "why": "static"
+   },
+   {
+    "f": 84,
+    "spec": "lothull-muscle",
+    "d": 147.5,
+    "why": "static"
+   },
+   {
+    "f": 92,
+    "spec": "lothull-sports",
+    "d": 147.9,
+    "why": "static"
+   },
+   {
+    "f": 100,
+    "spec": "lothull-midsize",
+    "d": 149.2,
+    "why": "static"
+   },
+   {
+    "f": 148,
+    "spec": "lothull-pickup",
+    "d": 149.4,
+    "why": "static"
+   },
+   {
+    "f": 164,
+    "spec": "lothull-suv",
+    "d": 148.7,
+    "why": "static"
+   },
+   {
+    "f": 172,
+    "spec": "lothull-sports",
+    "d": 148.3,
+    "why": "static"
+   },
+   {
+    "f": 180,
+    "spec": "lothull-sports",
+    "d": 147.6,
+    "why": "static"
+   },
+   {
+    "f": 236,
+    "spec": "lothull-suv",
+    "d": 147.3,
+    "why": "static"
+   },
+   {
+    "f": 252,
+    "spec": "lothull-midsize",
+    "d": 148,
+    "why": "static"
+   },
+   {
+    "f": 252,
+    "spec": "lothull-suv",
+    "d": 149.5,
+    "why": "static"
+   },
+   {
+    "f": 268,
+    "spec": "lothull-suv",
+    "d": 146.7,
+    "why": "static"
+   },
+   {
+    "f": 276,
+    "spec": "lothull-suv",
+    "d": 147,
+    "why": "static"
+   },
+   {
+    "f": 276,
+    "spec": "lothull-suv",
+    "d": 149.3,
+    "why": "static"
+   },
+   {
+    "f": 292,
+    "spec": "lothull-sports",
+    "d": 148.6,
+    "why": "static"
+   },
+   {
+    "f": 332,
+    "spec": "lothull-muscle",
+    "d": 148.6,
+    "why": "static"
+   },
+   {
+    "f": 348,
+    "spec": "lothull-muscle",
+    "d": 147.7,
+    "why": "static"
+   },
+   {
+    "f": 356,
+    "spec": "lothull-muscle",
+    "d": 148.1,
+    "why": "static"
+   },
+   {
+    "f": 364,
+    "spec": "lothull-sports",
+    "d": 146.7,
+    "why": "static"
+   },
+   {
+    "f": 372,
+    "spec": "lothull-pickup",
+    "d": 149.2,
+    "why": "static"
+   },
+   {
+    "f": 388,
+    "spec": "lothull-pickup",
+    "d": 147.9,
+    "why": "static"
+   },
+   {
+    "f": 484,
+    "spec": "lothull-sports",
+    "d": 148.4,
+    "why": "static"
+   },
+   {
+    "f": 508,
+    "spec": "lothull-midsize",
+    "d": 149.1,
+    "why": "static"
+   },
+   {
+    "f": 508,
+    "spec": "lothull-suv",
+    "d": 149.6,
+    "why": "static"
+   },
+   {
+    "f": 516,
+    "spec": "lothull-suv",
+    "d": 149.1,
+    "why": "static"
+   },
+   {
+    "f": 516,
+    "spec": "lothull-muscle",
+    "d": 147.6,
+    "why": "static"
+   },
+   {
+    "f": 516,
+    "spec": "lothull-sports",
+    "d": 146.3,
+    "why": "static"
+   },
+   {
+    "f": 524,
+    "spec": "lothull-suv",
+    "d": 148.9,
+    "why": "static"
+   },
+   {
+    "f": 524,
+    "spec": "lothull-pickup",
+    "d": 149.1,
+    "why": "static"
+   },
+   {
+    "f": 532,
+    "spec": "lothull-sports",
+    "d": 148.3,
+    "why": "static"
+   },
+   {
+    "f": 540,
+    "spec": "lothull-midsize",
+    "d": 147,
+    "why": "static"
+   },
+   {
+    "f": 540,
+    "spec": "lothull-midsize",
+    "d": 147.6,
+    "why": "static"
+   },
+   {
+    "f": 540,
+    "spec": "lothull-pickup",
+    "d": 148,
+    "why": "static"
+   },
+   {
+    "f": 548,
+    "spec": "lothull-muscle",
+    "d": 146.4,
+    "why": "static"
+   },
+   {
+    "f": 556,
+    "spec": "lothull-midsize",
+    "d": 146.6,
+    "why": "static"
+   },
+   {
+    "f": 564,
+    "spec": "lothull-suv",
+    "d": 146.9,
+    "why": "static"
+   },
+   {
+    "f": 572,
+    "spec": "lothull-muscle",
+    "d": 148.2,
+    "why": "static"
+   },
+   {
+    "f": 580,
+    "spec": "lothull-muscle",
+    "d": 148.2,
+    "why": "static"
+   },
+   {
+    "f": 620,
+    "spec": "lothull-midsize",
+    "d": 148.4,
+    "why": "static"
+   },
+   {
+    "f": 636,
+    "spec": "lothull-muscle",
+    "d": 147.7,
+    "why": "static"
+   },
+   {
+    "f": 644,
+    "spec": "lothull-suv",
+    "d": 147.5,
+    "why": "static"
+   },
+   {
+    "f": 676,
+    "spec": "lothull-suv",
+    "d": 148.3,
+    "why": "static"
+   },
+   {
+    "f": 772,
+    "spec": "lothull-suv",
+    "d": 148.7,
+    "why": "static"
+   },
+   {
+    "f": 788,
+    "spec": "lothull-suv",
+    "d": 147.8,
+    "why": "static"
+   },
+   {
+    "f": 788,
+    "spec": "lothull-suv",
+    "d": 148.1,
+    "why": "static"
+   },
+   {
+    "f": 788,
+    "spec": "lothull-sports",
+    "d": 149.3,
+    "why": "static"
+   },
+   {
+    "f": 796,
+    "spec": "lothull-suv",
+    "d": 149.6,
+    "why": "static"
+   },
+   {
+    "f": 804,
+    "spec": "lothull-pickup",
+    "d": 147.3,
+    "why": "static"
+   },
+   {
+    "f": 804,
+    "spec": "lothull-muscle",
+    "d": 148.9,
+    "why": "static"
+   },
+   {
+    "f": 812,
+    "spec": "lothull-suv",
+    "d": 148.7,
+    "why": "static"
+   },
+   {
+    "f": 812,
+    "spec": "lothull-suv",
+    "d": 148.7,
+    "why": "static"
+   },
+   {
+    "f": 820,
+    "spec": "lothull-sports",
+    "d": 148.4,
+    "why": "static"
+   },
+   {
+    "f": 820,
+    "spec": "lothull-sports",
+    "d": 148.4,
+    "why": "static"
+   },
+   {
+    "f": 828,
+    "spec": "lothull-suv",
+    "d": 147.8,
+    "why": "static"
+   },
+   {
+    "f": 828,
+    "spec": "lothull-pickup",
+    "d": 147.7,
+    "why": "static"
+   },
+   {
+    "f": 836,
+    "spec": "lothull-midsize",
+    "d": 146.6,
+    "why": "static"
+   },
+   {
+    "f": 836,
+    "spec": "lothull-pickup",
+    "d": 147.5,
+    "why": "static"
+   },
+   {
+    "f": 836,
+    "spec": "lothull-pickup",
+    "d": 149.4,
+    "why": "static"
+   }
+  ],
+  "swaps": [
+   {
+    "f": 56,
+    "spec": "crossover",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 112,
+    "spec": "suv",
+    "d": 20,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 128,
+    "spec": "convertible",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 137,
+    "spec": "suv",
+    "d": 55.8,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 140,
+    "spec": "crossover",
+    "d": 19.6,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 149,
+    "spec": "convertible",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 189,
+    "spec": "suv",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 230,
+    "spec": "crewcab",
+    "d": 55.8,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 265,
+    "spec": "suv",
+    "d": 19.7,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 271,
+    "spec": "sports",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 298,
+    "spec": "compact",
+    "d": 55.8,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 306,
+    "spec": "crewcab",
+    "d": 19.6,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 312,
+    "spec": "sports",
+    "d": 55.6,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 325,
+    "spec": "sports",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 339,
+    "spec": "midsize",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 346,
+    "spec": "sports",
+    "d": 20,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 374,
+    "spec": "compact",
+    "d": 19.6,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 388,
+    "spec": "sports",
+    "d": 19.4,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 415,
+    "spec": "sports",
+    "d": 13.1,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 418,
+    "spec": "crewcab",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 423,
+    "spec": "muscle",
+    "d": 55.6,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 429,
+    "spec": "sports",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 436,
+    "spec": "midsize",
+    "d": 9.7,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 438,
+    "spec": "sports",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 503,
+    "spec": "crewcab",
+    "d": 19.9,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 504,
+    "spec": "compact",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 579,
+    "spec": "compact",
+    "d": 20,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 599,
+    "spec": "suv",
+    "d": 55.8,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 613,
+    "spec": "crewcab",
+    "d": 55.6,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 626,
+    "spec": "crossover",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 640,
+    "spec": "muscle",
+    "d": 55.7,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 675,
+    "spec": "suv",
+    "d": 19.6,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 688,
+    "spec": "crewcab",
+    "d": 19.9,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 693,
+    "spec": "convertible",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 702,
+    "spec": "crossover",
+    "d": 19.7,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 704,
+    "spec": "convertible",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 713,
+    "spec": "sports",
+    "d": 55.9,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 737,
+    "spec": "muscle",
+    "d": 9.7,
+    "from": 1,
+    "to": 0
+   },
+   {
+    "f": 737,
+    "spec": "suv",
+    "d": 56,
+    "from": 2,
+    "to": 1
+   },
+   {
+    "f": 778,
+    "spec": "convertible",
+    "d": 19.7,
+    "from": 1,
+    "to": 0
+   }
+  ],
+  "levelFrames": [
+   819,
+   2276,
+   6347
+  ]
+ }
+}

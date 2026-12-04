@@ -16,7 +16,21 @@ export const CLS = { PAINT: 0, LIVERY: 1, TRIM: 2, CHROME: 3, GLASS: 4, RUBBER: 
 // LOD models light their baked lamp quads (class GLOW) with it.
 // uRim (the alloy tint of a wheel look) and uDecal (stripe color and kind
 // of a paint look) are white and none for every material without a look.
-const shared = { uLamp: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) }, uDecal: { value: new THREE.Vector4(0, 0, 0, 0) } };
+const shared = {
+  uLamp: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) }, uDecal: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // Reflection gains (setCarGloss): clear coat, paint base, bright metal.
+  uGloss: { value: new THREE.Vector3(1, 1, 1) },
+};
+// Showroom gloss by quality tier (0 Low, 1 Normal, 2 High; docs/FEEL.md:
+// Normal and High get the realistic cars, Low keeps the simpler paint).
+// The scene's sky reflection is kept low for the streets and the sea
+// (graphics.js environmentIntensity, 0.42 by day), which left clear coat
+// and chrome dull gray; cars take more of it. Numbers only: no new program.
+export const CAR_GLOSS = [[1, 1, 1], [2.3, 1.25, 2.1], [2.6, 1.3, 2.3]];
+export function setCarGloss(tier) {
+  const g = CAR_GLOSS[tier] || CAR_GLOSS[1];
+  shared.uGloss.value.set(g[0], g[1], g[2]);
+}
 export function setLampUniform(v) {
   shared.uLamp.value = v;
 }
@@ -61,6 +75,7 @@ varying vec3 vObjN;
 uniform float uLamp;
 uniform vec3 uRim;
 uniform vec4 uDecal;
+uniform vec3 uGloss;
 #ifdef RW_STREET
 varying vec3 vRwW;
 #endif
@@ -106,7 +121,10 @@ vec3 rwStreet(vec3 r, vec3 w, float night, out float m) {
   m = smoothstep(top + 0.006, top - 0.006, h) * smoothstep(0.0, 0.03, fu) * smoothstep(1.0, 0.94, fu);
   vec3 fac = mix(vec3(0.42, 0.38, 0.33), vec3(0.26, 0.3, 0.35), fract(hs * 7.3));
   float wu = u * 10.0, wh = h * 95.0;
-  float aa = clamp(1.6 - 0.9 * max(fwidth(wu), fwidth(wh)), 0.0, 1.0);
+  float rwFw = max(fwidth(wu), fwidth(wh));
+  // The windows also fade where the pattern is stretched over many pixels
+  // (a flat rear window mirrored a few of them as big dark blocks).
+  float aa = clamp(1.6 - 0.9 * rwFw, 0.0, 1.0) * smoothstep(0.02, 0.12, rwFw);
   float win = mix(0.3, step(0.42, fract(wu)) * step(0.35, fract(wh)), aa);
   vec3 day = mix(fac, vec3(0.18, 0.22, 0.27), win * 0.25);
   float lit = step(0.6, fract(sin(dot(floor(vec2(wu, wh)), vec2(12.9898, 78.233))) * 43758.55));
@@ -222,6 +240,17 @@ material.clearcoatF0 = vec3(0.075);
 // sharp clearcoat reflection and, softer, into the base layer.
 const FRAG_REFL = /* glsl */`
 #include <lights_fragment_maps>
+// Tier gloss: paint and glass take more of the sky in the clear coat and a
+// little more in the base; chrome and wheel rims more of everything.
+if (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5)) {
+  radiance *= uGloss.y;
+  #ifdef USE_CLEARCOAT
+  clearcoatRadiance *= uGloss.x;
+  #endif
+} else if ((rwC > 2.5 && rwC < 3.5) || (rwC > 5.5 && rwC < 6.5)) {
+  radiance *= uGloss.z;
+  iblIrradiance *= uGloss.z;
+}
 #ifdef RW_STREET
 {
   float rwM;
@@ -254,10 +283,24 @@ const FRAG_EMIT = /* glsl */`
 if (rwC > 7.5 && rwC < 8.5) totalEmissiveRadiance += vColor.rgb * (0.15 + 1.6 * uLamp);
 `;
 
+// Dissolve (uFade under 1): a screen-door pattern, so a car level can fade
+// in or out with no blending and no second shader program. Interleaved
+// gradient noise over the pixel grid; 1 draws every pixel.
+const FRAG_FADE = /* glsl */`
+#include <clipping_planes_fragment>
+if (uFade < 0.999) {
+  if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= uFade) discard;
+}
+`;
+const FADE_ONE = { value: 1 };
+
 function patch(mat, damage, street = false) {
   const u = mat.userData.rw;
+  mat.userData.rwPatch = (damage ? 1 : 0) | (street ? 2 : 0);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLamp = shared.uLamp;
+    shader.uniforms.uFade = u.uFade || FADE_ONE;
+    shader.uniforms.uGloss = shared.uGloss;
     shader.uniforms.uRim = u.uRim || shared.uRim;
     shader.uniforms.uDecal = u.uDecal || shared.uDecal;
     if (damage) {
@@ -269,7 +312,8 @@ function patch(mat, damage, street = false) {
     }
     const def = (damage ? '#define RW_DAMAGE\n' : '') + (street ? '#define RW_STREET\n' : '');
     shader.vertexShader = def + VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', VERT_BODY);
-    shader.fragmentShader = def + FRAG_HEAD + shader.fragmentShader
+    shader.fragmentShader = def + 'uniform float uFade;\n' + FRAG_HEAD + shader.fragmentShader
+      .replace('#include <clipping_planes_fragment>', FRAG_FADE)
       .replace('#include <color_fragment>', '')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + FRAG_BODY)
       .replace('#include <normal_fragment_maps>', FRAG_FLAKE)
@@ -279,6 +323,35 @@ function patch(mat, damage, street = false) {
   };
   const key = 'rwveh' + (damage ? 'D' : '') + (street ? 'R' : '') + (mat.isMeshPhysicalMaterial ? 'P' : 'S');
   mat.customProgramCacheKey = () => key;
+}
+
+// The dissolving twin of a car material at `step` of FADE_STEPS (1 to
+// FADE_STEPS - 1): the same program (same patch and cache key), the same
+// damage uniforms, its own uFade. Made on first use and kept on the base
+// material, so a fade allocates nothing once its steps exist.
+export const FADE_STEPS = 8;
+export function fadeMaterial(base, step) {
+  if (step >= FADE_STEPS) return base;
+  const ud = base.userData;
+  const list = ud.rwFades || (ud.rwFades = new Array(FADE_STEPS).fill(null));
+  const k = step < 1 ? 1 : step | 0;
+  let m = list[k];
+  if (!m) {
+    const rw = ud.rw || {};
+    // Material.clone copies userData through JSON: take it off for the copy.
+    base.userData = {};
+    m = base.clone();
+    base.userData = ud;
+    m.userData = { rw: { ...rw, uFade: { value: k / FADE_STEPS } }, envScale: ud.envScale, rwFadeOf: base };
+    patch(m, (ud.rwPatch & 1) !== 0, (ud.rwPatch & 2) !== 0);
+    track(m);
+    list[k] = m;
+  }
+  return m;
+}
+// The material a mesh would have with no fade on it.
+export function fadeBase(mat) {
+  return (mat && mat.userData.rwFadeOf) || mat;
 }
 
 function damageUniforms() {
@@ -386,6 +459,13 @@ export function ownPaintMaterial(hex, box) {
 
 export function releaseMaterial(m) {
   if (m && m.userData.own) {
+    const fades = m.userData.rwFades;
+    if (fades) {
+      for (let i = 0; i < fades.length; i++) {
+        if (fades[i]) { envUsers.delete(fades[i]); fades[i].dispose(); }
+      }
+      m.userData.rwFades = null;
+    }
     envUsers.delete(m);
     m.dispose();
   }
@@ -455,21 +535,53 @@ export function craftMaterial(kind = 'gloss') {
 // faces (class PAINT) only; glass, trim and wheels keep their vertex
 // color and the lamp dots (class GLOW) light up at night with the shared
 // lamp level.
+export const SHELL_FAR_M = 146, SHELL_BAND_M = 26;
+const SHELL_FAR = { value: new THREE.Vector2(SHELL_FAR_M, SHELL_BAND_M) };
+// A flagged shell is gone inside SHELL_NEAR_M and whole SHELL_NEAR_BAND_M
+// further out (the real body is drawn from parked.js LOT_NEAR_M, 24 m, in).
+export const SHELL_NEAR_M = 17, SHELL_NEAR_BAND_M = 6, SHELL_NEAR_FLAG = 2;
+const SHELL_NEAR = { value: new THREE.Vector2(SHELL_NEAR_M, SHELL_NEAR_BAND_M) };
+// Pull the far dissolve edge in (systems/parked.js: a full lot field).
+export function setShellFar(m) {
+  SHELL_FAR.value.x = m;
+  if (shellMat) shellMat.userData.rwFadeFar = m;
+}
 let shellMat = null;
 export function lotShellMaterial() {
   if (shellMat) return shellMat;
   shellMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  shellMat.userData.rwFadeFar = SHELL_FAR_M;
+  shellMat.userData.rwFadeBand = SHELL_BAND_M;
   shellMat.onBeforeCompile = (shader) => {
     shader.uniforms.uLamp = shared.uLamp;
-    shader.vertexShader = 'attribute float aCls;\nvarying float vCls;\n' + shader.vertexShader.replace('#include <color_vertex>', `
+    // An instance whose red is 2 or more (SHELL_NEAR_FLAG added) is a car
+    // that also has its real body drawn (systems/parked.js, inside
+    // LOT_NEAR_M): its shell dissolves as the camera closes in instead of
+    // jumping to the body.
+    shader.vertexShader = 'attribute float aCls;\nvarying float vCls;\nvarying float vRwNear;\n' + shader.vertexShader.replace('#include <color_vertex>', `
       vColor = vec4(1.0);
       vColor.rgb *= color;
       vCls = aCls;
+      vRwNear = 0.0;
       #ifdef USE_INSTANCING_COLOR
-      if (aCls < 0.5) vColor.rgb *= instanceColor.rgb;
+      vec3 rwIc = instanceColor.rgb;
+      vRwNear = step(1.5, rwIc.r);
+      rwIc.r -= 2.0 * vRwNear;
+      if (aCls < 0.5) vColor.rgb *= rwIc;
       #endif`);
-    shader.fragmentShader = 'uniform float uLamp;\nvarying float vCls;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\nif (vCls > 7.5 && vCls < 8.5) totalEmissiveRadiance += vColor.rgb * (0.15 + 1.6 * uLamp);');
+    shader.uniforms.uShellFar = SHELL_FAR;
+    // The far edge of the lot field dissolves in over SHELL_BAND_M (the
+    // field shows cars to its range and no further: they popped up whole).
+    shader.uniforms.uShellNear = SHELL_NEAR;
+    shader.fragmentShader = 'uniform float uLamp;\nuniform vec2 uShellFar;\nuniform vec2 uShellNear;\nvarying float vCls;\nvarying float vRwNear;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nif (vCls > 7.5 && vCls < 8.5) totalEmissiveRadiance += vColor.rgb * (0.15 + 1.6 * uLamp);')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      {
+        float rwD = length(vViewPosition);
+        float rwF = (uShellFar.x - rwD) / uShellFar.y;
+        if (vRwNear > 0.5) rwF = min(rwF, (rwD - uShellNear.x) / uShellNear.y);
+        if (rwF < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= rwF) discard;
+      }`);
   };
   shellMat.customProgramCacheKey = () => 'rwshell';
   return shellMat;

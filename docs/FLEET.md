@@ -149,6 +149,17 @@ Paint is one clearcoated material per color; dark colors read metallic, pale one
 | L1 | 20 to 60 m | about 1,300 | 1 | the mid body with the glass as a dark band, lamp lenses as vertex color bands (lit at night), grille, rear plate, four plain wheels, all one mesh in the paint material |
 | L2 | 60 to 170 m, and the static parked cars in lots | about 290 | 1 (one per model in a lot) | an 8-section lofted shell: hood, cabin with tumblehome, dark glass band and roof rail, trunk deck or bed, wheel arcs, wheels with a hub, lamp dots and grille |
 
+Never a part-drawn car (0.16, owner report "four wheels appear first and then a car
+builds around them"): a level change is a cross-fade of 0.4 s (the level that stays is
+drawn whole, the other dissolves over it in a screen-door pattern of its own material: no
+blending, no extra shader program), a new car fades in over 0.6 s, the L2 shell dissolves
+over the last 24 m before 170 m, the lot shells over the last 26 m before their 146 m
+edge, and a lot car's shell dissolves between 23 and 17 m under its real body.
+By quality tier the full body (L0) is drawn to 20 m for 1 car on Low, to 28 m for 5 cars
+on Normal and to 34 m for 6 cars on High (`FLEET_L0_TIER_M`, `FLEET_L0_TIER_MAX`); Normal
+and High also take more of the sky in the clear coat, the chrome and the wheel rims
+(`CAR_GLOSS`), Low keeps the plain paint. Seen in the game: `npm run seen -- cars`.
+
 Past 170 m a fleet body is not drawn. Lot cars: up to 6 within 24 m are the L1 body
 (one instanced draw per color), the rest the L2 shell, one instanced mesh per model with
 the paint per instance, in a cheap diffuse material (sun and sky, no reflections) whose

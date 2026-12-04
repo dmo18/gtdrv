@@ -13,3 +13,4 @@
 
 # Owner report 2026-12-04: styles must match
 - Building types and visual styles must match each other and match real South Beach: Art Deco hotels with pastel colors on Ocean Drive and Collins, mid-rise condos, low shops on Lincoln Road and Washington, marina and causeway areas. No mixed styles on one block (no tall glass tower beside deco hotel in the wrong place, no wrong materials). One consistent palette, sign style, street furniture and lighting per district. M2 task: a style guide per district (docs/DESIGN_SB.md), then make fronts, props, trees and signs follow it; prove with a picture of each district.
+- First-person view hides the body but not the wheels (src/render/carinterior.js): check and fix

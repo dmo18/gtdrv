@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
-import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, setContactGround, FLEET_L0_M, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX } from './vehiclemesh.js';
+import { setCarGloss } from './vehiclemats.js';
+import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX } from './vehiclemesh.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
@@ -318,11 +319,15 @@ export function createGraphics(game) {
   // FLEET_L0_MAX cars within FLEET_L0_M (the nearest; the player's own car
   // always), L1 to FLEET_L2_M, the L2 shell beyond (fogCull hides them past
   // FLEET_HIDE_M). L0 candidates: index and squared distance, no allocation.
-  const l0Car = new Int32Array(FLEET_L0_MAX), l0D = new Float64Array(FLEET_L0_MAX);
+  const L0_CAP = Math.max(FLEET_L0_MAX, FLEET_L0_TIER_MAX[1], FLEET_L0_TIER_MAX[2]);
+  const l0Car = new Int32Array(L0_CAP), l0D = new Float64Array(L0_CAP);
   // Low (A2): the tier table's count of full-detail cars, and the far shell
   // from the Low car distance on (Normal and High keep the fleet's own).
-  let l0Max = FLEET_L0_MAX, fleetFar = FLEET_L2_M;
-  function updateCarLod() {
+  let l0Max = FLEET_L0_TIER_MAX[1], l0R = FLEET_L0_TIER_M[1], fleetFar = FLEET_L2_M;
+  // The distance fleet cars are hidden at this frame (fogCull: the fog's
+  // limit when that is nearer than FLEET_HIDE_M).
+  let carHideR = FLEET_HIDE_M;
+  function updateCarLod(dt) {
     const vs = game.vehicles, cx = camera.position.x, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
     let nL0 = 0;
@@ -340,7 +345,7 @@ export function createGraphics(game) {
       if (!ud.fleet) continue;
       // L0 candidates: the nearest FLEET_L0_MAX inside the radius (a little
       // hysteresis for a car already at L0); the player's own car first.
-      const r0 = ud.nearLevel === 0 ? FLEET_L0_M + 3 : FLEET_L0_M;
+      const r0 = ud.nearLevel === 0 ? l0R + 3 : l0R;
       const key = v === own ? -1 : d2;
       if (want || key > r0 * r0) continue;
       if (nL0 < l0Max) {
@@ -352,11 +357,16 @@ export function createGraphics(game) {
       }
     }
     for (let i = 0; i < vs.length; i++) {
-      const m = vs[i].mesh;
+      const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
       let lvl = 1;
       for (let k = 0; k < nL0; k++) if (l0Car[k] === i) lvl = 0;
       setVehicleNearLevel(m, lvl);
+      // Cross-fades between the levels, and the dissolve at the hide
+      // distance (vehiclemesh.js: a car is never drawn in part).
+      const dx = v.x - cx, dz = v.z - cz;
+      const e = (carHideR - Math.sqrt(dx * dx + dz * dz)) / EDGE_BAND_M;
+      stepVehicleFade(m, dt, e < 0 ? 0 : e > 1 ? 1 : e, m.visible);
     }
   }
   // Vehicles deep in the fog are not drawn (the fleet keeps boats and
@@ -373,6 +383,7 @@ export function createGraphics(game) {
     if (!vs) return;
     const far = fog && fog.far > 0 ? fog.far + 25 : Infinity;
     const lim = fog && fog.far > 0 ? fog.near + (fog.far - fog.near) * 0.65 : Infinity, lim2 = lim * lim;
+    carHideR = Math.min(lim, FLEET_HIDE_M);
     camera.getWorldDirection(fwd);
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
@@ -693,8 +704,10 @@ export function createGraphics(game) {
     ud.tier = tier; // for tiles a streamed map builds later
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
-    l0Max = tier === 0 ? Math.min(FLEET_L0_MAX, TIERS.Low.carsLod0) : FLEET_L0_MAX;
+    l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];
+    l0R = FLEET_L0_TIER_M[tier];
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
+    setCarGloss(tier);
     for (const m of ud.tiered || []) {
       const c = m.userData.tierCounts;
       if (c) m.geometry.setDrawRange(0, c[tier]);
@@ -1044,7 +1057,7 @@ export function createGraphics(game) {
       }
       if ((frame & 3) === 0) markCasters();
       if ((frame & 3) === 0) updateCasters();
-      updateCarLod();
+      updateCarLod(dt > 0 && dt < 0.1 ? dt : dt > 0 ? 0.1 : 1 / 60);
       fogCull();
       // The street tiles leave the far blocks wholly inside the fog out.
       ud.fogFar = scene.fog && scene.fog.far > 0 ? scene.fog.far : 0;

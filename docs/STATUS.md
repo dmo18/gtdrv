@@ -41,6 +41,34 @@ Numbers (`npm run seen -- beach`, `docs/seen/beach.json`; the same script on the
 `test/sbbeach.test.js` (6 tests): the strip's bands, the census, rows only, towers, soft props with no shape, and 31 straight crossings plus 0.8 mi along the sand with no contact. `test/sbstyle.test.js` (6 tests): every one of the 1,853 building boxes (the count includes the backdrop round the crop) against its district row, one look per footprint, the 60 fronts, the curb trees. `npm run seen -- sbstyle`: one picture per district (`docs/preview/seen-sbstyle-*.png`) and the same check on the running city.
 
 Pictures: `docs/preview/seen-beach-{ocean-7th,lawn-10th,promenade,sand-tower,air}.png` and `seen-beach-before-*.png`.
+## Cars popping in and the car look (2026-12-04; not released)
+
+Measured in the running game by `npm run seen -- cars` (`scripts/seen/cars.mjs`; numbers in `docs/seen/cars.json`, the same script on the 0.16.0 code in `docs/seen/cars-before.json`, event lists in `docs/seen/cars-events-*.json`; pictures `docs/preview/seen-cars-before-*.png` and `seen-cars-after-*.png`: eight car types at close, mid and far range, day and night on Normal, day on Low). The probe hooks every part of every car mesh and records, for each drawn frame of a 0.3 mi drive, what the main camera really drew of each car within 330 yd.
+
+Still wrong (first):
+- "Four wheels first, then a car" as the owner words it was again NOT reproduced: in 1,056 drawn frames a tier (9,400 car sightings) on the 0.16.0 code no car in view was ever drawn with wheels and no body, or a body and no wheels. Mesh creation is one synchronous call, there is no pooling and no async part, and shaders are compiled behind the title. What WAS found and fixed is next to it: cars jumped from the 290 triangle shell on wheel discs to the body at 197 ft and again at 66 ft with no blend (55 hard swaps in the drive), lot cars turned up whole at 480 ft (71), moving cars at 555 ft (10 in a longer drive). If the owner still sees wheels alone on the phone, it is something this headless run does not show (a phone GPU driver, or the first person view, where the body under the camera is hidden and the wheels are not: `render/carinterior.js`, not touched here).
+- The body shapes were NOT remodeled. Hoods, cabins, arches, bumpers and mirrors are the 0.10 lofted bodies. What changed in the look is material and range only (below). The cars are glossier and their wheels read as alloy, but they are not a new fleet, and paint on gray and white cars under the pale noon sky is still close to flat.
+- Low: every car but the player's own is the one-mesh body with dark window bands (as before); close up it is plainly angular. The peak triangle count of this drive on Low is 129,560 against the 120,000 budget (128,220 before this work: the street, not the cars; `seen a2` measures 104,913 at its own spot).
+- The dissolve is a screen-door pattern, not a blend: for 0.4 s a car shows a fine dot pattern, and where two levels overlap a little flicker. Not judged on a phone screen.
+- A pop is counted only when more than a quarter of a car shows at once, and buildings in the way are not tested. Service vehicles (fire engine, ambulance, garbage truck) keep their old two-level switch with no fade. Curb cars under a full cap can still turn up whole when lot cars are also drawn.
+- Frame times are from a software renderer and vary run to run by a third; they show no regression, not a phone's speed. `seen a2 --quick` fails as before on the slow-phone floor only (`slow_floorHeld` 0, the same in the committed result).
+- Not run: `npm test` speed tests, `npm run gate`, rain, a real phone.
+
+| | Low before / after | Normal before / after | High before / after |
+|---|---|---|---|
+| frames with a part-drawn car in view | 0 / 0 | 0 / 0 | 0 / 0 |
+| hard level swaps on screen | 22 / 0 | 55 / 0 | 55 / 0 |
+| lot and curb cars turning up whole inside 220 yd | 60 / 0 | 71 / 0 | 72 / 0 |
+| moving cars turning up whole inside 220 yd | 1 / 0 | 0 (10 at 555 ft in a 0.55 mi drive) / 0 | 0 / 0 |
+| shader programs (budget 48 / 60 / 60) | 46 / 46 | 59 / 59 | 59 / 59 |
+| triangles, peak of the drive | 128,220 / 129,560 | 190,026 / 194,434 | 198,913 / 203,321 |
+| draw calls, peak | 96 / 97 | 117 / 121 | 120 / 124 |
+| draw time, mean ms (software renderer) | 23.3 / 15.9 | 115.5 / 79.1 | 88.4 / 96.5 |
+
+What changed:
+- A level change is a cross-fade of 0.4 s: the level that stays is drawn whole, the other dissolves over it (`render/vehiclemesh.js` `stepVehicleFade`, `render/vehiclemats.js` `fadeMaterial`: the same shader program, no blending). A new car fades in over 0.6 s; the far shell dissolves over the last 79 ft before the 558 ft hide distance; lot shells dissolve over the last 85 ft before their edge (or before the farthest car a full field keeps), and between 75 and 56 ft under the real body.
+- Normal and High draw the full body (see-through glass, lamp lenses, spoked wheels) to 92 ft for 5 cars and 112 ft for 6 (66 ft for 4 before); Low keeps 1 car inside 66 ft. The test that pins the level distances keeps its numbers and a new test pins the tier ranges and the fade contract (`test/carmesh.test.js`).
+- Normal and High: clear coat, chrome and wheel rims take about twice the sky reflection (`CAR_GLOSS`); Low keeps the plain paint. The mirrored skyline's window pattern now fades where it is stretched over a flat pane; the dark bars still seen in the own car's rear window are the seat backs, not checked further.
 
 ## Glitch report on 0.16.0: jumps, partial cars, people, speed, start traffic (2026-12-04; not released)
 
