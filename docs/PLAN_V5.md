@@ -14,7 +14,7 @@ Owner list: docs/OWNER_REQUESTS.md. Scope: South Beach only; other regions hidde
 | 7 | Stores findable: pins, signs, a clear Shop entry; map intuitive | Fable |
 | 8 | Car and graphics quality | Fable |
 
-## M2: South Beach streets, landmarks (Shaare Ezra, Fontainebleau, Eden Rock), parked cars, solid obstacles
+## M2: FIRST the beach and promenade (Ocean Drive and 7th: too many trees, fences and bushes, bushes and fences must not block), then South Beach streets, landmarks (Shaare Ezra, Fontainebleau, Eden Rock), parked cars, solid obstacles
 ## M3: driving feel, police, people, combat
 ## M4: viral features, polish, Play Store readiness
 
