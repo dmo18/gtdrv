@@ -99,3 +99,5 @@ Total so far: about 3.7M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate
 
 2026-12-03 owner direction: "Go, do not stop, and fable only for 18 hours." Until about 2026-12-03 +18 h from this entry every helper is Fable (and review). Max two helpers at a time. Each helper: 400k to 500k token cap, one build pass and one fix pass. Items not met ship listed as still wrong. Used so far about 7.6M of 14M.
 Queue: B3 Ocean Drive fronts (running), D4 phone (running), then B4 light and night, D6 radio, D2 walk-in places, D5 jobs, A2 phone tiers fix, R final review.
+
+2026-12-04 00:43 UTC: the account hit its weekly limit (resets 23:00 UTC). Helper D5 (jobs) stopped mid-work; its commits are on branch worktree-d5 (worktree .claude/worktrees/d5, last 9a91074), not merged. Merged and pushed on the main working branch (not yet released): B3 fronts, B4 night, D4 phone, D6 radio, D2 shops, A2 tiers. Last release live: 0.15.4. Used about 9.4M delegated tokens of the 14M cap. Next after reset: resume D5 (SendMessage a74668a8c3210edd1), merge, then R: one gate, release 0.16.0 (a2 and any failing proof need the owner's OK to be listed open).
