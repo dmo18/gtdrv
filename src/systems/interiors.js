@@ -18,6 +18,9 @@
 //   opts.createMesh(scene, layout, frame, floorY)   render/interiormesh.js
 //   opts.createPanel(uiRoot, handlers)              ui/shop.js
 //   opts.dress(look)                                the player's body
+//   opts.createSigns(scene, places, fronts, titles) render/shopsigns.js
+// Each place has a pin on both maps (the bag icon in the shop's sign color);
+// route(id) sets the map's destination to its door.
 import { createCollisionWorld } from '../world/collision.js';
 import { planPlaces, walkReach } from '../world/sbplaces.js';
 import {
@@ -26,6 +29,7 @@ import {
 import {
   SHOPS, CAR_IDS, CAR_PAINTS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, BUY_OK,
 } from '../core/shopstock.js';
+import { SIGN_COLORS } from '../world/shopsigns.js';
 import { defaultWallet, carKey, outfitKey } from '../core/wallet.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -50,6 +54,20 @@ export function createInteriors(game, uiRoot, opts = {}) {
   };
   const total = () => { const p = game.progress; return p && p.score && p.score.total > 0 ? p.score.total : 0; };
   const wanted = () => (game.police && game.police.stars > 0) || (game.player && game.player.wanted > 0);
+
+  // The street side: a pin on both maps and the sign over each door.
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  const pins = places.map((pl) => ({ x: pl.door.x, z: pl.door.z, type: 'shop', color: hex(SIGN_COLORS[pl.id]), label: SHOPS[pl.id].name, shop: pl.id }));
+  if (game.map && game.map.addMarker) for (const m of pins) game.map.addMarker(m);
+  const titles = {};
+  for (const id in SHOPS) titles[id] = SHOPS[id].title;
+  const signs = opts.createSigns && game.scene && places.length ? opts.createSigns(game.scene, places, game.city.fronts, titles) : null;
+  function route(id) {
+    const pl = places.find((x) => x.id === id);
+    if (!pl || !game.map || !game.map.setWaypoint) return false;
+    game.map.setWaypoint({ x: pl.door.x, z: pl.door.z, label: SHOPS[id].name });
+    return true;
+  }
 
   let inside = null, layout = null, world = null, mesh = null, floorY = 0;
   let prompt = null, doorNear = null, atCounter = false;
@@ -272,6 +290,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
   const sys = {
     name: 'interiors',
     places,
+    pins,
+    signs,
+    route,
     get inside() { return inside ? inside.id : ''; },
     get world() { return world; },
     get prompt() { return prompt; },

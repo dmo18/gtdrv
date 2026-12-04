@@ -45,6 +45,7 @@ import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
+import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel } from './ui/shop.js'; // SB:D2
 import { createStunts } from './systems/stunts.js';
 import { createCombatFx, warmCombatFx } from './render/combatfx.js';
@@ -518,6 +519,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,
     createPanel: createShopPanel,
+    createSigns: createShopSigns,
     dress(look) {
       const P = personMesh.userData.person;
       P.skin.geometry = personGeometry(look, 0);

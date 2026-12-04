@@ -8,6 +8,21 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Shop signs and job figures (2026-12-04; not released)
+
+Still wrong (first):
+- The race rival is a pace car on a fixed line, not a driver: it does not collide, it drives through traffic and through the player, it ignores lights, and it starts 26 ft ahead in the player's own lane. It drives the silver time. It takes the height of the player's car, so on a slope it would float.
+- The taxi fare walks to the car and vanishes at 5.6 ft from its middle; no door opens and nobody is seen sitting in the car. At the drop the fare appears beside the car and stands for 10 s. The fare is not in the collision world and peds do not react to it. The valet guest still does not exist.
+- The package in a car sits at back seat height and is hidden by the body of most cars; it is plain on foot (under the right arm, not held by the hand). Set down, it lies where the player stood, which can be the roadway.
+- The delivery "walker got stuck" note: the cause was the seen script's own walker pressing straight into the parked cars at the curb after the job had already paid inside its 23 ft ring. The script's walker now steps sideways when blocked and stops when the job ends. Nothing in the game's walking changed; a player still has to walk round parked cars.
+- Shop signs: on a front with awnings or a porch the lit door frame and the mat are hidden from the street by the awning or the porch roof; only the name board and the beacon square above it are seen from the road. The fronts keep their own B3 name in neon higher up, so a shop shows two names. The board is drawn in the see-through pass without depth writing; it was not checked against every glass or tree overlap.
+- Map pins: the three doors are next to each other, so on the big map at the opening zoom the three bag icons overlap and the names show only when zoomed in. `route(id)` (a destination to a door) exists but no button calls it yet.
+- Not looked at on a phone, on the Low tier, or at night. The full d5 (taxi and race played to the end with the fare and the rival) was not run; only `--quick`, which plays the valet and the delivery and looks at the fare and the rival.
+
+What changed: `src/world/shopsigns.js` and `src/render/shopsigns.js` (one mesh, 390 triangles, one draw, for the three name boards, door frames, mats and beacons, letters from the fronts' stroke glyphs); `src/systems/interiors.js` adds a `shop` pin per door to both maps (`src/ui/minimap.js` knows the type and lists "Shop" in the legend) and `route(id)`. `src/render/jobprops.js` and `src/systems/jobs.js`: the delivery's package (carried, then set down for 10 s), the taxi fare (waits 12 ft right of the pickup lane point, walks to the stopped car, gets out at the drop) and the race rival (`rivalLine`, `rivalDist`, `rivalAt` in `src/core/jobs.js`; its line and the fare's spot come from `src/world/sbjobs.js`). The result card says who was first. Three.js keys a shader program on whether a geometry has normals, so the sign mesh carries them to share the markers' program.
+
+Proof: `npm run build`, `npm run lint` clean, `npm run test:ci` 1,601 tests, 0 failed (9 new in `test/jobprops.test.js` and `test/shopsigns.test.js`). `node scripts/seen.mjs d2 --quick` PASS: 3 pins on the map, programs 60 before and after. `node scripts/seen.mjs d5 --quick` PASS in 448 s: programs 60 idle, 60 with the package, the fare or the rival on screen, 60 with a job; fare waiting 1, aboard 1; rival on the grid 26 ft ahead and under way after the countdown; package carried 1, set down 1; walker stuck 0. Pictures: `docs/preview/seen-d2-front-*.png`, `seen-d2-map-pins.png`, `seen-d2-minimap-pins.png`, `seen-d5-taxi-fare-waiting.png`, `seen-d5-taxi-fare-walks.png`, `seen-d5-race-rival-grid.png`, `seen-d5-race-rival-away.png`, `seen-d5-delivery-parcel-dropped.png`.
+
 ## Review fixes for the 0.16.0 candidate (2026-12-04; not released)
 
 Still wrong (first):

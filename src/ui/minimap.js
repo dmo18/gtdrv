@@ -49,6 +49,7 @@ const ACT_STYLE = {
   sky: { color: '#ffcf5a', name: 'Sky course' },
   delivery: { color: '#8bd66f', name: 'Delivery' },
   stunt: { color: '#b48cff', name: 'Stunt jump' },
+  shop: { color: '#ff6a4a', name: 'Shop' }, // the walk-in places (systems/interiors.js)
 };
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
 // GPS route line (src/core/route.js): a bright blue line with a dark edge, white chevrons on the full map.

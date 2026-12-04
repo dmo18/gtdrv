@@ -64,8 +64,34 @@ export async function run(h) {
   need(places.length === 3, 'three places');
   need(first.mode === 'foot', 'on foot');
 
+  // The street side: a pin for each shop on both maps, one sign mesh, and the big map with the pins.
+  const street = await page.evaluate(() => {
+    const g = window.__rw, it = g.interiors;
+    const pins = g.map.markers;
+    return {
+      pins: it.pins.length, onMap: it.pins.filter((p) => pins.includes(p)).length, labels: it.pins.map((p) => p.label).join(', '),
+      signTriangles: it.signs ? it.signs.triangles : 0, signShown: !!(it.signs && it.signs.mesh.visible && it.signs.mesh.parent),
+    };
+  });
+  numbers.pins = street.pins; numbers.pinsOnMap = street.onMap; numbers.signTriangles = street.signTriangles;
+  console.log('d2 pins:', street.labels);
+  need(street.pins === 3 && street.onMap === 3, 'three shop pins on the map (' + street.onMap + ')');
+  need(street.signShown && street.signTriangles > 100 && street.signTriangles < 3000, 'the sign mesh is in the scene (' + street.signTriangles + ' triangles)');
+  await h.at(places[0].door.x + places[0].frame.nx * 5, places[0].door.z + places[0].frame.nz * 5, 0);
+  await h.steps(20, 4);
+  await h.shot('minimap-pins');
+  await page.evaluate(() => { const g = window.__rw; g.input.press('map'); g.__tick(3, 1); g.input.release('map'); g.__tick(6, 1); });
+  numbers.mapOpened = await page.evaluate(() => (window.__rw.map.fullMap.isOpen() ? 1 : 0));
+  await h.shot('map-pins');
+  await page.evaluate(() => { const g = window.__rw; if (g.map.fullMap.isOpen()) g.map.fullMap.close(); g.__tick(6, 1); });
+  need((await state(page)).paused === false, 'the map closed and the game runs');
+
   for (const pl of places) {
     const n = (numbers.shops[pl.id] = { front: pl.name });
+    // The front with its sign, from across the sidewalk.
+    await h.at(pl.door.x + pl.frame.nx * 11, pl.door.z + pl.frame.nz * 11, Math.atan2(-pl.frame.nz, -pl.frame.nx));
+    await h.steps(40, 4);
+    await h.shot('front-' + pl.id);
     // From the sidewalk, 5 m out from the door, on foot to the door.
     await h.at(pl.door.x + pl.frame.nx * 5, pl.door.z + pl.frame.nz * 5, Math.atan2(-pl.frame.nz, -pl.frame.nx));
     await h.steps(40, 4);

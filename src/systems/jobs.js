@@ -3,19 +3,28 @@
 // places in src/world/sbjobs.js. Markers are the activity markers
 // (src/render/markers.js: no new material kinds). The panel is DOM and only
 // built when a document exists; markers only when game.scene exists, so
-// the logic runs in node tests.
+// the logic runs in node tests. What a job shows besides its rings (the
+// delivery's package, the taxi fare, the race rival's car) is state here
+// and three meshes in src/render/jobprops.js, also only with a scene.
 import { buildJobs } from '../world/sbjobs.js';
 import { createMarkers } from '../render/markers.js';
+import { createJobProps } from '../render/jobprops.js';
 import { createVehicle } from '../entities/vehicle.js';
+import { createWalker } from '../entities/onfoot.js';
 import { resetHeat } from './police.js';
 import {
   JOB_WORDS, START_RADIUS, HIT_SPEED, bestKey, startBlock, createJobRun, stepJobRun, addShot, objectiveText,
-  recordJob, landmarkInView, photoMiss,
+  recordJob, landmarkInView, photoMiss, rivalLine, rivalDist, rivalAt, RIVAL_SPEC,
 } from '../core/jobs.js';
 
 export const OFFER_SPEED = 2; // m/s: slower than this in a start zone shows the START card
 export const RESULT_TIME = 10; // seconds a result card stays up
 export const HIT_GAP = 1; // seconds between two counted hits
+export const FARE_WALK = 2.6; // m/s the fare walks to the car
+export const FARE_REACH = 1.7; // m from the car's middle where the fare is in
+export const FARE_WAIT = 4; // seconds at most on the way to the car
+export const PROPS_TIME = 10; // seconds the dropped package, the fare and the rival stay after a job
+const CARRY = { fwd: 0.12, side: 0.36, y: 0.92 }, SEAT = { back: 0.75, side: 0.36, y: 0.72 }; // the package: under the right arm (seen from behind), on the back seat
 const MAP_TYPE = { race: 'street' }; // the map and marker icon: the flag for the race, the parcel for the rest
 const MAP_COLOR = { street: '#e2733a', delivery: '#8bd66f' };
 
@@ -34,6 +43,7 @@ export function createJobs(game, uiRoot = null) {
   const iconOf = (d) => MAP_TYPE[d.type] || 'delivery';
   const colorSafe = () => !!(game.progress && game.progress.settings && game.progress.settings.colorSafe === true);
   const markers = game.scene && defs.length ? createMarkers(game.scene, { seaY: game.seaY ?? 0, maxStarts: defs.length, slots: 3, colorSafe }) : null;
+  const props = game.scene && defs.length ? createJobProps(game.scene) : null;
   const ui = typeof document !== 'undefined' && defs.length
     ? createPanel(uiRoot, { onStart: () => acceptOffer(), onQuit: () => abort(), onRetry: () => retry(), onClose: () => dismissResult() })
     : null;
@@ -62,6 +72,125 @@ export function createJobs(game, uiRoot = null) {
   let hitGap = 0, busted = false, down = false;
   let heatBefore = -1; // the wanted level a heat job found when it forced its own (-1: none forced)
   let markersDirty = false, shownKey = 0;
+  // ---- what the job shows: the package, the fare, the rival ----
+  const parcel = { state: '', x: 0, z: 0, y: 0, heading: 0 }; // '', 'carried', 'dropped'
+  const fare = { state: '', t: 0, walker: null }; // '', 'wait', 'walk', 'in', 'out'
+  const rival = { state: '', t: 0, d: 0, line: null, time: 0, car: null, def: null, finished: false }; // '', 'grid', 'run', 'done'
+  const RP = { x: 0, z: 0, heading: 0 };
+  let propsTimer = 0;
+  function clearProps() {
+    parcel.state = fare.state = rival.state = '';
+    propsTimer = 0;
+  }
+  function placeFare(x, z, heading) {
+    const w = fare.walker || (fare.walker = createWalker(x, z, heading));
+    w.x = w.px = x; w.z = w.pz = z; w.heading = w.pheading = heading;
+    w.vx = w.vz = w.speed = 0; w.moving = false;
+    w.y = game.player && game.player.vehicle ? game.player.vehicle.y || 0 : 0;
+  }
+  function placeRival(d) {
+    const v = rival.car;
+    rivalAt(rival.line, d, RP);
+    v.px = v.x; v.pz = v.z; v.pheading = v.heading;
+    v.x = RP.x; v.z = RP.z; v.heading = RP.heading;
+    rival.d = d;
+  }
+  function beginProps() {
+    clearProps();
+    if (def.type === 'delivery') parcel.state = 'carried';
+    if (def.fare) {
+      let x = def.fare.x, z = def.fare.z;
+      // Out of a parked car or a lamp post that stands on the spot.
+      const hit = game.collision && game.collision.resolveCircle ? game.collision.resolveCircle(x, z, 0.5) : null;
+      if (hit && hit.hit) { x = hit.x; z = hit.z; }
+      placeFare(x, z, def.fare.heading);
+      fare.state = 'wait';
+    }
+    if (def.rival && def.rival.length > 1) {
+      if (rival.def !== def) { rival.line = rivalLine(def.rival); rival.def = def; }
+      if (!rival.car) rival.car = createVehicle(RIVAL_SPEC, def.rival[0].x, def.rival[0].z, 0, null);
+      rival.time = def.rivalTime;
+      rival.t = 0;
+      rival.finished = false;
+      placeRival(0);
+      placeRival(0); // twice: no slide from where it stood last
+      rival.car.speed = 0;
+      rival.state = 'grid';
+    }
+  }
+  function stepProps(dt) {
+    if (propsTimer > 0 && !run) {
+      propsTimer -= dt;
+      if (propsTimer <= 0) clearProps();
+    }
+    if (fare.state === 'walk') {
+      const w = fare.walker, v = game.player.vehicle;
+      fare.t += dt;
+      const dx = v ? v.x - w.x : 0, dz = v ? v.z - w.z : 0, d = Math.hypot(dx, dz);
+      if (!v || d < FARE_REACH || fare.t > FARE_WAIT) fare.state = 'in';
+      else {
+        w.px = w.x; w.pz = w.z; w.pheading = w.heading;
+        w.x += (dx / d) * FARE_WALK * dt; w.z += (dz / d) * FARE_WALK * dt;
+        w.heading = Math.atan2(dz, dx);
+        w.speed = FARE_WALK; w.moving = true;
+        w.stride += FARE_WALK * dt * (Math.PI * 2 / 1.5);
+      }
+    }
+    if (rival.state === 'run' || rival.state === 'grid') {
+      const v = rival.car;
+      if (rival.state === 'run') rival.t += dt;
+      const d = rivalDist(rival.line, rival.t, rival.time);
+      v.speed = (d - rival.d) / dt;
+      v.wheelSpin = (v.wheelSpin + v.speed * dt / (v.spec.wheelRadius || 0.33)) % (Math.PI * 2);
+      placeRival(d);
+      const mine = game.player.vehicle;
+      v.py = v.y = mine ? mine.y || 0 : v.y || 0;
+      if (rival.state === 'run' && d >= rival.line.total) {
+        rival.state = 'done';
+        v.speed = 0;
+        if (run) {
+          rival.finished = true;
+          toast('The rival finished first', 2.5);
+        }
+      }
+    }
+  }
+  // After a job that went well: the package on the ground, the fare beside the car.
+  function endProps(ok) {
+    if (!ok) { clearProps(); return; }
+    const p = game.player, v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
+    const h = v ? v.heading : p.walker ? p.walker.heading : p.heading || 0;
+    if (parcel.state === 'carried') {
+      // Set down beside the car's right door, or a step in front of the walker.
+      parcel.state = 'dropped';
+      parcel.x = v ? v.x - Math.sin(h) * 1.6 : p.x + Math.cos(h) * 0.8;
+      parcel.z = v ? v.z + Math.cos(h) * 1.6 : p.z + Math.sin(h) * 0.8;
+      parcel.y = v ? v.y || 0 : (p.walker && p.walker.y) || 0;
+      parcel.heading = h;
+    }
+    if (fare.state === 'in' || fare.state === 'walk') {
+      placeFare(p.x - Math.sin(h) * 1.9, p.z + Math.cos(h) * 1.9, h + Math.PI / 2);
+      fare.state = 'out';
+    } else fare.state = '';
+    propsTimer = PROPS_TIME;
+  }
+  function renderProps(alpha) {
+    const p = game.player;
+    if (parcel.state === 'carried') {
+      const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null, w = v || p.walker;
+      if (w) {
+        const x = w.px + (w.x - w.px) * alpha, z = w.pz + (w.z - w.pz) * alpha, h = w.heading, c = Math.cos(h), s = Math.sin(h);
+        if (v) props.showParcel(x - c * SEAT.back - s * SEAT.side, (v.y || 0) + SEAT.y, z - s * SEAT.back + c * SEAT.side, h);
+        else props.showParcel(x + c * CARRY.fwd - s * CARRY.side, (w.y || 0) + CARRY.y, z + s * CARRY.fwd + c * CARRY.side, h);
+      }
+    } else if (parcel.state === 'dropped') props.showParcel(parcel.x, parcel.y, parcel.z, parcel.heading);
+    else props.hideParcel();
+    if (fare.state === 'wait' || fare.state === 'walk' || fare.state === 'out') props.showFare(fare.walker, alpha);
+    else props.hideFare();
+    if (rival.state) props.showRival(rival.car, alpha, game.time || 0);
+    else props.hideRival();
+  }
+
   const facts = { x: 0, z: 0, speed: 0, heading: 0, mode: 'foot', inJobCar: false, carGone: false, heat: 0, busted: false, down: false };
   const cam = { x: 0, z: 0, fx: 1, fz: 0, half: 0.6 };
   const cp = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' }, cp2 = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' }, cp3 = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' };
@@ -173,6 +302,7 @@ export function createJobs(game, uiRoot = null) {
         h.level = def.heat;
       }
     }
+    beginProps();
     toast(def.name + ': ' + objectiveText(def, run, facts), 3);
     return true;
   }
@@ -193,6 +323,7 @@ export function createJobs(game, uiRoot = null) {
     busted = down = false;
     heatBefore = -1;
     jobCar = null;
+    clearProps();
     if (away) toast(d.name + ': go to the start', 3);
     else if (!begin()) return { ok: false, msg: result ? result.msg : '' };
     setWaypoint();
@@ -220,6 +351,7 @@ export function createJobs(game, uiRoot = null) {
       else jobCar.home = null;
     }
     jobCar = null;
+    endProps(ok);
     blocked = defs.indexOf(def);
     clearWaypoint();
     resultTimer = RESULT_TIME;
@@ -243,6 +375,7 @@ export function createJobs(game, uiRoot = null) {
     result = {
       id: def.id, name: def.name, ok: true, time: run.time, pay: run.pay, paid, hits: run.hits, medal: run.medal,
       best: rec.best, newBest: rec.newBest, balance: game.wallet ? game.wallet.balance : before + paid, msg: '',
+      rival: def.rival ? (rival.finished ? 'lost' : 'won') : '',
     };
     events.emit('progress');
     end(true);
@@ -360,6 +493,7 @@ export function createJobs(game, uiRoot = null) {
 
   function fixedUpdate(dt) {
     if (!defs.length) return;
+    stepProps(dt);
     if (resultTimer > 0) {
       resultTimer -= dt;
       if (resultTimer <= 0 && ui) ui.hideResult();
@@ -372,11 +506,13 @@ export function createJobs(game, uiRoot = null) {
     const what = stepJobRun(run, def, dt, f);
     if (!what) return;
     if (what === 'arrived' && !begin()) return;
+    if (what === 'go' && rival.state === 'grid') rival.state = 'run';
     if (what === 'done') { finish(); return; }
     if (what === 'fail') { failed(); return; }
     if (what === 'stage' && run.stage !== was) {
       const prev = def.stages[was];
       if (prev.kind === 'board') boarded = true;
+      if (fare.state === 'wait') { fare.state = 'walk'; fare.t = 0; }
       if (prev.stop) toast(was === 0 && def.id === 'taxi' ? 'Fare aboard' : 'Stop made', 2);
       events.emit('checkpoint', 'job-' + def.id, run.stage, def.stages.length);
     }
@@ -420,8 +556,9 @@ export function createJobs(game, uiRoot = null) {
 
   const PHASE_KEY = { travel: 100, countdown: 200, run: 300 };
   let goal = '', goalAge = 0;
-  function render() {
+  function render(alpha = 1) {
     if (!defs.length) return;
+    if (props) renderProps(alpha);
     if (markers) {
       const key = run ? PHASE_KEY[run.phase] + run.stage : 0;
       if (key !== shownKey) { shownKey = key; markersDirty = true; goalAge = 0; }
@@ -454,6 +591,11 @@ export function createJobs(game, uiRoot = null) {
     get heatCeiling() { return run && run.phase === 'run' && def.heat ? def.heat : 0; },
     get offer() { return offered >= 0 && !run ? defs[offered].id : null; },
     get car() { return jobCar; },
+    /** What the job shows now (shared objects: read, do not keep): the package, the fare, the rival. */
+    get parcel() { return parcel; },
+    get fare() { return fare; },
+    get rival() { return rival; },
+    props,
     get active() {
       if (!run) return null;
       const t = targetOf();
@@ -605,6 +747,7 @@ function createPanel(uiRoot, handlers) {
       el('div', 'rw-job-big', card, '+' + r.pay.toLocaleString('en-US'));
       el('div', 'rw-job-line', card, 'Time ' + clock(r.time) + (r.medal ? ', ' + r.medal + ' medal' : '') + (r.hits ? ', hits ' + r.hits : ''));
       el('div', 'rw-job-line', card, r.newBest ? 'New best time!' : 'Best ' + clock(r.best));
+      if (r.rival) el('div', 'rw-job-line', card, r.rival === 'won' ? 'You beat the rival' : 'The rival was first');
     } else {
       el('div', 'rw-job-big', card, 'Failed');
       el('div', 'rw-job-line', card, r.msg);

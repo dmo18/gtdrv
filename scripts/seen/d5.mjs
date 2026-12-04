@@ -1,5 +1,5 @@
 // D5 South Beach jobs (docs/DESIGN_SB.md "D5"): the proof in the running game.
-// Run: npm run seen -- d5        (--quick plays the valet and the delivery only)
+// Run: npm run seen -- d5        (--quick plays the valet and the delivery, and only looks at the taxi fare and the race rival)
 //   - the phone's Jobs list holds the activities and the six jobs; START on
 //     foot on a car job says why; every job is started from that list;
 //   - a scripted player plays each job from start to pay: the car follows
@@ -88,17 +88,21 @@ export async function run(h) {
     src.brake = 0;
     return { d: +Math.hypot(x - v.x, z - v.z).toFixed(2), steps };
   }, [x, z, mph, tol]);
-  // Walk (sprint) to a point; then face `face` if given.
-  const walkTo = (x, z, face = null) => g(([x, z, face]) => {
+  // Walk (sprint) to a point; then face `face` if given. Blocked for a second (a parked car, a
+  // table), it steps sideways for a moment as a player would, the other way each time.
+  // inJob: the walk is over when the job is (the ring was reached). Returns the steps, or -1.
+  const walkTo = (x, z, face = null, inJob = false) => g(([x, z, face, inJob]) => {
     const w = window.__rw;
     if (w.player.mode !== 'foot') { w.input.press('enter'); w.__tick(60, 8); w.input.release('enter'); w.__tick(10, 8); }
     const k = w.player.walker;
     if (!k) return -1;
     const src = w.input.addSource({ steer: 0, throttle: 0, moveX: 0, moveY: 0, sprint: false });
-    let n = 0, mark = Math.hypot(x - k.x, z - k.z), since = 0;
+    let n = 0, mark = Math.hypot(x - k.x, z - k.z), since = 0, side = 0, turn = 1, done = false;
     while (Math.hypot(x - k.x, z - k.z) > 1.2 && n < 60 * 90 && since < 300) {
+      if (inJob && !w.jobs.active) { done = true; break; }
+      if (since > 0 && since % 60 === 0 && side <= 0) { side = 70; turn = -turn; }
       // The stick is relative to the camera (entities/onfoot.js): aim it at the target.
-      const dir = Math.atan2(z - k.z, x - k.x) - w.camHeading;
+      const dir = Math.atan2(z - k.z, x - k.x) - w.camHeading + (side-- > 0 ? turn * 1.35 : 0);
       src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = true;
       w.__tick(1, n % 4 === 0 ? 1 : 0, true);
       n++;
@@ -109,8 +113,8 @@ export async function run(h) {
     src.moveY = src.moveX = 0; src.sprint = false;
     if (face) { k.heading = k.pheading = Math.atan2(face.z - k.z, face.x - k.x); w.snapCam(); }
     w.__tick(20, 4);
-    return Math.hypot(x - k.x, z - k.z) > 1.2 ? -1 : n;
-  }, [x, z, face]);
+    return !done && Math.hypot(x - k.x, z - k.z) > 1.2 ? -1 : n;
+  }, [x, z, face, inJob]);
   // A fresh sedan under the player at a point (between jobs only).
   const carAt = async (x, z, heading) => {
     await g(([x, z, hd]) => {
@@ -172,6 +176,25 @@ export async function run(h) {
     played.push({ id, ok, hudOk: st.hud.length > 5 && st.clock.length > 0, paid: end.balance - before.balance, r });
   };
 
+  // The most shader programs seen with a job's own things on screen (the package, the fare, the rival).
+  const propBudget = async () => { numbers.programsProps = Math.max(numbers.programsProps || 0, (await h.budget()).programs); };
+  // The fare at the curb as the taxi comes up to the pickup: shown, off the roadway, a picture.
+  const fareLook = async (taxi) => {
+    const f = await g(() => { const j = window.__rw.jobs, w = j.fare.walker; return { state: j.fare.state, shown: !!(j.props && j.props.fare && j.props.fare.visible), x: w ? w.x : 0, z: w ? w.z : 0 }; });
+    numbers.fareWaiting = f.state === 'wait' && f.shown ? 1 : 0;
+    numbers.fareMetersFromLane = +Math.hypot(f.x - taxi.stages[0].x, f.z - taxi.stages[0].z).toFixed(1);
+    await h.shot('taxi-fare-waiting');
+    await propBudget();
+  };
+  // The rival on the grid during the countdown.
+  const rivalLook = async () => {
+    const r = await g(() => { const j = window.__rw.jobs, v = j.rival.car, p = window.__rw.player; return { state: j.rival.state, shown: !!(j.props && j.props.rival && j.props.rival.visible), d: v ? Math.hypot(v.x - p.x, v.z - p.z) : 0 }; });
+    numbers.rivalOnGrid = (r.state === 'grid' || r.state === 'run') && r.shown ? 1 : 0;
+    numbers.rivalMetersAhead = +r.d.toFixed(1);
+    await h.shot('race-rival-grid');
+    await propBudget();
+  };
+
   await h.steps(60, 10);
 
   // 0. The phone list, and a car job asked for on foot.
@@ -214,19 +237,47 @@ export async function run(h) {
       const r1 = laneRoute(drivePath(city, J('Collins Avenue', '10th Street'), J('Collins Avenue', '12th Street')));
       const [pick, drop] = taxi.stages;
       await h.drive(until(ahead(r1, taxi.start.x, taxi.start.z), pick.x, pick.z), 28);
+      await fareLook(taxi);
       const s1 = await stopAt(pick.x, pick.z, 18, 4);
       await tick(30);
       await h.shot('taxi-fare-hud');
+      await tick(60);
+      const rode = await g(() => window.__rw.jobs.fare.state);
+      numbers.fareAboard = rode === 'in' ? 1 : 0;
       const r2 = laneRoute(drivePath(city, J('Collins Avenue', '12th Street'), J('Collins Avenue', '16th Street')));
       await h.drive(until(ahead(r2, pick.x, pick.z), drop.x, drop.z), 30);
       const s2 = await stopAt(drop.x, drop.z, 18, 4);
       numbers.taxiStopMiss = Math.max(s1.d, s2.d);
+      await tick(10);
+      numbers.fareOut = await g(() => { const j = window.__rw.jobs; return j.fare.state === 'out' && j.props.fare.visible ? 1 : 0; });
     });
+    if (wants('taxi')) {
+      await g(() => window.__rw.jobs.dismissResult());
+      await tick(6);
+      await h.shot('taxi-fare-out');
+    } else {
+      // Quick run: the fare is looked at only (start, drive to the pickup, see it get in, quit).
+      await carAt(taxi.start.x, taxi.start.z, taxi.start.heading);
+      await g(() => window.__rw.jobs.dismissResult());
+      await phoneStart('taxi');
+      await closePhone();
+      const r1 = laneRoute(drivePath(city, J('Collins Avenue', '10th Street'), J('Collins Avenue', '12th Street')));
+      const pick = taxi.stages[0];
+      await h.drive(until(ahead(r1, taxi.start.x, taxi.start.z), pick.x, pick.z), 28);
+      await fareLook(taxi);
+      await stopAt(pick.x, pick.z, 18, 4);
+      await tick(4);
+      await h.shot('taxi-fare-walks');
+      await tick(150);
+      numbers.fareAboard = (await g(() => window.__rw.jobs.fare.state)) === 'in' ? 1 : 0;
+      await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
+    }
 
     // 3. Race.
     const race = def('race');
     if (wants('race')) await carAt(race.start.x, race.start.z, race.start.heading);
     await playJob('race', async () => {
+      await rivalLook();
       await h.steps(150, 6);
       const o14 = J('Ocean Drive', '14th Street'), o10 = J('Ocean Drive', '10th Street'), c10 = J('Collins Avenue', '10th Street'), c14 = J('Collins Avenue', '14th Street'), c15 = J('Collins Avenue', '15th Street');
       const path = drivePath(city, o14, o10).concat(drivePath(city, o10, c10).slice(1), drivePath(city, c10, c14).slice(1), drivePath(city, c14, c15).slice(1));
@@ -243,6 +294,20 @@ export async function run(h) {
         await h.drive(part, 32);
       }
     });
+
+    if (!wants('race')) {
+      // Quick run: the rival is looked at only (on the grid, then away after the countdown), then quit.
+      await carAt(race.start.x, race.start.z, race.start.heading);
+      await g(() => window.__rw.jobs.dismissResult());
+      await phoneStart('race');
+      await closePhone();
+      await h.steps(30, 6);
+      await rivalLook();
+      await h.steps(330, 10);
+      await h.shot('race-rival-away');
+      numbers.rivalAwayMeters = await g(() => Math.round(window.__rw.jobs.rival.d));
+      await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
+    } else numbers.rivalAwayMeters = 1;
 
     // 4. Getaway.
     const get = def('getaway');
@@ -294,10 +359,27 @@ export async function run(h) {
     // Across the lane to the park side, north along it, and back across at the hotel.
     const w1 = await walkTo(del.start.x + EAST.x * 11, del.start.z + EAST.z * 11);
     await h.shot('delivery-walk-hud');
+    const pk = await g(() => { const j = window.__rw.jobs; return { state: j.parcel.state, shown: !!(j.props && j.props.parcel.visible), y: j.props ? j.props.parcel.position.y : 0 }; });
+    numbers.parcelCarried = pk.state === 'carried' && pk.shown && pk.y > 0.5 ? 1 : 0;
+    await propBudget();
     const w2 = await walkTo(d.x + EAST.x * 11, d.z + EAST.z * 11);
-    const w3 = await walkTo(d.x, d.z);
-    if (w1 < 0 || w2 < 0 || w3 < 0) notes.push('delivery: the walker got stuck: ' + [w1, w2, w3].join(' '));
+    // The last leg ends when the job does: the ring (7 m) is the goal, not its middle.
+    const w3 = await walkTo(d.x, d.z, null, true);
+    numbers.deliveryWalkStuck = [w1, w2, w3].filter((v) => v < 0).length;
+    if (numbers.deliveryWalkStuck) {
+      const where = await g(() => { const w = window.__rw, k = w.player.walker; let bd = 99; for (const v of w.vehicles) bd = Math.min(bd, Math.hypot(v.x - k.x, v.z - k.z)); return Math.round(k.x) + ',' + Math.round(k.z) + ', nearest car ' + bd.toFixed(1) + ' m'; });
+      notes.push('delivery: the walker got stuck: ' + [w1, w2, w3].join(' ') + ' at ' + where);
+    }
+    await tick(10);
+    const dropped = await g(() => { const j = window.__rw.jobs; return j.parcel.state === 'dropped' && !!(j.props && j.props.parcel.visible); });
+    numbers.parcelDropped = dropped ? 1 : 0;
   });
+  if (wants('delivery')) {
+    // The package set down at the door, with the result card closed.
+    await g(() => window.__rw.jobs.dismissResult());
+    await tick(6);
+    await h.shot('delivery-parcel-dropped');
+  }
 
   // 6. Fail and retry: the delivery again, quit with the QUIT button, RETRY on the card.
   await footAt(del.start.x, del.start.z);
@@ -371,6 +453,9 @@ export async function run(h) {
     return p && p.ok && p.hudOk && p.paid >= p.r.pay && p.r.pay >= JOB_PAY.min && p.r.pay <= JOB_PAY.max && p.r.time < MAX_TIME && numbers[id + 'BestSaved'] > 0;
   });
   const pass = allOk && listed.jobs === 6 && listed.rows === listed.courses + 6 && numbers.failShown === 1 && numbers.failPaid === 0 && numbers.retryStarted === 1 && numbers.needsCarMessage === 1
-    && b.programs <= Math.max(MAX_PROGRAMS, base.programs);
+    && (!wants('delivery') || (numbers.parcelCarried === 1 && numbers.parcelDropped === 1 && numbers.deliveryWalkStuck === 0))
+    && numbers.fareWaiting === 1 && numbers.fareAboard === 1 && (!wants('taxi') || numbers.fareOut === 1)
+    && numbers.rivalOnGrid === 1 && numbers.rivalAwayMeters > 0
+    && b.programs <= Math.max(MAX_PROGRAMS, base.programs) && numbers.programsProps <= Math.max(MAX_PROGRAMS, base.programs);
   return { numbers, pass };
 }

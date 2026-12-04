@@ -224,3 +224,48 @@ export function landmarkInView(cam, marks, blocked = null, maxDist = PHOTO_DIST)
   }
   return best;
 }
+
+// ---- The race rival: a pace car on a fixed line (drawn by src/systems/jobs.js) ----
+export const RIVAL_SPEC = 'muscle';
+export const RIVAL_LAUNCH = 4; // seconds from standing to its pace
+export const RIVAL_LOOK = 6; // meters ahead its nose points at (rounds the corners)
+
+/** A line through `points` ({ x, z }) with its running length: { x, z, s, total, n }. */
+export function rivalLine(points) {
+  const n = points.length;
+  const x = new Float64Array(n), z = new Float64Array(n), s = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    x[i] = points[i].x; z[i] = points[i].z;
+    s[i] = i ? s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]) : 0;
+  }
+  return { x, z, s, n, total: n ? s[n - 1] : 0 };
+}
+
+/** Meters the rival has gone `t` seconds into a run it finishes in `time` seconds. */
+export function rivalDist(line, t, time) {
+  if (!(t > 0) || !(time > RIVAL_LAUNCH)) return 0;
+  const v = line.total / (time - RIVAL_LAUNCH / 2);
+  const d = t < RIVAL_LAUNCH ? (v * t * t) / (2 * RIVAL_LAUNCH) : v * (t - RIVAL_LAUNCH / 2);
+  return d < line.total ? d : line.total;
+}
+
+function linePoint(line, d, out) {
+  const n = line.n;
+  if (n < 2) { out.x = n ? line.x[0] : 0; out.z = n ? line.z[0] : 0; return out; }
+  let i = 1;
+  while (i < n - 1 && line.s[i] < d) i++;
+  const span = line.s[i] - line.s[i - 1] || 1;
+  const k = (d - line.s[i - 1]) / span; // past the ends: along the first or last leg
+  out.x = line.x[i - 1] + (line.x[i] - line.x[i - 1]) * k;
+  out.z = line.z[i - 1] + (line.z[i] - line.z[i - 1]) * k;
+  return out;
+}
+const AHEAD = { x: 0, z: 0 };
+/** Where the rival is `d` meters down its line: out = { x, z, heading }. */
+export function rivalAt(line, d, out) {
+  const at = d < 0 ? 0 : d > line.total ? line.total : d;
+  linePoint(line, at + RIVAL_LOOK, AHEAD);
+  linePoint(line, at, out);
+  out.heading = Math.atan2(AHEAD.z - out.z, AHEAD.x - out.x);
+  return out;
+}

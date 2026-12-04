@@ -5,6 +5,9 @@
 export const SB_JOBS_MAP = 'south-beach';
 export const CHECK_R = 13; // race checkpoint radius, meters
 export const CHECK_GAP = 80; // meters between race checkpoints at least
+export const FARE_SIDE = 3.6; // meters from the middle of the lane to where the taxi fare waits
+export const RIVAL_AHEAD = 8; // meters the race rival stands in front of the start
+export const RIVAL_CUT = 9; // meters before and after a junction where its line leaves and joins the lane
 export const ACROSS = 9.5; // meters from the hotel-side curb of Ocean Drive to the park-side sidewalk
 
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
@@ -200,6 +203,8 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
         id: 'taxi', type: 'taxi', name: 'Collins Fare', needs: 'car', limit: 170, par: 85, maxHits: -1,
         blurb: 'Pick up a fare on Collins Avenue at 12th Street and drive them to 16th Street. A smooth ride pays more.',
         start: { x: s.x, z: s.z, heading: s.heading }, startR: 8,
+        // The fare waits at the curb: to the right of the lane (FARE_SIDE m from its middle).
+        fare: { x: r1(pick.x - Math.sin(pick.heading) * FARE_SIDE), z: r1(pick.z + Math.cos(pick.heading) * FARE_SIDE), heading: pick.heading - Math.PI / 2 },
         stages: [
           { kind: 'goto', stop: true, text: 'Pick up the fare at 12th Street: stop in the ring', x: pick.x, z: pick.z, r: 8 },
           { kind: 'goto', stop: true, text: 'Drive the fare to 16th Street: stop in the ring', x: drop.x, z: drop.z, r: 8 },
@@ -231,11 +236,21 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
       }
       stages.forEach((st, i) => { st.text = i === stages.length - 1 ? 'Finish on Collins at 14th Street' : 'Checkpoint ' + (i + 1) + ' of ' + stages.length; });
       const gold = Math.round(meters / 15.5 + 6);
+      // The rival's line: from RIVAL_AHEAD m in front of the start, down the middle of the lane, corners cut.
+      const rival = [{ x: r1(s.x + Math.cos(s.heading) * RIVAL_AHEAD), z: r1(s.z + Math.sin(s.heading) * RIVAL_AHEAD) }];
+      const all = [lead[lead.length - 2]].concat(nodes);
+      for (let i = 0; i + 1 < all.length; i++) {
+        const a = city.nodes[all[i]], b = city.nodes[all[i + 1]], len = Math.hypot(b.x - a.x, b.z - a.z), cut = Math.min(RIVAL_CUT, len / 3);
+        if (i > 0) { const p = lanePoint(city, all[i], all[i + 1], cut); rival.push({ x: p.x, z: p.z }); }
+        const q = lanePoint(city, all[i], all[i + 1], len - (i + 2 < all.length ? cut : 0));
+        rival.push({ x: q.x, z: q.z });
+      }
       jobs.push({
         id: 'race', type: 'race', name: 'Ocean Collins Sprint', needs: 'car', countdown: true, limit: Math.min(175, Math.round(gold * 2)), par: gold, maxHits: -1,
         blurb: 'Against the clock: down Ocean Drive from 14th to 10th Street, across and back up Collins Avenue.',
         start: { x: s.x, z: s.z, heading: s.heading }, startR: 8, meters: Math.round(meters),
         medalTimes: { gold, silver: Math.round(gold * 1.22), bronze: Math.round(gold * 1.5) },
+        rival, rivalTime: Math.round(gold * 1.22), // the rival drives the silver time
         stages,
       });
     }
