@@ -101,3 +101,6 @@ Total so far: about 3.7M of 14M. A1 came to 1.32M against a 0.9 to 1.4M estimate
 Queue: B3 Ocean Drive fronts (running), D4 phone (running), then B4 light and night, D6 radio, D2 walk-in places, D5 jobs, A2 phone tiers fix, R final review.
 
 2026-12-04 00:43 UTC: the account hit its weekly limit (resets 23:00 UTC). Helper D5 (jobs) stopped mid-work; its commits are on branch worktree-d5 (worktree .claude/worktrees/d5, last 9a91074), not merged. Merged and pushed on the main working branch (not yet released): B3 fronts, B4 night, D4 phone, D6 radio, D2 shops, A2 tiers. Last release live: 0.15.4. Used about 9.4M delegated tokens of the 14M cap. Next after reset: resume D5 (SendMessage a74668a8c3210edd1), merge, then R: one gate, release 0.16.0 (a2 and any failing proof need the owner's OK to be listed open).
+
+## 2026-12-04 owner direction (run to the limit)
+Owner: "Run to the limit, resume on reset", whole weekly cycle, Fable as much as possible, non-stop, keep a list of everything not critical. South Beach only (other regions hidden, code kept). Original content, "inspiration not a clone". Publish every passing build. The old 14M cap is replaced: no number cap. Still at most two helpers at once, on different files, each with a token cap in its brief.
