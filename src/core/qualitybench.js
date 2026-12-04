@@ -110,6 +110,18 @@ export function pickTier(dev, probeQuality) {
   return Math.min(q, ceil);
 }
 
+// What may be stored BEFORE any frame is measured: a quality, or null for
+// "store nothing yet". Only the device signals alone being decisive counts:
+// the ceiling is Low (the probe can never lift it), or a stored quality sits
+// above the ceiling. Anything else stays unmarked and unset, so a probe cut
+// short by an early Play is run again at the next start.
+export function preProbeTier(dev, quality) {
+  const ceil = deviceCeiling(dev);
+  if (ceil === LOW) return LOW;
+  if ((quality === NORMAL || quality === HIGH) && quality > ceil) return ceil;
+  return null;
+}
+
 // Reads the signals from browser-like objects (both optional).
 export function readDevice(nav, win) {
   const n = nav || {}, w = win || {};

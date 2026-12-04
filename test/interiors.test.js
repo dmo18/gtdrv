@@ -16,7 +16,7 @@ import { createWalker, stepWalker } from '../src/entities/onfoot.js';
 import { createInteriors } from '../src/systems/interiors.js';
 import { SHOPS, SHOP_IDS, CAR_PAINTS } from '../src/core/shopstock.js';
 import { PRICES, START_POINTS, balance, owns } from '../src/core/wallet.js';
-import { buildSession } from '../src/core/garage.js';
+import { buildSession, garageAdd, GARAGE_MAX } from '../src/core/garage.js';
 
 const city = regionCity('south-beach');
 city.fronts = planFronts(city);
@@ -232,4 +232,87 @@ test('system: clothes are tried on, bought, kept; a respawn elsewhere closes the
   assert.equal(it.openPanel(), true);
   assert.equal(opened, 1);
   assert.equal(it.armorSold, false);
+});
+
+// ---- review of 0.16.0, findings 4 to 6 ----
+function inShowroom() {
+  const g = fake(), it = g.interiors;
+  const pl = it.places.find((x) => x.id === 'showroom');
+  put(g, pl.door.x + 0.5, pl.door.z);
+  it.fixedUpdate();
+  assert.equal(it.use(), true);
+  return { g, it, pl };
+}
+
+test('system: DELIVER of an owned car moves its one garage record, however often and wherever the car went', () => {
+  const { g, it } = inShowroom();
+  // Other cars in the garage list, far away: none may be pushed out.
+  for (let i = 0; i < GARAGE_MAX - 1; i++) garageAdd(g.garage, { spec: 'sedan', color: 0x101010 + i, health: 1, x: 5000 + i * 20, z: 5000, heading: 0 });
+  const others = g.garage.slice();
+  assert.equal(it.buyCar('compact', 2).result, 'ok');
+  assert.equal(g.garage.length, GARAGE_MAX);
+  let car = it.lastCar;
+  for (let k = 0; k < 6; k++) {
+    // The car was driven off and left somewhere else.
+    car.x += 300 + k; car.shopFresh = false;
+    g.garage[0].x = car.x;
+    const r = it.buyCar('compact', k % 3);
+    assert.equal(r.charged, 0);
+    assert.ok(r.vehicle && r.vehicle !== car);
+    assert.ok(car.removed, 'the old one is taken away');
+    car = r.vehicle;
+    assert.equal(g.garage.filter((e) => e.spec === 'compact').length, 1, 'one record');
+    assert.equal(g.garage[0].vehicle, car);
+    assert.equal(g.vehicles.filter((v) => v.spec.id === 'compact').length, 1);
+    for (const o of others) assert.ok(g.garage.includes(o), 'no other car fell out of the list');
+  }
+});
+
+test('system: no room at the curb: nothing is spawned, the old car stays and the player is told', () => {
+  const { g, it, pl } = inShowroom();
+  assert.equal(it.buyCar('compact', 2).result, 'ok');
+  const car = it.lastCar;
+  car.x += 400; car.shopFresh = false;
+  g.garage[0].x = car.x;
+  // A wall of cars along the whole curb.
+  for (let off = -40; off <= 40; off += 4) g.vehicles.push({ x: pl.car.x + pl.frame.tx * off, z: pl.car.z + pl.frame.tz * off, spec: { id: 'van' } });
+  const n = g.vehicles.length, rec = g.garage[0];
+  const r = it.buyCar('compact', 1);
+  assert.equal(r.vehicle, null);
+  assert.equal(g.vehicles.length, n);
+  assert.ok(!car.removed && g.garage[0] === rec && g.garage.length === 1);
+  assert.match(g.hud.toasts.at(-1), /No room outside, try again/);
+  // A first purchase with no room: paid, owned, and DELIVER is offered again.
+  const b = it.buyCar('sedan', 0);
+  assert.equal(b.result, 'ok');
+  assert.equal(b.vehicle, null);
+  assert.match(g.hud.toasts.at(-1), /No room outside/);
+  assert.ok(owns(g.progress.wallet, 'car-sedan'));
+});
+
+test('system: the pause key closes an open shop panel instead of running the game behind it', () => {
+  const g = fake(), it = g.interiors;
+  assert.equal(it.pauseKey(), false, 'no panel: the key is the game\'s');
+  let closed = 0;
+  g.wallet = { open: true, closeShop() { closed++; this.open = false; } };
+  assert.equal(it.pauseKey(), true);
+  assert.equal(closed, 1);
+  assert.equal(it.pauseKey(), false);
+});
+
+test('system: the pause key with the showroom panel open: the panel closes and gives the pause back', () => {
+  const g = fake();
+  let shown = false;
+  createInteriors(g, null, { dress() {}, createPanel: () => ({ show() { shown = true; }, hide() { shown = false; } }) });
+  const it = g.interiors;
+  const pl = it.places.find((x) => x.id === 'showroom');
+  put(g, pl.door.x + 0.5, pl.door.z);
+  it.fixedUpdate();
+  it.use();
+  g.paused = false;
+  assert.equal(it.openPanel(), true);
+  assert.ok(shown && it.panelOpen && g.paused === true);
+  assert.equal(it.pauseKey(), true);
+  assert.ok(!shown && !it.panelOpen);
+  assert.equal(g.paused, false, 'the panel owned the pause; the key did not flip it under the panel');
 });

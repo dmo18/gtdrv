@@ -18,7 +18,7 @@ const RENDER_S = 24;
 const START_BAR = 8; // after the intro section
 
 // Runs in the page: beat interval and bass peak of a rendered station.
-async function analyse([id, seconds, startBar]) {
+async function analyze([id, seconds, startBar]) {
   const g = window.__rw;
   const r = await g.audio.radioRender(id, seconds, startBar);
   if (!r) return null;
@@ -201,7 +201,7 @@ export async function run(h) {
     lastBus = true;
     await page.evaluate(() => window.__rw.loop.stop());
     await h.shot('strip-' + id);
-    const a = await page.evaluate(analyse, [id, RENDER_S, START_BAR]);
+    const a = await page.evaluate(analyze, [id, RENDER_S, START_BAR]);
     await page.evaluate(() => window.__rw.loop.start());
     if (!a) { fails.push(id + ': no offline render'); continue; }
     const beatWant = 60 / def.tempo;

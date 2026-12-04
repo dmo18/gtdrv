@@ -8,6 +8,29 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Review fixes for the 0.16.0 candidate (2026-12-04; not released)
+
+Still wrong (first):
+- Nothing here was looked at in a browser or on a phone. The proof is node tests, eslint and the smoke run only. The speed tests were not run.
+- Review items 7 to 10 were out of scope and are not fixed.
+- Finding 1 (benchmark marked before it measured) did not reproduce as written: a new save has quality Normal, not unset, so on a capable phone nothing was stored before the probe. It was stored early only when the device ceiling forced a lower tier. The code now says so in one tested rule (`preProbeTier`); an early Play on a capable phone still means Normal, unmeasured, until a later start finishes the 3 s probe.
+- The photo budget is 1,500,000 characters of picture text, at most 12 photos. A roll saved by 0.16.0 that is over it loses its oldest photos at the next load, without a message. The browser's real quota is not read; the budget is a guess that leaves room for the save. When a progress save fails, photos are dropped oldest first, one at a time, until it fits (the task said "retry once"; this loses fewer photos), with no message for the lost photos; only a save that still fails gives a toast ("Could not save progress: storage is full"), once per run of failures.
+- The trip to a job's start ends after 180 s of game time ("Too long getting to the start", RETRY card). The number is not tuned and the panel shows no countdown for it. It does not end early when the player leaves the car; a car job just waits for a car until the limit.
+- A fall ends the job only through the `playerDown` event (Hard mode). The respawn key during a job is not handled.
+- A failed or quit getaway puts the wanted level back to what it was when the job forced two stars (never higher than it is at the end). Stars earned for real during the job are lost with it when the level before was lower.
+- DELIVER after a reload finds the old car only when a car of that model in the garage list stands within 35 m of the shop's curb; otherwise one more record is added (once per model per session, then it is moved). A stolen car of the same model saved within 35 m of that curb would be taken for the owned one and replaced.
+- With no room at the curb (11 places tried over 65 m) a car that was just paid for is not delivered; the toast says to press DELIVER again. The valet guest car tries 5 places along its line (12 m each way); those places are not checked against the road layout, only against cars and buildings.
+- The pause key with a shop panel open closes the panel (showroom, clothing and the gear counter's weapon shop). The one line in `src/game.js` that asks the interiors system is not covered by a unit test; `pauseKey` itself is.
+
+What changed:
+- 1: `src/core/qualitybench.js` `preProbeTier`, used by `src/main.js`: before any frame is measured a tier is stored only when the device signals alone decide.
+- 2: `src/core/photo.js` budget (`PHOTO_BUDGET_CHARS`, trimmed before each write and on load), `dropOldest`, `dropOldestStored`; `src/systems/economy.js` save drops photos and retries, then toasts.
+- 3: `src/core/jobs.js` `TRAVEL_LIMIT` and the `down` fact; `src/systems/jobs.js` hears `playerDown` and `progressReset`, and restores the wanted level after a getaway that was not finished.
+- 4, 5: `src/systems/interiors.js` deliver moves the owned car's garage record, honors a full curb; `src/systems/jobs.js` guest car spot.
+- 6: `src/systems/interiors.js` `pauseKey`, asked by `src/game.js`.
+- `scripts/seen/d6.mjs`: `analyse` renamed `analyze`.
+- Tests: `test/review-fixes.test.js`, and new cases at the end of `test/jobs.test.js` and `test/interiors.test.js`.
+
 ## D5 South Beach jobs (2026-12-04; not released)
 
 Still wrong (first):

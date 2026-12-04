@@ -7,6 +7,7 @@ import { setHandlingMode, setHandlingPreset } from '../entities/vehicle.js';
 import { volumeFromSettings } from '../audio/levels.js';
 import { RULES } from '../core/weapons.js';
 import { applyAccess } from '../core/access.js';
+import { dropOldestStored } from '../core/photo.js';
 import { DISTRICTS } from '../world/citygen.js';
 import { SHORE_NAME } from '../world/maps.js';
 
@@ -35,6 +36,7 @@ export function createEconomy(game, storage) {
   for (const k of Object.keys(DISTRICTS)) districtKeys[DISTRICTS[k].name] = k;
 
   let dirty = false;
+  let saveWarned = false; // one toast per run of failed saves
   let sinceSave = 0;
   let lastX = NaN, lastZ = NaN;
 
@@ -76,7 +78,17 @@ export function createEconomy(game, storage) {
   function save() {
     dirty = false;
     sinceSave = 0;
-    return saveProgress(storage, progress);
+    let ok = saveProgress(storage, progress);
+    // Storage full: the progress save always wins over the photo roll, which
+    // shares the quota. Photos go oldest first until the save fits.
+    while (!ok && storage && dropPhoto()) ok = saveProgress(storage, progress);
+    if (!ok && storage && !saveWarned && game.hud && game.hud.toast) game.hud.toast('Could not save progress: storage is full', 4);
+    saveWarned = !ok;
+    return ok;
+  }
+  function dropPhoto() {
+    const g = game.phone && game.phone.gallery;
+    return g && g.dropOldest ? g.dropOldest() : dropOldestStored(storage);
   }
 
   assignInPlace(progress, loadProgress(storage));

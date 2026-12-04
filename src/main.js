@@ -4,7 +4,7 @@ import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
 import { migrateMapChoice } from './core/save.js';
 import { takeTravelNote } from './core/travel.js';
-import { createQualityBench, neverChosen, pickTier, startQuality, readDevice } from './core/qualitybench.js';
+import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice } from './core/qualitybench.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 
 const msg = document.getElementById('bootmsg');
@@ -166,8 +166,11 @@ function runQualityBench(game) {
     if (game.economy && game.economy.applySettings) game.economy.applySettings();
     game.events.emit('progress');
   };
-  const held = pickTier(dev, st.quality === undefined ? startQuality(dev) : st.quality);
-  if (held !== st.quality) apply(held);
+  // Stored before any frame only when the device alone decides; otherwise
+  // nothing is marked until the probe has a measurement (an early Play
+  // stops it, and the next start measures again).
+  const held = preProbeTier(dev, st.quality);
+  if (held !== null) apply(held);
   let last = 0;
   const tick = (now) => {
     // Not while hidden, paused or still compiling the shaders behind the

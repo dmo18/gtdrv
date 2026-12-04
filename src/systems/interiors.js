@@ -35,7 +35,7 @@ export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
 const CAM_BACK = 4.4, CAM_Y = 2.5; // the room camera: m behind the player, m above the floor
 const onRoomLayer = (o) => { o.layers.enable(ROOM_LAYER); };
 const INSIDE_HEMI = 1.7; // the least sky light while inside (the room is lit at night)
-const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5]; // m along the curb tried for a free spot
+const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
   // Doors that can be walked to from the sidewalk (hedges are in the street's collision).
@@ -122,29 +122,51 @@ export function createInteriors(game, uiRoot, opts = {}) {
   }
 
   // ---- buying ---------------------------------------------------------------------
-  function carSpot(pl, out) {
+  // `a`, `b`: cars about to be taken away, which do not count as in the way.
+  // False (and `out` untouched) when nothing along the curb is free.
+  function carSpot(pl, out, a = null, b = null) {
     const tx = pl.frame.tx, tz = pl.frame.tz;
     const vs = game.vehicles || NO_CRAFTS;
     for (const off of CAR_TRY) {
       const x = pl.car.x + tx * off, z = pl.car.z + tz * off;
       let free = true;
-      for (let i = 0; i < vs.length && free; i++) if (Math.hypot(vs[i].x - x, vs[i].z - z) < 5.5) free = false;
+      for (let i = 0; i < vs.length && free; i++) if (vs[i] !== a && vs[i] !== b && Math.hypot(vs[i].x - x, vs[i].z - z) < 5.5) free = false;
       if (free && game.collision && game.collision.resolveCircle(x, z, 1.1).hit) free = false;
       if (free) { out.x = x; out.z = z; return true; }
     }
-    out.x = pl.car.x;
-    out.z = pl.car.z;
     return false;
   }
+  // The garage record of a car model the player owns: the one delivered this
+  // session, or (after a reload) the same model standing at this curb.
+  const deliveredRec = {};
+  function ownedRecord(pl, specId) {
+    const list = game.garage;
+    if (!list) return null;
+    const e = deliveredRec[specId];
+    if (e && list.includes(e)) return e;
+    for (const g of list) if (g.spec === specId && Math.hypot(g.x - pl.car.x, g.z - pl.car.z) < 35) return g;
+    return null;
+  }
   // Put the bought car at the curb in front of the door and into the garage list.
-  function deliver(pl, specId, color) {
+  // `owned`: a free DELIVER of a car bought before. Its garage record (and the
+  // car, wherever it stands) moves here: no second record, so repeated
+  // deliveries never push other cars out of the garage list. Null with
+  // nothing changed when there is no room at the curb.
+  function deliver(pl, specId, color, owned = false) {
     if (!game.addVehicle || !VEHICLE_SPECS[specId]) return null;
     // The car delivered last, still standing there untouched, makes room.
-    if (lastCar && !lastCar.removed && !lastCar.driver && game.player.vehicle !== lastCar && lastCar.shopFresh && Math.hypot(lastCar.x - lastCar.shopX, lastCar.z - lastCar.shopZ) < 1) {
-      if (lastCar.garageEntry && game.garage) garageRemove(game.garage, lastCar.garageEntry);
-      game.removeVehicle(lastCar);
+    const fresh = lastCar && !lastCar.removed && !lastCar.driver && game.player.vehicle !== lastCar && lastCar.shopFresh && Math.hypot(lastCar.x - lastCar.shopX, lastCar.z - lastCar.shopZ) < 1 ? lastCar : null;
+    const rec = owned ? ownedRecord(pl, specId) : null;
+    const old = rec && rec.vehicle && !rec.vehicle.removed && game.player.vehicle !== rec.vehicle ? rec.vehicle : null;
+    if (!carSpot(pl, P, fresh, old)) return null;
+    if (fresh) {
+      if (fresh.garageEntry && game.garage) garageRemove(game.garage, fresh.garageEntry);
+      game.removeVehicle(fresh);
     }
-    carSpot(pl, P);
+    if (rec && !(rec.vehicle && game.player.vehicle === rec.vehicle)) {
+      garageRemove(game.garage, rec);
+      if (old && old !== fresh) game.removeVehicle(old);
+    }
     const v = createVehicle(specId, P.x, P.z, pl.car.heading, null);
     v.color = color;
     v.shopFresh = true;
@@ -157,6 +179,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (e && e.spec === specId) {
         e.vehicle = v;
         v.garageEntry = e;
+        deliveredRec[specId] = e;
       }
     }
     lastCar = v;
@@ -170,10 +193,12 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (events) events.emit('bought', carKey(specId), r.charged);
     }
     if (r.deliver && pl) {
-      r.vehicle = deliver(pl, specId, r.color);
-      if (game.snapshotSession) game.snapshotSession();
+      r.vehicle = deliver(pl, specId, r.color, r.result !== BUY_OK);
+      if (r.vehicle && game.snapshotSession) game.snapshotSession();
       if (events) events.emit('progress'); // saved now (systems/economy.js)
-      toast((r.result === BUY_OK ? 'Bought: ' : 'Delivered: ') + VEHICLE_SPECS[specId].label + '. It is at the door', 3);
+      const label = VEHICLE_SPECS[specId].label;
+      if (r.vehicle) toast((r.result === BUY_OK ? 'Bought: ' : 'Delivered: ') + label + '. It is at the door', 3);
+      else toast(r.result === BUY_OK ? 'Bought: ' + label + '. No room outside, press DELIVER to try again' : 'No room outside, try again', 3.5);
     }
     return r;
   }
@@ -262,6 +287,17 @@ export function createInteriors(game, uiRoot, opts = {}) {
     leave,
     openPanel,
     closePanel,
+    /** The pause key: true when the open panel took it (the panel owns the pause, so the key closes it). */
+    pauseKey() {
+      const w = game.wallet;
+      if (w && w.open && w.closeShop) {
+        w.closeShop(); // the gear counter's panel (systems/wallet.js) pauses the same way
+        return true;
+      }
+      if (!panelOpen) return false;
+      closePanel();
+      return true;
+    },
     buyCar,
     buyOutfit,
     pick: handlers.onPick,

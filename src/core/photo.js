@@ -6,6 +6,9 @@
 export const PHOTO_CAP = 12;
 export const PHOTO_KEY = 'rustwater.photos.v1';
 export const PHOTO_MAX_CHARS = 600000; // one photo as text (a 400 KB JPEG is about 534,000 characters)
+// All photos together (0.16.1): the roll has its own budget, well under the
+// storage quota it shares with the progress save, so photos never starve it.
+export const PHOTO_BUDGET_CHARS = 1500000;
 export const PHOTO_MAX_WIDTH = 960;
 export const ZOOMS = [1, 2, 3];
 
@@ -59,12 +62,48 @@ export function photoSize(w, h, out = {}) {
   return out;
 }
 
+/** Characters the photos of a list take as stored text. */
+export function photoChars(list) {
+  let n = 0;
+  for (const p of list) n += p.data.length;
+  return n;
+}
+
+/** Drops the oldest (last) photos until the list is within the budget. Returns how many went. */
+export function trimToBudget(list, budget = PHOTO_BUDGET_CHARS) {
+  let n = 0;
+  while (list.length && photoChars(list) > budget) {
+    list.pop();
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Frees room for the progress save without a gallery at hand: the oldest
+ * stored photo goes (the key itself with the last one). True when one went.
+ */
+export function dropOldestStored(storage) {
+  try {
+    if (!storage) return false;
+    const raw = JSON.parse(storage.getItem(PHOTO_KEY) || 'null');
+    const photos = sanitizePhotos(raw && raw.photos);
+    if (!photos.length) return false;
+    photos.pop();
+    if (!photos.length && storage.removeItem) storage.removeItem(PHOTO_KEY);
+    else storage.setItem(PHOTO_KEY, JSON.stringify({ v: 1, photos }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The gallery: a ring of the newest `cap` photos. `storage` is anything with
  * getItem and setItem (localStorage, or null for none). A full storage drops
  * the oldest photos until the rest fits.
  */
-export function createGallery(storage = null, cap = PHOTO_CAP) {
+export function createGallery(storage = null, cap = PHOTO_CAP, budget = PHOTO_BUDGET_CHARS) {
   let photos = [];
   let saved = true;
   function load() {
@@ -73,6 +112,7 @@ export function createGallery(storage = null, cap = PHOTO_CAP) {
     try {
       const raw = JSON.parse(storage.getItem(PHOTO_KEY) || 'null');
       photos = sanitizePhotos(raw && raw.photos, cap);
+      trimToBudget(photos, budget);
     } catch {
       photos = [];
     }
@@ -80,6 +120,7 @@ export function createGallery(storage = null, cap = PHOTO_CAP) {
   }
   function save() {
     saved = false;
+    trimToBudget(photos, budget); // before the write, never after a failed one
     if (!storage) return false;
     for (;;) {
       try {
@@ -112,6 +153,13 @@ export function createGallery(storage = null, cap = PHOTO_CAP) {
     remove(i) {
       if (!(i >= 0 && i < photos.length)) return false;
       photos.splice(i, 1);
+      save();
+      return true;
+    },
+    /** The oldest photo goes (the progress save needs the room). True when one went. */
+    dropOldest() {
+      if (!photos.length) return false;
+      photos.pop();
       save();
       return true;
     },

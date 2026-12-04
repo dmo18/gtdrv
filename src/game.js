@@ -616,7 +616,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     // Lets button and tilt steering ramp smoothly, independent of frame rate.
     touch.update(dt);
     input.poll();
-    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen())) {
+    // A shop panel owns the pause while it is open: the key closes it instead of running the game behind it.
+    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);
     }

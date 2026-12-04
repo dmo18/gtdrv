@@ -11,6 +11,7 @@ export const JOB_WORDS = { valet: 'Valet', delivery: 'Delivery', taxi: 'Taxi far
 export const MAX_JOB_TIME = 180; // every job ends inside 3 minutes
 export const COUNTDOWN = 3; // the race only
 export const START_RADIUS = 8;
+export const TRAVEL_LIMIT = 180; // seconds of game time to reach the start of a job taken from the phone
 export const STOP_SPEED = 1.2; // m/s: slower than this is "stopped" at a pickup or drop
 export const PARK_SPEED = 0.6; // m/s: stopped in the bay
 export const PARK_ANGLE = 0.6; // rad off the bay's line (either way round)
@@ -77,7 +78,7 @@ export function createJobRun(def, away = false) {
   return {
     id: def.id, phase: away ? 'travel' : def.countdown ? 'countdown' : 'run',
     count: def.countdown ? COUNTDOWN : 0, stage: 0, steps: 0, elapsed: 0, hits: 0,
-    out: 0, shots: [], msg: '', pay: 0, medal: null,
+    out: 0, shots: [], msg: '', pay: 0, medal: null, travel: 0,
   };
 }
 
@@ -99,15 +100,19 @@ function fail(run, msg) {
 /**
  * One fixed step. facts: { x, z, speed, heading, mode ('foot', 'car', ...),
  * inJobCar (valet: in the guest's car), carGone (the job's car is wrecked or
- * removed), heat (police level), busted (this step) }.
+ * removed), heat (police level), busted (this step), down (the player
+ * fell this step: ends the job in any phase) }.
  * Returns null, or what happened: 'arrived' (at the start), 'go' (countdown
  * over), 'stage' (next stage), 'done', 'fail'.
  */
 export function stepJobRun(run, def, dt, f) {
   if (run.phase === 'done' || run.phase === 'failed') return null;
+  if (f.down) return fail(run, 'Wasted');
   if (run.phase === 'travel') {
-    if (!near(f, def.start, def.startR || START_RADIUS)) return null;
-    if (def.needs === 'car' && f.mode !== 'car') return null;
+    // The trip has its own clock (steps counted, no wall time): a job taken
+    // far away and forgotten ends by itself and the start markers come back.
+    const here = near(f, def.start, def.startR || START_RADIUS) && !(def.needs === 'car' && f.mode !== 'car');
+    if (!here) return ++run.travel * dt >= TRAVEL_LIMIT ? fail(run, 'Too long getting to the start') : null;
     run.phase = def.countdown ? 'countdown' : 'run';
     return 'arrived';
   }

@@ -12,7 +12,7 @@ import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 import { JOB_PAY } from '../src/core/wallet.js';
 import {
   JOB_IDS, MAX_JOB_TIME, COUNTDOWN, OUT_OF_CAR_TIME, PHOTO_DIST, bestKey, jobPay, jobMedal, startBlock, checkJob,
-  createJobRun, stepJobRun, addShot, objectiveText, recordJob, aligned, photoMiss, landmarkInView,
+  TRAVEL_LIMIT, createJobRun, stepJobRun, addShot, objectiveText, recordJob, aligned, photoMiss, landmarkInView,
 } from '../src/core/jobs.js';
 import { createJobs } from '../src/systems/jobs.js';
 import { jobList, jobTypeWord } from '../src/core/phone.js';
@@ -385,4 +385,113 @@ test('the phone list holds the activities and the six jobs with their type words
   assert.equal(list.filter((j) => j.job).length, 6);
   for (const j of list.filter((x) => x.job)) assert.notEqual(jobTypeWord(j.type), 'Activity');
   for (let i = 1; i < list.length; i++) assert.ok(list[i].meters >= list[i - 1].meters);
+});
+
+// ---- review of 0.16.0, finding 3: runs that never ended ----
+test('travel: a job taken far from its start fails after TRAVEL_LIMIT of game time; going down ends any phase', () => {
+  const t = byId.taxi;
+  const far = { x: t.start.x + 500, z: t.start.z, speed: 0, heading: 0, mode: 'car' };
+  const run = createJobRun(t, true);
+  const steps = Math.ceil(TRAVEL_LIMIT / DT);
+  for (let i = 0; i < steps - 2; i++) assert.equal(stepJobRun(run, t, DT, far), null);
+  assert.equal(run.phase, 'travel');
+  let what = null;
+  for (let i = 0; i < 4 && !what; i++) what = stepJobRun(run, t, DT, far);
+  assert.equal(what, 'fail');
+  assert.match(run.msg, /start/);
+  // Arriving in time still starts it, and the trip clock does not count against the job.
+  const run2 = createJobRun(t, true);
+  for (let i = 0; i < 600; i++) stepJobRun(run2, t, DT, far);
+  assert.equal(stepJobRun(run2, t, DT, { ...far, x: t.start.x }), 'arrived');
+  assert.equal(run2.elapsed, 0);
+  // Down: travel, and a running job.
+  const run3 = createJobRun(t, true);
+  assert.equal(stepJobRun(run3, t, DT, { ...far, down: true }), 'fail');
+  assert.equal(run3.msg, 'Wasted');
+  const run4 = createJobRun(t, false);
+  assert.equal(stepJobRun(run4, t, DT, { ...far, x: t.start.x, down: true }), 'fail');
+});
+
+test('system: a forgotten phone job, a fall and a progress reset all end the run and bring the start markers back', () => {
+  const { game } = fakeGame();
+  const sys = createJobs(game);
+  const t = byId.taxi;
+  put(game, t.start.x + 400, t.start.z + 400);
+  assert.equal(sys.start('taxi').ok, true);
+  assert.equal(sys.active.phase, 'travel');
+  tick(sys, Math.ceil(TRAVEL_LIMIT / DT) + 2);
+  assert.equal(sys.active, null);
+  assert.equal(sys.lastResult.ok, false, 'the RETRY card');
+  assert.equal(game.mapMarkers.length, 6);
+  // Going down.
+  assert.equal(sys.start('taxi').ok, true);
+  game.events.emit('playerDown');
+  tick(sys, 1);
+  assert.equal(sys.active, null);
+  assert.equal(sys.lastResult.msg, 'Wasted');
+  // A fall with no job running is not kept for the next one.
+  game.events.emit('playerDown');
+  assert.equal(sys.start('taxi').ok, true);
+  tick(sys, 3);
+  assert.ok(sys.active);
+  // Progress reset: over at once, no card.
+  game.events.emit('progressReset');
+  assert.equal(sys.active, null);
+  assert.equal(sys.lastResult, null);
+  assert.equal(game.mapMarkers.length, 6);
+  assert.equal(game.waypoint, null);
+});
+
+test('system: a quit or failed getaway gives back the wanted level it found', () => {
+  const g = byId.getaway;
+  for (const before of [0, 1, 3]) {
+    const { game } = fakeGame();
+    const sys = createJobs(game);
+    game.police.heat.level = before;
+    put(game, g.start.x, g.start.z);
+    assert.equal(sys.start('getaway').ok, true);
+    tick(sys, 2);
+    game.police.heat.level = 2; // the police system has raised the pending star
+    assert.equal(sys.abort(), true);
+    assert.equal(game.police.heat.level, Math.min(before, 2), 'found at ' + before);
+    assert.equal(game.police.heat.ceiling, 4);
+  }
+  // Busted in the job: the police cleared the stars, nothing is put back.
+  const { game } = fakeGame();
+  const sys = createJobs(game);
+  game.police.heat.level = 1;
+  put(game, g.start.x, g.start.z);
+  sys.start('getaway');
+  tick(sys, 2);
+  game.police.heat.level = 0;
+  game.events.emit('busted');
+  tick(sys, 1);
+  assert.equal(sys.active, null);
+  assert.equal(game.police.heat.level, 0);
+});
+
+// ---- review of 0.16.0, finding 5: the guest car is not put on top of another ----
+test('system: the valet guest car moves along when its spot is taken, and the job says so when nothing is free', () => {
+  const { game } = fakeGame();
+  const sys = createJobs(game);
+  const v = byId.valet;
+  put(game, v.start.x, v.start.z);
+  const blocker = { kind: 'car', x: v.car.x + 1, z: v.car.z, heading: 0, speed: 0 };
+  game.vehicles.push(blocker);
+  assert.equal(sys.start('valet').ok, true);
+  const guest = sys.car;
+  for (const o of game.vehicles) if (o !== guest) assert.ok(Math.hypot(o.x - guest.x, o.z - guest.z) >= 4.5, 'clear of the others');
+  assert.ok(Math.hypot(guest.x - v.car.x, guest.z - v.car.z) <= 12.01);
+  sys.abort();
+  tick(sys, 2);
+  // Every place along the line taken: no car is made, the job ends with the reason.
+  const hx = Math.cos(v.car.heading), hz = Math.sin(v.car.heading);
+  for (const off of [-12, -6, 6, 12]) game.vehicles.push({ kind: 'car', x: v.car.x + hx * off, z: v.car.z + hz * off, heading: 0, speed: 0 });
+  const n = game.vehicles.length;
+  const r = sys.start('valet');
+  assert.equal(r.ok, false);
+  assert.match(r.msg, /No room outside/);
+  assert.equal(game.vehicles.length, n);
+  assert.equal(sys.active, null);
+  assert.equal(sys.car, null);
 });

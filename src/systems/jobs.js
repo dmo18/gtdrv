@@ -58,9 +58,11 @@ export function createJobs(game, uiRoot = null) {
   let boarded = false;
   let offered = -1, blocked = -1;
   let result = null, resultTimer = 0;
-  let hitGap = 0, busted = false;
+  const CAR_SHIFT = [0, 6, -6, 12, -12]; // m along the guest car's line tried for a free place
+  let hitGap = 0, busted = false, down = false;
+  let heatBefore = -1; // the wanted level a heat job found when it forced its own (-1: none forced)
   let markersDirty = false, shownKey = 0;
-  const facts = { x: 0, z: 0, speed: 0, heading: 0, mode: 'foot', inJobCar: false, carGone: false, heat: 0, busted: false };
+  const facts = { x: 0, z: 0, speed: 0, heading: 0, mode: 'foot', inJobCar: false, carGone: false, heat: 0, busted: false, down: false };
   const cam = { x: 0, z: 0, fx: 1, fz: 0, half: 0.6 };
   const cp = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' }, cp2 = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' }, cp3 = { x: 0, z: 0, y: 0, r: 8, kind: 'ground' };
 
@@ -81,6 +83,8 @@ export function createJobs(game, uiRoot = null) {
     facts.heat = heatLevel();
     facts.busted = busted;
     busted = false;
+    facts.down = down;
+    down = false;
     return facts;
   }
   const inStart = (d, p) => {
@@ -121,7 +125,23 @@ export function createJobs(game, uiRoot = null) {
     if (game.map && game.map.clearWaypoint) game.map.clearWaypoint();
   }
 
-  // What the job needs in the world when its clock starts.
+  // A free place for the guest's car: its spot, or a little along its own
+  // line when a car already stands there. False: no room at all.
+  function guestSpot(c, out) {
+    const hx = Math.cos(c.heading), hz = Math.sin(c.heading);
+    const vs = game.vehicles || [];
+    for (let k = 0; k < CAR_SHIFT.length; k++) {
+      const x = c.x + hx * CAR_SHIFT[k], z = c.z + hz * CAR_SHIFT[k];
+      let free = true;
+      for (let i = 0; i < vs.length && free; i++) if (!vs[i].removed && Math.hypot(vs[i].x - x, vs[i].z - z) < 4.5) free = false;
+      if (free && k > 0 && game.collision && game.collision.resolveCircle && game.collision.resolveCircle(x, z, 1.1).hit) free = false;
+      if (free) { out.x = x; out.z = z; return true; }
+    }
+    return false;
+  }
+
+  // What the job needs in the world when its clock starts. False: it could
+  // not be set up and the run has ended (failed, with the RETRY card).
   function begin() {
     hitGap = 0;
     if (def.car) {
@@ -129,7 +149,13 @@ export function createJobs(game, uiRoot = null) {
       const park = def.stages.find((s) => s.kind === 'park');
       const free = def.bays.find((b) => !game.vehicles.some((v) => !v.removed && Math.hypot(v.x - b.x, v.z - b.z) < 3.5)) || def.bays[0];
       park.x = free.x; park.z = free.z; park.heading = free.heading;
-      jobCar = createVehicle(def.car.spec, def.car.x, def.car.z, def.car.heading, game.rng);
+      if (!guestSpot(def.car, cp)) {
+        run.phase = 'failed';
+        run.msg = 'No room outside, try again';
+        failed();
+        return false;
+      }
+      jobCar = createVehicle(def.car.spec, cp.x, cp.z, def.car.heading, game.rng);
       jobCar.home = { craft: jobCar }; // not swept away while the job runs
       game.addVehicle(jobCar);
       boarded = false;
@@ -139,6 +165,7 @@ export function createJobs(game, uiRoot = null) {
       // below with a full point pending, so the police system raises it with
       // its own line and its cars turned to chase.
       const h = game.police.heat;
+      heatBefore = h.level || 0;
       if (h.level < def.heat) {
         h.level = def.heat - 1; h.points = 1; h.calm = 0; h.grace = 0; h.unseen = 0; h.cooldown = 0;
       } else {
@@ -147,6 +174,7 @@ export function createJobs(game, uiRoot = null) {
       }
     }
     toast(def.name + ': ' + objectiveText(def, run, facts), 3);
+    return true;
   }
 
   function start(id) {
@@ -162,9 +190,11 @@ export function createJobs(game, uiRoot = null) {
     offered = -1;
     const away = !inStart(d, game.player);
     run = createJobRun(d, away);
+    busted = down = false;
+    heatBefore = -1;
     jobCar = null;
     if (away) toast(d.name + ': go to the start', 3);
-    else begin();
+    else if (!begin()) return { ok: false, msg: result ? result.msg : '' };
     setWaypoint();
     markersDirty = true;
     events.emit('ui');
@@ -173,7 +203,17 @@ export function createJobs(game, uiRoot = null) {
 
   function end(ok) {
     const id = def.id;
-    if (def.heat && game.police && game.police.heat) game.police.heat.ceiling = 4;
+    if (def.heat && game.police && game.police.heat) {
+      const h = game.police.heat;
+      h.ceiling = 4;
+      // A quit or failed heat job does not leave the stars it forced: back to
+      // what the player had (never up; a bust already cleared them).
+      if (!ok && heatBefore >= 0 && h.level > heatBefore) {
+        resetHeat(h);
+        h.level = heatBefore;
+      }
+    }
+    heatBefore = -1;
     if (jobCar) {
       // A guest's car nobody sits in goes away after a failed job; a parked one stays where it was left.
       if (!ok && !jobCar.removed && game.player.vehicle !== jobCar && game.removeVehicle) game.removeVehicle(jobCar);
@@ -247,6 +287,16 @@ export function createJobs(game, uiRoot = null) {
     events.on('vehicleImpact', (v, impact) => hit(v, impact));
     events.on('vehicleCrash', (a, b, impact) => { hit(a, impact); hit(b, impact); });
     events.on('busted', () => { if (run) busted = true; });
+    // Going down ends the job at its next step (Hard mode; any phase).
+    events.on('playerDown', () => { if (run) down = true; });
+    // A progress reset ends it at once, with no result card left behind.
+    events.on('progressReset', () => {
+      if (!run) return;
+      run.phase = 'failed';
+      run.msg = 'Progress reset';
+      failed();
+      dismissResult();
+    });
   }
 
   // ---- photos (the phone's camera calls these) ----
@@ -321,7 +371,7 @@ export function createJobs(game, uiRoot = null) {
     const was = run.stage;
     const what = stepJobRun(run, def, dt, f);
     if (!what) return;
-    if (what === 'arrived') begin();
+    if (what === 'arrived' && !begin()) return;
     if (what === 'done') { finish(); return; }
     if (what === 'fail') { failed(); return; }
     if (what === 'stage' && run.stage !== was) {
