@@ -9,37 +9,45 @@
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist, and only when it is first opened.
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
+import { ensureUiTokens, UI_ICON } from '../ui/tokens.js';
 import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn } from '../core/wallet.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
-// Every touch target is at least 48 px tall; the panel fits 690 x 280.
+// Every touch target is at least 48 px, every text 16 px; the panel fits 640 x 360.
+// The same two panes as the store panel (ui/shop.js): weapons left, the line
+// that says what a tap did and CLOSE right. The look is ui/tokens.js.
+const CAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true">' + UI_ICON.car + '</svg>';
 const CSS = `
 .rw-shop { position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
-  background: rgba(4, 6, 10, 0.55); pointer-events: auto; touch-action: none;
-  font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f2f4f7; }
+  padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
+  background: rgba(4, 6, 10, 0.6); pointer-events: auto; touch-action: none; }
 .rw-shop.rw-shop-open { display: flex; }
-.rw-shop-box { width: min(600px, calc(100% - 32px)); max-height: calc(100% - 12px); box-sizing: border-box; padding: 8px 10px;
-  background: rgba(12, 16, 22, 0.96); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 12px; }
-.rw-shop-head { display: flex; justify-content: space-between; align-items: baseline; height: 22px; font-size: 13px; letter-spacing: 0.06em; }
-.rw-shop-bal { font-size: 14px; }
-.rw-shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
-.rw-shop-item { min-height: 48px; padding: 4px 6px; border-radius: 9px; border: 2px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.07); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-.rw-shop-item small { font-size: 11px; font-weight: 600; opacity: 0.85; display: flex; align-items: center; gap: 3px; }
-.rw-shop-item small i { font-style: normal; margin-left: auto; padding-left: 4px; font-size: 9.5px; letter-spacing: 0.03em; color: #f2f4f7; opacity: 0.7; white-space: nowrap; }
-.rw-shop-item small u { text-decoration: none; padding: 1px 5px; border-radius: 5px; background: #e2733a; color: #14100c; font-weight: 800; }
-.rw-shop-item.rw-poor small u { background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.55); }
-.rw-shop-item.rw-hand { border-color: #8fd18a; }
-.rw-shop-item svg { width: 12px; height: 12px; }
-.rw-shop-item.rw-locked { background: rgba(0, 0, 0, 0.35); }
-.rw-shop-item.rw-locked small { color: #ffc46b; opacity: 1; }
-.rw-shop-item.rw-pick { border-color: #e2733a; box-shadow: 0 0 0 2px rgba(242, 141, 85, 0.4); }
-.rw-shop-foot { display: flex; align-items: center; gap: 8px; }
-.rw-shop-msg { flex: 1; font-weight: 600; font-size: 12px; }
-.rw-shop-btn { min-width: 104px; height: 48px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.1); color: inherit; font: inherit; font-size: 14px; letter-spacing: 0.05em; }
+.rw-shop-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
+.rw-shop-head { flex: none; padding-left: var(--ui-s1); }
+.rw-shop-cols { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-s3); }
+.rw-shop-grid { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s2); align-content: start; padding: 2px; }
+.rw-shop-item { position: relative; min-height: 58px; padding: 4px var(--ui-s3); border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
+  background: var(--ui-raise); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; touch-action: manipulation; }
+.rw-shop-item > span { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 28px); }
+.rw-shop-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-good); display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.rw-shop-item small i { position: absolute; right: 10px; top: 8px; display: flex; color: var(--ui-dim); }
+.rw-shop-item small i svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-shop-item small u { text-decoration: none; margin-left: auto; padding: 1px 10px; border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-ink); font-weight: 800; }
+.rw-shop-item.rw-poor small u { background: var(--ui-raise-2); color: var(--ui-dim); }
+.rw-shop-item.rw-hand { box-shadow: inset 0 0 0 2px var(--ui-good); }
+.rw-shop-item small > svg { width: 16px; height: 16px; flex: none; }
+.rw-shop-item.rw-locked { background: rgba(0, 0, 0, 0.3); }
+.rw-shop-item.rw-locked small { color: var(--ui-warn); }
+.rw-shop-item.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-shop-side { flex: 0 0 210px; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
+.rw-shop-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-weight: 500; font-size: var(--ui-t-body); line-height: 1.3; color: var(--ui-text); padding-top: var(--ui-s1); }
+.rw-shop-key { flex: none; display: flex; align-items: center; gap: var(--ui-s2); margin: 0; color: var(--ui-dim); font-size: var(--ui-t-body); font-weight: 500; line-height: 1.2; }
+.rw-shop-key svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-shop-btn { flex: none; width: 100%; }
+@media (min-height: 400px) { .rw-shop-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-shop-item { min-height: 64px; } }
 `;
 
 export function createWallet(game, uiRoot) {
@@ -108,7 +116,6 @@ export function createWallet(game, uiRoot) {
     remember(w.arms);
     return r;
   }
-  const where = (id) => (WEAPONS[id].driveBy ? 'FOOT + DRIVE-BY' : 'FOOT ONLY');
   const boughtText = (id, r) => 'Bought the ' + WEAPONS[id].name + (r === 'later' ? '. On foot only: in your hand when you step out' : r === 'gun' && driving() ? '. It is your drive-by gun' : '. It is in your hand');
   // The wheel's pick in a car or boat of a weapon that cannot be fired from
   // the seat (ui/combathud.js): it goes to the hand for the next step out.
@@ -126,7 +133,7 @@ export function createWallet(game, uiRoot) {
     if (!panel) return;
     const b = bal();
     shownBal = b;
-    balEl.textContent = fmt(b) + ' POINTS';
+    balEl.textContent = fmt(b) + ' pts';
     const arms = game.player && game.player.walker && game.player.walker.arms;
     const hand = arms ? (driving() && !weaponLocked(arms.lastGun) ? arms.lastGun : arms.weapon) : '';
     for (const id of WEAPON_IDS) {
@@ -137,12 +144,12 @@ export function createWallet(game, uiRoot) {
       it.el.classList.toggle('rw-poor', locked && price > b);
       it.el.classList.toggle('rw-pick', locked && id === picked);
       it.el.classList.toggle('rw-hand', !locked && id === hand);
-      const state = locked ? fmt(price) : id === hand ? 'IN HAND' : 'OWNED';
+      const state = locked ? fmt(price) : id === hand ? 'In hand' : 'Owned';
       it.el.setAttribute('aria-label', WEAPONS[id].name + (locked ? ', locked, buy for ' + fmt(price) + ' points' : ', ' + state.toLowerCase()) + ', ' + (WEAPONS[id].driveBy ? 'on foot and drive-by' : 'on foot only'));
       const text = state + (locked && price > b ? '!' : '');
       if (it.text !== text) {
         it.text = text;
-        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>BUY</u>' : '') + '<i>' + where(id) + '</i>';
+        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>BUY</u>' : '') + (WEAPONS[id].driveBy ? '<i>' + CAR_SVG + '</i>' : '');
       }
     }
     const lockedPick = !!picked && weaponLocked(picked);
@@ -179,17 +186,19 @@ export function createWallet(game, uiRoot) {
       parent.appendChild(e);
       return e;
     };
+    ensureUiTokens(document);
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
     panel = mk('div', 'rw-shop', uiRoot);
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'Buy weapons');
-    const box = mk('div', 'rw-shop-box', panel);
-    const head = mk('div', 'rw-shop-head', box);
-    mk('span', '', head, 'WEAPONS');
-    balEl = mk('span', 'rw-shop-bal', head);
-    const grid = mk('div', 'rw-shop-grid', box);
+    const box = mk('div', 'rw-shop-box rw-ui-sheet', panel);
+    const head = mk('div', 'rw-shop-head rw-ui-head', box);
+    mk('h2', 'rw-ui-title', head, 'Weapons');
+    balEl = mk('span', 'rw-shop-bal rw-ui-chip', head);
+    const cols = mk('div', 'rw-shop-cols', box);
+    const grid = mk('div', 'rw-shop-grid', cols);
     for (const id of WEAPON_IDS) {
       const b = mk('button', 'rw-shop-item', grid);
       b.type = 'button';
@@ -198,10 +207,13 @@ export function createWallet(game, uiRoot) {
       items[id] = { el: b, sub: mk('small', '', b), text: '' };
       b.addEventListener('click', () => tapItem(id));
     }
-    const foot = mk('div', 'rw-shop-foot', box);
-    msgEl = mk('div', 'rw-shop-msg', foot);
+    const side = mk('div', 'rw-shop-side', cols);
+    msgEl = mk('div', 'rw-shop-msg', side);
     msgEl.setAttribute('aria-live', 'polite');
-    const closeBtn = mk('button', 'rw-shop-btn rw-shop-close', foot, 'CLOSE');
+    const key = mk('p', 'rw-shop-key', side);
+    key.innerHTML = CAR_SVG;
+    mk('span', '', key, 'Also fires from a car or boat');
+    const closeBtn = mk('button', 'rw-shop-btn rw-shop-close rw-ui-btn', side, 'CLOSE');
     closeBtn.type = 'button';
     closeBtn.addEventListener('click', close);
     // Touches on the panel never reach the game controls under it.

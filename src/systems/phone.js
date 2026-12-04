@@ -14,53 +14,65 @@
 //
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist.
-import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord, metersText } from '../core/phone.js';
+import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord } from '../core/phone.js';
 import { createGallery, nextZoom, zoomRect, photoSize } from '../core/photo.js';
+import { formatDistance } from '../core/units.js';
+import { storeRows } from '../core/uikit.js';
+import { ensureUiTokens, uiIcon, STORE_ICON } from '../ui/tokens.js';
 
-// Every touch target is at least 44 px; the frame fits 690 x 280.
+// Every touch target is at least 48 px, every text 16 px; the frame fits 640 x 360.
+// The look is the shared token set (ui/tokens.js).
 const CSS = `
 .rw-ph { position: absolute; inset: 0; z-index: 61; display: none; align-items: center; justify-content: center;
-  background: rgba(4, 6, 10, 0.4); pointer-events: auto; touch-action: none;
-  font: 600 13px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef1f5; }
+  padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
+  background: rgba(4, 6, 10, 0.45); pointer-events: auto; touch-action: none;
+  font: 500 var(--ui-t-body)/1.25 var(--ui-font); color: var(--ui-text); -webkit-font-smoothing: antialiased; }
 .rw-ph.rw-ph-open { display: flex; }
-.rw-ph-frame { position: relative; width: min(548px, calc(100% - 24px)); height: min(304px, calc(100% - 10px)); box-sizing: border-box;
-  padding: 7px 9px 7px 26px; border-radius: 26px; background: linear-gradient(160deg, #2b2f38, #14161b 60%);
-  border: 1.5px solid #555b68; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), inset 0 0 0 2px #0a0b0e; }
-.rw-ph-frame::before { content: ""; position: absolute; left: 10px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #07080a; box-shadow: 0 -34px 0 -1px #1d2430, 0 -34px 0 0 #07080a; }
-.rw-ph-frame::after { content: ""; position: absolute; right: 60px; top: -4px; width: 46px; height: 3px; border-radius: 2px 2px 0 0; background: #555b68; }
-.rw-ph-screen { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 17px; overflow: hidden; background: linear-gradient(180deg, #16324a, #0f1d2c 70%); }
-.rw-ph-bar { display: flex; align-items: center; height: 44px; flex: none; background: rgba(0, 0, 0, 0.35); }
-.rw-ph-bar b { flex: 1; padding-left: 6px; font-size: 15px; letter-spacing: 0.03em; }
-.rw-ph-bar span { padding: 0 8px; font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
-.rw-ph-ib { width: 48px; height: 44px; flex: none; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 20px; }
-.rw-ph-ib:active, .rw-ph-btn:active, .rw-ph-app:active { background: rgba(255, 255, 255, 0.2); }
-.rw-ph-body { flex: 1; min-height: 0; padding: 6px 8px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; }
-.rw-ph-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: center; height: 100%; }
-.rw-ph-app { min-height: 84px; padding: 4px 2px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.rw-ph-app i { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
-.rw-ph-app svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.rw-ph-row { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.rw-ph *, .rw-ph *::before, .rw-ph *::after { box-sizing: border-box; }
+.rw-ph-frame { position: relative; width: min(680px, 100%); height: min(352px, 100%);
+  padding: 8px 10px 8px 26px; border-radius: 30px; background: linear-gradient(160deg, #2b2f38, #14161b 60%);
+  box-shadow: inset 0 0 0 1.5px #555b68, inset 0 0 0 4px #0a0b0e, var(--ui-shadow); }
+.rw-ph-frame::before { content: ""; position: absolute; left: 11px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #07080a; box-shadow: 0 -34px 0 -1px #1d2430, 0 -34px 0 0 #07080a; }
+.rw-ph-screen { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #15293b, #0e1722 70%); }
+.rw-ph-bar { display: flex; align-items: center; height: 48px; flex: none; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 -1px var(--ui-line); }
+.rw-ph-bar b { flex: 1; padding-left: 4px; font-size: 20px; font-weight: 750; letter-spacing: 0.01em; }
+.rw-ph-bar span { padding: 0 8px; font-size: var(--ui-t-body); color: var(--ui-dim); font-variant-numeric: tabular-nums; }
+.rw-ph-ib { width: 52px; height: 48px; flex: none; padding: 0; border: 0; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.rw-ph-ib svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ph-ib:active, .rw-ph-btn:active, .rw-ph-app:active { background: var(--ui-raise-3); }
+.rw-ph-body { flex: 1; min-height: 0; padding: var(--ui-s2) var(--ui-s3); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.rw-ph-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--ui-s2); align-content: center; min-height: 100%; }
+.rw-ph-home .rw-ui-row { grid-column: 1 / -1; }
+.rw-ph-app { min-height: 96px; padding: 4px 2px; border: 0; border-radius: var(--ui-r-card); background: transparent; color: inherit; font: inherit; font-weight: 650; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
+.rw-ph-app i { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35); }
+.rw-ph-app svg { width: 32px; height: 32px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ph-row { display: flex; align-items: center; gap: var(--ui-s2); min-height: 60px; padding: 6px 6px 6px var(--ui-s3); margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-ph-row div { flex: 1; min-width: 0; }
 .rw-ph-row div b, .rw-ph-row div small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rw-ph-row small { font-size: 11px; font-weight: 500; opacity: 0.8; }
-.rw-ph-btn { min-width: 64px; height: 44px; flex: none; padding: 0 10px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 12px; letter-spacing: 0.04em; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.rw-ph-btn.rw-ph-on { border-color: #8fd18a; background: rgba(143, 209, 138, 0.22); }
-.rw-ph-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.rw-ph-grid2 .rw-ph-btn { justify-content: flex-start; gap: 6px; text-align: left; }
-.rw-ph-grid2 .rw-ph-btn small { font-size: 10.5px; font-weight: 500; opacity: 0.75; margin-left: auto; }
-.rw-ph-note { margin: 6px 2px 2px; font-size: 11.5px; font-weight: 500; opacity: 0.85; }
-.rw-ph-warn { opacity: 1; font-weight: 700; color: #ffb38a; }
-.rw-ph-seg { display: flex; gap: 6px; }
+.rw-ph-row div b { font-weight: 700; }
+.rw-ph-row small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
+.rw-ph-btn { min-width: 76px; height: 48px; flex: none; padding: 0 12px; border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
+  background: var(--ui-raise-2); color: inherit; font: inherit; font-weight: 700; letter-spacing: 0.02em; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.rw-ph-btn.rw-ph-on { box-shadow: inset 0 0 0 2px var(--ui-good); background: rgba(143, 209, 138, 0.2); }
+.rw-ph-btn.rw-ph-start, .rw-ph-btn.rw-ph-route { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); color: var(--ui-accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.rw-ph-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ui-s2); }
+.rw-ph-grid2 .rw-ph-btn { justify-content: flex-start; gap: 6px; text-align: left; height: 56px; min-width: 0; overflow: hidden; }
+.rw-ph-grid2 .rw-ph-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ph-grid2 .rw-ph-btn small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); margin-left: auto; white-space: nowrap; }
+.rw-ph-note { margin: var(--ui-s2) 2px; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); line-height: 1.3; }
+.rw-ph-h { margin: var(--ui-s3) 2px var(--ui-s2); font-size: var(--ui-t-body); font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-accent-hi); }
+.rw-ph-warn { font-weight: 700; color: #ffb38a; }
+.rw-ph-seg { display: flex; gap: var(--ui-s2); }
 .rw-ph-seg .rw-ph-btn { flex: 1; }
-.rw-ph-thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
-.rw-ph-thumb { height: 46px; padding: 0; border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 6px; overflow: hidden; background: #000; }
+.rw-ph-all { width: 100%; }
+.rw-ph-thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.rw-ph-thumb { height: 52px; padding: 0; border: 0; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3); border-radius: 8px; overflow: hidden; background: #000; }
 .rw-ph-thumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rw-ph-view { display: flex; gap: 6px; height: 100%; }
+.rw-ph-view { display: flex; gap: var(--ui-s2); height: 100%; }
 .rw-ph-view figure { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
-.rw-ph-view canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; border-radius: 6px; }
-.rw-ph-view figcaption { height: 16px; font-size: 11px; font-weight: 500; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rw-ph-side { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; width: 140px; flex: none; }
+.rw-ph-view canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; border-radius: 8px; }
+.rw-ph-view figcaption { height: 22px; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ph-side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; width: 176px; flex: none; }
 .rw-ph-side .rw-ph-btn { min-width: 0; padding: 0 4px; }
 .rw-ph-finder { display: none; position: absolute; inset: 0; }
 .rw-ph.rw-ph-cam { background: transparent; }
@@ -73,14 +85,14 @@ const CSS = `
 .rw-ph-finder em:nth-child(2) { right: 12px; top: 12px; border-width: 2px 2px 0 0; }
 .rw-ph-finder em:nth-child(3) { left: 12px; bottom: 12px; border-width: 0 0 2px 2px; }
 .rw-ph-finder em:nth-child(4) { right: 12px; bottom: 12px; border-width: 0 2px 2px 0; }
-.rw-ph-fb { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 22px); width: 56px; height: 48px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.6);
-  background: rgba(10, 12, 16, 0.6); color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 0; }
-.rw-ph-shut { top: 50%; margin-top: -32px; height: 64px; width: 64px; right: calc(env(safe-area-inset-right, 0px) + 18px); border-radius: 50%; border: 4px solid #fff; background: rgba(255, 255, 255, 0.35); }
+.rw-ph-fb { position: absolute; right: calc(var(--ui-sr) + 22px); min-width: 64px; height: 48px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.6);
+  background: rgba(10, 12, 16, 0.6); color: #fff; font: 700 16px/1 var(--ui-font); padding: 0 8px; white-space: nowrap; }
+.rw-ph-shut { top: 50%; margin-top: -32px; height: 64px; width: 64px; right: calc(var(--ui-sr) + 22px); border-radius: 50%; border: 4px solid #fff; background: rgba(255, 255, 255, 0.35); }
 .rw-ph-shut:active { background: #fff; }
 .rw-ph-zoom { top: calc(50% - 96px); }
 .rw-ph-gal { top: calc(50% + 48px); }
-.rw-ph-fback { left: calc(env(safe-area-inset-left, 0px) + 22px); right: auto; top: 22px; }
-.rw-ph-fmsg { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: rgba(10, 12, 16, 0.6); font-size: 12px; white-space: nowrap; }
+.rw-ph-fback { left: calc(var(--ui-sl) + 22px); right: auto; top: 22px; }
+.rw-ph-fmsg { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; border-radius: 10px; background: rgba(10, 12, 16, 0.7); font-size: var(--ui-t-body); white-space: nowrap; }
 .rw-ph-fmsg:empty { display: none; }
 .rw-ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
 .rw-ph-flash.rw-ph-pop { opacity: 0.85; transition: none; }
@@ -182,7 +194,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const p = { x: j.x, z: j.z, label: j.name };
     if (game.map && game.map.setWaypoint) game.map.setWaypoint(p);
     else game.waypoint = { x: j.x, z: j.z };
-    toast('Marked: ' + j.name + ', ' + metersText(j.meters), 3);
+    toast('GPS set: ' + j.name + ', ' + formatDistance(j.meters), 3);
     close();
     return true;
   }
@@ -191,7 +203,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const it = game.interiors;
     if (!it || !it.route || !it.route(id)) return false;
     const pin = (it.pins || []).find((x) => x.shop === id);
-    toast('Route to ' + (pin ? pin.label : 'the shop'), 3);
+    toast('GPS set: ' + (pin ? pin.label : 'the store'), 3);
     close();
     return true;
   }
@@ -320,6 +332,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
   function build() {
     if (panel || !uiRoot || typeof document === 'undefined') return !!panel;
+    ensureUiTokens(document);
     mk('style', '', document.head).textContent = CSS;
     panel = mk('div', 'rw-ph', uiRoot);
     panel.setAttribute('role', 'dialog');
@@ -327,10 +340,10 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const frame = mk('div', 'rw-ph-frame', panel);
     const screen = mk('div', 'rw-ph-screen', frame);
     const bar = mk('div', 'rw-ph-bar', screen);
-    btn('rw-ph-ib rw-ph-back', bar, '‹', 'Back', goBack);
+    btn('rw-ph-ib rw-ph-back', bar, '', 'Back', goBack).innerHTML = uiIcon('back');
     titleEl = mk('b', '', bar);
     clockEl = mk('span', '', bar);
-    btn('rw-ph-ib rw-ph-x', bar, '×', 'Put the phone away', () => close());
+    btn('rw-ph-ib rw-ph-x', bar, '', 'Put the phone away', () => close()).innerHTML = uiIcon('close');
     body = mk('div', 'rw-ph-body', screen);
     const finder = mk('div', 'rw-ph-finder', panel);
     for (let i = 0; i < 4; i++) mk('em', '', finder);
@@ -354,19 +367,33 @@ export function createPhone(game, uiRoot = null, storage = null) {
       i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[a.id][1] + '</svg>';
       mk('span', '', b, a.name);
     }
+    // The nearest walk-in store, one tap from the GPS line.
+    const rows = storeRows(game.interiors && game.interiors.pins, game.player ? game.player.x : 0, game.player ? game.player.z : 0);
+    if (rows.length) storeRow(g, rows[0], 'Nearest store: ');
+  }
+  function storeRow(parent, row, lead) {
+    const el = mk('div', 'rw-ui-row rw-ph-store', parent);
+    el.dataset.shop = row.id;
+    const dot = mk('i', 'rw-ui-dot', el);
+    dot.innerHTML = uiIcon(STORE_ICON[row.id] || 'store');
+    dot.style.color = row.color;
+    const d = mk('div', '', el);
+    mk('b', '', d, lead + row.name);
+    mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
+    btn('rw-ph-btn rw-ph-route', el, 'ROUTE', 'Route to ' + row.name + ', ' + row.distance, () => routeShop(row.id));
   }
   function paintShops() {
     const pins = game.interiors && game.interiors.pins ? game.interiors.pins : [];
     if (!pins.length) return;
-    mk('p', 'rw-ph-note', body, 'Shops');
+    mk('p', 'rw-ph-h', body, 'Stores');
     const px = game.player ? game.player.x : 0, pz = game.player ? game.player.z : 0;
-    for (const pin of pins) {
-      const row = mk('div', 'rw-ph-row', body);
-      row.dataset.shop = pin.shop;
-      const d = mk('div', '', row);
-      mk('b', '', d, pin.label);
-      mk('small', '', d, 'Shop, ' + metersText(Math.hypot(pin.x - px, pin.z - pz)) + ' away');
-      btn('rw-ph-btn rw-ph-route', row, 'ROUTE', 'Route to ' + pin.label, () => routeShop(pin.shop));
+    for (const row of storeRows(pins, px, pz)) {
+      const el = mk('div', 'rw-ph-row', body);
+      el.dataset.shop = row.id;
+      const d = mk('div', '', el);
+      mk('b', '', d, row.name);
+      mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
+      btn('rw-ph-btn rw-ph-route', el, 'ROUTE', 'Route to ' + row.name, () => routeShop(row.id));
     }
   }
   function paintJobs() {
@@ -381,12 +408,12 @@ export function createPhone(game, uiRoot = null, storage = null) {
       const d = mk('div', '', row);
       mk('b', '', d, j.name);
       const best = j.job && game.jobs.best ? game.jobs.best(j.id) : 0;
-      mk('small', '', d, jobTypeWord(j.type) + ', ' + metersText(j.meters) + ' away' + (best > 0 ? ', best ' + Math.floor(best / 60) + ':' + String(Math.floor(best % 60)).padStart(2, '0') : ''));
-      btn('rw-ph-btn rw-ph-mark', row, 'MARK', 'Mark ' + j.name + ' on the map', () => markJob(j.id));
+      mk('small', '', d, jobTypeWord(j.type) + ' \u00b7 ' + formatDistance(j.meters) + (best > 0 ? ', best ' + Math.floor(best / 60) + ':' + String(Math.floor(best % 60)).padStart(2, '0') : ''));
+      btn('rw-ph-btn rw-ph-mark', row, 'GPS', 'Set the GPS to ' + j.name, () => markJob(j.id));
       btn('rw-ph-btn rw-ph-start', row, 'START', 'Start ' + j.name, () => startJob(j.id));
     }
     paintShops();
-    mk('p', 'rw-ph-note', body, 'START works in the right kind of craft. A job leads you to its start first. A race or course is marked on the map instead.');
+    mk('p', 'rw-ph-note', body, 'GPS draws the route to a job. START works in the right kind of craft; a job leads you to its start first.');
   }
   function paintRadio() {
     const r = game.radio;
@@ -400,7 +427,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat.');
   }
   function paintSettings() {
-    mk('p', 'rw-ph-note', body, 'Graphics quality');
+    mk('p', 'rw-ph-h', body, 'Graphics quality');
     const seg = mk('div', 'rw-ph-seg', body);
     const q = settings().quality;
     for (const [v, name] of [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']]) {

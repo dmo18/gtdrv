@@ -1,37 +1,42 @@
+import { ensureUiTokens } from './tokens.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
 // (systems/wallet.js), so there is one buy flow for them.
-// Every touch target is at least 48 px tall; the panel fits 690 x 280.
+// Every touch target is at least 48 px, every text 16 px; the panel fits 640 x 360.
+// Two panes: the things on sale on the left (the list scrolls when it must),
+// the colors, the price line and BUY on the right. The look is ui/tokens.js.
 const CSS = `
 .rw-store { position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
-  background: rgba(4, 6, 10, 0.3); pointer-events: auto; touch-action: none;
-  font: 700 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f2f4f7; }
+  padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
+  background: rgba(4, 6, 10, 0.45); pointer-events: auto; touch-action: none; }
 .rw-store.rw-store-open { display: flex; }
-.rw-store-box { width: min(664px, calc(100% - 16px)); max-height: calc(100% - 8px); box-sizing: border-box; padding: 6px 8px;
-  background: rgba(12, 16, 22, 0.9); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 12px; }
-.rw-store-head { display: flex; justify-content: space-between; align-items: baseline; height: 20px; font-size: 13px; letter-spacing: 0.06em; }
-.rw-store-bal { font-size: 14px; }
-.rw-store-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 3px 0 5px; }
-.rw-store-grid.rw-store-wide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.rw-store-item { min-height: 48px; padding: 3px 5px; border-radius: 9px; border: 2px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.07); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-.rw-store-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rw-store-item small { font-size: 11px; font-weight: 600; opacity: 0.85; display: flex; align-items: center; gap: 4px; }
-.rw-store-item small b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.5); }
-.rw-store-item.rw-owned small { color: #8fd18a; opacity: 1; }
-.rw-store-item.rw-poor small { color: #ffc46b; opacity: 1; }
-.rw-store-item.rw-pick { border-color: #e2733a; box-shadow: 0 0 0 2px rgba(242, 141, 85, 0.4); }
-.rw-store-paints { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin: 0 0 5px; }
-.rw-store-paint { height: 48px; border-radius: 9px; border: 2px solid rgba(255, 255, 255, 0.3); padding: 0; }
-.rw-store-paint.rw-pick { border-color: #ffffff; box-shadow: 0 0 0 2px #e2733a; }
-.rw-store-foot { display: flex; align-items: center; gap: 8px; }
-.rw-store-msg { flex: 1; font-weight: 600; font-size: 12px; }
-.rw-store-btn { min-width: 104px; height: 48px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.1); color: inherit; font: inherit; font-size: 14px; letter-spacing: 0.05em; padding: 0 10px; }
-.rw-store-buy { background: #e2733a; color: #14100c; border-color: #e2733a; min-width: 132px; }
-.rw-store-buy[disabled] { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.5); border-color: rgba(255, 255, 255, 0.2); }
+.rw-store-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
+.rw-store-head { flex: none; padding-left: var(--ui-s1); }
+.rw-store-cols { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-s3); }
+.rw-store-grid { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-s2); align-content: start; padding: 2px; }
+.rw-store-item { min-height: 58px; padding: 4px 10px; border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
+  background: var(--ui-raise); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; touch-action: manipulation; }
+.rw-store-item span { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rw-store-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.rw-store-item small b { display: inline-block; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.rw-store-item.rw-owned small { color: var(--ui-good); }
+.rw-store-item.rw-poor small { color: var(--ui-warn); }
+.rw-store-item.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-store-side { flex: 0 0 204px; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
+.rw-store-paints { flex: none; display: grid; grid-template-columns: repeat(4, 48px); gap: 4px; }
+.rw-store-paint { width: 48px; height: 48px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); padding: 0; touch-action: manipulation; }
+.rw-store-paint.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
+.rw-store-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; align-items: center; font-weight: 500; font-size: var(--ui-t-body); line-height: 1.25; color: var(--ui-text); }
+.rw-store-foot { flex: none; display: flex; gap: var(--ui-s2); }
+.rw-store-btn { flex: 1 1 0; min-width: 0; padding: 0 var(--ui-s2); }
+.rw-store-buy { flex: 1.5 1 0; }
+.rw-store-buy[disabled] { background: var(--ui-raise); color: var(--ui-dim); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 1; }
+@media (min-height: 400px) { .rw-store-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-store-item { min-height: 64px; } }
 `;
+// 'CORAL MOTORS' (the sign) reads as a title here: 'Coral Motors'.
+const titleCase = (t) => String(t || '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 
 /**
@@ -48,24 +53,27 @@ export function createShopPanel(uiRoot, handlers) {
     parent.appendChild(e);
     return e;
   };
+  ensureUiTokens(document);
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
   const panel = mk('div', 'rw-store', uiRoot);
   panel.setAttribute('role', 'dialog');
-  const box = mk('div', 'rw-store-box', panel);
-  const head = mk('div', 'rw-store-head', box);
-  const titleEl = mk('span', '', head);
-  const balEl = mk('span', 'rw-store-bal', head);
-  const grid = mk('div', 'rw-store-grid', box);
-  const paints = mk('div', 'rw-store-paints', box);
-  const foot = mk('div', 'rw-store-foot', box);
-  const msgEl = mk('div', 'rw-store-msg', foot);
+  const box = mk('div', 'rw-store-box rw-ui-sheet', panel);
+  const head = mk('div', 'rw-store-head rw-ui-head', box);
+  const titleEl = mk('h2', 'rw-ui-title', head);
+  const balEl = mk('span', 'rw-store-bal rw-ui-chip', head);
+  const cols = mk('div', 'rw-store-cols', box);
+  const grid = mk('div', 'rw-store-grid', cols);
+  const side = mk('div', 'rw-store-side', cols);
+  const paints = mk('div', 'rw-store-paints', side);
+  const msgEl = mk('div', 'rw-store-msg', side);
   msgEl.setAttribute('aria-live', 'polite');
-  const buyBtn = mk('button', 'rw-store-btn rw-store-buy', foot, 'BUY');
+  const foot = mk('div', 'rw-store-foot', side);
+  const buyBtn = mk('button', 'rw-store-btn rw-store-buy rw-ui-btn rw-ui-primary', foot, 'BUY');
   buyBtn.type = 'button';
   buyBtn.addEventListener('click', () => handlers.onAction());
-  const closeBtn = mk('button', 'rw-store-btn rw-store-close', foot, 'CLOSE');
+  const closeBtn = mk('button', 'rw-store-btn rw-store-close rw-ui-btn', foot, 'CLOSE');
   closeBtn.type = 'button';
   closeBtn.addEventListener('click', () => handlers.onClose());
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
@@ -76,7 +84,6 @@ export function createShopPanel(uiRoot, handlers) {
     paints.textContent = '';
     itemEls = {};
     paintEls = [];
-    grid.classList.toggle('rw-store-wide', !view.paints);
     for (const l of view.lines) {
       const b = mk('button', 'rw-store-item', grid);
       b.type = 'button';
@@ -109,14 +116,14 @@ export function createShopPanel(uiRoot, handlers) {
         builtFor = view.title;
       }
       panel.setAttribute('aria-label', view.title);
-      titleEl.textContent = view.title;
-      balEl.textContent = view.balanceText;
+      titleEl.textContent = titleCase(view.title);
+      balEl.textContent = view.balanceText.replace(' POINTS', ' pts');
       for (const l of view.lines) {
         const it = itemEls[l.id];
         it.el.classList.toggle('rw-owned', l.owned);
         it.el.classList.toggle('rw-poor', l.poor);
         it.el.classList.toggle('rw-pick', l.picked);
-        it.state.textContent = l.state;
+        it.state.textContent = l.on ? 'Wearing' : l.owned ? 'Owned' : l.state + ' pts';
         it.el.setAttribute('aria-label', l.name + ', ' + (l.owned ? l.state.toLowerCase() : l.price + ' points'));
       }
       for (let i = 0; i < paintEls.length; i++) paintEls[i].classList.toggle('rw-pick', i === view.paint);

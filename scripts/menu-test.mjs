@@ -570,7 +570,7 @@ try {
     window.rw.game.paused = true; window.rw.game.events.emit('pause', true);
   });
   const tiles = await ev(() => [...document.querySelectorAll('.rw-menu-tile')].map((b) => b.dataset.role + ':' + b.innerText.replace(/\n/g, ' ')));
-  check('hub: Records, Daily Three, Customize and Skip intro tiles', ['records:Records 2 / 12 medals', 'daily:Daily Three 0 / 3 today', 'customize:Customize Paint and wheels, free', 'intro:Skip intro No more guide lines'].every((t) => tiles.includes(t)), JSON.stringify(tiles));
+  check('hub: Records, Daily Three, Customize and Skip intro tiles', ['records:Records 2 / 12 medals', 'daily:Daily Three 0 / 3 today', 'customize:Customize Paint and wheels', 'intro:Skip intro Guide lines off'].every((t) => tiles.includes(t)), JSON.stringify(tiles));
   // Records: the pause button, then the tile: two taps from play.
   await page.locator('[data-role="records"]').tap();
   const recText = await page.locator('.rw-menu-body').innerText();
@@ -630,9 +630,9 @@ try {
   await page.locator('[data-role="look-reset"]').tap();
   check('customize: Back to stock clears the saved look', JSON.stringify((await stored()).loop.looks) === '{}');
   await page.locator('[data-role="customize-done"]').tap();
-  check('customize: Done returns to the hub, the menu is whole again', (await page.locator('.rw-menu-title').innerText()) === 'Resume' && !(await ev(() => document.querySelector('.rw-menu').classList.contains('rw-menu-see'))));
+  check('customize: Done returns to the hub, the menu is whole again', (await page.locator('.rw-menu-title').innerText()) === 'Paused' && !(await ev(() => document.querySelector('.rw-menu').classList.contains('rw-menu-see'))));
   await page.locator('[data-role="intro"]').tap();
-  check('intro: Skip intro skips it; the tile then offers Replay intro', (await ev(() => window.rw.log.intro)) === 'skipped' && (await ev(() => document.querySelector('[data-role="intro"]').innerText.replace(/\n/g, ' '))) === 'Replay intro The first five minutes' && (await isOpen()));
+  check('intro: Skip intro skips it; the tile then offers Replay intro', (await ev(() => window.rw.log.intro)) === 'skipped' && (await ev(() => document.querySelector('[data-role="intro"]').innerText.replace(/\n/g, ' '))) === 'Replay intro First five minutes' && (await isOpen()));
   await page.locator('[data-role="intro"]').tap();
   check('intro: Replay intro starts it again and resumes', (await ev(() => window.rw.log.intro)) === 'replayed' && !(await isOpen()));
   // Layout of the three screens at the three sizes: targets 48 or more, nothing off screen; only Records and Customize scroll.

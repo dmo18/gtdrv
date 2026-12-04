@@ -5,7 +5,9 @@
 import { fillMapPicker } from './mappicker.js';
 import { shortStreet, formatEta } from '../core/route.js';
 import { formatDistance } from '../core/units.js';
-import { createPinMerge, mergePins, nearestPin } from '../core/pinmerge.js';
+import { createPinMerge, mergePins } from '../core/pinmerge.js';
+import { edgePointer, pinAt, storeRows, destinationText, STORE_SELLS } from '../core/uikit.js';
+import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 
 const MAP_PX = 2048;
 const COL = {
@@ -42,7 +44,6 @@ const POI_STYLE = {
   landmark: { color: '#ffd24a', name: 'Landmark' },
 };
 const LANDMARK_NAME_ZOOM = 330; // minimap zoom (meters) at which landmark names show
-const LANDMARK_TAP_PX = 30; // a tap this close to a landmark names it
 // Activity markers passed in `state.markers` (races, sky courses, deliveries).
 const ACT_STYLE = {
   street: { color: '#e2733a', name: 'Street race' },
@@ -50,12 +51,15 @@ const ACT_STYLE = {
   sky: { color: '#ffcf5a', name: 'Sky course' },
   delivery: { color: '#8bd66f', name: 'Delivery' },
   stunt: { color: '#b48cff', name: 'Stunt jump' },
-  shop: { color: '#ff6a4a', name: 'Shop' }, // the walk-in places (systems/interiors.js)
+  shop: { color: '#ff6a4a', name: 'Store' }, // the walk-in places (systems/interiors.js)
 };
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
 export const SHOP_MERGE_PX = 30; // shop pins nearer than this on the full map are drawn as one
-const SHOP_TAP_PX = 30; // a tap this close to a shop pin routes to its door
-const GROUP_NAMES = ['Shops', '', '2 shops', '3 shops', '4 shops', '5 shops', '6 shops'];
+export const MAP_HINT = 'Tap a pin or the map to set your GPS';
+const STORE_TAP_PX = 30; // a tap this close to a store pin opens its card
+const PIN_TAP_PX = 18; // a race start, a job, a landmark: a tap on or just beside its icon
+const PLACE_TAP_PX = 13; // a fixed place (garage, marina, airfield): a tap on its icon
+const GROUP_NAMES = ['Stores', '', '2 stores', '3 stores', '4 stores', '5 stores', '6 stores'];
 // GPS route line (src/core/route.js): a bright blue line with a dark edge, white chevrons on the full map.
 export const ROUTE_COLOR = '#3d8bff';
 const ROUTE_EDGE = 'rgba(6, 16, 34, 0.9)';
@@ -489,68 +493,80 @@ export function createMinimap(canvas, mapRenderer) {
 const MAP_CSS = `
 .rw-map-root {
   position: absolute; inset: 0; z-index: 40; display: none; touch-action: none;
-  background: #0e1a20; color: ${COL.text}; font-family: system-ui, sans-serif;
-  --rw-map-sl: env(safe-area-inset-left, 0px); --rw-map-sr: env(safe-area-inset-right, 0px);
-  --rw-map-st: env(safe-area-inset-top, 0px); --rw-map-sb: env(safe-area-inset-bottom, 0px);
+  background: #0e1a20; color: var(--ui-text); font: 500 var(--ui-t-body)/1.25 var(--ui-font); -webkit-font-smoothing: antialiased;
+  --rw-map-sl: var(--ui-sl); --rw-map-sr: var(--ui-sr); --rw-map-st: var(--ui-st); --rw-map-sb: var(--ui-sb);
 }
 .rw-map-root.rw-map-open { display: block; }
+.rw-map-root *, .rw-map-root *::before, .rw-map-root *::after { box-sizing: border-box; }
 .rw-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.rw-map-close {
-  position: absolute; right: calc(var(--rw-map-sr) + 10px); top: calc(var(--rw-map-st) + 10px);
-  width: 56px; height: 56px; border-radius: 50%; border: 2px solid ${COL.accent};
-  background: ${COL.panel}; color: ${COL.text}; font-size: 28px; line-height: 1; cursor: pointer; padding: 0;
+.rw-map-root .rw-ui-btn { background: var(--ui-bg); box-shadow: inset 0 0 0 1px var(--ui-edge), 0 6px 18px rgba(0, 0, 0, 0.4); }
+.rw-map-root .rw-ui-btn:active { background: #2a323f; }
+.rw-map-root .rw-ui-btn.rw-ui-primary { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); }
+.rw-map-root .rw-ui-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-accent-hi), 0 6px 18px rgba(0, 0, 0, 0.4); color: #ffc49e; }
+/* the right column: close, zoom, find me, the key */
+.rw-map-tools {
+  position: absolute; right: calc(var(--rw-map-sr) + 10px); top: calc(var(--rw-map-st) + 8px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
-.rw-map-title {
-  position: absolute; left: calc(var(--rw-map-sl) + 14px); top: calc(var(--rw-map-st) + 12px);
-  font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.8); pointer-events: none;
-}
-.rw-map-title small { display: block; font-weight: 500; letter-spacing: 0.02em; text-transform: none; opacity: 0.7; margin-top: 2px; }
-.rw-map-legend {
-  position: absolute; right: calc(var(--rw-map-sr) + 10px); bottom: calc(var(--rw-map-sb) + 10px);
-  display: grid; grid-template-columns: auto auto; gap: 3px 14px; padding: 6px 10px; opacity: 0.92;
-  background: ${COL.panel}; border: 1px solid rgba(246,239,230,0.22); border-radius: 12px;
-  font-size: 12px; pointer-events: none;
-}
-.rw-map-toast {
-  position: absolute; left: 50%; bottom: calc(var(--rw-map-sb) + 16px); transform: translateX(-50%);
-  padding: 8px 16px; border-radius: 999px; background: ${COL.panel}; border: 1px solid ${COL.accent};
-  font-size: 14px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity 0.25s;
-}
-.rw-map-travelbtn {
-  position: absolute; left: calc(var(--rw-map-sl) + 10px); bottom: calc(var(--rw-map-sb) + 10px);
-  min-width: 112px; height: 52px; padding: 0 18px; border-radius: 999px; border: 2px solid ${COL.accent};
-  background: ${COL.panel}; color: ${COL.text}; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; touch-action: manipulation;
-}
-.rw-map-travel {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box;
-  width: min(560px, calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 24px)); max-height: calc(100% - var(--rw-map-st) - var(--rw-map-sb) - 24px); overflow-y: auto;
-  padding: 10px; border-radius: 16px; background: rgba(14,26,32,0.96); border: 2px solid ${COL.accent}; touch-action: pan-y;
-}
-.rw-map-travelh { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 4px 8px; }
-.rw-map-zoom {
-  position: absolute; right: calc(var(--rw-map-sr) + 14px); top: calc(var(--rw-map-st) + 76px);
-  display: flex; flex-direction: column; gap: 8px;
-}
-.rw-map-zoom button, .rw-map-north {
-  width: 48px; height: 48px; border-radius: 12px; border: 2px solid rgba(246,239,230,0.5); padding: 0;
-  background: ${COL.panel}; color: ${COL.text}; font: inherit; font-size: 26px; font-weight: 800; line-height: 1; cursor: pointer; touch-action: manipulation;
-}
-.rw-map-north {
-  position: absolute; left: calc(var(--rw-map-sl) + 10px); top: calc(var(--rw-map-st) + 52px);
-  width: auto; height: 48px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700;
+.rw-map-close { width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%; }
+.rw-map-close svg { width: 26px; height: 26px; stroke-width: 2.4; }
+.rw-map-zoom { display: flex; flex-direction: column; gap: 8px; }
+.rw-map-zoom button, .rw-map-tool { width: 48px; height: 48px; padding: 0; }
+/* top center: where the GPS leads, or how to set it */
+.rw-map-top {
+  position: absolute; left: 50%; top: calc(var(--rw-map-st) + 8px); transform: translateX(-50%);
+  max-width: calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 164px); pointer-events: none;
 }
 .rw-map-route {
-  position: absolute; left: 50%; top: calc(var(--rw-map-st) + 12px); transform: translateX(-50%); max-width: 44%;
-  padding: 7px 14px; border-radius: 999px; background: rgba(8, 22, 44, 0.9); border: 2px solid ${ROUTE_COLOR};
-  font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px;
+  font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
 }
+.rw-map-route { display: block; line-height: 28px; background: rgba(8, 22, 44, 0.94); border: 2px solid ${ROUTE_COLOR}; }
+.rw-map-route::before { content: "GPS"; margin-right: 8px; padding: 2px 8px; border-radius: 6px; background: ${ROUTE_COLOR}; color: #04101f; font-weight: 800; letter-spacing: 0.04em; }
 .rw-map-route[hidden] { display: none; }
-.rw-map-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.rw-map-legend canvas { width: 18px; height: 18px; }
+/* bottom left: the actions, or the card of the pin that was tapped */
+.rw-map-dock {
+  position: absolute; left: calc(var(--rw-map-sl) + 10px); bottom: calc(var(--rw-map-sb) + 8px);
+  display: flex; gap: 8px; max-width: calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 20px);
+}
+.rw-map-dock[hidden], .rw-map-card[hidden], .rw-map-legend[hidden] { display: none; }
+.rw-map-card {
+  position: absolute; left: calc(var(--rw-map-sl) + 10px); bottom: calc(var(--rw-map-sb) + 64px);
+  width: min(440px, calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 20px));
+  display: flex; align-items: center; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s2) var(--ui-s2) var(--ui-s3);
+}
+.rw-map-card > div { flex: 1 1 auto; min-width: 0; }
+.rw-map-card b, .rw-map-card small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-map-card b { font-size: var(--ui-t-lead); font-weight: 750; }
+.rw-map-card small { font-size: var(--ui-t-body); color: var(--ui-dim); }
+.rw-map-card .rw-ui-btn { box-shadow: inset 0 0 0 1px var(--ui-line); background: var(--ui-raise-2); }
+.rw-map-card .rw-ui-btn.rw-ui-primary { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); min-width: 112px; }
+.rw-map-cardx { width: 48px; padding: 0; }
+.rw-map-legend {
+  position: absolute; right: calc(var(--rw-map-sr) + 74px); bottom: calc(var(--rw-map-sb) + 80px);
+  display: grid; grid-template-columns: auto auto; gap: 4px 16px; padding: 10px 14px; pointer-events: none;
+}
+.rw-map-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
+.rw-map-legend canvas { width: 20px; height: 20px; }
+.rw-map-toast {
+  position: absolute; left: 50%; top: calc(var(--rw-map-st) + 56px); transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px; background: var(--ui-bg); box-shadow: inset 0 0 0 2px var(--ui-accent);
+  font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+}
+/* a list over the map: the stores, the places to travel to */
+.rw-map-travel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(560px, calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 24px)); max-height: calc(100% - var(--rw-map-st) - var(--rw-map-sb) - 16px); overflow-y: auto;
+  padding: var(--ui-s3); touch-action: pan-y; background: #0e1219; z-index: 3;
+}
+.rw-map-travelh { display: flex; align-items: center; gap: var(--ui-s2); margin: 0 0 var(--ui-s2) var(--ui-s1); }
+.rw-map-travelh .rw-ui-btn { width: 48px; padding: 0; background: var(--ui-raise-2); box-shadow: inset 0 0 0 1px var(--ui-line); }
+.rw-map-travel .rw-ui-row .rw-ui-btn { min-width: 104px; }
+.rw-map-travel .rw-ui-note { margin: 0 var(--ui-s1) var(--ui-s2); }
 `;
 
 function injectCss() {
+  ensureUiTokens(document);
   if (document.getElementById('rw-map-style')) return;
   const st = document.createElement('style');
   st.id = 'rw-map-style';
@@ -735,73 +751,88 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   const canvas = document.createElement('canvas');
   canvas.className = 'rw-map-canvas';
   el.appendChild(canvas);
-  const title = document.createElement('div');
-  title.className = 'rw-map-title';
-  title.innerHTML = 'Rustwater<small>Tap to go there, hold to clear</small>';
-  el.appendChild(title);
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'rw-map-close';
-  closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Close map');
-  closeBtn.textContent = '×';
-  el.appendChild(closeBtn);
-  const legend = document.createElement('div');
-  legend.className = 'rw-map-legend';
-  el.appendChild(legend);
-  const toast = document.createElement('div');
-  toast.className = 'rw-map-toast';
-  el.appendChild(toast);
-  // Zoom buttons (next to pinch), the minimap's north-up switch and the route summary.
-  const zoomBox = document.createElement('div');
-  zoomBox.className = 'rw-map-zoom';
-  const zoomBtn = (txt, role, label, f) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = txt; b.dataset.role = role; b.setAttribute('aria-label', label);
-    b.addEventListener('click', () => { setZoom(view.zoom * f, cw / 2, ch / 2); schedule(); });
-    zoomBox.appendChild(b);
+  const mk = (tag, cls, parent, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const mkBtn = (cls, parent, iconName, text, role, label, fn) => {
+    const b = mk('button', 'rw-ui-btn ' + cls, parent);
+    b.type = 'button';
+    if (iconName) b.innerHTML = uiIcon(iconName);
+    if (text) mk('span', '', b, text);
+    b.dataset.role = role;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
     return b;
   };
-  zoomBtn('+', 'map-zoom-in', 'Zoom in', 1.8);
-  zoomBtn('\u2212', 'map-zoom-out', 'Zoom out', 1 / 1.8);
-  el.appendChild(zoomBox);
-  let north = !!northUp;
-  const northBtn = document.createElement('button');
-  northBtn.type = 'button';
-  northBtn.className = 'rw-map-north';
-  northBtn.dataset.role = 'map-northup';
-  const paintNorth = () => {
-    northBtn.textContent = north ? 'Minimap: north up' : 'Minimap: heading up';
-    northBtn.setAttribute('aria-pressed', String(north));
-  };
-  paintNorth();
-  northBtn.addEventListener('click', () => { north = !north; paintNorth(); if (onNorthUp) onNorthUp(north); });
-  el.appendChild(northBtn);
-  const routeEl = document.createElement('div');
-  routeEl.className = 'rw-map-route';
+  // Top center: the destination ("Coral Motors: 0.3 mi, 2 min"). Without one, a line says how to set it as the map opens.
+  const top = mk('div', 'rw-map-top', el);
+  const routeEl = mk('div', 'rw-map-route', top);
   routeEl.dataset.role = 'map-route';
   routeEl.hidden = true;
-  el.appendChild(routeEl);
+  const toast = mk('div', 'rw-map-toast', el);
+  // The right column: close, zoom (next to pinch), find me, the key, the minimap's north-up switch.
+  const tools = mk('div', 'rw-map-tools', el);
+  mkBtn('rw-map-close', tools, 'close', '', 'map-close', 'Close map', () => close());
+  const zoomBox = mk('div', 'rw-map-zoom', tools);
+  mkBtn('', zoomBox, 'plus', '', 'map-zoom-in', 'Zoom in', () => { setZoom(view.zoom * 1.8, cw / 2, ch / 2); schedule(); });
+  mkBtn('', zoomBox, 'minus', '', 'map-zoom-out', 'Zoom out', () => { setZoom(view.zoom / 1.8, cw / 2, ch / 2); schedule(); });
+  mkBtn('rw-map-tool', tools, 'target', '', 'map-center', 'Center the map on you', () => { view.cx = st.x; view.cz = st.z; clampView(); schedule(); });
+  let legendOn = false, legendSet = false;
+  const legendBtn = mkBtn('rw-map-tool', tools, 'key', '', 'map-key', 'Show or hide the map key', () => { legendOn = !legendOn; legendSet = true; paintLegend(); schedule(); });
+  let north = !!northUp;
+  const northBtn = mkBtn('rw-map-tool rw-map-north', tools, 'compass', '', 'map-northup', 'Minimap north up', () => {
+    north = !north;
+    paintNorth();
+    showToast(north ? 'Minimap: north up' : 'Minimap: turns with you');
+    if (onNorthUp) onNorthUp(north);
+  });
+  const paintNorth = () => {
+    northBtn.setAttribute('aria-pressed', String(north));
+    northBtn.setAttribute('aria-label', north ? 'Minimap: north up. Tap to make it turn with you' : 'Minimap: turns with you. Tap for north up');
+  };
+  paintNorth();
+  const legend = mk('div', 'rw-map-legend rw-ui-sheet', el);
+  // The key steps aside while a pin's card is up (they share the bottom of a narrow screen).
+  const paintLegend = () => { legend.hidden = !legendOn || !!sel; legendBtn.setAttribute('aria-pressed', String(legendOn)); };
+  // Bottom left: Stores and Travel.
+  const dock = mk('div', 'rw-map-dock', el);
+  mkBtn('rw-ui-primary rw-map-stores', dock, 'store', 'Stores', 'map-stores', 'Stores: the list, with a route to each', () => toggleSheet('stores'));
   // The Travel list (PLAN_V2 3.4): every region, tap to go. travel = { current, go(id) -> message or '' }.
-  let travelPanel = null;
-  let travelBtn = null;
-  if (travel) {
-    const tb = document.createElement('button');
-    travelBtn = tb;
-    tb.className = 'rw-map-travelbtn';
-    tb.type = 'button';
-    tb.dataset.role = 'map-travel';
-    tb.textContent = 'Travel';
-    tb.setAttribute('aria-label', 'Travel to another part of Miami');
-    el.appendChild(tb);
-    tb.addEventListener('click', () => {
-      if (travelPanel) { travelPanel.remove(); travelPanel = null; return; }
-      travelPanel = document.createElement('div');
-      travelPanel.className = 'rw-map-travel';
-      travelPanel.dataset.role = 'travel-list';
-      const h = document.createElement('div');
-      h.className = 'rw-map-travelh';
-      h.textContent = 'Travel to';
-      travelPanel.appendChild(h);
+  if (travel) mkBtn('rw-map-travelbtn', dock, 'travel', 'Travel', 'map-travel', 'Travel to another part of Miami', () => toggleSheet('travel'));
+  // The card of the pin that was tapped: its name, what it is, how far, and SET GPS.
+  let sel = null; // { x, z, name, kind, icon, color, dest }; dest: it is the GPS destination
+  const card = mk('div', 'rw-map-card rw-ui-sheet', el);
+  card.dataset.role = 'map-card';
+  card.hidden = true;
+  const cardDot = mk('i', 'rw-ui-dot', card);
+  const cardText = mk('div', '', card);
+  const cardName = mk('b', '', cardText);
+  const cardSub = mk('small', '', cardText);
+  const cardGo = mkBtn('rw-ui-primary', card, 'route', 'SET GPS', 'map-setgps', 'Set the GPS to this place', () => setGps());
+  const cardGoText = cardGo.lastChild;
+  mkBtn('rw-map-cardx', card, 'close', '', 'map-card-close', 'Close this card', () => select(null));
+  // One list at a time over the map: the stores or the travel list.
+  let travelPanel = null, sheetKind = '';
+  function closeSheet() {
+    if (travelPanel) travelPanel.remove();
+    travelPanel = null;
+    sheetKind = '';
+  }
+  function toggleSheet(kind) {
+    const same = sheetKind === kind;
+    closeSheet();
+    if (same) return;
+    sheetKind = kind;
+    travelPanel = mk('div', 'rw-map-travel rw-ui-sheet', el);
+    travelPanel.dataset.role = kind === 'stores' ? 'stores-list' : 'travel-list';
+    const head = mk('div', 'rw-map-travelh', travelPanel);
+    mk('h2', 'rw-ui-title', head, kind === 'stores' ? 'Stores' : 'Travel to');
+    mkBtn('', head, 'close', '', 'map-sheet-close', 'Close the list', closeSheet);
+    if (kind === 'travel') {
       fillMapPicker(document, travelPanel, {
         current: travel.current, regionsOnly: true, hint: 'Tap to travel',
         onPick: (id) => {
@@ -809,14 +840,34 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
           if (msg) showToast(msg);
         },
       });
-      el.appendChild(travelPanel);
-    });
+      return;
+    }
+    const pins = [];
+    for (const m of st.markers || []) if (m.type === 'shop') pins.push(m);
+    const rows = storeRows(pins, st.x, st.z);
+    mk('p', 'rw-ui-note', travelPanel, rows.length ? 'ROUTE draws a blue GPS line to the door. Walk in and tap ENTER at the counter.' : 'No walk-in stores on this map. They are on Ocean Drive in Miami Beach.');
+    for (const row of rows) {
+      const line = mk('div', 'rw-ui-row', travelPanel);
+      line.dataset.store = row.id;
+      const dot = mk('i', 'rw-ui-dot', line);
+      dot.innerHTML = uiIcon(STORE_ICON[row.id] || 'store');
+      dot.style.color = row.color;
+      const d = mk('div', '', line);
+      mk('b', '', d, row.name);
+      mk('small', '', d, row.sells + ' · ' + row.distance);
+      mkBtn('rw-ui-primary', line, 'route', 'ROUTE', 'store-route', 'Route to ' + row.name + ', ' + row.distance, () => {
+        closeSheet();
+        select({ x: row.x, z: row.z, name: row.name, kind: row.sells, icon: STORE_ICON[row.id] || 'store', color: row.color });
+        setGps();
+        frame(row.x, row.z);
+      });
+    }
   }
   root.appendChild(el);
 
   const g = canvas.getContext('2d');
   // The map's own buttons and panels: no label under them.
-  const UI_PANELS = [title, northBtn, zoomBox, closeBtn, legend, routeEl, travelBtn];
+  const UI_PANELS = [tools, top, dock, card, legend];
   const view = { cx: 0, cz: 0, ppm: 1, zoom: 1 }; // ppm: css px per meter
   let fitPpm = 1;
   let cw = 1, ch = 1, dpr = 1;
@@ -873,7 +924,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     for (const t of Object.keys(ACT_STYLE)) if (acts.has(t)) entries.push([t, ACT_STYLE[t].name, ACT_STYLE[t].color]);
     if (acts.has('explore-rumour')) entries.push(['explore-rumour', EXPLORE_TYPES['explore-rumour'], EXPLORE_ADV_COLOR]);
     if (acts.has('explore-garage') && !types.has('garage')) entries.push(['explore-garage', EXPLORE_TYPES['explore-garage'], '#f2b84b']);
-    entries.push(['waypoint', 'Waypoint', '#ffffff']);
+    entries.push(['waypoint', 'GPS pin', '#ffffff']);
     for (const [t, name, color] of entries) {
       const span = document.createElement('span');
       const c = document.createElement('canvas');
@@ -1141,16 +1192,94 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     return false;
   }
 
-  // The route summary pill: "To Waypoint: 1.2 mi, 4 min".
+  // The destination line: "Coral Motors: 1.2 mi, 4 min". Without a destination the hint shows in its place.
   function paintRouteInfo() {
     const info = routeInfo ? routeInfo() : null;
     const r = info && info.route;
-    if (!r || !r.ok) { routeEl.hidden = true; return; }
+    if (!r || !r.ok) {
+      // No road route (off the map's roads, or no router): the straight distance to the pin.
+      if (waypoint && !routeInfo) {
+        routeEl.textContent = destinationText(sel && sel.dest ? sel.name : '', Math.hypot(waypoint.x - st.x, waypoint.z - st.z), '');
+        routeEl.hidden = false;
+        return;
+      }
+      routeEl.hidden = true;
+      return;
+    }
     const left = Math.max(0, info.remaining !== undefined ? info.remaining : r.length);
     const eta = info.eta !== undefined ? info.eta : r.time;
-    routeEl.textContent = (info.label ? info.label + ': ' : '') + formatDistance(left) + ', ' + formatEta(eta) + (r.partial ? ' (nearest road)' : '');
+    routeEl.textContent = destinationText(info.label, left, formatEta(eta), r.partial);
     routeEl.hidden = false;
   }
+
+  // A store's name under its pin: bold white on a dark rounded plate (the label box list keeps other names off it).
+  function storePlate(name, x, y) {
+    g.font = '700 13px system-ui, sans-serif';
+    let w = textW6.get('\u0001' + name);
+    if (w === undefined) { w = g.measureText(name).width; textW6.set('\u0001' + name, w); }
+    const hw = w / 2 + 7;
+    boxPut(x - hw, y, x + hw, y + 20);
+    stats.events++;
+    g.fillStyle = 'rgba(13, 17, 24, 0.88)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x - hw, y, hw * 2, 20, 7); else g.rect(x - hw, y, hw * 2, 20);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'top';
+    g.fillText(name, x, y + 3);
+    g.font = '600 12px system-ui, sans-serif';
+  }
+
+  // ---- the pin card ----
+  const pinHit = { list: -1, index: -1 };
+  const pinLists = [null, null, null];
+  const storeOk = (m, l) => l === 0 && m.type === 'shop';
+  const pinOk = (m, l) => l === 2 || (l === 0 && m.type !== 'explore-ring' && m.type !== 'checkpoint' && (!!ACT_STYLE[m.type] || isExplore(m.type)));
+  const placeOk = (m, l) => l === 1;
+  function paintCard() {
+    card.hidden = !sel;
+    paintLegend();
+    if (!sel) return;
+    cardDot.innerHTML = uiIcon(sel.icon || 'target');
+    cardDot.style.color = sel.color || '';
+    cardName.textContent = sel.name;
+    const far = formatDistance(Math.hypot(sel.x - st.x, sel.z - st.z));
+    cardSub.textContent = sel.dest ? far + ' \u00b7 GPS on' : (sel.kind ? sel.kind + ' \u00b7 ' : '') + far;
+    cardGoText.textContent = sel.dest ? 'CLEAR GPS' : 'SET GPS';
+    cardGo.classList.toggle('rw-ui-primary', !sel.dest);
+    cardGo.setAttribute('aria-label', sel.dest ? 'Clear the GPS destination' : 'Set the GPS to ' + sel.name + ', ' + far);
+    cardGo.dataset.role = sel.dest ? 'map-cleargps' : 'map-setgps';
+  }
+  function select(pin) {
+    sel = pin;
+    paintCard();
+    schedule();
+  }
+  // SET GPS on the card (or CLEAR GPS when the card shows the destination).
+  function setGps() {
+    if (!sel) return;
+    if (sel.dest) { clearWaypoint(true); return; }
+    waypoint = { x: sel.x, z: sel.z };
+    sel.dest = true;
+    if (onWaypoint) onWaypoint({ x: sel.x, z: sel.z, label: sel.name });
+    showToast('GPS set: ' + sel.name);
+    paintRouteInfo();
+    paintCard();
+    schedule();
+  }
+  // Both the player and (x, z) in view, zoomed out as far as that needs.
+  function frame(x, z) {
+    const dx = Math.abs(x - st.x) + 160, dz = Math.abs(z - st.z) + 160;
+    const ppm = Math.min((cw - 160) / dx, (ch - 190) / dz);
+    view.zoom = Math.max(crop ? 1 : 0.6, Math.min(view.zoom, ppm / fitPpm));
+    view.ppm = fitPpm * view.zoom;
+    view.cx = (x + st.x) / 2;
+    view.cz = (z + st.z) / 2;
+    clampView();
+    schedule();
+  }
+  const edge = { off: false, x: 0, y: 0, angle: 0 };
 
   function render() {
     dirty = false;
@@ -1261,15 +1390,12 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         }
         g.restore();
         if (group > 1) {
-          const name = GROUP_NAMES[group] || GROUP_NAMES[0];
-          if (placeEvent(name, tmpS.x, tmpS.y + iconS + 3)) {
-            g.lineWidth = 3.5;
-            g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
-            g.fillStyle = COL.text;
-            g.lineJoin = 'round';
-            g.strokeText(name, tmpS.x, tmpS.y + iconS + 3);
-            g.fillText(name, tmpS.x, tmpS.y + iconS + 3);
-          }
+          storePlate(GROUP_NAMES[group] || GROUP_NAMES[0], tmpS.x, tmpS.y + iconS + 4);
+          continue;
+        }
+        // A store is always named, on a dark plate, so it reads at any zoom.
+        if (m.type === 'shop') {
+          if (m.label) storePlate(m.label, tmpS.x, tmpS.y + iconS + 4);
           continue;
         }
         if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && view.zoom >= LABEL_ZOOM && placeEvent(m.label, tmpS.x, tmpS.y + iconS + 3)) {
@@ -1323,6 +1449,42 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       g.fillText('GO HERE', tmpS.x, tmpS.y - 22);
       g.restore();
     }
+    // The pin whose card is open: a white ring round it.
+    if (sel && !sel.dest) {
+      toScreen(sel.x, sel.z, tmpS);
+      g.save();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(tmpS.x, tmpS.y, 20, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+    // Scrolled away from the player: a pointer on the edge of the view says where they are.
+    edgePointer(px, py, cw, ch, 44, edge);
+    if (edge.off) {
+      g.save();
+      g.fillStyle = 'rgba(13, 17, 24, 0.92)';
+      g.strokeStyle = PLAYER_COLOR;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.arc(edge.x, edge.y, 22, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.restore();
+      drawArrow(g, edge.x, edge.y, edge.angle + Math.PI / 2, 12);
+    }
+    // Which way you face: a soft beam ahead of the arrow.
+    g.save();
+    g.translate(px, py);
+    g.rotate(st.heading);
+    g.fillStyle = 'rgba(95, 224, 255, 0.3)';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 58, -0.42, 0.42);
+    g.closePath();
+    g.fill();
+    g.restore();
     // You: a big cyan halo, the arrow and a label, unlike every other icon.
     g.save();
     g.fillStyle = 'rgba(80, 220, 255, 0.28)';
@@ -1353,6 +1515,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   }
 
   function tap(sx, sy) {
+    if (travelPanel) { closeSheet(); return; }
     if (waypoint) {
       toScreen(waypoint.x, waypoint.z, tmpS);
       if (Math.hypot(sx - tmpS.x, sy - (tmpS.y - 14)) < 30 || Math.hypot(sx - tmpS.x, sy - tmpS.y) < 30) {
@@ -1361,43 +1524,50 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       }
     }
     toWorld(sx, sy, tmpW);
-    waypoint = { x: tmpW.x, z: tmpW.z };
-    // Close to a landmark: the waypoint snaps to it and its name shows.
-    const lms = city.mapLandmarks;
-    let near = null, nearD = LANDMARK_TAP_PX;
-    if (lms) {
-      for (let i = 0; i < lms.length; i++) {
-        toScreen(lms[i].x, lms[i].z, tmpS);
-        const d = Math.min(Math.hypot(sx - tmpS.x, sy - tmpS.y), Math.hypot(sx - tmpS.x, sy - (tmpS.y - 12)));
-        if (d < nearD) { nearD = d; near = lms[i]; }
-      }
+    // A tap on a pin (a store, a place, a landmark, a race start): its card, with SET GPS.
+    pinLists[0] = st.markers;
+    pinLists[1] = city.pois;
+    pinLists[2] = city.mapLandmarks;
+    // Stores take a wide tap; any other pin a tap on its icon (a tap beside a pin still drops the GPS pin there).
+    const m = pinAt(pinLists, tmpW.x, tmpW.z, STORE_TAP_PX / view.ppm, storeOk, pinHit)
+      || pinAt(pinLists, tmpW.x, tmpW.z, PIN_TAP_PX / view.ppm, pinOk, pinHit)
+      || pinAt(pinLists, tmpW.x, tmpW.z, PLACE_TAP_PX / view.ppm, placeOk, pinHit);
+    if (m) {
+      const l = pinHit.list;
+      const style = l === 0 ? ACT_STYLE[m.type] : l === 1 ? (POI_STYLE[m.type] || POI_STYLE.race) : POI_STYLE.landmark;
+      const kind = l === 0 && m.type === 'shop' ? (STORE_SELLS[m.shop] || 'Store') : l === 0 && isExplore(m.type) ? EXPLORE_TYPES[m.type] : style ? style.name : '';
+      const label = l === 2 ? m.name : m.label && m.label !== '?' ? m.label : '';
+      select({ x: m.x, z: m.z, name: label || kind || 'Place', kind: label ? kind : '', icon: l === 0 && m.type === 'shop' ? (STORE_ICON[m.shop] || 'store') : 'target', color: m.color || (style ? style.color : ''), dest: false });
+      return;
     }
-    // A tap on a shop pin routes to that shop's door (the nearest door of a merged pin).
-    const marks = st.markers;
-    const shop = nearestPin(marks, 'shop', tmpW.x, tmpW.z, SHOP_TAP_PX / view.ppm);
-    if (shop >= 0) near = { x: marks[shop].x, z: marks[shop].z, name: marks[shop].label || 'Shop' };
-    if (near) { waypoint.x = near.x; waypoint.z = near.z; }
-    showToast(near ? 'Route to ' + near.name : '');
-    if (onWaypoint) onWaypoint({ x: waypoint.x, z: waypoint.z, label: near ? near.name : '' });
+    // Anywhere else: the GPS pin drops right there.
+    waypoint = { x: tmpW.x, z: tmpW.z };
+    if (onWaypoint) onWaypoint({ x: waypoint.x, z: waypoint.z, label: '' });
+    // No card for a bare pin: it would cover map the next tap may want. The top line names the trip.
+    sel = null;
+    showToast('GPS pin set. Tap the pin to clear it');
     paintRouteInfo();
+    paintCard();
     schedule();
   }
   function clearWaypoint(say) {
     const had = !!waypoint;
     waypoint = null;
     if (onWaypoint) onWaypoint(null);
-    if (say && had) showToast('Destination cleared');
+    if (say && had) showToast('GPS cleared');
+    if (sel && sel.dest) sel = null;
     paintRouteInfo();
+    paintCard();
     schedule();
   }
   let pressTimer = 0;
   const stopPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; } };
   let toastTimer = 0;
-  function showToast(text) {
+  function showToast(text, ms = 2200) {
     toast.textContent = text;
     toast.style.opacity = text ? '1' : '0';
     clearTimeout(toastTimer);
-    if (text) toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2200);
+    if (text) toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, ms);
   }
 
   const localPos = (e) => {
@@ -1479,7 +1649,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   function close() {
     if (!opened) return;
     opened = false;
-    if (travelPanel) { travelPanel.remove(); travelPanel = null; }
+    closeSheet();
     el.classList.remove('rw-map-open');
     pointers.clear();
     gesture = null;
@@ -1487,7 +1657,6 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     stopPress();
     if (onClose) onClose();
   }
-  closeBtn.addEventListener('click', close);
   window.addEventListener('resize', () => { if (opened) { resize(); schedule(); } });
 
   return {
@@ -1496,10 +1665,14 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       waypoint = state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null;
       if (state.northUp !== undefined) { north = !!state.northUp; paintNorth(); }
       buildLegend();
+      sel = null;
       el.classList.add('rw-map-open');
       opened = true;
       view.zoom = 1;
       resize();
+      // The key is up the first time the map is opened (state.legend, systems/mapui.js), then only when asked for.
+      if (!legendSet) legendOn = state.legend === true;
+      paintLegend();
       if (crop) {
         // A real map opens round the player at street-name scale (zoom out for the whole region).
         view.zoom = Math.max(1, Math.min(maxZoom(), STREET_PX_PER_M / fitPpm));
@@ -1521,13 +1694,20 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         view.cx = 0;
         view.cz = 0;
       }
+      // With a destination its card is up, so CLEAR GPS is one tap away.
+      if (waypoint) {
+        const info = routeInfo ? routeInfo() : null;
+        sel = { x: waypoint.x, z: waypoint.z, name: info && info.label && info.label !== 'Waypoint' ? info.label : 'Your GPS pin', kind: '', icon: 'target', color: '', dest: true };
+      }
       paintRouteInfo();
+      paintCard();
+      if (!waypoint) showToast(MAP_HINT, 4500);
       render();
     },
     close,
     isOpen: () => opened,
     // The destination was cleared or changed outside the map (arrival).
-    setWaypoint(p) { waypoint = p ? { x: p.x, z: p.z } : null; paintRouteInfo(); schedule(); },
+    setWaypoint(p) { waypoint = p ? { x: p.x, z: p.z } : null; if (sel && sel.dest) sel = null; paintRouteInfo(); paintCard(); schedule(); },
     // Redraw (the route changed while open).
     refresh() { paintRouteInfo(); schedule(); },
     // Zoom to a level (1 = fit) round the view center; tests and the zoom buttons.

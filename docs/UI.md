@@ -21,8 +21,8 @@ where this file differs from 6.12 it says so under "Differences from
 
 - Title: a designed street view, "Start" and, when there is a saved
   place, "Continue". The map credit and the version are on it.
-- Pause: four sections. Resume (with tiles for Adventures, Garages and
-  the Map), Stats (the old Scores and Records in one page), Settings,
+- Pause: four sections. Resume (titled "Paused": tiles for the Map, Stores,
+  Travel, Garages, Adventures and the rest; see "Menus and panels"), Stats (the old Scores and Records in one page), Settings,
   Help.
 - Settings: four groups, at most 6 rows each, none scrolls at 780x360.
   Controls (steering style, sensitivity, handling, left-handed, invert
@@ -78,6 +78,68 @@ where this file differs from 6.12 it says so under "Differences from
   place and a red "Yes, ..." beside it, so a double tap cancels.
 - Garage (opens at a garage in the world), Garages and Adventures (from
   the Resume tiles): docs/REVAMP.md section 6.6.
+
+## Menus and panels: one look (2026-12-04, after 0.16.0)
+
+Every menu and panel (pause menu and all its screens, the Stores list, the
+weapons and store buy panels, the phone, the full map) is drawn from one
+token set. The numbers live in `src/core/uikit.js` (`TOKENS`, checked by
+`checkTokens` in `test/uikit.test.js`); `src/ui/tokens.js` turns them into
+CSS custom properties on `:root` and adds the shared pieces.
+
+- Spacing: 4, 8, 12, 16, 24, 32 px (`--ui-s1` to `--ui-s6`).
+- Type: 16 px body and the smallest size anywhere in a menu, 18 lead, 22
+  title, 26 hero (`--ui-t-*`). Text drawn on the map canvas (street and
+  place names) is map content and stays at 12 to 14 px.
+- Touch targets: 48 px or more, 56 for the map's close button (`--ui-hit`,
+  `--ui-hit-lg`).
+- Radii 10, 14 (cards), 20 (sheets). Dark glass sheets, one accent (orange)
+  for the chosen and the main action, green for owned, amber for locked.
+- Shared classes: `rw-ui-sheet`, `rw-ui-head`, `rw-ui-title`, `rw-ui-chip`
+  (the points pill), `rw-ui-btn` (`rw-ui-primary`), `rw-ui-row` (a list card
+  with `rw-ui-dot`, text and a button), `rw-ui-note`. Icons: `uiIcon(name)`.
+- Checked by `node scripts/seen.mjs ui` at 780x360 with a 40 px notch,
+  640x360 and 1080x480: every visible button 48 px or more, every text 16 px
+  or more, nothing outside the screen or under the notch, one picture per
+  screen in `docs/preview/ui-after-*.jpg` (`ui-before-*.jpg` is 0.16.0).
+  The garage screens need a region with garages:
+  `node scripts/seen.mjs ui --map=miami-downtown --only=garage,garages,adventures`.
+
+Pause menu: a rail on the left (Back with the word "Play" or "Back", then
+Resume, Stats, Settings, Help, an icon over each name) and one sheet. The
+first page is titled "Paused": Resume, then tiles in three columns (four
+from 880 px wide), Map and Stores first.
+
+Stores (how to find a store):
+- Pause, Stores: one card per walk-in store with what it sells and the
+  distance in feet or miles, and ROUTE, which sets the GPS line to the door
+  and closes the menu. A last card buys weapons on the spot.
+- Map: the orange Stores button (bottom left) opens the same list. Store
+  pins always carry their name on a dark plate.
+- Phone: the home screen shows the nearest store with ROUTE; Jobs lists all.
+- Once, 45 s into play on a map with stores, one hint line: "Stores: pause,
+  STORES, then ROUTE" (`hint_stores`; opening the Stores page also sets it).
+  Until then the Stores tile carries a dot.
+
+Full map:
+- Top center: the GPS line ("Coral Motors: 0.3 mi, 2 min", feet under 1,000
+  ft). With no destination the line "Tap a pin or the map to set your GPS"
+  shows for 4.5 s as the map opens.
+- A tap on a pin (store within 30 px, race start, job or landmark within 18,
+  a fixed place on its icon) opens a card at the bottom left: name, what it
+  is, distance, SET GPS. A tap anywhere else drops the GPS pin there at once,
+  as before, with a line saying a tap on the pin clears it (no card, so the
+  map stays free for the next tap). A tap on the GPS pin or a long press
+  still clears it; reopening the map with a trip set shows its card with
+  CLEAR GPS.
+- Right column: close (56), zoom in, zoom out, center on you, the key and the
+  compass (the minimap's north-up switch, lit when on; a line says which). The
+  key (legend) is up the first time the map is opened (`hint_mapkey`), after
+  that only when its button is tapped; it steps aside while a card is up.
+- You: the cyan arrow in a ring with "YOU" and a soft beam the way you face.
+  Scrolled away, a ring with the arrow sits on the edge of the view pointing
+  back at you.
+- Bottom left: Stores and Travel. A pin's card sits just above this row.
 
 ## HUD grid
 

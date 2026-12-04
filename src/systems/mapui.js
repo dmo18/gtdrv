@@ -4,6 +4,9 @@ import { createMapRenderer, createMinimap, createFullMap } from '../ui/minimap.j
 
 const ZOOM = { foot: 110, car: 190, boat: 260, plane: 620, heli: 420 };
 const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '#ffd166', tank: '#c9b98a' };
+// The one-time line that says where the stores are, shown after this many steps of play.
+export const STORE_HINT = 'Stores: pause, STORES, then ROUTE';
+const STORE_HINT_AFTER = 45 * 60;
 const LAYER_REACH = 1.5; // minimap: a layer marker shows within this many zoom radii
 
 export function createMapUi(game, uiRoot) {
@@ -22,7 +25,7 @@ export function createMapUi(game, uiRoot) {
   const settings = () => (game.progress && game.progress.settings) || {};
   // route: the GPS route (src/core/route.js, followed by systems/objective.js) or null;
   // routeSeg its cursor. northUp: the minimap switch (heading-up by default).
-  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, northUp: false };
+  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, northUp: false, legend: false };
   const routeView = { route: null, seg: 0, remaining: 0, eta: 0, label: '' };
   let waypointLabel = '';
   // The route the full map draws (and its summary), read when it redraws.
@@ -39,6 +42,7 @@ export function createMapUi(game, uiRoot) {
     return routeView;
   }
   let zoom = 190;
+  let storeHint = 0; // steps of play so far; -1 once the store hint is shown or not needed
   let pausedByMap = false;
 
   // The Travel list (PLAN_V2 3.4): only on a Miami region; returns the plain refusal or ''.
@@ -116,6 +120,18 @@ export function createMapUi(game, uiRoot) {
     },
     // Runs even while paused, so the map button always works.
     always() {
+      // Once, a little into play: where the stores are (docs/UI.md "Stores"). Asked once a second.
+      if (storeHint >= 0 && !game.paused && ++storeHint >= STORE_HINT_AFTER && storeHint % 60 === 0) {
+        const medals = game.progress && game.progress.medals;
+        const pins = game.interiors && game.interiors.pins;
+        if (!medals || medals.hint_stores === 'bronze' || !pins || !pins.length) storeHint = -1;
+        else if (game.hud && game.hud.toast && (!game.hud.canHint || game.hud.canHint())) {
+          game.hud.toast(STORE_HINT, 6, 'info');
+          medals.hint_stores = 'bronze';
+          game.events.emit('progress');
+          storeHint = -1;
+        }
+      }
       if (game.input.consume('map')) {
         if (fullMap.isOpen()) fullMap.close();
         else {
@@ -123,6 +139,10 @@ export function createMapUi(game, uiRoot) {
           game.paused = true;
           game.touch.setVisible(false);
           state.northUp = settings().mapNorthUp === true;
+          // The first time the map opens its key is up; after that the key button shows it.
+          const medals = game.progress && game.progress.medals;
+          state.legend = !!medals && medals.hint_mapkey !== 'bronze';
+          if (state.legend) { medals.hint_mapkey = 'bronze'; game.events.emit('progress'); }
           fullMap.open(state);
         }
       }
