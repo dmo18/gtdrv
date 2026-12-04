@@ -1,4 +1,4 @@
-// D6 radio music, seen in the running game: taps the station strip through
+// D6 radio music, seen in the running game: picks, in the phone's Radio app,
 // the three music stations, the talk station and Radio off, and measures
 // each music station two ways. Live: an AnalyserNode on the station's own
 // bus (RMS and peak while it plays, RMS after Radio off). Offline: the same
@@ -145,23 +145,30 @@ export async function run(h) {
   await h.steps(20, 10);
   let s = await strip(page);
   need(s.mode === 'car' || s.mode === 'boat', 'starts in a car: ' + s.mode);
-  need(s.on && s.station === 'off' && /off/i.test(s.name), 'strip shows Radio off at first: ' + JSON.stringify(s));
+  need(!s.on && s.station === 'off', 'no strip while the radio is off: ' + JSON.stringify(s));
   await h.shot('strip-off');
-  numbers.stripW = s.w;
-  numbers.stripH = s.h;
-  // nothing else may sit on the strip: the element under its middle is the strip
-  numbers.stripOnTop = await page.evaluate(() => {
-    const el = document.querySelector('.rw-radiocap');
-    const b = el.getBoundingClientRect();
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    return top === el || el.contains(top) ? 1 : 0;
-  });
-  need(numbers.stripOnTop === 1, 'the strip is covered by something');
+  // The phone's Radio app, with real key presses and taps: P opens the phone,
+  // a tap opens Radio, a tap picks the station, P puts the phone away.
+  const vis = (sel) => page.evaluate((sel) => {
+    const b = document.querySelector(sel);
+    return !!b && b.getBoundingClientRect().width > 0;
+  }, sel);
+  const tap = async (id) => {
+    const st = `.rw-ph-btn[data-station="${id}"]`;
+    await page.keyboard.press('KeyP');
+    await page.waitForFunction(() => window.__rw.phone.isOpen(), null, { timeout: 15000 });
+    if (!(await vis(st))) await page.click('.rw-ph-app[data-app="radio"]', { timeout: 15000 });
+    await page.click(st, { timeout: 15000 });
+    await page.keyboard.press('KeyP');
+    await page.waitForFunction(() => !window.__rw.phone.isOpen(), null, { timeout: 15000 });
+  };
 
   // the real loop from here: the audio clock runs in real time
   await page.evaluate(() => window.__rw.loop.start());
-  // a real tap on the strip: unlocks the sound and tunes to the first station
-  await page.click('.rw-radiocap');
+  // a real tap tunes to the first station
+  await tap(MUSIC_IDS[0]);
+  // the title's START tap starts the sound in a real game; ?autostart skips the title
+  await page.evaluate(() => window.__rw.audio.unlock());
   const t0 = Date.now();
   await page.waitForFunction(() => {
     const d = window.__rw.audio.debug;
@@ -174,12 +181,22 @@ export async function run(h) {
   for (let i = 0; i < MUSIC_IDS.length; i++) {
     const id = MUSIC_IDS[i];
     const def = RADIO_MUSIC[id];
-    if (i > 0) await page.click('.rw-radiocap');
+    if (i > 0) await tap(id);
     await page.waitForFunction((id) => window.__rw.audio.debug.radio.station === id, id, { timeout: 30000 });
     await wait(1500);
     s = await strip(page);
     need(s.station === id && s.onAir === id, `${id}: tuned (${s.station}/${s.onAir})`);
-    need(def.tracks.includes(s.track) && s.line === s.track, `${id}: strip shows the track: "${s.line}" / "${s.track}"`);
+    need(s.on && def.tracks.includes(s.track) && s.line === s.track, `${id}: strip shows the track: "${s.line}" / "${s.track}"`);
+    // the strip lies over the steering zone: a touch on it must reach the zone
+    const under = await page.evaluate(() => {
+      const el = document.querySelector('.rw-radiocap'), b = el.getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return top === el || el.contains(top) ? 1 : 0;
+    });
+    numbers[id + '_stripTakesTouch'] = under;
+    numbers.stripW = s.w;
+    numbers.stripH = s.h;
+    need(under === 0, `${id}: the strip takes touches`);
     const live = await page.evaluate(listen, [4000]);
     lastBus = true;
     await page.evaluate(() => window.__rw.loop.stop());
@@ -232,17 +249,17 @@ export async function run(h) {
   need(numbers.boomDuckMin < 0.8, `explosion duck ${numbers.boomDuckMin}`);
 
   // talk station, then Radio off: the station bus goes silent and is dropped
-  await page.click('.rw-radiocap');
+  await tap('talk');
   await wait(400);
   s = await strip(page);
-  need(s.station === 'talk', 'fourth tap is the talk station: ' + s.station);
-  await page.click('.rw-radiocap');
+  need(s.station === 'talk', 'the talk station: ' + s.station);
+  await tap('off');
   await wait(2500);
   s = await strip(page);
   const offLive = lastBus ? await page.evaluate(listen, [1500]) : { rms: -1, peak: -1 };
   numbers.off_liveRms = +offLive.rms.toFixed(5);
   numbers.off_buses = s.buses;
-  need(s.station === 'off' && s.onAir === 'off' && /off/i.test(s.name), 'fifth tap is Radio off: ' + JSON.stringify(s));
+  need(s.station === 'off' && s.onAir === 'off' && !s.on, 'Radio off: ' + JSON.stringify(s));
   need(offLive.rms >= 0 && offLive.rms < SILENCE && s.buses === 0, `off: rms ${offLive.rms}, buses ${s.buses}`);
 
   // tab hidden (faked: headless cannot hide a tab, so document.hidden is

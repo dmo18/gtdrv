@@ -2,8 +2,9 @@
 // strip, the pause menu setting and the in-game phone all go through
 // here: `game.radio.stations`, `game.radio.station`, `game.radio.track`,
 // `game.radio.setStation(id)`, `game.radio.cycle()`. The strip
-// (ui/radiostrip.js) shows the station and the track on air while the
-// player is in a car or a boat; a tap tunes to the next station. The talk
+// (ui/radiostrip.js) shows the station and the track on air while a
+// station plays in a car or a boat; it is display only (it lies over the
+// steering zone and must not take touches). The talk
 // station has no speech: its captions are shown in the strip while a
 // stylised vowel-blip texture plays. The audio side (generation and
 // playback) is audio/radioplayer.js with the composers of
@@ -67,8 +68,7 @@ export function createRadio(game, root) {
       if (announce) toastFor(next);
       return next;
     },
-    // The RADIO button and a tap on the strip: the next station, wrapping to off.
-    // The strip already names the station, so only the button shows a toast.
+    // The RADIO button: the next station, wrapping to off.
     cycle(announce = true) {
       if (!listening()) return station;
       return sys.setStation(nextStation(station, 1), announce);
@@ -88,20 +88,17 @@ export function createRadio(game, root) {
         if (capLeft <= 0) clearCap();
       }
       const on = listening();
-      if (station === 'off') line = 'Tap to tune in';
+      if (station === 'off') line = '';
       else if (settings().music === false) line = 'Music is off in settings';
       else line = capText || sys.track || stationInfo(station).tag;
-      if (strip) strip.set(on, stationInfo(station).name, line, station === 'off');
+      if (strip) strip.set(on && station !== 'off', stationInfo(station).name, line, false);
     },
     dispose() {
       if (strip) strip.dispose();
       if (game.audio && game.audio.onCaption === onCaption) game.audio.onCaption = null;
     },
   };
-  const strip = createRadioStrip(root, () => {
-    if (game.audio && game.audio.unlock) game.audio.unlock();
-    sys.cycle(false);
-  });
+  const strip = createRadioStrip(root);
   function onCaption(text, dur) {
     if (!text) {
       clearCap();

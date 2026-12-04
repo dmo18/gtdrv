@@ -191,8 +191,8 @@ siren; a wall in between closes their low-pass.
 
 ## Radio (src/audio/radioplayer.js, radio.js, radiosounds.js, core/radio.js)
 
-In a car or boat the station strip under the minimap (tap it), the RADIO
-button in the "more" fan or Settings, "Car radio", steps through Off,
+In a car or boat the phone's Radio app or Settings, "Car radio", chooses
+between Off,
 **Brisa Caliente**, **Neon Causeway**, **Sandbar Lounge** and **Gullspeak**
 (station names are invented). On foot, or in a plane, tank or helicopter,
 the station stops and the background score returns. Everything is
@@ -226,7 +226,8 @@ one tunes to the nearest new station).
   when the station changes, the radio goes off, the player gets out, music
   is switched off or the tab is hidden.
 - The strip (`src/ui/radiostrip.js`) shows the station and the track on
-  air; `game.radio.stations`, `.station`, `.track`, `.setStation(id)` and
+  air. It is display only: it lies over the top of the steering zone and
+  takes no touch (a tappable strip there broke steering, touch-test); `game.radio.stations`, `.station`, `.track`, `.setStation(id)` and
   `.cycle()` are the API for the in-game phone.
 - Proof: `npm run seen -- d6` (`docs/seen/d6.json`).
 - **Gullspeak** (talk). Honest version: **there is no speech.** No speech

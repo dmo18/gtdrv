@@ -181,7 +181,7 @@ test('radio system without a document: API for the phone, strip line, car and bo
   assert.equal(r.station, 'off');
   assert.equal(r.stations, STATIONS);
   r.fixedUpdate(1 / 60);
-  assert.equal(r.line, 'Tap to tune in');
+  assert.equal(r.line, '');
   assert.equal(r.track, '');
   assert.equal(r.setStation('wave'), 'wave');
   assert.equal(game.progress.settings.station, 'wave');
