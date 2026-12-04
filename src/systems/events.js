@@ -575,7 +575,7 @@ export function createStreetEvents(game, opts = {}) {
         }
       }
       if (heldEv) { heldT += dt; if (heldT >= HELD_AGAIN_S) heldEv = null; }
-      if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : 4;
+      if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : (game.jobs && game.jobs.heatCeiling) || 4; // a getaway job (systems/jobs.js) holds its own stars
       const inCar = !!v && v.kind === 'car';
       if (run.on) {
         F.x = p.x; F.z = p.z; F.px = Number.isFinite(px) ? px : p.x; F.pz = Number.isFinite(pz) ? pz : p.z;

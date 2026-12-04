@@ -9,7 +9,7 @@
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist, and only when it is first opened.
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
-import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR } from '../core/wallet.js';
+import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn } from '../core/wallet.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -244,6 +244,16 @@ export function createWallet(game, uiRoot) {
     weaponLocked,
     lockPrice,
     buy: purchase,
+    // Points earned by a job (systems/jobs.js). Banked through the score, whose lifetime
+    // total the balance counts; straight into the wallet when no score system runs.
+    // Returns how much the balance rose.
+    pay(points, reason = 'Job', x = 0, z = 0) {
+      const before = bal();
+      if (game.score && game.score.add) game.score.add(points, reason, x, z, true);
+      else { const w = wal(); if (w) earn(w, points); }
+      if (game.events) game.events.emit('progress');
+      return bal() - before;
+    },
     openShop,
     closeShop: close,
     equip,

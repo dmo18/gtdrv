@@ -124,7 +124,7 @@ export async function run(h) {
 
   // 2. Jobs: the real activities; MARK sets the destination and puts the phone away.
   await tap('.rw-ph-app[data-app="jobs"]');
-  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row').length, courses: window.__rw.activities.courses.length, first: (document.querySelector('.rw-ph-row b') || {}).textContent || '' }));
+  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row').length, courses: window.__rw.activities.courses.length + (window.__rw.jobs ? window.__rw.jobs.list.length : 0), first: (document.querySelector('.rw-ph-row b') || {}).textContent || '' }));
   await h.shot('jobs');
   await judge('jobs', true);
   await tap('.rw-ph-row .rw-ph-mark');
@@ -137,10 +137,10 @@ export async function run(h) {
   let started = 0;
   if (startId) {
     await tap(`.rw-ph-row[data-job="${startId}"] .rw-ph-start`);
-    started = await page.evaluate(() => (window.__rw.activities.active ? 1 : 0));
+    started = await page.evaluate(() => (window.__rw.activities.active || (window.__rw.jobs && window.__rw.jobs.active) ? 1 : 0)); // an activity or a South Beach job (D5)
     await h.steps(30, 10);
     await h.shot('jobs-started');
-    await page.evaluate(() => window.__rw.activities.abort());
+    await page.evaluate(() => { const g = window.__rw; g.activities.abort(); if (g.jobs) { g.jobs.abort(); g.jobs.dismissResult(); } });
     await tick();
   }
   if ((await state(page)).open) await key('KeyP');

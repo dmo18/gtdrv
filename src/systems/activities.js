@@ -117,7 +117,7 @@ export function createActivities(game, uiRoot = null) {
   }
 
   function start(id) {
-    if (run) return false;
+    if (run || (game.jobs && game.jobs.active)) return false; // one at a time: a South Beach job is running (systems/jobs.js)
     const course = courses.find((c) => c.id === id);
     const v = game.player.vehicle;
     if (!course || !v || game.player.mode === 'foot' || !course.kinds.includes(v.kind)) return false;

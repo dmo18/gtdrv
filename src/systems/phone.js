@@ -50,6 +50,7 @@ const CSS = `
 .rw-ph-grid2 .rw-ph-btn { justify-content: flex-start; gap: 6px; text-align: left; }
 .rw-ph-grid2 .rw-ph-btn small { font-size: 10.5px; font-weight: 500; opacity: 0.75; margin-left: auto; }
 .rw-ph-note { margin: 6px 2px 2px; font-size: 11.5px; font-weight: 500; opacity: 0.85; }
+.rw-ph-warn { opacity: 1; font-weight: 700; color: #ffb38a; }
 .rw-ph-seg { display: flex; gap: 6px; }
 .rw-ph-seg .rw-ph-btn { flex: 1; }
 .rw-ph-thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
@@ -110,7 +111,15 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
   const running = () => keepsRunning(game.player ? game.player.mode : 'car', speed());
   const courseOpen = (c) => !c.locked || !!(game.explore && game.explore.isDone && game.explore.isDone(c.locked));
-  const jobs = () => jobList(game.activities ? game.activities.courses : null, game.player ? game.player.x : 0, game.player ? game.player.z : 0, courseOpen);
+  // The activities and the South Beach jobs (systems/jobs.js), one list.
+  let allJobs = null;
+  const jobSource = () => {
+    const a = game.activities ? game.activities.courses : null, b = game.jobs ? game.jobs.list : null;
+    if (!b || !b.length) return a;
+    if (!allJobs || allJobs.length !== (a ? a.length : 0) + b.length) allJobs = (a || []).concat(b);
+    return allJobs;
+  };
+  const jobs = () => jobList(jobSource(), game.player ? game.player.x : 0, game.player ? game.player.z : 0, courseOpen);
 
   function setZoom(z) {
     zoom = z;
@@ -158,6 +167,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     }
     if (!openApp(state, id)) return false;
     lastMsg = '';
+    jobMsg = '';
     setZoom(1);
     dirty = true;
     paint();
@@ -165,6 +175,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
 
   // ---- Jobs ----
+  let jobMsg = ''; // why the last START did nothing
   function markJob(id) {
     const j = jobs().find((x) => x.id === id);
     if (!j) return false;
@@ -176,7 +187,17 @@ export function createPhone(game, uiRoot = null, storage = null) {
     return true;
   }
   function startJob(id) {
-    const ok = !!(game.activities && game.activities.start(id));
+    const j = jobs().find((x) => x.id === id);
+    if (j && j.job && game.jobs) {
+      // A South Beach job starts from anywhere (it leads to its start first) or says why it cannot.
+      const r = game.jobs.start(id);
+      if (!r.ok) { jobMsg = r.msg; dirty = true; paint(); return false; }
+      jobMsg = '';
+      close();
+      return true;
+    }
+    const busy = game.jobs && game.jobs.active;
+    const ok = !busy && !!(game.activities && game.activities.start(id));
     if (!ok) return markJob(id) && false; // wrong craft, on foot or busy: show the way instead
     close();
     return true;
@@ -210,6 +231,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
 
   // ---- Camera ----
+  let hintAge = 0; // calls until the finder line may be replaced by the photo hunt's hint
   function label() {
     let place = '';
     const c = game.city, p = game.player;
@@ -240,6 +262,10 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const p = photo || capture();
     if (!p || !gallery.add(p)) { lastMsg = 'No photo: the camera could not read the view'; dirty = true; paint(); return false; }
     lastMsg = 'Photo ' + gallery.count + ' of ' + gallery.cap + (gallery.saved ? ' saved on this device' : ' kept until the page closes (storage is off or full)');
+    // A photo hunt (systems/jobs.js) is told what the lens saw.
+    const hunt = game.jobs && game.jobs.onPhoto ? game.jobs.onPhoto(zoom) : '';
+    if (hunt) lastMsg = hunt;
+    hintAge = 90;
     flash();
     dirty = true;
     paint();
@@ -322,19 +348,21 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
   function paintJobs() {
     const list = jobs();
-    const act = game.activities && game.activities.active;
+    const act = (game.jobs && game.jobs.active) || (game.activities && game.activities.active);
     if (act) mk('p', 'rw-ph-note', body, 'Running now: ' + (act.course.name || act.id) + '. Finish or quit it before starting another.');
+    if (jobMsg) mk('p', 'rw-ph-note rw-ph-warn', body, jobMsg);
     if (!list.length) { mk('p', 'rw-ph-note', body, 'No jobs here yet.'); return; }
     for (const j of list) {
       const row = mk('div', 'rw-ph-row', body);
       row.dataset.job = j.id;
       const d = mk('div', '', row);
       mk('b', '', d, j.name);
-      mk('small', '', d, jobTypeWord(j.type) + ', ' + metersText(j.meters) + ' away');
+      const best = j.job && game.jobs.best ? game.jobs.best(j.id) : 0;
+      mk('small', '', d, jobTypeWord(j.type) + ', ' + metersText(j.meters) + ' away' + (best > 0 ? ', best ' + Math.floor(best / 60) + ':' + String(Math.floor(best % 60)).padStart(2, '0') : ''));
       btn('rw-ph-btn rw-ph-mark', row, 'MARK', 'Mark ' + j.name + ' on the map', () => markJob(j.id));
       btn('rw-ph-btn rw-ph-start', row, 'START', 'Start ' + j.name, () => startJob(j.id));
     }
-    mk('p', 'rw-ph-note', body, 'START works in the right kind of craft. Otherwise the start is marked on the map.');
+    mk('p', 'rw-ph-note', body, 'START works in the right kind of craft. A job leads you to its start first. A race or course is marked on the map instead.');
   }
   function paintRadio() {
     const r = game.radio;
@@ -446,6 +474,12 @@ export function createPhone(game, uiRoot = null, storage = null) {
       if (menuOpen() || mapOpen()) { close(true); return; }
       // Rolling away with the phone out (a key held, a hill, a push): now the game waits.
       if (!game.paused && !running()) { game.paused = true; pausedHere = true; }
+      // A photo hunt says which wanted front the finder holds (a few times a second).
+      if (state.screen === 'camera' && msgEl && game.jobs && game.jobs.viewHint && --hintAge <= 0) {
+        hintAge = 15;
+        const hint = game.jobs.viewHint(zoom);
+        if (hint && hint !== lastMsg) { lastMsg = hint; msgEl.textContent = hint; }
+      }
       const minute = Math.floor((game.clock || 0) * 60);
       if (clockEl && minute !== shownMinute) {
         shownMinute = minute;

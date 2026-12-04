@@ -100,13 +100,13 @@ export function jobList(courses, x, z, isOpenFn = null) {
   if (!Array.isArray(courses)) return out;
   for (const c of courses) {
     if (!c || !c.start || (isOpenFn && !isOpenFn(c))) continue;
-    out.push({ id: c.id, name: c.name || String(c.id), type: c.type || 'street', x: c.start.x, z: c.start.z, meters: Math.round(Math.hypot(c.start.x - x, c.start.z - z)) });
+    out.push({ id: c.id, name: c.name || String(c.id), type: c.type || 'street', job: c.job === true, x: c.start.x, z: c.start.z, meters: Math.round(Math.hypot(c.start.x - x, c.start.z - z)) });
   }
   out.sort((a, b) => a.meters - b.meters);
   return out;
 }
 
-const TYPE_WORDS = { street: 'Street race', boat: 'Boat race', sky: 'Sky course', delivery: 'Delivery' };
+const TYPE_WORDS = { street: 'Street race', boat: 'Boat race', sky: 'Sky course', delivery: 'Delivery', valet: 'Valet', taxi: 'Taxi fare', race: 'Street race', photo: 'Photo hunt', getaway: 'Getaway' };
 export const jobTypeWord = (type) => TYPE_WORDS[type] || 'Activity';
 
 /** "420 m" or "1.3 km". */
