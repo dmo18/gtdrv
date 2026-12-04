@@ -10,3 +10,6 @@
 
 # Owner report 2026-12-04 (high priority, M2 first task)
 - Beach and promenade areas such as Ocean Drive and 7th Street: the wide beach walking area looks like a jungle. Too many trees, random fences and bushes. Hitting a bush or fence stops the car or player, which is bad. Fix: open sand and boardwalk, a few palms in clean rows, no random fences, and small plants (bushes, shrubs, fence rails) must not block movement (no collision, or a soft push through). Prove with pictures and a drive and walk across the area.
+
+# Owner report 2026-12-04: styles must match
+- Building types and visual styles must match each other and match real South Beach: Art Deco hotels with pastel colors on Ocean Drive and Collins, mid-rise condos, low shops on Lincoln Road and Washington, marina and causeway areas. No mixed styles on one block (no tall glass tower beside deco hotel in the wrong place, no wrong materials). One consistent palette, sign style, street furniture and lighting per district. M2 task: a style guide per district (docs/DESIGN_SB.md), then make fronts, props, trees and signs follow it; prove with a picture of each district.
