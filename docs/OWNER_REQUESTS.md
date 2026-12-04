@@ -1,0 +1,82 @@
+# Everything the owner has asked for
+
+Written 2026-12-04 from the full chat record. Wording is kept close to the owner's. Status is from the project records; where the owner has said it is still broken, that wins.
+
+Status marks: OK = owner has not complained since, PARTLY = built but the owner reports problems, BROKEN = owner says it does not work, NEW = just reported.
+
+## 0. What the owner reported most recently (NEW, 2026-12-04)
+1. The car jumps: about 5 feet ahead, then 5 feet back, while driving.
+2. Four wheels appear first, then the car builds around them (parts pop in).
+3. People jump in front of the car.
+4. It feels like driving really slowly.
+5. The car looks bad. The graphics are horrible.
+6. The user interface is horrible: menus are cramped and ugly, not like a nice game.
+7. Cannot find how to get to the stores.
+8. Cannot tell how to use the maps. Not intuitive.
+9. The game starts in the middle of full traffic.
+
+## 1. The product
+- A fun driving, boating, flying and combat game for a Galaxy S24 Ultra (Chrome, landscape, touch): "more GTA and Gran Turismo combined". Later an Android app, maybe Apple. Must work on any Android phone less than 4 years old.
+- Quality good enough to go on the Play Store (build it that way now, release later).
+- Fun and relaxing first: not having to earn coins. Money and points exist in the game but are free. Start with a billion points. Weapons are locked until bought (PARTLY: bought weapons did not show, fixed in 0.16.0, not seen by owner yet).
+- You cannot die by default (a Hard switch exists). Violence allowed, no dismemberment, no adult content, no long dialogue.
+- Everything US American English and US units. Nothing British, including the cars.
+- Offline, no ads, no real money purchases. Privacy email stays a placeholder.
+- Show a version number everywhere it helps (splash screen too); bump it every release; publish often so the owner can test as work goes on.
+
+## 2. Looks
+- Graphics are "CGA", must be "SVGA" and then market quality (BROKEN per latest report).
+- Cars look clunky, square, British, like boxes. Want smooth, recognizable American cars, trucks, basic, luxury and sport (BROKEN per latest report).
+- Boats, planes, tanks look toy-like; want realistic (PARTLY).
+- Night lights and graphics are bad; police helicopter lights look horrible (PARTLY, rebuilt in 0.16.0).
+- Visuals laggy, unclear, pixelated (see section 0).
+- Shadow must not follow a car in the air over a ramp.
+- Dashboard and first-person views are bad (first person rebuilt in 0.16.0, owner has not tried).
+
+## 3. The map and the city
+- Real Miami map (south Florida), real street and landmark names. Start in South Beach.
+- Landmarks must look like the real buildings: Kaseya Center, Fontainebleau, Eden Rock, Shaare Zedek (the owner wrote Shaare Ezra) and the rest. The Kaseya steps must be climbable.
+- Streets: proportional, lined up, continuing, laned properly, sensible widths, no grass or light poles in the road, no stray lines (BROKEN, repeated many times).
+- A city block must feel as long as it really is; time, travel and blocks driven must feel real.
+- No lots or sidewalks full of cars; no cars parked inside buildings.
+- Not a "vast empty wasteland"; keep the old invented island as a second map.
+- Split the map into pieces so the phone can handle it.
+
+## 4. Driving feel
+- Steering, handling, turn radius accurate; wheel too loose, cannot turn sharp at speed; fishtail not realistic (BROKEN several times, handling reworked, latest report says slow and glitchy).
+- Two modes (Arcade and Sim), accurate steering and braking.
+- Handbrake always visible. Turbo/boost/afterburner.
+- Enter button inactive until you can get in; exit while moving.
+- Obstacles must be real: no driving through light poles, walls, sea walls, buildings; cars must not go through the ground.
+- Car must not blow up too easily or kill you by bumping a walker.
+- Switch weapons while driving; hold the swap button and drag to pick.
+
+## 5. People, traffic, police
+- Stealing a car: the driver comes out and falls to the ground. Keep your stolen car when you leave and come back.
+- People act smart: do not walk through cars or buildings, do not jump in front of you, walk at a steady pace.
+- Police work together and really pursue; you can kill a cop; no siren sound when nobody is chasing you; siren on means people get out of your way (c2 siren and c3 police proofs still open).
+- Drive police cars, ambulances, fire trucks, garbage trucks, with working sirens.
+- Cops, helicopters you can fly, fighter jets, tanks to steal.
+
+## 6. Combat and fun
+- Bombs, missiles, grenades must hit and destroy targets. Things that blow up disappear or break into pieces. People shot fall and die, blood, no dismemberment.
+- Unlimited ammunition. Sticky mines you throw, stick to things, and detonate by button, more mines means a much bigger blast, almost nuclear (built in 0.16.0, not yet tried by the owner).
+- Police shootouts and chases. An easter egg ("not a submarine"; owner said surprise me). Features from other great games.
+
+## 7. Menus, map, controls
+- Less busy interface; buttons that expand and shrink; redo UI, settings menus and buttons ("hideous"; now "cramped and ugly") (BROKEN).
+- Map is confusing about where you are, which way you face, where you are going; GPS does not work right (BROKEN).
+- A screen arrow pointing to the mission target.
+- Controls to adjust time. Respawn button (works properly). Reload button works.
+- Volume controls: master and music must work separately; do what other games do. Music: radio (built in 0.16.0, never heard by owner). Harsh, crackly audio fixed.
+- Stores/shops reachable and obvious (NEW, 0.16.0 shops exist but are plain, owner cannot find them).
+
+## 8. Features the owner approved
+- 1 to 5, 9, 10 from the first list; garages and adventures to discover areas; points not a wallet; A, B (with basic, luxury and sport cars), C, D, R; not E (Android app build, not approved). Shops, phone, jobs, radio, first person, night, building fronts, mines, quality tiers (all built in 0.16.0, none tried by the owner yet).
+- Two-device LAN question (answered earlier).
+
+## 9. How the owner wants the work done
+- Use the kickoff skill, status blocks, and keep going without stopping.
+- Cap 14M delegated tokens; Fable heavy, then Fable only for 18 hours; at most two helpers at once; do not waste quota; do not stop without saying so.
+- Test long drives where the car and roads glitch. Prove fixes in the running game, not only in tests.
+- Plain explanations of any decision needed, with consequences.
