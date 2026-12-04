@@ -6,7 +6,7 @@ export const SB_JOBS_MAP = 'south-beach';
 export const CHECK_R = 13; // race checkpoint radius, meters
 export const CHECK_GAP = 80; // meters between race checkpoints at least
 export const FARE_SIDE = 3.6; // meters from the middle of the lane to where the taxi fare waits
-export const RIVAL_AHEAD = 8; // meters the race rival stands in front of the start
+export const RIVAL_LEAD = 12; // meters before the start where the rival's line begins (room for a grid place behind the player)
 export const RIVAL_CUT = 9; // meters before and after a junction where its line leaves and joins the lane
 export const ACROSS = 9.5; // meters from the hotel-side curb of Ocean Drive to the park-side sidewalk
 
@@ -236,8 +236,9 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
       }
       stages.forEach((st, i) => { st.text = i === stages.length - 1 ? 'Finish on Collins at 14th Street' : 'Checkpoint ' + (i + 1) + ' of ' + stages.length; });
       const gold = Math.round(meters / 15.5 + 6);
-      // The rival's line: from RIVAL_AHEAD m in front of the start, down the middle of the lane, corners cut.
-      const rival = [{ x: r1(s.x + Math.cos(s.heading) * RIVAL_AHEAD), z: r1(s.z + Math.sin(s.heading) * RIVAL_AHEAD) }];
+      // The rival's line: from RIVAL_LEAD m before the start, down the middle of the lane, corners cut.
+      // On the grid it stands beside the player's car, off this line (systems/jobs.js).
+      const rival = [{ x: r1(s.x - Math.cos(s.heading) * RIVAL_LEAD), z: r1(s.z - Math.sin(s.heading) * RIVAL_LEAD) }];
       const all = [lead[lead.length - 2]].concat(nodes);
       for (let i = 0; i + 1 < all.length; i++) {
         const a = city.nodes[all[i]], b = city.nodes[all[i + 1]], len = Math.hypot(b.x - a.x, b.z - a.z), cut = Math.min(RIVAL_CUT, len / 3);

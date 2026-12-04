@@ -83,8 +83,27 @@ export async function run(h) {
   await page.evaluate(() => { const g = window.__rw; g.input.press('map'); g.__tick(3, 1); g.input.release('map'); g.__tick(6, 1); });
   numbers.mapOpened = await page.evaluate(() => (window.__rw.map.fullMap.isOpen() ? 1 : 0));
   await h.shot('map-pins');
+  // At the opening zoom the doors nearer than 30 px share one pin; zoomed in to street level each has its own.
+  numbers.pinsMergedAtOpen = await page.evaluate(() => window.__rw.map.fullMap.getStats().shopsMerged);
+  for (let i = 0; i < 8; i++) await page.click('[data-role="map-zoom-in"]');
+  await tick(6);
+  numbers.pinsMergedZoomedIn = await page.evaluate(() => window.__rw.map.fullMap.getStats().shopsMerged);
+  await h.shot('map-pins-zoomed');
+  need(numbers.pinsMergedAtOpen >= 1 && numbers.pinsMergedZoomedIn === 0, 'shop pins: the overlapping ones are one pin at the opening zoom, all three show zoomed in (' + numbers.pinsMergedAtOpen + ', ' + numbers.pinsMergedZoomedIn + ' merged away)');
   await page.evaluate(() => { const g = window.__rw; if (g.map.fullMap.isOpen()) g.map.fullMap.close(); g.__tick(6, 1); });
   need((await state(page)).paused === false, 'the map closed and the game runs');
+  // ROUTE on a shop line of the phone: the destination is that shop's door.
+  const routed = await page.evaluate(() => {
+    const g = window.__rw, pl = g.interiors.places[1];
+    const ok = g.phone.routeShop(pl.id);
+    g.__tick(4, 1);
+    const w = g.waypoint;
+    const out = { ok, far: w ? Math.hypot(w.x - pl.door.x, w.z - pl.door.z) : -1 };
+    g.map.clearWaypoint();
+    return out;
+  });
+  numbers.routeToShop = routed.ok && routed.far >= 0 && routed.far < 0.5 ? 1 : 0;
+  need(numbers.routeToShop === 1, 'ROUTE sets the destination at the shop door (' + routed.far + ' m off)');
 
   for (const pl of places) {
     const n = (numbers.shops[pl.id] = { front: pl.name });

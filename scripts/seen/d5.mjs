@@ -188,9 +188,16 @@ export async function run(h) {
   };
   // The rival on the grid during the countdown.
   const rivalLook = async () => {
-    const r = await g(() => { const j = window.__rw.jobs, v = j.rival.car, p = window.__rw.player; return { state: j.rival.state, shown: !!(j.props && j.props.rival && j.props.rival.visible), d: v ? Math.hypot(v.x - p.x, v.z - p.z) : 0 }; });
+    const r = await g(() => {
+      const j = window.__rw.jobs, v = j.rival.car, p = window.__rw.player.vehicle;
+      const c = Math.cos(p.heading), s = Math.sin(p.heading);
+      return { state: j.rival.state, grid: j.rival.grid, shown: !!(j.props && j.props.rival && j.props.rival.visible), ahead: (v.x - p.x) * c + (v.z - p.z) * s, right: -(v.x - p.x) * s + (v.z - p.z) * c };
+    });
     numbers.rivalOnGrid = (r.state === 'grid' || r.state === 'run') && r.shown ? 1 : 0;
-    numbers.rivalMetersAhead = +r.d.toFixed(1);
+    numbers.rivalMetersAhead = +r.ahead.toFixed(1);
+    numbers.rivalMetersRight = +r.right.toFixed(1);
+    numbers.rivalBeside = r.grid === 'beside' ? 1 : 0;
+    numbers.rivalNextLane = r.grid !== 'ahead' ? 1 : 0;
     await h.shot('race-rival-grid');
     await propBudget();
   };
@@ -202,10 +209,10 @@ export async function run(h) {
   await h.at(valet.start.x, valet.start.z, valet.start.heading);
   await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('jobs'); });
   await tick(6);
-  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.length }));
+  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.length }));
   await h.shot('phone-list');
   await closePhone();
-  numbers.phoneRows = listed.rows; numbers.phoneJobs = listed.jobs; numbers.activities = listed.courses;
+  numbers.phoneRows = listed.rows; numbers.phoneShopRoutes = listed.shops; numbers.phoneJobs = listed.jobs; numbers.activities = listed.courses;
   const base = await h.budget();
   numbers.programsIdle = base.programs; numbers.callsIdle = base.calls;
 
@@ -270,6 +277,9 @@ export async function run(h) {
       await h.shot('taxi-fare-walks');
       await tick(150);
       numbers.fareAboard = (await g(() => window.__rw.jobs.fare.state)) === 'in' ? 1 : 0;
+      numbers.fareSeated = await g(() => { const pr = window.__rw.jobs.props; return pr && pr.seated && pr.seated.visible && !pr.fare.visible ? 1 : 0; });
+      await h.shot('taxi-fare-seated');
+      await propBudget();
       await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
     }
 
@@ -303,11 +313,44 @@ export async function run(h) {
       await closePhone();
       await h.steps(30, 6);
       await rivalLook();
-      await h.steps(330, 10);
+      // The player stays on the grid: the rival leaves without touching the player car or any other car.
+      numbers.rivalTouches = await g(() => {
+        const G = window.__rw, j = G.jobs, v = j.rival.car;
+        let hits = 0;
+        for (let i = 0; i < 330; i++) {
+          G.__tick(1, i % 10 === 0 ? 1 : 0);
+          const c = Math.cos(v.heading), s = Math.sin(v.heading);
+          for (const o of G.vehicles) {
+            if (o.removed) continue;
+            const a = Math.abs((o.x - v.x) * c + (o.z - v.z) * s), r = Math.abs(-(o.x - v.x) * s + (o.z - v.z) * c);
+            if (a < (4.8 + ((o.spec && o.spec.length) || 4.6)) / 2 - 0.1 && r < (1.92 + ((o.spec && o.spec.width) || 1.9)) / 2 - 0.1) { hits++; break; }
+          }
+        }
+        return hits;
+      });
+      numbers.rivalPasses = await g(() => window.__rw.jobs.rival.sim.passes);
+      numbers.rivalHeldSeconds = await g(() => +window.__rw.jobs.rival.sim.held.toFixed(1));
       await h.shot('race-rival-away');
       numbers.rivalAwayMeters = await g(() => Math.round(window.__rw.jobs.rival.d));
       await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
     } else numbers.rivalAwayMeters = 1;
+
+    // The delivery's package in a car: on the roof rack.
+    {
+      const dl = def('delivery');
+      // A closed car (a sedan) in the lane in front of the cafe, inside the start ring.
+      await g(([x, z, hd]) => { const w = window.__rw, old = w.player.vehicle; if (old) old.driver = null; w.enterVehicle(w.debug.spawnCar('sedan', x, z, hd)); }, [dl.start.x + EAST.x * 5.5, dl.start.z + EAST.z * 5.5, Math.atan2(-EAST.x, EAST.z)]);
+      await h.steps(20, 4);
+      await g(() => window.__rw.jobs.dismissResult());
+      await phoneStart('delivery');
+      await closePhone();
+      await h.steps(20, 4);
+      const pk = await g(() => { const j = window.__rw.jobs, v = window.__rw.player.vehicle, pr = j.props; return { state: j.parcel.state, rack: !!(pr && pr.parcel.visible && pr.parcel.userData.rack.visible), over: pr && v ? pr.parcel.position.y - (v.y || 0) - v.spec.height : -1 }; });
+      numbers.parcelOnRoof = pk.state === 'carried' && pk.rack && pk.over > 0 && pk.over < 0.3 ? 1 : 0;
+      await h.shot('delivery-parcel-roof');
+      await propBudget();
+      await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
+    }
 
     // 4. Getaway.
     const get = def('getaway');
@@ -452,10 +495,10 @@ export async function run(h) {
     const p = played.find((q) => q.id === id);
     return p && p.ok && p.hudOk && p.paid >= p.r.pay && p.r.pay >= JOB_PAY.min && p.r.pay <= JOB_PAY.max && p.r.time < MAX_TIME && numbers[id + 'BestSaved'] > 0;
   });
-  const pass = allOk && listed.jobs === 6 && listed.rows === listed.courses + 6 && numbers.failShown === 1 && numbers.failPaid === 0 && numbers.retryStarted === 1 && numbers.needsCarMessage === 1
+  const pass = allOk && listed.jobs === 6 && listed.rows === listed.courses + 6 && listed.shops === 3 && numbers.failShown === 1 && numbers.failPaid === 0 && numbers.retryStarted === 1 && numbers.needsCarMessage === 1
     && (!wants('delivery') || (numbers.parcelCarried === 1 && numbers.parcelDropped === 1 && numbers.deliveryWalkStuck === 0))
     && numbers.fareWaiting === 1 && numbers.fareAboard === 1 && (!wants('taxi') || numbers.fareOut === 1)
-    && numbers.rivalOnGrid === 1 && numbers.rivalAwayMeters > 0
+    && numbers.rivalOnGrid === 1 && numbers.rivalAwayMeters > 0 && (numbers.rivalTouches || 0) === 0 && numbers.parcelOnRoof === 1 && (wants('taxi') || numbers.fareSeated === 1)
     && b.programs <= Math.max(MAX_PROGRAMS, base.programs) && numbers.programsProps <= Math.max(MAX_PROGRAMS, base.programs);
   return { numbers, pass };
 }

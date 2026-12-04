@@ -8,6 +8,30 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Polish of the job figures, shop pins and props culling (2026-12-04; not released)
+
+Still wrong (first):
+- The race rival is still not a real car. It is not in the collision world: traffic, police and peds do not see it and drive or walk through it, and it has no crash. It only looks at other cars itself: it follows a moving car, goes round a standing or crawling one (under 9 mph) when a side is free roadway, and waits behind it when not. It ignores traffic lights. It takes the player car's height, so on a slope it would float.
+- At the real start on Ocean Drive (one lane, a row of parked cars) there is no room beside the player. In the proof run the rival stood in a gap of the parking lane 18 ft behind and 10 ft to the right, out of the camera's view during the countdown, and pulled out past the standing player. With a full row of parked cars it still starts 26 ft ahead in the player's lane.
+- The rival never overlaps the player car in the unit tests (six scripted approaches), but it gets out of the way by being shoved along or by a sideways jump of up to a few inches a step; a hard side ram can move it off the roadway. Nothing stops the player from pinning it against a wall.
+- The full d5 (race and taxi played to the end with the rival and the fare) was not run, only `--quick`. The rival's passing and waiting were seen only in unit tests: in the proof run it met no car (0 passes, 0 s held).
+- The seated fare is a head, hair and shoulders made of three plain boxes in the front passenger seat. It was seen from behind in the open convertible only (a strip of hair and shirt past the headrest). In a closed car the dark glass hides it from the chase camera; it was not looked at from the side or from the driver's seat. No door opens, and a fare on the left of the car gets in through the driver's side.
+- At the drop the fare appears outside the right door and walks 5 ft away from the car; it is not in the collision world, and it only checks its end point for a wall.
+- The package rides on a two-bar roof rack on every car with a roof, also trucks and buses, and on the passenger seat of the convertible. It does not lean or shake with the car.
+- Shop pins: at the opening zoom two of the three doors are nearer than 30 px and share one pin ("2 shops"); the third is far enough to keep its own and sits under the player marker at the start place. The round minimap still shows three dots. A tap within 30 px of a shop pin on the big map routes to that door; that tap was not tried in a browser, only the phone's ROUTE line was (called through `phone.routeShop`, not by a finger). The map legend shows the Shop bag in red while the pins use each shop's sign color.
+- Shop fronts: the three fronts that hold a shop lose their invented neon name and blade; the shop's board over the door is the one name. On a front with a porch or awnings the board is still the only part of the sign seen from the road.
+- Props culling: the gain at the start place is small (see the numbers). The widest props quarter is still 604 ft (a quarter is 492 ft): lot dressing and trim reach past their quarter.
+- Not looked at on a phone, on the Low tier, or at night. The speed tests were not run.
+
+What changed:
+- Props bounds (`src/render/realcity.js`): the bounds of a tile mesh were worked out in pieces of 32,768 numbers, which is not a whole number of points, so from the second piece on x, y and z were mixed up. Every tile mesh of more than 10,922 points had a wrong box (three props quarters at the start place were "17,600 ft wide"), so `PROPS_R` and the view culling did nothing for them. Pieces are now whole points (`BOUND_PIECE`). `node scripts/props-cull.mjs` at the start place, before: 6 of 14 props quarters drawn, 32,694 props triangles, 115 draw calls, 191,532 triangles. After: 5 of 14, 26,231 props triangles, 114 draw calls, 185,069 triangles.
+- Rival (`src/core/jobs.js` `rivalStep`, `rivalPose`, `rivalSpotFree`; `src/systems/jobs.js`): a grid place in the next lane beside the player, else 18 or 36 ft ahead or behind in that lane, else ahead in its own lane; its line now begins 39 ft before the start (`RIVAL_LEAD`). It keeps its silver time when nothing is in its way and catches up at 1.3 times its pace after a hold.
+- Fare: walks to the door on its side (16 in from the car's side) and is hidden only there; `src/render/jobprops.js` shows it seated until the drop, then it gets out and walks away. Package: roof rack or seat.
+- Pins: `src/core/pinmerge.js`, used by the big map in `src/ui/minimap.js`. ROUTE: a Shops list with a ROUTE button per shop at the end of the phone's Jobs app (`src/systems/phone.js`), and the tap on a pin.
+- One name: `src/world/sbplaces.js` `markShopFronts`, called in `src/game.js` before the fronts are drawn (`city.places`, which `src/systems/interiors.js` now uses); `src/world/sbfronts.js` leaves the name out for a marked front.
+
+Proof: `npm run build`, `npm run lint` clean, `npm run test:ci` 1,617 tests, 0 failed, 5 marked todo as before (12 new in `test/polish2.test.js`; `test/jobprops.test.js` follows the new start of the rival line). `node scripts/seen.mjs d2 --quick --no-build` PASS (1 pin merged away at the opening zoom, 0 zoomed in, ROUTE sets the door, programs 58 before and after). `node scripts/seen.mjs d5 --quick --no-build` PASS (programs 58 idle, with the props and with a job; rival in the next lane, 0 touches in 330 steps; fare seated 1; package on the roof 1; 3 ROUTE lines in the phone). `node scripts/smoke.mjs --extra --no-build` 83 checks ok, 0 failed. Pictures: `docs/preview/seen-d2-map-pins.png`, `seen-d2-map-pins-zoomed.png`, `seen-d2-front-*.png`, `seen-d5-taxi-fare-seated.png`, `seen-d5-delivery-parcel-roof.png`, `seen-d5-race-rival-grid.png`, `seen-d5-race-rival-away.png`.
+
 ## Shop signs and job figures (2026-12-04; not released)
 
 Still wrong (first):

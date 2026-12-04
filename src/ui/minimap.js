@@ -5,6 +5,7 @@
 import { fillMapPicker } from './mappicker.js';
 import { shortStreet, formatEta } from '../core/route.js';
 import { formatDistance } from '../core/units.js';
+import { createPinMerge, mergePins, nearestPin } from '../core/pinmerge.js';
 
 const MAP_PX = 2048;
 const COL = {
@@ -52,6 +53,9 @@ const ACT_STYLE = {
   shop: { color: '#ff6a4a', name: 'Shop' }, // the walk-in places (systems/interiors.js)
 };
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
+export const SHOP_MERGE_PX = 30; // shop pins nearer than this on the full map are drawn as one
+const SHOP_TAP_PX = 30; // a tap this close to a shop pin routes to its door
+const GROUP_NAMES = ['Shops', '', '2 shops', '3 shops', '4 shops', '5 shops', '6 shops'];
 // GPS route line (src/core/route.js): a bright blue line with a dark edge, white chevrons on the full map.
 export const ROUTE_COLOR = '#3d8bff';
 const ROUTE_EDGE = 'rgba(6, 16, 34, 0.9)';
@@ -835,7 +839,8 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   let nBox = 0;
   const placedRun = new Array(MAX_LABELS).fill('');
   const textW = new Map(); // label -> width at the label font
-  const stats = { labels: 0, routePts: 0, roads: 0, events: 0, eventsHidden: 0 };
+  const stats = { labels: 0, routePts: 0, roads: 0, events: 0, eventsHidden: 0, shopsMerged: 0 };
+  const pinMerge = createPinMerge();
   // Does the box x0..x1, y0..y1 overlap a box placed so far?
   function boxHit(x0, y0, x1, y1) {
     for (let q = 0; q < nBox; q++) {
@@ -1231,9 +1236,14 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     // Activity markers (live list owned by the game).
     const marks = st.markers;
     if (marks) {
+      // Shop pins that would overlap are one pin until zoomed in (core/pinmerge.js).
+      stats.shopsMerged = mergePins(marks, 'shop', view.ppm, SHOP_MERGE_PX, pinMerge);
       for (let i = 0; i < marks.length; i++) {
         const m = marks[i];
-        toScreen(m.x, m.z, tmpS);
+        const group = i < pinMerge.cap ? pinMerge.count[i] : 1;
+        if (group === 0) continue; // drawn by the first pin of its group
+        if (group > 1) toScreen(pinMerge.x[i], pinMerge.z[i], tmpS);
+        else toScreen(m.x, m.z, tmpS);
         if (tmpS.x < -40 || tmpS.y < -40 || tmpS.x > cw + 40 || tmpS.y > ch + 40) continue;
         const style = ACT_STYLE[m.type];
         const ex = isExplore(m.type);
@@ -1250,6 +1260,18 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
           g.stroke(); g.fill();
         }
         g.restore();
+        if (group > 1) {
+          const name = GROUP_NAMES[group] || GROUP_NAMES[0];
+          if (placeEvent(name, tmpS.x, tmpS.y + iconS + 3)) {
+            g.lineWidth = 3.5;
+            g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
+            g.fillStyle = COL.text;
+            g.lineJoin = 'round';
+            g.strokeText(name, tmpS.x, tmpS.y + iconS + 3);
+            g.fillText(name, tmpS.x, tmpS.y + iconS + 3);
+          }
+          continue;
+        }
         if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && view.zoom >= LABEL_ZOOM && placeEvent(m.label, tmpS.x, tmpS.y + iconS + 3)) {
           g.lineWidth = 3.5;
           g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
@@ -1350,6 +1372,10 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         if (d < nearD) { nearD = d; near = lms[i]; }
       }
     }
+    // A tap on a shop pin routes to that shop's door (the nearest door of a merged pin).
+    const marks = st.markers;
+    const shop = nearestPin(marks, 'shop', tmpW.x, tmpW.z, SHOP_TAP_PX / view.ppm);
+    if (shop >= 0) near = { x: marks[shop].x, z: marks[shop].z, name: marks[shop].label || 'Shop' };
     if (near) { waypoint.x = near.x; waypoint.z = near.z; }
     showToast(near ? 'Route to ' + near.name : '');
     if (onWaypoint) onWaypoint({ x: waypoint.x, z: waypoint.z, label: near ? near.name : '' });
@@ -1508,7 +1534,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     setZoom(z) { setZoom(z, cw / 2, ch / 2); schedule(); },
     centerOn(x, z) { view.cx = x; view.cz = z; clampView(); schedule(); },
     // What the last frame drew (tests): street names, route points, vector roads.
-    getStats: () => ({ labels: stats.labels, routePts: stats.routePts, roads: stats.roads, events: stats.events, eventsHidden: stats.eventsHidden }),
+    getStats: () => ({ labels: stats.labels, routePts: stats.routePts, roads: stats.roads, events: stats.events, eventsHidden: stats.eventsHidden, shopsMerged: stats.shopsMerged }),
     renderNow: () => { if (opened) render(); },
     // Read-only view info, handy for tests.
     getView: () => ({ cx: view.cx, cz: view.cz, ppm: view.ppm, zoom: view.zoom, width: cw, height: ch }),

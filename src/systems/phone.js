@@ -186,6 +186,15 @@ export function createPhone(game, uiRoot = null, storage = null) {
     close();
     return true;
   }
+  // ROUTE on a shop line: the map's destination is that shop's door (systems/interiors.js route).
+  function routeShop(id) {
+    const it = game.interiors;
+    if (!it || !it.route || !it.route(id)) return false;
+    const pin = (it.pins || []).find((x) => x.shop === id);
+    toast('Route to ' + (pin ? pin.label : 'the shop'), 3);
+    close();
+    return true;
+  }
   function startJob(id) {
     const j = jobs().find((x) => x.id === id);
     if (j && j.job && game.jobs) {
@@ -346,12 +355,26 @@ export function createPhone(game, uiRoot = null, storage = null) {
       mk('span', '', b, a.name);
     }
   }
+  function paintShops() {
+    const pins = game.interiors && game.interiors.pins ? game.interiors.pins : [];
+    if (!pins.length) return;
+    mk('p', 'rw-ph-note', body, 'Shops');
+    const px = game.player ? game.player.x : 0, pz = game.player ? game.player.z : 0;
+    for (const pin of pins) {
+      const row = mk('div', 'rw-ph-row', body);
+      row.dataset.shop = pin.shop;
+      const d = mk('div', '', row);
+      mk('b', '', d, pin.label);
+      mk('small', '', d, 'Shop, ' + metersText(Math.hypot(pin.x - px, pin.z - pz)) + ' away');
+      btn('rw-ph-btn rw-ph-route', row, 'ROUTE', 'Route to ' + pin.label, () => routeShop(pin.shop));
+    }
+  }
   function paintJobs() {
     const list = jobs();
     const act = (game.jobs && game.jobs.active) || (game.activities && game.activities.active);
     if (act) mk('p', 'rw-ph-note', body, 'Running now: ' + (act.course.name || act.id) + '. Finish or quit it before starting another.');
     if (jobMsg) mk('p', 'rw-ph-note rw-ph-warn', body, jobMsg);
-    if (!list.length) { mk('p', 'rw-ph-note', body, 'No jobs here yet.'); return; }
+    if (!list.length) { mk('p', 'rw-ph-note', body, 'No jobs here yet.'); paintShops(); return; }
     for (const j of list) {
       const row = mk('div', 'rw-ph-row', body);
       row.dataset.job = j.id;
@@ -362,6 +385,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
       btn('rw-ph-btn rw-ph-mark', row, 'MARK', 'Mark ' + j.name + ' on the map', () => markJob(j.id));
       btn('rw-ph-btn rw-ph-start', row, 'START', 'Start ' + j.name, () => startJob(j.id));
     }
+    paintShops();
     mk('p', 'rw-ph-note', body, 'START works in the right kind of craft. A job leads you to its start first. A race or course is marked on the map instead.');
   }
   function paintRadio() {
@@ -455,6 +479,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     shoot,
     capture,
     markJob,
+    routeShop,
     startJob,
     jobs,
     isOpen: () => isOpen(state),

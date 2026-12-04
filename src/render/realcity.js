@@ -150,16 +150,21 @@ function radiusPiece(pos, i, e, bb) {
   }
   bb[6] = r2;
 }
-function* boundsOf(pos, n, bb, over) {
+// Numbers per piece of the bounds work: whole points (a multiple of 3).
+// With COPY (32768) the second piece began on a y, so a mesh of more than
+// 10,922 points got a box that mixed the axes (props quarters "5 km wide",
+// never culled by distance or by the view).
+export const BOUND_PIECE = COPY - (COPY % 3);
+export function* boundsOf(pos, n, bb, over) {
   bb[0] = bb[1] = bb[2] = Infinity;
   bb[3] = bb[4] = bb[5] = -Infinity;
   bb[6] = 0;
-  for (let i = 0; i < n; i += COPY) {
-    boxPiece(pos, i, Math.min(n, i + COPY), bb);
+  for (let i = 0; i < n; i += BOUND_PIECE) {
+    boxPiece(pos, i, Math.min(n, i + BOUND_PIECE), bb);
     if (over()) yield 'mesh';
   }
-  for (let i = 0; i < n; i += COPY) {
-    radiusPiece(pos, i, Math.min(n, i + COPY), bb);
+  for (let i = 0; i < n; i += BOUND_PIECE) {
+    radiusPiece(pos, i, Math.min(n, i + BOUND_PIECE), bb);
     if (over()) yield 'mesh';
   }
   bb[6] = Math.sqrt(bb[6]);

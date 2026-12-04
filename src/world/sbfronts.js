@@ -493,7 +493,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         face(B, finA1 - 0.3, finA1 - 0.12, R.gf + 0.4, finTop - 0.3, 0.47, R.accent);
       }
     }
-    if (N && R.blade) {
+    if (N && R.blade && !front.shop) {
       // The blade: the name stacked down the fin.
       const avail = finTop - 0.5 - (R.gf + 0.8);
       const lh = Math.min(R.finW * 0.5 * 1.5, avail / (R.blade.length * 1.27));
@@ -573,7 +573,9 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     const signOnPorch = R.porch && pd >= 1.5;
     const availW = (R.fin && !signOnPorch ? Math.min(finA0 - a00, 9) : w - 2 * a00 - 1) * 0.92;
     const lh = Math.max(0.35, Math.min(signOnPorch ? 0.8 : 1.05, availW / (nameLen * 0.667 + (nameLen - 1) * 0.267) * 1));
-    if (signOnPorch) {
+    if (front.shop) {
+      // A walk-in place (world/sbplaces.js): the shop's own board over the door is the one name here.
+    } else if (signOnPorch) {
       // On the porch roof edge, standing letters.
       text(N, front.name, mid, R.gf + 0.16, lh, pd - 0.05, R.neon);
     } else if (R.fin) {

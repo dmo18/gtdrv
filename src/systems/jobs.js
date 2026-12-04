@@ -14,17 +14,25 @@ import { createWalker } from '../entities/onfoot.js';
 import { resetHeat } from './police.js';
 import {
   JOB_WORDS, START_RADIUS, HIT_SPEED, bestKey, startBlock, createJobRun, stepJobRun, addShot, objectiveText,
-  recordJob, landmarkInView, photoMiss, rivalLine, rivalDist, rivalAt, RIVAL_SPEC,
+  recordJob, landmarkInView, photoMiss, rivalLine, rivalAt, RIVAL_SPEC,
+  createRival, resetRival, rivalStep, rivalPose, rivalSpotFree, RIVAL_GRID_SIDE, RIVAL_GRID_SHIFT, RIVAL_GRID_AHEAD,
 } from '../core/jobs.js';
 
 export const OFFER_SPEED = 2; // m/s: slower than this in a start zone shows the START card
 export const RESULT_TIME = 10; // seconds a result card stays up
 export const HIT_GAP = 1; // seconds between two counted hits
 export const FARE_WALK = 2.6; // m/s the fare walks to the car
-export const FARE_REACH = 1.7; // m from the car's middle where the fare is in
+export const FARE_REACH = 0.25; // m from its door spot where the fare is in
 export const FARE_WAIT = 4; // seconds at most on the way to the car
 export const PROPS_TIME = 10; // seconds the dropped package, the fare and the rival stay after a job
-const CARRY = { fwd: 0.12, side: 0.36, y: 0.92 }, SEAT = { back: 0.75, side: 0.36, y: 0.72 }; // the package: under the right arm (seen from behind), on the back seat
+export const FARE_DOOR = 0.4; // m from the car's side to where the fare stands at its door
+export const FARE_OUT = 1.9; // m right of the car's middle where the fare gets out
+export const FARE_AWAY = 1.6; // m it then walks away from the car
+export const FARE_STROLL = 1.3; // m/s on that walk
+const CARRY = { fwd: 0.12, side: 0.36, y: 0.92 }; // the package on foot: under the right arm (seen from behind)
+const ROOF = { back: 0.3, up: 0.06, height: 1.45, wide: 0.7 }; // the package in a car: on a roof rack (m behind the middle, over the roof; the rack's width as a share of the car's)
+const SEAT = { x: -0.25, side: 0.19, down: 0.3, over: 0.06, lap: 0.5 }; // the fare seated: m ahead of the car's middle, share of its width, m under the roof; over: m its head is over the driver's eye point (clear of the headrest from behind); lap: m under the eye where a package lies on a seat
+const OPEN_CARS = new Set(['convertible']); // no roof to put a rack on
 const MAP_TYPE = { race: 'street' }; // the map and marker icon: the flag for the race, the parcel for the rest
 const MAP_COLOR = { street: '#e2733a', delivery: '#8bd66f' };
 
@@ -74,10 +82,14 @@ export function createJobs(game, uiRoot = null) {
   let markersDirty = false, shownKey = 0;
   // ---- what the job shows: the package, the fare, the rival ----
   const parcel = { state: '', x: 0, z: 0, y: 0, heading: 0 }; // '', 'carried', 'dropped'
-  const fare = { state: '', t: 0, walker: null }; // '', 'wait', 'walk', 'in', 'out'
-  const rival = { state: '', t: 0, d: 0, line: null, time: 0, car: null, def: null, finished: false }; // '', 'grid', 'run', 'done'
+  const fare = { state: '', t: 0, walker: null, seat: 1, tx: 0, tz: 0 }; // '', 'wait', 'walk', 'in', 'out'; seat: the door it used (1 right, -1 left)
+  const rival = { state: '', t: 0, d: 0, side: 0, line: null, time: 0, car: null, def: null, finished: false, sim: createRival(), grid: '' }; // '', 'grid', 'run', 'done'; grid: 'beside', 'lane' (next lane, ahead or behind), 'ahead' (own lane)
   const RP = { x: 0, z: 0, heading: 0 };
   let propsTimer = 0;
+  const playerCar = () => { const p = game.player; return p && p.vehicle && p.mode !== 'foot' ? p.vehicle : null; };
+  const solidAt = (x, z, r) => { const c = game.collision; return !!(c && c.resolveCircle && c.resolveCircle(x, z, r).hit); };
+  // May a car drive at a place: roadway and no wall, post or lot car.
+  const rivalFree = (x, z) => (!game.city.onRoad || game.city.onRoad(x, z)) && !solidAt(x, z, 1);
   function clearProps() {
     parcel.state = fare.state = rival.state = '';
     propsTimer = 0;
@@ -88,12 +100,49 @@ export function createJobs(game, uiRoot = null) {
     w.vx = w.vz = w.speed = 0; w.moving = false;
     w.y = game.player && game.player.vehicle ? game.player.vehicle.y || 0 : 0;
   }
-  function placeRival(d) {
+  // One step of the fare on foot toward (tx, tz) at `speed`; true when there (within `reach`).
+  function walkFare(tx, tz, speed, reach, dt) {
+    const w = fare.walker, dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz);
+    w.px = w.x; w.pz = w.z; w.pheading = w.heading;
+    if (d <= reach) { w.speed = 0; w.moving = false; return true; }
+    const step = Math.min(d, speed * dt);
+    w.x += (dx / d) * step; w.z += (dz / d) * step;
+    w.heading = Math.atan2(dz, dx);
+    w.speed = speed; w.moving = true;
+    w.stride += step * (Math.PI * 2 / 1.5);
+    return false;
+  }
+  function placeRival() {
     const v = rival.car;
-    rivalAt(rival.line, d, RP);
+    rivalPose(rival.line, rival.sim, RP);
     v.px = v.x; v.pz = v.z; v.pheading = v.heading;
     v.x = RP.x; v.z = RP.z; v.heading = RP.heading;
-    rival.d = d;
+    rival.d = rival.sim.d - rival.sim.d0; // meters raced
+    rival.side = rival.sim.side;
+  }
+  // Is a grid place `side` m right of the line, `d` m down it, free: roadway, no wall, no car's body?
+  function gridFree(d, side) {
+    if (d < 0 || !rivalSpotFree(game.vehicles, rival.car, rival.line, d, side)) return false;
+    rivalAt(rival.line, d, RP);
+    return rivalFree(RP.x - Math.sin(RP.heading) * side, RP.z + Math.cos(RP.heading) * side);
+  }
+  // The rival's grid place: in the next lane beside the player's car (the side nearer the lane's
+  // middle first), else a little ahead or behind in that lane; in front of the player in its own
+  // lane only when the street has no free place beside (one lane and a full row of parked cars).
+  function gridRival() {
+    rivalAt(rival.line, 0, RP);
+    const v = playerCar(), px = v ? v.x : game.player.x, pz = v ? v.z : game.player.z;
+    const fx = Math.cos(RP.heading), fz = Math.sin(RP.heading), dx = px - RP.x, dz = pz - RP.z;
+    const along = Math.max(0, Math.min(rival.line.total, dx * fx + dz * fz)), lat = Math.max(-2, Math.min(2, -dx * fz + dz * fx));
+    const a = lat - RIVAL_GRID_SIDE, b = lat + RIVAL_GRID_SIDE;
+    const first = Math.abs(a) <= Math.abs(b) ? a : b, second = first === a ? b : a;
+    for (let i = 0; i < RIVAL_GRID_SHIFT.length; i++) {
+      const d = along + RIVAL_GRID_SHIFT[i];
+      const side = gridFree(d, first) ? first : gridFree(d, second) ? second : NaN;
+      if (side === side) { rival.grid = i ? 'lane' : 'beside'; return resetRival(rival.sim, d, side); }
+    }
+    rival.grid = 'ahead';
+    return resetRival(rival.sim, along + RIVAL_GRID_AHEAD, 0);
   }
   function beginProps() {
     clearProps();
@@ -112,8 +161,9 @@ export function createJobs(game, uiRoot = null) {
       rival.time = def.rivalTime;
       rival.t = 0;
       rival.finished = false;
-      placeRival(0);
-      placeRival(0); // twice: no slide from where it stood last
+      gridRival();
+      placeRival();
+      placeRival(); // twice: no slide from where it stood last
       rival.car.speed = 0;
       rival.state = 'grid';
     }
@@ -124,28 +174,28 @@ export function createJobs(game, uiRoot = null) {
       if (propsTimer <= 0) clearProps();
     }
     if (fare.state === 'walk') {
+      // To the car's door on the fare's side; in once it stands there (or the car is gone, or it took too long).
       const w = fare.walker, v = game.player.vehicle;
       fare.t += dt;
-      const dx = v ? v.x - w.x : 0, dz = v ? v.z - w.z : 0, d = Math.hypot(dx, dz);
-      if (!v || d < FARE_REACH || fare.t > FARE_WAIT) fare.state = 'in';
+      if (!v || fare.t > FARE_WAIT) fare.state = 'in';
       else {
-        w.px = w.x; w.pz = w.z; w.pheading = w.heading;
-        w.x += (dx / d) * FARE_WALK * dt; w.z += (dz / d) * FARE_WALK * dt;
-        w.heading = Math.atan2(dz, dx);
-        w.speed = FARE_WALK; w.moving = true;
-        w.stride += FARE_WALK * dt * (Math.PI * 2 / 1.5);
+        const s = Math.sin(v.heading), c = Math.cos(v.heading);
+        const side = -(w.x - v.x) * s + (w.z - v.z) * c >= 0 ? 1 : -1;
+        const out = ((v.spec && v.spec.width) || 1.9) / 2 + FARE_DOOR;
+        fare.seat = side;
+        if (walkFare(v.x - s * side * out, v.z + c * side * out, FARE_WALK, FARE_REACH, dt)) fare.state = 'in';
       }
-    }
+    } else if (fare.state === 'out') walkFare(fare.tx, fare.tz, FARE_STROLL, 0.05, dt);
     if (rival.state === 'run' || rival.state === 'grid') {
-      const v = rival.car;
-      if (rival.state === 'run') rival.t += dt;
-      const d = rivalDist(rival.line, rival.t, rival.time);
-      v.speed = (d - rival.d) / dt;
+      const v = rival.car, sim = rival.sim;
+      if (rival.state === 'run') rivalStep(sim, rival.line, rival.time, dt, game.vehicles, v, playerCar(), rivalFree);
+      v.speed = sim.speed;
       v.wheelSpin = (v.wheelSpin + v.speed * dt / (v.spec.wheelRadius || 0.33)) % (Math.PI * 2);
-      placeRival(d);
+      placeRival();
+      rival.t = sim.t;
       const mine = game.player.vehicle;
       v.py = v.y = mine ? mine.y || 0 : v.y || 0;
-      if (rival.state === 'run' && d >= rival.line.total) {
+      if (rival.state === 'run' && sim.d >= rival.line.total) {
         rival.state = 'done';
         v.speed = 0;
         if (run) {
@@ -155,7 +205,7 @@ export function createJobs(game, uiRoot = null) {
       }
     }
   }
-  // After a job that went well: the package on the ground, the fare beside the car.
+  // After a job that went well: the package on the ground, the fare out of the car and on to the curb.
   function endProps(ok) {
     if (!ok) { clearProps(); return; }
     const p = game.player, v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
@@ -169,24 +219,41 @@ export function createJobs(game, uiRoot = null) {
       parcel.heading = h;
     }
     if (fare.state === 'in' || fare.state === 'walk') {
-      placeFare(p.x - Math.sin(h) * 1.9, p.z + Math.cos(h) * 1.9, h + Math.PI / 2);
+      // Out of the right door, then a few steps away from the car (not into a wall or a parked car).
+      const sx = -Math.sin(h), sz = Math.cos(h);
+      placeFare(p.x + sx * FARE_OUT, p.z + sz * FARE_OUT, h + Math.PI / 2);
+      fare.tx = p.x + sx * (FARE_OUT + FARE_AWAY); fare.tz = p.z + sz * (FARE_OUT + FARE_AWAY);
+      if (solidAt(fare.tx, fare.tz, 0.4)) { fare.tx = fare.walker.x; fare.tz = fare.walker.z; }
       fare.state = 'out';
     } else fare.state = '';
     propsTimer = PROPS_TIME;
   }
   function renderProps(alpha) {
     const p = game.player;
+    const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
     if (parcel.state === 'carried') {
-      const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null, w = v || p.walker;
+      const w = v || p.walker;
       if (w) {
         const x = w.px + (w.x - w.px) * alpha, z = w.pz + (w.z - w.pz) * alpha, h = w.heading, c = Math.cos(h), s = Math.sin(h);
-        if (v) props.showParcel(x - c * SEAT.back - s * SEAT.side, (v.y || 0) + SEAT.y, z - s * SEAT.back + c * SEAT.side, h);
+        // In a car: on a roof rack, where it is seen from outside; in an open car on the passenger seat.
+        const sp = v ? v.spec : null;
+        if (v && sp && OPEN_CARS.has(sp.id) && sp.eye) props.showParcel(x + c * (sp.eye.x + 0.05) + s * sp.eye.z, (v.y || 0) + sp.eye.y - SEAT.lap, z + s * (sp.eye.x + 0.05) - c * sp.eye.z, h);
+        else if (v) props.showParcel(x - c * ROOF.back, (v.y || 0) + ((v.spec && v.spec.height) || ROOF.height) + ROOF.up, z - s * ROOF.back, h, ((v.spec && v.spec.width) || 1.9) * ROOF.wide);
         else props.showParcel(x + c * CARRY.fwd - s * CARRY.side, (w.y || 0) + CARRY.y, z + s * CARRY.fwd + c * CARRY.side, h);
       }
     } else if (parcel.state === 'dropped') props.showParcel(parcel.x, parcel.y, parcel.z, parcel.heading);
     else props.hideParcel();
     if (fare.state === 'wait' || fare.state === 'walk' || fare.state === 'out') props.showFare(fare.walker, alpha);
     else props.hideFare();
+    if (fare.state === 'in' && v) {
+      // Seated: the front passenger seat (the driver's eye point mirrored to the right).
+      const sp = v.spec || null, eye = sp && sp.eye ? sp.eye : null;
+      const x = v.px + (v.x - v.px) * alpha, z = v.pz + (v.z - v.pz) * alpha, h = v.heading, c = Math.cos(h), s = Math.sin(h);
+      const fwd = eye ? eye.x : SEAT.x;
+      const side = eye ? Math.abs(eye.z) : ((sp && sp.width) || 1.9) * SEAT.side;
+      const y = (v.y || 0) + (eye ? eye.y + SEAT.over : ((sp && sp.height) || ROOF.height) - SEAT.down);
+      props.showSeated(x + c * fwd - s * side, y, z + s * fwd + c * side, h);
+    } else props.hideSeated();
     if (rival.state) props.showRival(rival.car, alpha, game.time || 0);
     else props.hideRival();
   }

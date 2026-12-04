@@ -33,6 +33,7 @@ import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
 import { planFronts } from './world/sbfronts.js';
 import { createFrontMesh } from './render/frontmesh.js';
+import { planPlaces, walkReach, markShopFronts } from './world/sbplaces.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
 import { createActivities } from './systems/activities.js';
 import { createPolice, resetHeat } from './systems/police.js';
@@ -181,6 +182,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   }
   yield { label: 'Building streets', pct: 40 };
   scene.add(cityMesh);
+  // The walk-in places are picked before the fronts are drawn: a front that holds one shows the shop's name only.
+  city.places = markShopFronts(city, planPlaces(city, walkReach(collision)));
   const frontMesh = createFrontMesh(city, cityMesh, 1); // SB:B3
   scene.add(frontMesh.group);
   // Animated sea in place of the flat placeholder. Sea level sits a

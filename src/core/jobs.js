@@ -269,3 +269,168 @@ export function rivalAt(line, d, out) {
   out.heading = Math.atan2(AHEAD.z - out.z, AHEAD.x - out.x);
   return out;
 }
+
+// ---- The rival among other cars: beside the player on the grid, round slow cars, never inside the player's car ----
+// The line and the pace above stay its plan. Each step it looks at the cars
+// near its path: a car in its way that moves is followed, one that stands or
+// crawls is passed on a free side, and the player's car is never overlapped
+// (the rival holds back, moves over, or is shoved along). All in the frame
+// of the line: `side` is meters to the right of it.
+export const RIVAL_BODY = { len: 4.8, wid: 1.92 }; // RIVAL_SPEC's size (entities/vehicle.js)
+export const RIVAL_GRID_SIDE = 3.2; // m beside the player on the grid
+export const RIVAL_GRID_SHIFT = [0, 5.5, -5.5, 11, -11]; // m along the lane tried for a free place in the next lane
+export const RIVAL_GRID_AHEAD = 8; // m in front of the player when neither side is free
+export const RIVAL_SIDE_MAX = 3.6; // m off its line at most when passing
+export const RIVAL_SIDE_RATE = 2.4; // m/s it moves across at most
+export const RIVAL_SLOW = 4; // m/s: a car in its way slower than this is passed, a faster one followed
+export const RIVAL_CATCH = 1.3; // times its pace at most when it is behind its plan
+export const RIVAL_BRAKE = 6; // m/s2 it plans its stops with
+const RIVAL_MARGIN = 0.35, RIVAL_NEAR = 45, CAR_LEN = 4.6, CAR_WID = 1.9;
+const RV = { x: 0, z: 0, heading: 0 };
+
+/** The rival's state: d meters down its line, side meters right of it, t seconds run, speed m/s. */
+export function createRival() {
+  return { d: 0, d0: 0, side: 0, want: 0, t: 0, speed: 0, yaw: 0, held: 0, passes: 0 };
+}
+
+/** Puts the rival at `d` meters down its line and `side` meters right of it, standing. */
+export function resetRival(st, d = 0, side = 0) {
+  st.d = st.d0 = d; st.side = st.want = side;
+  st.t = 0; st.speed = 0; st.yaw = 0; st.held = 0; st.passes = 0;
+  return st;
+}
+
+/** Where the rival is: out = { x, z, heading } (the line's point moved `side` to the right). */
+export function rivalPose(line, st, out) {
+  rivalAt(line, st.d, out);
+  const h = out.heading;
+  out.x -= Math.sin(h) * st.side;
+  out.z += Math.cos(h) * st.side;
+  out.heading = h + st.yaw;
+  return out;
+}
+
+// Is the strip `side` m right of the line, from a0 to a1 m ahead of the pose (x, z, h), clear of cars?
+function stripFree(cars, self, skip, x, z, h, side, a0, a1) {
+  const fx = Math.cos(h), fz = Math.sin(h);
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i];
+    if (c === self || c === skip || c.removed) continue;
+    const dx = c.x - x, dz = c.z - z;
+    if (dx * dx + dz * dz > RIVAL_NEAR * RIVAL_NEAR) continue;
+    const sp = c.spec, half = (RIVAL_BODY.len + (sp && sp.length > 0 ? sp.length : CAR_LEN)) / 2;
+    const along = dx * fx + dz * fz;
+    if (along < a0 - half || along > a1 + half) continue;
+    const lat = -dx * fz + dz * fx;
+    if (Math.abs(lat - side) < (RIVAL_BODY.wid + (sp && sp.width > 0 ? sp.width : CAR_WID)) / 2 + RIVAL_MARGIN) return false;
+  }
+  return true;
+}
+
+/** Is the place `d` m down the line and `side` m right of it clear of every car's body (with a small margin)? */
+export function rivalSpotFree(cars, self, line, d, side) {
+  rivalAt(line, d, RV);
+  return !cars || stripFree(cars, self, null, RV.x, RV.z, RV.heading, side, -0.5, 0.5);
+}
+
+/**
+ * One fixed step of the rival. cars: the live vehicles (each { x, z,
+ * heading, speed, spec? }); self: the rival's own vehicle in that list (or
+ * null); player: the player's car (or null); free(x, z): may a car drive
+ * there (roadway, no wall), or null for anywhere. Returns st.
+ */
+export function rivalStep(st, line, time, dt, cars, self, player, free) {
+  const d0 = st.d;
+  st.t += dt;
+  const pace = time > RIVAL_LAUNCH ? line.total / (time - RIVAL_LAUNCH / 2) : 0;
+  const plan = st.d0 + rivalDist(line, st.t, time) * (line.total > 0 ? 1 - st.d0 / line.total : 0);
+  let step = plan - d0;
+  const onPlan = step <= pace * RIVAL_CATCH * dt;
+  if (!onPlan) step = pace * RIVAL_CATCH * dt;
+  if (step < 0) step = 0;
+  rivalAt(line, d0, RV);
+  const x = RV.x, z = RV.z, h = RV.heading, fx = Math.cos(h), fz = Math.sin(h);
+  // The nearest car in the way at the side it is on now.
+  const look = 7 + st.speed * 1.2;
+  let block = null, bAlong = 0, bLat = 0, bHalf = 0, bClear = 0;
+  for (let i = 0; cars && i < cars.length; i++) {
+    const c = cars[i];
+    if (c === self || c.removed) continue;
+    const dx = c.x - x, dz = c.z - z;
+    if (dx * dx + dz * dz > RIVAL_NEAR * RIVAL_NEAR) continue;
+    const along = dx * fx + dz * fz;
+    const sp = c.spec, half = (RIVAL_BODY.len + (sp && sp.length > 0 ? sp.length : CAR_LEN)) / 2;
+    if (along <= half * 0.5 || along > look + half) continue;
+    const lat = -dx * fz + dz * fx, clear = (RIVAL_BODY.wid + (sp && sp.width > 0 ? sp.width : CAR_WID)) / 2 + RIVAL_MARGIN;
+    if (Math.abs(lat - st.side) >= clear) continue;
+    if (!block || along < bAlong) { block = c; bAlong = along; bLat = lat; bHalf = half; bClear = clear; }
+  }
+  let limited = false;
+  if (block) {
+    const vf = (block.speed || 0) * Math.cos((block.heading || 0) - h);
+    if (vf < RIVAL_SLOW) {
+      // Round it: the side nearer the line first, if a car may drive there and nobody is on it.
+      const a = bLat - bClear - 0.2, b = bLat + bClear + 0.2;
+      const first = Math.abs(a) <= Math.abs(b) ? a : b, second = first === a ? b : a;
+      let pick = NaN;
+      for (let k = 0; k < 2 && pick !== pick; k++) {
+        const c = k ? second : first;
+        if (Math.abs(c) > RIVAL_SIDE_MAX) continue;
+        if (free && !free(x + fx * bAlong - fz * c, z + fz * bAlong + fx * c)) continue;
+        if (!stripFree(cars, self, block, x, z, h, c, -2, bAlong + bHalf + 4)) continue;
+        pick = c;
+      }
+      if (pick === pick && pick !== st.want) { st.want = pick; st.passes++; }
+    }
+    // Behind it: no faster than a stop in the room left allows.
+    const room = bAlong - bHalf - 1.2;
+    const most = ((vf > 0 ? vf : 0) + Math.sqrt(2 * RIVAL_BRAKE * (room > 0 ? room : 0))) * dt;
+    if (step > most) { step = most; limited = true; }
+  } else if (st.want !== 0 && stripFree(cars, self, null, x, z, h, 0, -3, look)) st.want = 0;
+  if (limited) st.held += dt;
+  // Across: no faster than a car can move over at its speed, a crawl at least.
+  const dSide = st.want - st.side;
+  let yaw = 0;
+  if (dSide !== 0) {
+    const fwd = step / dt;
+    const rate = Math.max(0.6, Math.min(RIVAL_SIDE_RATE, fwd * 0.5)) * dt;
+    const move = dSide > rate ? rate : dSide < -rate ? -rate : dSide;
+    st.side += move;
+    yaw = Math.atan2(move, step > 0.02 ? step : 0.02);
+    if (yaw > 0.35) yaw = 0.35; else if (yaw < -0.35) yaw = -0.35;
+  }
+  st.yaw += (yaw - st.yaw) * Math.min(1, dt * 6);
+  st.d = onPlan && !limited && plan >= d0 ? plan : d0 + step; // on its plan: the plan's own number, so it ends on its time
+  if (st.d > line.total) st.d = line.total;
+  // The player's car: never inside it. The smaller way out is taken.
+  if (player && !player.removed) {
+    rivalAt(line, st.d, RV);
+    const gx = Math.cos(RV.heading), gz = Math.sin(RV.heading);
+    const dx = player.x - RV.x, dz = player.z - RV.z;
+    const sp = player.spec;
+    const along = dx * gx + dz * gz, lat = -dx * gz + dz * gx - st.side;
+    const penA = (RIVAL_BODY.len + (sp && sp.length > 0 ? sp.length : CAR_LEN)) / 2 + 0.2 - Math.abs(along);
+    const penL = (RIVAL_BODY.wid + (sp && sp.width > 0 ? sp.width : CAR_WID)) / 2 + 0.1 - Math.abs(lat);
+    if (penA > 0 && penL > 0) {
+      if (penA <= penL) {
+        // The player ahead: hold back. The player behind: shoved along.
+        st.d += along > 0 ? -penA : penA;
+        if (st.d < 0) st.d = 0; else if (st.d > line.total) st.d = line.total;
+      } else {
+        st.side += lat > 0 ? -penL : penL;
+        st.want = st.side;
+      }
+    }
+  }
+  st.speed = (st.d - d0) / dt;
+  return st;
+}
+
+/** Do the rival at its pose and a car overlap (boxes along the rival's heading, the car as its own length and width)? */
+export function rivalOverlaps(line, st, car) {
+  rivalAt(line, st.d, RV);
+  const gx = Math.cos(RV.heading), gz = Math.sin(RV.heading);
+  const dx = car.x - RV.x, dz = car.z - RV.z, sp = car.spec;
+  const along = Math.abs(dx * gx + dz * gz), lat = Math.abs(-dx * gz + dz * gx - st.side);
+  return along < (RIVAL_BODY.len + (sp && sp.length > 0 ? sp.length : CAR_LEN)) / 2 && lat < (RIVAL_BODY.wid + (sp && sp.width > 0 ? sp.width : CAR_WID)) / 2;
+}

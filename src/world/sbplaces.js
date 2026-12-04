@@ -72,3 +72,18 @@ export function planPlaces(city, reach = null) {
     };
   });
 }
+
+/**
+ * Marks the fronts that hold a place (front.shop = the place's id), so the
+ * street front leaves its own neon name out (world/sbfronts.js emitFront)
+ * and the shop's name board is the one name on the building.
+ */
+export function markShopFronts(city, places) {
+  const fronts = city && Array.isArray(city.fronts) ? city.fronts : [];
+  for (const f of fronts) if (f.shop) f.shop = '';
+  for (const pl of places || []) {
+    const f = fronts.find((x) => x.id === pl.front);
+    if (f) f.shop = pl.id;
+  }
+  return places;
+}

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
 import { planFronts } from '../src/world/sbfronts.js';
-import { buildJobs, FARE_SIDE, RIVAL_AHEAD } from '../src/world/sbjobs.js';
+import { buildJobs, FARE_SIDE, RIVAL_LEAD } from '../src/world/sbjobs.js';
 import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { COUNTDOWN, RIVAL_LAUNCH, rivalLine, rivalDist, rivalAt } from '../src/core/jobs.js';
@@ -59,9 +59,9 @@ test('race: the rival line stays on the roadway from the grid to the finish and 
   const r = byId.race;
   assert.ok(r.rival.length >= 8);
   assert.equal(r.rivalTime, r.medalTimes.silver);
-  assert.ok(Math.abs(Math.hypot(r.rival[0].x - r.start.x, r.rival[0].z - r.start.z) - RIVAL_AHEAD) < 0.2);
+  assert.ok(Math.abs(Math.hypot(r.rival[0].x - r.start.x, r.rival[0].z - r.start.z) - RIVAL_LEAD) < 0.2, 'the line begins behind the start (the grid place is beside the player)');
   const line = rivalLine(r.rival), o = { x: 0, z: 0, heading: 0 };
-  assert.ok(Math.abs(line.total - r.meters) < 80, line.total + ' m against ' + r.meters);
+  assert.ok(Math.abs(line.total - RIVAL_LEAD - r.meters) < 80, line.total + ' m against ' + r.meters);
   let off = 0, n = 0;
   for (let d = 0; d <= line.total; d += 5) { rivalAt(line, d, o); n++; if (!city.onRoad(o.x, o.z)) off++; }
   assert.equal(off, 0, off + ' of ' + n + ' points off the road');

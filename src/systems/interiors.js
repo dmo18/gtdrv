@@ -43,7 +43,8 @@ const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m
 
 export function createInteriors(game, uiRoot, opts = {}) {
   // Doors that can be walked to from the sidewalk (hedges are in the street's collision).
-  const places = planPlaces(game.city, game.collision && game.collision.resolveCircle ? walkReach(game.collision) : null);
+  // game.js picks the places before it draws the fronts (city.places); a test or a tool without that list picks here.
+  const places = Array.isArray(game.city.places) ? game.city.places : planPlaces(game.city, game.collision && game.collision.resolveCircle ? walkReach(game.collision) : null);
   const events = game.events;
   const toast = (t, s = 3) => { if (game.hud && game.hud.toast) game.hud.toast(t, s); };
   const wal = () => {
