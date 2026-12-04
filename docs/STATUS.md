@@ -176,6 +176,8 @@ Still wrong (first):
 - Not measured on a phone. The Low tier view is 173,000 triangles against its 120,000 budget, as before this work (the fronts add about 4,000 there). The owner acceptance items "walk the full east sidewalk" and "props on the roadway from the drawn ground" were not run; the roadway check is the node test only.
 - `src/world/miami.js` (outside the B3 file list) gained four lines: `city.fpNames`, the map's building names by footprint id. `src/game.js` gained the plan call, the mesh and one render hook.
 
+Proof fix (2026-12-04, after the A2 merge): the gate printed "Low: programs 80 over 60". Cause: the proof switched Normal to Low inside one page. Since A2, Low draws no shadow map, so every lit material compiles a second program while the Normal ones stay in the renderer's list (78 in this run). No phone holds that count. The proof now measures Low in a fresh page that starts on Low, at the same spot: 55 programs, the same 55 A2 measured at the start, so the fronts add none on Low. No limit was changed. Still wrong: a player who changes the quality setting in play does get the larger count until a reload (true before B3 as well, for every lit material), and Low there is 147,691 triangles against 120,000 (the fronts add 2,951 and 4 calls).
+
 What works, seen in the running game (`npm run seen -- b3`, numbers in `docs/seen/b3.json`, headless Chromium, South Beach, 780x360): 60 fronts on Ocean Drive, 38 with the map's own name (The Colony Hotel, The Carlyle, Park Central Hotel, Leslie Hotel, Cardozo Hotel, Hotel Breakwater, Clevelander, News Cafe, Pelican Hotel, Hotel Victor and more), 84 cafe tables with umbrellas. Three styles (stepped, streamline, Mediterranean), pastel bodies, eyebrow ledges, center fins with a stacked sign, portholes, stepped parapets, porches on columns, striped awnings, shop windows, neon letters and tubes that brighten at night, windows that light at dusk.
 
 Numbers (Normal tier, noon, at Ocean Drive north of 8th, 10th and 13th): draw calls 116, 109, 86 (budget 230), of which the fronts add 5, 8, 6; triangles 188,608, 182,878, 158,134 (budget 330,000), of which the fronts add 5,280, 5,665, 7,965; shader programs 60 day and night, 60 on Low (budget 60, none added: walls use the city's plain material, windows and neon the city's plain glow material type, letters are geometry so there is no sign texture). Plan 5.6 ms, mesh build 13 ms (29,257 triangles in all, 17,213 on Low), both after the roads stage, which is untouched (city build 134 ms in the same run). Lit signs 40 on Normal, 12 on Low, all on High (the tier table). Each front is at most 900 triangles near and 250 far (node test).
@@ -206,6 +208,24 @@ What works, seen in the running game (`npm run seen -- d4`, pass, numbers in `do
 Pictures: `docs/preview/seen-d4-fan.png`, `-home`, `-home-690x280`, `-jobs`, `-jobs-690x280`, `-jobs-marked`, `-jobs-started`, `-radio`, `-settings`, `-settings-menu`, `-map`, `-camera`, `-camera-690x280`, `-camera-zoom2`, `-gallery`, `-viewer`, `-viewer-690x280`, `-viewer-reload`, `-gallery-full`, `-gallery-full-690x280`, `-moving-paused`.
 
 What changed: new `src/core/phone.js` (apps, screens, clock, pause rule, jobs list), `src/core/photo.js` (roll of 12, storage key `rustwater.photos.v1`, zoom, size), `src/systems/phone.js` (system and panel), `test/phone.test.js` (11 tests), `scripts/seen/d4.mjs`. Small edits: `src/game.js` (system added), `src/core/input.js` (P key), `src/ui/touch.js` (PHONE in the fan, icon, RADIO cell removed), `src/systems/mapui.js` (`setWaypoint`). Photos are drawn into canvases because the page's content policy allows pictures from its own files only; the policy was not changed. Gates here: eslint clean, `npm run test:ci` 0 fail, `node scripts/smoke.mjs --extra` pass, `scripts/touch-test.mjs` 309 of 309, `scripts/ui-test.mjs` 847 of 847.
+
+## 0.16.0 release (2026-12-04)
+
+Still wrong (first):
+- Proofs listed open (`scripts/seen/open.json`, owner approved): siren (69 percent of cars clear the way, need 90), police (curb touches, car overlaps, long waits), phone tiers a2 (Low uses 55 shader programs against 48 and 143k triangles against 120k; the 30 fps floor is not provable in headless Chromium).
+- Nothing in this release was played by hand on a phone by me: Ocean Drive fronts and night light, phone, radio, shops, jobs, mines, tiers.
+- Radio: nobody has heard it; the station strip is display only (change stations in the phone Radio app or Settings); old background score still plays when the radio is off.
+- Jobs: no one plays the taxi fare (a ring, no person), delivery has no visible package, race is clock only, five of six start markers look alike, job panel covers the road, getaway holds stars at 2.
+- Shops: no armor sold, nothing outside marks the three shops, all on Ocean Drive, plain rooms.
+- Fronts: nothing collides (porch, tables), signs are thin letters, only Ocean Drive 5th to 15th.
+- Night: sunset weak at the Ocean Drive spots, neon halos faint, single 300 to 630 ms frames in headless.
+- Mines: weak daylight flash, thin mushroom stem, buildings take no damage, no warning sound.
+- Changing the quality setting during play keeps the larger shader program count (every lit material recompiles) until a reload; Low at Ocean Drive is 147k triangles against its 120k budget.
+- Review items not fixed (low): a corrupt photo can break the gallery paint, small per-frame text builds in the job panel, radio notes can outlive the 128 source ring.
+
+Release check change (owner approved earlier): a2 added to the open list.
+
+New since 0.15.4: Ocean Drive Art Deco fronts and neon names, sunset and night lighting, an in-game phone (map, jobs, camera, radio, settings), three generated radio stations, three walk-in shops (cars with paint, weapons, outfits), six South Beach jobs that pay points, quality tiers for any Android phone (Low, Normal, High), and fixes from an independent review (quality probe, photo storage budget, job timeouts, garage, spawn spots, pause).
 
 ## 0.15.4 release (2026-12-02)
 

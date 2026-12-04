@@ -1,13 +1,13 @@
 {
   "item": "d4",
   "pass": true,
-  "ms": 167915,
+  "ms": 168463,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "fanPhoneButtonW": 48,
     "fanPhoneButtonH": 48,
@@ -20,8 +20,8 @@
     "secondsRunWhileMoving": 0,
     "resumedAfterClose": 1,
     "apps": 5,
-    "jobsRows": 2,
-    "activities": 2,
+    "jobsRows": 8,
+    "activities": 8,
     "jobMarked": 1,
     "jobStarted": 1,
     "radioStations": 5,
@@ -35,7 +35,7 @@
     "photoW": 780,
     "photoH": 360,
     "photoJpeg": 1,
-    "photoBytes": 62196,
+    "photoBytes": 62211,
     "photoSpread": 60,
     "photoMean": 137,
     "zoomShown": 2,
@@ -58,8 +58,8 @@
     "targetsInside": 1,
     "targetsOverlap": 0,
     "screensJudged": 24,
-    "frameMsClosed": 3.8,
-    "frameMsOpen": 3.1,
+    "frameMsClosed": 3.5,
+    "frameMsOpen": 3.6,
     "programs": 60,
     "requestsOffMachine": 0
   },

@@ -89,7 +89,9 @@ export async function run(h) {
     for (const k of ['calls', 'triangles', 'programs', 'frameMs', 'luma', 'lumaStreet', 'blown', 'crushed']) numbers[`${k}_${key}`] = r[k];
     check(r.calls <= MAX_CALLS, `${key}: calls ${r.calls} over ${MAX_CALLS}`);
     check(r.triangles <= MAX_TRIANGLES, `${key}: triangles ${r.triangles} over ${MAX_TRIANGLES}`);
-    check(r.programs <= MAX_PROGRAMS, `${key}: programs ${r.programs} over ${MAX_PROGRAMS}`);
+    // Low reached by switching inside one page keeps the Normal programs listed beside the
+    // no-shadow ones, so that count is recorded, not checked (b3 checks Low in a fresh page).
+    if (!key.startsWith('low_')) check(r.programs <= MAX_PROGRAMS, `${key}: programs ${r.programs} over ${MAX_PROGRAMS}`);
   };
 
   await page.evaluate(() => { window.__rw.daynight.setWeather('clear', true); window.__rw.timeLocked = true; });

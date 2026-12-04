@@ -10,6 +10,7 @@
 import { join } from 'node:path';
 
 export const item = 'b3';
+const SAVE_KEY = 'rustwater.save.v1';
 const pic = (name) => join(process.cwd(), `docs/preview/seen-b3-${name}.png`);
 
 // Thresholds: the Normal tier table (docs/DESIGN_SB.md 2.2) and the 60 program budget (docs/PERF.md).
@@ -108,20 +109,59 @@ export async function run(h) {
       }
     }
   }
-  // The Low tier at the last spot: fewer signs, cheaper fronts.
+  // The Low tier, in a fresh page that starts on Low (as a Low phone does). Switching Normal to
+  // Low inside one page turns the shadow map off, so every lit material compiles a second
+  // program while the Normal ones stay in the renderer's list: that count (kept below as
+  // programsAfterSwitchToLow, not checked) is not what any phone holds.
   await page.evaluate(() => { window.__rw.daynight.setHour(12.5); window.__rw.quality = 0.75; });
   await h.steps(40, 10);
-  const low = await h.budget();
-  const lowInfo = await page.evaluate(() => ({ ...window.__rw.fronts.stats }));
+  numbers.programsAfterSwitchToLow = (await h.budget()).programs;
+  await page.evaluate(() => { window.__rw.quality = 1; });
+  const [lsx, lsz] = [spots[spots.length - 1][1], spots[spots.length - 1][2]];
+  const ctx = await page.context().browser().newContext({ viewport: { width: h.size[0], height: h.size[1] }, deviceScaleFactor: 1 });
+  await ctx.addInitScript(([key, q]) => {
+    localStorage.setItem(key, JSON.stringify({ version: 4, settings: { quality: q, qualityChosen: true } }));
+  }, [SAVE_KEY, 0.75]);
+  const lp = await ctx.newPage();
+  lp.setDefaultTimeout(300000);
+  lp.on('pageerror', (e) => h.errors.push(String(e)));
+  await lp.goto(page.url());
+  await lp.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 200000 });
+  const low = await lp.evaluate(([x, z]) => {
+    const g = window.__rw, info = g.renderer.info, gr = g.graphics || {};
+    g.loop.stop();
+    g.daynight.setHour(12.5);
+    const run = (n) => { for (let i = 0; i < n; i++) { g.step(1 / 60); if (i % 10 === 0) g.draw(1, 1 / 60); } g.draw(1, 1 / 60); };
+    run(60);
+    const programsStart = info.programs ? info.programs.length : 0;
+    const v = g.player.vehicle;
+    v.x = v.px = x; v.z = v.pz = z; v.vx = v.vz = 0; v.speed = 0;
+    g.player.x = x; g.player.z = z;
+    g.snapCam();
+    const st = g.cityMesh && g.cityMesh.userData.stream;
+    if (st) st.flush(g.camera);
+    run(60);
+    const withFronts = { calls: gr.calls || info.render.calls, triangles: gr.triangles || info.render.triangles };
+    g.fronts.group.visible = false;
+    g.draw(1, 1 / 60);
+    const without = { calls: gr.calls || info.render.calls, triangles: gr.triangles || info.render.triangles };
+    g.fronts.group.visible = true;
+    return { quality: g.quality, programsStart, programs: info.programs ? info.programs.length : 0, ...withFronts, callsAdded: withFronts.calls - without.calls, trianglesAdded: withFronts.triangles - without.triangles, stats: { ...g.fronts.stats } };
+  }, [lsx, lsz]);
+  await ctx.close();
+  const lowInfo = low.stats;
   numbers.callsLow = low.calls;
   numbers.trianglesLow = low.triangles;
+  numbers.callsAddedLow = low.callsAdded;
+  numbers.trianglesAddedLow = low.trianglesAdded;
+  numbers.programsLowStart = low.programsStart;
   numbers.programsLow = low.programs;
   numbers.neonSignsLow = lowInfo.neonSigns;
   numbers.meshTrianglesAllLow = lowInfo.triangles;
   numbers.meshBuildMsLow = +lowInfo.buildMs.toFixed(1);
+  check(low.quality < 1 && lowInfo.tier === 'Low', `the fresh page is not on Low (quality ${low.quality}, fronts built for ${lowInfo.tier})`);
   check(lowInfo.triangles < info.stats.triangles, 'Low is not cheaper than Normal');
   check(low.programs <= MAX_PROGRAMS, `Low: programs ${low.programs} over ${MAX_PROGRAMS}`);
-  await page.evaluate(() => { window.__rw.quality = 1; });
 
   for (const f of fails) console.log('fail:', f);
   numbers.failed = fails.length;
