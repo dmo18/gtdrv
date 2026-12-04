@@ -122,6 +122,20 @@ export function preProbeTier(dev, quality) {
   return null;
 }
 
+// The quality a page starts on, known before the game is built: the stored
+// setting, or what the device signals alone store at once (preProbeTier).
+// main.js uses it for what is fixed when a mesh is made (the car paint's
+// material kind), so a phone that starts on Low never compiles the others.
+export function bootQuality(settings, dev) {
+  const st = settings && typeof settings === 'object' ? settings : {};
+  const q = st.quality === LOW || st.quality === HIGH ? st.quality : NORMAL;
+  if (neverChosen(st)) {
+    const held = preProbeTier(dev, st.quality);
+    if (held !== null) return held;
+  }
+  return q;
+}
+
 // Reads the signals from browser-like objects (both optional).
 export function readDevice(nav, win) {
   const n = nav || {}, w = win || {};

@@ -9,6 +9,13 @@ import { HIP_Y, SHOULDER_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.
 
 export const CROWD_PARTS = 13;
 export const CROWD_PART_TRIANGLES = 36;
+// A page that starts on the Low setting (main.js) makes the far crowd from
+// coarser spheres: 20 triangles a part (A2: 120k triangles).
+export const CROWD_PART_TRIANGLES_LOW = 20;
+let coarse = false;
+export function setCrowdDetail(low) {
+  coarse = !!low;
+}
 
 // Linear colors of a look, cached on the look object:
 // shirt, legs upper, legs lower, skin, hair, shoes, arm upper, arm lower.
@@ -38,7 +45,7 @@ const TORSO_UP = SHOULDER_Y - HIP_Y;
 
 export function createCrowd(maxPeople = 48) {
   const max = maxPeople * CROWD_PARTS;
-  const geo = new THREE.SphereGeometry(1, 6, 4);
+  const geo = coarse ? new THREE.SphereGeometry(1, 5, 3) : new THREE.SphereGeometry(1, 6, 4);
   // White vertex colors and a plain lit material with vertex colors: the same
   // shader program as the parked cars' instanced hulls (systems/parked.js), so
   // the crowd adds no program to the count.

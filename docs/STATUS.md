@@ -209,6 +209,15 @@ Pictures: `docs/preview/seen-d4-fan.png`, `-home`, `-home-690x280`, `-jobs`, `-j
 
 What changed: new `src/core/phone.js` (apps, screens, clock, pause rule, jobs list), `src/core/photo.js` (roll of 12, storage key `rustwater.photos.v1`, zoom, size), `src/systems/phone.js` (system and panel), `test/phone.test.js` (11 tests), `scripts/seen/d4.mjs`. Small edits: `src/game.js` (system added), `src/core/input.js` (P key), `src/ui/touch.js` (PHONE in the fan, icon, RADIO cell removed), `src/systems/mapui.js` (`setWaypoint`). Photos are drawn into canvases because the page's content policy allows pictures from its own files only; the policy was not changed. Gates here: eslint clean, `npm run test:ci` 0 fail, `node scripts/smoke.mjs --extra` pass, `scripts/touch-test.mjs` 309 of 309, `scripts/ui-test.mjs` 847 of 847.
 
+## Low tier budgets (2026-12-04; not released)
+
+Still wrong (first): the a2 proof as a whole still FAILS, on its slow phone part only (headless Chromium with the CPU slowed 4 times: work median 32.9 ms, 95th percentile 55.7 ms against 33.3 ms; software drawing, and other jobs ran on the machine). The Low look was only seen in the headless pictures, not on a phone. On Low: no building trim (cornices, sills), no lamp reflections on wet streets, an even wet road without puddles, no clear coat on cars, and one neutral sky reflection map for the whole session (only its strength follows the time of day, so sunset reflections are not orange). The car paint and the far crowd shape are fixed when the page starts, so a change of the quality setting in play needs a reload for them. Found, not fixed: some props quarters have bounds reaching about 5 km west of the tile, so their distance and view culling does nothing (`PROPS_R` had no effect at the start place).
+
+What is in (a fresh page that starts on Low, `npm run seen -- a2 --quick`): 46 shader programs (was 55, budget 48), 115,394 triangles (was 143,012, budget 120,000), 81 draw calls; every tier is inside its table row. Normal: 114 calls and 192,400 triangles as before, 58 programs (was 60). `npm run seen -- b3 --quick` passes: Low at Ocean Drive 46 programs (was 55), 63,252 triangles (was 82,220); after a switch to Low in play 72 programs (was 80).
+- Programs, all tiers: the markers' plain glows carry white vertex colors and share the fading tubes' program; the buoy flag is wound both ways and shares the icons' program (`render/markers.js`, `render/servicebody.js`).
+- Programs, Low only (`render/graphics.js` lowLook, put back when the setting leaves Low): ground materials without normal and roughness maps, no lamp reflection mesh, two-sided see-through unlit sheets in one pass, one frozen sky map (the map generator and its sky shader are freed after the bake); standard car paint when the page starts on Low (`core/qualitybench.js` bootQuality, `main.js`).
+- Triangles, Low only: building trim is Normal detail (the tile draw range ends before it), far detail of the far blocks to 300 m (was 750), far crowd parts of 20 triangles (was 36).
+
 ## 0.16.0 release (2026-12-04)
 
 Still wrong (first):

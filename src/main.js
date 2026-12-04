@@ -2,9 +2,11 @@ import { createGameSteps } from './game.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
-import { migrateMapChoice } from './core/save.js';
+import { migrateMapChoice, loadProgress } from './core/save.js';
 import { takeTravelNote } from './core/travel.js';
-import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice } from './core/qualitybench.js';
+import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
+import { setPaintQuality } from './render/vehiclemats.js';
+import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 
 const msg = document.getElementById('bootmsg');
@@ -199,6 +201,17 @@ async function startUp() {
   await yieldToBrowser();
   const city = await loadCity();
   const mapId = (city && city.mapId) || 'island';
+  // A page that starts on Low paints its cars without the clear coat (one
+  // shader program less, and a cheaper pixel) and makes the far crowd from
+  // coarser spheres: decided before any car or person is made.
+  try {
+    const st = loadProgress(window.localStorage).settings;
+    const low = bootQuality(st, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
+    setPaintQuality(!low);
+    setCrowdDetail(low);
+  } catch {
+    /* blocked storage: the default paint */
+  }
   // The build runs in stages; between them the browser paints the bar.
   const steps = createGameSteps({
     canvas: document.getElementById('game'),

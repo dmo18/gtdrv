@@ -45,3 +45,21 @@ test('ped acts enum', () => {
   assert.ok(!isPedAct('toString'));
   assert.ok(!isPedAct('dance'));
 });
+
+test('Low drops the far detail sooner; Normal and High keep theirs', async () => {
+  const { FAR_DETAIL, FAR_DETAIL_BY_TIER, NEAR_BY_TIER } = await import('../src/render/realcity.js');
+  assert.equal(FAR_DETAIL_BY_TIER.length, 3);
+  assert.equal(FAR_DETAIL_BY_TIER[1], FAR_DETAIL);
+  assert.equal(FAR_DETAIL_BY_TIER[2], FAR_DETAIL);
+  assert.ok(FAR_DETAIL_BY_TIER[0] < FAR_DETAIL);
+  // Never under the near distance: a far tile next to the near ones keeps its small buildings.
+  assert.ok(FAR_DETAIL_BY_TIER[0] >= NEAR_BY_TIER[0]);
+});
+
+test('marker glows share one program: white RGBA vertex colors on the plain shapes', async () => {
+  const THREE = await import('three');
+  const { whiteColors } = await import('../src/render/markers.js');
+  const g = whiteColors(new THREE.RingGeometry(0.4, 1, 8));
+  assert.equal(g.attributes.color.itemSize, 4);
+  assert.ok(g.attributes.color.array.every((v) => v === 1));
+});

@@ -492,7 +492,10 @@ export function attachServiceLook(game, sys) {
   drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const jit = new Float32Array(JET_N * 3);
   for (let i = 0; i < jit.length; i++) jit[i] = rng.next() * 2 - 1;
-  const splash = new THREE.Mesh(new THREE.RingGeometry(0.4, 1.0, 20), new THREE.MeshBasicMaterial({ color: 0xe8f4fa, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  // White RGBA vertex colors: the markers' glow program (render/markers.js), not one of its own.
+  const ring = new THREE.RingGeometry(0.4, 1.0, 20);
+  ring.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ring.attributes.position.count * 4).fill(1), 4));
+  const splash = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: 0xe8f4fa, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, forceSinglePass: true }));
   splash.rotation.x = -Math.PI / 2;
   splash.visible = false;
   splash.name = 'rw-splash';

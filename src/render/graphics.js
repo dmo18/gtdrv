@@ -409,13 +409,26 @@ export function createGraphics(game) {
   }
 
   // ---- sky reflections ----
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  // The Low setting (A2, 48 shader programs) keeps one neutral sky map for
+  // the whole session: baked once, then the generator and the sky shader
+  // are freed (three programs less) and only the strength follows the
+  // time of day (envGain). Normal and High redraw the map as the sky moves.
+  let pmrem = null;
+  let lowEnv = false, envFrozen = false, envRef = 1;
+  const ENV_ZENITH = new THREE.Color(0.3, 0.43, 0.66), ENV_HORIZON = new THREE.Color(0.72, 0.76, 0.8);
+  const skyLum = (zen, hor) => 0.4 * (0.2126 * zen.r + 0.7152 * zen.g + 0.0722 * zen.b) + 0.6 * (0.2126 * hor.r + 0.7152 * hor.g + 0.0722 * hor.b);
+  // How bright the sky is now against the frozen map (1 while the map is live).
+  function envGain(sky) {
+    if (!envFrozen) return 1;
+    return Math.min(1.6, (skyLum(sky.zenith, sky.horizon) + 0.04 * sky.lit) / envRef);
+  }
   const skyU = {
     uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uGlow: { value: 1 },
   };
   const skyScene = new THREE.Scene();
-  skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 12), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false })));
+  const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
+  skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 12), skyMat));
   let envRT = null, envClock = -99, envKey = -1;
   function updateEnv(sky, force) {
     const key = Math.round(sky.overcast * 6) * 100 + Math.round(sky.fogAmount * 6) * 10 + Math.round(sky.rain * 4);
@@ -423,24 +436,39 @@ export function createGraphics(game) {
     if (dc > 12) dc = 24 - dc;
     // Dawn and dusk move fast; the middle of the day barely changes.
     const stepH = sky.night > 0.02 && sky.night < 0.98 ? 0.12 : 0.6;
-    if (!force && key === envKey && dc < stepH) return;
+    if (!force && (envFrozen || (key === envKey && dc < stepH))) return;
     envKey = key;
     envClock = game.clock;
-    skyU.uZenith.value.copy(sky.zenith);
-    skyU.uHorizon.value.copy(sky.horizon);
-    // City glow low in the night sky: what wet streets and glass pick up.
-    skyU.uHorizon.value.r += 0.09 * sky.lit;
-    skyU.uHorizon.value.g += 0.06 * sky.lit;
-    skyU.uHorizon.value.b += 0.045 * sky.lit;
-    // The ground as the sky sees it: lit streets by day, lamp glow by night.
-    skyU.uGround.value.copy(sky.horizon).multiplyScalar(0.3).addScalar(0.012 * sky.lit);
-    skyU.uSunDir.value.copy(sky.sunDir);
-    skyU.uSunCol.value.copy(sky.sunColor);
-    skyU.uGlow.value = sky.glow;
+    if (lowEnv) {
+      skyU.uZenith.value.copy(ENV_ZENITH);
+      skyU.uHorizon.value.copy(ENV_HORIZON);
+      skyU.uGround.value.copy(ENV_HORIZON).multiplyScalar(0.3);
+      skyU.uGlow.value = 0;
+      envRef = skyLum(ENV_ZENITH, ENV_HORIZON);
+    } else {
+      skyU.uZenith.value.copy(sky.zenith);
+      skyU.uHorizon.value.copy(sky.horizon);
+      // City glow low in the night sky: what wet streets and glass pick up.
+      skyU.uHorizon.value.r += 0.09 * sky.lit;
+      skyU.uHorizon.value.g += 0.06 * sky.lit;
+      skyU.uHorizon.value.b += 0.045 * sky.lit;
+      // The ground as the sky sees it: lit streets by day, lamp glow by night.
+      skyU.uGround.value.copy(sky.horizon).multiplyScalar(0.3).addScalar(0.012 * sky.lit);
+      skyU.uSunDir.value.copy(sky.sunDir);
+      skyU.uSunCol.value.copy(sky.sunColor);
+      skyU.uGlow.value = sky.glow;
+    }
     const tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
+    if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
     const rt = pmrem.fromScene(skyScene, 0, 0.1, 20);
     renderer.toneMapping = tm;
+    envFrozen = lowEnv;
+    if (lowEnv) {
+      pmrem.dispose();
+      pmrem = null;
+      skyMat.dispose();
+    }
     scene.environment = rt.texture;
     game.envMap = rt.texture;
     // The sea takes the sky map as its own, so its reflection strength
@@ -589,6 +617,67 @@ export function createGraphics(game) {
     if (dirty) sig.mesh.instanceColor.needsUpdate = true;
   }
 
+  // ---- the Low setting's plainer materials (A2: 48 shader programs) ----
+  // Only for the setting itself (like the shadow map above), never for a
+  // shed step, which must not recompile in play. Everything is put back
+  // when the setting leaves Low.
+  // 1. The ground (asphalt, sidewalk, sand, wood) is drawn without its
+  //    normal and roughness maps: it shares the plain textured program,
+  //    and two texture reads a pixel less (citypatch.js wets the road
+  //    evenly when there is no puddle map).
+  // 2. The lamp reflections on wet streets are left out.
+  // 3. Two-sided see-through unlit sheets that write no depth draw in one
+  //    pass (three.js would draw back then front, with a program each).
+  const groundMaps = new Map();
+  let streaks = null, streaksAt = null, lowOn = null;
+  function onePass(o) {
+    const m = o.material;
+    if (!m || !m.isMeshBasicMaterial || !m.transparent || m.depthWrite || m.side !== THREE.DoubleSide) return;
+    if (lowOn && !m.forceSinglePass) {
+      m.forceSinglePass = true;
+      m.userData.rwTwoPass = true;
+    } else if (!lowOn && m.userData.rwTwoPass) {
+      m.forceSinglePass = false;
+      m.userData.rwTwoPass = false;
+    }
+  }
+  function lowLook(low) {
+    if (low === lowOn) return;
+    lowOn = low;
+    const M = ud.materials;
+    if (M) {
+      for (const k in M) {
+        const m = M[k];
+        if (!m || !m.isMeshStandardMaterial) continue;
+        if (low && m.normalMap && !m.emissiveMap && !groundMaps.has(m)) {
+          groundMaps.set(m, [m.normalMap, m.roughnessMap]);
+          m.normalMap = m.roughnessMap = null;
+          m.needsUpdate = true;
+        } else if (!low && groundMaps.has(m)) {
+          const maps = groundMaps.get(m);
+          groundMaps.delete(m);
+          m.normalMap = maps[0];
+          m.roughnessMap = maps[1];
+          m.needsUpdate = true;
+        }
+      }
+    }
+    if (!streaks) streaks = scene.getObjectByName('lamp-reflections') || null;
+    if (streaks) {
+      if (low && streaks.parent) {
+        streaksAt = streaks.parent;
+        streaksAt.remove(streaks);
+      } else if (!low && streaksAt && !streaks.parent) streaksAt.add(streaks);
+    }
+    scene.traverse(onePass);
+    if (low !== lowEnv) {
+      lowEnv = low;
+      envFrozen = false;
+      envKey = -1;
+      skyVersion = -1; // the sky map is drawn again for this setting
+    }
+  }
+
   // ---- quality tiers ----
   let res = null;
   let quality = -1, shedApplied = 0, safeLow = false;
@@ -617,6 +706,7 @@ export function createGraphics(game) {
     // shadow. Lit materials compile once more when the setting changes.
     const mapOn = !(q0 < 1 || safeLow);
     if (sun.castShadow !== mapOn) sun.castShadow = mapOn;
+    lowLook(!mapOn);
     bloom.on = bloom.ok && sys.bloomEnabled && q >= 1;
     if (bloom.on && !bloom.fb) sizeBloom();
   }
@@ -858,6 +948,8 @@ export function createGraphics(game) {
   function envFirst() {
     const sky = game.daynight && game.daynight.sky;
     if (sky && !envRT) updateEnv(sky, true);
+    // Sheets made since the setting was applied (lowLook, point 3).
+    if (lowOn) scene.traverse(onePass);
   }
   function warmUp() {
     warmed = true;
@@ -965,7 +1057,7 @@ export function createGraphics(game) {
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
         renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night);
-        scene.environmentIntensity = 0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night);
+        scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
         seaTone(sky);
       }
       updateShadow(sky);

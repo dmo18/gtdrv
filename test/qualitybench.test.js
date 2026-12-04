@@ -135,3 +135,21 @@ test('Low draws at most 720 lines; other tiers have no line cap', async () => {
   assert.equal(linesCapFor(1280, 800, 1), Infinity);
   assert.equal(linesCapFor(1280, 800, 1.25), Infinity);
 });
+
+test('bootQuality: the quality a page starts on, before the game is built', async () => {
+  const { bootQuality } = await import('../src/core/qualitybench.js');
+  const strong = { memory: 8, cores: 8, width: 915, height: 412, dpr: 3 };
+  const weak = { memory: 2, cores: 4, width: 780, height: 360, dpr: 2 };
+  // A stored choice is kept, whatever the device.
+  assert.equal(bootQuality({ quality: LOW, qualityChosen: true }, strong), LOW);
+  assert.equal(bootQuality({ quality: HIGH, qualityChosen: true }, weak), HIGH);
+  assert.equal(bootQuality({ quality: NORMAL, qualityChosen: true }, weak), NORMAL);
+  // Never chosen: a weak phone starts on Low at once, a strong one on Normal.
+  assert.equal(bootQuality({}, weak), LOW);
+  assert.equal(bootQuality({}, strong), NORMAL);
+  assert.equal(bootQuality(null, null), NORMAL);
+  // An earlier benchmark's Low is what the page starts on.
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), LOW);
+  // Anything that is not a tier reads as Normal.
+  assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), NORMAL);
+});

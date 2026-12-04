@@ -164,3 +164,15 @@ test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices
   c.end();
   assert.equal(c.mesh.count, 0);
 });
+
+test('crowd: a page that starts on Low makes coarser parts, the default stays', async () => {
+  const { setCrowdDetail, CROWD_PART_TRIANGLES_LOW } = await import('../src/render/crowd.js');
+  setCrowdDetail(true);
+  const low = createCrowd(12);
+  setCrowdDetail(false);
+  const full = createCrowd(12);
+  assert.equal(low.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES_LOW);
+  assert.equal(full.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES);
+  assert.ok(low.mesh.geometry.attributes.color, 'vertex colors for the shared program');
+  assert.ok(CROWD_PART_TRIANGLES_LOW < CROWD_PART_TRIANGLES);
+});

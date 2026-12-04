@@ -425,6 +425,9 @@ const FAR_PARAPET = 0.8;
 // Small buildings (lower than this) are far detail: off past FAR_DETAIL.
 export const FAR_SMALL_H = 9;
 export const FAR_DETAIL = 750; // m from the camera to a tile's edge
+// By quality tier (Low, Normal, High): Low drops the far detail sooner
+// (A2: 120k triangles), where the haze already carries the block.
+export const FAR_DETAIL_BY_TIER = [300, FAR_DETAIL, FAR_DETAIL];
 // walls, plain: the always-drawn level; detail: parapets and roof plant.
 // The caller passes detail-level builders as walls and plain for a
 // small building.
@@ -970,7 +973,10 @@ export function buildRealCity(city, collision, opts = {}) {
         const parts = partsOf(B[key], subs);
         for (const e of extra) {
           const pe = partsOf(B[e], B[e].subs ? subs : [0]);
-          for (let k = 0; k < 3; k++) parts[k].push(...pe[k]);
+          // Building trim (cornices, sills, roof edges) is Normal detail:
+          // the Low tier's draw range ends before it (A2: 120k triangles).
+          const up = e === 'trim' ? 1 : 0;
+          for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = now(); }
         put(holder[0], isSmall);
@@ -1116,6 +1122,7 @@ export function buildRealCity(city, collision, opts = {}) {
     const hold = budgetMs !== Infinity && (camera.position.y > FLY_HOLD.height || stats.speed > FLY_HOLD.speed);
     stats.hold = hold;
     const treeR = TREE_DETAIL_R[ud.tier ?? 1] ?? TREE_DETAIL_R[1];
+    const farDetailR = FAR_DETAIL_BY_TIER[ud.tier ?? 1] ?? FAR_DETAIL;
     // Fog (ud.fogFar, set by graphics.js): a far tile whose nearest
     // corner lies deeper in the view than the fog's far end is all haze;
     // it is left out (checked every 4th update).
@@ -1127,7 +1134,7 @@ export function buildRealCity(city, collision, opts = {}) {
       const t = tiles[k];
       const d = dist(t, x, z, hy);
       // The far copy's detail level (small buildings, roofs) near by.
-      let fd = d < (farDetail[k] === 1 ? FAR_DETAIL + LOD.hyst : FAR_DETAIL) ? 1 : 0;
+      let fd = d < (farDetail[k] === 1 ? farDetailR + LOD.hyst : farDetailR) ? 1 : 0;
       if (fogFar === Infinity) {
         // no fog: nothing hidden
       } else if (!fogCheck) {

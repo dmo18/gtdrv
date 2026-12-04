@@ -44,8 +44,17 @@ function glow(color, opacity) {
     color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, fog: true, forceSinglePass: true,
   });
 }
+// The plain glows take white vertex colors (whiteColors on their shapes),
+// so they share the fading tubes' shader program instead of having their own.
 function flat(color, opacity) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: true, forceSinglePass: true });
+  return new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, fog: true, forceSinglePass: true,
+  });
+}
+/** White RGBA vertex colors on a shape drawn with a glow material. */
+export function whiteColors(g) {
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(1), 4));
+  return g;
 }
 
 // Unit-sized shared geometries (scaled per use).
@@ -63,9 +72,12 @@ function geo() {
   GEO.buoyTop = new THREE.ConeGeometry(0.75, 0.9, 8).translate(0, 1.75, 0);
   GEO.pole = new THREE.CylinderGeometry(0.06, 0.06, 2.6, 4).translate(0, 3.3, 0);
   GEO.flag = new THREE.BufferGeometry();
-  GEO.flag.setAttribute('position', new THREE.Float32BufferAttribute([0, 4.55, 0, 0, 3.75, 0, 1.25, 4.15, 0], 3));
+  // The flag is one triangle wound both ways: seen from both sides with a
+  // one-sided material (the icons' program, not a two-sided one of its own).
+  GEO.flag.setAttribute('position', new THREE.Float32BufferAttribute([0, 4.55, 0, 0, 3.75, 0, 1.25, 4.15, 0, 0, 4.55, 0, 1.25, 4.15, 0, 0, 3.75, 0], 3));
   GEO.flag.computeVertexNormals();
   GEO.arrow = new THREE.ConeGeometry(1, 1.4, 4).rotateX(Math.PI);
+  for (const k of ['disc', 'fill', 'torus', 'torusGlow', 'box', 'arrow']) whiteColors(GEO[k]);
   return GEO;
 }
 
@@ -186,7 +198,7 @@ export function createMarkers(scene, opts = {}) {
     const haloMat = flat(0xffffff, 0.22);
     const buoyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const stripeMat = new THREE.MeshLambertMaterial({ color: 0xf6efe6 });
-    const flagMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: true });
+    const flagMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
     const beamMat = glow(0xffffff, 0.35);
 
     // Ground checkpoint / roof pad: glowing tube with a ring on the ground.

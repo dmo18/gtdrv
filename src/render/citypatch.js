@@ -138,6 +138,13 @@ const WET_ROUGHNESS = `
 		vec4 texelRoughness = texture2D( roughnessMap, vRoughnessMapUv );
 		roughnessFactor *= texelRoughness.g;
 	}
+	#else
+	// No puddle map (the Low setting draws the ground without it): the
+	// road goes evenly dark and glossy.
+	if ( uRwWetOn > 0.5 ) {
+		roughnessFactor *= mix( 1.0, 0.4, uWet );
+		diffuseColor.rgb *= mix( 1.0, 0.52, uWet );
+	}
 	#endif`;
 
 const WET_NORMAL = `
