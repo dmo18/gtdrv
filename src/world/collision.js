@@ -19,7 +19,7 @@
 import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
-import { PROP_SOLIDS, createPropLayer, setBreakGroup } from './propsolid.js';
+import { PROP_SOLIDS, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
 import { createEdgeLayer } from './edgelines.js';
 import { attachGround } from './ground.js';
 import { deadEnds } from './deadends.js';
@@ -751,8 +751,12 @@ export function addLotSolids(collision, feats, n, list = null) {
   for (let q = 0; q < n; q++) {
     const f = feats[q];
     const e = PROP_SOLIDS[f.kind];
-    if (e ? e.mode === 'flat' : !f.solid) continue;
-    const hgt = e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
+    if (e ? e.mode === 'flat' || e.mode === 'soft' : !f.solid) continue;
+    // A soft fence (South Beach, world/lots.js): a shape SOFT_H tall that
+    // any car knocks flat without stopping (SOFT_FENCE) and a walker
+    // passes (entities/onfoot.js resolves from SOFT_Y up).
+    const softF = !!f.soft && !!e;
+    const hgt = softF ? SOFT_H : e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
     const first = made;
     const round = e ? !!e.r : f.r > 0;
     if (round) {
@@ -774,11 +778,11 @@ export function addLotSolids(collision, feats, n, list = null) {
       }
     }
     if (list && e) {
-      const grp = e.mode === 'break' ? list.slice(list.length - (made - first)) : null;
+      const grp = e.mode === 'break' || softF ? list.slice(list.length - (made - first)) : null;
       for (let i = list.length - (made - first); i < list.length; i++) {
         const sh = list[i];
         sh.ptype = f.kind;
-        if (grp) setBreakGroup(sh, e, grp);
+        if (grp) setBreakGroup(sh, softF ? SOFT_FENCE : e, grp);
       }
     }
   }

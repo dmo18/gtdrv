@@ -6,6 +6,7 @@ import { walkSurface } from '../world/landmarkshapes.js';
 import { lineOfSight } from '../core/aim.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { PLAYER_WALK, PLAYER_RUN } from '../core/realfeel.js';
+import { SOFT_Y } from '../world/propsolid.js';
 
 // m/s at full stick (docs/DESIGN_SB.md 2.5, A1: were 2.4 and 6)
 const WALK = PLAYER_WALK;
@@ -129,10 +130,11 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
     else if (w.up) fy = w.y + STEP_CLEAR;
   }
 
-  // Static obstacles.
+  // Static obstacles (from SOFT_Y up: a soft fence, 1 cm of shape, is walked through).
+  const cy = fy > SOFT_Y ? fy : SOFT_Y;
   const col = world && world.collision;
   if (col) {
-    const r = col.resolveCircle(nx, nz, w.radius, fy);
+    const r = col.resolveCircle(nx, nz, w.radius, cy);
     nx = r.x;
     nz = r.z;
     if (r.hit && mag > 0) {
@@ -151,13 +153,13 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
           const sc = (want * SLIDE_MIN) / tl;
           tx *= sc;
           tz *= sc;
-          const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, fy);
+          const r2 = col.resolveCircle(ox + tx, oz + tz, w.radius, cy);
           nx = r2.x;
           nz = r2.z;
           if (r2.hit) {
             // A glide that ends against a second solid (a lot car's corner)
             // is pushed out once more, never left inside it.
-            const r3 = col.resolveCircle(nx, nz, w.radius, fy);
+            const r3 = col.resolveCircle(nx, nz, w.radius, cy);
             nx = r3.x;
             nz = r3.z;
           }
@@ -213,7 +215,7 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
       pushed = true;
     }
     if (pushed && col) {
-      const r = col.resolveCircle(nx, nz, w.radius, fy);
+      const r = col.resolveCircle(nx, nz, w.radius, cy);
       nx = r.x;
       nz = r.z;
     }

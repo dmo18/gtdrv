@@ -398,3 +398,46 @@ A builder that reaches its budget stops and reports; it does not push on.
 13. Road fixes in A1 can change map fingerprints used by many tests. Each repin is listed with its cause; more than ten repins in one change is a stop point.
 
 Stop and ask the owner whenever: a license text is not plainly CC0; the download would pass 40 MB; a tier budget must change; a brief's acceptance number cannot be met after two tries; anything would need a network request, real money, ads, or content from another game.
+
+## 6. Beach strip (2026-12-04)
+
+Owner report: the beach beside Ocean Drive and 7th Street read as a jungle (trees, fences and bushes everywhere), and a bush or a fence stopped the player. The strip is now laid out by rule. Code: `src/world/sbbeach.js` (the strip and its numbers), `dressStrip` in `src/world/lots.js` (what stands where), `src/render/lotmesh.js` (tower, lounge chair, promenade color). Proof: `npm run seen -- beach`, `test/sbbeach.test.js`.
+
+Where: east of a reference line inside the strip box (`STRIP_BOX`, x 4317 to 5500, z -1460 to 690). From 5th Street to 14th Place the line runs 10.5 m east of Ocean Drive's center line. North and south of that it is 6 m past the last building. Everything between the line and the water is the strip; every free cell in it is typed by rule, whatever the map said. The strip and the district styles are rules of the place, not of the map id: the South Beach slice, the Beach region and the whole map read only what lies in the box and build the same lots and buildings there (styles reach 500 m past the box, the town the slice builds round its crop).
+
+| Band | Distance east of the line | Ground | What stands there |
+|------|---------------------------|--------|-------------------|
+| Lawn (Lummus Park) | 0 to 40 m (12 m where the line is a building line) | grass | a curb walk 2.5 m wide beside the line; a cross walk to the promenade every 40 m; palms every 10 m in three rows (7 m from the line, mid lawn, 2.5 m short of the promenade). A piece of lawn the rows leave under the density floor (one thing per 60 m2) gets further rows 6 m apart on the same lattice |
+| Promenade | the next 8 m | coral pavers, 6 m wide | a lamp and a bench by turns, one of each every 20 m, on the lawn side |
+| Open sand | from there to 30 m short of the water | sand | nothing. It belongs to no lot (open ground like a verge), so the density floor does not ask for anything there |
+| Shore beach | the last 30 m to the water | sand | a lifeguard tower every 200 m, 22 m from the water; one umbrella with two lounge chairs at about one spot in three (spots 20 m apart), 8 to 20 m from the water |
+
+Rules:
+- No fence, hedge, shrub or bed in the strip. No rail fence round any green on the South Beach map.
+- Soft props: hedges, shrubs, beds of shrubs, beach umbrellas and lounge chairs have no collision shape on any map (`mode: 'soft'` in `src/world/propsolid.js`). A yard fence or gate left on the South Beach map is marked `soft`: a walker passes through it and a car knocks it flat at any speed, losing 2 percent of its speed (`SOFT_FENCE`). The chain link round the two building sites the map holds is the one fence that still stops a car under 11 mph.
+- A shop door is still never placed behind a hedge, a bed or a fence (`src/world/sbplaces.js`), so the three walk-in places stay where they were.
+- Police on foot (heat 2 and up) now walk on to 30 ft (9 m) when they see the player across open ground; they used to stop at 43 ft (13 m), which on the open lawn was as near as they ever came (`src/systems/police.js` thinkOfficer).
+- Trees: a trunk still blocks. In the strip palms stand only on the rows, at z multiples of 10 m, so a straight line half way between two palms is always free.
+- The scattered seawall palms and the avenue palms of the old pass are not planted inside the strip.
+- Park pavilions the map holds (the Art Deco Welcome Center, rest rooms) stay where they are.
+
+## 7. District styles (2026-12-04)
+
+One table, `SB_DISTRICTS` in `src/world/sbstyle.js`, read by the building style step (`applyDistrictStyles`, called from `src/world/miami.js`), by the Ocean Drive fronts (`src/world/sbfronts.js` takes its styles, wall colors and neon colors from the Ocean Drive row) and by `test/sbstyle.test.js`. A building's district comes from where its footprint stands; all boxes of one footprint share district, style and color. A height over the district's cap is cut to the cap (landmarks keep theirs).
+
+The map runs from Meridian Avenue to the ocean and from 5th Street to 17th Street. Alton Road, West Avenue and the marina and bay side are west of it and are not in the game yet; they get a row when the map grows.
+
+| District | Where | Building types, heights | Facade style | Palette | Signs | Street trees | Furniture | Lighting |
+|----------|-------|-------------------------|--------------|---------|-------|--------------|-----------|----------|
+| Ocean Drive Art Deco strip (`oceandrive`) | east half of the Collins to Ocean Drive blocks, 5th to 15th Street | small hotels and cafes, 3 to 5 floors, at most 72 ft (22 m) | stucco; fronts stepped, streamline or Mediterranean | 12 pastels (pink, butter, mint, sky, lilac, peach, cream) with white trim | neon name on the parapet, vertical blade sign, striped awnings | palms | cafe tables and umbrellas on the forecourt, low porch walls | neon tubes, warm windows, low lamps |
+| Beach and Lummus Park (`lummus`) | the beach strip (section 6) | pavilions, 1 to 2 floors, at most 39 ft (12 m) | stucco | white, mint, pink, butter | painted board | palms in rows | lifeguard towers, promenade benches, umbrellas and lounge chairs | promenade lamps every 130 ft |
+| Collins Avenue hotels (`collins`) | east half of the Washington to Collins blocks and the west half of the Collins to Ocean Drive blocks | hotels and apartment hotels, 3 to 10 floors, at most 131 ft (40 m) | stucco | whites, creams, pale aqua and pink | blade sign, name over the door | palms | planters, valet stands, bike racks | street lamps, lit lobbies |
+| Oceanfront hotels and condo mid-rises (`oceanfront`) | east of Collins north of 15th Street; east of Ocean Drive at its two ends | hotel slabs and condo mid-rises, 8 to 17 floors, at most 197 ft (60 m) | stucco, white and smooth; streamline front where one faces Ocean Drive | white, cream, pale blue gray | name on the porte cochere | palms | hedged drives, pool decks toward the beach | uplit palms, lit balconies |
+| Washington Avenue shops (`washington`) | within 180 ft (55 m) of Washington Avenue | shops with flats over, 1 to 4 floors, at most 66 ft (20 m) | stucco | sand, peach, aqua, cream | shop boards and awnings | palms | bus shelters, bins, bike racks, meters | street lamps, lit shop windows |
+| Lincoln Road low shops (`lincoln`) | within 180 ft (55 m) of Lincoln Road, west of Collins | shops and cafes on the walking street, 1 to 3 floors, at most 59 ft (18 m) | stucco | white, cream, pale aqua, pale pink | flat shop boards, no blades over the walk | palms | planters, benches, cafe umbrellas | low lamps, lit shop windows |
+| Espanola Way (`espanola`) | within 100 ft (30 m) of Espanola Way, west of Washington | Mediterranean village houses, 2 to 3 floors, at most 46 ft (14 m) | stucco | peach, salmon, ochre, cream | small hanging boards | shade trees | cafe tables, planters | string lights, lanterns |
+| Flamingo Park apartments (`flamingo`) | west of the Washington Avenue band | garden apartments and walk-ups, 2 to 4 floors (a few older slabs up to 112 ft, 34 m) | stucco | sand, tan, sage, pale blue, cream, pink | house name by the door, no shop signs | shade trees | low walls and hedges, cars at the curb | street lamps under the trees |
+| 5th Street gateway (`fifth`) | 5th Street and south, from half a block north of it | shops, offices, a few mid-rises, 2 to 8 floors, at most 118 ft (36 m) | stucco or plain office | cream, sand, pale blue | shop boards, chain signs | palms | bus shelters, signals, bins | tall street lamps |
+| City Center and Convention Center (`citycenter`) | north of Lincoln Road, west of the Collins band | civic halls, offices, garages, 2 to 14 floors, at most 197 ft (60 m) | stucco, office or glass (the only district where glass is allowed) | white, stone, pale gray blue | civic names in metal letters | palms | plazas, flag poles, bollards | tall street lamps, lit plazas |
+
+What the code enforces today (checked per building in `test/sbstyle.test.js`): the facade style, the wall color, the height cap, one look per footprint, the front style and colors on Ocean Drive, and palm or shade tree per district for the curb trees. What is in the table as words only, not yet enforced: the sign style outside Ocean Drive, street furniture and lighting per district (the street furniture pass is still the same on every street).

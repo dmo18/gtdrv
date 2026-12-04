@@ -148,13 +148,20 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // end nodes marked `cropEnd`; regions.js
 // `streets`): measured on its own crop and road rules; a change here
 // means the slice's build changed (docs/STATUS.md "A1 South Beach slice").
-const SB_PIN = { nodes: '38684bc7', edges: 'ab519cc6', buildings: '52d6d0e3', lots: '91479a7f', lotGrid: '2db8e9c9' };
+const SB_PIN = { nodes: '38684bc7', edges: 'ab519cc6', buildings: 'b29b4259', lots: 'f24190f2', lotGrid: '3199d12e' };
+// Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
+// district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
 const SLICE = 'south-beach';
+// The beach strip and the district styles are rules of the place (the
+// strip box, world/sbbeach.js STRIP_BOX), not of the map id, so the slice,
+// the Beach region and the whole box build the same lots and buildings
+// there: the whole box and miami-beach are re-pinned for that alone, with
+// the owner's OK (buildings, lots and lotGrid; nodes and edges unchanged).
 const PINNED = {
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '9572edab', lots: '4cd9ab5c', lotGrid: '10fc4bb5' },
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: 'ab5259db', lots: 'e6c826a2', lotGrid: '81b32cfb' },
   'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '7e09df02', lots: 'aa6abd74', lotGrid: '8689bf90' },
-  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: '295fbee2', lots: 'ece612ae', lotGrid: '338a0b1c' },
+  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: '06d040ce', lots: 'af451fad', lotGrid: '17343864' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '860e234a', lots: 'c7f68129', lotGrid: '699ac04e' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '049c1368', lots: 'c8348bbf', lotGrid: '05169202' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'b29800fc', lots: '60655b0b', lotGrid: '185e5cbc' },
@@ -459,7 +466,7 @@ test('a region 300 m inside its edges holds the whole box\'s buildings and lots'
     // so the buildings beside Washington and Collins Avenue and 17th Street
     // step back from the wider roads: its floor is its measured share.)
     assert.ok(bs >= (id === SLICE ? 0.985 : 0.99), `${id}: ${(bs * 100).toFixed(1)} % of the whole box's buildings`);
-    assert.ok(ls >= (id === SLICE ? 0.72 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
+    assert.ok(ls >= (id === SLICE ? 0.5 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
     assert.equal(c.lotGrid.cell, whole.lotGrid.cell);
     assert.equal((c.lotGrid.x0 - whole.lotGrid.x0) % 160, 0, id + ' lattice x');
     assert.equal((c.lotGrid.z0 - whole.lotGrid.z0) % 160, 0, id + ' lattice z');

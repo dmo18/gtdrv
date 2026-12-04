@@ -12,6 +12,8 @@ import { roadProfile, pairDivided, harmonizeStreets, divideOf, isLocalClass, PED
 import { buildRoadGeo, onJunction, curbsAt } from './junctions.js';
 import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
+import { makeBeachStrip } from './sbbeach.js';
+import { applyDistrictStyles } from './sbstyle.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
 import { buildCourses } from './courses.js';
 import { placeSecrets } from './secrets.js';
@@ -4065,6 +4067,7 @@ export function createMiamiCity(data, opts = {}) {
   }
 
   // ---- 11. Facade styles (citygen's rules, own random stream). ----
+  let sbStrip = null; // South Beach: the beach strip (world/sbbeach.js)
   (function facadeStyles() {
     for (let bIdx = 0; bIdx < buildings.length; bIdx++) {
       const b = buildings[bIdx];
@@ -4092,6 +4095,12 @@ export function createMiamiCity(data, opts = {}) {
       b.tint = style === 'glass' ? dr.pick(GLASS_TINTS) : b.color;
       b.vseed = dr.int(1, 1e9);
     }
+    // The beach strip (world/sbbeach.js): wherever the build holds it.
+    const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null };
+    sbStrip = view.beachStrip = makeBeachStrip(view);
+    // South Beach: style, color and height cap by district (world/sbstyle.js),
+    // wherever the build holds it (the lot types follow the heights).
+    if (sbStrip) applyDistrictStyles(view, buildings, (x, z) => createRng(hash32(seed ^ 0x5b57, Math.round(x * 4), Math.round(z * 4))), GLASS_TINTS);
   })();
 
   // Police roof pad: the midtown roof nearest a downtown anchor.
@@ -4650,6 +4659,11 @@ export function createMiamiCity(data, opts = {}) {
   let lotSpotsOf = null;
   (function lotsAndBays() {
     lotIn.timings = timings;
+    // South Beach: the beach strip east of Ocean Drive is laid out by rule.
+    if (sbStrip) {
+      city.beachStrip = sbStrip;
+      lotIn.strip = sbStrip;
+    }
     const L = buildLots(city, lotIn);
     // The lot rasters are build scratch: drop them (some 30 MB on a region).
     lotIn = null; labelBuf = null; queueBuf = null; parkCells = null;

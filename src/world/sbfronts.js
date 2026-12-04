@@ -11,6 +11,7 @@
 //    neon: sign letters and tubes). Letters are stroke quads, so no texture
 //    and no new shader program is needed.
 import { createRng } from '../core/rng.js';
+import { SB_DISTRICTS } from './sbstyle.js';
 
 export const STREET = 'Ocean Drive';
 // 5th Street to 15th Street on the South Beach slice (z south, meters).
@@ -20,11 +21,14 @@ export const MIN_H = 6; // m of height at least (kiosks stay as they are) // m f
 export const MIN_W = 6; // m of face at least
 export const TABLE_CURB_MIN = 0.5; // m between any table and the curb
 export const TRI_NEAR = 900, TRI_FAR = 250;
-export const STYLES = ['stepped', 'streamline', 'mediterranean'];
+// Styles, wall colors and neon colors: the Ocean Drive row of the district
+// table (world/sbstyle.js, docs/DESIGN_SB.md "District styles").
+const DECO = SB_DISTRICTS.oceandrive;
+export const STYLES = DECO.fronts;
 
-const PASTEL = [0xf6c9c0, 0xf9e2a8, 0xbfe3dc, 0xc9d8f2, 0xf4d3e2, 0xd9efc2, 0xfbe9d0, 0xcfeef5, 0xe7d2f0, 0xfad7b0, 0xf2f0e6, 0xbde0c8];
+const PASTEL = DECO.palette;
 const ACCENT = [0x2a9d9d, 0xe8607a, 0xf2a03c, 0x4a78c8, 0x38b08a, 0xd84a6a, 0x7a5ac0, 0xe8c040];
-const NEON = [0xff3a8c, 0x2ee6ff, 0x59ff9a, 0xffb02e, 0xff5a3a, 0xb46aff, 0xfff06a, 0x4a9cff];
+const NEON = DECO.neon;
 const AWNING = [0xd8403a, 0x2f8f7a, 0x2c5aa0, 0xf0b840, 0xe86a9a, 0x1f8f98, 0xf07a30, 0xf4f0e4];
 const TRIM = [0xfffaf0, 0xffffff, 0xf7f2e6];
 const UMBRELLA = [0xf4f0e4, 0xd8403a, 0x2c5aa0, 0xf0b840, 0x2f8f7a, 0xe86a9a];
@@ -223,7 +227,10 @@ export function planFronts(city, opts = {}) {
 
 /** The recipe of one front from its rng (pure numbers and colors). */
 export function makeRecipe(rng, w, h, gap, sidewalk, kind, name) {
-  const style = h > 22 ? (rng.chance(0.6) ? 'streamline' : 'stepped') : rng.pick(['stepped', 'stepped', 'streamline', 'streamline', 'mediterranean']);
+  // Over the Art Deco strip's height (the oceanfront towers at the north
+  // end): streamline only, the one front style of that district.
+  let style = h > DECO.maxH ? (rng.chance(0.6) ? 'streamline' : 'streamline') : rng.pick(['stepped', 'stepped', 'streamline', 'streamline', 'mediterranean']);
+  if (!STYLES.includes(style)) style = STYLES[0];
   const gf = Math.min(4.2, Math.max(3.4, h * 0.34));
   const floors = Math.max(1, Math.min(12, Math.round((h - gf) / 3.2)));
   const bays = Math.max(2, Math.min(9, Math.round(w / 3.6)));

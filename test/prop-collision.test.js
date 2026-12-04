@@ -63,8 +63,8 @@ test('census: every kind the generators can write (source scan) is in PROP_SOLID
 
 test('table: every entry has a mode, and solid / break entries a shape, a height and (break) a speed and a slow', () => {
   for (const [t, e] of Object.entries(PROP_SOLIDS)) {
-    assert.ok(['solid', 'break', 'flat'].includes(e.mode), `${t} mode`);
-    if (e.mode === 'flat') continue;
+    assert.ok(['solid', 'break', 'flat', 'soft'].includes(e.mode), `${t} mode`);
+    if (e.mode === 'flat' || e.mode === 'soft') continue;
     assert.ok(e.r || e.box, `${t} shape`);
     assert.ok(e.h === 'feat' || e.h > 0, `${t} height`);
     if (e.mode === 'break') {
@@ -81,7 +81,10 @@ test('table: every entry has a mode, and solid / break entries a shape, a height
   assert.equal(PROP_SOLIDS.fence.breakSpeed, 5);
   assert.equal(PROP_SOLIDS.hydrant.breakSpeed, 6);
   assert.equal(PROP_SOLIDS.hydrant.spray, 6);
-  for (const t of ['tree', 'palm', 'signal', 'bollard', 'wall', 'planter', 'rock', 'cabin', 'stack', 'boat', 'hedge']) assert.equal(PROP_SOLIDS[t].mode, 'solid', t);
+  for (const t of ['tree', 'palm', 'signal', 'bollard', 'wall', 'planter', 'rock', 'cabin', 'stack', 'boat', 'lifeguard']) assert.equal(PROP_SOLIDS[t].mode, 'solid', t);
+  // The owner's rule (2026-12-04): no bush, hedge, bed of shrubs or beach
+  // umbrella stops a walker or a car. They stand, and are passed through.
+  for (const t of ['hedge', 'shrub', 'bed', 'umbrella', 'lounger']) assert.equal(PROP_SOLIDS[t].mode, 'soft', t);
   for (const t of ['towel', 'drive', 'bay', 'path']) assert.equal(PROP_SOLIDS[t].mode, 'flat', t);
   assert.ok(PROP_SOLIDS.tree.lotR <= 0.3 && PROP_SOLIDS.palm.r <= 0.3, 'trunks, not canopies');
 });
@@ -93,6 +96,7 @@ const LOT_FEAT = {
   wall: { l: 6, w: 0.3, h: 2 }, hedge: { l: 6, w: 0.9, h: 1.6 }, fence: { l: 6, w: 0.12, h: 1.5 }, gate: { l: 6, w: 0.15, h: 1.6 },
   pallet: { l: 1.2, w: 1.2, h: 1 }, cabin: { l: 6, w: 2.5, h: 2.6 }, stack: { l: 12.2, w: 2.5, h: 2.6 },
   rock: { r: 1.1, h: 0.9 }, pile: { r: 2.5, h: 2.2 }, boat: { r: 2.2, h: 3 }, shrub: { r: 0.8, h: 1.4 },
+  bed: { l: 8, w: 1.6, h: 0.9 }, lounger: { l: 1.9, w: 0.65, h: 0.5 }, lifeguard: { l: 3.4, w: 3.2, h: 3.7 },
 };
 function oneProp(type, heading) {
   const col = createCollisionWorld();
@@ -137,6 +141,18 @@ test('a sedan at 11, 34 and 67 mph from four directions never passes a solid pro
   const report = [];
   for (const [type, e] of Object.entries(PROP_SOLIDS)) {
     if (e.mode === 'flat' || type === 'roadend') continue;
+    if (e.mode === 'soft') {
+      // A soft prop: the car goes through at any speed, nothing breaks.
+      for (const hd of HEADINGS) {
+        for (const sp of [5 / MPH, 11 / MPH, 34 / MPH]) {
+          const r = ram(type, hd, sp);
+          assert.equal(r.breaks, 0, `${type}: no break`);
+          assert.ok(r.far > 3, `${type} at ${(sp * MPH).toFixed(0)} mph: the car goes on through (${r.far.toFixed(2)})`);
+        }
+      }
+      report.push(type);
+      continue;
+    }
     for (const hd of HEADINGS) {
       const speeds = [11 / MPH, 34 / MPH, 67 / MPH];
       if (e.mode === 'break') speeds.push(e.breakSpeed * 0.6);

@@ -379,6 +379,10 @@ const HEDGE = 0x46633a, WALLS = [0xe6dccb, 0xd4d0c8, 0xf0e8da, 0xc4b8a4], CONTAI
 // (0.13.2: weathered container paint, was saturated toy colors; each tier
 // has a darker top rail, so a stack no longer reads as
 // a plain colored brick.)
+// Lifeguard tower colors (docs/DESIGN_SB.md "District styles": the beach strip).
+// `v` of a path that is the beach promenade (coral pavers; world/lots.js).
+const PROMENADE_V = 9;
+const LIFEGUARD = [0xf6c9c0, 0xbfe3dc, 0xf9e2a8, 0xc9d8f2, 0xf4d3e2, 0xd9efc2];
 const TOWELS = [0xd8452c, 0x2c7fb8, 0xf0c030, 0x2fa88a, 0xf4f0e6, 0xe07aa0];
 // Leaf colors of hedges, shrubs and beds; a bed now and then flowers.
 const SHRUB_GREENS = [0x3f6c32, 0x4a7a3a, 0x3a6230, 0x52803e, 0x44703a];
@@ -641,7 +645,7 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
       case 'path':
       case 'loading': {
         const pv = C.sidewalk.at(x, z);
-        const col = f.kind === 'drive' ? (f.v % 2 ? 0xb4aea2 : 0x9a9690) : f.kind === 'loading' ? 0xb8b4aa : lot.type === 'beach' ? 0xc8b48a : 0xd6cdb8;
+        const col = f.kind === 'drive' ? (f.v % 2 ? 0xb4aea2 : 0x9a9690) : f.kind === 'loading' ? 0xb8b4aa : f.v === PROMENADE_V ? 0xe2b9a4 : lot.type === 'beach' ? 0xc8b48a : 0xd6cdb8;
         orientedQuad(pv, x - ca * hl - sa * hw, z - sa * hl + ca * hw, x + ca * hl - sa * hw, z + sa * hl + ca * hw,
           x + ca * hl + sa * hw, z + sa * hl - ca * hw, x - ca * hl + sa * hw, z - sa * hl - ca * hw, FLAT_Y, col);
         if (f.kind === 'loading') {
@@ -758,6 +762,31 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
       case 'sign': {
         P.obox(x, z, 0.05, 0.05, y, y + 2.2, h, 0x6a7076);
         P.obox(x, z, 0.04, 0.6, y + 1.5, y + 2.3, h, f.v % 2 ? 0x1f55a8 : 0xf2f0e6, 0xd8d8d0);
+        break;
+      }
+      case 'lifeguard': {
+        // A lifeguard tower: a pastel hut on four posts, a deck with a
+        // rail toward the water (the heading), a ramp behind (about 70
+        // triangles; drawn to the far level, as a cabin is).
+        const sol = C.solid.at(x, z);
+        const body = LIFEGUARD[f.v % LIFEGUARD.length], trim = LIFEGUARD[(f.v + 2) % LIFEGUARD.length];
+        for (let k = 0; k < 4; k++) {
+          const u = k & 1 ? 1.25 : -1.25, q = k & 2 ? 1.25 : -1.25;
+          sol.obox(x + ca * u - sa * q, z + sa * u + ca * q, 0.1, 0.1, y, y + 1.5, h, 0xf2efe6);
+        }
+        sol.obox(x + ca * 0.4, z + sa * 0.4, 1.9, 1.6, y + 1.5, y + 1.65, h, 0xf2efe6, 0xe6dcc6);
+        sol.obox(x - ca * 0.3, z - sa * 0.3, 1.15, 1.3, y + 1.65, y + 3.5, h, body, body);
+        sol.obox(x - ca * 0.2, z - sa * 0.2, 1.5, 1.6, y + 3.5, y + 3.68, h, trim, trim);
+        P.obox(x + ca * 0.86, z + sa * 0.86, 0.02, 0.7, y + 2.3, y + 3.1, h, 0x2c3e50);
+        P.obox(x + ca * 2.25, z + sa * 2.25, 0.04, 1.6, y + 2.4, y + 2.5, h, trim);
+        P.obox(x - ca * 2.6, z - sa * 2.6, 1.2, 0.5, y + 0.7, y + 0.82, h, 0xe6dcc6);
+        break;
+      }
+      case 'lounger': {
+        // A beach lounge chair: a low bed and a raised back.
+        const col = f.v % 2 ? 0xf4f0e6 : 0x2fa7b8;
+        P.obox(x, z, hl || 0.95, hw || 0.32, y + 0.22, y + 0.3, h, col, col);
+        P.obox(x - ca * (hl || 0.95) * 0.8, z - sa * (hl || 0.95) * 0.8, 0.22, hw || 0.32, y + 0.3, y + 0.62, h, col, col);
         break;
       }
       case 'towel': {

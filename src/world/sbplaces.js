@@ -9,10 +9,34 @@ import { createWalker, stepWalker } from '../entities/onfoot.js';
 export const PLACE_MAX_M = 400; // a place is at most this far from the start
 
 // Can a walker get from the sidewalk in front of a face to its door spot?
-function walkable(f, reach) {
+function walkable(f, reach, city) {
   const ox = f.door.x - f.nx * 0.6, oz = f.door.z - f.nz * 0.6;
   const far = Math.max(1.5, f.gap - 0.9);
+  if (plantAcross(city, ox + f.nx * far, oz + f.nz * far, ox + f.nx * 0.9, oz + f.nz * 0.9)) return false;
   return reach(ox + f.nx * far, oz + f.nz * far, ox + f.nx * 0.9, oz + f.nz * 0.9);
+}
+// A hedge, a bed of shrubs or a fence lies across the way to the door.
+// They are soft (walked through, world/propsolid.js), but a shop door
+// behind a hedge still reads wrong: such a front is passed over, as it
+// was when a hedge was solid.
+const ROWS = new Set(['hedge', 'bed', 'fence']);
+const FEATS = [];
+function plantAcross(city, x0, z0, x1, z1) {
+  if (!city || !city.lotAt || !city.dressLot) return false;
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.25));
+  let last = null;
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + ((x1 - x0) * k) / n, z = z0 + ((z1 - z0) * k) / n;
+    const lot = city.lotAt(x, z);
+    if (!lot) continue;
+    if (lot !== last) { city.dressLot(lot, FEATS); last = lot; }
+    for (const q of FEATS) {
+      if (!ROWS.has(q.kind)) continue;
+      const c = Math.cos(q.heading || 0), s = Math.sin(q.heading || 0), dx = x - q.x, dz = z - q.z;
+      if (Math.abs(dx * c + dz * s) <= (q.l || 0) / 2 + 0.35 && Math.abs(-dx * s + dz * c) <= (q.w || 0) / 2 + 0.35) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -51,7 +75,7 @@ export function planPlaces(city, reach = null) {
   const dist = (f) => Math.hypot(f.door.x - sp.x, f.door.z - sp.z);
   const near = [];
   for (const f of fronts.filter((f) => !f.real && dist(f) <= PLACE_MAX_M).sort((a, b) => dist(a) - dist(b) || a.id - b.id)) {
-    if (near.length < 3 && (!reach || walkable(f, reach))) near.push(f);
+    if (near.length < 3 && (!reach || walkable(f, reach, city))) near.push(f);
   }
   if (near.length < 3) return [];
   // The widest front is the showroom; the other two keep their order from the start.

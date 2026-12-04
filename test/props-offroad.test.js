@@ -76,7 +76,9 @@ test('no solid lot feature stands on the drivable surface in any region', () => 
         const e = PROP_SOLIDS[f.kind];
         if (e ? e.mode === 'flat' : !f.solid) continue;
         list.length = 0;
-        if (!propShapes(f.kind, f.x, f.z, 0, 0, list, f)) continue;
+        // (A soft prop, a hedge or a bed of shrubs, has no collision shape since
+        // 2026-12-04; its footprint is still kept off the road, as before.)
+        if (!propShapes(f.kind, f.x, f.z, 0, 0, list, f, null, true)) continue;
         n++;
         // (Only a feature with a strip or a junction within 9 m can reach
         // the road: edgesNear counts each strip's half width.)

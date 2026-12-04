@@ -18,7 +18,10 @@ import { curbSpot, footClear } from './streetscape.js';
 //           render templates' long axis; lot features carry their heading)
 //   h       height (m), or 'feat'
 //   mode    'solid' stops a car at any speed; 'break' stops it below
-//           breakSpeed and shears off above it; 'flat' has no shape
+//           breakSpeed and shears off above it; 'flat' has no shape;
+//           'soft' has no shape either: a plant or a light beach thing
+//           that stands up but is walked and driven through (owner's
+//           rule, 2026-12-04: no bush, hedge or small plant stops anyone)
 //   breakSpeed  m/s closing speed that shears a 'break' prop
 //   slow    share of its speed a car loses shearing it
 //   spray   s of water (hydrants)
@@ -43,14 +46,14 @@ export const PROP_SOLIDS = {
   stopsign: { r: 0.08, h: 2.7, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
   namesign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
   streetsign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
-  umbrella: { r: 0.12, h: 2.3, mode: 'break', breakSpeed: 3, slow: 0.02, fall: 'pole' },
+  umbrella: { r: 0.12, h: 2.3, mode: 'soft' },
   // ---- traffic signal mast (city.signals) ----
   signal: { r: 0.16, h: 5.7, mode: 'solid' },
   // ---- the striped barrier posts of a generated road end (city.roadEnds) ----
   roadend: { r: 0.55, h: 1.2, mode: 'solid' },
   // ---- dressLot kinds (world/lots.js) ----
   wall: { box: 'feat', h: 'feat', mode: 'solid' },
-  hedge: { box: 'feat', h: 'feat', mode: 'solid' },
+  hedge: { box: 'feat', h: 'feat', mode: 'soft' },
   fence: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 5, slow: 0.06, fall: 'chunk' },
   gate: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 5, slow: 0.05, fall: 'chunk' },
   pallet: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 3, slow: 0.05, fall: 'chunk' },
@@ -60,7 +63,7 @@ export const PROP_SOLIDS = {
   stack: { box: 'feat', h: 'feat', mode: 'solid' },
   pile: { r: 'feat', h: 'feat', mode: 'solid' },
   boat: { r: 'feat', h: 'feat', mode: 'solid' },
-  shrub: { r: 'feat', h: 'feat', mode: 'break', breakSpeed: 3, slow: 0.08, fall: 'chunk' },
+  shrub: { r: 'feat', h: 'feat', mode: 'soft' },
   towel: { mode: 'flat' },
   drive: { mode: 'flat' },
   bay: { mode: 'flat' }, // its static cars are the lot layer's 'car' shapes
@@ -68,8 +71,11 @@ export const PROP_SOLIDS = {
   // 0.11.0 lot kinds (docs/PLAN_V3.md 13, LOTS).
   sign: { r: 0.1, h: 2.3, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
   loading: { mode: 'flat' },
-  // A bed of low shrubs (on paving with a 45 cm curb): stops a car.
-  bed: { box: 'feat', h: 0.9, mode: 'solid' },
+  // A bed of low shrubs: soft (it stopped a car until 2026-12-04).
+  bed: { box: 'feat', h: 0.9, mode: 'soft' },
+  // The beach strip (world/sbbeach.js): a lifeguard tower, a lounge chair.
+  lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid' },
+  lounger: { mode: 'soft' },
   rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 4, slow: 0.04, fall: 'chunk' },
   flagpole: { r: 0.12, h: 9, mode: 'break', breakSpeed: 8, slow: 0.1, fall: 'pole' },
   dumpster: { box: [1.9, 1.3], h: 1.3, mode: 'solid' },
@@ -86,6 +92,13 @@ export const STREET_SOURCES = ['props', 'furniture', 'signals', 'roadEnds', 'pal
 export function propSolid(type) {
   return PROP_SOLIDS[type] || null;
 }
+// A soft fence (a feature marked `soft`, South Beach's yard rails): it
+// keeps a shape SOFT_H tall, which a car shears at any speed for 2 % of
+// its speed and a walker, resolved from SOFT_Y up, never meets.
+export const SOFT_FENCE = { mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chunk' };
+export const SOFT_H = 0.01, SOFT_Y = 0.02;
+// No collision shape: flat paint, or a soft plant.
+export const noShape = (e) => e.mode === 'flat' || e.mode === 'soft';
 
 // ---- Miami avenue and seawall palms (moved here from render/props.js) ----
 // Which Miami streets get palms (the rest get round shade trees).
@@ -133,6 +146,7 @@ export function miamiPalmSpots(city) {
   // world/streetscape.js; the island has no road geometry: none there.)
   const G = city.roadGeo ? groundOf(city) : null;
   const P = { x: 0, z: 0, o: 0, on: '' };
+  const strip = city.beachStrip || null;
   for (const e of city.edges) {
     if (e.causeway || e.bridge || !G) continue;
     const named = !!(e.name && PALM_STREET.test(e.name));
@@ -146,6 +160,7 @@ export function miamiPalmSpots(city) {
         // Diagonal streets have no block beside them: any open land will do.
         const ground = city.blockAt(x, z) || (city.isLand && city.isLand(x, z) && city.onRoad && !city.onRoad(x, z));
         if (!ground || (city.inBuilding && city.inBuilding(x, z, 1)) || nearLamp(x, z)) continue;
+        if (strip && strip.d(x, z) >= 0) continue; // the beach strip plants its own rows
         out.push(x, z, 8 + hash(x, z + 5) * 4);
       }
     }
@@ -160,6 +175,7 @@ export function miamiPalmSpots(city) {
         const s2 = city.mainShore(jx, jz);
         if (s2 < 3.5 || hash(jx + 1, jz) > 0.75) continue;
         if (!PALM_PLACES.has(city.placeOf(jx, jz))) continue;
+        if (strip && strip.d(jx, jz) >= 0) continue; // open sand, no seawall there
         if ((city.onRoad && city.onRoad(jx, jz)) || (city.inBuilding && city.inBuilding(jx, jz, 1.5)) || propBlocked(city, jx, jz)) continue;
         if (G && !footClear(city, G, jx, jz, PROP_SOLIDS.palm.r)) continue;
         // Not in a parking lot, a yard, a works or a site: their bays,
@@ -225,9 +241,12 @@ function orientedBox(list, x, z, heading, hl, hw, h, tag) {
 // The shapes of prop `type` at (x, z): street items pass rot (their
 // facing) and h (their own height, 0 for the table's); lot features pass
 // the feature (heading, l, w, r, h). Returns the number of shapes made.
-export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null) {
+// A soft prop makes none, unless `soft` asks for its footprint.
+export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null, soft = false) {
   const e = PROP_SOLIDS[type];
-  if (!e || e.mode === 'flat') return 0;
+  // (soft: also the footprint of a soft prop, which no collision world
+  // holds: the tests that keep hedges and beds off the road ask for it.)
+  if (!e || e.mode === 'flat' || (e.mode === 'soft' && !(soft && (e.r || e.box)))) return 0;
   const n0 = list.length;
   const tag = tagIn || (feat ? 'lot' : TAGS[type] || 'prop');
   const h = e.h === 'feat' ? (feat && feat.h) || 1.5 : hIn > 0 && (type === 'tree' || type === 'palm' || type === 'lamp') ? hIn : e.h;
@@ -270,7 +289,7 @@ export function createPropLayer(city) {
   const types = [], xs = [], zs = [], rots = [], hs = [];
   eachStreetProp(city, (type, x, z, rot, h) => {
     const e = PROP_SOLIDS[type];
-    if (!e || e.mode === 'flat') return;
+    if (!e || noShape(e)) return;
     types.push(type); xs.push(x); zs.push(z); rots.push(rot); hs.push(h);
   });
   const N = types.length;

@@ -561,8 +561,9 @@ test('density floor: in every region, no lot over 400 m2 with fewer than one fea
       if (fill >= 0.25) { worst = Math.min(worst, r); if (r < 1) under.push(`${l.id} ${l.type} ${l.area} m2 ${r.toFixed(2)}`); } else frag = Math.min(frag, r);
     }
     console.log(`# ${id}: ${n} lots over 400 m2, the least dressed at ${worst.toFixed(2)} of the floor (fragments ${frag.toFixed(2)})`);
-    // (A1c: the South Beach slice is small: 979 such lots measured.)
-    assert.ok(n > (id === 'south-beach' ? 950 : 1000), `${id}: ${n} lots`);
+    // (A1c: the South Beach slice is small: 979 such lots measured. The beach strip lawn is open on
+    // purpose now, 897 measured: the floor is re-pinned just under that, with the owner's OK.)
+    assert.ok(n > (id === 'south-beach' ? 850 : 1000), `${id}: ${n} lots`);
     assert.deepEqual(under.slice(0, 5), [], `${id}: lots under the floor`);
     assert.ok(frag >= 0.6, `${id}: a fragment at ${frag.toFixed(2)} of the floor`);
   }

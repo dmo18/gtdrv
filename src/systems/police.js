@@ -1870,6 +1870,13 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.tx = o.x - (dx / d) * 3;
       o.tz = o.z - (dz / d) * 3;
       o.moveV = 2;
+    } else if (d > want && !o.shooting) {
+      // In sight inside the slack: on to the wanted distance at a walk
+      // between bursts (on open ground, the beach lawn, they used to stop
+      // at the first step inside 13 m and never came nearer).
+      o.tx = p.x;
+      o.tz = p.z;
+      o.moveV = 2;
     } else o.moveV = 0;
     const w = WEAPONS[o.arms.weapon];
     if (!arrest && !o.shooting && o.los && d < w.range && o.burstCool <= 0 && takeSlot(game, o, game.time, 3)) {

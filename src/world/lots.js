@@ -8,6 +8,7 @@
 // Coordinates: x east, z south, meters. Heading 0 faces +x and grows
 // toward +z.
 import { walkBoxes, underWalk } from './landmarkshapes.js';
+import { ROW_STEP, CURB_ROW, PROM_BAND, PROM_W, TOWER_EVERY, TOWER_BACK, SET_STEP, CROSS_EVERY, inStripBox, STRIP_BOX } from './sbbeach.js';
 import { createRng, firstNext } from '../core/rng.js';
 import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { onJunction, junctionsInBox, pairGap } from './junctions.js';
@@ -25,7 +26,11 @@ export const FEATURE_KINDS = ['fence', 'hedge', 'wall', 'gate', 'drive', 'bay', 
   // dumpster, a loading pad, a long bed of low shrubs (curbed on paving).
   // A tree with a base (l, w over 0) stands in a grate (square, 1.6 m) or
   // a curbed parking island (2.3 by 4.6 m along its heading).
-  'rack', 'flagpole', 'dumpster', 'loading', 'bed'];
+  'rack', 'flagpole', 'dumpster', 'loading', 'bed',
+  // The South Beach beach strip (world/sbbeach.js): a lifeguard tower, a
+  // lounge chair. A path with v PROMENADE_V is the promenade (coral pavers).
+  'lifeguard', 'lounger'];
+export const PROMENADE_V = 9;
 
 // `v` of a `tree` feature: the species (renderer models), and of a
 // `shrub` the same list (a low version of it).
@@ -564,14 +569,15 @@ function lotObjects(city, tmp, remap, lots, G, cell) {
     const district = city.districtOf(cx, cz);
     const b = P.building >= 0 ? B[P.building] : null;
     let type;
-    if (area < LOT_MIN_AREA || Math.min(lx1 - lx0, lz1 - lz0) < LOT_MIN_WIDTH) type = 'verge';
+    if (P.cls === 8 || area < LOT_MIN_AREA || Math.min(lx1 - lx0, lz1 - lz0) < LOT_MIN_WIDTH) type = 'verge';
     else if (P.cls === 1) type = 'beach';
     else if (P.cls === 2) type = 'wateredge';
     else if (P.cls === 3) type = 'park';
     else if (P.cls === 4) type = 'grass';
     else type = lotTypeFor(b, district, area);
     // A seeded 2 % of the large grass lots are building sites.
-    if (type === 'grass' && area >= 1500 && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
+    // (Not on South Beach: no fenced building site among the hotels.)
+    if (type === 'grass' && area >= 1500 && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
     // The lot's road: the nearest edge that touches it.
     let edge = -1, front = 3, ed = Infinity;
     city.edgesNear(cx, cz, Math.hypot(lx1 - lx0, lz1 - lz0) / 2 + 10, EN);
@@ -620,6 +626,19 @@ function classify(list, nList, water, park, inBeach, beachSteps, stripSteps, cls
     else if (park[c] === 1) cls[c] = 3;
     else if (park[c] === 2) cls[c] = 4;
     else cls[c] = 7;
+  }
+}
+function stripClasses(list, nList, strip, G, cls) {
+  const W = G.w, cell = G.cell;
+  for (let k = 0; k < nList; k++) {
+    const c = list[k], i = c % W, j = (c - i) / W;
+    const zn = strip.zone(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell);
+    // Lawn and promenade: park. Sand: the shore band stays the beach lot
+    // it was (sand lies on the water, test/world-density.test.js); the
+    // deep sand behind it is open ground in no lot (8: a verge, drawn as
+    // sand by spreadGround), with nothing on it.
+    if (zn === 3) cls[c] = 3;
+    else if (zn === 1 && cls[c] !== 1) cls[c] = 8;
   }
 }
 // 7 becomes 5 (a building within reach) or 6 (open).
@@ -804,6 +823,20 @@ function spreadGround(city, typeGrid, land, W, H) {
   const ground = typeGrid.slice();
   const N = W * H;
   for (let c = 0; c < N; c++) if (ground[c] === T_VERGE) ground[c] = 0;
+  // The open sand of the beach strip (world/sbbeach.js): land in no lot
+  // there is sand, out to the beach lots along the water.
+  const strip = city.beachStrip || null;
+  if (strip) {
+    const SG = city.landGrid, sc = SG.cell;
+    const i0 = Math.max(0, Math.floor((STRIP_BOX.x0 - SG.x0) / sc)), i1 = Math.min(W - 1, Math.floor((STRIP_BOX.x1 - SG.x0) / sc));
+    const j0 = Math.max(0, Math.floor((STRIP_BOX.z0 - SG.z0) / sc)), j1 = Math.min(H - 1, Math.floor((STRIP_BOX.z1 - SG.z0) / sc));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = j * W + i;
+        if (!ground[c] && land[c] && strip.zone(SG.x0 + (i + 0.5) * sc, SG.z0 + (j + 0.5) * sc) === 1) ground[c] = T_BEACH;
+      }
+    }
+  }
   // Beside a pedestrian street (a mall of pavers) the land in no lot is
   // paving, whatever the lots behind it are: no lawn runs onto the mall.
   const G = city.landGrid, cell = G.cell;
@@ -903,6 +936,10 @@ export function buildLots(city, inp) {
   // building, 6 open.
   const cls = inp.scratch8 ? inp.scratch8.fill(0) : new Uint8Array(N);
   classify(list, nList, water, park, inBeach, beachSteps, stripSteps, cls);
+  // The beach strip (South Beach, world/sbbeach.js): its cells are park
+  // (lawn and promenade), beach (the shore band) or open sand by rule,
+  // whatever stood there.
+  if (inp.strip) stripClasses(list, nList, inp.strip, G, cls);
   // 4c: the nearest building box (main box of its footprint) within reach.
   // (scratch32, lidBuf: optional Int32 buffers of N the caller gives up,
   // for the nearest box per cell and for the lot ids; lidBuf may be the
@@ -1364,6 +1401,9 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
   // the verdicts are kept for the tiles that draw the lot later,
   // roadVerdicts. The build's parking spots, BAYS_ONLY_FAST, read only the
   // bays: no road test, the first tile that draws the lot works them out.)
+  // (Not the chain link round a works yard or a building site: a car let
+  // in there wedges between the stacks; that fence still shears at 11 mph.)
+  const softFence = !!city.beachStrip && inStripBox((lot.x0 + lot.x1) / 2, (lot.z0 + lot.z1) / 2) && lot.type !== 'works' && lot.type !== 'site';
   const put = (kind, x0f, z0f, heading, l, w, h, r, isSolid, v) => {
     if (out.length + roadSkip >= cap || (isSolid && solid >= MAX_SOLID)) return false;
     // Rounded to the centimeter first, so the stored point is the tested one.
@@ -1381,6 +1421,10 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
     if (!noRoad && footOnRoad(kind, x, z, heading, l, w, r)) { roadHit = true; return false; }
     const q = out.length;
     out.push({ kind, x, z, heading, l, w, h, r, solid: isSolid, v });
+    // South Beach: what rail fence is left (a yard's) stops no one: a car
+    // knocks it flat at any speed, a walker passes (world/collision.js
+    // addLotSolids, propsolid.js SOFT_FENCE).
+    if (softFence && (kind === 'fence' || kind === 'gate')) out[q].soft = true;
     // What scatter tests against this feature, in flat scratch arrays
     // (out never holds more than cap <= MAX_FEATURES features).
     // (and what nothing else may stand on: beds, walls, hedges, fences)
@@ -1579,6 +1623,7 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   // A low rail fence (1 m) along the road side of a green, with a gap.
   const lowFence = (q) => {
+    if (city.beachStrip && inStripBox(cx, cz)) return; // South Beach: no rail round a green
     const n0 = out.length;
     boundary(q, 'fence', 5, '');
     for (let k = n0; k < out.length; k++) out[k].h = 1.0;
@@ -1598,6 +1643,13 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
     }
     void ar;
   };
+  // The beach strip is dressed by its own rule (rows, promenade, towers).
+  const strip = city.beachStrip || null;
+  if (strip && (lot.type === 'park' || lot.type === 'beach') && strip.d(cx, cz) >= 0) {
+    dressStrip(strip, lot, rng, put, out);
+    saveVerdicts();
+    return out;
+  }
   switch (lot.type) {
     case 'yard': {
       // Drive from the road side to the building, beside it if it fills the front.
@@ -1981,6 +2033,71 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
   fill(city, lot, cap, rng, put, putLong, clearAt, grateTree, cluster, bed, seatWall, tree, set, out);
   saveVerdicts();
   return out;
+}
+
+// The beach strip's lots (world/sbbeach.js, docs/DESIGN_SB.md "Beach
+// strip"): everything stands on a lattice of world z and the distance d
+// east of the strip's reference line, so the rows run on across lots.
+//   lawn        a 2.5 m walk beside the street; royal palms every
+//               ROW_STEP m at CURB_ROW, coconut palms every ROW_STEP m
+//               down the middle and at the lawn's far edge; a cross walk
+//               from the street to the promenade every CROSS_EVERY m.
+//               Every palm stands at a z that is a multiple of ROW_STEP,
+//               so a line half way between two is free from the sidewalk
+//               to the water
+//   promenade   PROM_W m of pavers past the lawn; a lamp and a bench
+//               every 20 m on its lawn side
+//   sand        a lifeguard tower every TOWER_EVERY m, TOWER_BACK m from
+//               the water; one umbrella with two lounge chairs at about
+//               one in three spots SET_STEP m apart, near the water
+// No fence, hedge, bed or shrub. `put` keeps each point to its own lot.
+// (The lawn is a park lot and meets the density floor, one feature unit
+// per 60 m2: the walks count one per 5 m, as any path does. The long
+// features go in first, so the cap of a long lot costs benches, not walks.)
+function dressStrip(S, lot, rng, put, out) {
+  const zA = Math.ceil(lot.z0 / ROW_STEP) * ROW_STEP;
+  if (lot.type === 'park') {
+    for (let z = zA; z < lot.z1; z += ROW_STEP) {
+      const rx = S.refX(z), lw = S.lawn(z), sl = S.slope(z), hd = Math.atan2(1, sl), len = (ROW_STEP + 0.6) * Math.hypot(1, sl);
+      put('path', rx + lw + PROM_BAND / 2, z, hd, len, PROM_W, 0, 0, false, PROMENADE_V);
+      if (lw >= 30) put('path', rx + 2, z, hd, len, 2.5, 0, 0, false, 6);
+      if (lw >= 30 && Math.abs(z % CROSS_EVERY) < 0.01) put('path', rx + 3.2 + (lw - 3.2) / 2, z + ROW_STEP / 2, 0, lw - 3.4, 2.5, 0, 0, false, 6);
+    }
+    for (let z = zA; z < lot.z1; z += ROW_STEP) {
+      const rx = S.refX(z), lw = S.lawn(z);
+      if (lw >= CURB_ROW + 3) put('tree', rx + CURB_ROW, z, 0, 0, 0, 11, 0.5, true, 0);
+      if (lw >= 30) put('tree', rx + lw * 0.5 + 2, z, 0, 0, 0, 9, 0.5, true, 1);
+      put('tree', rx + lw - 2.5, z, 0, 0, 0, 9, 0.5, true, lw >= 30 ? 1 : 0);
+    }
+    for (let z = zA; z < lot.z1; z += ROW_STEP) {
+      const k = Math.round(z / ROW_STEP), rx = S.refX(z), lw = S.lawn(z);
+      if (k & 1) put('lamp', rx + lw + 0.5, z + 3, 0, 0, 0, 5, 0.15, true, 6);
+      else put('bench', rx + lw + 0.2, z + 4, Math.atan2(1, S.slope(z)), 1.8, 0.6, 0.5, 0, false, 6);
+    }
+    // A piece the rows leave under the density floor (a sliver between
+    // the curb and a cut line): more coconut palms, in further rows 6 m
+    // apart, on the same lattice, until it holds its share.
+    const need = (lot.area / DENSITY_M2) * 1.03;
+    let have = lotEmptiness(out);
+    for (let row = CURB_ROW + 6; have < need && row < 60; row += 6) {
+      for (let z = zA; z < lot.z1 && have < need; z += ROW_STEP) {
+        if (row < S.lawn(z) - 4 && Math.abs(row - (S.lawn(z) * 0.5 + 2)) > 3 && put('tree', S.refX(z) + row, z, 0, 0, 0, 9, 0.5, true, 1)) have++;
+      }
+    }
+    return;
+  }
+  const zB = Math.ceil(lot.z0 / SET_STEP) * SET_STEP;
+  for (let z = zB; z < lot.z1; z += SET_STEP) {
+    const k = Math.round(z / SET_STEP);
+    if ((k * SET_STEP) % TOWER_EVERY === 0) put('lifeguard', S.backX(z, TOWER_BACK), z, 0, 3.4, 3.2, 3.7, 0, true, Math.abs(Math.round(z / TOWER_EVERY)) % 6);
+    // (Drawn for every spot, so the next spot does not depend on this one.)
+    const pick = rng.next(), back = 8 + rng.next() * 12, off = 4 + rng.next() * 9, col = rng.int(0, 5);
+    if (pick > 0.34) continue;
+    const zz = z + off, x = S.backX(zz, back);
+    if (!put('umbrella', x, zz, 0, 0, 0, 2.4, 1.3, false, col)) continue;
+    put('lounger', x + 0.4, zz - 1.2, 0, 1.9, 0.65, 0.5, 0, false, col);
+    put('lounger', x + 0.4, zz + 1.2, 0, 1.9, 0.65, 0.5, 0, false, col + 1);
+  }
 }
 
 // The density floor (docs/PLAN_V3.md 13, LOTS): a dressed lot over
