@@ -13,13 +13,17 @@
 // carinterior.js into the car and hides the exterior.
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
+import { followRate, followStep } from '../core/camfollow.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
 // follow: position spring rate. turn: heading spring factor.
 // pitchShare / rollShare: how much of the craft's climb angle and bank the
 // camera copies (planes, so the horizon moves).
 const MODES = {
-  car: { dist: 7.5, height: 2.6, lookHeight: 1.2, lookAhead: 4, baseFov: 62, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
+  // Car (0.16.1, the owner: "feels like driving really slowly"): the eye was 3.8 m up
+  // and 7.5 m back, a view from a first-floor window; now 2.9 m up and 6.4 m back, so the
+  // road passes under the bottom edge a quarter faster at the same speed (SPEED_FOV adds the rest).
+  car: { dist: 6.4, height: 1.7, lookHeight: 0.7, lookAhead: 4, baseFov: 62, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
   foot: { dist: 5.6, height: 2.5, lookHeight: 1.15, lookAhead: 0.4, baseFov: 60, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
   boat: { dist: 10.5, height: 3.6, lookHeight: 1.4, lookAhead: 5, baseFov: 62, follow: 10, turn: 0.8, pitchShare: 0, rollShare: 0 },
   plane: { dist: 16, height: 3.8, lookHeight: 1.8, lookAhead: 12, baseFov: 64, follow: 18, turn: 1, pitchShare: 0.55, rollShare: 0.22 },
@@ -128,6 +132,8 @@ export const LOOK = { drag: 0.006, yawMax: (110 * Math.PI) / 180, pitchMax: (25 
 // The head leans up to `lean` m.
 export const FIRST = { hoodShare: 0.15, hoodPitch: [-12, 8], lean: 0.03 };
 const BOOST_FOV = 9; // degrees of extra field of view at full boost
+// The view widens with speed (degrees per m/s, up to 50 m/s): 9 degrees at 60 mph in a car's chase views (it was 6).
+export const SPEED_FOV = 0.22, SPEED_FOV_CAR = 0.34;
 const RAD = Math.PI / 180;
 // A car's chase views keep their width from a 16:9 screen up (0.13.7, the
 // owner: "a single city block feels like it takes an hour"). baseFov is
@@ -192,6 +198,7 @@ export function createChaseCamera(camera) {
   let curDist = mode.dist;
   let curFov = camera.fov || mode.baseFov;
   let px = 0, py = 0, pz = 0; // smoothed camera position
+  let ltx = 0, lty = 0, ltz = 0, haveLast = false; // the spot it followed last frame (core/camfollow.js)
   let feel = FEEL.car;
   let shakeScale = 1;
   let trauma = 0; // 0..1, from impacts
@@ -268,13 +275,21 @@ export function createChaseCamera(camera) {
     const tx = target.x + bx * curDist;
     const tz = target.z + bz * curDist;
     const ty = baseY + rise - sp * curDist;
-    if (snap) {
-      px = tx; py = ty; pz = tz;
-    } else {
-      const k = Math.min(1, mode.follow * dt);
-      px += (tx - px) * k;
-      py += (ty - py) * k;
-      pz += (tz - pz) * k;
+    if (snap || !haveLast) {
+      if (snap) { px = tx; py = ty; pz = tz; }
+      ltx = tx; lty = ty; ltz = tz;
+      haveLast = true;
+    }
+    if (!snap) {
+      // Exact for any frame length (core/camfollow.js): a long frame no
+      // longer pulls the camera up to the car and lets it fall back after.
+      // target.dt (game.js): the time the target moved through, when it is
+      // not the frame's own length.
+      const rate = followRate(mode.follow), fdt = target.dt > 0 ? target.dt : dt;
+      px = followStep(px, ltx, tx, rate, fdt);
+      py = followStep(py, lty, ty, rate, fdt);
+      pz = followStep(pz, ltz, tz, rate, fdt);
+      ltx = tx; lty = ty; ltz = tz;
     }
     // The pull-in above snaps the wanted distance in, but the eased
     // position lags behind it (a heli's follow rate 6 took 25 frames), and
@@ -433,7 +448,7 @@ export function createChaseCamera(camera) {
     const wantB = leanOn ? BOOST_FOV * clamp(boost, 0, 1) : 0;
     boostFov = snap ? wantB : boostFov + (wantB - boostFov) * Math.min(1, 4 * dt);
     const base = modeKey === 'car' && !mode.fp ? chaseBaseFov(mode.baseFov, camera.aspect) : mode.baseFov;
-    const want = base + Math.min(spd, 50) * 0.22 + fovKick + boostFov;
+    const want = base + Math.min(spd, 50) * (modeKey === 'car' && !mode.fp ? SPEED_FOV_CAR : SPEED_FOV) + fovKick + boostFov;
     const next = snap ? want : curFov + (want - curFov) * Math.min(1, 3 * dt);
     curFov = next;
     // The aim view blends its own FOV in with the same 0.2 s ease.

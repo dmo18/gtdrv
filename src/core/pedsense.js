@@ -20,6 +20,10 @@ export const MAX_WAIT = 45; // s at a curb before giving up and walking on
 export const PROBE_MAX = 30; // m: widest roadway crossed
 export const CAR_FAST = 12; // m/s: a car this fast within CAR_NEAR scares people
 export const CAR_NEAR = 9; // m
+export const CAR_PATH = 3.5; // m: the fast car's line passes this close to the person
+// No new person appears ahead of the player's moving car: within SPAWN_AHEAD_M
+// (plus 2 s of the car's speed) along its heading and SPAWN_AHEAD_SIDE to either side.
+export const SPAWN_AHEAD_M = 40, SPAWN_AHEAD_SIDE = 20, SPAWN_AHEAD_MOVING = 2;
 
 // Layout of the craft snapshot of peds.js (createVehicleSnap): stride and slots.
 export const VS_STRIDE = 10, VS_X = 0, VS_Z = 1, VS_VX = 2, VS_VZ = 3, VS_Y = 4, VS_F = 6;
@@ -131,6 +135,10 @@ export function speederNear(a, n, x, z, out) {
     const d2 = rx * rx + rz * rz;
     if (d2 >= best) continue;
     if (rx * vx + rz * vz < -2) continue; // the person is ahead or beside, not behind
+    // Only a car whose line passes close: one going by in its lane does not
+    // send the whole sidewalk running (0.16.1 glitch C).
+    const sp = Math.sqrt(vx * vx + vz * vz);
+    if (Math.abs(rx * vz - rz * vx) > CAR_PATH * sp) continue;
     best = d2;
     out.x = a[o + VS_X]; out.z = a[o + VS_Z];
     found = true;
@@ -187,4 +195,30 @@ export function segDist2(px, pz, ax, az, bx, bz, out) {
   if (out) out.t = t;
   const rx = ax + dx * t - px, rz = az + dz * t - pz;
   return rx * rx + rz * rz;
+}
+
+/**
+ * Is (x, z) ahead of the player's moving car, where nobody may appear? The car
+ * is at (px, pz) with the unit heading (hx, hz) and `speed` m/s. False while
+ * the car stands (under SPAWN_AHEAD_MOVING).
+ */
+export function spawnAhead(px, pz, hx, hz, speed, x, z) {
+  if (!(speed > SPAWN_AHEAD_MOVING)) return false;
+  const dx = x - px, dz = z - pz;
+  const along = dx * hx + dz * hz;
+  if (along < 0 || along > SPAWN_AHEAD_M + speed * 2) return false;
+  return Math.abs(-dx * hz + dz * hx) < SPAWN_AHEAD_SIDE;
+}
+
+/**
+ * Would a person off the roadway at (x, z), moving with (vx, vz), be on the
+ * roadway within `reach` m? Then they hold at the curb: nobody flees or jumps
+ * off the sidewalk into the lane. False for a person already on the roadway
+ * (they are getting off it) and for one standing.
+ */
+export function curbHold(city, x, z, vx, vz, reach = 1.4) {
+  const sp = Math.sqrt(vx * vx + vz * vz);
+  if (!(sp > 0.05) || inRoadway(city, x, z)) return false;
+  const ux = vx / sp, uz = vz / sp;
+  return inRoadway(city, x + ux * reach, z + uz * reach) || inRoadway(city, x + ux * reach * 0.5, z + uz * reach * 0.5);
 }

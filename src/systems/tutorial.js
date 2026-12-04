@@ -12,6 +12,7 @@
 // time the player is in that situation.
 // One line each (docs/REVAMP.md 6.12): about 36 characters fit the narrowest hint row.
 import { loopOf } from '../core/records.js';
+import { quietLeft } from '../core/quietstart.js';
 import { nearestEvent } from '../world/eventspots.js';
 
 const HINTS = {
@@ -48,6 +49,7 @@ export const INTRO_STEPS = ['run', 'medal', 'police', 'ramp', 'garage'];
 export const INTRO_LINES = {
   run: 'Hold GAS. Blue gate ahead.',
   runOn: 'Pass the slow cars ahead.',
+  runPlain: 'Skim close past parked cars.', // the quiet start: no slow cars are staged (core/quietstart.js)
   medalMiss: 'No medal yet. Tap RETRY.',
   medal: 'Medal! More gates on the map.',
   police: 'Red gate next: police chase.',
@@ -163,10 +165,10 @@ export function createTutorial(game) {
 
   game.events.on('streetEventStart', (ev) => {
     if (!introOn()) return;
-    if (stepName() === 'run' && ev.tpl === 'miss') { setStep(1); say('runOn'); }
+    if (stepName() === 'run' && ev.tpl === 'miss') { setStep(1); say(plain ? 'runPlain' : 'runOn'); }
   });
   game.events.on('streetEventEnd', (r) => {
-    if (r && r.tpl === 'miss') staged = false; // a RETRY of the first run gets its own
+    if (r && r.tpl === 'miss') staged = plain; // a RETRY of the first run gets its own (a plain run stays plain)
     if (!introOn()) return;
     const st = stepName();
     if ((st === 'run' || st === 'medal') && r.medal) { setStep(2); say('medal'); lineGap = 6; pendingNext = 'police'; } else if (st === 'medal' && !r.medal) say('medalMiss');
@@ -189,12 +191,13 @@ export function createTutorial(game) {
     if (!introOn() || stepName() !== 'garage' || !target || !s || s.active || s.tracked !== target) return;
     if (Math.hypot(target.x - game.player.x, target.z - game.player.z) < GARAGE_ARRIVED) finish();
   });
-  game.events.on('progressReset', () => { said = ''; pending = ''; pendingNext = ''; saidBank = saidTier = saidWanted = false; target = null; started = false; staged = false; });
+  game.events.on('progressReset', () => { said = ''; pending = ''; pendingNext = ''; saidBank = saidTier = saidWanted = false; target = null; started = false; staged = false; plain = false; });
   let pendingNext = ''; // the next beat's line, said after the line that closed the last beat
   let started = false;
   let beatLabel = ''; // the beat line the GPS goal carries
   let clearT = 0, wasFirstRun = false;
   let staged = false; // the first run's slow cars are out for this approach
+  let plain = false; // the first run has no slow cars (the quiet start): parked cars count instead
 
   // The player in a car coming up to the first gate from behind: the slow
   // cars of the first run go into the lane past it.
@@ -209,7 +212,12 @@ export function createTutorial(game) {
     const al = dx * ev.dx + dz * ev.dz;
     if (al < STAGE_FROM[0] || al > STAGE_FROM[1] || Math.abs(-dx * ev.dz + dz * ev.dx) > ev.w + 4) return;
     staged = true;
-    tr.stageAhead(ev.x, ev.z, ev.dx, ev.dz, STAGE_AT, STAGE_SPEED);
+    // None placed (the quiet first minute, core/quietstart.js): the run is a
+    // clear street, and close passes of the parked cars count for it.
+    if (tr.stageAhead(ev.x, ev.z, ev.dx, ev.dz, STAGE_AT, STAGE_SPEED) === 0 && quietLeft(game) > 0) {
+      plain = true;
+      if (s.setIntroPlain) s.setIntroPlain(true);
+    }
   }
 
   function stepIntro(dt) {
@@ -311,6 +319,8 @@ export function createTutorial(game) {
       saidBank = saidTier = saidWanted = false;
       started = false;
       staged = false;
+      plain = false;
+      if (se() && se().setIntroPlain) se().setIntroPlain(false);
       sinceLine = 99;
       game.events.emit('progress');
     },

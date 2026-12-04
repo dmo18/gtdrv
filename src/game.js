@@ -11,10 +11,11 @@ import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
 import { findRespawnSpot } from './core/respawn.js';
-import { createLoop } from './core/loop.js';
+import { createLoop, STEP } from './core/loop.js';
+import { QUIET_S, QUIET_PARKED_M } from './core/quietstart.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
-import { createRng } from './core/rng.js';
+import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles } from './entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
@@ -469,7 +470,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   };
 
   yield { label: 'Placing traffic', pct: 50 };
-  game.addSystem(createParkedCars(game));
+  game.parkedCars = game.addSystem(createParkedCars(game));
+  // The quiet start (core/quietstart.js): the title's street and the first minute of play.
+  game.quietUntil = QUIET_S;
+  game.parkedCars.keepClear(city.spawn.x, city.spawn.z, QUIET_PARKED_M, QUIET_S);
   game.map = game.addSystem(createMapUi(game, uiRoot));
   game.audio = game.addSystem(createAudio(game));
   game.radio = game.addSystem(createRadio(game, uiRoot));
@@ -487,8 +491,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   yield { label: 'Placing traffic', pct: 60 };
   game.fleet = game.addSystem(createFleet(game));
   game.traffic = game.addSystem(createTraffic(game));
-  // The designed first view: moving cars on the start street (6.8).
-  if (city.startView) game.traffic.seedStart(city.startView.traffic);
+  // (The designed first view put moving cars on the start street here, 6.8;
+  // since 0.16.1 the start is quiet: core/quietstart.js. seedStart stays for tools.)
   game.daynight = game.addSystem(createDayNight(game, { dayMinutes: DAY_MINUTES })); // SB:A1
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
@@ -770,6 +774,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   const placeNow = { key: '', name: '' };
   let promptFor = null;
   let wakeTick = 0;
+  let lastShown = 0; // game time of the car as last drawn (render)
   let wakeLast = -1e9;
   // The loop's frame timing (for the adaptive resolution only): the first
   // step of a frame, or its draw when it has no step, opens the frame.
@@ -834,12 +839,20 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       camTarget.x = v.px + (v.x - v.px) * alpha;
       camTarget.z = v.pz + (v.z - v.pz) * alpha;
       camTarget.y = v.py + (v.y - v.py) * alpha;
-      camTarget.heading = v.heading;
+      // Between the two steps like the place (a 120 Hz screen draws two frames a step: the heading stood still on one and jumped on the next).
+      camTarget.heading = v.kind === 'car' && Number.isFinite(v.pheading) ? v.pheading + angleDiff(v.heading, v.pheading) * alpha : v.heading;
       camTarget.pitch = v.kind === 'car' ? 0 : v.pitch;
       camTarget.roll = v.kind === 'car' ? 0 : v.roll;
       camTarget.speed = v.speed;
       camTarget.height = 1.2;
       camTarget.vehicle = v; // first-person views sit on the car's own mesh (chasecam.js)
+      // The time the drawn car moved through since the last frame (not the
+      // frame's own length: the loop drops time on a very long frame and
+      // slow motion stretches it), so the camera's follow keeps its gap.
+      const shown = game.time + alpha * STEP;
+      const moved = shown - lastShown;
+      lastShown = shown;
+      camTarget.dt = !game.paused && moved > 0 && moved < 0.25 ? moved : -1;
       camTarget.boost = game.progress.settings.reduceMotion === true ? 0 : v.boostLevel || 0; // FOV widening and speed lines
       if (v.kind === 'tank' && chase.tankAim) {
         // Behind the turret's wanted aim, not the hull (docs/ARMS.md).
@@ -871,6 +884,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       camTarget.height = 1.5;
       camTarget.vehicle = null;
       camTarget.boost = 0;
+      camTarget.dt = -1;
       const want = (game.interiors && game.interiors.prompt) || p.near; // SB:D2 a door's or a counter's line, else the craft in reach
       if (want !== promptFor) {
         promptFor = want;

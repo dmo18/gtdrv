@@ -81,7 +81,10 @@ export function createStreetEvents(game, opts = {}) {
   const run = createEventRun();
   const loop = () => loopOf(game.progress);
   // The intro's own first run (the first gate while the intro is not done): it counts passes on moving cars only.
-  const introRun = (ev) => !!ev.intro && !loop().intro.done;
+  // (Not when the tutorial staged no slow cars, the quiet start of core/quietstart.js:
+  // the run is then an ordinary one, parked cars count and the lines say so.)
+  let introPlain = false;
+  const introRun = (ev) => !!ev.intro && !loop().intro.done && !introPlain;
   const toast = (text, s, kind) => { if (game.hud && game.hud.toast) game.hud.toast(text, s, kind); };
 
   let last = null; // the event last run (for RETRY)
@@ -378,7 +381,7 @@ export function createStreetEvents(game, opts = {}) {
     // Close shaves of parked cars: the flow counts them as passes, the intro's first run does not.
     bus.on('scored', (amount, reason) => { if (amount > 0 && reason === 'Close shave') shaves++; });
     bus.on('busted', () => { busted = true; });
-    bus.on('progressReset', () => { if (run.on) { run.abort('Reset'); markTarget(null); } last = null; lastResult = null; retryT = 0; tracked = null; only = null; });
+    bus.on('progressReset', () => { if (run.on) { run.abort('Reset'); markTarget(null); } last = null; lastResult = null; retryT = 0; tracked = null; only = null; introPlain = false; });
   }
   // RETRY: the offer cell above MORE, for a few seconds after an event.
   let action = null;
@@ -481,6 +484,8 @@ export function createStreetEvents(game, opts = {}) {
     // New gates still start (an intro left half done never shuts the map). null opens them all.
     holdOthers(ev) { only = ev || null; },
     get held() { return only; },
+    // The tutorial's first run without staged slow cars (the quiet start).
+    setIntroPlain(on) { introPlain = !!on; },
     // Stopped traffic in the lane ahead of the player makes room (the start
     // of the intro: the first gate must be reachable without a queue).
     // `from`: only traffic at least this far ahead (the far end of the view, where it is small).

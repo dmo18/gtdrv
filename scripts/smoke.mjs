@@ -48,12 +48,14 @@ try {
     for (let i = 0; i < 300; i++) window.__rw.step(1 / 60);
   });
   await page.waitForTimeout(300);
-  const mid = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, speed: window.__rw.player.vehicle?.speed ?? 0, t: window.__rw.time }));
+  const mid = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, speed: window.__rw.player.vehicle?.speed ?? 0, t: window.__rw.time, cars: window.__rw.vehicles.length }));
   await page.screenshot({ path: 'shots/drive.png' });
   await page.keyboard.up('ArrowUp');
   const moved = Math.hypot(mid.x - before.x, mid.z - before.z);
   check(moved > 3, `car moved under throttle (${moved.toFixed(1)} m, sim time ${mid.t.toFixed(1)} s)`);
-  check(before.cars > 3, `parked cars spawned (${before.cars} vehicles)`);
+  // Counted after the 5 s drive: since the quiet start (0.16.1, core/quietstart.js) no
+  // moving car is seeded at load, and the parked cars come in a car a step.
+  check(mid.cars > 3, `parked cars spawned (${mid.cars} vehicles after 5 s)`);
   check(Number.isFinite(mid.x) && Number.isFinite(mid.speed), 'state is finite');
   // The 60 program budget of a Miami region (docs/PERF.md programs_start) through a fight: out of
   // the car, hold fire at the nearest person with draws between (the gun in the hand, the flash,

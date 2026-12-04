@@ -15,7 +15,7 @@ import { createCrowd } from '../render/crowd.js';
 import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
-import { inRoadway, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT } from '../core/pedsense.js';
+import { inRoadway, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
 import { PEOPLE } from '../core/realfeel.js';
 import { signalState } from '../world/citygen.js';
 import { createGridIndex, beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
@@ -620,6 +620,16 @@ export function stepPed(ped, dt, ctx) {
     } else ped.stuckT = 0;
   }
 
+  // Nobody runs or jumps off the sidewalk into the roadway (0.16.1 glitch C,
+  // the owner: "people jump in front of the car"): a flight that would be on
+  // the road within a step or two holds at the curb instead. (A panic run
+  // then turns a quarter, as when a wall blocks it.)
+  if (st === 'fleeing' && city && (wvx !== 0 || wvz !== 0) && curbHold(city, ped.x, ped.z, wvx, wvz)) {
+    wvx = 0;
+    wvz = 0;
+    accel = 40;
+  }
+
   if (ped.leaveT > 0 && ped.asideT <= 0 && st !== 'fleeing' && st !== 'crossing') {
     const ex = ped.ltx - ped.x, ez = ped.ltz - ped.z;
     const d = Math.sqrt(ex * ex + ez * ez);
@@ -805,6 +815,7 @@ export function blockCapacity(b, clock) {
 }
 const NEAR = 25, FAR = 110, RECYCLE = 150;
 const FAR_SEEN = 60; // m: a new walker in plain view only this far off
+const FAR_SEEN_DRIVING = 90; // from a car, which closes the distance in seconds
 const NEAR_FIRST = 8, FAR_FIRST = 80; // first fill and after a jump: people close around the camera
 const JUMP = 150; // m moved between two scans that counts as a teleport
 const SKY = 120; // above this altitude nobody is simulated
@@ -1082,7 +1093,10 @@ export function createPeds(game, { max = 30 } = {}) {
   function unseen(px, pz, x, z) {
     if (!collision_lineClear(px, pz, x, z)) return true;
     if (game.camHeading === undefined) return false;
-    const a = Math.atan2(z - pz, x - px);
+    // From the camera itself when there is one (it stands several meters behind the player).
+    const cp = game.camera && game.camera.position;
+    const cx = cp && Number.isFinite(cp.x) ? cp.x : px, cz = cp && Number.isFinite(cp.z) ? cp.z : pz;
+    const a = Math.atan2(z - cz, x - cx);
     return Math.abs(angleDiff(a, game.camHeading)) > 1.1;
   }
   function collision_lineClear(x0, z0, x1, z1) {
@@ -1150,6 +1164,9 @@ export function createPeds(game, { max = 30 } = {}) {
     let kind = park ? (rng.chance(0.5) ? 'jog' : 'loop') : rng.chance(0.3) && active + 1 < cap() ? 'chat' : 'loop';
     if (kind === 'chat' && spawnsLeft(game) < 2) kind = 'loop'; // a pair is two spawns
     let ok = false;
+    const pv = game.player.vehicle;
+    const drv = !!pv && pv.kind === 'car';
+    const dhx = drv ? Math.cos(pv.heading) : 1, dhz = drv ? Math.sin(pv.heading) : 0, dsp = drv ? Math.abs(pv.speed || 0) : 0;
     for (let tries = 0; tries < 10 && !ok; tries++) {
       placePed(ped, block, rng, kind);
       // A third of the walkers on a street's sidewalk start 3 to 30 m from a corner, walking to it.
@@ -1162,11 +1179,13 @@ export function createPeds(game, { max = 30 } = {}) {
       }
       const d = Math.hypot(ped.x - px, ped.z - pz);
       if (d < nearMin || d > farMax) continue;
+      // Never ahead of the player's moving car (core/pedsense.js spawnAhead).
+      if (drv && spawnAhead(px, pz, dhx, dhz, dsp, ped.x, ped.z)) continue;
       if (unseen(px, pz, ped.x, ped.z) || anywhere) ok = true;
       // Visible but far: an acceptable last resort, taken where it is (it
       // was the last try's place before 0.13.5, which could be 25 m off
       // in plain view: a pop-in).
-      else if (d > FAR_SEEN && tries >= 6) ok = true;
+      else if (d > (drv ? FAR_SEEN_DRIVING : FAR_SEEN) && tries >= 6) ok = true;
     }
     ped.active = ok;
     if (!ok) return false;

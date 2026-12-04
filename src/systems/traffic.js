@@ -20,6 +20,7 @@ import { limitMph, mphToMs } from '../core/realfeel.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
 import { stopDistance, drawnLanePoint } from '../world/junctions.js';
 import { TIERS } from '../core/tiers.js';
+import { quietLeft, quietCap, quietSpawnOk } from '../core/quietstart.js';
 
 // A lane point on the drawn lane (world/junctions.js drawnLanePoint: its
 // edge's drawn strip, `eoff` and a tapered end's `stripShift`).
@@ -1253,7 +1254,9 @@ export function createTraffic(game, { max = 14 } = {}) {
     const q = game.quality;
     const n = typeof q === 'number' && q > 0 ? Math.max(1, Math.round(max * Math.min(q, 1.5))) : max;
     // The Low tier never has more traffic alive than its table row (A2).
-    return typeof q === 'number' && q > 0 && q < 1 ? Math.min(n, TIERS.Low.trafficAlive) : n;
+    const c = typeof q === 'number' && q > 0 && q < 1 ? Math.min(n, TIERS.Low.trafficAlive) : n;
+    // The first minute after Start is quiet (core/quietstart.js).
+    return quietCap(c, quietLeft(game));
   };
 
   function release(v) {
@@ -1310,6 +1313,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       fz = Math.sin(p.heading || 0);
     }
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
+    const quiet = quietLeft(game) > 0;
     for (let k = 0; k < 8; k++) {
       const e = city.edges[near[rng.int(0, near.length - 1)]];
       if (e.causeway && CAUSEWAY_WEIGHT <= 0) continue;
@@ -1325,6 +1329,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
       if (dist < SPAWN_MIN || dist > SPAWN_MAX) continue;
+      if (quiet && !quietSpawnOk(p.x, p.z, fx, fz, qx, qz)) continue;
       let clear = true;
       const vs = game.vehicles;
       for (let i = 0; i < vs.length; i++) {
@@ -1500,6 +1505,8 @@ export function createTraffic(game, { max = 14 } = {}) {
     }
   }
   function stageAhead(x, z, dx, dz, dists, speed = 6) {
+    // Nothing is put in the player's lane during the quiet first minute.
+    if (quietLeft(game) > 0) return 0;
     const rng = game.rng;
     let placed = 0, full = false;
     for (let k = 0; k < dists.length && !full; k++) {
@@ -1577,12 +1584,29 @@ export function createTraffic(game, { max = 14 } = {}) {
     return placed;
   }
 
+  // Start (core/quietstart.js): the moving cars within r of (x, z) go.
+  // Returns how many. Called once at Start, never per step.
+  function clearNear(x, z, r) {
+    let n = 0;
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const v = cars[i];
+      if (v.removed || v.driver === 'player') continue;
+      if ((v.x - x) * (v.x - x) + (v.z - z) * (v.z - z) > r * r) continue;
+      game.removeVehicle(v);
+      release(v);
+      cars.splice(i, 1);
+      n++;
+    }
+    return n;
+  }
+
   return {
     name: 'traffic',
     cars,
     wrecks,
     seedStart,
     stageAhead,
+    clearNear,
     get count() {
       return cars.length;
     },

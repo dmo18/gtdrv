@@ -812,6 +812,27 @@ export function createParkedCars(game) {
     }
   }
 
+  // The start spot kept clear for the quiet first minute (core/quietstart.js):
+  // no curb car, live or drawn, within the zone until its time is up.
+  const zone = { x: 0, z: 0, r: 0, until: -1 };
+  const inClear = (x, z) => zone.until > (game.time || 0) && (x - zone.x) * (x - zone.x) + (z - zone.z) * (z - zone.z) < zone.r * zone.r;
+  function keepClear(x, z, r, seconds) {
+    zone.x = x; zone.z = z; zone.r = r;
+    zone.until = (game.time || 0) + seconds;
+    let n = 0;
+    for (let i = live.length - 1; i >= 0; i--) {
+      const s = live[i];
+      if (!inClear(s.x, s.z)) continue;
+      if (s.vehicle && !s.vehicle.removed && !s.vehicle.driver) game.removeVehicle(s.vehicle);
+      s.vehicle = null;
+      live[i] = live[live.length - 1];
+      live.length--;
+      n++;
+    }
+    lotTimer = 0; // the drawn curb cars follow at the next step
+    return n;
+  }
+
   // One car a step from the picked spots (and only through the shared
   // spawn gate); a spot no longer in reach is skipped (a later scan picks
   // it again when the player is back).
@@ -822,7 +843,7 @@ export function createParkedCars(game) {
       const i = pick[pHead];
       const s = spots[i];
       const d = Math.hypot(s.x - px, s.z - pz);
-      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || d > MIN_R) && !nearGarage(s.x, s.z);
+      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || d > MIN_R) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z);
       // A listed lot bay whose lot no tile has dressed yet waits (its
       // blocked-bay test would dress the lot in this step); a later scan
       // picks it again.
@@ -935,6 +956,11 @@ export function createParkedCars(game) {
     // Real vehicles standing near (not ones of the lot's own listed bays,
     // which the field never fills): their bays stay empty.
     let nb = 0;
+    if (zone.until > (game.time || 0)) {
+      // The clear zone as one square blocker: the drawn curb cars keep out too.
+      blockers[0] = zone.x; blockers[1] = zone.z; blockers[2] = 1; blockers[3] = 0; blockers[4] = zone.r; blockers[5] = zone.r;
+      nb = 1;
+    }
     const vs = game.vehicles;
     for (let i = 0; vs && i < vs.length && nb < 48; i++) {
       const v = vs[i];
@@ -965,6 +991,7 @@ export function createParkedCars(game) {
     carSpecs: LOT_CAR_SPECS,
     curbLayer,
     lotView,
+    keepClear,
     get cap() {
       return cap;
     },

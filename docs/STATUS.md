@@ -8,6 +8,47 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Glitch report on 0.16.0: jumps, partial cars, people, speed, start traffic (2026-12-04; not released)
+
+Measured in the running game by `npm run seen -- glitch` (`scripts/seen/glitch.mjs`, numbers in `docs/seen/glitch.json`, the same script on the 0.16.0 code in `docs/seen/glitch-before.json`; pictures `docs/preview/seen-glitch-{start,drive,speed}.png` and `seen-glitch-before-*.png`). The drive runs fixed 1/60 s steps under drawn frames of uneven length (mostly 16.7 ms, some 33 ms, 3 in 100 of 50 to 90 ms), as a phone gives them.
+
+Still wrong (first):
+- B (wheels first, then the body) was NOT reproduced and is NOT fixed. No frame with wheels and no body in 5,187 checked frames and 500 fully drawn frames on 0.16.0 (99 cars), in three graphics tiers, nor after. A car mesh is built whole in one call and its levels switch in one step. The nearest thing found: a car is drawn as a plain shell floating on four dark wheel blocks until 197 ft (105 ft on Low), then as a body, then glass, lamps and rims come in at 66 ft for the 4 nearest cars. That may be what the owner sees. It was left alone: the distances are pinned by `test/carmesh.test.js` and the triangle budget. The owner should say where and how far away it happens.
+- A: one drawn frame of 7 in remains (it was 3.5 ft). On a frame longer than 83 ms the loop still drops time, so the whole world skips about 8 in at 38 mph (car and camera together now). Real phone frame times were not measured; the frame list is a guess.
+- A, suspected and not checked: while paused the car may be drawn alternately at its last two places (the loop keeps moving the blend while no step runs).
+- C: people can still appear in view at Start (the crowd fills over the first second) and on benches. A person who would flee into the road now stands at the curb instead, which can look frozen. Tested on one route of 0.76 mi with one seed; the route ends at a dead end.
+- D: the speed shown was already right (99.0 shown, 97.9 measured over the same second, 0.003 mph apart step by step). What changed is the view and the traffic, judged by numbers, not on a phone. Top speed (99 mph) and 0 to 60 (7.5 s) of the start car are unchanged. After the first minute Ocean Drive traffic again drives 20 mph in its one lane and cannot be passed. The Far chase view and the speed lines (HUD, another helper's files) were not touched.
+- E: the title screen now shows an empty street (the six moving cars of the designed first view are gone). Continue from a saved place clears nothing. Parked cars from 100 ft on stay (11 within 330 ft). For 60 s after every Start no slow cars are staged, so the tutorial's first run counts close passes of parked cars instead and says "Skim close past parked cars."
+- `scripts/smoke.mjs` counts the parked cars after its 5 s drive instead of at load (no seeded traffic at load any more); same threshold.
+- Not run: `npm run gate` (the other seen scripts), `npm run test:perf`, night, rain, the Low tier on a slow phone, a real phone.
+
+| | 0.16.0 | now |
+|---|---|---|
+| A largest jump of the car against the camera between two frames | 3.5 ft (1.07 m) | 7 in (0.17 m) |
+| A frames with a jump over 5 in | 57 | 1 |
+| A backward steps of the simulated car | 0 | 0 |
+| B frames with wheels and no body | 0 | 0 |
+| C people entering the lane under 2 s ahead of the car | 1 (6.6 ft from the bumper) | 0 |
+| C new people in view within 200 ft / within 130 ft ahead | 2 / 0 | 0 / 0 |
+| C nearest new person | 146 ft | 107 ft, out of view |
+| D shown mph against measured (largest gap) | 0.003 | 0.003 |
+| D average speed asking for 38 mph down the start streets | 17.4 mph | 34.9 mph |
+| D eye height / distance behind the car at 60 mph | 12.5 ft / 30.4 ft | 9.5 ft / 26.8 ft |
+| D field of view at 60 mph (vertical) | 59.0 | 62.1 |
+| D road flow at the bottom of the screen at 60 mph | 2.39 rad/s | 3.16 rad/s |
+| E moving cars within 330 ft at Start | 4 | 0 |
+| E cars in the lane 200 ft ahead at Start | 2 | 0 |
+| E parked cars within 100 ft / 330 ft | 4 / 15 | 0 / 11 |
+| E moving cars within 330 ft in the first minute (mean / most) | 4.1 / 6 | 0 / 0 |
+
+Causes and changes:
+- A: the simulated car never jumped (0 backward steps, largest step error under half an inch). The chase camera did: it closed a share `min(1, 12 * dt)` of its gap each frame, so the gap depended on the frame length and every long frame pulled the camera up to the car, then let it fall back. `src/core/camfollow.js` (`followStep`) is the exact answer for any frame length; `src/render/chasecam.js` uses it, with the time the drawn car moved through (`camTarget.dt`, `src/game.js`) instead of the frame's length. The camera's heading target is blended between steps like the position.
+- C: `src/core/pedsense.js` `spawnAhead` (nobody appears within 130 ft plus 2 s of speed ahead of the moving car, 66 ft to each side), `curbHold` (a flight that would be on the roadway within 4.6 ft holds at the curb), `speederNear` only for a car whose line passes within 11.5 ft; `src/systems/peds.js` uses them, looks from the camera, and takes a visible spot only past 295 ft when driving. Crossing at corners already waited for a gap or the walk phase.
+- D and E share a cause: the start street is one lane, and the game put six moving cars on it at load and four cars at 13 mph in the lane for the tutorial ("Pass the slow cars ahead").
+- D: the chase view's eye is 9.5 ft above the road and 21 ft back at rest (was 12.5 and 24.6), looking lower; the view widens 0.34 degrees per m/s in a car's chase views (was 0.22).
+- E: `src/core/quietstart.js`. No cars seeded at load; at Start the moving cars within 525 ft go, the curb within 100 ft of the start spot stays empty for a minute (live and drawn parked cars), no traffic for 20 s, then up to 4 cars by 60 s, each at least 490 ft off and never ahead on the player's line; nothing is staged in the lane during that minute.
+- Tests: `test/glitch.test.js` (8 tests of the pure rules). Lint clean, `npm run test:ci` 1,620 pass, `npm run smoke -- --extra` passes, build ok.
+
 ## Polish of the job figures, shop pins and props culling (2026-12-04; not released)
 
 Still wrong (first):

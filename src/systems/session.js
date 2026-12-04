@@ -23,6 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
+import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
 import {
   buildSession, garageAdd, garageRemove, savable, craftRecord, kindOfSpec, specOf,
@@ -382,6 +383,12 @@ export function createSession(game, storage) {
     } finally {
       restoring = false;
     }
+    // The quiet start (core/quietstart.js): the moving cars in sight go, the
+    // curb beside the start spot stays empty, and for a minute traffic comes
+    // back a car at a time, far off and never in the lane ahead.
+    game.quietUntil = (game.time || 0) + QUIET_S;
+    if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(at.x, at.z, QUIET_CLEAR_M);
+    if (game.parkedCars && game.parkedCars.keepClear) game.parkedCars.keepClear(at.x, at.z, QUIET_PARKED_M, QUIET_S);
     if (game.snapCam) game.snapCam();
     save();
     return true;
