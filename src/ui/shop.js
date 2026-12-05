@@ -19,8 +19,8 @@ const CSS = `
 .rw-store-item { min-height: 58px; padding: 4px 10px; border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
   background: var(--ui-raise); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; touch-action: manipulation; }
 .rw-store-item span { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.rw-store-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.rw-store-item small b { display: inline-block; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.rw-store-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; }
+.rw-store-item small b { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
 .rw-store-item.rw-owned small { color: var(--ui-good); }
 .rw-store-item.rw-poor small { color: var(--ui-warn); }
 .rw-store-item.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
@@ -34,6 +34,17 @@ const CSS = `
 .rw-store-buy { flex: 1.5 1 0; }
 .rw-store-buy[disabled] { background: var(--ui-raise); color: var(--ui-dim); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 1; }
 @media (min-height: 400px) { .rw-store-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-store-item { min-height: 64px; } }
+/* a store without colors on a narrow phone: two wider columns, so the dots and the price stay on one line */
+@media (max-width: 739px) { .rw-store-plain .rw-store-item { padding: 4px 8px; } }
+@media (max-width: 679px) { .rw-store-plain .rw-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 360 px high and wide enough: the fourteen cars in four columns, no scrolling */
+@media (min-width: 740px) and (max-height: 399px) { .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* short screens (748x285, 690x280): the colors in two rows of six so BUY and CLOSE stay on screen; the cars scroll beside them */
+@media (max-height: 300px) {
+  .rw-store-paint-on .rw-store-side { flex-basis: 308px; }
+  .rw-store-paint-on .rw-store-paints { grid-template-columns: repeat(6, 48px); }
+  .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 `;
 // 'CORAL MOTORS' (the sign) reads as a title here: 'Coral Motors'.
 const titleCase = (t) => String(t || '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
@@ -97,6 +108,8 @@ export function createShopPanel(uiRoot, handlers) {
       b.addEventListener('click', () => handlers.onPick(l.id));
     }
     paints.style.display = view.paints ? 'grid' : 'none';
+    box.classList.toggle('rw-store-paint-on', !!view.paints);
+    box.classList.toggle('rw-store-plain', !view.paints);
     if (view.paints) {
       view.paints.forEach((p, i) => {
         const b = mk('button', 'rw-store-paint', paints);

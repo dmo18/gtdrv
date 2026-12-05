@@ -8,6 +8,68 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Game feel: handling by car type, speed sense, crashes, first person wheels (2026-12-04; not released, branch `worktree-feel`)
+
+Owner direction: `docs/FEEL.md`. Data: `src/core/feelprofile.js` (one row per car class, crash feel), `src/core/speedsense.js` (camera, speed lines, wind). Hooks: `src/entities/vehicle.js` (the player's car in Arcade only), `src/render/chasecam.js`, `src/render/effects.js`, `src/render/carinterior.js`, `src/systems/audio.js`, `src/game.js`. Tests: `test/feel.test.js` (11 tests). Proof in the running game: `npm run seen -- feel` (`scripts/seen/feel.mjs`; numbers `docs/seen/feel-after.json`, the same script on the 0.17.0 code `docs/seen/feel-before.json`; pictures `docs/preview/seen-feel-before-*.png` and `seen-feel-after-*.png`).
+
+Still wrong (first):
+- Nobody drove it. Every claim below is a number or a still picture from headless Chromium, on the open beach sand (same grip as a street in the model), not on a phone and not judged by a person.
+- The path differs by class less than the words suggest. The earlier owner fixes are held by tests that were not weakened (rear slip under 4 degrees, the yaw answers inside 0.12 s, a full wheel is at least 2.2 g at 60 mph, straight within 0.25 s of a release), and they leave little room: the sports car is 4 percent tighter and answers in 0.067 s, the box truck in 0.117 s (both were 0.083 s). Most of the car against truck difference in radius was already there (tall bodies turn at 65 to 81 percent). The box truck's 90 degrees at 60 mph went from 2.60 to 2.75 s, no more.
+- "Muscle loose in the rear" is mostly drawn, not simulated. The muscle car's handbrake slide is real (36 degrees, 0.43 s to recover against 34 and 0.28 for a sedan). Under power in a hard corner the body is only drawn turned up to 10 degrees about the front axle; the path and the collision shape do not move, so the drawn tail can pass about 2 ft into a wall or a car beside it. Tire smoke and squeal do not follow the drawn drift. It is off in first person and for every car but the player's.
+- Luxury is the Shoreline convertible and the Night Heron only. The Brigham sedan stays an everyday car because it is the reference car of the handling tests.
+- Camera: "swings into turns" got only a class lag (the view trails a 0.6 rad/s turn by 3.2 degrees behind a sports car, 5.7 behind a box truck); the 4 degree look and 2 degree roll are pinned by tests and an earlier sway complaint, so no bigger swing was added. The wider view also makes far things smaller; whether 60 mph now reads as 100 was not judged.
+- Speed lines are the boost's existing white streaks (one CSS layer, no shader), 30 percent strong at 60 mph; over bright sand they are hard to see. Off with Reduce motion.
+- Sound: only the wind gain was raised (0.14 to 0.22 at 60 mph). Tire roar is unchanged. Nobody listened; `scripts/audio-analyze.mjs` was not run.
+- Crashes: the softer table and the bounce apply to every car, so a police ram under 35 mph also does less. Police tests pass; no chase was watched. In the default mode a car at its 15 percent floor still smokes for good (no repair). The dent texture is the old mottled one.
+- First person: the wheel mesh of the own car was drawn with the body hidden (1 mesh of 4 wheels, measured) and is now off, but the before and after pictures look the same: in the sedan and the sports car the interior shell covered the wheels in the three look directions tried, so the view in which the owner saw them was not reproduced. The Hood view is unchanged (it draws the whole car).
+- Shader programs: 62 at the end of the feel run, before and after (seven car classes, a bus and the cockpit in one session), over the 60 limit; 59 before the cockpit. The pass adds none. The Low tier (limit 48) was not measured.
+- Not run: `npm run gate`, `npm run test:perf`, the other seen scripts, night, rain, Low tier. Walker bumps were not re-run in the browser (the `damage-rules` tests still pass).
+
+What changed:
+- Handling profiles, Arcade and the player's input only (Sim, AI drivers and the service vehicles read none of it; a test steps both and compares): steering lock at speed (`turnG`), wheel rate (`steerK`), yaw lag (`yawTau`), cornering scrub, roll and dive, handbrake drift angle, rate and recovery, drawn drift, camera lag. Classes: everyday, sports, muscle, luxury, pursuit, SUV, pickup, van, heavy truck, bus, service.
+- Chase camera by speed (frame length independent; the exact follow is untouched): drops back, sinks (not behind tall bodies) and widens.
+- Crashes: bumps from 11 to 35 mph cost a rising share of the old table (the table is unchanged from 35 mph), walls bounce a bump back (less for heavy bodies), car on car restitution 0.2 to 0.35, no mark under 11 mph, a light scuff to 35 mph, above it the dent and 4 s of steam from the hood.
+- Cockpit: the whole car is hidden, wheels included; hood shell, shadow copy and interior stay.
+
+Numbers from the running game (full wheel through the player's input; before, after):
+
+| class (car) | radius at 20 / 40 / 60 mph, ft | g at 60 mph | 90 degrees at 60 mph, s | roll, deg | drawn drift at 45 mph, deg |
+|---|---|---|---|---|---|
+| sports | 12 / 41 / 84, 12 / 40 / 81 | 2.86, 2.97 | 1.58, 1.50 | 3.4, 2.4 | 0, 4.0 |
+| muscle | 11 / 41 / 83, same | 2.86, 2.86 | 1.58, 1.58 | 4.8, 5.3 | 0, 9.9 |
+| luxury (convertible) | 11 / 43 / 87, 12 / 43 / 88 | 2.69, 2.69 | 1.67, 1.68 | 6.1, 7.0 | 0, 1.5 |
+| everyday (sedan) | 12 / 44 / 90, same | 2.60, 2.60 | 1.72, 1.72 | 6.8, 6.8 | 0, 2.0 |
+| pickup | 15 / 54 / 111, same | 2.13, 2.13 | 2.08, 2.10 | 8.2, 9.3 | 0, 2.2 |
+| van | 19 / 69 / 140, 19 / 71 / 146 | 1.69, 1.62 | 2.60, 2.73 | 8.2, 9.3 | 0, 0 |
+| heavy (box truck) | 19 / 67 / 139, 19 / 70 / 145 | 1.69, 1.60 | 2.60, 2.75 | 6.8, 7.8 | 0, 0 |
+
+Wheel to yaw (model, `test/feel.test.js`): sports 0.067 s, muscle, everyday and pursuit 0.083, luxury, SUV and pickup 0.100, van, truck and bus 0.117 (all 0.083 before). Rear slip without the handbrake: 0 degrees in every run.
+
+| speed, mph | camera behind, ft | camera up, ft | field of view, deg (780x360) | speed lines |
+|---|---|---|---|---|
+| 0 | 21.0, 21.0 | 9.5, 9.5 | 52.5, 52.5 | 0, 0 |
+| 20 | 22.5, 23.3 | 9.5, 9.2 | 55.6, 56.2 | 0, 0 |
+| 40 | 24.0, 27.5 | 9.5, 8.4 | 58.6, 60.9 | 0, 0.03 |
+| 60 | 25.6, 31.8 | 9.5, 7.7 | 61.6, 66.5 | 0, 0.30 |
+| 80 | 27.1, 35.0 | 9.5, 7.4 | 64.6, 69.8 | 0, 0.51 |
+
+| sedan into a parked bus, mph | health lost, percent | bounce back, mph | wrecked | driver hurt |
+|---|---|---|---|---|
+| 8 | 0, 0 | 0.7, 1.8 | no, no | 0, 0 |
+| 20 | 4.8, 1.0 | 0.9, 3.4 | no, no | 0, 0 |
+| 35 | 13.2, 10.7 | 0, 3.9 | no, no | 0, 0 |
+| 60 | 29.9, 29.2 | 0, 4.5 | no, no | 0, 0 |
+
+Sedan into a wall (model): 12 mph loses nothing and comes back at 4.3 mph; 30 mph 4.9 percent; 70 mph 34 percent, no wreck. Cockpit: wheel meshes of the own car drawn 1, now 0.
+
+Checks: `npm run build`, `npm run lint`, `npm run test:ci`, `node scripts/smoke.mjs --extra --no-build`, `node scripts/touch-test.mjs` (309 of 309), `npm run seen -- feel`.
+
+## 0.17.0: owner's nine reports, beach, menus, cars (2026-12-04)
+
+Still wrong first: nothing was tried on a real phone. The a1 Ocean Drive trip time proof is unstable: across 14 near-identical builds it landed at either 193 to 211 s or 273 to 289 s (window 210 to 330) depending on the shared random stream, so a passing a1 is partly luck; a steadier proof is on the backlog. Class differences in handling are small (90 degrees at 60 mph: sports 1.50 s, sedan 1.72, pickup 2.10, box truck 2.75) and muscle looseness is mostly drawn. The "wheels first, then the car" pop-in was never reproduced in headless play (0 partial cars in 1,056 drawn frames per tier); this release cross-fades the level changes, which is the likeliest cause, and first person still shows the wheels without the body. Car bodies were not remodeled (sky reflection and range only). Low tier still peaks over 120k triangles in a drive. The a2 slow-phone floor, c2 siren and c3 police proofs stay open. Beach lawn is 40 m not 52 and sand is bare for about 400 ft. Several menu pages still scroll at 360 px high, map labels are 12 to 14 px, title screen and region picker not restyled. District signs, furniture and lighting are not enforced yet. See the four helper entries below for the full lists.
+
+What changed: handling profiles by car class (Arcade), speed-sense camera (60 mph: 31.8 ft back, FOV 66.5), softer crashes (20 mph bus hit 1.0% health), first-person wheel drawn once, title street keeps traffic while Play gives a quiet first minute (50 s with no traffic, 300 m cleared), chase camera follow is exact for any frame length (largest car jump 3.5 ft to 7 in), people no longer spawn ahead of the car, speed feel (average 38 mph ask now reaches 34.9), quiet first minute with no traffic at the start, one menu style with 16 px text and 48 px targets, STORES tile and map button with ROUTE, clearer map (arrow, heading, destination distance), beach and promenade rebuilt (blocking props 5,206 to 758, trees 2,542 to 427, plants never block), district style table (0 mismatches of 1,853 buildings), cross-faded car levels, shop pins and job props from 0.16.1.
+
 ## Beach strip and district styles on South Beach (2026-12-04; not released, branches `worktree-beach` and `worktree-beach2`)
 
 Owner report: the beach by Ocean Drive and 7th Street looked like a jungle and a bush or a fence stopped the player; building styles did not match each other or South Beach. Design: `docs/DESIGN_SB.md` sections 6 (Beach strip) and 7 (District styles). Code: `src/world/sbbeach.js`, `src/world/sbstyle.js`, `dressStrip` in `src/world/lots.js`, `src/world/propsolid.js` (soft props), `src/render/lotmesh.js` (tower, lounge chair, promenade).

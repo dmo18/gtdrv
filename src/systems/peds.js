@@ -816,6 +816,15 @@ export function blockCapacity(b, clock) {
 const NEAR = 25, FAR = 110, RECYCLE = 150;
 const FAR_SEEN = 60; // m: a new walker in plain view only this far off
 const FAR_SEEN_DRIVING = 90; // from a car, which closes the distance in seconds
+// Chatting pairs: about this share of the people alive stand talking. Under
+// it a new person on a street is more likely one of a pair, and every
+// CHAT_SCANS scans a far walker or two give up their places to one (a pair
+// only appears with two places free, which a full street never has).
+const CHAT_SHARE = 0.2, CHAT_SCANS = 4, CHAT_TRY = 5;
+// A bench with no sidewalk line within SEAT_LINE m (the promenade benches of
+// the beach strip stand a lawn's width, 40 m, from Ocean Drive's sidewalk)
+// takes the nearest line within SEAT_LINE_FAR m when no roadway lies between.
+const SEAT_LINE = 30, SEAT_LINE_FAR = 60;
 const NEAR_FIRST = 8, FAR_FIRST = 80; // first fill and after a jump: people close around the camera
 const JUMP = 150; // m moved between two scans that counts as a teleport
 const SKY = 120; // above this altitude nobody is simulated
@@ -982,6 +991,9 @@ export function createPeds(game, { max = 30 } = {}) {
   let fillLeft = 0; // spawns the last scan asked for, made a couple a step
   let firstLeft = 1; // s: the start fill may place people anywhere for this long
   let misses = 0;
+  let chatters = 0, chatScan = 0; // people chatting now; scans since room was made for a pair
+  let chatDue = 0; // scans left in which the next person on a street is one of a pair
+  let chatWait = CHAT_SCANS; // scans to the next room; it doubles while no pair comes of it (a park, a street in plain view)
   let warmTick = 0, warmNext = 0; // body geometry of every look, built ahead
   // The body geometry of every look (near and far, 3 to 20 ms each at 1x),
   // built one a drawn frame after the first frames of play (game.later), so
@@ -1161,7 +1173,8 @@ export function createPeds(game, { max = 30 } = {}) {
     const ped = slot.ped;
     const rng = game.rng;
     const park = block.district === 'park' && !block.seg;
-    let kind = park ? (rng.chance(0.5) ? 'jog' : 'loop') : rng.chance(0.3) && active + 1 < cap() ? 'chat' : 'loop';
+    const lim = cap();
+    let kind = park ? (rng.chance(0.5) ? 'jog' : 'loop') : (rng.chance(chatters < CHAT_SHARE * lim ? 0.6 : 0.3) || chatDue > 0) && active + 1 < lim ? 'chat' : 'loop';
     if (kind === 'chat' && spawnsLeft(game) < 2) kind = 'loop'; // a pair is two spawns
     let ok = false;
     const pv = game.player.vehicle;
@@ -1207,6 +1220,9 @@ export function createPeds(game, { max = 30 } = {}) {
         pairWith(ped, other.ped);
         onBlock[block.id]++;
         active++;
+        chatters += 2;
+        chatDue = 0;
+        chatWait = CHAT_SCANS;
         other.mesh.visible = true;
       } else ped.kind = 'loop', ped.state = 'walking';
     }
@@ -1225,11 +1241,15 @@ export function createPeds(game, { max = 30 } = {}) {
     lastZ = pz;
     // Recycle the far ones and count.
     active = 0;
+    chatters = 0;
     for (let i = 0; i < slots.length; i++) {
       const p = slots[i].ped;
       if (!p.active) continue;
       if (Math.hypot(p.x - px, p.z - pz) > RECYCLE || p.fade >= 1) deactivate(slots[i]);
-      else active++;
+      else {
+        active++;
+        if (p.state === 'chatting') chatters++;
+      }
     }
     const limit = cap();
     // Too many after a quality drop: let the farthest go.
@@ -1244,6 +1264,22 @@ export function createPeds(game, { max = 30 } = {}) {
       if (far < 0) break;
       deactivate(slots[far]);
       active--;
+    }
+    // Too few pairs talking on a full street: the farthest walkers (never
+    // one within 30 m) leave two places, and the next person is a pair.
+    // The pair is tried on every scan for CHAT_TRY scans (it must appear
+    // out of sight); when none came, the next room is made later.
+    if (first) { chatScan = 0; chatDue = 0; chatWait = CHAT_SCANS; } else if (chatDue > 0) {
+      if (--chatDue === 0) chatWait = Math.min(chatWait * 2, 64);
+    } else if (chatters < CHAT_SHARE * limit && limit >= 4 && ++chatScan >= chatWait) {
+      chatScan = 0;
+      chatDue = CHAT_TRY;
+      for (let n = 0; n < 2 && active + 1 >= limit; n++) {
+        const far = farWalker(px, pz);
+        if (far < 0) break;
+        deactivate(slots[far]);
+        active--;
+      }
     }
     fillLeft = first ? limit + 6 : active < limit * 0.6 ? 3 : 1;
     misses = 0;
@@ -1354,25 +1390,48 @@ export function createPeds(game, { max = 30 } = {}) {
       }
     }
   }
+  // The farthest plain walker over 30 m from (px, pz), or -1: the one who
+  // gives up a place to a sitter or a pair.
+  function farWalker(px, pz) {
+    let far = -1, fd = 30 * 30;
+    for (let i = 0; i < slots.length; i++) {
+      const p = slots[i].ped;
+      if (!p.active || p.kind !== 'loop' || (p.state !== 'walking' && p.state !== 'paused') || (p.life && p.life !== 'ok')) continue;
+      const d = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
+      if (d > fd) { fd = d; far = i; }
+    }
+    return far;
+  }
+  // The sidewalk line a person on bench b belongs to (where they walk on
+  // when they get up): the nearest within SEAT_LINE m, or a farther one
+  // (SEAT_LINE_FAR) when the straight way to it crosses no roadway.
+  function seatLine(b) {
+    if (b.line !== undefined) return b.line;
+    let line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE * SEAT_LINE);
+    if (!line) {
+      line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE_FAR * SEAT_LINE_FAR);
+      if (line) {
+        const q = pointAt(line, nearestS(line, b.x, b.z));
+        const ex = q.x - b.x, ez = q.z - b.z;
+        const n = Math.ceil(Math.sqrt(ex * ex + ez * ez) / 2);
+        for (let k = 1; k < n && line; k++) if (inRoadway(city, b.x + (ex * k) / n, b.z + (ez * k) / n)) line = null;
+      }
+    }
+    b.line = line;
+    return line;
+  }
   function seatOn(b) {
+    const line = seatLine(b);
+    if (!line) return false;
     if (active >= cap()) {
       // Full: a walker far off gives up the place (sitters count toward the cap).
-      const px = game.player.x, pz = game.player.z;
-      let far = -1, fd = 30 * 30;
-      for (let i = 0; i < slots.length; i++) {
-        const p = slots[i].ped;
-        if (!p.active || p.state === 'sitting') continue;
-        const d = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
-        if (d > fd) { fd = d; far = i; }
-      }
+      const far = farWalker(game.player.x, game.player.z);
       if (far < 0) return false;
       deactivate(slots[far]);
       active--;
     }
     const slot = freeSlot();
     if (!slot) return false;
-    const line = ctx.findLine(b.x, b.z, 0, 0, null, 900); // a bench in a lawn: the nearest line within 30 m
-    if (!line) return false;
     const ped = slot.ped;
     placePed(ped, line, game.rng, 'loop');
     setPos(ped, b.x, b.z);

@@ -388,6 +388,7 @@ export function createSession(game, storage) {
     // back a car at a time, far off and never in the lane ahead.
     game.quietUntil = (game.time || 0) + QUIET_S;
     if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(at.x, at.z, QUIET_CLEAR_M);
+    if (game.police && game.police.clearPatrols) game.police.clearPatrols();
     if (game.parkedCars && game.parkedCars.keepClear) game.parkedCars.keepClear(at.x, at.z, QUIET_PARKED_M, QUIET_S);
     if (game.snapCam) game.snapCam();
     save();

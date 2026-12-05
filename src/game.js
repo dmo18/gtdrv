@@ -12,7 +12,7 @@ import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
 import { findRespawnSpot } from './core/respawn.js';
 import { createLoop, STEP } from './core/loop.js';
-import { QUIET_S, QUIET_PARKED_M } from './core/quietstart.js';
+import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
@@ -471,9 +471,6 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
 
   yield { label: 'Placing traffic', pct: 50 };
   game.parkedCars = game.addSystem(createParkedCars(game));
-  // The quiet start (core/quietstart.js): the title's street and the first minute of play.
-  game.quietUntil = QUIET_S;
-  game.parkedCars.keepClear(city.spawn.x, city.spawn.z, QUIET_PARKED_M, QUIET_S);
   game.map = game.addSystem(createMapUi(game, uiRoot));
   game.audio = game.addSystem(createAudio(game));
   game.radio = game.addSystem(createRadio(game, uiRoot));
@@ -491,8 +488,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   yield { label: 'Placing traffic', pct: 60 };
   game.fleet = game.addSystem(createFleet(game));
   game.traffic = game.addSystem(createTraffic(game));
-  // (The designed first view put moving cars on the start street here, 6.8;
-  // since 0.16.1 the start is quiet: core/quietstart.js. seedStart stays for tools.)
+  // The designed first view: moving cars on the start street behind the title (6.8).
+  // The quiet minute begins when Play is pressed (session.startFresh, core/quietstart.js),
+  // which takes these cars away again.
+  if (city.startView) game.traffic.seedStart(city.startView.traffic);
   game.daynight = game.addSystem(createDayNight(game, { dayMinutes: DAY_MINUTES })); // SB:A1
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
@@ -800,6 +799,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       const v = vs[i];
       if (v.asleep && !v.meshDirty) continue;
       game.kinds[v.kind].updateMesh(v.mesh, v, v.asleep ? 1 : alpha, game.time);
+      // The drawn drift of the player's car (core/feelprofile.js): the body
+      // turns about its front axle, the tail out; not in first person.
+      if (v === p.vehicle && v.kind === 'car' && (v.drift || v.pdrift) && !chase.isFirstPerson()) {
+        const d = (v.pdrift || 0) + ((v.drift || 0) - (v.pdrift || 0)) * alpha, a = v.spec.wheelBase * 0.5, m = v.mesh;
+        const hh = -m.rotation.y;
+        m.position.x += a * (Math.cos(hh) - Math.cos(hh + d));
+        m.position.z += a * (Math.sin(hh) - Math.sin(hh + d));
+        m.rotation.y -= d;
+        m.updateMatrix();
+      }
       if (v.kind === 'boat') {
         v.mesh.position.y += SEA_Y;
         if (v.wake > 0.15 && (wakeTick + v.id) % 4 === 0) {
@@ -923,7 +932,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     h.stars = game.police ? game.police.stars : p.wanted;
     h.cooling = game.police ? game.police.heat.cooldown : 0;
     h.boost = p.vehicle && p.vehicle.kind !== 'tank' && p.vehicle.boostMeter >= 0 ? p.vehicle.boostMeter : -1;
-    h.boostFx = camTarget.boost;
+    // Speed lines (ui/hud.js rw-speedlines): the boost's, and a car's own from 40 mph up (core/speedsense.js).
+    const sl = p.vehicle && p.vehicle.kind === 'car' && game.progress.settings.reduceMotion !== true ? speedLines(p.vehicle.speed) : 0;
+    h.boostFx = sl > camTarget.boost ? sl : camTarget.boost;
     h.boostOn = !!(p.vehicle && p.vehicle.boostOn);
     h.boostLock = !!(p.vehicle && p.vehicle.boostLock);
     h.vehicleHealth = p.vehicle ? Math.max(0, p.vehicle.health / p.vehicle.spec.health) : null;

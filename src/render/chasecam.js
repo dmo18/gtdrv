@@ -14,6 +14,7 @@
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
 import { followRate, followStep } from '../core/camfollow.js';
+import { SPEED_SENSE, speedFov, speedPull, speedDrop } from '../core/speedsense.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
 // follow: position spring rate. turn: heading spring factor.
@@ -132,8 +133,10 @@ export const LOOK = { drag: 0.006, yawMax: (110 * Math.PI) / 180, pitchMax: (25 
 // The head leans up to `lean` m.
 export const FIRST = { hoodShare: 0.15, hoodPitch: [-12, 8], lean: 0.03 };
 const BOOST_FOV = 9; // degrees of extra field of view at full boost
-// The view widens with speed (degrees per m/s, up to 50 m/s): 9 degrees at 60 mph in a car's chase views (it was 6).
-export const SPEED_FOV = 0.22, SPEED_FOV_CAR = 0.34;
+// The view widens with speed (degrees per m/s, up to 50 m/s). A car's chase
+// views follow core/speedsense.js instead (docs/FEEL.md: 14 degrees at 60
+// mph, it was 9; the camera also drops back and sinks, speedPull, speedDrop).
+export const SPEED_FOV = 0.22;
 const RAD = Math.PI / 180;
 // A car's chase views keep their width from a 16:9 screen up (0.13.7, the
 // owner: "a single city block feels like it takes an hour"). baseFov is
@@ -148,6 +151,12 @@ export const CHASE_ASPECT = 16 / 9;
 export function chaseBaseFov(baseFov, aspect) {
   if (!(aspect > CHASE_ASPECT)) return baseFov;
   return (2 * Math.atan((Math.tan((baseFov * RAD) / 2) * CHASE_ASPECT) / aspect)) / RAD;
+}
+// The share of the speed sink a body takes: all of it up to 5 ft (1.5 m)
+// tall, none from 6.6 ft (2 m), where the camera would look into the tailgate.
+function lowBody(target) {
+  const sp = target.vehicle && target.vehicle.spec;
+  return sp && sp.height > 1.5 ? clamp((2 - sp.height) / 0.5, 0, 1) : 1;
 }
 function prefersReducedMotion() {
   try {
@@ -206,6 +215,7 @@ export function createChaseCamera(camera) {
   let lastHeading = null, lastSpeed = 0;
   let turnLook = 0; // smoothed sideways look shift (m)
   let steerLook = 0; // car chase views: smoothed look into the turn (rad)
+  let spPull = 0, spDrop = 0; // car chase views: the pull back and the sink by speed (m)
   let accel = 0; // smoothed forward acceleration (m/s^2)
   let fovKick = 0;
   let yawRateEst = 0; // target heading rate (rad/s), last step
@@ -260,9 +270,9 @@ export function createChaseCamera(camera) {
     const bx = -Math.cos(a) * cp, bz = -Math.sin(a) * cp;
     const baseY = (target.y || 0) + (target.height || 0);
     const fxOn = mode.dist > 0.5; // the effects hook skips bumper and cockpit views
-    const rise = mode.height + orbitPitch + (fxOn ? fx.rise : 0);
+    const rise = mode.height + orbitPitch + (fxOn ? fx.rise - spDrop : 0);
     // Pull in when something solid is between the target and the camera.
-    let want = mode.dist + (fxOn ? fx.dist : 0);
+    let want = mode.dist + (fxOn ? fx.dist + spPull : 0);
     if (collision && mode.dist > 0.5) {
       const reach = want + 0.5;
       const hit = clearDist(collision, target.x, baseY + mode.lookHeight, target.z, bx, bz, reach, baseY + rise - sp * reach);
@@ -448,7 +458,7 @@ export function createChaseCamera(camera) {
     const wantB = leanOn ? BOOST_FOV * clamp(boost, 0, 1) : 0;
     boostFov = snap ? wantB : boostFov + (wantB - boostFov) * Math.min(1, 4 * dt);
     const base = modeKey === 'car' && !mode.fp ? chaseBaseFov(mode.baseFov, camera.aspect) : mode.baseFov;
-    const want = base + Math.min(spd, 50) * (modeKey === 'car' && !mode.fp ? SPEED_FOV_CAR : SPEED_FOV) + fovKick + boostFov;
+    const want = base + (modeKey === 'car' && !mode.fp ? speedFov(spd) : Math.min(spd, 50) * SPEED_FOV) + fovKick + boostFov;
     const next = snap ? want : curFov + (want - curFov) * Math.min(1, 3 * dt);
     curFov = next;
     // The aim view blends its own FOV in with the same 0.2 s ease.
@@ -717,8 +727,10 @@ export function createChaseCamera(camera) {
         orbitYaw = 0;
         orbitPitch = 0;
       } else if (modeKey === 'car' && mode.dist > 0.5 && (target.speed || 0) > -2) {
-        // Chase views: a fixed 0.18 s lag, so the car's yaw shows.
-        camHeading += angleDiff(target.heading, camHeading) * (1 - Math.exp(-Math.max(0, dt) / LEAN.yawLag));
+        // Chase views: a fixed lag, so the car's yaw shows (0.12 s times the
+        // car class's camLag, core/feelprofile.js: a heavy truck swings wider).
+        const tv = target.vehicle, lagK = tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1;
+        camHeading += angleDiff(target.heading, camHeading) * (1 - Math.exp(-Math.max(0, dt) / (LEAN.yawLag * lagK)));
       } else if ((target.speed || 0) > -2 || modeKey === 'tank') {
         camHeading += angleDiff(target.heading, camHeading) * Math.min(1, rate * dt);
       }
@@ -727,6 +739,10 @@ export function createChaseCamera(camera) {
       camPitch += (clamp((target.pitch || 0) * mode.pitchShare, -0.6, 0.6) - camPitch) * ks;
       camRoll += (clamp((target.roll || 0) * mode.rollShare, -0.35, 0.35) - camRoll) * ks;
       updateFeel(target, dt);
+      // Speed sense: the chase views drop back and sink with speed (exact for any frame length).
+      const cc = carChase(), ksp = dt > 0 ? 1 - Math.exp(-dt / SPEED_SENSE.ease) : 0;
+      spPull += ((cc ? speedPull(spd) : 0) - spPull) * ksp;
+      spDrop += ((cc ? speedDrop(spd) * lowBody(target) : 0) - spDrop) * ksp;
       place(target, dt, collision, false);
       updateFov(spd, dt, false, target.boost);
     },
@@ -763,6 +779,9 @@ export function createChaseCamera(camera) {
         return;
       }
       // The last world seen by update: a snap beside a tower pulls in too.
+      const cc = carChase(), sp0 = Math.abs(target.speed || 0);
+      spPull = cc ? speedPull(sp0) : 0;
+      spDrop = cc ? speedDrop(sp0) * lowBody(target) : 0;
       place(target, 0, lastCol, true);
       updateFov(Math.abs(target.speed || 0), 0, true, target.boost);
     },
@@ -841,6 +860,7 @@ export function createChaseCamera(camera) {
       if (!leanOn) { leanRoll = 0; leanPitch = 0; }
     },
     // Current follow heading (rad) and lean (degrees), for tests and the HUD.
+    getSpeedSense: () => ({ pull: spPull, drop: spDrop, dist: curDist, fov: curFov }),
     getLean: () => ({ on: leanOn, heading: camHeading, rollDeg: leanRoll / RAD, pitchDeg: leanPitch / RAD, yawRate: yawRateEst, lookDeg: steerLook / RAD }),
     // Impact shake: strength is the closing speed in m/s.
     kick(strength) {

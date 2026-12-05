@@ -18,6 +18,7 @@ import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, me
 import { wetGrip, wetUnderSteer, wetBrake, wetTopSpeed, windPush, lightnessOfMass } from '../core/weather.js';
 import { groundFn, SEA_LEVEL } from '../world/ground.js';
 import { PRESETS, setActivePreset, activePreset, presetValues, validPreset } from '../core/handlingpreset.js';
+import { feelOf, turnShare, driftAsk, softShare, DRIFT, CRASH_FEEL } from '../core/feelprofile.js';
 
 const WIND = { x: 0, z: 0 };
 
@@ -285,6 +286,10 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     // right of the travel), its rate, the time a crash leaves the car loose, and the path curvature
     // the steering has built up (1/m).
     slide: 0, slideV: 0, knock: 0, curv: 0,
+    // The feel profile of the car's class (core/feelprofile.js; Arcade, the
+    // player's input only) and the drawn drift angle (rad, + nose further
+    // into a right turn; the path does not change).
+    feel: feelOf(spec), drift: 0, pdrift: 0,
     // Front tire slip as a multiple of its peak (1 = at the grip limit) and
     // how far past the limit the front is pushing (0..1, understeer).
     slipF: 0, push: 0,
@@ -352,10 +357,26 @@ export const PROP_BREAK_DAMAGE = 10;
 export const MASS_SHARE = [0.6, 1.3];
 
 // Damage from a collision with closing speed c (m/s).
+// Soft bumps (docs/FEEL.md, core/feelprofile.js CRASH_FEEL): from the 11 mph
+// floor to CRASH_SOFT the table's damage is scaled by a share that rises
+// from 0 to 1 (a 20 mph bump costs under 1 percent of a sedan, it was 4);
+// from CRASH_SOFT up the table is as it was.
+export const CRASH_SOFT = CRASH_FEEL.softMph / 2.23694; // m/s
 export function impactDamage(c) {
   if (c <= CRASH_MIN) return 0;
   const e = c - CRASH_MIN;
-  return e * 8 + e * e * 0.15;
+  const full = e * 8 + e * e * 0.15;
+  return c >= CRASH_SOFT ? full : full * softShare(c);
+}
+// A big hit (closing speed, m/s): a dent and a puff of smoke at once.
+export const BIG_HIT = CRASH_FEEL.bigMph / 2.23694;
+// Bounce off a wall at closing speed c: lively for a bump, dead for a smash;
+// a heavy body (over CRASH_FEEL.bounceMass kg) takes a smaller share of the
+// extra bounce (a truck thuds, it does not spring back).
+export function wallBounce(c, mass = 0) {
+  const q = (c / CRASH_FEEL.bounceFade) * (c / CRASH_FEEL.bounceFade);
+  const k = mass > CRASH_FEEL.bounceMass ? CRASH_FEEL.bounceMass / mass : 1;
+  return 0.2 / (1 + c / 25) + k * CRASH_FEEL.bounce / (1 + q * q);
 }
 
 // Offset of collision circle i (0 front, 1 middle, 2 rear) along the car.
@@ -597,7 +618,7 @@ export function playerLatG(spec, u = 0) {
   const base = arcadeLatA(spec, au, kLock) / G;
   const pv = presetValues();
   const gk = spec.grip / TURN_GRIP_REF;
-  const g = turnTable(au * MPH) * (gk < 1 ? 1 : gk > TURN_GRIP_MAX ? TURN_GRIP_MAX : gk) * tallK(spec) * pv.turnK * pv.gripK;
+  const g = turnTable(au * MPH) * (gk < 1 ? 1 : gk > TURN_GRIP_MAX ? TURN_GRIP_MAX : gk) * tallK(spec) * pv.turnK * pv.gripK * turnShare(feelOf(spec), au * MPH);
   return g > base ? g : base;
 }
 function playerK(spec, au, aLat) {
@@ -896,6 +917,7 @@ export function stepVehicle(v, controls, dt, world) {
   const avf0 = Math.abs(vf0);
   if (v.slide === undefined) { v.slide = 0; v.slideV = 0; v.knock = 0; }
   if (!(v.curv === v.curv)) v.curv = 0; // also undefined
+  if (!(v.drift === v.drift)) v.drift = 0; // also undefined
   if (v.knock > 0) v.knock = Math.max(0, v.knock - dt);
   if (hitBefore > KNOCK_MIN) v.knock = Math.max(v.knock, Math.min(KNOCK_S, hitBefore / KNOCK_PER));
 
@@ -904,9 +926,11 @@ export function stepVehicle(v, controls, dt, world) {
   // thumb, not the car, sets the pace; AI planners keep the spec's).
   const pv = presetValues();
   const quick = planted && controls && controls.steerShape;
-  v.steer = steerToward(v.steer, steerIn, (quick ? H.lockRate : d.lockRate) * pv.lockK, (quick ? H.returnRate : d.returnRate) * pv.returnK, dt);
   // Arcade, the player (task GRIP): a yaw-rate command, linear in steer.
   const turn = quick && !s.service;
+  // The class feel (core/feelprofile.js): the player's car in Arcade only.
+  const F = turn ? v.feel || feelOf(s) : null;
+  v.steer = steerToward(v.steer, steerIn, (quick ? H.lockRate * (F ? F.steerK : 1) : d.lockRate) * pv.lockK, (quick ? H.returnRate : d.returnRate) * pv.returnK, dt);
   const aTurn = turn ? playerLatG(s, vf0) * G : 0;
   const kTurn = turn ? playerK(s, Math.abs(vf0), aTurn) : 0;
   const deltaGeo = turn ? Math.atan(d.L * v.steer * kTurn) : steerGeo(s, vf0, v.steer);
@@ -1000,7 +1024,8 @@ export function stepVehicle(v, controls, dt, world) {
   const kGeo = Math.tan(deltaGeo) / L, sinGeo = Math.abs(Math.sin(deltaGeo));
   const aCap = planted ? (turn ? aTurn : arcadeLatA(s, avf0, Math.tan(steerMaxOf(s)) / L)) * wet * fLat : 0;
   const plantA = planted ? Math.max(muLat * G, turn ? aTurn * wet : 0) * H.plantK * (v.knock > 0 ? H.knockK : 1) : 0;
-  const kYaw = planted ? 1 - Math.exp(-h / (v.knock > 0 ? H.knockTau : H.yawTau)) : 0;
+  const kYaw = planted ? 1 - Math.exp(-h / (v.knock > 0 ? H.knockTau : F ? F.yawTau : H.yawTau)) : 0;
+  const scrubK = SCRUB * (F ? F.scrubK : 1), hbAsk = F ? F.hbSlide : H.hbSlide, hbRate = F ? F.hbRate : H.hbRate, hbRec = F ? F.hbRec : H.hbRec;
   for (let k = 0; k < NSUB; k++) {
     ch = Math.cos(v.heading);
     sh = Math.sin(v.heading);
@@ -1056,7 +1081,7 @@ export function stepVehicle(v, controls, dt, world) {
       let fx = fxF * cd + fxR - drag * vf - roll; // the front axle pushes and brakes along its wheels
       if (handbrake) fx -= sgn * HB_K * muLat * fzR * Math.min(1, avf / 0.5); // locked rear wheels
       // Cornering scrub, and the drag of a slide (tires going sideways).
-      fx -= sgn * m * (SCRUB * (aLat < 0 ? -aLat : aLat) * sinGeo + H.hbDrag * muLat * G * Math.abs(Math.sin(v.slide)));
+      fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + H.hbDrag * muLat * G * Math.abs(Math.sin(v.slide)));
       const ax = fx / m;
       sumAx += ax;
       sumAy += aLat;
@@ -1074,9 +1099,9 @@ export function stepVehicle(v, controls, dt, world) {
         let next;
         if (handbrake) {
           const hk = v.wrecked ? 0 : clamp((nf - H.hbV[0]) / (H.hbV[1] - H.hbV[0]), 0, 1);
-          next = approach(v.slide, v.steer * H.hbSlide * hk, H.hbRate * h);
+          next = approach(v.slide, v.steer * hbAsk * hk, hbRate * h);
           rRef *= H.hbCourse;
-        } else next = approach(v.slide, 0, Math.max(as / H.hbRec, H.hbRecMin) * h);
+        } else next = approach(v.slide, 0, Math.max(as / hbRec, H.hbRecMin) * h);
         if ((next < 0 ? -next : next) > as) slideV = (next - v.slide) / h;
         v.slide = next;
       }
@@ -1224,12 +1249,26 @@ export function stepVehicle(v, controls, dt, world) {
 
   // ---- Body motion: damped springs for pitch (dive/squat) and roll.
   if (hitBefore > 0) bump(v, hitBefore);
-  const pitchEq = clamp(axAvg * 0.0065, -0.075, 0.06);
+  const pitchEq = clamp(axAvg * 0.0065 * (F ? F.pitchK : 1), -0.075, 0.06);
   // Arcade corners at up to 1.6 times the real car's grip: the body rolls
   // ARCADE_ROLL times the real car's roll at its own limit, not 1.6 times.
   // The player's harder turn (task GRIP) rolls ARCADE_ROLL times the table's roll at its own full input.
   const rollK = !planted ? 1 : turn ? ARCADE_ROLL * s.grip * G / Math.max(aTurn, s.grip * G) : ARCADE_ROLL / (H.lat[0] + (H.lat[1] - H.lat[0]) * latRamp(vf));
-  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK, -ROLL_MAX, ROLL_MAX);
+  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1), -ROLL_MAX, ROLL_MAX);
+  // The drawn drift (core/feelprofile.js driftAsk): the body turns further
+  // into a hard corner under power, never with the handbrake's real slide,
+  // after a crash or in a wreck. The path above does not read it.
+  v.pdrift = v.drift;
+  if (F || v.drift !== 0) {
+    let ask = 0;
+    if (F && !handbrake && v.slide === 0 && !(v.knock > 0) && !v.wrecked) {
+      ask = driftAsk(F, ayAvg / G, throttle, vf * MPH);
+      if (ayAvg < 0) ask = -ask;
+    }
+    const grow = (ask < 0 ? -ask : ask) > (v.drift < 0 ? -v.drift : v.drift) && ask * v.drift >= 0;
+    v.drift += (ask - v.drift) * Math.min(1, (grow ? DRIFT.rise : DRIFT.fall) * dt);
+    if (ask === 0 && v.drift < 1e-4 && v.drift > -1e-4) v.drift = 0;
+  }
   const w = 9, z2 = 2 * 0.5 * w;
   v.pitchV += (w * w * (pitchEq - v.pitch) - z2 * v.pitchV) * dt;
   v.pitch += v.pitchV * dt;
@@ -1254,6 +1293,7 @@ export function stepVehicle(v, controls, dt, world) {
     v.slipF = slideF * USE_K; // the grip in use: full input reports the front at 0.95 of its peak
     v.push = 0;
     if (asl > SLIP_QUIET && vf > V0) v.steerAngle = clamp(deltaGeo + COUNTER * sl, -steerMaxOf(s), steerMaxOf(s));
+    else if (v.drift !== 0) v.steerAngle = clamp(deltaGeo - COUNTER * v.drift, -steerMaxOf(s), steerMaxOf(s));
   } else {
     // Sim: squeal starts past the tire peak. A front pushing wide past its
     // limit is heard at once.
@@ -1300,8 +1340,8 @@ export function stepVehicle(v, controls, dt, world) {
     v.x = v.px; v.z = v.pz; v.heading = v.pheading;
     v.vx = 0; v.vz = 0; v.yawRate = 0; v.speed = 0;
   }
-  if (!Number.isFinite(v.pitch + v.roll + v.pitchV + v.rollV + v.rpm + v.accelX + v.steer + v.brakeP + v.slide + v.slideV + v.curv)) {
-    v.pitch = 0; v.roll = 0; v.pitchV = 0; v.rollV = 0; v.rpm = IDLE; v.accelX = 0; v.steer = 0; v.brakeP = 0; v.slide = 0; v.slideV = 0; v.curv = 0;
+  if (!Number.isFinite(v.pitch + v.roll + v.pitchV + v.rollV + v.rpm + v.accelX + v.steer + v.brakeP + v.slide + v.slideV + v.curv + v.drift)) {
+    v.pitch = 0; v.roll = 0; v.pitchV = 0; v.rollV = 0; v.rpm = IDLE; v.accelX = 0; v.steer = 0; v.brakeP = 0; v.slide = 0; v.slideV = 0; v.curv = 0; v.drift = 0;
   }
 }
 
@@ -1419,8 +1459,8 @@ function contact(v, dx, dz, ox, oz, inertiaK) {
   const vn = pvx * nx + pvz * nz;
   if (vn >= 0) return 0;
   const close = -vn;
-  // Restitution ~0.2, softer for big crashes so wrecks do not rebound far.
-  const j = -(1 + 0.2 / (1 + close / 25)) * vn; // change in normal velocity
+  // Bouncy for a bump, softer for big crashes so wrecks do not rebound far (wallBounce).
+  const j = -(1 + wallBounce(close, v.spec.mass)) * vn; // change in normal velocity
   let dvx = j * nx, dvz = j * nz;
   // Scrape: lose some tangential speed.
   const tx = -nz, tz = nx;
@@ -1608,7 +1648,7 @@ export function collideVehicles(a, b) {
   // Relative velocity along the normal (b relative to a).
   const rvn = (b.vx - a.vx) * bnx + (b.vz - a.vz) * bnz;
   if (rvn < 0) {
-    const j = -(1 + 0.2) * rvn / sum; // impulse magnitude
+    const j = -(1 + CRASH_FEEL.carBounce) * rvn / sum; // impulse magnitude
     const jx = j * bnx, jz = j * bnz;
     a.vx -= jx * ima;
     a.vz -= jz * ima;

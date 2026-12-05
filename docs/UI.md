@@ -105,6 +105,21 @@ CSS custom properties on `:root` and adds the shared pieces.
   The garage screens need a region with garages:
   `node scripts/seen.mjs ui --map=miami-downtown --only=garage,garages,adventures`.
 
+Short screens (300 px high or less: 748x285 and 690x280, Chrome's bars
+showing): every target stays on screen or in a list that scrolls to it.
+- Pause menu: the rail's tabs are 48 px rows with the icon beside the name,
+  so Back and the four sections fit; Resume is 48 high and the page scrolls.
+- Weapons panel: the seven weapons in two rows of four, the line, the car key
+  and CLOSE in one row under them (no scrolling).
+- Store panel: the colors in two rows of six with BUY and CLOSE under them,
+  the cars in two columns that scroll. At 360 high and 740 wide or more the
+  fourteen cars sit in four columns without scrolling. A store without
+  colors uses two columns under 680 wide.
+- Phone: the radio stations are 48 high so the five fit. Full map: the six
+  tools in two columns (key and compass left of zoom out and center).
+- Checked by `node scripts/seen.mjs d3` (weapons panel and Weapons tile) and
+  `d4` (every phone screen) at 780x360, 748x285 and 690x280.
+
 Pause menu: a rail on the left (Back with the word "Play" or "Back", then
 Resume, Stats, Settings, Help, an icon over each name) and one sheet. The
 first page is titled "Paused": Resume, then tiles in three columns (four

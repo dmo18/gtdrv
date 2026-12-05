@@ -1,0 +1,236 @@
+{
+  "item": "feel",
+  "label": "before",
+  "numbers": {
+    "spot": {
+      "turn": [
+        5144,
+        -20
+      ],
+      "straight": [
+        5144,
+        -20
+      ]
+    },
+    "turns": {
+      "sports": {
+        "car": "sports",
+        "r20ft": 12,
+        "g20": 2.2,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 41,
+        "g40": 2.58,
+        "r60ft": 84,
+        "g60": 2.86,
+        "t90at60": 1.58,
+        "rollDeg": 3.4,
+        "driftDeg45": 0
+      },
+      "muscle": {
+        "car": "muscle",
+        "r20ft": 11,
+        "g20": 2.2,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 41,
+        "g40": 2.57,
+        "r60ft": 83,
+        "g60": 2.86,
+        "t90at60": 1.58,
+        "rollDeg": 4.8,
+        "driftDeg45": 0
+      },
+      "luxury": {
+        "car": "convertible",
+        "r20ft": 11,
+        "g20": 2.05,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 43,
+        "g40": 2.42,
+        "r60ft": 87,
+        "g60": 2.69,
+        "t90at60": 1.67,
+        "rollDeg": 6.1,
+        "driftDeg45": 0
+      },
+      "everyday": {
+        "car": "sedan",
+        "r20ft": 12,
+        "g20": 1.97,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 44,
+        "g40": 2.33,
+        "r60ft": 90,
+        "g60": 2.6,
+        "t90at60": 1.72,
+        "rollDeg": 6.8,
+        "driftDeg45": 0
+      },
+      "pickup": {
+        "car": "pickup",
+        "r20ft": 15,
+        "g20": 1.63,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 54,
+        "g40": 1.91,
+        "r60ft": 111,
+        "g60": 2.13,
+        "t90at60": 2.08,
+        "rollDeg": 8.2,
+        "driftDeg45": 0
+      },
+      "van": {
+        "car": "van",
+        "r20ft": 19,
+        "g20": 1.3,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 69,
+        "g40": 1.52,
+        "r60ft": 140,
+        "g60": 1.69,
+        "t90at60": 2.6,
+        "rollDeg": 8.2,
+        "driftDeg45": 0
+      },
+      "heavy": {
+        "car": "truck",
+        "r20ft": 19,
+        "g20": 1.21,
+        "slipDeg": 0,
+        "contacts": 0,
+        "r40ft": 67,
+        "g40": 1.51,
+        "r60ft": 139,
+        "g60": 1.69,
+        "t90at60": 2.6,
+        "rollDeg": 6.8,
+        "driftDeg45": 0
+      }
+    },
+    "camera": {
+      "0": {
+        "mph": 0,
+        "dist": 6.4,
+        "height": 2.9,
+        "fov": 52.5,
+        "lines": 0,
+        "distFt": 21,
+        "heightFt": 9.5
+      },
+      "20": {
+        "mph": 20.3,
+        "dist": 6.87,
+        "height": 2.9,
+        "fov": 55.6,
+        "lines": 0,
+        "distFt": 22.5,
+        "heightFt": 9.5
+      },
+      "40": {
+        "mph": 40.2,
+        "dist": 7.33,
+        "height": 2.9,
+        "fov": 58.6,
+        "lines": 0,
+        "distFt": 24,
+        "heightFt": 9.5
+      },
+      "60": {
+        "mph": 59.9,
+        "dist": 7.79,
+        "height": 2.9,
+        "fov": 61.6,
+        "lines": 0,
+        "distFt": 25.6,
+        "heightFt": 9.5
+      },
+      "80": {
+        "mph": 79.7,
+        "dist": 8.25,
+        "height": 2.9,
+        "fov": 64.6,
+        "lines": 0,
+        "distFt": 27.1,
+        "heightFt": 9.5
+      }
+    },
+    "crash": {
+      "8": {
+        "mph": 8,
+        "closing": 8.4,
+        "lost": 0,
+        "healthLeft": 1,
+        "bounceMph": 0.7,
+        "smoking": false,
+        "wrecked": false,
+        "seated": true,
+        "driverLost": 0,
+        "busLost": 0
+      },
+      "20": {
+        "mph": 20,
+        "closing": 19.6,
+        "lost": 0.0478,
+        "healthLeft": 0.952,
+        "bounceMph": 0.9,
+        "smoking": false,
+        "wrecked": false,
+        "seated": true,
+        "driverLost": 0,
+        "busLost": 0.0099
+      },
+      "35": {
+        "mph": 35,
+        "closing": 32.6,
+        "lost": 0.1315,
+        "healthLeft": 0.869,
+        "bounceMph": 0,
+        "smoking": false,
+        "wrecked": false,
+        "seated": true,
+        "driverLost": 0,
+        "busLost": 0.0273
+      },
+      "60": {
+        "mph": 60,
+        "closing": 53.6,
+        "lost": 0.299,
+        "healthLeft": 0.701,
+        "bounceMph": 0,
+        "smoking": false,
+        "wrecked": false,
+        "seated": true,
+        "driverLost": 0,
+        "busLost": 0.0621
+      }
+    },
+    "programsChase": 59,
+    "cockpit": {
+      "view": "Cockpit",
+      "wheelMeshesDrawn": 1,
+      "ownMeshesDrawn": 7,
+      "overShoulderWheels": 1
+    },
+    "programs": 62,
+    "calls": 89
+  },
+  "problems": [],
+  "pictures": [
+    "docs/preview/seen-feel-before-turn-sports.png",
+    "docs/preview/seen-feel-before-turn-muscle.png",
+    "docs/preview/seen-feel-before-turn-heavy.png",
+    "docs/preview/seen-feel-before-speed-20.png",
+    "docs/preview/seen-feel-before-speed-60.png",
+    "docs/preview/seen-feel-before-speed-80.png",
+    "docs/preview/seen-feel-before-crash-20.png",
+    "docs/preview/seen-feel-before-crash-60.png",
+    "docs/preview/seen-feel-before-cockpit.png",
+    "docs/preview/seen-feel-before-cockpit-back.png",
+    "docs/preview/seen-feel-before-cockpit-left.png"
+  ]
+}

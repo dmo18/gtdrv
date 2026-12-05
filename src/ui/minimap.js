@@ -563,6 +563,18 @@ const MAP_CSS = `
 .rw-map-travelh .rw-ui-btn { width: 48px; padding: 0; background: var(--ui-raise-2); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-map-travel .rw-ui-row .rw-ui-btn { min-width: 104px; }
 .rw-map-travel .rw-ui-note { margin: 0 var(--ui-s1) var(--ui-s2); }
+/* short screens (748x285, 690x280): the six tools in two columns, the key and the compass left of zoom out and center */
+@media (max-height: 300px) {
+  .rw-map-tools { display: grid; grid-template-columns: 48px 56px; justify-items: center; }
+  .rw-map-zoom { display: contents; }
+  .rw-map-close { grid-column: 2; grid-row: 1; }
+  .rw-map-zoom button:first-child { grid-column: 2; grid-row: 2; }
+  .rw-map-zoom button:last-child { grid-column: 2; grid-row: 3; }
+  .rw-map-tool { grid-column: 2; grid-row: 4; }
+  .rw-map-tool[data-role="map-key"] { grid-column: 1; grid-row: 3; }
+  .rw-map-tool.rw-map-north { grid-column: 1; grid-row: 4; }
+  .rw-map-legend { right: calc(var(--rw-map-sr) + 130px); bottom: calc(var(--rw-map-sb) + 64px); }
+}
 `;
 
 function injectCss() {

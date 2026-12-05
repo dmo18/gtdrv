@@ -48,6 +48,18 @@ const CSS = `
 .rw-shop-key svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rw-shop-btn { flex: none; width: 100%; }
 @media (min-height: 400px) { .rw-shop-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-shop-item { min-height: 64px; } }
+/* short screens (748x285, 690x280): the seven weapons in two rows of four, the line and CLOSE in a row under them */
+@media (max-height: 300px) {
+  .rw-shop-cols { flex-direction: column; gap: var(--ui-s2); }
+  .rw-shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rw-shop-item { padding: 4px var(--ui-s2); }
+  .rw-shop-item > span { max-width: 100%; letter-spacing: -0.01em; }
+  .rw-shop-item:has(small i) > span { max-width: calc(100% - 28px); }
+  .rw-shop-side { flex: none; flex-direction: row; align-items: center; gap: var(--ui-s3); }
+  .rw-shop-msg { flex: 1 1 0; max-height: 48px; padding-top: 0; line-height: 1.25; display: flex; align-items: center; }
+  .rw-shop-key { flex: 0 1 190px; }
+  .rw-shop-btn { width: 148px; }
+}
 `;
 
 export function createWallet(game, uiRoot) {

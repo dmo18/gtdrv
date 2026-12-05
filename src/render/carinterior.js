@@ -1057,8 +1057,8 @@ export function buildInterior(spec, cab, eye) {
 
 // ---- attaching to a car mesh ----------------------------------------------------
 // Puts the interior into a car's rig and hides the exterior (every mesh
-// under the rig, through its layer mask so LOD switching cannot bring it
-// back) except a front shell (hood and fenders). Returns a handle whose
+// of the car, the wheels beside the rig included, through its layer mask so
+// LOD switching cannot bring it back) except a front shell (hood and fenders). Returns a handle whose
 // `detach()` restores the car exactly.
 const interiors = new Map();
 export function attachInterior(vehicle) {
@@ -1076,7 +1076,11 @@ export function attachInterior(vehicle) {
     interiors.set(key, it);
   }
   const hidden = [];
-  ud.rig.traverse((o) => {
+  // The whole car, not only the rig: the wheels (and a lamp glow) hang on
+  // the mesh beside the rig, and with the body hidden they stood alone
+  // under the driver (owner report: "the wheels are visible without the car
+  // body"). From the seat no wheel of the own car can be seen anyway.
+  mesh.traverse((o) => {
     if (o.isMesh || o.isLine || o.isPoints || o.isSprite) {
       hidden.push(o, o.layers.mask);
       o.layers.mask = 0;

@@ -123,8 +123,9 @@ export async function run(h) {
   await judge('home', true);
 
   // 2. Jobs: the real activities; MARK sets the destination and puts the phone away.
+  // (The list also carries the store rows, data-shop, which scripts/seen/d5.mjs counts; only the job rows are counted here.)
   await tap('.rw-ph-app[data-app="jobs"]');
-  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row').length, courses: window.__rw.activities.courses.length + (window.__rw.jobs ? window.__rw.jobs.list.length : 0), first: (document.querySelector('.rw-ph-row b') || {}).textContent || '' }));
+  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, courses: window.__rw.activities.courses.length + (window.__rw.jobs ? window.__rw.jobs.list.length : 0), first: (document.querySelector('.rw-ph-row b') || {}).textContent || '' }));
   await h.shot('jobs');
   await judge('jobs', true);
   await tap('.rw-ph-row .rw-ph-mark');

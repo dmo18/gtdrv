@@ -10,6 +10,7 @@
 // The heat rules (createHeat / updateHeat / updateBust) and the pursuit
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
+import { quietLeft } from '../core/quietstart.js';
 import { lanesPerDirection, canDrive } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
 import { createVehicle, steerLock } from '../entities/vehicle.js';
@@ -2382,6 +2383,12 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     name: 'police',
     heat,
     cars,
+    // Start (core/quietstart.js): the patrol cars cruising at no heat go. Once at Start, never per step.
+    clearPatrols() {
+      let n = 0;
+      for (let i = cars.length - 1; i >= 0; i--) if (cars[i].role === 'patrol' && heat.level === 0) { despawn(i); n++; }
+      return n;
+    },
     officers,
     bodies,
     crewUp,
@@ -2788,7 +2795,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (blockNow) {
           blockCool = tryRoadblock() ? BLOCK_COOL : 3;
         } else if (heat.level > 0 && chasing < want && !facts.atSea && !facts.airborne) trySpawn('chase');
-        else if (heat.level === 0 && patrols === 0 && patrolDelay <= 0 && max > 0 && belowLiveCap(game)) trySpawn('patrol');
+        else if (heat.level === 0 && patrols === 0 && patrolDelay <= 0 && max > 0 && belowLiveCap(game) && !(quietLeft(game) > 0)) trySpawn('patrol'); // no patrol in the quiet first minute (core/quietstart.js)
       }
     },
     render(alpha) {

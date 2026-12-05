@@ -59,6 +59,7 @@ const CSS = `
 .rw-ph-grid2 .rw-ph-btn { justify-content: flex-start; gap: 6px; text-align: left; height: 56px; min-width: 0; overflow: hidden; }
 .rw-ph-grid2 .rw-ph-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ph-grid2 .rw-ph-btn small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); margin-left: auto; white-space: nowrap; }
+@media (max-height: 300px) { .rw-ph-grid2 .rw-ph-btn { height: 48px; } .rw-ph-grid2 + .rw-ph-note { margin: var(--ui-s1) 2px 0; } }
 .rw-ph-note { margin: var(--ui-s2) 2px; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); line-height: 1.3; }
 .rw-ph-h { margin: var(--ui-s3) 2px var(--ui-s2); font-size: var(--ui-t-body); font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-accent-hi); }
 .rw-ph-warn { font-weight: 700; color: #ffb38a; }

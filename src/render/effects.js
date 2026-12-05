@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { noteVehicleHit, releaseVehicleMesh } from './vehiclemesh.js';
 import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
+import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -634,7 +635,7 @@ export function createEffects(game) {
     if (!s) {
       s = {
         pvx: v.vx || 0, pvz: v.vz || 0, pvy: v.vy || 0, ph: v.heading || 0, pp: v.pitch || 0,
-        hop: 0, hopV: 0, touch: !!v.touchdown, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0,
+        hop: 0, hopV: 0, touch: !!v.touchdown, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0, steam: 0,
         marks: [{ on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }, { on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }],
         g: 1,
       };
@@ -721,7 +722,11 @@ export function createEffects(game) {
     const hx = -dvx / l, hz = -dvz / l;
     const c = Math.cos(v.heading), sn = Math.sin(v.heading);
     const lx = hx * c + hz * sn, lz = -hx * sn + hz * c;
-    if (v.kind === 'car' && v.mesh) noteVehicleHit(v.mesh, lx, 0, lz, strength);
+    // Soft bumps leave no mark (docs/FEEL.md): under 11 mph nothing, a
+    // light scuff up to a big hit (35 mph), then the dent as before.
+    const soft = softShare(strength);
+    if (v.kind === 'car' && v.mesh && soft > 0) noteVehicleHit(v.mesh, lx, 0, lz, strength * soft);
+    if (v.kind === 'car' && hitMark(strength) === 'dent') s.steam = CRASH_FEEL.puffS;
     if (v === playerCraft() && game.chase && game.chase.kick) game.chase.kick(strength);
     const dx = camera.position.x - v.x, dz = camera.position.z - v.z;
     if (dx * dx + dz * dz > FX_RANGE * FX_RANGE) return;
@@ -735,7 +740,9 @@ export function createEffects(game) {
     }
     if (strength > 2.5) sparks(p.x, 0.25 + rnd() * 0.3 + (v.y || 0), p.z, -hx, -hz, Math.min(36, 4 + strength * 2), 2 + strength * 0.35);
     if (strength > 9) {
-      for (let i = 0; i < 4 * q(); i++) smoke(p.x, 0.5 + (v.y || 0), p.z, rs() * 1.5, 0.6, rs() * 1.5, 1.4, 0.6, 2.4, 0.25, 0.55, 0.53, 0.5);
+      // A big hit: a burst of smoke at the struck point (4 puffs under it, as before).
+      const n = hitMark(strength) === 'dent' ? Math.min(14, 6 + strength * 0.3) : 4;
+      for (let i = 0; i < n * q(); i++) smoke(p.x, 0.5 + (v.y || 0), p.z, rs() * 1.5, 0.6, rs() * 1.5, 1.4, 0.6, 2.4, 0.25, 0.55, 0.53, 0.5);
     }
   }
   function onCrash(a, b, strength) {
@@ -747,7 +754,9 @@ export function createEffects(game) {
       const dx = o.x - v.x, dz = o.z - v.z;
       const l = Math.hypot(dx, dz) || 1;
       const c = Math.cos(v.heading), sn = Math.sin(v.heading);
-      noteVehicleHit(v.mesh, (dx * c + dz * sn) / l, 0, (-dx * sn + dz * c) / l, strength || 0);
+      const soft = softShare(strength || 0);
+      if (soft > 0) noteVehicleHit(v.mesh, (dx * c + dz * sn) / l, 0, (-dx * sn + dz * c) / l, strength * soft);
+      if (hitMark(strength || 0) === 'dent') st(v).steam = CRASH_FEEL.puffS;
       if (v === playerCraft() && game.chase && game.chase.kick) game.chase.kick(strength || 0);
     }
     if (a.kind === 'car' && b.kind === 'car' && (strength || 0) > 2) {
@@ -871,13 +880,15 @@ export function createEffects(game) {
     }
     // Damage smoke and fire from the hood.
     const hf = Math.max(0, (v.health || 0) / (spec.health || 1));
-    if (hf < 0.35 || v.wrecked) {
-      const heavy = v.wrecked || hf < 0.12;
-      s.smoke += dt * (heavy ? 16 : 5 + (0.35 - hf) * 30) * qq;
+    // (docs/FEEL.md: a big hit steams for a few seconds whatever the health.)
+    if (s.steam > 0) s.steam -= dt;
+    if (hf < CRASH_FEEL.smokeAt || v.wrecked || s.steam > 0) {
+      const heavy = v.wrecked || hf < CRASH_FEEL.heavyAt;
+      s.smoke += dt * (heavy ? 16 : 5 + Math.max(0, CRASH_FEEL.smokeAt - hf) * 30) * qq;
       while (s.smoke > 1) {
         s.smoke -= 1;
         const p = toWorld(v, an.hood[0] + rs() * 0.3, rs() * 0.3);
-        const gray = heavy ? 0.07 + rnd() * 0.05 : 0.42 + hf * 0.8;
+        const gray = heavy ? 0.07 + rnd() * 0.05 : Math.min(0.9, 0.42 + hf * 0.8);
         smoke(p.x, an.hood[1], p.z, (v.vx || 0) * 0.3 + rs() * 0.3, 1.2 + rnd() * (heavy ? 1.6 : 0.8), (v.vz || 0) * 0.3 + rs() * 0.3,
           heavy ? 2.6 + rnd() * 1.4 : 1.8 + rnd(), 0.5, heavy ? 3.6 : 2.4, heavy ? 0.6 : 0.4, gray, gray, gray * 1.02, heavy ? 1.3 : 0.9, 0.9);
       }

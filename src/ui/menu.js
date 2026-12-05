@@ -322,6 +322,16 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
   .rw-menu-tile { min-height: 76px; }
   .rw-menu-hub, .rw-menu-tiles { gap: 10px; }
 }
+/* short screens (Chrome's bars showing, 748x285 and 690x280): the rail's five targets fit as 48 px rows with
+   the icon beside the name; a page that is taller than the sheet scrolls */
+@media (max-height: 300px) {
+  .rw-menu-side { gap: 4px; padding: 4px 6px; }
+  .rw-menu-tab { height: 48px; flex-direction: row; gap: 6px; }
+  .rw-menu-tab svg { width: 22px; height: 22px; }
+  .rw-menu-hub { padding-top: 8px; }
+  .rw-menu-hub .rw-menu-primary { height: 48px; }
+  .rw-menu-tile { min-height: 60px; }
+}
 `;
 
 const TABS = [['resume', 'Resume'], ['stats', 'Stats'], ['settings', 'Settings'], ['help', 'Help']];
