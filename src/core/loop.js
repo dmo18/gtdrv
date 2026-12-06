@@ -10,12 +10,22 @@ export const STEP = 1 / 60;
 // loop runs no simulation steps and adds no time; the world simply stops,
 // then carries on from the same step (no wall clock reaches the logic).
 export const HOLD_MAX = 4;
+// MAX_STEPS: the most simulation a single drawn frame may show (0.17.1
+// glitch hunt). A frame that took longer than MAX_STEPS steps (50 ms: a
+// collection, a busy step) runs MAX_STEPS steps and the rest of its time
+// is dropped: the game runs slow for that one frame instead of the whole
+// street jumping by the full length of the hitch on the next picture (at
+// 40 mph a hitch of 83 ms or more moved everything 4.9 ft at once with the
+// old limit of 5 steps; it is 2.9 to 3.9 ft now). A phone that draws 20
+// pictures a second or more loses no time at all.
+export const MAX_STEPS = 3;
+const KEEP = 0.999999; // of a step, kept when the cap cuts a frame
 // errors (optional): a createErrorLog to report to. A step or a draw that
 // throws is caught here, reported once per distinct message, and the loop
 // keeps going: the step still counts (the clock never stalls or repeats),
 // and the next frame is requested before any work, so one bad frame never
 // stops the game.
-export function createLoop({ fixedUpdate, render, maxSteps = 5, getScale = null, errors = null }) {
+export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale = null, errors = null }) {
   const errs = errors || createErrorLog({ log: consoleLog });
   const safeStep = () => {
     try {
@@ -57,7 +67,10 @@ export function createLoop({ fixedUpdate, render, maxSteps = 5, getScale = null,
       acc -= STEP;
       steps++;
     }
-    if (steps === maxSteps) acc = 0;
+    // Only the time over the cap is dropped: just under one step stays, so
+    // frames of exactly maxSteps steps (a steady 20 pictures a second,
+    // whose remainder wanders round a whole step) lose nothing.
+    if (acc >= STEP) acc = STEP * KEEP;
     safeRender(acc / STEP, dt);
   }
   return {

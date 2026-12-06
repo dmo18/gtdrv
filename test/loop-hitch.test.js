@@ -1,0 +1,78 @@
+// The frame loop under long frames (core/loop.js MAX_STEPS, the 0.17.1 glitch hunt).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLoop, STEP, MAX_STEPS } from '../src/core/loop.js';
+
+// Runs the loop over a list of frame lengths (ms). Returns per frame: steps run and the drawn time (s).
+function play(frameMs, opts = {}) {
+  let cb = null, steps = 0;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const out = [];
+  let last = 0;
+  const loop = createLoop({
+    fixedUpdate: () => { steps++; },
+    render: (alpha) => { out.push({ steps: steps - last, shown: (steps - 1 + alpha) * STEP, alpha }); last = steps; },
+    ...opts,
+  });
+  const realNow = globalThis.performance.now;
+  let nowMs = 1000;
+  globalThis.performance.now = () => nowMs;
+  loop.start();
+  for (const ms of frameMs) {
+    nowMs += ms;
+    const f = cb;
+    cb = null;
+    f(nowMs);
+  }
+  loop.stop();
+  globalThis.performance.now = realNow;
+  return { frames: out, steps };
+}
+
+test('loop: a frame never shows more than MAX_STEPS steps, the rest of a long frame is dropped', () => {
+  assert.equal(MAX_STEPS, 3);
+  const r = play([16.7, 16.7, 90, 16.7, 16.7, 250, 16.7]);
+  for (const f of r.frames) assert.ok(f.steps <= MAX_STEPS, 'a frame ran ' + f.steps + ' steps');
+  assert.equal(r.frames[2].steps, 3);
+  assert.equal(r.frames[5].steps, 3);
+  // The picture after a hitch moves on by under MAX_STEPS + 1 steps (3.9 ft at 40 mph, not the hitch's whole length: 14.7 ft for 250 ms).
+  for (let i = 1; i < r.frames.length; i++) {
+    const d = r.frames[i].shown - r.frames[i - 1].shown;
+    assert.ok(d >= -1e-9, 'the drawn time went back at frame ' + i);
+    assert.ok(d <= (MAX_STEPS + 1) * STEP + 1e-9, 'frame ' + i + ' moved ' + d);
+  }
+});
+
+test('loop: steady 120, 60, 30 and 20 pictures a second lose no time', () => {
+  for (const hz of [120, 60, 30, 20]) {
+    const n = hz * 3, r = play(new Array(n).fill(1000 / hz));
+    assert.ok(Math.abs(r.steps - 180) <= 1, hz + ' Hz ran ' + r.steps + ' steps in 3 s');
+    for (const f of r.frames) assert.ok(f.alpha >= 0 && f.alpha < 1);
+  }
+  // Uneven frames under the cap (8 to 45 ms) lose none either.
+  const list = [];
+  let total = 0;
+  for (let i = 0; i < 400; i++) { const ms = 8 + ((i * 37) % 38); list.push(ms); total += ms; }
+  const r = play(list);
+  assert.ok(Math.abs(r.steps - total / 1000 / STEP) < 1.01);
+});
+
+test('loop: on a 120 Hz screen the drawn time advances every frame by the frame length', () => {
+  const r = play(new Array(240).fill(1000 / 120));
+  let zero = 0;
+  for (let i = 1; i < r.frames.length; i++) {
+    const d = r.frames[i].shown - r.frames[i - 1].shown;
+    assert.ok(Math.abs(d - 1 / 120) < 1e-6, 'frame ' + i + ' advanced ' + d);
+    if (r.frames[i].steps === 0) zero++;
+  }
+  assert.ok(zero > 100, 'about every other frame has no step');
+});
+
+test('loop: a slow phone (15 pictures a second) runs slow instead of jumping, and never spirals', () => {
+  const r = play(new Array(30).fill(1000 / 15));
+  assert.equal(r.steps, 30 * MAX_STEPS);
+  for (const f of r.frames) assert.ok(f.alpha >= 0 && f.alpha < 1, 'never drawn past the newest step');
+  // An explicit cap still works for callers that want another one.
+  assert.equal(play([200], { maxSteps: 5 }).steps, 5);
+});

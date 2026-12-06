@@ -28,6 +28,56 @@ What changed:
 - One-draw level: crease 0.12 (smooth shading), arches round and standing on the sill with no twisted panels beside them, wheels with 12 segments, a domed sidewall, a tread and five spokes.
 - Numbers (Normal, per car, before to after): triangles 5,676..6,056 to 6,116..6,528 (box truck 6,028 to 6,308), 4 draws (police 5), unchanged. One-draw level 1,288..1,372 to 1,192..1,324. Far shell unchanged (264..300). Street with 20 cars: Low 101 calls, 119,756 triangles, 46 programs; Normal 138 calls, 209,478 triangles, 58 programs; High 133 calls, 207,263 triangles, 58 programs. Programs did not change on any tier.
 - Checks run: build, lint, `npm run test:ci` (1658 pass), `node scripts/smoke.mjs --extra --no-build`, `seen cars --quick` and `seen b3 --quick` pass; `seen a2 --quick` as above.
+## Glitch hunt: the 1.66 s people hitch, flight recorder, Send feedback (2026-12-06; not released, branch `worktree-hunt`)
+
+Owner on 0.17.0: "still glitchy", and the phone check line `worst 1683.4 ms ... slowsys peds 1660.6 ms`. Files: `src/systems/peds.js`, `src/core/pedsense.js` (the fix), `src/core/flightrec.js`, `src/core/flightprobe.js`, `src/ui/feedback.js`, `src/ui/menu.js`, `src/systems/session.js`, `src/core/loop.js`, `src/render/crowd.js`, `scripts/seen/hunt.mjs`, `scripts/seen/feedback.mjs`. Tests: `test/flightrec.test.js` (10), `test/loop-hitch.test.js` (4), one new in `test/peds-spike.test.js`.
+
+Still wrong (first):
+- Nothing was tried on a phone. All numbers are headless Chromium with software drawing on a desktop, plain or with Chromium's processor throttle at 6 times.
+- The asked proof "worst single people step under 4 ms at a 6 times throttle" was NOT reached. The 6 times throttle works by stalling the page, and a stall lands inside any call: systems that do almost nothing show 25 to 80 ms worst calls under it, so that method cannot show 4 ms. What was measured: worst people step at 6 times, 3 minutes, Normal: 305.7 to 684.1 ms before (four runs), 53.9 to 91.9 ms after under the same load, 18.9 ms for the final code run alone (243 of 10,800 steps over 4 ms). Without the throttle, 10 minutes: worst people step 16.5 ms on Low, and people were the slowest part of 2 long frames instead of 26.
+- The average people step did not get cheaper, the work is only spread. At 6 times it was 2.0 ms a step before and 2.4 ms after in one pair of runs.
+- A single slice of the ground's own work can still take 2 to 7 ms on a desktop the first time a ground cell is touched (`src/world/ground.js` builds its cell tables on first use; not in this task's files). Probably the rest of the 17 ms worst step.
+- Fleeing people still ask the ground directly (`safeFleeDir`, `curbHold`, the curb look of a scared person standing in the road): up to about 20 cold asks in one step when a car scares someone. Not moved to the queue.
+- People side effects of the queue: a sidewalk line is usable a moment later than before (people appear on a new block up to about a second later when driving fast; the average crowd in the node drive was 27.4 against 27.7); a person about to cross now stops at the corner for up to 3 s while the look across is worked out; a bench far from a sidewalk is sat on only at a later try; a person's height and "on the road" answer can be one or two steps old (a curb step of 6 in. shows a blink late), and the height is asked every second step.
+- Traffic: one step of 41 to 47 ms about 2 s after Start on both tiers (310 to 675 ms at 6 times), where the first cars are staged. `src/systems/traffic.js` is not in this task's files. It is now the largest single hitch found, and the most likely next "freeze then snap" on the phone just after Start.
+- Garbage: about 109 KB a step and 64 KB a draw on Normal (2,710 collections in 10 minutes), unchanged. Sources seen: ground net queries, `src/core/pedanim.js` poses, `stepVehicle`.
+- Things turning up inside 120 m are unchanged: prop quarters switch on at 360 ft (260 ft on Low) with no fade, parked cars appear at 220 to 360 ft (they fade in).
+- The loop now shows at most 3 steps a frame (was 5) and keeps the rest: after a long hitch the game runs slow for a moment instead of the car leaping 5 steps. That trades time for smaller jumps; nobody judged it.
+- The hunt's driver is a script: it does not obey lights except by stopping at every third one, it got stuck 43 to 72 s of each 10 minutes (mostly on the beach lawn near map (4967, 297), where it hits something on a park lot) and respawned once or twice. The map has no causeway or ramp, so that part of the asked route does not exist.
+- MARK flag: first placed under the pause button, where it covered the BOOST button; now under the speed readout at the left. The left handed layout has its own rule but was not looked at. Reduce motion, night and the other maps were not looked at either.
+- Not run: `npm run gate`, `npm run test:perf`.
+
+What changed:
+- People (the fix): every ask of ground nobody stood on yet (a cold spot costs 0.2 to 0.5 ms on a desktop; one 0.17.0 step asked hundreds: sidewalk line checks from `findLine`, the look across a road, bench lines, the way off a road, and every person's height every step) now goes through the ground's sliced ask (`surfaceAtJob`) in a work queue: `WORK_SLICES_PER_STEP` = 24 slices a step, counted, not timed. Crossings, seats and spots first, then sidewalk lines, nearest the player first.
+- Flight recorder: always on, last 20 s in typed arrays (frame ms, step ms, steps, place, heading, speed, camera, draw calls, triangles, programs, nearest car and person, event tags). Pause menu, Send feedback: Copy report (version, screen, tier, the 20 s summary, worst 10 frames, jumps, marks, events, the slowest system call in the window and since the start, settings). No network: the text goes to the clipboard.
+- `scripts/seen/hunt.mjs`: 10 simulated minutes on South Beach with traffic and people, the real chase camera, `--tier=low`, `--throttle=6`, `--dist=` for an older build; writes `docs/seen/hunt-<tier>-<label>.json`.
+- Crowd drawing: per person scratch numbers in one typed array (same output).
+
+Numbers (10 simulated minutes, about 3 miles, no throttle; before is the 0.17.0 code):
+
+| JavaScript frames over | Normal before | Normal after | Low before | Low after |
+|---|---|---|---|---|
+| 8 ms | 278 | 72 | 163 | 46 |
+| 16.7 ms | 49 | 17 | 39 | 11 |
+| 33 ms | 16 | 2 | 19 | 2 |
+| 50 ms | 4 | 2 | 9 | 0 |
+| worst, ms | 75.1 | 53.3 | 115.4 | 47.8 |
+| long frames where people were the slowest part | 26 | 2 | 24 | 1 |
+| long frames where traffic was the slowest part | 10 | 10 | 9 | 9 |
+| shader programs at the end | 58 | 58 | 46 | 46 |
+
+The simulated car and the drawn car never went backward in any run; the largest gap between them was 7 in.
+
+People step at a 6 times processor throttle, 3 simulated minutes, Normal (10,800 steps). The first three columns ran two or three at a time on this machine, the last one alone, so only the first three compare fairly:
+
+| | 0.17.0 code | queue, first cut (96 slices) | queue, 24 slices | final code, run alone |
+|---|---|---|---|---|
+| worst people step, ms | 305.7 to 684.1 | 90.1 | 53.9 | 18.9 |
+| people steps over 4 ms | 784 to 974 | 1,674 | 1,495 | 243 |
+| average people step, ms | 2.0 to 2.9 | not kept | 2.4 | 1.5 |
+| worst traffic step, ms | 222.7 to 441.1 | 431.5 | 310.0 | 167.8 |
+
+Proof run: `npm run build`, `npm run lint`, `npm run test:ci` (1,665 pass, 0 fail), `node scripts/smoke.mjs --extra --no-build` (pass), `node scripts/ui-test.mjs` (849 of 849), `node scripts/touch-test.mjs` (309 of 309), `npm run seen -- feedback --no-build` (pass).
 
 
 ## Game feel: handling by car type, speed sense, crashes, first person wheels (2026-12-04; not released, branch `worktree-feel`)

@@ -42,6 +42,7 @@ import { createBoat } from '../entities/boat.js';
 import { createAircraft } from '../entities/aircraft.js';
 import { createTank } from '../entities/tank.js';
 import { resetHeat } from './police.js';
+import { createFlightProbe } from '../core/flightprobe.js';
 
 const AUTOSAVE_EVERY = 10; // seconds of simulated time
 const FACTORY = { car: createVehicle, boat: createBoat, plane: createAircraft, heli: createAircraft, tank: createTank };
@@ -580,8 +581,13 @@ export function createSession(game, storage) {
   // The garage as loaded from storage, before the player is put back.
   loadGarage(game.progress.session ? sanitizeGarage(game.progress.session.garage) : []);
 
+  // The flight recorder (core/flightrec.js): the last 20 s of play for the pause menu's SEND FEEDBACK card.
+  const flight = createFlightProbe(game);
+  game.flight = flight;
+
   return {
     name: 'session',
+    flight,
     garage,
     canContinue,
     continueSaved,
@@ -594,12 +600,14 @@ export function createSession(game, storage) {
       held = !!on;
     },
     travelMarkers: () => padMarks,
-    render() {
+    render(alpha, dt) {
+      flight.frame(dt);
       if (!padMarks) return;
       const p = game.player;
       padMarks.update(p.x, p.z, game.time || 0);
     },
     fixedUpdate(dt) {
+      flight.step();
       clock += dt;
       padTimer -= dt;
       if (padTimer <= 0) {

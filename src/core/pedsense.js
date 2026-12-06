@@ -34,6 +34,32 @@ export function inRoadway(city, x, z) {
   return onCarriageway(city, x, z, 0.2) || (typeof city.surfaceAt === 'function' && city.surfaceAt(x, z) === 1);
 }
 
+/**
+ * inRoadway when the answer is cheap: 1 on the roadway, 0 off it, -1 when the
+ * drawn ground has not worked that spot out yet (city.surfaceTry; ask
+ * inRoadwayJob). Without a surfaceTry it is inRoadway itself.
+ */
+export function inRoadwayTry(city, x, z) {
+  if (onCarriageway(city, x, z, 0.2)) return 1;
+  if (typeof city.surfaceAt !== 'function') return 0;
+  if (typeof city.surfaceTry !== 'function') return city.surfaceAt(x, z) === 1 ? 1 : 0;
+  const r = city.surfaceTry(x, z);
+  return r < 0 ? -1 : r === 1 ? 1 : 0;
+}
+
+/**
+ * inRoadway in slices, for ground nobody asked about yet (a cold ask of the
+ * drawn ground costs up to a few ms on a phone): a generator that yields
+ * between the ground's probes (city.surfaceAtJob, world/ground.js) and
+ * returns exactly inRoadway(city, x, z). `over` says when a slice ends.
+ */
+export function* inRoadwayJob(city, x, z, over) {
+  if (onCarriageway(city, x, z, 0.2)) return true;
+  if (typeof city.surfaceAt !== 'function') return false;
+  if (typeof city.surfaceAtJob !== 'function') return city.surfaceAt(x, z) === 1;
+  return (yield* city.surfaceAtJob(x, z, over)) === 1;
+}
+
 function bad(city, x, z) {
   if (city.inBuilding && city.inBuilding(x, z, 0.5)) return true;
   if (city.isGround && !city.isGround(x, z)) return true;
@@ -56,6 +82,22 @@ export function crossingAhead(city, x, z, dx, dz, out) {
   if (d > PROBE_MAX) return false;
   const ex = x + dx * (d + 1.2), ez = z + dz * (d + 1.2);
   if (inRoadway(city, ex, ez) || bad(city, ex, ez)) return false;
+  out.sx = x + dx * d0; out.sz = z + dz * d0;
+  out.ex = ex; out.ez = ez;
+  out.len = d + 1.2 - d0;
+  return true;
+}
+
+/** crossingAhead in slices (see inRoadwayJob): the same answer, the same out. */
+export function* crossingAheadJob(city, x, z, dx, dz, out, over) {
+  let d = 0;
+  while (d <= 8 && !(yield* inRoadwayJob(city, x + dx * d, z + dz * d, over))) d += 0.5;
+  if (d > 8) return false;
+  const d0 = d;
+  while (d <= PROBE_MAX && (yield* inRoadwayJob(city, x + dx * d, z + dz * d, over))) d += 0.5;
+  if (d > PROBE_MAX) return false;
+  const ex = x + dx * (d + 1.2), ez = z + dz * (d + 1.2);
+  if ((yield* inRoadwayJob(city, ex, ez, over)) || bad(city, ex, ez)) return false;
   out.sx = x + dx * d0; out.sz = z + dz * d0;
   out.ex = ex; out.ez = ez;
   out.len = d + 1.2 - d0;
@@ -159,6 +201,20 @@ export function leaveRoad(city, x, z, out) {
     for (let k = 0; k < RING; k++) {
       const px = x + RC[k] * r, pz = z + RS[k] * r;
       if (!inRoadway(city, px, pz) && !bad(city, px, pz)) {
+        out.x = px; out.z = pz;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** leaveRoad in slices (see inRoadwayJob): the same answer, the same out. */
+export function* leaveRoadJob(city, x, z, out, over) {
+  for (let r = 1.5; r <= 15; r += 1.5) {
+    for (let k = 0; k < RING; k++) {
+      const px = x + RC[k] * r, pz = z + RS[k] * r;
+      if (!(yield* inRoadwayJob(city, px, pz, over)) && !bad(city, px, pz)) {
         out.x = px; out.z = pz;
         return true;
       }

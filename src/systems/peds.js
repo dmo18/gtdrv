@@ -7,7 +7,7 @@
 // runs in node tests. The second half is the game system that spawns,
 // recycles and draws them.
 import { angleDiff, clamp, TAU } from '../core/rng.js';
-import { groundFn } from '../world/ground.js';
+import { groundFn, groundOf } from '../world/ground.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { craftBox } from '../entities/onfoot.js';
 import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
@@ -15,7 +15,7 @@ import { createCrowd } from '../render/crowd.js';
 import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
-import { inRoadway, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
+import { inRoadway, inRoadwayTry, inRoadwayJob, leaveRoadJob, crossingAheadJob, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
 import { PEOPLE } from '../core/realfeel.js';
 import { signalState } from '../world/citygen.js';
 import { createGridIndex, beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
@@ -23,6 +23,14 @@ import { createGridIndex, beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from 
 // Sidewalk lines checked against the buildings and the road in one step at
 // most (each is checked once; the rest wait for a later step).
 export const LINE_CHECKS_PER_STEP = 6;
+// Asking the map about ground nobody stood on yet is the dear part of this
+// system (a cold point of the drawn ground was 0.2 to 0.5 ms on a desktop,
+// and one step asked hundreds: 1.66 s on a phone in 0.17.0). Where the city
+// can answer in slices (city.surfaceAtJob) those asks wait in a queue and
+// each step works WORK_SLICES_PER_STEP slices of it: a slice is at most
+// WORK_PROBES ground probes or WORK_POINTS cheap points. Counted, not timed.
+export const WORK_SLICES_PER_STEP = 24, WORK_PROBES = 24, WORK_POINTS = 6;
+const sliceOver = () => true; // the ground asks every 24 probes (ground.js NQ_PROBE): each ask ends the slice
 // Spawn tries (a pick and up to ten placements, each with a sight line) in
 // one step at most: a refill after a teleport or a quiet street could make a
 // dozen failed tries in one step (the 16 ms peds spike of 0.11.2, docs/PERF.md).
@@ -360,7 +368,17 @@ function sense(ped, dt, ctx, vs) {
   const city = ctx.city;
   if (!city || (ped.block && ped.block.onStreet)) return;
   const st = ped.state, x = ped.x, z = ped.z;
-  const onRoad = inRoadway(city, x, z);
+  // Standing on the roadway? A spot the ground has not worked out yet keeps the
+  // last answer for the step or two the work queue needs (a new spot every 10 in. of a walk).
+  let onRoad;
+  if (ctx.ask) {
+    const r = inRoadwayTry(city, x, z);
+    if (r >= 0) onRoad = ped.onRoad = r === 1;
+    else {
+      onRoad = ped.onRoad === true;
+      askSpot(ped, ctx, x, z);
+    }
+  } else onRoad = inRoadway(city, x, z);
   // Pinned in the road (a barrier, a prop, a jam): out of sight, the system takes the person off.
   if (onRoad && ped.speed < 0.2) {
     ped.stillT += 0.2;
@@ -392,7 +410,13 @@ function sense(ped, dt, ctx, vs) {
   }
   if (onRoad) {
     ped.roadT += 0.2;
-    if (ped.roadT > 0.4 && ped.asideT <= 0 && ped.leaveT <= 0 && leaveRoad(city, x, z, LR)) {
+    if (ctx.ask) {
+      // The way to the nearest curb is up to 120 ground asks: through the work queue.
+      if (ped.roadT > 0.4 && ped.asideT <= 0 && ped.leaveT <= 0 && !ped.leaveAsk) {
+        ped.leaveAsk = true;
+        ctx.ask(leaveJob(ped, ctx, x, z), true);
+      }
+    } else if (ped.roadT > 0.4 && ped.asideT <= 0 && ped.leaveT <= 0 && leaveRoad(city, x, z, LR)) {
       ped.leaveT = 1.5;
       ped.ltx = LR.x;
       ped.ltz = LR.z;
@@ -419,7 +443,55 @@ function tryCross(ped, ctx) {
   const sts = ctx.stats;
   if (sts) sts.atEnd++;
   if (!ped.rng.chance(0.8)) return;
+  if (ctx.ask) {
+    // The look across the road is dozens of ground asks: the person stops at the
+    // corner while the work queue answers it (crossJob), then waits for the light.
+    ped.state = 'paused';
+    ped.timer = 3;
+    ped.speed = 0;
+    ped.crossAsk = (ped.crossAsk | 0) + 1;
+    ctx.ask(crossJob(ped, ctx, ped.crossAsk, b, dx, dz, node), true);
+    return;
+  }
   if (!crossingAhead(city, ped.x, ped.z, dx, dz, ped.cs)) { if (sts) sts.noRoad++; return; }
+  startCross(ped, ctx, b, dx, dz, node);
+}
+
+// One spot ask a person at a time, and at most one every SPOT_EVERY steps: the
+// queue's slices are for the sidewalk lines and crossings first.
+const SPOT_EVERY = 45;
+function askSpot(ped, ctx, x, z) {
+  if (ped.roadAsk || ctx.stepNo - (ped.spotAt | 0) < SPOT_EVERY) return;
+  ped.roadAsk = true;
+  ped.spotAt = ctx.stepNo;
+  ctx.ask(spotJob(ped, ctx.city, x, z), true);
+}
+
+function* spotJob(ped, city, x, z) {
+  yield* city.surfaceAtJob(x, z, sliceOver);
+  ped.roadAsk = false;
+}
+
+function* leaveJob(ped, ctx, x, z) {
+  const out = { x: 0, z: 0 };
+  const ok = yield* leaveRoadJob(ctx.city, x, z, out, sliceOver);
+  ped.leaveAsk = false;
+  if (!ok || !ped.active || !(ped.roadT > 0.4) || ped.leaveT > 0) return;
+  ped.leaveT = 1.5;
+  ped.ltx = out.x;
+  ped.ltz = out.z;
+}
+
+function* crossJob(ped, ctx, ask, b, dx, dz, node) {
+  const ok = yield* crossingAheadJob(ctx.city, ped.x, ped.z, dx, dz, ped.cs, sliceOver);
+  // Scared off, sent home or moved on meanwhile: the answer is dropped.
+  if (!ped.active || ped.crossAsk !== ask || ped.state !== 'paused' || ped.block !== b) return;
+  if (!ok) { if (ctx.stats) ctx.stats.noRoad++; return; }
+  startCross(ped, ctx, b, dx, dz, node);
+}
+
+function startCross(ped, ctx, b, dx, dz, node) {
+  const sts = ctx.stats;
   const nb = ctx.findLine(ped.cs.ex, ped.cs.ez, dx, dz, b);
   if (!nb) { if (sts) sts.noLine++; return; }
   ped.nextBlock = nb;
@@ -707,7 +779,19 @@ export function stepPed(ped, dt, ctx) {
   ped.x = nx;
   ped.z = nz;
   // On the ground (curbs): the same height function as the cars.
-  if (city) ped.y = groundFn(city)(nx, nz);
+  // (Asked only after a move, and where the ground has not worked the spot out
+  // yet the height waits a step or two for the work queue: 0.17.0 asked for
+  // every person every step, most of this system's time and its cold spikes.)
+  if (!ctx.ask) {
+    if (city) ped.y = groundFn(city)(nx, nz);
+  } else if ((nx !== ped.gx || nz !== ped.gz) && (ped.gTick = !ped.gTick)) {
+    // Every second step of a move (an inch of walking): the ask is the dearest line of a step.
+    if (city.surfaceTry(nx, nz) >= 0) {
+      ped.y = groundFn(city)(nx, nz);
+      ped.gx = nx;
+      ped.gz = nz;
+    } else askSpot(ped, ctx, nx, nz);
+  }
 
   const dist = Math.hypot(nx - ox, nz - oz);
   ped.speed = dist / dt;
@@ -943,6 +1027,23 @@ function lineUsable(city, b) {
   return b.ok === 1;
 }
 
+// lineUsable in slices (the same rule and the same answer in b.ok).
+function* lineJob(city, b) {
+  let bad = 0, n = 0, cheap = 0;
+  for (let s = 0; s < b.len; s += 6, n++) {
+    pointAt(b, s);
+    const x = PT.x, z = PT.z;
+    if (++cheap >= WORK_POINTS) { cheap = 0; yield 0; }
+    if ((city.inBuilding && city.inBuilding(x, z, 0.6)) || (!b.onStreet && (yield* inRoadwayJob(city, x, z, sliceOver)))) bad++;
+    else if (b.lot !== undefined) {
+      const l = city.lotAt(x, z);
+      if (!l || l.id !== b.lot || (city.onRoad && city.onRoad(x, z)) || (city.isLand && !city.isLand(x, z))) bad++;
+    }
+  }
+  b.ok = bad <= n * 0.08 ? 1 : 2;
+  b.asked = false;
+}
+
 export function createPeds(game, { max = 30 } = {}) {
   const city = game.city;
   const slots = []; // { ped, mesh }
@@ -952,7 +1053,44 @@ export function createPeds(game, { max = 30 } = {}) {
   // The sidewalk line (not a pedestrian street) within 4 m of (x, z), and
   // when (dx, dz) is given, running along it; never `skip`. For landing a
   // crossing and for a person who ended far from their line.
+  // The work queue (see WORK_SLICES_PER_STEP): crossings and seats first, then
+  // sidewalk lines, the nearest to the player first.
+  // (The sliced ask belongs to the city's own ground: attached here beside its surfaceAt.)
+  if (typeof city.surfaceAt === 'function' && typeof city.surfaceAtJob !== 'function') {
+    const G = groundOf(city);
+    if (G && G.surfaceAt === city.surfaceAt && G.surfaceAtJob && G.surfaceTry) { city.surfaceAtJob = G.surfaceAtJob; city.surfaceTry = G.surfaceTry; }
+  }
+  const slow = typeof city.surfaceAtJob === 'function' && typeof city.surfaceTry === 'function';
+  const workNow = [], workLines = [];
+  let job = null;
+  const ask = (gen, first) => { if (first) workNow.push(gen); };
+  const askLine = (b) => { if (!b.asked) { b.asked = true; workLines.push(b); } };
+  if (slow) ctx.ask = ask;
+  function runWork() {
+    for (let k = 0; k < WORK_SLICES_PER_STEP; k++) {
+      if (!job) {
+        if (workNow.length) job = workNow.shift();
+        else if (workLines.length) {
+          const px = game.player.x, pz = game.player.z;
+          let at = 0, bd = Infinity;
+          for (let i = 0; i < workLines.length; i++) {
+            const b = workLines[i];
+            const d = Math.abs((b.x0 + b.x1) / 2 - px) + Math.abs((b.z0 + b.z1) / 2 - pz);
+            if (d < bd) { bd = d; at = i; }
+          }
+          const b = workLines[at];
+          workLines[at] = workLines[workLines.length - 1];
+          workLines.pop();
+          // Left far behind: forgotten, asked again when someone needs it.
+          if (bd > 900) { b.asked = false; continue; }
+          job = lineJob(city, b);
+        } else return;
+      }
+      if (job.next().done) job = null;
+    }
+  }
   ctx.findLine = (x, z, dx, dz, skip, r2 = 16) => {
+    ctx.linePending = false;
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best = null, bd = r2;
     for (let gx = cx - 1; gx <= cx + 1; gx++) {
@@ -963,7 +1101,10 @@ export function createPeds(game, { max = 30 } = {}) {
           const b = blocks[list[k]];
           if (!b.seg || b.onStreet || b === skip || b.na === undefined) continue;
           if (dx !== 0 || dz !== 0) { const dot = b.ux * dx + b.uz * dz; if (dot < 0.85 && dot > -0.85) continue; }
-          if (!b.ok && !lineUsable(city, b)) continue;
+          if (!b.ok) {
+            if (slow) { askLine(b); ctx.linePending = true; continue; } // answered on a later step
+            if (!lineUsable(city, b)) continue;
+          }
           if (b.ok === 2) continue;
           const d2 = segDist2(x, z, b.ax, b.az, b.ax + b.ux * b.len, b.az + b.uz * b.len, TT);
           if (d2 < bd) { bd = d2; best = b; }
@@ -1143,6 +1284,7 @@ export function createPeds(game, { max = 30 } = {}) {
           if (Math.hypot(fx, fz) < nearMin) continue;
           if (b.seg) {
             if (!b.ok) {
+              if (slow) { askLine(b); lineSkipped = true; continue; } // answered by the work queue
               if (lineChecks >= LINE_CHECKS_PER_STEP) { lineSkipped = true; continue; } // checked on a later step
               lineChecks++;
             }
@@ -1407,9 +1549,17 @@ export function createPeds(game, { max = 30 } = {}) {
   // (SEAT_LINE_FAR) when the straight way to it crosses no roadway.
   function seatLine(b) {
     if (b.line !== undefined) return b.line;
+    if (b.asked) return null;
     let line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE * SEAT_LINE);
     if (!line) {
+      if (ctx.linePending) return null; // lines near it are still being checked: asked again later
       line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE_FAR * SEAT_LINE_FAR);
+      if (!line && ctx.linePending) return null;
+      if (line && slow) {
+        b.asked = true;
+        ask(seatJob(b, line), true);
+        return null;
+      }
       if (line) {
         const q = pointAt(line, nearestS(line, b.x, b.z));
         const ex = q.x - b.x, ez = q.z - b.z;
@@ -1419,6 +1569,15 @@ export function createPeds(game, { max = 30 } = {}) {
     }
     b.line = line;
     return line;
+  }
+  // The roadway test between a far bench and its line, in slices.
+  function* seatJob(b, line) {
+    const q = pointAt(line, nearestS(line, b.x, b.z));
+    const ex = q.x - b.x, ez = q.z - b.z;
+    const n = Math.ceil(Math.sqrt(ex * ex + ez * ez) / 2);
+    for (let k = 1; k < n && line; k++) if (yield* inRoadwayJob(city, b.x + (ex * k) / n, b.z + (ez * k) / n, sliceOver)) line = null;
+    b.line = line;
+    b.asked = false;
   }
   function seatOn(b) {
     const line = seatLine(b);
@@ -1547,6 +1706,8 @@ export function createPeds(game, { max = 30 } = {}) {
       }
       beginSpawnStep(game, SPAWNER.peds);
       lineChecks = 0;
+      ctx.stepNo = (ctx.stepNo | 0) + 1;
+      if (slow) runWork();
       // Meshes built ahead: one look's body (near or far) every third step
       // in the first seconds, so a new face in the crowd later is no hitch.
       if (game.scene && warmNext < PERSON_PALETTES.length * 2 && ++warmTick % 3 === 0) {

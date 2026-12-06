@@ -1,0 +1,172 @@
+// Feeds the flight recorder (core/flightrec.js) from the running game: one
+// sample a drawn frame while play runs (not while paused or behind the
+// title), event tags from the game's events, and the report text for the
+// SEND FEEDBACK card. Reads the game only; nothing here changes the
+// simulation, and nothing is allocated per frame. No DOM, no three.js.
+import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.js';
+
+const SCAN_EVERY = 3; // frames between scans for the nearest car and person
+const TELEPORT_M = 30;
+
+export function createFlightProbe(game, opts = {}) {
+  const rec = createFlightRecorder(opts);
+  const ev = game.events;
+  let steps = 0, frame = 0, wasPaused = false;
+  let lastX = 0, lastZ = 0, have = false;
+  let lastQuality = -1, lastRatio = -1, lastShed = -1, lastBuilt = -1;
+  let nearCar = 999, nearPed = 999;
+  const mine = (v) => !!v && v === game.player.vehicle;
+  if (ev && ev.on) {
+    ev.on('vehicleImpact', (v) => { if (mine(v)) rec.tag(TAG.collision); });
+    ev.on('vehicleCrash', (a, b) => { if (mine(a) || mine(b)) rec.tag(TAG.collision); });
+    ev.on('respawn', () => rec.tag(TAG.respawn));
+    ev.on('propBreak', () => rec.tag(TAG.prop));
+    ev.on('mode', () => rec.tag(TAG.mode));
+  }
+
+  // The slowest single call of any system (its fixedUpdate or always): since
+  // the start, and within about the recorder's window. A diagnostic clock
+  // only; the wrappers allocate nothing per call and never change a result.
+  const now = opts.now || (typeof performance !== 'undefined' ? () => performance.now() : null);
+  const slow = { name: '', ms: 0, at: 0, allName: '', allMs: 0, allAt: 0 };
+  let timed = 0;
+  function note(name, d) {
+    const t = rec.total.ms;
+    if (d > slow.allMs) { slow.allMs = d; slow.allName = name; slow.allAt = t; }
+    if (d > slow.ms || t - slow.at > rec.seconds * 1000) { slow.ms = d; slow.name = name; slow.at = t; }
+  }
+  function timeSystems() {
+    const list = game.systems;
+    if (!now || !list || list.length === timed) return;
+    timed = list.length;
+    for (const sys of list) {
+      if (!sys || !sys.name || sys.flightTimed) continue;
+      sys.flightTimed = true;
+      for (const key of ['fixedUpdate', 'always']) {
+        const f = sys[key];
+        if (typeof f !== 'function') continue;
+        sys[key] = function timed(dt) {
+          const t = now();
+          try { return f.call(sys, dt); } finally { note(sys.name, now() - t); }
+        };
+      }
+    }
+  }
+
+  function scan(x, z) {
+    let best = 1e12;
+    const vs = game.vehicles || [], own = game.player.vehicle;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (v === own || v.kind !== 'car') continue;
+      const dx = v.x - x, dz = v.z - z, d = dx * dx + dz * dz;
+      if (d < best) best = d;
+    }
+    const car = best < 998 * 998 ? Math.sqrt(best) : 999;
+    best = 1e12;
+    const slots = game.peds && game.peds.slots ? game.peds.slots : null;
+    if (slots) {
+      for (let i = 0; i < slots.length; i++) {
+        const p = slots[i].ped;
+        if (!p || !p.active) continue;
+        const dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz;
+        if (d < best) best = d;
+      }
+    }
+    const ped = best < 998 * 998 ? Math.sqrt(best) : 999;
+    // Somebody or something that was not near a moment ago: a likely pop-in.
+    if ((car < 40 && nearCar - car > 30) || (ped < 25 && nearPed - ped > 15)) rec.tag(TAG.spawn);
+    nearCar = car;
+    nearPed = ped;
+  }
+
+  const probe = {
+    rec,
+    /** Every fixed step that ran (not paused). */
+    step() {
+      steps++;
+    },
+    /** The slowest system call: { name, ms } of the window, { allName, allMs, allAt } since the start. */
+    slowest: () => slow,
+    /** Every drawn frame; dt is the frame's length in seconds. */
+    frame(dt) {
+      timeSystems();
+      const paused = !!game.paused || !!(game.titleCam && game.titleCam.active);
+      if (paused) {
+        wasPaused = true;
+        steps = 0;
+        return;
+      }
+      const ct = game.camTarget, cam = game.camera, p = game.player;
+      const x = ct ? ct.x : p.x, z = ct ? ct.z : p.z;
+      if (wasPaused) {
+        wasPaused = false;
+        rec.tag(TAG.resume);
+      }
+      if (have && (Math.abs(x - lastX) > TELEPORT_M || Math.abs(z - lastZ) > TELEPORT_M)) rec.tag(TAG.respawn);
+      lastX = x;
+      lastZ = z;
+      have = true;
+      if (frame++ % SCAN_EVERY === 0) scan(x, z);
+      // Graphics changes and street tiles, read from counters that already exist.
+      const gr = game.graphics, rn = game.renderer;
+      const ratio = rn && rn.getPixelRatio ? rn.getPixelRatio() : 0;
+      const shed = gr && gr.res ? gr.res.shed || 0 : 0;
+      if (lastQuality >= 0 && (game.quality !== lastQuality || ratio !== lastRatio || shed !== lastShed)) rec.tag(TAG.quality);
+      lastQuality = game.quality;
+      lastRatio = ratio;
+      lastShed = shed;
+      const st = game.cityMesh && game.cityMesh.userData ? game.cityMesh.userData.stream : null;
+      if (st && st.stats) {
+        if (lastBuilt >= 0 && st.stats.built !== lastBuilt) rec.tag(TAG.tile);
+        lastBuilt = st.stats.built;
+      }
+      const f = rec.next;
+      f.ms = dt * 1000;
+      // How long this frame's own steps took (a diagnostic only, never read by the game's logic).
+      f.work = game.frameStartMs >= 0 && typeof performance !== 'undefined' ? performance.now() - game.frameStartMs : 0;
+      f.moved = ct && ct.dt > 0 ? ct.dt : 0;
+      f.steps = steps;
+      steps = 0;
+      f.x = x;
+      f.z = z;
+      f.heading = ct ? ct.heading : p.heading;
+      f.speed = ct ? ct.speed || 0 : 0;
+      f.cx = cam ? cam.position.x : x;
+      f.cz = cam ? cam.position.z : z;
+      const info = rn ? rn.info : null;
+      f.calls = gr && gr.calls ? gr.calls : info ? info.render.calls : 0;
+      f.tris = gr && gr.triangles ? gr.triangles : info ? info.render.triangles : 0;
+      f.programs = info && info.programs ? info.programs.length : 0;
+      f.car = nearCar;
+      f.ped = nearPed;
+      rec.commit();
+    },
+    /** The player's MARK button: tags this moment. */
+    mark() {
+      rec.tag(TAG.mark);
+    },
+    /** The window as numbers (core/flightrec.js summarize). */
+    summary(seconds) {
+      return summarize(rec, seconds || rec.seconds);
+    },
+    /** The report text. env: { version, width, height, dpr, ua } (what only the page knows). */
+    report(env = {}) {
+      const gr = game.graphics;
+      const tier = gr && gr.tierNow ? gr.tierNow() : null;
+      const errs = game.errors && game.errors.list ? game.errors.list.map((e) => `${e.where}: ${e.message} (x${e.n})`) : [];
+      return formatReport(rec, {
+        version: env.version, width: env.width, height: env.height, dpr: env.dpr, ua: env.ua,
+        map: game.city ? game.city.mapId || game.city.map || '' : '',
+        tier: tier ? tier.name : game.quality <= 0.75 ? 'Low' : game.quality > 1 ? 'High' : 'Normal',
+        ratio: tier ? Math.round(tier.ratio * 100) / 100 : 0,
+        shed: tier ? tier.shed : 0,
+        mode: game.player ? game.player.mode : '',
+        settings: game.progress ? game.progress.settings : null,
+        errors: errs,
+        slowsys: slow.allMs > 0 ? slow : null,
+      });
+    },
+  };
+  return probe;
+}

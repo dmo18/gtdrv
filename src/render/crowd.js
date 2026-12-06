@@ -60,8 +60,14 @@ export function createCrowd(maxPeople = 48) {
   mesh.count = 0;
   const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
   let n = 0, people = 0;
-  // Per-person frame, set by add(): origin, heading terms, scales.
-  let ox = 0, oy = 0, oz = 0, ch = 1, sh = 0, sy = 1, sg = 1, cols = null;
+  // Per-person frame, set by add(): origin, heading terms, scales. Kept in
+  // one typed array (and the limb's end beside it): a number written to a
+  // closure variable is boxed, 1,000 small objects a frame for a full
+  // crowd (0.17.1 glitch hunt: 14 KB of garbage a drawn frame).
+  const F = new Float64Array(10);
+  const OX = 0, OY = 1, OZ = 2, CH = 3, SH = 4, SY = 5, SG = 6, LX = 7, LY = 8, LA = 9;
+  F[CH] = F[SY] = F[SG] = 1;
+  let cols = null;
 
   // One stretched sphere: center (x, y, z) in the person's frame (x forward,
   // y up, z right), turned by `a` about z, radii rx (forward), ry (along the
@@ -69,6 +75,7 @@ export function createCrowd(maxPeople = 48) {
   function part(x, y, z, a, rx, ry, rz, ci) {
     if (n >= max) return;
     const ca = Math.cos(a), sa = Math.sin(a);
+    const ox = F[OX], oy = F[OY], oz = F[OZ], ch = F[CH], sh = F[SH], sy = F[SY], sg = F[SG];
     const o = n * 16;
     x *= sg; z *= sg; y *= sy;
     rx *= sg; rz *= sg;
@@ -91,11 +98,10 @@ export function createCrowd(maxPeople = 48) {
     const kx = jx + s1 * l1, ky = jy - c1a * l1;
     const a = a1 + a2, s2 = Math.sin(a), c2a = Math.cos(a);
     part(kx + s2 * l2 * 0.5, ky - c2a * l2 * 0.5, jz, a, r2, l2 * 0.58, r2, c2);
-    limbX = kx + s2 * l2;
-    limbY = ky - c2a * l2;
-    limbA = a;
+    F[LX] = kx + s2 * l2;
+    F[LY] = ky - c2a * l2;
+    F[LA] = a;
   }
-  let limbX = 0, limbY = 0, limbA = 0;
 
   return {
     mesh,
@@ -107,9 +113,9 @@ export function createCrowd(maxPeople = 48) {
     /** One person at (x, y, z) facing `heading`, in pose `o`, with resolved look `L`. */
     add(x, y, z, heading, o, L) {
       if (n + CROWD_PARTS > max) return false;
-      ox = x; oy = y; oz = z;
-      ch = Math.cos(heading); sh = Math.sin(heading);
-      sy = L.height || 1; sg = L.girth || 1;
+      F[OX] = x; F[OY] = y; F[OZ] = z;
+      F[CH] = Math.cos(heading); F[SH] = Math.sin(heading);
+      F[SY] = L.height || 1; F[SG] = L.girth || 1;
       cols = colorsOf(L);
       const wide = 0.93 + L.build * 0.15, belly = L.belly || 0;
       const hx = o.shift, hy = HIP_Y + o.bob;
@@ -121,9 +127,9 @@ export function createCrowd(maxPeople = 48) {
       part(nx - 0.004, ny + 0.15, 0, o.lean + o.head - 0.25, 0.102, 0.1, 0.088, 4);
       // Legs, then a foot on the end of each shin.
       limb(hx, hy, -LEG_Z, o.legL, o.kneeL, THIGH, SHIN, 0.082, 0.062, 1, 2);
-      part(limbX + 0.05 * Math.cos(limbA), limbY - 0.02, -LEG_Z, limbA, 0.12, 0.045, 0.05, 5);
+      part(F[LX] + 0.05 * Math.cos(F[LA]), F[LY] - 0.02, -LEG_Z, F[LA], 0.12, 0.045, 0.05, 5);
       limb(hx, hy, LEG_Z, o.legR, o.kneeR, THIGH, SHIN, 0.082, 0.062, 1, 2);
-      part(limbX + 0.05 * Math.cos(limbA), limbY - 0.02, LEG_Z, limbA, 0.12, 0.045, 0.05, 5);
+      part(F[LX] + 0.05 * Math.cos(F[LA]), F[LY] - 0.02, LEG_Z, F[LA], 0.12, 0.045, 0.05, 5);
       // Arms from the shoulders, which ride on the leaning chest.
       const az = armZ(L.build) + 0.01, sx = hx + ls * TORSO_UP, sY = hy + lc * TORSO_UP;
       limb(sx, sY, -az, o.armL, o.elbowL, UPPER, FORE, 0.052, 0.042, 6, 7);

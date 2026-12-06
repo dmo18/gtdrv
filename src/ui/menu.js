@@ -21,6 +21,7 @@ import { TEXT_SIZES } from '../core/access.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows } from '../core/uikit.js';
+import { renderFeedback, createMarkButton } from './feedback.js';
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -359,6 +360,7 @@ const ICON = {
   daily: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   customize: '<path d="M14 4l6 6-8 8H6v-6z"/><path d="M11 7l6 6"/>',
   intro: '<path d="M6 5l8 7-8 7z"/><path d="M18 5v14"/>',
+  feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
 };
 const icon = (name) => (ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>' : '');
 const h = (tag, cls, text) => {
@@ -614,9 +616,13 @@ export function createMenu(root, game, economy) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });
     }
+    // The last 20 s of play as a text report (ui/feedback.js).
+    tile('feedback', 'Send feedback', 'Last 20 seconds', () => go('feedback'));
     box.appendChild(tiles);
     body.appendChild(box);
   }
+  const markBtn = createMarkButton(root, game);
+  const renderFeedbackPage = () => renderFeedback(body, game, { version, mark: markBtn, rerender: () => render() });
 
   // ---------- Stores: every walk-in store, how far, and a ROUTE button ----------
   function routeStore(row) {
@@ -1206,6 +1212,7 @@ export function createMenu(root, game, economy) {
     records: { title: 'Records', render: renderRecords },
     daily: { title: 'Daily Three', render: renderDaily },
     customize: { title: 'Customize', render: renderCustomize },
+    feedback: { title: 'Send feedback', render: renderFeedbackPage },
   };
   const screenOf = (id) => BUILTIN[id] || screens.get(id) || null;
   const isTop = (id) => TABS.some(([t]) => t === id);

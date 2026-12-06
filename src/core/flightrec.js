@@ -1,0 +1,282 @@
+// Flight recorder: an always-on ring of the last seconds of play, one
+// sample a drawn frame, in fixed typed arrays (nothing is allocated while
+// recording). The pause menu's SEND FEEDBACK card turns it into a short
+// text report (formatReport) the player can paste into a chat. Pure: no
+// DOM, no three.js, no clock of its own (the caller hands in the times).
+
+/** Event tags, one bit each, kept with the frame they happened in. */
+export const TAG = {
+  collision: 1, // the player's craft hit something
+  respawn: 2, // respawn, travel or any teleport
+  tile: 4, // a street tile finished building this frame
+  quality: 8, // graphics tier, shed step or pixel ratio changed
+  long: 16, // a frame over LONG_MS
+  mark: 32, // the player tapped MARK
+  prop: 64, // a prop was broken
+  mode: 128, // got in or out of a craft
+  resume: 256, // first frame after a pause
+  spawn: 512, // a car or a person appeared near the player
+};
+export const TAG_NAMES = Object.keys(TAG);
+export const LONG_MS = 50;
+export const SLOW_MS = 33.4;
+export const BUSY_MS = 12; // a frame whose own steps took this long was late because of the game's code, not the picture
+// Jumps: the drawn car against what its speed asks for between two frames.
+export const JUMP_M = 0.3; // 1 ft
+export const BACK_M = 0.12;
+export const CAM_JUMP_M = 0.45;
+const QUIET_FRAMES = 20; // after a collision or teleport nothing counts as a jump
+
+const FIELDS = ['ms', 'work', 'moved', 'x', 'z', 'heading', 'speed', 'cx', 'cz', 'car', 'ped'];
+
+/**
+ * createFlightRecorder({ seconds, capacity }): `seconds` is the window a
+ * report covers, `capacity` the frames kept (2400 holds 20 s at 120 Hz).
+ */
+export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
+  const n = capacity | 0;
+  const rec = {
+    seconds,
+    capacity: n,
+    count: 0, // samples held (up to capacity)
+    head: 0, // where the next sample goes
+    ms: new Float32Array(n), // length of the drawn frame
+    work: new Float32Array(n), // ms the frame's own steps took (0: not measured)
+    moved: new Float32Array(n), // simulated seconds the drawn car moved through (0: none)
+    steps: new Uint8Array(n), // fixed steps run in the frame
+    x: new Float32Array(n), // the craft as drawn
+    z: new Float32Array(n),
+    heading: new Float32Array(n),
+    speed: new Float32Array(n), // m/s
+    cx: new Float32Array(n), // camera
+    cz: new Float32Array(n),
+    calls: new Uint16Array(n),
+    tris: new Uint32Array(n),
+    programs: new Uint8Array(n),
+    car: new Float32Array(n), // nearest other car, m (999: none)
+    ped: new Float32Array(n), // nearest person, m
+    tags: new Uint16Array(n),
+    // The frame being filled: set its fields, then commit().
+    next: { ms: 0, work: 0, moved: 0, steps: 0, x: 0, z: 0, heading: 0, speed: 0, cx: 0, cz: 0, calls: 0, tris: 0, programs: 0, car: 999, ped: 999 },
+    pending: 0, // tags waiting for the next commit
+    // Since the recorder was made (or reset): plain counters, no buffer.
+    total: { frames: 0, ms: 0, slow: 0, long: 0, over100: 0, worst: 0, marks: 0 },
+    /** Tag the frame being recorded (TAG.collision, ...). */
+    tag(bit) {
+      rec.pending |= bit;
+    },
+    commit() {
+      const i = rec.head, f = rec.next, t = rec.total;
+      const ms = f.ms > 0 ? f.ms : 0;
+      let tags = rec.pending;
+      rec.pending = 0;
+      if (ms > LONG_MS) tags |= TAG.long;
+      if (tags & TAG.mark) t.marks++;
+      rec.ms[i] = ms;
+      rec.work[i] = f.work > 0 ? f.work : 0;
+      rec.moved[i] = f.moved > 0 ? f.moved : 0;
+      rec.steps[i] = f.steps > 255 ? 255 : f.steps;
+      rec.x[i] = f.x;
+      rec.z[i] = f.z;
+      rec.heading[i] = f.heading;
+      rec.speed[i] = f.speed;
+      rec.cx[i] = f.cx;
+      rec.cz[i] = f.cz;
+      rec.calls[i] = f.calls > 65535 ? 65535 : f.calls;
+      rec.tris[i] = f.tris;
+      rec.programs[i] = f.programs > 255 ? 255 : f.programs;
+      rec.car[i] = f.car;
+      rec.ped[i] = f.ped;
+      rec.tags[i] = tags;
+      rec.head = (i + 1) % n;
+      if (rec.count < n) rec.count++;
+      t.frames++;
+      t.ms += ms;
+      if (ms > SLOW_MS) t.slow++;
+      if (ms > LONG_MS) t.long++;
+      if (ms > 100) t.over100++;
+      if (ms > t.worst) t.worst = ms;
+    },
+    reset() {
+      rec.count = 0;
+      rec.head = 0;
+      rec.pending = 0;
+      const t = rec.total;
+      t.frames = t.ms = t.slow = t.long = t.over100 = t.worst = t.marks = 0;
+    },
+  };
+  return rec;
+}
+
+export function tagNames(bits) {
+  let s = '';
+  for (let k = 0; k < TAG_NAMES.length; k++) if (bits & (1 << k)) s += (s ? ',' : '') + TAG_NAMES[k];
+  return s;
+}
+
+const angle = (a) => {
+  let d = a % (2 * Math.PI);
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+};
+
+/**
+ * The window as numbers (built on a tap, never per frame). Returns
+ * { frames, seconds, avgMs, medianMs, p95Ms, worstMs, slow, long, steps: [n0, n1, n2, n3plus],
+ *   busy (frames whose steps took over BUSY_MS), calls, tris, programs, speed, nearest, worst: [...], jumps: [...], events: [...], marks: [...] }.
+ * Times are seconds before the newest frame (0 is now, larger is earlier).
+ */
+export function summarize(rec, seconds = rec.seconds) {
+  const n = rec.capacity;
+  // Walk back from the newest sample until the window is full.
+  let frames = 0, span = 0;
+  while (frames < rec.count) {
+    const i = (rec.head - 1 - frames + 2 * n) % n;
+    if (span + rec.ms[i] / 1000 > seconds && frames > 0) break;
+    span += rec.ms[i] / 1000;
+    frames++;
+  }
+  const first = (rec.head - frames + 2 * n) % n;
+  const at = (k) => (first + k) % n;
+  const out = {
+    frames, seconds: span, avgMs: 0, medianMs: 0, p95Ms: 0, worstMs: 0, slow: 0, long: 0, busy: 0, steps: [0, 0, 0, 0],
+    calls: { max: 0, avg: 0 }, tris: { max: 0, avg: 0 }, programs: 0,
+    speed: { avg: 0, max: 0 }, nearest: { car: 999, ped: 999 },
+    worst: [], jumps: [], events: [], marks: [],
+  };
+  if (!frames) return out;
+  const sorted = new Float32Array(frames);
+  const ago = new Float32Array(frames); // seconds before the newest frame's end
+  let t = span, sumCalls = 0, sumTris = 0, sumSpeed = 0, quiet = QUIET_FRAMES, lastTags = 0;
+  for (let k = 0; k < frames; k++) {
+    const i = at(k), ms = rec.ms[i], tags = rec.tags[i];
+    t -= ms / 1000;
+    ago[k] = Math.max(0, t);
+    sorted[k] = ms;
+    if (ms > SLOW_MS) out.slow++;
+    if (ms > LONG_MS) out.long++;
+    if (rec.work[i] > BUSY_MS) out.busy++;
+    out.steps[Math.min(3, rec.steps[i])]++;
+    if (rec.calls[i] > out.calls.max) out.calls.max = rec.calls[i];
+    if (rec.tris[i] > out.tris.max) out.tris.max = rec.tris[i];
+    if (rec.programs[i] > out.programs) out.programs = rec.programs[i];
+    sumCalls += rec.calls[i];
+    sumTris += rec.tris[i];
+    const sp = Math.abs(rec.speed[i]);
+    sumSpeed += sp;
+    if (sp > out.speed.max) out.speed.max = sp;
+    if (rec.car[i] < out.nearest.car) out.nearest.car = rec.car[i];
+    if (rec.ped[i] < out.nearest.ped) out.nearest.ped = rec.ped[i];
+    // Events: each tag once per run of frames that carry it.
+    const fresh = tags & ~lastTags & ~TAG.long;
+    if (fresh) out.events.push({ ago: ago[k], tags: fresh, x: rec.x[i], z: rec.z[i] });
+    lastTags = tags;
+    if (tags & TAG.mark) out.marks.push({ ago: ago[k], x: rec.x[i], z: rec.z[i], speed: rec.speed[i], worstMs: 0, jumpM: 0 });
+    // Jumps: the drawn craft against its speed, and the camera against the craft.
+    if (tags & (TAG.collision | TAG.respawn | TAG.mode | TAG.resume)) quiet = 0;
+    else quiet++;
+    if (k > 0 && quiet > QUIET_FRAMES && rec.moved[i] > 0) {
+      const j = at(k - 1);
+      const dx = rec.x[i] - rec.x[j], dz = rec.z[i] - rec.z[j];
+      const h = rec.heading[j], dir = rec.speed[j] < 0 ? -1 : 1;
+      const along = (dx * Math.cos(h) + dz * Math.sin(h)) * dir;
+      const want = (Math.abs(rec.speed[i]) + Math.abs(rec.speed[j])) * 0.5 * rec.moved[i];
+      const err = along - want;
+      const turn = Math.abs(angle(rec.heading[i] - h));
+      let kind = '', size = 0;
+      if (sp > 3 && along < -BACK_M) { kind = 'back'; size = -along; } else if (Math.abs(err) > JUMP_M && Math.abs(err) > want * 0.5) { kind = err > 0 ? 'ahead' : 'short'; size = Math.abs(err); } else if (turn < 0.03) {
+        const g1 = Math.hypot(rec.x[i] - rec.cx[i], rec.z[i] - rec.cz[i]), g0 = Math.hypot(rec.x[j] - rec.cx[j], rec.z[j] - rec.cz[j]);
+        if (Math.abs(g1 - g0) > CAM_JUMP_M) { kind = 'camera'; size = Math.abs(g1 - g0); }
+      }
+      if (kind) out.jumps.push({ ago: ago[k], kind, m: size, speed: rec.speed[i], x: rec.x[i], z: rec.z[i], ms });
+    }
+  }
+  // Each mark: the worst frame and the largest jump in the 2 s before it.
+  for (const m of out.marks) {
+    for (let k = 0; k < frames; k++) if (ago[k] >= m.ago && ago[k] <= m.ago + 2 && rec.ms[at(k)] > m.worstMs) m.worstMs = rec.ms[at(k)];
+    for (const j of out.jumps) if (j.ago >= m.ago && j.ago <= m.ago + 2 && j.m > m.jumpM) m.jumpM = j.m;
+  }
+  // The ten longest frames, longest first.
+  const order = [];
+  for (let k = 0; k < frames; k++) order.push(k);
+  order.sort((a, b) => rec.ms[at(b)] - rec.ms[at(a)]);
+  for (let q = 0; q < Math.min(10, frames); q++) {
+    const k = order[q], i = at(k);
+    out.worst.push({ ago: ago[k], ms: rec.ms[i], work: rec.work[i], steps: rec.steps[i], speed: rec.speed[i], x: rec.x[i], z: rec.z[i], tags: rec.tags[i] });
+  }
+  out.jumps.sort((a, b) => b.m - a.m);
+  if (out.jumps.length > 12) out.jumps.length = 12;
+  if (out.events.length > 40) out.events.splice(0, out.events.length - 40);
+  sorted.sort();
+  out.medianMs = sorted[frames >> 1];
+  out.p95Ms = sorted[Math.min(frames - 1, Math.floor(frames * 0.95))];
+  out.worstMs = sorted[frames - 1];
+  out.avgMs = (span * 1000) / frames;
+  out.calls.avg = sumCalls / frames;
+  out.tris.avg = sumTris / frames;
+  out.speed.avg = sumSpeed / frames;
+  return out;
+}
+
+const MPH = 2.23694, FT = 3.28084;
+const r0 = (v) => String(Math.round(v));
+const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const k1 = (v) => (v >= 1000 ? r0(v / 1000) + 'k' : r0(v));
+const near = (m) => (m >= 999 ? 'none' : r0(m * FT) + ' ft');
+
+/**
+ * The report as plain text, short enough to paste into a chat.
+ * info: { version, map, width, height, dpr, tier, ratio, shed, ua, mode, settings: {key: value}, errors: [text] }.
+ */
+export function formatReport(rec, info = {}, seconds = rec.seconds) {
+  const s = summarize(rec, seconds), t = rec.total, L = [];
+  L.push(`RUSTWATER FEEDBACK v${info.version || '?'}${info.map ? ' ' + info.map : ''}`);
+  L.push(`screen ${r0(info.width || 0)}x${r0(info.height || 0)} at ${info.dpr || 1}x, tier ${info.tier || '?'}${info.ratio ? ' drawn at ' + info.ratio + 'x' : ''}${info.shed ? ', shed ' + info.shed : ''}${info.mode ? ', in ' + info.mode : ''}`);
+  if (!s.frames) {
+    L.push('no frames recorded yet');
+  } else {
+    L.push(`last ${r1(s.seconds)} s: ${s.frames} frames, ${r0(1000 / s.avgMs)} fps, frame ms avg ${r1(s.avgMs)} median ${r1(s.medianMs)} p95 ${r1(s.p95Ms)} worst ${r0(s.worstMs)}`);
+    L.push(`slow frames: ${s.slow} over 33 ms, ${s.long} over 50 ms, ${s.busy} with steps over ${BUSY_MS} ms; steps per frame 0/1/2/3+: ${s.steps.join('/')}`);
+    L.push(`draw calls max ${s.calls.max} avg ${r0(s.calls.avg)}, triangles max ${k1(s.tris.max)} avg ${k1(s.tris.avg)}, programs ${s.programs}`);
+    L.push(`speed avg ${r0(s.speed.avg * MPH)} max ${r0(s.speed.max * MPH)} mph; nearest car ${near(s.nearest.car)}, person ${near(s.nearest.ped)}`);
+    const head = 'worst frames (s ago, ms, steps, step ms, mph, map x z, tags):';
+    L.push(head);
+    for (const w of s.worst) {
+      if (w.ms <= SLOW_MS && L[L.length - 1] !== head) break;
+      L.push(` -${r1(w.ago)} ${r0(w.ms)} ${w.steps} ${r0(w.work)} ${r0(Math.abs(w.speed) * MPH)} ${r0(w.x)} ${r0(w.z)} ${tagNames(w.tags) || '-'}`);
+    }
+    if (s.jumps.length) {
+      L.push('jumps (s ago, kind, ft, mph, frame ms, map x z):');
+      for (const j of s.jumps) L.push(` -${r1(j.ago)} ${j.kind} ${r1(j.m * FT)} ${r0(Math.abs(j.speed) * MPH)} ${r0(j.ms)} ${r0(j.x)} ${r0(j.z)}`);
+    } else L.push('jumps: none');
+    if (s.marks.length) {
+      L.push('marks (s ago, mph, map x z, worst ms and largest jump ft in the 2 s before):');
+      for (const m of s.marks) L.push(` -${r1(m.ago)} ${r0(Math.abs(m.speed) * MPH)} ${r0(m.x)} ${r0(m.z)} ${r0(m.worstMs)} ${r1(m.jumpM * FT)}`);
+    } else L.push('marks: none');
+    if (s.events.length) {
+      let line = 'events:';
+      for (const e of s.events) line += ` -${r1(e.ago)} ${tagNames(e.tags)};`;
+      L.push(line);
+    } else L.push('events: none');
+  }
+  L.push(`since start: ${r0(t.ms / 1000)} s played, ${t.frames} frames, ${t.slow} over 33 ms, ${t.long} over 50 ms, ${t.over100} over 100 ms, worst ${r0(t.worst)} ms, marks ${t.marks}`);
+  if (info.slowsys) {
+    const q = info.slowsys;
+    L.push(`slowest part (one call): ${q.name || '?'} ${r1(q.ms)} ms in the last ${r0(rec.seconds)} s; since start ${q.allName || '?'} ${r1(q.allMs)} ms at ${r0(q.allAt / 1000)} s played`);
+  }
+  if (info.settings) {
+    let line = 'settings:';
+    for (const k of Object.keys(info.settings).sort()) {
+      const v = info.settings[k];
+      if (v === null || v === undefined || typeof v === 'object' || typeof v === 'function') continue;
+      line += ` ${k}=${typeof v === 'number' ? Math.round(v * 100) / 100 : v}`;
+    }
+    L.push(line);
+  }
+  if (info.errors && info.errors.length) L.push('errors: ' + info.errors.slice(0, 5).join(' | '));
+  if (info.ua) L.push('browser: ' + info.ua);
+  return L.join('\n');
+}
+// Keep the field list honest for tests (every Float32 field exists on a recorder).
+export const FLOAT_FIELDS = FIELDS;

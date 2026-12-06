@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld, fillCollision, attachLotCollision } from '../src/world/collision.js';
 import { createRng } from '../src/core/rng.js';
-import { createPeds, LINE_CHECKS_PER_STEP, SPAWN_TRIES_PER_STEP } from '../src/systems/peds.js';
+import { createPeds, LINE_CHECKS_PER_STEP, SPAWN_TRIES_PER_STEP, WORK_SLICES_PER_STEP } from '../src/systems/peds.js';
 import { PERSON_PALETTES } from '../src/render/personmesh.js';
 
 const DT = 1 / 60;
@@ -77,4 +77,55 @@ test('the person bodies are built in the later queue, never inside a peds step',
   assert.ok(peds.count > 4, `a crowd stands (${peds.count})`);
   assert.equal(builds, built, 'no body geometry built inside a step');
   assert.ok(worstQ <= QUERY_BOUND, `worst step ${worstQ} queries, bound ${QUERY_BOUND}`);
+});
+
+// 0.17.0 on the owner's phone: one peds step of 1.66 s on South Beach. The
+// cause was asks of ground nobody had stood on yet (a cold spot of the drawn
+// ground costs 0.2 to 0.5 ms on a desktop, and one step asked hundreds: line
+// checks, the look across a road, bench lines, every person's height). Those
+// asks now wait in the work queue; a step may not make one cold ask itself.
+test('South Beach: no peds step asks the ground a cold spot outside the work queue', async () => {
+  const { groundOf } = await import('../src/world/ground.js');
+  const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8'));
+  const city = createMiamiCity(data, { region: 'south-beach' });
+  const col = createCollisionWorld();
+  fillCollision(city, col);
+  const layer = attachLotCollision(city, col);
+  for (const l of city.lots) layer.prepare(l.x0, l.z0, l.x1, l.z1);
+  const sp = { x: 4959, z: -124 };
+  const game = {
+    city, collision: col, rng: createRng(5), vehicles: [], actors: [], time: 0, clock: 13, quality: 1, later: () => {},
+    player: { x: sp.x, z: sp.z, y: 0, heading: 0, vehicle: null }, events: { emit() {}, on() {} },
+  };
+  const peds = createPeds(game);
+  const G = groundOf(city);
+  assert.equal(typeof city.surfaceAtJob, 'function', 'the sliced ask is attached');
+  // A cold ask: the plain surfaceAt where surfaceTry does not know the answer yet.
+  let cold = 0, worstCold = 0, slices = 0, worstSlices = 0;
+  const plain = city.surfaceAt;
+  city.surfaceAt = (x, z) => { if (G.surfaceTry(x, z) < 0) cold++; return plain(x, z); };
+  const job = city.surfaceAtJob;
+  city.surfaceAtJob = function* counted(x, z, over) {
+    const g = job(x, z, over);
+    for (;;) { const r = g.next(); if (r.done) return r.value; slices++; yield r.value; }
+  };
+  const way = [[4861, 381], [4967, 297], [4947, 187], [4880, 100], [4794, 588]];
+  let wi = 0, sum = 0;
+  const N = 60 * 120;
+  for (let i = 0; i < N; i++) {
+    const w = way[wi], dx = w[0] - game.player.x, dz = w[1] - game.player.z, d = Math.hypot(dx, dz);
+    if (d < 5) wi = (wi + 1) % way.length;
+    else { game.player.x += (dx / d) * 12 * DT; game.player.z += (dz / d) * 12 * DT; }
+    game.time += DT;
+    cold = 0;
+    slices = 0;
+    peds.fixedUpdate(DT);
+    if (cold > worstCold) worstCold = cold;
+    if (slices > worstSlices) worstSlices = slices;
+    sum += peds.count;
+  }
+  assert.equal(worstCold, 0, `worst step made ${worstCold} cold ground asks`);
+  assert.ok(worstSlices <= WORK_SLICES_PER_STEP, `worst step worked ${worstSlices} slices, budget ${WORK_SLICES_PER_STEP}`);
+  assert.ok(sum / N > 15, `the crowd still fills (${(sum / N).toFixed(1)} people on average)`);
+  assert.ok(peds.stats.started > 0, 'people still cross streets');
 });

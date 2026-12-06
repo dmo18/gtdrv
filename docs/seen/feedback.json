@@ -1,0 +1,35 @@
+{
+  "item": "feedback",
+  "pass": true,
+  "ms": 137807,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "markButtonPx": 48,
+    "markOnTop": 1,
+    "markOverlaps": 0,
+    "markGapToPausePx": 580,
+    "markCounted": 1,
+    "tileHeightPx": 68,
+    "reportLines": 16,
+    "reportChars": 1302,
+    "minFontPx": 16,
+    "minButtonPx": 48,
+    "cardScrollPx": 50,
+    "hasVersion": 1,
+    "hasFrames": 1,
+    "hasMark": 1,
+    "hasSettings": 1,
+    "copied": 1,
+    "toggleWorks": 1
+  },
+  "pictures": [
+    "docs/preview/seen-feedback-hud.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

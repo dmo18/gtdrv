@@ -1,0 +1,195 @@
+// The flight recorder (core/flightrec.js) and its probe (core/flightprobe.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createFlightRecorder, summarize, formatReport, tagNames, TAG, LONG_MS, FLOAT_FIELDS } from '../src/core/flightrec.js';
+import { createFlightProbe } from '../src/core/flightprobe.js';
+import { createEvents } from '../src/core/events.js';
+
+// Drives straight east at `speed` for `frames` frames of `ms` each.
+function drive(rec, frames, ms = 1000 / 60, speed = 15, edit = null) {
+  let x = rec.count ? rec.x[(rec.head - 1 + rec.capacity) % rec.capacity] : 0;
+  for (let i = 0; i < frames; i++) {
+    const f = rec.next;
+    f.ms = ms; f.moved = ms / 1000; f.steps = 1; f.heading = 0; f.speed = speed;
+    x += speed * ms / 1000;
+    f.x = x; f.z = 0; f.cx = x - 7; f.cz = 0; f.calls = 100; f.tris = 150000; f.programs = 59; f.car = 40; f.ped = 30;
+    if (edit) edit(f, i);
+    x = f.x;
+    rec.commit();
+  }
+}
+
+test('flight recorder: fixed typed arrays, the ring wraps and keeps the newest frames', () => {
+  const rec = createFlightRecorder({ seconds: 20, capacity: 100 });
+  const arrays = FLOAT_FIELDS.map((k) => rec[k]);
+  for (const a of arrays) assert.ok(a instanceof Float32Array && a.length === 100);
+  drive(rec, 250);
+  assert.equal(rec.count, 100);
+  assert.equal(rec.head, 50);
+  FLOAT_FIELDS.forEach((k, i) => assert.equal(rec[k], arrays[i], k + ' was not replaced'));
+  assert.equal(rec.total.frames, 250);
+  const s = summarize(rec);
+  assert.equal(s.frames, 100);
+  assert.ok(Math.abs(s.seconds - 100 / 60) < 0.01);
+  assert.equal(s.jumps.length, 0, 'a steady drive has no jumps');
+});
+
+test('flight recorder: the report window is the last 20 seconds', () => {
+  const rec = createFlightRecorder(); // 2400 frames
+  drive(rec, 2400, 1000 / 60);
+  const s = summarize(rec);
+  assert.ok(s.seconds <= 20 && s.seconds > 19.9, String(s.seconds));
+  assert.equal(s.frames, 1200);
+  // At 120 Hz the whole buffer is 20 s.
+  const r2 = createFlightRecorder();
+  drive(r2, 3000, 1000 / 120);
+  assert.equal(summarize(r2).frames, 2400);
+});
+
+test('flight recorder: long frames are tagged and the worst ten come out longest first', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 600, 1000 / 60, 15, (f, i) => { if (i % 50 === 7) { f.ms = 40 + i / 10; f.moved = 1 / 60; } });
+  const s = summarize(rec);
+  assert.equal(s.worst.length, 10);
+  for (let i = 1; i < 10; i++) assert.ok(s.worst[i - 1].ms >= s.worst[i].ms);
+  assert.ok(s.worst[0].ms > LONG_MS && (s.worst[0].tags & TAG.long));
+  assert.equal(s.slow, 12);
+  assert.equal(s.long, rec.total.long);
+  assert.ok(s.worstMs >= s.p95Ms && s.p95Ms >= s.medianMs);
+});
+
+test('flight recorder: a car drawn ahead and back again is reported as jumps, a crash is not', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 300, 1000 / 60, 15, (f, i) => {
+    if (i === 100) f.x += 1.5; // 5 ft ahead
+    if (i === 101) f.x -= 1.5 + 2 * 0.25; // and back behind where it was
+  });
+  let s = summarize(rec);
+  const kinds = s.jumps.map((j) => j.kind);
+  assert.ok(kinds.includes('ahead') && kinds.includes('back'), kinds.join());
+  assert.ok(Math.abs(s.jumps.find((j) => j.kind === 'ahead').m - 1.5) < 0.05);
+  assert.ok(Math.abs(s.jumps.find((j) => j.kind === 'back').m - 1.75) < 0.05);
+  // The same step right after a collision is the crash, not a glitch.
+  const r2 = createFlightRecorder();
+  drive(r2, 300, 1000 / 60, 15, (f, i) => {
+    if (i === 100) { r2.tag(TAG.collision); f.x -= 1; }
+    if (i === 105) f.x += 1;
+  });
+  s = summarize(r2);
+  assert.equal(s.jumps.length, 0);
+  assert.equal(s.events.length, 1);
+  assert.equal(tagNames(s.events[0].tags), 'collision');
+});
+
+test('flight recorder: the camera closing on the car on a straight is a camera jump', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 200, 1000 / 60, 15, (f, i) => { if (i === 120) f.cx += 1; });
+  const s = summarize(rec);
+  assert.ok(s.jumps.length >= 1 && s.jumps.every((j) => j.kind === 'camera'));
+});
+
+test('flight recorder: a mark carries the worst frame and jump of the 2 s before it', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 400, 1000 / 60, 15, (f, i) => {
+    if (i === 300) { f.ms = 80; f.moved = 2 / 60; f.x += 15 / 60; }
+    if (i === 330) rec.tag(TAG.mark);
+  });
+  const s = summarize(rec);
+  assert.equal(s.marks.length, 1);
+  assert.ok(Math.abs(s.marks[0].worstMs - 80) < 0.01);
+  assert.equal(rec.total.marks, 1);
+  assert.ok(Math.abs(s.marks[0].ago - 69 / 60) < 0.05);
+});
+
+test('flight recorder: the report is short plain text in US units with no long dashes', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 900, 1000 / 60, 13.4, (f, i) => { if (i === 500) { f.ms = 70; f.moved = 1 / 60; rec.tag(TAG.tile); } });
+  const text = formatReport(rec, { version: '0.17.1', map: 'south-beach', width: 915, height: 412, dpr: 3.5, tier: 'Normal', ratio: 2.25, shed: 0, mode: 'car', settings: { steering: 'wheel', quality: 1, nested: { a: 1 } }, ua: 'test' });
+  assert.match(text, /^RUSTWATER FEEDBACK v0\.17\.1 south-beach\n/);
+  assert.match(text, /screen 915x412 at 3\.5x, tier Normal drawn at 2\.25x/);
+  assert.match(text, /last 15\.\d s: 900 frames, 60 fps/);
+  assert.match(text, /speed avg 30 max 30 mph/);
+  assert.match(text, / -6\.\d 70 1 0 30 \d+ 0 tile,long/);
+  assert.match(text, /0 with steps over 12 ms/);
+  assert.match(text, /settings: quality=1 steering=wheel/);
+  assert.doesNotMatch(text, /nested/);
+  assert.doesNotMatch(text, /[–—]/);
+  assert.ok(text.length < 2500, 'report is ' + text.length + ' characters');
+  assert.match(formatReport(createFlightRecorder(), {}), /no frames recorded yet/);
+});
+
+test('flight recorder: a frame made late by its own steps is counted apart', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 300, 1000 / 60, 15, (f, i) => { f.work = i === 200 ? 41 : 2; if (i === 200) { f.ms = 50.1; f.moved = 3 / 60; f.x += 15 * 2 / 60; } });
+  const s = summarize(rec);
+  assert.equal(s.busy, 1);
+  assert.ok(Math.abs(s.worst[0].work - 41) < 0.01);
+  assert.match(formatReport(rec, {}), / -1\.\d 50 1 41 34 /);
+});
+
+test('flight probe: samples play only, counts steps, tags events, never throws on a bare game', () => {
+  const events = createEvents();
+  const car = { kind: 'car', x: 0, z: 0 };
+  const game = {
+    events, paused: false, quality: 1, vehicles: [car, { kind: 'car', x: 30, z: 40 }],
+    player: { vehicle: car, x: 0, z: 0, heading: 0, mode: 'car' },
+    camTarget: { x: 0, z: 0, heading: 0, speed: 10, dt: 1 / 60 },
+    camera: { position: { x: -7, y: 3, z: 0 } },
+    peds: { slots: [{ ped: { active: true, x: 0, z: 12 } }, { ped: { active: false, x: 0, z: 1 } }] },
+    progress: { settings: { steering: 'wheel' } },
+    errors: { list: [{ where: 'x.render', message: 'boom', n: 3 }] },
+  };
+  const probe = createFlightProbe(game);
+  const frame = () => { game.camTarget.x += 10 / 60; probe.step(); probe.frame(1 / 60); };
+  for (let i = 0; i < 60; i++) frame();
+  assert.equal(probe.rec.count, 60);
+  assert.equal(probe.rec.steps[10], 1);
+  assert.ok(Math.abs(probe.rec.car[10] - 50) < 2.1);
+  assert.ok(Math.abs(probe.rec.ped[10] - 12) < 0.3);
+  game.paused = true;
+  for (let i = 0; i < 30; i++) frame();
+  assert.equal(probe.rec.count, 60, 'nothing is recorded while paused');
+  game.paused = false;
+  events.emit('vehicleImpact', car, 3);
+  events.emit('vehicleImpact', game.vehicles[1], 3); // somebody else's crash
+  probe.mark();
+  frame();
+  const tags = probe.rec.tags[60];
+  assert.equal(tagNames(tags), 'collision,mark,resume');
+  game.camTarget.x += 500; // a teleport
+  frame();
+  assert.ok(probe.rec.tags[61] & TAG.respawn);
+  const text = probe.report({ version: '0.17.1', width: 780, height: 360, dpr: 1, ua: 'node' });
+  assert.match(text, /RUSTWATER FEEDBACK v0\.17\.1/);
+  assert.match(text, /errors: x\.render: boom \(x3\)/);
+  assert.match(text, /marks \(s ago/);
+  // A game with almost nothing on it still records.
+  const bare = createFlightProbe({ player: { x: 1, z: 2, heading: 0 } });
+  bare.step();
+  bare.frame(1 / 60);
+  assert.equal(bare.rec.count, 1);
+  assert.match(bare.report(), /RUSTWATER FEEDBACK/);
+});
+
+test('flight probe: the report names the slowest system call', () => {
+  let clock = 0;
+  const slowOne = { name: 'peds', fixedUpdate() { clock += this.cost; }, cost: 2 };
+  const quick = { name: 'traffic', always() { clock += 1; } };
+  const game = { systems: [slowOne, quick], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [] };
+  const probe = createFlightProbe(game, { now: () => clock });
+  for (let i = 0; i < 600; i++) {
+    probe.frame(1 / 60); // wraps on the first frame
+    slowOne.cost = i === 100 ? 1660.6 : 2;
+    slowOne.fixedUpdate(1 / 60);
+    quick.always(1 / 60);
+    probe.step();
+  }
+  const q = probe.slowest();
+  assert.equal(q.allName, 'peds');
+  assert.ok(Math.abs(q.allMs - 1660.6) < 1e-6);
+  assert.match(probe.report({ version: 't' }), /slowest part \(one call\): peds 1660\.6 ms in the last 20 s; since start peds 1660\.6 ms at 2 s played/);
+  // Past the window the old spike leaves the "last 20 s" figure and stays in "since start".
+  for (let i = 0; i < 1500; i++) { probe.frame(1 / 60); slowOne.fixedUpdate(1 / 60); quick.always(1 / 60); }
+  assert.ok(probe.slowest().ms <= 2);
+  assert.match(probe.report({ version: 't' }), /since start peds 1660\.6 ms/);
+});
