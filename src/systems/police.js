@@ -2381,6 +2381,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   const sys = {
     name: 'police',
+    // The load screen builds the police car, tank and helicopter (game.js).
+    warm(n) {
+      return warmer.buildNow(game, n);
+    },
     heat,
     cars,
     // Start (core/quietstart.js): the patrol cars cruising at no heat go. Once at Start, never per step.

@@ -496,6 +496,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
   game.police = game.addSystem(createPolice(game));
+  // Every car body (and the police car, tank and helicopter) built now, a
+  // few between load steps, not one every six steps after Start (a 24 ms
+  // traffic step on a desktop about 2 s into play, 0.17.x hunt).
+  for (let k = 0; !game.traffic.warmed; k++) {
+    game.traffic.warm(4);
+    yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
+  }
+  game.police.warm(3);
   // Combat core and the systems built on it. Registered once here; the
   // later combat tasks fill these files without touching this one.
   yield { label: 'Setting the scene', pct: 70 };

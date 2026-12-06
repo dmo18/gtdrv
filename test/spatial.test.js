@@ -106,6 +106,21 @@ test('mesh warmer: behind the title screen it builds one every step', () => {
   assert.deepEqual(made, ['a', 'b', 'c']);
 });
 
+test('mesh warmer: the load screen builds a few at once, then steps build nothing', () => {
+  const made = [];
+  const game = { scene: {}, kinds: { car: { createMesh: (spec) => made.push(spec.id) } } };
+  const w = createWarmer([['car', { id: 'a' }], ['boat', { id: 'x' }], ['car', { id: 'b' }], ['car', { id: 'c' }]], 6, 2);
+  assert.equal(w.buildNow(game, 2), 2);
+  assert.deepEqual(made, ['a', 'b'], 'an unknown kind is skipped, not counted');
+  assert.equal(w.buildNow(game, 5), 1);
+  assert.ok(w.done);
+  for (let i = 0; i < 20; i++) assert.equal(w.step(game), false);
+  assert.deepEqual(made, ['a', 'b', 'c']);
+  const w2 = createWarmer([['car', { id: 'a' }]]);
+  assert.equal(w2.buildNow({}, 3), 0);
+  assert.ok(w2.done, 'no scene: nothing to warm');
+});
+
 // ---------------------------------------------------------------------------
 // The real map: the ambient systems drive round the start at 20 m/s.
 // ---------------------------------------------------------------------------

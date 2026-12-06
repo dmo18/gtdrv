@@ -129,3 +129,37 @@ test('South Beach: no peds step asks the ground a cold spot outside the work que
   assert.ok(sum / N > 15, `the crowd still fills (${(sum / N).toFixed(1)} people on average)`);
   assert.ok(peds.stats.started > 0, 'people still cross streets');
 });
+
+test('South Beach: fleeing people ask the ground through the work queue too', async () => {
+  const { groundOf } = await import('../src/world/ground.js');
+  const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8'));
+  const city = createMiamiCity(data, { region: 'south-beach' });
+  const col = createCollisionWorld();
+  fillCollision(city, col);
+  const layer = attachLotCollision(city, col);
+  for (const l of city.lots) layer.prepare(l.x0, l.z0, l.x1, l.z1);
+  const sp = { x: 4959, z: -124 };
+  const on = {};
+  const game = {
+    city, collision: col, rng: createRng(7), vehicles: [], actors: [], time: 0, clock: 13, quality: 1, later: () => {},
+    player: { x: sp.x, z: sp.z, y: 0, heading: 0, vehicle: null }, events: { emit() {}, on(k, f) { on[k] = f; } },
+  };
+  const peds = createPeds(game);
+  const G = groundOf(city);
+  let cold = 0, worstCold = 0, fled = 0;
+  const plain = city.surfaceAt;
+  city.surfaceAt = (x, z) => { if (G.surfaceTry(x, z) < 0) cold++; return plain(x, z); };
+  // A crowd first, then shots round the walk every 2 s; the walk moves on to new ground.
+  const N = 60 * 60;
+  for (let i = 0; i < N; i++) {
+    if (i > 600) game.player.z += 8 * DT;
+    game.time += DT;
+    if (i > 600 && i % 120 === 0 && on.shot) on.shot({ x: game.player.x + 6, z: game.player.z + 3 });
+    cold = 0;
+    peds.fixedUpdate(DT);
+    if (i > 600 && cold > worstCold) worstCold = cold;
+    for (const s of peds.slots) if (s.ped.active && s.ped.state === 'fleeing') fled++;
+  }
+  assert.ok(fled > 0, 'shots made people run');
+  assert.equal(worstCold, 0, `worst step made ${worstCold} cold ground asks with people running`);
+});

@@ -15,7 +15,7 @@ import { createCrowd } from '../render/crowd.js';
 import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
-import { inRoadway, inRoadwayTry, inRoadwayJob, leaveRoadJob, crossingAheadJob, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
+import { inRoadway, inRoadwayTry, inRoadwayJob, leaveRoadJob, crossingAheadJob, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, safeFleeDirJob, safeFleeDirTry, fleeOffRoadJob, fleeOffRoadTry, curbHoldTry, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
 import { PEOPLE } from '../core/realfeel.js';
 import { signalState } from '../world/citygen.js';
 import { createGridIndex, beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
@@ -389,6 +389,24 @@ function sense(ped, dt, ctx, vs) {
   } else ped.stillT = 0;
   if (st === 'fleeing') {
     if (ped.panicT <= 0) return;
+    if (ctx.ask) {
+      // Up to 22 ground asks (the turns round the heading, or the way off the
+      // roadway): answered now where the ground knows every spot, else
+      // through the work queue, one look at a time per person and at most
+      // FLEE_JOBS in it (a shot scares a whole block: the crossings and
+      // sidewalk lines keep their turn). Meanwhile the heading stays.
+      if (ped.fleeAsk) return;
+      const r = onRoad ? fleeOffRoadTry(city, x, z, ped.fdx, ped.fdz, FO) : safeFleeDirTry(city, x, z, ped.fdx, ped.fdz, FO);
+      if (r === 1) {
+        ped.fdx = FO.dx;
+        ped.fdz = FO.dz;
+      } else if (r < 0 && (ctx.fleeJobs | 0) < FLEE_JOBS) {
+        ped.fleeAsk = true;
+        ctx.fleeJobs = (ctx.fleeJobs | 0) + 1;
+        ctx.ask(fleeJob(ped, ctx, x, z, onRoad, ped.fdx, ped.fdz), true);
+      }
+      return;
+    }
     if (onRoad) {
       // Away from the danger when that way reaches a curb within 12 m, else the nearest curb.
       let clear = false;
@@ -465,6 +483,29 @@ function askSpot(ped, ctx, x, z) {
   ped.roadAsk = true;
   ped.spotAt = ctx.stepNo;
   ctx.ask(spotJob(ped, ctx.city, x, z), true);
+}
+
+// The flee heading worked out in slices (sense, fleeing): set when the
+// person still runs once the answer is in.
+const FLEE_JOBS = 4;
+const FO = { x: 0, z: 0, dx: 0, dz: 0 };
+function* fleeJob(ped, ctx, x, z, onRoad, fdx, fdz) {
+  const out = { x: 0, z: 0, dx: 0, dz: 0 }, city = ctx.city;
+  const ok = onRoad ? yield* fleeOffRoadJob(city, x, z, fdx, fdz, out, sliceOver) : yield* safeFleeDirJob(city, x, z, fdx, fdz, out, sliceOver);
+  ped.fleeAsk = false;
+  ctx.fleeJobs--;
+  if (!ok || !ped.active || ped.state !== 'fleeing') return;
+  ped.fdx = out.dx;
+  ped.fdz = out.dz;
+}
+
+// The spots a fleeing person's curb look needs (curbHoldTry said -1).
+function* curbJob(ped, ctx, city, x0, z0, x1, z1, x2, z2) {
+  yield* city.surfaceAtJob(x0, z0, sliceOver);
+  yield* city.surfaceAtJob(x1, z1, sliceOver);
+  yield* city.surfaceAtJob(x2, z2, sliceOver);
+  ped.curbAsk = false;
+  ctx.curbJobs--;
 }
 
 function* spotJob(ped, city, x, z) {
@@ -696,7 +737,25 @@ export function stepPed(ped, dt, ctx) {
   // the owner: "people jump in front of the car"): a flight that would be on
   // the road within a step or two holds at the curb instead. (A panic run
   // then turns a quarter, as when a wall blocks it.)
-  if (st === 'fleeing' && city && (wvx !== 0 || wvz !== 0) && curbHold(city, ped.x, ped.z, wvx, wvz)) {
+  // Spots the ground has not worked out keep the last answer while the work
+  // queue asks them (a step or two).
+  let hold = false;
+  if (st === 'fleeing' && city && (wvx !== 0 || wvz !== 0)) {
+    if (ctx.ask) {
+      const r = curbHoldTry(city, ped.x, ped.z, wvx, wvz);
+      if (r >= 0) hold = ped.curbHeld = r === 1;
+      else {
+        hold = ped.curbHeld === true;
+        if (!ped.curbAsk && (ctx.curbJobs | 0) < FLEE_JOBS) {
+          ped.curbAsk = true;
+          ctx.curbJobs = (ctx.curbJobs | 0) + 1;
+          const sp = Math.sqrt(wvx * wvx + wvz * wvz), ux = wvx / sp, uz = wvz / sp;
+          ctx.ask(curbJob(ped, ctx, city, ped.x, ped.z, ped.x + ux * 1.4, ped.z + uz * 1.4, ped.x + ux * 0.7, ped.z + uz * 0.7), true);
+        }
+      }
+    } else hold = curbHold(city, ped.x, ped.z, wvx, wvz);
+  }
+  if (hold) {
     wvx = 0;
     wvz = 0;
     accel = 40;

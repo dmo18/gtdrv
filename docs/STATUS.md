@@ -8,6 +8,38 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Traffic hitch after Start, fleeing people on the work queue (2026-12-06; not released, branch `worktree-trafhitch`)
+
+The traffic step of 24 ms (1x) and 118 ms (6x throttle) about 2 s after Start was the car body warmer: it built one of the 26 car bodies every six steps in the first 2.6 s of play when Start came quickly. Files: `src/core/spatial.js` (`buildNow`), `src/systems/traffic.js`, `src/systems/police.js`, `src/game.js` (load screen 'Placing traffic'), `src/core/pedsense.js`, `src/systems/peds.js`, `scripts/seen/hunt.mjs` (always prints the traffic and people worst step). Tests: one new in `test/spatial.test.js`, one in `test/peds-sense.test.js`, one in `test/peds-spike.test.js` (fails on the old people code).
+
+Still wrong (first):
+- Nothing was tried on a phone. Numbers are headless Chromium with software drawing.
+- One traffic step of 9.8 ms (1x) and 11.2 ms (6x) at 159 s in the 3 minute hunt, at the same spot in both runs (map 4621, 600). Over the 8 ms target at 1x; not found. The near equal 1x and 6x times hint at a garbage collection landing in the step.
+- Loading takes a little longer: the 29 car, police car, tank and helicopter bodies are built on the load screen, 4 a load step.
+- The first 2 s at 6x still has long frames, mostly "core" (the frame outside the systems), people at the start fill (up to 21 ms) and the street tile stream (20 to 36 ms; a ground net slice of 6.7 ms at 1x, in `src/world/ground.js`, not changed).
+- A scared person whose look needs ground nobody asked about keeps running the old way for a step or two while the work queue answers (at most 4 flee and 4 curb looks queued); their curb hold keeps its last answer meanwhile.
+- `seen c1 --quick` fails on the base and after, with reasons that change from run to run (road share 1.19 to 1.24, no picture of a waiting person, seated 1 to 3, drive 85 m). `seen a1 --quick` passed 3 of 4 runs after (once the Ocean Drive trip took 208.6 s, under its 210 s floor); passed once on the base.
+- Garbage and prop pop-in: not looked at. Not run: `npm run gate`, `npm run test:perf`.
+
+What changed:
+- Car bodies are built on the load screen (`warm`), not in play. Police car, tank and helicopter too.
+- Fleeing people: the flee heading and the way off the road are answered at once where the ground knows every spot (`safeFleeDirTry`, `fleeOffRoadTry`), else through the work queue (`safeFleeDirJob`, `fleeOffRoadJob`); the curb hold uses `curbHoldTry` and a queued curb look. No direct cold ground ask is left in the people step (test).
+
+Numbers (South Beach hunt, Normal):
+
+| | before | after |
+|---|---|---|
+| worst traffic step, 1 min, 1x | 24.1 ms (t 1) | under 2.1 ms |
+| traffic steps over 4 ms, 1 min, 1x | 12 | 0 |
+| JavaScript frames over 16.7 ms, 1 min, 1x | 11 | 0 |
+| worst frame, 1 min, 1x | 29.7 ms | 9.2 ms |
+| worst traffic step, 1 min, 6x | 118.1 ms (t 2) | under 6.6 ms |
+| frames over 33 ms, 1 min, 6x | 15 | 4 |
+| worst traffic step, 3 min, 6x | | 11.2 ms (t 159) |
+| worst traffic step, 3 min, 1x; frames over 16.7 ms | | 9.8 ms (t 159); 0 |
+
+Checks: build, lint, `npm run test:ci` (1676 pass, 0 fail), `node scripts/smoke.mjs --extra --no-build`, `seen glitch --quick` PASS.
+
 ## Car bodies remodeled: fenders, crowned hoods, smooth one-draw level (2026-12-06; not released, branch `worktree-bodies`)
 
 Owner report: "the cars look bad", bodies were never remodeled. Code: `src/render/carbody.js` only. Tests: `test/bodies.test.js` (8 tests; 7 of them fail on the 0.17.0 bodies). Proof in the running game: `npm run seen -- bodies` (`scripts/seen/bodies.mjs`): 12 bodies at three angles, noon and night on Normal, noon on Low; pictures `docs/preview/seen-bodies-before-*.jpg` and `seen-bodies-after-*.jpg`, numbers `docs/seen/bodies-before.json` and `docs/seen/bodies.json`.

@@ -477,7 +477,7 @@ function finish() {
       stuckSeconds: r(H.stuckS), respawns: H.respawns, stepsInsideBuilding: H.inBuilding, stepsOverlappingCar: H.overlap, drawnCarMaxOffsetM: r(H.maxOff),
       tilesBuilt: st ? st.stats.built : 0, tileWorstSliceMs: r(H.maxSlice), recorderJumps: H.recJumps, recorderLongFrames: H.recLong,
     },
-    worstCalls: H.sysNames.map((n, k) => ({ name: n, ...H.sysWorst[k], ms: r(H.sysWorst[k].ms) })).filter((w) => w.ms > 0).sort((a, b) => b.ms - a.ms).slice(0, 8),
+    worstCalls: H.sysNames.map((n, k) => ({ name: n, ...H.sysWorst[k], ms: r(H.sysWorst[k].ms) })).filter((w) => w.ms > 0).sort((a, b) => b.ms - a.ms),
     counts: H.counts, pops: H.pops, slowestSystem: H.sysTop, anomalies: H.anomalies, recorderLast: H.recLast || null, tileWorst: st ? st.stats.worst : null,
   };
 }
@@ -590,7 +590,8 @@ export function printTable(res) {
   for (const [k, v] of Object.entries(res.pops).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log('  ' + String(v).padStart(6) + '  ' + k);
   console.log('\nLONG FRAMES BY SLOWEST PART: ' + JSON.stringify(res.slowestSystem));
   console.log('\nSLOWEST SINGLE CALL OF EACH PART (ms' + (res.throttle > 1 ? ', processor slowed ' + res.throttle + ' times' : '') + '; the place is where the car was)');
-  for (const w of res.worstCalls || []) console.log(`  ${String(w.ms).padStart(8)}  ${w.name.padEnd(14)} ${w.fn || ''}  t ${w.t}  (${w.x}, ${w.z})  steps over 4 ms ${w.over4 || 0}, average step ${w.n ? (w.sum / w.n).toFixed(2) : '-'} ms`);
+  // The eight slowest, and traffic and people always (the two step hitches hunted so far).
+  for (const w of (res.worstCalls || []).filter((w, k) => k < 8 || w.name === 'traffic' || w.name === 'peds')) console.log(`  ${String(w.ms).padStart(8)}  ${w.name.padEnd(14)} ${w.fn || ''}  t ${w.t}  (${w.x}, ${w.z})  steps over 4 ms ${w.over4 || 0}, average step ${w.n ? (w.sum / w.n).toFixed(2) : '-'} ms`);
   console.log('\nWORST ANOMALIES (ranked by size against its limit; t in s, x z in map m)');
   const byKind = {};
   for (const a of res.anomalies) (byKind[a.kind] = byKind[a.kind] || []).push(a);

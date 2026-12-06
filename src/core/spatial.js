@@ -220,6 +220,26 @@ export function createWarmer(list, every = 6, phase = 2) {
     get done() {
       return next >= list.length;
     },
+    // Up to `n` listed meshes built at once, timing aside: the load screen
+    // calls this between its steps, so play starts with the list done
+    // (the first seconds after Start built one every six steps, a 24 ms
+    // step on a desktop at 2 s, 0.17.x hunt). Returns how many were built.
+    buildNow(game, n = 1) {
+      let built = 0;
+      while (built < n && next < list.length) {
+        const kinds = game && game.scene && game.kinds;
+        if (!kinds) {
+          next = list.length;
+          break;
+        }
+        const [kind, spec, color] = list[next++];
+        const k = kinds[kind];
+        if (!k || typeof k.createMesh !== 'function' || !spec) continue;
+        k.createMesh(spec, color === undefined ? (spec.colors ? spec.colors[0] : 0x888888) : color);
+        built++;
+      }
+      return built;
+    },
     step(game) {
       if (next >= list.length) return false;
       n++;

@@ -1,7 +1,7 @@
 {
   "item": "glitch",
   "pass": true,
-  "ms": 75199,
+  "ms": 84911,
   "map": "south-beach",
   "size": [
     780,
@@ -31,10 +31,10 @@
     "B_nearestPopInM": 999,
     "C_metersDriven": 591,
     "C_averageMph": 36.153,
-    "C_newPeople": 31,
-    "C_nearestSpawnM": 30.404,
+    "C_newPeople": 40,
+    "C_nearestSpawnM": 58.519,
     "C_spawnsWithin40mAhead": 0,
-    "C_spawnsInViewWithin60m": 0,
+    "C_spawnsInViewWithin60m": 1,
     "C_cutIns": 0,
     "C_laneSteps": 0,
     "C_closestInLaneM": 999,

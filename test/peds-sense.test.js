@@ -6,7 +6,7 @@ import { createRng } from '../src/core/rng.js';
 import { createVehicle } from '../src/entities/vehicle.js';
 import { signalState } from '../src/world/citygen.js';
 import { createPed, placePed, stepPed, createVehicleSnap, snapVehicles, scarePed } from '../src/systems/peds.js';
-import { inRoadway, crossingAhead, gapClear, mayCross, leaveRoad, safeFleeDir, speederNear, carClosing, CROSS_SPEED } from '../src/core/pedsense.js';
+import { inRoadway, crossingAhead, gapClear, mayCross, leaveRoad, safeFleeDir, speederNear, carClosing, CROSS_SPEED, curbHold, curbHoldTry, safeFleeDirJob, safeFleeDirTry, fleeOffRoadJob, fleeOffRoadTry } from '../src/core/pedsense.js';
 
 const DT = 1 / 60;
 // A flat test city: one street along x, roadway |z| < 5, solid ground, no walls.
@@ -182,4 +182,53 @@ test('a fast car close by is a speeder, a slow or distant one is not; closing sp
   assert.ok(!speederNear(snap([carAt(-40, 0, 15, 0)]).a, 1, 0, -1, o));
   assert.ok(carClosing(snap([carAt(-20, 0, 10, 0)]).a, 1, 0, 0, 25) > 9);
   assert.equal(carClosing(snap([carAt(20, 0, 10, 0)]).a, 1, 0, 0, 25), 0);
+});
+
+// A sliced ground: the roadway |z| < 5 is known only to the drawn ground, and
+// a spot is answered cheaply (surfaceTry) only once a job has asked it.
+function slicedStreet() {
+  const known = new Set();
+  const key = (x, z) => Math.round(x * 100) + ',' + Math.round(z * 100);
+  const at = (x, z) => (Math.abs(z) < 5 ? 1 : 0);
+  return {
+    onRoad: () => false, inBuilding: () => false, isGround: () => true, nodes: [],
+    surfaceAt: at,
+    surfaceTry: (x, z) => (known.has(key(x, z)) ? at(x, z) : -1),
+    *surfaceAtJob(x, z) { yield 0; known.add(key(x, z)); return at(x, z); },
+  };
+}
+const runJob = (g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+
+test('fleeing in slices: the flee heading and the curb hold match the direct asks', () => {
+  const c = slicedStreet();
+  const a = { dx: 0, dz: 0 }, b = { x: 0, z: 0, dx: 0, dz: 0 };
+  for (const [x, z, dx, dz] of [[4, -6, 0, 1], [4, -8, 1, 0], [0, -5.5, 0.6, 0.8], [2, 8, 0, -1]]) {
+    const want = safeFleeDir(c, x, z, dx, dz, a);
+    assert.equal(runJob(safeFleeDirJob(c, x, z, dx, dz, b)), want);
+    if (want) assert.ok(a.dx === b.dx && a.dz === b.dz);
+  }
+  // On the roadway, danger pushing along it: the way off is the nearest curb.
+  assert.ok(runJob(fleeOffRoadJob(c, 0, 3, 1, 0, b)));
+  assert.ok(b.dz > 0.5, 'off toward the near curb');
+  assert.ok(!runJob(fleeOffRoadJob(c, 0, 3, 0, 1, b)), 'a heading that leaves the road within 12 m stays');
+  // The cheap tries: -1 on a fresh ground, the job's answer once it has run.
+  const c2 = slicedStreet(), t = { x: 0, z: 0, dx: 0, dz: 0 };
+  assert.equal(safeFleeDirTry(c2, 4, -6, 0, 1, t), -1);
+  assert.equal(fleeOffRoadTry(c2, 0, 3, 1, 0, t), -1);
+  runJob(safeFleeDirJob(c2, 4, -6, 0, 1, b));
+  assert.equal(safeFleeDirTry(c2, 4, -6, 0, 1, t), 1);
+  assert.ok(t.dx === b.dx && t.dz === b.dz);
+  runJob(fleeOffRoadJob(c2, 0, 3, 1, 0, b));
+  assert.equal(fleeOffRoadTry(c2, 0, 3, 1, 0, t), 1);
+  assert.ok(t.dx === b.dx && t.dz === b.dz);
+  runJob(fleeOffRoadJob(c2, 0, 3, 0, 1, b));
+  assert.equal(fleeOffRoadTry(c2, 0, 3, 0, 1, t), 0);
+  // The curb hold: unknown until asked, then exactly curbHold.
+  assert.equal(curbHoldTry(c, 0, -5.6, 0, 3), -1);
+  for (const [x, z] of [[0, -5.6], [0, -4.2], [0, -4.9]]) runJob(c.surfaceAtJob(x, z));
+  assert.equal(curbHoldTry(c, 0, -5.6, 0, 3), 1);
+  assert.equal(curbHold(c, 0, -5.6, 0, 3), true);
+  for (const [x, z] of [[0, -7], [0, -8.4], [0, -7.7]]) runJob(c.surfaceAtJob(x, z));
+  assert.equal(curbHoldTry(c, 0, -7, 0, -3), 0);
+  assert.equal(curbHoldTry(c, 0, -7, 0, 0), 0, 'standing: no hold');
 });

@@ -1607,6 +1607,13 @@ export function createTraffic(game, { max = 14 } = {}) {
     seedStart,
     stageAhead,
     clearNear,
+    // The load screen builds the car bodies (game.js 'Placing traffic').
+    warm(n) {
+      return warmer.buildNow(game, n);
+    },
+    get warmed() {
+      return warmer.done;
+    },
     get count() {
       return cars.length;
     },

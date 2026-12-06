@@ -278,3 +278,89 @@ export function curbHold(city, x, z, vx, vz, reach = 1.4) {
   const ux = vx / sp, uz = vz / sp;
   return inRoadway(city, x + ux * reach, z + uz * reach) || inRoadway(city, x + ux * reach * 0.5, z + uz * reach * 0.5);
 }
+
+/** safeFleeDir in slices (see inRoadwayJob): the same answer, the same out. */
+export function* safeFleeDirJob(city, x, z, dx, dz, out, over) {
+  for (let k = 0; k < TURNS.length; k++) {
+    const ux = dx * TC[k] - dz * TS[k], uz = dx * TS[k] + dz * TC[k];
+    if ((yield* inRoadwayJob(city, x + ux * 3, z + uz * 3, over)) || bad(city, x + ux * 3, z + uz * 3)) continue;
+    if (yield* inRoadwayJob(city, x + ux * 1.5, z + uz * 1.5, over)) continue;
+    out.dx = ux; out.dz = uz;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The flee heading of a scared person standing on the roadway: (dx, dz) when
+ * that way reaches ground off the roadway within 12 m, else the way to the
+ * nearest point off it (leaveRoad). Result in out (dx, dz); false when the
+ * heading stays. In slices (see inRoadwayJob).
+ */
+export function* fleeOffRoadJob(city, x, z, dx, dz, out, over) {
+  for (let r = 3; r <= 12; r += 3) if (!(yield* inRoadwayJob(city, x + dx * r, z + dz * r, over))) return false;
+  if (!(yield* leaveRoadJob(city, x, z, out, over))) return false;
+  const ex = out.x - x, ez = out.z - z, l = Math.sqrt(ex * ex + ez * ez) || 1;
+  out.dx = ex / l;
+  out.dz = ez / l;
+  return true;
+}
+
+/**
+ * curbHold when the answer is cheap: 1 hold, 0 go, -1 when the drawn ground
+ * has not worked out a spot the answer needs yet (inRoadwayTry). When it is
+ * not -1 it is exactly curbHold.
+ */
+export function curbHoldTry(city, x, z, vx, vz, reach = 1.4) {
+  const sp = Math.sqrt(vx * vx + vz * vz);
+  if (!(sp > 0.05)) return 0;
+  const h = inRoadwayTry(city, x, z);
+  if (h === 1) return 0;
+  const ux = vx / sp, uz = vz / sp;
+  const a = inRoadwayTry(city, x + ux * reach, z + uz * reach);
+  const b = inRoadwayTry(city, x + ux * reach * 0.5, z + uz * reach * 0.5);
+  if (h < 0) return -1;
+  if (a === 1 || b === 1) return 1;
+  return a < 0 || b < 0 ? -1 : 0;
+}
+
+/**
+ * safeFleeDir when the answer is cheap: 1 with out set, 0 none, -1 when a
+ * spot the answer needs is not worked out yet (ask safeFleeDirJob).
+ */
+export function safeFleeDirTry(city, x, z, dx, dz, out) {
+  for (let k = 0; k < TURNS.length; k++) {
+    const ux = dx * TC[k] - dz * TS[k], uz = dx * TS[k] + dz * TC[k];
+    const a = inRoadwayTry(city, x + ux * 3, z + uz * 3);
+    if (a < 0) return -1;
+    if (a === 1 || bad(city, x + ux * 3, z + uz * 3)) continue;
+    const b = inRoadwayTry(city, x + ux * 1.5, z + uz * 1.5);
+    if (b < 0) return -1;
+    if (b === 1) continue;
+    out.dx = ux; out.dz = uz;
+    return 1;
+  }
+  return 0;
+}
+
+/** fleeOffRoadJob when the answer is cheap: 1 with out set, 0 the heading stays, -1 ask the job. */
+export function fleeOffRoadTry(city, x, z, dx, dz, out) {
+  for (let r = 3; r <= 12; r += 3) {
+    const t = inRoadwayTry(city, x + dx * r, z + dz * r);
+    if (t < 0) return -1;
+    if (t === 0) return 0;
+  }
+  for (let r = 1.5; r <= 15; r += 1.5) {
+    for (let k = 0; k < RING; k++) {
+      const px = x + RC[k] * r, pz = z + RS[k] * r;
+      const t = inRoadwayTry(city, px, pz);
+      if (t < 0) return -1;
+      if (t === 0 && !bad(city, px, pz)) {
+        const ex = px - x, ez = pz - z, l = Math.sqrt(ex * ex + ez * ez) || 1;
+        out.x = px; out.z = pz; out.dx = ex / l; out.dz = ez / l;
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
