@@ -197,6 +197,33 @@ const BCC_WEST = poly([[-1496, 1420], [-1494, 1501], [-1347, 1496], [-1350, 1415
 const BCC_MID = poly([[-1325, 1415], [-1322, 1494], [-1221, 1491], [-1223, 1412], [-1279, 1413]]);
 const BCC_NORTH = poly([[-1227, 1304], [-1330, 1307], [-1327, 1392], [-1280, 1391], [-1225, 1389]]);
 
+// South Beach and Miami Beach (M2 landmarks, docs/PLAN_V5.md): footprints
+// from the map data, the same ids in the whole file and the region files.
+// The Wolfsonian (fp 21751, 10th Street and Washington Avenue): its first
+// two points are the Washington Avenue face, south to north.
+const WOLFSONIAN = poly([[4748.3, -120], [4742.2, -89.9], [4771.2, -84.1], [4777.3, -114.1]]);
+// New World Center (fp 21250, 17th Street): its last and first points
+// are the 17th Street face; the third and fourth the SoundScape Park face.
+const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7], [4682, -1344]]);
+// Shaare Ezra Sephardic Congregation (fp 18758, West 41st Street): its
+// second and third points are the 41st Street face.
+const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
+
+// A frame on one face of a footprint: from point a toward point b, s m
+// along the face and d m out of it (d < 0 is inside); `rect(s0, s1, d0, d1)`
+// is the polygon of that span, `at(s, d)` one point.
+export function faceFrame(ax, az, bx, bz, cx, cz) {
+  const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+  // The normal that points away from the center (cx, cz).
+  let nx = -uz, nz = ux;
+  if (nx * (cx - ax) + nz * (cz - az) > 0) { nx = -nx; nz = -nz; }
+  const at = (s, d) => [ax + ux * s + nx * d, az + uz * s + nz * d];
+  return {
+    len: l, ux, uz, nx, nz, at,
+    rect: (s0, s1, d0, d1) => [...at(s0, d0), ...at(s1, d0), ...at(s1, d1), ...at(s0, d1)],
+  };
+}
+
 const WHITE = 0xf1efe9, STONE = 0xd8cbb4, ROOF = 0xb9bbbd, CONCRETE = 0xbdb8ae;
 
 // A wavy band over a path (the Brickell climate ribbon), on thin posts
@@ -369,6 +396,91 @@ export const LANDMARK_SHAPES = [
       // Roof mast with its warning light.
       K.cyl(-1162, 852, 191, 205, 0.22, 0.06, 5, 0xd8d8d8, { solid: false, cap: false, far: false });
       K.light(-1162, 205.2, 852);
+    },
+  },
+  {
+    // The 1927 Mediterranean Revival storage building on Washington
+    // Avenue: a tall, almost windowless sand block, the later top floors
+    // set back, the carved stone frontispiece round the door, columns,
+    // corner finials and a small tiled belvedere on the roof.
+    id: 'wolfsonian', name: 'The Wolfsonian', fps: [21751], at: [4759.8, -102], conf: 'medium',
+    build(K) {
+      const W = WOLFSONIAN, [cx, cz] = centroid(W), F = faceFrame(W[0], W[1], W[2], W[3], cx, cz), m = F.len / 2;
+      const SAND = 0xe7c79b, CARVED = 0xc79a62, TRIM = 0xf4e6cc, TILE = 0xb4583a;
+      K.prism(W, 0, 24.5, { mat: 'stucco', color: SAND, top: 0x9c8f7e, bay: 7.5, fh: 3.5 });
+      K.prism(scale(W, 1.018, cx, cz), 23.7, 24.6, { color: TRIM, top: 0x9c8f7e, under: 0xcdb48c, solid: false, air: true });
+      K.prism(scale(W, 0.86, cx, cz), 24.5, 28.5, { mat: 'stucco', color: 0xeed6b3, top: 0x9c8f7e, bay: 4.2, fh: 4, solid: false });
+      // The frontispiece: proud of the face, stepped at the top.
+      K.prism(F.rect(m - 5.5, m + 5.5, -0.2, 0.7), 0, 15.5, { color: CARVED, top: 0xd6ae78 });
+      K.prism(F.rect(m - 3.5, m + 3.5, -0.2, 0.7), 15.5, 17.5, { color: CARVED, top: 0xd6ae78, solid: false });
+      K.prism(F.rect(m - 1.5, m + 1.5, -0.2, 0.7), 17.5, 19.5, { color: CARVED, top: 0xd6ae78, solid: false });
+      const panel = (s0, s1, y0, y1, color) => {
+        const a = F.at(s0, 0.72), b = F.at(s1, 0.72);
+        K.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], color, { two: true, far: false });
+      };
+      panel(m - 4.3, m + 4.3, 7, 13.5, 0xa97a48); // the carved field
+      panel(m - 1.9, m + 1.9, 0.05, 5.2, 0x3a2a20); // the door
+      panel(m - 2.6, m + 2.6, 5.2, 6.2, 0xe9d3a8); // the lintel
+      for (const s of [m - 4.7, m + 4.7]) { const [x, z] = F.at(s, 1.15); K.cyl(x, z, 0, 6.6, 0.45, 0.45, 6, 0xdcb680, { far: false }); }
+      // Finials on the parapet corners.
+      for (let i = 0; i < W.length; i += 2) K.cyl(W[i], W[i + 1], 24.6, 26.8, 0.5, 0.08, 4, TRIM, { far: false, solid: false, cap: false });
+      // The belvedere above the Washington Avenue face, under a tiled hip.
+      const bel = F.rect(m - 3, m + 3, -9, -3);
+      K.prism(bel, 28.5, 33, { mat: 'stucco', color: TRIM, top: -1, bay: 2, fh: 4.5, solid: false });
+      K.loft(bel, [[33, 1.08], [36, 0.12]], { color: TILE, top: TILE, solid: false });
+    },
+  },
+  {
+    // Frank Gehry's concert hall (2011): a plain white box, the tall glass
+    // wall of the atrium and the big projection wall both facing
+    // SoundScape Park (east), the hall's taller box above the roof and a
+    // thin white canopy over the park entrance.
+    id: 'new-world-center', name: 'New World Center', fps: [21250], at: [4661.4, -1297.8], conf: 'medium',
+    build(K) {
+      const P = NEW_WORLD, [cx, cz] = centroid(P), E = faceFrame(P[6], P[7], P[4], P[5], cx, cz);
+      const BODY = 0xf3f2ec;
+      K.prism(P, 0, 24, { color: BODY, top: 0xc9c9c4, sh0: 0.9 });
+      K.prism(E.rect(24, 72, -10, -36), 24, 33, { color: BODY, top: 0xc3c3be, solid: false });
+      // The atrium glass, the full height of the park face's north half.
+      K.prism(E.rect(3, 50, -0.3, 0.4), 0.6, 22.5, { mat: 'glass', color: 0x8fb8c8, top: -1, solid: false, air: true, bay: 3, fh: 4.2 });
+      // The projection wall, a smooth pale screen with a dark rim.
+      const face = (s0, s1, d, y0, y1, color) => {
+        const a = E.at(s0, d), b = E.at(s1, d);
+        K.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], color, { two: true });
+      };
+      face(53, 89, 0.4, 2.5, 21.5, 0x5d6266);
+      face(54, 88, 0.45, 3.2, 20.8, 0xe6eaee);
+      // The cantilevered canopy over the entrance plaza.
+      K.prism(E.rect(1, 34, 0.4, 6.5), 7.2, 7.8, { color: 0xfbfbf8, top: 0xdedfda, under: 0xd4d5d0, solid: false, air: true });
+    },
+  },
+  {
+    // Shaare Ezra Sephardic Congregation on West 41st Street: a modest
+    // cream stucco house of prayer, its taller street front with three
+    // tall arched windows, the door under the middle one and a blue Star
+    // of David at the top.
+    id: 'shaare-ezra', name: 'Shaare Ezra Sephardic Congregation', fps: [18758], at: [4493.8, -3731.8], conf: 'low',
+    build(K) {
+      const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz), m = S.len / 2;
+      // The mass runs a meter past both side lines of the footprint, into
+      // the neighbor on the east (fp 18755) and along the open side on the
+      // west, so no sliver of ground is shut in between the two.
+      K.prism(S.rect(-1, S.len + 1, -30.4, 0), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
+      K.prism(S.rect(-1, S.len + 1, -4.5, 0), 0, 12.5, { color: 0xf6eed9, top: 0xb5ad9f });
+      K.prism(S.rect(-1.3, S.len + 1.3, -4.8, 0.3), 12.1, 12.7, { color: 0xffffff, top: 0xb5ad9f, under: 0xd9cfb8, solid: false, air: true });
+      const at = (s, y) => { const q = S.at(s, 0.04); return [q[0], y, q[1]]; };
+      const GLASS = 0x3c5f7a;
+      // Three arched windows: a tall pane and its pointed head.
+      for (const s of [m - 4.2, m, m + 4.2]) {
+        const y0 = s === m ? 4.4 : 2.2, y1 = 8.6;
+        K.face([at(s - 1.1, y0), at(s + 1.1, y0), at(s + 1.1, y1), at(s - 1.1, y1)], GLASS, { two: true, far: false });
+        K.face([at(s - 1.1, y1), at(s + 1.1, y1), at(s, y1 + 1.1)], GLASS, { two: true, far: false });
+      }
+      K.face([at(m - 1.2, 0.05), at(m + 1.2, 0.05), at(m + 1.2, 3.6), at(m - 1.2, 3.6)], 0x5a3b26, { two: true, far: false });
+      // The star: two triangles over the middle window.
+      const r = 1.2, y = 10.7, BLUE = 0x2f5d9a, q = (a) => at(m + r * Math.sin(a), y + r * Math.cos(a));
+      K.face([q(0), q((2 * Math.PI) / 3), q((4 * Math.PI) / 3)], BLUE, { two: true, far: false });
+      K.face([q(Math.PI), q(Math.PI / 3), q(-Math.PI / 3)], BLUE, { two: true, far: false });
     },
   },
 ];

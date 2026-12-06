@@ -31,6 +31,10 @@ const VIEWS = [
   ['frost-museum', 'miami-downtown', [-790, 14, -600], [-800, -470], [-760, 110, -430]],
   ['brickell-city-ctr', 'miami-downtown', [-1330, 18, 1420], [-1338, 1540], [-1600, 150, 1560]],
   ['miami-tower', 'miami-downtown', [-1158, 100, 858], [-1010, 1040], [-1010, 150, 1130]],
+  // M2 landmarks: South Beach, and Shaare Ezra on the Beach map.
+  ['wolfsonian', 'south-beach', [4752, 13, -103], [4712, -78], [4690, 60, -40]],
+  ['new-world-center', 'south-beach', [4675, 12, -1300], [4740, -1330], [4770, 70, -1210]],
+  ['shaare-ezra', 'miami-beach', [4500, 6, -3726], [4526, -3690], [4545, 45, -3670]],
 ];
 const priv = process.env.DRIVE_BUILD || join(tmpdir(), 'rustwater-landmark-build');
 if (!flag('no-build')) await buildGame({ outDir: priv });
