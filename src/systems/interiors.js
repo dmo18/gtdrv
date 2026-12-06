@@ -24,7 +24,7 @@
 import { createCollisionWorld } from '../world/collision.js';
 import { planPlaces, walkReach } from '../world/sbplaces.js';
 import {
-  roomLayout, fillPocket, toWorld, toLocal, headingIn, headingOut, leaving, inRoom, clampInside, ENTER_R, ARRIVE_V, COUNTER_R,
+  roomLayout, fillPocket, toWorld, toLocal, headingIn, headingOut, leaving, inRoom, clampInside, ENTER_R, CAR_HINT_R, ARRIVE_V, COUNTER_R,
 } from '../world/interiors.js';
 import {
   SHOPS, CAR_IDS, CAR_PAINTS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, BUY_OK,
@@ -364,7 +364,17 @@ export function createInteriors(game, uiRoot, opts = {}) {
         }
         return;
       }
-      if (p.vehicle || (w.life && w.life !== 'ok')) return;
+      if (p.vehicle) {
+        // In a car: say how to walk in, so the shop is never a silent door.
+        const v = p.vehicle;
+        for (let i = 0; i < places.length; i++) {
+          const pl = places[i];
+          const dx = v.x - pl.door.x, dz = v.z - pl.door.z;
+          if (dx * dx + dz * dz < CAR_HINT_R * CAR_HINT_R) { prompt = SHOPS[pl.id].name + ': stop and get out to walk in'; break; }
+        }
+        return;
+      }
+      if (w.life && w.life !== 'ok') return;
       for (let i = 0; i < places.length; i++) {
         const pl = places[i];
         const dx = w.x - pl.door.x, dz = w.z - pl.door.z;

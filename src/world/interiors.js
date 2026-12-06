@@ -11,7 +11,8 @@
 export const DOOR_HALF = 0.85; // half the door opening, m
 export const WALL_T = 0.3; // v of the inside of the front wall
 export const WALL_R = 0.5; // radius of a wall's solid (thick: the camera never samples past it)
-export const ENTER_R = 1.4; // m from a street door that offers ENTER
+export const ENTER_R = 3.5; // m from a street door that offers ENTER (a shop front, not a keyhole)
+export const CAR_HINT_R = 14; // m from a door in a car: the prompt says to get out
 export const LEAVE_V = 0.5; // walking back to this v inside the door opening leaves
 export const ARRIVE_V = 2.4; // where the player stands after coming in
 export const COUNTER_R = 1.7; // m from the counter's customer spot that offers the panel
