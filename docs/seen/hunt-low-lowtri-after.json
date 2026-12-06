@@ -1,0 +1,1123 @@
+{
+ "tier": "low",
+ "minutes": 2,
+ "real": 6,
+ "seed": 20261206,
+ "throttle": 1,
+ "numbers": {
+  "simSeconds": 120,
+  "frames": 9345,
+  "framesDrawnByGpu": 1558,
+  "metersDriven": 874,
+  "averageMph": 16.3,
+  "jsFrameMs_p50": 0.8,
+  "jsFrameMs_p95": 6.4,
+  "jsFrameMs_p99": 11.3,
+  "jsFrameMs_max": 31.9,
+  "jsFramesOver8ms": 194,
+  "jsFramesOver16ms": 20,
+  "jsFramesOver33ms": 0,
+  "jsFramesOver50ms": 0,
+  "gpuFrameMs_p50": 5.4,
+  "gpuFrameMs_p99": 18.9,
+  "gpuFrameMs_max": 33.6,
+  "heapKbPerStep": 83.57,
+  "heapKbPerDraw": 95.15,
+  "heapCollections": 398,
+  "frameMsAtCollection_max": 28.3,
+  "drawCalls_max": 113,
+  "drawCalls_avg": 76,
+  "triangles_max": 97747,
+  "triangles_avg": 69204,
+  "programs_start": 46,
+  "programs_end": 46,
+  "hitsOnCars": 0,
+  "impactSteps": 56,
+  "propsBroken": 0,
+  "peopleWithin6mAhead": 0,
+  "stuckSeconds": 36.13,
+  "respawns": 1,
+  "stepsInsideBuilding": 0,
+  "stepsOverlappingCar": 0,
+  "drawnCarMaxOffsetM": 0.17,
+  "tilesBuilt": 30,
+  "tileWorstSliceMs": 21.2,
+  "recorderJumps": 0,
+  "recorderLongFrames": 110
+ },
+ "worstCalls": [
+  {
+   "name": "peds",
+   "ms": 24.2,
+   "fn": "fixedUpdate",
+   "t": 11,
+   "x": 4933,
+   "z": 7,
+   "sum": 1664.4999999664724,
+   "n": 7199,
+   "over4": 55
+  },
+  {
+   "name": "stream",
+   "ms": 24,
+   "fn": "update",
+   "t": 65,
+   "x": 4876,
+   "z": 299
+  },
+  {
+   "name": "police",
+   "ms": 17.1,
+   "sum": 210.39999999292195,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 8,
+   "x": 4942,
+   "z": -37,
+   "over4": 12
+  },
+  {
+   "name": "traffic",
+   "ms": 16.6,
+   "sum": 435.19999996759,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 8,
+   "x": 4943,
+   "z": -42,
+   "over4": 18
+  },
+  {
+   "name": "missions",
+   "ms": 16.1,
+   "sum": 83.10000002384186,
+   "n": 7199,
+   "fn": "render",
+   "t": 8,
+   "x": 4942,
+   "z": -40,
+   "over4": 1
+  },
+  {
+   "name": "parked",
+   "ms": 13.1,
+   "fn": "fixedUpdate",
+   "t": 11,
+   "x": 4934,
+   "z": 2,
+   "sum": 146.60000001639128,
+   "n": 7199,
+   "over4": 4
+  },
+  {
+   "name": "stunts",
+   "ms": 12.3,
+   "fn": "fixedUpdate",
+   "t": 3,
+   "x": 4955,
+   "z": -103,
+   "sum": 83.49999999813735,
+   "n": 7199,
+   "over4": 3
+  },
+  {
+   "name": "map",
+   "ms": 12.2,
+   "fn": "render",
+   "t": 60,
+   "x": 4965,
+   "z": 282
+  },
+  {
+   "name": "crew",
+   "ms": 12.1,
+   "sum": 37.90000000782311,
+   "n": 7199,
+   "fn": "render",
+   "t": 12,
+   "x": 4933,
+   "z": 9,
+   "over4": 1
+  },
+  {
+   "name": "carjack",
+   "ms": 12.1,
+   "sum": 7.600000016391277,
+   "n": 7199,
+   "fn": "render",
+   "t": 8,
+   "x": 4941,
+   "z": -35
+  },
+  {
+   "name": "effects",
+   "ms": 12.1,
+   "fn": "fixedUpdate",
+   "t": 50,
+   "x": 4964,
+   "z": 226,
+   "sum": 191.60000004060566,
+   "n": 7199,
+   "over4": 7
+  },
+  {
+   "name": "tutorial",
+   "ms": 12,
+   "sum": 65.59999999403954,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 2,
+   "x": 4958,
+   "z": -118,
+   "over4": 4
+  },
+  {
+   "name": "combathud",
+   "ms": 9.3,
+   "fn": "render",
+   "t": 78,
+   "x": 4866,
+   "z": 367,
+   "sum": 145.90000000968575,
+   "n": 7199,
+   "over4": 4
+  },
+  {
+   "name": "graphics",
+   "ms": 9.2,
+   "fn": "render",
+   "t": 4,
+   "x": 4951,
+   "z": -85
+  },
+  {
+   "name": "service",
+   "ms": 8.5,
+   "fn": "render",
+   "t": 11,
+   "x": 4934,
+   "z": 1,
+   "sum": 41.300000010058284,
+   "n": 7199,
+   "over4": 1
+  },
+  {
+   "name": "daynight",
+   "ms": 8.1,
+   "sum": 23.199999986216426,
+   "n": 7199,
+   "fn": "render",
+   "t": 3,
+   "x": 4954,
+   "z": -98
+  },
+  {
+   "name": "combatfx",
+   "ms": 8.1,
+   "fn": "render",
+   "t": 104,
+   "x": 4813,
+   "z": 573,
+   "sum": 108.29999998025596,
+   "n": 7199,
+   "over4": 5
+  },
+  {
+   "name": "jetfx",
+   "ms": 8.1,
+   "sum": 32.10000001639128,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 29,
+   "x": 4938,
+   "z": 160,
+   "over4": 2
+  },
+  {
+   "name": "session",
+   "ms": 6.9,
+   "fn": "render",
+   "t": 11,
+   "x": 4933,
+   "z": 7,
+   "sum": 46.6999999973923,
+   "n": 7199,
+   "over4": 5
+  },
+  {
+   "name": "economy",
+   "ms": 6.3,
+   "sum": 20.600000001490116,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 116,
+   "x": 4726,
+   "z": 593,
+   "over4": 1
+  },
+  {
+   "name": "armor",
+   "ms": 6.2,
+   "sum": 33.599999982863665,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 76,
+   "x": 4870,
+   "z": 358,
+   "over4": 1
+  },
+  {
+   "name": "audio",
+   "ms": 6,
+   "fn": "render",
+   "t": 4,
+   "x": 4953,
+   "z": -93
+  },
+  {
+   "name": "combat",
+   "ms": 6,
+   "sum": 189.69999999925494,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 39,
+   "x": 4945,
+   "z": 180,
+   "over4": 4
+  },
+  {
+   "name": "objective",
+   "ms": 5.1,
+   "fn": "fixedUpdate",
+   "t": 80,
+   "x": 4862,
+   "z": 378,
+   "sum": 52.69999998807907,
+   "n": 7199,
+   "over4": 2
+  },
+  {
+   "name": "wallet",
+   "ms": 5,
+   "sum": 64.00000001862645,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 70,
+   "x": 4867,
+   "z": 347,
+   "over4": 1
+  },
+  {
+   "name": "phone",
+   "ms": 4.6,
+   "fn": "always",
+   "t": 36,
+   "x": 4940,
+   "z": 165
+  },
+  {
+   "name": "activities",
+   "ms": 4.1,
+   "fn": "fixedUpdate",
+   "t": 29,
+   "x": 4938,
+   "z": 161,
+   "sum": 16.500000005587935,
+   "n": 7199,
+   "over4": 1
+  },
+  {
+   "name": "score",
+   "ms": 4.1,
+   "sum": 23.299999989569187,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 55,
+   "x": 4967,
+   "z": 268,
+   "over4": 1
+  },
+  {
+   "name": "jobs",
+   "ms": 4,
+   "sum": 26.99999999627471,
+   "n": 7199,
+   "fn": "render",
+   "t": 11,
+   "x": 4933,
+   "z": 7
+  },
+  {
+   "name": "fleet",
+   "ms": 3.7,
+   "sum": 16.299999989569187,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 100,
+   "x": 4824,
+   "z": 543
+  },
+  {
+   "name": "helipilot",
+   "ms": 3,
+   "sum": 19.000000005587935,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 76,
+   "x": 4870,
+   "z": 358
+  },
+  {
+   "name": "?",
+   "ms": 2.6,
+   "fn": "render",
+   "t": 117,
+   "x": 4723,
+   "z": 593
+  },
+  {
+   "name": "garages",
+   "ms": 0.7,
+   "sum": 5.600000003352761,
+   "n": 7199,
+   "fn": "render",
+   "t": 27,
+   "x": 4933,
+   "z": 145
+  },
+  {
+   "name": "secrets",
+   "ms": 0.5,
+   "sum": 9.200000002980232,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 9,
+   "x": 4939,
+   "z": -20
+  },
+  {
+   "name": "cinematic",
+   "ms": 0.5,
+   "fn": "render",
+   "t": 5,
+   "x": 4950,
+   "z": -80
+  },
+  {
+   "name": "adventures",
+   "ms": 0.3,
+   "sum": 7.100000001490116,
+   "n": 7199,
+   "fn": "fixedUpdate",
+   "t": 84,
+   "x": 4856,
+   "z": 399
+  },
+  {
+   "name": "radio",
+   "ms": 0.2,
+   "fn": "fixedUpdate",
+   "t": 35,
+   "x": 4941,
+   "z": 166,
+   "sum": 13.699999989941716,
+   "n": 7199
+  },
+  {
+   "name": "interiors",
+   "ms": 0.2,
+   "sum": 6.800000002607703,
+   "n": 7199,
+   "fn": "render",
+   "t": 108,
+   "x": 4788,
+   "z": 590
+  }
+ ],
+ "tris": {
+  "peak": {
+   "tris": 97747,
+   "t": 75.3,
+   "x": 4871,
+   "z": 357,
+   "split": [
+    [
+     "city / tile",
+     40377
+    ],
+    [
+     "city / trees",
+     8960
+    ],
+    [
+     "Group / Mesh",
+     8860
+    ],
+    [
+     "city / far",
+     8619
+    ],
+    [
+     "city / props",
+     5091
+    ],
+    [
+     "street-fronts / street-front",
+     5058
+    ],
+    [
+     "Mesh / Mesh",
+     3120
+    ],
+    [
+     "city / facade-stucco",
+     2880
+    ],
+    [
+     "Group / sea-near",
+     2048
+    ],
+    [
+     "car traffic / Mesh",
+     1784
+    ],
+    [
+     "lotcars / lothull-suv",
+     1728
+    ],
+    [
+     "car parked / Mesh",
+     1556
+    ],
+    [
+     "fx-skids / fx-skids",
+     1200
+    ],
+    [
+     "sky-dome / sky-dome",
+     960
+    ],
+    [
+     "event-gates / event-gates",
+     874
+    ],
+    [
+     "lotcars / lothull-midsize",
+     864
+    ],
+    [
+     "lotcars / lothull-pickup",
+     864
+    ],
+    [
+     "lotcars / lothull-sports",
+     864
+    ],
+    [
+     "lotcars / lothull-muscle",
+     576
+    ],
+    [
+     "city / signal-lamps",
+     558
+    ],
+    [
+     "car other / Mesh",
+     348
+    ],
+    [
+     "activity-markers / activity-markers",
+     232
+    ],
+    [
+     "fx-smoke / fx-smoke",
+     114
+    ],
+    [
+     "stunt-ramps / stunt-ramps",
+     84
+    ],
+    [
+     "city / facade-brick",
+     40
+    ],
+    [
+     "fx-shadows / fx-shadows",
+     36
+    ],
+    [
+     "city / facade-shopfront",
+     30
+    ],
+    [
+     "edge-walls / edge-walls",
+     12
+    ],
+    [
+     "city / facade-glass",
+     8
+    ],
+    [
+     "Group / sea-far",
+     2
+    ]
+   ]
+  },
+  "framesOver100k": 0,
+  "framesOver120k": 0,
+  "meanOver100k": []
+ },
+ "counts": {
+  "long frame (JavaScript)": 20,
+  "object turned up inside 120 m": 1,
+  "hit a wall or prop": 3,
+  "stuck, respawned": 1,
+  "drawn car moved backward": 2,
+  "camera height jump": 6
+ },
+ "pops": {
+  "car parked (new)": 29,
+  "car parked (shown)": 28,
+  "street-fronts/street-front (new)": 2,
+  "person (new)": 2,
+  "tile": 9,
+  "city/tile/props (new)": 10,
+  "person (shown)": 3,
+  "city/tile (new)": 12,
+  "car parked/car-shadow (new)": 3,
+  "car traffic (new)": 5,
+  "car traffic (shown)": 7
+ },
+ "slowestSystem": {
+  "core": 6,
+  "stream": 5,
+  "stunts": 1,
+  "peds": 4,
+  "traffic": 1,
+  "missions": 1,
+  "police": 1,
+  "crew": 1
+ },
+ "anomalies": [
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 31.9,
+   "score": 1.91,
+   "t": 1.7,
+   "x": 4958,
+   "z": -118,
+   "mph": 18,
+   "steps": 1,
+   "stepMs": 17.4,
+   "drawMs": 14.5,
+   "top": "stream 14.1",
+   "next": "peds 0.8",
+   "core": 16.5,
+   "tile": "lots 12.1",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 27.8,
+   "score": 1.66,
+   "t": 1.7,
+   "x": 4958,
+   "z": -117,
+   "mph": 18,
+   "steps": 1,
+   "stepMs": 23.2,
+   "drawMs": 4.6,
+   "top": "stream 3.9",
+   "next": "peds 1.6",
+   "core": 21.6,
+   "tile": "lots 3.9",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17,
+   "score": 1.02,
+   "t": 1.8,
+   "x": 4958,
+   "z": -117,
+   "mph": 19,
+   "steps": 1,
+   "stepMs": 5,
+   "drawMs": 12,
+   "top": "stream 11.6",
+   "next": "combatfx 2.2",
+   "core": 2.3,
+   "tile": "net 8.9",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 18.4,
+   "score": 1.1,
+   "t": 3,
+   "x": 4955,
+   "z": -103,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 13,
+   "drawMs": 5.4,
+   "top": "stunts 12.3",
+   "next": "stream 4.9",
+   "core": 0.4,
+   "tile": "net 2.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 20.6,
+   "score": 1.23,
+   "t": 7.6,
+   "x": 4943,
+   "z": -43,
+   "mph": 30,
+   "steps": 0,
+   "stepMs": 0,
+   "drawMs": 20.6,
+   "top": "peds 20.2",
+   "next": "stream 0.3",
+   "core": 0,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17.9,
+   "score": 1.07,
+   "t": 7.6,
+   "x": 4943,
+   "z": -42,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 17.6,
+   "drawMs": 0.3,
+   "top": "peds 17.4",
+   "next": "graphics 0.1",
+   "core": 0.3,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17.5,
+   "score": 1.05,
+   "t": 7.7,
+   "x": 4943,
+   "z": -42,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 17.1,
+   "drawMs": 0.4,
+   "top": "traffic 16.6",
+   "next": "peds 0.2",
+   "core": 0.2,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17.3,
+   "score": 1.04,
+   "t": 7.7,
+   "x": 4943,
+   "z": -41,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 16.8,
+   "drawMs": 0.5,
+   "top": "peds 16.5",
+   "next": "traffic 0.1",
+   "core": 0.3,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 18,
+   "score": 1.08,
+   "t": 7.8,
+   "x": 4942,
+   "z": -40,
+   "mph": 30,
+   "steps": 2,
+   "stepMs": 1.3,
+   "drawMs": 16.7,
+   "top": "missions 16.1",
+   "next": "peds 0.6",
+   "core": 0.3,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 18.4,
+   "score": 1.1,
+   "t": 8.1,
+   "x": 4942,
+   "z": -37,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 17.8,
+   "drawMs": 0.6,
+   "top": "police 17.1",
+   "next": "peds 0.3",
+   "core": 0.3,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "object turned up inside 120 m",
+   "value": 40.137,
+   "score": 1,
+   "t": 8.3,
+   "x": 4941,
+   "z": -34,
+   "mph": 30,
+   "dist": 80,
+   "what": "city/tile/props (new)",
+   "size": 58.4
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 27.9,
+   "score": 1.67,
+   "t": 11.3,
+   "x": 4933,
+   "z": 7,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 24.6,
+   "drawMs": 3.3,
+   "top": "peds 24.3",
+   "next": "stream 3.0",
+   "core": 0.2,
+   "tile": "net 1.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17,
+   "score": 1.02,
+   "t": 11.4,
+   "x": 4933,
+   "z": 7,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 1,
+   "drawMs": 16,
+   "top": "stream 15.1",
+   "next": "peds 0.4",
+   "core": 0.6,
+   "tile": "net 13.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 18.3,
+   "score": 1.1,
+   "t": 11.4,
+   "x": 4933,
+   "z": 8,
+   "mph": 30,
+   "steps": 0,
+   "stepMs": 0,
+   "drawMs": 18.3,
+   "top": "stream 17.8",
+   "next": "effects 0.1",
+   "core": 0,
+   "tile": "net 16.8",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 24.1,
+   "score": 1.44,
+   "t": 11.4,
+   "x": 4933,
+   "z": 8,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 12.3,
+   "drawMs": 11.8,
+   "top": "stream 10.7",
+   "next": "peds 0.5",
+   "core": 11.9,
+   "tile": "net 8.8",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17.4,
+   "score": 1.04,
+   "t": 11.5,
+   "x": 4933,
+   "z": 9,
+   "mph": 30,
+   "steps": 1,
+   "stepMs": 0.7,
+   "drawMs": 16.7,
+   "top": "stream 16.4",
+   "next": "peds 0.4",
+   "core": 0.2,
+   "tile": "net 14.4",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 17.9,
+   "score": 1.07,
+   "t": 11.5,
+   "x": 4933,
+   "z": 9,
+   "mph": 30,
+   "steps": 0,
+   "stepMs": 0,
+   "drawMs": 17.9,
+   "top": "crew 12.1",
+   "next": "stream 3.6",
+   "core": 0.2,
+   "tile": "net 0.9",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 26.1,
+   "score": 1.56,
+   "t": 23.6,
+   "x": 4930,
+   "z": 128,
+   "mph": 2,
+   "steps": 1,
+   "stepMs": 25.7,
+   "drawMs": 0.4,
+   "top": "peds 8.2",
+   "next": "police 0.1",
+   "core": 17.5,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "hit a wall or prop",
+   "value": 2.774,
+   "score": 2.77,
+   "t": 31.6,
+   "x": 4945,
+   "z": 169,
+   "mph": 3,
+   "street": "beach strip",
+   "what": "something on a park lot",
+   "onRoad": 0
+  },
+  {
+   "kind": "hit a wall or prop",
+   "value": 1.136,
+   "score": 1.14,
+   "t": 32.2,
+   "x": 4945,
+   "z": 169,
+   "mph": 1,
+   "street": "beach strip",
+   "what": "something on a park lot",
+   "onRoad": 0
+  },
+  {
+   "kind": "hit a wall or prop",
+   "value": 4.261,
+   "score": 4.26,
+   "t": 39,
+   "x": 4945,
+   "z": 180,
+   "mph": 13,
+   "street": "beach strip",
+   "what": "something on a park lot",
+   "onRoad": 0
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 23.4,
+   "score": 1.4,
+   "t": 60.3,
+   "x": 4965,
+   "z": 282,
+   "mph": 0,
+   "steps": 1,
+   "stepMs": 22.8,
+   "drawMs": 0.6,
+   "top": "peds 0.4",
+   "next": "map 0.3",
+   "core": 22.4,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "stuck, respawned",
+   "value": 14,
+   "score": 2.8,
+   "t": 64.5,
+   "x": 4967,
+   "z": 297,
+   "mph": 20,
+   "street": "beach strip"
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 28.3,
+   "score": 1.69,
+   "t": 65.4,
+   "x": 4876,
+   "z": 299,
+   "mph": 10,
+   "steps": 2,
+   "stepMs": 3.5,
+   "drawMs": 24.8,
+   "top": "stream 24.0",
+   "next": "traffic 1.0",
+   "core": 2.2,
+   "tile": "lots 21.2",
+   "newTiles": 0,
+   "newCars": 0
+  },
+  {
+   "kind": "drawn car moved backward",
+   "value": 0.101,
+   "score": 2.03,
+   "t": 82,
+   "x": 4859,
+   "z": 388,
+   "mph": 9,
+   "frameMs": 16.7,
+   "steps": 1
+  },
+  {
+   "kind": "drawn car moved backward",
+   "value": 0.076,
+   "score": 1.52,
+   "t": 83,
+   "x": 4858,
+   "z": 392,
+   "mph": 12,
+   "frameMs": 18.1,
+   "steps": 1
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.171,
+   "score": 1.42,
+   "t": 83.1,
+   "x": 4858,
+   "z": 393,
+   "mph": 12,
+   "frameMs": 18
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.259,
+   "score": 2.15,
+   "t": 83.1,
+   "x": 4858,
+   "z": 393,
+   "mph": 12,
+   "frameMs": 17.2
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.339,
+   "score": 2.83,
+   "t": 83.1,
+   "x": 4858,
+   "z": 393,
+   "mph": 12,
+   "frameMs": 33.3
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.237,
+   "score": 1.97,
+   "t": 83.4,
+   "x": 4857,
+   "z": 394,
+   "mph": 13,
+   "frameMs": 64.1
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.169,
+   "score": 1.41,
+   "t": 83.4,
+   "x": 4857,
+   "z": 394,
+   "mph": 13,
+   "frameMs": 33.3
+  },
+  {
+   "kind": "camera height jump",
+   "value": 0.14,
+   "score": 1.17,
+   "t": 83.5,
+   "x": 4857,
+   "z": 395,
+   "mph": 14,
+   "frameMs": 16.7
+  },
+  {
+   "kind": "long frame (JavaScript)",
+   "value": 21.2,
+   "score": 1.27,
+   "t": 83.7,
+   "x": 4857,
+   "z": 396,
+   "mph": 14,
+   "steps": 1,
+   "stepMs": 20.5,
+   "drawMs": 0.7,
+   "top": "traffic 8.9",
+   "next": "map 0.3",
+   "core": 11.4,
+   "tile": " 0.0",
+   "newTiles": 0,
+   "newCars": 0
+  }
+ ],
+ "recorderLast": {
+  "frames": 1020,
+  "seconds": 20,
+  "jumps": [],
+  "worstMs": 89.02180480957031
+ },
+ "tileWorst": {
+  "buildings": 252,
+  "land": 2.4,
+  "lotGround": 10.5,
+  "net": 32.4,
+  "lots": 21.2,
+  "junction": 10.6,
+  "edge": 11.3,
+  "roads": 1,
+  "props": 9.1,
+  "mesh": 8.4
+ },
+ "report": "RUSTWATER FEEDBACK vhunt south-beach\nscreen 780x360 at 1x, tier Low drawn at 1x, in car\nlast 20.0 s: 1020 frames, 51 fps, frame ms avg 19.6 median 16.7 p95 33.3 worst 89\nslow frames: 22 over 33 ms, 22 over 50 ms, 1020 with steps over 12 ms; steps per frame 0/1/2/3+: 12/853/133/22\ndraw calls max 89 avg 78, triangles max 96k avg 85k, programs 46\nspeed avg 17 max 30 mph; nearest car 22 ft, person 79 ft\nworst frames (s ago, ms, steps, step ms, mph, map x z, tags):\n -14.3 89 3 262028 13 4808 581 long\n -6.4 88 3 262977 11 4739 593 long\n -1.9 88 3 263783 11 4717 594 long\n -16.9 88 3 261664 11 4815 570 long\n -7.5 84 3 262882 19 4745 593 long\n -0.8 79 3 263991 11 4712 597 long\n -6.7 79 3 262957 11 4740 593 long\n -2.5 74 3 263688 11 4719 593 long\n -1.3 71 3 263898 11 4714 596 long\n -12.2 70 3 262280 15 4791 589 long\njumps: none\nmarks: none\nevents: -15.7 tile; -15.3 tile;\nsince start: 122 s played, 9353 frames, 116 over 33 ms, 116 over 50 ms, 3 over 100 ms, worst 250 ms, marks 0\nslowest part (one call): effects 12.1 ms in the last 20 s; since start peds 24.8 ms at 1 s played\nsettings: handling=arcade hud=minimal invertPitch=false leftHanded=false master=0.8 police=true quality=0.75 qualityBenchmarked=true steerSensitivity=1 steering=wheel",
+ "pageErrors": []
+}

@@ -179,11 +179,15 @@ export function createTreeBatch(species, material, cap = 4096) {
   }
 
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sphere = new THREE.Sphere();
-  let lastX = Infinity, lastZ = Infinity, lastR = -1, lastF = -1, force = true;
+  let lastX = Infinity, lastZ = Infinity, lastR = -1, lastF = -1, lastTop = 2, force = true;
   // camera: a three.js camera (cells culled by its view) or anything
   // with a position (every cell of a shown tile drawn). nearR, farR: the
   // near shape within nearR, the far one within farR, else the distant.
-  function update(camera, nearR0, farR0) {
+  // top: the finest shape drawn (2 near; the Low tier passes 1, so a tree
+  // keeps its far shape all the way in and still never changes shape
+  // inside NO_POP_R). hideR: cells wholly past it are not drawn (the Low
+  // tier; Infinity elsewhere).
+  function update(camera, nearR0, farR0, top = 2, hideR = Infinity) {
     const nearR = Math.max(NO_POP_R, nearR0), farR = Math.max(nearR + 20, farR0);
     const x = camera.position.x, z = camera.position.z;
     const cull = !!(camera.isCamera && camera.projectionMatrix);
@@ -192,9 +196,9 @@ export function createTreeBatch(species, material, cap = 4096) {
       pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(pm, camera.coordinateSystem);
     }
-    const moved = force || nearR !== lastR || farR !== lastF || (x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ) > 4;
+    const moved = force || nearR !== lastR || farR !== lastF || top !== lastTop || (x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ) > 4;
     force = false;
-    if (moved) { lastX = x; lastZ = z; lastR = nearR; lastF = farR; }
+    if (moved) { lastX = x; lastZ = z; lastR = nearR; lastF = farR; lastTop = top; }
     const n2 = nearR * nearR, n2h = (nearR + 4) * (nearR + 4), f2 = farR * farR, f2h = (farR + 8) * (farR + 8);
     const sn = stats.n, st = stats.tris;
     sn[0] = sn[1] = sn[2] = st[0] = st[1] = st[2] = 0;
@@ -205,8 +209,8 @@ export function createTreeBatch(species, material, cap = 4096) {
         const a = e.start[c], b = e.start[c + 1];
         if (a === b) continue;
         const dx = e.cx[c] - x, dz = e.cz[c] - z, d = Math.sqrt(dx * dx + dz * dz);
-        let on = 1;
-        if (cull && d > SHADOW_KEEP + CELL_R) {
+        let on = d - CELL_R > (e.cellOn[c] ? hideR + 10 : hideR) ? 0 : 1;
+        if (on && cull && d > SHADOW_KEEP + CELL_R) {
           sphere.center.set(e.cx[c], 6, e.cz[c]);
           sphere.radius = CELL_R;
           on = frustum.intersectsSphere(sphere) ? 1 : 0;
@@ -220,7 +224,8 @@ export function createTreeBatch(species, material, cap = 4096) {
           let any = 0;
           for (let i = a; i < b; i++) {
             const ex = e.px[i] - x, ez = e.pz[i] - z, q = ex * ex + ez * ez, l = e.lod[i];
-            const want = q < (l === 2 ? n2h : n2) ? 2 : q < (l >= 1 ? f2h : f2) ? 1 : 0;
+            const w = q < (l === 2 ? n2h : n2) ? 2 : q < (l >= 1 ? f2h : f2) ? 1 : 0;
+            const want = w > top ? top : w;
             if (want !== l) {
               e.lod[i] = want;
               mesh.setGeometryIdAt(e.ids[i], geo[e.sp[i] * 3 + want]);

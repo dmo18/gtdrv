@@ -80,9 +80,13 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
   return floors;
 }
 
-// Flat roof sunk behind a parapet, with plant on top.
+// Flat roof sunk behind a parapet, with plant on top. The cornice band
+// and the roof plant (bulkhead, air handlers, penthouse, tank) are Normal
+// and High detail (builder tier 1): the Low tier's draw range ends before
+// them (120k triangles); the roof and its parapet stay on every tier.
 function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   const P = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  const PN = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1);
   const e = opts.cornice || 0;
   const drop = 0.7, pw = 0.35;
   const pickRoof = rng.pick(ROOF_FLAT);
@@ -90,7 +94,7 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   P.flat(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, roofCol, 0.9);
   P.innerWalls(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, y, capColor, 0.55, 0.85);
   P.ring(x0 - e, z0 - e, x1 + e, z1 + e, pw + e, y, capColor);
-  if (e > 0) P.walls(x0 - e, z0 - e, x1 + e, z1 + e, y - 0.6, y, capColor, 1, 1, 0.8, 1);
+  if (e > 0) PN.walls(x0 - e, z0 - e, x1 + e, z1 + e, y - 0.6, y, capColor, 1, 1, 0.8, 1);
   if (opts.tile) tileCoping(C, b, x0 - e, z0 - e, x1 + e, z1 + e, y, opts.tile);
   if (opts.rail) railing(C, b, x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, y, 1.0);
   const w = x1 - x0, d = z1 - z0;
@@ -99,25 +103,25 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   if (opts.plant && Math.min(w, d) > 16) {
     // Mechanical penthouse behind louvred screens.
     const ix = w * 0.28, iz = d * 0.28;
-    P.box(x0 + ix, z0 + iz, x1 - ix, z1 - iz, ry, ry + 4.2, shade(capColor, 0.86), 0x8c8e90, 0.75, 1);
-    P.walls(x0 + ix - 0.1, z0 + iz - 0.1, x1 - ix + 0.1, z1 - iz + 0.1, ry + 3.6, ry + 4.4, capColor, 1, 1, 1, 1);
+    PN.box(x0 + ix, z0 + iz, x1 - ix, z1 - iz, ry, ry + 4.2, shade(capColor, 0.86), 0x8c8e90, 0.75, 1);
+    PN.walls(x0 + ix - 0.1, z0 + iz - 0.1, x1 - ix + 0.1, z1 - iz + 0.1, ry + 3.6, ry + 4.4, capColor, 1, 1, 1, 1);
   }
   // Stair bulkhead in a corner.
   const bx = rng.chance(0.5) ? x0 + 1.4 : x1 - 4.6, bz = rng.chance(0.5) ? z0 + 1.4 : z1 - 5.2;
-  P.box(bx, bz, bx + 3.2, bz + 3.8, ry, ry + 2.7, shade(capColor, 0.85), shade(roofCol, 0.9), 0.7, 1);
+  PN.box(bx, bz, bx + 3.2, bz + 3.8, ry, ry + 2.7, shade(capColor, 0.85), shade(roofCol, 0.9), 0.7, 1);
   // Air handlers.
   const n = Math.min(5, Math.max(1, Math.floor((w * d) / 150)));
   for (let i = 0; i < n; i++) {
     const ax = rng.range(x0 + 1.5, x1 - 4), az = rng.range(z0 + 1.5, z1 - 3.5);
     if (ax < bx + 3.6 && ax + 2.2 > bx - 0.4 && az < bz + 4.2 && az + 1.5 > bz - 0.4) continue;
-    P.box(ax, az, ax + rng.range(1.6, 2.4), az + rng.range(1.2, 1.6), ry, ry + rng.range(0.9, 1.5), 0xb4b6b8, 0x8e9092, 0.65, 1);
+    PN.box(ax, az, ax + rng.range(1.6, 2.4), az + rng.range(1.2, 1.6), ry, ry + rng.range(0.9, 1.5), 0xb4b6b8, 0x8e9092, 0.65, 1);
   }
   if (opts.tank && Math.min(w, d) > 11) {
     // Timber water tank on legs.
     const tx = (x0 + x1) / 2 + rng.range(-2, 2), tz = (z0 + z1) / 2 + rng.range(-2, 2);
-    for (const [ox, oz] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]) P.box(tx + ox - 0.08, tz + oz - 0.08, tx + ox + 0.08, tz + oz + 0.08, ry, ry + 1.8, 0x3c3c40);
-    P.cyl(tx, tz, ry + 1.8, ry + 4.3, 1.45, 1.45, 8, 0x7a5a40, false, 0.75, 1);
-    P.cyl(tx, tz, ry + 4.3, ry + 5.2, 1.6, 0.05, 8, 0x4c4a48);
+    for (const [ox, oz] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]) PN.box(tx + ox - 0.08, tz + oz - 0.08, tx + ox + 0.08, tz + oz + 0.08, ry, ry + 1.8, 0x3c3c40);
+    PN.cyl(tx, tz, ry + 1.8, ry + 4.3, 1.45, 1.45, 8, 0x7a5a40, false, 0.75, 1);
+    PN.cyl(tx, tz, ry + 4.3, ry + 5.2, 1.6, 0.05, 8, 0x4c4a48);
   }
   if (opts.mast) {
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, mh = opts.mast;
@@ -186,7 +190,8 @@ function tower(C, b) {
       span(P, s, 0, s.L, 0.16, gf, 0, L ? shade(tint, 0.86) : shade(trim, 0.72), 0, 0, 1, 1, 0.55, 0.92);
     }
   }
-  if (style === 'brick' || style === 'stucco' || style === 'havana') P.walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
+  // The belt course over the ground floor: Normal and High detail (tier 1, see flatRoof).
+  if (style === 'brick' || style === 'stucco' || style === 'havana') C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
   if (L && !fronted) groundFloor(C, b, L, style, gf, trim, tint, rng);
 
   // Upper storeys, stepping back on tall towers.

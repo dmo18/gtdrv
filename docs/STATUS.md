@@ -45,6 +45,28 @@ Pins changed (owner approved option A, 2026-12-06):
 Checks: eslint clean; `npm run test:ci` 1683 pass, 0 fail (only the known TODO 'miami-downtown ... within 2 mm'); build; `npm run smoke -- --extra` all ok after the warm fix (the base commit also all ok).
 
 Tests: `test/heat-ladder.test.js` (new): unit order and cap, escape clock (plain, hiding, beam, seen), each star brings its units and never more pursuers than the cap counted from the world, sirens off when the chase ends, the same seed gives the same units in the same places.
+## Low tier under 120k triangles in a drive (2026-12-06; not released)
+Low peaked at 133,705 triangles in a 2 minute South Beach drive (`node scripts/seen/hunt.mjs --tier=low --minutes=2 --real=6 --tris`, 160,914 in the old 10 minute one), against the 120,000 budget. Split by what drew them (new `--tris` flag of the hunt): street tiles 47k, the tree batch 34k (687 trees in the distant shape alone 20k), far level 9 to 16k, sea patch 8k, props 8k. All cuts are Low only; Normal and High draw the same triangles as before (checked per view at three spots and eight headings against the 0.18.0 build).
+- Trees (`treebatch.js`, `realcity.js` TREE_TOP, TREE_HIDE_R): Low draws the far shape at most (still no shape change inside NO_POP_R) and leaves out tree cells wholly past 200 m.
+- Buildings (`buildings.js`): roof plant (bulkhead, air handlers, penthouse, tank), the cornice band and the belt course are builder tier 1, so the Low draw range ends before them. Far level: parapets and roof plant are a new level 2 that Low never draws (`compactFar(..., low)`).
+- Street tiles on Low: near distance 280 to 240 m, middle level (paint, decals, contact shadows, props, glow) from 120 m instead of 170 m (MID_BY_TIER).
+- Sea: the near patch on Low uses every other grid point (2,048 triangles in place of 8,192), snapped to the coarse cells.
+- Lot cars: at most 2 real bodies at once on Low (LOT_NEAR_TIER_MAX), the rest keep their shell.
+
+Numbers (Low, headless Chromium, the hunt's seed and route, every 6th frame drawn; `docs/seen/hunt-low-lowtri-*.json`):
+
+| | before | after |
+|---|---|---|
+| peak triangles, 2 min drive | 133,705 | 97,747 |
+| peak triangles, 5 min drive | | 115,328 (0 frames over 120k) |
+| peak triangles, 10 min drive | 160,914 (old run) | 116,677 (0 frames over 120k) |
+| shader programs | 46 | 46 |
+| mean triangles, 2 min | 92,840 | 69,204 |
+
+Worst views found by hand (8 headings at 5 street spots): 165,506 before, 107,361 after.
+
+Still wrong: nothing tried on a phone. Low look changes: buildings 240 to 280 m off are far boxes, roofs are bare, trees close up are the two ball shape, trees past about 200 m and the far parapets are gone, the sea waves are coarser. Low draw calls still reach 141 in the 10 minute drive (budget 130; 138 before this work in the 10 minute drive, not looked at). `npm run smoke -- --extra` fails now and then on "player gets out of the car" (island page, a real-time tap); the 0.18.0 build fails the same way (1 of 2 runs here). Not run: `npm run gate`, `npm run test:perf`.
+Tests: `test/lowtris.test.js` (5). `scripts/seen/hunt.mjs`: `--tris`, and on Low a street tile counts as shown late 40 m inside the Low near distance (was a fixed 240 m). Checks: lint, `npm run test:ci` (1683 pass, 0 fail, the known TODO), build, `seen b4 --quick --no-build` PASS, `node scripts/smoke.mjs --extra --no-build` PASS.
 
 ## Car bodies back under the near triangle cap (2026-12-06; not released)
 Refined fleet cars were 5892 to 6468 near triangles (cap 6000). A fleet car over 5990 is rebuilt one trim level lighter at a time (vehiclemesh.js FLEET_TRIM: spoke side and hub, barrel, 12-segment lamp and shadow rings, inner sidewall, 10-segment wheel) until it fits.

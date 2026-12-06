@@ -11,7 +11,10 @@
 // writes docs/seen/hunt-<tier>-<label>.json.
 //
 // usage: node scripts/seen/hunt.mjs [--tier=normal|low] [--label=after] [--minutes=10] [--dist=<built folder>]
-//                                   [--real=8] [--no-build] [--seed=20261206]
+//                                   [--real=8] [--no-build] [--seed=20261206] [--tris]
+// --tris: on every really drawn frame the triangles are split by what drew
+// them (each mesh's nearest named part); the split of the peak frame and the
+// mean split of frames over 100,000 are printed (to find what to cut on Low).
 // The loop is the game's own (fixed 1/60 s steps under drawn frames of
 // uneven length); the frame lengths are a seeded list, a minute as a 120 Hz
 // phone gives them, then a minute as a 60 Hz one. Every `real`th frame is
@@ -31,8 +34,34 @@ const LEGS = [
   ['Collins Avenue', 'Lincoln Road'], ['Collins Avenue', '13th Street'], ['Ocean Drive', '13th Street'], ['Ocean Drive', '10th Street'],
 ];
 
+// ---- in the page: triangles by what drew them (--tris) -----------------------
+function triSplit() {
+  const g = window.__rw, info = g.renderer.info;
+  let P = Object.getPrototypeOf(g.scene);
+  while (P && !Object.prototype.hasOwnProperty.call(P, 'onAfterRender')) P = Object.getPrototypeOf(P);
+  if (!P) P = Object.getPrototypeOf(Object.getPrototypeOf(g.scene));
+  const S = (window.__tris = { cur: new Map(), last: 0 });
+  const label = (o) => {
+    if (o.__triLbl) return o.__triLbl;
+    let tag = '', name = '';
+    for (let p = o; p && p !== g.scene; p = p.parent) {
+      if (!tag && p.__huntTag) tag = p.__huntTag;
+      if (!name && p.name) name = p.name;
+      if (p.parent === g.scene && !tag) tag = p.name || p.type;
+    }
+    return (o.__triLbl = (tag ? tag + ' / ' : '') + (name || o.type));
+  };
+  P.onAfterRender = function () {
+    const t = info.render.triangles;
+    if (t < S.last) S.last = 0;
+    const d = t - S.last;
+    S.last = t;
+    if (d > 0) { const k = label(this); S.cur.set(k, (S.cur.get(k) || 0) + d); }
+  };
+}
+
 // ---- in the page: set up ----------------------------------------------------
-function setup([legs, seed, real, tier]) {
+function setup([legs, seed, real, tier, lowNear]) {
   const g = window.__rw, c = g.city, N = c.nodes, E = c.edges;
   g.loop.stop();
   for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
@@ -169,6 +198,8 @@ function setup([legs, seed, real, tier]) {
     visId: 0, maxCalls: 0, maxTris: 0, sumCalls: 0, sumTris: 0, recJumps: 0, recLong: 0,
     over: { ms8: 0, ms16: 0, ms33: 0, ms50: 0 }, sysTop: {}, laneNear: 0, inBuilding: 0, overlap: 0, maxOff: 0,
     pops: {}, propToggles: 0,
+    // A street tile first shown this near (m) is late: 40 m inside the Low tier's near distance, 240 m on Normal.
+    lateR: tier === 'low' ? lowNear - 40 : 240,
   });
   for (const q of g.vehicles) H.seenCar.add(q);
   return { points: pts.length, meters: Math.round(pts.length * 10), streets: names.join(' > ').slice(0, 900), vehicle: v.spec.id, x: v.x, z: v.z, tier: g.graphics.tierNow().name, quality: g.quality, programs: g.renderer.info.programs ? g.renderer.info.programs.length : 0, systems: sysNames.length };
@@ -323,6 +354,7 @@ function chunk([maxSteps, chunkSteps, cap]) {
     g.renderer.render = isReal ? H.realRender : () => {};
     const built0 = st ? st.stats.built : 0, cars0 = g.vehicles.length;
     const heap1 = mem ? performance.memory.usedJSHeapSize : 0;
+    if (isReal && window.__tris) { window.__tris.cur.clear(); window.__tris.last = 0; }
     const td0 = performance.now();
     g.draw(alpha, dt);
     const td1 = performance.now();
@@ -355,6 +387,12 @@ function chunk([maxSteps, chunkSteps, cap]) {
       H.drawReal.push(drawMs);
       const info = g.renderer.info, gr = g.graphics || {};
       const calls = gr.calls || info.render.calls, tris = gr.triangles || info.render.triangles;
+      const S = window.__tris;
+      if (S) {
+        if (tris > H.maxTris) H.triPeak = { tris, t: +(H.steps / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), split: [...S.cur].sort((a, b) => b[1] - a[1]) };
+        if (tris > 100000) { H.triOverN = (H.triOverN || 0) + 1; H.triOver = H.triOver || {}; for (const [k, n2] of S.cur) H.triOver[k] = (H.triOver[k] || 0) + n2; }
+        if (tris > 120000) H.triOver120 = (H.triOver120 || 0) + 1;
+      }
       H.maxCalls = Math.max(H.maxCalls, calls); H.maxTris = Math.max(H.maxTris, tris); H.sumCalls += calls; H.sumTris += tris;
       const progs = info.programs ? info.programs.length : 0;
       if (!H.programsStart) H.programsStart = progs;
@@ -409,7 +447,7 @@ function chunk([maxSteps, chunkSteps, cap]) {
           const x = cam.position.x, z = cam.position.z;
           const ddx = x < t.x0 ? t.x0 - x : x > t.x1 ? x - t.x1 : 0, ddz = z < t.z0 ? t.z0 - z : z > t.z1 ? z - t.z1 : 0, dd = Math.hypot(ddx, ddz);
           H.pops.tile = (H.pops.tile || 0) + 1;
-          if (dd < 240) note('street tile shown late (near)', 280 - dd, 40, v, { dist: +dd.toFixed(0) });
+          if (dd < H.lateR) note('street tile shown late (near)', H.lateR + 40 - dd, 40, v, { dist: +dd.toFixed(0) });
         }
         H.tileShown.set(k, now);
       }
@@ -478,6 +516,7 @@ function finish() {
       tilesBuilt: st ? st.stats.built : 0, tileWorstSliceMs: r(H.maxSlice), recorderJumps: H.recJumps, recorderLongFrames: H.recLong,
     },
     worstCalls: H.sysNames.map((n, k) => ({ name: n, ...H.sysWorst[k], ms: r(H.sysWorst[k].ms) })).filter((w) => w.ms > 0).sort((a, b) => b.ms - a.ms),
+    tris: H.triPeak ? { peak: H.triPeak, framesOver100k: H.triOverN || 0, framesOver120k: H.triOver120 || 0, meanOver100k: Object.entries(H.triOver || {}).map(([k, n]) => [k, Math.round(n / H.triOverN)]).sort((a, b) => b[1] - a[1]) } : null,
     counts: H.counts, pops: H.pops, slowestSystem: H.sysTop, anomalies: H.anomalies, recorderLast: H.recLast || null, tileWorst: st ? st.stats.worst : null,
   };
 }
@@ -562,7 +601,9 @@ export async function hunt(flags = {}) {
   // --throttle=6: the processor slowed six times (Chromium's own throttle), nearer a phone than this machine.
   const throttle = Number(flags.throttle) || 1;
   if (throttle > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle }); }
-  const info = await page.evaluate(setup, [LEGS, seed, real, tier]);
+  if (flags.tris) await page.evaluate(triSplit);
+  const { NEAR_BY_TIER } = await import('../../src/render/realcity.js');
+  const info = await page.evaluate(setup, [LEGS, seed, real, tier, NEAR_BY_TIER[0]]);
   console.log(`hunt: ${tier} tier (${info.tier}, quality ${info.quality}, ${info.programs} programs at the start), ${minutes} min, car ${info.vehicle}, route of ${info.meters} m a lap, loop cap ${cap || 5}`);
   console.log('route: ' + info.streets);
   const maxSteps = Math.round(minutes * 3600), t0 = Date.now();
@@ -584,6 +625,13 @@ export function printTable(res) {
   const n = res.numbers;
   console.log('\nNUMBERS');
   for (const k of Object.keys(n)) console.log('  ' + k.padEnd(28) + n[k]);
+  if (res.tris) {
+    const T = res.tris, p = T.peak;
+    console.log(`\nTRIANGLES AT THE PEAK FRAME: ${p.tris} at t ${p.t} (${p.x}, ${p.z}); frames over 100k ${T.framesOver100k}, over 120k ${T.framesOver120k}`);
+    for (const [k, n] of p.split.slice(0, 30)) console.log('  ' + String(n).padStart(8) + '  ' + k);
+    console.log('MEAN SPLIT OF FRAMES OVER 100k');
+    for (const [k, n] of T.meanOver100k.slice(0, 30)) console.log('  ' + String(n).padStart(8) + '  ' + k);
+  }
   console.log('\nANOMALY COUNTS');
   for (const [k, v] of Object.entries(res.counts).sort((a, b) => b[1] - a[1])) console.log('  ' + String(v).padStart(6) + '  ' + k);
   console.log('\nTURNED UP INSIDE 120 m, by what (really drawn frames only)');

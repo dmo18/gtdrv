@@ -46,11 +46,15 @@ export const LOD = { near: 340, mid: 170, build: 520, drop: 860, hyst: 40 };
 // edge): past it the far level draws the tile. 0.13.8: Normal 340 to 300
 // (Downtown street view 210 to 174 draw calls; the far level's boxes and
 // window shader carry a block 300 m off in the haze); High keeps LOD.near.
-export const NEAR_BY_TIER = [280, 300, 340];
+export const NEAR_BY_TIER = [240, 300, 340];
 // Street props and lot dressing (the 'props' quarters, with the building
 // trim) are drawn out to this distance (m, by tier) from the camera to a
 // quarter's bounds, and never past LOD.mid; hysteresis PROPS_HYST.
 export const PROPS_R = [80, 110, 150];
+// The middle level (a near tile's paint, decals, contact shadows, props
+// and glow hidden) from this distance (m to the tile's edge, by tier):
+// Low sooner (120k triangles), Normal and High at LOD.mid.
+export const MID_BY_TIER = [120, LOD.mid, LOD.mid];
 const PROPS_HYST = 15;
 const FAR_LAND_Y = -0.3, FAR_ROAD_Y = -0.1;
 const WINDOW_STYLES = new Set(['glass', 'office', 'brick', 'stucco', 'havana']);
@@ -83,6 +87,12 @@ export const TREE_DETAIL_R = [70, 110, 200];
 export const TREE_NEAR_R = [30, 45, 75];
 // Past this (m, by tier) the far shape gives way to the distant one.
 export const TREE_FAR_R = [90, 120, 180];
+// The Low tier (120k triangles): every tree keeps its far shape inside
+// TREE_FAR_R (the near shape is Normal and High detail; no shape change
+// near the camera either way), and tree cells wholly past TREE_HIDE_R
+// are left out (the haze and the far level carry the block there).
+export const TREE_TOP = [1, 2, 2];
+export const TREE_HIDE_R = [200, Infinity, Infinity];
 
 // Near-tile mesh arrays come from the builders' pool (views of pooled
 // arrays, the pooled array kept on the attribute as rwPool) and go back
@@ -349,7 +359,8 @@ class FarChunks {
     this.verts = 0;
     this.idx = 0;
   }
-  // lvl 0: always drawn; 1: only while the block is near (FAR_DETAIL).
+  // lvl 0: always drawn; 1: only while the block is near (FAR_DETAIL);
+  // 2: as 1, and never on the Low tier (parapets and roof plant).
   push(mb, tile, win, lvl = 0) {
     if (!mb.count) return;
     const n3 = mb.count * 3;
@@ -402,10 +413,12 @@ class FarChunks {
 // roof plant) of tiles far off (detail[k] 0), and without the tiles
 // wholly inside the fog (detail[k] 2). Returns true when something
 // changed.
-export function compactFar(mesh, near, detail) {
+// low: the Low tier, which also leaves out the parapets and roof plant
+// (level 2) everywhere (120k triangles).
+export function compactFar(mesh, near, detail, low = false) {
   const F = mesh.userData.far;
   let dirty = false;
-  const on = (R) => (near[R.tile] || detail[R.tile] === 2 || (R.lvl && !detail[R.tile]) ? 0 : 1);
+  const on = (R) => (near[R.tile] || detail[R.tile] === 2 || (R.lvl && !detail[R.tile]) || (low && R.lvl === 2) ? 0 : 1);
   for (let r = 0; r < F.ranges.length; r++) if (F.state[r] !== on(F.ranges[r])) { dirty = true; break; }
   if (!dirty) return false;
   const out = mesh.geometry.index.array, full = F.full;
@@ -637,7 +650,7 @@ export function buildRealCity(city, collision, opts = {}) {
   const nearMask = new Uint8Array(NT);
   // 1 where a tile's far copy shows its detail level (FAR_DETAIL).
   const farDetail = new Uint8Array(NT);
-  let farChanged = false;
+  let farChanged = false, farLow = false;
   const farMeshes = [];
   const farMat = makeFarMaterial();
   M.farMat = farMat;
@@ -654,7 +667,8 @@ export function buildRealCity(city, collision, opts = {}) {
     for (let k = 0; k < SX * SZ; k++) supers.push(new FarChunks());
     const plain = new MeshBuilder(false), win = new MeshBuilder(false), small = new MeshBuilder(false);
     const plainD = new MeshBuilder(false), winD = new MeshBuilder(false), smallD = new MeshBuilder(false);
-    const all = [plain, win, small, plainD, winD, smallD];
+    const plainP = new MeshBuilder(false);
+    const all = [plain, win, small, plainD, winD, smallD, plainP];
     const one = { at: () => plain };
     const LB = { land: one, ground: one, sidewalk: one };
     const nI = Math.floor((G.w - 1) / s), nJ = Math.floor((G.h - 1) / s);
@@ -696,7 +710,7 @@ export function buildRealCity(city, collision, opts = {}) {
         const lo = b.h < FAR_SMALL_H;
         const smallW = WINDOW_STYLES.has(st) ? b.h <= 12 && st !== 'glass' && st !== 'office' : house;
         const walls = WINDOW_STYLES.has(st) || house ? (smallW ? (lo ? smallD : small) : lo ? winD : win) : lo ? plainD : plain;
-        farBuilding(walls, lo ? plainD : plain, b, wall, roof, FAR_LAND_Y, house, plainD);
+        farBuilding(walls, lo ? plainD : plain, b, wall, roof, FAR_LAND_Y, house, plainP);
       }
       if (t.landmarks) for (const L of t.landmarks) drawLandmarkFar(plain, win, L, FAR_LAND_Y);
       const sk = Math.floor((t.k % NX) / SUPER) + Math.floor(Math.floor(t.k / NX) / SUPER) * SX;
@@ -706,13 +720,14 @@ export function buildRealCity(city, collision, opts = {}) {
       supers[sk].push(plainD, t.k, 0, 1);
       supers[sk].push(winD, t.k, 1, 1);
       supers[sk].push(smallD, t.k, 2, 1);
+      supers[sk].push(plainP, t.k, 0, 2);
     }
     for (const mb of all) mb.release();
     for (const sc of supers) {
       const m = sc.build(farMat);
       if (m) { farRoot.add(m); farMeshes.push(m); }
     }
-    for (const m of farMeshes) compactFar(m, nearMask, farDetail);
+    for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
   }
   buildFar();
   lap('far');
@@ -1034,7 +1049,7 @@ export function buildRealCity(city, collision, opts = {}) {
     if (t.shown) {
       t.shown = false;
       nearMask[t.k] = 0;
-      for (const m of farMeshes) compactFar(m, nearMask, farDetail);
+      for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
     }
   }
 
@@ -1112,6 +1127,9 @@ export function buildRealCity(city, collision, opts = {}) {
     const x = camera.position.x, z = camera.position.z, hy = Math.max(0, camera.position.y) * 0.6;
     const nearR = nearOf();
     const propsR = PROPS_R[ud.tier ?? 1] ?? PROPS_R[1];
+    const midR = MID_BY_TIER[ud.tier ?? 1] ?? LOD.mid;
+    // The far level's Low cut (compactFar) follows the tier.
+    if ((ud.tier === 0) !== farLow) { farLow = ud.tier === 0; farChanged = true; }
     lastCam.x = x;
     lastCam.y = camera.position.y;
     lastCam.z = z;
@@ -1163,7 +1181,7 @@ export function buildRealCity(city, collision, opts = {}) {
         if (show) {
           near++;
           if (stale[k] && !redo && t !== jobTile) redo = t;
-          const mid = d > (t.mid ? LOD.mid - LOD.hyst / 2 : LOD.mid);
+          const mid = d > (t.mid ? midR - LOD.hyst / 2 : midR);
           if (mid !== t.mid) {
             t.mid = mid;
             for (const m of t.small) m.visible = !mid;
@@ -1184,7 +1202,7 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.near = near;
     if (farChanged) {
       farChanged = false;
-      if (!changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail);
+      if (!changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
     }
     // A tile right under the camera that is not ready yet gets more time.
     const urgent = !hold && ((jobTile && dist(jobTile, x, z, hy) < nearR * 0.5) || (best && bd < nearR * 0.5));
@@ -1222,7 +1240,7 @@ export function buildRealCity(city, collision, opts = {}) {
           if (trees) trees.setShown(t.k, true);
           nearMask[t.k] = 1;
           changed = true;
-          t.mid = d > LOD.mid;
+          t.mid = d > midR;
           for (const m of t.small) m.visible = !t.mid;
           t.treeOn = null;
           treeDetail(t, x, z, treeR);
@@ -1245,9 +1263,9 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.buildMs += now() - t0;
     if (trees) {
       const tier = TREE_NEAR_R[ud.tier] ? ud.tier : 1;
-      trees.update(camera, TREE_NEAR_R[tier], TREE_FAR_R[tier]);
+      trees.update(camera, TREE_NEAR_R[tier], TREE_FAR_R[tier], TREE_TOP[tier], TREE_HIDE_R[tier]);
     }
-    if (changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail);
+    if (changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
     if (changed || bulbsStale) {
       bulbsStale = false;
       refillBulbs();

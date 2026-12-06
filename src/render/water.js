@@ -281,13 +281,35 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
   near.name = 'sea-near';
   near.renderOrder = -1;
   group.add(near);
+  // The Low tier (graphics.js, 120k triangles) draws the patch from every
+  // other row and column of points (2,048 triangles in place of 8,192),
+  // snapped to the coarse cells so the waves do not swim.
+  const fineIndex = nearGeo.index;
+  let coarseIndex = null, snap = CELL;
+  near.userData.setCoarse = (on) => {
+    if (on && !coarseIndex) {
+      const n = NEAR_CELLS / 2, row = NEAR_CELLS + 1, idx = new Uint16Array(n * n * 6);
+      let k = 0;
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          const a = j * 2 * row + i * 2, b = a + row * 2, c = b + 2, d = a + 2;
+          idx[k++] = a; idx[k++] = b; idx[k++] = d;
+          idx[k++] = b; idx[k++] = c; idx[k++] = d;
+        }
+      }
+      coarseIndex = new THREE.BufferAttribute(idx, 1);
+    }
+    const want = on ? coarseIndex : fineIndex;
+    if (nearGeo.index !== want) nearGeo.setIndex(want);
+    snap = on ? CELL * 2 : CELL;
+  };
 
   function update(time, cameraPos) {
     uniforms.uTime.value = Number.isFinite(time) ? time : 0;
     if (!cameraPos) return;
     // Snap to whole cells so vertices do not swim across the waves.
-    const sx = Math.round(cameraPos.x / CELL) * CELL;
-    const sz = Math.round(cameraPos.z / CELL) * CELL;
+    const sx = Math.round(cameraPos.x / snap) * snap;
+    const sz = Math.round(cameraPos.z / snap) * snap;
     near.position.set(sx, 0, sz);
     uniforms.uCenter.value.set(sx, sz);
     // The far plane only needs coarse following.

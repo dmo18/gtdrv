@@ -203,6 +203,9 @@ export const spotFits = (city, s, collision = null, lot = null) => spotKinds(cit
 // the lot layer's). All made only when the game has a scene.
 export const LOT_NEAR_M = 24; // the real body inside this camera distance
 export const LOT_NEAR_MAX = 6; // at most this many real bodies at once
+// Real bodies at once by quality tier (Low, Normal, High): the Low tier
+// (120k triangles) keeps the shell on all but the 2 nearest.
+export const LOT_NEAR_TIER_MAX = Object.freeze([2, LOT_NEAR_MAX, LOT_NEAR_MAX]);
 
 function createLotCarView(game, field) {
   const scene = game.scene;
@@ -304,8 +307,10 @@ function createLotCarView(game, field) {
     },
     // A real body sync asked for (model, paint), -1 when none.
     wantSi: -1, wantColor: 0,
-    // The distance inside which the real body is drawn (a tool may change it).
+    // The distance inside which the real body is drawn (a tool may change it),
+    // and how many at most (the quality tier's LOT_NEAR_TIER_MAX).
     nearM: LOT_NEAR_M,
+    nearMax: LOT_NEAR_MAX,
     // Write the field's cars into the instanced meshes.
     sync() {
       // The shells' far dissolve edge: the field's range, or the farthest
@@ -332,11 +337,11 @@ function createLotCarView(game, field) {
         // refreshes): a car whose body is not ready is a hull this time.
         const r0 = real[si];
         const b0 = r0 ? r0.byColor.get(field.color[i]) : null;
-        if (field.dist[i] < view.nearM && nReal < LOT_NEAR_MAX && !b0 && view.wantSi < 0) {
+        if (field.dist[i] < view.nearM && nReal < view.nearMax && !b0 && view.wantSi < 0) {
           view.wantSi = si;
           view.wantColor = field.color[i];
         }
-        if (field.dist[i] < view.nearM && nReal < LOT_NEAR_MAX && b0) {
+        if (field.dist[i] < view.nearM && nReal < view.nearMax && b0) {
           nReal++;
           const r = r0;
           const b = b0;
@@ -778,6 +783,7 @@ export function createParkedCars(game) {
     if (g && typeof g.tierNow === 'function') {
       const t = g.tierNow();
       c = t && t.name === 'Low' ? PARKED_CAP[0] : t && t.name === 'High' ? PARKED_CAP[2] : PARKED_CAP[1];
+      if (lotView) lotView.nearMax = LOT_NEAR_TIER_MAX[t && t.name === 'Low' ? 0 : t && t.name === 'High' ? 2 : 1];
     }
     if (g && g.parkedLive > 0) c = g.parkedLive | 0;
     return c;

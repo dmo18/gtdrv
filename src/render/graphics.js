@@ -501,6 +501,8 @@ export function createGraphics(game) {
     if (o && o.material && o.material.color) seaMats.push(o.material);
   }
   const seaBase = seaMats.map((m) => m.color.clone());
+  // The Low tier draws the near sea patch from coarser cells (water.js).
+  const seaNear = scene.getObjectByName('sea-near');
   const SEA_DAY = new THREE.Color().setRGB(0.32, 0.6, 0.78);
   function seaTone(sky) {
     // Part of the day tone stays through dusk: with the full sunset sky
@@ -708,6 +710,7 @@ export function createGraphics(game) {
     l0R = FLEET_L0_TIER_M[tier];
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     setCarGloss(tier);
+    if (seaNear && seaNear.userData.setCoarse) seaNear.userData.setCoarse(tier === 0);
     for (const m of ud.tiered || []) {
       const c = m.userData.tierCounts;
       if (c) m.geometry.setDrawRange(0, c[tier]);
