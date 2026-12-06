@@ -16,7 +16,8 @@ import {
   pointTri, bodyClearance, EYE_DEFAULTS, WHEEL_MAX_DEG, COCKPIT_FOV_H, cockpitFov, LOOKS, lookOf, paintAtlas, DIAL,
 } from '../src/render/carinterior.js';
 
-const cars = Object.values(VEHICLE_SPECS).filter((s) => !s.kind || s.kind === 'car');
+// A motorcycle has no cabin, dashboard or hood: the rider's eye is the spec's (chasecam.js syncFirst; test/bikes.test.js).
+const cars = Object.values(VEHICLE_SPECS).filter((s) => (!s.kind || s.kind === 'car') && s.body !== 'bike');
 function cabinOf(spec) {
   const mesh = createVehicleMesh(spec);
   const g = carGeometry(mesh);

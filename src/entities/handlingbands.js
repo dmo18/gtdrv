@@ -5,6 +5,7 @@
 // starting from rest or from a settled speed.
 
 import { SERVICE_BANDS } from './servicevehicles.js'; // V1: the four service vehicles (6.11)
+import { BIKE_BANDS } from './bikes.js'; // the two motorcycles
 
 export const MODES = ['arcade', 'sim']; // settings.handling, default 'arcade'
 
@@ -168,6 +169,7 @@ export const BANDS = { // [min, max]
   tidewinder: { r0: [6.0, 7.5], t60: [8, 10], top: [102, 115], stop: [36, 44] },
   nightheron: { r0: [5.0, 6.5], t60: [5.5, 7], top: [122, 135], stop: [34, 42] },
   ...SERVICE_BANDS,
+  ...BIKE_BANDS,
 };
 // circle: curb-to-curb ft (curbCircleFt of the radius at 2 m/s on full lock).
 // r0: radius (m) of the path of the car's center at 2 m/s on full lock.

@@ -28,10 +28,10 @@
 //             turn). Drawn only: the path stays planted.
 //   driftG    g of cornering where that starts; all of it 1 g above
 //   camLag    share of the chase camera's yaw lag (heavier swings wider)
-export const FEEL_CLASSES = ['everyday', 'sports', 'muscle', 'luxury', 'pursuit', 'suv', 'pickup', 'van', 'heavy', 'bus', 'service'];
+export const FEEL_CLASSES = ['everyday', 'sports', 'muscle', 'luxury', 'pursuit', 'suv', 'pickup', 'van', 'heavy', 'bus', 'service', 'bike'];
 export const FEEL_LABELS = {
   everyday: 'Everyday car', sports: 'Sports car', muscle: 'Muscle car', luxury: 'Luxury car', pursuit: 'Pursuit car',
-  suv: 'SUV', pickup: 'Pickup truck', van: 'Van', heavy: 'Heavy truck', bus: 'Bus', service: 'Service vehicle',
+  suv: 'SUV', pickup: 'Pickup truck', van: 'Van', heavy: 'Heavy truck', bus: 'Bus', service: 'Service vehicle', bike: 'Motorcycle',
 };
 const row = (turnG, steerK, yawTau, scrubK, rollK, pitchK, hbSlide, hbRate, hbRec, driftDeg, driftG, camLag) => Object.freeze({
   turnG, steerK, yawTau, scrubK, rollK, pitchK, hbSlide, hbRate, hbRec, driftDeg, driftG, camLag,
@@ -53,6 +53,13 @@ export const FEEL = Object.freeze({
   van: row(0.96, 0.82, 0.05, 1.3, 1.15, 1.3, 0.54, 1.7, 0.13, 0, 1.4, 1.3),
   heavy: row(0.95, 0.8, 0.05, 1.4, 1.15, 1.4, 0.54, 1.6, 0.12, 0, 1.4, 1.45),
   bus: row(0.95, 0.8, 0.05, 1.4, 1.15, 1.4, 0.54, 1.6, 0.12, 0, 1.4, 1.5),
+  // Motorcycle: quick and lean-in. The fastest wheel and the shortest lag of
+  // any class (a bike turns in the moment the bars move), the tightest
+  // full-wheel turn, almost no scrub (a bike keeps its speed in a corner), a
+  // big roll (the mesh leans in), a light dive, a handbrake that swings the
+  // tail out quickly and brings it back at once (forgiving), and a camera
+  // that keeps close behind.
+  bike: row(1.05, 1.3, 0.02, 0.3, 1.6, 0.9, 0.54, 2.8, 0.08, 3, 1.4, 0.8),
   service: FEEL_BASE,
 });
 // The class of every car in the fleet (entities/vehicle.js VEHICLE_SPECS and
@@ -68,6 +75,7 @@ export const FEEL_OF = Object.freeze({
   minivan: 'van', van: 'van',
   truck: 'heavy', semi: 'heavy',
   schoolbus: 'bus', citybus: 'bus',
+  streetbike: 'bike', sportbike: 'bike',
 });
 export function feelClass(spec) {
   if (!spec) return 'everyday';

@@ -302,7 +302,8 @@ const FP = await (async () => {
   const { createChaseCamera } = await import('../src/render/chasecam.js');
   return { THREE, VEHICLE_SPECS, createVehicle, createVehicleMesh, updateVehicleMesh, ci, createChaseCamera };
 })();
-const fpCars = Object.values(FP.VEHICLE_SPECS).filter((s) => !s.kind || s.kind === 'car');
+// A motorcycle has no cabin (the rider's eye is the spec's; test/bikes.test.js).
+const fpCars = Object.values(FP.VEHICLE_SPECS).filter((s) => (!s.kind || s.kind === 'car') && s.body !== 'bike');
 // Bodies with no hood in front of the windshield (one-box van, cab-over
 // trucks) and the steep-nosed hatchback, all three retired by PLAN_V3 2.6,
 // have nothing to fill the Hood view.

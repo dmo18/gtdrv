@@ -13,6 +13,7 @@
 // stay planted while the body leans over them.
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
+import { buildBike, buildBikeWheel, bikeAnchors } from './bikemesh.js';
 import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel, classOf } from './carbody.js';
 
 // Draw order of the car glass among the see-through things (0.13.9): after
@@ -120,9 +121,34 @@ function nearTris(car, wheel) {
   return triCount(car.body) + triCount(car.glass) + triCount(car.lamps) + 4 * triCount(wheel);
 }
 
+// A motorcycle's geometry: the near body and a lighter one for the mid
+// distance and the far shell, two wheels (bikemesh.js). Drawn through the
+// ordinary non-fleet path; `anchors.bike` makes the wheels two.
+function bikeEntry(spec) {
+  const near = buildBike(spec, false), mid = buildBike(spec, true);
+  const wheel = buildBikeWheel(spec), wheelMid = buildBikeWheel(spec, true);
+  const a = bikeAnchors(spec);
+  const tris = (g) => (g && g.index ? g.index.count / 3 : 0);
+  a.bodyTris = tris(near.body);
+  a.midTris = tris(mid.body);
+  a.farTris = tris(mid.body);
+  const e = {
+    fleet: false, bike: true,
+    body: near.body, mid: mid.body, far: mid.body,
+    glass: near.glass, glassMid: mid.glass,
+    lamps: near.lamps, lampsMid: mid.lamps,
+    wheel, wheelMid, trim: 0,
+    wheelSphere: new THREE.Sphere(new THREE.Vector3(0, a.wr, 0), Math.hypot(a.ax + a.wr, a.wr) + 0.05),
+    anchors: a,
+  };
+  specCache.set(spec.id, e);
+  return e;
+}
+
 function specEntry(spec) {
   let e = specCache.get(spec.id);
   if (e) return e;
+  if (spec.body === 'bike') return bikeEntry(spec);
   const fleet = isFleetModel(spec);
   let near = buildCar(spec, true);
   let wheel = wheelGeo(spec);
@@ -181,8 +207,8 @@ export function vehicleStats(spec) {
     wheel: t(e.wheel), wheelMid: t(e.wheelMid),
     glass: t(e.glass), glassMid: t(e.glassMid), lamps: t(e.lamps), lampsMid: t(e.lampsMid),
     // Whole near and mid car (four wheels; a fleet body's L1 holds its own).
-    near: e.anchors.bodyTris + t(e.glass) + t(e.lamps) + 4 * t(e.wheel),
-    midAll: e.fleet ? e.anchors.midTris : e.anchors.midTris + t(e.glassMid) + t(e.lampsMid) + 4 * t(e.wheelMid),
+    near: e.anchors.bodyTris + t(e.glass) + t(e.lamps) + (e.bike ? 2 : 4) * t(e.wheel),
+    midAll: e.fleet ? e.anchors.midTris : e.anchors.midTris + t(e.glassMid) + t(e.lampsMid) + (e.bike ? 2 : 4) * t(e.wheelMid),
     fleet: e.fleet, trim: e.trim,
   };
 }
@@ -268,6 +294,7 @@ export function createVehicleMesh(spec, color) {
   const wNear = new THREE.InstancedMesh(e.wheel, wmat, 4);
   const wMid = new THREE.InstancedMesh(e.wheelMid, wmat, 4);
   wMid.instanceMatrix = wNear.instanceMatrix;
+  if (e.bike) wNear.count = wMid.count = 2;
   wNear.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   wNear.boundingSphere = wMid.boundingSphere = e.wheelSphere;
   const wheelLod = new THREE.LOD();
@@ -294,7 +321,7 @@ export function createVehicleMesh(spec, color) {
     wheels: [wheelLod], wheelLevels: [wNear, wMid], wheelMatrix: wNear.instanceMatrix,
     bar, barRed: bar, barBlue: bar, glowMesh: glow,
     anchors: e.anchors,
-    lodFar: false, own: false,
+    lodFar: false, own: false, bike: !!e.bike,
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
     crushF: 0, crushR: 0,
@@ -519,6 +546,31 @@ function createFleetMesh(spec, col, e) {
   return group;
 }
 
+// A bike's two wheels (instances 0 front, 1 rear) lean with the body about
+// the line where the tires meet the road: Rx(lean) * Ry(yaw) * Rz(spin).
+// The front wheel turns a share of the sim's wheel angle (the bars are part
+// of the body mesh). No allocation.
+export const BIKE_WHEEL_TURN = 0.4;
+function writeBikeWheels(ud, a, m, steer, spin, lean) {
+  const cl = Math.cos(lean), sl = Math.sin(lean), cz = Math.cos(-spin), sz = Math.sin(-spin);
+  for (let i = 0; i < 2; i++) {
+    const front = i === 0;
+    const px = front ? a.ax : -a.ax;
+    const yaw = front ? -steer * BIKE_WHEEL_TURN : 0;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const o = i * 16;
+    // Columns of Ry * Rz, then the lean about x.
+    const c0x = cy * cz, c0y = sz, c0z = -sy * cz;
+    const c1x = -cy * sz, c1y = cz, c1z = sy * sz;
+    const c2x = sy, c2y = 0, c2z = cy;
+    m[o] = c0x; m[o + 1] = c0y * cl - c0z * sl; m[o + 2] = c0y * sl + c0z * cl; m[o + 3] = 0;
+    m[o + 4] = c1x; m[o + 5] = c1y * cl - c1z * sl; m[o + 6] = c1y * sl + c1z * cl; m[o + 7] = 0;
+    m[o + 8] = c2x; m[o + 9] = c2y * cl - c2z * sl; m[o + 10] = c2y * sl + c2z * cl; m[o + 11] = 0;
+    m[o + 12] = px; m[o + 13] = a.wr * cl; m[o + 14] = a.wr * sl; m[o + 15] = 1;
+  }
+  ud.wheelMatrix.needsUpdate = true;
+}
+
 // Write the four wheel instance matrices: rotation Ry(yaw) * Rz(spin) at
 // the wheel center. Wheels 0, 1 front (right, left), 2, 3 rear.
 // gDy: each wheel's ground offset from the body's ground plane (wheel i
@@ -527,6 +579,7 @@ function createFleetMesh(spec, col, e) {
 function writeWheels(ud, steer, spin, roll, pitch, gDy = null) {
   const a = ud.anchors;
   const m = ud.wheelMatrix.array;
+  if (a.bike) return writeBikeWheels(ud, a, m, steer, spin, roll);
   for (let i = 0; i < 4; i++) {
     const front = i < 2, right = i % 2 === 0;
     const px = front ? a.ax : -a.ax, pz = right ? a.az : -a.az;
@@ -648,6 +701,8 @@ function applyLamps(ud, time) {
 }
 
 const MAX_ROLL = 0.075, MAX_PITCH = 0.055;
+// A bike's lean: the sim's roll (up to 0.16 rad at the limit) times this, to this many rad (35 degrees).
+export const BIKE_LEAN = 3.8, BIKE_LEAN_MAX = 0.61;
 
 // Contact shadow clearance (0.13.7, carbody.js shadowLift): the car's
 // height over the surface under it while a ramp jump or a blast owns its
@@ -690,10 +745,13 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   const gr = Number.isFinite(v.gRoll) ? (Number.isFinite(v.pgRoll) ? v.pgRoll + (v.gRoll - v.pgRoll) * alpha : v.gRoll) : 0;
   mesh.rotation.set(gr, -h, gp, 'YXZ');
 
-  // Body lean about a roll / pitch center a little above the ground.
-  const roll = Math.max(-MAX_ROLL, Math.min(MAX_ROLL, v.roll || 0));
+  // Body lean about a roll / pitch center a little above the ground. A bike
+  // leans INTO the turn (the sim's body roll leans out: the opposite sign,
+  // BIKE_LEAN times it) about the line of its tires.
+  const bike = ud.bike === true;
+  const roll = bike ? Math.max(-BIKE_LEAN_MAX, Math.min(BIKE_LEAN_MAX, -(v.roll || 0) * BIKE_LEAN)) : Math.max(-MAX_ROLL, Math.min(MAX_ROLL, v.roll || 0));
   const pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, v.pitch || 0));
-  const p = 0.45;
+  const p = bike ? 0 : 0.45;
   const rig = ud.rig;
   rig.rotation.set(roll, 0, pitch, 'XZY');
   rig.position.set(p * Math.sin(pitch), p * (2 - Math.cos(roll) - Math.cos(pitch)), -p * Math.sin(roll));

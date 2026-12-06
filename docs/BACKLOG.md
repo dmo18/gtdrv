@@ -1,5 +1,5 @@
 # Backlog (not critical, from the owner interview, see docs/FEEL.md)
-- Motorcycles (new vehicle class)
+- Motorcycles (new vehicle class): first two bikes done 2026-12-06 (docs/STATUS.md); a rider, more bikes, tuning still open
 - Full tuning (paint, wheels, kits, performance)
 - Photo mode and replay clips
 - Five-star heat: SWAT and military tiers

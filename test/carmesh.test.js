@@ -22,6 +22,8 @@ test('car LOD triangle budgets: near 6k..9k, mid under 1.5k, far light', () => {
   for (const id of Object.keys(VEHICLE_SPECS)) {
     // The fleet bodies have their own levels (the fleet tests below).
     if (FLEET_MODELS.includes(id)) continue;
+    // A motorcycle has its own, smaller budget (test/bikes.test.js: near 2,500 at most).
+    if (VEHICLE_SPECS[id].body === 'bike') continue;
     const s = vehicleStats(VEHICLE_SPECS[id]);
     // Whole near car: body, glass with contact shadow, lamps, four wheels.
     assert.ok(s.near >= 6000 && s.near <= 9000, `${id} near total ${s.near}`);

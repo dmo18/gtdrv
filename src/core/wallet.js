@@ -30,6 +30,8 @@ export const PRICES = {
   'weapon-sticky': minutes(20),
   'weapon-lobber': minutes(30),
   'car-compact': minutes(20),
+  'car-streetbike': minutes(30),
+  'car-sportbike': minutes(80),
   'car-sedan': minutes(25),
   'car-midsize': minutes(25),
   'car-taxi': minutes(30),

@@ -496,7 +496,8 @@ export function createChaseCamera(camera) {
       fp.veh = v;
       fp.vmesh = mesh;
       const spec = (v && v.spec) || { id: '?', length: 4.6, width: 1.85, height: 1.45 };
-      if (mesh) {
+      // A motorcycle has no cabin to measure or interior to build: the rider's eye is the spec's.
+      if (mesh && spec.body !== 'bike') {
         const geo = carGeometry(mesh);
         fp.cab = measureCabin(spec, geo.body, geo.glass);
         fp.eye = eyePoint(spec, fp.cab);
@@ -526,7 +527,7 @@ export function createChaseCamera(camera) {
       }
       fp.lastY = null;
     }
-    const want = mode.fp === 'cockpit' && mesh ? v : null;
+    const want = mode.fp === 'cockpit' && mesh && !(v && v.spec && v.spec.body === 'bike') ? v : null;
     if (fp.att && (fp.att.vehicle !== want || fp.att.mesh !== mesh)) {
       fp.att.detach();
       fp.att = null;

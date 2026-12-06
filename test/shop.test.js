@@ -32,7 +32,7 @@ test('shops: every stock item has a price and a name', () => {
   }
   assert.equal(shopItems('nowhere').length, 0);
   assert.equal(CAR_PAINTS.length, 12);
-  assert.equal(CAR_IDS.length, 14);
+  assert.equal(CAR_IDS.length, 16);
   for (const id of CAR_IDS) assert.ok(VEHICLE_SPECS[id], id);
   for (let i = 1; i < CAR_IDS.length; i++) assert.ok(PRICES[carKey(CAR_IDS[i - 1])] <= PRICES[carKey(CAR_IDS[i])]);
 });

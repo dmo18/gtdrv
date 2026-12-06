@@ -15,6 +15,7 @@
 import { clamp, angleDiff } from '../core/rng.js';
 import { stepBoost, CAR_BOOST } from './boost.js';
 import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, merged below the reward cars
+import { BIKE_SPECS } from './bikes.js'; // the two motorcycles, merged with the service vehicles
 import { wetGrip, wetUnderSteer, wetBrake, wetTopSpeed, windPush, lightnessOfMass } from '../core/weather.js';
 import { groundFn, SEA_LEVEL } from '../world/ground.js';
 import { PRESETS, setActivePreset, activePreset, presetValues, validPreset } from '../core/handlingpreset.js';
@@ -251,7 +252,7 @@ for (const id in FLEET_EYES) {
   const [x, y, z] = FLEET_EYES[id];
   VEHICLE_SPECS[id].eye = { x, y, z };
 }
-Object.assign(VEHICLE_SPECS, SERVICE_SPECS, { police: Object.assign(VEHICLE_SPECS.police, { siren: true }) });
+Object.assign(VEHICLE_SPECS, SERVICE_SPECS, BIKE_SPECS, { police: Object.assign(VEHICLE_SPECS.police, { siren: true }) });
 
 let nextId = 1;
 
@@ -692,7 +693,7 @@ function derive(s) {
     L, a: L * (1 - cgF), b: L * cgF, cgF, N, vRed, drive,
     frontDrive: drive === 'fwd' ? 1 : drive === 'awd' ? 0.4 : 0,
     iz: s.mass * (s.length * s.length + s.width * s.width) / 12 * 0.9,
-    h: s.height * 0.36,
+    h: s.cgHeight > 0 ? s.cgHeight : s.height * 0.36, // center of gravity height (a spec may give its own: a bike's frame is tall, its mass low)
     P: (s.power || 100) * 1000,
     kd: DRAG_K * s.width * s.height, // aero drag N per (m/s)^2
     lockRate: s.lockRate > 0 ? s.lockRate : 3.3,

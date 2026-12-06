@@ -10,6 +10,8 @@
 import { createBoat, BOAT_SPECS } from '../entities/boat.js';
 import { createAircraft } from '../entities/aircraft.js';
 import { createTank } from '../entities/tank.js';
+import { createVehicle } from '../entities/vehicle.js';
+import { planBikeSpots } from '../world/bikespots.js';
 import { beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
 
 const RESPAWN_DIST = 260;
@@ -54,6 +56,8 @@ export function createFleet(game) {
   for (const s of game.city.aircraftSpots) spots.push({ ...s, make: createAircraft, craft: null, made: false });
   // Tanks wait at the depot and in Cinder Row (docs/ARMS.md section 3).
   for (const s of game.city.tankSpots || []) spots.push({ ...s, make: createTank, craft: null, made: false });
+  // Two motorcycles wait at the curb by the car showroom (world/bikespots.js).
+  for (const s of planBikeSpots(game.city)) spots.push({ ...s, make: createVehicle, craft: null, made: false });
   let timer = 0;
   let order = null; // spot indices, nearest the player first (set on the first step)
   let next = 0, wait = 0;
