@@ -1,0 +1,267 @@
+// The guided start (core/introreel.js, systems/introreel.js, ui/introreel.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  createIntroReel, SHOTS, PROMPTS, REEL_S, SHOT_S, BLEND_S, SKIP_BLEND_S, MIN_H, PROMPT_MAX_CHARS, hasReel, shotPose,
+} from '../src/core/introreel.js';
+import { createIntroReelSystem } from '../src/systems/introreel.js';
+import { createReelUi, SKIP_MIN_PX } from '../src/ui/introreel.js';
+import { DEFAULT_REGION } from '../src/world/regions.js';
+import { quietLeft, QUIET_S, QUIET_HOLD_S } from '../src/core/quietstart.js';
+
+const DT = 1 / 60;
+const run = (r, s, cb) => {
+  for (let i = 0, n = Math.round(s * 60); i < n && r.active; i++) {
+    r.step(DT);
+    if (cb) cb(r);
+  }
+};
+
+test('the reel is 15 to 25 s, three shots, three prompts', () => {
+  assert.ok(REEL_S >= 15 && REEL_S <= 25, `reel ${REEL_S} s`);
+  assert.equal(SHOTS.length, 3);
+  assert.equal(PROMPTS.length, 3);
+  const r = createIntroReel({ seed: 1 });
+  r.start(4958, -124, 1.766);
+  let steps = 0;
+  while (r.active && steps < 60 * 40) { r.step(DT); steps++; }
+  assert.ok(!r.active);
+  assert.ok(Math.abs(steps * DT - REEL_S) < 0.1, `ran ${steps * DT} s`);
+});
+
+test('prompts: drive, store pin, map; one line each, in order, never overlapping', () => {
+  assert.match(PROMPTS[0].text, /GAS|drive/i);
+  assert.match(PROMPTS[1].text, /pin/i);
+  assert.match(PROMPTS[1].text, /store/i);
+  assert.match(PROMPTS[2].text, /map/i);
+  for (let i = 0; i < PROMPTS.length; i++) {
+    const p = PROMPTS[i];
+    assert.ok(p.text.length <= PROMPT_MAX_CHARS, p.text);
+    assert.ok(p.text.split(/\s+/).length <= 9, p.text);
+    assert.ok(!/[–—]/.test(p.text));
+    assert.ok(p.t1 > p.t0 && p.t1 - p.t0 >= 3 && p.t1 - p.t0 <= 6, 'readable but short');
+    if (i > 0) assert.ok(p.t0 >= PROMPTS[i - 1].t1, 'one line at a time');
+    assert.ok(p.t1 <= SHOT_S * SHOTS.length);
+    // each prompt sits inside one shot (a cut does not slice a line)
+    assert.equal(Math.floor(p.t0 / SHOT_S), Math.floor((p.t1 - 1e-6) / SHOT_S), `prompt ${i} crosses a cut`);
+  }
+  const r = createIntroReel({ seed: 1 });
+  r.start(0, 0, 0);
+  const seen = [];
+  run(r, REEL_S, (x) => { if (x.prompt >= 0 && seen[seen.length - 1] !== x.prompt) seen.push(x.prompt); });
+  assert.deepEqual(seen, [0, 1, 2]);
+});
+
+test('cuts: three shots in a row, the camera stays above the ground and moves', () => {
+  const r = createIntroReel({ seed: 3 });
+  r.start(4958, -124, 1.766);
+  const shots = [];
+  r.onShot((i) => shots.push(i));
+  let minY = Infinity;
+  run(r, SHOT_S * 3, (x) => {
+    if (x.phase === 'shots') minY = Math.min(minY, x.pose.y);
+  });
+  assert.deepEqual(shots, [0, 1, 2]);
+  assert.ok(minY >= MIN_H - 0.5, `camera low point ${minY}`);
+  for (const s of SHOTS) {
+    const a = shotPose(s, 0, 0, 0, 0, {}), b = shotPose(s, 0, 0, 0, 1, {});
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 5, `${s.name} moves`);
+    assert.ok(a.y >= MIN_H && b.y >= MIN_H);
+  }
+});
+
+test('shots follow the start heading (relative, not fixed to one street)', () => {
+  const a = shotPose(SHOTS[0], 100, 100, 0, 0, {}), b = shotPose(SHOTS[0], 100, 100, Math.PI / 2, 0, {});
+  // heading 0 (east): camera behind is to the west; heading 90 deg (south): to the north
+  assert.ok(a.x < 100 && Math.abs(a.z - 100) < 3);
+  assert.ok(b.z < 100 && Math.abs(b.x - 100) < 3);
+});
+
+test('deterministic: same seed same poses, no wall clock', () => {
+  const sample = (seed) => {
+    const r = createIntroReel({ seed });
+    r.start(10, 20, 1.2);
+    const out = [];
+    run(r, REEL_S, (x) => { if (x.phase === 'shots') out.push(x.pose.y, x.pose.x); });
+    return out;
+  };
+  assert.deepEqual(sample(5), sample(5));
+  assert.notDeepEqual(sample(5), sample(6));
+  const src = readFileSync(new URL('../src/core/introreel.js', import.meta.url), 'utf8');
+  assert.ok(!/Date\.now|performance\.now|Math\.random|document|window/.test(src.replace(/\/\/.*$/gm, '')));
+});
+
+test('SKIP ends it in at most one second, once', () => {
+  const r = createIntroReel({ seed: 1 });
+  let ends = 0, blends = 0;
+  r.onEnd((skipped) => { ends++; assert.equal(skipped, true); });
+  r.onBlend(() => blends++);
+  r.start(0, 0, 0);
+  run(r, 2.2);
+  assert.equal(r.phase, 'shots');
+  assert.ok(r.skip());
+  assert.equal(r.phase, 'blend');
+  run(r, SKIP_BLEND_S + 0.1);
+  assert.ok(!r.active);
+  assert.equal(ends, 1);
+  assert.equal(blends, 1);
+  assert.equal(r.skip(), false, 'nothing to skip after the end');
+  // skip during the final blend shortens it too
+  const q = createIntroReel({ seed: 1 });
+  q.start(0, 0, 0);
+  run(q, SHOT_S * 3 + 0.5);
+  assert.equal(q.phase, 'blend');
+  q.skip();
+  run(q, SKIP_BLEND_S + 0.1);
+  assert.ok(!q.active);
+});
+
+test('ordinary end: the blend lasts BLEND_S, the camera ends on the chase pose (k from 0 to 1)', () => {
+  const r = createIntroReel({ seed: 1 });
+  r.start(0, 0, 0);
+  run(r, SHOT_S * 3 + DT * 2);
+  assert.equal(r.phase, 'blend');
+  assert.ok(r.blendK < 0.01);
+  run(r, BLEND_S / 2);
+  assert.ok(r.blendK > 0.3 && r.blendK < 0.7);
+  run(r, BLEND_S);
+  assert.equal(r.phase, 'off');
+});
+
+test('no allocation per step: the poses are the same two objects', () => {
+  const r = createIntroReel({ seed: 1 });
+  r.start(0, 0, 0);
+  const p = r.pose, f = r.from;
+  run(r, REEL_S);
+  assert.equal(r.pose, p);
+  assert.equal(r.from, f);
+});
+
+test('the shots are for the Ocean Drive start only', () => {
+  assert.ok(hasReel(DEFAULT_REGION));
+  assert.ok(hasReel('miami-beach'));
+  assert.ok(!hasReel('miami-downtown'));
+  assert.ok(!hasReel(undefined));
+});
+
+function fakeGame(mapId) {
+  const emitted = [];
+  const g = {
+    city: { mapId },
+    player: { x: 4958, z: -124, heading: 1.766 },
+    events: { emit: (n) => emitted.push(n) },
+    time: 0,
+    rearmed: 0,
+    session: null,
+    emitted,
+  };
+  g.session = { rearmQuiet() { g.rearmed++; g.quietUntil = g.time + QUIET_S; } };
+  return g;
+}
+
+test('system: refuses a map without shots, runs once, rearms the quiet start and hands the HUD back', () => {
+  const none = fakeGame('miami-downtown');
+  const s0 = createIntroReelSystem(none, null);
+  assert.equal(s0.begin(), false);
+  assert.ok(!s0.active);
+
+  const g = fakeGame(DEFAULT_REGION);
+  const sys = createIntroReelSystem(g, null); // no document: no panel, same logic
+  assert.equal(sys.ui, null);
+  let hud = 0, done = 0;
+  assert.ok(sys.begin(() => hud++, () => done++));
+  assert.ok(sys.active);
+  assert.equal(sys.begin(), false, 'not twice');
+  for (let i = 0; i < 60 * 40 && sys.active; i++) {
+    g.time += DT;
+    sys.fixedUpdate(DT);
+    if (hud === 0) assert.equal(g.rearmed, 0);
+  }
+  assert.ok(!sys.active);
+  assert.equal(hud, 1);
+  assert.equal(done, 1);
+  assert.equal(g.rearmed, 1);
+  assert.ok(g.emitted.includes('introReelEnd'));
+  // in control, in the quiet start: the whole hold of 50 s is still ahead
+  assert.ok(quietLeft(g) >= QUIET_S - 0.1);
+  assert.ok(QUIET_S - quietLeft(g) < QUIET_HOLD_S);
+  sys.fixedUpdate(DT); // idle once over: nothing happens
+});
+
+test('system: SKIP at the first moment also ends in control with the quiet start armed', () => {
+  const g = fakeGame(DEFAULT_REGION);
+  const sys = createIntroReelSystem(g, null);
+  let done = 0;
+  sys.begin(null, () => done++);
+  sys.fixedUpdate(DT);
+  assert.ok(sys.skip());
+  for (let i = 0; i < 90; i++) {
+    g.time += DT;
+    sys.fixedUpdate(DT);
+  }
+  assert.ok(!sys.active);
+  assert.equal(done, 1);
+  assert.equal(g.rearmed, 1);
+});
+
+// A very small DOM stand-in: enough for the panel's own calls.
+function fakeDoc() {
+  const mk = (tag) => {
+    const classes = new Set();
+    const el = {
+      tag, children: [], dataset: {}, style: {}, attrs: {}, listeners: {}, textContent: '', className: '',
+      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) },
+      append(...k) { this.children.push(...k); },
+      appendChild(k) { this.children.push(k); return k; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(n, f) { this.listeners[n] = f; },
+      remove() { this.removed = true; },
+    };
+    return el;
+  };
+  const ids = {};
+  return {
+    body: mk('body'),
+    head: { appendChild(el) { ids[el.id] = el; this.last = el; } },
+    getElementById: (id) => ids[id] || null,
+    createElement: mk,
+  };
+}
+
+test('panel: SKIP is at least 56 px, one prompt line, tap runs the skip, text only changes when it differs', () => {
+  assert.equal(createReelUi(null, () => {}), null);
+  assert.ok(SKIP_MIN_PX >= 56);
+  const doc = fakeDoc();
+  let taps = 0;
+  const ui = createReelUi(doc, () => taps++);
+  const css = doc.head.last.textContent;
+  assert.match(css, /min-height: 56px/);
+  assert.match(css, /min-width: 56px/);
+  assert.equal(ui.skip.textContent, 'SKIP');
+  ui.skip.listeners.click();
+  assert.equal(taps, 1);
+  ui.show(true);
+  assert.ok(ui.root.classList.contains('rw-reel-on'));
+  ui.setLine('Hold GAS to drive.');
+  const line = ui.root.children[0];
+  assert.equal(line.textContent, 'Hold GAS to drive.');
+  assert.ok(line.classList.contains('rw-reel-line-on'));
+  ui.setLine('');
+  assert.ok(!line.classList.contains('rw-reel-line-on'));
+  ui.hideSkip(true);
+  assert.equal(ui.skip.style.display, 'none');
+  ui.show(false);
+  assert.ok(!ui.root.classList.contains('rw-reel-on'));
+});
+
+test('wiring: the tutorial waits while the reel runs, Play starts it, Continue and autostart do not', () => {
+  const tut = readFileSync(new URL('../src/systems/tutorial.js', import.meta.url), 'utf8');
+  assert.match(tut, /game\.introReel && game\.introReel\.active\) return/);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /blend && !auto && game\.introReel && game\.introReel\.begin/);
+  const dash = /[–—]/;
+  for (const f of ['../src/core/introreel.js', '../src/systems/introreel.js', '../src/ui/introreel.js']) {
+    assert.ok(!dash.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f);
+  }
+});

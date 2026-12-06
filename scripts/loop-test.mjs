@@ -377,7 +377,10 @@ try {
   await page.waitForFunction(() => window.__rw && document.getElementById('play') && !document.getElementById('play').disabled, null, { timeout: 120000 });
   await snap('00-title');
   await page.tap('#play');
-  await page.waitForFunction(() => window.__rw.loop.running && !(window.__rw.titleCam && window.__rw.titleCam.active), null, { timeout: 30000 });
+  // The guided start (core/introreel.js) takes the first 20 s; the proof is about play, so tap its SKIP as a player would.
+  await page.waitForFunction(() => !!window.__rw.introReel, null, { timeout: 5000 });
+  if (await page.evaluate(() => window.__rw.introReel.active)) await page.tap('[data-role="reel-skip"]');
+  await page.waitForFunction(() => window.__rw.loop.running && !window.__rw.introReel.active && !(window.__rw.titleCam && window.__rw.titleCam.active), null, { timeout: 30000 });
   // First run: the steering question (take the wheel).
   await page.waitForTimeout(400);
   if (await page.evaluate(() => window.__rw.menu.isAsking())) await page.tap('.rw-menu-ask [data-steering="wheel"]');

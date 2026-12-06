@@ -1,0 +1,157 @@
+// The guided start (owner, feel interview: "a guided intro that is also a
+// first-minute highlight reel, skippable, quiet start"). After Play, about 20
+// s of short cinematic shots over South Beach (Ocean Drive, the beach, the
+// strip's skyline) cut with three one-line prompts (drive, find a store with
+// the pin, open the map), then the camera settles behind the car and the
+// player is in control. A visible SKIP ends it at once (a short blend).
+//
+// Pure timeline: no three.js, no DOM, no wall clock, no allocation per step.
+// Shots are written relative to where the player starts (f: along the start
+// heading, r: to its right, h: height in m), so any street works; only the
+// maps listed in REEL_MAPS have shots (the Ocean Drive start of the Beach and
+// South Beach). The only randomness is a small hand-held sway, seeded.
+import { createRng } from './rng.js';
+
+export const REEL_MAPS = ['south-beach', 'miami-beach'];
+export const SHOT_S = 5.5; // s of one shot
+export const BLEND_S = 3.5; // s from the last shot to the chase camera (the HUD is back, the player may drive)
+export const SKIP_BLEND_S = 1; // s of the blend after SKIP
+export const MIN_H = 1.6; // m: the camera never goes lower
+export const PROMPT_MAX_CHARS = 30; // fits the narrowest hint row, as the tutorial's lines
+
+// Facing south on Ocean Drive: right is west (the bay and downtown), left the
+// beach and the sea; north is -f. c0 to c1: the camera, l0 to l1: where it
+// looks, each [f, r, h].
+export const SHOTS = [
+  { name: 'Ocean Drive', c0: [-16, 2.5, 1.7], c1: [-5, 2.5, 2.0], l0: [30, -2, 6], l1: [34, -3, 5], fov0: 64, fov1: 56 },
+  { name: 'the beach', c0: [-4, -9, 2.4], c1: [14, -9, 2.8], l0: [20, -70, 1.5], l1: [34, -70, 3], fov0: 58, fov1: 62 },
+  { name: 'the skyline', c0: [-6, 5, 4], c1: [-6, 5, 30], l0: [-120, 20, 14], l1: [-220, 30, 40], fov0: 60, fov1: 68 },
+];
+export const REEL_S = SHOT_S * SHOTS.length + BLEND_S; // 20 s all told
+// One line each, shown inside its window (s from the start of the reel).
+export const PROMPTS = [
+  { t0: 0.8, t1: 5.0, text: 'Hold GAS to drive.' },
+  { t0: 6.3, t1: 10.5, text: 'Follow the pin to a store.' },
+  { t0: 11.8, t1: 16.0, text: 'Open the map, top left.' },
+];
+
+export const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+export const hasReel = (mapId) => REEL_MAPS.indexOf(mapId) >= 0;
+
+// Pose of `shot` at k (0..1) for a start at (x, z) heading `hd`, into `out`
+// ({ x, y, z, lx, ly, lz, fov }). Returns out.
+export function shotPose(shot, x, z, hd, k, out) {
+  const fx = Math.cos(hd), fz = Math.sin(hd);
+  const rx = -fz, rz = fx; // right of the heading
+  const s = smooth(k);
+  const a = shot.c0, b = shot.c1, la = shot.l0, lb = shot.l1;
+  const cf = a[0] + (b[0] - a[0]) * s, cr = a[1] + (b[1] - a[1]) * s;
+  const lf = la[0] + (lb[0] - la[0]) * s, lr = la[1] + (lb[1] - la[1]) * s;
+  out.x = x + fx * cf + rx * cr;
+  out.z = z + fz * cf + rz * cr;
+  out.y = Math.max(MIN_H, a[2] + (b[2] - a[2]) * s);
+  out.lx = x + fx * lf + rx * lr;
+  out.lz = z + fz * lf + rz * lr;
+  out.ly = la[2] + (lb[2] - la[2]) * s;
+  out.fov = shot.fov0 + (shot.fov1 - shot.fov0) * s;
+  return out;
+}
+
+export function createIntroReel(opts = {}) {
+  const rng = createRng(opts.seed || 1);
+  const pose = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 };
+  const last = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 }; // the pose the blend leaves from
+  const END = SHOT_S * SHOTS.length;
+  let phase = 'off'; // 'off' | 'shots' | 'blend'
+  let t = 0, blendT = 0, blendLen = BLEND_S;
+  let px = 0, pz = 0, hd = 0;
+  let sway = 0, swayV = 0; // hand-held: a slow wander of the camera height (m)
+  let skipped = false, promptNo = -1, shotNo = -1;
+  let onEnd = null, onBlend = null, onShot = null;
+
+  function compute() {
+    if (phase !== 'shots') return;
+    let i = Math.floor(t / SHOT_S);
+    if (i > SHOTS.length - 1) i = SHOTS.length - 1;
+    shotPose(SHOTS[i], px, pz, hd, (t - i * SHOT_S) / SHOT_S, pose);
+    pose.y += sway;
+    pose.ly += sway * 0.5;
+  }
+  function toBlend(len) {
+    compute();
+    Object.assign(last, pose);
+    phase = 'blend';
+    blendT = 0;
+    blendLen = len;
+    promptNo = -1;
+    if (onBlend) onBlend(skipped);
+  }
+  return {
+    get active() { return phase !== 'off'; },
+    get phase() { return phase; },
+    get t() { return t; },
+    get skipped() { return skipped; },
+    get shot() { return phase === 'shots' ? Math.min(SHOTS.length - 1, Math.floor(t / SHOT_S)) : -1; },
+    /** Index of the prompt to show now, -1 for none. */
+    get prompt() { return promptNo; },
+    get blendK() { return phase === 'blend' ? smooth(blendT / blendLen) : 0; },
+    get from() { return last; },
+    get pose() { return pose; },
+    onEnd(fn) { onEnd = fn; },
+    onBlend(fn) { onBlend = fn; },
+    onShot(fn) { onShot = fn; },
+    /** Begin at the player's start pose. */
+    start(x, z, heading) {
+      px = x;
+      pz = z;
+      hd = heading;
+      phase = 'shots';
+      t = 0;
+      blendT = 0;
+      sway = 0;
+      swayV = 0;
+      skipped = false;
+      promptNo = -1;
+      shotNo = -1;
+      compute();
+      return true;
+    },
+    /** SKIP: the shots end now and the camera blends back in SKIP_BLEND_S. */
+    skip() {
+      if (phase === 'off') return false;
+      skipped = true;
+      if (phase === 'shots') toBlend(SKIP_BLEND_S);
+      else if (blendLen - blendT > SKIP_BLEND_S) blendLen = blendT + SKIP_BLEND_S;
+      return true;
+    },
+    /** One fixed step (1/60 s). */
+    step(dt) {
+      if (phase === 'off') return;
+      t += dt;
+      if (phase === 'shots') {
+        swayV += (rng.next() - 0.5) * 0.02 - sway * 0.01 - swayV * 0.02;
+        sway += swayV * dt * 8;
+        if (t >= END) {
+          t = END;
+          toBlend(BLEND_S);
+          return;
+        }
+        const sh = Math.floor(t / SHOT_S);
+        if (sh !== shotNo) {
+          shotNo = sh;
+          if (onShot) onShot(sh);
+        }
+        let pn = -1;
+        for (let i = 0; i < PROMPTS.length; i++) if (t >= PROMPTS[i].t0 && t < PROMPTS[i].t1) pn = i;
+        promptNo = pn;
+        compute();
+        return;
+      }
+      blendT += dt;
+      if (blendT >= blendLen) {
+        phase = 'off';
+        if (onEnd) onEnd(skipped);
+      }
+    },
+  };
+}

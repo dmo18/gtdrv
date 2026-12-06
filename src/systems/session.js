@@ -387,13 +387,23 @@ export function createSession(game, storage) {
     // The quiet start (core/quietstart.js): the moving cars in sight go, the
     // curb beside the start spot stays empty, and for a minute traffic comes
     // back a car at a time, far off and never in the lane ahead.
-    game.quietUntil = (game.time || 0) + QUIET_S;
-    if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(at.x, at.z, QUIET_CLEAR_M);
-    if (game.police && game.police.clearPatrols) game.police.clearPatrols();
-    if (game.parkedCars && game.parkedCars.keepClear) game.parkedCars.keepClear(at.x, at.z, QUIET_PARKED_M, QUIET_S);
+    quietAt(at.x, at.z);
     if (game.snapCam) game.snapCam();
     save();
     return true;
+  }
+
+  function quietAt(x, z) {
+    game.quietUntil = (game.time || 0) + QUIET_S;
+    if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(x, z, QUIET_CLEAR_M);
+    if (game.police && game.police.clearPatrols) game.police.clearPatrols();
+    if (game.parkedCars && game.parkedCars.keepClear) game.parkedCars.keepClear(x, z, QUIET_PARKED_M, QUIET_S);
+  }
+  // The guided start (core/introreel.js) used up part of the first quiet
+  // minute with the player standing: when it ends the whole minute starts again, where the player is.
+  function rearmQuiet() {
+    const p = game.player;
+    quietAt(p.x, p.z);
   }
 
   // --- Travel ----------------------------------------------------------------
@@ -592,6 +602,7 @@ export function createSession(game, storage) {
     canContinue,
     continueSaved,
     startFresh,
+    rearmQuiet,
     newGame: newSession,
     travelTo,
     arrive,

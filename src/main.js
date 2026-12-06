@@ -62,7 +62,14 @@ function start(game, blend) {
     showUi(true);
     if (!new URLSearchParams(location.search).has('autostart')) game.menu.maybeAskSteering();
   };
-  if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
+  // The guided start (core/introreel.js): shots over South Beach and three
+  // prompts, SKIP at any time; the HUD returns as it blends to the chase
+  // camera, and the steering question comes when it is over. Only after a
+  // new game's Play (blend), never Continue, never ?autostart.
+  const auto = new URLSearchParams(location.search).has('autostart');
+  if (blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering())) {
+    if (game.titleCam) game.titleCam.stop();
+  } else if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
   else {
     if (game.titleCam) game.titleCam.stop();
     begin();

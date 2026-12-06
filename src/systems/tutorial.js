@@ -327,6 +327,8 @@ export function createTutorial(game) {
     fixedUpdate(dt) {
       // Nothing while the title screen still shows (the simulation runs behind it).
       if (game.titleCam && game.titleCam.active) return;
+      // Nor during the guided start's shots (systems/introreel.js): its own lines speak.
+      if (game.introReel && game.introReel.active) return;
       if (introOn() && !game.phoneCheckRunning) {
         const mode = game.player.mode;
         if (mode === 'car' || mode === 'foot') stepIntro(dt);

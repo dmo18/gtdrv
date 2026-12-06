@@ -54,6 +54,7 @@ import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
 import { createCinematic } from './systems/cinematic.js';
 import { createTutorial } from './systems/tutorial.js';
+import { createIntroReelSystem } from './systems/introreel.js';
 import { createObjective } from './systems/objective.js';
 import { createEffects } from './render/effects.js';
 import { createGraphics } from './render/graphics.js';
@@ -615,6 +616,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     hud.toast('Respawned', 1.5);
   };
   game.addSystem(createTutorial(game));
+  game.addSystem(createIntroReelSystem(game, typeof document !== 'undefined' ? document : null)); // the guided start after Play (renders after the chase camera)
   game.objective = game.addSystem(createObjective(game, uiRoot));
   yield { label: 'Lighting', pct: 90 };
   game.graphics = game.addSystem(createGraphics(game));
