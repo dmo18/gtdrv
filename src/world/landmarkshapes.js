@@ -209,6 +209,22 @@ const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7],
 // second and third points are the 41st Street face.
 const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
 
+// Mid-Beach (2026-12-06, the north strip of the map data): the two Morris
+// Lapidus hotels on Collins Avenue at 44th and 45th Street. Footprints
+// from the map data (the low podium of each resort, Collins Avenue on the
+// west, the beach on the east).
+// Fontainebleau (fp 22912).
+const FONTAINEBLEAU = poly([[5757.9, -4175.4], [5773, -4178.4], [5783.9, -4189.1], [5793.4, -4192.1], [5804.6, -4193.5], [5805.7, -4191.4], [5820.2, -4189.4], [5820.9, -4194.5], [5827.4, -4195], [5830.6, -4218.2], [5832.4, -4218], [5835.6, -4193.8], [5863.3, -4189.7], [5860.2, -4214], [5857.8, -4214.4], [5858.6, -4220.1], [5865.2, -4219.2], [5869.8, -4253.4], [5881.3, -4251.9], [5883, -4265], [5877.6, -4265.7], [5877.8, -4267.3], [5888.7, -4265.8], [5896, -4320], [5815.9, -4330.8], [5816.2, -4333], [5811.8, -4333.6], [5811.5, -4331.5], [5766.2, -4337.6], [5766.4, -4339.8], [5749.1, -4342.1], [5748.9, -4321.7], [5743, -4277.8], [5744.7, -4275.8], [5739.6, -4276.3], [5737.5, -4266.8], [5733.3, -4267.5], [5730.7, -4251.1], [5739.7, -4232.4], [5739.4, -4217.8], [5732.4, -4201.4], [5724.2, -4190.8], [5736.8, -4180.8], [5735.7, -4165.6], [5725, -4163.1], [5718, -4148.6], [5711.3, -4148.9], [5710.1, -4132.6], [5719.8, -4124.9], [5735.3, -4129.6], [5733.6, -4135.7], [5740.6, -4139.6], [5746.2, -4147.1], [5746.6, -4155.1], [5744.4, -4160], [5756.8, -4160]]);
+// Eden Roc (fp 22832).
+const EDEN_ROC = poly([[5760.9, -4448.9], [5914.8, -4430.9], [5904.8, -4363.3], [5886.3, -4352.5], [5880.9, -4330], [5750, -4348], [5751.3, -4368.7], [5757.6, -4386.6], [5748, -4391.9], [5752.3, -4403.5], [5745.5, -4405.1], [5748.2, -4416.4], [5755, -4414.7], [5757.9, -4424.2]]);
+// A curved slab: the band between radii r0 and r1 about (cx, cz), from
+// angle a0 to a1 (radians, heading convention), n segments a side.
+export function arcBand(cx, cz, r0, r1, a0, a1, n) {
+  const out = oval(cx, cz, r1, r1, n, 0, a0, a1), inner = oval(cx, cz, r0, r0, n, 0, a0, a1);
+  for (let i = inner.length - 2; i >= 0; i -= 2) out.push(inner[i], inner[i + 1]);
+  return out;
+}
+
 // A frame on one face of a footprint: from point a toward point b, s m
 // along the face and d m out of it (d < 0 is inside); `rect(s0, s1, d0, d1)`
 // is the polygon of that span, `at(s, d)` one point.
@@ -481,6 +497,52 @@ export const LANDMARK_SHAPES = [
       const r = 1.2, y = 10.7, BLUE = 0x2f5d9a, q = (a) => at(m + r * Math.sin(a), y + r * Math.cos(a));
       K.face([q(0), q((2 * Math.PI) / 3), q((4 * Math.PI) / 3)], BLUE, { two: true, far: false });
       K.face([q(Math.PI), q(Math.PI / 3), q(-Math.PI / 3)], BLUE, { two: true, far: false });
+    },
+  },
+  {
+    // Fontainebleau (Morris Lapidus, 1954): the Chateau, a long white
+    // slab of fourteen floors bent into a quarter moon, its hollow side
+    // to the pool and the ocean; the straight Versailles wing running to
+    // the beach from its north end and a taller later tower toward the
+    // south end, all on the low podium of the footprint, the pool deck on it.
+    id: 'fontainebleau', name: 'Fontainebleau', fps: [22912], at: [5801.5, -4254.5], conf: 'medium',
+    build(K) {
+      const BODY = 0xf4f2ec, ROOFC = 0xb7b8b4, rot = 0.148;
+      // The podium (lobby, ballrooms, the pool deck on its roof).
+      K.prism(FONTAINEBLEAU, 0, 6, { mat: 'stucco', color: 0xe9e6dc, top: 0xd5d0c4, bay: 6, fh: 5 });
+      // The Chateau: the arc about a point out on the beach.
+      const cx = 5962, cz = -4256, a = 0.31;
+      K.prism(arcBand(cx, cz, 178, 196, Math.PI - a, Math.PI + a, 14), 0, 50, { mat: 'stucco', color: BODY, top: ROOFC, bay: 3.4, fh: 3.25, sh0: 0.9 });
+      // The roof band, a little proud of the slab.
+      K.prism(arcBand(cx, cz, 177.4, 196.6, Math.PI - a, Math.PI + a, 14), 49.4, 51, { color: 0xfbfaf7, top: ROOFC, under: 0xd7d4cc, solid: false, air: true });
+      // The Versailles wing to the beach.
+      K.prism(rect(5846, -4302, 76, 17, rot), 0, 47, { mat: 'stucco', color: 0xeeebe3, top: ROOFC, bay: 3.4, fh: 3.25 });
+      // The later tower toward the south end, taller and grayer.
+      K.prism(rect(5818, -4216, 40, 18, rot), 0, 64, { mat: 'glass', color: 0xc9d6dc, top: ROOFC, bay: 3.2, fh: 3.4 });
+      K.prism(rect(5818, -4216, 41.5, 19.5, rot), 63.4, 65, { color: 0xf2f2ee, top: ROOFC, under: 0xcfd0cc, solid: false, air: true });
+      // The pool on the deck, east of the Chateau's hollow side.
+      K.prism(oval(5843, -4262, 16, 9, 12, rot), 6, 6.12, { color: 0x3fa7c9, top: 0x52bcd8, solid: false, far: false, sh0: 1 });
+    },
+  },
+  {
+    // Eden Roc (Morris Lapidus, 1956), next north of Fontainebleau: a tall
+    // white slab of rooms across the lot on its south side, the lower curved wing sweeping round its pool toward the
+    // beach and the later glass ocean tower at the east end, on the podium
+    // of the footprint.
+    id: 'eden-roc', name: 'Eden Roc', fps: [22832], at: [5828.7, -4390.7], conf: 'low',
+    build(K) {
+      const BODY = 0xf3f1ea, ROOFC = 0xb7b8b4, rot = 0.116;
+      K.prism(EDEN_ROC, 0, 6, { mat: 'stucco', color: 0xe8e4da, top: 0xd5d0c4, bay: 6, fh: 5 });
+      // The main slab, east to west across the lot.
+      K.prism(rect(5812, -4357, 96, 17, rot), 0, 53, { mat: 'stucco', color: BODY, top: ROOFC, bay: 3.3, fh: 3.3, sh0: 0.9 });
+      K.prism(rect(5812, -4357, 97.6, 18.6, rot), 52.4, 54, { color: 0xfbfaf7, top: ROOFC, under: 0xd7d4cc, solid: false, air: true });
+      // The curved wing, hollow side to the ocean.
+      K.prism(arcBand(5902, -4400, 112, 127, Math.PI - 0.36, Math.PI + 0.24, 10), 0, 29, { mat: 'stucco', color: 0xf0ede4, top: ROOFC, bay: 3.3, fh: 3.3 });
+      // The ocean tower.
+      K.prism(rect(5879, -4401, 32, 21, rot), 0, 74, { mat: 'glass', color: 0xa9c4cf, top: ROOFC, bay: 3, fh: 3.4 });
+      K.prism(rect(5879, -4401, 33.4, 22.4, rot), 73.4, 75, { color: 0xf2f2ee, top: ROOFC, under: 0xcfd0cc, solid: false, air: true });
+      // The pool in the wing's hollow.
+      K.prism(oval(5845, -4412, 12, 7, 10, rot), 6, 6.12, { color: 0x3fa7c9, top: 0x52bcd8, solid: false, far: false, sh0: 1 });
     },
   },
 ];

@@ -79,8 +79,17 @@ test('riders: North Miami Avenue at 31st Street is a plain crossing (1652 -> und
 
 test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', () => {
   let o8 = 0, o15 = 0;
+  // (Mid-Beach, 2026-12-06: South Beach grown north to 46th Street holds
+  // four junctions over 800 m2 north of its old crop (Dade Boulevard at
+  // Convention Center Drive, Pine Tree Drive at West 26th and at West 40th
+  // Street, Indian Creek Drive at 42nd Street) that the Beach preview
+  // counts already, at the same place and over 800 m2 there too: one
+  // junction, counted once.)
+  const beach = regionCity('miami-beach').roadGeo.junctions.filter((J) => Math.abs(ringArea(J.ring)) > 800);
+  const counted = (id, J) => id !== 'south-beach' || J.z >= -1460 || !beach.some((B) => Math.hypot(B.x - J.x, B.z - J.z) < 3);
   for (const id of REGION_IDS) {
     for (const J of regionCity(id).roadGeo.junctions) {
+      if (!counted(id, J)) continue;
       const a = Math.abs(ringArea(J.ring));
       if (a > 800) o8++;
       if (a > 1500) o15++;

@@ -450,6 +450,13 @@ function sideHash(name, x, z) {
 // A region's street overrides while harmonizeStreets runs (A1b, regions.js
 // `streets`: capClass by name, parkCenter names); null for the previews.
 let RULES = null;
+// (Mid-Beach) A street on the region's both-curb list (RULES.parkCenter)
+// parks on both curbs on its two-way blocks of one lane each way, whatever
+// the rest of its street group votes: South Beach grown north to 46th
+// Street carried Collins Avenue's 2 + 2 blocks without parking on to 2.4
+// km, which outvoted the 1 + 1 blocks south of 15th Street (their curbs
+// went, a turn lane came, 12 -> 10.5 m). Else pk.
+const rulePark = (e, L, pk) => (RULES && RULES.parkCenter && !e.oneway && (L >> 1) === 1 && RULES.parkCenter.includes(e.name) ? 3 : pk);
 const capOf = (e) => (RULES && RULES.capClass && Object.prototype.hasOwnProperty.call(RULES.capClass, e.name) ? RULES.capClass[e.name] : e.cls);
 export function harmonizeStreets(nodes, edges, made = null, opts = {}) {
   RULES = opts.rules || null;
@@ -735,7 +742,7 @@ function harmonizeRun(nodes, edges, made, opts) {
       const wide = (e.lanesTag || 0) * (e.merged ? 2 : 1) >= 4;
       for (let j = 0; j < nk; j++) {
         let c = K[j] === own ? 0 : tagged ? 1 : 1e-4 * e.length;
-        if (K[j] !== own && !wide && fitSection(e, K[j], noShoulder(e) ? 0 : pk, FIT).width > MAX_UNTAGGED_W) c = 1e9;
+        if (K[j] !== own && !wide && fitSection(e, K[j], noShoulder(e) ? 0 : rulePark(e, K[j], pk), FIT).width > MAX_UNTAGGED_W) c = 1e9;
         if (i === 0) { cost[j] = c; continue; }
         const lam = at[i - 1] >= 3 ? SECTION_JUNCTION : SECTION_BEND;
         let best = Infinity, bj = 0;
@@ -810,6 +817,7 @@ function harmonizeRun(nodes, edges, made, opts) {
         if (e.oneway && (lk >> 1) === 1 && (pk || PARKS(e))) pk = 3;
         else if (!e.oneway && lk === 2 && pk === 3 && !curb.includes(e.name)) pk = 1;
       }
+      if (!noShoulder(e)) pk = rulePark(e, lk, pk);
       fitSection(e, lk, p ? swapLR(pk) : pk, FIT);
     }
     // A block the data tags under 4 lanes is not widened past
@@ -824,7 +832,8 @@ function harmonizeRun(nodes, edges, made, opts) {
         const g = G[ei], p = PR[ei], R = rankL(GL[ei]);
         const pk = bestPark[g] < 0 || noShoulder(e) ? 0 : bestPark[g];
         for (let i = 0; i < R.length && !done; i += 2) {
-          fitSection(e, R[i], p ? swapLR(pk) : pk, FIT);
+          const pr = noShoulder(e) ? pk : rulePark(e, R[i], pk);
+          fitSection(e, R[i], p ? swapLR(pr) : pr, FIT);
           done = FIT.width <= MAX_UNTAGGED_W;
         }
       }

@@ -2470,6 +2470,71 @@ function pruneTraps(nodes, edges, crop) {
   return drop.size;
 }
 
+// (2026-12-06) The largest legal strongly connected set of the network
+// (a one-way only from its node a) is kept; every edge with an end
+// outside it is dropped and the edges renumbered as pruneTraps does (the
+// nodes left with none go with keepMainNetwork). Returns the edges
+// dropped. Pure (no rng).
+function pruneOffScc(nodes, edges) {
+  const N = nodes.length;
+  const idx = new Int32Array(N).fill(-1), low = new Int32Array(N), comp = new Int32Array(N).fill(-1), ci = new Int32Array(N);
+  const onSt = new Uint8Array(N), st = [], cs = [];
+  const sizes = [];
+  // The k-th legal step out of node v, or -1 past the last.
+  const stepOut = (v, k) => {
+    const l = nodes[v].edges;
+    for (; k < l.length; k++) {
+      const e = edges[l[k]];
+      if (!e.oneway || e.a === v) return k;
+    }
+    return -1;
+  };
+  let t = 0;
+  for (let r = 0; r < N; r++) {
+    if (idx[r] >= 0 || !nodes[r].edges.length) continue;
+    cs.push(r); idx[r] = low[r] = t++; st.push(r); onSt[r] = 1; ci[r] = 0;
+    while (cs.length) {
+      const v = cs[cs.length - 1];
+      const k = stepOut(v, ci[v]);
+      if (k >= 0) {
+        ci[v] = k + 1;
+        const e = edges[nodes[v].edges[k]], w = e.a === v ? e.b : e.a;
+        if (idx[w] < 0) { idx[w] = low[w] = t++; st.push(w); onSt[w] = 1; ci[w] = 0; cs.push(w); } else if (onSt[w] && idx[w] < low[v]) low[v] = idx[w];
+      } else {
+        cs.pop();
+        if (cs.length) { const u = cs[cs.length - 1]; if (low[v] < low[u]) low[u] = low[v]; }
+        if (low[v] === idx[v]) {
+          const c = sizes.length;
+          let n = 0, w;
+          do { w = st.pop(); onSt[w] = 0; comp[w] = c; n++; } while (w !== v);
+          sizes.push(n);
+        }
+      }
+    }
+  }
+  if (sizes.length < 2) return 0;
+  let main = 0;
+  for (let c = 1; c < sizes.length; c++) if (sizes[c] > sizes[main]) main = c;
+  const map = new Int32Array(edges.length).fill(-1);
+  let ke = 0;
+  for (let k = 0; k < edges.length; k++) {
+    const e = edges[k];
+    if (comp[e.a] !== main || comp[e.b] !== main) continue;
+    map[k] = ke;
+    e.id = ke;
+    edges[ke++] = e;
+  }
+  const dropped = edges.length - ke;
+  if (!dropped) return 0;
+  edges.length = ke;
+  for (const n of nodes) {
+    let w = 0;
+    for (let q = 0; q < n.edges.length; q++) { const m = map[n.edges[q]]; if (m >= 0) n.edges[w++] = m; }
+    n.edges.length = w;
+  }
+  return dropped;
+}
+
 // The node with edges nearest (x, z) (the first of equals), or null.
 function nearestLinkedNode(nodes, x, z) {
   let bd = Infinity, best = null;
@@ -2805,11 +2870,17 @@ export function fullBox(data) {
 // crop: a straight seawall; roads end at the crop line with a generated
 // road end). Without a region: the whole box, or `crop` (a test option)
 // with sea edges all round.
+// The north strip (data.north, 2026-12-06: South Beach to Mid-Beach) is
+// data past the whole box's north edge over the Beach's columns only: a
+// region whose crop lies within the strip's x span reaches north into it
+// (its window's north edge is the strip's), every other build is as before.
 export function buildWindow(data, region = null, crop = null) {
   if (crop) return { crop, box: { x0: false, z0: false, x1: false, z1: false } };
   const fb = fullBox(data);
   if (!region) return { crop: fb, box: { x0: true, z0: true, x1: true, z1: true } };
   const r = region.crop;
+  const nb = data.north;
+  if (nb && r.z0 < fb.z0 && r.x0 >= nb.minX && r.x1 <= nb.maxX) fb.z0 = Math.ceil(nb.minZ) + BOX_INSET;
   const box = { x0: r.x0 <= fb.x0, z0: r.z0 <= fb.z0, x1: r.x1 >= fb.x1, z1: r.z1 >= fb.z1 };
   return { crop: { x0: Math.max(r.x0, fb.x0), z0: Math.max(r.z0, fb.z0), x1: Math.min(r.x1, fb.x1), z1: Math.min(r.z1, fb.z1) }, box };
 }
@@ -2864,6 +2935,7 @@ export function createMiamiCity(data, opts = {}) {
   if (opts.region && !region) throw new Error('miami: unknown region ' + String(opts.region).slice(0, 40));
   const win = buildWindow(data, opts.crop ? null : region, opts.crop || null);
   const crop = win.crop, boxSide = win.box;
+  const SB_NORTH = crop.z0 < BOX.z0;
   const marginOf = (side) => (boxSide[side] ? BOX_INSET : LAND_MARGIN);
   const S = regionSpots(opts.spots || MIAMI_SPOTS, region);
   const seed = opts.seed ?? 25780;
@@ -3065,8 +3137,16 @@ export function createMiamiCity(data, opts = {}) {
     }
     for (const e of edges) if (e && e.loopCut) delete e.loopCut;
   }
+  // (2026-12-06) A finished region keeps only its main legal network: the
+  // one-way pieces no legal driver can both reach and leave are left out
+  // (South Beach's west edge cuts the Julia Tuttle Causeway interchange
+  // and Alton Road on the slant north of 41st Street: ramps and halves
+  // that only enter, or only leave, at the crop line). Where every node
+  // is in legal reach both ways (the slice up to 17th Street) nothing
+  // changes.
+  const offScc = region && !region.preview ? pruneOffScc(nodes, edges) : 0;
   // Keep the largest connected road network only.
-  const kept = keepMainNetwork(nodes, edges, pruned || loopsCut ? { uf: new Int32Array(nodes.length + 1), nodes: 0, edges: 0 } : joined);
+  const kept = keepMainNetwork(nodes, edges, pruned || loopsCut || offScc ? { uf: new Int32Array(nodes.length + 1), nodes: 0, edges: 0 } : joined);
   const graphStats = kept.stats;
   graphStats.crossovers = crossovers;
   graphStats.drained = drained;
@@ -4096,7 +4176,9 @@ export function createMiamiCity(data, opts = {}) {
       b.vseed = dr.int(1, 1e9);
     }
     // The beach strip (world/sbbeach.js): wherever the build holds it.
-    const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null };
+    // sbNorth: the build reaches the map data's north strip (the South
+    // Beach slice since 2026-12-06): world/sbstyle.js dresses it too.
+    const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null, sbNorth: SB_NORTH };
     sbStrip = view.beachStrip = makeBeachStrip(view);
     // South Beach: style, color and height cap by district (world/sbstyle.js),
     // wherever the build holds it (the lot types follow the heights).
@@ -4618,7 +4700,7 @@ export function createMiamiCity(data, opts = {}) {
     // The map id (world/maps.js): the region's id, or 'miami' for the
     // whole box (and the test crops). `region`: the region object, null
     // for the whole box; `boxSides`: which crop sides are the box's own.
-    mapId: region ? region.id : WHOLE_BOX, region, boxSides: boxSide,
+    mapId: region ? region.id : WHOLE_BOX, region, boxSides: boxSide, sbNorth: SB_NORTH,
     seed, N: 1, xs: [0], zs: [0], wx: [STREET_W], wz: [STREET_W],
     nodes, edges, blocks, buildings,
     props, parkingSpots, spawn,

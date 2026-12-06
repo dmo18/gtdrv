@@ -331,8 +331,9 @@ export const MIAMI_LANDMARKS = [
   // L1 additions. Points are building centroids from the data, or the
   // OSM point of a place the data does not name (`osm`), which lies on
   // the unnamed footprint there. Fontainebleau and Eden Roc (Mid-Beach,
-  // lat 25.818 and 25.819) lie 340 and 490 m north of the data box
-  // (north edge lat 25.815), so they cannot be listed.
+  // lat 25.818 and 25.819) lie north of the whole data box; since
+  // 2026-12-06 they are in the map data's north strip (South Beach only)
+  // and listed last, at their footprint centroids.
   { name: 'Shaare Ezra Sephardic Congregation', src: 'Shaare Ezra Sephardic Congregation', x: 4493.8, z: -3731.8 },
   { name: 'Miami Beach Convention Center', src: 'Miami Beach Convention Center', x: 4657, z: -1646 },
   { name: 'Lincoln Road', src: 'Lincoln Road', x: 4350, z: -1184.4 },
@@ -345,4 +346,6 @@ export const MIAMI_LANDMARKS = [
   { name: 'loanDepot park', src: '', osm: 'relation 8736190', x: -3960.5, z: 214.2 },
   { name: 'Jackson Memorial Hospital', src: '', osm: 'way 503666507', x: -3231.8, z: -1338 },
   { name: 'HistoryMiami Museum', src: 'HistoryMiami Museum', x: -1659, z: 599 },
+  { name: 'Fontainebleau', src: 'Fontainebleau', x: 5801.5, z: -4254.5 },
+  { name: 'Eden Roc', src: 'Eden Roc Resort Miami Beach', x: 5828.7, z: -4390.7 },
 ];

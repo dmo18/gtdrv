@@ -148,7 +148,13 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // end nodes marked `cropEnd`; regions.js
 // `streets`): measured on its own crop and road rules; a change here
 // means the slice's build changed (docs/STATUS.md "A1 South Beach slice").
-const SB_PIN = { nodes: '38684bc7', edges: 'ab519cc6', buildings: 'b29b4259', lots: 'f24190f2', lotGrid: '3199d12e' };
+// 2026-12-06 re-pin (deliberate, owner's OK): the slice grown north to 46th
+// Street and east to the Atlantic (crop and data, scripts/fetch-map.mjs
+// NORTH, regions.js NORTH_STRIP), the Fontainebleau and Eden Roc, Mid-Beach
+// district styles (world/sbstyle.js) and the one-way pockets left out
+// (miami.js pruneOffScc): every fingerprint. Was nodes 38684bc7, edges
+// ab519cc6, buildings b29b4259, lots f24190f2, lotGrid 3199d12e.
+const SB_PIN = { nodes: 'a1ccbde3', edges: '91e1315d', buildings: '347564c5', lots: '1af93717', lotGrid: '939da488' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -183,7 +189,11 @@ test('the regions: exact crops, ids, names, the default; the five older ones are
     ['miami-west', 'Little Havana and Civic Center', { x0: -4505, z0: -1700, x1: -1900, z1: 2050 }],
     ['miami-south', 'The Roads and the South Shore', { x0: -4505, z0: 1850, x1: 1400, z1: 3891 }],
     // A1 (docs/DESIGN_SB.md 2.4): x0 4300 moved 17 m east, off Jefferson Avenue.
-    [SLICE, 'South Beach', { x0: 4317, z0: -1460, x1: 5500, z1: 690 }],
+    // 2026-12-06 (owner's OK): north to 46th Street (z0 -1460 -> -4575, past
+    // the box's north edge into the north strip, regions.js NORTH_STRIP)
+    // and east to the Atlantic (x1 5500 -> 6300), for the Fontainebleau and
+    // Eden Roc.
+    [SLICE, 'South Beach', { x0: 4317, z0: -4575, x1: 6300, z1: 690 }],
   ]);
   // A1 re-pin (deliberate, 2.4): a new game starts in South Beach (was the
   // Beach since 0.9.0); Downtown is still the core.
@@ -363,7 +373,9 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
   assert.deepEqual([...pairs].sort(), ['miami-beach miami-downtown', 'miami-beach miami-north', 'miami-beach south-beach', 'miami-downtown miami-north', 'miami-downtown miami-south',
     'miami-downtown miami-west', 'miami-north miami-west', 'miami-south miami-west']);
   // A1: the slice's two links are 5th Street west and Collins Avenue north (2.4).
-  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', '5th Street'], ['miami-beach', 'Collins Avenue']]);
+  // (2026-12-06: Dade Boulevard west for Collins Avenue: the slice's north
+  // edge is past the Beach preview's.)
+  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', '5th Street'], ['miami-beach', 'Dade Boulevard']]);
 });
 
 test('placement filter: a region is offered only what it holds; every hand place is in some region', () => {
@@ -452,7 +464,9 @@ test('the map loader: one data chunk per region in the bundle; the island is nul
 test('a region 300 m inside its edges holds the whole box\'s buildings and lots', () => {
   for (const id of REGION_IDS) {
     const c = cities[id], k = regionFor(id).crop, M = 300;
-    const inner = (x, z) => inCrop(k, x, z, M);
+    // (South Beach reaches past the box's north edge, 2026-12-06: the whole
+    // box has nothing there to compare, so only points inside the box.)
+    const inner = (x, z) => inCrop(k, x, z, M) && inCrop(BOX, x, z);
     const bkey = (b) => [b.x0, b.z0, b.x1, b.z1, b.kind].join(',');
     const lkey = (l) => [l.type, l.x0, l.z0, l.x1, l.z1].join(',');
     const share = (a, b, key, pick) => {
@@ -468,11 +482,14 @@ test('a region 300 m inside its edges holds the whole box\'s buildings and lots'
     assert.ok(bs >= (id === SLICE ? 0.985 : 0.99), `${id}: ${(bs * 100).toFixed(1)} % of the whole box's buildings`);
     assert.ok(ls >= (id === SLICE ? 0.5 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
     assert.equal(c.lotGrid.cell, whole.lotGrid.cell);
-    assert.equal((c.lotGrid.x0 - whole.lotGrid.x0) % 160, 0, id + ' lattice x');
-    assert.equal((c.lotGrid.z0 - whole.lotGrid.z0) % 160, 0, id + ' lattice z');
+    // (Math.abs: a grid north of the box's lies a whole number of cells
+    // before it, -0 here.)
+    assert.equal(Math.abs((c.lotGrid.x0 - whole.lotGrid.x0) % 160), 0, id + ' lattice x');
+    assert.equal(Math.abs((c.lotGrid.z0 - whole.lotGrid.z0) % 160), 0, id + ' lattice z');
     let n = 0, off = 0;
     for (let x = k.x0 + M; x < k.x1 - M; x += 23.3) {
       for (let z = k.z0 + M; z < k.z1 - M; z += 23.3) {
+        if (!inner(x, z)) continue;
         n++;
         if (c.lotTypeAt(x, z) !== whole.lotTypeAt(x, z) || c.inBuilding(x, z) !== whole.inBuilding(x, z)) off++;
       }

@@ -1,8 +1,10 @@
 // M2 landmarks (docs/PLAN_V5.md): the real Miami Beach landmarks drawn
 // from world/landmarkshapes.js on their map footprints. The Wolfsonian and
 // New World Center stand inside the South Beach crop; Shaare Ezra stands
-// on West 41st Street, in the Beach region only. Each is solid where it is
-// drawn, keeps off the roads and stays inside the per-landmark budget.
+// on West 41st Street. Each is solid where it is drawn, keeps off the roads
+// and stays inside the per-landmark budget. (2026-12-06: South Beach grown
+// north to 46th Street holds Shaare Ezra too, and the Fontainebleau and
+// Eden Roc on Collins Avenue.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +20,7 @@ const beach = load('miami-beach');
 const ids = (city) => landmarkShapesOf(city).list.map((L) => L.shape.id).sort();
 
 test('M2 landmarks: South Beach draws the Wolfsonian and New World Center; Shaare Ezra is in the Beach region', () => {
-  assert.deepEqual(ids(sb), ['new-world-center', 'wolfsonian']);
+  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'wolfsonian']);
   assert.deepEqual(ids(beach).filter((id) => ['new-world-center', 'wolfsonian', 'shaare-ezra'].includes(id)), ['new-world-center', 'shaare-ezra', 'wolfsonian']);
   for (const city of [sb, beach]) {
     const LM = landmarkShapesOf(city);
@@ -31,7 +33,8 @@ test('M2 landmarks: South Beach draws the Wolfsonian and New World Center; Shaar
 });
 
 test('M2 landmarks: named on the map where they stand, and built the same every time', () => {
-  for (const [city, id, name] of [[sb, 'wolfsonian', 'The Wolfsonian'], [sb, 'new-world-center', 'New World Center'], [beach, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation']]) {
+  for (const [city, id, name] of [[sb, 'wolfsonian', 'The Wolfsonian'], [sb, 'new-world-center', 'New World Center'], [beach, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'],
+    [sb, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'], [sb, 'fontainebleau', 'Fontainebleau'], [sb, 'eden-roc', 'Eden Roc']]) {
     const L = landmarkShapesOf(city).list.find((l) => l.shape.id === id);
     const pin = city.mapLandmarks.find((m) => m.name.startsWith(name));
     assert.ok(pin, `${name} has a map pin`);
@@ -44,7 +47,7 @@ test('M2 landmarks: named on the map where they stand, and built the same every 
 test('M2 landmarks: small (near at most 700 triangles, a far copy), no road under a solid part', () => {
   for (const city of [sb, beach]) {
     for (const L of landmarkShapesOf(city).list) {
-      if (!['wolfsonian', 'new-world-center', 'shaare-ezra'].includes(L.shape.id)) continue;
+      if (!['wolfsonian', 'new-world-center', 'shaare-ezra', 'fontainebleau', 'eden-roc'].includes(L.shape.id)) continue;
       const [near, far] = landmarkTriangles(L);
       assert.ok(near > 0 && near <= 700, `${L.shape.id} near ${near}`);
       assert.ok(far > 0 && far <= near, `${L.shape.id} far ${far}`);
@@ -80,6 +83,58 @@ test('M2 landmarks: the collision is the drawn mass (roof heights, open street i
   const colB = fillCollision(beach, createCollisionWorld());
   assert.equal(colB.heightAt(4494, -3732), 9);
   assert.equal(colB.heightAt(4499, -3720), 12.5);
+  // ... and on South Beach, grown north to 46th Street (2026-12-06).
+  assert.equal(col.heightAt(4494, -3732), 9);
+  assert.equal(col.heightAt(4499, -3720), 12.5);
+});
+
+test('Fontainebleau and Eden Roc: their real footprints on Collins Avenue, the drawn masses solid', () => {
+  const col = fillCollision(sb, createCollisionWorld());
+  const L = (id) => landmarkShapesOf(sb).list.find((l) => l.shape.id === id);
+  const F = L('fontainebleau'), E = L('eden-roc');
+  assert.ok(F && E);
+  // On the map's own footprints (OSM ways), east of Collins Avenue.
+  assert.ok(Math.hypot(F.x - 5801.5, F.z + 4254.5) < 40 && Math.hypot(E.x - 5828.7, E.z + 4390.7) < 40);
+  // The Fontainebleau: the curved Chateau (50 m), the Versailles wing
+  // (47 m), the later tower (64 m), the pool deck on the podium (6 m) and
+  // the open drive in front of the arc.
+  assert.equal(col.heightAt(5770, -4256), 50);
+  assert.equal(landmarkHeight(F, 5770, -4256), 50);
+  assert.equal(col.heightAt(5840, -4302), 47);
+  assert.equal(col.heightAt(5818, -4216), 64);
+  assert.equal(col.heightAt(5843, -4262), 6);
+  assert.equal(col.heightAt(5700, -4256), 0);
+  // Eden Roc: the slab (53 m), the ocean tower (74 m), the curved wing
+  // (29 m), the pool deck (6 m) and the beach east of it.
+  assert.equal(col.heightAt(5812, -4357), 53);
+  assert.equal(landmarkHeight(E, 5812, -4357), 53);
+  assert.equal(col.heightAt(5879, -4401), 74);
+  assert.equal(col.heightAt(5780, -4400), 29);
+  assert.equal(col.heightAt(5845, -4412), 6);
+  assert.equal(col.heightAt(5920, -4250), 0);
+  // The Fontainebleau's arc: the Chateau is a band between two circles
+  // about one center west of it (its facade sweeps round the drive), 15
+  // points on each, not a slab.
+  const arc = F.parts.find((p) => p.t === 'prism' && p.solid && p.y1 === 50);
+  assert.ok(arc, 'the Chateau');
+  const r = [];
+  for (let i = 0; i < arc.p.length; i += 2) r.push(Math.round(Math.hypot(arc.p[i] - 5962, arc.p[i + 1] + 4256) * 100) / 100);
+  assert.equal(r.filter((v) => v === 178).length, 15);
+  assert.equal(r.filter((v) => v === 196).length, 15);
+  // The Eden Roc wing curves too (a band of 22 points), beside the slab.
+  assert.ok(E.parts.some((p) => p.t === 'prism' && p.solid && p.y1 === 29 && p.p.length === 44));
+});
+
+test('Fontainebleau and Eden Roc: a car driven east at the Chateau stops at the wall', () => {
+  const collision = fillCollision(sb, createCollisionWorld());
+  const world = { city: sb, collision, crafts: [] };
+  // From the drive west of the arc (open, height 0), straight east.
+  const v = createVehicle('sedan', 5700, -4256, 0);
+  for (let i = 0; i < 60 * 6; i++) stepVehicle(v, { throttle: 1 }, 1 / 60, world);
+  // The arc's west face (its outer circle) crosses z -4256 at x = 5962 - 196 = 5766
+  // and the podium's west edge lies further west: the car stops before them.
+  assert.ok(v.x < 5766, `the car stays west of the Chateau (${v.x.toFixed(1)})`);
+  assert.ok(v.x > 5700, 'and moved');
 });
 
 test('M2 landmarks: a car driven at the New World Center park face stops at the wall', () => {

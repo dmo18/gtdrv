@@ -8,25 +8,39 @@ import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld, fillCollision } from '../src/world/collision.js';
 import { LANDMARK_SHAPES, landmarkShapesOf, landmarkHeight, landmarkClear, eachLandmarkSolid, inside, triangulate, area2 } from '../src/world/landmarkshapes.js';
 import { landmarkTriangles } from '../src/render/landmarkmesh.js';
+import { BOX } from '../src/world/regions.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const city = createMiamiCity(data);
 const LM = landmarkShapesOf(city);
+// (2026-12-06) The Fontainebleau and Eden Roc stand north of the data box,
+// in the north strip only South Beach builds (regions.js NORTH_STRIP): they
+// bind there, and every check below runs on them in South Beach.
+const NORTH_IDS = ['fontainebleau', 'eden-roc'];
+const sb = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
+const LMS = landmarkShapesOf(sb);
+// [city, its landmark list, landmark] for every recipe, once.
+const ALL = [...LM.list.map((L) => [city, LM, L]), ...LMS.list.filter((L) => NORTH_IDS.includes(L.shape.id)).map((L) => [sb, LMS, L])];
 
 test('B1: every recipe binds to boxes of its footprint, with a stable id', () => {
   assert.equal(new Set(LANDMARK_SHAPES.map((s) => s.id)).size, LANDMARK_SHAPES.length);
   for (const id of ['kaseya-center', 'freedom-tower', 'miami-tower', 'arsht-center', 'museum-park', 'brickell-city-ctr']) assert.ok(LM.list.some((l) => l.shape.id === id), id);
-  assert.equal(LM.list.length, LANDMARK_SHAPES.length);
-  for (const L of LM.list) {
-    const boxes = city.buildings.filter((b) => (L.shape.fps || []).includes(b.fp));
+  assert.equal(LM.list.length, LANDMARK_SHAPES.length - NORTH_IDS.length);
+  for (const id of NORTH_IDS) {
+    const s = LANDMARK_SHAPES.find((q) => q.id === id);
+    assert.ok(s.at[1] < BOX.z0 && !LM.list.some((l) => l.shape.id === id), `${id} north of the box`);
+  }
+  assert.equal(ALL.length, LANDMARK_SHAPES.length);
+  for (const [c, M, L] of ALL) {
+    const boxes = c.buildings.filter((b) => (L.shape.fps || []).includes(b.fp));
     assert.ok(boxes.length > 0, `${L.shape.id} has boxes`);
-    for (const b of boxes) assert.ok(LM.skip.has(b), `${L.shape.id} replaces its boxes`);
+    for (const b of boxes) assert.ok(M.skip.has(b), `${L.shape.id} replaces its boxes`);
   }
   assert.equal(landmarkShapesOf(city), LM, 'worked out once');
 });
 
 test('B1: each landmark is at most 1000 triangles near and keeps a far copy', () => {
-  for (const L of LM.list) {
+  for (const [, , L] of ALL) {
     const [near, far] = landmarkTriangles(L);
     assert.ok(near > 0 && near <= 1000, `${L.shape.id} near ${near}`);
     assert.ok(far > 0 && far <= near, `${L.shape.id} far ${far}`);
@@ -37,7 +51,7 @@ test('B1: each landmark is at most 1000 triangles near and keeps a far copy', ()
 });
 
 test('B1: caps triangulate to the polygon area', () => {
-  for (const L of LM.list) {
+  for (const [, , L] of ALL) {
     for (const part of L.parts) {
       if (part.t !== 'prism') continue;
       const p = part.p, t = triangulate(p);
@@ -50,11 +64,11 @@ test('B1: caps triangulate to the polygon area', () => {
 });
 
 test('B1: no road runs through a solid part', () => {
-  for (const L of LM.list) {
+  for (const [c, , L] of ALL) {
     for (const part of L.parts) {
       if (part.t !== 'prism' || !part.solid) continue;
-      for (const e of city.edges) {
-        const a = city.nodes[e.a], b = city.nodes[e.b];
+      for (const e of c.edges) {
+        const a = c.nodes[e.a], b = c.nodes[e.b];
         for (let t = 0; t <= 1; t += 0.125) assert.ok(!inside(part.p, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t), `${L.shape.id}: ${e.name}`);
       }
     }
@@ -63,13 +77,13 @@ test('B1: no road runs through a solid part', () => {
 
 // ---- collision is the drawn mass (B1 fix round) ----
 // The landmark collision as the city gets it, per landmark.
-const SOLIDS = new Map(LM.list.map((L) => [L, { boxes: [], segs: [], posts: [] }]));
+const SOLIDS = new Map(ALL.map(([, , L]) => [L, { boxes: [], segs: [], posts: [] }]));
 {
   // eachLandmarkSolid walks the list in order: split its output by landmark.
-  for (const L of LM.list) {
-    const one = { buildings: [], landmarkSites: city.landmarkSites, parkingSpots: city.parkingSpots };
+  for (const [c, M, L] of ALL) {
+    const one = { buildings: [], landmarkSites: c.landmarkSites, parkingSpots: c.parkingSpots };
     // (A stand-in city with just this landmark's boxes binds only it.)
-    for (const b of city.buildings) if (LM.of.get(b) === L) one.buildings.push(b);
+    for (const b of c.buildings) if (M.of.get(b) === L) one.buildings.push(b);
     const S = SOLIDS.get(L);
     eachLandmarkSolid(one, (kind, a, b, c, d, h) => (kind === 2 ? S.boxes : kind ? S.posts : S.segs).push([a, b, c, d, h]));
     assert.equal(landmarkShapesOf(one).list.length, 1, L.shape.id);
@@ -89,10 +103,10 @@ const boundsOf = (L) => {
   return { x0, z0, x1, z1 };
 };
 // Near the ground kept open for a listed parking spot (landmarkClear).
-const nearSpot = (L, x, z, r) => { const c = landmarkClear(city, L); for (let k = 0; k < c.length; k += 2) if (Math.abs(c[k] - x) < r && Math.abs(c[k + 1] - z) < r) return true; return false; };
+const nearSpot = (cty, L, x, z, r) => { const c = landmarkClear(cty, L); for (let k = 0; k < c.length; k += 2) if (Math.abs(c[k] - x) < r && Math.abs(c[k + 1] - z) < r) return true; return false; };
 
 test('B1: the solid height follows the drawn mass tier by tier, and nothing is solid where nothing is drawn', () => {
-  for (const L of LM.list) {
+  for (const [c, , L] of ALL) {
     const S = SOLIDS.get(L), bd = boundsOf(L), R = 1.6;
     let tops = 0, open = 0;
     for (let x = bd.x0 - 6; x <= bd.x1 + 6; x += 1.5) {
@@ -102,7 +116,7 @@ test('B1: the solid height follows the drawn mass tier by tier, and nothing is s
         // from a listed parking spot (kept open, as the data has it).
         let flat = true;
         for (const [ox, oz] of [[R, 0], [-R, 0], [0, R], [0, -R], [R, R], [-R, R], [R, -R], [-R, -R]]) { const q = landmarkHeight(L, x + ox, z + oz); if (Math.abs(q - h) > 0.6 || (q > 0) !== (h > 0)) { flat = false; break; } }
-        if (!flat || nearSpot(L, x, z, 6)) continue;
+        if (!flat || nearSpot(c, L, x, z, 6)) continue;
         const got = boxHeight(S, x, z);
         if (h > 0) { tops++; assert.ok(got > 0 && Math.abs(got - h) <= 1, `${L.shape.id} at ${x}, ${z}: drawn ${h.toFixed(1)}, solid ${got}`); } else { open++; assert.equal(got, 0, `${L.shape.id} at ${x}, ${z}: solid ${got} where nothing is drawn`); }
       }
@@ -139,17 +153,18 @@ test('B1: the city collision has the drawn mass in place of the replaced boxes',
 });
 
 test('B1: no outline wall or solid box stands on a road', () => {
-  for (const L of LM.list) {
+  for (const [c, , L] of ALL) {
     const S = SOLIDS.get(L);
-    for (const g of S.segs) for (let t = 0; t <= 1; t += 0.25) assert.ok(!city.onRoad(g[0] + (g[2] - g[0]) * t, g[1] + (g[3] - g[1]) * t), `${L.shape.id} wall on a road at ${g[0] + (g[2] - g[0]) * t}, ${g[1] + (g[3] - g[1]) * t}`);
-    for (const b of S.boxes) for (let x = b[0] + 1; x < b[2]; x += 2) for (let z = b[1] + 1; z < b[3]; z += 2) assert.ok(!city.onRoad(x, z), `${L.shape.id} box on a road at ${x}, ${z}`);
+    for (const g of S.segs) for (let t = 0; t <= 1; t += 0.25) assert.ok(!c.onRoad(g[0] + (g[2] - g[0]) * t, g[1] + (g[3] - g[1]) * t), `${L.shape.id} wall on a road at ${g[0] + (g[2] - g[0]) * t}, ${g[1] + (g[3] - g[1]) * t}`);
+    for (const b of S.boxes) for (let x = b[0] + 1; x < b[2]; x += 2) for (let z = b[1] + 1; z < b[3]; z += 2) assert.ok(!c.onRoad(x, z), `${L.shape.id} box on a road at ${x}, ${z}`);
   }
 });
 
 test('B1: a walker on the ground at or inside a landmark can walk out (no sealed pocket), and no parking spot is walled in', () => {
-  const col = fillCollision(city, createCollisionWorld());
+  const cols = new Map([[city, fillCollision(city, createCollisionWorld())], [sb, fillCollision(sb, createCollisionWorld())]]);
   const STEP = 1;
-  for (const L of LM.list) {
+  for (const [c, , L] of ALL) {
+    const col = cols.get(c);
     const bd = boundsOf(L), M = 8;
     const w = Math.ceil((bd.x1 - bd.x0 + 2 * M) / STEP), h = Math.ceil((bd.z1 - bd.z0 + 2 * M) / STEP);
     // 1: a walker (0.4 m) can stand on the ground here.
@@ -175,5 +190,5 @@ test('B1: a walker on the ground at or inside a landmark can walk out (no sealed
     }
     assert.ok(n > 100, `${L.shape.id}: ${n} ground samples`);
   }
-  for (const q of city.parkingSpots) for (const L of LM.list) if (Math.hypot(q.x - L.x, q.z - L.z) < 250) assert.ok(!col.resolveCircle(q.x, q.z, 1.2, 0).hit, `spot ${q.x}, ${q.z}`);
+  for (const [c, , L] of ALL) for (const q of c.parkingSpots) if (Math.hypot(q.x - L.x, q.z - L.z) < 250) assert.ok(!cols.get(c).resolveCircle(q.x, q.z, 1.2, 0).hit, `spot ${q.x}, ${q.z}`);
 });

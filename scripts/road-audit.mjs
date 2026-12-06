@@ -56,8 +56,12 @@ function sig(e) {
   return k.sort().join('+') || 'none';
 }
 
-export function auditRoads(c) {
+// opts.inside(x, z): count the street continuity (cont, median) only at
+// the joints and junctions it accepts (South Beach's old crop, test/
+// streetsection.test.js); every joint by default.
+export function auditRoads(c, opts = {}) {
   const geo = c.roadGeo, N = c.nodes, E = c.edges;
+  const inside = opts.inside || null;
   const out = {};
   // ---- Street continuity (bends and junctions).
   const cont = { pairs: 0, w1: 0, w3: 0, lanes: 0, turn: 0, park: 0, cls: 0, kind: 0, paint: 0, causes: {}, worst: [] };
@@ -65,6 +69,7 @@ export function auditRoads(c) {
   const med = { joints: 0, toggles: 0, list: [] };
   const seenPair = new Set();
   const visit = (e, f, n, ue, uf, x, z, inJ) => {
+    if (inside && !inside(x, z)) return;
     const key = e.id < f.id ? e.id * 1e6 + f.id : f.id * 1e6 + e.id;
     if (seenPair.has(key)) return;
     seenPair.add(key);

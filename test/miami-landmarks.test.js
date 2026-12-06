@@ -8,6 +8,8 @@ import { MIAMI_LANDMARKS, MIAMI_SPOTS } from '../src/world/miami-spots.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const city = createMiamiCity(data);
+let sbc = null;
+const sbCity = () => sbc || (sbc = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' }));
 const NAMES = new Set();
 for (const k of ['labels', 'roads', 'buildings', 'parks', 'water']) for (const r of data[k]) if (r.name) NAMES.add(r.name);
 
@@ -35,10 +37,13 @@ test('Miami landmarks: the owner-requested places are listed under their real na
 });
 
 test('Miami landmarks: inside the data box, on land, named in the data', () => {
-  const b = data.bounds;
+  const b = data.bounds, nb = data.north;
   for (const l of MIAMI_LANDMARKS) {
-    assert.ok(l.x > b.minX && l.x < b.maxX && l.z > b.minZ && l.z < b.maxZ, `${l.name} inside the data box`);
-    assert.ok(city.shoreDist(l.x, l.z) > 0, `${l.name} on land`);
+    // (2026-12-06: or in the data's north strip, which South Beach builds:
+    // the Fontainebleau and Eden Roc. Its land is checked on that map.)
+    const inMain = l.x > b.minX && l.x < b.maxX && l.z > b.minZ && l.z < b.maxZ;
+    assert.ok(inMain || (l.x > nb.minX && l.x < nb.maxX && l.z > nb.minZ && l.z < b.minZ), `${l.name} inside the data box`);
+    assert.ok((inMain ? city : sbCity()).shoreDist(l.x, l.z) > 0, `${l.name} on land`);
     // L1: a place the data names nowhere (the Perez and Frost museums, ...)
     // has no `src` and carries the `osm` object its point comes from.
     if (l.src) assert.ok(NAMES.has(l.src), `${l.name}: "${l.src}" is a name in the data`);

@@ -236,7 +236,10 @@ const RAMPS = {
   'miami-south': ['stunt_bay_heights_leap', 'stunt_shenandoah_skip'],
   // A1c: the South Beach slice's two generated ramps (named by the district
   // under them, Miami Beach).
-  'south-beach': ['stunt_miami_beach_launch', 'stunt_miami_beach_hop'],
+  // (2026-12-06 re-pin, deliberate: grown north to 46th Street, the slice's
+  // ramps are a kicker where the launch stood, at 4612, 122, and a launch
+  // in Mid-Beach at 4517, -3546; were the launch and a hop at 4647, -766.)
+  'south-beach': ['stunt_miami_beach_kicker', 'stunt_miami_beach_launch'],
 };
 
 test('regions: every region has at least two ramps, on land or in the water, clear of buildings, inside the crop', () => {

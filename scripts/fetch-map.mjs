@@ -18,6 +18,16 @@ const OUT = path.join(ROOT, 'src', 'world', 'data', 'miami.json');
 // features of the old box keep their order and their source indices).
 const ORIGIN_BOX = { s: 25.745, n: 25.815, w: -80.225, e: -80.135 };
 const BOX = { s: 25.745, n: 25.815, w: -80.225, e: -80.115 };
+// The north strip (2026-12-06, owner approved: South Beach reaches north
+// to Mid-Beach, Fontainebleau and Eden Roc, about 47th Street). Only the
+// Miami Beach columns (-80.165 to -80.115, x 1502 to 6508), so the dense
+// mainland north of the box is not read. The whole box (`bounds`, the
+// map id `miami`) stays the box above; the strip (`north`) is data only
+// for a region whose crop reaches into it (world/miami.js buildWindow).
+// Its tiles are read after the old ones, and a node, way or relation
+// already read keeps its old version (first read wins), so every old
+// feature keeps its bytes and its source index; the strip's follow.
+const NORTH = { s: 25.815, n: 25.825, w: -80.165, e: -80.115 };
 const TILE = 0.04;
 const MIN_TILE = 0.002;
 const UA = 'rustwater-map-build/0.1 (dev tool)';
@@ -76,14 +86,27 @@ const attr = (line, name) => {
   return m ? m[1] : null;
 };
 
+// After the old box's tiles are read (`freeze`), a node, way or relation
+// seen before is not read again.
+let frozen = false;
+const oldWays = new Set(), oldRels = new Set(), oldPlaces = new Set(), oldPoints = new Set();
+function freeze() {
+  frozen = true;
+  for (const k of ways.keys()) oldWays.add(k);
+  for (const k of rels.keys()) oldRels.add(k);
+  for (const k of placeNodes.keys()) oldPlaces.add(k);
+  for (const k of pointNodes.keys()) oldPoints.add(k);
+}
+
 function parseXml(text) {
   let cur = null; // {kind, id, refs, members, tags}
   for (const raw of text.split('\n')) {
     const line = raw.trim();
     if (line.startsWith('<node ')) {
       const id = attr(line, 'id');
-      nodes.set(id, [parseFloat(attr(line, 'lat')), parseFloat(attr(line, 'lon'))]);
-      cur = line.endsWith('/>') ? null : { kind: 'node', id, tags: {} };
+      const seen = frozen && nodes.has(id);
+      if (!seen) nodes.set(id, [parseFloat(attr(line, 'lat')), parseFloat(attr(line, 'lon'))]);
+      cur = line.endsWith('/>') ? null : { kind: 'node', id, tags: {}, seen };
     } else if (line.startsWith('<way ')) {
       cur = { kind: 'way', id: attr(line, 'id'), refs: [], tags: {} };
     } else if (line.startsWith('<relation ')) {
@@ -95,9 +118,9 @@ function parseXml(text) {
     } else if (line.startsWith('<tag ') && cur) {
       cur.tags[unesc(attr(line, 'k'))] = unesc(attr(line, 'v'));
     } else if (line.startsWith('</') && cur) {
-      if (cur.kind === 'way') ways.set(cur.id, cur);
-      else if (cur.kind === 'rel') rels.set(cur.id, cur);
-      else if (cur.kind === 'node') {
+      if (cur.kind === 'way') { if (!(frozen && ways.has(cur.id))) ways.set(cur.id, cur); }
+      else if (cur.kind === 'rel') { if (!(frozen && rels.has(cur.id))) rels.set(cur.id, cur); }
+      else if (cur.kind === 'node' && !cur.seen) {
         const t = cur.tags;
         if (t.name && (t.place || t.railway === 'station' || t.amenity)) placeNodes.set(cur.id, { tags: t, ll: nodes.get(cur.id) });
         if (t.highway === 'traffic_signals') pointNodes.set(cur.id, 'signal');
@@ -115,7 +138,8 @@ const R = 6371008.8;
 const kx = (Math.PI / 180) * R * Math.cos((lat0 * Math.PI) / 180);
 const kz = (Math.PI / 180) * R;
 const proj = ([lat, lon]) => [(lon - lon0) * kx, -(lat - lat0) * kz];
-const bounds = { minX: (BOX.w - lon0) * kx, maxX: (BOX.e - lon0) * kx, minZ: -(BOX.n - lat0) * kz, maxZ: -(BOX.s - lat0) * kz };
+const boundsOf = (b) => ({ minX: (b.w - lon0) * kx, maxX: (b.e - lon0) * kx, minZ: -(b.n - lat0) * kz, maxZ: -(b.s - lat0) * kz });
+const bounds = boundsOf(BOX), northBounds = boundsOf(NORTH);
 
 function simplify(pts, tol) {
   if (pts.length < 3) return pts;
@@ -193,7 +217,8 @@ function stitch(wayList) {
 }
 
 // The tiles: the first box's grid (its cached tiles), then the east strip
-// ORIGIN_BOX.e .. BOX.e in the same rows.
+// ORIGIN_BOX.e .. BOX.e in the same rows, then the north strip NORTH in
+// the same columns (`north`).
 function tileList() {
   const out = [];
   const cols = Math.ceil((ORIGIN_BOX.e - ORIGIN_BOX.w) / TILE - 1e-9), rows = Math.ceil((BOX.n - BOX.s) / TILE - 1e-9);
@@ -204,6 +229,12 @@ function tileList() {
   if (BOX.e > ORIGIN_BOX.e) {
     for (let r = 0; r < rows; r++) out.push([ORIGIN_BOX.e, BOX.s + r * th, BOX.e, BOX.s + (r + 1) * th]);
   }
+  const t = (w, e) => Object.assign([w, NORTH.s, e, NORTH.n], { north: true });
+  for (let c = 0; c < cols; c++) {
+    const w = ORIGIN_BOX.w + c * tw, e = ORIGIN_BOX.w + (c + 1) * tw;
+    if (e > NORTH.w + 1e-9) out.push(t(Math.max(w, NORTH.w), e));
+  }
+  if (NORTH.e > ORIGIN_BOX.e) out.push(t(ORIGIN_BOX.e, NORTH.e));
   return out;
 }
 
@@ -236,7 +267,9 @@ const BARRIER_LINES = new Set(['wall', 'retaining_wall', 'fence', 'guard_rail', 
 async function main() {
   const tiles = tileList();
   console.log(`Fetching ${tiles.length} tiles (cache: ${CACHE})`);
-  for (const [w, s, e, n] of tiles) {
+  for (const tile of tiles) {
+    const [w, s, e, n] = tile;
+    if (tile.north && !frozen) freeze();
     const texts = await fetchBox(w, s, e, n);
     for (const t of texts) parseXml(t);
   }
@@ -244,9 +277,22 @@ async function main() {
 
   const roads = [], buildings = [], water = [], coast = [], parks = [], labels = [];
   const parking = [], beaches = [], piers = [], slipways = [], barriers = [];
-  const inBox = (x, z) => x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ;
+  const inB = (b, x, z) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+  const inBox = (x, z) => inB(bounds, x, z) || inB(northBounds, x, z);
 
-  for (const w of ways.values()) {
+  // The old box's features first (ways, then relations, as before), then
+  // the north strip's, so the old lists keep their order.
+  const wayList = [...ways.values()], relList = [...rels.values()];
+  const oldW = frozen ? wayList.filter((w) => oldWays.has(w.id)) : wayList;
+  const oldR = frozen ? relList.filter((r) => oldRels.has(r.id)) : relList;
+  const newW = frozen ? wayList.filter((w) => !oldWays.has(w.id)) : [];
+  const newR = frozen ? relList.filter((r) => !oldRels.has(r.id)) : [];
+  readWays(oldW);
+  readRels(oldR);
+  readWays(newW);
+  readRels(newR);
+  function readWays(list) {
+  for (const w of list) {
     const t = w.tags;
     // The two pedestrian streets of South Beach (2.1 item 8): Lincoln Road
     // Mall is mapped as a footway; it is kept as a `pedestrian` way
@@ -304,8 +350,11 @@ async function main() {
     }
   }
 
+  }
+
   // multipolygon water and parks (outer rings only)
-  for (const rel of rels.values()) {
+  function readRels(list) {
+  for (const rel of list) {
     const t = rel.tags;
     if (t.type !== 'multipolygon') continue;
     if (t.amenity === 'parking' || t.natural === 'beach') {
@@ -332,22 +381,32 @@ async function main() {
       else parks.push({ kind: t.leisure || t.landuse, name: t.name || undefined, p: flat(s) });
     }
   }
+  }
 
   // labels: places, stations, a few named amenities, big named parks and roads handled by name in data
   const KEEP_AMENITY = new Set(['hospital', 'university', 'college', 'theatre', 'arts_centre', 'townhall', 'courthouse', 'library', 'marketplace']);
-  for (const n of placeNodes.values()) {
+  // The old box's (old nodes inside `bounds`) first, then the strip's.
+  const llIn = (b, ll) => { const [x, z] = proj(ll); return inB(b, x, z); };
+  const firstPass = ([k, ll]) => (!frozen || oldPlaces.has(k) || oldPoints.has(k)) && ll && llIn(bounds, ll);
+  const placeList = [...placeNodes.entries()];
+  const placeFirst = placeList.filter(([k, n]) => firstPass([k, n.ll]));
+  const placeNext = placeList.filter(([k, n]) => !firstPass([k, n.ll]) && n.ll && llIn(northBounds, n.ll));
+  for (const [, n] of [...placeFirst, ...placeNext]) {
     const t = n.tags;
     const ok = t.place || t.railway === 'station' || KEEP_AMENITY.has(t.amenity);
     if (!ok || !n.ll) continue;
     const [x, z] = proj(n.ll);
-    if (!inBox(x, z)) continue;
     labels.push({ name: t.name, kind: t.place || (t.railway === 'station' ? 'station' : t.amenity), x: r1(x), z: r1(z) });
   }
 
   // Signals, stop signs and slipway points: absolute integer decimeters,
   // [x0, z0, x1, z1, ...], inside the box, in node id order.
   const signals = [], stops = [];
-  for (const [id, kind] of [...pointNodes.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+  const byId = (a, b) => Number(a[0]) - Number(b[0]);
+  const pointList = [...pointNodes.entries()];
+  const oldPts = pointList.filter(([k]) => firstPass([k, nodes.get(k)])).sort(byId);
+  const newPts = pointList.filter(([k]) => !firstPass([k, nodes.get(k)]) && nodes.get(k) && llIn(northBounds, nodes.get(k))).sort(byId);
+  for (const [id, kind] of [...oldPts, ...newPts]) {
     const ll = nodes.get(id);
     if (!ll) continue;
     const [x, z] = proj(ll);
@@ -365,6 +424,9 @@ async function main() {
     origin: { lat: lat0, lon: lon0, note: 'x east, z south, meters; equirectangular, x=(lon-lon0)*R*cos(lat0), z=-(lat-lat0)*R' },
     bounds: { minX: r1(bounds.minX), maxX: r1(bounds.maxX), minZ: r1(bounds.minZ), maxZ: r1(bounds.maxZ) },
     latLonBox: BOX,
+    // The north strip (data for South Beach to Mid-Beach; not in the whole box).
+    north: { minX: r1(northBounds.minX), maxX: r1(northBounds.maxX), minZ: r1(northBounds.minZ), maxZ: r1(northBounds.maxZ) },
+    latLonNorth: NORTH,
     roads, buildings, water, coastline: coast, parks, labels,
     // 0.9.0 (docs/PLAN_V3.md 2.1 item 2; docs/MAP.md "Contents").
     parking, beaches, piers, slipways, barriers,

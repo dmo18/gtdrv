@@ -16,6 +16,15 @@ import { STRIP_BOX } from './sbbeach.js';
 // much town round its crop as a backdrop, and it wears the same clothes.
 export const STYLE_PAD = 500;
 const inStyleBox = (x, z) => x >= STRIP_BOX.x0 - STYLE_PAD && x <= STRIP_BOX.x1 + STYLE_PAD && z >= STRIP_BOX.z0 - STYLE_PAD && z <= STRIP_BOX.z1 + STYLE_PAD;
+// North of the style box (2026-12-06: the South Beach slice reaches
+// Mid-Beach, about 47th Street): the north rows (NORTH_RULES below) dress
+// every building north of the style box, but only in a build that reaches
+// the map data's north strip (city.sbNorth: the South Beach slice). The
+// Beach preview and the whole box keep their old look there (previews,
+// no work on them, their pins stay).
+export const NORTH_BOX = { x0: STRIP_BOX.x0 - STYLE_PAD, z0: -5600, x1: STRIP_BOX.x1 + 1300, z1: STRIP_BOX.z0 - STYLE_PAD };
+const inNorthBox = (x, z) => x >= NORTH_BOX.x0 && x <= NORTH_BOX.x1 && z >= NORTH_BOX.z0 && z < NORTH_BOX.z1;
+const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z));
 
 const DECO_PASTEL = [0xf6c9c0, 0xf9e2a8, 0xbfe3dc, 0xc9d8f2, 0xf4d3e2, 0xd9efc2, 0xfbe9d0, 0xcfeef5, 0xe7d2f0, 0xfad7b0, 0xf2f0e6, 0xbde0c8];
 export const SB_DISTRICTS = {
@@ -72,6 +81,18 @@ export const SB_DISTRICTS = {
     sign: 'civic names in metal letters', tree: 'palm',
     furniture: 'plazas, flag poles, bollards', lighting: 'tall street lamps, lit plazas',
   },
+  // The north rows (Mid-Beach, 2026-12-06): east of Collins Avenue the
+  // oceanfront row above; between Collins and Indian Creek the Collins row.
+  arthurgodfrey: {
+    name: '41st Street shops', styles: ['stucco'], palette: [0xf7efe0, 0xf2e2c4, 0xfbe9d0, 0xe9e2d0, 0xcfeef5, 0xf5c9a8], maxH: 24, floors: [1, 5],
+    sign: 'shop boards and awnings, a few blade signs', tree: 'palm',
+    furniture: 'bus shelters, bike racks, cafe tables on the walk', lighting: 'street lamps, lit shop windows',
+  },
+  midbeachhomes: {
+    name: 'Mid-Beach homes and garden apartments', styles: ['stucco'], palette: [0xf7f4ec, 0xf2f0e6, 0xfbe9d0, 0xf4d3e2, 0xdfeaf0, 0xe9e2d0, 0xd9efc2], maxH: 16, floors: [1, 3],
+    sign: 'house numbers on the gate, no shop signs', tree: 'tree',
+    furniture: 'hedges, low walls and gates, cars in the drives', lighting: 'street lamps under the trees',
+  },
 };
 export const SB_DISTRICT_IDS = Object.keys(SB_DISTRICTS);
 // Not in this map (it ends at Meridian Avenue): Alton Road, West Avenue
@@ -83,12 +104,12 @@ export const SB_DISTRICT_IDS = Object.keys(SB_DISTRICTS);
 // roads running on) must read the same lines, so only what lies in the
 // box is read.
 const OUT = [0, 0, 0, 0];
-function clip(ax, az, bx, bz) {
+function clip(ax, az, bx, bz, B = STRIP_BOX) {
   let t0 = 0, t1 = 1;
   const dx = bx - ax, dz = bz - az;
   for (let k = 0; k < 4; k++) {
     const p = k === 0 ? -dx : k === 1 ? dx : k === 2 ? -dz : dz;
-    const q = k === 0 ? ax - STRIP_BOX.x0 : k === 1 ? STRIP_BOX.x1 - ax : k === 2 ? az - STRIP_BOX.z0 : STRIP_BOX.z1 - az;
+    const q = k === 0 ? ax - B.x0 : k === 1 ? B.x1 - ax : k === 2 ? az - B.z0 : B.z1 - az;
     if (p === 0) { if (q < 0) return false; continue; }
     const r = q / p;
     if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
@@ -97,12 +118,12 @@ function clip(ax, az, bx, bz) {
   return true;
 }
 // x of a named street at z (its points in the box sorted by z, the ends held).
-function streetLine(city, name) {
+function streetLine(city, name, B = STRIP_BOX) {
   const pts = [];
   for (const e of city.edges) {
     if (e.name !== name) continue;
     const a = city.nodes[e.a], b = city.nodes[e.b];
-    if (!clip(a.x, a.z, b.x, b.z)) continue;
+    if (!clip(a.x, a.z, b.x, b.z, B)) continue;
     pts.push([OUT[1], OUT[0]], [OUT[3], OUT[2]]);
   }
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -148,6 +169,47 @@ function streetZ(city, name) {
  *   the rest (west)                       flamingo
  */
 export function sbDistricts(city) {
+  const south = southDistricts(city);
+  if (!city.sbNorth) return south;
+  const north = northDistricts(city);
+  return (x, z) => (inNorthBox(x, z) ? north(x, z) : south(x, z));
+}
+
+/**
+ * The north rows (z grows south), north of the style box in a build that
+ * reaches the north strip:
+ *   east of Collins Avenue                                  oceanfront
+ *   within 60 m of 41st Street, 60 m or more west of Collins  arthurgodfrey
+ *   within 130 m west of Collins (to Indian Creek)          collins
+ *   the rest (west of the creek)                            midbeachhomes
+ */
+function northDistricts(city) {
+  const co = streetLine(city, 'Collins Avenue', NORTH_BOX);
+  const seg = [];
+  for (const e of city.edges) {
+    if (e.name !== '41st Street') continue;
+    const a = city.nodes[e.a], b = city.nodes[e.b];
+    seg.push(a.x, a.z, b.x, b.z);
+  }
+  const near41 = (x, z, r) => {
+    for (let i = 0; i < seg.length; i += 4) {
+      const sx = seg[i + 2] - seg[i], sz = seg[i + 3] - seg[i + 1], l2 = sx * sx + sz * sz || 1;
+      const t = Math.max(0, Math.min(1, ((x - seg[i]) * sx + (z - seg[i + 1]) * sz) / l2));
+      const dx = seg[i] + sx * t - x, dz = seg[i + 1] + sz * t - z;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  };
+  return (x, z) => {
+    const xc = co(z);
+    if (x > xc) return 'oceanfront';
+    if (x < xc - 60 && near41(x, z, 60)) return 'arthurgodfrey';
+    if (x > xc - 130) return 'collins';
+    return 'midbeachhomes';
+  };
+}
+
+function southDistricts(city) {
   const od = streetLine(city, 'Ocean Drive'), co = streetLine(city, 'Collins Avenue'), wa = streetLine(city, 'Washington Avenue');
   let odNorth = Infinity;
   for (const e of city.edges) {
@@ -219,7 +281,7 @@ export function applyDistrictStyles(city, buildings, rngAt, glassTints) {
     if (c === undefined || c === null) {
       ONE[0] = b;
       const boxes = b.fp >= 0 ? groups.get(b.fp) : ONE, lead = leadBox(boxes);
-      if (!inStyleBox((lead.x0 + lead.x1) / 2, (lead.z0 + lead.z1) / 2)) c = false;
+      if (!styled(city, (lead.x0 + lead.x1) / 2, (lead.z0 + lead.z1) / 2)) c = false;
       else {
         const id = footprintDistrict(at, boxes), D = SB_DISTRICTS[id], r = rngAt(lead.x0, lead.z0);
         const style = r.pick(D.styles);
@@ -238,7 +300,7 @@ export function applyDistrictStyles(city, buildings, rngAt, glassTints) {
   }
   // Street trees by district: palms or shade trees, never both on a block.
   for (const f of city.furniture || []) {
-    if ((f.type !== 'streettree' && f.type !== 'palmtree') || !inStyleBox(f.x, f.z)) continue;
+    if ((f.type !== 'streettree' && f.type !== 'palmtree') || !styled(city, f.x, f.z)) continue;
     f.type = SB_DISTRICTS[at(f.x, f.z)].tree === 'palm' ? 'palmtree' : 'streettree';
   }
 }

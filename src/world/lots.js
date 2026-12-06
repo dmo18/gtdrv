@@ -1025,6 +1025,8 @@ export function featureCap(lot) {
 }
 
 const NEAR_B = []; // scratch: building ids round the lot being dressed
+// dressLot's last plants taken off for long beds at the density floor (scratch).
+const SWAP_MAX = 12, SWAP = new Array(SWAP_MAX).fill(null);
 // dressLot's constant tables (made once, not per lot): the outward normal
 // of side s (NX, NZ; a row steps in from its side by -SNX, -SNZ, the same
 // table), the height and width of each boundary kind, and a seat wall's
@@ -2031,6 +2033,33 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
       break;
   }
   fill(city, lot, cap, rng, put, putLong, clearAt, grateTree, cluster, bed, seatWall, tree, set, out);
+  // (Mid-Beach, 2026-12-06) A big lawn the fill leaves at the cap just under
+  // the density floor (a 5525 m2 lawn west of North Bay Road: 80 features,
+  // 91.95 units of the 92.08 it needs): its last single trees, shrubs and
+  // short beds (one unit each) give way, one at a time, to a long bed where
+  // each stood, until it holds its share; one that has no room for a bed
+  // stays. Only a lot left under the floor changes.
+  if (lot.area > DENSITY_MIN_AREA && lot.type !== 'beach' && out.length + roadSkip >= cap) {
+    const need = lot.area / DENSITY_M2;
+    let u = lotEmptiness(out);
+    // The plants at the end of the list (the last ones put), as many as the
+    // shortfall needs (each swap gains a unit or more), taken off first so
+    // the features before them keep their places in the scratch arrays.
+    let m = 0;
+    while (u < need && m < SWAP_MAX && m < Math.ceil(need - u) + 1 && out.length) {
+      const f = out[out.length - 1];
+      if ((f.kind !== 'tree' && f.kind !== 'shrub' && f.kind !== 'bed') || unitOf(f) > 1) break;
+      SWAP[m++] = out.pop();
+      if (f.solid) solid--;
+    }
+    for (let k = m - 1; k >= 0; k--) {
+      const f = SWAP[k];
+      SWAP[k] = null;
+      const n0 = out.length;
+      if (lotEmptiness(out) + k + 1 < need && (bed(f.x, f.z, 0, 13, false) || bed(f.x, f.z, Math.PI / 2, 13, false) || bed(f.x, f.z, 0, 10, false) || bed(f.x, f.z, Math.PI / 2, 10, false))) continue;
+      if (out.length === n0) put(f.kind, f.x, f.z, f.heading, f.l, f.w, f.h, f.r, f.solid, f.v);
+    }
+  }
   saveVerdicts();
   return out;
 }

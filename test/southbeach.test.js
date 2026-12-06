@@ -24,24 +24,29 @@ test('the slice is the default and holds its start on Ocean Drive at 10th Street
   assert.ok(Math.hypot(s.x - 4959.1, s.z + 124.3) < 1 && Math.abs(s.heading - 1.766) < 0.01, JSON.stringify(s));
   assert.ok(city.edgesNear(s.x, s.z, 1, []).some((e) => city.edges[e].name === 'Ocean Drive'));
   // About 1,200 by 2,150 m, 22 km of road or more (2.4 measured 22.3 km).
+  // (2026-12-06: grown north to 46th Street, about 2,000 by 5,250 m:
+  // 73.6 km of road and 3,807 buildings measured.)
   let km = 0;
   for (const e of city.edges) km += e.length / 1000;
-  assert.ok(km > 20 && km < 28, `${km.toFixed(1)} km of road`);
-  assert.ok(city.buildings.length > 1500, `${city.buildings.length} buildings`);
+  assert.ok(km > 70 && km < 80, `${km.toFixed(1)} km of road`);
+  assert.ok(city.buildings.length > 3500, `${city.buildings.length} buildings`);
 });
 
-test('both links: 5th Street west and Collins Avenue north, pads in the crop, arrivals facing in', () => {
+// (2026-12-06: the slice reaches 46th Street, past the Beach preview's
+// north edge, so its second link is Dade Boulevard at its west edge, not
+// Collins Avenue at its old north edge.)
+test('both links: 5th Street west and Dade Boulevard west, pads in the crop, arrivals facing in', () => {
   const pads = city.travelPads;
-  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-beach-5th', '5th Street', 'miami-beach'], ['sb-beach-collins', 'Collins Avenue', 'miami-beach']]);
+  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-beach-5th', '5th Street', 'miami-beach'], ['sb-beach-dade', 'Dade Boulevard', 'miami-beach']]);
   const [w, n] = pads;
   assert.equal(city.roadEnds[w.end].side, 'x0');
-  assert.equal(city.roadEnds[n.end].side, 'z0');
+  assert.equal(city.roadEnds[n.end].side, 'x0');
   for (const p of pads) {
     assert.ok(inCrop(p.x, p.z, -2) && inCrop(p.arrive.x, p.arrive.z, 10), p.id);
     assert.ok(city.onRoad(p.arrive.x, p.arrive.z), p.id);
   }
   assert.ok(Math.cos(w.arrive.heading) > 0.9, '5th Street arrival eastbound');
-  assert.ok(Math.sin(n.arrive.heading) > 0.9, 'Collins arrival southbound');
+  assert.ok(Math.cos(n.arrive.heading) > 0.8, 'Dade Boulevard arrival eastbound');
   // The twins in the Beach preview lead back, out of the slice.
   const beach = regionCity('miami-beach');
   for (const p of pads) {

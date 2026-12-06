@@ -150,7 +150,12 @@ test('every region: R2 street audit bounds', () => {
     if (id === 'south-beach') {
       // (A1c) The slice has its own pinned bounds (measured 15, 8, 1, 4, 1);
       // the totals below stay the five preview regions' as before.
-      assert.ok(a.cont.w1 <= 15 && a.cont.cls <= 8 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 4 && a.median.toggles <= 1, id + ' ' + JSON.stringify(a.cont));
+      // (Mid-Beach, 2026-12-06: those bounds now hold inside the old crop,
+      // where it measures 13, 8, 1, 4, 1 as before; the slice grown north to
+      // 46th Street measures 33, 15, 1, 6, 9 in all, pinned there.)
+      const o = auditRoads(regionCity(id), { inside: (x, z) => x >= 4317 && x <= 5500 && z >= -1460 && z <= 690 });
+      assert.ok(o.cont.w1 <= 15 && o.cont.cls <= 8 && o.cont.park <= 1 && (o.cont.kindLanes || 0) <= 4 && o.median.toggles <= 1, id + ' old crop ' + JSON.stringify(o.cont));
+      assert.ok(a.cont.w1 <= 33 && a.cont.cls <= 15 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 6 && a.median.toggles <= 9, id + ' ' + JSON.stringify(a.cont));
       continue;
     }
     tot.w1 += a.cont.w1;

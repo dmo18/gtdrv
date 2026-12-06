@@ -22,6 +22,12 @@
 // RASTER_LATTICE): saved positions, ids and placed things keep their
 // meaning.
 export const BOX = { x0: -4505, z0: -3891, x1: 6508, z1: 3891 };
+// The north strip (2026-12-06, owner approved): OSM data past BOX's north
+// edge over the Beach's columns only (miami.json `north`, lat 25.815 to
+// 25.825, lon -80.165 to -80.115), so South Beach reaches Mid-Beach
+// (Fontainebleau, Eden Roc). Not part of the whole box (map id `miami`):
+// only a region whose crop lies in its x span builds there.
+export const NORTH_STRIP = { x0: 1502, z0: -5003, x1: 6508, z1: -3891 };
 
 // The filter margins (PLAN_V2 3.2, 3.5 rule 6).
 export const PLACE_MARGIN = 40;
@@ -94,9 +100,12 @@ export const REGIONS = [
       L('downtown-beach-macarthur', 'miami-downtown', 'MacArthur Causeway', 1400, 176),
       L('north-beach-tuttle', 'miami-north', 'Julia Tuttle Causeway', 1400, -3392),
       // The way back into South Beach (A1): 5th Street west of the slice
-      // (arrive westbound), Collins Avenue north of it (arrive northbound).
+      // (arrive westbound), Dade Boulevard west of it (below).
       T('sb-beach-5th', 'south-beach', '5th Street', 4250, 608, Math.PI),
-      T('sb-beach-collins', 'south-beach', 'Collins Avenue', 5055, -1510, -1.68),
+      // (2026-12-06: South Beach reaches Mid-Beach, so its second link is
+      // Dade Boulevard at its west edge, not Collins Avenue at 17th Street;
+      // the twin's arrival drives west, out of South Beach.)
+      T('sb-beach-dade', 'south-beach', 'Dade Boulevard', 4192, -1678, 2.59),
     ],
   },
   {
@@ -130,6 +139,14 @@ export const REGIONS = [
   },
   // South Beach (docs/DESIGN_SB.md 2.4, item A1): 5th to 17th Street,
   // Washington Avenue and one to four blocks west of it to the Atlantic.
+  // 2026-12-06 (owner approved): north to Mid-Beach, about 47th Street
+  // (z0 -1460 to -4575), so Fontainebleau and Eden Roc stand in it, and
+  // east to x1 6300 (was 5500: the shore runs north-east, 6000 at 44th
+  // Street). The north part reads the data's north strip (NORTH_STRIP).
+  // z0 -4575 crosses West 46th Street and Collins Avenue square on (no
+  // street runs along it within 20 m for more than 90 m); x0 4317 is kept
+  // and crosses North Bay Road and Alton Road on the slant north of 41st
+  // Street (each cut ends at a road-end barrier).
   // The design's crop had x0 4300; it is moved 17 m east (the 40 m A1 may
   // move an edge) because Jefferson Avenue ran 9 to 17 m outside it for
   // 500 m (5th to 10th Street): the line now keeps 26 m or more from
@@ -138,7 +155,7 @@ export const REGIONS = [
   // Last in the table, so overlap rules of the older regions stay as
   // they were (regionsAt, regionOfPoint).
   {
-    id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -1460, x1: 5500, z1: 690 },
+    id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -4575, x1: 6300, z1: 690 },
     // (A1c: re-snapped 1.2 m east: Ocean Drive parks on its west curb only, 6.3 m wide.)
     start: { street: 'Ocean Drive', x: 4959.1, z: -124.3, heading: 1.766 },
     // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
@@ -162,10 +179,13 @@ export const REGIONS = [
     },
     // Two travel links to the Beach preview (2.4); every other cut road
     // ends at its road-end barrier. 5th Street: the eastbound carriageway
-    // (arrival faces in); Collins Avenue at the north edge.
+    // (arrival faces in); Dade Boulevard at the west edge (2026-12-06;
+    // Collins Avenue at the old north edge before: the new north edge is
+    // past the Beach preview's crop, and the Julia Tuttle Causeway is a
+    // dropped freeway on the island).
     links: [
       L('sb-beach-5th', 'miami-beach', '5th Street', 4317, 630),
-      L('sb-beach-collins', 'miami-beach', 'Collins Avenue', 5045, -1460),
+      L('sb-beach-dade', 'miami-beach', 'Dade Boulevard', 4317, -1756),
     ],
   },
 ];

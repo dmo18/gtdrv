@@ -30,8 +30,10 @@ const INNER_LEFT = {
   // A1c: the South Beach slice, measured: no sink inside.
   'south-beach': [],
 };
-// (A1c) The South Beach slice has no bridge or causeway: nothing to check.
-const NO_BRIDGES = new Set(['south-beach']);
+// (A1c) The South Beach slice had no bridge or causeway: nothing to check.
+// (2026-12-06: grown north to 46th Street it has the bridges over Collins
+// Canal and Indian Creek, so it is checked as the big regions are.)
+const NO_BRIDGES = new Set([]);
 
 export function oneWaySinks(city) {
   const c = city.crop;

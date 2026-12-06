@@ -333,7 +333,10 @@ export function createRouter(city, opts = {}) {
     for (let q = 0; q < l.length; q++) if (l[q] >= lo && l[q] <= hi) return AVOID_COST;
     return 0;
   }
-  const pathN = new Int32Array(N + 2), pathE = new Int32Array(N + 2);
+  // (A path from the fallback search below can pass a node twice: room for
+  // every directed edge.)
+  const PATH_MAX = Math.max(N, 2 * edges.length) + 2;
+  const pathN = new Int32Array(PATH_MAX), pathE = new Int32Array(PATH_MAX);
   const jcum = new Float64Array(N + 2); // cumulative distance of path junction i
   const snapA = { edge: -1, d: 0, d2: 0 }, snapB = { edge: -1, d: 0, d2: 0 };
   const P = { x: 0, z: 0, heading: 0 };
@@ -450,6 +453,83 @@ export function createRouter(city, opts = {}) {
   }
   let expandedLast = 0;
 
+  // (Mid-Beach) The node search above closes each junction once, so a way
+  // that must come back through a junction it already passed (into a dead
+  // end or to a crop pad, turn round, and out again the same way, where no
+  // U-turn fits at the junction) is never found. South Beach grown north to
+  // 46th Street had two: 5th Street eastbound at Ocean Drive, and Alton Road
+  // north of 41st Street to Collins Avenue. When that search finds no way,
+  // this one searches again over directed edges (state 2 * id + 0 arriving
+  // at b, + 1 arriving at a), where a junction can be passed again from
+  // another edge. The same rules move for move; only run when the node
+  // search failed, so every route it found before stays the same.
+  const ES = 2 * edges.length, EGOAL = ES;
+  const EG = new Float64Array(ES + 1), EP = new Int32Array(ES + 1);
+  const Eseen = new Uint32Array(ES + 1), Eclosed = new Uint32Array(ES + 1);
+  let EgoalE = -1, epc = 0;
+  const erelax = (s, g, ps, tx, tz) => {
+    if (Eseen[s] !== mark) { Eseen[s] = mark; EG[s] = Infinity; }
+    if (Eclosed[s] === mark || g >= EG[s]) return false;
+    EG[s] = g; EP[s] = ps;
+    let h = 0;
+    if (s !== EGOAL) { const e = edges[s >> 1], v = nodes[(s & 1) ? e.a : e.b]; h = Math.hypot(v.x - tx, v.z - tz) * MIN_COST; }
+    push(s, g + h);
+    return true;
+  };
+  // 1 found (path in pathN/pathE, epc entries), 0 none.
+  function edgeSearch(es, sd, fwd, tx, tz, ok) {
+    mark++;
+    HL = 0;
+    EgoalE = -1;
+    if (ok(es, es.a) && !pastGoal(es, es.a, sd)) erelax(2 * es.id, (es.length - sd) * cost[es.id] + partExtra(es.id, sd, es.length) + (fwd ? 0 : UTURN_COST), -1, tx, tz);
+    if (ok(es, es.b) && !pastGoal(es, es.b, sd)) erelax(2 * es.id + 1, sd * cost[es.id] + partExtra(es.id, 0, sd) + (fwd ? UTURN_COST : 0), -1, tx, tz);
+    let found = false, expanded = 0;
+    while (HL > 0) {
+      const s = pop();
+      if (Eclosed[s] === mark) continue;
+      Eclosed[s] = mark;
+      expanded++;
+      if (s === EGOAL) { found = true; break; }
+      const inE = s >> 1, ie = edges[inE];
+      const u = (s & 1) ? ie.a : ie.b, inFrom = (s & 1) ? ie.b : ie.a;
+      const n = nodes[u];
+      const gu = EG[s];
+      for (let q = 0; q < gCount; q++) {
+        const ge = edges[gE[q]];
+        if (inE === ge.id) continue;
+        if (strictU && !atCrop(n) && !uturnFits(nodes, edges, inE, ge.id, u)) continue;
+        if (u === ge.a && ok(ge, ge.a) && arriveOk(ge, ge.a) && erelax(EGOAL, gu + gD[q] * cost[ge.id] + partExtra(ge.id, 0, gD[q]) + turnCost(ie, inFrom, ge, u), s, tx, tz)) EgoalE = ge.id;
+        if (u === ge.b && ok(ge, ge.b) && arriveOk(ge, ge.b) && erelax(EGOAL, gu + (ge.length - gD[q]) * cost[ge.id] + partExtra(ge.id, gD[q], ge.length) + turnCost(ie, inFrom, ge, u), s, tx, tz)) EgoalE = ge.id;
+      }
+      const turnRound = n.edges.length === 1 && (strictU || gHx !== 0 || gHz !== 0);
+      for (let k = 0; k < n.edges.length; k++) {
+        const id = n.edges[k];
+        if (id === inE && !turnRound) continue;
+        const e = edges[id];
+        if (!ok(e, u)) continue;
+        const ns = e.a === u ? 2 * id : 2 * id + 1;
+        if (id === inE) { erelax(ns, gu + e.length * cost[id] + extra[id] + UTURN_COST, s, tx, tz); continue; }
+        if (againstGoal(e, u)) continue;
+        if (strictU && !atCrop(n) && !uturnFits(nodes, edges, inE, id, u)) continue;
+        erelax(ns, gu + e.length * cost[id] + extra[id] + turnCost(ie, inFrom, e, u), s, tx, tz);
+      }
+    }
+    expandedLast += expanded;
+    if (!found) return 0;
+    // Walk back: GOAL <- ... <- seed state, as the node search's arrays read.
+    epc = 0;
+    pathN[epc] = GOAL; pathE[epc] = EgoalE; epc++;
+    for (let s = EP[EGOAL]; s >= 0 && epc < PATH_MAX; s = EP[s]) {
+      const e = edges[s >> 1];
+      pathN[epc] = (s & 1) ? e.a : e.b; pathE[epc] = e.id; epc++;
+    }
+    for (let i = 0, j = epc - 1; i < j; i++, j--) {
+      const a = pathN[i]; pathN[i] = pathN[j]; pathN[j] = a;
+      const b = pathE[i]; pathE[i] = pathE[j]; pathE[j] = b;
+    }
+    return 1;
+  }
+
   // Fill `route` with the way from (fx, fz) facing `heading` to (tx, tz).
   // Returns route.ok. legal: false ignores one-way rules (on foot).
   // arrive: the heading the route must arrive in (NaN: any); when no way
@@ -459,7 +539,7 @@ export function createRouter(city, opts = {}) {
   // until then. J holds the parts' state; a new begin or a whole search
   // drops a search under way (jobId).
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
-  const J = { on: false, id: 0, route: null, legal: true, tx: 0, tz: 0, es: null, eg: null, fwd: true, ok: null, direct: 0, directU: false, phase: 0, partial: false, fail: false, ms: 0 };
+  const J = { on: false, id: 0, route: null, legal: true, tx: 0, tz: 0, es: null, eg: null, fwd: true, ok: null, direct: 0, directU: false, edge: false, phase: 0, partial: false, fail: false, ms: 0 };
   let jobId = 0;
   function search(fx, fz, heading, tx, tz, route, legal = true, arrive = NaN) {
     begin(fx, fz, heading, tx, tz, route, legal, arrive);
@@ -470,7 +550,7 @@ export function createRouter(city, opts = {}) {
   function begin(fx, fz, heading, tx, tz, route, legal = true, arrive = NaN) {
     const t0 = now();
     J.on = true; J.id = ++jobId; J.route = route; J.legal = legal; J.fail = false; J.partial = false;
-    J.direct = 0; J.directU = false; J.phase = 0; J.ms = 0; J.es = null; J.eg = null;
+    J.direct = 0; J.directU = false; J.edge = false; J.phase = 0; J.ms = 0; J.es = null; J.eg = null;
     if (!N || !edges.length) { J.fail = true; J.phase = 9; return J.id; }
     if (box) {
       tx = Math.max(box.x0 + 5, Math.min(box.x1 - 5, tx));
@@ -551,6 +631,7 @@ export function createRouter(city, opts = {}) {
       if (r < 0) { J.ms += now() - t0; return false; }
       budget = aLeft;
       if (r === 1) { J.phase = 8; break; }
+      if (J.phase < 2 && edgeSearch(es, snapA.d, J.fwd, J.tx, J.tz, ok)) { J.edge = true; J.phase = 8; break; }
       if (J.phase === 0 && (gHx !== 0 || gHz !== 0)) {
         // No way arrives the wanted way (a dead end): any way there.
         gHx = gHz = 0;
@@ -595,7 +676,16 @@ export function createRouter(city, opts = {}) {
     let eg = J.eg;
     let pc = 0;
     let startFrom = -1; // node id the start edge is driven away from (its direction)
-    if (!direct) {
+    if (!direct && J.edge) {
+      // The fallback search wrote the path already (edgeSearch).
+      pc = epc;
+      eg = edges[pathE[pc - 1]];
+      let gq = 0;
+      while (gq + 1 < gCount && gE[gq] !== eg.id) gq++;
+      snapB.d = gD[gq];
+      startFrom = pathN[0] === es.b ? es.a : es.b;
+      route.startUturn = (startFrom === es.a) !== fwd;
+    } else if (!direct) {
       eg = edges[prevE[GOAL]];
       let gq = 0;
       while (gq + 1 < gCount && gE[gq] !== eg.id) gq++;

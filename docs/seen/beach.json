@@ -1,7 +1,7 @@
 {
   "item": "beach",
   "pass": true,
-  "ms": 181815,
+  "ms": 176447,
   "map": "south-beach",
   "size": [
     780,
@@ -24,8 +24,8 @@
     "stopsSoft": 0,
     "stopsTrunk": 0,
     "stopsOther": 0,
-    "calls": 22,
-    "triangles": 41804,
+    "calls": 21,
+    "triangles": 39552,
     "programs": 58
   },
   "pictures": [

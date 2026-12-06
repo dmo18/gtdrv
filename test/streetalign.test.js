@@ -15,6 +15,8 @@ import { regionFor } from '../src/world/regions.js';
 // a little under what it measured (864 curb spots, 44 joints, 388 arms, 0 of 0
 // yellow samples apart). The big regions keep theirs.
 const isSlice = (id) => !!regionFor(id) && !regionFor(id).preview;
+// South Beach's crop before it grew north to 46th Street (2026-12-06).
+const inOldSb = (x, z) => x >= 4317 && x <= 5500 && z >= -1460 && z <= 690;
 import { auditStreets } from './streetaudit.js';
 import { auditJunctions } from './junctionaudit.js';
 import { CURB_R_MAX, inJunctionArea, curbsAt } from '../src/world/junctions.js';
@@ -102,7 +104,16 @@ test('the two halves of a pair drawn as one road paint one double yellow, not tw
   for (const id of REGION_IDS) {
     const r = streets(id);
     if (isSlice(id)) {
-      assert.equal(r.yellowApart, 0, `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
+      // (Mid-Beach, 2026-12-06: the slice grown north to 46th Street has
+      // the data's undivided pairs of Pine Tree Drive and Alton Road, 25 of
+      // 352 samples apart, as the Beach preview draws them. Its old crop,
+      // OLD_SB, keeps none apart; the whole slice is held to what it
+      // measured and to the big regions' share bound.)
+      let inOld = 0;
+      for (let k = 0; k < r.yellowApartAt.length; k += 2) if (inOldSb(r.yellowApartAt[k], r.yellowApartAt[k + 1])) inOld++;
+      assert.equal(inOld, 0, `${id}: ${inOld} yellow samples apart in the old crop`);
+      assert.ok(r.yellowApart <= 25, `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
+      assert.ok(r.yellowApart < 0.25 * r.yellowSamples, `${id}: ${r.yellowApart} of ${r.yellowSamples} apart is a quarter or more`);
       continue;
     }
     assert.ok(r.yellowApart < WAS[id], `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);

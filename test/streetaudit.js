@@ -216,6 +216,9 @@ export function auditStreets(city) {
   // double yellow is 0.24 m; apart: over 0.6 m), where the partner has a
   // yellow line at that place.
   r.yellowSamples = 0; r.yellowApart = 0;
+  // (Where each apart sample lies, x then z: South Beach holds its old
+  // crop to none, test/streetalign.test.js.)
+  r.yellowApartAt = [];
   const PE = [], PP = [];
   const latOn = (P, t) => {
     for (let k = 0; k + 5 < P.length; k += 6) {
@@ -243,7 +246,7 @@ export function auditStreets(city) {
         if (!Number.isFinite(lp)) continue;
         const lat = -(x - pa.x) * p.uz + (z - pa.z) * p.ux;
         r.yellowSamples++;
-        if (Math.abs(lat - lp) > 0.6) r.yellowApart++;
+        if (Math.abs(lat - lp) > 0.6) { r.yellowApart++; r.yellowApartAt.push(x, z); }
       }
     }
   }
