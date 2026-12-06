@@ -1244,16 +1244,18 @@ function plateQuad(acc, sh, fr, f, hw2, hh) {
 
 // Nose and tail: lamps with lens shapes, DRL strips, grille, intakes,
 // light bar and plates. lod LOD_MID: lenses and plates only.
-function fascia(acc, headAcc, tailAcc, sh, spec, lod) {
+function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
   const F = faceFor(spec);
   const hw = sh.hw;
   const ff = faceFrame(sh, true);
   const S = sh.S;
   const near = lod === LOD_NEAR;
   const dark = spec.id === 'sports' || spec.id === 'ghostwake' || spec.id === 'police';
-  const N = near ? (S.fleet ? 16 : 18) : 10;
+  // Trim level 3 and up (a heavy fleet near body, see FLEET_TRIM): 12-segment lamp and bezel rings.
+  const lean = near && trim >= 3;
+  const N = near ? (S.fleet ? (lean ? 12 : 16) : 18) : 10;
   // Bezels, grilles and intakes: lighter on the fleet bodies.
-  const NB = S.fleet ? 16 : 24;
+  const NB = S.fleet ? (lean ? 12 : 16) : 24;
   if (F.head) {
     const h = F.head;
     const fr = h.f[1] - h.f[0], qr = h.q[1] - h.q[0];
@@ -1468,9 +1470,9 @@ function headliner(acc, G, isGlass, GJ) {
 // lighter in the middle, fading to nothing 0.3 m outside the body; and a
 // darker patch under each tire. Drawn by the glass material (class SHADOW,
 // u = opacity), pressed onto the ground there.
-function contactShadow(acc, sh, spec, near) {
+function contactShadow(acc, sh, spec, near, trim = 0) {
   const hl = spec.length / 2 + 0.02, hw = spec.width / 2 + 0.01;
-  const N = near ? (sh.S.fleet ? 16 : 20) : 12;
+  const N = near ? (sh.S.fleet ? (trim >= 3 ? 12 : 16) : 20) : 12;
   const rings = [[0.55, 0.62], [0.93, 0.8], [1.0, 0.56], [1.0, 0]];
   const pad = [0, 0, 0, 0.32];
   const col = lin(0);
@@ -1561,14 +1563,15 @@ function joinLamps(head, tail) {
 }
 
 // ---- main builder ------------------------------------------------------------
-// buildCar(spec, near, lite):
-//   near (default): { body, glass, lamps } of the near model;
+// buildCar(spec, near, lite, trim):
+//   near (default): { body, glass, lamps } of the near model (trim: the
+//   fleet's lighter lamp, bezel and shadow rings from 3 up, near only);
 //   lite (mid distance): { body (opaque glass), glass (contact shadow
 //   only), lamps (light) };
 //   near = false (far): { body } with baked lamp blocks and tires.
-export function buildCar(spec, near = true, lite = false) {
+export function buildCar(spec, near = true, lite = false, trim = 0) {
   const lod = !near ? LOD_FAR : lite ? LOD_MID : LOD_NEAR;
-  const a = buildAccs(spec, lod);
+  const a = buildAccs(spec, lod, lod === LOD_NEAR ? trim : 0);
   const res = { body: a.acc.build(), shape: a.sh, gh: a.gs };
   if (lod !== LOD_FAR) {
     res.glass = shadowLift(a.glassAcc.build());
@@ -1600,7 +1603,7 @@ function liveryOf(S, L, x, jj, nSide, y, n, pick) {
 
 // The builders' accumulators for one level: body, glass (with the contact
 // shadow), head and tail lamps (none on the far level).
-function buildAccs(spec, lod) {
+function buildAccs(spec, lod, trim = 0) {
   const sh = shape(spec);
   const S = sh.S;
   const L = sh.L, hw = sh.hw;
@@ -1613,7 +1616,7 @@ function buildAccs(spec, lod) {
   const nearM = lod === LOD_NEAR;
 
   // Contact shadow first, so the glass draws over it.
-  if (glassAcc) contactShadow(glassAcc, sh, spec, nearM);
+  if (glassAcc) contactShadow(glassAcc, sh, spec, nearM, trim);
 
   const gs = ghShape(sh);
   // Lower shell.
@@ -1764,7 +1767,7 @@ function buildAccs(spec, lod) {
     archLiners(acc, sh, nearM ? 8 : 4);
     if (nearM) archLips(acc, sh);
     underside(acc, sh, xs);
-    fascia(acc, headAcc, tailAcc, sh, spec, lod);
+    fascia(acc, headAcc, tailAcc, sh, spec, lod, trim);
     details(acc, headAcc, tailAcc, sh, gs, spec, lod);
   } else {
     farDetails(acc, sh, spec);
@@ -2517,8 +2520,11 @@ export function tireProfile(wr, tw) {
 // Tire (tread blocks alternate shade so spin is visible), alloy rim with
 // concave spokes over a brake disc that shows through them. Axle along
 // local z; the outer face looks toward +z. lite: a plain tire and rim
-// face for the mid distance.
-export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain', lite = false, seg = 16) {
+// face for the mid distance. trim (0 to 5, fleet cars over their near cap
+// only, see FLEET_TRIM in vehiclemesh.js): 1 drops one spoke side and
+// lightens the hub, 2 a lighter barrel and disc, 4 the inner sidewall
+// (under the body); 3 and 5 are the body's rings and the segment count.
+export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain', lite = false, seg = 16, trim = 0) {
   const acc = new Acc();
   const rimR = wr * RIM;
   const h = tw / 2;
@@ -2534,10 +2540,11 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
   const tread = [lin(0x1e1e1f), lin(0x0d0d0e)];
   const wall = lin(0x1b1b1d), wallHi = lin(0x2c2c2e);
   const o = { col: wall, cls: CLS.RUBBER };
-  // The light wheel (seg under 16): the tire's shoulders merged.
+  // The light wheel (seg under 16): the tire's shoulders merged; trim 4
+  // also drops the inner sidewall.
   const prof = tireProfile(wr, tw);
-  const tp = seg < 16 ? [prof[0], prof[1], prof[3], prof[4], prof[6], prof[7]] : prof;
-  const tr = seg < 16 ? 2 : 3;
+  const tp = seg < 16 ? (trim >= 4 ? [prof[1], prof[3], prof[4], prof[6], prof[7]] : [prof[0], prof[1], prof[3], prof[4], prof[6], prof[7]]) : prof;
+  const tr = seg < 16 ? (trim >= 4 ? 1 : 2) : 3;
   lathe(acc, tp, seg, (i, r) => {
     if (r === tr) o.col = tread[i % 2];
     else if (r === tr - 1 || r === tr + 1) o.col = tread[(i + 1) % 2];
@@ -2548,7 +2555,7 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
   const rc = { col: rimC, cls: CLS.ALLOY };
   // Polished outer lip, then the dark barrel and back wall.
   lathe(acc, seg < 16 ? [[rimR * 1.03, h * 0.9], [rimR * 0.92, h * 0.93]] : [[rimR * 1.03, h * 0.84], [rimR * 1.0, h * 0.97], [rimR * 0.92, h * 0.93]], seg, () => rc, { crease: 0.4 });
-  const back = seg < 16 ? 8 : 10;
+  const back = seg < 16 ? (trim >= 2 ? 6 : 8) : 10;
   lathe(acc, [[rimR * 0.92, h * 0.93], [rimR * 0.9, -h * 0.7], [rimR * 0.3, -h * 0.7]], back, () => ({ col: dark, cls: CLS.ALLOY }), { crease: 0.4 });
   // Brake disc set well back from the spoke face, with a darker hat.
   lathe(acc, seg < 16 ? [[rimR * 0.8, h * 0.02], [rimR * 0.42, h * 0.02], [rimR * 0.3, h * 0.12]] : [[rimR * 0.8, -h * 0.25], [rimR * 0.8, h * 0.02], [rimR * 0.42, h * 0.02], [rimR * 0.3, h * 0.12]], back, (i, r) => ({ col: r === (seg < 16 ? 1 : 2) ? hat : disc, cls: CLS.ALLOY }), { crease: 0.4 });
@@ -2577,7 +2584,8 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
       }
       // Face (ring band 0) bright, sides a shade darker; the light wheel
       // has no back (band 2: never seen through the rim).
-      emitOut(acc, P, (i, r) => (r === 0 ? rc : r === 2 && seg < 16 ? null : sc), (c) => [c[0] * 0.2, c[1] * 0.2, 1], { crease: 0.6 });
+      // Trim 1 also drops one side (band 3).
+      emitOut(acc, P, (i, r) => (r === 0 ? rc : (r === 2 && seg < 16) || (r === 3 && trim >= 1) ? null : sc), (c) => [c[0] * 0.2, c[1] * 0.2, 1], { crease: 0.6 });
     }
   }
   if (kind === 'steel') {
@@ -2585,7 +2593,9 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
   }
   // Recessed hub with a dark cap and a bright ring.
   const hubZ = kind === 'steel' ? h * 0.9 : h * 0.72;
-  lathe(acc, [[rh * 1.2, hubZ - 0.01], [rh * 1.05, hubZ + 0.012], [rh * 0.6, hubZ + 0.018], [0.001, hubZ + 0.02]], seg < 16 ? 6 : 8, (i, r) => (r === 2 ? { col: lin(0x2a2b2e), cls: CLS.CHROME } : rc), { crease: 0.5 });
+  const hubLean = trim >= 1;
+  const hub = hubLean ? [[rh * 1.2, hubZ - 0.01], [rh * 0.6, hubZ + 0.018], [0.001, hubZ + 0.02]] : [[rh * 1.2, hubZ - 0.01], [rh * 1.05, hubZ + 0.012], [rh * 0.6, hubZ + 0.018], [0.001, hubZ + 0.02]];
+  lathe(acc, hub, hubLean ? 5 : seg < 16 ? 6 : 8, (i, r) => (r === (hubLean ? 1 : 2) ? { col: lin(0x2a2b2e), cls: CLS.CHROME } : rc), { crease: 0.5 });
   return acc.build();
 }
 

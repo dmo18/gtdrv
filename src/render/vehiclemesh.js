@@ -13,7 +13,7 @@
 // stay planted while the body leans over them.
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
-import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel } from './carbody.js';
+import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel, classOf } from './carbody.js';
 
 // Draw order of the car glass among the see-through things (0.13.9): after
 // the rain, the lamp glows and the wet-road streaks (daynight.js
@@ -28,15 +28,17 @@ const wheelCache = new Map();
 const EMPTY = new THREE.BufferGeometry();
 EMPTY.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
 
-function wheelGeo(spec, lite = false) {
+function wheelGeo(spec, lite = false, trim = 0) {
   const { wr, tw } = wheelLayout(spec);
   const ws = wheelStyle(spec);
-  // The fleet's near wheel is a little lighter (12 segments, docs/FLEET.md).
-  const seg = isFleetModel(spec) ? 12 : 16;
-  const key = wr.toFixed(3) + ':' + tw.toFixed(3) + ':' + ws.spokes + ':' + ws.kind + ':' + ws.rim + (lite ? ':lite' : '') + ':' + seg;
+  // The fleet's near wheel is a little lighter (12 segments, docs/FLEET.md;
+  // 10 at the last trim level).
+  const seg = isFleetModel(spec) ? (trim >= 5 ? 10 : 12) : 16;
+  if (lite) trim = 0;
+  const key = wr.toFixed(3) + ':' + tw.toFixed(3) + ':' + ws.spokes + ':' + ws.kind + ':' + ws.rim + (lite ? ':lite' : '') + ':' + seg + ':' + trim;
   let g = wheelCache.get(key);
   if (!g) {
-    g = buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, lite, seg);
+    g = buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, lite, seg, trim);
     wheelCache.set(key, g);
   }
   return g;
@@ -105,11 +107,34 @@ function lightBarGeometry() {
   return barGeo;
 }
 
+// Near triangle fit of a fleet car (cap 6,000, scripts/seen/b1b.mjs) and
+// the last trim level. A fleet car whose full near level (body, glass,
+// lamps, four wheels) is over the fit is rebuilt one trim level lighter at
+// a time (carbody.js buildWheel and fascia) until it fits, so the lighter
+// classes keep full detail. Trucks, buses and service vehicles are never
+// trimmed. Pure function of the spec: the same counts every build.
+export const FLEET_NEAR_FIT = 5990;
+export const FLEET_TRIM = 5;
+const triCount = (g) => (g && g.index ? g.index.count / 3 : 0);
+function nearTris(car, wheel) {
+  return triCount(car.body) + triCount(car.glass) + triCount(car.lamps) + 4 * triCount(wheel);
+}
+
 function specEntry(spec) {
   let e = specCache.get(spec.id);
   if (e) return e;
   const fleet = isFleetModel(spec);
-  const near = buildCar(spec, true);
+  let near = buildCar(spec, true);
+  let wheel = wheelGeo(spec);
+  let trim = 0;
+  if (fleet && classOf(spec) !== 'heavy') {
+    while (trim < FLEET_TRIM && nearTris(near, wheel) > FLEET_NEAR_FIT) {
+      trim++;
+      // Levels 1, 2, 4 and 5 change only the wheel; 3 the body's rings.
+      if (trim === 3) near = buildCar(spec, true, false, trim);
+      wheel = wheelGeo(spec, false, trim);
+    }
+  }
   // Fleet bodies: L1 is one merged geometry (no glass or lamp mesh), L2
   // the 8-section shell.
   const mid = fleet ? { body: buildCarL1(spec), glass: EMPTY, lamps: null } : buildCar(spec, true, true);
@@ -138,7 +163,7 @@ function specEntry(spec) {
     body: near.body, mid: mid.body, far: far.body,
     glass: near.glass, glassMid: mid.glass,
     lamps: near.lamps || EMPTY, lampsMid: mid.lamps || EMPTY,
-    wheel: wheelGeo(spec), wheelMid: wheelGeo(spec, true),
+    wheel, wheelMid: wheelGeo(spec, true), trim,
     wheelSphere: new THREE.Sphere(new THREE.Vector3(0, wr, 0), Math.hypot(ax + wr, az + tw) + 0.05),
     anchors,
   };
@@ -158,7 +183,7 @@ export function vehicleStats(spec) {
     // Whole near and mid car (four wheels; a fleet body's L1 holds its own).
     near: e.anchors.bodyTris + t(e.glass) + t(e.lamps) + 4 * t(e.wheel),
     midAll: e.fleet ? e.anchors.midTris : e.anchors.midTris + t(e.glassMid) + t(e.lampsMid) + 4 * t(e.wheelMid),
-    fleet: e.fleet,
+    fleet: e.fleet, trim: e.trim,
   };
 }
 

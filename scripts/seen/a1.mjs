@@ -119,7 +119,10 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
   let k = 0, steps = 0, held = 0, redStops = 0, wasStopped = false, dist = 0, px = v.x, pz = v.z, si = 0, topMph = 0;
   const cars = (g.traffic && g.traffic.cars) || [];
   const slots = (g.peds && g.peds.slots) || [];
-  let yieldS = 0;
+  let yieldS = 0, why = '', pushS = 0, whyCar = null, whyAl = null;
+  // Cars left on the road without a driver (a1 stall: a bus off a ramp).
+  const left = [], seenLeft = new Set();
+  const whyS = {};
   while (k < n - 2 && steps < maxS * 60) {
     const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
     while (k < n - 1 && ((pts[k].x - v.x) * fx + (pts[k].z - v.z) * fz < 2)) k++;
@@ -130,6 +133,7 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
     while (d < -Math.PI) d += 2 * Math.PI;
     const sp = Math.abs(v.speed || 0);
     let target = (pts[k].mph || 25) * 0.44704;
+    why = 'limit';
     // The next stop line.
     if (si < stops.length) {
       const s = stops[si], dl = (s.i - k) * 3;
@@ -141,14 +145,15 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
         stop = true;
         if (sp < 0.3 && dl < 4) held += 1 / 60;
       }
-      if (stop) target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, dl - 1)));
+      if (stop) { target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, dl - 1))); why = s.kind; }
     }
-    // The car ahead in the lane.
-    for (let c = 0; c < cars.length; c++) {
-      const o = cars[c].v || cars[c].vehicle || cars[c];
-      if (!o || o === v || !Number.isFinite(o.x)) continue;
+    // The car ahead in the lane: any craft on the road (traffic, or one
+    // left standing in the lane), not the parked cars at the curb.
+    for (let c = 0; c < g.vehicles.length; c++) {
+      const o = g.vehicles[c];
+      if (o === v || o.parked || (o.y || 0) > 2.5 || !Number.isFinite(o.x)) continue;
       const rx = o.x - v.x, rz = o.z - v.z, along = rx * fx + rz * fz, lat = -rx * fz + rz * fx;
-      if (along > 0 && along < 35 && Math.abs(lat) < 2.0) target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, along - 9)));
+      if (along > 0 && along < 35 && Math.abs(lat) < 2.0) { target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, along - 9))); why = 'car'; whyCar = o; whyAl = [along, lat]; }
     }
     // People on the road ahead (a crosswalk, a person stepping out): yield.
     for (let q = 0; q < slots.length; q++) {
@@ -157,6 +162,7 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
       const rx = pd.x - v.x, rz = pd.z - v.z, along = rx * fx + rz * fz, lat = -rx * fz + rz * fx;
       if (along > 0 && along < 16 && Math.abs(lat) < 2.6 && g.city.onRoad(pd.x, pd.z)) {
         target = Math.min(target, Math.sqrt(2 * 3 * Math.max(0, along - 4)));
+        why = 'ped ' + q + ' ' + Math.round(pd.x) + ',' + Math.round(pd.z) + ' ' + (pd.state || pd.mode || '');
         if (sp < 0.5) yieldS += 1 / 60;
       }
     }
@@ -164,6 +170,17 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
     const err = target - sp;
     src.throttle = err > 0 ? Math.min(1, err * 0.6) : 0;
     src.brake = err < -0.3 ? Math.min(1, -err * 0.5 + (target < 0.2 ? 0.6 : 0)) : 0;
+    { const w = why.split(' ')[0]; whyS[w] = (whyS[w] || 0) + 1 / 60; }
+    if (steps % 30 === 0) {
+      for (const o of g.vehicles) {
+        if (o === v || o.kind !== 'car' || o.driver || o.parked || seenLeft.has(o)) continue;
+        seenLeft.add(o);
+        if (left.length < 12) left.push({ t: +(steps / 60).toFixed(1), body: o.spec && o.spec.body, x: +o.x.toFixed(1), z: +o.z.toFixed(1), d: Math.round(Math.hypot(o.x - v.x, o.z - v.z)), wrecked: !!o.wrecked, crashWreck: !!o.crashWreck, combatHit: !!o.combatHit, towed: !!o.towed, burning: !!o.burning, bailed: !!o.bailed, health: Math.round(o.health), maxH: o.spec && o.spec.health, by: o.lastHitBy === v ? 'me' : o.lastHitBy ? (o.lastHitBy.kind || 'x') : '', kindHit: o.lastKind || '', impact: +(o.impact || 0).toFixed(1) });
+      }
+    }
+    // Pressing on and not moving for 30 s: stuck (it will not arrive; stop early).
+    pushS = src.throttle > 0.3 && sp < 0.1 ? pushS + 1 / 60 : 0;
+    if (pushS > 30) break;
     if (sp < 0.2 && !wasStopped) { wasStopped = true; redStops++; }
     if (sp > 2) wasStopped = false;
     g.__tick(1, steps % drawEvery === 0 ? 1 : 0, true);
@@ -171,6 +188,12 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
     topMph = Math.max(topMph, sp * 2.23694);
     steps++;
   }
+  let blocker = null;
+  if (why === 'car' && whyCar) {
+    const w = whyCar;
+    blocker = { along: +whyAl[0].toFixed(2), lat: +whyAl[1].toFixed(2), x: +w.x.toFixed(2), z: +w.z.toFixed(2), heading: +w.heading.toFixed(2), speed: +(w.speed || 0).toFixed(2), kind: w.kind, body: w.spec && w.spec.body, traffic: cars.indexOf(w) >= 0, driver: !!w.driver, bailed: !!w.bailed, wrecked: !!w.wrecked };
+  }
+  const last = ['thr', +src.throttle.toFixed(2), 'brk', +src.brake.toFixed(2), 'steer', +src.steer.toFixed(2), 'speed', +Math.abs(v.speed || 0).toFixed(2)];
   src.steer = src.throttle = src.brake = 0;
   src.brake = 1;
   g.__tick(90, 0, false);
@@ -182,7 +205,19 @@ const DRIVE_TRIP = ([route, maxS, drawEvery]) => {
       if (o && Math.hypot(o.x - v.x, o.z - v.z) < 60) near.push([o.spec && o.spec.body, Math.round(o.x), Math.round(o.z), +(o.speed || 0).toFixed(1), o.driver ? Object.keys(o.driver).filter((q) => /stop|yield|oncoming|exit|box|busy/i.test(q)).map((q) => q + '=' + JSON.stringify(o.driver[q])).join(' ') : Object.keys(o).slice(0, 12).join(',')]);
     }
   }
-  return { near, at: [Math.round(v.x), Math.round(v.z)], reached: k >= n - 2, yieldS: +yieldS.toFixed(1), seconds: +(steps / 60).toFixed(1), meters: Math.round(dist), odometer: Math.round((g.progress.stats.distance || 0) - odo0), stops: redStops, topMph: +topMph.toFixed(1) };
+  if (k < n - 2) {
+    for (let q = 0; q < slots.length; q++) {
+      const pd = slots[q].ped;
+      if (pd && pd.active && Math.hypot(pd.x - v.x, pd.z - v.z) < 30) near.push(['ped', q, Math.round(pd.x), Math.round(pd.z), pd.state || pd.mode || '', g.city.onRoad(pd.x, pd.z)]);
+    }
+    // Any craft the car can touch (parked, left behind), not only traffic.
+    for (const o of g.vehicles) {
+      if (o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 15) near.push(['craft', o.kind, Math.round(o.x * 10) / 10, Math.round(o.z * 10) / 10, +(o.speed || 0).toFixed(2), o.parked ? 'parked' : '', o.ai ? 'ai' : '', o.driver ? 'driver' : '', o.asleep ? 'asleep' : '']);
+    }
+    near.push(['me', +v.x.toFixed(1), +v.z.toFixed(1), +v.heading.toFixed(2), ...last]);
+  }
+  for (const w in whyS) whyS[w] = +whyS[w].toFixed(1);
+  return { left, blocker, whyS, why, k, sp: +Math.abs(v.speed || 0).toFixed(2), near, at: [Math.round(v.x), Math.round(v.z)], reached: k >= n - 2, yieldS: +yieldS.toFixed(1), seconds: +(steps / 60).toFixed(1), meters: Math.round(dist), odometer: Math.round((g.progress.stats.distance || 0) - odo0), stops: redStops, topMph: +topMph.toFixed(1) };
 };
 
 // The speedometer: hold the shown speed at 30 mph (the HUD text) and time
@@ -324,18 +359,32 @@ export async function run(h) {
     ['collins', 'Collins Avenue', '17th Street', '5th Street', TRIPS.collins.band],
   ];
   // --trip=<key>: one trip; --repeat=n: drive it n times from different
-  // moments of the light cycles (25 s apart) and judge the mean.
+  // moments of the light cycle (spread evenly over it) and judge the mean.
   const only = h.flags.trip ? String(h.flags.trip) : null, rep = Math.max(1, +(h.flags.repeat || 1));
   for (const [key, street, from, to, band] of !want('trips') ? [] : h.quick ? trips.slice(0, 1) : trips.filter((t) => !only || t[0] === only)) {
     const r = tripRoute(street, from, to);
     if (!r) { fails.push(`no legal way along ${street} from ${from} to ${to}`); continue; }
-    let d = null;
+    let d = null, stuck = null;
+    // The light cycle of the trip's signals (one plan on these streets).
+    const sig = r.stops.find((s) => s.kind === 'signal');
+    const cycle = sig ? await h.page.evaluate((id) => window.__rw.city.nodes[id].plan || 24, sig.node) : 24;
     const runs = [];
     for (let q = 0; q < rep; q++) {
       await h.at(r.pts[1].x, r.pts[1].z, Math.atan2(r.pts[3].z - r.pts[1].z, r.pts[3].x - r.pts[1].x));
-      await h.steps(30 + q * 25 * 60, 120);
+      // Each run leaves at a fixed moment of the light cycle, the n runs
+      // spread evenly over it ((q + 0.5) / n of the way in), not at
+      // whatever moment the page had reached: the signal waits then no
+      // longer add to the spread between pages, and their mean is the
+      // mean over the whole cycle (25 s steps left its last third out).
+      const t0 = await h.page.evaluate(() => window.__rw.time || 0);
+      const wait = ((((q + 0.5) * cycle) / rep - (t0 + 0.5)) % cycle + cycle) % cycle;
+      await h.steps(30 + Math.round(wait * 60), 120);
       const one = await h.page.evaluate(DRIVE_TRIP, [r, 600, drawEvery]);
       runs.push(one.seconds);
+      if (h.flags.why) console.log(key, 'run', q, one.seconds, JSON.stringify(one.whyS), 'stops', one.stops);
+      if (h.flags.why || !one.reached) for (const b of one.left) console.log(key, 'run', q, 'car without a driver', JSON.stringify(b));
+      if (!one.reached) console.log(key, 'run', q, 'stuck', JSON.stringify({ at: one.at, k: one.k, why: one.why, blocker: one.blocker, sp: one.sp, meters: one.meters, near: one.near }));
+      if (!one.reached && !stuck) stuck = one;
       if (!d) d = one;
       else { d.seconds += one.seconds; d.reached = d.reached && one.reached; }
     }
@@ -351,8 +400,9 @@ export async function run(h) {
     numbers[key + 'EtaSeconds'] = Math.round(eta);
     numbers[key + 'TopMph'] = d.topMph;
     numbers[key + 'PedYieldS'] = d.yieldS;
-    check(d.reached, `${key}: did not arrive ${JSON.stringify(d)}`);
-    if (!d.reached) console.log('stuck near', JSON.stringify(d.at), JSON.stringify(d.near));
+    // (The stuck run's own numbers: this used to print the first run's,
+    // which had arrived, so a stall looked like one at the route's end.)
+    check(!stuck, stuck && `${key}: run ${runs.indexOf(stuck.seconds)} did not arrive: at ${JSON.stringify(stuck.at)} after ${stuck.seconds} s, ${stuck.meters} m of ${Math.round(r.length)}, ${stuck.stops} stops, held by ${stuck.why} ${JSON.stringify(stuck.blocker)}`);
     check(d.seconds >= band[0] && d.seconds <= band[1], `${key}: ${d.seconds} s outside ${band}`);
     check(etaWithin(eta, d.seconds) || ETA_TOL === 0, `${key}: ETA ${Math.round(eta)} s against ${d.seconds} s`);
     if (key === 'ocean') check(numbers.oceanTripMi === 0.9, 'Ocean Drive trip meter ' + numbers.oceanTripMi);

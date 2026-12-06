@@ -7,6 +7,38 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## c1 people proof steady (2026-12-06; not released)
+Cause: walkers on a loop that runs into the road (a block box over a street) were sent to the curb and walked straight back in (road share 1.2 to 1.36); crossings and benches lost their landing or seat line while far unchecked lines waited in the queue (noLine); the 40 s quick watch was shorter than one signal plan, and the proof drew too rarely for the benches' later jobs.
+Fix: peds.js turns a walker back at the curb, checks a crossing's landing line and a bench's line inside its own job; c1 watches 100 s a corner, draws as in play at each bench spot, looks every second, shoots beside the crowd, drives along Ocean Drive. Now 4 of 4 pass: road share 0.03, crossings 2 to 6, seated 7, pairs 5 to 8.
+
+## Car bodies back under the near triangle cap (2026-12-06; not released)
+Refined fleet cars were 5892 to 6468 near triangles (cap 6000). A fleet car over 5990 is rebuilt one trim level lighter at a time (vehiclemesh.js FLEET_TRIM: spoke side and hub, barrel, 12-segment lamp and shadow rings, inner sidewall, 10-segment wheel) until it fits.
+Now 5892 (convertible, full detail) to 5988; trucks, buses, reward cars and service vehicles untouched; mid and far unchanged.
+
+## a1 Ocean Drive trip stall: two kinds of stranded bus (2026-12-06; not released, branch `worktree-agent-a83564fa7e704ac45`)
+
+Cause (game bugs, both a traffic bus left in the lane for good; stuck traffic only goes once out of sight, and the proof driver waited or pushed):
+- The stall: a bus that wandered off the main roads down 11th Street cannot make the right turn onto one lane Ocean Drive (6.3 m wide). It swings wide, wedges its nose on the signal mast at the far curb (4970.3, -166.5) and stands there (in node too: `schoolbus` ends at 4969.0, -166.5, heading 1.24, the same as in the game). The trip, just through the 11th Street signal, keeps its gap behind it until 600 s. Seen twice here: once in 197 runs before any change, once in 57 runs with only the ramp fix.
+- Lost time: two jump event ramps (`stunt_miami_jump_4` near 15th Street, `stunt_miami_jump_2` near 6th Street) stand in Ocean Drive's lane. Traffic went over them at the limit and flew; a bus landed badly, the bad landing is combat damage (`combatHit`), its driver got out and ran and the empty bus stood on the ramp (2 of 4 pages watched). The driver only looked at `traffic.cars` and pushed it along at a crawl (40 s, once about 100 s).
+- The reported place [4795, 588] was never the stall: the "did not arrive" line printed the first run's numbers, and that run had arrived.
+
+What changed:
+- `src/systems/traffic.js`: a bus keeps to the main roads (`dr.arterial`, set in `placeDriver`; `weightOf` gives a side street no weight where a main road leads on, else `pickNext`'s fallback). `rampSpeed`: a driver goes over a land ramp at `RAMP_CRAWL` (4 m/s, under the 6.4 m/s that throws a car off it), braking for it from up to 60 m; not siren cars. Tests in `test/traffic.test.js`, both fail on the old code: a bus on a South Beach main road never turns into a side street that a main road leads past (cars still do); a sedan and a city bus go over a ramp in the lane at a crawl and never fly.
+- `scripts/seen/a1.mjs`: the driver keeps its gap to any craft on the road, not only traffic (parked cars excepted); a run pressing on without moving for 30 s ends as stuck; a stuck run reports its own place, what held it and the cars, crafts and people near; `--why` prints where each run's time went and any car left without a driver. The runs leave at fixed moments of the 80 s light cycle, spread evenly over it ((q + 0.5) / n), so the light waits match from page to page. Band 210 to 330 unchanged.
+
+Why single trips range about 200 to 300 s: mostly traffic ahead (3 to 235 s spent following a car, which stops at the four stop signs and starts slower) and the two signals (0 to 100 s, by the moment of the cycle at arrival). The fast runs had no car ahead and found both lights green. Traffic still differs from page to page (it depends on the frames run before the page is stopped), so the fixed light moments only remove the light part.
+
+Numbers: before, 197 runs: 1 never arrived (600 s), 2 lost 40 to 100 s pushing an empty bus; single runs 195 to 352 s. With both fixes, 36 runs: 0 stalls, 0 cars left without a driver; single runs 214 to 301 s. `npm run seen -- a1 --quick --trip=ocean --repeat=3` passed 4 times in a row: means 250.3, 249.9, 257.6, 250.4 s (ETA 235 s; band 210 to 330). Three pages of eight runs: means 255.9, 258.1, 251.6 s.
+
+Still wrong: buses left alone in node still wedge on some main road turns and spots (Washington Avenue near (4835, -827), (4825, -788) and the north crop end, Collins Avenue onto 5th Street): 8 of 24 five minute bus drives before and after; none is on the Ocean Drive trip. A stuck car next to the player still never goes. A player can still knock a traffic car onto a ramp, and a bad landing still sends any AI driver running. `npm run test:perf` and `npm run gate` not run.
+
+## 0.18.0 (2026-12-06)
+
+Still wrong first: buses left alone still wedge at some main-road spots (Washington Ave, Collins onto 5th); a bad stunt landing makes an AI driver get out; the a1 gate now judges the mean of three Ocean Drive trips (single trips swing 201 to 282 s; band unchanged); the first 2 s after Start still spikes at 6x slowed CPU (core frame, people fill, tile stream); one 9.8 ms traffic step at 159 s is unexplained; fleeing and curb looks are capped at 4 each; car bodies are only slightly better; wheels-first pop-in never reproduced; c1 flaky; c2 siren and c3 police still open; nothing tried on a real phone.
+
+Fixed: a bus could wedge on a signal mast on 11th Street and block Ocean Drive (buses now keep to main roads); traffic slows to a crawl over stunt ramps.
+
+Added: Send feedback card (pause menu) with a MARK flag and a Copy report; car body refinement; people ground queries on a counted work queue (the 1.66 s freeze); traffic start hitch fixed (car bodies built on the load screen).
 
 ## Traffic hitch after Start, fleeing people on the work queue (2026-12-06; not released, branch `worktree-trafhitch`)
 

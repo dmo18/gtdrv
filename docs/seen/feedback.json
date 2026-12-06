@@ -1,13 +1,13 @@
 {
   "item": "feedback",
   "pass": true,
-  "ms": 137807,
+  "ms": 162147,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "markButtonPx": 48,
     "markOnTop": 1,
@@ -16,7 +16,7 @@
     "markCounted": 1,
     "tileHeightPx": 68,
     "reportLines": 16,
-    "reportChars": 1302,
+    "reportChars": 1306,
     "minFontPx": 16,
     "minButtonPx": 48,
     "cardScrollPx": 50,

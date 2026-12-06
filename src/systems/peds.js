@@ -130,7 +130,7 @@ export function createPed(rng) {
     asideT: 0, atx: 0, atz: 0, // stepping off the road for a siren vehicle (src/core/yield.js)
     fax: 0, faz: 0, // the way away from the danger (fdx, fdz may turn toward a curb)
     act: 'idle', // what the person is doing (core/pedpose.js), set every step
-    cs: { sx: 0, sz: 0, ex: 0, ez: 0, len: 0 }, cdx: 0, cdz: 0, nextBlock: null, crossNode: -1, crossHoriz: false, crossCool: rng.range(0, 8), waitT: 0, // C1: curb and crossing
+    cs: { sx: 0, sz: 0, ex: 0, ez: 0, len: 0 }, cdx: 0, cdz: 0, nextBlock: null, crossNode: -1, crossHoriz: false, crossCool: rng.range(0, 8), crossBusy: false, waitT: 0, // C1: curb and crossing
     senseT: rng.range(0, 0.2), roadT: 0, stillT: 0, vanish: false, leaveT: 0, ltx: 0, ltz: 0, hurry: false, seat: null,
   };
   return initActor(ped, 'civ');
@@ -186,6 +186,7 @@ export function placePed(ped, block, rng = ped.rng, kind = 'loop') {
   ped.kind = kind;
   ped.travel = 0;
   ped.timer = 0;
+  ped.crossBusy = false;
   if (kind === 'jog') {
     ped.state = 'jogging';
     const x = rng.range(block.x0 + 6, block.x1 - 6), z = rng.range(block.z0 + 6, block.z1 - 6);
@@ -442,7 +443,43 @@ function sense(ped, dt, ctx, vs) {
   } else {
     ped.roadT = 0;
     if (speederNear(vs.a, vs.n, x, z, SPD)) scarePed(ped, SPD.x, SPD.z, 2.5);
+    else if (st === 'walking' && ped.kind === 'loop' && ped.block) lookAhead(ped, ctx, city);
   }
+}
+
+// A walk that runs on into the roadway (a block's box over a street on a
+// real map, a sidewalk line past a gap in the curb) turns back at the curb:
+// before, the person walked in, was sent back to the curb, and walked in
+// again (the c1 road share). Sidewalk line ends stay walkable (the corner,
+// where tryCross looks across).
+const AHEAD = 2;
+function lookAhead(ped, ctx, city) {
+  const b = ped.block;
+  if (b.seg) {
+    const p2 = 2 * b.len;
+    let sm = ped.s % p2;
+    if (sm < 0) sm += p2;
+    const t = sm < b.len ? sm : p2 - sm;
+    if (t < 3 || t > b.len - 3) return;
+  }
+  // The carrot itself (a person just back at the curb heads for it) and the
+  // walk 2 m past it.
+  let r = 0;
+  for (let k = 0; k < 2 && r !== 1; k++) {
+    pointAt(b, ped.s + ped.dir * AHEAD * k);
+    if (ctx.ask) {
+      r = inRoadwayTry(city, PT.x, PT.z);
+      if (r < 0) { askSpot(ped, ctx, PT.x, PT.z); return; }
+    } else r = inRoadway(city, PT.x, PT.z) ? 1 : 0;
+  }
+  if (r !== 1) return;
+  if (b.seg) {
+    // The same spot on the way back of the out-and-back loop.
+    const p2 = 2 * b.len;
+    let sm = ped.s % p2;
+    if (sm < 0) sm += p2;
+    ped.s = p2 - sm;
+  } else ped.dir = -ped.dir;
 }
 
 // At the end of a sidewalk line: a corner to cross? Sets the ped waiting.
@@ -468,6 +505,7 @@ function tryCross(ped, ctx) {
     ped.timer = 3;
     ped.speed = 0;
     ped.crossAsk = (ped.crossAsk | 0) + 1;
+    ped.crossBusy = true;
     ctx.ask(crossJob(ped, ctx, ped.crossAsk, b, dx, dz, node), true);
     return;
   }
@@ -478,6 +516,7 @@ function tryCross(ped, ctx) {
 // One spot ask a person at a time, and at most one every SPOT_EVERY steps: the
 // queue's slices are for the sidewalk lines and crossings first.
 const SPOT_EVERY = 45;
+const CROSS_ASK_HOLD = 4; // s a person stays at the corner past the pause for the crossing's answer
 function askSpot(ped, ctx, x, z) {
   if (ped.roadAsk || ctx.stepNo - (ped.spotAt | 0) < SPOT_EVERY) return;
   ped.roadAsk = true;
@@ -526,14 +565,18 @@ function* leaveJob(ped, ctx, x, z) {
 function* crossJob(ped, ctx, ask, b, dx, dz, node) {
   const ok = yield* crossingAheadJob(ctx.city, ped.x, ped.z, dx, dz, ped.cs, sliceOver);
   // Scared off, sent home or moved on meanwhile: the answer is dropped.
+  if (!ped.active || ped.crossAsk !== ask || ped.state !== 'paused' || ped.block !== b) { if (ped.crossAsk === ask) ped.crossBusy = false; return; }
+  if (!ok) { ped.crossBusy = false; if (ctx.stats) ctx.stats.noRoad++; return; }
+  // The landing line, checked here when nobody has yet (it used to be a
+  // lost crossing: noLine while the line waited in the queue).
+  const nb = ctx.findLineJob ? yield* ctx.findLineJob(ped.cs.ex, ped.cs.ez, dx, dz, b) : ctx.findLine(ped.cs.ex, ped.cs.ez, dx, dz, b);
+  ped.crossBusy = false;
   if (!ped.active || ped.crossAsk !== ask || ped.state !== 'paused' || ped.block !== b) return;
-  if (!ok) { if (ctx.stats) ctx.stats.noRoad++; return; }
-  startCross(ped, ctx, b, dx, dz, node);
+  startCross(ped, ctx, b, dx, dz, node, nb);
 }
 
-function startCross(ped, ctx, b, dx, dz, node) {
+function startCross(ped, ctx, b, dx, dz, node, nb = ctx.findLine(ped.cs.ex, ped.cs.ez, dx, dz, b)) {
   const sts = ctx.stats;
-  const nb = ctx.findLine(ped.cs.ex, ped.cs.ez, dx, dz, b);
   if (!nb) { if (sts) sts.noLine++; return; }
   ped.nextBlock = nb;
   ped.cdx = dx;
@@ -681,7 +724,7 @@ export function stepPed(ped, dt, ctx) {
     ped.timer -= dt;
     if (ped.timer <= 0) {
       if (st === 'chatting') resumeWalking(ped, ctx);
-      else ped.state = ped.kind === 'jog' ? 'jogging' : 'walking';
+      else if (!(ped.crossBusy && ped.timer > -CROSS_ASK_HOLD)) ped.state = ped.kind === 'jog' ? 'jogging' : 'walking';
     }
   } else {
     let tx, tz, pace;
@@ -1140,6 +1183,7 @@ export function createPeds(game, { max = 30 } = {}) {
           const b = workLines[at];
           workLines[at] = workLines[workLines.length - 1];
           workLines.pop();
+          if (b.ok) continue; // checked meanwhile by an asker's own job (findLineJob)
           // Left far behind: forgotten, asked again when someone needs it.
           if (bd > 900) { b.asked = false; continue; }
           job = lineJob(city, b);
@@ -1148,8 +1192,10 @@ export function createPeds(game, { max = 30 } = {}) {
       if (job.next().done) job = null;
     }
   }
+  const pendingLines = []; // the unchecked lines the last findLine passed over (at most 8)
   ctx.findLine = (x, z, dx, dz, skip, r2 = 16) => {
     ctx.linePending = false;
+    pendingLines.length = 0;
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best = null, bd = r2;
     for (let gx = cx - 1; gx <= cx + 1; gx++) {
@@ -1160,17 +1206,37 @@ export function createPeds(game, { max = 30 } = {}) {
           const b = blocks[list[k]];
           if (!b.seg || b.onStreet || b === skip || b.na === undefined) continue;
           if (dx !== 0 || dz !== 0) { const dot = b.ux * dx + b.uz * dz; if (dot < 0.85 && dot > -0.85) continue; }
+          // Only a line near enough to be the answer is worth a check (an
+          // unchecked line 300 m off kept every bench and landing waiting).
+          const d2 = segDist2(x, z, b.ax, b.az, b.ax + b.ux * b.len, b.az + b.uz * b.len, TT);
+          if (d2 >= bd) continue;
           if (!b.ok) {
-            if (slow) { askLine(b); ctx.linePending = true; continue; } // answered on a later step
+            if (slow) { // answered on a later step, or by the asker's own job (findLineJob)
+              askLine(b);
+              ctx.linePending = true;
+              if (pendingLines.length < 8) pendingLines.push(b);
+              continue;
+            }
             if (!lineUsable(city, b)) continue;
           }
           if (b.ok === 2) continue;
-          const d2 = segDist2(x, z, b.ax, b.az, b.ax + b.ux * b.len, b.az + b.uz * b.len, TT);
           if (d2 < bd) { bd = d2; best = b; }
         }
       }
     }
     return best;
+  };
+  // findLine for a job on the work queue: the unchecked lines near the spot
+  // are checked right in the job (a crossing's landing waits for its own
+  // line, not for the whole street's queue). Returns the line or null.
+  ctx.findLineJob = function* (x, z, dx, dz, skip, r2 = 16) {
+    for (let k = 0; k < 8; k++) {
+      const nb = ctx.findLine(x, z, dx, dz, skip, r2);
+      if (nb || !ctx.linePending) return nb;
+      const list = pendingLines.slice();
+      for (let i = 0; i < list.length; i++) if (!list[i].ok) yield* lineJob(city, list[i]);
+    }
+    return null;
   };
   ctx.moveBlock = (ped, nb) => {
     if (ped.block) onBlock[ped.block.id]--;
@@ -1609,16 +1675,17 @@ export function createPeds(game, { max = 30 } = {}) {
   function seatLine(b) {
     if (b.line !== undefined) return b.line;
     if (b.asked) return null;
+    if (slow) {
+      // The whole look (the lines near it checked as needed, then the way
+      // to a far one) in one job: a bench in view gets its line in a step
+      // or two instead of waiting for every line around it in the queue.
+      b.asked = true;
+      ask(seatJob(b), true);
+      return null;
+    }
     let line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE * SEAT_LINE);
     if (!line) {
-      if (ctx.linePending) return null; // lines near it are still being checked: asked again later
       line = ctx.findLine(b.x, b.z, 0, 0, null, SEAT_LINE_FAR * SEAT_LINE_FAR);
-      if (!line && ctx.linePending) return null;
-      if (line && slow) {
-        b.asked = true;
-        ask(seatJob(b, line), true);
-        return null;
-      }
       if (line) {
         const q = pointAt(line, nearestS(line, b.x, b.z));
         const ex = q.x - b.x, ez = q.z - b.z;
@@ -1629,13 +1696,22 @@ export function createPeds(game, { max = 30 } = {}) {
     b.line = line;
     return line;
   }
-  // The roadway test between a far bench and its line, in slices.
-  function* seatJob(b, line) {
-    const q = pointAt(line, nearestS(line, b.x, b.z));
-    const ex = q.x - b.x, ez = q.z - b.z;
-    const n = Math.ceil(Math.sqrt(ex * ex + ez * ez) / 2);
-    for (let k = 1; k < n && line; k++) if (yield* inRoadwayJob(city, b.x + (ex * k) / n, b.z + (ez * k) / n, sliceOver)) line = null;
-    b.line = line;
+  // seatLine in slices: the near lines, then a far one and the roadway test
+  // on the way to it. Still unsure (lines left unchecked): asked again later.
+  function* seatJob(b) {
+    let line = yield* ctx.findLineJob(b.x, b.z, 0, 0, null, SEAT_LINE * SEAT_LINE);
+    let pending = ctx.linePending; // read before the next yield (other asks reset it)
+    if (!line && !pending) {
+      line = yield* ctx.findLineJob(b.x, b.z, 0, 0, null, SEAT_LINE_FAR * SEAT_LINE_FAR);
+      pending = ctx.linePending;
+      if (line) {
+        const q = pointAt(line, nearestS(line, b.x, b.z));
+        const ex = q.x - b.x, ez = q.z - b.z;
+        const n = Math.ceil(Math.sqrt(ex * ex + ez * ez) / 2);
+        for (let k = 1; k < n && line; k++) if (yield* inRoadwayJob(city, b.x + (ex * k) / n, b.z + (ez * k) / n, sliceOver)) line = null;
+      }
+    }
+    if (line || !pending) b.line = line;
     b.asked = false;
   }
   function seatOn(b) {

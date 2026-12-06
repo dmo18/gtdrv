@@ -63,6 +63,38 @@ const lanesFrom = (e, from) => lanesPerDirection(e, e.a === from);
 // the minor approaches, or all of them where none is a main road).
 const STOP_WAIT = 0.8; // s at a standstill on the line
 export const STEADY_M = 450; // m a staged car stays steady (past a 420 m trap run)
+// Stunt ramps stand in the lane of real streets (a jump event's Kicker,
+// world/eventspots.js). A driver goes over one at a crawl, well under the
+// speed that throws a craft off its crest (systems/stunts.js LAUNCH_VY,
+// 1.6 m/s of climb: 6.4 m/s on a 1 in 4 slope). At the limit a bus flew
+// off the two on Ocean Drive, landed badly (the bad landing is combat
+// damage), its driver got out and ran, and the empty bus stood in the
+// lane for good: the a1 Ocean Drive trip lost up to 100 s pushing it.
+export const RAMP_CRAWL = 4; // m/s over a ramp
+const RAMP_LOOK = 60; // m ahead a driver looks for one
+// The speed a car may have now to be at RAMP_CRAWL on reaching a land ramp
+// on its way (braking at `brake`), RAMP_CRAWL while on one; Infinity when
+// none is ahead. Allocates nothing.
+export function rampSpeed(spots, v, brake) {
+  const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
+  const halfL = v.spec.length / 2, halfW = v.spec.width / 2;
+  let best = Infinity;
+  for (let i = 0; i < spots.length; i++) {
+    const sp = spots[i];
+    if (sp.water) continue;
+    const rx = sp.x - v.x, rz = sp.z - v.z;
+    const along = rx * hx + rz * hz;
+    if (along > RAMP_LOOK + sp.r) continue;
+    // The ramp's half extents along and across this car's way.
+    const c = Math.abs(sp.ax * hx + sp.az * hz), s = Math.sqrt(Math.max(0, 1 - c * c));
+    const hAlong = c * sp.half + s * sp.width / 2, hAcross = s * sp.half + c * sp.width / 2;
+    if (along < -hAlong - halfL || Math.abs(-rx * hz + rz * hx) > hAcross + halfW) continue;
+    const d = along - hAlong - halfL;
+    const lim = d <= 0 ? RAMP_CRAWL : Math.sqrt(RAMP_CRAWL * RAMP_CRAWL + 2 * brake * d);
+    if (lim < best) best = lim;
+  }
+  return best;
+}
 function stopSignFor(city, n, e) {
   if (!n.stop || n.signal) return false;
   if (!e.avenue) return true;
@@ -111,6 +143,7 @@ export function createDriver(city, rng) {
     accel: 2, brake: 3, turnV: 5, al: createAccelLimit(),
     yld: createYield(), yShift: 0, yFull: 0, crossHold: false, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
+    arterial: false, // keeps to the arterials where it can (a bus: placeDriver)
   };
   dr.accel = driverAccel(dr.id);
   dr.brake = driverBrake(dr.id);
@@ -183,6 +216,8 @@ function weightOf(dr, ea, fa, eb, fb) {
   const e = dr.city.edges[eb];
   // One-way streets only along their direction (real traffic keeps the law).
   if (!canDrive(e, fb)) return 0;
+  // A bus only onto a main road (where none leads on: pickNext's fallback).
+  if (dr.arterial && !isArterial(e)) return 0;
   let w = turnType(dr.city, ea, fa, eb, fb) === STRAIGHT ? (dr.steady ? 60 : 1.7) : 1;
   if (e.causeway) w *= CAUSEWAY_WEIGHT;
   // A street that only ends (0.13.5): through traffic does not drive into
@@ -479,6 +514,12 @@ export function placeDriver(dr, v, edgeId, from, d = 0, lane = -1) {
     const ang = steerLock(s, 5);
     dr.rmin = Math.max(5.5, (1.1 * s.wheelBase) / Math.tan(ang));
     dr.halfW = s.width / 2;
+    // A bus keeps to the main roads (pickBus puts it on one): it cannot make
+    // the turn into a narrow street. One that wandered down 11th Street
+    // wedged its nose on the signal mast across one lane Ocean Drive and
+    // stood there for good (stuck cars only go out of sight), and the a1
+    // Ocean Drive trip waited behind it until its time ran out.
+    dr.arterial = s.body === 'bus';
   }
   dr.e0 = edgeId;
   dr.f0 = from;
@@ -929,6 +970,8 @@ export function driveStep(dr, v, dt, ctx = {}) {
   const holdSpeed = dr.steady && dr.t1 === STRAIGHT; // a staged car goes straight on at its own speed
   if (!holdSpeed && s < dr.cum[IB]) vt = Math.min(vt, Math.sqrt(ts * ts + 2 * dr.brake * (dr.cum[IB] - s)));
   else if (!holdSpeed && s < dr.cum[IC]) vt = Math.min(vt, ts);
+  // Over a stunt ramp in the lane at a crawl (not a siren car on a call or a chase).
+  if (city.rampSpots && city.rampSpots.length && !v.siren) vt = Math.min(vt, rampSpeed(city.rampSpots, v, dr.brake));
 
   // Stop line: lights, giving way, oncoming traffic, queued exit.
   const distLine = dr.stopS - s - halfL;

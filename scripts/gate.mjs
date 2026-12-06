@@ -28,7 +28,8 @@ let seenScripts = [];
 try { seenScripts = readdirSync('scripts/seen').filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)); } catch { /* none */ }
 // c2: the siren check needs 20 moving cars met, which one quick pass cannot give,
 // so the gate runs the full siren proof (same thresholds, no --quick).
-const FULL = { c2: ['--only=siren', '--maxs=300'] };
+// a1: judge the mean of three Ocean Drive trips from different light-cycle moments (a single trip swings 233 to 282 s)
+const FULL = { c2: ['--only=siren', '--maxs=300'], a1: ['--quick', '--trip=ocean', '--repeat=3'] };
 for (const name of seenScripts) steps.push([`seen ${name}`, node, ['scripts/seen.mjs', name, ...(FULL[name] || ['--quick']), '--no-build']]);
 
 // Owner-approved open items (scripts/seen/open.json): they still run and are

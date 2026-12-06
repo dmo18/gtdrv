@@ -1,7 +1,7 @@
 {
   "item": "sbstyle",
   "pass": true,
-  "ms": 15359,
+  "ms": 20713,
   "map": "south-beach",
   "size": [
     780,
@@ -26,8 +26,8 @@
     "fronts": 60,
     "frontsWrong": 0,
     "programs": 58,
-    "maxTriangles": 180850,
-    "maxCalls": 116
+    "maxTriangles": 173694,
+    "maxCalls": 117
   },
   "pictures": [
     "docs/preview/seen-sbstyle-oceandrive.png",

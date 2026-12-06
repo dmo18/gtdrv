@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateCity, lanePoint, signalState } from '../src/world/citygen.js';
+import { generateCity, lanePoint, signalState, canDrive } from '../src/world/citygen.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createVehicle, stepVehicle, collideVehicles } from '../src/entities/vehicle.js';
 import { createRng } from '../src/core/rng.js';
 import fs from 'node:fs';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createParkedCars } from '../src/systems/parked.js';
-import { createDriver, placeDriver, driveStep, createTraffic, STEADY_M } from '../src/systems/traffic.js';
+import { createDriver, placeDriver, driveStep, createTraffic, STEADY_M, RAMP_CRAWL, isArterial } from '../src/systems/traffic.js';
+import { createStunts, LAUNCH_VY } from '../src/systems/stunts.js';
+import { makeSpot, rampHeight } from '../src/world/stunts.js';
+import { createEvents } from '../src/core/events.js';
+import { defaultProgress } from '../src/core/save.js';
 
 const DT = 1 / 60;
 const city = generateCity();
@@ -166,6 +170,75 @@ test('stops behind a stationary car in its lane without hitting it', () => {
   assert.ok(maxImpact < 2, `impact while passing ${maxImpact.toFixed(2)}`);
   const past = (v.x - block.x) * Math.cos(block.heading) + (v.z - block.z) * Math.sin(block.heading);
   assert.ok(past > 5, `got ${past.toFixed(1)} m past it`);
+});
+
+test('a stunt ramp in the lane: cars and a bus go over it at a crawl and never fly off it', () => {
+  // (A bus at the limit flew off an Ocean Drive Kicker, landed badly, its
+  // driver ran and the empty bus blocked the lane: the a1 trip stall.)
+  const e = central((x) => !x.avenue && x.length > 90)[0];
+  const from = e.a;
+  const d0 = extAt(city.nodes[from], e) + 6;
+  const R = lanePoint(city, e, from, d0 + 40, 0);
+  const spot = makeSpot('stunt_lane', 'Lane Kicker', R.x, R.z, R.heading);
+  const launchV = LAUNCH_VY / Math.tan(spot.angle);
+  const keep = city.rampSpots;
+  city.rampSpots = [spot];
+  try {
+    for (const spec of ['sedan', 'citybus']) {
+      const v = makeCar(5, e.id, from, d0, { lane: 0, spec, speed: 10 });
+      const game = { events: createEvents(), vehicles: [v], progress: defaultProgress(), player: { vehicle: null }, time: 0 };
+      const stunts = createStunts(game, { spots: city.rampSpots });
+      const world = { collision, city, time: 0 }, ctx = { time: 0, vehicles: [v] };
+      let flew = false, fastest = 0;
+      for (let k = 0; k < 20 * 60; k++) {
+        world.time += DT;
+        ctx.time = world.time;
+        v.px = v.x;
+        v.pz = v.z;
+        if (!(v.air && v.air.on)) stepVehicle(v, v.controls, DT, world);
+        stunts.fixedUpdate(DT);
+        if (v.air && v.air.on) flew = true;
+        if (rampHeight(spot, v.x, v.z) > 0) fastest = Math.max(fastest, Math.abs(v.speed));
+        driveStep(v.ai, v, DT, ctx);
+      }
+      const past = (v.x - spot.x) * spot.ax + (v.z - spot.z) * spot.az;
+      assert.ok(!flew, `${spec} flew off the ramp`);
+      assert.ok(fastest > 0 && fastest <= RAMP_CRAWL + 0.3 && fastest < launchV, `${spec} over the ramp at ${fastest.toFixed(2)} m/s`);
+      assert.ok(past > spot.half + 10, `${spec} only ${past.toFixed(1)} m past the ramp`);
+    }
+  } finally {
+    city.rampSpots = keep;
+  }
+});
+
+test('a bus keeps to the main roads: it never turns into a side street where a main road leads on', () => {
+  // (A school bus that wandered down 11th Street in South Beach could not
+  // make the turn onto one lane Ocean Drive, wedged on the signal mast and
+  // stood there for good: the a1 Ocean Drive trip waited behind it.)
+  const sb = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
+  const legalOn = (eId, n) => sb.nodes[n].edges.filter((id) => id !== eId && canDrive(sb.edges[id], n));
+  let checked = 0, sedanSide = 0;
+  for (const e of sb.edges.filter((x) => isArterial(x) && x.length > 40)) {
+    for (const from of [e.a, e.b]) {
+      if (!canDrive(e, from)) continue;
+      const to = e.a === from ? e.b : e.a;
+      const outs = legalOn(e.id, to);
+      if (!outs.some((id) => isArterial(sb.edges[id])) || outs.every((id) => isArterial(sb.edges[id]))) continue;
+      for (let seed = 1; seed <= 6; seed++) {
+        for (const spec of ['citybus', 'schoolbus', 'sedan']) {
+          const rng = createRng(seed * 101 + e.id);
+          const v = createVehicle(spec, 0, 0, 0, rng);
+          const dr = createDriver(sb, rng);
+          placeDriver(dr, v, e.id, from, 10);
+          if (spec === 'sedan') { if (!isArterial(sb.edges[dr.e1])) sedanSide++; continue; }
+          checked++;
+          assert.ok(isArterial(sb.edges[dr.e1]), `${spec} on ${e.name} turned into ${sb.edges[dr.e1].name}`);
+        }
+      }
+    }
+  }
+  assert.ok(checked > 50, `only ${checked} bus choices checked`);
+  assert.ok(sedanSide > 0, 'cars still take the side streets');
 });
 
 function crowd(seed) {
