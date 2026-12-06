@@ -45,4 +45,4 @@ Answers to 32 questions. Where two answers pull apart, the decision is noted.
 Motorcycles; full tuning; photo mode; replay clips; five-star heat with SWAT and military; feedback log of the last 20 seconds; guided intro; story cards with a rival crew; causeways later.
 
 ## Where it lives (first pass, 2026-12-04)
-Handling by car type: `src/core/feelprofile.js`. Speed sense: `src/core/speedsense.js`. Tests: `test/feel.test.js`. Proof in the running game: `npm run seen -- feel`. What is still wrong: `docs/STATUS.md`, "Game feel".
+Handling by car type: `src/core/feelprofile.js`. Speed sense: `src/core/speedsense.js`. Tuning (capped at the best stock car, never past the bands): `src/core/tuning.js`, tests `test/tuning.test.js`. Tests: `test/feel.test.js`. Proof in the running game: `npm run seen -- feel`. What is still wrong: `docs/STATUS.md`, "Game feel".

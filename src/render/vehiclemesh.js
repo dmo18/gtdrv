@@ -325,6 +325,7 @@ export function createVehicleMesh(spec, color) {
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
     crushF: 0, crushR: 0,
+    ride: 0, kitMesh: null, kitKey: 0, // tuning (render/tunekit.js): m the body sits lower, the body kit
     box: new THREE.Vector4(L / 2, spec.width / 2, spec.height, 0),
     brakeOn: false, sirenOn: false, sirenPhase: -1, reverseOn: false, tailState: 0, headState: 'head',
     seed: (Math.abs(col * 0.618) % 97) + 1,
@@ -517,6 +518,7 @@ function createFleetMesh(spec, col, e) {
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
     crushF: 0, crushR: 0,
+    ride: 0, kitMesh: null, kitKey: 0, // tuning (render/tunekit.js): m the body sits lower, the body kit
     box: new THREE.Vector4(L / 2, spec.width / 2, spec.height, 0),
     brakeOn: false, sirenOn: false, sirenPhase: -1, reverseOn: false, tailState: 0, headState: 'head',
     seed: (Math.abs(col * 0.618) % 97) + 1,
@@ -754,7 +756,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   const p = bike ? 0 : 0.45;
   const rig = ud.rig;
   rig.rotation.set(roll, 0, pitch, 'XZY');
-  rig.position.set(p * Math.sin(pitch), p * (2 - Math.cos(roll) - Math.cos(pitch)), -p * Math.sin(roll));
+  rig.position.set(p * Math.sin(pitch), p * (2 - Math.cos(roll) - Math.cos(pitch)) - (ud.ride || 0), -p * Math.sin(roll));
   // Rolled over by a tank (docs/ARMS.md): squashed flat; wrecked tint.
   rig.scale.y = v.crushed ? 0.45 : 1;
   mesh.updateMatrix();

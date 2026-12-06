@@ -36,6 +36,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 import { kindOfSpec } from './garage.js';
 import { defaultLoop, REGION_SLUGS, TOTAL_KEYS, BEST_KEYS as LOOP_BEST_KEYS, EVENT_ID, MAX_EVENTS, MAX_DRIVEN, MAX_VALUE } from './records.js';
 import { sanitizeLook, isDefaultLook, MAX_LOOKS } from './custom.js';
+import { sanitizeTune, isDefaultTune, tunable, MAX_TUNES } from './tuning.js';
 import { sanitizeAccess } from './access.js';
 import { validDay } from './daily.js';
 
@@ -198,6 +199,18 @@ export function sanitizeLoop(raw) {
       const l = sanitizeLook(raw.looks[k]);
       if (isDefaultLook(l)) continue;
       out.looks[k] = l;
+      n++;
+    }
+  }
+  // Tuning (core/tuning.js), added without a new version: a save without it loads with none.
+  if (isObj(raw.tunes)) {
+    let scanned = 0, n = 0;
+    for (const k in raw.tunes) {
+      if (++scanned > MAX_SCAN || n >= MAX_TUNES) break;
+      if (!own(raw.tunes, k) || BAD_KEYS.includes(k) || !tunable(k)) continue;
+      const t = sanitizeTune(raw.tunes[k]);
+      if (isDefaultTune(t)) continue;
+      out.tunes[k] = t;
       n++;
     }
   }

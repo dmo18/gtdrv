@@ -1,0 +1,259 @@
+// Tuning in the game (core/tuning.js rules, ui/tuning.js screen,
+// render/tunekit.js kit). The tune of a car class goes on whatever car of
+// that class the player gets into: the physics swaps in the tuned copy of
+// the spec (made once per tune), the mesh gets the kit and the ride height.
+// The screen opens from a garage (the pause menu's Garage screen) or from
+// the showroom counter (Coral Motors), for the car the player is in or the
+// last car they drove. Paint and wheels are the free looks of game.custom.
+// The meshes and the panel are only touched when they exist, so the rules
+// run in node tests (game.scene and document may be missing).
+import {
+  TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
+  partsOf, kitOf, fit, statView, kitView,
+} from '../core/tuning.js';
+import { PAINTS, WHEELS, lockText } from '../core/custom.js';
+import { loopOf } from '../core/records.js';
+import { VEHICLE_SPECS } from '../entities/vehicle.js';
+import { applyKit, keepKit } from '../render/tunekit.js';
+import { applyLook } from '../render/vehiclemats.js';
+
+const fmt = (n) => Math.floor(n).toLocaleString('en-US');
+const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', wheels: 'Wheels' };
+
+export function createTuning(game, uiRoot = null, opts = {}) {
+  const events = game.events;
+  const toast = (t, s = 3) => { if (game.hud && game.hud.toast) game.hud.toast(t, s); };
+  const tunes = () => {
+    const L = loopOf(game.progress);
+    if (!L.tunes) L.tunes = {};
+    return L.tunes;
+  };
+  /** The saved tune of a class (a fresh default when there is none). */
+  const tuneFor = (id) => (Object.hasOwn(tunes(), id) ? sanitizeTune(tunes()[id]) : defaultTune());
+  function store(id, t) {
+    const all = tunes();
+    if (isDefaultTune(t)) { delete all[id]; return true; }
+    if (!Object.hasOwn(all, id) && Object.keys(all).length >= MAX_TUNES) return false;
+    all[id] = t;
+    return true;
+  }
+  const balance = () => (game.wallet ? game.wallet.balance : Infinity);
+  const spend = (p) => (game.wallet && game.wallet.spendPoints ? game.wallet.spendPoints(p, 'Tuning') : true);
+
+  // ---- the tune on a car -------------------------------------------------------
+  /** Put the class tune on a car: the tuned spec and, when it has a mesh, the kit. */
+  function apply(v, t = null) {
+    if (!v || v.kind !== 'car' || !v.spec) return false;
+    const base = stockSpec(v.spec);
+    if (!tunable(base)) return false;
+    const tn = t || tuneFor(base.id);
+    const s = tunedSpec(base, tn.lv);
+    if (v.spec !== s) v.spec = s;
+    if (v.mesh) {
+      applyKit(v.mesh, kitOf(base).length ? tn.spoiler : 0, kitOf(base).length ? tn.bumper : 0, s.ride || 0);
+      v.meshDirty = true;
+    }
+    return true;
+  }
+  let lastCar = null, appliedTo = null;
+  const usable = (v) => !!v && v.kind === 'car' && !v.removed && !v.wrecked && tunable(stockSpec(v.spec));
+  if (events) {
+    events.on('enter', (v) => { if (usable(v)) { lastCar = v; apply(v); appliedTo = v; } });
+    events.on('progressReset', () => { const v = game.player && game.player.vehicle; if (v) apply(v); });
+  }
+
+  // ---- the screen --------------------------------------------------------------
+  let panel = null, isOpen = false, pausedHere = false, sel = 'engine', draft = 0, carV = null, specId = '';
+  /** The car the screen is for: the one the player is in, else the last one they drove. */
+  function target() {
+    const v = game.player && game.player.vehicle;
+    if (v) return usable(v) ? v : null;
+    return usable(lastCar) ? lastCar : null;
+  }
+  // The mesh the preview shows on: the car itself, or the showroom's display car when the player stands inside.
+  function previewMesh() {
+    const it = game.interiors;
+    if (!(game.player && game.player.vehicle) && it && it.inside === 'showroom' && it.mesh && it.mesh.setCar && carV) {
+      const color = carV.color == null ? VEHICLE_SPECS[specId].colors[0] : carV.color;
+      it.mesh.setCar(specId, color);
+      const m = it.mesh.carMesh;
+      if (m && game.custom) applyLook(m, game.custom.lookFor(specId), color);
+      return m || null;
+    }
+    return carV ? carV.mesh || null : null;
+  }
+  // Show a kit or a ride height on the preview (the draft), without fitting it.
+  function preview(spoiler, bumper, ride) {
+    const m = previewMesh();
+    if (m) applyKit(m, spoiler, bumper, ride);
+  }
+  function showFitted() {
+    const t = tuneFor(specId), base = VEHICLE_SPECS[specId];
+    const k = kitOf(base).length > 0;
+    preview(k ? t.spoiler : 0, k ? t.bumper : 0, tunedSpec(base, t.lv).ride || 0);
+  }
+  function partList(base) {
+    return partsOf(base).concat(kitOf(base), ['paint', 'wheels']);
+  }
+  function draftOf(t, part) {
+    if (TUNE_STATS.includes(part)) return t.lv[part];
+    if (KIT[part]) return t[part];
+    return 0;
+  }
+
+  /** What the screen shows now (also read by tests). */
+  function view() {
+    const base = VEHICLE_SPECS[specId];
+    const t = tuneFor(specId);
+    const bal = balance();
+    const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, wheels: 0 };
+    const parts = partList(base).map((id) => {
+      if (TUNE_STATS.includes(id)) return { id, name: STAT_INFO[id].name, kind: 'level', level: t.lv[id], max: MAX_LEVEL };
+      if (KIT[id]) return { id, name: NAMES[id], kind: 'choice', value: KIT[id][t[id]][0] };
+      if (id === 'paint') return { id, name: NAMES.paint, kind: 'choice', value: look.paint < 0 ? 'Stock' : PAINTS[look.paint][0] };
+      return { id, name: NAMES.wheels, kind: 'choice', value: WHEELS[look.wheels][0] };
+    });
+    let detail;
+    if (TUNE_STATS.includes(sel)) {
+      const d = statView(base, t, sel, draft, bal);
+      detail = { kind: 'level', name: d.name, now: d.now, draft: d.draft, max: d.max, rows: d.rows, message: d.message, action: d.action, capped: d.capped };
+    } else if (KIT[sel]) {
+      const d = kitView(t, sel, draft, bal);
+      detail = {
+        kind: 'choice', name: NAMES[sel],
+        options: d.options.map((o) => ({ name: o.name, sub: o.on ? 'Fitted' : o.price > 0 ? fmt(o.price) + ' pts' : 'Yours', picked: o.picked })),
+        message: d.message, action: d.action,
+      };
+    } else if (sel === 'paint') {
+      detail = {
+        kind: 'choice', name: NAMES.paint, swatch: true, message: 'Free, kept for every ' + base.label,
+        options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINTS.map((p, i) => ({ name: p[0], color: p[1], picked: look.paint === i }))),
+        action: null,
+      };
+    } else {
+      detail = {
+        kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null,
+        options: WHEELS.map((w, i) => {
+          const open = !game.custom || game.custom.open('wheels', i);
+          return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : lockText('wheels', i), picked: look.wheels === i, locked: !open };
+        }),
+      };
+    }
+    return { car: base.label, specId, balanceText: bal === Infinity ? '' : fmt(bal) + ' pts', parts, sel, detail };
+  }
+  function paint() {
+    if (panel && isOpen) panel.show(view());
+  }
+  function pick(part) {
+    const base = VEHICLE_SPECS[specId];
+    if (!partList(base).includes(part)) return false;
+    sel = part;
+    draft = draftOf(tuneFor(specId), part);
+    showFitted();
+    paint();
+    return true;
+  }
+  function setDraft(i) {
+    if (TUNE_STATS.includes(sel)) {
+      draft = Math.max(0, Math.min(MAX_LEVEL, i | 0));
+      if (sel === 'susp') {
+        const t = tuneFor(specId), lv = Object.assign({}, t.lv, { susp: draft }), base = VEHICLE_SPECS[specId];
+        const k = kitOf(base).length > 0;
+        preview(k ? t.spoiler : 0, k ? t.bumper : 0, tunedSpec(base, lv).ride || 0);
+      }
+    } else if (KIT[sel]) {
+      draft = Math.max(0, Math.min(KIT[sel].length - 1, i | 0));
+      const t = tuneFor(specId), base = VEHICLE_SPECS[specId];
+      preview(sel === 'spoiler' ? draft : t.spoiler, sel === 'bumper' ? draft : t.bumper, tunedSpec(base, t.lv).ride || 0);
+    } else if (game.custom) {
+      // Paint and wheels are free looks: on at once (game.custom keeps them).
+      if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
+      else game.custom.set(specId, 'wheels', i | 0);
+      if (!(game.player && game.player.vehicle)) previewMesh();
+    }
+    paint();
+  }
+  /** Fit the draft of the picked part. Returns the fit result. */
+  function fitDraft() {
+    const t = tuneFor(specId);
+    const r = fit(t, sel, draft, spend);
+    if (r.ok) {
+      if (!store(specId, t)) { toast('Too many tuned cars', 2.5); return r; }
+      if (carV) apply(carV, t);
+      showFitted();
+      toast((TUNE_STATS.includes(sel) ? STAT_INFO[sel].name + ' level ' + draft : KIT[sel][draft][0]) + (r.charged ? ' fitted for ' + fmt(r.charged) + ' points' : ' fitted'), 2.5);
+      if (events) events.emit('progress');
+    } else if (r.reason === 'poor') toast('Not enough points', 2);
+    paint();
+    return r;
+  }
+  const handlers = {
+    onPart: (id) => pick(id),
+    onStep: (d) => setDraft(draft + d),
+    onLevel: (i) => setDraft(i),
+    onOption: (i) => setDraft(i),
+    onAction: () => fitDraft(),
+    onClose: () => close(),
+  };
+  /** Open the screen for the current car. from: 'garage' | 'showroom' | 'menu'. False (with a word) when there is no car. */
+  function open(from = 'menu') {
+    const v = target();
+    if (!v) {
+      toast(game.player && game.player.vehicle ? 'This one cannot be tuned' : 'Drive a car here first, then tune it', 3);
+      return false;
+    }
+    carV = v;
+    specId = stockSpec(v.spec).id;
+    if (!partList(VEHICLE_SPECS[specId]).includes(sel)) sel = 'engine';
+    draft = draftOf(tuneFor(specId), sel);
+    if (game.menu && game.menu.isOpen && game.menu.isOpen()) game.menu.close();
+    if (!panel && opts.createPanel && uiRoot) panel = opts.createPanel(uiRoot, handlers);
+    if (!game.paused) { game.paused = true; pausedHere = true; }
+    isOpen = true;
+    if (game.touch && game.touch.setVisible) game.touch.setVisible(false);
+    showFitted();
+    paint();
+    if (events) events.emit('tuning', from, true);
+    return true;
+  }
+  function close() {
+    if (!isOpen) return false;
+    isOpen = false;
+    if (specId) showFitted();
+    if (panel) panel.hide();
+    if (game.touch && game.touch.setVisible) game.touch.setVisible(true);
+    if (pausedHere && !(game.menu && game.menu.isOpen && game.menu.isOpen())) game.paused = false;
+    pausedHere = false;
+    if (events) events.emit('tuning', '', false);
+    return true;
+  }
+
+  return {
+    name: 'tuning',
+    tuneFor,
+    apply,
+    open,
+    close,
+    view,
+    pick,
+    setDraft,
+    fit: fitDraft,
+    get isOpen() { return isOpen; },
+    get target() { return target(); },
+    get lastCar() { return lastCar; },
+    /** The pause key: true when the open screen took it (it closes). */
+    pauseKey() { return close(); },
+    fixedUpdate() {
+      // A car the player sits in without an 'enter' (a load, a respawn into it) gets its tune once.
+      const v = game.player && game.player.vehicle;
+      if (v !== appliedTo) {
+        appliedTo = v;
+        if (usable(v)) { lastCar = v; apply(v); }
+      }
+    },
+    render() {
+      const v = game.player && game.player.vehicle;
+      if (v && v.mesh) keepKit(v.mesh);
+    },
+  };
+}

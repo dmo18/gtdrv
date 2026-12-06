@@ -240,7 +240,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
   for (const o of OUTFITS) SWATCHES[o.id] = [o.look.shirt, o.look.trousers].concat(o.look.hat != null ? [o.look.hat] : []);
   function paintPanel() {
     if (!panel || !panelOpen || !inside) return;
-    panel.show(panelView(inside.id, wal(), total(), sel, paint), inside.id === 'clothing' ? SWATCHES : null);
+    panel.show(panelView(inside.id, wal(), total(), sel, paint), inside.id === 'clothing' ? SWATCHES : null, { tune: inside.id === 'showroom' && !!game.tuning });
   }
   const handlers = {
     onPick(id) {
@@ -263,6 +263,12 @@ export function createInteriors(game, uiRoot, opts = {}) {
       paintPanel();
     },
     onClose() { closePanel(); },
+    // The showroom counter's TUNE MY CAR: the Tuning screen for the car the player drove here (systems/tuning.js).
+    onTune() {
+      if (!inside || inside.id !== 'showroom' || !game.tuning) return;
+      closePanel();
+      game.tuning.open('showroom');
+    },
   };
   function openPanel() {
     if (!inside) return false;

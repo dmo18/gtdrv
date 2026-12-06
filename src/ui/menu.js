@@ -1152,6 +1152,7 @@ export function createMenu(root, game, economy) {
     const reset = button('Back to stock', '', () => { C.reset(id); render(); }, 'Back to the stock look');
     reset.dataset.role = 'look-reset';
     body.appendChild(reset);
+    if (game.tuning) body.appendChild(h('p', 'rw-menu-dim', 'Engine, brakes, tires and body kits: Tune at any garage or at the Coral Motors counter.'));
   }
 
   // ---------- Help ----------
@@ -1251,6 +1252,15 @@ export function createMenu(root, game, economy) {
     // In a garage, in a car: the way to its look.
     if (active === 'garage' && game.custom && game.player && game.player.vehicle && game.player.vehicle.kind === 'car') {
       const row = goRow('Look of this car', 'Customize', 'garage-customize', 'customize');
+      body.appendChild(row);
+    }
+    // In a garage: the Tuning screen (systems/tuning.js) for the car the player is in or came in.
+    if (active === 'garage' && game.tuning && game.tuning.target) {
+      const row = h('div', 'rw-menu-setting');
+      row.appendChild(h('span', '', 'Engine, brakes, body kit'));
+      const b = button('Tune', 'rw-menu-go', () => game.tuning.open('garage'), 'Tune this car');
+      b.dataset.role = 'garage-tune';
+      row.appendChild(b);
       body.appendChild(row);
     }
     body.scrollTop = top;

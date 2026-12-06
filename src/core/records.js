@@ -24,6 +24,7 @@ export function defaultLoop() {
     daily: { day: 0, done: [false, false, false], streak: 0 },
     intro: { step: 0, done: false },
     looks: {}, // spec id -> { paint, finish, wheels, tint, decal }
+    tunes: {}, // spec id -> { lv, top, spoiler, bumper, kitOwn } (core/tuning.js); added without a new version
   };
 }
 

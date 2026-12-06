@@ -49,6 +49,8 @@ import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel } from './ui/shop.js'; // SB:D2
+import { createTuning } from './systems/tuning.js';
+import { createTuningPanel } from './ui/tuning.js';
 import { createStunts } from './systems/stunts.js';
 import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
@@ -542,6 +544,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       P.far.geometry = personGeometry(look, 1);
     },
   }));
+  // Full tuning (core/tuning.js): opened from a garage or the showroom counter; after the wallet, the looks and the rooms.
+  game.tuning = game.addSystem(createTuning(game, uiRoot, { createPanel: createTuningPanel }));
   game.stunts = game.addSystem(createStunts(game, Array.isArray(city.rampSpots) ? { spots: city.rampSpots } : {})); // ramps, jumps and stunt medals (after score)
   game.secrets = game.addSystem(createSecrets(game));
   // Exploring (after score and stunts): game.explore, then the garages on it.
@@ -642,7 +646,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     touch.update(dt);
     input.poll();
     // A shop panel owns the pause while it is open: the key closes it instead of running the game behind it.
-    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey())) {
+    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);
     }

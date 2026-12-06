@@ -1,0 +1,95 @@
+// Pictures and fit checks of the Tuning screen (systems/tuning.js, ui/tuning.js)
+// in the built game at phone sizes: every pane fits without scrolling, every
+// button is at least 48 px, every text 16 px, nothing spills off the screen.
+// Writes shots/tune-*.png. Usage: node scripts/tune-shots.mjs (exits non-zero on a failed check).
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { buildGame, serve } from './build.mjs';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
+}
+await buildGame();
+const server = await serve(0);
+const port = server.address().port;
+await mkdir('shots', { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = false;
+const check = (ok, label) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); if (!ok) failed = true; };
+try {
+  for (const [w, h] of [[640, 360], [740, 360], [915, 412]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${port}/?autostart`);
+    await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 90000 });
+    await page.waitForTimeout(1200);
+    const inCar = await page.evaluate(() => {
+      const g = window.__rw;
+      if (!g.player.vehicle) {
+        const v = g.vehicles.find((c) => c.kind === 'car' && !c.driver && !c.spec.service && Math.hypot(c.x - g.player.x, c.z - g.player.z) < 80);
+        if (v) g.enterVehicle(v);
+      }
+      return !!g.player.vehicle;
+    });
+    check(inCar, `${w}x${h}: in a car`);
+    for (const [part, draft] of [['engine', 3], ['spoiler', 3], ['paint', null], ['bumper', 2], ['susp', 5], ['wheels', null]]) {
+      const r = await page.evaluate(([part, draft]) => {
+        const g = window.__rw;
+        if (!g.tuning.isOpen) g.tuning.open('garage');
+        g.tuning.pick(part);
+        if (draft != null) g.tuning.setDraft(draft);
+        const el = document.querySelector('.rw-tune');
+        const out = { open: !!el && getComputedStyle(el).display !== 'none', panes: [], small: [], off: [] };
+        for (const p of el.querySelectorAll('.rw-tune-pane')) out.panes.push({ sh: p.scrollHeight, ch: p.clientHeight });
+        for (const b of el.querySelectorAll('button')) {
+          const q = b.getBoundingClientRect();
+          if (q.width === 0) continue;
+          if (q.height < 47.5 || q.width < 47.5) out.small.push(b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height));
+          if (q.bottom > innerHeight + 0.5 || q.right > innerWidth + 0.5 || q.top < -0.5) out.off.push(b.textContent);
+        }
+        const texty = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        out.fonts = [...el.querySelectorAll('*')].filter((e) => texty(e) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.tagName + ':' + e.textContent);
+        out.clipped = [...el.querySelectorAll('.rw-tune-part b, .rw-tune-figs span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+        return out;
+      }, [part, draft]);
+      check(r.open, `${w}x${h} ${part}: open`);
+      for (const p of r.panes) check(p.sh <= p.ch + 1, `${w}x${h} ${part}: pane fits (${p.sh} of ${p.ch})`);
+      check(!r.small.length, `${w}x${h} ${part}: buttons 48 px (${r.small.join(', ')})`);
+      check(!r.off.length, `${w}x${h} ${part}: on screen (${r.off.join(', ')})`);
+      check(!r.fonts.length, `${w}x${h} ${part}: text 16 px (${r.fonts.join(', ')})`);
+      check(!r.clipped.length, `${w}x${h} ${part}: names not cut (${r.clipped.join(', ')})`);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: `shots/tune-${w}x${h}-${part}.png` });
+    }
+    await page.evaluate(() => window.__rw.tuning.close());
+    if (w === 915) {
+      // The showroom counter: on foot inside Coral Motors, the store panel's TUNE MY CAR opens the screen for the car driven here.
+      const s = await page.evaluate(() => {
+        const g = window.__rw, it = g.interiors;
+        const v = g.player.vehicle;
+        if (v) { v.speed = v.vx = v.vz = 0; g.exitVehicle(); }
+        if (!it || !it.enter('showroom')) return { entered: false };
+        it.openPanel();
+        const b = document.querySelector('[data-role="store-tune"]');
+        const shown = !!b && getComputedStyle(b).display !== 'none';
+        if (b) b.click();
+        return { entered: true, shown, open: g.tuning.isOpen, car: g.tuning.view && g.tuning.isOpen ? g.tuning.view().car : '' };
+      });
+      check(s.entered && s.shown && s.open, `showroom: TUNE MY CAR opens the screen (${JSON.stringify(s)})`);
+      await page.evaluate(() => { const g = window.__rw; g.tuning.pick('spoiler'); g.tuning.setDraft(2); });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: 'shots/tune-showroom.png' });
+      await page.evaluate(() => window.__rw.tuning.close());
+    }
+    check(!errors.length, `${w}x${h}: no errors (${errors.join('; ')})`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+process.exit(failed ? 1 : 0);

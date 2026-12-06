@@ -51,9 +51,10 @@ const titleCase = (t) => String(t || '').toLowerCase().replace(/(^|\s)\S/g, (c) 
 const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 
 /**
- * handlers: { onPick(id), onPaint(i), onAction(), onClose() }.
- * Returns { show(view, swatches), hide(), isOpen() } or null without a DOM.
+ * handlers: { onPick(id), onPaint(i), onAction(), onClose(), onTune() }.
+ * Returns { show(view, swatches, extra), hide(), isOpen() } or null without a DOM.
  * swatches: optional { itemId: [colors] } drawn as dots on an item's line.
+ * extra: optional { tune: true } shows the TUNE MY CAR button in the head.
  */
 export function createShopPanel(uiRoot, handlers) {
   if (!uiRoot || typeof document === 'undefined') return null;
@@ -74,6 +75,12 @@ export function createShopPanel(uiRoot, handlers) {
   const head = mk('div', 'rw-store-head rw-ui-head', box);
   const titleEl = mk('h2', 'rw-ui-title', head);
   const balEl = mk('span', 'rw-store-bal rw-ui-chip', head);
+  // The showroom's way to the Tuning screen (systems/tuning.js) for the player's own car.
+  const tuneBtn = mk('button', 'rw-store-tune rw-ui-btn', head, 'TUNE MY CAR');
+  tuneBtn.type = 'button';
+  tuneBtn.dataset.role = 'store-tune';
+  tuneBtn.style.display = 'none';
+  tuneBtn.addEventListener('click', () => { if (handlers.onTune) handlers.onTune(); });
   const cols = mk('div', 'rw-store-cols', box);
   const grid = mk('div', 'rw-store-grid', cols);
   const side = mk('div', 'rw-store-side', cols);
@@ -123,7 +130,8 @@ export function createShopPanel(uiRoot, handlers) {
     }
   }
   return {
-    show(view, swatches) {
+    show(view, swatches, extra) {
+      tuneBtn.style.display = extra && extra.tune ? '' : 'none';
       if (builtFor !== view.title) {
         rebuild(view, swatches);
         builtFor = view.title;

@@ -1,0 +1,209 @@
+import { ensureUiTokens, uiIcon } from './tokens.js';
+// The Tuning screen (systems/tuning.js draws it from core/tuning.js): two
+// glass panes over the paused game with the car left in view between them.
+// Left: every part of the car as a tile with its level bar or its choice.
+// Right: the picked part: a big level bar with minus and plus, the figures
+// before and after, the price and the BUY button; or the choices of a kit
+// part, the paint or the wheels. Nothing scrolls at 640 x 360; every target
+// is 48 px or more and every text 16 px or more (core/uikit.js tokens).
+// All text goes in through textContent, never innerHTML (icons are static).
+const CSS = `
+.rw-tune { position: absolute; inset: 0; z-index: 46; display: none; justify-content: space-between; align-items: stretch; gap: var(--ui-s2);
+  padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
+  pointer-events: none; touch-action: none; }
+.rw-tune.rw-tune-open { display: flex; }
+.rw-tune-pane { pointer-events: auto; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: var(--ui-s2); }
+.rw-tune-left { flex: 0 0 clamp(232px, 33vw, 320px); }
+.rw-tune-right { flex: 0 0 clamp(262px, 38vw, 360px); }
+.rw-tune-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(48px, 1fr); gap: 6px; }
+.rw-tune-part { min-height: 48px; min-width: 0; padding: 3px 6px; border: 0; border-radius: var(--ui-r-small); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line);
+  color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 3px; overflow: hidden; touch-action: manipulation; cursor: pointer; }
+.rw-tune-part b { font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-part small { font-size: 16px; line-height: 1.1; font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-part.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-tune-mini { display: flex; gap: 3px; height: 7px; }
+.rw-tune-mini i { flex: 1 1 0; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
+.rw-tune-mini i.rw-on { background: var(--ui-accent-hi); }
+.rw-tune-head { flex: none; display: flex; align-items: center; gap: var(--ui-s2); min-height: 48px; }
+.rw-tune-head h2 { flex: 1 1 auto; min-width: 0; margin: 0 0 0 4px; font-size: 18px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-sub { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); padding: 0 4px; }
+.rw-tune-sub b { font-size: var(--ui-t-lead); font-weight: 750; white-space: nowrap; }
+.rw-tune-bal { flex: none; padding: 0 4px; font-size: 16px; font-weight: 600; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-step { flex: none; display: flex; align-items: center; gap: 6px; }
+.rw-tune-step .rw-ui-btn { width: 48px; padding: 0; }
+.rw-tune-bar { flex: 1 1 auto; display: flex; gap: 4px; height: 48px; align-items: stretch; }
+.rw-tune-bar i { flex: 1 1 0; min-width: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.12);
+  display: flex; align-items: center; justify-content: center; font: normal 700 16px/1 var(--ui-font); color: var(--ui-dim); }
+.rw-tune-bar i.rw-fit { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.rw-tune-bar i.rw-add { background: var(--ui-good); color: #0c1a0b; }
+.rw-tune-bar i.rw-cut { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-tune-figs { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; padding: 0 4px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.rw-tune-figs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ui-dim); }
+.rw-tune-figs b { white-space: nowrap; text-align: right; font-weight: 500; color: var(--ui-dim); }
+.rw-tune-figs b em { font-style: normal; font-weight: 700; color: var(--ui-text); }
+.rw-tune-figs b em.rw-up { color: var(--ui-good); } .rw-tune-figs b em.rw-down { color: var(--ui-warn); }
+.rw-tune-msg { flex: 1 1 auto; min-height: 20px; overflow: hidden; padding: 0 4px; font-size: 16px; line-height: 1.2; color: var(--ui-text); display: flex; align-items: center; }
+.rw-tune-act { flex: none; width: 100%; }
+.rw-tune-act[disabled] { background: var(--ui-raise); color: var(--ui-dim); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 1; }
+.rw-tune-opts { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rw-tune-opts button { min-height: 48px; min-width: 0; padding: 2px 8px; border: 0; border-radius: var(--ui-r-small); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line);
+  color: inherit; font: 600 16px/1.15 var(--ui-font); text-align: left; overflow: hidden; touch-action: manipulation; cursor: pointer; display: flex; flex-direction: column; justify-content: center; }
+.rw-tune-opts button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-opts button small { font-size: 16px; font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-opts button.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-tune-opts button:disabled { opacity: 0.45; cursor: default; }
+.rw-tune-sw { flex: none; display: grid; grid-template-columns: repeat(5, 48px); gap: 4px; justify-content: center; }
+.rw-tune-sw button { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); touch-action: manipulation; cursor: pointer;
+  font: 700 16px/1 var(--ui-font); color: var(--ui-text); background: var(--ui-raise); }
+.rw-tune-sw button.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
+@media (min-height: 400px) { .rw-tune-pane { padding: var(--ui-s3); gap: var(--ui-s2); } .rw-tune-grid { gap: var(--ui-s2); } }
+`;
+
+const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+
+/**
+ * handlers: { onPart(id), onStep(delta), onOption(i), onAction(), onClose() }.
+ * Returns { show(view), hide(), isOpen(), el } or null without a DOM.
+ */
+export function createTuningPanel(uiRoot, handlers) {
+  if (!uiRoot || typeof document === 'undefined') return null;
+  const mk = (tag, cls, parent, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const btn = (cls, parent, text, fn, label) => {
+    const b = mk('button', cls, parent, text);
+    b.type = 'button';
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  ensureUiTokens(document);
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const el = mk('div', 'rw-tune', uiRoot);
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Tuning');
+  const left = mk('div', 'rw-tune-pane rw-tune-left rw-ui-sheet', el);
+  const grid = mk('div', 'rw-tune-grid', left);
+  grid.setAttribute('role', 'tablist');
+  grid.setAttribute('aria-label', 'Parts');
+  const right = mk('div', 'rw-tune-pane rw-tune-right rw-ui-sheet', el);
+  const head = mk('div', 'rw-tune-head', right);
+  const carEl = mk('h2', '', head);
+  const done = btn('rw-ui-btn rw-ui-primary', head, 'DONE', () => handlers.onClose(), 'Done: close tuning');
+  done.dataset.role = 'tune-done';
+  const sub = mk('div', 'rw-tune-sub', right);
+  const partEl = mk('b', '', sub);
+  const detail = mk('div', '', right);
+  detail.style.cssText = 'flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px';
+  for (const t of ['pointerdown', 'pointerup', 'touchstart']) el.addEventListener(t, (e) => { if (e.target !== el) e.stopPropagation(); });
+  let open = false, builtFor = '', partEls = {};
+
+  function buildGrid(view) {
+    grid.textContent = '';
+    partEls = {};
+    for (const p of view.parts) {
+      const b = btn('rw-tune-part', grid, '', () => handlers.onPart(p.id));
+      b.setAttribute('role', 'tab');
+      b.dataset.part = p.id;
+      const name = mk('b', '', b, p.name);
+      let mini = null, val = null;
+      if (p.kind === 'level') {
+        mini = mk('span', 'rw-tune-mini', b);
+        for (let i = 0; i < p.max; i++) mk('i', '', mini);
+      } else val = mk('small', '', b);
+      partEls[p.id] = { el: b, name, mini, val };
+    }
+  }
+  function renderLevel(d) {
+    const step = mk('div', 'rw-tune-step', detail);
+    const minus = btn('rw-ui-btn', step, '', () => handlers.onStep(-1), 'One level down');
+    minus.innerHTML = uiIcon('minus');
+    minus.disabled = d.draft <= 0;
+    minus.dataset.role = 'tune-minus';
+    // The bar is a picture (the minus and plus are the 48 px controls).
+    const bar = mk('div', 'rw-tune-bar', step);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', d.name + ' level ' + d.draft + ' of ' + d.max + ', fitted ' + d.now);
+    bar.dataset.role = 'tune-bar';
+    for (let i = 1; i <= d.max; i++) {
+      // fitted and kept: orange; added by the preview: green; fitted but taken off in the preview: outlined.
+      const cls = i <= Math.min(d.now, d.draft) ? 'rw-fit' : i <= d.draft ? 'rw-add' : i <= d.now ? 'rw-cut' : '';
+      mk('i', cls, bar, String(i)).dataset.level = String(i);
+    }
+    const plus = btn('rw-ui-btn', step, '', () => handlers.onStep(1), 'One level up');
+    plus.innerHTML = uiIcon('plus');
+    plus.disabled = d.draft >= d.max;
+    plus.dataset.role = 'tune-plus';
+    const figs = mk('div', 'rw-tune-figs', detail);
+    figs.dataset.role = 'tune-figures';
+    for (const r of d.rows) {
+      mk('span', '', figs, r.label);
+      // "142 -> 168 hp": the fitted figure, then the preview's (green when better).
+      const unit = r.after.replace(/^[-\d.,]+/, '');
+      const v = mk('b', '', figs, (unit && r.before.endsWith(unit) ? r.before.slice(0, -unit.length) : r.before) + ' → ');
+      mk('em', r.better > 0 ? 'rw-up' : r.better < 0 ? 'rw-down' : '', v, r.after);
+    }
+  }
+  function renderChoice(d) {
+    const box = mk('div', d.swatch ? 'rw-tune-sw' : 'rw-tune-opts', detail);
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', d.name);
+    d.options.forEach((o, i) => {
+      const b = btn(o.picked ? 'rw-pick' : '', box, '', () => handlers.onOption(i), o.name + (o.sub ? ', ' + o.sub : ''));
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(!!o.picked));
+      b.dataset.opt = String(i);
+      if (d.swatch) {
+        if (o.color != null) b.style.background = hex(o.color);
+        else b.textContent = 'Stock';
+      } else {
+        mk('span', '', b, o.name);
+        if (o.sub) mk('small', '', b, o.sub);
+      }
+      if (o.locked) b.disabled = true;
+    });
+  }
+  return {
+    el,
+    show(view) {
+      const key = view.car + ':' + view.parts.map((p) => p.id).join(',');
+      if (key !== builtFor) { buildGrid(view); builtFor = key; }
+      carEl.textContent = 'Tuning: ' + view.car;
+      for (const p of view.parts) {
+        const it = partEls[p.id];
+        it.el.classList.toggle('rw-pick', p.id === view.sel);
+        it.el.setAttribute('aria-selected', String(p.id === view.sel));
+        it.el.setAttribute('aria-label', p.name + ', ' + (p.kind === 'level' ? 'level ' + p.level + ' of ' + p.max : p.value));
+        if (it.mini) for (let i = 0; i < it.mini.children.length; i++) it.mini.children[i].classList.toggle('rw-on', i < p.level);
+        if (it.val) it.val.textContent = p.value;
+      }
+      const d = view.detail;
+      partEl.textContent = d.name + (d.kind === 'level' ? ': level ' + d.draft : '');
+      detail.textContent = '';
+      if (d.kind === 'level') renderLevel(d);
+      else renderChoice(d);
+      const msg = mk('div', 'rw-tune-msg', detail, d.message || '');
+      msg.setAttribute('aria-live', 'polite');
+      msg.dataset.role = 'tune-message';
+      if (view.balanceText) mk('div', 'rw-tune-bal', detail, 'You have ' + view.balanceText).dataset.role = 'tune-balance';
+      if (d.action) {
+        const a = btn('rw-ui-btn rw-ui-primary rw-tune-act', detail, d.action.label, () => handlers.onAction());
+        a.disabled = !d.action.enabled;
+        a.dataset.role = 'tune-action';
+      }
+      open = true;
+      el.classList.add('rw-tune-open');
+    },
+    hide() {
+      open = false;
+      el.classList.remove('rw-tune-open');
+    },
+    isOpen: () => open,
+  };
+}

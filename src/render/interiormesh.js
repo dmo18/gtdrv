@@ -157,6 +157,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0) 
     stats: { draws: byColor.size + people.length, triangles, boxes: layout.boxes.length },
     setCar,
     get carKey() { return carKey; },
+    get carMesh() { return carMesh; }, // the display car (systems/tuning.js previews a kit on it)
     update() {
       for (let i = 0; i < people.length; i++) updatePersonMesh(people[i].mesh, people[i].w, 1);
     },
