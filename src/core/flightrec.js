@@ -25,6 +25,8 @@ export const BUSY_MS = 12; // a frame whose own steps took this long was late be
 export const JUMP_M = 0.3; // 1 ft
 export const BACK_M = 0.12;
 export const CAM_JUMP_M = 0.45;
+import { CONTACT_GAP } from './contact.js';
+
 const QUIET_FRAMES = 20; // after a collision or teleport nothing counts as a jump
 
 const FIELDS = ['ms', 'work', 'moved', 'x', 'z', 'heading', 'speed', 'cx', 'cz', 'car', 'ped'];
@@ -148,7 +150,7 @@ export function summarize(rec, seconds = rec.seconds) {
   if (!frames) return out;
   const sorted = new Float32Array(frames);
   const ago = new Float32Array(frames); // seconds before the newest frame's end
-  let t = span, sumCalls = 0, sumTris = 0, sumSpeed = 0, quiet = QUIET_FRAMES, lastTags = 0;
+  let t = span, sumCalls = 0, sumTris = 0, sumSpeed = 0, quiet = QUIET_FRAMES, lastTags = 0, lastHit = Infinity;
   for (let k = 0; k < frames; k++) {
     const i = at(k), ms = rec.ms[i], tags = rec.tags[i];
     t -= ms / 1000;
@@ -168,8 +170,14 @@ export function summarize(rec, seconds = rec.seconds) {
     if (sp > out.speed.max) out.speed.max = sp;
     if (rec.car[i] < out.nearest.car) out.nearest.car = rec.car[i];
     if (rec.ped[i] < out.nearest.ped) out.nearest.ped = rec.ped[i];
-    // Events: each tag once per run of frames that carry it.
-    const fresh = tags & ~lastTags & ~TAG.long;
+    // Events: each tag once per run of frames that carry it; a collision
+    // once per contact episode (core/contact.js: frames that touch with
+    // gaps under CONTACT_GAP s are one episode, not one event a gap).
+    let fresh = tags & ~lastTags & ~TAG.long;
+    if (tags & TAG.collision) {
+      if (lastHit - t < CONTACT_GAP) fresh &= ~TAG.collision;
+      lastHit = t;
+    }
     if (fresh) out.events.push({ ago: ago[k], tags: fresh, x: rec.x[i], z: rec.z[i] });
     lastTags = tags;
     if (tags & TAG.mark) out.marks.push({ ago: ago[k], x: rec.x[i], z: rec.z[i], speed: rec.speed[i], worstMs: 0, jumpM: 0 });

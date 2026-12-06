@@ -1,0 +1,25 @@
+{
+  "item": "wedge",
+  "pass": true,
+  "ms": 53600,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "runs": 18,
+    "maxRecorderEvents": 6,
+    "maxStuckS": 0.7,
+    "unsticks": 30,
+    "maxStepsWithEvent": 6,
+    "parkedNear": 2,
+    "curbCirclesNear": 3
+  },
+  "pictures": [
+    "docs/preview/seen-wedge-spot.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

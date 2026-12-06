@@ -87,6 +87,7 @@ import { createGarages, favoriteCar } from './systems/garages.js';
 import { registerExploreScreens } from './ui/explore.js';
 import { SEA_LEVEL } from './world/ground.js';
 import { createRotationGate } from './core/launch.js';
+import { staticTouch, pairTouch } from './core/contact.js';
 
 const SKY = 0x9fc8e8;
 // Street tiles built before the first frame (docs/PERF.md, 0.13.8
@@ -630,6 +631,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   registerExploreScreens(game);
 
   // --- Simulation step. ---
+  // A crash between two crafts: the event once per contact episode
+  // (core/contact.js); a pair pressed together sent it every step.
+  function crash(a, b) {
+    const st = Math.max(a.impact, b.impact);
+    if (pairTouch(a, b, game.time, st)) events.emit('vehicleCrash', a, b, st);
+  }
   function fixedUpdate(dt) {
     // Lets button and tilt steering ramp smoothly, independent of frame rate.
     touch.update(dt);
@@ -677,7 +684,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         v.boostSeen = v.boostOn;
         events.emit('boost', { craft: v.kind, on: v.boostOn, vehicle: v });
       }
-      if (v.impact > 0) events.emit('vehicleImpact', v, v.impact);
+      // One event per contact episode (core/contact.js), not one per step.
+      if (v.impact > 0 && staticTouch(v, game.time, v.impact)) events.emit('vehicleImpact', v, v.impact);
       // A parked car that has settled goes back to sleep.
       if ((v.kind === 'car' || v.kind === 'tank') && !v.driver && !v.controls && Math.abs(v.speed) < 0.02 && Math.abs(v.yawRate) < 0.02) {
         v.asleep = true;
@@ -695,28 +703,28 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
           // Only aircraft that are moving need checking against others.
           if (aAir && (a.driver || Math.abs(a.speed) > 1) && collideAircraft(a, b)) {
             b.asleep = false;
-            events.emit('vehicleCrash', a, b, Math.max(a.impact, b.impact));
+            crash(a, b);
           } else if (bAir && (b.driver || Math.abs(b.speed) > 1) && collideAircraft(b, a)) {
             a.asleep = false;
-            events.emit('vehicleCrash', a, b, Math.max(a.impact, b.impact));
+            crash(a, b);
           }
           continue;
         }
         // Tanks shove, ram and crush any ground craft (docs/ARMS.md section 3).
         if (a.kind === 'tank' || b.kind === 'tank') {
-          if ((a.kind === 'tank' ? collideTank(a, b) : collideTank(b, a)) && Math.max(a.impact, b.impact) > 1) events.emit('vehicleCrash', a, b, Math.max(a.impact, b.impact));
+          if ((a.kind === 'tank' ? collideTank(a, b) : collideTank(b, a)) && Math.max(a.impact, b.impact) > 1) crash(a, b);
           continue;
         }
         if (a.kind !== b.kind) continue;
         if (a.kind === 'boat') {
-          if (collideBoats(a, b)) events.emit('vehicleCrash', a, b, Math.max(a.impact, b.impact));
+          if (collideBoats(a, b)) crash(a, b);
           continue;
         }
         if (a.kind !== 'car') continue;
         if (collideVehicles(a, b)) {
           a.asleep = false;
           b.asleep = false;
-          events.emit('vehicleCrash', a, b, Math.max(a.impact, b.impact));
+          crash(a, b);
         }
       }
     }

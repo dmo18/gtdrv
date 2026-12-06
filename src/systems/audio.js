@@ -14,6 +14,7 @@
 //   no AudioContext. render() never throws.
 
 import { createRng } from '../core/rng.js';
+import { inContact } from '../core/contact.js';
 import { windGain } from '../core/speedsense.js';
 import { createBank } from '../audio/banks.js';
 import { WEAPONS } from '../core/weapons.js';
@@ -557,7 +558,11 @@ export function createAudio(game) {
       pv.prevVy = vy;
     }
 
-    // scrape loop while impacts keep coming
+    // scrape loop while impacts keep coming: the impact events come once
+    // per contact episode (core/contact.js), so a car still rubbing along
+    // something keeps it going while it moves (not while it sits pressed
+    // against it: that was a scrape at 0 mph)
+    if (isCar && speed > 1.5 && inContact(c, fin(game.time))) scrapeT = now;
     const scraping = now - scrapeT < 0.16;
     set(fx.scrape.g.gain, scraping ? scrapeLevel * clamp(speed / 8, 0.25, 1) : 0, now, scraping ? 0.03 : 0.08);
     if (fx.scrape.s) set(fx.scrape.s.playbackRate, 0.85 + 0.3 * sf, now);

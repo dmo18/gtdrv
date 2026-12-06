@@ -295,6 +295,12 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     // how far past the limit the front is pushing (0..1, understeer).
     slipF: 0, push: 0,
     impact: 0,
+    // Contact episodes (core/contact.js, set by the game loop): when the car
+    // last touched static geometry / another craft and the hardest hit since.
+    touchT: undefined, touchPeak: undefined, rubT: undefined, rubPeak: undefined,
+    // Unsticking (stepVehicle): seconds spent pressed slowly against
+    // something, and the pushes other cars gave it since its last step.
+    grind: 0, pushX: 0, pushZ: 0, unsticks: 0,
     driver: null,
     wrecked: false,
     onFire: false,
@@ -876,6 +882,16 @@ export function steerToward(cur, target, lockRate, returnRate, dt) {
 }
 
 const MAX_SUBSTEP_MOVE = 0.3; // meters per collision sub-step
+// Unsticking (owner report 0.18.0, Ocean Drive: a car pressed against a
+// parked car touched it on every step at 0 mph): the player's car held
+// against the same thing under GRIND_V for GRIND_T s with the gas or the
+// brake on is pushed UNSTICK_D m out along the contact's normal and given
+// UNSTICK_V m/s away from it, a small bounce, instead of grinding there.
+export const GRIND_V = 1.0, GRIND_T = 0.5, UNSTICK_D = 0.12, UNSTICK_V = 1.0;
+// The pushes of this step's contacts (summed in contact()): their sum and
+// the sum of their lengths (a car squeezed between two opposite faces has
+// no way out by a push: the sum is small against the lengths).
+let CN_X = 0, CN_Z = 0, CN_L = 0;
 
 export function stepVehicle(v, controls, dt, world) {
   const s = v.spec;
@@ -1311,6 +1327,7 @@ export function stepVehicle(v, controls, dt, world) {
   const hs = dt / n;
   const col = world && world.collision;
   let maxClose = 0;
+  CN_X = 0; CN_Z = 0; CN_L = 0;
   for (let k = 0; k < n; k++) {
     v.x += v.vx * hs;
     v.z += v.vz * hs;
@@ -1319,6 +1336,10 @@ export function stepVehicle(v, controls, dt, world) {
       if (c > maxClose) maxClose = c;
     }
   }
+
+  if (controls && controls.steerShape) unstick(v, throttle > 0.1 || brake > 0.1, dt, col);
+  v.pushX = 0;
+  v.pushZ = 0;
 
   // Keep the car on land.
   const city = world && world.city;
@@ -1344,6 +1365,38 @@ export function stepVehicle(v, controls, dt, world) {
   if (!Number.isFinite(v.pitch + v.roll + v.pitchV + v.rollV + v.rpm + v.accelX + v.steer + v.brakeP + v.slide + v.slideV + v.curv + v.drift)) {
     v.pitch = 0; v.roll = 0; v.pitchV = 0; v.rollV = 0; v.rpm = IDLE; v.accelX = 0; v.steer = 0; v.brakeP = 0; v.slide = 0; v.slideV = 0; v.curv = 0; v.drift = 0;
   }
+}
+
+// The player's car pressed slowly against something (a wall, a post, a
+// parked car) with the pedal held: after GRIND_T s it is pushed out and
+// bounced away, so it never sits grinding there. The contacts of this
+// step (CN_*) and the pushes other cars gave it (v.pushX, v.pushZ) say
+// which way is out.
+function unstick(v, pressing, dt, col) {
+  const px = v.pushX || 0, pz = v.pushZ || 0;
+  const nx = CN_X + px, nz = CN_Z + pz, len = CN_L + Math.hypot(px, pz);
+  const slow = v.vx * v.vx + v.vz * v.vz < GRIND_V * GRIND_V;
+  if (!slow || !pressing) {
+    v.grind = 0;
+    return;
+  }
+  if (!(len > 0)) return; // no contact this step: keep the count
+  v.grind = (v.grind || 0) + dt;
+  if (v.grind < GRIND_T) return;
+  v.grind = 0;
+  const nl = Math.hypot(nx, nz);
+  if (!(nl > 0.2 * len)) return; // squeezed from both sides: no way out by a push
+  const ux = nx / nl, uz = nz / nl;
+  v.x += ux * UNSTICK_D;
+  v.z += uz * UNSTICK_D;
+  const vn = v.vx * ux + v.vz * uz;
+  if (vn < UNSTICK_V) {
+    v.vx += (UNSTICK_V - vn) * ux;
+    v.vz += (UNSTICK_V - vn) * uz;
+  }
+  v.unsticks = (v.unsticks || 0) + 1;
+  // Never into something else.
+  if (col) collideStatic(v, col);
 }
 
 // A knock to the body: suspension travel and a jolt to the springs.
@@ -1453,6 +1506,9 @@ function contact(v, dx, dz, ox, oz, inertiaK) {
   if (d < 1e-9) return 0;
   v.x += dx;
   v.z += dz;
+  CN_X += dx;
+  CN_Z += dz;
+  CN_L += d;
   const nx = dx / d, nz = dz / d;
   // Velocity of the contact point (linear + rotation).
   const pvx = v.vx - v.yawRate * oz;
@@ -1641,11 +1697,16 @@ export function collideVehicles(a, b) {
   if (best <= 0) return false;
   const ima = 1 / sa.mass, imb = 1 / sb.mass;
   const sum = ima + imb;
-  // Positional separation, mass weighted.
-  a.x -= bnx * best * (ima / sum);
-  a.z -= bnz * best * (ima / sum);
-  b.x += bnx * best * (imb / sum);
-  b.z += bnz * best * (imb / sum);
+  // Positional separation, mass weighted (and kept for the unsticking).
+  const pa = best * (ima / sum), pb = best * (imb / sum);
+  a.x -= bnx * pa;
+  a.z -= bnz * pa;
+  b.x += bnx * pb;
+  b.z += bnz * pb;
+  a.pushX = (a.pushX || 0) - bnx * pa;
+  a.pushZ = (a.pushZ || 0) - bnz * pa;
+  b.pushX = (b.pushX || 0) + bnx * pb;
+  b.pushZ = (b.pushZ || 0) + bnz * pb;
   // Relative velocity along the normal (b relative to a).
   const rvn = (b.vx - a.vx) * bnx + (b.vz - a.vz) * bnz;
   if (rvn < 0) {
