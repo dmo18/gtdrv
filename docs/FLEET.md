@@ -145,8 +145,8 @@ Paint is one clearcoated material per color; dark colors read metallic, pale one
 
 | level | range | triangles | draws | what it is |
 |---|---|---|---|---|
-| L0 | under 20 m, at most 4 cars (the nearest; the player's own always) | 5,900 to 6,600 | 4 | body with cabin (seats, dash, steering wheel on the left), see-through glass with the contact shadow, lamps (head, tail, plate), four instanced wheels |
-| L1 | 20 to 60 m | about 1,300 | 1 | the mid body with the glass as a dark band, lamp lenses as vertex color bands (lit at night), grille, rear plate, four plain wheels, all one mesh in the paint material |
+| L0 | under 20 m, at most 4 cars (the nearest; the player's own always) | 5,900 to 6,600 (cars 6,100 to 6,530 since the body remodel) | 4 | body with cabin (seats, dash, steering wheel on the left), see-through glass with the contact shadow, lamps (head, tail, plate), four instanced wheels |
+| L1 | 20 to 60 m | 1,190 to 1,330 | 1 | the mid body with the glass as a dark band, lamp lenses as vertex color bands (lit at night), grille, rear plate, four plain wheels, all one mesh in the paint material |
 | L2 | 60 to 170 m, and the static parked cars in lots | about 290 | 1 (one per model in a lot) | an 8-section lofted shell: hood, cabin with tumblehome, dark glass band and roof rail, trunk deck or bed, wheel arcs, wheels with a hub, lamp dots and grille |
 
 Never a part-drawn car (0.16, owner report "four wheels appear first and then a car
@@ -159,6 +159,16 @@ By quality tier the full body (L0) is drawn to 20 m for 1 car on Low, to 28 m fo
 on Normal and to 34 m for 6 cars on High (`FLEET_L0_TIER_M`, `FLEET_L0_TIER_MAX`); Normal
 and High also take more of the sky in the clear coat, the chrome and the wheel rims
 (`CAR_GLOSS`), Low keeps the plain paint. Seen in the game: `npm run seen -- cars`.
+
+Body remodel (2026-12-06, `test/bodies.test.js`, seen in the game: `npm run seen -- bodies`):
+each fender is a blister that stands out of the body side over its wheel (`flareAt`,
+`BLISTER`; the hood and trunk keep the plain width, `deckW`), the shoulder line drops a
+little over the hood and trunk so the hood center crowns over the fender tops
+(`crownDrop`), the near loft has 50 sections or more, pickups and the box truck carry a
+bright bumper bar and SUVs and vans a dark one (`bumper`), the mirrors are larger. The
+one-draw level (L1) shades smooth (crease 0.12 in place of hard folds), its arches are
+round and stand on the sill, and its wheels have a domed sidewall, a tread and five
+spokes over dark gaps. Service vehicles and the four old-kit cars are not remodeled.
 
 Past 170 m a fleet body is not drawn. Lot cars: up to 6 within 24 m are the L1 body
 (one instanced draw per color), the rest the L2 shell, one instanced mesh per model with

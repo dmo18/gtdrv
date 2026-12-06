@@ -8,6 +8,28 @@ Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
 
+## Car bodies remodeled: fenders, crowned hoods, smooth one-draw level (2026-12-06; not released, branch `worktree-bodies`)
+
+Owner report: "the cars look bad", bodies were never remodeled. Code: `src/render/carbody.js` only. Tests: `test/bodies.test.js` (8 tests; 7 of them fail on the 0.17.0 bodies). Proof in the running game: `npm run seen -- bodies` (`scripts/seen/bodies.mjs`): 12 bodies at three angles, noon and night on Normal, noon on Low; pictures `docs/preview/seen-bodies-before-*.jpg` and `seen-bodies-after-*.jpg`, numbers `docs/seen/bodies-before.json` and `docs/seen/bodies.json`.
+
+Still wrong (first):
+- On Normal and High the before and after pictures are hard to tell apart at phone size. The near body gained fender blisters (2 to 4 in), a crowned hood, about 8 percent more sections, bumper bars and larger mirrors, but it is the same loft kit with the same faces. It is a refinement, not the new realistic fleet the owner asked for. The visible gain is on the one-draw level (every car but the player's on Low, and 28 to 60 m on Normal): smooth shading in place of facets, round arches, spoked wheels.
+- Grille, headlights and taillights are still flat colored patches on the body skin, with no depth, no lens housing and no separate bumper part. The bumper bar is a color band, not a shape. Door lines are thin dark strips. There are no door handles.
+- The far shell (past 60 m, and lot cars) is unchanged and still blocky.
+- Service vehicles (ambulance, fire engine, garbage truck, tow truck) and the four old-kit cars were not remodeled. Trucks and buses got only the denser loft, no blisters.
+- The luxury sedan and the muscle coupe differ from the plain sedan mostly by proportions; nobody judged whether each class reads as its type.
+- The school bus one-draw level is 16 triangles heavier (1,926 against 1,910). The Low street with 20 cars is at 119,756 triangles against the 120,000 cap (119,532 before): 244 triangles of room.
+- Frame time: headless Chromium on a CPU renderer on a shared, loaded machine. The draw time on the street with 20 cars moved between 2 and 6 ms from run to run for the old and the new build alike (Normal: old 2.8 and 3.9, new 3.0 and 5.8), so no difference can be shown either way. Nothing was tried on a phone.
+- `node scripts/seen.mjs a2 --quick` failed twice on its 30 fps floor check (`slow_floorHeld` 0) while the machine was loaded (load average 5 to 7); the 0.17.0 build failed the same check in the same hour, and its program and triangle budgets passed (Low 46 programs, 105,441 triangles). The stored `docs/seen/a2.json` is the earlier passing run, not rerun on a quiet machine.
+- Not run: `npm run gate`, `npm run test:perf`, rain, the other maps, the other seen scripts.
+
+What changed:
+- Fleet cars: each fender stands out of the side over its wheel and fades above mid height (`flareAt`, `BLISTER`, `deckW`); the shoulder line drops over hood and trunk so the hood crowns (`crownDrop`; not on the mid-engine sports car or the convertible); rounder deck sections; 50 or more loft sections; 16-point lamp outlines; chrome bumper bars on pickups and the box truck, dark ones on the SUV and the van; larger mirrors.
+- One-draw level: crease 0.12 (smooth shading), arches round and standing on the sill with no twisted panels beside them, wheels with 12 segments, a domed sidewall, a tread and five spokes.
+- Numbers (Normal, per car, before to after): triangles 5,676..6,056 to 6,116..6,528 (box truck 6,028 to 6,308), 4 draws (police 5), unchanged. One-draw level 1,288..1,372 to 1,192..1,324. Far shell unchanged (264..300). Street with 20 cars: Low 101 calls, 119,756 triangles, 46 programs; Normal 138 calls, 209,478 triangles, 58 programs; High 133 calls, 207,263 triangles, 58 programs. Programs did not change on any tier.
+- Checks run: build, lint, `npm run test:ci` (1658 pass), `node scripts/smoke.mjs --extra --no-build`, `seen cars --quick` and `seen b3 --quick` pass; `seen a2 --quick` as above.
+
+
 ## Game feel: handling by car type, speed sense, crashes, first person wheels (2026-12-04; not released, branch `worktree-feel`)
 
 Owner direction: `docs/FEEL.md`. Data: `src/core/feelprofile.js` (one row per car class, crash feel), `src/core/speedsense.js` (camera, speed lines, wind). Hooks: `src/entities/vehicle.js` (the player's car in Arcade only), `src/render/chasecam.js`, `src/render/effects.js`, `src/render/carinterior.js`, `src/systems/audio.js`, `src/game.js`. Tests: `test/feel.test.js` (11 tests). Proof in the running game: `npm run seen -- feel` (`scripts/seen/feel.mjs`; numbers `docs/seen/feel-after.json`, the same script on the 0.17.0 code `docs/seen/feel-before.json`; pictures `docs/preview/seen-feel-before-*.png` and `seen-feel-after-*.png`).
