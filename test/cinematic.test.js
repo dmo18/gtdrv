@@ -6,24 +6,38 @@ import { createChaseCamera } from '../src/render/chasecam.js';
 import {
   SLOWMO, PULL, createSlowMo, createPullback, pullCurve, isBigKill, createCinematic, createHitStop, FREEZE,
 } from '../src/systems/cinematic.js';
-import { wantedStars, unitsFor, LEVEL_RULES, COOLDOWN, createHeat, updateHeat } from '../src/systems/police.js';
+import { wantedStars, unitsFor, groundFor, pursuitCap, LEVEL_RULES, COOLDOWN, MAX_HEAT, createHeat, updateHeat } from '../src/systems/police.js';
 import { createEvents } from '../src/core/events.js';
 
-test('wanted stars: one per heat level, a fifth when the helicopter is up', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map((l) => wantedStars(l, false)), [0, 1, 2, 3, 4]);
-  assert.equal(wantedStars(4, true), 5);
-  assert.equal(wantedStars(3, true), 3, 'no fifth star below the top level');
-  assert.equal(wantedStars(9, false), 4);
-  assert.equal(wantedStars(-1, true), 0);
+// The five-star ladder (owner 2026-12-06): 1 patrol cars, 2 more cars and
+// roadblocks, 3 the helicopter, 4 SWAT vans, 5 the tank and army trucks.
+test('wanted stars: one per heat level, five at most', () => {
+  assert.equal(MAX_HEAT, 5);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((l) => wantedStars(l)), [0, 1, 2, 3, 4, 5]);
+  assert.equal(wantedStars(9), 5);
+  assert.equal(wantedStars(-1), 0);
 });
 
-test('each heat level is harsher: more units, quicker response, faster cars, heli only at the top', () => {
-  for (let l = 1; l <= 4; l++) {
+test('each heat level is harsher: more units, quicker response, faster cars; roadblocks from 2, heli from 3, SWAT at 4, military at 5', () => {
+  assert.equal(LEVEL_RULES.length, MAX_HEAT + 1);
+  for (let l = 1; l <= MAX_HEAT; l++) {
     const a = LEVEL_RULES[l - 1], b = LEVEL_RULES[l];
-    assert.ok(b.units >= a.units && b.every <= a.every && b.launch >= a.launch && b.pace >= a.pace);
+    assert.ok(groundFor(l, 3) >= groundFor(l - 1, 3) && b.every <= a.every && b.launch >= a.launch && b.pace >= a.pace, `level ${l}`);
+    assert.ok(b.cap > a.cap, `level ${l} cap`);
   }
-  assert.ok(unitsFor(4, 3) > unitsFor(3, 3));
-  assert.deepEqual(LEVEL_RULES.map((r) => r.heli), [false, false, false, false, true]);
+  assert.ok(unitsFor(3, 3) > unitsFor(2, 3) && unitsFor(2, 3) > unitsFor(1, 3));
+  assert.ok(groundFor(4, 3) > groundFor(3, 3) && groundFor(5, 3) > groundFor(4, 3));
+  assert.deepEqual(LEVEL_RULES.map((r) => r.block), [false, false, true, true, true, true]);
+  assert.deepEqual(LEVEL_RULES.map((r) => r.heli), [false, false, false, true, true, true]);
+  assert.deepEqual(LEVEL_RULES.map((r) => r.swat > 0), [false, false, false, false, true, true]);
+  assert.deepEqual(LEVEL_RULES.map((r) => r.military > 0 && r.tank), [false, false, false, false, false, true]);
+  // Phone budget: every active pursuer, helicopter and tank included.
+  assert.deepEqual([1, 2, 3, 4, 5].map(pursuitCap), [3, 5, 6, 8, 10]);
+  for (let l = 1; l <= MAX_HEAT; l++) {
+    const r = LEVEL_RULES[l];
+    const most = groundFor(l, 3) + (r.block ? 2 : 0) + (r.heli ? 1 : 0) + (r.tank ? 1 : 0);
+    assert.ok(most <= pursuitCap(l), `level ${l}: ${most} units fit the cap ${pursuitCap(l)}`);
+  }
 });
 
 test('heat cooldown fills while unseen and the level resets when it is full', () => {

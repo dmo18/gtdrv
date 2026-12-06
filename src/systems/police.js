@@ -35,23 +35,23 @@ import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { TANK_SPECS } from '../entities/tank.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { tierFor } from '../core/tiers.js';
+import {
+  heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
+  createHeat, resetHeat, updateHeat, updateBust, escapeReward,
+} from '../core/heat.js';
 
-// --- Heat rules. ---
+// --- Heat rules (the ladder itself: src/core/heat.js). ---
+export * from '../core/heat.js';
 
 export const TOWN_LIMIT = 22; // m/s
-export const HEAVY_SPEEDING = 6; // m/s over the limit that counts
 export const RAM_SPEED = 6; // closing speed (m/s) that counts as ramming
 // No star for car contact under 11 mph of relative speed, or for breaking
 // props (docs/PLAN_V3.md 2.3 item 6): RAM_SPEED (13.4 mph) is above it, and
 // a startled pedestrian counts only with the car at this speed or more.
 export const STAR_CONTACT_MPH = 11;
 export const STAR_CONTACT = STAR_CONTACT_MPH / 2.23694; // m/s
-export const MAX_HEAT = 4;
 export const SIGHT = 90; // police see this far, given a clear line
 let sightNow = SIGHT; // SIGHT shortened by fog (updated each tick)
-export const COOLDOWN = [0, 12, 18, 25, 32]; // seconds out of sight to escape
-export const FINE_PER_LEVEL = 60; // legacy helper only: busts no longer fine
-export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 // Violence heat (COMBAT.md "Police").
 export const VIOLENCE = {
   shot: 0.3, civHit: 0.6, civDown: 1, officerHit: 1, officerDown: 1.5,
@@ -59,157 +59,9 @@ export const VIOLENCE = {
 };
 export const WITNESS_DIST = 40;
 export const OFFICERS_MAX = 4;
-// What each heat level brings. units: patrol cars on the chase; every: seconds
-// between spawn attempts (faster response); launch: m/s a new chase car starts
-// at (it arrives already moving); pace: top-speed multiplier of chase cars;
-// heli: a police helicopter joins (roadblocks come at the top level too).
-export const LEVEL_RULES = [
-  { units: 0, every: 1.2, launch: 12, pace: 1, heli: false },
-  { units: 1, every: 1.2, launch: 12, pace: 1, heli: false },
-  { units: 2, every: 1.0, launch: 14, pace: 1.05, heli: false },
-  { units: 3, every: 0.8, launch: 17, pace: 1.1, heli: false },
-  { units: 4, every: 0.6, launch: 21, pace: 1.16, heli: true },
-];
-const rulesFor = (level) => LEVEL_RULES[Math.max(0, Math.min(MAX_HEAT, level | 0))];
-// Chase cars wanted at a level. `max` is the system's base cap; the top
-// level may field one more car than it.
-export const unitsFor = (level, max = 3) => Math.min(rulesFor(level).units, max + (level >= MAX_HEAT ? 1 : 0));
-// HUD stars 0..5: one per heat level, the fifth once the helicopter is up.
-export const wantedStars = (level, heliUp = false) => {
-  const l = Math.max(0, Math.min(MAX_HEAT, level | 0));
-  return l >= MAX_HEAT && heliUp ? 5 : l;
-};
-// Heat 5 (the helicopter is up): one police tank rolls in; a wrecked or bailed
-// one is replaced after a pause.
 export const TANK_DELAY = 8, TANK_REPEAT = 60; // s after the fifth star / after losing a tank
 export const TANK_MAX = 1;
-const HELI_DELAY = 6, HELI_REPEAT = 30; // s after reaching the top level / after losing a heli
-const GRACE = 4; // seconds between level steps
-const RAM_POINTS = 1;
-const PED_POINTS = 0.5;
-const SPEED_DELAY = 3; // seconds of seen speeding before it counts
-const SPEED_RATE = 0.15; // points per second after that
-const POINT_DECAY = 0.03;
-const CALM_TIME = 10;
-const BUST_TIME = 2.5;
-const BUST_SPEED = 2;
-const BUST_DIST_CAR = 7;
-const BUST_DIST_FOOT = 5;
-
-export function createHeat() {
-  return {
-    level: 0,
-    ceiling: MAX_HEAT, // the level a street event's heat escape lets it climb to (events.js); MAX_HEAT: no limit
-    points: 0, // pending infractions; 1 point = one level step
-    calm: 0, // seconds since the last infraction
-    grace: 0,
-    unseen: 0, // seconds continuously out of sight
-    cooldown: 0, // 0..1 progress toward escaping (HUD blink)
-    speedTime: 0,
-    bustTime: 0,
-    escapedLevel: 0, // level of the last escape (for the reward)
-  };
-}
-
-export function resetHeat(heat, grace = 0) {
-  heat.level = 0;
-  heat.points = 0;
-  heat.calm = 0;
-  heat.grace = grace;
-  heat.unseen = 0;
-  heat.cooldown = 0;
-  heat.speedTime = 0;
-  heat.bustTime = 0;
-  return heat;
-}
-
-// One step of the heat rules. Returns 'up' when the level rose,
-// 'escaped' (once) when the police lost the player, else null.
-// facts: { speeding, crashedTraffic, startledPed, seenByPolice, inCar,
-//          atSea, airborne, enabled, violence (heat points this step) }
-export function updateHeat(heat, dt, facts) {
-  if (!facts || facts.enabled === false) {
-    resetHeat(heat);
-    return null;
-  }
-  if (!(dt > 0)) return null;
-  if (heat.grace > 0) heat.grace = Math.max(0, heat.grace - dt);
-  const away = !!(facts.atSea || facts.airborne);
-  const seen = !!facts.seenByPolice && !away;
-
-  let add = 0;
-  if (facts.crashedTraffic) add += RAM_POINTS;
-  if (facts.startledPed) add += PED_POINTS;
-  if (facts.violence > 0 && Number.isFinite(facts.violence)) add += facts.violence;
-  const speeding = facts.inCar && !away ? +facts.speeding || 0 : 0;
-  if (speeding > HEAVY_SPEEDING && seen) {
-    heat.speedTime += dt;
-    if (heat.speedTime > SPEED_DELAY) add += SPEED_RATE * dt;
-  } else {
-    heat.speedTime = Math.max(0, heat.speedTime - dt * 0.5);
-  }
-  // Pending points fade only after a calm spell.
-  if (add > 0) {
-    heat.points = Math.min(heat.points + add, heat.level >= MAX_HEAT ? 1 : 1.5);
-    heat.calm = 0;
-  } else if ((heat.calm += dt) > CALM_TIME) heat.points = Math.max(0, heat.points - POINT_DECAY * dt);
-
-  if (heat.level >= heat.ceiling && heat.points > 0.9) heat.points = 0.9; // at the ceiling: no step up
-  if (heat.points >= 1 && heat.grace <= 0 && heat.level < MAX_HEAT) {
-    heat.level++;
-    heat.points -= 1;
-    heat.grace = GRACE;
-    heat.unseen = 0;
-    heat.cooldown = 0;
-    return 'up';
-  }
-  if (heat.level >= MAX_HEAT && heat.points > 1) heat.points = 1;
-
-  if (heat.level > 0) {
-    if (seen) heat.unseen = 0;
-    else heat.unseen += dt * (away ? 1.5 : 1);
-    const need = COOLDOWN[heat.level];
-    heat.cooldown = clamp(heat.unseen / need, 0, 1);
-    if (heat.unseen >= need) {
-      heat.escapedLevel = heat.level;
-      resetHeat(heat, 2);
-      return 'escaped';
-    }
-  } else {
-    heat.unseen = 0;
-    heat.cooldown = 0;
-  }
-  return null;
-}
-
-// Pulled over? facts: { playerSpeed, copDist (nearest police car center,
-// meters), onFoot, inCar }. Returns true on the step the bust happens.
-export function updateBust(heat, dt, facts) {
-  if (heat.level <= 0 || !facts) {
-    heat.bustTime = 0;
-    return false;
-  }
-  const d = facts.copDist;
-  if (facts.onFoot) {
-    heat.bustTime = 0;
-    return d < BUST_DIST_FOOT;
-  }
-  if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED && d < BUST_DIST_CAR) {
-    heat.bustTime += dt;
-    if (heat.bustTime >= BUST_TIME) {
-      heat.bustTime = 0;
-      return true;
-    }
-  } else heat.bustTime = 0;
-  return false;
-}
-
-export function bustFine(level, money) {
-  const m = Number.isFinite(money) ? Math.floor(money) : 0;
-  return Math.max(0, Math.min(FINE_PER_LEVEL * Math.max(0, level | 0), m));
-}
-
-export const escapeReward = (level) => ESCAPE_REWARD_PER_LEVEL * Math.max(0, level | 0);
+const HELI_DELAY = 6, HELI_REPEAT = 30; // s after the third star / after losing a heli
 
 // Did the player ram `other` hard enough to count? Only traffic and police
 // cars count, and only when the player was the faster one into the hit:
@@ -1486,6 +1338,16 @@ const PARK_NEAR = 35; // m: held up this close to it, the car pulls over where i
 const PARK_WALK = 85; // m: held in a queue this close to the player on foot, the officers walk from there // s an officer walks back to his car at most
 const extAt = (node, e) => (e.horizontal ? node.hx : node.hz);
 const OFFICER_LOOK = { shirt: 0x26406b, trousers: 0x1a2233, skin: 0xb98060, hair: 0x22180f };
+// The four-star SWAT van and the five-star army truck: existing chassis
+// (the van, the pickup) with their own paint, strength and a siren. They
+// keep the chassis id, so bodies, handling and saves are the chassis'.
+export const SWAT_SPEC = Object.assign({}, VEHICLE_SPECS.van, {
+  label: 'Brigham Tactical', police: true, siren: true, lightbar: true, unit: 'swat', health: 2000, colors: [0x1d2633],
+});
+export const MILITARY_SPEC = Object.assign({}, VEHICLE_SPECS.pickup, {
+  label: 'Fieldguard', police: true, siren: true, unit: 'military', health: 2600, maxSpeed: 40, colors: [0x4b5a2c],
+});
+const unitOf = (v) => v.unit || 'police';
 
 export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const city = game.city;
@@ -1496,7 +1358,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const near = [];
   const facts = {
     speeding: 0, crashedTraffic: false, startledPed: false, seenByPolice: false,
-    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0,
+    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, hiding: false,
   };
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false };
   const trafficCtx = { time: 0, vehicles: game.vehicles };
@@ -1522,16 +1384,33 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   let violence = 0, lastShotStamp = NaN, officerSees = false;
   let blockCool = 0, stepTick = 0, enabledNow = true;
   let heliPilot = null, heliWait = HELI_DELAY;
+  // Pursuers on the chase: ground units by kind, and every active one
+  // (roadblocks, helicopter and tank too; capped per level, core/heat.js).
+  let chasing = 0, nPolice = 0, nSwat = 0, nMilitary = 0, pursuers = 0;
+  const unitCount = { police: 0, swat: 0, military: 0, total: 0 };
+  function countUnit(v, k) {
+    chasing += k;
+    const u = unitOf(v);
+    if (u === 'swat') nSwat += k;
+    else if (u === 'military') nMilitary += k;
+    else nPolice += k;
+  }
+  const kindCount = (v) => {
+    const u = unitOf(v);
+    return u === 'swat' ? nSwat : u === 'military' ? nMilitary : nPolice;
+  };
   let renders = 0, prebuilt = 0;
   function callOffHeli() {
     if (heliPilot && heliPilot.state !== 'done' && heliPilot.state !== 'crash') setHeliOrder(heliPilot, 'leave');
     heliPilot = null;
     heliWait = HELI_DELAY;
   }
-  // The police car, tank and helicopter meshes are built in the first
-  // seconds of play, so the first chase, tank or helicopter is no hitch.
+  // The police car, SWAT van, army truck, tank and helicopter meshes are
+  // built on the load screen (game.js warm), so no unit is a hitch.
   const warmer = createWarmer([
     ['car', VEHICLE_SPECS.police],
+    ['car', SWAT_SPEC],
+    ['car', MILITARY_SPEC],
     ['tank', TANK_SPECS.rustbackpolice],
     ['heli', AIRCRAFT_SPECS.patrolheli],
   ], 6, 5);
@@ -1625,7 +1504,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       }
     } else if (want && !idle) {
       tankWait -= dt;
-      if (tankWait <= 0 && spawnsLeft(game) > 0) {
+      if (tankWait <= 0 && spawnsLeft(game) > 0 && pursuers < pursuitCap(heat.level)) {
         if (spawnTank()) tankWait = TANK_REPEAT;
         else tankWait = 1;
       }
@@ -1762,7 +1641,8 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   // --- Officers inside cars: hurt through the car (combat.js occupants). ---
   function crewUp(v) {
-    v.occ = [HP.police, HP.police];
+    // A SWAT van or an army truck carries four.
+    v.occ = v.unit === 'swat' || v.unit === 'military' ? [HP.police, HP.police, HP.police, HP.police] : [HP.police, HP.police];
     v.occDown = occDown;
     v.copsDead = false;
   }
@@ -2044,7 +1924,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return true;
   }
 
-  function trySpawn(role) {
+  function trySpawn(role, unit = 'police') {
     if (!near.length) return null;
     const p = game.player, rng = srng, col = game.collision, pv0 = p.vehicle;
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
@@ -2098,7 +1978,14 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (be < 0 || !takeSpawn(game)) return null;
     const e = city.edges[be];
     drawnLanePoint(city, e, bf, bd, bl, LP);
-    const v = createVehicle('police', LP.x, LP.z, LP.heading, game.rng);
+    const uspec = unit === 'swat' ? SWAT_SPEC : unit === 'military' ? MILITARY_SPEC : null;
+    const v = createVehicle(uspec ? uspec.id : 'police', LP.x, LP.z, LP.heading, uspec ? null : game.rng);
+    if (uspec) {
+      v.spec = uspec;
+      v.color = uspec.colors[0];
+      v.health = uspec.health;
+    }
+    v.unit = unit;
     v.police = true;
     v.controls = { steer: 0, throttle: 0, brake: 0, handbrake: false };
     v.asleep = false;
@@ -2145,7 +2032,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return v;
   }
 
-  // Heat 4: two cars parked across a road the player is heading for.
+  // Two stars and up: two cars parked across a road the player is heading for.
   const blockIds = [];
   let blockE = -1, blockT = 0;
   function tryRoadblock() {
@@ -2398,6 +2285,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     crewUp,
     stats,
     stars: 0,
+    pursuers: 0, // active pursuers last step (ground units, roadblock cars, helicopter, tank)
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.police);
       warmer.step(game);
@@ -2414,6 +2302,13 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
               release(cars[i]);
               cars.splice(i, 1);
             } else despawn(i);
+          }
+          // Police helicopters go at once too, the one on the chase and any
+          // still flying off (not the player's own).
+          const vs = game.vehicles;
+          for (let i = vs.length - 1; i >= 0; i--) {
+            const a = vs[i];
+            if (a && a.kind === 'heli' && a.police && a.pilot && a.driver === 'ai') game.removeVehicle(a);
           }
           wasEnabled = false;
           if (heldSpots.length) releaseSpots();
@@ -2485,6 +2380,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       facts.crashedTraffic = crashed;
       facts.startledPed = startled;
       facts.violence = violence;
+      // The helicopter's beam keeps the escape clock slow; lying low (stopped,
+      // out of every unit's sight) runs it faster (core/heat.js).
+      facts.spotted = !!(heliPilot && heliPilot.sees);
+      facts.hiding = playerSpeedOf(game) < 1;
       const seenNow = facts.seenByPolice;
       if (officerSees) facts.seenByPolice = true;
       crashed = startled = false;
@@ -2493,9 +2392,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const res = updateHeat(heat, dt, facts);
       facts.seenByPolice = seenNow;
       if (res === 'up') {
-        const msg = before === 0 ? 'The police want a word!' : heat.level === 2 ? 'Officers on foot!'
-          : heat.level === 3 ? 'They mean business now' : heat.level >= 4 ? 'Roadblocks ahead!' : 'More patrol cars on your tail';
-        if (game.hud && game.hud.toast) game.hud.toast(msg, 2);
+        if (game.hud && game.hud.toast) game.hud.toast(heatMessage(before, heat.level), 2);
         for (let i = 0; i < cars.length; i++) if (cars[i].role === 'patrol') toChase(cars[i]);
       } else if (res === 'escaped') {
         const r = escapeReward(heat.escapedLevel);
@@ -2540,29 +2437,33 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         endChase();
       }
       p.wanted = heat.level;
-      // The top level brings a helicopter (existing pilot code); it leaves
-      // when the heat drops. A downed one is replaced after a pause.
+      const R = rulesFor(heat.level);
+      // Three stars bring the helicopter (existing pilot code; its beam is
+      // on the player); it leaves when the heat drops. A downed one is
+      // replaced after a pause.
       if (heliPilot && (heliPilot.state === 'done' || heliPilot.state === 'crash')) {
         heliPilot = null;
         heliWait = HELI_REPEAT;
       }
-      if (heat.level < MAX_HEAT) {
+      if (!R.heli) {
         if (heliPilot) callOffHeli();
         heliWait = HELI_DELAY;
-      } else if (!heliPilot && rulesFor(heat.level).heli) {
+      } else if (!heliPilot) {
         heliWait -= dt;
-        if (heliWait <= 0 && !facts.atSea && takeSpawn(game)) {
+        if (heliWait <= 0 && !facts.atSea && pursuers < R.cap && takeSpawn(game)) {
           heliPilot = spawnPoliceHeli(game, { order: 'orbit' });
           heliWait = HELI_REPEAT;
         }
       }
-      sys.stars = wantedStars(heat.level, !!heliPilot);
-      stepTankUnit(dt, sys.stars >= 5 && !facts.atSea && !facts.airborne, city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150);
+      sys.stars = wantedStars(heat.level);
+      stepTankUnit(dt, R.tank && !facts.atSea && !facts.airborne, city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150);
 
       // Drive the cars, retire the ones no longer needed.
       const idle = city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150;
       const psp = pv ? Math.abs(pv.speed) : 0;
-      let chasing = 0, patrols = 0, blocks = 0, anySiren = false, chaseIx = 0;
+      let patrols = 0, blocks = 0, blockOuts = 0, anySiren = false, chaseIx = 0;
+      // Ground units on the chase by kind (the ladder's quotas, core/heat.js).
+      chasing = nPolice = nSwat = nMilitary = 0;
       // The on-foot rule: which car pulls over, and where.
       let parker = null;
       parkTimer -= dt;
@@ -2583,15 +2484,19 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       } else park.ok = false;
       for (let i = cars.length - 1; i >= 0; i--) {
         const v = cars[i];
-        if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage' || v.role === 'block')) {
+        if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage' || v.role === 'block' || v.role === 'blockOut')) {
+          // Nobody is chasing any more: sirens off at once, even on a car
+          // still waiting for its officers to walk back.
           if (!v.officers) toLeave(v);
+          else v.siren = false;
         }
-        if (heat.level < MAX_HEAT && v.role === 'block' && !v.officers) toLeave(v);
-        if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) chasing++;
+        if (!R.block && v.role === 'block' && !v.officers) toLeave(v);
+        if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, 1);
+        if (v.role === 'blockOut') blockOuts++;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
-        if (v.role === 'chase' && chasing > unitsFor(heat.level, max)) {
+        if (v.role === 'chase' && unitSpare(heat.level, unitOf(v), kindCount(v), max)) {
           toLeave(v);
-          chasing--;
+          countUnit(v, -1);
         }
         if (v.role === 'leave') {
           v.leaveTime += dt;
@@ -2613,15 +2518,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           // (At once when the shove left it over the curb: it stood on the
           // sidewalk 25 m behind the player, C3 round 5.)
           if (behind && (d > 25 || (d > 6 && bodyOff(v))) && !v.officers && v.cop && heat.level > 0) {
-            if (chasing < unitsFor(heat.level, max)) {
+            if (!unitSpare(heat.level, unitOf(v), kindCount(v) + 1, max)) {
               toChase(v);
-              chasing++;
+              countUnit(v, 1);
             } else toLeave(v);
           } else blocks++;
         } else if (d > (v.role === 'chase' || v.role === 'out' || v.role === 'stage' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
           (v.role === 'patrol' && v.ai && (v.ai.stuck || v.ai.dead) && d > 120)) {
           despawn(i);
-          if (v.role === 'chase' || v.role === 'out' || v.role === 'stage') chasing--;
+          if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, -1);
           continue;
         }
         if (v.role !== 'dead' && v.occ && !v.copsDead && occupantsAlive(v) === 0) {
@@ -2700,7 +2605,8 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           // Heat 3: every other car rams for a few seconds at a time.
           if (v.cop) {
             v.cop.slot = chaseIx;
-            v.cop.ram = heat.level >= 3 && chaseIx % 2 === 0 && (game.time % 7) < 4;
+            // (SWAT vans and army trucks ram whenever the rams are on.)
+            v.cop.ram = heat.level >= 3 && (chaseIx % 2 === 0 || unitOf(v) !== 'police') && (game.time % 7) < 4;
             v.cop.pace = rulesFor(heat.level).pace;
             v.cop.parkE = v === parker ? park.e : -1;
           }
@@ -2715,7 +2621,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           } else v.progT += dt;
           if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z)))) {
             despawn(i);
-            chasing--;
+            countUnit(v, -1);
             continue;
           }
           // Losing the player out of sight (it turned off behind the car: the
@@ -2729,7 +2635,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.lostN = away ? (v.lostN || 0) + 1 : 0;
             if (v.lostN >= 2) {
               despawn(i);
-              chasing--;
+              countUnit(v, -1);
               continue;
             }
           }
@@ -2779,7 +2685,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           } else chaseStep(v.cop, v, dt, target, chaseCtx);
         } else driveStep(v.ai, v, dt, trafficCtx);
       }
-      setSiren(anySiren);
+      pursuers = chasing + blocks + blockOuts + (heliPilot ? 1 : 0) + (tankUnit ? 1 : 0);
+      sys.pursuers = pursuers;
+      // No pursuer left (the cooldown ran out, a bust): no siren.
+      setSiren(anySiren && heat.level > 0);
       if (idle) return;
 
       // Spawn what the heat level calls for.
@@ -2792,13 +2701,22 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       spawnTimer -= dt;
       // A spawn waits a step while the shared gate is full (core/spatial.js:
       // at most two vehicles or people a step; a roadblock is two).
-      const blockNow = heat.level >= MAX_HEAT && blocks === 0 && blockCool <= 0 && !facts.atSea && !facts.airborne;
+      // (A roadblock once the level's chase units are all out, and only
+      // within its pursuer cap.)
+      // (Not for a player standing still or on foot: tryRoadblock needs a
+      // car on the move, and a failed try would hold up the next unit.)
+      unitCount.police = nPolice;
+      unitCount.swat = nSwat;
+      unitCount.military = nMilitary;
+      unitCount.total = pursuers;
+      const unit = heat.level > 0 && !facts.atSea && !facts.airborne ? nextUnit(heat.level, unitCount, max) : '';
+      const blockNow = R.block && !unit && blocks === 0 && chasing > 0 && blockCool <= 0 && !facts.atSea && !facts.airborne &&
+        pursuers + 2 <= R.cap && !!pv && pv.kind === 'car' && Math.hypot(pv.vx || 0, pv.vz || 0) >= 5;
       if (spawnTimer <= 0 && spawnsLeft(game) >= (blockNow ? 2 : 1)) {
-        spawnTimer = rulesFor(heat.level).every;
-        const want = unitsFor(heat.level, max);
+        spawnTimer = R.every;
         if (blockNow) {
-          blockCool = tryRoadblock() ? BLOCK_COOL : 3;
-        } else if (heat.level > 0 && chasing < want && !facts.atSea && !facts.airborne) trySpawn('chase');
+          blockCool = tryRoadblock() ? R.blockEvery || BLOCK_COOL : 3;
+        } else if (unit) trySpawn('chase', unit);
         else if (heat.level === 0 && patrols === 0 && patrolDelay <= 0 && max > 0 && belowLiveCap(game) && !(quietLeft(game) > 0)) trySpawn('patrol'); // no patrol in the quiet first minute (core/quietstart.js)
       }
     },

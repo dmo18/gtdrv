@@ -62,9 +62,9 @@ test('a minor bump does not count; ramming traffic raises heat one step at a tim
   assert.equal(heat.level, 1, 'grace period');
   runHeat(heat, 4, (f) => { f.seenByPolice = true; });
   assert.equal(heat.level, 2);
-  // Never above 4, however many rams.
+  // Never above 5, however many rams.
   runHeat(heat, 60, (f, t) => { f.crashedTraffic = Math.floor(t * 60) % 30 === 0; f.seenByPolice = true; });
-  assert.equal(heat.level, 4);
+  assert.equal(heat.level, 5);
 });
 
 test('speeding unseen does nothing; seen for long enough gives heat 1', () => {
@@ -440,7 +440,7 @@ function runTop(game, sys, seconds, each = null) {
   for (let k = 0; k < Math.round(seconds / DT); k++) {
     game.time += DT;
     world.time = game.time;
-    sys.heat.level = 4;
+    sys.heat.level = 5;
     sys.heat.unseen = 0;
     sys.heat.points = 0;
     for (const v of game.vehicles) if (v.kind === 'tank') stepTank(v, v.controls, DT, world);
@@ -449,14 +449,14 @@ function runTop(game, sys, seconds, each = null) {
   }
 }
 
-test('heat 5: a police tank rolls in after the helicopter, only at the top level', () => {
+test('heat 5: a police tank rolls in, only at the top level', () => {
   const game = fakeGame(true);
   const sys = createPolice(game);
   game.police = sys;
-  // Heat 3: no helicopter, no tank, however long.
+  // Heat 4: no tank, however long.
   for (let k = 0; k < 60 * 30; k++) {
     game.time += DT;
-    sys.heat.level = 3;
+    sys.heat.level = 4;
     sys.heat.unseen = 0;
     sys.fixedUpdate(DT);
   }
@@ -475,7 +475,7 @@ test('heat 5: a police tank rolls in after the helicopter, only at the top level
   assert.equal(tk.spec.id, 'rustbackpolice');
   assert.ok(tk.police && tk.driver && tk.driver !== 'player' && tk.controls, 'police crewed and driven by the system');
   assert.equal(sys.stars, 5);
-  assert.ok(spawnedAt >= 6 + TANK_DELAY - 1, `tank came ${spawnedAt.toFixed(1)} s in (after the helicopter)`);
+  assert.ok(spawnedAt >= TANK_DELAY - 1, `tank came ${spawnedAt.toFixed(1)} s in (TANK_DELAY after the fifth star)`);
   assert.ok(startDist >= 100, `spawned ${startDist.toFixed(0)} m away`);
   assert.equal(sys.stats.tanks, 1);
   // The heat drops: it stops and is taken away.
@@ -508,7 +508,7 @@ test('heat 5: the police tank closes in, aims with a telegraph, fires shells and
   for (let k = 0; k < 60 * 40; k++) {
     game.time += DT;
     world.time = game.time;
-    sys.heat.level = 4;
+    sys.heat.level = 5;
     sys.heat.unseen = 0;
     stepTank(tk, tk.controls, DT, world);
     sys.fixedUpdate(DT);
@@ -522,7 +522,7 @@ test('heat 5: the police tank closes in, aims with a telegraph, fires shells and
   tk.health = 0;
   for (let k = 0; k < 60 * 20; k++) {
     game.time += DT;
-    sys.heat.level = 4;
+    sys.heat.level = 5;
     sys.heat.unseen = 0;
     sys.fixedUpdate(DT);
   }

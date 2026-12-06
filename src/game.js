@@ -503,7 +503,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     game.traffic.warm(4);
     yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
   }
-  game.police.warm(3);
+  game.police.warm(5); // police car, SWAT van, army truck, tank, helicopter
   // Combat core and the systems built on it. Registered once here; the
   // later combat tasks fill these files without touching this one.
   yield { label: 'Setting the scene', pct: 70 };

@@ -226,10 +226,15 @@ near center with a soft follow (time constant 0.25 s). Blasts within
 Heat facts gain: shot fired with a civ within 40 m or seen by police
 +0.3; civ hit +0.6; civ down +1; officer hit +1; officer down +1.5;
 explosion seen +1; craft destroyed +0.7. Hurting crew adds heat only if
-police see it (+0.3). Levels up to 4 (cooldowns 12, 18, 25, 32 s):
-1 cars follow (as now); 2 officers step out when close or stopped and
-shoot pistols; 3 more cars, ramming, SMGs; 4 roadblocks (two cop cars
-across the road graph ahead of the player). Busted or downed: fade,
+police see it (+0.3). Five stars, one per level (rules in
+src/core/heat.js; cooldowns 12, 18, 25, 32, 40 s): 1 patrol cars follow;
+2 more cars, officers step out when close or stopped and shoot pistols,
+roadblocks (two cop cars across the road ahead); 3 the helicopter with
+its searchlight, ramming, SMGs; 4 SWAT vans; 5 the police tank and army
+trucks. Active pursuers (cars, vans, trucks, roadblock cars, helicopter,
+tank) at most 3 / 5 / 6 / 8 / 10. The escape clock runs out of every
+unit's sight, slower under the helicopter's beam, faster lying low
+(stopped). No siren once the heat is 0. Busted or downed: fade,
 respawn, heat reset; no fines. The police setting off means no cops.
 
 ## Rival crew (crew.js)

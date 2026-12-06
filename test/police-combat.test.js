@@ -22,14 +22,16 @@ function streetGame(seed = 1) {
   return makeFightGame({ seed, px: city.spawn.x, pz: city.spawn.z });
 }
 
-test('heat rules: violence points add up to level 4 at most, each step after the grace', () => {
+test('heat rules: violence points add up to level 5 at most, each step after the grace', () => {
   const heat = createHeat();
   const f = { violence: 0, seenByPolice: true, inCar: false };
   updateHeat(heat, DT, { ...f, violence: VIOLENCE.officerDown });
   assert.equal(heat.level, 1);
   for (let k = 0; k < 60 * 40; k++) updateHeat(heat, DT, { ...f, violence: k % 30 === 0 ? 1 : 0 });
   assert.equal(heat.level, MAX_HEAT);
+  assert.equal(MAX_HEAT, 5);
   assert.equal(COOLDOWN[4], 32);
+  assert.equal(COOLDOWN[5], 40);
   assert.equal(updateHeat(heat, DT, { ...f, violence: NaN }), null);
 });
 
@@ -169,7 +171,7 @@ test('settings.police off: no cars, no officers, no heat from violence', () => {
   assert.equal(game.actors.filter((a) => a.team === 'police').length, 0);
 });
 
-test('heat 4: a roadblock of two cars appears across the road ahead', () => {
+test('heat 2: a roadblock of two cars appears across the road ahead', () => {
   const { city } = cityAndCollision();
   const e = city.edges.filter((x) => x.avenue && !x.causeway && x.length > 90).sort((a, b) => b.length - a.length)[0];
   const a = city.nodes[e.a], b = city.nodes[e.b];
@@ -183,7 +185,7 @@ test('heat 4: a roadblock of two cars appears across the road ahead', () => {
   game.addVehicle(car);
   game.player.vehicle = car;
   const police = createPolice(game);
-  police.heat.level = 4;
+  police.heat.level = 2;
   police.heat.grace = 99;
   step(game, [police], 60 * 4, () => {
     police.heat.unseen = 0;
@@ -199,8 +201,8 @@ test('heat 4: a roadblock of two cars appears across the road ahead', () => {
     assert.ok((v.x - car.x) * ux + (v.z - car.z) * uz > 0, 'ahead');
     assert.ok(v.siren && v.controls.handbrake);
   }
-  // Below heat 4 they pack up.
-  police.heat.level = 2;
+  // Below heat 2 they pack up.
+  police.heat.level = 1;
   step(game, [police], 2);
   assert.equal(police.cars.filter((v) => v.role === 'block').length, 0);
 });

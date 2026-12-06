@@ -19,6 +19,32 @@ Two code-built bikes, `streetbike` (Tern) and `sportbike` (Merlin), in `VEHICLE_
 Mesh `src/render/bikemesh.js`: frame, engine, tank, seat, headlight, tail lamp, two wheels, the sport bike's half fairing and screen; near 1,942 and 2,022 triangles (cap 2,500, `BIKE_NEAR_MAX`), mid about 920. The body leans into the turn about its tires (the sim's roll times 3.8, up to 35 degrees), the two wheels lean with it. First person has no cabin: the rider's eye is the spec's.
 Two bikes stand in the curb lane past the showroom's delivery spot (`world/bikespots.js`, put by `systems/fleet.js` like the boats and aircraft, put back when taken far away); ENTER takes them like any car, the garage and the save keep them as cars. Both are sold in the showroom (`car-streetbike` 30 min, `car-sportbike` 80 min of play; the shop pin in `test/shop.test.js` moved from 14 to 16 cars). Tests: `test/bikes.test.js`.
 Still wrong: no rider figure; the bars do not turn with the front wheel (the wheel turns 40 percent of the sim's angle); the spot by the showroom is not checked against parked cars in the running game; a bike has no wheelie or fall.
+## Five-star police ladder (2026-12-06; not released, branch `worktree-heat5`)
+
+Still wrong first:
+- More units means more police cars overlapping each other: in the node chases (test/policechase.js, same regions and seeds) overlaps went from 9 to 16 on South Beach (levels 1 to 4) and from 8 to 13 on Downtown and Miami Beach (levels 1 to 3). Most are two chase cars side by side, or roadblock cars that rejoin the chase. c3 (police proof) is not closer; c2 (siren yielding) is untouched. Neither is closed.
+- SWAT and army crews use the police officer look and SMGs; the army truck has no light bar of its own and no olive crew. The SWAT van uses the old police light bar.
+- The stolen SWAT van or army truck is saved as a plain van or pickup (they reuse the chassis id).
+- The helicopter now comes at 3 stars and orbits (no strafing runs); it was only tested in node and smoke, not on a phone.
+- Nothing tried on a real phone. `npm run test:perf` and the seen proofs not run.
+
+What changed:
+- `src/core/heat.js` (new, pure): the ladder rules moved out of `src/systems/police.js` (which re-exports them). `MAX_HEAT` 5, `COOLDOWN` [0, 12, 18, 25, 32, 40]. `LEVEL_RULES`: 1 patrol car; 2 two cars plus roadblocks (one per 40 s at most); 3 three cars, the helicopter with its searchlight, roadblocks (30 s); 4 three cars plus two SWAT vans (20 s); 5 two cars, two SWAT vans, two army trucks, the tank. Every active pursuer (chase units, roadblock cars, helicopter, tank) is capped at 3 / 5 / 6 / 8 / 10 (`pursuitCap`); the cap is met exactly at the most each level can field. `nextUnit` sends heavy units first; `unitSpare` sends the spare ones home after a drop. Stars are the level (`wantedStars`).
+- Escape: out of every unit's sight as before; under the helicopter's beam only (it sees you, no car does) the clock runs at 0.35x; lying low (stopped, unseen) at 1.5x.
+- `src/systems/police.js`: SWAT van (`SWAT_SPEC`, the van chassis, dark blue, light bar, 2000 hp, four officers) and army truck (`MILITARY_SPEC`, pickup chassis, olive, 2600 hp, four officers); both have sirens, so traffic yields, and they ram whenever the rams are on. A roadblock is tried only once the level's chase units are out and the player drives (a failed try held up the next car). Toasts per level. At heat 0 every police car's siren goes off at once, even one still waiting for its officers. Police turned off in settings also removes police helicopters still flying off.
+- `src/game.js`: the load screen builds 5 police bodies (was 3), so the SWAT van and army truck are not built in play (with 3, smoke --extra failed "player gets out of the car" twice: a hitch ate the 60 ms tap).
+- `src/render/vehiclemesh.js`: a spec with `lightbar` gets the police light bar. `src/systems/events.js`: the default heat ceiling is `MAX_HEAT` (it was 4, which would have held the stars at 4).
+- docs/COMBAT.md Police updated; the backlog line "Five-star heat" removed.
+
+Pins changed (owner approved option A, 2026-12-06):
+- `test/cinematic.test.js`: "wanted stars": stars equal the level, 5 at most (was a fifth star only with the helicopter up at level 4). "each heat level is harsher": level 1 to 5, ground units (`groundFor`) not fewer, response, launch and pace as before, caps rising; roadblocks from 2, heli from 3, SWAT at 4, military and tank at 5; caps [3, 5, 6, 8, 10] and each level's most units fit its cap (was units rising and heli only at level 4).
+- `test/police.test.js`: ramming tops out at 5 (was 4); "heat 5: a police tank rolls in, only at the top level": no tank at heat 4 (was no heli or tank at heat 3), the tank comes at least TANK_DELAY - 1 s after the fifth star (was after the heli, 6 + TANK_DELAY - 1); `runTop` and the tank-fight test hold level 5 (was 4).
+- `test/police-combat.test.js`: violence tops out at `MAX_HEAT` 5 and `COOLDOWN[5]` is 40 (added; `COOLDOWN[4]` 32 kept); the roadblock test is at heat 2 and they pack up at heat 1 (was 4 and 2).
+- `test/police-chase.test.js`: unchanged. Every threshold still met with the new meaning of each level (South Beach: first contact 1.9 to 8.3 s, share within 60 m 0.79 to 0.96, still 0.7 to 7 s at levels 1 and 2 and up to 12.9 s at 3 and 4; Downtown heat 2 and 3 mean share 0.87).
+
+Checks: eslint clean; `npm run test:ci` 1683 pass, 0 fail (only the known TODO 'miami-downtown ... within 2 mm'); build; `npm run smoke -- --extra` all ok after the warm fix (the base commit also all ok).
+
+Tests: `test/heat-ladder.test.js` (new): unit order and cap, escape clock (plain, hiding, beam, seen), each star brings its units and never more pursuers than the cap counted from the world, sirens off when the chase ends, the same seed gives the same units in the same places.
 
 ## Car bodies back under the near triangle cap (2026-12-06; not released)
 Refined fleet cars were 5892 to 6468 near triangles (cap 6000). A fleet car over 5990 is rebuilt one trim level lighter at a time (vehiclemesh.js FLEET_TRIM: spoke side and hub, barrel, 12-segment lamp and shadow rings, inner sidewall, 10-segment wheel) until it fits.

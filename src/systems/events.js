@@ -12,7 +12,7 @@ import {
 } from '../core/streetevents.js';
 import { formatDistance } from '../core/units.js';
 import { loopOf, recordEvent, recordTry, noteBest } from '../core/records.js';
-import { resetHeat } from './police.js';
+import { resetHeat, MAX_HEAT } from './police.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 
 export const RETRY_S = 9; // seconds the RETRY button stays after an event
@@ -580,7 +580,7 @@ export function createStreetEvents(game, opts = {}) {
         }
       }
       if (heldEv) { heldT += dt; if (heldT >= HELD_AGAIN_S) heldEv = null; }
-      if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : (game.jobs && game.jobs.heatCeiling) || 4; // a getaway job (systems/jobs.js) holds its own stars
+      if (game.police && game.police.heat) game.police.heat.ceiling = run.on && run.ev.tpl === 'heat' ? heatCeiling(run.ev.level) : (game.jobs && game.jobs.heatCeiling) || MAX_HEAT; // a getaway job (systems/jobs.js) holds its own stars
       const inCar = !!v && v.kind === 'car';
       if (run.on) {
         F.x = p.x; F.z = p.z; F.px = Number.isFinite(px) ? px : p.x; F.pz = Number.isFinite(pz) ? pz : p.z;

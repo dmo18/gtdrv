@@ -303,7 +303,7 @@ export function createVehicleMesh(spec, color) {
   group.add(wheelLod);
 
   let bar = null;
-  if (spec.id === 'police') {
+  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT van, systems/police.js)
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     rig.add(bar);
@@ -499,7 +499,7 @@ function createFleetMesh(spec, col, e) {
   // The police car's light bar (one more draw at every level; the service
   // look swaps in the lightbar.js geometry, servicebody fitServiceMesh).
   let bar = null;
-  if (spec.id === 'police') {
+  if (spec.id === 'police' || spec.lightbar) {
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     rig.add(bar);
