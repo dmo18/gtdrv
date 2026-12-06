@@ -988,6 +988,23 @@ export function createAudio(game) {
     const q = posOf(c);
     crashAt(q.x, q.z, st);
   }
+  // A light prop knocked over by a car (a fence, a bench, a sign: they
+  // give way at any speed, world/propsolid.js): a soft bump, at walking
+  // pace too (crashAt is silent under 1.5 m/s), once per 0.08 s.
+  let lastProp = -1;
+  function onPropBreak(e) {
+    if (!ready || !e) return;
+    const now = ctx.currentTime;
+    if (now - lastProp < 0.08) return;
+    spatial(fin(e.x), fin(e.z), HEARING);
+    const s = clamp(fin(e.speed) / 15, 0.15, 1);
+    const vg = sp.gain * (0.3 + 0.4 * s);
+    if (vg <= 0.01) return;
+    lastProp = now;
+    voices.play(bus.effects, vg, sp.pan, (v, t) => {
+      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 0.7, 1.05 + 0.3 * rng.next());
+    });
+  }
   function onCrash(a, b, strength) {
     if (!ready) return;
     const ca = posOf(a);
@@ -1722,6 +1739,7 @@ export function createAudio(game) {
       unsubs.push(
         ev.on('vehicleImpact', guard(onImpact)),
         ev.on('vehicleCrash', guard(onCrash)),
+        ev.on('propBreak', guard(onPropBreak)),
         ev.on('enter', guard(onEnter)),
         ev.on('boost', guard(onBoost)),
         ev.on('exit', guard(onExit)),

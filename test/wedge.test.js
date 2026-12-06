@@ -11,7 +11,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { staticTouch, pairTouch, inContact, CONTACT_GAP, CONTACT_HARDER } from '../src/core/contact.js';
 import { createFlightRecorder, summarize, TAG } from '../src/core/flightrec.js';
-import { createCollisionWorld } from '../src/world/collision.js';
+import { createCollisionWorld, addLotSolids } from '../src/world/collision.js';
+import { propShapes } from '../src/world/propsolid.js';
 import { createVehicle, stepVehicle, collideVehicles, GRIND_T } from '../src/entities/vehicle.js';
 import { buildWorld, penetration } from '../scripts/collision-sweep.mjs';
 import { regionCity } from './regionfixture.js';
@@ -169,4 +170,33 @@ test('South Beach, Ocean Drive near 7th (x 4857, z 390): the solids within 12 m 
   }
   assert.ok(most / 60 <= GRIND_T + 0.3, `stuck at the palm ${(most / 60).toFixed(2)} s`);
   assert.ok(v.unsticks >= 1, 'pushed out');
+});
+
+test('a light prop (fence, gate, pallet, rack, bench, bin, sign, mailbox, bike rack) gives way to a car pulling away from rest against it; a palm and a wall do not', () => {
+  const half = createVehicle('sedan', 0, 0, 0).spec.length / 2;
+  const light = {
+    fence: { kind: 'fence', l: 6, w: 0.12, h: 1.5 }, gate: { kind: 'gate', l: 6, w: 0.15, h: 1.6 }, pallet: { kind: 'pallet', l: 1.2, w: 1.2, h: 1 }, rack: { kind: 'rack', l: 2, w: 0.6, h: 1 },
+    bench: 'bench', bin: 'bin', streetsign: 'streetsign', mailbox: 'mailbox', bikes: 'bikes',
+  };
+  for (const [name, f] of Object.entries(light)) {
+    const col = createCollisionWorld();
+    if (typeof f === 'string') {
+      const list = [];
+      propShapes(f, 0, 0, Math.PI / 2 + 0.3, 0, list);
+      col.addLayer({ name: 'one', cell: () => list });
+    } else addLotSolids(col, [{ ...f, x: 0, z: 0, heading: Math.PI / 2, r: 0, solid: true, v: 0 }], 1, []);
+    // The car's nose just short of it, standing still, then the gas.
+    const v = createVehicle('sedan', -half - 0.4, 0, 0);
+    const world = { collision: col, city: flatCity, time: 0 };
+    for (let i = 0; i < 90; i++) stepVehicle(v, gas(1), DT, world);
+    assert.ok(col.breakSeq >= 1, `${name}: knocked over`);
+    assert.ok(v.x > 1, `${name}: the car went on (${v.x.toFixed(2)})`);
+  }
+  for (const add of [(c) => c.addCircle(0, 0, 0.3, 8, 'tree'), (c) => c.addBox(-0.3, -6, 0.3, 6, 3, 'wall')]) {
+    const col = createCollisionWorld();
+    add(col);
+    const v = createVehicle('sedan', -half - 0.4, 0, 0);
+    for (let i = 0; i < 90; i++) stepVehicle(v, gas(1), DT, { collision: col, city: flatCity, time: 0 });
+    assert.ok(v.x < -1, 'still stopped by it');
+  }
 });

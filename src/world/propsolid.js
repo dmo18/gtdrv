@@ -22,7 +22,11 @@ import { curbSpot, footClear } from './streetscape.js';
 //           'soft' has no shape either: a plant or a light beach thing
 //           that stands up but is walked and driven through (owner's
 //           rule, 2026-12-04: no bush, hedge or small plant stops anyone)
-//   breakSpeed  m/s closing speed that shears a 'break' prop
+//   breakSpeed  m/s closing speed that shears a 'break' prop; 0: a light
+//           prop that always gives way (owner, 2026-12-06: fences, benches,
+//           bins, signs, mailboxes, meters, gates, pallets, racks and bike
+//           racks knock over at any speed, for a small loss of speed, and
+//           never stop a car dead; lamps, flagpoles and hydrants keep theirs)
 //   slow    share of its speed a car loses shearing it
 //   spray   s of water (hydrants)
 //   fall    'pole' | 'chunk': the piece that falls when it breaks
@@ -34,18 +38,18 @@ export const PROP_SOLIDS = {
   // ---- street furniture (city.furniture) ----
   streettree: { r: 0.25, h: 5, mode: 'solid' },
   palmtree: { r: 0.3, h: 6, mode: 'solid' },
-  bench: { box: [1.7, 0.55], turn: Math.PI / 2, h: 0.9, mode: 'break', breakSpeed: 4, slow: 0.06, fall: 'chunk' },
-  bin: { r: 0.3, h: 1.0, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'chunk' },
+  bench: { box: [1.7, 0.55], turn: Math.PI / 2, h: 0.9, mode: 'break', breakSpeed: 0, slow: 0.06, fall: 'chunk' },
+  bin: { r: 0.3, h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'chunk' },
   hydrant: { r: 0.18, h: 0.75, mode: 'break', breakSpeed: 6, slow: 0.06, spray: 6, fall: 'chunk' },
-  mailbox: { r: 0.3, h: 1.1, mode: 'break', breakSpeed: 4, slow: 0.05, fall: 'chunk' },
-  meter: { r: 0.1, h: 1.4, mode: 'break', breakSpeed: 3, slow: 0.02, fall: 'pole' },
+  mailbox: { r: 0.3, h: 1.1, mode: 'break', breakSpeed: 0, slow: 0.05, fall: 'chunk' },
+  meter: { r: 0.1, h: 1.4, mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'pole' },
   planter: { r: 0.65, h: 0.9, mode: 'solid' },
   barrier: { box: [2.0, 0.6], turn: 0, h: 0.82, mode: 'solid' },
   shelter: { box: [3.5, 1.55], turn: Math.PI / 2, h: 2.56, mode: 'solid' },
-  bikes: { box: [2.6, 0.5], turn: Math.PI / 2, h: 1.0, mode: 'break', breakSpeed: 4, slow: 0.04, fall: 'chunk' },
-  stopsign: { r: 0.08, h: 2.7, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
-  namesign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
-  streetsign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
+  bikes: { box: [2.6, 0.5], turn: Math.PI / 2, h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.04, fall: 'chunk' },
+  stopsign: { r: 0.08, h: 2.7, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
+  namesign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
+  streetsign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
   umbrella: { r: 0.12, h: 2.3, mode: 'soft' },
   // ---- traffic signal mast (city.signals) ----
   signal: { r: 0.16, h: 5.7, mode: 'solid' },
@@ -54,9 +58,9 @@ export const PROP_SOLIDS = {
   // ---- dressLot kinds (world/lots.js) ----
   wall: { box: 'feat', h: 'feat', mode: 'solid' },
   hedge: { box: 'feat', h: 'feat', mode: 'soft' },
-  fence: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 5, slow: 0.06, fall: 'chunk' },
-  gate: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 5, slow: 0.05, fall: 'chunk' },
-  pallet: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 3, slow: 0.05, fall: 'chunk' },
+  fence: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 0, slow: 0.06, fall: 'chunk' },
+  gate: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 0, slow: 0.05, fall: 'chunk' },
+  pallet: { box: 'feat', h: 'feat', mode: 'break', breakSpeed: 0, slow: 0.05, fall: 'chunk' },
   bollard: { r: 0.2, h: 0.9, mode: 'solid' },
   rock: { r: 'feat', h: 'feat', mode: 'solid' },
   cabin: { box: 'feat', h: 'feat', mode: 'solid' },
@@ -69,14 +73,14 @@ export const PROP_SOLIDS = {
   bay: { mode: 'flat' }, // its static cars are the lot layer's 'car' shapes
   path: { mode: 'flat' },
   // 0.11.0 lot kinds (docs/PLAN_V3.md 13, LOTS).
-  sign: { r: 0.1, h: 2.3, mode: 'break', breakSpeed: 3, slow: 0.03, fall: 'pole' },
+  sign: { r: 0.1, h: 2.3, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
   loading: { mode: 'flat' },
   // A bed of low shrubs: soft (it stopped a car until 2026-12-04).
   bed: { box: 'feat', h: 0.9, mode: 'soft' },
   // The beach strip (world/sbbeach.js): a lifeguard tower, a lounge chair.
   lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid' },
   lounger: { mode: 'soft' },
-  rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 4, slow: 0.04, fall: 'chunk' },
+  rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.04, fall: 'chunk' },
   flagpole: { r: 0.12, h: 9, mode: 'break', breakSpeed: 8, slow: 0.1, fall: 'pole' },
   dumpster: { box: [1.9, 1.3], h: 1.3, mode: 'solid' },
 };

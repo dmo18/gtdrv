@@ -2,7 +2,8 @@
 // prop type a city emits is in PROP_SOLIDS (a census of the real output
 // and of the generators' sources); a sedan at 11, 34 and 67 mph from four
 // directions never passes through a solid prop; a breakable one stops it
-// below its break speed and shears above it with one break; the prop
+// below its break speed and shears above it with one break, and a light
+// one (break speed 0, owner 2026-12-06) gives way at any speed; the prop
 // layer is lazy and the same whatever order its cells are touched in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +16,8 @@ import { createMiamiCity } from '../src/world/miami.js';
 import { dressLot } from '../src/world/lots.js';
 
 const DT = 1 / 60, MPH = 2.23694;
+// The light props: they give way to a car at any speed (owner, 2026-12-06).
+const LIGHT = ['bench', 'bin', 'mailbox', 'meter', 'bikes', 'stopsign', 'namesign', 'streetsign', 'fence', 'gate', 'pallet', 'sign', 'rack'];
 const load = (id) => JSON.parse(fs.readFileSync(new URL(`../src/world/data/${id}.json`, import.meta.url), 'utf8'));
 let downtown = null, beach = null;
 const miami = () => downtown || (downtown = createMiamiCity(load('miami-downtown'), { region: 'miami-downtown' }));
@@ -68,7 +71,8 @@ test('table: every entry has a mode, and solid / break entries a shape, a height
     assert.ok(e.r || e.box, `${t} shape`);
     assert.ok(e.h === 'feat' || e.h > 0, `${t} height`);
     if (e.mode === 'break') {
-      assert.ok(e.breakSpeed >= 3 && e.breakSpeed <= 8, `${t} breakSpeed ${e.breakSpeed}`);
+      // A light prop gives way at any speed (0); a heavier one stands up to 3 to 8 m/s.
+      assert.ok(LIGHT.includes(t) ? e.breakSpeed === 0 : e.breakSpeed >= 3 && e.breakSpeed <= 8, `${t} breakSpeed ${e.breakSpeed}`);
       assert.ok(e.slow > 0 && e.slow <= 0.12, `${t} slow ${e.slow}`);
     }
   }
@@ -76,10 +80,16 @@ test('table: every entry has a mode, and solid / break entries a shape, a height
   assert.equal(PROP_SOLIDS.lamp.mode, 'break');
   assert.equal(PROP_SOLIDS.lamp.breakSpeed, 8);
   assert.equal(PROP_SOLIDS.lamp.slow, 0.12);
-  assert.equal(PROP_SOLIDS.streetsign.breakSpeed, 3);
-  assert.equal(PROP_SOLIDS.bin.breakSpeed, 3);
-  assert.equal(PROP_SOLIDS.fence.breakSpeed, 5);
+  // The owner's rule (2026-12-06): fences, benches, bins, signs, mailboxes,
+  // meters, gates, pallets, racks and bike racks always give way (they were
+  // 3 to 5 m/s); lamps, flagpoles and hydrants keep their break speed.
+  for (const t of LIGHT) {
+    assert.equal(PROP_SOLIDS[t].mode, 'break', t);
+    assert.equal(PROP_SOLIDS[t].breakSpeed, 0, t);
+    assert.ok(PROP_SOLIDS[t].slow > 0 && PROP_SOLIDS[t].slow <= 0.06, `${t}: a small loss of speed`);
+  }
   assert.equal(PROP_SOLIDS.hydrant.breakSpeed, 6);
+  assert.equal(PROP_SOLIDS.flagpole.breakSpeed, 8);
   assert.equal(PROP_SOLIDS.hydrant.spray, 6);
   for (const t of ['tree', 'palm', 'signal', 'bollard', 'wall', 'planter', 'rock', 'cabin', 'stack', 'boat', 'lifeguard']) assert.equal(PROP_SOLIDS[t].mode, 'solid', t);
   // The owner's rule (2026-12-04): no bush, hedge, bed of shrubs or beach
@@ -155,14 +165,19 @@ test('a sedan at 11, 34 and 67 mph from four directions never passes a solid pro
     }
     for (const hd of HEADINGS) {
       const speeds = [11 / MPH, 34 / MPH, 67 / MPH];
-      if (e.mode === 'break') speeds.push(e.breakSpeed * 0.6);
+      if (e.mode === 'break' && e.breakSpeed > 0) speeds.push(e.breakSpeed * 0.6);
+      // A light prop: also at a crawl (2 mph) and at 5 mph, where it used to stop the car.
+      if (e.mode === 'break' && e.breakSpeed === 0) speeds.push(2 / MPH, 5 / MPH);
       for (const sp of speeds) {
         const r = ram(type, hd, sp);
         const shears = e.mode === 'break' && sp > e.breakSpeed;
         if (shears) {
           assert.equal(r.breaks, 1, `${type} at ${(sp * MPH).toFixed(0)} mph: one break`);
           assert.ok(r.far > 3, `${type}: the car goes on through (${r.far.toFixed(2)})`);
-          assert.ok(Math.abs(r.keep - (1 - e.slow)) < 0.03, `${type}: keeps ${r.keep.toFixed(3)} of its speed, want ${1 - e.slow}`);
+          // (At a crawl the cruise control's gas in the same step is more
+          // than the loss: there it only must not stop the car.)
+          if (sp >= 11 / MPH) assert.ok(Math.abs(r.keep - (1 - e.slow)) < 0.03, `${type}: keeps ${r.keep.toFixed(3)} of its speed, want ${1 - e.slow}`);
+          else assert.ok(r.keep > 1 - e.slow - 0.03, `${type} at ${(sp * MPH).toFixed(0)} mph: keeps ${r.keep.toFixed(3)} of its speed`);
         } else {
           assert.equal(r.breaks, 0, `${type} at ${(sp * MPH).toFixed(1)} mph: no break`);
           assert.ok(r.far < 0, `${type} at ${(sp * MPH).toFixed(1)} mph heading ${hd.toFixed(2)}: stopped before it (${r.far.toFixed(2)})`);
