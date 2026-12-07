@@ -1,0 +1,45 @@
+{
+  "item": "play-turf",
+  "pass": true,
+  "ms": 35083,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "turfOn": 1,
+    "flagsPlaced": 36,
+    "turf0": 0,
+    "flagsInView0": 2,
+    "callsTurf0": 118,
+    "callsBaseline": 117,
+    "callsOverBaseline": 1,
+    "trianglesProps": 2736,
+    "mapLabels0": 3,
+    "lineShown": 1,
+    "banked": 10000,
+    "bankMove": 2,
+    "turf50": 50,
+    "flagsInView50": 0,
+    "turf100": 100,
+    "flagsInView100": 0,
+    "cabanasInView100": 0,
+    "callsTurf100": 116,
+    "oceanDriveStanding100": 0,
+    "triangles": 178901,
+    "programs": 58,
+    "mapNumberTo100": 1
+  },
+  "pictures": [
+    "docs/preview/seen-play-turf-street-0.png",
+    "docs/preview/seen-play-turf-map-0.png",
+    "docs/preview/seen-play-turf-street-50.png",
+    "docs/preview/seen-play-turf-map-50.png",
+    "docs/preview/seen-play-turf-street-100.png",
+    "docs/preview/seen-play-turf-map-100.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

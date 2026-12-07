@@ -312,6 +312,7 @@ export function createMinimap(canvas, mapRenderer) {
     if (s.waypoint) sum += s.waypoint.x * 3.1 + s.waypoint.z * 2.3;
     if (s.route && s.route.ok) sum += s.route.rev * 7.7 + (s.routeSeg | 0) * 0.37;
     if (s.northUp) sum += 0.5;
+    if (s.turf) sum += s.turf.rev * 0.917;
     return sum;
   }
 
@@ -344,6 +345,13 @@ export function createMinimap(canvas, mapRenderer) {
     // screen = C + Rot * k * (map - P)
     ctx.setTransform(cos, sin, -sin, cos, cx - (cos * tmp.x - sin * tmp.y), cy - (sin * tmp.x + cos * tmp.y));
     ctx.drawImage(mapRenderer.canvas, 0, 0);
+    // The story's district tint (systems/turf.js): one texel per grid cell, smoothed, over the map.
+    const tf = s.turf;
+    if (tf && tf.canvas) {
+      const ms = mapRenderer.scale, mh = mapRenderer.half;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(tf.canvas, (tf.x0 + mh) * ms, (tf.z0 + mh) * ms, (tf.x1 - tf.x0) * ms, (tf.z1 - tf.z0) * ms);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     // The route ahead: a thick line under everything else (screen space, clipped by the rim).
@@ -570,6 +578,12 @@ const MAP_CSS = `
 .rw-map-route { display: block; line-height: 28px; background: rgba(8, 22, 44, 0.94); border: 2px solid ${ROUTE_COLOR}; }
 .rw-map-route::before { content: "GPS"; margin-right: 8px; padding: 2px 8px; border-radius: 6px; background: ${ROUTE_COLOR}; color: #04101f; font-weight: 800; letter-spacing: 0.04em; }
 .rw-map-route[hidden] { display: none; }
+.rw-map-turfline {
+  width: max-content; max-width: 100%; margin: 0 auto 6px; padding: 3px 14px; border-radius: 999px; background: rgba(20, 12, 30, 0.86);
+  box-shadow: inset 0 0 0 2px #b48cff; font-weight: 750; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rw-map-turfline[hidden] { display: none; }
+.rw-map-hasturf .rw-map-toast { top: calc(var(--rw-map-st) + 90px); }
 /* bottom left: the actions, or the card of the pin that was tapped */
 .rw-map-dock {
   position: absolute; left: calc(var(--rw-map-sl) + 10px); bottom: calc(var(--rw-map-sb) + 8px);
@@ -830,6 +844,10 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   };
   // Top center: the destination ("Coral Motors: 0.3 mi, 2 min"). Without one, a line says how to set it as the map opens.
   const top = mk('div', 'rw-map-top', el);
+  // The story's turf line ("South Beach 41 percent yours", systems/turf.js), over the GPS line.
+  const turfEl = mk('div', 'rw-map-turfline', top);
+  turfEl.dataset.role = 'map-turf';
+  turfEl.hidden = true;
   const routeEl = mk('div', 'rw-map-route', top);
   routeEl.dataset.role = 'map-route';
   routeEl.hidden = true;
@@ -950,7 +968,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   let nBox = 0;
   const placedRun = new Array(MAX_LABELS).fill('');
   const textW = new Map(); // label -> width at the label font
-  const stats = { labels: 0, routePts: 0, roads: 0, events: 0, eventsHidden: 0, shopsMerged: 0 };
+  const stats = { labels: 0, routePts: 0, roads: 0, events: 0, eventsHidden: 0, shopsMerged: 0, turfLabels: 0 };
   const pinMerge = createPinMerge();
   // Does the box x0..x1, y0..y1 overlap a box placed so far?
   function boxHit(x0, y0, x1, y1) {
@@ -1183,6 +1201,11 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       boxPut(r.left - cr.left - 4, r.top - cr.top - 4, r.right - cr.left + 4, r.bottom - cr.top + 4);
       reserved++;
     }
+    // The story's district numbers ("Ocean Drive 64") go before the street names.
+    reserved += turfLabels();
+    g.font = '700 14px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     let placed = 0;
     // Two passes: names whose slot lies near the player first (the
     // streets the player is on and about to cross), then the rest.
@@ -1239,6 +1262,47 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       }
     }
     stats.labels = placed;
+  }
+
+  // One number per turf district at its label point, in a plate of its tint. Returns the boxes placed.
+  function turfLabels() {
+    stats.turfLabels = 0;
+    const tf = st.turf;
+    if (!tf || !tf.labels) return 0;
+    g.font = '800 15px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    let n = 0;
+    for (let i = 0; i < tf.labels.length; i++) {
+      const L = tf.labels[i];
+      if (!L.text) continue;
+      toScreen(L.x, L.z, tmpS);
+      const x = tmpS.x, y = tmpS.y;
+      if (x < 0 || y < 0 || x > cw || y > ch) continue;
+      let w = textW.get(L.text);
+      if (w === undefined) { w = g.measureText(L.text).width; textW.set(L.text, w); }
+      const hw = w / 2 + 10;
+      if (boxHit(x - hw, y - 13, x + hw, y + 13) || !boxPut(x - hw, y - 13, x + hw, y + 13)) continue;
+      n++;
+      g.fillStyle = 'rgba(20, 12, 30, 0.82)';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x - hw, y - 12, hw * 2, 24, 12); else g.rect(x - hw, y - 12, hw * 2, 24);
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = L.color || '#ffffff';
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.fillText(L.text, x, y + 1);
+    }
+    stats.turfLabels = n;
+    return n;
+  }
+  function paintTurf() {
+    const line = st && st.turf ? st.turf.line : '';
+    if (turfEl.textContent !== line) turfEl.textContent = line;
+    turfEl.hidden = !line;
+    el.classList.toggle('rw-map-hasturf', !!line);
   }
 
   // An event or place name under its icon (the 600 12px font is set):
@@ -1352,6 +1416,15 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     toScreen(-mapRenderer.half, -mapRenderer.half, tmpS);
     g.imageSmoothingQuality = 'high';
     g.drawImage(mapRenderer.canvas, tmpS.x, tmpS.y, mapRenderer.size * k, mapRenderer.size * k);
+    // The story's district tint (systems/turf.js), smoothed over the map.
+    const tf = st.turf;
+    if (tf && tf.canvas) {
+      toScreen(tf.x0, tf.z0, tmpS);
+      const tx = tmpS.x, ty = tmpS.y;
+      toScreen(tf.x1, tf.z1, tmpS);
+      g.imageSmoothingEnabled = true;
+      g.drawImage(tf.canvas, tx, ty, tmpS.x - tx, tmpS.y - ty);
+    }
     // Zoomed past the raster: the roads again as sharp lines.
     stats.roads = 0;
     if (view.ppm > mapRenderer.scale * 1.3) drawRoads();
@@ -1725,7 +1798,8 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
 
   return {
     open(state) {
-      st = { x: state.x, z: state.z, heading: state.heading, markers: state.markers || null };
+      st = { x: state.x, z: state.z, heading: state.heading, markers: state.markers || null, turf: state.turf || null };
+      paintTurf();
       waypoint = state.waypoint ? { x: state.waypoint.x, z: state.waypoint.z } : null;
       if (state.northUp !== undefined) { north = !!state.northUp; paintNorth(); }
       buildLegend();
@@ -1773,12 +1847,12 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     // The destination was cleared or changed outside the map (arrival).
     setWaypoint(p) { waypoint = p ? { x: p.x, z: p.z } : null; if (sel && sel.dest) sel = null; paintRouteInfo(); paintCard(); schedule(); },
     // Redraw (the route changed while open).
-    refresh() { paintRouteInfo(); schedule(); },
+    refresh() { paintTurf(); paintRouteInfo(); schedule(); },
     // Zoom to a level (1 = fit) round the view center; tests and the zoom buttons.
     setZoom(z) { setZoom(z, cw / 2, ch / 2); schedule(); },
     centerOn(x, z) { view.cx = x; view.cz = z; clampView(); schedule(); },
     // What the last frame drew (tests): street names, route points, vector roads.
-    getStats: () => ({ labels: stats.labels, routePts: stats.routePts, roads: stats.roads, events: stats.events, eventsHidden: stats.eventsHidden, shopsMerged: stats.shopsMerged }),
+    getStats: () => ({ turfLabels: stats.turfLabels, labels: stats.labels, routePts: stats.routePts, roads: stats.roads, events: stats.events, eventsHidden: stats.eventsHidden, shopsMerged: stats.shopsMerged }),
     renderNow: () => { if (opened) render(); },
     // Read-only view info, handy for tests.
     getView: () => ({ cx: view.cx, cz: view.cz, ppm: view.ppm, zoom: view.zoom, width: cw, height: ch }),

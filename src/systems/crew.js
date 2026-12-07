@@ -1242,6 +1242,7 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
         if (d < 100 || d > 170) continue;
         const dist = rng.range(15, Math.max(16, e.length - 15));
         drawnLanePoint(city, e, e.a, dist, Math.floor(rng.next() * lanesPerDirection(e)), LP);
+        if (sys.placeOk && !sys.placeOk(LP.x, LP.z)) continue; // turf (systems/turf.js)
         if (!hiddenFromPlayer(LP.x, LP.z)) continue;
         if (!clearOfCars(LP.x, LP.z, 12)) continue;
         spawnGroup({ x: LP.x, z: LP.z, heading: LP.heading, n: 2, car: 'sedan', drive: 'patrol', ambient: true });
@@ -1259,6 +1260,7 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       const z = corner & 2 ? b.z1 - 2.5 : b.z0 + 2.5;
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < 70 || d > 150) continue;
+      if (sys.placeOk && !sys.placeOk(x, z)) continue; // turf (systems/turf.js)
       if (game.collision && game.collision.resolveCircle(x, z, 0.6, 0).hit) continue;
       const s = wgt + (hiddenFromPlayer(x, z) ? 2 : 0) + rng.next();
       if (s > bestS) {
@@ -1374,6 +1376,8 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
     pool,
     stats,
     ambient,
+    // (x, z) -> false where an ambient group may not gather (South Beach turf: systems/turf.js sets it).
+    placeOk: null,
     spawnGroup,
     order,
     setHostile,

@@ -25,7 +25,8 @@ export function createMapUi(game, uiRoot) {
   const settings = () => (game.progress && game.progress.settings) || {};
   // route: the GPS route (src/core/route.js, followed by systems/objective.js) or null;
   // routeSeg its cursor. northUp: the minimap switch (heading-up by default).
-  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, northUp: false, legend: false };
+  // turf: the story's district tint, numbers and line (systems/turf.js setTurf), or null.
+  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, northUp: false, legend: false, turf: null };
   const routeView = { route: null, seg: 0, remaining: 0, eta: 0, label: '' };
   let waypointLabel = '';
   // The route the full map draws (and its summary), read when it redraws.
@@ -91,6 +92,14 @@ export function createMapUi(game, uiRoot) {
       layers.push(layer);
       return { id: layer.id, remove() { const i = layers.indexOf(layer); if (i >= 0) layers.splice(i, 1); } };
     },
+    // The turf view (systems/turf.js): { canvas (one texel per grid cell), x0, z0, x1, z1, rev, labels, line }.
+    // Both maps draw it; a new rev redraws the minimap.
+    setTurf(view) {
+      state.turf = view || null;
+      minimap.invalidate();
+      if (fullMap.isOpen()) fullMap.refresh();
+    },
+    get turf() { return state.turf; },
     removeLayer(id) {
       for (let i = layers.length - 1; i >= 0; i--) if (layers[i].id === id) layers.splice(i, 1);
     },

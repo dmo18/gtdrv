@@ -346,3 +346,54 @@ export function createStory(state = defaultStory(), emit = null) {
     },
   };
 }
+
+// ---- turf on the map and in the street (DESIGN_PLAY.md 3.2, package 5) ----
+
+// The Anchors' violet (a district at 0) and each district's own pastel at
+// 100 (one of its colors in DESIGN_SB.md section 7; the pier has no row
+// there and takes a deco green). The maps blend between the two.
+export const ANCHOR_VIOLET = 0x6a3fa6;
+export const TURF_PASTEL = {
+  oceandrive: 0xf6c9c0, washington: 0xf5c9a8, lummus: 0xf9e2a8, lincoln: 0xcfeef5, pier: 0xd9efc2, collins: 0xbfe3dc,
+};
+// Short names for the map numbers and the toasts (at most 12 letters).
+export const TURF_SHORT = {
+  oceandrive: 'Ocean Drive', washington: 'Washington', lummus: 'Lummus Park', lincoln: 'Lincoln Road', pier: 'The pier', collins: 'Collins',
+};
+// The Anchors' flags and cabanas: tier 0 leaves at 50, tier 1 at 100 (3.2 "Street").
+export const PROP_LEAVE = [50, 100];
+// Ambient Anchors gather only in districts under this (3.5).
+export const CREW_HOLD = 50;
+
+/** The map tint of a district at turf `value` (0 to 100) as 0xrrggbb: violet at 0, its pastel at 100. -1 for an unknown district. */
+export function turfTint(district, value) {
+  if (!own(TURF_PASTEL, district)) return -1;
+  const v = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const t = Math.max(0, Math.min(TURF_MAX, v)) / TURF_MAX;
+  const a = ANCHOR_VIOLET, b = TURF_PASTEL[district];
+  let out = 0;
+  for (let s = 16; s >= 0; s -= 8) {
+    const ca = (a >> s) & 255, cb = (b >> s) & 255;
+    out |= Math.round(ca + (cb - ca) * t) << s;
+  }
+  return out;
+}
+
+/** The number on the big map: "Ocean Drive 64". */
+export const turfLabel = (district, value) => (own(TURF_SHORT, district) ? TURF_SHORT[district] + ' ' + wholeIn(value, TURF_MAX) : '');
+
+/** The line at the top of the big map: "South Beach 41 percent yours". */
+export const turfLine = (st) => 'South Beach ' + turfPercent(st) + ' percent yours';
+
+/** The toast when a district crosses a mark (25, 50, 75, 100), or ''. At most 30 characters. */
+export function turfToast(district, mark) {
+  if (!own(TURF_SHORT, district)) return '';
+  const n = TURF_SHORT[district];
+  if (mark === 25 || mark === 75) return n + ': ' + mark + ' percent yours';
+  if (mark === 50) return n + ': Anchors pack up';
+  if (mark === 100) return n + ' is all yours';
+  return '';
+}
+
+/** True while an Anchor prop of `tier` (0 or 1) still stands in a district at `turf`. */
+export const propStands = (tier, turf) => turf < PROP_LEAVE[tier === 1 ? 1 : 0];
