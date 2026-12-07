@@ -14,13 +14,14 @@ import { canDrive } from '../src/world/citygen.js';
 import { drawnLanePoint } from '../src/world/junctions.js';
 import { MAX_TEXT } from '../src/core/mission.js';
 import {
-  ENC_KINDS, GAP_MIN, GAP_MAX, AHEAD_MIN, AHEAD_MAX, LIMIT, IGNORE_T, PAY, PRAISE, ENC_LINE, STILL_T, RAMS_STOP,
+  ENC_KINDS, GAP_MIN, GAP_MAX, AHEAD_MIN, AHEAD_MAX, LIMIT, IGNORE_T, PAY, PRAISE, ENC_LINE, STILL_T, RAMS_STOP, RAM_MIN, VAN_RAMS, VAN_LEFT, DELIVER_R,
   holdOff, createDirector, stepDirector, offerOrder, aheadDist, offered, missed,
   createEncounter, startEncounter, createFacts, stepEncounter, encounterLine, alongLine,
 } from '../src/core/encounters.js';
 import { rivalLine } from '../src/core/jobs.js';
 import { createCrew, fleePlan } from '../src/systems/crew.js';
 import { createEncounters } from '../src/systems/encounters.js';
+import { junction } from '../src/world/sbjobs.js';
 
 const DT = 1 / 60;
 const DASH = /[\u2013\u2014]/;
@@ -325,6 +326,53 @@ test('system: a won encounter pays turf, flow and one line of praise', () => {
   assert.ok(PRAISE.runaway.includes(g.toasts[0]));
 });
 
+test('system: the convoy is won by ramming the van: each ram at the counting speed takes a share, VAN_RAMS of them break it', () => {
+  const g = fakeGame(WASH, { seed: 5 });
+  const { sys, car } = g;
+  assert.equal(offerKind(g, 'convoy'), 'convoy');
+  const van = sys.target;
+  assert.equal(van.health, van.spec.health, 'a whole van');
+  for (let r = 0; r < VAN_RAMS - 1; r++) g.game.events.emit('vehicleCrash', car, van, RAM_MIN);
+  steps(g, sys, 2);
+  assert.equal(van.wrecked, false, 'not yet');
+  assert.equal(sys.active, 'convoy');
+  g.game.events.emit('vehicleCrash', car, van, RAM_MIN - 0.1);
+  assert.equal(van.wrecked, false, 'a touch is no ram');
+  g.game.events.emit('vehicleCrash', van, car, RAM_MIN);
+  assert.ok(Math.abs(van.health - van.spec.health * VAN_LEFT) < 1, 'battered to ' + VAN_LEFT + ': ' + van.health);
+  assert.equal(van.wrecked, false, 'battered, not a wreck');
+  steps(g, sys, 2);
+  assert.equal(sys.active, null);
+  assert.equal(sys.stats.won.convoy, 1);
+  assert.deepEqual(g.fed, [[PAY.convoy, 'Convoy']]);
+});
+
+test('system: the hot car is placed near Varga\'s Lift (Washington Avenue at 10th Street) and delivered there', () => {
+  const lift = createEncounters({ city, events: createEvents(), vehicles: [], player: { mode: 'car', x: 0, z: 0 } }).lift;
+  const n = junction(city, 'Washington Avenue', '10th Street');
+  assert.ok(n >= 0 && lift, 'the junction and the lift');
+  assert.ok(Math.hypot(lift.x - city.nodes[n].x, lift.z - city.nodes[n].z) < 30, 'the lift at the junction');
+  assert.equal(lift.how, 'cross');
+  const at = startOn('Washington Avenue', 200, 700);
+  assert.ok(at, 'a start south of 10th Street');
+  const g = fakeGame(at, { seed: 9 });
+  const { sys } = g;
+  assert.equal(offerKind(g, 'hotcar'), 'hotcar', 'placed: ' + sys.why);
+  const hot = sys.target;
+  const far = Math.hypot(hot.x - lift.x, hot.z - lift.z);
+  assert.ok(far >= 120 && far <= 650, 'near the lift: ' + far);
+  // Take it and drive it to the lift.
+  g.game.player.vehicle = hot; g.game.player.x = hot.x; g.game.player.z = hot.z;
+  steps(g, sys, 30);
+  assert.equal(sys.active, 'hotcar');
+  hot.x = g.game.player.x = lift.x + DELIVER_R / 2; hot.z = g.game.player.z = lift.z;
+  hot.speed = 0;
+  steps(g, sys, 30);
+  assert.equal(sys.active, null);
+  assert.equal(sys.stats.won.hotcar, 1);
+  assert.deepEqual(g.fed, [[PAY.hotcar, 'Hot car']]);
+});
+
 test('system: a mission, a gate, a job or 3 stars drop a running encounter without a word and hold the clock', () => {
   for (const set of [(gm) => { gm.story = { active: 'A2' }; }, (gm) => { gm.streetEvents = { active: {} }; }, (gm) => { gm.jobs = { active: 'valet' }; }, (gm) => { gm.police = { stars: 3 }; }]) {
     const g = fakeGame(WASH);
@@ -366,22 +414,19 @@ test('system: a running step does not allocate (heap under 1.5 MB over 300,000 s
   sys.enc.limit = 1e9;
   const t = sys.target;
   g.car.x = g.game.player.x = t.x - 30; g.car.z = g.game.player.z = t.z;
+  // The first gc drops the earlier tests' systems, and optimized code that
+  // held them is thrown away (V8 deopt reason 'weak objects'): the step then
+  // runs in the interpreter, which boxes every double, until it is optimized
+  // again. So: gc, warm up, gc, then measure.
+  if (global.gc) global.gc();
   for (let i = 0; i < 60000; i++) sys.fixedUpdate(DT);
   assert.equal(sys.active, 'runaway');
-  // Up to three rounds of 300,000 steps, each must stay under 1.5 MB to pass:
-  // a real allocation in the step (even 5 bytes a step) fails every round,
-  // while heap noise from the earlier tests in this file (code tiering up,
-  // late sweeping) can push one round over now and then.
-  const grew = [];
-  for (let round = 0; round < 3; round++) {
-    if (global.gc) global.gc();
-    const before = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 300000; i++) sys.fixedUpdate(DT);
-    grew.push(process.memoryUsage().heapUsed - before);
-    assert.equal(sys.active, 'runaway', 'still running');
-    if (grew[round] < 1.5e6) break;
-  }
-  assert.ok(grew[grew.length - 1] < 1.5e6, 'heap grew ' + grew.join(', '));
+  if (global.gc) global.gc();
+  const before = process.memoryUsage().heapUsed;
+  for (let i = 0; i < 300000; i++) sys.fixedUpdate(DT);
+  const grew = process.memoryUsage().heapUsed - before;
+  assert.equal(sys.active, 'runaway', 'still running');
+  assert.ok(grew < 1.5e6, 'heap grew ' + grew);
 });
 
 test('system: inert on another map', () => {

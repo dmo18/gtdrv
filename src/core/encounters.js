@@ -10,7 +10,7 @@
 //
 // The first four kinds:
 //   runaway  an Anchors car leaves a shop front fast: ram it to a stop in 45 s
-//   convoy   an Anchors van with one escort, slow: wreck the van
+//   convoy   an Anchors van with one escort, slow: ram the van down (or wreck it)
 //   hotcar   a parked special car: take it and reach Varga's Lift in 60 s
 //   sprint   a Dune Rat on a bike pulls up beside you: first to the next named cross street
 //
@@ -34,6 +34,8 @@ export const STILL_NEAR = 18; // m: close enough to count as the one who stopped
 export const RAMS_STOP = 2; // rams before a stop counts (one ram only makes it pause)
 export const RAMS_WIN = 5; // rams that end it anyway
 export const RAM_MIN = 3; // m/s of impact that counts as a ram
+export const VAN_RAMS = 3; // convoy: rams on the van that break it (won), or wreck it any other way
+export const VAN_LEFT = 0.15; // share of its health the van keeps after VAN_RAMS rams (battered, smoking, not a wreck)
 export const DELIVER_R = 14; // m from Varga's Lift that counts as there
 export const HOTCAR_REACH = 650; // m: a hot car is only offered this near Varga's Lift (60 s)
 export const SPRINT_SLOW = 5; // m/s: a sprint is only offered to a player this slow (at a light)
@@ -52,7 +54,7 @@ export const ENC_COLOR = { runaway: 0xa45cf0, convoy: 0x7d4bd0, hotcar: 0xff7a2a
 /** The prompt strip's line (the clock is added after it). */
 export const ENC_LINE = {
   runaway: 'Runaway: ram it to a stop',
-  convoy: 'Convoy: wreck the violet van',
+  convoy: 'Convoy: ram the violet van',
   hotcar: 'Hot car: take it',
   hotcarGo: 'Hot car: to Varga\'s Lift',
   sprint: 'Sprint to ',
@@ -229,7 +231,7 @@ export function stepEncounter(e, dt, f) {
       if (e.stillT >= STILL_T) return (e.result = 'won');
     } else e.stillT = 0;
   } else if (kind === 'convoy') {
-    if (f.wrecked) return (e.result = 'won');
+    if (f.wrecked || f.rams >= VAN_RAMS) return (e.result = 'won');
   } else if (kind === 'hotcar') {
     if (e.phase === 'take' && f.inTarget) e.phase = 'deliver';
     if (e.phase === 'deliver' && f.inTarget && f.destDist <= DELIVER_R) return (e.result = 'won');

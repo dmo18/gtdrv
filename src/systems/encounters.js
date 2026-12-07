@@ -19,15 +19,15 @@
 // out and the rules still run (test/encounters.test.js drives it with a
 // fake game). Only the South Beach map has encounters.
 import {
-  ENC_KINDS, ENC_SEED, ENC_COLOR, PAY, ENC_TURF, RAM_MIN, HOTCAR_REACH, SPRINT_SLOW, SPRINT_MAX, SPRINT_PACE, AHEAD_MIN,
+  ENC_KINDS, ENC_SEED, ENC_COLOR, PAY, ENC_TURF, RAM_MIN, VAN_RAMS, VAN_LEFT, HOTCAR_REACH, SPRINT_SLOW, SPRINT_MAX, SPRINT_PACE, AHEAD_MIN,
   createDirector, stepDirector, offerOrder, aheadDist, offered, missed, praiseLine,
   createEncounter, startEncounter, createFacts, stepEncounter, encounterLine, secondsLeft, alongLine,
 } from '../core/encounters.js';
 import { rivalLine, rivalStep, rivalPose, createRival, resetRival, rivalSpotFree, RIVAL_GRID_SIDE, RIVAL_LAUNCH } from '../core/jobs.js';
-import { createVehicle } from '../entities/vehicle.js';
+import { createVehicle, damageVehicle } from '../entities/vehicle.js';
 import { canDrive, lanesPerDirection } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
-import { resolvePlace, STORY_MAP } from '../world/storyplaces.js';
+import { resolvePlace, STORY_MAP, STORY_PLACES } from '../world/storyplaces.js';
 import { createEncounterMark, createRider } from '../render/encountermark.js';
 import { fleePlan, FLEE_PLAN } from './crew.js';
 
@@ -35,10 +35,9 @@ export const ANCHOR_CAR = 0x6a3fa6; // the Anchors' violet (core/story.js ANCHOR
 export const HOT_CAR = 0xff6a1a;
 export const DUNE_BIKE = 0xd9b26a;
 export const SPECS = { runaway: 'muscle', van: 'van', escort: 'sedan', hotcar: 'sports', sprint: 'streetbike' };
-export const LIFT = { street: 'Washington Avenue', front: 'Varga\'s Lift' };
+export const LIFT = STORY_PLACES['Varga\'s Lift']; // Washington Avenue at 10th Street (world/storyplaces.js)
 export const ESCORT_BACK = 15; // m behind the van
 export const CONVOY_PACE = 0.72; // the van's and escort's speed factor (slow)
-export const VAN_HEALTH = 0.4; // the van starts at this share of its health
 export const SPAWN_CLEAR = 7; // m: no car this close to a spawn point
 export const LABEL = { runaway: 'Runaway', convoy: 'Convoy', hotcar: 'Hot car', sprint: 'Sprint' };
 const END_ROOM = 10; // m a placed point stays from the ends of its edge
@@ -196,7 +195,6 @@ export function createEncounters(game, opts = {}) {
     drawnLanePoint(city, e, W.from, W.d - ESCORT_BACK, 0, LP);
     if (!clearOfCars(vx, vz, SPAWN_CLEAR) || !clearOfCars(LP.x, LP.z, SPAWN_CLEAR)) return fail('cars there');
     const van = addCar(SPECS.van, ANCHOR_CAR, vx, vz, vh);
-    van.health = (van.spec.health || 1000) * VAN_HEALTH; // an old, beaten van: a few good rams wreck it inside the time
     const esc = addCar(SPECS.escort, ANCHOR_CAR, LP.x, LP.z, LP.heading);
     for (const v of [van, esc]) { v.controls = { steer: 0, throttle: 0, brake: 0, handbrake: false }; v.asleep = false; }
     const away = { x: p.x, z: p.z };
@@ -316,6 +314,7 @@ export function createEncounters(game, opts = {}) {
     const n = offerOrder(director, ORDER);
     for (let i = 0; i < n; i++) {
       const k = ORDER[i], kd = ENC_KINDS[k];
+      if (sys.only && kd !== sys.only) continue;
       const dist = aheadDist(director);
       enc.cross = '';
       const ok = kd === 'runaway' ? placeRunaway(dist) : kd === 'convoy' ? placeConvoy(dist) : kd === 'hotcar' ? placeHotCar(dist) : placeSprint();
@@ -417,7 +416,16 @@ export function createEncounters(game, opts = {}) {
       const mine = playerCar();
       if (!mine || (a !== mine && b !== mine)) return;
       const o = a === mine ? b : a;
-      if (o === target) rams++;
+      if (o === target) {
+        rams++;
+        // The convoy's van is an old one: every ram takes a share of its health whatever the closing speed, so after VAN_RAMS
+        // rams it is battered down to VAN_LEFT (the damaged look, warmed at load; a wreck's sooty look is not, see STATUS).
+        if (kind === 'convoy' && !o.wrecked) {
+          const full = (o.spec && o.spec.health) || 1000;
+          const cut = Math.min(full * (1 - VAN_LEFT) / VAN_RAMS, o.health - full * VAN_LEFT);
+          if (cut > 0) damageVehicle(o, cut, 'crash', mine);
+        }
+      }
       if (kind === 'convoy' && groupB && game.crew && (o === target || o === groupB.car) && !groupB.hostile) game.crew.order(groupB, 'chase');
     });
   }
@@ -450,6 +458,8 @@ export function createEncounters(game, opts = {}) {
     name: 'encounters',
     get on() { return on; },
     enabled: opts.enabled !== false,
+    /** Seen scripts and tests only: a kind name to offer instead of the bag's choice (null: the director chooses). */
+    only: null,
     director,
     enc,
     stats,
