@@ -10,6 +10,82 @@ the final review and fix stage; nothing is in progress that blocks play.
 ## Play package 9: Chain C Saturday Smash and Heat Wave (2026-12-07; not released)
 Still wrong: C4's landing has no fireworks or crowd (a reward sound, a toast and the 2 s hold); C1 and C2 have no crowd reaction either. The saved clip "The Big Splash" has no button yet (`game.replay.openSaved()` only; the pause menu still opens the live buffer). Knocked cabanas, flags and signboards vanish rather than fall. C3 runs in the normal evening traffic, not a rush hour density. After C4 the car is put back at the run-up on the beach (a car cannot stand on the sea). The city's ground under any pier is the sea floor, so a car driven onto a pier bogs down; while C4 runs a flat mission pad (`story_c4_deck`, 0.1 m) holds the car up to the ramp, outside C4 the old behavior stays. The sand bar is long (30 to 180 m past the pier) because a full send flies about 135 m; mercy is a launch boost of 1.07 and 1.14. C2 and C3 have node tests only, no seen proof; nothing was tried on a phone or by hand. `stunts.js` rampNear now returns the highest ramp under the craft (the same answer wherever ramps do not overlap). No test pin, floor or cap changed.
 What: `src/world/sbchainc.js` (pure: Kip's lines, C1 promenade run with three mission ramps (park kicker, ramp truck, bus row of four parked city buses), C2 cabana dominoes on the sand, C3 head on count from Collins and 15th, C4 pier ramp, moving fishing boat, sand bar) and `src/systems/storychainc.js` (registered through `game.story.register` like storyslice.js; Kip's car, mission ramps via `stunts.addSpot`/`removeSpot`, buses that cars fly over (`flyOver`, static circles so a short jump crashes), style total across the jumps, dominoes 0.12 s apart, wrong way count from `flow.headOns` minus 2 per crash, splash and retry at the run-up in about 1 s, apex hold, `replay.save('The Big Splash')` on C4 done). Rows C2 to C4 of `src/world/sbstory.js` filled (C1 unchanged). `src/render/smashprops.js` (sand bar, plain boxes), a signboard kind in turfprops.js. Heat Wave (3.1): `core/flow.js` reaching x5 starts 10 s (600 steps) of double pay with no drain, ended early by a hard crash, a bank or a wipe; systems/flow.js keeps BOOST full and emits `heatWave`; hud edge glow in the x5 color, music louder. `stunts.js`: mission spots (no medal record), `spot.boost`. `replay.js`: `save`, `openSaved`, `savedLabel`, `savedSeconds`. game.js: system added, flyOver skip in the car collision loop. Proof: `scripts/seen/play-c.mjs` (C1 6,884 points gold; short C4 jump back at the run-up in 1.02 s; full jump over the boat lands 133.6 m out, clip saved, Tidewinder granted; Heat Wave picture at x5; 58 programs; same numbers 3 runs in a row). Tests: `test/chainc.test.js`, `test/heatwave.test.js`.
+## Play package 8: Chain B, Pink Slips (2026-12-07; not released)
+Still wrong:
+- The rival speeds are first guesses and easy for the scripted driver:
+  - B1: the rematch lap took about 117 s against the leading rival's 156 s (par 150).
+  - B3: 42.9 s against about 69 s.
+  - B4: 181 s against 259 s.
+
+  They are not tuned against a human on a phone.
+- Rivals are the job rival's ghost cars (core/jobs.js `rivalStep`, unchanged): they do not collide and are not in `game.vehicles`.
+- B3's Ocean Drive has one lane, so the three rivals start behind in single file and cannot pass a moving player. They win only if the player stops or crawls.
+- `rivalStep` can push a rival sideways off its line (round a stopped car, or out of the player's car). In the first seen run this put a rival on the 17th Street curb and sidewalk 88 times. `systems/storypinks.js` now moves the rival back toward its line after every step until its middle and four corners (0.3 m in) are on the roadway. When pushed, a rival may now overlap the player's car for a moment instead.
+- Each rival step makes about 150 B of short-lived garbage. This is V8 number boxing in calls into the unchanged `rivalStep`/`rivalAt`; nothing is kept. So the heap test in `test/storypinks.test.js` measures retained growth after a forced gc (under 200,000 B over 60,000 steps), not raw growth.
+- Not built:
+  - The champion is the existing `sports` body in black, not a supercar.
+  - No crowd on the B3 curb.
+  - No new rival meshes: the two extra rival cars are `createVehicleMesh` bodies.
+- B2 Hot Wire has node tests only; the seen does not drive it. It marks B2 done, through a copied story state, to open B3 and B4.
+- The seen's scripted driver clears traffic 70 m round a point 40 m ahead of it every 5 s. The proof is the race rules and the rivals, not the traffic.
+- Not tried on a phone or by hand.
+
+What: `src/world/sbpinks.js` (pure) holds:
+- Pip's lines (at most 30 characters).
+- The rival pace: `rivalPace(misses, ease)`, 3 percent slower per rematch, floor 0.85.
+- Lane lines from the map's lanes with curved corners.
+- The three courses:
+  - B1: grid on Washington Avenue above 15th, two laps of Washington, 17th, Collins and 16th, then Collins to Lincoln Road and the finish down the walking street to Washington; 2,134 m.
+  - B3: Ocean Drive from 14th to the speed line before 5th, with BOOST refilled at each cross street; 1,121 m.
+  - B4: Collins from 5th to the Fontainebleau, with checkpoints at 17th and 30th; 5,050 m.
+- Hot Wire's places: three marked cars and Varga's Lift.
+- The stage lists of B1 to B4.
+
+`src/systems/storypinks.js` (`game.storyPinks`, registered with `game.story.register`) runs the missions:
+- Up to three rivals on their lane lines. On the grid, the player is in front; a rival stands beside where a lane is free, else in rows behind.
+- A 3 s countdown, gates along the course, and the GPS goal and ring at the next gate.
+- A rival over the line first is a miss ("Rival won"). The host's checkpoint retry puts the player and the rivals back on the grid in 1 s, with the rivals 3 percent slower.
+- B1: Pip's muscle car (Varga red) on the grid. "Last lap" and "Lincoln Road" toasts.
+- B2: three marked cars (a green compact and a yellow sedan at the curb, and the valet's car driven by a crew group). One star per theft, held at two. Each car must reach the lift under half damage. A 4 minute mission clock in the objective line: running out loses only the car in hand, and delivered cars stay. A wrecked or too damaged car is back on retry. The lift clears the stars.
+- B3: night (hour 23).
+- B4: the champion in the curb lane. Two stars from 17th, and a roadblock of two vans 45 m before 30th, leaving the curb lane open. A loss restarts at the last checkpoint.
+- Rivals never leave the roadway, as described above.
+
+Other files:
+- `src/world/sbstory.js`: rows B2 to B4 filled. B1 now starts on Washington Avenue at 15th Street, the grid's ring, not at Varga's Lift.
+- `src/render/jobprops.js`: `createRivalCars` (three rival bodies, no new program).
+- `src/systems/story.js`, three host hooks: content `aim(out)` (a GPS goal when the stage has none), content `clock()` (a mission-wide clock in the objective line), and `story.mark(x, z, r)` (the goal ring).
+- `scripts/seen/play-slice.mjs`: `installBot` is now exported, for reuse.
+
+Tests: `test/storypinks.test.js`, 10 tests:
+- Courses on the roadway for every lane line.
+- Lines short and dash free.
+- Rival pace and its floor.
+- Registration.
+- B1 grid and countdown.
+- Eight forced rematches: pace down to the 0.85 floor, never below, retry under 2 s.
+- The B1 win grants the Varga car.
+- The B2 clock keeps the delivered cars, plus the wreck respawn.
+- B3 grid and boost.
+- B4 restart at 30th, level with the champion.
+- No retained allocation over 60,000 steps.
+
+`story`, `storyhost`, `storyslice` and `rewards` tests pass unchanged (65 in all).
+
+Seen: `npm run seen -- play-b` (in the gate with `--quick`) PASS, with the same numbers in 3 runs in a row:
+- Forced loss, then the rematch back on the grid in 1 s at pace 0.97.
+- B1 won, 138.8 s from the start, with the forced loss.
+- B3 won, 42.9 s.
+- B4 done, 180.8 s, with 0 B4 misses.
+- 4,037 rival ground samples: 0 sidewalk, median, off road or curb.
+- 84 calls, 109,359 triangles, 58 programs (also at night), 0 page errors.
+
+Pictures: `docs/preview/seen-play-b-{b1-grid,b1-rematch,b1-done,b3-grid,b3-done,b4-done}.png`.
+
+Checks:
+- Lint clean.
+- `npm test` alone, at load average 10 to 15 from the other helpers: 1,900 tests, 1,893 pass, 2 fail, plus the known TODOs. The two failures are speed tests: "helpers are cheap on the whole box" (`test/miami.test.js`) and "dressLot ... under 0.05 ms a lot" (`test/world-density.test.js`). Both pass when rerun alone.
+- No pin, floor, cap or test changed; no button added; no shader program added.
 
 ## Play package 7: rewards and safehouses (2026-12-07; not released)
 Still wrong: the safehouses have no building or props of their own: each is a door point (map pin, respawn, wardrobe), car bays, and a boat slip or a helicopter pad. Brine's kiosk is the land end of Lummus Landing with one bay on the sand and the slip at the pier's far end. The penthouse pad is not on a roof: the map's one roof pad is outside the South Beach crop, so it is Toad's beach helipad by the Collins hotels (the reward helicopter stands 18 m from the city's own), with a bay and the door on the sand. The outfit change is ENTER at a door on foot: one tap puts on the next owned outfit (no panel, no preview). Story outfits are color and cut variants of the existing body (the jumpsuits are the `long` cut); they hang on the Seagrape Threads rail only once owned, without color dots. Bays hold the newest granted cars: Room 6 one, three after A4 (A4 is still a stub, so in play one; the Buzzbox grant counts as A4), then the kiosk's and the penthouse's one each; older reward cars stand nowhere and cannot be called. A bay car driven off and left elsewhere stays there until swept, and a fresh one is in the bay once the player is 50 m away, so two of one model can exist. Bay cars are never in the session's garage list. The Varga Special and The Big Tide are the muscle and convertible bodies in the two new paint codes (no new mesh); the Varga muscle is not marked owned in the wallet (it is the story's own car). The radio-station reward does nothing yet (headlines are package 11). The hideout clears stars also inside a mission (parking at a bay during A3's escape counts) and during the police call-in window; "in sight" is the police cars' and officers' sight check (every 4 steps) and the helicopter beam, crew are not asked. On one debug run a page right after a reload, at the autostart spawn with nothing granted, drew 59 programs (one plain MeshBasicMaterial with onBeforeCompile); at the bays it is 58 before and after the reload (gated); not traced. Not tried on a phone or by hand; `seen play-slice` (which reads `storySlice.bayCar`) was not rerun.

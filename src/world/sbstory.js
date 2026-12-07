@@ -103,20 +103,53 @@ const ROWS = [
   },
   stub('A4', 'A', 'Counting Night', ['weapon-buzzbox']),
   stub('A5', 'A', 'High Tide', ['car-bigtide', 'look-chrome']),
-  // Chain B
+  // Chain B: filled (package 8; its content is src/world/sbpinks.js, run by src/systems/storypinks.js).
   {
     id: 'B1', chain: 'B', giver: 'pip', title: 'Shakedown Lap',
     brief: ['Two laps against three Anchors.', 'Finish first. Lincoln Road is the last stretch.'],
-    needs: [], start: { street: 'Washington Avenue', front: 'Varga\'s Lift' },
+    needs: [], start: { street: 'Washington Avenue', cross: '15th Street' },
     stages: [
       { kind: 'board', text: 'Take the muscle car', checkpoint: true, limit: 0 },
       { kind: 'race', text: 'Two laps, finish first', checkpoint: true, limit: 0, laps: 2, rivals: 3 },
     ],
     par: { time: 150, style: 0 }, reward: ['car-varga', 'look-varga'],
   },
-  stub('B2', 'B', 'Hot Wire', ['bike-sport']),
-  stub('B3', 'B', 'Midnight Mile', ['car-sunchaser', 'look-goldwheels']),
-  stub('B4', 'B', 'Title Fight', ['car-ghostwake']),
+  {
+    id: 'B2', chain: 'B', giver: 'pip', title: 'Hot Wire',
+    brief: ['Three marked cars, four minutes.', 'To my lift, under half damage.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Varga\'s Lift' },
+    stages: [
+      { kind: 'board', text: 'Steal the green compact', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Bring it to Pip\'s lift', checkpoint: false, limit: 0 },
+      { kind: 'board', text: 'Steal the yellow sedan', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Bring it to Pip\'s lift', checkpoint: false, limit: 0 },
+      { kind: 'board', text: 'Jack the valet\'s car', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Bring it to Pip\'s lift', checkpoint: false, limit: 0 },
+    ],
+    par: { time: 180, style: 0 }, reward: ['bike-sport'],
+  },
+  {
+    id: 'B3', chain: 'B', giver: 'pip', title: 'Midnight Mile',
+    brief: ['Ocean Drive, 14th to 5th, at night.', 'Boost refills at every cross street.'],
+    needs: [], start: { street: 'Ocean Drive', cross: '14th Street' },
+    stages: [
+      { kind: 'board', text: 'Get in a car', checkpoint: true, limit: 0 },
+      { kind: 'race', text: 'Through the speed line first', checkpoint: true, limit: 0, rivals: 3 },
+    ],
+    par: { time: 75, style: 0 }, reward: ['car-sunchaser', 'look-goldwheels'],
+  },
+  {
+    id: 'B4', chain: 'B', giver: 'pip', title: 'Title Fight',
+    brief: ['Marla\'s champion, up Collins.', 'Cops at 17th, a roadblock at 30th.'],
+    needs: [], start: { street: 'Collins Avenue', cross: '5th Street' },
+    stages: [
+      { kind: 'board', text: 'Get in a car', checkpoint: true, limit: 0 },
+      { kind: 'race', text: 'Beat him to 17th Street', checkpoint: true, limit: 0, rivals: 1 },
+      { kind: 'race', text: 'Beat him to 30th Street', checkpoint: true, limit: 0, rivals: 1 },
+      { kind: 'race', text: 'Beat him to the Fontainebleau', checkpoint: true, limit: 0, rivals: 1 },
+    ],
+    par: { time: 300, style: 0 }, reward: ['car-ghostwake'],
+  },
   // Chain C
   {
     id: 'C1', chain: 'C', giver: 'kip', title: 'Opening Act',

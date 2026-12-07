@@ -465,7 +465,12 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     const hud = game.hud;
     if (!hud || !hud.setEvent || !run) return;
     const s = def.stages[run.stage];
-    const lim = run.phase === 'run' && run.eff.limit > 0 ? Math.max(0, Math.ceil(run.eff.limit - run.ss * STEP)) : -1;
+    let lim = run.phase === 'run' && run.eff.limit > 0 ? Math.max(0, Math.ceil(run.eff.limit - run.ss * STEP)) : -1;
+    // A content's own clock (a mission-wide one, B2 Hot Wire) shows the same way.
+    if (lim < 0 && run.phase === 'run' && cont && typeof cont.clock === 'function') {
+      const c = cont.clock();
+      if (c >= 0) lim = Math.max(0, Math.ceil(c));
+    }
     const key = run.stage * 100000 + (run.phase === 'retry' ? 50000 : 0) + (lim + 1);
     if (key === lineKey) return;
     lineKey = key;
@@ -596,7 +601,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     get objective() {
       if (!run || run.phase !== 'run') return null;
       const s = def.stages[run.stage];
-      if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else return null;
+      if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else if (!(cont && typeof cont.aim === 'function' && cont.aim(OBJ))) return null; // a content's own goal (a race's next gate, a car to steal)
       OBJ.label = s.text;
       return OBJ;
     },
@@ -609,7 +614,10 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     districtOf: (x, z) => districtOf(x, z),
     /**
      * A package lays its content over a table row: { stages, par?, start?,
-     * snapshot?(game, w, run, stage), enter?(game, run, index, retry) }.
+     * snapshot?(game, w, run, stage), enter?(game, run, index, retry),
+     * aim?(out) (fills out.x, out.z, out.label: the GPS goal when the stage
+     * has none of its own), clock?() (seconds left on a mission-wide clock,
+     * shown in the objective line; below 0: none) }.
      * Stages are table kinds (sbstory STAGE_KINDS) or runner kinds
      * (core/mission.js KINDS), with places as PLACE (`at`) or x, z.
      * Returns '' or why it cannot be played.
@@ -622,6 +630,16 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       delete places[id];
       pinsDirty = true;
       return runDef(id).why;
+    },
+    /**
+     * The goal ring of the running mission at (x, z), radius r (a content's
+     * own goal: a race's next gate); r <= 0 hides it. Without a scene, nothing.
+     */
+    mark(x, z, r) {
+      if (!rings || !run) return;
+      if (!(r > 0)) { rings.hideCheckpoint(0); return; }
+      goalShape.x = x; goalShape.z = z; goalShape.r = r;
+      rings.showCheckpoint(0, goalShape, 'next');
     },
     /** fn(rewardId, game) runs when a reward whose id starts with `prefix` is granted. */
     onGrant(prefix, fn) {

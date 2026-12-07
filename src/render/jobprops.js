@@ -110,6 +110,43 @@ export function makeRampTrailer(spot) {
   return grp;
 }
 
+// The story's race rivals (docs/DESIGN_PLAY.md 4, package 8): up to three
+// rival cars at once, each the existing car mesh (no new program), made the
+// first time a slot shows a car of that spec and color, kept for the next race.
+export const STORY_RIVALS = 3;
+export function createRivalCars(scene) {
+  const slots = [];
+  for (let i = 0; i < STORY_RIVALS; i++) slots.push({ mesh: null, spec: '', color: -1 });
+  function meshFor(i, v, color) {
+    const sl = slots[i];
+    const id = v.spec ? v.spec.id : '';
+    if (sl.mesh && (sl.spec !== id || sl.color !== color)) {
+      scene.remove(sl.mesh);
+      sl.mesh = null;
+    }
+    if (!sl.mesh) {
+      sl.mesh = createVehicleMesh(v.spec, color);
+      sl.mesh.name = 'story-rival-' + i;
+      sl.spec = id; sl.color = color;
+      scene.add(sl.mesh);
+    }
+    return sl.mesh;
+  }
+  return {
+    slots,
+    /** Rival slot i as vehicle `v` (entities/vehicle.js createVehicle) in `color`. */
+    show(i, v, alpha, time, color = RIVAL_COLOR) {
+      if (i < 0 || i >= STORY_RIVALS || !v || !v.spec) return;
+      const m = meshFor(i, v, color);
+      m.visible = true;
+      updateVehicleMesh(m, v, alpha, time);
+    },
+    hide(i) { const sl = slots[i]; if (sl && sl.mesh) sl.mesh.visible = false; },
+    hideAll() { for (const sl of slots) if (sl.mesh) sl.mesh.visible = false; },
+    dispose() { for (const sl of slots) if (sl.mesh && sl.mesh.parent) sl.mesh.parent.remove(sl.mesh); },
+  };
+}
+
 export function createJobProps(scene) {
   const parcel = makeParcel();
   parcel.name = 'job-parcel';

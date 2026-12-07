@@ -19,7 +19,7 @@ const MAX_CALLS = 230, MAX_TRIANGLES = 330000, MAX_PROGRAMS = 60;
 // along o.pts if given, else along the objective's route, else straight at
 // the goal; at about o.mph, slowing for turns, for the car ahead and near the
 // goal, and brakes to a stop in the goal's ring when o.stop. Backs out when stuck.
-function installBot() {
+export function installBot() {
   const g = window.__rw;
   const N = { idx: 0, wt: [] };
   const WAIT = 150; // steps behind a stopped car (a red light) before going round it (on the left)
