@@ -315,7 +315,7 @@ FLEET_STYLES.minivan = {
 // Cargo van: conventional, a long nose ahead of the windshield, a tall
 // windowless load box, rear doors with windows.
 FLEET_STYLES.van = {
-  fleet: true, flare: 0.036, q: 4.0, lean: [0.06, 0.08, 0.02, 0.04], cargo: true,
+  fleet: true, flare: 0.036, q: 4.0, lean: [0.06, 0.08, 0.02, 0.04], cargo: true, ghK: 0.985,
   plan: { f: [[0, 0], [0.015, 0.45], [0.05, 0.72], [0.12, 0.87], [0.25, 0.95], [0.45, 0.99], [0.7, 1]], r: [[0, 0], [0.006, 0.75], [0.02, 0.9], [0.05, 0.96], [0.12, 0.99], [0.25, 1]] },
   top: [[-0.5, 0.5], [-0.496, 0.53], [-0.485, 0.545], [-0.3, 0.556], [0.2, 0.56], [0.3, 0.556], [0.4, 0.546], [0.46, 0.53], [0.49, 0.508], [0.5, 0.47]],
   belt: [[-0.5, 0.48], [-0.496, 0.515], [-0.485, 0.53], [-0.3, 0.538], [0.2, 0.54], [0.3, 0.536], [0.4, 0.526], [0.46, 0.51], [0.49, 0.488], [0.5, 0.45]],
@@ -444,7 +444,7 @@ function shape(spec) {
   const S = styleFor(spec);
   const L = spec.length, W = spec.width, H = spec.height;
   const hw = W / 2;
-  const { wr, ax } = wheelLayout(spec);
+  const { wr, ax, az: wz, tw: wt } = wheelLayout(spec);
   // span: a car body drawn a little short of its box (within 0.15 m).
   const range = S.range || S.span || [-0.5, 0.5];
   const x0 = range[0] * L, x1 = range[1] * L;
@@ -493,7 +493,12 @@ function shape(spec) {
     }
     return n;
   };
-  const ycBase = beltC ? (x) => beltC(x / L) * H
+  // A fleet pickup's bed is its own box: its rails stand a little under
+  // the cab's belt, from the middle of the gap between cab and bed back.
+  const bedDrop = S.fleet && bed && !S.open ? 0.035 : 0;
+  const bedAt = bedDrop ? (x) => (x < bed[1] + 0.011 ? bedDrop : 0) : () => 0;
+  const topAt = bedDrop ? (x) => topC(x / L) * H - bedAt(x) : (x) => topC(x / L) * H;
+  const ycBase = beltC ? (x) => beltC(x / L) * H - bedAt(x)
     : (x) => topC(x / L) * H - drop * Math.min(1, 0.4 + 0.6 * Math.min(1, planW(x) / (hw * 0.5)));
   // Fleet cars: the fender tops fall away from the hood (and from the trunk
   // lid of a car with a trunk), so the deck crowns over its width and the
@@ -529,7 +534,7 @@ function shape(spec) {
   } : (x) => Math.max(ycBase(x), need(x));
   // S.valley: the hood may sit below the fender peaks (a dip between
   // raised wheel arches) instead of being lifted with them.
-  const top = beltC ? (S.valley ? (x) => Math.max(topC(x / L) * H, ycBase(x) + 0.012, yc(x) - 0.2) : (x) => Math.max(topC(x / L) * H, yc(x) + 0.012))
+  const top = beltC ? (S.valley ? (x) => Math.max(topC(x / L) * H, ycBase(x) + 0.012, yc(x) - 0.2) : (x) => Math.max(topAt(x), yc(x) + 0.012))
     : (x) => Math.max(topC(x / L) * H, yc(x) - 0.1);
   const bottom = (x) => {
     let y = botC(x / L) * H;
@@ -562,10 +567,11 @@ function shape(spec) {
   // A wide glass base (the vans and trucks) keeps its glass on the shoulder.
   const car = !!(S.fleet && !S.heavy);
   const shoulder = car ? Math.max(0.9, (0.95 * S.gh.base) / 0.975) : S.belt ? 0.95 : 0.985;
-  const ghK = car ? 0.95 / shoulder : 1;
+  // (S.ghK: a van's load box stands nearly flush with its sides.)
+  const ghK = car ? (S.ghK || 0.95) / shoulder : 1;
   // The car section with its top at this shoulder.
-  const carSide = car ? SIDE.fleetCar.map(([f, k], i, a) => [f, i === a.length - 1 ? shoulder : i === a.length - 2 ? shoulder + (0.986 - shoulder) * 0.5 : k]) : null;
-  const carMid = car ? SIDE.midCar.map(([f, k], i, a) => [f, i === a.length - 1 ? shoulder : k]) : null;
+  const carSide = car ? SIDE.fleetCar.map(([f, k], i, a) => [f, i === a.length - 1 ? shoulder : i === a.length - 2 ? shoulder + (1 - shoulder) * 0.62 : k]) : null;
+  const carMid = car ? SIDE.midCar.map(([f, k], i, a) => [f, i === a.length - 1 ? shoulder : i === a.length - 2 ? shoulder + (1 - shoulder) * 0.62 : k]) : null;
   const carFar = car ? SIDE.farCar.map(([f, k], i, a) => [f, i === a.length - 1 ? shoulder + 0.01 : k]) : null;
   // Fleet bodies: the swell is a blister on the body side. It fades toward
   // the shoulder, and the deck, the hood and the cabin above keep (most of)
@@ -597,7 +603,7 @@ function shape(spec) {
   // The sill without the arch cut-outs (the L2 shell: a straight sill with
   // dark arcs laid over the wheels, so the wheels sit in the body).
   const sill = (x) => Math.min(botC(x / L) * H, yc(x) - 0.06);
-  return { S, L, W, H, hw, wr, R, wheels, x0, x1, mid, planW, flareAt, blister, deckW, top, yc, bottom, sill, tipX, bed, q, shoulder, ghK, car, carSide, carMid, carFar, lean, cache: new Map(), inBed: (x) => bed && x > bed[0] && x < bed[1] };
+  return { S, L, W, H, hw, wr, R, face: wz + wt / 2, wheels, x0, x1, mid, planW, flareAt, blister, deckW, top, yc, bottom, sill, tipX, bed, q, shoulder, ghK, car, carSide, carMid, carFar, lean, cache: new Map(), inBed: (x) => bed && x > bed[0] && x < bed[1] };
 }
 
 // Side sections (fraction of the sill-to-shoulder height, fraction of the
@@ -615,9 +621,13 @@ const SIDE = {
   // line at mid height (the widest point), then the upper door leans in
   // hard to a shoulder 10 percent inboard (tumblehome): the upper band
   // catches the sky, the lower band falls into shade, as on a real car.
-  fleetCar: [[0, 0.85], [0.09, 0.925], [0.27, 0.978], [0.5, 1], [0.56, 0.986], [0.8, 0.95], [1, 0.9]],
-  midCar: [[0, 0.87], [0.17, 0.958], [0.5, 1], [0.56, 0.986], [1, 0.9]],
-  farCar: [[0, 0.9], [0.48, 1], [1, 0.91]],
+  // Smooth pass: the widest point sits low (a third of the way up), so the
+  // door above it leans in gently and catches the sky over most of its
+  // height, and only the rocker's tuck falls into shade; no step at the
+  // character line (the loft's own normals round the section).
+  fleetCar: [[0, 0.86], [0.07, 0.93], [0.17, 0.972], [0.3, 0.995], [0.44, 1], [0.84, 0.962], [1, 0.9]],
+  midCar: [[0, 0.87], [0.13, 0.96], [0.38, 1], [0.84, 0.962], [1, 0.9]],
+  farCar: [[0, 0.9], [0.4, 1], [1, 0.91]],
   oldNear: [[0, 0.92], [0.07, 0.96], [0.18, 0.985], [0.36, 0.997], [0.54, 1], [0.7, 0.998], [0.735, 0.986], [0.86, 0.988], [1, 0.972]],
   oldFar: [[0, 0.96], [1, 0.985]],
 };
@@ -635,9 +645,61 @@ const BLISTER = 0.8;
 // the roof rail shade as the near body's curves do.
 const MID_CREASE = 0.12, FAR_CREASE = 0.1;
 
+// The fender's lip round a wheel arch (near cars): within ARCH_FLARE of
+// the arch's edge the side stands out to just past the tire's face, so
+// the arch hugs the wheel all the way round whatever the section does
+// there, and falls back to the plain side as a soft roll.
+const ARCH_FLARE = 0.17, ARCH_COVER = 0.014;
+function archFlare(sh, x, y, z, f) {
+  let g = 0;
+  for (const wx of sh.wheels) {
+    const dx = Math.abs(x - wx);
+    const d = (y > sh.wr ? Math.hypot(dx, y - sh.wr) : dx) - sh.R;
+    const u = Math.max(0, d) / ARCH_FLARE;
+    if (u < 1) g = Math.max(g, 1 - u * u * (3 - 2 * u));
+  }
+  if (!g) return z;
+  // Full up to the height of the arch's top (never under 0.72 of the
+  // side), none at the shoulder: the fender top rounds into the deck.
+  const s = sh.sill(x), f0 = Math.min(0.95, Math.max(0.72, (sh.wr + sh.R - s) / Math.max(0.1, sh.yc(x) - s)));
+  const t = Math.max(0, Math.min(1, (f - f0) / (1 - f0)));
+  return z + Math.max(0, sh.face + ARCH_COVER - z) * g * (1 - t * t * (3 - 2 * t));
+}
+// The side of a near car's section at x, sill to shoulder, every point at
+// its own height (the section is not squeezed over a wheel arch: the arch
+// is a hole cut in the side, see lowerHalf).
+function carSide(sh, x, y0 = -1) {
+  const w = sh.planW(x), c = sh.yc(x), s = sh.sill(x);
+  const fl = sh.blister * sh.flareAt(x);
+  const side = sh.carSide;
+  const zAt = (f, k) => {
+    const t = fl ? Math.max(0, Math.min(1, (f - 0.5) / 0.5)) : 0;
+    return archFlare(sh, x, s + (c - s) * f, (w - fl * t * t * (3 - 2 * t)) * k, f);
+  };
+  const out = [];
+  for (const [f, k] of side) out.push([zAt(f, k), s + (c - s) * f]);
+  if (y0 > out[0][1] + 1e-6) {
+    // The points under the arch's edge stand on the edge, at the side's
+    // own (flared) width there.
+    const fa = Math.min(1, (y0 - s) / Math.max(1e-6, c - s));
+    let ka = side[side.length - 1][1];
+    for (let j = 1; j < side.length; j++) {
+      if (fa <= side[j][0]) {
+        const u = (fa - side[j - 1][0]) / Math.max(1e-6, side[j][0] - side[j - 1][0]);
+        ka = side[j - 1][1] + (side[j][1] - side[j - 1][1]) * u;
+        break;
+      }
+    }
+    const ze = zAt(fa, ka);
+    for (const p of out) if (p[1] < y0) { p[0] = ze; p[1] = y0; }
+  }
+  return out;
+}
+
 // Half ring of the lower body at x: [[z, y], ...] bottom to top center.
 // cut: 1 dents the side (door shut line), 2 the deck (hood / boot line).
-function lowerHalf(sh, x, lod, cut = 0) {
+// raw (near cars): the ring before the wheel arch is cut out of it.
+function lowerHalf(sh, x, lod, cut = 0, raw = false) {
   const w = sh.planW(x);
   const top = sh.top(x);
   const c = sh.yc(x);
@@ -652,7 +714,15 @@ function lowerHalf(sh, x, lod, cut = 0) {
   // close stations can, twisted the few big panels beside each arch and
   // their shading with them).
   const pin = lod === LOD_MID && sh.S.fleet ? sh.sill(x) : null;
-  for (const [f0, k0] of side) {
+  const carNear = lod === LOD_NEAR && sh.car;
+  if (carNear) {
+    // The near car: the side keeps its section through a wheel arch; the
+    // points under the arch's edge stand on the edge (empty faces there
+    // are not drawn), so the arch is a clean round hole in a smooth side.
+    const ring = carSide(sh, x, raw ? -1 : y0);
+    for (const p of ring) out.push(p);
+  }
+  for (const [f0, k0] of carNear ? [] : side) {
     let f = f0, k = k0, ya = y0;
     if (pin != null && y0 > pin + 1e-6) {
       ya = pin;
@@ -780,6 +850,9 @@ function lowerStations(sh, lod, cuts) {
   }
   if (near) {
     if (sh.bed) xs.push(sh.bed[0], sh.bed[0] - 0.006, sh.bed[1], sh.bed[1] + (sh.S.open ? 0.006 : 0.022));
+    // A fleet pickup's bed walls stand upright at both ends (they sloped
+    // to the next station inside the bed).
+    if (sh.bed && redo && !sh.S.open) xs.push(sh.bed[0] + 0.02, sh.bed[1] - 0.02);
   }
   const inside = xs.filter((x) => x >= sh.x0 - 1e-6 && x <= sh.x1 + 1e-6);
   const out = uniqSorted(inside, 0.0012);
@@ -928,8 +1001,16 @@ function cylX(acc, hex, cls, r, len, x, y, z, seg = 10, open = false) {
 
 // Wheel-well liners: an upside-down U tube inside each arch plus an
 // inner wall, so you never see through the body.
-function archLiners(acc, sh, N = 10) {
-  const R = sh.R + 0.01;
+function archLiners(acc, sh, N = 10, near = false) {
+  // A near car's liner starts on the arch's own edge, just inside the
+  // fender's skin there (it stood proud of a fender that leans in).
+  const own = near && sh.car;
+  const R = own ? sh.R : sh.R + 0.01;
+  const skin = (x, y) => {
+    if (!own) return sh.planW(x) * 0.965;
+    const w = halfWidthAt(sh, x, y);
+    return (w > 0 ? w : sh.planW(x) * 0.965) - 0.004;
+  };
   const col = lin(ARCH);
   for (const wx of sh.wheels) {
     for (const s of [1, -1]) {
@@ -950,7 +1031,7 @@ function archLiners(acc, sh, N = 10) {
         let nx = -(by - ay), ny = bx - ax_; // left normal of the path (points to arch center)
         const l = Math.hypot(nx, ny) || 1;
         nx /= l; ny /= l;
-        const za = s * (sh.planW(ax_) * 0.965), zb = s * (sh.planW(bx) * 0.965);
+        const za = s * skin(ax_, ay + 0.003), zb = s * skin(bx, by + 0.003);
         const a = acc.vert(ax_, ay, za, nx, ny, 0, col, CLS.TRIM);
         const b = acc.vert(bx, by, zb, nx, ny, 0, col, CLS.TRIM);
         const c = acc.vert(bx, by, zi, nx, ny, 0, col, CLS.TRIM);
@@ -995,12 +1076,40 @@ function halfWidthAt(sh, x, y) {
     x += x > sh.mid ? d : -d;
     if (x < sh.x0 || x > sh.x1) return -1;
   }
+  // A near car (sh.stations, set while it is built): the width of the
+  // lofted grid itself, between the two stations either side of x, not of
+  // the exact section at x. Where the plan curves between two stations
+  // (a fender's swell fading over a door, the nose's corners) the grid's
+  // flat faces stand up to a centimeter off the exact surface, and what
+  // was laid on that (grilles, check bands, shut lines) sank into the body.
+  const xs = sh.stations;
+  if (xs) {
+    let lo = 0, hi = xs.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (xs[m] <= x) lo = m; else hi = m;
+    }
+    const a = ringWidth(stationRing(sh, lo), y), b = ringWidth(stationRing(sh, hi), y);
+    if (a >= 0 && b >= 0) return a + (b - a) * Math.max(0, Math.min(1, (x - xs[lo]) / Math.max(1e-6, xs[hi] - xs[lo])));
+  }
   const key = Math.round(x * 1000);
   let h = sh.cache.get(key);
   if (!h) {
     h = lowerHalf(sh, key / 1000, LOD_NEAR);
     sh.cache.set(key, h);
   }
+  return ringWidth(h, y);
+}
+function stationRing(sh, i) {
+  let h = sh.cache.get(-1 - i);
+  if (!h) {
+    h = lowerHalf(sh, sh.stations[i], LOD_NEAR);
+    sh.cache.set(-1 - i, h);
+  }
+  return h;
+}
+// Half width of a half ring at height y, or -1 outside its height span.
+function ringWidth(h, y) {
   if (y < h[0][1] || y > h[h.length - 1][1]) return -1;
   for (let k = 1; k < h.length; k++) {
     if (y <= h[k][1]) {
@@ -1271,7 +1380,11 @@ function faceFor(spec) {
 function lens(acc, sh, fr, o, side, cellFn, hex, cls, N = 24) {
   // Domed lenses get a few rings; flat ones are a fan.
   // Domed lenses and big flat panels (rings: true) follow the body in rings.
-  const P = patchGrid(sh, fr, o, side, (o.bulge && N > 16) || o.rings ? [1, 0.72, 0.38, 0] : [1, 0], N);
+  // (Smooth pass: a tall flat panel, a grille, on a near car takes one ring
+  // inside its outline: a plain fan from its center cut through the nose's
+  // curve, and the paint showed through the grille.)
+  const tall = sh.stations && !o.bulge && o.f[1] - o.f[0] > 0.36 && o.q[1] - o.q[0] > 0.5;
+  const P = patchGrid(sh, fr, o, side, (o.bulge && N > 16) || o.rings ? [1, 0.72, 0.38, 0] : tall ? [1, 0.5, 0] : [1, 0], N);
   const res = { col: lin(hex), cls, u: 0, v: 0 };
   emitOut(acc, P, (i, r, c) => {
     if (cellFn) {
@@ -1660,6 +1773,76 @@ function joinLamps(head, tail) {
   return g;
 }
 
+// ---- the near car's own normals ------------------------------------------------
+// The lower shell of a near car shades as the curved surface its rings
+// stand for: each vertex gets the normal of that surface (its slope along
+// the car from the uncut rings 1 cm either side, its slope round the
+// section from the circle through the neighbors), not the average of the
+// faces round it, so the hood, the deck and the doors shade smooth however
+// far apart their stations are, and a wheel arch is a hole in a smooth
+// fender. Returns NV[i][r] for emitGrid (null where the ring is a real
+// fold: the walls of a bed or an open cockpit).
+function loftNormals(sh, xs, P, J) {
+  const e = 0.01;
+  const nS = sh.carSide.length;
+  const lean3 = (half, x) => half.map(([z, y]) => {
+    const d = sh.S.lean ? sh.lean(x, y) : 0;
+    return [x + (x > sh.mid ? -d : d), y, z];
+  });
+  const raw = (x) => lean3(lowerHalf(sh, Math.max(sh.x0 + 1e-4, Math.min(sh.x1 - 1e-4, x)), LOD_NEAR, 0, true), x);
+  const nearBed = (x) => sh.bed && (sh.inBed(x - 0.03) || sh.inBed(x + 0.03) || sh.inBed(x));
+  const NV = [];
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    const A = raw(x - e), B = raw(x + e), C = raw(x);
+    const bed = nearBed(x);
+    const N = [];
+    for (let j = 0; j < J; j++) {
+      if (bed && j >= nS - 1) { N.push(null); continue; }
+      const p = C[j];
+      const a = j > 0 ? C[j - 1] : null;
+      const b = j < J - 1 ? C[j + 1] : [C[j - 1][0], C[j - 1][1], -C[j - 1][2]];
+      let sx = 0, sy = 0, sz = 0;
+      for (const [u, v] of [[a, p], [p, b]]) {
+        if (!u) continue;
+        const dx = v[0] - u[0], dy = v[1] - u[1], dz = v[2] - u[2];
+        const l2 = dx * dx + dy * dy + dz * dz;
+        if (l2 < 1e-10) continue;
+        sx += dx / l2; sy += dy / l2; sz += dz / l2;
+      }
+      const tx = B[j][0] - A[j][0], ty = B[j][1] - A[j][1], tz = B[j][2] - A[j][2];
+      const nx = ty * sz - tz * sy, ny = tz * sx - tx * sz, nz = tx * sy - ty * sx;
+      const l = Math.hypot(nx, ny, nz);
+      N.push(l > 1e-9 ? [nx / l, ny / l, nz / l] : null);
+    }
+    // Points standing on an arch's edge take the surface's normal there.
+    const row = new Array(2 * J - 1);
+    for (let j = 0; j < J; j++) {
+      let n = N[j];
+      const y = P[i][j][1];
+      if (j < nS - 1 && y > C[j][1] + 1e-6) {
+        n = N[nS - 1];
+        for (let k = j + 1; k < nS; k++) {
+          if (y <= C[k][1]) {
+            const u = (y - C[k - 1][1]) / Math.max(1e-6, C[k][1] - C[k - 1][1]);
+            const p0 = N[k - 1], p1 = N[k];
+            if (p0 && p1) {
+              const mx = p0[0] + (p1[0] - p0[0]) * u, my = p0[1] + (p1[1] - p0[1]) * u, mz = p0[2] + (p1[2] - p0[2]) * u;
+              const l = Math.hypot(mx, my, mz) || 1;
+              n = [mx / l, my / l, mz / l];
+            } else n = p0 || p1;
+            break;
+          }
+        }
+      }
+      row[j] = n;
+      row[2 * (J - 1) - j] = n ? [n[0], n[1], -n[2]] : null;
+    }
+    NV.push(row);
+  }
+  return NV;
+}
+
 // ---- main builder ------------------------------------------------------------
 // buildCar(spec, near, lite, trim):
 //   near (default): { body, glass, lamps } of the near model (trim: the
@@ -1720,6 +1903,7 @@ function buildAccs(spec, lod, trim = 0) {
   // Lower shell.
   const cuts = nearM && S.belt ? new Map() : null;
   const xs = lowerStations(sh, lod, cuts);
+  if (nearM && sh.car) sh.stations = xs;
   const P = xs.map((x) => mirror(lowerHalf(sh, x, lod, cuts ? cuts.get(Math.round(x * 1e4)) || 0 : 0), x));
   if (S.lean) {
     for (const ring of P) {
@@ -1730,6 +1914,7 @@ function buildAccs(spec, lod, trim = 0) {
     }
   }
   const J = (P[0].length + 1) / 2;
+  const NV = nearM && sh.car ? loftNormals(sh, xs, P, J) : null;
   const nSide = sideOf(sh, lod).length - 1; // bands 0..nSide-1 are the side
   const seamAt = (x) => {
     if (sh.car) return false; // (strips, seamStrips)
@@ -1784,6 +1969,8 @@ function buildAccs(spec, lod, trim = 0) {
     }
     if (sh.inBed(x) || bedGap(x)) {
       if (jj >= nSide + 2) return S.open ? pick(OPEN_TUB, CLS.CABIN) : pick(LINER, CLS.TRIM);
+      // A fleet pickup's rail caps: the top of each bed side in dark trim.
+      if (jj === nSide + 1 && sh.car && !S.open && sh.inBed(x)) return pick(0x1d1f22, CLS.TRIM);
     }
     if (jj < nSide + 1 && (seamAt(x) || cabGap(x)) && c[1] > sh.bottom(x) + 0.02) return pick(SEAM, CLS.TRIM);
     if (jj >= nSide + 1 && hoodSeam(x)) return pick(SEAM, CLS.TRIM);
@@ -1802,7 +1989,7 @@ function buildAccs(spec, lod, trim = 0) {
     if (id === 'police' && jj >= 2 && jj <= 5 && Math.abs(n[2]) > 0.3 && x > -0.205 * L && x < 0.205 * L) return pick(0xf4f4f2, CLS.LIVERY);
     if (id === 'taxi' && jj === 3 && Math.abs(n[2]) > 0.3 && x > -0.205 * L && x < 0.205 * L) return pick(0x161616, CLS.LIVERY);
     return out;
-  }, { crease: lod === LOD_MID ? MID_CREASE : 0.62 });
+  }, { crease: lod === LOD_MID ? MID_CREASE : 0.62, normals: NV, cull: !!NV, diag: !!NV });
   out.u = 0;
   out.v = 0;
 
@@ -1831,7 +2018,8 @@ function buildAccs(spec, lod, trim = 0) {
     // Open car: no side walls; the edge band is the windshield frame.
     if (open && jj < railB) return null;
     if (open && jj === railB) return pick(TRIM, CLS.TRIM);
-    if (nearM && jj === 0) return pick(S.chrome ? CHROME : TRIM, S.chrome ? CLS.CHROME : CLS.TRIM);
+    // (A cargo van's load box has no window seal: paint down to the side.)
+    if (nearM && jj === 0) return S.ghK && g.side && x < g.side[0] * L ? out : pick(S.chrome ? CHROME : TRIM, S.chrome ? CLS.CHROME : CLS.TRIM);
     if (isGlass(x, jj)) return glassAcc && nearM ? null : pick(GLASS, CLS.GLASS);
     if (jj >= sideLo && jj <= sideHi && inPost(gs, x)) return S.bus === 'school' ? out : pick(TRIM, CLS.TRIM);
     // A canvas soft top: the roof, and the quarters behind the side glass.
@@ -1866,8 +2054,9 @@ function buildAccs(spec, lod, trim = 0) {
   }
 
   if (lod !== LOD_FAR) {
-    archLiners(acc, sh, nearM ? 8 : 4);
-    if (nearM) archLips(acc, sh, S.fleet ? 8 : 10);
+    archLiners(acc, sh, nearM ? (sh.car ? 10 : 8) : 4, nearM);
+    // (Near cars: the arch is the body's own flared edge, see carSide.)
+    if (nearM && !sh.car) archLips(acc, sh, S.fleet ? 8 : 10);
     underside(acc, sh, xs);
     fascia(acc, headAcc, tailAcc, sh, spec, lod, trim);
     details(acc, headAcc, tailAcc, sh, gs, spec, lod);
@@ -2220,13 +2409,7 @@ function fleetParts(acc, headAcc, tailAcc, sh, gs, spec, near) {
       if (near) for (const x of [x0 + 0.05, x1 - 0.05]) box(acc, TRIM, CLS.TRIM, 0.08, 0.05, 0.05, x, y - 0.03, s * zr);
     }
   }
-  if (near && S.fleet && S.bed && !S.open && S.l1Tips) {
-    // Redesign: dark rail caps along the bed sides, so the bed reads as a
-    // separate box behind the cab.
-    const xa = S.bed[0] * sh.L + 0.06, xb = S.bed[1] * sh.L - 0.02, xm = (xa + xb) / 2;
-    const y = sh.yc(xm) + 0.012;
-    for (const s of [1, -1]) ribbon(acc, [[xa, y, s * (sh.planW(xm) - 0.04)], [xb, y, s * (sh.planW(xm) - 0.04)]], [[0, 1, 0], [0, 1, 0]], 0.04, 0, 0x1d1f22);
-  }
+  // (A fleet pickup's rail caps are the bed ring's own top band, buildAccs.)
   if (near && S.fleet && S.cargo && S.seams && S.seams.length > 2) {
     // Redesign: the sliding door's track on the curb side (+z), behind the
     // door at the height of its top roller.
@@ -2235,20 +2418,31 @@ function fleetParts(acc, headAcc, tailAcc, sh, gs, spec, near) {
     ribbon(acc, [[xd - len, y, halfWidthAt(sh, xd - len, y)], [xd, y, halfWidthAt(sh, xd, y)]], [[0, 0, 1], [0, 0, 1]], 0.014, 0.004, 0x2a2c30);
   }
   if (S.clad && near) {
-    // Redesign: dark cladding over the wheel arches (the SUV's flares): a
-    // band 7 cm wide hugging each arch on the body side (14 triangles).
-    const N = 7, r = sh.R + 0.04;
+    // Dark cladding round the wheel arches (the SUV's flares): a band
+    // 6 cm wide from the arch's own edge out, on the stations of the arch
+    // (so it lies on the flared fender), down both feet to the sill.
+    const N = 10, wd = 0.06, col = lin(0x26282b);
     for (const wx of sh.wheels) {
       for (const s of [1, -1]) {
-        const pts = [], nrm = [];
+        const rows = [];
+        // (The inner edge hangs 1 cm into the opening, over the fender's edge.)
+        const put = (xi, yi, xo, yo, xe = xi, ye = yi) => {
+          const wi = halfWidthAt(sh, xe, ye), wo = halfWidthAt(sh, xo, yo);
+          if (wi < 0 || wo < 0) return;
+          rows.push([acc.vert(xi, yi, s * (wi + 0.007), 0, 0.2, s * 0.98, col, CLS.TRIM), acc.vert(xo, yo, s * (wo + 0.007), 0, 0.2, s * 0.98, col, CLS.TRIM)]);
+        };
+        const yf = (x) => sh.sill(x) + 0.03;
+        put(wx + sh.R - 0.01, yf(wx + sh.R), wx + sh.R + wd, yf(wx + sh.R + wd), wx + sh.R + 0.006);
         for (let k = 0; k <= N; k++) {
-          const a = (k / N) * Math.PI;
-          const x = wx + r * Math.cos(a), y = Math.max(sh.bottom(x) + 0.02, sh.wr + r * Math.sin(a));
-          pts.push([x, y, s * halfWidthAt(sh, x, y)]);
-          nrm.push([0, 0, s]);
+          const a = (k / N) * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+          const ri = sh.R - 0.01, re = sh.R + 0.004;
+          put(wx + ri * ca, sh.wr + ri * sa, wx + (sh.R + wd) * ca, sh.wr + (sh.R + wd) * sa, wx + re * ca, sh.wr + re * sa + 0.002);
         }
-        if (s < 0) { pts.reverse(); nrm.reverse(); }
-        ribbon(acc, pts, nrm, 0.035, 0.014, 0x26282b);
+        put(wx - sh.R + 0.01, yf(wx - sh.R), wx - sh.R - wd, yf(wx - sh.R - wd), wx - sh.R - 0.006);
+        for (let k = 0; k + 1 < rows.length; k++) {
+          const [a, b] = rows[k], [c, d] = rows[k + 1];
+          if (s > 0) { acc.tri(a, b, d); acc.tri(a, d, c); } else { acc.tri(a, d, b); acc.tri(a, c, d); }
+        }
       }
     }
   }
@@ -2386,7 +2580,7 @@ function fleetExtras(acc, headAcc, tailAcc, sh, gs, spec, near) {
             const col = cols[(i + r) % 2];
             const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([px, py]) => {
               const w = halfWidthAt(sh, px, py);
-              return acc.vert(px, py, side * ((w > 0 ? w : sh.planW(px)) + 0.003), 0, 0, side, col, CLS.LIVERY);
+              return acc.vert(px, py, side * ((w > 0 ? w : sh.planW(px)) + 0.006), 0, 0, side, col, CLS.LIVERY);
             });
             if (side > 0) { acc.tri(pts[0], pts[1], pts[2]); acc.tri(pts[0], pts[2], pts[3]); } else { acc.tri(pts[0], pts[2], pts[1]); acc.tri(pts[0], pts[3], pts[2]); }
           }
@@ -2791,8 +2985,11 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
   // The light wheel (seg under 16): the tire's shoulders merged; trim 4
   // also drops the inner sidewall.
   const prof = tireProfile(wr, tw);
-  const tp = seg < 16 ? (trim >= 4 ? [prof[1], prof[3], prof[4], prof[6], prof[7]] : [prof[0], prof[1], prof[3], prof[4], prof[6], prof[7]]) : prof;
-  const tr = seg < 16 ? (trim >= 4 ? 1 : 2) : 3;
+  // (Smooth pass: a fleet car's tire is rounder, 18 segments or more, and
+  // pays for it with the inner sidewall, which stands under the body.)
+  const noInner = trim >= 4 || tireSeg >= 18;
+  const tp = seg < 16 ? (noInner ? [prof[1], prof[3], prof[4], prof[6], prof[7]] : [prof[0], prof[1], prof[3], prof[4], prof[6], prof[7]]) : prof;
+  const tr = seg < 16 ? (noInner ? 1 : 2) : 3;
   lathe(acc, tp, tireSeg, (i, r) => {
     if (r === tr) o.col = tread[i % 2];
     else if (r === tr - 1 || r === tr + 1) o.col = tread[(i + 1) % 2];

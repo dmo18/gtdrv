@@ -38,7 +38,9 @@ function wheelGeo(spec, lite = false, trim = 0) {
   // that reads, keep 16 segments (14 at the last trim level); the spokes,
   // barrel and disc behind them stay at 12.
   const seg = isFleetModel(spec) ? 12 : 16;
-  const tireSeg = isFleetModel(spec) ? (trim >= 5 ? 14 : 16) : 16;
+  // Smooth pass: a fleet car's tire and lip at 20 segments (18 and 16 at
+  // the last two trim levels); trucks and buses keep 16.
+  const tireSeg = isFleetModel(spec) ? (classOf(spec) === 'heavy' ? (trim >= 5 ? 14 : 16) : trim >= 5 ? 16 : trim >= 4 ? 18 : 20) : 16;
   if (lite) trim = 0;
   const key = wr.toFixed(3) + ':' + tw.toFixed(3) + ':' + ws.spokes + ':' + ws.kind + ':' + ws.rim + (lite ? ':lite' : '') + ':' + seg + ':' + tireSeg + ':' + trim;
   let g = wheelCache.get(key);

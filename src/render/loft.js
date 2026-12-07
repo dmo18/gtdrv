@@ -85,7 +85,16 @@ export class Acc {
 // the crease angle, so curved panels are smooth and sharp edges stay
 // sharp. `offset` pushes vertices out along their normals (lamp lenses).
 // `flip` reverses the winding (for grids built inside out).
+// `normals` (optional): NV[i][r] = [nx, ny, nz] or null, the surface's own
+// normal at a vertex (a loft that knows its curves). A face uses it at its
+// corner when it lies within `normalCrease` (cosine) of the face's own
+// normal, else the averaged one: curved panels shade as the curve they
+// stand for, whatever the grid's spacing, and real folds stay folds.
+// `diag`: split each quad along its shorter diagonal.
 export function emitGrid(acc, P, fn, opts = {}) {
+  const NV = opts.normals || null;
+  const ncrease = opts.normalCrease == null ? 0.5 : opts.normalCrease;
+  const diag = !!opts.diag;
   const crease = opts.crease == null ? 0.62 : opts.crease;
   const offset = opts.offset || 0;
   const flip = !!opts.flip;
@@ -112,6 +121,8 @@ export function emitGrid(acc, P, fn, opts = {}) {
   const vn = [0, 0, 0];
   function vertexNormal(vi, vr, k) {
     const ux = fnx[k] / flen[k], uy = fny[k] / flen[k], uz = fnz[k] / flen[k];
+    const m = NV ? NV[vi][vr] : null;
+    if (m && m[0] * ux + m[1] * uy + m[2] * uz >= ncrease) return m;
     let sx = 0, sy = 0, sz = 0;
     for (let fj = vi - 1; fj <= vi; fj++) {
       let fi = fj;
@@ -148,7 +159,24 @@ export function emitGrid(acc, P, fn, opts = {}) {
         const nn = vertexNormal(vi, vr, k);
         ids.push(acc.vert(p[0] + nn[0] * offset, p[1] + nn[1] * offset, p[2] + nn[2] * offset, nn[0], nn[1], nn[2], f.col, f.cls, f.u || 0, f.v || 0));
       }
-      if (flip) {
+      const alt = diag && (b[0] - d[0]) ** 2 + (b[1] - d[1]) ** 2 + (b[2] - d[2]) ** 2 < ((a[0] - cc[0]) ** 2 + (a[1] - cc[1]) ** 2 + (a[2] - cc[2]) ** 2) * 0.98;
+      if (opts.cull) {
+        // A quad with two corners on one point (a ring pinned onto an
+        // edge) is one triangle: the empty one is not emitted.
+        const Q4 = [a, b, cc, d];
+        const T = alt ? [[1, 2, 3], [1, 3, 0]] : [[0, 1, 2], [0, 2, 3]];
+        for (const [i0, i1, i2] of T) {
+          if (same(Q4[i0], Q4[i1]) || same(Q4[i1], Q4[i2]) || same(Q4[i0], Q4[i2])) continue;
+          if (flip) acc.tri(ids[i0], ids[i2], ids[i1]);
+          else acc.tri(ids[i0], ids[i1], ids[i2]);
+        }
+      } else if (alt && flip) {
+        acc.tri(ids[1], ids[3], ids[2]);
+        acc.tri(ids[1], ids[0], ids[3]);
+      } else if (alt) {
+        acc.tri(ids[1], ids[2], ids[3]);
+        acc.tri(ids[1], ids[3], ids[0]);
+      } else if (flip) {
         acc.tri(ids[0], ids[2], ids[1]);
         acc.tri(ids[0], ids[3], ids[2]);
       } else {
@@ -157,6 +185,10 @@ export function emitGrid(acc, P, fn, opts = {}) {
       }
     }
   }
+}
+
+function same(p, q) {
+  return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2 < 1e-12;
 }
 
 // Monotone cubic through [[t, v], ...] (sorted by t); clamps outside.

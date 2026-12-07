@@ -326,7 +326,9 @@ function setLevel(c, lvl) {
   c.m.updateMatrixWorld(true);
 }
 // Camera azimuth from the car's nose (+x) toward its right (+z).
-const VIEWS = { side: { az: Math.PI / 2 + 0.0, el: 0.06 }, left: { az: -Math.PI / 2, el: 0.06 }, front: { az: 0, el: 0.1 }, threequarter: { az: 0.68, el: 0.16 }, rear: { az: Math.PI - 0.68, el: 0.16 }, top: { az: 0.9, el: 0.7 }, chase: { az: Math.PI, el: 0.24 } };
+const VIEWS = { side: { az: Math.PI / 2 + 0.0, el: 0.06 }, left: { az: -Math.PI / 2, el: 0.06 }, front: { az: 0, el: 0.1 }, threequarter: { az: 0.68, el: 0.16 }, rear: { az: Math.PI - 0.68, el: 0.16 }, top: { az: 0.9, el: 0.7 }, chase: { az: Math.PI, el: 0.24 },
+  // --detail: close looks at the surfaces (tx: target along the length, d: distance in m).
+  archf: { az: Math.PI / 2 - 0.25, el: 0.12, tx: 0.3, d: 3.2 }, hood: { az: 0.35, el: 0.42, tx: 0.3, d: 4.2 }, deck: { az: Math.PI - 0.5, el: 0.36, tx: -0.3, d: 4.2 }, door: { az: Math.PI / 2 + 0.5, el: 0.05, tx: -0.05, d: 3.6 } };
 function aim(c, view, aspect, dist) {
   const V = VIEWS[view];
   const L = c.spec.length, Hh = c.spec.height;
@@ -336,9 +338,11 @@ function aim(c, view, aspect, dist) {
   const tanV = Math.tan((cam.fov * Math.PI) / 360), tanH = tanV * aspect;
   const flat = view === 'side' || view === 'left';
   const span = view === 'front' ? c.spec.width * 1.5 : flat ? L * 1.12 : L * 1.0;
-  const d = dist || Math.max(span / 2 / tanH, Hh * 0.75 / tanV) + (flat ? c.spec.width / 2 : L / 2);
-  cam.position.set(Math.cos(V.az) * Math.cos(V.el) * d, Hh * 0.45 + Math.sin(V.el) * d, Math.sin(V.az) * Math.cos(V.el) * d);
-  cam.lookAt(0, Hh * 0.45, 0);
+  const d = V.d || dist || Math.max(span / 2 / tanH, Hh * 0.75 / tanV) + (flat ? c.spec.width / 2 : L / 2);
+  const tx = (V.tx || 0) * L;
+  if (V.d) cam.fov = 40;
+  cam.position.set(tx + Math.cos(V.az) * Math.cos(V.el) * d, Hh * 0.45 + Math.sin(V.el) * d, Math.sin(V.az) * Math.cos(V.el) * d);
+  cam.lookAt(tx, Hh * 0.45, 0);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
 }
@@ -426,7 +430,7 @@ async function fleetShots() {
           const label = (models.find(([m]) => m === id) || [id, id])[1];
           // --close: the fourth view a near three-quarter at 5 m (surfaces).
           const fourth = process.argv.includes('--close') ? 'close' : 'chase';
-          const cells = ['threequarter', 'side', 'rear', fourth].map((view) => ({ id, level: lv, view: view === 'close' ? 'threequarter' : view, dist: view === 'close' ? 5 : 0, label: `${label} (${id}) ${view}` }));
+          const cells = (process.argv.includes('--detail') ? ['archf', 'hood', 'deck', 'door'] : ['threequarter', 'side', 'rear', fourth]).map((view) => ({ id, level: lv, view: view === 'close' ? 'threequarter' : view, dist: view === 'close' ? 5 : 0, label: `${label} (${id}) ${view}` }));
           shots.push([`design-${tag}big-${id}`, cells, 2, 2, `Design review, daylight, ${LV[lv]}`]);
         }
       }
