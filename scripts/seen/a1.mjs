@@ -379,6 +379,15 @@ export async function run(h) {
       const t0 = await h.page.evaluate(() => window.__rw.time || 0);
       const wait = ((((q + 0.5) * cycle) / rep - (t0 + 0.5)) % cycle + cycle) % cycle;
       await h.steps(30 + Math.round(wait * 60), 120);
+      // A law-abiding trip measures traffic and signals, not a chase: the
+      // street-event gate at the end of the route and any heat left by the
+      // run before are cleared (as play-slice cancels street events).
+      await h.page.evaluate(() => {
+        const g = window.__rw;
+        if (g.streetEvents && g.streetEvents.active) g.streetEvents.cancel('Seen');
+        const ht = g.police && g.police.heat;
+        if (ht) { ht.level = 0; ht.points = 0; ht.calm = 0; ht.unseen = 0; ht.cooldown = 0; ht.speedTime = 0; ht.bustTime = 0; }
+      });
       const one = await h.page.evaluate(DRIVE_TRIP, [r, 600, drawEvery]);
       runs.push(one.seconds);
       if (h.flags.why) console.log(key, 'run', q, one.seconds, JSON.stringify(one.whyS), 'stops', one.stops);
