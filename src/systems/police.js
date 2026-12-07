@@ -2716,8 +2716,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           }
           // The player stopped and the way to the scene full of cars (other
           // units, their officers out): it stands by where it is. (It backed
-          // and filled behind them for 40 s, C3 round 3.)
-          if (v.progT > STALL_GONE && d < STAGE_MAX && (!pv || psp < 3) && Math.abs(v.speed) < 1) {
+          // and filled behind them for 40 s, C3 round 3.) Rolling up to 3 m/s
+          // counts: backing and filling on one spot it is never below 1 m/s
+          // when the 5 s run out (0.19.1: 25 s that way at heat 4, the
+          // officer cap full so none could get out, South Beach seed 2).
+          if (v.progT > STALL_GONE && d < STAGE_MAX && (!pv || psp < 3) && Math.abs(v.speed) < 3) {
             v.role = 'stage';
             v.stageT = 0;
             continue;
