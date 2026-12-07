@@ -403,7 +403,11 @@ async function fleetShots() {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   let failed = false;
   try {
-    const page = await browser.newPage({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 2 });
+    // --design: the design review sheets (daylight, L0 near model): three
+    // cars a sheet, each in a row of front three-quarter, side and rear
+    // three-quarter, to dist/fleet/design-N.png (or --tag=before: design-before-N).
+    const design = process.argv.includes('--design');
+    const page = await browser.newPage({ viewport: design ? { width: 1200, height: 760 } : { width: 915, height: 412 }, deviceScaleFactor: design ? 1.5 : 2 });
     page.on('pageerror', (e) => { failed = true; console.error('page error:', e.message); });
     page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -412,35 +416,50 @@ async function fleetShots() {
     const models = await page.evaluate(() => window.models);
     const LV = ['L0 near', 'L1 one draw', 'L2 shell'];
     const shots = [];
-    // `--only=a,b` limits the sheets to some bodies (quicker rounds).
-    const only = opt('only') ? opt('only').split(',') : null;
-    const pick = only ? models.filter(([id]) => only.includes(id)) : models;
-    // Line-ups: every body at L0 in one view, six to a row.
-    for (const view of ['side', 'front', 'threequarter', 'rear']) {
-      const cells = models.map(([id, label]) => ({ id, level: 0, view, label: `${label} (${id})` }));
-      shots.push(['lineup-' + view, cells, 6, 3, `Fleet line-up, ${view}, L0`]);
+    if (design) {
+      const ids = opt('only') ? opt('only').split(',') : ['compact', 'midsize', 'taxi', 'sedan', 'police', 'convertible', 'muscle', 'sports', 'suv', 'pickup', 'crewcab', 'van'];
+      const tag = opt('tag') ? opt('tag') + '-' : '';
+      const lv = Number(opt('level') || 0);
+      for (let g = 0; g < ids.length; g += 3) {
+        const cells = [];
+        for (const id of ids.slice(g, g + 3)) {
+          const label = (models.find(([m]) => m === id) || [id, id])[1];
+          for (const view of ['threequarter', 'side', 'rear']) cells.push({ id, level: lv, view, label: `${label} (${id}) ${view}` });
+        }
+        shots.push([`design-${tag}${g / 3 + 1}`, cells, 3, Math.ceil(cells.length / 3), `Design review, daylight, ${LV[lv]}`]);
+      }
     }
-    const services = await page.evaluate(() => window.services);
-    {
-      const cells = [];
-      for (const view of ['side', 'threequarter', 'rear']) for (const [id, label] of services) cells.push({ id, level: 0, view, label: `${label} (${id}) ${view}` });
-      shots.push(['service', cells, 4, 3, 'Service vehicles, L0: side, three-quarter, rear']);
-    }
-    for (const lv of [1, 2]) {
-      const cells = models.map(([id, label]) => ({ id, level: lv, view: 'threequarter', label: `${label} ${LV[lv]}` }));
-      shots.push(['lineup-L' + lv, cells, 6, 3, `Fleet line-up, three-quarter, ${LV[lv]}`]);
-    }
-    for (const [id, label] of pick) {
-      const cells = [];
-      for (let lv = 0; lv < 3; lv++) for (const view of ['side', 'front', 'threequarter', 'rear']) cells.push({ id, level: lv, view, label: `${LV[lv]} ${view}` });
-      shots.push([id, cells, 4, 3, `${label} (${id}): rows L0, L1, L2`]);
-    }
-    // Each level at a distance it is drawn at, at the phone's scale (the
-    // tile is a crop of a 915x412 screen with a 55 degree view).
-    for (let g = 0; g < models.length; g += 6) {
-      const far = [];
-      for (const [id, label] of models.slice(g, g + 6)) for (const [lv, d] of [[0, 15], [1, 40], [2, 90]]) far.push({ id, level: lv, view: 'threequarter', dist: d, label: `${label} ${LV[lv]} ${d} m` });
-      shots.push(['distance-' + (g / 6 + 1), far, 6, 3, 'Each level at its distance, phone scale (columns: L0 15 m, L1 40 m, L2 90 m)']);
+    if (!design) {
+      // `--only=a,b` limits the sheets to some bodies (quicker rounds).
+      const only = opt('only') ? opt('only').split(',') : null;
+      const pick = only ? models.filter(([id]) => only.includes(id)) : models;
+      // Line-ups: every body at L0 in one view, six to a row.
+      for (const view of ['side', 'front', 'threequarter', 'rear']) {
+        const cells = models.map(([id, label]) => ({ id, level: 0, view, label: `${label} (${id})` }));
+        shots.push(['lineup-' + view, cells, 6, 3, `Fleet line-up, ${view}, L0`]);
+      }
+      const services = await page.evaluate(() => window.services);
+      {
+        const cells = [];
+        for (const view of ['side', 'threequarter', 'rear']) for (const [id, label] of services) cells.push({ id, level: 0, view, label: `${label} (${id}) ${view}` });
+        shots.push(['service', cells, 4, 3, 'Service vehicles, L0: side, three-quarter, rear']);
+      }
+      for (const lv of [1, 2]) {
+        const cells = models.map(([id, label]) => ({ id, level: lv, view: 'threequarter', label: `${label} ${LV[lv]}` }));
+        shots.push(['lineup-L' + lv, cells, 6, 3, `Fleet line-up, three-quarter, ${LV[lv]}`]);
+      }
+      for (const [id, label] of pick) {
+        const cells = [];
+        for (let lv = 0; lv < 3; lv++) for (const view of ['side', 'front', 'threequarter', 'rear']) cells.push({ id, level: lv, view, label: `${LV[lv]} ${view}` });
+        shots.push([id, cells, 4, 3, `${label} (${id}): rows L0, L1, L2`]);
+      }
+      // Each level at a distance it is drawn at, at the phone's scale (the
+      // tile is a crop of a 915x412 screen with a 55 degree view).
+      for (let g = 0; g < models.length; g += 6) {
+        const far = [];
+        for (const [id, label] of models.slice(g, g + 6)) for (const [lv, d] of [[0, 15], [1, 40], [2, 90]]) far.push({ id, level: lv, view: 'threequarter', dist: d, label: `${label} ${LV[lv]} ${d} m` });
+        shots.push(['distance-' + (g / 6 + 1), far, 6, 3, 'Each level at its distance, phone scale (columns: L0 15 m, L1 40 m, L2 90 m)']);
+      }
     }
     for (const [name, cells, cols, rows, title] of shots) {
       const info = await page.evaluate(([c, a, b, t]) => window.sheet(c, a, b, t), [cells, cols, rows, title]);

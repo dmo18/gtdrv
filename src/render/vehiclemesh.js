@@ -34,12 +34,16 @@ function wheelGeo(spec, lite = false, trim = 0) {
   const ws = wheelStyle(spec);
   // The fleet's near wheel is a little lighter (12 segments, docs/FLEET.md;
   // 10 at the last trim level).
-  const seg = isFleetModel(spec) ? (trim >= 5 ? 10 : 12) : 16;
+  // Design pass (2026-12-07): the tire and the rim's lip, the round outline
+  // that reads, keep 16 segments (14 at the last trim level); the spokes,
+  // barrel and disc behind them stay at 12.
+  const seg = isFleetModel(spec) ? 12 : 16;
+  const tireSeg = isFleetModel(spec) ? (trim >= 5 ? 14 : 16) : 16;
   if (lite) trim = 0;
-  const key = wr.toFixed(3) + ':' + tw.toFixed(3) + ':' + ws.spokes + ':' + ws.kind + ':' + ws.rim + (lite ? ':lite' : '') + ':' + seg + ':' + trim;
+  const key = wr.toFixed(3) + ':' + tw.toFixed(3) + ':' + ws.spokes + ':' + ws.kind + ':' + ws.rim + (lite ? ':lite' : '') + ':' + seg + ':' + tireSeg + ':' + trim;
   let g = wheelCache.get(key);
   if (!g) {
-    g = buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, lite, seg, trim);
+    g = buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, lite, seg, trim, lite ? seg : tireSeg);
     wheelCache.set(key, g);
   }
   return g;
