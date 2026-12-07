@@ -1,0 +1,45 @@
+{
+  "item": "play-f",
+  "pass": false,
+  "ms": 179488,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "registered": 4,
+    "f1Done": 1,
+    "f1Rings": 6,
+    "f1Hovers": 3,
+    "f1Seconds": 130.2,
+    "f2Done": 1,
+    "f2Out": 4,
+    "f2Cases": 3,
+    "f2Stars": 3,
+    "f2Seconds": 148.1,
+    "f3Done": 1,
+    "f3Beam": 45,
+    "f3Seconds": 106.1,
+    "f4Done": 1,
+    "f4Painted": 5,
+    "f4Drops": 5,
+    "f4Seconds": 152.6,
+    "misses": 0,
+    "actorsMax": 31,
+    "calls": 139,
+    "triangles": 177787,
+    "programs": 59,
+    "pageErrors": 0,
+    "programsAircraftShadow": 1
+  },
+  "pictures": [
+    "docs/preview/seen-play-f-f1-roof.png",
+    "docs/preview/seen-play-f-f2-home.png",
+    "docs/preview/seen-play-f-f3-caught.png",
+    "docs/preview/seen-play-f-f4-painted.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

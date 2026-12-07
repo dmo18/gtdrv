@@ -279,11 +279,58 @@ const ROWS = [
     ],
     par: { time: 230, style: 0 }, reward: ['boat-big'],
   },
-  // Chain F
-  stub('F1', 'F', 'Banner Day', ['weapon-mines', 'outfit-aviator']),
-  stub('F2', 'F', 'Roof Service', ['weapon-gull']),
-  stub('F3', 'F', 'Eye in the Sky', ['heli-search']),
-  stub('F4', 'F', 'Paint the Town', ['safehouse-penthouse']),
+  // Chain F (package 13): the content (the crafts, rings, roofs, people and
+  // cars) is src/world/sbchainf.js and src/systems/storychainf.js.
+  {
+    id: 'F1', chain: 'F', giver: 'toad', title: 'Banner Day',
+    brief: ['You fly. I will hold on and narrate.', 'Six low rings, then flyers on three roofs.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Toad\'s helipad' },
+    stages: [
+      { kind: 'board', text: 'Get in Toad\'s helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
+      { kind: 'rings', text: 'Six low rings', checkpoint: true, limit: 180 },
+      { kind: 'hold', text: 'Flyers: hover over the Colony', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Flyers: hover over the Avalon', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Flyers: the Tangerine Court', checkpoint: true, limit: 0 },
+    ],
+    par: { time: 150, style: 0 }, reward: ['weapon-mines', 'outfit-aviator'],
+  },
+  {
+    id: 'F2', chain: 'F', giver: 'toad', title: 'Roof Service',
+    brief: ['Four Anchors on a tower roof.', 'Three cases. Then lose three stars.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Toad\'s helipad' },
+    stages: [
+      { kind: 'board', text: 'Get in Toad\'s helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
+      { kind: 'go', text: 'Land on the tower roof', checkpoint: true, limit: 0 },
+      { kind: 'clear', text: 'Clear the roof', checkpoint: true, limit: 0, need: 4 },
+      { kind: 'collect', text: 'Pick up the cases', checkpoint: true, limit: 0, need: 3 },
+      { kind: 'board', text: 'Back in the helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
+      { kind: 'escape', text: 'Lose three stars at the pad', checkpoint: false, limit: 0 },
+    ],
+    par: { time: 240, style: 0 }, reward: ['weapon-gull'],
+  },
+  {
+    id: 'F3', chain: 'F', giver: 'toad', title: 'Eye in the Sky',
+    brief: ['Searchlight on their getaway car.', 'Forty five seconds lit. Pip does the rest.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Toad\'s helipad' },
+    stages: [
+      { kind: 'board', text: 'Get in the searchlight copter', checkpoint: true, limit: 0, vehicle: 'patrolheli' },
+      { kind: 'go', text: 'Find the getaway car', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Beam on the car: 45 s', checkpoint: true, limit: 0, hold: 45 },
+      { kind: 'go', text: 'Land in front of him', checkpoint: false, limit: 0 },
+    ],
+    par: { time: 180, style: 0 }, reward: ['heli-search'],
+  },
+  {
+    id: 'F4', chain: 'F', giver: 'toad', title: 'Paint the Town',
+    brief: ['Five violet trucks up Collins.', 'Paint bombs on all five before the rally.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Toad\'s helipad' },
+    stages: [
+      { kind: 'board', text: 'Get in the bomber copter', checkpoint: true, limit: 0, vehicle: 'heavyheli' },
+      { kind: 'go', text: 'Catch the parade on Collins', checkpoint: true, limit: 0 },
+      { kind: 'wreck', text: 'Paint the trucks', checkpoint: true, limit: 0, need: 5 },
+    ],
+    par: { time: 220, style: 0 }, reward: ['safehouse-penthouse'],
+  },
 ];
 
 // What opens a mission beyond "the one before it in its chain" (2.4).

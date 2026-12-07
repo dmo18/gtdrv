@@ -155,7 +155,7 @@ const EV = {
   bodyLand: { target: null, x: 0, z: 0 },
   down: { target: null, source: null, kind: 'bullet' },
   out: { target: null, source: null },
-  explosion: { x: 0, y: 0, z: 0, radius: 0, source: null, depth: 0, size: 'small', puff: false, craft: null, scale: 1, count: 0, level: 0, vs: 0 },
+  explosion: { x: 0, y: 0, z: 0, radius: 0, source: null, depth: 0, size: 'small', puff: false, craft: null, scale: 1, count: 0, level: 0, vs: 0, paint: 0 },
   launch: { shooter: null, craft: null, weapon: null, x: 0, y: 0, z: 0 },
   bombFall: { index: 0, x: 0, y: 0, z: 0, vy: 0 },
   lock: { craft: null, target: null, state: 'seek' },
@@ -171,6 +171,9 @@ const EV = {
   playerDown: { target: null, source: null, kind: 'bullet' },
   respawn: { x: 0, z: 0 },
   takedown: { target: null, source: null, kind: 'bullet', depth: 0 },
+  // A paint bomb burst (a bomb dropped from a craft with `paintBomb` set, chain F):
+  // no blast, no damage; `craft` is a craft it struck, `color` the paint.
+  paintBomb: { x: 0, y: 0, z: 0, color: 0, craft: null, source: null },
 };
 export const EVENT_PAYLOADS = EV;
 
@@ -702,7 +705,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
   for (let i = 0; i < CAPS.projectiles; i++) {
     projectiles.push({
       active: false, weapon: null, def: null, type: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-      traveled: 0, fuse: 0, source: null, craft: null, rest: false, target: null, index: i,
+      traveled: 0, fuse: 0, source: null, craft: null, rest: false, target: null, index: i, paint: 0,
     });
   }
   // Placed sticky charges (docs/ARMS.md section 1).
@@ -837,8 +840,9 @@ export function createCombat(game, { seed = 23023 } = {}) {
     else p.mode = 'foot';
   }
 
-  // A harmless little puff (a bomb that found the explosion queue full).
-  function puff(x, y, z, source) {
+  // A harmless little puff (a bomb that found the explosion queue full, or
+  // a paint bomb's burst: `paint` is its color, 0 for none).
+  function puff(x, y, z, source, paint = 0) {
     const e = EV.explosion;
     e.x = x;
     e.y = y;
@@ -853,7 +857,9 @@ export function createCombat(game, { seed = 23023 } = {}) {
     e.vs = 0;
     e.puff = true;
     e.craft = null;
+    e.paint = paint;
     emit(game, 'explosion');
+    e.paint = 0;
   }
 
   // Breakable street props (posts, bins, benches, hydrants) inside a mine
@@ -1241,7 +1247,12 @@ export function createCombat(game, { seed = 23023 } = {}) {
   }
 
   function freeProjectile() {
-    for (let i = 0; i < projectiles.length; i++) if (!projectiles[i].active) return projectiles[i];
+    for (let i = 0; i < projectiles.length; i++) {
+      const pr = projectiles[i];
+      if (pr.active) continue;
+      pr.paint = 0; // a paint bomb's color never carries over to the next use
+      return pr;
+    }
     return null;
   }
 
@@ -1460,11 +1471,13 @@ export function createCombat(game, { seed = 23023 } = {}) {
       pr.craft = c;
       pr.rest = false;
       pr.target = null;
+      pr.paint = 0;
       if (m.type === 'bomb') {
         pr.vx = c.vx || 0;
         pr.vy = Math.min(0, c.vy || 0);
         pr.vz = c.vz || 0;
         pr.fuse = 30;
+        if (c.paintBomb > 0) pr.paint = c.paintBomb; // the craft carries paint bombs (chain F)
       } else {
         const d = spreadDir(dx, dy, dz, m.spread);
         const ai = !!shooter && !isPlayerSource(game, shooter);
@@ -1834,6 +1847,21 @@ export function createCombat(game, { seed = 23023 } = {}) {
   function detonateProjectile(pr, x, y, z, direct) {
     const w = pr.def || WEAPONS[pr.weapon];
     pr.active = false;
+    if (pr.paint > 0) {
+      // A paint bomb: a burst of color where it lands, nothing hurt.
+      const pb = EV.paintBomb;
+      pb.x = x; pb.y = y; pb.z = z; pb.color = pr.paint;
+      pb.craft = direct && isCraft(direct) ? direct : null;
+      pb.source = pr.source;
+      emit(game, 'paintBomb');
+      pb.craft = null; pb.source = null;
+      puff(x, y, z, pr.source, pr.paint);
+      pr.paint = 0;
+      pr.source = null;
+      pr.craft = null;
+      pr.target = null;
+      return;
+    }
     if (direct && w.dmg > 0) damage(game, direct, w.dmg, pr.source, 'blast');
     const ok = requestExplosion(x, y, z, w.blast, pr.source, 0, null, 0, w.blastScale || 1);
     if (!ok && pr.type === 'bomb') puff(x, y, z, pr.source);

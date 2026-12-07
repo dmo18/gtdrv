@@ -847,6 +847,12 @@ export function createCombatFx(game, opts = null) {
     }
     if (e.craft) wreckDebris(e.craft, x, y, z);
     if (e.puff) {
+      if (e.paint > 0) {
+        // A paint bomb's burst: a splash of its color, thrown up and out (the same puffs, tinted).
+        const r = ((e.paint >> 16) & 255) / 255, g = ((e.paint >> 8) & 255) / 255, b = (e.paint & 255) / 255;
+        for (let i = 0; i < 10; i++) alpha(x + rs(), y + 0.3, z + rs(), rs() * 6, 2 + rnd() * 4, rs() * 6, 1.4, 0.8, 3, 0.9, r, g, b, PUFF, 4, 2.2);
+        return;
+      }
       for (let i = 0; i < 4; i++) dust(x + rs(), y + 0.3, z + rs(), rs() * 2, 1 + rnd() * 2, rs() * 2, 0.8, 0.6, 2, 0.5, 0.45);
       return;
     }
@@ -1159,8 +1165,9 @@ export function createCombatFx(game, opts = null) {
       } else if (p.type === 'shell' && (tick & 1) === 0) {
         add(p.x, p.y, p.z, 0, 0, 0, 0.05, 0.5, 0.3, 1.3, 1, 0.85, 0.5, GLOW);
       } else if (p.type === 'bomb') {
-        // The bomb itself (a dark body) and a faint wake.
-        alpha(p.x, p.y, p.z, 0, 0, 0, 0.034, 1.1, 1.1, 1, 0.12, 0.12, 0.14, PUFF, 0, 0, 0);
+        // The bomb itself (a dark body, or the paint bomb's color: chain F) and a faint wake.
+        if (p.paint > 0) alpha(p.x, p.y, p.z, 0, 0, 0, 0.034, 1.1, 1.1, 1, ((p.paint >> 16) & 255) / 255, ((p.paint >> 8) & 255) / 255, (p.paint & 255) / 255, PUFF, 0, 0, 0);
+        else alpha(p.x, p.y, p.z, 0, 0, 0, 0.034, 1.1, 1.1, 1, 0.12, 0.12, 0.14, PUFF, 0, 0, 0);
         if ((tick % 4) === 0) alpha(p.x, p.y + 0.5, p.z, 0, 0, 0, 0.6, 0.3, 0.8, 0.3, 0.7, 0.7, 0.7, PUFF, 0, 1, 0);
       } else if (p.type === 'sticky' && (tick % 4) === 0) {
         add(p.x, p.y, p.z, 0, 0, 0, 0.12, 0.25, 0.2, 1.4, 1, 0.25, 0.15, GLOW);

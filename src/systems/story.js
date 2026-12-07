@@ -99,7 +99,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   const rings = game.scene && typeof document !== 'undefined' && on
     ? createMarkers(game.scene, { seaY: game.seaY ?? 0, maxStarts: MAX_PINS, slots: 1, colorSafe: () => !!(game.progress && game.progress.settings && game.progress.settings.colorSafe === true) })
     : null;
-  const goalShape = { x: 0, z: 0, r: 10, kind: 'ground' };
+  const goalShape = { x: 0, z: 0, r: 10, kind: 'ground', y: 0, dir: 0 };
 
   // A content's `offer(game)` answering false keeps its start ring off (the
   // cold open has no ring under ?autostart, so the gate proofs never meet it).
@@ -375,7 +375,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     if (!retry && s.checkpoint && index > 0) recordPose(index);
     if (rings) {
       if (s.kind === 'goto' || s.kind === 'deliver') {
-        goalShape.x = s.x; goalShape.z = s.z; goalShape.r = run.eff.r || s.r || 10;
+        goalShape.x = s.x; goalShape.z = s.z; goalShape.r = run.eff.r || s.r || 10; goalShape.kind = 'ground';
         rings.showCheckpoint(0, goalShape, 'next');
       } else rings.hideCheckpoint(0);
     }
@@ -635,11 +635,15 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     /**
      * The goal ring of the running mission at (x, z), radius r (a content's
      * own goal: a race's next gate); r <= 0 hides it. Without a scene, nothing.
+     * Optional: kind 'ring' (a sky course ring at height y facing heading
+     * dir) or 'pad' (a ground ring raised to y: a roof), as render/markers.js draws them.
      */
-    mark(x, z, r) {
+    mark(x, z, r, y = 0, kind = 'ground', dir = 0) {
       if (!rings || !run) return;
       if (!(r > 0)) { rings.hideCheckpoint(0); return; }
       goalShape.x = x; goalShape.z = z; goalShape.r = r;
+      goalShape.kind = kind === 'ring' || kind === 'pad' ? kind : 'ground';
+      goalShape.y = y; goalShape.dir = dir;
       rings.showCheckpoint(0, goalShape, 'next');
     },
     /** fn(rewardId, game) runs when a reward whose id starts with `prefix` is granted. */

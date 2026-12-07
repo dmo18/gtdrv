@@ -23,6 +23,7 @@ export const STORY_PLACES = {
   'Varga\'s Lift': { street: 'Washington Avenue', cross: '10th Street' },
   'Club Undertow': { street: 'Collins Avenue', cross: '13th Street' },
   'Lummus Park lawn': { street: 'Ocean Drive', cross: '9th Street' },
+  'Toad\'s helipad': { street: 'Ocean Drive', cross: '11th Street' }, // the beach helipad east of Ocean Drive between 10th and 11th
 };
 const ALIAS = {};
 for (const k of Object.keys(STORY_PLACES)) ALIAS[norm(k)] = STORY_PLACES[k];
