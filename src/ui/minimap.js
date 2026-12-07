@@ -52,7 +52,39 @@ const ACT_STYLE = {
   delivery: { color: '#8bd66f', name: 'Delivery' },
   stunt: { color: '#b48cff', name: 'Stunt jump' },
   shop: { color: '#ff6a4a', name: 'Store' }, // the walk-in places (systems/interiors.js)
+  // The story (systems/story.js): the gold Next pin and the contacts' faces (initials in a circle).
+  'story-next': { color: '#ffc83d', name: 'Next mission' },
+  'story-face': { color: '#f6efe6', name: 'Contact' },
 };
+export const DIM_PIN_ALPHA = 0.35; // a gate or job pin the story has not opened yet (owner decision 5: dimmed, never locked)
+const isStory = (t) => t === 'story-next' || t === 'story-face';
+// A story pin centered at (0, 0): a circle in the contact's color with the initials; the gold
+// Next pin is bigger, with a white rim. No allocation (the font string is a constant per size).
+function drawFace(g, m, s) {
+  const gold = m.type === 'story-next';
+  const r = gold ? s * 1.15 : s * 0.9;
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fillStyle = m.color || '#ffc83d';
+  g.fill();
+  g.lineWidth = gold ? 3 : 2;
+  g.strokeStyle = gold ? '#ffffff' : '#1a120d';
+  g.stroke();
+  if (gold) {
+    g.lineWidth = 1.5;
+    g.strokeStyle = '#1a120d';
+    g.beginPath();
+    g.arc(0, 0, r + 2.2, 0, Math.PI * 2);
+    g.stroke();
+  }
+  if (m.text) {
+    g.fillStyle = '#1a120d';
+    g.font = r >= 12 ? '900 12px system-ui, sans-serif' : r >= 8 ? '900 9px system-ui, sans-serif' : '900 7px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(m.text, 0, 0.5);
+  }
+}
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
 export const SHOP_MERGE_PX = 30; // shop pins nearer than this on the full map are drawn as one
 export const MAP_HINT = 'Tap a pin or the map to set your GPS';
@@ -386,6 +418,14 @@ export function createMinimap(canvas, mapRenderer) {
     for (let i = 0; i < n; i++) {
       const b = blips[i];
       project(b.x - s.x, b.z - s.z);
+      if (isStory(b.type)) {
+        ctx.save();
+        ctx.translate(px, py);
+        drawFace(ctx, b, clamped ? 6 : 8);
+        ctx.restore();
+        continue;
+      }
+      ctx.globalAlpha = b.dim ? DIM_PIN_ALPHA : 1;
       if (isExplore(b.type)) {
         ctx.save();
         ctx.translate(px, py);
@@ -417,6 +457,7 @@ export function createMinimap(canvas, mapRenderer) {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
     // Rim and north marker.
@@ -1390,7 +1431,9 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         const ex = isExplore(m.type);
         g.save();
         g.translate(tmpS.x, tmpS.y);
-        if (ex) drawExplore(g, m, iconS, m.r > 0 ? m.r * view.ppm : 0);
+        if (m.dim === true) g.globalAlpha = DIM_PIN_ALPHA;
+        if (isStory(m.type)) drawFace(g, m, iconS);
+        else if (ex) drawExplore(g, m, iconS, m.r > 0 ? m.r * view.ppm : 0);
         else if (style) drawIcon(g, m.type, m.color || style.color, iconS);
         else { // checkpoints and anything else: a small dot
           g.fillStyle = m.color || '#ffffff';
@@ -1410,7 +1453,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
           if (m.label) storePlate(m.label, tmpS.x, tmpS.y + iconS + 4);
           continue;
         }
-        if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && view.zoom >= LABEL_ZOOM && placeEvent(m.label, tmpS.x, tmpS.y + iconS + 3)) {
+        if ((style || (ex && m.type !== 'explore-ring')) && m.label && m.label !== '?' && (view.zoom >= LABEL_ZOOM || m.type === 'story-next') && placeEvent(m.label, tmpS.x, tmpS.y + iconS + 3)) {
           g.lineWidth = 3.5;
           g.strokeStyle = 'rgba(14, 26, 32, 0.9)';
           g.fillStyle = COL.text;

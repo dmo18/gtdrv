@@ -55,7 +55,9 @@ export function createMissions(game, uiRoot) {
     start() {
       return false;
     },
+    // A running story mission (systems/story.js) leads; else the street events.
     get objective() {
+      if (game.story && game.story.active) return game.story.objective;
       return game.streetEvents ? game.streetEvents.objective : null;
     },
     fixedUpdate(dt) {

@@ -16,6 +16,7 @@ export const MARKER_COLORS = {
   finish: 0xfff3c4,
   passed: 0xffffff,
   stunt: 0xb48cff, // violet: stunt ramps (systems/stunts.js)
+  story: 0xffc83d, // gold: a story mission's start ring (systems/story.js)
 };
 const MAX_STARTS = 20;
 const SLOTS = 3;
@@ -115,6 +116,10 @@ function makeIcon(type, mat) {
     add(g.box, 0.18, 0.95, 1.2, 0.85, -0.6, 0);
     add(g.box, 1.2, 0.16, 0.2, 0.3, 0.75, 0).rotation.z = -0.25;
     add(g.cone, 0.32, 0.6, 0.32, 1.05, 0.55, 0).rotation.z = -Math.PI / 2 - 0.6;
+  } else if (type === 'story') {
+    // A gold diamond: two four-sided cones base to base.
+    add(g.cone, 1.0, 1.3, 1.0, 0, 0.65, 0);
+    add(g.cone, 1.0, 1.3, 1.0, 0, -0.65, 0).rotation.x = Math.PI;
   } else {
     // A parcel with a strap.
     add(g.box, 1.8, 1.4, 1.8, 0, 0, 0);

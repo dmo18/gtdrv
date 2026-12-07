@@ -45,6 +45,7 @@ import { createScore } from './systems/score.js';
 import { createWallet } from './systems/wallet.js'; // SB:D3
 import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
+import { createStorySystem } from './systems/story.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
@@ -535,6 +536,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   game.jobs = game.addSystem(createJobs(game, uiRoot)); // SB:D5 (after score, wallet and police: it pays and reads the heat)
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
+  game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,

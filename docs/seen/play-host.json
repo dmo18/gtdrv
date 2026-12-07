@@ -1,0 +1,42 @@
+{
+  "item": "play-host",
+  "pass": true,
+  "ms": 334804,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "registered": 1,
+    "goldPinIsTest": 1,
+    "briefShown": 1,
+    "started": 1,
+    "missed": 1,
+    "retrySeconds": 1,
+    "backMeters": 0,
+    "backHeadingRad": 0,
+    "trafficAhead80m": 0,
+    "finished": 1,
+    "resultShown": 1,
+    "medal": 2,
+    "goldPinMovedToA2": 1,
+    "resultClosed": 1,
+    "calls": 117,
+    "triangles": 167262,
+    "programs": 58
+  },
+  "pictures": [
+    "docs/preview/seen-play-host-pin-minimap.png",
+    "docs/preview/seen-play-host-brief.png",
+    "docs/preview/seen-play-host-brief-690x280.png",
+    "docs/preview/seen-play-host-miss.png",
+    "docs/preview/seen-play-host-retry.png",
+    "docs/preview/seen-play-host-result.png",
+    "docs/preview/seen-play-host-result-690x280.png",
+    "docs/preview/seen-play-host-map.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

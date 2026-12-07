@@ -554,7 +554,7 @@ export function createJobs(game, uiRoot = null) {
     const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
     const speed = v ? Math.abs(v.speed || 0) : 0;
     const act = game.activities;
-    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer))) offered = -1;
+    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || (game.story && game.story.active)) offered = -1; // a story mission holds the jobs shut
     else if (speed < OFFER_SPEED) offered = here;
   }
 

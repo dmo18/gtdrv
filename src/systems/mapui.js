@@ -13,7 +13,7 @@ export function createMapUi(game, uiRoot) {
   const renderer = createMapRenderer(game.city);
   const minimap = createMinimap(game.hud.minimapCanvas, renderer);
   const blips = [];
-  for (let i = 0; i < 96; i++) blips.push({ x: 0, z: 0, type: 'dot', color: '#fff', h: 0, label: '', r: 0 });
+  for (let i = 0; i < 96; i++) blips.push({ x: 0, z: 0, type: 'dot', color: '#fff', h: 0, label: '', r: 0, text: '', dim: false });
   // Other systems (races, deliveries) add their own markers here:
   // { x, z, type, color, label? }. The full map draws the same list.
   const markers = [];
@@ -173,6 +173,8 @@ export function createMapUi(game, uiRoot) {
         b.h = v.kind === 'tank' ? v.heading + (v.turretYaw || 0) : 0; // tank blip: barrel tick
         b.label = '';
         b.r = 0;
+        b.text = '';
+        b.dim = false;
       }
       all.length = 0;
       for (let i = 0; i < markers.length; i++) all.push(markers[i]);
@@ -183,11 +185,12 @@ export function createMapUi(game, uiRoot) {
         for (let i = 0; i < list.length; i++) {
           const m = list[i];
           all.push(m);
-          // the minimap shows the ones near enough, and the tracked ring always
+          // the minimap shows the ones near enough, and the tracked ring and the story's gold pin always
           const dx = m.x - p.x, dz = m.z - p.z;
-          if (n >= blips.length || (m.type !== 'explore-ring' && dx * dx + dz * dz > reach2)) continue;
+          if (n >= blips.length || (m.type !== 'explore-ring' && m.type !== 'story-next' && dx * dx + dz * dz > reach2)) continue;
           const b = blips[n++];
           b.x = m.x; b.z = m.z; b.type = m.type || 'marker'; b.color = m.color || '#e2733a'; b.label = m.label || ''; b.r = m.r || 0;
+          b.text = m.text || ''; b.dim = m.dim === true;
         }
       }
       for (let i = 0; i < markers.length && n < blips.length; i++) {
@@ -199,6 +202,8 @@ export function createMapUi(game, uiRoot) {
         b.color = m.color || '#e2733a';
         b.label = m.label || '';
         b.r = m.r || 0;
+        b.text = m.text || '';
+        b.dim = m.dim === true; // a gate or job pin in a district the story has not opened (systems/story.js)
       }
       state.blipCount = n;
       // The GPS line and the north-up switch.

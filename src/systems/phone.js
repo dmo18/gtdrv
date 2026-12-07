@@ -287,6 +287,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     // A photo hunt (systems/jobs.js) is told what the lens saw.
     const hunt = game.jobs && game.jobs.onPhoto ? game.jobs.onPhoto(zoom) : '';
     if (hunt) lastMsg = hunt;
+    if (game.story && game.story.onPhoto) game.story.onPhoto(); // a story photo stage counts it
     hintAge = 90;
     flash();
     dirty = true;

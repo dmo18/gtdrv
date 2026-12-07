@@ -616,6 +616,8 @@ export function createMenu(root, game, economy) {
     };
     // Where to go first: the map and the stores, then the rest.
     tile('map', 'Map', 'Set your GPS', openMap, true);
+    // A running story mission is left from here only (docs/DESIGN_PLAY.md 2.4: QUIT is in Pause only).
+    if (game.story && game.story.active) tile('quitmission', 'Quit mission', 'No result, play it later', () => { game.story.quit(); close(); });
     const pins = storePins();
     if (pins.length || (game.wallet && game.wallet.openShop)) {
       const st = tile('stores', 'Stores', pins.length ? pins.length + ' on the map' : 'Weapons', () => go('stores'), true);
