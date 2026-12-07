@@ -787,8 +787,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       const up = !w.life || w.life === 'ok';
       const rooms = game.interiors; // SB:D2 a shop door or counter takes ENTER before a car does
       p.near = up && !jacking && !p.vehicle && !(rooms && rooms.inside) ? findEnterable(w, vs, 3.2, game.carjack ? game.carjack.canEnter : null) : null;
-      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near || !!(rooms && rooms.prompt));
-      if (input.consume('enter') && !(rooms && up && !jacking && rooms.use()) && p.near) game.tryEnterVehicle(p.near);
+      const houses = game.safehouses; // DESIGN_PLAY.md package 7: a safehouse door's wardrobe takes ENTER after a shop door
+      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near || !!(rooms && rooms.prompt) || !!(houses && houses.prompt));
+      if (input.consume('enter') && !(rooms && up && !jacking && rooms.use()) && !(houses && up && !jacking && !p.near && houses.use()) && p.near) game.tryEnterVehicle(p.near);
     }
     // Every few seconds, clear away craft nobody is using or tracking
     // once they are far behind, so the world never fills up.

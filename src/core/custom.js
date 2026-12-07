@@ -32,8 +32,14 @@ export const WHEELS = [
 export const TINTS = [['Clear', 0], ['Light', 0.35], ['Dark', 0.6], ['Limo', 0.85]];
 // Decals: [name, stripe color or -1 for none, kind]. Drawn by the paint shader on the top faces.
 export const DECALS = [['None', -1, 0], ['Twin white', 0xf2f2f0, 1], ['Twin black', 0x101114, 1], ['Center red', 0xc21f1f, 2], ['Center gold', 0xe2b53a, 2]];
+// Story paints (docs/DESIGN_PLAY.md 3.3 "Looks"): no medal opens these; the
+// story hands them over ([name, color, reward id]). Their look index follows
+// the free paints (PAINTS.length + j), so every saved look reads as before.
+export const STORY_PAINTS = [['Varga Special', 0xc4361c, 'look-varga'], ['Tide gold', 0xd9a520, 'car-bigtide']];
+// Medal locked options a story reward also opens: { key: { index: reward id } }.
+export const STORY_OPENS = { finish: { 5: 'look-chrome' }, wheels: { 5: 'look-goldwheels' } };
 export const LOOK_KEYS = ['paint', 'finish', 'wheels', 'tint', 'decal'];
-const SIZE = { paint: PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
+const SIZE = { paint: PAINTS.length + STORY_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
 export const LOOK_SIZE = SIZE;
 export const MAX_LOOKS = 40; // vehicle classes with a saved look
 
@@ -42,10 +48,20 @@ export const defaultLook = () => ({ paint: -1, finish: 0, wheels: 0, tint: 0, de
 export const isDefaultLook = (l) => !l || (l.paint < 0 && !l.finish && !l.wheels && !l.tint && !l.decal);
 
 // Is option `i` of `key` open with this many medals (any) and gold medals?
-export function unlocked(key, i, medals = 0, golds = 0) {
-  if (key === 'finish') return !!FINISHES[i] && medals >= FINISHES[i][5] && golds >= FINISHES[i][6];
-  if (key === 'wheels') return !!WHEELS[i] && medals >= WHEELS[i][2];
+// `has(rewardId)` (optional) says which story rewards are granted: they open
+// the story paints and the options in STORY_OPENS.
+export function unlocked(key, i, medals = 0, golds = 0, has = null) {
+  const story = has && Object.hasOwn(STORY_OPENS, key) && Object.hasOwn(STORY_OPENS[key], i) && has(STORY_OPENS[key][i]);
+  if (key === 'finish') return !!FINISHES[i] && ((medals >= FINISHES[i][5] && golds >= FINISHES[i][6]) || !!story);
+  if (key === 'wheels') return !!WHEELS[i] && (medals >= WHEELS[i][2] || !!story);
+  if (key === 'paint' && i >= PAINTS.length) return i < SIZE.paint && !!has && !!has(STORY_PAINTS[i - PAINTS.length][2]);
   return i >= (key === 'paint' ? -1 : 0) && i < SIZE[key];
+}
+/** The color of paint option `i` (a free or a story paint), or -1 for stock or a bad index. */
+export function paintRgb(i) {
+  if (!Number.isInteger(i) || i < 0) return -1;
+  if (i < PAINTS.length) return PAINTS[i][1];
+  return i < SIZE.paint ? STORY_PAINTS[i - PAINTS.length][1] : -1;
 }
 // What a locked option needs, as the menu says it.
 export function lockText(key, i) {
@@ -75,3 +91,10 @@ export function paintCode(rgb, finish = 0, decal = 0) {
 export const codeRgb = (code) => code % CODE_FINISH;
 export const codeFinish = (code) => Math.floor(code / CODE_FINISH) % 16;
 export const codeDecal = (code) => Math.floor(code / CODE_DECAL) % 8;
+
+// The story's two paint codes (DESIGN_PLAY.md 3.3): the Varga Special (Pip's
+// muscle car, B1: Varga Special paint in Candy with twin white stripes) and
+// The Big Tide (the only gold convertible, A5: Tide gold in Chrome). Codes
+// only: no new mesh, material kind or shader program.
+export const VARGA_CODE = paintCode(STORY_PAINTS[0][1], 6, 1);
+export const BIGTIDE_CODE = paintCode(STORY_PAINTS[1][1], 5, 0);

@@ -133,7 +133,7 @@ const ROWS = [
   stub('C3', 'C', 'Wrong Way Derby', ['weapon-fizzpop', 'outfit-gold']),
   stub('C4', 'C', 'The Big Splash', ['car-tidewinder']),
   // Chain D
-  stub('D1', 'D', 'Money Shot', ['outfit-press']),
+  stub('D1', 'D', 'Money Shot', ['outfit-press', 'camera-zoom']),
   stub('D2', 'D', 'Tail Light', []),
   stub('D3', 'D', 'Paparazzi Run', ['car-nightheron']),
   stub('D4', 'D', 'Extra Edition', ['radio-station']),

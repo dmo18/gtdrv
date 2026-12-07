@@ -18,10 +18,11 @@ export function createCustom(game) {
     v.meshDirty = true;
     return true;
   }
-  // Is option `i` of `key` open to the player now?
+  // Is option `i` of `key` open to the player now? (Medals, and the story's looks: DESIGN_PLAY.md 3.3.)
+  const granted = (id) => { const st = game.progress && game.progress.story; return !!(st && Array.isArray(st.granted) && st.granted.includes(id)); };
   function open(key, i) {
     const c = medalCounts(loopOf(game.progress));
-    return unlocked(key, i, c.any, c.gold);
+    return unlocked(key, i, c.any, c.gold, granted);
   }
   // Set one part of the look of a class. Returns false for a locked or bad option.
   function set(specId, key, i) {

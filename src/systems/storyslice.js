@@ -1,16 +1,16 @@
 // The story's first three missions (docs/DESIGN_PLAY.md 4, package 4) in the
 // running game: A1 Check-In (the cold open of a new game on South Beach),
 // A2 Room Service and A3 Valet Roulette, laid over the story table with
-// game.story.register, plus the smallest Safehouse 1 (Room 6 at the
-// Tangerine Court: a respawn point, one bay, a map pin) and the grants they
-// hand over (the pistol in hand after A1, the van and then the sports car in
-// the bay). The data and Oda's lines are src/world/sbslice.js.
+// game.story.register. The data and Oda's lines are src/world/sbslice.js.
+// It also makes the story's rewards and safehouses (package 7):
+// systems/rewards.js (every grant made real: the pistol in hand after A1,
+// outfits worn) and systems/safehouses.js (Room 6, Brine's kiosk, the
+// penthouse pad: bays, pins, respawn, wardrobe, hideout), stepped here.
 //
 //   game.coldOpen: { ready(), prepare(), begin() } (main.js after a new
 //     game's Play: the reel's best shot, then A1 starts as the camera blends
 //     back; never under ?autostart, where A1 also shows no start ring)
-//   game.homeSpot(out): fills { x, z, heading } with Room 6's door once it
-//     is granted (combat respawn and the title's Play start there)
+//   game.homeSpot(out): the nearest granted safehouse's door (systems/safehouses.js)
 //
 // Props (the ramp trailer, the cake) are made only when game.scene exists;
 // the rules run with a fake game in node (test/storyslice.test.js).
@@ -24,14 +24,12 @@ import {
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
 import { createVehicle } from '../entities/vehicle.js';
-import { garageRemove } from '../core/garage.js';
 import { makeCake, makeRampTrailer } from '../render/jobprops.js';
+import { createRewards } from './rewards.js';
+import { createSafehouses } from './safehouses.js';
 
 const STEP = 1 / 60;
 const TANGERINE = 0xff9a3c;
-const BAY_EVERY = 30; // steps between looks at the bay
-const BAY_FAR = 50; // m: the bay car is put there only while the player is this far (no pop in view)
-const BAY_MOVED = 25; // m: a bay car driven this far away is gone from the bay
 const DROPS = A2_DROPS.map((d) => d.lost);
 
 export function createStorySlice(game) {
@@ -46,11 +44,9 @@ export function createStorySlice(game) {
   const home = on ? homePlace(city) : null;
   const rampAt = on ? rampPlace(city) : null;
   const S1 = home ? a1Stages(home.bay, home.door) : null;
-  // Room 6's bay is kept free of curb cars (as service.js keeps its homes' spots).
-  const parked = game.parkedCars;
-  if (home && parked && parked.spots) {
-    for (const ps of parked.spots) if (ps && Math.abs(ps.x - home.bay.x) < 3 && Math.abs(ps.z - home.bay.z) < 3) ps.used = true;
-  }
+  // Rewards and safehouses (package 7); the safehouses keep their bays free of curb cars.
+  const rewards = on ? createRewards(game) : null;
+  const houses = on ? createSafehouses(game) : null;
   const S2 = on ? a2Stages(resolve) : null;
   const S3 = on ? a3Stages(resolve) : null;
 
@@ -293,63 +289,8 @@ export function createStorySlice(game) {
     mine = '';
   }
 
-  // ---- Safehouse 1: the bay, the pin, the respawn ----
-  const granted = (id) => !!(game.progress && game.progress.story && Array.isArray(game.progress.story.granted) && game.progress.story.granted.includes(id));
-  let bayCar = null, bayT = 0;
-  const homePins = [];
-  const homePin = home ? { x: home.door.x, z: home.door.z, type: 'garage', color: '#ff9a3c', label: 'Room 6', text: '' } : null;
-  function refreshPin() {
-    homePins.length = 0;
-    if (homePin && granted('safehouse-1')) homePins.push(homePin);
-  }
-  const layer = on && home && game.map && game.map.addLayer ? game.map.addLayer({ id: 'home', markers: () => homePins }) : null;
-  const baySpec = () => (granted('car-sports') ? 'sports' : granted('car-van') ? 'van' : '');
-  function stepBay(force) {
-    if (!home) return;
-    const spec = baySpec();
-    if (!spec || mine === 'A2' || mine === 'A3') return;
-    const p = game.player;
-    const here = bayCar && !bayCar.removed && !bayCar.wrecked && bayCar.spec && bayCar.spec.id === spec && nearBay(bayCar.x, bayCar.z, BAY_MOVED);
-    if (here) return;
-    if (!force && nearBay(p.x, p.z, BAY_FAR)) return;
-    if (bayCar && !bayCar.removed && p.vehicle !== bayCar) {
-      if (bayCar.spec && bayCar.spec.id !== spec) { bayCar.home = null; drop(bayCar); } else bayCar.home = null;
-    }
-    // Whatever stands in the bay (the car parked there in A1) is moved off by the valet.
-    const vs = game.vehicles || [];
-    for (let i = vs.length - 1; i >= 0; i--) {
-      const o = vs[i];
-      if (!o || o.removed || o === p.vehicle || o.driver || !nearBay(o.x, o.z, 3.5)) continue;
-      if (o.garageEntry && game.garage) { garageRemove(game.garage, o.garageEntry); o.garageEntry = null; }
-      o.home = null;
-      drop(o);
-    }
-    bayCar = addCar(spec, home.bay.x, home.bay.z, home.bay.heading, spec === 'van' ? TANGERINE : -1);
-    if (bayCar) { bayCar.asleep = true; bayCar.bay = true; }
-  }
-  if (on && home) {
-    game.homeSpot = (out) => {
-      if (!granted('safehouse-1')) return false;
-      out.x = home.door.x; out.z = home.door.z; out.heading = home.bay.heading;
-      return true;
-    };
-  }
-
-  // ---- grants ----
-  if (on) {
-    story.onGrant('weapon-rattler', () => {
-      const w = game.progress && game.progress.wallet;
-      if (w && Array.isArray(w.owned) && !w.owned.includes('weapon-pistol')) w.owned.push('weapon-pistol');
-      if (game.wallet && game.wallet.equip) game.wallet.equip('pistol');
-      else {
-        const arms = game.player && game.player.walker && game.player.walker.arms;
-        if (arms) arms.weapon = 'pistol';
-      }
-      toast(ODA.gift, 3);
-    });
-    story.onGrant('safehouse-1', refreshPin);
-    story.onGrant('car-', () => { bayT = BAY_EVERY; });
-  }
+  // ---- grants: systems/rewards.js makes each real; Oda hands over the first gift ----
+  if (on) story.onGrant('weapon-rattler', () => toast(ODA.gift, 3));
 
   const events = game.events;
   if (on && events && events.on) {
@@ -359,13 +300,12 @@ export function createStorySlice(game) {
       const id = e && e.id;
       if (id && id === mine) {
         endMine();
-        if (id === 'A3' && granted('car-sports')) { stepBay(false); if (bayCar) toast(ODA.bay); }
+        if (id === 'A3' && houses && rewards.has('car-sports')) { houses.fill(false); if (houses.craftAt('room6', 0)) toast(ODA.bay); }
       }
     });
     events.on('storyQuit', () => endMine());
-    events.on('progressReset', () => { endMine(); refreshPin(); });
+    events.on('progressReset', () => { endMine(); if (houses) houses.kick(); });
   }
-  refreshPin();
 
   // ---- the cold open ----
   let prepared = false;
@@ -403,7 +343,9 @@ export function createStorySlice(game) {
     name: 'storyslice',
     why,
     get home() { return home; },
-    get bayCar() { return bayCar; },
+    get bayCar() { return houses ? houses.craftAt('room6', 0) : null; },
+    get houses() { return houses; },
+    get rewards() { return rewards; },
     get van() { return van; },
     get sports() { return sports; },
     get rampSpot() { return rampSpot; },
@@ -418,7 +360,8 @@ export function createStorySlice(game) {
       if (hitGap > 0) hitGap -= dt;
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
-      if (++bayT >= BAY_EVERY) { bayT = 0; stepBay(false); }
+      if (rewards) rewards.step();
+      if (houses) houses.step();
     },
     render() {
       if (!cake && mine !== 'A2') return;
@@ -432,7 +375,7 @@ export function createStorySlice(game) {
       c.visible = true;
     },
     dispose() {
-      if (layer) layer.remove();
+      if (houses) houses.dispose();
       teardownA1();
       if (trailer && trailer.parent) trailer.parent.remove(trailer);
       if (cake && cake.parent) cake.parent.remove(cake);

@@ -38,15 +38,18 @@ export function sanitizePhotos(list, cap = PHOTO_CAP) {
   return out;
 }
 
-/** The next zoom step (1, 2, 3, back to 1). */
-export function nextZoom(z) {
-  const i = ZOOMS.indexOf(z);
-  return ZOOMS[(i + 1) % ZOOMS.length];
+// With the story's camera zoom reward (D1, docs/DESIGN_PLAY.md 3.3) the steps go on to this.
+export const ZOOM_TOP = 5;
+
+/** The next zoom step (1, 2, 3, back to 1; up to `max` steps of 1 when the reward raised it, at most ZOOM_TOP). */
+export function nextZoom(z, max = ZOOMS[ZOOMS.length - 1]) {
+  const top = Math.max(ZOOMS[ZOOMS.length - 1], Math.min(ZOOM_TOP, Math.floor(max) || 0));
+  return Number.isInteger(z) && z >= 1 && z < top ? z + 1 : 1;
 }
 
 /** Source rectangle (in frame pixels) of a centered digital zoom. */
 export function zoomRect(w, h, zoom, out = {}) {
-  const z = ZOOMS.includes(zoom) ? zoom : 1;
+  const z = Number.isInteger(zoom) && zoom >= 1 && zoom <= ZOOM_TOP ? zoom : 1;
   out.w = w / z;
   out.h = h / z;
   out.x = (w - out.w) / 2;

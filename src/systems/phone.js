@@ -351,7 +351,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const finder = mk('div', 'rw-ph-finder', panel);
     for (let i = 0; i < 4; i++) mk('em', '', finder);
     btn('rw-ph-fb rw-ph-fback', finder, 'BACK', 'Back to the phone', goBack);
-    zoomBtn = btn('rw-ph-fb rw-ph-zoom', finder, '1x', 'Zoom', () => { setZoom(nextZoom(zoom)); dirty = true; paint(); });
+    zoomBtn = btn('rw-ph-fb rw-ph-zoom', finder, '1x', 'Zoom', () => { setZoom(nextZoom(zoom, game.rewards ? game.rewards.zoomMax() : undefined)); dirty = true; paint(); });
     btn('rw-ph-fb rw-ph-shut', finder, '', 'Take photo', () => shoot());
     galBtn = btn('rw-ph-fb rw-ph-gal', finder, 'PHOTOS', 'Photos', () => { if (openGallery(state)) { setZoom(1); dirty = true; paint(); } });
     msgEl = mk('div', 'rw-ph-fmsg', finder);

@@ -16,7 +16,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
@@ -1182,6 +1182,7 @@ export function createMenu(root, game, economy) {
       row.setAttribute('aria-label', label);
       row.dataset.look = key;
       options.forEach((o, k) => {
+        if (!o) return; // a story paint not handed over yet
         const i = key === 'paint' ? k - 1 : k;
         const name = key === 'paint' && k === 0 ? 'Stock' : o[0];
         const open = C.open(key, i);
@@ -1198,7 +1199,8 @@ export function createMenu(root, game, economy) {
       });
       body.appendChild(row);
     };
-    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS), true);
+    // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones.
+    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null))), true);
     group('Finish', 'finish', FINISHES, false);
     group('Wheels', 'wheels', WHEELS, false);
     group('Window tint', 'tint', TINTS, false);

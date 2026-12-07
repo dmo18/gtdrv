@@ -56,6 +56,12 @@ export const PRICES = {
 export const JOB_PAY = { min: minutes(3), max: minutes(6) };
 // Owned from the start and never sold: the player always has something in hand.
 export const FREE = ['weapon-wrench', 'outfit-street'];
+// Story things that no shop sells (docs/DESIGN_PLAY.md 3.3, owner decision 1):
+// the story hands them over (grantOwned), they are never priced or bought.
+// The outfits are core/shopstock.js STORY_OUTFITS (a test keeps the two lists one).
+export const GRANT_ONLY = [
+  'outfit-bowling', 'outfit-valet', 'outfit-stunt', 'outfit-gold', 'outfit-press', 'outfit-aviator',
+];
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -67,6 +73,8 @@ export const outfitKey = (id) => 'outfit-' + id;
 /** The price of a key, or 0 for a free or unknown one. */
 export const priceOf = (key) => (typeof key === 'string' && own(PRICES, key) ? PRICES[key] : 0);
 export const isFree = (key) => FREE.includes(key);
+/** A key the wallet can hold as owned: a priced one or a story one. */
+export const ownable = (key) => typeof key === 'string' && (own(PRICES, key) || GRANT_ONLY.includes(key));
 
 export function defaultWallet() {
   // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
@@ -84,7 +92,7 @@ export function sanitizeWallet(raw, total = 0) {
     const n = Math.min(raw.owned.length, 2000);
     for (let i = 0; i < n && w.owned.length < MAX_OWNED; i++) {
       const k = raw.owned[i];
-      if (typeof k === 'string' && own(PRICES, k) && !w.owned.includes(k)) w.owned.push(k);
+      if (ownable(k) && !w.owned.includes(k)) w.owned.push(k);
     }
   }
   // The weapon in hand is kept only while it is owned.
@@ -134,4 +142,15 @@ export function buy(w, total, key) {
   if (!spend(w, total, PRICES[key])) return BUY_POOR;
   w.owned.push(key);
   return BUY_OK;
+}
+
+/**
+ * A story grant (docs/DESIGN_PLAY.md 4 package 7): the key is owned from now
+ * on and nothing is charged (grant, spent and the balance stay as they are).
+ * True when it was newly marked; false when already owned, unknown or full.
+ */
+export function grantOwned(w, key) {
+  if (!w || !Array.isArray(w.owned) || !ownable(key) || owns(w, key) || w.owned.length >= MAX_OWNED) return false;
+  w.owned.push(key);
+  return true;
 }

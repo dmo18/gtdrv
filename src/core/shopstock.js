@@ -45,7 +45,19 @@ export const OUTFITS = [
   { id: 'linen', name: 'Linen', look: { shirt: 0xf2efe4, trousers: 0xc9b48a, outfit: 'long', hairStyle: 'cap', hat: 0xd8c79a } },
   { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0, hairStyle: 'short' } },
 ];
-const OUTFIT_BY_ID = Object.fromEntries(OUTFITS.map((o) => [o.id, o]));
+// Story outfits (docs/DESIGN_PLAY.md 3.3): handed over by a mission, worn at
+// once, never sold (wallet.js GRANT_ONLY); changed at a safehouse door or at
+// Seagrape Threads, where an owned one is on the rail with the rest.
+export const STORY_OUTFITS = [
+  { id: 'bowling', name: 'Bowling shirt', look: { shirt: 0xff9a3c, trousers: 0x2b2f3a, outfit: 'tee', hairStyle: 'short' } },
+  { id: 'valet', name: 'Valet jacket', look: { shirt: 0x8a1f2a, trousers: 0x17181c, outfit: 'jacket', inner: 0xf2f0ea, hairStyle: 'short' } },
+  { id: 'stunt', name: 'Stunt jumpsuit', look: { shirt: 0xf2f2f0, trousers: 0xf2f2f0, outfit: 'long', hairStyle: 'cap', hat: 0xc21f1f } },
+  { id: 'gold', name: 'Gold jumpsuit', look: { shirt: 0xd9a520, trousers: 0xd9a520, outfit: 'long', hairStyle: 'short' } },
+  { id: 'press', name: 'Press vest', look: { shirt: 0x4a5640, trousers: 0xb9a27a, outfit: 'jacket', inner: 0xe8e4d8, hairStyle: 'cap', hat: 0x4a5640 } },
+  { id: 'aviator', name: 'Aviator', look: { shirt: 0x6a4428, trousers: 0x3a3f2e, outfit: 'jacket', inner: 0xe8e2d0, hairStyle: 'cap', hat: 0x6a4428 } },
+];
+export const ALL_OUTFITS = OUTFITS.concat(STORY_OUTFITS);
+const OUTFIT_BY_ID = Object.fromEntries(ALL_OUTFITS.map((o) => [o.id, o]));
 export const outfitOf = (id) => OUTFIT_BY_ID[id] || OUTFIT_BY_ID.street;
 // The player's own skin and hair never change with the clothes.
 export const PLAYER_BASE = { skin: 0xc68e62, hair: 0x2a1c14 };
@@ -97,6 +109,22 @@ export function outfitDeal(w, total, id) {
   }
   return out;
 }
+/** The outfit ids the wallet owns, shop ones first, then story ones (street always). Fills `out`. */
+export function ownedOutfits(w, out = []) {
+  out.length = 0;
+  for (let i = 0; i < ALL_OUTFITS.length; i++) if (w && owns(w, outfitKey(ALL_OUTFITS[i].id))) out.push(ALL_OUTFITS[i].id);
+  return out;
+}
+/** The owned outfit after the one worn now (a safehouse wardrobe: one tap, the next outfit). */
+export function nextOutfit(w) {
+  const worn = wornOutfit(w);
+  const start = ALL_OUTFITS.findIndex((o) => o.id === worn);
+  for (let k = 1; k <= ALL_OUTFITS.length; k++) {
+    const o = ALL_OUTFITS[(start + k) % ALL_OUTFITS.length];
+    if (owns(w, outfitKey(o.id))) return o.id;
+  }
+  return 'street';
+}
 /** The outfit id worn now. */
 export const wornOutfit = (w) => (w && typeof w.outfit === 'string' && OUTFIT_BY_ID[w.outfit] && owns(w, outfitKey(w.outfit)) ? w.outfit : 'street');
 
@@ -108,6 +136,8 @@ export const wornOutfit = (w) => (w && typeof w.outfit === 'string' && OUTFIT_BY
 export function panelView(shopId, w, total, sel = '', paint = 0) {
   const b = balance(w, total);
   const items = shopItems(shopId);
+  // Story outfits are never sold, but an owned one hangs on the rail to wear.
+  if (shopId === 'clothing') for (const o of STORY_OUTFITS) if (owns(w, outfitKey(o.id))) items.push({ key: outfitKey(o.id), id: o.id, name: o.name, price: 0 });
   const worn = wornOutfit(w);
   const lines = items.map((it) => {
     const owned = owns(w, it.key);

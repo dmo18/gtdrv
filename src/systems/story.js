@@ -31,7 +31,7 @@ import { MISSIONS, MISSION_BY_ID, MISSION_IDS, CONTACTS } from '../world/sbstory
 import { resolvePlace, turfDistrictFn, STORY_MAP } from '../world/storyplaces.js';
 import {
   START_R, START_SPEED, BRIEF_S, RESULT_S, CLEAR_AHEAD, NEXT_DELAY_S, GOLD, DIM_TYPES,
-  buildRunDef, nextLine, resultLines, districtOpen, firstName, initialsOf, colorOf, clockText,
+  buildRunDef, nextLine, resultLines, districtOpen, firstName, initialsOf, colorOf, clockText, rewardCardName,
 } from '../core/storyhost.js';
 import { resetHeat } from '../core/heat.js';
 import { kindOfSpec } from '../core/garage.js';
@@ -434,7 +434,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     const time = run.time;
     clearRun();
     if (!res) return;
-    lastResult = { id: res.id, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards) };
+    lastResult = { id: res.id, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards, rewardCardName) };
     if (card) card.result({ title, medal: res.medal, lines: lastResult.lines });
     resultT = RESULT_S;
     nextAfterResult = true;

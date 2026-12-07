@@ -2323,6 +2323,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     stars: 0,
     pursuers: 0, // active pursuers last step (ground units, roadblock cars, helicopter, tank)
     violentAt: -1, // game.time of the last violence that raised heat (systems/tutorial.js never forgives it)
+    hideout: null, // (x, z, speed) => line or '': a safehouse hides the player (systems/safehouses.js)
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.police);
       warmer.step(game);
@@ -2436,6 +2437,18 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       facts.spotted = !!(heliPilot && heliPilot.sees);
       facts.hiding = playerSpeedOf(game) < 1;
       const seenNow = facts.seenByPolice;
+      // Hideout (docs/DESIGN_PLAY.md 3.4): stars on, no car, officer or
+      // helicopter has the player in sight, slow in a safehouse's bay or at
+      // its door (systems/safehouses.js sets the hook): the stars clear at once.
+      if (heat.level > 0 && sys.hideout && !seenNow && !officerSees && !facts.spotted) {
+        const line = sys.hideout(p.x, p.z, playerSpeedOf(game));
+        if (line) {
+          resetHeat(heat, 3);
+          if (game.hud && game.hud.toast) game.hud.toast(line, 3);
+          if (ev && ev.emit) ev.emit('hideout', line);
+          endChase();
+        }
+      }
       if (officerSees) facts.seenByPolice = true;
       // Called in, no unit has had the player in sight yet: they know where
       // the player is (no escape clock) for up to REPORT_T s.

@@ -17,6 +17,7 @@ import {
   MISSIONS, MISSION_BY_ID, MISSION_IDS, REWARD_IDS, CHAIN_IDS, CHAINS, TURF_DISTRICTS,
   CONTACT_IDS, CONTACTS, NEXT_ORDER,
 } from '../world/sbstory.js';
+import { PRICES, ownable } from './wallet.js';
 
 export const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 };
 export const MEDAL_NAMES = ['bronze', 'silver', 'gold'];
@@ -397,3 +398,97 @@ export function turfToast(district, mark) {
 
 /** True while an Anchor prop of `tier` (0 or 1) still stands in a district at `turf`. */
 export const propStands = (tier, turf) => turf < PROP_LEAVE[tier === 1 ? 1 : 0];
+
+// ---- rewards (DESIGN_PLAY.md 3.3, package 7) ----
+
+// What each reward id of the table is in the game. Plain names only (a test
+// resolves each against the weapon, vehicle, boat, aircraft, outfit and look
+// tables). Kinds:
+//   weapon    { weapon }        owned and in the hand at once
+//   car       { spec, color?, code? } parked in a safehouse bay, always back after a wreck
+//   boat      { spec }          kept at the kiosk's slip on the pier
+//   heli      { spec }          kept on the penthouse pad
+//   outfit    { outfit }        owned and worn at once
+//   look      { key, index? }   opens a paint, finish or wheel in Customize
+//   safehouse { house }         respawn, bays, wardrobe, hideout, map pin (world/safehouses.js)
+//   radio                       the talk station's headlines (owner decision 4)
+//   zoom      { zoom }          the phone camera zooms this far
+// `code` names a story paint code of core/custom.js ('varga', 'bigtide').
+export const REWARDS = {
+  'safehouse-1': { kind: 'safehouse', house: 'room6' },
+  'safehouse-brine': { kind: 'safehouse', house: 'kiosk' },
+  'safehouse-penthouse': { kind: 'safehouse', house: 'penthouse' },
+  'weapon-rattler': { kind: 'weapon', weapon: 'pistol' },
+  'weapon-buzzbox': { kind: 'weapon', weapon: 'smg' },
+  'weapon-thumper': { kind: 'weapon', weapon: 'scatter' },
+  'weapon-fizzpop': { kind: 'weapon', weapon: 'fizz' },
+  'weapon-mines': { kind: 'weapon', weapon: 'sticky' },
+  'weapon-gull': { kind: 'weapon', weapon: 'lobber' },
+  'car-van': { kind: 'car', spec: 'van', color: 0xff9a3c },
+  'car-sports': { kind: 'car', spec: 'sports', color: 0x1d2a44 },
+  'car-varga': { kind: 'car', spec: 'muscle', code: 'varga' },
+  'bike-sport': { kind: 'car', spec: 'sportbike' },
+  'car-sunchaser': { kind: 'car', spec: 'sunchaser' },
+  'car-ghostwake': { kind: 'car', spec: 'ghostwake' },
+  'bike-street': { kind: 'car', spec: 'streetbike' },
+  'car-tidewinder': { kind: 'car', spec: 'tidewinder' },
+  'car-nightheron': { kind: 'car', spec: 'nightheron' },
+  'car-bigtide': { kind: 'car', spec: 'convertible', code: 'bigtide' },
+  'boat-speed': { kind: 'boat', spec: 'speedboat' },
+  'boat-fast': { kind: 'boat', spec: 'jetski' },
+  'boat-big': { kind: 'boat', spec: 'yacht' },
+  'heli-search': { kind: 'heli', spec: 'heli' },
+  'outfit-bowling': { kind: 'outfit', outfit: 'bowling' },
+  'outfit-valet': { kind: 'outfit', outfit: 'valet' },
+  'outfit-stunt': { kind: 'outfit', outfit: 'stunt' },
+  'outfit-gold': { kind: 'outfit', outfit: 'gold' },
+  'outfit-press': { kind: 'outfit', outfit: 'press' },
+  'outfit-aviator': { kind: 'outfit', outfit: 'aviator' },
+  'look-varga': { kind: 'look', key: 'paint' },
+  'look-goldwheels': { kind: 'look', key: 'wheels', index: 5 },
+  'look-chrome': { kind: 'look', key: 'finish', index: 5 },
+  'radio-station': { kind: 'radio' },
+  'camera-zoom': { kind: 'zoom', zoom: 5 },
+};
+// Where the result card says the thing is (3.3: "a car in the safehouse bay, a weapon in the hand").
+export const REWARD_WHERE = {
+  weapon: 'in hand', car: 'in your bay', boat: 'at the pier', heli: 'on the pad', outfit: 'worn',
+  look: 'in Customize', safehouse: 'on the map', radio: 'on the radio', zoom: 'on the phone',
+};
+// Safehouse 1 has one bay until A4 (Counting Night) is done; then three (3.3).
+export const ROOM6_BAYS = [1, 3];
+// The camera's zoom without the reward (core/photo.js ZOOMS).
+export const BASE_ZOOM = 3;
+
+/** The reward of an id, or null. */
+export const rewardOf = (id) => (typeof id === 'string' && own(REWARDS, id) ? REWARDS[id] : null);
+
+/** The wallet key a reward marks owned ('weapon-pistol', 'car-sports', 'outfit-bowling'), or ''. */
+export function rewardWalletKey(id) {
+  const r = rewardOf(id);
+  if (!r) return '';
+  let k = '';
+  if (r.kind === 'weapon') k = 'weapon-' + r.weapon;
+  else if (r.kind === 'outfit') k = 'outfit-' + r.outfit;
+  else if (r.kind === 'car' && !r.code && own(PRICES, 'car-' + r.spec)) k = 'car-' + r.spec; // a story paint makes it the story's own car
+  return k && ownable(k) ? k : '';
+}
+
+/** How many bays Room 6 has now. */
+export const room6Bays = (st) => ROOM6_BAYS[own(st.done, 'A4') || st.granted.includes('weapon-buzzbox') ? 1 : 0];
+
+/**
+ * The granted rewards of `kind` ('car', 'boat', 'heli'), newest first, in
+ * `out` (cleared). Bays are dealt from it: the newest stands at Room 6.
+ */
+export function grantedOfKind(st, kind, out = []) {
+  out.length = 0;
+  for (let i = st.granted.length - 1; i >= 0; i--) {
+    const r = rewardOf(st.granted[i]);
+    if (r && r.kind === kind) out.push(st.granted[i]);
+  }
+  return out;
+}
+
+/** The zoom the phone camera reaches: 5 with the reward, else 3. */
+export const cameraZoom = (st) => (st && Array.isArray(st.granted) && st.granted.includes('camera-zoom') ? REWARDS['camera-zoom'].zoom : BASE_ZOOM);

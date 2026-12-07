@@ -7,7 +7,7 @@ import { KINDS, checkMission, MAX_TEXT } from './mission.js';
 import { formatDistance } from './units.js';
 import { shortStreet } from './route.js';
 import { CHAINS, CHAIN_IDS, CONTACTS, REWARD_IDS } from '../world/sbstory.js';
-import { chainDoneCount } from './story.js';
+import { chainDoneCount, rewardOf, REWARD_WHERE } from './story.js';
 
 export const START_R = 9; // m: the start ring's radius
 export const START_SPEED = 1.5; // m/s: slower than this inside the ring offers the mission
@@ -45,10 +45,15 @@ export const REWARD_NAMES = {
   'weapon-fizzpop': 'Fizzpop Cans', 'outfit-gold': 'Gold jumpsuit', 'car-tidewinder': 'Tidewinder',
   'outfit-press': 'Press vest', 'car-nightheron': 'Night Heron', 'radio-station': 'New radio station',
   'boat-speed': 'Speedboat', 'safehouse-brine': 'Brine\'s kiosk', 'boat-fast': 'Fast boat', 'boat-big': 'Big boat',
-  'weapon-mines': 'Sticky mines', 'outfit-aviator': 'Aviator outfit', 'weapon-gull': 'Gull Lobber',
-  'heli-search': 'Searchlight helicopter', 'safehouse-penthouse': 'Penthouse pad',
+  'weapon-mines': 'Barnacle Mines', 'outfit-aviator': 'Aviator outfit', 'weapon-gull': 'Gull Lobber',
+  'heli-search': 'Searchlight helicopter', 'safehouse-penthouse': 'Penthouse pad', 'camera-zoom': 'Camera zoom 5x',
 };
 export const rewardName = (id) => (Object.hasOwn(REWARD_NAMES, id) ? REWARD_NAMES[id] : String(id));
+/** The result card's name of a reward with where it is now: "Hotel van in your bay", "Pocket Rattler in hand". */
+export function rewardCardName(id) {
+  const r = rewardOf(id);
+  return rewardName(id) + (r && REWARD_WHERE[r.kind] ? ' ' + REWARD_WHERE[r.kind] : '');
+}
 
 export const firstName = (contactId) => (Object.hasOwn(CONTACTS, contactId) ? CONTACTS[contactId].name.split(' ')[0] : '');
 export const initialsOf = (contactId) => (Object.hasOwn(CONTACTS, contactId) ? CONTACTS[contactId].initials : '?');
@@ -74,11 +79,15 @@ export function nextLine(contactId, street, meters) {
   return ('Next: ' + who + ', ' + far).slice(0, MAX_TEXT);
 }
 
-/** The result card's three lines: medal, time, what you got. */
-export function resultLines(r, time, rewards) {
+/**
+ * The result card's three lines: medal, time, what you got. `name(id)` names
+ * a reward (default rewardName; the game passes core/story.js rewardCardName,
+ * which also says where the thing is: "Hotel van in your bay").
+ */
+export function resultLines(r, time, rewards, name = rewardName) {
   const medal = r && r.medal ? r.medal.charAt(0).toUpperCase() + r.medal.slice(1) + ' medal' : 'Done';
   let got = '';
-  for (let i = 0; i < rewards.length; i++) got += (i ? ', ' : '') + rewardName(rewards[i]);
+  for (let i = 0; i < rewards.length; i++) got += (i ? ', ' : '') + name(rewards[i]);
   return [medal, 'Time ' + clockText(time), got ? 'You got: ' + got : (r && r.upgraded ? 'Better medal kept' : 'Replay: best medal kept')];
 }
 

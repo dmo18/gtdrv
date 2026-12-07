@@ -7,7 +7,7 @@
 // Undamaged cars of one color share one material; a car gets its own
 // clone only once it is damaged (released again when it is removed).
 import * as THREE from 'three';
-import { FINISHES, WHEELS, TINTS, DECALS, PAINTS, paintCode, codeRgb, codeFinish, codeDecal } from '../core/custom.js';
+import { FINISHES, WHEELS, TINTS, DECALS, paintRgb, paintCode, codeRgb, codeFinish, codeDecal } from '../core/custom.js';
 
 // Surface classes stored in the `aCls` vertex attribute.
 export const CLS = { PAINT: 0, LIVERY: 1, TRIM: 2, CHROME: 3, GLASS: 4, RUBBER: 5, ALLOY: 6, PLATE: 7, GLOW: 8, SHADOW: 9, CABIN: 10 };
@@ -878,7 +878,7 @@ export function wheelLookMaterial(style) {
 export function applyLook(mesh, look, base) {
   const ud = mesh && mesh.userData;
   if (!ud || !ud.body || !ud.wheelLevels) return false;
-  const rgb = look.paint >= 0 && PAINTS[look.paint] ? PAINTS[look.paint][1] : codeRgb(base);
+  const rgb = paintRgb(look.paint) >= 0 ? paintRgb(look.paint) : codeRgb(base);
   const code = paintCode(rgb, look.finish, look.decal);
   if (code !== ud.color) {
     ud.color = code;

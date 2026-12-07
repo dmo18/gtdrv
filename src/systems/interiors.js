@@ -361,7 +361,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
     },
     fixedUpdate() {
       const p = game.player, w = p && p.walker;
-      if (!dressed) dress(wornOutfit(wal()));
+      // Outside a room the body follows the worn outfit (a story grant, a safehouse wardrobe); inside, a try-on stays.
+      if (!dressed || !inside) dress(wornOutfit(wal()));
       prompt = null;
       doorNear = null;
       atCounter = false;

@@ -353,11 +353,11 @@ export function createSession(game, storage) {
     held = false;
     const p = game.player;
     let at = startSpot(city, POSE);
-    // With Room 6 handed over (systems/storyslice.js) Play starts at home, in the bay lane.
-    const home = { x: 0, z: 0, heading: 0 };
-    if (game.homeSpot && game.homeSpot(home) && game.storySlice && game.storySlice.home) {
-      const b = game.storySlice.home.bay;
-      at = { x: b.x, z: b.z, heading: b.heading };
+    // With a safehouse handed over (systems/safehouses.js) Play starts at the
+    // nearest one, in the lane by its bays (the bays keep the reward cars).
+    const home = { x: 0, z: 0, heading: 0, sx: NaN, sz: NaN, sh: 0 };
+    if (game.homeSpot && game.homeSpot(home) && Number.isFinite(home.sx) && Number.isFinite(home.sz)) {
+      at = { x: home.sx, z: home.sz, heading: home.sh };
     }
     restoring = true;
     try {
