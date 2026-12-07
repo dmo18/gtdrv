@@ -356,6 +356,8 @@ async function liveLayout(check) {
       add('steer', document.querySelector('.rw-wheel'), false);
       add('steer', document.querySelector('.rw-pad'), false);
       add('steer', document.querySelector('.rw-stick'), false);
+      // the small camera of photo mode (ui/photomode.js): a hit box like any button, outside the button caps
+      add('photo', document.querySelector('.rw-snapcam'), true, { label: 'Photo mode camera' });
       // text on pills: color, background (own), opacity along the chain
       const texts = [];
       for (const sel of ['.rw-speedbox', '.rw-score', '.rw-combo', '.rw-clock', '.rw-m1', '.rw-m2', '.rw-objcell', '.rw-wanted', '.rw-prompt', '.rw-nav', '.rw-street', '.rw-ammo .rw-face']) {
@@ -934,12 +936,156 @@ async function liveLayout(check) {
       check(`handling lab ${w}x${h}: no page errors`, lerrs.length === 0, lerrs.slice(0, 2).join(' | '));
       await lc.close();
     }
+    await photoReplay(br, base, check);
     for (const p of problems.slice(0, 400)) console.log('   ', p);
     check(`live layout: ${states} states, ${elements} elements: no overlap, gap, size, keep-out, inset, grid, contrast or cut-out problem`, problems.length === 0, `(${problems.length} problems)`);
     check('live layout: no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await br.close();
     srv.close();
+  }
+}
+
+// Photo mode and replay clips in the built game (systems/photomode.js, systems/replay.js): the HUD camera and
+// the hub's two buttons open them, the panels keep every target 48 px or more, inside the screen, no overlap and
+// no scrolling from 915x412 down to 690x280; SNAP downloads a PNG and keeps a thumbnail in the phone gallery; the
+// replay plays the three shots, PAUSE and 0.25x work, no craft's state changes and every mesh is back on exit.
+async function photoReplay(br, base, check) {
+  const ctx = await br.newContext({ viewport: { width: 748, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, acceptDownloads: true });
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', (e) => errs.push(String(e)));
+  pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  try {
+    await pg.goto(`${base}?autostart`);
+    await pg.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+    await pg.waitForTimeout(1000);
+    const hub0 = await pg.evaluate(() => {
+      window.__rw.replay.buffer.clear(); // the start of play may already be recorded: begin from nothing
+      window.__rw.menu.open();
+      const b = document.querySelector('.rw-menu [data-role="replay"]');
+      const r = !!b && b.disabled;
+      window.__rw.menu.close();
+      return r;
+    });
+    await pg.keyboard.down('ArrowUp');
+    await pg.evaluate(() => { for (let i = 0; i < 600; i++) window.__rw.step(1 / 60); });
+    await pg.keyboard.up('ArrowUp');
+    const rec = await pg.evaluate(() => { const r = window.__rw.replay; return { s: r.seconds, n: r.buffer.countAt(r.buffer.filled - 1), bytes: r.buffer.bytes() }; });
+    check(`replay: 10 s of play recorded (${rec.s.toFixed(1)} s, ${rec.n} crafts a frame, ${Math.round(rec.bytes / 1024)} KB), REPLAY waited for it`, hub0 === true && rec.s > 9.5 && rec.n >= 2 && rec.bytes < 2 * 1024 * 1024, JSON.stringify(rec));
+    const panel = (sel) => pg.evaluate((s) => {
+      const bad = [];
+      const rc = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+      const shown = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'; };
+      const items = [...document.querySelectorAll(s + ' button, ' + s + ' a.rw-ui-btn, ' + s + ' input')].filter(shown).map((e) => [e.dataset.role || e.textContent, rc(e), e.tagName]);
+      for (const [n, b, t] of items) {
+        if (b.h < 47.5 || (t !== 'INPUT' && b.w < 47.5)) bad.push(`${n} ${b.w.toFixed(0)}x${b.h.toFixed(0)} under 48`);
+        if (b.x < -0.5 || b.r > innerWidth + 0.5 || b.y < -0.5 || b.b > innerHeight + 0.5) bad.push(`${n} leaves the screen`);
+      }
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const a = items[i][1], b = items[j][1];
+        if (Math.min(a.r, b.r) - Math.max(a.x, b.x) > 0.5 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 0.5) bad.push(`overlap ${items[i][0]} / ${items[j][0]}`);
+      }
+      if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page scrolls');
+      return { n: items.length, bad };
+    }, sel);
+    // The HUD camera: shown in Minimal, clear of MARK by 8 px; a tap opens photo mode.
+    const cam = await pg.evaluate(() => {
+      const rc = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+      const c = document.querySelector('.rw-snapcam'), m = document.querySelector('.rw-mark');
+      const cr = rc(c), mr = m && m.getBoundingClientRect().width ? rc(m) : null;
+      const gap = mr ? Math.max(Math.max(cr.x, mr.x) - Math.min(cr.r, mr.r), Math.max(cr.y, mr.y) - Math.min(cr.b, mr.b)) : 99;
+      return { cr, gap };
+    });
+    await pg.locator('.rw-snapcam').tap();
+    await pg.waitForTimeout(300);
+    const on = await pg.evaluate(() => ({ active: window.__rw.photoMode.active, paused: window.__rw.paused, menu: window.__rw.menu.isOpen(), hud: getComputedStyle(document.getElementById('ui')).visibility }));
+    check('photo mode: the HUD camera is 48 px, 8 px or more from MARK, and opens photo mode over a held world, the HUD away, no pause menu',
+      cam.cr.w >= 47.5 && cam.cr.h >= 47.5 && cam.gap >= 7.5 && on.active && on.paused && !on.menu && on.hud === 'hidden', JSON.stringify({ cam, on }));
+    for (const [w, h] of [[915, 412], [780, 360], [748, 360], [690, 280]]) {
+      await pg.setViewportSize({ width: w, height: h });
+      await pg.waitForTimeout(150);
+      const m = await panel('.rw-pm');
+      check(`photo mode ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 11 && m.bad.length === 0, m.bad.join(', '));
+      await pg.screenshot({ path: path.join(out, `photo-${w}x${h}.png`) });
+    }
+    await pg.setViewportSize({ width: 748, height: 360 });
+    const c0 = await pg.evaluate(() => [window.__rw.camera.position.x, window.__rw.camera.position.z, window.__rw.clock]);
+    await pg.mouse.move(370, 180);
+    await pg.mouse.down();
+    await pg.mouse.move(470, 170, { steps: 5 });
+    await pg.mouse.up();
+    await pg.locator('[data-role="pm-filter-neon"]').tap();
+    await pg.locator('[data-role="pm-later"]').tap();
+    await pg.waitForTimeout(150);
+    const c1 = await pg.evaluate(() => [window.__rw.camera.position.x, window.__rw.camera.position.z, window.__rw.clock, document.getElementById('game').style.filter]);
+    const g0 = await pg.evaluate(() => window.__rw.phone.gallery.count);
+    const dl = pg.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+    await pg.locator('[data-role="pm-snap"]').tap();
+    const d = await dl;
+    let png = null;
+    if (d) {
+      const f = path.join(out, 'photo-snap.png');
+      await d.saveAs(f);
+      png = (await readFile(f)).subarray(0, 8).toString('hex');
+    }
+    const g1 = await pg.evaluate(() => { const p = window.__rw.phone.gallery.at(0); return { n: window.__rw.phone.gallery.count, chars: p ? p.data.length : 0, w: p ? p.w : 0 }; });
+    check('photo mode: a drag turns the camera, a look and the hour apply, SNAP downloads a PNG and keeps a small thumbnail in the gallery',
+      Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) > 1 && Math.abs(((c1[2] - c0[2] + 24) % 24) - 1) < 0.01 && /url\(/.test(c1[3])
+      && !!d && /^rustwater-photo-\d+\.png$/.test(d.suggestedFilename()) && png === '89504e470d0a1a0a' && g1.n === g0 + 1 && g1.w <= 320 && g1.chars < 75000,
+      JSON.stringify({ c0, c1, file: d && d.suggestedFilename(), png, g0, g1 }));
+    await pg.locator('[data-role="pm-hide"]').tap();
+    const hid = await pg.evaluate(() => [...document.querySelectorAll('.rw-pm button')].filter((e) => e.getBoundingClientRect().width).map((e) => e.dataset.role));
+    await pg.locator('[data-role="pm-hide"]').tap();
+    await pg.locator('[data-role="pm-exit"]').tap();
+    await pg.waitForTimeout(200);
+    const off = await pg.evaluate(() => ({ active: window.__rw.photoMode.active, paused: window.__rw.paused, clock: window.__rw.clock, filter: document.getElementById('game').style.filter, hud: getComputedStyle(document.getElementById('ui')).visibility }));
+    check('photo mode: HIDE leaves only SHOW, EXIT puts back the hour, the look and the HUD and the world runs again',
+      hid.join() === 'pm-hide' && !off.active && !off.paused && Math.abs((off.clock - c0[2] + 24) % 24) < 0.05 && off.filter === '' && off.hud === 'visible', JSON.stringify({ hid, off }));
+    // Replay from the hub.
+    await pg.evaluate(() => window.__rw.menu.open());
+    await pg.waitForTimeout(200);
+    const hubm = await pg.evaluate(() => {
+      const b = document.querySelector('.rw-menu-body');
+      return { sy: b.scrollHeight - b.clientHeight, btn: [...document.querySelectorAll('.rw-menu-hubrow button')].map((e) => Math.round(e.getBoundingClientRect().height)) };
+    });
+    check('pause menu hub: Resume, Photo and Replay in one row, 48+ high, the hub does not scroll', hubm.sy <= 1 && hubm.btn.length === 3 && hubm.btn.every((x) => x >= 48), JSON.stringify(hubm));
+    await pg.locator('.rw-menu [data-role="replay"]').tap();
+    await pg.waitForTimeout(200);
+    const snapState = () => pg.evaluate(() => JSON.stringify(window.__rw.vehicles.map((v) => [v.x, v.y, v.z, v.heading, v.speed, v.health])) + '|' + window.__rw.time + '|' + window.__rw.player.x);
+    const st0 = await snapState();
+    const rp = await pg.evaluate(() => ({ active: window.__rw.replay.active, paused: window.__rw.paused, menu: window.__rw.menu.isOpen() }));
+    for (const [w, h] of [[915, 412], [748, 360], [690, 280]]) {
+      await pg.setViewportSize({ width: w, height: h });
+      await pg.waitForTimeout(150);
+      const m = await panel('.rw-rp');
+      check(`replay ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 3 && m.bad.length === 0, m.bad.join(', '));
+    }
+    await pg.setViewportSize({ width: 748, height: 360 });
+    const shots = [];
+    for (const k of [0.15, 0.5, 0.85]) {
+      await pg.evaluate((kk) => { const r = window.__rw.replay; r.player.t = kk * r.buffer.duration; }, k);
+      await pg.waitForTimeout(200);
+      shots.push(await pg.evaluate(() => [document.querySelector('[data-role="rp-shot"]').textContent, Math.round(window.__rw.camera.position.y * 10) / 10]));
+      await pg.screenshot({ path: path.join(out, `replay-${Math.round(k * 100)}.png`) });
+    }
+    await pg.locator('[data-role="rp-slow"]').tap();
+    await pg.locator('[data-role="rp-pause"]').tap();
+    const ctl = await pg.evaluate(() => ({ speed: window.__rw.replay.player.speed, paused: window.__rw.replay.player.paused }));
+    const st1 = await snapState();
+    await pg.locator('[data-role="rp-exit"]').tap();
+    await pg.waitForTimeout(300);
+    const back = await pg.evaluate(() => {
+      let m = 0;
+      for (const v of window.__rw.vehicles) if (v.mesh && !v.asleep) m = Math.max(m, Math.hypot(v.mesh.position.x - v.x, v.mesh.position.z - v.z));
+      return { active: window.__rw.replay.active, paused: window.__rw.paused, off: m };
+    });
+    check('replay: opens over a held world, the three shots (low chase, side pan, top orbit), 0.25x and PAUSE, no craft state changed, meshes back on EXIT',
+      rp.active && rp.paused && !rp.menu && shots.map((x) => x[0]).join() === 'Low chase,Side pan,Top orbit' && shots[2][1] > shots[0][1] + 5
+      && ctl.speed === 0.25 && ctl.paused && st0 === st1 && !back.active && !back.paused && back.off < 0.5, JSON.stringify({ rp, shots, ctl, same: st0 === st1, back }));
+    check('photo mode and replay: no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await ctx.close();
   }
 }
 

@@ -199,8 +199,13 @@ const CSS = `
 .rw-menu ul { margin: 0 0 10px; padding-left: 24px; }
 .rw-menu li { margin-bottom: 6px; font-size: 16px; line-height: 1.4; }
 .rw-menu li::marker { color: var(--rw-accent); }
-/* the hub: Resume, then one tile per place to go */
+/* the hub: Resume (with PHOTO and REPLAY beside it), then one tile per place to go */
 .rw-menu-hub { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+.rw-menu-hubrow { display: flex; gap: 8px; }
+.rw-menu-hubrow > .rw-menu-primary { flex: 1 1 auto; min-width: 0; }
+.rw-menu-hubrow > .rw-menu-cam { flex: 0 0 auto; height: auto; min-height: 48px; align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: var(--ui-r-card); font-weight: 750; }
+.rw-menu-hubrow > .rw-menu-cam svg { width: 22px; height: 22px; color: var(--rw-accent-hi); }
+@media (max-width: 800px) { .rw-menu-hubrow > .rw-menu-cam { padding: 0 12px; } }
 .rw-menu-hub .rw-menu-primary { height: 56px; font-size: var(--ui-t-title); letter-spacing: 0.02em; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: var(--ui-r-card); }
 .rw-menu-hub .rw-menu-primary svg { width: 22px; height: 22px; fill: currentColor; stroke-width: 1.5; }
 .rw-menu-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -361,6 +366,8 @@ const ICON = {
   customize: '<path d="M14 4l6 6-8 8H6v-6z"/><path d="M11 7l6 6"/>',
   intro: '<path d="M6 5l8 7-8 7z"/><path d="M18 5v14"/>',
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  replay: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>',
 };
 const icon = (name) => (ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>' : '');
 const h = (tag, cls, text) => {
@@ -576,7 +583,25 @@ export function createMenu(root, game, economy) {
     r.innerHTML = icon('resume');
     r.appendChild(h('span', '', 'Resume'));
     r.dataset.role = 'resume';
-    box.appendChild(r);
+    // Photo mode and the replay of the last 20 s (systems/photomode.js, systems/replay.js) sit beside Resume: no new tile row.
+    if (game.photoMode || game.replay) {
+      const row = h('div', 'rw-menu-hubrow');
+      row.appendChild(r);
+      const cam = (role, name, label, fn) => {
+        const b = button('', 'rw-menu-cam', fn, label);
+        b.dataset.role = role;
+        b.innerHTML = icon(role);
+        b.appendChild(h('span', '', name));
+        row.appendChild(b);
+        return b;
+      };
+      if (game.photoMode) cam('photo', 'Photo', 'Photo mode', () => game.photoMode.open());
+      if (game.replay) {
+        const rb = cam('replay', 'Replay', 'Replay the last 20 seconds', () => game.replay.open());
+        if (!(game.replay.seconds >= 1)) { rb.disabled = true; rb.setAttribute('aria-label', 'Replay: nothing recorded yet'); }
+      }
+      box.appendChild(row);
+    } else box.appendChild(r);
     const tiles = h('div', 'rw-menu-tiles');
     const ex = game.explore && game.explore.counts ? game.explore.counts() : null;
     const miami = !!(game.city && game.city.map);

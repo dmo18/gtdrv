@@ -1,0 +1,229 @@
+// Photo mode as a system (core/photomode.js holds the rules). Opened from
+// the camera button of the minimal HUD (input 'photo') or the pause menu's
+// hub; the world holds still (game.paused, set without the 'pause' event so
+// the menu stays shut), the HUD and the touch controls go away, and a free
+// camera circles the player: drag, pinch, height and field of view. Four
+// looks, an hour nudge (put back on the way out), HIDE for a clean view and
+// SNAP: the frame as drawn (no HUD), through the look, saved as a PNG file
+// with the browser's own download link (nothing leaves the device) and a
+// small JPEG of it kept in the phone's gallery (core/photo.js, inside its
+// limits). Nothing here changes the game: the clock comes back, the world
+// was never stepped. The panel is guarded: without a document or a renderer
+// the camera rules still run (node tests).
+import {
+  createOrbit, dragOrbit, pinchOrbit, setHeight, setFov, orbitPose, filterById, applyMatrix, nudgeHour,
+  thumbSize, THUMB_QUALITY, THUMB_MAX_CHARS, pngName,
+} from '../core/photomode.js';
+import { createGallery } from '../core/photo.js';
+import { formatClock12 } from '../core/units.js';
+import { createPhotoUi, createPhotoButton } from '../ui/photomode.js';
+
+export function createPhotoMode(game, doc = typeof document !== 'undefined' ? document : null) {
+  let orbit = createOrbit(0);
+  const pose = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
+  const ts = { w: 1, h: 1 };
+  let active = false, pausedHere = false, savedClock = null, filterId = 'none', snaps = 0, lastUrl = '';
+  let gallery = null;
+  const ui = createPhotoUi(doc, {
+    exit: () => sys.close(),
+    hide: (on) => { if (ui) ui.setHidden(on); },
+    filter: (id) => sys.setFilter(id),
+    height: (v) => setHeight(orbit, v),
+    fov: (v) => setFov(orbit, v),
+    hour: (d) => sys.nudge(d),
+    snap: () => sys.snap(),
+    drag: (dx, dy) => dragOrbit(orbit, dx, dy),
+    pinch: (r) => { pinchOrbit(orbit, r); },
+  });
+  // The small camera on the minimal HUD (it presses the same input as a key would).
+  createPhotoButton(doc, doc && doc.querySelector ? doc.querySelector('#ui .rw-hud') : null, () => {
+    if (game.input && game.input.press) { game.input.press('photo'); setTimeout(() => game.input.release('photo'), 60); }
+  });
+  const canvas = () => (game.renderer && game.renderer.domElement) || null;
+  const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
+  const galleryOf = () => {
+    if (game.phone && game.phone.gallery) return game.phone.gallery;
+    if (!gallery) {
+      let storage;
+      try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch { storage = null; }
+      gallery = createGallery(storage);
+    }
+    return gallery;
+  };
+  function target(out) {
+    const p = game.player;
+    const v = p && p.vehicle;
+    out.x = v ? v.x : p ? p.x : 0;
+    out.z = v ? v.z : p ? p.z : 0;
+    out.y = v ? (Number.isFinite(v.y) ? v.y : 0) + (v.kind === 'boat' && Number.isFinite(game.seaY) ? game.seaY : 0) : p && Number.isFinite(p.y) ? p.y : 0;
+    out.h = v ? v.heading : p ? p.heading : 0;
+    return out;
+  }
+  const tgt = { x: 0, y: 0, z: 0, h: 0 };
+  function clockText() { return formatClock12(Math.round((game.clock || 0) * 60)); }
+  function showUi(on) {
+    if (game.touch && game.touch.setVisible) game.touch.setVisible(on);
+    const l = uiLayer();
+    if (l) l.classList.toggle('rw-pm-away', !on);
+    const cv = canvas();
+    if (cv && cv.style) cv.style.filter = !on && filterId !== 'none' && ui ? ui.filterCss() : '';
+  }
+  if (doc && doc.head && !doc.getElementById('rw-pm-away-style')) {
+    const st = doc.createElement('style');
+    st.id = 'rw-pm-away-style';
+    st.textContent = '#ui.rw-pm-away { visibility: hidden !important; }';
+    doc.head.appendChild(st);
+  }
+
+  const sys = {
+    name: 'photomode',
+    get active() { return active; },
+    get orbit() { return orbit; },
+    get filter() { return filterId; },
+    pose,
+    /** Opens photo mode. False when it is open already or another full screen owns the view. */
+    open() {
+      if (active) return false;
+      if (game.replay && game.replay.active) return false;
+      if (game.menu && game.menu.isOpen && game.menu.isOpen()) game.menu.close();
+      if (game.phone && game.phone.isOpen && game.phone.isOpen()) game.phone.close(true);
+      target(tgt);
+      orbit = createOrbit(tgt.h);
+      if (game.camera && Number.isFinite(game.camera.fov)) setFov(orbit, game.camera.fov);
+      active = true;
+      pausedHere = !game.paused;
+      game.paused = true;
+      savedClock = Number.isFinite(game.clock) ? game.clock : null;
+      filterId = 'none';
+      if (ui) {
+        ui.setFilter('none', filterById('none').matrix);
+        ui.setSliders(orbit.height, orbit.fov);
+        ui.setClock(clockText());
+        ui.show(true);
+      }
+      showUi(false);
+      if (game.events) game.events.emit('photoMode', true);
+      return true;
+    },
+    /** Leaves photo mode: the clock and the look go back, the world runs again if it ran before. */
+    close() {
+      if (!active) return false;
+      active = false;
+      if (savedClock !== null && game.clock !== savedClock) {
+        if (game.daynight && game.daynight.setHour) game.daynight.setHour(savedClock);
+        else game.clock = savedClock;
+      }
+      savedClock = null;
+      filterId = 'none';
+      if (ui) ui.show(false);
+      showUi(true);
+      if (pausedHere) game.paused = false;
+      pausedHere = false;
+      if (game.events) game.events.emit('photoMode', false);
+      return true;
+    },
+    setFilter(id) {
+      const f = filterById(id);
+      filterId = f.id;
+      if (ui) ui.setFilter(f.id, f.matrix);
+      const cv = canvas();
+      if (active && cv && cv.style) cv.style.filter = f.id !== 'none' && ui ? ui.filterCss() : '';
+      return filterId;
+    },
+    /** Moves the clock by d hours while the mode is open (put back on the way out). */
+    nudge(d) {
+      if (!active) return game.clock;
+      const h = nudgeHour(game.clock, d);
+      if (game.daynight && game.daynight.setHour) game.daynight.setHour(h);
+      else game.clock = h;
+      if (ui) ui.setClock(clockText());
+      return game.clock;
+    },
+    /**
+     * The picture: the frame drawn now (no HUD), through the look. Saves the
+     * PNG with a download link and puts a thumbnail in the gallery. Returns
+     * { w, h, thumb } or null when there is nothing to read (no canvas, node).
+     */
+    snap() {
+      const cv = canvas();
+      if (!active || !cv || !doc || !cv.width || !cv.height) return null;
+      if (game.draw) game.draw(1, 0); // the drawing buffer is readable right after a draw
+      const w = cv.width, h = cv.height;
+      const full = doc.createElement('canvas');
+      full.width = w;
+      full.height = h;
+      const ctx = full.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(cv, 0, 0);
+      const f = filterById(filterId);
+      if (f.id !== 'none') {
+        const im = ctx.getImageData(0, 0, w, h);
+        applyMatrix(im.data, f.matrix);
+        ctx.putImageData(im, 0, 0);
+      }
+      thumbSize(w, h, ts);
+      const small = doc.createElement('canvas');
+      small.width = ts.w;
+      small.height = ts.h;
+      const sctx = small.getContext('2d');
+      let thumb = '';
+      if (sctx) {
+        sctx.drawImage(full, 0, 0, w, h, 0, 0, ts.w, ts.h);
+        thumb = small.toDataURL('image/jpeg', THUMB_QUALITY);
+      }
+      const g = galleryOf();
+      const kept = thumb.length > 0 && thumb.length <= THUMB_MAX_CHARS && g.add({ data: thumb, w: ts.w, h: ts.h, label: 'Photo mode, ' + clockText() });
+      snaps++;
+      const name = pngName(snaps);
+      const done = (url) => {
+        if (!url) { if (ui) ui.say('Could not make the PNG file'); return; }
+        if (lastUrl && typeof URL !== 'undefined' && URL.revokeObjectURL && lastUrl.startsWith('blob:')) URL.revokeObjectURL(lastUrl);
+        lastUrl = url;
+        if (ui) {
+          ui.setDownload(url, name);
+          ui.clickDownload();
+        }
+      };
+      if (full.toBlob && typeof URL !== 'undefined' && URL.createObjectURL) full.toBlob((b) => done(b ? URL.createObjectURL(b) : ''), 'image/png');
+      else done(full.toDataURL('image/png'));
+      if (ui) {
+        ui.flash();
+        ui.say(kept ? 'Saved ' + name + '. Thumbnail ' + g.count + ' of ' + g.cap + ' in the phone gallery' : 'Saved ' + name + ' (no room for a thumbnail)');
+      }
+      return { w, h, thumb: kept ? thumb : '' };
+    },
+    /** The pause key while open: leaves photo mode instead of opening the menu. */
+    pauseKey() {
+      if (!active) return false;
+      sys.close();
+      return true;
+    },
+    // Runs while paused (the HUD button can open it; the menu or the map coming up closes it).
+    always() {
+      const inp = game.input;
+      if (inp && inp.consume && inp.consume('photo')) {
+        if (active) sys.close();
+        else sys.open();
+      }
+      if (!active) return;
+      if (!game.paused) game.paused = true; // something let go of the pause (a rotation back to landscape): the world stays held
+      if ((game.menu && game.menu.isOpen && game.menu.isOpen()) || (game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen())) sys.close();
+    },
+    // After the chase camera has placed the camera for the frame (systems render after it).
+    render() {
+      if (!active) return;
+      target(tgt);
+      orbitPose(orbit, tgt.x, tgt.y, tgt.z, pose);
+      const cam = game.camera;
+      if (!cam) return;
+      cam.position.set(pose.x, pose.y, pose.z);
+      cam.lookAt(pose.lx, pose.ly, pose.lz);
+      if (Math.abs(cam.fov - pose.fov) > 0.01) {
+        cam.fov = pose.fov;
+        cam.updateProjectionMatrix();
+      }
+    },
+  };
+  game.photoMode = sys;
+  return sys;
+}

@@ -1,7 +1,7 @@
 # Backlog (not critical, from the owner interview, see docs/FEEL.md)
 - Motorcycles (new vehicle class): first two bikes done 2026-12-06 (docs/STATUS.md); a rider, more bikes, tuning still open
 - Full tuning (paint, wheels, kits, performance): first pass done 2026-12-06 (docs/STATUS.md "Full tuning"); new wheel shapes, per-car (not per-class) tunes and a better kit look still open
-- Photo mode and replay clips
+- Photo mode and replay clips: first pass done 2026-12-06 (docs/STATUS.md "Photo mode and replay clips"); camera collision, wheels and walkers in replays, and a camera icon in every HUD state still open
 - Feedback log of the last 20 seconds, "send feedback" button
 - Guided intro that is also the first-minute highlight reel
 - Story cards: a rival crew and a few set pieces

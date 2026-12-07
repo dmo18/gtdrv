@@ -57,6 +57,8 @@ import { createCombatHud } from './ui/combathud.js';
 import { createCinematic } from './systems/cinematic.js';
 import { createTutorial } from './systems/tutorial.js';
 import { createIntroReelSystem } from './systems/introreel.js';
+import { createPhotoMode } from './systems/photomode.js';
+import { createReplaySystem } from './systems/replay.js';
 import { createObjective } from './systems/objective.js';
 import { createEffects } from './render/effects.js';
 import { createGraphics } from './render/graphics.js';
@@ -631,6 +633,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.combatHud = game.addSystem(createCombatHud(game, uiRoot));
   // Slow motion on big kills, pull-back camera on blasts (game.timeScale).
   game.cinematic = game.addSystem(createCinematic(game, uiRoot));
+  // Photo mode and replay clips (owner, feel interview): both own the camera while open (render after the chase camera).
+  game.addSystem(createReplaySystem(game, typeof document !== 'undefined' ? document : null));
+  game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
 
@@ -646,7 +651,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     touch.update(dt);
     input.poll();
     // A shop panel owns the pause while it is open: the key closes it instead of running the game behind it.
-    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())) {
+    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
+      && !(game.photoMode && game.photoMode.pauseKey()) && !(game.replay && game.replay.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);
     }
