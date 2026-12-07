@@ -351,3 +351,11 @@ Each release keeps the owner's proof rule: seen in the running game, version bum
 | 3 | Should the pistol be handed to a new player in the first two minutes, with later weapons given by the story, while the shop keeps selling them all? | Yes. A new player today holds a wrench until they find a store on foot. | Weapons stay shop-only; the story hands out cars and outfits, and A1 loses its last beat. |
 | 4 | Radio: is one new synthesized station (Dispatch After Dark) worth a package later, or are story headlines on the talk station enough for now? | Headlines only for now (they are text and cost almost nothing). Decide on the station after the fourth release. | Not applicable; a station is about one extra package of audio work. |
 | 5 | The 30 gates and 6 old jobs: keep them all open from the start but dim their pins in a district until its first mission is done? | Yes, dim and never lock. The map reads as one clear next step instead of 40 equal dots, and nothing is withheld. | All pins stay bright; the gold pin has to fight for attention. |
+
+## 6. Owner decisions (answered 2026-12-07)
+
+1. The story may give things no shop sells (cars, outfits, safehouses). Shops keep selling everything. YES.
+2. A playable cold open replaces the camera reel and gate intro on South Beach; SKIP stays visible. YES.
+3. The pistol is handed over in the first two minutes; later weapons unlock by story; shops still sell all weapons. YES.
+4. Radio: story headlines on the talk station only for now (default, not asked). 
+5. Old gate and job pins are dimmed (never locked) in a district until its first story mission is done, so there is one gold next pin. YES.
