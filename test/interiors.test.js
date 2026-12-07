@@ -316,3 +316,27 @@ test('system: the pause key with the showroom panel open: the panel closes and g
   assert.ok(!shown && !it.panelOpen);
   assert.equal(g.paused, false, 'the panel owned the pause; the key did not flip it under the panel');
 });
+
+test('system: the clean shop HUD is shown inside, told where the player stands, and its EXIT leaves', () => {
+  const g = fake();
+  const calls = [];
+  let handlers = null;
+  createInteriors(g, null, {
+    dress() {},
+    createHud(root, h) { handlers = h; return { show(s) { calls.push(['show', s.name, s.counter]); }, hide() { calls.push(['hide']); }, place() {} }; },
+  });
+  const it = g.interiors;
+  assert.equal(it.hud, null, 'no HUD before the first door');
+  assert.equal(it.enter('gear'), true);
+  assert.deepEqual(calls.at(-1), ['show', SHOPS.gear.name, SHOPS.gear.counter]);
+  assert.equal(typeof handlers.onLeave, 'function');
+  const pl = it.places.find((x) => x.id === 'gear');
+  handlers.onLeave();
+  assert.equal(it.inside, '');
+  assert.deepEqual(calls.at(-1), ['hide']);
+  assert.ok(Math.hypot(g.player.walker.x - pl.door.x, g.player.walker.z - pl.door.z) < 1e-6, 'EXIT puts the player at the street door');
+  // the HUD is made once and shown again at the next door
+  it.enter('clothing');
+  assert.deepEqual(calls.at(-1), ['show', SHOPS.clothing.name, SHOPS.clothing.counter]);
+  assert.equal(calls.filter((c) => c[0] === 'show').length, 2);
+});

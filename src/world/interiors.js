@@ -5,8 +5,13 @@
 // pocket world: its own small collision world, handed to stepWalker in
 // place of the street world, so no building box on the street is cut open.
 //
-// A layout lists what the mesh draws (boxes with a color name) and what is
-// solid (walls, the counter, props), and where things stand.
+// A layout lists what the mesh draws and what is solid, and where things
+// stand. `boxes` are the plain shell (floor, walls, ceiling, trims) with a
+// color name each; `props` are furnished things by kind (a palm, a plinth,
+// a paint chip wall, a rack of clothes...), which render/interiormesh.js
+// builds from real parts. Props on a wall name it: 'back' (v = d), 'left'
+// (u = -w/2), 'right' (u = w/2) or 'front' (the door wall); `a` is the
+// place along it (u on the back and front walls, v on the side walls).
 
 export const DOOR_HALF = 0.85; // half the door opening, m
 export const WALL_T = 0.3; // v of the inside of the front wall
@@ -18,27 +23,36 @@ export const ARRIVE_V = 2.4; // where the player stands after coming in
 export const COUNTER_R = 1.7; // m from the counter's customer spot that offers the panel
 
 // Rooms: width (u), depth (v), height. The counter is a bar across u at
-// depth `cv`; the clerk stands behind it and faces the door.
+// depth `cv`; the clerk stands behind it and faces the door. Colors are
+// names of render/interiormesh.js; `neon` is the shop's light color.
 export const ROOMS = {
-  showroom: { w: 12, d: 10.5, h: 3.6, counter: { u0: 2.6, u1: 5.2, v: 7.6 }, floor: 'tile', wall: 'white', accent: 'coral' },
-  gear: { w: 8, d: 7.5, h: 3.2, counter: { u0: -1.6, u1: 1.6, v: 5.2 }, floor: 'concrete', wall: 'olive', accent: 'steel' },
-  clothing: { w: 8, d: 7.5, h: 3.2, counter: { u0: 1.4, u1: 3.6, v: 3.9 }, floor: 'wood', wall: 'cream', accent: 'teal' },
+  showroom: { w: 12, d: 10.5, h: 3.6, counter: { u0: 2.6, u1: 5.2, v: 7.6 }, floor: 'tile', wall: 'white', trim: 'mint', accent: 'coral', neon: 'coral' },
+  gear: { w: 8, d: 7.5, h: 3.2, counter: { u0: -1.6, u1: 1.6, v: 5.2 }, floor: 'concrete', wall: 'sea', trim: 'wood', accent: 'steel', neon: 'aqua' },
+  clothing: { w: 8, d: 7.5, h: 3.2, counter: { u0: 1.4, u1: 3.6, v: 3.9 }, floor: 'wood', wall: 'cream', trim: 'blush', accent: 'teal', neon: 'lime' },
 };
 
+// Every prop kind render/interiormesh.js knows how to build.
+export const PROP_KINDS = [
+  'counter', 'ceiling', 'glassfront', 'windows', 'sign', 'palm', 'plant', 'plinth', 'spot', 'sunburst', 'chips', 'sofa', 'chair', 'table',
+  'weaponwall', 'shelf', 'lockers', 'target', 'crates', 'rail', 'rack', 'mirror', 'form', 'arches', 'stage', 'pouf', 'rug', 'speedlines', 'bench',
+];
+
 /**
- * The layout of a room: { id, w, d, h, boxes, solids, clerk, customer,
- * display }. boxes: { u, v, y, su, sv, sy, color } (center and size);
- * solids: { kind: 'seg', u0, v0, u1, v1, r, h } or { kind: 'circle', u, v, r, h }.
+ * The layout of a room: { id, w, d, h, boxes, props, solids, clerk,
+ * customer, display, figures }. boxes: { u, v, y, su, sv, sy, color }
+ * (center and size); props: { kind, ... } (see PROP_KINDS); solids:
+ * { kind: 'seg', u0, v0, u1, v1, r, h } or { kind: 'circle', u, v, r, h }.
  */
 export function roomLayout(id) {
   const R = ROOMS[id];
   if (!R) return null;
   const { w, d, h } = R;
   const hw = w / 2;
-  const boxes = [], solids = [];
+  const boxes = [], solids = [], props = [];
   const box = (u, v, y, su, sv, sy, color) => boxes.push({ u, v, y, su, sv, sy, color });
   const seg = (u0, v0, u1, v1, r, hh) => solids.push({ kind: 'seg', u0, v0, u1, v1, r, h: hh });
   const circle = (u, v, r, hh) => solids.push({ kind: 'circle', u, v, r, h: hh });
+  const prop = (kind, o) => { props.push({ kind, ...o }); };
   // Shell: floor, ceiling, four walls (the front one with the door opening).
   box(0, d / 2, -0.05, w + 0.4, d + 0.4, 0.1, R.floor);
   box(0, d / 2, h + 0.05, w + 0.4, d + 0.4, 0.1, 'ceiling');
@@ -46,17 +60,20 @@ export function roomLayout(id) {
   box(hw + 0.1, d / 2, h / 2, 0.2, d + 0.4, h, R.wall);
   box(0, d + 0.1, h / 2, w, 0.2, h, R.wall);
   const side = (hw - DOOR_HALF) / 2 + DOOR_HALF;
-  box(-side, WALL_T - 0.1, h / 2, hw - DOOR_HALF, 0.2, h, R.wall);
-  box(side, WALL_T - 0.1, h / 2, hw - DOOR_HALF, 0.2, h, R.wall);
-  box(0, WALL_T - 0.1, (h + 2.3) / 2, DOOR_HALF * 2, 0.2, h - 2.3, R.wall);
+  box(-side, WALL_T - 0.1, h / 2, hw - DOOR_HALF, 0.2, h, 'frame');
+  box(side, WALL_T - 0.1, h / 2, hw - DOOR_HALF, 0.2, h, 'frame');
+  box(0, WALL_T - 0.1, (h + 2.3) / 2, DOOR_HALF * 2, 0.2, h - 2.3, 'frame');
   // The open door: daylight in the opening, a mat on the floor.
   box(0, WALL_T - 0.16, 1.15, DOOR_HALF * 2, 0.06, 2.3, 'daylight');
   box(0, 1.0, 0.012, 1.5, 0.9, 0.02, R.accent);
-  // A band of the accent color round the walls, and ceiling lights.
-  box(0, d - 0.02, h - 0.5, w, 0.05, 0.25, R.accent);
-  box(-hw + 0.02, d / 2, h - 0.5, 0.05, d, 0.25, R.accent);
-  box(hw - 0.02, d / 2, h - 0.5, 0.05, d, 0.25, R.accent);
-  for (let k = 0; k < 3; k++) box(0, d * (k + 0.5) / 3 + 0.2, h - 0.04, w * 0.45, 0.5, 0.06, 'lamp');
+  // A wainscot of the trim color and a skirting line round the three walls.
+  const wt = 0.9;
+  box(0, d - 0.03, wt / 2, w, 0.06, wt, R.trim);
+  box(-hw + 0.03, d / 2, wt / 2, 0.06, d, wt, R.trim);
+  box(hw - 0.03, d / 2, wt / 2, 0.06, d, wt, R.trim);
+  box(0, d - 0.07, wt + 0.03, w, 0.05, 0.06, 'chrome');
+  box(-hw + 0.07, d / 2, wt + 0.03, 0.05, d, 0.06, 'chrome');
+  box(hw - 0.07, d / 2, wt + 0.03, 0.05, d, 0.06, 'chrome');
   // Walls as thick solids just outside the room, so the inside face is the wall.
   const r = WALL_R, H = 10;
   seg(-hw - r, -1, -hw - r, d + r, r, H);
@@ -65,54 +82,87 @@ export function roomLayout(id) {
   seg(-hw - r, WALL_T - r, -DOOR_HALF - r, WALL_T - r, r, H);
   seg(DOOR_HALF + r, WALL_T - r, hw + r, WALL_T - r, r, H);
   seg(-DOOR_HALF - r, -1.2, DOOR_HALF + r, -1.2, r, H); // behind the doorway: nobody walks out through the pocket
-  // Counter: a bar with a top, a till on it.
-  const c = R.counter, cu = (c.u0 + c.u1) / 2, cl = c.u1 - c.u0;
-  box(cu, c.v, 0.5, cl, 0.7, 1.0, 'counter');
-  box(cu, c.v, 1.03, cl + 0.12, 0.82, 0.06, R.accent);
-  box(c.u1 - 0.45, c.v, 1.2, 0.4, 0.35, 0.28, 'dark');
+  // The counter (drawn as a prop: base, top, till, a small sign) and its solid.
+  const c = R.counter, cu = (c.u0 + c.u1) / 2;
   seg(c.u0 + 0.35, c.v, c.u1 - 0.35, c.v, 0.4, 1.1);
   const clerk = { u: cu, v: c.v + 1.05 };
   const customer = { u: cu, v: c.v - 1.0 };
   circle(clerk.u, clerk.v, 0.3, 1.8);
-  const out = { id, w, d, h, boxes, solids, clerk, customer, counter: c, display: null, figures: [] };
+  prop('counter', { u0: c.u0, u1: c.u1, v: c.v, style: id });
+  prop('ceiling', { style: id });
+  prop('glassfront', {});
+  const out = { id, w, d, h, boxes, props, solids, clerk, customer, counter: c, display: null, figures: [], neon: R.neon, accent: R.accent };
   if (id === 'showroom') {
-    // One car on a low round-cornered stand, turned a little to the door.
-    const du = -1.8, dv = 5.0;
-    box(du, dv, 0.06, 6.6, 3.6, 0.12, 'stand');
-    box(du, dv, 0.13, 6.2, 3.2, 0.02, 'dark');
-    seg(du - 1.5, dv, du + 1.5, dv, 1.25, 1.5);
-    out.display = { u: du, v: dv, y: 0.14, yaw: 0.0 };
-    // Posts with a rope line by the stand, a plant, a paint sample board on the wall.
-    for (let k = 0; k < 12; k++) box(-hw + 0.06, 2.2 + (k % 6) * 0.62, 1.9 - Math.floor(k / 6) * 0.62, 0.04, 0.5, 0.5, 'paint' + k);
-    box(4.9, 1.2, 0.35, 0.7, 0.7, 0.7, 'counter');
-    box(4.9, 1.2, 1.1, 0.5, 0.5, 0.9, 'plant');
-    circle(4.9, 1.2, 0.5, 1.2);
+    // The hero car on a round plinth that turns it, three spots on it, a sunburst behind it.
+    const du = -1.5, dv = 5.6;
+    prop('plinth', { u: du, v: dv, r: 2.8, h: 0.32 });
+    circle(du, dv, 2.9, 1.5);
+    out.display = { u: du, v: dv, y: 0.32, yaw: 0.35, spin: 0.22 };
+    for (const s of [[-3.6, 3.9], [0.6, 3.9], [-1.5, 8.2]]) prop('spot', { u: s[0], v: s[1], tu: du, tv: dv, ty: 0.9 });
+    prop('sunburst', { wall: 'back', a: du, y: 0.92, r: 1.85 });
+    prop('speedlines', { wall: 'left', a0: 0.8, a1: 9.9, y: 3.05 });
+    prop('speedlines', { wall: 'right', a0: 0.8, a1: 9.9, y: 3.05 });
+    prop('sign', { wall: 'back', a: cu, y: 2.42, lh: 0.25, text: 'CORAL MOTORS', board: true });
+    // The paint wall: twelve framed chips with their names, the colors the panel sells.
+    prop('chips', { wall: 'left', a0: 2.1, y: 1.05, cols: 6, rows: 2, step: 0.98, size: 0.62, title: 'PAINT' });
+    // Sun through tall windows on the right wall, a lounge under them.
+    prop('windows', { wall: 'right', spans: [[1.3, 3.5], [4.1, 6.3]], y0: 1.0, y1: 3.0 });
+    prop('sofa', { u: 5.45, v: 2.4, along: 'v', len: 1.9, facing: -1, color: 'teal' });
+    seg(5.45, 1.6, 5.45, 3.2, 0.5, 1);
+    prop('table', { u: 4.4, v: 2.4, r: 0.36 });
+    circle(4.4, 2.4, 0.42, 0.6);
+    prop('chair', { u: 4.4, v: 4.05, facing: 'u-', color: 'coral' });
+    circle(4.4, 4.05, 0.42, 0.9);
+    prop('rug', { u: 4.6, v: 3.0, su: 2.4, sv: 3.4, color: 'peach' });
+    for (const p of [[-5.2, 1.2, 1.15], [-5.25, 9.8, 1.05], [5.3, 9.8, 0.95]]) {
+      prop('palm', { u: p[0], v: p[1], s: p[2] });
+      circle(p[0], p[1], 0.45, 1.5);
+    }
+    prop('plant', { u: c.u0 + 0.22, v: c.v - 0.1, y: 1.06, s: 0.45 });
   } else if (id === 'gear') {
-    // A plain wall board behind the counter with the weapons as dark bars, crates and a locker.
-    box(0, d - 0.06, 1.9, 5.6, 0.08, 1.7, 'board');
-    const bars = [[-2.2, 2.3, 0.2, 0.42], [-1.4, 2.3, 0.34, 0.11], [-0.4, 2.3, 0.72, 0.09], [0.9, 2.3, 0.78, 0.14], [2.1, 2.3, 0.3, 0.2], [-2.0, 1.6, 0.9, 0.1], [-0.6, 1.6, 0.5, 0.16], [0.7, 1.6, 1.0, 0.12], [2.1, 1.6, 0.42, 0.14]];
-    for (const b of bars) box(b[0], d - 0.14, b[1], b[2], 0.07, b[3], 'dark');
-    for (const b of bars) box(b[0], d - 0.12, b[1] - b[3] / 2 - 0.04, 0.05, 0.1, 0.04, 'steel');
-    box(-3.2, 2.2, 0.4, 0.9, 0.9, 0.8, 'crate');
-    box(-3.2, 3.2, 0.3, 0.9, 0.9, 0.6, 'crate');
-    box(-3.15, 2.25, 1.05, 0.7, 0.7, 0.5, 'crate');
-    seg(-3.2, 2.2, -3.2, 3.2, 0.55, 1.2);
-    box(3.5, 3.4, 1.0, 0.6, 2.4, 2.0, 'steel');
-    box(3.18, 2.8, 1.0, 0.03, 0.05, 1.6, 'dark');
-    box(3.18, 4.0, 1.0, 0.03, 0.05, 1.6, 'dark');
-    seg(3.5, 2.5, 3.5, 4.3, 0.4, 2);
+    // A lit wall of weapons behind a glass case, shelves of kit, lockers, a range target.
+    prop('weaponwall', { wall: 'back', a0: -2.8, a1: 2.8, y0: 1.0, y1: 2.3 });
+    prop('sign', { wall: 'back', a: 0, y: 2.62, lh: 0.16, text: 'TIDEWATER GEAR', board: true, boardColor: 'navy' });
+    prop('shelf', { wall: 'left', a0: 1.5, a1: 3.4, items: 'kit', levels: 4 });
+    prop('shelf', { wall: 'left', a0: 3.8, a1: 5.7, items: 'boxes', levels: 4 });
+    seg(-3.65, 1.4, -3.65, 5.8, 0.4, 2.2);
+    prop('lockers', { wall: 'right', a0: 2.4, n: 3 });
+    seg(3.6, 2.4, 3.6, 4.6, 0.45, 2.2);
+    prop('target', { wall: 'right', a: 5.4, y: 1.6, r: 0.42 });
+    // A form in a field vest by the door, a bench to try boots on.
+    prop('form', { u: 3.0, v: 1.5, color: 'olive' });
+    circle(3.0, 1.5, 0.35, 1.6);
+    prop('bench', { u: -1.9, v: 1.3, len: 1.2, color: 'wood' });
+    seg(-2.4, 1.3, -1.4, 1.3, 0.3, 0.5);
+    prop('crates', { u: -3.2, v: 6.7 });
+    circle(-3.2, 6.7, 0.7, 1.4);
+    prop('palm', { u: 3.35, v: 6.85, s: 0.85 });
+    circle(3.35, 6.85, 0.45, 1.5);
+    prop('speedlines', { wall: 'left', a0: 0.7, a1: 7.2, y: 2.75 });
+    prop('speedlines', { wall: 'right', a0: 0.7, a1: 7.2, y: 2.75 });
+    prop('rug', { u: 0, v: 3.3, su: 2.2, sv: 2.6, color: 'navy' });
   } else {
-    // Rails of folded and hung clothes, a mirror, three dressed figures on a low step.
-    const cols = ['teal', 'coral', 'cream', 'dark', 'paint2', 'paint6', 'paint9', 'white'];
-    box(-3.75, 3.6, 1.55, 0.06, 4.2, 0.06, 'steel');
-    for (let k = 0; k < 9; k++) box(-3.72, 1.8 + k * 0.45, 1.15, 0.34, 0.07, 0.75, cols[k % cols.length]);
-    box(-3.6, 3.6, 0.2, 0.7, 4.2, 0.4, 'counter');
-    for (let k = 0; k < 6; k++) box(-3.6, 1.9 + k * 0.68, 0.46, 0.5, 0.42, 0.12, cols[(k + 3) % cols.length]);
-    seg(-3.6, 1.6, -3.6, 5.6, 0.4, 1.9);
-    box(3.92, 2.4, 1.3, 0.04, 1.2, 2.0, 'mirror');
-    box(3.94, 2.4, 1.3, 0.03, 1.32, 2.12, 'counter');
-    box(0, d - 0.9, 0.1, 5.2, 1.2, 0.2, 'stand');
+    // A boutique: Deco arches behind three dressed figures, a rail and a round rack, a tall mirror.
+    prop('arches', { wall: 'back', a: [-1.7, 0, 1.7], y1: 2.25, wa: 1.3 });
+    prop('stage', { u: 0, v: d - 0.9, su: 5.2, sv: 1.2 });
     seg(-2.3, d - 0.9, 2.3, d - 0.9, 0.6, 1.9);
+    prop('sign', { wall: 'back', a: 0, y: 2.64, lh: 0.14, text: 'SEAGRAPE THREADS', board: true, boardColor: 'teal' });
+    prop('rail', { wall: 'left', a0: 1.7, a1: 5.5, y: 1.6 });
+    seg(-3.6, 1.6, -3.6, 5.6, 0.4, 1.9);
+    prop('rack', { u: -1.1, v: 3.9, r: 0.55 });
+    circle(-1.1, 3.9, 0.72, 1.6);
+    prop('mirror', { wall: 'right', a: 1.55, y0: 0.15, y1: 2.35, wa: 0.95 });
+    prop('form', { u: 3.2, v: 6.55, color: 'blush' });
+    prop('form', { u: -3.2, v: 6.55, color: 'mint' });
+    circle(3.2, 6.55, 0.35, 1.6);
+    circle(-3.2, 6.55, 0.35, 1.6);
+    prop('pouf', { u: 0.7, v: 5.0, r: 0.38, color: 'peach' });
+    circle(0.7, 5.0, 0.42, 0.5);
+    prop('palm', { u: 3.4, v: 0.95, s: 0.75 });
+    circle(3.4, 0.95, 0.4, 1.5);
+    prop('plant', { u: -3.45, v: 0.85, y: 0, s: 0.8 });
+    circle(-3.45, 0.85, 0.35, 1);
+    prop('rug', { u: -0.3, v: 3.6, su: 3.2, sv: 2.6, color: 'sage' });
     out.figures = [{ u: -1.7, v: d - 0.9, y: 0.2, outfit: 'beach' }, { u: 0, v: d - 0.9, y: 0.2, outfit: 'night' }, { u: 1.7, v: d - 0.9, y: 0.2, outfit: 'linen' }];
   }
   return out;

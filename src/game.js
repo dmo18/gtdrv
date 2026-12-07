@@ -49,7 +49,7 @@ import { createStorySystem } from './systems/story.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
-import { createShopPanel } from './ui/shop.js'; // SB:D2
+import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
 import { createTuning } from './systems/tuning.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createStunts } from './systems/stunts.js';
@@ -541,6 +541,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,
     createPanel: createShopPanel,
+    createHud: createShopHud, // the clean shop HUD while inside
     createSigns: createShopSigns,
     dress(look) {
       const P = personMesh.userData.person;

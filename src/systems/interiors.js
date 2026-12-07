@@ -19,6 +19,7 @@
 //   opts.createPanel(uiRoot, handlers)              ui/shop.js
 //   opts.dress(look)                                the player's body
 //   opts.createSigns(scene, places, fronts, titles) render/shopsigns.js
+//   opts.createHud(uiRoot, { onLeave })            ui/shop.js createShopHud: the clean shop HUD
 // Each place has a pin on both maps (the bag icon in the shop's sign color);
 // route(id) sets the map's destination to its door.
 import { createCollisionWorld } from '../world/collision.js';
@@ -39,6 +40,8 @@ export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
 const CAM_BACK = 4.4, CAM_Y = 2.5; // the room camera: m behind the player, m above the floor
 const onRoomLayer = (o) => { o.layers.enable(ROOM_LAYER); };
 const INSIDE_HEMI = 1.7; // the least sky light while inside (the room is lit at night)
+// The windows show night between these hours (systems/daynight.js keeps the clock in game.clock).
+const NIGHT_FROM = 19.8, NIGHT_TO = 6.2;
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
@@ -54,6 +57,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     return p.wallet;
   };
   const total = () => { const p = game.progress; return p && p.score && p.score.total > 0 ? p.score.total : 0; };
+  const nightNow = () => (Number.isFinite(game.clock) && (game.clock >= NIGHT_FROM || game.clock < NIGHT_TO) ? 1 : 0);
   const wanted = () => (game.police && game.police.stars > 0) || (game.player && game.player.wanted > 0);
 
   // The street side: a pin on both maps and the sign over each door.
@@ -73,7 +77,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
   let inside = null, layout = null, world = null, mesh = null, floorY = 0;
   let prompt = null, doorNear = null, atCounter = false;
   let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0;
-  let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0;
+  let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0, hud = null;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
 
   function dress(id) {
@@ -97,7 +101,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     inside = pl;
     sel = '';
     if (opts.createMesh && game.scene) {
-      mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER);
+      mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER, { night: nightNow() });
       if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
     }
     // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
@@ -109,6 +113,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
       layerT = 0;
     }
     if (game.snapCam) game.snapCam();
+    if (!hud && opts.createHud) hud = opts.createHud(uiRoot, { onLeave: () => leave(true) });
+    if (hud) hud.show({ name: SHOPS[pl.id].name, counter: SHOPS[pl.id].counter, color: hex(SIGN_COLORS[pl.id]) });
     visits++;
     toast(SHOPS[pl.id].greeting, 4);
     if (events) events.emit('interior', pl.id, true);
@@ -119,6 +125,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (!inside) return false;
     const pl = inside, p = game.player, w = p && p.walker;
     closePanel();
+    if (hud) hud.hide();
     if (mesh) mesh.dispose();
     mesh = null;
     if (game.camera && game.camera.layers && savedMask) game.camera.layers.mask = savedMask;
@@ -305,6 +312,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get prompt() { return prompt; },
     get layout() { return layout; },
     get mesh() { return mesh; },
+    get hud() { return hud; },
     get panelOpen() { return panelOpen; },
     get visits() { return visits; },
     get purchases() { return purchases; },
@@ -391,9 +399,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
         }
       }
     },
-    render() {
+    render(alpha, dt) {
       if (!inside) return;
-      if (mesh) mesh.update();
+      if (mesh) mesh.update(dt);
       // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
       const hemi = game.lights && game.lights.hemi;
       if (hemi) {
@@ -420,6 +428,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
         toWorld(inside.frame, L.u * 0.9, L.v + 1.0, P);
         cam.lookAt(P.x, floorY + 1.1, P.z);
         game.camHeading = Math.atan2(P.z - cam.position.z, P.x - cam.position.x);
+        if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter);
         return;
       }
       // First person: the eye stays inside the room.
@@ -431,6 +440,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
         toWorld(inside.frame, C.u, C.v, P);
         cam.position.set(P.x, C.y + floorY, P.z);
       }
+      if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter);
     },
   };
   game.interiors = sys;

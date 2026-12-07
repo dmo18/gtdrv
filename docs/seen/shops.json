@@ -1,0 +1,45 @@
+{
+  "item": "shops",
+  "pass": true,
+  "ms": 51622,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "places": 3,
+    "programsStreet": 58,
+    "showroom.triangles": 8510,
+    "showroom.draws": 3,
+    "showroom.callsInside": 9,
+    "showroom.programsInside": 58,
+    "showroom.counterPrompt": 1,
+    "gear.triangles": 4900,
+    "gear.draws": 3,
+    "gear.callsInside": 5,
+    "gear.programsInside": 58,
+    "gear.counterPrompt": 1,
+    "clothing.triangles": 5320,
+    "clothing.draws": 6,
+    "clothing.callsInside": 8,
+    "clothing.programsInside": 58,
+    "clothing.counterPrompt": 1,
+    "programsNight": 58
+  },
+  "pictures": [
+    "docs/preview/seen-shops-780x360-showroom-door.png",
+    "docs/preview/seen-shops-780x360-showroom-counter.png",
+    "docs/preview/seen-shops-780x360-showroom-side.png",
+    "docs/preview/seen-shops-780x360-gear-door.png",
+    "docs/preview/seen-shops-780x360-gear-counter.png",
+    "docs/preview/seen-shops-780x360-gear-side.png",
+    "docs/preview/seen-shops-780x360-clothing-door.png",
+    "docs/preview/seen-shops-780x360-clothing-counter.png",
+    "docs/preview/seen-shops-780x360-clothing-side.png",
+    "docs/preview/seen-shops-780x360-showroom-night.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

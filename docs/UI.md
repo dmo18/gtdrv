@@ -334,6 +334,24 @@ The owner: "OSD kills the display". The road ahead stays clear:
   (only where BOOST shows), score and pause (top right), the street label
   (small, switchable), and the controls of the mode.
 
+## Inside a shop (2026-12-07)
+
+While the player is inside a walk-in place (systems/interiors.js) the UI
+root carries `rw-inshop` (ui/shop.js `createShopHud`, `SHOP_HUD_HIDES`).
+Hidden: FIRE (both), LOCK, SWAP (both), RUN, RELOAD, the "more" fan and
+its items, unslotted extras, the flag (mark) and photo buttons, the
+minimap with its clock and health (`.rw-tl`), the objective cell, the GPS
+pill, the street label, speed, boost, radio caption, combat panel,
+wanted and combo. Kept: the move stick, ENTER, pause, the points (top
+right), the toast stack and the prompt strip (larger: 360 x 38 px, 18 px
+text, gold edge). Added: an EXIT door button (48 px, top left, leaves
+through the door at once) with the shop's name beside it, and a tag hung
+over the counter in the world ("Counter: choose a car"; at the counter it
+turns gold and reads the ENTER line). ENTER is lit only at the counter
+and pulses there (lit without the pulse when reduced motion is asked for). The tag is held
+on screen near the edge it would leave by, below the top bar. No button
+cap or slot of the street HUD changed.
+
 ## HUD modes
 
 Setting: Pause, Settings, Display, HUD (`settings.hud`: `'minimal'`
