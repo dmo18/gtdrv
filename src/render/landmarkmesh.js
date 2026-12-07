@@ -76,6 +76,24 @@ function faces(P, part) {
   if (part.two) flatFace(P, part.v, part.color, true);
 }
 
+// Lit faces (a name's letters, a lit window) go in the street signs' atlas
+// builder ('detail', lit by the night as the shop signs are), every corner
+// on one texel of a cell: 'glow' is white with a white glow, 'hwin2' is a
+// house window pane (blue gray by day, warm at night).
+const LIT_CELL = { sign: ['glow', 0.5, 0.5], warm: ['hwin2', 0.3, 0.66] };
+function litFace(D, R, part) {
+  const [name, fx, fy] = LIT_CELL[part.lit], r = R[name];
+  const u = r.u0 + (r.u1 - r.u0) * fx, w = r.v0 + (r.v1 - r.v0) * fy, v = part.v;
+  const a = v[0], b = v[1], c = v[2];
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+  let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+  const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+  nx /= l; ny /= l; nz /= l;
+  if (v.length === 3) D.tri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], part.color, nx, ny, nz, u, w, u, w, u, w);
+  else D.quad(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], v[3][0], v[3][1], v[3][2], part.color, nx, ny, nz, u, w, u, w);
+}
+
 // The near level: C is a tile's builder set (render/realcity.js).
 export function drawLandmark(C, L) {
   for (const part of L.parts) {
@@ -83,7 +101,11 @@ export function drawLandmark(C, L) {
     if (part.t === 'prism') {
       const x = part.cx, z = part.cz;
       prism(C[part.mat].at(x, z), C.plain.at(x, z), part, part.y0, isWindowed(part.mat));
-    } else if (part.t === 'face') faces(C[part.mat].at(part.v[0][0], part.v[0][2]), part);
+    } else if (part.t === 'face') {
+      const x = part.v[0][0], z = part.v[0][2];
+      if (part.lit && C.detail && C.R && C.R[LIT_CELL[part.lit][0]]) litFace(C.detail.at(x, z), C.R, part);
+      else faces(C[part.mat].at(x, z), part);
+    }
     else if (part.t === 'light') C.glow.at(part.x, part.z).box(part.x - 0.15, part.z - 0.15, part.x + 0.15, part.z + 0.15, part.y - 0.3, part.y, 0xff3020);
     else round((part.mat ? C[part.mat] : C.plain).at(part.x, part.z), part);
   }

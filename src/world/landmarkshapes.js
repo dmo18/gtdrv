@@ -17,6 +17,7 @@
 // - at: the anchor (the tile it is drawn with), [x, z] in meters.
 // Coordinates are the data frame: x east, z south, meters. Polygons are
 // flat arrays [x, z, x, z, ...]. Nothing here uses randomness.
+import { glyph } from './sbfronts.js';
 
 const TAU = Math.PI * 2;
 
@@ -128,7 +129,10 @@ export function triangulate(p) {
 //   glass wall proud of the mass) that is drawn but is no mass below it.
 // cyl { x, z, y0, y1, r0, r1, n, color, cap, far, solid, mat }
 // ball { x, y, z, r, color, far }
-// face { v: [x, y, z] x 3 or 4, color, two, far, mat }
+// face { v: [x, y, z] x 3 or 4, color, two, far, mat, lit }
+//   lit 'sign': a name letter or a lit panel (white at night), 'warm': a
+//   window lit warm at night; both drawn with the street signs' atlas
+//   material (render/landmarkmesh.js), near level only.
 const WINDOWED = new Set(['glass', 'office', 'stucco', 'brick', 'havana']);
 export const isWindowed = (mat) => WINDOWED.has(mat);
 
@@ -176,10 +180,36 @@ class Kit {
   light(x, y, z) {
     this.parts.push({ t: 'light', x, y, z, far: false });
   }
+  // o.out [nx, nz]: the side the face is seen from (its corners are put
+  // in the order whose normal points there).
   face(v, color, o = {}) {
-    this.parts.push({ t: 'face', v, color, two: !!o.two, far: o.far !== false, mat: o.mat || 'plain' });
+    if (o.out) {
+      const a = v[0], b = v[1], c = v[2];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+      if ((uy * wz - uz * wy) * o.out[0] + (ux * wy - uy * wx) * o.out[1] < 0) v = v.slice().reverse();
+    }
+    this.parts.push({ t: 'face', v, color, two: !!o.two, far: o.lit ? false : o.far !== false, mat: o.mat || 'plain', lit: o.lit || '' });
+  }
+  // A name in stroke letters (the street fronts' glyphs), lit at night:
+  // at(s, y) is the point s m along the wall (to the right as seen from
+  // outside) at height y, out(s) the wall's outward [nx, nz] there; the
+  // text is centered on s = mid, its letters lh tall from y0 up.
+  letters(text, at, out, mid, y0, lh, color) {
+    const u = lh / 6, cw = 4 * u, gap = 1.6 * u, th = Math.max(0.06, u * 1.1);
+    let a = mid - (text.length * cw + (text.length - 1) * gap) / 2;
+    for (const ch of text) {
+      for (const g of glyph(ch)) {
+        const s0 = a + g[0] * u, y1 = y0 + g[1] * u, s1 = a + g[2] * u, y2 = y0 + g[3] * u;
+        const l = Math.hypot(s1 - s0, y2 - y1) || 1, dx = ((s1 - s0) / l) * th * 0.5, dy = ((y2 - y1) / l) * th * 0.5;
+        this.face([at(s0 - dx + dy, y1 - dy - dx), at(s1 + dx + dy, y2 + dy - dx), at(s1 + dx - dy, y2 + dy + dx), at(s0 - dx - dy, y1 - dy + dx)], color, { out: out((s0 + s1) / 2), lit: 'sign' });
+      }
+      a += cw + gap;
+    }
   }
 }
+// A flat wall for Kit.letters: through (ox, oz), facing out along
+// (nx, nz), off m in front of it; s runs to the right seen from outside.
+export const wallAt = (ox, oz, nx, nz, off) => [(s, y) => [ox + nz * s + nx * off, y, oz - nx * s + nz * off], () => [nx, nz]];
 
 // ---- footprints from the map data (meters, rounded) -------------------------
 
@@ -239,6 +269,9 @@ export function faceFrame(ax, az, bx, bz, cx, cz) {
     rect: (s0, s1, d0, d1) => [...at(s0, d0), ...at(s1, d0), ...at(s1, d1), ...at(s0, d1)],
   };
 }
+
+// A ground point [x, z] at height y, as [x, y, z].
+const up = (q, y) => [q[0], y, q[1]];
 
 const WHITE = 0xf1efe9, STONE = 0xd8cbb4, ROOF = 0xb9bbbd, CONCRETE = 0xbdb8ae;
 
@@ -422,28 +455,47 @@ export const LANDMARK_SHAPES = [
     id: 'wolfsonian', name: 'The Wolfsonian', fps: [21751], at: [4759.8, -102], conf: 'medium',
     build(K) {
       const W = WOLFSONIAN, [cx, cz] = centroid(W), F = faceFrame(W[0], W[1], W[2], W[3], cx, cz), m = F.len / 2;
-      const SAND = 0xe7c79b, CARVED = 0xc79a62, TRIM = 0xf4e6cc, TILE = 0xb4583a;
-      K.prism(W, 0, 24.5, { mat: 'stucco', color: SAND, top: 0x9c8f7e, bay: 7.5, fh: 3.5 });
+      // Pale stucco, few and small windows (it was built as a warehouse).
+      const SAND = 0xecdcbc, CARVED = 0xd2ad7c, TRIM = 0xf7ecd6, TILE = 0xb4583a;
+      K.prism(W, 0, 24.5, { color: SAND, top: 0x9c8f7e });
+      // Small windows in a few upright rows on each face (none behind the
+      // frontispiece); some lit at night.
+      for (let i = 0; i < W.length; i += 2) {
+        const j = (i + 2) % W.length, G = faceFrame(W[i], W[i + 1], W[j], W[j + 1], cx, cz);
+        for (let c = 0; c < 4; c++) {
+          const s = G.len * (0.14 + 0.24 * c);
+          if (i === 0 && Math.abs(s - m) < 7) continue;
+          for (let r = 0; r < 5; r++) {
+            const y = 3.6 + r * 4.3, a = G.at(s - 0.55, 0.04), b = G.at(s + 0.55, 0.04);
+            K.face([up(a, y), up(b, y), up(b, y + 1.7), up(a, y + 1.7)], (c + r + i) % 3 ? 0x3d3a36 : 0xf0f0f0, (c + r + i) % 3 ? { out: [G.nx, G.nz], far: false } : { out: [G.nx, G.nz], lit: 'warm' });
+          }
+        }
+      }
       K.prism(scale(W, 1.018, cx, cz), 23.7, 24.6, { color: TRIM, top: 0x9c8f7e, under: 0xcdb48c, solid: false, air: true });
-      K.prism(scale(W, 0.86, cx, cz), 24.5, 28.5, { mat: 'stucco', color: 0xeed6b3, top: 0x9c8f7e, bay: 4.2, fh: 4, solid: false });
+      K.prism(scale(W, 0.86, cx, cz), 24.5, 28.5, { mat: 'stucco', color: 0xf2e6cc, top: 0x9c8f7e, bay: 3.4, fh: 4, solid: false });
       // The frontispiece: proud of the face, stepped at the top.
-      K.prism(F.rect(m - 5.5, m + 5.5, -0.2, 0.7), 0, 15.5, { color: CARVED, top: 0xd6ae78 });
-      K.prism(F.rect(m - 3.5, m + 3.5, -0.2, 0.7), 15.5, 17.5, { color: CARVED, top: 0xd6ae78, solid: false });
-      K.prism(F.rect(m - 1.5, m + 1.5, -0.2, 0.7), 17.5, 19.5, { color: CARVED, top: 0xd6ae78, solid: false });
+      K.prism(F.rect(m - 5.5, m + 5.5, -0.2, 0.7), 0, 15.5, { color: CARVED, top: 0xe2c193 });
+      K.prism(F.rect(m - 3.5, m + 3.5, -0.2, 0.7), 15.5, 17.5, { color: CARVED, top: 0xe2c193, solid: false });
+      K.prism(F.rect(m - 1.5, m + 1.5, -0.2, 0.7), 17.5, 19.5, { color: CARVED, top: 0xe2c193, solid: false });
       const panel = (s0, s1, y0, y1, color) => {
         const a = F.at(s0, 0.72), b = F.at(s1, 0.72);
         K.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], color, { two: true, far: false });
       };
       panel(m - 4.3, m + 4.3, 7, 13.5, 0xa97a48); // the carved field
       panel(m - 1.9, m + 1.9, 0.05, 5.2, 0x3a2a20); // the door
-      panel(m - 2.6, m + 2.6, 5.2, 6.2, 0xe9d3a8); // the lintel
+      panel(m - 3.8, m + 3.8, 5.2, 6.45, 0xf1dfb8); // the lintel
       for (const s of [m - 4.7, m + 4.7]) { const [x, z] = F.at(s, 1.15); K.cyl(x, z, 0, 6.6, 0.45, 0.45, 6, 0xdcb680, { far: false }); }
+      // The name on the lintel, lit at night (s runs to the right seen from the avenue).
+      const o = F.at(m, 0.75);
+      K.letters('WOLFSONIAN', ...wallAt(o[0], o[1], F.nx, F.nz, 0), 0, 5.45, 0.75, 0x5a3a1c);
       // Finials on the parapet corners.
       for (let i = 0; i < W.length; i += 2) K.cyl(W[i], W[i + 1], 24.6, 26.8, 0.5, 0.08, 4, TRIM, { far: false, solid: false, cap: false });
-      // The belvedere above the Washington Avenue face, under a tiled hip.
-      const bel = F.rect(m - 3, m + 3, -9, -3);
-      K.prism(bel, 28.5, 33, { mat: 'stucco', color: TRIM, top: -1, bay: 2, fh: 4.5, solid: false });
-      K.loft(bel, [[33, 1.08], [36, 0.12]], { color: TILE, top: TILE, solid: false });
+      // The tower above the Washington Avenue face: an open arcaded
+      // belvedere under a tiled hip, seen over the parapet from the street.
+      const bel = F.rect(m - 4.5, m + 4.5, -11, -3.4);
+      K.prism(bel, 28.5, 35.5, { mat: 'stucco', color: TRIM, top: -1, bay: 2.2, fh: 3.5, solid: false });
+      K.prism(scale(bel, 1.1), 35.5, 36.2, { color: 0xfbf3e2, top: -1, under: 0xd9c9a8, solid: false, air: true });
+      K.loft(bel, [[36.2, 1.1], [39.5, 0.12]], { color: TILE, top: TILE, solid: false });
     },
   },
   {
@@ -460,14 +512,28 @@ export const LANDMARK_SHAPES = [
       // The atrium glass, the full height of the park face's north half.
       K.prism(E.rect(3, 50, -0.3, 0.4), 0.6, 22.5, { mat: 'glass', color: 0x8fb8c8, top: -1, solid: false, air: true, bay: 3, fh: 4.2 });
       // The projection wall, a smooth pale screen with a dark rim.
-      const face = (s0, s1, d, y0, y1, color) => {
+      const face = (s0, s1, d, y0, y1, color, o) => {
         const a = E.at(s0, d), b = E.at(s1, d);
-        K.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], color, { two: true });
+        K.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], color, o);
       };
-      face(53, 89, 0.4, 2.5, 21.5, 0x5d6266);
-      face(54, 88, 0.45, 3.2, 20.8, 0xe6eaee);
+      face(53, 89, 0.4, 2.5, 21.5, 0x5d6266, { two: true });
+      face(54, 88, 0.45, 3.2, 20.8, 0xe6eaee, { two: true });
+      // The screen lit at night (the park's open air shows), near level only.
+      face(54, 88, 0.47, 3.2, 20.8, 0xe6eaee, { out: [E.nx, E.nz], lit: 'sign' });
+      // The white angular volumes of the atrium seen through the glass
+      // (drawn just in front of it), lit white at night.
+      const vol = (q, color) => K.face(q.map(([s, y]) => up(E.at(s, 0.46), y)), color, { out: [E.nx, E.nz], lit: 'sign' });
+      vol([[7, 2.4], [19.5, 4.6], [18.6, 13.6], [8.2, 11.4]], 0xf6f6f1);
+      vol([[21.5, 8.6], [35.5, 7.2], [36.6, 17.6], [22.6, 19.8]], 0xe4e5e0);
+      vol([[37.6, 1.8], [46.5, 3.6], [45.6, 11.8], [38.6, 10.6]], 0xfbfbf7);
+      vol([[10.5, 14.8], [20.4, 15.9], [19.6, 20.8], [11.2, 20.2]], 0xdadbd5);
       // The cantilevered canopy over the entrance plaza.
       K.prism(E.rect(1, 34, 0.4, 6.5), 7.2, 7.8, { color: 0xfbfbf8, top: 0xdedfda, under: 0xd4d5d0, solid: false, air: true });
+      // The name, lit at night: on the hall box toward the park and high on
+      // the 17th Street face.
+      K.letters('NEW WORLD CENTER', ...wallAt(...E.at(48, -9.82), E.nx, E.nz, 0), 0, 27.4, 2.2, 0x2c3540);
+      const N = faceFrame(P[6], P[7], P[0], P[1], cx, cz), q = N.at(N.len / 2, 0.18);
+      K.letters('NEW WORLD CENTER', ...wallAt(q[0], q[1], N.nx, N.nz, 0), 0, 19.2, 1.7, 0x2c3540);
     },
   },
   {
@@ -484,17 +550,23 @@ export const LANDMARK_SHAPES = [
       K.prism(S.rect(-1, S.len + 1, -30.4, 0), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
       K.prism(S.rect(-1, S.len + 1, -4.5, 0), 0, 12.5, { color: 0xf6eed9, top: 0xb5ad9f });
       K.prism(S.rect(-1.3, S.len + 1.3, -4.8, 0.3), 12.1, 12.7, { color: 0xffffff, top: 0xb5ad9f, under: 0xd9cfb8, solid: false, air: true });
-      const at = (s, y) => { const q = S.at(s, 0.04); return [q[0], y, q[1]]; };
-      const GLASS = 0x3c5f7a;
-      // Three arched windows: a tall pane and its pointed head.
+      const at = (s, y, d = 0.05) => { const q = S.at(s, d); return [q[0], y, q[1]]; };
+      const out = { out: [S.nx, S.nz], far: false };
+      // Three arched windows: a stone surround, then the pane and its
+      // pointed head, lit warm at night.
       for (const s of [m - 4.2, m, m + 4.2]) {
-        const y0 = s === m ? 4.4 : 2.2, y1 = 8.6;
-        K.face([at(s - 1.1, y0), at(s + 1.1, y0), at(s + 1.1, y1), at(s - 1.1, y1)], GLASS, { two: true, far: false });
-        K.face([at(s - 1.1, y1), at(s + 1.1, y1), at(s, y1 + 1.1)], GLASS, { two: true, far: false });
+        const y0 = s === m ? 5 : 2.2, y1 = 8.6;
+        K.face([at(s - 1.4, y0 - 0.3, 0.03), at(s + 1.4, y0 - 0.3, 0.03), at(s + 1.4, y1, 0.03), at(s - 1.4, y1, 0.03)], 0xfbf6e8, out);
+        K.face([at(s - 1.4, y1, 0.03), at(s + 1.4, y1, 0.03), at(s, y1 + 1.55, 0.03)], 0xfbf6e8, out);
+        K.face([at(s - 1.1, y0), at(s + 1.1, y0), at(s + 1.1, y1), at(s - 1.1, y1)], 0xd8e4f2, { ...out, lit: 'warm' });
+        K.face([at(s - 1.1, y1), at(s + 1.1, y1), at(s, y1 + 1.1)], 0xd8e4f2, { ...out, lit: 'warm' });
       }
-      K.face([at(m - 1.2, 0.05), at(m + 1.2, 0.05), at(m + 1.2, 3.6), at(m - 1.2, 3.6)], 0x5a3b26, { two: true, far: false });
+      K.face([at(m - 1.2, 0.05), at(m + 1.2, 0.05), at(m + 1.2, 3.6), at(m - 1.2, 3.6)], 0x5a3b26, out);
+      // The name over the door, lit at night.
+      const c = S.at(m, 0.07);
+      K.letters('SHAARE EZRA', ...wallAt(c[0], c[1], S.nx, S.nz, 0), 0, 3.95, 0.55, 0x1f3f73);
       // The star: two triangles over the middle window.
-      const r = 1.2, y = 10.7, BLUE = 0x2f5d9a, q = (a) => at(m + r * Math.sin(a), y + r * Math.cos(a));
+      const r = 1.2, y = 10.85, BLUE = 0x2f5d9a, q = (a) => at(m + r * Math.sin(a), y + r * Math.cos(a));
       K.face([q(0), q((2 * Math.PI) / 3), q((4 * Math.PI) / 3)], BLUE, { two: true, far: false });
       K.face([q(Math.PI), q(Math.PI / 3), q(-Math.PI / 3)], BLUE, { two: true, far: false });
     },
@@ -517,9 +589,23 @@ export const LANDMARK_SHAPES = [
       K.prism(arcBand(cx, cz, 177.4, 196.6, Math.PI - a, Math.PI + a, 14), 49.4, 51, { color: 0xfbfaf7, top: ROOFC, under: 0xd7d4cc, solid: false, air: true });
       // The Versailles wing to the beach.
       K.prism(rect(5846, -4302, 76, 17, rot), 0, 47, { mat: 'stucco', color: 0xeeebe3, top: ROOFC, bay: 3.4, fh: 3.25 });
-      // The later tower toward the south end, taller and grayer.
-      K.prism(rect(5818, -4216, 40, 18, rot), 0, 64, { mat: 'glass', color: 0xc9d6dc, top: ROOFC, bay: 3.2, fh: 3.4 });
-      K.prism(rect(5818, -4216, 41.5, 19.5, rot), 63.4, 65, { color: 0xf2f2ee, top: ROOFC, under: 0xcfd0cc, solid: false, air: true });
+      // The later tower toward the south end, taller, cream, standing
+      // behind the Chateau as seen from Collins Avenue.
+      K.prism(rect(5818, -4216, 40, 18, rot), 0, 64, { mat: 'stucco', color: 0xeee0bf, top: ROOFC, bay: 3.2, fh: 3.2 });
+      K.prism(rect(5818, -4216, 41.5, 19.5, rot), 63.4, 65, { color: 0xf6efdc, top: ROOFC, under: 0xd6cdb6, solid: false, air: true });
+      // The name across the top floors of the Collins Avenue (convex) face,
+      // lit at night; s runs south along the arc, as read from the street.
+      const R1 = 196.3;
+      K.letters('FONTAINEBLEAU', (q, y) => { const t = Math.PI - q / R1; return [cx + R1 * Math.cos(t), y, cz + R1 * Math.sin(t)]; },
+        (q) => { const t = Math.PI - q / R1; return [Math.cos(t), Math.sin(t)]; }, 0, 44.2, 4, 0x24364a);
+      // The lobby entrance on the drive: a glass front lit at night under
+      // a thin cantilevered canopy (no posts: the drive stays open).
+      const D = faceFrame(5733.3, -4267.5, 5730.7, -4251.1, 5801.5, -4254.5);
+      for (let k = 0; k < 4; k++) {
+        const s0 = 2 + k * 3.2, s1 = s0 + 2.9;
+        K.face([up(D.at(s0, 0.12), 0.1), up(D.at(s1, 0.12), 0.1), up(D.at(s1, 0.12), 4.2), up(D.at(s0, 0.12), 4.2)], 0xffffff, { out: [D.nx, D.nz], lit: 'warm' });
+      }
+      K.prism(D.rect(0.5, 16, 0, 8), 4.6, 5.1, { color: 0xfbfaf7, top: 0xe3e1db, under: 0xf0eee8, solid: false, air: true, far: false });
       // The pool on the deck, east of the Chateau's hollow side.
       K.prism(oval(5843, -4262, 16, 9, 12, rot), 6, 6.12, { color: 0x3fa7c9, top: 0x52bcd8, solid: false, far: false, sh0: 1 });
     },
@@ -538,9 +624,12 @@ export const LANDMARK_SHAPES = [
       K.prism(rect(5812, -4357, 97.6, 18.6, rot), 52.4, 54, { color: 0xfbfaf7, top: ROOFC, under: 0xd7d4cc, solid: false, air: true });
       // The curved wing, hollow side to the ocean.
       K.prism(arcBand(5902, -4400, 112, 127, Math.PI - 0.36, Math.PI + 0.24, 10), 0, 29, { mat: 'stucco', color: 0xf0ede4, top: ROOFC, bay: 3.3, fh: 3.3 });
-      // The ocean tower.
-      K.prism(rect(5879, -4401, 32, 21, rot), 0, 74, { mat: 'glass', color: 0xa9c4cf, top: ROOFC, bay: 3, fh: 3.4 });
+      // The ocean tower: white, its ocean and street ends glazed in the middle.
+      K.prism(rect(5879, -4401, 32, 21, rot), 0, 74, { mat: 'stucco', color: 0xf2f1ec, top: ROOFC, bay: 3, fh: 3.3 });
+      K.prism(rect(5879, -4401, 32.8, 12, rot), 6.6, 72.6, { mat: 'glass', color: 0xd2e4ea, top: -1, solid: false, air: true, bay: 3, fh: 3.3 });
       K.prism(rect(5879, -4401, 33.4, 22.4, rot), 73.4, 75, { color: 0xf2f2ee, top: ROOFC, under: 0xcfd0cc, solid: false, air: true });
+      // The name at the top of the slab's west end, toward Collins Avenue.
+      K.letters('EDEN ROC', ...wallAt(5812 - 48 * Math.cos(rot), -4357 - 48 * Math.sin(rot), -Math.cos(rot), -Math.sin(rot), 0.18), 0, 48.6, 2.1, 0x24364a);
       // The pool in the wing's hollow.
       K.prism(oval(5845, -4412, 12, 7, 10, rot), 6, 6.12, { color: 0x3fa7c9, top: 0x52bcd8, solid: false, far: false, sh0: 1 });
     },
