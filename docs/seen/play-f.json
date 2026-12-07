@@ -1,7 +1,7 @@
 {
   "item": "play-f",
-  "pass": false,
-  "ms": 179488,
+  "pass": true,
+  "ms": 183873,
   "map": "south-beach",
   "size": [
     780,
@@ -28,11 +28,11 @@
     "f4Seconds": 152.6,
     "misses": 0,
     "actorsMax": 31,
-    "calls": 139,
-    "triangles": 177787,
-    "programs": 59,
+    "calls": 138,
+    "triangles": 172149,
+    "programs": 58,
     "pageErrors": 0,
-    "programsAircraftShadow": 1
+    "programsAircraftShadow": 0
   },
   "pictures": [
     "docs/preview/seen-play-f-f1-roof.png",

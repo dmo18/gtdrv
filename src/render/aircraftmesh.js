@@ -7,7 +7,7 @@
 // Origin is the ground-contact center; the nose points along local +x.
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
-import { Kit, RIG, CLS, shade, createSkin, skinDepth, skinLook, glassMaterial, discMaterial, buildKit, discGeometry, loftSurface, surfacePatch, V } from './hullkit.js';
+import { Kit, RIG, CLS, shade, createSkin, skinLook, glassMaterial, discMaterial, buildKit, discGeometry, loftSurface, surfacePatch, V } from './hullkit.js';
 import { stepAircraftRig, wrapAngle, storesLeft } from './craftmath.js';
 
 const GLASS = 0x18222c;
@@ -833,8 +833,6 @@ export function createAircraftMesh(spec, color) {
   const skin = createSkin(spec.id === 'fighter' ? 'jet' : 'air');
   const near = new THREE.Group();
   const body = new THREE.Mesh(entry.geometry, skin);
-  const depth = skinDepth(skin);
-  body.customDepthMaterial = depth;
   near.add(body);
   let glass = null, disc = null;
   if (entry.glass) {
@@ -851,7 +849,6 @@ export function createAircraftMesh(spec, color) {
   const lod = new THREE.LOD();
   lod.addLevel(near, 0);
   const farMesh = new THREE.Mesh(entry.far, skin);
-  farMesh.customDepthMaterial = depth;
   lod.addLevel(farMesh, LOD_FAR);
   group.add(lod);
 
@@ -917,6 +914,10 @@ export function createAircraftMesh(spec, color) {
   // the nose axis (the usual aircraft order).
   group.rotation.order = 'YZX';
   group.userData = {
+    // Aircraft cast no shadow (rwShadow true with no caster marked: graphics.js
+    // markCasters leaves them off), so the rigged skin depth program, a 59th
+    // shader program on the street, is never compiled.
+    rwShadow: true,
     spec, body, glass, disc, lod, skin, glow, lightbar, bar, beam, lensGlow, beacons, layout: lay, tris: entry.tris,
     // World searchlight cone while lit (for the ground pool): apex, unit
     // direction, length, strength 0..1.
