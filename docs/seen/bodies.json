@@ -1,7 +1,7 @@
 {
   "item": "bodies",
   "pass": true,
-  "ms": 183053,
+  "ms": 183460,
   "map": "south-beach",
   "size": [
     780,
@@ -27,16 +27,16 @@
     "Normal_muscle_materials": 4,
     "Normal_muscle_otherLevel": 0,
     "Normal_muscle_otherTriangles": 5972,
-    "Normal_fleetView_calls": 140,
-    "Normal_fleetView_triangles": 207682,
+    "Normal_fleetView_calls": 150,
+    "Normal_fleetView_triangles": 216888,
     "Normal_fleetView_programs": 58,
     "Normal_street20_cars": 20,
-    "Normal_street20_calls": 134,
-    "Normal_street20_triangles": 204142,
+    "Normal_street20_calls": 144,
+    "Normal_street20_triangles": 212904,
     "Normal_street20_programs": 58,
     "Normal_street20_carTriangles": 36356,
-    "Normal_street20_drawMs": 6.65,
-    "Normal_street20_worstDrawMs": 12,
+    "Normal_street20_drawMs": 7.86,
+    "Normal_street20_worstDrawMs": 8.6,
     "Normal_triangleBudget": 330000
   },
   "pictures": [

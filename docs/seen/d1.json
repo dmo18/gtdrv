@@ -1,7 +1,7 @@
 {
   "item": "d1",
   "pass": true,
-  "ms": 60859,
+  "ms": 56274,
   "map": "south-beach",
   "size": [
     780,
@@ -37,8 +37,8 @@
     "prefAfterExit": 1,
     "footChaseBodyShown": 1,
     "footBackToFirst": 1,
-    "calls": 113,
-    "triangles": 169559
+    "calls": 123,
+    "triangles": 167328
   },
   "pictures": [
     "docs/preview/seen-d1-car-cockpit.png",

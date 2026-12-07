@@ -1,7 +1,7 @@
 {
   "item": "sbstyle",
   "pass": true,
-  "ms": 20713,
+  "ms": 21326,
   "map": "south-beach",
   "size": [
     780,
@@ -11,14 +11,16 @@
   "numbers": {
     "buildings_oceandrive": 162,
     "buildings_lummus": 7,
-    "buildings_collins": 351,
-    "buildings_oceanfront": 60,
+    "buildings_collins": 703,
+    "buildings_oceanfront": 392,
     "buildings_washington": 155,
     "buildings_lincoln": 73,
     "buildings_espanola": 64,
     "buildings_flamingo": 779,
     "buildings_fifth": 104,
-    "buildings_citycenter": 98,
+    "buildings_citycenter": 219,
+    "buildings_arthurgodfrey": 124,
+    "buildings_midbeachhomes": 3153,
     "wrongStyle": 0,
     "wrongColor": 0,
     "tooTall": 0,
@@ -26,8 +28,8 @@
     "fronts": 60,
     "frontsWrong": 0,
     "programs": 58,
-    "maxTriangles": 173694,
-    "maxCalls": 117
+    "maxTriangles": 202073,
+    "maxCalls": 134
   },
   "pictures": [
     "docs/preview/seen-sbstyle-oceandrive.png",

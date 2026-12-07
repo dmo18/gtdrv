@@ -1,7 +1,7 @@
 {
   "item": "ui",
   "pass": true,
-  "ms": 57031,
+  "ms": 57484,
   "map": "south-beach",
   "size": [
     780,
@@ -10,9 +10,9 @@
   "quick": true,
   "numbers": {
     "screens": 60,
-    "targets": 698,
+    "targets": 706,
     "smallTargets": 0,
-    "texts": 1098,
+    "texts": 1113,
     "tinyTexts": 0,
     "outside": 0,
     "storeCards": 3,

@@ -193,7 +193,7 @@ export async function run(h) {
     numbers.gpsRoutePoints = c2.pts;
     if (!numbers.gpsLineNamesStore) notes.push('gps line: ' + c2.pill);
     // Scroll away: the pointer case (the player is outside the view), then the center button brings them back.
-    const off = await ev(() => { const g = window.__rw, f = g.map.fullMap; f.centerOn(g.player.x + 900, g.player.z); f.renderNow(); const v = f.getView(); return Math.abs(v.cx - g.player.x) * v.ppm > v.width / 2 ? 1 : 0; });
+    const off = await ev(() => { const g = window.__rw, f = g.map.fullMap; const v0 = f.getView(); f.centerOn(g.player.x + 1.2 * (v0.width / v0.ppm), g.player.z); f.renderNow(); const v = f.getView(); return Math.abs(v.cx - g.player.x) * v.ppm > v.width / 2 ? 1 : 0; });
     numbers.scrolledAway = off;
     const pOff = join(ROOT, `docs/preview/ui-${tag}-map-away-780x360.jpg`);
     await page.screenshot({ path: pOff, type: 'jpeg', quality: 78 });
