@@ -172,21 +172,26 @@ STYLES.vanOld = STYLES.van;
 const FLEET_STYLES = {
   // Full-size SUV: tall flat hood, upright windshield, a long flat roof to
   // an upright tailgate, three side windows, running boards, roof rails.
+  // Redesign: a tall flat hood to an upright face, the body short of the
+  // box at the nose, dark arch flares and lower cladding.
   suv: {
-    fleet: true, pF: 9, pR: 12, flare: 0.032, q: 3.8, lean: [0.1, 0.1, 0.05, 0.08],
-    top: [[-0.5, 0.6], [-0.495, 0.635], [-0.48, 0.65], [-0.4, 0.656], [0.1, 0.66], [0.3, 0.655], [0.42, 0.645], [0.47, 0.628], [0.49, 0.605], [0.5, 0.56]],
-    belt: [[-0.5, 0.58], [-0.495, 0.62], [-0.48, 0.635], [-0.3, 0.64], [0.1, 0.64], [0.3, 0.632], [0.42, 0.622], [0.47, 0.605], [0.49, 0.585], [0.5, 0.54]],
-    bottom: [[-0.5, 0.27], [-0.47, 0.19], [0.44, 0.19], [0.5, 0.26]],
-    gh: { xC: -0.493, xR0: -0.481, xR1: 0.065, xA: 0.205, roof: 1, base: 0.94, tumble: 0.15, crown: 0.018, side: [-0.225, 0.18], b: [-0.03, -0.006], rear: true, rearSide: [-0.47, -0.25] },
-    seams: [0.19, -0.018, -0.24], hood: 0.21, boot: null, exhaust: { n: 2, z: 0.36 }, steps: true, rails: true, bumper: 'dark',
+    fleet: true, span: [-0.5, 0.4776], flare: 0.036, q: 4.2, lean: [0.03, 0.07, 0.02, 0.05], clad: true, l1Tips: [0, 0.6, 0.9],
+    plan: { f: [[0, 0], [0.012, 0.55], [0.035, 0.8], [0.09, 0.92], [0.2, 0.975], [0.4, 0.996], [0.6, 1]], r: [[0, 0], [0.008, 0.6], [0.03, 0.84], [0.08, 0.94], [0.18, 0.98], [0.35, 1]] },
+    top: [[-0.5, 0.62], [-0.496, 0.645], [-0.488, 0.658], [-0.45, 0.664], [0.1, 0.668], [0.3, 0.66], [0.42, 0.648], [0.455, 0.637], [0.47, 0.625], [0.4776, 0.6]],
+    belt: [[-0.5, 0.6], [-0.496, 0.628], [-0.488, 0.64], [-0.45, 0.647], [0.1, 0.65], [0.3, 0.643], [0.42, 0.63], [0.455, 0.618], [0.47, 0.606], [0.4776, 0.58]],
+    bottom: [[-0.5, 0.26], [-0.475, 0.19], [0.44, 0.19], [0.4776, 0.25]],
+    gh: { xC: -0.493, xR0: -0.481, xR1: 0.065, xA: 0.21, roof: 1, base: 0.94, tumble: 0.15, crown: 0.018, side: [-0.225, 0.183], b: [-0.03, -0.006], rear: true, rearSide: [-0.462, -0.245] },
+    seams: [0.19, -0.018, -0.24], hood: 0.215, boot: null, exhaust: { n: 2, z: 0.36 }, steps: true, rails: true, bumper: 'dark',
   },
   // Full-size crew-cab pickup: the tallest hood of the three, a four-door
-  // cab and a short bed with a tailgate.
+  // cab and a short bed with a tailgate. Redesign: a near vertical face
+  // under a flat hood, a separate bed (gap, rail caps, tailgate).
   crewcab: {
-    fleet: true, pF: 9, pR: 14, flare: 0.036, q: 3.9, lean: [0.08, 0.1, 0.0, 0.04],
-    top: [[-0.5, 0.655], [-0.495, 0.672], [-0.48, 0.678], [-0.1, 0.678], [0.1, 0.675], [0.3, 0.668], [0.42, 0.656], [0.47, 0.638], [0.49, 0.615], [0.5, 0.57]],
-    belt: [[-0.5, 0.635], [-0.495, 0.655], [-0.48, 0.66], [-0.1, 0.66], [0.1, 0.655], [0.3, 0.648], [0.42, 0.636], [0.47, 0.618], [0.49, 0.595], [0.5, 0.55]],
-    bottom: [[-0.5, 0.29], [-0.47, 0.21], [0.44, 0.21], [0.5, 0.27]],
+    fleet: true, span: [-0.5, 0.4864], flare: 0.036, q: 4.4, lean: [0.03, 0.06, 0.0, 0.03], l1Tips: [0, 0.6, 0.9],
+    plan: { f: [[0, 0], [0.01, 0.6], [0.03, 0.82], [0.08, 0.93], [0.18, 0.98], [0.35, 0.997], [0.5, 1]], r: [[0, 0], [0.006, 0.7], [0.02, 0.88], [0.05, 0.95], [0.12, 0.985], [0.25, 1]] },
+    top: [[-0.5, 0.655], [-0.497, 0.668], [-0.49, 0.672], [-0.2, 0.675], [0.1, 0.678], [0.3, 0.672], [0.42, 0.664], [0.46, 0.655], [0.475, 0.645], [0.4864, 0.61]],
+    belt: [[-0.5, 0.635], [-0.497, 0.65], [-0.49, 0.655], [-0.2, 0.658], [0.1, 0.66], [0.3, 0.655], [0.42, 0.646], [0.46, 0.636], [0.475, 0.625], [0.4864, 0.59]],
+    bottom: [[-0.5, 0.27], [-0.48, 0.21], [0.44, 0.21], [0.4864, 0.26]],
     bed: [-0.484, -0.218], floor: 0.44,
     gh: { xC: -0.212, xR0: -0.205, xR1: 0.045, xA: 0.18, roof: 1, base: 0.94, tumble: 0.13, crown: 0.016, side: [-0.2, 0.155], b: [-0.03, -0.01], rear: true },
     seams: [0.165, -0.02, -0.2], hood: 0.19, boot: null, exhaust: { n: 1, z: 0.42 }, steps: true, tailgate: true, bumper: 'chrome',
@@ -199,33 +204,39 @@ const FLEET_STYLES = {
 // to the tail, a steep hatch with a roof spoiler, a thick rear pillar, a
 // tall rounded tail and small wheels in short overhangs.
 FLEET_STYLES.compact = {
-  fleet: true, span: [-0.474, 0.4914], pF: 5.5, pR: 5, flare: 0.036, q: 2.8, lean: [0.15, 0.08, 0.1, 0.1], hoodCrease: [0.24, 0.43, 0.01],
-  top: [[-0.474, 0.6], [-0.469, 0.67], [-0.461, 0.7], [-0.448, 0.712], [-0.4, 0.708], [-0.3, 0.69], [0.2, 0.645], [0.3, 0.618], [0.4, 0.586], [0.455, 0.562], [0.482, 0.532], [0.4914, 0.475]],
-  belt: [[-0.474, 0.57], [-0.469, 0.64], [-0.458, 0.675], [-0.43, 0.69], [-0.3, 0.68], [0, 0.652], [0.2, 0.62], [0.38, 0.572], [0.455, 0.544], [0.482, 0.512], [0.4914, 0.455]],
-  bottom: [[-0.474, 0.27], [-0.445, 0.15], [0.44, 0.14], [0.4914, 0.22]],
-  gh: { xC: -0.455, xR0: -0.32, xR1: 0.03, xA: 0.235, roof: 1, drop: 0.06, base: 0.875, tumble: 0.42, crown: 0.034, side: [-0.35, 0.205], b: [-0.075, -0.05], posts: [[-0.285, -0.245]], rear: true },
+  fleet: true, span: [-0.485, 0.482], flare: 0.036, q: 2.9, lean: [0.04, 0.07, 0.06, 0.07], hoodCrease: [0.24, 0.43, 0.008],
+  plan: { f: [[0, 0], [0.015, 0.45], [0.05, 0.72], [0.12, 0.87], [0.25, 0.955], [0.45, 0.99], [0.7, 1]], r: [[0, 0], [0.01, 0.55], [0.04, 0.8], [0.1, 0.92], [0.22, 0.97], [0.4, 0.995], [0.6, 1]] },
+  top: [[-0.485, 0.6], [-0.48, 0.67], [-0.472, 0.7], [-0.455, 0.712], [-0.42, 0.71], [-0.3, 0.695], [0.2, 0.655], [0.3, 0.632], [0.4, 0.605], [0.45, 0.585], [0.47, 0.57], [0.482, 0.54]],
+  belt: [[-0.485, 0.57], [-0.478, 0.64], [-0.465, 0.675], [-0.43, 0.69], [-0.3, 0.682], [0, 0.66], [0.2, 0.635], [0.38, 0.59], [0.45, 0.565], [0.47, 0.55], [0.482, 0.51]],
+  bottom: [[-0.485, 0.24], [-0.455, 0.14], [0.44, 0.13], [0.482, 0.2]],
+  gh: { xC: -0.455, xR0: -0.33, xR1: 0.03, xA: 0.235, roof: 1, drop: 0.06, base: 0.88, tumble: 0.3, crown: 0.034, side: [-0.35, 0.205], b: [-0.075, -0.05], posts: [[-0.285, -0.245]], rear: true },
   seams: [0.215, -0.062, -0.28], hood: 0.24, boot: null, exhaust: { n: 1, z: 0.3 }, roofSpoiler: true,
 };
 // Large sedan (class large): long and formal, a long hood, an upright
 // rear glass over a long flat trunk, a small third side window, square
 // ends, chrome round the glass and along the sill.
+// Redesign (docs/CARDESIGN.md): the plan keeps its width to near the ends
+// (a wide blunt American face), the hood edge stands high, the body is
+// drawn a little short at the nose (a shorter front overhang).
 const FULLSIZE = {
-  fleet: true, pF: 7, pR: 8, flare: 0.026, q: 3.2, lean: [0.12, 0.08, 0.08, 0.09], hoodCrease: [0.19, 0.44, 0.01],
-  top: [[-0.5, 0.6], [-0.495, 0.665], [-0.483, 0.695], [-0.46, 0.703], [-0.36, 0.702], [-0.3, 0.7], [0.16, 0.662], [0.3, 0.645], [0.4, 0.622], [0.46, 0.598], [0.49, 0.565], [0.5, 0.5]],
-  belt: [[-0.5, 0.56], [-0.492, 0.635], [-0.472, 0.668], [-0.4, 0.678], [-0.3, 0.675], [0, 0.658], [0.16, 0.64], [0.38, 0.605], [0.46, 0.578], [0.49, 0.545], [0.5, 0.48]],
-  bottom: [[-0.5, 0.25], [-0.465, 0.13], [0.44, 0.12], [0.5, 0.21]],
-  gh: { xC: -0.31, xR0: -0.215, xR1: -0.015, xA: 0.17, roof: 1, base: 0.885, tumble: 0.32, crown: 0.024, side: [-0.272, 0.148], b: [-0.075, -0.051], posts: [[-0.222, -0.204]], rear: true },
-  seams: [0.165, -0.063, -0.205], hood: 0.195, boot: -0.315, exhaust: { n: 2, z: 0.3 }, chrome: true,
+  fleet: true, span: [-0.5, 0.4824], flare: 0.036, q: 3.4, lean: [0.035, 0.07, 0.04, 0.07], hoodCrease: [0.19, 0.44, 0.008],
+  plan: { f: [[0, 0], [0.012, 0.5], [0.04, 0.76], [0.1, 0.9], [0.22, 0.965], [0.42, 0.993], [0.7, 1]], r: [[0, 0], [0.01, 0.55], [0.035, 0.8], [0.09, 0.92], [0.2, 0.975], [0.4, 0.996], [0.6, 1]] },
+  top: [[-0.5, 0.6], [-0.494, 0.668], [-0.482, 0.695], [-0.46, 0.702], [-0.3, 0.698], [0.15, 0.672], [0.3, 0.652], [0.4, 0.634], [0.45, 0.62], [0.468, 0.607], [0.4824, 0.57]],
+  belt: [[-0.5, 0.56], [-0.492, 0.64], [-0.475, 0.672], [-0.42, 0.68], [-0.3, 0.678], [0, 0.667], [0.15, 0.655], [0.38, 0.619], [0.45, 0.6], [0.468, 0.59], [0.4824, 0.55]],
+  bottom: [[-0.5, 0.24], [-0.468, 0.125], [0.44, 0.118], [0.4824, 0.2]],
+  gh: { xC: -0.3235, xR0: -0.196, xR1: 0.022, xA: 0.167, roof: 1, base: 0.9, tumble: 0.24, crown: 0.022, side: [-0.29, 0.15], b: [-0.072, -0.048], posts: [[-0.238, -0.222]], rear: true },
+  seams: [0.162, -0.06, -0.212], hood: 0.19, boot: -0.33, exhaust: { n: 2, z: 0.3 }, chrome: true,
 };
-// Midsize sedan (class midsize, the taxi's body too): rounder and lower in
-// the tail, a fast rear glass running into a short high deck.
+// Midsize sedan (class midsize): the family sedan: a blunt face, a fast
+// rear glass running into a short high deck, the belt rising to the rear.
 const MIDSIZE = {
-  fleet: true, pF: 6, pR: 6.5, flare: 0.032, q: 2.8, lean: [0.15, 0.08, 0.09, 0.11], hoodCrease: [0.2, 0.44, 0.01],
-  top: [[-0.5, 0.59], [-0.493, 0.66], [-0.478, 0.69], [-0.45, 0.699], [-0.4, 0.697], [-0.36, 0.692], [0.17, 0.645], [0.3, 0.622], [0.4, 0.596], [0.46, 0.572], [0.49, 0.54], [0.5, 0.48]],
-  belt: [[-0.5, 0.55], [-0.49, 0.625], [-0.468, 0.656], [-0.42, 0.666], [-0.3, 0.662], [0, 0.638], [0.17, 0.616], [0.38, 0.576], [0.46, 0.552], [0.49, 0.52], [0.5, 0.46]],
-  bottom: [[-0.5, 0.25], [-0.465, 0.13], [0.44, 0.12], [0.5, 0.21]],
-  gh: { xC: -0.345, xR0: -0.185, xR1: 0.005, xA: 0.19, roof: 1, base: 0.87, tumble: 0.42, crown: 0.036, side: [-0.33, 0.158], b: [-0.075, -0.05], rear: true },
-  seams: [0.175, -0.062, -0.22], hood: 0.205, boot: -0.37, lip: true, exhaust: { n: 2, z: 0.31 },
+  fleet: true, span: [-0.5, 0.4837], flare: 0.036, q: 2.9, lean: [0.04, 0.07, 0.05, 0.08], hoodCrease: [0.2, 0.44, 0.008],
+  plan: { f: [[0, 0], [0.015, 0.45], [0.05, 0.72], [0.12, 0.88], [0.25, 0.962], [0.45, 0.993], [0.7, 1]], r: [[0, 0], [0.012, 0.5], [0.04, 0.76], [0.1, 0.9], [0.22, 0.968], [0.4, 0.995], [0.6, 1]] },
+  top: [[-0.5, 0.6], [-0.493, 0.665], [-0.478, 0.69], [-0.45, 0.697], [-0.36, 0.693], [0.17, 0.66], [0.3, 0.637], [0.4, 0.612], [0.45, 0.596], [0.47, 0.583], [0.4837, 0.55]],
+  belt: [[-0.5, 0.56], [-0.49, 0.63], [-0.47, 0.664], [-0.42, 0.675], [-0.3, 0.672], [0, 0.656], [0.17, 0.638], [0.38, 0.598], [0.45, 0.582], [0.47, 0.57], [0.4837, 0.53]],
+  bottom: [[-0.5, 0.22], [-0.468, 0.125], [0.44, 0.118], [0.4837, 0.19]],
+  gh: { xC: -0.345, xR0: -0.19, xR1: 0.008, xA: 0.174, roof: 1, base: 0.88, tumble: 0.28, crown: 0.03, side: [-0.325, 0.157], b: [-0.074, -0.05], rear: true },
+  seams: [0.168, -0.062, -0.22], hood: 0.195, boot: -0.37, exhaust: { n: 2, z: 0.31 },
 };
 FLEET_STYLES.midsize = MIDSIZE;
 FLEET_STYLES.sedan = FULLSIZE;
@@ -237,7 +248,7 @@ FLEET_STYLES.sedan = FULLSIZE;
 FLEET_STYLES.police = { ...FULLSIZE, pF: 8.5, pR: 10, lean: [0.1, 0.07, 0.05, 0.08], lip: false, pushBar: true, livery: 'police', chrome: false };
 // Taxi: the full-size sedan in cab yellow with a lit TAXI sign on the roof
 // and a black-and-white check band along the doors.
-FLEET_STYLES.taxi = { ...MIDSIZE, lip: false, sign: 'taxi', livery: 'taxi' };
+FLEET_STYLES.taxi = { ...FULLSIZE, chrome: false, sign: 'taxi', livery: 'taxi' };
 // Crossover SUV: car-like, a raked windshield and liftgate, rounder than
 // the Tallgrass, three side windows.
 FLEET_STYLES.crossover = {
@@ -252,11 +263,14 @@ FLEET_STYLES.crossover = {
 // roof sloping in one line to a short deck with a ducktail, two long
 // doors, a pointed rear side window, a power dome on the hood.
 FLEET_STYLES.muscle = {
-  fleet: true, pF: 7, pR: 7.5, flare: 0.05, q: 3.0, lean: [0.08, 0.06, 0.06, 0.08], dome: true,
-  top: [[-0.5, 0.62], [-0.494, 0.685], [-0.483, 0.71], [-0.468, 0.712], [-0.45, 0.704], [-0.4, 0.698], [-0.1, 0.676], [0.12, 0.662], [0.3, 0.654], [0.42, 0.636], [0.47, 0.614], [0.49, 0.588], [0.5, 0.54]],
-  belt: [[-0.5, 0.57], [-0.49, 0.632], [-0.468, 0.662], [-0.4, 0.672], [-0.25, 0.664], [-0.05, 0.64], [0.12, 0.632], [0.3, 0.63], [0.42, 0.614], [0.47, 0.594], [0.49, 0.568], [0.5, 0.52]],
-  bottom: [[-0.5, 0.23], [-0.465, 0.12], [0.44, 0.11], [0.5, 0.19]],
-  gh: { xC: -0.44, xR0: -0.15, xR1: -0.045, xA: 0.115, roof: 1, base: 0.85, tumble: 0.45, crown: 0.03, side: [-0.3, 0.095], b: null, rear: true },
+  // Redesign: an upright blunt face, a long flat hood, the belt rising to
+  // wide hips over the rear wheels, a short high deck.
+  fleet: true, flare: 0.05, q: 3.2, lean: [0.025, 0.06, 0.03, 0.06], dome: true,
+  plan: { f: [[0, 0], [0.01, 0.5], [0.035, 0.78], [0.09, 0.91], [0.2, 0.97], [0.4, 0.995], [0.6, 1]], r: [[0, 0], [0.008, 0.6], [0.03, 0.84], [0.08, 0.94], [0.18, 0.98], [0.35, 1]] },
+  top: [[-0.5, 0.62], [-0.495, 0.69], [-0.485, 0.72], [-0.47, 0.727], [-0.44, 0.722], [-0.4, 0.716], [-0.1, 0.7], [0.12, 0.69], [0.3, 0.68], [0.42, 0.663], [0.46, 0.65], [0.48, 0.638], [0.5, 0.6]],
+  belt: [[-0.5, 0.58], [-0.494, 0.65], [-0.48, 0.69], [-0.44, 0.705], [-0.3, 0.7], [-0.15, 0.69], [0, 0.675], [0.12, 0.668], [0.3, 0.66], [0.42, 0.646], [0.46, 0.636], [0.48, 0.622], [0.5, 0.58]],
+  bottom: [[-0.5, 0.23], [-0.465, 0.12], [0.44, 0.11], [0.5, 0.2]],
+  gh: { xC: -0.44, xR0: -0.15, xR1: -0.045, xA: 0.115, roof: 1, base: 0.86, tumble: 0.38, crown: 0.03, side: [-0.3, 0.095], b: null, rear: true },
   seams: [0.11, -0.2], hood: 0.135, boot: -0.452, exhaust: { n: 2, z: 0.34 },
 };
 // Supercar (class supercar): mid-engine. A short low nose, the cabin set
@@ -264,21 +278,26 @@ FLEET_STYLES.muscle = {
 // dark cover, wide rear haunches, an intake ahead of each rear wheel, a
 // short chopped tail with a lip.
 FLEET_STYLES.sports = {
-  fleet: true, pF: 4, pR: 6, flare: 0.05, q: 2.6, crownDrop: 0, lean: [0.05, 0.04, 0.05, 0.08],
-  top: [[-0.5, 0.56], [-0.49, 0.63], [-0.47, 0.655], [-0.43, 0.665], [-0.3, 0.66], [-0.15, 0.64], [0.1, 0.625], [0.2, 0.62], [0.3, 0.614], [0.4, 0.598], [0.46, 0.568], [0.49, 0.52], [0.5, 0.44]],
-  belt: [[-0.5, 0.52], [-0.49, 0.6], [-0.47, 0.625], [-0.42, 0.635], [-0.3, 0.63], [-0.15, 0.6], [0.0, 0.585], [0.15, 0.6], [0.3, 0.598], [0.4, 0.585], [0.46, 0.55], [0.49, 0.5], [0.5, 0.42]],
-  bottom: [[-0.5, 0.2], [-0.46, 0.09], [0.44, 0.09], [0.5, 0.12]],
-  gh: { xC: -0.29, xR0: -0.06, xR1: 0.075, xA: 0.285, roof: 1, base: 0.8, tumble: 0.62, crown: 0.04, side: [-0.165, 0.25], b: null, rear: true, louver: true },
-  seams: [0.25, -0.12], hood: 0.305, boot: -0.4, exhaust: { n: 2, z: 0.16 }, skirt: true, sideIntake: true, lip: true, dashBack: 0.03,
+  // Redesign: a low wedge. A low pointed nose, the canopy forward under a
+  // very raked windshield, the belt rising to the rear, a long engine
+  // cover to a high short tail.
+  fleet: true, flare: 0.05, q: 2.6, crownDrop: 0, lean: [0.06, 0.05, 0.04, 0.07],
+  plan: { f: [[0, 0], [0.02, 0.4], [0.07, 0.66], [0.16, 0.82], [0.32, 0.93], [0.55, 0.985], [0.85, 1]], r: [[0, 0], [0.01, 0.55], [0.04, 0.8], [0.1, 0.92], [0.22, 0.975], [0.4, 0.997], [0.6, 1]] },
+  top: [[-0.5, 0.6], [-0.495, 0.7], [-0.485, 0.75], [-0.46, 0.765], [-0.4, 0.77], [-0.3, 0.76], [-0.15, 0.725], [0, 0.7], [0.15, 0.672], [0.25, 0.65], [0.35, 0.612], [0.42, 0.57], [0.46, 0.53], [0.48, 0.5], [0.5, 0.44]],
+  belt: [[-0.5, 0.56], [-0.494, 0.66], [-0.48, 0.715], [-0.45, 0.735], [-0.3, 0.735], [-0.18, 0.71], [-0.1, 0.67], [0.0, 0.655], [0.1, 0.64], [0.2, 0.62], [0.3, 0.6], [0.4, 0.555], [0.46, 0.5], [0.485, 0.465], [0.5, 0.4]],
+  bottom: [[-0.5, 0.2], [-0.46, 0.09], [0.44, 0.09], [0.5, 0.14]],
+  gh: { xC: -0.24, xR0: 0.0, xR1: 0.075, xA: 0.29, roof: 1, base: 0.8, tumble: 0.62, crown: 0.04, side: [-0.2, 0.26], b: null, rear: true, louver: true },
+  seams: [0.24, -0.14], hood: 0.29, boot: -0.4, exhaust: { n: 2, z: 0.16 }, skirt: true, lip: true, dashBack: 0.015, eyeDrop: 0.19,
 };
 // Convertible (class convertible): long and low, the top down. A raked
 // windshield in a thin frame, an open cockpit with four seats in light
 // leather, a long flat deck behind them, two long doors.
 FLEET_STYLES.convertible = {
-  fleet: true, pF: 7, pR: 8, flare: 0.035, q: 3.0, lean: [0.11, 0.07, 0.07, 0.09], hoodCrease: [0.2, 0.43, 0.01],
-  top: [[-0.5, 0.6], [-0.493, 0.665], [-0.478, 0.7], [-0.45, 0.712], [-0.3, 0.712], [-0.2, 0.705], [0.17, 0.668], [0.3, 0.645], [0.4, 0.62], [0.46, 0.594], [0.49, 0.558], [0.5, 0.5]],
-  belt: [[-0.5, 0.56], [-0.49, 0.64], [-0.468, 0.675], [-0.4, 0.69], [-0.2, 0.684], [0, 0.664], [0.17, 0.648], [0.38, 0.605], [0.46, 0.575], [0.49, 0.54], [0.5, 0.48]],
-  bottom: [[-0.5, 0.25], [-0.465, 0.13], [0.44, 0.12], [0.5, 0.21]],
+  fleet: true, span: [-0.5, 0.4838], flare: 0.036, q: 3.0, lean: [0.035, 0.07, 0.05, 0.07], hoodCrease: [0.2, 0.43, 0.008],
+  plan: { f: [[0, 0], [0.015, 0.45], [0.05, 0.72], [0.12, 0.88], [0.25, 0.962], [0.45, 0.993], [0.7, 1]], r: [[0, 0], [0.012, 0.5], [0.04, 0.76], [0.1, 0.9], [0.22, 0.968], [0.4, 0.995], [0.6, 1]] },
+  top: [[-0.5, 0.6], [-0.493, 0.665], [-0.478, 0.7], [-0.45, 0.71], [-0.3, 0.71], [-0.2, 0.705], [0.17, 0.672], [0.3, 0.652], [0.4, 0.628], [0.45, 0.61], [0.47, 0.595], [0.4838, 0.56]],
+  belt: [[-0.5, 0.56], [-0.49, 0.64], [-0.468, 0.675], [-0.4, 0.69], [-0.2, 0.685], [0, 0.668], [0.17, 0.652], [0.38, 0.615], [0.45, 0.59], [0.47, 0.575], [0.4838, 0.54]],
+  bottom: [[-0.5, 0.22], [-0.468, 0.125], [0.44, 0.118], [0.4838, 0.19]],
   gh: { xC: -0.255, xR0: -0.235, xR1: 0.035, xA: 0.165, roof: 0.93, base: 0.88, tumble: 0.3, crown: 0.012, side: null, b: null, rear: false },
   open: true, bed: [-0.252, 0.12], floor: 0.36, eyeDrop: 0.17,
   seams: [0.13, -0.17], hood: 0.19, boot: -0.3, exhaust: { n: 2, z: 0.3 },
@@ -296,7 +315,8 @@ FLEET_STYLES.minivan = {
 // Cargo van: conventional, a long nose ahead of the windshield, a tall
 // windowless load box, rear doors with windows.
 FLEET_STYLES.van = {
-  fleet: true, pF: 7, pR: 16, flare: 0.02, q: 4.0, lean: [0.1, 0.09, 0.02, 0.04], cargo: true,
+  fleet: true, flare: 0.036, q: 4.0, lean: [0.06, 0.08, 0.02, 0.04], cargo: true,
+  plan: { f: [[0, 0], [0.015, 0.45], [0.05, 0.72], [0.12, 0.87], [0.25, 0.95], [0.45, 0.99], [0.7, 1]], r: [[0, 0], [0.006, 0.75], [0.02, 0.9], [0.05, 0.96], [0.12, 0.99], [0.25, 1]] },
   top: [[-0.5, 0.5], [-0.496, 0.53], [-0.485, 0.545], [-0.3, 0.556], [0.2, 0.56], [0.3, 0.556], [0.4, 0.546], [0.46, 0.53], [0.49, 0.508], [0.5, 0.47]],
   belt: [[-0.5, 0.48], [-0.496, 0.515], [-0.485, 0.53], [-0.3, 0.538], [0.2, 0.54], [0.3, 0.536], [0.4, 0.526], [0.46, 0.51], [0.49, 0.488], [0.5, 0.45]],
   bottom: [[-0.5, 0.17], [-0.47, 0.12], [0.44, 0.12], [0.5, 0.18]],
@@ -435,7 +455,13 @@ function shape(spec) {
   const R = wr * 1.04 + 0.025; // arch radius: hugs the tire
   const wheels = [ax, -ax].filter((wx) => wx - R > x0 + 0.05 && wx + R < x1 - 0.05);
   const bed = S.bed ? [S.bed[0] * L, S.bed[1] * L] : null;
-  const plan0 = (x) => {
+  // S.plan (the redesign, docs/CARDESIGN.md): the plan outline near each
+  // end as [meters from the tip, share of the half width] points, so the
+  // body keeps its width to near the ends and the face is as wide and
+  // blunt (or as pointed) as the class wants. Else a superellipse over the
+  // whole half length (the older bodies).
+  const planF = S.plan ? curve(S.plan.f) : null, planR = S.plan ? curve(S.plan.r) : null;
+  const plan0 = planF ? (x) => hw * Math.max(0, Math.min(1, x >= mid ? planF(x1 - x) : planR(x - x0))) : (x) => {
     const t = x >= mid ? (x - mid) / hf : (mid - x) / hr;
     const p = x >= mid ? S.pF : S.pR;
     return hw * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, t), p)), 1 / p);
@@ -514,7 +540,17 @@ function shape(spec) {
     return Math.min(y, yc(x) - 0.06);
   };
   // Inverse of the plan superellipse: x where w = f * hw (front/rear).
-  const tipX = (f, front) => {
+  const tipX = planF ? (f, front) => {
+    if (f <= 0) return front ? x1 : x0;
+    const C = front ? planF : planR;
+    let lo = 0, hi = front ? hf : hr;
+    for (let k = 0; k < 40; k++) {
+      const m = (lo + hi) / 2;
+      if (C(m) < f) lo = m; else hi = m;
+    }
+    const d = (lo + hi) / 2;
+    return front ? x1 - d : x0 + d;
+  } : (f, front) => {
     const p = front ? S.pF : S.pR;
     const e = Math.pow(Math.max(0, 1 - Math.pow(f, p)), 1 / p);
     return front ? mid + hf * e : mid - hr * e;
@@ -700,16 +736,21 @@ function lowerStations(sh, lod, cuts) {
   const xs = [];
   const near = lod === LOD_NEAR;
   const econ = near && sh.S.fleet;
-  const tips = econ ? [0, 0.3, 0.5, 0.68, 0.8, 0.88, 0.93, 0.985] : near ? [0, 0.22, 0.42, 0.6, 0.74, 0.85, 0.93, 0.975, 0.995]
-    : lod === LOD_MID ? [0, 0.5, 0.8, 0.95] : [0, 0.45, 0.75, 0.93];
+  // Redesign (fleet cars, docs/CARDESIGN.md): the shut lines are drawn as
+  // strips on the surface (seamStrips), so their stations go to the ends
+  // (more width steps round the corners), the arches (ten segments) and
+  // the doors.
+  const redo = econ && sh.car;
+  const tips = redo ? [0, 0.25, 0.45, 0.6, 0.72, 0.82, 0.89, 0.94, 0.975, 0.993] : econ ? [0, 0.3, 0.5, 0.68, 0.8, 0.88, 0.93, 0.985] : near ? [0, 0.22, 0.42, 0.6, 0.74, 0.85, 0.93, 0.975, 0.995]
+    : lod === LOD_MID ? (sh.S.l1Tips || (sh.car ? [0, 0.55, 0.85, 0.96] : [0, 0.5, 0.8, 0.95])) : [0, 0.45, 0.75, 0.93];
   for (const f of tips) xs.push(sh.tipX(f, true), sh.tipX(f, false));
   // Long bodies (buses) space their middle stations further apart.
-  const fill = econ ? Math.max(0.5, sh.L / 16) : near ? 0.3 : Math.max(lod === LOD_MID && sh.S.fleet ? 0.78 : 0.6, sh.L / 10);
+  const fill = redo ? 0.6 : econ ? Math.max(0.5, sh.L / 16) : near ? 0.3 : Math.max(lod === LOD_MID && sh.S.fleet ? 0.78 : 0.6, sh.L / 10);
   const n = Math.max(2, Math.ceil((sh.x1 - sh.x0) / fill));
   for (let i = 1; i < n; i++) xs.push(sh.x0 + ((sh.x1 - sh.x0) * i) / n);
   // The one-draw level rounds its arches over six segments (they were a
   // half octagon: the first thing that read as a toy at 100 ft).
-  const ka = econ ? 6 : near ? 8 : lod === LOD_MID && sh.S.fleet ? 6 : 4;
+  const ka = redo ? 10 : econ ? 6 : near ? 8 : lod === LOD_MID && sh.S.fleet ? 6 : 4;
   for (const wx of sh.wheels) {
     if (near) xs.push(wx + sh.R + 0.004, wx + sh.R - 0.002, wx - sh.R + 0.002, wx - sh.R - 0.004);
     // The coarse levels' arch feet stand just outside the arch, on the
@@ -718,7 +759,7 @@ function lowerStations(sh, lod, cuts) {
     const foot = lod === LOD_MID && sh.S.fleet ? sh.R + 0.004 : sh.R;
     for (let k = near ? 1 : 0; k < (near ? ka : ka + 1); k++) xs.push(wx + (k === 0 || k === ka ? foot : sh.R) * Math.cos((k / ka) * Math.PI));
   }
-  if (near) {
+  if (near && !redo) {
     const S = sh.S, L = sh.L;
     for (const s of S.seams || []) {
       xs.push(s * L, s * L + 0.012);
@@ -736,6 +777,8 @@ function lowerStations(sh, lod, cuts) {
         xs.push(a + 0.006);
       }
     }
+  }
+  if (near) {
     if (sh.bed) xs.push(sh.bed[0], sh.bed[0] - 0.006, sh.bed[1], sh.bed[1] + (sh.S.open ? 0.006 : 0.022));
   }
   const inside = xs.filter((x) => x >= sh.x0 - 1e-6 && x <= sh.x1 + 1e-6);
@@ -1108,10 +1151,10 @@ FACES.vanOld = { ...FACES.van, plateF: null };
 FACES.truckOld = { ...FACES.truck, plateF: null };
 // The fleet: rear plate only (Florida), wide chrome grilles, wide lamps.
 FACES.midsize = {
-  head: { q: [0.46, 0.975], f: [0.6, 0.86], e: 4, slant: 0.06, taper: 0.4, bulge: 0.008, lift: 0.006, ind: 0.9, drl: 'L' },
-  grille: { q: [-0.47, 0.47], f: [0.3, 0.72], e: 6, lift: 0.005, bezel: CHROME, slats: 4 },
-  intake: { q: [-0.58, 0.58], f: [0.07, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.4, 0.985], f: [0.68, 0.9], e: 5, slant: 0.02, taper: 0.25, bulge: 0.006, lift: 0.006, rev: 0.52, bar: true },
+  head: { q: [0.5, 0.94], f: [0.6, 0.88], e: 5, slant: 0.04, taper: 0.2, bulge: 0.006, lift: 0.006, ind: 0.9, units: 'proj', drl: true, rim: 0.05 },
+  grille: { q: [-0.48, 0.48], f: [0.28, 0.76], e: 6, lift: 0.005, bezel: CHROME, slats: 4 },
+  intake: { q: [-0.6, 0.6], f: [0.07, 0.22], e: 7, lift: 0.003 },
+  tail: { q: [0.42, 0.95], f: [0.66, 0.9], e: 6, slant: 0.0, taper: 0.1, bulge: 0.005, lift: 0.006, rev: 0.5, bar: true },
   plateF: null, plateR: 0.42,
 };
 FACES.suv = {
@@ -1145,10 +1188,10 @@ FACES.compact = {
   plateF: null, plateR: 0.42,
 };
 FACES.sedan = {
-  head: { q: [0.52, 0.975], f: [0.56, 0.86], e: 6, slant: 0.03, taper: 0.2, bulge: 0.008, lift: 0.006, ind: 0.9 },
+  head: { q: [0.56, 0.95], f: [0.56, 0.88], e: 7, bulge: 0.006, lift: 0.006, ind: 0.9, units: 'quad', rim: 0.05 },
   grille: { q: [-0.54, 0.54], f: [0.24, 0.84], e: 8, lift: 0.005, bezel: CHROME, slats: 4 },
   intake: { q: [-0.6, 0.6], f: [0.06, 0.18], e: 7, lift: 0.003 },
-  tail: { q: [0.36, 0.985], f: [0.64, 0.9], e: 7, slant: 0.0, taper: 0.1, bulge: 0.005, lift: 0.006, rev: 0.46, bar: true },
+  tail: { q: [0.4, 0.95], f: [0.62, 0.9], e: 7, slant: 0.0, taper: 0.05, bulge: 0.005, lift: 0.006, rev: 0.46, bar: true },
   plateF: null, plateR: 0.4,
 };
 FACES.police = { ...FACES.sedan, fog: null, grille: { ...FACES.sedan.grille, bezel: 0x1a1c1f, slats: 4 } };
@@ -1272,7 +1315,16 @@ function plateQuad(acc, sh, fr, f, hw2, hh) {
 // Nose and tail: lamps with lens shapes, DRL strips, grille, intakes,
 // light bar and plates. lod LOD_MID: lenses and plates only.
 function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
-  const F = faceFor(spec);
+  let F = faceFor(spec);
+  if (sh.car && sh.S.plan) {
+    // Redesign: the rounded plan corners start inside 0.9 of the half
+    // width; a lamp (and its bezel) further out was cast onto the side at
+    // a grazing angle and drawn as a long dark wedge down the flank. (Tall
+    // narrow corner lamps of the trucks and vans stay: the cap would leave
+    // only their reverse cell.)
+    const cap = (o) => (o && o.q[1] > 0.88 && o.q[0] < 0.7 ? { ...o, q: [o.q[0], 0.88] } : o);
+    F = { ...F, head: cap(F.head), tail: cap(F.tail) };
+  }
   const hw = sh.hw;
   const ff = faceFrame(sh, true);
   const S = sh.S;
@@ -1288,7 +1340,7 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
     const fr = h.f[1] - h.f[0], qr = h.q[1] - h.q[0];
     const top = h.lift + (h.bulge || 0) + 0.003;
     for (const side of [1, -1]) {
-      if (near) bezel(acc, sh, ff, h, side, 0.1, 0x16181b, CLS.CHROME, NB);
+      if (near) bezel(acc, sh, ff, h, side, h.rim != null ? h.rim : 0.1, 0x16181b, CLS.CHROME, NB);
       // Smoked housing (cell 4: never lit), round projectors (cells 0 / 1)
       // and an LED strip along the top edge (cell 2).
       const cell = side < 0 ? 0 : 1;
@@ -1304,6 +1356,22 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
         continue;
       }
       lens(headAcc, sh, ff, h, side, () => 4, WHITE, 0, N);
+      if (h.units) {
+        // Redesign: lit units inside the clear lens: 'quad' two wide
+        // rounded rectangles (the American four-lamp face), 'proj' one,
+        // 'round' two round lamps (the muscle car), 'slim' one thin strip.
+        const units = h.units === 'quad' || h.units === 'round' ? [[0.05, 0.47], [0.53, 0.94]] : h.units === 'slim' ? [[0.08, 0.9]] : [[0.06, 0.58]];
+        const fa = h.units === 'slim' ? [0.3, 0.62] : h.units === 'round' ? [0.12, 0.88] : [0.14, h.drl ? 0.68 : 0.86];
+        for (const [a, b] of units) {
+          const lo = { q: [h.q[0] + qr * a, h.q[0] + qr * b], f: [h.f[0] + fr * fa[0], h.f[0] + fr * fa[1]], e: h.units === 'round' ? 2 : 4, slant: (h.slant || 0) * (b - a), lift: top, bulge: 0.004 };
+          lens(headAcc, sh, ff, lo, side, () => cell, WHITE, 0, h.units === 'round' ? 12 : 10);
+        }
+        if (h.drl) {
+          const drl = { q: [h.q[0] + qr * 0.04, h.q[1] - qr * 0.04], f: [h.f[1] - fr * 0.22, h.f[1] - fr * 0.08], e: 8, slant: h.slant, taper: (h.taper || 0) * 0.3, lift: top };
+          lens(headAcc, sh, ff, drl, side, () => 2, WHITE, 0, 12);
+        }
+        continue;
+      }
       const rq = 0.042 / sh.hw, rf = 0.042 / Math.max(0.1, ff.yt - ff.yb);
       for (const t of [0.3, 0.6]) {
         const qc = h.q[0] + qr * t;
@@ -1388,7 +1456,7 @@ function archLips(acc, sh, N = 10) {
         const a = (k / N) * Math.PI;
         const ca = Math.cos(a), sa = Math.sin(a);
         const row = [];
-        for (const [dr, dz] of [[-0.01, -0.03], [0.02, 0.016], [0.065, 0.001]]) {
+        for (const [dr, dz] of sh.car ? [[-0.008, -0.025], [0.012, 0.008], [0.04, 0.0]] : [[-0.01, -0.03], [0.02, 0.016], [0.065, 0.001]]) {
           const r = sh.R + dr;
           const x = wx + ca * r, y = sh.wr + sa * r;
           let w = halfWidthAt(sh, x, Math.min(y, sh.yc(x) - 0.01));
@@ -1664,10 +1732,11 @@ function buildAccs(spec, lod, trim = 0) {
   const J = (P[0].length + 1) / 2;
   const nSide = sideOf(sh, lod).length - 1; // bands 0..nSide-1 are the side
   const seamAt = (x) => {
+    if (sh.car) return false; // (strips, seamStrips)
     for (const s of S.seams || []) if (x > s * L && x < s * L + 0.012) return true;
     return false;
   };
-  const hoodSeam = (x) => (S.hood != null && x > S.hood * L && x < S.hood * L + 0.012) || (S.boot != null && x < S.boot * L && x > S.boot * L - 0.012);
+  const hoodSeam = (x) => !sh.car && (S.hood != null && x > S.hood * L && x < S.hood * L + 0.012) || (S.boot != null && x < S.boot * L && x > S.boot * L - 0.012);
   const bedGap = (x) => sh.bed && ((x > sh.bed[0] - 0.007 && x < sh.bed[0] + 0.001) || (x > sh.bed[1] - 0.001 && x < sh.bed[1] + (S.open ? 0.007 : 0.023)));
   // A pickup's bed is a separate box: the 2 cm gap between it and the cab
   // reads dark down the whole side.
@@ -1859,7 +1928,7 @@ function details(acc, headAcc, tailAcc, sh, gs, spec, lod) {
       box(acc, TRIM, CLS.TRIM, 0.3, 0.035, sh.W * 0.92, x, y, 0, 0, 0, 0.12);
       for (const s of [1, -1]) box(acc, TRIM, CLS.TRIM, 0.08, 0.17, 0.03, x + 0.04, y - 0.085, s * sh.hw * 0.62);
     }
-    if (S.pushBar) box(acc, TRIM, CLS.TRIM, 0.06, 0.4, 0.86, sh.x1 + 0.1, 0.5, 0);
+    if (S.pushBar) box(acc, TRIM, CLS.TRIM, 0.06, 0.62, 0.86, Math.max(sh.x1 + 0.1, sh.L / 2 + 0.09), 0.55, 0);
     if (S.open) {
       // Seat backs and headrests stand out of the open cockpit.
       const xm = (gs.xA + gs.xC) / 2, belt = gs.baseY(xm), zw = gs.baseW(xm) - 0.06, fl = S.floor * sh.H;
@@ -1889,6 +1958,7 @@ function details(acc, headAcc, tailAcc, sh, gs, spec, lod) {
     return;
   }
   fleetParts(acc, headAcc, tailAcc, sh, gs, spec, true);
+  if (sh.car) seamStrips(acc, sh, gs);
   // Door handles: flush dark pulls with a chrome top.
   for (const s of S.seams || []) {
     const x = s * L - 0.12;
@@ -1971,9 +2041,10 @@ function details(acc, headAcc, tailAcc, sh, gs, spec, lod) {
   }
   if (S.pushBar) {
     // Push bar ahead of the nose: two uprights, two rails, rubber pads.
-    const x = sh.x1 + 0.1;
-    for (const zz of [0.32, -0.32]) box(acc, TRIM, CLS.TRIM, 0.06, 0.5, 0.07, x, 0.5, zz);
-    for (const yy of [0.34, 0.66]) box(acc, TRIM, CLS.TRIM, 0.05, 0.07, 0.86, x + 0.01, yy, 0);
+    const x = Math.max(sh.x1 + 0.1, sh.L / 2 + 0.09);
+    // (Up to the hood edge, like a real push bar.)
+    for (const zz of [0.32, -0.32]) box(acc, TRIM, CLS.TRIM, 0.06, 0.62, 0.07, x, 0.55, zz);
+    for (const yy of [0.34, 0.8]) box(acc, TRIM, CLS.TRIM, 0.05, 0.07, 0.86, x + 0.01, yy, 0);
     for (const zz of [0.32, -0.32]) box(acc, TRIM, CLS.TRIM, 0.16, 0.05, 0.05, x - 0.09, 0.42, zz);
     // A spotlight at the driver's A pillar.
     blob(acc, CHROME, CLS.CHROME, 0.12, 0.1, 0.1, gs.xA - 0.1, gs.baseY(gs.xA - 0.1) + 0.14, -(gs.baseW(gs.xA - 0.1) + 0.08), 6);
@@ -2033,6 +2104,97 @@ function details(acc, headAcc, tailAcc, sh, gs, spec, lod) {
   if (id === 'truck' && !S.fleet) truckParts(acc, tailAcc, sh, spec, true);
 }
 
+// ---- shut lines (redesign) ------------------------------------------------------
+// A dark ribbon `w` meters wide along the points `pts` ([x, y, z]), lifted
+// `off` along each point's normal `nrm` ([x, y, z], unit).
+function ribbon(acc, pts, nrm, w = 0.0045, off = 0.0025, hex = SEAM, cls = CLS.TRIM) {
+  const col = lin(hex);
+  const ids = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+    const n = nrm[k];
+    // Side vector: tangent x normal.
+    let sx = ty * n[2] - tz * n[1], sy = tz * n[0] - tx * n[2], sz = tx * n[1] - ty * n[0];
+    const sl = Math.hypot(sx, sy, sz) || 1;
+    sx *= w / sl; sy *= w / sl; sz *= w / sl;
+    const p = pts[k];
+    const px = p[0] + n[0] * off, py = p[1] + n[1] * off, pz = p[2] + n[2] * off;
+    ids.push(acc.vert(px - sx, py - sy, pz - sz, n[0], n[1], n[2], col, cls), acc.vert(px + sx, py + sy, pz + sz, n[0], n[1], n[2], col, cls));
+  }
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const a = ids[k * 2], b = ids[k * 2 + 1], c = ids[k * 2 + 3], d = ids[k * 2 + 2];
+    // Wind toward the normal: (b - a) x (c - a) is side x tangent, the normal.
+    acc.tri(a, b, c);
+    acc.tri(a, c, d);
+  }
+}
+// Unit normal of the lower body's deck at (x, z) (finite differences).
+function deckNormal(sh, x, z) {
+  const e = 0.01;
+  const dx = (surfY(sh, x + e, z) - surfY(sh, x - e, z)) / (2 * e);
+  const dz = (surfY(sh, x, Math.abs(z) + e) - surfY(sh, x, Math.abs(z) - e)) / (2 * e) * Math.sign(z || 1);
+  const l = Math.hypot(dx, 1, dz);
+  return [-dx / l, 1 / l, -dz / l];
+}
+// The fleet cars' shut lines as ribbons on the surface: each door cut
+// down the side from the sill to the shoulder, the hood's rear edge across
+// the deck and its sides along the fenders to the nose, the trunk lid's
+// front edge and sides (it was three loft stations a line, 2 cm of dented
+// faces each).
+function seamStrips(acc, sh, gs) {
+  const S = sh.S, L = sh.L;
+  const nSide = sideOf(sh, LOD_NEAR).length - 1;
+  for (const s of S.seams || []) {
+    const x = s * L + 0.006;
+    if (x < sh.x0 + 0.3 || x > sh.x1 - 0.3) continue;
+    const half = lowerHalf(sh, x, LOD_NEAR);
+    for (const side of [1, -1]) {
+      const pts = [], nrm = [];
+      for (let k = 1; k <= nSide; k++) {
+        const [z, y] = half[k];
+        if (y < sh.bottom(x) + 0.03) continue;
+        const a = half[k - 1], b = half[Math.min(nSide, k + 1)];
+        let nz = b[1] - a[1], ny = -(b[0] - a[0]);
+        const l = Math.hypot(nz, ny) || 1;
+        nz /= l; ny /= l;
+        pts.push([x, y, side * z]);
+        nrm.push([0, ny, side * nz]);
+      }
+      if (pts.length > 1) ribbon(acc, pts, nrm);
+    }
+  }
+  // Hood and trunk lid outlines on the deck.
+  const lid = (xa, xb, k0) => {
+    // Across at xa, then along both sides to xb.
+    const n = 6, across = [], an = [];
+    const za = sh.deckW(xa) * k0;
+    for (let i = 0; i <= n; i++) {
+      const z = -za + (2 * za * i) / n;
+      across.push([xa, surfY(sh, xa, z), z]);
+      an.push(deckNormal(sh, xa, z));
+    }
+    ribbon(acc, across, an);
+    for (const side of [1, -1]) {
+      const pts = [], nrm = [];
+      const m = 6;
+      for (let i = 0; i <= m; i++) {
+        const x = xa + ((xb - xa) * i) / m;
+        const z = side * sh.deckW(x) * k0;
+        const y = surfY(sh, x, z);
+        const d = sh.lean(x, y);
+        pts.push([x + (x > sh.mid ? -d : d), y, z]);
+        nrm.push(deckNormal(sh, x, z));
+      }
+      ribbon(acc, pts, nrm);
+    }
+  };
+  if (S.hood != null) lid(Math.max(S.hood * L, gs.xA + 0.06), sh.x1 - 0.14, 0.9);
+  if (S.boot != null) lid(Math.min(S.boot * L, gs.xC - 0.06), sh.x0 + 0.12, 0.9);
+}
+
 // Running boards, roof rails and a tailgate handle of the fleet bodies.
 function fleetParts(acc, headAcc, tailAcc, sh, gs, spec, near) {
   const S = sh.S;
@@ -2044,7 +2206,8 @@ function fleetParts(acc, headAcc, tailAcc, sh, gs, spec, near) {
     for (const s of [1, -1]) {
       const z = s * (sh.planW(0) - 0.08);
       box(acc, near ? 0x2b2d31 : TRIM, CLS.TRIM, len, 0.045, 0.16, (xa + xb) / 2, y, z);
-      if (near) box(acc, CHROME, CLS.CHROME, len, 0.012, 0.02, (xa + xb) / 2, y + 0.022, s * (sh.planW(0) + 0.0));
+      // (A strip on the board's top edge: 2 triangles, was a 12-triangle bar.)
+      if (near) ribbon(acc, [[xa, y + 0.024, s * (sh.planW(0) - 0.01)], [xb, y + 0.024, s * (sh.planW(0) - 0.01)]], [[0, 1, 0], [0, 1, 0]], 0.012, 0, CHROME, CLS.CHROME);
     }
   }
   if (S.rails) {
@@ -2055,6 +2218,38 @@ function fleetParts(acc, headAcc, tailAcc, sh, gs, spec, near) {
     for (const s of [1, -1]) {
       box(acc, TRIM, CLS.TRIM, x1 - x0, 0.035, 0.045, (x0 + x1) / 2, y, s * zr);
       if (near) for (const x of [x0 + 0.05, x1 - 0.05]) box(acc, TRIM, CLS.TRIM, 0.08, 0.05, 0.05, x, y - 0.03, s * zr);
+    }
+  }
+  if (near && S.fleet && S.bed && !S.open && S.l1Tips) {
+    // Redesign: dark rail caps along the bed sides, so the bed reads as a
+    // separate box behind the cab.
+    const xa = S.bed[0] * sh.L + 0.06, xb = S.bed[1] * sh.L - 0.02, xm = (xa + xb) / 2;
+    const y = sh.yc(xm) + 0.012;
+    for (const s of [1, -1]) ribbon(acc, [[xa, y, s * (sh.planW(xm) - 0.04)], [xb, y, s * (sh.planW(xm) - 0.04)]], [[0, 1, 0], [0, 1, 0]], 0.04, 0, 0x1d1f22);
+  }
+  if (near && S.fleet && S.cargo && S.seams && S.seams.length > 2) {
+    // Redesign: the sliding door's track on the curb side (+z), behind the
+    // door at the height of its top roller.
+    const xd = S.seams[2] * sh.L, len = 0.75, xm = xd - len / 2;
+    const y = sh.yc(xm) - 0.06;
+    ribbon(acc, [[xd - len, y, halfWidthAt(sh, xd - len, y)], [xd, y, halfWidthAt(sh, xd, y)]], [[0, 0, 1], [0, 0, 1]], 0.014, 0.004, 0x2a2c30);
+  }
+  if (S.clad && near) {
+    // Redesign: dark cladding over the wheel arches (the SUV's flares): a
+    // band 7 cm wide hugging each arch on the body side (14 triangles).
+    const N = 7, r = sh.R + 0.04;
+    for (const wx of sh.wheels) {
+      for (const s of [1, -1]) {
+        const pts = [], nrm = [];
+        for (let k = 0; k <= N; k++) {
+          const a = (k / N) * Math.PI;
+          const x = wx + r * Math.cos(a), y = Math.max(sh.bottom(x) + 0.02, sh.wr + r * Math.sin(a));
+          pts.push([x, y, s * halfWidthAt(sh, x, y)]);
+          nrm.push([0, 0, s]);
+        }
+        if (s < 0) { pts.reverse(); nrm.reverse(); }
+        ribbon(acc, pts, nrm, 0.035, 0.014, 0x26282b);
+      }
     }
   }
   if (S.tailgate && near) {
@@ -2982,8 +3177,10 @@ export function loftRings(spec, level) {
   const xs = lowerStations(sh, lod, cuts);
   const lower = lean(xs.map((x) => mirror(lowerHalf(sh, x, lod, cuts ? cuts.get(Math.round(x * 1e4)) || 0 : 0), x)));
   const L = sh.L, S = sh.S;
-  for (const s of S.seams || []) creases.push(s * L, s * L + 0.006, s * L + 0.012);
-  for (const s of [S.hood, S.boot]) if (s != null) creases.push(s * L - 0.012, s * L, s * L + 0.006, s * L + 0.012);
+  if (!sh.car) {
+    for (const s of S.seams || []) creases.push(s * L, s * L + 0.006, s * L + 0.012);
+    for (const s of [S.hood, S.boot]) if (s != null) creases.push(s * L - 0.012, s * L, s * L + 0.006, s * L + 0.012);
+  }
   if (sh.bed) creases.push(sh.bed[0], sh.bed[0] - 0.006, sh.bed[1], sh.bed[1] + (S.open ? 0.006 : 0.022));
   creases.push(gs.xC, gs.xA);
   // An open car's greenhouse is its windshield only (as buildAccs draws it).

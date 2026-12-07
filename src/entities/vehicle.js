@@ -153,7 +153,7 @@ VEHICLE_SPECS.midsize = fleetCar('sedan', 'midsize', 'Avenel', 'sedan',
   { length: 4.9, width: 1.86, height: 1.45, wheelBase: 2.83, wheelRadius: 0.345, mass: 1500 }, { x: -0.39, y: 1.17, z: -0.34 },
   [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x1f3556, 0x8e1b1f, 0x6b5a4a]);
 VEHICLE_SPECS.suv = fleetCar('pickup', 'suv', 'Tallgrass', 'suv',
-  { length: 5.35, width: 2.06, height: 1.92, wheelBase: 3.07, wheelRadius: 0.41 }, { x: -0.17, y: 1.64, z: -0.4 },
+  { length: 5.35, width: 2.06, height: 1.92, wheelBase: 3.07, wheelRadius: 0.41 }, { x: -0.15, y: 1.64, z: -0.4 },
   [0x121315, 0xeeeeec, 0x6c7176, 0x2a3442, 0x4a1c20, 0xb3b6ba]);
 VEHICLE_SPECS.crewcab = fleetCar('pickup', 'crewcab', 'Ironbark', 'pickup',
   { length: 5.9, width: 2.03, height: 1.95, wheelBase: 3.68, wheelRadius: 0.41 }, { x: -0.21, y: 1.68, z: -0.4 },
@@ -233,12 +233,12 @@ for (const id in VEHICLE_SPECS) Object.assign(VEHICLE_SPECS[id], { lockRate: LOC
 // sedan), coupe, supercar (mid-engine) and open convertible cabins.
 const FLEET_EYES = {
   compact: [-0.18, 1.13, -0.32],
-  midsize: [-0.31, 1.16, -0.33],
-  police: [-0.4, 1.18, -0.35],
-  taxi: [-0.3, 1.18, -0.33],
+  midsize: [-0.32, 1.17, -0.34],
+  police: [-0.31, 1.19, -0.35],
+  taxi: [-0.31, 1.2, -0.34],
   crossover: [-0.22, 1.41, -0.35],
   muscle: [-0.36, 1.1, -0.34],
-  sports: [0.14, 0.94, -0.32],
+  sports: [0.27, 0.99, -0.32],
   convertible: [-0.35, 1.12, -0.34],
   minivan: [0.05, 1.44, -0.38],
   van: [0.43, 1.62, -0.41],

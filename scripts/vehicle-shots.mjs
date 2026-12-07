@@ -420,7 +420,17 @@ async function fleetShots() {
       const ids = opt('only') ? opt('only').split(',') : ['compact', 'midsize', 'taxi', 'sedan', 'police', 'convertible', 'muscle', 'sports', 'suv', 'pickup', 'crewcab', 'van'];
       const tag = opt('tag') ? opt('tag') + '-' : '';
       const lv = Number(opt('level') || 0);
-      for (let g = 0; g < ids.length; g += 3) {
+      // --big: one car a sheet, four views two by two (closer look).
+      if (process.argv.includes('--big')) {
+        for (const id of ids) {
+          const label = (models.find(([m]) => m === id) || [id, id])[1];
+          // --close: the fourth view a near three-quarter at 5 m (surfaces).
+          const fourth = process.argv.includes('--close') ? 'close' : 'chase';
+          const cells = ['threequarter', 'side', 'rear', fourth].map((view) => ({ id, level: lv, view: view === 'close' ? 'threequarter' : view, dist: view === 'close' ? 5 : 0, label: `${label} (${id}) ${view}` }));
+          shots.push([`design-${tag}big-${id}`, cells, 2, 2, `Design review, daylight, ${LV[lv]}`]);
+        }
+      }
+      for (let g = 0; g < ids.length && !process.argv.includes('--big'); g += 3) {
         const cells = [];
         for (const id of ids.slice(g, g + 3)) {
           const label = (models.find(([m]) => m === id) || [id, id])[1];

@@ -1,7 +1,7 @@
 {
   "item": "cars",
   "pass": true,
-  "ms": 256549,
+  "ms": 689134,
   "map": "south-beach",
   "size": [
     780,
@@ -11,7 +11,7 @@
   "numbers": {
     "Normal_meters": 188,
     "Normal_frames": 586,
-    "Normal_carFrames": 8132,
+    "Normal_carFrames": 8131,
     "Normal_partialFrames": 0,
     "Normal_pops": 0,
     "Normal_staticPops": 0,
@@ -19,11 +19,11 @@
     "Normal_fadeFrames": 420,
     "Normal_nearestPopM": -1,
     "Normal_medianPopM": -1,
-    "Normal_calls": 150,
-    "Normal_triangles": 191582,
+    "Normal_calls": 140,
+    "Normal_triangles": 177958,
     "Normal_programs": 58,
-    "Normal_drawMs": 18.11,
-    "Normal_worstDrawMs": 53,
+    "Normal_drawMs": 38.32,
+    "Normal_worstDrawMs": 177.1,
     "Normal_triangleBudget": 330000
   },
   "pictures": [],
