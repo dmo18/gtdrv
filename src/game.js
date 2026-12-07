@@ -49,6 +49,7 @@ import { createStorySystem } from './systems/story.js';
 import { createStorySlice } from './systems/storyslice.js';
 import { createStoryChainC } from './systems/storychainc.js';
 import { createStoryPinks } from './systems/storypinks.js';
+import { createStoryChainE } from './systems/storychaine.js';
 import { createTurfSystem } from './systems/turf.js';
 import { createEncounters } from './systems/encounters.js';
 import { createStoryChainD } from './systems/storychaind.js';
@@ -557,6 +558,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
   game.addSystem(createStoryChainC(game)); // Chain C, Saturday Smash (package 9), laid over game.story
   game.addSystem(createStoryPinks(game)); // Chain B, Pink Slips (package 8): races with rivals, Hot Wire, laid over game.story
+  game.addSystem(createStoryChainE(game)); // Chain E, Low Tide (package 12): crates, the wave ramp, crew boats and the ferry, laid over game.story
   game.addSystem(createTurfSystem(game)); // game.turf (docs/DESIGN_PLAY.md package 5): meters, map tint, Anchor props, crew placement
   game.addSystem(createEncounters(game)); // game.encounters (docs/DESIGN_PLAY.md package 6): the street encounter director (after turf, crew, police, jobs and the story host, which it reads)
   game.addSystem(createStoryChainD(game)); // game.storyChainD (package 11): Chain D, Front Page, laid over game.story; the talk station's headlines

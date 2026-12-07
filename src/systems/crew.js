@@ -47,6 +47,47 @@ const BOARD_DIST = 25; // a crew car this close is worth running to
 const EXIT_DIST = 22; // in a car: stop and get out when the player on foot is this close
 const DRIVEBY_DIST = 30;
 const DESPAWN = 230;
+export const BOAT_PACE = 0.8; // a crew boat's throttle by default
+export const BOAT_NEAR = 10; // m: a crew boat this near its goal eases off
+export const BOAT_LOOK = 22; // m ahead a crew boat looks for the shore
+export const BOAT_SHORE = 8; // m: water shallower than this ahead turns it away
+
+/**
+ * Steers a boat toward (tx, tz) at throttle `pace`, easing off inside `near`
+ * m and turning away from the shore it would run onto. Writes the boat's
+ * controls c { steer, throttle, brake }. Pure (no allocation).
+ */
+export function pilotBoat(v, tx, tz, pace, near, city, c) {
+  const dx = tx - v.x, dz = tz - v.z;
+  const d = Math.sqrt(dx * dx + dz * dz);
+  let err = angleDiff(Math.atan2(dz, dx), v.heading);
+  if (city && typeof city.shoreDist === 'function') {
+    const h = v.heading;
+    const ax = v.x + Math.cos(h) * BOAT_LOOK, az = v.z + Math.sin(h) * BOAT_LOOK;
+    if (city.shoreDist(ax, az) > -BOAT_SHORE) {
+      // Land ahead: the side with deeper water.
+      const l = city.shoreDist(v.x + Math.cos(h - 0.7) * BOAT_LOOK, v.z + Math.sin(h - 0.7) * BOAT_LOOK);
+      const r = city.shoreDist(v.x + Math.cos(h + 0.7) * BOAT_LOOK, v.z + Math.sin(h + 0.7) * BOAT_LOOK);
+      if (d > BOAT_LOOK) err = l < r ? -1.2 : 1.2;
+    }
+  }
+  c.steer = clamp(err * 1.8, -1, 1);
+  // `pace` is a share of the hull's top speed (a hull's thrust alone runs it
+  // up to its top in the end): full throttle below it, coasting above it.
+  let want = pace * ((v.spec && v.spec.maxSpeed) || 20);
+  if (d < near) want *= d / near;
+  if (Math.abs(err) > 1.6) want *= 0.5; // a hard turn: slower
+  const sp = v.speed || 0;
+  c.throttle = sp < want ? clamp((want - sp) / 2, 0.2, 1) : 0;
+  c.brake = 0;
+  // Coming in too fast to a goal: brake (a hull coasts a long way).
+  if (near > 0 && d < near * 3 && (v.speed || 0) > 4 + d * 0.4) {
+    c.throttle = 0;
+    c.brake = 0.7;
+  }
+  c.handbrake = false;
+  return d;
+}
 
 // ---------------------------------------------------------------------
 // Hit chance (COMBAT.md): 0.55 x (1 - d/range) x 1/(1 + v/8) x aim ramp x difficulty
@@ -599,7 +640,23 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       order: opts.drive ? 'drive' : 'patrol', drive: opts.drive || null,
       allyDowns: 0, alertT: 0, x, z, exitT: 0,
     };
-    if (opts.car) {
+    if (opts.car && typeof opts.car === 'object' && opts.car.kind === 'boat') {
+      // A crew boat (story chain E): the riders' craft is steered by a small
+      // pilot toward a goal on the water (steer()), or at the player while
+      // the group chases. No road driver.
+      const v = opts.car;
+      v.crew = true;
+      v.hostile = g.hostile;
+      v.crewGroup = g;
+      g.car = v;
+      g.drive = opts.drive || 'boat';
+      g.order = opts.drive === 'chase' ? 'chase' : 'drive';
+      g.pilot = { tx: Number.isFinite(opts.tx) ? +opts.tx : x, tz: Number.isFinite(opts.tz) ? +opts.tz : z, pace: +opts.pace > 0 ? +opts.pace : BOAT_PACE, chase: opts.drive === 'chase', near: BOAT_NEAR };
+      v.ai = g.pilot;
+      v.driver = g.pilot;
+      v.asleep = false;
+      v.controls = v.controls || { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+    } else if (opts.car) {
       const v = typeof opts.car === 'object' ? opts.car : makeCar(opts.car, x, z, heading);
       v.crew = true;
       v.hostile = g.hostile;
@@ -648,7 +705,7 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       m.think = (members.length * THINK_T) / max; // stagger decisions
       m.coverPhase = rng.next() * TAU;
       m.nerve = rng.next(); // under FLEE_CHANCE: runs when badly hurt
-      if (g.car && k < 2 && g.drive) {
+      if (g.car && (k < 2 || g.pilot) && g.drive) {
         m.inCar = g.car;
         m.seat = k;
         m.x = m.px = g.car.x;
@@ -1189,6 +1246,10 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       g.car = null;
       return;
     }
+    if (g.pilot) {
+      stepBoatCrew(g, v);
+      return;
+    }
     if (v.driver === 'player' || game.player.vehicle === v) {
       // Hijacked: anyone inside gets pulled out and fights.
       for (let i = 0; i < g.members.length; i++) {
@@ -1287,6 +1348,79 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       driveCtx.vehicles = game.vehicles;
       driveStep(g.driver, v, dt, driveCtx);
     }
+  }
+
+  // A crew boat: its pilot steers to the goal (or at the player while the
+  // group chases). Sunk or taken: the riders are out (nobody swims ashore).
+  function stepBoatCrew(g, v) {
+    const c = v.controls || (v.controls = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
+    const taken = v.driver === 'player' || game.player.vehicle === v;
+    if (v.wrecked || taken) {
+      for (let i = 0; i < g.members.length; i++) {
+        const m = g.members[i];
+        if (m.inCar === v && m.active && m.group === g) { m.inCar = null; freeMemberSlot(m); }
+      }
+      c.steer = c.throttle = 0;
+      c.brake = 0;
+      if (taken) { v.crewGroup = null; v.ai = null; g.car = null; }
+      return;
+    }
+    const P = g.pilot;
+    v.hostile = g.hostile;
+    let tx = P.tx, tz = P.tz;
+    if (P.chase && g.hostile) {
+      tx = game.player.x;
+      tz = game.player.z;
+    }
+    pilotBoat(v, tx, tz, P.pace, P.chase ? 0 : P.near, game.city, c);
+  }
+
+  /** A crew boat's goal on the water and throttle (story missions). Returns the groups changed. */
+  function steer(ref, x, z, pace) {
+    groupsOf(ref, REF);
+    for (let i = 0; i < REF.length; i++) {
+      const P = REF[i].pilot;
+      if (!P) continue;
+      P.tx = x;
+      P.tz = z;
+      if (pace > 0) P.pace = pace;
+      P.chase = false;
+    }
+    return REF.length;
+  }
+  /** A crew boat's group goes for the player (true) or back to its goal (false). */
+  function hunt(ref, on = true) {
+    groupsOf(ref, REF);
+    for (let i = 0; i < REF.length; i++) if (REF[i].pilot) REF[i].pilot.chase = !!on;
+    return REF.length;
+  }
+  /** The riders get off at (x, z) (a beached boat: on the sand) and run. Returns how many. */
+  function unload(ref, x, z) {
+    groupsOf(ref, REF);
+    let n = 0;
+    for (let i = 0; i < REF.length; i++) {
+      const g = REF[i];
+      for (let k = 0; k < g.members.length; k++) {
+        const m = g.members[k];
+        if (!m.active || m.group !== g || !m.inCar) continue;
+        m.inCar = null;
+        m.x = m.px = x + k * 1.2;
+        m.z = m.pz = z + (k & 1) * 1.2;
+        m.tx = m.x;
+        m.tz = m.z;
+        startFlee(m, 'beached');
+        n++;
+      }
+      if (g.car && g.car.controls) {
+        g.car.controls.throttle = 0;
+        g.car.controls.steer = 0;
+      }
+      if (g.pilot) {
+        g.pilot.pace = 0;
+        g.pilot.chase = false;
+      }
+    }
+    return n;
   }
 
   // --- Ambient hangouts and crew cars ---
@@ -1453,6 +1587,9 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
     setHostile,
     status: statusOf,
     despawn,
+    steer,
+    hunt,
+    unload,
     clear: () => despawn(null),
     byTag(tag, out = []) {
       out.length = 0;

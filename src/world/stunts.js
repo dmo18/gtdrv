@@ -10,6 +10,10 @@ import { createRng } from '../core/rng.js';
 // Shapes (meters): slope length, flat top length, height, width.
 export const RAMP_LAND = { slope: 6, top: 4, height: 1.5, width: 6.5 };
 export const RAMP_WATER = { slope: 7, top: 2.5, height: 1.25, width: 6 };
+// The wave ramp of story mission E1 (docs/DESIGN_PLAY.md 2.4 chain E): a
+// long, wide swell a boat takes at full throttle to fly a sand bar. Placed
+// by world/sbchaine.js as a mission spot (makeSpot(..., RAMP_WAVE, true)).
+export const RAMP_WAVE = { slope: 9, top: 3, height: 1.7, width: 10 };
 export const STREET_RAMPS = 4; // quiet-street ramps, plus the two at the airfield dock
 const MIN_GAP = 240; // m between street ramps
 const QUIET = { residential: 3, park: 3, beach: 2, industrial: 1 }; // district preference

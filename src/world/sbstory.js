@@ -243,10 +243,42 @@ const ROWS = [
     ],
     par: { time: 240, style: 0 }, reward: ['radio-station'],
   },
-  // Chain E
-  stub('E1', 'E', 'Catch of the Day', ['boat-speed', 'safehouse-brine']),
-  stub('E2', 'E', 'Wake Up Call', ['boat-fast']),
-  stub('E3', 'E', 'Slow Boat', ['boat-big']),
+  // Chain E: filled by package 12 (content in world/sbchaine.js, systems/storychaine.js).
+  {
+    id: 'E1', chain: 'E', giver: 'brine', title: 'Catch of the Day',
+    brief: ['The Anchors dumped five crates.', 'Bring them to my pier. Two minutes.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Lummus Landing' },
+    stages: [
+      { kind: 'board', text: 'Take Brine\'s speedboat', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Land five crates at the pier', checkpoint: true, limit: 120, need: 5 },
+    ],
+    par: { time: 100, style: 0 }, reward: ['boat-speed', 'safehouse-brine'],
+  },
+  {
+    id: 'E2', chain: 'E', giver: 'brine', title: 'Wake Up Call',
+    brief: ['Smugglers running north from 5th.', 'Ram them three times. Not past Eden Roc.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Lummus Landing' },
+    stages: [
+      { kind: 'board', text: 'Take Brine\'s speedboat', checkpoint: true, limit: 0 },
+      { kind: 'go', text: 'Out to 5th Street', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Ram the smuggler three times', checkpoint: true, limit: 0, need: 3 },
+      { kind: 'hold', text: 'They beached it', limit: 0 },
+    ],
+    par: { time: 240, style: 0 }, reward: ['boat-fast'],
+  },
+  {
+    id: 'E3', chain: 'E', giver: 'brine', title: 'Slow Boat',
+    brief: ['My old ferry takes the stock out.', 'Guard her three minutes, dear.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Lummus Landing' },
+    stages: [
+      { kind: 'board', text: 'Take Brine\'s speedboat', checkpoint: true, limit: 0 },
+      { kind: 'go', text: 'Meet the ferry', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Wave 1 of 3: guard her', checkpoint: true, limit: 60 },
+      { kind: 'hold', text: 'Wave 2 of 3: guard her', checkpoint: true, limit: 60 },
+      { kind: 'hold', text: 'Wave 3 of 3: the barge', checkpoint: true, limit: 60 },
+    ],
+    par: { time: 230, style: 0 }, reward: ['boat-big'],
+  },
   // Chain F
   stub('F1', 'F', 'Banner Day', ['weapon-mines', 'outfit-aviator']),
   stub('F2', 'F', 'Roof Service', ['weapon-gull']),
