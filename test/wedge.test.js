@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { staticTouch, pairTouch, inContact, CONTACT_GAP, CONTACT_HARDER } from '../src/core/contact.js';
 import { createFlightRecorder, summarize, TAG } from '../src/core/flightrec.js';
 import { createCollisionWorld, addLotSolids } from '../src/world/collision.js';
-import { propShapes } from '../src/world/propsolid.js';
+import { propShapes, miamiPalmSpots } from '../src/world/propsolid.js';
 import { createVehicle, stepVehicle, collideVehicles, GRIND_T } from '../src/entities/vehicle.js';
 import { buildWorld, penetration } from '../scripts/collision-sweep.mjs';
 import { regionCity } from './regionfixture.js';
@@ -137,7 +137,7 @@ test('a car pressed between two parked cars with the gas held gets out, and the 
   assert.ok(most / 60 <= GRIND_T + 0.3, `stuck ${(most / 60).toFixed(2)} s`);
 });
 
-test('South Beach, Ocean Drive near 7th (x 4857, z 390): the solids within 12 m are palms; a car held into one is pushed out', () => {
+test('South Beach, Ocean Drive near 7th (x 4857, z 390): the hard solids within 12 m are palms and Art Deco lamps; a car held into one is pushed out', () => {
   const X = 4857, Z = 390, R = 12;
   const W = buildWorld('south-beach', regionCity('south-beach'));
   const col = W.collision;
@@ -157,7 +157,20 @@ test('South Beach, Ocean Drive near 7th (x 4857, z 390): the solids within 12 m 
     for (let i = Math.floor((X - R) / 32); i <= Math.floor((X + R) / 32); i++) for (let j = Math.floor((Z - R) / 32); j <= Math.floor((Z + R) / 32); j++) for (const s of L.cell(i, j)) take(s);
   }
   if (col.lotLayer) for (let i = Math.floor((X - R) / 32); i <= Math.floor((X + R) / 32); i++) for (let j = Math.floor((Z - R) / 32); j <= Math.floor((Z + R) / 32); j++) for (const s of col.lotLayer.cell(i, j)) take(s);
-  assert.ok(found.length >= 1 && found.every((t) => t === 'palm'), `solids near the spot: ${found.join(', ')}`);
+  // Since the street kit (world/sbkit.js, 2026-12-07) Ocean Drive's Art
+  // Deco lamps stand on every second palm place and a bench or a bin
+  // between palms: the hard solids by the spot are palms and the kit's
+  // lamps (nothing else), the rest is light furniture that gives way.
+  const LIGHT = new Set(['bench', 'bin']);
+  const hard = found.filter((t) => !LIGHT.has(t));
+  assert.ok(found.filter((t) => t === 'palm').length >= 2 && hard.every((t) => t === 'palm' || t === 'lamp'), `solids near the spot: ${found.join(', ')}`);
+  const lamps = W.city.props.filter((p) => p.type === 'lamp' && Math.hypot(p.x - X, p.z - Z) < R + 1);
+  assert.ok(lamps.length >= 1 && lamps.every((p) => p.style === 'deco' && p.kit === 'oceandrive'), 'the lamps by the spot are Ocean Drive\'s Art Deco posts');
+  // The palm the car is pressed into below still stands.
+  const P = miamiPalmSpots(W.city);
+  let palmThere = false;
+  for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - 4861.35, P[i + 1] - 388.4) < 0.1) palmThere = true;
+  assert.ok(palmThere, 'the palm at (4861.35, 388.4)');
   // Two curb spaces of Ocean Drive's parking lane are by the spot (the parked cars).
   const spots = W.city.parkingSpots.filter((s) => Math.hypot(s.x - X, s.z - Z) < 8);
   assert.ok(spots.length >= 1, 'curb spaces by the spot');

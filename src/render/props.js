@@ -9,6 +9,7 @@ import { createRng, TAU } from '../core/rng.js';
 import { PALM_PLACES, miamiPalmSpots as palmSpots } from '../world/propsolid.js';
 import { WALL_H, WALL_R, RAIL_OFF } from '../world/edgelines.js';
 import { deadEnds, DEAD_END_BASE } from '../world/deadends.js';
+import { SIGN_STYLES } from '../world/sbkit.js';
 
 const GREENS = [0x3f7f3c, 0x4a8a3e, 0x356f38, 0x5a9444, 0x447a4a];
 const UMBRELLA = [0xd8452c, 0x2c7fb8, 0xf0c030, 0x2fa88a, 0xf4f0e6, 0xe07aa0];
@@ -101,6 +102,33 @@ function makeTemplates(rng) {
   lamp.box(-0.06, -0.05, 2.0, 0.05, 6.62, 6.72, 0x4a4e52);
   lamp.box(1.35, -0.17, 2.12, 0.17, 6.68, 6.82, 0x3a3e42);
   lamp.quad(1.4, 6.675, -0.13, 2.08, 6.675, -0.13, 2.08, 6.675, 0.13, 1.4, 6.675, 0.13, 0xfff2c4, 0, -1, 0);
+
+  // The South Beach street kit's posts (world/sbkit.js LAMP_STYLES): the
+  // post here, the lamp (globe, lantern) in the glow layer (lampHead).
+  // Art Deco post, 4.8 m: a stepped cast base, a fluted teal column, a
+  // collar and a short neck for the globe.
+  const deco = (T.lampDeco = new MeshBuilder());
+  deco.cyl(0, 0, 0, 0.32, 0.2, 0.2, 6, 0x1f4a46, true, 0.6, 1);
+  deco.cyl(0, 0, 0.32, 0.62, 0.15, 0.12, 6, 0x24564f, false, 0.7, 1);
+  deco.cyl(0, 0, 0.62, 4.1, 0.075, 0.06, 6, 0x2a6a62, false, 0.8, 1.05);
+  deco.cyl(0, 0, 4.1, 4.22, 0.12, 0.12, 6, 0x1f4a46, true);
+  deco.cyl(0, 0, 4.22, 4.5, 0.05, 0.09, 6, 0x1f4a46);
+  // Mall post, 4.2 m: a slim white post and a drum lantern's cap.
+  const mall = (T.lampMall = new MeshBuilder());
+  mall.cyl(0, 0, 0, 0.25, 0.13, 0.13, 6, 0xd8d8d2, true, 0.7, 1);
+  mall.cyl(0, 0, 0.25, 3.75, 0.055, 0.05, 6, 0xf2f2ec);
+  mall.cyl(0, 0, 4.42, 4.52, 0.26, 0.2, 8, 0xe8e8e2, true);
+  // Acorn post, 4.4 m: black, a ribbed base and a crown under the globe.
+  const acorn = (T.lampAcorn = new MeshBuilder());
+  acorn.cyl(0, 0, 0, 0.55, 0.14, 0.09, 6, 0x1c1e20, false, 0.6, 1);
+  acorn.cyl(0, 0, 0.55, 3.75, 0.055, 0.05, 6, 0x24272a);
+  acorn.cyl(0, 0, 3.75, 3.9, 0.16, 0.12, 6, 0x1c1e20, true);
+  // Cobra head, 7 m, its arm along +x out over the road.
+  const cobra = (T.lampCobra = new MeshBuilder());
+  cobra.cyl(0, 0, 0, 0.9, 0.15, 0.11, 6, 0x6a6e72, false, 0.6, 1);
+  cobra.cyl(0, 0, 0.9, 6.75, 0.085, 0.06, 5, 0x7a7e82);
+  cobra.box(0, -0.04, 1.5, 0.04, 6.7, 6.78, 0x7a7e82);
+  cobra.box(1.3, -0.2, 2.1, 0.2, 6.66, 6.86, 0x8a8e92, 0x9a9ea2);
 
   // Bench facing +x.
   const bench = (T.bench = new MeshBuilder());
@@ -522,6 +550,32 @@ function sign(D, x, z, rot, w, y0, y1, r, color = 0xffffff, sh = 1) {
   D.wall(x - dx, z - dz, x + dx, z + dz, y0, y1, color, r.u0, r.v0, r.u1, r.v1, sh);
 }
 
+// A street kit lamp (world/sbkit.js): its post in the plain layer, its
+// globe or lantern in the glow layer (lit at night), on the post's top
+// (deco, mall, acorn) or at the end of the arm (cobra).
+function kitLamp(C, T, p, gy) {
+  const { x, z } = p, rot = p.rot || 0, P = C.plain.at(x, z), G = C.glow ? C.glow.at(x, z) : null;
+  switch (p.style) {
+    case 'deco':
+      P.add(T.lampDeco, x, gy, z, rot);
+      if (G) G.blob(x, gy + 4.72, z, 0.25, 0.25, 0.25, 0xfff4d8, 6, 3, 1, 1);
+      break;
+    case 'mall':
+      P.add(T.lampMall, x, gy, z, rot);
+      if (G) G.cyl(x, z, gy + 3.75, gy + 4.42, 0.19, 0.19, 6, 0xfff0cc);
+      break;
+    case 'acorn':
+      P.add(T.lampAcorn, x, gy, z, rot);
+      if (G) G.blob(x, gy + 4.12, z, 0.17, 0.3, 0.17, 0xffe8c0, 6, 3, 1, 1);
+      break;
+    default: {
+      P.add(T.lampCobra, x, gy, z, rot);
+      const ca = Math.cos(rot), sa = Math.sin(rot);
+      if (G) G.obox(x + ca * 1.7, z + sa * 1.7, 0.36, 0.16, gy + 6.6, gy + 6.66, rot, 0xfff2c4);
+    }
+  }
+}
+
 // The street templates are built once per city. Their random numbers
 // come first from the props stream; later calls skip the same count so
 // the rest of the stream (park flower beds) is unchanged.
@@ -785,7 +839,11 @@ export function addProps(C, own = null, side = true, lists = null) {
   for (const p of lists ? lists.props : city.props) {
     if (p.type === 'lamp') {
       lamps.push(p);
-      if (mine(p.x, p.z) && !(gone && gone(p.x, p.z))) C.plain.at(p.x, p.z).add(T.lamp, p.x, C.groundY(p.x, p.z) - 0.02, p.z, p.rot || 0, 1, (p.h || 7) / 7, 1);
+      if (mine(p.x, p.z) && !(gone && gone(p.x, p.z))) {
+        const gy = C.groundY(p.x, p.z) - 0.02;
+        if (p.style) kitLamp(C, T, p, gy);
+        else C.plain.at(p.x, p.z).add(T.lamp, p.x, gy, p.z, p.rot || 0, 1, (p.h || 7) / 7, 1);
+      }
       continue;
     }
     if (blocked(p.x, p.z)) continue;
@@ -884,16 +942,27 @@ export function addProps(C, own = null, side = true, lists = null) {
       }
       case 'streetsign': {
         // A real-map corner sign: one plate along each road (f.ra, f.rb
-        // its directions), names f.a and f.b from the plate atlas.
-        P.box(x - 0.045, z - 0.045, x + 0.045, z + 0.045, y, y + 3.4, 0x6a7076);
+        // its directions), names f.a and f.b from the plate atlas. South
+        // Beach: the post, finial and plate tint of its district's sign
+        // style (world/sbkit.js SIGN_STYLES).
+        const S = SIGN_STYLES[f.style] || SIGN_STYLES.standard;
+        P.box(x - 0.045, z - 0.045, x + 0.045, z + 0.045, y, y + 3.4, S.post);
+        if (S.band !== S.post) P.box(x - 0.055, z - 0.055, x + 0.055, z + 0.055, y + 2.3, y + 2.55, S.band);
+        if (S.finial) {
+          P.box(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y + 3.4, y + 3.48, S.band);
+          if (f.style === 'deco') P.cyl(x, z, y + 3.48, y + 3.62, 0.07, 0.02, 5, S.band, true);
+        }
         const plates = [[f.a, f.ra, y + 3.1], [f.b, f.rb, y + 2.78]];
         for (const [k, r, py] of plates) {
           const fx = -Math.sin(r) * 0.05, fz = Math.cos(r) * 0.05;
-          sign(D, x + fx, z + fz, r + Math.PI / 2, 1.05, py, py + 0.26, R['plate' + k]);
-          sign(D, x - fx, z - fz, r - Math.PI / 2, 1.05, py, py + 0.26, R['plate' + k]);
+          sign(D, x + fx, z + fz, r + Math.PI / 2, 1.05, py, py + 0.26, R['plate' + k], S.tint);
+          sign(D, x - fx, z - fz, r - Math.PI / 2, 1.05, py, py + 0.26, R['plate' + k], S.tint);
         }
         break;
       }
+      case 'bollard':
+        P.add(T.bollard, x, y, z, 0);
+        break;
       case 'umbrella': {
         const col = UMBRELLA[(v * UMBRELLA.length) | 0];
         const yy = -0.1;

@@ -485,7 +485,8 @@ export function curbSpot(city, G, e, d, side, want, r, kind, out) {
 }
 
 // Footprint radius of a street prop type (the disc that holds its solid).
-const RADIUS = { lamp: 0.18, streettree: 0.25, palmtree: 0.3, tree: 0.3, palm: 0.3, signal: 0.16, stopsign: 0.08, streetsign: 0.08, namesign: 0.08 };
+// (A planter is the one wider than the default: world/sbkit.js plants them on Lincoln Road.)
+const RADIUS = { lamp: 0.18, streettree: 0.25, palmtree: 0.3, tree: 0.3, palm: 0.3, signal: 0.16, stopsign: 0.08, streetsign: 0.08, namesign: 0.08, planter: 0.65 };
 export const propRadius = (type) => RADIUS[type] ?? 0.35;
 
 // Settles a city's street props on the real profile. `specs` maps a

@@ -25,6 +25,10 @@ const inStyleBox = (x, z) => x >= STRIP_BOX.x0 - STYLE_PAD && x <= STRIP_BOX.x1 
 export const NORTH_BOX = { x0: STRIP_BOX.x0 - STYLE_PAD, z0: -5600, x1: STRIP_BOX.x1 + 1300, z1: STRIP_BOX.z0 - STYLE_PAD };
 const inNorthBox = (x, z) => x >= NORTH_BOX.x0 && x <= NORTH_BOX.x1 && z >= NORTH_BOX.z0 && z < NORTH_BOX.z1;
 const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z));
+/** True where the district rules dress the place (the style box, and the north box in a build that reaches it). */
+export const sbStyled = styled;
+/** True where a styled point takes the north rows (Mid-Beach). */
+export const sbNorthAt = (city, x, z) => !!city.sbNorth && inNorthBox(x, z);
 
 const DECO_PASTEL = [0xf6c9c0, 0xf9e2a8, 0xbfe3dc, 0xc9d8f2, 0xf4d3e2, 0xd9efc2, 0xfbe9d0, 0xcfeef5, 0xe7d2f0, 0xfad7b0, 0xf2f0e6, 0xbde0c8];
 export const SB_DISTRICTS = {
@@ -59,7 +63,9 @@ export const SB_DISTRICTS = {
   lincoln: {
     name: 'Lincoln Road low shops', styles: ['stucco'], palette: [0xfffaf0, 0xf2f0e6, 0xf7efe0, 0xfbe9d0, 0xcfeef5, 0xf6c9c0], maxH: 18, floors: [1, 3],
     sign: 'flat shop boards, no blades over the walk', tree: 'palm',
-    furniture: 'planters, benches, cafe umbrellas on the walk', lighting: 'low lamps, lit shop windows',
+    furniture: 'planters, benches, cafe umbrellas on the walk', lighting: 'low lamps, lit shop windows, neon round the shop doors',
+    // Neon tubes on the shop fronts along the mall (world/sbkit.js shopNeon).
+    neon: [0xff3a8c, 0x2ee6ff, 0xb46aff, 0xfff06a, 0x59ff9a, 0xffb02e],
   },
   espanola: {
     name: 'Espanola Way', styles: ['stucco'], palette: [0xf5c9a8, 0xf0b9a0, 0xf2d0a0, 0xfbe9d0, 0xe8b89a], maxH: 14, floors: [2, 3],

@@ -611,8 +611,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     }
     for (let i = 0; i < lamps.length; i++) {
       const l = lamps[i];
-      const rot = l.rot || 0, h = l.h || 7;
-      const x = l.x + Math.cos(rot) * 1.75, z = l.z + Math.sin(rot) * 1.75;
+      // (arm: a street kit post lamp, world/sbkit.js, has its lamp on top.)
+      const rot = l.rot || 0, h = l.h || 7, arm = l.arm ?? 1.75;
+      const x = l.x + Math.cos(rot) * arm, z = l.z + Math.sin(rot) * arm;
       lp[i * 3] = x; lp[i * 3 + 1] = h * 0.975 - 0.12; lp[i * 3 + 2] = z;
       lc[i * 3] = 1; lc[i * 3 + 1] = 0.8; lc[i * 3 + 2] = 0.52;
       ls[i] = 2.2;

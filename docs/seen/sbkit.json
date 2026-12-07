@@ -1,0 +1,38 @@
+{
+  "item": "sbkit",
+  "pass": true,
+  "ms": 56468,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "lamps_deco": 436,
+    "lamps_mall": 89,
+    "lamps_acorn": 235,
+    "lamps_cobra": 1328,
+    "wrongLamp": 0,
+    "wrongSign": 0,
+    "signs": 263,
+    "furniture": 983,
+    "shopNeon": 34,
+    "programs": 58,
+    "maxTriangles": 172769,
+    "maxCalls": 120
+  },
+  "pictures": [
+    "docs/preview/seen-sbkit-oceandrive-day.png",
+    "docs/preview/seen-sbkit-lincoln-day.png",
+    "docs/preview/seen-sbkit-washington-day.png",
+    "docs/preview/seen-sbkit-midbeach-day.png",
+    "docs/preview/seen-sbkit-oceandrive-night.png",
+    "docs/preview/seen-sbkit-lincoln-night.png",
+    "docs/preview/seen-sbkit-washington-night.png",
+    "docs/preview/seen-sbkit-midbeach-night.png",
+    "docs/preview/seen-sbkit-sign-deco.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

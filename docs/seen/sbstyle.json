@@ -1,13 +1,13 @@
 {
   "item": "sbstyle",
   "pass": true,
-  "ms": 21326,
+  "ms": 57534,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": true,
+  "quick": false,
   "numbers": {
     "buildings_oceandrive": 162,
     "buildings_lummus": 7,
@@ -28,13 +28,20 @@
     "fronts": 60,
     "frontsWrong": 0,
     "programs": 58,
-    "maxTriangles": 202073,
-    "maxCalls": 134
+    "maxTriangles": 207423,
+    "maxCalls": 136
   },
   "pictures": [
     "docs/preview/seen-sbstyle-oceandrive.png",
+    "docs/preview/seen-sbstyle-lummus.png",
     "docs/preview/seen-sbstyle-collins.png",
-    "docs/preview/seen-sbstyle-flamingo.png"
+    "docs/preview/seen-sbstyle-oceanfront.png",
+    "docs/preview/seen-sbstyle-washington.png",
+    "docs/preview/seen-sbstyle-lincoln.png",
+    "docs/preview/seen-sbstyle-espanola.png",
+    "docs/preview/seen-sbstyle-flamingo.png",
+    "docs/preview/seen-sbstyle-fifth.png",
+    "docs/preview/seen-sbstyle-citycenter.png"
   ],
   "problems": [],
   "pageErrors": []

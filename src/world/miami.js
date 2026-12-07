@@ -19,6 +19,7 @@ import { buildCourses } from './courses.js';
 import { placeSecrets } from './secrets.js';
 import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
+import { applyStreetKit } from './sbkit.js';
 import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
@@ -4851,6 +4852,11 @@ export function createMiamiCity(data, opts = {}) {
   if (city.courseSpec) lazyField(city, 'courses', () => buildCourses(city));
   lap('places.courses');
   lap('places');
+  // ---- 12b. South Beach street kit (world/sbkit.js): lamps, sign styles,
+  // sidewalk furniture, palms and shop neon by district, wherever the
+  // district styles apply. ----
+  if (sbStrip) graphStats.streetKit = applyStreetKit(city, props, furniture, spec, (item) => SPEC.get(item), trimAt);
+  lap('streetkit');
   // ---- 13. Street props on the real profile, off the drivable surface. ----
   settleStreetPropsLater(city, SPEC, graphStats, 'streetProps');
   // The other parking lots' spots at the first read (see lotsAndBays):

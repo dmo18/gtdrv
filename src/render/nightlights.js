@@ -122,8 +122,10 @@ export function bakeLampLight(lamps, glows = []) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   const spots = [];
   for (const l of lamps) {
-    const rot = l.rot || 0, h = l.h || 7;
-    spots.push(l.x + Math.cos(rot) * 1.75, l.z + Math.sin(rot) * 1.75, 6 + h * 0.85, 1);
+    // (arm: how far the lamp hangs out from its post; a street kit post
+    // lamp, world/sbkit.js, has none.)
+    const rot = l.rot || 0, h = l.h || 7, arm = l.arm ?? 1.75;
+    spots.push(l.x + Math.cos(rot) * arm, l.z + Math.sin(rot) * arm, 6 + h * 0.85, 1);
   }
   for (const e of glows) if (e.size >= 5 && e.y > 3) spots.push(e.x, e.z, 10 + e.size, 0.8);
   for (let i = 0; i < spots.length; i += 4) {
