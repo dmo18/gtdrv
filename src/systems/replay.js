@@ -6,6 +6,11 @@
 // 0.25x and EXIT. Playback holds the world paused and only moves the meshes
 // of crafts that still exist (never their state); on the way out every mesh
 // is drawn from its craft again. The panel is guarded without a document.
+//
+// save(label) keeps a copy of the clip as it is now (a story moment: C4's
+// landing, docs/DESIGN_PLAY.md 2.4), in a second buffer made on the first
+// save; openSaved() plays that copy instead of the live record. The copy
+// lives for the session (it holds references to the crafts, not a file).
 import {
   createReplayBuffer, createRecorder, createReplayPlayer, replayCamera, panAnchorTime, makePose, SHOTS, SPEEDS,
 } from '../core/replay.js';
@@ -16,7 +21,11 @@ const SHOT_NAMES = SHOTS.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 export function createReplaySystem(game, doc = typeof document !== 'undefined' ? document : null) {
   const buffer = createReplayBuffer();
   const rec = createRecorder(buffer);
-  const player = createReplayPlayer(buffer);
+  let kept = null; // the saved clip (save), made once
+  let keptLabel = '';
+  let src = buffer; // the clip playing: the live record or the saved one
+  const clip = { get duration() { return src.duration; } };
+  const player = createReplayPlayer(clip);
   const ep = makePose(), own = makePose(), anchor = makePose();
   const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
   const keepPerson = { x: 0, y: 0, z: 0, ry: 0, has: false };
@@ -64,9 +73,38 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     get active() { return player.active; },
     /** Seconds of clip held now. */
     get seconds() { return buffer.duration; },
+    /** The saved clip's label ('' when none) and length in seconds. */
+    get savedLabel() { return kept && kept.filled > 1 ? keptLabel : ''; },
+    get savedSeconds() { return kept ? kept.duration : 0; },
+    /**
+     * Keeps a copy of the clip as it is now under `label` (one saved clip;
+     * a new save replaces it). Returns its length in seconds (0: nothing kept).
+     */
+    save(label = 'Clip') {
+      if (buffer.filled < 2) return 0;
+      if (!kept) kept = createReplayBuffer({ seconds: buffer.frames / buffer.hz, hz: buffer.hz, maxEnt: buffer.maxEnt });
+      kept.clear();
+      for (let k = 0; k < buffer.filled; k++) {
+        kept.begin(buffer.timeAt(k));
+        const n = buffer.countAt(k);
+        for (let j = 0; j < n; j++) {
+          kept.push(buffer.refAt(k, j), buffer.valueAt(k, j, 0), buffer.valueAt(k, j, 1), buffer.valueAt(k, j, 2), buffer.valueAt(k, j, 3), buffer.valueAt(k, j, 4), buffer.valueAt(k, j, 5));
+        }
+        kept.commit();
+      }
+      keptLabel = String(label);
+      if (game.events) game.events.emit('replaySaved', keptLabel, kept.duration);
+      return kept.duration;
+    },
+    /** Plays the saved clip (as open() plays the live one). False with none. */
+    openSaved() {
+      if (!kept || kept.filled < 2) return false;
+      return sys.open(kept);
+    },
     /** Opens the replay. False with under a second of record, or another full screen open. */
-    open() {
+    open(which = buffer) {
       if (player.active || (game.photoMode && game.photoMode.active)) return false;
+      src = which === kept && kept ? kept : buffer;
       if (!player.start()) {
         if (game.hud && game.hud.toast) game.hud.toast('No replay yet: play a few seconds first', 2.5, 'info');
         return false;
@@ -133,8 +171,8 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       if (!player.active) return;
       const t = player.t;
       let hasOwn = false;
-      for (let j = 0; j < buffer.maxEnt; j++) {
-        if (!buffer.entityAt(t, j, ep)) break;
+      for (let j = 0; j < src.maxEnt; j++) {
+        if (!src.entityAt(t, j, ep)) break;
         if (j === 0) {
           own.ref = ep.ref; own.x = ep.x; own.y = ep.y; own.z = ep.z; own.heading = ep.heading; own.pitch = ep.pitch; own.roll = ep.roll;
           hasOwn = true;
@@ -144,7 +182,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       const c = game.camera;
       if (!c || !hasOwn) return;
       if (own.ref && own.ref.kind === 'boat' && Number.isFinite(game.seaY)) own.y += game.seaY;
-      const a = buffer.entityAt(panAnchorTime(buffer.duration), 0, anchor) || own;
+      const a = src.entityAt(panAnchorTime(src.duration), 0, anchor) || own;
       replayCamera(player.k, own, a, cam);
       c.position.set(cam.x, cam.y, cam.z);
       c.lookAt(cam.lx, cam.ly, cam.lz);

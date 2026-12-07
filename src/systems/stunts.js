@@ -40,16 +40,21 @@ export function createStunts(game, opts = {}) {
   };
   let rampIndex = createGridIndex(spots.length, rampBox, 64);
   const rampIds = [];
+  // The highest ramp under (x, z): where a mission's pad runs into its ramp
+  // (C4's pier deck) the craft climbs the ramp. Ramps that do not overlap
+  // give the same answer as before.
   function rampNear(x, z, water) {
     rampIndex.near(x, z, 0, rampIds);
+    let best = null, bh = 0;
     for (let j = 0; j < rampIds.length; j++) {
       const sp = spots[rampIds[j]];
       if (sp.water !== water) continue;
       const dx = x - sp.x, dz = z - sp.z;
       if (dx * dx + dz * dz > sp.r * sp.r) continue;
-      if (rampHeight(sp, x, z) > 0) return sp;
+      const y = rampHeight(sp, x, z);
+      if (y > bh) { bh = y; best = sp; }
     }
-    return null;
+    return best;
   }
   function groundNear(x, z, water) {
     rampIndex.near(x, z, 0, rampIds);
@@ -91,7 +96,8 @@ export function createStunts(game, opts = {}) {
   function award(v, r, spot) {
     const prog = game.progress;
     let best = false;
-    if (r.medal && prog && prog.medals) {
+    // A story mission's ramp (addSpot with spot.mission) scores but keeps no medal of its own.
+    if (r.medal && prog && prog.medals && !spot.mission) {
       const prev = prog.medals[spot.id] || null;
       if (medalRank(r.medal) > medalRank(prev)) {
         prog.medals[spot.id] = r.medal;
@@ -155,8 +161,10 @@ export function createStunts(game, opts = {}) {
     const st = v.air;
     const dir = v.vx * spot.ax + v.vz * spot.az;
     const fwd = v.vx * Math.cos(v.heading) + v.vz * Math.sin(v.heading);
+    // A mission ramp's boost (mercy: the speed needed drops) throws the craft as if it came faster.
+    const k = spot.boost > 0 ? spot.boost : 1;
     // Nose up the slope; a car going up backwards tips the other way.
-    beginAir(st, v.x, v.y || 0, v.z, v.vx, vy, v.vz, fwd >= 0 ? spot.angle : -spot.angle, 0);
+    beginAir(st, v.x, v.y || 0, v.z, v.vx * k, vy * k, v.vz * k, fwd >= 0 ? spot.angle : -spot.angle, 0);
     st.spot = spot;
     st.heading = v.heading;
     st.dir = dir;
@@ -252,14 +260,36 @@ export function createStunts(game, opts = {}) {
     v.meshDirty = true;
   }
 
+  let indexDirty = false;
   const sys = {
     name: 'stunts',
     spots,
     markers: marks,
+    /**
+     * A story mission's ramp (or landing pad) from world/stunts.js makeSpot,
+     * live until removeSpot. No map icon, start pillar or medal; its mesh is
+     * the mission's own (render/jobprops.js makeRampTrailer). spot.boost > 0
+     * scales the launch (mercy). Returns the spot.
+     */
+    addSpot(spot) {
+      if (!spot || spots.indexOf(spot) >= 0) return spot;
+      spot.mission = true;
+      spots.push(spot);
+      indexDirty = true;
+      return spot;
+    },
+    removeSpot(spot) {
+      const i = spot ? spots.indexOf(spot) : -1;
+      if (i < 0) return false;
+      spots.splice(i, 1);
+      indexDirty = true;
+      // A craft still in the air off it lands by the ground under it (the spot is only read at launch and landing).
+      return true;
+    },
     fixedUpdate(dt) {
       const vs = game.vehicles;
       if (!vs || !spots.length) return;
-      if (rampIndex.n !== spots.length) rampIndex = createGridIndex(spots.length, rampBox, 64); // ramps added
+      if (indexDirty || rampIndex.n !== spots.length) { indexDirty = false; rampIndex = createGridIndex(spots.length, rampBox, 64); } // ramps added or removed
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i];
         if (!v || v.removed || v.tossing || (v.kind !== 'car' && v.kind !== 'boat')) continue;

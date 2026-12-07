@@ -129,9 +129,40 @@ const ROWS = [
     ],
     par: { time: 75, style: 3000 }, reward: ['bike-street', 'outfit-stunt'],
   },
-  stub('C2', 'C', 'Wrecking Hour', ['weapon-thumper']),
-  stub('C3', 'C', 'Wrong Way Derby', ['weapon-fizzpop', 'outfit-gold']),
-  stub('C4', 'C', 'The Big Splash', ['car-tidewinder']),
+  // C2 to C4: filled by package 9 (content in world/sbchainc.js, systems/storychainc.js).
+  {
+    id: 'C2', chain: 'C', giver: 'kip', title: 'Wrecking Hour',
+    brief: ['The Anchors put cabanas on my sand.', 'Sixty seconds in a crew cab. Flatten it.'],
+    needs: [], start: { street: 'Ocean Drive', cross: '12th Street' },
+    stages: [
+      { kind: 'board', text: 'Take the crew cab', checkpoint: true, limit: 0 },
+      { kind: 'go', text: 'Onto the sand', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Smash 25 props, wreck 3 cars', checkpoint: true, limit: 60, need: 25 },
+    ],
+    par: { time: 60, style: 0 }, reward: ['weapon-thumper'],
+  },
+  {
+    id: 'C3', chain: 'C', giver: 'kip', title: 'Wrong Way Derby',
+    brief: ['Collins at sunset. The wrong way.', 'Ten head on misses in sixty seconds.'],
+    needs: [], start: { street: 'Collins Avenue', cross: '15th Street' },
+    stages: [
+      { kind: 'board', text: 'Take Kip\'s muscle car', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: '10 head on misses', checkpoint: true, limit: 60, need: 10 },
+    ],
+    par: { time: 50, style: 0 }, reward: ['weapon-fizzpop', 'outfit-gold'],
+  },
+  {
+    id: 'C4', chain: 'C', giver: 'kip', title: 'The Big Splash',
+    brief: ['A ramp on the pier. Brine\'s boat below.', 'Land on the sand bar. Everyone is watching.'],
+    needs: [], start: { street: 'Ocean Drive', cross: '10th Street' },
+    stages: [
+      { kind: 'board', text: 'Take Kip\'s stunt car', checkpoint: true, limit: 0 },
+      { kind: 'go', text: 'Run up on the beach', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Jump to the sand bar', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Stuck it!', limit: 0 },
+    ],
+    par: { time: 60, style: 0 }, reward: ['car-tidewinder'],
+  },
   // Chain D
   stub('D1', 'D', 'Money Shot', ['outfit-press', 'camera-zoom']),
   stub('D2', 'D', 'Tail Light', []),

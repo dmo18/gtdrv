@@ -12,8 +12,9 @@ const BASE = 0x3a3d42;
 const CANVAS = 0xf4efe6;
 const GOLD = 0xe8c25a;
 // Boxes per prop: a flag is a base, a pole, the cloth and its gold anchor
-// band; a cabana is four posts, a white valance, the violet roof and its peak.
-export const PARTS = { flag: 4, cabana: 7 };
+// band; a cabana is four posts, a white valance, the violet roof and its peak;
+// a signboard (Kip's C2 beach, systems/storychainc.js) two legs, the board and its gold rule.
+export const PARTS = { flag: 4, cabana: 7, sign: 4 };
 export const FLAG_H = 5.6; // m: the top of the pole
 
 export function createTurfProps(scene, props) {
@@ -55,6 +56,11 @@ export function createTurfProps(scene, props) {
       // The cloth hangs off the pole sideways (along the street), facing the road.
       box(0, FLAG_H - 1.5, 1.12, 0.06, 1.4, 2.2, VIOLET);
       box(0, FLAG_H - 0.92, 1.12, 0.07, 0.22, 2.22, GOLD);
+    } else if (p.kind === 'sign') {
+      box(0, 0, 0.8, 0.1, 1.2, 0.1, POLE);
+      box(0, 0, -0.8, 0.1, 1.2, 0.1, POLE);
+      box(0, 1.1, 0, 0.08, 1.0, 2.0, VIOLET);
+      box(0, 1.85, 0, 0.09, 0.14, 2.02, GOLD);
     } else {
       const h = 2.4, s = 1.35;
       box(s, 0, s, 0.09, h, 0.09, CANVAS);

@@ -582,11 +582,18 @@ export function createHud(root) {
   // 'medal' pop it harder and flash the screen edge (not under reduced motion).
   // Web animations, not class changes: nothing here forces a layout in the middle of a step.
   function flowPop(kind, tier) {
+    // Heat Wave (systems/flow.js): the edge glow holds in the x5 color while it runs (a steady glow, no motion).
+    if (kind === 'wave') {
+      flashEl.style.setProperty('--flashc', TIER_COLORS[5]);
+      flashEl.style.opacity = tier ? '0.6' : '';
+      flashEl.classList.toggle('rw-wave', !!tier);
+      return;
+    }
     const big = kind !== 'feed';
     if (!comboEl.animate || (calm && calm.matches)) return;
     comboEl.animate(big ? POP_BIG : POP_SMALL, big ? POP_BIG_T : POP_SMALL_T);
     if (!big) return;
-    flashEl.style.setProperty('--flashc', FLASH_COLORS[kind] || TIER_COLORS[Math.max(1, Math.min(5, tier | 0))]);
+    if (!flashEl.classList.contains('rw-wave')) flashEl.style.setProperty('--flashc', FLASH_COLORS[kind] || TIER_COLORS[Math.max(1, Math.min(5, tier | 0))]);
     flashEl.animate(FLASH_KEYS, kind === 'bank' || kind === 'medal' ? FLASH_LONG_T : FLASH_T);
   }
   function eventPop() {

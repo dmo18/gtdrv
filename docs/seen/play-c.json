@@ -1,0 +1,48 @@
+{
+  "item": "play-c",
+  "pass": true,
+  "ms": 54022,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "c1Started": 1,
+    "c1Jumps": 3,
+    "c1Total": 6884,
+    "c1Done": 1,
+    "c1Medal": 3,
+    "c1Misses": 0,
+    "c4Started": 1,
+    "c4Splash": 1,
+    "c4BackSeconds": 1.02,
+    "c4Landed": 1,
+    "c4Apex": 1,
+    "c4Done": 1,
+    "c4Clip": 1,
+    "c4ClipSeconds": 20,
+    "tidewinder": 1,
+    "waveTier": 5,
+    "waveOn": 1,
+    "waveBoostFull": 1,
+    "waveEdge": 1,
+    "waveEnded": 1,
+    "calls": 103,
+    "triangles": 159012,
+    "programs": 58,
+    "pageErrors": 0
+  },
+  "pictures": [
+    "docs/preview/seen-play-c-c1-runup.png",
+    "docs/preview/seen-play-c-c1-buses.png",
+    "docs/preview/seen-play-c-c1-landed.png",
+    "docs/preview/seen-play-c-c4-back.png",
+    "docs/preview/seen-play-c-c4-over-boat.png",
+    "docs/preview/seen-play-c-c4-landed.png",
+    "docs/preview/seen-play-c-heatwave.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

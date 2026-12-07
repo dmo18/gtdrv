@@ -47,6 +47,7 @@ import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createStorySystem } from './systems/story.js';
 import { createStorySlice } from './systems/storyslice.js';
+import { createStoryChainC } from './systems/storychainc.js';
 import { createTurfSystem } from './systems/turf.js';
 import { createEncounters } from './systems/encounters.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
@@ -552,6 +553,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
   game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
+  game.addSystem(createStoryChainC(game)); // Chain C, Saturday Smash (package 9), laid over game.story
   game.addSystem(createTurfSystem(game)); // game.turf (docs/DESIGN_PLAY.md package 5): meters, map tint, Anchor props, crew placement
   game.addSystem(createEncounters(game)); // game.encounters (docs/DESIGN_PLAY.md package 6): the street encounter director (after turf, crew, police, jobs and the story host, which it reads)
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
@@ -751,6 +753,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
           continue;
         }
         if (a.kind !== 'car') continue;
+        // A story prop car (chain C's buses, `flyOver`) is passed over by a car in the air: its solid is in the collision world.
+        if ((a.flyOver && b.air && b.air.on) || (b.flyOver && a.air && a.air.on)) continue;
         if (collideVehicles(a, b)) {
           a.asleep = false;
           b.asleep = false;

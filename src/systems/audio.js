@@ -33,6 +33,7 @@ const OTHER_RANGE = 70; // meters for other craft engines
 const OTHERS = 4;
 const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
+const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
 const SLICE_MS = 5; // generation budget per slice
 
 // Default bus levels (the master is set separately). Engines sit under
@@ -88,6 +89,7 @@ export function createAudio(game) {
   let radioPlayer = null;
   let wantStation = 'off';
   let sirenDuckV = 1;
+  let waveOn = false; // a flow Heat Wave (systems/flow.js): the music steps up
   let boomDuck = null; // world ambience ducking under explosions
   let bassIn = null;
   let resumeAt = 0;
@@ -1485,7 +1487,7 @@ export function createAudio(game) {
     radioPlayer.tick(now, canListen(m), play && !hidden);
     // music steps back under a close siren, on its own gain after the explosion duck
     if (sirenDuck) {
-      const want = sirenNear ? 0.55 : 1;
+      const want = (sirenNear ? 0.55 : 1) * (waveOn ? WAVE_MUSIC : 1);
       if (want !== sirenDuckV) {
         sirenDuckV = want;
         sirenDuck.gain.setTargetAtTime(want, now, 0.2);
@@ -1746,6 +1748,7 @@ export function createAudio(game) {
         ev.on('ui', guard(() => uiShot('click', 0.5))),
         ev.on('reward', guard(() => uiShot('chime', 0.6))),
         ev.on('flowTier', guard(onFlowTier)),
+        ev.on('heatWave', guard((on) => { waveOn = !!on; })),
         ev.on('fail', guard(() => uiShot('fail', 0.6))),
         ev.on('checkpoint', guard(() => uiShot('checkpoint', 0.5))),
         ev.on('splash', guard(onSplash)),

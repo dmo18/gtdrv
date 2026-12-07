@@ -9,6 +9,11 @@
 // stunts (air time, drifts, near misses), takedowns and escapes come
 // through systems/score.js `add`, which hands them over when game.flow
 // exists. The logic runs in node tests (no DOM, no three.js needed).
+//
+// Heat Wave (core/flow.js, docs/DESIGN_PLAY.md 3.1): at x5 the player's
+// BOOST refills and stays full, the edge flash holds in the x5 color
+// (hud.flowPop('wave', on)), every source pays double and the music gets
+// louder (the 'heatWave' event, systems/audio.js), for WAVE_S seconds.
 import { createFlow, CRASH_MPS, TIER_MAX } from '../core/flow.js';
 import { loopOf, recordBank, addTotal, noteBest, noteVehicle, addDistance } from '../core/records.js';
 import { regionSlug } from '../world/eventspots.js';
@@ -121,6 +126,10 @@ export function createFlowSystem(game) {
       sound('fail');
       if (h && h.flowPop) h.flowPop('crash', 1);
       nmChain = 0;
+    } else if (kind === 'wave') {
+      if (a) { sys.waves++; callout('HEAT WAVE  x2 pay', 2.2); kick(0, 3); }
+      if (h && h.flowPop) h.flowPop('wave', a ? 1 : 0);
+      if (events) events.emit('heatWave', !!a);
     }
   }
   const flow = createFlow(onFlow);
@@ -137,7 +146,7 @@ export function createFlowSystem(game) {
     quiet = false;
     if (got > 0) {
       const L = loop();
-      if (kind === 'nearMiss' || kind === 'oncoming' || kind === 'shave') { nmChain++; addTotal(L, 'nearMiss', 1); sys.passes++; }
+      if (kind === 'nearMiss' || kind === 'oncoming' || kind === 'shave') { nmChain++; addTotal(L, 'nearMiss', 1); sys.passes++; if (kind === 'oncoming') sys.headOns++; }
       else if (kind === 'overtake') { addTotal(L, 'passes', 1); sys.passes++; }
       else if (kind === 'drift') addTotal(L, 'drifts', 1);
       else if (kind === 'air' || kind === 'jump' || kind === 'stunt') addTotal(L, 'jumps', 1);
@@ -181,6 +190,7 @@ export function createFlowSystem(game) {
     const sp = Math.abs(v.speed || 0);
     // Standing or crawling, the player is the one hit (a car into the back of one waiting to bank): no crash.
     if (preSpeed <= CRAWL_MPS || sp > preSpeed * HARD_STOP) return;
+    if (!(flow.crashGap > 0)) sys.crashes++;
     flow.crash();
   }
   function onImpact(v, impact) {
@@ -237,8 +247,11 @@ export function createFlowSystem(game) {
     name: 'flow',
     core: flow,
     feed,
-    // Counters the street events read (they only ever grow).
-    passes: 0, smashes: 0, rams: 0, wrecks: 0,
+    // Counters the street events read (they only ever grow). headOns: head-on
+    // misses; crashes: hard crashes the flow counted (story missions read both).
+    passes: 0, smashes: 0, rams: 0, wrecks: 0, headOns: 0, crashes: 0, waves: 0,
+    /** Seconds of Heat Wave left (0: none). */
+    get wave() { return flow.wave; },
     get run() { return flow.run; },
     get tier() { return flow.tier; },
     get meter() { return flow.meter; },
@@ -265,6 +278,8 @@ export function createFlowSystem(game) {
       facts.canBank = !eventOn && !(v && (v.kind === 'plane' || v.kind === 'heli') && (v.y || 0) > 2);
       if (v && v.kind === 'car' && speed > PASS_SPEED && !v.wrecked) passes(v, speed);
       flow.step(dt, facts);
+      // Heat Wave: BOOST refills and stays full.
+      if (flow.wave > 0 && v && v.boostMeter >= 0) { v.boostMeter = 1; v.boostLock = false; }
       preSpeed = speed;
       if (v && v.kind === 'car') noteBest(loop(), 'mph', speed * 2.23694);
       // Distance by region (the total is the economy's).

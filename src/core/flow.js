@@ -9,6 +9,12 @@
 // (bonus per tier), by finishing a street event, or when the flow has gone
 // cold. A hard crash costs tiers and a share of the run, a wreck or a bust
 // the whole run. The banked score is never touched.
+//
+// Heat Wave (docs/DESIGN_PLAY.md 3.1): reaching x5 starts WAVE_S seconds in
+// which every source pays WAVE_PAY times and the meter does not drain (the
+// game keeps BOOST full and holds the edge flash, systems/flow.js). It ends
+// when the time is up, on a hard crash, a bank or a wipe. x1 to x4 pay and
+// fill exactly as before: the wave only ever runs at x5.
 export const TIER_MAX = 5;
 export const FILL = { // meter units per source (1.0 is one tier at x1)
   nearMiss: 0.25, oncoming: 0.35, shave: 0.1, overtake: 0.12, drift: 0.2, air: 0.3, jump: 0.3, speed: 0.03,
@@ -31,12 +37,15 @@ export const CRASH_MPS = 8; // an impact harder than this is a hard crash
 export const CRASH_TIERS = 2, CRASH_LOSS = 0.2; // tiers and share of the run lost
 export const CRASH_GAP_S = 1; // one crash penalty per this long
 export const MAX_RUN = 1000000, MAX_EVENT = 20000;
+export const WAVE_S = 10; // s of Heat Wave from reaching x5
+export const WAVE_PAY = 2; // every source pays this many times during it
 
 const need = (tier) => 1 + TIER_COST * (tier - 1);
 
 // emit(kind, a, b): 'feed' (source, points), 'tier' (new tier, up),
 // 'bank' (amount, how: 'stop' | 'cool' | 'event'), 'crash' (lost, tier),
-// 'wipe' (lost). Optional.
+// 'wipe' (lost), 'wave' (true when a Heat Wave starts, false when it ends).
+// Optional.
 export function createFlow(emit = null) {
   const st = {
     run: 0, // points not banked yet
@@ -52,6 +61,8 @@ export function createFlow(emit = null) {
     banked: 0, // total banked through this object
     best: 0, // biggest single bank
     last: '', // last source (for the HUD)
+    wave: 0, // seconds of Heat Wave left (0: none)
+    waves: 0, // Heat Waves started through this object
   };
   const say = emit || (() => {});
 
@@ -60,7 +71,7 @@ export function createFlow(emit = null) {
   st.feed = function feed(kind, points, seconds = 0) {
     if (!(points > 0) || !Number.isFinite(points)) return 0;
     const src = Object.hasOwn(FILL, kind) ? kind : 'other';
-    const amount = Math.min(MAX_EVENT, Math.round(points)) * st.tier;
+    const amount = Math.min(MAX_EVENT, Math.round(points)) * st.tier * (st.wave > 0 ? WAVE_PAY : 1);
     st.run = Math.min(MAX_RUN, st.run + amount);
     st.count++;
     st.last = src;
@@ -75,13 +86,25 @@ export function createFlow(emit = null) {
       if (st.tier > st.peak) st.peak = st.tier;
       st.meter = Math.min(1, CARRY + over / need(st.tier));
       say('tier', st.tier, true);
+      if (st.tier === TIER_MAX) {
+        st.wave = WAVE_S;
+        st.waves++;
+        say('wave', true);
+      }
     }
     if (st.meter > 1) st.meter = 1;
     st.hold = HOLD_S - HOLD_STEP * (st.tier - 1);
     return amount;
   };
 
+  function endWave() {
+    if (st.wave === 0) return;
+    st.wave = 0;
+    say('wave', false);
+  }
+
   function reset() {
+    endWave();
     st.run = 0;
     st.tier = 1;
     st.meter = 0;
@@ -111,6 +134,7 @@ export function createFlow(emit = null) {
     if (st.crashGap > 0) return 0;
     st.crashGap = CRASH_GAP_S;
     if (st.tier === 1 && !(st.run > 0)) return 0;
+    endWave(); // a hard crash ends a Heat Wave early
     const lost = Math.round(st.run * CRASH_LOSS);
     st.run -= lost;
     st.tier = Math.max(1, st.tier - CRASH_TIERS);
@@ -138,6 +162,11 @@ export function createFlow(emit = null) {
     const driving = !!(facts && facts.driving);
     const air = !!(facts && facts.airborne);
     if (st.crashGap > 0) st.crashGap -= dt;
+    // Heat Wave: counted down in the fixed steps (WAVE_S at 1/60 s is 600 steps).
+    if (st.wave > 0) {
+      st.wave -= dt;
+      if (st.wave <= 1e-9) endWave();
+    }
     // Speed as a source.
     if (driving && !air && speed >= SPEED_MPS) {
       st.speedT += dt;
@@ -146,8 +175,10 @@ export function createFlow(emit = null) {
         st.feed('speed', SPEED_POINTS);
       }
     } else st.speedT = 0;
-    // Hold, then drain (frozen in the air, halved at speed).
-    if (st.hold > 0) st.hold -= dt;
+    // Hold, then drain (frozen in the air and in a Heat Wave, halved at speed).
+    if (st.wave > 0) {
+      if (st.hold > 0) st.hold -= dt;
+    } else if (st.hold > 0) st.hold -= dt;
     else if (!air && (st.meter > 0 || st.tier > 1)) {
       const rate = (DRAIN + DRAIN_STEP * (st.tier - 1)) * (driving && speed >= FAST_MPS ? 0.5 : 1);
       st.meter -= rate * dt;
