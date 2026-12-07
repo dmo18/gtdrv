@@ -14,6 +14,7 @@ import { PASS_POINTS, SMASH_POINTS, SMASH_CHAIN_BONUS, RAM_POINTS } from '../src
 import { BANK_STILL_S, BANK_BONUS, CRASH_LOSS } from '../src/core/flow.js';
 import { trapTargets, missTargets, jumpTargets, dashTargets, dashLimit, heatTargets, wreckTargets, mph } from '../src/core/streetevents.js';
 import { regionCity } from './regionfixture.js';
+import { QUIET_S } from '../src/core/quietstart.js';
 import { placeEvents } from '../src/world/eventspots.js';
 
 const DT = 1 / 60;
@@ -461,6 +462,25 @@ test('the first run does not call the police for a bump or speed; the police bea
   heat.points = 1;
   g.tick();
   assert.equal(heat.points, 1, 'without the intro the police rules are as always');
+});
+
+// 0.19.1, the owner on the live 0.19.0: "Police don't chase you". The first
+// beat was not won, so nothing a new player did ever raised a star.
+test('the first run forgives a bump only in its first minute (or while it runs), and never violence', () => {
+  const g = world({ intro: true });
+  const t = g.tutorialSys, heat = g.police.heat;
+  g.run(0.1);
+  assert.equal(t.introStep, 'run');
+  g.police.violentAt = g.time;
+  heat.points = 1;
+  g.tick();
+  assert.equal(heat.points, 1, 'shots, people hurt, a car blown up, a car stolen: never forgiven');
+  g.police.violentAt = -1;
+  g.run(QUIET_S + 1);
+  assert.equal(t.introStep, 'run', 'the first beat still not won');
+  heat.points = 1;
+  g.tick();
+  assert.equal(heat.points, 1, 'past the first minute a ram calls the police');
 });
 
 test('the first run: a queue standing at a light ahead in the lane is taken away, moving cars near by stay', () => {

@@ -37,7 +37,7 @@ import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
-  createHeat, resetHeat, updateHeat, updateBust, escapeReward,
+  createHeat, resetHeat, updateHeat, updateBust, escapeReward, HEAVY_SPEEDING,
 } from '../core/heat.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
@@ -62,6 +62,16 @@ export const OFFICERS_MAX = 4;
 export const TANK_DELAY = 8, TANK_REPEAT = 60; // s after the fifth star / after losing a tank
 export const TANK_MAX = 1;
 const HELI_DELAY = 6, HELI_REPEAT = 30; // s after the third star / after losing a heli
+// A crime called in (the first star): the units know where the player is
+// for up to this long, until one of them has the player in sight. Before
+// 0.19.1 the escape clock ran from the first second, while the one unit was
+// still 120 to 200 m off behind the blocks, and the one star went out after
+// 12 s before any car came near (the owner on the live 0.19.0: "Police
+// don't chase you").
+export const REPORT_T = 30;
+// Blowing past a patrol car: this close, at heavy speed (TOWN_LIMIT +
+// HEAVY_SPEEDING), in its sight. Once per car in PASS_COOL s.
+export const PASS_NEAR = 25, PASS_COOL = 10;
 
 // Did the player ram `other` hard enough to count? Only traffic and police
 // cars count, and only when the player was the faster one into the hit:
@@ -112,6 +122,12 @@ const lanesFrom = (e, from) => lanesPerDirection(e, from === e.a);
 // May a car pull onto the other side of this street to overtake? Two-way
 // with no median between (a one-way or a divided road has curb there).
 const otherSideFree = (e) => !(e.median > 0) && (e.lanesF === undefined || (e.lanesF > 0 && e.lanesB > 0));
+// May a car pull out to the left round a car standing in its lane? The
+// other side of a two-way street as above, or on a one-way the roadway left
+// of its lane (passRoom checks it is roadway). (0.19.1: a cruiser on Ocean
+// Drive, one lane one way, stood 6 s behind a car its driver had left in the
+// lane, the player driving off.)
+const passSideFree = (e) => otherSideFree(e) || (!(e.median > 0) && e.lanesF !== undefined && (e.lanesF === 0 || e.lanesB === 0));
 // Is a car-wide strip along the straight line from (x0, z0) to (x1, z1) on
 // the roadway (city surfaceAt 1)? The middle line and two lines `hw` m to
 // each side, every 2 m. (Five points on the middle line let a car cut a
@@ -1020,7 +1036,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
       // The other side of the street only where there is one: two-way,
       // no median between (a one-way or a divided road has curb there).
       // One lane over (4 m put it on the far parking lane of a 9.6 m street).
-      else if (otherSideFree(E) && passRoom(cop, v, E)) {
+      else if (passSideFree(E) && passRoom(cop, v, E)) {
         const out = -(E.laneW || 3.3);
         if (ctx.vehicles) {
           const g0 = laneGap(cop, v, ctx.vehicles, target, 0), g1 = laneGap(cop, v, ctx.vehicles, target, out);
@@ -1049,7 +1065,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // Closing in along the road: no faster than it can still follow the
     // lane when it gets there (no overshoot onto a curb near the target).
     if (dist < DIRECT_IN * 3) vt = Math.min(vt, tsp + Math.max(6, (dist - DIRECT_IN * 0.5) * 0.45));
-    const pt = otherSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0;
+    const pt = passSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0;
     cop.pass += clamp(pt - cop.pass, -4 * dt, 4 * dt);
   }
   vt = Math.min(direct ? vt * (cop.pace || 1) : vt, V_AVENUE);
@@ -1315,8 +1331,12 @@ export function placeBlock(city, e, t, forward, spec, out = BLK) {
 
 // --- The game system. ---
 
-const SPAWN_MIN = 120, SPAWN_MAX = 200;
-const SPAWN_NEAR = 70; // m: a chase car may start this near behind buildings
+const SPAWN_MIN = 120, SPAWN_MAX = 200; // m: a patrol car starts this far off
+const SPAWN_NEAR = 70; // m: no spawn road ends nearer than this
+// A chase car starts 150 to 300 m off, out of the player's sight (in sight
+// only from CHASE_SEEN_MIN on). Before 0.19.1 one could start 70 m off
+// behind a block, or in plain sight at 120 m.
+export const CHASE_MIN = 150, CHASE_MAX = 300, CHASE_SEEN_MIN = 230;
 const PATROL_DESPAWN = 280, CHASE_DESPAWN = 320;
 const LEAVE_GONE = 130;
 const CLEARANCE = 12;
@@ -1330,6 +1350,7 @@ const OFFICER_THINK = 0.2;
 const STALL_OUT = 45; // m: held up this close to the player, its officers get out
 const STAGE_MAX = 130, STAGE_TIME = 8; // m from a stopped player a held-up unit stands by; s before it tries the way again
 const LOST_MIN = 90; // m: a chase car this far off, out of sight and falling back for 6 s is replaced
+const LAG_MIN = 100, LAG_N = 3; // m, 3 s samples: this far off, out of sight and not closing in for 9 s, it is replaced too
 const STALL_GONE = 5; // s a chase car may make no way before it is replaced or backs off
 const RETURN_MAX = 8;
 const FOOT_LANE = 6; // m from a lane: farther on foot, a car pulls over and officers walk
@@ -1357,9 +1378,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const cars = []; // managed police vehicles (v.role: 'patrol' | 'chase' | 'out' | 'stage' | 'block' | 'leave')
   const near = [];
   const facts = {
-    speeding: 0, crashedTraffic: false, startledPed: false, seenByPolice: false,
+    speeding: 0, crashedTraffic: false, passedCop: false, startledPed: false, seenByPolice: false,
     inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, hiding: false,
   };
+  let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false };
   const trafficCtx = { time: 0, vehicles: game.vehicles };
   const chaseCtx = { collision: game.collision, vehicles: game.vehicles, time: 0 };
@@ -1522,13 +1544,27 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   // --- Witnesses for violence heat. ---
   function civNear(x, z, r) {
     const actors = game.actors;
-    if (!actors) return false;
     const r2 = r * r;
-    for (let i = 0; i < actors.length; i++) {
-      const a = actors[i];
-      if (a.team !== 'civ' || !canBeHit(a)) continue;
-      const dx = a.x - x, dz = a.z - z;
-      if (dx * dx + dz * dz < r2) return true;
+    if (actors) {
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i];
+        if (a.team !== 'civ' || !canBeHit(a)) continue;
+        const dx = a.x - x, dz = a.z - z;
+        if (dx * dx + dz * dz < r2) return true;
+      }
+    }
+    // A driver in traffic sees it too and calls it in (docs/FEEL.md "people
+    // call police"). Before 0.19.1 only people on foot counted, so shots or a
+    // car blown up on a street full of traffic but with nobody on the
+    // sidewalk raised nothing (the owner on the live 0.19.0).
+    const vs = game.vehicles;
+    if (vs) {
+      for (let i = 0; i < vs.length; i++) {
+        const o = vs[i];
+        if (!o.traffic || o.parked || o.wrecked || o.removed || !o.ai || o.ai.dead) continue;
+        const dx = o.x - x, dz = o.z - z;
+        if (dx * dx + dz * dz < r2) return true;
+      }
     }
     return false;
   }
@@ -1898,7 +1934,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const nearIds = [];
   function refreshNear(px, pz) {
     near.length = 0;
-    const ids = city.edgesNear ? city.edgesNear(px, pz, SPAWN_MAX, nearIds).sort(byId) : null;
+    const ids = city.edgesNear ? city.edgesNear(px, pz, CHASE_MAX, nearIds).sort(byId) : null;
     const n = ids ? ids.length : city.edges.length;
     for (let j = 0; j < n; j++) {
       const i = ids ? ids[j] : j;
@@ -1907,7 +1943,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const a = city.nodes[e.a], b = city.nodes[e.b];
       const d = segDist(city, e, px, pz);
       const far = Math.max(Math.hypot(a.x - px, a.z - pz), Math.hypot(b.x - px, b.z - pz));
-      if (d < SPAWN_MAX && far > SPAWN_NEAR) near.push(i);
+      if (d < CHASE_MAX && far > SPAWN_NEAR) near.push(i);
     }
   }
 
@@ -1928,7 +1964,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (!near.length) return null;
     const p = game.player, rng = srng, col = game.collision, pv0 = p.vehicle;
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
-    for (let k = 0; k < (role === 'chase' ? 16 : 10); k++) {
+    for (let k = 0; k < (role === 'chase' ? 28 : 10); k++) {
       const e = city.edges[near[rng.int(0, near.length - 1)]];
       let from = rng.next() < 0.5 ? e.a : e.b;
       if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
@@ -1946,11 +1982,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       drawnLanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
-      if (dist < SPAWN_NEAR || dist > SPAWN_MAX) continue;
+      if (role === 'chase' ? dist < CHASE_MIN || dist > CHASE_MAX : dist < SPAWN_MIN || dist > SPAWN_MAX) continue;
       if (!spotClear(qx, qz, CLEARANCE)) continue;
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
-      // Nearer than SPAWN_MIN only where the player cannot see the spot.
-      if (dist < SPAWN_MIN && !(hidden && role === 'chase')) continue;
+      // A chase car in the player's sight only far off.
+      if (role === 'chase' && !hidden && dist < CHASE_SEEN_MIN) continue;
       const toward = (Math.cos(LP.heading) * (p.x - qx) + Math.sin(LP.heading) * (p.z - qz)) / dist;
       // A chase car comes from ahead of a moving player where it can.
       let ahead = 0;
@@ -2286,6 +2322,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     stats,
     stars: 0,
     pursuers: 0, // active pursuers last step (ground units, roadblock cars, helicopter, tank)
+    violentAt: -1, // game.time of the last violence that raised heat (systems/tutorial.js never forgives it)
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.police);
       warmer.step(game);
@@ -2371,6 +2408,19 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           if (d < sightNow && (!col || col.lineClear(v.x, v.z, p.x, p.z))) seen = true;
         }
         facts.seenByPolice = seen;
+        if (seen && heat.level > 0) contact = true;
+      }
+      // Speeding past a patrol car, close and in its sight.
+      facts.passedCop = false;
+      if (pv && pv.kind === 'car' && Math.abs(pv.speed) > TOWN_LIMIT + HEAVY_SPEEDING) {
+        for (let i = 0; i < cars.length; i++) {
+          const v = cars[i];
+          if (v.role !== 'patrol' || game.time < (v.passT || 0)) continue;
+          const dx = v.x - p.x, dz = v.z - p.z;
+          if (dx * dx + dz * dz > PASS_NEAR * PASS_NEAR || (col && !col.lineClear(v.x, v.z, p.x, p.z))) continue;
+          v.passT = game.time + PASS_COOL;
+          facts.passedCop = true;
+        }
       }
 
       facts.inCar = !!pv && pv.kind === 'car';
@@ -2380,18 +2430,29 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       facts.crashedTraffic = crashed;
       facts.startledPed = startled;
       facts.violence = violence;
+      if (violence > 0) sys.violentAt = game.time;
       // The helicopter's beam keeps the escape clock slow; lying low (stopped,
       // out of every unit's sight) runs it faster (core/heat.js).
       facts.spotted = !!(heliPilot && heliPilot.sees);
       facts.hiding = playerSpeedOf(game) < 1;
       const seenNow = facts.seenByPolice;
       if (officerSees) facts.seenByPolice = true;
+      // Called in, no unit has had the player in sight yet: they know where
+      // the player is (no escape clock) for up to REPORT_T s.
+      if (heat.level > 0 && !contact && reportT > 0) {
+        reportT -= dt;
+        facts.seenByPolice = true;
+      }
       crashed = startled = false;
       violence = 0;
       const before = heat.level;
       const res = updateHeat(heat, dt, facts);
       facts.seenByPolice = seenNow;
       if (res === 'up') {
+        if (before === 0) {
+          reportT = REPORT_T;
+          contact = facts.seenByPolice;
+        }
         if (game.hud && game.hud.toast) game.hud.toast(heatMessage(before, heat.level), 2);
         for (let i = 0; i < cars.length; i++) if (cars[i].role === 'patrol') toChase(cars[i]);
       } else if (res === 'escaped') {
@@ -2630,10 +2691,16 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           v.lostT = (v.lostT || 0) + dt;
           if (v.lostT >= 3) {
             v.lostT = 0;
-            const away = v.lostD > 0 && d > LOST_MIN && d > v.lostD + 10 && !!col && !col.lineClear(v.x, v.z, p.x, p.z);
+            const hid = !!col && !col.lineClear(v.x, v.z, p.x, p.z);
+            const away = v.lostD > 0 && d > LOST_MIN && d > v.lostD + 10 && hid;
+            // (0.19.1: or a unit LAG_MIN m off and out of sight, not closing in
+            // for LAG_N samples: one stayed 100 to 150 m behind a player at 30
+            // mph for 30 s, round the same corners, and the one star ran out.)
+            const lag = v.lostD > 0 && d > LAG_MIN && d > v.lostD - 8 && hid;
             v.lostD = d;
             v.lostN = away ? (v.lostN || 0) + 1 : 0;
-            if (v.lostN >= 2) {
+            v.lagN = lag ? (v.lagN || 0) + 1 : 0;
+            if (v.lostN >= 2 || v.lagN >= LAG_N) {
               despawn(i);
               countUnit(v, -1);
               continue;

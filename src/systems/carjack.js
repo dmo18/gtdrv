@@ -133,6 +133,7 @@ export function createCarjack(game) {
     if (add > 0) {
       pol.heat.points = Math.min(1.5, pol.heat.points + add);
       pol.heat.calm = 0;
+      pol.violentAt = game.time || 0; // a crime the first run's forgiving window does not clear (systems/tutorial.js)
     }
   }
 

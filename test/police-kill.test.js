@@ -32,6 +32,9 @@ function copCar(game, police, x, z) {
   const v = police.cars[0];
   v.x = x;
   v.z = z;
+  // Facing east, away from the player (as the spawn gave it before 0.19.1):
+  // officers stepping out stand off the line of fire to the cabin.
+  v.heading = 0;
   v.vx = v.vz = v.speed = 0;
   return v;
 }

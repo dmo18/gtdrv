@@ -118,7 +118,7 @@ export function resetHeat(heat, grace = 0) {
 
 // One step of the heat rules. Returns 'up' when the level rose,
 // 'escaped' (once) when the police lost the player, else null.
-// facts: { speeding, crashedTraffic, startledPed, seenByPolice, inCar,
+// facts: { speeding, crashedTraffic, passedCop, startledPed, seenByPolice, inCar,
 //          atSea, airborne, enabled, violence (heat points this step),
 //          spotted (only the helicopter sees the player), hiding (stopped,
 //          out of every unit's sight) }
@@ -134,6 +134,9 @@ export function updateHeat(heat, dt, facts) {
 
   let add = 0;
   if (facts.crashedTraffic) add += RAM_POINTS;
+  // Blowing past a patrol car at heavy speed, close by: as plain to the
+  // officer as a ram (the slow clock below is for speeding seen from afar).
+  if (facts.passedCop) add += RAM_POINTS;
   if (facts.startledPed) add += PED_POINTS;
   if (facts.violence > 0 && Number.isFinite(facts.violence)) add += facts.violence;
   const speeding = facts.inCar && !away ? +facts.speeding || 0 : 0;

@@ -223,8 +223,8 @@ near center with a soft follow (time constant 0.25 s). Blasts within
 30 m add a short shake scaled by distance.
 
 ## Police (police.js)
-Heat facts gain: shot fired with a civ within 40 m or seen by police
-+0.3; civ hit +0.6; civ down +1; officer hit +1; officer down +1.5;
+Heat facts gain: shot fired with a civ (on foot, or a driver in
+traffic) within 40 m or seen by police +0.3; civ hit +0.6; civ down +1; officer hit +1; officer down +1.5;
 explosion seen +1; craft destroyed +0.7. Hurting crew adds heat only if
 police see it (+0.3). Five stars, one per level (rules in
 src/core/heat.js; cooldowns 12, 18, 25, 32, 40 s): 1 patrol cars follow;
@@ -234,7 +234,14 @@ its searchlight, ramming, SMGs; 4 SWAT vans; 5 the police tank and army
 trucks. Active pursuers (cars, vans, trucks, roadblock cars, helicopter,
 tank) at most 3 / 5 / 6 / 8 / 10. The escape clock runs out of every
 unit's sight, slower under the helicopter's beam, faster lying low
-(stopped). No siren once the heat is 0. Busted or downed: fade,
+(stopped). A crime that raises the first star is called in: the
+star holds until a unit has had the player in sight, for at most 30 s
+(`REPORT_T`), then the escape clock runs. Heavy speeding (over the town
+limit by `HEAVY_SPEEDING`) within 25 m of a patrol car in its sight is a
+star at once, like a ram (once per car per 10 s). Chase cars spawn on a
+road 150 to 300 m off, out of the player's sight (in sight only from 230
+m); a unit that stays 100 m and more behind without sight of the player
+for three samples is dropped for a fresh one. No siren once the heat is 0. Busted or downed: fade,
 respawn, heat reset; no fines. The police setting off means no cops.
 
 ## Rival crew (crew.js)

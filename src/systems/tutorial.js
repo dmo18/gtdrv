@@ -12,7 +12,7 @@
 // time the player is in that situation.
 // One line each (docs/REVAMP.md 6.12): about 36 characters fit the narrowest hint row.
 import { loopOf } from '../core/records.js';
-import { quietLeft } from '../core/quietstart.js';
+import { quietLeft, QUIET_S } from '../core/quietstart.js';
 import { nearestEvent } from '../world/eventspots.js';
 
 const HINTS = {
@@ -191,11 +191,12 @@ export function createTutorial(game) {
     if (!introOn() || stepName() !== 'garage' || !target || !s || s.active || s.tracked !== target) return;
     if (Math.hypot(target.x - game.player.x, target.z - game.player.z) < GARAGE_ARRIVED) finish();
   });
-  game.events.on('progressReset', () => { said = ''; pending = ''; pendingNext = ''; saidBank = saidTier = saidWanted = false; target = null; started = false; staged = false; plain = false; });
+  game.events.on('progressReset', () => { introT = 0; said = ''; pending = ''; pendingNext = ''; saidBank = saidTier = saidWanted = false; target = null; started = false; staged = false; plain = false; });
   let pendingNext = ''; // the next beat's line, said after the line that closed the last beat
   let started = false;
   let beatLabel = ''; // the beat line the GPS goal carries
   let clearT = 0, wasFirstRun = false;
+  let introT = 0; // s of the intro played since Start or Replay (the first run's forgiving window)
   let staged = false; // the first run's slow cars are out for this approach
   let plain = false; // the first run has no slow cars (the quiet start): parked cars count instead
 
@@ -256,8 +257,18 @@ export function createTutorial(game) {
     // explained yet only confuses it (the red gate brings them on purpose).
     // The police step comes first: the grace keeps a bump from raising a
     // star in that step, and the points it left are cleared here.
+    // (0.19.1: only on the way to that first run, the first QUIET_S s of the
+    // intro, or while it runs; and never for violence. Before, it held for as
+    // long as the first beat was not won: a new player who drove off and
+    // rammed cars, ran people down or shot never got a single star, the
+    // owner on the live 0.19.0: "Police don't chase you".)
+    introT += dt;
     const heat = game.police && game.police.heat;
-    if ((st === 'run' || st === 'medal') && heat && heat.level === 0) { heat.points = 0; heat.speedTime = 0; heat.grace = Math.max(heat.grace, 0.5); }
+    const inFirstRun = !!s.active && !!s.active.ev && s.active.ev.intro === true;
+    const violent = !!game.police && game.police.violentAt >= 0 && (game.time || 0) - game.police.violentAt < 1;
+    if ((inFirstRun || introT < QUIET_S) && !violent && (st === 'run' || st === 'medal') && heat && heat.level === 0) {
+      heat.points = 0; heat.speedTime = 0; heat.grace = Math.max(heat.grace, 0.5);
+    }
     // Things the player ran into by themselves.
     const stars = game.police ? game.police.stars : 0;
     if (stars > 0 && !saidWanted && !pending && intro().step >= 1) { saidWanted = true; say('wanted'); }
@@ -322,6 +333,7 @@ export function createTutorial(game) {
       plain = false;
       if (se() && se().setIntroPlain) se().setIntroPlain(false);
       sinceLine = 99;
+      introT = 0;
       game.events.emit('progress');
     },
     fixedUpdate(dt) {

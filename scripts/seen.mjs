@@ -251,7 +251,10 @@ export async function openGame(opts = {}) {
 /** Runs one seen script. Returns { result, problems, ms, errors }. */
 export async function runSeen(item, flags = {}) {
   const t0 = Date.now();
-  const mod = await import(pathToFileURL(join(ROOT, 'scripts/seen', `${item}.mjs`)).href);
+  // A path ending in .mjs runs a measuring script kept outside the gate's
+  // folder (scripts/chase-crimes.mjs), with the same harness.
+  const file = item.endsWith('.mjs') ? resolve(ROOT, item) : join(ROOT, 'scripts/seen', `${item}.mjs`);
+  const mod = await import(pathToFileURL(file).href);
   const size = flags.size ? String(flags.size).split('x').map(Number) : undefined;
   const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags });
   let result = null, problems;
