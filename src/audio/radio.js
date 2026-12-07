@@ -8,7 +8,7 @@
 import { createComposer } from './music.js';
 import { createRng } from '../core/rng.js';
 import { createRadioSequencer } from '../core/radioseq.js';
-import { DJ_LINES, AD_LINES, createCaptionPicker, pickIndex, syllables } from '../core/radio.js';
+import { DJ_LINES, AD_LINES, createCaptionPicker, pickIndex, syllables, nextNews, HEADLINE_PREFIX } from '../core/radio.js';
 
 const MODES = { aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
 const pick = (rng, a) => a[Math.min(a.length - 1, Math.floor(rng.next() * a.length))];
@@ -234,7 +234,11 @@ export function createTalkComposer(rng) {
     if (step < 0) jingle(false);
     else {
       const kind = LOOP[step % LOOP.length];
-      if (kind === 'dj') speech(dj.next(), '');
+      if (kind === 'dj') {
+        const news = nextNews(); // a story headline takes the slot once earned (core/radio.js)
+        if (news) speech(news, HEADLINE_PREFIX);
+        else speech(dj.next(), '');
+      }
       else if (kind === 'song') songSeg();
       else {
         jingle(true);

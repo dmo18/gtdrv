@@ -1,0 +1,42 @@
+{
+  "item": "play-d",
+  "pass": true,
+  "ms": 96094,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "registered": 4,
+    "d1Started": 1,
+    "d1Photos": 3,
+    "d1Done": 1,
+    "d1Seconds": 8.9,
+    "d1MovingShot": 1,
+    "zoomAfterD1": 5,
+    "d2Done": 1,
+    "d2Seconds": 135.4,
+    "d2Spotted": 0,
+    "d2Nearest": 36,
+    "d2Furthest": 56,
+    "d3Done": 1,
+    "d3Holds": 3,
+    "d3Seconds": 13,
+    "d3Misses": 0,
+    "headlines": 6,
+    "calls": 142,
+    "triangles": 210691,
+    "programs": 58,
+    "pageErrors": 0
+  },
+  "pictures": [
+    "docs/preview/seen-play-d-d1-door.png",
+    "docs/preview/seen-play-d-d1-scooter.png",
+    "docs/preview/seen-play-d-d2-handoff.png",
+    "docs/preview/seen-play-d-d3-beside.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

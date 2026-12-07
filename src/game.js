@@ -51,6 +51,7 @@ import { createStoryChainC } from './systems/storychainc.js';
 import { createStoryPinks } from './systems/storypinks.js';
 import { createTurfSystem } from './systems/turf.js';
 import { createEncounters } from './systems/encounters.js';
+import { createStoryChainD } from './systems/storychaind.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
@@ -558,6 +559,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.addSystem(createStoryPinks(game)); // Chain B, Pink Slips (package 8): races with rivals, Hot Wire, laid over game.story
   game.addSystem(createTurfSystem(game)); // game.turf (docs/DESIGN_PLAY.md package 5): meters, map tint, Anchor props, crew placement
   game.addSystem(createEncounters(game)); // game.encounters (docs/DESIGN_PLAY.md package 6): the street encounter director (after turf, crew, police, jobs and the story host, which it reads)
+  game.addSystem(createStoryChainD(game)); // game.storyChainD (package 11): Chain D, Front Page, laid over game.story; the talk station's headlines
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,

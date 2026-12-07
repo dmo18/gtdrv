@@ -196,11 +196,53 @@ const ROWS = [
     ],
     par: { time: 60, style: 0 }, reward: ['car-tidewinder'],
   },
-  // Chain D
-  stub('D1', 'D', 'Money Shot', ['outfit-press', 'camera-zoom']),
-  stub('D2', 'D', 'Tail Light', []),
-  stub('D3', 'D', 'Paparazzi Run', ['car-nightheron']),
-  stub('D4', 'D', 'Extra Edition', ['radio-station']),
+  // Chain D (package 11): the content (places, people, cars, the camera
+  // checks) is src/world/sbchaind.js and src/systems/storychaind.js.
+  {
+    id: 'D1', chain: 'D', giver: 'nia', title: 'Money Shot',
+    brief: ['Anchors are nailing SOLD boards.', 'Three hotels. Get them in the act.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
+    stages: [
+      { kind: 'photo', text: 'Snap the Anchor: the Starfish', checkpoint: true, limit: 0, need: 1 },
+      { kind: 'photo', text: 'Snap the Anchor: the Betsy', checkpoint: true, limit: 0, need: 1 },
+      { kind: 'photo', text: 'Snap the Anchor: the Penguin', checkpoint: true, limit: 0, need: 1 },
+    ],
+    par: { time: 240, style: 0 }, reward: ['outfit-press', 'camera-zoom'],
+  },
+  {
+    id: 'D2', chain: 'D', giver: 'nia', title: 'Tail Light',
+    brief: ['A courier goes to the stash.', 'Stay 25 to 70 m back. Shoot the handoff.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
+    stages: [
+      { kind: 'tail', text: 'Tail the courier', checkpoint: true, limit: 0 },
+      { kind: 'tail', text: 'Keep tailing him', checkpoint: true, limit: 0 },
+      { kind: 'tail', text: 'Tail him to the stash', checkpoint: true, limit: 0 },
+      { kind: 'tail', text: 'Follow him on foot', checkpoint: true, limit: 0 },
+      { kind: 'photo', text: 'Shoot the handoff', checkpoint: true, limit: 0, need: 1 },
+    ],
+    par: { time: 260, style: 0 }, reward: [],
+  },
+  {
+    id: 'D3', chain: 'D', giver: 'nia', title: 'Paparazzi Run',
+    brief: ['I ride with you. Get me beside him.', 'Two seconds, three times.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
+    stages: [
+      { kind: 'chase', text: 'Pull up beside him', checkpoint: true, limit: 0 },
+      { kind: 'chase', text: 'Beside him again', checkpoint: true, limit: 0 },
+      { kind: 'chase', text: 'One more, beside him', checkpoint: true, limit: 0 },
+    ],
+    par: { time: 200, style: 0 }, reward: ['car-nightheron'],
+  },
+  {
+    id: 'D4', chain: 'D', giver: 'nia', title: 'Extra Edition',
+    brief: ['The expose is printed.', 'Five newsstands, no stopping. Then lose them.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
+    stages: [
+      { kind: 'rings', text: 'Five newsstands', checkpoint: true, limit: 180 },
+      { kind: 'escape', text: 'Lose two stars', checkpoint: true, limit: 180 },
+    ],
+    par: { time: 240, style: 0 }, reward: ['radio-station'],
+  },
   // Chain E
   stub('E1', 'E', 'Catch of the Day', ['boat-speed', 'safehouse-brine']),
   stub('E2', 'E', 'Wake Up Call', ['boat-fast']),

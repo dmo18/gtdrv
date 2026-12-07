@@ -601,6 +601,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     get objective() {
       if (!run || run.phase !== 'run') return null;
       const s = def.stages[run.stage];
+      if (cont && cont.objective && cont.objective(game, run, s, OBJ)) { OBJ.label = s.text; return OBJ; } // a content's moving target (it fills OBJ.x, OBJ.z)
       if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else if (!(cont && typeof cont.aim === 'function' && cont.aim(OBJ))) return null; // a content's own goal (a race's next gate, a car to steal)
       OBJ.label = s.text;
       return OBJ;
@@ -646,7 +647,10 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       if (typeof prefix === 'string' && typeof fn === 'function') grantHandlers.push({ prefix, fn });
     },
     /** The phone's shutter fired (systems/phone.js). */
-    onPhoto() { shots++; },
+    onPhoto() {
+      shots++;
+      if (run && cont && cont.photo) cont.photo(game, run, def.stages[run.stage]); // a content judges what the lens saw (chain D)
+    },
     /** Retry at once (no wait). */
     retry() {
       if (!run || !retryNow(run)) return false;

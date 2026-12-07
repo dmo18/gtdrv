@@ -43,7 +43,7 @@ export const REWARD_NAMES = {
   'car-sunchaser': 'Sunchaser', 'look-goldwheels': 'Gold wheels', 'car-ghostwake': 'Ghostwake',
   'bike-street': 'Street bike', 'outfit-stunt': 'Stunt jumpsuit', 'weapon-thumper': 'Barnyard Thumper',
   'weapon-fizzpop': 'Fizzpop Cans', 'outfit-gold': 'Gold jumpsuit', 'car-tidewinder': 'Tidewinder',
-  'outfit-press': 'Press vest', 'car-nightheron': 'Night Heron', 'radio-station': 'New radio station',
+  'outfit-press': 'Press vest', 'car-nightheron': 'Night Heron', 'radio-station': 'Gullspeak late edition', // owner decision 4: headlines on the talk station, no new station
   'boat-speed': 'Speedboat', 'safehouse-brine': 'Brine\'s kiosk', 'boat-fast': 'Fast boat', 'boat-big': 'Big boat',
   'weapon-mines': 'Barnacle Mines', 'outfit-aviator': 'Aviator outfit', 'weapon-gull': 'Gull Lobber',
   'heli-search': 'Searchlight helicopter', 'safehouse-penthouse': 'Penthouse pad', 'camera-zoom': 'Camera zoom 5x',

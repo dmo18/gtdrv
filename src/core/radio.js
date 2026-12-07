@@ -96,6 +96,83 @@ export const AD_LINES = [
   'Rattlebolt Garage: we fix it, or we politely hide it.',
 ];
 
+// ---- Story headlines (docs/DESIGN_PLAY.md 3.3, package 11) ----
+// After Tail Light (D2) the talk station reads headlines about what the
+// player did: one per story mission done and one per chain finished. Caption
+// lines only (owner decision 4: no new station). Each fits a caption with
+// its prefix: at most CAPTION_MAX characters.
+export const CAPTION_MAX = 100; // characters a talk caption holds (the DJ and ad lines keep to it)
+export const HEADLINE_PREFIX = 'Headline: ';
+export const HEADLINES = {
+  A1: 'A tangerine convertible jumped a truck on Ocean Drive. Witnesses say it stuck the landing.',
+  A2: 'Three hotels got cake today. The scooters that chased it got frosting.',
+  A3: 'A bookkeeper\'s sports car went missing at Club Undertow. The valet is not answering.',
+  A4: 'The Anchors\' cash van took a wrong turn to the pier. Counting night is canceled.',
+  A5: 'Marla\'s yacht is in the sea, and so is Marla. She says this is not over. Probably.',
+  B1: 'Lincoln Road planters lost a race to a muscle car. The planters want a rematch.',
+  B2: 'Three cars vanished on Washington Avenue and turned up at a lift. Nobody saw anything.',
+  B3: 'A midnight sprint down Ocean Drive woke every neon sign. The signs are thrilled.',
+  B4: 'Marla\'s champion lost the Collins run by a bumper. The bumper is framed.',
+  C1: 'Four buses were jumped in Lummus Park today. The buses are fine. The crowd is not.',
+  C2: 'Twelve violet cabanas fell like dominoes on the beach. Lifeguards gave it a ten.',
+  C3: 'Somebody drove Collins Avenue the wrong way and missed everyone. We do not recommend it.',
+  C4: 'A car flew over a boat off Lummus Landing and landed on sand. Brine says she saw nothing.',
+  D1: 'Anchors caught on camera nailing SOLD boards to hotels. The boards are coming down.',
+  D2: 'A courier led a photographer to the Anchors\' stash on Espanola Way. Oops.',
+  D3: 'The Anchors\' publicist tried to shake the press at the red carpet. The press won.',
+  D4: 'The Deco Dispatch expose is out. One copy went through a window at Club Undertow.',
+  E1: 'Five crates of Anchors loot washed back to the pier. Auntie Brine is keeping the crates.',
+  E2: 'A smuggling boat beached itself at the Fontainebleau. The crew ran up the sand.',
+  E3: 'The old ferry made it out. The Anchors\' party barge did not.',
+  F1: 'Flyers fell on three hotel roofs. Oda Ferro would like her broom back.',
+  F2: 'A helicopter left an oceanfront roof with three cases and two stars. Then no stars.',
+  F3: 'A searchlight followed a getaway car down Collins. The car gave up first.',
+  F4: 'Five violet trucks are tangerine now. The rally at 44th Street has been rained off.',
+};
+export const CHAIN_HEADLINES = {
+  A: 'Ocean Drive is pastel again. The Anchors checked out without paying.',
+  B: 'Washington Avenue belongs to Varga\'s Lift. The Anchors take the bus now.',
+  C: 'Lummus Park is back to Saturday shows. The violet cabanas are firewood.',
+  D: 'Violet flags come down on Lincoln Road. Nobody is sad.',
+  E: 'The pier and the shore are free. Auntie Brine is feeding everyone.',
+  F: 'The Collins hotels fly tangerine flags. The Anchors fly economy.',
+};
+
+/**
+ * The headlines a story has earned, newest chain first: `done` is the
+ * story's done map ({ id: medal }), `chainsDone` the chain ids finished.
+ * Fills `out` (cleared) and returns it.
+ */
+export function headlinesFor(done, chainsDone, out = []) {
+  out.length = 0;
+  if (!done || typeof done !== 'object') return out;
+  for (const c of chainsDone || []) if (Object.hasOwn(CHAIN_HEADLINES, c)) out.push(CHAIN_HEADLINES[c]);
+  for (const id of Object.keys(HEADLINES)) if (Object.hasOwn(done, id)) out.push(HEADLINES[id]);
+  return out;
+}
+
+// The talk station's news desk: the story (systems/storychaind.js) sets the
+// earned headlines; the talk composer (audio/radio.js) asks for one at each
+// DJ slot. With `every` 2 a headline takes every other DJ slot, with 1 all of
+// them (the late edition after D4). Empty: the DJ lines as before.
+const desk = { lines: [], every: 2, slot: 0, next: 0 };
+export function setNews(lines, every = 2) {
+  desk.lines = Array.isArray(lines) ? lines.filter((l) => typeof l === 'string' && l.length > 0 && l.length + HEADLINE_PREFIX.length <= CAPTION_MAX) : [];
+  desk.every = every === 1 ? 1 : 2;
+  if (desk.next >= desk.lines.length) desk.next = 0;
+}
+/** The next headline for a DJ slot, or '' (the slot keeps its DJ line). */
+export function nextNews() {
+  if (!desk.lines.length) return '';
+  desk.slot++;
+  if (desk.slot % desk.every !== 0) return '';
+  const l = desk.lines[desk.next % desk.lines.length];
+  desk.next = (desk.next + 1) % desk.lines.length;
+  return l;
+}
+/** How many headlines the desk holds (tests, seen). */
+export const newsCount = () => desk.lines.length;
+
 // Pick a line index with the rng that is never the same as `last`
 // (and so never the same line twice in a row). Deterministic per rng.
 export function pickIndex(rng, count, last = -1) {
