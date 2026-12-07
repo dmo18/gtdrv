@@ -12,8 +12,13 @@ const CSS = `
   --ui-font: ${UI_FONT};
   --ui-sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --ui-sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px));
   --ui-st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)); --ui-sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px));
-  --ui-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --ui-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 18px 44px rgba(0, 0, 0, 0.42);
+  --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.22);
   --ui-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --ui-glow-coral: 0 0 6px rgba(255, 143, 107, 0.55), 0 0 18px rgba(255, 110, 80, 0.35);
+  --ui-glow-teal: 0 0 6px rgba(63, 211, 196, 0.55), 0 0 18px rgba(63, 211, 196, 0.3);
+  /* the Art Deco rule under a sheet head: a teal line that fades out at both ends */
+  --ui-deco-rule: linear-gradient(90deg, rgba(63, 211, 196, 0), var(--ui-teal-line) 12%, var(--ui-teal-line) 60%, rgba(63, 211, 196, 0));
 }
 /* a panel that floats over the game: dark glass, a soft edge, a deep shadow */
 .rw-ui-sheet {
@@ -23,7 +28,7 @@ const CSS = `
 }
 .rw-ui-sheet *, .rw-ui-sheet *::before, .rw-ui-sheet *::after { box-sizing: border-box; }
 .rw-ui-head { display: flex; align-items: center; gap: var(--ui-s3); min-height: var(--ui-hit); }
-.rw-ui-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--ui-t-title); font-weight: 750; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ui-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--ui-t-title); font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ui-chip {
   flex: 0 0 auto; padding: 4px 12px; border-radius: 999px; background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line);
   font-size: var(--ui-t-body); font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -47,16 +52,25 @@ const CSS = `
 /* a list row: text on the left, its action on the right */
 .rw-ui-row {
   display: flex; align-items: center; gap: var(--ui-s3); min-height: 64px; padding: var(--ui-s2) var(--ui-s2) var(--ui-s2) var(--ui-s3);
-  border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line);
+  border-radius: var(--ui-r-card); background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card);
 }
 .rw-ui-row + .rw-ui-row { margin-top: var(--ui-s2); }
 .rw-ui-row > div { flex: 1 1 auto; min-width: 0; }
 .rw-ui-row b, .rw-ui-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ui-row b { font-size: var(--ui-t-lead); font-weight: 700; }
 .rw-ui-row small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
-.rw-ui-dot { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-accent-soft); color: var(--ui-accent-hi); }
+.rw-ui-dot { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-teal-soft); color: var(--ui-teal); box-shadow: inset 0 0 0 1px rgba(63, 211, 196, 0.22); }
 .rw-ui-dot svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ui-note { margin: var(--ui-s2) 0; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
+/* a small all-caps label (a tag, a section kicker): the one place text may be 12 px */
+.rw-ui-label { font-size: var(--ui-t-label); line-height: 16px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+/* open and close: opacity only, so the compositor does it without a repaint and every box keeps its
+   measured place and size from the first frame (no transform: a tap or a layout check right after open
+   lands where the control is). A sheet fades in just after its backdrop (pop-in holds at 0 for the first third). */
+@keyframes rw-ui-pop-in { 0%, 30% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes rw-ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rw-ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rw-ui-btn { transition: none; } .rw-ui-btn:active { transform: none; } }
 html[data-rw-calm="on"] .rw-ui-btn { transition: none; }
 html[data-rw-calm="on"] .rw-ui-btn:active { transform: none; }

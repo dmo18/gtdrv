@@ -57,6 +57,23 @@ const CSS = `
   font: 700 16px/1 var(--ui-font); color: var(--ui-text); background: var(--ui-raise); }
 .rw-tune-sw button.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
 @media (min-height: 400px) { .rw-tune-pane { padding: var(--ui-s3); gap: var(--ui-s2); } .rw-tune-grid { gap: var(--ui-s2); } }
+/* 0.19 polish: raised part tiles, a teal kicker line, the panes rise on open (opacity and transform only) */
+.rw-tune-part { background: linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.045)); box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card); }
+.rw-tune-part.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent-hi), 0 0 12px rgba(255,110,80,0.25); }
+.rw-tune-head { position: relative; }
+.rw-tune-head::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: -3px; height: 1px; background: var(--ui-deco-rule); opacity: 0.8; pointer-events: none; }
+.rw-tune-mini i.rw-on { background: var(--ui-teal); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-rw-calm="on"]) .rw-tune.rw-tune-open > .rw-tune-pane { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); }
+}
+/* short screens (690x280, Chrome's bars showing): the part name is the picked tile already, the line under the
+   figures gives way first, so DONE, the level bar, the figures, the balance and BUY all stay on the screen */
+@media (max-height: 300px) {
+  .rw-tune-sub { display: none; }
+  .rw-tune-msg { flex: 0 0 auto; min-height: 0; display: block; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+  .rw-tune-figs { row-gap: 0; line-height: 18px; }
+  .rw-tune-pane { gap: 3px; }
+}
 `;
 
 const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');

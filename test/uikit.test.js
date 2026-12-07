@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOKENS, tokensCss, checkTokens, storeRows, destinationText, edgePointer, pinAt, STORE_SELLS } from '../src/core/uikit.js';
 import { SHOPS } from '../src/core/shopstock.js';
+import { readFileSync } from 'node:fs';
+import { fillMapPicker, pickerOrder, isPreview } from '../src/ui/mappicker.js';
 
 test('ui tokens: text never under 16 px, targets never under 48 px, spacing on a rising 4 px grid', () => {
   assert.deepEqual(checkTokens(), []);
@@ -78,4 +80,61 @@ test('pin under a tap: the nearest accepted pin within reach, across lists', () 
   assert.deepEqual([o.list, o.index], [1, 0]);
   assert.equal(pinAt([marks, null, pois], 500, 500, 10, null, o), null);
   assert.deepEqual([o.list, o.index], [-1, -1]);
+});
+
+// ---- 0.19 polish pass: labels, motion, the second accent, the map's text, the region picker ----
+test('ui tokens: small labels 12 px, map names 14 px, open and close quick, a teal second accent', () => {
+  assert.ok(TOKENS.label.min >= 12 && TOKENS.label.map >= 14);
+  assert.ok(checkTokens({ ...TOKENS, label: { min: 10, map: 14 } }).length > 0, 'a 10 px label is refused');
+  assert.ok(checkTokens({ ...TOKENS, label: { min: 12, map: 12 } }).length > 0, 'a 12 px map name is refused');
+  assert.ok(checkTokens({ ...TOKENS, motion: { open: 400, close: 120 } }).length > 0, 'a slow open is refused');
+  assert.ok(TOKENS.motion.open <= 240 && TOKENS.motion.close <= TOKENS.motion.open);
+  const css = tokensCss();
+  for (const name of ['--ui-t-label: 12px', '--ui-t-map: 14px', '--ui-open: ', '--ui-close: ', '--ui-teal: ', '--ui-teal-soft: ']) assert.equal(css.split(name).length, 2, name);
+  assert.notEqual(TOKENS.color.teal.toLowerCase(), TOKENS.color.accent.toLowerCase());
+});
+
+test('full map: every name drawn on the map canvas is 14 px or more', () => {
+  const src = readFileSync(new URL('../src/ui/minimap.js', import.meta.url), 'utf8');
+  const full = src.slice(src.indexOf('// Full-screen map'));
+  assert.ok(full.length > 1000, 'the full map part of minimap.js was found');
+  const sizes = [...full.matchAll(/font = '\d+ (\d+)px/g)].map((m) => Number(m[1]));
+  assert.ok(sizes.length >= 5, 'the map sets its fonts');
+  for (const s of sizes) assert.ok(s >= TOKENS.label.map, 'a map font of ' + s + ' px');
+});
+
+test('menu and panel motion: opacity only (a box keeps its measured size and place from the first frame)', () => {
+  for (const f of ['../src/ui/tokens.js', '../src/ui/menu.js', '../src/ui/title.js', '../src/ui/minimap.js', '../src/index.html']) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    for (const m of src.matchAll(/@keyframes ([\w-]+) \{([^\n]*)\}/g)) {
+      if (m[1] === 'rw-spin') continue; // the loading spinner turns; it is not a panel
+      assert.ok(!/transform|width|height|top|left|margin/.test(m[2]), f + ' ' + m[1] + ' animates more than opacity');
+    }
+  }
+});
+
+test('region picker: the Preview tag leads the second line (never over the name), 16 px lines, 12 px tag', () => {
+  const mk = (tag) => ({
+    tag, dataset: {}, children: [], className: '', textContent: '', attrs: {},
+    appendChild(c) { this.children.push(c); return c; }, append(...c) { this.children.push(...c); },
+    setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {},
+  });
+  const doc = { head: null, createElement: mk, createTextNode: (t) => ({ text: t }), getElementById: () => null };
+  const list = fillMapPicker(doc, mk('div'), { current: 'south-beach', onPick() {} });
+  const cards = list.children;
+  assert.equal(cards.length, pickerOrder().length);
+  for (const c of cards) {
+    assert.equal(c.children.length, 2, 'a name and one line, nothing over the name');
+    const [name, line] = c.children;
+    assert.equal(name.tag, 'b');
+    assert.ok(name.textContent.length > 0);
+    const tag = line.children.find((x) => x.className === 'rw-mp-tag');
+    assert.equal(!!tag, isPreview(c.dataset.map), c.dataset.map);
+    const text = line.children.find((x) => x.text !== undefined).text;
+    assert.ok(text.length > 0 && !/[–—]/.test(text));
+  }
+  assert.equal(cards[0].dataset.current, 'true');
+  const css = readFileSync(new URL('../src/ui/mappicker.js', import.meta.url), 'utf8');
+  assert.match(css, /\.rw-mp-card span \{[^}]*font-size: 16px/);
+  assert.match(css, /\.rw-mp-tag \{[^}]*font-size: 12px/);
 });

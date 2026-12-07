@@ -538,12 +538,17 @@ const MAP_CSS = `
   --rw-map-sl: var(--ui-sl); --rw-map-sr: var(--ui-sr); --rw-map-st: var(--ui-st); --rw-map-sb: var(--ui-sb);
 }
 .rw-map-root.rw-map-open { display: block; }
+/* 0.19 polish: the map fades in and its panels rise (opacity and transform only) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-rw-calm="on"]) .rw-map-root.rw-map-open { animation: rw-ui-fade-in var(--ui-open) ease-out; }
+  html:not([data-rw-calm="on"]) .rw-map-root.rw-map-open .rw-map-tools, html:not([data-rw-calm="on"]) .rw-map-root.rw-map-open .rw-map-dock { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); }
+}
 .rw-map-root *, .rw-map-root *::before, .rw-map-root *::after { box-sizing: border-box; }
 .rw-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .rw-map-root .rw-ui-btn { background: var(--ui-bg); box-shadow: inset 0 0 0 1px var(--ui-edge), 0 6px 18px rgba(0, 0, 0, 0.4); }
 .rw-map-root .rw-ui-btn:active { background: #2a323f; }
 .rw-map-root .rw-ui-btn.rw-ui-primary { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); }
-.rw-map-root .rw-ui-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-accent-hi), 0 6px 18px rgba(0, 0, 0, 0.4); color: #ffc49e; }
+.rw-map-root .rw-ui-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-teal), 0 0 12px rgba(63, 211, 196, 0.3), 0 6px 18px rgba(0, 0, 0, 0.4); color: var(--ui-teal); }
 /* the right column: close, zoom, find me, the key */
 .rw-map-tools {
   position: absolute; right: calc(var(--rw-map-sr) + 10px); top: calc(var(--rw-map-st) + 8px);
@@ -600,6 +605,8 @@ const MAP_CSS = `
   width: min(560px, calc(100% - var(--rw-map-sl) - var(--rw-map-sr) - 24px)); max-height: calc(100% - var(--rw-map-st) - var(--rw-map-sb) - 16px); overflow-y: auto;
   padding: var(--ui-s3); touch-action: pan-y; background: #0e1219; z-index: 3;
 }
+.rw-map-travel { animation: rw-ui-fade-in var(--ui-open) ease-out; }
+@media (prefers-reduced-motion: reduce) { .rw-map-travel { animation: none; } }
 .rw-map-travelh { display: flex; align-items: center; gap: var(--ui-s2); margin: 0 0 var(--ui-s2) var(--ui-s1); }
 .rw-map-travelh .rw-ui-btn { width: 48px; padding: 0; background: var(--ui-raise-2); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-map-travel .rw-ui-row .rw-ui-btn { min-width: 104px; }
@@ -963,8 +970,8 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   // A label of half width hw drawn from (x, y) down 15 px: placed unless it
   // overlaps another (then false: not drawn).
   function labelFits(x, y, hw) {
-    if (boxHit(x - hw, y, x + hw, y + 15)) return false;
-    return boxPut(x - hw, y, x + hw, y + 15);
+    if (boxHit(x - hw, y, x + hw, y + 17)) return false;
+    return boxPut(x - hw, y, x + hw, y + 17);
   }
 
   function buildLegend() {
@@ -1162,7 +1169,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     if (!city.nodes || !city.edges) return;
     if (!runs) runs = buildStreetRuns(city);
     if (!runs.length || view.ppm < 0.035) return;
-    g.font = '700 12px system-ui, sans-serif';
+    g.font = '700 14px system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -1193,7 +1200,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       let ang = Math.atan2(sy1 - sy0, sx1 - sx0);
       if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
       const ca = Math.abs(Math.cos(ang)), sa = Math.abs(Math.sin(ang));
-      const hw = w / 2 + 3, hh = 7;
+      const hw = w / 2 + 3, hh = 8;
       const ex = ca * hw + sa * hh, ey = sa * hw + ca * hh;
       const count = Math.max(1, Math.min(4, Math.floor(L / (w * 5 + 200))));
       for (let j = 0; j < count && placed < MAX_LABELS; j++) {
@@ -1267,21 +1274,23 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
 
   // A store's name under its pin: bold white on a dark rounded plate (the label box list keeps other names off it).
   function storePlate(name, x, y) {
-    g.font = '700 13px system-ui, sans-serif';
+    g.font = '700 15px system-ui, sans-serif';
     let w = textW6.get('\u0001' + name);
     if (w === undefined) { w = g.measureText(name).width; textW6.set('\u0001' + name, w); }
     const hw = w / 2 + 7;
-    boxPut(x - hw, y, x + hw, y + 20);
+    // Under the player's marker (box 0: the ring, arrow and YOU): the plate goes above its pin instead.
+    if (nBox > 0 && x - hw < runBoxes[2] && x + hw > runBoxes[0] && y < runBoxes[3] && y + 22 > runBoxes[1]) y -= 2 * 13 + 30;
+    boxPut(x - hw, y, x + hw, y + 22);
     stats.events++;
     g.fillStyle = 'rgba(13, 17, 24, 0.88)';
     g.beginPath();
-    if (g.roundRect) g.roundRect(x - hw, y, hw * 2, 20, 7); else g.rect(x - hw, y, hw * 2, 20);
+    if (g.roundRect) g.roundRect(x - hw, y, hw * 2, 22, 8); else g.rect(x - hw, y, hw * 2, 22);
     g.fill();
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
     g.textBaseline = 'top';
     g.fillText(name, x, y + 3);
-    g.font = '600 12px system-ui, sans-serif';
+    g.font = '600 14px system-ui, sans-serif';
   }
 
   // ---- the pin card ----
@@ -1366,7 +1375,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
 
     // POIs.
     const iconS = 13;
-    g.font = '600 12px system-ui, sans-serif';
+    g.font = '600 14px system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'top';
     // Real places: icons always, names in list order unless one would
@@ -1376,7 +1385,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       // (Room for every landmark and event name after the streets'.)
       const need = (MAX_LABELS + 10 + lms.length + EVENT_LABELS) * 4;
       if (runBoxes.length < need) { const nb = new Float32Array(need); nb.set(runBoxes); runBoxes = nb; }
-      g.font = '700 12px system-ui, sans-serif';
+      g.font = '700 14px system-ui, sans-serif';
       for (let i = 0; i < lms.length; i++) {
         const lm = lms[i];
         toScreen(lm.x, lm.z, tmpS);
@@ -1395,10 +1404,10 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
         g.strokeText(lm.name, tmpS.x, tmpS.y + 2);
         g.fillText(lm.name, tmpS.x, tmpS.y + 2);
       }
-      g.font = '600 12px system-ui, sans-serif';
+      g.font = '600 14px system-ui, sans-serif';
     }
     // Fixed places (garages, marinas, races): names after the landmarks'.
-    g.font = '600 12px system-ui, sans-serif';
+    g.font = '600 14px system-ui, sans-serif';
     for (const p of city.pois || []) {
       toScreen(p.x, p.z, tmpS);
       if (tmpS.x < -40 || tmpS.y < -40 || tmpS.x > cw + 40 || tmpS.y > ch + 40) continue;
@@ -1494,7 +1503,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       g.arc(tmpS.x, tmpS.y, 17, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      g.font = '800 13px system-ui, sans-serif';
+      g.font = '800 14px system-ui, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'bottom';
       g.lineWidth = 4;

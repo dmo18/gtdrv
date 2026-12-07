@@ -24,12 +24,13 @@ const CSS = `
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   background: rgba(4, 6, 10, 0.6); pointer-events: auto; touch-action: none; }
 .rw-shop.rw-shop-open { display: flex; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-shop.rw-shop-open > .rw-shop-box { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
 .rw-shop-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
 .rw-shop-head { flex: none; padding-left: var(--ui-s1); }
 .rw-shop-cols { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-s3); }
 .rw-shop-grid { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s2); align-content: start; padding: 2px; }
-.rw-shop-item { position: relative; min-height: 58px; padding: 4px var(--ui-s3); border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
+.rw-shop-item { position: relative; min-height: 58px; padding: 4px var(--ui-s3); border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card);
   background: var(--ui-raise); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; touch-action: manipulation; }
 .rw-shop-item > span { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 28px); }
 .rw-shop-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-good); display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }

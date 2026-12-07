@@ -16,6 +16,7 @@
 // content; the title shows it in its own panel (the About button, top right),
 // the pause menu shows the same content on its About screen.
 import { fillMapPicker, switchMap } from './mappicker.js';
+import { ensureUiTokens } from './tokens.js';
 import { mapName, pickerCurrent } from '../core/travel.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -48,22 +49,30 @@ export function fillAbout(doc, parent, opts = {}) {
   a.rel = 'noopener';
 }
 
+// The title's two panels (About, Choose a map): the menu's sheet look (ui/tokens.js), 16 px text, a 12 px
+// teal kicker over each About section, the Art Deco rule under the head, a short rise on open.
 const ABOUT_CSS = `
 #boot .rw-aboutwrap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
-  padding: calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); background: rgba(5,7,11,0.72); }
-#boot .rw-aboutbox { box-sizing: border-box; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column;
-  border-radius: 18px; background: rgba(15,19,26,0.94); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 16px 40px rgba(0,0,0,0.5); color: #f3f5f8; font-size: 14px; line-height: 1.4; }
-#boot .rw-abouttop { flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 18px; box-shadow: inset 0 -1px rgba(255,255,255,0.08); }
-#boot .rw-abouttop b { font-size: 21px; font-weight: 700; }
-#boot .rw-aboutbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 16px 10px; -webkit-user-select: text; user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
-#boot .rw-aboutbody p { margin: 0 0 6px; }
-#boot .rw-about-h { margin: 10px 0 4px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #f28d55; font-weight: 700; }
+  padding: calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); background: rgba(5,7,11,0.74); }
+#boot .rw-aboutbox { box-sizing: border-box; width: min(660px, 100%); max-height: 100%; display: flex; flex-direction: column;
+  border-radius: var(--ui-r-sheet, 20px); background: linear-gradient(180deg, rgba(24,32,42,0.97), rgba(13,17,24,0.96) 90px);
+  box-shadow: inset 0 0 0 1px var(--ui-edge, rgba(255,255,255,0.16)), var(--ui-shadow, 0 16px 40px rgba(0,0,0,0.5)); color: var(--ui-text, #f4f6f9); font-size: 16px; line-height: 1.45; }
+#boot .rw-abouttop { position: relative; flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 20px; }
+#boot .rw-abouttop::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--ui-deco-rule, rgba(255,255,255,0.1)); opacity: 0.8; }
+#boot .rw-abouttop b { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+#boot .rw-aboutbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 16px 12px; -webkit-user-select: text; user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
+#boot .rw-aboutbody p { margin: 0 0 8px; }
+#boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #3fd3c4); font-weight: 800; }
 #boot .rw-about-h:first-child { margin-top: 4px; }
-#boot .rw-about-dim { color: rgba(214,222,233,0.74); }
-#boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc49e; font-weight: 700; }
-#boot .rw-aboutclose { min-width: 96px; height: 48px; font: inherit; font-size: 15px; font-weight: 600; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); color: #f3f5f8; cursor: pointer; touch-action: manipulation; }
+#boot .rw-about-dim { color: var(--ui-dim, #b9c3d1); }
+#boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc9b5; font-weight: 700; }
+#boot .rw-aboutclose { min-width: 96px; height: 48px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: #f4f6f9; cursor: pointer; touch-action: manipulation; }
 #boot .rw-aboutclose:active { background: rgba(255,255,255,0.18); }
 #boot .rw-aboutclose:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-rw-calm="on"]) #boot .rw-aboutwrap { animation: rw-ui-fade-in var(--ui-open, 180ms) ease-out; }
+  html:not([data-rw-calm="on"]) #boot .rw-aboutbox { animation: rw-ui-pop-in var(--ui-open, 180ms) var(--ui-ease, ease-out); }
+}
 `;
 // 'Building streets 40 percent' (text only; label is trimmed to a short phrase).
 export function progressText(label, pct) {
@@ -84,6 +93,7 @@ export function createTitle(doc) {
   let aboutBox = null;
   function openAbout() {
     if (!boot || aboutBox) return;
+    ensureUiTokens(doc);
     if (!doc.getElementById('rw-about-style')) {
       const st = doc.createElement('style');
       st.id = 'rw-about-style';
@@ -130,6 +140,7 @@ export function createTitle(doc) {
   }
   function openMap() {
     if (!boot || mapBox) return;
+    ensureUiTokens(doc);
     if (!doc.getElementById('rw-about-style')) {
       const st = doc.createElement('style');
       st.id = 'rw-about-style';

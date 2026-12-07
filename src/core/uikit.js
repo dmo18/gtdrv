@@ -7,8 +7,12 @@ import { formatDistance } from './units.js';
 export const TOKENS = {
   space: [4, 8, 12, 16, 24, 32],
   text: { min: 16, body: 16, lead: 18, title: 22, hero: 26 },
+  // Small labels (a tag, the map credit) and the names drawn on the map canvas: the only text under 16 px.
+  label: { min: 12, map: 14 },
   hit: { min: 48, large: 56 },
   radius: { small: 10, card: 14, sheet: 20 },
+  // Soft depth: a raised card and a floating sheet; open and close in 180 / 120 ms (opacity and transform only).
+  motion: { open: 180, close: 120 },
   color: {
     bg: 'rgba(13, 17, 24, 0.95)',
     raise: 'rgba(255, 255, 255, 0.07)',
@@ -19,9 +23,13 @@ export const TOKENS = {
     text: '#f4f6f9',
     dim: '#b9c3d1',
     accent: '#e2733a',
-    accentHi: '#f59a62',
+    accentHi: '#ff8f6b',
     accentInk: '#1c0f07',
-    accentSoft: 'rgba(226, 115, 58, 0.2)',
+    accentSoft: 'rgba(255, 127, 96, 0.18)',
+    // The second accent: Art Deco teal for structure (section heads, icons, the selected tab bar, rules).
+    teal: '#3fd3c4',
+    tealSoft: 'rgba(63, 211, 196, 0.16)',
+    tealLine: 'rgba(63, 211, 196, 0.45)',
     good: '#8fd18a',
     warn: '#ffc46b',
     bad: '#d8473a',
@@ -37,6 +45,8 @@ export function tokensCss(t = TOKENS) {
   t.space.forEach((v, i) => out.push(`--ui-s${i + 1}: ${v}px`));
   for (const k in t.text) out.push(`--ui-t-${kebab(k)}: ${t.text[k]}px`);
   out.push(`--ui-hit: ${t.hit.min}px`, `--ui-hit-lg: ${t.hit.large}px`);
+  if (t.label) out.push(`--ui-t-label: ${t.label.min}px`, `--ui-t-map: ${t.label.map}px`);
+  if (t.motion) out.push(`--ui-open: ${t.motion.open}ms`, `--ui-close: ${t.motion.close}ms`);
   for (const k in t.radius) out.push(`--ui-r-${kebab(k)}: ${t.radius[k]}px`);
   for (const k in t.color) out.push(`--ui-${kebab(k)}: ${t.color[k]}`);
   return ':root { ' + out.join('; ') + '; }';
@@ -48,6 +58,9 @@ export function checkTokens(t = TOKENS) {
   for (const k in t.text) if (!(t.text[k] >= 16)) bad.push(`text.${k} is under 16 px`);
   if (t.text.min !== Math.min(...Object.values(t.text))) bad.push('text.min is not the smallest size');
   if (!(t.hit.min >= 48)) bad.push('hit.min is under 48 px');
+  if (t.label && !(t.label.min >= 12)) bad.push('label.min is under 12 px');
+  if (t.label && !(t.label.map >= 14)) bad.push('label.map is under 14 px');
+  if (t.motion && !(t.motion.open <= 240 && t.motion.close <= t.motion.open)) bad.push('open or close motion is too slow');
   if (!(t.hit.large > t.hit.min)) bad.push('hit.large is not larger than hit.min');
   for (let i = 1; i < t.space.length; i++) if (!(t.space[i] > t.space[i - 1])) bad.push(`space ${i} does not rise`);
   if (t.space.some((v) => v % 4 !== 0)) bad.push('spacing is off the 4 px grid');

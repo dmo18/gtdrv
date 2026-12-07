@@ -88,20 +88,53 @@ token set. The numbers live in `src/core/uikit.js` (`TOKENS`, checked by
 CSS custom properties on `:root` and adds the shared pieces.
 
 - Spacing: 4, 8, 12, 16, 24, 32 px (`--ui-s1` to `--ui-s6`).
-- Type: 16 px body and the smallest size anywhere in a menu, 18 lead, 22
-  title, 26 hero (`--ui-t-*`). Text drawn on the map canvas (street and
-  place names) is map content and stays at 12 to 14 px.
+- Type: 16 px body and the smallest size of any line in a menu, 18 lead, 22
+  title, 26 hero (`--ui-t-*`). Small labels (`TOKENS.label.min`, 12 px,
+  `.rw-ui-label`): the region picker's Preview tag, the About section
+  kickers on the title, the map credit and the version. Names drawn on the
+  full map canvas (streets, places, events, store plates, GO HERE, YOU) are
+  14 px or more (`TOKENS.label.map`; 15 px for store plates). The round HUD
+  minimap keeps its own small text.
 - Touch targets: 48 px or more, 56 for the map's close button (`--ui-hit`,
   `--ui-hit-lg`).
-- Radii 10, 14 (cards), 20 (sheets). Dark glass sheets, one accent (orange)
-  for the chosen and the main action, green for owned, amber for locked.
+- Radii 10, 14 (cards), 20 (sheets). Dark glass sheets with a lighter top,
+  raised cards with a soft two-layer shadow (`--ui-shadow-card`), sheets with
+  `--ui-shadow`. Two accents (0.19 polish): coral (`--ui-accent`, its light
+  `--ui-accent-hi` #ff8f6b) for the chosen and the main action, Art Deco teal
+  (`--ui-teal` #3fd3c4) for structure: icons on tiles and rows, section
+  heads, the hint card, the head rule (`--ui-deco-rule`, a teal line that
+  fades at both ends) and pressed map tools. Green for owned, amber for
+  locked and for the Preview tag.
+- Motion (0.19 polish, `TOKENS.motion`): a menu, the phone, the buy panels,
+  the tuning panes, the full map and the title's panels fade in over 180 ms
+  (the backdrop first, the sheet a moment later); the pause menu fades out
+  over 120 ms and takes no taps while it does. Opacity only: no transform,
+  so every box has its final place and size from the first frame (a tap or
+  a layout check right after opening lands where the control is), and the
+  compositor does it without a repaint. None under reduced motion.
+- Title (0.19 polish): the name is a neon Art Deco sign (coral tubes as
+  layered text shadow, a teal double rule, a faint teal sunburst fan behind
+  it) that lights with a short flicker once (opacity only); the street view
+  is framed with dusk bands top and bottom and four thin teal corner
+  brackets; Start glows coral, Continue has a teal ring; the credit and
+  version sit on the bottom edge below the buttons' line, so Start and
+  Continue never cover them. The places and sizes the ui-test pins (name at
+  24, 20, 40 high; Start and Continue 180 by 56, bottom 24 up) are unchanged.
+- Region picker (title and pause): two columns of 54 px cards, 16 px name
+  and line, the Preview tag at the start of the line (it used to cover the
+  end of the name), a teal chevron, the current map in coral. Fits a 360 px
+  high screen without scrolling.
 - Shared classes: `rw-ui-sheet`, `rw-ui-head`, `rw-ui-title`, `rw-ui-chip`
   (the points pill), `rw-ui-btn` (`rw-ui-primary`), `rw-ui-row` (a list card
   with `rw-ui-dot`, text and a button), `rw-ui-note`. Icons: `uiIcon(name)`.
-- Checked by `node scripts/seen.mjs ui` at 780x360 with a 40 px notch,
+- Checked by `node scripts/seen.mjs ui` at 915x412, 780x360 with a 40 px
+  notch (and left-handed for the map, phone, photo and replay), 690x280,
   640x360 and 1080x480: every visible button 48 px or more, every text 16 px
-  or more, nothing outside the screen or under the notch, one picture per
-  screen in `docs/preview/ui-after-*.jpg` (`ui-before-*.jpg` is 0.16.0).
+  or more (12 for a label), nothing outside the screen or under the notch,
+  no scrolling on the pages listed in `MUST_FIT` at 360 px high or more, and
+  the title screen (parts apart, buttons 48 px, picker without scrolling);
+  one picture per screen in `docs/preview/ui-after-*.jpg`
+  (`ui-before-*.jpg` is 0.16.0).
   The garage screens need a region with garages:
   `node scripts/seen.mjs ui --map=miami-downtown --only=garage,garages,adventures`.
 
@@ -117,6 +150,14 @@ showing): every target stays on screen or in a list that scrolls to it.
   colors uses two columns under 680 wide.
 - Phone: the radio stations are 48 high so the five fit. Full map: the six
   tools in two columns (key and compass left of zoom out and center).
+- Tuning (0.19 polish): the part name line goes (the picked tile names it)
+  and the note under the figures is one line, so DONE, the level bar, the
+  figures, the balance and BUY / FITTED stay on screen (FITTED was cut off).
+- Stores page at 360 px high (0.19 polish): a one-line hint ("ROUTE sets
+  the GPS. Inside, tap ENTER at the counter.") and 52 px rows, so the three
+  stores and the weapons row fit without scrolling. The page used to be
+  drawn twice on its first visit (its first-visit flag redrew it while it
+  was being drawn), which also made it scroll at 915x412.
 - Checked by `node scripts/seen.mjs d3` (weapons panel and Weapons tile) and
   `d4` (every phone screen) at 780x360, 748x285 and 690x280.
 

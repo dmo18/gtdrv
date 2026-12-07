@@ -11,12 +11,13 @@ const CSS = `
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   background: rgba(4, 6, 10, 0.45); pointer-events: auto; touch-action: none; }
 .rw-store.rw-store-open { display: flex; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-store.rw-store-open > .rw-store-box { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
 .rw-store-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
 .rw-store-head { flex: none; padding-left: var(--ui-s1); }
 .rw-store-cols { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-s3); }
 .rw-store-grid { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-s2); align-content: start; padding: 2px; }
-.rw-store-item { min-height: 58px; padding: 4px 10px; border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line);
+.rw-store-item { min-height: 58px; padding: 4px 10px; border-radius: var(--ui-r-card); border: 0; box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card);
   background: var(--ui-raise); color: inherit; font: inherit; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 2px; touch-action: manipulation; }
 .rw-store-item span { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rw-store-item small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; }
@@ -37,8 +38,8 @@ const CSS = `
 /* a store without colors on a narrow phone: two wider columns, so the dots and the price stay on one line */
 @media (max-width: 739px) { .rw-store-plain .rw-store-item { padding: 4px 8px; } }
 @media (max-width: 679px) { .rw-store-plain .rw-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 360 px high and wide enough: the fourteen cars in four columns, no scrolling */
-@media (min-width: 740px) and (max-height: 399px) { .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 740 px wide or more (any height from 360): the sixteen cars in four columns, no scrolling */
+@media (min-width: 740px) { .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* short screens (748x285, 690x280): the colors in two rows of six so BUY and CLOSE stay on screen; the cars scroll beside them */
 @media (max-height: 300px) {
   .rw-store-paint-on .rw-store-side { flex-basis: 308px; }
