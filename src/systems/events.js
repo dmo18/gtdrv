@@ -610,7 +610,7 @@ export function createStreetEvents(game, opts = {}) {
         else if (run.ev.tpl === 'jump' && (clearT -= dt) <= 0) { clearT = JUMP_CLEAR_EVERY; clearRunUp(run.ev, JUMP_CLEAR_NEAR); }
         else if (run.ev.tpl === 'miss' && (clearT -= dt) <= 0) { clearT = MISS_STAGE_EVERY; stagePass(v); }
         else if (run.ev.tpl === 'dash' && (clearT -= dt) <= 0) { clearT = DASH_CLEAR_EVERY; sys.clearAhead(DASH_CLEAR_FAR, DASH_CLEAR_NEAR, false); }
-      } else if (inCar && !v.wrecked && Number.isFinite(px) && !game.phoneCheckRunning && !(game.story && game.story.active) && !(game.encounters && game.encounters.active)) { // a story mission or a street encounter holds the gates shut
+      } else if (inCar && !v.wrecked && Number.isFinite(px) && !game.phoneCheckRunning && !(game.story && game.story.active) && !(game.encounters && game.encounters.active) && !(game.sidejobs && game.sidejobs.active)) { // a story mission, a street encounter or a side job (package 10) holds the gates shut
         // Through a gate, the right way, at more than a crawl: the event starts.
         const sp = Math.abs(v.speed || 0);
         if (sp >= GATE_MIN_SPEED) {

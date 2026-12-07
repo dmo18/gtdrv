@@ -61,6 +61,7 @@ export const FREE = ['weapon-wrench', 'outfit-street'];
 // The outfits are core/shopstock.js STORY_OUTFITS (a test keeps the two lists one).
 export const GRANT_ONLY = [
   'outfit-bowling', 'outfit-valet', 'outfit-stunt', 'outfit-gold', 'outfit-press', 'outfit-aviator',
+  'outfit-mostwanted', // the 3 star trophy (core/sidejobs.js TROPHIES)
 ];
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

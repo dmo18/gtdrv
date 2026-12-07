@@ -14,7 +14,7 @@ import { fillMapPicker, switchMap } from './mappicker.js';
 import { mapName, pickerCurrent } from '../core/travel.js';
 import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
-import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES } from '../core/records.js';
+import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
 import { PAINTS, STORY_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
@@ -1076,6 +1076,10 @@ export function createMenu(root, game, economy) {
     add(L.driven.length + ' / ' + Object.keys(VEHICLE_SPECS).length, 'Vehicles driven');
     add(formatMiles(L.dist[here] || 0), 'Distance here');
     body.appendChild(stats);
+    // The Most Wanted run (DESIGN_PLAY.md 3.4): one line under the tiles, the longest time held at 5 stars.
+    const most = h('p', 'rw-menu-dim', 'Most Wanted run: ' + (L.wanted > 0 ? wantedText(L.wanted) + ' at 5 stars' : 'never held 5 stars yet'));
+    most.dataset.role = 'records-wanted';
+    body.appendChild(most);
 
     // Three closest medals, each with a button that sets the GPS on its gate.
     if (se && se.list.length) {

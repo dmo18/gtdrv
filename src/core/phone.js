@@ -113,3 +113,32 @@ export const jobTypeWord = (type) => TYPE_WORDS[type] || 'Activity';
 export function metersText(m) {
   return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
 }
+
+// ---- the Jobs app in two groups (docs/DESIGN_PLAY.md 3.5, package 10) ----
+// "Contacts": the story people with a mission waiting (the gold pin's first,
+// then the nearest), one GPS each. "Odd jobs": the two side job ladders
+// (Fare Streak, Night Shift), then every old job and activity (jobList).
+export const JOB_GROUPS = ['Contacts', 'Odd jobs'];
+export const NO_CONTACTS = 'Nobody needs you right now.';
+
+/**
+ * The Contacts rows from the story's pins ({ id, contact, x, z, type };
+ * type 'story-next' is the gold pin). `names` maps a contact id to its name,
+ * `titles` a mission id to its title. One row per contact. Returns a list.
+ */
+export function contactRows(pins, names, titles, x, z) {
+  const out = [];
+  if (!Array.isArray(pins)) return out;
+  for (const p of pins) {
+    if (!p || typeof p.contact !== 'string' || !p.contact || out.some((r) => r.contact === p.contact)) continue;
+    out.push({
+      contact: p.contact, mission: p.id, gold: p.type === 'story-next',
+      name: (names && names[p.contact]) || p.contact, title: (titles && titles[p.id]) || String(p.id),
+      x: p.x, z: p.z, meters: Math.round(Math.hypot(p.x - x, p.z - z)),
+    });
+  }
+  out.sort((a, b) => (b.gold ? 1 : 0) - (a.gold ? 1 : 0) || a.meters - b.meters);
+  return out;
+}
+/** "Next: Check-In · 420 m" */
+export const contactLine = (row) => 'Next: ' + row.title + ' · ' + metersText(row.meters);

@@ -124,11 +124,13 @@ export async function run(h) {
 
   // 2. Jobs: the real activities; MARK sets the destination and puts the phone away.
   // (The list also carries the store rows, data-shop, which scripts/seen/d5.mjs counts; only the job rows are counted here.)
+  // Package 10 groups it as Contacts (data-contact rows, story maps) and Odd jobs (the two side jobs,
+  // data-side, then the job rows): the side rows are pinned here, the job rows' count is unchanged.
   await tap('.rw-ph-app[data-app="jobs"]');
-  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, courses: window.__rw.activities.courses.length + (window.__rw.jobs ? window.__rw.jobs.list.length : 0), first: (document.querySelector('.rw-ph-row b') || {}).textContent || '' }));
+  const jobsInfo = await page.evaluate(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, courses: window.__rw.activities.courses.length + (window.__rw.jobs ? window.__rw.jobs.list.length : 0), first: (document.querySelector('.rw-ph-row[data-job] b') || {}).textContent || '', side: document.querySelectorAll('.rw-ph-row[data-side]').length, contacts: document.querySelectorAll('.rw-ph-row[data-contact]').length, story: !!(window.__rw.sidejobs && window.__rw.sidejobs.on) }));
   await h.shot('jobs');
   await judge('jobs', true);
-  await tap('.rw-ph-row .rw-ph-mark');
+  await tap('.rw-ph-row[data-job] .rw-ph-mark');
   const marked = await state(page);
   await h.shot('jobs-marked');
   // START from the driver's seat starts the nearest street activity (if there is one for a car).
@@ -278,7 +280,7 @@ export async function run(h) {
     openedByTouch: home.open && home.screen === 'home' ? 1 : 0, openedByKey: byKey ? 1 : 0, controlsHidden: home.touchHidden ? 1 : 0,
     stoppedCarPaused: home.paused ? 1 : 0, secondsRunBehindPhone: +ranBehind.toFixed(2),
     movingCarPaused: moving.paused && moving.pausing ? 1 : 0, secondsRunWhileMoving: +waited.toFixed(2), resumedAfterClose: !resumed.paused && !resumed.open ? 1 : 0,
-    apps: 5, jobsRows: jobsInfo.rows, activities: jobsInfo.courses, jobMarked: marked.waypoint && !marked.open ? 1 : 0, jobStarted: started,
+    apps: 5, jobsRows: jobsInfo.rows, sideRows: jobsInfo.side, contactRows: jobsInfo.contacts, activities: jobsInfo.courses, jobMarked: marked.waypoint && !marked.open ? 1 : 0, jobStarted: started,
     radioStations: stations, radioPicked: radio.station === 'wave' ? 1 : 0,
     qualityLow: low.quality, qualityBack: normal.quality, settingsLinkOpensMenu: viaLink.menuOpen && !viaLink.open && viaLink.paused ? 1 : 0, unpausedAfterMenu: afterMenu.paused ? 0 : 1,
     mapAppOpensFullMap: mapSt.mapOpen && !mapSt.open ? 1 : 0, unpausedAfterMap: afterMap.paused || afterMap.mapOpen ? 0 : 1,
@@ -293,7 +295,7 @@ export async function run(h) {
   const n = numbers;
   const pass = n.openedByTouch === 1 && n.openedByKey === 1 && n.controlsHidden === 1 && n.stoppedCarPaused === 0 && n.secondsRunBehindPhone > 0.9
     && n.movingCarPaused === 1 && n.secondsRunWhileMoving === 0 && n.resumedAfterClose === 1
-    && n.jobsRows >= 1 && n.jobsRows <= n.activities && n.jobMarked === 1 && (startId ? n.jobStarted === 1 : true)
+    && n.jobsRows >= 1 && n.jobsRows <= n.activities && n.sideRows === (jobsInfo.story ? 2 : 0) && n.jobMarked === 1 && (startId ? n.jobStarted === 1 : true)
     && n.radioStations >= 1 && n.radioPicked === 1 && n.qualityLow === 0.75 && n.qualityBack === 1 && n.settingsLinkOpensMenu === 1 && n.unpausedAfterMenu === 1
     && n.mapAppOpensFullMap === 1 && n.unpausedAfterMap === 1
     && n.photoJpeg === 1 && n.photoW >= 600 && n.photoBytes > 5000 && n.photoBytes < MAX_PHOTO_BYTES && n.photoSpread >= 8 && n.zoomShown === 2 && n.zoomPhotoSpread >= 4 && n.zoomPhotoBytes < MAX_PHOTO_BYTES && n.canvasResetAfterZoom === 1

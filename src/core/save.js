@@ -34,7 +34,7 @@ import { SECRET_IDS, emptySecrets, secretsDone } from '../world/secrets.js';
 import { regionFor, regionOfPoint, inRegion, DEFAULT_REGION } from '../world/regions.js';
 import { MAP_CHOICE_KEY } from '../world/maps.js';
 import { kindOfSpec } from './garage.js';
-import { defaultLoop, REGION_SLUGS, TOTAL_KEYS, BEST_KEYS as LOOP_BEST_KEYS, EVENT_ID, MAX_EVENTS, MAX_DRIVEN, MAX_VALUE } from './records.js';
+import { defaultLoop, REGION_SLUGS, TOTAL_KEYS, BEST_KEYS as LOOP_BEST_KEYS, EVENT_ID, MAX_EVENTS, MAX_DRIVEN, MAX_VALUE, MAX_WANTED_S } from './records.js';
 import { sanitizeLook, isDefaultLook, MAX_LOOKS } from './custom.js';
 import { sanitizeTune, isDefaultTune, tunable, MAX_TUNES } from './tuning.js';
 import { sanitizeAccess } from './access.js';
@@ -178,6 +178,8 @@ export function sanitizeLoop(raw) {
   }
   if (isObj(raw.totals)) for (const k of TOTAL_KEYS) if (own(raw.totals, k)) out.totals[k] = Math.floor(clampNum(raw.totals[k], MAX_VALUE));
   if (isObj(raw.best)) for (const k of LOOP_BEST_KEYS) if (own(raw.best, k)) out.best[k] = Math.round(clampNum(raw.best[k], 100000) * 10) / 10;
+  // The Most Wanted run (core/records.js noteWanted), added without a new version: a save without it reads 0.
+  if (isNum(raw.wanted) && raw.wanted > 0) out.wanted = Math.round(clampNum(raw.wanted, MAX_WANTED_S) * 10) / 10;
   if (Array.isArray(raw.driven)) {
     const n = Math.min(raw.driven.length, MAX_SCAN);
     for (let i = 0; i < n && out.driven.length < MAX_DRIVEN; i++) {

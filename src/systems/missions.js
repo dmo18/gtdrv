@@ -58,6 +58,7 @@ export function createMissions(game, uiRoot) {
     // A running story mission (systems/story.js) leads; else the street events.
     get objective() {
       if (game.story && game.story.active) return game.story.objective;
+      if (game.sidejobs && game.sidejobs.objective) return game.sidejobs.objective; // a fare's drop (package 10) before a tracked gate
       return game.streetEvents ? game.streetEvents.objective : null;
     },
     fixedUpdate(dt) {

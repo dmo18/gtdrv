@@ -692,6 +692,18 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     },
     closeResult,
     showNext,
+    /**
+     * A card outside a mission (package 10: a wanted trophy), the result
+     * card's look: { title, medal, lines: [a, b, c] }. Not while a mission
+     * runs or a result shows. True when shown.
+     */
+    showCard(info) {
+      if (!on || run || resultT > 0 || !info || !Array.isArray(info.lines)) return false;
+      if (card) card.result(info);
+      resultT = RESULT_S;
+      nextAfterResult = false;
+      return true;
+    },
     fixedUpdate(dt) {
       if (!on) return;
       if (game.progress && game.progress.story !== core.state) {

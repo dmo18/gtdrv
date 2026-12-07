@@ -1,0 +1,33 @@
+{
+  "item": "play-home",
+  "pass": true,
+  "ms": 29219,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "charged": 0,
+    "carsInBaysBefore": 3,
+    "calls": 86,
+    "triangles": 120918,
+    "programs": 58,
+    "carsInBaysAfterReload": 3,
+    "programsAfterReload": 58,
+    "wreckedCarBack": 1,
+    "starsBefore": 2,
+    "starsAfter": 0,
+    "hideoutSteps": 1,
+    "unitsNearAtArrival": 0,
+    "pageErrors": 0
+  },
+  "pictures": [
+    "docs/preview/seen-play-home-bays.png",
+    "docs/preview/seen-play-home-bays-reload.png",
+    "docs/preview/seen-play-home-hideout.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

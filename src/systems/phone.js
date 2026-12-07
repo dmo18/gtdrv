@@ -14,7 +14,8 @@
 //
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist.
-import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord } from '../core/phone.js';
+import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord, JOB_GROUPS, NO_CONTACTS, contactRows, contactLine } from '../core/phone.js';
+import { CONTACTS, MISSION_BY_ID } from '../world/sbstory.js';
 import { createGallery, nextZoom, zoomRect, photoSize } from '../core/photo.js';
 import { formatDistance } from '../core/units.js';
 import { storeRows } from '../core/uikit.js';
@@ -134,6 +135,16 @@ export function createPhone(game, uiRoot = null, storage = null) {
     return allJobs;
   };
   const jobs = () => jobList(jobSource(), game.player ? game.player.x : 0, game.player ? game.player.z : 0, courseOpen);
+  // Contacts (package 10): the story's pins, one row per person with a mission waiting.
+  const NAMES = {}, TITLES = {};
+  for (const id in CONTACTS) NAMES[id] = CONTACTS[id].name;
+  for (const id in MISSION_BY_ID) TITLES[id] = MISSION_BY_ID[id].title;
+  const contacts = () => {
+    const st = game.story;
+    if (!st || !st.on || !st.pins) return [];
+    void st.pin; // reading the gold pin rebuilds stale pins
+    return contactRows(st.pins, NAMES, TITLES, game.player ? game.player.x : 0, game.player ? game.player.z : 0);
+  };
 
   function setZoom(z) {
     zoom = z;
@@ -197,6 +208,26 @@ export function createPhone(game, uiRoot = null, storage = null) {
     if (game.map && game.map.setWaypoint) game.map.setWaypoint(p);
     else game.waypoint = { x: j.x, z: j.z };
     toast('GPS set: ' + j.name + ', ' + formatDistance(j.meters), 3);
+    close();
+    return true;
+  }
+  // GPS on a contact: the map's destination is the start of their next mission.
+  function markContact(cid) {
+    const c = contacts().find((r) => r.contact === cid);
+    if (!c) return false;
+    if (game.map && game.map.setWaypoint) game.map.setWaypoint({ x: c.x, z: c.z, label: c.name });
+    else game.waypoint = { x: c.x, z: c.z };
+    toast('GPS set: ' + c.name + ', ' + formatDistance(c.meters), 3);
+    close();
+    return true;
+  }
+  // START on a side job (systems/sidejobs.js): in the right vehicle it starts, else the phone says why.
+  function startSide(id) {
+    const sj = game.sidejobs;
+    if (!sj) return false;
+    const r = sj.start(id);
+    if (!r.ok) { jobMsg = r.msg; dirty = true; paint(); return false; }
+    jobMsg = '';
     close();
     return true;
   }
@@ -404,6 +435,29 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const act = (game.jobs && game.jobs.active) || (game.activities && game.activities.active);
     if (act) mk('p', 'rw-ph-note', body, 'Running now: ' + (act.course.name || act.id) + '. Finish or quit it before starting another.');
     if (jobMsg) mk('p', 'rw-ph-note rw-ph-warn', body, jobMsg);
+    // Contacts first (the story), then the odd jobs: the side job ladders and the old jobs (DESIGN_PLAY.md 3.5).
+    const people = contacts(), side = game.sidejobs && game.sidejobs.on ? game.sidejobs.rows() : [];
+    if (game.story && game.story.on) {
+      mk('p', 'rw-ph-h', body, JOB_GROUPS[0]);
+      if (!people.length) mk('p', 'rw-ph-note', body, NO_CONTACTS);
+      for (const c of people) {
+        const row = mk('div', 'rw-ph-row', body);
+        row.dataset.contact = c.contact;
+        const d = mk('div', '', row);
+        mk('b', '', d, c.name);
+        mk('small', '', d, contactLine(c));
+        btn('rw-ph-btn rw-ph-mark', row, 'GPS', 'Set the GPS to ' + c.name, () => markContact(c.contact));
+      }
+      mk('p', 'rw-ph-h', body, JOB_GROUPS[1]);
+    }
+    for (const r of side) {
+      const row = mk('div', 'rw-ph-row', body);
+      row.dataset.side = r.id;
+      const d = mk('div', '', row);
+      mk('b', '', d, r.name);
+      mk('small', '', d, r.needs + ' \u00b7 ' + r.best);
+      btn('rw-ph-btn rw-ph-start', row, 'START', 'Start ' + r.name, () => startSide(r.id));
+    }
     if (!list.length) { mk('p', 'rw-ph-note', body, 'No jobs here yet.'); paintShops(); return; }
     for (const j of list) {
       const row = mk('div', 'rw-ph-row', body);
@@ -509,9 +563,12 @@ export function createPhone(game, uiRoot = null, storage = null) {
     shoot,
     capture,
     markJob,
+    markContact,
+    startSide,
     routeShop,
     startJob,
     jobs,
+    contacts,
     isOpen: () => isOpen(state),
     get screen() { return state.screen; },
     get zoom() { return zoom; },

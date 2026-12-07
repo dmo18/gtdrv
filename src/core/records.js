@@ -25,6 +25,7 @@ export function defaultLoop() {
     intro: { step: 0, done: false },
     looks: {}, // spec id -> { paint, finish, wheels, tint, decal }
     tunes: {}, // spec id -> { lv, top, spoiler, bumper, kitOwn } (core/tuning.js); added without a new version
+    wanted: 0, // the Most Wanted run: longest time held at 5 stars, seconds (DESIGN_PLAY.md 3.4); added without a new version
   };
 }
 
@@ -84,6 +85,18 @@ export function noteBest(loop, key, v) {
   if (Object.hasOwn(loop.best, key) && v > loop.best[key]) { loop.best[key] = Math.round(v * 10) / 10; return true; }
   return false;
 }
+// The Most Wanted run (DESIGN_PLAY.md 3.4): a time held at 5 stars, in
+// seconds. Keeps the longest (one decimal). Returns true for a new record.
+export const MAX_WANTED_S = 1e6;
+export function noteWanted(loop, seconds) {
+  if (!(seconds > 0)) return false;
+  const v = Math.round(Math.min(MAX_WANTED_S, seconds) * 10) / 10;
+  if (!(v > (loop.wanted || 0))) return false;
+  loop.wanted = v;
+  return true;
+}
+/** "2:05" for the Records line, or "-" without a record. */
+export const wantedText = (s) => (s > 0 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '-');
 export function addDistance(loop, slug, meters) {
   if (REGION_SLUGS.includes(slug) && meters > 0) loop.dist[slug] = Math.min(1e12, (loop.dist[slug] || 0) + meters);
 }

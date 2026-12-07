@@ -19,6 +19,9 @@ import { createBoat, BOAT_SPECS } from '../entities/boat.js';
 import { createAircraft, AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { mooredBerth } from './fleet.js';
 import { garageRemove } from '../core/garage.js';
+import { trophyOf, trophyCars, TROPHIES } from '../core/sidejobs.js';
+import { createTank, TANK_SPECS } from '../entities/tank.js';
+import { SWAT_SPEC } from './police.js';
 
 export const BAY_EVERY = 30; // steps between looks at the bays
 export const BAY_FAR = 50; // m: a bay is filled only while the player is this far
@@ -26,8 +29,32 @@ export const BAY_MOVED = 25; // m: a bay craft driven this far away is gone from
 export const BAY_CLEAR = 3.5; // m: an untended car this near a bay is moved off by the valet
 export const HIDE_SPEED = 3; // m/s: slower than this inside a hideout clears the stars
 const CODES = { varga: VARGA_CODE, bigtide: BIGTIDE_CODE };
-const MAKE = { car: createVehicle, boat: createBoat, heli: createAircraft };
-const SPECS = { car: VEHICLE_SPECS, boat: BOAT_SPECS, heli: AIRCRAFT_SPECS };
+const MAKE = { car: createVehicle, boat: createBoat, heli: createAircraft, tank: createTank };
+const SPECS = { car: VEHICLE_SPECS, boat: BOAT_SPECS, heli: AIRCRAFT_SPECS, tank: TANK_SPECS };
+// Wanted trophies (docs/DESIGN_PLAY.md 3.4, package 10; core/sidejobs.js
+// TROPHIES): the patrol car and the SWAT van take Room 6's last bays (the
+// story's cars keep the first ones), the tank stands on the lawn across
+// Ocean Drive from the hotel. A slot's `want` is a reward id or a trophy id.
+const UNIT_SPECS = { swat: SWAT_SPEC };
+const wantOf = (id) => rewardOf(id) || trophyOf(id);
+const LAWN_FROM = 9; // m past the bay, across the street, where the lawn search starts
+const LAWN_STEP = 2;
+const LAWN_CLEAR = 4; // m of clear ground around the tank
+// The lawn across the street from Room 6: from the bay away from the door, the first clear ground off the road.
+function lawnSpot(city, pl) {
+  if (!pl || !pl.bays.length) return null;
+  const b = pl.bays[0], dx = b.x - pl.door.x, dz = b.z - pl.door.z, l = Math.hypot(dx, dz) || 1;
+  const ux = dx / l, uz = dz / l;
+  const clear = (x, z) => (!city.isGround || city.isGround(x, z)) && !(city.inBuilding && city.inBuilding(x, z)) && !(city.onRoad && city.onRoad(x, z));
+  for (let i = 0; i < 20; i++) {
+    const x = b.x + ux * (LAWN_FROM + LAWN_STEP * i), z = b.z + uz * (LAWN_FROM + LAWN_STEP * i);
+    if (!clear(x, z)) continue;
+    const x2 = x + ux * LAWN_CLEAR, z2 = z + uz * LAWN_CLEAR;
+    if (!clear(x2, z2) || !clear(x2 + uz * LAWN_CLEAR, z2 - ux * LAWN_CLEAR) || !clear(x2 - uz * LAWN_CLEAR, z2 + ux * LAWN_CLEAR)) continue;
+    return { x: x2, z: z2, heading: b.heading };
+  }
+  return null;
+}
 
 export function createSafehouses(game) {
   const story = game.story;
@@ -47,7 +74,12 @@ export function createSafehouses(game) {
     pl.bays.forEach((b, i) => slots.push({ house: h.id, kind: 'car', index: i, x: b.x, z: b.z, heading: b.heading, want: '', craft: null }));
     if (pl.slip) slots.push({ house: h.id, kind: 'boat', index: 0, x: pl.slip.x, z: pl.slip.z, heading: pl.slip.heading, want: '', craft: null });
     if (pl.pad) slots.push({ house: h.id, kind: 'heli', index: 0, x: pl.pad.x, z: pl.pad.z, heading: pl.pad.heading, want: '', craft: null });
+    const lawn = h.id === 'room6' ? lawnSpot(city, pl) : null;
+    if (lawn) slots.push({ house: h.id, kind: 'tank', index: 0, x: lawn.x, z: lawn.z, heading: lawn.heading, want: '', craft: null });
   }
+  let room6Slots = 0;
+  for (const s of slots) if (s.house === 'room6' && s.kind === 'car') room6Slots++;
+  const TROPHY_CARS = [];
   // The bays are kept free of curb cars (as service.js keeps its homes' spots).
   const parked = game.parkedCars;
   if (parked && parked.spots) {
@@ -78,16 +110,22 @@ export function createSafehouses(game) {
     if (!S || !Array.isArray(S.granted)) return;
     const g = S.granted;
     const boat = newest(g, 'boat'), heli = newest(g, 'heli');
+    // Trophy cars stand in Room 6's last bays (the SWAT van last), the story's cars in the bays before them.
+    trophyCars(S.trophies, TROPHY_CARS);
+    const tank = Array.isArray(S.trophies) && S.trophies.includes(5) ? TROPHIES[5].id : '';
     // Cars are dealt newest first: Room 6's open bays, then the kiosk's, then the penthouse's.
     carAt = g.length - 1;
     for (let k = 0; k < HOUSES.length; k++) {
       const h = HOUSES[k];
       if (!isOpen(h)) continue;
-      const open = h.id === 'room6' ? room6Bays(S) : h.bays;
+      const room = h.id === 'room6';
+      const nt = room ? Math.min(TROPHY_CARS.length, room6Slots) : 0;
+      const open = room ? Math.min(room6Bays(S), room6Slots - nt) : h.bays;
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
         if (s.house !== h.id) continue;
-        if (s.kind === 'car') s.want = s.index < open ? nextCar(g) : '';
+        if (s.kind === 'car') s.want = room && s.index >= room6Slots - nt ? TROPHY_CARS[room6Slots - 1 - s.index] : s.index < open ? nextCar(g) : '';
+        else if (s.kind === 'tank') s.want = tank;
         else s.want = s.kind === 'boat' ? boat : heli;
       }
     }
@@ -98,7 +136,7 @@ export function createSafehouses(game) {
   const BERTH = { x: 0, z: 0 };
 
   function make(s) {
-    const r = rewardOf(s.want);
+    const r = wantOf(s.want);
     if (!r || !SPECS[s.kind] || !Object.hasOwn(SPECS[s.kind], r.spec) || !game.addVehicle) return null;
     let x = s.x, z = s.z;
     if (s.kind === 'boat') {
@@ -109,7 +147,8 @@ export function createSafehouses(game) {
     try { v = MAKE[s.kind](r.spec, x, z, s.heading, game.rng || null); } catch { return null; }
     if (game.kinds && !game.kinds[v.kind]) return null;
     const spec = SPECS[s.kind][r.spec];
-    v.color = r.code ? CODES[r.code] : r.color != null ? r.color : spec.colors ? spec.colors[0] : v.color;
+    if (r.unit && UNIT_SPECS[r.unit]) { v.spec = UNIT_SPECS[r.unit]; v.health = v.spec.health; v.color = v.spec.colors[0]; } // the SWAT van: the van chassis in its unit's paint
+    else v.color = r.code ? CODES[r.code] : r.color != null ? r.color : spec.colors ? spec.colors[0] : v.color;
     v.home = s; // not swept away (game.js keeps a craft whose home holds it)
     v.bay = true;
     v.reward = s.want;
