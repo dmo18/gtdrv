@@ -365,7 +365,12 @@ export function createPropLayer(city) {
   }
   // Item i's type and point (tests, the renderer).
   const item = (i) => ({ type: types[i], x: xs[i], z: zs[i], rot: rots[i], h: hs[i] });
-  return { name: 'props', cell, allShapes, count, shapesOf, item, stats, size: N };
+  // Is cell (cx, cz) filled already (a query there costs no fill)?
+  function has(cx, cz) {
+    const i = cx - gx0, j = cz - gz0;
+    return i < 0 || j < 0 || i >= W || j >= H || cellLists[j * W + i] !== null;
+  }
+  return { name: 'props', cell, has, allShapes, count, shapesOf, item, stats, size: N };
 }
 
 // Census: every prop type a city emits, by source, with counts

@@ -1273,6 +1273,14 @@ const SPAWN_MIN = 90, SPAWN_MAX = 220;
 const DESPAWN = 280, OUT_OF_VIEW = 120;
 const CLEARANCE = 12;
 const JAM_WAIT = 40, JAM_NEAR = 30; // s behind a car, m from the player
+// A look from the player (a spawn spot hidden from view, a jammed car out of
+// sight) asks collision.lineClearTry, which never fills a lazy collision
+// cell: a line over cells nobody touched yet (driving fast into new streets)
+// is taken as seen for now and queued, and its cells are filled
+// WARM_PIECES_PER_STEP pieces a step (a piece: one lot's dressing, one raw
+// cell of sea wall, one cell of props), counted, not timed (0.19 fast drive
+// hunt: the fills cost 10 to 30 ms in one step). At most WARM_LINES lines wait.
+export const WARM_LINES = 8, WARM_PIECES_PER_STEP = 3;
 
 export function createTraffic(game, { max = 14 } = {}) {
   const city = game.city;
@@ -1283,6 +1291,34 @@ export function createTraffic(game, { max = 14 } = {}) {
   const sirens = [];
   const ctx = { time: 0, vehicles: game.vehicles, sirens };
   let nearTimer = 0, spawnTimer = 0;
+  const warmQ = new Float64Array(WARM_LINES * 4);
+  let warmN = 0, warmHead = 0;
+  const warmStats = { queued: 0, filled: 0, unknown: 0 };
+  // Is the line from (x0, z0) to (x1, z1) clear of solids? Not known yet: clear, and queued.
+  function lineSeen(col, x0, z0, x1, z1) {
+    if (!col.lineClearTry) return col.lineClear(x0, z0, x1, z1);
+    const r = col.lineClearTry(x0, z0, x1, z1);
+    if (r >= 0) return r === 1;
+    warmStats.unknown++;
+    if (warmN < WARM_LINES) {
+      const i = ((warmHead + warmN) % WARM_LINES) * 4;
+      warmQ[i] = x0; warmQ[i + 1] = z0; warmQ[i + 2] = x1; warmQ[i + 3] = z1;
+      warmN++;
+      warmStats.queued++;
+    }
+    return true;
+  }
+  function stepWarm(col) {
+    if (!col || !col.warmLine) return;
+    let budget = WARM_PIECES_PER_STEP;
+    while (warmN > 0 && budget > 0) {
+      const i = warmHead * 4;
+      const n = col.warmLine(warmQ[i], warmQ[i + 1], warmQ[i + 2], warmQ[i + 3], budget);
+      budget -= n;
+      warmStats.filled += n;
+      if (budget > 0) { warmHead = (warmHead + 1) % WARM_LINES; warmN--; }
+    }
+  }
   // Service vehicles in traffic (docs/REVAMP.md 6.11): their own seeded
   // draw per spawn, so the ordinary mix keeps its random sequence.
   const svcRng = createRng(61101);
@@ -1387,7 +1423,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       if (!clear) continue;
       const ahead = ((qx - p.x) * fx + (qz - p.z) * fz) / dist;
       const col = game.collision;
-      const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
+      const hidden = col && col.lineClear ? !lineSeen(col, p.x, p.z, qx, qz) : false;
       const score = ahead + (hidden ? 1.5 : 0) + rng.next() * 0.2;
       if (score > best) {
         best = score;
@@ -1660,6 +1696,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     get count() {
       return cars.length;
     },
+    warmStats,
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.traffic);
       warmer.step(game);
@@ -1714,7 +1751,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         // ring, 0.13.5): one that has stood behind another car for
         // JAM_WAIT s goes, once out of the player's sight.
         const jammed = dr.waitTime > JAM_WAIT && d > JAM_NEAR && game.collision && game.collision.lineClear &&
-          !game.collision.lineClear(p.x, p.z, v.x, v.z);
+          !lineSeen(game.collision, p.x, p.z, v.x, v.z);
         if (d > DESPAWN || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) {
           game.removeVehicle(v);
           release(v);
@@ -1735,6 +1772,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         driveStep(dr, v, dt, ctx);
       }
       if (idle) return;
+      stepWarm(game.collision);
       nearTimer -= dt;
       if (nearTimer <= 0) {
         nearTimer = 1;

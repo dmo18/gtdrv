@@ -16,7 +16,7 @@ import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
-import { createVehicle, stepVehicle, collideVehicles } from './entities/vehicle.js';
+import { createVehicle, stepVehicle, collideVehicles, VEHICLE_SPECS } from './entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
@@ -529,6 +529,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.crew = game.addSystem(createCrew(game));
   game.carjack = game.addSystem(createCarjack(game)); // after traffic, police and crew: it holds the car still
   game.service = game.addSystem(createService(game)); // after combat: water-downed people, hulls put out, the tow
+  // The service bodies (ambulance, tow, fire and garbage truck) and the police light bar are
+  // fitted by the service look (render/servicebody.js) the first time one is made: fitted now,
+  // one a load step, not at the first spawn in play (a 30 ms traffic step, 0.19 fast drive hunt).
+  if (game.kinds.car.serviceFitted) {
+    for (const id of Object.keys(VEHICLE_SPECS)) {
+      const spec = VEHICLE_SPECS[id];
+      if (!spec.service && id !== 'police') continue;
+      game.kinds.car.createMesh(spec);
+      yield { label: 'Setting the scene', pct: 70 };
+    }
+  }
   game.armor = game.addSystem(createArmor(game, uiRoot));
   game.helipilot = game.addSystem(createHeliPilots(game));
   game.missions = game.addSystem(createMissions(game, uiRoot));

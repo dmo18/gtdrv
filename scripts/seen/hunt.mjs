@@ -11,7 +11,8 @@
 // writes docs/seen/hunt-<tier>-<label>.json.
 //
 // usage: node scripts/seen/hunt.mjs [--tier=normal|low] [--label=after] [--minutes=10] [--dist=<built folder>]
-//                                   [--real=8] [--no-build] [--seed=20261206] [--tris]
+//                                   [--real=8] [--no-build] [--seed=20261206] [--tris] [--throttle=6]
+//                                   [--route=north] [--mph=99]
 // --tris: on every really drawn frame the triangles are split by what drew
 // them (each mesh's nearest named part); the split of the peak frame and the
 // mean split of frames over 100,000 are printed (to find what to cut on Low).
@@ -32,6 +33,13 @@ export const item = 'hunt';
 const LEGS = [
   ['Ocean Drive', '9th Street'], 'beach', ['Ocean Drive', '5th Street'], ['Washington Avenue', '5th Street'], ['Washington Avenue', 'Lincoln Road'],
   ['Collins Avenue', 'Lincoln Road'], ['Collins Avenue', '13th Street'], ['Ocean Drive', '13th Street'], ['Ocean Drive', '10th Street'],
+];
+// --route=north: Collins north through North Beach to 43rd Street, back down to Ocean Drive and Washington
+// (the fast drive of the 0.18.0 phone report: 31.8 ms traffic step at 97 mph).
+const LEGS_NORTH = [
+  ['Collins Avenue', '17th Street'], ['Collins Avenue', '26th Street'], ['Collins Avenue', '34th Street'], ['Collins Avenue', '41st Street'],
+  ['Collins Avenue', '43rd Street'], ['Collins Avenue', '26th Street'], ['Collins Avenue', '14th Street'], ['Ocean Drive', '5th Street'],
+  ['Washington Avenue', '5th Street'], ['Washington Avenue', '17th Street'],
 ];
 
 // ---- in the page: triangles by what drew them (--tris) -----------------------
@@ -61,7 +69,7 @@ function triSplit() {
 }
 
 // ---- in the page: set up ----------------------------------------------------
-function setup([legs, seed, real, tier, lowNear]) {
+function setup([legs, seed, real, tier, lowNear, fast]) {
   const g = window.__rw, c = g.city, N = c.nodes, E = c.edges;
   g.loop.stop();
   for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
@@ -187,7 +195,7 @@ function setup([legs, seed, real, tier, lowNear]) {
   g.events.on('vehicleImpact', (q) => { if (q === g.player.vehicle) hits.impact++; });
   g.events.on('propBreak', () => { hits.prop++; });
   const H = (window.__hunt = {
-    pts, replan, i: 0, seed: seed >>> 0, real, realRender: g.renderer.render, sysNames, sysMs, sysWorst, hits,
+    pts, replan, i: 0, fast, seed: seed >>> 0, real, realRender: g.renderer.render, sysNames, sysMs, sysWorst, hits,
     src: g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false }),
     steps: 0, frames: 0, realFrames: 0, acc: 0, alpha: 0, meters: 0,
     px: v.x, pz: v.z, ph: v.heading, psp: 0, lastHit: -999, lastTeleport: -999,
@@ -264,20 +272,44 @@ function chunk([maxSteps, chunkSteps, cap]) {
       for (let k = 0; k < g.vehicles.length; k++) {
         const q = g.vehicles[k];
         if (q === v || q.kind !== 'car') continue;
+        if (H.fast && Math.abs(q.speed || 0) < 1 && !q.traffic) continue; // fast: parked cars stand at the curb, beside the lane
         const qx = q.x - v.x, qz = q.z - v.z, al = qx * hx + qz * hz, lat = Math.abs(-qx * hz + qz * hx);
-        if (al > 1 && al < 7 + sp * 1.1 && lat < 1.5) blocked = true;
+        if (al > 1 && al < 7 + sp * (H.fast ? 0.2 : 1.1) && lat < (H.fast ? 1.1 : 1.5)) blocked = true;
+        // --mph: a car further ahead near the lane is passed on its far side (a fast driver weaves).
+        else if (H.fast && al > 1 && al < 12 + sp * 1.5 && lat < 3) { H.pass = 45; H.passSide = -qx * hz + qz * hx > 0 ? -1 : 1; }
         if (qx * qx + qz * qz < 0.8 * 0.8) H.overlap++;
       }
-      let want = p.off ? 9 : 13.4;
+      let want = p.off ? 9 : H.fast || 13.4;
       const nx = pts[(H.i + 1) % pts.length], nx2 = pts[(H.i + 2) % pts.length];
       if (p.slow || nx.slow || (nx2.slow && sp > 9)) want = 5;
-      if (Math.abs(d) > 0.45) want = Math.min(want, 4.5);
+      // --mph: fast on the straights, braking (about 7 m/s2) in time for a slow point or a light stop ahead.
+      if (H.fast && !p.off && want > 5) {
+        const look = Math.min(30, Math.ceil((sp * sp) / 14 / 10) + 2);
+        for (let k = 1; k <= look; k++) { const q = pts[(H.i + k) % pts.length]; if (q.slow || q.off || (q.signal && (H.signalN + 1) % 3 === 0)) { want = Math.min(want, Math.max(5, Math.sqrt(25 + 14 * Math.max(0, k * 10 - 10)))); break; } }
+      }
+      if (Math.abs(d) > 0.45 && !(H.pass > 0 && Math.abs(d) < 0.8)) want = Math.min(want, 4.5);
       if (H.stopT > 0) { H.stopT--; want = 0; }
       if (blocked) want = 0;
+      if (H.pass > 0) {
+        // Aim 3.5 m to the side of the route point, away from the car being passed.
+        H.pass--;
+        const ax = p.x - hz * 3.5 * H.passSide, az = p.z + hx * 3.5 * H.passSide;
+        d = Math.atan2(az - v.z, ax - v.x) - v.heading;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+      }
       src.steer = Math.max(-1, Math.min(1, d * 2 + (H.dodge > 0 ? H.dodgeSide * 0.9 : 0)));
       if (H.dodge > 0) H.dodge--;
       src.throttle = sp < want ? 1 : 0;
       src.brake = sp > want * 1.15 || want === 0 ? 1 : 0;
+      if (H.fast) {
+        // (Signed: a brake held at a standstill backs the car up, and the unsigned speed then
+        // kept it backing at 10 m/s for good. Held still with the handbrake instead.)
+        const fsp = v.speed || 0;
+        src.throttle = fsp < want ? 1 : 0;
+        src.brake = want > 0 ? (fsp > want * 1.15 ? 1 : 0) : fsp > 0.5 ? 1 : 0;
+        src.handbrake = want === 0 && fsp <= 0.5;
+      }
       // No progress to the next route point (not while waiting at a light or behind a car that moves on):
       // back out and go round after 5 and 9 s, respawn after 14 s (all counted).
       if (want > 0 && sp < 0.5) H.stuck++; else if (sp > 2) H.stuck = 0;
@@ -285,7 +317,7 @@ function chunk([maxSteps, chunkSteps, cap]) {
       if (H.stopT > 0 || (blocked && H.noProg < 480)) H.sincePoint = Math.min(H.sincePoint, 120);
       else H.sincePoint++;
       if (H.stuck > 120 || H.sincePoint > 300) H.stuckS += STEP;
-      if (H.reverse > 0) { H.reverse--; H.lastReverse = H.steps; src.steer = -src.steer; src.throttle = 0; src.brake = 1; }
+      if (H.reverse > 0) { H.reverse--; H.lastReverse = H.steps; src.steer = -src.steer; src.throttle = 0; src.brake = 1; src.handbrake = false; }
       else if (H.sincePoint === 300 || H.sincePoint === 540) { H.reverse = 90; H.dodge = 240; H.dodgeSide = H.sincePoint === 300 ? 1 : -1; }
       if (H.sincePoint > 840) {
         H.stuck = 0; H.sincePoint = 0; H.respawns++; H.lastTeleport = H.steps;
@@ -329,6 +361,8 @@ function chunk([maxSteps, chunkSteps, cap]) {
       }
       H.meters += Math.hypot(dx, dz);
       H.px = v.x; H.pz = v.z; H.ph = v.heading; H.psp = Math.hypot(v.vx || 0, v.vz || 0);
+      if (H.psp > (H.maxSp || 0)) H.maxSp = H.psp;
+      if (H.psp > 26.8) H.over60 = (H.over60 || 0) + 1;
       if (c.inBuilding && c.inBuilding(v.x, v.z)) { H.inBuilding++; if (H.inBuilding % 60 === 1) note('car inside a building', 1, 1, v, { street: p.street }); }
       // People close ahead in the lane.
       const hx2 = Math.cos(v.heading), hz2 = Math.sin(v.heading);
@@ -490,6 +524,7 @@ function chunk([maxSteps, chunkSteps, cap]) {
     }
   }
   src.steer = src.throttle = src.brake = 0;
+  src.handbrake = false;
   g.renderer.render = H.realRender;
   // The flight recorder over the same 20 s: does it see what the hunt sees?
   if (g.flight && g.flight.summary) { const s = g.flight.summary(20); H.recJumps += s.jumps.length; H.recLong += s.long; H.recLast = { frames: s.frames, seconds: +s.seconds.toFixed(1), jumps: s.jumps.slice(0, 3), worstMs: s.worstMs }; }
@@ -504,7 +539,7 @@ function finish() {
   const st = g.cityMesh.userData.stream;
   return {
     numbers: {
-      simSeconds: r(H.steps / 60), frames: H.frames, framesDrawnByGpu: H.realFrames, metersDriven: Math.round(H.meters), averageMph: r((H.meters / (H.steps / 60)) * 2.237),
+      simSeconds: r(H.steps / 60), frames: H.frames, framesDrawnByGpu: H.realFrames, metersDriven: Math.round(H.meters), averageMph: r((H.meters / (H.steps / 60)) * 2.237), maxMph: Math.round((H.maxSp || 0) * 2.237), secondsOver60mph: r((H.over60 || 0) / 60),
       jsFrameMs_p50: r(pct(H.work, 0.5)), jsFrameMs_p95: r(pct(H.work, 0.95)), jsFrameMs_p99: r(pct(H.work, 0.99)), jsFrameMs_max: r(pct(H.work, 1)),
       jsFramesOver8ms: H.over.ms8, jsFramesOver16ms: H.over.ms16, jsFramesOver33ms: H.over.ms33, jsFramesOver50ms: H.over.ms50,
       gpuFrameMs_p50: r(pct(H.drawReal, 0.5)), gpuFrameMs_p99: r(pct(H.drawReal, 0.99)), gpuFrameMs_max: r(pct(H.drawReal, 1)),
@@ -603,7 +638,9 @@ export async function hunt(flags = {}) {
   if (throttle > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle }); }
   if (flags.tris) await page.evaluate(triSplit);
   const { NEAR_BY_TIER } = await import('../../src/render/realcity.js');
-  const info = await page.evaluate(setup, [LEGS, seed, real, tier, NEAR_BY_TIER[0]]);
+  // --route=north and --mph=99: the fast drive north (top speed on the straights).
+  const legs = flags.route === 'north' ? LEGS_NORTH : LEGS, fast = Number(flags.mph) > 0 ? Number(flags.mph) / 2.237 : 0;
+  const info = await page.evaluate(setup, [legs, seed, real, tier, NEAR_BY_TIER[0], fast]);
   console.log(`hunt: ${tier} tier (${info.tier}, quality ${info.quality}, ${info.programs} programs at the start), ${minutes} min, car ${info.vehicle}, route of ${info.meters} m a lap, loop cap ${cap || 5}`);
   console.log('route: ' + info.streets);
   const maxSteps = Math.round(minutes * 3600), t0 = Date.now();

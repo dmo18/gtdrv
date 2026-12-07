@@ -379,6 +379,81 @@ export function createCollisionWorld() {
     return raycast(x0, z0, x1 - x0, z1 - z0, d) >= d - 1e-6;
   }
 
+  // lineClear without filling a lazy cell (0.19 fast drive: a traffic
+  // spawn's look from the player to a spot 90 to 220 m off crossed cells
+  // nobody had touched, and filling them, lots dressed on the way, cost
+  // 10 to 30 ms in one step). 1 clear, 0 blocked, -1 not known yet: the
+  // line is clear of everything made so far but crosses a lazy cell that is
+  // not filled. Wherever it answers 0 or 1, lineClear gives the same answer.
+  // warmLine fills the cold cells of such a line, `budget` at most a call.
+  function lineClearTry(x0, z0, x1, z1) {
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    if (d < 1e-6) return 1;
+    return rayCells(x0, z0, x1, z1, d, 0);
+  }
+  // Fills up to `budget` cold lazy cells along the line (in raycast's
+  // order). Returns how many it filled: under `budget` means none is left.
+  function warmLine(x0, z0, x1, z1, budget = 1) {
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    if (d < 1e-6 || budget <= 0) return 0;
+    warmLeft = budget;
+    rayCells(x0, z0, x1, z1, d, 1);
+    return budget - warmLeft;
+  }
+  let warmLeft = 0;
+  // mode 0: the try (static cells, then the filled layer cells; -1 on a
+  // cold cell when nothing made blocks); mode 1: fill cold cells while
+  // warmLeft lasts.
+  function rayCells(x, z, x1, z1, maxDist, mode) {
+    const dx = (x1 - x) / maxDist, dz = (z1 - z) / maxDist;
+    const ex = x + dx * maxDist, ez = z + dz * maxDist;
+    let best = maxDist, cold = false;
+    stamp++;
+    const cx0 = cellOf(Math.min(x, ex)), cx1 = cellOf(Math.max(x, ex));
+    const cz0 = cellOf(Math.min(z, ez)), cz1 = cellOf(Math.max(z, ez));
+    if (mode === 0) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const list = cells.get(key(cx, cz));
+          if (list) best = rayList(list, x, z, dx, dz, best);
+        }
+      }
+      if (best < maxDist - 1e-6) return 0;
+    }
+    for (let li = 0; li < NL; li++) {
+      const L = layers[li];
+      if (!L) continue;
+      // (the same layer cells raycast visits)
+      for (let cx = cx0; cx <= cx1; cx++) {
+        let za = z, zb = ez;
+        if (Math.abs(dx) >= 1e-9) {
+          let ta = (cx * CELL - 1e-3 - x) / dx, tb = ((cx + 1) * CELL + 1e-3 - x) / dx;
+          if (ta > tb) { const t = ta; ta = tb; tb = t; }
+          if (ta < 0) ta = 0;
+          if (tb > maxDist) tb = maxDist;
+          za = z + dz * ta;
+          zb = z + dz * tb;
+        }
+        const c0 = cellOf(Math.min(za, zb) - 1e-3), c1 = cellOf(Math.max(za, zb) + 1e-3);
+        for (let cz = Math.max(c0, cz0); cz <= Math.min(c1, cz1); cz++) {
+          const ready = !L.has || L.has(cx, cz);
+          if (mode === 1) {
+            if (ready) continue;
+            // A piece at a time where the layer can (one lot's dressing), else the whole cell.
+            if (L.warm1) { while (warmLeft > 0 && L.warm1(cx, cz)) warmLeft--; } else { L.cell(cx, cz); warmLeft--; }
+            if (warmLeft <= 0) return 0;
+            continue;
+          }
+          if (!ready) { cold = true; continue; }
+          const list = L.cell(cx, cz);
+          if (list.length) best = rayList(list, x, z, dx, dz, best);
+          if (best < maxDist - 1e-6) return 0;
+        }
+      }
+    }
+    return cold ? -1 : 1;
+  }
+
   // Height of the tallest obstacle covering a point (0 if none): the
   // roof an aircraft or a dropped object would land on.
   function heightAt(x, z) {
@@ -511,7 +586,7 @@ export function createCollisionWorld() {
   }
 
   return {
-    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
+    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
     breakShape, stepBroken, isBroken, breaks,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
@@ -642,6 +717,9 @@ function createLandmarkLayer(city) {
     // fill is about 200 ms of work, a long hitch if it fell in play).
     warm() {
       if (!map) fill();
+    },
+    has() {
+      return map !== null;
     },
     cell(cx, cz) {
       if (!map) fill();
@@ -1172,5 +1250,23 @@ export function createLotLayer(city, dress = dressLot) {
     allShapes(() => n++);
     return n;
   }
-  return { cell, allShapes, prepare, count, shapesOf, stats, cache, setHour };
+  // Is cell (cx, cz) filled already (a query there costs no fill)?
+  function has(cx, cz) {
+    const i = cx - gx0, j = cz - gz0;
+    return i < 0 || j < 0 || i >= W || j >= H || cellLists[j * W + i] !== null;
+  }
+  // One piece of the work of filling cell (cx, cz): one lot's shapes (its
+  // dressing), or the list itself. 0 when the cell is filled already.
+  function warm1(cx, cz) {
+    const i = cx - gx0, j = cz - gz0;
+    if (i < 0 || j < 0 || i >= W || j >= H) return 0;
+    const c = j * W + i;
+    if (cellLists[c] !== null) return 0;
+    for (let q = start[c]; q < start[c + 1]; q++) {
+      if (!lotShapes[items[q]]) { shapesOf(items[q]); return 1; }
+    }
+    fill(c, cx, cz);
+    return 1;
+  }
+  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour };
 }

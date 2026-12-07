@@ -310,5 +310,19 @@ export function createEdgeLayer(city) {
     return field(x, z);
   }
   const hasCell = (cx, cz) => raw.has(cx * 100003 + cz);
-  return { name: 'edges', cell, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
+  // Is cell (cx, cz) made already (a query there costs no fill)?
+  const has = (cx, cz) => cells.has(cx * 100003 + cz);
+  // One piece of the work of filling cell (cx, cz): one raw cell of its
+  // block of nine, or the list itself. 0 when the cell is filled already.
+  function warm1(cx, cz) {
+    if (has(cx, cz)) return 0;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if (!raw.has((cx + di) * 100003 + cz + dj)) { shapesOfRaw(rawCell(cx + di, cz + dj)); return 1; }
+      }
+    }
+    cell(cx, cz);
+    return 1;
+  }
+  return { name: 'edges', cell, has, warm1, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
 }
