@@ -39,6 +39,7 @@ import { sanitizeLook, isDefaultLook, MAX_LOOKS } from './custom.js';
 import { sanitizeTune, isDefaultTune, tunable, MAX_TUNES } from './tuning.js';
 import { sanitizeAccess } from './access.js';
 import { validDay } from './daily.js';
+import { defaultStory, sanitizeStory } from './story.js';
 
 export const SAVE_KEY = 'rustwater.save.v1';
 export const SAVE_VERSION = 4;
@@ -80,6 +81,9 @@ export function defaultProgress() {
     // three, the first five minutes and the looks. Added without a new
     // version: saves that lack it load with an empty one.
     loop: defaultLoop(),
+    // The story (core/story.js, docs/DESIGN_PLAY.md): done missions with medals, turf per
+    // district, grants. Added without a new version: saves that lack it load as a new story.
+    story: defaultStory(),
     settings: {
       master: 0.8, invertPitch: false, leftHanded: false, quality: 1, police: true,
       steering: 'wheel', steerSensitivity: 1, handling: 'arcade', hud: 'minimal',
@@ -234,6 +238,7 @@ export function sanitizeProgress(raw) {
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);
     if (own(raw, 'secrets')) p.secrets = sanitizeSecrets(raw.secrets);
     if (own(raw, 'loop')) p.loop = sanitizeLoop(raw.loop);
+    if (own(raw, 'story')) p.story = sanitizeStory(raw.story);
     p.medals = readMap(raw.medals, (v) => (MEDALS.includes(v) ? v : undefined));
     p.bestTimes = readMap(raw.bestTimes, (v) => (
       isNum(v) && v > 0 && v < 86400 ? v : undefined));

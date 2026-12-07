@@ -1,0 +1,176 @@
+// The story table (docs/DESIGN_PLAY.md sections 2.3, 2.4, 3.3): six chains,
+// 24 missions, the contacts and the turf districts. Plain data only, no
+// three.js, no DOM. The rules that read it are in src/core/story.js.
+//
+// Mission: { id, chain, giver, title, brief: [line, line], needs, start,
+//   stages, par: { time, style }, reward: [ids] }. `stub: true` marks the
+// missions whose brief, start and stages are filled by their own package.
+//
+// `needs` is a list, all of it must hold. A term is one of
+//   'A2'                       that mission has a medal
+//   { any: ['B1', 'C1'] }      at least one of these has a medal
+//   { chains: 2, min: 2 }      two OTHER chains have at least `min` missions done
+//   { finished: 3 }            three OTHER chains are done to the last mission
+// Missions inside a chain also open one after the other (the builder adds the
+// previous mission to `needs` for every row that is not first).
+//
+// `start` (PLACE) names streets and fronts, never coordinates; a later package
+// resolves it from the map the way src/world/sbjobs.js does.
+
+export const STAGE_KINDS = [
+  'go', 'stop', 'board', 'park', 'photo', 'safe',
+  'beat', 'race', 'chase', 'tail', 'escape', 'wreck', 'defend', 'collect', 'rings', 'hold', 'clear',
+];
+
+// Turf districts: one per chain, in chain order. Ids are rows of SB_DISTRICTS
+// where one exists (world/sbstyle.js); the pier has none.
+export const TURF_DISTRICTS = ['oceandrive', 'washington', 'lummus', 'lincoln', 'pier', 'collins'];
+export const DISTRICT_NAMES = {
+  oceandrive: 'Ocean Drive', washington: 'Washington Avenue', lummus: 'Lummus Park',
+  lincoln: 'Lincoln Road', pier: 'The pier', collins: 'Collins hotels',
+};
+
+export const CHAINS = {
+  A: { id: 'A', name: 'Front Desk', giver: 'oda', district: 'oceandrive' },
+  B: { id: 'B', name: 'Pink Slips', giver: 'pip', district: 'washington' },
+  C: { id: 'C', name: 'Saturday Smash', giver: 'kip', district: 'lummus' },
+  D: { id: 'D', name: 'Front Page', giver: 'nia', district: 'lincoln' },
+  E: { id: 'E', name: 'Low Tide', giver: 'brine', district: 'pier' },
+  F: { id: 'F', name: 'Air Mail', giver: 'toad', district: 'collins' },
+};
+export const CHAIN_IDS = Object.keys(CHAINS);
+
+// The cast that gives missions (Marla is the rival, not a contact).
+export const CONTACTS = {
+  oda: { id: 'oda', initials: 'OF', name: 'Oda Ferro', chain: 'A' },
+  pip: { id: 'pip', initials: 'PV', name: 'Pip Varga', chain: 'B' },
+  kip: { id: 'kip', initials: 'KD', name: 'Kip Dufresne', chain: 'C' },
+  nia: { id: 'nia', initials: 'NC', name: 'Nia Castellane', chain: 'D' },
+  brine: { id: 'brine', initials: 'AB', name: 'Auntie Brine', chain: 'E' },
+  toad: { id: 'toad', initials: 'TL', name: 'Toad Lisk', chain: 'F' },
+};
+export const CONTACT_IDS = Object.keys(CONTACTS);
+
+// The order the gold pin follows when several missions are open (a direct
+// player; A5 jumps the queue as soon as it opens).
+export const NEXT_ORDER = [
+  'A1', 'A2', 'B1', 'C1', 'A3', 'D1', 'B2', 'E1', 'C2', 'F1', 'D2', 'A4',
+  'B3', 'C3', 'D3', 'E2', 'F2', 'B4', 'C4', 'D4', 'E3', 'F3', 'F4', 'A5',
+];
+
+const stub = (id, chain, title, reward) => ({
+  id, chain, giver: CHAINS[chain].giver, title, stub: true, brief: [], needs: [], start: null, stages: [], par: null, reward,
+});
+
+// Pars are first guesses; the balance pass of package 14 sets the real ones.
+const ROWS = [
+  // Chain A: filled for A1 to A3, stubs after.
+  {
+    id: 'A1', chain: 'A', giver: 'oda', title: 'Check-In',
+    brief: ['Welcome to South Beach.', 'Room 6 is yours. Get here in one piece.'],
+    needs: [], start: { street: 'Ocean Drive', cross: '5th Street' },
+    stages: [
+      { kind: 'beat', text: 'Floor it', checkpoint: true, limit: 0 },
+      { kind: 'beat', text: 'Skim two cars', checkpoint: true, limit: 0 },
+      { kind: 'beat', text: 'Jump the ramp at 8th', checkpoint: true, limit: 0 },
+      { kind: 'escape', text: 'Shake the star', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Park at the Tangerine Court', checkpoint: true, limit: 0 },
+    ],
+    par: { time: 120, style: 0 }, reward: ['safehouse-1', 'weapon-rattler', 'outfit-bowling'],
+  },
+  {
+    id: 'A2', chain: 'A', giver: 'oda', title: 'Room Service',
+    brief: ['A four tier cake, three hotels.', 'Three minutes. Mind the scooters.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Tangerine Court' },
+    stages: [
+      { kind: 'board', text: 'Take the hotel van', checkpoint: true, limit: 0 },
+      { kind: 'stop', text: 'First hotel', checkpoint: true, limit: 180 },
+      { kind: 'stop', text: 'Second hotel', checkpoint: true, limit: 180 },
+      { kind: 'stop', text: 'Third hotel', checkpoint: true, limit: 180 },
+    ],
+    par: { time: 150, style: 0 }, reward: ['car-van'],
+  },
+  {
+    id: 'A3', chain: 'A', giver: 'oda', title: 'Valet Roulette',
+    brief: ['Valet jacket, Club Undertow.', 'Take the bookkeeper\'s car. Park it at Varga\'s.'],
+    needs: [], start: { street: 'Collins Avenue', front: 'Club Undertow' },
+    stages: [
+      { kind: 'board', text: 'Take the sports car', checkpoint: true, limit: 0 },
+      { kind: 'escape', text: 'Lose two stars', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Park inside Varga\'s Lift', checkpoint: true, limit: 0 },
+    ],
+    par: { time: 150, style: 0 }, reward: ['car-sports', 'outfit-valet'],
+  },
+  stub('A4', 'A', 'Counting Night', ['weapon-buzzbox']),
+  stub('A5', 'A', 'High Tide', ['car-bigtide', 'look-chrome']),
+  // Chain B
+  {
+    id: 'B1', chain: 'B', giver: 'pip', title: 'Shakedown Lap',
+    brief: ['Two laps against three Anchors.', 'Finish first. Lincoln Road is the last stretch.'],
+    needs: [], start: { street: 'Washington Avenue', front: 'Varga\'s Lift' },
+    stages: [
+      { kind: 'board', text: 'Take the muscle car', checkpoint: true, limit: 0 },
+      { kind: 'race', text: 'Two laps, finish first', checkpoint: true, limit: 0, laps: 2, rivals: 3 },
+    ],
+    par: { time: 150, style: 0 }, reward: ['car-varga', 'look-varga'],
+  },
+  stub('B2', 'B', 'Hot Wire', ['bike-sport']),
+  stub('B3', 'B', 'Midnight Mile', ['car-sunchaser', 'look-goldwheels']),
+  stub('B4', 'B', 'Title Fight', ['car-ghostwake']),
+  // Chain C
+  {
+    id: 'C1', chain: 'C', giver: 'kip', title: 'Opening Act',
+    brief: ['Three jumps, ninety seconds.', 'Reach 3,000 style points.'],
+    needs: [], start: { street: 'Ocean Drive', front: 'Lummus Park lawn' },
+    stages: [
+      { kind: 'hold', text: 'Park kicker', checkpoint: true, limit: 90, style: 3000 },
+      { kind: 'hold', text: 'Ramp truck on the promenade', checkpoint: true, limit: 90, style: 3000 },
+      { kind: 'hold', text: 'Over the four buses', checkpoint: true, limit: 90, style: 3000 },
+    ],
+    par: { time: 75, style: 3000 }, reward: ['bike-street', 'outfit-stunt'],
+  },
+  stub('C2', 'C', 'Wrecking Hour', ['weapon-thumper']),
+  stub('C3', 'C', 'Wrong Way Derby', ['weapon-fizzpop', 'outfit-gold']),
+  stub('C4', 'C', 'The Big Splash', ['car-tidewinder']),
+  // Chain D
+  stub('D1', 'D', 'Money Shot', ['outfit-press']),
+  stub('D2', 'D', 'Tail Light', []),
+  stub('D3', 'D', 'Paparazzi Run', ['car-nightheron']),
+  stub('D4', 'D', 'Extra Edition', ['radio-station']),
+  // Chain E
+  stub('E1', 'E', 'Catch of the Day', ['boat-speed', 'safehouse-brine']),
+  stub('E2', 'E', 'Wake Up Call', ['boat-fast']),
+  stub('E3', 'E', 'Slow Boat', ['boat-big']),
+  // Chain F
+  stub('F1', 'F', 'Banner Day', ['weapon-mines', 'outfit-aviator']),
+  stub('F2', 'F', 'Roof Service', ['weapon-gull']),
+  stub('F3', 'F', 'Eye in the Sky', ['heli-search']),
+  stub('F4', 'F', 'Paint the Town', ['safehouse-penthouse']),
+];
+
+// What opens a mission beyond "the one before it in its chain" (2.4).
+const OPENS = {
+  A4: [{ chains: 2, min: 2 }], A5: [{ finished: 3 }],
+  B1: ['A2'], C1: ['A2'], D1: ['A3'],
+  E1: [{ any: ['B1', 'C1'] }], F1: [{ any: ['D1', 'E1'] }],
+};
+
+function build() {
+  const out = [];
+  const lastOf = {};
+  for (const row of ROWS) {
+    const m = { ...row, needs: [] };
+    if (lastOf[m.chain]) m.needs.push(lastOf[m.chain]);
+    if (OPENS[m.id]) m.needs.push(...OPENS[m.id]);
+    lastOf[m.chain] = m.id;
+    out.push(m);
+  }
+  return out;
+}
+
+export const MISSIONS = build();
+export const MISSION_IDS = MISSIONS.map((m) => m.id);
+export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
+
+// Every id a mission can hand over (core/story.js keeps the granted ones).
+export const REWARD_IDS = [...new Set(MISSIONS.flatMap((m) => m.reward))];
