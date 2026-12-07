@@ -46,6 +46,7 @@ import { createWallet } from './systems/wallet.js'; // SB:D3
 import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createStorySystem } from './systems/story.js';
+import { createStorySlice } from './systems/storyslice.js';
 import { createTurfSystem } from './systems/turf.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
@@ -549,6 +550,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.jobs = game.addSystem(createJobs(game, uiRoot)); // SB:D5 (after score, wallet and police: it pays and reads the heat)
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
+  game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
   game.addSystem(createTurfSystem(game)); // game.turf (docs/DESIGN_PLAY.md package 5): meters, map tint, Anchor props, crew placement
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {

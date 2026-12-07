@@ -101,6 +101,18 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     : null;
   const goalShape = { x: 0, z: 0, r: 10, kind: 'ground' };
 
+  // A content's `offer(game)` answering false keeps its start ring off (the
+  // cold open has no ring under ?autostart, so the gate proofs never meet it).
+  function ringAllowed(id) {
+    const c = content[id];
+    if (!c || typeof c.offer !== 'function') return true;
+    try {
+      return c.offer(game) !== false;
+    } catch {
+      return true;
+    }
+  }
+
   function contactMission(cid) {
     const list = CHAIN_LIST[CONTACTS[cid].chain];
     for (let i = 0; i < list.length; i++) if (!core.medal(list[i]) && core.isOpen(list[i])) return list[i];
@@ -131,7 +143,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       const mid = contactMission(contactsTmp[i]);
       if (mid && (!nx || mid !== nx.id)) putPin(mid, 'story-face');
     }
-    for (let i = 0; i < pins.length; i++) if (runDef(pins[i].id).def) ringIds.push(pins[i].id);
+    for (let i = 0; i < pins.length; i++) if (runDef(pins[i].id).def && ringAllowed(pins[i].id)) ringIds.push(pins[i].id);
     showRings();
     refreshDim(true);
   }
@@ -482,7 +494,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     } else if (ev === EV_NUDGE) {
       toast(objectiveText(run), 3, 'objective');
     }
-    if (card) card.skip(run.canSkip);
+    if (card && run) card.skip(run.canSkip || !!(cont && cont.skipAlways));
     paintLine();
   }
   function afterRetry() {
@@ -500,6 +512,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     for (let i = 0; i < ringIds.length; i++) {
       const pl = startPlace(ringIds[i]);
       const dx = p.x - pl.x, dz = p.z - pl.z;
+      if (dx * dx + dz * dz <= START_R * START_R && !ringAllowed(ringIds[i])) continue;
       if (dx * dx + dz * dz <= START_R * START_R) { here = ringIds[i]; break; }
     }
     if (!here) {
@@ -568,6 +581,10 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     get active() { return run ? mission.id : null; },
     /** The runner state of the running mission (read only), or null. */
     get run() { return run; },
+    /** The registered content of the running mission (read only), or null. */
+    get content() { return cont; },
+    /** The runner stage of the running mission (read only), or null. */
+    get stage() { return run ? def.stages[run.stage] : null; },
     get mercy() { return core.mercy; },
     get lastResult() { return lastResult; },
     get offered() { return offered; },
@@ -620,9 +637,15 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     },
     /** SKIP (offered after 3 misses at one checkpoint): the next checkpoint, bronze at best. */
     skip() {
-      if (!run || !run.canSkip) return false;
-      core.skip();
-      const ev = skipMission(run);
+      if (!run) return false;
+      // A content with `skipAlways` (the cold open) shows SKIP all the time:
+      // it goes to stage `skipTo` (its last leg), and from there ends the mission.
+      const always = !!(cont && cont.skipAlways);
+      if (!run.canSkip && !always) return false;
+      if (always) run.canSkip = true;
+      core.skip(always);
+      const to = always ? (run.stage < (cont.skipTo | 0) ? cont.skipTo | 0 : def.stages.length) : -1;
+      const ev = skipMission(run, to);
       if (ev === EV_DONE) { finishRun(); return true; }
       if (ev === EV_STAGE) {
         core.checkpoint();

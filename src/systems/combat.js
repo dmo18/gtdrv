@@ -2316,7 +2316,8 @@ export function createCombat(game, { seed = 23023 } = {}) {
   function respawn() {
     const w = game.player && game.player.walker;
     if (!w) return;
-    respawnSpot(w.x, w.z, SPOT);
+    // Room 6 once the story has handed it over (systems/storyslice.js): home, not the street.
+    if (!(game.homeSpot && game.homeSpot(SPOT))) respawnSpot(w.x, w.z, SPOT);
     reviveAt(SPOT.x, SPOT.z);
   }
 

@@ -14,10 +14,14 @@ export function createIntroReelSystem(game, doc) {
   let after = null; // main.js: what to run when the reel ends
   let uiBack = null; // main.js: show the HUD
   let lastPrompt = -2;
+  let onBlend = null; // the cold open: what to start as the camera blends back
 
   reel.onBlend(() => {
     if (ui) ui.hideSkip(true);
     if (uiBack) uiBack();
+    const fn = onBlend;
+    onBlend = null;
+    if (fn) fn();
   });
   reel.onEnd(() => {
     if (ui) ui.show(false);
@@ -32,15 +36,19 @@ export function createIntroReelSystem(game, doc) {
     get phase() { return reel.phase; },
     reel,
     ui,
-    /** Start the reel for a new game at the player's start pose; `showHud` shows the HUD, `done` runs at the end. */
-    begin(showHud, done) {
+    /**
+     * Start the reel for a new game at the player's start pose; `showHud` shows the HUD, `done` runs at the end.
+     * opts: { shots (only the first so many), onBlend (runs as the camera starts back: the cold open's mission) }.
+     */
+    begin(showHud, done, opts = {}) {
       const mapId = game.city && game.city.mapId;
       if (!hasReel(mapId) || reel.active) return false;
       const p = game.player;
       after = done || null;
       uiBack = showHud || null;
+      onBlend = typeof opts.onBlend === 'function' ? opts.onBlend : null;
       lastPrompt = -2;
-      reel.start(p.x, p.z, p.heading);
+      reel.start(p.x, p.z, p.heading, opts.shots);
       if (ui) {
         ui.hideSkip(false);
         ui.show(true);

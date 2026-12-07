@@ -13,6 +13,22 @@ export const PIER_REACH = 60; // m round a pier that count as the pier district
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// The story's own place names (docs/DESIGN_PLAY.md 2.3) are not names on the
+// map: each stands for a real named front or a junction of the South Beach
+// map. Ocean Drive is one way south here, so the Tangerine Court is a hotel
+// past the 8th Street ramp of A1 (Hotel Conch, between 6th and 7th), not one
+// near 12th as the design first said.
+export const STORY_PLACES = {
+  'Tangerine Court': { street: 'Ocean Drive', front: 'HOTEL CONCH' },
+  'Varga\'s Lift': { street: 'Washington Avenue', cross: '10th Street' },
+  'Club Undertow': { street: 'Collins Avenue', cross: '13th Street' },
+  'Lummus Park lawn': { street: 'Ocean Drive', cross: '9th Street' },
+};
+const ALIAS = {};
+for (const k of Object.keys(STORY_PLACES)) ALIAS[norm(k)] = STORY_PLACES[k];
+/** The map place a story name stands for ({ street, front } or { street, cross }), or null. */
+export const storyAlias = (name) => ALIAS[norm(name)] || null;
+
 // A named thing on the map: a street front, a landmark, a fixed place or a pier.
 function namedPoint(city, name, out) {
   const want = norm(name);
@@ -53,6 +69,9 @@ function streetMiddle(city, name, out) {
 export function resolvePlace(city, place) {
   if (!city || !place || typeof place !== 'object' || !Array.isArray(city.edges) || !Array.isArray(city.nodes)) return null;
   if (isNum(place.x) && isNum(place.z)) return { x: place.x, z: place.z, heading: isNum(place.heading) ? place.heading : 0, street: place.street || '', how: 'point' };
+  // A story name (STORY_PLACES) stands for its map place.
+  const alias = place.front ? storyAlias(place.front) : null;
+  if (alias) place = alias;
   if (typeof place.street !== 'string' || !place.street) return null;
   const t = { x: NaN, z: NaN };
   let how = '';
@@ -70,6 +89,22 @@ export function resolvePlace(city, place) {
   const gap = Math.min(END_GAP, eb.len / 2);
   const lp = lanePoint(city, eb.from, eb.to, Math.max(gap, Math.min(eb.len - gap, eb.along)));
   return { x: lp.x, z: lp.z, heading: lp.heading, street: place.street, how };
+}
+
+/**
+ * The door of a named front (a map name or a story name that stands for a
+ * front): { x, z } on the sidewalk, or null.
+ */
+export function frontDoor(city, name) {
+  if (!city || !Array.isArray(city.fronts)) return null;
+  const alias = storyAlias(name);
+  const want = norm(alias && alias.front ? alias.front : name);
+  for (const f of city.fronts) {
+    if (!f || norm(f.name) !== want) continue;
+    if (f.door && isNum(f.door.x) && isNum(f.door.z)) return { x: f.door.x, z: f.door.z };
+    return { x: f.ox + f.tx * f.w / 2, z: f.oz + f.tz * f.w / 2 };
+  }
+  return null;
 }
 
 /**

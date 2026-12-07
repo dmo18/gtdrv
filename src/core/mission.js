@@ -260,15 +260,20 @@ export function retryNow(run) {
  * SKIP (offered while run.canSkip): jumps to the next checkpoint stage, or
  * ends the mission when there is none. The medal is capped at bronze.
  * Returns EV_STAGE, EV_DONE, or EV_NONE when it is not offered.
+ * `to` (optional): the stage to go to instead (a later one; the host's
+ * always-on SKIP of the cold open goes straight to its last leg), or the
+ * stage count or more to end the mission now.
  */
-export function skipMission(run) {
+export function skipMission(run, to = -1) {
   if (!run.canSkip || run.phase === 'done') return EV_NONE;
   run.skipped = true;
   run.phase = 'run';
   run.msg = '';
   const st = run.def.stages;
   let i = run.stage + 1;
-  while (i < st.length && !st[i].checkpoint) i++;
+  if (to >= st.length) i = st.length;
+  else if (to > run.stage) i = to;
+  else while (i < st.length && !st[i].checkpoint) i++;
   if (i >= st.length) return finish(run);
   enterStage(run, i, false);
   return EV_STAGE;

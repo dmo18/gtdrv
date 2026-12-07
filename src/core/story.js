@@ -283,9 +283,9 @@ export function createStory(state = defaultStory(), emit = null) {
     },
     /** The player passed a checkpoint: its miss count is forgotten. */
     checkpoint() { missIndex = -1; setMisses(0); },
-    /** SKIP tapped (only while mercy.skip): the mission can end with bronze at best. */
-    skip() {
-      if (!active || !mercy.skip) return false;
+    /** SKIP tapped (only while mercy.skip, or `always` for a mission that shows SKIP all the time): the mission can end with bronze at best. */
+    skip(always = false) {
+      if (!active || !(mercy.skip || always === true)) return false;
       skipped = true;
       return true;
     },

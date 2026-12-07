@@ -67,7 +67,22 @@ function start(game, blend) {
   // camera, and the steering question comes when it is over. Only after a
   // new game's Play (blend), never Continue, never ?autostart.
   const auto = new URLSearchParams(location.search).has('autostart');
-  if (blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering())) {
+  // On the story map (South Beach) the cold open replaces the reel and the
+  // gate intro (docs/DESIGN_PLAY.md 2.5, owner decision 2): the reel's best
+  // shot, then A1 Check-In starts as the camera blends back to the car. With
+  // A1 done there is no reel: the title camera blends to the car.
+  const co = game.coldOpen;
+  const storyMap = !!(game.story && game.story.on);
+  if (blend && !auto && co && co.ready()) {
+    co.prepare();
+    if (game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering(), { shots: 1, onBlend: () => co.begin() })) {
+      if (game.titleCam) game.titleCam.stop();
+    } else {
+      if (game.titleCam) game.titleCam.stop();
+      begin();
+      co.begin();
+    }
+  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering())) {
     if (game.titleCam) game.titleCam.stop();
   } else if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
   else {
@@ -240,6 +255,8 @@ async function startUp() {
   msg.textContent = (city && city.texts && city.texts.boot) || 'An island of rust, salt and bad ideas.';
   // While the title shows, the saved place is kept as it is.
   const autostart = new URLSearchParams(location.search).has('autostart');
+  // The automated checks never meet the cold open (no A1 start ring either).
+  game.autostart = autostart;
   if (!autostart) game.session.hold(true);
   // The designed first view (6.8): the camera on the start street at 17:30
   // clear, the simulation running behind the title, no HUD.

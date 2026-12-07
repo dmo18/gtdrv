@@ -45,6 +45,71 @@ function makeSeated() {
   return grp;
 }
 
+// ---- story props (docs/DESIGN_PLAY.md 4, package 4), from the same parts ----
+
+export const CAKE = { tiers: [0.62, 0.5, 0.38, 0.26], tier: 0.17, board: 0.05 }; // m: tier diameters (bottom up), tier height, cake board
+const CAKE_COLORS = { cream: 0xfff4e2, trim: 0xf4a6b8, board: 0xc9a06a, top: 0xff9a3c };
+
+// A four-tier wedding cake on a board, made of plain unlit cylinders (the
+// material settings of the markers' icons and the parcel: no new program).
+// The pivot is the middle of the board's underside.
+export function makeCake() {
+  const grp = new THREE.Group();
+  const mat = (c) => new THREE.MeshBasicMaterial({ color: c, fog: true });
+  const cream = mat(CAKE_COLORS.cream), trim = mat(CAKE_COLORS.trim);
+  grp.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, CAKE.board, 0.8).translate(0, CAKE.board / 2, 0), mat(CAKE_COLORS.board)));
+  let y = CAKE.board;
+  for (const d of CAKE.tiers) {
+    grp.add(new THREE.Mesh(new THREE.CylinderGeometry(d / 2, d / 2, CAKE.tier, 12).translate(0, y + CAKE.tier / 2, 0), cream));
+    grp.add(new THREE.Mesh(new THREE.CylinderGeometry(d / 2 + 0.012, d / 2 + 0.012, 0.035, 12).translate(0, y + 0.02, 0), trim));
+    y += CAKE.tier;
+  }
+  // The topper: a tangerine (the hotel's colors).
+  grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6).translate(0, y + 0.07, 0), mat(CAKE_COLORS.top)));
+  grp.name = 'story-cake';
+  return grp;
+}
+
+// A ramp trailer for a tabletop ramp spot (world/stunts.js makeSpot): the
+// loading ramp up, the flat bed and the ramp down in rust orange with pale
+// chevrons, dark side rails and a row of wheels under the bed, all plain
+// unlit boxes and cylinders. It stands where the spot is (the spot is what
+// the car drives on; this only shows it). Pivot: the spot's middle on the ground,
+// local x along the ramp.
+export function makeRampTrailer(spot) {
+  const grp = new THREE.Group();
+  const mat = (c) => new THREE.MeshBasicMaterial({ color: c, fog: true });
+  const deck = mat(0xc4662f), dark = mat(0x2a2d31), pale = mat(0xf2e6c8), tire = mat(0x16181b);
+  const w = spot.width, t2 = spot.top / 2, h = spot.height, sl = Math.hypot(spot.slope, h);
+  const th = 0.12; // deck plate thickness
+  grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top, th, w).translate(0, h - th / 2, 0), deck));
+  for (const side of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(sl, th, w), deck);
+    plate.position.set(side * (t2 + spot.slope / 2), h / 2 - th / 2, 0);
+    plate.rotation.z = -side * spot.angle;
+    grp.add(plate);
+    for (let k = 0; k < 2; k++) {
+      const u = t2 + spot.slope * (0.3 + k * 0.35);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, w * 0.8), pale);
+      stripe.position.set(side * u, h * (1 - (u - t2) / spot.slope) + 0.01, 0);
+      stripe.rotation.z = -side * spot.angle;
+      grp.add(stripe);
+    }
+    // Side rails along the bed.
+    grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top + 1.2, 0.18, 0.1).translate(0, h + 0.05, side * (w / 2 + 0.05)), dark));
+    // Wheels under the bed, both sides.
+    for (const x of [-0.7, 0.7]) {
+      grp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(x, 0.42, side * (w / 2 - 0.25)), tire));
+    }
+  }
+  // The frame under the bed.
+  grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top + 1.6, 0.3, w * 0.7).translate(0, h - th - 0.35, 0), dark));
+  grp.position.set(spot.x, 0, spot.z);
+  grp.rotation.y = -spot.heading;
+  grp.name = 'story-ramp-trailer';
+  return grp;
+}
+
 export function createJobProps(scene) {
   const parcel = makeParcel();
   parcel.name = 'job-parcel';

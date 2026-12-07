@@ -352,7 +352,13 @@ export function createSession(game, storage) {
   function startFresh() {
     held = false;
     const p = game.player;
-    const at = startSpot(city, POSE);
+    let at = startSpot(city, POSE);
+    // With Room 6 handed over (systems/storyslice.js) Play starts at home, in the bay lane.
+    const home = { x: 0, z: 0, heading: 0 };
+    if (game.homeSpot && game.homeSpot(home) && game.storySlice && game.storySlice.home) {
+      const b = game.storySlice.home.bay;
+      at = { x: b.x, z: b.z, heading: b.heading };
+    }
     restoring = true;
     try {
       leaveCar();

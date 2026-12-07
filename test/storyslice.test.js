@@ -1,0 +1,296 @@
+// Work package 4 of docs/DESIGN_PLAY.md: the cold open A1 Check-In, A2 Room
+// Service, A3 Valet Roulette and Safehouse 1 (src/world/sbslice.js,
+// src/systems/storyslice.js), on the real South Beach map with a fake game:
+// no document, no scene. Also the story's place names (world/storyplaces.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { regionCity } from './regionfixture.js';
+import { planFronts } from '../src/world/sbfronts.js';
+import { createEvents } from '../src/core/events.js';
+import { defaultProgress } from '../src/core/save.js';
+import { createRng } from '../src/core/rng.js';
+import { createHeat } from '../src/core/heat.js';
+import { MAX_TEXT } from '../src/core/mission.js';
+import { MISSIONS } from '../src/world/sbstory.js';
+import { resolvePlace, frontDoor, STORY_PLACES, storyAlias } from '../src/world/storyplaces.js';
+import { sliceLines, homePlace, rampPlace, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
+import { createStorySystem } from '../src/systems/story.js';
+import { createStorySlice } from '../src/systems/storyslice.js';
+import { regionFor } from '../src/world/regions.js';
+
+const DT = 1 / 60;
+const city = regionCity('south-beach');
+if (!city.fronts) city.fronts = planFronts(city);
+const crop = regionFor('south-beach').crop;
+const DASH = /[–—]/;
+const inCrop = (p) => p.x > crop.x0 && p.x < crop.x1 && p.z > crop.z0 && p.z < crop.z1;
+
+test('story place names: each stands for a real named front or a junction on the road', () => {
+  const names = new Set(city.fronts.map((f) => f.name));
+  for (const [name, place] of Object.entries(STORY_PLACES)) {
+    assert.ok(place.front || place.cross, name);
+    if (place.front) assert.ok(names.has(place.front), name + ' -> ' + place.front + ' is a front on the map');
+    const p = resolvePlace(city, { street: place.street, front: name });
+    assert.ok(p, name + ' resolves');
+    assert.equal(p.how, place.front ? 'front' : 'cross', name);
+    assert.ok(inCrop(p) && city.onRoad(p.x, p.z) && !city.inBuilding(p.x, p.z), name + ' on the road');
+    assert.equal(storyAlias(name.toUpperCase()), place);
+  }
+  // The table's starts that used to fall back to a street's middle now find their place.
+  for (const m of MISSIONS) {
+    if (!m.start || !m.start.front || !storyAlias(m.start.front)) continue;
+    assert.notEqual(resolvePlace(city, m.start).how, 'street', m.id);
+  }
+  const door = frontDoor(city, 'Tangerine Court');
+  assert.ok(door && !city.onRoad(door.x, door.z), 'the hotel door is on the sidewalk');
+  const home = homePlace(city);
+  assert.ok(Math.hypot(home.bay.x - door.x, home.bay.z - door.z) < 20, 'the bay is at the door');
+  const ramp = rampPlace(city);
+  assert.ok(ramp && city.onRoad(ramp.x, ramp.z), 'the ramp truck stands on Ocean Drive');
+  for (const d of A2_DROPS) {
+    const p = resolvePlace(city, d.at);
+    assert.ok(p && p.how !== 'street' && city.onRoad(p.x, p.z), d.key);
+  }
+});
+
+test('lines: every slice line is at most 30 characters and has no dash', () => {
+  for (const l of sliceLines()) {
+    assert.ok(typeof l === 'string' && l.length > 0 && l.length <= MAX_TEXT, l + ' (' + l.length + ')');
+    assert.ok(!DASH.test(l), l);
+  }
+  assert.ok(Object.keys(ODA).length >= 15);
+});
+
+// ---- the systems with a fake game ----
+
+function fakeGame() {
+  const events = createEvents();
+  const sp = city.spawn;
+  const toasts = [];
+  const game = {
+    city, events, time: 0, rng: createRng(5), progress: defaultProgress(),
+    vehicles: [],
+    hud: { toast: (t) => toasts.push(t), setEvent() {} },
+    traffic: { clearNear() {} },
+    map: { markers: [], addLayer: () => ({ remove() {} }) },
+    police: { heat: createHeat(), cars: [], get stars() { return game.police.heat.level; } },
+    flow: { passes: 0 },
+    stunts: { spots: [] },
+    addVehicle(v) { game.vehicles.push(v); return v; },
+    removeVehicle(v) { v.removed = true; const i = game.vehicles.indexOf(v); if (i >= 0) game.vehicles.splice(i, 1); },
+    enterVehicle(v) { v.driver = 'player'; game.player.vehicle = v; game.player.mode = v.kind; return true; },
+    setPlayerMode(m) { game.player.mode = m; },
+  };
+  const car = { kind: 'car', spec: { id: 'sedan', health: 1000 }, x: sp.x, z: sp.z, heading: sp.heading, speed: 0, health: 1000, starter: true, driver: 'player' };
+  game.vehicles.push(car);
+  game.player = { mode: 'car', vehicle: car, walker: { x: sp.x, z: sp.z, heading: 0, speed: 0, life: 'ok', arms: { weapon: 'wrench' } }, x: sp.x, z: sp.z, heading: sp.heading, wanted: 0 };
+  const story = createStorySystem(game, null);
+  const slice = createStorySlice(game);
+  const got = {};
+  for (const n of ['storyMiss', 'storyRetry', 'storyDone', 'storyNudge']) events.on(n, (e) => { (got[n] || (got[n] = [])).push(e); });
+  return { game, story, slice, toasts, got };
+}
+function step(f, n = 1) {
+  for (let i = 0; i < n; i++) {
+    f.game.time += DT;
+    f.story.fixedUpdate(DT);
+    f.slice.fixedUpdate(DT);
+    if (f.slice.always) f.slice.always(DT);
+  }
+}
+function place(g, x, z, speed = 0, heading = null) {
+  const p = g.player, v = p.vehicle;
+  if (v) { v.x = x; v.z = z; v.speed = speed; if (heading !== null) v.heading = heading; }
+  if (p.walker) { p.walker.x = x; p.walker.z = z; p.walker.speed = v ? 0 : speed; }
+  p.x = x; p.z = z;
+}
+function exitCar(g) {
+  const p = g.player, v = p.vehicle;
+  if (!v) return;
+  v.driver = null; p.vehicle = null; p.mode = 'foot';
+}
+
+test('slice: A1 to A3 register as playable content; A1 is the cold open, ready on a new game only', () => {
+  const f = fakeGame();
+  assert.deepEqual(f.slice.why, { A1: '', A2: '', A3: '' });
+  for (const id of ['A1', 'A2', 'A3']) assert.ok(f.story.ready(id), id);
+  assert.equal(f.story.pin.id, 'A1', 'the gold pin shows A1 at start');
+  assert.ok(f.game.coldOpen.ready());
+  f.game.coldOpen.prepare();
+  assert.equal(f.game.player.vehicle.spec.id, 'convertible', 'the borrowed convertible');
+  assert.ok(f.game.coldOpen.begin());
+  assert.equal(f.story.active, 'A1');
+  assert.ok(f.toasts.some((t) => t.startsWith('Next: Oda')), 'the Next line names Oda: ' + f.toasts.join(' | '));
+  assert.ok(f.slice.rampSpot && f.game.stunts.spots.includes(f.slice.rampSpot), 'the ramp is in the stunt spots while A1 runs');
+  // Under ?autostart A1 has no start ring: standing in it offers nothing.
+  const g = fakeGame();
+  g.game.autostart = true;
+  const st = g.story.placeOf('A1');
+  place(g.game, st.x, st.z);
+  step(g, 400);
+  assert.equal(g.story.offered, null);
+  assert.equal(g.story.active, null);
+});
+
+// A1 cannot be missed: 10 seeds of a bot that does nothing and a bot that does anything.
+for (const kind of ['idle', 'erratic']) {
+  test('A1 cannot be missed: 10 seeds of an ' + kind + ' bot, 6 minutes each', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const f = fakeGame();
+      const g = f.game, rng = createRng(seed * 7919);
+      assert.ok(g.coldOpen.begin());
+      const home = f.slice.home;
+      g.events.on('storyStage', () => {});
+      const before = f.toasts.length;
+      for (let i = 0; i < 60 * 360; i++) {
+        if (kind === 'erratic' && i % 30 === 0) {
+          const r = rng.next();
+          const v = g.player.vehicle;
+          if (r < 0.15 && v) exitCar(g);
+          else if (r < 0.2 && !g.player.vehicle) { const c = g.vehicles.find((x) => !x.removed && x.kind === 'car'); if (c) g.enterVehicle(c); }
+          if (r > 0.5) place(g, crop.x0 + rng.next() * (crop.x1 - crop.x0), crop.z0 + rng.next() * (crop.z1 - crop.z0), rng.next() * 40, rng.next() * 6.28);
+          else if (r > 0.4 && home) place(g, home.bay.x + rng.next() * 4, home.bay.z, rng.next() * 3);
+          if (rng.next() < 0.3) g.flow.passes += 1;
+          if (rng.next() < 0.1) g.police.heat.level = Math.floor(rng.next() * 5);
+          if (rng.next() < 0.05) g.events.emit('busted');
+          if (rng.next() < 0.05 && g.player.vehicle) g.player.vehicle.wrecked = true;
+          if (rng.next() < 0.03 && g.player.walker) g.player.walker.life = rng.next() < 0.5 ? 'down' : 'ok';
+          if (rng.next() < 0.02) g.progress.settings.mortal = true;
+        }
+        step(f);
+      }
+      assert.equal((f.got.storyMiss || []).length, 0, kind + ' seed ' + seed + ': no miss');
+      if (kind === 'idle') {
+        assert.equal(f.story.active, 'A1', 'an idle player is still in A1');
+        assert.equal(f.story.run.stage, 0);
+        const nudges = f.toasts.slice(before).filter((t) => t === 'Hold GAS. Floor it!').length;
+        assert.ok(nudges >= 15, 'the line repeats every 20 s: ' + nudges);
+      } else assert.ok(f.story.active === 'A1' || g.progress.story.done.A1, 'still in A1 or done');
+    }
+  });
+}
+
+test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in hand, Room 6 granted', () => {
+  const f = fakeGame();
+  const g = f.game;
+  assert.ok(g.coldOpen.begin());
+  const home = f.slice.home, ramp = f.slice.rampSpot;
+  const v = g.player.vehicle;
+  place(g, v.x, v.z, 15); step(f, 40);
+  assert.equal(f.story.run.stage, 1);
+  g.flow.passes += 2; step(f, 2);
+  assert.equal(f.story.run.stage, 2);
+  v.air = { on: true, spot: ramp }; step(f, 2);
+  v.air.on = false; step(f, 2);
+  assert.equal(f.story.run.stage, 3, 'the jump');
+  step(f, 2);
+  assert.ok(g.police.heat.level === 0 && g.police.heat.points === 1, 'a star on its way');
+  g.police.heat.level = 1; step(f, 2);
+  assert.equal(f.story.run.stage, 3);
+  place(g, home.bay.x, home.bay.z, 0); step(f, 3);
+  assert.equal(g.police.heat.level, 0, 'the hideout takes the star');
+  step(f, 3);
+  assert.equal(f.story.run.stage, 5, 'parked in the bay');
+  step(f, Math.ceil(8.1 / DT));
+  assert.equal(f.story.run.stage, 6, 'the map beat is given after 8 s');
+  exitCar(g);
+  place(g, home.door.x, home.door.z, 0); step(f, 3);
+  assert.equal(f.story.active, null);
+  assert.ok(g.progress.story.done.A1);
+  assert.ok(g.progress.wallet.owned.includes('weapon-pistol'), 'the pistol is owned');
+  assert.equal(g.player.walker.arms.weapon, 'pistol', 'and in hand');
+  assert.ok(g.progress.story.granted.includes('safehouse-1'));
+  assert.ok(!g.stunts.spots.includes(ramp), 'the ramp is gone');
+  const out = {};
+  assert.ok(g.homeSpot(out) && Math.hypot(out.x - home.door.x, out.z - home.door.z) < 0.01, 'respawn at Room 6');
+  assert.equal(f.story.pin.id, 'A2');
+});
+
+test('A1 SKIP is always on: to the bay, then the end (bronze)', () => {
+  const f = fakeGame();
+  assert.ok(f.game.coldOpen.begin());
+  step(f, 2);
+  assert.ok(f.story.skip());
+  assert.equal(f.story.run.stage, 4);
+  assert.ok(f.story.skip());
+  assert.equal(f.game.progress.story.done.A1, 'bronze');
+});
+
+function finishA1(f) {
+  f.game.progress.story.done.A1 = 'silver';
+  f.game.progress.story.granted.push('safehouse-1');
+  f.game.events.emit('storyDone', {}); // the pins are built again
+  step(f, 2);
+}
+function startAt(f, id) {
+  const st = f.story.placeOf(id);
+  place(f.game, st.x, st.z, 0, st.heading);
+  step(f, 2);
+  assert.equal(f.story.offered, id);
+  step(f, Math.ceil(4.1 / DT));
+  assert.equal(f.story.active, id);
+  return st;
+}
+
+test('A2: board the van, five hard hits lose the cake, retry at the last door in under 2 s, three drops', () => {
+  const f = fakeGame();
+  const g = f.game;
+  finishA1(f);
+  exitCar(g);
+  startAt(f, 'A2');
+  const van = f.slice.van;
+  assert.ok(van && van.spec.id === 'van');
+  g.enterVehicle(van); step(f, 2);
+  assert.equal(f.story.run.stage, 1);
+  const d1 = f.story.stage;
+  place(g, d1.x, d1.z, 0); step(f, 2);
+  assert.equal(f.story.run.stage, 2, 'first slice');
+  const door1 = { x: van.x, z: van.z };
+  for (let k = 0; k < CAKE_HITS; k++) { g.events.emit('vehicleImpact', van, 8); step(f, 70); }
+  assert.equal(f.got.storyMiss.length, 1);
+  assert.equal(f.got.storyMiss[0].reason, A2_DROPS[1].lost);
+  step(f, 70);
+  assert.equal(f.got.storyRetry.length, 1);
+  assert.ok(f.got.storyRetry[0].seconds < 2);
+  const v = g.player.vehicle;
+  assert.ok(Math.hypot(v.x - door1.x, v.z - door1.z) < 0.5, 'back at the last door');
+  assert.equal(f.slice.hits, 0);
+  for (const i of [2, 3]) { const s = f.story.stage; place(g, s.x, s.z, 0); step(f, 2); if (i === 2) assert.equal(f.story.run.stage, 3); }
+  assert.equal(f.story.active, null);
+  assert.ok(g.progress.story.done.A2);
+  assert.ok(g.progress.story.granted.includes('car-van'));
+});
+
+test('A3: take the sports car, two stars, get away, park at the lift; the sports car is in the bay', () => {
+  const f = fakeGame();
+  const g = f.game;
+  finishA1(f);
+  g.progress.story.done.A2 = 'gold';
+  g.events.emit('storyDone', {});
+  exitCar(g);
+  const club = startAt(f, 'A3');
+  const car = f.slice.sports;
+  assert.ok(car && car.spec.id === 'sports');
+  g.enterVehicle(car); step(f, 2);
+  assert.equal(f.story.run.stage, 1);
+  step(f, 2);
+  assert.equal(g.police.heat.points, 1);
+  g.police.heat.level = 2; step(f, 60);
+  // Wrecked: a miss, back at the wheel outside the club.
+  car.wrecked = true; step(f, 2);
+  assert.equal(f.got.storyMiss[0].reason, 'Car wrecked. Back at the club');
+  step(f, 70);
+  const v = g.player.vehicle;
+  assert.ok(v !== car && v.spec.id === 'sports' && !v.wrecked, 'a fresh sports car');
+  assert.ok(Math.hypot(v.x - club.x, v.z - club.z) < 30, 'at the club');
+  g.police.heat.level = 2; step(f, 60);
+  place(g, club.x + 400, club.z, 30); step(f, 200);
+  assert.equal(f.story.run.stage, 2, 'got away');
+  assert.equal(g.police.heat.level, 0);
+  const s = f.story.stage;
+  place(g, s.x, s.z, 0); step(f, 2);
+  assert.ok(g.progress.story.done.A3);
+  step(f, 40);
+  const bay = f.slice.bayCar, home = f.slice.home;
+  assert.ok(bay && bay.spec.id === 'sports' && Math.hypot(bay.x - home.bay.x, bay.z - home.bay.z) < 0.5, 'the sports car in the bay');
+});

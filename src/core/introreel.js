@@ -61,7 +61,7 @@ export function createIntroReel(opts = {}) {
   const rng = createRng(opts.seed || 1);
   const pose = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 };
   const last = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 }; // the pose the blend leaves from
-  const END = SHOT_S * SHOTS.length;
+  let END = SHOT_S * SHOTS.length;
   let phase = 'off'; // 'off' | 'shots' | 'blend'
   let t = 0, blendT = 0, blendLen = BLEND_S;
   let px = 0, pz = 0, hd = 0;
@@ -100,8 +100,9 @@ export function createIntroReel(opts = {}) {
     onEnd(fn) { onEnd = fn; },
     onBlend(fn) { onBlend = fn; },
     onShot(fn) { onShot = fn; },
-    /** Begin at the player's start pose. */
-    start(x, z, heading) {
+    /** Begin at the player's start pose; `shots`: only the first so many (the cold open plays the best one). */
+    start(x, z, heading, shots = SHOTS.length) {
+      END = SHOT_S * Math.max(1, Math.min(SHOTS.length, Math.floor(shots) || SHOTS.length));
       px = x;
       pz = z;
       hd = heading;
@@ -142,7 +143,7 @@ export function createIntroReel(opts = {}) {
           if (onShot) onShot(sh);
         }
         let pn = -1;
-        for (let i = 0; i < PROMPTS.length; i++) if (t >= PROMPTS[i].t0 && t < PROMPTS[i].t1) pn = i;
+        for (let i = 0; i < PROMPTS.length; i++) if (t >= PROMPTS[i].t0 && t < PROMPTS[i].t1 && PROMPTS[i].t1 <= END) pn = i;
         promptNo = pn;
         compute();
         return;
