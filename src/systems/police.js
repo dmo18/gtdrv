@@ -73,6 +73,18 @@ export const REPORT_T = 30;
 // HEAVY_SPEEDING), in its sight. Once per car in PASS_COOL s.
 export const PASS_NEAR = 25, PASS_COOL = 10;
 
+// Is a person startled near the player's car a crime (heat)? Only where
+// the car drove at them: the person was on the roadway (a crossing, a step
+// into the street) or the car was off it (on the sidewalk, a lawn). A person
+// on the sidewalk who jumps aside from a car keeping to its lane is not one:
+// the a1 drive (law-abiding, 20 mph down Ocean Drive) scared people walking
+// 4.4 m to the side, 11 to 29 counted a trip, and it got 3 to 5 stars and a
+// chase (0.19.1's call-in window kept the first star from going out).
+export function startleIsCrime(city, car, ped) {
+  if (!city || !city.onRoad) return true;
+  return city.onRoad(ped.x, ped.z) || !city.onRoad(car.x, car.z);
+}
+
 // Did the player ram `other` hard enough to count? Only traffic and police
 // cars count, and only when the player was the faster one into the hit:
 // each car's speed toward the other (0.13.5: was each car's whole speed,
@@ -1582,7 +1594,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     ev.on('pedStartled', (ped) => {
       const p = game.player, pv = p.vehicle;
       if (!pv || pv.kind !== 'car' || Math.abs(pv.speed) < STAR_CONTACT || !ped) return;
-      if (Math.hypot(ped.x - p.x, ped.z - p.z) < 16 && pedCool <= 0) {
+      if (Math.hypot(ped.x - p.x, ped.z - p.z) < 16 && pedCool <= 0 && startleIsCrime(city, pv, ped)) {
         startled = true;
         pedCool = 1.5;
       }

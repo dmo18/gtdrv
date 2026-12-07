@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { createEvents } from '../src/core/events.js';
 import {
   createHeat, updateHeat, updateBust, bustFine, isRam, escapeReward,
-  createCop, chaseStep, createPolice, COOLDOWN, TANK_DELAY, TANK_REPEAT,
+  createCop, chaseStep, createPolice, COOLDOWN, TANK_DELAY, TANK_REPEAT, startleIsCrime,
 } from '../src/systems/police.js';
 import { createTank, stepTank } from '../src/entities/tank.js';
 import { createTankUnit, tankDrive } from '../src/systems/armor.js';
@@ -576,4 +576,13 @@ test('a heat ceiling holds the stars: no step up at the ceiling, rams and speedi
   g.level = 1;
   for (let i = 0; i < 60 * 60; i++) { f.crashedTraffic = i % 120 === 0; updateHeat(g, 1 / 60, f); }
   assert.ok(g.level >= 3, 'stars climb past the ceiling when none is set (' + g.level + ')');
+});
+
+test('a person scared on the sidewalk by a car keeping to its lane raises no heat', () => {
+  // Road: |z| < 5, sidewalk beyond (a1: law-abiding trips got 3 to 5 stars).
+  const c = { onRoad: (x, z) => Math.abs(z) < 5 };
+  assert.equal(startleIsCrime(c, { x: 0, z: 1.6 }, { x: 12, z: 6 }), false, 'car in lane, person on the sidewalk');
+  assert.equal(startleIsCrime(c, { x: 0, z: 1.6 }, { x: 12, z: 2 }), true, 'person in the street');
+  assert.equal(startleIsCrime(c, { x: 0, z: 6.5 }, { x: 12, z: 7 }), true, 'car up on the sidewalk');
+  assert.equal(startleIsCrime({}, { x: 0, z: 0 }, { x: 1, z: 9 }), true, 'no road map: as before');
 });
