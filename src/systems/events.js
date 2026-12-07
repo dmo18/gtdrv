@@ -498,7 +498,7 @@ export function createStreetEvents(game, opts = {}) {
       const vs = game.vehicles;
       for (let i = vs.length - 1; i >= 0; i--) {
         const o = vs[i];
-        if (o === v || o.kind !== 'car' || !o.ai || o.cop || o.police) continue; // police chasing in the lane are never removed
+        if (o === v || o.kind !== 'car' || !o.ai || o.cop || o.police || o.encounter) continue; // police chasing in the lane and a street encounter's cars are never removed
         const dx = o.x - v.x, dz = o.z - v.z;
         const al = dx * fx + dz * fz;
         // anything within 35 m, and whatever stands still farther on;
@@ -610,7 +610,7 @@ export function createStreetEvents(game, opts = {}) {
         else if (run.ev.tpl === 'jump' && (clearT -= dt) <= 0) { clearT = JUMP_CLEAR_EVERY; clearRunUp(run.ev, JUMP_CLEAR_NEAR); }
         else if (run.ev.tpl === 'miss' && (clearT -= dt) <= 0) { clearT = MISS_STAGE_EVERY; stagePass(v); }
         else if (run.ev.tpl === 'dash' && (clearT -= dt) <= 0) { clearT = DASH_CLEAR_EVERY; sys.clearAhead(DASH_CLEAR_FAR, DASH_CLEAR_NEAR, false); }
-      } else if (inCar && !v.wrecked && Number.isFinite(px) && !game.phoneCheckRunning && !(game.story && game.story.active)) { // a story mission holds the gates shut
+      } else if (inCar && !v.wrecked && Number.isFinite(px) && !game.phoneCheckRunning && !(game.story && game.story.active) && !(game.encounters && game.encounters.active)) { // a story mission or a street encounter holds the gates shut
         // Through a gate, the right way, at more than a crawl: the event starts.
         const sp = Math.abs(v.speed || 0);
         if (sp >= GATE_MIN_SPEED) {

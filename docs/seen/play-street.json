@@ -1,0 +1,44 @@
+{
+  "item": "play-street",
+  "pass": true,
+  "ms": 172657,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "met": 4,
+    "wins": 2,
+    "kindsWon": 2,
+    "gone": 1,
+    "metRunaway": 2,
+    "metConvoy": 1,
+    "metHotcar": 0,
+    "metSprint": 1,
+    "wonRunaway": 1,
+    "wonConvoy": 0,
+    "wonHotcar": 0,
+    "wonSprint": 1,
+    "encTurf": 2,
+    "flowWins": 2,
+    "gateCancels": 0,
+    "stepWorstOn": 10.7,
+    "stepWorstOff": 17.8,
+    "stepMedianOn": 0.5,
+    "stepMedianOff": 0.4,
+    "worstRatio": 0.601,
+    "step999On": 6.4,
+    "step999Off": 5.1,
+    "directorWorstMs": 3,
+    "programs": 58,
+    "calls": 85
+  },
+  "pictures": [
+    "docs/preview/seen-play-street-runaway.png",
+    "docs/preview/seen-play-street-sprint.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

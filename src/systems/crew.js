@@ -12,10 +12,10 @@
 import { createRng, clamp, angleDiff, TAU } from '../core/rng.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { exitPosition } from '../entities/onfoot.js';
-import { createDriver, driveStep } from './traffic.js';
+import { createDriver, driveStep, placeDriver } from './traffic.js';
 import { createCop, chaseStep } from './police.js';
 import { createPersonMesh, updatePersonMesh } from '../render/personmesh.js';
-import { lanesPerDirection } from '../world/citygen.js';
+import { lanesPerDirection, canDrive } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
 import { beginSpawnStep, takeSpawn, spawnsLeft, SPAWNER } from '../core/spatial.js';
 import {
@@ -503,6 +503,51 @@ const COVER = { found: false, covered: false, x: 0, z: 0, px: 0, pz: 0, d: 0, ux
 const EXIT = { x: 0, z: 0, ok: false };
 const LP = { x: 0, z: 0, heading: 0 };
 
+// ---------------------------------------------------------------------
+// Flee route (docs/DESIGN_PLAY.md 3.5, the Runaway): a plan of edge ids for
+// a traffic driver (systems/traffic.js pickNext takes `dr.plan` in turn)
+// that leaves node `node`, arrived at along edge `edgeId`, and at each
+// junction takes the legal road whose far end is furthest from (ax, az),
+// never back the way it came, never into a road that only ends, a road it
+// already took, a causeway or a path. Fills `out` (cleared first) with at
+// most n ids and returns it. Pure: reads the road graph only.
+// ---------------------------------------------------------------------
+export const FLEE_PLAN = 24; // hops planned at a time
+export function fleePlan(city, edgeId, node, ax, az, n = FLEE_PLAN, out = []) {
+  out.length = 0;
+  if (!city || !city.edges || !city.nodes) return out;
+  let e = edgeId, at = node;
+  for (let k = 0; k < n; k++) {
+    const nd = city.nodes[at];
+    if (!nd || !nd.edges) break;
+    let best = -1, bs = -Infinity;
+    const ce = city.edges[e];
+    const from = ce ? (ce.a === at ? ce.b : ce.a) : at;
+    const hx = nd.x - city.nodes[from].x, hz = nd.z - city.nodes[from].z, hl = Math.hypot(hx, hz) || 1;
+    for (let i = 0; i < nd.edges.length; i++) {
+      const id = nd.edges[i];
+      if (id === e) continue;
+      const q = city.edges[id];
+      if (!q || q.causeway || q.ped || !canDrive(q, at)) continue;
+      let seen = false;
+      for (let j = 0; j < out.length && !seen; j++) seen = out[j] === id;
+      if (seen) continue;
+      const far = city.nodes[q.a === at ? q.b : q.a];
+      if (!far || !far.edges || far.edges.length < 2) continue; // only ends
+      const dx = far.x - ax, dz = far.z - az;
+      const straight = ((far.x - nd.x) * hx + (far.z - nd.z) * hz) / ((q.length || 1) * hl);
+      const s = Math.sqrt(dx * dx + dz * dz) + straight * 12;
+      if (s > bs) { bs = s; best = id; }
+    }
+    if (best < 0) break;
+    out.push(best);
+    const q = city.edges[best];
+    at = q.a === at ? q.b : q.a;
+    e = best;
+  }
+  return out;
+}
+
 function createStatus() {
   return { total: 0, ok: 0, down: 0, out: 0, fled: 0, inCar: 0, alive: 0, engaged: 0 };
 }
@@ -562,6 +607,18 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
       g.car = v;
       g.driver = createDriver(game.city, rng);
       if (opts.drive === 'flee') g.driver.speedFactor = 1.4;
+      if (+opts.pace > 0) g.driver.speedFactor = +opts.pace;
+      // On a given lane (opts.lane: { edge, from, d, lane }), with a route away from opts.away ({ x, z }).
+      const L = opts.lane;
+      if (L && game.city && game.city.edges && game.city.edges[L.edge] && opts.drive !== 'chase') {
+        const ed = game.city.edges[L.edge];
+        if (opts.away) {
+          g.away = { x: +opts.away.x || 0, z: +opts.away.z || 0, miss: 0 };
+          g.driver.plan = fleePlan(game.city, L.edge, ed.a === L.from ? ed.b : ed.a, g.away.x, g.away.z);
+          g.driver.planI = 0;
+        }
+        placeDriver(g.driver, v, L.edge, L.from, +L.d || 0, L.lane | 0);
+      }
       g.cop = createCop(game.city, rng);
       v.ai = opts.drive === 'chase' ? g.cop : g.driver;
       v.driver = v.ai;
@@ -1174,6 +1231,8 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
     }
     const p = game.player;
     const d = Math.hypot(p.x - v.x, p.z - v.z);
+    // A runaway keeps running (it never turns to fight or chase).
+    if (g.drive === 'flee') chasing = 0;
     // Get out to fight a player on foot nearby.
     if (g.hostile && chasing > 0 && !p.vehicle && d < EXIT_DIST && playerUp(game)) {
       c.steer = c.throttle = 0;
@@ -1213,6 +1272,17 @@ export function createCrew(game, { seed = 27027, ambient = true, max = CREW_MAX 
         v.ai = g.driver;
       }
       v.driver = g.driver;
+      // A route away from someone: planned again from where the car is
+      // going (away from the player now) when it lost the plan or used most of it.
+      const dr = g.driver;
+      if (g.away && dr.plan && dr.e2 >= 0 && dr.f2 >= 0 && (dr.planMiss !== g.away.miss || dr.planI >= dr.plan.length - 2)) {
+        g.away.miss = dr.planMiss;
+        g.away.x = p.x;
+        g.away.z = p.z;
+        const e2 = game.city.edges[dr.e2];
+        fleePlan(game.city, dr.e2, e2.a === dr.f2 ? e2.b : e2.a, p.x, p.z, FLEE_PLAN, dr.plan);
+        dr.planI = 0;
+      }
       driveCtx.time = game.time;
       driveCtx.vehicles = game.vehicles;
       driveStep(g.driver, v, dt, driveCtx);

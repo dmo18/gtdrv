@@ -48,6 +48,7 @@ import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createStorySystem } from './systems/story.js';
 import { createStorySlice } from './systems/storyslice.js';
 import { createTurfSystem } from './systems/turf.js';
+import { createEncounters } from './systems/encounters.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
@@ -552,6 +553,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
   game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
   game.addSystem(createTurfSystem(game)); // game.turf (docs/DESIGN_PLAY.md package 5): meters, map tint, Anchor props, crew placement
+  game.addSystem(createEncounters(game)); // game.encounters (docs/DESIGN_PLAY.md package 6): the street encounter director (after turf, crew, police, jobs and the story host, which it reads)
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,
