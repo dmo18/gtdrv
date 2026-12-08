@@ -48,9 +48,10 @@ async function main(env) {
   } catch (e) {
     fail(e.message.startsWith('SIGNING_') ? e.message : 'SIGNING_KEY_PEM is not usable');
   }
+  const scope = storeKind === 'firestore' ? `${PUBLISHER_SCOPE} ${DATASTORE_SCOPE}` : PUBLISHER_SCOPE;
   let auth;
   if (authMode === 'metadata') {
-    auth = createMetadataAuth({});
+    auth = createMetadataAuth({ scope });
   } else {
     let credentials;
     try {
@@ -59,9 +60,7 @@ async function main(env) {
       fail('PLAY_SERVICE_ACCOUNT_JSON is not valid JSON');
     }
     try {
-      auth = createGoogleAuth({
-        credentials, scope: storeKind === 'firestore' ? `${PUBLISHER_SCOPE} ${DATASTORE_SCOPE}` : PUBLISHER_SCOPE,
-      });
+      auth = createGoogleAuth({ credentials, scope });
     } catch {
       fail('PLAY_SERVICE_ACCOUNT_JSON needs client_email and an RSA private_key');
     }

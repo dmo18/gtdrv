@@ -95,7 +95,9 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 
 19. In the console open IAM and Admin, then Service Accounts, then Create
     service account. Name it `rustwater-server`. Copy its email address.
-20. Give it the roles Cloud Datastore User (Firestore access) and Secret Manager Secret Accessor.
+20. Give it the role Cloud Datastore User (Firestore access) and nothing else
+    here. Its access to the signing key is granted on that one secret in step 27,
+    not on the whole project.
 21. Go back to Play Console home (not inside an app). Open Users and
     permissions, then Invite new users.
 22. Paste the service account email.
@@ -111,6 +113,8 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 26. In Cloud Shell run:
     `openssl ecparam -name prime256v1 -genkey -noout -out sign.pem`
 27. Store it: `gcloud secrets create signing-key --data-file=sign.pem`
+    Then let only the server account read it:
+    `gcloud secrets add-iam-policy-binding signing-key --member=serviceAccount:rustwater-server@PROJECT.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor`
 28. Print only the public part:
     `openssl ec -in sign.pem -pubout -outform DER | base64 -w0`
 29. Copy that one line and send it to me in chat. It is the public key. It is
@@ -131,7 +135,14 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     then build:
     `gcloud builds submit --config server/cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/rustwater/billing .`
 34. Deploy that image (run in the repo root, no key secret needed):
-    `gcloud run deploy rustwater-billing --image REGION-docker.pkg.dev/PROJECT/rustwater/billing --region REGION --allow-unauthenticated --service-account rustwater-server@PROJECT.iam.gserviceaccount.com --set-env-vars AUTH=metadata,PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,FIRESTORE_PROJECT_ID=PROJECT,TRUST_PROXY=1 --set-secrets SIGNING_KEY_PEM=signing-key:latest`
+    `gcloud run deploy rustwater-billing --image REGION-docker.pkg.dev/PROJECT/rustwater/billing --region REGION --allow-unauthenticated --service-account rustwater-server@PROJECT.iam.gserviceaccount.com --set-env-vars AUTH=metadata,PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,FIRESTORE_PROJECT_ID=PROJECT,TRUST_PROXY=1,PUSH_AUDIENCE=https://pending.invalid/v1/rtdn,PUSH_SA_EMAIL=pending@pending.invalid,POLL_AUDIENCE=https://pending.invalid/v1/voided-poll,POLL_SA_EMAIL=pending@pending.invalid --max-instances 3 --set-secrets SIGNING_KEY_PEM=signing-key:latest`
+    The four `pending.invalid` values are stand-ins: the server refuses to start
+    without those settings, and the real values need the service URL, which
+    exists only after this first deploy. Until you replace them (steps 37 and
+    44) the refund routes reject every caller, which is the safe side.
+    `--max-instances 3` caps what a flood of requests can cost.
+    Keep `TRUST_PROXY=1` only while the app calls the `run.app` URL directly;
+    behind a load balancer the rate limit would see the balancer's address.
 35. Public access is expected: the app calls it directly. The server itself
     rejects bad requests and checks Google's signed tokens on the refund routes.
 36. Copy the service URL it prints (https://....run.app). It is safe to share.
@@ -149,9 +160,12 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     PubSub Publisher. Save.
 40. Create a service account `rtdn-push`. On the Cloud Run service open
     Permissions and give `rtdn-push` the role Cloud Run Invoker. (Not needed if the
-    service is public, but harmless.) Grant the PubSub service agent
+    service is public, but harmless.) If the console asks for it, grant the
+    PubSub service agent
     (`service-PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com`) the role
-    Service Account Token Creator.
+    Service Account Token Creator on the `rtdn-push` account only (open that
+    account, then Permissions). Never grant it on the whole project: that
+    would let it act as every service account, the server's included.
 41. In PubSub open Subscriptions, then Create subscription. Topic
     `play-rtdn`. Delivery type Push. Endpoint `SERVICE_URL/v1/rtdn`. Tick Enable
     authentication, pick `rtdn-push`, set audience to `SERVICE_URL/v1/rtdn`.
@@ -270,7 +284,7 @@ Short paragraph for `public/privacy.html`:
 |---|---|---|
 | Edit the saved receipt on the phone | Signature check fails | Nothing |
 | Copy a receipt to another phone | Receipt is bound to one install id | Nothing |
-| Reuse one token on many installs | Server limits to 10 installs per token | A shared Google account within that cap |
+| Reuse one token on many installs | Server limits to 10 installs per token (the install that bought is always served) | Sharing within that cap; a token is as good as the purchase, so it must stay on the device |
 | Fake purchase token | Server asks Google, checks package and product | Nothing |
 | Fake refund or push message | Google signed token, audience and account checked | Nothing |
 | Server flooded with requests | Rate limits, 4 KB body cap | A large attack can still cost money; set a budget alert |

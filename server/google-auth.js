@@ -78,18 +78,26 @@ export function createGoogleAuth({
 }
 
 const METADATA_URL = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
+const SCOPE_RE = /^https:\/\/www\.googleapis\.com\/auth\/[a-z._-]+$/;
 
 // Keyless login for Cloud Run: the runtime service account's token comes from
-// the metadata server. Scopes are those of the runtime (no key file exists).
+// the metadata server (no key file exists). The scopes MUST be asked for: the
+// default token carries only cloud-platform, which the Android Publisher API
+// refuses, so no purchase could be verified or acknowledged.
 // Never logs the token.
-export function createMetadataAuth({ fetch = globalThis.fetch, now = Date.now, timeoutMs = 10000 } = {}) {
+export function createMetadataAuth({
+  scope = PUBLISHER_SCOPE, fetch = globalThis.fetch, now = Date.now, timeoutMs = 10000,
+} = {}) {
+  const scopes = String(scope).split(' ').filter(Boolean);
+  if (scopes.length === 0 || !scopes.every((x) => SCOPE_RE.test(x))) throw authError('bad_scope');
+  const url = `${METADATA_URL}?scopes=${scopes.map(encodeURIComponent).join(',')}`;
   let cached = null;
   let inflight = null;
 
   async function fetchToken() {
     let res;
     try {
-      res = await fetch(METADATA_URL, {
+      res = await fetch(url, {
         method: 'GET',
         headers: { 'Metadata-Flavor': 'Google' },
         redirect: 'error',

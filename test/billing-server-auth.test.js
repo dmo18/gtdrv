@@ -27,7 +27,14 @@ test('metadata auth: request shape and caching', async () => {
   const f = fakeFetch([ok({ access_token: 'tok1', expires_in: 3600 }), ok({ access_token: 'tok2', expires_in: 3600 })]);
   const a = createMetadataAuth({ fetch: f, now: () => t });
   assert.equal(await a.getAccessToken(), 'tok1');
-  assert.equal(f.calls[0].url, URL_);
+  assert.equal(f.calls[0].url, `${URL_}?scopes=${encodeURIComponent('https://www.googleapis.com/auth/androidpublisher')}`);
+  // Both scopes are asked for when Firestore is used; a bad scope is refused.
+  const f2 = fakeFetch([ok({ access_token: 'tok3', expires_in: 3600 })]);
+  const both = 'https://www.googleapis.com/auth/androidpublisher https://www.googleapis.com/auth/datastore';
+  await createMetadataAuth({ fetch: f2, scope: both }).getAccessToken();
+  assert.equal(f2.calls[0].url, `${URL_}?scopes=${both.split(' ').map(encodeURIComponent).join(',')}`);
+  assert.throws(() => createMetadataAuth({ fetch: f2, scope: 'x&audience=evil' }), (e) => e.code === 'bad_scope');
+  assert.throws(() => createMetadataAuth({ fetch: f2, scope: '' }), (e) => e.code === 'bad_scope');
   assert.equal(f.calls[0].opts.headers['Metadata-Flavor'], 'Google');
   assert.equal(f.calls[0].opts.redirect, 'error');
   t += 3500 * 1000;

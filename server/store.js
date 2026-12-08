@@ -5,7 +5,8 @@ import { promises as fs } from 'node:fs';
  *   getToken(tokenHash) -> { tokenHash, product, packageName, state: 'owned'|'pending'|'revoked',
  *                            installs: [installId...], acked: bool, updatedAt } | null
  *   putToken(rec)       -> void (replaces the record; a copy is stored; installs are
- *                          merged as a union with the stored ones, never dropped)
+ *                          merged as a union with the stored ones, never dropped;
+ *                          a stored 'revoked' state is final and is kept)
  *   addInstall(tokenHash, installId, max = 10) -> { ok, count }
  *                          ok is false when the cap is reached and installId is new
  *                          (or the token is unknown); count is the number of installs.
@@ -25,6 +26,7 @@ function makeOps(data, persist) {
       const prev = data.tokens[rec.tokenHash];
       const next = copy(rec);
       if (prev) next.installs = [...new Set([...prev.installs, ...next.installs])];
+      if (prev && prev.state === 'revoked') next.state = 'revoked';
       data.tokens[rec.tokenHash] = next;
       await persist();
     },

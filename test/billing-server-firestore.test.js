@@ -70,6 +70,11 @@ async function storeContract(store) {
   assert.equal(await store.markRevoked(r.tokenHash), false);
   assert.equal((await store.getToken(r.tokenHash)).state, 'revoked');
   assert.equal(await store.markRevoked('unknown'), false);
+  // Revoked is final: a later putToken cannot bring the purchase back.
+  await store.putToken({ ...r, state: 'owned', acked: true });
+  const back = await store.getToken(r.tokenHash);
+  assert.equal(back.state, 'revoked');
+  assert.equal(back.acked, true);
   const h = sha256Hex('t2');
   await store.putToken(rec({ tokenHash: h, installs: [] }));
   for (let i = 0; i < 10; i++) assert.equal((await store.addInstall(h, inst(i))).ok, true);

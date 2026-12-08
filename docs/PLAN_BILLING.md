@@ -75,6 +75,7 @@ Secrets never in repo or logs (token hashes only). Server checks package, produc
 ## Wire contract (client, server and plugin all follow this)
 
 - Install id: 32 lowercase hex chars (128 random bits), stored under key `ent.install`. `accountHash` = SHA-256 hex of the install id, sent to Play as `obfuscatedAccountId`.
+- Account check: a purchase whose `obfuscatedAccountId` differs from this install's hash is a restore, not an error (the app always sets the id, so every reinstall differs). It is granted within the 10 install cap; the install whose hash matches is granted even when the cap is full.
 - Token hash: SHA-256 hex of the Play purchase token. The server stores only hashes.
 - Record fields, in this exact order: `v` (1), `store` ('play'), `product` (catalog id), `installId`, `tokenHash`, `state` ('owned' or 'revoked'), `issuedAt` (server ms, informational only), `keyId` (string, `[a-z0-9-]{1,32}`).
 - Signed bytes: UTF-8 of `JSON.stringify([v, store, product, installId, tokenHash, state, issuedAt, keyId])`.

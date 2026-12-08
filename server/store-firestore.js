@@ -122,7 +122,8 @@ export function createFirestoreStore({
       if (!rec || typeof rec.tokenHash !== 'string' || !HEX64.test(rec.tokenHash)) throw storeError('bad_token_hash');
       await mutate(rec.tokenHash, (cur) => {
         const installs = [...new Set([...(cur ? cur.installs : []), ...rec.installs])];
-        return { next: { ...rec, installs } };
+        const state = cur && cur.state === 'revoked' ? 'revoked' : rec.state;
+        return { next: { ...rec, installs, state } };
       });
     },
     async addInstall(h, installId, max = 10) {

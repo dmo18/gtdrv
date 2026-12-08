@@ -255,6 +255,8 @@ public class BillingPlugin extends Plugin {
             return;
         }
         activity.runOnUiThread(() -> {
+          // An exception here would be uncaught on the UI thread and close the app.
+          try {
             BillingFlowParams.ProductDetailsParams.Builder pb =
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details);
             ProductDetails.OneTimePurchaseOfferDetails offer = pickOffer(details);
@@ -266,6 +268,9 @@ public class BillingPlugin extends Plugin {
             BillingResult result = client.launchBillingFlow(activity, flow);
             int rc = result.getResponseCode();
             resolveLaunch(call, rc == BillingResponseCode.OK, shortCode(rc));
+          } catch (RuntimeException e) {
+            resolveLaunch(call, false, "error");
+          }
         });
     }
 

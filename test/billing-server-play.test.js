@@ -111,13 +111,12 @@ test('pending: listed, stored pending, never signed; later purchase grants', asy
   assert.equal(r2.body.records[0].state, 'owned');
 });
 
-test('rejections: wrong package, wrong product, test purchase, account mismatch, invalid, unknown state', async () => {
+test('rejections: wrong package, wrong product, test purchase, invalid, unknown state', async () => {
   const ps = {
     tok_wrongpkg_aaaaaa: purchase({ packageName: 'com.other.app' }),
     tok_wrongprod_aaaaa: purchase({ productLineItem: [{ productId: P2 }] }),
     tok_twolines_aaaaaa: purchase({ productLineItem: [{ productId: P1 }, { productId: P1 }] }),
     tok_testbuy_aaaaaaa: purchase({ testPurchaseContext: { fopType: 'TEST' } }),
-    tok_account_aaaaaaa: purchase({ obfuscatedExternalAccountId: accountHash(ID2) }),
     tok_nostate_aaaaaaa: purchase({ purchaseStateContext: { purchaseState: 'PURCHASE_STATE_UNSPECIFIED' } }),
   };
   const { store, call } = setup(ps);
@@ -127,7 +126,7 @@ test('rejections: wrong package, wrong product, test purchase, account mismatch,
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.records, []);
   assert.deepEqual(r.body.rejected.map((x) => x.reason), [
-    'wrong_package', 'wrong_product', 'wrong_product', 'test_purchase', 'account_mismatch', 'unknown_state',
+    'wrong_package', 'wrong_product', 'wrong_product', 'test_purchase', 'unknown_state',
     'wrong_package', 'invalid_token',
   ]);
   const { call: call2 } = setup(ps, { allowTestPurchases: true });
@@ -137,6 +136,44 @@ test('rejections: wrong package, wrong product, test purchase, account mismatch,
   delete noAcct.obfuscatedExternalAccountId;
   const { call: call3 } = setup({ [T1]: noAcct });
   assert.equal((await call3(ID, [{ product: P1, token: T1 }])).body.records.length, 1, 'absent account id is allowed');
+});
+
+test('restore: another install with the token is granted within the cap; the buyer is never capped out', async () => {
+  // The app always sets the account id, so a reinstall (new install id) arrives with a different hash.
+  const { store, call } = setup({ [T1]: purchase() });
+  const r = await call(ID2, [{ product: P1, token: T1 }]);
+  assert.deepEqual(r.body.rejected, []);
+  assert.equal(r.body.records[0].state, 'owned');
+  assert.equal(r.body.records[0].installId, ID2);
+  checkSig(r.body.records[0]);
+  for (let i = 0; i < 9; i++) {
+    assert.equal((await call(String(i).padStart(32, '0'), [{ product: P1, token: T1 }])).body.records.length, 1);
+  }
+  assert.equal((await store.getToken(sha256Hex(T1))).installs.length, 10);
+  const over = await call('f'.repeat(32), [{ product: P1, token: T1 }]);
+  assert.deepEqual(over.body, { records: [], pending: [], rejected: [{ product: P1, reason: 'install_limit' }] });
+  const buyer = await call(ID, [{ product: P1, token: T1 }]);
+  assert.equal(buyer.body.records[0].state, 'owned', 'buying install is granted even when the cap is full');
+  assert.equal(buyer.body.records[0].installId, ID);
+  assert.equal((await store.getToken(sha256Hex(T1))).installs.length, 10);
+});
+
+test('a refund landing during verify wins over the grant', async () => {
+  const { store, play, call } = setup({ [T1]: purchase() });
+  const h = sha256Hex(T1);
+  const get = play.getPurchase.bind(play);
+  // The voided notification arrives after our first store read, while Play is being asked.
+  play.getPurchase = async (token) => {
+    const p = await get(token);
+    await store.putToken({ tokenHash: h, product: null, packageName: PKG, state: 'revoked', installs: [], acked: false, updatedAt: 1 });
+    return p;
+  };
+  const r = await call(ID, [{ product: P1, token: T1 }]);
+  assert.deepEqual(r.body.records.map((x) => x.state), ['revoked']);
+  assert.equal((await store.getToken(h)).state, 'revoked');
+  assert.equal(play.calls.ack, 0, 'a revoked purchase is not acknowledged');
+  play.getPurchase = get;
+  assert.deepEqual((await call(ID, [{ product: P1, token: T1 }])).body.records.map((x) => x.state), ['revoked']);
 });
 
 test('reused token on another product is rejected', async () => {

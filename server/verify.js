@@ -61,10 +61,11 @@ export function createVerifyHandler({
     const items = Array.isArray(p.productLineItem) ? p.productLineItem : [];
     if (items.length !== 1 || !items[0] || items[0].productId !== product) return reject('wrong_product');
     if (p.testPurchaseContext && !allowTestPurchases) return reject('test_purchase');
-    const acct = p.obfuscatedExternalAccountId;
-    if (acct !== undefined && acct !== null && acct !== '' && !safeEqual(String(acct), accountHash(installId))) {
-      return reject('account_mismatch');
-    }
+    // The account id names the install that bought. Another install holding
+    // the token is a restore (reinstall, new phone, cleared data): allowed, but
+    // only within the install cap. The buying install is never capped out.
+    const buyer = typeof p.obfuscatedExternalAccountId === 'string'
+      && safeEqual(p.obfuscatedExternalAccountId, accountHash(installId));
 
     const state = p.purchaseStateContext && p.purchaseStateContext.purchaseState;
     if (state === 'PENDING') {
@@ -88,11 +89,14 @@ export function createVerifyHandler({
       });
     }
     const add = await store.addInstall(h, installId, MAX_INSTALLS);
-    if (!add.ok) return reject('install_limit');
+    // A refund that landed while this request was running wins: the stores
+    // keep 'revoked' through putToken, so re-read before granting.
+    const cur = await store.getToken(h);
+    if (!cur || cur.state === 'revoked') return revoked();
+    if (!add.ok && !buyer) return reject('install_limit');
 
     if (!playAcked) {
-      const cur = await store.getToken(h);
-      if (!cur || !cur.acked) {
+      if (!cur.acked) {
         // A failed ack still grants: Play refunds unacknowledged purchases
         // after 3 days, the voided poll then revokes. The next verify retries.
         if (await acknowledge(product, token)) {
