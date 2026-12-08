@@ -368,7 +368,10 @@ test('no allocation in a step', () => {
     { kind: 'chase', text: 'B', mode: 'beside', dist: 70, near: 5, hold: 1e9, lose: 400 },
   ])), w = W();
   w.tx = 30;
-  for (let i = 0; i < 20000; i++) stepMission(run, STEP, w); // warm up
+  // Warm the step up (the optimizer's code and feedback are heap too), then
+  // collect, so the measure sees only what the step itself keeps.
+  for (let i = 0; i < 100000; i++) stepMission(run, STEP, w);
+  if (global.gc) global.gc();
   const before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 300000; i++) stepMission(run, STEP, w);
   const grew = process.memoryUsage().heapUsed - before;
