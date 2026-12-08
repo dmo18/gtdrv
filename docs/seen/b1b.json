@@ -1,7 +1,7 @@
 {
   "item": "b1b",
   "pass": true,
-  "ms": 34947,
+  "ms": 37543,
   "map": "south-beach",
   "size": [
     780,
@@ -10,13 +10,13 @@
   "quick": true,
   "numbers": {
     "callsNormal": 120,
-    "trianglesNormal": 172457,
+    "trianglesNormal": 172925,
     "programsNormal": 58,
     "callsLow": 98,
-    "trianglesLow": 101722,
+    "trianglesLow": 101850,
     "programsLow": 71,
     "carCallsNormal": 50,
-    "carTrianglesNormal": 47349,
+    "carTrianglesNormal": 48285,
     "compact_near": 5876,
     "compact_mid": 1244,
     "compact_far": 288,
