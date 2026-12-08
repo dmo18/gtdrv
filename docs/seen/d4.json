@@ -1,7 +1,7 @@
 {
   "item": "d4",
   "pass": true,
-  "ms": 175758,
+  "ms": 216684,
   "map": "south-beach",
   "size": [
     780,
@@ -37,7 +37,7 @@
     "photoW": 780,
     "photoH": 360,
     "photoJpeg": 1,
-    "photoBytes": 60174,
+    "photoBytes": 60153,
     "photoSpread": 63,
     "photoMean": 132,
     "zoomShown": 2,
@@ -60,8 +60,8 @@
     "targetsInside": 1,
     "targetsOverlap": 0,
     "screensJudged": 24,
-    "frameMsClosed": 7.3,
-    "frameMsOpen": 6.2,
+    "frameMsClosed": 8.6,
+    "frameMsOpen": 9.3,
     "programs": 58,
     "requestsOffMachine": 0
   },

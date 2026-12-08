@@ -1,7 +1,7 @@
 {
   "item": "c3",
   "pass": false,
-  "ms": 31457,
+  "ms": 38620,
   "map": "south-beach",
   "size": [
     780,
@@ -13,7 +13,7 @@
     "firstWorst": 23.1,
     "firstMean": 14.8,
     "shareWorst": 0.62,
-    "shareMean": 0.76,
+    "shareMean": 0.75,
     "stillWorst": 5.2,
     "stuck8s": 0,
     "sidewalk": 0,
@@ -35,12 +35,12 @@
     "L2s1Share": 0.62,
     "L3s1First": 9.2,
     "L3s1Share": 0.85,
-    "L4s1First": 9.6,
-    "L4s1Share": 0.84,
-    "parkL1Reached": 23.5,
-    "parkL1MinDist": 9.9,
-    "parkL2Reached": 25.9,
-    "parkL2MinDist": 10
+    "L4s1First": 9.5,
+    "L4s1Share": 0.8,
+    "parkL1Reached": 23.7,
+    "parkL1MinDist": 10,
+    "parkL2Reached": 19.5,
+    "parkL2MinDist": 9.9
   },
   "pictures": [
     "docs/preview/seen-c3-alongside-1.png",
