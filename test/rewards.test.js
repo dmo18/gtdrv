@@ -394,6 +394,9 @@ test('the A3 finish still puts the sports car in the bay; the rewards step does 
   exitCar(g);
   place(g, f.houses.places.room6.door.x, f.houses.places.room6.door.z);
   for (let i = 0; i < 6000; i++) { f.story.fixedUpdate(DT); f.slice.fixedUpdate(DT); }
+  // Warm the step up (the optimizer's code and feedback are heap too), then
+  // collect, so the measure sees only what the step itself keeps.
+  for (let i = 0; i < 60000; i++) f.slice.fixedUpdate(DT);
   if (global.gc) global.gc();
   const before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 200000; i++) f.slice.fixedUpdate(DT);
