@@ -337,3 +337,33 @@ test('sidewalk walkers keep off the road and out of buildings, and a teleport re
   for (let i = 0; i < 60; i++) peds.fixedUpdate(DT);
   assert.ok(walkersNear(g, peds, 80) >= 8, `${walkersNear(g, peds, 80)} walkers after a teleport`);
 });
+
+// Teen rating: a passer-by is knocked out, never killed. After PED_WAKE_T s
+// out cold they get up at full health and run from the player.
+test('a knocked-out ped comes to, gets up and flees from the player', async () => {
+  const { PED_WAKE_T } = await import('../src/systems/peds.js');
+  const rng = createRng(9);
+  const ped = createPed(rng);
+  placePed(ped, smallest, rng, 'loop');
+  const ctx = makeCtx();
+  ctx.player = { x: ped.x + 3, z: ped.z, y: 0, vehicle: null };
+  ped.hp = 0;
+  ped.life = 'out';
+  ped.lifeT = PED_WAKE_T - 0.5;
+  stepPed(ped, DT, ctx);
+  assert.equal(ped.life, 'out', 'still out before the wake time');
+  ped.lifeT = PED_WAKE_T;
+  stepPed(ped, DT, ctx);
+  assert.equal(ped.life, 'getup', 'getting up');
+  assert.equal(ped.hp, ped.maxHp, 'full health again');
+  assert.ok(ped.panicT > 0 && ped.fdx < 0, 'runs away from the player (west, since the player stands to the east)');
+  // A body already fading out of sight stays down.
+  const p2 = createPed(rng);
+  placePed(p2, smallest, rng, 'loop');
+  p2.hp = 0;
+  p2.life = 'out';
+  p2.lifeT = 99;
+  p2.fade = 0.5;
+  stepPed(p2, DT, ctx);
+  assert.equal(p2.life, 'out');
+});

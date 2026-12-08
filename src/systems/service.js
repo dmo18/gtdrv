@@ -424,7 +424,7 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
     DOWN.target = a;
     emit('down', DOWN);
     DOWN.target = null;
-    if (a.team === 'police') addStars(1, 'Officer down! The police want a word');
+    if (a.team === 'police') addStars(1, 'Officer soaked! The police want a word');
   }
   function douse(c, s, dt, v) {
     c.douseT = (c.douseT || 0) + dt;

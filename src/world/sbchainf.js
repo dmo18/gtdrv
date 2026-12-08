@@ -170,13 +170,13 @@ export function f2Stages() {
   return [
     { key: 'board', kind: 'board', text: 'Get in Toad\'s helicopter', vehicle: F_CRAFT.F2, checkpoint: true },
     { key: 'land', kind: 'wait', text: 'Land on the tower roof', wait: 3600, beat: true, craft: true, vehicle: F_CRAFT.F2, checkpoint: true },
-    { key: 'fight', kind: 'wait', text: 'Clear the roof: 0 of 4', wait: 3600, beat: true, checkpoint: true },
+    { key: 'fight', kind: 'wait', text: 'KO the roof crew: 0 of 4', wait: 3600, beat: true, checkpoint: true },
     { key: 'cases', kind: 'wait', text: 'Pick up the cases: 0 of 3', wait: 3600, beat: true, checkpoint: true },
     { key: 'aboard', kind: 'wait', text: 'Back in the helicopter', wait: 3600, beat: true, checkpoint: true },
     { key: 'escape', kind: 'wait', text: 'Lose three stars at the pad', wait: 3600, beat: true, craft: true, vehicle: F_CRAFT.F2, keepHeat: true, failText: F2_WRECK_LINE },
   ];
 }
-export const fightLine = (n) => 'Clear the roof: ' + n + ' of ' + ANCHORS;
+export const fightLine = (n) => 'KO the roof crew: ' + n + ' of ' + ANCHORS;
 export const caseLine = (n) => 'Pick up the cases: ' + n + ' of ' + CASES;
 
 // ---- F3 Eye in the Sky: the beam rule ----

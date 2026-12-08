@@ -59,7 +59,7 @@ export const A5L = {
   yacht: 'Toad: A yacht. Of course.',
   brine: 'Brine: Boat below, dear!',
   drop: 'Toad: I will park it. Maybe.',
-  ram: 'Brine: Again! Hit her again!',
+  ram: 'Brine: Again! Ram it again!',
   sea: 'Marla: Not over. Probably.',
   done: 'Oda: Room 6 is yours. Free.',
 };
@@ -188,7 +188,7 @@ export function a5Stages() {
     { key: 'follow', kind: 'wait', text: 'Follow her speedboat', wait: 3600, beat: true, craft: true, vehicle: A5_HELI, checkpoint: true, failText: A5_BOAT_AWAY },
     { key: 'drop', kind: 'wait', text: 'Drop into Brine\'s boat', wait: 3600, beat: true, craft: true, vehicle: A5_HELI },
     { key: 'yacht', kind: 'wait', text: yachtLine(0), wait: 3600, beat: true, craft: true, vehicle: 'boat', checkpoint: true, failText: A5_BUOY },
-    { key: 'sea', kind: 'wait', text: 'Marla goes in the sea', wait: SPLASH_S },
+    { key: 'sea', kind: 'wait', text: 'Marla takes a dip', wait: SPLASH_S },
   ];
 }
 

@@ -136,6 +136,21 @@ export function createPed(rng) {
   return initActor(ped, 'civ');
 }
 
+// A knocked-out passer-by wakes: back to full health, scared away from
+// the player, then the get-up pose (combat turns 'getup' into 'ok').
+export const PED_WAKE_T = 10;
+export function wakePed(ped, ctx) {
+  resetActor(ped);
+  ped.y = 0;
+  const pl = ctx && ctx.player;
+  const px = pl && Number.isFinite(pl.x) ? pl.x : ped.x + Math.cos(ped.heading || 0);
+  const pz = pl && Number.isFinite(pl.z) ? pl.z : ped.z + Math.sin(ped.heading || 0);
+  scarePed(ped, px, pz);
+  ped.life = 'getup';
+  ped.lifeT = 0;
+  return ped;
+}
+
 // Run away from (x, z) for `time` seconds (gunfire, someone downed).
 export function scarePed(ped, x, z, time = PANIC_T) {
   if (!ped.active || (ped.life && ped.life !== 'ok')) return false;
@@ -612,6 +627,10 @@ export function stepPed(ped, dt, ctx) {
   ped.pheading = ped.heading;
   ped.startled = false;
   if (!ped.active || !(dt > 0)) return ped;
+  // Knocked out, never killed (Teen rating): after PED_WAKE_T s out cold a
+  // passer-by comes to, gets up and runs off from the player. (Combat
+  // counts lifeT; a body already fading out of sight stays down.)
+  if (ped.life === 'out' && ped.lifeT >= PED_WAKE_T && !(ped.fade > 0)) wakePed(ped, ctx);
   // Knocked down, out or getting up: combat moves them, not their legs.
   if (ped.life && ped.life !== 'ok') {
     ped.vx = ped.vz = ped.speed = 0;

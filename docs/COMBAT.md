@@ -1,9 +1,12 @@
 # Combat interface (actors, weapons, damage)
 
-Violent but not graphic: hits show sparks, a flash and a small red blood
-burst; a person who is killed falls away from the hit, bleeds a pool onto
-the ground, lies still for 30 s and fades. Blood is allowed; dismemberment
-and sexual content never. Destroyed vehicles explode in ten layers, throw
+Teen rating (D's decision, 2026-12-08): playful chaos, stylized realistic
+guns, no blood and nobody shown dying. Hits show sparks, a flash and a
+white star; a person who is knocked out falls away from the hit and lies
+with yellow dizzy stars circling their head. A passer-by comes to after
+`PED_WAKE_T` = 10 s (systems/peds.js `wakePed`) and runs off; police and
+crew lie out cold for 30 s and fade. Blood, dismemberment and sexual
+content never. Destroyed vehicles explode in ten layers, throw
 14 to 18 parts (a door, a wheel, the hood and a bumper among them) and
 leave a burnt hull that smokes for 60 s and a scorch that stays 120 s
 (docs/REVAMP.md 6.7, the combat feel contract). Logic lives in src/systems/combat.js
@@ -25,10 +28,12 @@ to the existing walker (onfoot.js `createWalker`) and ped (`createPed`):
 States: hit while ok: `hp -= amount`, `hitT`. For everyone except the
 player a bullet, a blast or a car at closing speed > 4 m/s is lethal in
 one hit (hp set to 0, `down`, kx, kz from the push); a wrench kills on
-its 2nd hit. Dead means dead: `down` goes to `out` after 1.6 s, the body
+its 2nd hit (code names like `kill` and `dead` are internal; on screen it
+is a knockout). `down` goes to `out` after 1.6 s, the body
 lies `BODY_LIE_T` = 30 s, then `fade` rises over 1 s. At most `BODY_MAX` =
-12 bodies lie at once: one more makes the oldest start its fade at once. There is no get-up for anyone but
-the player. Down and out actors ignore further hits and do not move by
+12 bodies lie at once: one more makes the oldest start its fade at once. Only
+passers-by (peds.js) and the player get up again; an ambulance can revive
+anyone lying out cold. Down and out actors ignore further hits and do not move by
 themselves. The player cannot die (`RULES.invulnerable`) and has
 unlimited ammo; with the rule off the player keeps hp, `getup` and
 respawn.
@@ -98,7 +103,7 @@ both on every patrol, chase and roadblock car and on police helis:
 A dead seat calls `occDown`: police.js takes a body actor from a pool of 4
 (`police.bodies`, team `police`, state `dead`), places it beside the car (a
 helicopter: on the ground below), and hits it with a lethal `damage` of the
-same kind, so the normal `hit`, `down`, `takedown`, blood pool, score and
+same kind, so the normal `hit`, `down`, `takedown`, dizzy stars, score and
 heat (officer down +1.5) all follow. When no seat is left the car goes
 `role: 'dead'`, stops and is no longer police business (the chase asks for a
 new car, so the force keeps responding). Officers on foot give their seat up
@@ -172,14 +177,17 @@ cannot explode (chain depth cap, tank crush) is removed on the same
 timer. Buildings are not destructible. Blasts also throw people in
 range outward and kill them.
 
-## Blood and debris (combatfx.js)
-- `hit` on a person: 2 to 5 red droplets and one small ground spatter.
-- `down` with hp 0: a bigger burst (largest for blasts), a pool decal
-  under the body that grows over 1.6 s and fades by 20 s, plus spatters.
-- Decals: one instanced mesh, ring buffers of 16 pools and 24 spatters
-  (oldest slot is reused). Droplets use the shared particle pools,
-  capped by `quality`.
-- Decal pools last as long as their body (31 s).
+## Knockouts and debris (combatfx.js)
+- No blood anywhere (no blood decal, no red droplets, no Blood setting;
+  an old save's `settings.blood` is dropped on load).
+- `hit` on a person: 4 to 6 yellow spark streaks plus the white star.
+- `down` with hp 0: a bigger spark burst (largest for blasts), a yellow
+  star, and the person joins a ring of `KO_MAX` = 12 knockouts: three
+  small yellow stars circle the head every `KO_EVERY` = 18 steps while
+  they lie (up to `KO_LIFE` = 31 s), stopping when they get up, are
+  revived or start to fade. Particles come from the shared additive
+  pool, capped by `quality`: no extra draw call.
+- The crosshair KO flash (cinematic.js) is white and yellow, not red.
 - Wreck parts (`src/render/carparts.js`, pure): a pool of 96 drawn as three
   instanced meshes (boxes, doors with a window band, wheels with a rim).
   A car throws 14 to 18, always a door, a wheel, the hood and a bumper
@@ -333,7 +341,7 @@ Actors 40 (peds 22, crew 8, officers 4, bodies 4, player); lying bodies
 12; standing hulls 6; projectiles 24; live explosions 4; burning craft 4;
 tumbling ragdolls 12; thrown parts 96; scorch decals 24 (one instanced
 mesh); tracers 32 and sparks in the existing effect pools. combatfx
-adds at most 7 draw calls (two particle pools, decals, blood, three part
+adds at most 6 draw calls (two particle pools, decals, three part
 meshes). A heavy fight (six burning hulls, 96 parts, a dozen dead) draws
 391 calls in scripts/blast-shots.mjs w6-perf. No per-shot allocation. Target step time
 under 2 ms in a 20-actor fight on the phone.

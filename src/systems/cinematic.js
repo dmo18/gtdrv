@@ -155,7 +155,7 @@ export function createCinematic(game, uiRoot) {
   let lastOp = -1;
   const reduced = () => !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
 
-  // Kill flash on the crosshair: a white-red burst of four ticks at the
+  // KO flash on the crosshair: a white-yellow burst of four ticks at the
   // screen center (the crosshair on foot and in drive-by).
   let flash = null;
   if (typeof document !== 'undefined' && uiRoot && uiRoot.appendChild) {
@@ -166,7 +166,7 @@ export function createCinematic(game, uiRoot) {
     flash = document.createElement('div');
     flash.setAttribute('aria-hidden', 'true');
     flash.style.cssText = 'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;opacity:0;z-index:6';
-    flash.innerHTML = '<svg viewBox="-22 -22 44 44" width="44" height="44"><g stroke="#ff3b2f" stroke-width="3.2" stroke-linecap="round">'
+    flash.innerHTML = '<svg viewBox="-22 -22 44 44" width="44" height="44"><g stroke="#ffc83a" stroke-width="3.2" stroke-linecap="round">'
       + '<path d="M-15-15L-7-7M15-15L7-7M-15 15L-7 7M15 15L7 7"/></g><g stroke="#fff" stroke-width="1.4" stroke-linecap="round">'
       + '<path d="M-14-14L-8-8M14-14L8-8M-14 14L-8 8M14 14L8 8"/></g></svg>';
     uiRoot.appendChild(flash);

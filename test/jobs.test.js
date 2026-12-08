@@ -407,7 +407,7 @@ test('travel: a job taken far from its start fails after TRAVEL_LIMIT of game ti
   // Down: travel, and a running job.
   const run3 = createJobRun(t, true);
   assert.equal(stepJobRun(run3, t, DT, { ...far, down: true }), 'fail');
-  assert.equal(run3.msg, 'Wasted');
+  assert.equal(run3.msg, 'Knocked out');
   const run4 = createJobRun(t, false);
   assert.equal(stepJobRun(run4, t, DT, { ...far, x: t.start.x, down: true }), 'fail');
 });
@@ -428,7 +428,7 @@ test('system: a forgotten phone job, a fall and a progress reset all end the run
   game.events.emit('playerDown');
   tick(sys, 1);
   assert.equal(sys.active, null);
-  assert.equal(sys.lastResult.msg, 'Wasted');
+  assert.equal(sys.lastResult.msg, 'Knocked out');
   // A fall with no job running is not kept for the next one.
   game.events.emit('playerDown');
   assert.equal(sys.start('taxi').ok, true);

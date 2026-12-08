@@ -179,12 +179,12 @@ test('hud setting: minimal by default, only minimal or full accepted', () => {
   for (const bad of ['Full', 'busy', 1, null, {}, undefined]) assert.equal(h(bad), 'minimal');
 });
 
-test('the Blood setting survives a load only as a real boolean', () => {
+test('an old save\'s Blood setting is dropped on load (Teen: there is no blood)', () => {
   const p = defaultProgress();
-  p.settings.blood = false;
-  assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(p))).settings.blood, false);
-  p.settings.blood = 'no';
-  assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(p))).settings.blood, undefined);
+  for (const v of [true, false, 'no']) {
+    p.settings.blood = v;
+    assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(p))).settings.blood, undefined);
+  }
 });
 
 // ---- Regions (PLAN_V2 3.5) ----

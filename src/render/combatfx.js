@@ -3,8 +3,9 @@
 // explosions (fireball, smoke column, shock ring, debris, camera shake),
 // flames and smoke on burning craft, rocket trails, shell eject and
 // bullet-hole / scorch decals. Listens to the combat events in
-// docs/COMBAT.md. Blood is allowed (red bursts, ground pools that fade);
-// dismemberment never. Vehicle wrecks break into pooled debris chunks.
+// docs/COMBAT.md. Teen rating: no blood ever. A hit on a person throws
+// sparks and a white star; a knocked-out person lies with yellow dizzy
+// stars circling their head. Vehicle wrecks break into pooled debris chunks.
 //
 // Reuses the particle pools of effects.js (one alpha, one additive
 // instanced billboard system, same atlas and shaders) plus two instanced
@@ -31,13 +32,10 @@ const SCORCH = 24; // matches CAPS.decals in combat.js
 const HOLES = 40;
 export const SCORCH_LIFE = 120, SCORCH_FADE = 5; // REVAMP 6.7 layer 8: the scorch stays
 const DECALS = SCORCH + HOLES;
-// Blood: two ring buffers (pools under the dead, small spatters from hits).
-export const BLOOD_POOLS = 16;
-export const BLOOD_SPLATS = 24;
-const BLOOD = BLOOD_POOLS + BLOOD_SPLATS;
-// A pool lasts as long as its body (combat BODY_LIE_T 30 s + the 1 s fade).
-export const POOL_LIFE = 31, POOL_GROW = 1.6, POOL_FADE = 1.5;
-const SPLAT_LIFE = 12, SPLAT_FADE = 4;
+// Knockouts: a ring of KO_MAX people lying out cold, each with dizzy
+// stars over the head for as long as they lie (combat BODY_LIE_T 30 s),
+// a puff every KO_EVERY steps.
+export const KO_MAX = 12, KO_LIFE = 31, KO_EVERY = 18;
 // Wreck parts (carparts.js): a pool of 96, drawn as three instanced meshes
 // (boxes for chunks, hoods, bumpers and panels; doors; wheels).
 export const DEBRIS_MAX = PARTS_MAX;
@@ -113,8 +111,6 @@ export function createCombatFx(game, opts = null) {
   let atlas = null;
   let decalMesh = null;
   let decalOp = null;
-  let bloodMesh = null;
-  let bloodOp = null;
   let debrisMesh = null;
   let doorMesh = null;
   let wheelMesh = null;
@@ -155,33 +151,7 @@ export function createCombatFx(game, opts = null) {
     for (let i = 0; i < DECALS; i++) decalMesh.setMatrixAt(i, zero);
     scene.add(decalMesh);
 
-    const bgeo = new THREE.PlaneGeometry(1, 1);
-    bloodOp = new THREE.InstancedBufferAttribute(new Float32Array(BLOOD), 1);
-    bloodOp.setUsage(THREE.DynamicDrawUsage);
-    const bseed = new THREE.InstancedBufferAttribute(new Float32Array(BLOOD), 1);
-    for (let i = 0; i < BLOOD; i++) bseed.array[i] = rng.next() * 6.28;
-    bgeo.setAttribute('iOp', bloodOp);
-    bgeo.setAttribute('iSeed', bseed);
-    // The contact shadows' program (effects.js), its blood part on.
-    const bmat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: null }, uDecal: { value: 2 } },
-      vertexShader: GROUND_VERT,
-      fragmentShader: GROUND_FRAG,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -6,
-    });
-    bloodMesh = new THREE.InstancedMesh(bgeo, bmat, BLOOD);
-    bloodMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    bloodMesh.frustumCulled = false;
-    bloodMesh.renderOrder = 4;
-    bloodMesh.name = 'cfx-blood';
-    bloodMesh.visible = false;
     const zero2 = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < BLOOD; i++) bloodMesh.setMatrixAt(i, zero2);
-    scene.add(bloodMesh);
 
     // Parts: boxes (plain color), doors (a window band) and wheels (a dark
     // tire round a light hub), the last two shaded by vertex color.
@@ -319,119 +289,67 @@ export function createCombatFx(game, opts = null) {
     }
   }
 
-  // ---- blood: pools under the dead and spatters from hits ----
-  // Plain typed-array ring buffers (they work without a scene); the
-  // instanced mesh just mirrors them.
-  const bx = new Float32Array(BLOOD), bz = new Float32Array(BLOOD);
-  const bt = new Float32Array(BLOOD).fill(-1e9); // birth time
-  const bsz = new Float32Array(BLOOD), bya = new Float32Array(BLOOD);
-  let poolHead = 0, splatHead = 0;
-  function putBlood(slot, op, size) {
-    if (!bloodMesh) return;
-    _e.set(-Math.PI / 2, bya[slot], 0, 'YXZ');
-    _q.setFromEuler(_e);
-    _p.set(bx[slot], 0.045 + (slot < BLOOD_POOLS ? 0 : 0.004), bz[slot]);
-    _s.set(size, size, 1);
-    _m.compose(_p, _q, _s);
-    bloodMesh.setMatrixAt(slot, _m);
-    bloodOp.array[slot] = op;
+  // ---- knockouts: dizzy stars over people lying out cold ----
+  // A plain ring of targets (works without a scene); the stars are
+  // particles from the additive pool, so no extra draw call.
+  const koWho = new Array(KO_MAX).fill(null);
+  const koT = new Float32Array(KO_MAX).fill(-1e9); // birth time
+  let koHead = 0;
+  const YEL = [1, 0.86, 0.3];
+  const isPerson = (t) => !!t && !(t.spec && t.hp === undefined);
+  function koAdd(t) {
+    for (let i = 0; i < KO_MAX; i++) if (koWho[i] === t) return;
+    koWho[koHead] = t;
+    koT[koHead] = time;
+    koHead = (koHead + 1) % KO_MAX;
   }
-  function bloodAdd(pool, x, z, size) {
-    const slot = pool ? poolHead : BLOOD_POOLS + splatHead;
-    if (pool) poolHead = (poolHead + 1) % BLOOD_POOLS;
-    else splatHead = (splatHead + 1) % BLOOD_SPLATS;
-    bx[slot] = x;
-    bz[slot] = z;
-    bt[slot] = time;
-    bsz[slot] = size;
-    bya[slot] = rnd() * 6.28;
-    if (pool) putBlood(slot, 1, size * 0.35);
-    else putBlood(slot, 1, size);
-    if (bloodMesh) {
-      bloodOp.needsUpdate = true;
-      bloodMesh.instanceMatrix.needsUpdate = true;
-      bloodMesh.visible = true;
-    }
-  }
-  // A body revived by an ambulance (src/systems/service.js): its pool and
-  // spatters within 2.5 m go at once.
+  // Someone helped up by an ambulance (src/systems/service.js) stops seeing stars.
   function onRevived(e) {
     if (!e) return;
-    for (let i = 0; i < BLOOD; i++) {
-      if (bt[i] < -1e8 || Math.hypot(bx[i] - e.x, bz[i] - e.z) > 2.5) continue;
-      bt[i] = -1e9;
-      if (bloodMesh) {
-        _m.makeScale(0, 0, 0);
-        bloodMesh.setMatrixAt(i, _m);
-        bloodOp.array[i] = 0;
-        bloodOp.needsUpdate = true;
-        bloodMesh.instanceMatrix.needsUpdate = true;
-      }
-    }
+    for (let i = 0; i < KO_MAX; i++) if (koWho[i] === e.target) koWho[i] = null;
   }
-  function stepBlood() {
-    let dirty = false;
-    for (let i = 0; i < BLOOD; i++) {
-      if (bt[i] < -1e8) continue;
-      const age = time - bt[i];
-      const pool = i < BLOOD_POOLS;
-      const life = pool ? POOL_LIFE : SPLAT_LIFE;
-      if (age >= life) {
-        bt[i] = -1e9;
-        if (bloodMesh) {
-          _m.makeScale(0, 0, 0);
-          bloodMesh.setMatrixAt(i, _m);
-          bloodOp.array[i] = 0;
-          dirty = true;
-        }
-        continue;
-      }
-      if (!bloodMesh || (tick & 1)) continue;
-      const fade = pool ? POOL_FADE : SPLAT_FADE;
-      const op = Math.min(1, (life - age) / fade);
-      const gk = pool ? Math.min(1, age / POOL_GROW) : Math.min(1, age / 0.4);
-      putBlood(i, op, bsz[i] * (pool ? 0.35 + 0.65 * (1 - (1 - gk) * (1 - gk)) : 0.7 + 0.3 * gk));
-      dirty = true;
-    }
-    if (dirty && bloodMesh) {
-      bloodOp.needsUpdate = true;
-      bloodMesh.instanceMatrix.needsUpdate = true;
-    }
-  }
-  function liveCount(arr, lim, below) {
+  function koCount() {
     let n = 0;
-    for (let i = 0; i < arr.length; i++) if (below ? arr[i] > lim : arr[i] >= lim) n++;
+    for (let i = 0; i < KO_MAX; i++) if (koWho[i]) n++;
     return n;
   }
-  const RED = [0.5, 0.02, 0.03];
-  function droplets(x, y, z, n, speed, up) {
-    for (let i = 0; i < n; i++) {
-      const a = rnd() * 6.28, sp = speed * (0.4 + rnd() * 0.8);
-      const j = alpha(x, y, z, Math.cos(a) * sp, up * (0.4 + rnd()), Math.sin(a) * sp, 0.55 + rnd() * 0.35, 0.09 + rnd() * 0.05, 0.07, 1, RED[0] * (0.7 + rnd() * 0.5), RED[1], RED[2], GLOW, 9.8, 0.4, 0);
-      if (j >= 0) S.floor[j] = 0.03;
+  function stepKo() {
+    for (let i = 0; i < KO_MAX; i++) {
+      const t = koWho[i];
+      if (!t) continue;
+      const age = time - koT[i];
+      // Up again (woke, revived, respawned) or gone: no more stars.
+      if (age >= KO_LIFE || t.removed || t.active === false || (t.fade || 0) > 0 || (t.life && t.life !== 'out' && t.life !== 'down')) {
+        koWho[i] = null;
+        continue;
+      }
+      if ((tick + i * 5) % KO_EVERY !== 0 || !G || !near(t.x, t.z)) continue;
+      // Three small stars on a slow circle above the head.
+      const y = (t.y || 0) + 0.55, ph = time * 3 + i;
+      for (let k = 0; k < 3; k++) {
+        const a = ph + k * 2.094;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        add(t.x + ca * 0.35, y, t.z + sa * 0.35, -sa * 1.2, 0.05, ca * 1.2, 0.34, 0.16, 0.1, 1.5, YEL[0], YEL[1], YEL[2], GLOW);
+      }
     }
   }
-  const isPerson = (t) => !!t && !(t.spec && t.hp === undefined);
-  function bloodHit(e) {
-    if (game.progress && game.progress.settings && game.progress.settings.blood === false) return;
-    const t = e.target;
-    if (!isPerson(t)) return;
-    const k = e.kind;
-    if (k === 'blast' || k === 'fire') return;
-    bloodAdd(false, t.x + rs() * 0.6, t.z + rs() * 0.6, 0.55 + rnd() * 0.4);
-    if (!near(e.x, e.z)) return;
-    const n = Math.max(2, Math.round((k === 'melee' || k === 'ram' ? 5 : 4) * q()));
-    droplets(e.x, e.y, e.z, n, 2.2, 3);
+  // Sparks off a hit person: bright yellow streaks, no color on the ground.
+  function sparks(x, y, z, n, speed) {
+    for (let i = 0; i < n; i++) {
+      add(x, y, z, rs() * speed, 0.8 + rnd() * speed * 0.8, rs() * speed, 0.22 + rnd() * 0.25, 0.13, 0.04, 2.1, 1, 0.82, 0.35, STREAK + 8, 9.8, 0.5);
+    }
   }
-  function bloodDeath(t, kind) {
-    if (game.progress && game.progress.settings && game.progress.settings.blood === false) return;
-    const big = kind === 'blast';
-    bloodAdd(true, t.x + rs() * 0.3, t.z + rs() * 0.3, big ? 3.2 : 2.3);
-    const extra = big ? 3 : 1;
-    for (let i = 0; i < extra; i++) bloodAdd(false, t.x + rs() * 1.8, t.z + rs() * 1.8, 0.5 + rnd() * 0.6);
+  function hitSparks(e) {
+    if (!isPerson(e.target) || !near(e.x, e.z)) return;
+    const k = e.kind;
+    sparks(e.x, e.y, e.z, Math.max(2, Math.round((k === 'melee' || k === 'ram' ? 6 : 4) * q())), 3.5);
+  }
+  function knockout(t, kind) {
+    koAdd(t);
     if (!near(t.x, t.z)) return;
-    const n = Math.max(5, Math.round((big ? 22 : 12) * q()));
-    droplets(t.x, (t.y || 0) + 1.0, t.z, n, big ? 5 : 3.2, big ? 7 : 4);
+    const big = kind === 'blast';
+    sparks(t.x, (t.y || 0) + 1.0, t.z, Math.max(3, Math.round((big ? 10 : 6) * q())), big ? 5 : 3.5);
+    star(t.x, (t.y || 0) + 1.0, t.z, big ? 1.2 : 0.9, 0.18, YEL[0], YEL[1], YEL[2]);
   }
 
   // ---- wreck parts (carparts.js): doors, wheels, hood, bumper, chunks ----
@@ -598,12 +516,12 @@ export function createCombatFx(game, opts = null) {
     }
   }
 
-  // A hit on a person (stars, no color) or a craft (sparks).
+  // A hit on a person (sparks and a white star, never blood) or a craft (sparks).
   function onHit(e) {
     const t = e.target;
     const k = e.kind;
     if (!t || k === 'blast' || k === 'fire') return;
-    bloodHit(e);
+    hitSparks(e);
     if (!near(e.x, e.z)) return;
     const qq = q();
     const isCraft = !!(t.spec && t.hp === undefined);
@@ -632,7 +550,7 @@ export function createCombatFx(game, opts = null) {
   function onDown(e) {
     const t = e.target;
     if (!t || (t.spec && t.hp === undefined)) return;
-    if (t.hp <= 0 || t.hp === undefined) bloodDeath(t, e.kind);
+    if (t.hp <= 0 || t.hp === undefined) knockout(t, e.kind);
     if (!near(t.x, t.z)) return;
     const n = Math.max(2, Math.round(5 * q()));
     for (let i = 0; i < n; i++) {
@@ -1339,7 +1257,7 @@ export function createCombatFx(game, opts = null) {
     lastBlast: last,
     parts,
     counts() {
-      return { alpha: S ? S.n : 0, additive: G ? G.n : 0, decals: decalCount, blood: liveCount(bt, -1e8, true), debris: liveParts(parts) };
+      return { alpha: S ? S.n : 0, additive: G ? G.n : 0, decals: decalCount, dizzy: koCount(), debris: liveParts(parts) };
     },
     fixedUpdate(dt) {
       if (!(dt > 0) || game.paused) return;
@@ -1358,7 +1276,7 @@ export function createCombatFx(game, opts = null) {
       stepProjectiles(qq);
       stepArms();
       syncScorch();
-      stepBlood();
+      stepKo();
       stepDebris(dt);
       stepPropFx(dt, qq);
       if (S) {
@@ -1381,7 +1299,7 @@ export function createCombatFx(game, opts = null) {
     dispose() {
       for (const off of offs) off();
       offs = [];
-      for (const m of [S && S.mesh, G && G.mesh, decalMesh, bloodMesh, debrisMesh, doorMesh, wheelMesh]) {
+      for (const m of [S && S.mesh, G && G.mesh, decalMesh, debrisMesh, doorMesh, wheelMesh]) {
         if (!m) continue;
         scene.remove(m);
         m.geometry.dispose();

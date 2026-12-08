@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCombatFx, BLOOD_POOLS, BLOOD_SPLATS, DEBRIS_MAX, POOL_LIFE } from '../src/render/combatfx.js';
+import { createCombatFx, KO_MAX, KO_LIFE, DEBRIS_MAX } from '../src/render/combatfx.js';
 import { createEvents } from '../src/core/events.js';
 
 // With no scene (node) the effect system must still take every combat
@@ -23,14 +23,14 @@ test('combatfx survives every event without a scene', () => {
   }
   events.emit('hit', { target, source: null, amount: 5, kind: 'bullet', x: 3, y: 1, z: 0 });
   events.emit('hit', { target: craft, source: null, amount: 5, kind: 'bullet', x: 5, y: 1, z: 0 });
-  events.emit('down', { target: { ...target, hp: 5 }, source: null, kind: 'bullet' }); // hurt, not dead: no blood pool
+  events.emit('down', { target: { ...target, hp: 5 }, source: null, kind: 'bullet' }); // hurt, not out: no dizzy stars
   events.emit('out', { target, source: null });
   events.emit('burning', { craft, on: true });
   events.emit('explosion', { x: 10, y: 0, z: 0, radius: 8, source: null, depth: 0 });
   for (let i = 0; i < 120; i++) fx.fixedUpdate(1 / 60);
   fx.render();
   assert.ok(kicks.length === 1 && kicks[0] > 1.5, 'a nearby blast kicks the camera');
-  assert.deepEqual(fx.counts(), { alpha: 0, additive: 0, decals: 0, blood: 1, debris: 0 }, 'only the bullet hit spatter is left');
+  assert.deepEqual(fx.counts(), { alpha: 0, additive: 0, decals: 0, dizzy: 0, debris: 0 }, 'nothing is left, and no blood ever');
   fx.dispose();
 });
 
@@ -45,30 +45,38 @@ function fxGame() {
   return { events, game, fx, run };
 }
 
-// W6 slice 1: a pool lasts as long as its body (POOL_LIFE 31 s; it was 20 s).
-test('blood: a hit spatters, a death leaves a pool that lasts as long as the body', () => {
+// Teen rating: no blood. A knockout gets dizzy stars for as long as the
+// person lies there, and they stop when the person gets up.
+test('knockouts: dizzy stars while out cold, none from a plain hit, gone when up', () => {
   const { events, fx, run } = fxGame();
-  const t = { x: 4, z: 1, y: 0, hp: 0, team: 'civ' };
+  const t = { x: 4, z: 1, y: 0, hp: 0, team: 'civ', life: 'down', fade: 0 };
   events.emit('hit', { target: t, source: null, amount: 25, kind: 'bullet', x: 4, y: 1.1, z: 1 });
-  assert.equal(fx.counts().blood, 1, 'one spatter on a hit');
+  assert.equal(fx.counts().dizzy, 0, 'a hit only sparks');
   events.emit('down', { target: t, source: null, kind: 'bullet' });
-  assert.ok(fx.counts().blood >= 3, 'pool plus spatters on death');
-  run(28);
-  assert.ok(fx.counts().blood >= 1, 'the pool is still there at 28 s');
-  run(POOL_LIFE - 28 + 0.5);
-  assert.equal(fx.counts().blood, 0, 'gone with the body');
+  assert.equal(fx.counts().dizzy, 1, 'knocked out: stars');
+  t.life = 'out';
+  run(1);
+  run(20);
+  assert.equal(fx.counts().dizzy, 1, 'still seeing stars at 21 s');
+  t.life = 'getup';
+  run(0.5);
+  assert.equal(fx.counts().dizzy, 0, 'up again: no stars');
+  const u = { x: 5, z: 1, y: 0, hp: 0, team: 'civ', life: 'out', fade: 0 };
+  events.emit('down', { target: u, source: null, kind: 'blast' });
+  run(KO_LIFE + 0.5);
+  assert.equal(fx.counts().dizzy, 0, 'stars end with the lie time');
 });
 
-test('blood decals are a hard-capped ring buffer', () => {
+test('knockout stars are a hard-capped ring', () => {
   const { events, fx, run } = fxGame();
   for (let i = 0; i < 300; i++) {
-    const t = { x: i, z: -i, y: 0, hp: 0, team: 'civ' };
+    const t = { x: i, z: -i, y: 0, hp: 0, team: 'civ', life: 'out', fade: 0 };
     events.emit('hit', { target: t, source: null, amount: 25, kind: 'bullet', x: i, y: 1, z: -i });
     events.emit('down', { target: t, source: null, kind: i % 2 ? 'blast' : 'bullet' });
     if (i % 20 === 0) run(0.1);
-    assert.ok(fx.counts().blood <= BLOOD_POOLS + BLOOD_SPLATS, `${fx.counts().blood} blood decals`);
+    assert.ok(fx.counts().dizzy <= KO_MAX, `${fx.counts().dizzy} knockouts tracked`);
   }
-  assert.equal(fx.counts().blood, BLOOD_POOLS + BLOOD_SPLATS, 'ring is full and reuses its slots');
+  assert.equal(fx.counts().dizzy, KO_MAX, 'ring is full and reuses its slots');
 });
 
 // W6 slice 3 (REVAMP 6.7 layer 7): parts now lie 20 s (they vanished in

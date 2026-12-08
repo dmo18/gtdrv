@@ -424,19 +424,16 @@ function createSkids(scene) {
 }
 
 // ---- contact shadows ----------------------------------------------------------------
-// Instanced ground quads; the blast scorch decals and the blood
-// (combatfx.js) use the same program, uDecal picking the fragment part:
-// 0 contact shadow, 1 scorch, 2 blood (iSeed: only the blood has it).
+// Instanced ground quads; the blast scorch decals (combatfx.js) use the
+// same program, uDecal picking the fragment part: 0 contact shadow,
+// 1 scorch. (There is no blood decal: the game is rated Teen.)
 export const GROUND_VERT = /* glsl */`
 attribute float iOp;
-attribute float iSeed;
 varying vec2 vUv;
 varying float vOp;
-varying float vSeed;
 void main() {
   vUv = uv;
   vOp = iOp;
-  vSeed = iSeed;
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 }
 `;
@@ -445,19 +442,8 @@ uniform sampler2D map;
 uniform float uDecal;
 varying vec2 vUv;
 varying float vOp;
-varying float vSeed;
 void main() {
-  if (uDecal > 1.5) {
-    vec2 p = vUv - 0.5;
-    float r = length(p) * 2.0;
-    float a = atan(p.y, p.x);
-    float rim = 0.74 + 0.26 * sin(a * 5.0 + vSeed) * sin(a * 3.0 - vSeed * 1.7);
-    float k = smoothstep(rim, rim * 0.4, r);
-    float al = k * min(1.0, vOp) * 0.9;
-    if (al < 0.01) discard;
-    float shade = 0.85 + 0.15 * sin(a * 9.0 + vSeed * 3.0);
-    gl_FragColor = vec4(0.58 * shade, 0.02, 0.03, al);
-  } else if (uDecal > 0.5) {
+  if (uDecal > 0.5) {
     // Scorch: a dark ragged disc.
     vec2 p = vUv - 0.5;
     float r = length(p) * 2.0;

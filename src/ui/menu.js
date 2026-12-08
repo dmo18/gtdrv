@@ -899,10 +899,10 @@ export function createMenu(root, game, economy) {
       body.appendChild(row);
     } else if (group === 'game') {
       body.appendChild(toggleRow('Police chases', 'police', true));
-      body.appendChild(toggleRow('Hard: you can die', 'mortal'));
-      // Blood (red spatters and pools): on unless switched off. Read by render/combatfx.js.
-      if (typeof s.blood !== 'boolean') delete s.blood;
-      body.appendChild(toggleRow('Blood', 'blood', true));
+      body.appendChild(toggleRow('Hard: you can get knocked out', 'mortal'));
+      // No Blood row: the game has no blood at all (Teen rating). An old save's
+      // setting is dropped on load (core/save.js).
+      delete s.blood;
       // Street names: the small label under the minimap (src/ui/hud.js), on unless switched off.
       if (typeof s.streetLabel !== 'boolean') delete s.streetLabel;
       body.appendChild(toggleRow('Street names', 'streetLabel', true));
