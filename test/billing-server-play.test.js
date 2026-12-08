@@ -341,3 +341,30 @@ test('index.js fails fast naming the missing variable, never printing values', (
     assert.ok(!out.includes(secret) && !out.includes('PRIVATE KEY'));
   }
 });
+
+test('known token hashes: a refund still arrives after the store stops listing it', async () => {
+  const { store, play, handler } = (() => {
+    const s = setup({ [T1]: purchase() });
+    return { ...s, handler: createVerifyHandler({ store: s.store, play: s.play, signer, packageName: PKG, now: () => 1700000000000 }) };
+  })();
+  const send = (body) => handler({ text: JSON.stringify(body) });
+  const h = sha256Hex(T1);
+  await send({ installId: ID, purchases: [{ product: P1, token: T1 }] });
+  const gets = play.calls.get;
+  // Not refunded yet: known alone yields nothing and never calls Play.
+  let r = await send({ installId: ID, purchases: [], known: [{ product: P1, tokenHash: h }] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.records, []);
+  await store.markRevoked(h);
+  r = await send({ installId: ID, purchases: [], known: [{ product: P1, tokenHash: h }, { product: P2, tokenHash: h }, { product: P1, tokenHash: 'f'.repeat(64) }] });
+  assert.equal(play.calls.get, gets, 'known never calls Play');
+  assert.equal(r.body.records.length, 1, 'only the matching product of a revoked token');
+  assert.equal(r.body.records[0].state, 'revoked');
+  assert.equal(r.body.records[0].installId, ID);
+  checkSig(r.body.records[0]);
+  // Shape checks.
+  for (const bad of [{ installId: ID, purchases: [] }, { installId: ID, purchases: [], known: [{ product: P1, tokenHash: 'xyz' }] },
+    { installId: ID, purchases: [], known: [{ product: P1, tokenHash: h, extra: 1 }] }, { installId: ID, purchases: [], known: 'x' }]) {
+    assert.equal((await send(bad)).status, 400);
+  }
+});

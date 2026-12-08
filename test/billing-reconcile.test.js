@@ -173,3 +173,25 @@ test('never rejects on bad input', async () => {
     assert.ok(Array.isArray(r.ent.records));
   }
 });
+
+test('refund reaches the client after the store stops listing the purchase', async () => {
+  const first = await run({ storePurchases: [{ product: P, token: 't1', state: 'purchased' }], post: fakeServer().post });
+  assert.deepEqual(first.owned, [P]);
+  const calls = [];
+  const post = async (body) => {
+    calls.push(body);
+    const out = { records: [], pending: [], rejected: [] };
+    for (const k of body.known || []) out.records.push(signRecord({ product: k.product, installId: body.installId, tokenHash: k.tokenHash, state: 'revoked', issuedAt: 3000 }));
+    return out;
+  };
+  const r = await run({ ent: first.ent, storePurchases: [], post });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].purchases, []);
+  assert.deepEqual(calls[0].known, [{ product: P, tokenHash: hash('t1') }]);
+  assert.deepEqual(r.owned, []);
+  assert.equal(r.changed, true);
+  // Nothing owned any more: nothing to ask about.
+  const again = await run({ ent: r.ent, storePurchases: [], post });
+  assert.equal(calls.length, 1);
+  assert.equal(again.changed, false);
+});

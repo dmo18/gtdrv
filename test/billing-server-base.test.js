@@ -18,7 +18,7 @@ const bad = (text, error) => assert.deepEqual(parseVerifyBody(text), { ok: false
 test('validate accepts a good body and dedupes by token', () => {
   const r = parseVerifyBody(body(good()));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.value, good());
+  assert.deepEqual(r.value, { ...good(), known: [] });
   const d = parseVerifyBody(body(good({ purchases: [
     { product: 'pack_supporter_01', token: TOK }, { product: 'pack_supporter_01', token: TOK },
   ] })));

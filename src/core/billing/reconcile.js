@@ -52,6 +52,21 @@ function rejectedList(raw) {
   return out;
 }
 
+const MAX_KNOWN = 20;
+
+// Owned records this install already holds, by token hash: the store stops
+// listing a refunded purchase, so this is how its revocation still arrives.
+async function knownToSend(ent, keys, subtle, installId) {
+  const out = [];
+  if (!validInstallId(installId)) return out;
+  const v = await verifiedEntitlements(ent, keys, subtle, installId);
+  for (const r of v.records) {
+    if (out.length >= MAX_KNOWN) break;
+    if (r.state === 'owned') out.push({ product: r.product, tokenHash: r.tokenHash });
+  }
+  return out;
+}
+
 const sameEnt = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -66,9 +81,11 @@ export async function reconcile({ ent, installId, storePurchases, post, keys, su
   if (!Array.isArray(storePurchases) || typeof post !== 'function' || !validInstallId(installId)) return offline();
 
   const purchases = purchasesToSend(storePurchases);
+  const known = await knownToSend(before, keys, subtle, installId);
   let res = null;
-  if (purchases.length > 0) {
-    try { res = await post({ installId, purchases }); } catch { res = null; }
+  if (purchases.length > 0 || known.length > 0) {
+    const body = known.length > 0 ? { installId, purchases, known } : { installId, purchases };
+    try { res = await post(body); } catch { res = null; }
     if (!res || typeof res !== 'object' || Array.isArray(res)) return offline();
   }
 

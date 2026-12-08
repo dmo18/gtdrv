@@ -107,11 +107,21 @@ export function createVerifyHandler({
   return async function verifyRoute({ text }) {
     const parsed = parseVerifyBody(text);
     if (!parsed.ok) return bad(parsed.error);
-    const { installId, purchases } = parsed.value;
+    const { installId, purchases, known } = parsed.value;
     if (installLimiter && !installLimiter.allow(installId)) return bad('rate_limited', 429);
     const out = { records: [], pending: [], rejected: [] };
     try {
       for (const pur of purchases) await one(installId, pur, out);
+      // Refunds of purchases the store no longer lists: answer only from our
+      // own records, never from Play, and only with a revocation.
+      const sent = new Set(out.records.map((r) => r.tokenHash + ':' + r.product));
+      for (const k of known) {
+        if (sent.has(k.tokenHash + ':' + k.product)) continue;
+        const st = await store.getToken(k.tokenHash);
+        if (!st || st.state !== 'revoked' || st.packageName !== packageName) continue;
+        if (st.product !== null && st.product !== k.product) continue;
+        out.records.push(signer.sign({ product: k.product, installId, tokenHash: k.tokenHash, state: 'revoked', issuedAt: now() }));
+      }
     } catch (e) {
       if (e instanceof Upstream) return bad('upstream', 503);
       throw e;

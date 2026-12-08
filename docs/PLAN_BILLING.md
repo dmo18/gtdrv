@@ -80,6 +80,6 @@ Secrets never in repo or logs (token hashes only). Server checks package, produc
 - Signed bytes: UTF-8 of `JSON.stringify([v, store, product, installId, tokenHash, state, issuedAt, keyId])`.
 - Signature: ECDSA P-256 SHA-256, IEEE P1363 form (64 bytes r||s, what WebCrypto produces; node uses `dsaEncoding: 'ieee-p1363'`), base64url without padding, field `sig`.
 - Public keys: client holds `{ keyId: spki base64 }` in `src/core/billing/keys.js` (placeholder dev key until the owner's host key exists).
-- Endpoint `POST /v1/verify`, JSON body max 4 KB: `{ installId, purchases: [{ product, token }] }`, at most 20 purchases. Response `{ records: [record + sig], pending: [product], rejected: [{ product, reason }] }`. Used for a new purchase, restore and reconcile alike (idempotent).
+- Endpoint `POST /v1/verify`, JSON body max 4 KB: `{ installId, purchases: [{ product, token }], known?: [{ product, tokenHash }] }`, at most 20 of each, at least one entry overall. `known` lists owned records the client holds, so a refund still arrives after Play stops listing the purchase; the server answers `known` only from its own store and only with revocations. Response `{ records: [record + sig], pending: [product], rejected: [{ product, reason }] }`. Used for a new purchase, restore and reconcile alike (idempotent).
 - Endpoint `POST /v1/rtdn` (Pub/Sub push, Google JWT checked) and `POST /v1/voided-poll` (scheduler, bearer JWT checked).
 - Pending purchases are never signed; the client keeps them as pending only in memory and the plugin re-reports them.
