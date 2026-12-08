@@ -10,7 +10,7 @@ const ACKED = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
 class Upstream extends Error {}
 
 export function createVerifyHandler({
-  store, play, signer, packageName, installLimiter, allowTestPurchases = false, now = Date.now, log = () => {},
+  store, play, signer, packageName, installLimiter, playBudget, allowTestPurchases = false, now = Date.now, log = () => {},
 }) {
   const bad = (error, status = 400) => ({ status, body: { error } });
 
@@ -42,7 +42,7 @@ export function createVerifyHandler({
     }
   }
 
-  async function one(installId, { product, token }, out) {
+  async function one(ip, installId, { product, token }, out) {
     const h = sha256Hex(token);
     const reject = (reason) => out.rejected.push({ product, reason });
     const revoked = () => out.records.push(signer.sign({ product, installId, tokenHash: h, state: 'revoked', issuedAt: now() }));
@@ -55,6 +55,12 @@ export function createVerifyHandler({
       if (stored.state === 'revoked') return revoked();
     }
 
+    // Only Play lookups spend the budget. When it runs out mid-request the
+    // rest are answered 'busy' (client retries later), not a 429 for all.
+    if (playBudget && !playBudget.take(ip, installId)) {
+      out.busy++;
+      return reject('busy');
+    }
     const { p, invalid } = await getPurchase(token);
     if (invalid) return reject('invalid_token');
     if (typeof p.packageName === 'string' && p.packageName !== packageName) return reject('wrong_package');
@@ -108,14 +114,14 @@ export function createVerifyHandler({
     out.records.push(signer.sign({ product, installId, tokenHash: h, state: 'owned', issuedAt: now() }));
   }
 
-  return async function verifyRoute({ text }) {
+  return async function verifyRoute({ text, ip }) {
     const parsed = parseVerifyBody(text);
     if (!parsed.ok) return bad(parsed.error);
     const { installId, purchases, known } = parsed.value;
     if (installLimiter && !installLimiter.allow(installId)) return bad('rate_limited', 429);
-    const out = { records: [], pending: [], rejected: [] };
+    const out = { records: [], pending: [], rejected: [], busy: 0 };
     try {
-      for (const pur of purchases) await one(installId, pur, out);
+      for (const pur of purchases) await one(ip, installId, pur, out);
       // Refunds of purchases the store no longer lists: answer only from our
       // own records, never from Play, and only with a revocation.
       const sent = new Set(out.records.map((r) => r.tokenHash + ':' + r.product));
@@ -130,7 +136,10 @@ export function createVerifyHandler({
       if (e instanceof Upstream) return bad('upstream', 503);
       throw e;
     }
-    log('verify', { n: purchases.length, owned: out.records.length, pending: out.pending.length, rejected: out.rejected.length });
-    return { status: 200, body: out };
+    log('verify', {
+      n: purchases.length, owned: out.records.length, pending: out.pending.length, rejected: out.rejected.length, busy: out.busy,
+    });
+    const { records, pending, rejected } = out;
+    return { status: 200, body: { records, pending, rejected } };
   };
 }

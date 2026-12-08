@@ -1,5 +1,5 @@
 import { createServer } from './http.js';
-import { createLimiter } from './ratelimit.js';
+import { createLimiter, createPlayBudget } from './ratelimit.js';
 import { createMemoryStore, createFileStore } from './store.js';
 import { createFirestoreStore } from './store-firestore.js';
 import { createGoogleAuth, createMetadataAuth, PUBLISHER_SCOPE, DATASTORE_SCOPE } from './google-auth.js';
@@ -19,6 +19,15 @@ function need(env, name) {
   const v = env[name];
   if (typeof v !== 'string' || v.trim() === '') fail(`missing required env ${name}`);
   return v.trim();
+}
+
+// Optional positive integer env with a default.
+function count(env, name, def) {
+  const v = env[name];
+  if (v === undefined || String(v).trim() === '') return def;
+  const n = Number(String(v).trim());
+  if (!Number.isInteger(n) || n < 1 || n > 1000000) fail(`${name} must be an integer 1..1000000`);
+  return n;
 }
 
 async function main(env) {
@@ -41,6 +50,15 @@ async function main(env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) fail('PORT must be an integer 0..65535');
   const allowTestPurchases = env.ALLOW_TEST_PURCHASES === '1';
   const trustProxy = env.TRUST_PROXY === '1';
+  // Google Play lookups per minute (not requests): per IP, per install, all clients.
+  const playPerIp = count(env, 'PLAY_LOOKUPS_PER_IP', 60);
+  const playPerInstall = count(env, 'PLAY_LOOKUPS_PER_INSTALL', 40);
+  const playGlobal = count(env, 'PLAY_LOOKUPS_GLOBAL', 3000);
+  // One request may carry 20 purchases; a smaller budget would starve the
+  // later purchases of a player forever.
+  for (const [name, v] of [['PLAY_LOOKUPS_PER_IP', playPerIp], ['PLAY_LOOKUPS_PER_INSTALL', playPerInstall], ['PLAY_LOOKUPS_GLOBAL', playGlobal]]) {
+    if (v < 20) fail(`${name} must be at least 20`);
+  }
 
   let signer;
   try {
@@ -83,9 +101,10 @@ async function main(env) {
     '/v1/verify': createVerifyHandler({
       store, play, signer, packageName, allowTestPurchases, log,
       installLimiter: createLimiter({ limit: 20, windowMs: 60000 }),
+      playBudget: createPlayBudget({ perIp: playPerIp, perInstall: playPerInstall, global: playGlobal, windowMs: 60000 }),
     }),
     '/v1/rtdn': createRtdnHandler({
-      store, play, packageName, log,
+      store, play, packageName, allowTestPurchases, log,
       verifyPushJwt: createGoogleJwtVerifier({ audience: pushAud, email: pushEmail }),
     }),
     '/v1/voided-poll': createVoidedPollHandler({

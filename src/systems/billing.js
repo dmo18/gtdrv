@@ -113,10 +113,10 @@ export function createBilling({ plugin = null, storage = null, subtle = null, ke
         dispatch(pid, { type: 'revoked' });
       } else if (res.pending.includes(pid)) {
         dispatch(pid, { type: 'server_pending' });
-      } else if (res.rejected.some((x) => x.product === pid)) {
+      } else if (res.rejected.some((x) => x.product === pid && x.reason !== 'busy')) {
         dispatch(pid, { type: 'server_rejected' });
       } else if (st === 'verifying') {
-        dispatch(pid, { type: 'server_offline' }); // server said nothing about it: retry later
+        dispatch(pid, { type: 'server_offline' }); // server said nothing or 'busy': retry later
       }
     }
     if (res.changed) {

@@ -82,7 +82,7 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 ### B. Google Cloud project
 
 15. Open https://console.cloud.google.com and create a project. Name it
-    `rustwater-billing`. Link a billing account (a card is needed even if usage
+    `purchase-server`. Link a billing account (a card is needed even if usage
     stays free).
 16. Open Cloud Shell (the terminal icon at the top right).
 17. Enable what we use:
@@ -94,7 +94,7 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 ### C. The server's Google login (service account)
 
 19. In the console open IAM and Admin, then Service Accounts, then Create
-    service account. Name it `rustwater-server`. Copy its email address.
+    service account. Name it `purchase-server`. Copy its email address.
 20. Give it the role Cloud Datastore User (Firestore access) and nothing else
     here. Its access to the signing key is granted on that one secret in step 27,
     not on the whole project.
@@ -114,7 +114,7 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     `openssl ecparam -name prime256v1 -genkey -noout -out sign.pem`
 27. Store it: `gcloud secrets create signing-key --data-file=sign.pem`
     Then let only the server account read it:
-    `gcloud secrets add-iam-policy-binding signing-key --member=serviceAccount:rustwater-server@PROJECT.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor`
+    `gcloud secrets add-iam-policy-binding signing-key --member=serviceAccount:purchase-server@PROJECT.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor`
 28. Print only the public part:
     `openssl ec -in sign.pem -pubout -outform DER | base64 -w0`
 29. Copy that one line and send it to me in chat. It is the public key. It is
@@ -131,11 +131,11 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     the top of the folder it uploads, and ours is `server/Dockerfile` (it needs
     the repo root as build context), so use Cloud Build with the config in
     `server/cloudbuild.yaml`. From the repo root, create the image store once:
-    `gcloud artifacts repositories create rustwater --repository-format=docker --location=REGION`
+    `gcloud artifacts repositories create purchases --repository-format=docker --location=REGION`
     then build:
-    `gcloud builds submit --config server/cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/rustwater/billing .`
+    `gcloud builds submit --config server/cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/purchases/server .`
 34. Deploy that image (run in the repo root, no key secret needed):
-    `gcloud run deploy rustwater-billing --image REGION-docker.pkg.dev/PROJECT/rustwater/billing --region REGION --allow-unauthenticated --service-account rustwater-server@PROJECT.iam.gserviceaccount.com --set-env-vars AUTH=metadata,PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,FIRESTORE_PROJECT_ID=PROJECT,TRUST_PROXY=1,PUSH_AUDIENCE=https://pending.invalid/v1/rtdn,PUSH_SA_EMAIL=pending@pending.invalid,POLL_AUDIENCE=https://pending.invalid/v1/voided-poll,POLL_SA_EMAIL=pending@pending.invalid --max-instances 3 --set-secrets SIGNING_KEY_PEM=signing-key:latest`
+    `gcloud run deploy purchase-server --image REGION-docker.pkg.dev/PROJECT/purchases/server --region REGION --allow-unauthenticated --service-account purchase-server@PROJECT.iam.gserviceaccount.com --set-env-vars AUTH=metadata,PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,FIRESTORE_PROJECT_ID=PROJECT,TRUST_PROXY=1,PUSH_AUDIENCE=https://pending.invalid/v1/rtdn,PUSH_SA_EMAIL=pending@pending.invalid,POLL_AUDIENCE=https://pending.invalid/v1/voided-poll,POLL_SA_EMAIL=pending@pending.invalid --max-instances 3 --set-secrets SIGNING_KEY_PEM=signing-key:latest`
     The four `pending.invalid` values are stand-ins: the server refuses to start
     without those settings, and the real values need the service URL, which
     exists only after this first deploy. Until you replace them (steps 37 and
@@ -222,6 +222,7 @@ Same list as `server/.env.example`. Missing required ones stop the server on pur
 | `PORT` | Optional, default 8080 |
 | `ALLOW_TEST_PURCHASES` | Optional, test deployments only |
 | `TRUST_PROXY` | Optional, set `1` on Cloud Run |
+| `PLAY_LOOKUPS_PER_IP`, `PLAY_LOOKUPS_PER_INSTALL`, `PLAY_LOOKUPS_GLOBAL` | Optional. Google Play lookups allowed per minute per IP (default 60), per install (default 40) and in total (default 3000). Over the limit, the rest of a request is answered `busy` and the app retries later |
 
 ## 4. Costs
 
@@ -288,9 +289,11 @@ Short paragraph for `public/privacy.html`:
 | Fake purchase token | Server asks Google, checks package and product | Nothing |
 | Fake refund or push message | Google signed token, audience and account checked | Nothing |
 | Server flooded with requests | Rate limits, 4 KB body cap | A large attack can still cost money; set a budget alert |
+| Using up the Google Play API quota | Play lookups are budgeted per IP, per install and in total; answers from our own records cost nothing | A wide attack from many IPs can hit the total ceiling: real buyers then get `busy` and retry later |
 | Rooted phone or patched APK | Nothing client side can stop it | Accepted: items are cosmetic. Play Integrity later if abuse shows |
 | Refunded player who stays offline | Item removed on next connection | They keep it until they go online (accepted) |
 | Server down for 3 days | Uptime alert (you act) | Google then auto-refunds unacknowledged purchases |
+| Pending purchase completes while the app stays closed | Google's purchase push message: the server re-checks with Google, stores it and acknowledges it; the app gets its receipt on next launch | Needs the push subscription set up; without it Google refunds after 3 days |
 | Leaked service account key | Least privilege roles, rotate the key | Damage within View financial data and Manage orders |
 | Leaked signing key | Key id rotation: new key, new app release | Receipts from the old key keep working until the app drops it |
 
@@ -328,6 +331,8 @@ Short paragraph for `public/privacy.html`:
    in the build sandbox. First real compile will happen on a normal machine.
 2. Not wired into the game menus yet.
 3. The Play Console and Cloud menus change often. Re-check each step as you go.
+4. The Play lookup budget is kept in memory per server instance, so the real
+   ceiling is the limit times the number of instances (`--max-instances 3`).
 4. The fee text in section 4 was read by an automated page reader. Confirm it
    on Google's page.
 

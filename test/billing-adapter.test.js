@@ -32,6 +32,7 @@ function fakePlugin({ purchases = [], online = true, buyResult = { launched: tru
       if (!p.online) return { ok: false, status: 0, body: '', code: 'network' };
       const out = { records: [], pending: [], rejected: [] };
       for (const x of b.purchases) {
+        if (p.busy) { out.rejected.push({ product: x.product, reason: 'busy' }); continue; }
         out.records.push(signRecord({ product: x.product, installId: b.installId, tokenHash: hash(x.token), state: p.revoked.has(x.token) ? 'revoked' : 'owned' }));
       }
       for (const k of b.known || []) {
@@ -156,6 +157,23 @@ test('offline server keeps pending, resume later grants', async () => {
   assert.deepEqual(b.owned(), []);
   assert.equal(changes.length, 0);
   plugin.online = true;
+  assert.equal(await b.onResume(100), true);
+  assert.equal(b.state(P), 'owned');
+  assert.deepEqual(changes, [[P]]);
+});
+
+test('server busy keeps pending, resume later grants', async () => {
+  const plugin = fakePlugin();
+  plugin.busy = true;
+  const { b, changes } = mk({ plugin });
+  await b.init();
+  await b.buy(P);
+  plugin.purchases_ = [item(P, 'tok-b')];
+  plugin.emit({ code: 'ok', items: plugin.purchases_ });
+  await b.settled();
+  assert.equal(b.state(P), 'pending');
+  assert.deepEqual(b.owned(), []);
+  plugin.busy = false;
   assert.equal(await b.onResume(100), true);
   assert.equal(b.state(P), 'owned');
   assert.deepEqual(changes, [[P]]);

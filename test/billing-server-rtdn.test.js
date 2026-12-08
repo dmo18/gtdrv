@@ -144,6 +144,132 @@ test('RTDN: voided revokes idempotently; one-time cancel re-checks; junk acked; 
   for (const l of logs) assert.ok(!l.includes('tok_') && !l.includes('ab'.repeat(16)), l);
 });
 
+test('RTDN: purchased re-checks, stores owned and acks once; later verify issues the record', async () => {
+  const { createVerifyHandler } = await import('../server/verify.js');
+  const { createSigner } = await import('../server/sign.js');
+  const { accountHash } = await import('../server/hash.js');
+  const BUYER = 'ab'.repeat(16);
+  const TOK = 'tok_pending_done_aa';
+  const ps = {
+    [TOK]: {
+      productLineItem: [{ productId: 'pack_supporter_01' }], purchaseStateContext: { purchaseState: 'PENDING' },
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING', obfuscatedExternalAccountId: accountHash(BUYER),
+    },
+    tok_unknown_prod_aa: { productLineItem: [{ productId: 'pack_nope_99' }], purchaseStateContext: { purchaseState: 'PURCHASED' } },
+    tok_test_buy_aaaaaa: {
+      productLineItem: [{ productId: 'pack_livery_01' }], purchaseStateContext: { purchaseState: 'PURCHASED' }, testPurchaseContext: {},
+    },
+  };
+  const play = {
+    gets: 0, acks: 0, ackFails: 0, down: false,
+    async getPurchase(token) {
+      this.gets++;
+      if (this.down) throw Object.assign(new Error('x'), { code: 'upstream' });
+      if (!(token in ps)) throw Object.assign(new Error('x'), { code: 'invalid' });
+      return structuredClone(ps[token]);
+    },
+    async acknowledge(productId, token) {
+      this.acks++;
+      if (this.ackFails > 0) { this.ackFails--; throw Object.assign(new Error('x'), { code: 'upstream' }); }
+      assert.equal(productId, 'pack_supporter_01');
+      ps[token].acknowledgementState = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+    },
+  };
+  const store = createMemoryStore();
+  const logs = [];
+  const h = createRtdnHandler({
+    store, play, packageName: PKG, verifyPushJwt: verifier(), now: () => NOW, log: (e, f) => logs.push(JSON.stringify([e, f])),
+  });
+  const auth = req(makeJwt());
+  const bought = (tok, sku = 'pack_supporter_01') => envelope({ oneTimeProductNotification: { version: '1.0', notificationType: 1, purchaseToken: tok, sku } });
+
+  // Still pending at Play: nothing stored, nothing acked.
+  assert.equal((await h({ text: bought(TOK), req: auth })).status, 200);
+  assert.equal(await store.getToken(sha256Hex(TOK)), null);
+  assert.equal(play.acks, 0);
+
+  // Completes while the app is closed: stored owned (no installs) and acked once.
+  ps[TOK].purchaseStateContext.purchaseState = 'PURCHASED';
+  play.ackFails = 1;
+  assert.equal((await h({ text: bought(TOK), req: auth })).status, 503, 'failed ack: Pub/Sub retries');
+  assert.equal((await h({ text: bought(TOK), req: auth })).status, 200);
+  assert.equal(play.acks, 2);
+  const st = await store.getToken(sha256Hex(TOK));
+  assert.deepEqual([st.state, st.product, st.installs, st.acked], ['owned', 'pack_supporter_01', [], true]);
+
+  // Redelivery: no second ack, no Play call.
+  const gets = play.gets;
+  assert.equal((await h({ text: bought(TOK), req: auth })).status, 200);
+  assert.equal(play.acks, 2);
+  assert.equal(play.gets, gets);
+
+  // Unknown product, test purchase in production, invalid token: ignored with 200.
+  for (const tok of ['tok_unknown_prod_aa', 'tok_test_buy_aaaaaa', 'tok_not_at_play_aa']) {
+    assert.equal((await h({ text: bought(tok), req: auth })).status, 200);
+    assert.equal(await store.getToken(sha256Hex(tok)), null);
+  }
+  play.down = true;
+  assert.equal((await h({ text: bought('tok_new_while_down'), req: auth })).status, 503);
+  play.down = false;
+  assert.equal(play.acks, 2);
+
+  // The app opens later: verify issues the owned record, no further ack.
+  const signer = createSigner({ keyId: 'dev-1', privateKeyPem: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  const verify = createVerifyHandler({ store, play, signer, packageName: PKG, now: () => NOW });
+  const r = await verify({ ip: '1.1.1.1', text: JSON.stringify({ installId: BUYER, purchases: [{ product: 'pack_supporter_01', token: TOK }] }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.records.map((x) => [x.state, x.installId]), [['owned', BUYER]]);
+  assert.equal(play.acks, 2);
+  assert.deepEqual((await store.getToken(sha256Hex(TOK))).installs, [BUYER]);
+  assert.ok(!JSON.stringify(store).includes(TOK));
+  for (const l of logs) assert.ok(!l.includes('tok_') && !l.includes(BUYER), l);
+});
+
+test('RTDN: purchased never revives a refund, drops a permanent ack failure, leaves the install cap to verify', async () => {
+  const { createVerifyHandler, MAX_INSTALLS } = await import('../server/verify.js');
+  const { createSigner } = await import('../server/sign.js');
+  const purchased = () => ({
+    productLineItem: [{ productId: 'pack_livery_01' }], purchaseStateContext: { purchaseState: 'PURCHASED' },
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING', obfuscatedExternalAccountId: 'someone_else',
+  });
+  const ps = { tok_refunded_aaaaaa: purchased(), tok_ack_refused_aaa: purchased() };
+  const play = {
+    acks: 0,
+    async getPurchase(token) { return structuredClone(ps[token]); },
+    async acknowledge() { this.acks++; throw Object.assign(new Error('x'), { code: 'invalid' }); },
+  };
+  const store = createMemoryStore();
+  const h = createRtdnHandler({ store, play, packageName: PKG, verifyPushJwt: verifier(), now: () => NOW });
+  const auth = req(makeJwt());
+  const bought = (tok) => envelope({ oneTimeProductNotification: { version: '1.0', notificationType: 1, purchaseToken: tok } });
+
+  // A stored refund is final: no Play call result can bring it back.
+  const hr = sha256Hex('tok_refunded_aaaaaa');
+  await store.putToken({ tokenHash: hr, product: null, packageName: PKG, state: 'revoked', installs: [], acked: false, updatedAt: NOW });
+  assert.equal((await h({ text: bought('tok_refunded_aaaaaa'), req: auth })).status, 200);
+  assert.equal((await store.getToken(hr)).state, 'revoked');
+  assert.equal(play.acks, 0);
+
+  // Play refuses the ack for good: answered 200 so Pub/Sub stops redelivering.
+  const ha = sha256Hex('tok_ack_refused_aaa');
+  assert.equal((await h({ text: bought('tok_ack_refused_aaa'), req: auth })).status, 200);
+  assert.equal(play.acks, 1);
+  const st = await store.getToken(ha);
+  assert.deepEqual([st.state, st.installs, st.acked], ['owned', [], false]);
+
+  // The record carries no install: verify still enforces the cap for non-buyers.
+  const signer = createSigner({ keyId: 'dev-1', privateKeyPem: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  const verify = createVerifyHandler({ store, play, signer, packageName: PKG, now: () => NOW });
+  const ask = (i) => verify({
+    ip: '1.1.1.1',
+    text: JSON.stringify({ installId: i.toString(16).padStart(32, '0'), purchases: [{ product: 'pack_livery_01', token: 'tok_ack_refused_aaa' }] }),
+  });
+  for (let i = 0; i < MAX_INSTALLS; i++) assert.equal((await ask(i)).body.records.length, 1);
+  const over = await ask(MAX_INSTALLS);
+  assert.deepEqual(over.body.rejected, [{ product: 'pack_livery_01', reason: 'install_limit' }]);
+  assert.equal((await store.getToken(ha)).installs.length, MAX_INSTALLS);
+});
+
 function voidedPlay(pages) {
   return {
     calls: [],

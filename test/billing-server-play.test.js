@@ -4,7 +4,7 @@ import { generateKeyPairSync, verify as cryptoVerify, createPublicKey } from 'no
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createMemoryStore } from '../server/store.js';
-import { createLimiter } from '../server/ratelimit.js';
+import { createLimiter, createPlayBudget } from '../server/ratelimit.js';
 import { sha256Hex, accountHash } from '../server/hash.js';
 import { createSigner, recordBytes } from '../server/sign.js';
 import { createVerifyHandler } from '../server/verify.js';
@@ -248,6 +248,59 @@ test('bad body and per-install rate limit', async () => {
   assert.equal((await call('x', [])).status, 400);
   assert.equal((await call(ID, [{ product: P1, token: T1 }])).status, 200);
   assert.deepEqual(await call(ID, [{ product: P1, token: T1 }]), { status: 429, body: { error: 'rate_limited' } });
+});
+
+test('Play lookup budget: per IP, per install and global; store answers are free; rest is busy', async () => {
+  const toks = Array.from({ length: 6 }, (_, i) => `tok_budget_${i}_aaaaaa`);
+  const ps = Object.fromEntries(toks.map((t) => [t, purchase()]));
+  let t = 0;
+  const playBudget = createPlayBudget({ perIp: 3, perInstall: 2, global: 4, windowMs: 60000, now: () => t });
+  const { store, play, logs } = setup(ps);
+  const handler = createVerifyHandler({ store, play, signer, packageName: PKG, now: () => 1, playBudget, log: (e, f) => logs.push(JSON.stringify([e, f])) });
+  const call = (installId, list, ip = '1.1.1.1', known) => handler({ ip, text: JSON.stringify(known ? { installId, purchases: list, known } : { installId, purchases: list }) });
+
+  // Per install: 2 lookups, then busy for the rest of this request (200, not 429).
+  const r = await call(ID, toks.slice(0, 3).map((token) => ({ product: P1, token })));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.records.length, 2);
+  assert.deepEqual(r.body.rejected, [{ product: P1, reason: 'busy' }]);
+  assert.equal(play.calls.get, 2);
+
+  // Per IP: 3 lookups; another install on the same IP gets one more.
+  const r2 = await call(ID2, toks.slice(3, 5).map((token) => ({ product: P1, token })));
+  assert.equal(r2.body.records.length, 1);
+  assert.deepEqual(r2.body.rejected.map((x) => x.reason), ['busy']);
+  assert.equal(play.calls.get, 3);
+
+  // Revoked tokens in the store and `known` entries never call Play, so they stay free.
+  await store.putToken({ tokenHash: sha256Hex('tok_gone_aaaaaaaaa'), product: P1, packageName: PKG, state: 'revoked', installs: [], acked: false, updatedAt: 1 });
+  const r3 = await call(ID2, [{ product: P1, token: 'tok_gone_aaaaaaaaa' }], '1.1.1.1', [{ product: P1, tokenHash: sha256Hex('tok_gone_aaaaaaaaa') }]);
+  assert.deepEqual(r3.body.records.map((x) => x.state), ['revoked']);
+  assert.deepEqual(r3.body.rejected, []);
+  assert.equal(play.calls.get, 3);
+
+  // Global ceiling (4): a fresh IP and install gets one lookup, then busy.
+  const ID3 = 'ef'.repeat(16);
+  const r4 = await call(ID3, [{ product: P1, token: toks[5] }, { product: P1, token: toks[4] }], '2.2.2.2');
+  assert.equal(play.calls.get, 4);
+  assert.equal(r4.body.records.length, 1);
+  assert.deepEqual(r4.body.rejected.map((x) => x.reason), ['busy']);
+  assert.ok(logs.some((l) => l.includes('"busy":1')));
+
+  // Next window: budget is back.
+  t = 60000;
+  const r5 = await call(ID3, [{ product: P1, token: toks[4] }], '2.2.2.2');
+  assert.equal(r5.body.records.length, 1);
+  assert.deepEqual(Object.keys(r5.body), ['records', 'pending', 'rejected']);
+});
+
+test('limiter has() does not consume', () => {
+  const l = createLimiter({ limit: 1, windowMs: 1000, now: () => 0 });
+  assert.equal(l.has('a'), true);
+  assert.equal(l.has('a'), true);
+  assert.equal(l.allow('a'), true);
+  assert.equal(l.has('a'), false);
+  assert.equal(l.allow('a'), false);
 });
 
 test('signer rejects non P-256 keys and bad fields', () => {

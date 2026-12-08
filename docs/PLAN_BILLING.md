@@ -17,7 +17,7 @@ Planned by Fable (architect), 2026-12-08. Status of each task is in the PR descr
 | Pending | Granted only when the server sees PURCHASED; client shows "pending" and retries on purchase event, resume, connect | Slow payment methods |
 | Duplicates | Server stores token hashes only; verification idempotent; token seen with another product or package is rejected | Blocks replay |
 | Refund | Voided purchases poll + RTDN push mark token revoked; next reconcile returns a signed revocation | Save and wallet never touched |
-| Acknowledge | Server side, after verify and store | If server is down Google auto refunds after 3 days (needs uptime alert) |
+| Acknowledge | Server side, after verify and store; also on RTDN ONE_TIME_PRODUCT_PURCHASED (re-checked with Play, stored owned with no installs, acked), so a pending purchase that completes while the app stays closed is not auto refunded | If server is down Google auto refunds after 3 days (needs uptime alert) |
 | Client storage | Key `ent.v1`, sanitized field by field, never imported by `save.js`, untouched by save reset | Kept apart from saves |
 | Server storage | Interface: memory (tests), file (local), Firestore over REST (production) | No dependencies, scales to zero |
 | Product IDs | `pack_supporter_01`, `pack_livery_01` | Independent of title; Play ids are permanent |
@@ -57,7 +57,7 @@ Run cap: 17 tasks, 1.5M delegated tokens.
 
 ## Security items
 
-Secrets never in repo or logs (token hashes only). Server checks package, product, state, obfuscated account id; test purchases refused in production unless flagged. 4 KB body cap, product allowlist, rate limits, constant-time compares. RTDN Google JWT and audience checked. HTTPS only, one fixed host, no redirects. Client grants only from a verified signed record. Least privilege service account; key rotation by `keyId`. Uptime alert for the 3 day auto refund.
+Secrets never in repo or logs (token hashes only). Server checks package, product, state, obfuscated account id; test purchases refused in production unless flagged. 4 KB body cap, product allowlist, rate limits (requests per IP and install; Play lookups per IP, install and global, over budget answered `busy`), constant-time compares. RTDN Google JWT and audience checked. HTTPS only, one fixed host, no redirects. Client grants only from a verified signed record. Least privilege service account; key rotation by `keyId`. Uptime alert for the 3 day auto refund.
 
 ## Owner decisions
 
@@ -85,6 +85,6 @@ D decided 2026-12-08: package switches to com.ssi18.palmjacked (done on the rebr
 - Signed bytes: UTF-8 of `JSON.stringify([v, store, product, installId, tokenHash, state, issuedAt, keyId])`.
 - Signature: ECDSA P-256 SHA-256, IEEE P1363 form (64 bytes r||s, what WebCrypto produces; node uses `dsaEncoding: 'ieee-p1363'`), base64url without padding, field `sig`.
 - Public keys: client holds `{ keyId: spki base64 }` in `src/core/billing/keys.js` (placeholder dev key until the owner's host key exists).
-- Endpoint `POST /v1/verify`, JSON body max 4 KB: `{ installId, purchases: [{ product, token }], known?: [{ product, tokenHash }] }`, at most 20 of each, at least one entry overall. `known` lists owned records the client holds, so a refund still arrives after Play stops listing the purchase; the server answers `known` only from its own store and only with revocations. Response `{ records: [record + sig], pending: [product], rejected: [{ product, reason }] }`. Used for a new purchase, restore and reconcile alike (idempotent).
+- Endpoint `POST /v1/verify`, JSON body max 4 KB: `{ installId, purchases: [{ product, token }], known?: [{ product, tokenHash }] }`, at most 20 of each, at least one entry overall. `known` lists owned records the client holds, so a refund still arrives after Play stops listing the purchase; the server answers `known` only from its own store and only with revocations. Response `{ records: [record + sig], pending: [product], rejected: [{ product, reason }] }`. Reason `busy` (Play lookup budget used up) means retry later, not a failure. Used for a new purchase, restore and reconcile alike (idempotent).
 - Endpoint `POST /v1/rtdn` (PubSub push, Google JWT checked) and `POST /v1/voided-poll` (scheduler, bearer JWT checked).
 - Pending purchases are never signed; the client keeps them as pending only in memory and the plugin re-reports them.

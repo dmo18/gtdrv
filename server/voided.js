@@ -1,10 +1,12 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { sha256Hex, safeEqual } from './hash.js';
+import { isProductId } from '../src/core/billing/catalog.js';
 
 // Refunds and revocations: voided purchases poll, RTDN push endpoint and the
 // Google OIDC JWT check that protects both. Formats are noted in play.js.
 const DAY = 86400000;
 const MAX_PAGES = 20;
+const ACKED = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 
@@ -129,7 +131,65 @@ const OK = { status: 200, body: { ok: true } };
  * dropped (a retry could not fix them). 503 only when Play is down during a
  * needed re-check, so Pub/Sub retries later.
  */
-export function createRtdnHandler({ store, verifyPushJwt, play, packageName, now = Date.now, log = () => {} }) {
+export function createRtdnHandler({
+  store, verifyPushJwt, play, packageName, allowTestPurchases = false, now = Date.now, log = () => {},
+}) {
+  const upstream = (kind) => {
+    log('rtdn', { kind, code: 'upstream' });
+    return { status: 503, body: { error: 'upstream' } };
+  };
+
+  /*
+   * ONE_TIME_PRODUCT_PURCHASED: a pending purchase can complete while the app
+   * stays closed; unacknowledged for 3 days, Google refunds it. Re-check with
+   * Play, store it as owned (no installs yet) and acknowledge. The purchase
+   * stays bound to the buyer through obfuscatedExternalAccountId; the next
+   * client verify issues the record as usual. Returns a response only when
+   * Pub/Sub should retry (Play down or ack failed), else null.
+   */
+  async function onPurchased(token) {
+    const h = sha256Hex(token);
+    const stored = await store.getToken(h);
+    if (stored && (stored.state === 'revoked' || (stored.state === 'owned' && stored.acked))) return null;
+    if (stored && stored.packageName !== packageName) return null;
+    let p;
+    try {
+      p = await play.getPurchase(token);
+    } catch (e) {
+      if (e && e.code === 'invalid') return null;
+      return upstream('otp_purchased');
+    }
+    if (!p || typeof p !== 'object') return null;
+    if (typeof p.packageName === 'string' && p.packageName !== packageName) return null;
+    const items = Array.isArray(p.productLineItem) ? p.productLineItem : [];
+    const product = items.length === 1 && items[0] ? items[0].productId : null;
+    if (!isProductId(product)) return null;
+    if (stored && stored.product !== null && stored.product !== product) return null;
+    if (p.testPurchaseContext && !allowTestPurchases) return null;
+    if (!p.purchaseStateContext || p.purchaseStateContext.purchaseState !== 'PURCHASED') return null;
+    const playAcked = p.acknowledgementState === ACKED;
+    if (!stored || stored.state !== 'owned' || stored.product !== product || (playAcked && !stored.acked)) {
+      await store.putToken({
+        tokenHash: h, product, packageName, state: 'owned',
+        installs: stored ? stored.installs : [], acked: playAcked || !!(stored && stored.acked), updatedAt: now(),
+      });
+    }
+    const cur = await store.getToken(h);
+    if (!cur || cur.state !== 'owned' || cur.acked || playAcked) return null;
+    try {
+      await play.acknowledge(product, token);
+    } catch (e) {
+      log('ack_failed', { attempt: 0, code: (e && e.code) || 'unknown' });
+      // Play refused for good (400, 404, 410): a retry cannot fix it, and a
+      // 503 would make Pub/Sub redeliver it for days. The next verify retries.
+      if (e && e.code === 'invalid') return null;
+      return upstream('otp_purchased');
+    }
+    const fresh = await store.getToken(h);
+    if (fresh) await store.putToken({ ...fresh, acked: true, updatedAt: now() });
+    return null;
+  }
+
   return async function rtdnRoute({ text, req }) {
     if (!(await verifyPushJwt(bearer(req)))) return UNAUTH;
     let n;
@@ -157,17 +217,18 @@ export function createRtdnHandler({ store, verifyPushJwt, play, packageName, now
     }
     const o = n.oneTimeProductNotification;
     if (o && typeof o === 'object') {
+      // 1 = ONE_TIME_PRODUCT_PURCHASED: store and acknowledge (onPurchased).
       // 2 = ONE_TIME_PRODUCT_CANCELED. Re-check with Play before revoking.
-      // 1 = PURCHASED needs nothing: the client reports it through /v1/verify.
+      if (o.notificationType === 1 && typeof o.purchaseToken === 'string' && o.purchaseToken) {
+        const retry = await onPurchased(o.purchaseToken);
+        if (retry) return retry;
+      }
       if (o.notificationType === 2 && typeof o.purchaseToken === 'string' && o.purchaseToken) {
         let p = null;
         try {
           p = await play.getPurchase(o.purchaseToken);
         } catch (e) {
-          if (!e || e.code !== 'invalid') {
-            log('rtdn', { kind: 'otp_canceled', code: 'upstream' });
-            return { status: 503, body: { error: 'upstream' } };
-          }
+          if (!e || e.code !== 'invalid') return upstream('otp_canceled');
         }
         const st = p && p.purchaseStateContext && p.purchaseStateContext.purchaseState;
         if (!p || st === 'CANCELLED') await revokeHash(store, sha256Hex(o.purchaseToken), packageName, now);
