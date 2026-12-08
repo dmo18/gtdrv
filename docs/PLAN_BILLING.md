@@ -71,3 +71,15 @@ Secrets never in repo or logs (token hashes only). Server checks package, produc
 8. Data safety: purchase history processed, not shared, no account.
 9. Server URL: default Cloud Run URL at first.
 10. Web build: paid items show "available in the Android app".
+
+## Wire contract (client, server and plugin all follow this)
+
+- Install id: 32 lowercase hex chars (128 random bits), stored under key `ent.install`. `accountHash` = SHA-256 hex of the install id, sent to Play as `obfuscatedAccountId`.
+- Token hash: SHA-256 hex of the Play purchase token. The server stores only hashes.
+- Record fields, in this exact order: `v` (1), `store` ('play'), `product` (catalog id), `installId`, `tokenHash`, `state` ('owned' or 'revoked'), `issuedAt` (server ms, informational only), `keyId` (string, `[a-z0-9-]{1,32}`).
+- Signed bytes: UTF-8 of `JSON.stringify([v, store, product, installId, tokenHash, state, issuedAt, keyId])`.
+- Signature: ECDSA P-256 SHA-256, IEEE P1363 form (64 bytes r||s, what WebCrypto produces; node uses `dsaEncoding: 'ieee-p1363'`), base64url without padding, field `sig`.
+- Public keys: client holds `{ keyId: spki base64 }` in `src/core/billing/keys.js` (placeholder dev key until the owner's host key exists).
+- Endpoint `POST /v1/verify`, JSON body max 4 KB: `{ installId, purchases: [{ product, token }] }`, at most 20 purchases. Response `{ records: [record + sig], pending: [product], rejected: [{ product, reason }] }`. Used for a new purchase, restore and reconcile alike (idempotent).
+- Endpoint `POST /v1/rtdn` (Pub/Sub push, Google JWT checked) and `POST /v1/voided-poll` (scheduler, bearer JWT checked).
+- Pending purchases are never signed; the client keeps them as pending only in memory and the plugin re-reports them.
