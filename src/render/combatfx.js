@@ -298,10 +298,21 @@ export function createCombatFx(game, opts = null) {
   const YEL = [1, 0.86, 0.3];
   const isPerson = (t) => !!t && !(t.spec && t.hp === undefined);
   function koAdd(t) {
-    for (let i = 0; i < KO_MAX; i++) if (koWho[i] === t) return;
-    koWho[koHead] = t;
-    koT[koHead] = time;
-    koHead = (koHead + 1) % KO_MAX;
+    let slot = -1;
+    for (let i = 0; i < KO_MAX; i++) {
+      if (koWho[i] === t) {
+        koT[i] = time; // knocked out again: stars from now
+        return;
+      }
+      if (slot < 0 && !koWho[i]) slot = i;
+    }
+    // Full: the oldest-written slot goes.
+    if (slot < 0) {
+      slot = koHead;
+      koHead = (koHead + 1) % KO_MAX;
+    }
+    koWho[slot] = t;
+    koT[slot] = time;
   }
   // Someone helped up by an ambulance (src/systems/service.js) stops seeing stars.
   function onRevived(e) {

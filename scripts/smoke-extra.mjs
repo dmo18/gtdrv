@@ -183,7 +183,7 @@ export default async function extra(page, check) {
   });
 
   // Combat core: on foot, hold fire at the nearest ped until it goes
-  // dead (one bullet is lethal, blood on the street), then it lies there
+  // out cold (one bullet knocks out, sparks and dizzy stars), then it lies there
   // and fades; it never gets up.
   // The 'fire' action is pressed directly: the F key binding is task 26.
   const fight = await page.evaluate(() => {
@@ -213,7 +213,7 @@ export default async function extra(page, check) {
     w.z = w.pz = ped.z;
     w.heading = w.pheading = 0;
     const events = { shot: 0, hit: 0, down: 0 };
-    const blood0 = g.combatFx.counts().blood;
+    const ko0 = g.combatFx.counts().dizzy;
     const offs = ['shot', 'hit', 'down'].map((n) => g.events.on(n, () => events[n]++));
     // Shader programs before the first shot (drawn once, so the view is compiled).
     const progN = () => (g.renderer.info.programs ? g.renderer.info.programs.length : 0);
@@ -234,7 +234,7 @@ export default async function extra(page, check) {
       if (steps % 10 === 1) g.draw(1, 0);
     }
     g.input.release('fire');
-    // Drawn after the fight too: the gun in the hand, the flash, sparks and blood.
+    // Drawn after the fight too: the gun in the hand, the flash, sparks and KO stars.
     g.draw(1, 0);
     g.aim.manual = false;
     run(30);
@@ -242,12 +242,12 @@ export default async function extra(page, check) {
     offs.forEach((f) => f());
     window.__downed = ped;
     return { ok: ped.life !== 'ok', life: ped.life, hp: ped.hp, steps, events, actors: g.actors.length,
-      blood0, blood1: g.combatFx.counts().blood, prog0, prog1: progN() };
+      ko0, ko1: g.combatFx.counts().dizzy, prog0, prog1: progN() };
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'shots/combat-down.png' });
   check(fight.ok, `holding fire downs a ped (${fight.life}, hp ${fight.hp}, ${fight.steps} steps, ${JSON.stringify(fight.events)})`);
-  check(fight.hp === 0 && fight.blood1 > fight.blood0, `the shot ped is dead and blood decals rise (${fight.blood0} -> ${fight.blood1})`);
+  check(fight.hp === 0 && fight.ko1 > fight.ko0, `the shot ped is knocked out and sees stars (${fight.ko0} -> ${fight.ko1})`);
   check(fight.actors > 1 && fight.actors <= 36, `combat actors registered (${fight.actors})`);
   // 0.13.8: the first shot compiled a program of its own (the gun's material): none now (the
   // 60 program budget is the Miami regions', checked in smoke.mjs; the island has its own set).
@@ -255,21 +255,19 @@ export default async function extra(page, check) {
   const later = await page.evaluate(() => {
     const g = window.__rw;
     const p = window.__downed;
-    let out = false, maxFade = 0, freed = false, gotUp = false;
-    // Bodies lie 30 s now (REVAMP 6.7, W6), then fade over 1 s.
-    for (let i = 0; i < 60 * 36 && !freed; i++) {
+    let out = false, outT = 0, upAt = -1, ok = false, maxFade = 0;
+    // Teen rating: knocked out, never killed. A passer-by lies out cold
+    // PED_WAKE_T = 10 s with stars, then gets up and runs (no fade).
+    for (let i = 0; i < 60 * 16 && !ok; i++) {
       g.step(1 / 60);
-      // A ped that faded out and then shows up alive again was recycled (its slot
-      // was freed and refilled out of view at once: actor cap 40); getting up
-      // before the fade is what must never happen.
-      if ((p.life === 'ok' || p.life === 'getup') && maxFade < 1) gotUp = true;
-      if (p.life === 'out') out = true;
+      if (p.life === 'out') { out = true; outT = p.lifeT; }
+      if (out && upAt < 0 && p.life === 'getup') upAt = +outT.toFixed(1);
+      if (upAt >= 0 && p.life === 'ok') ok = true;
       if (p.fade > maxFade) maxFade = p.fade;
-      if (!p.active || !g.actors.includes(p) || (maxFade >= 1 && p.life === 'ok' && p.fade === 0)) freed = true;
     }
-    return { out, maxFade: +maxFade.toFixed(2), freed, gotUp };
+    return { out, upAt, ok, hp: p.hp, maxFade: +maxFade.toFixed(2), stars: g.combatFx.counts().dizzy };
   });
-  check(later.out && later.maxFade > 0.9 && later.freed && !later.gotUp, `downed ped lies out, fades and its slot is freed (${JSON.stringify(later)})`);
+  check(later.out && later.upAt >= 9.5 && later.ok && later.hp > 0 && later.maxFade === 0, `knocked-out ped comes to after 10 s, gets up and runs (${JSON.stringify(later)})`);
 
   // ---- Explosives and craft weapons (docs/ARMS.md, task 31) ----
   // Fixture: the open, flat airfield runway, so buildings, props and
