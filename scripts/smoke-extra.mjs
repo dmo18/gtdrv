@@ -22,6 +22,8 @@ export default async function extra(page, check) {
   });
   await page.waitForTimeout(300);
   await tap('enter');
+  // The tap rides on wall-clock timers: on a loaded machine wait (up to 4 s) for the mode to change instead of reading it once.
+  await page.waitForFunction(() => window.__rw.player.mode === 'foot', null, { timeout: 4000 }).catch(() => {});
   let s = await page.evaluate(() => ({ mode: window.__rw.player.mode, x: window.__rw.player.x, z: window.__rw.player.z }));
   check(s.mode === 'foot', `player gets out of the car (${s.mode})`);
   await page.keyboard.down('KeyW');
