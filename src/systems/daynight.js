@@ -1237,6 +1237,18 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   // glow, half length, spare.
   const CL = { n: 0, max: 6, data: new Float32Array(6 * 8) };
   let title = null; // clock and weather held back while the title shows
+  // Hooks on the clock (DESIGN_PLAY.md package 14: the nightly fireworks at 9):
+  // fn(hour) runs in the step the running clock passes `hour` (never while the
+  // time is locked or jumped with setHour).
+  const hourHooks = [];
+  function runHooks(h0, h1) {
+    for (let i = 0; i < hourHooks.length; i++) {
+      const k = hourHooks[i];
+      const hit = h1 >= h0 ? h0 < k.hour && k.hour <= h1 : k.hour > h0 || k.hour <= h1;
+      if (!hit) continue;
+      k.fn(k.hour);
+    }
+  }
   const sys = {
     name: 'daynight',
     carLamps: CL,
@@ -1247,6 +1259,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       const h0 = Number.isFinite(game.clock) ? game.clock : 9;
       const dh = dt * baseRate * (1 + nightAt(h0));
       game.clock = (h0 + dh) % 24;
+      if (hourHooks.length) runHooks(h0, game.clock);
       // Weather spells in game hours, transitions in seconds.
       spellLeft -= dh;
       if (spellLeft <= 0) {
@@ -1292,6 +1305,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     setHour(h) {
       game.clock = wrapHour(h);
       forceApply = true;
+    },
+    /** fn(hour) when the running clock passes `hour` (0 to 24). Returns a function that removes it. */
+    onHour(hour, fn) {
+      if (!Number.isFinite(hour) || typeof fn !== 'function') return () => {};
+      const k = { hour: wrapHour(hour), fn };
+      hourHooks.push(k);
+      return () => { const i = hourHooks.indexOf(k); if (i >= 0) hourHooks.splice(i, 1); };
     },
     // The designed first view (docs/REVAMP.md 6.8): the clock is held at
     // `sv.time` (17:30) under a clear sky while the title shows, whatever

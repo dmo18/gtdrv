@@ -11,7 +11,7 @@
 //     rivals are 3 percent slower, never under 85 percent (rivalPace).
 //     The player drives through the gates in order; the last is the finish.
 //   - B1: Pip's muscle car on the grid; the last 300 m down Lincoln Road.
-//   - B2: three marked cars, a 4 minute clock (a clock out keeps the cars
+//   - B2: three marked cars, a 6 minute clock (a clock out keeps the cars
 //     delivered), one star per theft held at two, a wrecked car back where
 //     it stood; the third car is driven round the block by an Anchors valet
 //     (a crew car, when game.crew is there).

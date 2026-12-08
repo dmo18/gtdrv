@@ -23,7 +23,7 @@ export const PIP = {
   mall: 'Mall finish. Mind the tables.',
   won: 'First! She is yours now.',
   lost: 'Again. They got lucky.',
-  hot: 'Three cars, four minutes.',
+  hot: 'Three cars, six minutes.',
   stole: 'Got one. To my lift, quick.',
   valet: 'Third one is driving. Jack it.',
   back: 'Wrecked? It is back. Again.',
@@ -426,8 +426,8 @@ export function rivalTimeOf(course, k, speed, spread, pace, fromS) {
   return rivalSeconds(meters, speed * spread[k], pace);
 }
 
-// ---- B2 Hot Wire: three marked cars to the lift in 4 minutes ----
-export const B2_CLOCK = 240; // s for the three (a clock out keeps the cars already delivered)
+// ---- B2 Hot Wire: three marked cars to the lift in 6 minutes (4 before the package 14 balance pass) ----
+export const B2_CLOCK = 360; // s for the three (a clock out keeps the cars already delivered). Package 14 balance: 240 left no room (the scripted run needs about 115 s a car, docs/seen/play-hour.json)
 export const B2_DAMAGE = 0.5; // a car must reach the lift under half damage
 export const B2_STARS = 2; // one star per theft, held at two
 export const B2_LIFT_R = 9; // m: the lift's ring

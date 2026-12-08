@@ -81,7 +81,16 @@ export async function openGame(opts = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   const map = opts.map || DEFAULT_MAP;
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=${map}`);
-  await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 150000 });
+  // Stop the game's own loop in the same animation frame it starts in (this
+  // poll runs on requestAnimationFrame too, ahead of the loop's first frame),
+  // so no wall clock steps happen before the script takes the clock: on a
+  // loaded machine the old gap ran a varying number of steps and runs drifted.
+  await page.waitForFunction(() => {
+    const g = window.__rw;
+    if (!g || !g.loop.running) return false;
+    g.loop.stop();
+    return true;
+  }, null, { timeout: 150000, polling: 'raf' });
   await page.evaluate(() => {
     const g = window.__rw;
     g.loop.stop();

@@ -69,7 +69,10 @@ function underglow(spec) {
     }
     const tex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
     tex.needsUpdate = true;
-    m = new THREE.MeshBasicMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+    // Double sided in one pass and tone mapped like the rotor disc (render/hullkit.js
+    // discMaterial), so the pool shares that program instead of compiling one
+    // more the first time a glowing car is in view (the street's 58).
+    m = new THREE.MeshBasicMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     glowMats.set(spec.glow, m);
   }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.length * 1.15, spec.width * 1.3), m);

@@ -58,10 +58,6 @@ export const NEXT_ORDER = [
   'B3', 'C3', 'D3', 'E2', 'F2', 'B4', 'C4', 'D4', 'E3', 'F3', 'F4', 'A5',
 ];
 
-const stub = (id, chain, title, reward) => ({
-  id, chain, giver: CHAINS[chain].giver, title, stub: true, brief: [], needs: [], start: null, stages: [], par: null, reward,
-});
-
 // Pars (docs/PLAYTEST.md 9). The medal rule
 // (core/mission.js) wants two targets for gold: a time and a style score,
 // and counts a missing one as not met. Style points come from landed jumps
@@ -76,7 +72,7 @@ const stub = (id, chain, title, reward) => ({
 export const CLEAN_STYLE = 1;
 export const clean = (time) => ({ time, style: CLEAN_STYLE, clean: true });
 const ROWS = [
-  // Chain A: filled for A1 to A3, stubs after.
+  // Chain A: A1 to A3 (package 4), A4 and A5 (package 14).
   {
     id: 'A1', chain: 'A', giver: 'oda', title: 'Check-In',
     brief: ['Welcome to South Beach.', 'Room 6 is yours. Get here in one piece.'],
@@ -113,8 +109,37 @@ const ROWS = [
     ],
     par: clean(185), reward: ['car-sports', 'outfit-valet'],
   },
-  stub('A4', 'A', 'Counting Night', ['weapon-buzzbox']),
-  stub('A5', 'A', 'High Tide', ['car-bigtide', 'look-chrome']),
+  // A4 and A5 (package 14): the content (places, cars, boats, the
+  // helicopter) is src/world/sbfinale.js and src/systems/storyfinale.js.
+  // Pars: the first guesses (210 s, 330 s) kept, as the table's rule asks;
+  // the seen bot (docs/seen/play-hour.json) is well under both.
+  {
+    id: 'A4', chain: 'A', giver: 'oda', title: 'Counting Night',
+    brief: ['Their cash van leaves the club.', 'Stop it before 23rd. Bring it to the pier.'],
+    needs: [], start: { street: 'Collins Avenue', front: 'Club Undertow' },
+    stages: [
+      { kind: 'board', text: 'Get in Oda\'s car', checkpoint: true, limit: 0 },
+      { kind: 'chase', text: 'Ram the cash van', checkpoint: true, limit: 0, need: 3 },
+      { kind: 'board', text: 'Take the cash van', checkpoint: true, limit: 0 },
+      { kind: 'park', text: 'Van to Lummus Landing', checkpoint: false, limit: 0 },
+    ],
+    par: clean(210), reward: ['weapon-buzzbox'],
+  },
+  {
+    id: 'A5', chain: 'A', giver: 'oda', title: 'High Tide',
+    brief: ['Marla is leaving town. Everyone helps.', 'Car, copter, boat. Put her in the sea.'],
+    needs: [], start: { street: 'Collins Avenue', cross: '23rd Street' },
+    stages: [
+      { kind: 'board', text: 'Get in Oda\'s car', checkpoint: true, limit: 0 },
+      { kind: 'chase', text: 'Act 1: catch Marla\'s limo', checkpoint: true, limit: 0 },
+      { kind: 'board', text: 'Act 2: Toad\'s copter', checkpoint: true, limit: 0, vehicle: 'heli' },
+      { kind: 'chase', text: 'Follow her speedboat', checkpoint: true, limit: 0 },
+      { kind: 'board', text: 'Drop into Brine\'s boat', checkpoint: false, limit: 0 },
+      { kind: 'wreck', text: 'Act 3: ram the yacht', checkpoint: true, limit: 0, need: 3 },
+      { kind: 'hold', text: 'Marla goes in the sea', limit: 0 },
+    ],
+    par: clean(330), reward: ['car-bigtide', 'look-chrome'],
+  },
   // Chain B: filled (package 8; its content is src/world/sbpinks.js, run by src/systems/storypinks.js).
   {
     id: 'B1', chain: 'B', giver: 'pip', title: 'Shakedown Lap',
@@ -128,7 +153,7 @@ const ROWS = [
   },
   {
     id: 'B2', chain: 'B', giver: 'pip', title: 'Hot Wire',
-    brief: ['Three marked cars, four minutes.', 'To my lift, under half damage.'],
+    brief: ['Three marked cars, six minutes.', 'To my lift, under half damage.'],
     needs: [], start: { street: 'Washington Avenue', front: 'Varga\'s Lift' },
     stages: [
       { kind: 'board', text: 'Steal the green compact', checkpoint: true, limit: 0 },

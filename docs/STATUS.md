@@ -1,3 +1,9 @@
+## 3 things to try (package 14, the finale)
+
+1. Counting Night (A4). It opens once two other story lines are at their second job. Go to Club Undertow on Collins Avenue; the job starts at 10 at night. Jump in Oda's car, ram the cash van three times, then take the van and drive it to the pier at Lummus Landing. Is the van too easy or too hard to stop?
+2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
+3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
+
 ## Release rule
 
 Every publish bumps the version: `version` in package.json and android/package.json (patch number for fixes, minor number for a new batch of features), `VERSION_CODE` and `VERSION_NAME` in android/native/version.properties, and the version shows on the splash screen and in the pause menu.
@@ -6,6 +12,28 @@ Every publish bumps the version: `version` in package.json and android/package.j
 
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
+
+## Play package 14: A4, the finale and the first-hour proof (2026-12-08; not released)
+Still wrong:
+- Only a script has played the finale. `seen play-hour` passes 3 runs in a row with the same numbers (the triangle count of the last frame differs by 10 of 142,000 between runs; every game number is the same), but the bot is a scripted driver, so this says nothing about feel or how hard A4 and A5 are for a thumb on glass.
+- The proof plays with the street encounters off. The three new ones (Stage Fright, Tip-Off, Raid) are proven only in node (`test/finale.test.js`). A Raid needs a district at turf 100, and "every district fully yours" (the A5 reward in the design) is not built, so in play a Raid cannot come up yet.
+- B2 is the slow one for the bot (448.7 s, one miss, bronze): it misses the valet's car at its first stop and runs the 6 minute clock out once. Not a game fault: the valet can be jacked by the normal rules (the bot does it on foot with ENTER once the car stands), it just has to be caught standing still. With two stars held all through B2, stopping to change cars near two police units is a bust under the new rule (core/heat.js `updateCatch`); the bot drives clear of them first when they are close. Nobody has tried B2 by hand since that rule.
+- The cash van, the escorts, Marla's limo, her speedboat and the yacht move on fixed lines (kinematic), not under the car and boat physics.
+- A5 act 2 now starts with no stars (the limo chase's stars busted the player on the walk to the copter). A4 still ends at three stars, which the arrival clears.
+- Pars: A4 `clean(210)` and A5 `clean(330)`, the first guesses kept as the table's rule asks (never tighter than the first guess). The scripted run is far under both (85.8 s and 208.4 s, gold), so the time part is easy for a good driver.
+- Changes to other packages' numbers, on purpose: B2's clock 240 to 360 s (`B2_CLOCK`, brief "six minutes"; 240 left the scripted run no room) and the A5 follow lose distance 260 to 420 m (`FOLLOW_LOSE`; her boat starts about 280 m from the copter). The mercy steps (2 and 4 misses, SKIP at 3) are unchanged. No test pin, floor or cap was changed.
+- The 59th program was the Ghostwake's underglow (`render/vehiclemesh.js`), first in view at E1 after B4 hands the car over. It is now double sided in one pass and tone mapped like the rotor disc (`render/hullkit.js` `discMaterial`), so it shares that program and the run stays at 58. The pool may look a little softer through the tone curve; only checked as a program count, not by eye.
+- `scripts/seen.mjs` (shared by every seen script) now stops the game loop in the animation frame it starts in. Before, the loop ran a varying number of wall clock steps before the script took over, so on a loaded machine two runs of the same build drifted (A3 115 s against 182 s). Other seen scripts may start a few steps earlier than before; none was rerun for this.
+- Not tried on a phone or by hand.
+
+What:
+- `src/world/sbfinale.js` (pure): Oda's and Marla's lines, A4 rams with mercy (3, 3, 2), the convoy line up Collins to 23rd, the pull over, A5 places (limo line to the Fontainebleau, Pip's tow block, Nia's flashes, Kip's fireworks, the copter on the lawn, Marla's boat line, Brine's boat, the yacht and its buoy), the lose clocks, the drop rule, the yacht rams, Marla's taunts after each chain's first finish, the nightly show (`FIRE_HOUR` 21, earned by C4 or A5), and the late encounter rules (`LATE_KINDS`, unlocks, limits).
+- `src/systems/storyfinale.js`: registered through `game.story.register`; the crafts, the convoy, heat, retries per act, the cast, taunts and the nightly show through the new `game.daynight.onHour(hour, fn)` hook (`src/systems/daynight.js`, runs once a lap, also over midnight; `setHour` does not fire it).
+- `src/systems/encounters.js` (additive): Stage Fright (after C1, a ramp jump on a curb stage), Tip-Off (after D1, a photo of a meet), Raid (turf 100, three Anchors and their van), drawn from their own seeded rng only once one is unlocked, with their own stats (`stats.late`).
+- Rows A4 and A5 in `src/world/sbstory.js`; game.js adds the system.
+- Proof: `scripts/seen/play-hour.mjs` (`--quick`; `--from=<id>` and `--to=<id>` for one leg; `--programs` lists each mission's new shader programs). One scripted new game: the cold open slice (A1 to A3), then B1 to B4, E1 to E3, F1 to F4, A4, A5 and the 9 pm show, moving the player between missions as the other play scripts do but playing every objective.
+- Seen numbers (docs/seen/play-hour.json): A1 100.9 s gold, A2 122.5 s gold, A3 115.3 s gold, B1 139.1 s gold, B2 448.7 s bronze (1 miss), B3 42.3 s gold, B4 172.2 s gold, E1 69 s gold, E2 126.5 s gold, E3 180.2 s gold, F1 130.2 s gold, F2 148.1 s gold, F3 106.1 s gold, F4 152.6 s gold, A4 85.8 s gold, A5 208.4 s gold. 16 of 16 done in 42.5 min of game time (limit 80), 0 skips, 0 page errors, 1 show of 8 bursts at 9 pm, 5 taunts, 132 calls, 142,486 triangles, 58 programs (no helicopter shadow program left to leave out: aircraft cast no shadow now). Same numbers 3 runs in a row.
+- Tests: `test/finale.test.js` (19: lines, rams and mercy, lose clock and drop, fireworks and the hour hook, places on South Beach, A4 and A5 played through with a miss and retry each, act 2 with no stars, the three late encounters, no allocation per step, the A4 and A5 pars against the seen run).
 
 ## 0.20.0 (2026-12-08)
 

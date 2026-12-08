@@ -17,7 +17,7 @@ export const item = 'play-e';
 
 const MAX_PROGRAMS = 60;
 
-function installDriver() {
+export function installDriver() {
   const g = window.__rw;
   g.__pe = { stunts: [], miss: [], done: {}, retry: [] };
   g.events.on('stunt', (e) => { if (e && e.spot) g.__pe.stunts.push({ id: e.spot.id, ok: e.ok, t: +g.time.toFixed(2), air: +e.air.toFixed(2), dist: +e.dist.toFixed(1) }); });

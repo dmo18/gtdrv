@@ -18,8 +18,17 @@
 // Without a scene or a document the marker and the bike's mesh are left
 // out and the rules still run (test/encounters.test.js drives it with a
 // fake game). Only the South Beach map has encounters.
+//
+// The last three (package 14, world/sbfinale.js), on a channel of their own
+// with their own stream (LATE_SEED), so the first four's bag and places
+// stay as they were: once one is unlocked (Stage Fright after C1, Tip-Off
+// after D1, a Raid where the district's turf is 100) a share of the due
+// offers (LATE_SHARE) goes to one of them.
+//   stagefright  Kip's ramp truck parked ahead: jump it and land clean
+//   tipoff       an Anchor on the sidewalk ahead: a phone photo of them
+//   raid         three Anchors and their van ahead, hostile: see them off
 import {
-  ENC_KINDS, ENC_SEED, ENC_COLOR, PAY, ENC_TURF, RAM_MIN, VAN_RAMS, VAN_LEFT, HOTCAR_REACH, SPRINT_SLOW, SPRINT_MAX, SPRINT_PACE, AHEAD_MIN,
+  ENC_KINDS, ENC_SEED, ENC_COLOR, PAY, GAP_MIN, GAP_MAX, ENC_TURF, RAM_MIN, VAN_RAMS, VAN_LEFT, HOTCAR_REACH, SPRINT_SLOW, SPRINT_MAX, SPRINT_PACE, AHEAD_MIN,
   createDirector, stepDirector, offerOrder, aheadDist, offered, missed, praiseLine,
   createEncounter, startEncounter, createFacts, stepEncounter, encounterLine, secondsLeft, alongLine,
 } from '../core/encounters.js';
@@ -30,6 +39,13 @@ import { drawnLanePoint } from '../world/junctions.js';
 import { resolvePlace, STORY_MAP, STORY_PLACES } from '../world/storyplaces.js';
 import { createEncounterMark, createRider } from '../render/encountermark.js';
 import { fleePlan, FLEE_PLAN } from './crew.js';
+import { makeRampTrailer } from '../render/jobprops.js';
+import { makeSpot } from '../world/stunts.js';
+import { createRng } from '../core/rng.js';
+import {
+  LATE_KINDS, LATE_SEED, LATE_SHARE, LATE_PAY, LATE_COLOR, LATE_PRAISE, RAID_CREW, STAGE_RAMP,
+  lateUnlocked, createLate, startLate, createLateFacts, stepLate, inShot, lateLine,
+} from '../world/sbfinale.js';
 
 export const ANCHOR_CAR = 0x6a3fa6; // the Anchors' violet (core/story.js ANCHOR_VIOLET)
 export const HOT_CAR = 0xff6a1a;
@@ -39,7 +55,9 @@ export const LIFT = STORY_PLACES['Varga\'s Lift']; // Washington Avenue at 10th 
 export const ESCORT_BACK = 15; // m behind the van
 export const CONVOY_PACE = 0.72; // the van's and escort's speed factor (slow)
 export const SPAWN_CLEAR = 7; // m: no car this close to a spawn point
-export const LABEL = { runaway: 'Runaway', convoy: 'Convoy', hotcar: 'Hot car', sprint: 'Sprint' };
+export const LABEL = { runaway: 'Runaway', convoy: 'Convoy', hotcar: 'Hot car', sprint: 'Sprint', stagefright: 'Stage Fright', tipoff: 'Tip-Off', raid: 'Raid' };
+export const TIP_SIDE = 6; // m from the curb lane to the Anchor on the sidewalk
+export const RAID_SIDE = 7; // m from the curb lane to the raiders by their van
 const END_ROOM = 10; // m a placed point stays from the ends of its edge
 const LINE_STEP = 8; // m between the sprint line's points
 const LINE_PAST = 30; // m of line past the finish (the rival rides on through)
@@ -60,6 +78,15 @@ export function createEncounters(game, opts = {}) {
   const ORDER = new Int8Array(ENC_KINDS.length);
   const lift = on ? resolvePlace(city, LIFT) : null;
   const stats = { offers: 0, wins: 0, gone: 0, won: { runaway: 0, convoy: 0, hotcar: 0, sprint: 0 }, met: { runaway: 0, convoy: 0, hotcar: 0, sprint: 0 }, why: { runaway: '', convoy: '', hotcar: '', sprint: '' }, log: [] };
+  // The last three keep their counts apart (the first four's are read by seen scripts as they are).
+  stats.late = { won: { stagefright: 0, tipoff: 0, raid: 0 }, met: { stagefright: 0, tipoff: 0, raid: 0 }, why: { stagefright: '', tipoff: '', raid: '' }, rolls: 0 };
+  const late = createLate();
+  const LF = createLateFacts();
+  const lateRng = createRng(LATE_SEED);
+  const lateOpen = [];
+  const latePraise = { stagefright: 0, tipoff: 0, raid: 0 };
+  let lateSpot = null, lateGroup = null, lateTarget = null, lateJumped = false, lateBad = false, lateShot = false;
+  let lateTrailer = null;
 
   // What the running encounter holds.
   let kind = '';
@@ -298,6 +325,130 @@ export function createEncounters(game, opts = {}) {
   }
   const bikeFree = (x, z) => !city.onRoad || city.onRoad(x, z);
 
+  // ---- placing the last three (true: placed) ----
+  // The curb lane `dist` m ahead, then `side` m to the right of it (LP).
+  function curbAhead(dist, side) {
+    const p = game.player;
+    if (!walkAhead(p.x, p.z, p.heading, dist)) return false;
+    const e = city.edges[W.edge];
+    const lane = lanesPerDirection(e, W.from === e.a) - 1;
+    drawnLanePoint(city, e, W.from, W.d, lane, LP);
+    if (side) { LP.x += -Math.sin(LP.heading) * side; LP.z += Math.cos(LP.heading) * side; }
+    return true;
+  }
+  function placeStage(dist) {
+    const st = game.stunts;
+    if (!st || !st.addSpot) return fail('no stunts');
+    if (!curbAhead(dist, 0)) return false;
+    if (!clearOfCars(LP.x, LP.z, STAGE_RAMP.slope + STAGE_RAMP.top)) return fail('cars there');
+    lateSpot = makeSpot('enc_stagefright', 'Kip\'s ramp', LP.x, LP.z, LP.heading, STAGE_RAMP);
+    st.addSpot(lateSpot);
+    lateTarget = lateSpot;
+    if (shows) {
+      try {
+        if (lateTrailer) game.scene.remove(lateTrailer);
+        lateTrailer = makeRampTrailer(lateSpot);
+        game.scene.add(lateTrailer);
+      } catch { lateTrailer = null; }
+    }
+    return true;
+  }
+  function placeTip(dist) {
+    const crew = game.crew;
+    if (!crew || !crew.spawnGroup) return fail('no crew');
+    if (!curbAhead(dist, TIP_SIDE)) return false;
+    const g = crew.spawnGroup({ x: LP.x, z: LP.z, heading: LP.heading + Math.PI / 2, n: 1, tag: 'enc', weapon: 'pistol' });
+    if (!g || !g.members.length) return fail('no crew');
+    lateGroup = g; lateTarget = g.members[0];
+    return true;
+  }
+  function placeRaid(dist) {
+    const crew = game.crew;
+    if (!crew || !crew.spawnGroup) return fail('no crew');
+    if (!curbAhead(dist, 0)) return false;
+    if (!clearOfCars(LP.x, LP.z, SPAWN_CLEAR)) return fail('cars there');
+    const van = addCar(SPECS.van, ANCHOR_CAR, LP.x, LP.z, LP.heading);
+    van.asleep = true;
+    const x = LP.x - Math.sin(LP.heading) * RAID_SIDE, z = LP.z + Math.cos(LP.heading) * RAID_SIDE;
+    const g = crew.spawnGroup({ x, z, heading: LP.heading, n: RAID_CREW, tag: 'enc', hostile: true, weapon: 'mixed' });
+    if (!g) { if (game.removeVehicle) game.removeVehicle(van); return fail('no crew'); }
+    lateGroup = g; lateTarget = van;
+    return true;
+  }
+  // The late kinds open here now (lateOpen; reused).
+  function lateOpenNow() {
+    lateOpen.length = 0;
+    const st = game.progress && game.progress.story;
+    const p = game.player;
+    const tf = game.turf;
+    const d = tf && tf.districtOf ? tf.districtOf(p.x, p.z) : '';
+    const here = d && tf.turf ? tf.turf(d) : 0;
+    for (let i = 0; i < LATE_KINDS.length; i++) if (lateUnlocked(LATE_KINDS[i], st, here)) lateOpen.push(LATE_KINDS[i]);
+    return lateOpen.length;
+  }
+  // A due offer that goes to one of the last three (false: the first four's director offers as before).
+  function tryLate() {
+    const forced = !!sys.only && LATE_KINDS.indexOf(sys.only) >= 0;
+    if (sys.only && !forced) return false;
+    if (!forced) {
+      if (!lateOpenNow()) return false; // nothing open: no draw, the stream stays where it was
+      stats.late.rolls++;
+      if (lateRng.next() >= LATE_SHARE) return false;
+    }
+    const k = forced ? sys.only : lateOpen[Math.floor(lateRng.next() * lateOpen.length) % lateOpen.length];
+    const dist = lateRng.range(AHEAD_MIN, AHEAD_MIN + 60);
+    lateSpot = lateGroup = lateTarget = null;
+    lateJumped = lateBad = lateShot = false;
+    const ok = k === 'stagefright' ? placeStage(dist) : k === 'tipoff' ? placeTip(dist) : placeRaid(dist);
+    if (!ok) { stats.late.why[k] = why; return false; }
+    startLate(late, k);
+    stats.offers++;
+    stats.late.met[k]++;
+    stats.log.push({ kind: k, t: +(game.time || 0).toFixed(1), result: '' });
+    director.wait = lateRng.range(GAP_MIN, GAP_MAX);
+    lineSec = -1;
+    emit('encounterOffer', { kind: k });
+    return true;
+  }
+  function endLate(result) {
+    const k = late.kind;
+    if (!k) return;
+    const last = stats.log[stats.log.length - 1];
+    if (last) { last.result = result; last.end = +(game.time || 0).toFixed(1); last.dist = Math.round(LF.dist); }
+    if (result === 'won') {
+      stats.wins++;
+      stats.late.won[k]++;
+      const p = game.player;
+      if (game.flow && game.flow.feed) game.flow.feed('other', LATE_PAY[k], LABEL[k]);
+      const d = game.turf && game.turf.districtOf ? game.turf.districtOf(p.x, p.z) : '';
+      if (d && game.turf.add) game.turf.add(d, 'enc', ENC_TURF);
+      const list = LATE_PRAISE[k];
+      if (game.hud && game.hud.toast) game.hud.toast(list[latePraise[k]++ % list.length], 3, 'objective');
+    } else stats.gone++;
+    if (lateSpot && game.stunts && game.stunts.removeSpot) game.stunts.removeSpot(lateSpot);
+    if (lateTrailer && game.scene) { game.scene.remove(lateTrailer); lateTrailer = null; }
+    if (lateGroup) lateGroup.ambient = true;
+    lateSpot = lateGroup = lateTarget = null;
+    emit('encounterEnd', { kind: k, result });
+    late.kind = '';
+    if (lineShown && game.hud && game.hud.setEvent) game.hud.setEvent(null);
+    lineShown = '';
+  }
+  function lateFacts() {
+    const p = game.player, t = lateTarget;
+    LF.lost = false; LF.jumped = lateJumped; LF.bad = lateBad; LF.shot = lateShot; LF.out = 0;
+    if (!t || t.removed || (late.kind === 'tipoff' && (!t.active || t.group !== lateGroup))) { LF.lost = true; LF.dist = Infinity; return LF; }
+    LF.dist = span(t.x - p.x, t.z - p.z);
+    if (late.kind === 'raid' && lateGroup && game.crew && game.crew.status) LF.out = game.crew.status(lateGroup).out;
+    return LF;
+  }
+  function onLatePhoto() {
+    if (late.kind !== 'tipoff' || !lateTarget) return;
+    const p = game.player;
+    const h = Number.isFinite(game.camHeading) ? game.camHeading : p.heading || 0;
+    if (inShot(p.x, p.z, h, lateTarget.x, lateTarget.z)) lateShot = true;
+  }
+
   // ---- running one ----
   function begin(k) {
     kind = ENC_KINDS[k];
@@ -428,6 +579,24 @@ export function createEncounters(game, opts = {}) {
       }
       if (kind === 'convoy' && groupB && game.crew && (o === target || o === groupB.car) && !groupB.hostile) game.crew.order(groupB, 'chase');
     });
+    // Stage Fright: the player's own landing off Kip's ramp.
+    events.on('stunt', (e) => {
+      if (late.kind !== 'stagefright' || !e || !lateSpot || e.spot !== lateSpot) return;
+      const v = game.player && game.player.vehicle;
+      if (!v || !v.air || v.air.spot !== lateSpot || v.air.on) return;
+      if (e.ok) lateJumped = true;
+      else lateBad = true;
+    });
+  }
+  // Tip-Off: the phone's shutter reaches the story host (systems/phone.js); it is told here too.
+  const storyHost = on ? game.story : null;
+  if (storyHost && typeof storyHost.onPhoto === 'function') {
+    const told = storyHost.onPhoto;
+    storyHost.onPhoto = function onPhoto(...args) {
+      const r = told.apply(storyHost, args);
+      onLatePhoto();
+      return r;
+    };
   }
 
   // The first offer would run the placing code cold (a few ms in one step):
@@ -464,8 +633,14 @@ export function createEncounters(game, opts = {}) {
     enc,
     stats,
     lift,
-    get active() { return kind || null; },
-    get target() { return kind === 'sprint' ? bike.v : target; },
+    get active() { return kind || late.kind || null; },
+    get target() { return kind === 'sprint' ? bike.v : kind ? target : lateTarget; },
+    /** The running one of the last three (late.kind '' when none; world/sbfinale.js createLate). */
+    late,
+    get lateSpot() { return lateSpot; },
+    get lateGroup() { return lateGroup; },
+    /** The late kinds open where the player is now (seen scripts, tests). */
+    lateOpen() { lateOpenNow(); return lateOpen.slice(); },
     get bike() { return bike; },
     get rams() { return rams; },
     /** Why the last try to place one failed (a code; seen scripts). */
@@ -475,19 +650,25 @@ export function createEncounters(game, opts = {}) {
     /** Offer now (seen scripts and tests): the director's clock is run out. */
     offerNow() { director.wait = 0; },
     /** Drop the running encounter without a word. */
-    cancel() { end('gone'); },
+    cancel() { end('gone'); endLate('gone'); },
+    /** Tip-Off's photo, as the phone's shutter would (tests). */
+    photo() { onLatePhoto(); },
     fixedUpdate(dt) {
       if (!on || !sys.enabled || !game.player) return;
-      const due = stepDirector(director, dt, holdFacts(), !!kind);
+      const due = stepDirector(director, dt, holdFacts(), !!kind || !!late.kind);
       if (kind && director.held) end('gone');
+      if (late.kind && director.held) endLate('gone');
       if (kind) {
         if (kind === 'sprint') stepBike(dt);
         const r = stepEncounter(enc, dt, facts());
         if (r) end(r);
+      } else if (late.kind) {
+        if (bike.state) stepBike(dt);
+        const r = stepLate(late, dt, lateFacts());
+        if (r) endLate(r);
       } else {
         if (bike.state) stepBike(dt);
-        if (due && playerCar()) tryOffer();
-        else if (due) missed(director);
+        if (due && playerCar()) { if (!tryLate()) tryOffer(); } else if (due) missed(director);
       }
     },
     render(alpha) {
@@ -497,6 +678,9 @@ export function createEncounters(game, opts = {}) {
       if (kind && hud && hud.setEvent) {
         const sec = secondsLeft(enc) * 4 + (enc.phase === 'deliver' ? 1 : 0) + (enc.phase === 'race' ? 2 : 0);
         if (sec !== lineSec) { lineSec = sec; lineShown = encounterLine(enc); hud.setEvent(lineShown); }
+      } else if (late.kind && hud && hud.setEvent) {
+        const sec = Math.ceil(late.limit - late.t);
+        if (sec !== lineSec) { lineSec = sec; lineShown = lateLine(late); hud.setEvent(lineShown); }
       }
       const time = game.time || 0;
       if (shows && (bike.state || kind === 'sprint')) {
@@ -513,6 +697,13 @@ export function createEncounters(game, opts = {}) {
         }
       } else if (bikeMesh && bikeMesh.visible) { bikeMesh.visible = false; if (rider) rider.show(null, 0, false); }
       if (!mark) return;
+      if (late.kind) {
+        const t = lateTarget;
+        if (!t || t.removed) { mark.hide(); return; }
+        const x = t.px !== undefined ? t.px + (t.x - t.px) * alpha : t.x, z = t.pz !== undefined ? t.pz + (t.z - t.pz) * alpha : t.z;
+        mark.show(x, t.y || 0, z, late.kind === 'stagefright' ? STAGE_RAMP.height + 1 : (t.spec && t.spec.height) || 1.8, LATE_COLOR[late.kind], time, false);
+        return;
+      }
       if (!kind) { mark.hide(); return; }
       const color = ENC_COLOR[kind];
       if (kind === 'hotcar' && enc.phase === 'deliver' && lift) mark.show(lift.x, 0, lift.z, 0, color, time, false);
@@ -525,6 +716,7 @@ export function createEncounters(game, opts = {}) {
     },
     dispose() {
       if (mark) mark.dispose();
+      if (lateTrailer && game.scene) game.scene.remove(lateTrailer);
       if (bikeMesh && game.scene) game.scene.remove(bikeMesh);
       if (rider) rider.dispose();
     },

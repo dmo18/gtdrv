@@ -24,7 +24,7 @@ const MAX_PROGRAMS = 58; // the street's count (docs/STATUS.md, budget 60)
 const MAX_ACTORS = 40; // CAPS.actors (src/systems/combat.js)
 
 // The scripted pilot, put in the page once.
-function installBot() {
+export function installBot() {
   const g = window.__rw;
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false, pitch: 0, moveX: 0, moveY: 0 });
   const stats = { actorsMax: 0 };
