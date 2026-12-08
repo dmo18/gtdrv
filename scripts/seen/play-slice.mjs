@@ -120,6 +120,7 @@ export function installBot() {
         const sp = Math.hypot(v.vx || 0, v.vz || 0) || Math.abs(v.speed || 0);
         const look = o.pts ? Math.max(9, sp * 1.1) : Math.max(6, sp * 0.7);
         const gd = goal ? Math.hypot(goal.x - v.x, goal.z - v.z) : 1e9;
+        if (o.reach && gd < o.reach) { why = 'reached'; break; }
         if (goal && gd < 14) { aim.x = goal.x; aim.z = goal.z; } else if (o.pts) aimPts(o.pts, v, look, aim);
         else if (!aimRoute(v, look, aim)) { if (!goal) { why = 'no goal'; break; } aim.x = goal.x; aim.z = goal.z; }
         const cp = goal && gd < 12 ? 0 : clearParked(v);
@@ -158,7 +159,7 @@ export function installBot() {
           if (back === 0) { side = 120; sgn = -sgn; }
           src.steer = -Math.sign(d || 1); src.throttle = 0; src.brake = 1;
           if (sp < 0.5 && (v.speed || 0) >= -0.1) { src.brake = 1; }
-        } else if (stopNow || (o.yield !== false && side === 0 && !(goal && gd < 12) && blocked(v, Math.max(7, sp * 1.4), o.police === false) && ++held < WAIT)) {
+        } else if (stopNow || (o.yield !== false && side === 0 && !(goal && gd < 12) && blocked(v, Math.max(7, sp * 1.4), o.police === false) && ++held < (o.wait || WAIT))) {
           src.steer = Math.max(-1, Math.min(1, d * 2)); src.throttle = 0; src.brake = 1;
           if (stopNow && sp < 0.3) { why = 'stopped'; if (o.untilStage === false) break; }
         } else {
@@ -166,7 +167,7 @@ export function installBot() {
           src.throttle = sp < target ? 1 : 0;
           src.brake = sp > target * 1.2 ? 1 : 0;
         }
-        if (held >= WAIT) { held = 0; side = 150; N.sides = (N.sides || 0) + 1; }
+        if (held >= (o.wait || WAIT)) { held = 0; side = 150; N.sides = (N.sides || 0) + 1; }
         // Waiting counts until the car has really moved on (a queue creeps).
         if (held === 1) { hx0 = v.x; hz0 = v.z; }
         if (held > 0 && src.throttle && Math.hypot(v.x - hx0, v.z - hz0) > 5) held = 0;
@@ -478,39 +479,64 @@ export async function run(h) {
       return out;
     }
     // Lose two stars: south to the hotel by the route (about 900 m), not
-    // waiting behind police cars; a leg that gets nowhere tries again.
+    // waiting behind police cars, nor long behind a stopped car (stopped
+    // in a queue with two police units near is a pull-over, core/heat.js
+    // updateCatch, and the stage starts again); a leg that gets nowhere
+    // tries again.
     out.legs = [];
     const x0 = g.player.vehicle.x, z0 = g.player.vehicle.z;
     const goals = [sl.home.bay, s.placeOf('A1'), sl.home.bay, s.placeOf('A1'), sl.home.bay];
-    // Legs of 15 s (15 of them at most, the goal changing every third as before).
+    // Off the way the sports car faces first, as a player would: it stands
+    // ahead of the van left in the lane at the club, and turning round
+    // into the traffic queued at the van (a jam or not, as it happens) is
+    // what made this time swing by a minute between runs. Round the block:
+    // the crossing 120 to 350 m ahead that is nearest the hotel.
+    const nodes0 = (g.city && g.city.nodes) || [];
     let flee = null;
+    {
+      const car = g.player.vehicle, fx = Math.cos(car.heading), fz = Math.sin(car.heading), gk = goals[0];
+      let best = 1e18;
+      for (const nd of nodes0) {
+        const dx = nd.x - car.x, dz = nd.z - car.z, d = Math.hypot(dx, dz);
+        if (d < 120 || d > 350 || (dx * fx + dz * fz) / d < 0.5) continue;
+        const dg = Math.hypot(nd.x - gk.x, nd.z - gk.z);
+        if (dg < best) { best = dg; flee = { x: nd.x, z: nd.z }; }
+      }
+      out.ahead = flee ? [Math.round(flee.x), Math.round(flee.z)] : null;
+    }
     for (let k = 0; k < goals.length * 3 && s.active === 'A3' && s.run.stage === 1; k++) {
       const gk = goals[Math.floor(k / 3)];
+      const here = g.player.vehicle;
+      if (flee && here && Math.hypot(flee.x - here.x, flee.z - here.z) < 25) flee = null; // round: on to the goal
       const goal = flee || { x: gk.x, z: gk.z };
-      // Boxed in by police cars (the last leg got nowhere): flee the other
-      // way, as a player would, to the crossing 300 to 600 m off that lies
-      // most nearly straight away from the nearest police car.
+      // Boxed in (the last leg got nowhere: police cars, or the jam behind
+      // the van left in the lane at the club): go round, as a player would,
+      // by a crossing 150 to 400 m off on the far side from the nearest
+      // police car (else from the way the car was trying to go), the one of
+      // those nearest the leg's goal. (Fleeing to the crossing straight away
+      // from the police, 300 to 600 m off, ran the car the wrong way from
+      // the lift, and the time hung on where the jam happened to form.)
       const last = out.legs[out.legs.length - 1], car = g.player.vehicle;
       if (!flee && last && last.why === 'time' && car && Math.hypot(car.x - x0, car.z - z0) < 120) {
         let cop = null, cd = 1e9;
         for (const c of g.police.cars) { if (!c || c.removed) continue; const d = Math.hypot(c.x - car.x, c.z - car.z); if (d < cd) { cd = d; cop = c; } }
         const nodes = (g.city && g.city.nodes) || [];
-        if (cop && cd < 60) {
-          const ax = (car.x - cop.x) / (cd || 1), az = (car.z - cop.z) / (cd || 1);
-          let best = -2;
-          for (const nd of nodes) {
-            const dx = nd.x - car.x, dz = nd.z - car.z, d = Math.hypot(dx, dz);
-            if (d < 300 || d > 600) continue;
-            const dot = (dx * ax + dz * az) / d;
-            if (dot > best) { best = dot; goal.x = nd.x; goal.z = nd.z; }
-          }
-          if (best > -2) flee = goal;
-          out.fled = (out.fled || 0) + 1;
+        const ax = cop && cd < 60 ? (car.x - cop.x) / (cd || 1) : -Math.cos(car.heading);
+        const az = cop && cd < 60 ? (car.z - cop.z) / (cd || 1) : -Math.sin(car.heading);
+        let best = 1e18;
+        for (const nd of nodes) {
+          const dx = nd.x - car.x, dz = nd.z - car.z, d = Math.hypot(dx, dz);
+          if (d < 150 || d > 400 || (dx * ax + dz * az) / d < 0.3) continue;
+          const dg = Math.hypot(nd.x - gk.x, nd.z - gk.z);
+          if (dg < best) { best = dg; goal.x = nd.x; goal.z = nd.z; }
         }
+        if (best < 1e18) flee = goal;
+        out.fled = (out.fled || 0) + 1;
       }
       if (g.map.setWaypoint) g.map.setWaypoint(goal);
       g.__tick(20, 10);
-      out.legs.push(b.go({ goal, mph: 50, police: false, maxS: 15, trace: true }));
+      out.legs.push(b.go({ goal, mph: 50, police: false, wait: 40, maxS: 15, reach: flee ? 20 : 0, trace: true }));
+      if (flee && out.legs[out.legs.length - 1].why === 'reached') flee = null; // round: on to the goal
     }
     if (g.map.clearWaypoint) g.map.clearWaypoint();
     for (let k = 0; k < 3 && s.active === 'A3'; k++) out.legs.push(b.go({ mph: 40, stop: true, stopR: 3, maxS: 90, trace: true }));
