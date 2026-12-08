@@ -7,6 +7,14 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.20.0 (2026-12-08)
+
+Still wrong first: nothing was tried on a real phone. The story ends at A3 for now: the finale (A4, A5, fireworks) is not in this release. Cars are much better but still low-poly up close (wheels read as polygons). Only stopping ends a 3 star chase. Chain missions were proven by scripted bots only, not by a human, and many rival speeds and clocks are first guesses. Aircraft cast no ground shadow. Your 42 ms frames at the hotel plaza are not explained.
+
+Added: a playable cold open and the first missions (Chains A to F: 20 missions), turf on the map, rewards and safehouses, street encounters, Fare Streak and Night Shift side jobs, Heat Wave, Busted at 3 stars and up, reachable gold targets, rebuilt shop interiors with a clean shop HUD, smoother car bodies, new title and menu polish, photo mode and replay clips, landmark names and lit faces.
+
+Fixed: police now chase after most crimes; the Ocean Drive jump ramp no longer traps cars (parked cars stood inside it); the chase camera no longer jumps beside walls; traffic hitch from building collision cells; sidewalk scares no longer give police heat; shader programs held at 58 on the street (60 with every camera view).
+
 ## Fix: the chase camera eases in beside walls, no more jumps on the hotel plaza (2026-12-08; not released)
 Still wrong:
 - One jump is left on purpose. When the camera's own eased point ends up inside a solid (a car spun round faster than about 1 rad/s past a wall end, a snap, a helicopter beside a tower) it is still brought in along its line at once, as before: `test/craft-review.test.js` pins "never inside a tower", and that wins over "never a jump". Not seen once in the plaza drives (0 in 70,000 frames in node, 0 in the running game), but a handbrake turn beside a wall end can still give one.
