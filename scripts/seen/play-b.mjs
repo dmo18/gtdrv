@@ -93,8 +93,12 @@ export async function run(h) {
       g.draw = (a, dt) => { draw(a, dt); st.flush(g.camera); };
     }
     if (g.streetEvents && g.streetEvents.active) g.streetEvents.cancel('Seen');
-    // A1 to A3 done: Pip's chain is open.
-    for (const id of ['A1', 'A2', 'A3']) g.progress.story.done[id] = 'gold';
+    // A1 to A3 done: Pip's chain is open. A copy of the story state, as a
+    // loaded save is: the host binds it again and rebuilds its rings (the
+    // idle arrow reads the pins every step, so they are built already).
+    const story = JSON.parse(JSON.stringify(g.progress.story));
+    for (const id of ['A1', 'A2', 'A3']) story.done[id] = 'gold';
+    g.progress.story = story;
   });
   await page.evaluate(installBot);
   await page.evaluate(installRaces);
