@@ -296,6 +296,16 @@ export function tiltFilter(cur, target, dt) {
   return cur + (target - cur) * (1 - Math.exp(-dt / TILT_SMOOTH));
 }
 
+// On foot, the touch stick sprints past its ring: on above STICK_SPRINT_ON
+// of full drag, off again only below STICK_SPRINT_OFF. The band is wider
+// than a thumb's wobble (about 8 percent either way), so a thumb held near
+// the ring does not flip between walk and run (was 0.85 and 0.75).
+export const STICK_SPRINT_ON = 0.85;
+export const STICK_SPRINT_OFF = 0.6;
+export function stickSprint(rawMag, was) {
+  return (+rawMag || 0) > (was ? STICK_SPRINT_OFF : STICK_SPRINT_ON);
+}
+
 // Tilt fallback: true when the wheel should stand in for this run (no
 // orientation event within TILT_WAIT seconds of choosing tilt, or the
 // permission was refused). The saved setting stays tilt.

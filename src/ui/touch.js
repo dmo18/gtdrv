@@ -29,7 +29,7 @@
 import { injectStyles } from './styles.js';
 import {
   wheelCurve, steerTravel, rampSteer, angleDelta, tiltAngle, tiltToSteer, tiltFilter, sliderRaw,
-  clampSensitivity, STEER_STYLES, TILT_WAIT,
+  clampSensitivity, STEER_STYLES, TILT_WAIT, stickSprint,
 } from '../core/input.js';
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
 import {
@@ -38,8 +38,6 @@ import {
 
 const STICK_RANGE = 56; // px of drag for full stick
 const STICK_DEAD = 0.1;
-const SPRINT_AT = 0.85;
-const SPRINT_OFF = 0.75; // hysteresis: a thumb wobbling around SPRINT_AT does not flip the gait
 const PAD_H = 56; // the slider pad is the steering slot wide (160, or 140 at 780x360; docs/REVAMP.md 6.5)
 const PAD_KNOB_RANGE = 56; // px of knob travel drawn inside the pad
 const STICK_W = 128; // 112 on short screens (300 px high or less), see stickW()
@@ -131,6 +129,10 @@ export function createTouchControls(root, input, opts = {}) {
     steer: 0, throttle: 0, brake: 0, handbrake: false,
     moveX: 0, moveY: 0, sprint: false, pitch: 0, boost: false,
   });
+  // On foot the stick's ring and the RUN button each ask for the sprint; a
+  // stick move never cancels a held RUN (it did: run, then a walk at the
+  // next touch move).
+  const run = { stick: false, button: false };
   const layer = el('div', 'rw-touch rw-mode-car rw-steer-wheel', root);
   const MODES = ['foot', 'car', 'boat', 'plane', 'heli', 'tank'];
   // Gated elements show only in the modes listed by their rw-m-* classes.
@@ -363,7 +365,9 @@ export function createTouchControls(root, input, opts = {}) {
       if (style === 'wheel' || style === 'slider') setRaw(0);
       drag.up();
       zoneSide = 0;
-      src.moveX = 0; src.moveY = 0; src.sprint = false; src.pitch = 0;
+      src.moveX = 0; src.moveY = 0; src.pitch = 0;
+      run.stick = false;
+      src.sprint = run.button; // RUN may still be held
       if (!steerMode()) src.steer = 0;
       if (mode === 'tank') { src.throttle = 0; src.brake = 0; }
       wheel.classList.remove('rw-active');
@@ -398,8 +402,9 @@ export function createTouchControls(root, input, opts = {}) {
     if (mode === 'foot') {
       src.moveX = live ? nx : 0;
       src.moveY = live ? -ny : 0; // screen y grows downward; up is forward
-      src.sprint = rawMag > (stick.classList.contains('rw-sprint') ? SPRINT_OFF : SPRINT_AT);
-      stick.classList.toggle('rw-sprint', src.sprint);
+      run.stick = stickSprint(rawMag, run.stick);
+      src.sprint = run.stick || run.button;
+      stick.classList.toggle('rw-sprint', run.stick);
     } else if (mode === 'tank') {
       // Twin-stick tank (docs/ARMS.md section 3): up = forward demand,
       // down = brake then reverse, sideways = turn (pivot when |y| < 0.2).
@@ -903,7 +908,7 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'reload', label: 'Reload', icon: 'reload', text: 'RELOAD', modes: ['foot', 'car', 'boat'], input: 'reload',
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
-    press() { src.sprint = true; }, release() { src.sprint = false; }, buzz: false });
+    press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
   addAction({ id: 'phone', label: 'Phone', icon: 'phone', text: 'PHONE', input: 'phone' }); // SB:D4 (systems/phone.js)
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
@@ -919,6 +924,7 @@ export function createTouchControls(root, input, opts = {}) {
     for (const c of cleanups) c();
     src.steer = 0; src.throttle = 0; src.brake = 0; src.handbrake = false; src.boost = false;
     src.moveX = 0; src.moveY = 0; src.sprint = false; src.pitch = 0;
+    run.stick = false; run.button = false;
     raw = 0;
     btn.left = false; btn.right = false; zoneSide = 0;
     drag.up();

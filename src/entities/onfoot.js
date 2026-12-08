@@ -15,9 +15,11 @@ const ACCEL = 10; // 1/s, how quickly velocity follows the stick
 const TURN = 10; // 1/s, how quickly the body faces the travel direction
 const DRAIN = 1 / 8; // stamina per second of sprint (about 8 s from full)
 const REGEN = 1 / 5; // stamina per second while not sprinting
-const WINDED_UNTIL = 0.25; // after running dry, sprint again above this
+const WINDED_UNTIL = 0.25; // after running dry, sprint again above this (once the sprint is asked for afresh)
 const SPRINT_BLEND = 4; // 1/s, how quickly the gait eases between walk and sprint (no 2.5x jump)
-const SLIDE_MIN = 0.55; // sliding along a wall keeps at least this share of the wanted speed
+const MAG_TAU = 0.06; // s, the stick's magnitude is eased this much, so a thumb's wobble is not a pace wobble
+const RUN_FULL = 0.75; // sprinting, this much stick or more is the full run (the stick's sprint ring starts past it)
+const SLIDE_MIN = 0.7; // sliding along a wall, a post or a car keeps at least this share of the wanted speed (was 0.55)
 const SPEED_CAP = SPRINT * 1.2; // reported speed never exceeds this (a push-out is not a run)
 const STRIDE_LEN = 1.5; // meters per full walk cycle (two steps)
 const STEP_UP = 0.6; // m, the walker steps onto a walkable surface (a landmark stair) this far above or below its feet
@@ -32,6 +34,8 @@ export function createWalker(x, z, heading = 0) {
     moving: false, sprinting: false,
     stride: 0, radius: 0.35, stamina: 1,
     winded: false, gait: 0,
+    mag: 0, // the eased stick magnitude (0..1)
+    letGo: false, // the sprint input was let go since running dry (a winded walker runs again only on a fresh ask)
     col: null, // the collision world of the last step (findEnterable)
     // Combat actor fields (docs/COMBAT.md; systems/combat.js runs them).
     team: 'player', hp: 100, maxHp: 100, height: 1.8,
@@ -55,6 +59,64 @@ export function craftBox(c) {
 function groundAt(world, x, z) {
   const city = world && world.city;
   return !city || !city.isGround || city.isGround(x, z);
+}
+
+// Push (x, z) out of every craft body near the ground; writes the spot and
+// the last push's outward normal to CP. True when one pushed.
+const CP = { x: 0, z: 0, nx: 0, nz: 0 };
+function pushCrafts(w, crafts, nx, nz) {
+  let pushed = false;
+  CP.nx = 0;
+  CP.nz = 0;
+  for (let i = 0; i < crafts.length; i++) {
+    const c = crafts[i];
+    if (!c || !(c.y < 2)) continue;
+    const ex = nx - c.x, ez = nz - c.z;
+    if (ex > 8 || ex < -8 || ez > 8 || ez < -8) continue;
+    if (craftBox(c)) {
+      const o = pushOutOfRect(nx, nz, w.radius, c.x, c.z, c.heading, c.spec.length / 2, c.spec.width / 2, PUSH);
+      if (!(o.depth > 0)) continue;
+      // Remember a hit for combat: the car's own speed toward the walker
+      // from its middle (never the walker's, docs/PLAN_V3.md 2.3 item 5).
+      const ed = Math.sqrt(ex * ex + ez * ez) || 1;
+      const closing = (c.vx || 0) * (ex / ed) + (c.vz || 0) * (ez / ed);
+      if (closing > w.bumpV) {
+        w.bumpBy = c;
+        w.bumpV = closing;
+      }
+      nx = o.x;
+      nz = o.z;
+      CP.nx = o.nx;
+      CP.nz = o.nz;
+      pushed = true;
+      continue;
+    }
+    const rr = c.radius * 0.6 + w.radius;
+    const d2 = ex * ex + ez * ez;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2);
+    if (d > 1e-6) {
+      // Remember a hit for combat: the car's own speed toward the walker
+      // (never the walker's, docs/PLAN_V3.md 2.3 item 5).
+      const closing = (c.vx || 0) * (ex / d) + (c.vz || 0) * (ez / d);
+      if (closing > w.bumpV) {
+        w.bumpBy = c;
+        w.bumpV = closing;
+      }
+      CP.nx = ex / d;
+      CP.nz = ez / d;
+      nx = c.x + CP.nx * rr;
+      nz = c.z + CP.nz * rr;
+    } else {
+      nx = c.x + rr;
+      CP.nx = 1;
+      CP.nz = 0;
+    }
+    pushed = true;
+  }
+  CP.x = nx;
+  CP.z = nz;
+  return pushed;
 }
 
 export function stepWalker(w, controls, dt, world, camHeading = 0) {
@@ -87,15 +149,29 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
     if (mag > 1) mag = 1;
   } else mag = 0;
 
-  // Sprint and stamina.
-  if (w.winded && w.stamina >= WINDED_UNTIL) w.winded = false;
-  const wantSprint = !!(controls && controls.sprint) && mag > 0.1;
+  // The pace follows an eased magnitude (the direction stays the stick's):
+  // a thumb wobbling a few percent at 20 or 60 touch events a second is a
+  // steady pace, not a surge and a lag.
+  if (mag > 0) w.mag += (mag - w.mag) * Math.min(1, dt / MAG_TAU);
+  else w.mag = 0;
+  mag = w.mag > 1 ? 1 : w.mag;
+
+  // Sprint and stamina. Run dry, the walker walks until the sprint is let go
+  // and asked for again (the stick eased back off its ring, or RUN lifted):
+  // held all along, it walks on steadily instead of running two seconds,
+  // stalling one and running again (the owner's "runs, then slows, then
+  // runs").
+  const ask = !!(controls && controls.sprint);
+  if (!ask) w.letGo = true;
+  if (w.winded && w.stamina >= WINDED_UNTIL && w.letGo) w.winded = false;
+  const wantSprint = ask && mag > 0.1;
   w.sprinting = wantSprint && !w.winded && w.stamina > 0;
   if (w.sprinting) {
     w.stamina -= DRAIN * dt;
     if (w.stamina <= 0) {
       w.stamina = 0;
       w.winded = true;
+      w.letGo = false;
     }
   } else {
     w.stamina = Math.min(1, w.stamina + REGEN * dt);
@@ -105,7 +181,10 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   // change of pace, never a surge and a stall (H4).
   const gk = Math.min(1, SPRINT_BLEND * dt);
   w.gait += ((w.sprinting ? 1 : 0) - w.gait) * gk;
-  const target = (WALK + (SPRINT - WALK) * w.gait) * mag;
+  // Sprinting, any stick past RUN_FULL is the full run (the run's pace does
+  // not ride on how far past the sprint ring the thumb sits).
+  const runShare = mag >= RUN_FULL ? 1 : mag / RUN_FULL;
+  const target = WALK * mag + (SPRINT * runShare - WALK * mag) * w.gait;
 
   // Smooth acceleration toward the wanted velocity.
   const k = Math.min(1, ACCEL * dt);
@@ -172,49 +251,36 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   // its rectangle (R6: the walker slides along its side, never into its
   // nose); then the walls again, so a car never pushes the walker into one.
   const crafts = world && world.crafts;
-  if (crafts) {
-    let pushed = false;
-    for (let i = 0; i < crafts.length; i++) {
-      const c = crafts[i];
-      if (!c || !(c.y < 2)) continue;
-      const ex = nx - c.x, ez = nz - c.z;
-      if (ex > 8 || ex < -8 || ez > 8 || ez < -8) continue;
-      if (craftBox(c)) {
-        const o = pushOutOfRect(nx, nz, w.radius, c.x, c.z, c.heading, c.spec.length / 2, c.spec.width / 2, PUSH);
-        if (!(o.depth > 0)) continue;
-        // Remember a hit for combat: the car's own speed toward the walker
-        // from its middle (never the walker's, docs/PLAN_V3.md 2.3 item 5).
-        const ed = Math.sqrt(ex * ex + ez * ez) || 1;
-        const closing = (c.vx || 0) * (ex / ed) + (c.vz || 0) * (ez / ed);
-        if (closing > w.bumpV) {
-          w.bumpBy = c;
-          w.bumpV = closing;
+  if (crafts && pushCrafts(w, crafts, nx, nz)) {
+    nx = CP.x;
+    nz = CP.z;
+    // Slide along a car as along a wall (head on into a parked car's end
+    // it crawled at a seventh of the pace): keep the sideways part of the
+    // wanted move, at least SLIDE_MIN of it.
+    if (mag > 0 && (CP.nx !== 0 || CP.nz !== 0)) {
+      const wx = dx * target * dt, wz = dz * target * dt;
+      const want = Math.hypot(wx, wz);
+      const got = Math.hypot(nx - ox, nz - oz);
+      if (want > 1e-6 && got < want * SLIDE_MIN) {
+        const dn = wx * CP.nx + wz * CP.nz;
+        let tx = wx - dn * CP.nx, tz = wz - dn * CP.nz;
+        const tl = Math.hypot(tx, tz);
+        if (tl > 1e-6) {
+          const sc = (want * SLIDE_MIN) / tl;
+          tx *= sc;
+          tz *= sc;
+          // The glide is pushed out of every craft once more, never left in one.
+          if (pushCrafts(w, crafts, ox + tx, oz + tz)) {
+            nx = CP.x;
+            nz = CP.z;
+          } else {
+            nx = ox + tx;
+            nz = oz + tz;
+          }
         }
-        nx = o.x;
-        nz = o.z;
-        pushed = true;
-        continue;
       }
-      const rr = c.radius * 0.6 + w.radius;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2);
-      if (d > 1e-6) {
-        // Remember a hit for combat: the car's own speed toward the walker
-        // (never the walker's, docs/PLAN_V3.md 2.3 item 5).
-        const closing = (c.vx || 0) * (ex / d) + (c.vz || 0) * (ez / d);
-        if (closing > w.bumpV) {
-          w.bumpBy = c;
-          w.bumpV = closing;
-        }
-        nx = c.x + (ex / d) * rr;
-        nz = c.z + (ez / d) * rr;
-      } else {
-        nx = c.x + rr;
-      }
-      pushed = true;
     }
-    if (pushed && col) {
+    if (col) {
       const r = col.resolveCircle(nx, nz, w.radius, cy);
       nx = r.x;
       nz = r.z;
