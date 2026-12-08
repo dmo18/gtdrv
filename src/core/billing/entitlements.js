@@ -123,10 +123,9 @@ export function upsertRecord(ent, rec) {
     return true;
   }
   const old = ent.records[i];
-  if (old.state === 'revoked') {
-    if (r.state === 'owned') return false;
-  } else if (r.state === 'owned' && r.issuedAt <= old.issuedAt) return false;
-  if (old.sig === r.sig && old.state === r.state) return false;
+  // Same state is no change, whatever the sig or issuedAt: ECDSA signatures are
+  // randomized, so a re-signed copy of the same fact must not count as a change.
+  if (old.state === 'revoked' || old.state === r.state) return false;
   ent.records[i] = r;
   return true;
 }
