@@ -1,7 +1,7 @@
 {
   "item": "bodies",
   "pass": true,
-  "ms": 186287,
+  "ms": 171444,
   "map": "south-beach",
   "size": [
     780,
@@ -35,8 +35,8 @@
     "Normal_street20_triangles": 218471,
     "Normal_street20_programs": 58,
     "Normal_street20_carTriangles": 36396,
-    "Normal_street20_drawMs": 8.21,
-    "Normal_street20_worstDrawMs": 12.3,
+    "Normal_street20_drawMs": 6.24,
+    "Normal_street20_worstDrawMs": 7.2,
     "Normal_triangleBudget": 330000
   },
   "pictures": [

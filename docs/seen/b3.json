@@ -1,7 +1,7 @@
 {
   "item": "b3",
   "pass": true,
-  "ms": 34619,
+  "ms": 34437,
   "map": "south-beach",
   "size": [
     780,
@@ -12,11 +12,11 @@
     "fronts": 60,
     "mapNames": 38,
     "cafeTables": 84,
-    "planMs": 3,
-    "meshBuildMs": 37.6,
+    "planMs": 3.3,
+    "meshBuildMs": 28.8,
     "meshTrianglesAll": 29394,
     "neonSignsNormal": 40,
-    "cityBuildMs": 440,
+    "cityBuildMs": 501,
     "calls_8th": 123,
     "triangles_8th": 176258,
     "callsAdded_8th": 5,
@@ -32,7 +32,7 @@
     "programsLow": 46,
     "neonSignsLow": 12,
     "meshTrianglesAllLow": 17298,
-    "meshBuildMsLow": 14.5,
+    "meshBuildMsLow": 9.2,
     "failed": 0
   },
   "pictures": [
