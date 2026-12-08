@@ -1,19 +1,28 @@
-import { ensureUiTokens } from './tokens.js';
+import { ensureUiTokens, uiIcon } from './tokens.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
 // (systems/wallet.js), so there is one buy flow for them.
-// Every touch target is at least 48 px, every text 16 px; the panel fits 640 x 360.
-// Two panes: the things on sale on the left (the list scrolls when it must),
-// the colors, the price line and BUY on the right. The look is ui/tokens.js.
+// Every touch target is at least 48 px, every text 14 px or more (most 16); the panel fits 690 x 280.
+// Clothing: two panes, the outfits on the left (the list scrolls when it
+// must), the price line and BUY on the right.
+// Showroom (owner feedback 2026-12-08, "you can't see the pictures of the
+// cars"): every car is a tile with its picture (render/carthumbs.js draws
+// the real car mesh into the tile's canvas), its name and its price. A tap
+// opens the car up close: a big turning picture, the colors, four plain
+// bars (speed, handling, toughness, room), BUY and BACK. After a buy a card
+// says where the car is, how to get in and how to drive it (core/carcard.js
+// howToUse). CLOSE is in the head, always on screen. The look is ui/tokens.js.
 const CSS = `
 .rw-store { position: absolute; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   background: rgba(4, 6, 10, 0.45); pointer-events: auto; touch-action: none; }
 .rw-store.rw-store-open { display: flex; }
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-store.rw-store-open > .rw-store-box { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
-.rw-store-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
-.rw-store-head { flex: none; padding-left: var(--ui-s1); }
+.rw-store-box { position: relative; width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
+.rw-store-paint-on { height: 100%; }
+.rw-store-head { flex: none; padding-left: var(--ui-s1); gap: var(--ui-s2); }
+.rw-store-head .rw-ui-btn { padding: 0 var(--ui-s3); }
 .rw-store-cols { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-s3); }
 .rw-store-grid { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-s2); align-content: start; padding: 2px; }
@@ -26,7 +35,7 @@ const CSS = `
 .rw-store-item.rw-poor small { color: var(--ui-warn); }
 .rw-store-item.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
 .rw-store-side { flex: 0 0 204px; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
-.rw-store-paints { flex: none; display: grid; grid-template-columns: repeat(4, 48px); gap: 4px; }
+.rw-store-paints { flex: none; display: grid; grid-template-columns: repeat(6, 48px); gap: 4px; }
 .rw-store-paint { width: 48px; height: 48px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); padding: 0; touch-action: manipulation; }
 .rw-store-paint.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
 .rw-store-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; align-items: center; font-weight: 500; font-size: var(--ui-t-body); line-height: 1.25; color: var(--ui-text); }
@@ -35,27 +44,69 @@ const CSS = `
 .rw-store-buy { flex: 1.5 1 0; }
 .rw-store-buy[disabled] { background: var(--ui-raise); color: var(--ui-dim); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 1; }
 @media (min-height: 400px) { .rw-store-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-store-item { min-height: 64px; } }
-/* a store without colors on a narrow phone: two wider columns, so the dots and the price stay on one line */
 @media (max-width: 739px) { .rw-store-plain .rw-store-item { padding: 4px 8px; } }
 @media (max-width: 679px) { .rw-store-plain .rw-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 740 px wide or more (any height from 360): the sixteen cars in four columns, no scrolling */
+/* the showroom: picture tiles, four across from 740 px, three below */
+.rw-store-paint-on .rw-store-side { display: none; }
+.rw-store-paint-on .rw-store-item { padding: 4px 6px 6px; justify-content: flex-start; gap: 0; }
+.rw-store-paint-on .rw-store-grid { grid-auto-rows: max-content; }
+.rw-store-pic { display: block; flex: none; width: 100%; height: 70px; object-fit: contain; border-radius: 8px; background: #232833; margin-bottom: 4px; }
+@media (max-height: 300px) { .rw-store-pic { height: 54px; } }
 @media (min-width: 740px) { .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* short screens (748x285, 690x280): the colors in two rows of six so BUY and CLOSE stay on screen; the cars scroll beside them */
+/* the car up close */
+.rw-store-detail { flex: 1 1 auto; min-height: 0; display: none; gap: var(--ui-s3); }
+.rw-store-card .rw-store-cols { display: none; }
+.rw-store-card .rw-store-detail { display: flex; }
+.rw-store-dl { flex: 1 1 52%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
+.rw-store-big { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--ui-r-card); background: #232833; box-shadow: inset 0 0 0 1px var(--ui-line); }
+.rw-store-dr { flex: 1 1 48%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.rw-store-dname { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); }
+.rw-store-dname b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-dname span { flex: none; font-size: 18px; font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; }
+.rw-store-dname span.rw-owned { color: var(--ui-good); }
+.rw-store-stats { flex: none; display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; align-items: center; column-gap: 8px; row-gap: 6px; }
+.rw-store-stats span { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.rw-store-stats i { display: block; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-store-stats i b { display: block; height: 100%; border-radius: 6px; background: var(--ui-teal); }
+.rw-store-stats small { font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-dmsg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: 16px; line-height: 1.25; display: flex; align-items: center; }
+.rw-store-dfoot { flex: none; display: flex; gap: var(--ui-s2); margin-top: auto; }
+.rw-store-dfoot .rw-store-buy { flex: 2 1 0; }
+/* after a buy: how to use it */
+.rw-store-howto { position: absolute; left: var(--ui-s3); right: var(--ui-s3); bottom: var(--ui-s3); top: 60px; display: none; flex-direction: column; gap: 6px;
+  padding: var(--ui-s2) var(--ui-s3); border-radius: var(--ui-r-card); background: #1b2029; box-shadow: inset 0 0 0 2px var(--ui-teal), var(--ui-shadow-card); overflow: hidden; }
+.rw-store-howto.rw-on { display: flex; }
+.rw-store-howto h3 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--ui-teal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-howto p { margin: 0; font-size: 16px; line-height: 1.25; }
+.rw-store-howto ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.rw-store-howto li { font-size: 16px; line-height: 1.25; padding-left: 14px; position: relative; }
+.rw-store-howto li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 6px; height: 6px; border-radius: 3px; background: var(--ui-accent-hi); }
+.rw-store-howto .rw-store-foot { margin-top: auto; }
 @media (max-height: 300px) {
-  .rw-store-paint-on .rw-store-side { flex-basis: 308px; }
-  .rw-store-paint-on .rw-store-paints { grid-template-columns: repeat(6, 48px); }
-  .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rw-store-box { padding: 4px var(--ui-s2) var(--ui-s2); gap: 4px; }
+  .rw-store-plain .rw-store-cols { gap: var(--ui-s2); }
+  .rw-store-dmsg { display: none; }
+  .rw-store-stats { row-gap: 3px; }
+  .rw-store-stats span { font-size: 15px; }
+  .rw-store-dr { gap: 4px; }
+  .rw-store-howto { top: 54px; padding: 4px var(--ui-s2); gap: 3px; }
+  .rw-store-howto h3 { font-size: 18px; }
+  .rw-store-howto p, .rw-store-howto li { font-size: 15px; line-height: 1.2; }
 }
 `;
 // 'CORAL MOTORS' (the sign) reads as a title here: 'Coral Motors'.
 const titleCase = (t) => String(t || '').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+// Canvas sizes in pixels (the drawing buffer): a tile's picture and the big one.
+export const THUMB_W = 256, THUMB_H = 112, BIG_W = 512, BIG_H = 288;
 
 /**
- * handlers: { onPick(id), onPaint(i), onAction(), onClose(), onTune() }.
- * Returns { show(view, swatches, extra), hide(), isOpen() } or null without a DOM.
+ * handlers: { onPick(id), onPaint(i), onAction(), onClose(), onTune(), onBack(), onGo() }.
+ * Returns { show(view, swatches, extra), hide(), isOpen(), pics(), showHowTo(card), hideHowTo() }
+ * or null without a DOM.
  * swatches: optional { itemId: [colors] } drawn as dots on an item's line.
  * extra: optional { tune: true } shows the TUNE MY CAR button in the head.
+ * pics(): { thumbs: { id: canvas }, big: canvas, card: picked car id or '' } for render/carthumbs.js.
  */
 export function createShopPanel(uiRoot, handlers) {
   if (!uiRoot || typeof document === 'undefined') return null;
@@ -65,6 +116,12 @@ export function createShopPanel(uiRoot, handlers) {
     if (text) e.textContent = text;
     parent.appendChild(e);
     return e;
+  };
+  const button = (cls, parent, text, fn) => {
+    const b = mk('button', cls, parent, text);
+    b.type = 'button';
+    b.addEventListener('click', fn);
+    return b;
   };
   ensureUiTokens(document);
   const style = document.createElement('style');
@@ -77,36 +134,75 @@ export function createShopPanel(uiRoot, handlers) {
   const titleEl = mk('h2', 'rw-ui-title', head);
   const balEl = mk('span', 'rw-store-bal rw-ui-chip', head);
   // The showroom's way to the Tuning screen (systems/tuning.js) for the player's own car.
-  const tuneBtn = mk('button', 'rw-store-tune rw-ui-btn', head, 'TUNE MY CAR');
-  tuneBtn.type = 'button';
+  const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'TUNE MY CAR', () => { if (handlers.onTune) handlers.onTune(); });
   tuneBtn.dataset.role = 'store-tune';
   tuneBtn.style.display = 'none';
-  tuneBtn.addEventListener('click', () => { if (handlers.onTune) handlers.onTune(); });
+  // CLOSE stays in the head, on screen in every view.
+  const closeBtn = button('rw-store-close rw-ui-btn', head, 'CLOSE', () => handlers.onClose());
+  closeBtn.dataset.role = 'store-close';
   const cols = mk('div', 'rw-store-cols', box);
   const grid = mk('div', 'rw-store-grid', cols);
   const side = mk('div', 'rw-store-side', cols);
-  const paints = mk('div', 'rw-store-paints', side);
   const msgEl = mk('div', 'rw-store-msg', side);
   msgEl.setAttribute('aria-live', 'polite');
   const foot = mk('div', 'rw-store-foot', side);
-  const buyBtn = mk('button', 'rw-store-btn rw-store-buy rw-ui-btn rw-ui-primary', foot, 'BUY');
-  buyBtn.type = 'button';
-  buyBtn.addEventListener('click', () => handlers.onAction());
-  const closeBtn = mk('button', 'rw-store-btn rw-store-close rw-ui-btn', foot, 'CLOSE');
-  closeBtn.type = 'button';
-  closeBtn.addEventListener('click', () => handlers.onClose());
+  const buyBtn = button('rw-store-btn rw-store-buy rw-ui-btn rw-ui-primary', foot, 'BUY', () => handlers.onAction());
+  // The car up close (the showroom).
+  const detail = mk('div', 'rw-store-detail', box);
+  const dl = mk('div', 'rw-store-dl', detail);
+  const big = mk('canvas', 'rw-store-big', dl);
+  big.width = BIG_W;
+  big.height = BIG_H;
+  big.setAttribute('role', 'img');
+  big.dataset.role = 'store-big';
+  const paints = mk('div', 'rw-store-paints', dl);
+  const dr = mk('div', 'rw-store-dr', detail);
+  const dname = mk('div', 'rw-store-dname', dr);
+  const dnameB = mk('b', '', dname);
+  const dprice = mk('span', '', dname);
+  const stats = mk('div', 'rw-store-stats', dr);
+  stats.dataset.role = 'store-stats';
+  const dmsg = mk('div', 'rw-store-dmsg', dr);
+  dmsg.setAttribute('aria-live', 'polite');
+  const dfoot = mk('div', 'rw-store-dfoot', dr);
+  // One BUY button: in the side pane (clothing), moved into the car up close (showroom).
+  const back = button('rw-store-btn rw-store-back rw-ui-btn', dfoot, '', () => { if (handlers.onBack) handlers.onBack(); });
+  back.innerHTML = uiIcon('back');
+  back.appendChild(document.createTextNode('BACK'));
+  back.dataset.role = 'store-back';
+  // After a buy: where it is and how to drive it.
+  const howto = mk('div', 'rw-store-howto', box);
+  howto.setAttribute('role', 'dialog');
+  howto.dataset.role = 'store-howto';
+  const hTitle = mk('h3', '', howto);
+  const hWhere = mk('p', '', howto);
+  const hList = mk('ul', '', howto);
+  const hFoot = mk('div', 'rw-store-foot', howto);
+  const hGo = button('rw-store-btn rw-store-go rw-ui-btn rw-ui-primary', hFoot, 'GO TO IT', () => { if (handlers.onGo) handlers.onGo(); });
+  hGo.dataset.role = 'store-go';
+  const hOk = button('rw-store-btn rw-store-ok rw-ui-btn', hFoot, 'KEEP SHOPPING', () => { howto.classList.remove('rw-on'); });
+  hOk.dataset.role = 'store-ok';
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
-  let open = false, builtFor = '', itemEls = {}, paintEls = [];
+  let open = false, builtFor = '', itemEls = {}, paintEls = [], thumbs = {}, statEls = [], cardId = '';
 
   function rebuild(view, swatches) {
     grid.textContent = '';
     paints.textContent = '';
     itemEls = {};
     paintEls = [];
+    thumbs = {};
+    const cars = !!view.paints;
     for (const l of view.lines) {
       const b = mk('button', 'rw-store-item', grid);
       b.type = 'button';
       b.dataset.item = l.id;
+      if (cars) {
+        const c = mk('canvas', 'rw-store-pic', b);
+        c.width = THUMB_W;
+        c.height = THUMB_H;
+        c.dataset.pic = l.id;
+        thumbs[l.id] = c;
+      }
       mk('span', '', b, l.name);
       const sub = mk('small', '', b);
       const sw = swatches && swatches[l.id];
@@ -115,20 +211,46 @@ export function createShopPanel(uiRoot, handlers) {
       itemEls[l.id].state.style.fontStyle = 'normal';
       b.addEventListener('click', () => handlers.onPick(l.id));
     }
-    paints.style.display = view.paints ? 'grid' : 'none';
-    box.classList.toggle('rw-store-paint-on', !!view.paints);
-    box.classList.toggle('rw-store-plain', !view.paints);
-    if (view.paints) {
+    box.classList.toggle('rw-store-paint-on', cars);
+    box.classList.toggle('rw-store-plain', !cars);
+    if (cars) {
       view.paints.forEach((p, i) => {
-        const b = mk('button', 'rw-store-paint', paints);
-        b.type = 'button';
+        const b = button('rw-store-paint', paints, '', () => handlers.onPaint(i));
         b.dataset.paint = String(i);
         b.style.background = hex(p[1]);
         b.setAttribute('aria-label', p[0]);
-        b.addEventListener('click', () => handlers.onPaint(i));
         paintEls.push(b);
       });
     }
+  }
+  function showCard(card) {
+    cardId = card ? card.id : '';
+    box.classList.toggle('rw-store-card', !!card);
+    const home = card ? dfoot : foot;
+    if (buyBtn.parentNode !== home) home.insertBefore(buyBtn, home.firstChild);
+    if (!card) return;
+    dnameB.textContent = card.name;
+    dprice.textContent = card.priceText;
+    dprice.classList.toggle('rw-owned', card.owned);
+    big.setAttribute('aria-label', 'Picture of the ' + card.name);
+    if (statEls.length !== card.stats.length) {
+      stats.textContent = '';
+      statEls = card.stats.map(() => {
+        const label = mk('span', '', stats);
+        const bar = mk('i', '', stats);
+        const fill = mk('b', '', bar);
+        bar.setAttribute('role', 'img');
+        return { label, bar, fill, word: mk('small', '', stats) };
+      });
+    }
+    card.stats.forEach((s, i) => {
+      const e = statEls[i];
+      e.label.textContent = s.label;
+      e.fill.style.width = Math.round(s.value * 100) + '%';
+      e.bar.setAttribute('aria-label', s.label + ': ' + s.text);
+      e.bar.dataset.stat = s.id;
+      e.word.textContent = s.text;
+    });
   }
   return {
     show(view, swatches, extra) {
@@ -149,7 +271,9 @@ export function createShopPanel(uiRoot, handlers) {
         it.el.setAttribute('aria-label', l.name + ', ' + (l.owned ? l.state.toLowerCase() : l.price + ' points'));
       }
       for (let i = 0; i < paintEls.length; i++) paintEls[i].classList.toggle('rw-pick', i === view.paint);
+      showCard(view.card || null);
       msgEl.textContent = view.message;
+      dmsg.textContent = view.message;
       buyBtn.textContent = view.action.label;
       buyBtn.disabled = !view.action.enabled;
       open = true;
@@ -157,9 +281,22 @@ export function createShopPanel(uiRoot, handlers) {
     },
     hide() {
       open = false;
+      howto.classList.remove('rw-on');
       panel.classList.remove('rw-store-open');
     },
     isOpen: () => open,
+    pics: () => ({ thumbs, big, card: cardId }),
+    /** The card after a buy (core/carcard.js howToUse): where, how to get in, three control lines. */
+    showHowTo(h) {
+      hTitle.textContent = h.title;
+      hWhere.textContent = h.where + ' ' + h.enter;
+      hList.textContent = '';
+      for (const line of h.controls) mk('li', '', hList, line);
+      mk('li', '', hList, h.gps);
+      howto.classList.add('rw-on');
+    },
+    hideHowTo() { howto.classList.remove('rw-on'); },
+    get howToOpen() { return howto.classList.contains('rw-on'); },
   };
 }
 
@@ -192,6 +329,17 @@ const HUD_CSS = SHOP_HUD_HIDES.map((s) => '.rw-inshop ' + s).join(', ') + ` { di
 .rw-shophud-tag i { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 11px solid var(--rw-shop-c, #ffd34d); }
 .rw-shophud-tag.rw-here span { background: #ffd34d; color: #1a120d; font-size: 18px; box-shadow: 0 0 18px rgba(255, 211, 77, 0.6); }
 .rw-shophud-tag.rw-here i { border-top-color: #ffd34d; }
+/* the way out and the car on show (owner feedback 2026-12-08: "hard to navigate around" in a store) */
+.rw-shophud-tag.rw-mark-exit span { box-shadow: inset 0 0 0 2px #7fe3a0; }
+.rw-shophud-tag.rw-mark-exit i { border-top-color: #7fe3a0; }
+.rw-shophud-tag.rw-mark-exit.rw-behind i { display: none; }
+.rw-shophud-tag.rw-mark-show span { box-shadow: inset 0 0 0 2px #8fd6ff; font-weight: 700; }
+.rw-shophud-tag.rw-mark-show i { border-top-color: #8fd6ff; }
+.rw-shophud-hint { position: absolute; left: 50%; bottom: calc(var(--ui-sb, 0px) + 8px); transform: translateX(-50%); max-width: calc(100% - 340px); padding: 6px 14px;
+  border-radius: 12px; background: rgba(12, 14, 20, 0.7); font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none; }
+.rw-shophud-hint.rw-on { display: block; }
+.rw-shoppanel .rw-shophud-tag, .rw-shoppanel .rw-shophud-hint { visibility: hidden; }
+@media (max-width: 739px) { .rw-shophud-hint { font-size: 15px; max-width: calc(100% - 300px); } }
 @media (prefers-reduced-motion: reduce) { .rw-inshop .rw-enter:not(.rw-dim) .rw-face { animation: none; } }
 `;
 const EXIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H6v16h8"/><path d="M10 12h10M17 8l4 4-4 4"/></svg>';
@@ -228,24 +376,65 @@ export function createShopHud(uiRoot, handlers = {}) {
   exit.setAttribute('aria-label', 'Leave the shop');
   exit.innerHTML = EXIT_ICON + '<b>EXIT</b>';
   const name = mk('div', 'rw-shophud-name', bar);
-  const tag = mk('div', 'rw-shophud-tag', root);
-  tag.dataset.role = 'shop-tag';
-  const tagText = mk('span', '', tag);
-  mk('i', '', tag);
+  // A tag hung over a point of the room: { el, text, tx, ty, vis }.
+  const makeTag = (cls, role) => {
+    const el = mk('div', 'rw-shophud-tag' + (cls ? ' ' + cls : ''), root);
+    el.dataset.role = role;
+    const text = mk('span', '', el);
+    mk('i', '', el);
+    return { el, text, tx: -1e4, ty: 0, vis: false, say: '' };
+  };
+  const counterT = makeTag('', 'shop-tag');
+  const exitT = makeTag('rw-mark-exit', 'shop-exit-tag');
+  const showT = makeTag('rw-mark-show', 'shop-show-tag');
+  const tag = counterT.el, tagText = counterT.text;
+  // The hint line at the bottom while away from the counter.
+  const hint = mk('div', 'rw-shophud-hint', root);
+  hint.dataset.role = 'shop-hint';
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) bar.addEventListener(t, (e) => e.stopPropagation());
   exit.addEventListener('click', () => { if (handlers.onLeave) handlers.onLeave(); });
-  let shown = false, here = null, lines = counterTag(''), tx = -1e4, ty = 0, vis = false;
-  const off = () => {
-    tag.style.transform = 'translate(-9999px, 0)';
-    tx = -1e4;
-    vis = false;
+  let shown = false, here = null, lines = counterTag(''), hintOn = false;
+  const off = (T) => {
+    if (!T.vis && T.tx === -1e4) return;
+    T.el.style.transform = 'translate(-9999px, 0)';
+    T.tx = -1e4;
+    T.vis = false;
   };
+  const say = (T, text) => { if (T.say !== text) { T.say = text; T.text.textContent = text; } };
+  // World to screen with the camera's own matrices (one frame old at most). False when behind the camera.
+  const S = { x: 0, y: 0, behind: false };
+  function project(cam, point) {
+    const V = cam.matrixWorldInverse && cam.matrixWorldInverse.elements, M = cam.projectionMatrix && cam.projectionMatrix.elements;
+    const W = uiRoot.clientWidth || 0, H = uiRoot.clientHeight || 0;
+    if (!V || !M || !W) return false;
+    const x = point.x, y = point.y, z = point.z;
+    const vx = V[0] * x + V[4] * y + V[8] * z + V[12], vy = V[1] * x + V[5] * y + V[9] * z + V[13], vz = V[2] * x + V[6] * y + V[10] * z + V[14];
+    const cx = M[0] * vx + M[4] * vy + M[8] * vz + M[12], cy = M[1] * vx + M[5] * vy + M[9] * vz + M[13], cw = M[3] * vx + M[7] * vy + M[11] * vz + M[15];
+    S.behind = !(cw > 0.1);
+    if (S.behind) return true;
+    S.x = Math.round((cx / cw * 0.5 + 0.5) * W);
+    S.y = Math.round((0.5 - cy / cw * 0.5) * H);
+    return true;
+  }
+  function put(T, sx, sy) {
+    if (T.vis && Math.abs(sx - T.tx) < 1 && Math.abs(sy - T.ty) < 1) return;
+    T.tx = sx; T.ty = sy; T.vis = true;
+    T.el.style.transform = 'translate(' + sx + 'px, ' + sy + 'px) translate(-50%, -100%)';
+  }
+  // A tag over a point, held on screen near the edge it would leave by, clear of the top bar and the points.
+  function hang(T, cam, point) {
+    if (!point || !project(cam, point)) { off(T); return; }
+    const W = uiRoot.clientWidth, H = uiRoot.clientHeight;
+    if (S.behind || S.x < -W * 0.25 || S.x > W * 1.25 || S.y > H) { off(T); return; }
+    put(T, Math.max(130, Math.min(W - 130, S.x)), Math.max(88, Math.min(H - 40, S.y)));
+  }
 
   return {
     show(shop) {
       name.textContent = shop.name || '';
       lines = counterTag(shop.counter);
       tag.style.setProperty('--rw-shop-c', shop.color || '#ffd34d');
+      hint.textContent = shop.hint || '';
       here = null;
       shown = true;
       uiRoot.classList.add('rw-inshop');
@@ -253,11 +442,17 @@ export function createShopHud(uiRoot, handlers = {}) {
     hide() {
       shown = false;
       uiRoot.classList.remove('rw-inshop');
-      off();
+      off(counterT); off(exitT); off(showT);
+      hint.classList.remove('rw-on');
+      hintOn = false;
     },
     isShown: () => shown,
     get tagText() { return tagText.textContent; },
-    place(cam, point, atCounter) {
+    /**
+     * Hang the tags: the counter over `point`; marks (optional): { exit, show, showText }
+     * the door (a tag over it in view; behind the camera, held at the bottom edge) and the car on show.
+     */
+    place(cam, point, atCounter, marks = null) {
       if (!shown || !cam || !point) return;
       const h = !!atCounter;
       if (h !== here) {
@@ -265,22 +460,24 @@ export function createShopHud(uiRoot, handlers = {}) {
         tagText.textContent = h ? lines.near : lines.away;
         tag.classList.toggle('rw-here', h);
       }
-      // World to screen with the camera's own matrices (one frame old at most).
-      const V = cam.matrixWorldInverse && cam.matrixWorldInverse.elements, M = cam.projectionMatrix && cam.projectionMatrix.elements;
-      if (!V || !M) return;
-      const x = point.x, y = point.y, z = point.z;
-      const vx = V[0] * x + V[4] * y + V[8] * z + V[12], vy = V[1] * x + V[5] * y + V[9] * z + V[13], vz = V[2] * x + V[6] * y + V[10] * z + V[14];
-      const cx = M[0] * vx + M[4] * vy + M[8] * vz + M[12], cy = M[1] * vx + M[5] * vy + M[9] * vz + M[13], cw = M[3] * vx + M[7] * vy + M[11] * vz + M[15];
-      const W = uiRoot.clientWidth || 0, H = uiRoot.clientHeight || 0;
-      if (!(cw > 0.1) || !W) { if (vis) off(); return; }
-      let sx = Math.round((cx / cw * 0.5 + 0.5) * W), sy = Math.round((0.5 - cy / cw * 0.5) * H);
-      if (sx < -W * 0.25 || sx > W * 1.25 || sy > H) { if (vis) off(); return; }
-      // Held on screen near the edge it would leave by, clear of the top bar and the points.
-      sx = Math.max(130, Math.min(W - 130, sx));
-      sy = Math.max(88, Math.min(H - 40, sy));
-      if (vis && Math.abs(sx - tx) < 1 && Math.abs(sy - ty) < 1) return;
-      tx = sx; ty = sy; vis = true;
-      tag.style.transform = 'translate(' + sx + 'px, ' + sy + 'px) translate(-50%, -100%)';
+      hang(counterT, cam, point);
+      const wantHint = !h && !!hint.textContent;
+      if (wantHint !== hintOn) { hintOn = wantHint; hint.classList.toggle('rw-on', wantHint); }
+      if (!marks) return;
+      // The door: over it when in view; behind the player, a note at the bottom left of the hint.
+      if (marks.exit && project(cam, marks.exit)) {
+        const W = uiRoot.clientWidth, H = uiRoot.clientHeight;
+        const back = S.behind || S.y > H || S.x < 0 || S.x > W;
+        say(exitT, back ? 'Door: behind you' : 'Door: walk out to leave');
+        exitT.el.classList.toggle('rw-behind', back);
+        if (back && h) off(exitT); // at the counter the prompt strip has the bottom
+        else if (back) put(exitT, Math.round(W / 2), H - (hintOn ? 56 : 12));
+        else put(exitT, Math.max(130, Math.min(W - 130, S.x)), Math.max(88, Math.min(H - 40, S.y)));
+      } else off(exitT);
+      if (marks.show) {
+        say(showT, marks.showText || 'On show');
+        hang(showT, cam, marks.show);
+      } else off(showT);
     },
   };
 }

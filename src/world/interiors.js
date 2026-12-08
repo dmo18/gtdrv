@@ -27,8 +27,10 @@ export const COUNTER_R = 1.7; // m from the counter's customer spot that offers 
 // names of render/interiormesh.js; `neon` is the shop's light color.
 export const ROOMS = {
   showroom: { w: 12, d: 10.5, h: 3.6, counter: { u0: 2.6, u1: 5.2, v: 7.6 }, floor: 'tile', wall: 'white', trim: 'mint', accent: 'coral', neon: 'coral' },
-  gear: { w: 8, d: 7.5, h: 3.2, counter: { u0: -1.6, u1: 1.6, v: 5.2 }, floor: 'concrete', wall: 'sea', trim: 'wood', accent: 'steel', neon: 'aqua' },
-  clothing: { w: 8, d: 7.5, h: 3.2, counter: { u0: 1.4, u1: 3.6, v: 3.9 }, floor: 'wood', wall: 'cream', trim: 'blush', accent: 'teal', neon: 'lime' },
+  // Owner feedback 2026-12-08 ("in a store it's hard to navigate around"): the two small rooms were 8 by 7.5 m with
+  // props in the aisles; the gear room is now 9 m deep and the clothing room 10 by 9 m, the aisles 1.8 m or more.
+  gear: { w: 8, d: 9, h: 3.2, counter: { u0: -1.6, u1: 1.6, v: 6.3 }, floor: 'concrete', wall: 'sea', trim: 'wood', accent: 'steel', neon: 'aqua' },
+  clothing: { w: 10, d: 9, h: 3.4, counter: { u0: 1.8, u1: 4.3, v: 4.7 }, floor: 'wood', wall: 'cream', trim: 'blush', accent: 'teal', neon: 'lime' },
 };
 
 // Every prop kind render/interiormesh.js knows how to build.
@@ -82,6 +84,10 @@ export function roomLayout(id) {
   seg(-hw - r, WALL_T - r, -DOOR_HALF - r, WALL_T - r, r, H);
   seg(DOOR_HALF + r, WALL_T - r, hw + r, WALL_T - r, r, H);
   seg(-DOOR_HALF - r, -1.2, DOOR_HALF + r, -1.2, r, H); // behind the doorway: nobody walks out through the pocket
+  // Square door jambs: the rounded wall ends left a pocket beside the opening where a walker stood half in the
+  // wall, neither in the room nor in the doorway; these fill it, so the way out is the opening itself.
+  circle(-DOOR_HALF - 0.3, WALL_T - 0.3, 0.3, H);
+  circle(DOOR_HALF + 0.3, WALL_T - 0.3, 0.3, H);
   // The counter (drawn as a prop: base, top, till, a small sign) and its solid.
   const c = R.counter, cu = (c.u0 + c.u1) / 2;
   seg(c.u0 + 0.35, c.v, c.u1 - 0.35, c.v, 0.4, 1.1);
@@ -120,50 +126,48 @@ export function roomLayout(id) {
     }
     prop('plant', { u: c.u0 + 0.22, v: c.v - 0.1, y: 1.06, s: 0.45 });
   } else if (id === 'gear') {
-    // A lit wall of weapons behind a glass case, shelves of kit, lockers, a range target.
+    // A lit wall of weapons behind a glass case, shelves of kit, lockers, a range target; the middle kept clear.
     prop('weaponwall', { wall: 'back', a0: -2.8, a1: 2.8, y0: 1.0, y1: 2.3 });
     prop('sign', { wall: 'back', a: 0, y: 2.62, lh: 0.16, text: 'TIDEWATER GEAR', board: true, boardColor: 'navy' });
-    prop('shelf', { wall: 'left', a0: 1.5, a1: 3.4, items: 'kit', levels: 4 });
-    prop('shelf', { wall: 'left', a0: 3.8, a1: 5.7, items: 'boxes', levels: 4 });
-    seg(-3.65, 1.4, -3.65, 5.8, 0.4, 2.2);
-    prop('lockers', { wall: 'right', a0: 2.4, n: 3 });
-    seg(3.6, 2.4, 3.6, 4.6, 0.45, 2.2);
-    prop('target', { wall: 'right', a: 5.4, y: 1.6, r: 0.42 });
-    // A form in a field vest by the door, a bench to try boots on.
-    prop('form', { u: 3.0, v: 1.5, color: 'olive' });
-    circle(3.0, 1.5, 0.35, 1.6);
-    prop('bench', { u: -1.9, v: 1.3, len: 1.2, color: 'wood' });
-    seg(-2.4, 1.3, -1.4, 1.3, 0.3, 0.5);
-    prop('crates', { u: -3.2, v: 6.7 });
-    circle(-3.2, 6.7, 0.7, 1.4);
-    prop('palm', { u: 3.35, v: 6.85, s: 0.85 });
-    circle(3.35, 6.85, 0.45, 1.5);
-    prop('speedlines', { wall: 'left', a0: 0.7, a1: 7.2, y: 2.75 });
-    prop('speedlines', { wall: 'right', a0: 0.7, a1: 7.2, y: 2.75 });
-    prop('rug', { u: 0, v: 3.3, su: 2.2, sv: 2.6, color: 'navy' });
+    prop('shelf', { wall: 'left', a0: 1.8, a1: 4.0, items: 'kit', levels: 4 });
+    prop('shelf', { wall: 'left', a0: 4.6, a1: 6.8, items: 'boxes', levels: 4 });
+    seg(-3.65, 1.7, -3.65, 6.9, 0.4, 2.2);
+    prop('lockers', { wall: 'right', a0: 2.9, n: 3 });
+    seg(3.6, 2.9, 3.6, 5.1, 0.45, 2.2);
+    prop('target', { wall: 'right', a: 6.6, y: 1.6, r: 0.42 });
+    // A form in a field vest at the back, beside the palm (by the door it stood in the camera's way).
+    prop('form', { u: 2.2, v: 8.2, color: 'olive' });
+    circle(2.2, 8.2, 0.35, 1.6);
+    prop('crates', { u: -3.2, v: 8.1 });
+    circle(-3.2, 8.1, 0.7, 1.4);
+    prop('palm', { u: 3.35, v: 8.3, s: 0.85 });
+    circle(3.35, 8.3, 0.45, 1.5);
+    prop('speedlines', { wall: 'left', a0: 0.7, a1: 8.7, y: 2.75 });
+    prop('speedlines', { wall: 'right', a0: 0.7, a1: 8.7, y: 2.75 });
+    prop('rug', { u: 0, v: 3.8, su: 2.2, sv: 3.0, color: 'navy' });
   } else {
     // A boutique: Deco arches behind three dressed figures, a rail and a round rack, a tall mirror.
-    prop('arches', { wall: 'back', a: [-1.7, 0, 1.7], y1: 2.25, wa: 1.3 });
-    prop('stage', { u: 0, v: d - 0.9, su: 5.2, sv: 1.2 });
-    seg(-2.3, d - 0.9, 2.3, d - 0.9, 0.6, 1.9);
-    prop('sign', { wall: 'back', a: 0, y: 2.64, lh: 0.14, text: 'SEAGRAPE THREADS', board: true, boardColor: 'teal' });
-    prop('rail', { wall: 'left', a0: 1.7, a1: 5.5, y: 1.6 });
-    seg(-3.6, 1.6, -3.6, 5.6, 0.4, 1.9);
-    prop('rack', { u: -1.1, v: 3.9, r: 0.55 });
-    circle(-1.1, 3.9, 0.72, 1.6);
-    prop('mirror', { wall: 'right', a: 1.55, y0: 0.15, y1: 2.35, wa: 0.95 });
-    prop('form', { u: 3.2, v: 6.55, color: 'blush' });
-    prop('form', { u: -3.2, v: 6.55, color: 'mint' });
-    circle(3.2, 6.55, 0.35, 1.6);
-    circle(-3.2, 6.55, 0.35, 1.6);
-    prop('pouf', { u: 0.7, v: 5.0, r: 0.38, color: 'peach' });
-    circle(0.7, 5.0, 0.42, 0.5);
-    prop('palm', { u: 3.4, v: 0.95, s: 0.75 });
-    circle(3.4, 0.95, 0.4, 1.5);
-    prop('plant', { u: -3.45, v: 0.85, y: 0, s: 0.8 });
-    circle(-3.45, 0.85, 0.35, 1);
-    prop('rug', { u: -0.3, v: 3.6, su: 3.2, sv: 2.6, color: 'sage' });
-    out.figures = [{ u: -1.7, v: d - 0.9, y: 0.2, outfit: 'beach' }, { u: 0, v: d - 0.9, y: 0.2, outfit: 'night' }, { u: 1.7, v: d - 0.9, y: 0.2, outfit: 'linen' }];
+    prop('arches', { wall: 'back', a: [-2.0, 0, 2.0], y1: 2.25, wa: 1.3 });
+    prop('stage', { u: 0, v: d - 0.9, su: 6.0, sv: 1.2 });
+    seg(-2.7, d - 0.9, 2.7, d - 0.9, 0.6, 1.9);
+    prop('sign', { wall: 'back', a: 0, y: 2.84, lh: 0.14, text: 'SEAGRAPE THREADS', board: true, boardColor: 'teal' });
+    prop('rail', { wall: 'left', a0: 2.0, a1: 6.6, y: 1.6 });
+    seg(-4.6, 2.0, -4.6, 6.7, 0.4, 1.9);
+    prop('rack', { u: -1.6, v: 4.6, r: 0.55 });
+    circle(-1.6, 4.6, 0.72, 1.6);
+    prop('mirror', { wall: 'right', a: 1.9, y0: 0.15, y1: 2.35, wa: 0.95 });
+    prop('form', { u: 4.0, v: 7.9, color: 'blush' });
+    prop('form', { u: -4.0, v: 7.9, color: 'mint' });
+    circle(4.0, 7.9, 0.35, 1.6);
+    circle(-4.0, 7.9, 0.35, 1.6);
+    prop('pouf', { u: 0.9, v: 6.6, r: 0.38, color: 'peach' });
+    circle(0.9, 6.6, 0.42, 0.5);
+    prop('palm', { u: 4.4, v: 0.95, s: 0.75 });
+    circle(4.4, 0.95, 0.4, 1.5);
+    prop('plant', { u: -4.45, v: 0.85, y: 0, s: 0.8 });
+    circle(-4.45, 0.85, 0.35, 1);
+    prop('rug', { u: -0.3, v: 4.2, su: 3.6, sv: 3.0, color: 'sage' });
+    out.figures = [{ u: -2.0, v: d - 0.9, y: 0.2, outfit: 'beach' }, { u: 0, v: d - 0.9, y: 0.2, outfit: 'night' }, { u: 2.0, v: d - 0.9, y: 0.2, outfit: 'linen' }];
   }
   return out;
 }

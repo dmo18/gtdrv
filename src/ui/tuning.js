@@ -7,6 +7,11 @@ import { ensureUiTokens, uiIcon } from './tokens.js';
 // part, the paint or the wheels. Nothing scrolls at 640 x 360; every target
 // is 48 px or more and every text 16 px or more (core/uikit.js tokens).
 // All text goes in through textContent, never innerHTML (icons are static).
+// Owner feedback 2026-12-08 ("you have no idea what you're upgrading"): every
+// part tile has a small picture of the part; the picked part says in one
+// plain sentence what it changes, shows the bar it moves before and after
+// (green: what the level looked at adds), what is fitted now, the price;
+// and just after a buy, what changed.
 const CSS = `
 .rw-tune { position: absolute; inset: 0; z-index: 46; display: none; justify-content: space-between; align-items: stretch; gap: var(--ui-s2);
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
@@ -21,13 +26,17 @@ const CSS = `
 .rw-tune-part b { font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-part small { font-size: 16px; line-height: 1.1; font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-part.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.rw-tune-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.rw-tune-line svg, .rw-tune-say svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ui-teal); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-tune-line .rw-tune-mini { flex: 1 1 auto; }
 .rw-tune-mini { display: flex; gap: 3px; height: 7px; }
 .rw-tune-mini i { flex: 1 1 0; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
 .rw-tune-mini i.rw-on { background: var(--ui-accent-hi); }
 .rw-tune-head { flex: none; display: flex; align-items: center; gap: var(--ui-s2); min-height: 48px; }
 .rw-tune-head h2 { flex: 1 1 auto; min-width: 0; margin: 0 0 0 4px; font-size: 18px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-sub { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); padding: 0 4px; }
-.rw-tune-sub b { font-size: var(--ui-t-lead); font-weight: 750; white-space: nowrap; }
+.rw-tune-sub b { min-width: 0; font-size: 16px; font-weight: 750; color: var(--ui-good); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-sub span { flex: none; font-size: 16px; font-weight: 600; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rw-tune-bal { flex: none; padding: 0 4px; font-size: 16px; font-weight: 600; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-step { flex: none; display: flex; align-items: center; gap: 6px; }
 .rw-tune-step .rw-ui-btn { width: 48px; padding: 0; }
@@ -42,6 +51,18 @@ const CSS = `
 .rw-tune-figs b { white-space: nowrap; text-align: right; font-weight: 500; color: var(--ui-dim); }
 .rw-tune-figs b em { font-style: normal; font-weight: 700; color: var(--ui-text); }
 .rw-tune-figs b em.rw-up { color: var(--ui-good); } .rw-tune-figs b em.rw-down { color: var(--ui-warn); }
+.rw-tune-say { flex: none; display: flex; align-items: flex-start; gap: 6px; padding: 0 4px; font-size: 16px; line-height: 1.2; }
+.rw-tune-say span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rw-tune-say em { flex: none; font-style: normal; font-size: 14px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--ui-teal-soft); color: var(--ui-teal); }
+.rw-tune-stat { flex: none; padding: 0 4px; display: flex; flex-direction: column; gap: 3px; }
+.rw-tune-stat div { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; }
+.rw-tune-stat div b { color: var(--ui-text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-stat i { position: relative; display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-tune-stat i b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.rw-tune-stat i b.rw-after { background: var(--ui-good); }
+.rw-tune-stat i b.rw-before { background: var(--ui-teal); }
+.rw-tune-state { flex: none; padding: 0 4px; font-size: 14px; font-weight: 700; color: var(--ui-good); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-tune-msg.rw-done { color: var(--ui-good); font-weight: 700; }
 .rw-tune-msg { flex: 1 1 auto; min-height: 20px; overflow: hidden; padding: 0 4px; font-size: 16px; line-height: 1.2; color: var(--ui-text); display: flex; align-items: center; }
 .rw-tune-act { flex: none; width: 100%; }
 .rw-tune-act[disabled] { background: var(--ui-raise); color: var(--ui-dim); box-shadow: inset 0 0 0 1px var(--ui-line); opacity: 1; }
@@ -68,8 +89,17 @@ const CSS = `
 }
 /* short screens (690x280, Chrome's bars showing): the part name is the picked tile already, the line under the
    figures gives way first, so DONE, the level bar, the figures, the balance and BUY all stay on the screen */
+/* phones (under 400 px high): the bar shows the figure the part moves; the full table of figures waits for a taller screen */
+@media (max-height: 399px) {
+  .rw-tune-figs { display: none; }
+  .rw-tune-msg { flex: 0 0 auto; min-height: 0; display: block; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rw-tune-msg.rw-done { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
 @media (max-height: 300px) {
-  .rw-tune-sub { display: none; }
+  .rw-tune-figs { display: none; }
+  .rw-tune-msg:not(.rw-done) { display: none; }
+  .rw-tune-justfit .rw-tune-say { display: none; }
+  .rw-tune-step .rw-ui-btn, .rw-tune-bar { height: 48px; }
   .rw-tune-msg { flex: 0 0 auto; min-height: 0; display: block; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
   .rw-tune-figs { row-gap: 0; line-height: 18px; }
   .rw-tune-pane { gap: 3px; }
@@ -77,6 +107,20 @@ const CSS = `
 `;
 
 const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+// A small picture of each part (24 by 24 line art, original; core/carcard.js UPGRADES names them).
+export const TUNE_ICON = {
+  engine: '<path d="M4 9h3l2-2h5l2 2h2v3h2v-2h1v6h-1v-2h-2v3h-3l-2 2H9l-2-2H4z"/><path d="M9 7V5h4"/>',
+  turbo: '<circle cx="12" cy="12" r="7"/><path d="M12 12l4-5M12 12l-5-2M12 12l1 6"/><circle cx="12" cy="12" r="1.5"/>',
+  brakes: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M5 7a9 9 0 0 1 5-3.5L11 8"/>',
+  tires: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4"/>',
+  susp: '<path d="M12 3v3M12 18v3M8 6h8M8 18h8"/><path d="M12 6l-3 2 6 2-6 2 6 2-3 2"/>',
+  weight: '<path d="M7 9h10l3 11H4z"/><circle cx="12" cy="6" r="2.5"/><path d="M10 15h4"/>',
+  spoiler: '<path d="M3 17h7l3-4h6"/><path d="M14 9h7v2h-7zM16 11v2M19 11v2"/>',
+  bumper: '<path d="M3 11h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 14h2M15 14h2M3 11l2-3h14l2 3"/>',
+  paint: '<path d="M5 4h12v5H5z"/><path d="M17 6h2v5h-7v3"/><path d="M11 14h2v6h-2z"/>',
+  wheels: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V4M13.9 12.6l5.7 1.9M10.1 12.6l-5.7 1.9M13.2 13.6l3.5 4.9M10.8 13.6l-3.5 4.9"/>',
+};
+const tuneIcon = (id) => (TUNE_ICON[id] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + TUNE_ICON[id] + '</svg>' : '');
 
 /**
  * handlers: { onPart(id), onStep(delta), onOption(i), onAction(), onClose() }.
@@ -115,7 +159,11 @@ export function createTuningPanel(uiRoot, handlers) {
   const done = btn('rw-ui-btn rw-ui-primary', head, 'DONE', () => handlers.onClose(), 'Done: close tuning');
   done.dataset.role = 'tune-done';
   const sub = mk('div', 'rw-tune-sub', right);
+  // The sub line: what is fitted now (left) and the balance (right).
   const partEl = mk('b', '', sub);
+  partEl.dataset.role = 'tune-state';
+  const balEl = mk('span', '', sub);
+  balEl.dataset.role = 'tune-balance';
   const detail = mk('div', '', right);
   detail.style.cssText = 'flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px';
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) el.addEventListener(t, (e) => { if (e.target !== el) e.stopPropagation(); });
@@ -129,11 +177,15 @@ export function createTuningPanel(uiRoot, handlers) {
       b.setAttribute('role', 'tab');
       b.dataset.part = p.id;
       const name = mk('b', '', b, p.name);
+      // The second line: the part's picture, then its level pips or its choice.
+      const line = mk('span', 'rw-tune-line', b);
+      line.innerHTML = tuneIcon(p.icon);
+      line.dataset.icon = p.icon || '';
       let mini = null, val = null;
       if (p.kind === 'level') {
-        mini = mk('span', 'rw-tune-mini', b);
+        mini = mk('span', 'rw-tune-mini', line);
         for (let i = 0; i < p.max; i++) mk('i', '', mini);
-      } else val = mk('small', '', b);
+      } else val = mk('small', '', line);
       partEls[p.id] = { el: b, name, mini, val };
     }
   }
@@ -167,6 +219,20 @@ export function createTuningPanel(uiRoot, handlers) {
       mk('em', r.better > 0 ? 'rw-up' : r.better < 0 ? 'rw-down' : '', v, r.after);
     }
   }
+  // The bar the part moves: teal is now, green is what the level looked at adds (or what the fit just added).
+  function renderBar(b) {
+    const w = mk('div', 'rw-tune-stat', detail);
+    w.dataset.role = 'tune-stat';
+    const top = mk('div', '', w);
+    mk('span', '', top, b.label);
+    mk('b', '', top, b.beforeNum === b.afterNum ? b.afterText : b.beforeNum + ' → ' + b.afterText);
+    const bar = mk('i', '', w);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', b.label + ': ' + b.beforeText + (b.beforeText === b.afterText ? '' : ', then ' + b.afterText));
+    const lo = Math.min(b.before, b.after), hi = Math.max(b.before, b.after);
+    if (hi > lo) mk('b', 'rw-after', bar).style.width = Math.round(hi * 100) + '%';
+    mk('b', 'rw-before', bar).style.width = Math.round(lo * 100) + '%';
+  }
   function renderChoice(d) {
     const box = mk('div', d.swatch ? 'rw-tune-sw' : 'rw-tune-opts', detail);
     box.setAttribute('role', 'radiogroup');
@@ -196,19 +262,29 @@ export function createTuningPanel(uiRoot, handlers) {
         const it = partEls[p.id];
         it.el.classList.toggle('rw-pick', p.id === view.sel);
         it.el.setAttribute('aria-selected', String(p.id === view.sel));
-        it.el.setAttribute('aria-label', p.name + ', ' + (p.kind === 'level' ? 'level ' + p.level + ' of ' + p.max : p.value));
+        it.el.setAttribute('aria-label', p.name + ', ' + (p.state || (p.kind === 'level' ? 'level ' + p.level + ' of ' + p.max : p.value)));
         if (it.mini) for (let i = 0; i < it.mini.children.length; i++) it.mini.children[i].classList.toggle('rw-on', i < p.level);
         if (it.val) it.val.textContent = p.value;
       }
       const d = view.detail;
-      partEl.textContent = d.name + (d.kind === 'level' ? ': level ' + d.draft : '');
+      partEl.textContent = d.state || d.name;
+      balEl.textContent = view.balanceText || '';
       detail.textContent = '';
+      right.classList.toggle('rw-tune-justfit', !!d.changed); // on a short screen what changed takes the sentence's place
+      // What it changes, in one plain sentence (and a tag when it is looks only).
+      if (d.say) {
+        const say = mk('div', 'rw-tune-say', detail);
+        say.dataset.role = 'tune-say';
+        say.innerHTML = tuneIcon(d.icon);
+        mk('span', '', say, d.say);
+        if (d.looksOnly) mk('em', '', say, 'LOOKS');
+      }
       if (d.kind === 'level') renderLevel(d);
       else renderChoice(d);
-      const msg = mk('div', 'rw-tune-msg', detail, d.message || '');
+      if (d.bar) renderBar(d.bar);
+      const msg = mk('div', 'rw-tune-msg' + (d.changed ? ' rw-done' : ''), detail, d.message || '');
       msg.setAttribute('aria-live', 'polite');
       msg.dataset.role = 'tune-message';
-      if (view.balanceText) mk('div', 'rw-tune-bal', detail, 'You have ' + view.balanceText).dataset.role = 'tune-balance';
       if (d.action) {
         const a = btn('rw-ui-btn rw-ui-primary rw-tune-act', detail, d.action.label, () => handlers.onAction());
         a.disabled = !d.action.enabled;

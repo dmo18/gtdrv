@@ -280,6 +280,25 @@ function floorShine(K, L, neon) {
   K.gquad(P(hw - 0.05, y, WALL_T + 0.6), P(hw - 0.05, y, d - 0.1), P(hw - 1.0, y, d - 0.1), P(hw - 1.0, y, WALL_T + 0.6), n0, n0, n1, n1);
 }
 
+// Finding the way (owner feedback 2026-12-08): a yellow ring on the floor where the customer stands at
+// the counter (the shop HUD's counter color), and green arrows on the floor pointing out of the door.
+export const RING_R = [0.5, 0.66];
+function floorMarks(K, L) {
+  const c = L.customer, y = 0.014, n = 28, Y = [1, 0.83, 0.3, 0.85], Y0 = [1, 0.83, 0.3, 0.35];
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    const p = (r, a) => P(c.u + Math.cos(a) * r, y, c.v + Math.sin(a) * r);
+    K.gquad(p(RING_R[0], a0), p(RING_R[1], a0), p(RING_R[1], a1), p(RING_R[0], a1), Y0, Y, Y, Y0);
+  }
+  const G = [0.5, 0.9, 0.63, 0.8];
+  for (const v of [0.95, 1.45, 1.95]) {
+    // A chevron pointing to the door (toward v = 0): two arms 0.12 m wide.
+    const yy = 0.032, tip = P(0, yy, v - 0.22), w = 0.42, t = 0.13;
+    K.gquad(P(-w, yy, v + 0.2), P(-w + t, yy, v + 0.2 + 0.0), P(0, yy, v - 0.22 + t), tip, G, G, G, G);
+    K.gquad(tip, P(0, yy, v - 0.22 + t), P(w - t, yy, v + 0.2), P(w, yy, v + 0.2), G, G, G, G);
+  }
+}
+
 // ---- props ---------------------------------------------------------------------------
 function counter(K, L, p) {
   const v = p.v, u0 = p.u0, u1 = p.u1, cu = (u0 + u1) / 2, len = u1 - u0, dep = 0.7, top = 1.0;
@@ -901,6 +920,7 @@ export function buildRoomGeometry(layout, night = 0) {
     if (f) f(K, layout, p, f === glassfront || f === windows ? dark : rng);
   }
   floorShine(K, layout, rgb(layout.neon || 'coral', 1.1));
+  floorMarks(K, layout);
   const g = K.build();
   return { lit: g.lit, glow: g.glow, litTriangles: K.litTriangles, glowTriangles: K.glowTriangles };
 }

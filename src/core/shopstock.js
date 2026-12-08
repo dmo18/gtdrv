@@ -12,6 +12,7 @@
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { WEAPON_IDS } from './weapons.js';
 import { PAINTS } from './custom.js';
+import { statRows } from './carcard.js';
 import {
   PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
 } from './wallet.js';
@@ -164,7 +165,11 @@ export function panelView(shopId, w, total, sel = '', paint = 0) {
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
     }
   }
-  return { title: SHOPS[shopId] ? SHOPS[shopId].title : '', balance: b, balanceText: fmt(b) + ' POINTS', lines, action, message, paints: shopId === 'showroom' ? CAR_PAINTS : null, paint: paintIndex(paint) };
+  // The showroom's detail of the picked car: its picture (drawn by the panel), price and four plain bars.
+  const card = shopId === 'showroom' && cur ? {
+    id: cur.id, name: cur.name, priceText: cur.owned ? 'Yours' : fmt(cur.price) + ' pts', owned: cur.owned, stats: statRows(cur.id),
+  } : null;
+  return { title: SHOPS[shopId] ? SHOPS[shopId].title : '', balance: b, balanceText: fmt(b) + ' POINTS', lines, action, message, paints: shopId === 'showroom' ? CAR_PAINTS : null, paint: paintIndex(paint), card };
 }
 
 export { BUY_OK, BUY_OWNED, BUY_POOR };

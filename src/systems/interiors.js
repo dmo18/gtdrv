@@ -20,12 +20,18 @@
 //   opts.dress(look)                                the player's body
 //   opts.createSigns(scene, places, fronts, titles) render/shopsigns.js
 //   opts.createHud(uiRoot, { onLeave })            ui/shop.js createShopHud: the clean shop HUD
+//   opts.createThumbs(game)                         render/carthumbs.js: the showroom's car pictures
+// The showroom panel shows a picture of every car (one drawn a frame while
+// the panel is open, then the picked car turning), and after a buy a card
+// says where the car is and how to drive it (core/carcard.js); the GPS
+// points to the car.
 // Each place has a pin on both maps (the bag icon in the shop's sign color);
 // route(id) sets the map's destination to its door.
 import { createCollisionWorld } from '../world/collision.js';
 import { planPlaces, walkReach } from '../world/sbplaces.js';
 import {
   roomLayout, fillPocket, toWorld, toLocal, headingIn, headingOut, leaving, inRoom, clampInside, ENTER_R, CAR_HINT_R, ARRIVE_V, COUNTER_R,
+  DOOR_HALF, WALL_T,
 } from '../world/interiors.js';
 import {
   SHOPS, CAR_IDS, CAR_PAINTS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, BUY_OK,
@@ -34,6 +40,7 @@ import { SIGN_COLORS } from '../world/shopsigns.js';
 import { defaultWallet, carKey, outfitKey } from '../core/wallet.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
+import { howToUse, showColor } from '../core/carcard.js';
 
 const NO_CRAFTS = [];
 export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
@@ -42,6 +49,13 @@ const onRoomLayer = (o) => { o.layers.enable(ROOM_LAYER); };
 const INSIDE_HEMI = 1.7; // the least sky light while inside (the room is lit at night)
 // The windows show night between these hours (systems/daynight.js keeps the clock in game.clock).
 const NIGHT_FROM = 19.8, NIGHT_TO = 6.2;
+// Finding the way inside (owner feedback 2026-12-08, "in a store it's hard to navigate around"): a hint
+// line away from the counter, tags over the door and the car on show, a yellow ring on the floor at the
+// counter (render/interiormesh.js), and walking at the front wall near the door steers into the opening.
+export const SHOP_HINT = 'Shop at the yellow ring. Leave by the door.';
+export const DOOR_PULL = 1.4; // m/s sideways toward the opening while walking at the front wall
+const PULL_V = 1.7, PULL_U = DOOR_HALF + 1.8; // the reach of that pull: m from the front wall, m from the middle
+const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3; // the big picture: radians to start, radians a second, frames between draws
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
@@ -78,7 +92,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
   let prompt = null, doorNear = null, atCounter = false;
   let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0;
   let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0, hud = null;
+  let thumbs = null, picsDone = null, bigKey = '', bigYaw = PIC_YAW, bigT = 0, lastHowTo = null, picsDrawn = 0;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
+  // Where the HUD hangs the door and the car on show (world points, set on entering).
+  const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, showText: 'Cars on show: buy at the counter' }, showPt = { x: 0, y: 0, z: 0 };
+  let pulls = 0;
 
   function dress(id) {
     if (dressed === id) return;
@@ -114,7 +132,15 @@ export function createInteriors(game, uiRoot, opts = {}) {
     }
     if (game.snapCam) game.snapCam();
     if (!hud && opts.createHud) hud = opts.createHud(uiRoot, { onLeave: () => leave(true) });
-    if (hud) hud.show({ name: SHOPS[pl.id].name, counter: SHOPS[pl.id].counter, color: hex(SIGN_COLORS[pl.id]) });
+    if (hud) hud.show({ name: SHOPS[pl.id].name, counter: SHOPS[pl.id].counter, color: hex(SIGN_COLORS[pl.id]), hint: SHOP_HINT });
+    toWorld(pl.frame, 0, WALL_T, P);
+    marks.exit.x = P.x; marks.exit.z = P.z; marks.exit.y = floorY + 2.5;
+    marks.show = null;
+    if (layout.display) {
+      toWorld(pl.frame, layout.display.u, layout.display.v, P);
+      showPt.x = P.x; showPt.z = P.z; showPt.y = floorY + 2.1;
+      marks.show = showPt;
+    }
     visits++;
     toast(SHOPS[pl.id].greeting, 4);
     if (events) events.emit('interior', pl.id, true);
@@ -223,7 +249,12 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (r.vehicle && game.snapshotSession) game.snapshotSession();
       if (events) events.emit('progress'); // saved now (systems/economy.js)
       const label = VEHICLE_SPECS[specId].label;
-      if (r.vehicle) toast((r.result === BUY_OK ? 'Bought: ' : 'Delivered: ') + label + '. It is at the door', 3);
+      if (r.vehicle) {
+        toast((r.result === BUY_OK ? 'Bought: ' : 'Delivered: ') + label + '. It is at the door', 3);
+        // How to use it, and the GPS on the car.
+        r.howto = lastHowTo = howToUse(label, VEHICLE_SPECS[specId], 'door');
+        if (game.map && game.map.setWaypoint) game.map.setWaypoint({ x: r.vehicle.x, z: r.vehicle.z, label: 'Your ' + label });
+      }
       else toast(r.result === BUY_OK ? 'Bought: ' + label + '. No room outside, press DELIVER to try again' : 'No room outside, try again', 3.5);
     }
     return r;
@@ -265,11 +296,25 @@ export function createInteriors(game, uiRoot, opts = {}) {
     },
     onAction() {
       if (!inside || !sel) return;
-      if (inside.id === 'showroom') buyCar(sel, paint);
+      let r = null;
+      if (inside.id === 'showroom') r = buyCar(sel, paint);
       else if (inside.id === 'clothing') buyOutfit(sel);
       paintPanel();
+      if (r && r.howto && panel && panel.showHowTo) panel.showHowTo(r.howto);
     },
     onClose() { closePanel(); },
+    // The car up close goes back to the grid of cars.
+    onBack() {
+      if (!inside) return;
+      sel = '';
+      paintPanel();
+    },
+    // GO TO IT on the card after a buy: out of the door, the GPS on the car.
+    onGo() {
+      if (!inside) return;
+      closePanel();
+      leave(true);
+    },
     // The showroom counter's TUNE MY CAR: the Tuning screen for the car the player drove here (systems/tuning.js).
     onTune() {
       if (!inside || inside.id !== 'showroom' || !game.tuning) return;
@@ -282,21 +327,78 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (inside.id === 'gear') return !!(game.wallet && game.wallet.openShop && game.wallet.openShop());
     if (!panel && opts.createPanel) panel = opts.createPanel(uiRoot, handlers);
     if (!panel) return false;
+    if (inside.id === 'showroom' && !thumbs && opts.createThumbs) thumbs = opts.createThumbs(game);
     if (!game.paused) {
       game.paused = true;
       pausedHere = true;
     }
     panelOpen = true;
+    if (uiRoot && uiRoot.classList) uiRoot.classList.add('rw-shoppanel'); // the room's tags step back behind the panel
     paintPanel();
     return true;
   }
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false;
+    if (uiRoot && uiRoot.classList) uiRoot.classList.remove('rw-shoppanel');
     if (panel) panel.hide();
+    if (thumbs) thumbs.release();
+    bigKey = '';
     if (pausedHere && !(game.menu && game.menu.isOpen && game.menu.isOpen())) game.paused = false;
     pausedHere = false;
     if (inside && inside.id === 'clothing') dress(wornOutfit(wal()));
+  }
+
+  // The showroom's pictures: at most one car drawn a frame (render/carthumbs.js).
+  // The picked car first, then each tile once; the picked car then turns slowly.
+  function drawPics(dt) {
+    const pics = panel && panel.pics ? panel.pics() : null;
+    if (!pics) return;
+    if (!picsDone || picsDone.thumbs !== pics.thumbs) picsDone = { thumbs: pics.thumbs, done: {} };
+    const color = CAR_PAINTS[paint][1];
+    if (pics.card) {
+      const key = pics.card + ':' + color;
+      if (key !== bigKey) {
+        bigKey = key;
+        bigYaw = PIC_YAW;
+        bigT = 0;
+        if (thumbs.draw(pics.card, color, pics.big, bigYaw)) picsDrawn++;
+        return;
+      }
+    } else bigKey = '';
+    for (const id in pics.thumbs) {
+      if (picsDone.done[id]) continue;
+      picsDone.done[id] = true;
+      // A tile shows the car in its own most colorful stock color (the paints are picked up close).
+      if (thumbs.draw(id, showColor(id), pics.thumbs[id], PIC_YAW)) picsDrawn++;
+      return;
+    }
+    if (pics.card && ++bigT >= PIC_EVERY) {
+      bigYaw += PIC_TURN * Math.min(0.1, dt > 0 ? dt : 1 / 60) * bigT;
+      bigT = 0;
+      if (thumbs.draw(pics.card, color, pics.big, bigYaw)) picsDrawn++;
+    }
+  }
+
+  // Walking at the front wall beside the door: a gentle sideways pull into the opening, so
+  // heading for the door is enough to leave (the opening is 1.7 m of a 8 to 12 m wall).
+  function doorPull(w, dt) {
+    if (L.v > PULL_V || Math.abs(L.u) > PULL_U || Math.abs(L.u) < 0.05) return;
+    // The stick, as the walker reads it (entities/onfoot.js: relative to the camera): pushed toward the front?
+    const inp = game.input;
+    const mx = inp ? +inp.moveX || 0 : 0, my = inp ? +inp.moveY || 0 : 0;
+    const mag = Math.hypot(mx, my);
+    if (mag < 0.3) return;
+    const c = Math.cos(game.camHeading || 0), sn = Math.sin(game.camHeading || 0);
+    const dx = (c * my - sn * mx) / mag, dz = (sn * my + c * mx) / mag;
+    const f = inside.frame;
+    if (dx * f.nx + dz * f.nz < 0.5) return;
+    const step = Math.min(Math.abs(L.u), DOOR_PULL * (dt > 0 ? Math.min(dt, 0.1) : 1 / 60)) * (L.u > 0 ? -1 : 1);
+    const nx = w.x + f.tx * step, nz = w.z + f.tz * step;
+    if (world && world.collision && world.collision.resolveCircle(nx, nz, (w.radius || 0.35) - 0.06).hit) return; // touching the front wall is fine
+    w.x = nx;
+    w.z = nz;
+    pulls++;
   }
 
   if (events) events.on('progressReset', () => { dressed = ''; dress(wornOutfit(wal())); });
@@ -317,6 +419,12 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get visits() { return visits; },
     get purchases() { return purchases; },
     get lastCar() { return lastCar; },
+    get lastHowTo() { return lastHowTo; },
+    get picsDrawn() { return picsDrawn; },
+    get doorPulls() { return pulls; },
+    get marks() { return marks; },
+    back: () => handlers.onBack(),
+    go: () => handlers.onGo(),
     get outfit() { return wornOutfit(wal()); },
     armorSold: false,
     enter: (id) => enter(places.find((x) => x.id === id)),
@@ -359,7 +467,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       const w = game.player && game.player.walker;
       return inside && w ? toLocal(inside.frame, w.x, w.z, { u: 0, v: 0 }) : null;
     },
-    fixedUpdate() {
+    fixedUpdate(dt = 1 / 60) {
       const p = game.player, w = p && p.walker;
       // Outside a room the body follows the worn outfit (a story grant, a safehouse wardrobe); inside, a try-on stays.
       if (!dressed || !inside) dress(wornOutfit(wal()));
@@ -372,6 +480,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
         // Taken elsewhere (a respawn, a region change): the room goes, the player stays where they were put.
         if (p.vehicle || !inRoom(layout, L.u, L.v, -2.5)) { leave(false); return; }
         if (leaving(layout, L.u, L.v)) { leave(true); return; }
+        doorPull(w, dt);
         const c = layout.customer;
         if (Math.hypot(L.u - c.u, L.v - c.v) < COUNTER_R) {
           atCounter = true;
@@ -403,6 +512,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     render(alpha, dt) {
       if (!inside) return;
       if (mesh) mesh.update(dt);
+      if (panelOpen && thumbs && inside.id === 'showroom') drawPics(dt);
       // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
       const hemi = game.lights && game.lights.hemi;
       if (hemi) {
@@ -429,7 +539,10 @@ export function createInteriors(game, uiRoot, opts = {}) {
         toWorld(inside.frame, L.u * 0.9, L.v + 1.0, P);
         cam.lookAt(P.x, floorY + 1.1, P.z);
         game.camHeading = Math.atan2(P.z - cam.position.z, P.x - cam.position.x);
-        if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter);
+        // The tags read the camera's matrices: bring them up to the room camera now (the chase camera
+        // set them this frame, so a walker facing the door had the tags hung from a camera looking out).
+        if (cam.updateMatrixWorld) cam.updateMatrixWorld();
+        if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter, marks);
         return;
       }
       // First person: the eye stays inside the room.
@@ -441,7 +554,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
         toWorld(inside.frame, C.u, C.v, P);
         cam.position.set(P.x, C.y + floorY, P.z);
       }
-      if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter);
+      if (hud && mesh && mesh.counterPoint) hud.place(cam, mesh.counterPoint, atCounter, marks);
     },
   };
   game.interiors = sys;

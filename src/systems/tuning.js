@@ -16,6 +16,7 @@ import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
 import { applyLook } from '../render/vehiclemats.js';
+import { UPGRADES, upgradeBar } from '../core/carcard.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', wheels: 'Wheels' };
@@ -64,6 +65,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
 
   // ---- the screen --------------------------------------------------------------
   let panel = null, isOpen = false, pausedHere = false, sel = 'engine', draft = 0, carV = null, specId = '';
+  // What the last fit changed (shown until another part or level is looked at): { part, text, bar }.
+  let changed = null;
   /** The car the screen is for: the one the player is in, else the last one they drove. */
   function target() {
     const v = game.player && game.player.vehicle;
@@ -107,38 +110,49 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const t = tuneFor(specId);
     const bal = balance();
     const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, wheels: 0 };
+    // Each part: its icon, and its state in words (the tile shows the level pips or the choice).
     const parts = partList(base).map((id) => {
-      if (TUNE_STATS.includes(id)) return { id, name: STAT_INFO[id].name, kind: 'level', level: t.lv[id], max: MAX_LEVEL };
-      if (KIT[id]) return { id, name: NAMES[id], kind: 'choice', value: KIT[id][t[id]][0] };
-      if (id === 'paint') return { id, name: NAMES.paint, kind: 'choice', value: look.paint < 0 ? 'Stock' : PAINTS[look.paint][0] };
-      return { id, name: NAMES.wheels, kind: 'choice', value: WHEELS[look.wheels][0] };
+      const icon = UPGRADES[id].icon;
+      if (TUNE_STATS.includes(id)) return { id, name: STAT_INFO[id].name, icon, kind: 'level', level: t.lv[id], max: MAX_LEVEL, state: t.lv[id] ? 'Level ' + t.lv[id] + ' of ' + MAX_LEVEL : 'Stock' };
+      if (KIT[id]) return { id, name: NAMES[id], icon, kind: 'choice', value: KIT[id][t[id]][0], state: t[id] ? 'Fitted: ' + KIT[id][t[id]][0] : 'Stock' };
+      if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: look.paint < 0 ? 'Stock' : PAINTS[look.paint][0], state: look.paint < 0 ? 'Stock' : 'Fitted: ' + PAINTS[look.paint][0] };
+      return { id, name: NAMES.wheels, icon, kind: 'choice', value: WHEELS[look.wheels][0], state: look.wheels ? 'Fitted: ' + WHEELS[look.wheels][0] : 'Stock' };
     });
     let detail;
     if (TUNE_STATS.includes(sel)) {
       const d = statView(base, t, sel, draft, bal);
       detail = { kind: 'level', name: d.name, now: d.now, draft: d.draft, max: d.max, rows: d.rows, message: d.message, action: d.action, capped: d.capped };
+      // The bar it moves, before (fitted) and after (the level looked at); just after a fit, before and after the fit.
+      detail.bar = changed && changed.part === sel && draft === t.lv[sel] ? changed.bar : upgradeBar(base, t.lv, sel, draft);
+      detail.state = d.now ? 'Fitted: level ' + d.now : 'Stock: none fitted';
     } else if (KIT[sel]) {
       const d = kitView(t, sel, draft, bal);
       detail = {
         kind: 'choice', name: NAMES[sel],
         options: d.options.map((o) => ({ name: o.name, sub: o.on ? 'Fitted' : o.price > 0 ? fmt(o.price) + ' pts' : 'Yours', picked: o.picked })),
-        message: d.message, action: d.action,
+        message: d.message, action: d.action, bar: null, state: d.now ? 'Fitted: ' + KIT[sel][d.now][0] : 'Stock',
       };
     } else if (sel === 'paint') {
       detail = {
         kind: 'choice', name: NAMES.paint, swatch: true, message: 'Free, kept for every ' + base.label,
         options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINTS.map((p, i) => ({ name: p[0], color: p[1], picked: look.paint === i }))),
-        action: null,
+        action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + PAINTS[look.paint][0],
       };
     } else {
       detail = {
-        kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null,
+        kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + WHEELS[look.wheels][0],
         options: WHEELS.map((w, i) => {
           const open = !game.custom || game.custom.open('wheels', i);
           return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : lockText('wheels', i), picked: look.wheels === i, locked: !open };
         }),
       };
     }
+    // One plain sentence of what the part changes, its icon, and what the last fit changed.
+    detail.say = UPGRADES[sel].say;
+    detail.icon = UPGRADES[sel].icon;
+    detail.looksOnly = !UPGRADES[sel].bar;
+    detail.changed = changed && changed.part === sel ? changed.text : '';
+    if (detail.changed) detail.message = detail.changed;
     return { car: base.label, specId, balanceText: bal === Infinity ? '' : fmt(bal) + ' pts', parts, sel, detail };
   }
   function paint() {
@@ -147,6 +161,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   function pick(part) {
     const base = VEHICLE_SPECS[specId];
     if (!partList(base).includes(part)) return false;
+    if (part !== sel) changed = null;
     sel = part;
     draft = draftOf(tuneFor(specId), part);
     showFitted();
@@ -154,6 +169,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     return true;
   }
   function setDraft(i) {
+    changed = null;
     if (TUNE_STATS.includes(sel)) {
       draft = Math.max(0, Math.min(MAX_LEVEL, i | 0));
       if (sel === 'susp') {
@@ -176,9 +192,16 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   /** Fit the draft of the picked part. Returns the fit result. */
   function fitDraft() {
     const t = tuneFor(specId);
+    const was = Object.assign({}, t.lv), wasKit = KIT[sel] ? t[sel] : 0;
     const r = fit(t, sel, draft, spend);
     if (r.ok) {
       if (!store(specId, t)) { toast('Too many tuned cars', 2.5); return r; }
+      // What changed, in plain words, with the bar before and after the fit.
+      const base = VEHICLE_SPECS[specId];
+      if (TUNE_STATS.includes(sel)) {
+        const bar = upgradeBar(base, was, sel, draft);
+        changed = { part: sel, bar, text: 'Fitted! ' + STAT_INFO[sel].name + ' level ' + draft + (bar ? '. ' + bar.label + ': ' + bar.beforeText + ', now ' + bar.afterText : '') };
+      } else if (KIT[sel]) changed = { part: sel, bar: null, text: 'Fitted! ' + KIT[sel][wasKit][0] + ' is now ' + KIT[sel][draft][0] };
       if (carV) apply(carV, t);
       showFitted();
       toast((TUNE_STATS.includes(sel) ? STAT_INFO[sel].name + ' level ' + draft : KIT[sel][draft][0]) + (r.charged ? ' fitted for ' + fmt(r.charged) + ' points' : ' fitted'), 2.5);
@@ -204,6 +227,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     }
     carV = v;
     specId = stockSpec(v.spec).id;
+    changed = null;
     if (!partList(VEHICLE_SPECS[specId]).includes(sel)) sel = 'engine';
     draft = draftOf(tuneFor(specId), sel);
     if (game.menu && game.menu.isOpen && game.menu.isOpen()) game.menu.close();
@@ -243,6 +267,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     get lastCar() { return lastCar; },
     /** The pause key: true when the open screen took it (it closes). */
     pauseKey() { return close(); },
+    get changed() { return changed; },
     fixedUpdate() {
       // A car the player sits in without an 'enter' (a load, a respawn into it) gets its tune once.
       const v = game.player && game.player.vehicle;

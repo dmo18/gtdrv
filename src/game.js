@@ -60,6 +60,7 @@ import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
+import { createCarThumbs } from './render/carthumbs.js'; // the showroom's car pictures
 import { createTuning } from './systems/tuning.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createStunts } from './systems/stunts.js';
@@ -576,6 +577,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     createMesh: createInteriorMesh,
     createPanel: createShopPanel,
     createHud: createShopHud, // the clean shop HUD while inside
+    createThumbs: () => createCarThumbs(renderer, scene, game.lights), // the showroom's car pictures (no new shader program)
     createSigns: createShopSigns,
     dress(look) {
       const P = personMesh.userData.person;
