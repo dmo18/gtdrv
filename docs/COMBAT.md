@@ -241,8 +241,25 @@ limit by `HEAVY_SPEEDING`) within 25 m of a patrol car in its sight is a
 star at once, like a ram (once per car per 10 s). Chase cars spawn on a
 road 150 to 300 m off, out of the player's sight (in sight only from 230
 m); a unit that stays 100 m and more behind without sight of the player
-for three samples is dropped for a fresh one. No siren once the heat is 0. Busted or downed: fade,
-respawn, heat reset; no fines. The police setting off means no cops.
+for three samples is dropped for a fresh one. No siren once the heat is 0. Downed: fade,
+respawn, heat reset, nothing lost. The police setting off means no cops.
+
+Caught (`core/heat.js` `updateCatch`, one rule for every star level): stopped
+(under 2 m/s) in a car within 7 m of a police car for 2.5 s, or on foot
+within 5 m of one, or cornered: stopped in a car with two police units
+(cars, or officers on foot) within 20 m for 4 s while holding fire (no
+violence for 4 s). At 1 or 2 stars that is "Pulled over! Off with a
+warning.": stars cleared, no fine, nobody moved. At 3 stars and up it is
+"Busted!": a fine of 60 points a star through the wallet's own rule (never
+more than the balance), stars cleared, the result card's look with three
+lines (a police toast when no card can show), and the player is let go at
+the nearest open safehouse (in a car: at its car start, still at the
+wheel; on foot: at its door), or with no safehouse in the curb lane of a
+street over 60 m from the police. Both emit `busted` (a job or a street
+event fails, flow is wiped); Busted also emits `policeBusted`
+`{ level, fine, moved, home, card, time }`. During a story mission the
+police move nobody: the mission takes its miss ("Busted") and retries at
+its checkpoint. The player cannot die from any of this.
 
 ## Rival crew (crew.js)
 States: `patrol` (idle at a hangout or drive using traffic drivers) ->

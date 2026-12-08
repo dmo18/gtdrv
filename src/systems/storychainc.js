@@ -435,9 +435,9 @@ export function createStoryChainC(game) {
   }
   const why = {};
   if (on && S1) why.C1 = story.register('C1', content('C1', S1, { street: 'Ocean Drive', front: 'Lummus Park lawn' }, { time: 75, style: C1_NEED }));
-  if (on && S2) why.C2 = story.register('C2', content('C2', S2, { street: 'Ocean Drive', cross: '12th Street' }, { time: 60, style: 0 }));
-  if (on && S3) why.C3 = story.register('C3', content('C3', S3, { street: 'Collins Avenue', cross: '15th Street' }, { time: 50, style: 0 }));
-  if (on && S4) why.C4 = story.register('C4', content('C4', S4, { street: 'Ocean Drive', cross: '10th Street' }, { time: 60, style: 0 }));
+  if (on && S2) why.C2 = story.register('C2', content('C2', S2, { street: 'Ocean Drive', cross: '12th Street' }));
+  if (on && S3) why.C3 = story.register('C3', content('C3', S3, { street: 'Collins Avenue', cross: '15th Street' }));
+  if (on && S4) why.C4 = story.register('C4', content('C4', S4, { street: 'Ocean Drive', cross: '10th Street' }));
 
   function endMine() {
     if (mine === 'C1') teardownC1();

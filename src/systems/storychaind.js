@@ -472,10 +472,10 @@ export function createStoryChainD(game) {
   }
   const why = {};
   if (on && P) {
-    why.D1 = story.register('D1', content('D1', d1Stages(), { time: 240, style: 0 }));
-    why.D2 = story.register('D2', content('D2', d2Stages(), { time: 260, style: 0 }));
-    why.D3 = story.register('D3', content('D3', d3Stages(), { time: 200, style: 0 }));
-    why.D4 = story.register('D4', content('D4', d4Stages(P.rings, P.stand), { time: 240, style: 0 }));
+    why.D1 = story.register('D1', content('D1', d1Stages()));
+    why.D2 = story.register('D2', content('D2', d2Stages()));
+    why.D3 = story.register('D3', content('D3', d3Stages()));
+    why.D4 = story.register('D4', content('D4', d4Stages(P.rings, P.stand)));
   }
 
   // ---- the talk station's headlines ----

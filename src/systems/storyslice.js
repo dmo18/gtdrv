@@ -19,7 +19,7 @@ import {
   ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, RAMP, A1_SKIP_TO,
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
-  ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, BOARD_R, BAY_R,
+  ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
 } from '../world/sbslice.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
@@ -310,7 +310,7 @@ export function createStorySlice(game) {
   const why = {};
   if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: A1_SKIP_TO, coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
   if (on && S2) why.A2 = story.register('A2', content('A2', S2, { par: A2_PAR }));
-  if (on && S3) why.A3 = story.register('A3', content('A3', S3));
+  if (on && S3) why.A3 = story.register('A3', content('A3', S3, { par: A3_PAR }));
 
   function endMine() {
     if (mine === 'A1') teardownA1();

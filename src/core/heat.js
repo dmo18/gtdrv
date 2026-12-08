@@ -17,7 +17,7 @@ import { clamp } from './rng.js';
 export const MAX_HEAT = 5;
 export const HEAVY_SPEEDING = 6; // m/s over the town limit that counts
 export const COOLDOWN = [0, 12, 18, 25, 32, 40]; // seconds out of sight to escape, per level
-export const FINE_PER_LEVEL = 60; // legacy helper only: busts no longer fine
+export const FINE_PER_LEVEL = 60; // points per star an arrest costs (3 stars and up; a warning at 1 or 2 stars is free)
 export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 
 // What each level brings.
@@ -205,6 +205,47 @@ export function updateBust(heat, dt, facts) {
   return false;
 }
 
+// The catch rule the police system runs (docs/PLAYTEST.md 2: a chase that
+// catches the player needs an ending at every star level). It is
+// updateBust's rule, unchanged, plus "cornered": stopped in a car with
+// CORNER_UNITS police units (cars, or officers on foot) within CORNER_DIST
+// m for CORNER_TIME s, however far the nearest car's center is. One clock
+// (heat.bustTime) for both: cornered fills it slower.
+//   1 or 2 stars: BUST_WARNING ("Pulled over! Off with a warning.")
+//   3 stars and up: BUST_ARREST ("Busted": a small fine, stars cleared,
+//   dropped off at home)
+// Giving up means holding fire too: while `fighting` (the player did
+// violence in the last CORNER_TIME s) the cornered clock stays at 0.
+// facts: updateBust's, plus units (police units within CORNER_DIST m)
+// and fighting.
+export const CORNER_TIME = 4;
+export const CORNER_DIST = 20;
+export const CORNER_UNITS = 2;
+export const ARREST_FROM = 3; // stars
+export const BUST_NONE = 0, BUST_WARNING = 1, BUST_ARREST = 2;
+export function updateCatch(heat, dt, facts) {
+  if (heat.level <= 0 || !facts) {
+    heat.bustTime = 0;
+    return BUST_NONE;
+  }
+  const kind = heat.level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING;
+  if (facts.onFoot) {
+    heat.bustTime = 0;
+    return facts.copDist < BUST_DIST_FOOT ? kind : BUST_NONE;
+  }
+  if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED) {
+    if (facts.copDist < BUST_DIST_CAR) heat.bustTime += dt;
+    else if (facts.units >= CORNER_UNITS && !facts.fighting) heat.bustTime += dt * (BUST_TIME / CORNER_TIME);
+    else heat.bustTime = 0;
+    if (heat.bustTime >= BUST_TIME) {
+      heat.bustTime = 0;
+      return kind;
+    }
+  } else heat.bustTime = 0;
+  return BUST_NONE;
+}
+
+// The fine of an arrest: FINE_PER_LEVEL a star, never more than the player has.
 export function bustFine(level, money) {
   const m = Number.isFinite(money) ? Math.floor(money) : 0;
   return Math.max(0, Math.min(FINE_PER_LEVEL * Math.max(0, level | 0), m));

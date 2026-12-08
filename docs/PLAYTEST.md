@@ -63,6 +63,16 @@ line. The stars just stayed. A chase that catches the player has no
 ending. Also still open: the blips are small dots on a small minimap and
 were not confirmed by eye, only by test.
 
+Fixed after (2026-12-08): a chase that catches the player now ends at
+every star level. Standing still at three stars the police park 20 to 28 m
+off and the officers stand 14 m off, so the old rule (a police car's center
+within 7 m) never fired and nothing hurt the player. New: stopped in a car
+with two police units within 20 m for 4 s, holding fire, is a catch. One
+or two stars: the old warning. Three and up: "Busted!", 60 points a star,
+stars cleared, dropped off at home with the car (`src/core/heat.js`
+`updateCatch`, `src/systems/police.js`). Proof: `seen play-bust`,
+`test/bust.test.js`.
+
 ### 3. "Shake the star" with nowhere to go (FIXED)
 A1 stage 3 raised a star and said "Shake the star: the hotel bay", but
 the arrow and the ring still pointed at the last place. Run 1 pictures
@@ -107,7 +117,7 @@ Fix: with no waypoint and nothing else to point at, the arrow and the
 route point at the next gold mission pin, quietly (no toast).
 `src/systems/story.js` `nextPin`, `src/systems/objective.js`.
 
-### 9. Gold is out of reach in almost every mission (OPEN, needs a decision)
+### 9. Gold is out of reach in almost every mission (FIXED, by a second target on every row)
 The medal rule (`src/core/mission.js`, pinned by
 `test/missionrunner.test.js`) counts a missing par target as not met,
 and 22 of the 23 mission rows have `par.style: 0` or no style source.
@@ -116,6 +126,14 @@ Done here, data only: A1 and A2 got pars a first-time player can reach
 (`A1_PAR` 120 s and 300 style, `A2_PAR` 180 s). `seen play-slice` now
 ends A1 with gold (`a1Medal` 3). The core rule and the other rows were
 not touched: that is a pinned rule and other helpers own those rows.
+
+Fixed after (2026-12-08), the rule untouched: every playable row now has
+two targets. A1 and C1 keep a style score (they are about jumps). Every
+other row asks for a clean run: no miss and no skip (`clean(time)` in
+`src/world/sbstory.js`; the host scores it in `src/systems/story.js`). So
+silver is the time or a clean run, gold is both. Times: the seen bot's time
+plus at least 15 percent (A3 150 to 185 s, B1 150 to 160 s; no par got
+tighter). Proof: `test/pars.test.js`.
 
 ### 10. The A2 briefing title was cut (FIXED)
 Run 1 picture 038: "ODA: ROOM SER...". Fix: the title wraps to two

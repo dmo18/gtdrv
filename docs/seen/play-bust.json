@@ -1,0 +1,40 @@
+{
+  "item": "play-bust",
+  "pass": true,
+  "ms": 57551,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "warnSeconds": 18.07,
+    "warnFine": 0,
+    "warnMoved": 0,
+    "warnCard": 0,
+    "bustSeconds": 20.38,
+    "cornerSeconds": 4.02,
+    "cardShown": 1,
+    "starsAfter": 0,
+    "fine": 180,
+    "movedMeters": 393,
+    "homeMeters": 0,
+    "atTheWheel": 1,
+    "calls": 107,
+    "programs": 58,
+    "cardClosed": 1,
+    "starsStayGone": 1,
+    "policeNearAfter": 0,
+    "policeStillChasing": 0,
+    "droveOffMeters": 46,
+    "pageErrors": 0
+  },
+  "pictures": [
+    "docs/preview/seen-play-bust-before.png",
+    "docs/preview/seen-play-bust-card.png",
+    "docs/preview/seen-play-bust-free.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

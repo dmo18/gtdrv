@@ -7,6 +7,7 @@
 // Places are PLACEs (streets, junctions, named fronts, or the story's own
 // names of src/world/storyplaces.js STORY_PLACES), resolved on the map.
 import { resolvePlace, frontDoor } from './storyplaces.js';
+import { clean } from './sbstory.js';
 
 export const HOTEL = 'Tangerine Court';
 export const CLUB = 'Club Undertow';
@@ -53,12 +54,14 @@ export const DOOR_R = 2.5; // m: the door ring (on foot)
 export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street', t: 0.55, slope: 6, top: 4, height: 1.5, width: 4.2 };
 
 export const A1_KEYS = ['floor', 'skim', 'ramp', 'star', 'park', 'map', 'door'];
-// Pars (docs/PLAYTEST.md 9): the table's pars name no style target, and a
-// medal counts a missing target as not met, so gold could not be earned.
+// Pars (docs/PLAYTEST.md 9; the same as the table's rows, src/world/sbstory.js).
 // A1: under two minutes and a landed jump off the ramp truck (any points).
-// A2: a clean run behind traffic at about 35 mph takes close to three minutes.
+// A2: a clean run behind traffic at about 35 mph takes close to three
+// minutes; gold also wants no miss (a clean run).
+// A3: the seen driver needs 157.5 s when the police arrive fast.
 export const A1_PAR = { time: 120, style: 300 };
-export const A2_PAR = { time: 180, style: 0 };
+export const A2_PAR = clean(180);
+export const A3_PAR = clean(185);
 export const BOARD_R = 4; // m: the ring round the car to take (the van, the sports car)
 export const A1_SKIP_TO = 4; // the park leg
 

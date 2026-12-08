@@ -630,10 +630,10 @@ export function createStoryChainF(game) {
   }
   const why = {};
   if (on && P) {
-    why.F1 = story.register('F1', content('F1', f1Stages(P.f1.rings), { time: 150, style: 0 }));
-    why.F2 = story.register('F2', content('F2', f2Stages(), { time: 240, style: 0 }));
-    why.F3 = story.register('F3', content('F3', f3Stages(), { time: 180, style: 0 }));
-    why.F4 = story.register('F4', content('F4', f4Stages(), { time: 220, style: 0 }));
+    why.F1 = story.register('F1', content('F1', f1Stages(P.f1.rings)));
+    why.F2 = story.register('F2', content('F2', f2Stages()));
+    why.F3 = story.register('F3', content('F3', f3Stages()));
+    why.F4 = story.register('F4', content('F4', f4Stages()));
   }
 
   function endMine() {

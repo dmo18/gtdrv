@@ -27,7 +27,7 @@ import {
   createMissionRun, stepMission, retryNow, skipMission, objectiveText, STEP,
   EV_STAGE, EV_DONE, EV_MISS, EV_RETRY, EV_NUDGE,
 } from '../core/mission.js';
-import { MISSIONS, MISSION_BY_ID, MISSION_IDS, CONTACTS } from '../world/sbstory.js';
+import { MISSIONS, MISSION_BY_ID, MISSION_IDS, CONTACTS, CLEAN_STYLE } from '../world/sbstory.js';
 import { resolvePlace, turfDistrictFn, STORY_MAP } from '../world/storyplaces.js';
 import {
   START_R, START_SPEED, BRIEF_S, RESULT_S, CLEAR_AHEAD, NEXT_DELAY_S, GOLD, DIM_TYPES,
@@ -242,7 +242,9 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     W.busted = busted;
     busted = false;
     W.heat = game.police && game.police.heat ? game.police.heat.level : 0;
-    W.style = style;
+    // A row that asks for a clean run instead of stunt points (world/sbstory.js
+    // `clean`): the style score is CLEAN_STYLE while nothing was missed.
+    W.style = def.par && def.par.clean ? (run.totalMisses > 0 ? 0 : CLEAN_STYLE) : style;
     W.cargo = true;
     W.damage = v && v.spec && v.spec.health > 0 ? Math.max(0, Math.min(1, 1 - Math.max(0, v.health) / v.spec.health)) : 0;
     W.tGone = false;
@@ -488,6 +490,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       enterStage(run.stage, false);
     } else if (ev === EV_MISS) {
       core.miss(run.cp);
+      if (def.par && def.par.clean) run.style = 0; // no longer a clean run
       missT = game.time || 0;
       if (rings) rings.hideCheckpoint(0);
       emit('storyMiss', { id: mission.id, index: run.stage, reason: run.msg });

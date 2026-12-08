@@ -525,9 +525,9 @@ export function createStoryChainE(game) {
     };
   }
   const why = {};
-  if (on && S1 && START) why.E1 = story.register('E1', content('E1', S1, { time: 100, style: 0 }));
-  if (on && S2 && START) why.E2 = story.register('E2', content('E2', S2, { time: 240, style: 0 }));
-  if (on && S3 && START) why.E3 = story.register('E3', content('E3', S3, { time: 230, style: 0 }));
+  if (on && S1 && START) why.E1 = story.register('E1', content('E1', S1));
+  if (on && S2 && START) why.E2 = story.register('E2', content('E2', S2));
+  if (on && S3 && START) why.E3 = story.register('E3', content('E3', S3));
 
   function endMine() {
     if (mine === 'E1') teardownE1();

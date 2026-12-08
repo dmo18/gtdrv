@@ -11,7 +11,7 @@
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
 import { quietLeft } from '../core/quietstart.js';
-import { lanesPerDirection, canDrive } from '../world/citygen.js';
+import { lanesPerDirection, canDrive, laneOffset as edgeLaneOffset } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
 import { createVehicle, steerLock } from '../entities/vehicle.js';
 import { createDriver, placeDriver, driveStep, LANE_SPEED, edgesAround, deadEndAhead } from './traffic.js';
@@ -37,8 +37,10 @@ import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
-  createHeat, resetHeat, updateHeat, updateBust, escapeReward, HEAVY_SPEEDING,
+  createHeat, resetHeat, updateHeat, updateCatch, bustFine, escapeReward, HEAVY_SPEEDING,
+  CORNER_DIST, CORNER_TIME, BUST_ARREST,
 } from '../core/heat.js';
+import { findRespawnSpot } from '../core/respawn.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
 export * from '../core/heat.js';
@@ -1395,7 +1397,13 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, hiding: false,
   };
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
-  const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false };
+  const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
+  // Busted (3 stars and up, core/heat.js updateCatch): the card's lines and where the player is let go.
+  const BUST_CARD = { title: 'The police got you', medal: 'bronze', lines: ['Busted!', '', ''] };
+  const bustHome = { x: 0, z: 0, heading: 0, sx: NaN, sz: NaN, sh: 0, house: '' };
+  const bustSpot = { x: 0, z: 0, ok: false };
+  const bustStreet = { edge: -1, name: '', cross: '', d: 0, side: 1 };
+  const lastBust = { level: 0, fine: 0, moved: false, home: false, card: false, time: -1 };
   const trafficCtx = { time: 0, vehicles: game.vehicles };
   const chaseCtx = { collision: game.collision, vehicles: game.vehicles, time: 0 };
   const footTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, y: 0, spec: null };
@@ -1938,6 +1946,88 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (v.cop) v.cop.ram = false;
   }
 
+  // Let go after an arrest: at the nearest open safehouse (in a car: its
+  // car start by the bays; on foot: its door), else at a curbside spot
+  // clear of the police. The car comes along. Not during a story mission:
+  // its retry puts the player at the checkpoint (systems/story.js). True
+  // when the player was moved.
+  function releaseAfterBust() {
+    const p = game.player, pv = p.vehicle, w = p.walker;
+    lastBust.home = false;
+    if (game.story && game.story.active) return false;
+    const col = game.collision;
+    let x = p.x, z = p.z, h = pv ? pv.heading : p.heading || 0, found = false;
+    if (game.homeSpot && game.homeSpot(bustHome, p.x, p.z)) {
+      const car = !!pv && Number.isFinite(bustHome.sx) && Number.isFinite(bustHome.sz);
+      x = car ? bustHome.sx : bustHome.x;
+      z = car ? bustHome.sz : bustHome.z;
+      h = car ? bustHome.sh : bustHome.heading;
+      found = lastBust.home = true;
+    } else if (game.combat && game.combat.respawnSpot) {
+      game.combat.respawnSpot(p.x, p.z, bustSpot);
+      x = bustSpot.x; z = bustSpot.z;
+      found = true;
+      // In a car: the curb lane of a street at that corner, half way along it, pointed its way.
+      const at = pv && city.streetAt ? city.streetAt(x, z, bustStreet) : null;
+      const e = at && at.edge >= 0 ? city.edges[at.edge] : null;
+      if (e && city.nodes[e.a] && city.nodes[e.b]) {
+        const a = city.nodes[e.a], b = city.nodes[e.b], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l;
+        const o = edgeLaneOffset(e, lanesPerDirection(e, true) - 1, true);
+        x = (a.x + b.x) / 2 - uz * o;
+        z = (a.z + b.z) / 2 + ux * o;
+        h = Math.atan2(uz, ux);
+      }
+    }
+    if (!found) return false;
+    if (pv) {
+      // A legal road spot at or beside it (the start lane may hold a car).
+      if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(x, z, 12);
+      findRespawnSpot(city, col, x, z, pv.kind === 'boat' ? 'boat' : 'car', bustSpot, 60);
+      if (bustSpot.ok) { x = bustSpot.x; z = bustSpot.z; }
+      pv.x = pv.px = x; pv.z = pv.pz = z; pv.heading = pv.pheading = h;
+      pv.vx = pv.vz = 0; pv.speed = 0; pv.yawRate = 0;
+      pv.throttle = pv.brake = 0;
+      pv.asleep = false;
+      pv.meshDirty = true;
+    } else if (w) {
+      w.x = w.px = x; w.z = w.pz = z; w.heading = w.pheading = h;
+      w.vx = w.vz = 0;
+      if (w.speed !== undefined) w.speed = 0;
+    }
+    p.x = x; p.z = z; p.heading = h;
+    if (game.snapCam) game.snapCam();
+    return true;
+  }
+
+  // Busted: a small fine by the wallet's own rule (never more than the
+  // player has), the stars clear, a card (or a line when no card can show),
+  // and the player is let go. A mission in progress takes its retry path
+  // on the 'busted' event.
+  function arrest(ev) {
+    const level = heat.level;
+    const wal = game.wallet;
+    let fine = wal && wal.spendPoints ? bustFine(level, wal.balance) : 0;
+    if (fine > 0 && !wal.spendPoints(fine, 'Fine')) fine = 0;
+    resetHeat(heat, 6);
+    if (ev && ev.emit) {
+      ev.emit('fail', 'Busted');
+      ev.emit('busted');
+    }
+    endChase();
+    const moved = releaseAfterBust();
+    const fineLine = fine > 0 ? 'Fine: ' + fine + ' points' : 'No fine this time';
+    BUST_CARD.lines[1] = fineLine;
+    BUST_CARD.lines[2] = moved ? (lastBust.home ? 'Stars cleared. Dropped off at home.' : 'Stars cleared. Dropped off down the road.') : 'Stars cleared.';
+    const card = !!(game.story && game.story.showCard && game.story.showCard(BUST_CARD));
+    if (!card && game.hud && game.hud.toast) game.hud.toast('Busted! ' + fineLine + '.', 3, 'police');
+    lastBust.level = level; lastBust.fine = fine; lastBust.moved = moved; lastBust.card = card; lastBust.time = game.time || 0;
+    if (ev && ev.emit) {
+      ev.emit('policeBusted', lastBust);
+      ev.emit('progress');
+    }
+  }
+
   function endChase() {
     // Cars waiting for officers on foot leave once they are back in.
     for (let i = 0; i < cars.length; i++) if (cars[i].role !== 'leave' && !cars[i].officers) toLeave(cars[i]);
@@ -2337,6 +2427,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     pursuers: 0, // active pursuers last step (ground units, roadblock cars, helicopter, tank)
     violentAt: -1, // game.time of the last violence that raised heat (systems/tutorial.js never forgives it)
     hideout: null, // (x, z, speed) => line or '': a safehouse hides the player (systems/safehouses.js)
+    lastBust, // the last arrest: { level, fine, moved, home, card, time } (time -1: none yet)
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.police);
       warmer.step(game);
@@ -2499,28 +2590,35 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         endChase();
       }
 
-      // Pulled over? (Officers on foot count only while it is still an
-      // arrest, heat 2 or less; above that it is a shootout.)
-      let copDist = Infinity;
+      // Caught? (core/heat.js updateCatch.) Stopped beside a police car, or
+      // cornered: stopped with two units (cars, officers on foot) within
+      // CORNER_DIST m. 1 or 2 stars: pulled over with a warning; 3 stars and
+      // up: busted. (Officers on foot count for the pull-over distance only
+      // while it is still an arrest, heat 2 or less; above that it is a shootout.)
+      let copDist = Infinity, unitsNear = 0;
       for (let i = 0; i < cars.length; i++) {
         const v = cars[i];
         if (v.role === 'leave' || v.role === 'dead') continue;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
         if (d < copDist) copDist = d;
+        if (d < CORNER_DIST) unitsNear++;
       }
-      if (heat.level <= 2) {
-        for (let i = 0; i < officers.length; i++) {
-          const o = officers[i];
-          if (!o.active || o.life !== 'ok') continue;
-          const d = Math.hypot(o.x - p.x, o.z - p.z);
-          if (d < copDist) copDist = d;
-        }
+      for (let i = 0; i < officers.length; i++) {
+        const o = officers[i];
+        if (!o.active || o.life !== 'ok') continue;
+        const d = Math.hypot(o.x - p.x, o.z - p.z);
+        if (d < copDist && heat.level <= 2) copDist = d;
+        if (d < CORNER_DIST) unitsNear++;
       }
       bustFacts.copDist = copDist;
       bustFacts.onFoot = !pv;
       bustFacts.inCar = facts.inCar;
       bustFacts.playerSpeed = pv ? pv.speed : 0;
-      if (playerUp(game) && updateBust(heat, dt, bustFacts)) {
+      bustFacts.units = unitsNear;
+      bustFacts.fighting = sys.violentAt >= 0 && game.time - sys.violentAt < CORNER_TIME;
+      const caught = playerUp(game) ? updateCatch(heat, dt, bustFacts) : 0;
+      if (caught === BUST_ARREST) arrest(ev);
+      else if (caught) {
         resetHeat(heat, 6);
         if (game.hud && game.hud.toast) game.hud.toast('Pulled over! Off with a warning.', 3);
         if (ev && ev.emit) {

@@ -3,7 +3,7 @@
 // three.js, no DOM. The rules that read it are in src/core/story.js.
 //
 // Mission: { id, chain, giver, title, brief: [line, line], needs, start,
-//   stages, par: { time, style }, reward: [ids] }. `stub: true` marks the
+//   stages, par: { time, style, clean? }, reward: [ids] }. `stub: true` marks the
 // missions whose brief, start and stages are filled by their own package.
 //
 // `needs` is a list, all of it must hold. A term is one of
@@ -62,7 +62,19 @@ const stub = (id, chain, title, reward) => ({
   id, chain, giver: CHAINS[chain].giver, title, stub: true, brief: [], needs: [], start: null, stages: [], par: null, reward,
 });
 
-// Pars are first guesses; the balance pass of package 14 sets the real ones.
+// Pars (docs/PLAYTEST.md 9). The medal rule
+// (core/mission.js) wants two targets for gold: a time and a style score,
+// and counts a missing one as not met. Style points come from landed jumps
+// only, so a style score is asked only where the mission is about jumps (A1,
+// C1). Every other row asks for a clean run instead: `clean(time)` sets the
+// style target to CLEAN_STYLE, and the host (systems/story.js) scores
+// CLEAN_STYLE while the run has no miss and no skip, else 0. So: bronze
+// finished, silver under the time or clean, gold both.
+// Times: the seen bot's time (docs/seen/play-*.json) plus at least 15
+// percent, never tighter than the first guess; rows the bot has not timed
+// keep the first guess (test/pars.test.js lists them).
+export const CLEAN_STYLE = 1;
+export const clean = (time) => ({ time, style: CLEAN_STYLE, clean: true });
 const ROWS = [
   // Chain A: filled for A1 to A3, stubs after.
   {
@@ -76,7 +88,7 @@ const ROWS = [
       { kind: 'escape', text: 'Shake the star', checkpoint: true, limit: 0 },
       { kind: 'park', text: 'Park at the Tangerine Court', checkpoint: true, limit: 0 },
     ],
-    par: { time: 120, style: 0 }, reward: ['safehouse-1', 'weapon-rattler', 'outfit-bowling'],
+    par: { time: 120, style: 300 }, reward: ['safehouse-1', 'weapon-rattler', 'outfit-bowling'],
   },
   {
     id: 'A2', chain: 'A', giver: 'oda', title: 'Room Service',
@@ -88,7 +100,7 @@ const ROWS = [
       { kind: 'stop', text: 'Second hotel', checkpoint: true, limit: 180 },
       { kind: 'stop', text: 'Third hotel', checkpoint: true, limit: 180 },
     ],
-    par: { time: 150, style: 0 }, reward: ['car-van'],
+    par: clean(180), reward: ['car-van'],
   },
   {
     id: 'A3', chain: 'A', giver: 'oda', title: 'Valet Roulette',
@@ -99,7 +111,7 @@ const ROWS = [
       { kind: 'escape', text: 'Lose two stars', checkpoint: true, limit: 0 },
       { kind: 'park', text: 'Park inside Varga\'s Lift', checkpoint: true, limit: 0 },
     ],
-    par: { time: 150, style: 0 }, reward: ['car-sports', 'outfit-valet'],
+    par: clean(185), reward: ['car-sports', 'outfit-valet'],
   },
   stub('A4', 'A', 'Counting Night', ['weapon-buzzbox']),
   stub('A5', 'A', 'High Tide', ['car-bigtide', 'look-chrome']),
@@ -112,7 +124,7 @@ const ROWS = [
       { kind: 'board', text: 'Take the muscle car', checkpoint: true, limit: 0 },
       { kind: 'race', text: 'Two laps, finish first', checkpoint: true, limit: 0, laps: 2, rivals: 3 },
     ],
-    par: { time: 150, style: 0 }, reward: ['car-varga', 'look-varga'],
+    par: clean(160), reward: ['car-varga', 'look-varga'],
   },
   {
     id: 'B2', chain: 'B', giver: 'pip', title: 'Hot Wire',
@@ -126,7 +138,7 @@ const ROWS = [
       { kind: 'board', text: 'Jack the valet\'s car', checkpoint: true, limit: 0 },
       { kind: 'park', text: 'Bring it to Pip\'s lift', checkpoint: false, limit: 0 },
     ],
-    par: { time: 180, style: 0 }, reward: ['bike-sport'],
+    par: clean(180), reward: ['bike-sport'],
   },
   {
     id: 'B3', chain: 'B', giver: 'pip', title: 'Midnight Mile',
@@ -136,7 +148,7 @@ const ROWS = [
       { kind: 'board', text: 'Get in a car', checkpoint: true, limit: 0 },
       { kind: 'race', text: 'Through the speed line first', checkpoint: true, limit: 0, rivals: 3 },
     ],
-    par: { time: 75, style: 0 }, reward: ['car-sunchaser', 'look-goldwheels'],
+    par: clean(75), reward: ['car-sunchaser', 'look-goldwheels'],
   },
   {
     id: 'B4', chain: 'B', giver: 'pip', title: 'Title Fight',
@@ -148,7 +160,7 @@ const ROWS = [
       { kind: 'race', text: 'Beat him to 30th Street', checkpoint: true, limit: 0, rivals: 1 },
       { kind: 'race', text: 'Beat him to the Fontainebleau', checkpoint: true, limit: 0, rivals: 1 },
     ],
-    par: { time: 300, style: 0 }, reward: ['car-ghostwake'],
+    par: clean(300), reward: ['car-ghostwake'],
   },
   // Chain C
   {
@@ -172,7 +184,7 @@ const ROWS = [
       { kind: 'go', text: 'Onto the sand', checkpoint: true, limit: 0 },
       { kind: 'hold', text: 'Smash 25 props, wreck 3 cars', checkpoint: true, limit: 60, need: 25 },
     ],
-    par: { time: 60, style: 0 }, reward: ['weapon-thumper'],
+    par: clean(60), reward: ['weapon-thumper'],
   },
   {
     id: 'C3', chain: 'C', giver: 'kip', title: 'Wrong Way Derby',
@@ -182,7 +194,7 @@ const ROWS = [
       { kind: 'board', text: 'Take Kip\'s muscle car', checkpoint: true, limit: 0 },
       { kind: 'hold', text: '10 head on misses', checkpoint: true, limit: 60, need: 10 },
     ],
-    par: { time: 50, style: 0 }, reward: ['weapon-fizzpop', 'outfit-gold'],
+    par: clean(50), reward: ['weapon-fizzpop', 'outfit-gold'],
   },
   {
     id: 'C4', chain: 'C', giver: 'kip', title: 'The Big Splash',
@@ -194,7 +206,7 @@ const ROWS = [
       { kind: 'hold', text: 'Jump to the sand bar', checkpoint: true, limit: 0 },
       { kind: 'hold', text: 'Stuck it!', limit: 0 },
     ],
-    par: { time: 60, style: 0 }, reward: ['car-tidewinder'],
+    par: clean(60), reward: ['car-tidewinder'],
   },
   // Chain D (package 11): the content (places, people, cars, the camera
   // checks) is src/world/sbchaind.js and src/systems/storychaind.js.
@@ -207,7 +219,7 @@ const ROWS = [
       { kind: 'photo', text: 'Snap the Anchor: the Betsy', checkpoint: true, limit: 0, need: 1 },
       { kind: 'photo', text: 'Snap the Anchor: the Penguin', checkpoint: true, limit: 0, need: 1 },
     ],
-    par: { time: 240, style: 0 }, reward: ['outfit-press', 'camera-zoom'],
+    par: clean(240), reward: ['outfit-press', 'camera-zoom'],
   },
   {
     id: 'D2', chain: 'D', giver: 'nia', title: 'Tail Light',
@@ -220,7 +232,7 @@ const ROWS = [
       { kind: 'tail', text: 'Follow him on foot', checkpoint: true, limit: 0 },
       { kind: 'photo', text: 'Shoot the handoff', checkpoint: true, limit: 0, need: 1 },
     ],
-    par: { time: 260, style: 0 }, reward: [],
+    par: clean(260), reward: [],
   },
   {
     id: 'D3', chain: 'D', giver: 'nia', title: 'Paparazzi Run',
@@ -231,7 +243,7 @@ const ROWS = [
       { kind: 'chase', text: 'Beside him again', checkpoint: true, limit: 0 },
       { kind: 'chase', text: 'One more, beside him', checkpoint: true, limit: 0 },
     ],
-    par: { time: 200, style: 0 }, reward: ['car-nightheron'],
+    par: clean(200), reward: ['car-nightheron'],
   },
   {
     id: 'D4', chain: 'D', giver: 'nia', title: 'Extra Edition',
@@ -241,7 +253,7 @@ const ROWS = [
       { kind: 'rings', text: 'Five newsstands', checkpoint: true, limit: 180 },
       { kind: 'escape', text: 'Lose two stars', checkpoint: true, limit: 180 },
     ],
-    par: { time: 240, style: 0 }, reward: ['radio-station'],
+    par: clean(240), reward: ['radio-station'],
   },
   // Chain E: filled by package 12 (content in world/sbchaine.js, systems/storychaine.js).
   {
@@ -252,7 +264,7 @@ const ROWS = [
       { kind: 'board', text: 'Take Brine\'s speedboat', checkpoint: true, limit: 0 },
       { kind: 'hold', text: 'Land five crates at the pier', checkpoint: true, limit: 120, need: 5 },
     ],
-    par: { time: 100, style: 0 }, reward: ['boat-speed', 'safehouse-brine'],
+    par: clean(100), reward: ['boat-speed', 'safehouse-brine'],
   },
   {
     id: 'E2', chain: 'E', giver: 'brine', title: 'Wake Up Call',
@@ -264,7 +276,7 @@ const ROWS = [
       { kind: 'hold', text: 'Ram the smuggler three times', checkpoint: true, limit: 0, need: 3 },
       { kind: 'hold', text: 'They beached it', limit: 0 },
     ],
-    par: { time: 240, style: 0 }, reward: ['boat-fast'],
+    par: clean(240), reward: ['boat-fast'],
   },
   {
     id: 'E3', chain: 'E', giver: 'brine', title: 'Slow Boat',
@@ -277,7 +289,7 @@ const ROWS = [
       { kind: 'hold', text: 'Wave 2 of 3: guard her', checkpoint: true, limit: 60 },
       { kind: 'hold', text: 'Wave 3 of 3: the barge', checkpoint: true, limit: 60 },
     ],
-    par: { time: 230, style: 0 }, reward: ['boat-big'],
+    par: clean(230), reward: ['boat-big'],
   },
   // Chain F (package 13): the content (the crafts, rings, roofs, people and
   // cars) is src/world/sbchainf.js and src/systems/storychainf.js.
@@ -292,7 +304,7 @@ const ROWS = [
       { kind: 'hold', text: 'Flyers: hover over the Avalon', checkpoint: true, limit: 0 },
       { kind: 'hold', text: 'Flyers: the Tangerine Court', checkpoint: true, limit: 0 },
     ],
-    par: { time: 150, style: 0 }, reward: ['weapon-mines', 'outfit-aviator'],
+    par: clean(150), reward: ['weapon-mines', 'outfit-aviator'],
   },
   {
     id: 'F2', chain: 'F', giver: 'toad', title: 'Roof Service',
@@ -306,7 +318,7 @@ const ROWS = [
       { kind: 'board', text: 'Back in the helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
       { kind: 'escape', text: 'Lose three stars at the pad', checkpoint: false, limit: 0 },
     ],
-    par: { time: 240, style: 0 }, reward: ['weapon-gull'],
+    par: clean(240), reward: ['weapon-gull'],
   },
   {
     id: 'F3', chain: 'F', giver: 'toad', title: 'Eye in the Sky',
@@ -318,7 +330,7 @@ const ROWS = [
       { kind: 'hold', text: 'Beam on the car: 45 s', checkpoint: true, limit: 0, hold: 45 },
       { kind: 'go', text: 'Land in front of him', checkpoint: false, limit: 0 },
     ],
-    par: { time: 180, style: 0 }, reward: ['heli-search'],
+    par: clean(180), reward: ['heli-search'],
   },
   {
     id: 'F4', chain: 'F', giver: 'toad', title: 'Paint the Town',
@@ -329,7 +341,7 @@ const ROWS = [
       { kind: 'go', text: 'Catch the parade on Collins', checkpoint: true, limit: 0 },
       { kind: 'wreck', text: 'Paint the trucks', checkpoint: true, limit: 0, need: 5 },
     ],
-    par: { time: 220, style: 0 }, reward: ['safehouse-penthouse'],
+    par: clean(220), reward: ['safehouse-penthouse'],
   },
 ];
 
