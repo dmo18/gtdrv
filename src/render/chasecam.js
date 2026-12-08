@@ -13,7 +13,7 @@
 // carinterior.js into the car and hides the exterior.
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
-import { followRate, followStep } from '../core/camfollow.js';
+import { followRate, followStep, zoomStep, zoomRoom, fanLimit, ZOOM } from '../core/camfollow.js';
 import { SPEED_SENSE, speedFov, speedPull, speedDrop } from '../core/speedsense.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
@@ -82,6 +82,9 @@ const VIEWS = {
 
 const MIN_CLEAR = 0.6; // camera never gets closer than this to ground/sea
 const SAMPLES = 10;
+// The fan of view lines (core/camfollow.js): cos and sin of each step.
+const FAN_C = [], FAN_S = [];
+for (let k = 1; k <= ZOOM.fanN; k++) { FAN_C.push(Math.cos(k * ZOOM.fanStep)); FAN_S.push(Math.sin(k * ZOOM.fanStep)); }
 // Feel tuning per mode: turn look (meters of look shift per rad/s at
 // speed), accel FOV kick (degrees per m/s^2), speed buzz on or off.
 const FEEL = {
@@ -205,6 +208,7 @@ export function createChaseCamera(camera) {
   let orbitPitch = 0; // drag offset in height (meters)
   let sinceDrag = 99;
   let curDist = mode.dist;
+  let zoomClear = 0; // s there has been room for a farther camera (core/camfollow.js zoomRoom)
   let curFov = camera.fov || mode.baseFov;
   let px = 0, py = 0, pz = 0; // smoothed camera position
   let ltx = 0, lty = 0, ltz = 0, haveLast = false; // the spot it followed last frame (core/camfollow.js)
@@ -241,18 +245,19 @@ export function createChaseCamera(camera) {
   // Distance at which the view line from the target back to the camera
   // is first blocked, or `dist` if it is clear. Height-aware: roofs below
   // the view line do not count, so flying high is never pulled in.
-  function clearDist(collision, x, y0, z, bx, bz, dist, y1) {
+  // `n` samples along it; `thin`: round posts under that radius are left out.
+  function clearDist(collision, x, y0, z, bx, bz, dist, y1, n = SAMPLES, thin = 0) {
     if (typeof collision.heightAt === 'function') {
-      for (let i = 1; i <= SAMPLES; i++) {
-        const t = i / SAMPLES;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
         const d = dist * t;
         const lineY = y0 + (y1 - y0) * t;
-        if (collision.heightAt(x + bx * d, z + bz * d) > lineY - 0.3) {
+        if (collision.heightAt(x + bx * d, z + bz * d, thin) > lineY - 0.3) {
           // Refine between the last clear sample and this one.
-          let lo = d - dist / SAMPLES, hi = d;
+          let lo = d - dist / n, hi = d;
           for (let k = 0; k < 4; k++) {
             const m = (lo + hi) / 2;
-            if (collision.heightAt(x + bx * m, z + bz * m) > y0 + (y1 - y0) * (m / dist) - 0.3) hi = m;
+            if (collision.heightAt(x + bx * m, z + bz * m, thin) > y0 + (y1 - y0) * (m / dist) - 0.3) hi = m;
             else lo = m;
           }
           return lo;
@@ -275,12 +280,30 @@ export function createChaseCamera(camera) {
     let want = mode.dist + (fxOn ? fx.dist + spPull : 0);
     if (collision && mode.dist > 0.5) {
       const reach = want + 0.5;
-      const hit = clearDist(collision, target.x, baseY + mode.lookHeight, target.z, bx, bz, reach, baseY + rise - sp * reach);
-      if (hit < reach) want = Math.max(1.2, hit - 0.6);
+      const y0 = baseY + mode.lookHeight, slope = (baseY + rise - sp * reach - y0) / reach;
+      let lim = clearDist(collision, target.x, y0, target.z, bx, bz, reach, y0 + slope * reach, SAMPLES, ZOOM.thin);
+      // The fan: lines to both sides, each only as long as it could matter
+      // (fanLimit), so a corner that swings toward the line pulls the
+      // camera in before it gets there.
+      if (typeof collision.heightAt === 'function') {
+        for (let k = 0; k < ZOOM.fanN; k++) {
+          const phi = (k + 1) * ZOOM.fanStep, r = Math.min(lim, reach) - ZOOM.fanK * k * ZOOM.fanStep;
+          if (r < 0.7) break;
+          const n = Math.ceil(r / 0.7), c = FAN_C[k], s = FAN_S[k];
+          let h = clearDist(collision, target.x, y0, target.z, bx * c - bz * s, bz * c + bx * s, r, y0 + slope * r, n, ZOOM.thin);
+          if (h < r && fanLimit(h, phi) < lim) lim = fanLimit(h, phi);
+          h = clearDist(collision, target.x, y0, target.z, bx * c + bz * s, bz * c - bx * s, r, y0 + slope * r, n, ZOOM.thin);
+          if (h < r && fanLimit(h, phi) < lim) lim = fanLimit(h, phi);
+        }
+      }
+      if (lim < reach) want = Math.max(1.2, lim - 0.6);
     }
-    // Snap in quickly, ease back out slowly.
-    if (snap || want < curDist) curDist = want;
-    else curDist += (want - curDist) * Math.min(1, 2 * dt);
+    // Ease in and out (core/camfollow.js zoomStep): never a one-frame
+    // move, and out only after there has been room for a moment.
+    if (snap) { curDist = want; zoomClear = 0; } else {
+      zoomClear = zoomRoom(zoomClear, curDist, want, dt);
+      curDist = zoomStep(curDist, want, dt, zoomClear);
+    }
 
     const tx = target.x + bx * curDist;
     const tz = target.z + bz * curDist;
@@ -301,18 +324,19 @@ export function createChaseCamera(camera) {
       pz = followStep(pz, ltz, tz, rate, fdt);
       ltx = tx; lty = ty; ltz = tz;
     }
-    // The pull-in above snaps the wanted distance in, but the eased
-    // position lags behind it (a heli's follow rate 6 took 25 frames), and
-    // a snap had no collision at all: the camera sat inside a tower beside
-    // a parked heli, or a building that turned in between. When the eased
-    // point is inside something, bring it in along its own line to the
-    // target. One height query a frame while clear.
+    // The last resort. The distance above is eased and the position lags
+    // behind it again (a heli's follow rate 6 took 25 frames), and a snap
+    // had no collision at all: the camera sat inside a tower beside a
+    // parked heli, or a building that turned in between faster than the
+    // fan could see it coming. When the eased point is inside something,
+    // bring it in along its own line to the target at once. One height
+    // query a frame while clear.
     if (collision && mode.dist > 0.5 && typeof collision.heightAt === 'function') {
       const ox = px - target.x, oz = pz - target.z;
       const L = Math.sqrt(ox * ox + oz * oz);
-      if (L > 1.2 && collision.heightAt(px, pz) > py - 0.3) {
+      if (L > 1.2 && collision.heightAt(px, pz, ZOOM.thin) > py - 0.3) {
         const y0 = baseY + mode.lookHeight;
-        const hit = clearDist(collision, target.x, y0, target.z, ox / L, oz / L, L, py);
+        const hit = clearDist(collision, target.x, y0, target.z, ox / L, oz / L, L, py, SAMPLES, ZOOM.thin);
         const keep = Math.max(1.2, hit - 0.6);
         if (keep < L) {
           const f = keep / L;

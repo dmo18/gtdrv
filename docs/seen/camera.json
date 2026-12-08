@@ -1,0 +1,25 @@
+{
+  "item": "camera",
+  "pass": true,
+  "ms": 23981,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": true,
+  "numbers": {
+    "runs": 3,
+    "maxCamM": 0.1,
+    "maxPlaceM": 0.11,
+    "insideFrames": 0,
+    "maxHiddenS": 0,
+    "recorderJumps": 0,
+    "pulledS": 5.8
+  },
+  "pictures": [
+    "docs/preview/seen-camera-plaza.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

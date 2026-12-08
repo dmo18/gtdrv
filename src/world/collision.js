@@ -455,8 +455,10 @@ export function createCollisionWorld() {
   }
 
   // Height of the tallest obstacle covering a point (0 if none): the
-  // roof an aircraft or a dropped object would land on.
-  function heightAt(x, z) {
+  // roof an aircraft or a dropped object would land on. `thin` > 0 leaves
+  // out round posts of a smaller radius (lamps, trunks, sign poles: the
+  // chase camera does not pull in for those).
+  function heightAt(x, z, thin = 0) {
     let h = 0;
     for (let pass = 0; pass <= NL; pass++) {
       const list = pass ? layerList(layers[pass - 1], cellOf(x), cellOf(z)) : cells.get(key(cellOf(x), cellOf(z)));
@@ -468,7 +470,7 @@ export function createCollisionWorld() {
           if (x >= it.x0 && x <= it.x1 && z >= it.z0 && z <= it.z1 && it.h > h) h = it.h;
         } else if (it.kind === 2) {
           if (segDist2(x, z, it) <= it.r * it.r && it.h > h) h = it.h;
-        } else if ((x - it.x) * (x - it.x) + (z - it.z) * (z - it.z) <= it.r * it.r && it.h > h) h = it.h;
+        } else if (it.r >= thin && (x - it.x) * (x - it.x) + (z - it.z) * (z - it.z) <= it.r * it.r && it.h > h) h = it.h;
       }
     }
     return h;
