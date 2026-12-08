@@ -1,0 +1,9 @@
+*
+!server/
+!src/core/billing/catalog.js
+server/.env
+server/.env.*
+!server/.env.example
+server/node_modules
+server/Dockerfile
+server/.dockerignore

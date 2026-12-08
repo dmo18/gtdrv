@@ -4,7 +4,8 @@ import { promises as fs } from 'node:fs';
  * Store interface (all methods async). Only token HASHES are stored, never raw tokens.
  *   getToken(tokenHash) -> { tokenHash, product, packageName, state: 'owned'|'pending'|'revoked',
  *                            installs: [installId...], acked: bool, updatedAt } | null
- *   putToken(rec)       -> void (replaces the record; a copy is stored)
+ *   putToken(rec)       -> void (replaces the record; a copy is stored; installs are
+ *                          merged as a union with the stored ones, never dropped)
  *   addInstall(tokenHash, installId, max = 10) -> { ok, count }
  *                          ok is false when the cap is reached and installId is new
  *                          (or the token is unknown); count is the number of installs.
@@ -18,8 +19,13 @@ function makeOps(data, persist) {
     async getToken(h) {
       return copy(data.tokens[h] ?? null);
     },
+    // Replaces the record but keeps the union of installs: callers pass
+    // installs from an earlier read, and an install added since must survive.
     async putToken(rec) {
-      data.tokens[rec.tokenHash] = copy(rec);
+      const prev = data.tokens[rec.tokenHash];
+      const next = copy(rec);
+      if (prev) next.installs = [...new Set([...prev.installs, ...next.installs])];
+      data.tokens[rec.tokenHash] = next;
       await persist();
     },
     async addInstall(h, installId, max = 10) {

@@ -7,6 +7,8 @@ import { createPrivateKey, sign as cryptoSign } from 'node:crypto';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const PUBLISHER_SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 
+export const DATASTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
+
 const b64u = (s) => Buffer.from(s, 'utf8').toString('base64url');
 
 export function authError(code) {

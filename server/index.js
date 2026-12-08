@@ -1,7 +1,8 @@
 import { createServer } from './http.js';
 import { createLimiter } from './ratelimit.js';
 import { createMemoryStore, createFileStore } from './store.js';
-import { createGoogleAuth } from './google-auth.js';
+import { createFirestoreStore } from './store-firestore.js';
+import { createGoogleAuth, PUBLISHER_SCOPE, DATASTORE_SCOPE } from './google-auth.js';
 import { createPlayClient } from './play.js';
 import { createSigner } from './sign.js';
 import { createVerifyHandler } from './verify.js';
@@ -31,7 +32,8 @@ async function main(env) {
   const pollAud = need(env, 'POLL_AUDIENCE');
   const pollEmail = need(env, 'POLL_SA_EMAIL');
   const storeKind = need(env, 'STORE');
-  if (storeKind !== 'memory' && storeKind !== 'file') fail("STORE must be 'memory' or 'file'");
+  if (!['memory', 'file', 'firestore'].includes(storeKind)) fail("STORE must be 'memory', 'file' or 'firestore'");
+  const projectId = storeKind === 'firestore' ? need(env, 'FIRESTORE_PROJECT_ID') : null;
   const filePath = storeKind === 'file' ? need(env, 'FILE_STORE_PATH') : null;
   const port = env.PORT ? Number(env.PORT) : 8080;
   if (!Number.isInteger(port) || port < 0 || port > 65535) fail('PORT must be an integer 0..65535');
@@ -52,7 +54,9 @@ async function main(env) {
   }
   let auth;
   try {
-    auth = createGoogleAuth({ credentials });
+    auth = createGoogleAuth({
+      credentials, scope: storeKind === 'firestore' ? `${PUBLISHER_SCOPE} ${DATASTORE_SCOPE}` : PUBLISHER_SCOPE,
+    });
   } catch {
     fail('PLAY_SERVICE_ACCOUNT_JSON needs client_email and an RSA private_key');
   }
@@ -60,7 +64,15 @@ async function main(env) {
   const log = (event, fields = {}) => {
     process.stdout.write(`${JSON.stringify({ t: Date.now(), event, ...fields })}\n`);
   };
-  const store = storeKind === 'file' ? await createFileStore(filePath) : createMemoryStore();
+  let store;
+  if (storeKind === 'file') store = await createFileStore(filePath);
+  else if (storeKind === 'firestore') {
+    try {
+      store = createFirestoreStore({ projectId, getAccessToken: auth.getAccessToken });
+    } catch {
+      fail('FIRESTORE_PROJECT_ID is not a valid project id');
+    }
+  } else store = createMemoryStore();
   const play = createPlayClient({ packageName, getAccessToken: auth.getAccessToken });
   const routes = {
     '/v1/verify': createVerifyHandler({
