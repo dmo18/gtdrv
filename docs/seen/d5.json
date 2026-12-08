@@ -1,7 +1,7 @@
 {
   "item": "d5",
   "pass": true,
-  "ms": 474805,
+  "ms": 582462,
   "map": "south-beach",
   "size": [
     780,
@@ -54,8 +54,8 @@
     "failPaid": 0,
     "retryStarted": 1,
     "programsWithJob": 58,
-    "callsWithJob": 102,
-    "trianglesWithJob": 142533,
+    "callsWithJob": 106,
+    "trianglesWithJob": 146377,
     "jobsDone": 2,
     "jobsPlayed": 2,
     "payMin": 900,
