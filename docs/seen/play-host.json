@@ -1,13 +1,13 @@
 {
   "item": "play-host",
   "pass": true,
-  "ms": 334804,
+  "ms": 345764,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "registered": 1,
     "goldPinIsTest": 1,
@@ -20,11 +20,11 @@
     "trafficAhead80m": 0,
     "finished": 1,
     "resultShown": 1,
-    "medal": 2,
+    "medal": 1,
     "goldPinMovedToA2": 1,
     "resultClosed": 1,
-    "calls": 117,
-    "triangles": 167262,
+    "calls": 118,
+    "triangles": 172815,
     "programs": 58
   },
   "pictures": [

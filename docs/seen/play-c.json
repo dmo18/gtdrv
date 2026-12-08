@@ -1,7 +1,7 @@
 {
   "item": "play-c",
   "pass": true,
-  "ms": 54022,
+  "ms": 44135,
   "map": "south-beach",
   "size": [
     780,
@@ -30,7 +30,7 @@
     "waveEdge": 1,
     "waveEnded": 1,
     "calls": 103,
-    "triangles": 159012,
+    "triangles": 158610,
     "programs": 58,
     "pageErrors": 0
   },

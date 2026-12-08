@@ -1,7 +1,7 @@
 {
   "item": "play-d",
   "pass": true,
-  "ms": 96094,
+  "ms": 132384,
   "map": "south-beach",
   "size": [
     780,
@@ -26,8 +26,8 @@
     "d3Seconds": 13,
     "d3Misses": 0,
     "headlines": 6,
-    "calls": 142,
-    "triangles": 210691,
+    "calls": 148,
+    "triangles": 212441,
     "programs": 58,
     "pageErrors": 0
   },

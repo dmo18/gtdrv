@@ -1,7 +1,7 @@
 {
   "item": "play-e",
   "pass": true,
-  "ms": 140087,
+  "ms": 170339,
   "map": "south-beach",
   "size": [
     780,
@@ -39,7 +39,7 @@
     "e3Misses": 3,
     "e3Reward": 1,
     "baseCalls": 100,
-    "baseTriangles": 127095,
+    "baseTriangles": 127031,
     "basePrograms": 58,
     "e1-cratesCalls": 60,
     "e1-cratesTriangles": 80561,

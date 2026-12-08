@@ -1,7 +1,7 @@
 {
   "item": "play-home",
   "pass": true,
-  "ms": 29219,
+  "ms": 38331,
   "map": "south-beach",
   "size": [
     780,
@@ -12,7 +12,7 @@
     "charged": 0,
     "carsInBaysBefore": 3,
     "calls": 86,
-    "triangles": 120918,
+    "triangles": 120890,
     "programs": 58,
     "carsInBaysAfterReload": 3,
     "programsAfterReload": 58,

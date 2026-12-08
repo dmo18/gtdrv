@@ -1,7 +1,7 @@
 {
   "item": "play-turf",
   "pass": true,
-  "ms": 35083,
+  "ms": 30741,
   "map": "south-beach",
   "size": [
     780,
@@ -28,7 +28,7 @@
     "cabanasInView100": 0,
     "callsTurf100": 116,
     "oceanDriveStanding100": 0,
-    "triangles": 178901,
+    "triangles": 178301,
     "programs": 58,
     "mapNumberTo100": 1
   },

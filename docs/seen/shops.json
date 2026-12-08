@@ -1,13 +1,13 @@
 {
   "item": "shops",
   "pass": true,
-  "ms": 51622,
+  "ms": 40685,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "places": 3,
     "programsStreet": 58,

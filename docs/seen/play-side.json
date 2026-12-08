@@ -1,7 +1,7 @@
 {
   "item": "play-side",
   "pass": true,
-  "ms": 369405,
+  "ms": 555931,
   "map": "south-beach",
   "size": [
     780,
@@ -34,12 +34,12 @@
     "phoneOddJobRows": 9,
     "shiftStarted": 1,
     "shiftCarsStopped": 2,
-    "shiftSecondsMax": 39.7,
-    "shiftRams": 7,
+    "shiftSecondsMax": 57.6,
+    "shiftRams": 8,
     "shiftBestSaved": 2,
-    "trafficCleared": 27,
-    "calls": 120,
-    "triangles": 175655,
+    "trafficCleared": 28,
+    "calls": 125,
+    "triangles": 184768,
     "programs": 58,
     "patrolCarStillInBay": 1,
     "pageErrors": 0
