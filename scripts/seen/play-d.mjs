@@ -239,6 +239,11 @@ export async function run(h) {
       const wk = g.player.walker;
       const tx = cr.x - ux * 20, tz = cr.z - uz * 20;
       if (Math.hypot(tx - wk.x, tz - wk.z) > 1.5) b.stick(foot, tx, tz); else { foot.moveX = foot.moveY = 0; foot.throttle = 0; }
+      // Traffic cleared here too, as in every other loop: Espanola Way is a
+      // drivable walking street, and with no free steps before the script
+      // (scripts/seen.mjs) a traffic car came down it and ran the courier
+      // over ("Photos, not fights"). Earlier runs missed it by the wall clock.
+      b.clear(m);
       g.__tick(1, m % 30 === 0 ? 1 : 0);
       m++;
     }
