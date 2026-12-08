@@ -1,5 +1,5 @@
 // Weapons table and per-actor weapon state ("arms"). Pure logic: no
-// three.js, no DOM. Names are invented for Rustwater. Every weapon is
+// three.js, no DOM. Names are invented for Palmjacked. Every weapon is
 // carried at once and reserves are unlimited: magazines only set the
 // rhythm (fire, run dry, reload). See docs/COMBAT.md.
 const DEG = Math.PI / 180;

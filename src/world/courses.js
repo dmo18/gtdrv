@@ -707,7 +707,7 @@ function boatCourses(city, list) {
     const startP = pushOut(city, coastPoint(city, th0 - 0.1, OFF));
     const start = { x: r1(startP.x), z: r1(startP.z), y: 0, heading: headingOf(startP.x, startP.z, s.x, s.z) };
     // Finish back where it began: close the loop on the first gate.
-    boat('boat-island', 'Rustwater Round', 'The big one: a full lap of the island, out around the airfield.', start,
+    boat('boat-island', 'Island Round', 'The big one: a full lap of the island, out around the airfield.', start,
       [...pts, pts[0]], 18, false);
   }
 }

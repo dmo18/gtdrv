@@ -1,4 +1,4 @@
-package io.github.dmo18.rustwater;
+package com.ssi18.palmjacked;
 
 import android.os.Build;
 import android.os.Bundle;

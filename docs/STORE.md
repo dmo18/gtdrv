@@ -1,11 +1,11 @@
-# Google Play store paperwork for Rustwater
+# Google Play store paperwork for Palmjacked
 
 Everything here is ready to copy into Play Console. Items in [SQUARE BRACKETS]
 are for the owner to fill in. Policies change, so check each answer against
 the live form before you submit.
 
 Technical facts used below:
-- Package name: `io.github.dmo18.rustwater` (permanent once uploaded, see docs/PLAY.md).
+- Package name: `com.ssi18.palmjacked` (permanent once uploaded, see docs/PLAY.md).
 - Built with `targetSdk` 36 (Android 16) and `compileSdk` 36. Google Play
   requires new apps and updates to target the newest Android release within
   about a year of its launch, and API 36 is the level that applies from the
@@ -20,7 +20,7 @@ Technical facts used below:
 
 ## Listing text
 
-**App name (30 characters max):** Rustwater
+**App name (30 characters max):** Palmjacked: Miami Open World
 
 **Short description (80 characters max):**
 Drive, sail and fly across Miami. Stunts, tanks, races. Plays fully offline.
@@ -28,7 +28,7 @@ Drive, sail and fly across Miami. Stunts, tanks, races. Plays fully offline.
 **Full description (4000 characters max):**
 
 ```
-Rustwater is an open-world sandbox set across Miami, built for phones. Climb
+Palmjacked is an open-world sandbox set across Miami, built for phones. Climb
 into a car, take a boat out across the bay, fly a plane or a helicopter, or
 roll a tank down the avenue. There is no story to follow and nothing to buy.
 Go where you like and chase your own best runs.
@@ -74,7 +74,7 @@ NO ADS, NO PURCHASES, NO TRACKING
 - No advertising, no in-app purchases, no analytics. The game collects nothing.
 
 MATURE CONTENT
-Rustwater is for adults. It contains violence against people, including
+Palmjacked is for adults. It contains violence against people, including
 shooting, explosions and vehicles running people over, with blood. Characters
 can be hurt and killed, and vehicles can be wrecked and blown up. The violence
 is in a stylized, low polygon world, and there is no dismemberment. There is no
@@ -127,10 +127,10 @@ Today `public/privacy.html` carries its own bracket placeholder instead of
 `play.google.com@solutionssquad.com` there too so a single search finds both.
 
 ```
-Rustwater privacy policy
+Palmjacked privacy policy
 Last updated: [DATE OF PUBLISHING]
 
-Short version. Rustwater does not collect, send, sell or share any personal
+Short version. Palmjacked does not collect, send, sell or share any personal
 information. The game works entirely on your device.
 
 What the game stores on your device. Your progress, scores, medals, records,
@@ -158,7 +158,7 @@ Map data. The map is built from OpenStreetMap data, (c) OpenStreetMap
 contributors, used under the Open Database License (ODbL). It is bundled with
 the game; nothing is fetched while you play.
 
-Children. Rustwater contains violence and blood and is meant for adults (17 and
+Children. Palmjacked contains violence and blood and is meant for adults (17 and
 over). It is not directed at children, and we do not knowingly collect
 information from anyone.
 
@@ -213,7 +213,7 @@ shot shows a real brand, a real number plate or any personal data.
 ## Content rating (IARC questionnaire)
 
 Play Console, Policy, App content, Content rating. Choose the category
-"Game". Answer honestly. The answers that describe Rustwater:
+"Game". Answer honestly. The answers that describe Palmjacked:
 
 | Question area | Answer |
 | --- | --- |
@@ -286,7 +286,7 @@ The privacy policy URL is required even when you collect nothing.
 1. **Violence.** Google's policy allows realistic violence in games when it is
    not gratuitous and when the rating reflects it. It does not allow depictions
    of real-world violence presented as fact, content that encourages real
-   violence, or violence against real people. Rustwater is fictional, in a
+   violence, or violence against real people. Palmjacked is fictional, in a
    stylized low polygon style, with no dismemberment. Describe it plainly in
    the listing (done above) and use the screenshots that show gameplay, not
    only the calmest scenes. Do not use screenshots that look more or less violent
@@ -311,7 +311,7 @@ The privacy policy URL is required even when you collect nothing.
 
 ## Originality statement
 
-All the content in Rustwater is original work made for this project, with one
+All the content in Palmjacked is original work made for this project, with one
 exception that is credited: the Miami street layout and place names come from
 OpenStreetMap data, (c) OpenStreetMap contributors, used under the Open
 Database License (ODbL), and the credit shows in the game and in the listing.

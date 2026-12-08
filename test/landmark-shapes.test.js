@@ -13,7 +13,7 @@ import { BOX } from '../src/world/regions.js';
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const city = createMiamiCity(data);
 const LM = landmarkShapesOf(city);
-// (2026-12-06) The Fontainebleau and Eden Roc stand north of the data box,
+// (2026-12-06) The Grand Crescent and Palm Rock stand north of the data box,
 // in the north strip only South Beach builds (regions.js NORTH_STRIP): they
 // bind there, and every check below runs on them in South Beach.
 const NORTH_IDS = ['fontainebleau', 'eden-roc'];
@@ -135,7 +135,7 @@ test('B1: the city collision has the drawn mass in place of the replaced boxes',
   assert.equal(at(-1139, 868), 118);
   assert.equal(at(-1146, 863), 158);
   assert.equal(at(-1153, 858), 191);
-  // Arsht: the Art Deco tower is solid, the undrawn east end of the opera footprint is open.
+  // Opal Opera: the Art Deco tower is solid, the undrawn east end of the opera footprint is open.
   assert.equal(at(-940, -819), 34.5);
   assert.equal(at(-944, -890), 0);
   // Perez platform corners past the data boxes, and its canopy.
@@ -143,13 +143,13 @@ test('B1: the city collision has the drawn mass in place of the replaced boxes',
   assert.equal(at(-626.5, -669.5), 20.5);
   // The planetarium ball over the podium.
   assert.ok(at(-757, -607) > 25);
-  // Kaseya: the roof rim line is the bowl top, the dome above it, the steps solid.
+  // Tidewater: the roof rim line is the bowl top, the dome above it, the steps solid.
   assert.equal(at(-720, -154), 31);
   assert.ok(at(-795, -151) >= 39);
   assert.ok(at(-881, -176) > 1 && at(-881, -176) < 6);
   assert.equal(at(-884, -150), 0);
   const site = city.landmarkSites.find((s) => s.id === 'opal-opera');
-  assert.ok(site && Math.hypot(site.x + 934, site.z + 850) < 20 && site.buildings.every((k) => [17247, 17257].includes(city.buildings[k].fp)), 'the Arsht site is the two halls');
+  assert.ok(site && Math.hypot(site.x + 934, site.z + 850) < 20 && site.buildings.every((k) => [17247, 17257].includes(city.buildings[k].fp)), 'the Opal Opera site is the two halls');
 });
 
 test('B1: no outline wall or solid box stands on a road', () => {

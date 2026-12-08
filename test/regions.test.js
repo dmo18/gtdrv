@@ -150,7 +150,7 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // means the slice's build changed (docs/STATUS.md "A1 South Beach slice").
 // 2026-12-06 re-pin (deliberate, owner's OK): the slice grown north to 46th
 // Street and east to the Atlantic (crop and data, scripts/fetch-map.mjs
-// NORTH, regions.js NORTH_STRIP), the Fontainebleau and Eden Roc, Mid-Beach
+// NORTH, regions.js NORTH_STRIP), the Grand Crescent and Palm Rock, Mid-Beach
 // district styles (world/sbstyle.js) and the one-way pockets left out
 // (miami.js pruneOffScc): every fingerprint. Was nodes 38684bc7, edges
 // ab519cc6, buildings b29b4259, lots f24190f2, lotGrid 3199d12e.
@@ -191,8 +191,8 @@ test('the regions: exact crops, ids, names, the default; the five older ones are
     // A1 (docs/DESIGN_SB.md 2.4): x0 4300 moved 17 m east, off Jefferson Avenue.
     // 2026-12-06 (owner's OK): north to 46th Street (z0 -1460 -> -4575, past
     // the box's north edge into the north strip, regions.js NORTH_STRIP)
-    // and east to the Atlantic (x1 5500 -> 6300), for the Fontainebleau and
-    // Eden Roc.
+    // and east to the Atlantic (x1 5500 -> 6300), for the Grand Crescent and
+    // Palm Rock.
     [SLICE, 'South Beach', { x0: 4317, z0: -4575, x1: 6300, z1: 690 }],
   ]);
   // A1 re-pin (deliberate, 2.4): a new game starts in South Beach (was the

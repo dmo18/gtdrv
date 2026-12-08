@@ -1,4 +1,4 @@
-# Getting Rustwater on Google Play: the owner's checklist
+# Getting Palmjacked on Google Play: the owner's checklist
 
 Written for someone who is not a developer. Follow the parts in order. Policies
 and screens change, so when something here does not match what you see, trust
@@ -81,7 +81,7 @@ Install it on your phone:
    one install.
 4. Tap Install. If Play Protect warns about an unknown app, choose
    "Install anyway". This is expected for a test build.
-5. Open Rustwater. Check: it goes full screen in landscape, Play starts the
+5. Open Palmjacked. Check: it goes full screen in landscape, Play starts the
    game, the touch controls work, sound works, the Back button pauses, and it
    works with airplane mode on.
 6. Play the first five minutes once and check what the top line says. Hold GAS:
@@ -158,15 +158,13 @@ The version number is in `android/native/version.properties`. Every upload to
 Play needs a **higher VERSION_CODE** than the last one. VERSION_NAME is the
 number players see (for example 1.0.0).
 
-Choose your package name before the first upload, because it can never change
-afterwards. The current one is `io.github.dmo18.rustwater`. If you own a
-domain you may prefer a name based on it, for example `com.yourdomain.rustwater`.
-To change it, edit these places and keep them identical: `appId` in
+The package name is `com.ssi18.palmjacked` (Solutions Squad, Inc.). It can
+never change after the first upload, so keep it. It appears in: `appId` in
 `android/capacitor.config.json`; `namespace` and `applicationId` in
 `android/native/app/build.gradle`; `package_name` and `custom_url_scheme` in
 `android/native/app/src/main/res/values/strings.xml`; the `package` line and the
-folder `android/native/app/src/main/java/io/github/dmo18/rustwater/` of
-`MainActivity.java`. Then rebuild.
+folder `android/native/app/src/main/java/com/ssi18/palmjacked/` of
+`MainActivity.java`.
 
 ## Part 5. Let GitHub build the signed bundle (optional but handy)
 
@@ -195,7 +193,7 @@ safety, replace each tag with its full commit hash.
 
 ## Part 6. Set up the app in Play Console
 
-1. **Create app.** Name Rustwater, language English, type **Game**, **Free**.
+1. **Create app.** Name Palmjacked, language English, type **Game**, **Free**.
    Accept the declarations.
 2. **Dashboard, Set up your app.** Complete every task in the list. The answers
    are in `docs/STORE.md`:

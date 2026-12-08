@@ -17,7 +17,7 @@
 //     (a crew car, when game.crew is there).
 //   - B3: Ocean Drive at night, traffic cleared ahead, BOOST full at every
 //     cross street.
-//   - B4: the champion on the curb lane to the Fontainebleau, two stars at
+//   - B4: the champion on the curb lane to the Grand Crescent, two stars at
 //     17th, the roadblock at 30th (open on the curb side), restart at the
 //     last of three checkpoints level with him.
 //

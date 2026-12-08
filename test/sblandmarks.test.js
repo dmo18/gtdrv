@@ -1,10 +1,10 @@
 // M2 landmarks (docs/PLAN_V5.md): the real Miami Beach landmarks drawn
-// from world/landmarkshapes.js on their map footprints. The Wolfsonian and
-// New World Center stand inside the South Beach crop; Shaare Ezra stands
+// from world/landmarkshapes.js on their map footprints. The Deco Vault and
+// Sound Garden Hall stand inside the South Beach crop; Shaare Ezra stands
 // on West 41st Street. Each is solid where it is drawn, keeps off the roads
 // and stays inside the per-landmark budget. (2026-12-06: South Beach grown
-// north to 46th Street holds Shaare Ezra too, and the Fontainebleau and
-// Eden Roc on Collins Avenue.)
+// north to 46th Street holds Shaare Ezra too, and the Grand Crescent and
+// Palm Rock on Collins Avenue.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ const sb = load('south-beach');
 const beach = load('miami-beach');
 const ids = (city) => landmarkShapesOf(city).list.map((L) => L.shape.id).sort();
 
-test('M2 landmarks: South Beach draws the Wolfsonian and New World Center; Shaare Ezra is in the Beach region', () => {
+test('M2 landmarks: South Beach draws the Deco Vault and Sound Garden Hall; Shaare Ezra is in the Beach region', () => {
   assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'wolfsonian']);
   assert.deepEqual(ids(beach).filter((id) => ['new-world-center', 'wolfsonian', 'shaare-ezra'].includes(id)), ['new-world-center', 'shaare-ezra', 'wolfsonian']);
   for (const city of [sb, beach]) {
@@ -33,8 +33,8 @@ test('M2 landmarks: South Beach draws the Wolfsonian and New World Center; Shaar
 });
 
 test('M2 landmarks: named on the map where they stand, and built the same every time', () => {
-  for (const [city, id, name] of [[sb, 'wolfsonian', 'The Wolfsonian'], [sb, 'new-world-center', 'New World Center'], [beach, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'],
-    [sb, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'], [sb, 'fontainebleau', 'Fontainebleau'], [sb, 'eden-roc', 'Eden Roc']]) {
+  for (const [city, id, name] of [[sb, 'wolfsonian', 'The Deco Vault'], [sb, 'new-world-center', 'Sound Garden Hall'], [beach, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'],
+    [sb, 'shaare-ezra', 'Shaare Ezra Sephardic Congregation'], [sb, 'fontainebleau', 'Grand Crescent Hotel'], [sb, 'eden-roc', 'Palm Rock']]) {
     const L = landmarkShapesOf(city).list.find((l) => l.shape.id === id);
     const pin = city.mapLandmarks.find((m) => m.name.startsWith(name));
     assert.ok(pin, `${name} has a map pin`);
@@ -67,14 +67,14 @@ test('M2 landmarks: the collision is the drawn mass (roof heights, open street i
   const col = fillCollision(sb, createCollisionWorld());
   const L = (city, id) => landmarkShapesOf(city).list.find((l) => l.shape.id === id);
   const W = L(sb, 'wolfsonian'), N = L(sb, 'new-world-center');
-  // The Wolfsonian: the setback top floors at the middle, the main roof near a corner.
+  // The Deco Vault: the setback top floors at the middle, the main roof near a corner.
   assert.equal(col.heightAt(4759.8, -102), 28.5);
   assert.equal(landmarkHeight(W, 4759.8, -102), 28.5);
   assert.equal(col.heightAt(4773.2, -99.3), 24.5);
   // The Washington Avenue sidewalk in front of the frontispiece is open.
   assert.equal(col.heightAt(4740, -103), 0);
   assert.ok(!col.resolveCircle(4739.5, -103, 0.4, 0).hit, 'sidewalk open');
-  // New World Center: the hall box over the roof, the open park to the east.
+  // Sound Garden Hall: the hall box over the roof, the open park to the east.
   assert.equal(col.heightAt(4661, -1298), 33);
   assert.equal(landmarkHeight(N, 4661, -1298), 33);
   assert.equal(col.heightAt(4645, -1335), 24);
@@ -88,14 +88,14 @@ test('M2 landmarks: the collision is the drawn mass (roof heights, open street i
   assert.equal(col.heightAt(4499, -3720), 12.5);
 });
 
-test('Fontainebleau and Eden Roc: their real footprints on Collins Avenue, the drawn masses solid', () => {
+test('Grand Crescent and Palm Rock: their real footprints on Collins Avenue, the drawn masses solid', () => {
   const col = fillCollision(sb, createCollisionWorld());
   const L = (id) => landmarkShapesOf(sb).list.find((l) => l.shape.id === id);
   const F = L('fontainebleau'), E = L('eden-roc');
   assert.ok(F && E);
   // On the map's own footprints (OSM ways), east of Collins Avenue.
   assert.ok(Math.hypot(F.x - 5801.5, F.z + 4254.5) < 40 && Math.hypot(E.x - 5828.7, E.z + 4390.7) < 40);
-  // The Fontainebleau: the curved Chateau (50 m), the Versailles wing
+  // The Grand Crescent: the curved Chateau (50 m), the Versailles wing
   // (47 m), the later tower (64 m), the pool deck on the podium (6 m) and
   // the open drive in front of the arc.
   assert.equal(col.heightAt(5770, -4256), 50);
@@ -104,7 +104,7 @@ test('Fontainebleau and Eden Roc: their real footprints on Collins Avenue, the d
   assert.equal(col.heightAt(5818, -4216), 64);
   assert.equal(col.heightAt(5843, -4262), 6);
   assert.equal(col.heightAt(5700, -4256), 0);
-  // Eden Roc: the slab (53 m), the ocean tower (74 m), the curved wing
+  // Palm Rock: the slab (53 m), the ocean tower (74 m), the curved wing
   // (29 m), the pool deck (6 m) and the beach east of it.
   assert.equal(col.heightAt(5812, -4357), 53);
   assert.equal(landmarkHeight(E, 5812, -4357), 53);
@@ -112,7 +112,7 @@ test('Fontainebleau and Eden Roc: their real footprints on Collins Avenue, the d
   assert.equal(col.heightAt(5780, -4400), 29);
   assert.equal(col.heightAt(5845, -4412), 6);
   assert.equal(col.heightAt(5920, -4250), 0);
-  // The Fontainebleau's arc: the Chateau is a band between two circles
+  // The Grand Crescent's arc: the Chateau is a band between two circles
   // about one center west of it (its facade sweeps round the drive), 15
   // points on each, not a slab.
   const arc = F.parts.find((p) => p.t === 'prism' && p.solid && p.y1 === 50);
@@ -121,11 +121,11 @@ test('Fontainebleau and Eden Roc: their real footprints on Collins Avenue, the d
   for (let i = 0; i < arc.p.length; i += 2) r.push(Math.round(Math.hypot(arc.p[i] - 5962, arc.p[i + 1] + 4256) * 100) / 100);
   assert.equal(r.filter((v) => v === 178).length, 15);
   assert.equal(r.filter((v) => v === 196).length, 15);
-  // The Eden Roc wing curves too (a band of 22 points), beside the slab.
+  // The Palm Rock wing curves too (a band of 22 points), beside the slab.
   assert.ok(E.parts.some((p) => p.t === 'prism' && p.solid && p.y1 === 29 && p.p.length === 44));
 });
 
-test('Fontainebleau and Eden Roc: a car driven east at the Chateau stops at the wall', () => {
+test('Grand Crescent and Palm Rock: a car driven east at the Chateau stops at the wall', () => {
   const collision = fillCollision(sb, createCollisionWorld());
   const world = { city: sb, collision, crafts: [] };
   // From the drive west of the arc (open, height 0), straight east.
@@ -137,7 +137,7 @@ test('Fontainebleau and Eden Roc: a car driven east at the Chateau stops at the 
   assert.ok(v.x > 5700, 'and moved');
 });
 
-test('M2 landmarks: a car driven at the New World Center park face stops at the wall', () => {
+test('M2 landmarks: a car driven at the Sound Garden Hall park face stops at the wall', () => {
   const collision = fillCollision(sb, createCollisionWorld());
   const world = { city: sb, collision, crafts: [] };
   const P = landmarkShapesOf(sb).list.find((l) => l.shape.id === 'new-world-center');

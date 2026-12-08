@@ -1238,7 +1238,7 @@ export function createMenu(root, game, economy) {
       ['Scores', ['Race and stunt medals and street event medals pay points straight into the score. Everything is open from the start.',
         (game.city && game.city.texts && game.city.texts.fleet) || 'The jet, stunt plane, heavy helicopter and yacht wait at Gullwing Airfield and Saltyard Marina.']],
     ];
-    const aboutRow = goRow('About Rustwater', 'Open', 'about', 'about');
+    const aboutRow = goRow('About Palmjacked', 'Open', 'about', 'about');
     aboutRow.firstChild.style.minWidth = '0';
     body.appendChild(aboutRow);
     for (const [t, items] of sections) {
@@ -1251,7 +1251,7 @@ export function createMenu(root, game, economy) {
     const credit = h('p', 'rw-menu-dim', CREDIT);
     credit.dataset.role = 'map-credit';
     body.appendChild(credit);
-    const ver = h('p', 'rw-menu-dim', 'Rustwater ' + version);
+    const ver = h('p', 'rw-menu-dim', 'Palmjacked ' + version);
     ver.dataset.role = 'version';
     body.appendChild(ver);
   }

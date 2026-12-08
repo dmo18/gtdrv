@@ -225,7 +225,7 @@ export const SERVICE_SPOTS = [
   { kind: 'ambulance', x: -2683.3, z: -1092.3, heading: 1.558, name: 'Tideline Medical Center' },
   { kind: 'garbage', x: -2234.8, z: -2171.3, heading: -1.6, name: 'City Yard', yard: true },
   { kind: 'garbage', x: -2288.8, z: -2142.3, heading: 3.112, name: 'City Yard', yard: true },
-  { kind: 'garbage', x: -1053.8, z: 302.8, heading: 1.536, name: 'Bayside Bin Depot' },
+  { kind: 'garbage', x: -1053.8, z: 302.8, heading: 1.536, name: 'Bayfront Bin Depot' },
   { kind: 'towtruck', x: 1306.8, z: 598.8, heading: 0.416, name: 'Sunline Towing', yard: true },
   { kind: 'towtruck', x: 1261.8, z: 578.8, heading: 0.416, name: 'Sunline Towing', yard: true },
   { kind: 'towtruck', x: -1053.16, z: 948.3, heading: -2.462, name: 'Sunline Towing curb bay', curb: true },

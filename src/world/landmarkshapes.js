@@ -213,8 +213,8 @@ export const wallAt = (ox, oz, nx, nz, off) => [(s, y) => [ox + nz * s + nx * of
 
 // ---- footprints from the map data (meters, rounded) -------------------------
 
-const KASEYA = poly([[-749, -204], [-774, -215], [-800, -217], [-826, -212], [-852, -196], [-864, -182], [-877, -148], [-873, -137], [-854, -108], [-847, -102], [-829, -91], [-803, -85], [-778, -86], [-751, -98], [-735, -112], [-723, -129], [-713, -154], [-724, -176], [-741, -198]]);
-const KASEYA_EAST = poly([[-741, -198], [-728, -182], [-714, -186], [-711, -175], [-654, -189], [-662, -217], [-710, -200]]);
+const TIDEWATER = poly([[-749, -204], [-774, -215], [-800, -217], [-826, -212], [-852, -196], [-864, -182], [-877, -148], [-873, -137], [-854, -108], [-847, -102], [-829, -91], [-803, -85], [-778, -86], [-751, -98], [-735, -112], [-723, -129], [-713, -154], [-724, -176], [-741, -198]]);
+const TIDEWATER_EAST = poly([[-741, -198], [-728, -182], [-714, -186], [-711, -175], [-654, -189], [-662, -217], [-710, -200]]);
 const FREEDOM = poly([[-975, -15], [-999, -14], [-1000, -49], [-946, -52], [-945, -15]]);
 const MIAMI_TOWER = poly([[-1182, 855], [-1160, 833], [-1128, 832], [-1131, 853], [-1134, 862], [-1147, 877], [-1160, 884], [-1180, 888], [-1181, 871]]);
 
@@ -229,10 +229,10 @@ const BCC_NORTH = poly([[-1227, 1304], [-1330, 1307], [-1327, 1392], [-1280, 139
 
 // South Beach and Miami Beach (M2 landmarks, docs/PLAN_V5.md): footprints
 // from the map data, the same ids in the whole file and the region files.
-// The Wolfsonian (fp 21751, 10th Street and Washington Avenue): its first
+// The Deco Vault (fp 21751, 10th Street and Washington Avenue): its first
 // two points are the Washington Avenue face, south to north.
-const WOLFSONIAN = poly([[4748.3, -120], [4742.2, -89.9], [4771.2, -84.1], [4777.3, -114.1]]);
-// New World Center (fp 21250, 17th Street): its last and first points
+const DECO_VAULT = poly([[4748.3, -120], [4742.2, -89.9], [4771.2, -84.1], [4777.3, -114.1]]);
+// Sound Garden Hall (fp 21250, 17th Street): its last and first points
 // are the 17th Street face; the third and fourth the SoundScape Park face.
 const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7], [4682, -1344]]);
 // Shaare Ezra Sephardic Congregation (fp 18758, West 41st Street): its
@@ -243,9 +243,9 @@ const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1],
 // Lapidus hotels on Collins Avenue at 44th and 45th Street. Footprints
 // from the map data (the low podium of each resort, Collins Avenue on the
 // west, the beach on the east).
-// Fontainebleau (fp 22912).
-const FONTAINEBLEAU = poly([[5757.9, -4175.4], [5773, -4178.4], [5783.9, -4189.1], [5793.4, -4192.1], [5804.6, -4193.5], [5805.7, -4191.4], [5820.2, -4189.4], [5820.9, -4194.5], [5827.4, -4195], [5830.6, -4218.2], [5832.4, -4218], [5835.6, -4193.8], [5863.3, -4189.7], [5860.2, -4214], [5857.8, -4214.4], [5858.6, -4220.1], [5865.2, -4219.2], [5869.8, -4253.4], [5881.3, -4251.9], [5883, -4265], [5877.6, -4265.7], [5877.8, -4267.3], [5888.7, -4265.8], [5896, -4320], [5815.9, -4330.8], [5816.2, -4333], [5811.8, -4333.6], [5811.5, -4331.5], [5766.2, -4337.6], [5766.4, -4339.8], [5749.1, -4342.1], [5748.9, -4321.7], [5743, -4277.8], [5744.7, -4275.8], [5739.6, -4276.3], [5737.5, -4266.8], [5733.3, -4267.5], [5730.7, -4251.1], [5739.7, -4232.4], [5739.4, -4217.8], [5732.4, -4201.4], [5724.2, -4190.8], [5736.8, -4180.8], [5735.7, -4165.6], [5725, -4163.1], [5718, -4148.6], [5711.3, -4148.9], [5710.1, -4132.6], [5719.8, -4124.9], [5735.3, -4129.6], [5733.6, -4135.7], [5740.6, -4139.6], [5746.2, -4147.1], [5746.6, -4155.1], [5744.4, -4160], [5756.8, -4160]]);
-// Eden Roc (fp 22832).
+// Grand Crescent (fp 22912).
+const GRAND_CRESCENT = poly([[5757.9, -4175.4], [5773, -4178.4], [5783.9, -4189.1], [5793.4, -4192.1], [5804.6, -4193.5], [5805.7, -4191.4], [5820.2, -4189.4], [5820.9, -4194.5], [5827.4, -4195], [5830.6, -4218.2], [5832.4, -4218], [5835.6, -4193.8], [5863.3, -4189.7], [5860.2, -4214], [5857.8, -4214.4], [5858.6, -4220.1], [5865.2, -4219.2], [5869.8, -4253.4], [5881.3, -4251.9], [5883, -4265], [5877.6, -4265.7], [5877.8, -4267.3], [5888.7, -4265.8], [5896, -4320], [5815.9, -4330.8], [5816.2, -4333], [5811.8, -4333.6], [5811.5, -4331.5], [5766.2, -4337.6], [5766.4, -4339.8], [5749.1, -4342.1], [5748.9, -4321.7], [5743, -4277.8], [5744.7, -4275.8], [5739.6, -4276.3], [5737.5, -4266.8], [5733.3, -4267.5], [5730.7, -4251.1], [5739.7, -4232.4], [5739.4, -4217.8], [5732.4, -4201.4], [5724.2, -4190.8], [5736.8, -4180.8], [5735.7, -4165.6], [5725, -4163.1], [5718, -4148.6], [5711.3, -4148.9], [5710.1, -4132.6], [5719.8, -4124.9], [5735.3, -4129.6], [5733.6, -4135.7], [5740.6, -4139.6], [5746.2, -4147.1], [5746.6, -4155.1], [5744.4, -4160], [5756.8, -4160]]);
+// Palm Rock (fp 22832).
 const EDEN_ROC = poly([[5760.9, -4448.9], [5914.8, -4430.9], [5904.8, -4363.3], [5886.3, -4352.5], [5880.9, -4330], [5750, -4348], [5751.3, -4368.7], [5757.6, -4386.6], [5748, -4391.9], [5752.3, -4403.5], [5745.5, -4405.1], [5748.2, -4416.4], [5755, -4414.7], [5757.9, -4424.2]]);
 // A curved slab: the band between radii r0 and r1 about (cx, cz), from
 // angle a0 to a1 (radians, heading convention), n segments a side.
@@ -314,7 +314,7 @@ export const LANDMARK_SHAPES = [
   {
     // Bayfront arena: the white oval bowl with its overhanging roof disc,
     // the glass lobby and broad stair toward Biscayne Boulevard (west).
-    id: 'kaseya-center', name: 'Kaseya Center', fps: [17186, 17197], at: [-795, -151], conf: 'high',
+    id: 'kaseya-center', name: 'Tidewater Arena', fps: [17186, 17197], at: [-795, -151], conf: 'high',
     build(K) {
       const [cx, cz] = [-795, -151];
       // The plaza stair on the Biscayne Boulevard side (the data's plaza
@@ -322,24 +322,24 @@ export const LANDMARK_SHAPES = [
       // terrace at TERRACE m, walkable (K.walk). It keeps north of the car
       // park's listed spots and off the road.
       const TERRACE = 5.1, STEPS = 20, gT = 1.1, gF = 1.29;
-      const flank = (g) => clip(clip(clip(clip(scale(KASEYA, g, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -860), -1, 0, 904);
+      const flank = (g) => clip(clip(clip(clip(scale(TIDEWATER, g, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -860), -1, 0, 904);
       for (let k = 1; k <= STEPS; k++) K.prism(flank(gF - ((gF - gT) * (k - 1)) / STEPS), 0, (TERRACE * k) / STEPS, { color: 0xd3ccbf, top: k === STEPS ? 0xdcd6ca : 0xd9d3c7, solid: false, far: false, sh0: 1 });
       for (const [g, y] of [[gF, 1.7], [(gF + gT) / 2, 3.4], [gT, TERRACE]]) K.prism(flank(g), 0, y, { color: 0xd3ccbf, top: 0xd9d3c7, solid: false, near: false, sh0: 1 });
       K.walk(flank(gF), (x, z) => {
-        const g = gauge(KASEYA, cx, cz, x, z);
+        const g = gauge(TIDEWATER, cx, cz, x, z);
         return Math.min(TERRACE, Math.max(0, (TERRACE * (gF - g)) / (gF - gT) + (0.5 * TERRACE) / STEPS));
-      }, clip(clip(clip(clip(scale(KASEYA, 1.7, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -858), -1, 0, 924));
-      K.prism(KASEYA, 0, 9, { color: 0xdcd8ce, top: -1 });
-      K.loft(KASEYA, [[9, 0.985], [31, 0.985]], { color: WHITE, top: -1, cx, cz, sh0: 0.92 });
+      }, clip(clip(clip(clip(scale(TIDEWATER, 1.7, cx, cz), 0, 1, -163), 0, -1, 208), 1, 0, -858), -1, 0, 924));
+      K.prism(TIDEWATER, 0, 9, { color: 0xdcd8ce, top: -1 });
+      K.loft(TIDEWATER, [[9, 0.985], [31, 0.985]], { color: WHITE, top: -1, cx, cz, sh0: 0.92 });
       // Glass lobby wall facing the boulevard.
-      K.prism(clip(scale(KASEYA, 1.012, cx, cz), 1, 0, -861), 5.1, 26, { mat: 'glass', color: 0x86b2c8, top: -1, solid: false, air: true, bay: 3, fh: 4.2 });
+      K.prism(clip(scale(TIDEWATER, 1.012, cx, cz), 1, 0, -861), 5.1, 26, { mat: 'glass', color: 0x86b2c8, top: -1, solid: false, air: true, bay: 3, fh: 4.2 });
       // A dark ribbon of windows round the bowl.
-      K.loft(KASEYA, [[17, 0.992], [19.6, 0.992]], { color: 0x33475a, top: -1, cx, cz, solid: false, far: false, sh0: 1 });
+      K.loft(TIDEWATER, [[17, 0.992], [19.6, 0.992]], { color: 0x33475a, top: -1, cx, cz, solid: false, far: false, sh0: 1 });
       // The roof: an overhanging white rim, then the shallow dome.
-      K.prism(scale(KASEYA, 1.035, cx, cz), 29, 31, { color: 0xfafaf6, top: ROOF, under: 0xb8b6b0, solid: false, air: true });
-      K.loft(KASEYA, [[31, 0.9], [35, 0.78], [38, 0.55], [39.5, 0.25]], { color: ROOF, top: 0xa9acb0, cx, cz, solid: false, sh0: 1 });
+      K.prism(scale(TIDEWATER, 1.035, cx, cz), 29, 31, { color: 0xfafaf6, top: ROOF, under: 0xb8b6b0, solid: false, air: true });
+      K.loft(TIDEWATER, [[31, 0.9], [35, 0.78], [38, 0.55], [39.5, 0.25]], { color: ROOF, top: 0xa9acb0, cx, cz, solid: false, sh0: 1 });
       // The bay side wing (terraces and restaurants).
-      K.prism(KASEYA_EAST, 0, 13, { mat: 'stucco', color: WHITE, top: 0xa9a7a0, fh: 4.3 });
+      K.prism(TIDEWATER_EAST, 0, 13, { mat: 'stucco', color: WHITE, top: 0xa9a7a0, fh: 4.3 });
     },
   },
   {
@@ -364,7 +364,7 @@ export const LANDMARK_SHAPES = [
   {
     // Two halls facing each other across Biscayne Boulevard: stepped
     // stone volumes with glass lobbies, and the kept Art Deco tower.
-    id: 'arsht-center', name: 'Adrienne Arsht Center', fps: [17247, 17257], at: [-915, -850], conf: 'medium',
+    id: 'arsht-center', name: 'Opal Opera House', fps: [17247, 17257], at: [-915, -850], conf: 'medium',
     build(K) {
       const G = { mat: 'glass', color: 0x9cc4d0, top: -1, solid: false, air: true, bay: 3, fh: 4.5 };
       // Opera house (west of the boulevard): podium, two terraces, fly tower.
@@ -391,7 +391,7 @@ export const LANDMARK_SHAPES = [
     // art museum (a broad flat canopy on thin columns over a raised
     // platform, hanging gardens) and the science museum (two bars, the
     // aquarium core, the white planetarium ball).
-    id: 'museum-park', name: 'Pérez Art Museum Miami and Frost Museum of Science', fps: [18307, 17765], at: [-700, -630], conf: 'medium',
+    id: 'museum-park', name: 'Bayview Art Museum and Starlight Science Museum', fps: [18307, 17765], at: [-700, -630], conf: 'medium',
     build(K) {
       K.prism(MUSEUM_PARK, 0, 4.2, { color: CONCRETE, top: 0xb1ada3 });
       // Art museum. Long axis along the platform's long side.
@@ -419,7 +419,7 @@ export const LANDMARK_SHAPES = [
   {
     // The shopping blocks joined by bridges and the long wavy climate
     // ribbon canopy over their roofs and the two streets.
-    id: 'brickell-city-ctr', name: 'Brickell City Ctr.', fps: [9605], at: [-1330, 1410], conf: 'medium',
+    id: 'brickell-city-ctr', name: 'Twin Spires', fps: [9605], at: [-1330, 1410], conf: 'medium',
     build(K) {
       const o = { mat: 'office', color: 0xd9d5ca, top: 0xa9a59b, bay: 4.5, fh: 5.2 };
       for (const p of [BCC_WEST, BCC_MID, BCC_NORTH]) K.prism(p, 0, 21, o);
@@ -452,9 +452,9 @@ export const LANDMARK_SHAPES = [
     // Avenue: a tall, almost windowless sand block, the later top floors
     // set back, the carved stone frontispiece round the door, columns,
     // corner finials and a small tiled belvedere on the roof.
-    id: 'wolfsonian', name: 'The Wolfsonian', fps: [21751], at: [4759.8, -102], conf: 'medium',
+    id: 'wolfsonian', name: 'The Deco Vault', fps: [21751], at: [4759.8, -102], conf: 'medium',
     build(K) {
-      const W = WOLFSONIAN, [cx, cz] = centroid(W), F = faceFrame(W[0], W[1], W[2], W[3], cx, cz), m = F.len / 2;
+      const W = DECO_VAULT, [cx, cz] = centroid(W), F = faceFrame(W[0], W[1], W[2], W[3], cx, cz), m = F.len / 2;
       // Pale stucco, few and small windows (it was built as a warehouse).
       const SAND = 0xecdcbc, CARVED = 0xd2ad7c, TRIM = 0xf7ecd6, TILE = 0xb4583a;
       K.prism(W, 0, 24.5, { color: SAND, top: 0x9c8f7e });
@@ -487,7 +487,7 @@ export const LANDMARK_SHAPES = [
       for (const s of [m - 4.7, m + 4.7]) { const [x, z] = F.at(s, 1.15); K.cyl(x, z, 0, 6.6, 0.45, 0.45, 6, 0xdcb680, { far: false }); }
       // The name on the lintel, lit at night (s runs to the right seen from the avenue).
       const o = F.at(m, 0.75);
-      K.letters('WOLFSONIAN', ...wallAt(o[0], o[1], F.nx, F.nz, 0), 0, 5.45, 0.75, 0x5a3a1c);
+      K.letters('DECO VAULT', ...wallAt(o[0], o[1], F.nx, F.nz, 0), 0, 5.45, 0.75, 0x5a3a1c);
       // Finials on the parapet corners.
       for (let i = 0; i < W.length; i += 2) K.cyl(W[i], W[i + 1], 24.6, 26.8, 0.5, 0.08, 4, TRIM, { far: false, solid: false, cap: false });
       // The tower above the Washington Avenue face: an open arcaded
@@ -503,7 +503,7 @@ export const LANDMARK_SHAPES = [
     // wall of the atrium and the big projection wall both facing
     // SoundScape Park (east), the hall's taller box above the roof and a
     // thin white canopy over the park entrance.
-    id: 'new-world-center', name: 'New World Center', fps: [21250], at: [4661.4, -1297.8], conf: 'medium',
+    id: 'new-world-center', name: 'Sound Garden Hall', fps: [21250], at: [4661.4, -1297.8], conf: 'medium',
     build(K) {
       const P = NEW_WORLD, [cx, cz] = centroid(P), E = faceFrame(P[6], P[7], P[4], P[5], cx, cz);
       const BODY = 0xf3f2ec;
@@ -531,9 +531,9 @@ export const LANDMARK_SHAPES = [
       K.prism(E.rect(1, 34, 0.4, 6.5), 7.2, 7.8, { color: 0xfbfbf8, top: 0xdedfda, under: 0xd4d5d0, solid: false, air: true });
       // The name, lit at night: on the hall box toward the park and high on
       // the 17th Street face.
-      K.letters('NEW WORLD CENTER', ...wallAt(...E.at(48, -9.82), E.nx, E.nz, 0), 0, 27.4, 2.2, 0x2c3540);
+      K.letters('SOUND GARDEN HALL', ...wallAt(...E.at(48, -9.82), E.nx, E.nz, 0), 0, 27.4, 2.2, 0x2c3540);
       const N = faceFrame(P[6], P[7], P[0], P[1], cx, cz), q = N.at(N.len / 2, 0.18);
-      K.letters('NEW WORLD CENTER', ...wallAt(q[0], q[1], N.nx, N.nz, 0), 0, 19.2, 1.7, 0x2c3540);
+      K.letters('SOUND GARDEN HALL', ...wallAt(q[0], q[1], N.nx, N.nz, 0), 0, 19.2, 1.7, 0x2c3540);
     },
   },
   {
@@ -572,16 +572,16 @@ export const LANDMARK_SHAPES = [
     },
   },
   {
-    // Fontainebleau (Morris Lapidus, 1954): the Chateau, a long white
+    // Grand Crescent (Morris Lapidus, 1954): the Chateau, a long white
     // slab of fourteen floors bent into a quarter moon, its hollow side
     // to the pool and the ocean; the straight Versailles wing running to
     // the beach from its north end and a taller later tower toward the
     // south end, all on the low podium of the footprint, the pool deck on it.
-    id: 'fontainebleau', name: 'Fontainebleau', fps: [22912], at: [5801.5, -4254.5], conf: 'medium',
+    id: 'fontainebleau', name: 'Grand Crescent Hotel', fps: [22912], at: [5801.5, -4254.5], conf: 'medium',
     build(K) {
       const BODY = 0xf4f2ec, ROOFC = 0xb7b8b4, rot = 0.148;
       // The podium (lobby, ballrooms, the pool deck on its roof).
-      K.prism(FONTAINEBLEAU, 0, 6, { mat: 'stucco', color: 0xe9e6dc, top: 0xd5d0c4, bay: 6, fh: 5 });
+      K.prism(GRAND_CRESCENT, 0, 6, { mat: 'stucco', color: 0xe9e6dc, top: 0xd5d0c4, bay: 6, fh: 5 });
       // The Chateau: the arc about a point out on the beach.
       const cx = 5962, cz = -4256, a = 0.31;
       K.prism(arcBand(cx, cz, 178, 196, Math.PI - a, Math.PI + a, 14), 0, 50, { mat: 'stucco', color: BODY, top: ROOFC, bay: 3.4, fh: 3.25, sh0: 0.9 });
@@ -596,7 +596,7 @@ export const LANDMARK_SHAPES = [
       // The name across the top floors of the Collins Avenue (convex) face,
       // lit at night; s runs south along the arc, as read from the street.
       const R1 = 196.3;
-      K.letters('FONTAINEBLEAU', (q, y) => { const t = Math.PI - q / R1; return [cx + R1 * Math.cos(t), y, cz + R1 * Math.sin(t)]; },
+      K.letters('GRAND CRESCENT', (q, y) => { const t = Math.PI - q / R1; return [cx + R1 * Math.cos(t), y, cz + R1 * Math.sin(t)]; },
         (q) => { const t = Math.PI - q / R1; return [Math.cos(t), Math.sin(t)]; }, 0, 44.2, 4, 0x24364a);
       // The lobby entrance on the drive: a glass front lit at night under
       // a thin cantilevered canopy (no posts: the drive stays open).
@@ -611,11 +611,11 @@ export const LANDMARK_SHAPES = [
     },
   },
   {
-    // Eden Roc (Morris Lapidus, 1956), next north of Fontainebleau: a tall
+    // Palm Rock (Morris Lapidus, 1956), next north of Grand Crescent: a tall
     // white slab of rooms across the lot on its south side, the lower curved wing sweeping round its pool toward the
     // beach and the later glass ocean tower at the east end, on the podium
     // of the footprint.
-    id: 'eden-roc', name: 'Eden Roc', fps: [22832], at: [5828.7, -4390.7], conf: 'low',
+    id: 'eden-roc', name: 'Palm Rock', fps: [22832], at: [5828.7, -4390.7], conf: 'low',
     build(K) {
       const BODY = 0xf3f1ea, ROOFC = 0xb7b8b4, rot = 0.116;
       K.prism(EDEN_ROC, 0, 6, { mat: 'stucco', color: 0xe8e4da, top: 0xd5d0c4, bay: 6, fh: 5 });
@@ -629,7 +629,7 @@ export const LANDMARK_SHAPES = [
       K.prism(rect(5879, -4401, 32.8, 12, rot), 6.6, 72.6, { mat: 'glass', color: 0xd2e4ea, top: -1, solid: false, air: true, bay: 3, fh: 3.3 });
       K.prism(rect(5879, -4401, 33.4, 22.4, rot), 73.4, 75, { color: 0xf2f2ee, top: ROOFC, under: 0xcfd0cc, solid: false, air: true });
       // The name at the top of the slab's west end, toward Collins Avenue.
-      K.letters('EDEN ROC', ...wallAt(5812 - 48 * Math.cos(rot), -4357 - 48 * Math.sin(rot), -Math.cos(rot), -Math.sin(rot), 0.18), 0, 48.6, 2.1, 0x24364a);
+      K.letters('PALM ROCK', ...wallAt(5812 - 48 * Math.cos(rot), -4357 - 48 * Math.sin(rot), -Math.cos(rot), -Math.sin(rot), 0.18), 0, 48.6, 2.1, 0x24364a);
       // The pool in the wing's hollow.
       K.prism(oval(5845, -4412, 12, 7, 10, rot), 6, 6.12, { color: 0x3fa7c9, top: 0x52bcd8, solid: false, far: false, sh0: 1 });
     },

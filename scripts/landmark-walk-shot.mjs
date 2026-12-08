@@ -1,4 +1,4 @@
-// The Kaseya Center plaza stair in the running game (docs/STATUS.md B1
+// The Tidewater Arena plaza stair in the running game (docs/STATUS.md B1
 // stair fix): the player steps out, walks from the Biscayne Boulevard
 // side up the stair with the forward key held, turns round and walks
 // back down the same way. Saves the view at the top and prints what happened.

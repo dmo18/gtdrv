@@ -1,6 +1,6 @@
 // L1 landmarks and real names (docs/STATUS.md): every landmark the owner
 // named is on the map under its real name, inside the data box and in the
-// region that holds it. Fontainebleau and Eden Roc were outside the data
+// region that holds it. Grand Crescent and Palm Rock were outside the data
 // box (reported, not guessed); 2026-12-06 the data reaches north to 25.825
 // (scripts/fetch-map.mjs NORTH) and South Beach holds them.
 import test from 'node:test';
@@ -15,24 +15,24 @@ const city = createMiamiCity(data);
 
 // Real display name -> the region that must hold it.
 const OWNER = {
-  'Kaseya Center': 'miami-downtown',
-  'Adrienne Arsht Center': 'miami-downtown',
-  'Brickell City Centre': 'miami-downtown',
-  'James L. Knight Center': 'miami-downtown',
+  'Tidewater Arena': 'miami-downtown',
+  'Opal Opera House': 'miami-downtown',
+  'Twin Spires': 'miami-downtown',
+  'Riverfront Hall': 'miami-downtown',
   'Miami Central': 'miami-downtown',
   'Olympia Theater at Gusman Center': 'miami-downtown',
   'Shaare Ezra Sephardic Congregation': 'miami-beach',
   'Miami Beach Convention Center': 'miami-beach',
   'Lincoln Road': 'miami-beach',
-  'The Wolfsonian': 'miami-beach',
-  'Pérez Art Museum Miami': 'miami-downtown',
-  'Frost Museum of Science': 'miami-downtown',
-  'Bayside Marketplace': 'miami-downtown',
-  'loanDepot park': 'miami-west',
+  'The Deco Vault': 'miami-beach',
+  'Bayview Art Museum': 'miami-downtown',
+  'Starlight Science Museum': 'miami-downtown',
+  'Bayfront Market': 'miami-downtown',
+  'Diamond Bay Ballpark': 'miami-west',
   'Jackson Memorial Hospital': 'miami-west',
   // 2026-12-06: north of the box, in the north strip South Beach builds.
-  'Fontainebleau': 'south-beach',
-  'Eden Roc': 'south-beach',
+  'Grand Crescent Hotel': 'south-beach',
+  'Palm Rock': 'south-beach',
 };
 const inBox = (B, x, z) => x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1;
 const sbCity = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
@@ -65,7 +65,7 @@ function bbox(b) {
 
 test('L1: a landmark with a footprint in the data sits on it', () => {
   const boxes = data.buildings.map((b) => ({ n: b.name, ...bbox(b) }));
-  for (const name of ['Shaare Ezra Sephardic Congregation', 'Miami Beach Convention Center', 'The Wolfsonian', 'Pérez Art Museum Miami', 'Frost Museum of Science', 'Jackson Memorial Hospital']) {
+  for (const name of ['Shaare Ezra Sephardic Congregation', 'Miami Beach Convention Center', 'The Deco Vault', 'Bayview Art Museum', 'Starlight Science Museum', 'Jackson Memorial Hospital']) {
     const l = MIAMI_LANDMARKS.find((m) => m.name === name);
     const on = boxes.some((b) => l.x >= b.x0 && l.x <= b.x1 && l.z >= b.z0 && l.z <= b.z1);
     assert.ok(on, `${name} sits on a data building`);
@@ -75,12 +75,12 @@ test('L1: a landmark with a footprint in the data sits on it', () => {
   }
 });
 
-test('L1: Fontainebleau and Eden Roc lie north of the data box, in its north strip, and are listed there', () => {
-  // OSM: Fontainebleau lat 25.8181, Eden Roc lat 25.8195; the box ends at
+test('L1: Grand Crescent and Palm Rock lie north of the data box, in its north strip, and are listed there', () => {
+  // OSM: Grand Crescent lat 25.8181, Palm Rock lat 25.8195; the box ends at
   // lat 25.815 and its north strip (2026-12-06) at 25.825.
   assert.ok(data.latLonBox.n < 25.8181 && data.latLonNorth.n > 25.8195);
   const boxes = data.buildings.map((b) => ({ n: b.name, ...bbox(b) }));
-  for (const [name, src] of [['Fontainebleau', 'Fontainebleau'], ['Eden Roc', 'Eden Roc Resort Miami Beach']]) {
+  for (const [name, src] of [['Grand Crescent Hotel', 'Grand Crescent Hotel'], ['Palm Rock', 'Palm Rock Resort']]) {
     const l = MIAMI_LANDMARKS.find((m) => m.name === name);
     assert.ok(l && l.src === src, `${name} is listed`);
     assert.ok(!inBox(BOX, l.x, l.z) && inBox(NORTH_STRIP, l.x, l.z), `${name} in the north strip`);

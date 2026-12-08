@@ -57,7 +57,7 @@ test('chain E places: the kiosk start on land, crates, ramp and routes at sea, t
   const L2 = e2Layout(city);
   assert.ok(L2 && L2.thirds.length === E2_THIRDS && L2.total > 3000);
   for (let i = 0; i < L2.line.length; i += 5) assert.ok(isSea(city, L2.line[i].x, L2.line[i].z, 15), 'smuggler line at sea');
-  assert.ok(L2.past < L2.eden.z && L2.hotel.z > L2.eden.z, 'Fontainebleau, then Eden Roc, then 46th, going north');
+  assert.ok(L2.past < L2.eden.z && L2.hotel.z > L2.eden.z, 'Grand Crescent, then Palm Rock, then 46th, going north');
   const L3 = e3Layout(city);
   assert.ok(L3 && L3.total >= WAVE_S * WAVE_COUNT * 5, 'the route lasts the 3 minutes');
   const F = { x: 0, z: 0, heading: 0 };

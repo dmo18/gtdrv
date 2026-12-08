@@ -48,8 +48,8 @@ export const NIA = {
 // ---- D1 Money Shot ----
 // Three named hotel fronts at the north end of Ocean Drive, in the order a
 // southbound car meets them; the third leaves on a scooter down Ocean Drive.
-export const D1_HOTELS = ['HOTEL STARFISH', 'THE BETSY', 'PENGUIN HOTEL'];
-export const D1_NAMES = ['the Starfish', 'the Betsy', 'the Penguin'];
+export const D1_HOTELS = ['HOTEL STARFISH', 'THE BLUEBIRD', 'PUFFIN HOTEL'];
+export const D1_NAMES = ['the Starfish', 'the Bluebird', 'the Puffin'];
 export const SUBJECT_OUT = 1.2; // m in front of the door where the Anchor works
 export const SPOOK_R = 80; // m: a shutter this near makes the subject run
 export const SPOOK_NEAR = 9; // m: walking up this close makes him run too
@@ -61,12 +61,12 @@ export const SCOOTER_PACE = 10.5; // m/s on his line (about 23 mph)
 export const SCOOTER_LINE = 900; // m of Ocean Drive he rides at most
 export const LOST_R = 120; // m: a subject further than this ...
 export const LOST_S = 8; // ... for this long: that subject restarts at its hotel
-export const D1_FAIL = ['Lost him. Back at the Starfish', 'Lost him. Back at the Betsy', 'Lost him. Back at the Penguin'];
+export const D1_FAIL = ['Lost him. Back at the Starfish', 'Lost him. Back at the Bluebird', 'Lost him. Back at the Puffin'];
 export function d1Stages() {
   return [
     { key: 'p1', kind: 'photograph', text: 'Snap the Anchor: the Starfish', need: 1, checkpoint: true },
-    { key: 'p2', kind: 'photograph', text: 'Snap the Anchor: the Betsy', need: 1, checkpoint: true },
-    { key: 'p3', kind: 'photograph', text: 'Snap the Anchor: the Penguin', need: 1, checkpoint: true },
+    { key: 'p2', kind: 'photograph', text: 'Snap the Anchor: the Bluebird', need: 1, checkpoint: true },
+    { key: 'p3', kind: 'photograph', text: 'Snap the Anchor: the Puffin', need: 1, checkpoint: true },
   ];
 }
 
@@ -314,7 +314,7 @@ const frontNamed = (city, name) => (city.fronts || []).find((f) => f && f.name =
  *   courier   { line, start (m along it where he sets off), legs: [m, m, m] (where each tail
  *             leg ends), park, walk: [from, to] (Espanola Way), handoff, contact }
  *   publicist { line, start } (City Center loops: Washington, 16th Street, Pennsylvania,
- *             17th Street past the New World Center)
+ *             17th Street past the Sound Garden Hall)
  *   rings     the five newsstands of D4 [{ x, z }]
  */
 export function chainDPlaces(city) {

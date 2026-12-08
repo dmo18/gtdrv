@@ -75,7 +75,7 @@ test('photo hunt: three named fronts from the landmark list, each seen from its 
   const p = byId.photo;
   const marks = jobLandmarks(city);
   assert.ok(marks.length > 20);
-  assert.deepEqual(p.marks.map((m) => m.name), ['Park Central Hotel', 'Avalon Hotel', 'The Colony Hotel']);
+  assert.deepEqual(p.marks.map((m) => m.name), ['Parkside Hotel', 'Seashell Hotel', 'Coral Crown Hotel']);
   const blocked = (x, z) => city.inBuilding(x, z);
   for (const m of p.marks) {
     assert.ok(marks.some((k) => k.id === m.id));

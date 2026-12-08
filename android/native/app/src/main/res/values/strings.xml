@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Rustwater</string>
-    <string name="title_activity_main">Rustwater</string>
-    <string name="package_name">io.github.dmo18.rustwater</string>
-    <string name="custom_url_scheme">io.github.dmo18.rustwater</string>
+    <string name="app_name">Palmjacked</string>
+    <string name="title_activity_main">Palmjacked</string>
+    <string name="package_name">com.ssi18.palmjacked</string>
+    <string name="custom_url_scheme">com.ssi18.palmjacked</string>
 </resources>

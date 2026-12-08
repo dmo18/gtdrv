@@ -1,6 +1,6 @@
 {
-  "appId": "io.github.dmo18.rustwater",
-  "appName": "Rustwater",
+  "appId": "com.ssi18.palmjacked",
+  "appName": "Palmjacked",
   "webDir": "../build/web",
   "android": {
     "path": "native",

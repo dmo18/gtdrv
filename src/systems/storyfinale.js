@@ -16,7 +16,7 @@
 //       van to Lummus Landing with three stars. The convoy past 23rd: back at
 //       the ambush. The van wrecked: back at the take-over, the van at half.
 //   A5  act 1 Oda's car at Collins and 23rd; Marla's violet car up the curb
-//       lane to the Fontainebleau past the Anchors' roadblock (two vans),
+//       lane to the Grand Crescent past the Anchors' roadblock (two vans),
 //       Pip's tow truck across 26th, Kip's fireworks and Nia's flashes along
 //       the way; caught once she stops and the player is near. Act 2 Toad's
 //       helicopter on the sand; her speedboat out to sea; followed to her
