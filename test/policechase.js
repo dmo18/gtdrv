@@ -14,7 +14,7 @@ import { createParkedCars } from '../src/systems/parked.js';
 import { createPolice, DIRECT_OUT } from '../src/systems/police.js';
 import { createRng } from '../src/core/rng.js';
 import { createEvents } from '../src/core/events.js';
-import { createWalker } from '../src/entities/onfoot.js';
+import { createWalker, exitPosition } from '../src/entities/onfoot.js';
 import { createCombat } from '../src/systems/combat.js';
 import { createArms } from '../src/core/weapons.js';
 
@@ -379,4 +379,138 @@ export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, sec
     if (reached === Infinity && (minD < reach || busted)) reached = +(k * DT).toFixed(1);
   }
   return { reached, busted, minD: +minD.toFixed(1), offRoad, units: sys.cars.length };
+}
+
+
+// The player stops (owner, phone: "cops don't really chase you once you stop
+// or get out"). The player's car is driven along the streets with the heat
+// held at `level` (the chase forms) for at least `driveS` s and until a unit
+// is 15 (`stopFrom`) to 60 m off with the player in its sight (they are on you), then it
+// brakes to a stop and stays at the wheel, or (`foot`) gets out beside it,
+// runs along the street for `run` s at the player's sprint (5 m/s) and
+// stands. From the stop the heat is no longer held: no new crimes, it runs
+// by its own rules (the stars stay while the police see the player, and
+// cool only once out of every unit's sight). Measured each step after the
+// stop until caught or `watchS` s: the nearest police unit (a car on the
+// chase, an officer on foot not walking back) and when it is first within
+// `reach` m; the seconds after that with no unit within `keep` m (lost
+// interest); the officers out; the stars; the catch (pulled over or busted).
+const EXIT = { x: 0, z: 0, ok: false };
+export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = false, run = 0, driveS = 20, stopFrom = 15, watchS = 40, reach = 12, keep = 20, make = createPolice, trace = null } = {}) {
+  const W = world(region);
+  const city = W.city, col = W.collision;
+  const game = chaseGame(W, seed);
+  const rng = createRng(seed * 131 + level);
+  const car = createVehicle('sedan', 0, 0, 0, createRng(seed));
+  car.driver = 'player';
+  const dr = createDriver(city, createRng(seed + 1));
+  dr.speedFactor = 1.1;
+  const e0 = startEdge(city, rng);
+  placeDriver(dr, car, e0, city.edges[e0].a, 20);
+  car.vx = Math.cos(car.heading) * 8;
+  car.vz = Math.sin(car.heading) * 8;
+  car.speed = 8;
+  game.vehicles.push(car);
+  game.player.vehicle = car;
+  const sys = make(game, {});
+  game.police = sys;
+  let caught = '';
+  game.events.on('fail', (r) => { if (!caught) caught = r; });
+  const dctx = { time: 0, vehicles: [car], sirens: [] };
+  const vs = game.vehicles, p = game.player, w = p.walker;
+  const stopCtl = { steer: 0, throttle: 0, brake: 1, handbrake: true };
+  const nDrive = Math.round(driveS / DT), nMax = nDrive + Math.round(60 / DT), nWatch = Math.round(watchS / DT);
+  let phase = -1, stopAt = -1, endK = nMax + nWatch;
+  let firstNear = Infinity, dStop = Infinity, dNear = Infinity, lostT = 0, officersAt = Infinity, officersOut = 0, minD = Infinity;
+  let caughtT = Infinity, unitsAtStop = 0, starsLost = false, runX = 0, runZ = 0, ran = 0;
+  for (let k = 0; k < endK && !caught; k++) {
+    game.time += DT;
+    game.world.time = dctx.time = game.time;
+    const h = sys.heat;
+    if (phase === -1) {
+      h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
+      driveStep(dr, car, DT, dctx);
+      if (k >= nDrive && k % 6 === 0) {
+        for (const v of sys.cars) {
+          if (v.role === 'leave' || v.role === 'dead') continue;
+          const dv = Math.hypot(v.x - car.x, v.z - car.z);
+          if (dv >= stopFrom && dv < 60 && col.lineClear(v.x, v.z, car.x, car.z)) { phase = 0; break; }
+        }
+      }
+      if (k >= nMax) break;
+    } else if (phase === 0) {
+      // Brake to a stop (the stars still held while braking).
+      car.controls = stopCtl;
+      h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
+      if (Math.abs(car.speed) < 0.3) {
+        phase = 1;
+        stopAt = k;
+        endK = k + nWatch;
+        if (foot) {
+          exitPosition(car, game.world, EXIT);
+          car.driver = null;
+          w.x = w.px = EXIT.ok ? EXIT.x : car.x;
+          w.z = w.pz = EXIT.ok ? EXIT.z : car.z;
+          w.vx = w.vz = 0;
+          p.vehicle = null;
+          p.mode = 'foot';
+          runX = Math.cos(car.heading);
+          runZ = Math.sin(car.heading);
+        }
+      }
+    } else {
+      h.grace = 99; h.points = 0; // no new crimes
+      if (foot && (k - stopAt) * DT < run) {
+        const nx = w.x + runX * 5 * DT, nz = w.z + runZ * 5 * DT;
+        if (!col.resolveCircle(nx, nz, 0.4, 0).hit) { w.x = nx; w.z = nz; ran += 5 * DT; }
+        w.vx = runX * 5; w.vz = runZ * 5; w.speed = 5;
+      } else if (foot) { w.vx = w.vz = 0; w.speed = 0; }
+    }
+    if (p.vehicle) { p.x = car.x; p.z = car.z; p.heading = car.heading; } else { w.px = w.x; w.pz = w.z; p.x = w.x; p.z = w.z; }
+    sys.fixedUpdate(DT);
+    game.combat.fixedUpdate(DT);
+    if (!p.vehicle) { w.x = w.px; w.z = w.pz; } // the walker stays where the script put it
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (v.asleep) continue;
+      v.px = v.x; v.pz = v.z; v.pheading = v.heading;
+      if (v.kind === 'car') stepVehicle(v, v === car ? car.controls : v.controls || null, DT, game.world);
+      else if (v.kind === 'tank') stepTank(v, v.controls, DT, game.world);
+    }
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (vs[i].kind === 'car' && vs[j].kind === 'car') collideVehicles(vs[i], vs[j]);
+    if (p.vehicle) { p.x = car.x; p.z = car.z; }
+    if (phase !== 1) continue;
+    const t = (k - stopAt) * DT;
+    if (caught) { caughtT = t; break; }
+    if (sys.heat.level === 0) { starsLost = true; break; }
+    let best = Infinity;
+    for (const v of sys.cars) {
+      if (v.role === 'leave' || v.role === 'dead' || v.removed) continue;
+      if (k === stopAt) unitsAtStop++;
+      best = Math.min(best, Math.hypot(v.x - p.x, v.z - p.z));
+    }
+    let out = 0;
+    for (const o of sys.officers) {
+      if (!o.active || o.life !== 'ok') continue;
+      out++;
+      if (o.state !== 'return') best = Math.min(best, Math.hypot(o.x - p.x, o.z - p.z));
+    }
+    if (out > 0 && officersAt === Infinity) officersAt = +t.toFixed(1);
+    officersOut = Math.max(officersOut, out);
+    if (k === stopAt) dStop = best;
+    if (best < reach && firstNear === Infinity) { firstNear = +t.toFixed(1); dNear = best; }
+    if (firstNear < Infinity && !(best < keep)) lostT += DT;
+    if (best < minD) minD = best;
+    if (trace && (k - stopAt) % 60 === 0) {
+      trace.push(`${t.toFixed(0)} L${sys.heat.level} unseen${sys.heat.unseen.toFixed(1)} best${best.toFixed(1)} out${out}`);
+      for (const v of sys.cars) trace.push(`   ${v.role}/${v.officers || 0} D${Math.hypot(v.x - p.x, v.z - p.z).toFixed(0)} sp${v.speed.toFixed(1)}${v.cop ? ' ' + dbg(city, v) : ''}`);
+      for (const o of sys.officers) if (o.active) trace.push(`   officer ${o.state} ${o.life} D${Math.hypot(o.x - p.x, o.z - p.z).toFixed(1)} v${o.moveV}`);
+    }
+  }
+  if (caught && caughtT === Infinity) caughtT = 0; // caught on the step of the stop
+  return {
+    region, level, seed, foot, run, stopped: stopAt >= 0,
+    dStop: +dStop.toFixed(1), firstNear, dNear: +dNear.toFixed(1), minD: +minD.toFixed(1), lostT: +lostT.toFixed(1),
+    officersAt, officersOut, caught, caughtT: +caughtT.toFixed(1), starsLost, starsEnd: sys.heat.level, unitsAtStop, ran: +ran.toFixed(0),
+  };
 }

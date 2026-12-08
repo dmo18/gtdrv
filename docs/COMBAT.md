@@ -248,7 +248,15 @@ Caught (`core/heat.js` `updateCatch`, one rule for every star level): stopped
 (under 2 m/s) in a car within 7 m of a police car for 2.5 s, or on foot
 within 5 m of one, or cornered: stopped in a car with two police units
 (cars, or officers on foot) within 20 m for 4 s while holding fire (no
-violence for 4 s). At 1 or 2 stars that is "Pulled over! Off with a
+violence for 4 s). On foot an officer within 5 m counts as a police car
+(at every star level once the player holds fire; at 1 and 2 stars always).
+Giving up brings them in: wanted, holding fire for 4 s, stopped in a car
+or on foot, a chase car within 22 m pulls up and its officers get out at
+every star level (at 1 star with no wait after re-boarding); at a stopped car they stand
+9 m round it (at 3 stars and up from 14 m once it has stood 2 s), on foot they run the player down at 5.8 m/s (the player
+sprints at 5), no shots within 8 m and none at 1 star. A chase car going
+away from a stopped player (it went by too fast to turn) turns round on a
+two-way street within 250 m. At 1 or 2 stars a catch is "Pulled over! Off with a
 warning.": stars cleared, no fine, nobody moved. At 3 stars and up it is
 "Busted!": a fine of 60 points a star through the wallet's own rule (never
 more than the balance), stars cleared, the result card's look with three

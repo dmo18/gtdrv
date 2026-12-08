@@ -15,6 +15,18 @@ Added: a playable cold open and the first missions (Chains A to F: 20 missions),
 
 Fixed: police now chase after most crimes; the Ocean Drive jump ramp no longer traps cars (parked cars stood inside it); the chase camera no longer jumps beside walls; traffic hitch from building collision cells; sidewalk scares no longer give police heat; shader programs held at 58 on the street (60 with every camera view).
 
+## Fix: the police keep at it when you stop or get out (2026-12-08; not released)
+Still wrong:
+- Not played by hand or on a phone. No version bump. Proof is node only (`test/police-stop.test.js`, South Beach, seeds 4 to 6); no new seen script.
+- A car held at a light counts as stopping: at 1 star its officers now get out too, and walk back when the player drives on.
+- On foot the officers run at 5.8 m/s against the player's 5: a sprinting player is caught slowly, not tackled at once. The catch is the old 5 m on-foot rule.
+- `seen c3 --quick` still fails on its 2 old overlaps (open item); its other numbers match the old code. A 9 m surround at 3 stars and up from the first moment made its 4 star chase worse (a car still 8.3 s), so at 3 stars and up officers come in from 14 m only after the car has stood 2 s.
+- `test/pars.test.js` "gold time par is reachable" fails in this worktree on the old code too (no seen bot times here).
+What:
+- Cause: stopped or on foot, nothing brought the police in. At 1 star no officer ever got out (a car beside a player on foot just sat there), and a car going by drove on round the block until the star ran out; on foot at 2 and 3 stars the officers stood 9 and 14 m off shooting, and on foot above 2 stars officers never counted for the catch, so nobody was ever caught.
+- `src/systems/police.js`: "giving up" (wanted, no violence for 4 s, in a car under 2 m/s or on foot). Then a chase car within 22 m pulls up and its officers get out at every star level (at 1 star without the re-boarding wait); on foot officers run the player down (no shots within 8 m, none at 1 star) and count for the catch at every level; at a stopped car they stand 9 m round it; a chase car going away from a stopped player within 250 m turns round on a two-way street. `core/heat.js` is unchanged.
+- Proof: `test/police-stop.test.js` (at the wheel, on foot, on foot running off, at 1, 2 and 3 stars, stopped while a car 15 to 60 m off sees the player): a unit within 12 m within 15 s and closer than at the stop, never out of 20 m after, officers out within 8 s on foot, caught within 30 s (warning at 1 and 2, Busted at 3), the stars never run out. The old code fails it. Pins unchanged; `seen play-bust --quick` 3 runs, same numbers as before (58 programs).
+
 ## Fix: the chase camera eases in beside walls, no more jumps on the hotel plaza (2026-12-08; not released)
 Still wrong:
 - One jump is left on purpose. When the camera's own eased point ends up inside a solid (a car spun round faster than about 1 rad/s past a wall end, a snap, a helicopter beside a tower) it is still brought in along its line at once, as before: `test/craft-review.test.js` pins "never inside a tower", and that wins over "never a jump". Not seen once in the plaza drives (0 in 70,000 frames in node, 0 in the running game), but a handbrake turn beside a wall end can still give one.

@@ -1371,6 +1371,11 @@ const RETURN_MAX = 8;
 const FOOT_LANE = 6; // m from a lane: farther on foot, a car pulls over and officers walk
 const PARK_AT = 7; // m from the park point (the car stops short of it)
 const PARK_NEAR = 35; // m: held up this close to it, the car pulls over where it is
+const TACKLE_RUN = 5.8; // m/s: officers running a player on foot down (the player sprints at 5)
+const TACKLE_HOLD = 8; // m: no shots this close while running a player down
+const TURN_BACK = 250; // m: a chase car going away from a stopped player this close turns round
+const SURROUND = 9; // m: officers stand this far round a stopped car whose driver holds fire
+const SURROUND_AFTER = 2; // s stopped before officers at 3 stars and up come in from 14 m to SURROUND
 const PARK_WALK = 85; // m: held in a queue this close to the player on foot, the officers walk from there // s an officer walks back to his car at most
 const extAt = (node, e) => (e.horizontal ? node.hx : node.hz);
 const OFFICER_LOOK = { shirt: 0x26406b, trousers: 0x1a2233, skin: 0xb98060, hair: 0x22180f };
@@ -1425,6 +1430,8 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   let nearTimer = 0, spawnTimer = 0, patrolDelay = 3, seenTick = 0;
   let sirenOn = false, wasEnabled = true;
   let violence = 0, lastShotStamp = NaN, officerSees = false;
+  // Wanted, holding fire, and stopped in a car or on foot: the units close in (thinkOfficer).
+  let surrenderNow = false, surrenderT = 0;
   let blockCool = 0, stepTick = 0, enabledNow = true;
   let heliPilot = null, heliWait = HELI_DELAY;
   // Pursuers on the chase: ground units by kind, and every active one
@@ -1785,7 +1792,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     // Heat 1 with the player on foot: they walk up to make the arrest
     // (the on-foot rule, C3), no shots.
     const arrest = heat.level === 1 && !p.vehicle;
-    if ((heat.level < 2 && !arrest) || !playerUp(game) || fast || d > 90 || !v || v.removed) o.state = 'return';
+    // The player stopped or on foot, holding fire: they close in (owner,
+    // phone: "cops don't really chase you once you stop or get out"; they
+    // stood 9 m off at heat 2 and 14 m off at heat 3 and up for good). On
+    // foot they run the player down for the catch (core/heat.js
+    // updateCatch: an officer within reach); at a stopped car they stand
+    // round it at SURROUND m (at 3 stars and up once it has stood
+    // SURROUND_AFTER s: they stand 14 m off a car held at a light).
+    const giveUp = !surrenderNow ? 0 : p.vehicle ? 1 : 2;
+    if (heat.level < 1 || (heat.level < 2 && !arrest && !giveUp) || !playerUp(game) || fast || d > 90 || !v || v.removed) o.state = 'return';
     if (o.state === 'return') {
       o.shooting = false;
       releaseSlot(game, o);
@@ -1798,8 +1813,14 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.moveV = 5.5;
       return;
     }
-    const want = arrest ? 2 : heat.level >= 3 ? 14 : 9;
-    if (!o.los || d > want + 4) {
+    const want = arrest || giveUp === 2 ? 2 : heat.level < 3 ? 9 : giveUp && surrenderT >= SURROUND_AFTER ? SURROUND : 14;
+    if (giveUp === 2 && d > 1.5) {
+      // On foot: straight at the player at a run, a step faster than the
+      // player's sprint, where they are (or were last seen).
+      o.tx = o.los || o.lastSeen >= 5 ? p.x : o.seenX;
+      o.tz = o.los || o.lastSeen >= 5 ? p.z : o.seenZ;
+      o.moveV = d > 4 ? TACKLE_RUN : 3;
+    } else if (!o.los || d > want + 4) {
       o.tx = o.lastSeen < 5 ? o.seenX : p.x;
       o.tz = o.lastSeen < 5 ? o.seenZ : p.z;
       // At a run from farther off (a car held in a queue 80 m short).
@@ -1817,7 +1838,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       o.moveV = 2;
     } else o.moveV = 0;
     const w = WEAPONS[o.arms.weapon];
-    if (!arrest && !o.shooting && o.los && d < w.range && o.burstCool <= 0 && takeSlot(game, o, game.time, 3)) {
+    // No shots at heat 1, nor up close while running a player down.
+    const noShots = arrest || heat.level < 2 || (giveUp === 2 && d < TACKLE_HOLD);
+    if (noShots && o.shooting) endOfficerBurst(o);
+    if (!noShots && !o.shooting && o.los && d < w.range && o.burstCool <= 0 && takeSlot(game, o, game.time, 3)) {
       o.shooting = true;
       o.burst = 3 + Math.floor(orng.next() * 3);
     }
@@ -2492,6 +2516,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         }
       }
 
+      // Stopped (or on foot) and holding fire: the units close in.
+      surrenderNow = heat.level > 0 && !(sys.violentAt >= 0 && game.time - sys.violentAt < CORNER_TIME) &&
+        (!pv || (pv.kind === 'car' && Math.abs(pv.speed) < 2));
+      surrenderT = surrenderNow ? surrenderT + dt : 0;
       // Officers on foot first (they also tell us whether police see the player).
       officerSees = false;
       for (let i = 0; i < officers.length; i++) if (officers[i].active) stepOfficer(officers[i], dt);
@@ -2607,7 +2635,8 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         const o = officers[i];
         if (!o.active || o.life !== 'ok') continue;
         const d = Math.hypot(o.x - p.x, o.z - p.z);
-        if (d < copDist && heat.level <= 2) copDist = d;
+        // (Above heat 2 too for a player on foot holding fire: run down, caught.)
+        if (d < copDist && (heat.level <= 2 || (!pv && surrenderNow))) copDist = d;
         if (d < CORNER_DIST) unitsNear++;
       }
       bustFacts.copDist = copDist;
@@ -2741,7 +2770,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           continue;
         }
         // Heat 2 and up: get out and fight when close, or when the player stops.
-        if ((v.role === 'chase' || v.role === 'block') && heat.level >= 2 && !v.wrecked && v.outCool <= 0 &&
+        // (Heat 1 too once the player stops or gets out, holding fire, and
+        // then without the wait after re-boarding: they drove on past a
+        // stopped player and lost him, owner on the phone.)
+        const giveUp = surrenderNow && (!v.occ || occupantsAlive(v) > (v.officers || 0));
+        if ((v.role === 'chase' || v.role === 'block') && (heat.level >= 2 || giveUp) && !v.wrecked && (v.outCool <= 0 || (giveUp && heat.level < 2)) &&
           stepTick % 15 === i % 15 && playerUp(game) && (p.y || 0) < 3) {
           const reach = v.role === 'block' ? STEP_OUT_BLOCK : STEP_OUT;
           if (d < reach && (!pv || psp < 3 || v.role === 'block' || (d < 12 && Math.abs(v.speed) < 1.5)) && officersOut() < officerCap()) {
@@ -2815,6 +2848,24 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             despawn(i);
             countUnit(v, -1);
             continue;
+          }
+          // The player stopped behind it (it went by too fast to turn): on a
+          // two-way street wide enough it turns round where it is rather than
+          // going on round the block (a unit drove 230 m away from a stopped
+          // player and the star ran out). Sampled each second: 2 samples
+          // farther off by 3 m or more.
+          v.awayT = (v.awayT || 0) + dt;
+          if (v.awayT >= 1) {
+            v.awayT = 0;
+            const awayNow = surrenderNow && d > STEP_OUT && d < TURN_BACK && v.awayD > 0 && d > v.awayD + 3;
+            v.awayN = awayNow ? (v.awayN || 0) + 1 : 0;
+            v.awayD = d;
+            const cop = v.cop, E = cop && cop.e >= 0 ? city.edges[cop.e] : null;
+            if (v.awayN >= 2 && E && cop.state === ROAD && !(cop.turnT > 0) && canDrive(E, cop.t) && !(E.width < NARROW + 2)) {
+              cop.turnT = 8;
+              cop.n1 = cop.e;
+              v.awayN = 0;
+            }
           }
           // Losing the player out of sight (it turned off behind the car: the
           // legal way back is round the block): a fresh unit takes over from
