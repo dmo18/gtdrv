@@ -36,10 +36,12 @@ Files:
 | `server/index.js` | Server start and settings |
 | `server/verify.js` | Checks a purchase and signs the receipt |
 | `server/play.js` | Calls the Google Play API |
-| `server/google-auth.js` | Logs the server in to Google |
+| `server/google-auth.js` | Logs the server in to Google (metadata token, or key) |
 | `server/voided.js` | Refund poll and refund push messages |
 | `server/sign.js` | Signs receipts |
 | `server/.env.example` | List of server settings |
+| `server/Dockerfile`, `server/cloudbuild.yaml` | Build the server image |
+| `server/store-firestore.js` | Firestore storage (`STORE=firestore`) |
 
 ## 3. Owner checklist
 
@@ -55,8 +57,9 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 
 1. Open https://play.google.com/console and sign in.
 2. Make sure the app uses package `com.ssi18.palmjacked`. Package names cannot
-   change after the first upload. See Known gaps: the Android project still
-   says something else.
+   change after the first upload. In this branch the app package is still
+   `io.github.dmo18.rustwater`; another branch renames it to
+   `com.ssi18.palmjacked` before any Play products exist.
 3. Open Play Console, tap your profile or Settings, and check a payments
    profile exists. If not, create it and add your bank details. You cannot sell
    without one.
@@ -92,68 +95,68 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 
 19. In the console open IAM and Admin, then Service Accounts, then Create
     service account. Name it `rustwater-server`. Copy its email address.
-20. Give it the roles Cloud Datastore User and Secret Manager Secret Accessor.
+20. Give it the roles Cloud Datastore User (Firestore access) and Secret Manager Secret Accessor.
 21. Go back to Play Console home (not inside an app). Open Users and
     permissions, then Invite new users.
 22. Paste the service account email.
 23. Under Account permissions tick only: View financial data, orders and
     cancellation survey responses, and Manage orders and subscriptions.
 24. Tap Invite user, then confirm. Do not tick anything else.
-25. Today the server needs a key file for this account. Create it in Cloud
-    Shell: `gcloud iam service-accounts keys create sa.json --iam-account=EMAIL`
-26. Store it: `gcloud secrets create play-sa --data-file=sa.json`
-27. Delete the file right away: `shred -u sa.json` (or `rm sa.json`).
-    Never download it to your phone or computer, never send it to anyone.
-28. Later, when the server supports keyless login (see Known gaps), you will
-    delete this key and the secret and let Cloud Run use its own identity.
+25. No key file is needed. The server uses `AUTH=metadata`: Cloud Run hands it
+    a token for this service account. Do not create or download a key. (Only
+    `AUTH=key` needs one, for running outside Google Cloud. Not recommended.)
 
 ### D. Signing key (the receipt stamp)
 
-29. In Cloud Shell run:
+26. In Cloud Shell run:
     `openssl ecparam -name prime256v1 -genkey -noout -out sign.pem`
-30. Store it: `gcloud secrets create signing-key --data-file=sign.pem`
-31. Print only the public part:
+27. Store it: `gcloud secrets create signing-key --data-file=sign.pem`
+28. Print only the public part:
     `openssl ec -in sign.pem -pubout -outform DER | base64 -w0`
-32. Copy that one line and send it to me in chat. It is the public key. It is
+29. Copy that one line and send it to me in chat. It is the public key. It is
     safe. I put it in the app.
-33. Delete the private file: `shred -u sign.pem`. The private key now lives only
+30. Delete the private file: `shred -u sign.pem`. The private key now lives only
     in Secret Manager.
-34. Pick a key id such as `k1` (lowercase letters, digits, dashes).
+31. Pick a key id such as `k1` (lowercase letters, digits, dashes).
 
 ### E. Deploy the server
 
-35. In Cloud Shell, get the code (the `server/` folder from our GitHub repo)
+32. In Cloud Shell, get the code (the `server/` folder from our GitHub repo)
     with `git clone`, then `cd` into `server`.
-36. Wait for the server Dockerfile and Firestore store to be merged. Today the
-    server only has memory and file storage, which do not survive on Cloud Run
-    (see Known gaps). Do not deploy for real before that.
-37. Deploy:
-    `gcloud run deploy rustwater-billing --source . --region REGION --allow-unauthenticated --service-account rustwater-server@PROJECT.iam.gserviceaccount.com --set-env-vars PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,TRUST_PROXY=1 --set-secrets PLAY_SERVICE_ACCOUNT_JSON=play-sa:latest,SIGNING_KEY_PEM=signing-key:latest`
-38. Public access is expected: the app calls it directly. The server itself
+33. Build the image. `gcloud run deploy --source .` only finds a Dockerfile at
+    the top of the folder it uploads, and ours is `server/Dockerfile` (it needs
+    the repo root as build context), so use Cloud Build with the config in
+    `server/cloudbuild.yaml`. From the repo root, create the image store once:
+    `gcloud artifacts repositories create rustwater --repository-format=docker --location=REGION`
+    then build:
+    `gcloud builds submit --config server/cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/rustwater/billing .`
+34. Deploy that image (run in the repo root, no key secret needed):
+    `gcloud run deploy rustwater-billing --image REGION-docker.pkg.dev/PROJECT/rustwater/billing --region REGION --allow-unauthenticated --service-account rustwater-server@PROJECT.iam.gserviceaccount.com --set-env-vars AUTH=metadata,PACKAGE_NAME=com.ssi18.palmjacked,SIGNING_KEY_ID=k1,STORE=firestore,FIRESTORE_PROJECT_ID=PROJECT,TRUST_PROXY=1 --set-secrets SIGNING_KEY_PEM=signing-key:latest`
+35. Public access is expected: the app calls it directly. The server itself
     rejects bad requests and checks Google's signed tokens on the refund routes.
-39. Copy the service URL it prints (https://....run.app). It is safe to share.
-    Also add the four push and poll settings from step 40 and 45 with
-    `gcloud run services update`.
+36. Copy the service URL it prints (https://....run.app). It is safe to share.
+    Also add the four push and poll settings (steps 37 and 44) with
+    `gcloud run services update --update-env-vars`.
 
 ### F. Refund messages from Google (Pub/Sub)
 
-40. Settings to add: `PUSH_AUDIENCE` (the URL `SERVICE_URL/v1/rtdn`),
-    `PUSH_SA_EMAIL` (the push account from step 43).
-41. In the console open Pub/Sub, then Topics, then Create topic. Name it
+37. Settings to add: `PUSH_AUDIENCE` (the URL `SERVICE_URL/v1/rtdn`),
+    `PUSH_SA_EMAIL` (the push account from step 40).
+38. In the console open Pub/Sub, then Topics, then Create topic. Name it
     `play-rtdn`.
-42. Open the topic, then Permissions, then Add principal:
+39. Open the topic, then Permissions, then Add principal:
     `google-play-developer-notifications@system.gserviceaccount.com`, role
     Pub/Sub Publisher. Save.
-43. Create a service account `rtdn-push`. On the Cloud Run service open
+40. Create a service account `rtdn-push`. On the Cloud Run service open
     Permissions and give `rtdn-push` the role Cloud Run Invoker. (Not needed if the
     service is public, but harmless.) Grant the Pub/Sub service agent
     (`service-PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com`) the role
     Service Account Token Creator.
-44. In Pub/Sub open Subscriptions, then Create subscription. Topic
+41. In Pub/Sub open Subscriptions, then Create subscription. Topic
     `play-rtdn`. Delivery type Push. Endpoint `SERVICE_URL/v1/rtdn`. Tick Enable
     authentication, pick `rtdn-push`, set audience to `SERVICE_URL/v1/rtdn`.
     Tap Create.
-45. In Play Console open your app, then Monetize with Play, then Monetization
+42. In Play Console open your app, then Monetize with Play, then Monetization
     setup. In Real-time developer notifications tap Enable real-time
     notifications. Topic name: `projects/PROJECT_ID/topics/play-rtdn`.
     Choose notifications for subscriptions and all voided purchases. Tap Send
@@ -161,32 +164,50 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
 
 ### G. Daily refund check (Cloud Scheduler)
 
-46. Create a service account `poll-sa` (no roles needed).
-47. Set `POLL_AUDIENCE` to `SERVICE_URL/v1/voided-poll` and `POLL_SA_EMAIL` to
+43. Create a service account `poll-sa` (no roles needed).
+44. Set `POLL_AUDIENCE` to `SERVICE_URL/v1/voided-poll` and `POLL_SA_EMAIL` to
     the `poll-sa` email on the Cloud Run service.
-48. Open Cloud Scheduler, tap Create job. Name `voided-poll`. Frequency
+45. Open Cloud Scheduler, tap Create job. Name `voided-poll`. Frequency
     `0 * * * *` (hourly). Target HTTP, URL `SERVICE_URL/v1/voided-poll`,
     method POST, header `content-type: application/json`, body `{}`.
-49. Under Auth header choose Add OIDC token, service account `poll-sa`,
+46. Under Auth header choose Add OIDC token, service account `poll-sa`,
     audience the same URL. Create. Tap Force run once to test.
 
 ### H. Build the app with the server URL
 
-50. In GitHub open the repo, then Settings, then Secrets and variables, then
+47. In GitHub open the repo, then Settings, then Secrets and variables, then
     Actions, then the Variables tab, then New repository variable.
-51. Name `PURCHASE_SERVER_URL`, value the service URL (plain https, no quotes).
+48. Name `PURCHASE_SERVER_URL`, value the service URL (plain https, no quotes).
     It is not a secret, so a variable is fine.
-52. Tell me, and I wire the workflow to pass it into the Android build.
+49. Tell me, and I wire the workflow to pass it into the Android build.
     Empty means purchase checks are off.
 
 ### I. Alerts
 
-53. In the console open Monitoring, then Uptime checks, then Create. Target the
-    service URL. Add an email alert to yourself.
-54. Why it matters: if the server stays down, Google refunds unacknowledged
+50. In the console open Monitoring, then Uptime checks, then Create. Protocol
+    HTTPS, host the service host name, path `/healthz` (it answers
+    `{"ok":true}` and touches neither Firestore nor Google Play). Add an email
+    alert to yourself.
+51. Why it matters: if the server stays down, Google refunds unacknowledged
     purchases after 3 days. Players would lose what they paid for.
-55. Also add an alert on Cloud Run 5xx errors. See Known gaps about the missing
-    health URL.
+52. Also add an alert on Cloud Run 5xx errors.
+
+### Server settings
+
+Same list as `server/.env.example`. Missing required ones stop the server on purpose.
+
+| Name | Meaning |
+|---|---|
+| `AUTH` | Required. `metadata` (recommended, keyless) or `key` |
+| `PLAY_SERVICE_ACCOUNT_JSON` | Only with `AUTH=key` |
+| `PACKAGE_NAME`, `SIGNING_KEY_ID`, `SIGNING_KEY_PEM` | Required. App package, receipt key id, receipt private key |
+| `PUSH_AUDIENCE`, `PUSH_SA_EMAIL`, `POLL_AUDIENCE`, `POLL_SA_EMAIL` | Required. Check Google's signed refund messages |
+| `STORE` | Required. `memory`, `file` or `firestore` (only firestore survives on Cloud Run) |
+| `FIRESTORE_PROJECT_ID` | Required with `STORE=firestore`. The runtime service account needs Cloud Datastore User |
+| `FILE_STORE_PATH` | Required with `STORE=file` |
+| `PORT` | Optional, default 8080 |
+| `ALLOW_TEST_PURCHASES` | Optional, test deployments only |
+| `TRUST_PROXY` | Optional, set `1` on Cloud Run |
 
 ## 4. Costs
 
@@ -292,23 +313,8 @@ Short paragraph for `public/privacy.html`:
 1. The Android plugin is not compiled in CI yet. Google downloads were blocked
    in the build sandbox. First real compile will happen on a normal machine.
 2. Not wired into the game menus yet.
-3. Keyless login is not supported yet. `server/google-auth.js` reads a service
-   account JSON key from `PLAY_SERVICE_ACCOUNT_JSON`. Cloud Run can give a
-   service its own identity with no key file, which is safer. The server
-   needs a metadata-server token mode first. Until then use the key in Secret
-   Manager (steps 25 to 27).
-4. Package name mismatch: the Android project uses `io.github.dmo18.rustwater`.
-   The plan says `com.ssi18.palmjacked`. Switch before creating products.
-5. `server/index.js` accepts `STORE` of `memory` or `file` only. No Firestore
-   adapter and no Dockerfile exist yet (plan tasks 3.4). Cloud Run disks are
-   temporary, so receipts and token hashes would be lost on restart.
-6. The server answers only POST. There is no health URL, so an uptime check on
-   the main address would see an error. Ask for a `/healthz` before step 53, or
-   alert on Cloud Run 5xx instead.
-7. `PLAY_SERVICE_ACCOUNT_JSON`, `SIGNING_KEY_PEM`, `PUSH_*` and `POLL_*` are all
-   required to start. Missing ones stop the server on purpose.
-8. The Play Console and Cloud menus change often. Re-check each step as you go.
-9. The fee text in section 4 was read by an automated page reader. Confirm it
+3. The Play Console and Cloud menus change often. Re-check each step as you go.
+4. The fee text in section 4 was read by an automated page reader. Confirm it
    on Google's page.
 
 ## Sources
@@ -319,7 +325,9 @@ Short paragraph for `public/privacy.html`:
 - https://developer.android.com/google/play/billing/test (test payment methods)
 - https://support.google.com/googleplay/android-developer/answer/6062777 (license testers)
 - https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions (authenticated push)
-- https://docs.cloud.google.com/run/docs/deploying-source-code (deploy from source)
+- https://docs.cloud.google.com/run/docs/deploying-source-code (deploy from source; Dockerfile must be in the source root, otherwise build with Cloud Build then deploy the image)
+- https://docs.cloud.google.com/build/docs/build-push-docker-image (Cloud Build with a config file)
+- https://docs.cloud.google.com/run/docs/authenticating/service-to-service (metadata server on Cloud Run)
 - https://cloud.google.com/run/pricing (Cloud Run free tier)
 - https://cloud.google.com/firestore/pricing (Firestore free quota)
 - https://cloud.google.com/pubsub/pricing (Pub/Sub free tier)

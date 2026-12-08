@@ -2,7 +2,7 @@ import { createServer } from './http.js';
 import { createLimiter } from './ratelimit.js';
 import { createMemoryStore, createFileStore } from './store.js';
 import { createFirestoreStore } from './store-firestore.js';
-import { createGoogleAuth, PUBLISHER_SCOPE, DATASTORE_SCOPE } from './google-auth.js';
+import { createGoogleAuth, createMetadataAuth, PUBLISHER_SCOPE, DATASTORE_SCOPE } from './google-auth.js';
 import { createPlayClient } from './play.js';
 import { createSigner } from './sign.js';
 import { createVerifyHandler } from './verify.js';
@@ -26,7 +26,9 @@ async function main(env) {
   if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(packageName)) fail('PACKAGE_NAME is not a valid package name');
   const keyId = need(env, 'SIGNING_KEY_ID');
   const pem = need(env, 'SIGNING_KEY_PEM').replace(/\\n/g, '\n');
-  const saText = need(env, 'PLAY_SERVICE_ACCOUNT_JSON');
+  const authMode = need(env, 'AUTH');
+  if (!['metadata', 'key'].includes(authMode)) fail("AUTH must be 'metadata' or 'key'");
+  const saText = authMode === 'key' ? need(env, 'PLAY_SERVICE_ACCOUNT_JSON') : null;
   const pushAud = need(env, 'PUSH_AUDIENCE');
   const pushEmail = need(env, 'PUSH_SA_EMAIL');
   const pollAud = need(env, 'POLL_AUDIENCE');
@@ -46,19 +48,23 @@ async function main(env) {
   } catch (e) {
     fail(e.message.startsWith('SIGNING_') ? e.message : 'SIGNING_KEY_PEM is not usable');
   }
-  let credentials;
-  try {
-    credentials = JSON.parse(saText);
-  } catch {
-    fail('PLAY_SERVICE_ACCOUNT_JSON is not valid JSON');
-  }
   let auth;
-  try {
-    auth = createGoogleAuth({
-      credentials, scope: storeKind === 'firestore' ? `${PUBLISHER_SCOPE} ${DATASTORE_SCOPE}` : PUBLISHER_SCOPE,
-    });
-  } catch {
-    fail('PLAY_SERVICE_ACCOUNT_JSON needs client_email and an RSA private_key');
+  if (authMode === 'metadata') {
+    auth = createMetadataAuth({});
+  } else {
+    let credentials;
+    try {
+      credentials = JSON.parse(saText);
+    } catch {
+      fail('PLAY_SERVICE_ACCOUNT_JSON is not valid JSON');
+    }
+    try {
+      auth = createGoogleAuth({
+        credentials, scope: storeKind === 'firestore' ? `${PUBLISHER_SCOPE} ${DATASTORE_SCOPE}` : PUBLISHER_SCOPE,
+      });
+    } catch {
+      fail('PLAY_SERVICE_ACCOUNT_JSON needs client_email and an RSA private_key');
+    }
   }
 
   const log = (event, fields = {}) => {

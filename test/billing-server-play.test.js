@@ -315,24 +315,24 @@ test('index.js fails fast naming the missing variable, never printing values', (
   assert.equal(r.status, 1);
   assert.match(r.stderr, /missing required env PACKAGE_NAME/);
   const secret = 'SECRETVALUE123';
-  r = run({ PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: secret });
+  r = run({ PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', AUTH: 'key', SIGNING_KEY_PEM: secret });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /PLAY_SERVICE_ACCOUNT_JSON/);
   r = run({
-    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: secret, PLAY_SERVICE_ACCOUNT_JSON: `{"x":"${secret}"`,
+    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', AUTH: 'key', SIGNING_KEY_PEM: secret, PLAY_SERVICE_ACCOUNT_JSON: `{"x":"${secret}"`,
     PUSH_AUDIENCE: 'a', PUSH_SA_EMAIL: 'b', POLL_AUDIENCE: 'c', POLL_SA_EMAIL: 'd', STORE: 'memory',
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /SIGNING_KEY_PEM must be an EC P-256 private key/);
   r = run({
-    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: pem, PLAY_SERVICE_ACCOUNT_JSON: `{"x":"${secret}"`,
+    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', AUTH: 'key', SIGNING_KEY_PEM: pem, PLAY_SERVICE_ACCOUNT_JSON: `{"x":"${secret}"`,
     PUSH_AUDIENCE: 'a', PUSH_SA_EMAIL: 'b', POLL_AUDIENCE: 'c', POLL_SA_EMAIL: 'd', STORE: 'memory',
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /PLAY_SERVICE_ACCOUNT_JSON is not valid JSON/);
   assert.ok(!r.stderr.includes(secret) && !r.stdout.includes(secret));
   r = run({
-    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: pem, PLAY_SERVICE_ACCOUNT_JSON: `{"private_key":"${secret}"}`,
+    PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', AUTH: 'key', SIGNING_KEY_PEM: pem, PLAY_SERVICE_ACCOUNT_JSON: `{"private_key":"${secret}"}`,
     PUSH_AUDIENCE: 'a', PUSH_SA_EMAIL: 'b', POLL_AUDIENCE: 'c', POLL_SA_EMAIL: 'd', STORE: 'memory',
   });
   assert.equal(r.status, 1);

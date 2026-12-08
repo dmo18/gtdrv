@@ -52,6 +52,15 @@ export function createServer({ routes, limiter, log = () => {}, trustProxy = fal
   return http.createServer(async (req, res) => {
     try {
       const path = (req.url || '').split('?')[0];
+      if (path === '/healthz' && req.method === 'GET') {
+        const hip = clientIp(req, trustProxy);
+        if (limiter && !limiter.allow(hip)) {
+          req.resume();
+          return send(res, 429, { error: 'rate_limited' });
+        }
+        req.resume();
+        return send(res, 200, { ok: true });
+      }
       if (!Object.prototype.hasOwnProperty.call(routes, path) || req.method !== 'POST') {
         req.resume();
         return send(res, 404, { error: 'not_found' });

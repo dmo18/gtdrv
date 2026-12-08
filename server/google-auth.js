@@ -76,3 +76,46 @@ export function createGoogleAuth({
     },
   };
 }
+
+const METADATA_URL = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
+
+// Keyless login for Cloud Run: the runtime service account's token comes from
+// the metadata server. Scopes are those of the runtime (no key file exists).
+// Never logs the token.
+export function createMetadataAuth({ fetch = globalThis.fetch, now = Date.now, timeoutMs = 10000 } = {}) {
+  let cached = null;
+  let inflight = null;
+
+  async function fetchToken() {
+    let res;
+    try {
+      res = await fetch(METADATA_URL, {
+        method: 'GET',
+        headers: { 'Metadata-Flavor': 'Google' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw authError('auth_unreachable');
+    }
+    if (!res.ok) throw authError('auth_failed');
+    let j;
+    try {
+      j = await res.json();
+    } catch {
+      throw authError('auth_failed');
+    }
+    if (!j || typeof j.access_token !== 'string' || !j.access_token) throw authError('auth_failed');
+    const life = Number.isFinite(j.expires_in) ? j.expires_in : 300;
+    cached = { token: j.access_token, until: now() + life * 1000 - 60000 };
+    return cached.token;
+  }
+
+  return {
+    async getAccessToken() {
+      if (cached && now() < cached.until) return cached.token;
+      if (!inflight) inflight = fetchToken().finally(() => { inflight = null; });
+      return inflight;
+    },
+  };
+}

@@ -205,7 +205,7 @@ test('index.js starts with a full env', async () => {
   const entry = fileURLToPath(new URL('../server/index.js', import.meta.url));
   const child = spawn(process.execPath, [entry], {
     env: {
-      PORT: '0', PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: ec.replace(/\n/g, '\\n'), PLAY_SERVICE_ACCOUNT_JSON: sa,
+      PORT: '0', AUTH: 'key', PACKAGE_NAME: PKG, SIGNING_KEY_ID: 'k1', SIGNING_KEY_PEM: ec.replace(/\n/g, '\\n'), PLAY_SERVICE_ACCOUNT_JSON: sa,
       PUSH_AUDIENCE: AUD, PUSH_SA_EMAIL: SA, POLL_AUDIENCE: 'p', POLL_SA_EMAIL: 's@x', STORE: 'memory',
     },
   });
