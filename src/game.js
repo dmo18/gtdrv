@@ -353,6 +353,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   const hud = createHud(uiRoot);
   game.touch = touch;
   game.hud = hud;
+  // A tap on the grown minimap opens the full map (the map button's own path, systems/mapui.js).
+  hud.onMapTap = () => { input.press('map'); input.release('map'); };
   attachKeyboard(input);
   touch.setMode('car');
 

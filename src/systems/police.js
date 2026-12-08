@@ -50,6 +50,7 @@ export const RAM_SPEED = 6; // closing speed (m/s) that counts as ramming
 // a startled pedestrian counts only with the car at this speed or more.
 export const STAR_CONTACT_MPH = 11;
 export const STAR_CONTACT = STAR_CONTACT_MPH / 2.23694; // m/s
+export const CONTACT_LINE = 'The police have eyes on you!'; // the first unit sees a wanted player
 export const SIGHT = 90; // police see this far, given a clear line
 let sightNow = SIGHT; // SIGHT shortened by fog (updated each tick)
 // Violence heat (COMBAT.md "Police").
@@ -2421,7 +2422,14 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           if (d < sightNow && (!col || col.lineClear(v.x, v.z, p.x, p.z))) seen = true;
         }
         facts.seenByPolice = seen;
-        if (seen && heat.level > 0) contact = true;
+        // The first unit to get eyes on a wanted player: a call-out, once a
+        // chase (docs/PLAYTEST.md 7: the stars were up but nothing said the
+        // police had found you).
+        if (seen && heat.level > 0 && !contact) {
+          contact = true;
+          if (game.hud && game.hud.toast) game.hud.toast(CONTACT_LINE, 2.5, 'police');
+          if (ev && ev.emit) ev.emit('policeContact', heat.level);
+        }
       }
       // Speeding past a patrol car, close and in its sight.
       facts.passedCop = false;

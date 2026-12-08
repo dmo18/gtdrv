@@ -597,6 +597,15 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     /** The pins on the maps (gold first); the gold one, or null. */
     pins,
     get pin() { if (pinsDirty) rebuildPins(); return gold; },
+    /**
+     * The gold pin while no mission runs and its start ring can be walked
+     * into (systems/objective.js points the idle arrow at it), or null.
+     */
+    get nextPin() {
+      if (run || !on) return null;
+      if (pinsDirty) rebuildPins();
+      return gold && ringAllowed(gold.id) ? gold : null;
+    },
     /** Where the GPS points while a mission runs (game.missions.objective reads it). */
     get objective() {
       if (!run || run.phase !== 'run') return null;

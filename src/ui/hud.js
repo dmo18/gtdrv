@@ -277,6 +277,7 @@ export function createHud(root) {
   const meterText = el('span', 'rw-hptext', meter);
   let mapBig = false;
   let mapTimer = 0;
+  const api = { onMapTap: null }; // the HUD's own object (filled at the end)
   function setMapBig(on) {
     stop(mapTimer);
     mapTimer = 0;
@@ -285,19 +286,26 @@ export function createHud(root) {
       tl.classList.toggle('rw-big', on);
       hud.classList.toggle('rw-mapbig', on);
       minimapCanvas.setAttribute('aria-expanded', String(on));
-      minimapCanvas.setAttribute('aria-label', on ? 'Mini-map (tap to shrink)' : 'Mini-map (tap to enlarge)');
+      minimapCanvas.setAttribute('aria-label', on ? 'Mini-map (tap for the full map)' : 'Mini-map (tap to enlarge)');
     }
     if (on) mapTimer = later(() => setMapBig(false), MAP_SHRINK_MS);
   }
-  // A tap grows it; another tap while grown shrinks it; either way it
-  // shrinks by itself after MAP_SHRINK_MS without a touch.
+  // A tap grows it; another tap while grown shrinks it and opens the full
+  // map (api.onMapTap, set by the game: "the map, top left" is then true;
+  // docs/PLAYTEST.md 1); either way it shrinks by itself after
+  // MAP_SHRINK_MS without a touch.
+  const mapTap = () => {
+    const open = mapBig;
+    setMapBig(!mapBig);
+    if (open && typeof api.onMapTap === 'function') api.onMapTap();
+  };
   minimapCanvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-    setMapBig(!mapBig);
+    mapTap();
   });
   minimapCanvas.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMapBig(!mapBig); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mapTap(); }
   });
 
   // top-center stack (docs/REVAMP.md 6.12): status row (stars, objective arrow
@@ -660,5 +668,6 @@ export function createHud(root) {
     hud.remove();
   }
 
-  return { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, eventPop, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') };
+  Object.assign(api, { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, eventPop, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') });
+  return api;
 }

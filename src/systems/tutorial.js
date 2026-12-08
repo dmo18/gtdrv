@@ -39,6 +39,19 @@ export function steerHint(settings) {
   if (st === 'slider') return 'Slide your thumb on the ' + side + ' to steer.';
   return 'Steer with the wheel on the ' + side + '.';
 }
+/**
+ * True while the story has the player's ear: a briefing or a result card is
+ * up, or a mission runs and a toast of its own (row 2 of the top stack, kind
+ * 'info') is showing. Hints and the store tip wait for it (pure, no DOM).
+ */
+export function storyTalking(game) {
+  const s = game && game.story;
+  if (!s) return false;
+  if (s.offered || s.resultOn) return true;
+  if (!s.active) return false;
+  const rows = game.hud && game.hud.stack && game.hud.stack.rows;
+  return !!(rows && rows[1] && rows[1].kind === 'info');
+}
 export function carHints(settings) {
   return ['Hold GAS to drive.', steerHint(settings), 'Tap EXIT to get out of the car.', 'Walk up to a car and tap ENTER.'];
 }
@@ -353,6 +366,10 @@ export function createTutorial(game) {
       if (se() && se().active) return;
       // Hints keep to their own queue while wanted or just after a police toast.
       if (game.hud.canHint && !game.hud.canHint()) return;
+      // Nor over a story contact: a hint waits while a line of theirs is
+      // still up (it would take the row and the line would be lost), and
+      // while a briefing or a result card shows (docs/PLAYTEST.md 3).
+      if (storyTalking(game)) return;
       game.hud.toast(queue.shift(), 4.5, 'hint');
       wait = 5.5;
     },

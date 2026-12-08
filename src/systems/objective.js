@@ -108,7 +108,8 @@ export function createObjective(game) {
   let distText = '';
   // h: the heading to arrive in (a street event gate), NaN any; direct: the arrow points straight at it, no route
   // (a gate straight ahead on the player's street: a route there could only call it "arrived" early)
-  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN, direct: false };
+  // quiet: the goal is not announced with a toast (the story says its own "Next" line)
+  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN, direct: false, quiet: false };
   const city = game.city;
   const canRoute = !!(city && Array.isArray(city.nodes) && city.nodes.length > 1 && Array.isArray(city.edges) && city.edges.length);
   const router = canRoute ? createRouter(city) : null;
@@ -139,6 +140,7 @@ export function createObjective(game) {
     goal.on = false;
     goal.h = NaN;
     goal.direct = false;
+    goal.quiet = false;
     const act = game.activities && game.activities.active;
     if (act && act.course && act.course.checkpoints) {
       const cp = act.course.checkpoints[act.index];
@@ -184,6 +186,19 @@ export function createObjective(game) {
       goal.text = adv.label || 'Adventure';
       goal.src = 'adventure';
       return;
+    }
+    // Nothing else to point at: the story's gold pin, the next mission's
+    // start (docs/PLAYTEST.md 8). The arrow and the distance only: no GPS
+    // line, no turn pill, no toast (a destination set on the map gets those).
+    const nx = game.story && game.story.nextPin;
+    if (nx && Number.isFinite(nx.x) && Number.isFinite(nx.z)) {
+      goal.x = nx.x;
+      goal.z = nx.z;
+      goal.on = true;
+      goal.text = 'Next mission';
+      goal.src = 'story';
+      goal.direct = true;
+      goal.quiet = true;
     }
   }
 
@@ -364,7 +379,7 @@ export function createObjective(game) {
       if (!on) return;
       if (goal.text !== shownText) {
         shownText = goal.text;
-        if (hud.toast) hud.toast(goal.text, 4, 'objective');
+        if (hud.toast && !goal.quiet) hud.toast(goal.text, 4, 'objective');
       }
       const a = Math.round(this.angle);
       const d = Math.round(this.distance / 5) * 5;

@@ -88,6 +88,7 @@ function drawFace(g, m, s) {
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
 export const SHOP_MERGE_PX = 30; // shop pins nearer than this on the full map are drawn as one
 export const MAP_HINT = 'Tap a pin or the map to set your GPS';
+const COP_BLUE = '#3a7bff'; // a police blip's second color (systems/mapui.js): a color change redraws the minimap
 const STORE_TAP_PX = 30; // a tap this close to a store pin opens its card
 const PIN_TAP_PX = 18; // a race start, a job, a landmark: a tap on or just beside its icon
 const PLACE_TAP_PX = 13; // a fixed place (garage, marina, airfield): a tap on its icon
@@ -308,7 +309,7 @@ export function createMinimap(canvas, mapRenderer) {
   function signature(s) {
     let sum = 0;
     const blips = s.blips;
-    if (blips) for (let i = 0; i < blips.length; i++) sum += blips[i].x * 1.37 + blips[i].z * 0.73 + (blips[i].label ? blips[i].label.length * 0.011 : 0);
+    if (blips) for (let i = 0; i < blips.length; i++) sum += blips[i].x * 1.37 + blips[i].z * 0.73 + (blips[i].label ? blips[i].label.length * 0.011 : 0) + (blips[i].type === 'police' && blips[i].color === COP_BLUE ? 0.173 : 0);
     if (s.waypoint) sum += s.waypoint.x * 3.1 + s.waypoint.z * 2.3;
     if (s.route && s.route.ok) sum += s.route.rev * 7.7 + (s.routeSeg | 0) * 0.37;
     if (s.northUp) sum += 0.5;
@@ -461,7 +462,10 @@ export function createMinimap(canvas, mapRenderer) {
         ctx.stroke();
         continue;
       }
-      ctx.arc(px, py, clamped ? 3.2 : 4.2, 0, Math.PI * 2);
+      // A police unit on the chase (systems/mapui.js copBlips): a larger dot with a white rim, also at the rim when far.
+      const cop = b.type === 'police';
+      if (cop) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; }
+      ctx.arc(px, py, cop ? (clamped ? 4.6 : 5.6) : clamped ? 3.2 : 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

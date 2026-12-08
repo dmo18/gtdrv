@@ -23,7 +23,7 @@ export const ODA = {
   bored: 'The cops got bored. Lucky.',
   lost: 'Lost them. Nicely done.',
   park: 'Gold pin. Park in my bay.',
-  map: 'Map, top left. Know the turf.',
+  map: 'Tap the map twice. Top left.',
   door: 'In you come. Wipe your tires.',
   gift: 'Welcome gift: Pocket Rattler.',
   van: 'Van out front. Cake on top.',
@@ -53,6 +53,13 @@ export const DOOR_R = 2.5; // m: the door ring (on foot)
 export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street', t: 0.55, slope: 6, top: 4, height: 1.5, width: 4.2 };
 
 export const A1_KEYS = ['floor', 'skim', 'ramp', 'star', 'park', 'map', 'door'];
+// Pars (docs/PLAYTEST.md 9): the table's pars name no style target, and a
+// medal counts a missing target as not met, so gold could not be earned.
+// A1: under two minutes and a landed jump off the ramp truck (any points).
+// A2: a clean run behind traffic at about 35 mph takes close to three minutes.
+export const A1_PAR = { time: 120, style: 300 };
+export const A2_PAR = { time: 180, style: 0 };
+export const BOARD_R = 4; // m: the ring round the car to take (the van, the sports car)
 export const A1_SKIP_TO = 4; // the park leg
 
 /** A1's stages with places filled: bay { x, z }, door { x, z }. */
@@ -61,9 +68,9 @@ export function a1Stages(bay, door) {
     { key: 'floor', kind: 'hold', text: 'Hold GAS. Floor it!', hold: 0.5, nudge: A1_NUDGE, checkpoint: true },
     { key: 'skim', kind: 'hold', text: 'Skim two cars', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'ramp', kind: 'hold', text: 'Jump the ramp truck', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
-    { key: 'star', kind: 'hold', text: 'Shake the star', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'star', kind: 'hold', text: 'Cops! Hide at the hotel bay', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'park', kind: 'park', text: 'Gold pin: park in the bay', x: bay.x, z: bay.z, r: BAY_R, nudge: A1_NUDGE, checkpoint: true },
-    { key: 'map', kind: 'hold', text: 'Open the map, top left', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'map', kind: 'hold', text: 'Tap the mini-map twice', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'door', kind: 'go', text: 'Walk in the front door', x: door.x, z: door.z, r: DOOR_R, mode: 'foot', nudge: A1_NUDGE, checkpoint: true },
   ];
 }
@@ -94,6 +101,11 @@ export const SPORTS_AHEAD = 14; // m ahead of the start in the lane
 export const A3_STARS = 2;
 export const ESCAPE_FAR_M = 350; // m from the club ...
 export const ESCAPE_CLEAR_M = 60; // ... with no chasing police car this near: they have lost you
+// The far rule waits for a chase (docs/PLAYTEST.md 10: the two stars were
+// shaken in 26 s without one police car in view): while a police car is on
+// the way, it counts only once one has come this near, or after this long.
+export const ESCAPE_MET_M = 100;
+export const ESCAPE_GIVE_S = 30;
 export const A3_LIMIT = 180; // s: "3 minutes gone"
 export const WRECK_LINE = 'Car wrecked. Back at the club';
 export function a3Stages(resolve) {

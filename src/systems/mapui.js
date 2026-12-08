@@ -1,6 +1,7 @@
 // Connects the minimap and the full-screen map to the game: feeds them
 // the player's position and blips, and handles the waypoint.
 import { createMapRenderer, createMinimap, createFullMap } from '../ui/minimap.js';
+import { storyTalking } from './tutorial.js';
 
 const ZOOM = { foot: 110, car: 190, boat: 260, plane: 620, heli: 420 };
 const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '#ffd166', tank: '#c9b98a' };
@@ -8,6 +9,33 @@ const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '
 export const STORE_HINT = 'Stores: pause, STORES, then ROUTE';
 const STORE_HINT_AFTER = 45 * 60;
 const LAYER_REACH = 1.5; // minimap: a layer marker shows within this many zoom radii
+
+// While wanted, every police unit on the chase is a blip that flashes red
+// and blue (three times a second, by game time), however far it is: the
+// minimap pins a far one to its rim, so the player sees where the chase
+// comes from (docs/PLAYTEST.md 7; the owner: "Police don't chase u").
+export const COP_RED = '#ff3b30', COP_BLUE = '#3a7bff';
+export const COP_BLIPS_MAX = 8;
+const COP_ROLES = { chase: true, block: true, out: true, blockOut: true, stage: true };
+/**
+ * Fills blips[n...] with the chasing police cars; returns the new count.
+ * steady (Reduce motion): no flashing, all red. No allocation.
+ */
+export function copBlips(cars, blips, n, time, steady) {
+  if (!cars) return n;
+  const flash = !steady && (Math.floor((time || 0) * 3) & 1) === 1;
+  let made = 0;
+  for (let i = 0; i < cars.length && n < blips.length && made < COP_BLIPS_MAX; i++) {
+    const v = cars[i];
+    if (!v || v.removed || v.wrecked || COP_ROLES[v.role] !== true) continue;
+    const b = blips[n++];
+    b.x = v.x; b.z = v.z; b.type = 'police';
+    b.color = !steady && (flash ? made % 2 === 0 : made % 2 === 1) ? COP_BLUE : COP_RED;
+    b.h = 0; b.label = ''; b.r = 0; b.text = ''; b.dim = false;
+    made++;
+  }
+  return n;
+}
 
 export function createMapUi(game, uiRoot) {
   const renderer = createMapRenderer(game.city);
@@ -134,7 +162,7 @@ export function createMapUi(game, uiRoot) {
         const medals = game.progress && game.progress.medals;
         const pins = game.interiors && game.interiors.pins;
         if (!medals || medals.hint_stores === 'bronze' || !pins || !pins.length) storeHint = -1;
-        else if (game.hud && game.hud.toast && (!game.hud.canHint || game.hud.canHint())) {
+        else if (game.hud && game.hud.toast && (!game.hud.canHint || game.hud.canHint()) && !(game.story && game.story.active) && !storyTalking(game)) { // never in the middle of a mission
           game.hud.toast(STORE_HINT, 6, 'info');
           medals.hint_stores = 'bronze';
           game.events.emit('progress');
@@ -168,10 +196,14 @@ export function createMapUi(game, uiRoot) {
       let n = 0;
       const vs = game.vehicles;
       const r2 = (state.zoomMeters * 1.1) ** 2;
+      const pol = game.police;
+      const wanted = !!pol && !!pol.heat && pol.heat.level > 0;
+      if (wanted) n = copBlips(pol.cars, blips, n, game.time, settings().reduceMotion === true);
       for (let i = 0; i < vs.length && n < 30; i++) {
         const v = vs[i];
         if (v === p.vehicle) continue;
         if (v.kind === 'car' && v.parked) continue;
+        if (wanted && v.police === true && COP_ROLES[v.role] === true && !v.wrecked) continue; // drawn above, as a police blip
         const dx = v.x - p.x, dz = v.z - p.z;
         if (dx * dx + dz * dz > r2 && v.kind === 'car') continue;
         const b = blips[n++];

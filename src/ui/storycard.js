@@ -19,7 +19,8 @@ const CSS = `
 .rw-story-face { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font: 900 16px/1 system-ui, sans-serif; letter-spacing: 0.02em; color: #1a120d; border: 2px solid #f6efe6; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 .rw-story-text { flex: 1; min-width: 0; text-align: left; }
-.rw-story-text h2 { margin: 0; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffe39a; }
+.rw-story-text h2 { margin: 0; font-size: 13px; line-height: 1.15; letter-spacing: 0.05em; text-transform: uppercase; color: #ffe39a;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rw-story-line { font-size: 12px; line-height: 1.2; color: rgba(246, 239, 230, 0.9); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rw-story-go { flex: none; min-width: 92px; min-height: 56px; padding: 0 14px; border-radius: 14px; cursor: pointer; touch-action: manipulation;
   font: 900 20px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: #2a1d05; background: #ffc83d; border: 2px solid #fff1c4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
@@ -32,11 +33,12 @@ const CSS = `
 .rw-story-medal.rw-m-silver { color: #dfe6ee; }
 .rw-story-medal.rw-m-bronze { color: #e0a070; }
 .rw-story-res { font-size: 13px; color: rgba(246, 239, 230, 0.9); margin-top: 2px; }
-.rw-story-skip { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--rw-st) + 120px); z-index: 23; pointer-events: auto; cursor: pointer;
+/* SKIP sits under the points pill, clear of the road ahead and of every control (docs/PLAYTEST.md 2). */
+.rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer;
   min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 12px; touch-action: manipulation;
   font: 800 13px/1 system-ui, sans-serif; letter-spacing: 0.06em; color: #f6efe6; background: rgba(24, 18, 15, 0.82); border: 1px solid rgba(246, 239, 230, 0.4); }
 @media (max-height: 300px) {
-  .rw-story-brief, .rw-story-skip { top: calc(var(--rw-st) + 96px); }
+  .rw-story-brief { top: calc(var(--rw-st) + 96px); }
   .rw-story-brief { padding: 5px 8px; }
   .rw-story-go { min-height: 48px; font-size: 17px; min-width: 80px; }
   .rw-story-result { padding: 8px 12px; }

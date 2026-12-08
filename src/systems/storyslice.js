@@ -19,7 +19,7 @@ import {
   ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, RAMP, A1_SKIP_TO,
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
-  ESCAPE_FAR_M, ESCAPE_CLEAR_M, WRECK_LINE,
+  ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, BOARD_R, BAY_R,
 } from '../world/sbslice.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
@@ -53,7 +53,7 @@ export function createStorySlice(game) {
   // ---- run state (one mission at a time) ----
   let mine = ''; // the running mission, when it is this slice's content
   let stageKey = '', stageT = 0, driven = 0, lastX = 0, lastZ = 0, passes0 = 0;
-  let jumped = false, starSeen = false, hid = false, mapSeen = false;
+  let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
   let hits = 0, hitGap = 0;
   let van = null, sports = null, truck = null;
   let rampSpot = null;
@@ -223,9 +223,17 @@ export function createStorySlice(game) {
         if (h.level > 0) starSeen = true;
       }
       const p = game.player;
-      const far = Math.hypot(p.x - clubX, p.z - clubZ) >= ESCAPE_FAR_M && W.pursuerDist >= ESCAPE_CLEAR_M && stageT > 3;
+      // A police car on the chase has to find the player first (or be given up on).
+      if (W.pursuerDist < ESCAPE_MET_M) met = true;
+      const chased = met || stageT >= ESCAPE_GIVE_S || !anyChaser();
+      const far = chased && Math.hypot(p.x - clubX, p.z - clubZ) >= ESCAPE_FAR_M && W.pursuerDist >= ESCAPE_CLEAR_M && stageT > 3;
       W.holdOk = !h || (h.level === 0 && starSeen) || far;
     }
+  }
+  function anyChaser() {
+    const cars = game.police && game.police.cars;
+    if (cars) for (let i = 0; i < cars.length; i++) if (cars[i] && !cars[i].removed && cars[i].role === 'chase') return true;
+    return false;
   }
   function enterA3(index, retry) {
     if (index === 0 && !retry) {
@@ -246,9 +254,26 @@ export function createStorySlice(game) {
         if (v && v.spec && v.spec.id === 'sports') { if (sports && sports !== v) { sports.home = null; drop(sports); } sports = v; v.home = { craft: v }; }
       }
       starSeen = false;
+      met = false;
       raiseHeat(A3_STARS);
       if (!retry) toast(ODA.stars);
     } else if (index === 2 && !retry) { clearHeat(); toast(ODA.free); }
+  }
+
+  // ---- where to go (docs/PLAYTEST.md 5 and 6) ----
+  // The stages with no place of their own still get the arrow, the GPS line
+  // and a ring: the hotel bay while the star is up (it hides a guest), and
+  // the car to take (the van, the sports car).
+  function goalOf(id, key, out) {
+    if (id === 'A1' && key === 'star' && home) { out.x = home.bay.x; out.z = home.bay.z; out.r = BAY_R; return true; }
+    const c = id === 'A2' && key === 'van' ? van : id === 'A3' && key === 'board' ? sports : null;
+    if (c && !c.removed && game.player.vehicle !== c) { out.x = c.x; out.z = c.z; out.r = BOARD_R; return true; }
+    return false;
+  }
+  const GOAL = { x: 0, z: 0, r: 0 };
+  function markStage(id, index, stages) {
+    const s = stages[index];
+    if (s && story.mark && goalOf(id, s.key, GOAL)) story.mark(GOAL.x, GOAL.z, GOAL.r);
   }
 
   // ---- registering ----
@@ -271,15 +296,20 @@ export function createStorySlice(game) {
         passes0 = game.flow ? game.flow.passes || 0 : 0;
         try {
           enters[id](index, retry);
+          markStage(id, index, stages);
         } catch (e) {
           if (game.errors && game.errors.report) game.errors.report('storyslice.enter', e);
         }
       },
+      aim(out) {
+        const s = mine === id ? story.stage : null;
+        return !!s && goalOf(id, s.key, out);
+      },
     }, extra);
   }
   const why = {};
-  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { skipAlways: true, skipTo: A1_SKIP_TO, coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
-  if (on && S2) why.A2 = story.register('A2', content('A2', S2));
+  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: A1_SKIP_TO, coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
+  if (on && S2) why.A2 = story.register('A2', content('A2', S2, { par: A2_PAR }));
   if (on && S3) why.A3 = story.register('A3', content('A3', S3));
 
   function endMine() {
@@ -333,9 +363,9 @@ export function createStorySlice(game) {
       if (!game.coldOpen.ready()) return false;
       game.coldOpen.prepare();
       if (story.showNext) story.showNext();
-      const ok = story.start('A1');
-      if (ok) toast(ODA.hello, 3);
-      return ok;
+      // Oda's hello first: the stage's own line ("Floor it") waits behind it.
+      toast(ODA.hello, 3);
+      return story.start('A1');
     },
   };
 

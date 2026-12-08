@@ -243,9 +243,18 @@ export function installBot() {
       const src = g.input.addSource({ steer: 0, throttle: 0, moveX: 0, moveY: 0 });
       let n = 0;
       while (n < maxS * 60 && g.player.vehicle !== v) {
+        // In another car by mistake (ENTER takes the nearest): out again.
+        if (g.player.vehicle) { g.input.release('enter'); this.out(); continue; }
         const dd = Math.hypot(v.x - w.x, v.z - w.z);
-        if (dd > 2.4) stick(src, v.x, v.z); else { src.moveX = src.moveY = 0; src.throttle = 0; }
-        if (dd < 4) { if (n % 30 === 0) g.input.press('enter'); else if (n % 30 === 5) g.input.release('enter'); }
+        // ENTER takes the nearest car: with a curb car nearer than `v`, walk
+        // to the side of `v` away from it first.
+        let o = null, od = dd;
+        for (const c of g.vehicles) { if (c === v || c.removed) continue; const d = Math.hypot(c.x - w.x, c.z - w.z); if (d < od) { od = d; o = c; } }
+        if (o) {
+          const ax = v.x - o.x, az = v.z - o.z, al = Math.hypot(ax, az) || 1;
+          stick(src, v.x + (ax / al) * 2.2, v.z + (az / al) * 2.2);
+        } else if (dd > 2.4) stick(src, v.x, v.z); else { src.moveX = src.moveY = 0; src.throttle = 0; }
+        if (dd < 4 && !o) { if (n % 30 === 0) g.input.press('enter'); else if (n % 30 === 5) g.input.release('enter'); } else if (n % 30 === 5) g.input.release('enter');
         g.__tick(1, n % 30 === 0 ? 1 : 0);
         n++;
       }
@@ -298,6 +307,14 @@ export async function run(h) {
     g.__slice = { done: {} };
     g.events.on('storyDone', (e) => { if (e && e.id) g.__slice.done[e.id] = { t: g.time, medal: e.medal || '' }; });
     g.events.on('storyStart', (e) => { if (e && e.id) g.__slice['start' + e.id] = g.time; });
+    // Where the arrow points as each stage starts (docs/PLAYTEST.md 5 and 6): the distance from it to what the line names.
+    g.__slice.goal = {};
+    g.events.on('storyStage', (e) => {
+      const o = s.objective, st = s.stage, sl = g.storySlice;
+      if (!e || !st || !sl) return;
+      const to = e.id === 'A1' && st.key === 'star' ? sl.home.bay : e.id === 'A2' && st.key === 'van' ? sl.van : e.id === 'A3' && st.key === 'board' ? sl.sports : null;
+      if (to) g.__slice.goal[e.id + st.key] = o ? Math.hypot(o.x - to.x, o.z - to.z) : -1;
+    });
     const pin0 = s.pin ? s.pin.id : '';
     const ready = g.coldOpen && g.coldOpen.ready();
     g.coldOpen.prepare();
@@ -319,6 +336,30 @@ export async function run(h) {
   nums.a1Started = startA1.active === 'A1' ? 1 : 0;
   nums.nextLineA1 = /Oda/.test(startA1.next) ? 1 : 0;
   nums.reelSeconds = Math.round(startA1.waited / 6) / 10;
+  // Oda's hello comes before the first order (docs/PLAYTEST.md 4).
+  const said = await page.evaluate(() => window.__rw.__toasts.slice());
+  nums.helloFirst = said.indexOf('Oda here. Your room is ready.') >= 0 && said.indexOf('Oda here. Your room is ready.') < said.indexOf('Floor it. The season is open.') ? 1 : 0;
+  // SKIP (always shown in the cold open) is clear of the middle of the
+  // screen, where the road ahead is, and of every button and pill (docs/PLAYTEST.md 2).
+  await h.steps(20, 5);
+  const skip = await page.evaluate(() => {
+    const e = document.querySelector('[data-role="story-skip"]');
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return null;
+    const W = innerWidth, H = innerHeight;
+    const midX = r.left < W * 0.65 && r.right > W * 0.35, midY = r.top < H * 0.8 && r.bottom > H * 0.2;
+    let over = 0;
+    for (const o of document.querySelectorAll('.rw-touch .rw-btn, .rw-pill, .rw-minimap, .rw-prompt')) {
+      const q = o.getBoundingClientRect(), cs = getComputedStyle(o);
+      if (!(q.width > 0 && q.height > 0) || cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) continue;
+      if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) over++;
+    }
+    return { mid: midX && midY, over, w: r.width, h: r.height, inside: r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H };
+  });
+  nums.skipShown = skip ? 1 : 0;
+  nums.skipClear = skip && !skip.mid && skip.over === 0 && skip.inside && skip.h >= 48 ? 1 : 0;
+  if (h.flags.debug) console.log(JSON.stringify({ skip }));
   await h.shot('a1-floor');
 
   // A1: south on Ocean Drive (floor it, skim, the ramp truck), then the bay.
@@ -337,11 +378,18 @@ export async function run(h) {
   const mapLeg = await page.evaluate(() => {
     const g = window.__rw, s = g.story;
     const st = s.run ? s.run.stage : -1;
-    g.input.press('map'); g.__tick(2, 1); g.input.release('map');
+    // As the line says ("Tap the mini-map twice"): two real pointer taps on the minimap, top left.
+    const c = g.hud.minimapCanvas, r = c.getBoundingClientRect();
+    const tap = () => c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    tap();
+    g.__tick(6, 1);
+    const grown = c.getAttribute('aria-expanded') === 'true', openAfterOne = g.map.fullMap.isOpen();
+    tap();
     let n = 0;
     while (n < 60 && !(g.map.fullMap.isOpen && g.map.fullMap.isOpen())) { g.__tick(1, 0); n++; }
-    return { stage: st, open: g.map.fullMap.isOpen() };
+    return { stage: st, open: g.map.fullMap.isOpen(), grown, openAfterOne };
   });
+  nums.mapByTwoTaps = mapLeg.grown && !mapLeg.openAfterOne && mapLeg.open ? 1 : 0;
   await h.shot('a1-map');
   await page.evaluate(() => {
     const g = window.__rw;
@@ -432,15 +480,40 @@ export async function run(h) {
     // Lose two stars: south to the hotel by the route (about 900 m), not
     // waiting behind police cars; a leg that gets nowhere tries again.
     out.legs = [];
+    const x0 = g.player.vehicle.x, z0 = g.player.vehicle.z;
     const goals = [sl.home.bay, s.placeOf('A1'), sl.home.bay, s.placeOf('A1'), sl.home.bay];
-    for (let k = 0; k < goals.length && s.active === 'A3' && s.run.stage === 1; k++) {
-      const goal = { x: goals[k].x, z: goals[k].z };
+    // Legs of 15 s (15 of them at most, the goal changing every third as before).
+    let flee = null;
+    for (let k = 0; k < goals.length * 3 && s.active === 'A3' && s.run.stage === 1; k++) {
+      const gk = goals[Math.floor(k / 3)];
+      const goal = flee || { x: gk.x, z: gk.z };
+      // Boxed in by police cars (the last leg got nowhere): flee the other
+      // way, as a player would, to the crossing 300 to 600 m off that lies
+      // most nearly straight away from the nearest police car.
+      const last = out.legs[out.legs.length - 1], car = g.player.vehicle;
+      if (!flee && last && last.why === 'time' && car && Math.hypot(car.x - x0, car.z - z0) < 120) {
+        let cop = null, cd = 1e9;
+        for (const c of g.police.cars) { if (!c || c.removed) continue; const d = Math.hypot(c.x - car.x, c.z - car.z); if (d < cd) { cd = d; cop = c; } }
+        const nodes = (g.city && g.city.nodes) || [];
+        if (cop && cd < 60) {
+          const ax = (car.x - cop.x) / (cd || 1), az = (car.z - cop.z) / (cd || 1);
+          let best = -2;
+          for (const nd of nodes) {
+            const dx = nd.x - car.x, dz = nd.z - car.z, d = Math.hypot(dx, dz);
+            if (d < 300 || d > 600) continue;
+            const dot = (dx * ax + dz * az) / d;
+            if (dot > best) { best = dot; goal.x = nd.x; goal.z = nd.z; }
+          }
+          if (best > -2) flee = goal;
+          out.fled = (out.fled || 0) + 1;
+        }
+      }
       if (g.map.setWaypoint) g.map.setWaypoint(goal);
       g.__tick(20, 10);
-      out.legs.push(b.go({ goal, mph: 50, police: false, maxS: 45, trace: true }));
+      out.legs.push(b.go({ goal, mph: 50, police: false, maxS: 15, trace: true }));
     }
     if (g.map.clearWaypoint) g.map.clearWaypoint();
-    for (let k = 0; k < 3 && s.active === 'A3'; k++) out.legs.push(b.go({ mph: 30, stop: true, stopR: 3, maxS: 90, trace: true }));
+    for (let k = 0; k < 3 && s.active === 'A3'; k++) out.legs.push(b.go({ mph: 40, stop: true, stopR: 3, maxS: 90, trace: true }));
     let m = 0;
     while (s.active === 'A3' && m < 60 * 3) { g.__tick(1, 0); m++; }
     const d = g.__slice.done.A3;
@@ -460,6 +533,12 @@ export async function run(h) {
     return { kind: c ? (c.spec && c.spec.id) || c.kind || '' : '', d: c ? Math.hypot(c.x - home.bay.x, c.z - home.bay.z) : -1, owned: !!(g.progress.garage) };
   });
   nums.sportsInBay = bay.kind === 'sports' && bay.d >= 0 && bay.d < 0.5 ? 1 : 0;
+  const goal = await page.evaluate(() => window.__rw.__slice.goal);
+  const onIt = (k) => (typeof goal[k] === 'number' && goal[k] >= 0 && goal[k] < 1 ? 1 : 0);
+  nums.starArrowOnBay = onIt('A1star');
+  nums.vanArrowOnVan = onIt('A2van');
+  nums.sportsArrowOnCar = onIt('A3board');
+  nums.a1Medal = { bronze: 1, silver: 2, gold: 3 }[door.medal] || 0;
   await page.evaluate(() => {
     const g = window.__rw, home = g.storySlice.home;
     g.__bot.out();
@@ -480,7 +559,9 @@ export async function run(h) {
     && nums.a1Done === 1 && door.t > 0 && door.t < MAX_A1_S && nums.pistolInHand === 1 && nums.goldPinA2 === 1
     && nums.a2Done === 1 && a2.t > 0 && a2.t < MAX_A2_S
     && nums.a3Done === 1 && a3.t > 0 && a3.t < MAX_A3_S && nums.sportsInBay === 1
+    && nums.helloFirst === 1 && nums.skipShown === 1 && nums.skipClear === 1 && nums.mapByTwoTaps === 1
+    && nums.starArrowOnBay === 1 && nums.vanArrowOnVan === 1 && nums.sportsArrowOnCar === 1
     && b.calls <= MAX_CALLS && b.triangles <= MAX_TRIANGLES && b.programs <= MAX_PROGRAMS && h.errors.length === 0;
-  if (!pass) console.log('play-slice:', JSON.stringify({ open, startA1, log, bay, errors: h.errors.slice(0, 5) }));
+  if (!pass) console.log('play-slice:', JSON.stringify({ open, startA1, log, bay, goal, skip, errors: h.errors.slice(0, 5) }));
   return { numbers: nums, pass };
 }
