@@ -59,7 +59,11 @@ Run cap: 17 tasks, 1.5M delegated tokens.
 
 Secrets never in repo or logs (token hashes only). Server checks package, product, state, obfuscated account id; test purchases refused in production unless flagged. 4 KB body cap, product allowlist, rate limits, constant-time compares. RTDN Google JWT and audience checked. HTTPS only, one fixed host, no redirects. Client grants only from a verified signed record. Least privilege service account; key rotation by `keyId`. Uptime alert for the 3 day auto refund.
 
-## Owner questions (recommended answer first)
+## Owner decisions
+
+D decided 2026-12-08: package switches to com.ssi18.palmjacked (done on the rebrand branch); Cloud Run + Firestore; Supporter pack 3.99 USD and Livery pack 1 1.99 USD; accept rooted or patched bypass for cosmetics; accept that a refunded player who stays offline keeps the item until online.
+
+## Owner questions as asked (recommended answer first)
 
 1. Switch package to `com.ssi18.palmjacked` before creating products: yes.
 2. Hosting: Cloud Run + Firestore in one Google Cloud project (estimate 0 to 2 USD a month at launch, not a quote).
