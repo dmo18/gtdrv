@@ -1,44 +1,19 @@
 {
   "item": "play-b",
-  "pass": true,
-  "ms": 294763,
+  "pass": false,
+  "ms": 28641,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
   "quick": true,
-  "numbers": {
-    "rematchSeconds": 1,
-    "rematchOnGrid": 1,
-    "rematchPace": 0.97,
-    "b1Won": 1,
-    "b1Seconds": 138.82,
-    "b3Won": 1,
-    "b3Seconds": 42.88,
-    "b4Done": 1,
-    "b4Seconds": 180.83,
-    "rivalSamples": 4037,
-    "rivalSidewalk": 0,
-    "rivalMedian": 0,
-    "rivalOffRoad": 0,
-    "rivalCurb": 0,
-    "misses": 1,
-    "b4Misses": 0,
-    "worstRetrySeconds": 1,
-    "calls": 84,
-    "triangles": 109359,
-    "programs": 58,
-    "pageErrors": 0
-  },
+  "numbers": null,
   "pictures": [
-    "docs/preview/seen-play-b-b1-grid.png",
-    "docs/preview/seen-play-b-b1-rematch.png",
-    "docs/preview/seen-play-b-b1-done.png",
-    "docs/preview/seen-play-b-b3-grid.png",
-    "docs/preview/seen-play-b-b3-done.png",
-    "docs/preview/seen-play-b-b4-done.png"
+    "docs/preview/seen-play-b-b1-grid.png"
   ],
-  "problems": [],
+  "problems": [
+    "script threw: page.evaluate: TypeError: Cannot read properties of null (reading 'total')\n    at eval (eval at evaluate (:311:30), <anonymous>:7:28)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at Module.run (/home/user/gtdrv/scripts/seen/play-b.mjs:134:29)\n    at async runSeen (/home/user/gtdrv/scripts/seen.mjs:262:14)\n    at async file:///home/user/gtdrv/scripts/seen.mjs:283:15"
+  ],
   "pageErrors": []
 }

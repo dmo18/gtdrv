@@ -1,7 +1,7 @@
 {
   "item": "feel",
   "pass": true,
-  "ms": 38095,
+  "ms": 41935,
   "map": "south-beach",
   "size": [
     780,
@@ -70,7 +70,7 @@
     "camera_0_distFt": 21,
     "camera_0_heightFt": 9.5,
     "camera_20_mph": 20.3,
-    "camera_20_dist": 7.1,
+    "camera_20_dist": 7.09,
     "camera_20_height": 2.79,
     "camera_20_fov": 56.2,
     "camera_20_lines": 0,
@@ -84,7 +84,7 @@
     "camera_40_distFt": 27.5,
     "camera_40_heightFt": 8.4,
     "camera_60_mph": 59.9,
-    "camera_60_dist": 9.69,
+    "camera_60_dist": 9.68,
     "camera_60_height": 2.35,
     "camera_60_fov": 66.5,
     "camera_60_lines": 0.3,
@@ -141,8 +141,8 @@
     "cockpit_wheelMeshesDrawn": 0,
     "cockpit_ownMeshesDrawn": 6,
     "cockpit_overShoulderWheels": 0,
-    "programs": 61,
-    "calls": 101,
+    "programs": 60,
+    "calls": 102,
     "problems": 0
   },
   "pictures": [

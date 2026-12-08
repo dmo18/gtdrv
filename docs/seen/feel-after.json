@@ -96,7 +96,7 @@
       },
       "20": {
         "mph": 20.3,
-        "dist": 7.1,
+        "dist": 7.09,
         "height": 2.79,
         "fov": 56.2,
         "lines": 0,
@@ -114,7 +114,7 @@
       },
       "60": {
         "mph": 59.9,
-        "dist": 9.69,
+        "dist": 9.68,
         "height": 2.35,
         "fov": 66.5,
         "lines": 0.3,
@@ -188,8 +188,8 @@
       "ownMeshesDrawn": 6,
       "overShoulderWheels": 0
     },
-    "programs": 61,
-    "calls": 101
+    "programs": 60,
+    "calls": 102
   },
   "problems": [],
   "pictures": [
