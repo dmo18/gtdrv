@@ -1,13 +1,13 @@
 {
   "item": "beach",
   "pass": true,
-  "ms": 256650,
+  "ms": 164373,
   "map": "south-beach",
   "size": [
     780,
     360
   ],
-  "quick": false,
+  "quick": true,
   "numbers": {
     "blockingProps": 758,
     "blockingTrees": 543,
@@ -17,25 +17,20 @@
     "blocking_hedge": 0,
     "blocking_fence": 1,
     "blocking_umbrella": 0,
-    "driveMeters": 895,
+    "driveMeters": 181,
     "driveStops": 0,
     "walk1Meters": 256,
     "walk1Stops": 0,
-    "walk2Meters": 248,
-    "walk2Stops": 0,
     "stopsSoft": 0,
     "stopsTrunk": 0,
     "stopsOther": 0,
-    "calls": 33,
-    "triangles": 40650,
+    "calls": 22,
+    "triangles": 42298,
     "programs": 58
   },
   "pictures": [
     "docs/preview/seen-beach-ocean-7th.png",
-    "docs/preview/seen-beach-lawn-10th.png",
-    "docs/preview/seen-beach-promenade.png",
-    "docs/preview/seen-beach-sand-tower.png",
-    "docs/preview/seen-beach-air.png"
+    "docs/preview/seen-beach-sand-tower.png"
   ],
   "problems": [],
   "pageErrors": []

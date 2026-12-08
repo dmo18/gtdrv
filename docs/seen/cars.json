@@ -1,7 +1,7 @@
 {
   "item": "cars",
   "pass": true,
-  "ms": 163649,
+  "ms": 216318,
   "map": "south-beach",
   "size": [
     780,
@@ -22,8 +22,8 @@
     "Normal_calls": 152,
     "Normal_triangles": 196343,
     "Normal_programs": 58,
-    "Normal_drawMs": 8.07,
-    "Normal_worstDrawMs": 35.5,
+    "Normal_drawMs": 33.26,
+    "Normal_worstDrawMs": 15588.5,
     "Normal_triangleBudget": 330000
   },
   "pictures": [],
