@@ -1,7 +1,7 @@
 {
   "item": "mines",
   "pass": true,
-  "ms": 196721,
+  "ms": 209665,
   "map": "south-beach",
   "size": [
     780,
@@ -37,15 +37,15 @@
     "nmax_carsWreckedOrBurning": 3,
     "nmax_propsCleared": 1,
     "nmax_playerDistance": 59,
-    "nmax_frameMsBefore": 7.7,
-    "nmax_frameMsBlastMedian": 9.2,
-    "nmax_frameMsBlastWorst": 19.1,
-    "nmax_callsBefore": 168,
-    "nmax_callsBlast": 173,
+    "nmax_frameMsBefore": 11,
+    "nmax_frameMsBlastMedian": 10.6,
+    "nmax_frameMsBlastWorst": 20.5,
+    "nmax_callsBefore": 169,
+    "nmax_callsBlast": 174,
     "nmax_programsBefore": 58,
     "nmax_programs": 58,
-    "nmax_particlesAlphaPeak": 293,
-    "nmax_particlesAddPeak": 213,
+    "nmax_particlesAlphaPeak": 294,
+    "nmax_particlesAddPeak": 212,
     "nmax_debrisPeak": 48
   },
   "pictures": [
