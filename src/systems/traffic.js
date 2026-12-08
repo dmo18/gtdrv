@@ -102,6 +102,12 @@ function stopSignFor(city, n, e) {
   return true;
 }
 const extAt = (node, e) => (e.horizontal ? node.hx : node.hz);
+// Roads at a node, walking-only streets (e.ped) not counted.
+function roadsAt(city, n) {
+  let k = 0;
+  for (let i = 0; i < n.edges.length; i++) if (!city.edges[n.edges[i]].ped) k++;
+  return k;
+}
 const otherEnd = (e, from) => (e.a === from ? e.b : e.a);
 
 // Scratch objects (no allocations per step).
@@ -143,6 +149,7 @@ export function createDriver(city, rng) {
     accel: 2, brake: 3, turnV: 5, al: createAccelLimit(),
     yld: createYield(), yShift: 0, yFull: 0, crossHold: false, // giving way to a siren (src/core/yield.js)
     plan: null, planI: 0, planMiss: 0, // a planned route (pickNext), none for traffic
+    offWalks: false, // an ambient traffic car: never onto a walking-only street (e.ped; createTraffic sets it)
     arterial: false, // keeps to the arterials where it can (a bus: placeDriver)
   };
   dr.accel = driverAccel(dr.id);
@@ -184,45 +191,83 @@ function pickNext(dr, edgeId, nodeId) {
   }
   if (n.edges.length <= 1) return edgeId;
   const from = otherEnd(city.edges[edgeId], nodeId);
+  // The draw over the street weights without the walking-street rule
+  // first, so a car picks just as before wherever that pick is still
+  // allowed; only a pick that is now barred (a walking-only street, or a
+  // road that ends in one) is drawn again over the allowed ways.
+  // (Only for an ambient traffic car, dr.offWalks: the police, the crew
+  // and the test drivers pick as before.)
+  let last = drawNext(dr, edgeId, from, nodeId, false);
+  if (!dr.offWalks) {
+    if (last === edgeId) {
+      // Only excluded roads lead on: a legal one anyway (a one-way is never
+      // entered against its direction), else back the way it came where
+      // that is legal, else anything rather than stand.
+      for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId && canDrive(city.edges[n.edges[i]], nodeId) && !city.edges[n.edges[i]].causeway) return n.edges[i];
+      if (canDrive(city.edges[edgeId], nodeId)) return edgeId;
+      for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId) return n.edges[i];
+    }
+    return last;
+  }
+  if (last !== edgeId && weightOf(dr, edgeId, from, last, nodeId, true) <= 0) last = drawNext(dr, edgeId, from, nodeId, true);
+  if (last === edgeId) {
+    // The same for an ambient car, but never onto a walking-only street (e.ped, Espanola Way, Lincoln Road): a road whose
+    // only way on is one turns the car round instead. A street that leads
+    // on is taken before turning round, and turning round before one that
+    // only ends.
+    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId && fallbackOk(city, n.edges[i], nodeId) && roadEndAhead(city, n.edges[i], nodeId) !== 1) return n.edges[i];
+    if (canDrive(city.edges[edgeId], nodeId)) return edgeId;
+    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId && fallbackOk(city, n.edges[i], nodeId)) return n.edges[i];
+    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId && !city.edges[n.edges[i]].ped) return n.edges[i];
+    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId) return n.edges[i];
+  }
+  return last;
+}
+
+// A legal road out of `node` for pickNext's fallback: no causeway, no walking-only street.
+function fallbackOk(city, id, node) {
+  const e = city.edges[id];
+  return canDrive(e, node) && !e.causeway && !e.ped;
+}
+
+// One weighted draw of the way on out of `nodeId` (edgeId itself when
+// nothing has weight). `walk`: with the walking-street rule (weightOf).
+function drawNext(dr, edgeId, from, nodeId, walk) {
+  const n = dr.city.nodes[nodeId];
   let total = 0;
   for (let i = 0; i < n.edges.length; i++) {
     const id = n.edges[i];
     if (id === edgeId) continue;
-    total += weightOf(dr, edgeId, from, id, nodeId);
+    total += weightOf(dr, edgeId, from, id, nodeId, walk);
   }
   let r = dr.rng.next() * total;
   let last = edgeId;
   for (let i = 0; i < n.edges.length; i++) {
     const id = n.edges[i];
     if (id === edgeId) continue;
-    const w = weightOf(dr, edgeId, from, id, nodeId);
+    const w = weightOf(dr, edgeId, from, id, nodeId, walk);
     if (w <= 0) continue;
     last = id;
     r -= w;
     if (r <= 0) return id;
   }
-  if (last === edgeId) {
-    // Only excluded roads lead on: a legal one anyway (a one-way is never
-    // entered against its direction), else back the way it came where
-    // that is legal, else anything rather than stand.
-    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId && canDrive(city.edges[n.edges[i]], nodeId) && !city.edges[n.edges[i]].causeway) return n.edges[i];
-    if (canDrive(city.edges[edgeId], nodeId)) return edgeId;
-    for (let i = 0; i < n.edges.length; i++) if (n.edges[i] !== edgeId) return n.edges[i];
-  }
   return last;
 }
 
-function weightOf(dr, ea, fa, eb, fb) {
+function weightOf(dr, ea, fa, eb, fb, walk) {
   const e = dr.city.edges[eb];
   // One-way streets only along their direction (real traffic keeps the law).
   if (!canDrive(e, fb)) return 0;
+  // Never onto a walking-only street (the walking player and the crowd are there).
+  if (walk && e.ped) return 0;
   // A bus only onto a main road (where none leads on: pickNext's fallback).
   if (dr.arterial && !isArterial(e)) return 0;
   let w = turnType(dr.city, ea, fa, eb, fb) === STRAIGHT ? (dr.steady ? 60 : 1.7) : 1;
   if (e.causeway) w *= CAUSEWAY_WEIGHT;
   // A street that only ends (0.13.5): through traffic does not drive into
   // a cul-de-sac; a road to the crop edge is taken now and then.
-  const de = deadEndAhead(dr.city, eb, fb);
+  // (With the walking-street rule a road that ends in one ends: roadEndAhead.)
+  const de = walk ? roadEndAhead(dr.city, eb, fb) : deadEndAhead(dr.city, eb, fb);
   if (de) w *= de === 2 ? CROP_END_WEIGHT : 0;
   return w;
 }
@@ -239,33 +284,55 @@ const DEAD_CACHE = new WeakMap();
 const CROP_END_WEIGHT = 0.2;
 const DEAD_HOPS = 16;
 export function deadEndAhead(city, edgeId, from) {
+  return endAhead(city, edgeId, from, false);
+}
+// The same for traffic: a walking-only street (e.ped, Espanola Way,
+// Lincoln Road) is no road here, so a street that leads on only into one
+// ends (James Avenue at Lincoln Road), and a street with one at each end
+// (Lincoln Court) ends both ways. Its own cache.
+export function roadEndAhead(city, edgeId, from) {
+  return endAhead(city, edgeId, from, true);
+}
+function endAhead(city, edgeId, from, noPed) {
   let c = DEAD_CACHE.get(city);
   if (!c) {
-    c = { memo: new Int8Array(city.edges.length * 2), crop: null };
+    c = { memo: new Int8Array(city.edges.length * 2), road: new Int8Array(city.edges.length * 2), crop: null };
     if (city.roadEnds) {
       c.crop = new Uint8Array(city.nodes.length);
       for (const re of city.roadEnds) if (re && re.node >= 0) c.crop[re.node] = 1;
     }
     DEAD_CACHE.set(city, c);
   }
+  const memo = noPed ? c.road : c.memo;
   const e0 = city.edges[edgeId];
   const slot = 2 * edgeId + (from === e0.a ? 0 : 1);
-  if (c.memo[slot]) return c.memo[slot] - 1;
+  if (memo[slot]) return memo[slot] - 1;
   let e = e0, node = otherEnd(e0, from), res = 0, oneway = !!e0.oneway;
   for (let k = 0; k < DEAD_HOPS; k++) {
     const n = city.nodes[node];
-    if (n.edges.length === 1) {
+    let roads = n.edges.length, other = n.edges[0] === e.id ? n.edges[1] : n.edges[0];
+    if (noPed) {
+      roads = 0;
+      other = -1;
+      for (let i = 0; i < n.edges.length; i++) {
+        const id = n.edges[i];
+        if (city.edges[id].ped && id !== e.id) continue;
+        roads++;
+        if (id !== e.id) other = id;
+      }
+    }
+    if (roads === 1) {
       res = c.crop && c.crop[node] && !oneway ? 2 : 1;
       break;
     }
-    if (n.edges.length !== 2) break;
-    const next = city.edges[n.edges[0] === e.id ? n.edges[1] : n.edges[0]];
+    if (roads !== 2 || other < 0) break;
+    const next = city.edges[other];
     if (!canDrive(next, node)) break;
     if (next.oneway) oneway = true;
     e = next;
     node = otherEnd(next, node);
   }
-  c.memo[slot] = res + 1;
+  memo[slot] = res + 1;
   return res;
 }
 
@@ -317,7 +384,9 @@ function buildPath(dr) {
     // car can make it and stays short of the node, between the two lanes.
     // (A1c: a road end at a finished region's crop, node.cropEnd, too: its
     // barrier stands just past the node.)
-    if (T.edges.length === 1 || T.cropEnd) {
+    // (A road whose only way on is a walking-only street ends there too:
+    // the turn stays out of the walking street's mouth.)
+    if (T.edges.length === 1 || T.cropEnd || (dr.offWalks && roadsAt(city, T) === 1)) {
       const R2 = dr.rmin;
       const nx = -h0z, nz = h0x;
       const latB = (bx - T.x) * nx + (bz - T.z) * nz, latC = (cx - T.x) * nx + (cz - T.z) * nz;
@@ -665,6 +734,7 @@ function attachNearest(dr, v) {
   for (let j = 0; j < n; j++) {
     const i = ids ? ids[j] : j;
     const e = city.edges[i];
+    if (e.ped && dr.offWalks) continue; // an ambient car never onto a walking-only street
     for (let k = 0; k < 2; k++) {
       const from = k ? e.b : e.a;
       const a = city.nodes[from], b = city.nodes[otherEnd(e, from)];
@@ -1357,6 +1427,14 @@ export function createTraffic(game, { max = 14 } = {}) {
     if (game.events && game.events.emit) game.events.emit('driverBailed', v);
   }
 
+  // A street whose only ways on, both ends, are walking-only streets or a
+  // dead end, where the walking streets made it so (Lincoln Court between
+  // its barricade and Lincoln Road): a car there could only turn and turn.
+  function pedIsland(e) {
+    if (e.oneway || roadEndAhead(city, e.id, e.a) !== 1 || roadEndAhead(city, e.id, e.b) !== 1) return false;
+    return deadEndAhead(city, e.id, e.a) !== 1 || deadEndAhead(city, e.id, e.b) !== 1;
+  }
+
   const nearIds = [];
   function refreshNear(px, pz) {
     near.length = 0;
@@ -1366,6 +1444,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     for (let j = 0; j < n; j++) {
       const i = ids ? ids[j] : j;
       const e = city.edges[i];
+      if (e.ped || pedIsland(e)) continue; // no traffic spawns on a walking-only street, nor on one cut off by them
       const a = city.nodes[e.a], b = city.nodes[e.b];
       const ux = (b.x - a.x) / e.length, uz = (b.z - a.z) / e.length;
       const t = clamp((px - a.x) * ux + (pz - a.z) * uz, 0, e.length);
@@ -1398,7 +1477,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       if (e.causeway && CAUSEWAY_WEIGHT <= 0) continue;
       let from = e.oneway ? e.a : rng.next() < 0.5 ? e.a : e.b;
       // Leaving a cul-de-sac, not driving into it.
-      if (!e.oneway && deadEndAhead(city, e.id, from) === 1 && deadEndAhead(city, e.id, otherEnd(e, from)) !== 1) from = otherEnd(e, from);
+      if (!e.oneway && roadEndAhead(city, e.id, from) === 1 && roadEndAhead(city, e.id, otherEnd(e, from)) !== 1) from = otherEnd(e, from);
       const to = otherEnd(e, from);
       const d0 = extAt(city.nodes[from], e) + 12, d1 = e.length - extAt(city.nodes[to], e) - 22;
       if (d1 <= d0) continue;
@@ -1444,6 +1523,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     const bus = svc ? null : pickBus(busRng, game.clock, e, buses);
     const v = createVehicle(svc || bus || rng.pick(kinds), LP.x, LP.z, LP.heading, rng);
     const dr = createDriver(city, rng);
+    dr.offWalks = true;
     placeDriver(dr, v, be, bf, bd, bl);
     // One in four ambulance or fire truck spawns is on call: siren and
     // lamps on, faster, and traffic gives way (src/core/yield.js).
@@ -1484,7 +1564,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     const ne = ids ? ids.length : city.edges.length;
     for (let j = 0; j < ne; j++) {
       const e = city.edges[ids ? ids[j] : j];
-      if (e.name !== sp.street) continue;
+      if (e.name !== sp.street || e.ped) continue;
       const a = city.nodes[e.a];
       const t = clamp((sp.x - a.x) * e.ux + (sp.z - a.z) * e.uz, 0, e.length);
       const d = Math.hypot(a.x + e.ux * t - sp.x, a.z + e.uz * t - sp.z);
@@ -1529,6 +1609,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const kinds = MIX[city.districtOf(qx, qz)] || MIX.midtown;
       const v = createVehicle(rng.pick(kinds), qx, qz, SEED_LP.heading, rng);
       const dr = createDriver(city, rng);
+      dr.offWalks = true;
       placeDriver(dr, v, be.id, from, d, lane);
       const v0 = Math.min(edgeCruise(be, dr.speedFactor), v.spec.maxSpeed * 0.8);
       v.vx = Math.cos(v.heading) * v0;
@@ -1598,7 +1679,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         let be = null, bd = 12, bt = 0;
         for (let j = 0; j < ne; j++) {
           const e = city.edges[ids ? ids[j] : j];
-          if (Math.abs(e.ux * dx + e.uz * dz) < 0.9) continue;
+          if (e.ped || Math.abs(e.ux * dx + e.uz * dz) < 0.9) continue;
           const a = city.nodes[e.a];
           const t = clamp((qx - a.x) * e.ux + (qz - a.z) * e.uz, 0, e.length);
           const d = Math.hypot(a.x + e.ux * t - qx, a.z + e.uz * t - qz);
@@ -1638,6 +1719,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         const kinds = MIX[city.districtOf(STAGE_LP.x, STAGE_LP.z)] || MIX.midtown;
         const v = createVehicle(rng.pick(kinds), STAGE_LP.x, STAGE_LP.z, STAGE_LP.heading, rng);
         const dr = createDriver(city, rng);
+        dr.offWalks = true;
         dr.speedFactor = Math.min(1, speed / edgeCruise(be, 1));
         placeDriver(dr, v, be.id, from, along, -1);
         const v0 = Math.min(edgeCruise(be, dr.speedFactor), v.spec.maxSpeed * 0.8);
