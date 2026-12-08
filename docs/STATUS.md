@@ -13,6 +13,16 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## Fix: turning the touch wheel turns the car (2026-12-08; not released)
+Still wrong:
+- Not played by hand or on a phone. No version bump. Proof is node (`test/steer-ratio.test.js`) and the browser touch-test (309 of 309) and `seen feel --quick` (PASS, numbers as before: the car model is unchanged).
+- Until the thumb's curl is read (about 40 px of path) a stroke steers by the old rule, so a turn started low on the wheel can go up to about 0.6 the wrong way for that first stretch before it is re-read as the turn (was: the whole turn went the wrong way or nowhere).
+- A quarter turn in a circle smaller than about 30 px around the hub is still too short to be read as a turn (0.28 of full lock); a longer circle there is read.
+What:
+- Cause, measured in node: every car class already turns hard on full input (sedan full lock 3.7 m radius at 20 mph, 7.8 m at 30, 16 m at 45; box truck 5.9 / 11.7 / 26 m; keyboard, slider and tilt all reach full lock). The loss was the wheel style's drag rule (`src/ui/wheel.js`): horizontal travel won over a larger rotation the other way, so turning the drawn wheel clockwise with the thumb in its lower half (the thumb moves left there) steered left: a quarter turn from 6 to 9 o'clock gave -0.16, 6 to 8 gave -0.56, 3 to 6 gave -0.16, and a circle inside the 40 px core only its horizontal travel (0.28).
+- Now a thumb whose own path curls the same way as its rotation about the wheel center (over its last 36 px) is read as turning the wheel, anywhere on it and from 12 px out inside the core; a straight slide has no curl and is read as before (below the center a slide right still steers right). Every quarter turn at 45 to 75 px from the center, both ways, from every start angle, with up to 1 px of jitter, ends at full lock.
+- Tests: `test/steer-ratio.test.js` (quarter turns everywhere on the wheel, straight slides at every height with jitter, a thumb's own arc, slider, tilt and keyboard to full lock, full lock takes a 90 degree corner inside a 12 m junction at 15, 20 and 25 mph for eight classes, a walking-pace U-turn inside 12 m). The first fails on the old code. No pin, floor or cap changed; no new shader program; nothing allocated per move.
+
 ## Play package 14: A4, the finale and the first-hour proof (2026-12-08; not released)
 Still wrong:
 - Only a script has played the finale. `seen play-hour` passes 3 runs in a row with the same numbers (the triangle count of the last frame differs by 10 of 142,000 between runs; every game number is the same), but the bot is a scripted driver, so this says nothing about feel or how hard A4 and A5 are for a thumb on glass.
