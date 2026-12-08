@@ -8,7 +8,7 @@ Measured by me, no owner action needed:
 - Store screenshots: 8 current Miami shots in `store/` (0.13.3), no metadata.
 
 Owner-only, exactly these five (cannot be done here):
-1. Privacy contact email: replace PRIVACY_EMAIL_PLACEHOLDER (docs/STORE.md, public/privacy.html).
+1. Privacy contact email: DONE: the privacy contact email is in docs/STORE.md and public/privacy.html.
 2. Real phone check on the S24 (median, worst, steering, sound).
 3. Play developer account.
 4. Signing key (upload key and keystore, docs/ANDROID.md).

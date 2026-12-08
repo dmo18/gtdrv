@@ -71,7 +71,7 @@ Screens move, so match words, not positions. Forms and answers are in docs/STORE
    (use the STORE.md table), **Target audience** (18 and over), **Data safety** (collects nothing),
    and the small declarations (government, financial, health: No).
 4. Before this step put your email into `public/privacy.html` (replace the placeholder
-   `PRIVACY_EMAIL_PLACEHOLDER` or its bracket text) and publish the site, or step 3 fails the URL check.
+   `play.google.com@solutionssquad.com` or its bracket text) and publish the site, or step 3 fails the URL check.
 5. Left menu, **Grow users**, **Store presence**, **Main store listing**. Paste the short and full
    description from STORE.md, upload the icon, feature graphic and the 8 retaken screenshots, tap **Save**.
 6. Left menu, **Test and release**, **Testing**, **Internal testing**, tap **Create new release**.

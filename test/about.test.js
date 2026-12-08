@@ -23,7 +23,7 @@ test('About says original, offline, no ads, no purchases, and credits OpenStreet
   assert.match(text, /Version 1.2.3/);
 });
 
-test('privacy page keeps the contact placeholder literal', () => {
+test('privacy page shows the public contact email', () => {
   const html = readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('PRIVACY_EMAIL_PLACEHOLDER'));
+  assert.ok(html.includes('play.google.com@solutionssquad.com'));
 });

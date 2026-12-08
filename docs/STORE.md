@@ -112,7 +112,7 @@ The full description ends with: "The Miami map is built from OpenStreetMap data,
 Street and place names are real; everything else is invented.
 
 **Contact details (required):**
-- Email: PRIVACY_EMAIL_PLACEHOLDER (owner: replace with a public contact email)
+- Email: play.google.com@solutionssquad.com (owner: replace with a public contact email)
 - Website: https://dmo18.github.io/gtdrv/ (or your own page)
 - Privacy policy URL: https://dmo18.github.io/gtdrv/privacy.html
   (this page is `public/privacy.html`; it goes live when the site is published.
@@ -123,8 +123,8 @@ Street and place names are real; everything else is invented.
 This is the text of `public/privacy.html`, for pasting into any other place
 that asks for it. The one thing the owner supplies is the contact address.
 Today `public/privacy.html` carries its own bracket placeholder instead of
-`PRIVACY_EMAIL_PLACEHOLDER`; whoever next edits `public/` should use the literal
-`PRIVACY_EMAIL_PLACEHOLDER` there too so a single search finds both.
+`play.google.com@solutionssquad.com`; whoever next edits `public/` should use the literal
+`play.google.com@solutionssquad.com` there too so a single search finds both.
 
 ```
 Rustwater privacy policy
@@ -165,7 +165,7 @@ information from anyone.
 Changes. If this policy ever changes, the new version will be posted on this
 page with a new date.
 
-Contact. Questions about this policy: PRIVACY_EMAIL_PLACEHOLDER
+Contact. Questions about this policy: play.google.com@solutionssquad.com
 ```
 
 ## Graphics (in `store/`)
