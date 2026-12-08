@@ -1,0 +1,7 @@
+# Run from the repo root (build context must be the root):
+#   gcloud builds submit --config server/cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/purchases/server .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'server/Dockerfile', '-t', '${_IMAGE}', '.']
+images:
+  - '${_IMAGE}'

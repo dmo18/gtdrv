@@ -16,6 +16,14 @@ def sign = { String envName, String propName ->
 }
 def storePath = sign('RUSTWATER_KEYSTORE_FILE', 'storeFile')
 
+// Purchase server base URL for the Billing plugin's post() call. Environment
+// variable first, then the gradle property PURCHASE_SERVER_URL. Empty means
+// purchase checks are off. Only plain https URLs are accepted.
+def purchaseServerUrl = (System.getenv('PURCHASE_SERVER_URL') ?: (project.findProperty('PURCHASE_SERVER_URL') ?: '')).toString().trim()
+if (purchaseServerUrl && !(purchaseServerUrl ==~ /^https:\/\/[A-Za-z0-9.\-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~\-\/]*)?$/)) {
+    throw new GradleException('PURCHASE_SERVER_URL must be a plain https URL')
+}
+
 android {
     namespace = "io.github.dmo18.rustwater"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -25,12 +33,16 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(System.getenv('RUSTWATER_VERSION_CODE') ?: versionProps.getProperty('VERSION_CODE'))
         versionName System.getenv('RUSTWATER_VERSION_NAME') ?: versionProps.getProperty('VERSION_NAME')
+        buildConfigField "String", "PURCHASE_SERVER_URL", "\"${purchaseServerUrl}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     signingConfigs {
         release {
@@ -63,6 +75,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation "com.android.billingclient:billing:$billingVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Billing plugin: Capacitor finds the class and its @PluginMethod methods by
+# reflection, and the plugin reads BuildConfig.PURCHASE_SERVER_URL by name.
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class com.ssi18.billing.** { *; }
+-keepclassmembers class **.BuildConfig { public static final java.lang.String PURCHASE_SERVER_URL; }

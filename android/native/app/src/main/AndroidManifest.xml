@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions at all: the game is bundled and runs offline. -->
+    <!-- The game is bundled and runs offline. INTERNET is only for purchase
+         checks against the one purchase server (Billing plugin post()).
+         The BILLING permission comes from the Play Billing library manifest. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
 
     <application
