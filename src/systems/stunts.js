@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { cityPatch } from '../render/citypatch.js';
 import { generateStuntSpots, rampHeight } from '../world/stunts.js';
-import { createAirState, beginAir, stepAir, judgeLanding, medalRank } from '../core/stunt.js';
+import { createAirState, beginAir, stepAir, judgeLanding, medalRank, STUNT_G } from '../core/stunt.js';
 import { createMarkers } from '../render/markers.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createGridIndex } from '../core/spatial.js';
@@ -22,6 +22,13 @@ import { createGridIndex } from '../core/spatial.js';
 export const LAUNCH_VY = 1.6; // m/s climb rate at the crest that throws a craft into the air (about 23 km/h)
 export const BAD_LANDING_DAMAGE = 0.3; // share of full health
 const MAX_FLIGHT = 12; // s: safety net
+// The sides of a ramp (the owner's 0.19.0 report "the ramp is glitching"):
+export const SIDE_STEP = 0.45; // m: a ramp's side this far above a craft is a wall to it (a lower one is a step it takes)
+export const SIDE_BODY = 0.9; // m: at most this much of a craft's half width is kept out as well
+const SIDE_OUT = 2; // m/s a craft whose body reaches in over a side is eased out
+const SIDE_TURN = 2.5; // rad/s a craft driving into a side at an angle is turned along it, at most
+const DROP_MIN = 0.3; // m: a craft that leaves a ramp higher than this falls to the ground
+const CLIMB_MIN = 3; // m/s a craft found below a ramp's surface climbs to it, at least
 const CENTER_Y = 0.7; // m: the craft turns about this height in the air
 const MAP_COLOR = '#b48cff';
 
@@ -35,7 +42,7 @@ export function createStunts(game, opts = {}) {
   // The ramps in a grid (core/spatial.js): a craft looks only at the ramps
   // whose reach covers its cell, the same answer as rampAt / groundUnder.
   const rampBox = (i, b) => {
-    const sp = spots[i], r = sp.r > 0 ? sp.r : 0;
+    const sp = spots[i], r = (sp.r > 0 ? sp.r : 0) + SIDE_BODY;
     b.x0 = sp.x - r; b.x1 = sp.x + r; b.z0 = sp.z - r; b.z1 = sp.z + r;
   };
   let rampIndex = createGridIndex(spots.length, rampBox, 64);
@@ -212,22 +219,107 @@ export function createStunts(game, opts = {}) {
     if ((st.y <= ground && st.vy < 0) || st.t > MAX_FLIGHT) land(v, ground);
   }
 
+  // A craft that left a ramp's top or slope over its side: it falls to
+  // the ground (it used to be put there in one step). Leaving over the
+  // foot of a slope is a step of a few cm, as before.
+  function offRamp(v, water, dt) {
+    if (!v.stuntRamp) return;
+    if (!water && (v.rampH > DROP_MIN || (v.vy < 0 && v.rampH > 0))) {
+      const vy = (v.vy < 0 ? v.vy : 0) - STUNT_G * dt;
+      const h = v.rampH + vy * dt;
+      if (h > 0) {
+        v.vy = vy;
+        v.rampH = h;
+        v.y = h;
+        v.airPitch = 0;
+        v.meshDirty = true;
+        return;
+      }
+      // Touchdown: a jolt in the springs.
+      if (Number.isFinite(v.pitchV)) v.pitchV -= Math.min(1.2, -vy * 0.15);
+      if (v.suspension !== undefined) v.suspension = Math.max(v.suspension || 0, Math.min(1, -vy / 10));
+    }
+    // Back on the ground.
+    if (v.rampH > 0 && !water) v.y = 0;
+    if (!water) v.vy = 0;
+    v.rampH = 0;
+    v.stuntRamp = false;
+    v.airPitch = 0;
+    v.meshDirty = true;
+  }
+
+  // The sides of a ramp are walls: a craft on the ground (or the sea)
+  // beside a part of the ramp more than SIDE_STEP above it does not get
+  // onto it there (it used to be lifted onto the surface in one step, up to
+  // the full height, and dropped as fast on the far side). Its center is
+  // held at the side it came from, and while its body reaches in over the
+  // side it is eased out. True when a wall held it (it is not on a ramp).
+  function sideWall(v, water, y0, dt) {
+    rampIndex.near(v.x, v.z, 0, rampIds);
+    let held = false;
+    const m = v.spec && v.spec.width > 0 ? Math.min(SIDE_BODY, v.spec.width / 2) : SIDE_BODY;
+    for (let j = 0; j < rampIds.length; j++) {
+      const sp = spots[rampIds[j]];
+      if (sp.water !== water) continue;
+      const dx = v.x - sp.x, dz = v.z - sp.z;
+      const u = dx * sp.ax + dz * sp.az;
+      const au = u < 0 ? -u : u;
+      if (au >= sp.half) continue;
+      const t2 = sp.top / 2;
+      const prof = au <= t2 ? sp.height : sp.height * (1 - (au - t2) / sp.slope);
+      if (prof - y0 <= SIDE_STEP) continue; // low enough to drive onto
+      const lat = -dx * sp.az + dz * sp.ax;
+      const al = lat < 0 ? -lat : lat, w2 = sp.width / 2;
+      if (al >= w2 + m) continue;
+      let side = lat < 0 ? -1 : 1, to;
+      if (al < w2) {
+        // Inside: only when it came in over the side in this step (a craft
+        // put there, or under a ramp that has just appeared, rides it).
+        const px = Number.isFinite(v.px) ? v.px : v.x, pz = Number.isFinite(v.pz) ? v.pz : v.z;
+        const latP = -(px - sp.x) * sp.az + (pz - sp.z) * sp.ax;
+        if (latP > -w2 && latP < w2) continue;
+        side = latP < 0 ? -1 : 1;
+        to = w2 + 0.01;
+      } else {
+        to = al + SIDE_OUT * dt;
+        if (to > w2 + m) to = w2 + m;
+      }
+      const d = side * to - lat;
+      v.x -= sp.az * d;
+      v.z += sp.ax * d;
+      // No speed into the wall.
+      const vl = (-v.vx * sp.az + v.vz * sp.ax) * side;
+      if (vl < 0) {
+        v.vx += sp.az * vl * side;
+        v.vz -= sp.ax * vl * side;
+        // It glances off: a nose that points in at an angle turns along the
+        // side (as off a wall), so a car held into it with the gas goes on
+        // beside the ramp. Square on, it stands as at any wall.
+        const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
+        const t = hx * sp.ax + hz * sp.az, n = (-hx * sp.az + hz * sp.ax) * side;
+        if (n < 0 && (t > 0.1 || t < -0.1)) {
+          const tx = t > 0 ? sp.ax : -sp.ax, tz = t > 0 ? sp.az : -sp.az;
+          const turn = (n < -1 ? 1 : -n) * SIDE_TURN * dt;
+          v.heading += hx * tz - hz * tx > 0 ? turn : -turn;
+        }
+      }
+      v.meshDirty = true;
+      held = true;
+    }
+    return held;
+  }
+
   function stepCraft(v, dt) {
     if (v.air && v.air.on) {
       stepFlight(v, dt);
       return;
     }
     const water = v.kind === 'boat';
-    const spot = rampNear(v.x, v.z, water);
+    // The craft's height over the ground (or the sea) as the ramps left it.
+    const y0 = v.stuntRamp && v.rampH > 0 ? v.rampH : 0;
+    const spot = sideWall(v, water, y0, dt) ? null : rampNear(v.x, v.z, water);
     if (!spot) {
-      if (v.stuntRamp) {
-        // Rolled off the end (or the side) of a ramp: back on the ground.
-        if (v.rampH > 0 && !water) v.y = 0;
-        v.rampH = 0;
-        v.stuntRamp = false;
-        v.airPitch = 0;
-        v.meshDirty = true;
-      }
+      offRamp(v, water, dt);
       return;
     }
     const t2 = spot.top / 2;
@@ -235,9 +327,9 @@ export function createStunts(game, opts = {}) {
     const px = Number.isFinite(v.px) ? v.px : v.x, pz = Number.isFinite(v.pz) ? v.pz : v.z;
     const uPrev = (px - spot.x) * spot.ax + (pz - spot.z) * spot.az;
     const aNow = Math.abs(uNow), aPrev = Math.abs(uPrev);
+    const along = Math.abs(v.vx * spot.ax + v.vz * spot.az);
     // Cresting the slope onto the top: fast enough, it flies.
     if (aPrev > t2 && aNow <= t2 && !v.wrecked) {
-      const along = Math.abs(v.vx * spot.ax + v.vz * spot.az);
       const vy = along * Math.tan(spot.angle);
       if (vy >= LAUNCH_VY) {
         v.y = spot.height;
@@ -246,9 +338,14 @@ export function createStunts(game, opts = {}) {
       }
     }
     // Riding the ramp: the craft follows its surface and tilts on the slopes.
-    const h = rampHeight(spot, v.x, v.z);
+    let h = rampHeight(spot, v.x, v.z);
+    // Never up faster than the slope asks at this speed (plus a little): a
+    // craft found low on the ramp climbs to its surface, it does not pop up.
+    const rise = CLIMB_MIN * dt + along * dt * Math.tan(spot.angle) * 1.5;
+    if (h - y0 > rise) h = y0 + rise;
     v.y = h;
     v.rampH = h;
+    if (!water) v.vy = 0;
     v.stuntRamp = true;
     let tilt = 0;
     if (aNow > t2 && h > 0) {

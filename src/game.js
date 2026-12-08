@@ -62,6 +62,7 @@ import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
 import { createTuning } from './systems/tuning.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createStunts } from './systems/stunts.js';
+import { carsClear } from './world/stunts.js';
 import { createCombatFx, warmCombatFx } from './render/combatfx.js';
 import { createCombatHud } from './ui/combathud.js';
 import { createCinematic } from './systems/cinematic.js';
@@ -767,6 +768,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         if (a.kind !== 'car') continue;
         // A story prop car (chain C's buses, `flyOver`) is passed over by a car in the air: its solid is in the collision world.
         if ((a.flyOver && b.air && b.air.on) || (b.flyOver && a.air && a.air.on)) continue;
+        // A car on a ramp or in the air clear above another (higher than the lower one's roof) does not touch it.
+        if (carsClear(a, b)) continue;
         if (collideVehicles(a, b)) {
           a.asleep = false;
           b.asleep = false;

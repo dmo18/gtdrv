@@ -17,6 +17,7 @@ import { createParkedLotField, createParkedCurbField, CURB_MAX, COL_MAX } from '
 import { mkShape } from '../world/shape.js';
 import { lotFill, lotDressCache, blockedBays, bayCount, bayScale } from '../world/lots.js';
 import { groundFn } from '../world/ground.js';
+import { rampUnder } from '../world/stunts.js';
 import { bayRooms, staticPosts } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
@@ -474,7 +475,7 @@ export function createParkedCars(game) {
   let firstLeft = FIRST_FILL_S;
   let garageWait = false;
   let cap = PARKED_CAP_DEFAULT;
-  const stats = { scans: 0, looked: 0, spawned: 0, deferred: 0, evicted: 0, noLane: 0, noRoom: 0, lotEmpty: 0, capped: 0, relocated: 0 };
+  const stats = { scans: 0, looked: 0, spawned: 0, deferred: 0, evicted: 0, noLane: 0, noRoom: 0, lotEmpty: 0, capped: 0, relocated: 0, offRamp: 0 };
   // Static cars in the lot bays: a field of picked bays near the camera
   // (render/parkedfield.js, loaded a few lots a step) and, when the game
   // draws, the instanced meshes.
@@ -870,6 +871,30 @@ export function createParkedCars(game) {
     return n;
   }
 
+  // No parked car, live or drawn, stands on a stunt ramp (the owner's 0.19.0
+  // report: on Ocean Drive the jump event's ramp lies over the parking lane,
+  // and an SUV parked in the lane stood inside the ramp, its roof through
+  // the deck; a car going over met it). The ramps are the stunt system's
+  // list as it is now (a mission's ramp comes and goes), else the city's.
+  const SPOT_HL = 2.6, SPOT_HW = 1.0; // the longest curb car's footprint
+  const rampList = () => (game.stunts && Array.isArray(game.stunts.spots) ? game.stunts.spots : city.rampSpots) || null;
+  const onRamp = (x, z, yaw) => rampUnder(rampList(), x, z, yaw, SPOT_HL, SPOT_HW) !== null;
+  // A live car of ours standing on a ramp that has appeared goes.
+  function clearRamps() {
+    const ramps = rampList();
+    if (!ramps || !ramps.length) return;
+    for (let i = live.length - 1; i >= 0; i--) {
+      const s = live[i], v = s.vehicle;
+      if (!v || v.removed || v.driver || !v.parked) continue;
+      if (!rampUnder(ramps, v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2)) continue;
+      game.removeVehicle(v);
+      s.vehicle = null;
+      live[i] = live[live.length - 1];
+      live.length--;
+      stats.offRamp++;
+    }
+  }
+
   // One car a step from the picked spots (and only through the shared
   // spawn gate); a spot no longer in reach is skipped (a later scan picks
   // it again when the player is back).
@@ -880,7 +905,7 @@ export function createParkedCars(game) {
       const i = pick[pHead];
       const s = spots[i];
       const d = Math.hypot(s.x - px, s.z - pz);
-      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || d > MIN_R) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z);
+      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || d > MIN_R) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z) && !onRamp(s.x, s.z, s.heading);
       // A listed lot bay whose lot no tile has dressed yet waits (its
       // blocked-bay test would dress the lot in this step); a later scan
       // picks it again.
@@ -997,6 +1022,17 @@ export function createParkedCars(game) {
       // The clear zone as one square blocker: the drawn curb cars keep out too.
       blockers[0] = zone.x; blockers[1] = zone.z; blockers[2] = 1; blockers[3] = 0; blockers[4] = zone.r; blockers[5] = zone.r;
       nb = 1;
+    }
+    // The stunt ramps near: no drawn curb car on one (and no live one).
+    clearRamps();
+    const ramps = rampList();
+    for (let i = 0; ramps && i < ramps.length && nb < 16; i++) {
+      const r = ramps[i];
+      if (r.water || Math.abs(r.x - cx) > 190 || Math.abs(r.z - cz) > 190) continue;
+      const o = nb++ * 6;
+      blockers[o] = r.x; blockers[o + 1] = r.z;
+      blockers[o + 2] = r.ax; blockers[o + 3] = r.az;
+      blockers[o + 4] = r.half; blockers[o + 5] = r.width / 2;
     }
     const vs = game.vehicles;
     for (let i = 0; vs && i < vs.length && nb < 48; i++) {

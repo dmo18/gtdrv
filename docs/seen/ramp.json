@@ -1,0 +1,36 @@
+{
+  "item": "ramp",
+  "pass": true,
+  "ms": 96997,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "parkedOnRamp": 0,
+    "drawnOnRamp": 0,
+    "parkedNear": 6,
+    "runs": 30,
+    "runsOver": 24,
+    "maxStuckS": 0,
+    "maxEvents": 2,
+    "maxCamM": 0.27,
+    "maxStepY": 0.12,
+    "maxSideY": 0.07,
+    "highPrograms": 58,
+    "highProgramsStart": 58,
+    "highAirSteps": 78,
+    "highCalls": 127,
+    "highWrecks": 2,
+    "highProgramsWreck": 58,
+    "highProgramsViews": 60
+  },
+  "pictures": [
+    "docs/preview/seen-ramp-ramp.png",
+    "docs/preview/seen-ramp-high-night.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

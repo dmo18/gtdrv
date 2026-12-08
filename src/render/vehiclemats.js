@@ -494,10 +494,14 @@ let wheelSoot = null;
 export function wheelMaterial(sooty = false) {
   if (sooty) {
     if (!wheelSoot) {
+      // The plain wheel's own shader program with a soot black rim and next
+      // to no sky in it. With the damage patch it was a program of its own
+      // ('rwvehDS', and one more for the instanced wheels) that nothing
+      // warmed: the first wreck in view compiled both in play, 58 to 60.
       wheelSoot = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0 });
-      wheelSoot.userData.rw = damageUniforms();
-      wheelSoot.userData.rw.uDmg.value.set(1, 1, 1, 7);
-      patch(wheelSoot, true);
+      wheelSoot.userData.rw = { uRim: { value: new THREE.Color(0.03, 0.028, 0.026) } };
+      wheelSoot.userData.envScale = 0.12;
+      patch(wheelSoot, false);
       track(wheelSoot);
     }
     return wheelSoot;

@@ -6,6 +6,7 @@
 // that crests the slope fast enough flies off it; systems/stunts.js does
 // the flying and the scoring. Docs: docs/SPEC.md "Stunt jumps".
 import { createRng } from '../core/rng.js';
+import { rectRectDepth } from './footprint.js';
 
 // Shapes (meters): slope length, flat top length, height, width.
 export const RAMP_LAND = { slope: 6, top: 4, height: 1.5, width: 6.5 };
@@ -73,6 +74,32 @@ export function groundUnder(spots, x, z, water) {
     if (y > h) h = y;
   }
   return h;
+}
+
+// Two cars one clear above the other (on a ramp's top, or in the air off
+// one, over a car on the street): the higher one's wheels are above the
+// lower one's roof, so they do not touch. Their collision is flat (x, z).
+export function carsClear(a, b) {
+  const ya = a.y > 0 ? a.y : 0, yb = b.y > 0 ? b.y : 0;
+  if (ya === yb) return false;
+  const low = ya < yb ? a : b;
+  const gap = ya < yb ? yb - ya : ya - yb;
+  return gap > ((low.spec && low.spec.height) || 1.5);
+}
+
+// A car footprint (center, yaw, half length and width) on a land ramp, with
+// `margin` m to spare: no parked car stands there (systems/parked.js).
+export const RAMP_PARK_GAP = 0.4;
+export function rampUnder(spots, x, z, yaw, hl, hw, margin = RAMP_PARK_GAP) {
+  if (!spots) return null;
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i];
+    if (s.water) continue;
+    const dx = x - s.x, dz = z - s.z, reach = s.r + margin + hl + hw;
+    if (dx * dx + dz * dz > reach * reach) continue;
+    if (rectRectDepth(x, z, yaw, hl, hw, s.x, s.z, s.heading, s.half + margin, s.width / 2 + margin) > 0) return s;
+  }
+  return null;
 }
 
 function clearOfBuildings(city, x, z, r) {
