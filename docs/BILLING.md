@@ -100,7 +100,7 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     permissions, then Invite new users.
 22. Paste the service account email.
 23. Under Account permissions tick only: View financial data, orders and
-    cancellation survey responses, and Manage orders and subscriptions.
+    cancelation survey responses, and Manage orders and subscriptions.
 24. Tap Invite user, then confirm. Do not tick anything else.
 25. No key file is needed. The server uses `AUTH=metadata`: Cloud Run hands it
     a token for this service account. Do not create or download a key. (Only
@@ -138,21 +138,21 @@ You will need a computer for the Cloud steps. Cloud Shell works in a browser.
     Also add the four push and poll settings (steps 37 and 44) with
     `gcloud run services update --update-env-vars`.
 
-### F. Refund messages from Google (Pub/Sub)
+### F. Refund messages from Google (PubSub)
 
 37. Settings to add: `PUSH_AUDIENCE` (the URL `SERVICE_URL/v1/rtdn`),
     `PUSH_SA_EMAIL` (the push account from step 40).
-38. In the console open Pub/Sub, then Topics, then Create topic. Name it
+38. In the console open PubSub, then Topics, then Create topic. Name it
     `play-rtdn`.
 39. Open the topic, then Permissions, then Add principal:
     `google-play-developer-notifications@system.gserviceaccount.com`, role
-    Pub/Sub Publisher. Save.
+    PubSub Publisher. Save.
 40. Create a service account `rtdn-push`. On the Cloud Run service open
     Permissions and give `rtdn-push` the role Cloud Run Invoker. (Not needed if the
-    service is public, but harmless.) Grant the Pub/Sub service agent
+    service is public, but harmless.) Grant the PubSub service agent
     (`service-PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com`) the role
     Service Account Token Creator.
-41. In Pub/Sub open Subscriptions, then Create subscription. Topic
+41. In PubSub open Subscriptions, then Create subscription. Topic
     `play-rtdn`. Delivery type Push. Endpoint `SERVICE_URL/v1/rtdn`. Tick Enable
     authentication, pick `rtdn-push`, set audience to `SERVICE_URL/v1/rtdn`.
     Tap Create.
@@ -217,7 +217,7 @@ Estimates, not quotes. Prices are from Google's pages on 2026-12-08.
 |---|---|---|
 | Cloud Run | 2 million requests, 180,000 vCPU-seconds, 360,000 GiB-seconds | Far below the limit (estimate) |
 | Firestore | 1 GiB, 50,000 reads, 20,000 writes per day (default database only) | Far below (estimate) |
-| Pub/Sub | 10 GiB of traffic | Tiny (estimate) |
+| PubSub | 10 GiB of traffic | Tiny (estimate) |
 | Cloud Scheduler | 3 jobs per billing account | 1 job |
 | Secret Manager | Small free amount, check the page | A few cents at most (estimate) |
 
@@ -284,7 +284,7 @@ Short paragraph for `public/privacy.html`:
 
 1. Add your account as a license tester (step 13).
 2. Install the internal-test build on your phone.
-3. Buy a pack. Licence testers are not charged real money.
+3. Buy a pack. License testers are not charged real money.
 4. Test payment methods to pick in the Play sheet:
 
    | Choice | Result |
@@ -330,6 +330,6 @@ Short paragraph for `public/privacy.html`:
 - https://docs.cloud.google.com/run/docs/authenticating/service-to-service (metadata server on Cloud Run)
 - https://cloud.google.com/run/pricing (Cloud Run free tier)
 - https://cloud.google.com/firestore/pricing (Firestore free quota)
-- https://cloud.google.com/pubsub/pricing (Pub/Sub free tier)
+- https://cloud.google.com/pubsub/pricing (PubSub free tier)
 - https://cloud.google.com/scheduler/pricing (Scheduler free jobs)
 - https://support.google.com/googleplay/android-developer/answer/112622 (Google Play service fees)

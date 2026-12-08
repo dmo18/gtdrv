@@ -6,7 +6,7 @@ import { PRODUCTS, isProductId } from './catalog.js';
 
 export const STATES = Object.freeze(['idle', 'buying', 'pending', 'verifying', 'owned', 'failed']);
 export const EVENTS = Object.freeze([
-  'buy', 'store_purchased', 'store_pending', 'store_cancelled', 'store_error',
+  'buy', 'store_purchased', 'store_pending', 'store_canceled', 'store_error',
   'server_ok', 'server_pending', 'server_rejected', 'server_offline', 'revoked', 'restore_owned',
 ]);
 
@@ -30,7 +30,7 @@ export const TABLE = Object.freeze({
   buying: Object.freeze({
     store_purchased: t('verifying', 'verify'),
     store_pending: t('pending', 'show:pending'),
-    store_cancelled: t('idle', 'show:cancelled'),
+    store_canceled: t('idle', 'show:canceled'),
     store_error: t('failed', 'show:failed'),
     server_ok: t('owned', 'show:owned'),
     server_pending: t('pending', 'show:pending'),
@@ -38,7 +38,7 @@ export const TABLE = Object.freeze({
   }),
   pending: Object.freeze({
     store_purchased: t('verifying', 'verify'),
-    store_cancelled: t('idle', 'show:cancelled'),
+    store_canceled: t('idle', 'show:canceled'),
     server_ok: t('owned', 'show:owned'),
     server_rejected: t('failed', 'show:failed'),
     server_offline: t('pending', 'retry'),

@@ -322,7 +322,7 @@ public class BillingPlugin extends Plugin {
     private static String shortCode(int rc) {
         switch (rc) {
             case BillingResponseCode.OK: return "ok";
-            case BillingResponseCode.USER_CANCELED: return "cancelled";
+            case BillingResponseCode.USER_CANCELED: return "canceled";
             case BillingResponseCode.ITEM_ALREADY_OWNED: return "already_owned";
             case BillingResponseCode.BILLING_UNAVAILABLE: return "unavailable";
             case BillingResponseCode.SERVICE_UNAVAILABLE:

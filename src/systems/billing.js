@@ -130,7 +130,7 @@ export function createBilling({ plugin = null, storage = null, subtle = null, ke
     const items = Array.isArray(ev.items) ? ev.items : [];
     if (ev.code !== 'ok') {
       // The event names no product: every product waiting on the store dialog ends.
-      const type = ev.code === 'cancelled' ? 'store_cancelled' : 'store_error';
+      const type = ev.code === 'canceled' ? 'store_canceled' : 'store_error';
       for (const p of PRODUCTS) if (flow.state(p.id) === 'buying') dispatch(p.id, { type });
     }
     if (items.length > 0) enqueue(() => sync(items));
@@ -212,9 +212,9 @@ export function createBilling({ plugin = null, storage = null, subtle = null, ke
       if (res && res.launched === true) return { ok: true, code: 'launched' };
       code = res && typeof res.code === 'string' ? res.code : 'error';
     } catch { code = 'error'; }
-    if (code === 'cancelled') dispatch(productId, { type: 'store_cancelled' });
+    if (code === 'canceled') dispatch(productId, { type: 'store_canceled' });
     else if (code === 'already_owned') {
-      dispatch(productId, { type: 'store_cancelled' });
+      dispatch(productId, { type: 'store_canceled' });
       enqueue(() => reconcileFromStore());
     } else dispatch(productId, { type: 'store_error' });
     return { ok: false, code };

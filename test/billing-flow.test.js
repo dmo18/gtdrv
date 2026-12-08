@@ -9,7 +9,7 @@ const sample = {
   buy: ev('buy'),
   store_purchased: ev('store_purchased', { token: 'tok-A' }),
   store_pending: ev('store_pending'),
-  store_cancelled: ev('store_cancelled'),
+  store_canceled: ev('store_canceled'),
   store_error: ev('store_error', { code: 7 }),
   server_ok: ev('server_ok', { records: [{ product: P, state: 'owned' }] }),
   server_pending: ev('server_pending'),
@@ -49,7 +49,7 @@ test('table is frozen and covers only known states and events', () => {
 });
 
 test('every state x event pair runs without exceptions and follows the table', () => {
-  const allowedShow = new Set(['pending', 'owned', 'cancelled', 'failed', 'offline_retry', 'refunded']);
+  const allowedShow = new Set(['pending', 'owned', 'canceled', 'failed', 'offline_retry', 'refunded']);
   for (const s of STATES) {
     for (const e of EVENTS) {
       const f = flowIn(s);

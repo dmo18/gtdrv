@@ -129,15 +129,15 @@ test('pending never grants, later purchased grants', async () => {
   assert.deepEqual(changes, [[P]]);
 });
 
-test('cancelled returns to idle and allows another buy', async () => {
+test('canceled returns to idle and allows another buy', async () => {
   const plugin = fakePlugin();
   const { b } = mk({ plugin });
   await b.init();
   await b.buy(P);
-  plugin.emit({ code: 'cancelled', items: [] });
+  plugin.emit({ code: 'canceled', items: [] });
   assert.equal(b.state(P), 'idle');
-  plugin.buyResult = { launched: false, code: 'cancelled' };
-  assert.deepEqual(await b.buy(P), { ok: false, code: 'cancelled' });
+  plugin.buyResult = { launched: false, code: 'canceled' };
+  assert.deepEqual(await b.buy(P), { ok: false, code: 'canceled' });
   assert.equal(b.state(P), 'idle');
   plugin.buyResult = { launched: false, code: 'network' };
   assert.deepEqual(await b.buy(P), { ok: false, code: 'network' });
