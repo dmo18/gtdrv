@@ -1,21 +1,13 @@
 {
   "item": "play-b",
-<<<<<<< HEAD
-  "pass": false,
-  "ms": 28641,
-=======
   "pass": true,
   "ms": 381530,
->>>>>>> worktree-agent-afe9c5a4232c21fff
   "map": "south-beach",
   "size": [
     780,
     360
   ],
   "quick": true,
-<<<<<<< HEAD
-  "numbers": null,
-=======
   "numbers": {
     "rematchSeconds": 1,
     "rematchOnGrid": 1,
@@ -39,12 +31,14 @@
     "programs": 58,
     "pageErrors": 0
   },
->>>>>>> worktree-agent-afe9c5a4232c21fff
   "pictures": [
-    "docs/preview/seen-play-b-b1-grid.png"
+    "docs/preview/seen-play-b-b1-grid.png",
+    "docs/preview/seen-play-b-b1-rematch.png",
+    "docs/preview/seen-play-b-b1-done.png",
+    "docs/preview/seen-play-b-b3-grid.png",
+    "docs/preview/seen-play-b-b3-done.png",
+    "docs/preview/seen-play-b-b4-done.png"
   ],
-  "problems": [
-    "script threw: page.evaluate: TypeError: Cannot read properties of null (reading 'total')\n    at eval (eval at evaluate (:311:30), <anonymous>:7:28)\n    at UtilityScript.evaluate (<anonymous>:313:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at Module.run (/home/user/gtdrv/scripts/seen/play-b.mjs:134:29)\n    at async runSeen (/home/user/gtdrv/scripts/seen.mjs:262:14)\n    at async file:///home/user/gtdrv/scripts/seen.mjs:283:15"
-  ],
+  "problems": [],
   "pageErrors": []
 }
