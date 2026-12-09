@@ -4,6 +4,9 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.33.1 (2026-12-09): Shaare Ezra front without window flicker; 0.33.0 republished
+- D's phone shots (on 0.32.3, before the hidden spot was published) showed black and white window checks flickering through the Shaare Ezra front: the windowed main mass had a face in the same plane as the plain street front. The mass now starts behind the front (`landmarkshapes.js`, d -4.5), so the front is clean cream stucco with the three arches. Checked with `scripts/landmark-shots.mjs --only=shaare-ezra`.
+- 0.33.0 never reached the site: the publish run's smoke step timed out on a screenshot (the same smoke passed on the PR). This release publishes the hidden spot with the fix.
 ## 0.33.0 (2026-12-09): a hidden spot at Shaare Ezra plays Forshay Minyan Rush
 Still wrong:
 - Not played on a phone. Proof is node tests and a headless run at 780x360 and 568x320 (`scripts/minyan-shot.mjs`, pictures in project files hidden-spot/).
