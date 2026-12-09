@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.31.7 (2026-12-09): car bodies built while the load waits for textures
+- The load sat idle on "Painting textures" (about 1 s at 4x CPU slowdown) waiting for the texture worker. The main thread now builds car bodies in that time, one a load step, until the worker is done (`prebuildBody` in `src/render/vehiclemesh.js`, the same cache the cars use; loop in `src/game.js`). Fewer bodies are left to build behind the title (smoother title camera) and at Play.
+- Measured, headless, 4x CPU slowdown, 6 runs each, two builds alternating: the Play tap's leftover build went from 227 ms to 5 ms (median). Title ready 17.4 s before, 16.7 s after (noise is about 30 percent). Headless the worker itself ran slower while the main thread worked (the paint stage stretched); a phone has spare cores for it, a report will show it (load line).
+- Test: `test/prebuild-body.test.js`.
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.

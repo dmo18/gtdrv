@@ -18,7 +18,7 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS } from './entities/vehicle.js';
-import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M } from './render/vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -184,6 +184,15 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // (render/texload.js, started by main.js): wait for it here (the
     // caller awaits `wait`), then only the street name signs are painted.
     if (baseTextures && baseTextures.seed === city.seed + 7) {
+      // While the worker paints, the main thread would sit idle: it builds
+      // car bodies then, one a load step (the cache traffic's warm list
+      // reads later, behind the title or at Play), until the worker is done.
+      let painted = false;
+      baseTextures.promise.then(() => { painted = true; });
+      for (const id of Object.keys(VEHICLE_SPECS)) {
+        if (painted) break;
+        if (prebuildBody(VEHICLE_SPECS[id])) yield { label: 'Painting textures', pct: 8 };
+      }
       yield { label: 'Painting textures', pct: 8, wait: baseTextures.promise };
       textures = baseTextures.finish(names);
     }
