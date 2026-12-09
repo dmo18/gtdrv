@@ -87,3 +87,4 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Cap 14M delegated tokens; Fable heavy, then Fable only for 18 hours; at most two helpers at once; do not waste quota; do not stop without saying so.
 - Test long drives where the car and roads glitch. Prove fixes in the running game, not only in tests.
 - Plain explanations of any decision needed, with consequences.
+- 2026-12-09: "The run button doesn't make him run." (DONE in 0.25.1: RUN is the full run whatever the stick's reach, 20 s of breath. Not yet tried by the owner.)

@@ -48,7 +48,7 @@ test('sprint is faster, drains stamina, then drops to walk', () => {
   assert.ok(w.sprinting);
   assert.ok(w.speed > R * 0.9, `speed ${w.speed}`);
   assert.ok(w.stamina < 1 && w.stamina > 0.8);
-  run(w, { moveX: 0, moveY: 1, sprint: true }, 60 * 8, world);
+  run(w, { moveX: 0, moveY: 1, sprint: true }, 60 * 20, world); // 20 s of run (owner 2026-12-09, deliberate: was 8)
   assert.equal(w.sprinting, false);
   assert.ok(w.stamina < 0.25);
   assert.ok(Math.abs(w.speed - W) < 0.1, `speed ${w.speed}`);
@@ -168,6 +168,13 @@ test('H4: constant stick on open ground holds a tight speed band (walk, partial,
     }
     bandCheck(sp, want * 0.97, want * 1.03, `stick ${mag}`);
   }
+});
+
+test('RUN with the stick half way out is the full run (owner 2026-12-09: "the run button doesn\'t make him run")', () => {
+  const world = emptyWorld();
+  const w = createWalker(0, 0, 0);
+  run(w, { moveX: 0, moveY: 0.4, sprint: true }, 60, world);
+  assert.ok(w.sprinting && Math.abs(w.speed - R) < R * 0.03, `speed ${w.speed}`);
 });
 
 test('H4: sprint eases in and out, never jumps by more than a step of the blend', () => {

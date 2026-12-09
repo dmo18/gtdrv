@@ -13,12 +13,11 @@ const WALK = PLAYER_WALK;
 const SPRINT = PLAYER_RUN;
 const ACCEL = 10; // 1/s, how quickly velocity follows the stick
 const TURN = 10; // 1/s, how quickly the body faces the travel direction
-const DRAIN = 1 / 8; // stamina per second of sprint (about 8 s from full)
+const DRAIN = 1 / 20; // stamina per second of sprint (about 20 s from full; was 8 s, owner 2026-12-09: the run gave out while RUN was held)
 const REGEN = 1 / 5; // stamina per second while not sprinting
 const WINDED_UNTIL = 0.25; // after running dry, sprint again above this (once the sprint is asked for afresh)
-const SPRINT_BLEND = 4; // 1/s, how quickly the gait eases between walk and sprint (no 2.5x jump)
+const SPRINT_BLEND = 6; // 1/s (was 4: the run came in late), how quickly the gait eases between walk and sprint (no 2.5x jump)
 const MAG_TAU = 0.06; // s, the stick's magnitude is eased this much, so a thumb's wobble is not a pace wobble
-const RUN_FULL = 0.75; // sprinting, this much stick or more is the full run (the stick's sprint ring starts past it)
 const SLIDE_MIN = 0.7; // sliding along a wall, a post or a car keeps at least this share of the wanted speed (was 0.55)
 const SPEED_CAP = SPRINT * 1.2; // reported speed never exceeds this (a push-out is not a run)
 const STRIDE_LEN = 1.5; // meters per full walk cycle (two steps)
@@ -181,9 +180,10 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   // change of pace, never a surge and a stall (H4).
   const gk = Math.min(1, SPRINT_BLEND * dt);
   w.gait += ((w.sprinting ? 1 : 0) - w.gait) * gk;
-  // Sprinting, any stick past RUN_FULL is the full run (the run's pace does
-  // not ride on how far past the sprint ring the thumb sits).
-  const runShare = mag >= RUN_FULL ? 1 : mag / RUN_FULL;
+  // Sprinting is the full run whatever the stick's reach (owner 2026-12-09,
+  // "the run button doesn't make him run": RUN held with the thumb half way
+  // out ran at 3 m/s, a jog; the stick's own sprint ring is past full anyway).
+  const runShare = 1;
   const target = WALK * mag + (SPRINT * runShare - WALK * mag) * w.gait;
 
   // Smooth acceleration toward the wanted velocity.

@@ -13,6 +13,14 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.1 (2026-12-09): RUN makes him run
+Owner: "The run button doesn't make him run."
+Still wrong:
+- Not played on a phone. Proof is node tests and a headless touch check (RUN pressed with the stick held: the walker sprints).
+What:
+- Found: RUN did sprint, but the run's pace rode on how far out the stick was: with the thumb half way out it was about 3 m/s, a jog, against a 1.6 m/s walk. Sprinting is now always the full run (5 m/s) in the stick's direction (`src/entities/onfoot.js`).
+- The breath lasts 20 s of running (was 8 s, after which a held RUN walked), and the walk eases into the run in about 0.17 s (was 0.25 s).
+
 ## 0.24.1 (2026-12-09): speed check on CI green again
 - The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.
 
