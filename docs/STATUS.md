@@ -4,11 +4,23 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.35.1 (2026-12-09): cheaper lighting on Low, same look
+## 0.35.2 (2026-12-09): cheaper lighting on Low, same look
 - On Low every lit city surface read the sky reflection map twice a pixel (the image-based light of MeshStandardMaterial), although on Low that map is a frozen two-color gradient. Low now draws the city without it and folds the same light into the scene's hemisphere light each frame (point 4 of the Low looks in `src/render/graphics.js`: `lowEnvLight`, `lowEnvFrame`). Cars keep the map as their own (given before the first compile, so no second program) and so does the sea. Only the Low setting itself switches it, never a shed step.
 - Side by side shots at three of D's South Beach spots, 2 PM and 8 PM: mean color within 1 to 3 levels of 255, same palette and contrast. Shader programs on a Low boot 46 of 48, as before.
 - GPU time a frame on the software renderer (gl.finish after each draw, 1x CPU, alternating runs): 166 to 148 ms and 209 to 178 ms, about 11 to 15 percent less fragment work. A phone's own number will show in the next report's "average frame" line.
 - For the visuals work: on Low, `scene.environment` is null. A new material that must reflect the sky on Low (metal, glass, paint) needs its own `envMap` (as vehiclemats.js does for cars); rough, non-metal surfaces get the same light from the hemisphere.
+## 0.35.1 (2026-12-09): the city builds about a fifth faster
+
+What:
+- Junction rings, triangles and curbs live in shared slabs instead of thousands of tiny typed arrays.
+- Ear clipping remembers why a corner was not an ear and skips the same tests next pass (same triangles, same order).
+- Distance field rows only read cells within reach of each parabola; building parts raster only their own rows.
+- Footprints decode into one scratch buffer; spatial queries stop shrinking and regrowing their result arrays.
+- Whole box / calibration 17.6 locally (was about 22). Map fingerprints unchanged.
+
+Still wrong:
+- The build budget test is noisy on CI by about 2 percent.
+
 ## 0.35.0 (2026-12-09): real building heights from open lidar data; Ocean Drive fronts on real heights
 Still wrong:
 - No open source has facade colors or materials here (Overture facade fields are empty for all 31,104 buildings in the box; county layers have none), so colors come from area rules. Where a lidar height includes a rear part or tower, the building can rise a few meters above its front as a plain wall (in the front's colors). Downtown glass still reads mostly blue because it mirrors the sky.

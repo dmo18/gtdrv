@@ -89,8 +89,19 @@ export function plateText(name) {
 }
 
 // Polyline field p: delta-encoded decimeters. Returns meters [x0, z0, x1, z1, ...].
+// (A view of a shared slab past 8 values: a Float64Array over 64 bytes of
+// its own is an off-heap allocation, about 1 us; some 6,000 a build.)
+const POLY_SLAB_LEN = 1 << 15;
+let POLY_SLAB = new Float64Array(POLY_SLAB_LEN), POLY_SLAB_AT = 0;
 export function decodePolyline(p) {
-  const out = new Float64Array(p.length);
+  const n = p.length;
+  let out;
+  if (n <= 8 || n > POLY_SLAB_LEN >> 2) out = new Float64Array(n);
+  else {
+    if (POLY_SLAB_AT + n > POLY_SLAB_LEN) { POLY_SLAB = new Float64Array(POLY_SLAB_LEN); POLY_SLAB_AT = 0; }
+    out = POLY_SLAB.subarray(POLY_SLAB_AT, POLY_SLAB_AT + n);
+    POLY_SLAB_AT += n;
+  }
   let x = 0, z = 0;
   for (let i = 0; i < p.length; i += 2) {
     x += p[i];
@@ -99,6 +110,21 @@ export function decodePolyline(p) {
     out[i + 1] = z / 10;
   }
   return out;
+}
+
+// decodePolyline into a scratch buffer: a view of it, valid until the next call.
+let DECODE_BUF = new Float64Array(1024);
+function decodeInto(p) {
+  if (DECODE_BUF.length < p.length) DECODE_BUF = new Float64Array(2 * p.length);
+  const out = DECODE_BUF;
+  let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) {
+    x += p[i];
+    z += p[i + 1];
+    out[i] = x / 10;
+    out[i + 1] = z / 10;
+  }
+  return out.subarray(0, p.length);
 }
 
 // The derived `avenue` flag of the edge contract: two or more lanes each
@@ -294,8 +320,8 @@ function signedField(R, sdBuf = null, colBuf = null) {
   const out = new Int16Array(N);
   // One lower envelope per side (0 water, 1 land), both built in one
   // sweep of the row and read in a second.
-  const v0 = new Int32Array(W), zz0 = new Float64Array(W + 1), gv0 = new Float64Array(W);
-  const v1 = new Int32Array(W), zz1 = new Float64Array(W + 1), gv1 = new Float64Array(W);
+  const v0 = new Int32Array(W), zz0 = new Float64Array(W + 1), gv0 = new Int32Array(W);
+  const v1 = new Int32Array(W), zz1 = new Float64Array(W + 1), gv1 = new Int32Array(W);
   const run = new Int32Array(W).fill(-1), side = new Uint8Array(W).fill(2);
   for (let y = H - 1; y >= 0; y--) {
     const row = y * W;
@@ -330,19 +356,24 @@ function rowBoth(sd, col, out, row, W, FAR, tab0, tab1, far0, far1, v0, zz0, gv0
   }
   zz0[k0 + 1] = Infinity;
   zz1[k1 + 1] = Infinity;
-  let e0 = 0, e1 = 0;
-  for (let x = 0; x < W; x++) {
-    const c = row + x;
-    if (sd[c] === 1) {
-      if (k1 < 0) { out[c] = far1; continue; }
-      while (zz1[e1 + 1] < x) e1++;
-      const q = x - v1[e1], d = q * q + gv1[e1];
-      out[c] = d < FAR ? tab1[d] : far1;
-    } else {
-      if (k0 < 0) { out[c] = far0; continue; }
-      while (zz0[e0 + 1] < x) e0++;
-      const q = x - v0[e0], d = q * q + gv0[e0];
-      out[c] = d < FAR ? tab0[d] : far0;
+  // Every cell clamps (its side's FAR), then each envelope piece writes
+  // the cells of its side within reach of its parabola: piece k holds the
+  // x with zz[k] < x <= zz[k + 1], and a cell further than sqrt(FAR - g)
+  // from its source reads FAR or more (the clamp) all the same.
+  for (let x = 0; x < W; x++) out[row + x] = sd[row + x] === 1 ? far1 : far0;
+  envRead(sd, out, row, W, FAR, tab1, far1, v1, zz1, gv1, k1, 1);
+  envRead(sd, out, row, W, FAR, tab0, far0, v0, zz0, gv0, k0, 0);
+}
+function envRead(sd, out, row, W, FAR, tab, far, v, zz, gv, k1, t) {
+  for (let k = 0; k <= k1; k++) {
+    const vx = v[k], g = gv[k], r = Math.ceil(Math.sqrt(FAR - g));
+    const lo = zz[k] < 0 ? 0 : Math.floor(zz[k]) + 1, hi = zz[k + 1] >= W - 1 ? W - 1 : Math.floor(zz[k + 1]);
+    const a = vx - r > lo ? vx - r : lo, b = vx + r < hi ? vx + r : hi;
+    for (let x = a; x <= b; x++) {
+      const c = row + x;
+      if (sd[c] !== t) continue;
+      const q = x - vx, d = q * q + g;
+      out[c] = d < FAR ? tab[d] : far;
     }
   }
 }
@@ -750,14 +781,15 @@ const PART_JOIN = 0.85;
 const PART_FIT = 0.6;
 // A step's boxes: at most PART_RECTS, each after the first PART_MIN m2 or more.
 const PART_RECTS = 2, PART_MIN = 100;
-function partCover(parts, area) {
+function partCover(pps, area) {
   let a = 0;
-  for (const q of parts) {
-    polyBox(decodePolyline(q.p), PB);
+  for (const qp of pps) {
+    polyBox(qp, PB);
     a += PB[4];
   }
   return a / Math.max(1, area);
 }
+const decodeP = (q) => decodePolyline(q.p);
 function inPolygon(pts, x, z) {
   let inside = false;
   const n = pts.length / 2;
@@ -767,16 +799,67 @@ function inPolygon(pts, x, z) {
   }
   return inside;
 }
-// Another part of the same building under part q (its middle inside it,
-// reaching up to within 1.5 m of q's min_height).
-function partUnder(parts, q, qp, mh) {
-  polyBox(qp, PB);
+// Another part of the same building under part qi (its middle inside it,
+// reaching up to within 1.5 m of its min_height). pps: the parts decoded.
+function partUnder(parts, pps, qi, mh) {
+  polyBox(pps[qi], PB);
   const cx = (PB[0] + PB[2]) / 2, cz = (PB[1] + PB[3]) / 2;
-  for (const o of parts) {
-    if (o === q || !(o.h > 0) || o.h < mh - 1.5) continue;
-    if (inPolygon(decodePolyline(o.p), cx, cz)) return true;
+  for (let k = 0; k < parts.length; k++) {
+    const o = parts[k];
+    if (k === qi || !(o.h > 0) || o.h < mh - 1.5) continue;
+    if (inPolygon(pps[k], cx, cz)) return true;
   }
   return false;
+}
+// The cells fillPolygon just wrote (1, rows j0..j1, each row's span) on a
+// part's height field: a cell under a taller part keeps it (HG, the part
+// in PI). The cells are cleared back to 0. True when the part is the
+// tallest over any of them.
+function raisePart(cells, HG, PI, cw, j0, j1, qh, qi) {
+  let any = false;
+  for (let j = j0; j <= j1; j++) {
+    const lo = SPAN_L[j], hi = SPAN_R[j];
+    for (let c = j * cw + lo, e = j * cw + hi; c <= e; c++) {
+      if (cells[c]) {
+        if (qh > HG[c]) { HG[c] = qh; PI[c] = qi; any = true; }
+        cells[c] = 0;
+      }
+    }
+  }
+  return any;
+}
+// LV: each cell's step (the lowest of tops, tallest first, still at or
+// over its height), 255 where no part stands.
+function partLevels(HG, LV, N, tops) {
+  const nt = tops.length;
+  for (let c = 0; c < N; c++) {
+    const v = HG[c];
+    if (v > 0) {
+      let k = 0;
+      while (k + 1 < nt && tops[k + 1] >= v) k++;
+      LV[c] = k;
+    } else LV[c] = 255;
+  }
+}
+// A step's cells (step k or taller) as 1 in cells, each row's span in
+// SPAN_L / SPAN_R; STEP: the first cell (-1: none) and the count.
+const STEP = new Int32Array(2);
+function stepCells(LV, cells, cw, ch, k) {
+  let first = -1, count = 0;
+  for (let j = 0; j < ch; j++) {
+    let lo = cw, hi = -1;
+    for (let i = 0, c = j * cw; i < cw; i++, c++) {
+      if (LV[c] <= k) {
+        cells[c] = 1;
+        if (i < lo) lo = i;
+        hi = i;
+        if (first < 0) first = c;
+        count++;
+      } else cells[c] = 0;
+    }
+    SPAN_L[j] = lo; SPAN_R[j] = hi;
+  }
+  STEP[0] = first; STEP[1] = count;
 }
 // The look of a part: its own tags over its building's (the building's
 // roof shape and guessed-height flag stay with the outline).
@@ -788,6 +871,13 @@ function partTags(owner, own) {
   return Object.keys(o).length ? o : null;
 }
 
+// Array `out` cut to its first m entries by pop: setting a length under
+// half its store's trims the store, and a reused query array grew it
+// again at its next long answer (garbage every call).
+function cutTo(out, m) {
+  while (out.length > m) out.pop();
+  return out;
+}
 // Bounding box and area of a closed polygon: out = [x0, z0, x1, z1, area].
 function polyBox(pts, out) {
   const n = pts.length / 2;
@@ -3496,9 +3586,11 @@ export function createMiamiCity(data, opts = {}) {
     // (h is made a double field from the first box: most heights are whole
     // meters, so the first ones made it a small-integer field, and the first
     // fractional one moved every box made so far to a new shape, one by one,
-    // when next read: some 33,000 object migrations a build.)
-    const o = { x0, z0, x1, z1, h: 0.5, district, kind, color: color ?? rng.pick(PALETTES[district] ?? PALETTES.midtown), osm, fp, gen, landmark: '', style: '', tint: 0, vseed: 0, block: -1, street: 0, tags, part, foot: 0 };
+    // when next read: some 33,000 object migrations a build. foot the same:
+    // a part's box gets a lower part's height, often fractional.)
+    const o = { x0, z0, x1, z1, h: 0.5, district, kind, color: color ?? rng.pick(PALETTES[district] ?? PALETTES.midtown), osm, fp, gen, landmark: '', style: '', tint: 0, vseed: 0, block: -1, street: 0, tags, part, foot: 0.5 };
     o.h = h;
+    o.foot = 0;
     buildings.push(o);
   };
   (function cutFootprints() {
@@ -3528,7 +3620,8 @@ export function createMiamiCity(data, opts = {}) {
     for (let fp = 0; fp < data.buildings.length; fp++) {
       const b = data.buildings[fp];
       if (SKIP_BUILDING.has(b.kind) || !inCrop(b.p[0] / 10, b.p[1] / 10)) continue;
-      const pts = decodePolyline(b.p);
+      // (Decoded into one scratch buffer: the footprint is read only in this pass.)
+      const pts = decodeInto(b.p);
       const n = pts.length / 2;
       if (n < 3) continue;
       polyBox(pts, FB4);
@@ -3539,7 +3632,11 @@ export function createMiamiCity(data, opts = {}) {
       const tags = b.t || null;
       const h = footprintHeight(b);
       const parts = partsBy.get(id);
-      if (parts && partsShape(parts, h) && partCover(parts, area) >= 0.6 && cutParts(x0, z0, x1, z1, parts, h, kindTag, id, tags)) continue;
+      if (parts && partsShape(parts, h)) {
+        // (Each part decoded once, for the cover and the cut.)
+        const pps = parts.map(decodeP);
+        if (partCover(pps, area) >= 0.6 && cutParts(x0, z0, x1, z1, parts, pps, h, kindTag, id, tags)) continue;
+      }
       // (An outline whose height is a guess and whose parts cannot be drawn: its tallest part's height.)
       let oh = h;
       if (parts && tags && tags.g) for (const q of parts) if (q.h > oh) oh = q.h;
@@ -3552,8 +3649,7 @@ export function createMiamiCity(data, opts = {}) {
     // its tower's foot, not a ring of four), covered by boxes from the
     // ground to the step's top: a tower of sixteen stepped parts costs a
     // few boxes. The boxes of the taller steps stand inside the lower.
-    function cutParts(ox0, oz0, ox1, oz1, parts, h, kindTag, id, ownerTags) {
-      const pps = parts.map((q) => decodePolyline(q.p));
+    function cutParts(ox0, oz0, ox1, oz1, parts, pps, h, kindTag, id, ownerTags) {
       for (const qp of pps) {
         polyBox(qp, FB4);
         ox0 = Math.min(ox0, FB4[0]); oz0 = Math.min(oz0, FB4[1]); ox1 = Math.max(ox1, FB4[2]); oz1 = Math.max(oz1, FB4[3]);
@@ -3564,20 +3660,21 @@ export function createMiamiCity(data, opts = {}) {
       const N = cw * ch;
       HG.fill(0, 0, N);
       PI.fill(-1, 0, N);
+      // (Each part's cells are cleared again after it: the raster is all 0
+      // before every fillPolygon, as a fill of the whole of it would leave it.)
+      cellsBuf.fill(0, 0, N);
       const heights = [], pending = [];
-      parts.forEach((q, qi) => {
-        const qp = pps[qi];
+      for (let qi = 0; qi < parts.length; qi++) {
+        const q = parts[qi], qp = pps[qi];
         const mh = q.t && q.t.mh ? q.t.mh : 0;
         const qh = q.h > 0 ? q.h : h;
         // A part held up above the ground (min_height) with no other part
         // under it: drawn from the ground when low (a box drawn and solid
         // from 0 to its top), left out when it floats high (a sky bridge,
         // a canopy): never a solid box nobody sees.
-        if (mh > 0 && !partUnder(parts, q, qp, mh) && mh > qh * 0.5) return;
-        cellsBuf.fill(0, 0, N);
+        if (mh > 0 && !partUnder(parts, pps, qi, mh) && mh > qh * 0.5) continue;
         fillPolygon(R2, qp, 1, true);
-        let any = false;
-        for (let c = 0; c < N; c++) if (cellsBuf[c] && qh > HG[c]) { HG[c] = qh; PI[c] = qi; any = true; }
+        const any = raisePart(cellsBuf, HG, PI, cw, FILL[2], FILL[4], qh, qi);
         if (!any) {
           // Under one cell center (a cupola, a spire's base): its box shrunk inside it.
           polyBox(qp, FB4);
@@ -3585,7 +3682,7 @@ export function createMiamiCity(data, opts = {}) {
           if (FB4[2] - FB4[0] - 2 * ix >= 3 && FB4[3] - FB4[1] - 2 * iz >= 3) pending.push(FB4[0] + ix, FB4[1] + iz, FB4[2] - ix, FB4[3] - iz, qh, qi);
         }
         if (any) heights.push(qh);
-      });
+      }
       if (!heights.length) return false;
       // Steps: tallest first; a height within 15 % of its step's top joins it.
       heights.sort((a, b) => b - a);
@@ -3597,25 +3694,14 @@ export function createMiamiCity(data, opts = {}) {
         for (let k = 0; k + 1 < tops.length; k++) { const r = tops[k] / tops[k + 1]; if (r < br) { br = r; bi = k; } }
         tops.splice(bi + 1, 1);
       }
-      // A height's step: the lowest top still at or over it.
-      const stepOf = (v) => { let k = 0; while (k + 1 < tops.length && tops[k + 1] >= v) k++; return k; };
-      for (let c = 0; c < N; c++) LV[c] = HG[c] > 0 ? stepOf(HG[c]) : 255;
+      // Each cell's step: the lowest top still at or over its height.
+      partLevels(HG, LV, N, tops);
       const tagCache = new Map(), first0 = buildings.length;
       for (let k = 0; k < tops.length; k++) {
         // (largestRects reads each row's span of written cells, as fillPolygon leaves it.)
-        let first = -1;
-        for (let j = 0; j < ch; j++) {
-          let lo = cw, hi = -1;
-          for (let i = 0, c = j * cw; i < cw; i++, c++) {
-            const on = LV[c] <= k ? 1 : 0;
-            cellsBuf[c] = on;
-            if (on) { if (i < lo) lo = i; hi = i; if (first < 0) first = c; }
-          }
-          SPAN_L[j] = lo; SPAN_R[j] = hi;
-        }
+        stepCells(LV, cellsBuf, cw, ch, k);
+        const first = STEP[0], cellsOn = STEP[1];
         if (first < 0) continue;
-        let cellsOn = 0;
-        for (let c = 0; c < N; c++) cellsOn += cellsBuf[c];
         // At most PART_RECTS boxes a step, pieces after the first of PART_MIN m2 or more.
         const nb = Math.min(PART_RECTS, largestRects(cellsBuf, cw, ch, -1, stack, rects, Math.ceil(PART_MIN / (BC * BC))));
         let got = 0;
@@ -4605,7 +4691,10 @@ export function createMiamiCity(data, opts = {}) {
   // Spatial queries (out arrays are cleared and filled with indices).
   // (`out` is overwritten in place and cut to length at the end: setting
   // an array's length to 0 drops its backing store, so every push after
-  // it allocated a new one, some 40 MB of garbage over a build.)
+  // it allocated a new one, some 40 MB of garbage over a build. Cut by
+  // pop, not by setting the length: a length under half the store's
+  // trims the store too, and the next long answer grew it again, some
+  // 27 MB a build.)
   function edgesNear(x, z, r, out) {
     const n = edgeIds(x - r, z - r, x + r, z + r);
     const S = STRIPS;
@@ -4616,8 +4705,7 @@ export function createMiamiCity(data, opts = {}) {
         if (boxFar(x, z, S[o], S[o + 1], S[o + 2], S[o + 3], h)) continue;
         if (segDist2(x, z, S[o], S[o + 1], S[o + 2], S[o + 3]) <= h * h) out[m++] = EIDS[k];
       }
-      out.length = m;
-      return out;
+      return cutTo(out, m);
     }
     for (let k = 0; k < n; k++) {
       const e = edges[EIDS[k]];
@@ -4626,8 +4714,7 @@ export function createMiamiCity(data, opts = {}) {
       if (boxFar(x, z, g[0], g[1], g[2], g[3], h)) continue;
       if (segDist2(x, z, g[0], g[1], g[2], g[3]) <= h * h) out[m++] = e.id;
     }
-    out.length = m;
-    return out;
+    return cutTo(out, m);
   }
   // The street under a point (docs/MAP.md "Edge contract", 2.1 item 11):
   // the edge whose strip holds it, its name, the next named cross street

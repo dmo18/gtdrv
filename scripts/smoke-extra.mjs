@@ -1,5 +1,10 @@
 // Extra end-to-end checks run by `npm run smoke -- --extra`.
 import { SAVE_VERSION } from '../src/core/save.js';
+// A screenshot waits for the next drawn frame. A frame of the whole city
+// in software GL took about 3 s on a fast machine and has passed 30 s
+// (Playwright's default) on a loaded 2-core CI runner, failing the run
+// on a picture only. The game checks themselves do not wait on frames.
+const SHOT_MS = 90000;
 export default async function extra(page, check) {
   // Advance the game by simulated seconds, independent of how fast the
   // test machine can draw frames.
@@ -31,7 +36,7 @@ export default async function extra(page, check) {
   await page.keyboard.up('KeyW');
   const s2 = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z }));
   check(Math.hypot(s2.x - s.x, s2.z - s.z) > 1, 'player walks on foot');
-  await page.screenshot({ path: 'shots/foot.png' });
+  await page.screenshot({ path: 'shots/foot.png', timeout: SHOT_MS });
   // Walk back to the car and get in.
   await page.evaluate(() => {
     const g = window.__rw;
@@ -74,7 +79,7 @@ export default async function extra(page, check) {
   await page.keyboard.down('KeyW');
   await sim(4);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'shots/boat.png' });
+  await page.screenshot({ path: 'shots/boat.png', timeout: SHOT_MS });
   await page.keyboard.up('KeyW');
   let b1 = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, sd: window.__rw.city.shoreDist(window.__rw.player.x, window.__rw.player.z), mode: window.__rw.player.mode }));
   check(b1.mode === 'boat' && Math.hypot(b1.x - b0.x, b1.z - b0.z) > 10, `boat moves under power (${Math.hypot(b1.x - b0.x, b1.z - b0.z).toFixed(0)} m)`);
@@ -87,7 +92,7 @@ export default async function extra(page, check) {
   // (about 15 s) before it lifts off; it was 55 m.
   await sim(18);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'shots/plane.png' });
+  await page.screenshot({ path: 'shots/plane.png', timeout: SHOT_MS });
   const f = await page.evaluate(() => ({ y: window.__rw.player.y, mode: window.__rw.player.mode, sp: window.__rw.player.vehicle.speed }));
   await page.keyboard.up('KeyW');
   await page.keyboard.up('KeyI');
@@ -97,7 +102,7 @@ export default async function extra(page, check) {
   await page.keyboard.down('KeyW');
   await sim(7);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: 'shots/heli.png' });
+  await page.screenshot({ path: 'shots/heli.png', timeout: SHOT_MS });
   const h = await page.evaluate(() => ({ y: window.__rw.player.y, mode: window.__rw.player.mode }));
   await page.keyboard.up('KeyW');
   check(h.mode === 'heli' && h.y > 3, `helicopter lifts off (height ${h.y.toFixed(0)} m)`);
@@ -147,7 +152,7 @@ export default async function extra(page, check) {
     run(30);
     return { id: course.id, name: course.name, medal: g.progress.medals[course.id] || null, gained: g.progress.score.total - score0, courses: g.activities.courses.length };
   });
-  await page.screenshot({ path: 'shots/race.png' });
+  await page.screenshot({ path: 'shots/race.png', timeout: SHOT_MS });
   check(race.courses >= 10, `activities loaded (${race.courses})`);
   check(!!race.medal && race.gained > 0, `finishing "${race.name}" awards a medal (${race.medal}) and ${race.gained} points`);
 
@@ -245,7 +250,7 @@ export default async function extra(page, check) {
       ko0, ko1: g.combatFx.counts().dizzy, prog0, prog1: progN() };
   });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'shots/combat-down.png' });
+  await page.screenshot({ path: 'shots/combat-down.png', timeout: SHOT_MS });
   check(fight.ok, `holding fire downs a ped (${fight.life}, hp ${fight.hp}, ${fight.steps} steps, ${JSON.stringify(fight.events)})`);
   check(fight.hp === 0 && fight.ko1 > fight.ko0, `the shot ped is knocked out and sees stars (${fight.ko0} -> ${fight.ko1})`);
   check(fight.actors > 1 && fight.actors <= 36, `combat actors registered (${fight.actors})`);
@@ -306,7 +311,7 @@ export default async function extra(page, check) {
     return { on: g.combat.preview.on, n: g.combat.preview.n, live };
   });
   await frame();
-  await page.screenshot({ path: 'shots/arms-throw-preview.png' });
+  await page.screenshot({ path: 'shots/arms-throw-preview.png', timeout: SHOT_MS });
   const rel = await page.evaluate(() => {
     const g = window.__rw;
     g.input.release('fire');
@@ -422,7 +427,7 @@ export default async function extra(page, check) {
     return { launches, pd, h0, booms, dbg: { spec: c2 && c2.spec.id, removed: !!(c2 && c2.removed), inList: g.vehicles.includes(c2), x: c2 && +c2.x.toFixed(1), z: c2 && +c2.z.toFixed(1), parked: !!(c2 && c2.parked), armor: c2 && c2.spec.armor, hp: c2 && c2.health, nCars: g.vehicles.filter((v) => v.kind === 'car').length } };
   });
   await frame();
-  await page.screenshot({ path: 'shots/arms-bomb-drop.png' });
+  await page.screenshot({ path: 'shots/arms-bomb-drop.png', timeout: SHOT_MS });
   const bomb2 = await page.evaluate(() => {
     const g = window.__rw;
     const car = window.__nadeCar;
@@ -433,7 +438,7 @@ export default async function extra(page, check) {
     return { booms, health: car.health, max: car.spec.health };
   });
   await frame();
-  await page.screenshot({ path: 'shots/arms-bomb-blast.png' });
+  await page.screenshot({ path: 'shots/arms-bomb-blast.png', timeout: SHOT_MS });
   const hitNear = bomb2.booms.length && bomb.pd && Math.hypot(bomb2.booms[0].x - bomb.pd.x, bomb2.booms[0].z - bomb.pd.z) < 3;
   check(bomb.launches && bomb.launches.includes('bomb') && hitNear && bomb2.booms[0].size === 'huge' && bomb2.health < bomb2.max,
     `a bomb dropped from a plane lands on the predicted spot and damages the car (${JSON.stringify({ l: bomb.launches, pd: bomb.pd, b: bomb2.booms[0], hp: bomb2.health, max: bomb2.max, dbg: bomb.dbg })})`);
@@ -448,7 +453,7 @@ export default async function extra(page, check) {
     return ok;
   });
   await frame();
-  await page.screenshot({ path: 'shots/arms-missile.png' });
+  await page.screenshot({ path: 'shots/arms-missile.png', timeout: SHOT_MS });
   check(msl, 'a missile launches from the fixture plane');
 
   // ---- Task 32: the Rustback at Ironbank Depot, stepped by hand. ----
@@ -536,7 +541,7 @@ export default async function extra(page, check) {
       }
     });
     await tankFrame();
-    await page.screenshot({ path: 'shots/tank-aim.png' });
+    await page.screenshot({ path: 'shots/tank-aim.png', timeout: SHOT_MS });
     const fire = await page.evaluate(() => {
       const g = window.__rw;
       const c = g.vehicles.find((v) => v.id === 990038);
@@ -554,7 +559,7 @@ export default async function extra(page, check) {
       return { ev, hp: Math.round(c.health), max: c.spec.health, recoil: window.__tk.recoil };
     });
     await tankFrame();
-    await page.screenshot({ path: 'shots/tank-fire.png' });
+    await page.screenshot({ path: 'shots/tank-fire.png', timeout: SHOT_MS });
     check(fire.ev.includes('cannon') && fire.ev.some((e) => e.startsWith('boom')) && fire.hp < fire.max * 0.7,
       `the cannon fires a shell that blasts the car (${JSON.stringify(fire)})`);
     // Roll over a second car 12 m ahead: flattened (no gore, no blast).
@@ -573,7 +578,7 @@ export default async function extra(page, check) {
       return { crushed: !!c.crushed, wrecked: c.wrecked, ev };
     });
     await tankFrame();
-    await page.screenshot({ path: 'shots/tank-crush.png' });
+    await page.screenshot({ path: 'shots/tank-crush.png', timeout: SHOT_MS });
     check(crush.crushed && crush.wrecked && crush.ev.includes(true), `the tank crushes a car in its path (${JSON.stringify(crush)})`);
     await page.evaluate(() => {
       const g = window.__rw;
@@ -627,7 +632,7 @@ export default async function extra(page, check) {
   check(jetIn && jetIn.mode === 'plane', `boards the parked Gannetfang (${JSON.stringify(jetIn)})`);
   await page.evaluate(() => { for (let i = 0; i < 30; i++) window.__rw.step(1 / 60); });
   await snapFrame();
-  await page.screenshot({ path: 'shots/fighter-apron.png' });
+  await page.screenshot({ path: 'shots/fighter-apron.png', timeout: SHOT_MS });
   const jet = await page.evaluate(() => {
     const g = window.__rw;
     const f = g.player.vehicle;
@@ -651,7 +656,7 @@ export default async function extra(page, check) {
   });
   check(jet.lift > 0 && jet.lift < 4 && jet.y > 30 && !jet.wrecked && jet.ab > 0.9, `the fighter takes off on afterburner (${JSON.stringify(jet)})`);
   await snapFrame();
-  await page.screenshot({ path: 'shots/fighter-flight.png' });
+  await page.screenshot({ path: 'shots/fighter-flight.png', timeout: SHOT_MS });
   const jetMsl = await page.evaluate(() => {
     const g = window.__rw;
     const f = g.player.vehicle;
@@ -670,7 +675,7 @@ export default async function extra(page, check) {
   check(jetMsl.launches.includes('missile') && jetMsl.mag && jetMsl.mag.nosegun === 120 && jetMsl.mag.missile === 2,
     `the fighter fires a missile (MSL) and the nose gun, with unlimited ammo (${JSON.stringify(jetMsl)})`);
   await snapFrame();
-  await page.screenshot({ path: 'shots/fighter-missile.png' });
+  await page.screenshot({ path: 'shots/fighter-missile.png', timeout: SHOT_MS });
 
   const heliIn = await boardCraft('patrolheli');
   check(heliIn && heliIn.mode === 'heli', `boards the parked Lampwatch (${JSON.stringify(heliIn)})`);
@@ -697,7 +702,7 @@ export default async function extra(page, check) {
   });
   check(!heli.ground && heli.y > 15 && heli.siren && heli.spot === 1, `the police heli lifts off with siren and spotlight (${JSON.stringify(heli)})`);
   await snapFrame();
-  await page.screenshot({ path: 'shots/patrolheli-night.png' });
+  await page.screenshot({ path: 'shots/patrolheli-night.png', timeout: SHOT_MS });
   // An AI police heli: spawn, orbit the player for a while.
   const ai = await page.evaluate(() => {
     const g = window.__rw;
@@ -709,7 +714,7 @@ export default async function extra(page, check) {
   });
   check(ai.listed && !ai.wrecked && (ai.state === 'orbit' || ai.state === 'arrive') && ai.d < 120, `an AI police heli arrives and orbits (${JSON.stringify(ai)})`);
   await snapFrame();
-  await page.screenshot({ path: 'shots/patrolheli-ai.png' });
+  await page.screenshot({ path: 'shots/patrolheli-ai.png', timeout: SHOT_MS });
   await page.evaluate(() => {
     const g = window.__rw;
     window.__aiHeli.craft.removed || g.removeVehicle(window.__aiHeli.craft);
