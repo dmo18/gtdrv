@@ -13,6 +13,7 @@
 // stay planted while the body leans over them.
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
+import { shownY } from '../core/camfollow.js';
 import { buildBike, buildBikeWheel, bikeAnchors } from './bikemesh.js';
 import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel, classOf } from './carbody.js';
 
@@ -747,7 +748,8 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   const z = v.pz + (v.z - v.pz) * alpha;
   const h = v.pheading + angleDiff(v.heading, v.pheading) * alpha;
   const ud = mesh.userData;
-  const y = Number.isFinite(v.y) ? v.y : 0;
+  // The height between the two steps like the place (core/camfollow.js shownY: the camera follows the same height).
+  const y = shownY(v, alpha);
   mesh.position.set(x, y, z);
   setShadowLift(ud, contactClearance(v, y));
   // The ground plane under the four wheels (vehicle.js followGround):

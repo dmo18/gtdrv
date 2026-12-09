@@ -60,6 +60,7 @@ export function beginAir(st, x, y, z, vx, vy, vz, pitch = 0, roll = 0) {
   st.wp = 0; st.wr = 0;
   st.turnP = 0; st.turnR = 0;
   st.crashed = false;
+  st.easing = false; // being moved off a low solid it fell onto (systems/stunts.js)
   return st;
 }
 

@@ -78,6 +78,17 @@ What:
 - Proof: `scripts/seen/play-hour.mjs` (`--quick`; `--from=<id>` and `--to=<id>` for one leg; `--programs` lists each mission's new shader programs). One scripted new game: the cold open slice (A1 to A3), then B1 to B4, E1 to E3, F1 to F4, A4, A5 and the 9 pm show, moving the player between missions as the other play scripts do but playing every objective.
 - Seen numbers (docs/seen/play-hour.json): A1 100.9 s gold, A2 122.5 s gold, A3 115.3 s gold, B1 139.1 s gold, B2 448.7 s bronze (1 miss), B3 42.3 s gold, B4 172.2 s gold, E1 69 s gold, E2 126.5 s gold, E3 180.2 s gold, F1 130.2 s gold, F2 148.1 s gold, F3 106.1 s gold, F4 152.6 s gold, A4 85.8 s gold, A5 208.4 s gold. 16 of 16 done in 42.5 min of game time (limit 80), 0 skips, 0 page errors, 1 show of 8 bursts at 9 pm, 5 taunts, 132 calls, 142,486 triangles, 58 programs (no helicopter shadow program left to leave out: aircraft cast no shadow now). Same numbers 3 runs in a row.
 - Tests: `test/finale.test.js` (19: lines, rams and mercy, lose clock and drop, fireworks and the hour hook, places on South Beach, A4 and A5 played through with a miss and retry each, act 2 with no stars, the three late encounters, no allocation per step, the A4 and A5 pars against the seen run).
+## Burn-in: 15 screen profiles, 2 hour soaks, and what they found (2026-12-08; not released)
+Still wrong:
+- Steps where the car moves 0.3 to 1.0 m further than its speed at low speed, 3 to 11 per soak, in clusters at one place; cause not found (not the static world, not a parked car, by node replay). The harness now records which part of the step moved the car, but that run was stopped for the release.
+- The last two camera fixes (pulled in ahead of a corner while backing up, the cut out of a shop) are proven in node only, not in a browser soak. One 0.5 m camera jump at standstill remains (desktop soak).
+- Heap grows 10 to 37 MB per game hour in the final soaks (limit 20): the lots' lazy collision shapes fill with the map and are never emptied, about 100 MB for all of South Beach. Bounded, not a leak, not changed.
+- The tablet soak on the final build was stopped half way. Nothing ran on a phone (software GL): no phone frame rate is claimed.
+- Single long frames (100 to 159 ms) that look like machine stalls are not explained; first use of the combat HUD and the map costs a 30 to 60 ms frame.
+What:
+- `scripts/burnin.mjs`: one headless page per profile, a scripted driver (city, highway, kicker, chase, boat, heli, shop, pause, map, photo, story A1 to A3), results in `docs/seen/burnin/`, table and findings in `docs/BURNIN.md`.
+- Fixed with node tests: shop panel error after a story outfit; four chase camera jumps (swing after reversing, backing toward a wall, carried onto a corner, cut out of a shop); street tiles staged in over frames; parked aircraft solid to cars and no throw when one gets a pilot; a falling car goes through a bench; shop figures give back their bone textures.
+- No z-fighting found, programs stay at 58 (cap 60), no page errors, save and reload ok in every run.
 
 ## 0.20.0 (2026-12-08)
 

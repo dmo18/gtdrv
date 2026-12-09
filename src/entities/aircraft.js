@@ -914,6 +914,55 @@ function afterHit(c, close) {
   }
 }
 
+// An aircraft standing or rolling on the ground against a ground craft (car, tank): the
+// aircraft's body circle (spec.hitRadius, the one it uses against buildings) against the
+// other craft's center line. The bounding sphere of collideAircraft is for the air: on the
+// ground it reaches far past the body (5 m for a helicopter), and a car inside it was thrown
+// out in one step when the aircraft got a pilot, while a parked aircraft was not solid at all.
+// The two are moved apart by at most GROUND_SEP a step, so nothing is ever moved in one jump.
+export const GROUND_SEP = 0.15;
+export function collideGrounded(a, other) {
+  if (a === other || a.onGround === false || other.onGround === false) return false;
+  const ay = a.y || 0, oy = other.y || 0;
+  if (Math.abs(oy - ay) > 2 || (other.air && other.air.on && oy - ay > 1)) return false;
+  const os = other.spec;
+  const hw = os && os.width ? os.width / 2 : other.radius;
+  const half = os && os.length ? Math.max(0, os.length / 2 - hw) : 0;
+  const c = Math.cos(other.heading || 0), s = Math.sin(other.heading || 0);
+  let t = (a.x - other.x) * c + (a.z - other.z) * s;
+  t = t > half ? half : t < -half ? -half : t;
+  let dx = other.x + c * t - a.x, dz = other.z + s * t - a.z;
+  const rr = (a.spec.hitRadius || a.radius * HIT_SCALE) + hw;
+  const d2 = dx * dx + dz * dz;
+  if (!(d2 < rr * rr)) return false;
+  const d = Math.sqrt(d2);
+  if (d > 1e-6) {
+    dx /= d;
+    dz /= d;
+  } else {
+    dx = -c;
+    dz = -s;
+  }
+  const ima = 1 / (a.spec.mass || 1200), imb = 1 / (os && os.mass || 1200);
+  const sum = ima + imb;
+  const depth = Math.min(rr - d, GROUND_SEP);
+  a.x -= dx * depth * ima / sum;
+  a.z -= dz * depth * ima / sum;
+  other.x += dx * depth * imb / sum;
+  other.z += dz * depth * imb / sum;
+  const rvn = (other.vx - a.vx) * dx + (other.vz - a.vz) * dz;
+  if (rvn < 0) {
+    const j = -1.2 * rvn / sum;
+    a.vx -= j * dx * ima;
+    a.vz -= j * dz * ima;
+    other.vx += j * dx * imb;
+    other.vz += j * dz * imb;
+    afterHit(a, -rvn);
+    afterHit(other, -rvn);
+  }
+  return true;
+}
+
 // Cheap sphere test between an aircraft and any other craft (car, boat,
 // aircraft). Separates them, exchanges an impulse and applies damage.
 export function collideAircraft(a, other) {
