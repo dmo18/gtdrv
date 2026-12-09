@@ -1300,7 +1300,7 @@ FACES.sedan = {
   head: { q: [0.56, 0.95], f: [0.56, 0.88], e: 7, bulge: 0.006, lift: 0.006, ind: 0.9, units: 'quad', rim: 0.05 },
   grille: { q: [-0.54, 0.54], f: [0.24, 0.84], e: 8, lift: 0.005, bezel: CHROME, slats: 4 },
   intake: { q: [-0.6, 0.6], f: [0.06, 0.18], e: 7, lift: 0.003 },
-  tail: { q: [0.4, 0.95], f: [0.62, 0.9], e: 7, slant: 0.0, taper: 0.05, bulge: 0.005, lift: 0.006, rev: 0.46, bar: true },
+  tail: { q: [0.4, 0.95], f: [0.62, 0.9], e: 7, slant: 0.0, taper: 0.05, bulge: 0.005, lift: 0.006, rev: 0.46, bar: true, units: true },
   plateF: null, plateR: 0.4,
 };
 FACES.police = { ...FACES.sedan, fog: null, grille: { ...FACES.sedan.grille, bezel: 0x1a1c1f, slats: 4 } };
@@ -1537,8 +1537,25 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
   if (F.tail) {
     const fr = faceFrame(sh, false);
     const t = F.tail;
+    const redCell = (c) => (c[2] > 0 ? 3 : 0);
     for (const side of [1, -1]) {
       if (near) bezel(acc, sh, fr, t, side, 0.06, 0x18090a, CLS.CHROME, NB);
+      if (near && t.units) {
+        // Visual upgrade (0.24.0): a smoked red housing (cell 4, never lit)
+        // with lit parts inside it, as a modern lamp: two light-guide
+        // strips, a clear reverse block at the inner end and an amber
+        // indicator at the outer end. Lens cells as below.
+        lens(tailAcc, sh, fr, t, side, () => 4, WHITE, 0, N);
+        const qr = t.q[1] - t.q[0], fr2 = t.f[1] - t.f[0];
+        const top = t.lift + (t.bulge || 0) + 0.003;
+        const qs = t.q[0] + qr * 0.24, qe = t.q[1] - qr * 0.13;
+        for (const [a, b] of [[0.2, 0.36], [0.56, 0.72]]) {
+          lens(tailAcc, sh, fr, { q: [qs, qe], f: [t.f[0] + fr2 * a, t.f[0] + fr2 * b], e: 8, slant: t.slant, lift: top }, side, redCell, WHITE, 0, 12);
+        }
+        lens(tailAcc, sh, fr, { q: [t.q[0] + qr * 0.04, t.q[0] + qr * 0.19], f: [t.f[0] + fr2 * 0.18, t.f[0] + fr2 * 0.78], e: 5, lift: top }, side, () => 1, WHITE, 0, 10);
+        lens(tailAcc, sh, fr, { q: [t.q[1] - qr * 0.1, t.q[1] - qr * 0.03], f: [t.f[0] + fr2 * 0.18, t.f[0] + fr2 * 0.78], e: 5, lift: top }, side, () => 2, WHITE, 0, 10);
+        continue;
+      }
       // Cells: 0 red (left), 3 red (right), 1 reverse, 2 indicator.
       lens(tailAcc, sh, fr, near ? t : { ...t, bulge: 0 }, side, (c) => {
         const az = Math.abs(c[2]);
@@ -1549,7 +1566,9 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
     }
     if (t.bar) {
       const fy = t.f[0] + (t.f[1] - t.f[0]) * 0.55;
-      lens(tailAcc, sh, fr, { q: [-t.q[0] - 0.02, t.q[0] + 0.02], f: [fy - 0.022, fy + 0.022], e: 8, lift: 0.006 }, 1, (c) => (c[2] > 0 ? 3 : 0), WHITE, 0, near ? 16 : 8);
+      // With lamp units the bar is a thin light guide joining the inner strips.
+      const bh = near && t.units ? 0.012 : 0.022;
+      lens(tailAcc, sh, fr, { q: [-t.q[0] - 0.02, t.q[0] + 0.02], f: [fy - bh, fy + bh], e: 8, lift: 0.006 }, 1, redCell, WHITE, 0, near ? 16 : 8);
     }
     plateQuad(tailAcc, sh, fr, F.plateR, 0.24, 0.058);
     // Dark diffuser under the bumper.

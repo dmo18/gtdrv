@@ -80,6 +80,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 ## 8. Features the owner approved
 - 1 to 5, 9, 10 from the first list; garages and adventures to discover areas; points not a wallet; A, B (with basic, luxury and sport cars), C, D, R; not E (Android app build, not approved). Shops, phone, jobs, radio, first person, night, building fronts, mines, quality tiers (all built in 0.16.0, none tried by the owner yet).
 - Two-device LAN question (answered earlier).
+- 2026-12-09: visual upgrade (realistic cars, Art Deco building fronts, varied pedestrians, road and beach textures), player car first (IN PROGRESS: part 1 in 0.24.0). Keep 1 billion starting points.
 
 ## 9. How the owner wants the work done
 - Use the kickoff skill, status blocks, and keep going without stopping.

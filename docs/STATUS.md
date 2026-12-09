@@ -13,6 +13,16 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.24.0 (2026-12-09): visual upgrade, part 1: the player's car
+Owner approved the visual upgrade (realistic cars, Art Deco fronts, varied people, road and beach textures), starting with the player car.
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless shots of the player's sedan by day and at night.
+- Car bodies keep their shapes; only reflections, rear lamps and the plate changed. Other cars, facades, people and ground surfaces are next.
+What:
+- Paint, chrome and glass reflect a city: the sky map that every car reflects (`src/render/graphics.js` SKY_FS, only used for the environment map) now has a crisp horizon, low pastel blocks all round except over the sea (east) and towers to the west, with lit windows after dark. Baked with the sky map (no cost per frame; Low keeps its one frozen map, without lit windows).
+- Full-size sedan family (player's Brigham, police, taxi): near rear lamps are a smoked red housing with two lit light-guide strips, a clear reverse block and an amber indicator; the trunk bar is a thin light guide (`carbody.js` tail `units`). Mid and far levels unchanged.
+- Plate text is SUN 482 (was RWT, the old working title's initials).
+
 ## 0.23.5 (2026-12-09): fixes from the visual QA report
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless screenshots at 568x320, 667x375 and 844x390.
