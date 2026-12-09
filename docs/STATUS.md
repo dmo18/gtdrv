@@ -13,6 +13,12 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.23.0 (2026-12-09): hidden full reset in About
+
+- About (title screen and pause menu): tap the version line 5 times and a Full reset section appears at the bottom. Its button asks once more (Yes, erase everything / Cancel).
+- It erases every `rustwater.*` and `palmjacked.*` key (save, settings, map choice, photos, explore, graphics, travel note) and reloads into a first install start (a billion points). Purchase entitlements (`ent.v1`, PR 1) are never touched.
+- The page-hide autosave could write the old save back during the reload, so a per-tab sessionStorage flag makes the next boot erase again before anything reads storage (`src/core/reset.js`, `src/main.js`). Tests in `test/about.test.js`.
+
 ## 0.22.0 (2026-12-09)
 
 Steering wheel fix, motor shop pictures and how-to, shop navigation, walking pace, traffic off walking streets, police keep chasing, and the burn-in fixes (staged tile reveal, chase camera, shop panel error, parked aircraft, stunt landing, texture release). Details in the entries below. Open items are in the Burn-in entry.
