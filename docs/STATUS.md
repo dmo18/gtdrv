@@ -13,10 +13,20 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.4 (2026-12-09): faster load, lighter Low
+- The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
+- Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
+- The first-run speed probe skips frames while bodies are still being built, so it does not read the extra work as a slow phone.
+- Low uploads big pictures at half size (`setTextureCap` in `src/render/textures.js`, the Low row's textureCap 512, set at boot from the saved setting): the sign atlas and its glow map go from 1024 by 2048 to 512 by 1024. Textures at the start on Low: about 32 MB before, 17 MB now (estimate, RGBA with mipmaps). A phone the first-run probe moves to Low gets it from its next launch.
+- Map data files ship as `JSON.parse` of one string instead of a JS object literal (`scripts/build.mjs` jsonParsePlugin): V8 parses JSON about twice as fast (a region file: 13 ms against 24 ms in node). Chunks 7 percent bigger raw, about 1 percent gzipped.
+- The base textures of a real map (all but the street name signs and the Havana facade, which follow them in the generator) are painted in a worker on OffscreenCanvas while the city loads and builds (`src/render/texworker.js`, `src/render/texload.js`, its own bundle `dist/texworker.js`), sent back as ImageBitmaps; the main thread paints only the signs. Pixel-identical to the main-thread paint (every texture compared in Chromium). No Worker or OffscreenCanvas, an error, or no answer in 20 s: painted on the main thread as before. Page load to title, A/B in one browser (medians): 1x 2.70 to 2.32 s, 4x 9.20 to 7.99 s.
+- Not checked on a phone: frames behind the title are heavier for about a second while the bodies build.
+
 ## 0.25.3 (2026-12-09): Low is guarded in CI
 - The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
 - `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
 - `scripts/perf-scenarios.mjs`: a skipped scenario no longer crashes the report. Traced: the frame budget miss (steps over 4 ms) is the test machine's software GPU taking the CPU after each draw. With drawing off the same 30 s drive has none (worst step 2.7 ms), so no game code change.
+
 ## 0.25.2 (2026-12-09): half a thumb turns too, at speed
 Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.
 Still wrong:
