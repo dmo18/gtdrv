@@ -630,9 +630,10 @@ const GLYPHS = {
   4: [2, 6, 10, 18, 31, 2, 2], 8: [14, 17, 17, 14, 17, 17, 14], 2: [14, 17, 1, 2, 4, 8, 31], 1: [4, 12, 4, 4, 4, 4, 14],
   T: [31, 4, 4, 4, 4, 4, 4], A: [14, 17, 17, 31, 17, 17, 17], X: [17, 17, 10, 4, 10, 17, 17], I: [14, 4, 4, 4, 4, 4, 14],
   S: [15, 16, 16, 14, 1, 1, 30], C: [14, 17, 16, 16, 16, 17, 14], H: [17, 17, 17, 31, 17, 17, 17], O: [14, 17, 17, 17, 17, 17, 14],
-  L: [16, 16, 16, 16, 16, 16, 31], B: [30, 17, 17, 30, 17, 17, 30], U: [17, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
+  L: [16, 16, 16, 16, 16, 16, 31], N: [17, 25, 21, 19, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], U: [17, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
 };
-export const PLATE_TEXT = 'RWT H82';
+// Invented plate (the old 'RWT' was the working title's initials).
+export const PLATE_TEXT = 'SUN 482';
 // Sign words in the free rows of each atlas half, over the plate's
 // columns (x 80..127): rows 0..7 ('top') and 24..31 ('low'); half 0 is the
 // front (head) half, 1 the rear (tail) half. Background and letter colors.
@@ -705,7 +706,7 @@ function atlasTex(pixels, w) {
   return t;
 }
 const HEAD_BASE = [0xdfe4ea, 0xdfe4ea, 0xeef0f2, 0xd8a050, 0x9aa1a9];
-const TAIL_BASE = [0x8a161a, 0x8a7e80, 0xc08a3a, 0x8a161a, 0x2a0507];
+const TAIL_BASE = [0x8a161a, 0x8a7e80, 0xc08a3a, 0x8a161a, 0x4a080c];
 const BAR_BASE = [0x8a1a1e, 0x1a2a8a, 0xe8e8e8, 0x1a1b1e, 0x1a1b1e];
 // Front half and rear half side by side (256 x 32).
 export function lampPairPixels() {

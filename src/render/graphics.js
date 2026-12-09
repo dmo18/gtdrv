@@ -40,14 +40,43 @@ uniform vec3 uGround;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
 uniform float uGlow;
+uniform float uCity;
+uniform float uGlowWin;
 varying vec3 vDir;
+float rwHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 void main() {
   vec3 d = normalize(vDir);
   float up = clamp(d.y, 0.0, 1.0);
   vec3 col = mix(uHorizon, uZenith, pow(up, 0.55));
   float s = max(dot(d, uSunDir), 0.0);
   col += uSunCol * uGlow * (pow(s, 8.0) * 0.5 + pow(s, 96.0) * 3.0) * smoothstep(-0.1, 0.05, d.y);
-  col = mix(uGround, col, smoothstep(-0.12, 0.02, d.y));
+  // Ground: a darker street tone, with a crisp horizon so clear coat and
+  // chrome show the line between land and sky (the main cue that reads
+  // as real paint).
+  col = mix(uGround, col, smoothstep(-0.035, 0.0, d.y));
+  // City skyline around the horizon (only ever seen in reflections: this
+  // scene feeds the environment map). Low hotel blocks all round except
+  // over the sea (east, +x), towers to the west. Pastel facades in the
+  // horizon light, darker below; lit windows at night.
+  float az = atan(d.z, d.x);
+  float c1 = floor(az * 9.55), c2 = floor(az * 22.3);
+  float h1 = rwHash(c1 + 3.0);
+  float h2 = rwHash(c2 + 41.0);
+  float west = smoothstep(0.45, -0.1, d.x);
+  float tower = step(0.35, h1) * smoothstep(0.1, -0.35, d.x) * (0.12 + 0.34 * h1 * h1);
+  float low = step(0.18, h2) * west * (0.06 + 0.1 * h2);
+  float top = max(tower, low);
+  if (d.y > -0.04 && d.y < top) {
+    float k = tower >= low ? h1 : h2;
+    vec3 pastel = mix(vec3(0.96, 0.74, 0.66), vec3(0.62, 0.86, 0.84), step(0.5, fract(k * 7.3)));
+    float lum = dot(uHorizon, vec3(0.2126, 0.7152, 0.0722));
+    vec3 face = pastel * lum * mix(0.55, 0.85, clamp(d.y / max(top, 0.001), 0.0, 1.0));
+    // Window rows: a fine band pattern up the face.
+    float row = step(0.5, fract(d.y * 160.0));
+    face *= 1.0 - 0.18 * row;
+    face += vec3(1.0, 0.78, 0.45) * uGlowWin * row * step(0.55, rwHash(floor(az * 180.0) + floor(d.y * 160.0) * 7.0));
+    col = mix(col, face, uCity);
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -436,6 +465,7 @@ export function createGraphics(game) {
   const skyU = {
     uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uGlow: { value: 1 },
+    uCity: { value: 1 }, uGlowWin: { value: 0 },
   };
   const skyScene = new THREE.Scene();
   const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
@@ -469,6 +499,8 @@ export function createGraphics(game) {
       skyU.uSunCol.value.copy(sky.sunColor);
       skyU.uGlow.value = sky.glow;
     }
+    // Lit windows in the reflected skyline after dark (frozen Low map: none).
+    skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
     const tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
