@@ -94,3 +94,14 @@ test('wiring: photo SHARE and replay CLIP buttons, game calls onDrawn after the 
     assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(t), f + ': no network');
   }
 });
+
+test('clip end card: fades in fast, holds, 1 to 2 s long, tagline without dashes', async () => {
+  const { outroAlpha, OUTRO_S, OUTRO_FADE_S, TAG_LINE } = await import('../src/core/share.js');
+  assert.equal(outroAlpha(0), 0);
+  assert.equal(outroAlpha(-1), 0);
+  assert.ok(outroAlpha(OUTRO_FADE_S / 2) > 0 && outroAlpha(OUTRO_FADE_S / 2) < 1);
+  assert.equal(outroAlpha(OUTRO_FADE_S), 1);
+  assert.equal(outroAlpha(OUTRO_S), 1);
+  assert.ok(OUTRO_S >= 1 && OUTRO_S <= 2);
+  assert.ok(!/[–—]/.test(TAG_LINE));
+});

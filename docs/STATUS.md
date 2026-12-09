@@ -10,6 +10,11 @@ Still wrong:
 What:
 - A drift scored only past 12 degrees of rear slip, so most power slides (0.25.0: up to 15 degrees on a full wheel, less on a partial one, 20 for the muscle car) scored nothing or only at full lock. A held power slide now scores as a drift from about 7 degrees (`PS_DRIFT` in `src/systems/score.js`), with the same points per second, the "Drift" call and the flow chain. Plain slip below 12 degrees still does not count.
 
+
+## 0.30.4 (2026-12-09): shared clips end on a Palmjacked card
+- Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.
+- Proof: headless Chromium MP4, last frame checked with ffmpeg. Not tried on a phone.
+
 ## 0.30.3 (2026-12-09): the power slide by car type
 Owner interview (docs/FEEL.md): "sports twitchy, trucks heavy, muscle loose".
 Still wrong:

@@ -9,6 +9,16 @@ export const SHARE_TITLE = 'Palmjacked';
 export const SHARE_TEXT = 'Paradise. With a wanted level. #Palmjacked';
 export const MARK_TEXT = 'Palmjacked';
 export const MARK_TAG = '#Palmjacked';
+export const TAG_LINE = 'Paradise. With a wanted level.';
+// A clip ends on a short brand card over its last frame (name, tagline, hashtag).
+export const OUTRO_S = 1.5;
+export const OUTRO_FADE_S = 0.35;
+/** Card opacity t seconds into the outro (0 to 1, eased in over OUTRO_FADE_S). */
+export function outroAlpha(t) {
+  if (!(t > 0)) return 0;
+  const k = t >= OUTRO_FADE_S ? 1 : t / OUTRO_FADE_S;
+  return k * k * (3 - 2 * k);
+}
 
 // Video kinds in order of preference: MP4 first (plays and posts everywhere;
 // Chrome on Android records it since 2024), then WebM.
