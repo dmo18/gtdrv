@@ -18,6 +18,7 @@ the final review and fix stage; nothing is in progress that blocks play.
 - Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
 - The first-run speed probe skips frames while bodies are still being built, so it does not read the extra work as a slow phone.
 - Low uploads big pictures at half size (`setTextureCap` in `src/render/textures.js`, the Low row's textureCap 512, set at boot from the saved setting): the sign atlas and its glow map go from 1024 by 2048 to 512 by 1024. Textures at the start on Low: about 32 MB before, 17 MB now (estimate, RGBA with mipmaps). A phone the first-run probe moves to Low gets it from its next launch.
+- Map data files ship as `JSON.parse` of one string instead of a JS object literal (`scripts/build.mjs` jsonParsePlugin): V8 parses JSON about twice as fast (a region file: 13 ms against 24 ms in node). Chunks 7 percent bigger raw, about 1 percent gzipped.
 - Not checked on a phone: frames behind the title are heavier for about a second while the bodies build.
 
 ## 0.24.2 (2026-12-09): Low is guarded in CI
