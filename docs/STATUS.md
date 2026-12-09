@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## VISVER (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 to 4
+## 0.31.0 (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 to 4
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
 - Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
