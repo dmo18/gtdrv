@@ -13,6 +13,16 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.0 (2026-12-09): the power slide, a quick nose at high speed
+Owner, many times: steering not responsive enough, especially at high speed. Measured on 0.24.0 (sedan, Arcade / Standard, speed held): a full wheel at 110 mph turned the car 17 degrees in the first half second (39 deg/s); at 90 mph 21 degrees.
+Still wrong:
+- Not played on a phone. Proof is node tests (test/power-slide.test.js and the updated steering guards) and the smoke run.
+- Half a thumb at 110 mph still turns about 15 deg/s (the input shaping keeps lane changes calm; the thumb driver guards it).
+What:
+- Arcade, the player's car: a hard steer (shaped steer past 0.7, about 78 percent of the thumb) from 51 mph swings the tail out like the handbrake, up to 15 degrees at full input (Sharp 17, Relaxed none), and the line tightens up to 1.3 times while it slides. The slide costs a little speed and scores as a drift. Let go and it lines up within 0.6 s with no swing the other way. The handbrake takes it over.
+- Sedan, full wheel, first half second: 48 / 41 / 36 degrees at 60 / 90 / 110 mph (was 30 / 21 / 17).
+- Tests: the planted checks now count only slip past the slide the car asked for (`rearSlipDeg` in test/thumbdriver.js and test/tuning.test.js); envelope allows up to 5.4 g and 18 more degrees of slip from 50 mph in Standard and Sharp.
+
 ## 0.24.0 (2026-12-09): visual upgrade, part 1: the player's car
 Owner approved the visual upgrade (realistic cars, Art Deco fronts, varied people, road and beach textures), starting with the player car.
 Still wrong:
