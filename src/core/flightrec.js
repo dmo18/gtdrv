@@ -20,7 +20,10 @@ export const TAG = {
 export const TAG_NAMES = Object.keys(TAG);
 export const LONG_MS = 50;
 export const SLOW_MS = 33.4;
-export const BUSY_MS = 12; // a frame whose own steps took this long was late because of the game's code, not the picture
+export const BUSY_MS = 12;
+// The longest frames since the start (over TOP_MIN_MS), kept with what was going on.
+export const TOP_N = 6;
+export const TOP_MIN_MS = 100; // a frame whose own steps took this long was late because of the game's code, not the picture
 // Jumps: the drawn car against what its speed asks for between two frames.
 export const JUMP_M = 0.3; // 1 ft
 export const BACK_M = 0.12;
@@ -59,10 +62,17 @@ export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
     ped: new Float32Array(n), // nearest person, m
     tags: new Uint16Array(n),
     // The frame being filled: set its fields, then commit().
-    next: { ms: 0, work: 0, moved: 0, steps: 0, x: 0, z: 0, heading: 0, speed: 0, cx: 0, cz: 0, calls: 0, tris: 0, programs: 0, car: 999, ped: 999 },
+    // sys, sysMs: the slowest single system call (or the draw) since the frame before.
+    next: { ms: 0, work: 0, moved: 0, steps: 0, x: 0, z: 0, heading: 0, speed: 0, cx: 0, cz: 0, calls: 0, tris: 0, programs: 0, car: 999, ped: 999, sys: '', sysMs: 0 },
     pending: 0, // tags waiting for the next commit
     // Since the recorder was made (or reset): plain counters, no buffer.
     total: { frames: 0, ms: 0, slow: 0, long: 0, over100: 0, worst: 0, marks: 0 },
+    // The TOP_N longest frames since the start (over TOP_MIN_MS), unordered.
+    top: {
+      n: 0, ms: new Float32Array(TOP_N), at: new Float32Array(TOP_N), steps: new Uint8Array(TOP_N), work: new Float32Array(TOP_N),
+      speed: new Float32Array(TOP_N), x: new Float32Array(TOP_N), z: new Float32Array(TOP_N), tags: new Uint16Array(TOP_N),
+      sys: new Array(TOP_N).fill(''), sysMs: new Float32Array(TOP_N),
+    },
     /** Tag the frame being recorded (TAG.collision, ...). */
     tag(bit) {
       rec.pending |= bit;
@@ -98,6 +108,7 @@ export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
       if (ms > LONG_MS) t.long++;
       if (ms > 100) t.over100++;
       if (ms > t.worst) t.worst = ms;
+      if (ms > TOP_MIN_MS) keepTop(rec.top, ms, t.ms - ms, f, tags);
     },
     reset() {
       rec.count = 0;
@@ -105,9 +116,31 @@ export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
       rec.pending = 0;
       const t = rec.total;
       t.frames = t.ms = t.slow = t.long = t.over100 = t.worst = t.marks = 0;
+      rec.top.n = 0;
     },
   };
   return rec;
+}
+
+// A long frame into the top list: a free slot, else the shortest one kept
+// if this one is longer. at: ms played when the frame began.
+function keepTop(top, ms, at, f, tags) {
+  let k = top.n;
+  if (k >= TOP_N) {
+    k = 0;
+    for (let q = 1; q < TOP_N; q++) if (top.ms[q] < top.ms[k]) k = q;
+    if (top.ms[k] >= ms) return;
+  } else top.n++;
+  top.ms[k] = ms;
+  top.at[k] = at;
+  top.steps[k] = f.steps > 255 ? 255 : f.steps;
+  top.work[k] = f.work > 0 ? f.work : 0;
+  top.speed[k] = f.speed;
+  top.x[k] = f.x;
+  top.z[k] = f.z;
+  top.tags[k] = tags;
+  top.sys[k] = f.sys || '';
+  top.sysMs[k] = f.sysMs > 0 ? f.sysMs : 0;
 }
 
 export function tagNames(bits) {
@@ -269,9 +302,21 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     } else L.push('events: none');
   }
   L.push(`since start: ${r0(t.ms / 1000)} s played, ${t.frames} frames, ${t.slow} over 33 ms, ${t.long} over 50 ms, ${t.over100} over 100 ms, worst ${r0(t.worst)} ms, marks ${t.marks}`);
+  const top = rec.top;
+  if (top && top.n) {
+    L.push('longest frames since start (s played, ms, steps, step ms, mph, map x z, tags, slowest part):');
+    const ks = [];
+    for (let k = 0; k < top.n; k++) ks.push(k);
+    ks.sort((a, b) => top.ms[b] - top.ms[a]);
+    for (const k of ks) {
+      const part = top.sys[k] ? `${top.sys[k]} ${r0(top.sysMs[k])}` : '-';
+      L.push(` ${r1(top.at[k] / 1000)} ${r0(top.ms[k])} ${top.steps[k]} ${r0(top.work[k])} ${r0(Math.abs(top.speed[k]) * MPH)} ${r0(top.x[k])} ${r0(top.z[k])} ${tagNames(top.tags[k]) || '-'} ${part}`);
+    }
+  }
   if (info.slowsys) {
     const q = info.slowsys;
-    L.push(`slowest part (one call): ${q.name || '?'} ${r1(q.ms)} ms in the last ${r0(rec.seconds)} s; since start ${q.allName || '?'} ${r1(q.allMs)} ms at ${r0(q.allAt / 1000)} s played`);
+    const when = q.allTitle ? 'behind the title' : `at ${r0(q.allAt / 1000)} s played`;
+    L.push(`slowest part (one call): ${q.name || '?'} ${r1(q.ms)} ms in the last ${r0(rec.seconds)} s; since start ${q.allName || '?'} ${r1(q.allMs)} ms ${when}`);
   }
   if (info.settings) {
     let line = 'settings:';
