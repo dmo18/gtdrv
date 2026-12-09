@@ -32,7 +32,7 @@ function run(id, mph, steer, secs, { preset = 'standard', shape = true, hold = t
 test('power slide: none in town or on small inputs, none in Relaxed, none for the AI', () => {
   for (const id of ['sedan', 'sports', 'suv']) {
     assert.equal(run(id, 45, 1, 1.5).ps, 0, `${id} full wheel at 45 mph`);
-    assert.equal(run(id, 90, 0.6, 1.5).ps, 0, `${id} 60 percent at 90 mph (a lane change)`);
+    assert.equal(run(id, 90, 0.3, 1.5).ps, 0, `${id} 30 percent at 90 mph (a lane change)`);
     assert.equal(run(id, 80, 1, 1.5, { preset: 'relaxed' }).ps, 0, `${id} Relaxed`);
     assert.equal(run(id, 80, 1, 1.5, { shape: false }).ps, 0, `${id} AI driver`);
   }
@@ -72,4 +72,16 @@ test('power slide: the handbrake takes over a power slide', () => {
   V.stepVehicle(r.v, r.c, DT, {});
   assert.equal(r.v.psOn, false);
   assert.equal(r.v.powerSlide, 0);
+});
+
+test('half a wheel at speed turns too (0.25.2, owner: "you turn the wheel and the car still doesn\'t turn enough")', () => {
+  // Sedan, Arcade / Standard, first half second: half a wheel was 8 degrees
+  // at 90 mph and 7 at 110 on 0.25.0; 70 percent was 13 and 12.
+  for (const [mph, half, most] of [[90, 11, 22], [110, 10, 19]]) {
+    assert.ok(run('sedan', mph, 0.5, 0.6).head05 >= half, `half a wheel at ${mph} mph`);
+    assert.ok(run('sedan', mph, 0.7, 0.6).head05 >= most, `70 percent at ${mph} mph`);
+  }
+  // Small corrections stay soft: a tenth of the wheel is still shaped down.
+  assert.ok(Math.abs(V.shapeSteerBySpeed(0.1, 40) - Math.pow(0.1, V.steerShapeExp(40))) < 1e-12);
+  assert.equal(V.shapeSteerBySpeed(1, 40), 1);
 });
