@@ -975,6 +975,7 @@ export function createGraphics(game) {
     }
     scene.remove(warmGroup);
     sys.warmMs += performance.now() - t;
+    sys.warmAt = performance.now(); // page time every program was ready (the feedback report)
     sys.warmPrograms = renderer.info.programs ? renderer.info.programs.length : 0;
     sys.warmDone = true;
   }

@@ -4,6 +4,9 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.32.1 (2026-12-09): the feedback report says how long loading took
+- A new report line: `load: title ready at X s, every shader ready at Y s, Play took Z ms, N programs` (page times from `window.__rwStartMs`, `graphics.warmAt`, `game.playTapMs` set around `finishWarm` in `main.js`). Load time on a real phone could not be measured before (headless runs compile shaders in software).
+- Headless at 1x: title 3.5 s, every shader 7.0 s, Play 44 ms, 46 programs. A long frame whose slowest part is small (for example "final draw 3") spent its time outside the game's code, in the GPU or the page.
 ## 0.32.0 (2026-12-09): visual upgrade rounds 5 and 6: downtown glass, effects, drivers, hero, storms, beach life
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/round5-*).
