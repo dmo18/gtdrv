@@ -91,18 +91,22 @@ test('mesh warmer: one listed mesh every few steps, only where the game draws', 
   assert.ok(w2.done, 'no scene: nothing to warm');
 });
 
-test('mesh warmer: behind the title screen it builds one every step', () => {
+test('mesh warmer: behind the title screen it builds one every other step', () => {
   const made = [];
   const game = { scene: {}, titleCam: { active: true }, kinds: { car: { createMesh: (spec) => made.push(spec.id) } } };
   const w = createWarmer([['car', { id: 'a' }], ['car', { id: 'b' }], ['car', { id: 'c' }], ['car', { id: 'd' }]], 6, 2);
   w.step(game); // step 1: before the phase
   assert.deepEqual(made, []);
-  w.step(game); w.step(game);
+  w.step(game); // step 2
+  assert.deepEqual(made, ['a']);
+  w.step(game); // step 3: the off step (a slow phone runs three a frame)
+  assert.deepEqual(made, ['a']);
+  w.step(game); // step 4
   assert.deepEqual(made, ['a', 'b']);
   game.titleCam.active = false; // play began: back to one every sixth step
-  for (let i = 0; i < 4; i++) w.step(game);
+  for (let i = 0; i < 3; i++) w.step(game); // steps 5 to 7
   assert.deepEqual(made, ['a', 'b']);
-  w.step(game);
+  w.step(game); // step 8
   assert.deepEqual(made, ['a', 'b', 'c']);
 });
 

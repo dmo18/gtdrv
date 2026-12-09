@@ -21,6 +21,9 @@
 // and so is the raster lattice anchored at (x0, z0) (miami.js
 // RASTER_LATTICE): saved positions, ids and placed things keep their
 // meaning.
+// The seed of every real map's build (world/miami.js createMiamiCity; its
+// textures use CITY_SEED + 7, started early in a worker by main.js).
+export const CITY_SEED = 25780;
 export const BOX = { x0: -4505, z0: -3891, x1: 6508, z1: 3891 };
 // The north strip (2026-12-06, owner approved): OSM data past BOX's north
 // edge over the Beach's columns only (miami.json `north`, lat 25.815 to

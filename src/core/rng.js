@@ -1,7 +1,9 @@
 // Small seeded random number generator (mulberry32) so the city and
 // anything else "random" is the same on every device and in tests.
-export function createRng(seed = 1) {
-  let s = seed >>> 0;
+// (state: the generator's whole state, so createRng(seed, state) carries
+// on where another left off, e.g. across a worker.)
+export function createRng(seed = 1, state = null) {
+  let s = state === null ? seed >>> 0 : state >>> 0;
   const next = () => {
     s = (s + 0x6d2b79f5) >>> 0;
     let t = s;
@@ -16,6 +18,7 @@ export function createRng(seed = 1) {
     chance: (p) => next() < p,
     pick: (arr) => arr[Math.floor(next() * arr.length)],
     sign: () => (next() < 0.5 ? -1 : 1),
+    state: () => s,
   };
 }
 

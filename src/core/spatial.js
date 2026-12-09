@@ -211,7 +211,7 @@ export function belowLiveCap(game, reserve = 0) {
 // step `phase` on, so the first real spawn of that spec later costs little.
 // Only where the game draws (game.scene and game.kinds); steps are counted,
 // never timed. While the title screen is up (game.titleCam.active) it builds
-// one a step, so the list is done before Start is tapped instead of over the
+// one every other step, so the list is done before Start is tapped instead of over the
 // first seconds of play (docs/PERF.md, 0.12.0).
 // ---------------------------------------------------------------------------
 export function createWarmer(list, every = 6, phase = 2) {
@@ -244,7 +244,9 @@ export function createWarmer(list, every = 6, phase = 2) {
       if (next >= list.length) return false;
       n++;
       const behindTitle = !!(game && game.titleCam && game.titleCam.active);
-      if (n < phase || (!behindTitle && (n - phase) % every !== 0)) return false;
+      // (Behind the title every other step: at most two a frame on a slow
+      // phone, whose frames run three steps.)
+      if (n < phase || (n - phase) % (behindTitle ? 2 : every) !== 0) return false;
       const kinds = game && game.scene && game.kinds;
       if (!kinds) {
         next = list.length;

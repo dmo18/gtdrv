@@ -16,7 +16,7 @@ export const REEL_MAPS = ['south-beach', 'miami-beach'];
 export const SHOT_S = 5.5; // s of one shot
 export const BLEND_S = 3.5; // s from the last shot to the chase camera (the HUD is back, the player may drive)
 export const SKIP_BLEND_S = 1; // s of the blend after SKIP
-// The quick start (0.25.4, owner rule "driving almost immediately"): one short
+// The quick start (0.26.0, owner rule "driving almost immediately"): one short
 // swoop down to the car with the HUD and controls already up; GAS or a steer
 // ends it at once. Used for every new game.
 export const QUICK_SHOT_S = 2.5;
