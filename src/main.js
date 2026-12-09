@@ -75,7 +75,7 @@ function start(game, blend) {
     showUi(true);
     if (!new URLSearchParams(location.search).has('autostart')) steerNote();
   };
-  // The quick start (core/introreel.js, 0.25.0): one 2.5 s swoop down to the
+  // The quick start (core/introreel.js, 0.25.1): one 2.5 s swoop down to the
   // car with the HUD and controls already up; GAS or a steer ends it at once.
   // Only after a new game's Play (blend), never Continue, never ?autostart.
   const auto = new URLSearchParams(location.search).has('autostart');
