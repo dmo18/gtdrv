@@ -13,6 +13,15 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.0 (2026-12-09): driving in two seconds
+Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
+Measured before (headless, 915x412, new game on South Beach): after Start, a 5.5 s camera shot with no controls, a 3.5 s blend, then a steering question that paused the game. Control came about 9 s of game time after Start, and the first drive waited on a choice.
+What:
+- Quick start (`src/core/introreel.js` `QUICK_*`, `drive()`): every new game's Play gets one 2.5 s swoop down to the car with the HUD and controls up from the first frame, no SKIP and no reel line. GAS (over 0.2) or a real steer (over 0.35) ends it at once with a 0.6 s blend; untouched it blends back in 1.2 s. The cold open (A1) still starts as the camera blends back. The 20 s reel stays in the code for a later trailer or attract mode.
+- No steering question before the first drive: the game starts on the Wheel and a 3 s toast says "Steering: Wheel. Change it in Settings." once (`menu.noteSteering`). `menu.maybeAskSteering` is kept (menu-test uses it).
+- Measured after (same probe): HUD and controls up at once after Start, GAS held at about 2 s wall time ended the swoop and the car was at 48 mph 15 s later, no pause.
+Still wrong: not tried on a phone; the swoop's first frames may sit behind a palm on other starts.
+
 ## 0.24.0 (2026-12-09): visual upgrade, part 1: the player's car
 Owner approved the visual upgrade (realistic cars, Art Deco fronts, varied people, road and beach textures), starting with the player car.
 Still wrong:

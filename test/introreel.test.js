@@ -265,3 +265,66 @@ test('wiring: the tutorial waits while the reel runs, Play starts it, Continue a
     assert.ok(!dash.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f);
   }
 });
+
+// ---- the quick start (0.25.0: driving almost immediately) ----
+import { QUICK_SHOT_S, QUICK_BLEND_S, QUICK_SKIP_BLEND_S } from '../src/core/introreel.js';
+
+test('quick start: one short shot, the camera is back within 4 s, no reel line', () => {
+  assert.ok(QUICK_SHOT_S + QUICK_BLEND_S <= 4, 'swoop plus blend under 4 s');
+  const r = createIntroReel({ seed: 1 });
+  r.start(4958, -124, 1.766, 3, true);
+  assert.ok(r.quick);
+  let steps = 0, lines = 0;
+  while (r.active && steps < 60 * 10) { r.step(DT); steps++; if (r.prompt >= 0) lines++; }
+  assert.ok(Math.abs(steps * DT - (QUICK_SHOT_S + QUICK_BLEND_S)) < 0.05, `ran ${steps * DT} s`);
+  assert.equal(lines, 0);
+  // an ordinary start after a quick one is the full reel again
+  r.start(4958, -124, 1.766);
+  assert.ok(!r.quick);
+  steps = 0;
+  while (r.active && steps < 60 * 40) { r.step(DT); steps++; }
+  assert.ok(Math.abs(steps * DT - REEL_S) < 0.1);
+});
+
+test('quick start: GAS or a real steer ends the swoop; light input and the full reel ignore it', () => {
+  const r = createIntroReel({ seed: 1 });
+  r.start(0, 0, 0, 1, true);
+  r.step(DT);
+  assert.equal(r.drive(0.1, 0.2), false, 'a resting thumb does not end it');
+  assert.equal(r.drive(1, 0), true);
+  assert.equal(r.phase, 'blend');
+  assert.equal(r.drive(1, 0), false, 'once');
+  let steps = 0;
+  while (r.active) { r.step(DT); steps++; }
+  assert.ok(steps * DT <= QUICK_SKIP_BLEND_S + 0.02);
+  r.start(0, 0, 0, 1, true);
+  assert.equal(r.drive(0, -0.8), true, 'a steer ends it too');
+  const full = createIntroReel({ seed: 1 });
+  full.start(0, 0, 0);
+  assert.equal(full.drive(1, 1), false, 'the full reel only ends on SKIP');
+});
+
+test('quick start system: HUD up at once, GAS ends it, the cold open mission starts on the blend', () => {
+  const g = fakeGame(DEFAULT_REGION);
+  g.input = { throttle: 0, steer: 0 };
+  const sys = createIntroReelSystem(g, null);
+  let hud = 0, done = 0, mission = 0;
+  assert.ok(sys.begin(() => hud++, () => done++, { quick: true, onBlend: () => mission++ }));
+  assert.equal(hud, 1, 'HUD and controls before the first step');
+  for (let i = 0; i < 30; i++) sys.fixedUpdate(DT);
+  assert.equal(mission, 0);
+  g.input.throttle = 1;
+  sys.fixedUpdate(DT);
+  assert.equal(mission, 1);
+  for (let i = 0; i < 60 && sys.active; i++) sys.fixedUpdate(DT);
+  assert.ok(!sys.active);
+  assert.equal(done, 1);
+  assert.equal(hud, 1, 'not shown twice');
+  assert.equal(g.rearmed, 1);
+});
+
+test('wiring: a new game starts quick and asks nothing before the first drive', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(!/maybeAskSteering\(\)/.test(main), 'no steering question in the start flow');
+  assert.equal((main.match(/quick: true/g) || []).length, 2, 'cold open and other maps both quick');
+});

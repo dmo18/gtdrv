@@ -67,14 +67,17 @@ function start(game, blend) {
   // (docs/REVAMP.md 6.8); then, on the first visit only, the player may pick
   // how they want to steer. (Skipped for the automated checks, which start
   // with ?autostart.)
+  // 0.25.0: no question before the first drive (owner rule: driving almost
+  // immediately). The game starts on the Wheel; a short toast says where to
+  // change it, once (menu.noteSteering).
+  const steerNote = () => { if (game.menu.noteSteering) game.menu.noteSteering(); };
   const begin = () => {
     showUi(true);
-    if (!new URLSearchParams(location.search).has('autostart')) game.menu.maybeAskSteering();
+    if (!new URLSearchParams(location.search).has('autostart')) steerNote();
   };
-  // The guided start (core/introreel.js): shots over South Beach and three
-  // prompts, SKIP at any time; the HUD returns as it blends to the chase
-  // camera, and the steering question comes when it is over. Only after a
-  // new game's Play (blend), never Continue, never ?autostart.
+  // The quick start (core/introreel.js, 0.25.0): one 2.5 s swoop down to the
+  // car with the HUD and controls already up; GAS or a steer ends it at once.
+  // Only after a new game's Play (blend), never Continue, never ?autostart.
   const auto = new URLSearchParams(location.search).has('autostart');
   // On the story map (South Beach) the cold open replaces the reel and the
   // gate intro (docs/DESIGN_PLAY.md 2.5, owner decision 2): the reel's best
@@ -84,14 +87,14 @@ function start(game, blend) {
   const storyMap = !!(game.story && game.story.on);
   if (blend && !auto && co && co.ready()) {
     co.prepare();
-    if (game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering(), { shots: 1, onBlend: () => co.begin() })) {
+    if (game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, onBlend: () => co.begin() })) {
       if (game.titleCam) game.titleCam.stop();
     } else {
       if (game.titleCam) game.titleCam.stop();
       begin();
       co.begin();
     }
-  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering())) {
+  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true })) {
     if (game.titleCam) game.titleCam.stop();
   } else if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
   else {
