@@ -473,7 +473,7 @@ const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arca
 //             floor of hbRecMin rad/s
 //   ps*       the power slide (owner 2026-12-09, "steering is not responsive
 //             enough, especially at high speed"): the player's hard steer
-//             (shaped steer past psIn; 0.7 in 0.25.0, 0.4 in 0.25.2, 0.6 with a smaller, slower slide since 0.31.2) from psV[0] to psV[1] m/s swings the
+//             (shaped steer past psIn; 0.7 in 0.25.0, 0.4 in 0.25.2, 0.6 with a smaller, slower slide since 0.31.5) from psV[0] to psV[1] m/s swings the
 //             tail out like the handbrake, up to psSlide rad at full input,
 //             at psRate rad/s, with no handbrake. While it slides the path
 //             turns up to psCourse times the steering's turn (the slide
@@ -881,7 +881,7 @@ export function steerShapeExp(u) {
   return rise === 0 ? 1 : 1 + rise * t * t * (3 - 2 * t);
 }
 export const MID = [0.25, 0.6];
-// Off since 0.31.2 (owner 2026-12-09: "trigger happy and impossible to control" at high speed): the
+// Off since 0.31.5 (owner 2026-12-09: "trigger happy and impossible to control" at high speed): the
 // catch-up made a half wheel turn almost as a linear wheel, on top of the 34 degree wheel.
 export const MID_ON = false;
 export function shapeSteerBySpeed(x, u) {

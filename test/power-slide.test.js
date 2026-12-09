@@ -33,7 +33,7 @@ test('power slide: none in town or on small inputs, none in Relaxed, none for th
   for (const id of ['sedan', 'sports', 'suv']) {
     assert.equal(run(id, 45, 1, 1.5).ps, 0, `${id} full wheel at 45 mph`);
     assert.equal(run(id, 90, 0.3, 1.5).ps, 0, `${id} 30 percent at 90 mph (a lane change)`);
-    assert.equal(run(id, 90, 0.6, 1.5).ps, 0, `${id} 60 percent at 90 mph (0.31.2: a held curve)`);
+    assert.equal(run(id, 90, 0.6, 1.5).ps, 0, `${id} 60 percent at 90 mph (0.31.5: a held curve)`);
     assert.equal(run(id, 80, 1, 1.5, { preset: 'relaxed' }).ps, 0, `${id} Relaxed`);
     assert.equal(run(id, 80, 1, 1.5, { shape: false }).ps, 0, `${id} AI driver`);
   }
@@ -43,7 +43,7 @@ test('power slide: a full wheel at speed swings the tail out 7 to 16 degrees and
   for (const id of ['sedan', 'sports', 'compact', 'police', 'muscle']) {
     for (const mph of [70, 100]) {
       const r = run(id, mph, 1, 1.5);
-      // 0.31.2 (owner: "trigger happy and impossible to control"): was 10 to 21 degrees.
+      // 0.31.5 (owner: "trigger happy and impossible to control"): was 10 to 21 degrees.
       assert.ok(r.ps >= 7 && r.ps <= 16, `${id} at ${mph} mph: slide ${r.ps.toFixed(1)} deg`);
       assert.ok(r.slip < 4, `${id} at ${mph} mph: only the slide it asked for (${r.slip.toFixed(1)} deg past it)`);
       // At 100 mph the planted car alone turned 21 degrees in the first half second.
@@ -76,7 +76,7 @@ test('power slide: the handbrake takes over a power slide', () => {
   assert.equal(r.v.powerSlide, 0);
 });
 
-test('steering at speed is progressive: no snap from part of the wheel, a strong full wheel (0.31.2)', () => {
+test('steering at speed is progressive: no snap from part of the wheel, a strong full wheel (0.31.5)', () => {
   // Owner 2026-12-09: "Steering, especially at high speed, is a mess. Trigger happy and
   // impossible to control." On 0.31.1 the sedan at 100 mph turned 4 degrees in the first half
   // second at 30 percent and 12 at 50 (three times as much), with the tail already sliding.

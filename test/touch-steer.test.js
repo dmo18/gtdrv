@@ -65,7 +65,7 @@ test('rotation about the center: dragging down the right side turns right, up th
   assert.ok(down > 0.9, String(down)); // 60 degrees clockwise: full right (50 is full)
   const up = run(pts.slice().reverse()).out.at(-1);
   assert.ok(up < -0.9, String(up));
-  // owner 2026-12-09 (deliberate, "the car doesn't turn enough"): was 60, then 34; 50 since 0.31.2
+  // owner 2026-12-09 (deliberate, "the car doesn't turn enough"): was 60, then 34; 50 since 0.31.5
   // (owner: "trigger happy and impossible to control" at high speed).
   assert.equal(ROT_FULL_DEG, 50);
 });

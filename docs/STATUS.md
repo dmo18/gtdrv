@@ -4,11 +4,21 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.31.5 (2026-12-09): less memory on a long drive
-- The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).
-- Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 64 MB at the end instead of about 83 MB. A sea wall cell with no line (most of the map) now shares one record (`EMPTY_RAW`, `src/world/edgelines.js`). What still grows is small per-cell caches (ground), bounded by the map.
-- Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
-- Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
+## 0.31.5 (2026-12-09): calm, predictable steering at high speed
+Still wrong:
+- Not played on a phone. Proof is node tests and the touch and feel scripts.
+What:
+- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
+
+| wheel | 30% | 50% | 70% | 90% | full |
+|---|---|---|---|---|---|
+| 0.31.4 | 4 | 12 | 23 | 33 | 39 |
+| 0.31.5 | 4 | 7 | 12 | 24 | 31 |
+
+- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
+
 
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
@@ -20,22 +30,11 @@
 - Measured (headless, Low, the 14-round city tour with GC): heap 57 MB at the end (64 MB at 0.31.2, about 83 MB before 0.31.2).
 - Tests: the turned-wall test now asks for one capsule and checks hits along it and a miss beside it; the lazy-lot tests compare capsules too. All 2,117 unit tests and 247 speed tests pass.
 
-## 0.31.2 (2026-12-09): calm, predictable steering at high speed
-Still wrong:
-- Not played on a phone. Proof is node tests and the touch and feel scripts.
-What:
-- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
-- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
-- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
-
-| wheel | 30% | 50% | 70% | 90% | full |
-|---|---|---|---|---|---|
-| 0.31.1 | 4 | 12 | 23 | 33 | 39 |
-| 0.31.2 | 4 | 7 | 12 | 24 | 31 |
-
-- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
-
-
+## 0.31.2 (2026-12-09): less memory on a long drive
+- The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).
+- Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 64 MB at the end instead of about 83 MB. A sea wall cell with no line (most of the map) now shares one record (`EMPTY_RAW`, `src/world/edgelines.js`). What still grows is small per-cell caches (ground), bounded by the map.
+- Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
+- Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
 ## 0.31.1 (2026-12-09): a chasing cop that crashes pays "Cop wiped out"
 Still wrong:
 - Not played on a phone. Proof is node tests and the chase-wipe seen script (2 of 2 cop crashes paid, 600 points, in about 750 m at three stars).
