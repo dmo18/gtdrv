@@ -1263,28 +1263,28 @@ FACES.midsize = {
   head: { q: [0.5, 0.94], f: [0.6, 0.88], e: 5, slant: 0.04, taper: 0.2, bulge: 0.006, lift: 0.006, ind: 0.9, units: 'proj', drl: true, rim: 0.05 },
   grille: { q: [-0.48, 0.48], f: [0.28, 0.76], e: 6, lift: 0.005, bezel: CHROME, slats: 4 },
   intake: { q: [-0.6, 0.6], f: [0.07, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.42, 0.95], f: [0.66, 0.9], e: 6, slant: 0.0, taper: 0.1, bulge: 0.005, lift: 0.006, rev: 0.5, bar: true },
+  tail: { q: [0.42, 0.95], f: [0.66, 0.9], e: 6, slant: 0.0, taper: 0.1, bulge: 0.005, lift: 0.006, rev: 0.5, bar: true, units: 'ring' },
   plateF: null, plateR: 0.42,
 };
 FACES.suv = {
   head: { q: [0.56, 0.97], f: [0.64, 0.86], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9, drl: 'L' },
   grille: { q: [-0.54, 0.54], f: [0.3, 0.88], e: 9, lift: 0.006, bezel: CHROME, slats: 3 },
   intake: { q: [-0.6, 0.6], f: [0.06, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.74, 0.985], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.76, bar: false },
+  tail: { q: [0.74, 0.985], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.76, bar: false, units: 'blocks' },
   plateF: null, plateR: 0.34,
 };
 FACES.pickup = {
-  head: { q: [0.6, 0.97], f: [0.55, 0.86], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9 },
+  head: { q: [0.6, 0.97], f: [0.55, 0.86], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9, units: 'quad', drl: true, rim: 0.06 },
   grille: { q: [-0.55, 0.55], f: [0.3, 0.88], e: 9, lift: 0.006, bezel: 0x2a2c30, slats: 3, rings: true },
   intake: { q: [-0.62, 0.62], f: [0.05, 0.2], e: 7, lift: 0.003 },
-  tail: { q: [0.82, 0.975], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.84, bar: false },
+  tail: { q: [0.75, 0.975], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.84, bar: false, units: 'blocks' },
   plateF: null, plateR: 0.3,
 };
 FACES.crewcab = {
-  head: { q: [0.58, 0.97], f: [0.55, 0.88], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9 },
+  head: { q: [0.58, 0.97], f: [0.55, 0.88], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9, units: 'proj', drl: true, rim: 0.06 },
   grille: { q: [-0.56, 0.56], f: [0.3, 0.9], e: 9, lift: 0.006, bezel: CHROME, slats: 2 },
   intake: { q: [-0.62, 0.62], f: [0.05, 0.2], e: 7, lift: 0.003 },
-  tail: { q: [0.82, 0.975], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.84, bar: false },
+  tail: { q: [0.75, 0.975], f: [0.5, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.84, bar: false, units: 'blocks' },
   plateF: null, plateR: 0.3,
 };
 // The other thirteen (task FLEET): wide grilles, wide lamps, rear plates.
@@ -1293,7 +1293,7 @@ FACES.compact = {
   grille: { q: [-0.44, 0.44], f: [0.32, 0.7], e: 5, lift: 0.005, bezel: CHROME, slats: 3 },
   intake: { q: [-0.6, 0.6], f: [0.07, 0.24], e: 6, lift: 0.003 },
   // Tall lamps up the hatch's corners.
-  tail: { q: [0.66, 0.985], f: [0.5, 0.95], e: 4, slant: 0.03, taper: 0.2, bulge: 0.006, lift: 0.006, rev: 0.74, bar: false },
+  tail: { q: [0.66, 0.985], f: [0.5, 0.95], e: 4, slant: 0.03, taper: 0.2, bulge: 0.006, lift: 0.006, rev: 0.74, bar: false, units: 'ring' },
   plateF: null, plateR: 0.42,
 };
 FACES.sedan = {
@@ -1309,42 +1309,42 @@ FACES.crossover = {
   head: { q: [0.5, 0.975], f: [0.66, 0.86], e: 5, slant: 0.05, taper: 0.3, bulge: 0.008, lift: 0.006, ind: 0.9, drl: 'L' },
   grille: { q: [-0.48, 0.48], f: [0.3, 0.8], e: 7, lift: 0.005, bezel: CHROME, slats: 3 },
   intake: { q: [-0.62, 0.62], f: [0.06, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.55, 0.93], f: [0.6, 0.9], e: 6, bulge: 0.005, lift: 0.006, rev: 0.7, bar: true },
+  tail: { q: [0.55, 0.93], f: [0.6, 0.9], e: 6, bulge: 0.005, lift: 0.006, rev: 0.7, bar: true, units: 'bar' },
   plateF: null, plateR: 0.36,
 };
 FACES.muscle = {
-  head: { q: [0.58, 0.95], f: [0.5, 0.82], e: 6, bulge: 0.008, lift: 0.006, ind: 2 },
+  head: { q: [0.58, 0.95], f: [0.5, 0.82], e: 6, bulge: 0.008, lift: 0.006, ind: 2, units: 'round', rim: 0.06 },
   grille: { q: [-0.58, 0.58], f: [0.42, 0.86], e: 8, lift: 0.004, bezel: 0x1a1c1f, slats: 2 },
   intake: { q: [-0.56, 0.56], f: [0.08, 0.28], e: 6, lift: 0.003 },
-  tail: { q: [0.16, 0.97], f: [0.56, 0.86], e: 8, bulge: 0.006, lift: 0.006, rev: 0.12, bar: false },
+  tail: { q: [0.16, 0.97], f: [0.56, 0.86], e: 8, bulge: 0.006, lift: 0.006, rev: 0.12, bar: false, units: 'bar' },
   plateF: null, plateR: 0.36,
 };
 FACES.sports = {
   head: { q: [0.5, 0.97], f: [0.58, 0.8], e: 3, slant: 0.12, taper: 0.4, bulge: 0.01, lift: 0.006, ind: 0.9, drl: 'L' },
   grille: { q: [-0.4, 0.4], f: [0.2, 0.46], e: 6, lift: 0.004, bezel: 0x1a1c1f, slats: 2, slatHex: 0x2a2c30 },
   intake: { q: [-0.66, 0.66], f: [0.07, 0.2], e: 6, lift: 0.003 },
-  tail: { q: [0.44, 0.98], f: [0.6, 0.82], e: 4, slant: 0.05, bulge: 0.006, lift: 0.006, rev: 0.5, bar: false },
+  tail: { q: [0.44, 0.98], f: [0.6, 0.82], e: 4, slant: 0.05, bulge: 0.006, lift: 0.006, rev: 0.5, bar: false, units: 'ring' },
   plateF: null, plateR: 0.34,
 };
 FACES.convertible = {
   head: { q: [0.5, 0.975], f: [0.58, 0.86], e: 4, slant: 0.05, taper: 0.4, bulge: 0.008, lift: 0.006, ind: 0.9, drl: 'L' },
   grille: { q: [-0.46, 0.46], f: [0.3, 0.74], e: 5, lift: 0.005, bezel: CHROME, slats: 4 },
   intake: { q: [-0.56, 0.56], f: [0.07, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.4, 0.985], f: [0.64, 0.9], e: 6, slant: 0.02, taper: 0.2, bulge: 0.006, lift: 0.006, rev: 0.52, bar: true },
+  tail: { q: [0.4, 0.985], f: [0.64, 0.9], e: 6, slant: 0.02, taper: 0.2, bulge: 0.006, lift: 0.006, rev: 0.52, bar: true, units: true },
   plateF: null, plateR: 0.4,
 };
 FACES.minivan = {
   head: { q: [0.48, 0.975], f: [0.62, 0.9], e: 3.4, slant: 0.06, taper: 0.35, bulge: 0.01, lift: 0.006, ind: 0.9, drl: 'L' },
   grille: { q: [-0.42, 0.42], f: [0.4, 0.74], e: 5, lift: 0.005, bezel: CHROME, slats: 2 },
   intake: { q: [-0.62, 0.62], f: [0.06, 0.28], e: 6, lift: 0.003 },
-  tail: { q: [0.74, 0.94], f: [0.6, 0.96], e: 5, bulge: 0.005, lift: 0.006, rev: 0.82, bar: false },
+  tail: { q: [0.74, 0.94], f: [0.6, 0.96], e: 5, bulge: 0.005, lift: 0.006, rev: 0.82, bar: false, units: 'ring' },
   plateF: null, plateR: 0.36,
 };
 FACES.van = {
-  head: { q: [0.56, 0.97], f: [0.56, 0.9], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9 },
+  head: { q: [0.56, 0.97], f: [0.56, 0.9], e: 7, bulge: 0.008, lift: 0.006, ind: 0.9, units: 'proj', drl: true, rim: 0.06 },
   grille: { q: [-0.52, 0.52], f: [0.32, 0.88], e: 8, lift: 0.006, bezel: CHROME, slats: 3 },
   intake: { q: [-0.62, 0.62], f: [0.06, 0.22], e: 7, lift: 0.003 },
-  tail: { q: [0.8, 0.95], f: [0.45, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.86, bar: false },
+  tail: { q: [0.8, 0.95], f: [0.45, 0.95], e: 7, bulge: 0.004, lift: 0.006, rev: 0.86, bar: false, units: 'blocks' },
   plateF: null, plateR: 0.3,
 };
 FACES.truck = {
@@ -1541,19 +1541,7 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
     for (const side of [1, -1]) {
       if (near) bezel(acc, sh, fr, t, side, 0.06, 0x18090a, CLS.CHROME, NB);
       if (near && t.units) {
-        // Visual upgrade (0.24.0): a smoked red housing (cell 4, never lit)
-        // with lit parts inside it, as a modern lamp: two light-guide
-        // strips, a clear reverse block at the inner end and an amber
-        // indicator at the outer end. Lens cells as below.
-        lens(tailAcc, sh, fr, t, side, () => 4, WHITE, 0, N);
-        const qr = t.q[1] - t.q[0], fr2 = t.f[1] - t.f[0];
-        const top = t.lift + (t.bulge || 0) + 0.003;
-        const qs = t.q[0] + qr * 0.24, qe = t.q[1] - qr * 0.13;
-        for (const [a, b] of [[0.2, 0.36], [0.56, 0.72]]) {
-          lens(tailAcc, sh, fr, { q: [qs, qe], f: [t.f[0] + fr2 * a, t.f[0] + fr2 * b], e: 8, slant: t.slant, lift: top }, side, redCell, WHITE, 0, 12);
-        }
-        lens(tailAcc, sh, fr, { q: [t.q[0] + qr * 0.04, t.q[0] + qr * 0.19], f: [t.f[0] + fr2 * 0.18, t.f[0] + fr2 * 0.78], e: 5, lift: top }, side, () => 1, WHITE, 0, 10);
-        lens(tailAcc, sh, fr, { q: [t.q[1] - qr * 0.1, t.q[1] - qr * 0.03], f: [t.f[0] + fr2 * 0.18, t.f[0] + fr2 * 0.78], e: 5, lift: top }, side, () => 2, WHITE, 0, 10);
+        tailUnits(tailAcc, sh, fr, t, side, N);
         continue;
       }
       // Cells: 0 red (left), 3 red (right), 1 reverse, 2 indicator.
@@ -1567,7 +1555,7 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
     if (t.bar) {
       const fy = t.f[0] + (t.f[1] - t.f[0]) * 0.55;
       // With lamp units the bar is a thin light guide joining the inner strips.
-      const bh = near && t.units ? 0.012 : 0.022;
+      const bh = near && t.units ? (t.units === 'bar' ? 0.016 : 0.012) : 0.022;
       lens(tailAcc, sh, fr, { q: [-t.q[0] - 0.02, t.q[0] + 0.02], f: [fy - bh, fy + bh], e: 8, lift: 0.006 }, 1, redCell, WHITE, 0, near ? 16 : 8);
     }
     plateQuad(tailAcc, sh, fr, F.plateR, 0.24, 0.058);
@@ -1575,6 +1563,62 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
     if (near) lens(acc, sh, fr, { q: [-0.62, 0.62], f: [0.06, 0.22], e: 6, lift: 0.004 }, 1, null, TRIM, CLS.TRIM, NB);
   }
 }
+
+// Visual upgrade: modern tail lamp units at near LOD. A smoked red housing
+// (cell 4, never lit) with lit parts inside it. Cells: 0 / 3 red (by
+// side), 1 reverse, 2 indicator. Variants (t.units):
+//   true     two horizontal light-guide strips (0.24.0, the sedan),
+//   'ring'   a C-shaped guide open toward the car's center,
+//   'bar'    one strip at the light bar's height (joins the trunk bar),
+//   'blocks' stacked blocks up a tall corner lamp (trucks, vans) with a
+//            light guide down the outer edge.
+const redCellT = (c) => (c[2] > 0 ? 3 : 0);
+function tailUnits(tailAcc, sh, fr, t, side, N) {
+  lens(tailAcc, sh, fr, t, side, () => 4, WHITE, 0, N);
+  const qr = t.q[1] - t.q[0], fr2 = t.f[1] - t.f[0];
+  const top = t.lift + (t.bulge || 0) + 0.003;
+  const Q = (a) => t.q[0] + qr * a, F = (a) => t.f[0] + fr2 * a;
+  const u = t.units;
+  if (u === 'ring') {
+    // A lit ring, then a smoked core on top of it that runs out past the
+    // ring's inner end: a C open toward the center.
+    const rq = 0.028 / sh.hw, rf = 0.028 / Math.max(0.1, fr.yt - fr.yb);
+    const q0 = Q(0.2), q1 = Q(0.93), f0 = F(0.14), f1 = F(0.88);
+    lens(tailAcc, sh, fr, { q: [q0, q1], f: [f0, f1], e: 4, slant: t.slant, taper: (t.taper || 0) * 0.6, lift: top }, side, redCellT, WHITE, 0, 16);
+    lens(tailAcc, sh, fr, { q: [Q(0.12), q1 - rq], f: [f0 + rf, f1 - rf], e: 5, slant: t.slant, taper: (t.taper || 0) * 0.6, lift: top + 0.002 }, side, () => 4, WHITE, 0, 12);
+    // Reverse block inside the C, indicator at the inner end.
+    lens(tailAcc, sh, fr, { q: [Q(0.38), Q(0.72)], f: [F(0.4), F(0.62)], e: 6, lift: top + 0.004 }, side, () => 1, WHITE, 0, 8);
+    lens(tailAcc, sh, fr, { q: [Q(0.03), Q(0.15)], f: [F(0.22), F(0.78)], e: 5, lift: top }, side, () => 2, WHITE, 0, 8);
+    return;
+  }
+  if (u === 'bar') {
+    // One bright strip at the trunk bar's height (fascia: 0.55), a lower
+    // outline strip, reverse and indicator blocks under it.
+    const fy = F(0.55), h = 0.016 / Math.max(0.1, fr.yt - fr.yb);
+    lens(tailAcc, sh, fr, { q: [t.q[0] - 0.02, Q(0.95)], f: [fy - h, fy + h], e: 8, slant: t.slant, lift: top }, side, redCellT, WHITE, 0, 12);
+    lens(tailAcc, sh, fr, { q: [Q(0.5), Q(0.92)], f: [F(0.74), F(0.86)], e: 8, slant: t.slant, lift: top }, side, redCellT, WHITE, 0, 8);
+    lens(tailAcc, sh, fr, { q: [Q(0.06), Q(0.3)], f: [F(0.14), F(0.4)], e: 6, lift: top }, side, () => 1, WHITE, 0, 8);
+    lens(tailAcc, sh, fr, { q: [Q(0.6), Q(0.92)], f: [F(0.14), F(0.34)], e: 6, lift: top }, side, () => 2, WHITE, 0, 8);
+    return;
+  }
+  if (u === 'blocks') {
+    lens(tailAcc, sh, fr, { q: [Q(0.74), Q(0.93)], f: [F(0.05), F(0.95)], e: 8, lift: top }, side, redCellT, WHITE, 0, 10);
+    for (const [a, b, cell] of BLOCKS) {
+      lens(tailAcc, sh, fr, { q: [Q(0.1), Q(0.64)], f: [F(a), F(b)], e: 6, lift: top }, side, cell, WHITE, 0, 8);
+    }
+    return;
+  }
+  // true: two light-guide strips, a clear reverse block at the inner end
+  // and an amber indicator at the outer end.
+  const qs = Q(0.24), qe = t.q[1] - qr * 0.13;
+  for (const [a, b] of [[0.2, 0.36], [0.56, 0.72]]) {
+    lens(tailAcc, sh, fr, { q: [qs, qe], f: [F(a), F(b)], e: 8, slant: t.slant, lift: top }, side, redCellT, WHITE, 0, 12);
+  }
+  lens(tailAcc, sh, fr, { q: [Q(0.04), Q(0.19)], f: [F(0.18), F(0.78)], e: 5, lift: top }, side, () => 1, WHITE, 0, 10);
+  lens(tailAcc, sh, fr, { q: [t.q[1] - qr * 0.1, t.q[1] - qr * 0.03], f: [F(0.18), F(0.78)], e: 5, lift: top }, side, () => 2, WHITE, 0, 10);
+}
+// Stacked blocks of the 'blocks' tail: red top, clear reverse, amber.
+const BLOCKS = [[0.6, 0.94, redCellT], [0.36, 0.54, () => 1], [0.06, 0.3, () => 2]];
 
 // Fender lips: a rolled edge around each wheel arch, so the fenders read
 // as pressed panels that hug the tires.
@@ -2999,7 +3043,7 @@ export function buildWheel(wr, tw, spokes = 5, rimHex = 0xc9cdd2, kind = 'plain'
     return acc.build();
   }
   const tread = [lin(0x1e1e1f), lin(0x0d0d0e)];
-  const wall = lin(0x1b1b1d), wallHi = lin(0x2c2c2e);
+  const wall = lin(0x222224), wallHi = lin(0x333336);
   const o = { col: wall, cls: CLS.RUBBER };
   // The light wheel (seg under 16): the tire's shoulders merged; trim 4
   // also drops the inner sidewall.
