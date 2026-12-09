@@ -19,7 +19,7 @@ import { BIKE_SPECS } from './bikes.js'; // the two motorcycles, merged with the
 import { wetGrip, wetUnderSteer, wetBrake, wetTopSpeed, windPush, lightnessOfMass } from '../core/weather.js';
 import { groundFn, SEA_LEVEL } from '../world/ground.js';
 import { PRESETS, setActivePreset, activePreset, presetValues, validPreset } from '../core/handlingpreset.js';
-import { feelOf, turnShare, driftAsk, softShare, DRIFT, CRASH_FEEL } from '../core/feelprofile.js';
+import { feelOf, turnShare, driftAsk, softShare, DRIFT, CRASH_FEEL, powerSlideShare } from '../core/feelprofile.js';
 
 const WIND = { x: 0, z: 0 };
 
@@ -1081,7 +1081,7 @@ export function stepVehicle(v, controls, dt, world) {
     const as = v.steer < 0 ? -v.steer : v.steer;
     if (as > H.psIn) {
       const q = ((as - H.psIn) / (1 - H.psIn)) * Math.min(1, (vf0 - H.psV[0]) / (H.psV[1] - H.psV[0]));
-      psAsk = (v.steer < 0 ? -H.psSlide : H.psSlide) * pv.psK * q * wet;
+      psAsk = (v.steer < 0 ? -H.psSlide : H.psSlide) * pv.psK * (F ? powerSlideShare(s) : 1) * q * wet;
     }
   }
   v.powerSlide = psAsk;
