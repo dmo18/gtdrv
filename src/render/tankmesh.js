@@ -29,7 +29,7 @@ const IDLER = [3.3, 0.72, 0.34], SPROCKET = [-3.3, 0.74, 0.38];
 const WHEELS_X = [-2.55, -1.55, -0.55, 0.45, 1.45, 2.45];
 const WHEEL_Y = 0.46, WHEEL_R = 0.36;
 const ROLLERS_X = [-1.8, 0.2, 2.0];
-const TW = 0.62, TT = 0.08;
+const TW = 0.62, TT = 0.1;
 
 // Inner surface of the loop, clockwise seen from +z: top run forward,
 // round the idler, bottom run back under the wheels, round the sprocket.
@@ -97,13 +97,22 @@ function roadWheel(k, x, y, zc, r, w, side, hex, teeth = 0) {
   k.setRig(code, [x, y, zc], [0, 0, -1 / r]);
   const half = (z0, dir) => {
     k.lathe([
-      { pts: [[0, 0], [0, r * 0.3]], hex: METAL, cls: A },
+      { pts: [[0, 0], [0, r * 0.3]], hex: shade(hex, 0.8), cls: L },
       { pts: [[0, r * 0.3], [0.03, r * 0.42], [0.05, r * 0.82]], hex, cls: L },
       { pts: [[0.05, r * 0.82], [0.05, r * 0.92], [0.09, r], [w * 0.5, r], [w * 0.5, r * 0.82]], hex: RUBBER, cls: R },
     ], r < 0.15 ? 7 : 12, [x, y, z0], [0, 0, dir]);
   };
   half(zc - w, 1);
   half(zc + w, -1);
+  if (k.q > 0.8 && r > 0.2 && !teeth) {
+    // Hub cap and bolt ring on the outer face.
+    const zo = zc + side * w, dir = side;
+    k.lathe([{ pts: [[0, r * 0.3], [0.04, r * 0.2], [0.065, 0]], hex: shade(hex, 0.75), cls: L }], 8, [x, y, zo], [0, 0, dir]);
+    for (let b = 0; b < 4; b++) {
+      const a = (b / 4) * Math.PI * 2 + 0.4;
+      k.box(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, zo + dir * 0.03, 0.035, 0.035, 0.03, DARK, A);
+    }
+  }
   if (teeth) {
     for (let t = 0; t < teeth; t++) {
       const a = (t / teeth) * Math.PI * 2;
@@ -135,7 +144,10 @@ function buildHull(k, spec, col, police) {
   // Belly between the tracks, lower front plate.
   k.prism([[-3.45, 0.5], [2.9, 0.42], [3.5, 0.92], [3.5, 1.02], [-3.5, 1.02]], -1.08, 1.08, lower, L);
   // Upper hull over the sponsons: long glacis, slightly rising deck.
-  k.prism([[-3.58, 1.0], [3.55, 1.0], [3.62, 1.08], [1.7, 1.56], [-3.3, 1.63], [-3.6, 1.42]], -1.74, 1.74, col, L);
+  // Upper hull: a bevelled armor box, the long glacis in front, side plates
+  // leaning in, a short rear slope; a weld seam band where they meet.
+  k.slab([[3.62, -1.74], [3.62, 1.74], [-3.6, 1.74], [-3.6, -1.74]], [[3.62, -1.74], [3.62, 1.74], [-3.6, 1.74], [-3.6, -1.74]], 1.0, 1.1, shade(col, 0.92), L, { top: false });
+  k.slab([[3.62, -1.74], [3.62, 1.74], [-3.6, 1.74], [-3.6, -1.74]], [[1.7, -1.56], [1.7, 1.56], [-3.3, 1.58], [-3.3, -1.58]], 1.1, 1.6, col, L, { bottom: false });
   // Fenders over the track ends.
   for (const s of [-1, 1]) {
     k.hexa([[3.55, 1.06, 1.1 * s], [3.95, 0.98, 1.1 * s], [3.95, 0.98, 1.78 * s], [3.55, 1.06, 1.78 * s],
@@ -172,8 +184,8 @@ function buildHull(k, spec, col, police) {
   k.box(-3.62, 1.32, 0, 0.06, 0.18, 1.8, DARK, T);
   if (k.q > 0.8) {
     k.sweep([[-3.0, 1.66, -0.9], [-3.2, 1.67, -0.2], [-3.2, 1.67, 0.4], [-3.0, 1.66, 0.9], [-2.2, 1.66, 0.9]], 0.03, 0x2a2a28, A, 5, false);
-    k.rbox(-3.68, 1.12, -0.4, 0.12, 0.3, 0.2, OLIVE, L, 0.3, 4);
-    k.rbox(-3.68, 1.12, -0.65, 0.12, 0.3, 0.2, OLIVE, L, 0.3, 4);
+    k.pod(-3.68, 1.12, -0.4, 0.12, 0.3, 0.2, OLIVE, L, 0.3, 4);
+    k.pod(-3.68, 1.12, -0.65, 0.12, 0.3, 0.2, OLIVE, L, 0.3, 4);
   }
 }
 
@@ -208,14 +220,22 @@ function buildTurret(k, col, police) {
     }
     k.tube([-1.95, 0.72, 0.85 * s], [-1.95, 2.6, 0.85 * s], 0.012, 0.006, DARK, T, 4, false);
   }
+  // Turret side bins and lifting eyes.
+  if (k.q > 0.8) {
+    for (const s of [-1, 1]) {
+      k.box(-0.75, 0.36, 1.33 * s, 1.1, 0.32, 0.14, shade(col, 0.88), L);
+      k.box(-0.75, 0.53, 1.33 * s, 1.14, 0.03, 0.17, shade(col, 0.8), L);
+      k.tube([0.55, 0.72, 0.85 * s], [0.55, 0.8, 0.85 * s], 0.035, 0.035, DARK, A, 5, false);
+    }
+  }
   // Bustle basket with a rolled tarp and boxes.
   k.sweep([[-2.2, 0.62, 1.0], [-2.85, 0.62, 0.95], [-2.85, 0.62, -0.95], [-2.2, 0.62, -1.0]], 0.025, DARK, A, 5, false);
   k.sweep([[-2.2, 0.3, 1.0], [-2.85, 0.3, 0.95], [-2.85, 0.3, -0.95], [-2.2, 0.3, -1.0]], 0.025, DARK, A, 5, false);
   if (k.q > 0.8) {
     for (const z of [-0.9, 0, 0.9]) k.tube([-2.85, 0.28, z], [-2.85, 0.64, z], 0.02, 0.02, DARK, A, 4, false);
     k.lathe([{ pts: [[-0.85, 0], [-0.85, 0.16], [0.85, 0.16], [0.85, 0]], hex: OLIVE, cls: R }], 10, [-2.55, 0.55, 0], [0, 0, 1]);
-    k.rbox(-2.5, 0.42, 0.55, 0.5, 0.3, 0.4, shade(OLIVE, 1.2), L, 0.2, 4);
-    k.rbox(-2.5, 0.42, -0.5, 0.5, 0.3, 0.5, 0x4a4a3a, L, 0.2, 4);
+    k.pod(-2.5, 0.42, 0.55, 0.5, 0.3, 0.4, shade(OLIVE, 1.2), L, 0.2, 4);
+    k.pod(-2.5, 0.42, -0.5, 0.5, 0.3, 0.5, 0x4a4a3a, L, 0.2, 4);
   }
   if (police) {
     for (const s of [-1, 1]) k.box(-0.3, 0.32, 1.27 * s, 2.0, 0.14, 0.04, WHITE, L);
