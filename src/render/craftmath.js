@@ -90,7 +90,10 @@ function lattice(rng, period) {
 // The shared craft detail texture, RGBA bytes, size x size, tiling:
 // R panel seams, G rivet dots, B grime (0.5 = neutral), A large soft
 // blobs for camouflage. Panels come from a seeded split of a 4 x 4 grid.
-export function detailPixels(size = 512, seed = 7) {
+// The game's one texture is DETAIL_SIZE at DETAIL_SEED (hullkit.js); the
+// texture worker paints the same pixels off the main thread (texworker.js).
+export const DETAIL_SIZE = 512, DETAIL_SEED = 7;
+export function detailPixels(size = DETAIL_SIZE, seed = DETAIL_SEED) {
   const rng = createRng(seed);
   const px = new Uint8Array(size * size * 4);
   const seam = new Float32Array(size * size);

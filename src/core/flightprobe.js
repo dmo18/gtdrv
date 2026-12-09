@@ -186,6 +186,12 @@ export function createFlightProbe(game, opts = {}) {
         settings: game.progress ? game.progress.settings : null,
         errors: errs,
         slowsys: slow.allMs > 0 ? slow : null,
+        load: {
+          titleMs: typeof window !== 'undefined' && window.__rwStartMs > 0 ? window.__rwStartMs : 0,
+          playMs: game.playTapMs >= 0 ? game.playTapMs : -1,
+          shadersMs: gr && gr.warmAt > 0 ? gr.warmAt : 0,
+          programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
+        },
       });
     },
   };

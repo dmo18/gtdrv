@@ -244,3 +244,12 @@ test('flight probe: a slow call behind the title says so, and a frame carries it
   assert.match(text, /since start police 92\.0 ms behind the title/);
   assert.match(text, /longest frames since start[^\n]*\n \d+\.\d 120 \d+ \d+ 0 0 0 long police draw 40\n/);
 });
+
+test('flight recorder: the report has a load line when the page knows its times', () => {
+  const rec = createFlightRecorder({ seconds: 20, capacity: 100 });
+  drive(rec, 30);
+  const text = formatReport(rec, { version: 't', load: { titleMs: 8283, shadersMs: 9120, playMs: 412.4, programs: 46 } });
+  assert.match(text, /\nload: title ready at 8\.3 s, every shader ready at 9\.1 s, Play took 412 ms, 46 programs(\n|$)/);
+  assert.doesNotMatch(formatReport(rec, { version: 't', load: { titleMs: 0 } }), /load:/);
+  assert.match(formatReport(rec, { version: 't', load: { titleMs: 5000, shadersMs: 0, playMs: -1, programs: 0 } }), /\nload: title ready at 5\.0 s(\n|$)/);
+});

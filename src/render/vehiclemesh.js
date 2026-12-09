@@ -276,6 +276,16 @@ function lodPair(a, b, mat) {
   return [lod, m0, m1];
 }
 
+// The body geometry of `spec` built now and kept (the same cache
+// createVehicleMesh reads; a pure function of the spec), for idle load
+// time (game.js builds bodies while it waits on the texture worker).
+// Returns true when it built one, false when it was already there.
+export function prebuildBody(spec) {
+  if (!spec || specCache.has(spec.id)) return false;
+  specEntry(spec);
+  return true;
+}
+
 export function createVehicleMesh(spec, color) {
   const col = color == null ? spec.colors[0] : color;
   const e = specEntry(spec);
