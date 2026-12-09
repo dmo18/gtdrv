@@ -76,3 +76,20 @@ test('loop: a slow phone (15 pictures a second) runs slow instead of jumping, an
   // An explicit cap still works for callers that want another one.
   assert.equal(play([200], { maxSteps: 5 }).steps, 5);
 });
+
+test('loop: a 1/60 pace draws every other refresh at 120 Hz, every one at 60 and 90 Hz, 72 a second at 144 Hz', () => {
+  const pace = { getPace: () => 1 / 60 };
+  const drawn = (hz, n) => play(new Array(n).fill(1000 / hz), pace).frames.length;
+  assert.ok(Math.abs(drawn(120, 240) - 120) <= 2, 'about half of 240 refreshes at 120 Hz: ' + drawn(120, 240));
+  assert.equal(drawn(60, 120), 120);
+  assert.equal(drawn(90, 180), 180);
+  assert.ok(Math.abs(drawn(144, 288) - 144) <= 2, '144 Hz: ' + drawn(144, 288));
+  // The simulation keeps real time: 2 s of refreshes, 120 steps.
+  const r = play(new Array(240).fill(1000 / 120), pace);
+  assert.ok(Math.abs(r.steps - 120) <= 1, String(r.steps));
+  // Each drawn frame at 120 Hz shows the world 1/60 s on.
+  for (let i = 4; i < r.frames.length; i++) {
+    const d = r.frames[i].shown - r.frames[i - 1].shown;
+    assert.ok(Math.abs(d - 1 / 60) < 1e-3, 'frame ' + i + ' advanced ' + d);
+  }
+});
