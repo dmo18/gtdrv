@@ -1,6 +1,6 @@
 {
   "name": "palmjacked-android",
-  "version": "0.30.3",
+  "version": "0.30.5",
   "private": true,
   "description": "Capacitor wrapper that packages the built Palmjacked game (build/web) as an Android app",
   "license": "UNLICENSED",

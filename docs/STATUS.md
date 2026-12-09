@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.30.5 (2026-12-09): a power slide scores as a drift
+Still wrong:
+- Not played on a phone. Proof is node tests.
+What:
+- A drift scored only past 12 degrees of rear slip, so most power slides (0.25.0: up to 15 degrees on a full wheel, less on a partial one, 20 for the muscle car) scored nothing or only at full lock. A held power slide now scores as a drift from about 7 degrees (`PS_DRIFT` in `src/systems/score.js`), with the same points per second, the "Drift" call and the flow chain. Plain slip below 12 degrees still does not count.
+
 ## 0.30.3 (2026-12-09): the power slide by car type
 Owner interview (docs/FEEL.md): "sports twitchy, trucks heavy, muscle loose".
 Still wrong:
