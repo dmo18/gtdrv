@@ -71,6 +71,11 @@ export function createMapUi(game, uiRoot) {
     return routeView;
   }
   let zoom = 190;
+  // On Low the minimap is drawn at most 30 times a second (0.34.2): its
+  // canvas redraw (map image, route, blips) was about 1 ms of main thread a
+  // frame at 4x CPU slowdown, every frame while moving.
+  const LOW_MAP_DT = 1 / 30 - 0.002;
+  let mapWait = 0;
   let storeHint = 0; // steps of play so far; -1 once the store hint is shown or not needed
   let pausedByMap = false;
 
@@ -253,6 +258,11 @@ export function createMapUi(game, uiRoot) {
       state.northUp = settings().mapNorthUp === true;
       // Under the title the HUD is hidden: the map raster waits for play (or main.js's idle build).
       if (uiRoot && uiRoot.style && uiRoot.style.visibility === 'hidden' && !renderer.built) return;
+      if (game.quality < 1) {
+        mapWait += dt > 0 ? dt : 0;
+        if (mapWait < LOW_MAP_DT) return;
+        mapWait = 0;
+      }
       minimap.draw(state);
     },
   };
