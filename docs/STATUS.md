@@ -13,6 +13,13 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.5 (2026-12-09): no steering jump near the wheel's hub
+Owner, on the steering: "slow and glitchy".
+Still wrong:
+- Not played on a phone. Proof is the touch test (309 of 309 checks at the owner's phone sizes, both hands) and node tests.
+What:
+- The publish gate's touch test failed: left-handed wheel at 748x360 with GAS held, a sideways thumb slide close to the wheel's hub jumped 0.37 of full lock per 10 px (three jumps over the 0.34 limit). Near the hub a little travel is a lot of angle, and the wheel counted it as a turn of the wheel. A mostly sideways slide's rotation now counts at most twice its travel (`ROT_H_CAP` in `src/ui/wheel.js`). A thumb going round the wheel (its path curls) and an up or down drag on the rim count as before.
+
 ## 0.25.3 (2026-12-09): Low is guarded in CI
 - The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
 - `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
