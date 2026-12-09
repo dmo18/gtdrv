@@ -17,7 +17,26 @@ function canvas(w, h = w) {
   return c;
 }
 
-function toTexture(c, { srgb = true, repeat = true, aniso = 8 } = {}) {
+// The Low tier's texture cap (core/tiers.js textureCap), set before the
+// textures are made (main.js, from the saved setting): a picture whose
+// longer side is over it is uploaded at half size. The sign atlas (1024 by
+// 2048, with its glow map about 22 of the 32 MB of textures at the start)
+// goes to 512 by 1024 on Low. 0: no cap (Normal, High, node tests).
+let textureCap = 0;
+export function setTextureCap(px) {
+  textureCap = px > 0 ? px : 0;
+}
+function capped(c) {
+  if (!textureCap || Math.max(c.width, c.height) <= textureCap || typeof document === 'undefined') return c;
+  const h = canvas(Math.max(1, c.width >> 1), Math.max(1, c.height >> 1));
+  const g = h.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 0, 0, h.width, h.height);
+  return h;
+}
+
+function toTexture(c0, { srgb = true, repeat = true, aniso = 8 } = {}) {
+  const c = capped(c0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;

@@ -6,6 +6,8 @@ import { migrateMapChoice, loadProgress } from './core/save.js';
 import { takeTravelNote } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
 import { setPaintQuality } from './render/vehiclemats.js';
+import { setTextureCap } from './render/textures.js';
+import { TIERS } from './core/tiers.js';
 import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 import { applyPendingReset } from './core/reset.js';
@@ -243,6 +245,8 @@ async function startUp() {
     const st = loadProgress(window.localStorage).settings;
     const low = bootQuality(st, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
     setPaintQuality(!low);
+    // Low: the big pictures (the sign atlas) uploaded at half size.
+    setTextureCap(low ? TIERS.Low.textureCap : 0);
     setCrowdDetail(low);
   } catch {
     /* blocked storage: the default paint */
