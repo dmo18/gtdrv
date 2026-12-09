@@ -1,6 +1,6 @@
 import { formatDistance, formatMiles, formatClock12 } from '../core/units.js';
 import { createPhoneCheck, createLabDrive, SOUNDS, SOUND_NOTES, DRIVE_SECONDS, SOUND_SECONDS } from './phonecheck.js';
-import { fillAbout } from './title.js';
+import { fillAbout, fullResetAndReload } from './title.js';
 // The pause menu (docs/REVAMP.md 6.4): four sections (Resume, Stats,
 // Settings, Help), Settings in four groups, destructive actions on their own
 // confirm screens, and a registry for screens other systems add.
@@ -316,6 +316,9 @@ const CSS = `
 .rw-about-h { margin: 16px 0 6px; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-teal); font-weight: 750; }
 .rw-menu-body .rw-about-p { margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
 .rw-about-dim { color: var(--rw-dim); }
+.rw-about-resetrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.rw-about-reset { min-height: 48px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: var(--ui-text, #f4f6f9); cursor: pointer; touch-action: manipulation; }
+.rw-about-reset-yes { background: var(--ui-bad, #d9443f); color: #fff; }
 .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; padding: 0 4px; color: #ffc49e; font-weight: 700; }
 .rw-menu-sounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(4, auto); gap: 4px 12px; margin: 4px 0 6px; padding: 0; list-style: none; }
 .rw-menu-sounds li { margin: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; }
@@ -996,7 +999,11 @@ export function createMenu(root, game, economy) {
   // ---------- About: version, credits, map license, names, privacy ----------
   function renderAbout() {
     const box = h('div');
-    fillAbout(document, box, { version: version || 'dev' });
+    fillAbout(document, box, {
+      version: version || 'dev',
+      // Hold the autosave so the page-hide save cannot write the old game back.
+      onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
+    });
     body.appendChild(box);
   }
 

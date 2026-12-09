@@ -27,3 +27,82 @@ test('privacy page shows the public contact email', () => {
   const html = readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8');
   assert.ok(html.includes('play.google.com@solutionssquad.com'));
 });
+
+// ---- the hidden full reset ----
+import { isGameKey, wipeGameData, requestFullReset, applyPendingReset, RESET_FLAG } from '../src/core/reset.js';
+import { RESET_TAPS } from '../src/ui/title.js';
+
+function memStore(init = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    get length() { return m.size; },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    removeItem: (k) => { m.delete(k); },
+    keys: () => [...m.keys()].sort(),
+  };
+}
+
+test('full reset erases every game key and keeps purchases and other sites data', () => {
+  assert.equal(isGameKey('rustwater.save.v1'), true);
+  assert.equal(isGameKey('palmjacked.x'), true);
+  assert.equal(isGameKey('ent.v1'), false);
+  assert.equal(isGameKey('other'), false);
+  const local = memStore({ 'rustwater.save.v1': '{}', 'rustwater.map': 'x', 'rustwater.photos.v1': '[]', 'ent.v1': 'signed', other: '1' });
+  const session = memStore({ 'rustwater.travel': 'n' });
+  requestFullReset(local, session);
+  assert.deepEqual(local.keys(), ['ent.v1', 'other']);
+  assert.deepEqual(session.keys(), [RESET_FLAG]);
+  // the page-hide save writes the old game back; the next boot erases it again
+  local.setItem('rustwater.save.v1', '{"old":1}');
+  assert.equal(applyPendingReset(local, session), true);
+  assert.deepEqual(local.keys(), ['ent.v1', 'other']);
+  assert.deepEqual(session.keys(), []);
+  assert.equal(applyPendingReset(local, session), false);
+  assert.equal(wipeGameData(null), 0);
+});
+
+function domDoc() {
+  const el = (tag) => {
+    const e = {
+      tag, dataset: {}, children: [], listeners: {}, _text: '', disabled: false,
+      appendChild(c) { this.children.push(c); return c; },
+      addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
+      click() { for (const f of this.listeners.click || []) f(); },
+      get textContent() { return this._text; },
+      set textContent(v) { this._text = v; this.children = []; },
+    };
+    return e;
+  };
+  return { createElement: el };
+}
+const byRole = (root, role) => {
+  for (const c of root.children) {
+    if (c.dataset.role === role) return c;
+    const f = byRole(c, role);
+    if (f) return f;
+  }
+  return null;
+};
+
+test('the reset is hidden until the version line is tapped, then asks before erasing', () => {
+  const doc = domDoc();
+  const root = doc.createElement('div');
+  let resets = 0;
+  fillAbout(doc, root, { version: '1.0.0', onReset: () => resets++ });
+  assert.equal(byRole(root, 'about-reset'), null);
+  const ver = byRole(root, 'about-version');
+  for (let i = 1; i < RESET_TAPS; i++) ver.click();
+  assert.equal(byRole(root, 'about-reset'), null);
+  ver.click();
+  byRole(root, 'about-reset').click();
+  assert.equal(resets, 0);
+  byRole(root, 'about-reset-cancel').click();
+  assert.equal(byRole(root, 'about-reset-confirm'), null);
+  byRole(root, 'about-reset').click();
+  byRole(root, 'about-reset-confirm').click();
+  assert.equal(resets, 1);
+  ver.click(); // more taps add no second reset section
+  assert.equal(root.children.filter((c) => c.dataset.role === 'about-reset-row').length, 1);
+});
