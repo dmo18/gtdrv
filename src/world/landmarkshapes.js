@@ -546,8 +546,10 @@ export const LANDMARK_SHAPES = [
       const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz), m = S.len / 2;
       // The mass runs a meter past both side lines of the footprint, into
       // the neighbor on the east (fp 18755) and along the open side on the
-      // west, so no sliver of ground is shut in between the two.
-      K.prism(S.rect(-1, S.len + 1, -30.4, 0), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
+      // west, so no sliver of ground is shut in between the two. It starts
+      // behind the street front (d -4.5): a windowed face in the plane of
+      // the front flickered through it on a phone (D, 2026-12-09).
+      K.prism(S.rect(-1, S.len + 1, -30.4, -4.5), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
       K.prism(S.rect(-1, S.len + 1, -4.5, 0), 0, 12.5, { color: 0xf6eed9, top: 0xb5ad9f });
       K.prism(S.rect(-1.3, S.len + 1.3, -4.8, 0.3), 12.1, 12.7, { color: 0xffffff, top: 0xb5ad9f, under: 0xd9cfb8, solid: false, air: true });
       const at = (s, y, d = 0.05) => { const q = S.at(s, d); return [q[0], y, q[1]]; };
