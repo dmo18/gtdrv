@@ -1,0 +1,24 @@
+{
+  "item": "chase-wipe",
+  "pass": false,
+  "ms": 432816,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "metersDriven": 751,
+    "copHits": 2,
+    "awards": 2,
+    "points": 600,
+    "stars": 0,
+    "policeCars": 1
+  },
+  "pictures": [
+    "docs/preview/seen-chase-wipe-end.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

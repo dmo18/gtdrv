@@ -93,3 +93,22 @@ test('power slide by class: the muscle car hangs out widest, sports and SUVs les
   assert.ok(sports < sedan && suv < sedan, `sports ${sports.toFixed(1)}, suv ${suv.toFixed(1)}`);
   assert.equal(at('truck'), 0);
 });
+
+test('a held power slide scores as a drift, also a partial one (0.30.x)', async () => {
+  const { createScore, PS_DRIFT } = await import('../src/systems/score.js');
+  const { createEvents } = await import('../src/core/events.js');
+  const { defaultProgress } = await import('../src/core/save.js');
+  const run1 = (slide, psOn) => {
+    const v = { kind: 'car', x: 0, z: 0, y: 0, speed: 30, slip: 0.2, slide, psOn };
+    const game = { events: createEvents(), progress: defaultProgress(), vehicles: [v], time: 0, player: { mode: 'car', vehicle: v, x: 0, z: 0 } };
+    const sc = createScore(game);
+    for (let i = 0; i < 90; i++) sc.fixedUpdate(DT);
+    game.player.vehicle = null;
+    sc.fixedUpdate(DT);
+    return game.progress.score ? game.progress.score.best.drift : 0;
+  };
+  assert.ok(PS_DRIFT > 0.1 && PS_DRIFT < 0.15);
+  assert.ok(run1(0.15, true) > 0, 'a 9 degree power slide held 1.5 s scores');
+  assert.ok(!(run1(0.15, false) > 0), 'the same slip without the power slide does not');
+  assert.ok(!(run1(0.08, true) > 0), 'a small one does not');
+});

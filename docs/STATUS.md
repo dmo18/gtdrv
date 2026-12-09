@@ -22,6 +22,17 @@ What:
 - Brigham face (`carbody.js`, sedan, police, taxi): slim wide head lamps with two projectors under an L-shaped LED strip, a light bar in a gloss-black band across the nose, a wide low six-blade grille in a thin chrome surround, fog pockets, dark splitter. Fleet-wide: the character line kicks up over the wheel arches (the fender blotches came from the line pinned to the arch edge) and exhaust tips sit in the rear diffuser band. Sedan near 5902 triangles. Still off: the rear bumper's lower edge looks jagged from a low camera.
 - Night (`citypatch.js`, `nightlights.js`, `core/nightlook.js` lampIsLed, `systems/daynight.js`): windows lit in warm, amber, cool, TV blue and a few colored rooms with ceiling falloff and blinds; a third of districts have cool LED street lamps; lit neon signs add colored streaks on damp ground on dry nights (none on Low); headlight pools reach further with a capped sum per queue; moonlight a touch more purple-blue.
 - Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+## 0.30.5 (2026-12-09): a power slide scores as a drift
+Still wrong:
+- Not played on a phone. Proof is node tests.
+What:
+- A drift scored only past 12 degrees of rear slip, so most power slides (0.25.0: up to 15 degrees on a full wheel, less on a partial one, 20 for the muscle car) scored nothing or only at full lock. A held power slide now scores as a drift from about 7 degrees (`PS_DRIFT` in `src/systems/score.js`), with the same points per second, the "Drift" call and the flow chain. Plain slip below 12 degrees still does not count.
+
+
+## 0.30.4 (2026-12-09): shared clips end on a Palmjacked card
+- Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.
+- Proof: headless Chromium MP4, last frame checked with ffmpeg. Not tried on a phone.
+
 ## 0.30.3 (2026-12-09): the power slide by car type
 Owner interview (docs/FEEL.md): "sports twitchy, trucks heavy, muscle loose".
 Still wrong:
