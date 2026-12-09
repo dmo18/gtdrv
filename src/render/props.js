@@ -1264,7 +1264,7 @@ export function addProps(C, own = null, side = true, lists = null) {
 // camera (the same program as the wreck debris), refilled when the camera
 // moves to another 64 m square; new edge cells are traced a few per frame.
 export const EDGE_VIEW_R = 260, EDGE_VIEW_MAX = 4000, EDGE_CELLS_PER_FRAME = 10;
-const EDGE_COLORS = { seawall: 0xbdb7aa, rail: 0xa9aaa6, steel: 0x8d949b };
+export const EDGE_COLORS = { seawall: 0xbdb7aa, rail: 0xa9aaa6, steel: 0x8d949b };
 
 // The wall pieces of the edge lines in a rectangle, as flat numbers in
 // `out` (x0, z0, x1, z1, kind) with kind 0 sea wall, 1 rail. Only cells
@@ -1372,48 +1372,95 @@ export function createEdgeLineView(game) {
   for (let i = 0; i < EDGE_VIEW_MAX; i++) { mesh.setMatrixAt(i, zero); mesh.setColorAt(i, col.setHex(EDGE_COLORS.seawall)); }
   mesh.count = 0;
   scene.add(mesh);
-  const pieces = [], sides = [];
   let lastKey = null, pending = 0;
   const ground = city.groundAt || (() => 0);
-  function put(i, x0, z0, x1, z1, y0, h, w, hex) {
+  // Each traced cell's instances (matrices and colors) worked out once and
+  // kept with the cell (0.32.4: a refill read the ground under every piece
+  // of the 520 m view again, every frame while cells were still missing,
+  // 6 to 11 ms a frame on a desktop, the "combatfx draw" frames of D's
+  // phone report). A refill now copies the cells' arrays into place.
+  const INST = new WeakMap();
+  const NONE = { m: new Float32Array(0), c: new Float32Array(0), n: 0 };
+  let tmpM = new Float32Array(16 * 48), tmpC = new Float32Array(3 * 48);
+  function put(n, x0, z0, x1, z1, y0, h, w, hex) {
+    if ((n + 1) * 16 > tmpM.length) {
+      const m2 = new Float32Array(tmpM.length * 2), c2 = new Float32Array(tmpC.length * 2);
+      m2.set(tmpM);
+      c2.set(tmpC);
+      tmpM = m2;
+      tmpC = c2;
+    }
     const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
     p.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
     q.setFromAxisAngle(up, -Math.atan2(dz, dx));
     sc.set(L + 0.06, h, w);
     m.compose(p, q, sc);
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, col.setHex(hex));
+    m.toArray(tmpM, n * 16);
+    col.setHex(hex).toArray(tmpC, n * 3);
+    return n + 1;
   }
-  function refill(cx, cz) {
-    pending = edgeLinePieces(layer, cx - EDGE_VIEW_R, cz - EDGE_VIEW_R, cx + EDGE_VIEW_R, cz + EDGE_VIEW_R, pieces, EDGE_CELLS_PER_FRAME, sides, city);
-    let n = 0;
-    for (let k = 0, j = 0; k < pieces.length && n < EDGE_VIEW_MAX - 2; k += 5, j += 3) {
-      const x0 = pieces[k], z0 = pieces[k + 1], x1 = pieces[k + 2], z1 = pieces[k + 3], rail = pieces[k + 4] === 1;
-      const y = Math.min(ground(x0, z0), ground(x1, z1)) - 0.05;
-      if (rail) {
-        put(n++, x0, z0, x1, z1, y, 0.82, 0.5, EDGE_COLORS.rail);
-        put(n++, x0, z0, x1, z1, y + 0.82, 0.08, 0.12, EDGE_COLORS.steel);
+  function cellInst(r) {
+    let k = INST.get(r);
+    if (k) return k;
+    let n = 0, io = null;
+    for (let s = 0, t = 0; s < r.segs.length; s += 4, t++) {
+      const tag = r.tags[t];
+      if (tag !== 'seawall' && tag !== 'rail') continue;
+      const x0 = r.segs[s], z0 = r.segs[s + 1], x1 = r.segs[s + 2], z1 = r.segs[s + 3];
+      if (tag === 'rail') {
+        const y = Math.min(ground(x0, z0), ground(x1, z1)) - 0.05;
+        n = put(n, x0, z0, x1, z1, y, 0.82, 0.5, EDGE_COLORS.rail);
+        n = put(n, x0, z0, x1, z1, y + 0.82, 0.08, 0.12, EDGE_COLORS.steel);
         // The ledge over the slot between the deck and the barrier.
-        const ix = sides[j], iz = sides[j + 1], reach = sides[j + 2];
+        if (!io) io = railInward(layer, r, city);
+        const ix = io[t * 3], iz = io[t * 3 + 1], reach = io[t * 3 + 2];
         if (ix || iz) {
           const o = (LEDGE_IN + reach) / 2;
-          put(n++, x0 + ix * o, z0 + iz * o, x1 + ix * o, z1 + iz * o, y, LEDGE_TOP + 0.05, reach - LEDGE_IN, EDGE_COLORS.rail);
+          n = put(n, x0 + ix * o, z0 + iz * o, x1 + ix * o, z1 + iz * o, y, LEDGE_TOP + 0.05, reach - LEDGE_IN, EDGE_COLORS.rail);
         }
-      } else put(n++, x0, z0, x1, z1, -0.95, 0.95 + WALL_H, 0.5, EDGE_COLORS.seawall); // from below the water to the cap
+      } else n = put(n, x0, z0, x1, z1, -0.95, 0.95 + WALL_H, 0.5, EDGE_COLORS.seawall); // from below the water to the cap
     }
+    k = n ? { m: tmpM.slice(0, n * 16), c: tmpC.slice(0, n * 3), n } : NONE;
+    INST.set(r, k);
+    return k;
+  }
+  // The cells of the view square round (cx, cz), as edgeLinePieces walks
+  // them: at most EDGE_CELLS_PER_FRAME untraced cells traced a call, the
+  // rest left for the next (pending).
+  const C = 32;
+  function refill(cx, cz) {
+    const x0 = cx - EDGE_VIEW_R, z0 = cz - EDGE_VIEW_R, x1 = cx + EDGE_VIEW_R, z1 = cz + EDGE_VIEW_R;
+    const M = mesh.instanceMatrix.array, CA = mesh.instanceColor ? mesh.instanceColor.array : null;
+    let n = 0, budget = EDGE_CELLS_PER_FRAME, missing = 0;
+    for (let qz = Math.floor(z0 / C); qz <= Math.floor(z1 / C); qz++) {
+      for (let qx = Math.floor(x0 / C); qx <= Math.floor(x1 / C); qx++) {
+        if (!layer.hasCell(qx, qz)) {
+          if (budget <= 0) { missing++; continue; }
+          budget--;
+        }
+        const k = cellInst(layer.rawCell(qx, qz));
+        if (!k.n) continue;
+        const take = Math.min(k.n, EDGE_VIEW_MAX - n);
+        if (take <= 0) continue;
+        M.set(take === k.n ? k.m : k.m.subarray(0, take * 16), n * 16);
+        if (CA) CA.set(take === k.n ? k.c : k.c.subarray(0, take * 3), n * 3);
+        n += take;
+      }
+    }
+    pending = missing;
     // Only the instances in use go to the GPU, and nothing while it stays
     // empty (0.13.8: a refill runs every frame while cells are still
     // missing, and uploaded all EDGE_VIEW_MAX slots, 300 KB, each time).
     const was = mesh.count;
     mesh.count = n;
     if (!n && !was) return;
-    const up = Math.max(n, was);
+    const upN = Math.max(n, was);
     mesh.instanceMatrix.clearUpdateRanges();
-    mesh.instanceMatrix.addUpdateRange(0, up * 16);
+    mesh.instanceMatrix.addUpdateRange(0, upN * 16);
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) {
       mesh.instanceColor.clearUpdateRanges();
-      mesh.instanceColor.addUpdateRange(0, up * 3);
+      mesh.instanceColor.addUpdateRange(0, upN * 3);
       mesh.instanceColor.needsUpdate = true;
     }
   }
@@ -1426,7 +1473,7 @@ export function createEdgeLineView(game) {
       lastKey = key;
       refill((kx + 0.5) * 64, (kz + 0.5) * 64);
     },
-    get pieces() { return pieces; },
+    get count() { return mesh.count; },
     dispose() {
       scene.remove(mesh);
       geo.dispose();

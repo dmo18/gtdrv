@@ -243,6 +243,9 @@ test('flight probe: a slow call behind the title says so, and a frame carries it
   const text = probe.report({ version: 't' });
   assert.match(text, /since start police 92\.0 ms behind the title/);
   assert.match(text, /longest frames since start[^\n]*\n \d+\.\d 120 \d+ \d+ 0 0 0 long police draw 40\n/);
+  // Where a played frame goes (the 92 ms behind the title is not counted):
+  // police steps 1 ms a frame, its drawing (29 x 0.5 + 40) / 30.
+  assert.match(text, /\naverage frame since start: [\d.]+ ms, own work [\d.]+ ms; largest parts \(ms a frame\): police draw 1\.8, police 1\.0\n/);
 });
 
 test('flight recorder: the report has a load line when the page knows its times', () => {
