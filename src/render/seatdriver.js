@@ -10,7 +10,7 @@
 // bike (the rig rolls into the turn). Traffic drivers and riders reuse the
 // seat, the poses and the helmet (render/occupants.js).
 import * as THREE from 'three';
-import { createPersonMesh, updatePersonMesh } from './personmesh.js';
+import { createPersonMesh, updatePersonMesh, setPersonCheap } from './personmesh.js';
 import { carGeometry, measureCabin, eyePoint } from './carinterior.js';
 import { HIP_Y, SHOULDER_Y } from './personbody.js';
 import { styleFor } from './carbody.js';
@@ -176,7 +176,7 @@ export function createSeatDriver(palette) {
   const P = mesh.userData.person;
   P.anim.sit = 1; // seated from the first frame, no ease in from standing
   addHelmet(mesh, 1); // white, worn on a motorcycle only
-  let rig = null;
+  let rig = null, open = false;
   const SEAT = { x: 0, y: 0, z: 0 };
 
   function detach() {
@@ -188,8 +188,11 @@ export function createSeatDriver(palette) {
   return {
     holder,
     mesh,
-    // `v` the player's craft or null; `eyeLevel` true in the Hood and Cockpit views.
-    update(v, eyeLevel) {
+    // `v` the player's craft or null; `eyeLevel` true in the Hood and Cockpit views;
+    // `low` the Low tier: under a roof the figure is the coarse body (seen
+    // through the glass from the chase camera; 3.6k triangles near), as the
+    // traffic drivers on Low (occupants.js). Open cars and bikes keep it near.
+    update(v, eyeLevel, low = false) {
       const ud = v && v.kind === 'car' && v.mesh && v.mesh.userData;
       const want = ud && ud.rig ? ud.rig : null;
       const bike = !!(want && v.spec && v.spec.body === 'bike');
@@ -200,6 +203,7 @@ export function createSeatDriver(palette) {
           holder.position.set(s.x, s.y, s.z);
           want.add(holder);
           rig = want;
+          open = bike || !!styleFor(v.spec).open;
           P.helmet.visible = bike;
         }
       }
@@ -207,6 +211,7 @@ export function createSeatDriver(palette) {
       // Off at eye level (the cockpit's own hands) and in a burnt-out shell.
       holder.visible = !eyeLevel && !v.wrecked;
       if (!holder.visible) return;
+      setPersonCheap(mesh, low && !open);
       updatePersonMesh(mesh, w, 1);
       const steer = Math.max(-1, Math.min(1, v.steer || 0));
       if (bike) {

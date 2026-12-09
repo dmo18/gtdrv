@@ -356,8 +356,9 @@ export function createGraphics(game) {
   }
   // Cars past FAR_RS (m, by tier) are drawn as the one-call far body
   // (game.js does the same past 75 m for every tier); the player's own
-  // car never.
-  const FAR_RS = [32, 36, 75];
+  // car never. (Low 32 to 24 in round 7: the street-parked cars of the
+  // Downtown street view, a call each as shells.)
+  const FAR_RS = [24, 36, 75];
   let farR = FAR_RS[1];
   // Fleet bodies (docs/FLEET.md) have three levels: L0 for at most
   // FLEET_L0_MAX cars within FLEET_L0_M (the nearest; the player's own car

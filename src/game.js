@@ -391,6 +391,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   personMesh.visible = false;
   personMesh.rotation.order = 'YXZ'; // lets the knock-down pose tip it over
   scene.add(personMesh);
+  personMesh.userData.person.holster = true; // the weapon shows only while in use (personmesh.js HOLSTER_S)
   game.personMesh = personMesh; // the seen scripts read whether it is hidden at eye level
   // The same look seated at the wheel, seen from outside in a car (render/seatdriver.js).
   const seatDriver = createSeatDriver(outfitLook('street'));
@@ -1054,7 +1055,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     chase.update(camTarget, dt, input, camCol);
     if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
-    seatDriver.update(p.vehicle, chase.isFirstPerson());
+    seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0);
     occupants.update(camera);
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.

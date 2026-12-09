@@ -50,15 +50,18 @@ export const LOD = { near: 340, mid: 170, build: 520, drop: 860, hyst: 40 };
 // edge): past it the far level draws the tile. 0.13.8: Normal 340 to 300
 // (Downtown street view 210 to 174 draw calls; the far level's boxes and
 // window shader carry a block 300 m off in the haze); High keeps LOD.near.
-export const NEAR_BY_TIER = [240, 300, 340];
+// 0.32 round 7: Low 240 to 200 (scripts/perf-views.mjs, Ocean Drive start
+// 117k to 98k triangles of the 120k Low budget).
+export const NEAR_BY_TIER = [200, 300, 340];
 // Street props and lot dressing (the 'props' quarters, with the building
 // trim) are drawn out to this distance (m, by tier) from the camera to a
 // quarter's bounds, and never past LOD.mid; hysteresis PROPS_HYST.
-export const PROPS_R = [80, 110, 150];
+// (Low 80 to 60 in round 7: perf-views, Collins Avenue 103k to 98k.)
+export const PROPS_R = [60, 110, 150];
 // The middle level (a near tile's paint, decals, contact shadows, props
 // and glow hidden) from this distance (m to the tile's edge, by tier):
-// Low sooner (120k triangles), Normal and High at LOD.mid.
-export const MID_BY_TIER = [120, LOD.mid, LOD.mid];
+// Low sooner (120k triangles; 120 to 100 m in round 7), Normal and High at LOD.mid.
+export const MID_BY_TIER = [100, LOD.mid, LOD.mid];
 const PROPS_HYST = 15;
 const FAR_LAND_Y = -0.3, FAR_ROAD_Y = -0.1;
 const WINDOW_STYLES = new Set(['glass', 'office', 'brick', 'stucco', 'havana']);
@@ -1137,6 +1140,7 @@ export function buildRealCity(city, collision, opts = {}) {
           for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = now(); }
+        if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
         put(holder[0], isSmall);
       }
       for (const k of [key, ...extra]) {
