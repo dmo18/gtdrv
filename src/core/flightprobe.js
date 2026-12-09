@@ -28,11 +28,15 @@ export function createFlightProbe(game, opts = {}) {
   // the start, and within about the recorder's window. A diagnostic clock
   // only; the wrappers allocate nothing per call and never change a result.
   const now = opts.now || (typeof performance !== 'undefined' ? () => performance.now() : null);
-  const slow = { name: '', ms: 0, at: 0, allName: '', allMs: 0, allAt: 0 };
+  const slow = { name: '', ms: 0, at: 0, allName: '', allMs: 0, allAt: 0, allTitle: false };
+  // The slowest call since the last recorded frame (goes with that frame).
+  let frameName = '', frameMs = 0;
   let timed = 0;
+  const titleUp = () => !!(game.titleCam && game.titleCam.active);
   function note(name, d) {
     const t = rec.total.ms;
-    if (d > slow.allMs) { slow.allMs = d; slow.allName = name; slow.allAt = t; }
+    if (d > frameMs) { frameMs = d; frameName = name; }
+    if (d > slow.allMs) { slow.allMs = d; slow.allName = name; slow.allAt = t; slow.allTitle = titleUp(); }
     if (d > slow.ms || t - slow.at > rec.seconds * 1000) { slow.ms = d; slow.name = name; slow.at = t; }
   }
   function timeSystems() {
@@ -48,6 +52,15 @@ export function createFlightProbe(game, opts = {}) {
         sys[key] = function timed(dt) {
           const t = now();
           try { return f.call(sys, dt); } finally { note(sys.name, now() - t); }
+        };
+      }
+      // Its drawing work too (named apart: 'traffic draw').
+      const r = sys.render;
+      if (typeof r === 'function') {
+        const label = sys.name + ' draw';
+        sys.render = function timedRender(alpha, dt) {
+          const t = now();
+          try { return r.call(sys, alpha, dt); } finally { note(label, now() - t); }
         };
       }
     }
@@ -92,9 +105,13 @@ export function createFlightProbe(game, opts = {}) {
     frame(dt) {
       timeSystems();
       const paused = !!game.paused || !!(game.titleCam && game.titleCam.active);
+      // The last final draw (game.js), as one more part.
+      if (game.lastDrawMs > frameMs) { frameMs = game.lastDrawMs; frameName = 'final draw'; }
       if (paused) {
         wasPaused = true;
         steps = 0;
+        frameName = '';
+        frameMs = 0;
         return;
       }
       const ct = game.camTarget, cam = game.camera, p = game.player;
@@ -140,6 +157,10 @@ export function createFlightProbe(game, opts = {}) {
       f.programs = info && info.programs ? info.programs.length : 0;
       f.car = nearCar;
       f.ped = nearPed;
+      f.sys = frameName;
+      f.sysMs = frameMs;
+      frameName = '';
+      frameMs = 0;
       rec.commit();
     },
     /** The player's MARK button: tags this moment. */

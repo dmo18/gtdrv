@@ -193,3 +193,54 @@ test('flight probe: the report names the slowest system call', () => {
   assert.ok(probe.slowest().ms <= 2);
   assert.match(probe.report({ version: 't' }), /since start peds 1660\.6 ms/);
 });
+
+test('flight recorder: the longest frames since the start are kept with their slowest part', () => {
+  const rec = createFlightRecorder({ seconds: 20, capacity: 100 });
+  // Ten long frames spread over 2000 frames (most leave the 100-frame ring).
+  drive(rec, 2000, 1000 / 60, 20, (f, i) => {
+    f.sys = 'peds';
+    f.sysMs = 1;
+    if (i % 200 === 50) { f.ms = 110 + i / 20; f.sys = 'police'; f.sysMs = 80 + i / 100; f.steps = 3; f.work = 90; }
+  });
+  const top = rec.top;
+  assert.equal(top.n, 6);
+  const kept = Array.from(top.ms.slice(0, top.n)).sort((a, b) => b - a).map((v) => Math.round(v));
+  // The six longest of 110 + i / 20 for i = 50, 250, ..., 1850.
+  assert.deepEqual(kept, [203, 193, 183, 173, 163, 153]);
+  for (let k = 0; k < top.n; k++) assert.equal(top.sys[k], 'police');
+  const text = formatReport(rec, { version: 't' });
+  assert.match(text, /longest frames since start \(s played, ms, steps, step ms, mph, map x z, tags, slowest part\):\n 32\.1 203 3 90 45 \d+ 0 long police 99\n/);
+  assert.equal(text.split('\n').filter((l) => / police \d+$/.test(l)).length, 6);
+  // Recording allocates nothing new: the same arrays after more frames.
+  const ms = top.ms;
+  drive(rec, 50);
+  assert.equal(rec.top.ms, ms);
+  rec.reset();
+  assert.equal(rec.top.n, 0);
+  assert.doesNotMatch(formatReport(rec, { version: 't' }), /longest frames/);
+});
+
+test('flight probe: a slow call behind the title says so, and a frame carries its slowest part', () => {
+  let clock = 0;
+  const slowOne = { name: 'police', fixedUpdate() { clock += this.cost; }, cost: 1, render() { clock += this.draw; }, draw: 0 };
+  const title = { active: true };
+  const game = { systems: [slowOne], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [], titleCam: title };
+  const probe = createFlightProbe(game, { now: () => clock });
+  probe.frame(1 / 60); // wraps
+  slowOne.cost = 92;
+  slowOne.fixedUpdate(1 / 60);
+  slowOne.cost = 1;
+  probe.frame(1 / 60);
+  title.active = false;
+  for (let i = 0; i < 30; i++) {
+    // (The calls between two recorded frames go with the later one: the
+    // frame interval it measures is theirs.)
+    slowOne.draw = i === 21 ? 40 : 0.5;
+    slowOne.fixedUpdate(1 / 60);
+    slowOne.render(1, 1 / 60);
+    probe.frame(i === 21 ? 0.12 : 1 / 60);
+  }
+  const text = probe.report({ version: 't' });
+  assert.match(text, /since start police 92\.0 ms behind the title/);
+  assert.match(text, /longest frames since start[^\n]*\n \d+\.\d 120 \d+ \d+ 0 0 0 long police draw 40\n/);
+});

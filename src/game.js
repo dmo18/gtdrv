@@ -1110,6 +1110,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // (The final draw's JavaScript time, smoothed, for streamBudget; a
     // single long one, a shader compile, is clipped.)
     const d = performance.now() - tDraw;
+    game.lastDrawMs = d; // (the feedback report's slowest part of a frame, core/flightprobe.js)
     drawEstMs += ((d < 3 * drawEstMs + 4 ? d : 3 * drawEstMs + 4) - drawEstMs) * 0.1;
     // After the draw (the drawing buffer is readable now): the replay's clip recorder.
     if (game.onDrawn) {
