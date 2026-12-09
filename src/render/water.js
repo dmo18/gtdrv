@@ -6,15 +6,15 @@
 // Also a pooled foam trail for boat wakes.
 import * as THREE from 'three';
 import { WAVES, waveHeight } from '../entities/boat.js';
+import { CITY_U, SHORE_SPAN, SHORE_NEG, SHORE_RANGE } from './citypatch.js';
 
 const NEAR_SIZE = 400;
 const NEAR_CELLS = 64;
 const CELL = NEAR_SIZE / NEAR_CELLS;
+// The shore map (SHORE_SPAN m a side, citypatch.js) holds distances from
+// -SHORE_NEG m (land) to SHORE_RANGE - SHORE_NEG m (sea).
 const SHORE_N = 128; // texels per side of the shore map
-const SHORE_CELL = 4; // meters per texel
-const SHORE_SPAN = SHORE_N * SHORE_CELL;
-const SHORE_NEG = 16; // the map holds distances from -16 m (land) ...
-const SHORE_RANGE = 64; // ... to +48 m (sea)
+const SHORE_CELL = SHORE_SPAN / SHORE_N; // meters per texel
 const FAR_Y = -0.3; // just under the deepest trough (waves are +-0.24)
 // The far plane stands FAR_DROP under the near patch's rim (0.13.9): the
 // rim fades down to FAR_Y, and with the far plane at FAR_Y too the last
@@ -90,7 +90,9 @@ const SHORE_TONE = `
             float rwLap = 0.5 + 0.5 * sin(rwSd * 1.5 - uTime * 1.4 + rwN * 2.0);
             float rwFoamL = smoothstep(5.0, 0.0, rwSd) * (0.4 + 0.7 * rwLap) * (0.6 + 0.6 * rwN)
               + smoothstep(1.4, 0.1, rwSd) * 0.8;
-            rwFoamL *= rwIn * step(-0.6, rwSd);
+            // (Up to the drawn beach, half a land cell inside the shore line:
+            // the land hides the rest.)
+            rwFoamL *= rwIn * smoothstep(-3.4, -2.6, rwSd);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.97, 0.97), clamp(rwFoamL, 0.0, 0.9));
           }`;
 
@@ -261,9 +263,11 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
   farGeo.rotateX(-Math.PI / 2);
   // Slightly darker than the near patch average so the hand-off is soft.
   const farCol = col.clone().multiplyScalar(0.92);
+  // The shore window is the city's own uniforms (citypatch.js CITY_U): the
+  // beach reads it for its wet band and swash (and the sea's clock).
   const uniforms = {
     uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() },
-    uShore: { value: null }, uShoreOrg: { value: new THREE.Vector2() }, uShoreOn: { value: 0 },
+    uShore: CITY_U.uShore, uShoreOrg: CITY_U.uShoreOrg, uShoreOn: CITY_U.uShoreOn,
   };
   const far = new THREE.Mesh(farGeo, makeFarMaterial(farCol, uniforms));
   far.position.y = FAR_PLANE_Y;
@@ -306,6 +310,7 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
 
   function update(time, cameraPos) {
     uniforms.uTime.value = Number.isFinite(time) ? time : 0;
+    CITY_U.uRwTime.value = uniforms.uTime.value;
     if (!cameraPos) return;
     // Snap to whole cells so vertices do not swim across the waves.
     const sx = Math.round(cameraPos.x / snap) * snap;

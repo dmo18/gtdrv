@@ -17,6 +17,7 @@ import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { TANK_SPECS } from '../entities/tank.js';
 import { makeWindowAtlas } from './textures.js';
 import { patchWindows, bakeLampLight, patchLampLight, setSpotLight, CARS } from './nightlights.js';
+import { CITY_U } from './citypatch.js';
 import { setBeamDaylight, BEAM_TAN } from './aircraftmesh.js';
 import { SHADOW_LAYER } from './realcity.js';
 import { groundFn } from '../world/ground.js';
@@ -216,7 +217,18 @@ export function createGraphics(game) {
     sun.shadow.intensity = on ? Math.min(SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));
-    if (!on) return;
+    if (!on) {
+      // The light back on daynight.js's own footing (position = sun
+      // direction * 100, target at the origin): left on the last shadow
+      // focus, kilometers out, the shading came from near the horizon and
+      // the ground went dark once the shadow map was shed (Low tier).
+      const t = sun.target.position;
+      if (t.x !== 0 || t.y !== 0 || t.z !== 0) {
+        sun.position.sub(t).normalize().multiplyScalar(100);
+        t.set(0, 0, 0);
+      }
+      return;
+    }
     // The light at this frame's clock (the sky's own copy moves in 0.1
     // degree steps; a smooth sun moves the shadows smoothly).
     if (sky && Number.isFinite(game.clock)) {
@@ -670,6 +682,8 @@ export function createGraphics(game) {
   //    normal and roughness maps: it shares the plain textured program,
   //    and two texture reads a pixel less (citypatch.js wets the road
   //    evenly when there is no puddle map).
+  //    The ground's world-space detail (patches, cracks, second grain
+  //    reads: citypatch.js GROUND_COLOR) is switched off by a uniform.
   // 2. The lamp reflections on wet streets are left out.
   // 3. Two-sided see-through unlit sheets that write no depth draw in one
   //    pass (three.js would draw back then front, with a program each).
@@ -689,6 +703,7 @@ export function createGraphics(game) {
   function lowLook(low) {
     if (low === lowOn) return;
     lowOn = low;
+    CITY_U.uRwDetail.value = low ? 0 : 1;
     const M = ud.materials;
     if (M) {
       for (const k in M) {

@@ -886,7 +886,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (over()) { yield 'junction'; ts = now(); }
     }
     for (let a = 0; a < t.edges.length; a++) {
-      for (const step of realEdgeJob(city, B, t.edges[a], own, sub)) { yield step; ts = now(); }
+      for (const step of realEdgeJob(city, B, t.edges[a], own, sub, DR)) { yield step; ts = now(); }
       if (over()) { yield 'edge'; ts = now(); }
     }
     // The narrow-gap net as asphalt, in boxes of NET_BOX m (a slice each).
