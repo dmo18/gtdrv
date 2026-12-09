@@ -13,6 +13,12 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.24.3 (2026-12-09): the title shows sooner
+- The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
+- Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
+- The first-run speed probe skips frames while bodies are still being built, so it does not read the extra work as a slow phone.
+- Not checked on a phone: frames behind the title are heavier for about a second while the bodies build.
+
 ## 0.24.2 (2026-12-09): Low is guarded in CI
 - The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
 - `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.

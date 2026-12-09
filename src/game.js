@@ -138,7 +138,7 @@ export function createGame(opts) {
   return r.value;
 }
 
-export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
+export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false }) {
   yield { label: 'Preparing', pct: 2 };
   const rng = createRng(77123);
   const city = givenCity || generateCity();
@@ -525,11 +525,23 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   // Every car body (and the police car, tank and helicopter) built now, a
   // few between load steps, not one every six steps after Start (a 24 ms
   // traffic step on a desktop about 2 s into play, 0.17.x hunt).
-  for (let k = 0; !game.traffic.warmed; k++) {
-    game.traffic.warm(4);
-    yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
+  // warmBehindTitle (a launch that shows the title, main.js): the bodies
+  // are built behind the title instead, a few a frame (core/spatial.js
+  // createWarmer), and whatever is left when Play or Continue is tapped is
+  // built then (game.finishWarm). 33 bodies were about a quarter of the
+  // load at 4x CPU throttle (3 s of 12.7 s), so the title shows that much
+  // sooner. Without a title (?autostart) they are built here as before.
+  game.finishWarm = () => {
+    while (!game.traffic.warmed) game.traffic.warm(8);
+    game.police.warm(5); // police car, SWAT van, army truck, tank, helicopter
+  };
+  if (!warmBehindTitle) {
+    for (let k = 0; !game.traffic.warmed; k++) {
+      game.traffic.warm(4);
+      yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
+    }
+    game.police.warm(5);
   }
-  game.police.warm(5); // police car, SWAT van, army truck, tank, helicopter
   // Combat core and the systems built on it. Registered once here; the
   // later combat tasks fill these files without touching this one.
   yield { label: 'Setting the scene', pct: 70 };

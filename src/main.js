@@ -55,6 +55,8 @@ function markRunning() {
 }
 
 function start(game, blend) {
+  // Car bodies not yet built behind the title are built now, before play.
+  if (game.finishWarm) game.finishWarm();
   title.hide();
   // Play begins: from here the place is autosaved again.
   game.session.hold(false);
@@ -208,7 +210,9 @@ function runQualityBench(game) {
   const tick = (now) => {
     // Not while hidden, paused or still compiling the shaders behind the
     // title (0.13.7: those frames sent fast phones to Low).
-    if (document.hidden || game.paused || (game.graphics && game.graphics.warmDone === false)) {
+    // Nor while car bodies are still built behind the title (game.js
+    // warmBehindTitle): those frames are not the device's real speed.
+    if (document.hidden || game.paused || (game.graphics && game.graphics.warmDone === false) || (game.traffic && !game.traffic.warmed)) {
       last = 0;
       requestAnimationFrame(tick);
       return;
@@ -248,6 +252,8 @@ async function startUp() {
     canvas: document.getElementById('game'),
     uiRoot: document.getElementById('ui'),
     city,
+    // The title shows sooner: car bodies are built behind it (game.js).
+    warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
   });
   let step = steps.next();
   while (!step.done) {
