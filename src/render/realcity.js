@@ -26,10 +26,10 @@
 import * as THREE from 'three';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
 import { createTextures } from './textures.js';
-import { addBuilding, shade } from './buildings.js';
+import { addBuilding, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { landmarkShapesOf } from '../world/landmarkshapes.js';
 import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
-import { lookOf } from './miamilook.js';
+import { lookOf, CROWN_LIT } from './miamilook.js';
 import { addProps, treeSpecies, rectColor } from './props.js';
 import { createTreeBatch, TREE_STRIDE } from './treebatch.js';
 import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/collision.js';
@@ -520,6 +520,73 @@ export function farBuilding(walls, plain, b, wall, roof, y0, house, detail = pla
     detail.box(cx - w, cz - w * 0.7, cx + w, cz + w * 0.7, h, h + 2.6 + (u % 3), 0xb8b6b0, 0x8e8c88, 0.75, 1);
   }
 }
+// A downtown tower of the far level (L.tower): the near level's tiers,
+// corners and crown (buildings.js towerPlan) as plain boxes. glassW:
+// the tower's walls (curtain-wall glass, window kind 3, or the window
+// grid), winW the podium's, plain roofs and spire, detail roof plant.
+const FAR_PODIUM = [0xd8d4cc, 0xcfd2d4, 0xe2ddd2, 0xbfc4c8];
+function outlineFar(B, n, y0, y1, color) {
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    B.wall(TP[2 * i], TP[2 * i + 1], TP[2 * j], TP[2 * j + 1], y0, y1, color, 0, 0, 1, 1, 0.75, 1);
+  }
+}
+function outlineFarRoof(B, n, y, color) {
+  let mx = 0, mz = 0;
+  for (let i = 0; i < n; i++) { mx += TP[2 * i]; mz += TP[2 * i + 1]; }
+  mx /= n; mz /= n;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    B.tri(mx, y, mz, TP[2 * i], y, TP[2 * i + 1], TP[2 * j], y, TP[2 * j + 1], color, 0, 1, 0);
+  }
+}
+// A crown's band of light (window kind 4: lit at night in its color).
+function farBand(B, n, y0, y1, k) {
+  const col = CROWN_LIT[k];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = TP[2 * i], az = TP[2 * i + 1], bx = TP[2 * j], bz = TP[2 * j + 1];
+    const L = Math.hypot(bx - ax, bz - az) || 1, ox = (-(bz - az) / L) * 0.15, oz = ((bx - ax) / L) * 0.15;
+    B.wall(ax + ox, az + oz, bx + ox, bz + oz, y0, y1, col);
+  }
+}
+export function farTower(glassW, winW, plain, detail, b, L, wall, roof, y0, litW = null) {
+  const P = towerPlan(b, L), last = P.tiers.length - 1, c = P.crown, h = b.h;
+  const lit = litW && L.lit >= 0 ? L.lit : -1;
+  for (let k = 0; k <= last; k++) {
+    const t = P.tiers[k];
+    const x0 = b.x0 + t.i, z0 = b.z0 + t.i, x1 = b.x1 - t.i, z1 = b.z1 - t.i;
+    const ya = k === 0 ? y0 : t.y0;
+    if (t.pod) {
+      winW.walls(x0, z0, x1, z1, ya, t.y1, FAR_PODIUM[(b.vseed >>> 4) & 3], 1, 1, 0.75, 1);
+      plain.flat(x0, z0, x1, z1, t.y1, 0xcfcac0);
+      continue;
+    }
+    const n = towerOutline(x0, z0, x1, z1, k === last ? P.rc : 0, P.nseg);
+    const yt = t.y1 + (k === last && c.kind === 3 ? c.h1 : 0);
+    outlineFar(glassW, n, ya, yt, wall);
+    outlineFarRoof(plain, n, k === last && c.kind === 3 ? t.y1 - 0.7 : t.y1, roof);
+    if (lit >= 0 && k === last && (c.kind === 0 || c.kind === 3)) farBand(litW, n, yt - 3.2, yt - 0.2, lit);
+  }
+  const t = P.tiers[last];
+  const x0 = b.x0 + t.i, z0 = b.z0 + t.i, x1 = b.x1 - t.i, z1 = b.z1 - t.i;
+  if (c.kind === 1 || c.kind === 2 || c.kind === 4) {
+    let kx = c.kx1, kz = c.kz1, y = h, top = h + c.h1;
+    for (let s = 0; s < (c.kind === 2 ? 2 : 1); s++) {
+      glassW.walls(x0 + kx, z0 + kz, x1 - kx, z1 - kz, y, top, wall, 1, 1, 0.8, 1.05);
+      plain.flat(x0 + kx, z0 + kz, x1 - kx, z1 - kz, top + 0.3, roof);
+      if (lit >= 0) farBand(litW, towerOutline(x0 + kx, z0 + kz, x1 - kx, z1 - kz, 0, 1), top - 3, top - 0.1, lit);
+      y = top; kx = c.kx2; kz = c.kz2; top = y + c.h2;
+    }
+    if (c.kind === 4 && c.spire > 0) {
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, sy = h + c.h1;
+      plain.box(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6, sy, sy + 3 + c.spire, 0xe4e6e8);
+    }
+  } else if (c.kind === 0 && h >= 20 && P.rc === 0) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0) * 0.24;
+    detail.box(cx - w, cz - w * 0.7, cx + w, cz + w * 0.7, h, h + 3.4, 0xb8b6b0, 0x8e8c88, 0.75, 1);
+  }
+}
 function shadeHexF(hex, f) {
   const r = Math.min(255, ((hex >> 16) & 255) * f) | 0;
   const g = Math.min(255, ((hex >> 8) & 255) * f) | 0;
@@ -659,7 +726,7 @@ export function buildRealCity(city, collision, opts = {}) {
   const Cnull = { city, collision, R, DR, glows, groundY };
   for (const k of TILE_KEYS) Cnull[k[0]] = NULL_B;
   // Mast lights on the tall towers (buildings.js adds them as it draws).
-  for (const b of city.buildings) if (b.h > 72 && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse' && !LM.skip.has(b)) addBuilding(Cnull, b);
+  for (const b of city.buildings) if ((b.h > 72 || (b.h >= 60 && (lookOf(city, b) || {}).lit >= 0)) && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse' && !LM.skip.has(b)) addBuilding(Cnull, b);
   // The landmarks' own warning lights.
   for (const L of LM.list) for (const part of L.parts) if (part.t === 'light') glows.push({ x: part.x, y: part.y, z: part.z, r: 1, g: 0.12, b: 0.08, size: 2.6 });
   const { lamps, bulbs: allBulbs, palms } = addProps(Cnull, null, true);
@@ -694,8 +761,8 @@ export function buildRealCity(city, collision, opts = {}) {
     for (let k = 0; k < SX * SZ; k++) supers.push(new FarChunks());
     const plain = new MeshBuilder(false), win = new MeshBuilder(false), small = new MeshBuilder(false);
     const plainD = new MeshBuilder(false), winD = new MeshBuilder(false), smallD = new MeshBuilder(false);
-    const plainP = new MeshBuilder(false);
-    const all = [plain, win, small, plainD, winD, smallD, plainP];
+    const plainP = new MeshBuilder(false), curt = new MeshBuilder(false), lit = new MeshBuilder(false);
+    const all = [plain, win, small, plainD, winD, smallD, plainP, curt, lit];
     const one = { at: () => plain };
     const LB = { land: one, ground: one, sidewalk: one };
     const nI = Math.floor((G.w - 1) / s), nJ = Math.floor((G.h - 1) / s);
@@ -736,6 +803,10 @@ export function buildRealCity(city, collision, opts = {}) {
         const house = st === 'house';
         const lo = b.h < FAR_SMALL_H;
         const smallW = WINDOW_STYLES.has(st) ? b.h <= 12 && st !== 'glass' && st !== 'office' : house;
+        if (L && L.tower && !(city.frontBoxes && city.frontBoxes.has(b))) {
+          farTower(st === 'glass' ? curt : win, win, plain, plainP, b, L, wall, roof, FAR_LAND_Y, lit);
+          continue;
+        }
         const walls = WINDOW_STYLES.has(st) || house ? (smallW ? (lo ? smallD : small) : lo ? winD : win) : lo ? plainD : plain;
         farBuilding(walls, lo ? plainD : plain, b, wall, roof, FAR_LAND_Y, house, plainP);
       }
@@ -748,6 +819,8 @@ export function buildRealCity(city, collision, opts = {}) {
       supers[sk].push(winD, t.k, 1, 1);
       supers[sk].push(smallD, t.k, 2, 1);
       supers[sk].push(plainP, t.k, 0, 2);
+      supers[sk].push(curt, t.k, 3);
+      supers[sk].push(lit, t.k, 4);
     }
     for (const mb of all) mb.release();
     for (const sc of supers) {

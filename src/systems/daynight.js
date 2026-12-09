@@ -271,8 +271,11 @@ void main() {
   float d = max(-mv.z, 0.1);
   // A negative size marks a halo (SB:B4): a wide soft haze with no hot core.
   vSoft = step(size, -0.001);
-  float ps = abs(size) * uScale / d;
-  vA = (1.0 - smoothstep(uFadeNear, uFadeFar, d)) * clamp(ps / 3.0, 0.0, 1.0);
+  // A size past 100 marks a skyline light (a tower's crown band): it
+  // carries on further into the haze, as a tall tower's lights do.
+  float sky = step(100.0, abs(size));
+  float ps = (abs(size) - 100.0 * sky) * uScale / d;
+  vA = (1.0 - smoothstep(uFadeNear * (1.0 + sky), uFadeFar * (1.0 + 0.4 * sky), d)) * clamp(ps / 3.0, 0.0, 1.0);
   vC = color;
   gl_PointSize = clamp(ps, 3.0, 220.0);
   gl_Position = projectionMatrix * mv;
@@ -645,7 +648,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       const e = extra[i], k = lamps.length + i;
       lp[k * 3] = e.x; lp[k * 3 + 1] = e.y; lp[k * 3 + 2] = e.z;
       lc[k * 3] = e.r; lc[k * 3 + 1] = e.g; lc[k * 3 + 2] = e.b;
-      ls[k] = e.size;
+      ls[k] = e.sky ? e.size + 100 : e.size;
     }
     for (let i = 0; i < lamps.length; i++) {
       const l = lamps[i];

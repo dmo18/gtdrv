@@ -36,6 +36,8 @@ export const CITY_U = {
   uShoreOrg: { value: new THREE.Vector2() },
   uShoreOn: { value: 0 },
   uRwTime: { value: 0 },
+  // Curtain-wall glass reflection strength (GLASS_LIGHT).
+  uRwGlassK: { value: 2.2 },
 };
 // The sea's shore window, as render/water.js lays it out (m).
 export const SHORE_SPAN = 512, SHORE_NEG = 16, SHORE_RANGE = 64;
@@ -83,6 +85,7 @@ uniform sampler2D uShore;
 uniform vec2 uShoreOrg;
 uniform float uShoreOn;
 uniform float uRwTime;
+uniform float uRwGlassK;
 // Hashes without sin (stable at world coordinates in the thousands).
 float rwgHash( vec2 p ) {
 	vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
@@ -105,7 +108,39 @@ float rwgNoise( vec2 p ) {
 // grid (3.1 by 3.4 m), 2 small house and shop windows (4 by 3 m).
 const FAR_COLOR = `
 	vec3 rwFarLit = vec3( 0.0 );
-	if ( uRwFx.x > 0.5 ) {
+	// Curtain-wall glass (GLASS_LIGHT): 1 on the facade glass (its panes
+	// from the roughness), the pane mask on the far towers' glass.
+	float rwGlass = uRwGround < -0.5 ? 1.0 : 0.0;
+	if ( uRwFx.x > 0.5 && vRwWin > 3.5 ) {
+		// A tower crown's band of light (its color in the vertex color):
+		// pale by day, its color at night (against the warm emissive).
+		rwFarLit = diffuseColor.rgb * vec3( 4.5, 5.5, 7.0 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.92 ), 0.55 );
+	} else if ( uRwFx.x > 0.5 && vRwWin > 2.5 ) {
+		// Far curtain wall: panes between thin mullions, a spandrel at
+		// each 3.7 m floor; at night whole stretches of a floor lit.
+		if ( abs( vRwN.y ) < 0.5 ) {
+			float rwAlong = abs( vRwN.x ) > 0.5 ? vRwWp.z : vRwWp.x;
+			vec2 rwC = vec2( rwAlong / 3.0, ( vRwWp.y - 0.8 ) / 3.7 );
+			vec2 rwF = fract( rwC );
+			float rwDist = length( vRwWp - cameraPosition );
+			// Past about 5 pixels a pane the pattern gives way to its
+			// average (no moire up a tall tower's side).
+			vec2 rwPx = fwidth( rwC );
+			float rwFade = max( smoothstep( 350.0, 900.0, rwDist ), smoothstep( 0.12, 0.3, max( rwPx.x, rwPx.y ) ) );
+			float rwPane = mix( step( 0.03, rwF.x ) * step( rwF.x, 0.97 ) * ( 1.0 - step( 0.49, rwF.x ) * step( rwF.x, 0.51 ) ) * step( 0.22, rwF.y ) * step( rwF.y, 0.98 ), 0.74, rwFade );
+			rwGlass = rwPane * step( 5.0, vRwWp.y );
+			// Some panes a shade off (tinted, or blinds behind).
+			float rwPh = rwgHash( floor( rwC ) + floor( vRwWp.xz * 0.05 ) );
+			diffuseColor.rgb *= mix( 1.0, 0.86 + 0.24 * rwPh, rwPane * ( 1.0 - rwFade ) );
+			diffuseColor.rgb = mix( diffuseColor.rgb * 1.18, diffuseColor.rgb * vec3( 0.78, 0.86, 0.94 ), rwPane );
+			vec2 rwSeg = vec2( floor( rwAlong / 12.0 ), floor( rwC.y ) ) + floor( vRwWp.xz * 0.02 );
+			float rwOn = step( 0.58, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
+			float rwT = rwgHash( rwSeg + vec2( 23.0, 7.0 ) );
+			vec3 rwTint = rwT < 0.6 ? vec3( 0.8, 1.0, 1.35 ) : rwT < 0.85 ? vec3( 1.0 ) : vec3( 1.2, 0.95, 0.7 );
+			rwFarLit = rwTint * mix( rwOn * rwPane, 0.22, rwFade ) * step( 5.0, vRwWp.y ) * 0.9;
+		}
+	} else if ( uRwFx.x > 0.5 ) {
 		float rwWin = 0.0, rwLit = 0.0;
 		vec3 rwTint = vec3( 1.0 );
 		if ( vRwWin > 0.5 && abs( vRwN.y ) < 0.5 ) {
@@ -326,6 +361,29 @@ const WET_NORMAL = `
 	if ( uRwWetOn > 0.5 ) normal = normalize( mix( normal, nonPerturbedNormal, uWet * ( 1.0 - rwPuddle ) * 0.9 ) );
 	#endif`;
 
+// Curtain-wall glass (rwGlass, FAR_COLOR): the sky and the skyline in
+// the reflection map seen sharp in the panes (the flat wall's own
+// normal, a little of the pane normals so each pane bends it), stronger
+// at a glancing view and up high where more open sky is seen, tinted by
+// the glass; the panes' own color dims under it. A pane is where the
+// facade picture is smooth (roughness under 0.2: not mullions or
+// spandrels). One more environment read, glass only.
+const GLASS_LIGHT = `
+#ifdef USE_ENVMAP
+if ( rwGlass > 0.0 ) {
+	float rwPane = uRwGround < -0.5 ? 1.0 - smoothstep( 0.1, 0.3, roughnessFactor ) : rwGlass;
+	float rwNdv = saturate( dot( nonPerturbedNormal, geometryViewDir ) );
+	float rwFr = ( 0.3 + 0.7 * pow( 1.0 - rwNdv, 3.0 ) ) * mix( 0.8, 1.2, smoothstep( 10.0, 170.0, vRwWp.y ) );
+	vec3 rwRef = getIBLRadiance( geometryViewDir, normalize( mix( nonPerturbedNormal, normal, 0.3 ) ), 0.03 );
+	vec3 rwG = diffuseColor.rgb / max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.04 ) );
+	reflectedLight.indirectSpecular += rwRef * mix( vec3( 1.0 ), rwG, 0.5 ) * ( rwFr * rwPane * uRwGlassK );
+	float rwDim = 1.0 - 0.45 * rwPane;
+	reflectedLight.directDiffuse *= rwDim;
+	reflectedLight.indirectDiffuse *= rwDim;
+}
+#endif
+`;
+
 // Street lamp light, baked into one map over the city (nightlights.js),
 // car lamps and the police searchlight.
 const LAMP_LIGHT = `
@@ -396,7 +454,7 @@ function compileCity(mat, shader) {
     .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS)
     .replace('#include <normal_fragment_maps>', WET_NORMAL)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( uRwFx.x > 0.5 ) totalEmissiveRadiance *= rwFarLit;')
-    .replace('#include <lights_fragment_end>', LAMP_LIGHT);
+    .replace('#include <lights_fragment_end>', LAMP_LIGHT + GLASS_LIGHT);
   if (ud.rwCityExtra) ud.rwCityExtra(shader);
 }
 
@@ -491,6 +549,8 @@ export function patchCityMaterials(M) {
   const kinds = { asphaltMat: GROUND.asphalt, sidewalkMat: GROUND.paving, groundMat: GROUND.paving, sandMat: GROUND.sand, lotSandMat: GROUND.sand, paintMat: GROUND.paint, grassMat: GROUND.grass, landMat: GROUND.grass, landRimMat: GROUND.grass };
   for (const k in kinds) if (M[k]) cityFeature(M[k], 'ground', kinds[k]);
   for (const k of ['glass', 'brick', 'office', 'stucco', 'havana', 'siding', 'corrugated', 'roofing', 'shopfront']) if (M[k]) cityFeature(M[k], 'facade');
+  // The facade glass is curtain-wall glass (GLASS_LIGHT): ground kind -1.
+  if (M.glass) cityFeature(M.glass, 'ground', -1);
   // Normal-mapped ground: the asphalt's maps.
   for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'sandMat', 'lotSandMat']) {
     const m = M[k];

@@ -17,6 +17,11 @@ const PORT = new Set(['Dodge Island']);
 
 // Palettes (sRGB hex).
 const GLASS = [0x5f9fb4, 0x6fb4be, 0x7fa8c4, 0x4f8aa6, 0x86bccb, 0x9cb4c6, 0x5c8fa0, 0x7ab0b0];
+// Downtown curtain walls: the same teals and blues with deep blue, blue
+// gray and silver green, so a row of towers is never one glass.
+const GLASS_DT = [...GLASS, 0x3f6f8e, 0x6a8494, 0x8fa8a4, 0x2f6a84, 0x58a8b8];
+// Residential glass: lighter, greener teal and sea blue.
+const GLASS_RESI = [0x7cc4c8, 0x8ccfd0, 0x6fb7c6, 0x9cc8d4, 0x7fbcb6];
 const CONDO = [0xf4f2ec, 0xeeeae0, 0xf2ede2, 0xe8e6e0, 0xe6dccb, 0xf0f0ee];
 const CONCRETE = [0xd4d0c8, 0xc8c6c0, 0xbfc2c4, 0xdcd6cc, 0xb8b6b0];
 const STUCCO = [0xead8b4, 0xf0b098, 0xe9b9a2, 0xf2dea4, 0xbcdcc6, 0xbfd6e6, 0xf3ede0, 0xf6cfb0, 0xe4c49a, 0xd8e4c4, 0xf2c6c6];
@@ -63,6 +68,57 @@ function vary(hex, u) {
 
 const cache = new WeakMap();
 
+// Footprints of the real map: a tower's outline comes cut into several
+// boxes sharing b.fp. Per city, once: fp -> { n boxes, main (the box
+// with the largest area), seed }. A box with no footprint is its own.
+const FOOT = new WeakMap();
+function footOf(city, b) {
+  if (!(b.fp >= 0) || !city.buildings) return { n: 1, main: b, seed: b.vseed | 0 };
+  let M = FOOT.get(city);
+  if (!M) {
+    M = new Map();
+    for (const q of city.buildings) {
+      if (!(q.fp >= 0)) continue;
+      const a = (q.x1 - q.x0) * (q.z1 - q.z0);
+      const F = M.get(q.fp);
+      if (!F) M.set(q.fp, { n: 1, main: q, area: a, seed: hash32(q.fp + 0x5eed) });
+      else {
+        F.n++;
+        if (a > F.area) { F.main = q; F.area = a; }
+      }
+    }
+    FOOT.set(city, M);
+  }
+  return M.get(b.fp) || { n: 1, main: b, seed: b.vseed | 0 };
+}
+
+// Brand colors for crown lights (index into the details atlas cells
+// lit0..lit4: turquoise, coral, sunset orange, yellow, deep purple).
+export const CROWN_LIT = [0x19c3c0, 0xff5e5b, 0xff8a2b, 0xffd23f, 0x8a4fe0];
+
+// The skyline shape of a downtown tower box (L.tower):
+// corner 0 square, 1 chamfered, 2 rounded (a lone box of glass);
+// crown 0 roof plant and antennas, 1 glass lantern, 2 stepped glass
+// crown, 3 glass crown screen, 4 spire; podium 0 none, else the
+// podium height in floors (a lone, wide box: the tower steps in above);
+// setback: 1 when the upper floors step back; lit: crown light color
+// (CROWN_LIT index, -1 none).
+function towerShape(L, b, F, fu) {
+  const minDim = Math.min(b.x1 - b.x0, b.z1 - b.z0);
+  const glass = L.style === 'glass';
+  L.corner = L.solo && glass && L.balconies !== 3 && minDim >= 16 ? (fu(20) < 0.3 ? 1 : fu(20) < 0.55 ? 2 : 0) : 0;
+  L.podium = L.solo && minDim >= 24 && b.h >= 55 && fu(23) < 0.6 ? 3 + ((fu(24) * 4) | 0) : 0;
+  L.setback = L.solo && b.h > 70 && minDim > 20 && !L.corner && fu(25) < 0.55 ? 1 : 0;
+  // The crown is the footprint's: a screen (3) or plain roof (0) on every
+  // box of it, a lantern, stepped crown or spire on its main box only.
+  const k = b.h < 50 ? 0 : glass || L.style === 'office' ? pick([0, 1, 2, 3, 4, 3, 1, 3], fu(21)) : pick([0, 3, 1, 3], fu(21));
+  L.crown = k === 3 || k === 0 || L.main || L.solo ? k : 0;
+  if (L.corner && L.crown !== 0) L.crown = 3;
+  // Crown screen height in floors, the same on every box.
+  L.crownH = 1.6 + fu(27) * 0.8;
+  L.lit = b.h >= 60 && fu(22) < 0.75 ? Math.min(4, (fu(26) * 5) | 0) : -1;
+}
+
 // {style, wall, tint, trim, fins, balconies, deco, tile, roof} or null.
 export function lookOf(city, b) {
   if (!city || city.map !== 'miami') return null;
@@ -94,24 +150,43 @@ function computeLook(city, b) {
   }
   const tall = b.h >= 30;
   if (TOWERS.has(place) && tall) {
-    const r = u(4);
-    if (r < 0.52) {
+    // Downtown and Brickell towers: one look for every box of a
+    // footprint (a tower cut into several boxes must not change style
+    // from box to box), with its skyline shape (towerShape).
+    const F = footOf(city, b);
+    const fu = (k) => unit(F.seed, k);
+    const r = fu(4);
+    L.tower = true;
+    L.solo = F.n === 1;
+    L.main = F.main === b;
+    if (r < 0.4) {
+      // Curtain-wall office glass.
       L.style = 'glass';
-      L.tint = vary(pick(GLASS, u(5)), u(6));
-      L.trim = pick([0xe8eaec, 0xb8c0c6, 0x8c969e], u(7));
-      L.fins = u(8) < 0.6 ? (u(9) < 0.5 ? 2 : 3) : 0;
+      L.tint = vary(pick(GLASS_DT, fu(5)), fu(6));
+      L.trim = pick([0xe8eaec, 0xb8c0c6, 0x8c969e], fu(7));
+      L.fins = fu(8) < 0.6 ? (fu(9) < 0.5 ? 2 : 3) : 0;
+    } else if (r < 0.64) {
+      // Residential glass: wrap-round balconies, white slab edges, glass rails.
+      L.style = 'glass';
+      L.tint = vary(pick(GLASS_RESI, fu(5)), fu(6));
+      L.trim = 0xf6f6f2;
+      L.balconies = 3;
     } else if (r < 0.88) {
       // A white condo tower with a balcony on every floor.
       L.style = 'stucco';
-      L.tint = vary(pick(CONDO, u(5)), u(6));
+      L.tint = vary(pick(CONDO, fu(5)), fu(6));
       L.trim = 0xffffff;
       L.balconies = 2;
     } else {
       L.style = 'office';
-      L.tint = vary(pick(CONCRETE, u(5)), u(6));
+      L.tint = vary(pick(CONCRETE, fu(5)), fu(6));
       L.trim = 0xe6e4de;
       L.fins = 2;
     }
+    towerShape(L, b, F, fu);
+    L.wall = L.tint;
+    L.roof = pick([0xd8d6d0, 0xc8c6c0, 0xb8b4ac, 0xe0ded8], fu(10));
+    return L;
   } else if (DECO.has(place) && b.h < 26) {
     L.style = 'stucco';
     const k = Math.min(DECO_BODY.length - 1, (u(5) * DECO_BODY.length) | 0), hue = DECO_HUE[k];
