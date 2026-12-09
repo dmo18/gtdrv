@@ -266,7 +266,7 @@ test('wiring: the tutorial waits while the reel runs, Play starts it, Continue a
   }
 });
 
-// ---- the quick start (0.25.3: driving almost immediately) ----
+// ---- the quick start (0.25.4: driving almost immediately) ----
 import { QUICK_SHOT_S, QUICK_BLEND_S, QUICK_SKIP_BLEND_S } from '../src/core/introreel.js';
 
 test('quick start: one short shot, the camera is back within 4 s, no reel line', () => {

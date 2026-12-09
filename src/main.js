@@ -67,7 +67,7 @@ function start(game, blend) {
   // (docs/REVAMP.md 6.8); then, on the first visit only, the player may pick
   // how they want to steer. (Skipped for the automated checks, which start
   // with ?autostart.)
-  // 0.25.3: no question before the first drive (owner rule: driving almost
+  // 0.25.4: no question before the first drive (owner rule: driving almost
   // immediately). The game starts on the Wheel; a short toast says where to
   // change it, once (menu.noteSteering).
   const steerNote = () => { if (game.menu.noteSteering) game.menu.noteSteering(); };
@@ -75,7 +75,7 @@ function start(game, blend) {
     showUi(true);
     if (!new URLSearchParams(location.search).has('autostart')) steerNote();
   };
-  // The quick start (core/introreel.js, 0.25.3): one 2.5 s swoop down to the
+  // The quick start (core/introreel.js, 0.25.4): one 2.5 s swoop down to the
   // car with the HUD and controls already up; GAS or a steer ends it at once.
   // Only after a new game's Play (blend), never Continue, never ?autostart.
   const auto = new URLSearchParams(location.search).has('autostart');
