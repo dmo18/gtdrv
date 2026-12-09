@@ -149,9 +149,9 @@ test('every lot type is dressed and drawn; solids collide from the city build, d
   drawLotFeatures({ ...C, ...B3, collision: null }, cp, feats, feats.length, { tree() {}, palm() {}, lamp() {}, bench() {}, bin() {}, bollard() {}, planter() {}, umbrella() {} });
   assert.ok(B3.paint.map.size > 0 && B3.solid.map.size > 0, 'bay lines and parked cars');
   // Drawing adds no collision: the shapes come from fillLotCollision.
-  assert.equal(col.boxes.length + col.circles.length, 0, 'lotJob makes no shapes');
+  assert.equal(col.boxes.length + col.circles.length + col.segments.length, 0, 'lotJob makes no shapes');
   const solid = fillLotCollision(city, col, fixtureDressLot);
-  assert.equal(solid.length, col.boxes.length + col.circles.length);
+  assert.equal(solid.length, col.boxes.length + col.circles.length + col.segments.length);
   assert.ok(solid.length > 5, `shapes ${solid.length}`);
   let nSolid = 0;
   for (const lot of city.lots) { if (lot.type === 'verge' || lot.type === 'airfield') continue; feats.length = 0; fixtureDressLot(city, lot, feats); nSolid += feats.filter((f) => f.solid).length; }
@@ -165,7 +165,7 @@ test('every lot type is dressed and drawn; solids collide from the city build, d
   assert.deepEqual(again.map((s) => [s.kind, s.x, s.z, s.x0, s.z0, s.x1, s.z1, s.r, s.h, s.tag]), solid.map((s) => [s.kind, s.x, s.z, s.x0, s.z0, s.x1, s.z1, s.r, s.h, s.tag]));
 });
 
-test('solid shapes: circles, axis boxes and rows of circles for turned walls', () => {
+test('solid shapes: circles, axis boxes and one capsule for a turned wall', () => {
   const col = createCollisionWorld();
   const list = [];
   addLotSolids(col, [
@@ -177,8 +177,16 @@ test('solid shapes: circles, axis boxes and rows of circles for turned walls', (
   assert.equal(list[0].kind, 1);
   assert.equal(list[1].kind, 0);
   assert.ok(Math.abs(list[1].x1 - list[1].x0 - 8) < 1e-9);
-  assert.ok(list.length > 3 && list.slice(2).every((s) => s.kind === 1), 'turned wall: circles');
-  assert.ok(col.resolveCircle(20 + Math.cos(0.6) * 3, Math.sin(0.6) * 3, 0.3).hit);
+  // The turned wall: one capsule end to end, its half width as radius.
+  assert.equal(list.length, 3);
+  const w = list[2];
+  assert.equal(w.kind, 2);
+  assert.ok(Math.abs(Math.hypot(w.x1 - w.x0, w.z1 - w.z0) - 8) < 1e-9, 'its length');
+  assert.ok(Math.abs((w.x0 + w.x1) / 2 - 20) < 1e-9 && Math.abs((w.z0 + w.z1) / 2) < 1e-9, 'its middle');
+  assert.ok(Math.abs(w.r - 0.15) < 1e-9);
+  for (const t of [-3.9, -2, 0, 1.3, 3.9]) assert.ok(col.resolveCircle(20 + Math.cos(0.6) * t, Math.sin(0.6) * t, 0.3).hit, `on the wall at ${t}`);
+  // Clear beside it (0.5 m off the line: more than 0.15 + 0.3).
+  assert.ok(!col.resolveCircle(20 - Math.sin(0.6) * 0.5, Math.cos(0.6) * 0.5, 0.3).hit, 'beside the wall');
   assert.ok(!col.resolveCircle(30, 0, 0.3).hit, 'not solid: no shape');
 });
 

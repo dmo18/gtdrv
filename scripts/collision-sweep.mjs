@@ -156,7 +156,7 @@ function pointTarget(cls, shapes) {
   return { cls, shapes, px, pz, nx: 0, nz: 0, reach: groupReach(shapes, px, pz), h: Math.max(...shapes.map((s) => s.h)), brk: shapes[0].brk || null };
 }
 
-const COUNT_SINK = { addBox: () => ({}), addCircle: () => ({}) };
+const COUNT_SINK = { addBox: () => ({}), addCircle: () => ({}), addSegment: () => ({}) };
 // Every target class of the region, with up to `pool` candidates each,
 // spread over the map (every k-th of the class in a fixed order).
 export function collectTargets(W, pool = 40) {
