@@ -127,7 +127,7 @@ const ROWS = [
   },
   {
     id: 'A5', chain: 'A', giver: 'oda', title: 'High Tide',
-    brief: ['Marla is leaving town. Everyone helps.', 'Car, copter, boat. Put her in the sea.'],
+    brief: ['Marla is leaving town. Everyone helps.', 'Car, copter, boat. Send her for a swim.'],
     needs: [], start: { street: 'Collins Avenue', cross: '23rd Street' },
     stages: [
       { kind: 'board', text: 'Get in Oda\'s car', checkpoint: true, limit: 0 },
@@ -136,7 +136,7 @@ const ROWS = [
       { kind: 'chase', text: 'Follow her speedboat', checkpoint: true, limit: 0 },
       { kind: 'board', text: 'Drop into Brine\'s boat', checkpoint: false, limit: 0 },
       { kind: 'wreck', text: 'Act 3: ram the yacht', checkpoint: true, limit: 0, need: 3 },
-      { kind: 'hold', text: 'Marla goes in the sea', limit: 0 },
+      { kind: 'hold', text: 'Marla takes a dip', limit: 0 },
     ],
     par: clean(330), reward: ['car-bigtide', 'look-chrome'],
   },
@@ -338,7 +338,7 @@ const ROWS = [
     stages: [
       { kind: 'board', text: 'Get in Toad\'s helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
       { kind: 'go', text: 'Land on the tower roof', checkpoint: true, limit: 0 },
-      { kind: 'clear', text: 'Clear the roof', checkpoint: true, limit: 0, need: 4 },
+      { kind: 'clear', text: 'Knock out the roof crew', checkpoint: true, limit: 0, need: 4 },
       { kind: 'collect', text: 'Pick up the cases', checkpoint: true, limit: 0, need: 3 },
       { kind: 'board', text: 'Back in the helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
       { kind: 'escape', text: 'Lose three stars at the pad', checkpoint: false, limit: 0 },

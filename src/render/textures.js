@@ -1120,7 +1120,7 @@ export const SHOP_NAMES = [
   ['QUILL STATIONERS', '#2c3e2e', '#e9dfc0', 'serif'], ['HALYARD OUTFITTERS', '#d8d2c0', '#2d3a2a', 'sans-serif'],
   ['PICO TACOS', '#f08a24', '#3a1808', 'sans-serif'], ['EMBERLINE GRILL', '#201814', '#ff7a2e', 'serif'],
   ['MOTH & MOON TAILOR', '#2a2440', '#e6dcb8', 'serif'], ['ZEPHYR CYCLES', '#eaf2f0', '#d2452c', 'sans-serif'],
-  ['KELP SUSHI', '#18332c', '#eaf6e2', 'sans-serif'], ['COPPER KETTLE BAR', '#3c2414', '#f0d48a', 'serif'],
+  ['KELP SUSHI', '#18332c', '#eaf6e2', 'sans-serif'], ['COPPER KETTLE CAFE', '#3c2414', '#f0d48a', 'serif'],
   ['HERON SAVINGS', '#0f3050', '#dfe9f2', 'serif'], ['SUNDIAL WATCHES', '#f0ead8', '#6a4a1c', 'serif'],
   ['JUNIPER MARKET', '#3f7a3a', '#ffffff', 'sans-serif'], ['ANCHOR BARBER', '#ffffff', '#b02a2a', 'sans-serif'],
   ['MIRELA SHOES', '#f2d8de', '#5a2038', 'serif'], ['FOXGLOVE TEA', '#6a3f7a', '#f6ecd8', 'serif'],

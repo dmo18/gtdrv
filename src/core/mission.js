@@ -195,7 +195,7 @@ export function stepMission(run, dt, w) {
   run.elapsed = (run.bankedSteps + run.cpSteps) * STEP;
   if (w.style > run.style) run.style = w.style;
   const t = run.ss * dt;
-  if (w.down && run.hard) return miss(run, 'Wasted');
+  if (w.down && run.hard) return miss(run, 'Knocked out');
   if (w.busted) return miss(run, 'Busted');
   if (k === 'race' && t < x.countdown) return EV_NONE; // on the grid nothing counts yet
   if (s.craft && !w.inCraft) {

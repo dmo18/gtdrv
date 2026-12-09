@@ -1726,7 +1726,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     b.car = null;
     if (b.mesh) b.mesh.visible = false;
   }
-  // A seat died: the officer falls out beside the car, dead (blood, heat,
+  // A seat knocked out: the officer tumbles out beside the car, out cold (stars, heat,
   // score all come from the normal down event).
   function occDown(v, seat, source, kind) {
     const b = freeBody();

@@ -59,7 +59,7 @@ try {
   check(Number.isFinite(mid.x) && Number.isFinite(mid.speed), 'state is finite');
   // The 60 program budget of a Miami region (docs/PERF.md programs_start) through a fight: out of
   // the car, hold fire at the nearest person with draws between (the gun in the hand, the flash,
-  // sparks, blood). 0.13.8: the gun's own material compiled a 61st program at the first shot.
+  // sparks, KO stars). 0.13.8: the gun's own material compiled a 61st program at the first shot.
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 60000 });
   const shots = await page.evaluate(() => {
     const g = window.__rw;

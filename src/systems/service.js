@@ -424,7 +424,7 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
     DOWN.target = a;
     emit('down', DOWN);
     DOWN.target = null;
-    if (a.team === 'police') addStars(1, 'Officer down! The police want a word');
+    if (a.team === 'police') addStars(1, 'Officer soaked! The police want a word');
   }
   function douse(c, s, dt, v) {
     c.douseT = (c.douseT || 0) + dt;
@@ -591,6 +591,8 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
         return;
       }
       s.treat += dt;
+      // A passer-by being treated stays down: no waking mid-treatment (peds.js PED_WAKE_T).
+      if (s.treatBody && s.treatBody.lifeT > 1) s.treatBody.lifeT = 1;
       if (s.treatHeal && w && typeof w.hp === 'number') {
         const max = w.maxHp || 100;
         w.hp = Math.min(max, s.healFrom + (max - s.healFrom) * Math.min(1, s.treat / T.time));

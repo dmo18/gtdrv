@@ -107,7 +107,7 @@ function fail(run, msg) {
  */
 export function stepJobRun(run, def, dt, f) {
   if (run.phase === 'done' || run.phase === 'failed') return null;
-  if (f.down) return fail(run, 'Wasted');
+  if (f.down) return fail(run, 'Knocked out');
   if (run.phase === 'travel') {
     // The trip has its own clock (steps counted, no wall time): a job taken
     // far away and forgotten ends by itself and the start markers come back.

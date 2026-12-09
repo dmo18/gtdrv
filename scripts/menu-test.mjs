@@ -325,14 +325,12 @@ try {
   await grp('sound');
   check('sound: 6 rows, no music on/off switch', (await rowCount()) === 6 && (await page.locator('[data-setting="music"]').count()) === 0);
   await grp('game');
-  check('game: 6 rows (police, hard, blood, street names, map, new game)', (await rowCount()) === 6);
+  check('game: 5 rows (police, hard, street names, map, new game), no Blood row (Teen)', (await rowCount()) === 5 && (await page.locator('[data-setting="blood"]').count()) === 0);
   // Street names (0.10.1): the label under the minimap, on by default, a switch that turns it off.
   check('street names: on by default', (await page.locator('[data-setting="streetLabel"]').getAttribute('aria-checked')) === 'true');
   await page.locator('[data-setting="streetLabel"]').click();
   check('street names: the switch turns it off', (await page.locator('[data-setting="streetLabel"]').getAttribute('aria-checked')) === 'false');
   await page.locator('[data-setting="streetLabel"]').click();
-  // Blood (owner decision): on by default, switchable, stored with the other settings.
-  check('blood: on by default', (await page.locator('[data-setting="blood"]').getAttribute('aria-checked')) === 'true' && (await page.locator('[data-setting="blood"]').innerText()) === 'On');
   await grp('display');
   // 6 rows: the Phone check (docs/PLAN_V1.md 4.2) and the Sound test join HUD, graphics quality, live day and night and time of day (at most 6)
   check('display: 6 rows (HUD, quality, live time, time of day, Phone check, Sound test)', (await rowCount()) === 6 && (await page.locator('[data-role="phonecheck"]').count()) === 1 && (await page.locator('[data-role="soundtest"]').count()) === 1);
@@ -400,12 +398,7 @@ try {
   await page.locator('[data-setting="leftHanded"]').tap();
   await grp('game');
   await page.locator('[data-setting="police"]').tap();
-  await page.locator('[data-setting="blood"]').tap();
-  check('blood: off is stored as false and shown', (await progress()).settings.blood === false && (await page.locator('[data-setting="blood"]').innerText()) === 'Off');
-  await page.locator('[data-setting="blood"]').tap();
-  check('blood: back on', (await progress()).settings.blood === true);
-  await ev(() => { window.rw.game.progress.settings.blood = 'yes'; window.rw.game.events.emit('progress'); });
-  check('blood: a bad value reads as on', (await page.locator('[data-setting="blood"]').getAttribute('aria-checked')) === 'true' && (await progress()).settings.blood === undefined);
+  check('no Blood switch (Teen: there is no blood)', (await page.locator('[data-setting="blood"]').count()) === 0);
   await grp('display');
   check('settings: two HUD choices, minimal marked', (await page.locator('.rw-menu-body [data-hud]').count()) === 2
     && (await page.locator('.rw-menu-body [data-hud="minimal"]').getAttribute('aria-checked')) === 'true');

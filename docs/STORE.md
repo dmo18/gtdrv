@@ -73,13 +73,11 @@ BUILT FOR PHONES
 NO ADS, NO PURCHASES, NO TRACKING
 - No advertising, no in-app purchases, no analytics. The game collects nothing.
 
-MATURE CONTENT
-Palmjacked is for adults. It contains violence against people, including
-shooting, explosions and vehicles running people over, with blood. Characters
-can be hurt and killed, and vehicles can be wrecked and blown up. The violence
-is in a stylized, low polygon world, and there is no dismemberment. There is no
-sexual content, no gambling and no real money in the game. Not suitable for
-children.
+CONTENT
+Action for teens and up: stylized shooting, explosions and car chases in a
+low polygon world. Nobody dies. People and police get knocked out, see stars
+and get back up or get carted off, and hits throw sparks. No blood, no sexual
+content and no gambling. Vehicles can be wrecked and blown up.
 
 The vehicles, characters, sounds and art were all made for this game. The Miami
 map is built from OpenStreetMap data, (c) OpenStreetMap contributors, used
@@ -158,9 +156,9 @@ Map data. The map is built from OpenStreetMap data, (c) OpenStreetMap
 contributors, used under the Open Database License (ODbL). It is bundled with
 the game; nothing is fetched while you play.
 
-Children. Palmjacked contains violence and blood and is meant for adults (17 and
-over). It is not directed at children, and we do not knowingly collect
-information from anyone.
+Children. Palmjacked contains stylized action violence with no blood and is meant
+for players 13 and over. It is not directed at children under 13, and we do not
+knowingly collect information from anyone.
 
 Changes. If this policy ever changes, the new version will be posted on this
 page with a new date.
@@ -217,11 +215,11 @@ Play Console, Policy, App content, Content rating. Choose the category
 
 | Question area | Answer |
 | --- | --- |
-| Violence | Yes. Violence against human characters (shooting, explosions, vehicles and tanks running people over, police chases and takedowns) in a stylized low polygon 3D world. Violence against animals: no. |
-| Blood and gore | Yes, blood. No dismemberment, no graphic gore. |
+| Violence | Yes. Stylized violence against human characters (realistic looking guns, explosions, being hit by vehicles and tanks, police chases and takedowns) in a low polygon 3D world. Characters are knocked out (they lie with dizzy stars, then get up or fade away), never shown dying. Violence against animals: no. |
+| Blood and gore | No. Hits show sparks and stars only. |
 | Sexual content or nudity | No |
 | Profanity or crude humour | Answer for what is actually in the game (check the in-game text and shop signs). |
-| Controlled substances (drugs, alcohol, tobacco) | No. Check shop signs once more before submitting. |
+| Controlled substances (drugs, alcohol, tobacco) | No. (The one bar sign became a cafe for this answer.) |
 | Gambling or simulated gambling | No |
 | Fear or horror | No |
 | User interaction | No chat, no user generated content, no sharing of location, no sharing of personal info |
@@ -230,15 +228,15 @@ Play Console, Policy, App content, Content rating. Choose the category
 | Does the app let users buy digital goods | No |
 | Unrestricted web access | No |
 
-**Expected rating.** Probably ESRB Mature 17+ (PEGI 16, USK 16, and similar
-levels elsewhere), because the game has intense violence against people with
-blood. If the questionnaire yields Teen or 12+, that is fine too: the result
-comes from the answers, and you should never answer down to get a lower rating.
-Wrong answers can get the app removed.
+**Expected rating.** Target ESRB Teen (PEGI 12 and similar levels elsewhere):
+stylized violence, realistic looking guns, no blood, nobody shown dying. PEGI
+may still say 16 because the guns look real; the result comes from the
+answers, and you should never answer down to get a lower rating. Wrong answers
+can get the app removed.
 
 ## Target audience and content
 
-- Target age groups: **18 and over only** (do not tick any group under 18).
+- Target age groups: **13 to 15, 16 to 17, and 18 and over** (do not tick any group under 13, which would bring in the Families policy).
 - Appeals to children: **No.** Not designed for children, no child-appealing
   art direction, so the Families policy does not apply.
 - The Play Console "Teacher Approved" and Designed for Families programs: not applicable.
