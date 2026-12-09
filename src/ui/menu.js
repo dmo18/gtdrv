@@ -284,7 +284,7 @@ const CSS = `
 .rw-lp-opts button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--rw-accent), 0 0 0 2px rgba(255,138,43,0.35); background: var(--rw-accent-soft); }
 .rw-lp-opts button.rw-lp-sw[aria-checked="true"] { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--rw-accent); }
 .rw-lp-opts button:disabled { opacity: 0.45; }
-.rw-lp-sw { width: 48px; padding: 0 !important; }
+.rw-lp-sw { width: 48px; padding: 0 !important; background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 52%), linear-gradient(0deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 55%); }
 /* Customize: the menu steps aside so the car shows while its look changes. */
 .rw-menu.rw-menu-see { background: transparent; }
 .rw-menu.rw-menu-see .rw-menu-side { display: none; }
@@ -1218,7 +1218,7 @@ export function createMenu(root, game, economy) {
         b.setAttribute('aria-checked', String(look[key] === i));
         b.setAttribute('aria-label', name + (open ? '' : ', locked: ' + lockText(key, i)));
         b.dataset.opt = String(i);
-        if (swatch && k > 0) b.style.background = '#' + o[1].toString(16).padStart(6, '0');
+        if (swatch && k > 0) b.style.backgroundColor = '#' + o[1].toString(16).padStart(6, '0');
         if (!open) b.disabled = true;
         b.addEventListener('click', () => { C.set(id, key, i); render(); });
         row.appendChild(b);

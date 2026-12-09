@@ -89,7 +89,7 @@ test('how to use it: every class has where, ENTER and three short control lines'
 });
 
 test('upgrades: every part has an icon, one short plain sentence and says whether it moves a bar', () => {
-  const parts = TUNE_STATS.concat(KIT_PARTS, ['paint', 'wheels']);
+  const parts = TUNE_STATS.concat(KIT_PARTS, ['paint', 'finish', 'wheels']);
   for (const p of parts) {
     const u = UPGRADES[p];
     assert.ok(u, p);

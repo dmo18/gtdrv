@@ -50,15 +50,18 @@ export const LOD = { near: 340, mid: 170, build: 520, drop: 860, hyst: 40 };
 // edge): past it the far level draws the tile. 0.13.8: Normal 340 to 300
 // (Downtown street view 210 to 174 draw calls; the far level's boxes and
 // window shader carry a block 300 m off in the haze); High keeps LOD.near.
-export const NEAR_BY_TIER = [240, 300, 340];
+// 0.32 round 7: Low 240 to 200 (scripts/perf-views.mjs, Ocean Drive start
+// 117k to 98k triangles of the 120k Low budget).
+export const NEAR_BY_TIER = [200, 300, 340];
 // Street props and lot dressing (the 'props' quarters, with the building
 // trim) are drawn out to this distance (m, by tier) from the camera to a
 // quarter's bounds, and never past LOD.mid; hysteresis PROPS_HYST.
-export const PROPS_R = [80, 110, 150];
+// (Low 80 to 60 in round 7: perf-views, Collins Avenue 103k to 98k.)
+export const PROPS_R = [60, 110, 150];
 // The middle level (a near tile's paint, decals, contact shadows, props
 // and glow hidden) from this distance (m to the tile's edge, by tier):
-// Low sooner (120k triangles), Normal and High at LOD.mid.
-export const MID_BY_TIER = [120, LOD.mid, LOD.mid];
+// Low sooner (120k triangles; 120 to 100 m in round 7), Normal and High at LOD.mid.
+export const MID_BY_TIER = [100, LOD.mid, LOD.mid];
 const PROPS_HYST = 15;
 const FAR_LAND_Y = -0.3, FAR_ROAD_Y = -0.1;
 const WINDOW_STYLES = new Set(['glass', 'office', 'brick', 'stucco', 'havana']);
@@ -574,7 +577,7 @@ export function farTower(glassW, winW, plain, detail, b, L, wall, roof, y0, litW
   for (let k = 0; k <= last; k++) {
     const t = P.tiers[k];
     const x0 = b.x0 + t.i, z0 = b.z0 + t.i, x1 = b.x1 - t.i, z1 = b.z1 - t.i;
-    const ya = k === 0 ? y0 : t.y0;
+    const ya = k === 0 ? (b.foot > 0 ? Math.min(b.foot, t.y1) : y0) : t.y0;
     if (t.pod) {
       winW.walls(x0, z0, x1, z1, ya, t.y1, FAR_PODIUM[(b.vseed >>> 4) & 3], 1, 1, 0.75, 1);
       plain.flat(x0, z0, x1, z1, t.y1, 0xcfcac0);
@@ -600,7 +603,7 @@ export function farTower(glassW, winW, plain, detail, b, L, wall, roof, y0, litW
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, sy = h + c.h1;
       plain.box(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6, sy, sy + 3 + c.spire, 0xe4e6e8);
     }
-  } else if (c.kind === 0 && h >= 20 && P.rc === 0) {
+  } else if (c.kind === 0 && h >= 20 && P.rc === 0 && !(b.part && !L.main)) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0) * 0.24;
     detail.box(cx - w, cz - w * 0.7, cx + w, cz + w * 0.7, h, h + 3.4, 0xb8b6b0, 0x8e8c88, 0.75, 1);
   }
@@ -1137,6 +1140,7 @@ export function buildRealCity(city, collision, opts = {}) {
           for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = now(); }
+        if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
         put(holder[0], isSmall);
       }
       for (const k of [key, ...extra]) {

@@ -14,6 +14,7 @@ import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
 import { makeBeachStrip } from './sbbeach.js';
 import { applyDistrictStyles } from './sbstyle.js';
+import { tagStyle, tagWall } from './buildlook.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
 import { buildCourses } from './courses.js';
 import { placeSecrets } from './secrets.js';
@@ -709,6 +710,82 @@ function markFootprintBlocks(buildings, blockLab, fpBlock, x0, z0, W, H) {
     mark(b.x0 + 0.5, b.z1 - 0.5);
     mark(b.x1 - 0.5, b.z0 + 0.5);
   }
+}
+
+// ---- Building looks (docs/MAP.md "Building looks") ----
+// A box's style and colors from its OSM tags (world/buildlook.js), when it has them.
+function tagLook(b) {
+  if (b.kind !== 'building') return;
+  const st = tagStyle(b.tags);
+  if (st && st !== b.style) {
+    b.style = st;
+    b.tint = st === 'glass' ? GLASS_TINTS[hash32(b.fp + 0x9a55) % GLASS_TINTS.length] : b.color;
+  }
+  const w = tagWall(b.tags);
+  if (w >= 0) {
+    b.color = w;
+    b.tint = w;
+  }
+}
+// The height a footprint is drawn to: the data's (OSM `height`, else
+// `building:levels` * 3.2, else the class default: t.g marks that guess).
+function footprintHeight(b) {
+  return Math.max(3, b.h || 8);
+}
+// Parts that give a footprint a shape of its own: one of them at least
+// has its own height, other than the outline's (parts without heights
+// are drawn as the outline).
+function partsShape(parts, h) {
+  for (const q of parts) if (q.h > 0 && Math.abs(q.h - h) >= 1) return true;
+  return false;
+}
+// How much of an outline of `area` m2 its parts cover (summed; parts that
+// overlap count twice, which only matters for the 60 % rule).
+const PB = new Float64Array(5);
+// At most this many height steps for a footprint drawn as its parts.
+const PART_LEVELS = 3;
+// A part height at least PART_JOIN of its step's top joins the step.
+const PART_JOIN = 0.85;
+// Each step's boxes must cover at least this share of its cells.
+const PART_FIT = 0.6;
+// A step's boxes: at most PART_RECTS, each after the first PART_MIN m2 or more.
+const PART_RECTS = 2, PART_MIN = 100;
+function partCover(parts, area) {
+  let a = 0;
+  for (const q of parts) {
+    polyBox(decodePolyline(q.p), PB);
+    a += PB[4];
+  }
+  return a / Math.max(1, area);
+}
+function inPolygon(pts, x, z) {
+  let inside = false;
+  const n = pts.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = pts[2 * i], zi = pts[2 * i + 1], xj = pts[2 * j], zj = pts[2 * j + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Another part of the same building under part q (its middle inside it,
+// reaching up to within 1.5 m of q's min_height).
+function partUnder(parts, q, qp, mh) {
+  polyBox(qp, PB);
+  const cx = (PB[0] + PB[2]) / 2, cz = (PB[1] + PB[3]) / 2;
+  for (const o of parts) {
+    if (o === q || !(o.h > 0) || o.h < mh - 1.5) continue;
+    if (inPolygon(decodePolyline(o.p), cx, cz)) return true;
+  }
+  return false;
+}
+// The look of a part: its own tags over its building's (the building's
+// roof shape and guessed-height flag stay with the outline).
+function partTags(owner, own) {
+  if (!owner) return own || null;
+  const o = {};
+  for (const k in owner) if (k !== 's' && k !== 'rh' && k !== 'g' && k !== 'mh') o[k] = owner[k];
+  if (own) for (const k in own) o[k] = own[k];
+  return Object.keys(o).length ? o : null;
 }
 
 // Bounding box and area of a closed polygon: out = [x0, z0, x1, z1, area].
@@ -3408,13 +3485,19 @@ export function createMiamiCity(data, opts = {}) {
   const fpNames = new Map();
   // osm: the OSM building kind; fp: the footprint the box was cut from
   // (-1 for made boxes); gen: an infill box (world/lots.js planInfill).
-  const addBuilding = (x0, z0, x1, z1, h, district, kind = 'building', color = null, osm = '', fp = -1, gen = false) => {
+  // tags: the OSM look of the footprint or of its part (docs/MAP.md
+  // "Building looks": wall and roof color, material, roof shape, a guessed
+  // height `g`, architecture), or null; part: 1 for a box cut from a
+  // building:part (the footprint's real stepped shape), else 0; foot: m,
+  // the top of a lower part's box this one stands inside (its walls are
+  // drawn from there up: below it they are hidden), else 0.
+  const addBuilding = (x0, z0, x1, z1, h, district, kind = 'building', color = null, osm = '', fp = -1, gen = false, tags = null, part = 0) => {
     // Every field step 11 fills is declared here, so all boxes share one shape.
     // (h is made a double field from the first box: most heights are whole
     // meters, so the first ones made it a small-integer field, and the first
     // fractional one moved every box made so far to a new shape, one by one,
     // when next read: some 33,000 object migrations a build.)
-    const o = { x0, z0, x1, z1, h: 0.5, district, kind, color: color ?? rng.pick(PALETTES[district] ?? PALETTES.midtown), osm, fp, gen, landmark: '', style: '', tint: 0, vseed: 0, block: -1, street: 0 };
+    const o = { x0, z0, x1, z1, h: 0.5, district, kind, color: color ?? rng.pick(PALETTES[district] ?? PALETTES.midtown), osm, fp, gen, landmark: '', style: '', tint: 0, vseed: 0, block: -1, street: 0, tags, part, foot: 0 };
     o.h = h;
     buildings.push(o);
   };
@@ -3425,11 +3508,23 @@ export function createMiamiCity(data, opts = {}) {
     const rects = new Int32Array(24);
     const FB4 = new Float64Array(5);
     const R2 = { x0: 0, z0: 0, cell: BC, w: 0, h: 0, data: cellsBuf };
+    // Building parts: the height field, the part of each cell, its step.
+    const HG = new Float32Array(200 * 200), PI = new Int16Array(200 * 200), LV = new Uint8Array(200 * 200);
     // A region file (scripts/split-map.mjs) lists the source index of
     // each building: footprint ids stay those of the whole file.
     const srcIds = Array.isArray(data.buildingIds) ? data.buildingIds : null;
     // The map's own building names by footprint id (street fronts: world/sbfronts.js).
     for (let fp = 0; fp < data.buildings.length; fp++) if (data.buildings[fp].name) fpNames.set(srcIds ? srcIds[fp] : fp, data.buildings[fp]);
+    // Building parts (docs/MAP.md "Building looks") by the source id of
+    // their outline: a footprint whose parts cover most of it is drawn
+    // as its parts, each to its own height (podiums, setbacks, towers).
+    const partsBy = new Map();
+    if (Array.isArray(data.parts)) {
+      for (const q of data.parts) {
+        const l = partsBy.get(q.b);
+        if (l) l.push(q); else partsBy.set(q.b, [q]);
+      }
+    }
     for (let fp = 0; fp < data.buildings.length; fp++) {
       const b = data.buildings[fp];
       if (SKIP_BUILDING.has(b.kind) || !inCrop(b.p[0] / 10, b.p[1] / 10)) continue;
@@ -3439,8 +3534,127 @@ export function createMiamiCity(data, opts = {}) {
       polyBox(pts, FB4);
       const x0 = FB4[0], z0 = FB4[1], x1 = FB4[2], z1 = FB4[3], area = FB4[4];
       if (area < 25 || !inCrop((x0 + x1) / 2, (z0 + z1) / 2)) continue;
+      const id = srcIds ? srcIds[fp] : fp;
+      const kindTag = b.kind || '';
+      const tags = b.t || null;
+      const h = footprintHeight(b);
+      const parts = partsBy.get(id);
+      if (parts && partsShape(parts, h) && partCover(parts, area) >= 0.6 && cutParts(x0, z0, x1, z1, parts, h, kindTag, id, tags)) continue;
+      // (An outline whose height is a guess and whose parts cannot be drawn: its tallest part's height.)
+      let oh = h;
+      if (parts && tags && tags.g) for (const q of parts) if (q.h > oh) oh = q.h;
+      cutPolygon(pts, oh, kindTag, id, oh !== h ? partTags(tags, null) : tags, 0);
+    }
+    // A footprint drawn as its parts: a 2 m height field (each cell the
+    // tallest part over it), its heights grouped into at most PART_LEVELS
+    // steps (heights within 15 % are one step, at its top), and each step's
+    // cells, with those of every taller step (a podium is one box round
+    // its tower's foot, not a ring of four), covered by boxes from the
+    // ground to the step's top: a tower of sixteen stepped parts costs a
+    // few boxes. The boxes of the taller steps stand inside the lower.
+    function cutParts(ox0, oz0, ox1, oz1, parts, h, kindTag, id, ownerTags) {
+      const pps = parts.map((q) => decodePolyline(q.p));
+      for (const qp of pps) {
+        polyBox(qp, FB4);
+        ox0 = Math.min(ox0, FB4[0]); oz0 = Math.min(oz0, FB4[1]); ox1 = Math.max(ox1, FB4[2]); oz1 = Math.max(oz1, FB4[3]);
+      }
+      const cw = Math.ceil((ox1 - ox0) / BC), ch = Math.ceil((oz1 - oz0) / BC);
+      if (cw < 2 || ch < 2 || cw > 200 || ch > 200) return;
+      R2.x0 = ox0; R2.z0 = oz0; R2.w = cw; R2.h = ch;
+      const N = cw * ch;
+      HG.fill(0, 0, N);
+      PI.fill(-1, 0, N);
+      const heights = [], pending = [];
+      parts.forEach((q, qi) => {
+        const qp = pps[qi];
+        const mh = q.t && q.t.mh ? q.t.mh : 0;
+        const qh = q.h > 0 ? q.h : h;
+        // A part held up above the ground (min_height) with no other part
+        // under it: drawn from the ground when low (a box drawn and solid
+        // from 0 to its top), left out when it floats high (a sky bridge,
+        // a canopy): never a solid box nobody sees.
+        if (mh > 0 && !partUnder(parts, q, qp, mh) && mh > qh * 0.5) return;
+        cellsBuf.fill(0, 0, N);
+        fillPolygon(R2, qp, 1, true);
+        let any = false;
+        for (let c = 0; c < N; c++) if (cellsBuf[c] && qh > HG[c]) { HG[c] = qh; PI[c] = qi; any = true; }
+        if (!any) {
+          // Under one cell center (a cupola, a spire's base): its box shrunk inside it.
+          polyBox(qp, FB4);
+          const ix = (FB4[2] - FB4[0]) * 0.08, iz = (FB4[3] - FB4[1]) * 0.08;
+          if (FB4[2] - FB4[0] - 2 * ix >= 3 && FB4[3] - FB4[1] - 2 * iz >= 3) pending.push(FB4[0] + ix, FB4[1] + iz, FB4[2] - ix, FB4[3] - iz, qh, qi);
+        }
+        if (any) heights.push(qh);
+      });
+      if (!heights.length) return false;
+      // Steps: tallest first; a height within 15 % of its step's top joins it.
+      heights.sort((a, b) => b - a);
+      const tops = [];
+      for (const v of heights) if (!tops.length || v < tops[tops.length - 1] * PART_JOIN) tops.push(v);
+      while (tops.length > PART_LEVELS) {
+        // Merge the two closest steps (by ratio) into the taller.
+        let bi = 0, br = Infinity;
+        for (let k = 0; k + 1 < tops.length; k++) { const r = tops[k] / tops[k + 1]; if (r < br) { br = r; bi = k; } }
+        tops.splice(bi + 1, 1);
+      }
+      // A height's step: the lowest top still at or over it.
+      const stepOf = (v) => { let k = 0; while (k + 1 < tops.length && tops[k + 1] >= v) k++; return k; };
+      for (let c = 0; c < N; c++) LV[c] = HG[c] > 0 ? stepOf(HG[c]) : 255;
+      const tagCache = new Map(), first0 = buildings.length;
+      for (let k = 0; k < tops.length; k++) {
+        // (largestRects reads each row's span of written cells, as fillPolygon leaves it.)
+        let first = -1;
+        for (let j = 0; j < ch; j++) {
+          let lo = cw, hi = -1;
+          for (let i = 0, c = j * cw; i < cw; i++, c++) {
+            const on = LV[c] <= k ? 1 : 0;
+            cellsBuf[c] = on;
+            if (on) { if (i < lo) lo = i; hi = i; if (first < 0) first = c; }
+          }
+          SPAN_L[j] = lo; SPAN_R[j] = hi;
+        }
+        if (first < 0) continue;
+        let cellsOn = 0;
+        for (let c = 0; c < N; c++) cellsOn += cellsBuf[c];
+        // At most PART_RECTS boxes a step, pieces after the first of PART_MIN m2 or more.
+        const nb = Math.min(PART_RECTS, largestRects(cellsBuf, cw, ch, -1, stack, rects, Math.ceil(PART_MIN / (BC * BC))));
+        let got = 0;
+        for (let r = 0; r < nb; r++) {
+          const bi0 = rects[4 * r], bj0 = rects[4 * r + 1], bi1 = rects[4 * r + 2], bj1 = rects[4 * r + 3];
+          const bx0 = bi0 === 0 ? ox0 : ox0 + bi0 * BC, bz0 = bj0 === 0 ? oz0 : oz0 + bj0 * BC;
+          const bx1 = bi1 === cw - 1 ? ox1 : ox0 + (bi1 + 1) * BC, bz1 = bj1 === ch - 1 ? oz1 : oz0 + (bj1 + 1) * BC;
+          if (r > 0 && (bx1 - bx0) * (bz1 - bz0) < PART_MIN) continue;
+          got += (bi1 - bi0 + 1) * (bj1 - bj0 + 1);
+          pending.push(bx0, bz0, bx1, bz1, tops[k], PI[first]);
+        }
+        // A step boxes cannot draw (a diagonal or curved part: the boxes
+        // would cover under PART_FIT of it): the footprint keeps its
+        // outline's boxes at the outline's height instead.
+        if (cellsOn * BC * BC >= 200 && got < cellsOn * PART_FIT) return false;
+      }
+      for (let i = 0; i < pending.length; i += 6) {
+        const qi = pending[i + 5];
+        let tg = tagCache.get(qi);
+        if (tg === undefined) { tg = partTags(ownerTags, parts[qi].t); tagCache.set(qi, tg); }
+        placeBox(pending[i], pending[i + 1], pending[i + 2], pending[i + 3], pending[i + 4], kindTag, id, tg, 1);
+      }
+      // Each step's box inside a lower step's box stands on it (foot).
+      for (let i = first0; i < buildings.length; i++) {
+        const a = buildings[i];
+        for (let j = first0; j < buildings.length; j++) {
+          const o = buildings[j];
+          if (o.h >= a.h || o.h <= a.foot) continue;
+          if (a.x0 >= o.x0 - 0.5 && a.x1 <= o.x1 + 0.5 && a.z0 >= o.z0 - 0.5 && a.z1 <= o.z1 + 0.5) a.foot = o.h;
+        }
+      }
+      return true;
+    }
+    function cutPolygon(pts, h, kindTag, id, tags, part) {
+      polyBox(pts, FB4);
+      const x0 = FB4[0], z0 = FB4[1], x1 = FB4[2], z1 = FB4[3], area = FB4[4];
+      if (area < 15) return;
       const cw = Math.ceil((x1 - x0) / BC), ch = Math.ceil((z1 - z0) / BC);
-      if (cw < 2 || ch < 2 || cw > 200 || ch > 200) continue;
+      if (cw < 2 || ch < 2 || cw > 200 || ch > 200) return;
       // Rasterise at 2 m (cell centers inside the polygon), then the
       // largest all-inside rectangles, until 85 % is covered.
       R2.x0 = x0; R2.z0 = z0; R2.w = cw; R2.h = ch;
@@ -3448,9 +3662,13 @@ export function createMiamiCity(data, opts = {}) {
       // fewer cells than that is under it whatever its edges (each cell is
       // BC m or less across), so the cover stops at the first such piece.
       const nb = footprintRects(R2, pts, stack, rects, Math.ceil(SLIVER / (BC * BC)));
-      if (!nb) continue;
-      const kindTag = b.kind || '';
-      const h = Math.max(3, b.h || 8);
+      if (!nb) {
+        // A small part (a tower's top stage, a cupola) under four cells:
+        // its box shrunk to sit inside the outline.
+        const ix = (x1 - x0) * 0.08, iz = (z1 - z0) * 0.08;
+        if (part && x1 - x0 - 2 * ix >= 3 && z1 - z0 - 2 * iz >= 3) placeBox(x0 + ix, z0 + iz, x1 - ix, z1 - iz, h, kindTag, id, tags, part);
+        return;
+      }
       for (let k = 0; k < nb; k++) {
         const bi0 = rects[4 * k], bj0 = rects[4 * k + 1], bi1 = rects[4 * k + 2], bj1 = rects[4 * k + 3];
         const bx0 = bi0 === 0 ? x0 : x0 + bi0 * BC, bz0 = bj0 === 0 ? z0 : z0 + bj0 * BC;
@@ -3460,11 +3678,11 @@ export function createMiamiCity(data, opts = {}) {
         // for a strip nobody sees, and the Beach's real footprints (the
         // east strip) must fit the region budget.
         if (k > 0 && (bx1 - bx0) * (bz1 - bz0) < SLIVER) continue;
-        placeBox(bx0, bz0, bx1, bz1, h, kindTag, srcIds ? srcIds[fp] : fp);
+        placeBox(bx0, bz0, bx1, bz1, h, kindTag, id, tags, part);
       }
     }
   })();
-  function placeBox(x0, z0, x1, z1, h, tag, fp) {
+  function placeBox(x0, z0, x1, z1, h, tag, fp, tags = null, part = 0) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const blk = blockAt(cx, cz);
     if (blk) {
@@ -3482,7 +3700,7 @@ export function createMiamiCity(data, opts = {}) {
     const district = districtOf((x0 + x1) / 2, (z0 + z1) / 2);
     let kind = HOUSE.has(tag) ? 'house' : SHED.has(tag) ? 'warehouse' : 'building';
     if (kind === 'building' && (district === 'docks' || district === 'industrial') && h <= 20) kind = 'warehouse';
-    addBuilding(x0, z0, x1, z1, h, district === 'park' || district === 'airfield' ? 'midtown' : district, kind, null, tag, fp);
+    addBuilding(x0, z0, x1, z1, h, district === 'park' || district === 'airfield' ? 'midtown' : district, kind, null, tag, fp, false, tags, part);
   }
   lap('buildings');
 
@@ -3559,7 +3777,7 @@ export function createMiamiCity(data, opts = {}) {
     const gz = Math.round((D.z0 + D.z1) / 2);
     depot.gate.z = gz;
     const put = (x0, z0, x1, z1, h, kind, style, color) => {
-      buildings.push({ x0, z0, x1, z1, h, district: 'airfield', kind, color, osm: '', fp: -1, gen: false, landmark: '', style, tint: color, vseed: 32032 + buildings.length, block: -1, street: 0, depot: true });
+      buildings.push({ x0, z0, x1, z1, h, district: 'airfield', kind, color, osm: '', fp: -1, gen: false, landmark: '', style, tint: color, vseed: 32032 + buildings.length, block: -1, street: 0, tags: null, part: 0, foot: 0, depot: true });
     };
     const wall = (x0, z0, x1, z1) => put(x0, z0, x1, z1, WALL_H, 'container', 'container', WALL);
     wall(D.x0, D.z0 + 30, D.x0 + T, gz - 7);
@@ -4175,6 +4393,9 @@ export function createMiamiCity(data, opts = {}) {
       b.style = style;
       b.tint = style === 'glass' ? dr.pick(GLASS_TINTS) : b.color;
       b.vseed = dr.int(1, 1e9);
+      // The map's own look (OSM building:material and building:colo(u)r)
+      // over the district's guess; the random stream above is drawn the same.
+      if (b.tags) tagLook(b);
     }
     // The beach strip (world/sbbeach.js): wherever the build holds it.
     // sbNorth: the build reaches the map data's north strip (the South

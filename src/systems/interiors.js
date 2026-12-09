@@ -55,7 +55,14 @@ const NIGHT_FROM = 19.8, NIGHT_TO = 6.2;
 export const SHOP_HINT = 'Shop at the yellow ring. Leave by the door.';
 export const DOOR_PULL = 1.4; // m/s sideways toward the opening while walking at the front wall
 const PULL_V = 1.7, PULL_U = DOOR_HALF + 1.8; // the reach of that pull: m from the front wall, m from the middle
-const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3; // the big picture: radians to start, radians a second, frames between draws
+const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3, PIC_DRAG = 0.012; // the big picture: radians to start, radians a second, frames between draws, radians a pixel dragged
+// The showroom's light on the car (the room's own two lights, no new program): the sun turned into a key
+// light high in front of the car, to the left of the door's view, the sky light a soft fill with a plum
+// bounce off the black glass; the rim is the studio reflection (render/graphics.js setStudio).
+const KEY = { u: -2.6, v: -3.8, y: 4.6, i: 3.4 }, FILL_I = 1.5;
+// The showroom camera while the Tuning screen is open: high in the front right corner, looking at the car
+// between the two panes; a drag on the picture swings it round (radians a pixel, the most either way).
+const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15;
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
@@ -97,6 +104,27 @@ export function createInteriors(game, uiRoot, opts = {}) {
   // Where the HUD hangs the door and the car on show (world points, set on entering).
   const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, showText: 'Cars on show: buy at the counter' }, showPt = { x: 0, y: 0, z: 0 };
   let pulls = 0;
+  // The orbit camera's drag (pointer events on the game canvas, only while it is on).
+  const orb = { yaw: 0, id: -1, x: 0, el: null, dir: { x: 0, y: 0, z: 0 } };
+  const orbiting = () => !!(inside && inside.id === 'showroom' && game.tuning && game.tuning.isOpen && mesh && mesh.carMesh && game.player && !game.player.vehicle);
+  const orbDown = (e) => { if (orbiting()) { orb.id = e.pointerId; orb.x = e.clientX; } };
+  const orbMove = (e) => {
+    if (e.pointerId !== orb.id || !orbiting()) return;
+    orb.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orb.yaw - (e.clientX - orb.x) * ORBIT_PX));
+    orb.x = e.clientX;
+  };
+  const orbUp = (e) => { if (e.pointerId === orb.id) orb.id = -1; };
+  function orbitListen(on) {
+    const el = on ? game.renderer && game.renderer.domElement : orb.el;
+    if (!el || !el.addEventListener) return;
+    const f = on ? 'addEventListener' : 'removeEventListener';
+    el[f]('pointerdown', orbDown);
+    el[f]('pointermove', orbMove);
+    el[f]('pointerup', orbUp);
+    el[f]('pointercancel', orbUp);
+    orb.el = on ? el : null;
+    orb.id = -1;
+  }
 
   function dress(id) {
     if (dressed === id) return;
@@ -121,6 +149,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (opts.createMesh && game.scene) {
       mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER, { night: nightNow() });
       if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
+    }
+    if (pl.id === 'showroom') {
+      if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(true);
+      orb.yaw = 0;
+      orbitListen(true);
     }
     // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
     const cam = game.camera;
@@ -152,6 +185,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
     const pl = inside, p = game.player, w = p && p.walker;
     closePanel();
     if (hud) hud.hide();
+    if (pl.id === 'showroom') {
+      if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(false);
+      orbitListen(false);
+      if (uiRoot && uiRoot.classList) uiRoot.classList.remove('rw-shoporbit');
+    }
     if (mesh) mesh.dispose();
     mesh = null;
     if (game.camera && game.camera.layers && savedMask) game.camera.layers.mask = savedMask;
@@ -315,6 +353,12 @@ export function createInteriors(game, uiRoot, opts = {}) {
       closePanel();
       leave(true);
     },
+    // A drag on the car up close turns it (the next picture is drawn at once).
+    onTurn(px) {
+      if (!inside || !Number.isFinite(px)) return;
+      bigYaw += px * PIC_DRAG;
+      bigT = PIC_EVERY;
+    },
     // The showroom counter's TUNE MY CAR: the Tuning screen for the car the player drove here (systems/tuning.js).
     onTune() {
       if (!inside || inside.id !== 'showroom' || !game.tuning) return;
@@ -399,6 +443,28 @@ export function createInteriors(game, uiRoot, opts = {}) {
     w.x = nx;
     w.z = nz;
     pulls++;
+  }
+
+  // The showroom's key and fill (KEY, FILL_I): set every frame inside, as systems/daynight.js does outside.
+  function showroomLight() {
+    const Lg = game.lights;
+    if (!Lg) return;
+    const d = layout.display;
+    toWorld(inside.frame, d.u + KEY.u, d.v + KEY.v, P);
+    const dir = orb.dir;
+    dir.x = P.x - showPt.x; dir.y = KEY.y; dir.z = P.z - showPt.z;
+    const l = Math.hypot(dir.x, dir.y, dir.z) || 1;
+    if (Lg.sun) {
+      Lg.sun.position.set(dir.x / l * 100, dir.y / l * 100, dir.z / l * 100);
+      if (Lg.sun.target) Lg.sun.target.position.set(0, 0, 0);
+      Lg.sun.color.setRGB(1, 0.95, 0.88);
+      Lg.sun.intensity = KEY.i;
+    }
+    if (Lg.hemi) {
+      Lg.hemi.intensity = FILL_I;
+      Lg.hemi.color.setRGB(0.92, 0.94, 1);
+      Lg.hemi.groundColor.setRGB(0.52, 0.46, 0.5);
+    }
   }
 
   if (events) events.on('progressReset', () => { dressed = ''; dress(wornOutfit(wal())); });
@@ -515,13 +581,30 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (panelOpen && thumbs && inside.id === 'showroom') drawPics(dt);
       // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
       const hemi = game.lights && game.lights.hemi;
-      if (hemi) {
+      if (inside.id === 'showroom' && marks.show) showroomLight();
+      else if (hemi) {
         if (hemi.intensity < INSIDE_HEMI) hemi.intensity = INSIDE_HEMI;
         hemi.color.setRGB(1, 0.97, 0.9);
         hemi.groundColor.setRGB(0.5, 0.47, 0.42);
       }
       const cam = game.camera, w = game.player.walker, body = game.personMesh;
       if (!cam) return;
+      // The Tuning screen over the showroom: the orbit camera on the car, the tags and the player out of the way.
+      const orbit = orbiting();
+      if (uiRoot && uiRoot.classList && orbit !== uiRoot.classList.contains('rw-shoporbit')) uiRoot.classList.toggle('rw-shoporbit', orbit);
+      if (orbit) {
+        const d = layout.display, a = ORBIT_FROM + orb.yaw;
+        C.u = d.u + Math.cos(a) * ORBIT_R;
+        C.v = d.v + Math.sin(a) * ORBIT_R;
+        C.y = ORBIT_Y;
+        clampInside(layout, C, 0.5);
+        toWorld(inside.frame, C.u, C.v, P);
+        cam.position.set(P.x, C.y + floorY, P.z);
+        cam.lookAt(showPt.x, floorY + 0.62, showPt.z);
+        if (cam.updateMatrixWorld) cam.updateMatrixWorld();
+        if (body) body.visible = false;
+        return;
+      }
       // The player's body (and a weapon put in the hand since) is drawn inside.
       if (body && --layerT < 0) {
         layerT = 20;

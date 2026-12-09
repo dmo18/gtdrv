@@ -11,6 +11,7 @@
 //   sign      the sign style        tree   the street tree ('palm' or 'tree')
 //   furniture, lighting              words for the guide and the picture check
 import { STRIP_BOX } from './sbbeach.js';
+import { realHeight, tagStyle, tagWall } from './buildlook.js';
 
 // The styles reach STYLE_PAD m past the strip box: the slice builds that
 // much town round its crop as a backdrop, and it wears the same clothes.
@@ -299,10 +300,14 @@ export function applyDistrictStyles(city, buildings, rngAt, glassTints) {
     b.sb = c.id;
     if (b.landmark) continue;
     const D = SB_DISTRICTS[c.id];
-    if (b.h > D.maxH) b.h = D.maxH;
-    b.style = c.style;
-    b.color = c.color;
-    b.tint = c.style === 'glass' ? c.tint : c.color;
+    // The cap is for a guessed height: a height from the map (OSM height
+    // or levels, world/buildlook.js realHeight) is the real building's.
+    if (b.h > D.maxH && !realHeight(b)) b.h = D.maxH;
+    // The map's own material and color win over the district's palette.
+    const ts = tagStyle(b.tags), tw = tagWall(b.tags);
+    b.style = ts || c.style;
+    b.color = tw >= 0 ? tw : c.color;
+    b.tint = b.style === 'glass' ? (c.tint || glassTints[0]) : b.color;
   }
   // Street trees by district: palms or shade trees, never both on a block.
   for (const f of city.furniture || []) {

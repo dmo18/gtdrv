@@ -93,16 +93,18 @@ function start(game, blend) {
   // A1 done there is no reel: the title camera blends to the car.
   const co = game.coldOpen;
   const storyMap = !!(game.story && game.story.on);
+  // 0.33: the quick start leaves from the title camera's pose (no cut at Play).
+  const from = blend && game.titleCam && game.titleCam.active ? game.titleCam.pose : null;
   if (blend && !auto && co && co.ready()) {
     co.prepare();
-    if (game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, onBlend: () => co.begin() })) {
+    if (game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, from, onBlend: () => co.begin() })) {
       if (game.titleCam) game.titleCam.stop();
     } else {
       if (game.titleCam) game.titleCam.stop();
       begin();
       co.begin();
     }
-  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true })) {
+  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, from })) {
     if (game.titleCam) game.titleCam.stop();
   } else if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
   else {
@@ -290,14 +292,16 @@ async function startUp() {
   await yieldToBrowser();
   game.draw(1, 0);
   title.endProgress();
-  msg.textContent = (city && city.texts && city.texts.boot) || 'Paradise. With a wanted level.';
+  // The brand line under the wordmark (the map button names the place).
+  msg.textContent = 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.
   const autostart = new URLSearchParams(location.search).has('autostart');
   // The automated checks never meet the cold open (no A1 start ring either).
   game.autostart = autostart;
   if (!autostart) game.session.hold(true);
-  // The designed first view (6.8): the camera on the start street at 17:30
-  // clear, the simulation running behind the title, no HUD.
+  // The designed first view (6.8): the camera on the start street (the Ocean
+  // Drive starts fly the dusk postcard tour, render/titlecam.js) under a clear
+  // sky, the simulation running behind the title, no HUD.
   const sv = city && city.startView;
   if (sv && !autostart && game.titleCam) {
     const st = game.progress && game.progress.settings;

@@ -22,6 +22,14 @@ export const SKIP_BLEND_S = 1; // s of the blend after SKIP
 export const QUICK_SHOT_S = 2.5;
 export const QUICK_BLEND_S = 1.2;
 export const QUICK_SKIP_BLEND_S = 0.6;
+// From the title (0.33: no cut at Play): the quick start leaves from the
+// title camera's last pose and blends straight down to the car, longer the
+// farther the title camera was (the dusk tour flies up to ~270 m out).
+export const FROM_BLEND_MIN_S = 1.1;
+export const FROM_BLEND_MAX_S = 1.9;
+export const FROM_BLEND_FAR_M = 260; // at this distance or more: the longest blend
+export const fromBlendS = (dist) => FROM_BLEND_MIN_S + (FROM_BLEND_MAX_S - FROM_BLEND_MIN_S) * Math.max(0, Math.min(1, dist / FROM_BLEND_FAR_M));
+export const FROM_ARC_MAX_M = 9; // the blend from the title rises over the park palms, never through them
 export const DRIVE_SKIP_THROTTLE = 0.2; // input that ends a quick start
 export const DRIVE_SKIP_STEER = 0.35;
 export const MIN_H = 1.6; // m: the camera never goes lower
@@ -72,7 +80,7 @@ export function createIntroReel(opts = {}) {
   let END = SHOT_S * SHOTS.length;
   let shotS = SHOT_S, endBlend = BLEND_S, skipBlend = SKIP_BLEND_S, quick = false;
   let phase = 'off'; // 'off' | 'shots' | 'blend'
-  let t = 0, blendT = 0, blendLen = BLEND_S;
+  let t = 0, blendT = 0, blendLen = BLEND_S, blendRate = 1, arcH = 0; // rate > 1: SKIP hurries a blend along (no jump)
   let px = 0, pz = 0, hd = 0;
   let sway = 0, swayV = 0; // hand-held: a slow wander of the camera height (m)
   let skipped = false, promptNo = -1, shotNo = -1;
@@ -92,6 +100,8 @@ export function createIntroReel(opts = {}) {
     phase = 'blend';
     blendT = 0;
     blendLen = len;
+    blendRate = 1;
+    arcH = 0;
     promptNo = -1;
     if (onBlend) onBlend(skipped);
   }
@@ -106,6 +116,10 @@ export function createIntroReel(opts = {}) {
     /** Index of the prompt to show now, -1 for none. */
     get prompt() { return promptNo; },
     get blendK() { return phase === 'blend' ? smooth(blendT / blendLen) : 0; },
+    /** The look point leads the position a little: the car is framed before the camera lands. */
+    /** Height (m) added over the straight blend line: an arc, 0 at both ends. */
+    get blendArc() { if (phase !== 'blend' || !(arcH > 0)) return 0; const k = smooth(blendT / blendLen); return arcH * 4 * k * (1 - k); },
+    get blendLookK() { return phase === 'blend' ? smooth(blendT / (blendLen * 0.8)) : 0; },
     get from() { return last; },
     get pose() { return pose; },
     onEnd(fn) { onEnd = fn; },
@@ -114,8 +128,10 @@ export function createIntroReel(opts = {}) {
     /**
      * Begin at the player's start pose; `shots`: only the first so many (the cold open plays the best one).
      * `isQuick`: the quick start (one shot of QUICK_SHOT_S, shorter blends, `drive()` ends it).
+     * `from` (quick only): the title camera's pose ({ x, y, z, lx, ly, lz, fov }); the swoop is
+     * skipped and the camera blends from there straight to the car (no cut at Play).
      */
-    start(x, z, heading, shots = SHOTS.length, isQuick = false) {
+    start(x, z, heading, shots = SHOTS.length, isQuick = false, from = null) {
       quick = !!isQuick;
       shotS = quick ? QUICK_SHOT_S : SHOT_S;
       endBlend = quick ? QUICK_BLEND_S : BLEND_S;
@@ -128,12 +144,22 @@ export function createIntroReel(opts = {}) {
       phase = 'shots';
       t = 0;
       blendT = 0;
+      blendRate = 1;
+      arcH = 0;
       sway = 0;
       swayV = 0;
       skipped = false;
       promptNo = -1;
       shotNo = -1;
       compute();
+      if (quick && from) {
+        Object.assign(last, from);
+        const d = Math.hypot(from.x - x, from.y - 2.5, from.z - z);
+        phase = 'blend';
+        blendLen = fromBlendS(d);
+        arcH = Math.min(FROM_ARC_MAX_M, d * 0.05);
+        if (onBlend) onBlend(skipped);
+      }
       return true;
     },
     /** SKIP: the shots end now and the camera blends back in SKIP_BLEND_S. */
@@ -141,7 +167,7 @@ export function createIntroReel(opts = {}) {
       if (phase === 'off') return false;
       skipped = true;
       if (phase === 'shots') toBlend(skipBlend);
-      else if (blendLen - blendT > skipBlend) blendLen = blendT + skipBlend;
+      else if (blendLen - blendT > skipBlend * blendRate) blendRate = (blendLen - blendT) / skipBlend;
       return true;
     },
     /** The player's drive input this step: in a quick start, GAS or a real steer ends the swoop. */
@@ -174,7 +200,7 @@ export function createIntroReel(opts = {}) {
         compute();
         return;
       }
-      blendT += dt;
+      blendT += dt * blendRate;
       if (blendT >= blendLen) {
         phase = 'off';
         if (onEnd) onEnd(skipped);

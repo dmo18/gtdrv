@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { createPersonMesh, updatePersonMesh, releasePersonMesh, PERSON_PALETTES } from './personmesh.js';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
+import { createCarMirror } from './carmirror.js';
 import { createWalker } from '../entities/onfoot.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { toWorld, headingOut, WALL_T, DOOR_HALF } from '../world/interiors.js';
@@ -266,7 +267,75 @@ function floor(K, L, kind, rng) {
       const name = kind === 'concrete' ? ((i * 7 + j * 3) % 4 === 0 ? 'concrete2' : 'concrete') : (i + j) % 2 ? 'tile' : 'tile2';
       const k = kind === 'concrete' ? rng.range(0.94, 1.04) : 1;
       const c = (uu, vv) => rgb(name, k * aoAt(L, uu, vv));
-      K.quad(P(u0 + g, 0.004, v0 + g), P(u1 - g, 0.004, v0 + g), P(u1 - g, 0.004, v1 - g), P(u0 + g, 0.004, v1 - g), [0, 1, 0], c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1));
+      outside(L.well, u0, v0, u1, v1, (a0, b0, a1, b1) => {
+        // a tile cut by the stage's edge keeps its grout line only on the sides that are its own
+        const ga0 = a0 === u0 ? g : 0, ga1 = a1 === u1 ? g : 0, gb0 = b0 === v0 ? g : 0, gb1 = b1 === v1 ? g : 0;
+        K.quad(P(a0 + ga0, 0.004, b0 + gb0), P(a1 - ga1, 0.004, b0 + gb0), P(a1 - ga1, 0.004, b1 - gb1), P(a0 + ga0, 0.004, b1 - gb1), [0, 1, 0], c(a0, b0), c(a1, b0), c(a1, b1), c(a0, b1));
+      });
+    }
+  }
+}
+// The parts of the rectangle u0..u1 x v0..v1 outside `hole` (null: all of it), as up to four rectangles.
+function outside(hole, u0, v0, u1, v1, fn) {
+  if (!hole || u1 <= hole.u0 || u0 >= hole.u1 || v1 <= hole.v0 || v0 >= hole.v1) { fn(u0, v0, u1, v1); return; }
+  if (v0 < hole.v0) fn(u0, v0, u1, hole.v0);
+  if (v1 > hole.v1) fn(u0, hole.v1, u1, v1);
+  const b0 = Math.max(v0, hole.v0), b1 = Math.min(v1, hole.v1);
+  if (u0 < hole.u0) fn(u0, b0, hole.u0, b1);
+  if (u1 > hole.u1) fn(hole.u1, b0, u1, b1);
+}
+// The polished stage (the showroom): a square of black glass over an open well, so the car mirrored
+// under it (createInteriorMesh) shows through. Dark walls round the well, a brass inlay and a neon
+// line round the edge, stepped Deco corners in gold; the glass clearer near the car, darker out.
+function glassStage(K, L) {
+  const W = L.well, y = 0.006, D = -W.depth;
+  const pl = L.props.find((q) => q.kind === 'plinth');
+  const cu = pl ? pl.u : (W.u0 + W.u1) / 2, cv = pl ? pl.v : (W.v0 + W.v1) / 2;
+  const pit = [0.018, 0.012, 0.026];
+  // the well: four walls facing in, a floor
+  K.quad(P(W.u0, 0, W.v0), P(W.u1, 0, W.v0), P(W.u1, D, W.v0), P(W.u0, D, W.v0), [0, 0, -1], pit);
+  K.quad(P(W.u0, 0, W.v1), P(W.u1, 0, W.v1), P(W.u1, D, W.v1), P(W.u0, D, W.v1), [0, 0, 1], pit);
+  K.quad(P(W.u0, 0, W.v0), P(W.u0, 0, W.v1), P(W.u0, D, W.v1), P(W.u0, D, W.v0), [1, 0, 0], pit);
+  K.quad(P(W.u1, 0, W.v0), P(W.u1, 0, W.v1), P(W.u1, D, W.v1), P(W.u1, D, W.v0), [-1, 0, 0], pit);
+  K.quad(P(W.u0, D, W.v0), P(W.u1, D, W.v0), P(W.u1, D, W.v1), P(W.u0, D, W.v1), [0, 1, 0], pit);
+  // the glass: a grid of cells, its alpha by the distance from the turntable's middle
+  const n = 10, du = (W.u1 - W.u0) / n, dv = (W.v1 - W.v0) / n;
+  const glass = (u, v) => {
+    const r = Math.hypot(u - cu, v - cv), t = Math.min(1, Math.max(0, (r - 2.2) / 2.0));
+    return [0.045 + 0.02 * (1 - t), 0.022, 0.07 + 0.025 * (1 - t), 0.5 + 0.4 * t * t * (3 - 2 * t)];
+  };
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const u0 = W.u0 + i * du, u1 = u0 + du, v0 = W.v0 + j * dv, v1 = v0 + dv;
+      K.gquad(P(u0, y, v0), P(u1, y, v0), P(u1, y, v1), P(u0, y, v1), glass(u0, v0), glass(u1, v0), glass(u1, v1), glass(u0, v1));
+    }
+  }
+  // the edge: a brass band on the tiles, a neon line just inside it and its glow on the glass
+  const b = 0.09;
+  K.box((W.u0 + W.u1) / 2, W.v0 - b / 2, 0.012, W.u1 - W.u0 + 2 * b, b, 0.024, 'gold');
+  K.box((W.u0 + W.u1) / 2, W.v1 + b / 2, 0.012, W.u1 - W.u0 + 2 * b, b, 0.024, 'gold');
+  K.box(W.u0 - b / 2, (W.v0 + W.v1) / 2, 0.012, b, W.v1 - W.v0, 0.024, 'gold');
+  K.box(W.u1 + b / 2, (W.v0 + W.v1) / 2, 0.012, b, W.v1 - W.v0, 0.024, 'gold');
+  const T = [0.1, 0.76, 0.75, 1], T0 = [0.1, 0.76, 0.75, 0.3], Tz = [0.1, 0.76, 0.75, 0];
+  const e = 0.05, t = 0.035, y2 = 0.01;
+  const line = (a, bq, c, d) => K.gquad(a, bq, c, d, T);
+  line(P(W.u0 + e, y2, W.v0 + e), P(W.u1 - e, y2, W.v0 + e), P(W.u1 - e, y2, W.v0 + e + t), P(W.u0 + e, y2, W.v0 + e + t));
+  line(P(W.u0 + e, y2, W.v1 - e - t), P(W.u1 - e, y2, W.v1 - e - t), P(W.u1 - e, y2, W.v1 - e), P(W.u0 + e, y2, W.v1 - e));
+  line(P(W.u0 + e, y2, W.v0 + e), P(W.u0 + e + t, y2, W.v0 + e), P(W.u0 + e + t, y2, W.v1 - e), P(W.u0 + e, y2, W.v1 - e));
+  line(P(W.u1 - e - t, y2, W.v0 + e), P(W.u1 - e, y2, W.v0 + e), P(W.u1 - e, y2, W.v1 - e), P(W.u1 - e - t, y2, W.v1 - e));
+  const g = 0.45;
+  K.gquad(P(W.u0 + e + t, y2, W.v0 + e + t), P(W.u1 - e - t, y2, W.v0 + e + t), P(W.u1 - e - t, y2, W.v0 + e + t + g), P(W.u0 + e + t, y2, W.v0 + e + t + g), T0, T0, Tz, Tz);
+  K.gquad(P(W.u0 + e + t, y2, W.v1 - e - t), P(W.u1 - e - t, y2, W.v1 - e - t), P(W.u1 - e - t, y2, W.v1 - e - t - g), P(W.u0 + e + t, y2, W.v1 - e - t - g), T0, T0, Tz, Tz);
+  K.gquad(P(W.u0 + e + t, y2, W.v0 + e + t), P(W.u0 + e + t, y2, W.v1 - e - t), P(W.u0 + e + t + g, y2, W.v1 - e - t), P(W.u0 + e + t + g, y2, W.v0 + e + t), T0, T0, Tz, Tz);
+  K.gquad(P(W.u1 - e - t, y2, W.v0 + e + t), P(W.u1 - e - t, y2, W.v1 - e - t), P(W.u1 - e - t - g, y2, W.v1 - e - t), P(W.u1 - e - t - g, y2, W.v0 + e + t), T0, T0, Tz, Tz);
+  // stepped Deco corners: three gold L's nested in each corner of the glass
+  const G = [1, 0.82, 0.25, 0.9];
+  for (const [su, sv, cu0, cv0] of [[1, 1, W.u0, W.v0], [-1, 1, W.u1, W.v0], [1, -1, W.u0, W.v1], [-1, -1, W.u1, W.v1]]) {
+    for (let k = 0; k < 3; k++) {
+      const o = 0.22 + k * 0.16, len = 0.75 - k * 0.2, w = 0.035;
+      const a = cu0 + su * o, c = cv0 + sv * o;
+      K.gquad(P(a, 0.011, c), P(a + su * len, 0.011, c), P(a + su * len, 0.011, c + sv * w), P(a, 0.011, c + sv * w), G);
+      K.gquad(P(a, 0.011, c), P(a + su * w, 0.011, c), P(a + su * w, 0.011, c + sv * len), P(a, 0.011, c + sv * len), G);
     }
   }
 }
@@ -522,6 +591,16 @@ function plant(K, L, p, rng) {
 function plinth(K, L, p) {
   const { u, v, r, h } = p;
   const neon = rgb(L.neon, 1.2);
+  if (p.deco) {
+    // A low turntable on the black glass: a graphite foot, a chrome rim, open on top (its top is glass too,
+    // so the mirrored car shows through), a neon line round the foot.
+    K.lathe(u, v, [[r + 0.12, 0, 'dark'], [r + 0.12, 0.05, 'graphite'], [r + 0.06, 0.07, 'graphite'], [r + 0.05, h - 0.02, 'graphite'], [r + 0.03, h, rgb('chrome', 1.08)], [r - 0.04, h, 'chrome'], [r - 0.05, h - 0.03, 'graphite'], [r - 0.05, 0, 'dark']], 64, 'graphite');
+    K.gband(u, v, r + 0.125, 0.014, 0.04, [neon[0], neon[1], neon[2], 1], [neon[0], neon[1], neon[2], 1], 64);
+    K.gring(u, v, 0.009, r + 0.14, r + 1.0, [neon[0], neon[1], neon[2], 0.34], [neon[0], neon[1], neon[2], 0], 64);
+    // its top is the glass of the stage below it (one layer, so the mirrored car reads); a faint sheen ring
+    K.gring(u, v, 0.008, r * 0.62, r * 0.64, [1, 1, 1, 0.1], [1, 1, 1, 0.1], 64);
+    return;
+  }
   K.lathe(u, v, [[r + 0.18, 0, 'graphite'], [r + 0.18, 0.1, 'graphite'], [r + 0.06, 0.12, 'graphite'], [r + 0.02, 0.14, 'white'], [r, h - 0.02, 'white'], [r - 0.06, h, 'frame'], [r * 0.82, h, 'chrome'], [r * 0.8, h + 0.004, 'tile2'], [0, h + 0.004, rgb('white', 1.05)]], 48, 'white');
   // the turntable's seam and the light ring round its foot, mirrored on the floor
   K.gring(u, v, h + 0.008, r * 0.8, r * 0.81, [0.4, 0.4, 0.42, 0.6], [0.4, 0.4, 0.42, 0.6], 48);
@@ -904,7 +983,12 @@ export function buildRoomGeometry(layout, night = 0) {
   const rng = createRng(4021 + layout.id.length * 31);
   const dark = night > 0.5;
   for (const b of layout.boxes) {
-    if (FLOORS[b.color] && b.y < 0) { K.box(b.u, b.v, b.y, b.su, b.sv, b.sy, 'grout'); floor(K, layout, b.color, rng); continue; }
+    if (FLOORS[b.color] && b.y < 0) {
+      outside(layout.well, b.u - b.su / 2, b.v - b.sv / 2, b.u + b.su / 2, b.v + b.sv / 2, (u0, v0, u1, v1) => K.box((u0 + u1) / 2, (v0 + v1) / 2, b.y, u1 - u0, v1 - v0, b.sy, 'grout'));
+      floor(K, layout, b.color, rng);
+      if (layout.well) glassStage(K, layout);
+      continue;
+    }
     if (b.color === 'daylight') {
       const c0 = dark ? [0.08, 0.12, 0.25, 1] : [1, 0.98, 0.9, 1], c1 = dark ? [0.05, 0.08, 0.2, 1] : [0.85, 0.93, 1, 1];
       const y0 = b.y - b.sy / 2, y1 = b.y + b.sy / 2, u0 = b.u - b.su / 2, u1 = b.u + b.su / 2;
@@ -918,6 +1002,11 @@ export function buildRoomGeometry(layout, night = 0) {
   for (const p of layout.props) {
     const f = BUILD[p.kind];
     if (f) f(K, layout, p, f === glassfront || f === windows ? dark : rng);
+  }
+  // The showroom's second neon: a turquoise line along the top of the wainscot on the three walls.
+  if (layout.well) {
+    const T = [0.1, 0.76, 0.75, 1];
+    for (const wall of ['back', 'left', 'right']) wallNeon(K, wallFrame(layout, wall), wall === 'back' ? -layout.w / 2 + 0.1 : WALL_T + 0.6, wall === 'back' ? layout.w / 2 - 0.1 : layout.d - 0.1, 0.99, 0.03, T, 0.075);
   }
   floorShine(K, layout, rgb(layout.neon || 'coral', 1.1));
   floorMarks(K, layout);
@@ -1000,6 +1089,10 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     car.pheading = h;
     updateVehicleMesh(carMesh, car, 1, 0);
   }
+  // The car mirrored in the black glass (layout.well), about the turntable's top (render/carmirror.js).
+  const carMirror = layout.well && layout.display ? createCarMirror(layer) : null;
+  if (carMirror) scene.add(carMirror.group);
+  const syncMirror = () => carMirror.sync(carMesh, floorY + layout.display.y);
   function setCar(specId, color) {
     if (!layout.display) return false;
     const key = specId + ':' + color;
@@ -1029,6 +1122,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     lz = -ox * sn + oz * cs;
     placeCar();
     carKey = key;
+    if (carMirror) syncMirror();
     return true;
   }
 
@@ -1048,6 +1142,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
         car.heading += step;
         placeCar();
       }
+      if (carMirror) syncMirror();
     },
     dispose() {
       scene.remove(group);
@@ -1060,6 +1155,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
         releaseVehicleMesh(carMesh);
         carMesh = null;
       }
+      if (carMirror) carMirror.dispose();
       people.length = 0;
     },
   };

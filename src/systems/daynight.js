@@ -663,6 +663,9 @@ const BOLT_SEGS = 40;
 // Wet-road reflections of car lamps: two heads and two tails a car.
 const CAR_STREAKS = (MAX_CARS + 1) * 4;
 
+// Seconds the clock takes from the dusk title back to the start time.
+export const TITLE_GLIDE_S = 1.4;
+
 export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   const rng = createRng(seed);
   if (!Number.isFinite(game.clock)) game.clock = 9;
@@ -1815,6 +1818,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   // glow, half length, spare.
   const CL = { n: 0, max: 6, data: new Float32Array(6 * 8) };
   let title = null; // clock and weather held back while the title shows
+  // After Start from a dusk title: the clock glides to the start time while
+  // the camera blends down to the car (fixed steps, no wall clock).
+  const glide = { on: false, t: 0, from: 0, to: 0 };
   // Hooks on the clock (DESIGN_PLAY.md package 14: the nightly fireworks at 9):
   // fn(hour) runs in the step the running clock passes `hour` (never while the
   // time is locked or jumped with setHour).
@@ -1834,6 +1840,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (!(dt > 0)) return;
       // Wet streets and lightning run on whatever the clock does.
       stormStep(dt);
+      if (glide.on) {
+        glide.t += dt;
+        const k = glide.t >= TITLE_GLIDE_S ? 1 : glide.t / TITLE_GLIDE_S;
+        game.clock = wrapHour(glide.from + (glide.to - glide.from) * k * k * (3 - 2 * k));
+        if (k >= 1) glide.on = false;
+        return;
+      }
       // The player set the time in Settings: the clock stays put.
       if (game.timeLocked) return;
       const h0 = Number.isFinite(game.clock) ? game.clock : 9;
@@ -1895,6 +1908,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       return BOLT.n;
     },
     setHour(h) {
+      glide.on = false;
       game.clock = wrapHour(h);
       forceApply = true;
     },
@@ -1910,8 +1924,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     // the player's Live day and night setting. The time before is kept.
     enterTitle(sv) {
       if (!sv || !Number.isFinite(sv.time) || title) return false;
-      title = { clock: game.clock, locked: !!game.timeLocked, weather: W.name };
-      game.clock = wrapHour(sv.time);
+      title = { clock: game.clock, locked: !!game.timeLocked, weather: W.name, start: wrapHour(sv.time) };
+      glide.on = false;
+      game.clock = wrapHour(Number.isFinite(sv.titleTime) ? sv.titleTime : sv.time);
       game.timeLocked = true;
       this.setWeather(sv.weather || 'clear', true);
       return true;
@@ -1931,6 +1946,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         game.timeLocked = fixed ? true : t.locked;
       } else {
         game.timeLocked = t.locked;
+        // A dusk title: back to the start time over the camera blend.
+        if (Math.abs(game.clock - t.start) > 1e-6) {
+          glide.on = true;
+          glide.t = 0;
+          glide.from = game.clock;
+          glide.to = t.start;
+        }
       }
       forceApply = true;
       return true;

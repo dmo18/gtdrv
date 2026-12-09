@@ -34,7 +34,8 @@ test('deco kit: the side over the road faces the street, a hidden run is cut', (
 test('deco palette: pastel walls with an accent of another hue', () => {
   const city = { map: 'miami', placeOf: () => 'Miami Beach' };
   for (let i = 1; i < 200; i++) {
-    const L = lookOf(city, { x0: 0, z0: 0, x1: 20, z1: 20, h: 12, style: 'stucco', color: 0, tint: 0, vseed: i * 7919, street: 0, block: -1 });
+    // (A box in the Art Deco district: Ocean Drive at 10th Street.)
+    const L = lookOf(city, { x0: 4900, z0: -300, x1: 4920, z1: -280, h: 12, style: 'stucco', color: 0, tint: 0, vseed: i * 7919, street: 0, block: -1 });
     assert.ok(L.deco && Number.isInteger(L.accent) && Number.isInteger(L.accent2));
     assert.notEqual(L.accent, L.tint);
     const lum = ((L.tint >> 16) & 255) + ((L.tint >> 8) & 255) + (L.tint & 255);
