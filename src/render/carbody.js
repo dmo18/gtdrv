@@ -642,7 +642,44 @@ function shape(spec) {
   // The sill without the arch cut-outs (the L2 shell: a straight sill with
   // dark arcs laid over the wheels, so the wheels sit in the body).
   const sill = (x) => Math.min(botC(x / L) * H, yc(x) - 0.06);
-  return { S, L, W, H, hw, wr, R, face: wz + wt / 2, wheels, x0, x1, mid, planW, flareAt, blister, deckW, top, yc, bottom, sill, tipX, bed, q, shoulder, ghK, car, carSide, carCrease, barrel, carMid, carFar, lean, cache: new Map(), inBed: (x) => bed && x > bed[0] && x < bed[1] };
+  // Near cars: the character line clears each wheel arch (face pass,
+  // 2026-12-09). Where the arch's top stood over the line, the line ran
+  // into the arch: its points were pinned onto the arch's edge, the crease
+  // stopped there, and the fender over and ahead of the wheel shaded as
+  // blotchy facets. Over an arch the line now kicks up to 3.5 cm over the
+  // arch's top (the shoulder's round-over with it) and eases back over
+  // half a meter either side; where that would push it into the shoulder
+  // (a low line: the mid-engine car, the muscle car's nose) the crease
+  // fades out round that arch instead (kick -1, see loftNormals).
+  const cHi = car && carCrease.length > 1 ? carCrease[carCrease.length - 1] : -1;
+  const kicks = [];
+  if (cHi >= 0) {
+    const fC = carSide[cHi][0];
+    for (const wx of wheels) {
+      let need = 0;
+      for (let k = -4; k <= 4; k++) {
+        const x = wx + (k / 4) * R;
+        const s = sill(x), c = yc(x);
+        need = Math.max(need, (wr + R + 0.035 - s) / Math.max(0.1, c - s));
+      }
+      kicks.push(wx, need <= fC ? 0 : need <= 0.88 ? need - fC : -1);
+    }
+  }
+  const charLift = (x) => {
+    let d = 0;
+    for (let k = 0; k < kicks.length; k += 2) {
+      if (kicks[k + 1] <= 0) continue;
+      const u = (Math.abs(x - kicks[k]) - R * 0.9) / 0.5;
+      d = Math.max(d, kicks[k + 1] * (1 - sstep(0, 1, u)));
+    }
+    return d;
+  };
+  // 1 where the line fades out round an arch it cannot clear.
+  const charDive = (x) => {
+    for (let k = 0; k < kicks.length; k += 2) if (kicks[k + 1] < 0 && Math.abs(x - kicks[k]) < R + 0.5) return true;
+    return false;
+  };
+  return { S, L, W, H, hw, wr, R, face: wz + wt / 2, wheels, x0, x1, mid, planW, flareAt, blister, deckW, top, yc, bottom, sill, tipX, bed, q, shoulder, ghK, car, carSide, carCrease, cHi, charLift, charDive, barrel, carMid, carFar, lean, cache: new Map(), inBed: (x) => bed && x > bed[0] && x < bed[1] };
 }
 
 // Side sections (fraction of the sill-to-shoulder height, fraction of the
@@ -718,7 +755,15 @@ function archFlare(sh, x, y, z, f) {
 function carSide(sh, x, y0 = -1) {
   const w = sh.planW(x), c = sh.yc(x), s = sh.sill(x);
   const fl = sh.blister * sh.flareAt(x);
-  const side = sh.carSide;
+  let side = sh.carSide;
+  const lift = sh.cHi >= 0 ? sh.charLift(x) : 0;
+  if (lift > 0) {
+    // The line kicks up over the arch; the round-over keeps 4 cm of share over it.
+    side = side.map((p) => p.slice());
+    side[sh.cHi][0] += lift;
+    const t = side[sh.cHi + 1];
+    t[0] = Math.max(t[0], Math.min(0.95, side[sh.cHi][0] + 0.045));
+  }
   const zAt = (f, k) => {
     const t = fl ? Math.max(0, Math.min(1, (f - 0.5) / 0.5)) : 0;
     return archFlare(sh, x, s + (c - s) * f, (w - fl * t * t * (3 - 2 * t)) * k, f);
@@ -1343,14 +1388,23 @@ FACES.compact = {
   tail: { q: [0.66, 0.985], f: [0.5, 0.95], e: 4, slant: 0.03, taper: 0.2, bulge: 0.006, lift: 0.006, rev: 0.74, bar: false, units: 'ring' },
   plateF: null, plateR: 0.42,
 };
+// The Brigham's face (face pass, 2026-12-09): slim wide head lamps, each
+// with two projector units under an L-shaped LED signature, joined by a
+// thin light guide across the nose in a gloss-black band; under them a
+// wide low grille of fine dark blades in a thin chrome surround, fog lamp
+// pockets either side and a dark splitter line along the chin.
 FACES.sedan = {
-  head: { q: [0.56, 0.95], f: [0.56, 0.88], e: 7, bulge: 0.006, lift: 0.006, ind: 0.9, units: 'quad', rim: 0.05 },
-  grille: { q: [-0.54, 0.54], f: [0.24, 0.84], e: 8, lift: 0.005, bezel: CHROME, slats: 4 },
-  intake: { q: [-0.6, 0.6], f: [0.06, 0.18], e: 7, lift: 0.003 },
+  head: { q: [0.44, 0.97], f: [0.68, 0.86], e: 6, slant: 0.03, taper: 0.15, bulge: 0.005, lift: 0.006, ind: 0.9, units: 'blade', rim: 0.07 },
+  grille: { q: [-0.6, 0.6], f: [0.2, 0.56], e: 7, lift: 0.005, bezel: CHROME, rim: 0.035, slats: 6, slatHex: 0x4a4e55, slatH: 0.007, fan: true },
+  intake: null,
+  brow: { f: 0.775, h: 0.028 },
+  pocket: { q: [0.68, 0.88], f: [0.17, 0.36], e: 5 },
+  fog: { q: [0.71, 0.85], f: [0.23, 0.29], e: 6 },
+  splitter: { q: [-0.74, 0.74], f: [0.05, 0.1], e: 8 },
   tail: { q: [0.4, 0.95], f: [0.62, 0.9], e: 7, slant: 0.0, taper: 0.05, bulge: 0.005, lift: 0.006, rev: 0.46, bar: true, units: true },
   plateF: null, plateR: 0.4,
 };
-FACES.police = { ...FACES.sedan, fog: null, grille: { ...FACES.sedan.grille, bezel: 0x1a1c1f, slats: 4 } };
+FACES.police = { ...FACES.sedan, fog: null, grille: { ...FACES.sedan.grille, bezel: 0x1a1c1f } };
 FACES.taxi = FACES.sedan;
 FACES.crossover = {
   head: { q: [0.5, 0.975], f: [0.66, 0.86], e: 5, slant: 0.05, taper: 0.3, bulge: 0.008, lift: 0.006, ind: 0.9, drl: 'L' },
@@ -1439,7 +1493,7 @@ function lens(acc, sh, fr, o, side, cellFn, hex, cls, N = 24) {
       res.v = 0.5;
     }
     return res;
-  }, (c) => [c[0] - fr.ox, 0, c[2]], { crease: 0.3 });
+  }, (c) => [c[0] - fr.ox, 0, c[2]], { crease: 0.3, cull: !!o.fan });
 }
 // A ring around a patch outline (bezel, housing).
 function bezel(acc, sh, fr, o, side, width, hex, cls, N = 24) {
@@ -1515,7 +1569,20 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
         emitOut(headAcc, P, (i, r) => { res.u = ((r === 0 ? 4 : cell) + 0.5) / 8; return res; }, (c) => [c[0] - ff.ox, 0, c[2]], { crease: 0.3 });
         continue;
       }
-      lens(headAcc, sh, ff, h, side, () => 4, WHITE, 0, N);
+      lens(headAcc, sh, ff, h.units === 'blade' ? { ...h, fan: true } : h, side, () => 4, WHITE, 0, N);
+      if (h.units === 'blade') {
+        // Two projector units side by side in the lamp's lower half, an
+        // LED strip along the top edge turning down the outer end (an L).
+        for (const t of [0.24, 0.5]) {
+          const rq = 0.036 / sh.hw, rf = 0.036 / Math.max(0.1, ff.yt - ff.yb);
+          const qc = h.q[0] + qr * t;
+          const fc = h.f[0] + fr * 0.4 + (h.slant || 0) * (t * 2 - 1) * 0.5;
+          lens(headAcc, sh, ff, { q: [qc - rq, qc + rq], f: [fc - rf, fc + rf], e: 2, bulge: 0.005, lift: top, fan: true }, side, () => cell, WHITE, 0, 10);
+        }
+        lens(headAcc, sh, ff, { q: [h.q[0] + qr * 0.03, h.q[1] - qr * 0.03], f: [h.f[1] - fr * 0.2, h.f[1] - fr * 0.06], e: 10, slant: h.slant, taper: (h.taper || 0) * 0.3, lift: top, fan: true }, side, () => 2, WHITE, 0, 12);
+        lens(headAcc, sh, ff, { q: [h.q[1] - qr * 0.15, h.q[1] - qr * 0.05], f: [h.f[0] + fr * 0.12, h.f[1] - fr * 0.1], e: 10, lift: top, fan: true }, side, () => 2, WHITE, 0, 8);
+        continue;
+      }
       if (h.units) {
         // Redesign: lit units inside the clear lens: 'quad' two wide
         // rounded rectangles (the American four-lamp face), 'proj' one,
@@ -1556,14 +1623,15 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
   }
   if (F.grille && near) {
     const g = F.grille;
-    bezel(acc, sh, ff, g, 1, 0.06, dark ? 0x1a1c1f : g.bezel || 0x1a1c1f, dark ? CLS.TRIM : CLS.CHROME, NB);
-    lens(acc, sh, ff, g, 1, null, GRILLE, CLS.TRIM, NB);
+    bezel(acc, sh, ff, g, 1, g.rim || 0.06, dark ? 0x1a1c1f : g.bezel || 0x1a1c1f, dark ? CLS.TRIM : CLS.CHROME, NB);
+    lens(acc, sh, ff, g.fan ? { ...g, fan: true } : g, 1, null, GRILLE, CLS.TRIM, NB);
     // Horizontal slats.
     const n = g.slats || 3;
+    const sh2 = g.slatH || 0.011;
     for (let k = 0; k < n; k++) {
       const t = (k + 0.8) / (n + 0.6);
       const fy = g.f[0] + (g.f[1] - g.f[0]) * t;
-      const sl = { q: [g.q[0] * 0.92, g.q[1] * 0.92], f: [fy - 0.011, fy + 0.011], e: 8, lift: (g.lift || 0.004) + 0.006 };
+      const sl = { q: [g.q[0] * 0.94, g.q[1] * 0.94], f: [fy - sh2, fy + sh2], e: 8, lift: (g.lift || 0.004) + 0.006, fan: !!g.fan };
       lens(acc, sh, ff, sl, 1, null, dark || g.slatHex ? g.slatHex || 0x2a2c30 : 0x9a9ea4, dark || g.slatHex ? CLS.TRIM : CLS.CHROME, 12);
     }
   }
@@ -1573,7 +1641,19 @@ function fascia(acc, headAcc, tailAcc, sh, spec, lod, trim = 0) {
       for (const side of [1, -1]) lens(acc, sh, ff, { q: [0.7, 0.93], f: [0.14, 0.32], e: 4, lift: 0.004 }, side, null, GRILLE, CLS.TRIM, 12);
     }
   }
-  if (F.fog && near) {
+  if (F.brow && near && F.head) {
+    // A gloss-black band between the head lamps with a thin light guide
+    // in it: the full-width signature joining the two lamps' LED strips.
+    const b = F.brow, qi = F.head.q[0] + 0.03;
+    lens(acc, sh, ff, { q: [-qi, qi], f: [b.f - b.h, b.f + b.h], e: 8, lift: 0.004, fan: true }, 1, null, 0x0e0f11, CLS.TRIM, 14);
+    lens(headAcc, sh, ff, { q: [-qi + 0.01, qi - 0.01], f: [b.f + b.h * 0.1, b.f + b.h * 0.55], e: 10, lift: 0.007, fan: true }, 1, () => 2, WHITE, 0, 12);
+  }
+  if (F.pocket && near) for (const side of [1, -1]) lens(acc, sh, ff, { ...F.pocket, lift: 0.004, fan: true }, side, null, GRILLE, CLS.TRIM, 10);
+  if (F.splitter && near) lens(acc, sh, ff, { ...F.splitter, lift: 0.004, fan: true }, 1, null, 0x1d1f22, CLS.TRIM, 12);
+  if (F.fog && near && F.pocket) {
+    // Slim LED fog lamps in the pockets.
+    for (const side of [1, -1]) lens(headAcc, sh, ff, { ...F.fog, lift: 0.007, fan: true }, side, () => (side < 0 ? 0 : 1), WHITE, 0, 8);
+  } else if (F.fog && near) {
     for (const side of [1, -1]) {
       const fo = { ...F.fog, lift: 0.005 };
       bezel(acc, sh, ff, fo, side, 0.25, GRILLE, CLS.TRIM, 12);
@@ -1977,7 +2057,8 @@ function loftNormals(sh, xs, P, J, LO = null) {
         const below = one(j, C[j - 1], C[j]), above = one(j, C[j], C[j + 1]);
         // The line fades out round the nose and tail corners (it wrapped
         // them as a hard fold); the rocker crease over the arch lips.
-        const fade = Math.min(sm01((Math.min(x - sh.x0, sh.x1 - x) - 0.22) / 0.45), j === cLo ? 1 - archNear(sh, x, C[j][1]) : 1);
+        // (The character line too, round an arch it cannot clear.)
+        const fade = Math.min(sm01((Math.min(x - sh.x0, sh.x1 - x) - 0.12) / 0.26), j === cLo || sh.charDive(x) ? 1 - archNear(sh, x, C[j][1]) : 1);
         if (below && above && fade > 0.01) {
           if (fade < 0.999) {
             for (const v of [below, above]) {
@@ -2346,12 +2427,19 @@ function details(acc, headAcc, tailAcc, sh, gs, spec, lod) {
     for (const s of [0.18, -0.32]) box(acc, SEAM, CLS.TRIM, 0.02, 0.015, sh.hw * 0.55, wx, y, s * sh.hw * 0.9, 0, 0.12, 0);
   }
   // Exhaust tips.
+  // Face pass (2026-12-09): the tips stand in the rear bumper's dark
+  // diffuser band (they hung under the bumper: their height came from the
+  // sill ahead of the rear wheel's arch, and the tail's chin is tucked up
+  // and leaned in), each mouth 2 cm out of the bumper's own surface.
   if (S.exhaust) {
-    const y = sh.bottom(sh.x0 + 0.3) + (S.belt ? 0.07 : 0.04);
-    const x = sh.x0 + sh.lean(sh.x0 + 0.05, y) + (S.belt ? 0.06 : 0.02);
+    const fr = faceFrame(sh, false);
+    const y = Math.max(fr.yb + 0.055, fr.yb + 0.15 * (fr.yt - fr.yb));
     const zs = S.exhaust.n === 2 ? [S.exhaust.z, -S.exhaust.z] : [-S.exhaust.z];
     for (const zf of zs) {
       const z = zf * sh.hw * 2;
+      let reach = 0;
+      for (const dy of [-0.04, 0, 0.04]) reach = Math.max(reach, castBody(sh, fr.ox, y + dy, Math.abs(z) + 0.04, -1, 0));
+      const x = fr.ox - reach + 0.05;
       for (const dz of id === 'sports' || id === 'ghostwake' ? [-0.055, 0.055] : [0]) {
         // An open chrome tube with a dark plug (a disc) inside its mouth.
         cylX(acc, CHROME, CLS.CHROME, 0.04, 0.14, x, y, z + dz, S.fleet ? 8 : 10, true);
