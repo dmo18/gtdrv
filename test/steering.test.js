@@ -210,7 +210,7 @@ test('handling presets: values, default standard, enum validation, one table wit
   // playerLatG: Relaxed 0.8, Sharp 1.1) join; shapeK now shapes Sim only.
   assert.deepEqual(PRESET_VALUES.standard, { lockK: 1, returnK: 1, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 1, rollK: 1, shapeK: 1, arcShape: 1.4, turnK: 1 }, 'standard is the target');
   assert.deepEqual(PRESET_VALUES.relaxed, { lockK: 0.7, returnK: 0.8, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 0.7, rollK: 1.3, shapeK: 1.25, arcShape: 1.6, turnK: 0.8 });
-  assert.deepEqual(PRESET_VALUES.sharp, { lockK: 1.25, returnK: 1.2, lockDeg: 40, lockAdd: 4, gripK: 1, gainK: 1, rollK: 0.85, shapeK: 0.5, arcShape: 1, turnK: 1.1 });
+  assert.deepEqual(PRESET_VALUES.sharp, { lockK: 1.25, returnK: 1.2, lockDeg: 40, lockAdd: 4, gripK: 1, gainK: 1, rollK: 0.85, shapeK: 0.5, arcShape: 1.2, turnK: 1.1 }); // owner 2026-12-09: arcShape was 1
   assert.ok(PRESET_VALUES.relaxed.turnK < 1 && PRESET_VALUES.sharp.turnK > 1 && PRESET_VALUES.relaxed.arcShape > PRESET_VALUES.standard.arcShape);
   assert.ok(PRESET_VALUES.relaxed.gainK < 1 && PRESET_VALUES.sharp.lockAdd > 0);
   assert.ok(PRESET_VALUES.relaxed.shapeK > 1 && PRESET_VALUES.sharp.shapeK < 1);

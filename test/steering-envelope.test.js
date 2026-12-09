@@ -15,8 +15,8 @@ const FT = 3.2808;
 export const SLIP_MAX = 8; // degrees of rear slip in a steady full-lock turn
 // Radius ceilings (feet) by speed; cars (sedan and coupe bodies) and the rest.
 export const ENVELOPE = {
-  car: { 15: 30, 30: 40, 50: 90, 70: 165, g: [1.1, 3.3] },
-  big: { 15: 40, 30: 55, 50: 130, 70: 260, g: [0.4, 3.3] },
+  car: { 15: 30, 30: 40, 50: 90, 70: 165, g: [1.1, 4.2] }, // owner 2026-12-09 ("turning still sucks at high speed"), deliberate: cap was 3.3 g
+  big: { 15: 40, 30: 55, 50: 130, 70: 260, g: [0.4, 4.2] },
 };
 const CAR_BODIES = ['sedan', 'coupe'];
 

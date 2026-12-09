@@ -14,14 +14,16 @@
 //   the module has one, task GRIP), through the inverse of the car's input
 //   shaping when the module has one (steerShapeExp),
 // - moves the thumb no faster than 4 units of input per second,
-// - and the widget quantizes the thumb to steps of 0.08, with seeded noise
-//   of up to 0.04 (redrawn every 0.1 s) on top.
+// - and the widget quantizes the thumb to steps of 0.04, with seeded noise
+//   of up to 0.04 (redrawn every 0.1 s) on top. (Owner 2026-12-09, deliberate:
+//   steps were 0.08, the old 60 degree wheel; the 34 degree wheel of 0.23.2
+//   reads the thumb continuously, a 0.04 step is about 1.4 degrees of turn.)
 // Speed is held with the pedals (not part of the steering study).
 import { createRng } from '../src/core/rng.js';
 
 export const DT = 1 / 60;
 export const MPH = 2.23694;
-export const THUMB = { delay: 0.18, rate: 4, quant: 0.08, noise: 0.04, noiseEvery: 6, look0: 0.2, lookPerV: 0.03, lookT: 1.4, lookMin: 5, lookMax: 45 };
+export const THUMB = { delay: 0.18, rate: 4, quant: 0.04, noise: 0.04, noiseEvery: 6, look0: 0.2, lookPerV: 0.03, lookT: 1.4, lookMin: 5, lookMax: 45 };
 // Look-ahead time (s) at speed u: a driver looks further ahead the faster
 // he goes, about 0.47 s in town (20 mph), 0.8 s at 45 mph and 1.07 s at 65.
 // (Task PLANTED: was 0.35 + 0.036 u. A driver who knows the car previews

@@ -272,12 +272,11 @@ test('release: the car settles straight within 0.25 s, no yaw back the other way
 // Relaxed keeps a gentler one, 1.25 at 70. Sharp is linear too. Then the
 // coordinator's decision, deliberate: Standard 1.4 at 70 mph, the 30-seed
 // lane change sweep below; Relaxed 1.6; Sharp stays linear.)
-test('input shaping by speed: Arcade / Standard 1.4 at 70, Sharp linear; Sim 1 to 15 mph, 1.2 at 70; full input stays full; monotonic, no dead zone', () => {
+test('input shaping by speed: Arcade / Standard 1.4 at 70, Sharp 1.2; Sim 1 to 15 mph, 1.2 at 70; full input stays full; monotonic, no dead zone', () => {
   const inSim = (fn, preset = 'standard') => { setHandlingMode('sim'); setHandlingPreset(preset); try { return fn(); } finally { setHandlingPreset('standard'); setHandlingMode('arcade'); } };
-  for (const mph of [0, 10, 15, 30, 45, 65, 70, 90, 120]) {
-    assert.equal(arcade(() => steerShapeExp(mph / MPH), 'sharp'), 1, `Arcade / Sharp linear at ${mph} mph`);
-  }
-  for (const [mode, preset, at70] of [['sim', 'standard', 1.2], ['arcade', 'standard', 1.4], ['arcade', 'relaxed', 1.6]]) {
+  // (Owner 2026-12-09, deliberate: Sharp shapes at 1.2 from 70 mph, was linear. With the
+  // harder full-input turn at speed, a linear Sharp thumb weaved through the lane change.)
+  for (const [mode, preset, at70] of [['sim', 'standard', 1.2], ['arcade', 'standard', 1.4], ['arcade', 'relaxed', 1.6], ['arcade', 'sharp', 1.2]]) {
     const exp = (mph) => (mode === 'sim' ? inSim : arcade)(() => steerShapeExp(mph / MPH), preset);
     assert.equal(exp(0), 1);
     assert.equal(exp(15), 1);
@@ -323,9 +322,10 @@ test('input shaping by speed: Arcade / Standard 1.4 at 70, Sharp linear; Sim 1 t
     const ai = fn(() => run(false), preset), me = fn(() => run(true), preset);
     assert.ok(Math.abs(ai - 0.3) < 1e-9 && me < 0.26 && me > 0.22, `${preset}: ai ${ai}, player ${me}`);
   }
-  // Arcade: Standard 0.3 of input at 65 mph is about 0.19 at the wheels (1.4), Relaxed less, Sharp 0.3.
+  // Arcade: Standard 0.3 of input at 65 mph is about 0.19 at the wheels (1.4), Relaxed less, Sharp more
+  // (about 0.24 at 1.2; owner 2026-12-09, deliberate: Sharp was linear, 0.3).
   const st = arcade(() => run(true)), rl = arcade(() => run(true), 'relaxed'), sp = arcade(() => run(true), 'sharp');
-  assert.ok(Math.abs(arcade(() => run(false)) - 0.3) < 1e-9 && st > 0.17 && st < 0.21 && rl < st && Math.abs(sp - 0.3) < 1e-9, `standard ${st}, relaxed ${rl}, sharp ${sp}`);
+  assert.ok(Math.abs(arcade(() => run(false)) - 0.3) < 1e-9 && st > 0.17 && st < 0.21 && rl < st && sp > st && sp < 0.3, `standard ${st}, relaxed ${rl}, sharp ${sp}`);
   // One step of the touch widget (0.08) at 65 mph: the lateral g it asks.
   const u = 65 / MPH, k = arcade(() => playerLockCurvature(V.VEHICLE_SPECS.sedan, u)) * u * u / 9.81;
   console.log(`# 65 mph sedan, Arcade / Standard: one 0.08 input step asks ${(shapeSteerBySpeed(0.08, u) * k).toFixed(3)} g; half input ${(shapeSteerBySpeed(0.5, u) * k).toFixed(3)} g; full ${k.toFixed(3)} g (the AI's full turn ${(fullLockCurvature(V.VEHICLE_SPECS.sedan, u) * u * u / 9.81).toFixed(3)} g)`);

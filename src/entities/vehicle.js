@@ -599,8 +599,10 @@ function arcadeK(spec, au) {
 // whole lock. AI drivers keep arcadeK (their planners were tuned on it)
 // and so do the four tall service vehicles (their rollover tests).
 // TURN_G: knots (mph, g) of a car's full-input lateral acceleration, eased
+// (owner 2026-12-09, "turning still sucks, especially at high speed": was
+// 2.0 / 2.3 / 2.6 / 2.6 / 2.3 / 2.0, now the turn stays hard up to top speed)
 // between knots (smoothstep) and held flat past the ends.
-export const TURN_G = [[20, 2.0], [35, 2.3], [55, 2.6], [110, 2.6], [130, 2.3], [160, 2.0]];
+export const TURN_G = [[20, 2.3], [35, 2.8], [55, 3.2], [110, 3.4], [130, 3.2], [160, 3.0]];
 // Tall bodies would roll over long before a low car slides: the turn is
 // scaled by the static stability factor (track / (2 * cg height)), 1 from
 // TALL_SSF[0] up, TALL_K[0] at TALL_SSF[1], never under TALL_K[1]
@@ -858,7 +860,7 @@ function steerGeo(spec, u, s) {
 export const SHAPE_V1 = 15 / 2.23694, SHAPE_V2 = 70 / 2.23694, SHAPE_EXP = 1.2;
 // Task GRIP (deliberate): in Arcade the exponent is the preset's arcShape
 // at 70 mph (Standard 1.4: the 2.6 g full turn with fine highway
-// corrections; Sharp 1, linear; Relaxed 1.6, the gentler curve); Sim keeps
+// corrections; Sharp 1.2 (linear until 2026-12-09); Relaxed 1.6, the gentler curve); Sim keeps
 // SHAPE_EXP times shapeK.
 export function steerShapeExp(u) {
   const au = u < 0 ? -u : u;
