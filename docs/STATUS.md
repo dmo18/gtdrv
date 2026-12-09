@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.34.2 (2026-12-09): the minimap draws at most 30 times a second on Low
+- Profiled the 0.34 city on Low at 4x CPU slowdown along D's Collins Avenue spots: draw calls and triangles match 0.33.2 (about 3 more calls, fewer triangles) and a game step is 5.2 ms on both, so the new buildings did not add main-thread work. The largest parts of a frame: people (0.9 to 1.4 ms, already sliced over frames), the minimap redraw (about 1 ms, every frame while moving), traffic (0.4 ms).
+- On Low the minimap now redraws at most 30 times a second (`LOW_MAP_DT` in `src/systems/mapui.js`): half the canvas work at 60 fps, unchanged at 30 fps. Normal and High draw it every frame as before.
+- Open: every city material is the full lit kind (MeshStandardMaterial) even on Low; whether the GPU is what holds a Low phone at 31 fps waits for D's next report (its "average frame" line: frame time against own work).
 ## 0.34.1 (2026-12-09): the resolution stops flipping back and forth
 - D's on-foot report (0.32.3, Normal, 60 fps) showed a "quality" change every 4 to 5 s and a 73 ms "graphics draw" frame: the automatic resolution probing one step up and dropping back. A 60 Hz screen never shows a frame under the budget, so the probe wait alone let it try the same failing level again every 10 to 20 s forever, each try a resize hitch plus 5 s of 30 fps frames. A level whose probe failed is now held back 60 s, doubling each time it fails again, up to 10 minutes (`ceil` in `src/render/adaptres.js`); a new cap (setting or screen change) clears it.
 - Simulated at 60 Hz with a GPU that holds 2.2x but not 2.25x: 27 resolution changes in 5 minutes before, 9 after, with the gaps growing. Tests in `test/adaptres.test.js`.
