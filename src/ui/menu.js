@@ -174,6 +174,14 @@ const CSS = `
 .rw-menu-seg { display: flex; gap: 2px; padding: 0; border-radius: var(--ui-r-card); background: rgba(0,0,0,0.3); box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-menu-seg button { min-width: 72px; padding: 0 12px; background: transparent; box-shadow: none; color: var(--rw-dim); line-height: 1.15; }
 .rw-menu-seg button[data-verdict] { padding: 0 8px; }
+/* narrow phones (568 wide; QA report 2026-12-09): the four steering choices ran past the card's
+   right edge and cut "Slider" in half. Buttons size to their words and the row label may shrink. */
+@media (max-width: 700px) {
+  .rw-menu-setting { gap: 8px; }
+  .rw-menu-setting > span:first-child { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+  .rw-menu-seg { flex: 0 1 auto; min-width: 0; }
+  .rw-menu-seg button { min-width: 0; padding: 0 9px; }
+}
 .rw-menu-seg button[aria-checked="true"] { background: var(--rw-accent); color: var(--rw-accent-ink); font-weight: 750; box-shadow: 0 2px 8px rgba(255,138,43,0.3); }
 /* a row that opens another screen: its value and a chevron */
 .rw-menu-go {

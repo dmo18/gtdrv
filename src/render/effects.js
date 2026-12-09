@@ -815,11 +815,13 @@ export function createEffects(game) {
       } else {
         m.on = false;
       }
-      // Tire smoke from sliding / burnouts on asphalt, dust off it.
+      // Tire smoke from sliding / burnouts on asphalt, dust off it. Lighter, shorter and
+      // smaller since the visual QA of 2026-12-09 (it hid the car and the road from the
+      // chase camera): about 60 percent of the puffs, 1.0 to 1.8 s, 2.6 m wide at most.
       if (d2 < FX_RANGE * FX_RANGE) {
-        if (road && (sliding || hand) && rnd() < (slip * 1.3 + (hand ? 0.4 : 0)) * qq * 0.9) {
-          smoke(p.x + rs() * 0.2, 0.3, p.z + rs() * 0.2, (v.vx || 0) * 0.25 + rs() * 0.7, 0.9 + rnd() * 1.1, (v.vz || 0) * 0.25 + rs() * 0.7,
-            1.6 + rnd() * 1.4, 0.5, 3.6 + slip * 1.8, 0.2, 0.88, 0.88, 0.9, 0.7, 1.3);
+        if (road && (sliding || hand) && rnd() < (slip * 1.3 + (hand ? 0.4 : 0)) * qq * 0.55) {
+          smoke(p.x + rs() * 0.2, 0.3, p.z + rs() * 0.2, (v.vx || 0) * 0.25 + rs() * 0.7, 0.7 + rnd() * 0.8, (v.vz || 0) * 0.25 + rs() * 0.7,
+            1.0 + rnd() * 0.8, 0.45, 2.2 + slip * 0.4, 0.16, 0.88, 0.88, 0.9, 0.5, 1.5);
         }
         if (!road && spd > 4 && rnd() < clamp(spd / 22, 0, 1) * qq * 0.7) {
           smoke(p.x + rs() * 0.3, 0.2, p.z + rs() * 0.3, -fwdx * spd * 0.2 + rs(), 0.6 + rnd() * 0.6, -fwdz * spd * 0.2 + rs(),

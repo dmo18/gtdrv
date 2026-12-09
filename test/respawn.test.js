@@ -1,7 +1,7 @@
 // H4: the RESPAWN spot search and the revive it ends in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRespawnSpot, legalSpot } from '../src/core/respawn.js';
+import { findRespawnSpot, legalSpot, respawnHeading } from '../src/core/respawn.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createEvents } from '../src/core/events.js';
 import { createInput } from '../src/core/input.js';
@@ -76,4 +76,27 @@ test('revive: full health, knock-down cleared, respawn event fires once (fade, h
   assert.equal(walker.z, 4);
   assert.equal(g.player.health, walker.maxHp);
   assert.equal(fired, 1);
+});
+
+// Visual QA 2026-12-09: a respawned car faces along its lane, not the curb.
+test('respawn heading follows the lane of the nearest road', () => {
+  // One east-west street from (0,0) to (100,0); z grows south (right of east).
+  const city = {
+    nodes: [{ x: 0, z: 0 }, { x: 100, z: 0 }],
+    edges: [{ a: 0, b: 1, ux: 1, uz: 0, length: 100, oneway: false }],
+    edgesNear(x, z, r, out) { out.push(0); return out; },
+  };
+  const near = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-6;
+  // South half (right of east): eastbound lane, whatever the car faced.
+  assert.ok(near(respawnHeading(city, 50, 2, Math.PI / 2), 0));
+  // North half: westbound.
+  assert.ok(near(respawnHeading(city, 50, -2, Math.PI / 2), Math.PI));
+  // On the line: the way closer to the old heading.
+  assert.ok(near(respawnHeading(city, 50, 0, 2.8), Math.PI));
+  assert.ok(near(respawnHeading(city, 50, 0, 0.3), 0));
+  // A one-way only its own way.
+  city.edges[0].oneway = true;
+  assert.ok(near(respawnHeading(city, 50, -2, Math.PI), 0));
+  // No road in reach: unchanged.
+  assert.equal(respawnHeading({ nodes: [], edges: [], edgesNear: (x, z, r, o) => o }, 0, 0, 1.25), 1.25);
 });

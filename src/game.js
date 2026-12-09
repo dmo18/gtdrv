@@ -10,7 +10,7 @@ import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
-import { findRespawnSpot } from './core/respawn.js';
+import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { createLoop, STEP } from './core/loop.js';
 import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
@@ -89,6 +89,7 @@ import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
 import { createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
+import { createSeatDriver } from './render/seatdriver.js';
 // Police helicopter pilots and the fighter's shock ring (task 33).
 import { createHeliPilots } from './systems/helipilot.js';
 import { createJetFx } from './render/jetfx.js';
@@ -372,6 +373,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   personMesh.rotation.order = 'YXZ'; // lets the knock-down pose tip it over
   scene.add(personMesh);
   game.personMesh = personMesh; // the seen scripts read whether it is hidden at eye level
+  // The same look seated at the wheel, seen from outside in a car (render/seatdriver.js).
+  const seatDriver = createSeatDriver({ shirt: 0xe2733a, trousers: 0x2b3440, skin: 0xc68e62, hair: 0x2a1c14 });
+  game.seatDriver = seatDriver;
   const exitSpot = { x: 0, z: 0, ok: false };
   const uiModeFor = (kind) => kind;
 
@@ -633,6 +637,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         v.z = v.pz = legalSpot.z;
         v.vx = v.vz = v.speed = v.yawRate = 0;
         if (v.vy !== undefined) v.vy = 0;
+        // Along the road, the way its lane runs, not into the storefronts.
+        if (kind === 'car') v.heading = v.pheading = respawnHeading(city, v.x, v.z, v.heading);
         // Mid jump: back on the ground, level, out of the stunt's flight.
         if (v.air && v.air.on) v.air.on = false;
         if (kind === 'car' && v.y !== undefined) v.y = 0;
@@ -1005,6 +1011,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     }
     chase.update(camTarget, dt, input, camCol);
     if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
+    seatDriver.update(p.vehicle, chase.isFirstPerson());
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.
     game.camHeading = chase.isFirstPerson() ? chase.viewYaw() : Math.atan2(camTarget.z - camera.position.z, camTarget.x - camera.position.x);

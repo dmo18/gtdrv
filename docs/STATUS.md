@@ -13,6 +13,19 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.23.5 (2026-12-09): fixes from the visual QA report
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless screenshots at 568x320, 667x375 and 844x390.
+- Not done (art direction, D's call): car materials and silhouettes, Art Deco facade kit, downtown ground floors, pedestrian variety, road and beach surface variation, traffic drivers, a rider on motorbikes.
+- Lamp through the car (seen on 0.22.0): not reproduced. All 3,679 Miami Beach lamps have a collider, and a car driven into an Ocean Drive lamp at 12 m/s stops at it on 0.23.4.
+What:
+- Compact HUD: at 568x320 the score pill covered the objective distance (the centered 300 px top stack ran under the score column). On short phones under 780 px wide the stack now fits between the speed readout and the score (`src/ui/styles.js`), centered when there is room.
+- Tutorial and prompt strip sat over FIRE at 568 wide: it now sits in the gap between the wheel and FIRE (mirrored left-handed). Checked for overlap in car and on foot, both hands, at three sizes.
+- Settings, Controls: the four steering choices ran off the card and cut "Slider". Under 700 px wide the buttons size to their words (`src/ui/menu.js`).
+- A driver in the seat: the player's figure sits at the wheel in every car, seen from outside (`src/render/seatdriver.js`), placed from the cockpit eye point, kept under low roofs, hands follow the steering, hidden in Hood and Cockpit views.
+- Tire smoke: about 60 percent of the puffs, shorter (1.0 to 1.8 s) and at most about 2.6 m wide, lighter (`src/render/effects.js`).
+- RESPAWN in a car now faces along the nearest road, in its lane's direction (`respawnHeading` in `src/core/respawn.js`); before, the car kept its old heading and could face the storefronts.
+
 ## 0.23.4 (2026-12-09): the car turns hard at high speed
 
 Owner, after 0.23.2: "Turning still sucks, especially at high speed."
