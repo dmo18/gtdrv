@@ -19,6 +19,22 @@
 - Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 64 MB at the end instead of about 83 MB. A sea wall cell with no line (most of the map) now shares one record (`EMPTY_RAW`, `src/world/edgelines.js`). What still grows is small per-cell caches (ground), bounded by the map.
 - Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
 - Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
+## 0.31.2 (2026-12-09): calm, predictable steering at high speed
+Still wrong:
+- Not played on a phone. Proof is node tests and the touch and feel scripts.
+What:
+- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), wheels to full lock in 0.07 s (`lockRate` 14, inside the owner's 0.05 to 0.075 s band), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
+
+| wheel | 30% | 50% | 70% | 90% | full |
+|---|---|---|---|---|---|
+| 0.31.1 | 4 | 12 | 23 | 33 | 39 |
+| 0.31.2 | 4 | 7 | 12 | 24 | 31 |
+
+- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
+
+
 ## 0.31.1 (2026-12-09): a chasing cop that crashes pays "Cop wiped out"
 Still wrong:
 - Not played on a phone. Proof is node tests and the chase-wipe seen script (2 of 2 cop crashes paid, 600 points, in about 750 m at three stars).

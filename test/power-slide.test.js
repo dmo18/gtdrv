@@ -33,19 +33,21 @@ test('power slide: none in town or on small inputs, none in Relaxed, none for th
   for (const id of ['sedan', 'sports', 'suv']) {
     assert.equal(run(id, 45, 1, 1.5).ps, 0, `${id} full wheel at 45 mph`);
     assert.equal(run(id, 90, 0.3, 1.5).ps, 0, `${id} 30 percent at 90 mph (a lane change)`);
+    assert.equal(run(id, 90, 0.6, 1.5).ps, 0, `${id} 60 percent at 90 mph (0.31.2: a held curve)`);
     assert.equal(run(id, 80, 1, 1.5, { preset: 'relaxed' }).ps, 0, `${id} Relaxed`);
     assert.equal(run(id, 80, 1, 1.5, { shape: false }).ps, 0, `${id} AI driver`);
   }
 });
 
-test('power slide: a full wheel at speed swings the tail out 10 to 18 degrees and the nose answers at once', () => {
+test('power slide: a full wheel at speed swings the tail out 7 to 16 degrees and the nose answers at once', () => {
   for (const id of ['sedan', 'sports', 'compact', 'police', 'muscle']) {
     for (const mph of [70, 100]) {
       const r = run(id, mph, 1, 1.5);
-      assert.ok(r.ps >= 10 && r.ps <= 21, `${id} at ${mph} mph: slide ${r.ps.toFixed(1)} deg`);
+      // 0.31.2 (owner: "trigger happy and impossible to control"): was 10 to 21 degrees.
+      assert.ok(r.ps >= 7 && r.ps <= 16, `${id} at ${mph} mph: slide ${r.ps.toFixed(1)} deg`);
       assert.ok(r.slip < 4, `${id} at ${mph} mph: only the slide it asked for (${r.slip.toFixed(1)} deg past it)`);
       // At 100 mph the planted car alone turned 21 degrees in the first half second.
-      assert.ok(r.head05 >= 30, `${id} at ${mph} mph: ${r.head05.toFixed(0)} deg in 0.5 s`);
+      assert.ok(r.head05 >= 26, `${id} at ${mph} mph: ${r.head05.toFixed(0)} deg in 0.5 s`);
     }
   }
 });
@@ -74,12 +76,22 @@ test('power slide: the handbrake takes over a power slide', () => {
   assert.equal(r.v.powerSlide, 0);
 });
 
-test('half a wheel at speed turns too (0.25.2, owner: "you turn the wheel and the car still doesn\'t turn enough")', () => {
-  // Sedan, Arcade / Standard, first half second: half a wheel was 8 degrees
-  // at 90 mph and 7 at 110 on 0.25.0; 70 percent was 13 and 12.
-  for (const [mph, half, most] of [[90, 11, 22], [110, 10, 19]]) {
-    assert.ok(run('sedan', mph, 0.5, 0.6).head05 >= half, `half a wheel at ${mph} mph`);
-    assert.ok(run('sedan', mph, 0.7, 0.6).head05 >= most, `70 percent at ${mph} mph`);
+test('steering at speed is progressive: no snap from part of the wheel, a strong full wheel (0.31.2)', () => {
+  // Owner 2026-12-09: "Steering, especially at high speed, is a mess. Trigger happy and
+  // impossible to control." On 0.31.1 the sedan at 100 mph turned 4 degrees in the first half
+  // second at 30 percent and 12 at 50 (three times as much), with the tail already sliding.
+  // Now every tenth of the wheel adds a similar, small step, and the slide only starts past 60 percent.
+  assert.equal(V.MID_ON, false);
+  for (const mph of [90, 110]) {
+    let last = 0;
+    for (let s = 0.3; s <= 1.001; s += 0.1) {
+      const h = run('sedan', mph, s, 0.6).head05;
+      assert.ok(h > last, `${mph} mph: ${s.toFixed(1)} turns more than ${(s - 0.1).toFixed(1)}`);
+      if (last > 0) assert.ok(h - last <= 8.5, `${mph} mph: ${s.toFixed(1)} adds ${(h - last).toFixed(1)} deg over the last tenth`);
+      last = h;
+    }
+    assert.ok(run('sedan', mph, 0.5, 0.6).head05 <= 9, `half a wheel at ${mph} mph stays a curve, not a swerve`);
+    assert.ok(last >= 26, `a full wheel at ${mph} mph still turns hard (${last.toFixed(0)} deg)`);
   }
   // Small corrections stay soft: a tenth of the wheel is still shaped down.
   assert.ok(Math.abs(V.shapeSteerBySpeed(0.1, 40) - Math.pow(0.1, V.steerShapeExp(40))) < 1e-12);
