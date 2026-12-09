@@ -13,12 +13,17 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.25.3 (2026-12-09): the camera keeps the road in view in a slide
+## 0.25.4 (2026-12-09): the camera keeps the road in view in a slide
 Still wrong:
 - Not played on a phone. Proof is a node test of the camera and the smoke run.
 What:
 - With the power slide (0.25.0) the nose swings up to 15 degrees past the way the car is going, and the chase camera followed the nose, so the road ahead slid off to the side. In a slide (power slide or handbrake) the chase camera now looks half way between the nose and the travel (`SLIDE_CAM` in `src/render/chasecam.js`): the car shows its slide on screen and the road stays ahead. Hood and Cockpit views unchanged.
 
+
+## 0.25.3 (2026-12-09): Low is guarded in CI
+- The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
+- `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
+- `scripts/perf-scenarios.mjs`: a skipped scenario no longer crashes the report. Traced: the frame budget miss (steps over 4 ms) is the test machine's software GPU taking the CPU after each draw. With drawing off the same 30 s drive has none (worst step 2.7 ms), so no game code change.
 ## 0.25.2 (2026-12-09): half a thumb turns too, at speed
 Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.
 Still wrong:
