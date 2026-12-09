@@ -63,6 +63,8 @@ export const DEFAULTS = {
   shedCalm: 12, // seconds under budget * roomAt before taking one step back
   shedMax: 2,
   minGap: 5, // seconds at least between two resolution changes
+  ceilWait: 60, // seconds a level whose probe failed is not tried again (doubles each failure, to ceilWaitMax)
+  ceilWaitMax: 600,
   goodAfter: 10, // seconds a level must hold to count as good
   firstWait: 0, // probe wait to begin with (0: upWait); longer when start is a level known good
   cpuAt: 0.8, // a late frame whose own work took budget * cpuAt or more was the main thread's
@@ -75,11 +77,21 @@ export function createAdaptiveRes(opts = {}) {
     scale: 0, avg: o.budget, sinceChange: 0, sinceUp: 1e9, sinceDrop: 0,
     wait: o.firstWait > 0 ? o.firstWait : o.upWait, samples: 0, changes: 0, shed: 0, overFloor: 0, calmFloor: 0,
     sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0,
+    // A level a probe failed at (0.33.3): not tried again for ceilFor
+    // seconds. On a 60 Hz screen the frame time cannot drop under the
+    // budget, so the probe wait alone let it try the same level every 10
+    // to 20 s forever: a resize hitch each time and 5 s of 30 fps frames.
+    ceil: Infinity, ceilT: 0, ceilFor: 0,
   };
   const q = (x) => Math.round(x * 20) / 20; // keep to steps of 0.05
   const clampS = (x) => Math.min(o.max, Math.max(Math.min(o.min, o.max), x));
   st.scale = clampS(q(o.start));
 
+  // A step up, kept under a level whose probe failed lately.
+  function up(step) {
+    const to = st.scale + step;
+    return st.ceilT >= st.ceilFor || q(to) < st.ceil ? to : st.scale;
+  }
   function set(x) {
     const n = clampS(q(x));
     if (n === st.scale) return false;
@@ -99,6 +111,8 @@ export function createAdaptiveRes(opts = {}) {
     get average() { return st.avg; },
     get probeWait() { return st.wait; },
     get changes() { return st.changes; },
+    // The level held back after a failed probe (Infinity: none).
+    get ceiling() { return st.ceilT < st.ceilFor ? st.ceil : Infinity; },
     // Detail to shed (0 none, 1, 2): set while the floor cannot hold.
     get shed() { return st.shed; },
     // Highest level that held for goodAfter seconds (0: none yet).
@@ -107,6 +121,8 @@ export function createAdaptiveRes(opts = {}) {
     // New upper bound (device or quality setting changed).
     setMax(max) {
       o.max = Math.max(0.25, max);
+      st.ceil = Infinity;
+      st.ceilFor = 0;
       const n = clampS(st.scale);
       if (n !== st.scale) set(n);
       return st.scale;
@@ -130,6 +146,7 @@ export function createAdaptiveRes(opts = {}) {
       st.sinceScale += dt;
       st.sinceUp += dt;
       st.sinceDrop += dt;
+      st.ceilT += dt;
       const sample = Math.min(dt, o.budget * 2);
       st.avg += (sample - st.avg) * o.smooth;
       st.samples++;
@@ -178,16 +195,25 @@ export function createAdaptiveRes(opts = {}) {
       if (st.sinceScale < o.minGap) return st.scale;
       if (st.avg > o.budget * o.downAt && st.scale > floor) {
         const far = st.avg > o.budget * 1.5;
-        if (st.sinceUp < o.minGap + o.probeFail) st.wait = Math.min(o.upWaitMax, st.wait * 2);
+        if (st.sinceUp < o.minGap + o.probeFail) {
+          st.wait = Math.min(o.upWaitMax, st.wait * 2);
+          // The level the probe reached held no better: leave it alone a while.
+          // (Failing again soon after the last: longer; the lowest failed
+          // level while it is held back.)
+          const again = st.ceilFor > 0 && st.ceilT < st.ceilFor * 2;
+          st.ceil = again && st.ceilT < st.ceilFor ? Math.min(st.ceil, st.scale) : st.scale;
+          st.ceilFor = again ? Math.min(o.ceilWaitMax, st.ceilFor * 2) : o.ceilWait;
+          st.ceilT = 0;
+        }
         st.sinceDrop = 0;
         set(st.scale - (far ? o.stepDown * 2 : o.stepDown));
         // The level it had to leave is not good any more.
         if (st.good > st.scale) st.good = st.scale;
       } else if (st.avg < o.budget * o.roomAt && st.sinceChange >= o.settle * 2 && st.scale < o.max) {
         // Clear headroom (frames well under budget): climb faster.
-        if (set(st.scale + o.stepDown)) st.sinceUp = 0;
+        if (set(up(o.stepDown))) st.sinceUp = 0;
       } else if (st.avg < o.budget * o.upAt && st.sinceChange >= st.wait && st.scale < o.max) {
-        if (set(st.scale + o.stepUp)) st.sinceUp = 0;
+        if (set(up(o.stepUp))) st.sinceUp = 0;
       }
       return st.scale;
     },
