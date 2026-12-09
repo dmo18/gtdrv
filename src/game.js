@@ -138,7 +138,7 @@ export function createGame(opts) {
   return r.value;
 }
 
-export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false }) {
+export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null }) {
   yield { label: 'Preparing', pct: 2 };
   const rng = createRng(77123);
   const city = givenCity || generateCity();
@@ -172,7 +172,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   if (city.landGrid && typeof document !== 'undefined') {
     const sn = city.streetNames;
     const names = sn ? sn.plates || [...sn.x.slice(0, 16), ...sn.z.slice(0, 16)] : [];
-    textures = createTextures(city.seed + 7, names);
+    // The base set was painted in a worker while the city was built
+    // (render/texload.js, started by main.js): wait for it here (the
+    // caller awaits `wait`), then only the street name signs are painted.
+    if (baseTextures && baseTextures.seed === city.seed + 7) {
+      yield { label: 'Painting textures', pct: 8, wait: baseTextures.promise };
+      textures = baseTextures.finish(names);
+    }
+    if (!textures) textures = createTextures(city.seed + 7, names);
   }
   yield { label: 'Building streets', pct: 20 };
   // A real map: the far level and the whole map's collision here, then only

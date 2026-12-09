@@ -7,6 +7,8 @@ import { takeTravelNote } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
 import { setPaintQuality } from './render/vehiclemats.js';
 import { setTextureCap } from './render/textures.js';
+import { startBaseTextures } from './render/texload.js';
+import { CITY_SEED } from './world/regions.js';
 import { TIERS } from './core/tiers.js';
 import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
@@ -235,6 +237,16 @@ function runQualityBench(game) {
 
 async function startUp() {
   title.setProgress('Loading the map', 1);
+  // The base textures of a real map are painted in a worker while the
+  // city loads and builds (render/texload.js); Low caps them at half size.
+  let lowBoot = false;
+  try {
+    const st0 = loadProgress(window.localStorage).settings;
+    lowBoot = bootQuality(st0, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
+  } catch {
+    /* blocked storage: the default */
+  }
+  const baseTextures = mapFromSearch(location.search, storedMap()) !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
   const city = await loadCity();
   const mapId = (city && city.mapId) || 'island';
@@ -258,10 +270,12 @@ async function startUp() {
     city,
     // The title shows sooner: car bodies are built behind it (game.js).
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
+    baseTextures,
   });
   let step = steps.next();
   while (!step.done) {
     title.setProgress(step.value.label, step.value.pct);
+    if (step.value.wait) await step.value.wait;
     await yieldToBrowser();
     step = steps.next();
   }
