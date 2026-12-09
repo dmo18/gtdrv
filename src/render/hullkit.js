@@ -14,7 +14,7 @@
 // a seam bump, track link pattern and a hit flash. One texture shared.
 import * as THREE from 'three';
 import { craftMaterial, CLS } from './vehiclemats.js';
-import { airfoilHalf, chordShares, superPoint, monotone, detailPixels, blurPixels } from './craftmath.js';
+import { airfoilHalf, chordShares, superPoint, monotone, detailPixels, blurPixels, DETAIL_SIZE, DETAIL_SEED } from './craftmath.js';
 
 export { CLS };
 
@@ -462,10 +462,19 @@ export function surfacePatch(k, surf, x0, x1, a0, a1, hex, cls, lift = 0.012, nx
 
 // ---- materials ----------------------------------------------------------------
 let detailTex = null;
+// Pixels painted ahead by the texture worker (render/texload.js): the same
+// detailPixels(DETAIL_SIZE, DETAIL_SEED), so the first craft built (often a
+// tank or boat at the title) skips about 50 ms of desktop time painting them.
+let detailPreset = null;
+export function setDetailPixels(px) {
+  if (!detailTex && px instanceof Uint8Array && px.length === DETAIL_SIZE * DETAIL_SIZE * 4) detailPreset = px;
+}
 export function detailTexture() {
   if (!detailTex) {
-    const S = 512;
-    detailTex = new THREE.DataTexture(detailPixels(S, 7), S, S, THREE.RGBAFormat);
+    const S = DETAIL_SIZE;
+    const px = detailPreset || detailPixels(S, DETAIL_SEED);
+    detailPreset = null;
+    detailTex = new THREE.DataTexture(px, S, S, THREE.RGBAFormat);
     detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
     detailTex.magFilter = THREE.LinearFilter;
     detailTex.minFilter = THREE.LinearMipmapLinearFilter;

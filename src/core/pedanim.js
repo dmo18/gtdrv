@@ -12,11 +12,13 @@ const TAU = Math.PI * 2;
 
 export const CLIPS = Object.freeze(['idle', 'walk', 'run', 'sit', 'chat', 'wait', 'getin']);
 
-const KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'armOut', 'lean', 'twist', 'roll', 'head', 'headYaw', 'bob', 'shift'];
+// hipYaw (pelvis turn), bank (whole body tipped into a turn) and breath
+// (shoulders rising) are only moved by the hero layer; they stay 0 for everybody else.
+const KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'armOut', 'lean', 'twist', 'roll', 'head', 'headYaw', 'bob', 'shift', 'hipYaw', 'bank', 'breath'];
 export const POSE_KEYS = Object.freeze(KEYS.slice());
 
 export function makePose() {
-  return { legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbowL: 0, elbowR: 0, armOut: 0.08, lean: 0, twist: 0, roll: 0, head: 0, headYaw: 0, bob: 0, shift: 0 };
+  return { legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbowL: 0, elbowR: 0, armOut: 0.08, lean: 0, twist: 0, roll: 0, head: 0, headYaw: 0, bob: 0, shift: 0, hipYaw: 0, bank: 0, breath: 0 };
 }
 
 const sstep = (a, b, x) => {
@@ -46,6 +48,7 @@ export function walkClip(phase, o) {
   o.headYaw = -s * 0.03;
   o.bob = 0.014 + 0.014 * Math.cos(phase * 2);
   o.shift = 0;
+  o.hipYaw = o.bank = o.breath = 0;
   return o;
 }
 
@@ -69,6 +72,7 @@ export function runClip(phase, o) {
   o.headYaw = -s * 0.08;
   o.bob = 0.02 + 0.045 * (0.5 - 0.5 * Math.cos(phase * 2));
   o.shift = 0;
+  o.hipYaw = o.bank = o.breath = 0;
   return o;
 }
 
@@ -93,6 +97,7 @@ export function idleClip(t, seed, o) {
   o.headYaw = Math.sin(t * 0.31 + k * 7) * Math.sin(t * 0.13 + k) * 0.4;
   o.bob = breath * 0.004 - Math.abs(shiftW) * 0.006;
   o.shift = 0;
+  o.hipYaw = o.bank = o.breath = 0;
   return o;
 }
 
@@ -137,6 +142,7 @@ export function sitClip(t, seed, o) {
   o.headYaw = Math.sin(t * 0.27 + k * 7) * Math.sin(t * 0.11 + k) * 0.6;
   o.bob = -0.35 + breath * 0.003; // hips 0.55 m up: thighs rest on a 0.47 m seat
   o.shift = -0.14;
+  o.hipYaw = o.bank = o.breath = 0;
   return o;
 }
 
@@ -158,6 +164,96 @@ export function getinClip(t, seed, o) {
   o.headYaw = 0;
   o.bob = -0.24;
   o.shift = 0;
+  o.hipYaw = o.bank = o.breath = 0;
+  return o;
+}
+
+// ---- the hero (the player on foot) --------------------------------------------
+// The same clip shapes with more life: the pelvis turns with the forward leg
+// and the shoulders counter it, the arms follow through a beat behind the
+// legs, the head stays on the horizon, and a relaxed idle that breathes,
+// shifts its weight and now and then looks around.
+
+/** Hero walk at `phase` (the walk clip's cycle: two steps, 1.5 m). */
+export function heroWalkClip(phase, o) {
+  const s = Math.sin(phase), c = Math.cos(phase);
+  const sa = Math.sin(phase - 0.22); // the arms follow a beat behind
+  const A = 0.44;
+  o.legL = s * A + 0.03;
+  o.legR = -s * A + 0.03;
+  const fl = c > 0 ? c : 0, fr = c < 0 ? -c : 0;
+  // Swing tuck while the leg comes forward, a give at the heel strike.
+  o.kneeL = -(fl * fl * (3 - 2 * fl) * 1.0 + 0.06 + (s > 0 && c < 0 ? -c * s * 0.16 : 0));
+  o.kneeR = -(fr * fr * (3 - 2 * fr) * 1.0 + 0.06 + (s < 0 && c > 0 ? c * -s * 0.16 : 0));
+  o.armL = -sa * 0.42;
+  o.armR = sa * 0.42;
+  o.elbowL = 0.2 + (sa < 0 ? -sa * 0.38 : 0);
+  o.elbowR = 0.2 + (sa > 0 ? sa * 0.38 : 0);
+  o.armOut = 0.1;
+  o.lean = -0.05;
+  o.hipYaw = -s * 0.085;
+  o.twist = s * 0.17; // the shoulders against the pelvis
+  o.roll = s * 0.026;
+  o.head = 0.045 - 0.02 * Math.cos(phase * 2);
+  o.headYaw = -(o.hipYaw + o.twist) * 0.9;
+  o.bob = 0.015 + 0.015 * Math.cos(phase * 2);
+  o.shift = 0;
+  o.bank = 0;
+  o.breath = 0;
+  return o;
+}
+
+/** Hero run at `phase`: knees high, arms pumping, chest forward, eyes up. */
+export function heroRunClip(phase, o) {
+  const s = Math.sin(phase), c = Math.cos(phase);
+  const sa = Math.sin(phase - 0.18);
+  o.legL = s * 0.84 + 0.17;
+  o.legR = -s * 0.84 + 0.17;
+  const fl = c > 0 ? c : 0, fr = c < 0 ? -c : 0;
+  o.kneeL = -(fl * fl * (3 - 2 * fl) * 1.9 + 0.26 + (s > 0 && c < 0 ? -c * 0.2 : 0));
+  o.kneeR = -(fr * fr * (3 - 2 * fr) * 1.9 + 0.26 + (s < 0 && c > 0 ? c * 0.2 : 0));
+  o.armL = -sa * 0.95 - 0.12;
+  o.armR = sa * 0.95 - 0.12;
+  o.elbowL = 1.5 + (sa < 0 ? -sa * 0.32 : 0);
+  o.elbowR = 1.5 + (sa > 0 ? sa * 0.32 : 0);
+  o.armOut = 0.15;
+  o.lean = -0.24;
+  o.hipYaw = -s * 0.12;
+  o.twist = s * 0.27;
+  o.roll = s * 0.03;
+  o.head = 0.17 - 0.03 * Math.cos(phase * 2);
+  o.headYaw = -(o.hipYaw + o.twist) * 0.85;
+  o.bob = 0.022 + 0.05 * (0.5 - 0.5 * Math.cos(phase * 2));
+  o.shift = 0;
+  o.bank = 0;
+  o.breath = 0;
+  return o;
+}
+
+/** Hero idle: weight on one leg, slow breathing, the hands loose. */
+export function heroIdleClip(t, seed, o) {
+  const k = seed * TAU;
+  const breath = Math.sin(t * 1.55 + k);
+  const w = sstep(-0.6, 0.6, Math.sin(t * 0.21 + k)) * 2 - 1; // which leg carries the weight, a slow swap
+  o.legL = 0.03 - w * 0.035;
+  o.legR = 0.03 + w * 0.035;
+  o.kneeL = -0.04 - (w < 0 ? -w * 0.16 : 0);
+  o.kneeR = -0.04 - (w > 0 ? w * 0.16 : 0);
+  o.armL = 0.03 + Math.sin(t * 0.8 + k) * 0.03;
+  o.armR = 0.04 + Math.sin(t * 0.7 + k * 2) * 0.03;
+  o.elbowL = 0.2 + breath * 0.025;
+  o.elbowR = 0.24 - breath * 0.025;
+  o.armOut = 0.1 + breath * 0.012;
+  o.lean = 0.015 + breath * 0.015;
+  o.hipYaw = w * 0.06;
+  o.twist = -w * 0.05 + Math.sin(t * 0.29 + k * 5) * 0.03;
+  o.roll = w * 0.045; // the hip drops on the free side
+  o.head = 0.01 + Math.sin(t * 0.37 + k * 2) * 0.03 - w * 0.0;
+  o.headYaw = -o.hipYaw - o.twist + Math.sin(t * 0.31 + k * 7) * 0.08;
+  o.bob = breath * 0.003 - Math.abs(w) * 0.008;
+  o.shift = 0;
+  o.bank = -w * 0.012;
+  o.breath = breath;
   return o;
 }
 
@@ -188,7 +284,11 @@ export function cycleLength(speed) {
 
 /** Per-person animation state. `seed` in [0, 1) spreads the idle motion. */
 export function makeAnim(seed = 0) {
-  return { seed, t: seed * 40, phase: seed * TAU, last: -1, move: 0, run: 0, sit: 0, chat: 0, wait: 0, getin: 0 };
+  return {
+    seed, t: seed * 40, phase: seed * TAU, last: -1, move: 0, run: 0, sit: 0, chat: 0, wait: 0, getin: 0,
+    // The hero layer (set hero true): eased turn and speeds, a landing, idle time.
+    hero: false, turn: 0, fast: 0, slow: 0, landT: 9, landA: 0, lastY: 0, hasY: false, idleT: 0,
+  };
 }
 
 const ease = (v, to, k) => v + (to - v) * k;
@@ -217,13 +317,79 @@ export function stepAnim(S, w, dt) {
   S.chat = ease(S.chat, clip === 'chat' ? 1 : 0, k * 0.5);
   S.wait = ease(S.wait, clip === 'wait' ? 1 : 0, k * 0.5);
   S.getin = ease(S.getin, clip === 'getin' ? 1 : 0, k);
+  if (S.hero) stepHero(S, w, dt, moving);
   return S;
+}
+
+/** A landing of `amount` 0..1 (a drop, a hop out of a craft): the hero dips and recovers. */
+export function heroLand(S, amount) {
+  if (S.landT < 0.12 && S.landA >= amount) return;
+  S.landA = Math.min(1, amount);
+  S.landT = 0;
+}
+
+function stepHero(S, w, dt, moving) {
+  const sp = w.speed || 0;
+  // Turn rate from the last logic step (fixed 1/60 s), times speed: the lean a turn needs.
+  let dh = (w.heading || 0) - (w.pheading ?? w.heading ?? 0);
+  if (dh > Math.PI) dh -= TAU;
+  else if (dh < -Math.PI) dh += TAU;
+  const lat = moving ? Math.max(-14, Math.min(14, dh * 60 * sp)) : 0;
+  S.turn = ease(S.turn, lat, Math.min(1, dt * 6));
+  S.fast = ease(S.fast, sp, Math.min(1, dt * 10));
+  S.slow = ease(S.slow, sp, Math.min(1, dt * 2.5));
+  const y = w.y || 0;
+  if (S.hasY && S.lastY - y > 0.12 && !(w.life && w.life !== 'ok')) heroLand(S, Math.min(1, (S.lastY - y) * 1.6));
+  S.lastY = y;
+  S.hasY = true;
+  S.landT += dt;
+  S.idleT = moving || S.move > 0.3 ? 0 : S.idleT + dt;
+}
+
+// Lay the hero's turn lean, push-off lean, landing dip and idle glances over `o`.
+function heroLayer(S, o) {
+  o.bank += Math.max(-0.2, Math.min(0.2, S.turn * 0.017)) * S.move;
+  const acc = S.fast - S.slow; // m/s: positive speeding up, negative slowing down
+  const push = Math.max(-0.12, Math.min(0.16, acc * 0.055));
+  o.lean -= push;
+  o.head += push * 0.6; // eyes stay up
+  o.armOut += Math.abs(push) * 0.2;
+  // Landing: a quick dip and a slower rise, knees and hips folding.
+  const lt = S.landT;
+  if (lt < 0.6 && S.landA > 0) {
+    const d = S.landA * sstep(0, 0.07, lt) * (1 - sstep(0.1, 0.55, lt));
+    o.bob -= d * 0.11;
+    o.legL += d * 0.32;
+    o.legR += d * 0.32;
+    o.kneeL -= d * 0.62;
+    o.kneeR -= d * 0.62;
+    o.lean -= d * 0.22;
+    o.head += d * 0.14;
+    o.armOut += d * 0.22;
+    o.elbowL += d * 0.25;
+    o.elbowR += d * 0.25;
+    o.armL += d * 0.12;
+    o.armR += d * 0.12;
+  }
+  // Now and then while standing: a look over one shoulder, then back.
+  const it = S.idleT - 3.5;
+  if (it > 0) {
+    const n = Math.floor(it / 7.5), lc = it - n * 7.5;
+    const env = sstep(0, 0.7, lc) * (1 - sstep(2.3, 3.1, lc));
+    const dir = ((n + Math.floor(S.seed * 4)) & 1) ? 1 : -1;
+    const k = env * (1 - S.move);
+    o.headYaw += dir * 0.85 * k;
+    o.twist += dir * 0.16 * k;
+    o.hipYaw += dir * 0.04 * k;
+    o.head -= 0.04 * k;
+  }
 }
 
 const TMP = makePose();
 
 /** The blended pose of state `S`, written into `out`. */
 export function poseOf(S, out) {
+  if (S.hero) return heroPoseOf(S, out);
   if (S.chat > 0.5) chatClip(S.t, S.seed, out);
   else if (S.wait > 0.5) waitClip(S.t, S.seed, out);
   else idleClip(S.t, S.seed, out);
@@ -245,3 +411,21 @@ export function poseOf(S, out) {
   return out;
 }
 const RUN = makePose();
+
+function heroPoseOf(S, out) {
+  heroIdleClip(S.t, S.seed, out);
+  if (S.move > 0.01) {
+    heroWalkClip(S.phase, TMP);
+    if (S.run > 0.01) {
+      heroRunClip(S.phase, RUN);
+      blendPose(TMP, TMP, RUN, S.run);
+    }
+    // Eased in: the stride grows from the stance instead of snapping to it.
+    const m = S.move * S.move * (3 - 2 * S.move);
+    blendPose(out, out, TMP, m);
+  }
+  if (S.sit > 0.01) blendPose(out, out, sitClip(S.t, S.seed, TMP), S.sit);
+  if (S.getin > 0.01) blendPose(out, out, getinClip(S.t, S.seed, TMP), S.getin);
+  heroLayer(S, out);
+  return out;
+}

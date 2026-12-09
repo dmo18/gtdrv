@@ -268,7 +268,8 @@ const near = (m) => (m >= 999 ? 'none' : r0(m * FT) + ' ft');
 
 /**
  * The report as plain text, short enough to paste into a chat.
- * info: { version, map, width, height, dpr, tier, ratio, shed, ua, mode, settings: {key: value}, errors: [text] }.
+ * info: { version, map, width, height, dpr, tier, ratio, shed, ua, mode, settings: {key: value}, errors: [text],
+ *   slowsys, load: { titleMs, shadersMs, playMs, programs } (page times in ms) }.
  */
 export function formatReport(rec, info = {}, seconds = rec.seconds) {
   const s = summarize(rec, seconds), t = rec.total, L = [];
@@ -302,6 +303,14 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     } else L.push('events: none');
   }
   L.push(`since start: ${r0(t.ms / 1000)} s played, ${t.frames} frames, ${t.slow} over 33 ms, ${t.long} over 50 ms, ${t.over100} over 100 ms, worst ${r0(t.worst)} ms, marks ${t.marks}`);
+  if (info.load && info.load.titleMs > 0) {
+    const ld = info.load;
+    let line = `load: title ready at ${r1(ld.titleMs / 1000)} s`;
+    if (ld.shadersMs > 0) line += `, every shader ready at ${r1(ld.shadersMs / 1000)} s`;
+    if (ld.playMs >= 0) line += `, Play took ${r0(ld.playMs)} ms`;
+    if (ld.programs > 0) line += `, ${ld.programs} programs`;
+    L.push(line);
+  }
   const top = rec.top;
   if (top && top.n) {
     L.push('longest frames since start (s played, ms, steps, step ms, mph, map x z, tags, slowest part):');

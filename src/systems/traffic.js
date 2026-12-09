@@ -1339,6 +1339,11 @@ export function pickBus(rng, clock, edge, alive) {
   return school && rng.next() < 0.4 ? 'schoolbus' : 'citybus';
 }
 
+// Motorcycles in the moving traffic: the share of ordinary spawns by
+// district that are a street or sport bike, at most BIKE_MAX alive.
+export const BIKE_SHARE = { beach: 0.1, downtown: 0.07, midtown: 0.07, residential: 0.05 };
+export const BIKE_MAX = 3;
+
 const SPAWN_MIN = 90, SPAWN_MAX = 220;
 const DESPAWN = 280, OUT_OF_VIEW = 120;
 const CLEARANCE = 12;
@@ -1395,6 +1400,8 @@ export function createTraffic(game, { max = 14 } = {}) {
   const svcAlive = [];
   // Buses: their own seeded draw too.
   const busRng = createRng(61102);
+  // Motorcycles: their own seeded draw too.
+  const bikeRng = createRng(61103);
   // Every car body is built once in the first seconds of play (one every
   // six steps), so the first ambulance or fire truck later is no hitch.
   const warmer = createWarmer(Object.keys(VEHICLE_SPECS).map((id) => ['car', VEHICLE_SPECS[id]]), 6, 2);
@@ -1521,7 +1528,16 @@ export function createTraffic(game, { max = 14 } = {}) {
     let buses = 0;
     for (let i = 0; i < cars.length; i++) if (cars[i].spec.body === 'bus' && !cars[i].removed) buses++;
     const bus = svc ? null : pickBus(busRng, game.clock, e, buses);
-    const v = createVehicle(svc || bus || rng.pick(kinds), LP.x, LP.z, LP.heading, rng);
+    let kind = svc || bus || rng.pick(kinds);
+    // A motorcycle now and then (its own seeded draw, so the car mix keeps its sequence).
+    const bikeShare = svc || bus ? 0 : BIKE_SHARE[city.districtOf(LP.x, LP.z)] || 0;
+    if (bikeShare > 0 && bikeRng.next() < bikeShare) {
+      let bikes = 0;
+      for (let i = 0; i < cars.length; i++) if (cars[i].spec.body === 'bike' && !cars[i].removed) bikes++;
+      const pick = bikeRng.next() < 0.6 ? 'streetbike' : 'sportbike';
+      if (bikes < BIKE_MAX && VEHICLE_SPECS[pick]) kind = pick;
+    }
+    const v = createVehicle(kind, LP.x, LP.z, LP.heading, rng);
     const dr = createDriver(city, rng);
     dr.offWalks = true;
     placeDriver(dr, v, be, bf, bd, bl);

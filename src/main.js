@@ -60,7 +60,9 @@ function markRunning() {
 
 function start(game, blend) {
   // Car bodies not yet built behind the title are built now, before play.
+  const tPlay = performance.now();
   if (game.finishWarm) game.finishWarm();
+  if (!(game.playTapMs >= 0)) game.playTapMs = performance.now() - tPlay; // the feedback report's load line
   title.hide();
   // Play begins: from here the place is autosaved again.
   game.session.hold(false);

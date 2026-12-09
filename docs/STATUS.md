@@ -4,10 +4,43 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.31.7 (2026-12-09): car bodies built while the load waits for textures
+## 0.32.3 (2026-12-09): car bodies built while the load waits for textures
 - The load sat idle on "Painting textures" (about 1 s at 4x CPU slowdown) waiting for the texture worker. The main thread now builds car bodies in that time, one a load step, until the worker is done (`prebuildBody` in `src/render/vehiclemesh.js`, the same cache the cars use; loop in `src/game.js`). Fewer bodies are left to build behind the title (smoother title camera) and at Play.
 - Measured, headless, 4x CPU slowdown, 6 runs each, two builds alternating: the Play tap's leftover build went from 227 ms to 5 ms (median). Title ready 17.4 s before, 16.7 s after (noise is about 30 percent). Headless the worker itself ran slower while the main thread worked (the paint stage stretched); a phone has spare cores for it, a report will show it (load line).
 - Test: `test/prebuild-body.test.js`.
+## 0.32.2 (2026-12-09): the craft detail texture is painted off the main thread
+- The first tank, boat or aircraft body built (often behind the title, and in D's phone report the slowest part since the start) painted the shared craft detail texture first: about 50 ms of desktop time, several times that on a phone. The texture worker now paints those pixels too, right after the base textures, and hands them over (`setDetailPixels` in `src/render/hullkit.js`, second answer in `src/render/texworker.js` and `src/render/texload.js`). The same function and seed (`DETAIL_SIZE`, `DETAIL_SEED`), so the same pixels. Without the worker, or if a craft is built before they arrive, the main thread paints them as before.
+- Checked in headless Chromium: the detail answer arrives about 80 ms after the base set. Test: `test/texload-detail.test.js`.
+## 0.32.1 (2026-12-09): the feedback report says how long loading took
+- A new report line: `load: title ready at X s, every shader ready at Y s, Play took Z ms, N programs` (page times from `window.__rwStartMs`, `graphics.warmAt`, `game.playTapMs` set around `finishWarm` in `main.js`). Load time on a real phone could not be measured before (headless runs compile shaders in software).
+- Headless at 1x: title 3.5 s, every shader 7.0 s, Play 44 ms, 46 programs. A long frame whose slowest part is small (for example "final draw 3") spent its time outside the game's code, in the GPU or the page.
+## 0.32.0 (2026-12-09): visual upgrade rounds 5 and 6: downtown glass, effects, drivers, hero, storms, beach life
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/round5-*).
+- Multi-box downtown towers get glass, crowns and lights but not podiums, setbacks or rounded corners. Water foam rings barely show at grazing angles. Fleet cars show drivers only at their full-detail level (about 4 cars on Normal; on Low only convertibles and bikes). The hero's street outfit is about 3,600 triangles near (own test cap 3,700; pedestrians stay at 2,500). Beach view from the sea: about 300 to 313k triangles on Normal (budget 330k) and 156k on Low (over the 120k Low budget for that view; the smoke Low boot stays at 91k). A gray held-weapon box shows in the hero's right hand in run shots (older code).
+What:
+- Downtown (`buildings.js` skyTower/towerPlan, `realcity.js` farTower, `daynight.js` glow points): one style per tower, residential glass towers with wrap balconies, glass reflecting the sky map, lobbies, podiums, setbacks, chamfered corners, five crown kinds with brand-color light bands at night. Same programs and draw calls.
+- Effects (`effects.js`, new `shards.js`, `combatfx.js`): paint, glass and trim shards that bounce and settle (pool of 84, one instanced draw while visible), white-hot sparks cooling to orange and streaming along scrapes, sun-tinted tire smoke, ground-colored dust and sand grit, landing dust rings, sea entry crown splash with spray and foam, orange fireballs with embers and a shockwave ring. Cars in the sea no longer cast a floating contact shadow.
+- Hero on foot (`personbody.js` hero flag, `pedanim.js` hero clips, `core/shopstock.js` PLAYER_BASE): original coral open shirt over a purple tee, sand cargo shorts, white sneakers, sunglasses on a fade haircut, gold chain; walk and run with hip counter-turn, pumping run, breathing idle with look-around, lean into turns and acceleration, landing dip on drops over 0.12 m. Pedestrian looks unchanged.
+- Storms (`systems/daynight.js` mostly, `citypatch.js`, `water.js`, `realcity.js`, `graphics.js`): slate storm deck with green-gray light, wind-slanted rain lit by nearby lamps, neon and headlights (25 / 65 / 100% drops on Low / Normal / High), ground ripple rings, windshield beads in hood and cockpit views, seeded lightning every 5 to 14 s with a forked bolt and flash (`daynight.strike()`), streets wet for about 4 minutes after, puddles, head and tail light streaks on wet roads, choppy gray-green sea, palms thrash. Double rainbow after a storm when the sun is low. Rain now ends clear 0.5 / overcast 0.35 / rain 0.15 (was 0.3 / 0.5 / 0.2).
+- Beach (new `world/beachlife.js`, `beachmesh.js`, `lotmesh.js`, `lots.js`, `realcity.js`): three original Deco lifeguard tower shapes in six color pairs with rescue boards and buoy swim zones; coral dune wall with pillars, dune grass, timber walkovers; umbrella and lounger blocks, towels, coolers, volleyball, surfboards, kites; winding promenade with Deco lamps; 9 sailboats and 2 cruise ships on the horizon (one draw). Nothing new is solid. Low draws only the hotel umbrella rows and a third of the grass.
+- People in vehicles (new `occupants.js`, `seatdriver.js`): a pool of 8 / 6 / 3 seated figures (High / Normal / Low) for the nearest occupied cars, about 30% with a passenger, hidden when wrecked or the door opens (carjack takes over); riders lean with bikes in open-face helmets; the player shows on bikes. Traffic now spawns a few street and sport bikes (5 to 10% in beach, downtown, midtown and residential districts, at most 3, own seeded draw) in `systems/traffic.js`.
+## 0.31.5 (2026-12-09): calm, predictable steering at high speed
+Still wrong:
+- Not played on a phone. Proof is node tests and the touch and feel scripts.
+What:
+- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
+
+| wheel | 30% | 50% | 70% | 90% | full |
+|---|---|---|---|---|---|
+| 0.31.4 | 4 | 12 | 23 | 33 | 39 |
+| 0.31.5 | 4 | 7 | 12 | 24 | 31 |
+
+- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
+
+
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.

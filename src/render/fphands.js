@@ -41,7 +41,7 @@ export function graded(col) {
 const shade = (hex, k) => graded(new THREE.Color(hex).multiplyScalar(k));
 
 /** Builds the hands for a wheel of `radius`: one mesh (vertex colors), one draw. Returns { group, tris }. */
-export function buildHands(radius, rimR, sleeveHex = 0xe2733a) {
+export function buildHands(radius, rimR, sleeveHex = 0xff5e5b) {
   const group = new THREE.Group();
   group.name = 'rw-hands';
   const sleeve = shade(sleeveHex, CABIN_SHADE), skin = shade(SKIN, CABIN_SHADE);
