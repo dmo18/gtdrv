@@ -13,6 +13,9 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.24.1 (2026-12-09): speed check on CI green again
+- The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.
+
 ## 0.24.0 (2026-12-09): visual upgrade, part 1: the player's car
 Owner approved the visual upgrade (realistic cars, Art Deco fronts, varied people, road and beach textures), starting with the player car.
 Still wrong:
