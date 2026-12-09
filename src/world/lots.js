@@ -631,9 +631,25 @@ function classify(list, nList, water, park, inBeach, beachSteps, stripSteps, cls
 }
 function stripClasses(list, nList, strip, G, cls) {
   const W = G.w, cell = G.cell;
+  // (zone is 0 off the strip's z span and west of its reference line,
+  // refX: a row off the span is passed over, and a cell west of the line
+  // is not asked. The list is in row order: one row's z, span test and
+  // line at a time.)
+  // (A strip without its span and line, a stand-in: every cell asked.)
+  const full = typeof strip.refX === 'function' && typeof strip.z0 === 'number' && typeof strip.z1 === 'number';
+  let row = -1, on = true, ref = -Infinity;
   for (let k = 0; k < nList; k++) {
     const c = list[k], i = c % W, j = (c - i) / W;
-    const zn = strip.zone(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell);
+    if (full && j !== row) {
+      row = j;
+      const z = G.z0 + (j + 0.5) * cell;
+      on = !(z < strip.z0 || z > strip.z1);
+      if (on) ref = strip.refX(z);
+    }
+    if (!on) continue;
+    const x = G.x0 + (i + 0.5) * cell;
+    if (x - ref < 0) continue;
+    const zn = strip.zone(x, G.z0 + (j + 0.5) * cell);
     // Lawn and promenade: park. Sand: the shore band stays the beach lot
     // it was (sand lies on the water, test/world-density.test.js); the
     // deep sand behind it is open ground in no lot (8: a verge, drawn as
