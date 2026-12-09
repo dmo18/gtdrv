@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.31.1 (2026-12-09): a chasing cop that crashes pays "Cop wiped out"
+Still wrong:
+- Not played on a phone. Proof is node tests and the chase-wipe seen script (2 of 2 cop crashes paid, 600 points, in about 750 m at three stars).
+What:
+- While you are wanted, a police car within 120 m that hits a wall, traffic or another police car at more than 9 m/s (`COP_SHAKE` in `src/systems/score.js`) pays 300 points ("Cop wiped out"), once per car in 4 s. It goes into the combo and the flow chain like a near miss. Ramming a cop yourself is still a crash for you and pays nothing, so the reward is for driving that makes them miss.
+- A wipeout within 50 m also gets the short slow-motion beat (`SLOWMO.copRange` in `src/systems/cinematic.js`, off with Reduce motion), through a new `copWipe` event.
+- New seen script `scripts/seen/chase-wipe.mjs`.
+
+
+
+
 ## 0.31.0 (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 to 4
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).

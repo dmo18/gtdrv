@@ -17,6 +17,7 @@ export const SLOWMO = {
   gap: 6, // s of real time between two slow-motion moments (from the start of one)
   zoom: 0.04, // FOV shrinks by this fraction at the deepest point
   enemyRange: 45, // "last enemy near the player" radius, m
+  copRange: 50, // m: a chasing cop wiping out this close gets the beat too (systems/score.js)
 };
 export const PULL = {
   duration: 1.5, // s
@@ -219,6 +220,11 @@ export function createCinematic(game, uiRoot) {
       }
       if (reduced()) return;
       if (isBigKill(e.kind, e.target, craft, craft ? 0 : enemiesNear(e.target))) slow.trigger();
+    });
+    // A chasing police car crashing on its own close behind: the chase's payoff moment.
+    ev.on('copWipe', (v) => {
+      if (!v || reduced() || !(dist(v.x, v.z) <= SLOWMO.copRange)) return;
+      slow.trigger();
     });
     ev.on('explosion', (e) => {
       if (!e.craft || e.puff || reduced() || pull.active) return;
