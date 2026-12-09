@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.33.0 (2026-12-09): a hidden spot at Shaare Ezra plays Forshay Minyan Rush
+Still wrong:
+- Not played on a phone. Proof is node tests and a headless run at 780x360 and 568x320 (`scripts/minyan-shot.mjs`, pictures in project files hidden-spot/).
+- The Shaare Ezra building keeps its map-data footprint, but the front (cream stucco, three arched windows, blue star, name over the door) is still a best guess (`conf: 'low'`); no photo of the real front has been checked.
+What:
+- D asked for a hidden spot at Shaare Ezra, 945 West 41st Street, Miami Beach: walking in plays D's minigame. On foot at the door in the middle of the 41st Street face (miami-beach and south-beach maps), with no wanted level, the prompt reads "Tap ENTER: step inside Shaare Ezra". No map pin, no hint.
+- ENTER opens the minigame in a full-screen frame over the game (`src/systems/hiddenspots.js`). The game stops while it is open (no steps, no drawing, sound suspended, pause menu kept shut); the minigame's Leave button (or Escape) closes it and the player is back at the door.
+- The first visit is a discovery: a toast and 750 points; Records lists "Hidden spots 1 / 1: Shaare Ezra" once found. Saved under its own key `rustwater.spots.v1` (`src/world/hiddenspots.js`), cleared by the full reset.
+- The minigame (`public/minyan/`, cached offline by the service worker): D's page with its Google Fonts and Tailwind CDN links removed (the game's own Outfit font and a small reset instead), the script moved to `game.js` under a strict CSP with `connect-src 'none'`, a compact phone landscape layout (slim top band, controls over the stage corners), one pixel per CSS pixel on the Low tier (`?low`).
+- Tests: `test/hiddenspots.test.js` (door on open ground at the 41st Street face, discovery once, pause and resume, wanted and in-car cases, no network in the page).
 ## 0.32.3 (2026-12-09): car bodies built while the load waits for textures
 - The load sat idle on "Painting textures" (about 1 s at 4x CPU slowdown) waiting for the texture worker. The main thread now builds car bodies in that time, one a load step, until the worker is done (`prebuildBody` in `src/render/vehiclemesh.js`, the same cache the cars use; loop in `src/game.js`). Fewer bodies are left to build behind the title (smoother title camera) and at Play.
 - Measured, headless, 4x CPU slowdown, 6 runs each, two builds alternating: the Play tap's leftover build went from 227 ms to 5 ms (median). Title ready 17.4 s before, 16.7 s after (noise is about 30 percent). Headless the worker itself ran slower while the main thread worked (the paint stage stretched); a phone has spare cores for it, a report will show it (load line).

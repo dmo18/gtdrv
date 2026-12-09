@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/', 'node_modules/', 'android/', 'store/', 'build/', '.claude/'] },
+  { ignores: ['dist/', 'node_modules/', 'android/', 'store/', 'build/', '.claude/', 'public/minyan/'] },
   js.configs.recommended,
   {
     languageOptions: {
