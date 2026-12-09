@@ -10,7 +10,7 @@ import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
-import { findRespawnSpot } from './core/respawn.js';
+import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { createLoop, STEP } from './core/loop.js';
 import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
@@ -637,6 +637,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         v.z = v.pz = legalSpot.z;
         v.vx = v.vz = v.speed = v.yawRate = 0;
         if (v.vy !== undefined) v.vy = 0;
+        // Along the road, the way its lane runs, not into the storefronts.
+        if (kind === 'car') v.heading = v.pheading = respawnHeading(city, v.x, v.z, v.heading);
         // Mid jump: back on the ground, level, out of the stunt's flight.
         if (v.air && v.air.on) v.air.on = false;
         if (kind === 'car' && v.y !== undefined) v.y = 0;

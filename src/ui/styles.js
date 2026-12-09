@@ -690,6 +690,16 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   .rw-wanted { left: 0; margin-left: 0; width: 124px; }
   .rw-cool { width: 124px; }
   .rw-msg { font-size: 13px; padding: 0 8px; }
+  /* The prompt strip (tutorial lines, "Tap ENTER") sat over FIRE at 568 wide: it now fits the gap
+     between the steering wheel (edge + 162) and FIRE (other edge - 208), centered in it. Left-handed
+     mirrors the gap. */
+  .rw-prompt {
+    --pg: calc(100vw - var(--rw-sl) - var(--rw-sr) - 370px);
+    --pw: min(240px, var(--pg));
+    width: var(--pw); margin-left: 0; font-size: 13px;
+    left: calc(var(--rw-sl) + 162px + (var(--pg) - var(--pw)) / 2);
+  }
+  .rw-touch.rw-lefty ~ .rw-hud .rw-prompt { left: calc(var(--rw-sl) + 208px + (var(--pg) - var(--pw)) / 2); }
 }
 /* Short screens (300 px high or less): the stack ends 8 px left of the fan's third column (V - 232), the
    stars move to the left end of the status row so the objective cell fits beside them; the score is 24

@@ -82,3 +82,35 @@ export function findRespawnSpot(city, collision, x, z, mode, out, maxR = 150) {
   }
   return out;
 }
+
+// The heading to leave a respawned car at (x, z): along the nearest road
+// within REACH m, the way its lane runs (right-hand traffic: the side of
+// the center line it stands on; a one-way only one way; near the line the
+// way closer to `heading`). With no road near, `heading` itself. Visual QA
+// 2026-12-09: a Downtown respawn left the car facing the storefronts.
+const HEAD_REACH = 20;
+const NEAR_IDS = [];
+export function respawnHeading(city, x, z, heading) {
+  if (!city || typeof city.edgesNear !== 'function' || !city.edges || !city.nodes) return heading;
+  NEAR_IDS.length = 0;
+  city.edgesNear(x, z, HEAD_REACH, NEAR_IDS);
+  let best = null, bd = Infinity, bLat = 0;
+  for (let k = 0; k < NEAR_IDS.length; k++) {
+    const e = city.edges[NEAR_IDS[k]];
+    if (!e) continue;
+    const a = city.nodes[e.a];
+    let t = (x - a.x) * e.ux + (z - a.z) * e.uz;
+    t = t < 0 ? 0 : t > e.length ? e.length : t;
+    const px = a.x + e.ux * t - x, pz = a.z + e.uz * t - z;
+    const d2 = px * px + pz * pz;
+    if (d2 < bd) { bd = d2; best = e; bLat = (x - a.x) * -e.uz + (z - a.z) * e.ux; }
+  }
+  if (!best || bd > HEAD_REACH * HEAD_REACH) return heading;
+  const fwd = Math.atan2(best.uz, best.ux);
+  const back = fwd > 0 ? fwd - Math.PI : fwd + Math.PI;
+  if (best.oneway) return fwd;
+  // lat > 0: right of a->b, the lane that runs a->b
+  if (Math.abs(bLat) > 1) return bLat > 0 ? fwd : back;
+  const hx = Math.cos(heading) || 0, hz = Math.sin(heading) || 0;
+  return hx * best.ux + hz * best.uz >= 0 ? fwd : back;
+}
