@@ -131,6 +131,7 @@ function makeSeaMaterial(params, uniforms, nearOn) {
       shader.uniforms.uShoreOrg = uniforms.uShoreOrg;
       shader.uniforms.uShoreOn = uniforms.uShoreOn;
       shader.uniforms.uRwNear = uNear;
+      shader.uniforms.uRwRain = uniforms.uRwRain || CITY_U.uRwRain;
       shader.vertexShader = 'uniform float uRwNear;\n' + waveGlsl() + vs
         .replace('#include <beginnormal_vertex>', `
           vec2 rwXZ = vec2(0.0);
@@ -163,6 +164,7 @@ uniform sampler2D uShore;
 uniform vec2 uShoreOrg;
 uniform float uShoreOn;
 uniform float uRwNear;
+uniform vec4 uRwRain;
 varying float vRwH;
 varying vec2 vRwP;
 float rwVh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -181,9 +183,11 @@ float rwVn(vec2 p) {
             diffuseColor.rgb *= mix(0.8, 1.12, rwT);
             float rwPatch = sin(vRwP.x * 0.013 + sin(vRwP.y * 0.011) * 1.7) * sin(vRwP.y * 0.017 - vRwP.x * 0.004);
             diffuseColor.rgb *= 1.0 + 0.06 * rwPatch;
-            float rwFoam = smoothstep(0.19, 0.24, vRwH);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.93, 0.95), rwFoam * 0.35);
-          }`).replace('#include <normal_fragment_maps>', `
+            float rwFoam = smoothstep(0.19 - 0.05 * uRwRain.x, 0.24 - 0.04 * uRwRain.x, vRwH);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.93, 0.95), rwFoam * (0.35 + 0.3 * uRwRain.x));
+          }
+          // Under a storm the bright turquoise goes a dull gray-green.
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(0.66, 0.82, 0.76), uRwRain.x * 0.7);`).replace('#include <normal_fragment_maps>', `
           #include <normal_fragment_maps>
           vec3 rwGlN = normal;
           if (uRwNear > 0.5) {
@@ -208,6 +212,24 @@ float rwVn(vec2 p) {
             rwDd = vec2(0.28, 0.96); rwF = 4.63; g += rwDd * cos(dot(q, rwDd) * rwF + t * 3.1) * 0.03 * (1.0 - smoothstep(0.35, 0.8, rwF * rwPx)) * rwK;
             rwDd = vec2(0.77, 0.64); rwF = 6.9; g += rwDd * cos(dot(q, rwDd) * rwF + t * 3.9) * 0.025 * (1.0 - smoothstep(0.35, 0.8, rwF * rwPx)) * rwK;
             rwDd = vec2(-0.66, 0.75); rwF = 10.3; g += rwDd * cos(dot(q, rwDd) * rwF + t * 4.7) * 0.02 * (1.0 - smoothstep(0.35, 0.8, rwF * rwPx)) * rwK;
+            // A squall roughens the sea (steeper chop) and the rain rings
+            // it near the camera.
+            g *= 1.0 + 0.9 * uRwRain.x;
+            if (uRwRain.x > 0.05 && rwD < 40.0) {
+              float rwRk = uRwRain.x * (1.0 - smoothstep(16.0, 40.0, rwD));
+              for (int k = 0; k < 2; k++) {
+                vec2 rwW = vRwP * (k == 0 ? 1.0 : 1.43) + float(k) * 3.7;
+                vec2 rwC = floor(rwW / 0.7);
+                vec2 rwF = rwW / 0.7 - rwC - 0.5;
+                vec2 rwH2 = vec2(rwVh(rwC + 3.0), rwVh(rwC + 19.0));
+                vec2 rwDv = rwF - (rwH2 - 0.5) * 0.36;
+                float rwR = length(rwDv);
+                float rwPh = fract(t * 1.3 + rwH2.x * 5.0 + rwH2.y * 3.0 + float(k) * 0.5);
+                float rwX = (rwR - rwPh * 0.48) * 22.0;
+                float rwRing = exp(-rwX * rwX) * (1.0 - rwPh) * (1.0 - rwPh);
+                g -= rwDv / max(rwR, 1e-3) * rwRing * rwX * 0.35 * rwRk;
+              }
+            }
             vec3 rwOff = (viewMatrix * vec4(-g.x * 1.35, 0.0, -g.y * 1.35, 0.0)).xyz;
             normal = normalize(normal + rwOff);
             // Sun glitter normal: the ripples plus a smooth, fast-moving
@@ -324,6 +346,7 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
   const uniforms = {
     uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() },
     uShore: CITY_U.uShore, uShoreOrg: CITY_U.uShoreOrg, uShoreOn: CITY_U.uShoreOn,
+    uRwRain: CITY_U.uRwRain,
   };
   const far = new THREE.Mesh(farGeo, makeFarMaterial(farCol, uniforms));
   far.position.y = FAR_PLANE_Y;

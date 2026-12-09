@@ -10,6 +10,7 @@
 import { walkBoxes, underWalk } from './landmarkshapes.js';
 import { ROW_STEP, CURB_ROW, PROM_BAND, PROM_W, TOWER_EVERY, TOWER_BACK, SET_STEP, CROSS_EVERY, inStripBox, STRIP_BOX } from './sbbeach.js';
 import { createRng, firstNext } from '../core/rng.js';
+import { promOffset, promSlope } from './beachlife.js';
 import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { onJunction, junctionsInBox, pairGap } from './junctions.js';
 import { groundOf } from './ground.js';
@@ -2088,7 +2089,10 @@ function dressStrip(S, lot, rng, put, out) {
   if (lot.type === 'park') {
     for (let z = zA; z < lot.z1; z += ROW_STEP) {
       const rx = S.refX(z), lw = S.lawn(z), sl = S.slope(z), hd = Math.atan2(1, sl), len = (ROW_STEP + 0.6) * Math.hypot(1, sl);
-      put('path', rx + lw + PROM_BAND / 2, z, hd, len, PROM_W, 0, 0, false, PROMENADE_V);
+      // (The promenade winds: world/beachlife.js promOffset.)
+      const ps = sl + promSlope(z);
+      // (Straight where the wound piece's middle is off this lot.)
+      if (!put('path', rx + lw + PROM_BAND / 2 + promOffset(z), z, Math.atan2(1, ps), (ROW_STEP + 0.6) * Math.hypot(1, ps), PROM_W, 0, 0, false, PROMENADE_V)) put('path', rx + lw + PROM_BAND / 2, z, hd, len, PROM_W, 0, 0, false, PROMENADE_V);
       if (lw >= 30) put('path', rx + 2, z, hd, len, 2.5, 0, 0, false, 6);
       if (lw >= 30 && Math.abs(z % CROSS_EVERY) < 0.01) put('path', rx + 3.2 + (lw - 3.2) / 2, z + ROW_STEP / 2, 0, lw - 3.4, 2.5, 0, 0, false, 6);
     }
@@ -2100,8 +2104,9 @@ function dressStrip(S, lot, rng, put, out) {
     }
     for (let z = zA; z < lot.z1; z += ROW_STEP) {
       const k = Math.round(z / ROW_STEP), rx = S.refX(z), lw = S.lawn(z);
-      if (k & 1) put('lamp', rx + lw + 0.5, z + 3, 0, 0, 0, 5, 0.15, true, 6);
-      else put('bench', rx + lw + 0.2, z + 4, Math.atan2(1, S.slope(z)), 1.8, 0.6, 0.5, 0, false, 6);
+      // On the promenade's lawn edge, which winds with it: a Deco lamp (v PROMENADE_V) or a bench.
+      if (k & 1) put('lamp', rx + lw + 0.5 + promOffset(z + 3), z + 3, 0, 0, 0, 5, 0.15, true, PROMENADE_V) || put('lamp', rx + lw + 0.5, z + 3, 0, 0, 0, 5, 0.15, true, PROMENADE_V);
+      else put('bench', rx + lw + 0.2 + promOffset(z + 4), z + 4, Math.atan2(1, S.slope(z) + promSlope(z + 4)), 1.8, 0.6, 0.5, 0, false, 6) || put('bench', rx + lw + 0.2, z + 4, Math.atan2(1, S.slope(z)), 1.8, 0.6, 0.5, 0, false, 6);
     }
     // A piece the rows leave under the density floor (a sliver between
     // the curb and a cut line): more coconut palms, in further rows 6 m

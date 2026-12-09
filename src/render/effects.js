@@ -1,10 +1,13 @@
 // Vehicle effects: tire smoke, skid marks, sparks, dust, exhaust puffs,
 // rain spray, damage smoke and flames, lamp glows, the player's headlight
 // beams, contact shadows, boat spray / rooster tails / landing rings and
-// aircraft vapour, prop wash, rotor downwash and touchdown puffs.
+// aircraft vapour, prop wash, rotor downwash and touchdown puffs; the
+// shareable moments: crash shards (paint, glass, trim) with glass glints,
+// scrape spark streams, jump-landing dust, big water-entry splashes.
 // Everything is pooled: two instanced billboard systems (alpha-blended
-// and additive), one skid-mark ring buffer, one instanced shadow layer
-// and one beam mesh, so the whole system adds five draw calls. Nothing is
+// and additive), one skid-mark ring buffer, one instanced shadow layer,
+// one beam mesh and one instanced shard mesh (shards.js), so the whole
+// system adds six draw calls. Nothing is
 // allocated per frame; counts scale with game.quality.
 //
 // Usage: game.addSystem(createEffects(game));
@@ -12,6 +15,8 @@ import * as THREE from 'three';
 import { noteVehicleHit, releaseVehicleMesh } from './vehiclemesh.js';
 import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
+import { dustTone } from './blastplan.js';
+import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -609,6 +614,35 @@ export function createEffects(game) {
   beams.name = 'fx-beams';
   scene.add(beams);
 
+  // Crash shards (shards.js): paint flakes, glass crumbs and trim bits as
+  // one instanced box mesh in the wreck parts' Lambert program (white
+  // vertex colors times the instance color: no new shader program).
+  const shards = createShards(SHARDS_MAX);
+  const shardGeo = new THREE.BoxGeometry(1, 1, 1);
+  {
+    const n = shardGeo.attributes.position.count;
+    shardGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  }
+  const shardMesh = new THREE.InstancedMesh(shardGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), SHARDS_MAX);
+  shardMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  {
+    const z0 = new THREE.Matrix4().makeScale(0, 0, 0), c0 = new THREE.Color(0x333333);
+    for (let i = 0; i < SHARDS_MAX; i++) {
+      shardMesh.setMatrixAt(i, z0);
+      shardMesh.setColorAt(i, c0);
+    }
+  }
+  shardMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  shardMesh.frustumCulled = false;
+  shardMesh.visible = false;
+  shardMesh.count = 0;
+  shardMesh.name = 'fx-shards';
+  scene.add(shardMesh);
+  const shardSeen = new Int32Array(SHARDS_MAX).fill(-1);
+  const _sm = new THREE.Matrix4(), _sq = new THREE.Quaternion(), _se = new THREE.Euler(), _sp = new THREE.Vector3(), _ss = new THREE.Vector3(), _sc = new THREE.Color();
+  // Sun-tinted smoke: the light's color (render time) colors tire smoke and dust.
+  const SUN = { r: 1, g: 1, b: 1 };
+
   const fx = { enabled: true, shadows: true, beams: true, shake: 1 };
   let envFallback = null;
   let night = 0;
@@ -621,7 +655,7 @@ export function createEffects(game) {
     if (!s) {
       s = {
         pvx: v.vx || 0, pvz: v.vz || 0, pvy: v.vy || 0, ph: v.heading || 0, pp: v.pitch || 0,
-        hop: 0, hopV: 0, touch: !!v.touchdown, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0, steam: 0,
+        hop: 0, hopV: 0, touch: !!v.touchdown, cx: 0, cz: 0, scrape: 0, wade: v.wade || 0, airOn: false, wet: 0, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0, steam: 0,
         marks: [{ on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }, { on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }],
         g: 1,
       };
@@ -676,20 +710,226 @@ export function createEffects(game) {
     }
     return i;
   }
+  // Metal sparks: hot white streaks stretched along their flight, cooling
+  // to orange as they fall and skip on the road, and a brief flash.
   function sparks(x, y, z, nx, nz, n, speed) {
     const k = Math.round(n * q());
     for (let i = 0; i < k; i++) {
       const sp = speed * (0.3 + rnd() * 0.8);
       const vx = nx * sp * 0.5 + rs() * sp, vz = nz * sp * 0.5 + rs() * sp;
-      const j = emitP(B, x + rs() * 0.15, y + rnd() * 0.25, z + rs() * 0.15, vx, 1 + rnd() * sp * 0.6, vz, 0.3 + rnd() * 0.5, 0.16, 0.08, 3, 1, 0.62 + rnd() * 0.25, 0.25, 2 + 8, 9.8, 0.4);
+      const j = emitP(B, x + rs() * 0.15, y + rnd() * 0.25, z + rs() * 0.15, vx, 1 + rnd() * sp * 0.6, vz, 0.3 + rnd() * 0.5, 0.2, 0.09, 3, 1, 0.86 + rnd() * 0.14, 0.55, 2 + 8, 9.8, 0.4);
       if (j >= 0) {
         B.fadeIn[j] = 0;
         B.floor[j] = 0.02;
+        tintP(B, j, 1, 0.36, 0.08);
       }
     }
     // A brief flash.
     const f = emitP(B, x, y + 0.2, z, 0, 0, 0, 0.12, 0.9, 1.6, 0.9, 1, 0.75, 0.4, 3, 0, 0);
     if (f >= 0) B.fadeIn[f] = 0;
+  }
+  // A glass glint: a tiny cold-white star that tumbles down and twinkles out.
+  function glint(x, y, z, vx, vy, vz, life) {
+    const j = emitP(B, x, y, z, vx, vy, vz, life, 0.22, 0.04, 1.6, 0.85, 0.95, 1, 3, 9.8, 0.6);
+    if (j >= 0) {
+      B.fadeIn[j] = 0;
+      B.floor[j] = 0.03;
+    }
+    return j;
+  }
+  // What the ground under (x, z) throws up: sand on the beach, earth on
+  // grass and dirt lots, gray grit elsewhere.
+  function toneAt(x, z) {
+    return dustTone(city && city.lotTypeAt ? city.lotTypeAt(x, z) : '');
+  }
+  // Crash shards out of the struck side (ox, oz) of craft v at (px, py, pz):
+  // paint flakes in the car's own color, glass crumbs with glints, bumper
+  // and trim bits. n scales with the hit and the quality tier.
+  const TRIM = [0x2a2b2f, 0xb9bdc2, 0x3a3c40, 0xd0d4d8];
+  function throwShards(v, px, py, pz, ox, oz, strength) {
+    const qq = q();
+    shards.cap = Math.max(12, Math.floor(SHARDS_MAX * qq));
+    const n = Math.round(clamp(4 + (strength - 8) * 0.9, 4, 24) * (0.35 + 0.65 * qq));
+    const paint = v.mesh && v.mesh.userData && typeof v.mesh.userData.color === 'number' ? v.mesh.userData.color : 0x8a8f96;
+    const cvx = (v.vx || 0) * 0.55, cvz = (v.vz || 0) * 0.55;
+    const sp0 = 2.5 + Math.min(9, strength * 0.22);
+    const sea = !isGround(px, pz);
+    const floor = sea ? seaY() : 0;
+    for (let i = 0; i < n; i++) {
+      const r = rnd();
+      const kind = r < 0.58 ? SHARD.paint : r < 0.86 ? SHARD.glass : SHARD.trim;
+      const sp = sp0 * (0.4 + rnd() * 0.9);
+      const vx = cvx + ox * sp + rs() * sp * 0.6, vz = cvz + oz * sp + rs() * sp * 0.6;
+      const vy = 1.5 + rnd() * (2 + strength * 0.12);
+      let sx, sy, sz, hex;
+      if (kind === SHARD.paint) {
+        sx = 0.2 + rnd() * 0.3; sy = 0.03; sz = 0.14 + rnd() * 0.22; hex = paint;
+      } else if (kind === SHARD.glass) {
+        const g = 0.06 + rnd() * 0.1;
+        sx = g; sy = 0.02; sz = g * (0.7 + rnd() * 0.6); hex = rnd() < 0.5 ? 0xd8f2f6 : 0xa9d9e4;
+      } else {
+        sx = 0.3 + rnd() * 0.5; sy = 0.05 + rnd() * 0.05; sz = 0.08 + rnd() * 0.1; hex = TRIM[Math.floor(rnd() * TRIM.length)];
+      }
+      addShard(shards, kind, px + rs() * 0.25, py + rnd() * 0.4, pz + rs() * 0.25, vx, vy, vz, sx, sy, sz, hex, floor, sea, rnd);
+    }
+    // Glass sparkle bursting out with the shards.
+    const ng = Math.round((4 + Math.min(10, strength * 0.25)) * qq);
+    for (let i = 0; i < ng; i++) {
+      const sp = sp0 * (0.3 + rnd() * 0.8);
+      glint(px + rs() * 0.3, py + 0.3 + rnd() * 0.5, pz + rs() * 0.3, cvx + ox * sp + rs() * sp * 0.7, 1 + rnd() * 3.5, cvz + oz * sp + rs() * sp * 0.7, 0.5 + rnd() * 0.6);
+    }
+    // A puff of grit and paint dust at the point of impact.
+    for (let i = 0; i < 3 * qq + 1; i++) {
+      smoke(px + rs() * 0.3, py, pz + rs() * 0.3, cvx * 0.5 + ox * 1.5 + rs() * 0.8, 0.4 + rnd() * 0.6, cvz * 0.5 + oz * 1.5 + rs() * 0.8,
+        0.9 + rnd() * 0.5, 0.5, 2.2, 0.3, 0.7 * SUN.r, 0.68 * SUN.g, 0.64 * SUN.b, 0.2, 2);
+    }
+  }
+  // A shard hits the ground: glass twinkles, metal ticks a spark; on the sea a droplet.
+  function onShardBounce(i, sp) {
+    const x = shards.x[i], z = shards.z[i];
+    if (sp < 0) {
+      spray(x, seaY() + 0.05, z, rs() * 0.6, 1 + rnd() * 1.4, rs() * 0.6, 0.45, 0.06, 0.18, 0.6);
+      return;
+    }
+    if (shards.kind[i] === SHARD.glass) {
+      if (rnd() < 0.6) glint(x, shards.y[i] + 0.04, z, shards.vx[i] * 0.5, 0.6 + rnd(), shards.vz[i] * 0.5, 0.25 + rnd() * 0.25);
+    } else if (shards.kind[i] === SHARD.trim && sp > 4 && rnd() < 0.5) {
+      const j = emitP(B, x, shards.y[i], z, shards.vx[i] + rs(), 1 + rnd() * 1.5, shards.vz[i] + rs(), 0.2 + rnd() * 0.2, 0.14, 0.06, 2.4, 1, 0.8, 0.4, 2 + 8, 9.8, 0.4);
+      if (j >= 0) {
+        B.fadeIn[j] = 0;
+        B.floor[j] = 0.02;
+        tintP(B, j, 1, 0.35, 0.08);
+      }
+    }
+  }
+  function drawShards() {
+    const P = shards;
+    let top = 0, colorDirty = false;
+    const M = shardMesh.instanceMatrix.array;
+    for (let i = 0; i < P.max; i++) {
+      if (P.age[i] < 0) {
+        if (shardSeen[i] >= 0) {
+          shardSeen[i] = -1;
+          for (let k = 0; k < 16; k++) M[i * 16 + k] = 0;
+        }
+        continue;
+      }
+      top = i + 1;
+      if (shardSeen[i] !== P.gen[i]) {
+        shardSeen[i] = P.gen[i];
+        _sc.setHex(P.col[i]);
+        shardMesh.setColorAt(i, _sc);
+        colorDirty = true;
+      }
+      const sc = shardScale(P, i);
+      _se.set(P.rx[i], P.ry[i], P.rz[i]);
+      _sq.setFromEuler(_se);
+      _sp.set(P.x[i], P.y[i], P.z[i]);
+      _ss.set(P.sx[i] * sc, P.sy[i] * sc, P.sz[i] * sc);
+      _sm.compose(_sp, _sq, _ss);
+      _sm.toArray(M, i * 16);
+    }
+    shardMesh.count = top;
+    shardMesh.visible = top > 0;
+    if (top > 0) {
+      shardMesh.instanceMatrix.clearUpdateRanges();
+      shardMesh.instanceMatrix.addUpdateRange(0, top * 16);
+      shardMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (colorDirty) shardMesh.instanceColor.needsUpdate = true;
+  }
+  // A big water entry: a crown of spray thrown up and out (a sheet of
+  // stretched droplets), white water boiling at the middle, two foam rings
+  // (a fast bright one and a slow wide one) and a drifting mist.
+  // k ~ 1 for a car driving in, up to 2.2 for a car falling in from a jump.
+  function bigSplash(x, z, k, cvx, cvz) {
+    const qq = q();
+    const y = seaY() + 0.08;
+    ring(x, y + 0.12, z, 1.2 * k, 8 * k, 1.1, 0.9);
+    ring(x, y + 0.13, z, 2 * k, 13 * k, 2.6, 0.55, 0.9, 0.95, 0.97);
+    // The crown: a cone of streaking droplets, stretched by their speed.
+    const nc = Math.round(40 * qq * Math.min(1.6, k));
+    for (let i = 0; i < nc; i++) {
+      const a = (i / nc) * 6.283 + rnd() * 0.3, sp = (2 + rnd() * 3.5) * Math.sqrt(k);
+      const r0 = 0.8 + rnd() * 0.8 * k;
+      const j = emitP(A, x + Math.cos(a) * r0, y + 0.1, z + Math.sin(a) * r0, Math.cos(a) * sp + cvx * 0.3, (4.5 + rnd() * 5) * Math.sqrt(k), Math.sin(a) * sp + cvz * 0.3,
+        0.9 + rnd() * 0.5, 0.45 + rnd() * 0.25, 0.3, 1, 0.97, 0.99, 1, 2 + 8, 9.8, 0.2);
+      if (j >= 0) {
+        A.fadeIn[j] = 0.02;
+        A.floor[j] = y;
+      }
+    }
+    // Round droplets catching the light.
+    const nd = Math.round(22 * qq * Math.min(1.6, k));
+    for (let i = 0; i < nd; i++) {
+      const a = rnd() * 6.283, sp = (1 + rnd() * 4) * Math.sqrt(k);
+      const j = emitP(A, x + Math.cos(a) * 0.8 * k, y + 0.3, z + Math.sin(a) * 0.8 * k, Math.cos(a) * sp + cvx * 0.3, (5 + rnd() * 6) * Math.sqrt(k), Math.sin(a) * sp + cvz * 0.3,
+        1 + rnd() * 0.5, 0.14 + rnd() * 0.16, 0.1, 1, 0.97, 0.99, 1, 3, 9.8, 0.15);
+      if (j >= 0) {
+        A.fadeIn[j] = 0;
+        A.floor[j] = y;
+      }
+    }
+    // The spray sheet: thin white curtains thrown up round the crown,
+    // arcing out and falling back (smaller, fainter puffs than smoke).
+    const ns = Math.round(12 * qq * Math.min(1.6, k));
+    for (let i = 0; i < ns; i++) {
+      const a = (i / ns) * 6.283 + rnd() * 0.4, sp = (1.5 + rnd() * 2) * k;
+      const j = emitP(A, x + Math.cos(a) * 0.9 * k, y + 0.3, z + Math.sin(a) * 0.9 * k, Math.cos(a) * sp + cvx * 0.3, (4 + rnd() * 3.5) * Math.sqrt(k), Math.sin(a) * sp + cvz * 0.3,
+        0.9 + rnd() * 0.4, 0.6 * k, (2 + rnd() * 0.8) * k, 0.55, 0.93, 0.96, 0.99, 0, 7.5, 0.5);
+      if (j >= 0) {
+        A.fadeIn[j] = 0.05;
+        A.floor[j] = y - 0.2;
+      }
+    }
+    // White water and foam left boiling on the surface.
+    for (let i = 0; i < 8 * qq + 2; i++) {
+      const a = rnd() * 6.283, r0 = rnd() * 1.6 * k;
+      const j = emitP(A, x + Math.cos(a) * r0, y + 0.1, z + Math.sin(a) * r0, Math.cos(a) * 0.8, 0, Math.sin(a) * 0.8, 2.4 + rnd() * 1.4, 1.2 * k, 3.6 * k, 0.75, 0.97, 0.99, 1, 0 + 4, 0, 1.2);
+      if (j >= 0) A.fadeIn[j] = 0.05;
+    }
+    // Mist that hangs a moment.
+    for (let i = 0; i < 4 * qq + 1; i++) {
+      smoke(x + rs() * k, y + 0.6 + rnd() * k, z + rs() * k, rs() * 0.8 + cvx * 0.2, 0.6 + rnd() * 0.6, rs() * 0.8 + cvz * 0.2, 1.8 + rnd(), 1.5 * k, 4.5 * k, 0.14, 0.92, 0.95, 0.97, 0.05, 1.1);
+    }
+  }
+  // A jump landing on the ground: dust thrown out low in a ring from each
+  // wheel (colored by the ground), a flat dust ring and, on a hard one,
+  // sparks where the body bottoms out.
+  function landDust(v, k) {
+    const qq = q();
+    const tone = toneAt(v.x, v.z);
+    const road = onRoad(v.x, v.z);
+    const cvx = (v.vx || 0) * 0.35, cvz = (v.vz || 0) * 0.35;
+    const L = (v.spec && v.spec.length) || 4, Wd = (v.spec && v.spec.width) || 1.8;
+    const r = road ? 0.78 : tone[0], g = road ? 0.76 : tone[1], b = road ? 0.72 : tone[2];
+    ring(v.x, 0.06, v.z, L * 0.5, L * 2.2 * k, 0.9, 0.35 * k, r * SUN.r, g * SUN.g, b * SUN.b);
+    for (let w = 0; w < 4; w++) {
+      const p = toWorld(v, (w < 2 ? 0.38 : -0.38) * L, (w % 2 ? 0.5 : -0.5) * Wd);
+      const px = p.x, pz = p.z;
+      const n = Math.round((4 + 3 * k) * qq) + 1;
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, sp = (3 + rnd() * 4) * k;
+        const kk = 0.9 + rnd() * 0.2;
+        smoke(px, 0.3, pz, Math.cos(a) * sp + cvx, 0.4 + rnd() * 1.4, Math.sin(a) * sp + cvz, 1.4 + rnd() * 1.0, 1.3, 3.4 + k, (road ? 0.5 : 0.62),
+          r * kk * SUN.r, g * kk * SUN.g, b * kk * SUN.b, 0.15, 1.8);
+      }
+      // Grit and sand kicked up off-road.
+      if (!road) {
+        for (let i = 0; i < 3 * qq * k; i++) {
+          const j = emitP(A, px, 0.15, pz, cvx + rs() * 3, 2 + rnd() * 3 * k, cvz + rs() * 3, 0.5 + rnd() * 0.3, 0.12, 0.08, 0.9, tone[0] * 0.8, tone[1] * 0.8, tone[2] * 0.8, 0, 9.8, 0.3);
+          if (j >= 0) {
+            A.fadeIn[j] = 0;
+            A.floor[j] = 0.03;
+          }
+        }
+      }
+    }
+    if (k > 1.1 && road) {
+      const nx = Math.cos(v.heading), nz = Math.sin(v.heading);
+      const p = toWorld(v, 0, 0);
+      sparks(p.x, 0.12, p.z, nx, nz, 6 + 8 * k, 4 + 2 * k);
+    }
   }
 
   // Craft-relative impact direction from the change of velocity.
@@ -719,12 +959,15 @@ export function createEffects(game) {
     const L = (v.spec && v.spec.length) || 4, Wd = (v.spec && v.spec.width) || 1.8;
     // Contact point on the body box toward the struck side.
     const ex = clamp(lx * 10, -1, 1) * L * 0.5, ez = clamp(lz * 10, -1, 1) * Wd * 0.5;
+    s.cx = ex;
+    s.cz = ez;
     const p = toWorld(v, ex, ez);
     if (v.kind === 'boat') {
       for (let i = 0; i < 10 * q(); i++) spray(p.x, (v.mesh ? v.mesh.position.y : seaY()) + 0.3, p.z, hx * 2 + rs() * 2, 2 + rnd() * 3, hz * 2 + rs() * 2, 0.8, 0.3, 1.2, 0.5);
       return;
     }
     if (strength > 2.5) sparks(p.x, 0.25 + rnd() * 0.3 + (v.y || 0), p.z, -hx, -hz, Math.min(36, 4 + strength * 2), 2 + strength * 0.35);
+    if (v.kind === 'car' && strength > 8) throwShards(v, p.x, 0.55 + (v.y || 0), p.z, hx, hz, strength);
     if (strength > 9) {
       // A big hit: a burst of smoke at the struck point (4 puffs under it, as before).
       const n = hitMark(strength) === 'dent' ? Math.min(14, 6 + strength * 0.3) : 4;
@@ -750,6 +993,21 @@ export function createEffects(game) {
       if (dx * dx + dz * dz < FX_RANGE * FX_RANGE) {
         const nx = b.x - a.x, nz = b.z - a.z, l = Math.hypot(nx, nz) || 1;
         sparks(mx, 0.45, mz, -nz / l, nx / l, Math.min(40, 6 + strength * 2.2), 2.5 + strength * 0.3);
+        // Shards off both cars, each thrown out of its own struck side.
+        if (strength > 8) {
+          throwShards(a, mx, 0.6, mz, -nx / l, -nz / l, strength * 0.8);
+          throwShards(b, mx, 0.6, mz, nx / l, nz / l, strength * 0.8);
+        }
+      }
+      // Both cars remember the side they touch for the scrape sparks.
+      for (let k = 0; k < 2; k++) {
+        const v = k === 0 ? a : b;
+        const dx = mx - v.x, dz = mz - v.z;
+        const c = Math.cos(v.heading), sn = Math.sin(v.heading);
+        const s = st(v);
+        const L = (v.spec && v.spec.length) || 4, Wd = (v.spec && v.spec.width) || 1.8;
+        s.cx = clamp(dx * c + dz * sn, -L * 0.5, L * 0.5);
+        s.cz = clamp(-dx * sn + dz * c, -Wd * 0.5, Wd * 0.5);
       }
     }
   }
@@ -767,7 +1025,7 @@ export function createEffects(game) {
     }));
     offs.push(game.events.on('splash', (a, b) => {
       // Accept (craft) or (x, z).
-      if (a && typeof a === 'object' && Number.isFinite(a.x)) ringBurst(a.x, a.z, 1);
+      if (a && typeof a === 'object' && Number.isFinite(a.x)) bigSplash(a.x, a.z, 1.2, a.vx || 0, a.vz || 0);
       else if (Number.isFinite(a) && Number.isFinite(b)) ringBurst(a, b, 1);
     }));
   }
@@ -819,13 +1077,34 @@ export function createEffects(game) {
       // smaller since the visual QA of 2026-12-09 (it hid the car and the road from the
       // chase camera): about 60 percent of the puffs, 1.0 to 1.8 s, 2.6 m wide at most.
       if (d2 < FX_RANGE * FX_RANGE) {
-        if (road && (sliding || hand) && rnd() < (slip * 1.3 + (hand ? 0.4 : 0)) * qq * 0.55) {
-          smoke(p.x + rs() * 0.2, 0.3, p.z + rs() * 0.2, (v.vx || 0) * 0.25 + rs() * 0.7, 0.7 + rnd() * 0.8, (v.vz || 0) * 0.25 + rs() * 0.7,
-            1.0 + rnd() * 0.8, 0.45, 2.2 + slip * 0.4, 0.16, 0.88, 0.88, 0.9, 0.5, 1.5);
+        // Billowing tire smoke, lit by the sun's color: puffs that roll
+        // and swell as they rise slowly and drift behind the car.
+        if (road && (sliding || hand) && rnd() < (slip * 1.3 + (hand ? 0.4 : 0)) * qq * 0.7) {
+          const j = smoke(p.x + rs() * 0.2, 0.3, p.z + rs() * 0.2, (v.vx || 0) * 0.22 + rs() * 0.7, 0.5 + rnd() * 0.7, (v.vz || 0) * 0.22 + rs() * 0.7,
+            1.3 + rnd() * 1.0, 0.5, 2.6 + slip * 0.6, 0.27, 0.9 * SUN.r, 0.9 * SUN.g, 0.92 * SUN.b, 0.35, 1.3);
+          if (j >= 0) {
+            A.rotV[j] = rs() * 1.6;
+            A.fadeIn[j] = 0.2;
+            tintP(A, j, 0.8 * SUN.r, 0.8 * SUN.g, 0.84 * SUN.b);
+          }
         }
+        // Off the road: dust in the ground's own color, and on sand and
+        // dirt a spray of grit thrown up behind the wheel.
         if (!road && spd > 4 && rnd() < clamp(spd / 22, 0, 1) * qq * 0.7) {
+          const tone = toneAt(p.x, p.z);
+          const kk = 0.9 + rnd() * 0.15;
           smoke(p.x + rs() * 0.3, 0.2, p.z + rs() * 0.3, -fwdx * spd * 0.2 + rs(), 0.6 + rnd() * 0.6, -fwdz * spd * 0.2 + rs(),
-            1.6 + rnd(), 0.6, 3.2, 0.3, 0.62, 0.54, 0.42, 0.15, 1.4);
+            1.6 + rnd(), 0.6, 3.4, 0.34, tone[0] * kk * SUN.r, tone[1] * kk * SUN.g, tone[2] * kk * SUN.b, 0.15, 1.4);
+          if (tone[0] > 0.7 || sliding) {
+            for (let gi = 0; gi < 2; gi++) {
+              const j = emitP(A, p.x, 0.12, p.z, (v.vx || 0) * 0.3 - fwdx * spd * 0.25 + rs() * 1.5, 1.5 + rnd() * 2.5, (v.vz || 0) * 0.3 - fwdz * spd * 0.25 + rs() * 1.5,
+                0.45 + rnd() * 0.3, 0.13, 0.08, 0.9, tone[0] * 0.78, tone[1] * 0.76, tone[2] * 0.74, 0, 9.8, 0.4);
+              if (j >= 0) {
+                A.fadeIn[j] = 0;
+                A.floor[j] = 0.03;
+              }
+            }
+          }
         }
         if (game.weather && game.weather.rain > 0.25 && road && spd > 6 && rnd() < game.weather.rain * clamp(spd / 24, 0, 1) * qq * 1.1) {
           const w = toWorld(v, k === 0 ? -ax - 0.3 : ax - 0.3, side * az);
@@ -838,6 +1117,7 @@ export function createEffects(game) {
         }
       }
     }
+    if (d2 < FX_RANGE * FX_RANGE) carMoments(v, s, dt, qq, spd, fwdx, fwdz);
     if (d2 > FX_RANGE * FX_RANGE || !an) return;
     // Exhaust puffs on launch (and a little at idle when cold-ish).
     const launching = (v.throttle || 0) > 0.6 && spd < 8 && !v.wrecked;
@@ -886,6 +1166,69 @@ export function createEffects(game) {
           const j = emitP(B, p.x, an.hood[1] + 0.05, p.z, rs() * 0.2, 1.4 + rnd(), rs() * 0.2, 0.35 + rnd() * 0.3, 0.5 + rnd() * 0.3, 0.12, 0.8, 1, 0.45 + rnd() * 0.2, 0.12, 3, -1.5, 0.5);
           if (j >= 0) B.fadeIn[j] = 0.15;
         }
+      }
+    }
+  }
+
+  // The shareable moments of a car: scrapes, jump landings, driving or
+  // falling into the sea, and the wake while wading.
+  function carMoments(v, s, dt, qq, spd, fwdx, fwdz) {
+    const now = game.time || 0;
+    // Scrape: a stream of sparks from the touching side while the car
+    // grinds along a wall or another car.
+    if (spd > 4 && (now - v.touchT < 0.1 || now - v.rubT < 0.1) && !v.wrecked) {
+      s.scrape += dt * 45 * qq * clamp(spd / 14, 0.4, 1.4);
+      while (s.scrape > 1) {
+        s.scrape -= 1;
+        const p = toWorld(v, s.cx + rs() * 0.4, s.cz);
+        const sp = 2 + rnd() * 4 + spd * 0.15;
+        const ox = Math.sign(s.cz) * -fwdz, oz = Math.sign(s.cz) * fwdx; // out of the touching side
+        const j = emitP(B, p.x, 0.3 + rnd() * 0.35 + (v.y || 0), p.z, (v.vx || 0) * 0.45 - fwdx * sp + ox * sp * 0.4 + rs(), 0.8 + rnd() * 2.2, (v.vz || 0) * 0.45 - fwdz * sp + oz * sp * 0.4 + rs(),
+          0.25 + rnd() * 0.35, 0.22, 0.08, 3, 1, 0.9, 0.6, 2 + 8, 9.8, 0.3);
+        if (j >= 0) {
+          B.fadeIn[j] = 0;
+          B.floor[j] = 0.02;
+          tintP(B, j, 1, 0.34, 0.06);
+        }
+      }
+      if (rnd() < 0.4 * qq) {
+        const p = toWorld(v, s.cx, s.cz);
+        const f = emitP(B, p.x, 0.45 + (v.y || 0), p.z, v.vx || 0, 0, v.vz || 0, 0.07, 0.6, 1.1, 0.7, 1, 0.7, 0.35, 3, 0, 0);
+        if (f >= 0) B.fadeIn[f] = 0;
+      }
+    } else s.scrape = 0;
+    // Landing from a jump (stunts.js air): dust, or a big splash on the sea.
+    const airNow = !!(v.air && v.air.on);
+    if (s.airOn && !airNow) {
+      const ga = city && city.groundAt ? city.groundAt(v.x, v.z) : 0;
+      const sea = ga < seaY() - 0.3 || (v.wade || 0) > 0.5;
+      const k = clamp(-s.pvy / 7, 0.85, 2);
+      if (sea) bigSplash(v.x, v.z, 1.3 + k * 0.45, v.vx || 0, v.vz || 0);
+      else landDust(v, k);
+    }
+    s.airOn = airNow;
+    s.pvy = v.vy || 0;
+    // Driving into the sea: one big splash as the water takes the car.
+    const wade = v.wade || 0;
+    if (!airNow && s.wade < 0.15 && wade >= 0.15 && spd > 3) bigSplash(v.x + fwdx * 1.5, v.z + fwdz * 1.5, clamp(spd / 9, 0.8, 1.7), v.vx || 0, v.vz || 0);
+    s.wade = wade;
+    // Wading: a bow wave off the nose and spray behind each wheel.
+    if (wade > 0.05 && spd > 1.5 && !airNow) {
+      s.wet += dt * clamp(spd / 8, 0, 1.5) * 40 * qq;
+      const L = (v.spec && v.spec.length) || 4, Wd = (v.spec && v.spec.width) || 1.8;
+      const y = seaY() + 0.05;
+      while (s.wet > 1) {
+        s.wet -= 1;
+        const side = rnd() < 0.5 ? 1 : -1;
+        const p = toWorld(v, L * 0.45, side * Wd * 0.45);
+        const rx = -fwdz * side, rz = fwdx * side;
+        const out = 1.5 + spd * 0.25;
+        spray(p.x, y, p.z, rx * out + fwdx * spd * 0.5, 1.2 + rnd() * 1.5 + spd * 0.08, rz * out + fwdz * spd * 0.5, 0.5 + rnd() * 0.3, 0.3, 1.2 + spd * 0.05, 0.55);
+      }
+      if (rnd() < 0.25 * qq) {
+        const p = toWorld(v, -L * 0.3, 0);
+        const j = emitP(A, p.x, y + 0.02, p.z, 0, 0, 0, 1.6, 1.2, 3.2, 0.4, 0.96, 0.98, 1, 0 + 4, 0, 0);
+        if (j >= 0) A.fadeIn[j] = 0.1;
       }
     }
   }
@@ -940,6 +1283,7 @@ export function createEffects(game) {
       const k = clamp(Math.abs(s.hopV) / 4, 0.4, 1.5);
       const p = toWorld(v, 0, 0);
       ring(p.x, wy + 0.12, p.z, L * 0.6, L * 2 * k, 1.3, 0.6);
+      if (s.hop > 0.8) bigSplash(p.x, p.z, clamp(0.5 + k * 0.5 + L * 0.03, 0.6, 1.5), (v.vx || 0) * 0.6, (v.vz || 0) * 0.6);
       for (let i = 0; i < 22 * qq * k; i++) {
         const side = rnd() < 0.5 ? 1 : -1;
         const q2 = toWorld(v, rs() * L * 0.4, side * Wd * 0.5);
@@ -1156,6 +1500,7 @@ export function createEffects(game) {
         const air = v.kind === 'plane' || v.kind === 'heli';
         const y = air ? v.mesh.position.y : 0;
         if (air && (y > 12 || !isGround(v.x, v.z))) continue;
+        if ((v.wade || 0) > 0.3 && !air) continue; // a car in the sea casts none on the sea floor
         const spec = v.spec;
         let L = spec.length * 1.08, Wd = spec.width * 1.2;
         if (air) {
@@ -1232,7 +1577,9 @@ export function createEffects(game) {
       if (game.chase && game.chase.setShake) game.chase.setShake(k);
     },
     counts() {
-      return { alpha: A.n, additive: B.n, skids: skids.used, shadows: shadows.count };
+      let sh = 0;
+      for (let i = 0; i < shards.max; i++) if (shards.age[i] >= 0) sh++;
+      return { alpha: A.n, additive: B.n, skids: skids.used, shadows: shadows.count, shards: sh };
     },
     fixedUpdate(dt) {
       if (!(dt > 0) || game.paused) return;
@@ -1265,6 +1612,7 @@ export function createEffects(game) {
           s.pvz = v.vz || 0;
         }
       }
+      stepShards(shards, dt, onShardBounce);
       stepPool(A, dt);
       stepPool(B, dt);
     },
@@ -1277,6 +1625,17 @@ export function createEffects(game) {
       if ((envTick++ & 15) === 0) updateEnv();
       camera.updateMatrixWorld();
       A.mesh.material.uniforms.uLight.value = 0.3 + 0.7 * (1 - night * 0.85);
+      // The sun's tint for smoke and dust (warm at golden hour), normalized
+      // so a white noon sun leaves the colors as they are.
+      const sun = game.lights && game.lights.sun;
+      if (sun && sun.color) {
+        const c = sun.color, m = Math.max(c.r, c.g, c.b, 1e-3);
+        const k = 0.55 * (1 - night);
+        SUN.r = 1 - k + k * (c.r / m) * 1.04;
+        SUN.g = 1 - k + k * (c.g / m);
+        SUN.b = 1 - k + k * (c.b / m) * 0.97;
+      }
+      drawShards();
       writePool(A, camera, true, null);
       writePool(B, camera, false, lampGlows);
       // Skid marks: upload the touched range.
@@ -1298,7 +1657,7 @@ export function createEffects(game) {
     },
     dispose() {
       for (const off of offs) off();
-      for (const m of [A.mesh, B.mesh, skids.mesh, shadows, beams]) {
+      for (const m of [A.mesh, B.mesh, skids.mesh, shadows, beams, shardMesh]) {
         scene.remove(m);
         m.geometry.dispose();
         m.material.dispose();

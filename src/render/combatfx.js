@@ -812,15 +812,15 @@ export function createCombatFx(game, opts = null) {
     for (let i = 0; i < F.n; i++) {
       const a = (i / F.n) * 6.28 + rnd() * 0.6, rr = 0.6 * vs;
       const j = add(x + Math.cos(a) * rr, gy + 0.6 * vs + i * 0.5 * vs, z + Math.sin(a) * rr, Math.cos(a) * 1.2 * vs, (1.5 + rnd() * 1.5) * vs, Math.sin(a) * 1.2 * vs,
-        F.life * (0.9 + rnd() * 0.1), F.r0 * 2 * vs, end * vs * (0.85 + rnd() * 0.2), 1.5, 1, 0.96, 0.8, PUFF, -0.6, 2.2);
-      tintP(G, j, 0.42, 0.05, 0.015);
+        F.life * (0.9 + rnd() * 0.1), F.r0 * 2 * vs, end * vs * (0.85 + rnd() * 0.2), 1.3, 1, 0.84, 0.5, PUFF, -0.6, 2.2);
+      tintP(G, j, 0.5, 0.07, 0.03);
       n += j >= 0;
     }
     last.fire = n;
     const core = Math.max(2, Math.round(3 * qq));
     for (let i = 0; i < core; i++) {
-      const j = add(x + rs() * 0.8 * vs, gy + 0.6 + rnd() * vs, z + rs() * 0.8 * vs, rs() * 0.8, 2 + rnd() * 2, rs() * 0.8, 0.28 + rnd() * 0.12, 2.5 * vs, 7 * vs, 1.6, 1, 0.92, 0.6, PUFF, -0.5, 1.5);
-      tintP(G, j, 1, 0.45, 0.1);
+      const j = add(x + rs() * 0.8 * vs, gy + 0.6 + rnd() * vs, z + rs() * 0.8 * vs, rs() * 0.8, 2 + rnd() * 2, rs() * 0.8, 0.28 + rnd() * 0.12, 2.5 * vs, 7 * vs, 1.35, 1, 0.9, 0.55, PUFF, -0.5, 1.5);
+      tintP(G, j, 1, 0.37, 0.12);
     }
     // Red billows that cool to black (alpha pool), rolling through the fire.
     const bill = Math.max(3, Math.round(5 * qq));
@@ -862,12 +862,21 @@ export function createCombatFx(game, opts = null) {
       n += add(x, gy + 0.5, z, Math.cos(a) * sp, (5 + rnd() * 12) * (0.6 + 0.4 * vs), Math.sin(a) * sp, SP.life0 + rnd() * (SP.life1 - SP.life0), 0.26, 0.06, 2.4, 1, 0.62 + rnd() * 0.25, 0.22, STREAK + 8, 9.8, 0.2) >= 0;
     }
     last.sparks = n;
-    const nem = Math.max(4, Math.round(12 * qq));
+    // Glowing embers: thrown up, drifting down slowly and cooling from
+    // yellow to coral while they twinkle out (more of them on High).
+    const nem = Math.max(5, Math.round(20 * qq));
     for (let i = 0; i < nem; i++) {
       const a = rnd() * 6.28, sp = (1 + rnd() * 5) * vs;
-      const j = add(x + rs() * 3 * vs, gy + rnd() * 2.4 * vs, z + rs() * 3 * vs, Math.cos(a) * sp, 3 + rnd() * 7 * vs, Math.sin(a) * sp, 1.4 + rnd() * 1.4, 0.2, 0.07, 1.9, 1, 0.5 + rnd() * 0.2, 0.12, GLOW, 2.2, 0.7);
-      if (j >= 0) G.floor[j] = 0.05;
+      const j = add(x + rs() * 3 * vs, gy + rnd() * 2.4 * vs, z + rs() * 3 * vs, Math.cos(a) * sp, 3 + rnd() * 8 * vs, Math.sin(a) * sp, 2 + rnd() * 2, 0.24, 0.08, 2.1, 1, 0.78 + rnd() * 0.15, 0.25, GLOW, 1.6, 0.9);
+      if (j >= 0) {
+        G.floor[j] = 0.05;
+        tintP(G, j, 1, 0.37, 0.36);
+      }
     }
+    // The shockwave: a fast camera-facing ring round the fireball and a
+    // faint warm haze ring after it (the heat shimmer, as a sprite).
+    add(x, gy + 1.2 * vs, z, 0, 0, 0, 0.28, 2 * vs, 30 * vs, 0.75 * calm, 1, 0.88, 0.68, RING);
+    alpha(x, gy + 1.2 * vs, z, 0, 0.4, 0, 0.7, 4 * vs, 22 * vs, 0.16, 0.95, 0.88, 0.8, RING, 0, 0, 0.05);
     // 3. Smoke roll from 0.08 s (stepBlasts), then the column that keeps feeding.
     const bl = blasts[blastHead];
     blastHead = (blastHead + 1) % MAX_BLASTS;

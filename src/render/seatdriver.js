@@ -2,13 +2,18 @@
 // "the convertible looks empty from the chase camera"). One seated figure
 // in the player's look rides on the car's rig (so it rolls and pitches with
 // the body), placed from the cockpit eye point (render/carinterior.js) so
-// the outside driver and the cockpit view agree. It shows in cars only
-// (bikes, boats and aircraft draw their own or none) and hides at eye
+// the outside driver and the cockpit view agree. It shows in cars and on
+// bikes (boats and aircraft draw their own or none) and hides at eye
 // level, where the cockpit kit and its hands take over. The hands follow
-// the steering input the same way the cockpit wheel does.
+// the steering input the same way the cockpit wheel does. On a motorcycle
+// the same figure sits astride the saddle in a helmet and leans with the
+// bike (the rig rolls into the turn). Traffic drivers and riders reuse the
+// seat, the poses and the helmet (render/occupants.js).
 import * as THREE from 'three';
 import { createPersonMesh, updatePersonMesh } from './personmesh.js';
 import { carGeometry, measureCabin, eyePoint } from './carinterior.js';
+import { HIP_Y, SHOULDER_Y } from './personbody.js';
+import { styleFor } from './carbody.js';
 
 // Seated figure (sit clip: hips drop 0.35, shift back 0.14): its eye is
 // about 1.15 m above the figure's origin and 0.12 m behind it (measured on
@@ -19,6 +24,9 @@ export const SEAT_EYE_BEHIND = 0.12;
 // keeps this much clear of the outer roof line (sports cars sit lower).
 export const SEAT_HEAD_TOP = 1.36;
 export const SEAT_ROOF_CLEAR = 0.07;
+// In an open car (no roof over the eye) the figure sits this much higher
+// than the cockpit eye asks (it is hidden at eye level anyway).
+export const SEAT_OPEN_LIFT = 0.1;
 
 const seats = new Map(); // seat point per car body
 
@@ -32,7 +40,8 @@ export function seatPoint(eye, roofY, out) {
   return out;
 }
 
-function seatFor(v) {
+// The driver's seat point of a car (car local, cached per spec and body).
+export function seatFor(v) {
   const ud = v.mesh.userData;
   const geo = carGeometry(v.mesh);
   const key = (v.spec && v.spec.id) + ':' + (geo.body ? geo.body.uuid : '-');
@@ -41,10 +50,119 @@ function seatFor(v) {
     const spec = v.spec || ud.spec;
     const cab = measureCabin(spec, geo.body, geo.glass);
     const eye = eyePoint(spec, cab);
-    s = seatPoint(eye, cab.at(eye.x).roofY, { x: 0, y: 0, z: 0 });
+    // An open car (no roof, only the windshield frame over the eye): sit up
+    // a little, so the head and shoulders clear the door and the seat backs.
+    const open = !!styleFor(spec).open;
+    s = seatPoint(eye, open ? null : cab.at(eye.x).roofY, { x: 0, y: 0, z: 0 });
+    if (open) s.y += SEAT_OPEN_LIFT;
     seats.set(key, s);
   }
   return s;
+}
+/** True once the seat of this car's spec and body is measured (seatFor costs nothing). */
+export function seatKnown(v) {
+  const geo = carGeometry(v.mesh);
+  return seats.has((v.spec && v.spec.id) + ':' + (geo.body ? geo.body.uuid : '-'));
+}
+
+// ---- a rider on a motorcycle (render/bikemesh.js) ----------------------------
+// The seat sits at x = -wheelBase / 2 + 0.5, y = 0.7 height; the bars at
+// x = wheelBase / 2 - 0.26 (bikemesh.js buildBike). The sit clip's hips sit
+// 0.55 m over the figure's origin and 0.14 m behind it.
+const SIT_HIP_UP = 0.55, SIT_HIP_BACK = 0.14;
+export function bikeSeat(spec, out) {
+  const sport = spec.id === 'sportbike';
+  const seatX = -spec.wheelBase / 2 + 0.5 + (sport ? 0.12 : 0.02);
+  const seatTop = spec.height * 0.7 + (sport ? 0.045 : 0.075);
+  out.x = seatX + SIT_HIP_BACK;
+  out.y = seatTop + 0.06 - SIT_HIP_UP;
+  out.z = 0;
+  return out;
+}
+
+// One helmet per figure: an open-face shell on the head bone, a plain lit
+// color (the program of the held weapons and the buoys, no new shader).
+const HELMET_COLORS = [0x15161a, 0xf2f0ea, 0xc8161e, 0x1e5fc8, 0xe8b60f, 0x2a2d33, 0x0f9e92];
+let helmetGeo = null;
+const helmetMats = [];
+export function helmetMaterial(i) {
+  const k = ((i % HELMET_COLORS.length) + HELMET_COLORS.length) % HELMET_COLORS.length;
+  return helmetMats[k] || (helmetMats[k] = new THREE.MeshLambertMaterial({ color: HELMET_COLORS[k] }));
+}
+export function addHelmet(mesh, colorIndex = 0) {
+  if (!helmetGeo) {
+    // A shell from the crown down past the ears, open at the face (+x).
+    helmetGeo = new THREE.SphereGeometry(0.142, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    helmetGeo.rotateZ(0.42); // the opening tips toward the face
+    helmetGeo.scale(1.08, 1.02, 0.94);
+    helmetGeo.translate(-0.008, 0.176, 0);
+  }
+  const P = mesh.userData.person;
+  const h = new THREE.Mesh(helmetGeo, helmetMaterial(colorIndex));
+  h.castShadow = false;
+  h.visible = false;
+  P.head.add(h);
+  P.helmet = h;
+  return h;
+}
+
+// Shoulders ride on the chest: the arm roots follow the torso lean (as in
+// personmesh.js updatePersonMesh).
+function armRoots(P) {
+  const lean = P.torso.rotation.z, twist = P.torso.rotation.y;
+  const up = SHOULDER_Y - HIP_Y;
+  const sx = -Math.sin(lean) * up, sy = HIP_Y + Math.cos(lean) * up;
+  const tz = Math.sin(twist) * P.az;
+  P.armL.position.x = sx - tz;
+  P.armR.position.x = sx + tz;
+  P.armL.position.y = P.armR.position.y = sy;
+}
+
+/** Hands up on the wheel after the sit clip; `steer` -1..1 lifts one hand and drops the other. */
+export function poseAtWheel(P, steer) {
+  P.armL.rotation.z = 1.0 + steer * 0.25;
+  P.armR.rotation.z = 1.0 - steer * 0.25;
+  P.elbowL.rotation.z = 0.55;
+  P.elbowR.rotation.z = 0.55;
+  P.armL.rotation.x = 0.12;
+  P.armR.rotation.x = -0.12;
+}
+
+/** A passenger: the sit clip with the hands in the lap, upright. */
+export function posePassenger(P) {
+  P.armL.rotation.z = 0.55;
+  P.armR.rotation.z = 0.5;
+  P.elbowL.rotation.z = 0.7;
+  P.elbowR.rotation.z = 0.75;
+}
+
+/** Astride a bike after the sit clip: chest forward, knees to the tank, hands on the bars. */
+export function poseOnBike(P, spec, steer) {
+  const sport = spec.id === 'sportbike';
+  P.body.position.x = -SIT_HIP_BACK;
+  P.body.position.y = -0.35;
+  P.body.rotation.x = 0;
+  P.torso.rotation.z = sport ? -0.62 : -0.22;
+  P.torso.rotation.y = 0;
+  armRoots(P);
+  // Thighs down to the pegs, knees out round the tank, shins back.
+  const thigh = sport ? 1.05 : 0.95, knee = sport ? -1.75 : -1.45;
+  P.legL.rotation.z = thigh;
+  P.legR.rotation.z = thigh;
+  P.kneeL.rotation.z = knee;
+  P.kneeR.rotation.z = knee;
+  P.legL.rotation.x = 0.16;
+  P.legR.rotation.x = -0.16;
+  // Arms forward and out to the grips; steering pushes one bar and pulls the other.
+  const fwd = sport ? 0.62 : 0.95;
+  P.armL.rotation.z = fwd + steer * 0.12;
+  P.armR.rotation.z = fwd - steer * 0.12;
+  P.elbowL.rotation.z = sport ? 0.3 : 0.4;
+  P.elbowR.rotation.z = sport ? 0.3 : 0.4;
+  P.armL.rotation.x = 0.3;
+  P.armR.rotation.x = -0.3;
+  P.head.rotation.z = sport ? 0.5 : 0.18; // eyes up the road
+  P.head.rotation.y = -steer * 0.2;
 }
 
 export function createSeatDriver(palette) {
@@ -57,7 +175,9 @@ export function createSeatDriver(palette) {
   const w = { x: 0, z: 0, px: 0, pz: 0, y: 0, heading: 0, pheading: 0, act: 'sit', life: 'ok', moving: false, speed: 0, stride: 0 };
   const P = mesh.userData.person;
   P.anim.sit = 1; // seated from the first frame, no ease in from standing
+  addHelmet(mesh, 1); // white, worn on a motorcycle only
   let rig = null;
+  const SEAT = { x: 0, y: 0, z: 0 };
 
   function detach() {
     if (rig) rig.remove(holder);
@@ -71,14 +191,16 @@ export function createSeatDriver(palette) {
     // `v` the player's craft or null; `eyeLevel` true in the Hood and Cockpit views.
     update(v, eyeLevel) {
       const ud = v && v.kind === 'car' && v.mesh && v.mesh.userData;
-      const want = ud && ud.rig && !(v.spec && v.spec.body === 'bike') ? ud.rig : null;
+      const want = ud && ud.rig ? ud.rig : null;
+      const bike = !!(want && v.spec && v.spec.body === 'bike');
       if (want !== rig) {
         detach();
         if (want) {
-          const s = seatFor(v);
+          const s = bike ? bikeSeat(v.spec, SEAT) : seatFor(v);
           holder.position.set(s.x, s.y, s.z);
           want.add(holder);
           rig = want;
+          P.helmet.visible = bike;
         }
       }
       if (!rig) return;
@@ -86,15 +208,14 @@ export function createSeatDriver(palette) {
       holder.visible = !eyeLevel && !v.wrecked;
       if (!holder.visible) return;
       updatePersonMesh(mesh, w, 1);
+      const steer = Math.max(-1, Math.min(1, v.steer || 0));
+      if (bike) {
+        poseOnBike(P, v.spec, steer);
+        return;
+      }
       // Hands up on the wheel: upper arms forward, forearms bent toward the rim;
       // steering lifts one hand and drops the other like the cockpit wheel.
-      const steer = Math.max(-1, Math.min(1, v.steer || 0));
-      P.armL.rotation.z = 1.0 + steer * 0.25;
-      P.armR.rotation.z = 1.0 - steer * 0.25;
-      P.elbowL.rotation.z = 0.55;
-      P.elbowR.rotation.z = 0.55;
-      P.armL.rotation.x = 0.12;
-      P.armR.rotation.x = -0.12;
+      poseAtWheel(P, steer);
       P.head.rotation.y = -steer * 0.25; // positive steer turns right (heading grows), three.js +y yaw turns left
     },
     detach,
