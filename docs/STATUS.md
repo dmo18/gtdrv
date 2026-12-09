@@ -4,10 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.33.1 (2026-12-09): no more sea wall hitches; the report shows where a frame goes
+## 0.33.2 (2026-12-09): no more sea wall hitches; the report shows where a frame goes
 - D's phone report on 0.32.3 (Low, South Beach, driving Collins Avenue at 60 to 100 mph) had frames of 117 to 250 ms whose slowest part was "combatfx draw". That part draws the sea walls and bridge rails round the camera (`createEdgeLineView`, `src/render/props.js`). Each refill placed every piece of the 520 m view again, reading the ground under every rail, and it refilled every frame while new cells were still being traced: 6 to 11 ms a frame on a desktop, several times that on a phone. Each cell's pieces are now placed once and kept with the cell; a refill copies them in. The same instances, bit for bit (`test/edgeview.test.js`).
 - Measured, headless at D's route: worst view update 13.8 ms to 6.6 ms, updates over 8 ms 16 to 0 (of 776 frames).
 - The steady 31 fps of that report: draw calls at the same spots match 0.31.4 headless, so the cause is not visible here. The feedback report gets a new line: `average frame since start: X ms, own work Y ms; largest parts (ms a frame): ...` (each system's step and drawing and the final draw, summed over played frames; `src/core/flightprobe.js`). The next report will name the steady cost.
+## 0.33.1 (2026-12-09): Shaare Ezra front without window flicker; 0.33.0 republished
+- D's phone shots (on 0.32.3, before the hidden spot was published) showed black and white window checks flickering through the Shaare Ezra front: the windowed main mass had a face in the same plane as the plain street front. The mass now starts behind the front (`landmarkshapes.js`, d -4.5), so the front is clean cream stucco with the three arches. Checked with `scripts/landmark-shots.mjs --only=shaare-ezra`.
+- 0.33.0 never reached the site: the publish run's smoke step timed out on a screenshot (the same smoke passed on the PR). This release publishes the hidden spot with the fix.
 ## 0.33.0 (2026-12-09): a hidden spot at Shaare Ezra plays Forshay Minyan Rush
 Still wrong:
 - Not played on a phone. Proof is node tests and a headless run at 780x360 and 568x320 (`scripts/minyan-shot.mjs`, pictures in project files hidden-spot/).
