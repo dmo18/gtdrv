@@ -819,12 +819,13 @@ export function buildRealCity(city, collision, opts = {}) {
       for (const b of t.buildings) {
         const L = lookOf(city, b);
         const st = L ? L.style : b.style;
-        const wall = L ? (st === 'glass' ? shade(L.tint, 0.9) : shade(L.wall, 0.9)) : b.style === 'glass' ? shade(b.tint, 0.95) : b.style === 'container' ? b.color : shade(b.color, 0.92);
+        const FR = city.frontBoxes ? city.frontBoxes.get(b) : null; // behind a street front: its colors
+        const wall = FR && FR.recipe ? shade(FR.recipe.body, 0.9) : L ? (st === 'glass' ? shade(L.tint, 0.9) : shade(L.wall, 0.9)) : b.style === 'glass' ? shade(b.tint, 0.95) : b.style === 'container' ? b.color : shade(b.color, 0.92);
         const roof = L ? (st === 'house' || L.tile ? L.roof : shade(L.roof, 0.85)) : b.style === 'house' ? 0x9a6a58 : shade(b.color, 0.78);
         const house = st === 'house';
         const lo = b.h < FAR_SMALL_H;
         const smallW = WINDOW_STYLES.has(st) ? b.h <= 12 && st !== 'glass' && st !== 'office' : house;
-        if (L && L.tower && !(city.frontBoxes && city.frontBoxes.has(b))) {
+        if (L && L.tower && !FR) {
           farTower(st === 'glass' ? curt : win, win, plain, plainP, b, L, wall, roof, FAR_LAND_Y, lit);
           continue;
         }
