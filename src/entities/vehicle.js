@@ -386,11 +386,22 @@ export function wallBounce(c, mass = 0) {
   return 0.2 / (1 + c / 25) + k * CRASH_FEEL.bounce / (1 + q * q);
 }
 
-// Offset of collision circle i (0 front, 1 middle, 2 rear) along the car.
-function circleOffset(spec, i) {
+// The body against static shapes is a row of circles of radius width / 2
+// along the car, front to rear. Three for a car; a long body (bus, fire
+// truck, box truck) gets more, so that no two neighbors are more than
+// BODY_GAP radii apart: with three a bus left 2.2 m between its circles,
+// where a post or a building's corner went right through its side.
+const BODY_GAP = 1.8;
+export function bodyCircles(spec) {
   const r = spec.width / 2;
   const half = Math.max(0, spec.length / 2 - r);
-  return i === 0 ? half : i === 1 ? 0 : -half;
+  return half > BODY_GAP * r ? 2 * Math.ceil(half / (BODY_GAP * r)) + 1 : 3;
+}
+// Offset of collision circle i of n (0 the front) along the car.
+function circleOffset(spec, i, n = 3) {
+  const r = spec.width / 2;
+  const half = Math.max(0, spec.length / 2 - r);
+  return half - (2 * half * i) / (n - 1);
 }
 
 // Move toward target by at most step.
@@ -1407,7 +1418,7 @@ function bump(v, close) {
   v.rollV += (v.id % 2 ? 1 : -1) * k * 0.5;
 }
 
-// Resolve the three body circles against static geometry. Returns the
+// Resolve the body circles (bodyCircles) against static geometry. Returns the
 // largest normal closing speed of this sub-step (0 if none). A breakable
 // prop met faster than its breakSpeed shears off (collision.breakShape):
 // the car loses its `slow` share of speed and goes on through.
@@ -1418,8 +1429,9 @@ function collideStatic(v, col) {
   const y = Number.isFinite(v.y) ? v.y : 0;
   let maxClose = 0;
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
-  for (let i = 0; i < 3; i++) {
-    const off = circleOffset(s, i);
+  const nc = bodyCircles(s);
+  for (let i = 0; i < nc; i++) {
+    const off = circleOffset(s, i, nc);
     const ox = ch * off, oz = sh * off;
     const cx = v.x + ox, cz = v.z + oz;
     let res = col.resolveCircle(cx, cz, r, y);
@@ -1659,50 +1671,104 @@ export function wheelBottomY(v, i) {
   return y + Math.tan(v.gPitch || 0) * lo - Math.tan(v.gRoll || 0) * la + dy;
 }
 
-// Vehicle-vs-vehicle contact using the same 3 circles per car. Separates
-// the deepest overlapping pair by inverse mass and applies an impulse.
-export function collideVehicles(a, b) {
+// Vehicle-vs-vehicle contact. Each body is a capsule: the spine from the
+// front circle to the rear circle (circleOffset) with radius width / 2,
+// the same outline the static circles trace, without the gaps between
+// them (three circles let a motorbike through the middle of a bus).
+// Separates the pair by inverse mass and applies an impulse.
+//
+// With `col` (the static collision world) the separation moves each car
+// in short steps against the buildings and props (shove), so a car rammed
+// into a wall stays out of it; whatever share of the push the wall takes
+// from one car goes to the other, so a car pinned to a wall pushes the
+// rammer back instead of the two staying inside each other.
+let CP_AX = 0, CP_AZ = 0, CP_BX = 0, CP_BZ = 0; // closest spine points (offsets from each center)
+// Squared distance between the two spines (sets CP_*), Ericson's
+// segment-segment closest points.
+function spineGap2(ax, az, ah, ha, bx, bz, bh, hb) {
+  const ux = Math.cos(ah) * ha, uz = Math.sin(ah) * ha; // a's spine from a - u to a + u
+  const wx = Math.cos(bh) * hb, wz = Math.sin(bh) * hb;
+  const d1x = -2 * ux, d1z = -2 * uz, d2x = -2 * wx, d2z = -2 * wz; // front to rear
+  const rx = ax + ux - (bx + wx), rz = az + uz - (bz + wz);
+  const A = d1x * d1x + d1z * d1z, E = d2x * d2x + d2z * d2z, F = d2x * rx + d2z * rz;
+  let s = 0, t = 0;
+  if (A < 1e-9 && E < 1e-9) { s = 0; t = 0; } else if (A < 1e-9) {
+    t = clamp(F / E, 0, 1);
+  } else {
+    const C = d1x * rx + d1z * rz;
+    if (E < 1e-9) s = clamp(-C / A, 0, 1); else {
+      const B = d1x * d2x + d1z * d2z, den = A * E - B * B;
+      s = den > 1e-9 ? clamp((B * F - C * E) / den, 0, 1) : 0;
+      t = (B * s + F) / E;
+      if (t < 0) { t = 0; s = clamp(-C / A, 0, 1); } else if (t > 1) { t = 1; s = clamp((B - C) / A, 0, 1); }
+    }
+  }
+  CP_AX = ux + d1x * s; CP_AZ = uz + d1z * s;
+  CP_BX = wx + d2x * t; CP_BZ = wz + d2z * t;
+  const dx = bx + CP_BX - (ax + CP_AX), dz = bz + CP_BZ - (az + CP_AZ);
+  return dx * dx + dz * dz;
+}
+const spineHalf = (s) => Math.max(0, s.length / 2 - s.width / 2);
+
+// Moves v by (dx, dz) in steps of at most MAX_SUBSTEP_MOVE, resolving the
+// static shapes after each, so a push never carries it through a wall.
+function shove(v, dx, dz, col) {
+  const d = Math.hypot(dx, dz);
+  if (!(d > 0)) return;
+  if (!col) { v.x += dx; v.z += dz; return; }
+  const n = Math.min(20, Math.ceil(d / MAX_SUBSTEP_MOVE));
+  for (let k = 0; k < n; k++) {
+    v.x += dx / n;
+    v.z += dz / n;
+    collideStatic(v, col);
+  }
+}
+
+export function collideVehicles(a, b, col = null) {
   const dx0 = b.x - a.x, dz0 = b.z - a.z;
   const rr = a.radius + b.radius;
   if (dx0 * dx0 + dz0 * dz0 >= rr * rr) return false;
   const sa = a.spec, sb = b.spec;
-  const ra = sa.width / 2, rb = sb.width / 2;
-  const cha = Math.cos(a.heading), sha = Math.sin(a.heading);
-  const chb = Math.cos(b.heading), shb = Math.sin(b.heading);
-  let best = 0, bnx = 0, bnz = 0, boax = 0, boaz = 0, bobx = 0, bobz = 0;
-  for (let i = 0; i < 3; i++) {
-    const oa = circleOffset(sa, i);
-    const oax = cha * oa, oaz = sha * oa;
-    for (let k = 0; k < 3; k++) {
-      const ob = circleOffset(sb, k);
-      const obx = chb * ob, obz = shb * ob;
-      const dx = b.x + obx - (a.x + oax), dz = b.z + obz - (a.z + oaz);
-      const d2 = dx * dx + dz * dz;
-      const rs = ra + rb;
-      if (d2 >= rs * rs) continue;
-      const d = Math.sqrt(d2);
-      const depth = rs - d;
-      if (depth <= best) continue;
-      best = depth;
-      if (d > 1e-6) {
-        bnx = dx / d;
-        bnz = dz / d;
-      } else {
-        bnx = 1;
-        bnz = 0;
-      }
-      boax = oax; boaz = oaz; bobx = obx; bobz = obz;
-    }
+  const rs = sa.width / 2 + sb.width / 2;
+  const g2 = spineGap2(a.x, a.z, a.heading, spineHalf(sa), b.x, b.z, b.heading, spineHalf(sb));
+  if (g2 >= rs * rs) return false;
+  const boax = CP_AX, boaz = CP_AZ, bobx = CP_BX, bobz = CP_BZ;
+  const d = Math.sqrt(g2);
+  let bnx, bnz;
+  if (d > 1e-6) {
+    bnx = (b.x + bobx - a.x - boax) / d;
+    bnz = (b.z + bobz - a.z - boaz) / d;
+  } else {
+    const dc = Math.hypot(dx0, dz0);
+    if (dc > 1e-6) { bnx = dx0 / dc; bnz = dz0 / dc; } else { bnx = 1; bnz = 0; }
   }
-  if (best <= 0) return false;
+  const best = rs - d;
   const ima = 1 / sa.mass, imb = 1 / sb.mass;
   const sum = ima + imb;
   // Positional separation, mass weighted (and kept for the unsticking).
-  const pa = best * (ima / sum), pb = best * (imb / sum);
-  a.x -= bnx * pa;
-  a.z -= bnz * pa;
-  b.x += bnx * pb;
-  b.z += bnz * pb;
+  let pa = best * (ima / sum), pb = best * (imb / sum);
+  if (col) {
+    // A share the walls hold back from one car goes to the other.
+    const ax0 = a.x, az0 = a.z;
+    shove(a, -bnx * pa, -bnz * pa, col);
+    const ma = -((a.x - ax0) * bnx + (a.z - az0) * bnz);
+    if (ma < pa) pb += pa - ma;
+    pa = ma;
+    const bx0 = b.x, bz0 = b.z;
+    shove(b, bnx * pb, bnz * pb, col);
+    const mb = (b.x - bx0) * bnx + (b.z - bz0) * bnz;
+    if (mb < pb) {
+      const ax1 = a.x, az1 = a.z;
+      shove(a, -bnx * (pb - mb), -bnz * (pb - mb), col);
+      pa -= (a.x - ax1) * bnx + (a.z - az1) * bnz;
+    }
+    pb = mb;
+  } else {
+    a.x -= bnx * pa;
+    a.z -= bnz * pa;
+    b.x += bnx * pb;
+    b.z += bnz * pb;
+  }
   a.pushX = (a.pushX || 0) - bnx * pa;
   a.pushZ = (a.pushZ || 0) - bnz * pa;
   b.pushX = (b.pushX || 0) + bnx * pb;
@@ -1733,6 +1799,56 @@ export function collideVehicles(a, b) {
     damageVehicle(b, dmg * kb, 'crash', a);
   }
   return true;
+}
+
+// Fast pairs (no tunnelling): the step's check only sees where the two
+// ended up, so two cars closing faster than their thickness per step could
+// meet and pass in one step (a motorbike head on into a bus at 40 m/s each
+// came out the far side). Before collideVehicles, a pair whose relative
+// move this step is more than the thinner one's half width is checked at
+// points along the step (from px, pz, pheading, set before the step by
+// core/camfollow.js keepShown); at the first point where they touch, both
+// are put back there (and settled against the walls when `col` is
+// given), so collideVehicles meets them face to face.
+// Returns true when it moved them. A sleeping car stands still, and a car
+// that moved further than its speed allows (a respawn, a reset) is not
+// swept: its last position says nothing about its path.
+const SWEEP_MAX = 24;
+function sweepable(v, dt) {
+  if (v.asleep) return true;
+  if (!Number.isFinite(v.px) || !Number.isFinite(v.pz)) return false;
+  const mx = v.x - v.px, mz = v.z - v.pz;
+  const lim = Math.hypot(v.vx, v.vz) * dt * 1.5 + 0.5;
+  return mx * mx + mz * mz <= lim * lim;
+}
+export function sweepVehicles(a, b, dt, col = null) {
+  if (!sweepable(a, dt) || !sweepable(b, dt)) return false;
+  const ax0 = a.asleep ? a.x : a.px, az0 = a.asleep ? a.z : a.pz, bx0 = b.asleep ? b.x : b.px, bz0 = b.asleep ? b.z : b.pz;
+  const amx = a.x - ax0, amz = a.z - az0, bmx = b.x - bx0, bmz = b.z - bz0;
+  const rmx = bmx - amx, rmz = bmz - amz; // relative move of b
+  const rel2 = rmx * rmx + rmz * rmz;
+  const sa = a.spec, sb = b.spec;
+  const thin = Math.min(sa.width, sb.width) / 2;
+  if (rel2 <= thin * thin) return false;
+  // Broad reject: the centers' closest approach over the step.
+  const r0x = bx0 - ax0, r0z = bz0 - az0;
+  const tc = clamp(-(r0x * rmx + r0z * rmz) / rel2, 0, 1);
+  const cx = r0x + rmx * tc, cz = r0z + rmz * tc, rr = a.radius + b.radius;
+  if (cx * cx + cz * cz >= rr * rr) return false;
+  const rs = sa.width / 2 + sb.width / 2, ha = spineHalf(sa), hb = spineHalf(sb);
+  const ah0 = !a.asleep && Number.isFinite(a.pheading) ? a.pheading : a.heading, bh0 = !b.asleep && Number.isFinite(b.pheading) ? b.pheading : b.heading;
+  const ahd = angleDiff(a.heading, ah0), bhd = angleDiff(b.heading, bh0);
+  const n = Math.min(SWEEP_MAX, Math.ceil(Math.sqrt(rel2) / thin));
+  for (let k = 1; k < n; k++) {
+    const f = k / n;
+    const axf = ax0 + amx * f, azf = az0 + amz * f, bxf = bx0 + bmx * f, bzf = bz0 + bmz * f;
+    if (spineGap2(axf, azf, ah0 + ahd * f, ha, bxf, bzf, bh0 + bhd * f, hb) >= rs * rs) continue;
+    a.x = axf; a.z = azf; a.heading = ah0 + ahd * f;
+    b.x = bxf; b.z = bzf; b.heading = bh0 + bhd * f;
+    if (col) { collideStatic(a, col); collideStatic(b, col); }
+    return true;
+  }
+  return false;
 }
 
 // The 4 world-space corners: front-right, front-left, rear-left, rear-right.
