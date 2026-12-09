@@ -13,6 +13,10 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.22.0 (2026-12-09)
+
+Steering wheel fix, motor shop pictures and how-to, shop navigation, walking pace, traffic off walking streets, police keep chasing, and the burn-in fixes (staged tile reveal, chase camera, shop panel error, parked aircraft, stunt landing, texture release). Details in the entries below. Open items are in the Burn-in entry.
+
 ## Fix: traffic keeps off the walking-only streets (2026-12-08; not released)
 Still wrong:
 - Not played by hand or on a phone. No version bump. Proof is node (`test/traffic-ped.test.js`) and `seen play-d --quick` (PASS; D2 136.2 s as before, never spotted, nearest 36 m, furthest 55 m (was 56); D1 8.5 s (was 8.9), D3 10.2 s (was 11.1), 203,196 triangles (was 201,822), 135 calls, 58 programs. The small moves are South Beach traffic spawning elsewhere: the spawn list no longer holds the walking streets, so the same seeded draws land on other roads).

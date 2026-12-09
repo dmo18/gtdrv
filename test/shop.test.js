@@ -158,7 +158,7 @@ test('shop panel: an outfit won since the last visit gets its button (it threw, 
     return e;
   };
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  const doc = { createElement: node, head: node('head'), documentElement: node('html'), getElementById: () => null, querySelector: () => null };
+  const doc = { createElement: node, createTextNode: (t) => ({ nodeType: 3, textContent: String(t), children: [], dataset: {} }), head: node('head'), documentElement: node('html'), getElementById: () => null, querySelector: () => null };
   Object.defineProperty(globalThis, 'document', { value: doc, configurable: true, writable: true });
   try {
     const root = node('div');
