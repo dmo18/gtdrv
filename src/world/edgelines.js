@@ -146,6 +146,7 @@ export function createEdgeLayer(city) {
 
   // Raw segments of one cell: flat Float64 list (x0, z0, x1, z1) and tags.
   const raw = new Map();
+  const EMPTY_RAW = Object.freeze({ segs: NO_ITEMS, tags: NO_ITEMS, shapes: NO_ITEMS });
   const vals = new Float64Array((N + 1) * (N + 1));
   const stats = { cells: 0, segments: 0, walls: 0 };
   function rawCell(cx, cz) {
@@ -183,7 +184,9 @@ export function createEdgeLayer(city) {
     }
     // Pier rails: the long sides and the far end, where they stand over water.
     for (let p = 0; p < piers.length; p++) pierRails(piers[p], cx, cz, segs, tags);
-    r = { segs, tags, shapes: null };
+    // (A cell with no line, most of the map, shares one record: a long
+    // drive keeps one per cell it passed.)
+    r = segs.length ? { segs, tags, shapes: null } : EMPTY_RAW;
     raw.set(key, r);
     stats.cells++;
     stats.segments += tags.length;
