@@ -386,3 +386,21 @@ test('DRIVE: the chase view follows the car within 0.15 s, looks a few degrees i
   for (let i = 0; i < 10; i++) chase.update(t, 1 / 60, null, null);
   assert.ok(Math.abs(chase.viewYaw() - 0.4) < 1e-6, `hood looks straight ahead (${chase.viewYaw()})`);
 });
+
+test('a sliding car: the chase camera looks half way between the nose and the travel (0.25.x power slide)', async () => {
+  const { SLIDE_CAM } = await import('../src/render/chasecam.js');
+  assert.equal(SLIDE_CAM, 0.5);
+  const cam = new THREE.PerspectiveCamera(62, 2, 0.5, 1800);
+  const chase = createChaseCamera(cam);
+  chase.setMode('car');
+  const vehicle = { slide: 0 };
+  const t = { x: 0, z: 0, y: 0, heading: 0.3, pitch: 0, roll: 0, speed: 35, height: 1.2, vehicle };
+  chase.snap(t);
+  vehicle.slide = 0.26; // the nose 15 degrees into the turn past the travel
+  for (let i = 0; i < 120; i++) chase.update(t, 1 / 60, null, null);
+  const h = chase.getLean().heading;
+  assert.ok(Math.abs(h - (0.3 - 0.13)) < 0.01, `camera heading ${h.toFixed(3)}`);
+  vehicle.slide = 0;
+  for (let i = 0; i < 120; i++) chase.update(t, 1 / 60, null, null);
+  assert.ok(Math.abs(chase.getLean().heading - 0.3) < 0.01, 'back on the nose once lined up');
+});

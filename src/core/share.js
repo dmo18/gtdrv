@@ -1,4 +1,4 @@
-// Sharing a photo or a replay clip (0.27.0): pure helpers, no DOM at import.
+// Sharing a photo or a replay clip (0.29.0): pure helpers, no DOM at import.
 // The phone's own share sheet (the Web Share API) when it can take a file,
 // otherwise the browser's download of a file made on the device. Nothing is
 // uploaded by the game: the player picks where it goes, and only when they tap.

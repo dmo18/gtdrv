@@ -129,6 +129,8 @@ export const LEAN = {
 // up to yawMax each way and pitchMax up or down; released, it springs
 // back with time constant `ret` (s) after `hold` s without drag when the
 // input has no `lookHeld` flag (keyboard, tests). Radians per pixel.
+// Share of a car's slide angle (v.slide) the chase camera turns back toward the travel.
+export const SLIDE_CAM = 0.5;
 export const LOOK = { drag: 0.006, yawMax: (110 * Math.PI) / 180, pitchMax: (25 * Math.PI) / 180, ret: 0.06, hold: 0.08 };
 // First-person framing: the hood's front edge sits at `hoodShare` of the
 // frame height from the bottom (the plan's 10 to 20 percent) by a small
@@ -798,7 +800,11 @@ export function createChaseCamera(camera) {
         // Chase views: a fixed lag, so the car's yaw shows (0.12 s times the
         // car class's camLag, core/feelprofile.js: a heavy truck swings wider).
         const tv = target.vehicle, lagK = tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1;
-        const diff = angleDiff(target.heading, camHeading);
+        // In a slide (the power slide or the handbrake's) the camera looks
+        // between the nose and the way the car is going (SLIDE_CAM of the
+        // slide off the nose), so the road ahead stays in view.
+        const sl = tv && tv.slide ? tv.slide : 0;
+        const diff = angleDiff(target.heading - SLIDE_CAM * sl, camHeading);
         const step = diff * (1 - Math.exp(-Math.max(0, dt) / (LEAN.yawLag * lagK)));
         // Back behind a car that has stopped reversing: a turn, not a whip.
         if (revHeld) { revHeld = false; catching = true; }

@@ -1,4 +1,4 @@
-// Highlights (0.27.0, shareable moments): the game notices a moment worth
+// Highlights (0.29.0, shareable moments): the game notices a moment worth
 // showing (a big jump, a police escape, a Heat Wave) and keeps the replay of
 // it; a small REPLAY chip shows for a few seconds and a tap plays it, where
 // CLIP turns it into a video to share. Never pauses or covers play: the

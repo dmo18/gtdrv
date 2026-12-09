@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.27.0 (2026-12-09): share photos and replay clips, highlight chip
+## 0.29.0 (2026-12-09): share photos and replay clips, highlight chip
 Owner strategy: shareable moments (stunts, chases, chain reactions) with optional native sharing that never interrupts play.
 What:
 - Photo mode SHARE (turquoise, beside SNAP): the last photo (one is taken first if there is none) goes to the phone's own share sheet (Web Share API with a file); where there is none the PNG is saved instead. Every saved or shared photo carries the brand mark bottom right: "Palmjacked" in yellow with a purple outline and coral drop, "#Palmjacked" under it (`src/ui/sharemark.js`, layout in `src/core/share.js` markLayout). The gallery thumbnail has no mark.
@@ -14,6 +14,14 @@ What:
 Proof: headless Chromium: a 10 s replay recorded to an H.264 MP4 (916x412, frames checked with ffmpeg, mark visible), photo PNG with mark, chip shown at 915x412 and 568x320 and its tap opens the kept clip. Tests: `test/share.test.js`, `test/highlights.test.js`.
 Still wrong: not tried on a phone (share sheet, MP4 recording speed on the S24).
 Review (fresh subagent): no critical or high findings; fixed a SHARE loop where a browser gives no Blob, an old photo kept after close, a stop racing a new recording, and the mark now drawn once per clip. Open (low): a rotation during recording stretches the clip. A clip is the whole replay (up to 20 s), recorded in real time, so it takes as long as it plays. The chip can sit under a reward card for a moment. The kept clip replaces the story's saved clip ("The Big Splash").
+
+## 0.28.0 (2026-12-09): the camera keeps the road in view in a slide
+Still wrong:
+- Not played on a phone. Proof is a node test of the camera and the smoke run.
+What:
+- With the power slide (0.25.0) the nose swings up to 15 degrees past the way the car is going, and the chase camera followed the nose, so the road ahead slid off to the side. In a slide (power slide or handbrake) the chase camera now looks half way between the nose and the travel (`SLIDE_CAM` in `src/render/chasecam.js`): the car shows its slide on screen and the road stays ahead. Hood and Cockpit views unchanged.
+
+
 
 ## 0.26.0 (2026-12-09): driving in two seconds
 Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
