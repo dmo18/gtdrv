@@ -12,6 +12,7 @@ import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
 import { findRespawnSpot } from './core/respawn.js';
 import { createLoop, STEP } from './core/loop.js';
+import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
@@ -80,7 +81,7 @@ import { createMenu } from './ui/menu.js';
 import { stepBoat, collideBoats } from './entities/boat.js';
 import { createBoatMesh, updateBoatMesh } from './render/boatmesh.js';
 import { createWater, createWakeTrail } from './render/water.js';
-import { stepAircraft, collideAircraft } from './entities/aircraft.js';
+import { stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
 import { createAircraftMesh, updateAircraftMesh } from './render/aircraftmesh.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from './entities/onfoot.js';
 // Tank (task 32): tracked craft, its mesh and the armor system.
@@ -349,7 +350,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
   const camTarget = { x: car.x, z: car.z, y: 0, heading: car.heading, pitch: 0, roll: 0, speed: 0, height: 1.2, vehicle: null };
   game.camHeading = car.heading;
   game.camTarget = camTarget;
-  chase.snap(camTarget);
+  chase.snap(camTarget, collision);
 
   injectStyles();
   const touch = createTouchControls(uiRoot, input);
@@ -724,9 +725,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
       if (v.asleep) continue;
-      v.px = v.x;
-      v.pz = v.z;
-      v.pheading = v.heading;
+      keepShown(v); // x, z, heading and the height before the step (core/camfollow.js)
       const controls = v === p.vehicle ? input : v.controls || null;
       game.kinds[v.kind].step(v, controls, dt, game.world);
       if (v.boostOn !== undefined && v.boostOn !== !!v.boostSeen) {
@@ -749,6 +748,18 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         const aAir = a.kind === 'plane' || a.kind === 'heli';
         const bAir = b.kind === 'plane' || b.kind === 'heli';
         if (aAir || bAir) {
+          // On the ground an aircraft and a car or tank meet body to body (collideGrounded),
+          // also when the aircraft is parked: it is solid to a car that drives into it.
+          if (aAir !== bAir && a.kind !== 'boat' && b.kind !== 'boat' && (aAir ? a : b).onGround !== false) {
+            const air = aAir ? a : b, o = aAir ? b : a;
+            if (collideGrounded(air, o)) {
+              const hard = Math.max(a.impact, b.impact) > 1;
+              a.asleep = false;
+              b.asleep = false;
+              if (hard) crash(a, b);
+            }
+            continue;
+          }
           // Only aircraft that are moving need checking against others.
           if (aAir && (a.driver || Math.abs(a.speed) > 1) && collideAircraft(a, b)) {
             b.asleep = false;
@@ -919,7 +930,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
       if (v.kind === 'car' && v.mesh) setVehicleLights(v.mesh, { brake: v.brake > 0.1 || v.handbrake, siren: false, time: game.time });
       camTarget.x = v.px + (v.x - v.px) * alpha;
       camTarget.z = v.pz + (v.z - v.pz) * alpha;
-      camTarget.y = v.py + (v.y - v.py) * alpha;
+      camTarget.y = shownY(v, alpha);
       // Between the two steps like the place (a 120 Hz screen draws two frames a step: the heading stood still on one and jumped on the next).
       camTarget.heading = v.kind === 'car' && Number.isFinite(v.pheading) ? v.pheading + angleDiff(v.heading, v.pheading) * alpha : v.heading;
       camTarget.pitch = v.kind === 'car' ? 0 : v.pitch;
@@ -972,11 +983,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         hud.setPrompt(typeof want === 'string' ? want : want ? `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}` : null);
       }
     }
+    const camCol = (game.interiors && game.interiors.world && game.interiors.world.collision) || collision; // SB:D2 inside a room its walls hold the camera
     if (snapCam) {
       snapCam = false;
-      chase.snap(camTarget);
+      chase.snap(camTarget, camCol); // the cut is placed in the world it is in now (out of a shop: the street's walls)
     }
-    chase.update(camTarget, dt, input, (game.interiors && game.interiors.world && game.interiors.world.collision) || collision); // SB:D2 inside a room its walls hold the camera
+    chase.update(camTarget, dt, input, camCol);
     if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.

@@ -25,6 +25,7 @@ const MAX_FLIGHT = 12; // s: safety net
 // The sides of a ramp (the owner's 0.19.0 report "the ramp is glitching"):
 export const SIDE_STEP = 0.45; // m: a ramp's side this far above a craft is a wall to it (a lower one is a step it takes)
 export const SIDE_BODY = 0.9; // m: at most this much of a craft's half width is kept out as well
+const FALL_EASE = 0.25; // m a step a craft that fell onto a low solid is moved off it
 const SIDE_OUT = 2; // m/s a craft whose body reaches in over a side is eased out
 const SIDE_TURN = 2.5; // rad/s a craft driving into a side at an angle is turned along it, at most
 const DROP_MIN = 0.3; // m: a craft that leaves a ramp higher than this falls to the ground
@@ -189,18 +190,46 @@ export function createStunts(game, opts = {}) {
       if (s > 0.35) inR = 1;
       else if (s < -0.35) inR = -1;
     }
+    const y0 = st.y;
     stepAir(st, dt, inP, inR);
     // Walls and buildings taller than the craft's height stop it.
     const col = v.kind === 'boat' ? game.waterCollision : game.collision;
     if (col && col.resolveCircle) {
-      const res = col.resolveCircle(st.x, st.z, (v.radius || 2) * 0.5, st.y);
-      if (res.x !== st.x || res.z !== st.z) {
-        st.x = res.x;
-        st.z = res.z;
-        st.vx *= 0.2;
-        st.vz *= 0.2;
-        st.crashed = true;
+      const r = (v.radius || 2) * 0.5;
+      let res = col.resolveCircle(st.x, st.z, r, st.y);
+      // A prop that gives way (a bench, a fence, a sign) gives way to a craft in the air as
+      // it does to one on the street: it used to stop a falling car like a wall.
+      for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
+        const b = res.brk;
+        if (!(Math.sqrt(st.vx * st.vx + st.vz * st.vz) > b.brk.breakSpeed)) break;
+        col.breakShape(b, st.vx, st.vz, v);
+        const keep = 1 - (b.brk.slow || 0);
+        st.vx *= keep;
+        st.vz *= keep;
+        v.propHits = (v.propHits || 0) + 1;
+        res = col.resolveCircle(st.x, st.z, r, st.y);
       }
+      if (res.x !== st.x || res.z !== st.z) {
+        const rx = res.x, rz = res.z;
+        // Coming down onto a low solid it was clear above a step ago (a planter, a low
+        // wall): it is eased off it (FALL_EASE a step), not put beside it in one step
+        // (1.4 m in the burn-in soak).
+        if (!st.easing && st.y < y0 && !col.resolveCircle(st.x, st.z, r, y0).hit) st.easing = true;
+        let ex = rx - st.x, ez = rz - st.z;
+        const d = Math.sqrt(ex * ex + ez * ez);
+        if (st.easing && d > FALL_EASE) {
+          ex *= FALL_EASE / d;
+          ez *= FALL_EASE / d;
+        }
+        st.x += ex;
+        st.z += ez;
+        // The crash takes its speed (once, while it is eased off).
+        if (!st.easing || !st.crashed) {
+          st.vx *= 0.2;
+          st.vz *= 0.2;
+        }
+        st.crashed = true;
+      } else if (st.easing) st.easing = false;
     }
     v.x = st.x;
     v.z = st.z;

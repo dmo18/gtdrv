@@ -58,6 +58,7 @@ export function createStorySlice(game) {
   let van = null, sports = null, truck = null;
   let rampSpot = null;
   let clubX = 0, clubZ = 0;
+  const SPORTS_PRE_M = 90, SPORTS_STRAY_M = 20; // m: A3's car is put out with the player this far off; moved this far it is put back
 
   // ---- props ----
   const scene = game.scene || null;
@@ -240,8 +241,10 @@ export function createStorySlice(game) {
       const st = story.placeOf('A3');
       if (st) {
         clubX = st.x; clubZ = st.z;
+        const x = st.x + Math.cos(st.heading) * SPORTS_AHEAD, z = st.z + Math.sin(st.heading) * SPORTS_AHEAD;
+        // The car put there beforehand (waitSports) counts while it still stands at the club or the player sits in it.
+        if (sports && !sports.removed && !sports.wrecked && game.player.vehicle !== sports && Math.hypot(sports.x - x, sports.z - z) > SPORTS_STRAY_M) { sports.home = null; drop(sports); sports = null; }
         if (!sports || sports.removed || sports.wrecked) {
-          const x = st.x + Math.cos(st.heading) * SPORTS_AHEAD, z = st.z + Math.sin(st.heading) * SPORTS_AHEAD;
           clearNear(x, z, 10);
           sports = addCar('sports', x, z, st.heading, 0x1d2a44);
           if (sports) sports.asleep = true;
@@ -311,6 +314,29 @@ export function createStorySlice(game) {
   if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: A1_SKIP_TO, coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
   if (on && S2) why.A2 = story.register('A2', content('A2', S2, { par: A2_PAR }));
   if (on && S3) why.A3 = story.register('A3', content('A3', S3, { par: A3_PAR }));
+
+  // A3's car stands at the club before the mission begins (the burn-in,
+  // docs/BURNIN.md: it was made when the mission began, 23 m in front of the
+  // player who had just walked up, in plain view, in every story run). It is
+  // put there while the player is too far off to see it appear; a player who
+  // never went that far still gets it at the start, as before.
+  let sportsWait = 0;
+  function waitSports(dt) {
+    sportsWait -= dt;
+    if (sportsWait > 0) return;
+    sportsWait = 0.5;
+    if (!S3 || mine || story.active || (sports && !sports.removed && !sports.wrecked)) return;
+    if (!story.medal('A2') || story.medal('A3')) return;
+    const st = story.placeOf('A3'), p = game.player;
+    if (!st || !p) return;
+    const x = st.x + Math.cos(st.heading) * SPORTS_AHEAD, z = st.z + Math.sin(st.heading) * SPORTS_AHEAD;
+    if (Math.hypot(p.x - x, p.z - z) < SPORTS_PRE_M) return;
+    const vs = game.vehicles;
+    for (let i = 0; vs && i < vs.length; i++) if (!vs[i].removed && !vs[i].traffic && Math.hypot(vs[i].x - x, vs[i].z - z) < 5) return; // something stands there
+    clearNear(x, z, 10);
+    sports = addCar('sports', x, z, st.heading, 0x1d2a44);
+    if (sports) sports.asleep = true;
+  }
 
   function endMine() {
     if (mine === 'A1') teardownA1();
@@ -390,6 +416,7 @@ export function createStorySlice(game) {
       if (hitGap > 0) hitGap -= dt;
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
+      waitSports(dt);
       if (rewards) rewards.step();
       if (houses) houses.step();
     },
