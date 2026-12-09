@@ -3,7 +3,8 @@
 // CORNER_DIST m, holding fire), at any star level. 1 or 2 stars: pulled over
 // with a warning, as before. 3 stars and up: busted: a small fine by the
 // wallet's rule (never below zero), the stars clear, a card, the player is
-// let go at home or down the road, and a story mission takes its retry path.
+// let go nearby (home only when it is close, never back across the map), and a
+// story mission takes its retry path.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateCity } from '../src/world/citygen.js';
@@ -18,6 +19,7 @@ import {
   CORNER_TIME, CORNER_DIST, CORNER_UNITS, ARREST_FROM, BUST_NONE, BUST_WARNING, BUST_ARREST,
 } from '../src/core/heat.js';
 import { createPolice } from '../src/systems/police.js';
+import { HOME_NEAR } from '../src/core/respawn.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { RETRY_TIME } from '../src/core/mission.js';
 import { regionCity } from './regionfixture.js';
@@ -165,8 +167,8 @@ test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let g
     game.events.on('policeBusted', (e) => got.policeBusted.push({ ...e }));
     const cards = [];
     game.story = { active: null, showCard: (info) => { cards.push({ title: info.title, lines: info.lines.slice() }); return true; } };
-    // Home: a road spot 300 m up the start street.
-    const home = { x: city.spawn.x + 300, z: city.spawn.z, heading: 0 };
+    // Home: a road spot 150 m up the start street (within HOME_NEAR).
+    const home = { x: city.spawn.x + 150, z: city.spawn.z, heading: 0 };
     game.homeSpot = (out) => { out.x = home.x; out.z = home.z + 8; out.heading = 0; out.sx = home.x; out.sz = home.z; out.sh = home.heading; out.house = 'room6'; return true; };
     let snaps = 0;
     game.snapCam = () => { snaps++; };
@@ -199,6 +201,39 @@ test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let g
   }
 });
 
+test('system: busted far from home is let go nearby, never sent back to the start', () => {
+  const game = fakeGame();
+  const sys = createPolice(game);
+  const kinds = [];
+  game.events.on('busted', (k) => kinds.push(k));
+  // The only safehouse sits at the start, far beyond HOME_NEAR from the bust.
+  const start = { x: city.spawn.x, z: city.spawn.z };
+  let asked = 0;
+  game.homeSpot = (out) => { asked++; out.x = start.x; out.z = start.z; out.heading = 0; out.sx = start.x; out.sz = start.z; out.sh = 0; out.house = 'room6'; return true; };
+  // The curbside rule (combat.respawnSpot): the nearest road node.
+  game.combat = { respawnSpot: (x, z, out) => {
+    let best = Infinity;
+    for (const n of city.nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d < best) { best = d; out.x = n.x; out.z = n.z; } }
+    return out;
+  } };
+  // Drive the car far from the start first.
+  const pv = game.player.vehicle;
+  const far = city.nodes.reduce((a, n) => (Math.hypot(n.x - start.x, n.z - start.z) > HOME_NEAR + 300 && Math.hypot(n.x - start.x, n.z - start.z) < Math.hypot(a.x - start.x, a.z - start.z) ? n : a), { x: 1e9, z: 1e9 });
+  assert.ok(far.x < 1e9, 'a road node far from the start');
+  pv.x = pv.px = far.x; pv.z = pv.pz = far.z;
+  game.player.x = far.x; game.player.z = far.z;
+  const t = corner(game, sys, 3, 12, CORNER_TIME + 1);
+  assert.ok(t < Infinity, 'busted');
+  assert.ok(asked >= 1, 'home was considered');
+  assert.equal(sys.lastBust.home, false, 'not taken home');
+  assert.equal(sys.lastBust.moved, true);
+  assert.deepEqual(kinds, ['arrest']);
+  const d = Math.hypot(pv.x - far.x, pv.z - far.z);
+  assert.ok(d < 150, `let go near the bust (${d.toFixed(1)} m off)`);
+  assert.ok(Math.hypot(pv.x - start.x, pv.z - start.z) > HOME_NEAR, 'not at the start');
+  assert.ok(pv.driver === 'player', 'still at the wheel');
+});
+
 test('system: the fine never takes the balance below zero; with no card the line is a toast', () => {
   const game = fakeGame(100);
   const sys = createPolice(game);
@@ -220,8 +255,9 @@ test('system: the fine never takes the balance below zero; with no card the line
 test('system: cornered at 1 or 2 stars is the old warning, with no fine and no move', () => {
   const game = fakeGame();
   const sys = createPolice(game);
-  const fails = [];
+  const fails = [], kinds = [];
   game.events.on('fail', (r) => fails.push(r));
+  game.events.on('busted', (k) => kinds.push(k));
   game.homeSpot = () => { throw new Error('a warning moves nobody'); };
   const before = game.wallet.balance;
   const x0 = game.player.vehicle.x;
@@ -229,6 +265,7 @@ test('system: cornered at 1 or 2 stars is the old warning, with no fine and no m
   assert.ok(Math.abs(t - CORNER_TIME) < 0.1, String(t));
   assert.equal(game.wallet.balance, before);
   assert.deepEqual(fails, ['Pulled over']);
+  assert.deepEqual(kinds, ['warning'], 'a warning, so the flow run is kept');
   assert.ok(game.toasts.some((x) => x.startsWith('Pulled over!')));
   assert.equal(game.player.vehicle.x, x0);
   assert.equal(sys.lastBust.time, -1, 'no arrest');

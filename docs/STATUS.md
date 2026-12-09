@@ -13,6 +13,17 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.23.1 (2026-12-09): busted, reload and respawn
+
+D: being pulled over or busted reset everything and put him back at the start line; reload did nothing; respawn must work.
+What:
+- Busted (3 stars and up) now lets you go close to where it happened. A safehouse takes you in only when it is within 250 m (`HOME_NEAR`, src/core/respawn.js); before, the nearest open safehouse won from anywhere, and early on that is Room 6 by the start. The same rule now covers being knocked out.
+- Pulled over (1 or 2 stars) costs nothing: the flow run is kept. Busted costs the small fine plus a share of the unbanked flow run, like a hard crash (`flow.bust`), never the whole run. The police now say which it was (`busted` event: 'warning' or 'arrest'). Missions and street events still treat either as a fail, as before.
+- RELOAD always answers on the HUD: "Reloading", "Magazine full" (the usual case with unlimited ammo, which used to look like a dead button), "Nothing to reload" for the wrench. The reload itself already worked.
+- RESPAWN in a car or boat also clears a jump in progress (the stunt flight, ramp height, body tilt) and, when no road is within 150 m, looks out to 600 m before leaving the craft behind.
+Still wrong:
+- Not played by hand on a phone. Proof is node tests (bust, reload-respawn, loop-systems) and a headless Chromium probe of the RELOAD and RESPAWN buttons.
+
 ## 0.22.0 (2026-12-09)
 
 Steering wheel fix, motor shop pictures and how-to, shop navigation, walking pace, traffic off walking streets, police keep chasing, and the burn-in fixes (staged tile reveal, chase camera, shop panel error, parked aircraft, stunt landing, texture release). Details in the entries below. Open items are in the Burn-in entry.

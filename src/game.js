@@ -624,12 +624,24 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
     const combat = game.combat;
     const keepCraft = !!v && !v.wrecked && (v.kind === 'car' || v.kind === 'boat');
     if (keepCraft) {
-      findRespawnSpot(city, collision, v.x, v.z, v.kind === 'boat' ? 'boat' : 'car', legalSpot);
+      const kind = v.kind === 'boat' ? 'boat' : 'car';
+      findRespawnSpot(city, collision, v.x, v.z, kind, legalSpot);
+      // Far off road or far up the shore: look wider before leaving the craft behind.
+      if (!legalSpot.ok) findRespawnSpot(city, collision, v.x, v.z, kind, legalSpot, 600);
       if (legalSpot.ok) {
         v.x = v.px = legalSpot.x;
         v.z = v.pz = legalSpot.z;
         v.vx = v.vz = v.speed = v.yawRate = 0;
         if (v.vy !== undefined) v.vy = 0;
+        // Mid jump: back on the ground, level, out of the stunt's flight.
+        if (v.air && v.air.on) v.air.on = false;
+        if (kind === 'car' && v.y !== undefined) v.y = 0;
+        v.airPitch = v.airRoll = 0;
+        v.stuntRamp = false;
+        v.rampH = 0;
+        v.pitch = v.roll = v.pitchV = v.rollV = 0;
+        v.asleep = false;
+        v.meshDirty = true;
         v.throttle = v.brake = 0;
         v.health = v.spec.health;
         v.onFire = false;

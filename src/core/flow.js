@@ -144,7 +144,23 @@ export function createFlow(emit = null) {
     return lost;
   };
 
-  // Wrecked, busted or downed: the whole run is gone.
+  // Busted by the police: a share of the run and its tiers, like a hard
+  // crash, never the whole run (a warning costs nothing: systems/flow.js).
+  // Returns the points lost.
+  st.bust = function bust() {
+    if (st.tier === 1 && !(st.run > 0)) return 0;
+    endWave();
+    const lost = Math.round(st.run * CRASH_LOSS);
+    st.run -= lost;
+    st.tier = Math.max(1, st.tier - CRASH_TIERS);
+    st.meter = 0;
+    st.hold = 0;
+    st.still = 0;
+    say('bust', lost, st.tier);
+    return lost;
+  };
+
+  // Wrecked or downed: the whole run is gone.
   st.wipe = function wipe() {
     const lost = st.run;
     const had = lost > 0 || st.tier > 1;

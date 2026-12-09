@@ -21,13 +21,14 @@
 // - Anything that hurts calls `damage(game, target, amount, source, kind)`.
 // - Craft-specific weapon logic (tank turret, fighter, police heli) plugs
 //   into CRAFT_HOOKS below (tasks 32 and 33 fill them).
+import { HOME_NEAR } from '../core/respawn.js';
 import { createRng } from '../core/rng.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { setDamageRule, getDamageRule, createVehicle } from '../entities/vehicle.js';
 import { createEvents } from '../core/events.js';
 import { createCollisionWorld } from '../world/collision.js';
 import {
-  RULES, WEAPONS, MOUNTS, createArms, nextWeapon, selectWeapon, startReload, stepArms, tryUse, USE_NO, USE_LAST,
+  RULES, WEAPONS, MOUNTS, createArms, nextWeapon, selectWeapon, startReload, reloadRefusal, stepArms, tryUse, USE_NO, USE_LAST,
   isThrown, createCraftArms, mountFor, stepCraftArms, tryMount,
 } from '../core/weapons.js';
 import { MINE_MAX, MINE_LINK, mineBlast, mineRadius, mineScale, mineSafe, clusterMines } from '../core/mines.js';
@@ -2344,8 +2345,11 @@ export function createCombat(game, { seed = 23023 } = {}) {
   function respawn() {
     const w = game.player && game.player.walker;
     if (!w) return;
-    // Room 6 once the story has handed it over (systems/storyslice.js): home, not the street.
-    if (!(game.homeSpot && game.homeSpot(SPOT))) respawnSpot(w.x, w.z, SPOT);
+    // Room 6 once the story has handed it over (systems/storyslice.js): home
+    // when it is close (HOME_NEAR m), else a quiet street nearby, never back
+    // across the map to the start.
+    const x = w.x, z = w.z;
+    if (!(game.homeSpot && game.homeSpot(SPOT, x, z) && Math.hypot(SPOT.x - x, SPOT.z - z) <= HOME_NEAR)) respawnSpot(x, z, SPOT);
     reviveAt(SPOT.x, SPOT.z);
   }
 
@@ -2506,6 +2510,14 @@ export function createCombat(game, { seed = 23023 } = {}) {
     return true;
   }
 
+  // RELOAD always answers (a full magazine used to look like a dead button):
+  // a short line on the HUD, the weapon's name first.
+  function reloadSay(id, line, seconds) {
+    const h = game.hud;
+    if (!line || !h || !h.toast) return;
+    const wpn = WEAPONS[id];
+    h.toast(wpn && wpn.name ? wpn.name + ': ' + line : line, Math.max(1, Math.min(3, seconds || 1)), 'info');
+  }
   function playerControls(dt) {
     const p = game.player, input = game.input;
     const w = p && p.walker;
@@ -2556,7 +2568,10 @@ export function createCombat(game, { seed = 23023 } = {}) {
     }
     if (input.consume && input.consume('reload')) {
       const id = v ? w.arms.lastGun : w.arms.weapon;
-      if (startReload(w.arms, id)) emitReload(w, id);
+      if (startReload(w.arms, id)) {
+        emitReload(w, id);
+        reloadSay(id, 'Reloading', WEAPONS[id].reload);
+      } else reloadSay(id, reloadRefusal(w.arms, id), 1.2);
     }
     if (v && v.spec && (v.arms || (v.spec.mounts && v.spec.mounts.length)) && v.kind !== 'car' && v.kind !== 'boat') {
       craftControls(w, v, input, dt);
