@@ -16,7 +16,7 @@ import {
 } from '../core/replay.js';
 import { createReplayUi } from '../ui/replay.js';
 import { createClipRecorder } from '../ui/cliprec.js';
-import { shareOrSave, clipName, extFor } from '../core/share.js';
+import { shareOrSave, clipName, extFor, OUTRO_S, outroAlpha } from '../core/share.js';
 
 const SHOT_NAMES = SHOTS.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 
@@ -36,6 +36,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   // speed while it records) -> 'ready' (a tap shares the file: the share sheet
   // needs a fresh tap) -> 'idle' when the replay closes.
   let clipRec = null, clipState = 'idle', clipBlob = null, clipLoops = 0, clips = 0;
+  let outroT = -1; // s into the clip's end card (-1: not yet, -2: done, the file is being made)
   const ui = createReplayUi(doc, {
     pause: () => { if (clipState !== 'rec') player.togglePause(); },
     slow: () => { if (clipState !== 'rec') player.toggleSlow(); },
@@ -195,6 +196,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       }
       if (!clipRec.start()) return false;
       clipLoops = player.loops;
+      outroT = -1;
       setClip('rec');
       return true;
     },
@@ -238,11 +240,22 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         return;
       }
       if (!game.paused) game.paused = true; // something let go of the pause: playback never runs over a live world
+      // Recording: hold on the clip's last frame (not the wrap to its start), then the end card, then the file.
+      if (clipState === 'rec' && outroT === -1 && player.t + dt * player.speed >= src.duration) {
+        if (!player.paused) player.togglePause();
+        outroT = 0;
+      }
       player.step(dt);
-      if (clipState === 'rec' && player.loops !== clipLoops) {
-        clipLoops = player.loops; // once: the clip's end
-        if (!player.paused) player.togglePause(); // hold on the last frame while the file is made
-        finishClip();
+      if (clipState === 'rec' && outroT !== -2 && (outroT >= 0 || player.loops !== clipLoops)) {
+        if (outroT < 0) outroT = 0;
+        outroT += dt;
+        if (clipRec && clipRec.setOutro) clipRec.setOutro(outroAlpha(outroT));
+        if (outroT >= OUTRO_S) {
+          outroT = -2;
+          clipLoops = player.loops;
+          if (!player.paused) player.togglePause();
+          finishClip();
+        }
       }
       if (ui) ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
     },
