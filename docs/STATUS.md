@@ -13,6 +13,10 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.22.0 (2026-12-09)
+
+Steering wheel fix, motor shop pictures and how-to, shop navigation, walking pace, traffic off walking streets, police keep chasing, and the burn-in fixes (staged tile reveal, chase camera, shop panel error, parked aircraft, stunt landing, texture release). Details in the entries below. Open items are in the Burn-in entry.
+
 ## Fix: traffic keeps off the walking-only streets (2026-12-08; not released)
 Still wrong:
 - Not played by hand or on a phone. No version bump. Proof is node (`test/traffic-ped.test.js`) and `seen play-d --quick` (PASS; D2 136.2 s as before, never spotted, nearest 36 m, furthest 55 m (was 56); D1 8.5 s (was 8.9), D3 10.2 s (was 11.1), 203,196 triangles (was 201,822), 135 calls, 58 programs. The small moves are South Beach traffic spawning elsewhere: the spawn list no longer holds the walking streets, so the same seeded draws land on other roads).
@@ -53,7 +57,7 @@ Still wrong:
 - Out of breath (8 s of sprint) with the stick still on its ring, the walker now walks on at 1.6 m/s until the thumb eases off the ring (or RUN is lifted) and asks again. It does not jog: "sprint ... drops to walk" in `test/onfoot.test.js` pins the walk, so a steady jog after running dry would need that pin changed.
 - The stick ring stays lit while the out of breath walker walks.
 What:
-- Cause: held past the sprint ring, the sprint came back as soon as stamina reached a quarter, so the walker ran 2 s, walked 1.25 s and ran again for as long as the thumb stayed down (10 changes of pace in 40 s, 1.6 to 5.0 m/s). Also: the stick's sprint band (on 0.85, off 0.75) was narrower than a thumb's wobble, so a thumb near the ring flipped walk and run; a stick move cancelled a held RUN button; head on into a parked car's end the walker crawled at 0.2 m/s.
+- Cause: held past the sprint ring, the sprint came back as soon as stamina reached a quarter, so the walker ran 2 s, walked 1.25 s and ran again for as long as the thumb stayed down (10 changes of pace in 40 s, 1.6 to 5.0 m/s). Also: the stick's sprint band (on 0.85, off 0.75) was narrower than a thumb's wobble, so a thumb near the ring flipped walk and run; a stick move canceled a held RUN button; head on into a parked car's end the walker crawled at 0.2 m/s.
 - `src/entities/onfoot.js`: run dry, the sprint comes back only on a fresh ask (`letGo`); the stick magnitude is eased (0.06 s) and any stick past 0.75 is the full run while sprinting; cars and posts slide like walls, the slide floor 0.55 to 0.7 of the wanted pace (`pushCrafts`, no allocation). `src/core/input.js` `stickSprint` (on 0.85, off 0.6), used by `src/ui/touch.js`, which keeps the stick's and the RUN button's asks apart.
 - Proof: `test/onfoot-pace.test.js` (5, all fail on the old code); `seen footpace --quick` (new): 0 run-slow-run changes in every run (old: 4, 4, 4, 2), run band 0.3 percent (old up to 54); `seen feel --quick` passes, 60 programs. Pins unchanged, H4 included.
 
@@ -78,6 +82,17 @@ What:
 - Proof: `scripts/seen/play-hour.mjs` (`--quick`; `--from=<id>` and `--to=<id>` for one leg; `--programs` lists each mission's new shader programs). One scripted new game: the cold open slice (A1 to A3), then B1 to B4, E1 to E3, F1 to F4, A4, A5 and the 9 pm show, moving the player between missions as the other play scripts do but playing every objective.
 - Seen numbers (docs/seen/play-hour.json): A1 100.9 s gold, A2 122.5 s gold, A3 115.3 s gold, B1 139.1 s gold, B2 448.7 s bronze (1 miss), B3 42.3 s gold, B4 172.2 s gold, E1 69 s gold, E2 126.5 s gold, E3 180.2 s gold, F1 130.2 s gold, F2 148.1 s gold, F3 106.1 s gold, F4 152.6 s gold, A4 85.8 s gold, A5 208.4 s gold. 16 of 16 done in 42.5 min of game time (limit 80), 0 skips, 0 page errors, 1 show of 8 bursts at 9 pm, 5 taunts, 132 calls, 142,486 triangles, 58 programs (no helicopter shadow program left to leave out: aircraft cast no shadow now). Same numbers 3 runs in a row.
 - Tests: `test/finale.test.js` (19: lines, rams and mercy, lose clock and drop, fireworks and the hour hook, places on South Beach, A4 and A5 played through with a miss and retry each, act 2 with no stars, the three late encounters, no allocation per step, the A4 and A5 pars against the seen run).
+## Burn-in: 15 screen profiles, 2 hour soaks, and what they found (2026-12-08; not released)
+Still wrong:
+- Steps where the car moves 0.3 to 1.0 m further than its speed at low speed, 3 to 11 per soak, in clusters at one place; cause not found (not the static world, not a parked car, by node replay). The harness now records which part of the step moved the car, but that run was stopped for the release.
+- The last two camera fixes (pulled in ahead of a corner while backing up, the cut out of a shop) are proven in node only, not in a browser soak. One 0.5 m camera jump at standstill remains (desktop soak).
+- Heap grows 10 to 37 MB per game hour in the final soaks (limit 20): the lots' lazy collision shapes fill with the map and are never emptied, about 100 MB for all of South Beach. Bounded, not a leak, not changed.
+- The tablet soak on the final build was stopped half way. Nothing ran on a phone (software GL): no phone frame rate is claimed.
+- Single long frames (100 to 159 ms) that look like machine stalls are not explained; first use of the combat HUD and the map costs a 30 to 60 ms frame.
+What:
+- `scripts/burnin.mjs`: one headless page per profile, a scripted driver (city, highway, kicker, chase, boat, heli, shop, pause, map, photo, story A1 to A3), results in `docs/seen/burnin/`, table and findings in `docs/BURNIN.md`.
+- Fixed with node tests: shop panel error after a story outfit; four chase camera jumps (swing after reversing, backing toward a wall, carried onto a corner, cut out of a shop); street tiles staged in over frames; parked aircraft solid to cars and no throw when one gets a pilot; a falling car goes through a bench; shop figures give back their bone textures.
+- No z-fighting found, programs stay at 58 (cap 60), no page errors, save and reload ok in every run.
 
 ## 0.20.0 (2026-12-08)
 

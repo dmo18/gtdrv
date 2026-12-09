@@ -105,7 +105,7 @@ test('flight recorder: the report is short plain text in US units with no long d
   const rec = createFlightRecorder();
   drive(rec, 900, 1000 / 60, 13.4, (f, i) => { if (i === 500) { f.ms = 70; f.moved = 1 / 60; rec.tag(TAG.tile); } });
   const text = formatReport(rec, { version: '0.17.1', map: 'south-beach', width: 915, height: 412, dpr: 3.5, tier: 'Normal', ratio: 2.25, shed: 0, mode: 'car', settings: { steering: 'wheel', quality: 1, nested: { a: 1 } }, ua: 'test' });
-  assert.match(text, /^RUSTWATER FEEDBACK v0\.17\.1 south-beach\n/);
+  assert.match(text, /^PALMJACKED FEEDBACK v0\.17\.1 south-beach\n/);
   assert.match(text, /screen 915x412 at 3\.5x, tier Normal drawn at 2\.25x/);
   assert.match(text, /last 15\.\d s: 900 frames, 60 fps/);
   assert.match(text, /speed avg 30 max 30 mph/);
@@ -160,7 +160,7 @@ test('flight probe: samples play only, counts steps, tags events, never throws o
   frame();
   assert.ok(probe.rec.tags[61] & TAG.respawn);
   const text = probe.report({ version: '0.17.1', width: 780, height: 360, dpr: 1, ua: 'node' });
-  assert.match(text, /RUSTWATER FEEDBACK v0\.17\.1/);
+  assert.match(text, /PALMJACKED FEEDBACK v0\.17\.1/);
   assert.match(text, /errors: x\.render: boom \(x3\)/);
   assert.match(text, /marks \(s ago/);
   // A game with almost nothing on it still records.
@@ -168,7 +168,7 @@ test('flight probe: samples play only, counts steps, tags events, never throws o
   bare.step();
   bare.frame(1 / 60);
   assert.equal(bare.rec.count, 1);
-  assert.match(bare.report(), /RUSTWATER FEEDBACK/);
+  assert.match(bare.report(), /PALMJACKED FEEDBACK/);
 });
 
 test('flight probe: the report names the slowest system call', () => {

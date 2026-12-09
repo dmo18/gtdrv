@@ -15,7 +15,7 @@
 // People keep the shared person material and the car its own materials.
 // Built on entry, disposed on exit; update(dt) only moves what exists.
 import * as THREE from 'three';
-import { createPersonMesh, updatePersonMesh, PERSON_PALETTES } from './personmesh.js';
+import { createPersonMesh, updatePersonMesh, releasePersonMesh, PERSON_PALETTES } from './personmesh.js';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
 import { createWalker } from '../entities/onfoot.js';
 import { createVehicle } from '../entities/vehicle.js';
@@ -1053,7 +1053,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
       scene.remove(group);
       for (const g of geos) g.dispose();
       lit.dispose();
-      for (const p of people) scene.remove(p.mesh);
+      for (const p of people) releasePersonMesh(p.mesh);
       for (const m of mats) m.dispose();
       if (carMesh) {
         scene.remove(carMesh);

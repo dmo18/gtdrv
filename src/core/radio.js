@@ -42,7 +42,7 @@ export const canListen = (mode) => mode === 'car' || mode === 'boat';
 // DJ chatter for the talk station: funny, about the island and the people
 // who live on it. Short, so a caption fits a small strip.
 export const DJ_LINES = [
-  'Good evening, Rustwater. The gulls have voted and they want your fries.',
+  'Good evening, Miami. The gulls have voted and they want your fries.',
   'Traffic on the Long Causeway is moving at the speed of a thoughtful snail.',
   'Reminder: the lighthouse is not a drive-through, no matter what Big Hollis says.',
   'That was a song. This is a pause. Both are free.',
@@ -56,7 +56,7 @@ export const DJ_LINES = [
   'Remember, a handbrake turn is a hobby, not a commute.',
   'The mayor of the old quarter has lost his hat. It is on his head. We checked.',
   'Our traffic helicopter is a pigeon named Wendell. He is doing his best.',
-  'Rustwater Harbor reminds boaters that water is deeper in the middle. You are welcome.',
+  'Harbor patrol reminds boaters that water is deeper in the middle. You are welcome.',
   'Somebody has parked a boat on the traffic circle again. The traffic circle is fine, thank you.',
   'This next tune is dedicated to everyone who has ever honked at a pelican.',
   'Fun fact: the island has more lighthouses than lighthouse keepers. They are all on break.',
@@ -81,7 +81,7 @@ export const DJ_LINES = [
   'Somewhere out there, a donkey on Ferry Road is having the best day of his life.',
   'Back after this song, which has a trumpet. We were told there would be a trumpet.',
   'Keep both hands on the wheel and one eye on the pelican. Two if the pelican is large.',
-  'Rustwater is the only island where the lighthouse has its own fan club. Hi, fan club.',
+  'This is the only coast where the lighthouse has its own fan club. Hi, fan club.',
 ];
 
 // Short ad breaks (a jingle plays first). Invented products only.
@@ -122,7 +122,7 @@ export const HEADLINES = {
   D3: 'The Anchors\' publicist tried to shake the press at the red carpet. The press won.',
   D4: 'The Deco Dispatch expose is out. One copy went through a window at Club Undertow.',
   E1: 'Five crates of Anchors loot washed back to the pier. Auntie Brine is keeping the crates.',
-  E2: 'A smuggling boat beached itself at the Fontainebleau. The crew ran up the sand.',
+  E2: 'A smuggling boat beached itself at the Grand Crescent. The crew ran up the sand.',
   E3: 'The old ferry made it out. The Anchors\' party barge did not.',
   F1: 'Flyers fell on three hotel roofs. Oda Ferro would like her broom back.',
   F2: 'A helicopter left an oceanfront roof with three cases and two stars. Then no stars.',

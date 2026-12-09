@@ -87,7 +87,7 @@ export const VAN_AHEAD = 16; // m ahead of the start in the lane: where the van 
 export const A2_DROPS = [
   { key: 'd1', text: 'Cake to Collins and 7th', lost: 'Cake lost before 7th Street', at: { street: 'Collins Avenue', cross: '7th Street' }, limit: 75 },
   { key: 'd2', text: 'Cake to Collins and 11th', lost: 'Cake lost before 11th Street', at: { street: 'Collins Avenue', cross: '11th Street' }, limit: 65 },
-  { key: 'd3', text: 'Cake to the Villa Casa', lost: 'Cake lost before the Villa', at: { street: 'Ocean Drive', front: 'THE VILLA CASA' }, limit: 55 },
+  { key: 'd3', text: 'Cake to Casa Coral', lost: 'Cake lost before Casa Coral', at: { street: 'Ocean Drive', front: 'CASA CORAL' }, limit: 55 },
 ];
 export function a2Stages(resolve) {
   const out = [{ key: 'van', kind: 'board', text: 'Take the hotel van', vehicle: 'van', checkpoint: true }];

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
+import { BRAND_RENAMES } from '../src/world/brandnames.js';
 import { planFronts, emitFront, countSink, signText, usableName, glyph, STREET, TABLE_CURB_MIN, TRI_NEAR, TRI_FAR, STYLES } from '../src/world/sbfronts.js';
 
 const city = regionCity('south-beach');
@@ -24,12 +25,21 @@ test('at least 40 fronts on Ocean Drive, names unique, map names used', () => {
   assert.ok(fronts.length >= 40, `fronts ${fronts.length}`);
   const names = fronts.map((f) => f.name);
   assert.equal(new Set(names).size, names.length);
-  for (const want of ['THE COLONY HOTEL', 'THE CARLYLE', 'PARK CENTRAL HOTEL', 'LESLIE HOTEL', 'CARDOZO HOTEL', 'HOTEL BREAKWATER', 'NEWS CAFE', 'CLEVELANDER HOTEL']) {
+  for (const want of ['CORAL CROWN HOTEL', 'THE LARKSPUR', 'PARKSIDE HOTEL', 'THE CORDELIA', 'HOTEL SEABREAK', 'SUNRISE CAFE', 'FLAMINGO CLUB']) {
     const f = fronts.find((q) => q.name === want);
     assert.ok(f && f.real, want);
   }
-  // A map name on a sign is the map's own name for that footprint.
-  for (const f of fronts) if (f.real) assert.equal(signText(city.fpNames.get(f.fp).name), f.name);
+  // A real business name from the map never reaches a sign.
+  assert.ok(!names.includes('LESLIE HOTEL'));
+  // A named front shows the map's name only when it is one of the game's
+  // invented names; a real business name is swapped for an invented one.
+  const invented = new Set(BRAND_RENAMES.map((r) => r[1]));
+  for (const f of fronts) {
+    if (!f.real) continue;
+    const src = city.fpNames.get(f.fp).name;
+    if (invented.has(src)) assert.equal(signText(src), f.name);
+    else assert.notEqual(signText(src), f.name, src);
+  }
 });
 
 test('every front lies in front of its footprint and faces the street', () => {
@@ -89,9 +99,9 @@ test('the plan is the same every time (seeded)', () => {
 test('sign text and names', () => {
   assert.equal(signText('The Gabriel Miami South Beach, Curio Collection by Hilton'), 'THE GABRIEL');
   assert.equal(signText('Esmé Miami Beach'), 'ESME');
-  assert.equal(signText('Clevelander South Beach Hotel and Bar'), 'CLEVELANDER HOTEL');
+  assert.equal(signText('Flamingo Club'), 'FLAMINGO CLUB');
   assert.ok(!usableName('Walgreens') && !usableName('Burger King') && !usableName('14th Street') && !usableName(''));
-  assert.ok(usableName('News Cafe'));
+  assert.ok(usableName('Sunrise Cafe'));
   for (const f of fronts) {
     assert.ok(f.name.length >= 3 && f.name.length <= 22, f.name);
     for (const ch of f.name) assert.ok(ch === ' ' || glyph(ch).length > 0, `no glyph for "${ch}" in ${f.name}`);

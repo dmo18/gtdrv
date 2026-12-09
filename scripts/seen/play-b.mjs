@@ -8,7 +8,7 @@
 //     finish down Lincoln Road, and it must be first;
 //   - B3 Midnight Mile: Ocean Drive at night, 14th to 5th, first through the
 //     speed line;
-//   - B4 Title Fight: 5th Street up Collins to the Fontainebleau against the
+//   - B4 Title Fight: 5th Street up Collins to the Grand Crescent against the
 //     champion, two stars from 17th, the roadblock at 30th; it must finish
 //     (a champion first is a restart at the last checkpoint, and counts as a miss).
 // Every 10 steps of a race each rival on the street is measured the way

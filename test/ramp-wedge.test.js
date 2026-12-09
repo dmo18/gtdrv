@@ -16,8 +16,11 @@ import assert from 'node:assert/strict';
 import { createEvents } from '../src/core/events.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createVehicle, stepVehicle, collideVehicles, VEHICLE_SPECS } from '../src/entities/vehicle.js';
-import { makeSpot, rampHeight, rampUnder, carsClear, RAMP_LAND } from '../src/world/stunts.js';
+import { makeSpot, rampHeight, rampUnder, carsClear, RAMP_LAND, RAMP_RUN, RAMP_PARK_GAP } from '../src/world/stunts.js';
 import { createStunts, SIDE_STEP } from '../src/systems/stunts.js';
+import { jumpDistance, JUMP_CAP } from '../src/core/streetevents.js';
+import { keepShown, shownY } from '../src/core/camfollow.js';
+import { readFileSync } from 'node:fs';
 import { createParkedCars } from '../src/systems/parked.js';
 import { placeEvents, eventRamps } from '../src/world/eventspots.js';
 import { rectRectDepth } from '../src/world/footprint.js';
@@ -40,7 +43,7 @@ function drive(cars, spots, steps, controls, each) {
   let crashes = 0;
   for (let i = 0; i < steps; i++) {
     for (const v of cars) {
-      v.px = v.x; v.pz = v.z; v.py = v.y; v.pheading = v.heading;
+      keepShown(v); // as the game's loop does it (game.js)
       v.ps = Math.hypot(v.vx, v.vz);
       if (v.asleep) continue;
       stepVehicle(v, v === cars[0] ? controls : null, DT, world);
@@ -231,4 +234,98 @@ test('South Beach: curb spaces lie inside the Ocean Drive jump ramp, and no park
   assert.ok(car.removed, 'the parked car under the new ramp is gone');
   assert.ok(p.stats.offRamp >= 1);
   ramps.pop();
+});
+
+// The burn-in (docs/BURNIN.md, 15 screen profiles): the scripted driver took
+// the Ocean Drive Kicker straight at 41 mph and, 18 m past the ramp's middle
+// and still 1.4 m up, met the roof of a drawn curb car: the flight stops a
+// craft at anything taller than its height (systems/stunts.js stepFlight),
+// so it lost four fifths of its speed in one step, was put 0.5 m aside, the
+// camera jumped 1.5 ft and a jump event there ends in "Bad landing". The
+// curb lane runs on under the flight line on both sides of the ramp. Now no
+// car parks in a land ramp's landing run (world/stunts.js RAMP_RUN).
+test('South Beach: no parked car, live or drawn, stands in the landing run of a ramp', () => {
+  const city = regionCity('south-beach');
+  const ramps = [...(city.rampSpots || []).filter((r) => !r.water && !r.event), ...eventRamps(placeEvents(city))];
+  const kicker = ramps.find((r) => Math.hypot(r.x - 4856.7, r.z - 389.6) < 0.5);
+  // The run is as long as the fastest flight a jump event asks for, and a car.
+  assert.ok(RAMP_RUN >= jumpDistance(JUMP_CAP, kicker.angle, kicker.height) + 5, 'the run covers a jump event\'s longest flight');
+  // The rule itself: a car on the ramp's line 30 m past its middle is in the run, one beside the line is not.
+  const on = (al, lat) => rampUnder([kicker], kicker.x + kicker.ax * al - kicker.az * lat, kicker.z + kicker.az * al + kicker.ax * lat, kicker.heading, 2.6, 1, RAMP_PARK_GAP, RAMP_RUN);
+  assert.equal(on(30, 0), kicker);
+  assert.equal(on(-60, 1.5), kicker);
+  assert.equal(on(30, 6), null, 'the lane beside the run keeps its cars');
+  assert.equal(on(kicker.half + RAMP_RUN + 6, 0), null, 'past the run cars park again');
+  assert.equal(rampUnder([kicker], kicker.x + kicker.ax * 30, kicker.z + kicker.az * 30, kicker.heading, 2.6, 1), null, 'without a run only the ramp itself counts');
+
+  const W = buildWorld('south-beach', city);
+  const inRun = (x, z, yaw, hl, hw) => ramps.some((r) => rectRectDepth(x, z, yaw, hl, hw, r.x, r.z, r.heading, r.half + RAMP_RUN, r.width / 2) > 0);
+  const fill = (spots, al) => {
+    const g = makeFightGame({ city, collision: W.collision, px: kicker.x + kicker.ax * al, pz: kicker.z + kicker.az * al });
+    g.clock = 13;
+    g.kinds = { car: {}, boat: {}, plane: {}, heli: {}, tank: {} };
+    g.stunts = { spots };
+    const p = createParkedCars(g);
+    for (let i = 0; i < 300; i++) { g.time += 0.1; p.fixedUpdate(0.1); }
+    return { g, p };
+  };
+  // The cause: without the rule cars park under the flight line (seen from both ends of the run).
+  let under = 0;
+  for (const al of [-25, 40]) {
+    const { g, p } = fill([], al);
+    under += g.vehicles.filter((v) => v.parked && inRun(v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2)).length;
+    const f = p.curbField;
+    for (let i = 0; i < f.n; i++) if (inRun(f.x[i], f.z[i], f.yaw[i], 2.0, 0.9)) under++;
+  }
+  assert.ok(under >= 2, `${under} parked cars in a landing run without the rule`);
+  let drawn = 0;
+  for (const al of [-25, 40, -70]) {
+    const { g, p } = fill(ramps, al);
+    const live = g.vehicles.filter((v) => v.parked);
+    assert.ok(live.length >= 10, `${live.length} live parked cars near (the street keeps its cars)`);
+    for (const v of live) assert.ok(!inRun(v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2), `a ${v.spec.id} parked in a landing run at ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`);
+    const f = p.curbField;
+    drawn += f.n;
+    for (let i = 0; i < f.n; i++) assert.ok(!inRun(f.x[i], f.z[i], f.yaw[i], 2.0, 0.9), `a drawn curb car in a landing run at ${f.x[i].toFixed(1)}, ${f.z[i].toFixed(1)}`);
+  }
+  assert.ok(drawn > 0, 'drawn curb cars near');
+});
+
+// The burn-in's camera trace over the Kicker (docs/BURNIN.md): the height
+// the camera follows was alpha * y, because a car's height before the step
+// was never kept (py stood at 0). On a screen that draws two frames a step
+// it went 1.36, 0.02, 0.07 ... 0.63, 2.69, 2.46, 0.01, 2.57 m while the car
+// rose and fell smoothly, and the camera moved 2.5 ft up in one frame.
+test('in a jump the height the camera follows stays between the car\'s heights of the last two steps (it was alpha * y)', () => {
+  const sp = makeSpot('stunt_t', 'T', 4856.7, 389.6, 1.764, RAMP_LAND, false);
+  const c = Math.cos(sp.heading), s = Math.sin(sp.heading);
+  const v = createVehicle('sedan', sp.x - c * 30, sp.z - s * 30, sp.heading);
+  v.vx = c * 40 * MPH; v.vz = s * 40 * MPH; v.speed = 40 * MPH;
+  let top = 0, worst = 0, worstOld = 0, last = 0, maxMove = 0, frames = 0;
+  let before = 0;
+  drive([v], [sp], 420, gas(1), (i) => {
+    // Two drawn frames a step (a 120 Hz screen), then uneven ones: the share of the step drawn.
+    for (const alpha of i % 7 === 3 ? [0.03, 0.31, 0.9] : [0.5, 1]) {
+      const y = shownY(v, alpha);
+      const lo = Math.min(before, v.y), hi = Math.max(before, v.y);
+      worst = Math.max(worst, lo - y, y - hi);
+      worstOld = Math.max(worstOld, Math.abs(alpha * v.y - (before + (v.y - before) * alpha)));
+      if (frames++) maxMove = Math.max(maxMove, Math.abs(y - last));
+      last = y;
+    }
+    if (v.y > top) top = v.y;
+    before = v.y;
+  });
+  assert.ok(top > 2, `the car flew (${top.toFixed(2)} m up)`);
+  assert.ok(worstOld > 1, `the old height was up to ${worstOld.toFixed(2)} m off`);
+  assert.ok(worst <= 1e-9, `the height followed is ${worst.toFixed(3)} m outside the last two steps`);
+  assert.ok(maxMove < 0.25, `the height followed moves ${maxMove.toFixed(2)} m between two frames`);
+  // A sleeping craft is not stepped: it stands at its own height, whatever was kept.
+  assert.equal(shownY({ y: 1.5, py: 0, asleep: true }, 0.3), 1.5);
+  assert.equal(shownY({ y: 1.5 }, 0.3), 1.5);
+  // The game's loop keeps it for every craft before its step, and the camera and the drawn car use it.
+  const game = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.match(game, /keepShown\(v\);/);
+  assert.match(game, /camTarget\.y = shownY\(v, alpha\);/);
+  assert.match(readFileSync(new URL('../src/render/vehiclemesh.js', import.meta.url), 'utf8'), /const y = shownY\(v, alpha\);/);
 });

@@ -131,7 +131,7 @@ test('road graph: one network with at least 95 % of the junctions; the airfield 
 
 test('shoreDist: land probes positive, bay probes negative, smooth and finite', () => {
   const land = {
-    'Freedom Tower': [-1061, -55], 'Brickell City Centre': [-1216, 1458], 'Brickell Key': [-502, 1407],
+    'Freedom Tower': [-1061, -55], 'Twin Spires': [-1216, 1458], 'Brickell Key': [-502, 1407],
     'Watson Island': [450, -600], Edgewater: [-923, -2316], Overtown: [-1630, -102], 'PortMiami': [400, 300],
   };
   const sea = { 'Bay off Bayfront Park': [-300, 600], 'Bay north of Watson Island': [400, -1500], 'Bay by Margaret Pace Park': [-300, -1200], 'Bay east of Edgewater': [-200, -2000] };

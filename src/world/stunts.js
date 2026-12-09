@@ -90,14 +90,23 @@ export function carsClear(a, b) {
 // A car footprint (center, yaw, half length and width) on a land ramp, with
 // `margin` m to spare: no parked car stands there (systems/parked.js).
 export const RAMP_PARK_GAP = 0.4;
-export function rampUnder(spots, x, z, yaw, hl, hw, margin = RAMP_PARK_GAP) {
+// The landing run: this far past a land ramp's foot, both ways, in the
+// ramp's own width, nothing is parked either (the burn-in, docs/BURNIN.md: on
+// Ocean Drive the curb lane runs on under the flight line, and a car that
+// took the Kicker straight at 40 mph met the roof of a parked one 18 m on,
+// still 1.4 m up: stopped dead in the air, the camera jumped and the jump
+// event ended in "Bad landing"). 70 m is the flight of the fastest run a
+// jump event asks for (core/streetevents.js JUMP_CAP, 33 m/s: 61 m) and a
+// car's length.
+export const RAMP_RUN = 70;
+export function rampUnder(spots, x, z, yaw, hl, hw, margin = RAMP_PARK_GAP, run = 0) {
   if (!spots) return null;
   for (let i = 0; i < spots.length; i++) {
     const s = spots[i];
     if (s.water) continue;
-    const dx = x - s.x, dz = z - s.z, reach = s.r + margin + hl + hw;
+    const dx = x - s.x, dz = z - s.z, reach = s.r + margin + hl + hw + run;
     if (dx * dx + dz * dz > reach * reach) continue;
-    if (rectRectDepth(x, z, yaw, hl, hw, s.x, s.z, s.heading, s.half + margin, s.width / 2 + margin) > 0) return s;
+    if (rectRectDepth(x, z, yaw, hl, hw, s.x, s.z, s.heading, s.half + margin + run, s.width / 2 + margin) > 0) return s;
   }
   return null;
 }

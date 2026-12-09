@@ -294,3 +294,52 @@ test('A3: take the sports car, two stars, get away, park at the lift; the sports
   const bay = f.slice.bayCar, home = f.slice.home;
   assert.ok(bay && bay.spec.id === 'sports' && Math.hypot(bay.x - home.bay.x, bay.z - home.bay.z) < 0.5, 'the sports car in the bay');
 });
+
+// The burn-in (docs/BURNIN.md): A3's sports car was made when the mission
+// began, 23 m in front of the player, in plain view, in every story run.
+test('A3: the sports car stands at the club before the mission, put there while the player is far off', () => {
+  const f = fakeGame();
+  const g = f.game;
+  finishA1(f);
+  const st = f.story.placeOf('A3');
+  const count = () => g.vehicles.filter((v) => v.spec.id === 'sports').length;
+  // Not before A2 is done.
+  place(g, st.x + 300, st.z, 0); step(f, 90);
+  assert.equal(count(), 0);
+  g.progress.story.done.A2 = 'gold';
+  g.events.emit('storyDone', {});
+  // Near the club nothing appears.
+  place(g, st.x + 40, st.z, 0); step(f, 90);
+  assert.equal(count(), 0, 'no car appears with the player 40 m away');
+  // Far off it is put there, asleep, and only once.
+  place(g, st.x + 300, st.z, 0); step(f, 90);
+  assert.equal(count(), 1);
+  const car = f.slice.sports;
+  assert.ok(car && car.asleep && Math.hypot(car.x - st.x, car.z - st.z) < 20, 'at the club');
+  step(f, 300);
+  assert.equal(count(), 1);
+  // The mission takes that car: none is made at the start.
+  exitCar(g);
+  startAt(f, 'A3');
+  assert.equal(f.slice.sports, car);
+  assert.equal(count(), 1);
+  g.enterVehicle(car); step(f, 2);
+  assert.equal(f.story.run.stage, 1);
+});
+test('A3: a car that was moved from the club before the mission is put back at the start', () => {
+  const f = fakeGame();
+  const g = f.game;
+  finishA1(f);
+  g.progress.story.done.A2 = 'gold';
+  g.events.emit('storyDone', {});
+  const st = f.story.placeOf('A3');
+  place(g, st.x + 300, st.z, 0); step(f, 90);
+  const car = f.slice.sports;
+  assert.ok(car);
+  car.x += 80; // pushed down the street
+  exitCar(g);
+  startAt(f, 'A3');
+  const now = f.slice.sports;
+  assert.ok(now && now !== car && Math.hypot(now.x - st.x, now.z - st.z) < 20, 'a car at the club');
+  assert.ok(car.removed, 'the strayed one is gone');
+});

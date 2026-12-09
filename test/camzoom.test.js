@@ -4,12 +4,13 @@
 // everywhere here is 0.3 m (1 ft) a frame at 60 frames a second.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zoomStep, zoomRoom, fanLimit, ZOOM } from '../src/core/camfollow.js';
+import { zoomStep, zoomRoom, fanLimit, fanReach, leadLimit, swingStep, SWING, ZOOM, LEAD } from '../src/core/camfollow.js';
 import { CAM_JUMP_M } from '../src/core/flightrec.js';
-import { createCollisionWorld } from '../src/world/collision.js';
+import { createCollisionWorld, fillPropCollision, fillEdgeCollision } from '../src/world/collision.js';
 import { createChaseCamera } from '../src/render/chasecam.js';
 import { createRng } from '../src/core/rng.js';
 import { buildWorld } from '../scripts/collision-sweep.mjs';
+import { readFileSync } from 'node:fs';
 
 const DT = 1 / 60;
 const FOOT = 0.3;
@@ -233,4 +234,196 @@ test('South Beach, the hotel plaza at 4857, 339: slow drives round the walls, ca
     assert.equal(inside, 0);
   }
   assert.ok(pulledAll > 300, `the walls did pull the camera in (${pulledAll} frames)`);
+});
+
+test('fanReach and swingStep: the fan allows less for a fast swing, the catch-up turn is capped and slower while pulling in', () => {
+  assert.equal(fanReach(0), ZOOM.fanK);
+  assert.equal(fanReach(0.5), ZOOM.fanK);
+  assert.equal(fanReach(-0.5), ZOOM.fanK);
+  assert.ok(Math.abs(fanReach(4) - ZOOM.inMax * 0.8 / 4) < 1e-9);
+  assert.equal(fanReach(-4), fanReach(4));
+  for (let w = 0.1; w < 14; w += 0.1) assert.ok(fanReach(w) * w <= Math.max(ZOOM.fanK * w, ZOOM.inMax * 0.8) + 1e-9 && fanReach(w) <= ZOOM.fanK);
+  assert.equal(fanLimit(3, 0.42, 4), 3 + 4 * (0.42 - ZOOM.fanStep));
+  assert.equal(fanLimit(3, -0.42), fanLimit(3, 0.42, ZOOM.fanK));
+  assert.equal(swingStep(0.001, DT), 0.001);
+  assert.ok(Math.abs(swingStep(1, DT) - SWING.rate * DT) < 1e-12);
+  assert.ok(Math.abs(swingStep(-1, DT) + SWING.rate * DT) < 1e-12);
+  assert.ok(Math.abs(swingStep(1, DT, true) - SWING.slow * DT) < 1e-12);
+  assert.equal(swingStep(1, 0), 0);
+  assert.ok(SWING.slow < ZOOM.inMax / ZOOM.fanK && SWING.slow < SWING.rate);
+});
+
+test('South Beach: a car that stops reversing beside a building: the camera swings back behind it without a jump (the burn-in: 1.1 to 1.4 m)', () => {
+  const w = buildWorld('south-beach');
+  fillPropCollision(w.city, w.collision);
+  fillEdgeCollision(w.city, w.collision);
+  const col = w.collision;
+  // Where the burn-in saw it: story A2 on Collins Avenue (780x360 at night) and the turn leg in portrait.
+  const spots = [[4803.7, 152.35, 3.06], [4908, -56, 1.6]];
+  let worstAll = 0, slowest = 0;
+  for (const [X, Z, HD] of spots) {
+    for (const hz of [120, 60, 30]) {
+      const dt = 1 / hz, lim = Math.max(0.3048, ZOOM.inMax * dt * 1.02);
+      for (let k = 0; k < 24; k++) {
+        const { cam, chase } = carCam();
+        const t = { x: X, z: Z, y: 0, heading: -Math.PI + (k / 24) * 2 * Math.PI, pitch: 0, roll: 0, speed: -3.5, height: 1.2 };
+        chase.snap(t);
+        // Reversing over 2 m/s the camera holds its heading; the car turns; then it slows and the camera follows.
+        for (let i = 0; i < hz; i++) chase.update(t, dt, null, col);
+        t.heading = HD;
+        for (let i = 0; i < hz / 2; i++) chase.update(t, dt, null, col);
+        let prev = gapOf(cam, t), worst = 0, done = -1;
+        for (let i = 0; i < hz * 6; i++) {
+          t.speed = Math.min(0, -3.5 + (i / hz) * 6);
+          chase.update(t, dt, null, col);
+          const g = gapOf(cam, t);
+          worst = Math.max(worst, Math.abs(g - prev));
+          prev = g;
+          let d = Math.atan2(t.z - cam.position.z, t.x - cam.position.x) - HD;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          if (done < 0 && Math.abs(d) < 0.15) done = i / hz;
+        }
+        assert.ok(worst <= lim, `${X}, ${Z} at ${hz} Hz from ${t.heading.toFixed(2)}: camera step ${worst.toFixed(2)} m (limit ${lim.toFixed(2)})`);
+        assert.ok(done >= 0, `${X}, ${Z} at ${hz} Hz, turn ${k}: the camera got back behind the car`);
+        worstAll = Math.max(worstAll, worst);
+        slowest = Math.max(slowest, done);
+      }
+    }
+  }
+  console.log(`# swing back after reversing: largest camera step ${worstAll.toFixed(2)} m over 144 swings, back behind the car within ${slowest.toFixed(1)} s (before: 31 of 72 jumped, up to 1.38 m)`);
+  assert.ok(slowest < 5, `back behind the car within ${slowest.toFixed(1)} s`);
+});
+
+// The 2 hour soak: backing up at 20 mph (8.9 m/s) toward a wall, the camera (it stays behind
+// the car while it reverses) reached the wall first and was pulled in 1.13 m in one frame.
+// The ease ran its rate behind a distance that shrank at the car's speed, so the eased
+// point got into the wall and the last resort moved it. Now the ease keeps up (zoomStep lead).
+test('chase camera: reversing fast toward a wall, the camera is pulled in at the car\'s speed, never in one move (it was 1.13 m)', () => {
+  for (const hz of [120, 60, 30]) {
+    for (const v of [4, 8.9, 11]) {
+      const col = createCollisionWorld();
+      col.addBox(-61, -40, -60, 40, 22, 'building');
+      const { cam, chase } = carCam();
+      const dt = 1 / hz;
+      const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: -v, height: 1.2 };
+      chase.snap(t);
+      let prev = gapOf(cam, t), worst = 0, inside = 0, near = prev;
+      // Until the car's tail is at the wall.
+      while (t.x > -57) {
+        t.x -= v * dt;
+        chase.update(t, dt, null, col);
+        const g = gapOf(cam, t);
+        worst = Math.max(worst, Math.abs(g - prev));
+        prev = g;
+        near = Math.min(near, g);
+        if (col.heightAt(cam.position.x, cam.position.z, ZOOM.thin) > cam.position.y) inside++;
+      }
+      const lim = Math.max(FOOT, ZOOM.inMax * dt * 1.02);
+      assert.ok(near < 4, `${v} m/s at ${hz} Hz: the wall pulled the camera in (${near.toFixed(2)} m)`);
+      assert.ok(worst <= lim, `${v} m/s at ${hz} Hz: largest camera step ${worst.toFixed(3)} m (limit ${lim.toFixed(2)})`);
+      assert.equal(inside, 0, `${v} m/s at ${hz} Hz: never inside the wall`);
+    }
+  }
+});
+
+test('zoomStep: a wanted distance that shrinks steadily is followed at its own speed (lead), within the same caps', () => {
+  // Without a lead the ease trails a distance closing at 9 m/s by 9 / inRate = 0.75 m.
+  let cur = 6.4, want = 6.4, lag = 0;
+  for (let i = 0; i < 40; i++) { want -= 9 * DT; cur = zoomStep(cur, want, DT); lag = Math.max(lag, cur - want); }
+  assert.ok(lag > 0.5, `trails by ${lag.toFixed(2)} m without it`);
+  cur = 6.4; want = 6.4; lag = 0;
+  for (let i = 0; i < 40; i++) { want -= 9 * DT; const c2 = zoomStep(cur, want, DT, Infinity, 9 * DT); assert.ok(cur - c2 <= ZOOM.inMax * DT + 1e-9 && cur - c2 <= ZOOM.stepMax + 1e-9); cur = c2; lag = Math.max(lag, cur - want); }
+  assert.ok(lag < 0.01, `keeps up with it (${lag.toFixed(3)} m)`);
+  // Never past the wanted distance, never over the caps, nothing for a lead when the distance is already there.
+  assert.equal(zoomStep(5, 4.99, DT, Infinity, 3), 4.99);
+  assert.ok(Math.abs(zoomStep(6, 1, DT, Infinity, 3) - (6 - ZOOM.inMax * DT)) < 1e-9);
+  assert.equal(zoomStep(5, 5, DT, Infinity, 3), 5);
+  assert.ok(Math.abs(zoomStep(6, 1, 0.25, Infinity, 3) - (6 - ZOOM.stepMax)) < 1e-9);
+});
+
+// The 2 hour soak: 0.59 m camera jump on foot a moment after leaving a shop (South Beach,
+// map 4836, 471). The cut out of the room was placed with the walls of the room (the world
+// of the last update), so the camera stood behind the shop front and the last resort pulled
+// it in a few frames later. The cut now gets the world the camera is in.
+test('chase camera: a cut between worlds (out of a shop) is placed with the new world\'s walls, no jump after it (it was up to 3.9 m)', () => {
+  const w = buildWorld('south-beach');
+  const col = w.collision;
+  fillPropCollision(w.city, col);
+  fillEdgeCollision(w.city, col);
+  const room = createCollisionWorld();
+  let cuts = 0;
+  for (const [x0, z0, hd] of [[4826, 485, 5.89], [4824, 457, 0.79], [4828, 463, 1.18], [4830, 471, 5.89]]) {
+    for (const given of [false, true]) {
+      const cam = fakeCamera();
+      const chase = createChaseCamera(cam);
+      chase.setMode('foot');
+      chase.setShake(0);
+      const t = { x: x0, z: z0, y: 0, heading: hd, pitch: 0, roll: 0, speed: 6, height: 1.5, vehicle: null, boost: 0, dt: -1 };
+      // Inside the room first: its (empty) world is the last one seen.
+      chase.snap(t, room);
+      chase.update(t, DT, null, room);
+      if (given) chase.snap(t, col); else chase.snap(t);
+      let prev = gapOf(cam, t), worst = 0;
+      const c = Math.cos(hd), s = Math.sin(hd);
+      for (let i = 0; i < 120; i++) {
+        const r = col.resolveCircle(t.x + c * 6 * DT, t.z + s * 6 * DT, 0.4, 0);
+        t.x = r.x; t.z = r.z;
+        chase.update(t, DT, null, col);
+        const g = gapOf(cam, t);
+        worst = Math.max(worst, Math.abs(g - prev));
+        prev = g;
+      }
+      if (given) assert.ok(worst <= FOOT, `at ${x0}, ${z0}: largest camera step after the cut ${worst.toFixed(2)} m`);
+      else if (worst > FOOT) cuts++;
+    }
+  }
+  assert.ok(cuts >= 3, 'without the world given these spots jump (the test would notice a change of the spots)');
+  // The game hands the cut the world it hands the update.
+  const src = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.match(src, /chase\.snap\(camTarget, camCol\)/);
+  assert.match(src, /chase\.update\(camTarget, dt, input, camCol\)/);
+});
+
+// The 2 hour soaks, three times: backing up at 20 mph the camera (it stays where it was while
+// the car reverses) was pulled in 1.1 to 1.4 m in one frame. South Beach, map 4822, 490: the
+// car goes west, the camera north-east of it; its line is carried sideways onto a building's
+// corner at the car's speed, so the free distance drops 3 m from one frame to the next. The
+// line is now also looked at from where the car will be (core/camfollow.js LEAD).
+test('chase camera: carried sideways onto a corner (backing up at 20 mph at map 4822, 490), it is pulled in ahead of time, never in one move (it was 1.44 m)', () => {
+  const w = buildWorld('south-beach');
+  const col = w.collision;
+  fillPropCollision(w.city, col);
+  fillEdgeCollision(w.city, col);
+  for (const hz of [120, 60, 30]) {
+    for (const v of [5, 8.98, 13]) {
+      const { cam, chase } = carCam();
+      const dt = 1 / hz;
+      // One second of travel before the place of the soak's trail, the camera at the bearing it had there.
+      const t = { x: 4823.58 + v, z: 490.26, y: 0, heading: 2.03, pitch: 0, roll: 0, speed: -v, height: 1.2 };
+      chase.snap(t, col);
+      let prev = gapOf(cam, t), worst = 0, near = prev;
+      for (let i = 0; i < hz * 2.2; i++) {
+        const sec = i * dt;
+        t.x -= v * dt;
+        // The car's nose comes round (the camera does not follow a car that reverses).
+        t.heading = sec < 0.2 ? 2.03 + (-0.071 - 2.03) * (sec / 0.2) : sec < 1 ? -0.071 : -0.071 - Math.min(0.5, (sec - 1) * (sec - 1) * 14);
+        chase.update(t, dt, null, col);
+        const g = gapOf(cam, t);
+        worst = Math.max(worst, Math.abs(g - prev));
+        prev = g;
+        near = Math.min(near, g);
+      }
+      const lim = Math.max(FOOT, ZOOM.inMax * dt * 1.02);
+      assert.ok(near < 4.2, `${v} m/s at ${hz} Hz: the corner pulled the camera in (${near.toFixed(2)} m)`);
+      assert.ok(worst <= lim, `${v} m/s at ${hz} Hz: largest camera step ${worst.toFixed(3)} m (limit ${lim.toFixed(2)})`);
+    }
+  }
+});
+
+test('leadLimit: the room a line that will be blocked leaves, by the time until then', () => {
+  assert.equal(leadLimit(3, 0), 3, 'blocked now: what is free');
+  assert.ok(Math.abs(leadLimit(3, 0.25) - (3 + ZOOM.inMax * 0.9 * 0.25)) < 1e-12, 'later: plus what the ease covers, with a tenth in hand');
+  assert.ok(leadLimit(3, 0.25) - leadLimit(3, 0.25 - 1 / 60) < ZOOM.inMax / 60, 'it comes in slower than the ease can go');
+  assert.equal(leadLimit(3, -1), 3);
+  assert.ok(LEAD.t * ZOOM.inMax * 0.9 >= 5, 'far enough ahead for a full pull-in');
 });

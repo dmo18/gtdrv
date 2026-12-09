@@ -36,7 +36,7 @@ const CSS = `
   text-align: left; font: inherit; color: var(--ui-text, #f4f6f9); border: 0; border-radius: var(--ui-r-card, 14px); cursor: pointer; touch-action: manipulation;
   background: linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.045));
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.11), 0 1px 2px rgba(0,0,0,0.3), 0 6px 16px rgba(0,0,0,0.22); transition: background-color 0.14s ease, transform 0.14s ease; }
-.rw-mp-card::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--ui-teal, #3fd3c4); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
+.rw-mp-card::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--ui-teal, #19C3C0); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
 .rw-mp-card:active { background: rgba(255,255,255,0.14); transform: scale(0.98); }
 .rw-mp-card b { display: block; font-size: 16px; line-height: 20px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-mp-card span { display: block; min-width: 0; font-size: 16px; line-height: 20px; color: var(--ui-dim, #b9c3d1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,7 +45,7 @@ const CSS = `
 .rw-mp-card[data-current="true"] span { color: #ffc9b5; font-weight: 650; }
 .rw-mp-tag { display: inline-block; margin-right: 8px; vertical-align: 1px; padding: 0 6px; border-radius: 6px; font-size: 12px; line-height: 18px; font-style: normal; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd38a; background: rgba(255,196,107,0.14); box-shadow: inset 0 0 0 1px rgba(255,196,107,0.45); }
 .rw-mp-card:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
-.rw-mp-veil { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #1a212c, #07090d 70%); color: #f3f5f8; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; text-align: center; padding: 24px; }
+.rw-mp-veil { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #1a212c, #07090d 70%); color: #f3f5f8; font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; text-align: center; padding: 24px; }
 @media (prefers-reduced-motion: reduce) { .rw-mp-card { transition: none; } .rw-mp-card:active { transform: none; } }
 `;
 

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { renameBrands } from '../src/world/brandnames.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(ROOT, 'build', 'osm-cache');
@@ -116,7 +117,7 @@ function parseXml(text) {
     } else if (line.startsWith('<member ') && cur) {
       cur.members.push({ type: attr(line, 'type'), ref: attr(line, 'ref'), role: attr(line, 'role') });
     } else if (line.startsWith('<tag ') && cur) {
-      cur.tags[unesc(attr(line, 'k'))] = unesc(attr(line, 'v'));
+      { const k = unesc(attr(line, 'k')); cur.tags[k] = k === 'name' ? renameBrands(unesc(attr(line, 'v'))) : unesc(attr(line, 'v')); }
     } else if (line.startsWith('</') && cur) {
       if (cur.kind === 'way') { if (!(frozen && ways.has(cur.id))) ways.set(cur.id, cur); }
       else if (cur.kind === 'rel') { if (!(frozen && rels.has(cur.id))) rels.set(cur.id, cur); }

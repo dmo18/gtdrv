@@ -522,7 +522,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     // The browser's own download of the picture: a link to the data, no request leaves the device.
     const a = mk('a', 'rw-ph-btn rw-ph-save', side, 'SAVE');
     a.href = p.data;
-    a.download = 'rustwater-photo-' + (state.index + 1) + (p.data.startsWith('data:image/png') ? '.png' : '.jpg');
+    a.download = 'palmjacked-photo-' + (state.index + 1) + (p.data.startsWith('data:image/png') ? '.png' : '.jpg');
     a.setAttribute('aria-label', 'Save this photo as a file');
     btn('rw-ph-btn rw-ph-del', side, 'DELETE', 'Delete this photo', () => { gallery.remove(state.index); if (!gallery.count) back(state); dirty = true; paint(); });
   }

@@ -250,7 +250,7 @@ test('D1: three photos with the shutter; each runs at the flash; a runner lost 8
   step(f, 2);
   assert.equal(f.story.run.stage, 1, 'the first photo counts');
   assert.equal(f.d.photos, 1);
-  // 2: a shot aimed away from 30 m: he runs; then far away for 8 s: lost, back at the Betsy.
+  // 2: a shot aimed away from 30 m: he runs; then far away for 8 s: lost, back at the Bluebird.
   place(g, h[1].lane.x + 25, h[1].lane.z, 0);
   step(f, 2);
   aim(cam, g.player.x, g.player.z, g.player.x + 10, g.player.z + 30);

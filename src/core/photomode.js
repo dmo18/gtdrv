@@ -150,5 +150,5 @@ export function thumbSize(w, h, out = {}) {
   return out;
 }
 
-/** The PNG file's name: rustwater-photo-<n>.png (n counts the snaps of this visit). */
-export const pngName = (n) => 'rustwater-photo-' + Math.max(1, n | 0) + '.png';
+/** The PNG file's name: palmjacked-photo-<n>.png (n counts the snaps of this visit). */
+export const pngName = (n) => 'palmjacked-photo-' + Math.max(1, n | 0) + '.png';

@@ -275,6 +275,15 @@ export function personPose(mesh, w) {
   return poseOf(P.anim, POSE);
 }
 
+// A figure that is dropped for good (not kept in a pool) must give back what the renderer
+// made for it: its skeleton's bone texture (one 8x8 texture a figure). Left out, every shop
+// visit and every staged scene left a few behind (the burn-in counted them).
+export function releasePersonMesh(mesh) {
+  const P = mesh && mesh.userData && mesh.userData.person;
+  if (P && P.skin && P.skin.skeleton) P.skin.skeleton.dispose();
+  if (mesh && mesh.parent) mesh.parent.remove(mesh);
+}
+
 // Show the coarse body at every distance (the Low tier) or only far away.
 export function setPersonCheap(mesh, cheap) {
   const P = mesh.userData.person;

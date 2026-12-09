@@ -13,7 +13,7 @@
 //                      wheel and bring it to Lummus Landing with three stars
 //   A5 High Tide       three acts with a checkpoint each: the car (catch
 //                      Marla's violet limousine up Collins to the
-//                      Fontainebleau past an Anchors roadblock, Pip's tow
+//                      Grand Crescent past an Anchors roadblock, Pip's tow
 //                      truck on a side street, Kip's fireworks, Nia's
 //                      flashes), the helicopter (Toad's, on the beach: follow
 //                      her speedboat out to sea), the boat (drop into
@@ -131,7 +131,7 @@ export function a4Stages(P) {
 // ---- A5 High Tide ----
 export const A5_CAR = 'sports';
 export const LIMO_SPEC = 'suv'; // the longest black car body there is, in her violet
-export const A5_FROM = '23rd Street'; // the ring on Collins: the run to the Fontainebleau is about 2.2 km
+export const A5_FROM = '23rd Street'; // the ring on Collins: the run to the Grand Crescent is about 2.2 km
 export const A5_TOW_STREETS = ['26th Street', '25th Street', '24th Street', '27th Street', '28th Street'];
 export const LIMO_PACE = 20; // m/s (about 45 mph)
 export const LIMO_AHEAD = 60; // m north of the start ring: where she waits
@@ -256,7 +256,7 @@ export function a4Places(city) {
 /**
  * A5's places, or null when one is missing:
  *   start   the ring on Collins at 23rd Street (Oda's car there)
- *   limo    makeLine up Collins (the curb lane, open past the roadblock) to the Fontainebleau
+ *   limo    makeLine up Collins (the curb lane, open past the roadblock) to the Grand Crescent
  *   block   the Anchors' roadblock [{ x, z, heading }] (b4Course's, before 30th)
  *   tow     Pip's tow truck across a side street north of the start, or null
  *   heli    Toad's helicopter on the sand by the hotel { x, z, heading }
@@ -269,7 +269,7 @@ export function a5Places(city) {
   const course = b4Course(city);
   if (!course || !course.lines || !course.lines[0]) return null;
   const c0 = resolvePlace(city, { street: 'Collins Avenue', cross: A5_FROM });
-  const hotel = resolvePlace(city, { street: 'Collins Avenue', front: 'Fontainebleau' });
+  const hotel = resolvePlace(city, { street: 'Collins Avenue', front: 'Grand Crescent Hotel' });
   if (!c0 || !hotel) return null;
   const curb = course.lines[0];
   const s0 = nearestPathS(curb, c0.x, c0.z);

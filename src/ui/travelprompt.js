@@ -4,11 +4,11 @@
 const CSS = `
 .rw-tp { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 70; box-sizing: border-box; width: min(420px, calc(100vw - 32px));
   padding: 16px 16px 14px; border-radius: 18px; background: rgba(15,19,26,0.94); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 16px 40px rgba(0,0,0,0.5);
-  color: #f3f5f8; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
+  color: #f3f5f8; font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
 .rw-tp p { margin: 0 0 14px; font-size: 18px; font-weight: 700; line-height: 24px; }
 .rw-tp div { display: flex; gap: 10px; justify-content: center; }
 .rw-tp button { flex: 1 1 0; min-width: 120px; height: 56px; font: inherit; font-size: 17px; font-weight: 700; border-radius: 14px; border: 0; cursor: pointer; touch-action: manipulation; }
-.rw-tp .rw-tp-yes { background: linear-gradient(180deg, #f28d55, #e2733a); color: #1c0f07; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+.rw-tp .rw-tp-yes { background: linear-gradient(180deg, #f28d55, #FF8A2B); color: #1c0f07; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
 .rw-tp .rw-tp-stay { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); color: #f3f5f8; }
 .rw-tp button:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
 `;

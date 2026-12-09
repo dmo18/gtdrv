@@ -280,7 +280,7 @@ try {
   check('economy has no buy', await ev(() => window.rw.economy.buy === undefined));
   await tab('Help');
   const help = await page.locator('.rw-menu-body').innerText();
-  check('help has the credit line and the version', help.includes('Map data (c) OpenStreetMap contributors, ODbL') && /Rustwater/.test(help), help.slice(-120));
+  check('help has the credit line and the version', help.includes('Map data (c) OpenStreetMap contributors, ODbL') && /Palmjacked/.test(help), help.slice(-120));
 
   // About (Help tab, and the title): version, credits, map license, names, privacy link.
   await page.locator('[data-role="about"]').tap();

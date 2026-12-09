@@ -140,8 +140,8 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
   const jobs = [];
   const OCEAN = 'Ocean Drive', COLLINS = 'Collins Avenue', WASH = 'Washington Avenue';
 
-  // --- Valet: the guest's car from the Colony's door to a curb bay on 8th Street. ---
-  const colony = mark('THE COLONY HOTEL') || marks[0];
+  // --- Valet: the guest's car from the Coral Crown's door to a curb bay on 8th Street. ---
+  const colony = mark('CORAL CROWN HOTEL') || marks[0];
   const beside = colony ? edgeBeside(city, OCEAN, colony.x, colony.z) : null;
   // The bay: on the first cross street down Ocean Drive (one way south) that may be
   // entered toward Collins, at a curb spot between the two avenues.
@@ -169,8 +169,8 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
     const car = lanePoint(city, beside.from, beside.to, along), start = lanePoint(city, beside.from, beside.to, along - 10);
     if (bays.length) {
       jobs.push({
-        id: 'valet', type: 'valet', name: 'Colony Valet', needs: 'any', limit: 150, par: 60, maxHits: 2, hitFail: 'The guest\'s car is too damaged',
-        blurb: 'Take the guest\'s car from the Colony Hotel to the marked bay on ' + street + '. No dents.',
+        id: 'valet', type: 'valet', name: 'Coral Crown Valet', needs: 'any', limit: 150, par: 60, maxHits: 2, hitFail: 'The guest\'s car is too damaged',
+        blurb: 'Take the guest\'s car from the Coral Crown Hotel to the marked bay on ' + street + '. No dents.',
         start: { x: start.x, z: start.z, heading: start.heading }, startR: 9,
         car: { spec: 'convertible', x: car.x, z: car.z, heading: car.heading }, bays,
         stages: [
@@ -181,15 +181,15 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
     }
   }
 
-  // --- Delivery: a package from the News Cafe to the Hotel Breakwater, by car or on foot. ---
-  const cafe = mark('NEWS CAFE'), breakwater = mark('HOTEL BREAKWATER');
-  if (cafe && breakwater) {
-    const s = doorSpot(cafe), d = doorSpot(breakwater);
+  // --- Delivery: a package from the Sunrise Cafe to the Hotel Seabreak, by car or on foot. ---
+  const cafe = mark('SUNRISE CAFE'), seabreak = mark('HOTEL SEABREAK');
+  if (cafe && seabreak) {
+    const s = doorSpot(cafe), d = doorSpot(seabreak);
     jobs.push({
       id: 'delivery', type: 'delivery', name: 'Beach Parcel', needs: 'any', limit: 150, par: 45, maxHits: -1,
-      blurb: 'Carry a package from the News Cafe to the Hotel Breakwater, by car or on foot.',
+      blurb: 'Carry a package from the Sunrise Cafe to the Hotel Seabreak, by car or on foot.',
       start: { x: s.x, z: s.z, heading: -Math.PI / 2 }, startR: 8,
-      stages: [{ kind: 'goto', text: 'Carry the package to the Hotel Breakwater', x: d.x, z: d.z, r: 7 }],
+      stages: [{ kind: 'goto', text: 'Carry the package to the Hotel Seabreak', x: d.x, z: d.z, r: 7 }],
     });
   }
 
@@ -258,8 +258,8 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
   }
 
   // --- Photo hunt: three named hotels of Ocean Drive, any order, by the phone's camera. ---
-  const wanted = ['PARK CENTRAL HOTEL', 'AVALON HOTEL', 'THE COLONY HOTEL'].map(mark).filter(Boolean);
-  const from = mark('BEACH PARK HOTEL') || wanted[0];
+  const wanted = ['PARKSIDE HOTEL', 'SEASHELL HOTEL', 'CORAL CROWN HOTEL'].map(mark).filter(Boolean);
+  const from = mark('BEACHFRONT ARMS') || wanted[0];
   if (wanted.length === 3 && from) {
     // The start and the rings stand across Ocean Drive, on the park side: the whole front fits
     // the frame from there and nobody has to stand in or cross the lane for a picture.
@@ -267,7 +267,7 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
     const s = across(from);
     jobs.push({
       id: 'photo', type: 'photo', name: 'Deco Snapshots', needs: 'any', limit: 175, par: 70, maxHits: -1,
-      blurb: 'From the park side of Ocean Drive, photograph the Park Central, the Avalon and the Colony with the phone\'s camera.',
+      blurb: 'From the park side of Ocean Drive, photograph the Parkside, the Seashell and the Coral Crown with the phone\'s camera.',
       start: { x: s.x, z: s.z, heading: -Math.PI / 2 }, startR: 8,
       marks: wanted.map((m) => ({ ...m, view: across(m) })),
       stages: [{ kind: 'photo', text: 'Photograph the three hotels (phone, Camera):', targets: wanted.map((m) => m.id) }],

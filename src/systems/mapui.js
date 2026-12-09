@@ -230,7 +230,7 @@ export function createMapUi(game, uiRoot) {
           const dx = m.x - p.x, dz = m.z - p.z;
           if (n >= blips.length || (m.type !== 'explore-ring' && m.type !== 'story-next' && dx * dx + dz * dz > reach2)) continue;
           const b = blips[n++];
-          b.x = m.x; b.z = m.z; b.type = m.type || 'marker'; b.color = m.color || '#e2733a'; b.label = m.label || ''; b.r = m.r || 0;
+          b.x = m.x; b.z = m.z; b.type = m.type || 'marker'; b.color = m.color || '#FF8A2B'; b.label = m.label || ''; b.r = m.r || 0;
           b.text = m.text || ''; b.dim = m.dim === true;
         }
       }
@@ -240,7 +240,7 @@ export function createMapUi(game, uiRoot) {
         b.x = m.x;
         b.z = m.z;
         b.type = m.type || 'marker';
-        b.color = m.color || '#e2733a';
+        b.color = m.color || '#FF8A2B';
         b.label = m.label || '';
         b.r = m.r || 0;
         b.text = m.text || '';

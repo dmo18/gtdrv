@@ -1,20 +1,20 @@
 // All CSS for the touch controls and HUD. One <style> element, added once.
 const CSS = `
 .rw-touch, .rw-hud, .rw-chud {
-  --rw-accent: #e2733a;
-  --rw-accent-hi: #f28d55;
-  --rw-accent-soft: rgba(226, 115, 58, 0.78);
-  --rw-text: #f6f7f9;
-  --rw-dim: rgba(222, 228, 236, 0.66);
-  /* 0.13.7: dark blue-gray glass, see-through enough to keep the road visible */
-  --rw-panel: rgba(12, 16, 22, 0.46);
+  --rw-accent: #FF8A2B;
+  --rw-accent-hi: #FFA65C;
+  --rw-accent-soft: rgba(255, 138, 43, 0.78);
+  --rw-text: #FFF6E8;
+  --rw-dim: rgba(225, 212, 240, 0.72);
+  /* Palmjacked: deep purple glass, see-through enough to keep the road visible */
+  --rw-panel: rgba(26, 13, 51, 0.5);
   --rw-panel-edge: rgba(255, 255, 255, 0.3);
   --rw-sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px));
   --rw-sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px));
   --rw-st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
   --rw-sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px));
   position: absolute; inset: 0; overflow: hidden;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--rw-text);
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
@@ -66,7 +66,7 @@ const CSS = `
   background: var(--rw-panel); border: 1.5px solid var(--rw-panel-edge);
   opacity: 0.7; pointer-events: none; transition: opacity 0.12s;
 }
-.rw-pad.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(226, 115, 58, 0.35); }
+.rw-pad.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.35); }
 .rw-pad::before, .rw-pad::after {
   content: ""; position: absolute; top: 50%; width: 0; height: 0; margin-top: -6px;
   border: 6px solid transparent;
@@ -104,8 +104,8 @@ const CSS = `
   background: radial-gradient(circle, rgba(12, 16, 22, 0.2) 0 38%, var(--rw-panel) 39%); border: 1.5px solid var(--rw-panel-edge);
   opacity: 0.7; pointer-events: none; transition: opacity 0.12s;
 }
-.rw-stick.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(226, 115, 58, 0.35); }
-.rw-stick.rw-sprint { border-color: var(--rw-accent); box-shadow: 0 0 0 3px rgba(226, 115, 58, 0.6), 0 0 16px var(--rw-accent-soft); }
+.rw-stick.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.35); }
+.rw-stick.rw-sprint { border-color: var(--rw-accent); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.6), 0 0 16px var(--rw-accent-soft); }
 .rw-stick .rw-knob { left: 50%; top: 50%; margin: -26px 0 0 -26px; width: 52px; height: 52px; }
 
 .rw-knob {
@@ -134,7 +134,7 @@ const CSS = `
 .rw-btn span { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 .rw-btn:focus-visible .rw-face { outline: 2px solid #fff; outline-offset: 3px; }
 .rw-btn.rw-down .rw-face {
-  background: rgba(226, 115, 58, 0.82); border-color: #ffd7bf;
+  background: rgba(255, 138, 43, 0.82); border-color: #ffd7bf;
   box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.45), 0 2px 12px rgba(0, 0, 0, 0.3);
 }
 .rw-off { display: none !important; }
@@ -148,8 +148,8 @@ const CSS = `
 .rw-pedal { width: var(--pw); height: var(--ph); border-radius: 20px; font-size: 12px; }
 .rw-pedal .rw-face { gap: 6px; }
 .rw-pedal svg { width: 26px; height: 26px; }
-.rw-pedal.rw-gas .rw-face { border-color: rgba(242, 141, 85, 0.9); background: linear-gradient(180deg, rgba(226, 115, 58, 0.34), rgba(12, 16, 22, 0.5)); }
-.rw-pedal.rw-gas.rw-down .rw-face { background: rgba(226, 115, 58, 0.88); }
+.rw-pedal.rw-gas .rw-face { border-color: rgba(242, 141, 85, 0.9); background: linear-gradient(180deg, rgba(255, 138, 43, 0.34), rgba(12, 16, 22, 0.5)); }
+.rw-pedal.rw-gas.rw-down .rw-face { background: rgba(255, 138, 43, 0.88); }
 
 /* per-mode groups: a gated element shows only in the modes it lists */
 .rw-mode-foot .rw-gated:not(.rw-m-foot),
@@ -198,7 +198,7 @@ const CSS = `
 .rw-enter.rw-dim { opacity: 0.32; filter: grayscale(0.8); pointer-events: none; }
 .rw-more { --x: var(--mx); --y: var(--my); width: var(--ew); height: var(--ew); }
 .rw-full .rw-more { display: none; }
-.rw-touch.rw-fan-open .rw-more .rw-face { background: rgba(226, 115, 58, 0.82); border-color: #ffd7bf; opacity: 1; box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.45); }
+.rw-touch.rw-fan-open .rw-more .rw-face { background: rgba(255, 138, 43, 0.82); border-color: #ffd7bf; opacity: 1; box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.45); }
 /* extra primaries other systems register without a slot (GARAGE, TALK): the BOOST cell above MORE
    (docs/REVAMP.md 6.12). BOOST hides while one shows; a second one waits; the cell above is never used. */
 .rw-extra { --x: var(--mx); --y: calc(var(--my) + 64px); width: var(--ew); height: var(--ew); }

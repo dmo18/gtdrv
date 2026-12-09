@@ -9,7 +9,7 @@
 const CSS = `
 .rw-story-brief, .rw-story-result, .rw-story-skip {
   --rw-st: env(safe-area-inset-top, 0px);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: #f6efe6; box-sizing: border-box; -webkit-user-select: none; user-select: none;
 }
 .rw-story-off { display: none !important; }

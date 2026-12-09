@@ -155,9 +155,9 @@ export const ADVENTURE_DEFS = [
   },
   {
     id: 'a-brickell-crawl', name: 'Brickell Crawl', kind: 'clue', order: 'seq', needs: [],
-    giver: { type: 'garage', x: 0, z: 0, garage: 'g-brickell', line: 'Do the old Brickell crawl: the James L. Knight Center, the Brickell shopping towers and the light, in that order.' },
+    giver: { type: 'garage', x: 0, z: 0, garage: 'g-brickell', line: 'Do the old Brickell crawl: the Riverfront Hall, the Brickell shopping towers and the light, in that order.' },
     steps: [
-      S('First the James L. Knight Center on the river mouth.', { landmark: 'riverfront-hall' }, { r: 22, hint: 120 }),
+      S('First the Riverfront Hall on the river mouth.', { landmark: 'riverfront-hall' }, { r: 22, hint: 120 }),
       S('Then the foot of the Brickell shopping towers.', { landmark: 'twin-spires' }, { r: 22, hint: 120 }),
       S('End at the little light on the far side of the key.', { landmark: 'key-point-light' }, { r: 18, hint: 110 }),
     ],

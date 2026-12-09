@@ -1,9 +1,9 @@
 {
-  "name": "rustwater",
-  "version": "0.21.0",
+  "name": "palmjacked",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
-  "description": "Rustwater: an original open-world driving, boating and flying playground for mobile browsers",
+  "description": "Palmjacked: an original open-world driving, boating and flying playground for mobile browsers",
   "license": "UNLICENSED",
   "scripts": {
     "build": "node scripts/build.mjs",

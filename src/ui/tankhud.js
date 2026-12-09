@@ -28,7 +28,7 @@ export function createTankHud(root) {
   mk('circle', { r: 15, stroke: shadow, 'stroke-width': 4.5, fill: 'none' }, gun);
   const gunRing = mk('circle', { r: 15, stroke: '#ffcf5a', 'stroke-width': 2.2, fill: 'none' }, gun);
   const reload = mk('circle', {
-    r: 15, stroke: '#e2733a', 'stroke-width': 3.2, fill: 'none', transform: 'rotate(-90)',
+    r: 15, stroke: '#FF8A2B', 'stroke-width': 3.2, fill: 'none', transform: 'rotate(-90)',
     'stroke-dasharray': `${RING_C} ${RING_C}`, 'stroke-dashoffset': 0,
   }, gun);
   const lock = mk('g', {});

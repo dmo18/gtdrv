@@ -10,7 +10,7 @@
 //      north of the pier, the last one past a wave ramp that throws the
 //      boat over a sand bar; land all five at the pier end in 2 minutes.
 //   E2 Wake Up Call: an Anchors smuggling boat runs north along the shore
-//      from 5th Street; ram it three times before the Eden Roc; two crew
+//      from 5th Street; ram it three times before the Palm Rock; two crew
 //      boats peel off the hotel beaches to block; it beaches and its crew
 //      run up the sand.
 //   E3 Slow Boat: Brine's old ferry steams north for 3 minutes; three
@@ -229,10 +229,10 @@ export const e1Line = (landed, need, aboard) => 'Crates landed ' + landed + ' of
 
 // ---------------------------------------------------------------- E2 ----
 export const E2_FROM = { street: 'Ocean Drive', cross: '5th Street' };
-export const E2_EDEN = { street: 'Collins Avenue', front: 'Eden Roc' };
-export const E2_HOTEL = { street: 'Collins Avenue', front: 'Fontainebleau' };
+export const E2_EDEN = { street: 'Collins Avenue', front: 'Palm Rock' };
+export const E2_HOTEL = { street: 'Collins Avenue', front: 'Grand Crescent Hotel' };
 export const E2_OFF = 70; // m out from the shore: the smuggler's line
-export const E2_PAST = 50; // m north of the Eden Roc: "past 46th"
+export const E2_PAST = 50; // m north of the Palm Rock: "past 46th"
 export const E2_LEAD = 70; // m: the smuggler's start ahead of the player's
 export const E2_RAMS = 3;
 export const E2_LOSE = 200; // m ahead ...

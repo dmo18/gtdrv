@@ -4,14 +4,15 @@
 //    between 5th and 15th Street: a flat face laid parallel to the street
 //    just in front of the footprint's boxes, with a recipe (style, pastel
 //    colors, eyebrows, fin, porch, awnings, sign, cafe tables) drawn from a
-//    seeded createRng. Names come from the map's own building names when
-//    it has one (chain store names are left out), else an invented name.
+//    seeded createRng. Names come from the map's building name when it is
+//    one of the game's invented names (brandnames.js), else an invented name.
 //  - emitFront(front, sink, detail): the geometry of one front as quads and
 //    triangles into three builders (body: lit walls; win: night-lit windows;
 //    neon: sign letters and tubes). Letters are stroke quads, so no texture
 //    and no new shader program is needed.
 import { createRng } from '../core/rng.js';
 import { SB_DISTRICTS } from './sbstyle.js';
+import { BRAND_RENAMES } from './brandnames.js';
 
 export const STREET = 'Ocean Drive';
 // 5th Street to 15th Street on the South Beach slice (z south, meters).
@@ -34,9 +35,16 @@ const TRIM = [0xfffaf0, 0xffffff, 0xf7f2e6];
 const UMBRELLA = [0xf4f0e4, 0xd8403a, 0x2c5aa0, 0xf0b840, 0x2f8f7a, 0xe86a9a];
 
 // Chain names stay off the signs (no brand marks): these fronts get an invented name.
+// Only the game's own invented names (brandnames.js) go on a sign as they
+// are: any other map name is a real business, so its front keeps its place
+// as a named front (`real`, jobs and photo hunts use it) under an invented name.
+const INVENTED = new Set(BRAND_RENAMES.map((r) => r[1]));
 const CHAIN = /walgreens|cvs|burger king|adidas|armani|marriott|crowne plaza|hilton|mcdonald|starbucks|subway|7-eleven|wendy/i;
 const CAFE = /cafe|café|bar\b|restaurant|grill|market|cantina|pizza|diner|willie|cortadito/i;
 const INV_A = ['Flamingo', 'Coral', 'Tangerine', 'Seafoam', 'Marlin', 'Pelican Bay', 'Sunray', 'Tidewater', 'Mango Moon', 'Blue Heron', 'Palmetto', 'Starfish', 'Lagoon', 'Trade Wind', 'Sandbar', 'Sea Grape', 'Conch', 'Jade Wave', 'Aurora', 'Saltaire', 'Sundial', 'Parrot', 'Zephyr', 'Lighthouse', 'Mariner', 'Oleander', 'Calypso', 'Dune', 'Regatta', 'Meridian'];
+// A second pool for fronts that stand on a real business: it shares no word
+// with INV_A, so those names never take one an unnamed front would draw.
+const INV_REAL = ['Coquina', 'Sea Breeze', 'Sapphire', 'Driftwood', 'Pearl', 'Sunset', 'Hibiscus', 'Mangrove', 'Seahorse', 'Coconut', 'Caribe', 'Bayshore', 'Sandpiper', 'Cabana', 'Moonrise', 'Gardenia', 'Tropic', 'Nautilus', 'Jasmine', 'Riptide', 'Sea Star', 'Palm Breeze', 'Sunfish', 'Cove', 'Shoreline', 'Seaglass', 'Bluewater', 'Pompano', 'Orchid', 'Saltwind'];
 const INV_HOTEL = ['Hotel', 'Court', 'Arms', 'House', 'Plaza', 'Inn'];
 const INV_CAFE = ['Cafe', 'Grill', 'Cantina', 'Terrace', 'Kitchen'];
 const INV_SHOP = ['Shop', 'Gallery', 'Swim', 'Gifts'];
@@ -64,6 +72,12 @@ export function usableName(name) {
   if (!name || CHAIN.test(name)) return false;
   if (/\bStreet\b|Parking|Department|Garage/i.test(name)) return false;
   return signText(name).length >= 3;
+}
+
+/** An invented sign name of a kind ('hotel', 'cafe' or 'shop'), drawn from rng. */
+function inventName(rng, kind, pool = INV_A) {
+  const a = rng.pick(pool), b = rng.pick(kind === 'hotel' ? INV_HOTEL : kind === 'cafe' ? INV_CAFE : INV_SHOP);
+  return (kind === 'hotel' && b === 'Hotel' ? 'HOTEL ' + a : a + ' ' + b).toUpperCase();
 }
 
 const dot2 = (ax, az, bx, bz) => ax * bx + az * bz;
@@ -185,17 +199,20 @@ export function planFronts(city, opts = {}) {
     const rng = createRng((seed ^ Math.imul(f.fp + 1, 0x9e3779b1)) >>> 0);
     const src = mapB && mapB.get(f.fp);
     let name = '', real = false, kind = '';
-    if (src && usableName(src.name) && !usedNames.has(signText(src.name))) {
-      name = signText(src.name); real = true;
+    if (src && usableName(src.name)) {
       kind = CAFE.test(src.name) ? 'cafe' : src.kind === 'retail' ? 'shop' : 'hotel';
+      if (INVENTED.has(src.name)) name = signText(src.name);
+      else {
+        const nr = createRng((seed ^ Math.imul(f.fp + 7, 0x85ebca6b)) >>> 0);
+        for (let tries = 0; tries < 40 && (!name || usedNames.has(name)); tries++) name = inventName(nr, kind, INV_REAL);
+      }
+      if (usedNames.has(name)) name = '';
+      else real = true;
     }
     const roll = rng.next();
     if (!name) {
       kind = roll < 0.55 ? 'hotel' : roll < 0.85 ? 'cafe' : 'shop';
-      for (let tries = 0; tries < 40 && (!name || usedNames.has(name)); tries++) {
-        const a = rng.pick(INV_A), b = rng.pick(kind === 'hotel' ? INV_HOTEL : kind === 'cafe' ? INV_CAFE : INV_SHOP);
-        name = (kind === 'hotel' && b === 'Hotel' ? 'HOTEL ' + a : a + ' ' + b).toUpperCase();
-      }
+      for (let tries = 0; tries < 40 && (!name || usedNames.has(name)); tries++) name = inventName(rng, kind);
       if (usedNames.has(name)) name = name + ' ' + (id + 2);
     }
     usedNames.add(name);

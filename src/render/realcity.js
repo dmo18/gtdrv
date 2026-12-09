@@ -76,6 +76,14 @@ const PROP_PIECE = 6;
 // player moves this fast (m/s): a fast or high flight would build tiles
 // only to throw them away seconds later (docs/PLAN_V2.md 1.4, hitch 4).
 // Tiles already built stay; the far level covers the rest.
+// A tile's first draw sends every one of its meshes to the GPU: 55 to 65
+// buffers, 1.3 to 1.5 MB in one frame on a 74 mph drive up Collins Avenue
+// (the owner's 0.20.0 report: a 250 ms frame at 4815, -1241, a second after
+// a tile was built). In play a tile that is shown for the first time shows
+// its meshes a few a frame: at most REVEAL.meshes of them and REVEAL.bytes
+// of vertex data (one mesh always), and the far level keeps the tile until
+// the last one is in, so there is no gap, only a few frames of both.
+export const REVEAL = { bytes: 192 * 1024, meshes: 6 };
 export const FLY_HOLD = { height: 60, speed: 60 };
 // Palm fronds and tree foliage of a near tile (the 'trees-detail' quarters)
 // are drawn out to this distance (m, by quality tier: Low, Normal, High);
@@ -586,7 +594,7 @@ export function buildRealCity(city, collision, opts = {}) {
     tiles.push({
       k, x0: bx0 + i * TILE, z0: bz0 + j * TILE, x1: bx0 + (i + 1) * TILE, z1: bz0 + (j + 1) * TILE,
       buildings: [], blocks: [], nodes: [], edges: [], bulbs: [],
-      group: null, small: null, shown: false, mid: false, meshes: null,
+      group: null, small: null, shown: false, mid: false, meshes: null, sent: false, heldLeft: 0, oldGroup: null, oldMeshes: null,
     });
   }
   // Landmark buildings (world/landmarkshapes.js): each is drawn with the
@@ -1009,13 +1017,15 @@ export function buildRealCity(city, collision, opts = {}) {
     }
     // A rebuild (a prop broke or stood again): the old meshes go only now,
     // so the tile never shows a gap while the new one is made.
+    // A shown tile's old meshes stay until the new ones have had their
+    // staged first draw (REVEAL; dropOld): all at once they were 2.3 to
+    // 3.6 MB in 80 to 120 buffers in one frame, right where the player is.
     const was = t.group ? t.shown : false;
+    dropOld(t);
     if (t.group) {
-      group.remove(t.group);
-      for (const m of t.meshes) {
-        m.geometry.dispose();
-        const i = tiered.indexOf(m);
-        if (i >= 0) tiered.splice(i, 1);
+      if (was && sliced) { t.oldGroup = t.group; t.oldMeshes = t.meshes; } else {
+        t.oldGroup = t.group; t.oldMeshes = t.meshes;
+        dropOld(t);
       }
     }
     if (batch && batch === trees) batch.addTile(t.k, Float32Array.from(treeData), treeData.length / TREE_STRIDE, t.x0, t.z0, TILE, was);
@@ -1023,6 +1033,7 @@ export function buildRealCity(city, collision, opts = {}) {
     t.group = g;
     t.small = small;
     t.meshes = meshes;
+    t.sent = false;
     t.trees = meshes.filter((m) => m.name === 'trees-detail');
     t.treeOn = null;
     t.props = meshes.filter((m) => m.name === 'props');
@@ -1036,8 +1047,20 @@ export function buildRealCity(city, collision, opts = {}) {
     g.updateMatrixWorld(true);
   }
 
+  // The meshes a rebuilt tile had before go (the new ones are in).
+  function dropOld(t) {
+    if (!t.oldGroup) return;
+    group.remove(t.oldGroup);
+    for (const m of t.oldMeshes) {
+      m.geometry.dispose();
+      const i = tiered.indexOf(m);
+      if (i >= 0) tiered.splice(i, 1);
+    }
+    t.oldGroup = t.oldMeshes = null;
+  }
   function dropTile(t) {
     if (!t.group) return;
+    dropOld(t);
     group.remove(t.group);
     for (const m of t.meshes) {
       m.geometry.dispose();
@@ -1045,6 +1068,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (i >= 0) tiered.splice(i, 1);
     }
     t.group = t.small = t.meshes = t.trees = t.props = null;
+    t.sent = false;
     if (trees) trees.removeTile(t.k);
     if (t.shown) {
       t.shown = false;
@@ -1059,6 +1083,77 @@ export function buildRealCity(city, collision, opts = {}) {
   // and lotmesh.js leave a broken one out), and the breaks not yet back.
   const stale = new Uint8Array(NT);
   const brokenAt = [];
+  // The staged first draw (REVEAL). `held` lists the meshes of shown tiles
+  // that have not been drawn yet. One that should be drawn now and does
+  // not fit the frame's allowance waits on no layer (so neither the view
+  // nor the sun's shadow pass draws it), its own mask kept in
+  // userData.heldMask (-1: not waiting); `revealing` lists the tiles that
+  // are shown but still on the far level.
+  const held = [], revealing = [];
+  function meshBytes(m) {
+    const g = m.geometry;
+    let n = g.index && g.index.array ? g.index.array.byteLength : 0;
+    for (const k in g.attributes) { const a = g.attributes[k].array; if (a) n += a.byteLength; }
+    return n;
+  }
+  // The tile is shown from now on: the first time, its meshes go on the
+  // list (the small parts and props quarters stay on it until the camera
+  // is near enough for them to be drawn).
+  function showTile(t) {
+    if (!t.sent) {
+      t.sent = true;
+      for (let i = 0; i < t.meshes.length; i++) {
+        const m = t.meshes[i];
+        m.userData.heldMask = -1;
+        m.userData.heldBytes = meshBytes(m);
+        m.userData.heldIn = t;
+        m.userData.heldOf = t.meshes;
+        held.push(m);
+      }
+    }
+    if (revealing.indexOf(t) < 0) revealing.push(t);
+  }
+  // Lets the listed meshes that should be drawn now be drawn, within the
+  // frame's allowance (all: every one). Returns true when a tile left the
+  // far level.
+  function revealStep(all) {
+    if (!revealing.length && !held.length) return false;
+    for (let i = 0; i < revealing.length; i++) revealing[i].heldLeft = 0;
+    let bytes = 0, n = 0;
+    for (let i = 0; i < held.length;) {
+      const m = held[i], t = m.userData.heldIn, u = m.userData;
+      let out = t.meshes !== u.heldOf; // the tile was dropped or built again
+      if (!out && t.shown && m.visible) {
+        if (all || n === 0 || (n < REVEAL.meshes && bytes + u.heldBytes <= REVEAL.bytes)) {
+          bytes += u.heldBytes;
+          n++;
+          out = true;
+        } else {
+          if (u.heldMask === -1) { u.heldMask = m.layers.mask; m.layers.mask = 0; }
+          t.heldLeft++;
+        }
+      }
+      if (out) {
+        if (u.heldMask !== -1) { m.layers.mask = u.heldMask; u.heldMask = -1; }
+        u.heldIn = u.heldOf = null;
+        held[i] = held[held.length - 1];
+        held.pop();
+      } else i++;
+    }
+    stats.revealBytes = bytes;
+    if (!all && bytes > stats.revealMaxBytes) stats.revealMaxBytes = bytes;
+    if (!all && n > stats.revealMaxMeshes) stats.revealMaxMeshes = n;
+    let done = false;
+    for (let i = revealing.length - 1; i >= 0; i--) {
+      const t = revealing[i];
+      if (t.group && t.shown && t.heldLeft > 0) continue;
+      dropOld(t);
+      if (t.group && t.shown && !nearMask[t.k]) { nearMask[t.k] = 1; done = true; }
+      revealing[i] = revealing[revealing.length - 1];
+      revealing.pop();
+    }
+    return done;
+  }
   function propBreak(x, z) {
     const k = tileOf(x, z);
     if (k < 0 || k >= NT) return;
@@ -1069,7 +1164,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // before each update; hold: new tiles are held back this frame.
   // frameSliceMs, frameSlice: the longest slice of the last update and its
   // kind (perf-phonecheck.mjs names the slow frames' tile work with it).
-  const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, frameSliceMs: 0, frameSlice: '', lastOne: -1 };
+  const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
   function treeDetail(t, x, z, r) {
@@ -1175,8 +1270,8 @@ export function buildRealCity(city, collision, opts = {}) {
           t.shown = show;
           t.group.visible = show;
           if (trees) trees.setShown(k, show);
-          nearMask[k] = show ? 1 : 0;
-          changed = true;
+          if (show) showTile(t);
+          else { dropOld(t); nearMask[k] = 0; changed = true; }
         }
         if (show) {
           near++;
@@ -1238,15 +1333,14 @@ export function buildRealCity(city, collision, opts = {}) {
           t.shown = true;
           t.group.visible = true;
           if (trees) trees.setShown(t.k, true);
-          nearMask[t.k] = 1;
-          changed = true;
+          showTile(t);
           t.mid = d > midR;
           for (const m of t.small) m.visible = !t.mid;
           t.treeOn = null;
           treeDetail(t, x, z, treeR);
           t.propsOn = null;
           propsDetail(t, x, z, propsR);
-        }
+        } else dropOld(t);
         if (budgetMs === Infinity) {
           if (one) { stats.lastOne = t.k; break; }
           // Look for the next one that should be near.
@@ -1261,6 +1355,7 @@ export function buildRealCity(city, collision, opts = {}) {
       }
     }
     stats.buildMs += now() - t0;
+    if (revealStep(budgetMs === Infinity)) changed = true;
     if (trees) {
       const tier = TREE_NEAR_R[ud.tier] ? ud.tier : 1;
       trees.update(camera, TREE_NEAR_R[tier], TREE_FAR_R[tier], TREE_TOP[tier], TREE_HIDE_R[tier]);
@@ -1303,7 +1398,7 @@ export function buildRealCity(city, collision, opts = {}) {
     flush({ position: lastCam });
   }
   ud.trees = trees;
-  ud.stream = { update, flush, reset, propBreak, setTreeBatch, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
+  ud.stream = { update, flush, reset, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
 
   // Start: the tiles round the spawn point. opts.startNear: only those
   // within this distance (m; a negative one: none, the caller builds

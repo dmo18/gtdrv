@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWLIST = [
   { file: 'docs/PLAN_V3.md', reason: 'the plan quotes the old British words (section 1.9) and lists them as the word counts it replaces' },
   { file: 'src/core/explore.js', text: 'a-port-quay', reason: 'old saves hold this adventure id; it is read and written back as a-port-pier' },
-  { file: 'src/world/miami-spots.js', text: 'Brickell City Centre', reason: 'real name exactly as it is spelled in the OSM map data it is matched against' },
+  { file: 'src/world/brandnames.js', text: 'Brickell City Centre', reason: 'the real name is the key the OSM names are renamed from' },
 ];
 
 const BRITISH = [

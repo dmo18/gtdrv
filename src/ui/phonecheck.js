@@ -364,7 +364,7 @@ const CSS = `
 .rw-pc-btn { min-width: 48px; height: 48px; padding: 0 14px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.1); color: #fff; }
 .rw-pc-btn:active { background: rgba(255, 255, 255, 0.18); }
 .rw-pc-btn[aria-pressed="true"] { background: #c4392d; border-color: #ffb4a8; }
-.rw-pc-btn.rw-pc-main { background: linear-gradient(180deg, #f28d55, #e2733a); border-color: transparent; color: #1c0f07; }
+.rw-pc-btn.rw-pc-main { background: linear-gradient(180deg, #f28d55, #FF8A2B); border-color: transparent; color: #1c0f07; }
 .rw-pc-sounds { display: flex; gap: 6px; }
 .rw-pc-sounds .rw-pc-btn { min-width: 48px; padding: 0; }
 .rw-pc-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - var(--rw-sl) - var(--rw-sr) - 24px));

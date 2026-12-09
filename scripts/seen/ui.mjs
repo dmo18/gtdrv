@@ -31,7 +31,7 @@ export const MUST_FIT = {
 const PICS = { 'pause-780x360': 1, 'settings-controls-780x360': 1, 'stores-640x360': 1, 'travel-640x360': 1, 'soundtest-780x360': 1, 'tuning-690x280': 1, 'map-780x360': 1, 'phone-home-780x360': 1 };
 
 // What is measured on the open panel: every visible button, link and slider, every visible text node, and the lists that scroll.
-function measure([sel, inset, minTarget, minText, minLabel]) {
+export function measure([sel, inset, minTarget, minText, minLabel]) {
   const root = document.querySelector(sel);
   const out = { targets: 0, small: [], texts: 0, tiny: [], outside: [], scrolls: 0, scroll: [] };
   if (!root) return out;

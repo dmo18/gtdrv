@@ -17,7 +17,7 @@ import { createParkedLotField, createParkedCurbField, CURB_MAX, COL_MAX } from '
 import { mkShape } from '../world/shape.js';
 import { lotFill, lotDressCache, blockedBays, bayCount, bayScale } from '../world/lots.js';
 import { groundFn } from '../world/ground.js';
-import { rampUnder } from '../world/stunts.js';
+import { rampUnder, RAMP_PARK_GAP, RAMP_RUN } from '../world/stunts.js';
 import { bayRooms, staticPosts } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
@@ -878,7 +878,8 @@ export function createParkedCars(game) {
   // list as it is now (a mission's ramp comes and goes), else the city's.
   const SPOT_HL = 2.6, SPOT_HW = 1.0; // the longest curb car's footprint
   const rampList = () => (game.stunts && Array.isArray(game.stunts.spots) ? game.stunts.spots : city.rampSpots) || null;
-  const onRamp = (x, z, yaw) => rampUnder(rampList(), x, z, yaw, SPOT_HL, SPOT_HW) !== null;
+  // On a ramp or in its landing run (world/stunts.js RAMP_RUN).
+  const onRamp = (x, z, yaw) => rampUnder(rampList(), x, z, yaw, SPOT_HL, SPOT_HW, RAMP_PARK_GAP, RAMP_RUN) !== null;
   // A live car of ours standing on a ramp that has appeared goes.
   function clearRamps() {
     const ramps = rampList();
@@ -886,7 +887,7 @@ export function createParkedCars(game) {
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i], v = s.vehicle;
       if (!v || v.removed || v.driver || !v.parked) continue;
-      if (!rampUnder(ramps, v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2)) continue;
+      if (!rampUnder(ramps, v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2, RAMP_PARK_GAP, RAMP_RUN)) continue;
       game.removeVehicle(v);
       s.vehicle = null;
       live[i] = live[live.length - 1];
@@ -1023,16 +1024,16 @@ export function createParkedCars(game) {
       blockers[0] = zone.x; blockers[1] = zone.z; blockers[2] = 1; blockers[3] = 0; blockers[4] = zone.r; blockers[5] = zone.r;
       nb = 1;
     }
-    // The stunt ramps near: no drawn curb car on one (and no live one).
+    // The stunt ramps near: no drawn curb car on one or in its landing run (and no live one).
     clearRamps();
     const ramps = rampList();
     for (let i = 0; ramps && i < ramps.length && nb < 16; i++) {
       const r = ramps[i];
-      if (r.water || Math.abs(r.x - cx) > 190 || Math.abs(r.z - cz) > 190) continue;
+      if (r.water || Math.abs(r.x - cx) > 190 + RAMP_RUN || Math.abs(r.z - cz) > 190 + RAMP_RUN) continue;
       const o = nb++ * 6;
       blockers[o] = r.x; blockers[o + 1] = r.z;
       blockers[o + 2] = r.ax; blockers[o + 3] = r.az;
-      blockers[o + 4] = r.half; blockers[o + 5] = r.width / 2;
+      blockers[o + 4] = r.half + RAMP_RUN; blockers[o + 5] = r.width / 2;
     }
     const vs = game.vehicles;
     for (let i = 0; vs && i < vs.length && nb < 48; i++) {

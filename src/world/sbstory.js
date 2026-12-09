@@ -183,7 +183,7 @@ const ROWS = [
       { kind: 'board', text: 'Get in a car', checkpoint: true, limit: 0 },
       { kind: 'race', text: 'Beat him to 17th Street', checkpoint: true, limit: 0, rivals: 1 },
       { kind: 'race', text: 'Beat him to 30th Street', checkpoint: true, limit: 0, rivals: 1 },
-      { kind: 'race', text: 'Beat him to the Fontainebleau', checkpoint: true, limit: 0, rivals: 1 },
+      { kind: 'race', text: 'Beat him to the Grand Crescent', checkpoint: true, limit: 0, rivals: 1 },
     ],
     par: clean(300), reward: ['car-ghostwake'],
   },
@@ -241,8 +241,8 @@ const ROWS = [
     needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
     stages: [
       { kind: 'photo', text: 'Snap the Anchor: the Starfish', checkpoint: true, limit: 0, need: 1 },
-      { kind: 'photo', text: 'Snap the Anchor: the Betsy', checkpoint: true, limit: 0, need: 1 },
-      { kind: 'photo', text: 'Snap the Anchor: the Penguin', checkpoint: true, limit: 0, need: 1 },
+      { kind: 'photo', text: 'Snap the Anchor: the Bluebird', checkpoint: true, limit: 0, need: 1 },
+      { kind: 'photo', text: 'Snap the Anchor: the Puffin', checkpoint: true, limit: 0, need: 1 },
     ],
     par: clean(240), reward: ['outfit-press', 'camera-zoom'],
   },
@@ -293,7 +293,7 @@ const ROWS = [
   },
   {
     id: 'E2', chain: 'E', giver: 'brine', title: 'Wake Up Call',
-    brief: ['Smugglers running north from 5th.', 'Ram them three times. Not past Eden Roc.'],
+    brief: ['Smugglers running north from 5th.', 'Ram them three times. Not past Palm Rock.'],
     needs: [], start: { street: 'Ocean Drive', front: 'Lummus Landing' },
     stages: [
       { kind: 'board', text: 'Take Brine\'s speedboat', checkpoint: true, limit: 0 },
@@ -325,8 +325,8 @@ const ROWS = [
     stages: [
       { kind: 'board', text: 'Get in Toad\'s helicopter', checkpoint: true, limit: 0, vehicle: 'heli' },
       { kind: 'rings', text: 'Six low rings', checkpoint: true, limit: 180 },
-      { kind: 'hold', text: 'Flyers: hover over the Colony', checkpoint: true, limit: 0 },
-      { kind: 'hold', text: 'Flyers: hover over the Avalon', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Flyers: hover over Coral Crown', checkpoint: true, limit: 0 },
+      { kind: 'hold', text: 'Flyers: hover over Seashell', checkpoint: true, limit: 0 },
       { kind: 'hold', text: 'Flyers: the Tangerine Court', checkpoint: true, limit: 0 },
     ],
     par: clean(150), reward: ['weapon-mines', 'outfit-aviator'],

@@ -131,3 +131,63 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   v = panelView('clothing', w, 0, 'night', 0);
   assert.deepEqual([v.action.label, v.action.enabled], ['BUY ' + PRICES['outfit-night'].toLocaleString('en-US'), true]);
 });
+
+// The burn-in (2 game hours, story on): "TypeError: Cannot read properties of
+// undefined (reading 'el')" in the shop panel's show, three times, and the
+// shop did not open again. The panel kept the buttons of the first visit for
+// a shop's title, and a story outfit won since hangs on the rail as a new line.
+test('shop panel: an outfit won since the last visit gets its button (it threw, and the shop never opened again)', async () => {
+  const { createShopPanel, storeKey } = await import('../src/ui/shop.js');
+  const { grantOwned } = await import('../src/core/wallet.js');
+  const { STORY_OUTFITS } = await import('../src/core/shopstock.js');
+  const node = (tag) => {
+    const classes = new Set();
+    const e = {
+      tag, children: [], dataset: {}, style: {}, attrs: {}, _text: '', disabled: false,
+      get className() { return [...classes].join(' '); },
+      set className(v) { classes.clear(); for (const c of String(v).split(/\s+/)) if (c) classes.add(c); },
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) },
+      get textContent() { return e._text; },
+      set textContent(v) { e._text = String(v); if (v === '') e.children.length = 0; },
+      appendChild(c) { e.children.push(c); c.parentNode = e; return c; },
+      setAttribute(k, v) { e.attrs[k] = String(v); },
+      getAttribute: (k) => e.attrs[k],
+      addEventListener() {},
+      querySelector: () => null,
+    };
+    return e;
+  };
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const doc = { createElement: node, createTextNode: (t) => ({ nodeType: 3, textContent: String(t), children: [], dataset: {} }), head: node('head'), documentElement: node('html'), getElementById: () => null, querySelector: () => null };
+  Object.defineProperty(globalThis, 'document', { value: doc, configurable: true, writable: true });
+  try {
+    const root = node('div');
+    const panel = createShopPanel(root, { onPick() {}, onPaint() {}, onAction() {}, onClose() {}, onTune() {} });
+    assert.ok(panel, 'the panel is made');
+    const items = () => {
+      const out = [];
+      const walk = (e) => { if (e.dataset && e.dataset.item) out.push(e.dataset.item); for (const c of e.children) walk(c); };
+      walk(root);
+      return out;
+    };
+    const w = defaultWallet();
+    const v1 = panelView('clothing', w, 0, '', 0);
+    panel.show(v1, null, null);
+    assert.deepEqual(items(), v1.lines.map((l) => l.id));
+    assert.ok(grantOwned(w, outfitKey(STORY_OUTFITS[0].id)), 'a story outfit is won');
+    const v2 = panelView('clothing', w, 0, '', 0);
+    assert.equal(v2.title, v1.title);
+    assert.equal(v2.lines.length, v1.lines.length + 1);
+    assert.notEqual(storeKey(v2), storeKey(v1));
+    assert.doesNotThrow(() => panel.show(v2, null, null));
+    assert.deepEqual(items(), v2.lines.map((l) => l.id), 'the rail has the new outfit');
+    assert.ok(panel.isOpen());
+    // The same list again: the buttons stay (no rebuild on every refresh).
+    const before = items().length;
+    panel.show(panelView('clothing', w, 0, STORY_OUTFITS[0].id, 0), null, null);
+    assert.equal(items().length, before);
+    assert.equal(storeKey(panelView('clothing', w, 0, 'street', 0)), storeKey(v2), 'a pick does not change the key');
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+  }
+});

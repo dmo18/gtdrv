@@ -103,7 +103,15 @@ test('room mesh: two draws with the crowd and street sign material settings, the
       m.update(0);
       assert.ok(Math.abs(m.carHeading - h0 - 8 * L.display.spin) < 1e-6, 'no turn without time');
     }
+    // Leaving the shop gives back each figure's bone texture (the renderer makes one a
+    // skeleton; the burn-in soaks counted one more live texture per figure per visit).
+    const bones = [];
+    scene.traverse((o) => { if (o.userData.person) bones.push(o.userData.person.skin.skeleton); });
+    assert.ok(bones.length > 0, id + ': the room has people');
+    let freed = 0;
+    for (const sk of bones) sk.boneTexture = { dispose() { freed++; } };
     m.dispose();
+    assert.equal(freed, bones.length, id + ': a figure kept its bone texture');
     assert.equal(scene.children.length, 0, id + ': something stayed in the scene');
   }
 });

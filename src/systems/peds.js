@@ -10,7 +10,7 @@ import { angleDiff, clamp, TAU } from '../core/rng.js';
 import { groundFn, groundOf } from '../world/ground.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { craftBox } from '../entities/onfoot.js';
-import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setPersonCheap, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
 import { createCrowd } from '../render/crowd.js';
 import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
@@ -1338,7 +1338,7 @@ export function createPeds(game, { max = 30 } = {}) {
   }
   // Replace the staged figures. Each item: { x, z, heading, act, speed, look } (look: palette index).
   function stage(list) {
-    for (let i = 0; i < staged.length; i++) if (game.scene) game.scene.remove(staged[i].mesh);
+    for (let i = 0; i < staged.length; i++) releasePersonMesh(staged[i].mesh);
     staged.length = 0;
     for (let i = 0; list && i < list.length && i < STAGE_MAX; i++) {
       const it = list[i], sp = it.speed || 0;

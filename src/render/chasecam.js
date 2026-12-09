@@ -13,7 +13,7 @@
 // carinterior.js into the car and hides the exterior.
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
-import { followRate, followStep, zoomStep, zoomRoom, fanLimit, ZOOM } from '../core/camfollow.js';
+import { followRate, followStep, zoomStep, zoomRoom, fanLimit, fanReach, leadLimit, swingStep, SWING, ZOOM, LEAD } from '../core/camfollow.js';
 import { SPEED_SENSE, speedFov, speedPull, speedDrop } from '../core/speedsense.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
@@ -211,6 +211,10 @@ export function createChaseCamera(camera) {
   let zoomClear = 0; // s there has been room for a farther camera (core/camfollow.js zoomRoom)
   let curFov = camera.fov || mode.baseFov;
   let px = 0, py = 0, pz = 0; // smoothed camera position
+  let lastA = 0, swingRate = 0; // the camera's angle round the target last frame, and its swing (rad/s)
+  let lastWant = 0; // the free distance of the last frame (zoomStep's lead)
+  let revHeld = false, catching = false, pulling = false; // the heading was not followed (reversing); it is catching up (core/camfollow.js SWING)
+  let tgx = 0, tgz = 0, haveTg = false; // the target's place last frame (its travel, for the lead)
   let ltx = 0, lty = 0, ltz = 0, haveLast = false; // the spot it followed last frame (core/camfollow.js)
   let feel = FEEL.car;
   let shakeScale = 1;
@@ -271,11 +275,22 @@ export function createChaseCamera(camera) {
 
   function place(target, dt, collision, snap) {
     const a = camHeading + orbitYaw + (mode.dist > 0.5 ? fx.yaw : 0);
+    // How fast the camera swings round its target (rad/s), for the fan.
+    swingRate = snap || !(dt > 0) || !haveLast ? 0 : Math.abs(angleDiff(a, lastA)) / dt;
+    lastA = a;
     const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     const bx = -Math.cos(a) * cp, bz = -Math.sin(a) * cp;
     const baseY = (target.y || 0) + (target.height || 0);
     const fxOn = mode.dist > 0.5; // the effects hook skips bumper and cockpit views
     const rise = mode.height + orbitPitch + (fxOn ? fx.rise - spDrop : 0);
+    // The target's travel since the last frame (m/s), for the lead below.
+    let tvx = 0, tvz = 0;
+    const tdt = target.dt > 0 ? target.dt : dt;
+    if (!snap && haveTg && tdt > 0) {
+      tvx = (target.x - tgx) / tdt;
+      tvz = (target.z - tgz) / tdt;
+    }
+    tgx = target.x; tgz = target.z; haveTg = true;
     // Pull in when something solid is between the target and the camera.
     let want = mode.dist + (fxOn ? fx.dist + spPull : 0);
     if (collision && mode.dist > 0.5) {
@@ -286,14 +301,40 @@ export function createChaseCamera(camera) {
       // (fanLimit), so a corner that swings toward the line pulls the
       // camera in before it gets there.
       if (typeof collision.heightAt === 'function') {
+        // A fast swing needs the pull-in sooner (core/camfollow.js fanReach).
+        const fk = fanReach(swingRate);
         for (let k = 0; k < ZOOM.fanN; k++) {
-          const phi = (k + 1) * ZOOM.fanStep, r = Math.min(lim, reach) - ZOOM.fanK * k * ZOOM.fanStep;
+          const phi = (k + 1) * ZOOM.fanStep, r = Math.min(lim, reach) - fk * k * ZOOM.fanStep;
           if (r < 0.7) break;
           const n = Math.ceil(r / 0.7), c = FAN_C[k], s = FAN_S[k];
           let h = clearDist(collision, target.x, y0, target.z, bx * c - bz * s, bz * c + bx * s, r, y0 + slope * r, n, ZOOM.thin);
-          if (h < r && fanLimit(h, phi) < lim) lim = fanLimit(h, phi);
+          if (h < r && fanLimit(h, phi, fk) < lim) lim = fanLimit(h, phi, fk);
           h = clearDist(collision, target.x, y0, target.z, bx * c + bz * s, bz * c - bx * s, r, y0 + slope * r, n, ZOOM.thin);
-          if (h < r && fanLimit(h, phi) < lim) lim = fanLimit(h, phi);
+          if (h < r && fanLimit(h, phi, fk) < lim) lim = fanLimit(h, phi, fk);
+        }
+      }
+      // The travel lead (core/camfollow.js LEAD): only for a target that moves across its
+      // camera's line, so a car driven forward (the line trails it) costs nothing here.
+      if (typeof collision.heightAt === 'function' && cp > 0.2) {
+        const across = Math.abs(tvx * bz - tvz * bx) / cp, sp2 = tvx * tvx + tvz * tvz;
+        if (across > LEAD.min && sp2 < LEAD.max * LEAD.max) {
+          const r = Math.min(lim, reach), ln = Math.ceil(r / LEAD.every);
+          for (let k = 1; k <= LEAD.n && r > 0.7; k++) {
+            const tau = k * LEAD.t / LEAD.n;
+            let h = clearDist(collision, target.x + tvx * tau, y0, target.z + tvz * tau, bx, bz, r, y0 + slope * r, ln, ZOOM.thin);
+            if (h < r) {
+              // When between the last clear time and this one?
+              let lo = tau - LEAD.t / LEAD.n, hi = tau;
+              for (let q = 0; q < LEAD.fine; q++) {
+                const m = (lo + hi) / 2;
+                const hm = clearDist(collision, target.x + tvx * m, y0, target.z + tvz * m, bx, bz, r, y0 + slope * r, ln, ZOOM.thin);
+                if (hm < r) { hi = m; h = hm; } else lo = m;
+              }
+              const l2 = leadLimit(h, lo);
+              if (l2 < lim) lim = l2;
+              break;
+            }
+          }
         }
       }
       if (lim < reach) want = Math.max(1.2, lim - 0.6);
@@ -302,8 +343,10 @@ export function createChaseCamera(camera) {
     // move, and out only after there has been room for a moment.
     if (snap) { curDist = want; zoomClear = 0; } else {
       zoomClear = zoomRoom(zoomClear, curDist, want, dt);
-      curDist = zoomStep(curDist, want, dt, zoomClear);
+      curDist = zoomStep(curDist, want, dt, zoomClear, lastWant - want);
     }
+    lastWant = want;
+    pulling = curDist > want + 0.05;
 
     const tx = target.x + bx * curDist;
     const tz = target.z + bz * curDist;
@@ -755,10 +798,15 @@ export function createChaseCamera(camera) {
         // Chase views: a fixed lag, so the car's yaw shows (0.12 s times the
         // car class's camLag, core/feelprofile.js: a heavy truck swings wider).
         const tv = target.vehicle, lagK = tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1;
-        camHeading += angleDiff(target.heading, camHeading) * (1 - Math.exp(-Math.max(0, dt) / (LEAN.yawLag * lagK)));
+        const diff = angleDiff(target.heading, camHeading);
+        const step = diff * (1 - Math.exp(-Math.max(0, dt) / (LEAN.yawLag * lagK)));
+        // Back behind a car that has stopped reversing: a turn, not a whip.
+        if (revHeld) { revHeld = false; catching = true; }
+        if (catching && Math.abs(diff) < SWING.done) catching = false;
+        camHeading += catching ? swingStep(step, dt, pulling) : step;
       } else if ((target.speed || 0) > -2 || modeKey === 'tank') {
         camHeading += angleDiff(target.heading, camHeading) * Math.min(1, rate * dt);
-      }
+      } else if (modeKey === 'car') revHeld = true;
       camHeading = angleDiff(camHeading, 0);
       const ks = Math.min(1, 3 * dt);
       camPitch += (clamp((target.pitch || 0) * mode.pitchShare, -0.6, 0.6) - camPitch) * ks;
@@ -771,8 +819,15 @@ export function createChaseCamera(camera) {
       place(target, dt, collision, false);
       updateFov(spd, dt, false, target.boost);
     },
-    snap(target) {
+    // `collision`: the world the camera is in now. Left out, the world of the last update
+    // is used: wrong when the cut is between worlds (out of a shop's room onto the street:
+    // the room's walls were asked, the camera stood behind the shop front and was pulled in
+    // in one move a few frames later).
+    snap(target, collision) {
+      if (collision !== undefined) lastCol = collision || null;
       camHeading = target.heading;
+      revHeld = false;
+      catching = false;
       camPitch = clamp((target.pitch || 0) * mode.pitchShare, -0.6, 0.6);
       camRoll = clamp((target.roll || 0) * mode.rollShare, -0.35, 0.35);
       orbitYaw = 0;

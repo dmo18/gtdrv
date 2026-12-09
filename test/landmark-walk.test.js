@@ -1,5 +1,5 @@
 // Walkable landmark surfaces (docs/STATUS.md B1 stair fix): a real walker
-// climbs the Kaseya Center plaza stair from the Biscayne Boulevard side to
+// climbs the Tidewater Arena plaza stair from the Biscayne Boulevard side to
 // the lobby terrace and comes back down; a car cannot drive onto it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +42,7 @@ function walk(w, cam, my, seconds, done) {
 }
 
 test('the stair is a walkable surface off the roads and the listed parking spots', () => {
-  assert.ok(stair, 'the Kaseya recipe has a walkable part');
+  assert.ok(stair, 'the Tidewater recipe has a walkable part');
   for (let i = 0; i < stair.p.length; i += 2) assert.ok(!city.onRoad(stair.p[i], stair.p[i + 1]), 'off the road');
   for (const q of city.parkingSpots) assert.ok(walkSurface(city, q.x, q.z) < 0, `spot ${q.x}, ${q.z} under the stair`);
   // Low steps: the drawn stair has 20 risers of about a quarter of a meter.

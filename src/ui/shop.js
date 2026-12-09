@@ -108,6 +108,12 @@ export const THUMB_W = 256, THUMB_H = 112, BIG_W = 512, BIG_H = 288;
  * extra: optional { tune: true } shows the TUNE MY CAR button in the head.
  * pics(): { thumbs: { id: canvas }, big: canvas, card: picked car id or '' } for render/carthumbs.js.
  */
+/** What the panel's buttons were built for: the shop and its item ids in order. */
+export function storeKey(view) {
+  let k = view.title;
+  for (const l of view.lines) k += '\n' + l.id;
+  return k;
+}
 export function createShopPanel(uiRoot, handlers) {
   if (!uiRoot || typeof document === 'undefined') return null;
   const mk = (tag, cls, parent, text) => {
@@ -255,9 +261,13 @@ export function createShopPanel(uiRoot, handlers) {
   return {
     show(view, swatches, extra) {
       tuneBtn.style.display = extra && extra.tune ? '' : 'none';
-      if (builtFor !== view.title) {
+      // Built again when the shop or its list changes: a story outfit won
+      // since the last visit hangs on the rail as a new line (the burn-in:
+      // the panel had no button for it, threw, and the shop never opened again).
+      const key = storeKey(view);
+      if (builtFor !== key) {
         rebuild(view, swatches);
-        builtFor = view.title;
+        builtFor = key;
       }
       panel.setAttribute('aria-label', view.title);
       titleEl.textContent = titleCase(view.title);

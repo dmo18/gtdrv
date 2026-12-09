@@ -80,7 +80,7 @@ test('photo mode: the hour nudge wraps, the thumbnail fits the gallery', () => {
   assert.deepEqual(thumbSize(100, 50), { w: 100, h: 50 });
   assert.ok(THUMB_MAX_CHARS <= PHOTO_MAX_CHARS);
   assert.ok(THUMB_MAX_CHARS * PHOTO_CAP <= PHOTO_BUDGET_CHARS, 'a full roll of thumbnails is inside the budget');
-  assert.equal(pngName(3), 'rustwater-photo-3.png');
+  assert.equal(pngName(3), 'palmjacked-photo-3.png');
   // Twenty of the largest thumbnails: the roll keeps 12 at most, inside its budget.
   const mem = new Map();
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };

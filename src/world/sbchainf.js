@@ -12,7 +12,7 @@
 //   F3 Eye in the Sky  the searchlight on the getaway car 45 s in all (gaps
 //                      allowed), Pip's tow truck behind it, then land ahead
 //   F4 Paint the Town  five violet trucks up Collins; a paint bomb on each
-//                      before one reaches the rally at the Fontainebleau
+//                      before one reaches the rally at the Grand Crescent
 //
 // Every place comes from the map (the helipad, the beach, the named hotel
 // fronts, the building boxes, Collins Avenue by name), never typed
@@ -91,8 +91,8 @@ export const RING_Y = 9; // m: palm height
 export const RING_R = 8; // m
 export const RING_SHARE = 0.5; // of the way from Ocean Drive's lane to the sea
 export const F1_CLOCK = 180; // s for the six rings
-export const ROOF_HOTELS = ['THE COLONY HOTEL', 'AVALON HOTEL', 'HOTEL CONCH']; // the last is the Tangerine Court (world/storyplaces.js)
-export const ROOF_NAMES = ['the Colony', 'the Avalon', 'the Tangerine Court'];
+export const ROOF_HOTELS = ['CORAL CROWN HOTEL', 'SEASHELL HOTEL', 'HOTEL CONCH']; // the last is the Tangerine Court (world/storyplaces.js)
+export const ROOF_NAMES = ['the Coral Crown', 'the Seashell', 'the Tangerine Court'];
 export const HOVER_S = 2; // s over the roof, unbroken
 export const HOVER_R = 7; // m from the roof's middle
 export const HOVER_LOW = 1.5, HOVER_HIGH = 16; // m above the roof
@@ -145,8 +145,8 @@ export function f1Stages(rings) {
   return [
     { key: 'board', kind: 'board', text: 'Get in Toad\'s helicopter', vehicle: F_CRAFT.F1, checkpoint: true },
     { key: 'rings', kind: 'timer', text: 'Six low rings: 0 of 6', hold: STEP, limit: F1_CLOCK, craft: true, vehicle: F_CRAFT.F1, checkpoint: true, failText: F1_CLOCK_LINE, rings: rings.length },
-    { key: 'roof1', kind: 'timer', text: 'Flyers: hover over the Colony', hold: HOVER_S, reset: true, craft: true, vehicle: F_CRAFT.F1, checkpoint: true },
-    { key: 'roof2', kind: 'timer', text: 'Flyers: hover over the Avalon', hold: HOVER_S, reset: true, craft: true, vehicle: F_CRAFT.F1, checkpoint: true },
+    { key: 'roof1', kind: 'timer', text: 'Flyers: hover over Coral Crown', hold: HOVER_S, reset: true, craft: true, vehicle: F_CRAFT.F1, checkpoint: true },
+    { key: 'roof2', kind: 'timer', text: 'Flyers: hover over Seashell', hold: HOVER_S, reset: true, craft: true, vehicle: F_CRAFT.F1, checkpoint: true },
     { key: 'roof3', kind: 'timer', text: 'Flyers: the Tangerine Court', hold: HOVER_S, reset: true, craft: true, vehicle: F_CRAFT.F1, checkpoint: true },
   ];
 }
@@ -468,8 +468,8 @@ function f2Places(city) {
  *   pad     { pad (the helipad), craft (the mission craft's spot), start (the ring) }
  *   f1      { rings [{ x, y, z, r }], roofs [{ name, x, z, h, door }] }
  *   tower   F2's roof { x0, z0, x1, z1 (the walkable box), h, land, out, posts [4], cases [3] }
- *   chase   F3's getaway line up Collins (makeLine), from 17th Street to the Fontainebleau
- *   convoy  F4's line (makeLine): CONVOY_RUN m up Collins to the rally at the Fontainebleau
+ *   chase   F3's getaway line up Collins (makeLine), from 17th Street to the Grand Crescent
+ *   convoy  F4's line (makeLine): CONVOY_RUN m up Collins to the rally at the Grand Crescent
  */
 export function chainFPlaces(city) {
   if (!city || !Array.isArray(city.edges) || !Array.isArray(city.nodes) || !Array.isArray(city.buildings)) return null;
