@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Forshay Minyan Rush</title>
+<!--
+  Forshay Minyan Rush: a hidden minigame inside Palmjacked, opened at the
+  Shaare Ezra door on West 41st Street (src/systems/hiddenspots.js). It runs
+  in a frame over the paused game and never reaches the network: the web
+  fonts and the CSS framework of the original page were replaced by the
+  game's own Outfit font and a few reset rules. "Leave" (or Escape) asks
+  the game to close the frame.
+-->
+<style>
+@font-face{font-family:"Outfit";src:url("../fonts/outfit-latin-400-normal.woff2") format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Outfit";src:url("../fonts/outfit-latin-700-normal.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Outfit";src:url("../fonts/outfit-latin-800-normal.woff2") format("woff2");font-weight:800 900;font-display:swap}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+h1,p{margin:0}
+button{font:inherit;color:inherit;margin:0}
+[hidden]{display:none!important}
+/* Layout: fixed HUD band on top, letterboxed 960x600 canvas stage in the middle, control deck at the bottom. Single cartoon-night look in both themes. */
+:root{
+  --bg:#141b2d; --panel:#1f2940; --panel-2:#2a3654; --line:#3a4870;
+  --fg:#f4f6ff; --muted:#a9b3d1;
+  --kavana:#53c7ff; --cash:#62d474; --patience:#ffa646; --vest:#d9ff2a;
+  --display:"Outfit",ui-rounded,system-ui,sans-serif;
+  --body:"Outfit",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;
+  padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px));
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#app{height:100%;display:flex;flex-direction:column}
+#hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border-bottom:2px solid var(--line);
+  padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));position:relative;z-index:5}
+.brand{font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.01em;line-height:1;white-space:nowrap}
+.brand small{display:block;font-family:var(--body);font-weight:500;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
+.stats{display:flex;gap:10px;flex:1;min-width:0;flex-wrap:wrap}
+.stat{flex:1;min-width:92px;max-width:220px}
+.stat .lab{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.stat .num{font-variant-numeric:tabular-nums}
+.bar{height:9px;border-radius:6px;background:#0e1424;overflow:hidden;margin-top:3px;border:1px solid #33416a}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .25s}
+.stat.hit{animation:hit .45s}
+@keyframes hit{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.btn{font-family:var(--display);font-weight:600;border-radius:12px;border:2px solid #0b1020;box-shadow:0 3px 0 #0b1020;
+  padding:8px 14px;cursor:pointer;font-size:15px;line-height:1.1;transition:transform .06s;background:var(--panel-2);color:var(--fg)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0b1020}
+.btn:focus-visible{outline:3px solid var(--vest);outline-offset:2px}
+.btn kbd{font-family:var(--body);font-size:11px;background:rgba(0,0,0,.28);border-radius:5px;padding:1px 5px;margin-left:6px}
+.btn.vest{background:var(--vest);color:#1b2200}
+.btn.green{background:var(--cash);color:#0b2410}
+.btn.blue{background:var(--kavana);color:#04263a}
+.btn[disabled]{opacity:.45;cursor:default}
+#stagewrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:6px}
+#stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);border:3px solid #0b1020;background:#5aa04a}
+#c{display:block;width:100%;height:100%}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(16,20,36,.9);border:2px solid var(--vest);
+  color:#fff;padding:7px 14px;border-radius:12px;font-weight:700;font-size:14px;max-width:88%;text-align:center;pointer-events:none;transition:opacity .25s;opacity:0}
+#dialog{position:absolute;left:12px;right:12px;top:52px;background:rgba(255,253,240,.97);color:#1d1d1d;border:3px solid #1b1b1b;border-radius:14px;
+  padding:10px 14px;font-size:15px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+#dialog b{font-family:var(--display);color:#6b4b00}
+#overlay[hidden],#dialog[hidden]{display:none!important}
+#overlay{position:absolute;inset:0;background:rgba(10,14,28,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:4}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:20px 22px;max-width:520px;width:100%;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.35)}
+.card h1{font-family:var(--display);font-weight:700;font-size:30px;line-height:1.1;text-wrap:balance;margin-bottom:8px}
+.card p{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:10px}
+.card .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;font-size:13px;margin:10px auto 14px;max-width:360px}
+.card .keys kbd{font-family:var(--body);font-weight:700;background:#0e1424;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--vest);white-space:nowrap}
+.card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#controls{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border-top:2px solid var(--line);
+  padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,40px);gap:4px;flex:none}
+#dpad button{border-radius:10px;font-size:18px;padding:0;background:var(--panel-2);touch-action:none}
+#dpad .up{grid-column:2;grid-row:1}#dpad .left{grid-column:1;grid-row:2}#dpad .down{grid-column:2;grid-row:2}#dpad .right{grid-column:3;grid-row:2}
+#ctx{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0}
+#ctx .btn{font-size:14px;padding:8px 11px}
+#zoneTag{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+@media (max-width:640px){.brand small{display:none}.brand{font-size:15px}.stat{min-width:80px}#zoneTag{display:none}#ctx .btn{font-size:13px;padding:7px 9px}}
+@media (prefers-reduced-motion:reduce){.stat.hit{animation:none}}
+
+/* Phone landscape (Palmjacked plays landscape): a slim top band and the
+   controls laid over the bottom corners of the stage, so the stage keeps
+   most of the height. */
+#leaveBtn{background:#ff6f61;color:#2b0b07}
+@media (max-height:520px){
+  #hud{padding-block:4px;gap:8px}
+  .brand{font-size:14px}.brand small{display:none}
+  .stat{min-width:70px}.bar{height:7px}
+  .btn{padding:5px 10px;font-size:13px}
+  #hud .btn kbd{display:none}
+  #stagewrap{padding:3px}
+  #controls{position:absolute;left:0;right:0;bottom:0;background:none;border:0;pointer-events:none;padding-block:6px;z-index:6}
+  #controls>*{pointer-events:auto}
+  #dpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px);opacity:.82}
+  #ctx{flex-direction:column;align-items:flex-end;flex:none}
+  #ctx .btn{opacity:.92}
+  #zoneTag{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">Forshay Minyan Rush<small id="zoneTagTop">Campus map</small></div>
+    <div class="stats">
+      <div class="stat" id="st-kavana"><div class="lab"><span style="color:var(--kavana)">Kavana</span><span class="num" id="n-kavana">60</span></div><div class="bar"><i id="b-kavana" style="background:var(--kavana);width:60%"></i></div></div>
+      <div class="stat" id="st-cash"><div class="lab"><span style="color:var(--cash)">Cash</span><span class="num" id="n-cash">$72</span></div><div class="bar"><i id="b-cash" style="background:var(--cash);width:72%"></i></div></div>
+      <div class="stat" id="st-patience"><div class="lab"><span style="color:var(--patience)">Patience</span><span class="num" id="n-patience">100</span></div><div class="bar"><i id="b-patience" style="background:var(--patience);width:100%"></i></div></div>
+    </div>
+    <button class="btn" id="mapBtn" type="button">Map<kbd>M</kbd></button>
+    <button class="btn" id="leaveBtn" type="button">Leave<kbd>Esc</kbd></button>
+  </header>
+  <main id="stagewrap">
+    <div id="stage">
+      <canvas id="c" width="960" height="600" aria-label="Game screen" tabindex="0"></canvas>
+      <div id="toast"></div>
+      <div id="dialog" hidden></div>
+      <div id="overlay"></div>
+    </div>
+  </main>
+  <footer id="controls">
+    <div id="dpad" aria-label="Direction buttons">
+      <button class="btn up" data-dir="up" type="button" aria-label="Up">▲</button>
+      <button class="btn left" data-dir="left" type="button" aria-label="Left">◀</button>
+      <button class="btn down" data-dir="down" type="button" aria-label="Down">▼</button>
+      <button class="btn right" data-dir="right" type="button" aria-label="Right">▶</button>
+    </div>
+    <span id="zoneTag">Campus map</span>
+    <div id="ctx"></div>
+  </footer>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
