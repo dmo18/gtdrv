@@ -24,7 +24,7 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.26.0 (2026-12-09): visual upgrade, parts 2 to 5
+## 0.28.0 (2026-12-09): visual upgrade, parts 2 to 5 and round 2
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
 - Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
@@ -33,6 +33,9 @@ What:
 - Cars: modern near tail lamps on every body (`carbody.js` tail `units`: strips, 'ring', 'bar', 'blocks'), pickup, crewcab, van and muscle head lamps updated, darker head lamp housing, lighter tire sidewalls.
 - Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
 - People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
+- Ocean Drive hotels (`sbfronts.js`, `frontmesh.js`): neon tubes along parapets, crown steps, eyebrows and fins with a soft night-only glow (second copy of the neon material, same program); script-like name signs; layered eyebrows, color-block panels, fin spires, terrace rails. Low unchanged. Glow strength: GLOW and GLOW_W in sbfronts.js.
+- Palms (`props.js`, `textures.js`, `realcity.js`, `lotmesh.js`): smooth curved ringed trunks, leaflet fronds with yellowed tips, coconut, royal and fan species, seeded lean and height, wind sway in the trees' existing shader; shrubs vary in tone. Far shape 80 triangles (was 72).
+- Sky and grade (`systems/daynight.js`, `graphics.js`): deep tropical blue day sky, sun-lit cumulus (flat on Low), golden-rose sunsets, coral-purple dusk, purple night with stars; warmer sun, cooler fill; saturation, contrast, teal shadows and warm highlights inside the tone mapping (no extra pass). Dusk may read too pink.
 - Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
 ## 0.25.4 (2026-12-09): faster load, lighter Low
 - The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
