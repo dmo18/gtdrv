@@ -1,12 +1,13 @@
 // B3 Ocean Drive street fronts: the meshes of world/sbfronts.js. The fronts
-// are merged into a few chunks along the street, three meshes a chunk near
-// by (walls, night-lit windows, neon) and two far off. No new shader
+// are merged into a few chunks along the street, four meshes a chunk near
+// by (walls, night-lit windows, neon, and the neon's glow drawn only after
+// dark) and three far off (walls, windows, parapet outlines). No new shader
 // program: walls use the city's own plain material, windows and neon the
 // same plain glow material type the city's lamps use (vertex colors only;
 // the sign letters are stroke quads, not a texture).
 import * as THREE from 'three';
 import { MeshBuilder } from './meshbuilder.js';
-import { emitFront } from '../world/sbfronts.js';
+import { emitFront, emitOutline } from '../world/sbfronts.js';
 import { emitShopNeon } from '../world/sbkit.js';
 import { tierFor, tierName } from '../core/tiers.js';
 
@@ -26,6 +27,10 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   const bodyMat = (M && M.plainMat) || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  // The tubes' glow bands: the neon material's own program (a second
+  // instance for its own brightness), drawn only after dark.
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  glowMat.name = 'front-neon-glow';
   winMat.name = 'front-windows';
   neonMat.name = 'front-neon';
   const chunks = [];
@@ -54,18 +59,20 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       if (!by.has(k)) by.set(k, []);
       by.get(k).push(f);
     }
-    const near = { body: new MeshBuilder(), win: new MeshBuilder(), neon: new MeshBuilder() };
+    const near = { body: new MeshBuilder(), win: new MeshBuilder(), neon: new MeshBuilder(), glow: new MeshBuilder() };
     const far = { body: new MeshBuilder(), win: new MeshBuilder(), neon: new MeshBuilder() };
     let tris = 0;
     for (const list of by.values()) {
-      for (const b of [near.body, near.win, near.neon, far.body, far.win]) b.reset();
+      for (const b of [near.body, near.win, near.neon, near.glow, far.body, far.win, far.neon]) b.reset();
       let cx = 0, cz = 0;
       for (const f of list) {
         emitFront(f, near, detail, { neon: lit.has(f) });
         emitFront(f, far, detail, { far: true, neon: false });
+        // Past the near radius the strip keeps its parapet outlines (Normal and High).
+        if (detail > 0) emitOutline(f, far.neon);
         cx += f.ox; cz += f.oz;
       }
-      const c = { x: cx / list.length, z: cz / list.length, meshes: [], near: [], far: [] };
+      const c = { x: cx / list.length, z: cz / list.length, meshes: [], near: [], far: [], glow: [] };
       const add = (b, mat, set, receive) => {
         const m = b.build(mat);
         if (!m) return;
@@ -80,8 +87,10 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       add(near.body, bodyMat, c.near, true);
       add(near.win, winMat, c.near, false);
       add(near.neon, neonMat, c.near, false);
+      add(near.glow, glowMat, c.glow, false);
       add(far.body, bodyMat, c.far, true);
       add(far.win, winMat, c.far, false);
+      add(far.neon, neonMat, c.far, false);
       chunks.push(c);
     }
     // Lincoln Road's shop neon (world/sbkit.js shopNeon): one mesh in the
@@ -96,7 +105,7 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       }
       cx /= shops.length; cz /= shops.length;
       for (const f of shops) r = Math.max(r, Math.hypot(f.ox - cx, f.oz - cz));
-      const c = { x: cx, z: cz, reach: r, meshes: [], near: [], far: [] };
+      const c = { x: cx, z: cz, reach: r, meshes: [], near: [], far: [], glow: [] };
       const m = near.neon.build(neonMat);
       if (m) {
         m.name = 'shop-neon';
@@ -109,7 +118,7 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
         stats.shopNeon = shops.length;
       }
     }
-    for (const b of [near.body, near.win, near.neon, far.body, far.win, far.neon]) b.release();
+    for (const b of [near.body, near.win, near.neon, near.glow, far.body, far.win, far.neon]) b.release();
     stats.chunks = chunks.length;
     stats.triangles = tris;
     stats.neonSigns = lit.size;
@@ -123,6 +132,8 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
     if (tierName(q) !== built) build(q);
     const ti = q < 1 ? 0 : q > 1 ? 2 : 1;
     const nr = NEAR_R[ti] + CHUNK / 2, fr = FAR_R[ti] + CHUNK / 2;
+    const n = Math.max(0, Math.min(1, night));
+    const glowOn = n > 0.05;
     const px = camera.position.x, pz = camera.position.z;
     for (let i = 0; i < chunks.length; i++) {
       const c = chunks[i];
@@ -131,10 +142,11 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       const isNear = d < nr, isFar = !isNear && d < fr;
       for (let k = 0; k < c.near.length; k++) c.near[k].visible = isNear;
       for (let k = 0; k < c.far.length; k++) c.far[k].visible = isFar;
+      for (let k = 0; k < c.glow.length; k++) c.glow[k].visible = isNear && glowOn;
     }
-    const n = Math.max(0, Math.min(1, night));
     winMat.color.setRGB(DAY_WIN[0] + (NIGHT_WIN[0] - DAY_WIN[0]) * n, DAY_WIN[1] + (NIGHT_WIN[1] - DAY_WIN[1]) * n, DAY_WIN[2] + (NIGHT_WIN[2] - DAY_WIN[2]) * n);
-    neonMat.color.setScalar(0.72 + 0.28 * n);
+    neonMat.color.setScalar(0.72 + 0.58 * n);
+    glowMat.color.setScalar(n);
   }
 
   if (fronts.length || shopFaces.length) build(quality);

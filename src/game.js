@@ -79,9 +79,9 @@ import { createEffects } from './render/effects.js';
 import { createGraphics } from './render/graphics.js';
 import { wantsAntialias } from './render/adaptres.js';
 import { createMenu } from './ui/menu.js';
-import { stepBoat, collideBoats } from './entities/boat.js';
+import { createBoat, stepBoat, collideBoats } from './entities/boat.js';
 import { createBoatMesh, updateBoatMesh } from './render/boatmesh.js';
-import { createWater, createWakeTrail } from './render/water.js';
+import { createWater, createWakeTrail, setFoamLight } from './render/water.js';
 import { stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
 import { createAircraftMesh, updateAircraftMesh } from './render/aircraftmesh.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from './entities/onfoot.js';
@@ -458,6 +458,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.debug = {
     spawnCar(specId, x, z, heading = 0) {
       const v = createVehicle(specId, x, z, heading, rng);
+      v.home = { craft: v };
+      return game.addVehicle(v);
+    },
+    // A boat on the water (screenshots and tests).
+    spawnBoat(specId, x, z, heading = 0) {
+      const v = createBoat(specId, x, z, heading, rng);
       v.home = { craft: v };
       return game.addVehicle(v);
     },
@@ -966,6 +972,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       if (ud.tail) ud.tail.visible = !far;
     }
     water.update(game.time, camera.position);
+    setFoamLight(game.lights.hemi, game.lights.sun, game.time);
     // The wake trail only while some foam lives (its longest life is
     // under WAKE_IDLE s): 160 instances drawn, moved and uploaded every
     // frame for nothing otherwise (0.13.8).

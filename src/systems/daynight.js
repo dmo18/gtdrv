@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export const SKY_ORDER = { dome: -10, stars: -9, clouds: -8 };
 export const BEHIND_GLASS = { streaks: 0.4, glow: 0.45, rain: 0.5 };
 import { createRng, clamp, TAU } from '../core/rng.js';
-import { lampLevel, neonHalos } from '../core/nightlook.js';
+import { lampLevel, neonHalos, litFronts, frontHalos, HALO_DIM, lampIsLed, LAMP_SODIUM, LAMP_LED } from '../core/nightlook.js';
 import { tierFor, tierName, TIERS } from '../core/tiers.js';
 
 // ---- keyframes --------------------------------------------------------------
@@ -25,16 +25,16 @@ import { tierFor, tierName, TIERS } from '../core/tiers.js';
 // (close to horizon so far terrain melts into the sky). sunColor and
 // sunIntensity describe the directional light (the moon at night).
 const KEYS = [
-  { h: 0, sky: 0x050c24, horizon: 0x1a2a50, fog: 0x15213e, sunColor: 0x9cb2ea, sunIntensity: 0.6, hemiSky: 0x5a74b8, hemiGround: 0x22222c, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
-  { h: 4.6, sky: 0x061028, horizon: 0x1c2e54, fog: 0x172442, sunColor: 0x9cb2ea, sunIntensity: 0.6, hemiSky: 0x5a74b8, hemiGround: 0x22222c, hemiIntensity: 1.1, night: 1, windowGlow: 0.85 },
-  { h: 5.8, sky: 0x2a3e72, horizon: 0xb48a8a, fog: 0x76708a, sunColor: 0xffb48a, sunIntensity: 0.45, hemiSky: 0x8896c4, hemiGround: 0x4a4246, hemiIntensity: 1.3, night: 0.65, windowGlow: 0.75 },
-  { h: 6.8, sky: 0x6a96c8, horizon: 0xf0b88e, fog: 0xc4b8b6, sunColor: 0xffc694, sunIntensity: 1.05, hemiSky: 0xc4d2ee, hemiGround: 0x7a6c5e, hemiIntensity: 1.55, night: 0.12, windowGlow: 0.25 },
-  { h: 8.5, sky: 0x4f92dc, horizon: 0xe4e2da, fog: 0xc9d4dc, sunColor: 0xfff0d8, sunIntensity: 1.5, hemiSky: 0xe0eeff, hemiGround: 0x8a8272, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
-  { h: 12.5, sky: 0x3a86d8, horizon: 0xdfe3e2, fog: 0xc4d3de, sunColor: 0xfff4e2, sunIntensity: 1.75, hemiSky: 0xe4f1ff, hemiGround: 0x8a8272, hemiIntensity: 1.9, night: 0, windowGlow: 0 },
-  { h: 16.5, sky: 0x4a8ed8, horizon: 0xe8e0d2, fog: 0xccd2d6, sunColor: 0xffecd0, sunIntensity: 1.65, hemiSky: 0xe4eefc, hemiGround: 0x8a8070, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
-  { h: 18.5, sky: 0x5c88c8, horizon: 0xf8b070, fog: 0xc8b2aa, sunColor: 0xffb466, sunIntensity: 1.6, hemiSky: 0xeed4b8, hemiGround: 0x7a6450, hemiIntensity: 1.55, night: 0, windowGlow: 0.3 },
-  { h: 19.6, sky: 0x323e7c, horizon: 0xe0806c, fog: 0x7c6a84, sunColor: 0xff8a5a, sunIntensity: 0.55, hemiSky: 0x9490c0, hemiGround: 0x4c4044, hemiIntensity: 1.3, night: 0.5, windowGlow: 0.85 },
-  { h: 20.8, sky: 0x08122e, horizon: 0x1e3058, fog: 0x182644, sunColor: 0x9cb2ea, sunIntensity: 0.6, hemiSky: 0x5a74b8, hemiGround: 0x22222c, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
+  { h: 0, sky: 0x0a0b2c, horizon: 0x262a62, fog: 0x1c1e48, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
+  { h: 4.6, sky: 0x0b0d2e, horizon: 0x282c62, fog: 0x1d2046, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 0.85 },
+  { h: 5.8, sky: 0x2e3274, horizon: 0xe8907a, fog: 0x86688c, sunColor: 0xffa878, sunIntensity: 0.45, hemiSky: 0x8a8ccc, hemiGround: 0x4c4048, hemiIntensity: 1.3, night: 0.65, windowGlow: 0.75 },
+  { h: 6.8, sky: 0x4a86d6, horizon: 0xffbe8a, fog: 0xd8baa8, sunColor: 0xffc48a, sunIntensity: 1.1, hemiSky: 0xb8ccf2, hemiGround: 0x7e6a58, hemiIntensity: 1.55, night: 0.12, windowGlow: 0.25 },
+  { h: 8.5, sky: 0x2274e2, horizon: 0xa6d4f2, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 1.55, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
+  { h: 12.5, sky: 0x176ade, horizon: 0x98cff2, fog: 0xa6cbe6, sunColor: 0xfff1da, sunIntensity: 1.8, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.9, night: 0, windowGlow: 0 },
+  { h: 16.5, sky: 0x1e6cda, horizon: 0xacd2ee, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 1.7, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
+  { h: 18.5, sky: 0x3a4ca8, horizon: 0xff9a4c, fog: 0xe6a282, sunColor: 0xffa458, sunIntensity: 1.7, hemiSky: 0xd8b4c4, hemiGround: 0x7c5c48, hemiIntensity: 1.5, night: 0, windowGlow: 0.3 },
+  { h: 19.6, sky: 0x18206a, horizon: 0xff8448, fog: 0x5c4a70, sunColor: 0xff8a50, sunIntensity: 0.55, hemiSky: 0x7a82c4, hemiGround: 0x4a3848, hemiIntensity: 1.3, night: 0.5, windowGlow: 0.85 },
+  { h: 20.8, sky: 0x0c0c32, horizon: 0x2a2c66, fog: 0x1e2048, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
 ];
 KEYS.push({ ...KEYS[0], h: 24 });
 const COLOR_KEYS = ['sky', 'horizon', 'fog', 'sunColor', 'hemiSky', 'hemiGround'];
@@ -151,6 +151,7 @@ uniform float uAway;
 uniform vec3 uCity;
 uniform vec4 uCloud; // x coverage, y thickness, z fog share, w night
 uniform vec4 uDrift; // low layer xy, high layer zw (sky-plane offsets)
+uniform float uShade; // 1: cumulus lit from the sun's side (Normal, High)
 varying vec3 vDir;
 float rwHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -167,6 +168,11 @@ float rwFbm(vec2 p) {
   for (int i = 0; i < 4; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
+float rwFbm3(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 3; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
+  return s * 1.143;
+}
 void main() {
   vec3 d = normalize(vDir);
   float y = d.y;
@@ -175,46 +181,71 @@ void main() {
   // Low sun: the warm horizon only on the sun's side, cooler opposite.
   float face = dot(normalize(d.xz + vec2(1e-4)), normalize(uSunDir.xz + vec2(1e-4))) * 0.5 + 0.5;
   vec3 hor = mix(mix(uHorizon, uZenith * 1.3 + uFog * 0.25, uAway), uHorizon, face * face);
-  vec3 col = mix(hor, uZenith, pow(up, 0.55));
+  // Three-stop gradient: horizon, a middle band (rose and violet while the
+  // sun is low, a clean blue by day) and the deep zenith.
+  float t = pow(up, 0.5);
+  vec3 mid = mix(hor, uZenith, 0.68) + uAway * vec3(0.12, 0.02, 0.08) * (0.35 + 0.65 * face);
+  vec3 col = mix(mix(hor, mid, smoothstep(0.0, 0.38, t)), uZenith, smoothstep(0.26, 0.85, t));
   col = mix(mix(uFog, hor, 0.35), col, smoothstep(-0.02, 0.1, y));
-  // Warm glow around the sun, wider near the horizon.
-  col += uSunCol * uGlow * (pow(s, 6.0) * 0.3 + pow(s, 48.0) * 0.45 + pow(s, 400.0) * 0.6) * smoothstep(-0.1, 0.05, y);
+  // Warm glow around the sun, wider near the horizon and when it is low.
+  col += uSunCol * uGlow * (pow(s, 6.0) * (0.3 + 0.1 * uAway) + pow(s, 48.0) * 0.5 + pow(s, 400.0) * 0.7) * smoothstep(-0.1, 0.05, y);
   // A low sun also lights a band along the whole horizon on its side.
-  col += uSunCol * uGlow * uAway * pow(face, 3.0) * exp(-max(y, 0.0) * 9.0) * 0.3 * smoothstep(-0.05, 0.02, y);
-  col = mix(col, vec3(1.0, 0.97, 0.86) * 1.6, uSun * smoothstep(0.9995, 0.99975, s));
+  // Golden at the bottom of the band, so the sunset runs orange, pink, violet.
+  col += mix(uSunCol, vec3(1.0, 0.5, 0.12), 0.55) * uGlow * uAway * pow(face, 2.0) * exp(-max(y, 0.0) * 10.0) * 0.6 * smoothstep(-0.05, 0.02, y);
+  // The disc: bigger and warmer near the horizon (a postcard sunset sun).
+  float disc = smoothstep(mix(0.99955, 0.9984, uAway), mix(0.9997, 0.99895, uAway), s);
+  col = mix(col, mix(vec3(1.0, 0.97, 0.86) * 1.7, vec3(1.0, 0.72, 0.38) * 2.2, uAway), uSun * disc);
   // The city's own light scattered low in the night haze.
   col += uCity * (exp(-max(y, 0.0) * 9.0) + 0.25 * exp(-max(y, 0.0) * 2.5)) * smoothstep(-0.06, 0.01, y);
   // Horizon haze: the sky meets the fog color in a soft band, so the far
   // towers (which the scene fog turns the same color) sink into it.
   // Right at the horizon (and below it) the sky is the fog color itself,
   // so from the air the fogged far sea and land have no hard band (0.13.5).
-  col = mix(col, uFog, exp(-max(y, 0.0) * 11.0) * 0.55 * smoothstep(-0.04, 0.0, y));
+  col = mix(col, uFog, exp(-max(y, 0.0) * 11.0) * 0.5 * smoothstep(-0.04, 0.0, y));
   col = mix(col, uFog, exp(-max(y, 0.0) * 30.0));
-  // Cloud layers: a low, thick deck and a thin high veil, each a noise
-  // field on a sky plane (perspective squeezes it toward the horizon).
-  // Thick parts are grayer underneath; thin edges catch the sun color.
-  if (y > 0.015 && uCloud.x > 0.01) {
+  // Cloud layers: a low deck of fair-weather cumulus and a thin high veil,
+  // each a noise field on a sky plane (perspective squeezes it toward the
+  // horizon). The cumulus are lit from the sun's side: a second look at
+  // the field a step toward the sun (Normal and High only) darkens the
+  // parts that have more cloud between them and the sun.
+  if (y > 0.008 && uCloud.x > 0.01) {
     vec2 pl = d.xz / (y + 0.09);
     float night = uCloud.w;
-    float face = dot(normalize(d.xz + vec2(1e-4)), normalize(uSunDir.xz + vec2(1e-4))) * 0.5 + 0.5;
-    float low = rwFbm(pl * 2.1 + uDrift.xy);
-    float dl = smoothstep(0.62 - 0.3 * uCloud.x, 0.9 - 0.3 * uCloud.x, low);
-    float high = rwFbm(pl * vec2(1.3, 3.4) + uDrift.zw + 40.0);
-    float dh = smoothstep(0.55 - 0.22 * uCloud.x, 0.95 - 0.2 * uCloud.x, high) * 0.55;
-    float edge = smoothstep(0.0, 0.5, dl) * (1.0 - smoothstep(0.5, 1.0, dl));
-    // Day: white lit by the sun; dusk: takes the sun color on the sun's
-    // side; night: dark blue lit from below by the city.
-    vec3 dayLit = mix(vec3(1.0, 1.0, 1.02), uSunCol * 1.15 + uHorizon * 0.35, clamp(uAway * (0.35 + 0.65 * face), 0.0, 1.0));
-    vec3 dayDark = mix(uZenith * 1.25 + vec3(0.18, 0.2, 0.25), uHorizon * 0.8, uAway * 0.6);
-    vec3 cl = mix(dayLit, dayDark, 0.55 * dl * (0.4 + 0.6 * uCloud.y));
+    vec2 lp = pl * 2.1 + uDrift.xy;
+    float low = rwFbm(lp);
+    float c0 = 0.6 - 0.32 * uCloud.x;
+    float dl = smoothstep(c0, c0 + 0.16 + 0.2 * uCloud.y, low);
+    float high = rwFbm3(pl * vec2(1.3, 3.4) + uDrift.zw + 40.0);
+    float dh = smoothstep(0.58 - 0.22 * uCloud.x, 0.95 - 0.2 * uCloud.x, high) * 0.45;
+    float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
+    float lit = 0.62 + 0.38 * smoothstep(0.0, 0.8, dl);
+    if (uShade > 0.5 && dl > 0.0) {
+      vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * (0.16 + 0.1 * uAway);
+      float ls = rwFbm3(lp + toSun);
+      lit = clamp(0.85 - (ls - low) * 5.0, 0.35, 1.15);
+    }
+    // Day: bright white tops, blue-gray bellies; dusk: the sun color on
+    // the lit side, violet in the shade; night: dark blue lit from below
+    // by the city.
+    float warm = clamp(uAway * (0.35 + 0.65 * face), 0.0, 1.0);
+    vec3 dayLit = mix(vec3(1.18, 1.16, 1.12), uSunCol * 1.35 + uHorizon * 0.4, warm);
+    vec3 dayDark = mix(uZenith * 0.9 + vec3(0.3, 0.33, 0.4), uZenith * 1.2 + vec3(0.22, 0.06, 0.16), uAway);
+    float shade = clamp((1.0 - lit) * 1.4 + 0.3 * dl * uCloud.y, 0.0, 1.0);
+    vec3 cl = mix(dayLit, dayDark, shade);
     cl += uSunCol * edge * pow(s, 4.0) * 0.9 * uGlow;
-    vec3 nightLit = uZenith * 2.2 + uHorizon * 0.6 + uCity * 9.0 * exp(-y * 2.6) * (0.5 + 0.5 * dl);
+    // Gray, flatter decks under overcast.
+    cl = mix(cl, mix(dayDark, vec3(0.62, 0.64, 0.68), 0.5), uCloud.y * 0.55);
+    vec3 nightLit = uZenith * 1.7 + uHorizon * 0.5 + uCity * 9.0 * exp(-y * 2.6) * (0.5 + 0.5 * dl);
     cl = mix(cl, nightLit, night);
     vec3 clH = mix(dayLit, nightLit, night);
-    float a1 = dl * smoothstep(0.015, 0.22, y) * (1.0 - uCloud.z);
+    // Far clouds sink into the horizon haze.
+    float far = exp(-y * 9.0) * 0.75;
+    cl = mix(cl, uFog, far);
+    clH = mix(clH, uFog, far);
+    float a1 = dl * smoothstep(0.008, 0.07, y) * (1.0 - uCloud.z);
     float a2 = dh * smoothstep(0.03, 0.3, y) * (1.0 - uCloud.z);
     col = mix(col, clH, a2 * (1.0 - a1));
-    col = mix(col, cl, a1 * (0.9 + 0.1 * uCloud.y));
+    col = mix(col, cl, a1 * (0.92 + 0.08 * uCloud.y));
   }
   float m = dot(d, uMoonDir);
   // Moon: a disc with a soft halo and faint mottling.
@@ -319,8 +350,10 @@ void main() {
 // the camera in the vertex shader, so the geometry never changes.
 const STREAK_VS = `
 attribute vec4 aLamp;
+attribute vec4 aTint;
 varying vec2 vUv;
 varying float vD;
+varying vec3 vTint;
 void main() {
   vec2 c = aLamp.xz;
   vec2 to = cameraPosition.xz - c;
@@ -328,10 +361,11 @@ void main() {
   vec2 f = to / dist;
   vec2 s = vec2(-f.y, f.x);
   float len = min(aLamp.w * 2.4, dist * 0.7);
-  vec2 p = c + s * position.x * 0.9 + f * (position.z * len + aLamp.w * 0.15);
+  vec2 p = c + s * position.x * aTint.w + f * (position.z * len + aLamp.w * 0.15);
   vec4 mv = viewMatrix * vec4(p.x, 0.2, p.y, 1.0);
   vUv = vec2(position.x, position.z);
   vD = -mv.z;
+  vTint = aTint.rgb;
   gl_Position = projectionMatrix * mv;
 }`;
 const STREAK_FS = `
@@ -341,11 +375,14 @@ uniform float uFadeNear;
 uniform float uFadeFar;
 varying vec2 vUv;
 varying float vD;
+varying vec3 vTint;
 void main() {
   float across = exp(-vUv.x * vUv.x * 5.0);
-  float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+  // A shimmer along the smear: the damp road breaks the mirror image into bands.
+  float bands = 0.72 + 0.28 * sin(vUv.y * 31.0 + vUv.x * 2.0);
+  float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y)) * bands;
   float a = across * along * uIntensity * (1.0 - smoothstep(uFadeNear, uFadeFar, vD));
-  gl_FragColor = vec4(uColor * a, 1.0);
+  gl_FragColor = vec4(uColor * vTint * a, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -522,6 +559,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uCity: { value: new THREE.Color(0, 0, 0) },
         uCloud: { value: new THREE.Vector4(0.4, 0.3, 0, 0) },
         uDrift: { value: new THREE.Vector4() },
+        uShade: { value: 1 },
       },
       vertexShader: DOME_VS,
       fragmentShader: DOME_FS,
@@ -615,7 +653,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       const rot = l.rot || 0, h = l.h || 7, arm = l.arm ?? 1.75;
       const x = l.x + Math.cos(rot) * arm, z = l.z + Math.sin(rot) * arm;
       lp[i * 3] = x; lp[i * 3 + 1] = h * 0.975 - 0.12; lp[i * 3 + 2] = z;
-      lc[i * 3] = 1; lc[i * 3 + 1] = 0.8; lc[i * 3 + 2] = 0.52;
+      const tone = lampIsLed(x, z) ? LAMP_LED : LAMP_SODIUM;
+      lc[i * 3] = tone[0]; lc[i * 3 + 1] = tone[1]; lc[i * 3 + 2] = tone[2];
       ls[i] = 2.2;
       // Light pool on the ground below the head.
       const R = 7.5, y = 0.19, n = i * 4;
@@ -680,30 +719,59 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       vis.poolU = poolMat.uniforms;
 
       // Reflection streaks (see STREAK_VS): x across -1..1, z along 0..1.
+      // One per lamp (warm), then one per neon halo of the lit fronts
+      // (their tube color, wider and fainter): neon smeared on the damp
+      // road. A neon streak keeps the rank of its front, so a tier that
+      // lights fewer signs draws fewer (updateStreaks).
       const NLm = lamps.length;
-      const sp = new Float32Array(NLm * 12), sl = new Float32Array(NLm * 16), si = [];
-      for (let i = 0; i < NLm; i++) {
-        const x = pool[i * 12], z = pool[i * 12 + 2];
-        const cx = x + 7.5, cz = z + 7.5, h = lamps[i].h || 7;
+      const neon = [];
+      const lit = litFronts(fronts, TIERS.High.litNeonSigns);
+      for (let r = 0; r < lit.length; r++) {
+        const hs = frontHalos(lit[r]);
+        for (let j = 0; j < hs.length; j++) { hs[j].rank = r; neon.push(hs[j]); }
+      }
+      const NS = NLm + neon.length;
+      const sp = new Float32Array(NS * 12), sl = new Float32Array(NS * 16), st = new Float32Array(NS * 16), si = [];
+      const warm = new THREE.Color(0xffc27a).convertSRGBToLinear();
+      const lampTint = [1, 1, 1, 0.9], ledTint = [0.8, 1.55, 4.2, 0.8];
+      const nTint = [0, 0, 0, 1.15];
+      for (let i = 0; i < NS; i++) {
+        let cx, cz, h, tint;
+        if (i < NLm) {
+          cx = pool[i * 12] + 7.5; cz = pool[i * 12 + 2] + 7.5; h = lamps[i].h || 7;
+          tint = lampIsLed(cx, cz) ? ledTint : lampTint;
+        } else {
+          const e = neon[i - NLm];
+          cx = e.x; cz = e.z; h = Math.max(4, e.y + 1.5);
+          // Back to the tube color (the halo is dimmed), over the lamp color.
+          const k = 1.9 / HALO_DIM;
+          nTint[0] = e.r * k / warm.r; nTint[1] = e.g * k / warm.g; nTint[2] = e.b * k / warm.b;
+          tint = nTint;
+        }
         sp.set([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], i * 12);
-        for (let k = 0; k < 4; k++) sl.set([cx, 0, cz, h], i * 16 + k * 4);
+        for (let k = 0; k < 4; k++) { sl.set([cx, 0, cz, h], i * 16 + k * 4); st.set(tint, i * 16 + k * 4); }
         const n = i * 4;
         si.push(n, n + 2, n + 1, n, n + 3, n + 2);
       }
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
       sg.setAttribute('aLamp', new THREE.BufferAttribute(sl, 4));
+      sg.setAttribute('aTint', new THREE.BufferAttribute(st, 4));
       // Drawn: only the lamps near the camera (updateStreaks; they fade
       // out by uFadeFar anyway), the index refilled as the camera moves.
-      const sIdx = new THREE.BufferAttribute(NLm * 4 > 65535 ? new Uint32Array(si) : new Uint16Array(si), 1);
+      const sIdx = new THREE.BufferAttribute(NS * 4 > 65535 ? new Uint32Array(si) : new Uint16Array(si), 1);
       sIdx.setUsage(THREE.DynamicDrawUsage);
       sg.setIndex(sIdx);
       sg.setDrawRange(0, 0);
-      vis.streakLamps = Float32Array.from(lamps.flatMap((l, i) => [pool[i * 12] + 7.5, pool[i * 12 + 2] + 7.5]));
+      vis.streakLamps = new Float32Array(NS * 2);
+      for (let i = 0; i < NS; i++) { vis.streakLamps[i * 2] = sl[i * 16]; vis.streakLamps[i * 2 + 1] = sl[i * 16 + 2]; }
+      vis.streakNL = NLm;
+      vis.streakRank = Int16Array.from(neon, (e) => e.rank);
+      vis.streakCap = -1;
       vis.streakAt = [Infinity, Infinity];
       const streakMat = new THREE.ShaderMaterial({
         uniforms: {
-          uColor: { value: new THREE.Color().setHex(0xffc27a, THREE.SRGBColorSpace) },
+          uColor: { value: warm },
           uIntensity: { value: 0 }, uFadeNear: { value: 60 }, uFadeFar: { value: 220 },
         },
         vertexShader: STREAK_VS,
@@ -999,7 +1067,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const S = V.streaks;
     if (!S || !cam || !S.visible) return;
     const x = cam.position.x, z = cam.position.z, at = V.streakAt;
-    if ((x - at[0]) * (x - at[0]) + (z - at[1]) * (z - at[1]) < STREAK_STEP * STREAK_STEP) return;
+    const tier = tierFor(Number.isFinite(game.quality) ? game.quality : 1);
+    const cap = tier.neonGlow ? tier.litNeonSigns : 0;
+    if (cap === V.streakCap && (x - at[0]) * (x - at[0]) + (z - at[1]) * (z - at[1]) < STREAK_STEP * STREAK_STEP) return;
+    V.streakCap = cap;
     at[0] = x;
     at[1] = z;
     const L = V.streakLamps, idx = S.geometry.index, a = idx.array, r2 = (STREAK_R + STREAK_STEP) ** 2;
@@ -1007,6 +1078,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     for (let i = 0, n = L.length / 2; i < n; i++) {
       const dx = L[i * 2] - x, dz = L[i * 2 + 1] - z;
       if (dx * dx + dz * dz > r2) continue;
+      if (i >= V.streakNL && V.streakRank[i - V.streakNL] >= cap) continue;
       const v = i * 4;
       a[k] = v; a[k + 1] = v + 2; a[k + 2] = v + 1; a[k + 3] = v; a[k + 4] = v + 3; a[k + 5] = v + 2;
       k += 6;
@@ -1288,6 +1360,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (!V) return;
       const cam = game.camera || null;
       applySky();
+      // The Low tier keeps the cheaper flat-lit cumulus (one noise field less).
+      V.domeU.uShade.value = game.quality === undefined || +game.quality >= 1 ? 1 : 0;
       revealNext();
       fillHalos();
       if (cam) {

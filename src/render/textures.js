@@ -169,30 +169,65 @@ function crack(g, rng, x, y, len, width, style) {
   g.stroke();
 }
 
+// Scale a picture so its mean color is `mean` (sRGB 0..1 a channel):
+// the far level draws the ground from vertex colors times these means
+// (render/lotmesh.js TEX_MEAN), so a richer picture must keep them.
+function keepMean(c, mean) {
+  const g = c.getContext('2d');
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  let r = 0, gg = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4;
+  const kr = (mean[0] * 255 * n) / Math.max(1, r), kg = (mean[1] * 255 * n) / Math.max(1, gg), kb = (mean[2] * 255 * n) / Math.max(1, b);
+  for (let i = 0; i < d.length; i += 4) { d[i] *= kr; d[i + 1] *= kg; d[i + 2] *= kb; }
+  g.putImageData(img, 0, 0);
+}
+
+// Small stones (aggregate) or grains: n dots of radius r0..r1, gray v0..v1.
+function speckle(g, rng, S, n, r0, r1, v0, v1, a0, a1) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = gray(rng.range(v0, v1), rng.range(a0, a1));
+    const r = rng.range(r0, r1);
+    g.fillRect(rng.range(0, S), rng.range(0, S), r, r);
+  }
+}
+
 // ---------------------------------------------------------------- ground ----
+// Asphalt, 8 m a repeat: a dense fine aggregate of pale and dark stones
+// in a dark binder, a few sealed (tar) cracks and hairlines. Patches,
+// crack fields and tone drift are world-space (citypatch.js GROUND_COLOR).
 function makeAsphalt(rng, N) {
   const S = 512;
   const c = canvas(S);
   const g = c.getContext('2d');
-  g.fillStyle = gray(206);
+  g.fillStyle = gray(196);
   g.fillRect(0, 0, S, S);
-  // Aggregate: small pale and dark stones.
-  for (let i = 0; i < 5200; i++) {
-    const v = rng.chance(0.55) ? rng.range(215, 255) : rng.range(120, 180);
-    g.fillStyle = gray(v, rng.range(0.25, 0.7));
-    const x = rng.range(0, S), y = rng.range(0, S), r = rng.range(0.5, 1.5);
-    g.fillRect(x, y, r, r);
+  // Binder voids, then the aggregate: many fine stones, fewer coarse ones.
+  speckle(g, rng, S, 9000, 0.6, 1.4, 70, 120, 0.25, 0.6);
+  speckle(g, rng, S, 22000, 0.5, 1.1, 205, 255, 0.3, 0.75);
+  speckle(g, rng, S, 9000, 0.5, 1.2, 120, 170, 0.3, 0.7);
+  for (let i = 0; i < 1800; i++) {
+    const v = rng.chance(0.6) ? rng.range(218, 250) : rng.range(105, 150);
+    g.fillStyle = rgb(v, v * rng.range(0.97, 1.01), v * rng.range(0.93, 1.0), rng.range(0.45, 0.85));
+    g.beginPath();
+    g.ellipse(rng.range(0, S), rng.range(0, S), rng.range(0.9, 2.0), rng.range(0.7, 1.6), rng.range(0, 3), 0, TAU);
+    g.fill();
   }
-  // Hairline cracks and tar seams.
-  const pts = [];
-  for (let i = 0; i < 6; i++) pts.push([rng.range(0, S), rng.range(0, S), rng.int(8, 26), rng.int(1, 1000000)]);
+  // Sealed cracks (a wide soft tar band) and hairlines.
+  const seal = [], hair = [];
+  for (let i = 0; i < 3; i++) seal.push([rng.range(0, S), rng.range(0, S), rng.int(14, 34), rng.int(1, 1000000)]);
+  for (let i = 0; i < 7; i++) hair.push([rng.range(0, S), rng.range(0, S), rng.int(6, 20), rng.int(1, 1000000)]);
   wrapDraw(S, (ox, oy) => {
-    for (const p of pts) crack(g, createRng(p[3]), p[0] + ox, p[1] + oy, p[2], 1.1, gray(70, 0.55));
+    for (const p of seal) crack(g, createRng(p[3]), p[0] + ox, p[1] + oy, p[2], 5, gray(60, 0.22));
+    for (const p of seal) crack(g, createRng(p[3]), p[0] + ox, p[1] + oy, p[2], 2.2, gray(40, 0.5));
+    for (const p of hair) crack(g, createRng(p[3]), p[0] + ox, p[1] + oy, p[2], 1, gray(55, 0.6));
   });
-  grain(c, N.fine, 512, 0.34, rng, 0.2);
-  grain(c, N.coarse, 512, 0.16, rng);
+  grain(c, N.fine, 512, 0.3, rng, 0.24);
+  grain(c, N.coarse, 512, 0.14, rng);
+  keepMean(c, [0.81, 0.81, 0.81]);
   const map = toTexture(c);
-  const normalMap = normalFromHeight(heightOf(c), S, 2.6);
+  const normalMap = normalFromHeight(heightOf(c), S, 3.2);
   // Puddle mask in the green channel: where water collects in the rain.
   const P = 256;
   const pc = canvas(P);
@@ -210,29 +245,71 @@ function makeAsphalt(rng, N) {
   return { map, normalMap, wetMap };
 }
 
+// Sidewalk, 4.8 m: 4 by 4 cast slabs (1.2 m) with tooled joints, a soft
+// edge to each slab, broom lines, fine aggregate, stains, a cracked slab
+// or two. Each slab's own tone is world-space (GROUND_COLOR).
 function makeSidewalk(rng, N) {
   const S = 512, n = 4, cell = S / n;
   const c = canvas(S);
   const g = c.getContext('2d');
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      g.fillStyle = gray(rng.range(196, 226));
-      g.fillRect(x * cell, y * cell, cell, cell);
-    }
-  }
-  // Stains and old gum.
-  for (let i = 0; i < 26; i++) {
-    g.fillStyle = gray(rng.range(90, 150), rng.range(0.12, 0.3));
-    g.beginPath();
-    g.ellipse(rng.range(0, S), rng.range(0, S), rng.range(2, 9), rng.range(2, 7), rng.range(0, 3), 0, TAU);
-    g.fill();
-  }
-  grain(c, N.fine, 512, 0.26, rng, 0.14);
-  grain(c, N.coarse, 512, 0.12, rng);
   const hc = canvas(S);
   const hg = hc.getContext('2d');
+  hg.fillStyle = gray(160);
+  hg.fillRect(0, 0, S, S);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const v = rng.range(198, 222);
+      g.fillStyle = rgb(v, v * rng.range(0.98, 1.01), v * rng.range(0.95, 1.0));
+      g.fillRect(x * cell, y * cell, cell, cell);
+      // A slow gradient across the slab (uneven curing).
+      const gr = g.createLinearGradient(x * cell, y * cell, x * cell + cell, y * cell + cell);
+      gr.addColorStop(0, gray(rng.chance(0.5) ? 255 : 120, rng.range(0.02, 0.07)));
+      gr.addColorStop(1, gray(rng.chance(0.5) ? 255 : 120, rng.range(0.02, 0.07)));
+      g.fillStyle = gr;
+      g.fillRect(x * cell, y * cell, cell, cell);
+      // Broom finish across the slab.
+      g.strokeStyle = gray(150, 0.05);
+      g.lineWidth = 1;
+      const across = rng.chance(0.5);
+      for (let k = 3; k < cell; k += rng.range(2, 4)) {
+        g.beginPath();
+        if (across) { g.moveTo(x * cell + 2, y * cell + k); g.lineTo(x * cell + cell - 2, y * cell + k + rng.range(-1, 1)); }
+        else { g.moveTo(x * cell + k, y * cell + 2); g.lineTo(x * cell + k + rng.range(-1, 1), y * cell + cell - 2); }
+        g.stroke();
+      }
+      // Slab top in the height: a soft rounded edge.
+      hg.fillStyle = gray(200);
+      hg.fillRect(x * cell + 4, y * cell + 4, cell - 8, cell - 8);
+      hg.fillStyle = gray(228);
+      hg.fillRect(x * cell + 7, y * cell + 7, cell - 14, cell - 14);
+    }
+  }
+  speckle(g, rng, S, 9000, 0.5, 1.2, 120, 170, 0.15, 0.4);
+  speckle(g, rng, S, 6000, 0.5, 1.1, 230, 255, 0.2, 0.5);
+  // Stains, old gum and a drip line or two.
+  for (let i = 0; i < 34; i++) {
+    g.fillStyle = rgb(rng.range(80, 140), rng.range(78, 132), rng.range(70, 120), rng.range(0.08, 0.26));
+    g.beginPath();
+    g.ellipse(rng.range(0, S), rng.range(0, S), rng.range(2, 12), rng.range(2, 9), rng.range(0, 3), 0, TAU);
+    g.fill();
+  }
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = gray(rng.range(60, 90), rng.range(0.35, 0.6));
+    g.beginPath();
+    g.arc(rng.range(0, S), rng.range(0, S), rng.range(0.8, 1.8), 0, TAU);
+    g.fill();
+  }
+  // A cracked slab or two (corner to edge).
+  for (let i = 0; i < 2; i++) {
+    const x = rng.int(0, n - 1) * cell, y = rng.int(0, n - 1) * cell;
+    const r = createRng(rng.int(1, 1000000));
+    crack(g, r, x + rng.range(10, cell - 10), y + 3, 12, 1, gray(80, 0.55));
+  }
+  grain(c, N.fine, 512, 0.22, rng, 0.12);
+  grain(c, N.coarse, 512, 0.1, rng);
   hg.drawImage(c, 0, 0);
-  for (const [ctx, col, w] of [[g, gray(96), 2.5], [hg, gray(0), 4]]) {
+  hg.globalAlpha = 1;
+  for (const [ctx, col, w] of [[g, gray(92), 2.2], [hg, gray(0), 4]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = w;
     for (let i = 0; i <= n; i++) {
@@ -240,6 +317,14 @@ function makeSidewalk(rng, N) {
       ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(S, i * cell); ctx.stroke();
     }
   }
+  // Dirt along the joints.
+  g.strokeStyle = gray(120, 0.18);
+  g.lineWidth = 7;
+  for (let i = 0; i <= n; i++) {
+    g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, S); g.stroke();
+    g.beginPath(); g.moveTo(0, i * cell); g.lineTo(S, i * cell); g.stroke();
+  }
+  keepMean(c, [0.807, 0.807, 0.807]);
   return { map: toTexture(c), normalMap: normalFromHeight(heightOf(hc), S, 2.2) };
 }
 
@@ -247,15 +332,26 @@ function makeGrass(rng, N) {
   const S = 512;
   const c = canvas(S);
   const g = c.getContext('2d');
-  g.fillStyle = rgb(196, 214, 170);
+  g.fillStyle = rgb(186, 206, 158);
   g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9000; i++) {
-    const v = rng.range(0.6, 1.15);
-    g.strokeStyle = rgb(170 * v, 215 * v, 140 * v, 0.5);
-    const x = rng.range(0, S), y = rng.range(0, S), a = rng.range(0, TAU);
+  // Soil showing through in places.
+  for (let i = 0; i < 30; i++) {
+    const x = rng.range(0, S), y = rng.range(0, S), r = rng.range(6, 22);
+    wrapDraw(S, (ox, oy) => {
+      const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      gr.addColorStop(0, 'rgba(170,150,110,0.3)');
+      gr.addColorStop(1, 'rgba(170,150,110,0)');
+      g.fillStyle = gr;
+      g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    });
+  }
+  for (let i = 0; i < 16000; i++) {
+    const v = rng.range(0.55, 1.2), yel = rng.range(0.9, 1.12);
+    g.strokeStyle = rgb(168 * v * yel, 214 * v, 132 * v / yel, rng.range(0.35, 0.6));
+    const x = rng.range(0, S), y = rng.range(0, S), a = rng.range(0, TAU), l = rng.range(2, 4.5);
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + Math.cos(a) * 3.5, y + Math.sin(a) * 3.5);
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
     g.stroke();
   }
   // Drier, yellower patches.
@@ -269,28 +365,65 @@ function makeGrass(rng, N) {
       g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
     });
   }
-  grain(c, N.fine, 512, 0.4, rng, 0.2);
+  grain(c, N.fine, 512, 0.4, rng, 0.22);
   grain(c, N.coarse, 512, 0.3, rng);
+  keepMean(c, [0.77, 0.841, 0.66]);
   return { map: toTexture(c) };
 }
 
+// Sand, 6 m: fine pale grains with darker mineral and shell bits, small
+// wind ripples (in the normal map too). Dune swells, the wet band and the
+// swash at the water are world-space (GROUND_COLOR).
 function makeSand(rng, N) {
-  const S = 256;
+  const S = 512;
   const c = canvas(S);
   const g = c.getContext('2d');
-  g.fillStyle = rgb(236, 228, 208);
+  g.fillStyle = rgb(236, 226, 204);
   g.fillRect(0, 0, S, S);
-  // Wind ripples.
-  g.strokeStyle = 'rgba(160,140,100,0.14)';
-  g.lineWidth = 2;
-  for (let y = 0; y < S; y += 16) {
-    g.beginPath();
-    for (let x = 0; x <= S; x += 8) g.lineTo(x, y + Math.sin((x / S) * TAU * 3 + y) * 3);
-    g.stroke();
+  // Wind ripples (about 9 cm apart), wandering with a slow noise.
+  const hc = canvas(S);
+  const hg = hc.getContext('2d');
+  hg.fillStyle = gray(128);
+  hg.fillRect(0, 0, S, S);
+  const img = hg.getImageData(0, 0, S, S), hd = img.data;
+  const cimg = g.getImageData(0, 0, S, S), cd = cimg.data;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const k = y * S + x;
+      const warp = N.coarse[k] * 40 + N.fine[k] * 4;
+      // 64 ripples across the picture: tiles (a whole number of waves).
+      const ph = ((y + x * 0.1875 + warp) / S) * 64 * TAU;
+      const r = Math.sin(ph + 0.6 * Math.sin(ph));
+      const v = 128 + 70 * r;
+      hd[k * 4] = hd[k * 4 + 1] = hd[k * 4 + 2] = v;
+      const sh = 1 + 0.035 * r;
+      cd[k * 4] *= sh; cd[k * 4 + 1] *= sh; cd[k * 4 + 2] *= sh;
+    }
   }
-  grain(c, N.fine, 512, 0.22, rng, 0.18);
-  grain(c, N.coarse, 512, 0.14, rng, 0, 100, 37);
-  return { map: toTexture(c) };
+  hg.putImageData(img, 0, 0);
+  g.putImageData(cimg, 0, 0);
+  // Grains: pale quartz, tan, dark minerals, a few pink shell bits.
+  speckle(g, rng, S, 30000, 0.5, 1.0, 245, 255, 0.25, 0.6);
+  for (let i = 0; i < 14000; i++) {
+    const t = rng.next();
+    if (t < 0.55) g.fillStyle = rgb(196, 172, 132, rng.range(0.25, 0.6));
+    else if (t < 0.85) g.fillStyle = rgb(120, 104, 84, rng.range(0.2, 0.5));
+    else if (t < 0.95) g.fillStyle = rgb(70, 62, 58, rng.range(0.25, 0.55));
+    else g.fillStyle = rgb(232, 180, 168, rng.range(0.4, 0.8));
+    const r = rng.range(0.5, 1.3);
+    g.fillRect(rng.range(0, S), rng.range(0, S), r, r);
+  }
+  // Shell fragments and small debris.
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = rgb(rng.range(225, 250), rng.range(215, 235), rng.range(200, 225), rng.range(0.6, 0.9));
+    g.beginPath();
+    g.ellipse(rng.range(0, S), rng.range(0, S), rng.range(1, 2.6), rng.range(0.7, 1.6), rng.range(0, 3), 0, TAU);
+    g.fill();
+  }
+  grain(c, N.fine, 512, 0.16, rng, 0.16);
+  grain(c, N.coarse, 512, 0.12, rng, 0, 100, 37);
+  keepMean(c, [0.927, 0.897, 0.816]);
+  return { map: toTexture(c), normalMap: normalFromHeight(heightOf(hc), S, 1.2) };
 }
 
 function makeWood(rng, N) {
@@ -1428,25 +1561,114 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
     g.fillRect(0, h - 3, w, 3);
     for (let x = 1; x < w; x += 21.3) g.fillRect(x, 0, 3, h);
   });
-  // Palm frond seen from above: a rib with leaflets, along +u.
-  A.add('frond', 128, 32, (g, ge, w, h) => {
+  // Palm frond seen from above: a rib along +u (v = 0.5) with tapered
+  // leaflets swept toward the tip, deep green at the rib, lighter out
+  // along each leaflet and yellowed at the tips, a few torn or missing;
+  // gaps between them cut out. Its own number stream.
+  A.add('frond', 256, 64, (g, ge, w, h) => {
     g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++) {
-      const t = i / 46, x = 4 + t * (w - 8);
-      const len = (h * 0.5 - 1) * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08));
-      const v = 70 + ((i * 37) % 30);
-      g.strokeStyle = rgb(v * 0.55, v + 40, v * 0.45);
-      g.lineWidth = 1.6;
-      for (const sgn of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(x, h / 2);
-        g.lineTo(x + len * 0.55, h / 2 + sgn * len);
-        g.stroke();
+    let q = 4711;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    const N = 54, cy = h / 2;
+    for (const sgn of [-1, 1]) {
+      for (let i = 0; i < N; i++) {
+        const t = (i + rnd() * 0.6) / N;
+        if (rnd() < 0.05) continue; // a torn-out leaflet
+        const x0 = 3 + t * (w - 6);
+        const len = (cy - 1.5) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06 + 0.05)), 0.65) * (0.86 + rnd() * 0.14);
+        if (len < 2) continue;
+        // Swept forward, more so toward the tip; a slight droop curve.
+        const sweep = 0.75 + t * 0.35 + (rnd() - 0.5) * 0.2;
+        const ex = x0 + len * sweep, ey = cy + sgn * len;
+        const mx = x0 + len * sweep * 0.35, my = cy + sgn * len * 0.62;
+        const bw = 3.4 + (1 - t) * 1.2;
+        const k = 0.85 + rnd() * 0.3;
+        // Three pieces: rib green, leaf green, yellowed tip.
+        const cols = [[50 * k, 108 * k, 36 * k], [84 * k, 152 * k, 50 * k], [164 * k, 168 * k, 70 * k]];
+        const seg = [[0, 0.45], [0.45, 0.82], [0.82, 1]];
+        for (let s = 0; s < 3; s++) {
+          const [a, b] = seg[s];
+          const P = (u) => {
+            const iu = 1 - u;
+            return [iu * iu * x0 + 2 * iu * u * mx + u * u * ex, iu * iu * cy + 2 * iu * u * my + u * u * ey];
+          };
+          const [ax, ay] = P(a), [bx, by] = P(b), [cx2, cy2] = P((a + b) / 2);
+          const wa = bw * (1 - a * 0.7), wb = bw * (1 - b * 0.7);
+          g.fillStyle = rgb(cols[s][0], cols[s][1], cols[s][2]);
+          g.beginPath();
+          g.moveTo(ax - wa * 0.5, ay);
+          g.quadraticCurveTo(cx2 - (wa + wb) * 0.25, cy2, bx - wb * 0.5, by);
+          g.lineTo(bx + wb * 0.5, by);
+          g.quadraticCurveTo(cx2 + (wa + wb) * 0.25, cy2, ax + wa * 0.5, ay);
+          g.closePath();
+          g.fill();
+        }
       }
     }
-    g.strokeStyle = 'rgb(150,150,90)';
-    g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    // The rib: pale yellow-green, thinning toward the tip.
+    g.fillStyle = 'rgb(176,170,96)';
+    g.beginPath();
+    g.moveTo(0, cy - 2.2); g.lineTo(w, cy - 0.5); g.lineTo(w, cy + 0.5); g.lineTo(0, cy + 2.2);
+    g.closePath();
+    g.fill();
+  });
+  // A fan palm leaf seen from above: stiff segments radiating from the
+  // stalk (bottom middle), split at their tips, over half a circle.
+  A.add('fanleaf', 128, 64, (g, ge, w, h) => {
+    g.clearRect(0, 0, w, h);
+    let q = 9137;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    const ox = w / 2, oy = h - 1.5, R = h - 3;
+    const N = 36;
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI * (1.04 + (i / (N - 1)) * 0.92) + (rnd() - 0.5) * 0.04;
+      const r = R * (0.84 + rnd() * 0.16) * (0.82 + 0.18 * Math.sin((i / (N - 1)) * Math.PI));
+      const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
+      const k = 0.85 + rnd() * 0.3;
+      const hw = 1.7;
+      // Joined blade to 62 %, then a split, yellowed tip.
+      const pt = (d, s) => [ox + ca * d + px * s, oy + sa * d + pz * s];
+      g.fillStyle = rgb(58 * k, 116 * k, 52 * k);
+      g.beginPath();
+      let p = pt(1, 0); g.moveTo(p[0], p[1]);
+      p = pt(r * 0.62, hw); g.lineTo(p[0], p[1]);
+      p = pt(r * 0.62, -hw); g.lineTo(p[0], p[1]);
+      g.closePath(); g.fill();
+      for (const s of [-1, 1]) {
+        g.fillStyle = rgb(96 * k, 146 * k, 58 * k);
+        g.beginPath();
+        p = pt(r * 0.6, s * hw); g.moveTo(p[0], p[1]);
+        p = pt(r * 0.6, 0); g.lineTo(p[0], p[1]);
+        p = pt(r * (0.92 + rnd() * 0.08), s * (hw + 0.8)); g.lineTo(p[0], p[1]);
+        g.closePath(); g.fill();
+      }
+    }
+  });
+  // Palm bark, one trunk piece: gray-tan with leaf-scar rings (each a
+  // dark line over a light lip), fine vertical fibers. The vertex color
+  // gives the hue (light: the picture only darkens).
+  A.add('palmbark', 32, 64, (g, ge, w, h) => {
+    let q = 2027;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    g.fillStyle = gray(212);
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = gray(170 + rnd() * 60, 0.5);
+      g.fillRect(rnd() * w, 0, 1, h);
+    }
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const y = (i + 0.5) * (h / n);
+      g.fillStyle = gray(236, 0.9);
+      g.fillRect(0, y + 1.2, w, 2);
+      g.fillStyle = gray(118);
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 4) g.lineTo(x, y + Math.sin(x * 0.4 + i) * 0.6);
+      for (let x = w; x >= 0; x -= 4) g.lineTo(x, y + 1.6 + Math.sin(x * 0.4 + i) * 0.6);
+      g.closePath();
+      g.fill();
+    }
   });
   // Foliage for round canopies: overlapping leaf dabs, light on top of
   // dark, gray so the vertex color sets the green. Its own number

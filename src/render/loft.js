@@ -91,8 +91,12 @@ export class Acc {
 // normal, else the averaged one: curved panels shade as the curve they
 // stand for, whatever the grid's spacing, and real folds stay folds.
 // `diag`: split each quad along its shorter diagonal.
+// `normalsLo` (optional, with `normals`): NL[i][r], where not null, the
+// normal a vertex takes in the face on its lower-index side (r - 1), so a
+// crease along a ring point is one-sided: a sharp highlight line.
 export function emitGrid(acc, P, fn, opts = {}) {
   const NV = opts.normals || null;
+  const NL = opts.normalsLo || null;
   const ncrease = opts.normalCrease == null ? 0.5 : opts.normalCrease;
   const diag = !!opts.diag;
   const crease = opts.crease == null ? 0.62 : opts.crease;
@@ -121,7 +125,8 @@ export function emitGrid(acc, P, fn, opts = {}) {
   const vn = [0, 0, 0];
   function vertexNormal(vi, vr, k) {
     const ux = fnx[k] / flen[k], uy = fny[k] / flen[k], uz = fnz[k] / flen[k];
-    const m = NV ? NV[vi][vr] : null;
+    const lo = NL && vr === (k % FR) + 1 ? NL[vi][vr] : null;
+    const m = lo || (NV ? NV[vi][vr] : null);
     if (m && m[0] * ux + m[1] * uy + m[2] * uz >= ncrease) return m;
     let sx = 0, sy = 0, sz = 0;
     for (let fj = vi - 1; fj <= vi; fj++) {

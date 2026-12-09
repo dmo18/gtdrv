@@ -27,12 +27,26 @@ export const CITY_U = {
   uCarB: { value: Array.from({ length: CARS }, () => new THREE.Vector4()) },
   uSpotA: { value: new THREE.Vector4() },
   uSpotB: { value: new THREE.Vector4(0, -1, 0, 0.06) },
+  // Ground detail (GROUND_COLOR): 1 on Normal and High, 0 on Low (the
+  // world-space patches, cracks and second texture reads are skipped).
+  uRwDetail: { value: 1 },
+  // The sea's distance-to-shore window (render/water.js fills it): the
+  // beach's wet band and swash foam. uRwTime is the sea's clock.
+  uShore: { value: null },
+  uShoreOrg: { value: new THREE.Vector2() },
+  uShoreOn: { value: 0 },
+  uRwTime: { value: 0 },
 };
+// The sea's shore window, as render/water.js lays it out (m).
+export const SHORE_SPAN = 512, SHORE_NEG = 16, SHORE_RANGE = 64;
+// Ground kinds (uRwGround, per material).
+export const GROUND = { asphalt: 1, paving: 2, sand: 3, paint: 4, grass: 5 };
 
 // Switches: x far blocks' windows, y grass patches, z facade wear, w lamp
 // light; uRwWetOn: puddles from the roughness map (asphalt).
 const FX = { far: 'x', grass: 'y', facade: 'z', lamp: 'w' };
 const patched = new WeakSet();
+const glslFloat = (v) => (/[.e]/.test(String(+v)) ? String(+v) : v + '.0');
 
 const VERT_HEAD = `
 attribute float aWin;
@@ -62,15 +76,38 @@ uniform float uCarN;
 uniform vec4 uCarA[ RW_CARS ];
 uniform vec4 uCarB[ RW_CARS ];
 uniform vec4 uSpotA;
-uniform vec4 uSpotB;`;
+uniform vec4 uSpotB;
+uniform float uRwGround;
+uniform float uRwDetail;
+uniform sampler2D uShore;
+uniform vec2 uShoreOrg;
+uniform float uShoreOn;
+uniform float uRwTime;
+// Hashes without sin (stable at world coordinates in the thousands).
+float rwgHash( vec2 p ) {
+	vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
+	p3 += dot( p3, p3.yzx + 33.33 );
+	return fract( ( p3.x + p3.y ) * p3.z );
+}
+vec2 rwgHash2( vec2 p ) {
+	vec3 p3 = fract( vec3( p.xyx ) * vec3( 0.1031, 0.103, 0.0973 ) );
+	p3 += dot( p3, p3.yzx + 33.33 );
+	return fract( ( p3.xx + p3.yz ) * p3.zy );
+}
+float rwgNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	vec2 u = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( rwgHash( i ), rwgHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( rwgHash( i + vec2( 0.0, 1.0 ) ), rwgHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
+}`;
 
 // Far blocks: vertex colors, windows (darker glass by day, some lit at
 // night) from the world position. aWin: 0 no windows, 1 a tower or block
 // grid (3.1 by 3.4 m), 2 small house and shop windows (4 by 3 m).
 const FAR_COLOR = `
-	float rwFarLit = 0.0;
+	vec3 rwFarLit = vec3( 0.0 );
 	if ( uRwFx.x > 0.5 ) {
 		float rwWin = 0.0, rwLit = 0.0;
+		vec3 rwTint = vec3( 1.0 );
 		if ( vRwWin > 0.5 && abs( vRwN.y ) < 0.5 ) {
 			float rwAlong = abs( vRwN.x ) > 0.5 ? vRwWp.z : vRwWp.x;
 			bool rwSmall = vRwWin > 1.5;
@@ -84,11 +121,27 @@ const FAR_COLOR = `
 			float rwFade = smoothstep( 450.0, 1100.0, length( vRwWp - cameraPosition ) );
 			rwLit = mix( rwWin * step( rwSmall ? 0.7 : 0.6, rwH ), 0.16, rwFade );
 			rwWin = mix( rwWin, rwSmall ? 0.2 : 0.45, rwFade );
+			// What light is on in the room, relative to the warm emissive
+			// (0xffd2a0): tungsten, sodium amber, cool LED white, plain
+			// white, television blue, and a few rooms lit in color. Each
+			// block of the city leans its own way (offices cooler).
+			vec2 rwCell = floor( rwC ) + floor( vRwWp.xz * 0.05 );
+			float rwBl = rwgHash( floor( vRwWp.xz * 0.05 ) + vec2( 3.0, 71.0 ) );
+			float rwT = fract( rwgHash( rwCell + vec2( 17.0, 3.0 ) ) + rwBl * 0.45 );
+			float rwQ = rwgHash( rwCell + vec2( 41.0, 9.0 ) );
+			vec3 rwHue = 0.62 * ( rwQ < 0.3 ? vec3( 1.25, 0.32, 2.7 ) : rwQ < 0.55 ? vec3( 0.2, 1.65, 3.0 ) : rwQ < 0.8 ? vec3( 0.62, 0.5, 3.8 ) : vec3( 1.35, 0.5, 0.75 ) );
+			rwTint = rwT < 0.3 ? vec3( 1.0 ) : rwT < 0.45 ? vec3( 1.15, 0.86, 0.5 ) : rwT < 0.68 ? vec3( 0.72, 1.32, 2.8 ) : rwT < 0.84 ? vec3( 0.95, 1.4, 2.3 ) : rwT < 0.92 ? vec3( 0.32, 0.9, 3.0 ) : rwHue;
+			// Room light: the ceiling lamp brighter at the top, the
+			// furniture darker at the sill; some rooms behind blinds.
+			float rwR = mix( 0.62, 1.18, smoothstep( 0.3, 0.84, rwF.y ) );
+			rwR *= rwQ > 0.82 ? 0.72 + 0.28 * step( 0.45, fract( rwF.y * 7.0 ) ) : 1.0;
+			rwR *= 0.55 + 0.75 * rwgHash( rwCell + vec2( 29.0, 53.0 ) );
+			rwTint = mix( rwTint * rwR, vec3( 0.95, 1.05, 1.3 ), rwFade );
 			// A darker shop or lobby band at street level.
 			if ( !rwSmall ) diffuseColor.rgb *= mix( 0.78, 1.0, step( 4.0, vRwWp.y ) );
 		}
 		diffuseColor.rgb *= 1.0 - 0.3 * rwWin;
-		rwFarLit = rwLit;
+		rwFarLit = rwLit * rwTint;
 	}`;
 
 // Grass and open land: slow patches of lusher and drier, yellower grass
@@ -104,6 +157,126 @@ const GRASS_COLOR = `
 		diffuseColor.rgb *= ( 0.86 + 0.18 * rwB ) * ( 1.0 + 0.08 * rwC );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.14, 1.02, 0.66 ), rwDry * 0.65 );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.74, 0.87, 0.8 ), rwLush * 0.7 );
+	}`;
+
+// Ground detail (uRwGround, per material; docs in makeMaterials): world
+// space variation over the tiled pictures, so a street or a beach never
+// shows its 5 to 10 m repeat. Asphalt: slow tone drift, a second rotated
+// read of its grain, repair patches with dark seams and fields of
+// alligator cracks (Normal and High only, faded out with distance).
+// Paving: every slab its own tone, some stained. Sand: drift, a second
+// grain, low dune swells, a darker wet band, glossy swash and a foam line
+// at the water's edge. Paint: grime and wear in world space. Grass: a
+// second rotated read so the 10 m repeat does not show.
+const GROUND_COLOR = `
+	float rwSandWet = 0.0;
+	if ( uRwGround > 0.5 ) {
+		vec2 rwW = vRwWp.xz;
+		float rwDist = length( vRwWp - cameraPosition );
+		float rwNear = 1.0 - smoothstep( 35.0, 90.0, rwDist );
+		float rwDet = uRwDetail;
+		#ifdef USE_MAP
+		// A second read of the picture, rotated and scaled, against the
+		// picture's mean (its last mip level).
+		float rwGrain = 1.0;
+		if ( rwDet > 0.5 && ( uRwGround < 1.5 || ( uRwGround > 2.5 && uRwGround < 3.5 ) || uRwGround > 4.5 ) ) {
+			vec2 rwUv2 = mat2( 0.8, -0.6, 0.6, 0.8 ) * vMapUv * 0.37 + vec2( 0.31, 0.17 );
+			float rwL2 = dot( texture2D( map, rwUv2 ).rgb, vec3( 0.333 ) );
+			float rwLm = dot( texture2D( map, vMapUv, 12.0 ).rgb, vec3( 0.333 ) );
+			rwGrain = mix( 1.0, rwL2 / max( rwLm, 0.05 ), 0.55 );
+		}
+		#else
+		float rwGrain = 1.0;
+		#endif
+		if ( uRwGround < 1.5 ) {
+			// Asphalt.
+			float rwM = ( rwgNoise( rwW * 0.035 ) - 0.5 ) * 0.2 + ( rwgNoise( rwW * 0.17 + 7.3 ) - 0.5 ) * 0.1;
+			diffuseColor.rgb *= ( 1.0 + rwM ) * vec3( 1.0 + rwM * 0.12, 1.0, 1.0 - rwM * 0.12 ) * rwGrain;
+			if ( rwDet > 0.5 && rwDist < 140.0 ) {
+				float rwFade = 1.0 - smoothstep( 70.0, 140.0, rwDist );
+				// Repair patches: one cell in five, a rectangle of fresher or older asphalt.
+				vec2 rwC = floor( rwW / 11.0 );
+				vec2 rwH = rwgHash2( rwC + 17.0 );
+				if ( rwH.x > 0.78 ) {
+					vec2 rwHs = vec2( 1.0 + 2.6 * rwH.y, 0.9 + 1.8 * fract( rwH.y * 7.3 ) );
+					vec2 rwCtr = ( rwC + 0.5 ) * 11.0 + ( rwgHash2( rwC + 3.0 ) - 0.5 ) * ( 11.0 - 2.0 * rwHs - 0.5 );
+					vec2 rwQ = abs( rwW - rwCtr ) - rwHs;
+					float rwSd = max( rwQ.x, rwQ.y );
+					float rwAa = max( fwidth( rwSd ), 0.004 );
+					float rwIn = 1.0 - smoothstep( -rwAa, rwAa, rwSd );
+					float rwTone = rwH.x > 0.9 ? 0.8 : 1.1;
+					diffuseColor.rgb *= mix( 1.0, rwTone * ( 0.96 + 0.08 * rwgNoise( rwW * 2.3 ) ), rwIn * rwFade );
+					float rwSeam = 1.0 - smoothstep( 0.02, 0.02 + rwAa * 1.5, abs( rwSd ) );
+					diffuseColor.rgb *= 1.0 - 0.35 * rwSeam * rwFade;
+				}
+				// Alligator cracks in worn fields.
+				float rwMask = smoothstep( 0.56, 0.72, rwgNoise( rwW * 0.045 + 31.0 ) );
+				if ( rwMask > 0.0 && rwDist < 70.0 ) {
+					vec2 rwP = rwW / 0.9;
+					vec2 rwI = floor( rwP ), rwF = fract( rwP );
+					float rwD1 = 8.0, rwD2 = 8.0;
+					for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) {
+						vec2 rwO = vec2( float( i ), float( j ) );
+						vec2 rwR = rwO + rwgHash2( rwI + rwO ) * 0.85 - rwF;
+						float rwDd = dot( rwR, rwR );
+						if ( rwDd < rwD1 ) { rwD2 = rwD1; rwD1 = rwDd; } else if ( rwDd < rwD2 ) rwD2 = rwDd;
+					}
+					float rwE = sqrt( rwD2 ) - sqrt( rwD1 );
+					float rwEw = max( fwidth( rwE ), 0.01 );
+					float rwLine = 1.0 - smoothstep( 0.035, 0.035 + rwEw * 1.5, rwE );
+					diffuseColor.rgb *= 1.0 - 0.6 * rwLine * rwMask * ( 1.0 - smoothstep( 35.0, 70.0, rwDist ) );
+				}
+			}
+		} else if ( uRwGround < 2.5 ) {
+			// Paving: a tone per slab (the picture's 4 by 4 slabs), a few stained.
+			#ifdef USE_MAP
+			vec2 rwS = floor( vMapUv * 4.0 + 0.002 );
+			vec2 rwH = rwgHash2( rwS + 5.0 );
+			float rwK = 0.9 + 0.16 * rwH.x;
+			diffuseColor.rgb *= rwK * mix( vec3( 1.035, 1.0, 0.955 ), vec3( 0.97, 1.0, 1.035 ), rwH.y );
+			if ( rwH.y > 0.86 && rwDet > 0.5 ) diffuseColor.rgb *= 1.0 - 0.16 * smoothstep( 0.4, 0.8, rwgNoise( rwW * 1.7 + rwS ) );
+			#endif
+			diffuseColor.rgb *= 1.0 + ( rwgNoise( rwW * 0.09 ) - 0.5 ) * 0.14;
+		} else if ( uRwGround < 3.5 ) {
+			// Sand.
+			float rwM = ( rwgNoise( rwW * 0.04 ) - 0.5 ) * 0.12 + ( rwgNoise( rwW * 0.21 + 3.1 ) - 0.5 ) * 0.06;
+			float rwSwell = sin( dot( rwW, vec2( 0.42, 0.91 ) ) * 1.6 + rwgNoise( rwW * 0.15 ) * 5.0 );
+			diffuseColor.rgb *= ( 1.0 + rwM + 0.035 * rwSwell * rwNear ) * vec3( 1.0 + rwM * 0.25, 1.0, 1.0 - rwM * 0.3 ) * rwGrain;
+			// The water's edge: wet sand from the shore window, and on the
+			// slope into the sea (below the land at -0.06) from the height.
+			float rwShoreWet = 0.0;
+			float rwSdist = -99.0;
+			if ( uShoreOn > 0.5 ) {
+				vec2 rwSu = ( rwW - uShoreOrg ) / ${glslFloat(SHORE_SPAN)};
+				vec2 rwE = min( rwSu, 1.0 - rwSu );
+				float rwIn = smoothstep( 0.01, 0.1, min( rwE.x, rwE.y ) );
+				rwSdist = texture2D( uShore, rwSu ).r * ${glslFloat(SHORE_RANGE)} - ${glslFloat(SHORE_NEG)};
+				// The drawn beach ends about 2.5 m inside the shore line; the
+				// wet band runs 3 to 5 m up from there, damp sand beyond.
+				float rwEdge = -6.0 + 2.4 * ( rwgNoise( rwW * 0.11 ) - 0.5 ) + 0.6 * ( rwgNoise( rwW * 0.6 ) - 0.5 );
+				rwShoreWet = ( smoothstep( rwEdge - 0.35, rwEdge + 0.35, rwSdist ) * 0.85 + smoothstep( rwEdge - 5.0, rwEdge, rwSdist ) * 0.15 ) * rwIn;
+			}
+			float rwY = vRwWp.y;
+			float rwSlope = 1.0 - smoothstep( -0.16, -0.08, rwY );
+			// The swash: the last of each wave runs up the slope and back.
+			float rwPh = uRwTime * 0.55 + rwW.x * 0.045 + rwW.y * 0.06 + rwgNoise( rwW * 0.08 ) * 3.0;
+			float rwRun = -0.4 + 0.1 * sin( rwPh ) + 0.04 * sin( rwPh * 2.3 + 1.7 );
+			float rwFoam = ( 1.0 - smoothstep( 0.01, 0.07, abs( rwY - rwRun ) ) ) * rwSlope;
+			float rwSheet = smoothstep( 0.02, -0.03, rwY - rwRun ) * rwSlope;
+			float rwFn = rwgNoise( rwW * vec2( 1.9, 1.6 ) + uRwTime * 0.3 );
+			rwFoam *= 0.15 + 0.85 * rwFn * rwFn;
+			rwSandWet = max( max( rwShoreWet, rwSlope ), rwSheet );
+			diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.6, 0.55, 0.47 ), rwSandWet );
+			diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.86, 0.95, 0.98 ), rwSheet * 0.6 );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.93, 0.92 ), clamp( rwFoam, 0.0, 0.9 ) );
+		} else if ( uRwGround < 4.5 ) {
+			// Road paint: grime, and wear where tires run.
+			float rwG = rwgNoise( rwW * 0.6 ) * 0.6 + rwgNoise( rwW * 3.1 ) * 0.4;
+			diffuseColor.rgb *= 0.8 + 0.2 * smoothstep( 0.2, 0.75, rwG ) * ( 0.9 + 0.1 * rwgNoise( rwW * 0.05 ) );
+		} else {
+			// Grass: the second read only (the patches are GRASS_COLOR's).
+			diffuseColor.rgb *= rwGrain;
+		}
 	}`;
 
 // Facade wear: darker where walls meet the ground, a faint lift toward the
@@ -127,7 +300,7 @@ const FACADE_COLOR = `
 // water where the puddle mask (the roughness map's green) says so. Other
 // materials read their roughness map as three.js does.
 const WET_ROUGHNESS = `
-	float roughnessFactor = roughness;
+	float roughnessFactor = roughness * ( 1.0 - 0.4 * rwSandWet );
 	float rwPuddle = 0.0;
 	#ifdef USE_ROUGHNESSMAP
 	if ( uRwWetOn > 0.5 ) {
@@ -165,6 +338,7 @@ if ( uRwFx.w > 0.5 ) {
 	float rwHk = exp( - max( vRwWp.y, 0.0 ) * 0.3 );
 	vec3 rwL = rwLl * ( uLampK * rwHk );
 	// Car lamps: a widening cone ahead of each car, red glow behind.
+	vec3 rwCarL = vec3( 0.0 );
 	for ( int i = 0; i < RW_CARS; i ++ ) {
 		if ( float( i ) >= uCarN ) break;
 		vec4 a = uCarA[ i ], b = uCarB[ i ];
@@ -175,14 +349,18 @@ if ( uRwFx.w > 0.5 ) {
 		if ( along > 0.0 ) {
 			float w = 0.7 + along * 0.36;
 			float c = 1.0 - smoothstep( w * 0.55, w, across );
-			float t = clamp( along / 42.0, 0.0, 1.0 );
-			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 / ( 1.0 + along * 0.1 );
-			rwL += vec3( 1.0, 0.94, 0.82 ) * ( c * b.x * exp( - up * 0.35 ) );
+			float t = clamp( along / 46.0, 0.0, 1.0 );
+			// A hot spot where the low beams meet the road, then a long throw.
+			float hot = 1.0 + 0.6 * exp( - ( along - 9.0 ) * ( along - 9.0 ) * 0.025 );
+			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 * hot / ( 1.0 + along * 0.1 );
+			rwCarL += vec3( 1.0, 0.95, 0.86 ) * ( c * b.x * exp( - up * 0.35 ) );
 		} else {
 			float r = length( vec2( along + 2.0 * b.z + 0.9, across * 0.8 ) );
-			rwL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
+			rwCarL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
 		}
 	}
+	// A queue of cars does not stack its beams into daylight.
+	rwL += min( rwCarL, vec3( 3.5 ) ) + max( rwCarL - 3.5, 0.0 ) * 0.3;
 	// Police searchlight: a narrow cone from the heli's lamp (apex
 	// uSpotA.xyz, strength uSpotA.w; unit direction uSpotB.xyz, half-angle
 	// tangent uSpotB.w). A bright core with a soft rim.
@@ -208,12 +386,13 @@ function compileCity(mat, shader) {
   Object.assign(shader.uniforms, CITY_U);
   shader.uniforms.uRwFx = ud.rwFx;
   shader.uniforms.uRwWetOn = ud.rwWetOn;
+  shader.uniforms.uRwGround = ud.rwGround;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>' + VERT_HEAD)
     .replace('#include <project_vertex>', '#include <project_vertex>' + VERT_BODY);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>' + FRAG_HEAD)
-    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR)
+    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR)
     .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS)
     .replace('#include <normal_fragment_maps>', WET_NORMAL)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( uRwFx.x > 0.5 ) totalEmissiveRadiance *= rwFarLit;')
@@ -233,6 +412,7 @@ export function cityPatch(mat, features = {}) {
     const fx = ud.rwFx && ud.rwFx.value;
     ud.rwFx = { value: new THREE.Vector4(fx ? fx.x : 0, fx ? fx.y : 0, fx ? fx.z : 0, fx ? fx.w : 0) };
     ud.rwWetOn = { value: ud.rwWetOn ? ud.rwWetOn.value : 0 };
+    ud.rwGround = { value: ud.rwGround ? ud.rwGround.value : 0 };
     ud.rwCityKey = ud.rwCityKey || 'rw-city';
     mat.onBeforeCompile = (shader) => compileCity(mat, shader);
     mat.customProgramCacheKey = () => ud.rwCityKey;
@@ -246,6 +426,7 @@ export function cityFeature(mat, name, on = true) {
   const ud = mat.userData;
   if (!patched.has(mat)) cityPatch(mat);
   if (name === 'wet') ud.rwWetOn.value = on ? 1 : 0;
+  else if (name === 'ground') ud.rwGround.value = on ? +on : 0;
   else if (FX[name]) ud.rwFx.value[FX[name]] = on ? 1 : 0;
 }
 
@@ -256,6 +437,7 @@ export function cityPatched(mat) {
 export function cityHas(mat, name) {
   const ud = mat.userData;
   if (!patched.has(mat)) return false;
+  if (name === 'ground') return ud.rwGround.value > 0.5;
   return name === 'wet' ? ud.rwWetOn.value > 0.5 : ud.rwFx.value[FX[name]] > 0.5;
 }
 
@@ -305,6 +487,9 @@ export function patchCityMaterials(M) {
   if (M.detailMat && M.detailMat.alphaTest > 0) M.detailMat.alphaToCoverage = true;
   if (M.asphaltMat) cityFeature(M.asphaltMat, 'wet');
   for (const k of ['grassMat', 'landMat', 'landRimMat']) if (M[k]) cityFeature(M[k], 'grass');
+  // Ground detail (GROUND_COLOR): which picture each ground shows.
+  const kinds = { asphaltMat: GROUND.asphalt, sidewalkMat: GROUND.paving, groundMat: GROUND.paving, sandMat: GROUND.sand, lotSandMat: GROUND.sand, paintMat: GROUND.paint, grassMat: GROUND.grass, landMat: GROUND.grass, landRimMat: GROUND.grass };
+  for (const k in kinds) if (M[k]) cityFeature(M[k], 'ground', kinds[k]);
   for (const k of ['glass', 'brick', 'office', 'stucco', 'havana', 'siding', 'corrugated', 'roofing', 'shopfront']) if (M[k]) cityFeature(M[k], 'facade');
   // Normal-mapped ground: the asphalt's maps.
   for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'sandMat', 'lotSandMat']) {

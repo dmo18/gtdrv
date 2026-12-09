@@ -118,3 +118,13 @@ test('the lit set repeats the front mesh: map names first, then by id, up to the
   assert.deepEqual(neonHalos(fs, 4), neonHalos(fs, 4), 'the same every time');
   assert.equal(TIERS.Low.neonGlow, false);
 });
+
+test('street lamps: a share of districts are cool LED, the same every time', async () => {
+  const { lampIsLed, LED_SHARE } = await import('../src/core/nightlook.js');
+  let led = 0, n = 0;
+  for (let x = -6000; x < 6000; x += 240) for (let z = -6000; z < 6000; z += 240) { n++; if (lampIsLed(x + 5, z + 5)) led++; }
+  assert.ok(Math.abs(led / n - LED_SHARE) < 0.08, `LED share ${led / n}`);
+  assert.equal(lampIsLed(1234, -987), lampIsLed(1234, -987));
+  // One cell is one tone.
+  assert.equal(lampIsLed(250, 250), lampIsLed(470, 470));
+});

@@ -19,9 +19,17 @@ const PORT = new Set(['Dodge Island']);
 const GLASS = [0x5f9fb4, 0x6fb4be, 0x7fa8c4, 0x4f8aa6, 0x86bccb, 0x9cb4c6, 0x5c8fa0, 0x7ab0b0];
 const CONDO = [0xf4f2ec, 0xeeeae0, 0xf2ede2, 0xe8e6e0, 0xe6dccb, 0xf0f0ee];
 const CONCRETE = [0xd4d0c8, 0xc8c6c0, 0xbfc2c4, 0xdcd6cc, 0xb8b6b0];
-const PASTEL = [0xf4c4bc, 0xbfe4d2, 0xa9dcd6, 0xf5e4a8, 0xd9cbe6, 0xf7d2b0, 0xf4f0e6, 0xf2b8a6, 0xc4dcec];
 const STUCCO = [0xead8b4, 0xf0b098, 0xe9b9a2, 0xf2dea4, 0xbcdcc6, 0xbfd6e6, 0xf3ede0, 0xf6cfb0, 0xe4c49a, 0xd8e4c4, 0xf2c6c6];
 const WARM_BRICK = [0xb4705a, 0xa86450, 0xbc8268];
+// Miami Beach deco: pastel versions of the brand colors (turquoise, coral,
+// sunset orange, yellow, deep purple as lavender, sand), each with its hue
+// (0 turquoise, 1 coral, 2 orange, 3 yellow, 4 purple, 5 sand) so the
+// accent is never the wall's own hue.
+const DECO_BODY = [0xa3e7e6, 0xffbfbd, 0xffd0aa, 0xffedb2, 0xd6c6ef, 0xfff6e8, 0xbfeedd, 0xf9c9d4, 0xc6f0ee, 0xffdcc2, 0xe2d6f4, 0xfff0c8];
+const DECO_HUE = [0, 1, 2, 3, 4, 5, 0, 1, 0, 2, 4, 3];
+// Accents (speed lines, fin edges, stripes) and pastel trims by hue.
+const DECO_ACCENT = [0x2fc4c1, 0xff6f6c, 0xff9a45, 0xf6c83a, 0x7a5aa8, 0x19a8a5];
+const DECO_TRIM = [0x8fdcda, 0xffa9a6, 0xffc08e, 0xffe08a, 0xc4b0e6, 0xfff6e8];
 const SHED = [0xd8d8d2, 0xc4ccd0, 0xb8c4c8, 0xd6cfc0, 0x9eb0b8];
 
 export function hash32(n) {
@@ -106,8 +114,13 @@ function computeLook(city, b) {
     }
   } else if (DECO.has(place) && b.h < 26) {
     L.style = 'stucco';
-    L.tint = vary(pick(PASTEL, u(5)), u(6));
-    L.trim = u(7) < 0.7 ? 0xfbfaf6 : mix(L.tint, 0x404040, 0.25);
+    const k = Math.min(DECO_BODY.length - 1, (u(5) * DECO_BODY.length) | 0), hue = DECO_HUE[k];
+    L.tint = vary(DECO_BODY[k], u(6));
+    // Two accent hues, neither the wall's; the trim white or a third pastel.
+    const a1 = (hue + 1 + ((u(11) * 4) | 0)) % 5, a2 = (a1 + 1 + ((u(12) * 3) | 0)) % 5;
+    L.accent = DECO_ACCENT[a1 === hue ? (a1 + 1) % 5 : a1];
+    L.accent2 = DECO_ACCENT[a2 === hue ? (a2 + 2) % 5 : a2];
+    L.trim = u(7) < 0.68 ? 0xfbfaf6 : DECO_TRIM[a2 === hue ? 5 : a2];
     L.deco = true;
   } else if (DECO.has(place) || (TOWERS.has(place) && b.h >= 18)) {
     L.style = u(4) < 0.75 ? 'stucco' : 'glass';
