@@ -18,10 +18,17 @@ import { makeFightGame, step } from './fightgame.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const cpu0 = process.cpuUsage();
+// Main-thread CPU as well (as test/build-budget.test.js): node --test runs
+// every file at once, and on a shared CI runner the other files stretch
+// this build's wall time and add GC helper threads to its process CPU
+// time, while its own thread's CPU time stays the build's work.
+const thr0 = typeof process.threadCpuUsage === 'function' ? process.threadCpuUsage() : null;
 const t0 = performance.now();
 const city = createMiamiCity(data);
 const buildWall = performance.now() - t0;
 const buildCpu = process.cpuUsage(cpu0).user / 1000;
+const thrUse = thr0 ? process.threadCpuUsage(thr0) : null;
+const buildThread = thrUse ? (thrUse.user + thrUse.system) / 1000 : Infinity;
 const collision = fillCollision(city, createCollisionWorld());
 const nodeById = city.nodes;
 const otherEnd = (e, n) => (e.a === n ? e.b : e.a);
@@ -44,10 +51,10 @@ const nearestNode = (x, z) => city.nodes.reduce((b, n) => (Math.hypot(n.x - x, n
 const inBox = (b, x, z, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
 const inAnyBuilding = (x, z, m = 0) => city.inBuilding(x, z, m);
 
-test(`the whole box builds in under 3 s with courses, secrets and ramps (wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms)`, () => {
+test(`the whole box builds in under 3 s with courses, secrets and ramps (wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms, main thread ${buildThread.toFixed(0)} ms)`, () => {
   // Wall time on a quiet machine; CPU time when other jobs share it.
   // docs/MAP.md risk 3: the city plus courses, secrets and stunts in 3 s.
-  assert.ok(Math.min(buildWall, buildCpu) < 3000, `wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms`);
+  assert.ok(Math.min(buildWall, buildCpu, buildThread) < 3000, `wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms, main thread ${buildThread.toFixed(0)} ms`);
   assert.ok(city.courses.length > 10 && city.secretSpots.length === 6 && city.rampSpots.length >= 4);
   // The whole data box, not the old core crop (milestone 3).
   const b = data.bounds;
