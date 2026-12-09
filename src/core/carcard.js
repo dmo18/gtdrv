@@ -172,6 +172,7 @@ export const UPGRADES = {
   spoiler: { icon: 'spoiler', say: 'A wing on the trunk. Looks only, no speed change.', bar: '' },
   bumper: { icon: 'bumper', say: 'New front and rear bumpers. Looks only.', bar: '' },
   paint: { icon: 'paint', say: 'A new color for this model. Free, looks only.', bar: '' },
+  finish: { icon: 'paint', say: 'How the paint takes the light. Free, looks only.', bar: '' },
   wheels: { icon: 'wheels', say: 'New rims for this model. Free, looks only.', bar: '' },
 };
 export const UPGRADE_BARS = { accel: 'Acceleration', top: 'Top speed', stop: 'Stopping', grip: 'Grip', corner: 'Cornering' };

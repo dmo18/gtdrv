@@ -11,7 +11,7 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, WHEELS, lockText } from '../core/custom.js';
+import { PAINTS, FINISHES, WHEELS, lockText, paintRgb } from '../core/custom.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
@@ -19,7 +19,7 @@ import { applyLook } from '../render/vehiclemats.js';
 import { UPGRADES, upgradeBar } from '../core/carcard.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
-const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', wheels: 'Wheels' };
+const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels' };
 
 export function createTuning(game, uiRoot = null, opts = {}) {
   const events = game.events;
@@ -96,7 +96,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     preview(k ? t.spoiler : 0, k ? t.bumper : 0, tunedSpec(base, t.lv).ride || 0);
   }
   function partList(base) {
-    return partsOf(base).concat(kitOf(base), ['paint', 'wheels']);
+    return partsOf(base).concat(kitOf(base), ['paint', 'finish', 'wheels']);
   }
   function draftOf(t, part) {
     if (TUNE_STATS.includes(part)) return t.lv[part];
@@ -109,13 +109,15 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const base = VEHICLE_SPECS[specId];
     const t = tuneFor(specId);
     const bal = balance();
-    const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, wheels: 0 };
+    const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, finish: 0, wheels: 0 };
+    const fin = look.finish | 0;
     // Each part: its icon, and its state in words (the tile shows the level pips or the choice).
     const parts = partList(base).map((id) => {
       const icon = UPGRADES[id].icon;
       if (TUNE_STATS.includes(id)) return { id, name: STAT_INFO[id].name, icon, kind: 'level', level: t.lv[id], max: MAX_LEVEL, state: t.lv[id] ? 'Level ' + t.lv[id] + ' of ' + MAX_LEVEL : 'Stock' };
       if (KIT[id]) return { id, name: NAMES[id], icon, kind: 'choice', value: KIT[id][t[id]][0], state: t[id] ? 'Fitted: ' + KIT[id][t[id]][0] : 'Stock' };
       if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: look.paint < 0 ? 'Stock' : PAINTS[look.paint][0], state: look.paint < 0 ? 'Stock' : 'Fitted: ' + PAINTS[look.paint][0] };
+      if (id === 'finish') return { id, name: NAMES.finish, icon, kind: 'choice', value: FINISHES[fin][0], state: fin ? 'Fitted: ' + FINISHES[fin][0] : 'Stock' };
       return { id, name: NAMES.wheels, icon, kind: 'choice', value: WHEELS[look.wheels][0], state: look.wheels ? 'Fitted: ' + WHEELS[look.wheels][0] : 'Stock' };
     });
     let detail;
@@ -138,12 +140,22 @@ export function createTuning(game, uiRoot = null, opts = {}) {
         options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINTS.map((p, i) => ({ name: p[0], color: p[1], picked: look.paint === i }))),
         action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + PAINTS[look.paint][0],
       };
+    } else if (sel === 'finish') {
+      // Each finish as a chip in the car's own color (ui/tuning.js draws how it takes the light).
+      const rgb = look.paint >= 0 ? paintRgb(look.paint) : carV && Number.isFinite(carV.color) ? carV.color & 0xffffff : base.colors[0];
+      detail = {
+        kind: 'choice', name: NAMES.finish, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + FINISHES[fin][0],
+        options: FINISHES.map((f, i) => {
+          const open = !game.custom || game.custom.open('finish', i);
+          return { name: f[0], sub: open ? (fin === i ? 'Fitted' : 'Free') : lockText('finish', i), picked: fin === i, locked: !open, finish: i, color: rgb };
+        }),
+      };
     } else {
       detail = {
         kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + WHEELS[look.wheels][0],
         options: WHEELS.map((w, i) => {
           const open = !game.custom || game.custom.open('wheels', i);
-          return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : lockText('wheels', i), picked: look.wheels === i, locked: !open };
+          return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : lockText('wheels', i), picked: look.wheels === i, locked: !open, rim: w[1] };
         }),
       };
     }
@@ -184,6 +196,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     } else if (game.custom) {
       // Paint and wheels are free looks: on at once (game.custom keeps them).
       if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
+      else if (sel === 'finish') game.custom.set(specId, 'finish', i | 0);
       else game.custom.set(specId, 'wheels', i | 0);
       if (!(game.player && game.player.vehicle)) previewMesh();
     }

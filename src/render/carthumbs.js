@@ -19,12 +19,45 @@
 import * as THREE from 'three';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
 import { createVehicle } from '../entities/vehicle.js';
+import { createCarMirror } from './carmirror.js';
 
 export const THUMB_LAYER = 6;
 const DOWN = -600; // m: where the car stands for its picture
-const BG = new THREE.Color(0x232833);
-const _box = new THREE.Box3(), _c = new THREE.Vector3(), _s = new THREE.Vector3();
+// A studio picture: a deep plum backdrop, the car mirrored in a black glass floor that fades away from it,
+// a soft glow behind it, lit by a key light high on the camera's left and the sky light as the fill (the
+// room's own two lights turned for the picture and put back; the rim is the studio reflection map).
+const BG = new THREE.Color().setHex(0x1b0f2c, THREE.SRGBColorSpace);
+const KEY_DIR = new THREE.Vector3(0.62, 0.74, 0.5).normalize(), KEY_I = 3.6, FILL_I = 1.3;
+const _box = new THREE.Box3(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 const vp = new THREE.Vector4(), sci = new THREE.Vector4(), keepClear = new THREE.Color();
+const keep = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), col: new THREE.Color(), i: 0, hi: 0, hc: new THREE.Color(), hg: new THREE.Color() };
+// The 2D finish, made once (unit gradients drawn through a transform): the glow and the floor's fade.
+let glowG = null, floorG = null;
+function finish(ctx, W, H, gy) {
+  if (!glowG) {
+    glowG = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    glowG.addColorStop(0, 'rgba(255, 120, 150, 0.1)');
+    glowG.addColorStop(0.45, 'rgba(91, 42, 134, 0.14)');
+    glowG.addColorStop(1, 'rgba(43, 21, 80, 0)');
+    floorG = ctx.createLinearGradient(0, 0, 0, 1);
+    floorG.addColorStop(0, 'rgba(27, 15, 44, 0.42)');
+    floorG.addColorStop(0.55, 'rgba(27, 15, 44, 0.86)');
+    floorG.addColorStop(1, 'rgba(20, 10, 34, 0.98)');
+  }
+  ctx.save();
+  // the glow behind the car (screen: lights the backdrop, barely the car)
+  ctx.globalCompositeOperation = 'screen';
+  ctx.setTransform(W * 0.62, 0, 0, H * 0.7, W * 0.5, gy - H * 0.18);
+  ctx.fillStyle = glowG;
+  ctx.fillRect(-1, -1, 2, 2);
+  // the glass floor: the reflection fades out downward
+  ctx.globalCompositeOperation = 'source-over';
+  const fy = Math.min(H - 2, Math.max(0, gy));
+  ctx.setTransform(W, 0, 0, Math.max(1, H - fy), 0, fy);
+  ctx.fillStyle = floorG;
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.restore();
+}
 
 /**
  * renderer, scene: the game's; lights: { hemi, sun }.
@@ -35,8 +68,10 @@ export function createCarThumbs(renderer, scene, lights) {
   const cam = new THREE.PerspectiveCamera(26, 2, 0.3, 80);
   cam.layers.set(THUMB_LAYER);
   if (lights) for (const k of ['hemi', 'sun']) if (lights[k]) lights[k].layers.enable(THUMB_LAYER);
-  let car = null, mesh = null, key = '', drawn = 0, mid = 0, size = 4;
+  let car = null, mesh = null, key = '', drawn = 0, mid = 0, size = 4, low = DOWN;
   const onLayer = (o) => { o.layers.set(THUMB_LAYER); };
+  const mirror = createCarMirror(THUMB_LAYER, true);
+  scene.add(mirror.group);
 
   function build(specId, color) {
     const k = specId + ':' + color;
@@ -55,12 +90,14 @@ export function createCarThumbs(renderer, scene, lights) {
     _box.getCenter(_c);
     _box.getSize(_s);
     mid = _c.y;
+    low = _box.min.y;
     size = Math.max(_s.x, _s.z, _s.y * 1.6, 1);
     key = k;
     return true;
   }
   function drop() {
     if (!mesh) return;
+    mirror.hide();
     scene.remove(mesh);
     releaseVehicleMesh(mesh);
     mesh = null;
@@ -92,18 +129,40 @@ export function createCarThumbs(renderer, scene, lights) {
     cam.aspect = aspect;
     // Near enough that the car fills the frame: its length across (a three quarter view shows about
     // half of it each side of the middle), its height and roof up and down.
+    // A little farther and aimed lower than a tight fit, so the car stands in the upper part of the
+    // picture with its reflection under it.
     const tf = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(size * 0.5 / (tf * aspect), size * 0.27 / tf);
-    cam.position.set(_c.x + d * 0.94, mid + d * 0.34, _c.z + d * 0.0);
-    cam.lookAt(_c.x, mid - size * 0.03, _c.z);
+    const d = Math.max(size * 0.5 / (tf * aspect), size * 0.27 / tf) * 1.1;
+    cam.position.set(_c.x + d * 0.94, mid + d * 0.3, _c.z + d * 0.0);
+    cam.lookAt(_c.x, mid - size * 0.1, _c.z);
     cam.near = Math.max(0.1, d - size * 1.5);
     cam.far = d + size * 1.5;
     cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    mirror.sync(mesh, low);
+    // where the floor meets the car's middle, in canvas pixels
+    _p.set(_c.x, low, _c.z).project(cam);
+    const gy = (1 - _p.y) * 0.5 * H;
+    const sun = lights && lights.sun, hemi = lights && lights.hemi;
     const pr = renderer.getPixelRatio() || 1;
     const auto = renderer.shadowMap.autoUpdate, sct = renderer.getScissorTest(), bg = scene.background, alpha = renderer.getClearAlpha();
     renderer.getViewport(vp);
     renderer.getScissor(sci);
     renderer.getClearColor(keepClear);
+    if (sun) {
+      keep.pos.copy(sun.position); keep.tgt.copy(sun.target.position); keep.col.copy(sun.color); keep.i = sun.intensity;
+      sun.target.position.set(0, 0, 0);
+      sun.target.updateMatrixWorld();
+      sun.position.copy(KEY_DIR).multiplyScalar(100);
+      sun.color.setRGB(1, 0.95, 0.9);
+      sun.intensity = KEY_I;
+    }
+    if (hemi) {
+      keep.hi = hemi.intensity; keep.hc.copy(hemi.color); keep.hg.copy(hemi.groundColor);
+      hemi.intensity = FILL_I;
+      hemi.color.setRGB(0.9, 0.92, 1);
+      hemi.groundColor.setRGB(0.4, 0.3, 0.46);
+    }
     try {
       renderer.shadowMap.autoUpdate = false;
       scene.background = null;
@@ -114,8 +173,14 @@ export function createCarThumbs(renderer, scene, lights) {
       renderer.render(scene, cam);
       // The bottom left corner of the drawing buffer, read in the same task as the draw.
       ctx.drawImage(gl, 0, gl.height - RH, RW, RH, 0, 0, W, H);
+      finish(ctx, W, H, gy);
       drawn++;
     } finally {
+      if (sun) {
+        sun.position.copy(keep.pos); sun.target.position.copy(keep.tgt); sun.target.updateMatrixWorld();
+        sun.color.copy(keep.col); sun.intensity = keep.i;
+      }
+      if (hemi) { hemi.intensity = keep.hi; hemi.color.copy(keep.hc); hemi.groundColor.copy(keep.hg); }
       scene.background = bg;
       renderer.setClearColor(keepClear, alpha);
       renderer.setScissorTest(sct);
@@ -134,6 +199,7 @@ export function createCarThumbs(renderer, scene, lights) {
     release: drop,
     dispose() {
       drop();
+      mirror.dispose();
       if (lights) for (const k of ['hemi', 'sun']) if (lights[k]) lights[k].layers.disable(THUMB_LAYER);
     },
   };

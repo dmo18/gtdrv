@@ -36,7 +36,7 @@ const CSS = `
 .rw-store-item.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }
 .rw-store-side { flex: 0 0 204px; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
 .rw-store-paints { flex: none; display: grid; grid-template-columns: repeat(6, 48px); gap: 4px; }
-.rw-store-paint { width: 48px; height: 48px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); padding: 0; touch-action: manipulation; }
+.rw-store-paint { width: 48px; height: 48px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); padding: 0; touch-action: manipulation; background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 52%), linear-gradient(0deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 55%); }
 .rw-store-paint.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
 .rw-store-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; align-items: center; font-weight: 500; font-size: var(--ui-t-body); line-height: 1.25; color: var(--ui-text); }
 .rw-store-foot { flex: none; display: flex; gap: var(--ui-s2); }
@@ -50,7 +50,7 @@ const CSS = `
 .rw-store-paint-on .rw-store-side { display: none; }
 .rw-store-paint-on .rw-store-item { padding: 4px 6px 6px; justify-content: flex-start; gap: 0; }
 .rw-store-paint-on .rw-store-grid { grid-auto-rows: max-content; }
-.rw-store-pic { display: block; flex: none; width: 100%; height: 70px; object-fit: contain; border-radius: 8px; background: #232833; margin-bottom: 4px; }
+.rw-store-pic { display: block; flex: none; width: 100%; height: 70px; object-fit: contain; border-radius: 8px; background: #1b0f2c; margin-bottom: 4px; }
 @media (max-height: 300px) { .rw-store-pic { height: 54px; } }
 @media (min-width: 740px) { .rw-store-paint-on .rw-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* the car up close */
@@ -58,7 +58,7 @@ const CSS = `
 .rw-store-card .rw-store-cols { display: none; }
 .rw-store-card .rw-store-detail { display: flex; }
 .rw-store-dl { flex: 1 1 52%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
-.rw-store-big { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--ui-r-card); background: #232833; box-shadow: inset 0 0 0 1px var(--ui-line); }
+.rw-store-big { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--ui-r-card); background: #1b0f2c; box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-store-dr { flex: 1 1 48%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .rw-store-dname { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); }
 .rw-store-dname b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -101,7 +101,7 @@ const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 export const THUMB_W = 256, THUMB_H = 112, BIG_W = 512, BIG_H = 288;
 
 /**
- * handlers: { onPick(id), onPaint(i), onAction(), onClose(), onTune(), onBack(), onGo() }.
+ * handlers: { onPick(id), onPaint(i), onAction(), onClose(), onTune(), onBack(), onGo(), onTurn(px) }.
  * Returns { show(view, swatches, extra), hide(), isOpen(), pics(), showHowTo(card), hideHowTo() }
  * or null without a DOM.
  * swatches: optional { itemId: [colors] } drawn as dots on an item's line.
@@ -161,6 +161,18 @@ export function createShopPanel(uiRoot, handlers) {
   big.height = BIG_H;
   big.setAttribute('role', 'img');
   big.dataset.role = 'store-big';
+  // A drag on the picture turns the car (handlers.onTurn(pixels)); it turns slowly by itself otherwise.
+  let turnId = -1, turnX = 0;
+  big.style.touchAction = 'none';
+  big.addEventListener('pointerdown', (e) => { turnId = e.pointerId; turnX = e.clientX; if (big.setPointerCapture) big.setPointerCapture(e.pointerId); });
+  big.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== turnId) return;
+    if (handlers.onTurn) handlers.onTurn(e.clientX - turnX);
+    turnX = e.clientX;
+  });
+  const turnEnd = (e) => { if (e.pointerId === turnId) turnId = -1; };
+  big.addEventListener('pointerup', turnEnd);
+  big.addEventListener('pointercancel', turnEnd);
   const paints = mk('div', 'rw-store-paints', dl);
   const dr = mk('div', 'rw-store-dr', detail);
   const dname = mk('div', 'rw-store-dname', dr);
@@ -223,7 +235,7 @@ export function createShopPanel(uiRoot, handlers) {
       view.paints.forEach((p, i) => {
         const b = button('rw-store-paint', paints, '', () => handlers.onPaint(i));
         b.dataset.paint = String(i);
-        b.style.background = hex(p[1]);
+        b.style.backgroundColor = hex(p[1]);
         b.setAttribute('aria-label', p[0]);
         paintEls.push(b);
       });
@@ -348,7 +360,7 @@ const HUD_CSS = SHOP_HUD_HIDES.map((s) => '.rw-inshop ' + s).join(', ') + ` { di
 .rw-shophud-hint { position: absolute; left: 50%; bottom: calc(var(--ui-sb, 0px) + 8px); transform: translateX(-50%); max-width: calc(100% - 340px); padding: 6px 14px;
   border-radius: 12px; background: rgba(12, 14, 20, 0.7); font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none; }
 .rw-shophud-hint.rw-on { display: block; }
-.rw-shoppanel .rw-shophud-tag, .rw-shoppanel .rw-shophud-hint { visibility: hidden; }
+.rw-shoppanel .rw-shophud-tag, .rw-shoppanel .rw-shophud-hint, .rw-shoporbit .rw-shophud-tag, .rw-shoporbit .rw-shophud-hint { visibility: hidden; }
 @media (max-width: 739px) { .rw-shophud-hint { font-size: 15px; max-width: calc(100% - 300px); } }
 @media (prefers-reduced-motion: reduce) { .rw-inshop .rw-enter:not(.rw-dim) .rw-face { animation: none; } }
 `;

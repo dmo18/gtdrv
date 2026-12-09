@@ -51,11 +51,14 @@ test('room mesh: under the triangle budget, finite, inside the room, alphas in r
       assert.ok(tris > 3000, id + ': only ' + tris + ' triangles, a bare box');
       assert.ok(tris <= ROOM_TRIANGLES_MAX, id + ': ' + tris + ' triangles');
       assert.ok(ROOM_TRIANGLES_MAX <= 15000);
+      // the showroom's stage leaves a dark well under its glass (its mirrored car stands in it)
+      const floorY = L.well ? -L.well.depth - 1e-6 : -0.11;
+      if (L.well) assert.ok(L.well.u0 > -L.w / 2 && L.well.u1 < L.w / 2 && L.well.v0 > WALL_T && L.well.v1 < L.d, id + ': the well is inside the room');
       for (const geo of [g.lit, g.glow]) {
         const p = geo.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
           assert.ok(Number.isFinite(p[i]) && Number.isFinite(p[i + 1]) && Number.isFinite(p[i + 2]));
-          assert.ok(Math.abs(p[i]) <= L.w / 2 + 0.25 && p[i + 1] >= -0.11 && p[i + 1] <= L.h + 0.11 && -p[i + 2] >= -0.25 && -p[i + 2] <= L.d + 0.25, id + ': a corner outside the room at ' + [p[i], p[i + 1], p[i + 2]].map((x) => x.toFixed(2)));
+          assert.ok(Math.abs(p[i]) <= L.w / 2 + 0.25 && p[i + 1] >= floorY && p[i + 1] <= L.h + 0.11 && -p[i + 2] >= -0.25 && -p[i + 2] <= L.d + 0.25, id + ': a corner outside the room at ' + [p[i], p[i + 1], p[i + 2]].map((x) => x.toFixed(2)));
         }
         const n = geo.attributes.normal.array;
         for (let i = 0; i < n.length; i += 3) assert.ok(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 1e-3);

@@ -487,7 +487,44 @@ export function createGraphics(game) {
   const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
   skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 12), skyMat));
   let envRT = null, envClock = -99, envKey = -1;
+  // The showroom's studio (systems/interiors.js setStudio): the same sky shader baked as a photo studio,
+  // a dark glossy floor under a plum wall rising to a white ceiling with a softbox overhead, so paint,
+  // chrome and glass reflect a stage, not the street sky. No new program; the street map is baked
+  // again on the way out. Not on the Low tier (its sky shader is freed).
+  let studio = false;
+  const STUDIO_EI = 0.6;
+  function bakeStudio() {
+    skyU.uZenith.value.setRGB(0.9, 0.86, 0.84);
+    skyU.uHorizon.value.setRGB(0.26, 0.13, 0.3);
+    skyU.uGround.value.setRGB(0.012, 0.008, 0.02);
+    skyU.uSunDir.value.set(0.25, 0.94, -0.22).normalize();
+    skyU.uSunCol.value.setRGB(1.0, 0.95, 0.9);
+    skyU.uGlow.value = 1.6;
+    skyU.uCity.value = 0;
+    skyU.uGlowWin.value = 0;
+    bake();
+    scene.environmentIntensity = STUDIO_EI;
+  }
+  function bake() {
+    const tm = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
+    const rt = pmrem.fromScene(skyScene, 0, 0.1, 20);
+    renderer.toneMapping = tm;
+    scene.environment = rt.texture;
+    game.envMap = rt.texture;
+    // The sea takes the sky map as its own, so its reflection strength
+    // can differ from the rest of the scene (see seaTone).
+    for (let i = 0; i < seaMats.length; i++) seaMats[i].envMap = rt.texture;
+    if (envRT) envRT.dispose();
+    envRT = rt;
+  }
   function updateEnv(sky, force) {
+    if (studio) {
+      if (force) bakeStudio();
+      return;
+    }
+    skyU.uCity.value = 1;
     const key = Math.round(sky.overcast * 6) * 100 + Math.round(sky.fogAmount * 6) * 10 + Math.round(sky.rain * 4);
     let dc = Math.abs(game.clock - envClock);
     if (dc > 12) dc = 24 - dc;
@@ -517,24 +554,13 @@ export function createGraphics(game) {
     }
     // Lit windows in the reflected skyline after dark (frozen Low map: none).
     skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
-    const tm = renderer.toneMapping;
-    renderer.toneMapping = THREE.NoToneMapping;
-    if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
-    const rt = pmrem.fromScene(skyScene, 0, 0.1, 20);
-    renderer.toneMapping = tm;
+    bake();
     envFrozen = lowEnv;
     if (lowEnv) {
       pmrem.dispose();
       pmrem = null;
       skyMat.dispose();
     }
-    scene.environment = rt.texture;
-    game.envMap = rt.texture;
-    // The sea takes the sky map as its own, so its reflection strength
-    // can differ from the rest of the scene (see seaTone).
-    for (let i = 0; i < seaMats.length; i++) seaMats[i].envMap = rt.texture;
-    if (envRT) envRT.dispose();
-    envRT = rt;
   }
   scene.environmentIntensity = 0.5;
 
@@ -1124,7 +1150,7 @@ export function createGraphics(game) {
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
         renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
-        scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
+        scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
         seaTone(sky);
       }
       updateShadow(sky);
@@ -1162,6 +1188,23 @@ export function createGraphics(game) {
       sys.bloomEnabled = !!on;
       quality = -1;
     },
+    /** The showroom's studio reflections on (true) or the street sky back (false). False when this tier cannot. */
+    setStudio(on) {
+      on = !!on;
+      if (on === studio) return true;
+      if (on && (lowEnv || envFrozen)) return false;
+      studio = on;
+      const sky = game.daynight && game.daynight.sky;
+      if (on) bakeStudio();
+      else if (sky) {
+        envKey = -1;
+        updateEnv(sky, true);
+        scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
+        seaTone(sky);
+      }
+      return true;
+    },
+    get studio() { return studio; },
     refreshEnvironment() {
       const sky = game.daynight && game.daynight.sky;
       if (sky) updateEnv(sky, true);
