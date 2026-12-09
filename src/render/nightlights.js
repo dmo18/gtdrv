@@ -8,6 +8,7 @@
 // set the returned uniforms each frame (night level and game time).
 import * as THREE from 'three';
 import { CITY_U, CARS as CITY_CARS, cityExtra, cityFeature, cityHas, cityPatched } from './citypatch.js';
+import { lampIsLed } from '../core/nightlook.js';
 
 // Per style: x = how many windows are lit (scale), y = 1 for offices
 // (whole floors lit together, mostly cool light), 0 for homes and
@@ -60,7 +61,17 @@ const WINDOW_FRAG = `
 	vec2 rwA = ( rwTile + 0.04 + rwLoc * 0.92 ) / vec2( 4.0, 2.0 );
 	vec2 rwDx = dFdx( rwG ) * 0.23, rwDy = dFdy( rwG ) * 0.46;
 	vec3 rwRoom = textureGrad( uWinAtlas, rwA, rwDx * vec2( 1.0, 0.5 ), rwDy * vec2( 1.0, 0.5 ) ).rgb;
-	float rwK = 0.6 + 0.7 * rwHash( rwCell + vec2( 37.0, 5.0 ) );
+	float rwK = 0.45 + 0.85 * rwHash( rwCell + vec2( 37.0, 5.0 ) );
+	// The light itself: warm tungsten, sodium amber, cool LED white, and a
+	// few rooms lit in color (party lights, a fish tank, a gaming room).
+	// Homes run warm, offices cool; each building leans its own way.
+	float rwT = fract( rwHash( rwCell + vec2( 61.0, 13.0 ) ) + rwB2 * 0.35 );
+	float rwC = rwHash( rwCell + vec2( 5.0, 29.0 ) );
+	vec3 rwHue = rwC < 0.3 ? vec3( 1.25, 0.32, 0.95 ) : rwC < 0.55 ? vec3( 0.22, 1.05, 1.0 ) : rwC < 0.8 ? vec3( 0.62, 0.38, 1.35 ) : vec3( 1.3, 0.5, 0.36 );
+	vec3 rwTint = uWinStyle.y > 0.5
+		? ( rwT < 0.07 ? rwHue : rwT < 0.55 ? vec3( 0.8, 0.93, 1.15 ) : rwT < 0.8 ? vec3( 1.0 ) : vec3( 1.12, 0.9, 0.66 ) )
+		: ( rwT < 0.38 ? vec3( 1.12, 0.8, 0.5 ) : rwT < 0.58 ? vec3( 1.2, 0.66, 0.3 ) : rwT < 0.76 ? vec3( 1.0, 0.94, 0.86 ) : rwT < 0.9 ? vec3( 0.76, 0.9, 1.18 ) : rwHue );
+	rwRoom *= rwTint;
 	// A television flickers.
 	if ( rwV == 3.0 ) rwK *= 0.75 + 0.35 * sin( uWinTime * 6.3 + rwW * 40.0 ) * sin( uWinTime * 2.9 + rwW2 * 23.0 );
 	float rwLit = rwMask * rwOn;
@@ -125,10 +136,12 @@ export function bakeLampLight(lamps, glows = []) {
     // (arm: how far the lamp hangs out from its post; a street kit post
     // lamp, world/sbkit.js, has none.)
     const rot = l.rot || 0, h = l.h || 7, arm = l.arm ?? 1.75;
-    spots.push(l.x + Math.cos(rot) * arm, l.z + Math.sin(rot) * arm, 6 + h * 0.85, 1);
+    // (5th: 1 for a cool LED head, 0 sodium; nightlook.js lampIsLed.)
+    const x = l.x + Math.cos(rot) * arm, z = l.z + Math.sin(rot) * arm;
+    spots.push(x, z, 6 + h * 0.85, 1, lampIsLed(x, z) ? 1 : 0);
   }
-  for (const e of glows) if (e.size >= 5 && e.y > 3) spots.push(e.x, e.z, 10 + e.size, 0.8);
-  for (let i = 0; i < spots.length; i += 4) {
+  for (const e of glows) if (e.size >= 5 && e.y > 3) spots.push(e.x, e.z, 10 + e.size, 0.8, 0);
+  for (let i = 0; i < spots.length; i += 5) {
     x0 = Math.min(x0, spots[i]); x1 = Math.max(x1, spots[i]);
     z0 = Math.min(z0, spots[i + 1]); z1 = Math.max(z1, spots[i + 1]);
   }
@@ -141,12 +154,20 @@ export function bakeLampLight(lamps, glows = []) {
   g.fillStyle = '#000';
   g.fillRect(0, 0, S, S);
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < spots.length; i += 4) {
+  for (let i = 0; i < spots.length; i += 5) {
     const px = (spots[i] - x0) * sx, pz = (spots[i + 1] - z0) * sz, r = spots[i + 2] * sx, k = spots[i + 3];
     const gr = g.createRadialGradient(px, pz, 0, px, pz, r);
-    gr.addColorStop(0, `rgba(255,214,160,${k})`);
-    gr.addColorStop(0.18, `rgba(255,196,130,${0.8 * k})`);
-    gr.addColorStop(0.5, `rgba(240,160,96,${0.38 * k})`);
+    // Sodium: a hot amber core fading to orange; LED: a whiter, cooler
+    // pool with a crisper edge.
+    if (spots[i + 4]) {
+      gr.addColorStop(0, `rgba(236,244,255,${k})`);
+      gr.addColorStop(0.22, `rgba(214,228,250,${0.82 * k})`);
+      gr.addColorStop(0.5, `rgba(176,196,232,${0.36 * k})`);
+    } else {
+      gr.addColorStop(0, `rgba(255,214,160,${k})`);
+      gr.addColorStop(0.18, `rgba(255,196,130,${0.8 * k})`);
+      gr.addColorStop(0.5, `rgba(240,160,96,${0.38 * k})`);
+    }
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
     g.fillRect(px - r, pz - r, 2 * r, 2 * r);
@@ -170,6 +191,7 @@ const LAMP_FRAG = `
 	float rwHk = exp( - max( vRwLampW.y, 0.0 ) * 0.3 );
 	vec3 rwL = rwLl * ( uLampK * rwHk );
 	// Car lamps: a widening cone ahead of each car, red glow behind.
+	vec3 rwCarL = vec3( 0.0 );
 	for ( int i = 0; i < RW_CARS; i ++ ) {
 		if ( float( i ) >= uCarN ) break;
 		vec4 a = uCarA[ i ], b = uCarB[ i ];
@@ -180,14 +202,18 @@ const LAMP_FRAG = `
 		if ( along > 0.0 ) {
 			float w = 0.7 + along * 0.36;
 			float c = 1.0 - smoothstep( w * 0.55, w, across );
-			float t = clamp( along / 42.0, 0.0, 1.0 );
-			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 / ( 1.0 + along * 0.1 );
-			rwL += vec3( 1.0, 0.94, 0.82 ) * ( c * b.x * exp( - up * 0.35 ) );
+			float t = clamp( along / 46.0, 0.0, 1.0 );
+			// A hot spot where the low beams meet the road, then a long throw.
+			float hot = 1.0 + 0.6 * exp( - ( along - 9.0 ) * ( along - 9.0 ) * 0.025 );
+			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 * hot / ( 1.0 + along * 0.1 );
+			rwCarL += vec3( 1.0, 0.95, 0.86 ) * ( c * b.x * exp( - up * 0.35 ) );
 		} else {
 			float r = length( vec2( along + 2.0 * b.z + 0.9, across * 0.8 ) );
-			rwL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
+			rwCarL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
 		}
 	}
+	// A queue of cars does not stack its beams into daylight.
+	rwL += min( rwCarL, vec3( 3.5 ) ) + max( rwCarL - 3.5, 0.0 ) * 0.3;
 	// Police searchlight: a narrow cone from the heli's lamp (apex
 	// uSpotA.xyz, strength uSpotA.w; unit direction uSpotB.xyz, half-angle
 	// tangent uSpotB.w). A bright core with a soft rim, on the ground and

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { makePose, makeAnim, stepAnim, poseOf } from '../core/pedanim.js';
+import { generateLooks } from './personlooks.js';
 import { buildPerson, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
 
 // Clothing color sets for the player and pedestrians. `outfit`: tee, tank
@@ -41,11 +42,18 @@ export const PERSON_PALETTES = [
   { shirt: 0xdcdcdc, trousers: 0x3b3b40, skin: 0xf3d2b4, hair: 0xa8482a, outfit: 'hoodie', hairStyle: 'long', build: 0.25, legs: 'shorts', height: 0.9, girth: 0.94 },
   { shirt: 0x7ac74f, trousers: 0x20242c, skin: 0xc99a6c, hair: 0x2c1d12, outfit: 'tee', hairStyle: 'cap', hat: 0xf2f0e8, build: 0.45, height: 1.1, girth: 0.95 },
   { shirt: 0x6a4fb0, trousers: 0xd9c7a8, skin: 0x83543a, hair: 0x181210, outfit: 'tee', hairStyle: 'long', build: 0.2, belly: 0.6, legs: 'shorts', height: 0.93, girth: 1.1 },
+  // Seeded variety for a beach city (render/personlooks.js): swimwear,
+  // sundresses, floral prints, business wear, joggers, seniors, students.
+  ...generateLooks(),
 ];
+// Palette indexes by zone ('beach', 'city', 'park'; the hand-made ones are 'any').
+export const LOOKS_BY_ZONE = { beach: [], city: [], park: [] };
+PERSON_PALETTES.forEach((p, i) => { if (p.zone && LOOKS_BY_ZONE[p.zone]) LOOKS_BY_ZONE[p.zone].push(i); });
 
 // Looks the systems pass without an outfit (police officers, the rival
 // crew) are recognized by their colors.
 const POLICE_SHIRT = 0x26406b;
+const LEGS = new Set(['shorts', 'trunks', 'bare']);
 const CREW_SHIRTS = new Set([0x6e1f4f, 0x7a2a5e, 0x5b1a45]);
 
 // Resolve a palette into a full look description (pure).
@@ -55,7 +63,12 @@ export function resolveLook(p = {}) {
     shirt: p.shirt ?? d.shirt, trousers: p.trousers ?? d.trousers, skin: p.skin ?? d.skin, hair: p.hair ?? d.hair,
     outfit: p.outfit || 'tee', hairStyle: p.hairStyle || 'short', build: p.build ?? 0.6, inner: p.inner ?? 0xe6e2d8,
     shoes: p.shoes ?? 0x1c1a18, hat: p.hat ?? 0x1a1c20, vest: null,
-    legs: p.legs === 'shorts' ? 'shorts' : 'long', belly: p.belly ?? 0, height: p.height ?? 1, girth: p.girth ?? 1,
+    legs: LEGS.has(p.legs) ? p.legs : 'long', belly: p.belly ?? 0, height: p.height ?? 1, girth: p.girth ?? 1,
+    // Variety (render/personlooks.js): prints, a tie, sunglasses, a bag, a
+    // beard, sandals, long hair under a sun hat.
+    pattern: p.pattern || null, accent: p.accent ?? null, accent2: p.accent2 ?? null, tie: p.tie ?? null,
+    glasses: p.glasses ?? null, bag: p.bag || null, bagCol: p.bagCol ?? null, beard: p.beard || null,
+    shoeStyle: p.shoeStyle || null, hairLong: !!p.hairLong, zone: p.zone || 'any',
   };
   if (p.outfit === 'police' || (!p.outfit && look.shirt === POLICE_SHIRT)) {
     look.outfit = 'police';
@@ -79,7 +92,8 @@ export const PERSON_LOD_M = 40; // past this the coarse body is drawn
 
 const GEO = new Map();
 function lookKey(L) {
-  return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes, L.legs, L.belly].join(':');
+  return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes, L.legs, L.belly,
+    L.pattern, L.accent, L.accent2, L.tie, L.glasses, L.bag, L.bagCol, L.beard, L.shoeStyle, L.hairLong].join(':');
 }
 // Shared body geometry for a look; lod 0 near (about 2k triangles), 1 far.
 export function personGeometry(look, lod = 0) {
@@ -91,6 +105,22 @@ export function personGeometry(look, lod = 0) {
     GEO.set(key, g);
   }
   return g;
+}
+
+// The cache key of a palette (resolved once per palette object).
+const KEYS = new WeakMap();
+function keyOf(palette) {
+  let k = KEYS.get(palette);
+  if (k === undefined) {
+    k = lookKey(resolveLook(palette));
+    KEYS.set(palette, k);
+  }
+  return k;
+}
+/** True when both bodies of a look are built already (dressing in it costs no build). */
+export function lookReady(palette) {
+  const k = keyOf(palette);
+  return GEO.has(k + ':0') && GEO.has(k + ':1');
 }
 
 let MAT = null;
@@ -150,8 +180,46 @@ export function createPersonMesh(palette = {}) {
   root.updateMatrixWorld(true);
   mesh.bind(skeleton);
   far.bind(skeleton);
-  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', raise: 0, flash: 0, fade: 0, op: 1, own: null };
+  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, palette, bodies: [mesh, far], az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', raise: 0, flash: 0, fade: 0, op: 1, own: null };
   return root;
+}
+
+// Put a figure made by createPersonMesh into another look (a pooled
+// pedestrian that reappears somewhere else): its two bodies, its height
+// and girth, and its shoulder width, bound again to the skeleton in the
+// rest pose. Nothing is allocated; build the look's bodies ahead
+// (lookReady) or this builds them now.
+export function dressPerson(mesh, palette) {
+  const P = mesh.userData.person;
+  if (P.palette === palette) return false;
+  const L = resolveLook(palette);
+  P.palette = palette;
+  P.skin.geometry = personGeometry(palette, 0);
+  P.far.geometry = personGeometry(palette, 1);
+  P.look = L;
+  P.az = armZ(L.build);
+  // Rest pose at the origin, the new scale, then the bind matrices again.
+  const x = mesh.position.x, y = mesh.position.y, z = mesh.position.z;
+  const rx = mesh.rotation.x, ry = mesh.rotation.y, rz = mesh.rotation.z;
+  mesh.position.set(0, 0, 0);
+  mesh.rotation.set(0, 0, 0);
+  mesh.scale.set(L.girth, L.height, L.girth);
+  const bones = P.skin.skeleton.bones;
+  for (let i = 0; i < bones.length; i++) bones[i].rotation.set(0, 0, 0);
+  P.body.position.set(0, 0, 0);
+  P.armL.position.set(0, SHOULDER_Y, -P.az);
+  P.armR.position.set(0, SHOULDER_Y, P.az);
+  mesh.updateMatrixWorld(true);
+  const inv = P.skin.skeleton.boneInverses;
+  for (let i = 0; i < bones.length; i++) inv[i].copy(bones[i].matrixWorld).invert();
+  for (let i = 0; i < P.bodies.length; i++) {
+    const m = P.bodies[i];
+    m.bindMatrix.copy(m.matrixWorld);
+    m.bindMatrixInverse.copy(m.matrixWorld).invert();
+  }
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz);
+  return true;
 }
 
 // ---- held weapon, hit flash and fade (combat) -----------------------------

@@ -41,6 +41,7 @@ export const POINTS = {
   roofLanding: 300,
   escapePerLevel: 500,
   raceBestTime: 500,
+  copShaken: 300, // a chasing police car crashes on its own while it is after you
 };
 export const STREAK_TIME = 3;
 export const RACE_POINTS = { gold: 3000, silver: 2000, bronze: 1000, finished: 500 };
@@ -57,6 +58,9 @@ const AIR_Y_BOAT = 0.7;
 const JUMP_MIN = 5; // m
 const DRIFT_SLIP = 0.35;
 const DRIFT_SPEED = 12;
+// A held power slide (entities/vehicle.js, 0.25.0) scores from this slide angle (rad, about 7 degrees),
+// so a partial one counts too, not only one past DRIFT_SLIP of rear slip.
+export const PS_DRIFT = 0.12;
 const DRIFT_MIN = 0.5; // s
 const DRIFT_GRACE = 0.3; // s a drift may pause before it counts as over
 const NEAR_GAP = 1.2; // m between the car sides
@@ -64,6 +68,11 @@ const NEAR_SPEED = 20;
 const NEAR_COOLDOWN = 3; // s per passed car
 export const SHAVE_GAP = 0.6; // m between the flanks: a parked car shaved at speed (Flow only)
 export const SHAVE_EVERY = 0.5; // s between two close shaves
+// A police car on your tail that hits a wall, traffic or another police car this hard
+// (m/s) scores "Cop wiped out": the chase payoff that needs no ramming.
+export const COP_SHAKE = 9;
+export const COP_SHAKE_NEAR = 120; // m: only cops close enough to be in the chase
+const COP_SHAKE_EVERY = 4; // s per police car
 const LOW_Y = 15;
 const LOW_SPEED = 40;
 const ROOF_Y = 5;
@@ -232,12 +241,30 @@ export function createScore(game) {
     add(pts, reason, target ? target.x : 0, target ? target.z : 0);
   }
 
+  function copShaken(v, impact) {
+    if (!v || !v.police || !v.driver || v.wrecked || !(impact > COP_SHAKE)) return;
+    const h = game.police && game.police.heat;
+    if (!h || !(h.level > 0)) return;
+    const p = game.player;
+    const dx = v.x - p.x, dz = v.z - p.z;
+    if (dx * dx + dz * dz > COP_SHAKE_NEAR * COP_SHAKE_NEAR) return;
+    if (v.shakeT > now) return;
+    v.shakeT = now + COP_SHAKE_EVERY;
+    add(POINTS.copShaken, 'Cop wiped out', v.x, v.z);
+    events.emit('copWipe', v);
+  }
   function onImpact(v, impact) {
     if (v && v === game.player.vehicle && impact > CRASH_SPEED) lose();
+    else copShaken(v, impact);
   }
   function onCrash(a, b, impact) {
     const pv = game.player.vehicle;
-    if (pv && (a === pv || b === pv) && impact > CRASH_SPEED) lose();
+    if (pv && (a === pv || b === pv)) {
+      if (impact > CRASH_SPEED) lose();
+      return;
+    }
+    copShaken(a, impact);
+    copShaken(b, impact);
   }
   function onFail(id, msg) {
     if (typeof msg === 'string' && /pulled over|busted/i.test(msg)) lose();
@@ -341,7 +368,7 @@ export function createScore(game) {
     }
 
     if (kind === 'car') {
-      if (!air && (v.slip || 0) > DRIFT_SLIP && speed > DRIFT_SPEED) {
+      if (!air && ((v.slip || 0) > DRIFT_SLIP || (v.psOn && (v.slide > PS_DRIFT || v.slide < -PS_DRIFT))) && speed > DRIFT_SPEED) {
         driftT += dt;
         driftAcc += POINTS.driftPerSecond * dt;
         driftGap = 0;

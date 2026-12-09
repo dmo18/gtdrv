@@ -4,11 +4,46 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.30.5 (2026-12-09): less memory on a long drive
+## 0.31.2 (2026-12-09): less memory on a long drive
 - The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).
 - Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 64 MB at the end instead of about 83 MB. A sea wall cell with no line (most of the map) now shares one record (`EMPTY_RAW`, `src/world/edgelines.js`). What still grows is small per-cell caches (ground), bounded by the map.
 - Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
 - Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
+## 0.31.1 (2026-12-09): a chasing cop that crashes pays "Cop wiped out"
+Still wrong:
+- Not played on a phone. Proof is node tests and the chase-wipe seen script (2 of 2 cop crashes paid, 600 points, in about 750 m at three stars).
+What:
+- While you are wanted, a police car within 120 m that hits a wall, traffic or another police car at more than 9 m/s (`COP_SHAKE` in `src/systems/score.js`) pays 300 points ("Cop wiped out"), once per car in 4 s. It goes into the combo and the flow chain like a near miss. Ramming a cop yourself is still a crash for you and pays nothing, so the reward is for driving that makes them miss.
+- A wipeout within 50 m also gets the short slow-motion beat (`SLOWMO.copRange` in `src/systems/cinematic.js`, off with Reduce motion), through a new `copWipe` event.
+- New seen script `scripts/seen/chase-wipe.mjs`.
+
+
+
+
+## 0.31.0 (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 to 4
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
+- Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
+- Close up, floral prints are soft blotches and a swinging hand can poke through a sundress skirt. The beach edge still shows small 5 m steps.
+What:
+- Cars: modern near tail lamps on every body (`carbody.js` tail `units`: strips, 'ring', 'bar', 'blocks'), pickup, crewcab, van and muscle head lamps updated, darker head lamp housing, lighter tire sidewalls.
+- Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
+- People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
+- Ocean Drive hotels (`sbfronts.js`, `frontmesh.js`): neon tubes along parapets, crown steps, eyebrows and fins with a soft night-only glow (second copy of the neon material, same program); script-like name signs; layered eyebrows, color-block panels, fin spires, terrace rails. Low unchanged. Glow strength: GLOW and GLOW_W in sbfronts.js.
+- Palms (`props.js`, `textures.js`, `realcity.js`, `lotmesh.js`): smooth curved ringed trunks, leaflet fronds with yellowed tips, coconut, royal and fan species, seeded lean and height, wind sway in the trees' existing shader; shrubs vary in tone. Far shape 80 triangles (was 72).
+- Sky and grade (`systems/daynight.js`, `graphics.js`): deep tropical blue day sky, sun-lit cumulus (flat on Low), golden-rose sunsets, coral-purple dusk, purple night with stars; warmer sun, cooler fill; saturation, contrast, teal shadows and warm highlights inside the tone mapping (no extra pass). Dusk may read too pink.
+- Car bodies (`carbody.js`, `loft.js`): tucked rocker with lower crease, curved doors, a sharp character line below a leaning shoulder on every fleet body (one-sided normals); Brigham greenhouse longer, windshield 18 cm forward and more raked, nose 3 cm shorter (physics unchanged; police and taxi keep the old cabin for pinned eye points). Some near wheels drop to 16 segments to stay in the triangle trim. Still off: faceted light patches on front fenders, exhaust tips below the bumper, dated Brigham front.
+- Sea and boats (`water.js`, `boatmesh.js`): color by depth from aqua shallows to navy 130 to 240 m out (second channel in the shore-distance map), 8-scale ripples with warping, sun-colored glitter; wakes and bow spray are lacy normal-blended foam (replaces the cyan streaks, same program count); smooth outboard cowls, swim platform, gelcoat stripes. `game.debug.spawnBoat` for shots. Sunset water reads dark teal.
+- Aircraft and tank (`aircraftmesh.js`, `hullkit.js`, `tankmesh.js`): white civil planes with brand cheatlines, spinners, cowl detail, framed canopies, wheel pants; helis with windows, stripes, exhausts; nav lights and strobes (one draw each, crewed only); bevelled tank with painted road wheels (11.8k of 12k triangles). Fix: `Kit.rbox` ignored z, new `Kit.pod` used by aircraft and tank (boats still call rbox).
+- Brigham face (`carbody.js`, sedan, police, taxi): slim wide head lamps with two projectors under an L-shaped LED strip, a light bar in a gloss-black band across the nose, a wide low six-blade grille in a thin chrome surround, fog pockets, dark splitter. Fleet-wide: the character line kicks up over the wheel arches (the fender blotches came from the line pinned to the arch edge) and exhaust tips sit in the rear diffuser band. Sedan near 5902 triangles. Still off: the rear bumper's lower edge looks jagged from a low camera.
+- Night (`citypatch.js`, `nightlights.js`, `core/nightlook.js` lampIsLed, `systems/daynight.js`): windows lit in warm, amber, cool, TV blue and a few colored rooms with ceiling falloff and blinds; a third of districts have cool LED street lamps; lit neon signs add colored streaks on damp ground on dry nights (none on Low); headlight pools reach further with a capped sum per queue; moonlight a touch more purple-blue.
+- Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+## 0.30.5 (2026-12-09): a power slide scores as a drift
+Still wrong:
+- Not played on a phone. Proof is node tests.
+What:
+- A drift scored only past 12 degrees of rear slip, so most power slides (0.25.0: up to 15 degrees on a full wheel, less on a partial one, 20 for the muscle car) scored nothing or only at full lock. A held power slide now scores as a drift from about 7 degrees (`PS_DRIFT` in `src/systems/score.js`), with the same points per second, the "Drift" call and the flow chain. Plain slip below 12 degrees still does not count.
+
 
 ## 0.30.4 (2026-12-09): shared clips end on a Palmjacked card
 - Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.

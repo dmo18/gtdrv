@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { Kit, RIG, CLS, createSkin, skinLook, glassMaterial, buildKit } from './hullkit.js';
 import { wrapAngle } from './craftmath.js';
+import { foamMaterial } from './water.js';
 
 const GLASS = 0x18242e;
 const TRIM = 0x26292e;
@@ -24,6 +25,7 @@ const WHITE_L = 0xfff6e0;
 const L = CLS.LIVERY, T = CLS.TRIM, G = CLS.GLASS, R = CLS.RUBBER, A = CLS.ALLOY, CH = CLS.CHROME, P = CLS.PLATE, GL = CLS.GLOW;
 const LOD_FAR = 140;
 
+const shadeHex = (hex) => (hex === 0xf4f4f0 ? 0xdedcd6 : 0x1e2024);
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -132,6 +134,31 @@ function hull(k, o) {
   return S;
 }
 
+// A gelcoat stripe along the topsides, `down` m under the sheer.
+function sheerStripe(k, o, hex, down, r, u0 = 0.02, u1 = 0.93) {
+  if (k.q < 0.8) return;
+  for (const side of [1, -1]) {
+    const pts = [];
+    for (let i = 0; i <= 14; i++) {
+      const st = station(o, u0 + (u1 - u0) * (i / 14));
+      const top = sectionPts(st).top;
+      const y = st.ys - down;
+      // Point on the topside polyline at height y.
+      let z = st.hb;
+      for (let j = 0; j < top.length - 1; j++) {
+        const a = top[j], b = top[j + 1];
+        if (y >= a[1] && y <= b[1]) {
+          const t = (y - a[1]) / Math.max(1e-4, b[1] - a[1]);
+          z = a[2] + (b[2] - a[2]) * t;
+          break;
+        }
+      }
+      if (st.hb > 0.08) pts.push([st.xs - (st.xs - st.xk) * 0.1, y, (z + r * 0.4) * side]);
+    }
+    if (pts.length > 2) k.sweep(pts, r, hex, L, 5);
+  }
+}
+
 function cleat(k, x, y, z) {
   if (k.q < 0.8) return;
   k.box(x, y + 0.03, z, 0.06, 0.05, 0.04, STEEL, CH);
@@ -162,10 +189,21 @@ function bowRail(k, o, u0, h = 0.42) {
 }
 
 // Outboard motor hung on the transom at x, deck height y, scale s.
-function outboard(k, x, y, s, cowl = ENGINE) {
+function outboard(k, x, y, s, cowl = ENGINE, accent = null) {
   const top = y + 0.3 * s;
-  k.rbox(x - 0.25 * s, top, 0, 0.55 * s, 0.5 * s, 0.38 * s, cowl, L, 0.4, 3);
-  if (k.q > 0.8) k.box(x - 0.25 * s, top - 0.02 * s, 0, 0.56 * s, 0.03 * s, 0.39 * s, 0xd8d8d8, CH);
+  // Smooth lofted cowl: low rounded nose to the boat, tall back, a
+  // tapered lower pan, a thin accent band round the parting line.
+  const band = top - 0.05 * s;
+  k.loft([
+    [x + 0.03 * s, top - 0.04 * s, 0.07 * s, 0.1 * s, 0.16 * s, 2.2],
+    [x - 0.06 * s, top, 0.16 * s, 0.19 * s, 0.23 * s, 2.6],
+    [x - 0.26 * s, top + 0.03 * s, 0.19 * s, 0.24 * s, 0.25 * s, 2.8],
+    [x - 0.46 * s, top + 0.01 * s, 0.16 * s, 0.22 * s, 0.24 * s, 2.6],
+    [x - 0.55 * s, top - 0.03 * s, 0.06 * s, 0.1 * s, 0.16 * s, 2.2],
+  ], cowl, L, {
+    steps: 8, seg: 16, capEnds: true,
+    col: (px, a, p) => (accent != null && p[1] < band && p[1] > band - 0.05 * s ? [accent, L] : (p[1] < band - 0.05 * s ? [shadeHex(cowl), L] : [cowl, L])),
+  });
   k.hexa([[x - 0.12 * s, top - 0.2 * s, -0.09 * s], [x - 0.38 * s, top - 0.2 * s, -0.09 * s], [x - 0.38 * s, top - 0.2 * s, 0.09 * s], [x - 0.12 * s, top - 0.2 * s, 0.09 * s],
     [x - 0.16 * s, -0.42 * s, -0.05 * s], [x - 0.34 * s, -0.42 * s, -0.05 * s], [x - 0.34 * s, -0.42 * s, 0.05 * s], [x - 0.16 * s, -0.42 * s, 0.05 * s]], TRIM, T);
   k.box(x - 0.28 * s, -0.12 * s, 0, 0.42 * s, 0.025 * s, 0.24 * s, TRIM, T);
@@ -222,8 +260,15 @@ function buildRunabout(k, gk, spec, color) {
   }
   k.rbox(-Ln * 0.31, fy + 0.2, 0, 0.6, 0.38, W * 0.74, SEAT, P, 0.3, 4);
   k.rbox(-Ln * 0.31 - 0.25, fy + 0.5, 0, 0.14, 0.5, W * 0.72, SEAT, P, 0.3, 4);
-  k.box(-Ln / 2 - 0.25, 0.14, 0, 0.5, 0.06, W * 0.7, TEAK, P);
-  outboard(k, -Ln / 2 + 0.02, o.fb, 1.35);
+  // Swim platform: a white moulding with teak treads and a chrome ladder.
+  k.rbox(-Ln / 2 - 0.22, 0.12, 0, 0.46, 0.08, W * 0.72, 0xf4f4f0, L, 0.3, 4);
+  k.box(-Ln / 2 - 0.22, 0.17, 0, 0.42, 0.02, W * 0.66, TEAK, P);
+  if (k.q > 0.8) {
+    for (const zz of [W * 0.22, W * 0.32]) k.sweep([[-Ln / 2 - 0.2, 0.18, zz], [-Ln / 2 - 0.36, 0.5, zz], [-Ln / 2 - 0.4, 0.5, zz], [-Ln / 2 - 0.42, -0.2, zz]], 0.014, STEEL, CH, 5);
+  }
+  outboard(k, -Ln / 2 + 0.02, o.fb, 1.1, white ? 0x1e2024 : 0xf4f4f0, white ? 0x19c3c0 : color);
+  sheerStripe(k, o, white ? 0x19c3c0 : 0xf4f4f0, 0.2, 0.022);
+  sheerStripe(k, o, white ? 0xff5e5b : 0xffd23f, 0.27, 0.01);
   bowRail(k, o, 0.66, 0.3);
   const s0 = station(o, 0.08), s1 = station(o, 0.55), s2 = station(o, 0.9);
   for (const side of [1, -1]) {
@@ -266,6 +311,7 @@ function buildFisher(k, gk, spec, color) {
     cockpit: [0.03, 0.52, 0.5, 0xd8d2c0, 0x8c8678],
   };
   hull(k, o);
+  sheerStripe(k, o, 0xe8e4d8, 0.16, 0.025, 0.03, 0.9);
   const dy = o.fb - 0.5;
   const x0 = 0.15, x1 = 2.6, hw = W * 0.34;
   k.slab([[x0, -hw], [x1, -hw * 0.92], [x1, hw * 0.92], [x0, hw]], [[x0 + 0.05, -hw], [x1 - 0.15, -hw * 0.9], [x1 - 0.15, hw * 0.9], [x0 + 0.05, hw]], dy, dy + 1.15, 0xefeadc, L);
@@ -308,6 +354,8 @@ function buildYacht(k, gk, spec, color) {
     bottom: 0x1c2a44, boot: 0x1c2a44, top: color, deck: TEAK, deckCls: P, crown: 0.05, cap: color,
   };
   hull(k, o);
+  sheerStripe(k, o, color === 0x1c2a44 ? 0xe6e0d0 : 0x1c2a44, 0.32, 0.03, 0.03, 0.9);
+  sheerStripe(k, o, 0x19c3c0, 0.42, 0.012, 0.03, 0.9);
   const hw = W / 2;
   const fb = o.fb;
   // Saloon, glass band, hardtop, flybridge, radar arch.
@@ -387,7 +435,8 @@ function buildInflatable(k, gk, spec, color) {
 
 const BUILDERS = { runabout: buildRunabout, jetski: buildJetski, fisher: buildFisher, yacht: buildYacht, inflatable: buildInflatable };
 
-// ---- spray: bow sheets and a stern wash, additive, vertex color = strength
+// ---- spray: bow sheets, hull foam and a stern wash in the shared foam
+// shader (water.js foamMaterial), per-vertex strength in aF.z
 function sprayGeometry(sp) {
   const pos = [], col = [], idx = [];
   const quadStrip = (rows, c0, c1) => {
@@ -398,8 +447,8 @@ function sprayGeometry(sp) {
         const p = rows[i][j];
         pos.push(p[0], p[1], p[2]);
         const t = i / (n - 1);
-        const c = (j === 0 ? c0 : c1) * 0.32 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (1 - t * 0.6);
-        col.push(c * 0.95, c, c, 1);
+        const c = (j === 0 ? c0 : c1) * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.04)) * (1 - t * 0.6);
+        col.push(0, 0, c);
       }
     }
     for (let i = 0; i < n - 1; i++) idx.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
@@ -446,17 +495,13 @@ function sprayGeometry(sp) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  // Opaque alpha and (unused) normals: the same program as the marker
-  // glows (markers.js), alpha 1 and an unlit material change nothing.
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setAttribute('aF', new THREE.Float32BufferAttribute(col, 3));
+  // One instance: age 0, full strength, a seed, mode 1 (spray sheet).
+  g.setAttribute('aW', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, (sp.L * 0.37) % 1, 1]), 4));
   g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
 }
-const SPRAY_MAT = new THREE.MeshBasicMaterial({
-  vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
-});
 
 // ---- caches -----------------------------------------------------------------------
 const geoCache = new Map();
@@ -501,7 +546,11 @@ export function createBoatMesh(spec, color) {
   const lod = new THREE.LOD();
   lod.addLevel(near, 0);
   lod.addLevel(new THREE.Mesh(e.far, skin), LOD_FAR);
-  const spray = new THREE.Mesh(e.spray, SPRAY_MAT);
+  // An instanced mesh of one, so it shares the wake's foam program; its
+  // instance matrix's [3][3] carries this boat's foam strength.
+  const spray = new THREE.InstancedMesh(e.spray, foamMaterial(), 1);
+  spray.boundingSphere = e.spray.boundingSphere.clone();
+  spray.boundingSphere.radius *= 1.6;
   spray.visible = false;
   spray.renderOrder = 3;
   group.add(lod, spray);
@@ -541,6 +590,8 @@ export function updateBoatMesh(mesh, b, alpha = 1, time = 0) {
   if (on) {
     const k = Math.min(1, sp) * (0.92 + 0.08 * Math.sin(t * 23 + ud.spec.length));
     ud.spray.scale.set(0.6 + 0.4 * k, 0.3 + 0.9 * k, 0.5 + 0.6 * k);
+    ud.spray.instanceMatrix.array[15] = 0.35 + 0.65 * k;
+    ud.spray.instanceMatrix.needsUpdate = true;
   }
   const hp = ud.spec.health || 1;
   const wear = Math.min(1, Math.max(0, 1 - (b.health == null ? hp : b.health) / hp)) * 0.8;

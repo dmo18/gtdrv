@@ -262,3 +262,15 @@ test('the cinematic system freezes on a player kill and a destroyed vehicle', ()
   events.emit('kill', { x: 5, z: 0, byPlayer: true, cause: 'bullet' });
   assert.deepEqual(held, [3, 4], 'none under reduced motion');
 });
+
+test('cinematic system: a chasing cop wiping out close by gets the slow-motion beat', () => {
+  const events = createEvents();
+  const game = { events, paused: false, camHeading: 0, chase: { fx: { yaw: 0, dist: 0, rise: 0, zoom: 0, touched: false } }, progress: { settings: {} }, player: { x: 0, z: 0 }, actors: [] };
+  const cin = createCinematic(game, null);
+  events.emit('copWipe', { x: SLOWMO.copRange + 10, z: 0 });
+  assert.equal(cin.slow.active, false, 'too far away');
+  events.emit('copWipe', { x: 20, z: 5 });
+  assert.equal(cin.slow.active, true);
+  cin.render(0, 1 / 60);
+  assert.ok(game.timeScale < 1);
+});

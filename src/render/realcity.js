@@ -37,7 +37,7 @@ import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/col
 const LOT_KEEP = Object.freeze({ keepShapes: LOT_KEEP_SHAPES });
 import { makeMaterials, COL, addSurfaces, addBlock, drawnGroundY, realLand, realJunctionJob, realEdgeJob, netRoadsJob, orientedQuad, ROAD_PIECE } from './citymesh.js';
 import { groundFn } from '../world/ground.js';
-import { cityPatch, patchCityMaterials } from './citypatch.js';
+import { cityPatch, patchCityMaterials, CITY_U } from './citypatch.js';
 import { lotGround, lotFringe, lotEdges, lotJob, lotsByTile } from './lotmesh.js';
 import { dressLot, lotDressCache } from '../world/lots.js';
 
@@ -322,10 +322,27 @@ function treeMaterial(detail) {
   const m = detail.clone();
   m.name = 'trees';
   m.emissiveIntensity = 0;
+  // Wind (the sea's clock, citypatch.js CITY_U): the crown sways a
+  // little, more the higher it is, and the frond tips flutter, each tree
+  // in its own phase (its place). In the template's own units (a tree
+  // one unit tall), so a tall palm sways further than a shrubby tree.
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex.replace(
+    shader.uniforms.uRwTime = CITY_U.uRwTime;
+    shader.vertexShader = 'uniform float uRwTime;\n' + shader.vertexShader.replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex.replace(
       'transformedNormal /= vec3( dot( bm[ 0 ], bm[ 0 ] ), dot( bm[ 1 ], bm[ 1 ] ), dot( bm[ 2 ], bm[ 2 ] ) );',
-      'transformedNormal /= sqrt( vec3( dot( bm[ 0 ], bm[ 0 ] ), dot( bm[ 1 ], bm[ 1 ] ), dot( bm[ 2 ], bm[ 2 ] ) ) );'));
+      'transformedNormal /= sqrt( vec3( dot( bm[ 0 ], bm[ 0 ] ), dot( bm[ 1 ], bm[ 1 ] ), dot( bm[ 2 ], bm[ 2 ] ) ) );')).replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_BATCHING
+	{
+		vec3 rwO = batchingMatrix[ 3 ].xyz;
+		float rwPh = uRwTime * 1.1 + rwO.x * 0.13 + rwO.z * 0.09;
+		float rwH = max( transformed.y - 0.4, 0.0 );
+		float rwK = rwH * rwH * 0.05 * ( 0.75 + 0.25 * sin( uRwTime * 0.23 + rwO.x * 0.01 ) );
+		float rwR = length( transformed.xz );
+		transformed.x += ( sin( rwPh ) + 0.35 * sin( rwPh * 2.1 + 1.7 ) ) * rwK;
+		transformed.z += sin( rwPh * 0.83 + 2.1 ) * rwK * 0.6;
+		transformed.y += sin( rwPh * 2.9 + rwR * 24.0 + transformed.x * 9.0 ) * rwR * rwR * 0.07 * step( 0.4, transformed.y );
+	}
+#endif`);
   };
   m.customProgramCacheKey = () => 'rw-trees';
   return m;
@@ -888,7 +905,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (over()) { yield 'junction'; ts = now(); }
     }
     for (let a = 0; a < t.edges.length; a++) {
-      for (const step of realEdgeJob(city, B, t.edges[a], own, sub)) { yield step; ts = now(); }
+      for (const step of realEdgeJob(city, B, t.edges[a], own, sub, DR)) { yield step; ts = now(); }
       if (over()) { yield 'edge'; ts = now(); }
     }
     // The narrow-gap net as asphalt, in boxes of NET_BOX m (a slice each).

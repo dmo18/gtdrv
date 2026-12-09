@@ -43,20 +43,82 @@ function wheel(k, x, y, z, r, w) {
 
 function pilot(k, x, y, z) {
   if (k.q < 0.8) return;
-  k.rbox(x - 0.05, y - 0.32, z, 0.34, 0.3, 0.5, 0x3d4436, T, 0.4, 3);
-  k.rbox(x, y, z, 0.27, 0.26, 0.24, 0xd9d6cc, L, 0.45, 2.2);
-  k.rbox(x + 0.1, y - 0.02, z, 0.08, 0.13, 0.2, GLASS, G, 0.4, 2.4);
+  k.pod(x - 0.05, y - 0.32, z, 0.34, 0.3, 0.5, 0x3d4436, T, 0.4, 3);
+  k.pod(x, y, z, 0.27, 0.26, 0.24, 0xd9d6cc, L, 0.45, 2.2);
+  k.pod(x + 0.1, y - 0.02, z, 0.08, 0.13, 0.2, GLASS, G, 0.4, 2.4);
 }
 
+// Brand livery colors (stripes, tips, tails).
+const TURQ = 0x19c3c0;
+const CORAL = 0xff5e5b;
+const SUNSET = 0xff8a2b;
+const SUN_Y = 0xffd23f;
+const PURPLE = 0x2b1550;
+const SKIN_W = 0xf3f2ec;
+function lum(hex) {
+  tc.setHex(hex);
+  return tc.r * 0.3 + tc.g * 0.6 + tc.b * 0.1;
+}
+// Main accent of a mostly white airframe: the craft color, or coral when
+// the craft color is itself near white.
+function accentFor(color) {
+  return lum(color) > 0.62 ? CORAL : color;
+}
+// Second accent that sits well beside the first.
+function accent2For(a) {
+  tc.setHex(a);
+  return tc.b > tc.r && tc.g > tc.r * 0.8 ? SUNSET : TURQ;
+}
+
+// Nav light lens: a small teardrop of lit glass along x.
+function lens(k, p, hex, sz = 1) {
+  k.lathe([{ pts: [[-0.07 * sz, 0], [-0.05 * sz, 0.035 * sz], [0.03 * sz, 0.042 * sz], [0.08 * sz, 0]], hex, cls: GL }], 8, p, [1, 0, 0]);
+}
+
+// Nav lights (red left, green right, white tail), a red-and-white strobe
+// on the fin, white strobes by the wingtips. The positions also become the
+// night glow sprites (k.nav: [x, y, z, hex, blink]).
 function navLights(k, left, right, tail, strobe) {
-  const s = 0.07;
-  k.box(left[0], left[1], left[2], s, s * 0.8, s, RED_L, GL);
-  k.box(right[0], right[1], right[2], s, s * 0.8, s, GREEN_L, GL);
-  if (tail) k.box(tail[0], tail[1], tail[2], s, s * 0.8, s, WHITE_L, GL);
+  lens(k, left, RED_L);
+  lens(k, right, GREEN_L);
+  if (tail) lens(k, tail, WHITE_L);
   if (strobe) {
     k.setRig(RIG.STROBE, strobe);
     k.box(strobe[0], strobe[1] + 0.03, strobe[2], 0.11, 0.08, 0.11, WHITE_L, GL);
     k.noRig();
+  }
+  const out = (p, d) => [p[0] - 0.06, p[1], p[2] + Math.sign(p[2]) * d];
+  k.nav = [[left[0], left[1], left[2], RED_L, 0], [right[0], right[1], right[2], GREEN_L, 0]];
+  if (tail) k.nav.push([tail[0], tail[1], tail[2], WHITE_L, 0]);
+  if (strobe) k.nav.push([strobe[0], strobe[1] + 0.06, strobe[2], RED_L, 1]);
+  if (Math.abs(left[2]) > 1.5) {
+    const l = out(left, 0.04), r = out(right, 0.04);
+    k.nav.push([l[0], l[1], l[2], WHITE_L, 2], [r[0], r[1], r[2], WHITE_L, 2]);
+  }
+}
+
+// A stripe on a loft surface (both sides, mirrored): from station x0 to
+// x1, ring angles lo(t)..hi(t) with t 0..1 along it (0 = side, pi/2 = top),
+// so a band can sweep up toward the tail. Crisp edges, sits just off the skin.
+function stripe(k, surf, x0, x1, lo, hi, hex, n = 10, lift = 0.006, cls = L, na = 2) {
+  const N = k.seg(n, 3);
+  for (const s of [1, -1]) {
+    const P = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, x = x0 + (x1 - x0) * t;
+      const a0 = lo(t), a1 = hi(t), row = [];
+      for (let j = 0; j <= na; j++) {
+        const a = a0 + (a1 - a0) * (j / na);
+        row.push(surf(x, s > 0 ? a : Math.PI - a, lift));
+      }
+      P.push(row);
+    }
+    k.grid(P, hex, cls, {
+      expect: (i, j, c) => {
+        const top = surf(c[0], Math.PI / 2), bot = surf(c[0], -Math.PI / 2);
+        return [0, c[1] - (top[1] + bot[1]) / 2, c[2] - top[2]];
+      },
+    });
   }
 }
 
@@ -216,6 +278,18 @@ function roundel(k, c, nrm, r, cols) {
 // Each builder(k, gk, color, trim) fills the body kit k and the glass kit
 // gk (null on the far LOD: glass then goes into k as dark glass) and
 // returns the layout { prop, rotor, tailRotor, nozzle, discs, ... }.
+// Canopy glass: the shared see-through glass, a little darker and denser
+// so the canopy reads as glass against a white airframe.
+let canopyMat = null;
+function canopyGlass() {
+  if (!canopyMat) {
+    canopyMat = glassMaterial().clone();
+    canopyMat.color.setHex(0x40586a);
+    canopyMat.opacity = 0.5;
+  }
+  return canopyMat;
+}
+
 function glassLoft(k, gk, keys) {
   if (gk) gk.loft(keys, 0xffffff, L, { steps: 10, seg: 18 });
   else k.loft(keys, GLASS, G, { steps: 6, seg: 10 });
@@ -247,7 +321,7 @@ function buildFighter(k, gk, color, trim) {
   k.sweep([[1.25, 2.28, 0.3], [1.9, 2.3, 0.42], [3.0, 2.3, 0.43], [3.82, 2.3, 0.33]], 0.018, DARK, T, 5, false);
   pilot(k, 2.65, 2.6, 0);
   if (k.q > 0.8) {
-    k.rbox(2.25, 2.45, 0, 0.3, 0.55, 0.42, 0x33363a, T, 0.3, 4);
+    k.pod(2.25, 2.45, 0, 0.3, 0.55, 0.42, 0x33363a, T, 0.3, 4);
     k.box(3.55, 2.42, 0, 0.06, 0.12, 0.2, 0x76a090, G);
   }
   // Intakes with a dark mouth, LERX blending into the wing root.
@@ -311,45 +385,101 @@ function buildFighter(k, gk, color, trim) {
   return { nozzle: [-6.91, 1.78, 0.3], nozzleZ: 0.48, discs: [] };
 }
 
-function buildProp(k, gk, color, trim) {
-  const keys = [[3.25, 1.25, 0.3, 0.32, 0.3, 2.2], [2.6, 1.25, 0.5, 0.52, 0.48, 2.4], [1.5, 1.28, 0.56, 0.6, 0.54, 2.5],
-    [0.2, 1.32, 0.55, 0.6, 0.5, 2.4], [-1.3, 1.42, 0.38, 0.4, 0.36, 2.2], [-3.0, 1.53, 0.15, 0.2, 0.15, 2], [-3.8, 1.57, 0.05, 0.08, 0.05, 2]];
-  k.loft(keys, color, L, {
-    steps: 24, seg: 22, capEnds: true,
-    col: (x, a, p) => (x > 2.35 ? [trim, L] : Math.abs(p[1] - 1.18) < 0.07 ? [trim, L] : x > -0.9 && x < 1.5 && p[1] > 1.86 ? [DARK, T] : [color, L]),
+// Four-seat low-wing tourer: white skin, a two-color cheatline that
+// sweeps up to the tail, colored fin and tips, a polished spinner,
+// spatted gear, framed canopy, exhaust stubs, antennas and a pitot.
+function buildProp(k, gk, color) {
+  const acc = accentFor(color), acc2 = accent2For(acc), base = SKIN_W;
+  const keys = [[3.3, 1.25, 0.21, 0.23, 0.21, 2.2], [3.05, 1.25, 0.4, 0.42, 0.38, 2.4], [2.4, 1.27, 0.53, 0.56, 0.5, 2.5],
+    [1.5, 1.29, 0.57, 0.62, 0.53, 2.6], [0.2, 1.32, 0.55, 0.6, 0.5, 2.5], [-1.3, 1.42, 0.38, 0.42, 0.34, 2.3],
+    [-3.0, 1.53, 0.15, 0.2, 0.13, 2.1], [-3.8, 1.57, 0.05, 0.08, 0.05, 2]];
+  const belly = shade(base, 0.86);
+  k.loft(keys, base, L, {
+    steps: 26, seg: 26, capEnds: true,
+    col: (x, a, p) => (p[1] < 0.88 ? [belly, L] : [base, L]),
   });
-  k.lathe([{ pts: [[0, 0.26], [0.12, 0.25], [0.32, 0.15], [0.46, 0.0]], hex: trim, cls: L }], 14, [3.24, 1.25, 0], [1, 0, 0]);
-  glassLoft(k, gk, [[1.7, 1.82, 0.08, 0.03, 0.02, 2], [1.2, 1.84, 0.42, 0.28, 0.05, 2], [0.1, 1.86, 0.46, 0.38, 0.05, 2],
-    [-0.9, 1.82, 0.38, 0.24, 0.05, 2], [-1.5, 1.79, 0.12, 0.06, 0.03, 2]]);
-  pilot(k, 0.45, 2.02, 0);
-  for (const s of [1, -1]) {
-    k.tube([2.45, 1.0, 0.45 * s], [2.15, 0.95, 0.52 * s], 0.035, 0.035, 0x3a3532, A, 6);
+  const surf = loftSurface(keys);
+  // Cheatline: accent over a thin second accent, rising aft; cowl seam.
+  const lo = (t) => -0.36 + 0.62 * t * t, hi = (t) => lo(t) + 0.24 + 0.2 * t;
+  stripe(k, surf, 2.95, -3.55, lo, hi, acc, 16);
+  stripe(k, surf, 2.95, -3.55, (t) => lo(t) - 0.15 - 0.08 * t, (t) => lo(t) - 0.06 - 0.03 * t, acc2, 16);
+  if (k.q > 0.8) {
+    stripe(k, surf, 2.33, 2.35, () => -Math.PI / 2, () => Math.PI / 2, shade(base, 0.55), 1, 0.003, T, 14);
   }
-  k.box(2.75, 0.85, 0, 0.4, 0.06, 0.3, 0x111214, T);
-  wingPair(k, { root: { le: [1.4, 0.95, 0.45], c: 1.75, t: 0.15 }, tip: { le: [1.05, 1.27, 5.2], c: 1.0, t: 0.12 }, hex: color, tipHex: trim, tipAt: 0.93,
-    flap: [0.05, 0.45, 0.74], ail: [0.5, 0.9, 0.74] });
-  wingPair(k, { root: { le: [-2.85, 1.5, 0.08], c: 0.85, t: 0.09 }, tip: { le: [-3.2, 1.52, 1.8], c: 0.5, t: 0.08 }, hex: color, elev: [0, 1, 0.6] });
-  finPanel(k, { le: [-2.55, 1.62, 0], c: 1.25, t: 0.09 }, { le: [-3.35, 2.55, 0], c: 0.55, t: 0.08 }, color, [0, 0.95, 0.62], trim, 0.7);
-  // Fixed gear with wheel pants.
-  k.tube([2.3, 0.95, 0], [2.36, 0.22, 0], 0.04, 0.04, METAL, CH, 6);
-  wheel(k, 2.36, 0.2, 0, 0.2, 0.12);
-  for (const s of [1, -1]) {
-    k.tube([0.4, 0.95, 0.65 * s], [0.3, 0.3, 1.25 * s], 0.05, 0.04, METAL, CH, 6);
-    wheel(k, 0.3, 0.24, 1.25 * s, 0.24, 0.13);
-    k.rbox(0.3, 0.3, 1.25 * s, 0.72, 0.34, 0.22, color, L, 0.5, 2.6);
+  // Spinner (polished accent) and the cowl's cooling inlets.
+  k.lathe([{ pts: [[0, 0.205], [0.12, 0.2], [0.3, 0.15], [0.46, 0.07], [0.54, 0]], hex: acc, cls: CH }], 16, [3.3, 1.25, 0], [1, 0, 0]);
+  for (const s of [1, -1]) k.pod(3.2, 1.1, 0.19 * s, 0.14, 0.12, 0.15, 0x0b0c0d, T, 0.4, 3);
+  const gkeys = [[1.75, 1.8, 0.08, 0.03, 0.02, 2], [1.25, 1.84, 0.42, 0.28, 0.05, 2], [0.1, 1.86, 0.46, 0.38, 0.05, 2],
+    [-0.9, 1.82, 0.38, 0.24, 0.05, 2], [-1.5, 1.79, 0.12, 0.06, 0.03, 2]];
+  glassLoft(k, gk, gkeys);
+  if (k.q > 0.8) {
+    const gs = loftSurface(gkeys);
+    for (const a of [Math.PI / 2, 0.42, Math.PI - 0.42]) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) pts.push(gs(1.6 - i * 0.37, a, 0.008));
+      k.sweep(pts, 0.018, DARK, T, 5, false);
+    }
+    for (const x of [1.22, -0.95]) {
+      const ring = [];
+      for (let j = 0; j <= 12; j++) ring.push(gs(x, 0.05 + (j / 12) * (Math.PI - 0.1), 0.01));
+      k.sweep(ring, 0.024, DARK, T, 5, false);
+    }
   }
-  navLights(k, [1.0, 1.28, -5.22], [1.0, 1.28, 5.22], [-3.82, 1.6, 0], [-3.3, 2.58, 0]);
-  blades(k, [3.5, 1.25, 0], [1, 0, 0], 2, 0.95, 0.15, RIG.SPIN, 0x23262b, ORANGE, 0, 0.12);
-  return { discs: [{ o: [3.52, 1.25, 0], d: [1, 0, 0], r: 0.95 }], prop: true };
+  pilot(k, 0.45, 2.02, 0.22);
+  // Exhaust stubs, oil cooler scoop, belly antenna, whip antenna.
+  for (const s of [1, -1]) {
+    k.tube([2.62, 1.02, 0.43 * s], [2.42, 0.94, 0.52 * s], 0.035, 0.04, 0x4a4440, A, 6);
+    if (k.q > 0.8) k.tube([2.42, 0.94, 0.52 * s], [2.4, 0.935, 0.525 * s], 0.025, 0.025, 0x0b0c0d, T, 6);
+  }
+  k.pod(2.6, 0.75, 0, 0.6, 0.12, 0.3, base, L, 0.4, 3);
+  k.box(2.88, 0.75, 0, 0.02, 0.08, 0.24, 0x0b0c0d, T);
+  if (k.q > 0.8) {
+    k.hexa([[-1.0, 0.98, -0.01], [-1.3, 0.98, -0.01], [-1.3, 0.98, 0.01], [-1.0, 0.98, 0.01],
+      [-1.3, 0.72, -0.006], [-1.42, 0.72, -0.006], [-1.42, 0.72, 0.006], [-1.3, 0.72, 0.006]], DARK, T);
+    k.tube([-1.9, 1.88, 0], [-2.25, 2.3, 0], 0.012, 0.005, DARK, T, 4);
+  }
+  // Wing with flaps and ailerons, accent tips, a landing light and a pitot.
+  const wr = { le: [1.4, 0.95, 0.45], c: 1.75, t: 0.15 }, wt = { le: [1.05, 1.27, 5.2], c: 1.0, t: 0.12 };
+  wingPair(k, { root: wr, tip: wt, hex: base, tipHex: acc, tipAt: 0.92, flap: [0.05, 0.45, 0.74], ail: [0.5, 0.9, 0.74] });
+  lens(k, [1.27, 1.06, -2.2], 0xfff4d8, 1.3);
+  if (k.q > 0.8) {
+    k.tube([1.1, 1.0, -3.6], [1.55, 1.0, -3.6], 0.014, 0.01, METAL, CH, 5);
+    k.box(0.95, 1.06, -3.6, 0.3, 0.12, 0.02, DARK, T);
+    // Wing root fairing.
+    for (const s of [1, -1]) k.loft([[1.5, 1.0, 0.02, 0.1, 0.02, 2], [0.8, 1.0, 0.08, 0.18, 0.05, 2], [-0.4, 1.02, 0.03, 0.12, 0.02, 2]], base, L, { steps: 4, seg: 8, z: 0.5 * s });
+  }
+  wingPair(k, { root: { le: [-2.85, 1.5, 0.08], c: 0.85, t: 0.09 }, tip: { le: [-3.2, 1.52, 1.8], c: 0.5, t: 0.08 }, hex: base, tipHex: acc, tipAt: 0.85, elev: [0, 1, 0.6] });
+  finPanel(k, { le: [-2.55, 1.62, 0], c: 1.25, t: 0.09 }, { le: [-3.35, 2.55, 0], c: 0.55, t: 0.08 }, acc, [0, 0.95, 0.62], acc2, 0.55);
+  // Dorsal fillet into the fin.
+  k.loft([[-1.6, 1.82, 0.02, 0.02, 0.02, 2], [-2.6, 1.72, 0.05, 0.12, 0.02, 2]], acc, L, { steps: 3, seg: 8 });
+  // Fixed tricycle gear with wheel pants.
+  k.tube([2.3, 0.95, 0], [2.36, 0.22, 0], 0.035, 0.035, METAL, CH, 6);
+  wheel(k, 2.36, 0.18, 0, 0.18, 0.1);
+  k.pod(2.38, 0.28, 0, 0.52, 0.22, 0.14, base, L, 0.5, 2.6);
+  for (const s of [1, -1]) {
+    k.tube([0.4, 0.95, 0.65 * s], [0.3, 0.3, 1.25 * s], 0.045, 0.035, METAL, CH, 6);
+    wheel(k, 0.3, 0.21, 1.25 * s, 0.21, 0.12);
+    k.pod(0.33, 0.31, 1.25 * s, 0.64, 0.25, 0.17, base, L, 0.5, 2.6);
+  }
+  navLights(k, [1.0, 1.28, -5.22], [1.0, 1.28, 5.22], [-3.84, 1.6, 0], [-3.3, 2.58, 0]);
+  blades(k, [3.46, 1.25, 0], [1, 0, 0], 2, 0.95, 0.15, RIG.SPIN, 0x26292e, SUN_Y, 0, 0.12);
+  return { discs: [{ o: [3.48, 1.25, 0], d: [1, 0, 0], r: 0.95 }], prop: true };
 }
 
 function buildStunt(k, gk, color, trim) {
   const keys = [[2.45, 1.05, 0.42, 0.44, 0.42, 2], [2.1, 1.05, 0.46, 0.48, 0.46, 2.2], [0.8, 1.08, 0.44, 0.46, 0.46, 2.6],
     [-0.6, 1.14, 0.36, 0.4, 0.38, 2.6], [-2.2, 1.2, 0.14, 0.18, 0.14, 2.2], [-2.95, 1.22, 0.05, 0.08, 0.05, 2]];
   k.loft(keys, color, L, {
-    steps: 20, seg: 20, capEnds: true,
-    col: (x, a, p) => (x > 1.9 ? [METAL, A] : Math.abs(p[1] - 1.0) < 0.06 ? [trim, L] : x > -0.75 && x < 0.15 && p[1] > 1.45 ? [0x1a1714, T] : [color, L]),
+    steps: 20, seg: 22, capEnds: true,
+    col: (x, a, p) => (x > 1.9 ? [METAL, A] : x > -0.75 && x < 0.15 && p[1] > 1.45 ? [0x1a1714, T] : [color, L]),
   });
+  {
+    // Racing flash along the fuselage in the brand colors.
+    const surf = loftSurface(keys), acc = lum(color) > 0.55 ? PURPLE : SUN_Y;
+    const lo = (t) => -0.2 + 0.5 * t, hi = (t) => lo(t) + 0.3 - 0.15 * t;
+    stripe(k, surf, 1.85, -2.8, lo, hi, acc, 14);
+    stripe(k, surf, 1.85, -2.8, (t) => hi(t) + 0.04, (t) => hi(t) + 0.12, CORAL, 14);
+  }
   // Radial engine front: dark face, cylinder heads, spinner.
   k.lathe([{ pts: [[0, 0], [0, 0.4]], hex: 0x1e1f21, cls: T }], 16, [2.46, 1.05, 0], [1, 0, 0]);
   if (k.q > 0.8) {
@@ -358,11 +488,11 @@ function buildStunt(k, gk, color, trim) {
       k.tube([2.4, 1.05 + Math.sin(a) * 0.28, Math.cos(a) * 0.28], [2.4, 1.05 + Math.sin(a) * 0.42, Math.cos(a) * 0.42], 0.06, 0.05, STEEL, A, 6);
     }
   }
-  k.lathe([{ pts: [[0, 0.17], [0.15, 0.15], [0.3, 0.06], [0.38, 0]], hex: trim, cls: L }], 12, [2.5, 1.05, 0], [1, 0, 0]);
+  k.lathe([{ pts: [[0, 0.17], [0.15, 0.15], [0.3, 0.06], [0.38, 0]], hex: trim, cls: CH }], 12, [2.5, 1.05, 0], [1, 0, 0]);
   if (gk) gk.hexa([[0.25, 1.48, -0.24], [0.25, 1.48, 0.24], [0.1, 1.74, 0.17], [0.1, 1.74, -0.17],
     [0.27, 1.48, -0.24], [0.27, 1.48, 0.24], [0.12, 1.74, 0.17], [0.12, 1.74, -0.17]], 0xffffff, L);
   pilot(k, -0.35, 1.68, 0);
-  k.rbox(-1.2, 1.46, 0, 1.1, 0.2, 0.36, color, L, 0.4, 2.4);
+  k.pod(-1.2, 1.46, 0, 1.1, 0.2, 0.36, color, L, 0.4, 2.4);
   const wcol = color;
   wingPair(k, { root: { le: [1.4, 0.72, 0.25], c: 1.2, t: 0.12 }, tip: { le: [1.35, 0.88, 3.1], c: 1.1, t: 0.1 }, hex: wcol, tipHex: trim, tipAt: 0.9, ail: [0.45, 0.9, 0.75] });
   wingPair(k, { root: { le: [2.0, 2.05, 0.02], c: 1.25, t: 0.12 }, tip: { le: [1.9, 2.1, 3.4], c: 1.12, t: 0.1 }, hex: wcol, tipHex: trim, tipAt: 0.9, ail: [0.45, 0.9, 0.75] });
@@ -384,15 +514,23 @@ function buildStunt(k, gk, color, trim) {
   wheel(k, -2.7, 0.1, 0, 0.1, 0.06);
   k.tube([-2.7, 0.1, 0], [-2.5, 1.1, 0], 0.025, 0.025, METAL, CH, 5);
   navLights(k, [1.3, 2.12, -3.42], [1.3, 2.12, 3.42], [-2.98, 1.26, 0], null);
-  blades(k, [2.72, 1.05, 0], [1, 0, 0], 2, 0.85, 0.14, RIG.SPIN, 0x5a3a22, trim, 0, 0.1);
+  blades(k, [2.72, 1.05, 0], [1, 0, 0], 2, 0.85, 0.14, RIG.SPIN, 0x6a4527, SUN_Y, 0, 0.1);
   return { discs: [{ o: [2.74, 1.05, 0], d: [1, 0, 0], r: 0.85 }], prop: true };
 }
 
-function buildSeaplane(k, gk, color, trim) {
+function buildSeaplane(k, gk, color) {
+  const acc = accentFor(color), acc2 = accent2For(acc);
+  color = SKIN_W;
   const keys = [[3.4, 1.9, 0.36, 0.38, 0.36, 2.2], [2.6, 1.93, 0.58, 0.6, 0.56, 2.6], [1.2, 1.98, 0.64, 0.72, 0.66, 3],
     [-0.6, 2.04, 0.58, 0.66, 0.56, 2.8], [-2.4, 2.18, 0.3, 0.36, 0.28, 2.2], [-4.2, 2.3, 0.07, 0.12, 0.07, 2]];
-  k.loft(keys, color, L, { steps: 24, seg: 22, capEnds: true, col: (x, a, p) => (x > 2.65 ? [trim, L] : Math.abs(p[1] - 1.82) < 0.06 ? [trim, L] : [color, L]) });
+  k.loft(keys, color, L, { steps: 24, seg: 24, capEnds: true, col: (x, a, p) => [p[1] < 1.42 ? shade(color, 0.86) : color, L] });
   const surf = loftSurface(keys);
+  // Cheatline under the windows, rising to the tail, and a cowl seam.
+  const lo = (t) => -0.42 + 0.7 * t * t, hi = (t) => lo(t) + 0.2 + 0.2 * t;
+  stripe(k, surf, 3.1, -4.0, lo, hi, acc, 18);
+  stripe(k, surf, 3.1, -4.0, (t) => lo(t) - 0.14 - 0.06 * t, (t) => lo(t) - 0.05 - 0.02 * t, acc2, 18);
+  if (k.q > 0.8) stripe(k, surf, 2.62, 2.64, () => -Math.PI / 2, () => Math.PI / 2, shade(color, 0.55), 1, 0.003, T, 14);
+  for (const s of [1, -1]) k.tube([2.9, 1.62, 0.36 * s], [2.6, 1.52, 0.48 * s], 0.035, 0.04, 0x4a4440, A, 6);
   // Cabin windows (dark glass patches), windshield glass.
   for (const s of [1, -1]) {
     const a0 = s > 0 ? 0.25 : Math.PI - 0.25, a1 = s > 0 ? 0.95 : Math.PI - 0.95;
@@ -401,11 +539,16 @@ function buildSeaplane(k, gk, color, trim) {
     surfacePatch(k, surf, -0.5, 0.4, a0, a1 * 0.92 + a0 * 0.08, GLASS, G, 0.01, 2, 2);
   }
   surfacePatch(k, surf, 2.35, 2.75, 1.0, Math.PI - 1.0, GLASS, G, 0.012, 2, 3);
-  k.lathe([{ pts: [[0, 0.26], [0.14, 0.24], [0.3, 0.14], [0.42, 0]], hex: trim, cls: L }], 12, [3.38, 1.9, 0], [1, 0, 0]);
-  wingPair(k, { root: { le: [2.1, 2.74, 0.02], c: 1.85, t: 0.15 }, tip: { le: [1.85, 2.76, 5.8], c: 1.25, t: 0.12 }, hex: color, tipHex: trim, tipAt: 0.94,
+  k.lathe([{ pts: [[0, 0.27], [0.14, 0.25], [0.32, 0.16], [0.5, 0.05], [0.55, 0]], hex: acc, cls: CH }], 16, [3.38, 1.9, 0], [1, 0, 0]);
+  lens(k, [1.98, 2.74, -2.6], 0xfff4d8, 1.3);
+  if (k.q > 0.8) {
+    k.tube([-1.2, 2.56, 0], [-1.5, 2.98, 0], 0.012, 0.005, DARK, T, 4);
+    k.tube([1.6, 2.68, -4.2], [2.15, 2.68, -4.2], 0.014, 0.01, METAL, CH, 5);
+  }
+  wingPair(k, { root: { le: [2.1, 2.74, 0.02], c: 1.85, t: 0.15 }, tip: { le: [1.85, 2.76, 5.8], c: 1.25, t: 0.12 }, hex: color, tipHex: acc, tipAt: 0.92,
     flap: [0.04, 0.45, 0.74], ail: [0.5, 0.9, 0.74] });
   wingPair(k, { root: { le: [-3.15, 2.32, 0.05], c: 0.95, t: 0.09 }, tip: { le: [-3.45, 2.32, 1.9], c: 0.55, t: 0.08 }, hex: color, elev: [0, 1, 0.6] });
-  finPanel(k, { le: [-2.85, 2.4, 0], c: 1.35, t: 0.09 }, { le: [-3.75, 3.5, 0], c: 0.5, t: 0.08 }, color, [0, 0.95, 0.62], trim, 0.7);
+  finPanel(k, { le: [-2.85, 2.4, 0], c: 1.35, t: 0.09 }, { le: [-3.75, 3.5, 0], c: 0.5, t: 0.08 }, acc, [0, 0.95, 0.62], acc2, 0.6);
   for (const s of [1, -1]) {
     k.tube([1.6, 1.55, 0.55 * s], [1.5, 2.66, 2.7 * s], 0.04, 0.04, METAL, CH, 6);
     k.tube([0.8, 1.55, 0.55 * s], [0.9, 2.66, 2.7 * s], 0.04, 0.04, METAL, CH, 6);
@@ -413,7 +556,8 @@ function buildSeaplane(k, gk, color, trim) {
     k.loft([[-3.1, 0.42, 0.06, 0.08, 0.04, 2.5], [-1.0, 0.32, 0.34, 0.24, 0.3, 3.2], [1.4, 0.3, 0.36, 0.26, 0.36, 3.4],
       [2.8, 0.44, 0.24, 0.2, 0.14, 3], [3.45, 0.58, 0.04, 0.04, 0.03, 2]], WHITE, L, { steps: 14, seg: 14, z: 1.35 * s, capEnds: true,
       col: (x, a, p) => [p[1] < 0.22 ? 0x7a2420 : WHITE, L] });
-    k.box(0.2, 0.57, 1.35 * s, 3.4, 0.03, 0.12, trim, L);
+    k.box(0.2, 0.57, 1.35 * s, 3.4, 0.03, 0.12, acc, L);
+    if (k.q > 0.8) k.box(-2.9, 0.52, 1.35 * s, 0.25, 0.18, 0.02, DARK, T);
     k.tube([1.7, 0.55, 1.3 * s], [1.7, 1.42, 0.5 * s], 0.045, 0.045, METAL, CH, 6);
     k.tube([-0.5, 0.55, 1.3 * s], [-0.5, 1.5, 0.45 * s], 0.045, 0.045, METAL, CH, 6);
     k.tube([-0.5, 0.55, 1.3 * s], [1.7, 1.42, 0.5 * s], 0.03, 0.03, METAL, CH, 6);
@@ -421,16 +565,31 @@ function buildSeaplane(k, gk, color, trim) {
   k.tube([1.7, 0.6, -1.3], [1.7, 0.6, 1.3], 0.04, 0.04, METAL, CH, 6);
   k.tube([-0.5, 0.6, -1.3], [-0.5, 0.6, 1.3], 0.04, 0.04, METAL, CH, 6);
   navLights(k, [1.3, 2.78, -5.82], [1.3, 2.78, 5.82], [-4.22, 2.34, 0], [-3.7, 3.53, 0]);
-  blades(k, [3.72, 1.9, 0], [1, 0, 0], 3, 1.0, 0.16, RIG.SPIN, 0x23262b, ORANGE, 0, 0.12);
+  blades(k, [3.72, 1.9, 0], [1, 0, 0], 3, 1.0, 0.16, RIG.SPIN, 0x26292e, SUN_Y, 0, 0.12);
   return { discs: [{ o: [3.74, 1.9, 0], d: [1, 0, 0], r: 1.0 }], prop: true };
 }
 
 function buildJet(k, gk, color, trim) {
+  const acc = accentFor(color), acc2 = accent2For(acc);
+  color = SKIN_W;
+  trim = acc;
   const keys = [[6.3, 1.48, 0.03, 0.03, 0.03, 2], [5.6, 1.56, 0.36, 0.4, 0.3, 2], [4.4, 1.7, 0.72, 0.76, 0.66, 2.1],
     [3.0, 1.76, 0.86, 0.9, 0.86, 2.15], [-2.5, 1.78, 0.86, 0.9, 0.86, 2.15], [-4.4, 1.92, 0.62, 0.66, 0.56, 2.1],
     [-5.9, 2.1, 0.22, 0.28, 0.18, 2], [-6.4, 2.16, 0.06, 0.08, 0.05, 2]];
-  k.loft(keys, color, L, { steps: 34, seg: 26, capEnds: true, col: (x, a, p) => (Math.abs(p[1] - 1.55) < 0.08 && x < 4.8 ? [trim, L] : p[1] < 1.2 ? [shade(color, 0.9), L] : [color, L]) });
+  k.loft(keys, color, L, { steps: 34, seg: 30, capEnds: true, col: (x, a, p) => (x > 5.75 ? [0x3a3e44, L] : p[1] < 1.2 ? [shade(color, 0.84), L] : [color, L]) });
   const surf = loftSurface(keys);
+  // Two-tone cheatline below the windows, sweeping up into the fin.
+  const lo = (t) => -0.36 + 0.5 * t * t * t, hi = (t) => lo(t) + 0.13 + 0.25 * t * t;
+  stripe(k, surf, 5.4, -6.1, lo, hi, acc, 22);
+  stripe(k, surf, 5.4, -6.1, (t) => lo(t) - 0.1 - 0.06 * t, (t) => lo(t) - 0.04, acc2, 22);
+  if (k.q > 0.8) {
+    // Door outline, belly beacon, top antenna blades.
+    const door = [];
+    for (const [x, a] of [[3.6, -0.05], [3.6, 0.62], [3.75, 0.72], [4.0, 0.72], [4.15, 0.62], [4.15, -0.05]]) door.push(surf(x, Math.PI - a, 0.006));
+    k.sweep(door, 0.012, shade(color, 0.55), T, 4, false);
+    for (const x of [1.0, -2.0]) k.hexa([[x, 2.62, -0.01], [x - 0.3, 2.62, -0.01], [x - 0.3, 2.62, 0.01], [x, 2.62, 0.01],
+      [x - 0.25, 2.85, -0.006], [x - 0.36, 2.85, -0.006], [x - 0.36, 2.85, 0.006], [x - 0.25, 2.85, 0.006]], DARK, T);
+  }
   // Windshield and cabin windows (dark glass on the skin).
   surfacePatch(k, surf, 4.35, 4.95, 0.55, Math.PI - 0.55, GLASS, G, 0.012, 2, 4);
   for (const s of [1, -1]) {
@@ -442,6 +601,8 @@ function buildJet(k, gk, color, trim) {
     if (k.q > 0.8) surfacePatch(k, surf, 3.15, 3.75, s > 0 ? -0.3 : Math.PI + 0.3, s > 0 ? 0.5 : Math.PI - 0.5, shade(color, 0.86), L, 0.006, 1, 2);
   }
   wingPair(k, { root: { le: [1.4, 1.15, 0.5], c: 3.1, t: 0.12 }, tip: { le: [-1.75, 1.5, 5.9], c: 1.0, t: 0.09 }, hex: color, flap: [0.05, 0.5, 0.74], ail: [0.55, 0.92, 0.74] });
+  lens(k, [1.0, 1.2, -1.4], 0xfff4d8, 1.4);
+  lens(k, [1.0, 1.2, 1.4], 0xfff4d8, 1.4);
   for (const s of [1, -1]) {
     k.hexa([[-1.72, 1.5, 5.86 * s], [-2.7, 1.5, 5.86 * s], [-2.7, 1.5, 5.93 * s], [-1.72, 1.5, 5.93 * s],
       [-2.4, 2.3, 6.05 * s], [-2.95, 2.3, 6.05 * s], [-2.95, 2.3, 6.1 * s], [-2.4, 2.3, 6.1 * s]], trim, L);
@@ -458,7 +619,7 @@ function buildJet(k, gk, color, trim) {
     gearLeg(k, [-0.7, 1.2, 1.1 * s], [-0.85, 0.32, 1.35 * s], 0.32, 0.2, [1.5 * s, 0, 0]);
   }
   gearLeg(k, [4.35, 1.2, 0], [4.35, 0.24, 0], 0.24, 0.12, [0, 0, -1.6], true);
-  finPanel(k, { le: [-3.9, 2.55, 0], c: 2.2, t: 0.1 }, { le: [-5.5, 3.8, 0], c: 1.25, t: 0.09 }, color, [0.05, 0.95, 0.7], trim, 0.75);
+  finPanel(k, { le: [-3.9, 2.55, 0], c: 2.2, t: 0.1 }, { le: [-5.5, 3.8, 0], c: 1.25, t: 0.09 }, acc, [0.05, 0.95, 0.7], acc2, 0.62);
   wingPair(k, { root: { le: [-5.35, 3.82, 0.02], c: 1.35, t: 0.08 }, tip: { le: [-6.4, 3.88, 2.3], c: 0.65, t: 0.07 }, hex: color, elev: [0, 1, 0.66] });
   navLights(k, [-1.75, 1.52, -5.88], [-1.75, 1.52, 5.88], [-6.42, 2.18, 0], [-6.3, 3.9, 0]);
   if (k.q > 0.8) k.box(-0.5, 2.71, 0, 0.18, 0.08, 0.1, RED_L, GL);
@@ -507,17 +668,56 @@ function tailRotor(k, o, r, n, side) {
   blades(k, o, [0, 0, side], n, r, 0.13, RIG.SPIN2, 0x24272b, WHITE, 0, 0.08);
 }
 
+// Shared helicopter dressing: rear cabin windows with a door outline, a
+// two-tone sweep along the cabin and boom (boom keys given), the engine
+// exhaust and intake grilles on the cowling, a chin landing light, a belly
+// antenna. dz: cabin half width at the windows, cowl: [y, top y] of the
+// engine fairing, xe: exhaust station.
+function heliDress(k, keys, color, boomKeys, dz, cowl, xe, stripes = true) {
+  const surf = loftSurface(keys);
+  const acc = accent2For(color);
+  const x0 = keys[0][0], x1 = keys[keys.length - 1][0];
+  for (const s of [1, -1]) {
+    const a0 = s > 0 ? 0.2 : Math.PI - 0.2, a1 = s > 0 ? 0.95 : Math.PI - 0.95;
+    surfacePatch(k, surf, x0 - 1.15, x0 - 0.1, a0, a1, GLASS, G, 0.01, 2, 2);
+  }
+  if (k.q > 0.8) {
+    for (const s of [1, -1]) {
+      const door = [];
+      for (const [x, a] of [[x0 - 0.02, -0.55], [x0 - 0.02, 1.02], [x0 - 1.22, 1.02], [x0 - 1.22, -0.55]]) door.push(surf(x, s > 0 ? a : Math.PI - a, 0.006));
+      k.sweep(door, 0.012, shade(color, 0.5), T, 4, false);
+      k.box(x0 - 1.0, keys[0][1] - 0.05, (dz + 0.005) * s, 0.12, 0.03, 0.02, METAL, A);
+    }
+  }
+  const lo = (t) => -0.42 + 0.22 * t, hi = (t) => lo(t) + 0.2;
+  if (stripes) stripe(k, surf, x0 + 0.02, x1 + 0.05, lo, hi, acc, 8);
+  if (stripes) stripe(k, surf, x0 + 0.02, x1 + 0.05, (t) => hi(t) + 0.04, (t) => hi(t) + 0.09, SKIN_W, 8);
+  if (boomKeys && stripes) {
+    const bs = loftSurface(boomKeys);
+    stripe(k, bs, boomKeys[1][0] - 0.1, boomKeys[0][0] + 1.6, () => -0.32, () => 0.12, acc, 6);
+  }
+  // Engine exhaust (sooty pipe) and intake grilles.
+  for (const s of [1, -1]) {
+    k.tube([xe, cowl[0] + 0.12, 0.16 * s], [xe - 0.45, cowl[0] + 0.1, 0.24 * s], 0.09, 0.1, 0x4a4440, A, 8, false);
+    k.tube([xe - 0.43, cowl[0] + 0.1, 0.235 * s], [xe - 0.46, cowl[0] + 0.1, 0.24 * s], 0.07, 0.07, 0x0b0c0d, T, 8);
+    if (k.q > 0.8) for (let i = 0; i < 3; i++) k.box(x0 - 0.2 - i * 0.12, cowl[0] + 0.04, (dz * 0.62 + 0.04) * s, 0.06, 0.12, 0.02, 0x15171a, T);
+  }
+  lens(k, [x0 + 1.25, keys[0][1] - 0.55, 0], 0xfff4d8, 1.5);
+  if (k.q > 0.8) k.tube([x1 - 0.4, keys[0][1] - 0.42, 0], [x1 - 0.65, keys[0][1] - 0.62, 0], 0.012, 0.006, DARK, T, 4);
+}
+
 function buildHeli(k, gk, color, trim) {
   const keys = [[0.6, 1.32, 0.82, 0.84, 0.64, 2.4], [-0.8, 1.42, 0.78, 0.82, 0.62, 2.6], [-1.6, 1.62, 0.38, 0.5, 0.3, 2.2]];
-  k.loft(keys, color, L, { steps: 10, seg: 22, capEnds: true, col: (x, a, p) => (p[1] < 0.95 ? [shade(color, 0.6), L] : Math.abs(p[1] - 1.12) < 0.08 ? [trim, L] : [color, L]) });
+  k.loft(keys, color, L, { steps: 12, seg: 24, capEnds: true, col: (x, a, p) => (p[1] < 0.95 ? [shade(color, 0.6), L] : [color, L]) });
+  heliDress(k, keys, color, [[-5.8, 1.84, 0.07, 0.09, 0.07, 2], [-1.4, 1.66, 0.22, 0.26, 0.22, 2]], 0.55, [2.0, 2.28], -1.45);
   const gkeys = [[0.6, 1.32, 0.82, 0.84, 0.64, 2.4], [1.5, 1.28, 0.72, 0.72, 0.56, 2.2], [2.1, 1.2, 0.42, 0.42, 0.34, 2.1], [2.35, 1.14, 0.06, 0.06, 0.05, 2]];
   glassLoft(k, gk, gkeys);
   canopyFrame(k, gkeys, 0.6, 2.3);
   k.loft([[0.55, 0.86, 0.76, 0.2, 0.2, 3], [1.6, 0.84, 0.6, 0.18, 0.18, 3], [2.25, 0.96, 0.22, 0.1, 0.1, 2.5]], shade(color, 0.6), L, { steps: 6, seg: 14, capEnds: true });
   if (k.q > 0.8) {
     pilot(k, 1.05, 1.62, 0.32);
-    k.rbox(0.95, 1.2, 0.32, 0.5, 0.5, 0.48, 0x2b2e33, T, 0.3, 3);
-    k.rbox(0.95, 1.2, -0.32, 0.5, 0.5, 0.48, 0x2b2e33, T, 0.3, 3);
+    k.pod(0.95, 1.2, 0.32, 0.5, 0.5, 0.48, 0x2b2e33, T, 0.3, 3);
+    k.pod(0.95, 1.2, -0.32, 0.5, 0.5, 0.48, 0x2b2e33, T, 0.3, 3);
     k.box(1.65, 1.38, 0, 0.3, 0.2, 0.9, 0x1d1f22, T);
   }
   k.loft([[-1.8, 2.18, 0.22, 0.16, 0.05, 2.6], [-0.9, 2.26, 0.48, 0.26, 0.05, 3], [0.3, 2.26, 0.48, 0.24, 0.05, 3], [0.8, 2.18, 0.2, 0.1, 0.05, 2.6]], color, L, { steps: 8, seg: 14, capEnds: true });
@@ -528,7 +728,7 @@ function buildHeli(k, gk, color, trim) {
   wingPair(k, { root: { le: [-4.4, 1.78, 0.05], c: 0.5, t: 0.1 }, tip: { le: [-4.5, 1.78, 0.75], c: 0.4, t: 0.1 }, hex: color });
   skids(k, -1.3, 1.9, 0.98, 0.045, [[1.1, 0.75], [-0.6, 0.8]]);
   navLights(k, [-4.5, 1.8, -0.78], [-4.5, 1.8, 0.78], [-5.82, 1.88, 0], [-0.4, 2.52, 0]);
-  rotorHead(k, [-0.1, 2.86, 0], 2, 4.2, 0.24, 0x23262b, WHITE, 0.03);
+  rotorHead(k, [-0.1, 2.86, 0], 2, 4.2, 0.24, 0x23262b, SUN_Y, 0.03);
   tailRotor(k, [-5.72, 1.86, 0.2], 0.68, 2, 1);
   return { discs: [{ o: [-0.1, 2.93, 0], d: [0, 1, 0], r: 4.2 }, { o: [-5.72, 1.86, 0.22], d: [0, 0, 1], r: 0.68 }], rotor: true };
 }
@@ -554,7 +754,7 @@ function buildHeavyHeli(k, gk, color, trim) {
     ], 14, [1.2, 3.05, 0.62 * s], [-1, 0, 0]);
     k.tube([-1.25, 3.05, 0.62 * s], [-1.6, 3.15, 0.95 * s], 0.18, 0.2, 0x3a3632, A, 10);
     // Sponsons, gear, bomb pylons.
-    k.rbox(-0.9, 0.85, 1.2 * s, 2.4, 0.4, 0.75, color, L, 0.4, 3);
+    k.pod(-0.9, 0.85, 1.2 * s, 2.4, 0.4, 0.75, color, L, 0.4, 3);
     k.tube([-1.4, 0.85, 1.3 * s], [-1.4, 0.38, 1.45 * s], 0.08, 0.07, METAL, CH, 6);
     wheel(k, -1.4, 0.38, 1.45 * s, 0.38, 0.26);
     k.tube([3.1, 0.95, 0.35 * s], [3.1, 0.28, 0.42 * s], 0.06, 0.06, METAL, CH, 6);
@@ -585,6 +785,7 @@ function buildPatrolHeli(k, gk, color) {
   const gkeys = [[0.6, 1.38, 0.94, 0.96, 0.72, 2.5], [1.6, 1.3, 0.86, 0.86, 0.64, 2.3], [2.4, 1.2, 0.56, 0.58, 0.45, 2.2], [2.8, 1.12, 0.1, 0.1, 0.08, 2]];
   glassLoft(k, gk, gkeys);
   canopyFrame(k, gkeys, 0.6, 2.75);
+  heliDress(k, keys, color, null, 0.62, [2.3, 2.52], -1.95, false);
   k.loft([[0.55, 0.88, 0.9, 0.22, 0.24, 3], [1.8, 0.86, 0.72, 0.2, 0.22, 3], [2.6, 0.98, 0.32, 0.12, 0.12, 2.5]], color, L, { steps: 6, seg: 14, capEnds: true });
   if (k.q > 0.8) {
     pilot(k, 1.45, 1.74, 0.38);
@@ -807,6 +1008,7 @@ function bodyEntry(spec, color) {
     const trim = trimFor(color);
     const k = new Kit(1), gk = new Kit(1);
     const layout = build(k, gk, color, trim);
+    if (!layout.beacons && k.nav) layout.beacons = k.nav;
     const kf = new Kit(0.45);
     build(kf, null, color, trim);
     e = {
@@ -836,7 +1038,7 @@ export function createAircraftMesh(spec, color) {
   near.add(body);
   let glass = null, disc = null;
   if (entry.glass) {
-    glass = new THREE.Mesh(entry.glass, glassMaterial());
+    glass = new THREE.Mesh(entry.glass, canopyGlass());
     glass.renderOrder = 2;
     near.add(glass);
   }
@@ -857,7 +1059,7 @@ export function createAircraftMesh(spec, color) {
   if (lay.beacons) {
     beacons = new THREE.Group();
     for (const b of lay.beacons) {
-      const sp = glowSprite(b[3], b[4] ? 0.04 : 0.03);
+      const sp = glowSprite(b[3], spec.police ? (b[4] ? 0.04 : 0.03) : b[4] ? 0.075 : 0.055);
       sp.position.set(b[0], b[1], b[2]);
       sp.userData.blink = b[4];
       sp.material.opacity = 0.9;
@@ -982,16 +1184,17 @@ export function updateAircraftMesh(mesh, a, alpha = 1, time = 0) {
     const n = a.wrecked ? 1 : 1 + 1.1 * (1 - daylight);
     if (ud.skin.color.r !== n) ud.skin.color.setScalar(n);
   }
-  // Nav lights and beacons glow from dusk to dawn while the craft is
-  // crewed; the beacons blink (belly red, tail white, out of step).
+  // Nav lights glow from dusk to dawn while the craft is crewed; the
+  // strobes and beacons flash day and night (out of step).
   if (ud.beacons) {
-    const on = daylight < 0.6 && !a.wrecked && (a.engineOn || !!a.driver);
+    const on = !a.wrecked && (a.engineOn || !!a.driver);
     ud.beacons.visible = on;
     if (on) {
+      const night = daylight < 0.6;
       const ch = ud.beacons.children;
       for (let i = 0; i < ch.length; i++) {
         const b = ch[i].userData.blink;
-        if (b) ch[i].visible = ((t + (b === 2 ? 0.5 : 0)) % 1.1) < 0.12;
+        ch[i].visible = b ? ((t + (b === 2 ? 0.5 : 0)) % 1.1) < (b === 2 ? 0.07 : 0.12) : night;
       }
     }
   }
