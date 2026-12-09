@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.28.0 (2026-12-09): the camera keeps the road in view in a slide
+Still wrong:
+- Not played on a phone. Proof is a node test of the camera and the smoke run.
+What:
+- With the power slide (0.25.0) the nose swings up to 15 degrees past the way the car is going, and the chase camera followed the nose, so the road ahead slid off to the side. In a slide (power slide or handbrake) the chase camera now looks half way between the nose and the travel (`SLIDE_CAM` in `src/render/chasecam.js`): the car shows its slide on screen and the road stays ahead. Hood and Cockpit views unchanged.
+
+
+
 ## 0.26.0 (2026-12-09): driving in two seconds
 Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
 Measured before (headless, 915x412, new game on South Beach): after Start, a 5.5 s camera shot with no controls, a 3.5 s blend, then a steering question that paused the game. Control came about 9 s of game time after Start, and the first drive waited on a choice.

@@ -94,7 +94,9 @@ function turnRun([x, z, mph, deg, full, drawLast]) {
     if (t90 < 0 && head >= Math.PI / 2) t90 = t;
     const b = v.spec.wheelBase * (v.spec.cgFront || 0.55);
     const vl = -v.vx * Math.sin(v.heading) + v.vz * Math.cos(v.heading);
-    slip = Math.max(slip, Math.abs(Math.atan2(vl - b * v.yawRate, Math.max(Math.abs(v.speed), 4))) * 180 / Math.PI);
+    // Past the slide the car asked for itself (the power slide, 0.25.0: v.psOn, v.slide).
+    const sd = Math.abs(Math.atan2(vl - b * v.yawRate, Math.max(Math.abs(v.speed), 4))) * 180 / Math.PI;
+    slip = Math.max(slip, v.psOn ? Math.max(0, sd - Math.abs(v.slide) * 180 / Math.PI) : sd);
     drift = Math.max(drift, Math.abs(v.drift || 0) * 180 / Math.PI);
     roll = Math.max(roll, Math.abs(v.roll || 0) * 180 / Math.PI);
     if (t > 0.5) { sv += Math.abs(v.speed); sr += Math.abs(v.yawRate); n++; }
