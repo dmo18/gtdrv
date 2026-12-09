@@ -1426,6 +1426,18 @@ export function createMenu(root, game, economy) {
   // First run: ask once how the player wants to steer. Pauses the game
   // while the question is up; remembered in the save. Returns true if shown.
   let ask = null;
+  // The first drive asks nothing (0.26.0): once, a short toast names the
+  // steering in use and where to change it. Marks the question as seen.
+  function noteSteering() {
+    const medals = game.progress.medals;
+    if (medals.hint_steer === 'bronze') return false;
+    medals.hint_steer = 'bronze';
+    commit();
+    const id = settings().steering || 'wheel';
+    const name = id.charAt(0).toUpperCase() + id.slice(1);
+    if (game.hud && game.hud.toast) game.hud.toast('Steering: ' + name + '. Change it in Settings.', 3, 'info');
+    return true;
+  }
   function maybeAskSteering() {
     const medals = game.progress.medals;
     if (medals.hint_steer === 'bronze' || ask || opened) return false;
@@ -1475,7 +1487,7 @@ export function createMenu(root, game, economy) {
   }
 
   return {
-    open, close, isOpen: () => opened, maybeAskSteering, isAsking: () => !!ask,
+    open, close, isOpen: () => opened, maybeAskSteering, noteSteering, isAsking: () => !!ask,
     // W11 and others add screens: { id, title, render(body, api) }. Returns a remover.
     registerScreen(def) {
       if (!def || typeof def.id !== 'string' || typeof def.render !== 'function' || BUILTIN[def.id]) return () => {};

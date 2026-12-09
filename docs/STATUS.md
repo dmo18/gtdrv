@@ -4,6 +4,25 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.28.0 (2026-12-09): smoother on slow and fast-screen phones
+- On a 90 to 144 Hz screen the loop drew on every refresh: 120 pictures a second on a 120 Hz phone from 60 simulation steps, about twice the GPU work, heat and battery of 60, for in-between pictures. Low and Normal now draw at most 60 a second (`getPace` in `src/core/loop.js`; `game.js`): a refresh is skipped while the last drawn frame is younger than 1/60 s less 0.6 of a refresh, so 60 and 90 Hz screens still draw every refresh, 120 Hz draws 60 and 144 Hz 72. High (a phone the first-run probe found fast, or the player's choice) draws every refresh as before.
+- Adaptive resolution now judges 60 a second frames on those screens, so the saved GPU time can go to a sharper picture.
+- Street tile building in play takes only the room left in a 60 a second frame (`streamBudget` in `src/game.js`: the frame's work so far plus the last draws' time), 1 to 3 ms; a fast device keeps 3 ms, the streamer's urgent case (unbuilt ground under the player) still takes 6. On a slow phone tiles come in a little later instead of every frame running long. A/B at 4x CPU throttle on Low, three alternating runs each (noisy machine): frames over 33 ms 137 to 89 of 600 on average, draw time p50 18.2 to 16.7 ms.
+- Activity, job, stunt and story marker sets keep every start and checkpoint slot made and hidden (about 360 of the scene's 650 objects at the start), and three.js updated the world matrix of each every frame. Their roots now skip hidden children (`updateShownOnly` in `src/render/markers.js`); a marker shown again is placed in full that frame (`test/markers-matrix.test.js`).
+- `npm run perf:phone` (`scripts/phone-proxy.mjs [quality] [throttle]`): the main-thread cost of a frame at a quality tier under CPU throttle, the slow-phone stand-in. Low at 4x reads about 17 to 23 ms a frame on this machine: the three.js draw is the biggest part.
+- Not checked on a phone (headless Chromium runs at 60 Hz). Proof: `test/loop-hitch.test.js` (120, 90, 60 and 144 Hz refresh lists).
+
+## 0.26.0 (2026-12-09): driving in two seconds
+Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
+Measured before (headless, 915x412, new game on South Beach): after Start, a 5.5 s camera shot with no controls, a 3.5 s blend, then a steering question that paused the game. Control came about 9 s of game time after Start, and the first drive waited on a choice.
+What:
+- Quick start (`src/core/introreel.js` `QUICK_*`, `drive()`): every new game's Play gets one 2.5 s swoop down to the car with the HUD and controls up from the first frame, no SKIP and no reel line. GAS (over 0.2) or a real steer (over 0.35) ends it at once with a 0.6 s blend; untouched it blends back in 1.2 s. The cold open (A1) still starts as the camera blends back. The 20 s reel stays in the code for a later trailer or attract mode.
+- No steering question before the first drive: the game starts on the Wheel and a 3 s toast says "Steering: Wheel. Change it in Settings." once (`menu.noteSteering`). `menu.maybeAskSteering` is kept (menu-test uses it).
+- Measured after (same probe): HUD and controls up at once after Start, GAS held at about 2 s wall time ended the swoop and the car was at 48 mph 15 s later, no pause.
+Still wrong: not tried on a phone; the swoop's first frames may sit behind a palm on other starts.
+
+
+
 ## Release rule
 
 Every publish bumps the version: `version` in package.json and android/package.json (patch number for fixes, minor number for a new batch of features), `VERSION_CODE` and `VERSION_NAME` in android/native/version.properties, and the version shows on the splash screen and in the pause menu.
@@ -12,14 +31,6 @@ Every publish bumps the version: `version` in package.json and android/package.j
 
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
-
-## 0.25.5 (2026-12-09): 60 pictures a second on fast screens, except High
-- On a 90 to 144 Hz screen the loop drew on every refresh: 120 pictures a second on a 120 Hz phone from 60 simulation steps, about twice the GPU work, heat and battery of 60, for in-between pictures. Low and Normal now draw at most 60 a second (`getPace` in `src/core/loop.js`; `game.js`): a refresh is skipped while the last drawn frame is younger than 1/60 s less 0.6 of a refresh, so 60 and 90 Hz screens still draw every refresh, 120 Hz draws 60 and 144 Hz 72. High (a phone the first-run probe found fast, or the player's choice) draws every refresh as before.
-- Adaptive resolution now judges 60 a second frames on those screens, so the saved GPU time can go to a sharper picture.
-- Street tile building in play takes only the room left in a 60 a second frame (`streamBudget` in `src/game.js`: the frame's work so far plus the last draws' time), 1 to 3 ms; a fast device keeps 3 ms, the streamer's urgent case (unbuilt ground under the player) still takes 6. On a slow phone tiles come in a little later instead of every frame running long. A/B at 4x CPU throttle on Low, three alternating runs each (noisy machine): frames over 33 ms 137 to 89 of 600 on average, draw time p50 18.2 to 16.7 ms.
-- Activity, job, stunt and story marker sets keep every start and checkpoint slot made and hidden (about 360 of the scene's 650 objects at the start), and three.js updated the world matrix of each every frame. Their roots now skip hidden children (`updateShownOnly` in `src/render/markers.js`); a marker shown again is placed in full that frame (`test/markers-matrix.test.js`).
-- `npm run perf:phone` (`scripts/phone-proxy.mjs [quality] [throttle]`): the main-thread cost of a frame at a quality tier under CPU throttle, the slow-phone stand-in. Low at 4x reads about 17 to 23 ms a frame on this machine: the three.js draw is the biggest part.
-- Not checked on a phone (headless Chromium runs at 60 Hz). Proof: `test/loop-hitch.test.js` (120, 90, 60 and 144 Hz refresh lists).
 
 ## 0.25.4 (2026-12-09): faster load, lighter Low
 - The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
