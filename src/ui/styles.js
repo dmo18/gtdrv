@@ -677,6 +677,20 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   .rw-prompt { width: 240px; margin-left: -120px; }
   .rw-tr { width: 120px; }
 }
+/* Narrow short screens (568x320, 667x375; QA report 2026-12-09): a centered 300 px stack ran under the
+   score, so the objective distance hid behind the points. The stack now fits between the speed readout
+   (left edge + 176) and the score column (right edge - 192): centered when there is room, else pushed
+   left, and never wider than the gap. Its stars go to the left end so the objective cell fits beside them. */
+@media (min-height: 301px) and (max-height: 380px) and (max-width: 779px) {
+  .rw-stack {
+    --sw: min(300px, calc(100vw - var(--rw-sl) - var(--rw-sr) - 368px));
+    width: var(--sw); margin-left: 0;
+    left: max(calc(var(--rw-sl) + 176px), min(calc(50vw - var(--sw) / 2), calc(100vw - var(--rw-sr) - 192px - var(--sw))));
+  }
+  .rw-wanted { left: 0; margin-left: 0; width: 124px; }
+  .rw-cool { width: 124px; }
+  .rw-msg { font-size: 13px; padding: 0 8px; }
+}
 /* Short screens (300 px high or less): the stack ends 8 px left of the fan's third column (V - 232), the
    stars move to the left end of the status row so the objective cell fits beside them; the score is 24
    high; the combo line and the Full mode ammo panel are dropped (the score toast and FIRE's count carry them). */
