@@ -24,7 +24,7 @@ Still wrong:
 - Not played on a phone. Proof is node tests and the touch and feel scripts.
 What:
 - Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
-- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), wheels to full lock in 0.07 s (`lockRate` 14, inside the owner's 0.05 to 0.075 s band), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
 - Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
 
 | wheel | 30% | 50% | 70% | 90% | full |

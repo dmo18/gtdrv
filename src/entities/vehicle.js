@@ -494,7 +494,7 @@ const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arca
 const HANDLING = {
   arcade: {
     planted: true, lat: [1.6, 1.25], latV: [35, 75], lockDeg: 40, lockV: [15, 25], yawTau: 0.04, plantK: 2,
-    lockRate: 14, returnRate: 16, knockTau: 0.08, knockK: 0.45,
+    lockRate: 18, returnRate: 16, knockTau: 0.08, knockK: 0.45,
     hbSlide: 0.6, hbRate: 2.2, hbV: [3, 8], hbCourse: 0.85, hbDrag: 0.3, hbRec: 0.12, hbRecMin: 0.5,
     psIn: 0.6, psV: [23, 30], psSlide: 0.17, psRate: 1.2, psCourse: 1.15, psDrag: 0.55,
   },
