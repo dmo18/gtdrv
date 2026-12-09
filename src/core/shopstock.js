@@ -38,32 +38,36 @@ export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-')).m
 // Outfits: the colors and cut of the player's body (render/personmesh.js
 // palette fields). `street` is what a new game wears; it is free.
 export const OUTFITS = [
-  { id: 'street', name: 'Street', look: { shirt: 0xe2733a, trousers: 0x2b3440, outfit: 'tee', hairStyle: 'short' } },
-  { id: 'beach', name: 'Beach day', look: { shirt: 0x38b6a6, trousers: 0xf3ead8, outfit: 'tank', legs: 'shorts', hairStyle: 'short' } },
+  // The hero's own look: a coral camp shirt with a turquoise and yellow chest
+  // band, open over a deep purple tee, sand cargo shorts, white sneakers, sunset
+  // shades pushed up, a thin gold chain.
+  { id: 'street', name: 'Street', look: { shirt: 0xff5e5b, trousers: 0xcbb68e, outfit: 'tee', camp: true, inner: 0x2b1550, pattern: 'band', accent: 0x19c3c0, accent2: 0xffd23f, legs: 'shorts', shoes: 0xf6f4ef, chain: 0xf0c048, shades: 0xff8a2b } },
+  { id: 'beach', name: 'Beach day', look: { shirt: 0x38b6a6, trousers: 0xf3ead8, outfit: 'tank', legs: 'shorts' } },
   { id: 'deco', name: 'Deco pastel', look: { shirt: 0xf4b6c8, trousers: 0xf2f0e6, outfit: 'tee', hairStyle: 'cap', hat: 0x8fd6cf } },
-  { id: 'night', name: 'Night out', look: { shirt: 0x16181d, trousers: 0x1f2026, outfit: 'jacket', inner: 0xb03a5e, hairStyle: 'short' } },
+  { id: 'night', name: 'Night out', look: { shirt: 0x16181d, trousers: 0x1f2026, outfit: 'jacket', inner: 0xb03a5e } },
   { id: 'track', name: 'Track suit', look: { shirt: 0xc21f1f, trousers: 0xc21f1f, outfit: 'hoodie', hairStyle: 'cap', hat: 0xf0f0ee } },
   { id: 'linen', name: 'Linen', look: { shirt: 0xf2efe4, trousers: 0xc9b48a, outfit: 'long', hairStyle: 'cap', hat: 0xd8c79a } },
-  { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0, hairStyle: 'short' } },
+  { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0 } },
 ];
 // Story outfits (docs/DESIGN_PLAY.md 3.3): handed over by a mission, worn at
 // once, never sold (wallet.js GRANT_ONLY); changed at a safehouse door or at
 // Seagrape Threads, where an owned one is on the rail with the rest.
 export const STORY_OUTFITS = [
-  { id: 'bowling', name: 'Bowling shirt', look: { shirt: 0xff9a3c, trousers: 0x2b2f3a, outfit: 'tee', hairStyle: 'short' } },
-  { id: 'valet', name: 'Valet jacket', look: { shirt: 0x8a1f2a, trousers: 0x17181c, outfit: 'jacket', inner: 0xf2f0ea, hairStyle: 'short' } },
+  { id: 'bowling', name: 'Bowling shirt', look: { shirt: 0xff9a3c, trousers: 0x2b2f3a, outfit: 'tee' } },
+  { id: 'valet', name: 'Valet jacket', look: { shirt: 0x8a1f2a, trousers: 0x17181c, outfit: 'jacket', inner: 0xf2f0ea } },
   { id: 'stunt', name: 'Stunt jumpsuit', look: { shirt: 0xf2f2f0, trousers: 0xf2f2f0, outfit: 'long', hairStyle: 'cap', hat: 0xc21f1f } },
-  { id: 'gold', name: 'Gold jumpsuit', look: { shirt: 0xd9a520, trousers: 0xd9a520, outfit: 'long', hairStyle: 'short' } },
+  { id: 'gold', name: 'Gold jumpsuit', look: { shirt: 0xd9a520, trousers: 0xd9a520, outfit: 'long' } },
   { id: 'press', name: 'Press vest', look: { shirt: 0x4a5640, trousers: 0xb9a27a, outfit: 'jacket', inner: 0xe8e4d8, hairStyle: 'cap', hat: 0x4a5640 } },
   { id: 'aviator', name: 'Aviator', look: { shirt: 0x6a4428, trousers: 0x3a3f2e, outfit: 'jacket', inner: 0xe8e2d0, hairStyle: 'cap', hat: 0x6a4428 } },
   // The 3 star trophy (DESIGN_PLAY.md 3.4, core/sidejobs.js TROPHIES): handed over at the first 3 star escape.
-  { id: 'mostwanted', name: 'Most Wanted shirt', look: { shirt: 0xd8262e, trousers: 0x1b1d24, outfit: 'tee', hairStyle: 'short' } },
+  { id: 'mostwanted', name: 'Most Wanted shirt', look: { shirt: 0xd8262e, trousers: 0x1b1d24, outfit: 'tee' } },
 ];
 export const ALL_OUTFITS = OUTFITS.concat(STORY_OUTFITS);
 const OUTFIT_BY_ID = Object.fromEntries(ALL_OUTFITS.map((o) => [o.id, o]));
 export const outfitOf = (id) => OUTFIT_BY_ID[id] || OUTFIT_BY_ID.street;
 // The player's own skin and hair never change with the clothes.
-export const PLAYER_BASE = { skin: 0xc68e62, hair: 0x2a1c14 };
+// `hero` gives every outfit the player's own hands and haircut.
+export const PLAYER_BASE = { skin: 0xc68e62, hair: 0x2a1c14, hero: true, hairStyle: 'quiff' };
 /** The person palette for an outfit id (an unknown id reads as the street clothes). */
 export const outfitLook = (id) => ({ ...PLAYER_BASE, ...outfitOf(id).look });
 

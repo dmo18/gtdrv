@@ -5,7 +5,7 @@
 import { createRng } from '../core/rng.js';
 import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
-import { lookOf } from './miamilook.js';
+import { lookOf, CROWN_LIT } from './miamilook.js';
 import { softStrip } from './lotmesh.js';
 
 export function shade(hex, f) {
@@ -178,6 +178,13 @@ function tower(C, b) {
   const floorH = style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25;
   const trim = L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
+  // Downtown towers on the real map: their own skyline kit (skyTower).
+  if (L && L.tower && !fronted) {
+    skyTower(C, b, L, rng);
+    if (b.billboard) billboard(C, b, h);
+    return;
+  }
+
   // Ground floor: shopfronts onto streets, blank service walls behind.
   // (Miami Beach deco: lobby and shop glass on every side that faces a street.)
   const decoMask = L && L.deco && !fronted ? decoSides(C.city, b, DECO_RUNS) : 0;
@@ -258,6 +265,372 @@ function tower(C, b) {
   }
 
   if (b.billboard) billboard(C, b, h);
+}
+
+// ---- Downtown towers (L.tower, miamilook.js) ----------------------------
+// A modern glass skyline: lobby and shop glass on the street sides under
+// a white slab band, a podium the tower steps in from, setbacks,
+// chamfered or rounded corners on lone glass towers, wrap-round
+// balconies (white slab edges, glass rails) on residential glass, and a
+// crown (roof plant and antennas, a glass lantern, a stepped glass
+// crown, a glass crown screen or a spire) with a band of light in a
+// brand color: lit at night, and glow points carry it across the city.
+// The shape is a pure function of the box and its look (towerPlan), so
+// the far level (realcity.js) draws the same silhouette.
+
+const TOWER_RUNS = new Float32Array(8);
+const PODIUM = [0xd8d4cc, 0xcfd2d4, 0xe2ddd2, 0xbfc4c8];
+const GRANITE = 0x4c5056;
+
+// Tiers ({ i inset, y0, y1, pod }), ground floor height, corner radius
+// (rc, nseg segments a corner) and crown sizes of a tower box.
+export function towerPlan(b, L) {
+  const rng = createRng((b.vseed ^ 0x7a3c19) >>> 0);
+  const { x0, z0, x1, z1, h } = b;
+  const glass = L.style === 'glass';
+  const floorH = glass ? 3.7 : L.style === 'office' ? 3.5 : 3.25;
+  const minDim = Math.min(x1 - x0, z1 - z0);
+  const gf = Math.min(glass ? 5.6 : 4.8, h * 0.3);
+  const tiers = [];
+  let y = gf, i = 0;
+  if (L.podium) {
+    const top = Math.min(h * 0.32, gf + L.podium * 3.4);
+    tiers.push({ i: 0, y0: gf, y1: top, pod: true });
+    y = top;
+    i = Math.min(4.5, minDim * 0.14);
+  }
+  const ia = i + rng.range(2, 3.2), ib = ia + rng.range(1.6, 2.6);
+  if (L.setback && minDim - 2 * ib > 10) {
+    const ya = y + (h - y) * rng.range(0.55, 0.7), yb = y + (h - y) * rng.range(0.82, 0.9);
+    tiers.push({ i, y0: y, y1: ya, pod: false }, { i: ia, y0: ya, y1: yb, pod: false }, { i: ib, y0: yb, y1: h, pod: false });
+  } else tiers.push({ i, y0: y, y1: h, pod: false });
+  const t = tiers[tiers.length - 1];
+  const m = Math.min(x1 - x0, z1 - z0) - 2 * t.i;
+  const rc = L.corner === 1 ? Math.min(3.2, m * 0.16) : L.corner === 2 ? Math.min(7, m * 0.24) : 0;
+  // The lantern a squarish block on the middle of the roof (an
+  // elongated roof keeps some length), the second step 60 % of it.
+  const w = x1 - x0 - 2 * t.i, d = z1 - z0 - 2 * t.i;
+  const f1 = L.crown === 4 ? 0.42 : 0.62;
+  const lw = Math.min(w, m * 1.4) * f1, ld = Math.min(d, m * 1.4) * f1;
+  const crown = { kind: L.crown, kx1: (w - lw) / 2, kz1: (d - ld) / 2, h1: floorH * (2 + rng.int(0, 1)), kx2: (w - lw * 0.6) / 2, kz2: (d - ld * 0.6) / 2, h2: floorH * 2, spire: 0 };
+  if (crown.kind === 3) crown.h1 = floorH * (L.crownH || 2);
+  if (crown.kind === 4) { crown.h1 = floorH * 1.5; crown.spire = Math.min(60, h * rng.range(0.12, 0.2)); }
+  if (m < 12 && (crown.kind === 1 || crown.kind === 2 || crown.kind === 4)) crown.kind = L.solo ? 3 : 0;
+  return { gf, floorH, tiers, rc, nseg: L.corner === 2 ? 3 : 1, crown };
+}
+
+// The outline of a rectangle with chamfered (nseg 1) or rounded corners
+// of radius rc, as points in wall order (each wall from a point to the
+// next is seen from outside, as sidesOf); rc 0: the four corners.
+// Into TP (x, z pairs); returns the point count.
+export const TP = new Float32Array(2 * 4 * 8);
+export function towerOutline(x0, z0, x1, z1, rc, nseg, out = TP) {
+  if (!(rc > 0.05)) {
+    out[0] = x0; out[1] = z1; out[2] = x1; out[3] = z1; out[4] = x1; out[5] = z0; out[6] = x0; out[7] = z0;
+    return 4;
+  }
+  let n = 0;
+  for (let c = 0; c < 4; c++) {
+    const cx = c < 2 ? x1 - rc : x0 + rc, cz = c === 0 || c === 3 ? z1 - rc : z0 + rc, a0 = Math.PI / 2 - (c * Math.PI) / 2;
+    for (let j = 0; j <= nseg; j++) {
+      const a = a0 - ((Math.PI / 2) * j) / nseg;
+      out[n++] = cx + rc * Math.cos(a);
+      out[n++] = cz + rc * Math.sin(a);
+    }
+  }
+  return n / 2;
+}
+
+// Facade walls round an outline: whole bays on every wall (a short
+// corner wall gets one), the night windows' building and wall numbers
+// in the whole-number offsets (facadeWalls).
+function outlineFacade(B, pts, n, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1) {
+  const floors = Math.max(1, Math.round((y1 - y0) / floorH));
+  const vo = rng.int(0, 3) / 4 + 64 * (facadeKey(pts[0], pts[1], Math.round(y0)) & 15);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = pts[2 * i], az = pts[2 * i + 1], bx = pts[2 * j], bz = pts[2 * j + 1];
+    const L = Math.hypot(bx - ax, bz - az);
+    if (L < 0.05) continue;
+    const nb = Math.max(1, Math.round(L / bay));
+    const uo = (i & 3) / 4 + 16 * (facadeKey(bx, bz, i + 1) & 63);
+    B.wall(ax, az, bx, bz, y0, y1, color, uo, vo, uo + nb / 4, vo + floors / 4, s0, s1);
+  }
+  return floors;
+}
+// Plain walls round an outline, pushed o out (outward facing), or its
+// inside (inward: a parapet's or crown screen's back).
+function outlineWalls(B, pts, n, y0, y1, color, o = 0, inward = false, s0 = 1, s1 = s0) {
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = pts[2 * i], az = pts[2 * i + 1], bx = pts[2 * j], bz = pts[2 * j + 1];
+    const L = Math.hypot(bx - ax, bz - az);
+    if (L < 0.05) continue;
+    // Out of the outline: (-dz, dx) / L, as wall() faces.
+    const ox = (-(bz - az) / L) * o, oz = ((bx - ax) / L) * o;
+    if (inward) B.wall(bx + ox, bz + oz, ax + ox, az + oz, y0, y1, color, 0, 0, 1, 1, s0, s1);
+    else B.wall(ax + ox, az + oz, bx + ox, bz + oz, y0, y1, color, 0, 0, 1, 1, s0, s1);
+  }
+}
+// The outline filled at height y, facing up (a fan from its middle).
+function outlineFlat(B, pts, n, y, color, s = 1) {
+  let mx = 0, mz = 0;
+  for (let i = 0; i < n; i++) { mx += pts[2 * i]; mz += pts[2 * i + 1]; }
+  mx /= n; mz /= n;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    B.tri(mx, y, mz, pts[2 * i], y, pts[2 * i + 1], pts[2 * j], y, pts[2 * j + 1], color, 0, 1, 0, 0, 0, 0, 0, 0, 0, s);
+  }
+}
+// A band of light round an outline, o out, in one of the details
+// atlas's lit cells (brand colors: pale by day, lit at night), and glow
+// points along it (the whole-map pass keeps them: realcity.js).
+function litBand(C, b, pts, n, y0, y1, k, o = 0.08) {
+  if (k < 0) return;
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const r = C.R && C.R['lit' + k];
+  if (r) {
+    const D = C.detail.at(cx, cz);
+    const u = (r.u0 + r.u1) / 2, v = (r.v0 + r.v1) / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ax = pts[2 * i], az = pts[2 * i + 1], bx = pts[2 * j], bz = pts[2 * j + 1];
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 0.05) continue;
+      const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      D.quad(ax + nx * o, y0, az + nz * o, bx + nx * o, y0, bz + nz * o, bx + nx * o, y1, bz + nz * o, ax + nx * o, y1, az + nz * o, WHITE, nx, 0, nz, u, v, u, v);
+    }
+  }
+  if (!C.glows) return;
+  const c = CROWN_LIT[k], gr = ((c >> 16) & 255) / 255, gg = ((c >> 8) & 255) / 255, gb = (c & 255) / 255;
+  const y = (y0 + y1) / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = pts[2 * i], az = pts[2 * i + 1], bx = pts[2 * j], bz = pts[2 * j + 1];
+    const L = Math.hypot(bx - ax, bz - az);
+    const m = Math.max(1, Math.round(L / 4.5));
+    for (let q = 0; q < m; q++) {
+      const t = (q + 0.5) / m;
+      C.glows.push({ x: ax + (bx - ax) * t, y, z: az + (bz - az) * t, r: gr, g: gg, b: gb, size: 4.2, sky: true });
+    }
+  }
+}
+// Upright light strips up the corners of a crown (the outline's corners
+// where the wall turns by more than 30 degrees).
+function litCorners(C, b, pts, n, y0, y1, k) {
+  if (k < 0 || !C.R || !C.R['lit' + k] || y1 - y0 < 1) return;
+  const r = C.R['lit' + k], u = (r.u0 + r.u1) / 2, v = (r.v0 + r.v1) / 2;
+  const D = C.detail.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = (i + n - 1) % n, j = (i + 1) % n;
+    const x = pts[2 * i], z = pts[2 * i + 1];
+    let ux = x - pts[2 * p], uz = z - pts[2 * p + 1], wx = pts[2 * j] - x, wz = pts[2 * j + 1] - z;
+    const lu = Math.hypot(ux, uz) || 1, lw = Math.hypot(wx, wz) || 1;
+    ux /= lu; uz /= lu; wx /= lw; wz /= lw;
+    if (ux * wx + uz * wz > 0.87) continue;
+    // A strip 0.5 m wide each way round the corner, 0.1 m out.
+    const ax = x - ux * 0.5 - uz * 0.1, az = z - uz * 0.5 + ux * 0.1;
+    const bx = x - wz * 0.1 + wx * 0.5, bz = z + wx * 0.1 + wz * 0.5;
+    const cx = x + (-uz - wz) * 0.1, cz = z + (ux + wx) * 0.1;
+    D.quad(ax, y0, az, cx, y0, cz, cx, y1, cz, ax, y1, az, WHITE, -uz, 0, ux, u, v, u, v);
+    D.quad(cx, y0, cz, bx, y0, bz, bx, y1, bz, cx, y1, cz, WHITE, -wz, 0, wx, u, v, u, v);
+  }
+}
+
+// Antennas and a dish on a roof (Normal and High detail).
+function antennas(C, b, x0, z0, x1, z1, y, rng, n) {
+  const P = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1);
+  for (let i = 0; i < n; i++) {
+    const ax = rng.range(x0 + 1.5, x1 - 1.5), az = rng.range(z0 + 1.5, z1 - 1.5), ah = rng.range(4, 11);
+    P.cyl(ax, az, y, y + ah, 0.12, 0.05, 4, 0xc8ccd0);
+    P.box(ax - 0.25, az - 0.25, ax + 0.25, az + 0.25, y + ah * 0.55, y + ah * 0.55 + 0.9, 0xdcdedf);
+  }
+  if (rng.chance(0.6)) {
+    const dx = rng.range(x0 + 2, x1 - 2), dz = rng.range(z0 + 2, z1 - 2);
+    P.cyl(dx, dz, y, y + 1.2, 0.12, 0.12, 4, 0x9a9ea2);
+    P.cyl(dx, dz, y + 1.2, y + 1.6, 0.2, 1.1, 8, 0xe8e8e6, false);
+  }
+}
+
+// Street level: shop and lobby glass on the street sides (decoSides: the
+// real map's blocks are not citygen's), a lobby canopy on the main one,
+// dark granite on the service sides, a white slab band over it all.
+function towerBase(C, b, L, gf, rng) {
+  const { x0, z0, x1, z1 } = b;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const P = C.plain.at(cx, cz), S = C.shopfront.at(cx, cz), TR = (C.trim || C.plain).at(cx, cz);
+  const ds = decoSides(C.city, b, TOWER_RUNS);
+  let mask = ds & 15, main = (ds >> 4) & 15;
+  const sides = sidesOf(x0, z0, x1, z1);
+  if (!mask) {
+    const s = sides.reduce((a, q) => (q.L > a.L ? q : a));
+    mask = s.m; main = s.m;
+  }
+  if (!main) for (const s of sides) if (mask & s.m) { main = s.m; break; }
+  for (const s of sides) {
+    if ((mask & s.m) && s.L >= 5) {
+      const n = Math.max(1, Math.round(s.L / 4));
+      const uo = rng.int(0, 3) / 4;
+      span(S, s, 0, s.L, 0.16, gf, 0, L.trim, uo, 0, uo + n / 4, 1, 0.7, 1);
+      if (s.m === main && s.L >= 10) {
+        const w = Math.min(s.L * 0.6, 16), mid = s.L / 2;
+        slab(P, s, mid - w / 2, mid + w / 2, 3.4, gf - 0.55, gf - 0.15, L.trim, shade(L.trim, 0.5));
+        const r = C.R && C.R.glow;
+        if (r) {
+          const u = (r.u0 + r.u1) / 2, v = (r.v0 + r.v1) / 2, D = C.detail.at(cx, cz);
+          // A strip of warm light under the canopy's front edge.
+          D.quad(px(s, mid - w / 2 + 0.3, 3.1), gf - 0.56, pz(s, mid - w / 2 + 0.3, 3.1), px(s, mid + w / 2 - 0.3, 3.1), gf - 0.56, pz(s, mid + w / 2 - 0.3, 3.1), px(s, mid + w / 2 - 0.3, 2.8), gf - 0.56, pz(s, mid + w / 2 - 0.3, 2.8), px(s, mid - w / 2 + 0.3, 2.8), gf - 0.56, pz(s, mid - w / 2 + 0.3, 2.8), 0xfff0d8, 0, -1, 0, u, v, u, v);
+        }
+      } else if (s.L >= 8) shopRow(C, b, s, gf, rng);
+    } else span(P, s, 0, s.L, 0.16, gf, 0, GRANITE, 0, 0, 1, 1, 0.6, 0.95);
+  }
+  // Plinth, and the white slab band over the ground floor.
+  TR.walls(x0 - 0.08, z0 - 0.08, x1 + 0.08, z1 + 0.08, 0.16, 0.5, 0x8a8e92, 1, 1, 0.62, 0.9);
+  P.walls(x0 - 0.18, z0 - 0.18, x1 + 0.18, z1 + 0.18, gf - 0.05, gf + 0.45, L.trim, 1, 1, 0.82, 1);
+  P.ring(x0 - 0.18, z0 - 0.18, x1 + 0.18, z1 + 0.18, 0.2, gf + 0.45, L.trim);
+}
+
+// Wrap-round balconies on a residential glass tier: a white slab edge
+// and a glass rail every floor on all four sides, each side's run
+// carried round the corner at its end (Normal and High detail).
+function wrapBalconies(C, b, x0, z0, x1, z1, y0, y1, floors, trim) {
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const P = C.plain.at(cx, cz, 1), D = C.detail.at(cx, cz, 1);
+  const r = C.R && C.R.rail;
+  const fh = (y1 - y0) / floors, o = 1.4, under = shade(trim, 0.62);
+  const top = Math.min(floors, 48);
+  for (const s of sidesOf(x0, z0, x1, z1)) {
+    if (s.L < 6) continue;
+    for (let f = 1; f < top; f++) {
+      const y = y0 + f * fh;
+      slab(P, s, 0, s.L + o, o, y - 0.22, y, trim, under, true);
+      if (r) panel(D, s, 0, s.L + o, y, y + 1.05, o - 0.04, 0xa8d8e0, r);
+    }
+  }
+}
+
+function skyTower(C, b, L, rng) {
+  const { x0, z0, x1, z1, h } = b;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const style = L.style, glass = style === 'glass';
+  const F = C[style].at(cx, cz), P = C.plain.at(cx, cz);
+  const plan = towerPlan(b, L);
+  const { gf, floorH, tiers } = plan;
+  const bay = glass ? 3 : style === 'office' ? 3.4 : 3.6;
+  const trim = L.trim, tint = L.tint;
+  towerBase(C, b, L, gf, rng);
+  const last = tiers.length - 1;
+  let floors = 1;
+  for (let k = 0; k <= last; k++) {
+    const t = tiers[k];
+    const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
+    if (t.pod) {
+      // Podium: light concrete with ribbon glass (the office facade).
+      const col = PODIUM[(b.vseed >>> 4) & 3];
+      facadeWalls(C.office.at(cx, cz), ax0, az0, ax1, az1, t.y0, t.y1, col, 3.4, 3.4, rng, 1, 1);
+      const nx = tiers[k + 1].i;
+      // Roof terrace round the tower: paving, a white edge, glass rail, planters.
+      P.ring(ax0, az0, ax1, az1, nx + 0.05, t.y1, 0xcfcac0, 1, 0.75);
+      P.walls(ax0 - 0.15, az0 - 0.15, ax1 + 0.15, az1 + 0.15, t.y1 - 0.5, t.y1 + 0.3, trim, 1, 1, 0.85, 1);
+      railing(C, b, ax0 + 0.15, az0 + 0.15, ax1 - 0.15, az1 - 0.15, t.y1 + 0.3, 1.0);
+      const PN = C.plain.at(cx, cz, 1);
+      for (const s of sidesOf(ax0, az0, ax1, az1)) {
+        if (s.L < 14) continue;
+        for (const a of [s.L * 0.3, s.L * 0.7]) frameBox(PN, s, a - 1.6, a + 1.6, 0.8, 1.9, t.y1, t.y1 + 0.7, 0xa8a49a, 0x5f8a44);
+      }
+      continue;
+    }
+    const round = k === last && plan.rc > 0;
+    if (round) {
+      const n = towerOutline(ax0, az0, ax1, az1, plan.rc, plan.nseg);
+      floors = outlineFacade(F, TP, n, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.85, 1);
+    } else {
+      floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.85, 1);
+      relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
+      if (L.balconies === 3) wrapBalconies(C, b, ax0, az0, ax1, az1, t.y0, t.y1, floors, trim);
+    }
+    if (k < last) {
+      const nx = tiers[k + 1].i - t.i;
+      P.ring(ax0, az0, ax1, az1, nx + 0.05, t.y1, L.roof, 1, 0.6);
+      P.walls(ax0 - 0.1, az0 - 0.1, ax1 + 0.1, az1 + 0.1, t.y1 - 0.45, t.y1 + 0.3, trim, 1, 1, 0.9, 1);
+      railing(C, b, ax0 + nx, az0 + nx, ax1 - nx, az1 - nx, t.y1, 1.05);
+      if (L.lit >= 0 && k === last - 1) {
+        const n = towerOutline(ax0, az0, ax1, az1, 0, 1);
+        litBand(C, b, TP, n, t.y1 - 0.4, t.y1 + 0.25, L.lit, 0.14);
+      }
+    }
+  }
+  if (L.balconies === 2) balconies(C, b, L, tiers.filter((t) => !t.pod), gf, h, floors, trim);
+  towerCrown(C, b, L, plan, rng, F, bay, floorH);
+}
+
+// The top: roof, crown and light band (towerPlan's crown).
+function towerCrown(C, b, L, plan, rng, F, bay, floorH) {
+  const { x0, z0, x1, z1, h } = b;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const P = C.plain.at(cx, cz), PN = C.plain.at(cx, cz, 1);
+  const t = plan.tiers[plan.tiers.length - 1], c = plan.crown, trim = L.trim, tint = L.tint;
+  const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
+  const roofCol = L.roof, ry = h - 0.7;
+  const n = towerOutline(ax0, az0, ax1, az1, plan.rc, plan.nseg);
+  if (c.kind === 3) {
+    // Crown screen: the facade carries on past the roof, open on top.
+    outlineFacade(F, TP, n, h, h + c.h1, tint, bay, floorH, rng, 1, 1.08);
+    outlineWalls(P, TP, n, ry, h + c.h1, shade(tint, 0.55), 0.3, true);
+    outlineFlat(P, TP, n, ry, roofCol, 0.9);
+    outlineWalls(P, TP, n, h + c.h1, h + c.h1 + 0.35, trim, 0.02);
+    const m = Math.min(ax1 - ax0, az1 - az0) * 0.22;
+    PN.box(cx - m, cz - m, cx + m, cz + m, ry, ry + 3.6, 0xa8aaac, 0x8c8e90, 0.75, 1);
+    litBand(C, b, TP, n, h + c.h1 - 1.8, h + c.h1 - 0.15, L.lit);
+    litCorners(C, b, TP, n, h + 0.2, h + c.h1 - 1.8, L.lit);
+    return;
+  }
+  if (plan.rc > 0) {
+    // A rounded or chamfered roof: parapet, plant, antennas.
+    outlineFlat(P, TP, n, ry, roofCol, 0.9);
+    outlineWalls(P, TP, n, h - 0.05, h + 0.9, trim, 0.02);
+    outlineWalls(P, TP, n, ry, h + 0.9, shade(trim, 0.7), 0.3, true);
+    const m = Math.min(ax1 - ax0, az1 - az0) * 0.2;
+    PN.box(cx - m, cz - m, cx + m, cz + m, ry, ry + 3.4, 0xa8aaac, 0x8c8e90, 0.75, 1);
+    antennas(C, b, cx - m, cz - m, cx + m, cz + m, ry + 3.4, rng, 2);
+    litBand(C, b, TP, n, h - 0.6, h + 0.75, L.lit);
+    return;
+  }
+  flatRoof(C, b, ax0, az0, ax1, az1, h, trim, rng, {
+    cornice: 0.06,
+    plant: c.kind === 0 && h > 45,
+    mast: c.kind === 0 && h > 72 ? h * rng.range(0.08, 0.15) : 0,
+    roofCol,
+    rail: false,
+  });
+  if (c.kind === 0) {
+    antennas(C, b, ax0, az0, ax1, az1, ry, rng, 1 + rng.int(0, 2));
+    const n4 = towerOutline(ax0, az0, ax1, az1, 0, 1);
+    litBand(C, b, TP, n4, h - 2.1, h - 0.45, L.lit, 0.1);
+    return;
+  }
+  // Glass lantern (1), stepped crown (2), spire on a lantern (4).
+  let kx = c.kx1, kz = c.kz1, y = ry, top = h + c.h1;
+  for (let step = 0; step < (c.kind === 2 ? 2 : 1); step++) {
+    const lx0 = ax0 + kx, lz0 = az0 + kz, lx1 = ax1 - kx, lz1 = az1 - kz;
+    facadeWalls(F, lx0, lz0, lx1, lz1, y, top, tint, bay, floorH, rng, 1, 1.1);
+    P.ring(lx0 - 0.1, lz0 - 0.1, lx1 + 0.1, lz1 + 0.1, 0.4, top + 0.35, trim);
+    P.walls(lx0 - 0.1, lz0 - 0.1, lx1 + 0.1, lz1 + 0.1, top - 0.1, top + 0.35, trim, 1, 1, 0.9, 1);
+    P.flat(lx0 + 0.3, lz0 + 0.3, lx1 - 0.3, lz1 - 0.3, top + 0.1, roofCol, 0.9);
+    const n4 = towerOutline(lx0, lz0, lx1, lz1, 0, 1);
+    litBand(C, b, TP, n4, top - 1.8, top - 0.2, L.lit, 0.08);
+    litCorners(C, b, TP, n4, y + 0.3, top - 1.8, L.lit);
+    y = top;
+    kx = c.kx2; kz = c.kz2;
+    top = y + c.h2;
+  }
+  if (c.kind === 4 && c.spire > 0) {
+    const sy = h + c.h1 + 0.35;
+    P.cyl(cx, cz, sy, sy + 3, 1.6, 1.1, 8, 0xd0d4d8);
+    P.cyl(cx, cz, sy + 3, sy + 3 + c.spire, 0.9, 0.06, 6, 0xe4e6e8);
+    if (C.glows) C.glows.push({ x: cx, y: sy + 3 + c.spire, z: cz, r: 1, g: 0.12, b: 0.08, size: 2.8 });
+    C.glow.at(cx, cz).box(cx - 0.15, cz - 0.15, cx + 0.15, cz + 0.15, sy + 2.8 + c.spire, sy + 3.2 + c.spire, 0xff3020);
+  } else if (c.kind === 1) antennas(C, b, ax0 + kx, az0 + kz, ax1 - kx, az1 - kz, h + c.h1 + 0.1, rng, 1);
 }
 
 // ---- Miami map structure (only with a look from miamilook.js) ----------

@@ -12,6 +12,7 @@
 // MeshBuilder-like objects (`B.key.at(x, z)`), so node tests run them.
 // Every consumer treats a city without lots (the island) as "no lots".
 import { lotStamps } from './props.js';
+import { drawTower, drawUmbrella, drawLounger, decoLamp } from './beachmesh.js';
 import { bayCar, bayRooms } from '../world/collision.js';
 import { LOT_CAR_MIX, LOT_CAR_SPECS, LOT_MIX_IDX, lotCarColor, bayPose } from '../world/baycars.js';
 import { lotDressCache, lotFill, dressLot } from '../world/lots.js';
@@ -382,7 +383,6 @@ const HEDGE = 0x46633a, WALLS = [0xe6dccb, 0xd4d0c8, 0xf0e8da, 0xc4b8a4], CONTAI
 // Lifeguard tower colors (docs/DESIGN_SB.md "District styles": the beach strip).
 // `v` of a path that is the beach promenade (coral pavers; world/lots.js).
 const PROMENADE_V = 9;
-const LIFEGUARD = [0xf6c9c0, 0xbfe3dc, 0xf9e2a8, 0xc9d8f2, 0xf4d3e2, 0xd9efc2];
 const TOWELS = [0xd8452c, 0x2c7fb8, 0xf0c030, 0x2fa88a, 0xf4f0e6, 0xe07aa0];
 // Leaf colors of hedges, shrubs and beds; a bed now and then flowers.
 const SHRUB_GREENS = [0x3f6c32, 0x4a7a3a, 0x3a6230, 0x5a8a3a, 0x44703a, 0x6a8a3c, 0x365e3a, 0x4e7e46];
@@ -665,6 +665,19 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
         const col = f.kind === 'drive' ? (f.v % 2 ? 0xb4aea2 : 0x9a9690) : f.kind === 'loading' ? 0xb8b4aa : f.v === PROMENADE_V ? 0xe2b9a4 : lot.type === 'beach' ? 0xc8b48a : 0xd6cdb8;
         orientedQuad(pv, x - ca * hl - sa * hw, z - sa * hl + ca * hw, x + ca * hl - sa * hw, z + sa * hl + ca * hw,
           x + ca * hl + sa * hw, z + sa * hl - ca * hw, x - ca * hl + sa * hw, z - sa * hl - ca * hw, FLAT_Y, col);
+        if (f.v === PROMENADE_V && f.kind === 'path') {
+          // The promenade's Deco trim: a darker coral band down each edge
+          // and a turquoise and sand inlay down the middle, a hair above.
+          for (const e of [-1, 1]) {
+            const o = e * (hw - 0.45), bx = x - sa * o, bz = z + ca * o, w2 = 0.16;
+            orientedQuad(pv, bx - ca * hl - sa * w2, bz - sa * hl + ca * w2, bx + ca * hl - sa * w2, bz + sa * hl + ca * w2,
+              bx + ca * hl + sa * w2, bz + sa * hl - ca * w2, bx - ca * hl + sa * w2, bz - sa * hl - ca * w2, FLAT_Y + 0.008, 0xc7705e);
+          }
+          for (let t = -hl + 1.4; t < hl - 0.6; t += 2.6) {
+            const px = x + ca * t, pz = z + sa * t, r = 0.42;
+            orientedQuad(pv, px - ca * r, pz - sa * r, px - sa * r, pz + ca * r, px + ca * r, pz + sa * r, px + sa * r, pz - ca * r, FLAT_Y + 0.008, (Math.round(t * 10) & 1) ? 0x3fb8b0 : 0x5cc4bc);
+          }
+        }
         if (f.kind === 'loading') {
           // Yellow hatching across the pad.
           const lb = C.paint.at(x, z);
@@ -741,9 +754,18 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
       case 'bin': stamps.bin(x, z, y, h, (f.v % 8) / 8); break;
       case 'bench': stamps.bench(x, z, y, h); break;
       case 'planter': stamps.planter(x, z, y, h, (f.v % 8) / 8); break;
-      case 'lamp': stamps.lamp(x, z, y, h, f.h || 6); break;
+      case 'lamp':
+        if (f.v === PROMENADE_V) decoLamp(S, C.glow ? C.glow.at(x, z) : null, x, z, y);
+        else stamps.lamp(x, z, y, h, f.h || 6);
+        break;
       case 'bollard': stamps.bollard(x, z, y); break;
-      case 'umbrella': stamps.umbrella(x, z, y, (f.v % 6) / 6); break;
+      case 'umbrella':
+        // On the beach strip's sand: the striped beach umbrella, seen from afar.
+        if (lot.type === 'beach' && C.city && C.city.beachStrip) {
+          drawUmbrella(S, x, z, y, f.v, x * 0.37, C.solid.at(x, z, 1));
+          C.ao.at(x, z).aoDisc(x + 0.15, z + 0.1, 1.5, y + 0.044, 0.7, 8);
+        } else stamps.umbrella(x, z, y, (f.v % 6) / 6);
+        break;
       case 'stack': {
         // Shipping containers, 2.6 m a tier.
         const tiers = Math.max(1, Math.round((f.h || 2.6) / 2.6));
@@ -781,31 +803,16 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
         P.obox(x, z, 0.04, 0.6, y + 1.5, y + 2.3, h, f.v % 2 ? 0x1f55a8 : 0xf2f0e6, 0xd8d8d0);
         break;
       }
-      case 'lifeguard': {
-        // A lifeguard tower: a pastel hut on four posts, a deck with a
-        // rail toward the water (the heading), a ramp behind (about 70
-        // triangles; drawn to the far level, as a cabin is).
-        const sol = C.solid.at(x, z);
-        const body = LIFEGUARD[f.v % LIFEGUARD.length], trim = LIFEGUARD[(f.v + 2) % LIFEGUARD.length];
-        for (let k = 0; k < 4; k++) {
-          const u = k & 1 ? 1.25 : -1.25, q = k & 2 ? 1.25 : -1.25;
-          sol.obox(x + ca * u - sa * q, z + sa * u + ca * q, 0.1, 0.1, y, y + 1.5, h, 0xf2efe6);
-        }
-        sol.obox(x + ca * 0.4, z + sa * 0.4, 1.9, 1.6, y + 1.5, y + 1.65, h, 0xf2efe6, 0xe6dcc6);
-        sol.obox(x - ca * 0.3, z - sa * 0.3, 1.15, 1.3, y + 1.65, y + 3.5, h, body, body);
-        sol.obox(x - ca * 0.2, z - sa * 0.2, 1.5, 1.6, y + 3.5, y + 3.68, h, trim, trim);
-        P.obox(x + ca * 0.86, z + sa * 0.86, 0.02, 0.7, y + 2.3, y + 3.1, h, 0x2c3e50);
-        P.obox(x + ca * 2.25, z + sa * 2.25, 0.04, 1.6, y + 2.4, y + 2.5, h, trim);
-        P.obox(x - ca * 2.6, z - sa * 2.6, 1.2, 0.5, y + 0.7, y + 0.82, h, 0xe6dcc6);
+      case 'lifeguard':
+        // A lifeguard tower (render/beachmesh.js drawTower): an original
+        // pastel Deco tower on posts, its cabin one of three shapes, a ramp
+        // behind, flags on the roof; drawn to the middle level, as a cabin is.
+        drawTower(S, C.ao ? C.ao.at(x, z) : null, x, z, y, h, f.v);
         break;
-      }
-      case 'lounger': {
-        // A beach lounge chair: a low bed and a raised back.
-        const col = f.v % 2 ? 0xf4f0e6 : 0x2fa7b8;
-        P.obox(x, z, hl || 0.95, hw || 0.32, y + 0.22, y + 0.3, h, col, col);
-        P.obox(x - ca * (hl || 0.95) * 0.8, z - sa * (hl || 0.95) * 0.8, 0.22, hw || 0.32, y + 0.3, y + 0.62, h, col, col);
+      case 'lounger':
+        // A beach lounge chair: a white frame, a cushion in its umbrella's colors, a raised back.
+        drawLounger(C.solid.at(x, z, 1), x, z, y, h, f.l || 1.9, ((f.v >> 1) << 2) | (f.v & 1));
         break;
-      }
       case 'towel': {
         const col = TOWELS[f.v % TOWELS.length];
         P.obox(x, z, hl || 0.9, hw || 0.45, y, y + 0.03, h, col, col);
