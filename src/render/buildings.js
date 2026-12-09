@@ -179,7 +179,7 @@ function tower(C, b) {
   const trim = L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
   // Downtown towers on the real map: their own skyline kit (skyTower).
-  if (L && L.tower && !fronted) {
+  if (L && L.tower && !fronted && !L.roofShape) {
     skyTower(C, b, L, rng);
     if (b.billboard) billboard(C, b, h);
     return;
@@ -189,7 +189,10 @@ function tower(C, b) {
   // (Miami Beach deco: lobby and shop glass on every side that faces a street.)
   const decoMask = L && L.deco && !fronted ? decoSides(C.city, b, DECO_RUNS) : 0;
   const S = C.shopfront.at(cx, cz);
-  for (const s of sidesOf(x0, z0, x1, z1)) {
+  // A part standing inside a lower part's box (b.foot): no ground floor,
+  // its walls start on the lower part's roof.
+  const foot = b.foot || 0;
+  if (!foot) for (const s of sidesOf(x0, z0, x1, z1)) {
     const shops = (b.street & s.m) && s.L >= 5 && b.block >= 0;
     if (!shops && (decoMask & s.m) && s.L >= 5) {
       const n = Math.max(1, Math.round(s.L / 4));
@@ -205,8 +208,8 @@ function tower(C, b) {
     }
   }
   // The belt course over the ground floor: Normal and High detail (tier 1, see flatRoof).
-  if (style === 'brick' || style === 'stucco' || style === 'havana') C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
-  if (L && !fronted) groundFloor(C, b, L, style, gf, trim, tint, rng);
+  if (!foot && (style === 'brick' || style === 'stucco' || style === 'havana')) C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
+  if (L && !fronted && !foot) groundFloor(C, b, L, style, gf, trim, tint, rng);
 
   // Upper storeys, stepping back on tall towers.
   const tiers = [];
@@ -216,7 +219,7 @@ function tower(C, b) {
     tiers.push({ i: 0, y0: gf, y1 });
     if (minDim - 2 * i2 > 8 && rng.chance(0.75)) tiers.push({ i: i1, y0: y1, y1: y2 }, { i: i2, y0: y2, y1: h });
     else tiers.push({ i: i1, y0: y1, y1: h });
-  } else tiers.push({ i: 0, y0: gf, y1: h });
+  } else tiers.push({ i: 0, y0: Math.max(gf, Math.min(foot, h - 1)), y1: h });
 
   let floors = 1;
   tiers.forEach((t, k) => {
@@ -228,6 +231,8 @@ function tower(C, b) {
       P.ring(ax0, az0, ax1, az1, nx + 0.05, t.y1, L ? L.roof : rng.pick(ROOF_FLAT), 1, 0.6);
       P.walls(ax0 - 0.08, az0 - 0.08, ax1 + 0.08, az1 + 0.08, t.y1 - 0.4, t.y1 + 0.25, trim, 1, 1, 0.9, 1);
       if (L) railing(C, b, ax0 + nx, az0 + nx, ax1 - nx, az1 - nx, t.y1, 1.05);
+    } else if (L && L.roofShape) {
+      shapedRoof(C, b, ax0, az0, ax1, az1, t.y1, L.roofShape, L.roofH, roofTone(L, b), tint);
     } else if (L && L.tile && minDim < 16 && h < 16) {
       hipRoof(C, b, ax0, az0, ax1, az1, t.y1, terracotta(b), trim);
     } else {
@@ -292,7 +297,8 @@ export function towerPlan(b, L) {
   const minDim = Math.min(x1 - x0, z1 - z0);
   const gf = Math.min(glass ? 5.6 : 4.8, h * 0.3);
   const tiers = [];
-  let y = gf, i = 0;
+  // A part on a lower part's roof (b.foot): its walls start there.
+  let y = b.foot > gf && b.foot < h - 1 ? b.foot : gf, i = 0;
   if (L.podium) {
     const top = Math.min(h * 0.32, gf + L.podium * 3.4);
     tiers.push({ i: 0, y0: gf, y1: top, pod: true });
@@ -518,7 +524,7 @@ function skyTower(C, b, L, rng) {
   const { gf, floorH, tiers } = plan;
   const bay = glass ? 3 : style === 'office' ? 3.4 : 3.6;
   const trim = L.trim, tint = L.tint;
-  towerBase(C, b, L, gf, rng);
+  if (!b.foot) towerBase(C, b, L, gf, rng);
   const last = tiers.length - 1;
   let floors = 1;
   for (let k = 0; k <= last; k++) {
@@ -636,6 +642,10 @@ function towerCrown(C, b, L, plan, rng, F, bay, floorH) {
 // ---- Miami map structure (only with a look from miamilook.js) ----------
 
 const terracotta = (b) => [0xb8583a, 0xc0684a, 0xa85034, 0xc4785a][b.vseed & 3];
+// A pitched roof with no roof:colo(u)r tag: barrel tile on Mediterranean
+// and low buildings, standing-seam gray metal on large ones, copper green
+// on a dome.
+const roofTone = (L, b) => (b.tags && (b.tags.rc !== undefined || b.tags.rm) ? L.roof : L.roofShape === 5 ? [0x6f9a8a, 0xc8c2b4, 0x8a9aa2][b.vseed % 3] : (b.x1 - b.x0) * (b.z1 - b.z0) > 1500 ? [0x8c9298, 0x9aa0a4][b.vseed & 1] : terracotta(b));
 
 // One face from 3 or 4 points (counter-clockwise seen from the front),
 // its normal from the points, texture in meters / k along a and up b.
@@ -781,6 +791,97 @@ function hipRoof(C, b, x0, z0, x1, z1, y, col, trim) {
     face(RF, [[X0, y, Z0], [X0, y, Z1], [m, top, r1], [m, top, r0]], col, 1.5, 0.88);
     face(RF, [[X0, y, Z1], [X1, y, Z1], [m, top, r1]], col);
     face(RF, [[X1, y, Z0], [X0, y, Z0], [m, top, r0]], col, 1.5, 0.86);
+  }
+}
+
+// ---- Roof shapes from the map (OSM roof:shape, miamilook.js L.roofShape) ----
+// 2 hipped, 3 gabled, 4 pyramidal, 5 dome, 6 skillion (1 flat stays the
+// flat roof). The walls stop at y = the box height and the roof rises
+// above it, so the visible building is never lower than its collision
+// box. rh: roof:height in m (0: from the footprint). Tiles on the
+// roofing builder, gable ends in the wall color.
+const DOME_SEG = 10, DOME_RINGS = 3;
+function shapedRoof(C, b, x0, z0, x1, z1, y, shape, rhTag, col, wall) {
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const RF = C.roofing.at(cx, cz), P = C.plain.at(cx, cz);
+  const w = x1 - x0, d = z1 - z0, m = Math.min(w, d);
+  if (shape === 5) {
+    // A dome on a drum-less ring over a flat roof.
+    const r = m / 2 - 0.3, hr = rhTag > 0 ? Math.min(rhTag, r * 1.4) : r * 0.85;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    P.flat(x0, z0, x1, z1, y, shade(wall, 0.9), 0.9);
+    P.walls(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, y - 0.4, y + 0.3, shade(wall, 1.04), 1, 1, 0.9, 1);
+    for (let j = 0; j < DOME_RINGS; j++) {
+      const a0 = (j / DOME_RINGS) * Math.PI / 2, a1 = ((j + 1) / DOME_RINGS) * Math.PI / 2;
+      const r0 = r * Math.cos(a0), r1 = r * Math.cos(a1), y0 = y + hr * Math.sin(a0), y1 = y + hr * Math.sin(a1);
+      for (let k = 0; k < DOME_SEG; k++) {
+        const t0 = (k / DOME_SEG) * Math.PI * 2, t1 = ((k + 1) / DOME_SEG) * Math.PI * 2;
+        const c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+        if (j === DOME_RINGS - 1) face(RF, [[mx + c1 * r0, y0, mz + s1 * r0], [mx + c0 * r0, y0, mz + s0 * r0], [mx, y1, mz]], col, 2);
+        else face(RF, [[mx + c1 * r0, y0, mz + s1 * r0], [mx + c0 * r0, y0, mz + s0 * r0], [mx + c0 * r1, y1, mz + s0 * r1], [mx + c1 * r1, y1, mz + s1 * r1]], col, 2);
+      }
+    }
+    return;
+  }
+  const e = m > 30 ? 0.2 : 0.5;
+  const X0 = x0 - e, Z0 = z0 - e, X1 = x1 + e, Z1 = z1 + e;
+  const W = X1 - X0, D = Z1 - Z0;
+  // Eaves underside and a fascia band.
+  P.walls(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, y - 0.3, y, shade(wall, 1.04), 1, 1, 0.9, 1);
+  for (const sd of sidesOf(x0, z0, x1, z1)) {
+    const o = e + 0.02, yb = y - 0.02;
+    P.quad(px(sd, -e, 0), yb, pz(sd, -e, 0), px(sd, sd.L + e, 0), yb, pz(sd, sd.L + e, 0), px(sd, sd.L + e, o), yb, pz(sd, sd.L + e, o), px(sd, -e, o), yb, pz(sd, -e, o), shade(col, 0.42), 0, -1, 0);
+  }
+  if (shape === 6) {
+    // Skillion: one slope rising across the short side.
+    const rh = rhTag > 0 ? rhTag : Math.min(3, m * 0.18);
+    const top = y + rh;
+    if (W >= D) {
+      face(RF, [[X0, y, Z1], [X1, y, Z1], [X1, top, Z0], [X0, top, Z0]], col);
+      face(P, [[x0, top, z0], [x1, top, z0], [x1, y, z0], [x0, y, z0]], wall);
+      face(P, [[x1, y, z1], [x1, y, z0], [x1, top, z0]], wall, 1.5, 0.92);
+      face(P, [[x0, y, z0], [x0, y, z1], [x0, top, z0]], wall, 1.5, 0.88);
+    } else {
+      face(RF, [[X1, y, Z1], [X1, y, Z0], [X0, top, Z0], [X0, top, Z1]], col);
+      face(P, [[x0, top, z1], [x0, top, z0], [x0, y, z0], [x0, y, z1]], wall);
+      face(P, [[x0, y, z1], [x1, y, z1], [x0, top, z1]], wall, 1.5, 0.92);
+      face(P, [[x1, y, z0], [x0, y, z0], [x0, top, z0]], wall, 1.5, 0.88);
+    }
+    return;
+  }
+  const pyramid = shape === 4;
+  const rh = rhTag > 0 ? rhTag : pyramid ? Math.min(9, m * 0.42) : Math.min(m > 30 ? 6 : 3.6, m * 0.3);
+  const top = y + rh;
+  if (shape === 3) {
+    // Gabled: two slopes along the long side, gable ends in the wall color.
+    if (W >= D) {
+      const mz = (Z0 + Z1) / 2;
+      face(RF, [[X0, y, Z1], [X1, y, Z1], [X1, top, mz], [X0, top, mz]], col);
+      face(RF, [[X1, y, Z0], [X0, y, Z0], [X0, top, mz], [X1, top, mz]], col, 1.5, 0.86);
+      face(P, [[x1, y, z1], [x1, y, z0], [x1, top, mz]], wall, 1.5, 0.92);
+      face(P, [[x0, y, z0], [x0, y, z1], [x0, top, mz]], wall, 1.5, 0.88);
+    } else {
+      const mx = (X0 + X1) / 2;
+      face(RF, [[X1, y, Z1], [X1, y, Z0], [mx, top, Z0], [mx, top, Z1]], col, 1.5, 0.93);
+      face(RF, [[X0, y, Z0], [X0, y, Z1], [mx, top, Z1], [mx, top, Z0]], col, 1.5, 0.88);
+      face(P, [[x0, y, z1], [x1, y, z1], [mx, top, z1]], wall);
+      face(P, [[x1, y, z0], [x0, y, z0], [mx, top, z0]], wall, 1.5, 0.86);
+    }
+    return;
+  }
+  // Hipped (a ridge along the long side) or pyramidal (an apex).
+  if (W >= D) {
+    const m2 = (Z0 + Z1) / 2, r0 = pyramid ? (X0 + X1) / 2 : X0 + D / 2, r1 = pyramid ? r0 : X1 - D / 2;
+    face(RF, pyramid ? [[X0, y, Z1], [X1, y, Z1], [r1, top, m2]] : [[X0, y, Z1], [X1, y, Z1], [r1, top, m2], [r0, top, m2]], col);
+    face(RF, pyramid ? [[X1, y, Z0], [X0, y, Z0], [r0, top, m2]] : [[X1, y, Z0], [X0, y, Z0], [r0, top, m2], [r1, top, m2]], col, 1.5, 0.86);
+    face(RF, [[X1, y, Z1], [X1, y, Z0], [r1, top, m2]], col, 1.5, 0.93);
+    face(RF, [[X0, y, Z0], [X0, y, Z1], [r0, top, m2]], col, 1.5, 0.9);
+  } else {
+    const m2 = (X0 + X1) / 2, r0 = pyramid ? (Z0 + Z1) / 2 : Z0 + W / 2, r1 = pyramid ? r0 : Z1 - W / 2;
+    face(RF, pyramid ? [[X1, y, Z1], [X1, y, Z0], [m2, top, r0]] : [[X1, y, Z1], [X1, y, Z0], [m2, top, r0], [m2, top, r1]], col, 1.5, 0.93);
+    face(RF, pyramid ? [[X0, y, Z0], [X0, y, Z1], [m2, top, r1]] : [[X0, y, Z0], [X0, y, Z1], [m2, top, r1], [m2, top, r0]], col, 1.5, 0.88);
+    face(RF, [[X0, y, Z1], [X1, y, Z1], [m2, top, r1]], col);
+    face(RF, [[X1, y, Z0], [X0, y, Z0], [m2, top, r0]], col, 1.5, 0.86);
   }
 }
 
@@ -1184,7 +1285,15 @@ function house(C, b) {
   const rh = Math.min(3, Math.min(x1 - x0, z1 - z0) * 0.3), e = 0.5, k3 = 1 / 3;
   const ex0 = x0 - e, ex1 = x1 + e, ez0 = z0 - e, ez1 = z1 + e;
   const yE = h - 0.12;
-  if (x1 - x0 >= z1 - z0) {
+  const rs = L ? L.roofShape || 0 : 0;
+  if (rs && rs !== 3) {
+    // The map's roof shape (OSM roof:shape) in place of the usual gable.
+    if (rs === 1) {
+      P.flat(x0, z0, x1, z1, h, shade(tint, 0.82), 0.9);
+      P.ring(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, 0.3, h + 0.4, shade(tint, 1.04));
+      P.walls(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, h, h + 0.4, shade(tint, 1.02), 1, 1, 0.9, 1);
+    } else shapedRoof(C, b, x0, z0, x1, z1, h, rs, L.roofH, b.tags && b.tags.rc !== undefined ? roof : roofTone(L, b), tint);
+  } else if (x1 - x0 >= z1 - z0) {
     const mz = (ez0 + ez1) / 2, sl = Math.hypot(rh, mz - ez0), ny = (mz - ez0) / sl, nz = rh / sl;
     const u1 = (ex1 - ex0) * k3, v1 = sl * k3;
     RF.quadUv(ex0, yE, ez1, ex1, yE, ez1, ex1, yE + rh, mz, ex0, yE + rh, mz, roof, 0, ny, nz, 0, 0, u1, 0, u1, v1, 0, v1);
@@ -1371,6 +1480,7 @@ export function addBuilding(C, b) {
   else if (b.kind === 'warehouse') brickWarehouse(C, b);
   else tower(C, b);
   // Contact shadow on the ground all round the footprint.
+  if (b.foot) return; // (on a lower part's roof: no ground shadow)
   if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52);
   else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55);
 }

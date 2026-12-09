@@ -577,7 +577,7 @@ export function farTower(glassW, winW, plain, detail, b, L, wall, roof, y0, litW
   for (let k = 0; k <= last; k++) {
     const t = P.tiers[k];
     const x0 = b.x0 + t.i, z0 = b.z0 + t.i, x1 = b.x1 - t.i, z1 = b.z1 - t.i;
-    const ya = k === 0 ? y0 : t.y0;
+    const ya = k === 0 ? (b.foot > 0 ? Math.min(b.foot, t.y1) : y0) : t.y0;
     if (t.pod) {
       winW.walls(x0, z0, x1, z1, ya, t.y1, FAR_PODIUM[(b.vseed >>> 4) & 3], 1, 1, 0.75, 1);
       plain.flat(x0, z0, x1, z1, t.y1, 0xcfcac0);
@@ -603,7 +603,7 @@ export function farTower(glassW, winW, plain, detail, b, L, wall, roof, y0, litW
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, sy = h + c.h1;
       plain.box(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6, sy, sy + 3 + c.spire, 0xe4e6e8);
     }
-  } else if (c.kind === 0 && h >= 20 && P.rc === 0) {
+  } else if (c.kind === 0 && h >= 20 && P.rc === 0 && !(b.part && !L.main)) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.min(x1 - x0, z1 - z0) * 0.24;
     detail.box(cx - w, cz - w * 0.7, cx + w, cz + w * 0.7, h, h + 3.4, 0xb8b6b0, 0x8e8c88, 0.75, 1);
   }
