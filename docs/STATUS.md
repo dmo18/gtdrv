@@ -13,6 +13,12 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.3 (2026-12-09): the camera keeps the road in view in a slide
+Still wrong:
+- Not played on a phone. Proof is a node test of the camera and the smoke run.
+What:
+- With the power slide (0.25.0) the nose swings up to 15 degrees past the way the car is going, and the chase camera followed the nose, so the road ahead slid off to the side. In a slide (power slide or handbrake) the chase camera now looks half way between the nose and the travel (`SLIDE_CAM` in `src/render/chasecam.js`): the car shows its slide on screen and the road stays ahead. Hood and Cockpit views unchanged.
+
 ## 0.25.1 (2026-12-09): RUN makes him run
 Owner: "The run button doesn't make him run."
 Still wrong:
