@@ -313,3 +313,38 @@ test('a level lost to a busy spell comes back within half a minute', () => {
   }
   assert.ok(back >= 0 && back < 30, `back after ${back.toFixed(1)} s`);
 });
+
+// 0.33.3: a 60 Hz screen never shows a frame under the budget, so a level
+// one step over what the GPU holds was probed every 10 to 20 s forever (a
+// resize hitch and 5 s of 30 fps frames each time). A level whose probe
+// failed is held back, longer each time it fails again.
+function vsyncRun(res, costAt, seconds) {
+  let t = 0, last = res.scale, changes = 0;
+  while (t < seconds) {
+    const dt = Math.ceil(costAt(res.scale) / 16.667) * 16.667 / 1000;
+    t += dt;
+    res.update(dt, 0.004);
+    if (res.scale !== last) { changes++; last = res.scale; }
+  }
+  return changes;
+}
+test('adaptive res: a probe that fails at 60 Hz is not repeated every few seconds', () => {
+  const cost = (s) => 16.4 * (s / 2.2) ** 2; // 2.2 holds 60 fps, 2.25 does not
+  const res = createAdaptiveRes({ max: 2.25, min: 1, start: 2.2 });
+  const changes = vsyncRun(res, cost, 300);
+  assert.ok(changes <= 9, `resolution changes in 5 minutes: ${changes} (27 before 0.33.3)`);
+  assert.ok(res.scale >= 2.1, `held near the level that holds: ${res.scale}`);
+});
+test('adaptive res: a held-back level is tried again later, and a new cap clears it', () => {
+  const heavy = (s) => 16.4 * (s / 2.2) ** 2;
+  const res = createAdaptiveRes({ max: 2.25, min: 1, start: 2.2 });
+  vsyncRun(res, heavy, 12); // probe to 2.25 failed
+  assert.equal(res.ceiling, 2.25);
+  // The scene gets light: after the hold the top level comes back.
+  vsyncRun(res, () => 10, 70);
+  assert.equal(res.scale, 2.25);
+  const res2 = createAdaptiveRes({ max: 2.25, min: 1, start: 2.2 });
+  vsyncRun(res2, heavy, 12);
+  res2.setMax(2.25);
+  assert.equal(res2.ceiling, Infinity);
+});
