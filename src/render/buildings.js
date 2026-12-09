@@ -171,12 +171,14 @@ function tower(C, b) {
   const F = C[style].at(cx, cz);
   const minDim = Math.min(x1 - x0, z1 - z0);
   const gf = Math.min(style === 'glass' ? 5.2 : 4.2, h * 0.45);
-  const tint = L ? L.tint : b.tint;
-  // A box behind a street front (world/sbfronts.js): the front draws the relief, deco and balconies.
-  const fronted = !!(C.city && C.city.frontBoxes && C.city.frontBoxes.has(b));
+  // A box behind a street front (world/sbfronts.js): the front draws the
+  // relief, deco and balconies; the building wears the front's colors.
+  const FR = C.city && C.city.frontBoxes ? C.city.frontBoxes.get(b) : null;
+  const fronted = !!FR;
+  const tint = FR && FR.recipe ? FR.recipe.body : L ? L.tint : b.tint;
   const bay = style === 'glass' ? 3 : style === 'office' ? 3.4 : style === 'stucco' || style === 'havana' ? 3.6 : 3.1;
   const floorH = style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25;
-  const trim = L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
+  const trim = FR && FR.recipe ? FR.recipe.trim : L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
   // Downtown towers on the real map: their own skyline kit (skyTower).
   if (L && L.tower && !fronted && !L.roofShape) {

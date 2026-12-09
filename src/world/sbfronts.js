@@ -22,6 +22,11 @@ export const MIN_H = 6; // m of height at least (kiosks stay as they are) // m f
 export const MIN_W = 6; // m of face at least
 export const TABLE_CURB_MIN = 0.5; // m between any table and the curb
 export const TRI_NEAR = 900, TRI_FAR = 250;
+// A lidar height is the roof top (parapets, the tower or fin of a Deco
+// hotel): the face stops under it by its parapet, and by this much more
+// when the front has a fin (the fin's crown stands over the top).
+// Storey and bay sizes of the district's 1930s hotels (m).
+export const LIDAR_FIN = 1.5, FLOOR_H = 3.1, BAY_W = 3.6;
 // Styles, wall colors and neon colors: the Ocean Drive row of the district
 // table (world/sbstyle.js, docs/DESIGN_SB.md "District styles").
 const DECO = SB_DISTRICTS.oceandrive;
@@ -101,7 +106,9 @@ export function planFronts(city, opts = {}) {
     edges.push(e);
   }
   const fronts = [];
-  city.frontBoxes = new Set();
+  // Box -> its front (render/buildings.js paints the building behind a
+  // front in the front's colors, so its massing reads as one building).
+  city.frontBoxes = new Map();
   if (!edges.length) return fronts;
   let bx0 = Infinity, bx1 = -Infinity;
   for (const e of edges) for (const k of [e.a, e.b]) { bx0 = Math.min(bx0, city.nodes[k].x); bx1 = Math.max(bx1, city.nodes[k].x); }
@@ -143,12 +150,16 @@ export function planFronts(city, opts = {}) {
     let maxN = -Infinity;
     const reach = (b) => Math.max(dot2(b.x0, b.z0, nx, nz), dot2(b.x1, b.z0, nx, nz), dot2(b.x0, b.z1, nx, nz), dot2(b.x1, b.z1, nx, nz));
     for (const b of boxes) maxN = Math.max(maxN, reach(b));
-    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN;
+    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN, lidar = false, levels = 0;
     for (const b of boxes) {
       const r = reach(b);
       if (r < maxN - 5) continue;
       minReach = Math.min(minReach, r);
       h = Math.max(h, b.h);
+      // The real height's source (docs/MAP.md "Heights from open data"):
+      // a lidar height is the roof top, parapet and crown included.
+      if (b.tags && b.tags.hs) lidar = true;
+      if (b.tags && b.tags.lv > levels) levels = b.tags.lv;
       // The box's street-side corners (the two that reach furthest).
       const cs = [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].sort((p, q) => dot2(q[0], q[1], nx, nz) - dot2(p[0], p[1], nx, nz));
       for (let k = 0; k < 2; k++) {
@@ -161,7 +172,7 @@ export function planFronts(city, opts = {}) {
     const curb = roadN - (e.width / 2 + Math.abs(e.off || 0)); // n of the curb line on this side
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
-    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, gap, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
+    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
   }
   // Nearest to the street first; a front hidden behind another footprint is dropped.
   raw.sort((p, q) => p.gap - q.gap || p.fp - q.fp);
@@ -217,7 +228,8 @@ export function planFronts(city, opts = {}) {
     }
     usedNames.add(name);
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
-    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name);
+    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar);
+    f.h = recipe.h;
     const front = {
       id: id++, fp: f.fp, name, real, kind, ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
       sidewalk: f.sidewalk, boxes: f.boxes, recipe, tables: [],
@@ -236,21 +248,32 @@ export function planFronts(city, opts = {}) {
         }
       }
     }
-    for (const b of f.boxes) city.frontBoxes.add(b);
+    for (const b of f.boxes) city.frontBoxes.set(b, front);
     fronts.push(front);
   }
   return fronts;
 }
 
 /** The recipe of one front from its rng (pure numbers and colors). */
-export function makeRecipe(rng, w, h, gap, sidewalk, kind, name) {
+export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lidar = false) {
   // Over the Art Deco strip's height (the oceanfront towers at the north
   // end): streamline only, the one front style of that district.
   let style = h > DECO.maxH ? (rng.chance(0.6) ? 'streamline' : 'streamline') : rng.pick(['stepped', 'stepped', 'streamline', 'streamline', 'mediterranean']);
   if (!STYLES.includes(style)) style = STYLES[0];
+  const parapet = style === 'mediterranean' ? 0.7 : rng.range(1.0, 1.7);
+  const fin = style !== 'mediterranean' && w >= 9 && rng.chance(0.8);
+  // The face's height (`h` of the recipe and the front): the map's
+  // height, or under a lidar roof top (the highest point: the parapet, or
+  // the fin's crown when the front has one) by what the front adds on top.
+  if (lidar) h = Math.max(MIN_H, Math.round((h - parapet - (fin ? LIDAR_FIN : 0)) * 10) / 10);
   const gf = Math.min(4.2, Math.max(3.4, h * 0.34));
-  const floors = Math.max(1, Math.min(12, Math.round((h - gf) / 3.2)));
-  const bays = Math.max(2, Math.min(9, Math.round(w / 3.6)));
+  // Floors: the map's levels (the ground floor is one) when it has them,
+  // else the height over the district's 3.1 m storeys.
+  const floors = Math.max(1, Math.min(12, levels >= 2 && Math.abs(levels - 1 - (h - gf) / 3.1) <= 2 ? levels - 1 : Math.round((h - gf) / FLOOR_H)));
+  // Bays of the real width; an odd count on a wide face, so the door and
+  // the fin take the middle bay of a symmetric front.
+  let bays = Math.max(2, Math.min(9, Math.round(w / BAY_W)));
+  if (w >= 9 && bays % 2 === 0) bays += w / BAY_W > bays && bays < 9 ? 1 : -1;
   const body = rng.pick(PASTEL);
   let accent = rng.pick(ACCENT), accent2 = rng.pick(ACCENT);
   if (accent2 === accent) accent2 = ACCENT[(ACCENT.indexOf(accent) + 3) % ACCENT.length];
@@ -261,10 +284,9 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name) {
   const words = name.split(' ');
   const blade = words.reduce((p, q) => (q.length > p.length && q.length <= 10 ? q : p), '');
   return {
-    style, gf, floors, bays, body, trim: rng.pick(TRIM), accent, accent2,
+    h, style, gf, floors, bays, body, trim: rng.pick(TRIM), accent, accent2,
     neon: rng.pick(NEON), neon2: rng.pick(NEON),
-    parapet: style === 'mediterranean' ? 0.7 : rng.range(1.0, 1.7),
-    fin: style !== 'mediterranean' && w >= 9 && rng.chance(0.8),
+    parapet, fin,
     finW: Math.min(3.4, Math.max(1.6, w * 0.16)),
     blade: blade.length >= 3 && blade.length <= 10 ? blade : '',
     // Many windows: one ribbon window a floor (keeps the triangle budget).
