@@ -66,3 +66,43 @@ test('particles fade out at the lens instead of filling the screen', async () =>
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/render/effects.js', import.meta.url), 'utf8'));
   assert.match(src, /vCol = vec4\(iCol, iData\.y \* smoothstep\([\d.]+, [\d.]+, -mv\.z\)\);/);
 });
+
+test('storm: lightning in a downpour, wet streets after it, a bow at the clear-up', () => {
+  const { game, scene, dn } = world(16.5);
+  game.timeLocked = true; // no new weather spell mid-test
+  dn.setWeather('rain', true);
+  let flashes = 0, peak = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    dn.fixedUpdate(1 / 60);
+    if (game.weather.flash > 0.5 && peak <= 0.5) flashes++;
+    peak = game.weather.flash;
+  }
+  assert.ok(flashes >= 2, `strikes in 40 s of downpour: ${flashes}`);
+  assert.ok(dn.strike() > 0);
+  dn.fixedUpdate(1 / 60);
+  dn.render(1, 1 / 60);
+  assert.equal(scene.getObjectByName('lightning').visible, true, 'the bolt shows');
+  const dome = scene.getObjectByName('sky-dome').material.uniforms;
+  assert.ok(dome.uStorm.value.x > 0.9 && dome.uStorm.value.y > 0.3, 'storm deck and flash in the sky');
+  // The clear-up: still wet, the bow out; no strikes once the rain is gone.
+  dn.setWeather('clear', true);
+  for (let i = 0; i < 120; i++) dn.fixedUpdate(1 / 60);
+  assert.equal(game.weather.flash, 0);
+  assert.ok(game.weather.wet > 0.9, `wet ${game.weather.wet}`);
+  dn.render(1, 1 / 60);
+  assert.equal(scene.getObjectByName('rain').visible, false);
+  assert.ok(dome.uStorm.value.z > 0.5, `rainbow ${dome.uStorm.value.z}`);
+  // Dry a few minutes later.
+  for (let i = 0; i < 60 * 300; i++) dn.fixedUpdate(1 / 60);
+  assert.equal(game.weather.wet, 0);
+  assert.equal(game.weather.after, 0);
+});
+
+test('storm: the bolt and the windshield beads share the rain program', () => {
+  const { scene, dn } = world(13);
+  dn.setWeather('rain', true);
+  dn.render(1, 1 / 60);
+  const rain = scene.getObjectByName('rain'), bolt = scene.getObjectByName('lightning');
+  assert.equal(bolt.material.vertexShader, rain.material.vertexShader);
+  assert.equal(bolt.material.fragmentShader, rain.material.fragmentShader);
+});

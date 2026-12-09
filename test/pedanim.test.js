@@ -204,3 +204,94 @@ test('beach city looks: zones, swimwear, prints, hats, accessories; a pooled fig
   const ia = P.skin.skeleton.boneInverses, ib = F.skin.skeleton.boneInverses;
   for (let i = 0; i < ia.length; i++) for (let k = 0; k < 16; k++) assert.ok(Math.abs(ia[i].elements[k] - ib[i].elements[k]) < 1e-6);
 });
+
+// ---- the hero: the player's own body and motion ----
+test('hero: every outfit builds with the hero extras inside the budget, one draw', async () => {
+  const { ALL_OUTFITS, outfitLook } = await import('../src/core/shopstock.js');
+  const tris = (g) => g.index.count / 3;
+  for (const o of ALL_OUTFITS) {
+    const L = outfitLook(o.id);
+    assert.equal(resolveLook(L).hero, true, o.id);
+    const near = tris(personGeometry(L, 0)), far = tris(personGeometry(L, 1));
+    // One figure on screen: a little more than a pedestrian's 2.5k near.
+    assert.ok(near >= 1500 && near <= 3700, `${o.id} near ${near}`);
+    assert.ok(far >= 250 && far <= 900 && far < near * 0.3, `${o.id} far ${far}`);
+  }
+  const street = resolveLook(outfitLook('street'));
+  assert.ok(street.camp && street.chain != null && street.shades != null && street.hairStyle === 'quiff');
+  // A pedestrian look never turns into the hero by accident.
+  assert.ok(PERSON_PALETTES.every((p) => !resolveLook(p).hero));
+  const m = createPersonMesh(outfitLook('street'));
+  let skins = 0;
+  m.traverse((x) => { if (x.isMesh) skins++; });
+  assert.equal(skins, 2); // near and far body under one LOD, one drawn
+});
+
+test('hero clips: finite, knees never forward, pelvis and shoulders counter-rotate, head steadies', async () => {
+  const { heroWalkClip, heroRunClip, heroIdleClip } = await import('../src/core/pedanim.js');
+  const o = makePose();
+  for (let k = 0; k < 40; k++) {
+    const ph = (k / 40) * TAU;
+    for (const clip of [heroWalkClip, heroRunClip]) {
+      clip(ph, o);
+      assert.ok(finite(o));
+      assert.ok(o.kneeL <= 0 && o.kneeR <= 0 && o.bob >= 0);
+      if (Math.abs(Math.sin(ph)) > 0.5) assert.ok(o.hipYaw * o.twist < 0, 'shoulders against the pelvis');
+      assert.ok(Math.abs(o.hipYaw + o.twist + o.headYaw) < Math.abs(o.hipYaw + o.twist) + 1e-9, 'the head turns back toward the travel');
+    }
+    heroIdleClip(k * 0.37, 0.3, o);
+    assert.ok(finite(o) && o.kneeL <= 0.01 && o.kneeR <= 0.01);
+  }
+  const w = heroWalkClip(Math.PI / 2, makePose()), r = heroRunClip(Math.PI / 2, makePose());
+  assert.ok(w.legL > 0.3 && w.armR > 0 && r.legL > w.legL && r.lean < w.lean && r.elbowL > 1);
+  const step = 0.9 * (Math.sin(w.legL) - Math.sin(w.legR));
+  assert.ok(step > 0.6 && step < 0.9, `step ${step}`);
+});
+
+test('hero layer: leans into turns and pushes off, dips on a landing, looks around when idle', async () => {
+  const { heroLand } = await import('../src/core/pedanim.js');
+  const S = makeAnim(0.2);
+  S.hero = true;
+  const o = makePose();
+  const w = { moving: true, speed: 6, stride: 0, heading: 0, pheading: 0, y: 0, life: 'ok' };
+  // Speeding up from a stand: the chest goes forward of the plain run.
+  for (let i = 0; i < 20; i++) { w.stride = (w.stride + 0.07) % TAU; stepAnim(S, w, 1 / 60); }
+  const pushing = poseOf(S, o).lean;
+  for (let i = 0; i < 240; i++) { w.stride = (w.stride + 0.07) % TAU; stepAnim(S, w, 1 / 60); }
+  const steady = poseOf(S, o).lean;
+  assert.ok(pushing < steady - 0.03, `push ${pushing} steady ${steady}`);
+  // Turning toward +z (heading growing): the body tips toward +z (positive bank).
+  for (let i = 0; i < 40; i++) { w.pheading = w.heading; w.heading += 0.03; stepAnim(S, w, 1 / 60); }
+  const bank = poseOf(S, o).bank;
+  assert.ok(bank > 0.08 && bank <= 0.2 + 1e-9, `bank ${bank}`);
+  // A drop off a ledge: the hips dip, then come back.
+  w.pheading = w.heading;
+  w.y = 0.6;
+  stepAnim(S, w, 1 / 60);
+  w.y = 0;
+  const before = poseOf(S, o).bob;
+  let low = 9;
+  for (let i = 0; i < 8; i++) { stepAnim(S, w, 1 / 60); low = Math.min(low, poseOf(S, o).bob); }
+  assert.ok(low < before - 0.04, `dip ${before} -> ${low}`);
+  for (let i = 0; i < 60; i++) stepAnim(S, w, 1 / 60);
+  assert.ok(S.landT > 0.6);
+  heroLand(S, 0.5);
+  assert.equal(S.landT, 0);
+  // Standing a while: the head turns well over a shoulder at some point, smoothly.
+  w.moving = false;
+  w.speed = 0;
+  let maxYaw = 0, prev = null;
+  for (let i = 0; i < 60 * 14; i++) {
+    stepAnim(S, w, 1 / 60);
+    const yaw = poseOf(S, o).headYaw;
+    if (prev !== null) assert.ok(Math.abs(yaw - prev) < 0.05, 'no snap');
+    prev = yaw;
+    maxYaw = Math.max(maxYaw, Math.abs(yaw));
+  }
+  assert.ok(maxYaw > 0.5, `look ${maxYaw}`);
+  // Pedestrians keep the plain clips: no pelvis turn, no bank.
+  const P = makeAnim(0.2);
+  poseOf(stepAnim(P, { moving: true, speed: 1.4, stride: 0.3 }, 1 / 60), o);
+  assert.equal(o.hipYaw, 0);
+  assert.equal(o.bank, 0);
+});

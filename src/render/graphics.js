@@ -1122,7 +1122,7 @@ export function createGraphics(game) {
         // Brighter eyes at night, as a camera would open up.
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
-        renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night);
+        renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
         scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
         seaTone(sky);
       }

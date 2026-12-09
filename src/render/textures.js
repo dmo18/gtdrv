@@ -1698,6 +1698,21 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
     ge.fillStyle = '#fff';
     ge.fillRect(0, 0, w, h);
   });
+  // Crown light bands of the downtown towers (buildings.js litBand): one
+  // flat cell per brand color (miamilook.js CROWN_LIT), read at its
+  // middle; by day a pale frosted strip, at night the color itself.
+  ['#19c3c0', '#ff5e5b', '#ff8a2b', '#ffd23f', '#8a4fe0'].forEach((col, k) => {
+    A.add('lit' + k, 8, 8, (g, ge, w, h) => {
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = col;
+      g.globalAlpha = 0.35;
+      g.fillRect(0, 0, w, h);
+      g.globalAlpha = 1;
+      ge.fillStyle = col;
+      ge.fillRect(0, 0, w, h);
+    });
+  });
   // Every name of a Miami region: in the added rows below.
   if (many) addPlates();
   };
