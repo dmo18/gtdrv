@@ -48,6 +48,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Handbrake always visible. Turbo/boost/afterburner.
 - Enter button inactive until you can get in; exit while moving.
 - Obstacles must be real: no driving through light poles, walls, sea walls, buildings; cars must not go through the ground.
+  - 2026-12-09 (PARTLY, fix in review): "Cars can still go through buildings and other cars." A car shoved by another car now stays out of walls, fast cars meet instead of passing through each other, buses and trucks have no gaps in their bodies.
 - Car must not blow up too easily or kill you by bumping a walker.
 - Switch weapons while driving; hold the swap button and drag to pick.
 

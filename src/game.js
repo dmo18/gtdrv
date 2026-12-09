@@ -17,7 +17,7 @@ import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
-import { createVehicle, stepVehicle, collideVehicles, VEHICLE_SPECS } from './entities/vehicle.js';
+import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS } from './entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
@@ -785,7 +785,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null }) {
         if ((a.flyOver && b.air && b.air.on) || (b.flyOver && a.air && a.air.on)) continue;
         // A car on a ramp or in the air clear above another (higher than the lower one's roof) does not touch it.
         if (carsClear(a, b)) continue;
-        if (collideVehicles(a, b)) {
+        // Fast pairs are met where they first touched (no tunnelling), and the push apart is
+        // resolved against the walls, so no car is shoved into a building.
+        sweepVehicles(a, b, dt, collision);
+        if (collideVehicles(a, b, collision)) {
           a.asleep = false;
           b.asleep = false;
           crash(a, b);

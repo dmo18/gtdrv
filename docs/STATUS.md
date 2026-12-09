@@ -13,6 +13,15 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## Fix: cars no longer pass through buildings or each other (2026-12-09)
+Still wrong:
+- Not played by hand or on a phone. Proof is node (`test/car-collision.test.js`, 7 tests) and the smoke run.
+- Three or more cars squeezed together are solved pair by pair, once a step, as before: a pile-up can still overlap for a moment.
+What:
+- Cause 1, measured: the push that separates two cars ignored the walls and ran after the walls were checked. A police car ramming a sedan into a 0.4 m wall put it 0.25 m in, a fire truck 0.77 m (through the back face), a bus pushed a motorbike 35 m out the other side. Now the push moves each car in 0.3 m steps against the walls (`shove` in `src/entities/vehicle.js`), and the share a wall holds back goes to the other car. Same cases now: 0.0 m.
+- Cause 2: two motorbikes closing at 140 m/s or more moved 2.3 m a step, more than their width, and could pass through each other. Now a pair whose relative move is more than the thinner one's half width is checked at points along the step (`sweepVehicles`, from the positions before the step) and put back where they first touched. Only fast pairs within reach pay for it.
+- Cause 3: car to car used three circles per body; on a bus they were 2.2 m apart, so a bike fit through the middle. Car to car is now one capsule per body (no gaps, one closest points test instead of nine). Against walls and posts long bodies (buses 7; fire, garbage, box and tow trucks and the ambulance 5) (`bodyCircles`); every ordinary car and bike keeps three, so their cost is unchanged.
+
 ## 0.22.0 (2026-12-09)
 
 Steering wheel fix, motor shop pictures and how-to, shop navigation, walking pace, traffic off walking streets, police keep chasing, and the burn-in fixes (staged tile reveal, chase camera, shop panel error, parked aircraft, stunt landing, texture release). Details in the entries below. Open items are in the Burn-in entry.
