@@ -9,9 +9,9 @@ import { createTextures } from './textures.js';
 import { addBuilding, shade } from './buildings.js';
 import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
-import { DRAWN_T, FAR_LOT_COL } from './lotmesh.js';
-import { CURB_H, MEDIAN_PLANT } from '../world/roadprofile.js';
-import { buildRoadGeo, edgeStations, edgePaint, edgePoint, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
+import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND } from './lotmesh.js';
+import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
+import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
 // (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
 // fan hulls (-0.007) and the narrow-gap net (-0.008).
@@ -187,7 +187,7 @@ export function makeMaterials(T) {
   M.landMat = std({ map: T.grass.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   M.landRimMat = std({ map: T.grass.map, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   M.groundMat = std({ map: T.sidewalk.map, normalMap: N.normal, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
-  M.sandMat = std({ map: T.sand.map, normalMap: N.normal, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
+  M.sandMat = std({ map: T.sand.map, normalMap: T.sand.normalMap || N.normal, normalScale: ns(0.5), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
 
   // Wet roads: in the rain the asphalt goes dark and glossy, with
   // standing water where the puddle mask says so.
@@ -806,14 +806,27 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
     return DRAWN_T[LG[k]] && DRAWN_T[LG[k + 1]] && DRAWN_T[LG[k + w]] && DRAWN_T[LG[k + w + 1]];
   };
   const WALL = 0x9a968c;
+  // Beach cells (a corner on beach lot ground): the shore's part cells and
+  // the land runs among them are sand, not lawn or paving, and slope into
+  // the sea instead of ending at a seawall. Near (B.sand) in the lot
+  // sand; far, the land builder in the far beach color.
+  const sandB = B.sand || null, SAND_COL = sandB ? LOT_GROUND.beach.col : FAR_LOT_COL[BEACH_T];
+  const beachAt = (i, j) => {
+    if (!LG) return false;
+    for (let q = 0; q < 4; q++) {
+      const ri = (i + (q & 1)) * s, rj = (j + (q >> 1)) * s;
+      if (ri < w && rj < h && LG[rj * w + ri] === BEACH_T) return true;
+    }
+    return false;
+  };
   const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
   for (let j = j0; j < j1; j++) {
     const za = cz(j), zb = cz(j + 1);
-    let run = -1, runPark = false, runCol = 0;
+    let run = -1, runPark = false, runCol = 0, runSand = false;
     const flush = (iEnd) => {
       if (run < 0) return;
       const xa = cx(run), xb = cx(iEnd);
-      const bld = runPark ? B.land : B.ground;
+      const bld = runSand && sandB ? sandB : runPark ? B.land : B.ground;
       bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
       run = -1;
     };
@@ -823,10 +836,10 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       const xa = cx(i), xb = cx(i + 1);
       if (sum === 4) {
         if (LG && s === 1 && i + 1 < w && j + 1 < h && lotOwns(i, j)) { flush(i); continue; }
-        const pk = parkAt(xa, za);
-        const col = LG && s > 1 ? FAR_LOT_COL[LG[j * s * w + i * s]] || (pk ? PARK : PAVE) : pk ? PARK : PAVE;
-        if (run >= 0 && (pk !== runPark || col !== runCol || i - run >= 24)) flush(i);
-        if (run < 0) { run = i; runPark = pk; runCol = col; }
+        const pk = parkAt(xa, za), sd = beachAt(i, j);
+        const col = sd ? SAND_COL : LG && s > 1 ? FAR_LOT_COL[LG[j * s * w + i * s]] || (pk ? PARK : PAVE) : pk ? PARK : PAVE;
+        if (run >= 0 && (pk !== runPark || sd !== runSand || col !== runCol || i - run >= 24)) flush(i);
+        if (run < 0) { run = i; runPark = pk; runCol = col; runSand = sd; }
         continue;
       }
       flush(i);
@@ -836,8 +849,9 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       P[1][0] = xb; P[1][1] = za; P[1][2] = b;
       P[2][0] = xb; P[2][1] = zb; P[2][2] = c;
       P[3][0] = xa; P[3][1] = zb; P[3][2] = d;
-      const bld = parkAt(xa, za) ? B.land : B.ground;
-      const col = bld === B.land ? PARK : PAVE;
+      const beach = beachAt(i, j);
+      const bld = beach && sandB ? sandB : parkAt(xa, za) ? B.land : B.ground;
+      const col = beach ? SAND_COL : bld === B.land ? PARK : PAVE;
       const saddle = sum === 2 && a === c;
       const pieces = [];
       if (saddle) {
@@ -879,12 +893,36 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
         const ex = s1[0] - s0[0], ez = s1[1] - s0[1];
         const len = Math.hypot(ex, ez) || 1;
         const landRight = city.mainShore(mx - (ez / len) * 1.2, mz + (ex / len) * 1.2) > 0;
+        if (beach && sandB) {
+          // A sand slope into the sea (world/ground.js SEA_SLOPE): the
+          // swash and the wet sand show on it (citypatch.js).
+          const ox = ((landRight ? ez : -ez) / len) * APRON_W, oz = ((landRight ? -ex : ex) / len) * APRON_W;
+          sandApron(mid, s0[0], s0[1], s1[0], s1[1], ox, oz, y, SAND_COL);
+          continue;
+        }
         if (landRight) wb.wall(s1[0], s1[1], s0[0], s0[1], -3, y + 0.01, WALL, 0, -0.6, len / 4.8, 0, 0.45, 1);
         else wb.wall(s0[0], s0[1], s1[0], s1[1], -3, y + 0.01, WALL, 0, -0.6, len / 4.8, 0, 0.45, 1);
       }
     }
     flush(i1);
   }
+}
+
+const BEACH_T = LOT_TYPES.indexOf('beach') + 1;
+// The beach's slope into the sea: APRON_W m out, down APRON_DROP m.
+const APRON_W = 5, APRON_DROP = 2;
+// A sloped quad from the shore segment (ax, az)..(bx, bz) at y out by
+// (ox, oz), front face up, textured in world space.
+function sandApron(bld, ax, az, bx, bz, ox, oz, y, col) {
+  const y1 = y - APRON_DROP, k = 1 / bld.uvScale;
+  // Normal: up, tipped toward the sea by the slope.
+  const L = Math.hypot(ox, oz) || 1, t = APRON_DROP / L, nl = 1 / Math.hypot(1, t);
+  const nx = (ox / L) * t * nl, ny = nl, nz = (oz / L) * t * nl;
+  let px = ax, pz = az, qx = bx, qz = bz;
+  // Front faces: (q - p) x (out) must point up.
+  if ((qz - pz) * ox - (qx - px) * oz < 0) { px = bx; pz = bz; qx = ax; qz = az; }
+  bld.quadUv(px, y, pz, qx, y, qz, qx + ox, y1, qz + oz, px + ox, y1, pz + oz, col, nx, ny, nz,
+    px * k, pz * k, qx * k, qz * k, (qx + ox) * k, (qz + oz) * k, (px + ox) * k, (pz + oz) * k);
 }
 
 // A road piece is up to this long (m): pieces are owned by the tile of
@@ -1224,7 +1262,7 @@ function gapStations(geo, e, gaps, piece, out) {
 // where own accepts them) as a generator, like realJunctionJob: with over
 // it stops between stations and inside a cold ground ask; null never
 // stops. The same triangles either way.
-export function* realEdgeJob(city, B, e, own, over) {
+export function* realEdgeJob(city, B, e, own, over, DR = null) {
   if (!city.roadGeo) city.roadGeo = buildRoadGeo(city.nodes, city.edges, city.edgesNear);
   const geo = city.roadGeo;
   const a = city.nodes[e.a], b = city.nodes[e.b];
@@ -1540,6 +1578,7 @@ export function* realEdgeJob(city, B, e, own, over) {
     const hw = PAINT6[k + 4], nx = (-dz / L) * hw, nz = (dx / L) * hw;
     orientedQuad(lb, PT.x + nx, PT.z + nz, PT2.x + nx, PT2.z + nz, PT2.x - nx, PT2.z - nz, PT.x - nx, PT.z - nz, 0.015, PAINT6[k + 5] ? COL.yellow : COL.line);
   }
+  if (DR && DR.stain1 && B.decal && !e.bridge && !e.causeway) oilStains(city, B.decal.at((a.x + b.x) / 2, (a.z + b.z) / 2), e, DR);
   // Bridges and the causeway over water: concrete deck sides.
   if (e.bridge || e.causeway) {
     const wb = B.sidewalk.at((a.x + b.x) / 2, (a.z + b.z) / 2);
@@ -1625,6 +1664,36 @@ function betweenMedians(G, xa, za, xb, zb) {
 function* betweenMediansJob(G, xa, za, xb, zb, over) {
   const mx = (xa + xb) / 2, mz = (za + zb) / 2, hx = (xb - xa) / 2 + 0.6, hz = (zb - za) / 2 + 0.6;
   return (yield* surfaceAsk(G, mx - hx, mz, over)) === 3 || (yield* surfaceAsk(G, mx + hx, mz, over)) === 3 || (yield* surfaceAsk(G, mx, mz - hz, over)) === 3 || (yield* surfaceAsk(G, mx, mz + hz, over)) === 3;
+}
+
+// Oil drips where cars wait: a stain or two in each lane of a controlled
+// approach (signal or stop sign), just behind the stop bar. From the
+// edge's id, so every tile agrees.
+function oilStains(city, db, e, DR) {
+  const geo = city.roadGeo;
+  if (!geo || !geo.ctrl || e.lanesF === undefined) return;
+  const qa = 2 * e.id, sA = geo.trim[qa], sB = e.length - geo.trim[qa + 1];
+  if (sB - sA < 24) return;
+  const div = divideOf(e) + (geo.eoff ? geo.eoff[e.id] || 0 : 0);
+  for (let end = 0; end < 2; end++) {
+    const q = qa + end;
+    if (geo.jEnd[q] < 0 || !geo.ctrl[q] || (e.oneway && !end)) continue;
+    const c = curbsAt(geo, e, end ? sB : sA);
+    const lo = end ? (e.oneway ? c.l : div) : c.l, hi = end ? c.r : e.oneway ? c.r : div;
+    const nl = Math.max(1, Math.min(4, Math.round((hi - lo) / 3.4)));
+    for (let k = 0; k < nl; k++) {
+      for (let m = 0; m < 2; m++) {
+        const h = edgeHash(e.id * 61 + end * 13 + k * 5 + m * 3), h2 = edgeHash(e.id * 17 + k * 7 + m + end * 29 + 101);
+        if (m && h < 0.45) continue;
+        const back = STOP_BAR + 1.2 + h2 * (m ? 9 : 4);
+        const d = end ? sB - back : sA + back;
+        const o = lo + ((k + 0.5) * (hi - lo)) / nl + (h - 0.5) * 0.5;
+        edgePoint(city, e, d, o, PT);
+        const r = 0.6 + 0.9 * h2;
+        db.flatRect(PT.x - r, PT.z - r, PT.x + r, PT.z + r, 0.02, 0xffffff, h < 0.5 ? DR.stain1 : DR.stain2, (h * 8) | 0, 0.8 + 0.2 * h2);
+      }
+    }
+  }
 }
 
 function edgeHash(id) {

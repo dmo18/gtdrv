@@ -179,9 +179,16 @@ function tower(C, b) {
   const trim = L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
   // Ground floor: shopfronts onto streets, blank service walls behind.
+  // (Miami Beach deco: lobby and shop glass on every side that faces a street.)
+  const decoMask = L && L.deco && !fronted ? decoSides(C.city, b, DECO_RUNS) : 0;
   const S = C.shopfront.at(cx, cz);
   for (const s of sidesOf(x0, z0, x1, z1)) {
-    if ((b.street & s.m) && s.L >= 5 && b.block >= 0) {
+    const shops = (b.street & s.m) && s.L >= 5 && b.block >= 0;
+    if (!shops && (decoMask & s.m) && s.L >= 5) {
+      const n = Math.max(1, Math.round(s.L / 4));
+      const uo = rng.int(0, 3) / 4;
+      span(S, s, 0, s.L, 0.16, gf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
+    } else if (shops) {
       const n = Math.max(1, Math.round(s.L / 4));
       const uo = rng.int(0, 3) / 4;
       span(S, s, 0, s.L, 0.16, gf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
@@ -228,7 +235,7 @@ function tower(C, b) {
       });
     }
   });
-  if (L && L.deco && !fronted) deco(C, b, L, gf, h, floors, trim, tint);
+  if (L && L.deco && !fronted) deco(C, b, L, gf, h, floors, trim, tint, decoMask, DECO_RUNS);
   if (L && L.balconies && !fronted) balconies(C, b, L, tiers, gf, h, floors, trim);
 
   // Hotel balconies with solid white fronts.
@@ -404,30 +411,341 @@ function hipRoof(C, b, x0, z0, x1, z1, y, col, trim) {
   }
 }
 
-// Art-deco details on the street fronts: eyebrow ledges over the
-// windows, a center fin rising over the roof, speed-line bands.
-function deco(C, b, L, gf, h, floors, trim, tint) {
+// ---- Miami Beach Art Deco kit (L.deco: low-rise pastel stucco) ----------
+// Which sides of a box face a street. The real map's footprints are
+// several boxes, and its blocks are not the citygen grid (b.street is
+// mostly 0 there), so each side is sampled along its length: the longest
+// run of it with no other box right in front is its open run (runs[2k],
+// runs[2k + 1]: from and to, m along the side, k in sidesOf order), and the
+// side faces a street when a road strip lies within DECO_REACH m straight
+// out from the run's middle. Bits 0 to 3: the facing sides (as sidesOf:
+// 1 N, 2 S, 4 W, 8 E); bits 4 to 7: the main one, on the widest street
+// (the longer run on a tie); bits 8 to 11: the sides with an open run.
+const DECO_EN = [];
+const DECO_REACH = 20, DECO_MIN_RUN = 6;
+export const DECO_RUNS = new Float32Array(8);
+export function decoSides(city, b, runs = DECO_RUNS) {
+  let mask = 0, main = 0, mainW = -1, mainL = 0, open = 0;
+  runs.fill(0);
+  if (!city || !city.edgesNear || !city.edges || !city.nodes) {
+    let k = 0;
+    for (const s of sidesOf(b.x0, b.z0, b.x1, b.z1)) { runs[2 * k] = 0; runs[2 * k + 1] = s.L; k++; }
+    return (b.street || 0) | (15 << 8);
+  }
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-  const P = (C.trim || C.plain).at(cx, cz);
-  const all = sidesOf(b.x0, b.z0, b.x1, b.z1);
-  const sides = all.filter((s) => (b.street & s.m) && s.L >= 7).slice(0, 2);
-  if (!sides.length) sides.push(all[0]);
-  const fh = (h - gf) / floors;
-  const accent = mixHex(shade(tint, 0.72), (b.vseed & 1) ? 0x2a8a8a : 0xd8604a, 0.35);
-  for (const s of sides) {
-    for (let f = 0; f < floors; f++) {
-      const y = gf + f * fh + fh * 0.8 + 0.06;
-      slab(P, s, 0.25, s.L - 0.25, 0.55, y, y + 0.12, trim, shade(trim, 0.6));
+  city.edgesNear(cx, cz, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + DECO_REACH + 8, DECO_EN);
+  let k = -1;
+  for (const s of sidesOf(b.x0, b.z0, b.x1, b.z1)) {
+    k++;
+    if (s.L < DECO_MIN_RUN) continue;
+    // The longest open run, sampled every 2 m or so.
+    const n = Math.max(3, Math.min(24, Math.round(s.L / 2))), st = s.L / n;
+    let best0 = 0, best1 = 0, run0 = -1;
+    for (let i = 0; i <= n; i++) {
+      const ok = i < n && !(city.inBuilding && city.inBuilding(px(s, (i + 0.5) * st, 1.2), pz(s, (i + 0.5) * st, 1.2)));
+      if (ok && run0 < 0) run0 = i;
+      if (!ok && run0 >= 0) {
+        if ((i - run0) * st > best1 - best0) { best0 = run0 * st; best1 = i * st; }
+        run0 = -1;
+      }
     }
-    for (let k = 0; k < 3; k++) span(P, s, 0.1, s.L - 0.1, h - 1.5 + k * 0.38, h - 1.32 + k * 0.38, 0.06, accent, 0, 0, 1, 1);
-    if (s.L >= 10) {
-      const mid = s.L / 2, w = Math.min(3.2, s.L * 0.22);
-      fin(P, s, mid - w / 2, mid + w / 2, 0.4, gf, h + 2.2, trim);
-      fin(P, s, mid - w * 0.28, mid + w * 0.28, 0.5, h + 2.2, h + 3.6, trim);
-      frameBox(P, s, mid - w / 2, mid + w / 2, -0.6, 0.4, h + 2.2, h + 2.3, trim);
-      frameBox(P, s, mid - w * 0.28, mid + w * 0.28, -0.4, 0.5, h + 3.6, h + 3.7, trim);
-      // An accent stripe up the fin.
-      span(P, s, mid - 0.18, mid + 0.18, gf + 0.5, h + 3.3, 0.53, accent, 0, 0, 1, 1);
+    if (best1 - best0 < DECO_MIN_RUN) continue;
+    runs[2 * k] = best0; runs[2 * k + 1] = best1;
+    open |= s.m;
+    const ma = (best0 + best1) / 2, mx = px(s, ma, 0), mz = pz(s, ma, 0);
+    let w = -1;
+    for (let q = 0; q < DECO_EN.length; q++) {
+      const e = city.edges[DECO_EN[q]];
+      if (!e || e.bridge) continue;
+      const A = city.nodes[e.a], Q = city.nodes[e.b];
+      const off = e.off || 0, ox = -e.uz * off, oz = e.ux * off;
+      const ax = A.x + ox, az = A.z + oz, dx = Q.x - A.x, dz = Q.z - A.z, l2 = dx * dx + dz * dz || 1;
+      let t = ((mx - ax) * dx + (mz - az) * dz) / l2;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const vx = ax + dx * t - mx, vz = az + dz * t - mz, d = Math.hypot(vx, vz);
+      if (d - e.width / 2 > DECO_REACH || vx * s.nx + vz * s.nz < 0.7 * d) continue;
+      if (e.width > w) w = e.width;
+    }
+    if (w < 0) continue;
+    mask |= s.m;
+    const rl = best1 - best0;
+    if (w > mainW + 0.5 || (Math.abs(w - mainW) <= 0.5 && rl > mainL)) { main = s.m; mainW = w; mainL = rl; }
+  }
+  DECO_EN.length = 0;
+  return mask | (main << 4) | (open << 8);
+}
+
+// An eight-sided porthole (dark glass in a trim ring) on a face `o` out.
+function porthole(B, s, ca, cy, r, o, glassCol, ringCol) {
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const p0 = (i / n) * Math.PI * 2, p1 = ((i + 1) / n) * Math.PI * 2;
+    const c0 = Math.cos(p0), s0 = Math.sin(p0), c1 = Math.cos(p1), s1 = Math.sin(p1);
+    // Seen from outside, `a` runs to the right: counter-clockwise is (a, y) as drawn.
+    B.tri(px(s, ca, o), cy, pz(s, ca, o), px(s, ca + c0 * r, o), cy + s0 * r, pz(s, ca + c0 * r, o), px(s, ca + c1 * r, o), cy + s1 * r, pz(s, ca + c1 * r, o), glassCol, s.nx, 0, s.nz);
+    const R = r * 1.28;
+    B.quad(px(s, ca + c0 * r, o), cy + s0 * r, pz(s, ca + c0 * r, o), px(s, ca + c0 * R, o), cy + s0 * R, pz(s, ca + c0 * R, o), px(s, ca + c1 * R, o), cy + s1 * R, pz(s, ca + c1 * R, o), px(s, ca + c1 * r, o), cy + s1 * r, pz(s, ca + c1 * r, o), ringCol, s.nx, 0, s.nz);
+  }
+}
+
+// A thin ledge out from a wall: front and underside (its top is seen
+// only from above: left out).
+function ledge(B, s, a0, a1, o, y0, y1, color) {
+  span(B, s, a0, a1, y0, y1, o, color, 0, 0, 1, 1, 0.95, 1);
+  B.quad(px(s, a0, 0), y0, pz(s, a0, 0), px(s, a1, 0), y0, pz(s, a1, 0), px(s, a1, o), y0, pz(s, a1, o), px(s, a0, o), y0, pz(s, a0, o), shade(color, 0.68), 0, -1, 0);
+}
+
+const GLASS_BLOCK = 0xcdeeea, CORNER_GLASS = 0x46687a;
+
+// A corner bay's outer arc: the part of a circle (center c.cx, c.cz, set
+// 0.6 r in from both faces) that stands outside the box, from 53 degrees
+// behind face s's normal round to 53 degrees past the neighbor's.
+const ARC_SEG = 6, ARC_A0 = -Math.acos(0.6), ARC_A1 = Math.PI / 2 + Math.acos(0.6);
+const ARC_C = new Float32Array(ARC_SEG + 1), ARC_S = new Float32Array(ARC_SEG + 1);
+for (let i = 0; i <= ARC_SEG; i++) {
+  const a = ARC_A0 + ((ARC_A1 - ARC_A0) * i) / ARC_SEG;
+  ARC_C[i] = Math.cos(a); ARC_S[i] = Math.sin(a);
+}
+// Upright band of the arc at radius r.
+function arcBand(B, c, r, y0, y1, color, s0 = 1, s1 = s0) {
+  const ux = c.s.nx, uz = c.s.nz, vx = c.nb.nx, vz = c.nb.nz;
+  for (let i = 0; i < ARC_SEG; i++) {
+    const ax = ARC_C[i] * ux + ARC_S[i] * vx, az = ARC_C[i] * uz + ARC_S[i] * vz;
+    const bx = ARC_C[i + 1] * ux + ARC_S[i + 1] * vx, bz = ARC_C[i + 1] * uz + ARC_S[i + 1] * vz;
+    const mx = ax + bx, mz = az + bz, ml = Math.hypot(mx, mz) || 1;
+    // Counter-clockwise seen from outside: from a to b is to the right when
+    // the turn from u to v is to the left (sidesOf's frames), so order by it.
+    const cr = ux * vz - uz * vx;
+    const [p, q] = cr > 0 ? [[bx, bz], [ax, az]] : [[ax, az], [bx, bz]];
+    B.quad(c.cx + p[0] * r, y0, c.cz + p[1] * r, c.cx + q[0] * r, y0, c.cz + q[1] * r, c.cx + q[0] * r, y1, c.cz + q[1] * r, c.cx + p[0] * r, y1, c.cz + p[1] * r, color, mx / ml, 0, mz / ml, 0, 0, 1, 1, s0, s0, s1, s1);
+  }
+}
+// Flat ring of the arc between radii r0 and r1 at height y, facing up (up true) or down.
+function arcRing(B, c, r0, r1, y, color, up) {
+  const ux = c.s.nx, uz = c.s.nz, vx = c.nb.nx, vz = c.nb.nz;
+  const flip = (ux * vz - uz * vx > 0) === up;
+  for (let i = 0; i < ARC_SEG; i++) {
+    const ax = ARC_C[i] * ux + ARC_S[i] * vx, az = ARC_C[i] * uz + ARC_S[i] * vz;
+    const bx = ARC_C[i + 1] * ux + ARC_S[i + 1] * vx, bz = ARC_C[i + 1] * uz + ARC_S[i + 1] * vz;
+    const [p, q] = flip ? [[bx, bz], [ax, az]] : [[ax, az], [bx, bz]];
+    B.quad(c.cx + p[0] * r1, y, c.cz + p[1] * r1, c.cx + q[0] * r1, y, c.cz + q[1] * r1, c.cx + q[0] * r0, y, c.cz + q[1] * r0, c.cx + p[0] * r0, y, c.cz + p[1] * r0, color, 0, up ? 1 : -1, 0);
+  }
+}
+
+// A side off the street: an eyebrow band over each floor's windows and
+// two speed lines under the roof line along its open run, in the trim builder.
+function plainDeco(T, s, r0, r1, gf, h, floors, fh, trim, acc, acc2) {
+  for (let f = 0; f < floors; f++) {
+    const y = gf + f * fh + fh * 0.8 + 0.07;
+    ledge(T, s, r0, r1, 0.45, y, y + 0.1, trim);
+  }
+  span(T, s, r0, r1, h - 0.5, h - 0.38, 0.03, acc, 0, 0, 1, 1);
+  span(T, s, r0, r1, h - 0.3, h - 0.18, 0.03, acc2, 0, 0, 1, 1);
+}
+
+// Art Deco street fronts on the low-rise Miami Beach stucco (L.deco):
+// symmetrical stepped parapets with a central tower or a name fin,
+// eyebrow ledges over the windows, speed lines, rounded corner bays with
+// wrap-round glass, portholes and glass-block strips; seeded variety per
+// building (its own stream: the rest of the city is unchanged). Laid out
+// on each side's open run (decoSides) so a box half behind another does
+// not put its tower inside it.
+// The silhouette (parapets, towers, fins, corner bays) is in the plain
+// builder (tier 0: every tier, casts shadows); the glass of the corner
+// bays and the backs of the parapets are Normal and High (tier 1); the
+// fine relief (eyebrows, speed lines, portholes, glass-block grid) is
+// trim: Normal and High, near only.
+// Windows: the stucco texture's bays (L / round(L / 3.6)), a window in the
+// middle 60 % of a bay from 14 % to 80 % of the floor.
+function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const P = C.plain.at(cx, cz), P1 = C.plain.at(cx, cz, 1), T = (C.trim || C.plain).at(cx, cz);
+  const rng = createRng(((b.vseed | 0) ^ 0x5dec0) >>> 0 || 1);
+  const all = sidesOf(b.x0, b.z0, b.x1, b.z1);
+  const fh = (h - gf) / floors;
+  const acc = L.accent || mixHex(shade(tint, 0.72), 0x2a8a8a, 0.35), acc2 = L.accent2 || acc;
+  const r0Of = (s) => runs[2 * all.indexOf(s)], r1Of = (s) => runs[2 * all.indexOf(s) + 1];
+  const open = (mask >> 8) & 15;
+  let sides = all.filter((s) => (mask & s.m) && r1Of(s) - r0Of(s) >= 7);
+  // The main side (on the widest street) first, then the longest run.
+  const main = (mask >> 4) & 15;
+  sides.sort((p, q) => (q.m === main) - (p.m === main) || r1Of(q) - r0Of(q) - (r1Of(p) - r0Of(p)));
+  sides = sides.slice(0, 2);
+  const body = shade(tint, 1.03), dark = shade(tint, 0.8);
+  const ph = rng.range(0.9, 1.5); // parapet over the roof line
+  const top = h + ph;
+  const eachBrows = rng.chance(0.5);
+  const lines = rng.int(2, 3);
+  const glassBlock = rng.chance(0.55), holes = rng.chance(0.6);
+  const ziggurat = rng.chance(0.5);
+  // Rounded corner bays: where two street sides meet, or now and then at a
+  // street side's open end; from the first floor up (the street level
+  // keeps its square corner: nothing to drive into).
+  const corners = [];
+  if (h >= 7) {
+    for (const s of sides) {
+      for (const end of [0, 1]) {
+        if (end ? r1Of(s) < s.L - 0.01 : r0Of(s) > 0.01) continue; // the run must reach the corner
+        const ex = px(s, end ? s.L : 0, 0), ez = pz(s, end ? s.L : 0, 0);
+        if (corners.some((c) => Math.abs(c.x - ex) < 0.01 && Math.abs(c.z - ez) < 0.01)) continue;
+        // The neighbor side at this end: its `a` axis runs along our normal.
+        const nb = all.find((q) => q !== s && q.tx === (end ? -s.nx : s.nx) && q.tz === (end ? -s.nz : s.nz));
+        if (!nb || nb.L < 7 || s.L < 9 || !(open & nb.m)) continue;
+        if (end ? r0Of(nb) > 0.01 : r1Of(nb) < nb.L - 0.01) continue;
+        if (rng.chance((mask & nb.m) ? 0.5 : 0.12)) {
+          const stA = s.L / Math.max(1, Math.round(s.L / 3.6)), stB = nb.L / Math.max(1, Math.round(nb.L / 3.6));
+          const r = Math.max(1.5, Math.min(2.5, Math.min(stA, stB) / 1.45));
+          // The bay's middle sits inside the box, 0.6 r in from both faces.
+          corners.push({ x: ex, z: ez, r, cx: ex - (s.nx + nb.nx) * r * 0.6, cz: ez - (s.nz + nb.nz) * r * 0.6, s, nb });
+        }
+      }
+    }
+  }
+  // How far along side s from its end 0 or 1 a corner bay covers it.
+  const sideCut = (s, end) => {
+    const ex = px(s, end ? s.L : 0, 0), ez = pz(s, end ? s.L : 0, 0);
+    for (const c of corners) if (Math.abs(c.x - ex) < 0.01 && Math.abs(c.z - ez) < 0.01) return c.r * 1.4;
+    return 0;
+  };
+  // Long open runs off the street (seen at an angle from the avenues,
+  // where the blocks turn their narrow ends to the street): eyebrow bands
+  // and speed lines only.
+  let n2 = 0;
+  for (const s of all) {
+    if (n2 >= 2 || (mask & s.m) || !(open & s.m)) continue;
+    const q0 = Math.max(r0Of(s), sideCut(s, 0)), q1 = Math.min(r1Of(s), s.L - sideCut(s, 1));
+    if (q1 - q0 < 9) continue;
+    n2++;
+    plainDeco(T, s, q0, q1, gf, h, Math.min(floors, 8), fh, trim, acc, acc2);
+  }
+  for (let si = 0; si < sides.length; si++) {
+    const s = sides[si];
+    const n = Math.max(1, Math.round(s.L / 3.6)), st = s.L / n;
+    const c0 = Math.max(r0Of(s), sideCut(s, 0)), c1 = Math.min(r1Of(s), s.L - sideCut(s, 1));
+    // The whole bays of the run, and its middle on the bay grid.
+    const b0 = Math.ceil(c0 / st - 0.02), b1 = Math.floor(c1 / st + 0.02), nb = b1 - b0;
+    const mid = ((b0 + b1) / 2) * st;
+    // ---- The central feature (main side): an odd bay count has a middle
+    // window column (a projecting tower bay over it), an even one a pier
+    // between two windows (a slim pier with a name fin standing out). ----
+    const kind = si > 0 || nb < 2 ? 'none' : nb % 2 && nb >= 3 ? 'tower' : nb % 2 ? 'none' : 'fin';
+    let f0 = mid, f1 = mid;
+    if (kind === 'tower') {
+      const twr = rng.range(2.2, 3.8);
+      const cw = Math.min(st * 0.96, 4.2);
+      f0 = mid - cw / 2; f1 = mid + cw / 2;
+      const fc = rng.chance(0.5) ? trim : body;
+      fin(P, s, f0, f1, 0.4, gf - 0.3, top + twr, fc, 0.95);
+      P.quad(px(s, f0, 0.4), top + twr, pz(s, f0, 0.4), px(s, f1, 0.4), top + twr, pz(s, f1, 0.4), px(s, f1, -0.3), top + twr, pz(s, f1, -0.3), px(s, f0, -0.3), top + twr, pz(s, f0, -0.3), shade(fc, 0.9), 0, 1, 0);
+      // Two stepped crowns.
+      const w1 = cw * 0.32, w2 = cw * 0.14, y1 = top + twr;
+      frameBox(P, s, mid - w1, mid + w1, -0.2, 0.32, y1, y1 + 0.8, acc, shade(acc, 0.9));
+      frameBox(P, s, mid - w2, mid + w2, -0.1, 0.24, y1 + 0.8, y1 + 2.2, fc);
+      // The bay's face: a glass-block strip, or portholes up the bay.
+      const g0 = mid - cw * 0.26, g1 = mid + cw * 0.26, gy0 = gf + 0.5, gy1 = h - 0.5;
+      if (glassBlock && gy1 - gy0 > 2) {
+        span(P, s, g0, g1, gy0, gy1, 0.43, GLASS_BLOCK, 0, 0, 1, 1, 1.05, 1.05);
+        const rows = Math.min(14, Math.max(3, Math.round((gy1 - gy0) / 0.55)));
+        for (let k = 1; k < rows; k++) {
+          const y = gy0 + ((gy1 - gy0) * k) / rows;
+          span(T, s, g0, g1, y - 0.035, y + 0.035, 0.45, fc, 0, 0, 1, 1, 0.92, 0.92);
+        }
+        span(T, s, mid - 0.035, mid + 0.035, gy0, gy1, 0.45, fc, 0, 0, 1, 1, 0.92, 0.92);
+      } else if (holes) {
+        for (let f = 0; f < floors; f++) porthole(T, s, mid, gf + f * fh + fh * 0.5, Math.min(0.55, cw * 0.17), 0.43, CORNER_GLASS, acc);
+      }
+      // Accent pinstripes up the bay's edges.
+      span(T, s, f0 + 0.18, f0 + 0.32, gf + 0.2, top + twr - 0.3, 0.43, acc, 0, 0, 1, 1);
+      span(T, s, f1 - 0.32, f1 - 0.18, gf + 0.2, top + twr - 0.3, 0.43, acc, 0, 0, 1, 1);
+    } else if (kind === 'fin') {
+      // A slim pier on the line between the middle windows ...
+      const pw = Math.min(0.55, st * 0.16);
+      f0 = mid - pw; f1 = mid + pw;
+      fin(P, s, f0, f1, 0.3, gf - 0.3, top + 0.4, trim, 0.95);
+      // ... and the name fin: a blade standing out from it, above the street.
+      const bt = 0.16, bo = Math.min(1.7, 0.9 + h * 0.04), by0 = gf + 0.6, by1 = top + rng.range(2.4, 4.2);
+      const B0 = mid - bt, B1 = mid + bt;
+      // Its two faces, front edge (accent), top and underside.
+      P.wall(px(s, B1, bo), pz(s, B1, bo), px(s, B1, 0.3), pz(s, B1, 0.3), by0, by1, trim, 0, 0, 1, 1, 0.96, 1);
+      P.wall(px(s, B0, 0.3), pz(s, B0, 0.3), px(s, B0, bo), pz(s, B0, bo), by0, by1, trim, 0, 0, 1, 1, 0.88, 0.92);
+      span(P, s, B0, B1, by0, by1, bo, acc, 0, 0, 1, 1);
+      P.quad(px(s, B0, bo), by1, pz(s, B0, bo), px(s, B1, bo), by1, pz(s, B1, bo), px(s, B1, 0.3), by1, pz(s, B1, 0.3), px(s, B0, 0.3), by1, pz(s, B0, 0.3), shade(trim, 0.92), 0, 1, 0);
+      P.quad(px(s, B0, 0.3), by0, pz(s, B0, 0.3), px(s, B1, 0.3), by0, pz(s, B1, 0.3), px(s, B1, bo), by0, pz(s, B1, bo), px(s, B0, bo), by0, pz(s, B0, bo), shade(trim, 0.55), 0, -1, 0);
+      // Accent bands across the blade.
+      for (let k = 0; k < 3; k++) {
+        const y = by0 + 0.5 + k * 0.45;
+        P1.wall(px(s, B1 + 0.01, bo), pz(s, B1 + 0.01, bo), px(s, B1 + 0.01, 0.3), pz(s, B1 + 0.01, 0.3), y, y + 0.18, k === 1 ? acc2 : acc);
+        P1.wall(px(s, B0 - 0.01, 0.3), pz(s, B0 - 0.01, 0.3), px(s, B0 - 0.01, bo), pz(s, B0 - 0.01, bo), y, y + 0.18, k === 1 ? shade(acc2, 0.9) : shade(acc, 0.9));
+      }
+      f0 = mid - Math.max(pw, bt); f1 = mid + Math.max(pw, bt);
+    }
+    // ---- The parapet: a false front over the roof line with a coping
+    // and, stepping up to the middle, a symmetrical ziggurat. ----
+    P.wall(px(s, c0, 0), pz(s, c0, 0), px(s, c1, 0), pz(s, c1, 0), h, top, body, 0, 0, 1, 1, 0.98, 1);
+    P1.wall(px(s, c1, -0.3), pz(s, c1, -0.3), px(s, c0, -0.3), pz(s, c0, -0.3), h - 0.7, top, dark);
+    P.quad(px(s, c0, 0.12), top, pz(s, c0, 0.12), px(s, c1, 0.12), top, pz(s, c1, 0.12), px(s, c1, -0.3), top, pz(s, c1, -0.3), px(s, c0, -0.3), top, pz(s, c0, -0.3), shade(trim, 0.95), 0, 1, 0);
+    span(P, s, c0, c1, top - 0.2, top, 0.12, trim, 0, 0, 1, 1);
+    // The parapet's ends, seen past a corner (none against a corner bay).
+    if (c0 <= r0Of(s) + 0.01) P1.wall(px(s, c0, 0.12), pz(s, c0, 0.12), px(s, c0, -0.3), pz(s, c0, -0.3), h, top, shade(body, 0.86));
+    if (c1 >= r1Of(s) - 0.01) P1.wall(px(s, c1, -0.3), pz(s, c1, -0.3), px(s, c1, 0.12), pz(s, c1, 0.12), h, top, shade(body, 0.86));
+    if (si === 0 && kind !== 'tower' && (ziggurat || kind === 'none') && c1 - c0 >= 10) {
+      const zw = Math.min((c1 - c0) * 0.6, 12);
+      for (let k = 0; k < 2; k++) {
+        const hw = zw * (0.5 - k * 0.16), y = top + k * 0.55;
+        if (hw * 2 < f1 - f0 + 0.6 || mid - hw < c0 || mid + hw > c1) break;
+        frameBox(P, s, mid - hw, mid + hw, -0.3, 0.1 + k * 0.04, y, y + 0.55, k % 2 ? trim : body, shade(trim, 0.95));
+        span(T, s, mid - hw, mid + hw, y + 0.4, y + 0.52, 0.12 + k * 0.04, k % 2 ? acc : trim, 0, 0, 1, 1);
+      }
+    }
+    // ---- Speed lines: racing stripes along the parapet, both halves
+    // alike, round a corner bay too. ----
+    for (let k = 0; k < lines; k++) {
+      const y = h + 0.12 + k * 0.26;
+      if (y + 0.12 > top - 0.22) break;
+      const col = k % 2 ? acc2 : acc;
+      if (f0 - c0 > 0.1) span(T, s, c0, f0 - 0.02, y, y + 0.12, 0.03, col, 0, 0, 1, 1);
+      if (c1 - f1 > 0.1) span(T, s, f1 + 0.02, c1, y, y + 0.12, 0.03, col, 0, 0, 1, 1);
+    }
+    // ---- Eyebrows over the windows: one each, or a band per floor. ----
+    const each = eachBrows && nb <= 5;
+    const lastF = Math.min(floors, 8);
+    for (let f = 0; f < lastF; f++) {
+      const y = gf + f * fh + fh * 0.8 + 0.07;
+      if (each) {
+        for (let i = b0; i < b1; i++) {
+          const a0 = i * st + st * 0.16, a1 = (i + 1) * st - st * 0.16;
+          if (a1 > f0 - 0.05 && a0 < f1 + 0.05) continue;
+          ledge(T, s, a0, a1, 0.5, y, y + 0.1, trim);
+        }
+      } else {
+        if (f0 - c0 > 0.3) ledge(T, s, c0, f0, 0.55, y, y + 0.1, trim);
+        if (c1 - f1 > 0.3) ledge(T, s, f1, c1, 0.55, y, y + 0.1, trim);
+      }
+    }
+    // ---- The entrance: a deep flat canopy with an accent fascia. ----
+    if (si === 0 && c1 - c0 >= 8) {
+      const w = Math.min((c1 - c0) * 0.4, 6.5), y0 = gf - 0.45;
+      slab(P, s, mid - w / 2, mid + w / 2, 1.5, y0, y0 + 0.22, trim, shade(trim, 0.5));
+      span(T, s, mid - w / 2, mid + w / 2, y0 + 0.05, y0 + 0.16, 1.52, acc, 0, 0, 1, 1);
+    }
+  }
+  // ---- Rounded corner bays: a drum from the first floor to the parapet
+  // top, a band of wrap-round glass and an eyebrow ledge a floor. ----
+  for (const c of corners) {
+    arcBand(P, c, c.r, gf - 0.3, top, body, 0.97, 1);
+    arcRing(P1, c, 0, c.r + 0.12, top, shade(trim, 0.95), true);
+    arcBand(T, c, c.r + 0.12, top - 0.22, top, trim);
+    for (let f = 0; f < floors && f < 8; f++) {
+      const y0 = gf + f * fh + fh * 0.3, y1 = gf + f * fh + fh * 0.72;
+      arcBand(P1, c, c.r + 0.03, y0, y1, CORNER_GLASS, 0.85, 1.1);
+      const ey = gf + f * fh + fh * 0.8 + 0.07;
+      arcBand(T, c, c.r + 0.5, ey, ey + 0.1, trim);
+      arcRing(T, c, c.r, c.r + 0.5, ey, shade(trim, 0.68), false);
+    }
+    for (let k = 0; k < lines; k++) {
+      const y = h + 0.12 + k * 0.26;
+      if (y + 0.12 > top - 0.22) break;
+      arcBand(T, c, c.r + 0.02, y, y + 0.12, k % 2 ? acc2 : acc);
     }
   }
 }

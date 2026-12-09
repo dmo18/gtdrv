@@ -316,17 +316,24 @@ const mix = (a, b, t) => {
 };
 const WARM = [0xffd9a0, 0xffe6b8, 0xffc98a, 0xfff0d0];
 const GLASS_DARK = 0x2c3e50;
+// A tube's glow band: its half width past the tube (m), and its shade at the tube and at the edge.
+const GLOW_W = 0.32, GLOW = 0.7, GLOW_EDGE = 0.04;
 
 /**
  * Writes the geometry of `front` into sink.body, sink.win and sink.neon
- * (each with MeshBuilder's quad and tri). detail: 0 Low, 1 Normal, 2 High.
- * opts.neon false leaves the tubes and letters out (the tier's lit sign
- * count); opts.far true writes only the face, parapet and awnings.
+ * (each with MeshBuilder's quad and tri), and the night glow round the
+ * tubes into sink.glow when the sink has one. detail: 0 Low, 1 Normal, 2 High.
+ * opts.neon false leaves the letters out (the tier's lit sign count; the
+ * outline tubes stay on Normal and High); opts.far true writes only the
+ * face, parapet and awnings, and no neon at all.
  */
 export function emitFront(front, sink, detail = 1, opts = {}) {
   const { ox, oz, tx, tz, nx, nz, w, h, recipe: R } = front;
-  const B = sink.body, W = sink.win, N = opts.neon === false ? null : sink.neon;
   const far = !!opts.far;
+  // signs: the name and the blade (the tier's lit sign count); a front
+  // without them still keeps its outline tubes on Normal and High.
+  const signs = opts.neon !== false;
+  const B = sink.body, W = sink.win, N = far || (!signs && detail === 0) ? null : sink.neon;
   // A quad from four local points (a along the face, o out from it, y up),
   // counter-clockwise seen from its front; the normal comes from the points.
   const lq = (b, a0, o0, y0, a1, o1, y1, a2, o2, y2, a3, o3, y3, color, s = 1) => {
@@ -368,7 +375,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     lq(b, a0 - ex - wx, o, y0 - ey - wy, a1 + ex - wx, o, y1 + ey - wy, a1 + ex + wx, o, y1 + ey + wy, a0 - ex + wx, o, y0 - ey + wy, color);
   };
   // Text centered on ac, base y, letter height lh, on the plane o. vertical: stacked top down.
-  const text = (b, str, ac, y, lh, o, color, vertical = false) => {
+  const text = (b, str, ac, y, lh, o, color, vertical = false, script = false) => {
     const u = lh / 6, cw = u * 4, gapW = u * 1.6, th = Math.max(0.06, u * 1.05);
     if (vertical) {
       let yy = y;
@@ -381,9 +388,40 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     }
     const total = str.length * cw + (str.length - 1) * gapW;
     let a = ac - total / 2;
+    // Script: the letters lean forward (a brush-written hotel name).
+    const k = script ? 0.24 : 0;
     for (const ch of str) {
-      for (const s of glyph(ch)) stroke(b, a + s[0] * u, y + s[1] * u, a + s[2] * u, y + s[3] * u, th, o, color);
+      for (const s of glyph(ch)) stroke(b, a + s[0] * u + s[1] * u * k, y + s[1] * u, a + s[2] * u + s[3] * u * k, y + s[3] * u, th, o, color);
       a += cw + gapW;
+    }
+    if (script && detail > 0) {
+      // A swash: an underline that sweeps up into a curl at its start.
+      const a0 = ac - total / 2 - u * 2.2, a1 = ac + total / 2 + u * 1.2, yb = y - u * 1.5;
+      stroke(b, a0 + u * 1.4, yb, a1, yb, th, o, color);
+      stroke(b, a0, yb + u * 2.6, a0 + u * 1.4, yb, th, o, color);
+      stroke(b, a1, yb, a1 + u * 1.6, yb + u * 1.4, th, o, color);
+    }
+  };
+  // A neon tube: a hot core and, on Normal and High when the sink has a
+  // glow builder, a soft band either side of it (bright at the tube, dark
+  // at its edge) that the front mesh shows only after dark.
+  const G = sink.glow || null;
+  const tube = (b, a0, y0, a1, y1, th, o, color) => {
+    stroke(b, a0, y0, a1, y1, th, o, color);
+    if (detail === 0 || !G || b !== N) return;
+    let dx = a1 - a0, dy = y1 - y0;
+    const l = Math.hypot(dx, dy) || 1, gw = th * 0.5 + GLOW_W;
+    dx /= l; dy /= l;
+    const wx = -dy * gw, wy = dx * gw, oo = o - 0.015;
+    const sx = a0 - dx * GLOW_W, sy = y0 - dy * GLOW_W, ex = a1 + dx * GLOW_W, ey = y1 + dy * GLOW_W;
+    const px = ox + nx * oo, pz = oz + nz * oo;
+    for (const sd of [-1, 1]) {
+      // From the core line out to one edge; corners counter-clockwise seen from the street.
+      const q0 = sd < 0 ? sx - wx : sx, r0 = sd < 0 ? sy - wy : sy, q1 = sd < 0 ? ex - wx : ex, r1 = sd < 0 ? ey - wy : ey;
+      const q2 = sd < 0 ? ex : ex + wx, r2 = sd < 0 ? ey : ey + wy, q3 = sd < 0 ? sx : sx + wx, r3 = sd < 0 ? sy : sy + wy;
+      const e = GLOW_EDGE, c = GLOW;
+      G.quad(px + tx * q0, r0, pz + tz * q0, px + tx * q1, r1, pz + tz * q1, px + tx * q2, r2, pz + tz * q2, px + tx * q3, r3, pz + tz * q3,
+        color, nx, 0, nz, 0, 0, 1, 1, sd < 0 ? e : c, sd < 0 ? e : c, sd < 0 ? c : e, sd < 0 ? c : e);
     }
   };
 
@@ -483,6 +521,11 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
           face(B, e0, e1, y, y + 0.14, 0.7, R.trim);
           top(B, e0, e1, 0, 0.7, y + 0.14, R.trim, 1.05);
           under(B, e0, e1, 0, 0.7, y, R.trim, 0.55);
+          if (detail > 0) {
+            // A second, shallower ledge under it in the accent color (layered eyebrows).
+            face(B, e0 + 0.15, e1 - 0.15, y - 0.16, y, 0.4, R.accent);
+            under(B, e0 + 0.15, e1 - 0.15, 0, 0.4, y - 0.16, R.accent, 0.6);
+          }
         }
       }
     }
@@ -491,8 +534,17 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       const y = h - 0.15 + k * 0.3;
       for (const [e0, e1] of R.fin ? [[cr, finA0], [finA1, w - cr]] : [[cr, w - cr]]) face(B, e0, e1, y, y + 0.14, 0.03, k % 2 ? R.accent2 : R.accent);
     }
+    // Color blocking: tinted panels flanking the fin (or the middle bay)
+    // from the ground floor to the coping, under the windows and ledges.
+    if (!far && R.style !== 'mediterranean') {
+      const tint = mix(R.body, R.accent, 0.42);
+      if (R.fin) {
+        face(B, finA0 - 1.0, finA0, R.gf, top0 - 0.22, 0.02, tint);
+        face(B, finA1, finA1 + 1.0, R.gf, top0 - 0.22, 0.02, tint);
+      } else face(B, mid - Math.min(2.2, bayW * 0.7), mid + Math.min(2.2, bayW * 0.7), R.gf, top0 - 0.22, 0.02, tint);
+    }
     // Corner pilasters in the accent color.
-    if (!cr && R.style === 'stepped' && !far) {
+    if (!cr && R.style !== 'mediterranean' && !far) {
       box(B, 0, 0.5, 0, 0.12, R.gf, top0, mix(R.body, R.accent, 0.35));
       box(B, w - 0.5, w, 0, 0.12, R.gf, top0, mix(R.body, R.accent, 0.35));
     }
@@ -503,6 +555,12 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     box(B, finA0, finA1, -0.4, 0.45, R.gf, finTop, R.trim);
     if (!far) {
       box(B, mid - R.finW * 0.28, mid + R.finW * 0.28, -0.3, 0.55, finTop, finTop + 1.1, R.accent);
+      if (detail > 0) {
+        // A stepped cap and a spire on the fin.
+        box(B, mid - R.finW * 0.16, mid + R.finW * 0.16, -0.2, 0.4, finTop + 1.1, finTop + 1.5, R.trim);
+        box(B, mid - 0.06, mid + 0.06, 0.04, 0.16, finTop + 1.5, finTop + 3.1, R.trim);
+        box(B, mid - 0.16, mid + 0.16, -0.06, 0.26, finTop + 2.2, finTop + 2.5, R.accent2);
+      }
       // Glass block strip or accent stripes up the fin.
       if (R.glassBlock) {
         const g0 = mid - R.finW * 0.3, g1 = mid + R.finW * 0.3, gy0 = R.gf + 0.6, gy1 = h - 0.4;
@@ -517,7 +575,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         face(B, finA1 - 0.3, finA1 - 0.12, R.gf + 0.4, finTop - 0.3, 0.47, R.accent);
       }
     }
-    if (N && R.blade && !front.shop) {
+    if (N && signs && R.blade && !front.shop) {
       // The blade: the name stacked down the fin.
       const avail = finTop - 0.5 - (R.gf + 0.8);
       const lh = Math.min(R.finW * 0.5 * 1.5, avail / (R.blade.length * 1.27));
@@ -571,6 +629,20 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         if (Math.abs(c - mid) < 1.2) continue;
         box(B, c - 0.16, c + 0.16, pd - 0.36, pd - 0.04, 0, y0, R.trim);
       }
+      if (detail > 0) {
+        // A roof terrace on the porch: a pipe rail with posts.
+        const ro = pd - 0.12, r0 = 0.35, r1 = w - 0.35;
+        face(B, r0, r1, y1 + 0.86, y1 + 0.94, ro, R.trim);
+        face(B, r0, r1, y1 + 0.45, y1 + 0.5, ro, R.trim, 0.92);
+        under(B, r0, r1, ro - 0.06, ro, y1 + 0.86, R.trim);
+        const posts = Math.max(2, Math.min(9, Math.round((r1 - r0) / 1.8) + 1));
+        for (let k = 0; k < posts; k++) {
+          const c = r0 + ((r1 - r0) * k) / (posts - 1);
+          face(B, c - 0.04, c + 0.04, y1, y1 + 0.94, ro + 0.01, R.trim);
+        }
+        left(B, r0, 0.1, ro, y1 + 0.86, y1 + 0.94, R.trim);
+        right(B, r1, 0.1, ro, y1 + 0.86, y1 + 0.94, R.trim);
+      }
     }
   }
   if (R.awnings) {
@@ -597,26 +669,54 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     const signOnPorch = R.porch && pd >= 1.5;
     const availW = (R.fin && !signOnPorch ? Math.min(finA0 - a00, 9) : w - 2 * a00 - 1) * 0.92;
     const lh = Math.max(0.35, Math.min(signOnPorch ? 0.8 : 1.05, availW / (nameLen * 0.667 + (nameLen - 1) * 0.267) * 1));
-    if (front.shop) {
+    if (front.shop || !signs) {
       // A walk-in place (world/sbplaces.js): the shop's own board over the door is the one name here.
     } else if (signOnPorch) {
       // On the porch roof edge, standing letters.
-      text(N, front.name, mid, R.gf + 0.16, lh, pd - 0.05, R.neon);
+      text(N, front.name, mid, R.gf + 0.16 + (detail > 0 ? lh * 0.25 : 0), lh, pd - 0.05, R.neon, false, true);
     } else if (R.fin) {
       // Left of the fin, under the parapet stripes.
-      text(N, front.name, (a00 + finA0) / 2, R.gf + 0.2, Math.min(lh, 0.75), 0.09, R.neon);
+      const l2 = Math.min(lh, 0.75);
+      text(N, front.name, (a00 + finA0) / 2, R.gf + 0.2 + (detail > 0 ? l2 * 0.25 : 0), l2, 0.09, R.neon, false, true);
     } else {
-      text(N, front.name, mid, Math.max(R.gf + 0.2, top0 - 0.35 - lh - (R.style === 'mediterranean' ? 0.5 : 0)), lh, 0.09, R.neon);
+      text(N, front.name, mid, Math.max(R.gf + 0.2, top0 - 0.35 - lh - (R.style === 'mediterranean' ? 0.5 : 0)), lh, 0.09, R.neon, false, true);
     }
-    // Tubes: along the parapet and round the door.
-    stroke(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.08, 0.16, R.neon2);
+    // Tubes: the parapet outlined (top and both edges), the crown steps,
+    // the eyebrows, and round the door.
+    tube(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.1, 0.22, R.neon2);
     if (detail > 0) {
-      if (R.style === 'streamline' && !R.fin) stroke(N, cr + 0.1, top0 - 0.6, w - cr - 0.1, top0 - 0.6, 0.06, 0.16, R.neon);
+      if (R.style !== 'mediterranean') {
+        tube(N, cr + 0.1, R.gf + 0.1, cr + 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
+        tube(N, w - cr - 0.1, R.gf + 0.1, w - cr - 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
+      }
+      if (R.style === 'stepped') {
+        // Each step of the ziggurat crown traced in the second color.
+        const sw = Math.min(w * 0.5, 9);
+        for (let k = 0; k < 3; k++) {
+          const hw = sw * (0.5 - k * 0.13) - 0.08, y = top0 + k * 0.55 + 0.5;
+          tube(N, mid - hw, y, mid + hw, y, 0.08, 0.17, k % 2 ? R.neon2 : R.neon);
+        }
+      }
+      if (R.fin) tube(N, finA0 + 0.08, finTop - 0.15, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
+      if (R.eyebrows === 'band') {
+        // A tube under the lip of every eyebrow, the colors alternating.
+        for (let f = 0; f < R.floors; f++) {
+          const y = R.gf + f * fh + fh * 0.8 + 0.17, col = f % 2 ? R.neon : R.neon2;
+          if (R.fin) {
+            tube(N, cr * 0.4 + 0.15, y, finA0 - 0.1, y, 0.06, 0.74, col);
+            tube(N, finA1 + 0.1, y, w - cr * 0.4 - 0.15, y, 0.06, 0.74, col);
+          } else tube(N, cr * 0.4 + 0.15, y, w - cr * 0.4 - 0.15, y, 0.06, 0.74, col);
+        }
+      } else if (R.eyebrows === 'each' && R.floors > 0) {
+        const y = R.gf + (R.floors - 1) * fh + fh * 0.8 + 0.12;
+        tube(N, a00, y, w - a00, y, 0.06, 0.64, R.neon);
+      }
+      if (R.style === 'streamline' && !R.fin) tube(N, cr + 0.1, top0 - 0.6, w - cr - 0.1, top0 - 0.6, 0.06, 0.22, R.neon);
       if (!R.porch) {
         stroke(N, mid - 1.3, 0.3, mid - 1.3, 2.85, 0.06, 0.09, R.neon);
         stroke(N, mid + 1.3, 0.3, mid + 1.3, 2.85, 0.06, 0.09, R.neon);
         stroke(N, mid - 1.3, 2.85, mid + 1.3, 2.85, 0.06, 0.09, R.neon);
-      } else stroke(N, 0.3, R.gf - 0.4, w - 0.3, R.gf - 0.4, 0.06, pd + 0.03, R.neon2);
+      } else tube(N, 0.3, R.gf - 0.4, w - 0.3, R.gf - 0.4, 0.06, pd + 0.03, R.neon2);
     }
   }
   // ---- Cafe tables, chairs and umbrellas. ----
@@ -624,35 +724,56 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     const GY = 0.16;
     for (const t of front.tables) {
       const { a, o } = t;
-      // Table: a square top on a post.
-      box(B, a - 0.42, a + 0.42, o - 0.42, o + 0.42, GY + 0.7, GY + 0.75, 0xe8e2d4, detail > 0, 0xf4efe2);
-      box(B, a - 0.05, a + 0.05, o - 0.05, o + 0.05, GY, GY + 0.7, 0x55585c);
-      // Umbrella: a low four-sided canopy on the same post.
+      // Table: a square top; one post carries the table and the umbrella.
+      box(B, a - 0.42, a + 0.42, o - 0.42, o + 0.42, GY + 0.7, GY + 0.76, 0xe8e2d4, false, 0xf4efe2);
       const uy = GY + 2.15, ur = 1.25, peak = GY + 2.6;
-      box(B, a - 0.03, a + 0.03, o - 0.03, o + 0.03, GY + 0.75, uy, 0x55585c);
+      lq(B, a - 0.04, o, GY, a + 0.04, o, GY, a + 0.04, o, uy, a - 0.04, o, uy, 0x55585c);
+      lq(B, a, o - 0.04, GY, a, o + 0.04, GY, a, o + 0.04, uy, a, o - 0.04, uy, 0x55585c, 0.85);
+      // Umbrella: a low four-sided canopy with a scalloped valance.
       ltri(B, a - ur, o + ur, uy, a + ur, o + ur, uy, a, o, peak, t.color);
       ltri(B, a + ur, o + ur, uy, a + ur, o - ur, uy, a, o, peak, t.color, 0.9);
       ltri(B, a + ur, o - ur, uy, a - ur, o - ur, uy, a, o, peak, t.color, 0.8);
       ltri(B, a - ur, o - ur, uy, a - ur, o + ur, uy, a, o, peak, t.color, 0.88);
       under(B, a - ur, a + ur, o - ur, o + ur, uy, t.color, 0.55);
       if (detail === 0) continue;
-      // Two chairs, one each side along the face.
+      lq(B, a - ur, o + ur, uy - 0.2, a + ur, o + ur, uy - 0.2, a + ur, o + ur, uy, a - ur, o + ur, uy, 0xf4f0e4, 0.95);
+      // Two bistro chairs, one each side along the face: a seat on a leg and a back.
       for (const sd of [-1, 1]) {
         const c = a + sd * 0.85;
         box(B, c - 0.21, c + 0.21, o - 0.21, o + 0.21, GY + 0.4, GY + 0.45, 0x8a6a48, false, 0xa07a50);
-        box(B, c - 0.04, c + 0.04, o - 0.04, o + 0.04, GY, GY + 0.4, 0x55585c);
+        lq(B, c - 0.04, o, GY, c + 0.04, o, GY, c + 0.04, o, GY + 0.4, c - 0.04, o, GY + 0.4, 0x55585c);
         const bk = c + sd * 0.19;
-        box(B, bk - 0.025, bk + 0.025, o - 0.2, o + 0.2, GY + 0.45, GY + 0.9, 0x8a6a48);
+        lq(B, bk, sd > 0 ? o - 0.2 : o + 0.2, GY + 0.45, bk, sd > 0 ? o + 0.2 : o - 0.2, GY + 0.45, bk, sd > 0 ? o + 0.2 : o - 0.2, GY + 0.92, bk, sd > 0 ? o - 0.2 : o + 0.2, GY + 0.92, 0x8a6a48, 0.9);
       }
     }
   }
 }
 
-/** A sink that only counts (tests, budgets): { body, win, neon, tris() }. */
+/**
+ * The far look of a front's neon: its parapet outlined (the top and both
+ * edges) in a thicker tube, so the strip still glows down the street past
+ * the near radius. 6 triangles into one builder (quad as MeshBuilder's).
+ */
+export function emitOutline(front, b) {
+  const { ox, oz, tx, tz, nx, nz, w, h, recipe: R } = front;
+  if (!R) return;
+  const top0 = h + R.parapet, y0 = R.style === 'mediterranean' ? top0 - 0.7 : R.gf, th = 0.2, o = 0.24, y1 = top0 - 0.3;
+  const P = (a, y, i) => { _op[i * 3] = ox + tx * a + nx * o; _op[i * 3 + 1] = y; _op[i * 3 + 2] = oz + tz * a + nz * o; };
+  const q = (a0, ya, a1, yb, color) => {
+    P(a0, ya, 0); P(a1, ya, 1); P(a1, yb, 2); P(a0, yb, 3);
+    b.quad(_op[0], _op[1], _op[2], _op[3], _op[4], _op[5], _op[6], _op[7], _op[8], _op[9], _op[10], _op[11], color, nx, 0, nz);
+  };
+  q(0.1, y1 - th / 2, w - 0.1, y1 + th / 2, R.neon2);
+  q(0.1 - th / 2, y0, 0.1 + th / 2, y1, R.neon2);
+  q(w - 0.1 - th / 2, y0, w - 0.1 + th / 2, y1, R.neon2);
+}
+const _op = new Float64Array(12);
+
+/** A sink that only counts (tests, budgets): { body, win, neon, glow, tris() }. */
 export function countSink() {
   const mk = () => ({ q: 0, t: 0, bad: 0, quad(...v) { this.q++; if (!v.every(Number.isFinite)) this.bad++; }, tri(...v) { this.t++; if (!v.every(Number.isFinite)) this.bad++; } });
-  const s = { body: mk(), win: mk(), neon: mk() };
-  s.tris = () => (s.body.q + s.win.q + s.neon.q) * 2 + s.body.t + s.win.t + s.neon.t;
-  s.bad = () => s.body.bad + s.win.bad + s.neon.bad;
+  const s = { body: mk(), win: mk(), neon: mk(), glow: mk() };
+  s.tris = () => (s.body.q + s.win.q + s.neon.q + s.glow.q) * 2 + s.body.t + s.win.t + s.neon.t + s.glow.t;
+  s.bad = () => s.body.bad + s.win.bad + s.neon.bad + s.glow.bad;
   return s;
 }

@@ -29,7 +29,8 @@ try {
 }
 
 // --size=WxH renders at that canvas size (default 1280x720); --out=DIR
-// copies the pictures there as well.
+// copies the pictures there as well; --paint=RRGGBB (--game) paints the
+// posed car one color.
 const opt = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const [CW, CH] = (opt('size') || '1280x720').split('x').map(Number);
 const copyTo = opt('out');
@@ -130,7 +131,7 @@ async function gameShots() {
       const [, id, view, hour = '11', state = ''] = parts;
       // Set the scene up with the loop running (sky, light and lamps follow
       // the hour), then freeze it and frame the shot.
-      await page.evaluate(({ id, hour, state }) => {
+      await page.evaluate(({ id, hour, state, paint }) => {
         const g = window.__rw;
         if (!g.loop.running) g.loop.start();
         g.daynight.setHour(+hour);
@@ -140,7 +141,16 @@ async function gameShots() {
         const p = window.__base || { x: p0.x, z: p0.z, heading: p0.heading };
         const h = p.heading, fx = Math.cos(h), fz = Math.sin(h), rx = -Math.sin(h), rz = Math.cos(h);
         const put = (sid, d, side, hh) => {
-          const v = g.debug.spawnCar(sid, p.x + fx * d + rx * side, p.z + fz * d + rz * side, hh);
+          // --paint=<hex>: one paint for the posed car (before and after
+          // pictures in the same color).
+          const add = g.addVehicle;
+          if (paint != null) g.addVehicle = (v) => { v.color = paint; return add(v); };
+          let v;
+          try {
+            v = g.debug.spawnCar(sid, p.x + fx * d + rx * side, p.z + fz * d + rz * side, hh);
+          } finally {
+            g.addVehicle = add;
+          }
           window.__show.push(v);
           return v;
         };
@@ -171,7 +181,7 @@ async function gameShots() {
             v.driver = { dead: false, debug: true };
           }
         }
-      }, { id, hour, state });
+      }, { id, hour, state, paint: opt('paint') ? parseInt(opt('paint'), 16) : null });
       await page.waitForTimeout(1600);
       const r = await page.evaluate(({ id, view, state }) => {
         const g = window.__rw;

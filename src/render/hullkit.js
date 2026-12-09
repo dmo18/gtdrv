@@ -376,6 +376,21 @@ export class Kit {
     ], hex, cls, { steps: 2, seg: 12, capEnds: true });
   }
 
+  // Rounded box like rbox, but placed at cz too (rbox keeps z = 0, which
+  // the boat meshes were tuned against).
+  pod(cx, cy, cz, sx, sy, sz, hex, cls, r = 0.25, e = 4) {
+    const hx = sx / 2, hw = sz / 2, hh = sy / 2;
+    const k = Math.min(r, 0.45);
+    this.loft([
+      [cx - hx, cy, hw * 0.55, hh * 0.55, hh * 0.55, e],
+      [cx - hx * (1 - k * 0.6), cy, hw * 0.94, hh * 0.94, hh * 0.94, e],
+      [cx - hx * (1 - k * 1.6), cy, hw, hh, hh, e],
+      [cx + hx * (1 - k * 1.6), cy, hw, hh, hh, e],
+      [cx + hx * (1 - k * 0.6), cy, hw * 0.94, hh * 0.94, hh * 0.94, e],
+      [cx + hx, cy, hw * 0.55, hh * 0.55, hh * 0.55, e],
+    ], hex, cls, { steps: 2, seg: 12, capEnds: true, z: cz });
+  }
+
   // Airfoil panel between a root and a tip section. Sections are
   // { le: [x, y, z], c (chord, along -x), t (thickness ratio) }; up is the
   // thickness direction (default +y). u0..u1 is the chord share covered
@@ -560,11 +575,11 @@ const DETAIL_BODY = /* glsl */`
 // (seams, grime, texture scale per meter, fade distance), bump height,
 // camo (scale, two thresholds) and its tints.
 const PRESETS = {
-  air: { rough: 0.38, metal: 0.18, cc: 0.35, detail: [1, 0.22, 0.42, 60], bump: 0.0035 },
-  jet: { rough: 0.55, metal: 0.22, cc: 0, detail: [1, 0.3, 0.42, 70], bump: 0.004, camo: [0.09, 0.48, 0.62], camoA: [0.8, 0.82, 0.85], camoB: [1.1, 1.1, 1.1] },
+  air: { rough: 0.32, metal: 0.12, cc: 0.5, detail: [0.85, 0.09, 0.42, 60], bump: 0.003 },
+  jet: { rough: 0.55, metal: 0.22, cc: 0, detail: [1, 0.18, 0.42, 70], bump: 0.004, camo: [0.09, 0.48, 0.62], camoA: [0.8, 0.82, 0.85], camoB: [1.1, 1.1, 1.1] },
   boat: { rough: 0.22, metal: 0.04, cc: 0.9, detail: [0.12, 0.12, 0.35, 35], bump: 0.002 },
   rib: { rough: 0.7, metal: 0, cc: 0.15, detail: [0.1, 0.25, 0.35, 30], bump: 0.002 },
-  tank: { rough: 0.78, metal: 0.15, cc: 0, detail: [0.7, 0.75, 0.35, 70], bump: 0.006, camo: [0.07, 0.42, 0.62], camoA: [0.5, 0.56, 0.4], camoB: [0.36, 0.3, 0.25] },
+  tank: { rough: 0.74, metal: 0.1, cc: 0, detail: [0.55, 0.4, 0.35, 70], bump: 0.007, camo: [0.17, 0.44, 0.6], camoA: [0.5, 0.56, 0.4], camoB: [0.3, 0.27, 0.23] },
 };
 
 // A skin for one craft: its own uniforms (rig, damage), shared program.
