@@ -57,6 +57,9 @@ const AIR_Y_BOAT = 0.7;
 const JUMP_MIN = 5; // m
 const DRIFT_SLIP = 0.35;
 const DRIFT_SPEED = 12;
+// A held power slide (entities/vehicle.js, 0.25.0) scores from this slide angle (rad, about 7 degrees),
+// so a partial one counts too, not only one past DRIFT_SLIP of rear slip.
+export const PS_DRIFT = 0.12;
 const DRIFT_MIN = 0.5; // s
 const DRIFT_GRACE = 0.3; // s a drift may pause before it counts as over
 const NEAR_GAP = 1.2; // m between the car sides
@@ -341,7 +344,7 @@ export function createScore(game) {
     }
 
     if (kind === 'car') {
-      if (!air && (v.slip || 0) > DRIFT_SLIP && speed > DRIFT_SPEED) {
+      if (!air && ((v.slip || 0) > DRIFT_SLIP || (v.psOn && (v.slide > PS_DRIFT || v.slide < -PS_DRIFT))) && speed > DRIFT_SPEED) {
         driftT += dt;
         driftAcc += POINTS.driftPerSecond * dt;
         driftGap = 0;
