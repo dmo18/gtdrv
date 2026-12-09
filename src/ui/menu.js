@@ -780,6 +780,13 @@ export function createMenu(root, game, economy) {
     line.dataset.role = 'secrets';
     body.appendChild(line);
     if (foundIds.length >= SECRET_DEFS.length) body.appendChild(h('p', 'rw-menu-dim', GARAGE_NAME + ' unlocked: look for the lock-up garage on the map.'));
+    // Hidden spots on the Miami maps (world/hiddenspots.js): listed only once one is found.
+    const hs = game.hiddenSpots && game.hiddenSpots.names ? game.hiddenSpots.names() : [];
+    if (hs.length) {
+      const hl = h('p', '', 'Hidden spots ' + hs.length + ' / ' + game.hiddenSpots.total + ': ' + hs.join(', '));
+      hl.dataset.role = 'hidden-spots';
+      body.appendChild(hl);
+    }
   }
 
   // ---------- Settings: four groups ----------
@@ -1417,7 +1424,7 @@ export function createMenu(root, game, economy) {
   }
 
   game.events.on('pause', (v) => {
-    if (v) { if (!opened) reveal('resume'); } else hide();
+    if (v) { if (!opened && !(game.hiddenSpots && game.hiddenSpots.isOpen())) reveal('resume'); } else hide(); // a hidden spot's minigame pauses without the menu
   });
   const refresh = () => { if (opened) render(); };
   game.events.on('progress', refresh);

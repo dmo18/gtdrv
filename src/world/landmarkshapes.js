@@ -237,7 +237,7 @@ const DECO_VAULT = poly([[4748.3, -120], [4742.2, -89.9], [4771.2, -84.1], [4777
 const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7], [4682, -1344]]);
 // Shaare Ezra Sephardic Congregation (fp 18758, West 41st Street): its
 // second and third points are the 41st Street face.
-const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
+export const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
 
 // Mid-Beach (2026-12-06, the north strip of the map data): the two Morris
 // Lapidus hotels on Collins Avenue at 44th and 45th Street. Footprints
@@ -546,8 +546,10 @@ export const LANDMARK_SHAPES = [
       const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz), m = S.len / 2;
       // The mass runs a meter past both side lines of the footprint, into
       // the neighbor on the east (fp 18755) and along the open side on the
-      // west, so no sliver of ground is shut in between the two.
-      K.prism(S.rect(-1, S.len + 1, -30.4, 0), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
+      // west, so no sliver of ground is shut in between the two. It starts
+      // behind the street front (d -4.5): a windowed face in the plane of
+      // the front flickered through it on a phone (D, 2026-12-09).
+      K.prism(S.rect(-1, S.len + 1, -30.4, -4.5), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
       K.prism(S.rect(-1, S.len + 1, -4.5, 0), 0, 12.5, { color: 0xf6eed9, top: 0xb5ad9f });
       K.prism(S.rect(-1.3, S.len + 1.3, -4.8, 0.3), 12.1, 12.7, { color: 0xffffff, top: 0xb5ad9f, under: 0xd9cfb8, solid: false, air: true });
       const at = (s, y, d = 0.05) => { const q = S.at(s, d); return [q[0], y, q[1]]; };

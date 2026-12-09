@@ -103,6 +103,7 @@ import { createCarjack } from './systems/carjack.js';
 import { createService } from './systems/service.js';
 import { createSession } from './systems/session.js';
 import { createSecrets } from './systems/secrets.js';
+import { createHiddenSpots } from './systems/hiddenspots.js';
 // Garages, adventures and exploring on the Miami map (docs/REVAMP.md 6.6).
 import { attachExplore } from './world/adventures.js';
 import { createAdventures } from './systems/adventures.js';
@@ -645,6 +646,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.tuning = game.addSystem(createTuning(game, uiRoot, { createPanel: createTuningPanel }));
   game.stunts = game.addSystem(createStunts(game, Array.isArray(city.rampSpots) ? { spots: city.rampSpots } : {})); // ramps, jumps and stunt medals (after score)
   game.secrets = game.addSystem(createSecrets(game));
+  game.addSystem(createHiddenSpots(game, storage)); // game.hiddenSpots: the Shaare Ezra door and its minigame (world/hiddenspots.js)
   // Exploring (after score and stunts): game.explore, then the garages on it.
   yield { label: 'Setting the scene', pct: 80 };
   game.adventures = game.addSystem(createAdventures(game, storage));
@@ -895,8 +897,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const rooms = game.interiors; // SB:D2 a shop door or counter takes ENTER before a car does
       p.near = up && !jacking && !p.vehicle && !(rooms && rooms.inside) ? findEnterable(w, vs, 3.2, game.carjack ? game.carjack.canEnter : null) : null;
       const houses = game.safehouses; // DESIGN_PLAY.md package 7: a safehouse door's wardrobe takes ENTER after a shop door
-      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near || !!(rooms && rooms.prompt) || !!(houses && houses.prompt));
-      if (input.consume('enter') && !(rooms && up && !jacking && rooms.use()) && !(houses && up && !jacking && !p.near && houses.use()) && p.near) game.tryEnterVehicle(p.near);
+      const spots = game.hiddenSpots; // a hidden spot's door (world/hiddenspots.js) takes ENTER before a car in reach
+      if (game.touch && game.touch.setEnterReady) game.touch.setEnterReady(!!p.near || !!(rooms && rooms.prompt) || !!(houses && houses.prompt) || !!(spots && spots.prompt));
+      if (input.consume('enter') && !(rooms && up && !jacking && rooms.use()) && !(spots && up && !jacking && spots.prompt && spots.use()) && !(houses && up && !jacking && !p.near && houses.use()) && p.near) game.tryEnterVehicle(p.near);
     }
     // Every few seconds, clear away craft nobody is using or tracking
     // once they are far behind, so the world never fills up.
@@ -1051,7 +1054,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       camTarget.vehicle = null;
       camTarget.boost = 0;
       camTarget.dt = -1;
-      const want = (game.interiors && game.interiors.prompt) || p.near; // SB:D2 a door's or a counter's line, else the craft in reach
+      const want = (game.interiors && game.interiors.prompt) || (game.hiddenSpots && game.hiddenSpots.prompt) || p.near; // SB:D2 a door's or a counter's line, a hidden spot's door, else the craft in reach
       if (want !== promptFor) {
         promptFor = want;
         hud.setPrompt(typeof want === 'string' ? want : want ? `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}` : null);
