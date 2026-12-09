@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.30.4 (2026-12-09): shared clips end on a Palmjacked card
+- Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.
+- Proof: headless Chromium MP4, last frame checked with ffmpeg. Not tried on a phone.
+
 ## 0.30.2 (2026-12-09): the bust proof follows the let-go rule
 - `scripts/seen/play-bust.mjs` still expected a bust to take the player home from 400 m (the rule before 0.23.1, when the owner asked that a bust never send you back to the start). It now accepts "Dropped off down the road" 30 to 300 m away when home is further than 250 m, no longer asks that the leaving units be out of sight, and accepts a drive off that reaches the end of a street shorter than 40 m. PASS (was FAIL). No game change.
 - Seen while there: the bust can let you go facing the end of a street (6th Street at the park); the GPS shows a U-turn. Left as it is.

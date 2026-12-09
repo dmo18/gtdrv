@@ -4,7 +4,7 @@
 // browser's MediaRecorder. Nothing is uploaded. Returns null where there is
 // no document, canvas capture or recorder (node, old browsers).
 import { pickVideoType, clipSize, CLIP_FPS, CLIP_BITS } from '../core/share.js';
-import { drawMark } from './sharemark.js';
+import { drawMark, drawEndCard } from './sharemark.js';
 
 export function createClipRecorder(doc, source, win = typeof window !== 'undefined' ? window : null) {
   const Rec = win && win.MediaRecorder;
@@ -19,7 +19,7 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
   // The mark is drawn once per recording into its own canvas, then copied each frame (text drawing is slow on phones).
   const mark = doc.createElement('canvas');
   const mctx = mark.getContext('2d');
-  let rec = null, chunks = [], stream = null;
+  let rec = null, chunks = [], stream = null, outro = 0;
   return {
     type,
     get recording() { return !!rec; },
@@ -36,6 +36,7 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
         drawMark(mctx, size.w, size.h);
       }
       chunks = [];
+      outro = 0;
       try {
         stream = cv.captureStream(CLIP_FPS);
         rec = new Rec(stream, { mimeType: type, videoBitsPerSecond: CLIP_BITS });
@@ -48,12 +49,17 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
       rec.start(1000);
       return true;
     },
-    /** Right after the game drew a frame: copy it with the mark. */
+    /** The end card's opacity for the next frames (0: none). */
+    setOutro(a) { outro = a > 0 ? Math.min(1, a) : 0; },
+    /** Right after the game drew a frame: copy it with the mark (and the end card). */
     frame() {
       if (!rec) return;
       ctx.drawImage(source, 0, 0, size.w, size.h);
-      if (mctx) ctx.drawImage(mark, 0, 0);
-      else drawMark(ctx, size.w, size.h);
+      if (outro < 1) {
+        if (mctx) ctx.drawImage(mark, 0, 0);
+        else drawMark(ctx, size.w, size.h);
+      }
+      if (outro > 0) drawEndCard(ctx, size.w, size.h, outro);
     },
     /** Ends the recording; resolves to the video Blob (null when nothing was recorded). */
     stop() {
