@@ -7,7 +7,7 @@ import { defaultProgress, loadProgress, SAVE_KEY } from '../src/core/save.js';
 import { createEconomy } from '../src/systems/economy.js';
 import { createFleet, PREMIUM } from '../src/systems/fleet.js';
 import {
-  createScore, racePoints, COMBO_MAX, MAX_EVENT, MAX_PENDING, POINTS,
+  createScore, racePoints, COMBO_MAX, MAX_EVENT, MAX_PENDING, POINTS, COP_SHAKE, COP_SHAKE_NEAR,
 } from '../src/systems/score.js';
 
 const DT = 1 / 60;
@@ -300,4 +300,39 @@ test('premium craft are at their berths from the start', () => {
     assert.ok(wanted, `${id} has a berth`);
     assert.ok(specs.has(id), `${id} is placed with nothing bought`);
   }
+});
+
+test('a chasing police car that crashes on its own scores Cop wiped out', () => {
+  const heat = { level: 2 };
+  const g = fake({ police: { heat } });
+  const car = { kind: 'car' };
+  g.player.vehicle = car;
+  const cop = { kind: 'car', police: true, driver: {}, x: 30, z: 0 };
+  const scored = [];
+  g.events.on('scored', (a, r) => scored.push(r));
+  g.events.emit('vehicleImpact', cop, COP_SHAKE - 1);
+  assert.equal(g.score.pending, 0, 'a soft bump does not count');
+  g.events.emit('vehicleImpact', cop, COP_SHAKE + 3);
+  assert.equal(g.score.pending, POINTS.copShaken, 'a wall hit counts');
+  g.events.emit('vehicleCrash', cop, { kind: 'car', driver: {} }, 20);
+  assert.equal(g.score.pending, POINTS.copShaken, 'once per cop in a few seconds');
+  run(g, 5);
+  const banked = g.score.total;
+  assert.equal(banked, POINTS.copShaken);
+  // Another cop piles into traffic: counts; the player's own crash never does.
+  const cop2 = { kind: 'car', police: true, driver: {}, x: -40, z: 10 };
+  g.events.emit('vehicleCrash', { kind: 'car', driver: {} }, cop2, 15);
+  assert.equal(g.score.pending, POINTS.copShaken);
+  const cop3 = { kind: 'car', police: true, driver: {}, x: 5, z: 0 };
+  g.events.emit('vehicleCrash', car, cop3, 15);
+  assert.equal(g.score.pending, 0, 'ramming a cop is a crash for the player, not a bonus');
+  // Far away, no chase, empty or wrecked cars: nothing.
+  const far = { kind: 'car', police: true, driver: {}, x: COP_SHAKE_NEAR + 10, z: 0 };
+  g.events.emit('vehicleImpact', far, 20);
+  g.events.emit('vehicleImpact', { kind: 'car', police: true, driver: null, x: 0, z: 0 }, 20);
+  g.events.emit('vehicleImpact', { kind: 'car', police: true, driver: {}, wrecked: true, x: 0, z: 0 }, 20);
+  heat.level = 0;
+  g.events.emit('vehicleImpact', { kind: 'car', police: true, driver: {}, x: 0, z: 0 }, 20);
+  assert.equal(g.score.pending, 0);
+  assert.ok(scored.every((r) => r === 'Cop wiped out'));
 });
