@@ -11,6 +11,13 @@ Still wrong:
 What:
 - The publish gate's touch test failed: left-handed wheel at 748x360 with GAS held, a sideways thumb slide close to the wheel's hub jumped 0.37 of full lock per 10 px (three jumps over the 0.34 limit). Near the hub a little travel is a lot of angle, and the wheel counted it as a turn of the wheel. A mostly sideways slide's rotation now counts at most twice its travel (`ROT_H_CAP` in `src/ui/wheel.js`). A thumb going round the wheel (its path curls) and an up or down drag on the rim count as before.
 
+## 0.28.0 (2026-12-09): the camera keeps the road in view in a slide
+Still wrong:
+- Not played on a phone. Proof is a node test of the camera and the smoke run.
+What:
+- With the power slide (0.25.0) the nose swings up to 15 degrees past the way the car is going, and the chase camera followed the nose, so the road ahead slid off to the side. In a slide (power slide or handbrake) the chase camera now looks half way between the nose and the travel (`SLIDE_CAM` in `src/render/chasecam.js`): the car shows its slide on screen and the road stays ahead. Hood and Cockpit views unchanged.
+
+
 
 ## 0.26.0 (2026-12-09): driving in two seconds
 Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
