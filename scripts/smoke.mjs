@@ -128,7 +128,7 @@ try {
         localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 0.75, qualityBenchmarked: true } }));
       }
     });
-    await low.goto(`http://127.0.0.1:${port}/?autostart`);
+    await low.goto(`http://127.0.0.1:${port}/?autostart`, { waitUntil: 'commit', timeout: 120000 });
     await low.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
     await low.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 120000 });
     const lowView = await low.evaluate(() => {

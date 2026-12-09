@@ -13,7 +13,7 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.24.3 (2026-12-09): the title shows sooner
+## 0.25.4 (2026-12-09): faster load, lighter Low
 - The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
 - Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
 - The first-run speed probe skips frames while bodies are still being built, so it does not read the extra work as a slow phone.
@@ -22,10 +22,37 @@ the final review and fix stage; nothing is in progress that blocks play.
 - The base textures of a real map (all but the street name signs and the Havana facade, which follow them in the generator) are painted in a worker on OffscreenCanvas while the city loads and builds (`src/render/texworker.js`, `src/render/texload.js`, its own bundle `dist/texworker.js`), sent back as ImageBitmaps; the main thread paints only the signs. Pixel-identical to the main-thread paint (every texture compared in Chromium). No Worker or OffscreenCanvas, an error, or no answer in 20 s: painted on the main thread as before. Page load to title, A/B in one browser (medians): 1x 2.70 to 2.32 s, 4x 9.20 to 7.99 s.
 - Not checked on a phone: frames behind the title are heavier for about a second while the bodies build.
 
-## 0.24.2 (2026-12-09): Low is guarded in CI
+## 0.25.3 (2026-12-09): Low is guarded in CI
 - The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
 - `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
 - `scripts/perf-scenarios.mjs`: a skipped scenario no longer crashes the report. Traced: the frame budget miss (steps over 4 ms) is the test machine's software GPU taking the CPU after each draw. With drawing off the same 30 s drive has none (worst step 2.7 ms), so no game code change.
+
+## 0.25.2 (2026-12-09): half a thumb turns too, at speed
+Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.
+Still wrong:
+- Not played on a phone. Proof is node tests (the thumb driver's lane changes, curves and slaloms over 30 seeds all still pass) and the smoke run.
+What:
+- Arcade: the soft center now only covers small corrections. From a quarter of the thumb the turn catches up and is linear again by 60 percent (`MID` in `src/entities/vehicle.js` `shapeSteerBySpeed`; Sim unchanged).
+- The power slide starts at 40 percent of the shaped steer (was 70), growing with the input.
+- Sedan, first half second, half / 70 percent of the wheel: 90 mph 12 / 24 degrees (was 8 / 13), 110 mph 11 / 21 (was 7 / 12). Full wheel unchanged (41 / 37).
+
+## 0.25.1 (2026-12-09): RUN makes him run
+Owner: "The run button doesn't make him run."
+Still wrong:
+- Not played on a phone. Proof is node tests and a headless touch check (RUN pressed with the stick held: the walker sprints).
+What:
+- Found: RUN did sprint, but the run's pace rode on how far out the stick was: with the thumb half way out it was about 3 m/s, a jog, against a 1.6 m/s walk. Sprinting is now always the full run (5 m/s) in the stick's direction (`src/entities/onfoot.js`).
+- The breath lasts 20 s of running (was 8 s, after which a held RUN walked), and the walk eases into the run in about 0.17 s (was 0.25 s).
+
+## 0.25.0 (2026-12-09): the power slide, a quick nose at high speed
+Owner, many times: steering not responsive enough, especially at high speed. Measured on 0.24.0 (sedan, Arcade / Standard, speed held): a full wheel at 110 mph turned the car 17 degrees in the first half second (39 deg/s); at 90 mph 21 degrees.
+Still wrong:
+- Not played on a phone. Proof is node tests (test/power-slide.test.js and the updated steering guards) and the smoke run.
+- Half a thumb at 110 mph still turns about 15 deg/s (the input shaping keeps lane changes calm; the thumb driver guards it). (Fixed in 0.25.2.)
+What:
+- Arcade, the player's car: a hard steer (shaped steer past 0.7, about 78 percent of the thumb) from 51 mph swings the tail out like the handbrake, up to 15 degrees at full input (Sharp 17, Relaxed none), and the line tightens up to 1.3 times while it slides. The slide costs a little speed and scores as a drift. Let go and it lines up within 0.6 s with no swing the other way. The handbrake takes it over.
+- Sedan, full wheel, first half second: 48 / 41 / 36 degrees at 60 / 90 / 110 mph (was 30 / 21 / 17).
+- Tests: the planted checks now count only slip past the slide the car asked for (`rearSlipDeg` in test/thumbdriver.js and test/tuning.test.js); envelope allows up to 5.4 g and 18 more degrees of slip from 50 mph in Standard and Sharp.
 
 ## 0.24.1 (2026-12-09): speed check on CI green again
 - The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.

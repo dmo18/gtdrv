@@ -86,7 +86,9 @@ function rearSlipDeg(v) {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const vf = v.vx * ch + v.vz * sh, vl = -v.vx * sh + v.vz * ch;
   if (Math.abs(vf) < 3) return 0;
-  return Math.atan2(Math.abs(vl - b * v.yawRate), Math.abs(vf)) / DEG;
+  const deg = Math.atan2(Math.abs(vl - b * v.yawRate), Math.abs(vf)) / DEG;
+  // The power slide's own slip is asked for, not lost (owner 2026-12-09, deliberate).
+  return v.psOn ? Math.max(0, deg - Math.abs(v.slide) / DEG) : deg;
 }
 const bodySlip = (v) => {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);

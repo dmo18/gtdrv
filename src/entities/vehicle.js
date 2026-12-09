@@ -265,7 +265,7 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     spec,
     x, z, heading,
     y: 0, vy: 0, py: 0,
-    vx: 0, vz: 0, yawRate: 0, speed: 0,
+    vx: 0, vz: 0, yawRate: 0, speed: 0, powerSlide: 0, psOn: false,
     steer: 0, steerAngle: 0,
     throttle: 0, brake: 0, handbrake: false,
     boostMeter: 1, boostLevel: 0, boostLock: false, boostOn: false,
@@ -471,6 +471,16 @@ const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arca
 //   hbRec     s: time constant of the recovery after release (the travel
 //             lines up with the nose; the nose never swings back), with a
 //             floor of hbRecMin rad/s
+//   ps*       the power slide (owner 2026-12-09, "steering is not responsive
+//             enough, especially at high speed"): the player's hard steer
+//             (shaped steer past psIn; 0.7 in 0.25.0, 0.4 since 0.25.2) from psV[0] to psV[1] m/s swings the
+//             tail out like the handbrake, up to psSlide rad at full input,
+//             at psRate rad/s, with no handbrake. While it slides the path
+//             turns up to psCourse times the steering's turn (the slide
+//             tightens the line) and the car loses psDrag of lateral grip
+//             as speed at a full slide. Small inputs (lane changes) never
+//             reach it. Recovery as the handbrake's (hbRec). The preset's
+//             psK scales the slide (Relaxed 0: none).
 //
 // Sim rows (unchanged since HANDLE and DRIVE):
 //   lat       1 (the table's skidpad g)
@@ -486,6 +496,7 @@ const HANDLING = {
     planted: true, lat: [1.6, 1.25], latV: [35, 75], lockDeg: 40, lockV: [15, 25], yawTau: 0.04, plantK: 2,
     lockRate: 18, returnRate: 16, knockTau: 0.08, knockK: 0.45,
     hbSlide: 0.6, hbRate: 2.2, hbV: [3, 8], hbCourse: 0.85, hbDrag: 0.3, hbRec: 0.12, hbRecMin: 0.5,
+    psIn: 0.4, psV: [23, 30], psSlide: 0.26, psRate: 1.8, psCourse: 1.3, psDrag: 0.55,
   },
   sim: {
     planted: false, lat: [1.0, 1.0], latV: [30, 60], cal: [1.04, 1.04], fall: 0.2, ask: 1.15, use: 1.15, yawK: 1.2, yawFirm: 3, squeal: 0.9,
@@ -869,11 +880,19 @@ export function steerShapeExp(u) {
   const rise = H.planted ? pv.arcShape - 1 : (SHAPE_EXP - 1) * pv.shapeK;
   return rise === 0 ? 1 : 1 + rise * t * t * (3 - 2 * t);
 }
+export const MID = [0.25, 0.6];
 export function shapeSteerBySpeed(x, u) {
   const e = steerShapeExp(u);
   if (e === 1 || x === 0) return x;
   const ax = x < 0 ? -x : x;
-  const y = Math.pow(ax > 1 ? 1 : ax, e);
+  const a1 = ax > 1 ? 1 : ax;
+  let y = Math.pow(a1, e);
+  // Arcade: the soft center is for small corrections only; from MID[0] the
+  // turn catches up with the thumb and is linear again by MID[1].
+  if (H.planted && a1 > MID[0]) {
+    const t = a1 >= MID[1] ? 1 : (a1 - MID[0]) / (MID[1] - MID[0]);
+    y += (a1 - y) * t * t * (3 - 2 * t);
+  }
   return x < 0 ? -y : y;
 }
 
@@ -1055,6 +1074,21 @@ export function stepVehicle(v, controls, dt, world) {
   const aCap = planted ? (turn ? aTurn : arcadeLatA(s, avf0, Math.tan(steerMaxOf(s)) / L)) * wet * fLat : 0;
   const plantA = planted ? Math.max(muLat * G, turn ? aTurn * wet : 0) * H.plantK * (v.knock > 0 ? H.knockK : 1) : 0;
   const kYaw = planted ? 1 - Math.exp(-h / (v.knock > 0 ? H.knockTau : F ? F.yawTau : H.yawTau)) : 0;
+  // The power slide's ask (rad, toward the steering's side): the player in
+  // Arcade, hard steer at speed, no handbrake, not knocked, not wrecked.
+  let psAsk = 0;
+  if (turn && pv.psK > 0 && !handbrake && !v.wrecked && !(v.knock > 0) && vf0 > H.psV[0]) {
+    const as = v.steer < 0 ? -v.steer : v.steer;
+    if (as > H.psIn) {
+      const q = ((as - H.psIn) / (1 - H.psIn)) * Math.min(1, (vf0 - H.psV[0]) / (H.psV[1] - H.psV[0]));
+      psAsk = (v.steer < 0 ? -H.psSlide : H.psSlide) * pv.psK * q * wet;
+    }
+  }
+  v.powerSlide = psAsk;
+  // v.psOn: the slide now on the car is the power slide's (through its
+  // recovery); the handbrake takes it over.
+  if (psAsk !== 0) v.psOn = true;
+  else if (handbrake || v.slide === 0) v.psOn = false;
   const scrubK = SCRUB * (F ? F.scrubK : 1), hbAsk = F ? F.hbSlide : H.hbSlide, hbRate = F ? F.hbRate : H.hbRate, hbRec = F ? F.hbRec : H.hbRec;
   for (let k = 0; k < NSUB; k++) {
     ch = Math.cos(v.heading);
@@ -1111,7 +1145,7 @@ export function stepVehicle(v, controls, dt, world) {
       let fx = fxF * cd + fxR - drag * vf - roll; // the front axle pushes and brakes along its wheels
       if (handbrake) fx -= sgn * HB_K * muLat * fzR * Math.min(1, avf / 0.5); // locked rear wheels
       // Cornering scrub, and the drag of a slide (tires going sideways).
-      fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + H.hbDrag * muLat * G * Math.abs(Math.sin(v.slide)));
+      fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + (psAsk !== 0 ? H.psDrag : H.hbDrag) * muLat * G * Math.abs(Math.sin(v.slide)));
       const ax = fx / m;
       sumAx += ax;
       sumAy += aLat;
@@ -1124,16 +1158,25 @@ export function stepVehicle(v, controls, dt, world) {
       // side (the nose turns in by the slide's rate); with the handbrake
       // off it comes back by the travel lining up with the nose.
       let slideV = 0;
-      if (handbrake || v.slide !== 0) {
+      if (handbrake || v.slide !== 0 || psAsk !== 0) {
         const as = v.slide < 0 ? -v.slide : v.slide;
         let next;
         if (handbrake) {
           const hk = v.wrecked ? 0 : clamp((nf - H.hbV[0]) / (H.hbV[1] - H.hbV[0]), 0, 1);
           next = approach(v.slide, v.steer * hbAsk * hk, hbRate * h);
           rRef *= H.hbCourse;
+        } else if (psAsk !== 0 && psAsk * v.slide >= 0) {
+          // The power slide: out toward the ask, back toward it (no snap)
+          // when the thumb eases off part way.
+          const grow = (psAsk < 0 ? -psAsk : psAsk) > as;
+          next = approach(v.slide, psAsk, (grow ? H.psRate : Math.max(as / hbRec, H.hbRecMin)) * h);
+          // The slide tightens the line, by its share of the full slide.
+          const k = 1 + (H.psCourse - 1) * Math.min(1, as / H.psSlide);
+          rRef = clamp(nf * kGeo * k, -rLim * k, rLim * k);
         } else next = approach(v.slide, 0, Math.max(as / hbRec, H.hbRecMin) * h);
         if ((next < 0 ? -next : next) > as) slideV = (next - v.slide) / h;
         v.slide = next;
+        if (next === 0) v.psOn = false;
       }
       // The curvature follows the steering with the yaw lag; the yaw rate
       // is the speed times it at once (wheels roll: pulling away on lock

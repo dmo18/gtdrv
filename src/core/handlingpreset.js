@@ -29,9 +29,9 @@
 export const PRESETS = ['standard', 'relaxed', 'sharp'];
 export const PRESET_LABELS = { standard: 'Standard', relaxed: 'Relaxed', sharp: 'Sharp' };
 export const PRESET_VALUES = Object.freeze({
-  standard: Object.freeze({ lockK: 1, returnK: 1, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 1, rollK: 1, shapeK: 1, arcShape: 1.4, turnK: 1 }),
-  relaxed: Object.freeze({ lockK: 0.7, returnK: 0.8, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 0.7, rollK: 1.3, shapeK: 1.25, arcShape: 1.6, turnK: 0.8 }),
-  sharp: Object.freeze({ lockK: 1.25, returnK: 1.2, lockDeg: 40, lockAdd: 4, gripK: 1, gainK: 1, rollK: 0.85, shapeK: 0.5, arcShape: 1.2, turnK: 1.1 }),
+  standard: Object.freeze({ lockK: 1, returnK: 1, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 1, rollK: 1, shapeK: 1, arcShape: 1.4, turnK: 1, psK: 1 }),
+  relaxed: Object.freeze({ lockK: 0.7, returnK: 0.8, lockDeg: 0, lockAdd: 0, gripK: 1, gainK: 0.7, rollK: 1.3, shapeK: 1.25, arcShape: 1.6, turnK: 0.8, psK: 0 }),
+  sharp: Object.freeze({ lockK: 1.25, returnK: 1.2, lockDeg: 40, lockAdd: 4, gripK: 1, gainK: 1, rollK: 0.85, shapeK: 0.5, arcShape: 1.2, turnK: 1.1, psK: 1.15 }),
 });
 
 // Verdict ids, their button text and the Phone check token (the id itself).
