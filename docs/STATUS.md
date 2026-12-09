@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.31.4 (2026-12-09): the feedback report names its longest frames
+- D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
+- "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.
+- From the same report: the marked 42 ms frame came right after a resume and its own work was 10 ms, so the time went outside the game's code (the page or the GPU). The next report will say more.
 ## 0.31.3 (2026-12-09): a slanted fence is one shape
 - A lot's fence, wall or hedge that is not along the world axes was a row of circles half its width apart: a 20 m fence was 68 collision shapes. Now it is one capsule end to end with the same reach (`addLotSolids`, `src/world/collision.js`). The lot shapes of a whole region: Downtown 307k to 111k, Beach 380k to 82k. Fewer shapes means less memory and shorter lists for every query near a fenced lot. The bay room check still walks the capsule as that row of circles, so parked bays are unchanged.
 - Centers of capsules (breaks, the mine's prop clear) come from `shapeX`/`shapeZ` (`src/world/shape.js`); `collision.segments` lists the lot capsules too.
