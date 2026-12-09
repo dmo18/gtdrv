@@ -21,6 +21,10 @@ const cellOf = (v) => Math.floor(v / CELL);
 // A shape's values without the per-query scratch.
 const val = (s) => JSON.stringify(s, (k, x) => (k === 'stamp' ? undefined : x));
 const listVal = (list) => list.map(val).join('|');
+// A shape's box: kind 0 box, 1 circle, 2 capsule (a slanted fence or wall).
+const ext = (s) => (s.kind === 0 ? [s.x0, s.z0, s.x1, s.z1]
+  : s.kind === 2 ? [Math.min(s.x0, s.x1) - s.r, Math.min(s.z0, s.z1) - s.r, Math.max(s.x0, s.x1) + s.r, Math.max(s.z0, s.z1) + s.r]
+    : [s.x - s.r, s.z - s.r, s.x + s.r, s.z + s.r]);
 
 // Every cell some lot shape covers, from the eager fill.
 const eager = createCollisionWorld();
@@ -29,8 +33,7 @@ const shapeCells = [];
 {
   const seen = new Set();
   for (const s of eagerShapes) {
-    const x0 = s.kind ? s.x - s.r : s.x0, x1 = s.kind ? s.x + s.r : s.x1;
-    const z0 = s.kind ? s.z - s.r : s.z0, z1 = s.kind ? s.z + s.r : s.z1;
+    const [x0, z0, x1, z1] = ext(s);
     for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) {
       for (let cz = cellOf(z0); cz <= cellOf(z1); cz++) {
         const k = cx * 100000 + cz;
@@ -71,8 +74,7 @@ test('lazy lots: a full sweep has exactly the eager shapes, each within LOT_SHAP
   for (const lot of city.lots) {
     if (!lot || lot.type === 'verge' || lot.type === 'airfield') continue;
     for (const s of layer.shapesOf(lot.id)) {
-      const x0 = s.kind ? s.x - s.r : s.x0, x1 = s.kind ? s.x + s.r : s.x1;
-      const z0 = s.kind ? s.z - s.r : s.z0, z1 = s.kind ? s.z + s.r : s.z1;
+      const [x0, z0, x1, z1] = ext(s);
       const reach = Math.max(lot.x0 - x0, x1 - lot.x1, lot.z0 - z0, z1 - lot.z1);
       assert.ok(reach <= LOT_SHAPE_REACH, `lot ${lot.id}: a shape reaches ${reach.toFixed(2)} m out`);
     }
@@ -134,9 +136,12 @@ test('lazy lots: two visit orders give the same collision world, and the same an
   }
   for (const [cx, cz] of order) LB.cell(cx, cz);
   for (const [cx, cz] of shapeCells) assert.equal(listVal(LA.cell(cx, cz)), listVal(LB.cell(cx, cz)), `cell ${cx},${cz}`);
-  // The whole world's lists (boxes, circles) are in lot order either way.
+  // The whole world's lists (boxes, circles, capsules) are in lot order either way.
   assert.equal(A.boxes.length, full.boxes.length);
   assert.equal(A.circles.length, full.circles.length);
   assert.equal(A.boxes.map(val).join('|'), B.boxes.map(val).join('|'));
   assert.equal(A.circles.map(val).join('|'), full.circles.map(val).join('|'));
+  assert.equal(A.segments.length, full.segments.length);
+  assert.ok(A.segments.length > 0, 'slanted fences and walls');
+  assert.equal(A.segments.map(val).join('|'), full.segments.map(val).join('|'));
 });
