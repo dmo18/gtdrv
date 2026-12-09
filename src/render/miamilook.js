@@ -21,7 +21,11 @@ const PORT = new Set(['Dodge Island']);
 const GLASS = [0x5f9fb4, 0x6fb4be, 0x7fa8c4, 0x4f8aa6, 0x86bccb, 0x9cb4c6, 0x5c8fa0, 0x7ab0b0];
 // Downtown curtain walls: the same teals and blues with deep blue, blue
 // gray and silver green, so a row of towers is never one glass.
-const GLASS_DT = [...GLASS, 0x3f6f8e, 0x6a8494, 0x8fa8a4, 0x2f6a84, 0x58a8b8];
+// (Real downtown and Brickell curtain walls read blue gray, sea green
+// and silver more than saturated blue. The glass is a mirror tinted by
+// this color and the sky it reflects is blue, so the tints are green,
+// gray and silver with little blue of their own.)
+const GLASS_DT = [0x9fb4a8, 0x8fb0a0, 0xc4c6c0, 0xb4bab6, 0x8fa0a8, 0x7f9a94, 0x9cb8b0, 0xa8aca4, 0x7fae9f, 0x94a8ac, 0x86a4b0, 0xb0bcb8];
 // Residential glass: lighter, greener teal and sea blue.
 const GLASS_RESI = [0x7cc4c8, 0x8ccfd0, 0x6fb7c6, 0x9cc8d4, 0x7fbcb6];
 const CONDO = [0xf4f2ec, 0xeeeae0, 0xf2ede2, 0xe8e6e0, 0xe6dccb, 0xf0f0ee];
@@ -32,8 +36,10 @@ const WARM_BRICK = [0xb4705a, 0xa86450, 0xbc8268];
 // sunset orange, yellow, deep purple as lavender, sand), each with its hue
 // (0 turquoise, 1 coral, 2 orange, 3 yellow, 4 purple, 5 sand) so the
 // accent is never the wall's own hue.
-const DECO_BODY = [0xa3e7e6, 0xffbfbd, 0xffd0aa, 0xffedb2, 0xd6c6ef, 0xfff6e8, 0xbfeedd, 0xf9c9d4, 0xc6f0ee, 0xffdcc2, 0xe2d6f4, 0xfff0c8];
-const DECO_HUE = [0, 1, 2, 3, 4, 5, 0, 1, 0, 2, 4, 3];
+// (White and cream bodies too: about a quarter of the real district's
+// hotels are white with pastel trim and accents.)
+const DECO_BODY = [0xa3e7e6, 0xffbfbd, 0xffd0aa, 0xffedb2, 0xd6c6ef, 0xfff6e8, 0xbfeedd, 0xf9c9d4, 0xc6f0ee, 0xffdcc2, 0xe2d6f4, 0xfff0c8, 0xfbf9f2, 0xf6f0e2, 0xfdfbf6];
+const DECO_HUE = [0, 1, 2, 3, 4, 5, 0, 1, 0, 2, 4, 3, 5, 5, 5];
 // Accents (speed lines, fin edges, stripes) and pastel trims by hue.
 const DECO_ACCENT = [0x2fc4c1, 0xff6f6c, 0xff9a45, 0xf6c83a, 0x7a5aa8, 0x19a8a5];
 const DECO_TRIM = [0x8fdcda, 0xffa9a6, 0xffc08e, 0xffe08a, 0xc4b0e6, 0xfff6e8];
@@ -223,15 +229,20 @@ function computeLook(city, b) {
     const a1 = (hue + 1 + ((u(11) * 4) | 0)) % 5, a2 = (a1 + 1 + ((u(12) * 3) | 0)) % 5;
     L.accent = DECO_ACCENT[a1 === hue ? (a1 + 1) % 5 : a1];
     L.accent2 = DECO_ACCENT[a2 === hue ? (a2 + 2) % 5 : a2];
-    L.trim = u(7) < 0.68 ? 0xfbfaf6 : DECO_TRIM[a2 === hue ? 5 : a2];
+    // White trim on most (the district's pastel walls with white bands).
+    L.trim = u(7) < 0.85 || hue === 5 ? 0xfbfaf6 : DECO_TRIM[a2 === hue ? 5 : a2];
     L.deco = true;
   } else if ((DECO.has(place) && b.h >= 18) || (TOWERS.has(place) && b.h >= 18)) {
-    // (In the Deco district and on the MiMo stretch: no glass curtain walls.)
-    L.style = u(4) < 0.75 || arch === ARCH_DECO || arch === ARCH_MIMO ? 'stucco' : 'glass';
-    L.tint = L.style === 'glass' ? vary(pick(GLASS, u(5)), u(6)) : vary(pick(CONDO, u(5)), u(6));
+    // Collins Avenue and the Beach's condo towers: mostly white and cream
+    // concrete with a balcony on every floor (glass rails), some in pale
+    // blue-green glass. (In the Deco district and on the MiMo stretch: no
+    // glass curtain walls.)
+    const beach = DECO.has(place);
+    L.style = u(4) < (beach ? 0.8 : 0.75) || arch === ARCH_DECO || arch === ARCH_MIMO ? 'stucco' : 'glass';
+    L.tint = L.style === 'glass' ? vary(pick(beach ? GLASS_RESI : GLASS, u(5)), u(6)) : vary(pick(CONDO, u(5)), u(6));
     L.trim = 0xffffff;
-    L.balconies = L.style === 'stucco' ? 1 : 0;
-    L.fins = L.style === 'glass' ? 2 : 0;
+    L.balconies = L.style === 'stucco' ? (beach && b.h >= 30 ? 2 : 1) : beach ? 1 : 0;
+    L.fins = L.style === 'glass' && !beach ? 2 : 0;
   } else if (PORT.has(place)) {
     L.style = 'office';
     L.tint = vary(pick(CONCRETE, u(5)), u(6));

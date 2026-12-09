@@ -21,7 +21,9 @@ reads the same tiles (cache or API, as above) and changes nothing in
 "Building looks"): every other feature keeps its order, ids and bytes. The
 file's buildings are matched to today's OSM outlines by their encoded
 polyline (23,691 of 23,694 exactly, 2 by centroid within 3 m and area
-within 20 %, 1 unmatched). Then `node scripts/split-map.mjs`.
+within 20 %, 1 unmatched). Then `node scripts/split-map.mjs`. A height
+filled from open data (`hs`, see "Heights from open data") is kept by
+`--looks`.
 `node scripts/building-looks.mjs` prints the tag coverage of four areas
 and compares well-known buildings' data with what the build makes.
 
@@ -31,6 +33,13 @@ Map data (c) OpenStreetMap contributors, ODbL
 (https://www.openstreetmap.org/copyright). The string is stored in the
 `attribution` field of the output and must be shown in the credits if the data
 is used in the game.
+
+Building heights OSM lacks (see "Heights from open data"): Miami-Dade
+County, Building Footprint 2D 2017 (public record, provided "as is"), and
+Overture Maps Foundation buildings (USGS 3DEP lidar heights, public
+domain; Microsoft ML Buildings heights, ODbL). Listed in the file's
+`heightSources` and credited in the About page (`src/ui/title.js`
+HEIGHT_CREDIT) and the pause menu's About (`src/ui/menu.js`).
 
 ## Area and projection
 
@@ -85,6 +94,7 @@ from the outline's OSM tags; the British spelled keys are written
 | `hi` | `historic` or `heritage` | 1 |
 | `y` | `start_date` | year |
 | `g` | (no `height`, no `building:levels`) | 1: `h` is the class default, a guess |
+| `hs` | (not OSM) | `h` comes from other open data: 1 Miami-Dade County, 2 Overture (USGS lidar), 3 Overture (Microsoft ML Buildings); see "Heights from open data" |
 
 `parts` (new list): one entry per `building:part` way or multipolygon
 (not `roof`, `balcony`, `canopy`, `column`, `steps`, `bridge`), in owner
@@ -127,7 +137,106 @@ Coverage in OSM is thin (2026-12-09, the box): 81 % of buildings have
 a `height` or `building:levels`; 486 building parts (most downtown and
 Brickell); 262 `roof:shape`; 2 wall colors, 5 roof colors, no
 `building:material`, 4 `building:architecture`. Colors and materials
-therefore stay the district rules' for almost every building.
+therefore stay the district rules' for almost every building. With the
+heights from open data (below) 95.1 % have a real height.
+
+The district rules (`src/render/miamilook.js`, `src/world/sbstyle.js`,
+2026-12-09 second pass), set to what the real districts look like since
+no open source gives facade colors here (Overture's `facade_color` and
+`facade_material` are empty for the whole box, the county layers have
+none, and photos or Street View are not licensed for this):
+- Historic district (Deco kit): pastel bodies plus white and cream ones
+  (about a quarter of the real Ocean Drive hotels are white), white trim
+  on 85 % (was 68 %), pastel accents never the wall's hue.
+- MiMo stretch: white and pale pastel slabs (unchanged).
+- Beach condo towers off the historic district (Collins Avenue north of
+  23rd Street, Mid-Beach): 80 % white and cream concrete with a balcony
+  and glass rail on every floor from 30 m, the rest pale blue-green
+  residential glass without fins.
+- Downtown and Brickell curtain walls: blue gray, sea green, gray green
+  and silver tints with little blue of their own (the glass is a mirror
+  of the sky, which adds the blue); residential glass and white condos
+  unchanged.
+- Little Havana, Brickell low-rise: the mixed stucco palette (unchanged).
+
+### Heights from open data
+
+`node scripts/fetch-heights.mjs` (2026-12-09; `--dry` reports only,
+`--list` prints every change) fills the heights OSM lacks. It changes
+only `h`, the look tags `t` (adds `hs`, removes `g`) and, for the Delano,
+`kind` of matched buildings in `miami.json`, and adds a top-level
+`heightSources` list; every feature keeps its order, ids and other bytes.
+Then `node scripts/split-map.mjs`.
+
+Sources (both cached under `build/height-cache`, git ignored):
+- Miami-Dade County, "Building Footprint 2D 2017" (ITD, Geospatial
+  Infrastructure Support Group; outlines and `HEIGHT` in feet from the
+  county's 2015 lidar). ArcGIS REST service
+  `services.arcgis.com/8Pc9XBTAsYuxx9Ny/.../BuildingFootprint2D2017_gdb/FeatureServer/0`,
+  14 requests of 2,000 outlines, 1 s apart, generic User-Agent. Terms
+  (the item's license field, read 2026-12-09): "Miami-Dade County
+  provides this data for use 'as is'" with a disclaimer of accuracy and
+  liability; no restriction on use is stated. It is a public record of a
+  Florida county (Florida Statutes chapter 119). Credited as "Miami-Dade
+  County (Building Footprint 2D 2017, public record)".
+- Overture Maps Foundation, buildings theme, release 2026-11-18.0. The
+  heights used are those whose source is USGS 3DEP lidar (license
+  `LicenseRef-Public-Domain-US`) or Microsoft ML Buildings (ODbL 1.0);
+  Overture's OSM-sourced heights are OSM's own and already in the file.
+  Overture ships GeoParquet only, so the box is cut once with DuckDB
+  (any recent CLI or Python package, httpfs and spatial extensions,
+  anonymous S3):
+
+      COPY (SELECT height, num_floors, roof_shape, min_height, class,
+        (SELECT s.dataset FROM unnest(sources) t(s) WHERE s.property = '/properties/height' LIMIT 1) AS hsrc,
+        (SELECT s.record_id FROM unnest(sources) t(s) WHERE s.dataset = 'OpenStreetMap' LIMIT 1) AS osm,
+        ST_AsGeoJSON(geometry) AS g
+      FROM read_parquet('s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/*', hive_partitioning = 1)
+      WHERE bbox.xmax > -80.226 AND bbox.xmin < -80.114 AND bbox.ymax > 25.744 AND bbox.ymin < 25.826)
+      TO 'build/height-cache/overture.ndjson' (FORMAT json);
+
+  Credited as "Overture Maps Foundation (USGS 3DEP lidar, public domain;
+  Microsoft ML Buildings, ODbL)". 31,104 Overture buildings in the box:
+  no `facade_color`, `facade_material` or `roof_color` on any of them.
+
+Matching: footprint overlap, sampled on a grid of about 300 points of
+each outline. A source outline matches a building when it covers at
+least 60 % of it and the building covers at least 40 % of it (a block
+outline does not give its height to every shop in it); the best cover
+wins. The height is the county's when it matches, else Overture's USGS
+lidar, else (only for a guessed height) Overture's ML estimate; kept
+between 2.5 and 400 m, to 0.5 m. A lidar height is the roof top
+(parapets, rooftop rooms, a Deco hotel's tower).
+
+Which buildings:
+- a guessed height (`g`): 3,392 filled (of 4,532 guessed or construction sites);
+- a building mapped as a construction site but built before 2000
+  (`start_date`): the lidar shows it standing, so it gets its height and
+  loses `kind` (the Delano, 160 m guess to 52 m; a new tower going up
+  keeps its site, the lidar shows what stood there before);
+- a real OSM height far below the county's (over 1.8 times and 12 m
+  more, Overture's lidar not disagreeing, the building not drawn from
+  its parts, and no taller mapped building inside the same lidar
+  outline, so a podium under a separately mapped tower stays low): 11
+  raised (for example 1 Hotel, `height` 10 against 18 levels, to 59 m).
+
+Result: 3,404 heights from open data (county 2,810, USGS 94, ML 500);
+buildings with a real height 81 % to 95.1 % (1,155 guesses left, most
+small sheds, roofs and kiosks the 2017 county layer and Overture do not
+have). Ocean Drive, 5th to 15th Street: 177 of 367 buildings filled, 50
+guesses left. Examples: the Raleigh 10 to 36 m, the National 10 to 52 m,
+the Loews 10 to 82.5 m, the Leslie 10 to 16.5 m, Four Seasons Miami 10 to
+232 m. `test/mapheights.test.js`.
+
+Ocean Drive fronts (`src/world/sbfronts.js`) take the real building: the
+width is the footprint's street side, the face height the street-side
+boxes' real height (a lidar height less the parapet, and 1.5 m more for a
+front with a fin, so the coping meets the roof top), the floors the map's
+levels when they agree with the height, else storeys of 3.1 m, an odd bay
+count of about 3.6 m on a face of 9 m or more (door and fin in the middle
+bay), and the building behind wears the front's body and trim colors
+(`city.frontBoxes` maps each box to its front; `render/buildings.js` and
+the far level in `render/realcity.js`). Names stay invented.
 
 ## Size
 
@@ -139,7 +248,10 @@ signs. Region files: Beach 827 KB (250 KB gzip), Downtown 896 KB, West
 Building looks (2026-12-09): `miami.json` 2.94 to 3.05 MB (853 to 874 KB
 gzip); South Beach 539 to 568 KB (168 to 172 KB gzip), Beach 853 to 900 KB,
 Downtown 897 to 945 KB, West 872 to 887 KB, North 712 to 723 KB, South
-684 to 694 KB.
+684 to 694 KB. Heights from open data (2026-12-09): `miami.json` 3,051,723
+to 3,056,592 bytes (855 to 862 KB gzip); South Beach 567.6 to 569.6 KB,
+Beach 899.8 to 903.2 KB, Downtown 944.9 to 946.3 KB, West 887.1 to
+888.1 KB, North 722.8 to 723.6 KB, South 694.2 to 694.7 KB.
 
 ## Integration plan
 

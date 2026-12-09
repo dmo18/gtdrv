@@ -31,7 +31,9 @@ export const sbStyled = styled;
 /** True where a styled point takes the north rows (Mid-Beach). */
 export const sbNorthAt = (city, x, z) => !!city.sbNorth && inNorthBox(x, z);
 
-const DECO_PASTEL = [0xf6c9c0, 0xf9e2a8, 0xbfe3dc, 0xc9d8f2, 0xf4d3e2, 0xd9efc2, 0xfbe9d0, 0xcfeef5, 0xe7d2f0, 0xfad7b0, 0xf2f0e6, 0xbde0c8];
+// (Pastels and the district's white and cream: about a quarter of the
+// real Ocean Drive hotels are white with pastel trim.)
+const DECO_PASTEL = [0xf6c9c0, 0xf9e2a8, 0xbfe3dc, 0xc9d8f2, 0xf4d3e2, 0xd9efc2, 0xfbe9d0, 0xcfeef5, 0xe7d2f0, 0xfad7b0, 0xf2f0e6, 0xbde0c8, 0xfbf8f0, 0xf7f1e3];
 export const SB_DISTRICTS = {
   oceandrive: {
     name: 'Ocean Drive Art Deco strip', styles: ['stucco'], palette: DECO_PASTEL, maxH: 22, floors: [3, 5],

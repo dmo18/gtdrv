@@ -160,7 +160,12 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // (OSM height or levels) is no longer cut to a district's cap. Nodes and
 // edges are unchanged everywhere; buildings, lots and lot grids follow.
 // Was buildings 347564c5, lots 1af93717, lotGrid 939da488.
-const SB_PIN = { nodes: 'a1ccbde3', edges: '91e1315d', buildings: '4f335a62', lots: '460f84fd', lotGrid: '04f59927' };
+// Heights from open data re-pin (deliberate; docs/MAP.md "Heights from
+// open data"): guessed OSM heights filled from county and Overture lidar,
+// the Delano no longer a building site. Nodes and edges unchanged;
+// buildings, lots and lot grids follow. Was buildings 4f335a62, lots
+// 460f84fd, lotGrid 04f59927.
+const SB_PIN = { nodes: 'a1ccbde3', edges: '91e1315d', buildings: '9e692b4b', lots: 'd38f20ab', lotGrid: '28d5df0b' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -171,13 +176,13 @@ const SLICE = 'south-beach';
 // there: the whole box and miami-beach are re-pinned for that alone, with
 // the owner's OK (buildings, lots and lotGrid; nodes and edges unchanged).
 const PINNED = {
-  // Building looks re-pin (see SB_PIN): buildings, lots and lot grids only.
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '9a363bd6', lots: '3d8924d7', lotGrid: '4d1ff2b3' },
-  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'd13d4011', lots: 'fad298d8', lotGrid: '6ed60d78' },
-  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'fbafdc5f', lots: '0125e9ca', lotGrid: 'c257d83b' },
-  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: 'a16b8400', lots: '2c927019', lotGrid: '699ac04e' },
-  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: 'e6fce8e2', lots: '6836c2ae', lotGrid: '7b1fc03b' },
-  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '041ca439', lots: 'e82dd349', lotGrid: '3e9e5b81' },
+  // Building looks, then heights from open data re-pins (see SB_PIN): buildings, lots and lot grids only.
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: 'fa54b6b7', lots: '73579245', lotGrid: '28df73ac' },
+  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '1b48ddfe', lots: 'b4121c20', lotGrid: 'dcaf4ccb' },
+  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'c9d7a4c3', lots: 'f8033b9e', lotGrid: '71baa606' },
+  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: 'a6cd021c', lots: '0435f7cd', lotGrid: '20c687fe' },
+  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '65206840', lots: 'ce61fbdd', lotGrid: 'b974d7ed' },
+  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'cf2ee0be', lots: 'aaa83b74', lotGrid: 'f0b266d7' },
   // A1 South Beach slice (docs/STATUS.md "A1 South Beach slice"): new pins.
   'south-beach': SB_PIN,
 };

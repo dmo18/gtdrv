@@ -479,6 +479,8 @@ function writeLooksOnly(fresh, freshParts) {
     const o = { ...b };
     delete o.t;
     if (f && f.t) { o.t = f.t; tagged++; }
+    // A height filled from open data (scripts/fetch-heights.mjs, `hs`) stays filled.
+    if (b.t && b.t.hs) { o.t = { ...(o.t || {}), hs: b.t.hs }; delete o.t.g; }
     return o;
   });
   // Parts: owners re-pointed to the file's buildings (parts of an outline the file does not hold are dropped).
