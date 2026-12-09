@@ -150,6 +150,7 @@ export function createTitle(doc) {
   const bar = doc.getElementById('bootbar');
   const barFill = doc.getElementById('bootbarfill');
   let aboutBox = null;
+  let leaving = false; // the fade out after Play: no longer shown for the game
   function openAbout() {
     if (!boot || aboutBox) return;
     ensureUiTokens(doc);
@@ -259,7 +260,23 @@ export function createTitle(doc) {
     endProgress() { if (bar) bar.hidden = true; },
     // true: the page background goes clear so the 3D view shows through.
     showView(on) { if (boot) boot.classList.toggle('rw-clear', !!on); },
-    hide() { if (boot) boot.style.display = 'none'; },
+    // Play begins: over the live view the title fades (0.45 s, CSS) while the
+    // camera blends down to the car; it is gone for the game at once.
+    // (The timer is a UI delay only, never game logic.)
+    hide() {
+      if (!boot) return;
+      if (!boot.classList.contains('rw-clear') || typeof setTimeout !== 'function') {
+        boot.style.display = 'none';
+        return;
+      }
+      leaving = true;
+      boot.classList.add('rw-leave');
+      setTimeout(() => {
+        boot.style.display = 'none';
+        boot.classList.remove('rw-leave');
+        leaving = false;
+      }, 480);
+    },
     // The map being played: the Map button names it.
     setMap(id) {
       mapId = pickerCurrent(id);
@@ -267,6 +284,6 @@ export function createTitle(doc) {
     },
     isAboutOpen: () => !!aboutBox,
     isMapOpen: () => !!mapBox,
-    isShown() { return !!boot && boot.style.display !== 'none'; },
+    isShown() { return !!boot && !leaving && boot.style.display !== 'none'; },
   };
 }

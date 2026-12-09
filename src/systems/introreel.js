@@ -40,7 +40,8 @@ export function createIntroReelSystem(game, doc) {
      * Start the reel for a new game at the player's start pose; `showHud` shows the HUD, `done` runs at the end.
      * opts: { shots (only the first so many), onBlend (runs as the camera starts back: the cold open's mission),
      *   quick (the quick start: one 2.5 s swoop, HUD and controls up from the first frame, no SKIP or reel line,
-     *   GAS or a steer ends it) }.
+     *   GAS or a steer ends it), from (quick only: the title camera's pose; no swoop, the camera blends
+     *   from there straight down to the car, so Play never cuts) }.
      */
     begin(showHud, done, opts = {}) {
       const mapId = game.city && game.city.mapId;
@@ -50,11 +51,10 @@ export function createIntroReelSystem(game, doc) {
       uiBack = showHud || null;
       onBlend = typeof opts.onBlend === 'function' ? opts.onBlend : null;
       lastPrompt = -2;
-      reel.start(p.x, p.z, p.heading, opts.shots, !!opts.quick);
-      if (opts.quick) {
-        if (uiBack) uiBack();
-        return true;
-      }
+      // The quick start: HUD and controls first (a start from the title pose blends at once).
+      if (opts.quick && uiBack) uiBack();
+      reel.start(p.x, p.z, p.heading, opts.shots, !!opts.quick, opts.from || null);
+      if (opts.quick) return true;
       if (ui) {
         ui.hideSkip(false);
         ui.show(true);
@@ -77,7 +77,7 @@ export function createIntroReelSystem(game, doc) {
     render() {
       if (!reel.active) return;
       const cam = game.camera;
-      const k = reel.blendK;
+      const k = reel.blendK, kl = reel.blendLookK;
       if (reel.phase === 'blend') {
         // From the last shot to where the chase camera just put the camera.
         const f = reel.from, r = game.chase.ray;
@@ -85,8 +85,8 @@ export function createIntroReelSystem(game, doc) {
         const px = cam.position.x, py = cam.position.y, pz = cam.position.z;
         const lx = r.x + r.dx * cl, ly = r.y + r.dy * cl, lz = r.z + r.dz * cl;
         const fov = f.fov + (cam.fov - f.fov) * k;
-        cam.position.set(f.x + (px - f.x) * k, f.y + (py - f.y) * k, f.z + (pz - f.z) * k);
-        cam.lookAt(f.lx + (lx - f.lx) * k, f.ly + (ly - f.ly) * k, f.lz + (lz - f.lz) * k);
+        cam.position.set(f.x + (px - f.x) * k, f.y + (py - f.y) * k + reel.blendArc, f.z + (pz - f.z) * k);
+        cam.lookAt(f.lx + (lx - f.lx) * kl, f.ly + (ly - f.ly) * kl, f.lz + (lz - f.lz) * kl);
         if (Math.abs(cam.fov - fov) > 0.01) {
           cam.fov = fov;
           cam.updateProjectionMatrix();

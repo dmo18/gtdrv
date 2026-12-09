@@ -32,7 +32,13 @@
   #boot { --sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)); --sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)); --st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
     --acc: #FF8A2B; --acc-hi: #FFD23F; --teal: #19C3C0; --glass: rgba(43,21,80,0.72); --edge: rgba(255,255,255,0.16);
     position: fixed; inset: 0; background: radial-gradient(130% 120% at 50% 30%, #3a1d66, #1A0D33 72%); z-index: 50; transition: background-color 0.4s; -webkit-font-smoothing: antialiased; }
-  #boot.rw-clear { background: linear-gradient(180deg, rgba(20,6,24,0.62), rgba(20,6,24,0) 34%), linear-gradient(0deg, rgba(26,13,51,0.66), rgba(26,13,51,0) 40%), linear-gradient(90deg, rgba(26,13,51,0.42), rgba(26,13,51,0) 42%); }
+  /* Over the live view: a film grade in paint only (no shader): a soft plum vignette, a dusk-dark top band for the
+     wordmark, a deep band under the buttons, a warm sunset wash low on the horizon. Fades out as play begins. */
+  #boot.rw-clear { background: radial-gradient(120% 140% at 58% 46%, rgba(30,15,56,0) 52%, rgba(30,15,56,0.5) 100%),
+      linear-gradient(180deg, rgba(20,6,30,0.58), rgba(20,6,30,0) 32%), linear-gradient(0deg, rgba(30,15,56,0.7), rgba(30,15,56,0) 36%),
+      linear-gradient(90deg, rgba(30,15,56,0.4), rgba(30,15,56,0) 40%), linear-gradient(0deg, rgba(255,94,91,0) 30%, rgba(255,138,43,0.1) 52%, rgba(255,94,91,0) 70%); }
+  #boot.rw-leave { opacity: 0; pointer-events: none; transition: opacity 0.45s ease-out; }
+  #boot.rw-leave * { pointer-events: none; }
   /* thin teal corner brackets: a Deco frame that never takes a tap */
   #boot::before { content: ""; position: absolute; pointer-events: none; top: calc(8px + var(--st)); bottom: calc(8px + var(--sb)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); opacity: 0.7;
     background: linear-gradient(var(--teal), var(--teal)) left top / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left top / 2px 28px no-repeat,
@@ -40,16 +46,16 @@
       linear-gradient(var(--teal), var(--teal)) left bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left bottom / 2px 28px no-repeat,
       linear-gradient(var(--teal), var(--teal)) right bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) right bottom / 2px 28px no-repeat; }
   /* Palmjacked: the brand wordmark (public/brand/wordmark.svg: yellow letters, purple outline, coral shadow), top left. */
-  #boot h1 { position: absolute; z-index: 1; left: calc(20px + var(--sl)); top: calc(16px + var(--st)); margin: 0; height: 46px; line-height: 0; font-size: 0; }
-  #boot h1 img { display: block; height: 46px; width: auto; filter: drop-shadow(0 4px 10px rgba(26,13,51,0.45)); }
+  #boot h1 { position: absolute; z-index: 1; left: calc(20px + var(--sl)); top: calc(14px + var(--st)); margin: 0; height: 54px; line-height: 0; font-size: 0; }
+  #boot h1 img { display: block; height: 54px; width: auto; filter: drop-shadow(0 4px 10px rgba(26,13,51,0.45)); }
   @media (prefers-reduced-motion: no-preference) {
     html:not([data-rw-calm="on"]) #boot h1 { animation: rw-mark-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
     @keyframes rw-mark-in { from { opacity: 0; } to { opacity: 1; } }
   }
   #boot p { margin: 0; }
-  #bootmsg { position: absolute; left: calc(24px + var(--sl)); top: calc(66px + var(--st)); max-width: 42vw; font-size: 16px; line-height: 22px; padding: 4px 12px; margin-left: -12px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 6px 16px rgba(0,0,0,0.25); color: #fff; }
+  #bootmsg { position: absolute; left: calc(26px + var(--sl)); top: calc(74px + var(--st)); max-width: 42vw; font-size: 16px; font-weight: 600; letter-spacing: 0.01em; line-height: 22px; padding: 4px 12px; margin-left: -12px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 6px 16px rgba(0,0,0,0.25); color: #fff; }
   /* Loading bar under the message: fixed size and place (748x360 up to 915x412), never wider than the map button's left edge. */
-  #bootbar { position: absolute; left: calc(24px + var(--sl)); top: calc(96px + var(--st)); width: min(300px, 38vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); overflow: hidden; }
+  #bootbar { position: absolute; left: calc(26px + var(--sl)); top: calc(106px + var(--st)); width: min(300px, 38vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); overflow: hidden; }
   #bootbar[hidden] { display: none; }
   #bootbarfill { display: block; width: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--teal), var(--acc-hi)); }
   #bootbtns { position: absolute; left: 50%; bottom: calc(24px + var(--sb)); transform: translateX(-50%); display: flex; gap: 16px; }
@@ -85,7 +91,7 @@
 <canvas id="game" aria-label="Palmjacked game view"></canvas>
 <div id="ui"></div>
 <div id="boot">
-  <h1><img src="brand/wordmark.svg" alt="Palmjacked" width="210" height="46"></h1>
+  <h1><img src="brand/wordmark.svg" alt="Palmjacked" width="247" height="54"></h1>
   <button id="mapbtn" class="rw-mapbtn" type="button" aria-label="Choose a map">Map</button>
   <button id="aboutbtn" class="rw-aboutbtn" type="button">About</button>
   <p id="bootmsg">Loading the island&hellip;</p>

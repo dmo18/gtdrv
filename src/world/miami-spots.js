@@ -75,6 +75,9 @@ export const MIAMI_SPOTS = {
     spawn: SPAWN,
     camera: { back: 22, side: 0.5, height: 7, lookAhead: 40, lookHeight: 6, fov: 55, dolly: 12, dollySpeed: 0.5 },
     time: 17.5,
+    // The title shows dusk (the neon lit, the sky at its best); play starts
+    // at `time` (systems/daynight.js leaveTitle glides the clock back).
+    titleTime: 19.25,
     weather: 'clear',
     traffic: 6,
     parked: 6,
