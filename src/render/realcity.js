@@ -328,7 +328,8 @@ function treeMaterial(detail) {
   // one unit tall), so a tall palm sways further than a shrubby tree.
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRwTime = CITY_U.uRwTime;
-    shader.vertexShader = 'uniform float uRwTime;\n' + shader.vertexShader.replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex.replace(
+    shader.uniforms.uRwWind = CITY_U.uRwWind;
+    shader.vertexShader = 'uniform float uRwTime;\nuniform vec4 uRwWind;\n' + shader.vertexShader.replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex.replace(
       'transformedNormal /= vec3( dot( bm[ 0 ], bm[ 0 ] ), dot( bm[ 1 ], bm[ 1 ] ), dot( bm[ 2 ], bm[ 2 ] ) );',
       'transformedNormal /= sqrt( vec3( dot( bm[ 0 ], bm[ 0 ] ), dot( bm[ 1 ], bm[ 1 ] ), dot( bm[ 2 ], bm[ 2 ] ) ) );')).replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_BATCHING
@@ -340,7 +341,22 @@ function treeMaterial(detail) {
 		float rwR = length( transformed.xz );
 		transformed.x += ( sin( rwPh ) + 0.35 * sin( rwPh * 2.1 + 1.7 ) ) * rwK;
 		transformed.z += sin( rwPh * 0.83 + 2.1 ) * rwK * 0.6;
-		transformed.y += sin( rwPh * 2.9 + rwR * 24.0 + transformed.x * 9.0 ) * rwR * rwR * 0.07 * step( 0.4, transformed.y );
+		float rwFl = 0.07;
+		// Storm wind: the crown leans downwind and pumps in the gusts, the
+		// fronds stream and thrash (the wind turned into the tree's frame).
+		float rwS = uRwWind.x;
+		if ( rwS > 0.01 ) {
+			vec3 rwWd = vec3( uRwWind.y, 0.0, uRwWind.z );
+			vec2 rwL = normalize( vec2( dot( batchingMatrix[ 0 ].xyz, rwWd ), dot( batchingMatrix[ 2 ].xyz, rwWd ) ) + 1e-4 );
+			float rwGu = 0.7 + 0.3 * sin( uRwTime * 1.7 + rwO.x * 0.05 ) + 0.18 * sin( uRwTime * 4.3 + rwO.z * 0.07 );
+			float rwB = rwH * rwH * rwS * 0.16 * rwGu;
+			transformed.xz += rwL * rwB + rwL * rwR * rwR * rwS * 0.5 * step( 0.4, transformed.y );
+			transformed.y -= rwB * 0.3;
+			transformed.x += sin( rwPh * 3.0 ) * rwK * rwS * 1.5;
+			rwFl += 0.12 * rwS;
+			rwPh *= 1.0 + 1.5 * rwS;
+		}
+		transformed.y += sin( rwPh * 2.9 + rwR * 24.0 + transformed.x * 9.0 ) * rwR * rwR * rwFl * step( 0.4, transformed.y );
 	}
 #endif`);
   };

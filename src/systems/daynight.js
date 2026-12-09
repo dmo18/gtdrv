@@ -19,6 +19,7 @@ export const BEHIND_GLASS = { streaks: 0.4, glow: 0.45, rain: 0.5 };
 import { createRng, clamp, TAU } from '../core/rng.js';
 import { lampLevel, neonHalos, litFronts, frontHalos, HALO_DIM, lampIsLed, LAMP_SODIUM, LAMP_LED } from '../core/nightlook.js';
 import { tierFor, tierName, TIERS } from '../core/tiers.js';
+import { CITY_U } from '../render/citypatch.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -125,7 +126,8 @@ const W_TARGET = {
 const W_NEXT = {
   clear: [['clear', 0.55], ['overcast', 0.3], ['fog', 0.08], ['rain', 0.07]],
   overcast: [['clear', 0.45], ['overcast', 0.2], ['rain', 0.25], ['fog', 0.1]],
-  rain: [['overcast', 0.5], ['clear', 0.3], ['rain', 0.2]],
+  // A tropical downpour mostly blows through into sunshine (the clear-up).
+  rain: [['clear', 0.5], ['overcast', 0.35], ['rain', 0.15]],
   fog: [['clear', 0.65], ['overcast', 0.3], ['fog', 0.05]],
 };
 const TRANSITION_S = 20;
@@ -152,6 +154,8 @@ uniform vec3 uCity;
 uniform vec4 uCloud; // x coverage, y thickness, z fog share, w night
 uniform vec4 uDrift; // low layer xy, high layer zw (sky-plane offsets)
 uniform float uShade; // 1: cumulus lit from the sun's side (Normal, High)
+uniform vec4 uStorm; // x storm deck, y lightning flash, z rainbow (the clear-up), w unused
+uniform vec3 uBoltDir; // toward the last lightning strike
 varying vec3 vDir;
 float rwHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -244,8 +248,43 @@ void main() {
     clH = mix(clH, uFog, far);
     float a1 = dl * smoothstep(0.008, 0.07, y) * (1.0 - uCloud.z);
     float a2 = dh * smoothstep(0.03, 0.3, y) * (1.0 - uCloud.z);
+    // Storm deck: a low, closed, rolling ceiling of dark slate cloud
+    // with a gray-green cast, heavy bellies and paler seams between the
+    // rolls, its seams and bellies lit from inside by the lightning.
+    float st = uStorm.x;
+    if (st > 0.01) {
+      vec2 sp = pl * vec2(1.4, 2.6) + uDrift.xy * 1.6 + vec2(0.0, uDrift.x * 0.7);
+      float roll = rwFbm3(sp);
+      float band = 0.5 + 0.5 * sin(dot(pl, vec2(0.9, 2.3)) * 2.2 + roll * 5.0 + uDrift.y * 3.0);
+      float belly = smoothstep(0.35, 0.75, roll * 0.7 + low * 0.5) * (0.6 + 0.4 * band);
+      vec3 nightDeck = nightLit * vec3(0.7, 0.72, 0.9);
+      vec3 seam = mix(vec3(0.21, 0.245, 0.235), nightDeck * 0.75 + vec3(0.01, 0.012, 0.02), night);
+      vec3 dark = mix(vec3(0.045, 0.055, 0.055), nightDeck * 0.22, night);
+      vec3 sc = mix(seam, dark, belly);
+      sc += vec3(0.6, 0.66, 0.95) * uStorm.y * (0.12 + 1.1 * pow(max(dot(d, uBoltDir), 0.0), 8.0)) * (0.4 + 0.8 * (1.0 - belly));
+      sc = mix(sc, uFog, far * 0.8);
+      cl = mix(cl, sc, st);
+      a1 = mix(a1, smoothstep(0.0, 0.05, y) * (1.0 - uCloud.z * 0.6), st);
+    }
     col = mix(col, clH, a2 * (1.0 - a1));
     col = mix(col, cl, a1 * (0.92 + 0.08 * uCloud.y));
+  }
+  // The flash lights the whole sky a moment, most toward the bolt.
+  col += vec3(0.5, 0.56, 0.8) * uStorm.y * (0.06 + 0.45 * pow(max(dot(d, uBoltDir), 0.0), 4.0)) * smoothstep(-0.05, 0.05, y);
+  // The clear-up's rainbow: 40 to 42 degrees from the point opposite the
+  // sun (violet inside, red outside), a fainter reversed second bow at 51.
+  if (uStorm.z > 0.01 && y > 0.0) {
+    float ra = acos(clamp(dot(d, -uSunDir), -1.0, 1.0));
+    float t1 = (ra - 0.698) / 0.035, t2 = (0.89 - ra) / 0.04;
+    float h1 = (1.0 - clamp(t1, 0.0, 1.0)) * 0.75, h2 = (1.0 - clamp(t2, 0.0, 1.0)) * 0.75;
+    vec3 c1 = clamp(abs(mod(h1 * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    vec3 c2 = clamp(abs(mod(h2 * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    float b1 = smoothstep(-0.25, 0.1, t1) * (1.0 - smoothstep(0.9, 1.25, t1));
+    float b2 = smoothstep(-0.25, 0.1, t2) * (1.0 - smoothstep(0.9, 1.25, t2)) * 0.35;
+    float fade = smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(0.35, 0.75, y));
+    col += (c1 * b1 + c2 * b2) * uStorm.z * fade * 0.38;
+    // Brighter sky inside the bow.
+    col += vec3(0.05) * uStorm.z * fade * (1.0 - smoothstep(0.6, 0.7, ra));
   }
   float m = dot(d, uMoonDir);
   // Moon: a disc with a soft halo and faint mottling.
@@ -352,6 +391,7 @@ void main() {
 // mirror image would be smeared by a damp, rough road). Turned to face
 // the camera in the vertex shader, so the geometry never changes.
 const STREAK_VS = `
+uniform float uStretch;
 attribute vec4 aLamp;
 attribute vec4 aTint;
 varying vec2 vUv;
@@ -363,7 +403,7 @@ void main() {
   float dist = max(length(to), 0.001);
   vec2 f = to / dist;
   vec2 s = vec2(-f.y, f.x);
-  float len = min(aLamp.w * 2.4, dist * 0.7);
+  float len = min(aLamp.w * 2.4 * uStretch, dist * 0.7);
   vec2 p = c + s * position.x * aTint.w + f * (position.z * len + aLamp.w * 0.15);
   vec4 mv = viewMatrix * vec4(p.x, 0.2, p.y, 1.0);
   vUv = vec2(position.x, position.z);
@@ -389,29 +429,163 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// Rain, its splashes and the lightning bolt: one program (one shader
+// source, two materials). Every drop is a quad: aDrop.x across (-1..1),
+// aDrop.y along (0 head, 1 tail), aDrop.z kind (0 a streak, 1 a ripple
+// ring on the ground, 2 a drop bouncing off it), aDrop.w the layer (under
+// 0.5: a box half the size, so drops crowd round the camera). Streaks
+// lean with the wind and keep a width of about a pixel and a half at any
+// distance (thinner ones fade instead of flickering). Each drop takes the
+// color of the light it falls through: the gray day, the nearest street
+// lamps and neon (uLamp, refilled as the camera moves), the player's
+// headlights and the lightning. The bolt (uMode 1) is a ribbon in world
+// space, its glow across it.
 const RAIN_VS = `
-attribute float aEnd;
+attribute vec4 aDrop;
 uniform float uTime;
 uniform vec3 uBox;
 uniform vec3 uVel;
 uniform float uLen;
+uniform float uMode;
+uniform float uPx;
+uniform vec3 uAmb;
+uniform vec4 uLamp[6];
+uniform vec3 uLampC[6];
+uniform vec4 uHead;
+uniform vec2 uGlass;
 varying float vA;
+varying vec3 vC;
+varying vec3 vUv;
+vec3 rwLit(vec3 w) {
+  vec3 c = uAmb;
+  for (int i = 0; i < 6; i++) {
+    vec3 d = w - uLamp[i].xyz;
+    c += uLampC[i] * (uLamp[i].w / (1.0 + dot(d, d) * 0.06)) * (1.0 - smoothstep(9.0, 16.0, length(d)));
+  }
+  if (uHead.w > 0.0) {
+    vec2 d = w.xz - uHead.xy;
+    vec2 f = vec2(cos(uHead.z), sin(uHead.z));
+    float along = dot(d, f), across = abs(f.x * d.y - f.y * d.x);
+    if (along > 1.0) c += vec3(1.0, 0.95, 0.85) * uHead.w * (1.0 - smoothstep(0.4 + along * 0.3, 0.9 + along * 0.4, across)) * (1.0 - smoothstep(6.0, 30.0, along)) * (1.0 - smoothstep(0.4, 2.6, w.y));
+  }
+  return c;
+}
 void main() {
-  vec3 p = position * uBox + uVel * uTime;
-  vec3 rel = mod(p - cameraPosition + uBox * 0.5, uBox) - uBox * 0.5;
-  vec3 w = cameraPosition + rel - normalize(uVel) * uLen * aEnd;
-  float r = length(rel.xz) / (uBox.x * 0.5);
-  // Drops right at the lens would cross the whole screen as one hard line.
-  float near = smoothstep(2.5, 6.0, length(rel));
-  vA = (1.0 - aEnd * 0.8) * near * (1.0 - smoothstep(0.55, 1.0, r)) * (1.0 - smoothstep(0.3, 0.5, abs(rel.y) / uBox.y));
+  vUv = aDrop.xyz;
+  if (uMode > 0.5) {
+    vC = vec3(0.82, 0.88, 1.0);
+    vA = aDrop.y;
+    vUv.y = 0.0;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    return;
+  }
+  float kind = aDrop.z;
+  vec3 box = uBox * (aDrop.w < 0.5 ? 0.5 : 1.0);
+  float spd = 0.85 + 0.3 * fract(position.x * 7.13 + position.z * 3.71);
+  if (kind > 2.5) {
+    // Beads on the windshield (Hood and Cockpit views; uGlass.x), in
+    // screen space over the glass: each lands, sits, then runs down the
+    // glass (or back up it, blown by the air at speed; uGlass.y).
+    if (uGlass.x < 0.01) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vA = 0.0; vC = vec3(0.0); return; }
+    float life = fract(uTime * (0.07 + 0.09 * spd) + position.y);
+    vec2 sp = vec2(position.x * 2.0 - 1.0, position.z * 1.1 - 0.15);
+    float run = max(0.0, life - 0.5) / 0.5;
+    sp.y += mix(-1.0, 1.4, uGlass.y) * run * run * 0.7;
+    sp.x += uGlass.y * run * run * (position.x - 0.5) * 0.4;
+    float r = (0.008 + 0.016 * fract(position.x * 13.7 + position.y * 5.3)) * smoothstep(0.0, 0.06, life);
+    float asp = projectionMatrix[1][1] / projectionMatrix[0][0];
+    vec2 off = vec2(aDrop.x, (aDrop.y * 2.0 - 1.0) * (1.0 + run * 1.5 * (1.0 - uGlass.y * 0.5))) * r;
+    vUv = vec3(aDrop.x, aDrop.y * 2.0 - 1.0, 3.0);
+    vA = uGlass.x * (1.0 - smoothstep(0.85, 1.0, life));
+    vC = rwLit(cameraPosition);
+    gl_Position = vec4(sp + off * vec2(1.0, asp), -0.9999, 1.0);
+    return;
+  }
+  vec3 dir = normalize(uVel);
+  vec3 w;
+  float width = 0.02;
+  float fade = 1.0;
+  if (kind < 0.5) {
+    vec3 p = position * box + uVel * (spd * uTime);
+    vec3 rel = mod(p - cameraPosition + box * 0.5, box) - box * 0.5;
+    vec3 head = cameraPosition + rel;
+    // Drops right at the lens would cross the whole screen as one hard line.
+    fade = smoothstep(1.2, 3.2, length(rel)) * (1.0 - smoothstep(0.55, 1.0, length(rel.xz) / (box.x * 0.5))) * (1.0 - smoothstep(0.3, 0.5, abs(rel.y) / box.y));
+    // Not under the ground (the sea is a little lower).
+    fade *= smoothstep(-0.9, -0.2, head.y);
+    w = head - dir * (uLen * spd * aDrop.y);
+  } else {
+    // Splashes: a fresh place each cycle, on the ground round the camera.
+    float rate = kind < 1.5 ? 1.7 : 2.3;
+    float cyc = uTime * rate * spd + position.y;
+    float age = fract(cyc);
+    vec2 at = fract(position.xz + floor(cyc) * vec2(0.618, 0.382));
+    vec2 rel = mod(at * box.xz * 0.7 - cameraPosition.xz + box.xz * 0.35, box.xz * 0.7) - box.xz * 0.35;
+    vec3 base = vec3(cameraPosition.x + rel.x, 0.03, cameraPosition.z + rel.y);
+    fade = smoothstep(1.5, 3.0, length(rel)) * (1.0 - smoothstep(0.6, 1.0, length(rel) / (box.x * 0.35)));
+    if (kind < 1.5) {
+      // A ring spreading on the ground: a flat quad, uv -1..1 both ways.
+      float r = 0.06 + 0.34 * age;
+      w = base + vec3(aDrop.x * r, 0.0, (aDrop.y * 2.0 - 1.0) * r);
+      vUv.y = aDrop.y * 2.0 - 1.0;
+      vA = (1.0 - age) * (1.0 - age) * fade * 0.55;
+      vC = rwLit(base + vec3(0.0, 0.4, 0.0));
+      gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+      return;
+    }
+    // A drop thrown back up: a short streak rising and falling.
+    float h = 4.0 * age * (1.0 - age) * 0.16;
+    vec3 head = base + vec3(0.0, h + 0.02, 0.0);
+    fade *= 1.0 - age;
+    dir = vec3(0.0, 1.0 - 2.0 * step(0.5, age), 0.0);
+    w = head - dir * (0.07 * aDrop.y);
+    width = 0.012;
+  }
+  vec3 side = normalize(cross(dir, w - cameraPosition));
+  float dist = length(w - cameraPosition);
+  float need = dist * uPx * 1.4;
+  float wd = max(width, need);
+  w += side * (aDrop.x * wd * 0.5);
+  vA = (1.0 - aDrop.y * 0.75) * fade * clamp(width / need, 0.35, 1.0);
+  vC = rwLit(w);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 const RAIN_FS = `
 uniform vec3 uColor;
 uniform float uOpacity;
+uniform float uMode;
 varying float vA;
+varying vec3 vC;
+varying vec3 vUv;
 void main() {
-  gl_FragColor = vec4(uColor, uOpacity * vA);
+  float a;
+  if (uMode > 0.5) {
+    // The bolt: a white-hot core in a violet-blue glow.
+    float x = vUv.x;
+    float core = exp(-x * x * 45.0);
+    float glow = exp(-x * x * 5.0) * 0.6 + exp(-x * x * 1.5) * 0.15;
+    gl_FragColor = vec4(mix(vC * 0.8, vec3(1.0), core) * (core * 2.4 + glow) * vA * uOpacity, 1.0);
+    #include <colorspace_fragment>
+    return;
+  }
+  if (vUv.z > 2.5) {
+    // A bead: clear in the middle, a bright lower rim (the light it
+    // bends) and a spark of highlight near the top.
+    float r = length(vUv.xy);
+    float rim = smoothstep(0.55, 0.95, r) * (1.0 - smoothstep(0.95, 1.0, r));
+    float hi = exp(-dot(vUv.xy - vec2(-0.3, 0.35), vUv.xy - vec2(-0.3, 0.35)) * 30.0);
+    a = (rim * (0.45 + 0.4 * max(-vUv.y, 0.0)) + hi * 0.9 + 0.12) * (1.0 - step(1.0, r));
+    gl_FragColor = vec4(uColor * vC * (0.8 + hi), uOpacity * vA * a);
+    #include <colorspace_fragment>
+    return;
+  }
+  if (vUv.z > 0.5 && vUv.z < 1.5) {
+    float r = length(vUv.xy);
+    a = exp(-(r - 0.75) * (r - 0.75) * 40.0) * (1.0 - smoothstep(0.9, 1.0, r));
+  } else {
+    a = 1.0 - vUv.x * vUv.x;
+  }
+  gl_FragColor = vec4(uColor * vC, uOpacity * vA * a);
   #include <colorspace_fragment>
 }`;
 
@@ -482,6 +656,12 @@ function poolMaterial(color, head = false) {
 }
 
 const MAX_CARS = 10;
+// Rain quads at most (High; Normal draws 65 %, Low 25 %) and bolt segments.
+const RAIN_DROPS = 5200;
+const RAIN_SHARE = { Low: 0.25, Normal: 0.65, High: 1 };
+const BOLT_SEGS = 40;
+// Wet-road reflections of car lamps: two heads and two tails a car.
+const CAR_STREAKS = (MAX_CARS + 1) * 4;
 
 export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   const rng = createRng(seed);
@@ -500,7 +680,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   const baseRate = slow / (Math.max(0.1, dayMinutes) * 60); // hours per second at full day
 
   // ---- weather state ----
-  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0 });
+  // Looks only (no effect on driving): wet, how wet the streets still are
+  // (dries a few minutes after the rain); flash, the lightning now (0..1);
+  // after, the clear-up after a downpour (wet streets in sunshine, a bow).
+  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0, wet: 0, flash: 0, after: 0 });
+  // Lightning: its own seeded stream, so the weather's walk is unchanged.
+  const lrng = createRng(seed + 977);
+  const BOLT = { t: 99, next: 4, az: 0, dist: 500, seed: 0, n: 0, shaped: -1 };
   const wFrom = [0, 0, 0, 3], wTo = [0, 0, 0, 3];
   let wT = 1; // transition progress 0..1
   let spellLeft = rng.range(3, 6); // game hours until the next change
@@ -512,7 +698,12 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const t = W_TARGET[name];
     for (let i = 0; i < 4; i++) wTo[i] = t[i];
     wT = instant ? 1 : 0;
-    if (instant) applyWeatherBlend(1);
+    if (instant) {
+      applyWeatherBlend(1);
+      // Soaked at once; a sudden clear-up leaves the streets to dry.
+      W.wet = Math.max(W.wet, W.rain);
+      if (W.rain > 0.5) W.after = 1;
+    }
     windDirTarget = rng.range(0, TAU);
     if (name !== W.name) {
       W.name = name;
@@ -524,6 +715,38 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     W.rain = wFrom[1] + (wTo[1] - wFrom[1]) * e;
     W.fog = wFrom[2] + (wTo[2] - wFrom[2]) * e;
     W.wind = wFrom[3] + (wTo[3] - wFrom[3]) * e;
+  }
+  // Wet streets, the clear-up and the lightning, in fixed steps.
+  function stormStep(dt) {
+    const rn = W.rain;
+    // Soaked within seconds of a downpour; dry about four minutes after.
+    W.wet = rn > W.wet ? Math.min(rn, W.wet + dt / 6) : Math.max(rn, W.wet - dt / 240);
+    // The clear-up: high once the rain has fallen, fades over three minutes.
+    W.after = rn > 0.5 ? Math.max(W.after, rn) : Math.max(0, W.after - dt / 180);
+    // A strike every 5 to 14 s in a full downpour.
+    if (rn > 0.75 && W.name === 'rain') {
+      BOLT.next -= dt;
+      if (BOLT.next <= 0) strikeNow();
+    }
+    BOLT.t += dt;
+    W.flash = flashAt(BOLT.t);
+  }
+  function strikeNow() {
+    BOLT.next = lrng.range(5, 14);
+    BOLT.t = 0;
+    BOLT.az = lrng.range(-0.32, 0.32);
+    BOLT.dist = lrng.range(650, 1150);
+    BOLT.seed = lrng.int(1, 1e6);
+    BOLT.n++;
+    if (game.events && game.events.emit) game.events.emit('lightning', BOLT.dist);
+  }
+  // The flash: a first stroke, a weaker restrike and a long one after.
+  function flashAt(t) {
+    if (t > 1.2) return 0;
+    let f = Math.exp(-t / 0.05);
+    if (t > 0.11) f += 0.55 * Math.exp(-(t - 0.11) / 0.04);
+    if (t > 0.26) f += 0.85 * Math.exp(-(t - 0.26) / 0.13);
+    return Math.min(1, f);
   }
   function pickNext() {
     const row = W_NEXT[W.name] || W_NEXT.clear;
@@ -539,7 +762,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   const scene = game.scene || null;
   const V = scene ? buildVisuals() : null;
   const S = {}; // reused skyAt output
-  let lastKey = -1;
+  let lastKey = -1, lastKey2 = -1;
+  let hpxNow = 720;
   let rainTime = 0;
   let cloudDrift = 0;
   let forceApply = true;
@@ -563,6 +787,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uCloud: { value: new THREE.Vector4(0.4, 0.3, 0, 0) },
         uDrift: { value: new THREE.Vector4() },
         uShade: { value: 1 },
+        uStorm: { value: new THREE.Vector4() },
+        uBoltDir: { value: new THREE.Vector3(1, 0.2, 0) },
       },
       vertexShader: DOME_VS,
       fragmentShader: DOME_FS,
@@ -733,16 +959,28 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         const hs = frontHalos(lit[r]);
         for (let j = 0; j < hs.length; j++) { hs[j].rank = r; neon.push(hs[j]); }
       }
-      const NS = NLm + neon.length;
+      // After them, CAR_STREAKS slots for the head and tail lamps of the
+      // nearest cars (placeBulbs writes them each frame; size 0 when unused).
+      const NF = NLm + neon.length, NS = NF + CAR_STREAKS;
       const sp = new Float32Array(NS * 12), sl = new Float32Array(NS * 16), st = new Float32Array(NS * 16), si = [];
+      // Light of each fixed one for the rain drops (color, height).
+      vis.lightCol = new Float32Array(NF * 3);
+      vis.lightY = new Float32Array(NF);
       const warm = new THREE.Color(0xffc27a).convertSRGBToLinear();
       const lampTint = [1, 1, 1, 0.9], ledTint = [0.8, 1.55, 4.2, 0.8];
       const nTint = [0, 0, 0, 1.15];
+      const carTint = [0, 0, 0, 0];
       for (let i = 0; i < NS; i++) {
         let cx, cz, h, tint;
-        if (i < NLm) {
+        if (i >= NF) {
+          cx = 0; cz = 0; h = 0; tint = carTint;
+        } else if (i < NLm) {
           cx = pool[i * 12] + 7.5; cz = pool[i * 12 + 2] + 7.5; h = lamps[i].h || 7;
-          tint = lampIsLed(cx, cz) ? ledTint : lampTint;
+          const led = lampIsLed(cx, cz);
+          tint = led ? ledTint : lampTint;
+          const tone = led ? LAMP_LED : LAMP_SODIUM;
+          vis.lightCol.set(tone, i * 3);
+          vis.lightY[i] = h * 0.95;
         } else {
           const e = neon[i - NLm];
           cx = e.x; cz = e.z; h = Math.max(4, e.y + 1.5);
@@ -750,6 +988,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
           const k = 1.9 / HALO_DIM;
           nTint[0] = e.r * k / warm.r; nTint[1] = e.g * k / warm.g; nTint[2] = e.b * k / warm.b;
           tint = nTint;
+          vis.lightCol[i * 3] = e.r / HALO_DIM; vis.lightCol[i * 3 + 1] = e.g / HALO_DIM; vis.lightCol[i * 3 + 2] = e.b / HALO_DIM;
+          vis.lightY[i] = e.y;
         }
         sp.set([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], i * 12);
         for (let k = 0; k < 4; k++) { sl.set([cx, 0, cz, h], i * 16 + k * 4); st.set(tint, i * 16 + k * 4); }
@@ -758,8 +998,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       }
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-      sg.setAttribute('aLamp', new THREE.BufferAttribute(sl, 4));
-      sg.setAttribute('aTint', new THREE.BufferAttribute(st, 4));
+      sg.setAttribute('aLamp', new THREE.BufferAttribute(sl, 4).setUsage(THREE.DynamicDrawUsage));
+      sg.setAttribute('aTint', new THREE.BufferAttribute(st, 4).setUsage(THREE.DynamicDrawUsage));
+      vis.streakNF = NF;
+      vis.carStreakOn = false;
       // Drawn: only the lamps near the camera (updateStreaks; they fade
       // out by uFadeFar anyway), the index refilled as the camera moves.
       const sIdx = new THREE.BufferAttribute(NS * 4 > 65535 ? new Uint32Array(si) : new Uint16Array(si), 1);
@@ -776,6 +1018,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uniforms: {
           uColor: { value: warm },
           uIntensity: { value: 0 }, uFadeNear: { value: 60 }, uFadeFar: { value: 220 },
+          uStretch: { value: 1 },
         },
         vertexShader: STREAK_VS,
         fragmentShader: STREAK_FS,
@@ -830,36 +1073,53 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     vis.tails = tails;
     vis.tailU = tailMat.uniforms;
 
-    // Rain: pooled streaks wrapped in a box around the camera on the GPU.
-    const NR = 1200;
-    const rp = new Float32Array(NR * 6), re = new Float32Array(NR * 2);
+    // Rain: pooled quads wrapped in a box around the camera on the GPU
+    // (RAIN_VS): streaks, ripple rings and bounced drops mixed through
+    // the list, so any drawn share of it (a tier draws fewer) keeps the mix.
+    const NR = RAIN_DROPS;
+    const drng = createRng(seed + 4111);
+    const rp = new Float32Array(NR * 12), rd = new Float32Array(NR * 16), ri = new Uint16Array(NR * 6);
     for (let i = 0; i < NR; i++) {
-      const x = rng.next(), y = rng.next(), z = rng.next();
-      rp[i * 6] = rp[i * 6 + 3] = x;
-      rp[i * 6 + 1] = rp[i * 6 + 4] = y;
-      rp[i * 6 + 2] = rp[i * 6 + 5] = z;
-      re[i * 2] = 0; re[i * 2 + 1] = 1;
+      const x = drng.next(), y = drng.next(), z = drng.next();
+      const m = i % 13, kind = i % 40 === 39 ? 3 : m < 9 ? 0 : m < 11 ? 1 : 2;
+      const layer = kind === 0 && drng.next() < 0.42 ? 0 : 1;
+      for (let k = 0; k < 4; k++) {
+        rp.set([x, y, z], i * 12 + k * 3);
+        rd.set([k === 0 || k === 3 ? -1 : 1, k < 2 ? 0 : 1, kind, layer], i * 16 + k * 4);
+      }
+      const n = i * 4;
+      ri.set([n, n + 1, n + 2, n, n + 2, n + 3], i * 6);
     }
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-    rg.setAttribute('aEnd', new THREE.BufferAttribute(re, 1));
+    rg.setAttribute('aDrop', new THREE.BufferAttribute(rd, 4));
+    rg.setIndex(new THREE.BufferAttribute(ri, 1));
+    const rainUniforms = () => ({
+      uTime: { value: 0 },
+      // A small box: the same drops sit closer to the eye, so they read
+      // as rain at phone size instead of a few faint hairs (0.13.5).
+      uBox: { value: new THREE.Vector3(44, 26, 44) },
+      uVel: { value: new THREE.Vector3(2, -24, 1) },
+      uLen: { value: 1.5 },
+      uMode: { value: 0 },
+      uPx: { value: 0.003 },
+      uAmb: { value: new THREE.Color(0.7, 0.72, 0.76) },
+      uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -500, 0, 0)) },
+      uLampC: { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) },
+      uHead: { value: new THREE.Vector4() },
+      uGlass: { value: new THREE.Vector2() },
+      uColor: { value: new THREE.Color(0xc8d4e4) },
+      uOpacity: { value: 0 },
+    });
     const rainMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        // A small box: the same drops sit closer to the eye, so they read
-        // as rain at phone size instead of a few faint hairs (0.13.5).
-        uBox: { value: new THREE.Vector3(42, 26, 42) },
-        uVel: { value: new THREE.Vector3(2, -24, 1) },
-        uLen: { value: 1.1 },
-        uColor: { value: new THREE.Color(0xc8d4e4) },
-        uOpacity: { value: 0 },
-      },
+      uniforms: rainUniforms(),
       vertexShader: RAIN_VS,
       fragmentShader: RAIN_FS,
       transparent: true,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const rain = new THREE.LineSegments(rg, rainMat);
+    const rain = new THREE.Mesh(rg, rainMat);
     rain.frustumCulled = false;
     rain.visible = false;
     rain.renderOrder = BEHIND_GLASS.rain;
@@ -868,6 +1128,44 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     vis.rain = rain;
     vis.rainU = rainMat.uniforms;
     vis.NR = NR;
+    vis.rainLamps = -1;
+    vis.rainAt = [Infinity, Infinity];
+
+    // Lightning: a forked ribbon in world space, the rain's program with
+    // the bolt switch on (no program of its own). Its points are written
+    // at each strike (strikeShape).
+    const bp = new Float32Array(BOLT_SEGS * 12), bd = new Float32Array(BOLT_SEGS * 16), bi = new Uint16Array(BOLT_SEGS * 6);
+    for (let i = 0; i < BOLT_SEGS; i++) {
+      for (let k = 0; k < 4; k++) bd.set([k === 0 || k === 3 ? -1 : 1, 0, 0, 1], i * 16 + k * 4);
+      const n = i * 4;
+      bi.set([n, n + 1, n + 2, n, n + 2, n + 3], i * 6);
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(bp, 3).setUsage(THREE.DynamicDrawUsage));
+    bg.setAttribute('aDrop', new THREE.BufferAttribute(bd, 4).setUsage(THREE.DynamicDrawUsage));
+    bg.setIndex(new THREE.BufferAttribute(bi, 1));
+    const boltMat = new THREE.ShaderMaterial({
+      uniforms: rainUniforms(),
+      vertexShader: RAIN_VS,
+      fragmentShader: RAIN_FS,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    boltMat.uniforms.uMode.value = 1;
+    const bolt = new THREE.Mesh(bg, boltMat);
+    bolt.frustumCulled = false;
+    bolt.visible = false;
+    bolt.renderOrder = BEHIND_GLASS.rain;
+    bolt.name = 'lightning';
+    scene.add(bolt);
+    vis.bolt = bolt;
+    vis.boltU = boltMat.uniforms;
+    vis.boltX = new Float32Array(2 * 23);
+    vis.rainBest = new Int32Array(6);
+    vis.rainBestD = new Float64Array(6);
+    vis.streakCapNow = 0;
 
     vis.c1 = new THREE.Color();
     vis.c2 = new THREE.Color();
@@ -921,18 +1219,30 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
 
   // Sky, fog, lights and material tints: only when something moved.
   function applySky() {
-    const ov = W.overcast, rn = W.rain, fg = W.fog;
+    const ov = W.overcast, rn = W.rain, fg = W.fog, fl = W.flash;
     const key = Math.round(game.clock * 150) * 1e6 + Math.round(ov * 60) * 1e4 + Math.round(rn * 60) * 100 + Math.round(fg * 60);
-    if (key === lastKey && !forceApply) return;
+    const key2 = Math.round(fl * 40) * 1e4 + Math.round(W.wet * 30) * 100 + Math.round(W.after * 30);
+    if (key === lastKey && key2 === lastKey2 && !forceApply) return;
     lastKey = key;
+    lastKey2 = key2;
     forceApply = false;
     skyAt(game.clock, S);
     const gray = clamp(ov * 0.8 + fg * 0.4, 0, 0.9);
-    const dark = 1 - 0.18 * ov - 0.12 * rn;
+    const dark = 1 - 0.18 * ov - 0.24 * rn;
     const U = V.domeU;
     grayed(setLin(U.uZenith.value, S.sky), gray, 1.05).multiplyScalar(dark);
     grayed(setLin(U.uHorizon.value, S.horizon), gray, 1).multiplyScalar(dark);
     const fogC = grayed(setLin(U.uFog.value, S.fog), gray * 0.9, 1).multiplyScalar(dark);
+    // Storm light: a low gray-green cast under the deck by day (the
+    // tropical squall look), slate blue-gray by night.
+    if (rn > 0.01) {
+      const day = 1 - S.night;
+      const l = (0.2126 * fogC.r + 0.7152 * fogC.g + 0.0722 * fogC.b);
+      V.c2.setRGB(l * 0.86, l * 1.02, l * 0.94);
+      fogC.lerp(V.c2, rn * 0.8 * day);
+      U.uZenith.value.lerp(V.c2.multiplyScalar(0.55), rn * 0.7 * day);
+      U.uHorizon.value.lerp(fogC, rn * 0.5);
+    }
     // Thick fog: the whole sky turns to fog color.
     const haze = fg * 0.85;
     U.uZenith.value.lerp(fogC, haze);
@@ -945,6 +1255,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     U.uGlow.value = (0.35 + 0.65 * clearSky) * smoothstep(-0.15, 0.05, S.sunY);
     U.uAway.value = 0.75 * (1 - smoothstep(0.08, 0.45, S.sunY)) * (1 - S.night) * (1 - 0.7 * gray);
     U.uMoon.value = clearSky * S.night * smoothstep(-0.02, 0.05, S.moonY);
+    // Storm deck, flash and the clear-up's bow (sun up, low enough to throw one).
+    const bow = W.after * (1 - rn) * clearSky * smoothstep(0.02, 0.12, S.sunY) * (1 - S.night);
+    U.uStorm.value.set(smoothstep(0.35, 0.95, rn), fl, bow, 0);
     // City glow on the night horizon (stronger under cloud, which bounces
     // it back), and the same glow in the haze so the far city sinks into
     // a lit night sky rather than into gray.
@@ -972,13 +1285,19 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     if (L && L.sun) {
       setLin(L.sun.color, S.sunColor);
       if (S.night > 0.5) grayed(L.sun.color, ov * 0.5, 1);
-      L.sun.intensity = S.sunIntensity * sunK * (1 - 0.68 * ov - 0.1 * rn - 0.2 * fg);
+      L.sun.intensity = S.sunIntensity * sunK * Math.max(0.04, 1 - 0.68 * ov - 0.22 * rn - 0.2 * fg);
       L.sun.position.set(S.sunDirX * 100, S.sunDirY * 100, S.sunDirZ * 100);
     }
     if (L && L.hemi) {
       grayed(setLin(L.hemi.color, S.hemiSky), ov * 0.6, 1);
       setLin(L.hemi.groundColor, S.hemiGround);
       L.hemi.intensity = S.hemiIntensity * hemiK * (1 + 0.1 * ov - 0.12 * rn);
+      if (rn > 0.01) L.hemi.color.lerp(V.c1.setRGB(0.6, 0.72, 0.66), 0.45 * rn * (1 - S.night));
+      // The lightning lights the whole street a moment, blue-white.
+      if (fl > 0.003) {
+        L.hemi.color.lerp(V.c1.setRGB(0.8, 0.86, 1), Math.min(1, fl * 1.5));
+        L.hemi.intensity += fl * (1.3 + 2.2 * S.night) * hemiK;
+      }
     }
 
     const night = S.night;
@@ -995,11 +1314,14 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       m.emissiveIntensity = glow * (m === V.mats.detailMat ? signK : m === V.mats.shopfront ? shopK : 1);
     }
     // Rain: everything darkens a little, roads and sidewalks go glossy.
-    for (let i = 0; i < V.dimMats.length; i++) V.dimMats[i].color.copy(V.dimBase[i]).multiplyScalar((1 - 0.16 * rn) * (1 - 0.2 * night));
+    const wt = W.wet;
+    for (let i = 0; i < V.dimMats.length; i++) V.dimMats[i].color.copy(V.dimBase[i]).multiplyScalar((1 - 0.16 * wt) * (1 - 0.2 * night));
     // Night dew: streets keep a damp sheen after dark, so lamps and the
-    // glowing sky show in them (rain makes them fully wet).
-    if (V.wet) V.wet.value = Math.max(rn, 0.5 * smoothstep(0.3, 0.9, night));
-    if (V.mats.sidewalkMat) V.mats.sidewalkMat.roughness = 0.88 - 0.42 * rn;
+    // glowing sky show in them (rain makes them fully wet, and they stay
+    // wet for a while after it).
+    if (V.wet) V.wet.value = Math.max(wt, 0.5 * smoothstep(0.3, 0.9, night));
+    CITY_U.uRwRain.value.set(rn, wt, fl, 0);
+    if (V.mats.sidewalkMat) V.mats.sidewalkMat.roughness = 0.88 - 0.42 * wt;
     if (V.mats.asphaltMat) V.mats.asphaltMat.roughness = 0.93;
 
     // Shared sky state for the graphics module (reflections, shadows).
@@ -1017,6 +1339,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     K.overcast = ov;
     K.rain = rn;
     K.fogAmount = fg;
+    K.flash = fl;
+    K.wet = wt;
     // How crisp cast shadows should be: full in clear daylight, soft by
     // moonlight, gone while the light swings from sun to moon and back.
     const sunUp = smoothstep(-0.08, 0.14, S.sunY);
@@ -1048,7 +1372,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     }
     if (V.streaks) {
       const wet = V.wet ? V.wet.value : rn;
-      V.streakU.uIntensity.value = V.lit * wet * (0.5 + 0.5 * night) * 0.9;
+      // A soaked road is a mirror: brighter and longer smears.
+      V.streakU.uIntensity.value = V.lit * wet * (0.5 + 0.5 * night) * (0.9 + 0.7 * wt);
+      V.streakU.uStretch.value = 1 + 0.9 * wt;
       want(3, V.streakU.uIntensity.value > 0.01);
     }
     V.headU.uIntensity.value = V.lit * (3 + 4 * night);
@@ -1072,6 +1398,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const x = cam.position.x, z = cam.position.z, at = V.streakAt;
     const tier = tierFor(Number.isFinite(game.quality) ? game.quality : 1);
     const cap = tier.neonGlow ? tier.litNeonSigns : 0;
+    V.streakCapNow = cap;
     if (cap === V.streakCap && (x - at[0]) * (x - at[0]) + (z - at[1]) * (z - at[1]) < STREAK_STEP * STREAK_STEP) return;
     V.streakCap = cap;
     at[0] = x;
@@ -1079,6 +1406,12 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const L = V.streakLamps, idx = S.geometry.index, a = idx.array, r2 = (STREAK_R + STREAK_STEP) ** 2;
     let k = 0;
     for (let i = 0, n = L.length / 2; i < n; i++) {
+      if (i >= V.streakNF) {
+        const v = i * 4;
+        a[k] = v; a[k + 1] = v + 2; a[k + 2] = v + 1; a[k + 3] = v; a[k + 4] = v + 3; a[k + 5] = v + 2;
+        k += 6;
+        continue;
+      }
       const dx = L[i * 2] - x, dz = L[i * 2 + 1] - z;
       if (dx * dx + dz * dz > r2) continue;
       if (i >= V.streakNL && V.streakRank[i - V.streakNL] >= cap) continue;
@@ -1115,6 +1448,11 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   // Up to MAX_CARS nearest moving cars plus the player's craft.
   function updateHeadlights(cam, alpha) {
     const H = V.heads;
+    // Car lamp streaks only on a wet road, and only where reflections are drawn.
+    const S = V.streaks;
+    V.carStreakOn = !!(S && S.visible && S.parent && V.streakU.uIntensity.value > 0.01 && W.wet > 0.05);
+    if (V.carStreakOn) V.carStreakWritten = true;
+    else clearCarStreaks();
     if (!(V.lit > 0.01) || !cam) {
       H.visible = false;
       V.tails.visible = false;
@@ -1165,7 +1503,9 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     for (; b < V.NL + V.NB; b++) {
       bs[b] = 0;
       bp[b * 3 + 1] = -100;
+      if (V.carStreakOn) carStreak(b - V.NL, 0, 0, 0, 0, 0, 0, 0, 0);
     }
+    if (V.carStreakOn) markCarStreaks();
     H.count = k;
     H.visible = k > 0;
     H.instanceMatrix.needsUpdate = true;
@@ -1204,6 +1544,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const bs = V.bulbSize.array;
     for (let b = V.NL; b < V.NL + V.NB; b++) bs[b] = 0;
     markBulbs();
+    clearCarStreaks();
+  }
+  function clearCarStreaks() {
+    if (!V.streaks || !V.carStreakWritten) return;
+    V.carStreakWritten = false;
+    for (let i = 0; i < CAR_STREAKS; i++) carStreak(i, 0, 0, 0, 0, 0, 0, 0, 0);
+    markCarStreaks();
   }
   function markBulbs() {
     markAttr(V.bulbPos);
@@ -1279,7 +1626,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       b++;
     }
     const rx = V.p.x - ch * (L / 2 + 0.05), rz = V.p.z - sh * (L / 2 + 0.05);
-    const tk = (v.brake || 0) > 0.1 ? 0.75 : 0.45;
+    const brake = (v.brake || 0) > 0.1;
+    const tk = brake ? 0.75 : 0.45;
     for (let s = -1; s <= 1; s += 2) {
       const o = Wd * 0.38 * s;
       bp[b * 3] = rx - sh * o;
@@ -1288,7 +1636,33 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       bs[b] = tk;
       b++;
     }
+    // Their smears on a wet road: white under the heads, red under the tails.
+    if (V.carStreakOn) {
+      for (let j = 4; j >= 1; j--) {
+        const k = b - j, tail = j <= 2;
+        const g = tail ? (brake ? 1.7 : 0.95) : 0.75;
+        carStreak(k - V.NL, bp[k * 3], bp[k * 3 + 2], tail ? 2.6 : 3.4, tail ? 1 : 1, tail ? 0.11 : 1.75, tail ? 0.16 : 4.4, g, tail ? 0.5 : 0.6);
+      }
+    }
     return b;
+  }
+  // One car lamp's wet-road streak (STREAK_VS): slot 0..CAR_STREAKS-1.
+  function carStreak(slot, x, z, len, r, g, b, k, wd) {
+    const i = V.streakNF + slot, A = V.streaks.geometry.attributes, la = A.aLamp.array, ta = A.aTint.array;
+    for (let q = 0; q < 4; q++) {
+      const o = i * 16 + q * 4;
+      la[o] = x; la[o + 2] = z; la[o + 3] = len;
+      ta[o] = r * k; ta[o + 1] = g * k; ta[o + 2] = b * k; ta[o + 3] = wd;
+    }
+  }
+  function markCarStreaks() {
+    if (!V.streaks) return;
+    const A = V.streaks.geometry.attributes;
+    for (const attr of [A.aLamp, A.aTint]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(V.streakNF * 16, CAR_STREAKS * 16);
+      attr.needsUpdate = true;
+    }
   }
 
   function updateRain(cam, dt) {
@@ -1300,11 +1674,140 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     if (rainTime > 5000) rainTime = 0;
     const U = V.rainU;
     U.uTime.value = rainTime;
-    U.uVel.value.set(Math.cos(W.windDir) * W.wind * 0.6, -24, Math.sin(W.windDir) * W.wind * 0.6);
-    // Light streaks; softer at night, where they show as scratches on the sky.
-    U.uOpacity.value = 0.55 * rn * (1 - 0.4 * V.night);
-    const q = game.progress && game.progress.settings ? game.progress.settings.quality : 1;
-    R.geometry.setDrawRange(0, (q != null && q < 1 ? V.NR / 2 : V.NR) * 2);
+    // Driven at a slant by the squall's wind, in gusts.
+    const gust = 1 + 0.25 * Math.sin(rainTime * 0.7) + 0.12 * Math.sin(rainTime * 1.9 + 1);
+    const wl = W.wind * (0.6 + 0.9 * rn) * gust;
+    U.uVel.value.set(Math.cos(W.windDir) * wl, -24, Math.sin(W.windDir) * wl);
+    // Light streaks; softer at night, where the lamps and the neon light
+    // the drops falling through them instead.
+    U.uOpacity.value = 0.62 * rn * (1 - 0.4 * V.night);
+    const n = V.night, f = W.flash;
+    U.uAmb.value.setRGB(0.74 - 0.6 * n + 2 * f, 0.78 - 0.62 * n + 2.1 * f, 0.82 - 0.6 * n + 2.4 * f);
+    U.uPx.value = 2 * Math.tan(((cam.fov || 60) * Math.PI) / 360) / Math.max(200, hpxNow);
+    // The player's headlights pick the rain out ahead of the car.
+    const pv = game.player && game.player.vehicle;
+    const hd = U.uHead.value;
+    if (pv && pv.kind === 'car' && V.lit > 0.05 && Number.isFinite(pv.x)) hd.set(pv.x, pv.z, pv.heading, 1.4 * V.lit * (0.4 + 0.6 * n));
+    else hd.w = 0;
+    rainLamps(cam);
+    // Beads on the windshield in the Hood and Cockpit views.
+    const view = game.chase && game.chase.getView ? game.chase.getView() : '';
+    const glassOn = pv && pv.kind === 'car' && (view === 'Hood' || view === 'Cockpit');
+    const gl = U.uGlass.value;
+    gl.x = glassOn ? Math.min(1, gl.x + dt * 0.5) * 1 : 0;
+    gl.y = glassOn ? smoothstep(12, 30, Math.abs(pv.speed || 0)) : 0;
+    const tier = tierName(Number.isFinite(game.quality) ? game.quality : 1);
+    const share = RAIN_SHARE[tier] || 0.7;
+    R.geometry.setDrawRange(0, Math.round(V.NR * share * (0.35 + 0.65 * rn)) * 6);
+  }
+  // The six lights nearest the camera (lamps and neon) light the drops;
+  // refilled after the camera has moved 4 m, or when the lamps come on.
+  function rainLamps(cam) {
+    const U = V.rainU, at = V.rainAt;
+    const x = cam.position.x, y = cam.position.y, z = cam.position.z;
+    const lit = V.lit > 0.05 ? 1 : 0;
+    if (lit === V.rainLamps && (x - at[0]) ** 2 + (z - at[1]) ** 2 < 16) {
+      if (lit) for (let j = 0; j < 6; j++) U.uLamp.value[j].w = U.uLampC.value[j].userK * V.lit;
+      return;
+    }
+    V.rainLamps = lit;
+    at[0] = x; at[1] = z;
+    const L = V.streakLamps, C = V.lightCol, Y = V.lightY;
+    const best = V.rainBest, bestD = V.rainBestD;
+    bestD.fill(1e9);
+    best.fill(-1);
+    if (lit && L && C) {
+      const nf = V.streakNF;
+      for (let i = 0; i < nf; i++) {
+        const dx = L[i * 2] - x, dz = L[i * 2 + 1] - z, dy = Y[i] - y;
+        const d = dx * dx + dz * dz + dy * dy * 0.25;
+        if (d > 900 || d >= bestD[5]) continue;
+        if (i >= V.streakNL && V.streakRank[i - V.streakNL] >= V.streakCapNow) continue;
+        let j = 5;
+        while (j > 0 && bestD[j - 1] > d) { bestD[j] = bestD[j - 1]; best[j] = best[j - 1]; j--; }
+        bestD[j] = d; best[j] = i;
+      }
+    }
+    for (let j = 0; j < 6; j++) {
+      const i = best[j], l = U.uLamp.value[j], c = U.uLampC.value[j];
+      if (i < 0) { l.set(0, -500, 0, 0); c.userK = 0; continue; }
+      const neon = i >= V.streakNL;
+      l.set(L[i * 2], Y[i], L[i * 2 + 1], 0);
+      c.setRGB(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
+      c.userK = neon ? 1.6 : 2.2;
+      l.w = c.userK * V.lit;
+    }
+  }
+
+  // The bolt's ribbon for the latest strike: a main channel stepping down
+  // from the cloud base with side forks, in a plane facing the camera,
+  // somewhere ahead of it. Seeded by the strike, written once.
+  function shapeBolt(cam) {
+    BOLT.shaped = BOLT.n;
+    const br = createRng(BOLT.seed);
+    const az = camYaw(cam) + BOLT.az;
+    const cx = cam.position.x + Math.cos(az) * BOLT.dist, cz = cam.position.z + Math.sin(az) * BOLT.dist;
+    const sx = -Math.sin(az), sz = Math.cos(az); // across the view
+    const P = V.bolt.geometry.attributes.position.array, D = V.bolt.geometry.attributes.aDrop.array;
+    let seg = 0;
+    // From the cloud base just above the top of the view down to the ground.
+    const e = cam.matrixWorld.elements;
+    const pitch = Math.asin(clamp(-e[9], -1, 1));
+    const topEl = clamp(pitch + ((cam.fov || 60) * Math.PI) / 360, 0.08, 1.2);
+    const top = clamp(BOLT.dist * Math.tan(topEl) * (1.02 + br.next() * 0.1), 140, 420);
+    const put = (x0, y0, z0, x1, y1, z1, w, k) => {
+      if (seg >= BOLT_SEGS) return;
+      const o = seg * 12, d = seg * 16;
+      P[o] = x0 - sx * w; P[o + 1] = y0; P[o + 2] = z0 - sz * w;
+      P[o + 3] = x0 + sx * w; P[o + 4] = y0; P[o + 5] = z0 + sz * w;
+      P[o + 6] = x1 + sx * w; P[o + 7] = y1; P[o + 8] = z1 + sz * w;
+      P[o + 9] = x1 - sx * w; P[o + 10] = y1; P[o + 11] = z1 - sz * w;
+      for (let q = 0; q < 4; q++) D[d + q * 4 + 1] = k;
+      seg++;
+    };
+    // Main channel: 22 steps down to the ground.
+    const N = 22;
+    let px = 0, py = top;
+    const fork = [5 + Math.floor(br.next() * 3), 9 + Math.floor(br.next() * 4), 14 + Math.floor(br.next() * 3)];
+    const mainX = V.boltX;
+    for (let i = 1; i <= N; i++) {
+      const y = top * (1 - i / N) + (i < N ? (br.next() - 0.5) * 8 : 0);
+      const x = px + (br.next() - 0.5) * 46 + (i < 4 ? 5 : 0);
+      mainX[i * 2] = x; mainX[i * 2 + 1] = y;
+      put(cx + sx * px, py, cz + sz * px, cx + sx * x, y, cz + sz * x, 24, 1);
+      px = x; py = y;
+    }
+    // Forks: thinner, dimmer, angling out and down, ending in the air.
+    for (let f = 0; f < fork.length; f++) {
+      const i0 = fork[f];
+      let fx = mainX[i0 * 2], fy = mainX[i0 * 2 + 1];
+      const dir = br.next() < 0.5 ? -1 : 1;
+      const steps = 4 + Math.floor(br.next() * 3);
+      for (let j = 0; j < steps; j++) {
+        const x = fx + dir * (12 + br.next() * 26), y = fy - (14 + br.next() * 22);
+        put(cx + sx * fx, fy, cz + sz * fx, cx + sx * x, y, cz + sz * x, 17 - j * 1.6, 0.7 - j * 0.09);
+        fx = x; fy = y;
+      }
+    }
+    while (seg < BOLT_SEGS) put(0, -999, 0, 0, -999, 0, 0, 0);
+    V.bolt.geometry.attributes.position.needsUpdate = true;
+    V.bolt.geometry.attributes.aDrop.needsUpdate = true;
+    // The sky lights up toward it.
+    const dl = Math.hypot(Math.cos(az), 0.35, Math.sin(az));
+    V.domeU.uBoltDir.value.set(Math.cos(az) / dl, 0.35 / dl, Math.sin(az) / dl);
+  }
+  function camYaw(cam) {
+    const e = cam.matrixWorld.elements;
+    // The camera looks down its -z axis.
+    return Math.atan2(-e[10], -e[8]);
+  }
+  function updateBolt(cam) {
+    const B = V.bolt;
+    const on = !!cam && BOLT.t < 0.45 && BOLT.n > 0;
+    B.visible = on;
+    if (!on) return;
+    if (BOLT.shaped !== BOLT.n) shapeBolt(cam);
+    V.boltU.uOpacity.value = (BOLT.t < 0.32 ? 0.7 : 0) + W.flash * 1.6;
   }
 
   // Lamps of the nearest cars for shaders that light the ground with them
@@ -1329,6 +1832,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     carLamps: CL,
     fixedUpdate(dt) {
       if (!(dt > 0)) return;
+      // Wet streets and lightning run on whatever the clock does.
+      stormStep(dt);
       // The player set the time in Settings: the clock stays put.
       if (game.timeLocked) return;
       const h0 = Number.isFinite(game.clock) ? game.clock : 9;
@@ -1372,12 +1877,22 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         V.stars.position.copy(cam.position);
         const el = game.renderer && game.renderer.domElement;
         const hpx = el && el.height ? el.height : 720;
+        hpxNow = hpx;
         V.lampU.uScale.value = hpx / (2 * Math.tan(((cam.fov || 60) * Math.PI) / 360));
       }
       updateClouds(cam);
       updateStreaks(cam);
       updateHeadlights(cam, alpha);
       updateRain(cam, Number.isFinite(dt) ? Math.min(dt, 0.1) : 1 / 60);
+      updateBolt(cam);
+      // Storm wind for the palms (realcity.js): strength, then direction.
+      const ws = clamp(W.rain * 0.75 + (W.wind - 5) / 10, 0, 1);
+      CITY_U.uRwWind.value.set(ws, Math.cos(W.windDir), Math.sin(W.windDir), 0);
+    },
+    // Lightning now (previews and tests); the storm makes its own.
+    strike() {
+      strikeNow();
+      return BOLT.n;
     },
     setHour(h) {
       game.clock = wrapHour(h);
@@ -1436,7 +1951,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     sky: {
       zenith: new THREE.Color(), horizon: new THREE.Color(), fog: new THREE.Color(), sunColor: new THREE.Color(),
       sunDir: new THREE.Vector3(0, 1, 0), lightDir: new THREE.Vector3(0, 1, 0),
-      sunDisc: 1, glow: 1, night: 0, lit: 0, overcast: 0, rain: 0, fogAmount: 0, shadow: 1, version: 0,
+      sunDisc: 1, glow: 1, night: 0, lit: 0, overcast: 0, rain: 0, fogAmount: 0, shadow: 1, version: 0, flash: 0, wet: 0,
     },
     // Re-apply sky and lights on the next frame (after a settings change).
     refresh() {
