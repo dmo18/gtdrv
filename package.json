@@ -16,6 +16,7 @@
     "caraudit": "node scripts/caraudit.mjs",
     "longdrive": "node scripts/longdrive.mjs --mesh",
     "perf:scenarios": "node scripts/perf-scenarios.mjs",
+    "perf:phone": "node scripts/phone-proxy.mjs",
     "release:check": "node scripts/release-check.mjs",
     "release:record": "node scripts/release-check.mjs --record",
     "bump": "node scripts/bump-version.mjs",

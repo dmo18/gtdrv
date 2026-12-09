@@ -118,6 +118,13 @@ export const START_AT = [0, 40, 80, 5, 160, 5];
 // Tile building time a frame (ms): while the title shows (nothing to
 // steer yet) the streamer gets more, so the near tiles are done sooner.
 const STREAM_MS = 3, STREAM_TITLE_MS = 6;
+// In play the streamer gets only the room left in a 60 a second frame (the
+// frame's steps and render work so far, plus the last draws' time), at
+// least STREAM_MIN_MS: on a slow phone tiles come in a little later
+// instead of every frame running long. A fast device always has the full
+// STREAM_MS. (The streamer's own urgent case, ground the player stands on,
+// still takes 6 ms.)
+const STREAM_MIN_MS = 1, FRAME_MS = 1000 / 60;
 // Cars past this (m) are drawn as a body only (no wheels or lamps; a fleet
 // body as its L2 shell): FLEET_L2_M, where the fleet's own levels put it
 // (was 75 m, 0.13.8).
@@ -1073,14 +1080,26 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     hud.update(h);
     // Real map: build and swap detail tiles round the camera.
-    if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : STREAM_MS);
+    if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget());
     // A graphics module may take over the final draw (post effects).
+    const tDraw = performance.now();
     try {
       if (game.renderFrame) game.renderFrame(dt);
       else renderer.render(scene, camera);
     } catch (e) {
       game.errors.report('renderFrame', e);
     }
+    // (The final draw's JavaScript time, smoothed, for streamBudget; a
+    // single long one, a shader compile, is clipped.)
+    const d = performance.now() - tDraw;
+    drawEstMs += ((d < 3 * drawEstMs + 4 ? d : 3 * drawEstMs + 4) - drawEstMs) * 0.1;
+  }
+  let drawEstMs = 0;
+  // Tile building time this frame (ms): see STREAM_MS.
+  function streamBudget() {
+    if (!(game.frameStartMs >= 0)) return STREAM_MS;
+    const room = FRAME_MS - (performance.now() - game.frameStartMs) - drawEstMs - 1;
+    return room < STREAM_MIN_MS ? STREAM_MIN_MS : room > STREAM_MS ? STREAM_MS : room;
   }
 
   function resize() {
