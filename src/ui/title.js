@@ -18,6 +18,7 @@
 import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
 import { mapName, pickerCurrent } from '../core/travel.js';
+import { requestFullReset } from '../core/reset.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 export const PRIVACY_PAGE = 'privacy.html';
@@ -32,7 +33,7 @@ export function fillAbout(doc, parent, opts = {}) {
     return e;
   };
   add('div', 'rw-about-h', 'Palmjacked');
-  add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
+  const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
   add('p', 'rw-about-p', 'Palmjacked is free and plays offline. It has no ads and no purchases.', 'about-offline');
@@ -47,6 +48,61 @@ export function fillAbout(doc, parent, opts = {}) {
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
   a.rel = 'noopener';
+  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload);
+}
+
+// The hidden full reset: five taps on the version line reveal it at the
+// bottom of About. Its button asks once more ("Yes, erase everything" or
+// "Cancel") before anything is erased.
+export const RESET_TAPS = 5;
+function addHiddenReset(doc, parent, add, ver, onReset) {
+  if (!ver || typeof ver.addEventListener !== 'function') return;
+  let taps = 0;
+  ver.addEventListener('click', () => {
+    taps++;
+    if (taps !== RESET_TAPS) return;
+    add('div', 'rw-about-h', 'Full reset', 'about-reset-h');
+    add('p', 'rw-about-p', 'Erase all progress, points, cars, records, photos and settings on this phone and start fresh, as on a first install. This cannot be undone.', 'about-reset-text');
+    const row = add('div', 'rw-about-resetrow', undefined, 'about-reset-row');
+    const btn = (text, cls, role, fn) => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = text;
+      b.dataset.role = role;
+      b.addEventListener('click', fn);
+      row.appendChild(b);
+      return b;
+    };
+    const idle = () => {
+      row.textContent = '';
+      btn('Full reset', 'rw-about-reset', 'about-reset', armed);
+    };
+    function armed() {
+      row.textContent = '';
+      const yes = btn('Yes, erase everything', 'rw-about-reset rw-about-reset-yes', 'about-reset-confirm', () => {
+        yes.disabled = true;
+        onReset();
+      });
+      btn('Cancel', 'rw-about-reset', 'about-reset-cancel', idle);
+    }
+    idle();
+    if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+const store = (name) => {
+  try {
+    return typeof globalThis[name] !== 'undefined' ? globalThis[name] : null;
+  } catch {
+    return null; // storage blocked (private mode, policy)
+  }
+};
+
+// Erase every game key (core/reset.js) and reload into a fresh start.
+export function fullResetAndReload() {
+  requestFullReset(store('localStorage'), store('sessionStorage'));
+  try { location.reload(); } catch { /* no page to reload */ }
 }
 
 // The title's two panels (About, Choose a map): the menu's sheet look (ui/tokens.js), 16 px text, a 12 px
@@ -65,6 +121,9 @@ const ABOUT_CSS = `
 #boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #19C3C0); font-weight: 800; }
 #boot .rw-about-h:first-child { margin-top: 4px; }
 #boot .rw-about-dim { color: var(--ui-dim, #b9c3d1); }
+#boot .rw-about-resetrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+#boot .rw-about-reset { min-height: 48px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: #f4f6f9; cursor: pointer; touch-action: manipulation; }
+#boot .rw-about-reset-yes { background: var(--ui-bad, #d9443f); color: #fff; }
 #boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc9b5; font-weight: 700; }
 #boot .rw-aboutclose { min-width: 96px; height: 48px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: #f4f6f9; cursor: pointer; touch-action: manipulation; }
 #boot .rw-aboutclose:active { background: rgba(255,255,255,0.18); }

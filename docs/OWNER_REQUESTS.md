@@ -15,6 +15,8 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 8. Cannot tell how to use the maps. Not intuitive.
 9. The game starts in the middle of full traffic.
 
+- 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
+
 ## 1. The product
 - A fun driving, boating, flying and combat game for a Galaxy S24 Ultra (Chrome, landscape, touch): "more GTA and Gran Turismo combined". Later an Android app, maybe Apple. Must work on any Android phone less than 4 years old.
 - Quality good enough to go on the Play Store (build it that way now, release later).

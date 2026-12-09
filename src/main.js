@@ -8,6 +8,15 @@ import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bo
 import { setPaintQuality } from './render/vehiclemats.js';
 import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
+import { applyPendingReset } from './core/reset.js';
+
+// A full reset (About, hidden) asked for on the last page: erase the game
+// keys again before anything reads them (core/reset.js).
+try {
+  applyPendingReset(localStorage, sessionStorage);
+} catch {
+  // no storage: nothing saved, nothing to erase
+}
 
 const msg = document.getElementById('bootmsg');
 const title = createTitle(document);
