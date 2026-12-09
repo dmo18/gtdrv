@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.30.5 (2026-12-09): less memory on a long drive
+- The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).
+- Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 68 MB at the end instead of about 83 MB. The rest of the growth is smaller per-cell caches (sea walls, ground), bounded by the map.
+- Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
+- Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
+
 ## 0.30.4 (2026-12-09): shared clips end on a Palmjacked card
 - Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.
 - Proof: headless Chromium MP4, last frame checked with ffmpeg. Not tried on a phone.

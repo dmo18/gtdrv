@@ -1104,6 +1104,17 @@ export function fillLotCollision(city, collision, dress = dressLot, list = []) {
 // stays in its bay. test/collision-lazy.test.js checks every shape of the
 // whole map against it.
 export const LOT_SHAPE_REACH = 6;
+// A long drive across the map made every lot's shapes it passed and kept
+// them all (about 300 bytes a shape; fences and walls are most of them:
+// some 100k shapes, 30 MB, after a tour of the city). The game's layer
+// (opts.keepShapes = LOT_KEEP_SHAPES, render/realcity.js): past that many
+// made shapes, the lots farther than LOT_KEEP_R m from the lot being made
+// are let go (made again, the same, when a query comes back). A lot with
+// a broken prop is kept (the break and its return belong to that shape).
+// Tools and tests that hold shapes across a whole sweep keep every lot
+// (the default).
+export const LOT_KEEP_SHAPES = 24000;
+export const LOT_KEEP_R = 900;
 
 // The shape objects of the collision world, made without a grid: the
 // lazy layer lists them in its own cells.
@@ -1121,13 +1132,14 @@ const SHAPE_SINK = {
 // depends on when, or in what order, cells are touched; a full sweep has
 // exactly the shapes fillLotCollision adds. Returns the layer: count()
 // (every shape, all made), stats.
-export function attachLotCollision(city, collision, dress = dressLot) {
-  const layer = createLotLayer(city, dress);
+export function attachLotCollision(city, collision, dress = dressLot, opts = {}) {
+  const layer = createLotLayer(city, dress, opts);
   collision.setLotLayer(layer);
   return layer;
 }
 
-export function createLotLayer(city, dress = dressLot) {
+export function createLotLayer(city, dress = dressLot, opts = {}) {
+  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
   const lots = city.lots || [];
   const cache = lotDressCache(city, dress);
   const cellOf = (v) => Math.floor(v / CELL);
@@ -1162,7 +1174,7 @@ export function createLotLayer(city, dress = dressLot) {
   // The bay cars by the hour (setHour): NaN until a game sets the clock,
   // when every bay car up to FILL_MAX stands (tests, tools).
   let fillHour = NaN;
-  const carShapes = [], carLots = [], carU = [];
+  const carShapes = [], carLots = [], carU = [], carLotK = [];
   // The shapes still to switch for the last hour set (from hourAt on).
   let hourAt = 0;
   const HOUR_SLICE = 2500;
@@ -1187,8 +1199,42 @@ export function createLotLayer(city, dress = dressLot) {
     }
     hourAt = end;
   }
-  const stats = { cells: 0, lots: 0, shapes: 0 };
+  const stats = { cells: 0, lots: 0, shapes: 0, kept: 0, dropped: 0 };
   const F_EMPTY = [];
+  // Lots whose shapes are made now (indices), and when to look again.
+  const made = [];
+  let dropAt = keepShapes;
+  function holdsBreak(list) {
+    for (let i = 0; i < list.length; i++) if (list[i].brk && list[i].off) return true;
+    return false;
+  }
+  // Lets go of the lots far from lot `near` (see LOT_KEEP_SHAPES).
+  function dropFar(near) {
+    // (Box to box: a lot sharing a cell with it, however big, stays.)
+    const A = lots[near], R2 = LOT_KEEP_R * LOT_KEEP_R;
+    let w = 0, gone = 0;
+    for (let r = 0; r < made.length; r++) {
+      const k = made[r], lot = lots[k], list = lotShapes[k];
+      const dx = Math.max(0, lot.x0 - A.x1, A.x0 - lot.x1), dz = Math.max(0, lot.z0 - A.z1, A.z0 - lot.z1);
+      if (dx * dx + dz * dz <= R2 || holdsBreak(list)) { made[w++] = k; continue; }
+      lotShapes[k] = null;
+      stats.kept -= list.length;
+      gone++;
+      each(lot, (c) => { cellLists[c] = null; });
+    }
+    made.length = w;
+    if (!gone) return;
+    stats.dropped += gone;
+    // The hour's bay cars: only those of lots still made.
+    let n = 0;
+    for (let i = 0; i < carShapes.length; i++) {
+      if (lotShapes[carLotK[i]] === null) continue;
+      carShapes[n] = carShapes[i]; carLots[n] = carLots[i]; carU[n] = carU[i]; carLotK[n] = carLotK[i];
+      n++;
+    }
+    carShapes.length = carLots.length = carU.length = carLotK.length = n;
+    hourAt = 0; // (the hour applied again to those kept: the same answer)
+  }
 
   // The shapes of lot k, made the first time.
   function shapesOf(k) {
@@ -1204,11 +1250,19 @@ export function createLotLayer(city, dress = dressLot) {
       carShapes.push(list[i]);
       carLots.push(lot);
       carU.push(BAY_U.get(list[i]));
+      carLotK.push(k);
       if (fillHour === fillHour) list[i].off = BAY_U.get(list[i]) >= lotFill(lot, fillHour);
     }
     lotShapes[k] = list;
+    made.push(k);
     stats.lots++;
     stats.shapes += list.length;
+    stats.kept += list.length;
+    if (stats.kept > dropAt) {
+      dropFar(k);
+      // Not again before another quarter of the limit is made.
+      dropAt = Math.max(keepShapes, stats.kept + keepShapes / 4);
+    }
     return list;
   }
   function fill(c, cx, cz) {

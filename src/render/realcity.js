@@ -32,7 +32,9 @@ import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
 import { lookOf } from './miamilook.js';
 import { addProps, treeSpecies, rectColor } from './props.js';
 import { createTreeBatch, TREE_STRIDE } from './treebatch.js';
-import { fillCollision, attachLotCollision } from '../world/collision.js';
+import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/collision.js';
+// The game's lot layer lets go of far lots on a long drive (memory).
+const LOT_KEEP = Object.freeze({ keepShapes: LOT_KEEP_SHAPES });
 import { makeMaterials, COL, addSurfaces, addBlock, drawnGroundY, realLand, realJunctionJob, realEdgeJob, netRoadsJob, orientedQuad, ROAD_PIECE } from './citymesh.js';
 import { groundFn } from '../world/ground.js';
 import { cityPatch, patchCityMaterials } from './citypatch.js';
@@ -633,7 +635,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // simulation's own queries as a pure function of the city, so a run is
   // the same however the tiles stream. reset() swaps it when the lot list
   // is replaced. The tiles draw from the same dressing cache.
-  let lotLayer = attachLotCollision(city, collision, dress);
+  let lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);
   lap('lotCollision');
   const glows = [];
   const groundY = makeGroundY(city);
@@ -1382,7 +1384,7 @@ export function buildRealCity(city, collision, opts = {}) {
     }
     lotSrc = null;
     // The old lots' layer goes, the new lots' layer comes in.
-    lotLayer = attachLotCollision(city, collision, dress);
+    lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);
     buildFar();
   }
   // Trees back in the tiles' own meshes (a renderer without multi-draw):
