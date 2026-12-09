@@ -13,17 +13,7 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.25.0 (2026-12-09): the power slide, a quick nose at high speed
-Owner, many times: steering not responsive enough, especially at high speed. Measured on 0.24.0 (sedan, Arcade / Standard, speed held): a full wheel at 110 mph turned the car 17 degrees in the first half second (39 deg/s); at 90 mph 21 degrees.
-Still wrong:
-- Not played on a phone. Proof is node tests (test/power-slide.test.js and the updated steering guards) and the smoke run.
-- Half a thumb at 110 mph still turns about 15 deg/s (the input shaping keeps lane changes calm; the thumb driver guards it).
-What:
-- Arcade, the player's car: a hard steer (shaped steer past 0.7, about 78 percent of the thumb) from 51 mph swings the tail out like the handbrake, up to 15 degrees at full input (Sharp 17, Relaxed none), and the line tightens up to 1.3 times while it slides. The slide costs a little speed and scores as a drift. Let go and it lines up within 0.6 s with no swing the other way. The handbrake takes it over.
-- Sedan, full wheel, first half second: 48 / 41 / 36 degrees at 60 / 90 / 110 mph (was 30 / 21 / 17).
-- Tests: the planted checks now count only slip past the slide the car asked for (`rearSlipDeg` in test/thumbdriver.js and test/tuning.test.js); envelope allows up to 5.4 g and 18 more degrees of slip from 50 mph in Standard and Sharp.
-
-## 0.25.1 (2026-12-09): driving in two seconds
+## 0.25.3 (2026-12-09): driving in two seconds
 Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
 Measured before (headless, 915x412, new game on South Beach): after Start, a 5.5 s camera shot with no controls, a 3.5 s blend, then a steering question that paused the game. Control came about 9 s of game time after Start, and the first drive waited on a choice.
 What:
@@ -31,6 +21,34 @@ What:
 - No steering question before the first drive: the game starts on the Wheel and a 3 s toast says "Steering: Wheel. Change it in Settings." once (`menu.noteSteering`). `menu.maybeAskSteering` is kept (menu-test uses it).
 - Measured after (same probe): HUD and controls up at once after Start, GAS held at about 2 s wall time ended the swoop and the car was at 48 mph 15 s later, no pause.
 Still wrong: not tried on a phone; the swoop's first frames may sit behind a palm on other starts.
+
+
+## 0.25.2 (2026-12-09): half a thumb turns too, at speed
+Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.
+Still wrong:
+- Not played on a phone. Proof is node tests (the thumb driver's lane changes, curves and slaloms over 30 seeds all still pass) and the smoke run.
+What:
+- Arcade: the soft center now only covers small corrections. From a quarter of the thumb the turn catches up and is linear again by 60 percent (`MID` in `src/entities/vehicle.js` `shapeSteerBySpeed`; Sim unchanged).
+- The power slide starts at 40 percent of the shaped steer (was 70), growing with the input.
+- Sedan, first half second, half / 70 percent of the wheel: 90 mph 12 / 24 degrees (was 8 / 13), 110 mph 11 / 21 (was 7 / 12). Full wheel unchanged (41 / 37).
+
+## 0.25.1 (2026-12-09): RUN makes him run
+Owner: "The run button doesn't make him run."
+Still wrong:
+- Not played on a phone. Proof is node tests and a headless touch check (RUN pressed with the stick held: the walker sprints).
+What:
+- Found: RUN did sprint, but the run's pace rode on how far out the stick was: with the thumb half way out it was about 3 m/s, a jog, against a 1.6 m/s walk. Sprinting is now always the full run (5 m/s) in the stick's direction (`src/entities/onfoot.js`).
+- The breath lasts 20 s of running (was 8 s, after which a held RUN walked), and the walk eases into the run in about 0.17 s (was 0.25 s).
+
+## 0.25.0 (2026-12-09): the power slide, a quick nose at high speed
+Owner, many times: steering not responsive enough, especially at high speed. Measured on 0.24.0 (sedan, Arcade / Standard, speed held): a full wheel at 110 mph turned the car 17 degrees in the first half second (39 deg/s); at 90 mph 21 degrees.
+Still wrong:
+- Not played on a phone. Proof is node tests (test/power-slide.test.js and the updated steering guards) and the smoke run.
+- Half a thumb at 110 mph still turns about 15 deg/s (the input shaping keeps lane changes calm; the thumb driver guards it). (Fixed in 0.25.2.)
+What:
+- Arcade, the player's car: a hard steer (shaped steer past 0.7, about 78 percent of the thumb) from 51 mph swings the tail out like the handbrake, up to 15 degrees at full input (Sharp 17, Relaxed none), and the line tightens up to 1.3 times while it slides. The slide costs a little speed and scores as a drift. Let go and it lines up within 0.6 s with no swing the other way. The handbrake takes it over.
+- Sedan, full wheel, first half second: 48 / 41 / 36 degrees at 60 / 90 / 110 mph (was 30 / 21 / 17).
+- Tests: the planted checks now count only slip past the slide the car asked for (`rearSlipDeg` in test/thumbdriver.js and test/tuning.test.js); envelope allows up to 5.4 g and 18 more degrees of slip from 50 mph in Standard and Sharp.
 
 ## 0.24.1 (2026-12-09): speed check on CI green again
 - The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.

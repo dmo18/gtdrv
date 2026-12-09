@@ -1426,7 +1426,7 @@ export function createMenu(root, game, economy) {
   // First run: ask once how the player wants to steer. Pauses the game
   // while the question is up; remembered in the save. Returns true if shown.
   let ask = null;
-  // The first drive asks nothing (0.25.1): once, a short toast names the
+  // The first drive asks nothing (0.25.3): once, a short toast names the
   // steering in use and where to change it. Marks the question as seen.
   function noteSteering() {
     const medals = game.progress.medals;
