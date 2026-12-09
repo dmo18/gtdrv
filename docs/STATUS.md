@@ -4,6 +4,22 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.31.5 (2026-12-09): calm, predictable steering at high speed
+Still wrong:
+- Not played on a phone. Proof is node tests and the touch and feel scripts.
+What:
+- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
+
+| wheel | 30% | 50% | 70% | 90% | full |
+|---|---|---|---|---|---|
+| 0.31.4 | 4 | 12 | 23 | 33 | 39 |
+| 0.31.5 | 4 | 7 | 12 | 24 | 31 |
+
+- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
+
+
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.
