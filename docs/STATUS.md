@@ -6,7 +6,7 @@
 
 ## 0.30.5 (2026-12-09): less memory on a long drive
 - The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).
-- Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 68 MB at the end instead of about 83 MB. The rest of the growth is smaller per-cell caches (sea walls, ground), bounded by the map.
+- Measured (headless, Low, 14 rounds of 8 random trips with GC): heap 64 MB at the end instead of about 83 MB. A sea wall cell with no line (most of the map) now shares one record (`EMPTY_RAW`, `src/world/edgelines.js`). What still grows is small per-cell caches (ground), bounded by the map.
 - Also checked, no change needed: a Low frame is about 590 WebGL calls (the draw time headless is the software GPU); street tile slices stay under 10 ms at 4x CPU slowdown; texture memory 18 MB on Low.
 - Tests: `test/collision-lot-keep.test.js` (bounded tour with unchanged answers, broken prop kept, default keeps all).
 
