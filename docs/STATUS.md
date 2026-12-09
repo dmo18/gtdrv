@@ -4,10 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.31.3 (2026-12-09): the feedback report names its longest frames
+## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.
 - From the same report: the marked 42 ms frame came right after a resume and its own work was 10 ms, so the time went outside the game's code (the page or the GPU). The next report will say more.
+## 0.31.3 (2026-12-09): a slanted fence is one shape
+- A lot's fence, wall or hedge that is not along the world axes was a row of circles half its width apart: a 20 m fence was 68 collision shapes. Now it is one capsule end to end with the same reach (`addLotSolids`, `src/world/collision.js`). The lot shapes of a whole region: Downtown 307k to 111k, Beach 380k to 82k. Fewer shapes means less memory and shorter lists for every query near a fenced lot. The bay room check still walks the capsule as that row of circles, so parked bays are unchanged.
+- Centers of capsules (breaks, the mine's prop clear) come from `shapeX`/`shapeZ` (`src/world/shape.js`); `collision.segments` lists the lot capsules too.
+- Measured (headless, Low, the 14-round city tour with GC): heap 57 MB at the end (64 MB at 0.31.2, about 83 MB before 0.31.2).
+- Tests: the turned-wall test now asks for one capsule and checks hits along it and a miss beside it; the lazy-lot tests compare capsules too. All 2,117 unit tests and 247 speed tests pass.
 
 ## 0.31.2 (2026-12-09): less memory on a long drive
 - The collision world made the fences, walls and props of every lot the player passed and kept them all: about 300 bytes a shape, some 100k shapes (30 MB) after a tour of the city, enough to get a long session's tab closed on a low-memory phone. The game's lot layer now lets go of lots farther than 900 m from the lot being made once 24k shapes are made (`LOT_KEEP_SHAPES`, `LOT_KEEP_R`, `createLotLayer` opts.keepShapes in `src/world/collision.js`, set by `render/realcity.js`). A lot is made again, the same, when a query comes back; a lot with a broken prop is kept until it stands again. Tools and tests keep every lot (the default).

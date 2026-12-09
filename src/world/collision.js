@@ -23,7 +23,7 @@ import { PROP_SOLIDS, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from 
 import { createEdgeLayer } from './edgelines.js';
 import { attachGround } from './ground.js';
 import { deadEnds } from './deadends.js';
-import { mkShape } from './shape.js';
+import { mkShape, shapeX, shapeZ } from './shape.js';
 
 export const BREAK_BACK_T = 120, BREAK_BACK_FAR = 150, BREAK_RING = 16;
 
@@ -509,10 +509,10 @@ export function createCollisionWorld() {
   function join() {
     const lotLayer = layers[0];
     if (joined && (!lotLayer || joined.layer === lotLayer)) return joined;
-    if (!lotLayer) return { boxes, circles };
-    const lb = [], lc = [];
-    lotLayer.allShapes((s) => (s.kind === 0 ? lb : lc).push(s));
-    joined = { layer: lotLayer, boxes: boxes.concat(lb), circles: circles.concat(lc) };
+    if (!lotLayer) return { boxes, circles, segments };
+    const lb = [], lc = [], ls = [];
+    lotLayer.allShapes((s) => (s.kind === 0 ? lb : s.kind === 2 ? ls : lc).push(s));
+    joined = { layer: lotLayer, boxes: boxes.concat(lb), circles: circles.concat(lc), segments: segments.concat(ls) };
     return joined;
   }
 
@@ -533,14 +533,14 @@ export function createCollisionWorld() {
       for (let i = 0; i < grp.length; i++) {
         const g = grp[i];
         g.off = true;
-        cx += g.kind === 0 ? (g.x0 + g.x1) / 2 : g.x;
-        cz += g.kind === 0 ? (g.z0 + g.z1) / 2 : g.z;
+        cx += shapeX(g);
+        cz += shapeZ(g);
         n++;
       }
     } else {
       shape.off = true;
-      cx = shape.kind === 0 ? (shape.x0 + shape.x1) / 2 : shape.x;
-      cz = shape.kind === 0 ? (shape.z0 + shape.z1) / 2 : shape.z;
+      cx = shapeX(shape);
+      cz = shapeZ(shape);
       n = 1;
     }
     broken.push(shape);
@@ -568,7 +568,7 @@ export function createCollisionWorld() {
       brokenT[i] += dt;
       if (brokenT[i] < BREAK_BACK_T) continue;
       const s = broken[i];
-      const sx = s.kind === 0 ? (s.x0 + s.x1) / 2 : s.x, sz = s.kind === 0 ? (s.z0 + s.z1) / 2 : s.z;
+      const sx = shapeX(s), sz = shapeZ(s);
       if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) < BREAK_BACK_FAR * BREAK_BACK_FAR) continue;
       if (s.grp) for (let k = 0; k < s.grp.length; k++) s.grp[k].off = false;
       else s.off = false;
@@ -581,7 +581,7 @@ export function createCollisionWorld() {
   function isBroken(x, z, r = 0.6) {
     for (let i = 0; i < broken.length; i++) {
       const s = broken[i];
-      const sx = s.kind === 0 ? (s.x0 + s.x1) / 2 : s.x, sz = s.kind === 0 ? (s.z0 + s.z1) / 2 : s.z;
+      const sx = shapeX(s), sz = shapeZ(s);
       if ((sx - x) * (sx - x) + (sz - z) * (sz - z) <= r * r) return true;
     }
     return false;
@@ -595,7 +595,7 @@ export function createCollisionWorld() {
     get broken() { return broken.length; },
     get boxes() { return layers[0] ? join().boxes : boxes; },
     get circles() { return layers[0] ? join().circles : circles; },
-    get segments() { return segments; },
+    get segments() { return layers[0] ? join().segments : segments; },
     get lotLayer() { return layers[0]; },
   };
 }
@@ -850,11 +850,10 @@ export function addLotSolids(collision, feats, n, list = null) {
         const ex = Math.abs(c) * hl + Math.abs(s) * hw, ez = Math.abs(s) * hl + Math.abs(c) * hw;
         put(collision.addBox(f.x - ex, f.z - ez, f.x + ex, f.z + ez, hgt, 'lot'));
       } else {
-        const k = Math.max(1, Math.ceil(hl / hw));
-        for (let i = 0; i <= k; i++) {
-          const o = -hl + (2 * hl * i) / k;
-          put(collision.addCircle(f.x + c * o, f.z + s * o, hw, hgt, 'lot'));
-        }
+        // A slanted one: one capsule end to end (a row of circles hw
+        // apart before 0.31.3: a 20 m fence was 68 shapes, most of a long
+        // drive's memory and of a query's list near a fenced lot).
+        put(collision.addSegment(f.x - c * hl, f.z - s * hl, f.x + c * hl, f.z + s * hl, hw, hgt, 'lot'));
       }
     }
     if (list && e) {
@@ -1019,7 +1018,11 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
       for (let m = 0; m < ROOM_SOL.length && ROOM.f > 0; m++) {
         const sh = ROOM_SOL[m];
         if (sh.kind === 0) roomBox(bx, bz, ax, az, ca, sa, (sh.x0 + sh.x1) / 2, (sh.z0 + sh.z1) / 2, (sh.x1 - sh.x0) / 2, (sh.z1 - sh.z0) / 2, 0, 1, BAY_SIDE);
-        else roomBox(bx, bz, ax, az, ca, sa, sh.x, sh.z, sh.r, sh.r, 0, 1, BAY_SIDE);
+        else if (sh.kind === 2) {
+          // A capsule as the row of circles it stands for (the bays' room as before).
+          const hl = Math.hypot(sh.x1 - sh.x0, sh.z1 - sh.z0) / 2, k = Math.max(1, Math.ceil(hl / sh.r));
+          for (let i = 0; i <= k && ROOM.f > 0; i++) roomBox(bx, bz, ax, az, ca, sa, sh.x0 + ((sh.x1 - sh.x0) * i) / k, sh.z0 + ((sh.z1 - sh.z0) * i) / k, sh.r, sh.r, 0, 1, BAY_SIDE);
+        } else roomBox(bx, bz, ax, az, ca, sa, sh.x, sh.z, sh.r, sh.r, 0, 1, BAY_SIDE);
       }
       for (let m = 0; m < nPost && ROOM.f > 0; m += 3) roomBox(bx, bz, ax, az, ca, sa, ROOM_POST[m], ROOM_POST[m + 1], ROOM_POST[m + 2], ROOM_POST[m + 2], 0, 1, BAY_SIDE);
       for (let m = 0; m < nb && ROOM.f > 0; m++) {
@@ -1121,6 +1124,7 @@ export const LOT_KEEP_R = 900;
 const SHAPE_SINK = {
   addBox: (x0, z0, x1, z1, h = 10, tag = null) => mkShape(0, x0, z0, x1, z1, 0, 0, 0, h, tag),
   addCircle: (x, z, r, h = 5, tag = null) => mkShape(1, 0, 0, 0, 0, x, z, r, h, tag),
+  addSegment: (x0, z0, x1, z1, r = 0.25, h = 0.9, tag = null) => mkShape(2, x0, z0, x1, z1, 0, 0, r, h, tag),
 };
 
 // The lots' solids as a lazy layer of `collision` (replacing any layer it
@@ -1271,8 +1275,11 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
       const shapes = shapesOf(items[q]);
       for (let s = 0; s < shapes.length; s++) {
         const it = shapes[s];
-        const x0 = it.kind === 0 ? it.x0 : it.x - it.r, x1 = it.kind === 0 ? it.x1 : it.x + it.r;
-        const z0 = it.kind === 0 ? it.z0 : it.z - it.r, z1 = it.kind === 0 ? it.z1 : it.z + it.r;
+        const k2 = it.kind;
+        const x0 = k2 === 0 ? it.x0 : k2 === 2 ? Math.min(it.x0, it.x1) - it.r : it.x - it.r;
+        const x1 = k2 === 0 ? it.x1 : k2 === 2 ? Math.max(it.x0, it.x1) + it.r : it.x + it.r;
+        const z0 = k2 === 0 ? it.z0 : k2 === 2 ? Math.min(it.z0, it.z1) - it.r : it.z - it.r;
+        const z1 = k2 === 0 ? it.z1 : k2 === 2 ? Math.max(it.z0, it.z1) + it.r : it.z + it.r;
         if (cx < cellOf(x0) || cx > cellOf(x1) || cz < cellOf(z0) || cz > cellOf(z1)) continue;
         (list || (list = [])).push(it);
       }

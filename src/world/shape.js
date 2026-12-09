@@ -6,3 +6,11 @@ export function mkShape(kind, x0, z0, x1, z1, x, z, r, h, tag) {
   Object.defineProperty(s, 'grp', { value: null, enumerable: false, writable: true, configurable: true });
   return s;
 }
+
+// A shape's middle (box center, circle center, capsule midpoint).
+export function shapeX(s) {
+  return s.kind === 1 ? s.x : (s.x0 + s.x1) / 2;
+}
+export function shapeZ(s) {
+  return s.kind === 1 ? s.z : (s.z0 + s.z1) / 2;
+}

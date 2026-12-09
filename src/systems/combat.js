@@ -36,6 +36,7 @@ import { createSeeker, resetSeeker, stepSeeker, noseRay } from '../core/seeker.j
 import { targetPoint, angleTo, lineOfSight, wallAlong, AIR_REACH, airborne, pickAssist } from '../core/aim.js';
 import { createRagdolls, startRagdoll, kickRagdoll, directRagdoll, stepRagdolls, RAGDOLL_MAX } from '../core/ragdoll.js';
 import { poseRagdoll } from '../render/ragdoll.js';
+import { shapeX, shapeZ } from '../world/shape.js';
 
 // ---------------------------------------------------------------------
 // Tunables (COMBAT.md)
@@ -872,7 +873,7 @@ export function createCombat(game, { seed = 23023 } = {}) {
     while (n < max) {
       const b = col.resolveCircle(x, z, reach, 0).brk;
       if (!b) break;
-      const bx = b.kind === 0 ? (b.x0 + b.x1) / 2 : b.x, bz = b.kind === 0 ? (b.z0 + b.z1) / 2 : b.z;
+      const bx = shapeX(b), bz = shapeZ(b);
       const dx = bx - x, dz = bz - z, d = Math.sqrt(dx * dx + dz * dz) || 1;
       if (!col.breakShape(b, (dx / d) * 12, (dz / d) * 12, null)) break;
       n++;
