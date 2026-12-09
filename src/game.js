@@ -1144,7 +1144,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // game; a session saved on another map stays with that map).
   game.restoreSession();
 
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors });
+  // Pace (core/loop.js getPace): Low and Normal draw at most 60 pictures a
+  // second, so a 90 to 144 Hz phone that is not a top one does not spend
+  // twice the GPU work (and heat, and battery) on in-between pictures of
+  // 60 steps a second. High (a phone the first-run probe found fast) draws
+  // on every refresh.
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (game.quality > 1 ? 0 : 1 / 60) });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

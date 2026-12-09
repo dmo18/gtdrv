@@ -25,7 +25,14 @@ const KEEP = 0.999999; // of a step, kept when the cap cuts a frame
 // keeps going: the step still counts (the clock never stalls or repeats),
 // and the next frame is requested before any work, so one bad frame never
 // stops the game.
-export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale = null, errors = null }) {
+// getPace: the shortest time between two drawn frames (s), or 0 to draw on
+// every refresh. On a 120 Hz screen a 1/60 pace draws every other refresh
+// (60 pictures a second, about half the GPU work and heat; the simulation
+// runs at 60 steps a second anyway). A refresh is skipped only while the
+// time since the last drawn frame is short of the pace by more than 0.6
+// of a refresh, so 60 and 90 Hz screens still draw every refresh and
+// 144 Hz draws 72.
+export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale = null, errors = null, getPace = null }) {
   const errs = errors || createErrorLog({ log: consoleLog });
   const safeStep = () => {
     try {
@@ -46,10 +53,19 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
   let last = 0;
   let running = false;
   let raf = 0;
+  // (The refresh interval, smoothed from the callbacks' own times.)
+  let lastCall = 0, vsync = 0;
   function frame(nowMs) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
     const now = nowMs / 1000;
+    const pace = getPace ? getPace() : 0;
+    if (pace > 0) {
+      const iv = now - lastCall;
+      lastCall = now;
+      if (iv > 0.002 && iv < 0.05) vsync = vsync > 0 ? vsync + (iv - vsync) * 0.1 : iv;
+      if (vsync > 0 && now - last < pace - vsync * 0.6) return;
+    }
     let dt = now - last;
     last = now;
     if (dt > 0.25) dt = 0.25;
@@ -77,7 +93,7 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
     start() {
       if (running) return;
       running = true;
-      last = performance.now() / 1000;
+      last = lastCall = performance.now() / 1000;
       raf = requestAnimationFrame(frame);
     },
     stop() {
