@@ -3,8 +3,10 @@
 // sends them back as ImageBitmaps (render/texload.js turns them into
 // textures again). About a sixth of a phone's load was this painting.
 // Message in: { seed, cap }. Out: { ok, shape, bitmaps, rngState, fine, coarse }
-// or { ok: false, error }.
+// or { ok: false, error }, then { detail } (the shared craft detail
+// pixels, render/hullkit.js) or { detail: null }.
 import { paintBase, setTextureCap } from './textures.js';
+import { detailPixels } from './craftmath.js';
 
 // A texture becomes { __tex: index, ...its settings }; everything else in
 // the result (atlas rects, counts) is plain data and copies as it is.
@@ -43,5 +45,12 @@ self.onmessage = async (ev) => {
     self.postMessage({ ok: true, shape, bitmaps, rngState: b.rng.state(), fine, coarse }, [...bitmaps, fine.buffer, coarse.buffer]);
   } catch (e) {
     self.postMessage({ ok: false, error: String((e && e.message) || e).slice(0, 200) });
+  }
+  // After the base set, so the city's textures are never later for it.
+  try {
+    const detail = detailPixels();
+    self.postMessage({ detail }, [detail.buffer]);
+  } catch {
+    self.postMessage({ detail: null });
   }
 };
