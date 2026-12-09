@@ -130,13 +130,16 @@ function patchShaderChunks() {
   SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rwEdge = abs( shadowCoord.xy - 0.5 ) * 2.0;\n\t\t\treturn mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.75, 0.98, max( rwEdge.x, rwEdge.y ) ) ) );');
   // Color grade folded into the tone curve (no extra pass): ACES filmic,
-  // a little more saturation, cool shadows and warm highlights.
+  // more saturation, a gentle S-curve for contrast, teal-cool shadows and
+  // warm highlights (the sun-drenched postcard look).
   SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-	vec3 c = ACESFilmicToneMapping( color );
+	vec3 c = ACESFilmicToneMapping( color * 1.04 );
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c = max( mix( vec3( l ), c, 1.15 ), 0.0 );
-	vec3 tint = mix( vec3( 0.95, 0.985, 1.07 ), vec3( 1.0 ), smoothstep( 0.0, 0.05, l ) );
-	c *= mix( tint, vec3( 1.07, 1.01, 0.9 ), smoothstep( 0.04, 0.55, l ) );
+	c = clamp( mix( vec3( l ), c, 1.18 ), 0.0, 1.0 );
+	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+	l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+	vec3 tint = mix( vec3( 0.92, 0.99, 1.06 ), vec3( 1.0 ), smoothstep( 0.0, 0.18, l ) );
+	c *= mix( tint, vec3( 1.06, 1.01, 0.91 ), smoothstep( 0.1, 0.65, l ) );
 	return clamp( c, 0.0, 1.0 );
 }`);
 }
