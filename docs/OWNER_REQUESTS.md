@@ -18,6 +18,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
 - 2026-12-09: "Steering still stinks. You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." (PARTLY in 0.23.2: full lock at about a third of the old thumb turn, quicker wheels.)
 - 2026-12-09, after trying 0.23.2: "Turning still sucks especially at high speed." (DONE in 0.23.4: the full-wheel turn at 55 mph and up is 20 to 50 % harder; not yet tried by the owner.)
+- 2026-12-09: "Make gameplay and driving feel great" (steering at high speed). (DONE in 0.25.0: a hard steer from 51 mph becomes a power slide; the nose turns about twice as far in the first half second. Not yet tried by the owner.)
 
 ## 1. The product
 - A fun driving, boating, flying and combat game for a Galaxy S24 Ultra (Chrome, landscape, touch): "more GTA and Gran Turismo combined". Later an Android app, maybe Apple. Must work on any Android phone less than 4 years old.

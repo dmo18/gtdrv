@@ -4,7 +4,10 @@
 // module, test/thumbdriver.js fullWheel) for every driveable spec, in
 // Arcade, at all three presets: steady radius, lateral g and rear slip must
 // sit inside a US-car envelope. No spin-out: the rear never slides past
-// SLIP_MAX without the handbrake.
+// SLIP_MAX without the handbrake, except the power slide (owner 2026-12-09,
+// "steering not responsive enough at high speed", deliberate): from 45 mph a
+// full wheel swings the tail out by at most PS_SLIP more degrees and the
+// path tightens up to PS_G g; Relaxed has no power slide.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as V from '../src/entities/vehicle.js';
@@ -18,6 +21,7 @@ export const ENVELOPE = {
   car: { 15: 30, 30: 40, 50: 90, 70: 165, g: [1.1, 4.2] }, // owner 2026-12-09 ("turning still sucks at high speed"), deliberate: cap was 3.3 g
   big: { 15: 40, 30: 55, 50: 130, 70: 260, g: [0.4, 4.2] },
 };
+export const PS_SLIP = 18, PS_G = 5.4;
 const CAR_BODIES = ['sedan', 'coupe'];
 
 function drive(preset) {
@@ -28,7 +32,7 @@ function drive(preset) {
     for (const id of Object.keys(V.VEHICLE_SPECS)) {
       const spec = V.VEHICLE_SPECS[id];
       if (spec.service) continue;
-      for (const mph of [15, 30, 50, 70]) out.push({ id, body: spec.body, mph, ...fullWheel(V, id, mph, 2.5) });
+      for (const mph of [15, 30, 50, 70]) out.push({ id, body: spec.body, ask: mph, ...fullWheel(V, id, mph, 2.5) });
     }
   } finally { V.setHandlingPreset('standard'); V.setHandlingMode('arcade'); }
   return out;
@@ -47,14 +51,16 @@ for (const p of PRESETS) test(`full lock envelope, Arcade / ${p}: every spec at 
     const ceil = env[row] * (r.mph < row - 2 ? Math.pow(r.mph / row, 2) : 1);
     assert.ok(ft <= ceil + 0.5, `${p} ${r.id} at ${want} mph: radius ${ft.toFixed(0)} ft over ${ceil.toFixed(0)}`);
     if (r.mph >= 29) assert.ok(r.g >= env.g[0], `${p} ${r.id} at ${want} mph: ${r.g.toFixed(2)} g, turns too little`);
-    assert.ok(r.g <= env.g[1], `${p} ${r.id} at ${want} mph: ${r.g.toFixed(2)} g, too hard`);
-    assert.ok(r.slip <= SLIP_MAX, `${p} ${r.id} at ${want} mph: rear slip ${r.slip.toFixed(1)} deg, spin-out`);
+    const ps = p !== 'relaxed' && r.mph >= 50;
+    assert.ok(r.g <= (ps ? PS_G : env.g[1]), `${p} ${r.id} at ${want} mph: ${r.g.toFixed(2)} g, too hard`);
+    assert.ok(r.slip <= SLIP_MAX + (ps ? PS_SLIP : 0), `${p} ${r.id} at ${want} mph: rear slip ${r.slip.toFixed(1)} deg, spin-out`);
   }
   console.log(`# ${p}: ${lines.join(' ')}`);
 });
 
 test('sedan, Arcade / Standard: 30 mph full lock under 120 ft, 60 mph still turns, presets ordered Sharp < Standard < Relaxed', () => {
-  const at = (p, id, mph) => table[p].find((r) => r.id === id && Math.abs(r.mph - mph) < 2);
+  // By the speed asked: the power slide scrubs a few mph off the held speed.
+  const at = (p, id, mph) => table[p].find((r) => r.id === id && r.ask === mph);
   for (const id of ['compact', 'sedan', 'midsize', 'taxi', 'police']) {
     const r = at('standard', id, 30);
     assert.ok(r.radius * FT < 120, `${id} 30 mph ${(r.radius * FT).toFixed(0)} ft`);
@@ -65,7 +71,7 @@ test('sedan, Arcade / Standard: 30 mph full lock under 120 ft, 60 mph still turn
     if (V.VEHICLE_SPECS[id].service) continue;
     for (const mph of [30, 50, 70]) {
       const a = at('sharp', id, mph), b = at('standard', id, mph), c = at('relaxed', id, mph);
-      if (!a || !b || !c || a.mph < mph - 2) continue;
+      if (!a || !b || !c || V.VEHICLE_SPECS[id].maxSpeed * 0.98 * 2.23694 < mph - 2) continue; // a slow truck cannot reach the row
       assert.ok(a.radius <= b.radius + 0.05 && b.radius <= c.radius + 0.05, `${id} ${mph} mph: ${a.radius.toFixed(1)} / ${b.radius.toFixed(1)} / ${c.radius.toFixed(1)} m`);
     }
   }

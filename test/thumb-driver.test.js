@@ -352,7 +352,8 @@ test('the steady turn grows with the input at every speed (no silent loss, full 
           prev = k;
           // At speed full input is the grip-limited turn with the front just
           // under its peak. (In town the lock is the limit.)
-          if (s === 1 && u >= 15) assert.ok(v.slipF < 1, `${id} at ${u} m/s: full input keeps the front under its peak (${v.slipF.toFixed(2)})`);
+          // (The power slide, owner 2026-12-09, deliberate: its tighter line uses up to psCourse of it.)
+          if (s === 1 && u >= 15) assert.ok(v.slipF < (v.psOn ? 1.3 : 1), `${id} at ${u} m/s: full input keeps the front under its peak (${v.slipF.toFixed(2)})`);
         }
       }
     }
@@ -396,7 +397,9 @@ test('full wheel held 1 s (Arcade / Standard): strong at every speed, still plan
         assert.ok(r.slip < PLANTED.slipDeg, `${id} at ${mph} mph: rear slip ${r.slip.toFixed(2)} deg`);
         // The car gives what the model says (within 4 %), and that is at least the AI's own turn.
         const want = V.playerLatG(spec, r.mph / MPH);
-        assert.ok(Math.abs(r.g / want - 1) < 0.04, `${id} at ${mph} mph: ${r.g.toFixed(2)} g, asked ${want.toFixed(2)} g`);
+        // (The power slide, owner 2026-12-09, deliberate: up to 1.3 times it while the tail is out.)
+        if (r.ps > 0) assert.ok(r.g / want > 0.96 && r.g / want < 1.3 * 1.04, `${id} at ${mph} mph: ${r.g.toFixed(2)} g in the power slide, asked ${want.toFixed(2)} g`);
+        else assert.ok(Math.abs(r.g / want - 1) < 0.04, `${id} at ${mph} mph: ${r.g.toFixed(2)} g, asked ${want.toFixed(2)} g`);
         assert.ok(want >= V.lateralGrip(spec, r.mph / MPH) - 1e-9);
         if (mph >= 60) assert.ok(r.g >= interp(PLAYER_TURN.g, mph) * k, `${id} at ${mph} mph: ${r.g.toFixed(2)} g, at least ${(interp(PLAYER_TURN.g, mph) * k).toFixed(2)}`);
         for (const [hm, deg] of PLAYER_TURN.head) if (hm === mph) assert.ok(r.head >= deg * k, `${id} at ${mph} mph: ${r.head.toFixed(1)} deg in the first second, at least ${(deg * k).toFixed(1)}`);

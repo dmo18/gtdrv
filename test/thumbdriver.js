@@ -156,7 +156,16 @@ export function rearSlipDeg(v) {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const vf = v.vx * ch + v.vz * sh, vl = -v.vx * sh + v.vz * ch;
   if (Math.abs(vf) < 3) return 0;
-  return Math.atan2(Math.abs(vl - b * v.yawRate), Math.abs(vf)) * 180 / Math.PI;
+  const deg = Math.atan2(Math.abs(vl - b * v.yawRate), Math.abs(vf)) * 180 / Math.PI;
+  // The power slide (owner 2026-12-09, deliberate): the slip the car asked
+  // for itself is not a loss of grip; what counts is the slip past it.
+  // powerSlideDeg reads the asked part.
+  if (v.psOn) { const e = deg - Math.abs(v.slide) * 180 / Math.PI; return e > 0 ? e : 0; }
+  return deg;
+}
+// The power slide's own slip (deg), 0 when none is on.
+export function powerSlideDeg(v) {
+  return v.psOn ? Math.abs(v.slide) * 180 / Math.PI : 0;
 }
 
 // Hold a speed with the pedals.
@@ -503,7 +512,7 @@ export function fullWheel(mod, id, mph, secs = 1) {
     slip = Math.max(slip, rearSlipDeg(v));
   }
   const r = v.yawRate, sp = v.speed;
-  return { id, mph: sp * MPH, head: head * 180 / Math.PI, yaw: r, g: sp * r / 9.81, radius: sp / Math.max(1e-6, Math.abs(r)), slip };
+  return { id, mph: sp * MPH, head: head * 180 / Math.PI, yaw: r, g: sp * r / 9.81, radius: sp / Math.max(1e-6, Math.abs(r)), slip, ps: powerSlideDeg(v) };
 }
 
 export const CARS = ['sedan', 'suv', 'pickup', 'sports', 'muscle', 'truck'];
