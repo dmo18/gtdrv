@@ -15,6 +15,22 @@ What:
 - Storms (`systems/daynight.js` mostly, `citypatch.js`, `water.js`, `realcity.js`, `graphics.js`): slate storm deck with green-gray light, wind-slanted rain lit by nearby lamps, neon and headlights (25 / 65 / 100% drops on Low / Normal / High), ground ripple rings, windshield beads in hood and cockpit views, seeded lightning every 5 to 14 s with a forked bolt and flash (`daynight.strike()`), streets wet for about 4 minutes after, puddles, head and tail light streaks on wet roads, choppy gray-green sea, palms thrash. Double rainbow after a storm when the sun is low. Rain now ends clear 0.5 / overcast 0.35 / rain 0.15 (was 0.3 / 0.5 / 0.2).
 - Beach (new `world/beachlife.js`, `beachmesh.js`, `lotmesh.js`, `lots.js`, `realcity.js`): three original Deco lifeguard tower shapes in six color pairs with rescue boards and buoy swim zones; coral dune wall with pillars, dune grass, timber walkovers; umbrella and lounger blocks, towels, coolers, volleyball, surfboards, kites; winding promenade with Deco lamps; 9 sailboats and 2 cruise ships on the horizon (one draw). Nothing new is solid. Low draws only the hotel umbrella rows and a third of the grass.
 - People in vehicles (new `occupants.js`, `seatdriver.js`): a pool of 8 / 6 / 3 seated figures (High / Normal / Low) for the nearest occupied cars, about 30% with a passenger, hidden when wrecked or the door opens (carjack takes over); riders lean with bikes in open-face helmets; the player shows on bikes. Traffic now spawns a few street and sport bikes (5 to 10% in beach, downtown, midtown and residential districts, at most 3, own seeded draw) in `systems/traffic.js`.
+## 0.31.5 (2026-12-09): calm, predictable steering at high speed
+Still wrong:
+- Not played on a phone. Proof is node tests and the touch and feel scripts.
+What:
+- Owner: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." Four "more turn" changes stacked up: the wheel reached full lock at 34 degrees of thumb turn, the wheels moved there in 0.055 s, half a wheel was boosted toward a straight line (0.25.2), and the power slide started at 40 percent. At 100 mph the sedan turned 4 degrees in the first half second at 30 percent of the wheel and 12 at 50 percent, already sliding.
+- Now: full lock at 50 degrees of thumb turn (`ROT_FULL_DEG`, `src/ui/wheel.js`), the soft middle back (`MID_ON` false), the power slide only past 60 percent, at most about 10 degrees (13 for the muscle car), building more slowly (`psIn` 0.6, `psSlide` 0.17, `psRate` 1.2, `psCourse` 1.15).
+- Sedan at 100 mph, degrees turned in the first half second by share of the wheel:
+
+| wheel | 30% | 50% | 70% | 90% | full |
+|---|---|---|---|---|---|
+| 0.31.4 | 4 | 12 | 23 | 33 | 39 |
+| 0.31.5 | 4 | 7 | 12 | 24 | 31 |
+
+- Each extra tenth of the wheel adds a similar small step (test in `test/power-slide.test.js`), and a full wheel still turns hard (31 degrees, up from 21 before the power slide).
+
+
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.

@@ -473,7 +473,7 @@ const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arca
 //             floor of hbRecMin rad/s
 //   ps*       the power slide (owner 2026-12-09, "steering is not responsive
 //             enough, especially at high speed"): the player's hard steer
-//             (shaped steer past psIn; 0.7 in 0.25.0, 0.4 since 0.25.2) from psV[0] to psV[1] m/s swings the
+//             (shaped steer past psIn; 0.7 in 0.25.0, 0.4 in 0.25.2, 0.6 with a smaller, slower slide since 0.31.5) from psV[0] to psV[1] m/s swings the
 //             tail out like the handbrake, up to psSlide rad at full input,
 //             at psRate rad/s, with no handbrake. While it slides the path
 //             turns up to psCourse times the steering's turn (the slide
@@ -496,7 +496,7 @@ const HANDLING = {
     planted: true, lat: [1.6, 1.25], latV: [35, 75], lockDeg: 40, lockV: [15, 25], yawTau: 0.04, plantK: 2,
     lockRate: 18, returnRate: 16, knockTau: 0.08, knockK: 0.45,
     hbSlide: 0.6, hbRate: 2.2, hbV: [3, 8], hbCourse: 0.85, hbDrag: 0.3, hbRec: 0.12, hbRecMin: 0.5,
-    psIn: 0.4, psV: [23, 30], psSlide: 0.26, psRate: 1.8, psCourse: 1.3, psDrag: 0.55,
+    psIn: 0.6, psV: [23, 30], psSlide: 0.17, psRate: 1.2, psCourse: 1.15, psDrag: 0.55,
   },
   sim: {
     planted: false, lat: [1.0, 1.0], latV: [30, 60], cal: [1.04, 1.04], fall: 0.2, ask: 1.15, use: 1.15, yawK: 1.2, yawFirm: 3, squeal: 0.9,
@@ -881,6 +881,9 @@ export function steerShapeExp(u) {
   return rise === 0 ? 1 : 1 + rise * t * t * (3 - 2 * t);
 }
 export const MID = [0.25, 0.6];
+// Off since 0.31.5 (owner 2026-12-09: "trigger happy and impossible to control" at high speed): the
+// catch-up made a half wheel turn almost as a linear wheel, on top of the 34 degree wheel.
+export const MID_ON = false;
 export function shapeSteerBySpeed(x, u) {
   const e = steerShapeExp(u);
   if (e === 1 || x === 0) return x;
@@ -889,7 +892,7 @@ export function shapeSteerBySpeed(x, u) {
   let y = Math.pow(a1, e);
   // Arcade: the soft center is for small corrections only; from MID[0] the
   // turn catches up with the thumb and is linear again by MID[1].
-  if (H.planted && a1 > MID[0]) {
+  if (H.planted && MID_ON && a1 > MID[0]) {
     const t = a1 >= MID[1] ? 1 : (a1 - MID[0]) / (MID[1] - MID[0]);
     y += (a1 - y) * t * t * (3 - 2 * t);
   }
