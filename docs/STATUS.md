@@ -9,6 +9,7 @@ Still wrong:
 - Not played on a phone. Proof is node tests and the chase-wipe seen script (2 of 2 cop crashes paid, 600 points, in about 750 m at three stars).
 What:
 - While you are wanted, a police car within 120 m that hits a wall, traffic or another police car at more than 9 m/s (`COP_SHAKE` in `src/systems/score.js`) pays 300 points ("Cop wiped out"), once per car in 4 s. It goes into the combo and the flow chain like a near miss. Ramming a cop yourself is still a crash for you and pays nothing, so the reward is for driving that makes them miss.
+- A wipeout within 50 m also gets the short slow-motion beat (`SLOWMO.copRange` in `src/systems/cinematic.js`, off with Reduce motion), through a new `copWipe` event.
 - New seen script `scripts/seen/chase-wipe.mjs`.
 
 

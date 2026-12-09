@@ -251,6 +251,7 @@ export function createScore(game) {
     if (v.shakeT > now) return;
     v.shakeT = now + COP_SHAKE_EVERY;
     add(POINTS.copShaken, 'Cop wiped out', v.x, v.z);
+    events.emit('copWipe', v);
   }
   function onImpact(v, impact) {
     if (v && v === game.player.vehicle && impact > CRASH_SPEED) lose();

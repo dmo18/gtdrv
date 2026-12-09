@@ -310,6 +310,8 @@ test('a chasing police car that crashes on its own scores Cop wiped out', () => 
   const cop = { kind: 'car', police: true, driver: {}, x: 30, z: 0 };
   const scored = [];
   g.events.on('scored', (a, r) => scored.push(r));
+  let wipes = 0;
+  g.events.on('copWipe', (v) => { if (v && v.police) wipes++; });
   g.events.emit('vehicleImpact', cop, COP_SHAKE - 1);
   assert.equal(g.score.pending, 0, 'a soft bump does not count');
   g.events.emit('vehicleImpact', cop, COP_SHAKE + 3);
@@ -335,4 +337,5 @@ test('a chasing police car that crashes on its own scores Cop wiped out', () => 
   g.events.emit('vehicleImpact', { kind: 'car', police: true, driver: {}, x: 0, z: 0 }, 20);
   assert.equal(g.score.pending, 0);
   assert.ok(scored.every((r) => r === 'Cop wiped out'));
+  assert.equal(wipes, scored.length, 'one copWipe event per award (systems/cinematic.js)');
 });
