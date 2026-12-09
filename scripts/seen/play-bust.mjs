@@ -14,6 +14,7 @@ const MAX_CALLS = 230; // scripts/seen/_example.mjs
 const MAX_BUST_S = 60; // from the stars to the card, the police coming from 150 to 300 m
 const MAX_CORNER_S = 6; // from two units within 20 m to the card
 const MAX_HOME_M = 15; // the car start by the bays
+const HOME_NEAR = 250, MIN_LET_GO_M = 30; // core/respawn.js HOME_NEAR; let go off the scene
 
 // Wanted at `level` and standing still: steps until the stars are gone (at most maxS).
 const STAND = ([level, maxS]) => {
@@ -101,7 +102,7 @@ export async function run(h) {
   const b = await h.budget();
   nums.bustSeconds = +a.t.toFixed(2);
   nums.cornerSeconds = +a.corner.toFixed(2);
-  nums.cardShown = a.cardOn && /Busted!/.test(a.cardText) && /Fine: 180 points/.test(a.cardText) && /Dropped off at home/.test(a.cardText) ? 1 : 0;
+  nums.cardShown = a.cardOn && /Busted!/.test(a.cardText) && /Fine: 180 points/.test(a.cardText) && /Dropped off (at home|down the road)/.test(a.cardText) ? 1 : 0;
   nums.starsAfter = a.wanted;
   nums.fine = a.paid;
   nums.movedMeters = Math.round(a.moved);
@@ -125,6 +126,7 @@ export async function run(h) {
   const route = await h.routeAhead(60);
   const d = await h.drive(route, 25);
   nums.droveOffMeters = d.meters;
+  nums.droveOffReached = d.reached ? 1 : 0;
   await h.shot('free');
 
   const pageErrors = h.errors.length;
@@ -132,10 +134,13 @@ export async function run(h) {
 
   const pass = a.t > 0 && a.t <= MAX_BUST_S && a.corner >= 0 && a.corner <= MAX_CORNER_S
     && nums.cardShown === 1 && nums.starsAfter === 0 && nums.fine === 180
-    && a.last.level === 3 && a.last.moved && a.last.home && a.last.card
-    && nums.movedMeters >= 300 && home <= MAX_HOME_M && nums.atTheWheel === 1
-    && nums.cardClosed === 1 && nums.starsStayGone === 1 && nums.policeNearAfter === 0 && nums.policeStillChasing === 0
-    && nums.droveOffMeters >= 40
+    && a.last.level === 3 && a.last.moved && a.last.card
+    // (0.23.1, owner: a bust must not send you back to the start: let go at home only
+    // within HOME_NEAR, else down the road, off the scene; the leaving units may still be in sight.)
+    && (a.last.home ? home <= MAX_HOME_M : nums.movedMeters >= MIN_LET_GO_M && nums.movedMeters <= HOME_NEAR + 50) && nums.atTheWheel === 1
+    && nums.cardClosed === 1 && nums.starsStayGone === 1 && nums.policeStillChasing === 0
+    // (Free to drive off: 40 m, or to the end of a street that ends sooner.)
+    && (nums.droveOffMeters >= 40 || (nums.droveOffReached === 1 && nums.droveOffMeters >= 15))
     && w.t > 0 && nums.warnFine === 0 && nums.warnMoved === 0 && nums.warnCard === 0
     && nums.calls <= MAX_CALLS && nums.programs <= MAX_PROGRAMS && pageErrors === 0;
   return { numbers: nums, pass };

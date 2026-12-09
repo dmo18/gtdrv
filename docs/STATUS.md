@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## VISVER (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 and 3
+## VISVER (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 to 4
 Still wrong:
 - Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
 - Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
@@ -19,7 +19,29 @@ What:
 - Car bodies (`carbody.js`, `loft.js`): tucked rocker with lower crease, curved doors, a sharp character line below a leaning shoulder on every fleet body (one-sided normals); Brigham greenhouse longer, windshield 18 cm forward and more raked, nose 3 cm shorter (physics unchanged; police and taxi keep the old cabin for pinned eye points). Some near wheels drop to 16 segments to stay in the triangle trim. Still off: faceted light patches on front fenders, exhaust tips below the bumper, dated Brigham front.
 - Sea and boats (`water.js`, `boatmesh.js`): color by depth from aqua shallows to navy 130 to 240 m out (second channel in the shore-distance map), 8-scale ripples with warping, sun-colored glitter; wakes and bow spray are lacy normal-blended foam (replaces the cyan streaks, same program count); smooth outboard cowls, swim platform, gelcoat stripes. `game.debug.spawnBoat` for shots. Sunset water reads dark teal.
 - Aircraft and tank (`aircraftmesh.js`, `hullkit.js`, `tankmesh.js`): white civil planes with brand cheatlines, spinners, cowl detail, framed canopies, wheel pants; helis with windows, stripes, exhausts; nav lights and strobes (one draw each, crewed only); bevelled tank with painted road wheels (11.8k of 12k triangles). Fix: `Kit.rbox` ignored z, new `Kit.pod` used by aircraft and tank (boats still call rbox).
+- Brigham face (`carbody.js`, sedan, police, taxi): slim wide head lamps with two projectors under an L-shaped LED strip, a light bar in a gloss-black band across the nose, a wide low six-blade grille in a thin chrome surround, fog pockets, dark splitter. Fleet-wide: the character line kicks up over the wheel arches (the fender blotches came from the line pinned to the arch edge) and exhaust tips sit in the rear diffuser band. Sedan near 5902 triangles. Still off: the rear bumper's lower edge looks jagged from a low camera.
+- Night (`citypatch.js`, `nightlights.js`, `core/nightlook.js` lampIsLed, `systems/daynight.js`): windows lit in warm, amber, cool, TV blue and a few colored rooms with ceiling falloff and blinds; a third of districts have cool LED street lamps; lit neon signs add colored streaks on damp ground on dry nights (none on Low); headlight pools reach further with a capped sum per queue; moonlight a touch more purple-blue.
 - Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+## 0.30.3 (2026-12-09): the power slide by car type
+Owner interview (docs/FEEL.md): "sports twitchy, trucks heavy, muscle loose".
+Still wrong:
+- Not played on a phone. Proof is node tests.
+What:
+- The power slide (0.25.0) was the same for every car. Now its size goes by the car's class (`POWER_SLIDE` in `src/core/feelprofile.js`): muscle 1.35 (about 20 degrees on a full wheel), everyday and pursuit 1, sports and pickup 0.85, luxury 0.8, SUV 0.75, van 0.5; heavy trucks, buses, service vehicles and bikes none.
+
+## 0.30.2 (2026-12-09): the bust proof follows the let-go rule
+- `scripts/seen/play-bust.mjs` still expected a bust to take the player home from 400 m (the rule before 0.23.1, when the owner asked that a bust never send you back to the start). It now accepts "Dropped off down the road" 30 to 300 m away when home is further than 250 m, no longer asks that the leaving units be out of sight, and accepts a drive off that reaches the end of a street shorter than 40 m. PASS (was FAIL). No game change.
+- Seen while there: the bust can let you go facing the end of a street (6th Street at the park); the GPS shows a U-turn. Left as it is.
+
+
+## 0.30.1 (2026-12-09): no steering jump near the wheel's hub
+Owner, on the steering: "slow and glitchy".
+Still wrong:
+- Not played on a phone. Proof is the touch test (309 of 309 checks at the owner's phone sizes, both hands) and node tests.
+What:
+- The publish gate's touch test failed: left-handed wheel at 748x360 with GAS held, a sideways thumb slide close to the wheel's hub jumped 0.37 of full lock per 10 px (three jumps over the 0.34 limit). Near the hub a little travel is a lot of angle, and the wheel counted it as a turn of the wheel. A mostly sideways slide's rotation now counts at most twice its travel (`ROT_H_CAP` in `src/ui/wheel.js`). A thumb going round the wheel (its path curls) and an up or down drag on the rim count as before.
+
+
 
 
 ## 0.30.0 (2026-12-09): smoother on slow and fast-screen phones
