@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.32.3 (2026-12-09): car bodies built while the load waits for textures
+- The load sat idle on "Painting textures" (about 1 s at 4x CPU slowdown) waiting for the texture worker. The main thread now builds car bodies in that time, one a load step, until the worker is done (`prebuildBody` in `src/render/vehiclemesh.js`, the same cache the cars use; loop in `src/game.js`). Fewer bodies are left to build behind the title (smoother title camera) and at Play.
+- Measured, headless, 4x CPU slowdown, 6 runs each, two builds alternating: the Play tap's leftover build went from 227 ms to 5 ms (median). Title ready 17.4 s before, 16.7 s after (noise is about 30 percent). Headless the worker itself ran slower while the main thread worked (the paint stage stretched); a phone has spare cores for it, a report will show it (load line).
+- Test: `test/prebuild-body.test.js`.
 ## 0.32.2 (2026-12-09): the craft detail texture is painted off the main thread
 - The first tank, boat or aircraft body built (often behind the title, and in D's phone report the slowest part since the start) painted the shared craft detail texture first: about 50 ms of desktop time, several times that on a phone. The texture worker now paints those pixels too, right after the base textures, and hands them over (`setDetailPixels` in `src/render/hullkit.js`, second answer in `src/render/texworker.js` and `src/render/texload.js`). The same function and seed (`DETAIL_SIZE`, `DETAIL_SEED`), so the same pixels. Without the worker, or if a craft is built before they arrive, the main thread paints them as before.
 - Checked in headless Chromium: the detail answer arrives about 80 ms after the base set. Test: `test/texload-detail.test.js`.
