@@ -1,0 +1,86 @@
+// Main-thread side of the texture worker (render/texworker.js): starts it
+// as early as the load allows, and turns what it sends back into textures
+// for render/textures.js paintNamed. Anything missing (no Worker, no
+// OffscreenCanvas, an error, another seed) and the caller paints on the
+// main thread as before (createTextures): the same pictures either way.
+import * as THREE from 'three';
+import { createRng } from '../core/rng.js';
+import { paintNamed } from './textures.js';
+
+// The worker file sits next to game.js (scripts/build.mjs builds it).
+const WORKER_URL = './texworker.js';
+// A worker that has not answered by then is given up (the main thread paints).
+const GIVE_UP_MS = 20000;
+
+function unpack(v, bitmaps) {
+  if (v && typeof v === 'object' && typeof v.__tex === 'number') {
+    const t = new THREE.Texture(bitmaps[v.__tex]);
+    t.name = v.name || '';
+    t.wrapS = v.wrapS; t.wrapT = v.wrapT;
+    t.colorSpace = v.colorSpace;
+    t.anisotropy = v.anisotropy;
+    t.repeat.set(v.repeat[0], v.repeat[1]);
+    t.offset.set(v.offset[0], v.offset[1]);
+    // The bitmap was flipped in the worker (WebGL ignores flipY for one).
+    t.flipY = false;
+    t.needsUpdate = true;
+    return t;
+  }
+  if (Array.isArray(v)) return v.map((x) => unpack(x, bitmaps));
+  if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) {
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = unpack(v[k], bitmaps);
+    return out;
+  }
+  return v;
+}
+
+/**
+ * Starts painting the base textures of `seed` in a worker. Returns null
+ * where it cannot run, else { seed, promise, finish(names) }: `promise`
+ * settles when the worker is done (never rejects); finish returns the
+ * whole texture set, or null when the worker failed (paint on the main
+ * thread then).
+ */
+export function startBaseTextures(seed, cap = 0) {
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return null;
+  let worker;
+  try {
+    worker = new Worker(new URL(WORKER_URL, import.meta.url), { type: 'module' });
+  } catch {
+    return null;
+  }
+  let result = null;
+  const promise = new Promise((resolve) => {
+    const done = (r) => {
+      result = r;
+      clearTimeout(timer);
+      worker.terminate();
+      resolve();
+    };
+    const timer = setTimeout(() => done(null), GIVE_UP_MS);
+    worker.onmessage = (ev) => done(ev.data && ev.data.ok ? ev.data : null);
+    worker.onerror = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      done(null);
+    };
+    worker.postMessage({ seed, cap });
+  });
+  return {
+    seed,
+    promise,
+    finish(names) {
+      if (!result) return null;
+      try {
+        const textures = unpack(result.shape, result.bitmaps);
+        const rng = createRng(seed, result.rngState);
+        return paintNamed(textures, rng, { fine: result.fine, coarse: result.coarse }, names);
+      } catch (e) {
+        console.error(e);
+        return null;
+      } finally {
+        result = null;
+      }
+    },
+  };
+}
