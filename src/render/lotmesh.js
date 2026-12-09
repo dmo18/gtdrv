@@ -385,7 +385,13 @@ const PROMENADE_V = 9;
 const LIFEGUARD = [0xf6c9c0, 0xbfe3dc, 0xf9e2a8, 0xc9d8f2, 0xf4d3e2, 0xd9efc2];
 const TOWELS = [0xd8452c, 0x2c7fb8, 0xf0c030, 0x2fa88a, 0xf4f0e6, 0xe07aa0];
 // Leaf colors of hedges, shrubs and beds; a bed now and then flowers.
-const SHRUB_GREENS = [0x3f6c32, 0x4a7a3a, 0x3a6230, 0x52803e, 0x44703a];
+const SHRUB_GREENS = [0x3f6c32, 0x4a7a3a, 0x3a6230, 0x5a8a3a, 0x44703a, 0x6a8a3c, 0x365e3a, 0x4e7e46];
+// Leaf hue wander (h in -1..1): toward sun-yellowed green (+) or a
+// deep blue-green (-), with the brightness, so no clump of leaves is one
+// flat color. Scales r, g, b of _cl in place.
+function leafHue(h) {
+  _cl.r *= 1 + h * 0.34; _cl.g *= 1 + h * 0.1; _cl.b *= 1 - h * 0.3;
+}
 const FLOWERS = [0xc8507a, 0xe07a3a, 0xd8c040, 0xb05ab0];
 // Bay lines are 0.24 m wide (they were 0.16 and vanished at a few meters
 // on a phone). Planting beds: a shrub every BED_PITCH m.
@@ -470,7 +476,9 @@ export function softStrip(B, x, z, heading, len, width, y0, h, color, step, bump
       const pn = PR.nx[p], pny = PR.ny[p];
       const nx = rx * pn + ca * tip, nz = rz * pn + sa * tip, ny = pny;
       const nl = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-      _cl.setHex(flower && (p === PR.top[0] || p === PR.top[1]) && ((k + p) & 1) ? fcol : col, THREE_SRGB);
+      const isFl = flower && (p === PR.top[0] || p === PR.top[1]) && ((k + p) & 1);
+      _cl.setHex(isFl ? fcol : col, THREE_SRGB);
+      if (!isFl) leafHue((cellHash(k * 5 + p * 31 + Math.round(cx * 2), Math.round(cz * 2) + p) - 0.5) * 1.6 + (q - 0.5) * 0.6);
       B._vert(base + k * PROF + p, cx + rx * across, yy, cz + rz * across, _cl.r * sh, _cl.g * sh, _cl.b * sh, nx * nl, ny * nl, nz * nl);
     }
   }
@@ -547,13 +555,22 @@ function mound(B, x, z, y, r, h, col, tip, q) {
   const base = B.count, rot = q * 6.283;
   _cl.setHex(col, THREE_SRGB);
   const cr = _cl.r, cg = _cl.g, cb = _cl.b;
+  // The mound's own hue (yellower or bluer), then a little per point.
+  const mh = (q - 0.5) * 0.9;
   for (let i = 0; i < MOUND_N; i++) {
     const a = rot + (i / MOUND_N) * 6.283, ca = Math.cos(a), sa = Math.sin(a);
-    B._vert(base + i, x + ca * r, y, z + sa * r, cr * 0.5, cg * 0.5, cb * 0.5, ca * 0.93, 0.37, sa * 0.93);
+    const hi = mh + (cellHash(i * 13 + Math.round(x * 5), Math.round(z * 5) - i) - 0.5) * 0.9;
+    _cl.r = cr * 0.5; _cl.g = cg * 0.5; _cl.b = cb * 0.5;
+    leafHue(hi);
+    B._vert(base + i, x + ca * r, y, z + sa * r, _cl.r, _cl.g, _cl.b, ca * 0.93, 0.37, sa * 0.93);
     const b = a + 3.1416 / MOUND_N, cb2 = Math.cos(b), sb = Math.sin(b);
     const k = 0.62 + 0.16 * cellHash(Math.round(q * 977) + i, i * 7 + Math.round(x * 3));
-    B._vert(base + MOUND_N + i, x + cb2 * r * k, y + h * (0.6 + 0.12 * k), z + sb * r * k, cr * 0.92, cg * 0.92, cb * 0.92, cb2 * 0.6, 0.8, sb * 0.6);
+    _cl.r = cr * 0.92 * (0.9 + k * 0.2); _cl.g = cg * 0.92 * (0.9 + k * 0.2); _cl.b = cb * 0.92;
+    leafHue(-hi * 0.6 + mh);
+    B._vert(base + MOUND_N + i, x + cb2 * r * k, y + h * (0.6 + 0.12 * k), z + sb * r * k, _cl.r, _cl.g, _cl.b, cb2 * 0.6, 0.8, sb * 0.6);
   }
+  _cl.r = cr; _cl.g = cg; _cl.b = cb;
+  leafHue(mh + 0.3);
   if (tip) _cl.setHex(tip, THREE_SRGB);
   const tk = tip ? 1 : 1.12;
   B._vert(base + 2 * MOUND_N, x, y + h, z, _cl.r * tk, _cl.g * tk, _cl.b * tk, 0, 1, 0);

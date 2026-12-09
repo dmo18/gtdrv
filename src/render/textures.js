@@ -1561,25 +1561,114 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
     g.fillRect(0, h - 3, w, 3);
     for (let x = 1; x < w; x += 21.3) g.fillRect(x, 0, 3, h);
   });
-  // Palm frond seen from above: a rib with leaflets, along +u.
-  A.add('frond', 128, 32, (g, ge, w, h) => {
+  // Palm frond seen from above: a rib along +u (v = 0.5) with tapered
+  // leaflets swept toward the tip, deep green at the rib, lighter out
+  // along each leaflet and yellowed at the tips, a few torn or missing;
+  // gaps between them cut out. Its own number stream.
+  A.add('frond', 256, 64, (g, ge, w, h) => {
     g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++) {
-      const t = i / 46, x = 4 + t * (w - 8);
-      const len = (h * 0.5 - 1) * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08));
-      const v = 70 + ((i * 37) % 30);
-      g.strokeStyle = rgb(v * 0.55, v + 40, v * 0.45);
-      g.lineWidth = 1.6;
-      for (const sgn of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(x, h / 2);
-        g.lineTo(x + len * 0.55, h / 2 + sgn * len);
-        g.stroke();
+    let q = 4711;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    const N = 54, cy = h / 2;
+    for (const sgn of [-1, 1]) {
+      for (let i = 0; i < N; i++) {
+        const t = (i + rnd() * 0.6) / N;
+        if (rnd() < 0.05) continue; // a torn-out leaflet
+        const x0 = 3 + t * (w - 6);
+        const len = (cy - 1.5) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06 + 0.05)), 0.65) * (0.86 + rnd() * 0.14);
+        if (len < 2) continue;
+        // Swept forward, more so toward the tip; a slight droop curve.
+        const sweep = 0.75 + t * 0.35 + (rnd() - 0.5) * 0.2;
+        const ex = x0 + len * sweep, ey = cy + sgn * len;
+        const mx = x0 + len * sweep * 0.35, my = cy + sgn * len * 0.62;
+        const bw = 3.4 + (1 - t) * 1.2;
+        const k = 0.85 + rnd() * 0.3;
+        // Three pieces: rib green, leaf green, yellowed tip.
+        const cols = [[50 * k, 108 * k, 36 * k], [84 * k, 152 * k, 50 * k], [164 * k, 168 * k, 70 * k]];
+        const seg = [[0, 0.45], [0.45, 0.82], [0.82, 1]];
+        for (let s = 0; s < 3; s++) {
+          const [a, b] = seg[s];
+          const P = (u) => {
+            const iu = 1 - u;
+            return [iu * iu * x0 + 2 * iu * u * mx + u * u * ex, iu * iu * cy + 2 * iu * u * my + u * u * ey];
+          };
+          const [ax, ay] = P(a), [bx, by] = P(b), [cx2, cy2] = P((a + b) / 2);
+          const wa = bw * (1 - a * 0.7), wb = bw * (1 - b * 0.7);
+          g.fillStyle = rgb(cols[s][0], cols[s][1], cols[s][2]);
+          g.beginPath();
+          g.moveTo(ax - wa * 0.5, ay);
+          g.quadraticCurveTo(cx2 - (wa + wb) * 0.25, cy2, bx - wb * 0.5, by);
+          g.lineTo(bx + wb * 0.5, by);
+          g.quadraticCurveTo(cx2 + (wa + wb) * 0.25, cy2, ax + wa * 0.5, ay);
+          g.closePath();
+          g.fill();
+        }
       }
     }
-    g.strokeStyle = 'rgb(150,150,90)';
-    g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    // The rib: pale yellow-green, thinning toward the tip.
+    g.fillStyle = 'rgb(176,170,96)';
+    g.beginPath();
+    g.moveTo(0, cy - 2.2); g.lineTo(w, cy - 0.5); g.lineTo(w, cy + 0.5); g.lineTo(0, cy + 2.2);
+    g.closePath();
+    g.fill();
+  });
+  // A fan palm leaf seen from above: stiff segments radiating from the
+  // stalk (bottom middle), split at their tips, over half a circle.
+  A.add('fanleaf', 128, 64, (g, ge, w, h) => {
+    g.clearRect(0, 0, w, h);
+    let q = 9137;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    const ox = w / 2, oy = h - 1.5, R = h - 3;
+    const N = 36;
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI * (1.04 + (i / (N - 1)) * 0.92) + (rnd() - 0.5) * 0.04;
+      const r = R * (0.84 + rnd() * 0.16) * (0.82 + 0.18 * Math.sin((i / (N - 1)) * Math.PI));
+      const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
+      const k = 0.85 + rnd() * 0.3;
+      const hw = 1.7;
+      // Joined blade to 62 %, then a split, yellowed tip.
+      const pt = (d, s) => [ox + ca * d + px * s, oy + sa * d + pz * s];
+      g.fillStyle = rgb(58 * k, 116 * k, 52 * k);
+      g.beginPath();
+      let p = pt(1, 0); g.moveTo(p[0], p[1]);
+      p = pt(r * 0.62, hw); g.lineTo(p[0], p[1]);
+      p = pt(r * 0.62, -hw); g.lineTo(p[0], p[1]);
+      g.closePath(); g.fill();
+      for (const s of [-1, 1]) {
+        g.fillStyle = rgb(96 * k, 146 * k, 58 * k);
+        g.beginPath();
+        p = pt(r * 0.6, s * hw); g.moveTo(p[0], p[1]);
+        p = pt(r * 0.6, 0); g.lineTo(p[0], p[1]);
+        p = pt(r * (0.92 + rnd() * 0.08), s * (hw + 0.8)); g.lineTo(p[0], p[1]);
+        g.closePath(); g.fill();
+      }
+    }
+  });
+  // Palm bark, one trunk piece: gray-tan with leaf-scar rings (each a
+  // dark line over a light lip), fine vertical fibers. The vertex color
+  // gives the hue (light: the picture only darkens).
+  A.add('palmbark', 32, 64, (g, ge, w, h) => {
+    let q = 2027;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    g.fillStyle = gray(212);
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = gray(170 + rnd() * 60, 0.5);
+      g.fillRect(rnd() * w, 0, 1, h);
+    }
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const y = (i + 0.5) * (h / n);
+      g.fillStyle = gray(236, 0.9);
+      g.fillRect(0, y + 1.2, w, 2);
+      g.fillStyle = gray(118);
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 4) g.lineTo(x, y + Math.sin(x * 0.4 + i) * 0.6);
+      for (let x = w; x >= 0; x -= 4) g.lineTo(x, y + 1.6 + Math.sin(x * 0.4 + i) * 0.6);
+      g.closePath();
+      g.fill();
+    }
   });
   // Foliage for round canopies: overlapping leaf dabs, light on top of
   // dark, gray so the vertex color sets the green. Its own number

@@ -206,7 +206,7 @@ function frond(B, r, x, y, z, a, elev, len, droop, color, S = 4, wide = 1) {
     // One piece: a broad strip tapering a little (the curve's middle
     // width, not its pointed ends).
     const w = len * 0.2 * wide * (S === 1 ? (t ? 0.6 : 0.95) : Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.12))) + 0.004;
-    const fold = w * 0.45;
+    const fold = w * (0.3 + 0.5 * t);
     const cur = [px, py, pz, w, fold, r.u0 + (r.u1 - r.u0) * t];
     if (prev) {
       const [ax, ay, az, aw, af, au] = prev;
@@ -231,6 +231,164 @@ function frond(B, r, x, y, z, a, elev, len, droop, color, S = 4, wide = 1) {
     pz += sa * Math.cos(e) * step;
     py += Math.sin(e) * step;
   }
+}
+
+// A palm trunk: a smooth, tapered tube along a gentle curve, in SEG
+// pieces of `sides` sides, each piece wearing the whole bark picture
+// (rect r; null: the white cell's middle, color only), so the leaf-scar
+// rings run all the way up. o: { H height, lean (the top's offset), la
+// (its heading), curve (0 straight lean .. 1 bowed out low and curving
+// back up), r0 r1 (radius at the foot and the top), flare (the swollen
+// foot), bulge (a royal palm's middle swelling), seg, sides, color,
+// shaft (0..1: the top part in the green crown shaft color shaftCol),
+// rng }. Returns [x, y, z] of the top.
+function palmTrunk(B, r, o) {
+  const { H, lean, la, curve = 0, r0, r1, flare = 0.5, bulge = 0, seg, sides, color, shaft = 0, shaftCol = 0x6a8a48, rng } = o;
+  const cl = Math.cos(la), sl = Math.sin(la);
+  const off = (t) => lean * ((1 + curve) * t - curve * t * t);
+  const rad = (t) => (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 14)) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.15)));
+  const u0 = r ? r.u0 : 0.5, u1 = r ? r.u1 : 0.5, v0 = r ? r.v0 : 0.5, v1 = r ? r.v1 : 0.5;
+  B.ensure(seg * (sides + 1) * 2, seg * sides * 6);
+  const P = B.P, I = B.I, U = B.U;
+  _hc.setHex(color, THREE.SRGBColorSpace);
+  const br = _hc.r, bg = _hc.g, bb = _hc.b;
+  _hc.setHex(shaftCol, THREE.SRGBColorSpace);
+  const gr = _hc.r, gg = _hc.g, gb = _hc.b;
+  const ring = (t, v, k) => {
+    const n0 = B.count, d = off(t), cx = cl * d, cz = sl * d, y = t * H, rr = rad(t);
+    const sh = t > 1 - shaft;
+    // Darker at the foot (soil, wear), a little toward the crown.
+    const s = k * (0.78 + 0.22 * Math.min(1, t * 4)) * (1 - 0.08 * t);
+    const cr = (sh ? gr : br) * s, cg = (sh ? gg : bg) * s, cb = (sh ? gb : bb) * s;
+    const dr = (rad(Math.max(0, t - 0.02)) - rad(Math.min(1, t + 0.02))) / (0.04 * H);
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      const l = Math.sqrt(1 + dr * dr);
+      B._vert(n0 + i, cx + ca * rr, y, cz + sa * rr, cr, cg, cb, ca / l, dr / l, sa / l);
+      if (U) { U[(n0 + i) * 2] = u0 + (u1 - u0) * (i / sides); U[(n0 + i) * 2 + 1] = v; }
+    }
+    B.count += sides + 1;
+    return n0;
+  };
+  for (let k = 0; k < seg; k++) {
+    const t0 = k / seg, t1 = (k + 1) / seg;
+    const kk = 0.95 + (rng ? rng.next() * 0.1 : 0.05);
+    const a = ring(t0, v0, kk), b = ring(t1 + (k === seg - 1 ? 0.004 : 0), v1, kk);
+    let n = B.ni;
+    for (let i = 0; i < sides; i++) {
+      I[n] = a + i; I[n + 1] = b + i; I[n + 2] = b + i + 1; I[n + 3] = a + i; I[n + 4] = b + i + 1; I[n + 5] = a + i + 1;
+      n += 6;
+    }
+    B.ni = n;
+  }
+  void P;
+  const d = off(1);
+  return [cl * d, H, sl * d];
+}
+
+// A fan palm leaf (the fan picture, rect r): its stalk from (x, y, z)
+// out along heading a at `elev`, the blade folded up along its middle
+// and bending down by `droop`. 8 triangles.
+function fanLeaf(B, r, x, y, z, a, elev, len, droop, color) {
+  const ca = Math.cos(a), sa = Math.sin(a), sx = -sa, sz = ca;
+  // The blade's foot: half the length out along the stalk.
+  const st = len * 0.45, R = len * 0.55;
+  const bx = x + ca * Math.cos(elev) * st, by = y + Math.sin(elev) * st, bz = z + sa * Math.cos(elev) * st;
+  const um = (r.u0 + r.u1) / 2;
+  // Rows along the blade: at the foot, half way, at the tip.
+  const e1 = elev - droop * 0.3, e2 = elev - droop;
+  const rx = [bx, 0, 0], ry = [by, 0, 0], rz = [bz, 0, 0];
+  rx[1] = bx + ca * Math.cos(e1) * R * 0.5; ry[1] = by + Math.sin(e1) * R * 0.5; rz[1] = bz + sa * Math.cos(e1) * R * 0.5;
+  rx[2] = rx[1] + ca * Math.cos(e2) * R * 0.5; ry[2] = ry[1] + Math.sin(e2) * R * 0.5; rz[2] = rz[1] + sa * Math.cos(e2) * R * 0.5;
+  const fold = R * 0.38;
+  for (let j = 0; j < 2; j++) {
+    const va = r.v0 + (r.v1 - r.v0) * (j / 2), vb = r.v0 + (r.v1 - r.v0) * ((j + 1) / 2);
+    const tx = rx[j + 1] - rx[j], ty = ry[j + 1] - ry[j], tz = rz[j + 1] - rz[j];
+    for (const side of [-1, 1]) {
+      const ex = sx * side, ey = fold / R, ez = sz * side;
+      let nx = ty * ez - tz * ey, ny = tz * ex - tx * ez, nz = tx * ey - ty * ex;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const l = Math.hypot(nx, ny, nz) || 1;
+      const ue = side > 0 ? r.u1 : r.u0;
+      B.quadUv(
+        rx[j], ry[j], rz[j], rx[j + 1], ry[j + 1], rz[j + 1],
+        rx[j + 1] + sx * R * side, ry[j + 1] + fold, rz[j + 1] + sz * R * side,
+        rx[j] + sx * R * side, ry[j] + fold, rz[j] + sz * R * side,
+        color, nx / l, ny / l, nz / l, um, va, um, vb, ue, vb, ue, va);
+    }
+  }
+  return [bx, by, bz];
+}
+
+// Frond colors: fresh deep greens, olive, sun-yellowed (sRGB tints over
+// the frond picture's own greens and yellow tips).
+const FROND_COLS = [0xf4fae6, 0xe6f2d2, 0xfff6cc, 0xd8ecc8, 0xfff0b8, 0xeaf6dc];
+const frondCol = (rng, k = 1) => hexShade(FROND_COLS[(rng.next() * FROND_COLS.length) | 0], rng.range(0.84, 1.04) * k);
+
+// A palm's crown: fronds round the top (tx, ty, tz) in tiers, the upper
+// ones rising, the lower arching out and down, plus browned old ones
+// hanging. kind: 'coco', 'royal' or 'fan'. S: pieces per frond.
+function palmCrown(c, R, rng, kind, tx, ty, tz, nF, S, len, dead = 2) {
+  if (kind === 'fan') {
+    // A dense round head: leaves on every side and up.
+    for (let i = 0; i < nF; i++) {
+      const a = i * 2.39996 + rng.range(-0.2, 0.2);
+      const up = (i + 0.5) / nF;
+      const elev = 1.25 - up * 1.55 + rng.range(-0.12, 0.12);
+      const l = len * rng.range(0.85, 1.05);
+      fanLeaf(c, R.fanleaf, tx, ty + 0.01 - up * 0.04, tz, a, elev, l, rng.range(0.35, 0.7), frondCol(rng, 0.94));
+    }
+    for (let i = 0; i < dead; i++) fanLeaf(c, R.fanleaf, tx, ty - 0.03, tz, rng.range(0, TAU), -1.25, len * 0.7, 0.1, 0xc89a62);
+    return;
+  }
+  const tiers = kind === 'royal' ? [0.85, 0.35, -0.05] : [0.95, 0.42, 0.0];
+  for (let i = 0; i < nF; i++) {
+    const a = i * 2.39996 + rng.range(-0.15, 0.15);
+    const tier = i % 3;
+    const elev = tiers[tier] + rng.range(-0.12, 0.12);
+    const l = len * rng.range(0.88, 1.08) * (tier === 0 ? 0.82 : 1);
+    const droop = (kind === 'royal' ? rng.range(1.3, 1.9) : rng.range(1.5, 2.2)) * (tier === 0 ? 0.75 : 1);
+    frond(c, R.frond, tx, ty + 0.012, tz, a, elev, l, droop, frondCol(rng, tier === 2 ? 0.92 : 1), S, kind === 'royal' ? 1.15 : 1.25);
+  }
+  // Old fronds hanging down the trunk, browned.
+  for (let i = 0; i < dead; i++) {
+    frond(c, R.frond, tx, ty - 0.01, tz, rng.range(0, TAU), -1.15, len * rng.range(0.5, 0.65), 0.35, i % 2 ? 0xd8b070 : 0xc09860, Math.max(1, S - 2), 0.8);
+  }
+}
+// Coconuts under a coconut palm's crown.
+function coconuts(t, rng, tx, ty, tz, rr) {
+  for (let i = 0; i < 3; i++) {
+    const a = rng.range(0, TAU), d = rr * rng.range(0.9, 1.4);
+    t.blob(tx + Math.cos(a) * d, ty - rng.range(0.006, 0.02), tz + Math.sin(a) * d, rr * 0.55, rr * 0.6, rr * 0.55, i % 2 ? 0x7a6a2a : 0x5e6a2a, 4, 2, 0.75, 1);
+  }
+}
+// Palm kinds by variant: the street palms (four) and the lot palms (three).
+const PALM_KIND = ['coco', 'coco', 'royal', 'fan'];
+const LOT_PALM_KIND = ['coco', 'royal', 'fan'];
+// One palm: trunk builder t (with the bark picture), crown builder c.
+// light: the lot palms' cheaper build. Sets t.palm = { kind, top, r }.
+function buildPalm(t, c, R, rng, kind, light) {
+  const bark = R.palmbark || null;
+  let top;
+  if (kind === 'royal') {
+    // A tall smooth pale-gray column, a little swollen, a long green crown shaft.
+    top = palmTrunk(t, bark, { H: 0.86, lean: rng.range(0, 0.025), la: rng.range(0, TAU), r0: 0.028, r1: 0.021, flare: 0.35, bulge: 0.12, seg: light ? 4 : 7, sides: light ? 5 : 7, color: hexShade(0xc4c0b4, rng.range(0.92, 1.05)), shaft: 0.14, shaftCol: 0x7a9a50, rng });
+    t.blob(top[0], top[1], top[2], 0.03, 0.02, 0.03, 0x6a8a46, 5, 2, 0.8, 1);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.006, top[2], light ? 9 : 15, light ? 3 : 4, rng.range(0.36, 0.42), light ? 0 : 1);
+  } else if (kind === 'fan') {
+    // A sturdy straight trunk, darker and rougher, a round head of fans.
+    top = palmTrunk(t, bark, { H: 0.8, lean: rng.range(0.01, 0.05), la: rng.range(0, TAU), curve: 0.3, r0: 0.03, r1: 0.027, flare: 0.25, seg: light ? 4 : 6, sides: light ? 5 : 7, color: hexShade(0x8a7a62, rng.range(0.9, 1.1)), rng });
+    t.blob(top[0], top[1], top[2], 0.045, 0.05, 0.045, 0x6a6040, 5, 3, 0.75, 1);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.03, top[2], light ? 12 : 20, 0, rng.range(0.42, 0.48), light ? 1 : 3);
+  } else {
+    // Coconut style: slender, ringed, leaning out and curving back up.
+    const lean = rng.range(0.07, 0.2);
+    top = palmTrunk(t, bark, { H: 0.93, lean, la: rng.range(0, TAU), curve: rng.range(0.4, 0.9), r0: 0.022, r1: 0.015, flare: 0.7, seg: light ? 4 : 8, sides: light ? 5 : 6, color: hexShade(rng.next() < 0.5 ? 0xb0a28a : 0x9e9078, rng.range(0.94, 1.08)), rng });
+    t.blob(top[0], top[1] + 0.008, top[2], 0.026, 0.024, 0.026, 0x5a6a34, 5, 2, 0.7, 1);
+    if (!light) coconuts(t, rng, top[0], top[1], top[2], 0.016);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.02, top[2], light ? 9 : 16, light ? 3 : 4, rng.range(0.38, 0.44), light ? 1 : 2);
+  }
+  t.palm = { kind, top };
 }
 
 // A canopy cluster with the foliage picture wrapped round it.
@@ -294,41 +452,11 @@ function makeMiamiTemplates(rng, R) {
     T.foliage.push(f);
   }
   for (let v = 0; v < 4; v++) {
-    // Palm: a ringed, slightly leaning trunk (plain mesh) and a crown
-    // of leafy fronds (detail mesh, the leaflet picture, see-through).
-    const t = new MeshBuilder();
-    const lean = rng.range(0.03, 0.1), la = rng.range(0, TAU);
-    const lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
-    const SEG = 6, H = 0.95;
-    const trunk = v % 2 ? 0x9a8a74 : 0x8c7a62;
-    for (let i = 0; i < SEG; i++) {
-      const k0 = i / SEG, k1 = (i + 1) / SEG;
-      const ox = lx * k1 * k1, oz = lz * k1 * k1;
-      const r0 = (i === 0 ? 0.04 : 0.027 - k0 * 0.008), r1 = 0.027 - k1 * 0.008;
-      t.cyl(ox, oz, k0 * H, k1 * H + 0.004, r0, r1, 6, hexShade(trunk, i % 2 ? 0.88 : 1.06), false, 0.82, 1);
-    }
-    // Crown shaft and boot.
-    t.cyl(lx, lz, H - 0.01, H + 0.035, 0.021, 0.026, 6, 0x6a7a4a, false, 0.85, 1);
-    t.blob(lx, H + 0.03, lz, 0.034, 0.03, 0.034, 0x4a5a30, 5, 3, 0.7, 1);
-    for (let i = 0; i < 3; i++) {
-      const a = rng.range(0, TAU);
-      t.blob(lx + Math.cos(a) * 0.025, H + 0.012, lz + Math.sin(a) * 0.025, 0.012, 0.012, 0.012, 0x6a5228, 4, 2, 0.8, 1);
-    }
+    // Palms: coconut style (two), royal, fan; a smooth ringed trunk
+    // (bark picture) and a crown of arching leafy fronds (see-through).
+    const t = new MeshBuilder(true), c = new MeshBuilder(true);
+    buildPalm(t, c, R, rng, PALM_KIND[v], false);
     T.palmTrunks.push(t);
-    const c = new MeshBuilder(true);
-    const nF = 11 + (v % 2) * 2;
-    for (let i = 0; i < nF; i++) {
-      const a = (i / nF) * TAU + rng.range(-0.18, 0.18);
-      const tier = i % 3;
-      const elev = [0.75, 0.3, -0.15][tier] + rng.range(-0.12, 0.12);
-      const len = rng.range(0.3, 0.4) * (tier === 0 ? 0.85 : 1);
-      const col = hexShade(0xe8f0d8, rng.range(0.82, 1.05));
-      frond(c, R.frond, lx, H + 0.035, lz, a, elev, len, rng.range(1.4, 2.4), col, 3);
-    }
-    // A couple of old fronds hanging down, browned.
-    for (let i = 0; i < 2; i++) {
-      frond(c, R.frond, lx, H, lz, rng.range(0, TAU), -1.0, rng.range(0.18, 0.24), 0.6, 0xd8b070);
-    }
     T.palmCrowns.push(c);
   }
   return T;
@@ -358,24 +486,9 @@ function makeLotTemplates(rng, R) {
     T.foliage.push(f);
   }
   for (let v = 0; v < 3; v++) {
-    const t = new MeshBuilder();
-    const lean = rng.range(0.03, 0.1), la = rng.range(0, TAU);
-    const lx = Math.cos(la) * lean, lz = Math.sin(la) * lean;
-    const SEG = 3, H = 0.95;
-    const trunk = v % 2 ? 0x9a8a74 : 0x8c7a62;
-    for (let i = 0; i < SEG; i++) {
-      const k0 = i / SEG, k1 = (i + 1) / SEG;
-      t.cyl(lx * k1 * k1, lz * k1 * k1, k0 * H, k1 * H + 0.004, i === 0 ? 0.038 : 0.027 - k0 * 0.008, 0.027 - k1 * 0.008, 5, hexShade(trunk, i % 2 ? 0.88 : 1.06), false, 0.82, 1);
-    }
-    t.blob(lx, H + 0.03, lz, 0.034, 0.03, 0.034, 0x4a5a30, 4, 2, 0.7, 1);
+    const t = new MeshBuilder(true), c = new MeshBuilder(true);
+    buildPalm(t, c, R, rng, LOT_PALM_KIND[v], true);
     T.palmTrunks.push(t);
-    const c = new MeshBuilder(true);
-    const nF = 7;
-    for (let i = 0; i < nF; i++) {
-      const a = (i / nF) * TAU + rng.range(-0.2, 0.2);
-      const elev = [0.6, 0.15][i % 2] + rng.range(-0.12, 0.12);
-      frond(c, R.frond, lx, H + 0.035, lz, a, elev, rng.range(0.32, 0.4), rng.range(1.4, 2.2), hexShade(0xe8f0d8, rng.range(0.82, 1.05)), 3);
-    }
     T.palmCrowns.push(c);
   }
   return T;
@@ -402,7 +515,7 @@ function lotTemplates(city, R) {
 function joinTree(trunk, crown, tint, white) {
   const B = new MeshBuilder(true);
   B.add(trunk, 0, 0, 0);
-  whiteUv(B, 0, white);
+  if (!trunk.U) whiteUv(B, 0, white);
   B.add(crown, 0, 0, 0, 0, 1, 1, 1, tint[0], tint[1], tint[2]);
   return B;
 }
@@ -466,27 +579,35 @@ function farCanopy(trunk, crown, tint, R, rng, distant = false) {
   roundCanopy(B, n0, c.c[0], c.c[1], c.c[2], 0.8);
   return B;
 }
-// The far shape of a palm: a leaning four-sided trunk and a crown of
-// eight wide two-piece fronds (72 triangles, against 160 to 420 near).
+// The far shape of a palm: a bowed four-sided trunk in two pieces and a
+// crown of eight wide two-piece arching fronds (80 triangles, against
+// 160 to 400 near); distant: one post and six one-piece fronds (32).
 function farPalm(trunk, crown, R, rng, distant = false, frondAvg = null) {
   const B = new MeshBuilder(true);
   const c = boundsOf(crown), t = boundsOf(trunk);
-  // The crown's foot is the trunk top (the first frond starts there).
-  const H = 0.95, lx = crown.P[0], lz = crown.P[2];
+  const meta = trunk.palm || { kind: 'coco', top: [crown.P[0], 0.95, crown.P[2]] };
+  const [lx, H, lz] = meta.top;
   const col = hexOf(t.col, 1.1);
-  post(B, 0, 0, 0, lx, H + 0.03, lz, 0.034, 0.02, col);
+  // The trunk: bowed like the near one (two pieces), or one post.
+  if (distant) post(B, 0, 0, 0, lx, H + 0.02, lz, 0.034, 0.02, col);
+  else {
+    const mx = lx * (meta.kind === 'coco' ? 0.62 : 0.5), mz = lz * (meta.kind === 'coco' ? 0.62 : 0.5);
+    post(B, 0, 0, 0, mx, H * 0.5, mz, 0.036, 0.027, col);
+    post(B, mx, H * 0.5 - 0.004, mz, lx, H + 0.02, lz, 0.027, 0.02, col);
+  }
   whiteUv(B, 0, R.white);
   // Solid fronds (the white cell, the leaflet picture's mean color in
   // the vertices): far off, the cut-out leaflets thin away to nothing
   // under the alpha test, a solid strip keeps the crown's mass.
   const fa = frondAvg || FROND_AVG;
   const fc = hexOf([c.col[0] * FROND_TINT[0] * fa[0], c.col[1] * FROND_TINT[1] * fa[1], c.col[2] * FROND_TINT[2] * fa[2]], 1.05);
-  const reach = Math.max(c.r[0], c.r[2]);
+  const reach = Math.max(c.r[0], c.r[2]) * (meta.kind === 'fan' ? 0.9 : 1);
   const n = distant ? 6 : 8;
+  const fan = meta.kind === 'fan';
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + rng.range(-0.2, 0.2);
-    if (distant) frond(B, R.white, lx, H + 0.03, lz, a, i % 2 ? -0.15 : 0.2, reach, 0.9, fc, 1, 0.9);
-    else frond(B, R.white, lx, H + 0.03, lz, a, [0.65, 0.2, -0.1][i % 3], reach * 1.05, 1.8, fc, 2, 0.8);
+    if (distant) frond(B, R.white, lx, H + 0.03, lz, a, fan ? (i % 2 ? 0.1 : 0.6) : i % 2 ? 0.0 : 0.45, reach * 0.95, fan ? 0.5 : 1.2, fc, 1, fan ? 1.3 : 0.9);
+    else frond(B, R.white, lx, H + 0.03, lz, a, fan ? [0.9, 0.4, -0.1][i % 3] : [0.85, 0.4, 0.05][i % 3], reach * (i % 3 ? 1.05 : 0.9), fan ? 0.7 : 2.0, fc, 2, fan ? 1.25 : 0.75);
   }
   return B;
 }
@@ -641,10 +762,12 @@ export function lotStamps(C) {
     palm(x, z, y, h, v) {
       const s = 0.85 + hash2(x + 3, z) * 0.3;
       if (MT) {
-        const i = (v * MT.palmTrunks.length) | 0, w = h * (0.9 + hash2(z, x) * 0.2);
+        const i = (v * MT.palmTrunks.length) | 0;
+        if (i === 2) h *= 0.66; // the fan palm: shorter
+        const w = h * (0.9 + hash2(z, x) * 0.2) * (i === 2 ? 1.15 : 1);
         if (C.treeSink) C.treeSink(SP_LOT_PALM + i, x, y - 0.04, z, v * TAU * 7, w, h, w, s);
         else {
-          trees.at(x, z).add(MT.palmTrunks[i], x, y - 0.04, z, v * TAU * 7, h, h, h, s, s, s);
+          trees.at(x, z).add(MT.palmTrunks[i], x, y - 0.04, z, v * TAU * 7, w, h, w, s, s, s);
           treesDetail.at(x, z).add(MT.palmCrowns[i], x, y - 0.04, z, v * TAU * 7, w, h, w, s, s * 1.02, s * 0.95);
         }
       } else {
@@ -817,10 +940,15 @@ export function addProps(C, own = null, side = true, lists = null) {
     const v = 0.85 + hash(x + 3, z) * 0.3;
     const gy = C.groundY(x, z);
     if (MT) {
-      const i = (k * MT.palmTrunks.length) | 0, s = h * (0.9 + hash(z, x) * 0.2);
+      // Coconut and royal palms by the water and on the tall rows; fan
+      // palms (shorter) and a mix inland.
+      const kk = hash(x + 11, z - 5), shore = city.mainShore ? city.mainShore(x, z) : 999;
+      const i = shore < 160 || h >= 11 ? (kk < 0.55 ? 0 : kk < 0.86 ? 1 : 2) : kk < 0.3 ? 0 : kk < 0.5 ? 1 : kk < 0.76 ? 2 : 3;
+      h *= i === 3 ? 0.62 : i === 2 ? 1.08 : 0.95 + hash(x - 7, z) * 0.2;
+      const s = h * (0.9 + hash(z, x) * 0.2) * (i === 3 ? 1.15 : 1);
       if (C.treeSink) C.treeSink(SP_PALM + i, x, gy - 0.04, z, k * TAU, s, h, s, v);
       else {
-        (C.trees || C.plain).at(x, z, q).add(MT.palmTrunks[i], x, gy - 0.04, z, k * TAU, h, h, h, v, v, v);
+        (C.trees || C.plain).at(x, z, q).add(MT.palmTrunks[i], x, gy - 0.04, z, k * TAU, s, h, s, v, v, v);
         (C.treesDetail || C.detail).at(x, z, q).add(MT.palmCrowns[i], x, gy - 0.04, z, k * TAU, s, h, s, v, v * 1.02, v * 0.95);
       }
       C.ao.at(x, z).aoDisc(x, z, h * 0.3, gy + 0.012, 0.66, 8);
