@@ -237,7 +237,7 @@ const DECO_VAULT = poly([[4748.3, -120], [4742.2, -89.9], [4771.2, -84.1], [4777
 const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7], [4682, -1344]]);
 // Shaare Ezra Sephardic Congregation (fp 18758, West 41st Street): its
 // second and third points are the 41st Street face.
-const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
+export const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
 
 // Mid-Beach (2026-12-06, the north strip of the map data): the two Morris
 // Lapidus hotels on Collins Avenue at 44th and 45th Street. Footprints
