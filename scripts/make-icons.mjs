@@ -1,10 +1,10 @@
 // Draws the app icons and the feature graphic as PNG files.
 // usage: node scripts/make-icons.mjs
-// Outputs: public/icons/*.png, public/apple-touch-icon.png, store/icon-512.png,
+// Outputs: public/icon.svg, public/icons/*.png, public/apple-touch-icon.png, store/icon-512.png,
 // store/feature-graphic-1024x500.png. Uses headless Chromium (playwright)
 // only as a rasteriser; nothing is fetched from the network.
 import { createRequire } from 'node:module';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { featureSvg, iconSvg } from './art.mjs';
 
 let chromium;
@@ -24,6 +24,7 @@ async function png(svg, w, h, path) {
   await page.screenshot({ path, omitBackground: true, clip: { x: 0, y: 0, width: w, height: h } });
 }
 
+await writeFile('public/icon.svg', iconSvg('any', 512).replace(/ width="512" height="512"/, '') + '\n');
 for (const s of [48, 72, 96, 144, 192, 256, 384, 512]) await png(iconSvg('any', s), s, s, `public/icons/icon-${s}.png`);
 for (const s of [192, 512]) await png(iconSvg('maskable', s), s, s, `public/icons/maskable-${s}.png`);
 await png(iconSvg('mono', 512), 512, 512, 'public/icons/monochrome-512.png');

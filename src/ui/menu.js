@@ -78,7 +78,7 @@ const CSS = `
 .rw-menu-back svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .rw-menu-btn.rw-menu-primary {
   background: linear-gradient(180deg, var(--rw-accent-hi), var(--rw-accent)); color: var(--rw-accent-ink); font-weight: 750;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 16px rgba(226,115,58,0.25);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 16px rgba(255,138,43,0.25);
 }
 .rw-menu-btn.rw-menu-primary:active { background: var(--rw-accent); }
 .rw-menu-btn.rw-menu-danger { background: var(--ui-bad); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
@@ -114,7 +114,7 @@ const CSS = `
 }
 .rw-menu-head > .rw-menu-btn:active { background: transparent; }
 .rw-menu-head > .rw-menu-btn:active::before { background: var(--rw-fill-3); }
-.rw-menu-head > .rw-menu-btn.rw-menu-primary::before { background: linear-gradient(180deg, var(--rw-accent-hi), var(--rw-accent)); box-shadow: 0 4px 12px rgba(226,115,58,0.3); }
+.rw-menu-head > .rw-menu-btn.rw-menu-primary::before { background: linear-gradient(180deg, var(--rw-accent-hi), var(--rw-accent)); box-shadow: 0 4px 12px rgba(255,138,43,0.3); }
 .rw-menu-access { display: inline-flex; align-items: center; gap: 6px; height: 48px; min-height: 48px; min-width: 56px; padding: 0 14px; font-size: 16px; }
 .rw-menu-access svg { width: 20px; height: 20px; }
 .rw-menu-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 12px 4px; }
@@ -140,12 +140,12 @@ const CSS = `
 }
 .rw-menu-setting input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%;
-  background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(226,115,58,0.9), 0 2px 8px rgba(0,0,0,0.5);
+  background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(255,138,43,0.9), 0 2px 8px rgba(0,0,0,0.5);
 }
 .rw-menu-setting input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.16); }
 .rw-menu-setting input[type=range]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--rw-accent); }
-.rw-menu-setting input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(226,115,58,0.9); }
-.rw-menu-setting input[type=range]:active::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(226,115,58,0.95), 0 2px 10px rgba(0,0,0,0.5); }
+.rw-menu-setting input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(255,138,43,0.9); }
+.rw-menu-setting input[type=range]:active::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(255,138,43,0.95), 0 2px 10px rgba(0,0,0,0.5); }
 .rw-menu-setting input[type=range]:disabled { opacity: 0.35; cursor: default; }
 .rw-menu-value { flex: 0 0 4.6em; padding-right: 16px; text-align: right; color: var(--rw-text); font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; box-sizing: content-box; }
 /* buttons at the right end of a row sit flush with the card's padding */
@@ -174,7 +174,7 @@ const CSS = `
 .rw-menu-seg { display: flex; gap: 2px; padding: 0; border-radius: var(--ui-r-card); background: rgba(0,0,0,0.3); box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-menu-seg button { min-width: 72px; padding: 0 12px; background: transparent; box-shadow: none; color: var(--rw-dim); line-height: 1.15; }
 .rw-menu-seg button[data-verdict] { padding: 0 8px; }
-.rw-menu-seg button[aria-checked="true"] { background: var(--rw-accent); color: var(--rw-accent-ink); font-weight: 750; box-shadow: 0 2px 8px rgba(226,115,58,0.3); }
+.rw-menu-seg button[aria-checked="true"] { background: var(--rw-accent); color: var(--rw-accent-ink); font-weight: 750; box-shadow: 0 2px 8px rgba(255,138,43,0.3); }
 /* a row that opens another screen: its value and a chevron */
 .rw-menu-go {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 132px;
@@ -247,7 +247,7 @@ const CSS = `
 .rw-menu-stores .rw-ui-btn { min-width: 104px; }
 .rw-menu-hint {
   display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 14px; border-radius: var(--ui-r-card);
-  background: var(--ui-teal-soft); box-shadow: inset 0 0 0 1px rgba(63,211,196,0.32); font-size: 16px; line-height: 1.3;
+  background: var(--ui-teal-soft); box-shadow: inset 0 0 0 1px rgba(25,195,192,0.32); font-size: 16px; line-height: 1.3;
 }
 .rw-menu-hint svg { width: 22px; height: 22px; color: var(--ui-teal); }
 .rw-lp-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 2px 6px 2px 14px; margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--rw-fill); }
@@ -261,7 +261,7 @@ const CSS = `
 .rw-lp-table th { font-weight: 700; color: var(--rw-dim); }
 .rw-lp-table th:first-child, .rw-lp-table td:first-child { text-align: left; }
 .rw-lp-table tr:last-child td { box-shadow: none; font-weight: 700; }
-.rw-lp-table tr[data-here="true"] td { color: #ffc49e; font-weight: 700; background: rgba(226,115,58,0.1); }
+.rw-lp-table tr[data-here="true"] td { color: #ffc49e; font-weight: 700; background: rgba(255,138,43,0.1); }
 .rw-lp-card { display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0 0 8px; padding: 8px 8px 8px 16px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line), var(--ui-shadow-card); }
 .rw-lp-card[data-done="true"] { box-shadow: inset 0 0 0 2px var(--ui-good); }
 .rw-lp-card > div { flex: 1 1 auto; min-width: 0; }
@@ -273,7 +273,7 @@ const CSS = `
   min-width: 48px; min-height: 48px; border-radius: 12px; border: 0; background: var(--rw-fill-2); box-shadow: inset 0 0 0 1px var(--rw-line);
   font-weight: 650; font-size: 16px; padding: 0 12px;
 }
-.rw-lp-opts button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--rw-accent), 0 0 0 2px rgba(226,115,58,0.35); background: var(--rw-accent-soft); }
+.rw-lp-opts button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--rw-accent), 0 0 0 2px rgba(255,138,43,0.35); background: var(--rw-accent-soft); }
 .rw-lp-opts button.rw-lp-sw[aria-checked="true"] { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--rw-accent); }
 .rw-lp-opts button:disabled { opacity: 0.45; }
 .rw-lp-sw { width: 48px; padding: 0 !important; }

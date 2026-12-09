@@ -17,7 +17,7 @@ export const RESULT_TIME = 10; // result card hides itself after this
 export const START_RADIUS = { street: 9, boat: 14, sky: 12, delivery: 9 };
 export const MEDALS = ['bronze', 'silver', 'gold'];
 const KIND_NAMES = { car: 'a car', boat: 'a boat', plane: 'a plane', heli: 'a helicopter' };
-const MAP_COLORS = { street: '#e2733a', boat: '#45c7dc', sky: '#ffcf5a', delivery: '#8bd66f' };
+const MAP_COLORS = { street: '#FF8A2B', boat: '#45c7dc', sky: '#ffcf5a', delivery: '#8bd66f' };
 
 const rank = (m) => MEDALS.indexOf(m); // -1 for none
 
@@ -372,7 +372,7 @@ const CSS = `
 .rw-act-top, .rw-act-count, .rw-act-card, .rw-act-offer, .rw-act-note {
   --rw-st: env(safe-area-inset-top, 0px);
   --rw-act-y: calc(var(--rw-st) + 120px); /* just below the HUD toast stack */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: #f6efe6; box-sizing: border-box; -webkit-user-select: none; user-select: none;
 }
 .rw-act-top {
@@ -381,7 +381,7 @@ const CSS = `
 }
 .rw-act-panel {
   width: 190px; padding: 5px 10px 6px; border-radius: 14px; text-align: center;
-  background: rgba(24, 18, 15, 0.58); border: 1px solid rgba(246, 239, 230, 0.22); border-top: 3px solid #e2733a;
+  background: rgba(24, 18, 15, 0.58); border: 1px solid rgba(246, 239, 230, 0.22); border-top: 3px solid #FF8A2B;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 .rw-act-top.rw-act-off, .rw-act-count.rw-act-off, .rw-act-card.rw-act-off, .rw-act-offer.rw-act-off, .rw-act-note.rw-act-off { display: none; }
@@ -402,14 +402,14 @@ const CSS = `
 .rw-act-count {
   position: absolute; left: 0; right: 0; top: calc(var(--rw-st) + 214px); z-index: 9; pointer-events: none; text-align: center;
   font-size: 84px; font-weight: 900; line-height: 1; color: #ffe2cc;
-  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.8), 0 0 26px rgba(226, 115, 58, 0.75);
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.8), 0 0 26px rgba(255, 138, 43, 0.75);
 }
 .rw-act-count.rw-act-pop { animation: rw-act-pop 0.9s ease-out; }
 @keyframes rw-act-pop { 0% { transform: scale(1.6); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 100% { opacity: 0.15; } }
 .rw-act-card {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; pointer-events: auto;
   width: min(300px, 70vw); padding: 14px 18px 12px; border-radius: 18px; text-align: center; cursor: pointer;
-  background: rgba(24, 18, 15, 0.86); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #e2733a;
+  background: rgba(24, 18, 15, 0.86); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #FF8A2B;
   box-shadow: 0 6px 30px rgba(0, 0, 0, 0.55); touch-action: manipulation;
 }
 .rw-act-card h2 { margin: 0 0 2px; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -418,12 +418,12 @@ const CSS = `
   text-transform: uppercase; letter-spacing: 0.08em; color: #24170f; }
 .rw-act-medal.rw-act-none { background: rgba(246, 239, 230, 0.25); color: #f6efe6; }
 .rw-act-line { font-size: 13px; color: rgba(246, 239, 230, 0.85); margin-top: 2px; }
-.rw-act-tap { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #e2733a; text-transform: uppercase; }
+.rw-act-tap { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #FF8A2B; text-transform: uppercase; }
 .rw-act-offer {
   /* Right of the minimap and clear of the button cluster on the right. */
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 172px); top: var(--rw-act-y); z-index: 22; pointer-events: auto;
   display: flex; align-items: center; gap: 12px; width: min(380px, calc(100vw - 172px - 300px)); padding: 8px 10px 8px 14px; border-radius: 16px;
-  background: rgba(24, 18, 15, 0.88); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #e2733a;
+  background: rgba(24, 18, 15, 0.88); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #FF8A2B;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
 .rw-act-info { flex: 1; min-width: 0; text-align: left; }

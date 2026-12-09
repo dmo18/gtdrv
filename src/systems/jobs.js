@@ -34,7 +34,7 @@ const ROOF = { back: 0.3, up: 0.06, height: 1.45, wide: 0.7 }; // the package in
 const SEAT = { x: -0.25, side: 0.19, down: 0.3, over: 0.06, lap: 0.5 }; // the fare seated: m ahead of the car's middle, share of its width, m under the roof; over: m its head is over the driver's eye point (clear of the headrest from behind); lap: m under the eye where a package lies on a seat
 const OPEN_CARS = new Set(['convertible']); // no roof to put a rack on
 const MAP_TYPE = { race: 'street' }; // the map and marker icon: the flag for the race, the parcel for the rest
-const MAP_COLOR = { street: '#e2733a', delivery: '#8bd66f' };
+const MAP_COLOR = { street: '#FF8A2B', delivery: '#8bd66f' };
 
 function clock(t) {
   const s = Math.max(0, t);
@@ -683,7 +683,7 @@ const CSS = `
 .rw-job-top, .rw-job-card, .rw-job-offer {
   --rw-st: env(safe-area-inset-top, 0px);
   --rw-job-y: calc(var(--rw-st) + 120px); /* just below the HUD toast stack, where the race panel sits */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: #f6efe6; box-sizing: border-box; -webkit-user-select: none; user-select: none;
 }
 .rw-job-off { display: none !important; }

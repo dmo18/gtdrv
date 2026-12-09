@@ -17,7 +17,7 @@ const CSS = `
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 2px; }
 .rw-ex-card { min-height: 60px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
   gap: 2px; padding: 4px 12px; text-align: left; border-radius: 14px; overflow: hidden; }
-.rw-ex-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--rw-accent); background: var(--rw-accent-soft, rgba(226,115,58,0.2)); }
+.rw-ex-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--rw-accent); background: var(--rw-accent-soft, rgba(255,138,43,0.2)); }
 .rw-ex-card b { font-size: 16px; display: flex; gap: 6px; align-items: center; width: 100%; white-space: nowrap; }
 .rw-ex-card small { font-size: 16px; color: var(--rw-dim); font-weight: 500; white-space: nowrap; }
 .rw-ex-sw { width: 16px; height: 16px; border-radius: 5px; flex: 0 0 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); }

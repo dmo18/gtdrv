@@ -252,7 +252,7 @@ async function startUp() {
   await yieldToBrowser();
   game.draw(1, 0);
   title.endProgress();
-  msg.textContent = (city && city.texts && city.texts.boot) || 'An island of rust, salt and bad ideas.';
+  msg.textContent = (city && city.texts && city.texts.boot) || 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.
   const autostart = new URLSearchParams(location.search).has('autostart');
   // The automated checks never meet the cold open (no A1 start ring either).

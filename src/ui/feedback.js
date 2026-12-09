@@ -28,7 +28,7 @@ const CSS = `
   background: var(--rw-panel); box-shadow: inset 0 0 0 1px var(--rw-panel-edge); opacity: 0.6; transition: opacity 0.2s, background-color 0.2s;
 }
 .rw-mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.rw-mark[data-hit="true"] i { opacity: 1; background: rgba(226, 115, 58, 0.9); }
+.rw-mark[data-hit="true"] i { opacity: 1; background: rgba(255, 138, 43, 0.9); }
 .rw-mark[hidden] { display: none; }
 .rw-touch.rw-lefty .rw-mark { top: calc(var(--rw-st) + 88px); }
 `;

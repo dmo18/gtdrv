@@ -62,7 +62,7 @@ const ABOUT_CSS = `
 #boot .rw-abouttop b { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
 #boot .rw-aboutbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 16px 12px; -webkit-user-select: text; user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
 #boot .rw-aboutbody p { margin: 0 0 8px; }
-#boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #3fd3c4); font-weight: 800; }
+#boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #19C3C0); font-weight: 800; }
 #boot .rw-about-h:first-child { margin-top: 4px; }
 #boot .rw-about-dim { color: var(--ui-dim, #b9c3d1); }
 #boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc9b5; font-weight: 700; }

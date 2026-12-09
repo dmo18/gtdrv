@@ -280,7 +280,7 @@ export const MIAMI_SPOTS = {
   texts: {
     craft: 'Boats wait at the piers. Aircraft are at Gullwing Airfield, out in the bay over the causeway from Northeast 26th Street.',
     fleet: 'The jet, stunt plane, heavy helicopter and yacht wait at Gullwing Airfield and Bayfront Marina.',
-    boot: 'A bay city of rust, salt and bad ideas.',
+    boot: 'Paradise. With a wanted level.',
   },
   // Secret notes worded for these spots (the Records list).
   secretNotes: {
