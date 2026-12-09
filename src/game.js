@@ -73,6 +73,7 @@ import { createTutorial } from './systems/tutorial.js';
 import { createIntroReelSystem } from './systems/introreel.js';
 import { createPhotoMode } from './systems/photomode.js';
 import { createReplaySystem } from './systems/replay.js';
+import { createHighlightSystem } from './systems/highlights.js';
 import { createObjective } from './systems/objective.js';
 import { createEffects } from './render/effects.js';
 import { createGraphics } from './render/graphics.js';
@@ -720,6 +721,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // Photo mode and replay clips (owner, feel interview): both own the camera while open (render after the chase camera).
   game.addSystem(createReplaySystem(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
+  game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
 
@@ -1093,6 +1095,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // single long one, a shader compile, is clipped.)
     const d = performance.now() - tDraw;
     drawEstMs += ((d < 3 * drawEstMs + 4 ? d : 3 * drawEstMs + 4) - drawEstMs) * 0.1;
+    // After the draw (the drawing buffer is readable now): the replay's clip recorder.
+    if (game.onDrawn) {
+      try {
+        game.onDrawn();
+      } catch (e) {
+        game.errors.report('onDrawn', e);
+      }
+    }
   }
   let drawEstMs = 0;
   // Tile building time this frame (ms): see STREAM_MS.
