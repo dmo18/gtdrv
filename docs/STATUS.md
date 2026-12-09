@@ -13,6 +13,11 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.25.5 (2026-12-09): 60 pictures a second on fast screens, except High
+- On a 90 to 144 Hz screen the loop drew on every refresh: 120 pictures a second on a 120 Hz phone from 60 simulation steps, about twice the GPU work, heat and battery of 60, for in-between pictures. Low and Normal now draw at most 60 a second (`getPace` in `src/core/loop.js`; `game.js`): a refresh is skipped while the last drawn frame is younger than 1/60 s less 0.6 of a refresh, so 60 and 90 Hz screens still draw every refresh, 120 Hz draws 60 and 144 Hz 72. High (a phone the first-run probe found fast, or the player's choice) draws every refresh as before.
+- Adaptive resolution now judges 60 a second frames on those screens, so the saved GPU time can go to a sharper picture.
+- Not checked on a phone (headless Chromium runs at 60 Hz). Proof: `test/loop-hitch.test.js` (120, 90, 60 and 144 Hz refresh lists).
+
 ## 0.25.4 (2026-12-09): faster load, lighter Low
 - The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
 - Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
