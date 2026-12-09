@@ -8,6 +8,13 @@
 - Every clip made with the replay's CLIP now holds on its last frame (not the wrap to the start) and ends with a 1.5 s brand card: the frame dimmed in deep purple, "Palmjacked" large in the wordmark colors, "Paradise. With a wanted level." and #Palmjacked (`drawEndCard` in `src/ui/sharemark.js`, timing `OUTRO_S`, `outroAlpha` in `src/core/share.js`, driven from `systems/replay.js`). The corner mark gives way to the card.
 - Proof: headless Chromium MP4, last frame checked with ffmpeg. Not tried on a phone.
 
+## 0.30.3 (2026-12-09): the power slide by car type
+Owner interview (docs/FEEL.md): "sports twitchy, trucks heavy, muscle loose".
+Still wrong:
+- Not played on a phone. Proof is node tests.
+What:
+- The power slide (0.25.0) was the same for every car. Now its size goes by the car's class (`POWER_SLIDE` in `src/core/feelprofile.js`): muscle 1.35 (about 20 degrees on a full wheel), everyday and pursuit 1, sports and pickup 0.85, luxury 0.8, SUV 0.75, van 0.5; heavy trucks, buses, service vehicles and bikes none.
+
 ## 0.30.2 (2026-12-09): the bust proof follows the let-go rule
 - `scripts/seen/play-bust.mjs` still expected a bust to take the player home from 400 m (the rule before 0.23.1, when the owner asked that a bust never send you back to the start). It now accepts "Dropped off down the road" 30 to 300 m away when home is further than 250 m, no longer asks that the leaving units be out of sight, and accepts a drive off that reaches the end of a street shorter than 40 m. PASS (was FAIL). No game change.
 - Seen while there: the bust can let you go facing the end of a street (6th Street at the park); the GPS shows a U-turn. Left as it is.

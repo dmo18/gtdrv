@@ -87,6 +87,19 @@ export function feelClass(spec) {
 export function feelOf(spec) {
   return FEEL[feelClass(spec)];
 }
+// The power slide by class (entities/vehicle.js H.ps*; owner interview:
+// "sports twitchy, trucks heavy, muscle loose"): the share of the slide a
+// hard steer at speed asks for. The muscle car hangs its tail out widest,
+// sports and luxury cars stay tidier, tall bodies less, the van a little,
+// heavy trucks, buses, service vehicles and bikes not at all.
+export const POWER_SLIDE = Object.freeze({
+  everyday: 1, sports: 0.85, muscle: 1.35, luxury: 0.8, pursuit: 1, suv: 0.75, pickup: 0.85, van: 0.5,
+  heavy: 0, bus: 0, service: 0, bike: 0,
+});
+export function powerSlideShare(spec) {
+  const k = POWER_SLIDE[feelClass(spec)];
+  return k === undefined ? 1 : k;
+}
 // The turnG share fades in between these speeds (mph): in town every car
 // keeps its whole lock, so the street tests (U-turn, junction turns) hold.
 export const TURN_FADE = [20, 35];

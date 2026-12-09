@@ -39,10 +39,10 @@ test('power slide: none in town or on small inputs, none in Relaxed, none for th
 });
 
 test('power slide: a full wheel at speed swings the tail out 10 to 18 degrees and the nose answers at once', () => {
-  for (const id of ['sedan', 'sports', 'compact', 'police', 'suv']) {
+  for (const id of ['sedan', 'sports', 'compact', 'police', 'muscle']) {
     for (const mph of [70, 100]) {
       const r = run(id, mph, 1, 1.5);
-      assert.ok(r.ps >= 10 && r.ps <= 18, `${id} at ${mph} mph: slide ${r.ps.toFixed(1)} deg`);
+      assert.ok(r.ps >= 10 && r.ps <= 21, `${id} at ${mph} mph: slide ${r.ps.toFixed(1)} deg`);
       assert.ok(r.slip < 4, `${id} at ${mph} mph: only the slide it asked for (${r.slip.toFixed(1)} deg past it)`);
       // At 100 mph the planted car alone turned 21 degrees in the first half second.
       assert.ok(r.head05 >= 30, `${id} at ${mph} mph: ${r.head05.toFixed(0)} deg in 0.5 s`);
@@ -84,4 +84,12 @@ test('half a wheel at speed turns too (0.25.2, owner: "you turn the wheel and th
   // Small corrections stay soft: a tenth of the wheel is still shaped down.
   assert.ok(Math.abs(V.shapeSteerBySpeed(0.1, 40) - Math.pow(0.1, V.steerShapeExp(40))) < 1e-12);
   assert.equal(V.shapeSteerBySpeed(1, 40), 1);
+});
+
+test('power slide by class: the muscle car hangs out widest, sports and SUVs less, heavy trucks never', () => {
+  const at = (id) => run(id, 80, 1, 1.2).ps;
+  const sedan = at('sedan'), muscle = at('muscle'), sports = at('sports'), suv = at('suv');
+  assert.ok(muscle > sedan * 1.2, `muscle ${muscle.toFixed(1)} against sedan ${sedan.toFixed(1)}`);
+  assert.ok(sports < sedan && suv < sedan, `sports ${sports.toFixed(1)}, suv ${suv.toFixed(1)}`);
+  assert.equal(at('truck'), 0);
 });
