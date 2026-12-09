@@ -40,6 +40,8 @@ import { groundFn } from '../world/ground.js';
 import { cityPatch, patchCityMaterials, CITY_U } from './citypatch.js';
 import { lotGround, lotFringe, lotEdges, lotJob, lotsByTile } from './lotmesh.js';
 import { dressLot, lotDressCache } from '../world/lots.js';
+import { drawBeachItem, beachByTile, buildHorizon } from './beachmesh.js';
+import { horizonLife } from '../world/beachlife.js';
 
 export const TILE = 300; // m, a near-detail tile
 export const SUPER = 4; // tiles per far block side
@@ -908,6 +910,13 @@ export function buildRealCity(city, collision, opts = {}) {
     group.add(windsock);
   }
 
+  // ---- The horizon off the beach strip (render/beachmesh.js): sailboats
+  // and cruise ships far out, one mesh in the plain material. ----
+  if (city.beachStrip) {
+    const hz = buildHorizon(horizonLife(city), M.plainMat);
+    if (hz) group.add(hz);
+  }
+
   // ---- Trees: one batch for every near tile (treebatch.js). A renderer
   // without multi-draw gets them stamped into the tiles instead
   // (setTreeBatch(false), graphics.js). ----
@@ -940,6 +949,13 @@ export function buildRealCity(city, collision, opts = {}) {
   // The shared dressing cache (lots.js lotDressCache): the collision
   // layer and the tiles dress a lot once between them.
   const dressCache = lotDressCache(city, dress);
+  // The beach strip's life (world/beachlife.js) by tile, worked out the first time a tile needs it.
+  let beachTiles = null;
+  const beachOf = (t) => {
+    if (!city.beachStrip) return [];
+    if (!beachTiles) beachTiles = beachByTile(city, tileOf, NT);
+    return beachTiles[t.k];
+  };
   const cachedDress = (c, lot) => dressCache.get(lot);
   const dressOf = () => cachedDress;
 
@@ -1054,6 +1070,12 @@ export function buildRealCity(city, collision, opts = {}) {
     const before = {};
     for (const [k] of TILE_KEYS) before[k] = idxOf(k);
     for (const step of lotJob(LC, lotsOf(t), dressOf(), over)) { yield step; ts = now(); }
+    // The open sand's life (dune line, umbrella rows, courts, kites, buoys): drawing only, no shapes.
+    const bt = beachOf(t);
+    for (let i = 0; i < bt.length; i++) {
+      drawBeachItem(LC, bt[i]);
+      if ((i & 31) === 31 && over()) { yield 'lots'; ts = now(); }
+    }
     // Warm-up: the lazy lot collision cells under this tile's lots, filled
     // now from the features just dressed (cached), so a step seldom has to.
     // The simulation answers the same with or without it.
