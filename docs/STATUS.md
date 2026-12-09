@@ -13,6 +13,17 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.26.0 (2026-12-09): visual upgrade, parts 2 to 5
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
+- Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
+- Close up, floral prints are soft blotches and a swinging hand can poke through a sundress skirt. The beach edge still shows small 5 m steps.
+What:
+- Cars: modern near tail lamps on every body (`carbody.js` tail `units`: strips, 'ring', 'bar', 'blocks'), pickup, crewcab, van and muscle head lamps updated, darker head lamp housing, lighter tire sidewalls.
+- Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
+- People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
+- Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+
 ## 0.25.2 (2026-12-09): half a thumb turns too, at speed
 Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.
 Still wrong:
