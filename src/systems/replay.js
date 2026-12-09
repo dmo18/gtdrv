@@ -15,6 +15,8 @@ import {
   createReplayBuffer, createRecorder, createReplayPlayer, replayCamera, panAnchorTime, makePose, SHOTS, SPEEDS,
 } from '../core/replay.js';
 import { createReplayUi } from '../ui/replay.js';
+import { createClipRecorder } from '../ui/cliprec.js';
+import { shareOrSave, clipName, extFor } from '../core/share.js';
 
 const SHOT_NAMES = SHOTS.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 
@@ -30,11 +32,34 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
   const keepPerson = { x: 0, y: 0, z: 0, ry: 0, has: false };
   let pausedHere = false;
+  // SHARE CLIP: 'idle' -> 'rec' (the clip plays once from the start at normal
+  // speed while it records) -> 'ready' (a tap shares the file: the share sheet
+  // needs a fresh tap) -> 'idle' when the replay closes.
+  let clipRec = null, clipState = 'idle', clipBlob = null, clipLoops = 0, clips = 0;
   const ui = createReplayUi(doc, {
-    pause: () => player.togglePause(),
-    slow: () => player.toggleSlow(),
+    pause: () => { if (clipState !== 'rec') player.togglePause(); },
+    slow: () => { if (clipState !== 'rec') player.toggleSlow(); },
     exit: () => sys.close(),
+    clip: () => sys.clip(),
   });
+  const setClip = (state) => {
+    clipState = state;
+    if (ui && ui.setClip) ui.setClip(state);
+  };
+  function finishClip() {
+    const r = clipRec;
+    if (!r) return;
+    r.stop().then((blob) => {
+      if (clipState !== 'rec') return; // the replay closed meanwhile
+      clipBlob = blob;
+      if (!blob) {
+        setClip('idle');
+        if (game.hud && game.hud.toast) game.hud.toast('Could not record the clip', 2.5, 'info');
+        return;
+      }
+      setClip('ready');
+    });
+  }
   const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
   function showGameUi(on) {
     if (game.touch && game.touch.setVisible) game.touch.setVisible(on);
@@ -78,13 +103,17 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     get savedSeconds() { return kept ? kept.duration : 0; },
     /**
      * Keeps a copy of the clip as it is now under `label` (one saved clip;
+     * `lastS`: only its last so many seconds;
      * a new save replaces it). Returns its length in seconds (0: nothing kept).
      */
-    save(label = 'Clip') {
+    save(label = 'Clip', lastS = Infinity) {
       if (buffer.filled < 2) return 0;
       if (!kept) kept = createReplayBuffer({ seconds: buffer.frames / buffer.hz, hz: buffer.hz, maxEnt: buffer.maxEnt });
       kept.clear();
+      // `lastS`: only the last so many seconds (a highlight keeps the moment, not the drive before it).
+      const from = buffer.timeAt(buffer.filled - 1) - lastS;
       for (let k = 0; k < buffer.filled; k++) {
+        if (buffer.timeAt(k) < from) continue;
         kept.begin(buffer.timeAt(k));
         const n = buffer.countAt(k);
         for (let j = 0; j < n; j++) {
@@ -126,9 +155,55 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       if (game.events) game.events.emit('replay', true);
       return true;
     },
+    /** 'idle', 'rec' or 'ready' (see SHARE CLIP above). */
+    get clipState() { return clipState; },
+    /**
+     * The clip button: records the clip once from the start (with the brand
+     * mark) and, once it is ready, shares the video file (share sheet, else
+     * saved). False where the browser cannot record a canvas.
+     */
+    clip() {
+      if (!player.active) return false;
+      if (clipState === 'rec') return false;
+      if (clipState === 'ready' && clipBlob) {
+        if (typeof File === 'undefined') return false;
+        clips++;
+        const type = clipBlob.type || 'video/webm';
+        const file = new File([clipBlob], clipName(clips, type), { type });
+        const nav = typeof navigator !== 'undefined' ? navigator : null;
+        const save = () => {
+          if (!doc || typeof URL === 'undefined' || !URL.createObjectURL) return false;
+          const a = doc.createElement('a');
+          a.href = URL.createObjectURL(file);
+          a.download = 'palmjacked-clip-' + clips + '.' + extFor(type);
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          return true;
+        };
+        shareOrSave(nav, file, save).then((r) => {
+          if (!game.hud || !game.hud.toast) return;
+          if (r === 'saved') game.hud.toast('Clip saved to your downloads', 2.5, 'info');
+          else if (r === 'failed') game.hud.toast('Could not share the clip', 2.5, 'info');
+        });
+        if (game.events) game.events.emit('share', 'clip');
+        return true;
+      }
+      if (!clipRec) clipRec = createClipRecorder(doc, game.renderer && game.renderer.domElement);
+      if (!clipRec || !player.start()) {
+        if (game.hud && game.hud.toast) game.hud.toast('This browser cannot record clips', 2.5, 'info');
+        return false;
+      }
+      if (!clipRec.start()) return false;
+      clipLoops = player.loops;
+      setClip('rec');
+      return true;
+    },
     /** Leaves the replay: every mesh is drawn from its craft again, the world runs if it ran before. */
     close() {
       if (!player.active) return false;
+      if (clipState === 'rec' && clipRec) clipRec.stop();
+      clipBlob = null;
+      setClip('idle');
       player.stop();
       const vs = game.vehicles || [];
       for (let i = 0; i < vs.length; i++) vs[i].meshDirty = true;
@@ -164,6 +239,11 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       }
       if (!game.paused) game.paused = true; // something let go of the pause: playback never runs over a live world
       player.step(dt);
+      if (clipState === 'rec' && player.loops !== clipLoops) {
+        clipLoops = player.loops; // once: the clip's end
+        if (!player.paused) player.togglePause(); // hold on the last frame while the file is made
+        finishClip();
+      }
       if (ui) ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
     },
     // After the chase camera and every craft mesh are placed for the frame.
@@ -191,6 +271,12 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         c.updateProjectionMatrix();
       }
     },
+  };
+  // Each drawn frame goes into the clip while it records (game.js calls this after the draw).
+  const prevDrawn = game.onDrawn;
+  game.onDrawn = () => {
+    if (prevDrawn) prevDrawn();
+    if (clipState === 'rec' && clipRec) clipRec.frame();
   };
   game.replay = sys;
   return sys;

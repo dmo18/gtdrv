@@ -14,10 +14,17 @@ import { SERVICE_SPOTS } from '../src/entities/servicevehicles.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const cpu0 = process.cpuUsage();
+// Main-thread CPU as well (as test/build-budget.test.js): node --test runs
+// every file at once, and on a shared CI runner the other files stretch
+// this build's wall time and add GC helper threads to its process CPU
+// time, while its own thread's CPU time stays the build's work.
+const thr0 = typeof process.threadCpuUsage === 'function' ? process.threadCpuUsage() : null;
 const t0 = performance.now();
 const city = createMiamiCity(data);
 const buildWall = performance.now() - t0;
 const buildCpu = process.cpuUsage(cpu0).user / 1000;
+const thrUse = thr0 ? process.threadCpuUsage(thr0) : null;
+const buildThread = thrUse ? (thrUse.user + thrUse.system) / 1000 : Infinity;
 const G = city.lotGrid;
 const coreLots = city.lots.filter((l) => l.core);
 const NAMES = new Set();
@@ -64,8 +71,8 @@ function featureDist(f, x, z) {
 const isBridgeNode = (n) => n.edges.every((eid) => city.edges[eid].bridge || city.edges[eid].causeway);
 const pct = (v) => `${(v * 100).toFixed(1)} %`;
 
-test(`world data: the whole box with lots builds in under 3 s (wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms)`, () => {
-  assert.ok(Math.min(buildWall, buildCpu) < 3000, `wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms`);
+test(`world data: the whole box with lots builds in under 3 s (wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms, main thread ${buildThread.toFixed(0)} ms)`, () => {
+  assert.ok(Math.min(buildWall, buildCpu, buildThread) < 3000, `wall ${buildWall.toFixed(0)} ms, cpu ${buildCpu.toFixed(0)} ms, main thread ${buildThread.toFixed(0)} ms`);
   assert.deepEqual(MIAMI_CORE, { x0: -2700, z0: -2700, x1: 2450, z1: 1900 });
   assert.equal(city.core, MIAMI_CORE);
   assert.ok(city.inCore(-1100, 780) && !city.inCore(4000, -500) && !city.inCore(-4000, -3000));

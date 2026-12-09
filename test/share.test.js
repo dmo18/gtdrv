@@ -1,0 +1,96 @@
+// Sharing photos and replay clips (core/share.js, the panels' wiring).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  pickVideoType, VIDEO_TYPES, extFor, clipName, canShareFile, hasShareSheet, shareOrSave, clipSize, markLayout,
+  SHARE_TEXT, CLIP_MAX_W,
+} from '../src/core/share.js';
+
+test('video kind: MP4 first, WebM next, none without a recorder', () => {
+  assert.equal(pickVideoType(null), '');
+  assert.equal(pickVideoType({}), '');
+  assert.equal(pickVideoType({ isTypeSupported: () => true }), VIDEO_TYPES[0]);
+  assert.equal(pickVideoType({ isTypeSupported: (t) => t.startsWith('video/webm') }), 'video/webm;codecs=vp9');
+  assert.equal(pickVideoType({ isTypeSupported: (t) => { if (t.includes('mp4')) throw new Error('x'); return t === 'video/webm'; } }), 'video/webm');
+  assert.equal(pickVideoType({ isTypeSupported: () => false }), '');
+});
+
+test('file names carry the brand and the right ending', () => {
+  assert.equal(extFor('video/mp4;codecs=avc1'), 'mp4');
+  assert.equal(extFor('video/webm'), 'webm');
+  assert.equal(extFor('image/png'), 'png');
+  assert.equal(clipName(3, 'video/mp4'), 'palmjacked-clip-3.mp4');
+  assert.equal(clipName(0, 'video/webm'), 'palmjacked-clip-1.webm');
+});
+
+test('share text: the tagline and the hashtag, no dashes, no link', () => {
+  assert.match(SHARE_TEXT, /#Palmjacked/);
+  assert.ok(!/[–—]/.test(SHARE_TEXT));
+  assert.ok(!/https?:/.test(SHARE_TEXT), 'no domain until it is reserved');
+});
+
+test('share sheet: used when it takes files, cancel is not a failure, else the file is saved', async () => {
+  const file = { name: 'a.png' };
+  assert.equal(canShareFile(null, file), false);
+  assert.equal(hasShareSheet({ share() {} }), false);
+  let shared = null, saved = 0;
+  const nav = { canShare: () => true, share: async (d) => { shared = d; } };
+  assert.equal(await shareOrSave(nav, file, () => { saved++; }), 'shared');
+  assert.deepEqual(shared.files, [file]);
+  assert.equal(shared.text, SHARE_TEXT);
+  assert.equal(saved, 0);
+  const abort = { canShare: () => true, share: async () => { const e = new Error('x'); e.name = 'AbortError'; throw e; } };
+  assert.equal(await shareOrSave(abort, file, () => { saved++; }), 'closed');
+  assert.equal(saved, 0);
+  const denied = { canShare: () => true, share: async () => { const e = new Error('x'); e.name = 'NotAllowedError'; throw e; } };
+  assert.equal(await shareOrSave(denied, file, () => { saved++; }), 'saved');
+  const noFiles = { canShare: () => false, share: async () => { throw new Error('never'); } };
+  assert.equal(await shareOrSave(noFiles, file, () => { saved++; }), 'saved');
+  assert.equal(saved, 2);
+  assert.equal(await shareOrSave(null, file, () => false), 'failed');
+  assert.equal(await shareOrSave(null, file, () => { throw new Error('x'); }), 'failed');
+});
+
+test('clip size: at most 1280 wide, even numbers, the shape kept', () => {
+  const o = clipSize(2340, 1080);
+  assert.equal(o.w, CLIP_MAX_W);
+  assert.equal(o.h % 2, 0);
+  assert.ok(Math.abs(o.w / o.h - 2340 / 1080) < 0.01);
+  assert.deepEqual(clipSize(915, 411), { w: 916, h: 412 });
+});
+
+test('mark: bottom right, readable on a phone, small against the picture', () => {
+  for (const [w, h] of [[915, 412], [2340, 1080], [320, 180]]) {
+    const m = markLayout(w, h);
+    assert.ok(m.size >= 14);
+    assert.ok(m.size <= h * 0.08);
+    assert.ok(m.x < w && m.x > w * 0.9);
+    assert.ok(m.y < h && m.y > h * 0.9);
+  }
+});
+
+test('replay in node: the clip button is refused without a recorder, state stays idle', async () => {
+  const { createReplaySystem } = await import('../src/systems/replay.js');
+  const toasts = [];
+  const game = { vehicles: [], time: 0, events: { emit() {} }, hud: { toast: (t) => toasts.push(t) }, player: { vehicle: null, walker: null } };
+  const sys = createReplaySystem(game, null);
+  assert.equal(sys.clip(), false, 'not open');
+  assert.equal(sys.clipState, 'idle');
+  assert.equal(typeof game.onDrawn, 'function');
+  game.onDrawn();
+});
+
+test('wiring: photo SHARE and replay CLIP buttons, game calls onDrawn after the draw', () => {
+  const pm = readFileSync(new URL('../src/ui/photomode.js', import.meta.url), 'utf8');
+  assert.match(pm, /'SHARE', 'Share the photo'/);
+  const rp = readFileSync(new URL('../src/ui/replay.js', import.meta.url), 'utf8');
+  assert.match(rp, /'CLIP'/);
+  const g = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(g.indexOf('game.onDrawn()') > g.indexOf('renderer.render(scene, camera)'));
+  for (const f of ['../src/core/share.js', '../src/ui/sharemark.js', '../src/ui/cliprec.js']) {
+    const t = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/[–—]/.test(t), f);
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(t), f + ': no network');
+  }
+});
