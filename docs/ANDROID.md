@@ -9,7 +9,7 @@ OWNER can only be done by you.
 | --- | --- | --- |
 | Version name | 0.13.5, same as package.json and android/package.json | `android/native/version.properties` |
 | Version code | 27 (must be higher than `release/last.json` before an upload; `npm run release:check` tests it) | same file |
-| applicationId and namespace | `io.github.dmo18.rustwater`, same in `capacitor.config.json`; permanent after the first upload | `app/build.gradle` |
+| applicationId and namespace | `com.ssi18.palmjacked`, same in `capacitor.config.json`; permanent after the first upload | `app/build.gradle` |
 | SDK levels | minSdk 24, compileSdk 36, targetSdk 36. Play required API 35 for updates from August 2025; 36 is expected from August 2026. Re-check "Target API level requirements" in Play Console help before upload | `variables.gradle` |
 | Orientation | `sensorLandscape` (landscape both ways) on the only activity | `AndroidManifest.xml` |
 | Permissions | none declared; the merged release manifest has no INTERNET permission (0 matches) | `app/build/outputs/logs/manifest-merger-release-report.txt` |
@@ -64,7 +64,7 @@ Screens move, so match words, not positions. Forms and answers are in docs/STORE
 
 1. Open https://play.google.com/console and sign in with your developer account. Pay and finish
    identity verification first if you have not (docs/PLAY.md Part 1).
-2. Tap **Create app**. Enter name `Rustwater`, default language English (United States), choose **Game**,
+2. Tap **Create app**. Enter name `Palmjacked`, default language English (United States), choose **Game**,
    **Free**, tick the declarations, tap **Create app**.
 3. On the Dashboard open **Set up your app** and finish each task: **Privacy policy** (paste the
    URL from STORE.md), **App access** (all functionality available), **Ads** (No), **Content rating**

@@ -358,7 +358,7 @@ export function b3Course(city) {
   return c;
 }
 
-// ---- B4 Title Fight: 5th Street up Collins to the Fontainebleau against the champion ----
+// ---- B4 Title Fight: 5th Street up Collins to the Grand Crescent against the champion ----
 export const B4_GRID_S = 30; // m north of Collins at 5th
 export const B4_LANES = [CURB_LANE]; // the champion keeps to the curb lane (open past the roadblock)
 export const B4_SPEED = 19.5;
@@ -366,7 +366,7 @@ export const B4_SPREAD = [1];
 export const B4_STARS = 2; // join at 17th
 export const B4_CHECKS = ['5th Street', '17th Street', '30th Street']; // the three checkpoints
 export const B4_BLOCK_BACK = 45; // m before 30th Street: the roadblock
-export const B4_END_FRONT = 'Fontainebleau';
+export const B4_END_FRONT = 'Grand Crescent Hotel';
 export function b4Course(city) {
   const C = 'Collins Avenue';
   const c5 = junction(city, C, '5th Street'), c17 = junction(city, C, '17th Street'), c30 = junction(city, C, '30th Street');
@@ -515,7 +515,7 @@ export function b3Stages(course) {
 export function b4Stages(course) {
   if (!course) return null;
   const out = [{ key: 'board', kind: 'board', text: 'Get in a car', vehicle: 'car', checkpoint: true }];
-  const texts = ['Beat him to 17th Street', 'Beat him to 30th Street', 'Beat him to the Fontainebleau'];
+  const texts = ['Beat him to 17th Street', 'Beat him to 30th Street', 'Beat him to the Grand Crescent'];
   for (let k = 0; k < 3; k++) {
     const from = k === 0 ? 0 : course.at[k - 1] + 1, to = k < 2 ? course.at[k] + 1 : course.gates.length;
     const p = k === 0 ? course.grid : course.gates[course.at[k - 1]];
@@ -529,6 +529,6 @@ export function b4Stages(course) {
 export function pinksLines() {
   const out = Object.values(PIP);
   out.push(B2_WRECK_LINE, B2_DAMAGE_LINE, 'Get in Pip\'s muscle car', 'Two laps. Finish first', 'Steal the green compact', 'Steal the yellow sedan', 'Jack the valet\'s car', 'Bring it to Pip\'s lift',
-    'Get in a car', 'Through the speed line first', 'Beat him to 17th Street', 'Beat him to 30th Street', 'Beat him to the Fontainebleau', 'Rival won', 'The champion won', 'Out of time');
+    'Get in a car', 'Through the speed line first', 'Beat him to 17th Street', 'Beat him to 30th Street', 'Beat him to the Grand Crescent', 'Rival won', 'The champion won', 'Out of time');
   return out;
 }

@@ -5,7 +5,7 @@
 import { tokensCss } from '../core/uikit.js';
 
 const ID = 'rw-ui-tokens';
-export const UI_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const UI_FONT = '"Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const CSS = `
 :root {
@@ -16,9 +16,9 @@ const CSS = `
   --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.22);
   --ui-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   --ui-glow-coral: 0 0 6px rgba(255, 143, 107, 0.55), 0 0 18px rgba(255, 110, 80, 0.35);
-  --ui-glow-teal: 0 0 6px rgba(63, 211, 196, 0.55), 0 0 18px rgba(63, 211, 196, 0.3);
+  --ui-glow-teal: 0 0 6px rgba(25, 195, 192, 0.55), 0 0 18px rgba(25, 195, 192, 0.3);
   /* the Art Deco rule under a sheet head: a teal line that fades out at both ends */
-  --ui-deco-rule: linear-gradient(90deg, rgba(63, 211, 196, 0), var(--ui-teal-line) 12%, var(--ui-teal-line) 60%, rgba(63, 211, 196, 0));
+  --ui-deco-rule: linear-gradient(90deg, rgba(25, 195, 192, 0), var(--ui-teal-line) 12%, var(--ui-teal-line) 60%, rgba(25, 195, 192, 0));
 }
 /* a panel that floats over the game: dark glass, a soft edge, a deep shadow */
 .rw-ui-sheet {
@@ -44,7 +44,7 @@ const CSS = `
 .rw-ui-btn svg { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .rw-ui-btn.rw-ui-primary {
   background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); color: var(--ui-accent-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(226, 115, 58, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(255, 138, 43, 0.25);
 }
 .rw-ui-btn.rw-ui-primary:active { background: var(--ui-accent); }
 .rw-ui-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
@@ -60,7 +60,7 @@ const CSS = `
 .rw-ui-row b, .rw-ui-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ui-row b { font-size: var(--ui-t-lead); font-weight: 700; }
 .rw-ui-row small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
-.rw-ui-dot { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-teal-soft); color: var(--ui-teal); box-shadow: inset 0 0 0 1px rgba(63, 211, 196, 0.22); }
+.rw-ui-dot { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-teal-soft); color: var(--ui-teal); box-shadow: inset 0 0 0 1px rgba(25, 195, 192, 0.22); }
 .rw-ui-dot svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ui-note { margin: var(--ui-s2) 0; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
 /* a small all-caps label (a tag, a section kicker): the one place text may be 12 px */

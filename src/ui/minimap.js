@@ -22,7 +22,7 @@ const COL = {
   avenueLine: '#c9a35a',
   building: 'rgba(40, 36, 32, 0.28)',
   pier: '#8a6a4a',
-  accent: '#e2733a',
+  accent: '#FF8A2B',
   text: '#f6efe6',
   panel: 'rgba(24, 18, 15, 0.82)',
 };
@@ -46,7 +46,7 @@ const POI_STYLE = {
 const LANDMARK_NAME_ZOOM = 330; // minimap zoom (meters) at which landmark names show
 // Activity markers passed in `state.markers` (races, sky courses, deliveries).
 const ACT_STYLE = {
-  street: { color: '#e2733a', name: 'Street race' },
+  street: { color: '#FF8A2B', name: 'Street race' },
   boat: { color: '#45c7dc', name: 'Boat race' },
   sky: { color: '#ffcf5a', name: 'Sky course' },
   delivery: { color: '#8bd66f', name: 'Delivery' },
@@ -560,7 +560,7 @@ const MAP_CSS = `
 .rw-map-root .rw-ui-btn { background: var(--ui-bg); box-shadow: inset 0 0 0 1px var(--ui-edge), 0 6px 18px rgba(0, 0, 0, 0.4); }
 .rw-map-root .rw-ui-btn:active { background: #2a323f; }
 .rw-map-root .rw-ui-btn.rw-ui-primary { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); }
-.rw-map-root .rw-ui-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-teal), 0 0 12px rgba(63, 211, 196, 0.3), 0 6px 18px rgba(0, 0, 0, 0.4); color: var(--ui-teal); }
+.rw-map-root .rw-ui-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-teal), 0 0 12px rgba(25, 195, 192, 0.3), 0 6px 18px rgba(0, 0, 0, 0.4); color: var(--ui-teal); }
 /* the right column: close, zoom, find me, the key */
 .rw-map-tools {
   position: absolute; right: calc(var(--rw-map-sr) + 10px); top: calc(var(--rw-map-st) + 8px);

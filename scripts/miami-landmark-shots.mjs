@@ -30,7 +30,7 @@ await page.evaluate(() => {
 });
 const p = await page.evaluate(() => {
   const g = window.__rw;
-  g.player.x = -835; g.player.z = -260; // near the Kaseya Center, downtown
+  g.player.x = -835; g.player.z = -260; // near the Tidewater Arena, downtown
   if (g.player.vehicle) { g.player.vehicle.x = -835; g.player.vehicle.z = -260; }
   g.paused = false;
   for (let i = 0; i < 30; i++) g.step(1 / 60);

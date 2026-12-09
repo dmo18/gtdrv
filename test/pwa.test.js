@@ -16,7 +16,7 @@ test('manifest has the required fields', () => {
   for (const k of ['name', 'short_name', 'start_url', 'scope', 'display', 'orientation', 'background_color', 'theme_color', 'icons']) {
     assert.ok(manifest[k], `missing ${k}`);
   }
-  assert.equal(manifest.name, 'Rustwater');
+  assert.equal(manifest.name, 'Palmjacked');
   assert.equal(manifest.orientation, 'landscape');
   assert.ok(manifest.categories.includes('games'));
   assert.deepEqual(manifest.display_override.slice(0, 2), ['fullscreen', 'standalone']);
@@ -83,7 +83,7 @@ test('service worker template is same-origin only and has build slots', () => {
 
 test('privacy policy page exists and makes no tracking claims it cannot keep', () => {
   const p = readFileSync(join(pub, 'privacy.html'), 'utf8');
-  assert.match(p, /<title>Rustwater privacy policy<\/title>/);
+  assert.match(p, /<title>Palmjacked privacy policy<\/title>/);
   assert.ok(!/<script|https?:\/\/(?!github)/.test(p), 'policy page has no scripts or external links');
 });
 

@@ -3,22 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#14110f">
+<meta name="theme-color" content="#2B1550">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Rustwater">
+<meta name="apple-mobile-web-app-title" content="Palmjacked">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-y63eB7jhIXpDrwPQCEtQhpuZU+7Co9cBEnVWTARHtew='; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Rustwater</title>
+<title>Palmjacked</title>
 <style>
+  /* Palmjacked UI font (Outfit, SIL OFL 1.1, public/fonts), bundled: no font is fetched from elsewhere. */
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-400-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-800-normal.woff2") format("woff2"); font-weight: 800 900; font-display: swap; }
   /* No page background: the canvas covers the whole viewport, insets included (docs/REVAMP.md 6.5). */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; overscroll-behavior: none; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f4efe6; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  body { font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f4efe6; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #ui { position: fixed; inset: 0; }
   /* Title screen (docs/REVAMP.md 6.8): name top left, Start and Continue bottom center, credit bottom left, version bottom right.
@@ -26,27 +30,21 @@
      fan behind it), a cinematic frame over the street (dark top and bottom bands, thin teal corner brackets), 16 px text.
      Everything is static paint or opacity / transform animation: no new canvas, no shader, nothing redrawn per frame. */
   #boot { --sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)); --sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)); --st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
-    --acc: #e2733a; --acc-hi: #ff8f6b; --teal: #3fd3c4; --glass: rgba(10,14,20,0.7); --edge: rgba(255,255,255,0.16);
-    position: fixed; inset: 0; background: radial-gradient(130% 120% at 50% 30%, #1a2a33, #07090d 72%); z-index: 50; transition: background-color 0.4s; -webkit-font-smoothing: antialiased; }
-  #boot.rw-clear { background: linear-gradient(180deg, rgba(20,6,24,0.62), rgba(20,6,24,0) 34%), linear-gradient(0deg, rgba(4,6,10,0.66), rgba(4,6,10,0) 40%), linear-gradient(90deg, rgba(4,6,10,0.42), rgba(4,6,10,0) 42%); }
+    --acc: #FF8A2B; --acc-hi: #FFD23F; --teal: #19C3C0; --glass: rgba(43,21,80,0.72); --edge: rgba(255,255,255,0.16);
+    position: fixed; inset: 0; background: radial-gradient(130% 120% at 50% 30%, #3a1d66, #1A0D33 72%); z-index: 50; transition: background-color 0.4s; -webkit-font-smoothing: antialiased; }
+  #boot.rw-clear { background: linear-gradient(180deg, rgba(20,6,24,0.62), rgba(20,6,24,0) 34%), linear-gradient(0deg, rgba(26,13,51,0.66), rgba(26,13,51,0) 40%), linear-gradient(90deg, rgba(26,13,51,0.42), rgba(26,13,51,0) 42%); }
   /* thin teal corner brackets: a Deco frame that never takes a tap */
   #boot::before { content: ""; position: absolute; pointer-events: none; top: calc(8px + var(--st)); bottom: calc(8px + var(--sb)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); opacity: 0.7;
     background: linear-gradient(var(--teal), var(--teal)) left top / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left top / 2px 28px no-repeat,
       linear-gradient(var(--teal), var(--teal)) right top / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) right top / 2px 28px no-repeat,
       linear-gradient(var(--teal), var(--teal)) left bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left bottom / 2px 28px no-repeat,
       linear-gradient(var(--teal), var(--teal)) right bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) right bottom / 2px 28px no-repeat; }
-  #boot h1 { position: absolute; z-index: 1; left: calc(24px + var(--sl)); top: calc(20px + var(--st)); margin: 0; height: 40px; font-size: 38px; line-height: 40px; letter-spacing: 0.2em; color: #fff4ef; font-weight: 600; font-style: normal;
-    text-shadow: 0 0 2px #fff, 0 0 7px #ff9a7a, 0 0 16px #ff6e50, 0 0 32px rgba(255, 80, 60, 0.55), 0 0 60px rgba(255, 80, 60, 0.3); }
-  /* the sunburst fan behind the name, then the teal double rule under it */
-  #boot h1::before { content: ""; position: absolute; z-index: -1; left: -10px; top: -100px; width: 300px; height: 140px; pointer-events: none; opacity: 0.75;
-    background: repeating-conic-gradient(from 270deg at 50% 100%, rgba(63, 211, 196, 0.5) 0deg 1.2deg, transparent 1.2deg 9deg);
-    -webkit-mask-image: radial-gradient(150px 120px at 50% 100%, #000 30%, transparent 78%); mask-image: radial-gradient(150px 120px at 50% 100%, #000 30%, transparent 78%); }
-  #boot h1::after { content: ""; position: absolute; left: 2px; right: 0.2em; bottom: -9px; height: 6px; transform: none; border-radius: 0;
-    background: linear-gradient(90deg, var(--teal), var(--teal)) left top / 100% 2px no-repeat, linear-gradient(90deg, var(--teal), rgba(63, 211, 196, 0)) left bottom / 62% 2px no-repeat;
-    filter: drop-shadow(0 0 4px rgba(63, 211, 196, 0.8)); }
+  /* Palmjacked: the brand wordmark (public/brand/wordmark.svg: yellow letters, purple outline, coral shadow), top left. */
+  #boot h1 { position: absolute; z-index: 1; left: calc(20px + var(--sl)); top: calc(16px + var(--st)); margin: 0; height: 46px; line-height: 0; font-size: 0; }
+  #boot h1 img { display: block; height: 46px; width: auto; filter: drop-shadow(0 4px 10px rgba(26,13,51,0.45)); }
   @media (prefers-reduced-motion: no-preference) {
-    html:not([data-rw-calm="on"]) #boot h1 { animation: rw-neon-on 1.1s linear both; }
-    @keyframes rw-neon-on { 0% { opacity: 0; } 12% { opacity: 0.85; } 16% { opacity: 0.2; } 26% { opacity: 1; } 30% { opacity: 0.55; } 40%, 100% { opacity: 1; } }
+    html:not([data-rw-calm="on"]) #boot h1 { animation: rw-mark-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+    @keyframes rw-mark-in { from { opacity: 0; } to { opacity: 1; } }
   }
   #boot p { margin: 0; }
   #bootmsg { position: absolute; left: calc(24px + var(--sl)); top: calc(66px + var(--st)); max-width: 42vw; font-size: 16px; line-height: 22px; padding: 4px 12px; margin-left: -12px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 6px 16px rgba(0,0,0,0.25); color: #fff; }
@@ -58,7 +56,7 @@
   #bootbtns button { width: 180px; height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 0.06em; border-radius: 999px; border: 0; cursor: pointer; touch-action: manipulation; transition: filter 0.14s ease, transform 0.14s ease; }
   #bootbtns button:active { filter: brightness(1.12); transform: scale(0.97); }
   #bootbtns button:focus-visible, #boot .rw-aboutbtn:focus-visible, #boot .rw-mapbtn:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 3px; }
-  #play { color: #1c0f07; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 0 0 1px rgba(255,170,140,0.5), 0 0 22px rgba(255,110,80,0.45), 0 8px 22px rgba(0,0,0,0.35); order: 2; }
+  #play { color: #1E0F38; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 0 0 2px #2B1550, 0 0 22px rgba(255,138,43,0.45), 0 8px 22px rgba(26,13,51,0.4); order: 2; }
   #play::before { content: ""; width: 0; height: 0; border-left: 13px solid currentColor; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 4px; }
   #play::after { content: "Start"; }
   #play[disabled] { color: rgba(255,255,255,0.85); background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); cursor: default; }
@@ -66,9 +64,9 @@
   #play[disabled]::after { content: "Loading"; }
   @keyframes rw-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #play[disabled]::before { animation: none; } #bootbtns button { transition: none; } }
-  #continue { color: #fff; background: var(--glass); box-shadow: inset 0 0 0 2px rgba(63,211,196,0.6), 0 0 14px rgba(63,211,196,0.22), 0 6px 18px rgba(0,0,0,0.3); order: 1; }
+  #continue { color: #fff; background: var(--glass); box-shadow: inset 0 0 0 2px rgba(25,195,192,0.6), 0 0 14px rgba(25,195,192,0.22), 0 6px 18px rgba(0,0,0,0.3); order: 1; }
   #continue[hidden], #play[hidden] { display: none; }
-  #bootretry { color: #1c0f07; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 8px 22px rgba(226,115,58,0.35); }
+  #bootretry { color: #1E0F38; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 8px 22px rgba(255,138,43,0.35); }
   #bootretry[hidden] { display: none; }
   #boot .rw-aboutbtn, #boot .rw-mapbtn { position: absolute; top: calc(16px + var(--st)); height: 48px; font: inherit; font-size: 16px; font-weight: 700; line-height: 48px; color: #fff; background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--edge), 0 6px 16px rgba(0,0,0,0.25); border-radius: 999px; cursor: pointer; touch-action: manipulation; }
   #boot .rw-aboutbtn:active, #boot .rw-mapbtn:active { background: rgba(40,48,60,0.8); }
@@ -79,15 +77,15 @@
   #bootcredit, #bootver { position: absolute; z-index: 1; bottom: calc(4px + var(--sb)); margin: 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; line-height: 15px; color: rgba(255,255,255,0.92); background: var(--glass); letter-spacing: 0.01em; }
   #bootcredit { left: calc(8px + var(--sl)); }
   #bootver { right: calc(8px + var(--sr)); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
-  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #1c2531, #07090d 72%); color: #f3f5f8; font-weight: 600; z-index: 60; font-size: 20px; text-align: center; padding: 24px; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #3a1d66, #1A0D33 72%); color: #FFF6E8; font-weight: 600; z-index: 60; font-size: 20px; text-align: center; padding: 24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Rustwater game view"></canvas>
+<canvas id="game" aria-label="Palmjacked game view"></canvas>
 <div id="ui"></div>
 <div id="boot">
-  <h1>RUSTWATER</h1>
+  <h1><img src="brand/wordmark.svg" alt="Palmjacked" width="210" height="46"></h1>
   <button id="mapbtn" class="rw-mapbtn" type="button" aria-label="Choose a map">Map</button>
   <button id="aboutbtn" class="rw-aboutbtn" type="button">About</button>
   <p id="bootmsg">Loading the island&hellip;</p>

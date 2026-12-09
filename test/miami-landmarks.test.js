@@ -13,24 +13,23 @@ const sbCity = () => sbc || (sbc = createMiamiCity(JSON.parse(fs.readFileSync(ne
 const NAMES = new Set();
 for (const k of ['labels', 'roads', 'buildings', 'parks', 'water']) for (const r of data[k]) if (r.name) NAMES.add(r.name);
 
-test('Miami landmarks: the owner-requested places are listed under their real names, names are unique', () => {
+test('Miami landmarks: the owner-requested places are listed under their original names, names are unique', () => {
   const have = new Set(MIAMI_LANDMARKS.map((l) => l.name));
   // The real names the owner asked for that are not venue brands.
   for (const n of ['Freedom Tower', 'Bayfront Park', 'Government Center', 'Museum Park', 'Little Havana', 'Vizcaya',
     'Port of Miami', 'Watson Island', 'Fisher Island', 'Miami Beach', 'Overtown', 'Wynwood']) assert.ok(have.has(n), n);
-  // L1 (2026-11-30, owner decision): D1 hid venue brands under invented
-  // names; the owner wants the real names on the maps again. `src` is the
-  // data name each is found by (ids and shapes are unchanged).
+  // Venue brands are shown under original invented names (src/world/brandnames.js).
+  // `src` is the data name each is found by (ids and shapes are unchanged).
   const real = {
-    'Kaseya Center': 'Kaseya Center', 'Adrienne Arsht Center': 'Adrienne Arsht Center', 'Miami Central': 'Miami Central',
-    'Brickell City Centre': 'Brickell City Centre', 'Miami Design District': 'Miami Design District',
-    'Olympia Theater at Gusman Center': 'Olympia Theater at Gusman Center', 'James L. Knight Center Theater': 'James L. Knight Center',
+    'Tidewater Arena': 'Tidewater Arena', 'Opal Opera': 'Opal Opera House', 'Miami Central': 'Miami Central',
+    'Twin Spires': 'Twin Spires', 'Miami Design District': 'Miami Design District',
+    'Olympia Theater at Gusman Center': 'Olympia Theater at Gusman Center', 'Riverfront Hall Theater': 'Riverfront Hall',
   };
   for (const [src, name] of Object.entries(real)) {
     const l = MIAMI_LANDMARKS.find((m) => m.src === src);
     assert.ok(l && l.name === name, `${src} is shown as ${name}`);
   }
-  for (const old of ['Tidewater Arena', 'Opal Opera House', 'Downtown Rail Hub', 'Brickell Twin Spires', 'Flagler Street Theatre', 'Riverfront Hall']) {
+  for (const old of ['Kaseya Center', 'Adrienne Arsht Center', 'Brickell City Centre', 'James L. Knight Center', 'Downtown Rail Hub', 'Brickell Twin Spires', 'Flagler Street Theatre']) {
     assert.ok(!MIAMI_LANDMARKS.some((l) => l.name === old) && !MIAMI_SPOTS.landmarks.some((l) => l.name === old), `${old} is gone`);
   }
   assert.equal(have.size, MIAMI_LANDMARKS.length);
@@ -40,11 +39,11 @@ test('Miami landmarks: inside the data box, on land, named in the data', () => {
   const b = data.bounds, nb = data.north;
   for (const l of MIAMI_LANDMARKS) {
     // (2026-12-06: or in the data's north strip, which South Beach builds:
-    // the Fontainebleau and Eden Roc. Its land is checked on that map.)
+    // the Grand Crescent and Palm Rock. Its land is checked on that map.)
     const inMain = l.x > b.minX && l.x < b.maxX && l.z > b.minZ && l.z < b.maxZ;
     assert.ok(inMain || (l.x > nb.minX && l.x < nb.maxX && l.z > nb.minZ && l.z < b.minZ), `${l.name} inside the data box`);
     assert.ok((inMain ? city : sbCity()).shoreDist(l.x, l.z) > 0, `${l.name} on land`);
-    // L1: a place the data names nowhere (the Perez and Frost museums, ...)
+    // L1: a place the data names nowhere (the Bayview and Starlight museums, ...)
     // has no `src` and carries the `osm` object its point comes from.
     if (l.src) assert.ok(NAMES.has(l.src), `${l.name}: "${l.src}" is a name in the data`);
     else assert.match(l.osm, /^(way|relation|node) \d+$/, `${l.name}: osm id`);

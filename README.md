@@ -1,4 +1,4 @@
-# Rustwater
+# Palmjacked
 
 An original open-world driving, boating and flying game that runs in a
 phone browser. Cars, boats, planes, helicopters, a tank and a fighter

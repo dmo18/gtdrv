@@ -1,4 +1,4 @@
-# Rustwater
+# Palmjacked
 
 An original open-world driving, boating and flying playground for mobile
 browsers (target: Galaxy S24 Ultra, Chrome, landscape, touch). It must

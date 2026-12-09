@@ -1109,7 +1109,7 @@ function makeShopfront(rng, N) {
 // Invented shop names: none is a real brand.
 export const SHOP_NAMES = [
   ["MOLA'S BAKERY", '#f3e2c0', '#7a2e1a', 'serif'], ['TIDEWATER BOOKS', '#1f3a4a', '#f0e6c8', 'serif'],
-  ['RUSTWATER HARDWARE', '#b5381f', '#fff4dc', 'sans-serif'], ['GULLWING CAFE', '#f6f1e4', '#2c5a6a', 'serif'],
+  ['PALMJACK HARDWARE', '#b5381f', '#fff4dc', 'sans-serif'], ['GULLWING CAFE', '#f6f1e4', '#2c5a6a', 'serif'],
   ['PALE SHORE SURF', '#27a3a8', '#fffbe8', 'sans-serif'], ['CINDER ROW TOOLS', '#30312f', '#f2b632', 'sans-serif'],
   ['FERNSIDE FLORIST', '#2f6b3f', '#fbe9ef', 'serif'], ['SALTYARD FISH CO', '#e8eef2', '#1d4f7a', 'sans-serif'],
   ['MARROW ST DELI', '#7c1f2b', '#f8e8c8', 'serif'], ['GLASSWELL OPTICS', '#f4f6f8', '#22303c', 'sans-serif'],

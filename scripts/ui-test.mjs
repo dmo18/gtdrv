@@ -1032,7 +1032,7 @@ async function photoReplay(br, base, check) {
     const g1 = await pg.evaluate(() => { const p = window.__rw.phone.gallery.at(0); return { n: window.__rw.phone.gallery.count, chars: p ? p.data.length : 0, w: p ? p.w : 0 }; });
     check('photo mode: a drag turns the camera, a look and the hour apply, SNAP downloads a PNG and keeps a small thumbnail in the gallery',
       Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) > 1 && Math.abs(((c1[2] - c0[2] + 24) % 24) - 1) < 0.01 && /url\(/.test(c1[3])
-      && !!d && /^rustwater-photo-\d+\.png$/.test(d.suggestedFilename()) && png === '89504e470d0a1a0a' && g1.n === g0 + 1 && g1.w <= 320 && g1.chars < 75000,
+      && !!d && /^palmjacked-photo-\d+\.png$/.test(d.suggestedFilename()) && png === '89504e470d0a1a0a' && g1.n === g0 + 1 && g1.w <= 320 && g1.chars < 75000,
       JSON.stringify({ c0, c1, file: d && d.suggestedFilename(), png, g0, g1 }));
     await pg.locator('[data-role="pm-hide"]').tap();
     const hid = await pg.evaluate(() => [...document.querySelectorAll('.rw-pm button')].filter((e) => e.getBoundingClientRect().width).map((e) => e.dataset.role));
@@ -1448,7 +1448,7 @@ try {
     rw.hud.update({ mode: 'car', speedKmh: 87.4, health: 80, armor: 40, score: 12345, pending: 450, combo: 2.5, wanted: 3,
       district: 'Cinder Flats', time: 13.5, vehicleHealth: 0.7, weapon: null, ammo: null });
     rw.hud.setPrompt('Tap ENTER to get in');
-    rw.hud.toast('Welcome to Rustwater', 30);
+    rw.hud.toast('Welcome to Palmjacked', 30);
   });
   check('score text', (await page.textContent('.rw-score')) === '12,345');
   check('pending combo text', (await page.textContent('.rw-combo')).replace(/\s+/g, ' ') === '+450 x2.5');

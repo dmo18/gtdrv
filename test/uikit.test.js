@@ -17,7 +17,7 @@ test('ui tokens: text never under 16 px, targets never under 48 px, spacing on a
 test('ui tokens: the CSS names every token once', () => {
   const css = tokensCss();
   assert.match(css, /^:root \{ /);
-  for (const name of ['--ui-s1: 4px', '--ui-s6: 32px', '--ui-t-min: 16px', '--ui-t-title: 22px', '--ui-hit: 48px', '--ui-hit-lg: 56px', '--ui-r-card: 14px', '--ui-accent: #e2733a', '--ui-accent-hi: ', '--ui-raise-2: ']) {
+  for (const name of ['--ui-s1: 4px', '--ui-s6: 32px', '--ui-t-min: 16px', '--ui-t-title: 22px', '--ui-hit: 48px', '--ui-hit-lg: 56px', '--ui-r-card: 14px', '--ui-accent: #FF8A2B', '--ui-accent-hi: ', '--ui-raise-2: ']) {
     assert.equal(css.split(name).length, 2, name);
   }
   assert.ok(!/undefined|NaN/.test(css));

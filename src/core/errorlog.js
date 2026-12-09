@@ -38,5 +38,5 @@ export function createErrorLog({ max = 32, log = null } = {}) {
 
 // The default reporter: console.error, once per distinct message.
 export const consoleLog = (where, err) => {
-  if (typeof console !== 'undefined') console.error('Rustwater: ' + where + ' threw (shown once):', err);
+  if (typeof console !== 'undefined') console.error('Palmjacked: ' + where + ' threw (shown once):', err);
 };

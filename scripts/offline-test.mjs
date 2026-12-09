@@ -67,7 +67,7 @@ try {
   const probe = await page.evaluate(() => caches.match('privacy.html', { ignoreSearch: true }).then((r) => (r ? r.status : -1)));
   check(probe === 200, `privacy page held in the offline cache (${probe})`);
   const manifest = await page.evaluate(() => caches.match('manifest.webmanifest').then((r) => r.json()).then((j) => j.name));
-  check(manifest === 'Rustwater', 'manifest held in the offline cache');
+  check(manifest === 'Palmjacked', 'manifest held in the offline cache');
   check(outside.length === 0, `no outside requests (${outside.length})`);
   check(errors.length === 0, `no page errors (${errors.length})`);
   errors.slice(0, 5).forEach((e) => console.log('   ', e));

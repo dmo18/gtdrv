@@ -25,7 +25,7 @@ export const BOX = { x0: -4505, z0: -3891, x1: 6508, z1: 3891 };
 // The north strip (2026-12-06, owner approved): OSM data past BOX's north
 // edge over the Beach's columns only (miami.json `north`, lat 25.815 to
 // 25.825, lon -80.165 to -80.115), so South Beach reaches Mid-Beach
-// (Fontainebleau, Eden Roc). Not part of the whole box (map id `miami`):
+// (Grand Crescent, Palm Rock). Not part of the whole box (map id `miami`):
 // only a region whose crop lies in its x span builds there.
 export const NORTH_STRIP = { x0: 1502, z0: -5003, x1: 6508, z1: -3891 };
 
@@ -140,7 +140,7 @@ export const REGIONS = [
   // South Beach (docs/DESIGN_SB.md 2.4, item A1): 5th to 17th Street,
   // Washington Avenue and one to four blocks west of it to the Atlantic.
   // 2026-12-06 (owner approved): north to Mid-Beach, about 47th Street
-  // (z0 -1460 to -4575), so Fontainebleau and Eden Roc stand in it, and
+  // (z0 -1460 to -4575), so Grand Crescent and Palm Rock stand in it, and
   // east to x1 6300 (was 5500: the shore runs north-east, 6000 at 44th
   // Street). The north part reads the data's north strip (NORTH_STRIP).
   // z0 -4575 crosses West 46th Street and Collins Avenue square on (no

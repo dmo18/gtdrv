@@ -101,7 +101,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await buildGame({ minify: !process.argv.includes('--serve'), outDir });
   if (process.argv.includes('--serve')) {
     await serve(8080);
-    console.log('Rustwater running at http://localhost:8080');
+    console.log('Palmjacked running at http://localhost:8080');
   } else {
     console.log(`Built ${outDir}`);
   }

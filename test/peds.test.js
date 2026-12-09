@@ -265,9 +265,9 @@ for (const b of miami.buildings) miamiCol.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.
 
 const FIVE_SPOTS = {
   'start street': miami.startView.spawn,
-  'Kaseya Center': { x: -749, z: -204 },
-  'Brickell City Centre': { x: -1216, z: 1458 },
-  'Adrienne Arsht Center': { x: -802, z: -1053 },
+  'Tidewater Arena': { x: -749, z: -204 },
+  'Twin Spires': { x: -1216, z: 1458 },
+  'Opal Opera': { x: -802, z: -1053 },
   'Bayfront Sail': { x: -700, z: 650 },
 };
 
@@ -316,7 +316,7 @@ test('street life is deterministic and thins out at night', () => {
 });
 
 test('sidewalk walkers keep off the road and out of buildings, and a teleport refills the crowd', () => {
-  const g = crowdGame(FIVE_SPOTS['Adrienne Arsht Center'], 14);
+  const g = crowdGame(FIVE_SPOTS['Opal Opera'], 14);
   const peds = createPeds(g);
   let bad = 0, seen = 0;
   for (let i = 0; i < 60 * 40; i++) {
@@ -331,7 +331,7 @@ test('sidewalk walkers keep off the road and out of buildings, and a teleport re
   assert.ok(seen > 200, `${seen} samples`);
   assert.ok(bad <= seen * 0.03, `${bad} of ${seen} samples on a road or in a building`);
   // Teleport 1.5 km: the crowd is around the new spot within a second.
-  const to = FIVE_SPOTS['Brickell City Centre'];
+  const to = FIVE_SPOTS['Twin Spires'];
   g.player.x = to.x;
   g.player.z = to.z;
   for (let i = 0; i < 60; i++) peds.fixedUpdate(DT);

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Rustwater",
-  "short_name": "Rustwater",
+  "name": "Palmjacked",
+  "short_name": "Palmjacked",
   "description": "An original open-world driving, boating and flying sandbox for phones. Mature content: violence and blood.",
   "lang": "en",
   "dir": "ltr",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#14110f",
-  "theme_color": "#14110f",
+  "background_color": "#1A0D33",
+  "theme_color": "#2B1550",
   "categories": ["games"],
   "icons": [
     { "src": "icons/icon-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },

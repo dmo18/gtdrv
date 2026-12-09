@@ -31,18 +31,18 @@ export function fillAbout(doc, parent, opts = {}) {
     parent.appendChild(e);
     return e;
   };
-  add('div', 'rw-about-h', 'Rustwater');
+  add('div', 'rw-about-h', 'Palmjacked');
   add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
-  add('p', 'rw-about-p', 'Rustwater is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
-  add('p', 'rw-about-p', 'Rustwater is free and plays offline. It has no ads and no purchases.', 'about-offline');
+  add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
+  add('p', 'rw-about-p', 'Palmjacked is free and plays offline. It has no ads and no purchases.', 'about-offline');
   add('div', 'rw-about-h', 'Map');
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
   add('p', 'rw-about-p rw-about-dim', 'The map is built from OpenStreetMap data, used under the Open Database License (ODbL).');
   add('div', 'rw-about-h', 'Names');
-  add('p', 'rw-about-p', 'Streets and landmarks carry their real names from the map. Shop and business names are invented. Rustwater is not affiliated with any place shown.', 'about-names');
+  add('p', 'rw-about-p', 'Streets and neighborhoods carry their real names from the map. Landmark, hotel and business names are invented. Palmjacked is not affiliated with any place shown.', 'about-names');
   add('div', 'rw-about-h', 'Privacy');
-  add('p', 'rw-about-p', 'Rustwater makes no network requests while you play. Your progress and settings are saved on this phone only.', 'about-privacy');
+  add('p', 'rw-about-p', 'Palmjacked makes no network requests while you play. Your progress and settings are saved on this phone only.', 'about-privacy');
   const a = add('a', 'rw-about-link', 'Privacy page', 'about-privacy-link');
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
@@ -62,7 +62,7 @@ const ABOUT_CSS = `
 #boot .rw-abouttop b { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
 #boot .rw-aboutbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 16px 12px; -webkit-user-select: text; user-select: text; touch-action: pan-y; overscroll-behavior: contain; }
 #boot .rw-aboutbody p { margin: 0 0 8px; }
-#boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #3fd3c4); font-weight: 800; }
+#boot .rw-about-h { margin: 14px 0 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal, #19C3C0); font-weight: 800; }
 #boot .rw-about-h:first-child { margin-top: 4px; }
 #boot .rw-about-dim { color: var(--ui-dim, #b9c3d1); }
 #boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc9b5; font-weight: 700; }
@@ -106,7 +106,7 @@ export function createTitle(doc) {
     box.className = 'rw-aboutbox';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', 'About Rustwater');
+    box.setAttribute('aria-label', 'About Palmjacked');
     const top = doc.createElement('div');
     top.className = 'rw-abouttop';
     const t = doc.createElement('b');

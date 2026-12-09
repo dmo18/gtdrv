@@ -255,7 +255,7 @@ const CAM_CSS = `
   display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%;
   background: rgba(13, 17, 24, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); opacity: 0.75;
 }
-.rw-snapcam:active i { opacity: 1; background: rgba(226, 115, 58, 0.9); }
+.rw-snapcam:active i { opacity: 1; background: rgba(255, 138, 43, 0.9); }
 .rw-snapcam svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .rw-touch.rw-lefty ~ .rw-hud .rw-snapcam { top: calc(var(--rw-st, 0px) + 144px); }
 .rw-touch.rw-hidden ~ .rw-hud .rw-snapcam, .rw-touch.rw-full ~ .rw-hud .rw-snapcam, .rw-touch.rw-fan-open ~ .rw-hud .rw-snapcam,
