@@ -22,6 +22,14 @@ What:
 - The power slide starts at 40 percent of the shaped steer (was 70), growing with the input.
 - Sedan, first half second, half / 70 percent of the wheel: 90 mph 12 / 24 degrees (was 8 / 13), 110 mph 11 / 21 (was 7 / 12). Full wheel unchanged (41 / 37).
 
+## 0.25.1 (2026-12-09): RUN makes him run
+Owner: "The run button doesn't make him run."
+Still wrong:
+- Not played on a phone. Proof is node tests and a headless touch check (RUN pressed with the stick held: the walker sprints).
+What:
+- Found: RUN did sprint, but the run's pace rode on how far out the stick was: with the thumb half way out it was about 3 m/s, a jog, against a 1.6 m/s walk. Sprinting is now always the full run (5 m/s) in the stick's direction (`src/entities/onfoot.js`).
+- The breath lasts 20 s of running (was 8 s, after which a held RUN walked), and the walk eases into the run in about 0.17 s (was 0.25 s).
+
 ## 0.25.0 (2026-12-09): the power slide, a quick nose at high speed
 Owner, many times: steering not responsive enough, especially at high speed. Measured on 0.24.0 (sedan, Arcade / Standard, speed held): a full wheel at 110 mph turned the car 17 degrees in the first half second (39 deg/s); at 90 mph 21 degrees.
 Still wrong:
