@@ -128,11 +128,35 @@ function makeIcon(type, mat) {
   return icon;
 }
 
+// The marker sets keep every start and checkpoint slot made and hidden
+// (activities alone: about 360 objects, half of the scene's nodes), and
+// three.js updates the world matrix of hidden objects too, every frame.
+// The roots skip their hidden children instead: a skipped child is marked
+// so its subtree is updated in full the first frame it shows again.
+function updateShownOnly(force) {
+  if (this.matrixAutoUpdate) this.updateMatrix();
+  if (this.matrixWorldNeedsUpdate || force) {
+    if (this.matrixWorldAutoUpdate === true) {
+      if (this.parent === null) this.matrixWorld.copy(this.matrix);
+      else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+    }
+    this.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  const ch = this.children;
+  for (let i = 0; i < ch.length; i++) {
+    const c = ch[i];
+    if (c.visible) c.updateMatrixWorld(force);
+    else if (force) c.matrixWorldNeedsUpdate = true;
+  }
+}
+
 export function createMarkers(scene, opts = {}) {
   const g = geo();
   const seaY = opts.seaY ?? -0.6;
   const root = new THREE.Group();
   root.name = 'activity-markers';
+  root.updateMatrixWorld = updateShownOnly;
   scene.add(root);
 
   // --- Start markers -------------------------------------------------------
