@@ -32,8 +32,21 @@ export function createFlightProbe(game, opts = {}) {
   // The slowest call since the last recorded frame (goes with that frame).
   let frameName = '', frameMs = 0;
   let timed = 0;
+  // Where a played frame's time goes, on average since the start: each
+  // part's (a system's step, its drawing, the final draw) time summed over
+  // played frames. Indexes are handed out when a system is wrapped, never
+  // per frame; `cur` holds the frame in progress, kept only if it was played.
+  const PARTS = 96;
+  const partName = ['final draw'], partSum = new Float64Array(PARTS), cur = new Float64Array(PARTS);
+  const avg = { frames: 0, ms: 0, work: 0 };
+  const partOf = (name) => {
+    if (partName.length >= PARTS) return -1;
+    partName.push(name);
+    return partName.length - 1;
+  };
   const titleUp = () => !!(game.titleCam && game.titleCam.active);
-  function note(name, d) {
+  function note(name, d, ix = -1) {
+    if (ix >= 0) cur[ix] += d;
     const t = rec.total.ms;
     if (d > frameMs) { frameMs = d; frameName = name; }
     if (d > slow.allMs) { slow.allMs = d; slow.allName = name; slow.allAt = t; slow.allTitle = titleUp(); }
@@ -49,18 +62,20 @@ export function createFlightProbe(game, opts = {}) {
       for (const key of ['fixedUpdate', 'always']) {
         const f = sys[key];
         if (typeof f !== 'function') continue;
+        const ix = partOf(sys.name);
         sys[key] = function timed(dt) {
           const t = now();
-          try { return f.call(sys, dt); } finally { note(sys.name, now() - t); }
+          try { return f.call(sys, dt); } finally { note(sys.name, now() - t, ix); }
         };
       }
       // Its drawing work too (named apart: 'traffic draw').
       const r = sys.render;
       if (typeof r === 'function') {
         const label = sys.name + ' draw';
+        const ix = partOf(label);
         sys.render = function timedRender(alpha, dt) {
           const t = now();
-          try { return r.call(sys, alpha, dt); } finally { note(label, now() - t); }
+          try { return r.call(sys, alpha, dt); } finally { note(label, now() - t, ix); }
         };
       }
     }
@@ -93,6 +108,14 @@ export function createFlightProbe(game, opts = {}) {
     nearPed = ped;
   }
 
+  // The report's "where a frame goes" numbers: frame and own work average,
+  // the 6 largest parts (ms a played frame). Only when the report is made.
+  function partsAverage() {
+    const n = avg.frames;
+    const top = partName.map((name, i) => [name, partSum[i] / n]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return { frames: n, ms: avg.ms / n, work: avg.work / n, top };
+  }
+
   const probe = {
     rec,
     /** Every fixed step that ran (not paused). */
@@ -107,7 +130,9 @@ export function createFlightProbe(game, opts = {}) {
       const paused = !!game.paused || !!(game.titleCam && game.titleCam.active);
       // The last final draw (game.js), as one more part.
       if (game.lastDrawMs > frameMs) { frameMs = game.lastDrawMs; frameName = 'final draw'; }
+      if (game.lastDrawMs > 0) cur[0] += game.lastDrawMs;
       if (paused) {
+        cur.fill(0);
         wasPaused = true;
         steps = 0;
         frameName = '';
@@ -159,6 +184,13 @@ export function createFlightProbe(game, opts = {}) {
       f.ped = nearPed;
       f.sys = frameName;
       f.sysMs = frameMs;
+      avg.frames++;
+      avg.ms += f.ms;
+      avg.work += f.work;
+      for (let i = 0; i < partName.length; i++) {
+        partSum[i] += cur[i];
+        cur[i] = 0;
+      }
       frameName = '';
       frameMs = 0;
       rec.commit();
@@ -186,6 +218,7 @@ export function createFlightProbe(game, opts = {}) {
         settings: game.progress ? game.progress.settings : null,
         errors: errs,
         slowsys: slow.allMs > 0 ? slow : null,
+        parts: avg.frames > 0 ? partsAverage() : null,
         load: {
           titleMs: typeof window !== 'undefined' && window.__rwStartMs > 0 ? window.__rwStartMs : 0,
           playMs: game.playTapMs >= 0 ? game.playTapMs : -1,

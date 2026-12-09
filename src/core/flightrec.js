@@ -322,6 +322,10 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
       L.push(` ${r1(top.at[k] / 1000)} ${r0(top.ms[k])} ${top.steps[k]} ${r0(top.work[k])} ${r0(Math.abs(top.speed[k]) * MPH)} ${r0(top.x[k])} ${r0(top.z[k])} ${tagNames(top.tags[k]) || '-'} ${part}`);
     }
   }
+  if (info.parts) {
+    const q = info.parts;
+    L.push(`average frame since start: ${q.ms.toFixed(1)} ms, own work ${q.work.toFixed(1)} ms; largest parts (ms a frame): ${q.top.map((x) => `${x[0]} ${x[1].toFixed(1)}`).join(', ')}`);
+  }
   if (info.slowsys) {
     const q = info.slowsys;
     const when = q.allTitle ? 'behind the title' : `at ${r0(q.allAt / 1000)} s played`;
