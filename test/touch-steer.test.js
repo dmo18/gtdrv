@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dragSteer, createDragSteer, driveWeapons, nextInList, DRAG_FULL_PX, ROT_FULL_DEG, ROT_CORE_PX, WHEEL_SLACK,
+  dragSteer, createDragSteer, driveWeapons, nextInList, DRAG_FULL_PX, ROT_FULL_DEG, ROT_CORE_PX, WHEEL_SLACK, ROT_H_CAP,
 } from '../src/ui/wheel.js';
 import { WEAPONS, WEAPON_IDS, createArms } from '../src/core/weapons.js';
 import { pickWeapon } from '../src/ui/combathud.js';
@@ -69,7 +69,9 @@ test('rotation about the center: dragging down the right side turns right, up th
 });
 
 test('whichever is larger: rotation leads only when it agrees with the horizontal travel', () => {
-  assert.equal(dragSteer(10, 17, 0), 0.5); // agree: rotation (0.5) beats travel (0.13)
+  assert.ok(near(dragSteer(10, 6, 0), 6 / ROT_FULL_DEG)); // agree: rotation (0.18) beats travel (0.13)
+  // (0.25.4, deliberate: a sideways slide near the hub counts at most ROT_H_CAP times its travel; was 0.5 here)
+  assert.ok(near(dragSteer(10, 17, 0), ROT_H_CAP * 10 / DRAG_FULL_PX));
   assert.ok(near(dragSteer(10, -17, 0), 10 / DRAG_FULL_PX)); // disagree: travel wins
   assert.equal(dragSteer(0, 17, 20), 0.5); // a mostly vertical move may rotate alone
   assert.equal(dragSteer(1, -17, 1), 1 / DRAG_FULL_PX); // a mostly sideways one may not

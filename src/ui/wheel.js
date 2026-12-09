@@ -92,6 +92,7 @@ export const DRAG_FULL_PX = 80;
 export const WHEEL_SLACK = 0.1; // share of full travel held past the stop
 export const ROT_FULL_DEG = 34;
 export const ROT_CORE_PX = 40;
+export const ROT_H_CAP = 2; // a sideways slide's rotation counts at most this many times its travel
 export const ROT_HUB_PX = 12; // inside this no rotation is measured at all
 export const CURL_STEP_PX = 6; // the thumb's path is sampled this far apart
 export const CURL_SAMPLES = 7; // samples over which the curl is read (the first half's direction against the second's)
@@ -118,7 +119,11 @@ export function dragSteer(dx, rotDeg, dy = 0, sensitivity = 1, turning = 0) {
   if (Math.abs(r) > Math.abs(h)) {
     const agree = h !== 0 && (r > 0) === (h > 0);
     const vertical = Math.abs(dx) * 2 <= Math.abs(dy);
-    if (agree || vertical) return r;
+    if (vertical) return r;
+    // A mostly sideways slide close to the hub turns a lot of angle for a
+    // little travel: it counts at most ROT_H_CAP times its travel (the
+    // touch test, left-handed at 748x360: 0.37 of full lock per 10 px).
+    if (agree) return Math.abs(r) > ROT_H_CAP * Math.abs(h) ? ROT_H_CAP * h : r;
   }
   return h;
 }

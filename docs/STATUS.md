@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.30.1 (2026-12-09): no steering jump near the wheel's hub
+Owner, on the steering: "slow and glitchy".
+Still wrong:
+- Not played on a phone. Proof is the touch test (309 of 309 checks at the owner's phone sizes, both hands) and node tests.
+What:
+- The publish gate's touch test failed: left-handed wheel at 748x360 with GAS held, a sideways thumb slide close to the wheel's hub jumped 0.37 of full lock per 10 px (three jumps over the 0.34 limit). Near the hub a little travel is a lot of angle, and the wheel counted it as a turn of the wheel. A mostly sideways slide's rotation now counts at most twice its travel (`ROT_H_CAP` in `src/ui/wheel.js`). A thumb going round the wheel (its path curls) and an up or down drag on the rim count as before.
+
+
+
+
 ## 0.30.0 (2026-12-09): smoother on slow and fast-screen phones
 - On a 90 to 144 Hz screen the loop drew on every refresh: 120 pictures a second on a 120 Hz phone from 60 simulation steps, about twice the GPU work, heat and battery of 60, for in-between pictures. Low and Normal now draw at most 60 a second (`getPace` in `src/core/loop.js`; `game.js`): a refresh is skipped while the last drawn frame is younger than 1/60 s less 0.6 of a refresh, so 60 and 90 Hz screens still draw every refresh, 120 Hz draws 60 and 144 Hz 72. High (a phone the first-run probe found fast, or the player's choice) draws every refresh as before.
 - Adaptive resolution now judges 60 a second frames on those screens, so the saved GPU time can go to a sharper picture.
