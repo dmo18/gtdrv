@@ -7,6 +7,10 @@
 const STEP = 3; // m between candidate rings
 const RING = 12; // candidates on the first ring; later rings scale with radius
 export const SIDEWALK = 6; // m from a road that still counts as sidewalk
+// Busted or knocked out: a safehouse takes the player in only when it is
+// this close (m); further away they are let go nearby instead, so a bust
+// never sends them back across the map to the start.
+export const HOME_NEAR = 250;
 
 function dry(city, x, z) {
   if (!city) return true;

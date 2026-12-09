@@ -13,7 +13,7 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.23.1 (2026-12-09): much more responsive steering
+## 0.23.2 (2026-12-09): much more responsive steering
 
 Owner: "You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." The car model already turns hard on full input (2.6 g at 60 mph), so the gain is in how little thumb it takes to get there:
 - Wheel style: turning the wheel reaches full lock after 34 degrees of thumb rotation (was 60). Straight slides stay at 80 px (shorter travel let a turn low on the wheel kick the wrong way past the steer-ratio limit).
@@ -22,6 +22,16 @@ Owner: "You turn the wheel and the car still doesn't turn enough. It needs to be
 - The front wheels follow the thumb faster: Arcade player lockRate 18, returnRate 16 full locks per second (was 12 and 12). Service vehicles keep their own slower wheel.
 - Kept on purpose: the highway input shaping (Standard 1.4 at 70 mph) and the full-input turn (TURN_G). Making the shaping 1.2 or linear, or raising TURN_G 15 %, broke the thumb driver's lane changes at 65 and 90 mph (overshoots, never settled) and the steering envelope bands, so high speed stays controllable.
 - Tests: pins updated deliberately in steering, touch-steer, handling-bands and feel tests (heavy truck wheel-to-yaw now 0.100 s, was over 0.105). `npm run test:ci` all pass; not played on a phone yet.
+## 0.23.1 (2026-12-09): busted, reload and respawn
+
+D: being pulled over or busted reset everything and put him back at the start line; reload did nothing; respawn must work.
+What:
+- Busted (3 stars and up) now lets you go close to where it happened. A safehouse takes you in only when it is within 250 m (`HOME_NEAR`, src/core/respawn.js); before, the nearest open safehouse won from anywhere, and early on that is Room 6 by the start. The same rule now covers being knocked out.
+- Pulled over (1 or 2 stars) costs nothing: the flow run is kept. Busted costs the small fine plus a share of the unbanked flow run, like a hard crash (`flow.bust`), never the whole run. The police now say which it was (`busted` event: 'warning' or 'arrest'). Missions and street events still treat either as a fail, as before.
+- RELOAD always answers on the HUD: "Reloading", "Magazine full" (the usual case with unlimited ammo, which used to look like a dead button), "Nothing to reload" for the wrench. The reload itself already worked.
+- RESPAWN in a car or boat also clears a jump in progress (the stunt flight, ramp height, body tilt) and, when no road is within 150 m, looks out to 600 m before leaving the craft behind.
+Still wrong:
+- Not played by hand on a phone. Proof is node tests (bust, reload-respawn, loop-systems) and a headless Chromium probe of the RELOAD and RESPAWN buttons.
 
 ## 0.23.0 (2026-12-09): hidden full reset in About
 

@@ -78,3 +78,32 @@ test('H4 reload button path: input reload starts it, ammo refills, blocked when 
   g.combat.fixedUpdate(DT);
   assert.equal(started, 1, 'blocked when full');
 });
+
+test('RELOAD always answers: a line for full, empty-handed and already reloading', async () => {
+  const { reloadRefusal } = await import('../src/core/weapons.js');
+  const arms = createArms();
+  arms.mag.pistol = WEAPONS.pistol.mag;
+  assert.equal(reloadRefusal(arms, 'pistol'), 'Magazine full');
+  assert.equal(reloadRefusal(arms, 'wrench'), 'Nothing to reload');
+  arms.mag.pistol = 1;
+  assert.equal(reloadRefusal(arms, 'pistol'), '');
+  assert.equal(startReload(arms, 'pistol'), true);
+  assert.equal(reloadRefusal(arms, 'pistol'), 'Reloading');
+  // The game says so on the HUD, both when it starts and when it cannot.
+  const g = game();
+  const toasts = [];
+  g.hud = { toast: (t) => toasts.push(t) };
+  const w = g.player.walker;
+  w.arms.weapon = 'pistol';
+  w.arms.mag.pistol = WEAPONS.pistol.mag;
+  g.input.press('reload'); g.input.release('reload');
+  g.combat.fixedUpdate(DT); g.input.endStep();
+  assert.equal(w.arms.reloading, null);
+  assert.ok(toasts.some((t) => t.endsWith('Magazine full')), toasts.join('|'));
+  w.arms.mag.pistol = 2;
+  g.input.press('reload'); g.input.release('reload');
+  g.combat.fixedUpdate(DT); g.input.endStep();
+  assert.equal(w.arms.reloading, 'pistol');
+  assert.ok(toasts.some((t) => t.endsWith('Reloading')), toasts.join('|'));
+  for (const t of toasts) assert.ok(!/[–—]/.test(t), t);
+});

@@ -40,7 +40,7 @@ import {
   createHeat, resetHeat, updateHeat, updateCatch, bustFine, escapeReward, HEAVY_SPEEDING,
   CORNER_DIST, CORNER_TIME, BUST_ARREST,
 } from '../core/heat.js';
-import { findRespawnSpot } from '../core/respawn.js';
+import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
 export * from '../core/heat.js';
@@ -1970,18 +1970,19 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (v.cop) v.cop.ram = false;
   }
 
-  // Let go after an arrest: at the nearest open safehouse (in a car: its
-  // car start by the bays; on foot: its door), else at a curbside spot
-  // clear of the police. The car comes along. Not during a story mission:
-  // its retry puts the player at the checkpoint (systems/story.js). True
-  // when the player was moved.
+  // Let go after an arrest, close to where it happened: at the nearest open
+  // safehouse only when it is within HOME_NEAR m (in a car: its car start by
+  // the bays; on foot: its door), else at a curbside spot nearby, clear of
+  // the police. Never across the map back to the start. The car comes
+  // along. Not during a story mission: its retry puts the player at the
+  // checkpoint (systems/story.js). True when the player was moved.
   function releaseAfterBust() {
     const p = game.player, pv = p.vehicle, w = p.walker;
     lastBust.home = false;
     if (game.story && game.story.active) return false;
     const col = game.collision;
     let x = p.x, z = p.z, h = pv ? pv.heading : p.heading || 0, found = false;
-    if (game.homeSpot && game.homeSpot(bustHome, p.x, p.z)) {
+    if (game.homeSpot && game.homeSpot(bustHome, p.x, p.z) && Math.hypot(bustHome.x - p.x, bustHome.z - p.z) <= HOME_NEAR) {
       const car = !!pv && Number.isFinite(bustHome.sx) && Number.isFinite(bustHome.sz);
       x = car ? bustHome.sx : bustHome.x;
       z = car ? bustHome.sz : bustHome.z;
@@ -2036,7 +2037,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     resetHeat(heat, 6);
     if (ev && ev.emit) {
       ev.emit('fail', 'Busted');
-      ev.emit('busted');
+      ev.emit('busted', 'arrest');
     }
     endChase();
     const moved = releaseAfterBust();
@@ -2652,7 +2653,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (game.hud && game.hud.toast) game.hud.toast('Pulled over! Off with a warning.', 3);
         if (ev && ev.emit) {
           ev.emit('fail', 'Pulled over');
-          ev.emit('busted');
+          ev.emit('busted', 'warning');
           ev.emit('progress');
         }
         endChase();
