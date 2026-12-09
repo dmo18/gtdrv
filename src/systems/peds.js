@@ -6,11 +6,12 @@
 // The first half of this file is a pure core (createPed / stepPed) that
 // runs in node tests. The second half is the game system that spawns,
 // recycles and draws them.
-import { angleDiff, clamp, TAU } from '../core/rng.js';
+import { angleDiff, clamp, TAU, createRng } from '../core/rng.js';
 import { groundFn, groundOf } from '../world/ground.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { craftBox } from '../entities/onfoot.js';
-import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setPersonCheap, personGeometry, PERSON_PALETTES } from '../render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setPersonCheap, personGeometry, dressPerson, lookReady, PERSON_PALETTES, LOOKS_BY_ZONE } from '../render/personmesh.js';
+import { ZONE_SHARE } from '../render/personlooks.js';
 import { createCrowd } from '../render/crowd.js';
 import { tierFor } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
@@ -1349,6 +1350,30 @@ export function createPeds(game, { max = 30 } = {}) {
     return staged.length;
   }
 
+  // Clothes for a new walker from the place it appears in (render/personlooks.js):
+  // swimwear and sundresses on the sand, suits downtown, joggers in the parks;
+  // never swimwear off the beach. A private random source, so the walkers'
+  // own rolls (game.rng) are the same as before. Only looks whose bodies are
+  // built already are used: dressing never builds inside a step.
+  const lookRng = createRng(0x7ea5e1);
+  const STREET_LOOKS = [], SHORE_LOOKS = [], SAND_LOOKS = [];
+  for (let i = 0; i < PERSON_PALETTES.length; i++) {
+    const z = PERSON_PALETTES[i].zone;
+    if (z !== 'beach') STREET_LOOKS.push(i);
+    SHORE_LOOKS.push(i);
+    if (z !== 'city') SAND_LOOKS.push(i); // no suits on the sand
+  }
+  function dressFor(slot, block, street = false) {
+    if (!game.scene || !block) return;
+    const d = street ? '' : block.district;
+    const sand = block.lot !== undefined && d === 'beach';
+    const share = ZONE_SHARE[sand ? 'beachLot' : d];
+    let list = sand ? SAND_LOOKS : d === 'beach' ? SHORE_LOOKS : STREET_LOOKS;
+    if (share && lookRng.next() < share[1]) list = LOOKS_BY_ZONE[share[0]];
+    const pal = PERSON_PALETTES[list[Math.floor(lookRng.next() * list.length)]];
+    if (pal && lookReady(pal)) dressPerson(slot.mesh, pal);
+  }
+
   function freeSlot() {
     for (let i = 0; i < slots.length; i++) if (!slots[i].ped.active) return slots[i];
     if (slots.length >= max) return null;
@@ -1499,9 +1524,11 @@ export function createPeds(game, { max = 30 } = {}) {
     }
     onBlock[block.id]++;
     active++;
+    dressFor(slot, block);
     if (kind === 'chat') {
       const other = freeSlot();
       if (other && (!game.actors || addActor(game, other.ped))) {
+        dressFor(other, block);
         takeSpawn(game);
         pairWith(ped, other.ped);
         onBlock[block.id]++;
@@ -1758,6 +1785,7 @@ export function createPeds(game, { max = 30 } = {}) {
     b.taken = true;
     onBlock[line.id]++;
     active++;
+    dressFor(slot, line);
     slot.mesh.visible = true;
     return true;
   }
@@ -1818,6 +1846,7 @@ export function createPeds(game, { max = 30 } = {}) {
     onBlock[block.id]++;
     active++;
     scarePed(ped, fx, fz, time);
+    dressFor(slot, block, true); // a driver who bailed out: street clothes
     slot.mesh.visible = true;
     return ped;
   }

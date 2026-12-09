@@ -27,14 +27,18 @@ function colorsOf(L) {
     TMP.setHex(hex);
     c[i * 3] = TMP.r; c[i * 3 + 1] = TMP.g; c[i * 3 + 2] = TMP.b;
   };
-  const longSleeve = L.outfit !== 'tee' && L.outfit !== 'tank';
-  put(0, L.shirt);
-  put(1, L.trousers);
-  put(2, L.legs === 'shorts' ? L.skin : L.trousers);
+  const o = L.outfit;
+  const bare = o === 'tank' || o === 'sundress' || o === 'swim' || o === 'bikini';
+  const longSleeve = o !== 'tee' && !bare;
+  // Swimwear: the chest is skin (a two-piece reads as its top color, the
+  // way it catches the eye from afar); a sundress colors the thighs.
+  put(0, o === 'swim' ? L.skin : L.shirt);
+  put(1, o === 'sundress' ? L.shirt : L.legs === 'bare' ? L.skin : L.trousers);
+  put(2, L.legs === 'long' ? L.trousers : L.skin);
   put(3, L.skin);
-  put(4, L.hairStyle === 'cap' || L.hairStyle === 'beanie' ? L.hat : L.hairStyle === 'bald' ? L.skin : L.hair);
-  put(5, L.shoes);
-  put(6, L.outfit === 'tank' ? L.skin : L.shirt);
+  put(4, L.hairStyle === 'cap' || L.hairStyle === 'beanie' || L.hairStyle === 'sunhat' ? L.hat : L.hairStyle === 'bald' ? L.skin : L.hair);
+  put(5, L.shoeStyle === 'sandal' ? L.skin : L.shoes);
+  put(6, bare ? L.skin : L.shirt);
   put(7, longSleeve ? L.shirt : L.skin);
   L.crowdCols = c;
   return c;

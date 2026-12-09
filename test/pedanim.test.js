@@ -176,3 +176,31 @@ test('crowd: a page that starts on Low makes coarser parts, the default stays', 
   assert.ok(low.mesh.geometry.attributes.color, 'vertex colors for the shared program');
   assert.ok(CROWD_PART_TRIANGLES_LOW < CROWD_PART_TRIANGLES);
 });
+
+test('beach city looks: zones, swimwear, prints, hats, accessories; a pooled figure re-dresses cleanly', async () => {
+  const { LOOKS_BY_ZONE, dressPerson, lookReady } = await import('../src/render/personmesh.js');
+  const { SKIN_TONES } = await import('../src/render/personlooks.js');
+  assert.ok(PERSON_PALETTES.length >= 40);
+  for (const z of ['beach', 'city', 'park']) assert.ok(LOOKS_BY_ZONE[z].length >= 3, z);
+  const has = (f) => PERSON_PALETTES.some(f);
+  for (const o of ['swim', 'bikini', 'sundress', 'jacket']) assert.ok(has((p) => p.outfit === o), o);
+  for (const h of ['sunhat', 'curly', 'bun', 'bald', 'cap', 'long']) assert.ok(has((p) => p.hairStyle === h), h);
+  assert.ok(has((p) => p.pattern === 'floral') && has((p) => p.glasses) && has((p) => p.bag === 'back') && has((p) => p.bag === 'hand') && has((p) => p.tie));
+  assert.ok(new Set(PERSON_PALETTES.map((p) => p.skin)).size >= 20 && SKIN_TONES.length >= 14);
+  // Swimwear only in the beach zone.
+  for (const p of PERSON_PALETTES) if (p.outfit === 'swim' || p.outfit === 'bikini') assert.equal(p.zone, 'beach');
+  // Re-dress: same bind state as a figure made in the new look.
+  const a = PERSON_PALETTES[LOOKS_BY_ZONE.city[0]], b = PERSON_PALETTES[LOOKS_BY_ZONE.beach[0]];
+  const m = createPersonMesh(a);
+  updatePersonMesh(m, { x: 5, z: 2, px: 5, pz: 2, heading: 0.7, pheading: 0.7, moving: true, speed: 1.4, stride: 1, act: 'walk', life: 'ok' }, 1);
+  assert.ok(lookReady(b));
+  assert.equal(dressPerson(m, b), true);
+  assert.equal(dressPerson(m, b), false, 'already dressed');
+  assert.equal(m.position.x, 5);
+  const fresh = createPersonMesh(b);
+  const P = m.userData.person, F = fresh.userData.person;
+  assert.equal(P.skin.geometry, F.skin.geometry);
+  assert.ok(Math.abs(m.scale.y - fresh.scale.y) < 1e-9 && Math.abs(P.az - F.az) < 1e-9);
+  const ia = P.skin.skeleton.boneInverses, ib = F.skin.skeleton.boneInverses;
+  for (let i = 0; i < ia.length; i++) for (let k = 0; k < 16; k++) assert.ok(Math.abs(ia[i].elements[k] - ib[i].elements[k]) < 1e-6);
+});
