@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
+import { TIERS } from '../src/core/tiers.js';
 
 let chromium;
 try {
@@ -98,6 +99,31 @@ try {
     return { p0, p1: n(), shot };
   });
   check(shots.shot > 0 && shots.p1 === shots.p0 && shots.p1 <= 60, `Miami: shots fired compile no shader program, at most 60 in all (${shots.shot} shots, ${shots.p0} -> ${shots.p1})`);
+  // A phone that boots at Low (the saved setting, as the first-run probe
+  // stores it): the street view at the start place keeps to the Low row of
+  // the tier table (src/core/tiers.js: calls, triangles, shader programs),
+  // so new art scales down on Low or fails here.
+  const low = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  low.on('pageerror', (e) => errors.push('low: ' + String(e)));
+  low.on('request', (r) => requests.push(r.url()));
+  await low.addInitScript(() => {
+    localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 0.75, qualityBenchmarked: true } }));
+  });
+  await low.goto(`http://127.0.0.1:${port}/?autostart`);
+  await low.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 90000 });
+  await low.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 60000 });
+  const lowView = await low.evaluate(() => {
+    const g = window.__rw;
+    for (let i = 0; i < 120; i++) g.step(1 / 60);
+    g.draw(1, 0);
+    g.draw(1, 0);
+    const info = g.renderer.info;
+    return { q: g.quality, calls: info.render.calls, tris: info.render.triangles, programs: info.programs ? info.programs.length : 0 };
+  });
+  await low.close();
+  const L = TIERS.Low;
+  check(lowView.q < 1 && lowView.calls <= L.calls && lowView.tris <= L.triangles && lowView.programs <= L.programs,
+    `Low boot keeps to the Low budget (quality ${lowView.q}: ${lowView.calls} of ${L.calls} calls, ${Math.round(lowView.tris / 1000)}k of ${L.triangles / 1000}k triangles, ${lowView.programs} of ${L.programs} programs)`);
   const external = requests.filter((u) => !u.startsWith(`http://127.0.0.1:${port}/`) && !u.startsWith('data:') && !u.startsWith('blob:'));
   check(external.length === 0, `no outside network requests (${external.length})`);
   check(errors.length === 0, `no page errors (${errors.length})`);

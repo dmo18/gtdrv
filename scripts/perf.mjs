@@ -32,6 +32,18 @@ await page.addInitScript(() => {
   };
   requestAnimationFrame(tick);
 });
+// RW_QUALITY below 1: the saved setting says Low before the page loads,
+// as on a phone that boots at Low (Low paint and crowd, no Normal shader
+// programs compiled first and then switched).
+if (process.env.RW_QUALITY && Number(process.env.RW_QUALITY) < 1) {
+  await page.addInitScript((q) => {
+    try {
+      localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } }));
+    } catch {
+      /* no storage: measured as set after load */
+    }
+  }, Number(process.env.RW_QUALITY));
+}
 // Optional extra query, e.g. `node scripts/perf.mjs map=island` (the
 // default page is the Miami map).
 const extra = process.argv[2] ? '&' + process.argv[2] : '';
@@ -165,7 +177,7 @@ const out = await page.evaluate(([startGaps, breakdown, service, quality, at]) =
 }, [startGaps, !!process.env.RW_BREAKDOWN, !!process.env.RW_SERVICE, quality, process.env.RW_AT ? process.env.RW_AT.split(',').map(Number) : null]);
 console.log(JSON.stringify(out, null, 1));
 // Budget of the street view by tier (PLAN_V3 section 7, 0.9.0).
-const BUDGET = { 0.75: null, 1: { calls: 210, tris: 295000, name: 'Normal' }, 1.25: { calls: 270, tris: 425000, name: 'High' } }[quality];
+const BUDGET = { 0.75: { calls: 130, tris: 120000, name: 'Low' }, 1: { calls: 210, tris: 295000, name: 'Normal' }, 1.25: { calls: 270, tris: 425000, name: 'High' } }[quality];
 if (BUDGET) {
   const ok = (v) => v.calls <= BUDGET.calls && v.triangles <= BUDGET.tris;
   console.log(`${BUDGET.name} budget ${BUDGET.calls} calls, ${BUDGET.tris / 1000}k triangles: day ${out.day.calls} / ${(out.day.triangles / 1000).toFixed(0)}k ${ok(out.day) ? 'ok' : 'OVER'}, night ${out.night.calls} / ${(out.night.triangles / 1000).toFixed(0)}k ${ok(out.night) ? 'ok' : 'OVER'}; ${out.programs} programs`);

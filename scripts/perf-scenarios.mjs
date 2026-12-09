@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { buildGame, serve } from './build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const LAUNCH_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'];
+export const LAUNCH_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'];
 
 // ---------------------------------------------------------------------------
 // Budgets (pure; docs/PERF.md is the data)
@@ -107,7 +107,7 @@ export function profileGroups(profile) {
 // ---------------------------------------------------------------------------
 // Runs before the game: records when the loop starts and the first draw, and (cfg.sys) wraps
 // every system's calls so each step's time can be split by system.
-function initHook(cfg) {
+export function initHook(cfg) {
   const P = (window.__rwProf = { startMs: 0, firstDrawMs: 0, programsAtFirstDraw: 0, names: [], cur: null, curDraw: null, first: null, firstStep: 0 });
   let game;
   Object.defineProperty(window, '__rw', {
@@ -168,7 +168,7 @@ function initHook(cfg) {
 }
 
 // Installed after the start: helpers the scenarios and probes use. The loop is stopped.
-function installHelpers() {
+export function installHelpers() {
   const g = window.__rw, P = window.__rwProf;
   g.loop.stop();
   for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
@@ -305,7 +305,12 @@ function installHelpers() {
         if (c > bm) { bm = c; bi = k; }
       }
       coreSum += Math.max(0, ms - sum);
-      if (i >= 120 && ms > 4) { over4++; blame[bm >= ms * 0.3 ? bi : ns]++; }
+      if (i >= 120 && ms > 4) {
+        over4++;
+        blame[bm >= ms * 0.3 ? bi : ns]++;
+        // (A user timing entry, so a trace of the run shows what else ran then.)
+        if (performance.measure) performance.measure('rw-slow-step', { start: t0, end: t0 + ms });
+      }
       if (i % cfg.drawEvery === 0) {
         P.curDraw.fill(0);
         const t1 = now();
@@ -404,7 +409,7 @@ async function loadChromium() {
   }
 }
 
-async function openPage(browser, url, { throttle = 1, sys = false, profile = false } = {}) {
+export async function openPage(browser, url, { throttle = 1, sys = false, profile = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
@@ -486,7 +491,7 @@ function printReport(res) {
     ['probe', 'new prog', 'new geom', 'base draw', 'worst draw', 'worst step', 'over 16ms (draws, steps)']));
   console.log('\nScenarios (ms per step; wrappers add a few microseconds a call)');
   const sc = Object.entries(res.scenarios);
-  console.log(table(sc.map(([k, r]) => (r.skipped ? [k, r.skipped] : [k, r.seconds, r.meanMs, r.p99Ms, r.worstMs, r.over4PerMin, r.drawMedianMs, r.tilesBuilt, r.tilesDropped, r.worstSliceMs, r.liveVehicles])),
+  console.log(table(sc.map(([k, r]) => (r.skipped ? [k, r.skipped, '', '', '', '', '', '', '', '', ''] : [k, r.seconds, r.meanMs, r.p99Ms, r.worstMs, r.over4PerMin, r.drawMedianMs, r.tilesBuilt, r.tilesDropped, r.worstSliceMs, r.liveVehicles])),
     ['scenario', 'sim s', 'mean', 'p99', 'worst', '>4ms/min', 'draw med', 'built', 'dropped', 'slice', 'vehicles']));
   for (const [k, r] of sc) {
     if (r.skipped) continue;

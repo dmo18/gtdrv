@@ -13,6 +13,11 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.24.2 (2026-12-09): Low is guarded in CI
+- The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
+- `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
+- `scripts/perf-scenarios.mjs`: a skipped scenario no longer crashes the report. Traced: the frame budget miss (steps over 4 ms) is the test machine's software GPU taking the CPU after each draw. With drawing off the same 30 s drive has none (worst step 2.7 ms), so no game code change.
+
 ## 0.24.1 (2026-12-09): speed check on CI green again
 - The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.
 
