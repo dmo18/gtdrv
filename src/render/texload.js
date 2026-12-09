@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { paintNamed } from './textures.js';
+import { setDetailPixels } from './hullkit.js';
 
 // The worker file sits next to game.js (scripts/build.mjs builds it).
 const WORKER_URL = './texworker.js';
@@ -52,17 +53,31 @@ export function startBaseTextures(seed, cap = 0) {
   }
   let result = null;
   const promise = new Promise((resolve) => {
-    const done = (r) => {
-      result = r;
+    let based = false;
+    const stop = () => {
       clearTimeout(timer);
       worker.terminate();
+    };
+    const done = (r) => {
+      if (based) return;
+      based = true;
+      result = r;
       resolve();
     };
-    const timer = setTimeout(() => done(null), GIVE_UP_MS);
-    worker.onmessage = (ev) => done(ev.data && ev.data.ok ? ev.data : null);
+    const timer = setTimeout(() => { done(null); stop(); }, GIVE_UP_MS);
+    // Two answers: the base set, then the craft detail pixels.
+    worker.onmessage = (ev) => {
+      const d = ev.data;
+      if (d && 'detail' in d) {
+        if (d.detail) setDetailPixels(d.detail);
+        done(null);
+        stop();
+      } else done(d && d.ok ? d : null);
+    };
     worker.onerror = (e) => {
       if (e && e.preventDefault) e.preventDefault();
       done(null);
+      stop();
     };
     worker.postMessage({ seed, cap });
   });

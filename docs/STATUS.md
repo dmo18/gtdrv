@@ -4,6 +4,9 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.32.2 (2026-12-09): the craft detail texture is painted off the main thread
+- The first tank, boat or aircraft body built (often behind the title, and in D's phone report the slowest part since the start) painted the shared craft detail texture first: about 50 ms of desktop time, several times that on a phone. The texture worker now paints those pixels too, right after the base textures, and hands them over (`setDetailPixels` in `src/render/hullkit.js`, second answer in `src/render/texworker.js` and `src/render/texload.js`). The same function and seed (`DETAIL_SIZE`, `DETAIL_SEED`), so the same pixels. Without the worker, or if a craft is built before they arrive, the main thread paints them as before.
+- Checked in headless Chromium: the detail answer arrives about 80 ms after the base set. Test: `test/texload-detail.test.js`.
 ## 0.32.1 (2026-12-09): the feedback report says how long loading took
 - A new report line: `load: title ready at X s, every shader ready at Y s, Play took Z ms, N programs` (page times from `window.__rwStartMs`, `graphics.warmAt`, `game.playTapMs` set around `finishWarm` in `main.js`). Load time on a real phone could not be measured before (headless runs compile shaders in software).
 - Headless at 1x: title 3.5 s, every shader 7.0 s, Play 44 ms, 46 programs. A long frame whose slowest part is small (for example "final draw 3") spent its time outside the game's code, in the GPU or the page.
