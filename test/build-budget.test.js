@@ -56,10 +56,16 @@ const stageOf = (r, keys) => {
 // the rest of the suite running beside it (npm test runs files in
 // parallel): a regression of about 1.7 times in a stage, or 1.5 times in
 // the whole build, fails.
+// Roads, measured again 2026-12-09 (0.24.1): 1.86 to 2.29 on a quiet
+// 4 core box, 2.36 best of six on the CI runner. The stage gained two
+// passes after the 1.9 limit was set (collapsePairs and harmonizeStreets,
+// together about 45 percent of it by a CPU profile; both trimmed in
+// 0.14.1 with no change in output), so the old limit read every run as a
+// regression. New limit 3.0: about 1.3 times the slowest value seen.
 const TOTAL_LIMIT = 22;
 const STAGES = {
   land: [['land.coast', 'land.fill', 'land.votes', 'land.walls', 'land.water', 'land'], 1.9],
-  roads: [['graph', 'network'], 1.9],
+  roads: [['graph', 'network'], 3.0],
   shore: [['shore.stamp', 'shore.field', 'shore'], 3.2],
   buildings: [['blocks', 'buildings'], 5.4],
   infill: [['infill.stamp', 'infill.masks', 'infill.plan', 'infill'], 4.6],
