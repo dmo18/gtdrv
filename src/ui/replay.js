@@ -20,7 +20,7 @@ const CSS = `
 @media (max-width: 560px) { .rw-rp-track { width: 72px; } }
 `;
 
-/** h: { pause(), slow(), exit() }. */
+/** h: { pause(), slow(), exit(), clip() }. */
 export function createReplayUi(doc, h) {
   if (!doc || !doc.body || !doc.createElement) return null;
   ensureUiTokens(doc);
@@ -58,6 +58,9 @@ export function createReplayUi(doc, h) {
   const shot = mk('b', '', info, '');
   shot.dataset.role = 'rp-shot';
   const fill = mk('i', '', mk('div', 'rw-rp-track', info));
+  // SHARE CLIP: records the clip once (REC), then SHARE sends the video file.
+  const clip = button(bar, 'CLIP', 'Record this replay as a video to share', () => { if (h.clip) h.clip(); }, 'rp-clip');
+  clip.classList.add('rw-ui-primary');
   const exit = button(bar, '', 'Leave the replay', () => h.exit(), 'rp-exit');
   exit.innerHTML = uiIcon('close');
   exit.appendChild(mk('span', '', null, 'EXIT'));
@@ -65,6 +68,13 @@ export function createReplayUi(doc, h) {
   return {
     root,
     show(on) { root.classList.toggle('rw-rp-on', !!on); },
+    /** 'idle' (CLIP), 'rec' (recording, disabled) or 'ready' (SHARE). */
+    setClip(state) {
+      clip.disabled = state === 'rec';
+      clip.textContent = state === 'rec' ? 'REC' : state === 'ready' ? 'SHARE' : 'CLIP';
+      clip.setAttribute('aria-label', state === 'rec' ? 'Recording the clip' : state === 'ready' ? 'Share the clip' : 'Record this replay as a video to share');
+      clip.dataset.state = state;
+    },
     // Only what changed is written (no per-frame work otherwise).
     set(shotName, k, isPaused, isSlow) {
       if (shotName !== shown) { shown = shotName; shot.textContent = shotName; }
