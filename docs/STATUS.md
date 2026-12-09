@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.26.0 (2026-12-09): driving in two seconds
+Owner rule: "First 30 seconds: player is driving almost immediately. No forced registration, long intros or early purchase prompts."
+Measured before (headless, 915x412, new game on South Beach): after Start, a 5.5 s camera shot with no controls, a 3.5 s blend, then a steering question that paused the game. Control came about 9 s of game time after Start, and the first drive waited on a choice.
+What:
+- Quick start (`src/core/introreel.js` `QUICK_*`, `drive()`): every new game's Play gets one 2.5 s swoop down to the car with the HUD and controls up from the first frame, no SKIP and no reel line. GAS (over 0.2) or a real steer (over 0.35) ends it at once with a 0.6 s blend; untouched it blends back in 1.2 s. The cold open (A1) still starts as the camera blends back. The 20 s reel stays in the code for a later trailer or attract mode.
+- No steering question before the first drive: the game starts on the Wheel and a 3 s toast says "Steering: Wheel. Change it in Settings." once (`menu.noteSteering`). `menu.maybeAskSteering` is kept (menu-test uses it).
+- Measured after (same probe): HUD and controls up at once after Start, GAS held at about 2 s wall time ended the swoop and the car was at 48 mph 15 s later, no pause.
+Still wrong: not tried on a phone; the swoop's first frames may sit behind a palm on other starts.
+
+
+
 ## Release rule
 
 Every publish bumps the version: `version` in package.json and android/package.json (patch number for fixes, minor number for a new batch of features), `VERSION_CODE` and `VERSION_NAME` in android/native/version.properties, and the version shows on the splash screen and in the pause menu.
@@ -23,6 +34,19 @@ What:
 - Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
 - People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
 - Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+## 0.25.4 (2026-12-09): faster load, lighter Low
+- The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
+- Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
+- The first-run speed probe skips frames while bodies are still being built, so it does not read the extra work as a slow phone.
+- Low uploads big pictures at half size (`setTextureCap` in `src/render/textures.js`, the Low row's textureCap 512, set at boot from the saved setting): the sign atlas and its glow map go from 1024 by 2048 to 512 by 1024. Textures at the start on Low: about 32 MB before, 17 MB now (estimate, RGBA with mipmaps). A phone the first-run probe moves to Low gets it from its next launch.
+- Map data files ship as `JSON.parse` of one string instead of a JS object literal (`scripts/build.mjs` jsonParsePlugin): V8 parses JSON about twice as fast (a region file: 13 ms against 24 ms in node). Chunks 7 percent bigger raw, about 1 percent gzipped.
+- The base textures of a real map (all but the street name signs and the Havana facade, which follow them in the generator) are painted in a worker on OffscreenCanvas while the city loads and builds (`src/render/texworker.js`, `src/render/texload.js`, its own bundle `dist/texworker.js`), sent back as ImageBitmaps; the main thread paints only the signs. Pixel-identical to the main-thread paint (every texture compared in Chromium). No Worker or OffscreenCanvas, an error, or no answer in 20 s: painted on the main thread as before. Page load to title, A/B in one browser (medians): 1x 2.70 to 2.32 s, 4x 9.20 to 7.99 s.
+- Not checked on a phone: frames behind the title are heavier for about a second while the bodies build.
+
+## 0.25.3 (2026-12-09): Low is guarded in CI
+- The smoke run (blocks publishing) now also boots the game at Low, as a phone whose first-run probe picked Low does, and fails if the street view at the start goes past the Low row of `src/core/tiers.js`: 130 draw calls, 120k triangles, 48 shader programs. Today: 85 calls, 80k triangles, 46 programs. New art that does not scale down on Low now fails before it ships.
+- `scripts/perf.mjs` with `RW_QUALITY=0.75` boots at Low (it switched after load before, which compiled the Normal shaders too: 73 programs read, 46 real) and checks the Low budget.
+- `scripts/perf-scenarios.mjs`: a skipped scenario no longer crashes the report. Traced: the frame budget miss (steps over 4 ms) is the test machine's software GPU taking the CPU after each draw. With drawing off the same 30 s drive has none (worst step 2.7 ms), so no game code change.
 
 ## 0.25.2 (2026-12-09): half a thumb turns too, at speed
 Owner, on the steering: "You turn the wheel and the car still doesn't turn enough." After 0.25.0 a full wheel was quick, but half a wheel at 110 mph still turned only 7 degrees in the first half second (15 deg/s): the speed shaping (exponent 1.4 from 70 mph) took 62 percent off half an input.

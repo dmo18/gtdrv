@@ -16,6 +16,14 @@ export const REEL_MAPS = ['south-beach', 'miami-beach'];
 export const SHOT_S = 5.5; // s of one shot
 export const BLEND_S = 3.5; // s from the last shot to the chase camera (the HUD is back, the player may drive)
 export const SKIP_BLEND_S = 1; // s of the blend after SKIP
+// The quick start (0.26.0, owner rule "driving almost immediately"): one short
+// swoop down to the car with the HUD and controls already up; GAS or a steer
+// ends it at once. Used for every new game.
+export const QUICK_SHOT_S = 2.5;
+export const QUICK_BLEND_S = 1.2;
+export const QUICK_SKIP_BLEND_S = 0.6;
+export const DRIVE_SKIP_THROTTLE = 0.2; // input that ends a quick start
+export const DRIVE_SKIP_STEER = 0.35;
 export const MIN_H = 1.6; // m: the camera never goes lower
 export const PROMPT_MAX_CHARS = 30; // fits the narrowest hint row, as the tutorial's lines
 
@@ -62,6 +70,7 @@ export function createIntroReel(opts = {}) {
   const pose = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 };
   const last = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 }; // the pose the blend leaves from
   let END = SHOT_S * SHOTS.length;
+  let shotS = SHOT_S, endBlend = BLEND_S, skipBlend = SKIP_BLEND_S, quick = false;
   let phase = 'off'; // 'off' | 'shots' | 'blend'
   let t = 0, blendT = 0, blendLen = BLEND_S;
   let px = 0, pz = 0, hd = 0;
@@ -71,9 +80,9 @@ export function createIntroReel(opts = {}) {
 
   function compute() {
     if (phase !== 'shots') return;
-    let i = Math.floor(t / SHOT_S);
+    let i = Math.floor(t / shotS);
     if (i > SHOTS.length - 1) i = SHOTS.length - 1;
-    shotPose(SHOTS[i], px, pz, hd, (t - i * SHOT_S) / SHOT_S, pose);
+    shotPose(SHOTS[i], px, pz, hd, (t - i * shotS) / shotS, pose);
     pose.y += sway;
     pose.ly += sway * 0.5;
   }
@@ -91,7 +100,9 @@ export function createIntroReel(opts = {}) {
     get phase() { return phase; },
     get t() { return t; },
     get skipped() { return skipped; },
-    get shot() { return phase === 'shots' ? Math.min(SHOTS.length - 1, Math.floor(t / SHOT_S)) : -1; },
+    get shot() { return phase === 'shots' ? Math.min(SHOTS.length - 1, Math.floor(t / shotS)) : -1; },
+    /** True for the quick start (one short swoop, ended by driving). */
+    get quick() { return quick; },
     /** Index of the prompt to show now, -1 for none. */
     get prompt() { return promptNo; },
     get blendK() { return phase === 'blend' ? smooth(blendT / blendLen) : 0; },
@@ -100,9 +111,17 @@ export function createIntroReel(opts = {}) {
     onEnd(fn) { onEnd = fn; },
     onBlend(fn) { onBlend = fn; },
     onShot(fn) { onShot = fn; },
-    /** Begin at the player's start pose; `shots`: only the first so many (the cold open plays the best one). */
-    start(x, z, heading, shots = SHOTS.length) {
-      END = SHOT_S * Math.max(1, Math.min(SHOTS.length, Math.floor(shots) || SHOTS.length));
+    /**
+     * Begin at the player's start pose; `shots`: only the first so many (the cold open plays the best one).
+     * `isQuick`: the quick start (one shot of QUICK_SHOT_S, shorter blends, `drive()` ends it).
+     */
+    start(x, z, heading, shots = SHOTS.length, isQuick = false) {
+      quick = !!isQuick;
+      shotS = quick ? QUICK_SHOT_S : SHOT_S;
+      endBlend = quick ? QUICK_BLEND_S : BLEND_S;
+      skipBlend = quick ? QUICK_SKIP_BLEND_S : SKIP_BLEND_S;
+      if (quick) shots = 1;
+      END = shotS * Math.max(1, Math.min(SHOTS.length, Math.floor(shots) || SHOTS.length));
       px = x;
       pz = z;
       hd = heading;
@@ -121,9 +140,15 @@ export function createIntroReel(opts = {}) {
     skip() {
       if (phase === 'off') return false;
       skipped = true;
-      if (phase === 'shots') toBlend(SKIP_BLEND_S);
-      else if (blendLen - blendT > SKIP_BLEND_S) blendLen = blendT + SKIP_BLEND_S;
+      if (phase === 'shots') toBlend(skipBlend);
+      else if (blendLen - blendT > skipBlend) blendLen = blendT + skipBlend;
       return true;
+    },
+    /** The player's drive input this step: in a quick start, GAS or a real steer ends the swoop. */
+    drive(throttle, steer) {
+      if (!quick || phase === 'off' || skipped) return false;
+      if (throttle > DRIVE_SKIP_THROTTLE || steer > DRIVE_SKIP_STEER || steer < -DRIVE_SKIP_STEER) return this.skip();
+      return false;
     },
     /** One fixed step (1/60 s). */
     step(dt) {
@@ -134,16 +159,17 @@ export function createIntroReel(opts = {}) {
         sway += swayV * dt * 8;
         if (t >= END) {
           t = END;
-          toBlend(BLEND_S);
+          toBlend(endBlend);
           return;
         }
-        const sh = Math.floor(t / SHOT_S);
+        const sh = Math.floor(t / shotS);
         if (sh !== shotNo) {
           shotNo = sh;
           if (onShot) onShot(sh);
         }
         let pn = -1;
-        for (let i = 0; i < PROMPTS.length; i++) if (t >= PROMPTS[i].t0 && t < PROMPTS[i].t1 && PROMPTS[i].t1 <= END) pn = i;
+        // The quick start shows no reel line: the HUD's own tutorial line is up.
+        if (!quick) for (let i = 0; i < PROMPTS.length; i++) if (t >= PROMPTS[i].t0 && t < PROMPTS[i].t1 && PROMPTS[i].t1 <= END) pn = i;
         promptNo = pn;
         compute();
         return;

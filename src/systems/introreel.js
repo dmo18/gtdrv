@@ -18,7 +18,7 @@ export function createIntroReelSystem(game, doc) {
 
   reel.onBlend(() => {
     if (ui) ui.hideSkip(true);
-    if (uiBack) uiBack();
+    if (uiBack && !reel.quick) uiBack();
     const fn = onBlend;
     onBlend = null;
     if (fn) fn();
@@ -38,7 +38,9 @@ export function createIntroReelSystem(game, doc) {
     ui,
     /**
      * Start the reel for a new game at the player's start pose; `showHud` shows the HUD, `done` runs at the end.
-     * opts: { shots (only the first so many), onBlend (runs as the camera starts back: the cold open's mission) }.
+     * opts: { shots (only the first so many), onBlend (runs as the camera starts back: the cold open's mission),
+     *   quick (the quick start: one 2.5 s swoop, HUD and controls up from the first frame, no SKIP or reel line,
+     *   GAS or a steer ends it) }.
      */
     begin(showHud, done, opts = {}) {
       const mapId = game.city && game.city.mapId;
@@ -48,7 +50,11 @@ export function createIntroReelSystem(game, doc) {
       uiBack = showHud || null;
       onBlend = typeof opts.onBlend === 'function' ? opts.onBlend : null;
       lastPrompt = -2;
-      reel.start(p.x, p.z, p.heading, opts.shots);
+      reel.start(p.x, p.z, p.heading, opts.shots, !!opts.quick);
+      if (opts.quick) {
+        if (uiBack) uiBack();
+        return true;
+      }
       if (ui) {
         ui.hideSkip(false);
         ui.show(true);
@@ -58,6 +64,8 @@ export function createIntroReelSystem(game, doc) {
     skip() { return reel.skip(); },
     fixedUpdate(dt) {
       if (!reel.active) return;
+      const inp = game.input;
+      if (inp && !game.paused) reel.drive(inp.throttle || 0, inp.steer || 0);
       reel.step(dt);
       if (ui && reel.prompt !== lastPrompt) {
         lastPrompt = reel.prompt;

@@ -37,7 +37,7 @@ async function writeServiceWorker(dist) {
   const files = (await walk(join(root, 'public'))).filter((f) => f !== 'sw.js');
   // Lazily loaded chunks (the Miami map) are kept offline too.
   const chunks = (await readdir(dist)).filter((f) => /^chunk-[\w-]+\.js$/.test(f)).sort();
-  const all = ['index.html', 'game.js', ...chunks, ...files];
+  const all = ['index.html', 'game.js', 'texworker.js', ...chunks, ...files];
   const entries = [];
   for (const f of all) entries.push([f, await read(join(dist, f))]);
   const list = ['./', ...all];
@@ -45,6 +45,17 @@ async function writeServiceWorker(dist) {
   const out = template.replace('__VERSION__', swVersion(template, entries)).replace('const FILES = __FILES__;', `const FILES = ${JSON.stringify(list)};`);
   await writeFile(join(dist, 'sw.js'), out);
 }
+
+const jsonParsePlugin = {
+  name: 'json-parse',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]world[\\/]data[\\/][^\\/]+\.json$/ }, async (args) => {
+      const text = await read(args.path, 'utf8');
+      JSON.parse(text); // a broken file fails the build here
+      return { contents: `export default JSON.parse(${JSON.stringify(text)});`, loader: 'js' };
+    });
+  },
+};
 
 // outDir lets the Android wrapper build into a clean folder (build/web)
 // instead of dist/, which test scripts also write screenshots into.
@@ -64,6 +75,25 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     splitting: true,
     outdir: dist,
     chunkNames: 'chunk-[hash]',
+    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
+    // The map data files ship as JSON.parse of one string, not as a JS
+    // object literal: V8 parses JSON about twice as fast (a region's 0.85 MB
+    // file: 13 ms against 24 ms in node; a slow phone saves several times
+    // that on every launch). The same object either way.
+    plugins: [jsonParsePlugin],
+    logLevel: 'warning',
+  });
+  // The texture worker (render/texworker.js, started by render/texload.js
+  // as ./texworker.js next to game.js): its own bundle, so game.js loads
+  // as before and the worker loads beside it.
+  await build({
+    entryPoints: { texworker: join(root, 'src/render/texworker.js') },
+    bundle: true,
+    format: 'esm',
+    target: 'es2020',
+    minify,
+    sourcemap: false,
+    outdir: dist,
     define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
     logLevel: 'warning',
   });

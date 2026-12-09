@@ -21,7 +21,7 @@ import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
 import { applyStreetKit } from './sbkit.js';
 import { lazyField } from './lazy.js';
-import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS } from './regions.js';
+import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
@@ -2939,7 +2939,7 @@ export function createMiamiCity(data, opts = {}) {
   const SB_NORTH = crop.z0 < BOX.z0;
   const marginOf = (side) => (boxSide[side] ? BOX_INSET : LAND_MARGIN);
   const S = regionSpots(opts.spots || MIAMI_SPOTS, region);
-  const seed = opts.seed ?? 25780;
+  const seed = opts.seed ?? CITY_SEED;
   const rng = createRng(seed);
   const timings = {};
   let tMark = tStart;
