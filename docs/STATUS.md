@@ -4,6 +4,24 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## VISVER (2026-12-09): visual upgrade, parts 2 to 5, rounds 2 and 3
+Still wrong:
+- Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
+- Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
+- Close up, floral prints are soft blotches and a swinging hand can poke through a sundress skirt. The beach edge still shows small 5 m steps.
+What:
+- Cars: modern near tail lamps on every body (`carbody.js` tail `units`: strips, 'ring', 'bar', 'blocks'), pickup, crewcab, van and muscle head lamps updated, darker head lamp housing, lighter tire sidewalls.
+- Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
+- People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
+- Ocean Drive hotels (`sbfronts.js`, `frontmesh.js`): neon tubes along parapets, crown steps, eyebrows and fins with a soft night-only glow (second copy of the neon material, same program); script-like name signs; layered eyebrows, color-block panels, fin spires, terrace rails. Low unchanged. Glow strength: GLOW and GLOW_W in sbfronts.js.
+- Palms (`props.js`, `textures.js`, `realcity.js`, `lotmesh.js`): smooth curved ringed trunks, leaflet fronds with yellowed tips, coconut, royal and fan species, seeded lean and height, wind sway in the trees' existing shader; shrubs vary in tone. Far shape 80 triangles (was 72).
+- Sky and grade (`systems/daynight.js`, `graphics.js`): deep tropical blue day sky, sun-lit cumulus (flat on Low), golden-rose sunsets, coral-purple dusk, purple night with stars; warmer sun, cooler fill; saturation, contrast, teal shadows and warm highlights inside the tone mapping (no extra pass). Dusk may read too pink.
+- Car bodies (`carbody.js`, `loft.js`): tucked rocker with lower crease, curved doors, a sharp character line below a leaning shoulder on every fleet body (one-sided normals); Brigham greenhouse longer, windshield 18 cm forward and more raked, nose 3 cm shorter (physics unchanged; police and taxi keep the old cabin for pinned eye points). Some near wheels drop to 16 segments to stay in the triangle trim. Still off: faceted light patches on front fenders, exhaust tips below the bumper, dated Brigham front.
+- Sea and boats (`water.js`, `boatmesh.js`): color by depth from aqua shallows to navy 130 to 240 m out (second channel in the shore-distance map), 8-scale ripples with warping, sun-colored glitter; wakes and bow spray are lacy normal-blended foam (replaces the cyan streaks, same program count); smooth outboard cowls, swim platform, gelcoat stripes. `game.debug.spawnBoat` for shots. Sunset water reads dark teal.
+- Aircraft and tank (`aircraftmesh.js`, `hullkit.js`, `tankmesh.js`): white civil planes with brand cheatlines, spinners, cowl detail, framed canopies, wheel pants; helis with windows, stripes, exhausts; nav lights and strobes (one draw each, crewed only); bevelled tank with painted road wheels (11.8k of 12k triangles). Fix: `Kit.rbox` ignored z, new `Kit.pod` used by aircraft and tank (boats still call rbox).
+- Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
+
+
 ## 0.30.0 (2026-12-09): smoother on slow and fast-screen phones
 - On a 90 to 144 Hz screen the loop drew on every refresh: 120 pictures a second on a 120 Hz phone from 60 simulation steps, about twice the GPU work, heat and battery of 60, for in-between pictures. Low and Normal now draw at most 60 a second (`getPace` in `src/core/loop.js`; `game.js`): a refresh is skipped while the last drawn frame is younger than 1/60 s less 0.6 of a refresh, so 60 and 90 Hz screens still draw every refresh, 120 Hz draws 60 and 144 Hz 72. High (a phone the first-run probe found fast, or the player's choice) draws every refresh as before.
 - Adaptive resolution now judges 60 a second frames on those screens, so the saved GPU time can go to a sharper picture.
@@ -51,19 +69,6 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
-## 0.28.0 (2026-12-09): visual upgrade, parts 2 to 5 and round 2
-Still wrong:
-- Not played on a phone. Proof is node tests, the smoke run and headless shots (project files, visual-upgrade/part2 to part5).
-- Ocean Drive hotel fronts (sbfronts.js) already had their own Deco kit and are unchanged; the new kit shows on Collins, Washington and side streets.
-- Close up, floral prints are soft blotches and a swinging hand can poke through a sundress skirt. The beach edge still shows small 5 m steps.
-What:
-- Cars: modern near tail lamps on every body (`carbody.js` tail `units`: strips, 'ring', 'bar', 'blocks'), pickup, crewcab, van and muscle head lamps updated, darker head lamp housing, lighter tire sidewalls.
-- Art Deco kit on low-rise Beach buildings (`buildings.js` decoSides): stepped parapets, central towers with glass block or portholes, name fins, eyebrows, speed lines, rounded corner bays, canopies; pastel brand palette walls (`miamilook.js`). No new draw calls or programs.
-- People: 54 looks (was 20) from `personlooks.js`: swimwear, sundresses, floral shirts, joggers, suits, seniors; 16 skin tones, new hair and hats, sunglasses and bags; dressed by zone (swimwear only on sand) in `systems/peds.js`.
-- Ocean Drive hotels (`sbfronts.js`, `frontmesh.js`): neon tubes along parapets, crown steps, eyebrows and fins with a soft night-only glow (second copy of the neon material, same program); script-like name signs; layered eyebrows, color-block panels, fin spires, terrace rails. Low unchanged. Glow strength: GLOW and GLOW_W in sbfronts.js.
-- Palms (`props.js`, `textures.js`, `realcity.js`, `lotmesh.js`): smooth curved ringed trunks, leaflet fronds with yellowed tips, coconut, royal and fan species, seeded lean and height, wind sway in the trees' existing shader; shrubs vary in tone. Far shape 80 triangles (was 72).
-- Sky and grade (`systems/daynight.js`, `graphics.js`): deep tropical blue day sky, sun-lit cumulus (flat on Low), golden-rose sunsets, coral-purple dusk, purple night with stars; warmer sun, cooler fill; saturation, contrast, teal shadows and warm highlights inside the tone mapping (no extra pass). Dusk may read too pink.
-- Ground: richer asphalt, sidewalk and sand textures, world-space patches, cracks, slab tones, wet sand band and foam line (`citypatch.js`), sand shoreline into the sea, oil stains at stop bars, surf foam reaches the beach. Fix: with shadows off (Low tier) the sun no longer sits near the horizon making the ground dark olive.
 ## 0.25.4 (2026-12-09): faster load, lighter Low
 - The 33 car, police, tank and helicopter bodies were built on the load screen: about a quarter of the load at 4x CPU throttle (3 s of 12.7 s, unminified profile). A launch that shows the title now builds them behind it instead, one every other step (core/spatial.js createWarmer), and whatever is left when Play or Continue is tapped is built then (`game.finishWarm`). `?autostart` (tests, the perf runner) builds them at load as before.
 - Measured, page load to title (headless Chromium, minified, two loads each): 1x 3.4 to 4.3 s before, 2.1 to 2.5 s now; 4x 8.6 to 9.0 s before, 7.9 to 8.0 s now.
