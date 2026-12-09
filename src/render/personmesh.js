@@ -183,7 +183,7 @@ export function createPersonMesh(palette = {}) {
   root.updateMatrixWorld(true);
   mesh.bind(skeleton);
   far.bind(skeleton);
-  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, palette, bodies: [mesh, far], az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', raise: 0, flash: 0, fade: 0, op: 1, own: null };
+  root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, palette, bodies: [mesh, far], az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', holster: false, drawT: 0, raise: 0, flash: 0, fade: 0, op: 1, own: null };
   return root;
 }
 
@@ -268,10 +268,22 @@ function ownMaterials(mesh, P) {
   return P.own;
 }
 
+// The player's figure (P.holster, set by game.js) carries its weapon out
+// of sight: it shows only while in use (aiming, firing, a swing, a reload)
+// and for HOLSTER_S seconds of drawn frames after (round 6 run shots: the
+// pipe wrench, a gray box, swung from the hero's right hand on every run).
+export const HOLSTER_S = 3;
+function weaponInUse(arms, w) {
+  return arms.cool > 0.04 || !!arms.reloading || !!w.aiming || !!w.firing || w.state === 'engage';
+}
 function applyArms(mesh, P, w) {
   const arms = w.arms;
   const alive = !w.life || w.life === 'ok' || w.life === 'getup';
-  const id = arms && arms.weapon && GUN_DIMS[arms.weapon] ? arms.weapon : '';
+  let id = arms && arms.weapon && GUN_DIMS[arms.weapon] ? arms.weapon : '';
+  if (P.holster) {
+    P.drawT = id && alive && weaponInUse(arms, w) ? HOLSTER_S : P.drawT > DRAW_DT ? P.drawT - DRAW_DT : 0;
+    if (!(P.drawT > 0)) id = '';
+  }
   if (id && alive) {
     if (!P.gun) {
       P.gun = new THREE.Mesh(gunGeo(id), gunMat(id));

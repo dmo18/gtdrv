@@ -76,6 +76,25 @@ const CSS = `
 .rw-tune-sw { flex: none; display: grid; grid-template-columns: repeat(5, 48px); gap: 4px; justify-content: center; }
 .rw-tune-sw button { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); touch-action: manipulation; cursor: pointer;
   font: 700 16px/1 var(--ui-font); color: var(--ui-text); background: var(--ui-raise); }
+/* paint chips: a lacquer sheen on the color */
+.rw-tune-sw button { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 52%), linear-gradient(0deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 55%); }
+.rw-tune-sw button:first-child { background-image: none; }
+/* finish and wheel choices with a picture */
+.rw-tune-opts button.rw-tune-pic { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 2px 6px; }
+.rw-tune-pic em { font-style: normal; min-width: 0; display: flex; flex-direction: column; }
+.rw-tune-chip, .rw-tune-rim { flex: none; width: 38px; height: 38px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.rw-fin-0 { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.1) 34%, rgba(255, 255, 255, 0) 50%), linear-gradient(0deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0) 60%); }
+.rw-fin-1 { background-image: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 40%), repeating-radial-gradient(circle at 60% 60%, rgba(255, 255, 255, 0.16) 0 1px, rgba(0, 0, 0, 0.12) 1px 2px), linear-gradient(135deg, rgba(255, 255, 255, 0.25), rgba(0, 0, 0, 0.45)); }
+.rw-fin-2 { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.12)); filter: saturate(0.7); }
+.rw-fin-3 { background-image: radial-gradient(ellipse at 35% 20%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 65%), linear-gradient(0deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0) 70%); }
+.rw-fin-4 { background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 40%), linear-gradient(120deg, rgba(120, 255, 240, 0.32), rgba(255, 150, 230, 0.3) 50%, rgba(255, 230, 140, 0.32)); }
+.rw-fin-5 { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 30%, rgba(0, 0, 0, 0.75) 48%, rgba(255, 255, 255, 0.55) 54%, rgba(0, 0, 0, 0.5) 100%); }
+.rw-fin-6 { background-image: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 30%), radial-gradient(circle at 60% 70%, rgba(255, 255, 255, 0.0), rgba(0, 0, 0, 0.55) 90%); filter: saturate(1.5); }
+.rw-tune-rim { border-radius: 50%; background:
+  radial-gradient(circle, #1a1a1d 0 11%, var(--rim) 12% 20%, transparent 21%),
+  radial-gradient(circle, transparent 0 56%, var(--rim) 57% 64%, #141416 65% 100%),
+  repeating-conic-gradient(var(--rim) 0deg 16deg, #1c1c21 16deg 72deg);
+  -webkit-mask: radial-gradient(circle, #000 0 98%, transparent 100%); mask: radial-gradient(circle, #000 0 98%, transparent 100%); }
 .rw-tune-sw button.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
 @media (min-height: 400px) { .rw-tune-pane { padding: var(--ui-s3); gap: var(--ui-s2); } .rw-tune-grid { gap: var(--ui-s2); } }
 /* 0.19 polish: raised part tiles, a teal kicker line, the panes rise on open (opacity and transform only) */
@@ -243,11 +262,21 @@ export function createTuningPanel(uiRoot, handlers) {
       b.setAttribute('aria-checked', String(!!o.picked));
       b.dataset.opt = String(i);
       if (d.swatch) {
-        if (o.color != null) b.style.background = hex(o.color);
+        if (o.color != null) b.style.backgroundColor = hex(o.color);
         else b.textContent = 'Stock';
       } else {
-        mk('span', '', b, o.name);
-        if (o.sub) mk('small', '', b, o.sub);
+        // a finish: a chip of the car's color taking the light that way; a wheel: its rim
+        if (o.finish != null) {
+          b.classList.add('rw-tune-pic');
+          const c = mk('i', 'rw-tune-chip rw-fin-' + o.finish, b);
+          c.style.backgroundColor = hex(o.color);
+        } else if (o.rim != null) {
+          b.classList.add('rw-tune-pic');
+          mk('i', 'rw-tune-rim', b).style.setProperty('--rim', hex(o.rim));
+        }
+        const t = o.finish != null || o.rim != null ? mk('em', '', b) : b;
+        mk('span', '', t, o.name);
+        if (o.sub) mk('small', '', t, o.sub);
       }
       if (o.locked) b.disabled = true;
     });

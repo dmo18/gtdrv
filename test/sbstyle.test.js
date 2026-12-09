@@ -2,6 +2,7 @@
 // building's style, color and height against the district table of
 // world/sbstyle.js, the Ocean Drive fronts against the same table, and the
 // street trees. A block never mixes styles the table does not list.
+import { realHeight, tagStyle, tagWall } from '../src/world/buildlook.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
@@ -39,10 +40,12 @@ test('every building: its district is the table row of its place, its style, col
     assert.ok(D, `district "${b.sb}"`);
     count[b.sb] = (count[b.sb] || 0) + 1;
     if (b.landmark) continue;
-    if (!D.styles.includes(b.style)) bad.push(`${b.sb} style ${b.style}`);
-    if (!D.palette.includes(b.color)) bad.push(`${b.sb} color ${b.color.toString(16)}`);
+    // The map's own tags (world/buildlook.js) win: building:material, a
+    // wall color and a real height (OSM height or levels) over the row's.
+    if (!D.styles.includes(b.style) && tagStyle(b.tags) !== b.style) bad.push(`${b.sb} style ${b.style}`);
+    if (!D.palette.includes(b.color) && tagWall(b.tags) !== b.color) bad.push(`${b.sb} color ${b.color.toString(16)}`);
     if (b.tint !== b.color && b.style !== 'glass') bad.push(`${b.sb} tint`);
-    if (!(b.h <= D.maxH)) bad.push(`${b.sb} height ${b.h}`);
+    if (!(b.h <= D.maxH) && !realHeight(b)) bad.push(`${b.sb} height ${b.h}`);
   }
   assert.deepEqual(bad.slice(0, 10), []);
   for (const id of SB_DISTRICT_IDS) assert.ok(count[id] >= 5, `${id}: ${count[id] || 0} buildings`);
@@ -73,9 +76,10 @@ test('one footprint, one look: its boxes share district, style and color', () =>
 test('no glass tower, office block or brick wall in the Art Deco strip, on Collins, Lincoln Road or in the park blocks', () => {
   for (const b of B) {
     if (b.landmark || b.sb === 'citycenter' || b.sb === 'fifth') continue;
-    assert.equal(b.style, 'stucco', `${b.sb} at ${Math.round(b.x0)}, ${Math.round(b.z0)}`);
+    if (!tagStyle(b.tags)) assert.equal(b.style, 'stucco', `${b.sb} at ${Math.round(b.x0)}, ${Math.round(b.z0)}`);
   }
-  for (const b of B) if (b.sb === 'oceandrive' && !b.landmark) assert.ok(b.h <= 22, `Ocean Drive height ${b.h}`);
+  // A guessed height stays under the strip's cap; the map's real heights stand.
+  for (const b of B) if (b.sb === 'oceandrive' && !b.landmark && !realHeight(b)) assert.ok(b.h <= 22, `Ocean Drive height ${b.h}`);
 });
 
 test('the Ocean Drive fronts: style, wall and neon colors from the table row of the buildings behind them', () => {

@@ -46,7 +46,7 @@ test('tuning system: no car, no screen; in a car it opens, pauses and closes aga
   assert.ok(game.paused && game.tuning.isOpen);
   const view = game.tuning.view();
   assert.equal(view.car, VEHICLE_SPECS.sedan.label);
-  assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'wheels']);
+  assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'finish', 'wheels']);
   assert.equal(view.detail.kind, 'level');
   assert.equal(view.detail.action.label, 'FITTED');
   assert.ok(game.tuning.pauseKey(), 'the pause key closes it');

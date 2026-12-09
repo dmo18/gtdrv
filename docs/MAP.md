@@ -15,6 +15,16 @@ User-Agent `rustwater-map-build/0.1 (dev tool)`. Raw responses are cached
 gzipped in `build/osm-cache` (git ignored), so re-runs do not download again.
 Delete that folder to refresh. `scripts/fetch-map.mjs` is never imported by `src/`.
 
+Building looks only (2026-12-09): `node scripts/fetch-map.mjs --looks`
+reads the same tiles (cache or API, as above) and changes nothing in
+`miami.json` but the buildings' look tags `t` and the `parts` list (see
+"Building looks"): every other feature keeps its order, ids and bytes. The
+file's buildings are matched to today's OSM outlines by their encoded
+polyline (23,691 of 23,694 exactly, 2 by centroid within 3 m and area
+within 20 %, 1 unmatched). Then `node scripts/split-map.mjs`.
+`node scripts/building-looks.mjs` prints the tag coverage of four areas
+and compares well-known buildings' data with what the build makes.
+
 ## Source and license
 
 Map data (c) OpenStreetMap contributors, ODbL
@@ -55,6 +65,70 @@ new lists to the crop like roads and buildings.
 Polyline field `p` is delta-encoded integer decimeters: `[x0, z0, dx1, dz1,
 ...]`; decode by running sum, then divide by 10. Label x, z are plain meters.
 
+### Building looks
+
+Each building may carry `t`, an object with only the keys it has (taken
+from the outline's OSM tags; the British spelled keys are written
+`colo(u)r` here):
+
+| key | OSM tag | value |
+|---|---|---|
+| `c` | `building:colo(u)r` (else `colo(u)r`) | 12-bit color: `((r >> 4) << 8) \| ((g >> 4) << 4) \| (b >> 4)`; a channel decodes as n * 17 (named CSS colors and `#rgb` / `#rrggbb`) |
+| `m` | `building:material` (else `building:facade:material`, `material`) | 1 stucco or plaster, 2 concrete, 3 glass or mirror, 4 brick, 5 stone (limestone, coral stone, ...), 6 metal, 7 wood |
+| `s` | `roof:shape` | 1 flat, 2 hipped (half-hipped, mansard), 3 gabled (gambrel, saltbox), 4 pyramidal, 5 dome (onion, round), 6 skillion |
+| `rc` | `roof:colo(u)r` | 12-bit color as `c` |
+| `rm` | `roof:material` | 1 tile, 2 metal, 3 concrete or gravel, 4 glass, 5 asphalt or tar paper |
+| `rh` | `roof:height` (else `roof:levels` * 3.2) | m, to 0.5 |
+| `mh` | `min_height` (else `building:min_level` * 3.2) | m |
+| `lv` | `building:levels` | count |
+| `a` | `building:architecture` | 1 Art Deco (streamline moderne), 2 Miami Modern (MiMo, mid-century modern), 3 Mediterranean Revival (Spanish, Mission), 4 modern (international style, brutalist, contemporary) |
+| `hi` | `historic` or `heritage` | 1 |
+| `y` | `start_date` | year |
+| `g` | (no `height`, no `building:levels`) | 1: `h` is the class default, a guess |
+
+`parts` (new list): one entry per `building:part` way or multipolygon
+(not `roof`, `balcony`, `canopy`, `column`, `steps`, `bridge`), in owner
+order then OSM id: `b` the index of its building (the footprint id; a
+region file keeps the source index), `h` its height (`height`, else
+`building:levels` * 3.2 plus its roof; absent: the building's), `t` its
+look (as above, without `g`), `p` its outline. The owner is the smallest
+outline holding the part's centroid. Region files keep the parts of the
+buildings they keep.
+
+How the game reads them (`src/world/buildlook.js`, `src/world/miami.js`
+step 7, `src/render/miamilook.js`, `src/render/buildings.js`):
+- A footprint whose parts have their own heights and cover at least 60 %
+  of it is drawn as its parts: a 2 m height field, at most 3 height steps
+  (heights within 15 % join), at most 2 boxes a step, each step's box
+  round its taller steps (`foot` on the taller box: its walls start on
+  the lower roof). A step boxes cannot draw (under 60 % covered, a
+  diagonal or curved part) keeps the outline's boxes. A part held up
+  (`mh`) with nothing under it is drawn from the ground when low, left out
+  when it floats above half its height. Collision is the boxes; the
+  visible building is never below it (pitched roofs rise above `h`).
+- A real height (`g` unset) is never cut to a South Beach district's cap
+  (`world/sbstyle.js` `maxH`); a guessed one still is. A building under
+  construction (`building=construction`) counts as guessed.
+- Material sets the facade style (glass, office for concrete, stone and
+  metal, brick, stucco) and, with `c`, the wall color; `rc` / `rm` the roof
+  color; `s` a hipped, gabled, pyramidal, dome or skillion roof.
+- The Art Deco kit only where `a` = 1, a 1923 to 1945 `start_date` on
+  Miami Beach, or the historic district: Ocean Drive, Collins and
+  Washington Avenue from 5th to 23rd Street (South Beach districts
+  oceandrive, collins, washington, lummus, oceanfront; z 610 to -2080).
+  The MiMo look (white and pale pastel slabs, a balcony on every floor)
+  where `a` = 2, a 1946 to 1966 date on the Beach, or Collins Avenue from
+  about 32nd to 47th Street (x 5380 to 5960, z -5010 to -3150, not the
+  homes west of Indian Creek). Elsewhere on Miami Beach a low building
+  gets the plain low-rise stucco look with tile roofs.
+- Built before 1950 or `historic`: masonry, never a glass curtain wall.
+
+Coverage in OSM is thin (2026-12-09, the box): 81 % of buildings have
+a `height` or `building:levels`; 486 building parts (most downtown and
+Brickell); 262 `roof:shape`; 2 wall colors, 5 roof colors, no
+`building:material`, 4 `building:architecture`. Colors and materials
+therefore stay the district rules' for almost every building.
+
 ## Size
 
 2.8 MB plain JSON (0.9.0): 12,786 roads, 22,585 buildings, 95 water
@@ -62,6 +136,10 @@ shapes, 59 coastline lines, 727 parks, 92 labels, 426 parking areas, 17
 beaches, 238 piers, 11 slipways, 228 barrier lines, 939 signals, 1,751 stop
 signs. Region files: Beach 827 KB (250 KB gzip), Downtown 896 KB, West
 871 KB, North 711 KB, South 683 KB. Checked by `test/mapdata.test.js`.
+Building looks (2026-12-09): `miami.json` 2.94 to 3.05 MB (853 to 874 KB
+gzip); South Beach 539 to 568 KB (168 to 172 KB gzip), Beach 853 to 900 KB,
+Downtown 897 to 945 KB, West 872 to 887 KB, North 712 to 723 KB, South
+684 to 694 KB.
 
 ## Integration plan
 

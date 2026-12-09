@@ -9,6 +9,8 @@
 // The procedural island (city.map unset) keeps its own look: lookOf
 // returns null there.
 
+import { archOf, tagWall, tagRoof, ARCH_DECO, ARCH_MIMO, ARCH_MED } from '../world/buildlook.js';
+
 // Neighborhoods by character.
 const TOWERS = new Set(['Downtown Miami', 'Brickell', 'Brickell Key', 'Park West', 'Edgewater', 'Margaret Pace Park', 'Bayfront Park', 'Museum Park', 'Midtown', 'Miami']);
 const DECO = new Set(['Miami Beach', 'Venetian Islands', 'Hibiscus Island', 'Palm Island', 'Fisher Island']);
@@ -35,6 +37,8 @@ const DECO_HUE = [0, 1, 2, 3, 4, 5, 0, 1, 0, 2, 4, 3];
 // Accents (speed lines, fin edges, stripes) and pastel trims by hue.
 const DECO_ACCENT = [0x2fc4c1, 0xff6f6c, 0xff9a45, 0xf6c83a, 0x7a5aa8, 0x19a8a5];
 const DECO_TRIM = [0x8fdcda, 0xffa9a6, 0xffc08e, 0xffe08a, 0xc4b0e6, 0xfff6e8];
+// Miami Modern: white, cream and the palest aqua, pink and sea green.
+const MIMO = [0xfbfaf6, 0xf6f3ea, 0xf3efe4, 0xe6f3f1, 0xf7e8e6, 0xe9f1ea, 0xeef2f4];
 const SHED = [0xd8d8d2, 0xc4ccd0, 0xb8c4c8, 0xd6cfc0, 0x9eb0b8];
 
 export function hash32(n) {
@@ -81,10 +85,11 @@ function footOf(city, b) {
       if (!(q.fp >= 0)) continue;
       const a = (q.x1 - q.x0) * (q.z1 - q.z0);
       const F = M.get(q.fp);
-      if (!F) M.set(q.fp, { n: 1, main: q, area: a, seed: hash32(q.fp + 0x5eed) });
+      // A footprint drawn as its building:parts: the crown goes on its tallest part.
+      if (!F) M.set(q.fp, { n: 1, main: q, area: a, h: q.h, seed: hash32(q.fp + 0x5eed) });
       else {
         F.n++;
-        if (a > F.area) { F.main = q; F.area = a; }
+        if (q.part ? q.h > F.h || (q.h === F.h && a > F.area) : a > F.area) { F.main = q; F.area = a; F.h = q.h; }
       }
     }
     FOOT.set(city, M);
@@ -141,14 +146,18 @@ function computeLook(city, b) {
     L.wall = vary(pick(STUCCO, u(1)), u(2));
     L.tint = L.wall;
     L.roof = pick([0xb4583c, 0xa8603e, 0xc07050, 0x9a5a48, 0x8a8e94], u(3));
-    return L;
+    return applyTags(L, b);
   }
   if (st === 'shed') {
     L.wall = vary(pick(SHED, u(1)), u(2));
     L.tint = L.wall;
-    return L;
+    return applyTags(L, b);
   }
   const tall = b.h >= 30;
+  // Art Deco and MiMo only where the map's tags or the heritage areas say
+  // so (world/buildlook.js archOf); elsewhere on Miami Beach a low
+  // building gets the plain low-rise look below.
+  const arch = archOf(b);
   if (TOWERS.has(place) && tall) {
     // Downtown and Brickell towers: one look for every box of a
     // footprint (a tower cut into several boxes must not change style
@@ -184,10 +193,29 @@ function computeLook(city, b) {
       L.fins = 2;
     }
     towerShape(L, b, F, fu);
+    // A low step of a tower drawn as its parts (under half its top): a
+    // podium of light concrete and ribbon windows, no balconies or fins.
+    if (b.part && b.h < F.h * 0.5) {
+      L.style = 'office';
+      L.tint = vary(pick(CONCRETE, fu(11)), fu(12));
+      L.balconies = 0;
+      L.fins = 0;
+      L.crown = 0;
+      L.lit = -1;
+    }
     L.wall = L.tint;
     L.roof = pick([0xd8d6d0, 0xc8c6c0, 0xb8b4ac, 0xe0ded8], fu(10));
-    return L;
-  } else if (DECO.has(place) && b.h < 26) {
+    return applyTags(L, b);
+  } else if (arch === ARCH_MIMO && b.h >= 9) {
+    // Miami Modern (Collins Avenue round 41st Street): white and pale
+    // pastel slabs, a balcony or eyebrow on every floor, slim fins.
+    L.style = 'stucco';
+    L.tint = vary(pick(MIMO, u(5)), u(6));
+    L.trim = 0xffffff;
+    L.balconies = b.h >= 20 ? 2 : 1;
+    L.fins = b.h >= 30 ? 2 : 0;
+    L.mimo = true;
+  } else if (arch === ARCH_DECO && b.h < 30) {
     L.style = 'stucco';
     const k = Math.min(DECO_BODY.length - 1, (u(5) * DECO_BODY.length) | 0), hue = DECO_HUE[k];
     L.tint = vary(DECO_BODY[k], u(6));
@@ -197,8 +225,9 @@ function computeLook(city, b) {
     L.accent2 = DECO_ACCENT[a2 === hue ? (a2 + 2) % 5 : a2];
     L.trim = u(7) < 0.68 ? 0xfbfaf6 : DECO_TRIM[a2 === hue ? 5 : a2];
     L.deco = true;
-  } else if (DECO.has(place) || (TOWERS.has(place) && b.h >= 18)) {
-    L.style = u(4) < 0.75 ? 'stucco' : 'glass';
+  } else if ((DECO.has(place) && b.h >= 18) || (TOWERS.has(place) && b.h >= 18)) {
+    // (In the Deco district and on the MiMo stretch: no glass curtain walls.)
+    L.style = u(4) < 0.75 || arch === ARCH_DECO || arch === ARCH_MIMO ? 'stucco' : 'glass';
     L.tint = L.style === 'glass' ? vary(pick(GLASS, u(5)), u(6)) : vary(pick(CONDO, u(5)), u(6));
     L.trim = 0xffffff;
     L.balconies = L.style === 'stucco' ? 1 : 0;
@@ -217,8 +246,38 @@ function computeLook(city, b) {
     L.trim = u(7) < 0.75 ? 0xf8f6f0 : mix(L.tint, 0xffffff, 0.55);
     L.tile = L.style === 'havana' && u(8) < 0.7;
     if (LOWRISE.has(place) && b.h > 20) L.balconies = 1;
+    // Mediterranean Revival (tags, Espanola Way): terracotta tile.
+    if (arch === ARCH_MED) L.tile = true;
   }
   L.wall = L.tint;
   L.roof = pick([0xd8d6d0, 0xc8c6c0, 0xb8b4ac, 0xe0ded8], u(10));
+  return applyTags(L, b);
+}
+
+// The map's own look over the guess (OSM tags on the box, world/buildlook.js):
+// wall color (building:colo(u)r, else the material's), roof color and
+// roof shape. A box cut from a building:part is one piece of a real
+// stepped shape: no invented podium or setback.
+function applyTags(L, b) {
+  const t = b.tags;
+  if (b.part) { L.podium = 0; L.setback = 0; L.corner = 0; }
+  if (!t) return L;
+  // Built before 1950 (start_date) or historic: masonry, not a glass curtain wall.
+  if ((t.hi || (t.y && t.y < 1950)) && L.style === 'glass') {
+    L.style = 'office';
+    L.tint = L.wall = 0xe6dcc6;
+    L.trim = 0xf4eee0;
+    L.fins = 0;
+    L.balconies = 0;
+  }
+  const w = tagWall(t);
+  if (w >= 0) { L.wall = w; L.tint = w; }
+  const r = tagRoof(t);
+  if (r >= 0) L.roof = r;
+  if (t.s > 1) {
+    L.roofShape = t.s;
+    L.roofH = t.rh || 0;
+    if (L.tower) { L.crown = 0; L.lit = -1; }
+  }
   return L;
 }

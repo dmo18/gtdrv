@@ -11,7 +11,8 @@ import { createRng } from '../src/core/rng.js';
 import { createTraffic } from '../src/systems/traffic.js';
 import { createParkedCars } from '../src/systems/parked.js';
 import { createDayNight } from '../src/systems/daynight.js';
-import { createTitleCam, titlePose, dollyAt, BLEND_S } from '../src/render/titlecam.js';
+import { TITLE_GLIDE_S } from '../src/systems/daynight.js';
+import { createTitleCam, titlePose, dollyAt, BLEND_S, tourPose, TOUR, TOUR_S } from '../src/render/titlecam.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
 const city = createMiamiCity(data);
@@ -95,24 +96,33 @@ test('parked cars fill the start curb spots first, at least 6 in the cone', () =
   assert.ok(filled >= 6 && filled <= 40 && start >= 1, `${filled} parked cars in the cone, ${start} on start spots`);
 });
 
-test('a new start is at 17:30 clear; Continue and a fixed Settings time keep theirs', () => {
+test('a new start is at 17:30 clear (the title at dusk glides back); Continue and a fixed Settings time keep theirs', () => {
   const mk = (settings) => {
     const g = { clock: 9, events: { emit() {} }, progress: { settings } };
     const dn = createDayNight(g);
     return { g, dn };
   };
-  // New start: 17:30 clear for the title, and it stays when play begins.
+  // New start: the title at dusk (titleTime) clear, play at 17:30.
+  assert.ok(sv.titleTime > 19 && sv.titleTime < 19.6, 'the title shows dusk');
   let { g, dn } = mk({});
   dn.setWeather('rain', true);
   assert.ok(dn.enterTitle(sv));
-  assert.equal(g.clock, 17.5);
+  assert.equal(g.clock, sv.titleTime);
   assert.equal(g.weather.name, 'clear');
   for (let i = 0; i < 600; i++) dn.fixedUpdate(1 / 60);
-  assert.equal(g.clock, 17.5, 'held while the title shows');
+  assert.equal(g.clock, sv.titleTime, 'held while the title shows');
   dn.leaveTitle('start');
-  assert.equal(g.clock, 17.5);
   assert.equal(g.weather.name, 'clear');
   assert.ok(!g.timeLocked);
+  // The clock glides down to 17:30 over the camera blend, never past it.
+  let prev = g.clock, steps = 0;
+  while (Math.abs(g.clock - 17.5) > 1e-9 && steps < 600) {
+    dn.fixedUpdate(1 / 60);
+    steps++;
+    assert.ok(g.clock <= prev + 1e-9 && g.clock >= 17.5 - 1e-9, 'monotone glide');
+    prev = g.clock;
+  }
+  assert.ok(Math.abs(steps / 60 - TITLE_GLIDE_S) < 0.05, `glide took ${steps / 60} s`);
   dn.fixedUpdate(1 / 60);
   assert.ok(g.clock > 17.5, 'runs on after Start');
   // Continue: the time from before the title.
@@ -122,14 +132,18 @@ test('a new start is at 17:30 clear; Continue and a fixed Settings time keep the
   dn.leaveTitle('continue');
   assert.equal(g.clock, 8);
   assert.ok(!g.timeLocked);
+  dn.fixedUpdate(1 / 60);
+  assert.ok(g.clock > 8 && g.clock < 8.01, 'no glide after Continue');
   // A time fixed in Settings wins at Start.
   ({ g, dn } = mk({ liveTime: false, timeOfDay: 22 }));
   assert.equal(g.clock, 22);
   dn.enterTitle(sv);
-  assert.equal(g.clock, 17.5);
+  assert.equal(g.clock, sv.titleTime);
   dn.leaveTitle('start');
   assert.equal(g.clock, 22);
   assert.ok(g.timeLocked);
+  dn.fixedUpdate(1 / 60);
+  assert.equal(g.clock, 22);
 });
 
 test('title shot: behind the spawn, toward the south curb, dolly eases and returns', () => {
@@ -254,6 +268,8 @@ test('each other region: a start view on its named street, 300 m from every edge
     assert.deepEqual([sp.x, sp.z, sp.heading], [c.spawn.x, c.spawn.z, c.spawn.heading], id);
     assert.deepEqual(v.camera, MIAMI_SPOTS.startView.camera, id);
     assert.equal(v.time, 17.5);
+    assert.equal(v.titleTime, MIAMI_SPOTS.startView.titleTime);
+    assert.equal(v.tour, REGION_STARTS[id].street === 'Ocean Drive', id + ': the Ocean Drive starts fly the tour');
     assert.equal(v.weather, 'clear');
     assert.ok(v.traffic >= 6 && v.parked >= 6, id);
     let best = Infinity, name = '';
@@ -501,4 +517,39 @@ test('first person: the cockpit wheel follows steer; look drag reaches 110 degre
   let hidden = 0;
   v.mesh.traverse((o) => { if (o.isMesh && o.layers.mask === 0) hidden++; });
   assert.equal(hidden, 0);
+});
+
+// ---- The dusk postcard tour (the Ocean Drive starts) ----
+
+test('tour: a smooth closed loop round the start, never low, starts at its first key, still under reduced motion', () => {
+  const view = { spawn: { x: 4959.1, z: -124.3, heading: 1.766 }, camera: MIAMI_SPOTS.startView.camera, tour: true };
+  const a = {}, b = {};
+  assert.ok(TOUR.length >= 4 && TOUR_S > 30 && TOUR_S < 70, `${TOUR.length} keys, ${TOUR_S} s`);
+  tourPose(view, 0, false, a);
+  const k0 = TOUR[0], fx = Math.cos(1.766), fz = Math.sin(1.766);
+  assert.ok(Math.abs(a.x - (4959.1 + fx * k0.c[0] - fz * k0.c[1])) < 1e-6 && Math.abs(a.y - k0.c[2]) < 1e-6, 'starts at key 0');
+  // No jump anywhere, the seam included: at most ~1 m and 1 degree of fov in one 1/60 s step.
+  let maxStep = 0, minY = Infinity, maxD = 0;
+  for (let i = 0; i <= TOUR_S * 60 + 2; i++) {
+    tourPose(view, i / 60, false, a);
+    tourPose(view, (i + 1) / 60, false, b);
+    maxStep = Math.max(maxStep, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+    assert.ok(Math.abs(a.fov - b.fov) < 0.05);
+    minY = Math.min(minY, a.y);
+    maxD = Math.max(maxD, Math.hypot(a.x - 4959.1, a.z + 124.3));
+  }
+  assert.ok(maxStep < 1, `fastest step ${maxStep.toFixed(2)} m`);
+  assert.ok(minY >= 2, 'never below 2 m');
+  assert.ok(maxD < 320, `stays within ${maxD.toFixed(0)} m of the start`);
+  // Reduced motion: the first key, whatever the time.
+  tourPose(view, 0, true, a);
+  tourPose(view, 17, true, b);
+  assert.deepEqual(a, b);
+  // The camera object follows the tour from its first title frame.
+  const cam = { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, fov: 55, lookAt() {}, updateProjectionMatrix() {} };
+  const tc = createTitleCam(cam, { ray: { x: 0, y: 0, z: 0, dx: 1, dy: 0, dz: 0 } });
+  tc.start(view, false);
+  tc.apply(123, 1 / 60);
+  tourPose(view, 0, false, a);
+  assert.ok(Math.abs(cam.position.x - a.x) < 1e-9 && Math.abs(tc.pose.x - a.x) < 1e-9, 'tour time counts from the first title frame');
 });

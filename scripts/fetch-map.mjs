@@ -34,6 +34,8 @@ const MIN_TILE = 0.002;
 const UA = 'rustwater-map-build/0.1 (dev tool)';
 const ATTRIBUTION = 'Map data (c) OpenStreetMap contributors, ODbL';
 const TOL = 1.5;
+// --looks: only add building look tags and parts to the existing file (writeLooksOnly).
+const LOOKS_ONLY = process.argv.includes('--looks');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failed = [];
 
@@ -193,6 +195,94 @@ function buildingHeight(t) {
   return DEFAULT_H[t.building] || 10;
 }
 
+// ---- Building look tags (docs/MAP.md "Building looks") ----
+// Colors quantized to 4 bits a channel: ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+// decode a channel as n * 17.
+const NAMED_COLOURS = {
+  white: 0xffffff, snow: 0xfffafa, ivory: 0xfffff0, cream: 0xfffdd0, beige: 0xf5f5dc, linen: 0xfaf0e6, wheat: 0xf5deb3, tan: 0xd2b48c,
+  sand: 0xe2ca76, khaki: 0xf0e68c, yellow: 0xffff00, lightyellow: 0xffffe0, gold: 0xffd700, orange: 0xffa500, peach: 0xffdab9,
+  salmon: 0xfa8072, coral: 0xff7f50, pink: 0xffc0cb, lightpink: 0xffb6c1, red: 0xff0000, darkred: 0x8b0000, maroon: 0x800000,
+  brown: 0xa52a2a, sienna: 0xa0522d, terracotta: 0xe2725b, grey: 0x808080, gray: 0x808080, lightgrey: 0xd3d3d3, lightgray: 0xd3d3d3,
+  darkgrey: 0xa9a9a9, darkgray: 0xa9a9a9, silver: 0xc0c0c0, gainsboro: 0xdcdcdc, black: 0x000000, blue: 0x0000ff, lightblue: 0xadd8e6,
+  skyblue: 0x87ceeb, navy: 0x000080, teal: 0x008080, turquoise: 0x40e0d0, aqua: 0x00ffff, cyan: 0x00ffff, green: 0x008000,
+  lightgreen: 0x90ee90, olive: 0x808000, mintcream: 0xf5fffa, lavender: 0xe6e6fa, purple: 0x800080, violet: 0xee82ee,
+};
+function quantColour(v) {
+  if (!v) return undefined;
+  const s = String(v).trim().toLowerCase().replace(/[\s_-]/g, '');
+  let hex;
+  let m = /^#?([0-9a-f]{6})$/.exec(s);
+  if (m) hex = parseInt(m[1], 16);
+  else if ((m = /^#([0-9a-f]{3})$/.exec(s))) hex = parseInt(m[1].split('').map((c) => c + c).join(''), 16);
+  else if (s in NAMED_COLOURS) hex = NAMED_COLOURS[s];
+  else return undefined;
+  return (((hex >> 20) & 15) << 8) | (((hex >> 12) & 15) << 4) | ((hex >> 4) & 15);
+}
+// building:material: 1 stucco or plaster, 2 concrete, 3 glass, 4 brick, 5 stone, 6 metal, 7 wood.
+const MATERIAL = {
+  plaster: 1, stucco: 1, render: 1, cement_block: 2, concrete: 2, reinforced_concrete: 2, glass: 3, mirror: 3, brick: 4,
+  stone: 5, limestone: 5, sandstone: 5, granite: 5, marble: 5, coral_stone: 5, coquina: 5, metal: 6, steel: 6, aluminium: 6, aluminum: 6,
+  metal_plates: 6, wood: 7, timber_framing: 7,
+};
+// roof:shape: 1 flat, 2 hipped, 3 gabled, 4 pyramidal, 5 dome, 6 skillion.
+const ROOF_SHAPE = {
+  flat: 1, hipped: 2, half_hipped: 2, mansard: 2, side_hipped: 2, gabled: 3, gambrel: 3, saltbox: 3, pyramidal: 4,
+  dome: 5, onion: 5, round: 5, skillion: 6, lean_to: 6,
+};
+// roof:material: 1 tile, 2 metal, 3 concrete, 4 glass, 5 asphalt or tar.
+const ROOF_MATERIAL = {
+  roof_tiles: 1, tile: 1, tiles: 1, clay: 1, metal: 2, copper: 2, metal_sheet: 2, concrete: 3, glass: 4, asphalt: 5, tar_paper: 5,
+  asphalt_shingle: 5, gravel: 3,
+};
+// building:architecture: 1 Art Deco (and Streamline Moderne), 2 Miami Modern (MiMo, mid-century
+// modern), 3 Mediterranean Revival (and Spanish, Mission), 4 modern or contemporary.
+const ARCH = {
+  art_deco: 1, streamline_moderne: 1, deco: 1, miami_modern: 2, mimo: 2, mid_century_modern: 2, 'mid-century_modern': 2,
+  mediterranean_revival: 3, mediterranean: 3, spanish_colonial: 3, spanish_revival: 3, mission: 3, mission_revival: 3,
+  modern: 4, modernism: 4, contemporary: 4, postmodern: 4, international_style: 4, brutalist: 4, brutalism: 4,
+};
+const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN; };
+// The look of a building or part from its tags: a small object holding
+// only the keys it has (docs/MAP.md "Building looks"), or undefined.
+function lookTags(t) {
+  const o = {};
+  const c = quantColour(t['building:colour'] || t.colour);
+  if (c !== undefined) o.c = c;
+  const m = MATERIAL[(t['building:material'] || t['building:facade:material'] || t.material || '').toLowerCase()];
+  if (m) o.m = m;
+  const s = ROOF_SHAPE[(t['roof:shape'] || '').toLowerCase()];
+  if (s) o.s = s;
+  const rc = quantColour(t['roof:colour']);
+  if (rc !== undefined) o.rc = rc;
+  const rm = ROOF_MATERIAL[(t['roof:material'] || '').toLowerCase()];
+  if (rm) o.rm = rm;
+  const rh = num(t['roof:height']);
+  if (rh > 0 && rh < 80) o.rh = Math.round(rh * 2) / 2;
+  else if (num(t['roof:levels']) > 0) o.rh = Math.round(num(t['roof:levels']) * LEVEL_H * 2) / 2;
+  const mh = num(t.min_height), ml = num(t['building:min_level']);
+  if (mh > 0) o.mh = Math.round(mh);
+  else if (ml > 0) o.mh = Math.round(ml * LEVEL_H);
+  // g: the height is a guess (no height and no levels tag: DEFAULT_H).
+  if (!(num(t.height) > 0) && !(num(t['building:levels']) > 0)) o.g = 1;
+  const lv = num(t['building:levels']);
+  if (lv > 0 && lv < 200) o.lv = Math.round(lv);
+  const a = ARCH[(t['building:architecture'] || '').toLowerCase().split(';')[0].trim()];
+  if (a) o.a = a;
+  if ((t.historic && t.historic !== 'no') || t.heritage) o.hi = 1;
+  const y = parseInt(t.start_date || '', 10);
+  if (y > 1800 && y < 2100) o.y = y;
+  return Object.keys(o).length ? o : undefined;
+}
+// A part's height: its own `height`, else its levels (plus its roof), else -1 (the owner's).
+function partHeight(t) {
+  const h = num(t.height);
+  if (h > 0) return Math.round(h);
+  const lv = num(t['building:levels']);
+  if (lv > 0) return Math.round(lv * LEVEL_H + (num(t['roof:height']) > 0 ? num(t['roof:height']) : 0));
+  return -1;
+}
+const SKIP_PART = new Set(['no', 'roof', 'balcony', 'canopy', 'column', 'steps', 'stairs', 'bridge']);
+
 function stitch(wayList) {
   // join open ways end to end into rings (best effort)
   const rings = [];
@@ -265,6 +355,148 @@ function mphOf(v) {
 const PED_MALLS = new Set(['Lincoln Road', 'Espanola Way', 'Española Way']);
 const BARRIER_LINES = new Set(['wall', 'retaining_wall', 'fence', 'guard_rail', 'hedge', 'jersey_barrier', 'city_wall', 'handrail']);
 
+// Polygon helpers for matching parts to outlines and fresh outlines to the file's.
+function decodeP(p) {
+  const o = []; let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; o.push([x / 10, z / 10]); }
+  return o;
+}
+function inPoly(pts, x, z) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i], [xj, zj] = pts[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function centroid(pts) {
+  let a = 0, cx = 0, cz = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const f = pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    a += f; cx += (pts[j][0] + pts[i][0]) * f; cz += (pts[j][1] + pts[i][1]) * f;
+  }
+  if (Math.abs(a) < 1e-9) return pts[0];
+  return [cx / (3 * a), cz / (3 * a)];
+}
+// A 50 m grid of building outlines: (x, z) -> indices whose box holds the point.
+function outlineGrid(list) {
+  const G = 50, cells = new Map(), polys = [];
+  list.forEach((b, k) => {
+    const pts = decodeP(b.p);
+    polys.push(pts);
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) {
+      for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
+        const key = i * 100000 + j;
+        const c = cells.get(key);
+        if (c) c.push(k); else cells.set(key, [k]);
+      }
+    }
+  });
+  return { polys, at: (x, z) => cells.get(Math.floor(x / G) * 100000 + Math.floor(z / G)) || [] };
+}
+// building:part ways and multipolygon relations, each with its owner: the
+// smallest outline (an index of `list`) holding the part's centroid.
+// Parts keep their own height (else -1: the owner's), min_height and look.
+function buildParts(list) {
+  const grid = outlineGrid(list);
+  const found = [];
+  const add = (id, t, pts) => {
+    if (SKIP_PART.has(t['building:part'])) return;
+    const s = simplify(pts, TOL);
+    if (s.length < 3 || Math.abs(area(s)) < 15) return;
+    const [cx, cz] = centroid(s);
+    let best = -1, ba = Infinity;
+    for (const k of grid.at(cx, cz)) {
+      if (!inPoly(grid.polys[k], cx, cz)) continue;
+      const a = Math.abs(area(grid.polys[k]));
+      if (a < ba) { ba = a; best = k; }
+    }
+    if (best < 0) return;
+    const h = partHeight(t);
+    const lt = lookTags(t);
+    if (lt) delete lt.g; // a part without a height takes its owner's
+    found.push({ id: Number(id), part: { b: best, h: h > 0 ? h : undefined, t: lt && Object.keys(lt).length ? lt : undefined, p: flat(s) } });
+  };
+  for (const w of ways.values()) {
+    const t = w.tags;
+    if (!t['building:part'] || !closed(w)) continue;
+    add(w.id, t, wayPts(w).slice(0, -1));
+  }
+  for (const rel of rels.values()) {
+    const t = rel.tags;
+    if (!t['building:part'] || t.type !== 'multipolygon') continue;
+    const outer = rel.members.filter((m) => m.type === 'way' && m.role === 'outer').map((m) => ways.get(m.ref)).filter(Boolean);
+    for (const ring of stitch(outer)) {
+      const pts = [];
+      for (const ref of ring.slice(0, -1)) { const n = nodes.get(ref); if (n) pts.push(proj(n)); }
+      add(rel.id, t, pts);
+    }
+  }
+  // Owner order, then OSM id: a stable list.
+  found.sort((a, b) => a.part.b - b.part.b || a.id - b.id);
+  return found.map((f) => f.part);
+}
+
+// --looks: keep src/world/data/miami.json as it is (every feature, its
+// order, ids and bytes) and only add the look tags (`t`) to its buildings
+// and the `parts` list, matched from today's OSM data: a building whose
+// outline is unchanged matches exactly; else the fresh outline whose
+// centroid lies within 3 m and whose area is within 20 %.
+function writeLooksOnly(fresh, freshParts) {
+  const data = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+  const byP = new Map();
+  fresh.forEach((b, k) => byP.set(b.p.join(','), k));
+  const grid = new Map(), G = 20;
+  const info = fresh.map((b) => { const pts = decodeP(b.p); const c = centroid(pts); return { c, a: Math.abs(area(pts)) }; });
+  info.forEach((f, k) => {
+    const key = Math.floor(f.c[0] / G) * 100000 + Math.floor(f.c[1] / G);
+    const c = grid.get(key); if (c) c.push(k); else grid.set(key, [k]);
+  });
+  const map = new Int32Array(data.buildings.length).fill(-1);
+  let exact = 0, near = 0;
+  data.buildings.forEach((b, k) => {
+    const e = byP.get(b.p.join(','));
+    if (e !== undefined) { map[k] = e; exact++; return; }
+    const pts = decodeP(b.p), [cx, cz] = centroid(pts), a = Math.abs(area(pts));
+    let best = -1, bd = 3;
+    for (let i = Math.floor(cx / G) - 1; i <= Math.floor(cx / G) + 1; i++) {
+      for (let j = Math.floor(cz / G) - 1; j <= Math.floor(cz / G) + 1; j++) {
+        for (const q of grid.get(i * 100000 + j) || []) {
+          const d = Math.hypot(info[q].c[0] - cx, info[q].c[1] - cz);
+          if (d < bd && Math.abs(info[q].a - a) < 0.2 * a) { bd = d; best = q; }
+        }
+      }
+    }
+    if (best >= 0) { map[k] = best; near++; }
+  });
+  const back = new Int32Array(fresh.length).fill(-1);
+  for (let k = 0; k < map.length; k++) if (map[k] >= 0 && back[map[k]] < 0) back[map[k]] = k;
+  let tagged = 0;
+  data.buildings = data.buildings.map((b, k) => {
+    const f = map[k] >= 0 ? fresh[map[k]] : null;
+    const o = { ...b };
+    delete o.t;
+    if (f && f.t) { o.t = f.t; tagged++; }
+    return o;
+  });
+  // Parts: owners re-pointed to the file's buildings (parts of an outline the file does not hold are dropped).
+  const parts = [];
+  for (const q of freshParts) {
+    const k = back[q.b];
+    if (k < 0) continue;
+    parts.push({ ...q, b: k });
+  }
+  parts.sort((a, b) => a.b - b.b);
+  data.parts = parts;
+  const json = JSON.stringify(data);
+  fs.writeFileSync(OUT, json);
+  console.log(`Looks: ${data.buildings.length} buildings, ${exact} matched exactly, ${near} by centroid, ${tagged} with look tags; ${parts.length} parts (of ${freshParts.length})`);
+  console.log(`Wrote ${OUT} (${(json.length / 1e6).toFixed(2)} MB). Now run node scripts/split-map.mjs.`);
+  if (failed.length) console.log('FAILED tiles:', failed.join(', '));
+}
+
 async function main() {
   const tiles = tileList();
   console.log(`Fetching ${tiles.length} tiles (cache: ${CACHE})`);
@@ -314,7 +546,7 @@ async function main() {
       }
     } else if (t.building && t.building !== 'no' && closed(w)) {
       const pts = simplify(wayPts(w).slice(0, -1), TOL);
-      if (pts.length >= 3 && Math.abs(area(pts)) > 15) buildings.push({ h: buildingHeight(t), kind: t.building === 'yes' ? undefined : t.building, name: t.name || undefined, p: flat(pts) });
+      if (pts.length >= 3 && Math.abs(area(pts)) > 15) buildings.push({ h: buildingHeight(t), kind: t.building === 'yes' ? undefined : t.building, name: t.name || undefined, p: flat(pts), t: lookTags(t) });
     } else if (t.natural === 'coastline') {
       const pts = simplify(wayPts(w), TOL);
       if (pts.length >= 2) coast.push({ p: flat(pts) });
@@ -418,6 +650,11 @@ async function main() {
     else slipways.push({ p: [xi, zi] });
   }
 
+  // Building parts (building:part ways and multipolygons) for every
+  // building, matched to their outline (docs/MAP.md "Building looks").
+  const parts = buildParts(buildings);
+  if (LOOKS_ONLY) return writeLooksOnly(buildings, parts);
+
   const out = {
     attribution: ATTRIBUTION,
     encoding: 'Polyline field p is delta-encoded integer decimeters [x0,z0,dx,dz,...]; decode: x=sum(dx)/10 meters. Label x,z are plain meters.',
@@ -433,6 +670,7 @@ async function main() {
     parking, beaches, piers, slipways, barriers,
     points: 'signals and stops are absolute integer decimeters [x0, z0, x1, z1, ...]',
     signals, stops,
+    parts,
   };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   const json = JSON.stringify(out);

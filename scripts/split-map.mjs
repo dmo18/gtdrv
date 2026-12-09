@@ -18,6 +18,8 @@
 //   (0.9.0);
 // - every coastline, water shape and label (small: about 35 KB; the
 //   build votes land and sea with the whole coastline);
+// - building parts (`parts`) of the kept buildings, owner `b` as the
+//   source index (0.34 building looks);
 // - `buildingIds`, `region` and `crop` (see splitRegion).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,6 +75,12 @@ export function splitRegion(data, region) {
   }
   out.buildingIds = [];
   data.buildings.forEach((f, k) => { if (nearCrop(f, region.crop)) out.buildingIds.push(k); });
+  // Building parts (docs/MAP.md "Building looks"): those of a kept
+  // building; `b` stays the source index (the footprint id).
+  if (Array.isArray(data.parts)) {
+    const kept = new Set(out.buildingIds);
+    out.parts = data.parts.filter((q) => kept.has(q.b));
+  }
   out.region = region.id;
   out.crop = { ...region.crop };
   return out;

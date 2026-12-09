@@ -99,11 +99,14 @@ export function roomLayout(id) {
   prop('glassfront', {});
   const out = { id, w, d, h, boxes, props, solids, clerk, customer, counter: c, display: null, figures: [], neon: R.neon, accent: R.accent };
   if (id === 'showroom') {
-    // The hero car on a round plinth that turns it, three spots on it, a sunburst behind it.
+    // The hero car on a low turntable in a square of black glass (the polished stage: render/interiormesh.js
+    // mirrors the car in it), three spots on it, a sunburst behind it. `well`: the floor left open under the
+    // glass, `depth` m deep, so the mirrored car has room under it.
     const du = -1.5, dv = 5.6;
-    prop('plinth', { u: du, v: dv, r: 2.8, h: 0.32 });
+    prop('plinth', { u: du, v: dv, r: 2.75, h: 0.14, deco: true });
     circle(du, dv, 2.9, 1.5);
-    out.display = { u: du, v: dv, y: 0.32, yaw: 0.35, spin: 0.22 };
+    out.display = { u: du, v: dv, y: 0.14, yaw: 0.35, spin: 0.22 };
+    out.well = { u0: du - 3.3, u1: du + 3.3, v0: dv - 3.2, v1: dv + 3.3, depth: 2.6 };
     for (const s of [[-3.6, 3.9], [0.6, 3.9], [-1.5, 8.2]]) prop('spot', { u: s[0], v: s[1], tu: du, tv: dv, ty: 0.9 });
     prop('sunburst', { wall: 'back', a: du, y: 0.92, r: 1.85 });
     prop('speedlines', { wall: 'left', a0: 0.8, a1: 9.9, y: 3.05 });

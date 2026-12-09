@@ -428,3 +428,66 @@ the two passes: collections), start under 5 s at 4x. Where the rest is:
 - Start at 4x (profiled): createMiamiCity 2.5 to 3 s, textures 1.3 s, attachExplore 0.5 s, the far
   level and whole-map props 1.3 s, the first draw 1.5 s (texture uploads, the minimap's first
   redraw, programs).
+
+## View budgets by tier (0.32.0, round 7)
+
+Budgets are the tier table in `src/core/tiers.js` (Low 130 calls, 120k triangles, 48 programs;
+Normal 230, 330k, 64). The aim on Low is 90 % of the budget, leaving room for traffic, people
+and effects that a fixed view does not catch.
+
+Whole frame, in Chromium: `scripts/perf-views.mjs` (headless, software renderer, 915x412,
+pixel ratio 1). The tier is forced: the saved setting says Low or Normal before the page
+loads, the adaptive controller is off (no shed step) and the drawn tier is read back. Each view
+is set up with fixed steps; the numbers are the most of six frames of one step and one draw.
+
+    npm run perf:views                                 Low and Normal, every view (about 3 minutes)
+    node scripts/perf-views.mjs --tiers low --views downtown,sea --breakdown    calls and triangles by mesh
+    node scripts/perf-views.mjs --check                fail when a view is over its tier budget
+    node scripts/perf-views.mjs --shots dir            a screenshot of every view
+    node scripts/perf-views.mjs --tiers lowswitch      started at Normal, switched to Low in Settings
+
+Views: Ocean Drive start day and night, Collins Avenue, the beach from the sea (a boat 40 m out
+at sunset, the surf at eye height, 250 m out at noon), the beach from 60 m up, a storm at night
+with a lightning strike, a crash (25 m/s into a parked car, then a blast), the Downtown start
+day and night, the Downtown skyline from the bay at 30 m, the bay from a boat with four more.
+Step and draw milliseconds are the CPU side on this machine (the draw time includes the
+software renderer), for comparing runs, not a phone's frame time.
+
+City share, in node: `test/lowbudget-views.test.js` (part of `npm run test:ci`) builds the
+South Beach and Downtown regions, streams the tiles round the start's chase camera at Low (the
+clear sky's fog limit, 1050 m) and sums the triangles three.js would draw of the near tiles, the
+far level, the trees and the signal lamps, with the same per-mesh frustum test. It matches the
+city part of the Chromium breakdown within about 1 %. The share is held to 78k (90 % of 120k
+less 30k for cars, people, effects, sky and sea).
+
+| view | Low before: calls, triangles | Low after | Normal before | Normal after |
+|---|---|---|---|---|
+| Ocean Drive start, day | 107, 117k (97 %) | 93, 96k (80 %) | 143, 248k | 143, 248k |
+| Ocean Drive start, night | 111, 116k (96 %) | 97, 95k (79 %) | 153, 250k | 153, 250k |
+| Collins Avenue | 103, 110k (91 %) | 90, 98k (82 %) | 136, 234k | 136, 234k |
+| Beach from the sea, 40 m out | 85, 86k | 71, 73k | 100, 180k | 100, 180k |
+| Beach aerial, 60 m | 68, 60k | 67, 60k | 77, 116k | 77, 116k |
+| Storm at night | 100, 108k (90 %) | 88, 91k (76 %) | 127, 219k | 130, 221k |
+| Crash with effects | 97, 106k | 88, 90k | 130, 237k | 130, 238k |
+| Downtown start, day | 126, 116k (97 %) | 125, 112k (93 %) | 163, 228k | 163, 228k |
+| Downtown start, night | 123, 112k (93 %) | 122, 108k (90 %) | 178, 243k | 178, 243k |
+| node city share: South Beach / Downtown | 79k / 75k | 60k / 75k | | |
+
+Shader programs: 46 on Low, 58 on Normal, unchanged. The "156k on Low" of the beach from the
+sea noted at 0.32.0 does not reproduce with the tier forced at load (73k to 86k from any point
+along the beach, 40 m out); a game switched from Normal to Low in Settings keeps its Normal
+programs (74 to 78) until reloaded, and its tiles until they stream again.
+
+What changed (Low only unless said):
+
+- `render/realcity.js`: near tiles to 200 m (was 240; the far level past it), the middle level
+  (paint, decals, contact shadows, glow, props hidden) from 100 m (was 120), street props and
+  lot dressing to 60 m (was 80).
+- `render/graphics.js`: cars past 24 m (was 32) are the far body.
+- `render/seatdriver.js`: the player seated under a roof is the coarse body (861 triangles, was
+  3,606 for the hero outfit); open cars and bikes keep the near one, as traffic drivers on Low.
+- Not reached: the Downtown start's calls stay at 122 to 125 of 130 (94 to 96 %). The camera
+  stands where four near tiles meet, each a draw per material (nine facade kinds, ground, paint,
+  contact shadows, props quarters), plus a call per parked car. Making the plain solids one mesh
+  per tile on Low cut 6 calls but added 6k triangles (the quarters behind the camera); a tile
+  frustum cull found nothing three.js's own per-mesh test did not already leave out.

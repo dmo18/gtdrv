@@ -328,3 +328,41 @@ test('wiring: a new game starts quick and asks nothing before the first drive', 
   assert.ok(!/maybeAskSteering\(\)/.test(main), 'no steering question in the start flow');
   assert.equal((main.match(/quick: true/g) || []).length, 2, 'cold open and other maps both quick');
 });
+
+// ---- Play from the title (0.33: no cut, the camera blends from the title pose) ----
+import { fromBlendS, FROM_BLEND_MAX_S, FROM_ARC_MAX_M } from '../src/core/introreel.js';
+
+test('quick start from the title pose: blends at once, no swoop, faster than the old swoop', () => {
+  const from = { x: 4800, y: 26, z: -300, lx: 4900, ly: 2, lz: -100, fov: 56 };
+  const r = createIntroReel({ seed: 1 });
+  let blends = 0;
+  r.onBlend(() => blends++);
+  r.start(4958, -124, 1.766, 1, true, from);
+  assert.equal(r.phase, 'blend');
+  assert.equal(blends, 1, 'the cold open mission starts at Play');
+  assert.deepEqual({ ...r.from }, from, 'leaves from the title pose');
+  assert.equal(r.blendArc, 0);
+  let steps = 0, arcMax = 0;
+  while (r.active && steps < 600) { r.step(DT); steps++; arcMax = Math.max(arcMax, r.blendArc); }
+  assert.ok(steps * DT <= FROM_BLEND_MAX_S + 0.02 && steps * DT < QUICK_SHOT_S + QUICK_BLEND_S, `settled in ${steps * DT} s`);
+  assert.ok(arcMax > 1 && arcMax <= FROM_ARC_MAX_M, 'rises over the park');
+  assert.ok(fromBlendS(0) < fromBlendS(100) && fromBlendS(100) < fromBlendS(1000));
+  // Without a title pose the quick start is the old swoop.
+  r.start(4958, -124, 1.766, 1, true, null);
+  assert.equal(r.phase, 'shots');
+});
+
+test('GAS during a blend hurries it along without a jump', () => {
+  const from = { x: 4800, y: 26, z: -300, lx: 4900, ly: 2, lz: -100, fov: 56 };
+  const r = createIntroReel({ seed: 1 });
+  r.start(4958, -124, 1.766, 1, true, from);
+  for (let i = 0; i < 20; i++) r.step(DT);
+  const k0 = r.blendK;
+  assert.equal(r.drive(1, 0), true);
+  assert.ok(Math.abs(r.blendK - k0) < 1e-12, 'no jump at the press');
+  r.step(DT);
+  assert.ok(r.blendK - k0 < 0.08, 'a step, not a cut');
+  let steps = 1;
+  while (r.active) { r.step(DT); steps++; }
+  assert.ok(steps * DT <= QUICK_SKIP_BLEND_S + 0.03, `${steps * DT} s after GAS`);
+});

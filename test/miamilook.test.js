@@ -32,8 +32,27 @@ test('neighborhoods get their own styles', () => {
   const havana = styles('Little Havana', 9, 'brick');
   assert.ok(havana.has('havana'), 'arched low-rise stucco');
   assert.ok(!havana.has('brick'));
-  const beach = [...Array(50).keys()].map((i) => lookOf(city('Miami Beach'), bld(12, 'stucco', i + 1)));
-  assert.ok(beach.every((L) => L.deco && L.style === 'stucco'), 'deco on the beach');
+  // Art Deco only in the historic district (Ocean Drive, Collins and
+  // Washington Avenue, 5th to 23rd Street) or where the map's tags say so;
+  // elsewhere on Miami Beach a low building is plain stucco.
+  const at = (b, x, z) => Object.assign(b, { x0: x, z0: z, x1: x + 20, z1: z + 20 });
+  const beach = [...Array(50).keys()].map((i) => lookOf(city('Miami Beach'), at(bld(12, 'stucco', i + 1), 4900, -300)));
+  assert.ok(beach.every((L) => L.deco && L.style === 'stucco'), 'deco in the historic district');
+  const west = [...Array(50).keys()].map((i) => lookOf(city('Miami Beach'), at(bld(12, 'stucco', i + 1), 3900, -1200)));
+  assert.ok(west.every((L) => !L.deco), 'no deco kit west of the district');
+  const tagged = lookOf(city('Miami Beach'), Object.assign(at(bld(12, 'stucco', 3), 3900, -1200), { tags: { a: 1 } }));
+  assert.ok(tagged.deco, 'building:architecture=art_deco anywhere on the beach');
+  const mimo = [...Array(20).keys()].map((i) => lookOf(city('Miami Beach'), at(bld(30, 'stucco', i + 1), 5600, -3800)));
+  assert.ok(mimo.every((L) => L.mimo && L.style === 'stucco' && L.balconies === 2), 'MiMo on Collins at 41st Street');
+});
+
+test('the map\'s tags win: wall and roof color, roof shape', () => {
+  const b = Object.assign(bld(9, 'stucco', 5), { tags: { c: 0xf8c, rc: 0x822, s: 2, rh: 3 } });
+  const L = lookOf(city('Little Havana'), b);
+  assert.equal(L.wall, 0xff88cc);
+  assert.equal(L.roof, 0x882222);
+  assert.equal(L.roofShape, 2);
+  assert.equal(L.roofH, 3);
 });
 
 test('colors are valid and vary between buildings', () => {
