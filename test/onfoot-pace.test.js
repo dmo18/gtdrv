@@ -35,25 +35,26 @@ function stick(rawMag, ang, c) {
   return c;
 }
 
-test('pace: a stick held on the sprint ring for 40 s runs, then walks once out of breath, never runs-slows-runs', () => {
+test('pace: a stick held on the sprint ring for 60 s runs, then walks once out of breath, never runs-slows-runs', () => {
   const w = createWalker(0, 0, 0);
   const world = emptyWorld();
   const sp = [];
-  for (let i = 0; i < 60 * 40; i++) {
+  for (let i = 0; i < 60 * 60; i++) {
     stepWalker(w, { moveX: 0, moveY: 1, sprint: true }, DT, world, 0.4);
     sp.push(w.speed);
   }
   assert.equal(surges(sp), 0, 'no run again after slowing while held (was 10 in 40 s)');
-  // The run holds full pace until stamina runs out (8 s), then the walk holds.
-  for (let i = 90; i < 60 * 7.5; i++) assert.ok(Math.abs(sp[i] - R) < R * 0.02, `run step ${i} ${sp[i]}`);
-  for (let i = 60 * 10; i < sp.length; i++) assert.ok(Math.abs(sp[i] - W) < W * 0.02, `walk step ${i} ${sp[i]}`);
+  // The run holds full pace until stamina runs out (20 s; 8 s until owner
+  // 2026-12-09, deliberate), then the walk holds.
+  for (let i = 90; i < 60 * 19.5; i++) assert.ok(Math.abs(sp[i] - R) < R * 0.02, `run step ${i} ${sp[i]}`);
+  for (let i = 60 * 22; i < sp.length; i++) assert.ok(Math.abs(sp[i] - W) < W * 0.02, `walk step ${i} ${sp[i]}`);
 });
 
 test('pace: out of breath, the sprint comes back on a fresh ask once a quarter of the stamina is back', () => {
   const w = createWalker(0, 0, 0);
   const world = emptyWorld();
   const go = { moveX: 0, moveY: 1, sprint: true }, walk = { moveX: 0, moveY: 1, sprint: false };
-  for (let i = 0; i < 60 * 9; i++) stepWalker(w, go, DT, world, 0);
+  for (let i = 0; i < 60 * 21; i++) stepWalker(w, go, DT, world, 0);
   assert.ok(w.winded && !w.sprinting);
   // Let go early (stamina under a quarter), ask again and hold: runs once
   // stamina reaches a quarter.
