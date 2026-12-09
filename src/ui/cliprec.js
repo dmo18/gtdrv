@@ -16,6 +16,9 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
   const ctx = cv.getContext('2d');
   if (!ctx) return null;
   const size = { w: 0, h: 0 };
+  // The mark is drawn once per recording into its own canvas, then copied each frame (text drawing is slow on phones).
+  const mark = doc.createElement('canvas');
+  const mctx = mark.getContext('2d');
   let rec = null, chunks = [], stream = null;
   return {
     type,
@@ -26,6 +29,12 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
       clipSize(source.width, source.height, size);
       cv.width = size.w;
       cv.height = size.h;
+      if (mctx) {
+        mark.width = size.w;
+        mark.height = size.h;
+        mctx.clearRect(0, 0, size.w, size.h);
+        drawMark(mctx, size.w, size.h);
+      }
       chunks = [];
       try {
         stream = cv.captureStream(CLIP_FPS);
@@ -34,7 +43,8 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
         rec = null;
         return false;
       }
-      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      const mine = chunks;
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) mine.push(e.data); };
       rec.start(1000);
       return true;
     },
@@ -42,20 +52,19 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
     frame() {
       if (!rec) return;
       ctx.drawImage(source, 0, 0, size.w, size.h);
-      drawMark(ctx, size.w, size.h);
+      if (mctx) ctx.drawImage(mark, 0, 0);
+      else drawMark(ctx, size.w, size.h);
     },
     /** Ends the recording; resolves to the video Blob (null when nothing was recorded). */
     stop() {
-      const r = rec;
+      const r = rec, got = chunks, st = stream; // this recording's own: a new start() cannot take them
       rec = null;
+      stream = null;
       if (!r) return Promise.resolve(null);
       return new Promise((resolve) => {
         r.onstop = () => {
-          if (stream) for (const t of stream.getTracks()) t.stop();
-          stream = null;
-          const out = chunks.length ? new Blob(chunks, { type: type.split(';')[0] }) : null;
-          chunks = [];
-          resolve(out);
+          if (st) for (const t of st.getTracks()) t.stop();
+          resolve(got.length ? new Blob(got, { type: type.split(';')[0] }) : null);
         };
         try { r.stop(); } catch { resolve(null); }
       });

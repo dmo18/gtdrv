@@ -113,6 +113,8 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
     close() {
       if (!active) return false;
       active = false;
+      lastBlob = null; // a later SHARE never sends an old photo
+      pendingShare = false;
       if (savedClock !== null && game.clock !== savedClock) {
         if (game.daynight && game.daynight.setHour) game.daynight.setHour(savedClock);
         else game.clock = savedClock;
@@ -189,7 +191,7 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
         if (ui) {
           ui.setDownload(url, name);
           // SHARE before any photo: the share sheet opens instead of a second download.
-          if (pendingShare) { pendingShare = false; sys.share(); } else ui.clickDownload();
+          if (pendingShare && lastBlob) { pendingShare = false; sys.share(); } else { pendingShare = false; ui.clickDownload(); }
         }
       };
       if (full.toBlob && typeof URL !== 'undefined' && URL.createObjectURL) full.toBlob((b) => done(b ? URL.createObjectURL(b) : '', b), 'image/png');
@@ -207,6 +209,7 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
     share() {
       if (!active) return false;
       if (!lastBlob) {
+        if (pendingShare) return false; // a snap is being made, or this browser gives no Blob (no toBlob): never loop
         pendingShare = true;
         if (!sys.snap()) { pendingShare = false; return false; }
         return true;
