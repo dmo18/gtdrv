@@ -6,6 +6,10 @@ import { migrateMapChoice, loadProgress } from './core/save.js';
 import { takeTravelNote } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
 import { setPaintQuality } from './render/vehiclemats.js';
+import { setTextureCap } from './render/textures.js';
+import { startBaseTextures } from './render/texload.js';
+import { CITY_SEED } from './world/regions.js';
+import { TIERS } from './core/tiers.js';
 import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 import { applyPendingReset } from './core/reset.js';
@@ -55,6 +59,8 @@ function markRunning() {
 }
 
 function start(game, blend) {
+  // Car bodies not yet built behind the title are built now, before play.
+  if (game.finishWarm) game.finishWarm();
   title.hide();
   // Play begins: from here the place is autosaved again.
   game.session.hold(false);
@@ -67,14 +73,17 @@ function start(game, blend) {
   // (docs/REVAMP.md 6.8); then, on the first visit only, the player may pick
   // how they want to steer. (Skipped for the automated checks, which start
   // with ?autostart.)
+  // 0.26.0: no question before the first drive (owner rule: driving almost
+  // immediately). The game starts on the Wheel; a short toast says where to
+  // change it, once (menu.noteSteering).
+  const steerNote = () => { if (game.menu.noteSteering) game.menu.noteSteering(); };
   const begin = () => {
     showUi(true);
-    if (!new URLSearchParams(location.search).has('autostart')) game.menu.maybeAskSteering();
+    if (!new URLSearchParams(location.search).has('autostart')) steerNote();
   };
-  // The guided start (core/introreel.js): shots over South Beach and three
-  // prompts, SKIP at any time; the HUD returns as it blends to the chase
-  // camera, and the steering question comes when it is over. Only after a
-  // new game's Play (blend), never Continue, never ?autostart.
+  // The quick start (core/introreel.js, 0.26.0): one 2.5 s swoop down to the
+  // car with the HUD and controls already up; GAS or a steer ends it at once.
+  // Only after a new game's Play (blend), never Continue, never ?autostart.
   const auto = new URLSearchParams(location.search).has('autostart');
   // On the story map (South Beach) the cold open replaces the reel and the
   // gate intro (docs/DESIGN_PLAY.md 2.5, owner decision 2): the reel's best
@@ -84,14 +93,14 @@ function start(game, blend) {
   const storyMap = !!(game.story && game.story.on);
   if (blend && !auto && co && co.ready()) {
     co.prepare();
-    if (game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering(), { shots: 1, onBlend: () => co.begin() })) {
+    if (game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, onBlend: () => co.begin() })) {
       if (game.titleCam) game.titleCam.stop();
     } else {
       if (game.titleCam) game.titleCam.stop();
       begin();
       co.begin();
     }
-  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), () => game.menu.maybeAskSteering())) {
+  } else if (!storyMap && blend && !auto && game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true })) {
     if (game.titleCam) game.titleCam.stop();
   } else if (blend && game.titleCam && game.titleCam.active) game.titleCam.blend(begin);
   else {
@@ -208,7 +217,9 @@ function runQualityBench(game) {
   const tick = (now) => {
     // Not while hidden, paused or still compiling the shaders behind the
     // title (0.13.7: those frames sent fast phones to Low).
-    if (document.hidden || game.paused || (game.graphics && game.graphics.warmDone === false)) {
+    // Nor while car bodies are still built behind the title (game.js
+    // warmBehindTitle): those frames are not the device's real speed.
+    if (document.hidden || game.paused || (game.graphics && game.graphics.warmDone === false) || (game.traffic && !game.traffic.warmed)) {
       last = 0;
       requestAnimationFrame(tick);
       return;
@@ -229,6 +240,16 @@ function runQualityBench(game) {
 
 async function startUp() {
   title.setProgress('Loading the map', 1);
+  // The base textures of a real map are painted in a worker while the
+  // city loads and builds (render/texload.js); Low caps them at half size.
+  let lowBoot = false;
+  try {
+    const st0 = loadProgress(window.localStorage).settings;
+    lowBoot = bootQuality(st0, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
+  } catch {
+    /* blocked storage: the default */
+  }
+  const baseTextures = mapFromSearch(location.search, storedMap()) !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
   const city = await loadCity();
   const mapId = (city && city.mapId) || 'island';
@@ -239,6 +260,8 @@ async function startUp() {
     const st = loadProgress(window.localStorage).settings;
     const low = bootQuality(st, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
     setPaintQuality(!low);
+    // Low: the big pictures (the sign atlas) uploaded at half size.
+    setTextureCap(low ? TIERS.Low.textureCap : 0);
     setCrowdDetail(low);
   } catch {
     /* blocked storage: the default paint */
@@ -248,10 +271,14 @@ async function startUp() {
     canvas: document.getElementById('game'),
     uiRoot: document.getElementById('ui'),
     city,
+    // The title shows sooner: car bodies are built behind it (game.js).
+    warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
+    baseTextures,
   });
   let step = steps.next();
   while (!step.done) {
     title.setProgress(step.value.label, step.value.pct);
+    if (step.value.wait) await step.value.wait;
     await yieldToBrowser();
     step = steps.next();
   }
