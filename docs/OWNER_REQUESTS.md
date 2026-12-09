@@ -16,6 +16,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 9. The game starts in the middle of full traffic.
 
 - 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
+- 2026-12-09: "Steering still stinks. You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." (DONE in 0.23.2: full lock at about a third of the old thumb turn, quicker wheels; not yet tried by the owner.)
 
 ## 1. The product
 - A fun driving, boating, flying and combat game for a Galaxy S24 Ultra (Chrome, landscape, touch): "more GTA and Gran Turismo combined". Later an Android app, maybe Apple. Must work on any Android phone less than 4 years old.

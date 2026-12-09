@@ -90,7 +90,7 @@ export function placeWheel(cx, cy, r, w, h, rects, out, margin = 6) {
 // of the stroke's start then re-reads the stroke as the rotation it was.
 export const DRAG_FULL_PX = 80;
 export const WHEEL_SLACK = 0.1; // share of full travel held past the stop
-export const ROT_FULL_DEG = 60;
+export const ROT_FULL_DEG = 34;
 export const ROT_CORE_PX = 40;
 export const ROT_HUB_PX = 12; // inside this no rotation is measured at all
 export const CURL_STEP_PX = 6; // the thumb's path is sampled this far apart

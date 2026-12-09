@@ -13,17 +13,18 @@ import {
 } from '../src/core/handlingpreset.js';
 
 // Task PLANTED (deliberate): 0.9 x + 0.1 x^3, 0.4625 at half (was 0.85 x + 0.15 x^3, 0.44375).
-test('wheel curve: odd, rising, 0.4625 at half, slope 0.9 at the center; sensitivity changes travel only', () => {
+test('wheel curve: odd, rising, linear (0.5 at half, slope 1); sensitivity changes travel only', () => {
   assert.equal(wheelCurve(0), 0);
   assert.equal(wheelCurve(1), 1);
   assert.equal(wheelCurve(-1), -1);
-  assert.ok(Math.abs(wheelCurve(0.5) - 0.4625) < 1e-12);
-  assert.equal(CURVE_LINEAR, 0.9);
+  // Owner 2026-12-09 (deliberate, "the car doesn't turn enough"): linear, was 0.9 x + 0.1 x^3.
+  assert.ok(Math.abs(wheelCurve(0.5) - 0.5) < 1e-12);
+  assert.equal(CURVE_LINEAR, 1);
   assert.ok(Math.abs(wheelCurve(1e-6) / 1e-6 - CURVE_LINEAR) < 1e-6, 'slope at 0');
   let last = -2;
   for (let x = -1; x <= 1.0001; x += 0.01) {
     const y = wheelCurve(x);
-    assert.ok(y > last && Math.abs(y) <= 1, 'strictly rising and bounded');
+    assert.ok(y > last && Math.abs(y) <= 1 + 1e-12, 'strictly rising and bounded');
     assert.ok(Math.abs(wheelCurve(-x) + y) < 1e-12, 'odd');
     last = y;
   }
@@ -31,46 +32,47 @@ test('wheel curve: odd, rising, 0.4625 at half, slope 0.9 at the center; sensiti
   assert.equal(wheelCurve(NaN), 0);
   // shapeSteer is the same curve whatever the sensitivity.
   for (const x of [0.2, 0.5, 0.9]) for (const k of [0.5, 1, 1.5]) assert.equal(shapeSteer(x, k), wheelCurve(x));
-  // Travel per style, less travel with more sensitivity.
-  assert.equal(steerTravel('wheel'), 110);
-  assert.equal(steerTravel('slider'), 90);
-  assert.equal(steerTravel('tilt'), 22);
-  assert.equal(steerTravel('buttons'), 0.3);
-  assert.equal(steerTravel('wheel', 1.5), 110 / 1.5);
-  assert.equal(steerTravel('wheel', 9), 110 / 1.5);
-  assert.equal(steerTravel('nope'), 110);
-  assert.equal(rawFromTravel('wheel', 55), 0.5);
-  assert.equal(rawFromTravel('wheel', 55, 2), 0.75);
+  // Travel per style, less travel with more sensitivity (owner 2026-12-09,
+  // deliberate: was wheel 110, slider 90, tilt 22, buttons 0.3).
+  assert.equal(steerTravel('wheel'), 60);
+  assert.equal(steerTravel('slider'), 60);
+  assert.equal(steerTravel('tilt'), 14);
+  assert.equal(steerTravel('buttons'), 0.2);
+  assert.equal(steerTravel('wheel', 1.5), 60 / 1.5);
+  assert.equal(steerTravel('wheel', 9), 60 / 1.5);
+  assert.equal(steerTravel('nope'), 60);
+  assert.equal(rawFromTravel('wheel', 30), 0.5);
+  assert.equal(rawFromTravel('wheel', 30, 2), 0.75);
   assert.equal(rawFromTravel('slider', -400), -1);
   assert.equal(clampSensitivity(9), 1.5);
   assert.equal(clampSensitivity(NaN), 1);
 });
 
-test('buttons: ramp 0.30 s to a full target while held, 0 on release or both, frame-rate independent', () => {
+test('buttons: ramp 0.20 s to a full target while held, 0 on release or both, frame-rate independent', () => {
   const run = (hz, target, secs, start = 0) => {
     let v = start;
     for (let i = 0; i < Math.round(secs * hz); i++) v = rampSteer(v, target, 1 / hz);
     return v;
   };
   for (const hz of [30, 60, 120]) {
-    assert.ok(Math.abs(run(hz, 1, 0.1) - 1 / 3) < 1e-9, `0.1 s at ${hz} Hz`);
-    assert.equal(run(hz, 1, 0.3), 1);
-    assert.equal(run(hz, -1, 0.3), -1);
+    assert.ok(Math.abs(run(hz, 1, 0.1) - 0.5) < 1e-9, `0.1 s at ${hz} Hz`);
+    assert.equal(run(hz, 1, 0.2), 1);
+    assert.equal(run(hz, -1, 0.2), -1);
     assert.equal(run(hz, 1, 1), 1);
   }
   assert.equal(rampSteer(0.7, 0, 1 / 60), 0, 'release: target 0 at once');
   // Pressing the other side ramps from where it is, through the center.
-  assert.ok(Math.abs(rampSteer(1, -1, 0.06) - 0.8) < 1e-12);
+  assert.ok(Math.abs(rampSteer(1, -1, 0.06) - 0.7) < 1e-12);
   // Sensitivity shortens the ramp.
-  assert.ok(Math.abs(rampSteer(0, 1, 0.1, 1.5) - 0.5) < 1e-12);
+  assert.ok(Math.abs(rampSteer(0, 1, 0.1, 1.5) - 0.75) < 1e-12);
   // The keyboard uses the same mapping, one 1/60 s step per poll.
   const listeners = {};
   const target = { addEventListener: (t, f) => { listeners[t] = f; }, removeEventListener() {} };
   const input = createInput();
   attachKeyboard(input, target);
   listeners.keydown({ code: 'ArrowRight' });
-  for (let i = 0; i < 9; i++) input.poll();
-  assert.ok(Math.abs(input.steer - 0.5) < 1e-9, `keyboard after 9 steps ${input.steer}`);
+  for (let i = 0; i < 6; i++) input.poll();
+  assert.ok(Math.abs(input.steer - 0.5) < 1e-9, `keyboard after 6 steps ${input.steer}`);
   for (let i = 0; i < 20; i++) input.poll();
   assert.equal(input.steer, 1);
   listeners.keydown({ code: 'ArrowLeft' });
@@ -82,18 +84,18 @@ test('buttons: ramp 0.30 s to a full target while held, 0 on release or both, fr
   assert.equal(input.steer, 0);
 });
 
-test('wheel tracker: summed angle, 55 deg is half, holds through the core, full at 110, 0 on lift', () => {
+test('wheel tracker: summed angle, 30 deg is half, holds through the core, full at 60, 0 on lift', () => {
   const R = 60, DEG = Math.PI / 180;
   const at = (deg) => [R * Math.cos(deg * DEG), R * Math.sin(deg * DEG)];
   const w = createWheelTracker();
   // The thumb lands anywhere: no jump.
   assert.equal(w.down(...at(-40), 0, 0), 0);
-  for (let a = -40; a <= 15; a += 5) w.move(...at(a));
-  assert.ok(Math.abs(w.raw() - 0.5) < 1e-9, `55 deg raw ${w.raw()}`);
+  for (let a = -40; a <= -10; a += 5) w.move(...at(a));
+  assert.ok(Math.abs(w.raw() - 0.5) < 1e-9, `30 deg raw ${w.raw()}`);
   assert.ok(w.target() >= 0.4 && w.target() <= 0.55);
   // A path straight through the center core barely changes the target.
   const before = w.target();
-  const [x0, y0] = at(15);
+  const [x0, y0] = at(-10);
   for (let k = 1; k <= 20; k++) w.move(x0 - (2 * x0 * k) / 20, y0 - (2 * y0 * k) / 20);
   assert.ok(Math.abs(w.target() - before) < 0.02, `through the core ${before} -> ${w.target()}`);
   assert.ok(WHEEL_CORE_PX === 16);
@@ -104,29 +106,29 @@ test('wheel tracker: summed angle, 55 deg is half, holds through the core, full 
   assert.equal(v.raw(), 1);
   assert.equal(v.target(), 1);
   v.move(...at(190));
-  assert.ok(Math.abs(v.raw() - 100 / 110) < 1e-9);
+  assert.ok(Math.abs(v.raw() - 50 / 60) < 1e-9);
   assert.equal(v.up(), 0);
   assert.equal(v.raw(), 0);
   assert.equal(v.move(...at(50)), 0, 'no steering after lift');
   // Sensitivity shortens the travel only.
   const s = createWheelTracker();
   s.down(...at(0), 0, 0, 1.5);
-  for (let a = 0; a <= 55; a += 5) s.move(...at(a));
+  for (let a = 0; a <= 30; a += 5) s.move(...at(a));
   assert.ok(Math.abs(s.raw() - 0.75) < 1e-9);
 });
 
-test('slider: absolute from the bar center, 45 px is half, works off the bar, clamps at the ends', () => {
+test('slider: absolute from the bar center, 30 px is half, works off the bar, clamps at the ends', () => {
   assert.equal(SLIDER_W, 180);
-  assert.equal(sliderRaw(545, 500), 0.5);
-  assert.equal(sliderRaw(455, 500), -0.5);
-  assert.ok(wheelCurve(sliderRaw(545, 500)) >= 0.4 && wheelCurve(sliderRaw(545, 500)) <= 0.55);
+  assert.equal(sliderRaw(530, 500), 0.5);
+  assert.equal(sliderRaw(470, 500), -0.5);
+  assert.ok(wheelCurve(sliderRaw(530, 500)) >= 0.4 && wheelCurve(sliderRaw(530, 500)) <= 0.55);
   assert.equal(sliderRaw(500 + SLIDER_W, 500), 1, 'off the bar still steers, clamped');
   assert.equal(sliderRaw(0, 500), -1);
-  assert.equal(sliderRaw(530, 500, 1.5), 0.5);
+  assert.equal(sliderRaw(520, 500, 1.5), 0.5);
   assert.equal(sliderRaw(NaN, 500), -1);
 });
 
-test('tilt: both landscape orientations, flat is 0, dead zone 1.5, 22 degrees of travel, filter and fallback', () => {
+test('tilt: both landscape orientations, flat is 0, dead zone 1.5, 14 degrees of travel, filter and fallback', () => {
   // Landscape, phone upright: no tilt either way round.
   assert.ok(Math.abs(tiltAngle(0, -90, 90)) < 1e-9);
   assert.ok(Math.abs(tiltAngle(0, 90, 270)) < 1e-9);
@@ -151,8 +153,8 @@ test('tilt: both landscape orientations, flat is 0, dead zone 1.5, 22 degrees of
   assert.equal(tiltToSteer(1), 0);
   assert.equal(tiltToSteer(TILT_LOCK_DEG), 1);
   assert.equal(tiltToSteer(-40), -1);
-  assert.ok(Math.abs(tiltToSteer(TILT_DEAD_DEG + 11) - 0.5) < 1e-12, '12.5 deg past zero is half');
-  assert.ok(Math.abs(tiltToSteer(-12.5) + 0.5) < 1e-12);
+  assert.ok(Math.abs(tiltToSteer(TILT_DEAD_DEG + 7) - 0.5) < 1e-12, '8.5 deg past zero is half');
+  assert.ok(Math.abs(tiltToSteer(-8.5) + 0.5) < 1e-12);
   assert.equal(tiltToSteer(0.5), 0, 'noise at rest');
   assert.equal(tiltToSteer(-0.5), 0);
   // The one filter: a 0.08 s low-pass, frame-rate independent.
