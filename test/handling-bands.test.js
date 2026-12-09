@@ -586,8 +586,8 @@ test('touch curve: half travel gives 40 to 55 % of lock for every style', () => 
     assert.ok(Math.abs(raw - 0.5) < 1e-9, `${st} half travel raw ${raw}`);
     assert.ok(inBand(wheelCurve(raw), HALF_TRAVEL), `${st} target ${wheelCurve(raw)}`);
   }
-  // Task PLANTED (deliberate): 0.9 x + 0.1 x^3 (was 0.85 x + 0.15 x^3, 0.44375 at half).
-  assert.ok(Math.abs(wheelCurve(0.5) - 0.4625) < 1e-12);
+  // Owner 2026-12-09 (deliberate): linear (was 0.9 x + 0.1 x^3, 0.4625 at half).
+  assert.ok(Math.abs(wheelCurve(0.5) - 0.5) < 1e-12);
 });
 
 // Inverse of wheelCurve (bisection, test only).
@@ -679,7 +679,7 @@ test('slalom: every style weaves through six cones 18 m apart (Arcade 20 m/s, Si
   }
 });
 
-test('buttons: hold reaches full lock at the wheels in 0.25 to 0.40 s, a tap peaks at 0.25 to 0.40', () => {
+test('buttons: hold reaches full lock at the wheels in 0.18 to 0.28 s, a tap peaks at 0.40 to 0.60', () => {
   for (const id of IDS) {
     const { v } = moving(id, 5);
     let target = 0, t = 0;
@@ -691,7 +691,8 @@ test('buttons: hold reaches full lock at the wheels in 0.25 to 0.40 s, a tap pea
     }
     // (Task DRIVE: the band is BUTTON_TIME, the old LOCK_TIME numbers; the
     // button ramp, not the car, sets this time now.)
-    assert.ok(inBand(t, BUTTON_TIME), `${id} button hold to full lock ${t.toFixed(3)} s`);
+    // (Owner 2026-12-09: the service vehicles keep their own slower wheel, LOCK_TIME.)
+    assert.ok(inBand(t, v.spec.service ? LOCK_TIME : BUTTON_TIME), `${id} button hold to full lock ${t.toFixed(3)} s`);
     const w = moving(id, 5).v;
     target = 0;
     let peak = 0;
@@ -700,7 +701,7 @@ test('buttons: hold reaches full lock at the wheels in 0.25 to 0.40 s, a tap pea
       stepVehicle(w, ctl({ steer: target }), DT, W);
       peak = Math.max(peak, w.steerAngle / steerLock(w.spec, w.speed));
     }
-    assert.ok(inBand(peak, [0.25, 0.4]), `${id} 0.10 s tap peaks at ${peak.toFixed(3)}`);
+    assert.ok(inBand(peak, w.spec.service ? [0.25, 0.4] : [0.4, 0.6]), `${id} 0.10 s tap peaks at ${peak.toFixed(3)}`); // owner 2026-12-09: cars were 0.25 to 0.40
   }
 });
 
@@ -851,8 +852,8 @@ test('owner check: steering at the wheel center is near linear, at the curve and
   // The touch curve: within 1.2 % of its center slope over the first quarter of the travel.
   for (let i = 1; i <= 25; i++) {
     const x = i / 100;
-    // (Task PLANTED, deliberate: the center slope is CURVE_LINEAR, 0.9; was 0.85.)
-    assert.equal(CURVE_LINEAR, 0.9);
+    // (Owner 2026-12-09, deliberate: the center slope is CURVE_LINEAR, 1; was 0.9.)
+    assert.equal(CURVE_LINEAR, 1);
     assert.ok(Math.abs(wheelCurve(x) / (CURVE_LINEAR * x) - 1) <= 0.012, `wheelCurve(${x}) ${wheelCurve(x)}`);
   }
   // At the car: thumb degrees on the wheel to path curvature at 10 m/s, both
