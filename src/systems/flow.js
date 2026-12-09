@@ -121,6 +121,10 @@ export function createFlowSystem(game) {
       sound('fail');
       if (h && h.flowPop) h.flowPop('crash', 1);
       nmChain = 0;
+    } else if (kind === 'bust') {
+      // The police card says the rest; the pop shows the drop.
+      if (h && h.flowPop) h.flowPop('crash', 1);
+      nmChain = 0;
     } else if (kind === 'wipe') {
       if (a > 0) callout('Run lost  -' + num(a), 1.6);
       sound('fail');
@@ -237,7 +241,8 @@ export function createFlowSystem(game) {
     events.on('propBreak', onProp),
     events.on('takedown', onTakedown),
     events.on('playerDown', () => flow.wipe()),
-    events.on('busted', () => flow.wipe()),
+    // Pulled over with a warning costs nothing; an arrest costs a share of the run like a hard crash (the fine is the rest), never the whole run.
+    events.on('busted', (kind) => { if (kind !== 'warning') flow.bust(); }),
     events.on('progressReset', () => { flow.reset(); flow.banked = 0; flow.best = 0; }),
     events.on('enter', (v) => { if (v && v.spec && v.kind === 'car' && noteVehicle(loop(), v.spec.id)) events.emit('progress'); }),
   ] : [];

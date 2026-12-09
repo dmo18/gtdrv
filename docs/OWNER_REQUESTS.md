@@ -60,6 +60,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Police work together and really pursue; you can kill a cop; no siren sound when nobody is chasing you; siren on means people get out of your way (c2 siren and c3 police proofs still open).
 - Drive police cars, ambulances, fire trucks, garbage trucks, with working sirens.
 - Cops, helicopters you can fly, fighter jets, tanks to steal.
+- Being pulled over or busted must not reset everything or send you back to the start line (NEW, 2026-12-09; fix in 0.23.1).
 
 ## 6. Combat and fun
 - Bombs, missiles, grenades must hit and destroy targets. Things that blow up disappear or break into pieces. People shot fall and die, blood, no dismemberment.
@@ -70,7 +71,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Less busy interface; buttons that expand and shrink; redo UI, settings menus and buttons ("hideous"; now "cramped and ugly") (BROKEN).
 - Map is confusing about where you are, which way you face, where you are going; GPS does not work right (BROKEN).
 - A screen arrow pointing to the mission target.
-- Controls to adjust time. Respawn button (works properly). Reload button works.
+- Controls to adjust time. Respawn button (works properly). Reload button works (owner 2026-12-09: reload does nothing, respawn must work; fix in 0.23.1).
 - Volume controls: master and music must work separately; do what other games do. Music: radio (built in 0.16.0, never heard by owner). Harsh, crackly audio fixed.
 - Stores/shops reachable and obvious (NEW, 0.16.0 shops exist but are plain, owner cannot find them).
 

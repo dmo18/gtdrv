@@ -22,6 +22,17 @@ What:
 - Cause 2: two motorbikes closing at 140 m/s or more moved 2.3 m a step, more than their width, and could pass through each other. Now a pair whose relative move is more than the thinner one's half width is checked at points along the step (`sweepVehicles`, from the positions before the step) and put back where they first touched. Only fast pairs within reach pay for it.
 - Cause 3: car to car used three circles per body; on a bus they were 2.2 m apart, so a bike fit through the middle. Car to car is now one capsule per body (no gaps, one closest points test instead of nine). Against walls and posts long bodies get more circles (`bodyCircles`: buses 7; fire, garbage, box and tow trucks and the ambulance 5); every ordinary car and bike keeps three, so their cost is unchanged.
 
+## 0.23.1 (2026-12-09): busted, reload and respawn
+
+D: being pulled over or busted reset everything and put him back at the start line; reload did nothing; respawn must work.
+What:
+- Busted (3 stars and up) now lets you go close to where it happened. A safehouse takes you in only when it is within 250 m (`HOME_NEAR`, src/core/respawn.js); before, the nearest open safehouse won from anywhere, and early on that is Room 6 by the start. The same rule now covers being knocked out.
+- Pulled over (1 or 2 stars) costs nothing: the flow run is kept. Busted costs the small fine plus a share of the unbanked flow run, like a hard crash (`flow.bust`), never the whole run. The police now say which it was (`busted` event: 'warning' or 'arrest'). Missions and street events still treat either as a fail, as before.
+- RELOAD always answers on the HUD: "Reloading", "Magazine full" (the usual case with unlimited ammo, which used to look like a dead button), "Nothing to reload" for the wrench. The reload itself already worked.
+- RESPAWN in a car or boat also clears a jump in progress (the stunt flight, ramp height, body tilt) and, when no road is within 150 m, looks out to 600 m before leaving the craft behind.
+Still wrong:
+- Not played by hand on a phone. Proof is node tests (bust, reload-respawn, loop-systems) and a headless Chromium probe of the RELOAD and RESPAWN buttons.
+
 ## 0.23.0 (2026-12-09): hidden full reset in About
 
 - About (title screen and pause menu): tap the version line 5 times and a Full reset section appears at the bottom. Its button asks once more (Yes, erase everything / Cancel).

@@ -208,6 +208,15 @@ export function startReload(arms, id = arms.weapon) {
   return true;
 }
 
+// Why RELOAD did nothing for weapon `id` (the HUD line), '' when it would start.
+export function reloadRefusal(arms, id = arms.weapon) {
+  const w = WEAPONS[id];
+  if (!w || !(w.mag > 0)) return 'Nothing to reload';
+  if (arms.reloading === id) return 'Reloading';
+  if (arms.mag[id] >= w.mag) return 'Magazine full';
+  return '';
+}
+
 // Advance timers. Returns the id of a weapon whose reload just finished,
 // else null.
 export function stepArms(arms, dt) {

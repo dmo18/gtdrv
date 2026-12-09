@@ -168,10 +168,16 @@ test('smash chain, ram, and the crash rule (a hard stop, not a scrape)', () => {
   g.events.emit('vehicleImpact', g.player.vehicle, 12);
   assert.equal(g.flow.run, before - Math.round(before * CRASH_LOSS));
   assert.equal(g.progress.loop.totals.crashes, 1);
-  // busted: the run is gone, the banked score is not
+  // pulled over with a warning: nothing lost
   g.score.add(5000, 'Race', 0, 0, true);
-  g.events.emit('busted');
-  assert.equal(g.flow.run, 0);
+  const run = g.flow.run;
+  assert.ok(run > 0);
+  g.events.emit('busted', 'warning');
+  assert.equal(g.flow.run, run);
+  // busted: a share of the run, like a hard crash, never the whole run; the banked score stays
+  g.events.emit('busted', 'arrest');
+  assert.equal(g.flow.run, run - Math.round(run * CRASH_LOSS));
+  assert.ok(g.flow.run > 0);
   assert.equal(g.score.total, 5000);
 });
 
