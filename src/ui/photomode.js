@@ -31,6 +31,7 @@ const CSS = `
 .rw-pm-time { padding: 0 4px; border-radius: var(--ui-r-card); }
 .rw-pm-snap { min-height: 56px !important; font-size: var(--ui-t-title) !important; letter-spacing: 0.06em; }
 .rw-pm-save { display: none !important; }
+.rw-pm-share { background: #19C3C0 !important; color: #1E0F38 !important; font-weight: 800 !important; }
 .rw-pm-save.rw-pm-has { display: inline-flex !important; }
 .rw-pm-msg { position: absolute; left: 50%; top: calc(var(--ui-st) + 64px); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 16px;
   border-radius: 999px; background: rgba(13, 17, 24, 0.85); color: var(--ui-text); font: 600 var(--ui-t-body)/1.3 var(--ui-font);
@@ -171,6 +172,8 @@ export function createPhotoUi(doc, h) {
   const save = mk('a', 'rw-ui-btn rw-pm-save', row, 'PNG');
   save.dataset.role = 'pm-save';
   save.setAttribute('aria-label', 'Save the last photo again as a PNG file');
+  // SHARE: the phone's own share sheet with the last photo (a file made here; the player picks where it goes).
+  button('rw-pm-share', row, 'SHARE', 'Share the photo', () => { if (h.share) h.share(); }, 'pm-share');
   const snap = button('rw-ui-primary rw-pm-snap', row, 'SNAP', 'Take the photo and save it as a PNG file', () => h.snap(), 'pm-snap');
   snap.style.flex = '1 1 auto';
 

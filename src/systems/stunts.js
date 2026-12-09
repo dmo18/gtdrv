@@ -39,7 +39,7 @@ const cap = (m) => m.charAt(0).toUpperCase() + m.slice(1);
 export function createStunts(game, opts = {}) {
   const spots = Array.isArray(opts.spots) ? opts.spots : game.city ? generateStuntSpots(game.city) : [];
   const events = game.events;
-  const EV = { spot: null, points: 0, medal: null, air: 0, dist: 0, flips: 0, rolls: 0, ok: false, best: false };
+  const EV = { spot: null, points: 0, medal: null, air: 0, dist: 0, flips: 0, rolls: 0, ok: false, best: false, player: false };
   // The ramps in a grid (core/spatial.js): a craft looks only at the ramps
   // whose reach covers its cell, the same answer as rampAt / groundUnder.
   const rampBox = (i, b) => {
@@ -158,6 +158,7 @@ export function createStunts(game, opts = {}) {
       EV.flips = r.flips;
       EV.rolls = r.rolls;
       EV.ok = r.ok;
+      EV.player = player;
       if (!player) EV.best = false;
       events.emit('stunt', EV);
       EV.best = false;
