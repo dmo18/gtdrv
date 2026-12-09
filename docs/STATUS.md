@@ -22,6 +22,9 @@ What:
 - Measured after (same probe): HUD and controls up at once after Start, GAS held at about 2 s wall time ended the swoop and the car was at 48 mph 15 s later, no pause.
 Still wrong: not tried on a phone; the swoop's first frames may sit behind a palm on other starts.
 
+## 0.24.1 (2026-12-09): speed check on CI green again
+- The CI speed job (non-blocking) was red on every publish since 0.21.0: the road build stage read 2.36 against its 1.9 limit. Profiled: the stage gained two passes after the limit was set (one-way pairs merged into streets, one cross section along each street), about 45 percent of its time, already trimmed in 0.14.1. The game did not get slower. Limit now 3.0 (`test/build-budget.test.js`), about 1.3 times the slowest value seen.
+
 ## 0.24.0 (2026-12-09): visual upgrade, part 1: the player's car
 Owner approved the visual upgrade (realistic cars, Art Deco fronts, varied people, road and beach textures), starting with the player car.
 Still wrong:
