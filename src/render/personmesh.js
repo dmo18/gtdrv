@@ -69,6 +69,9 @@ export function resolveLook(p = {}) {
     pattern: p.pattern || null, accent: p.accent ?? null, accent2: p.accent2 ?? null, tie: p.tie ?? null,
     glasses: p.glasses ?? null, bag: p.bag || null, bagCol: p.bagCol ?? null, beard: p.beard || null,
     shoeStyle: p.shoeStyle || null, hairLong: !!p.hairLong, zone: p.zone || 'any',
+    // The player only (core/shopstock.js PLAYER_BASE): open hands, a fade, and
+    // with the street clothes an open overshirt (camp), a chain, shades up.
+    hero: !!p.hero, camp: !!p.camp, chain: p.chain ?? null, shades: p.shades ?? null,
   };
   if (p.outfit === 'police' || (!p.outfit && look.shirt === POLICE_SHIRT)) {
     look.outfit = 'police';
@@ -93,7 +96,7 @@ export const PERSON_LOD_M = 40; // past this the coarse body is drawn
 const GEO = new Map();
 function lookKey(L) {
   return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes, L.legs, L.belly,
-    L.pattern, L.accent, L.accent2, L.tie, L.glasses, L.bag, L.bagCol, L.beard, L.shoeStyle, L.hairLong].join(':');
+    L.pattern, L.accent, L.accent2, L.tie, L.glasses, L.bag, L.bagCol, L.beard, L.shoeStyle, L.hairLong, L.hero, L.camp, L.chain, L.shades].join(':');
 }
 // Shared body geometry for a look; lod 0 near (about 2k triangles), 1 far.
 export function personGeometry(look, lod = 0) {
@@ -387,7 +390,8 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   const lean = lying ? 0 : o.lean, twist = lying ? 0 : o.twist;
   P.body.position.y = lying ? 0 : o.bob;
   P.body.position.x = lying ? 0 : o.shift;
-  P.body.rotation.x = lying ? 0 : o.roll;
+  P.body.rotation.x = lying ? 0 : o.roll + o.bank;
+  P.body.rotation.y = lying ? 0 : o.hipYaw;
   P.torso.rotation.z = lean;
   P.torso.rotation.y = twist;
   P.head.rotation.z = lying ? 0 : o.head;
@@ -397,7 +401,7 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   const tz = Math.sin(twist) * P.az;
   P.armL.position.x = sx - tz;
   P.armR.position.x = sx + tz;
-  P.armL.position.y = P.armR.position.y = sy;
+  P.armL.position.y = P.armR.position.y = sy + (lying ? 0 : o.breath * 0.006);
   if (w.arms) applyArms(mesh, P, w);
   if (w.life === 'down' || w.life === 'out') {
     // limbs flung out while lying down
