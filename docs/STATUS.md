@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.31.5 (2026-12-09): the feedback report says how long loading took
+- A new report line: `load: title ready at X s, every shader ready at Y s, Play took Z ms, N programs` (page times from `window.__rwStartMs`, `graphics.warmAt`, `game.playTapMs` set around `finishWarm` in `main.js`). Load time on a real phone could not be measured before (headless runs compile shaders in software).
+- Headless at 1x: title 3.5 s, every shader 7.0 s, Play 44 ms, 46 programs. A long frame whose slowest part is small (for example "final draw 3") spent its time outside the game's code, in the GPU or the page.
+
 ## 0.31.4 (2026-12-09): the feedback report names its longest frames
 - D's report from a phone (0.31.1, Low, South Beach) showed 5 frames over 100 ms since the start, but not when or why. The report now lists the 6 longest frames since the start (played time, ms, steps, step ms, mph, place, tags) with the slowest part of each: a system's step, its drawing ("traffic draw"), or the final draw (`rec.top`, `keepTop`, `TOP_N` in `src/core/flightrec.js`; the probe times each system's render too and reads `game.lastDrawMs`, `src/core/flightprobe.js`). Fixed arrays, nothing allocated per frame.
 - "Slowest part since start" now says "behind the title" when it was: the report's police 92 ms "at 0 s played" was the police helicopter or tank body built behind the title screen, not a hitch in play.
