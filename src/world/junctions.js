@@ -261,14 +261,21 @@ function makeArm(nodes, e, end) {
   const own = (e.off || 0) + (EOFF ? EOFF[e.id] : 0), tp = PE ? PE.taper[q] : 0;
   const c = tp > 0 ? (PE.tcl[q] + PE.tcr[q]) / 2 : own;
   const ux = e.ux * s, uz = e.uz * s;
-  return {
+  const A = {
     q, e, end, node: n.id, nx: n.x, nz: n.z, ux, uz, rx: -uz, rz: ux,
     o: c * s, h: e.width / 2, wR: end ? walkL(e) : walkR(e), wL: end ? walkR(e) : walkL(e),
-    len: e.length, ang: 0, trim: 0, want: 0, shift: 0, tl: 0, partner: -1, fork: -1, bund: -1, bnext: -1,
+    len: 0.5, ang: 0.5, trim: 0.5, want: 0.5, shift: 0.5, tl: 0.5, partner: -1, fork: -1, bund: -1, bnext: -1,
     // (The strip middle, arm frame: `own` untapered, `pe` at the node
     // before any shift, fading to own over `tp` m.)
-    own: own * s, pe: c * s, tp, al: 0, alT: 0,
+    own: own * s, pe: c * s, tp, al: 0.5, alT: 0.5,
   };
+  // (The fields that later hold fractions are made fractional fields
+  // first, 0.5, then set: a whole first value made them small-integer
+  // fields, and the first fraction moved every arm made so far to a new
+  // shape, one by one, when next read: some 9,000 object migrations a
+  // build, as addBuilding's h in world/miami.js.)
+  A.len = e.length; A.ang = 0; A.trim = 0; A.want = 0; A.shift = 0; A.tl = 0; A.al = 0; A.alT = 0;
+  return A;
 }
 // The strip middle of arm A at s m out (arm frame, as modeled while the
 // trims are solved): the pair half's end target fading over tp, plus the
@@ -404,40 +411,77 @@ export function ringArea(ring) {
   return a / 2;
 }
 
+// The junctions' kept arrays (rings, triangles, curbs, islands, gores):
+// views of shared slabs. A Float64Array over 64 bytes of its own is an
+// off-heap allocation (about 1 us, and external memory the collector
+// tracks); some 20,000 a build. A view of a slab is a small heap object.
+// Each view holds its own range only: the values and lengths are those
+// of new Float64Array(a), zeros where nothing is written.
+const SLAB_LEN = 1 << 15;
+let SLAB = new Float64Array(SLAB_LEN), SLAB_AT = 0;
+function f64(n) {
+  if (n <= 8 || n > SLAB_LEN >> 2) return new Float64Array(n);
+  if (SLAB_AT + n > SLAB_LEN) { SLAB = new Float64Array(SLAB_LEN); SLAB_AT = 0; }
+  const v = SLAB.subarray(SLAB_AT, SLAB_AT + n);
+  SLAB_AT += n;
+  return v;
+}
+// new Float64Array(a) of an array (or typed array) of numbers, as a slab view.
+function f64of(a) {
+  const n = a.length, v = f64(n);
+  for (let i = 0; i < n; i++) v[i] = a[i];
+  return v;
+}
+
 // Ear clipping: triangles (x, z, x, z, x, z) of a simple ring, any winding.
 // (The live vertices in a typed scratch list, the cross products inline:
 // the same tests in the same order as with an array and splice.)
-let TRI_IDX = new Int32Array(64);
+// Each pass cuts the first ear in the list. A vertex found not to be an
+// ear keeps why, with the neighbors it had (TRI_NA, TRI_NC): a reflex
+// corner (TRI_BLK -2) stays one while its neighbors do; a corner with a
+// live vertex inside (TRI_BLK that vertex) stays blocked while that
+// vertex lives and its neighbors do. Those are passed over in the next
+// passes without the tests, which give the same answer: the same ears,
+// in the same order.
+let TRI_IDX = new Int32Array(64), TRI_NA = new Int32Array(64), TRI_NC = new Int32Array(64), TRI_BLK = new Int32Array(64);
+let TRI_LIVE = new Uint8Array(64);
 const crossOf = (ring, a, b, c, sgn) => ((ring[2 * b] - ring[2 * a]) * (ring[2 * c + 1] - ring[2 * a + 1]) - (ring[2 * b + 1] - ring[2 * a + 1]) * (ring[2 * c] - ring[2 * a])) * sgn;
 const same = (ring, p, q) => ring[2 * p] === ring[2 * q] && ring[2 * p + 1] === ring[2 * q + 1];
 export function triangulate(ring) {
   const n = ring.length / 2;
   const out = [];
   if (n < 3) return out;
-  if (TRI_IDX.length < n) TRI_IDX = new Int32Array(2 * n);
-  const idx = TRI_IDX;
+  if (TRI_IDX.length < n) {
+    TRI_IDX = new Int32Array(2 * n); TRI_NA = new Int32Array(2 * n); TRI_NC = new Int32Array(2 * n);
+    TRI_BLK = new Int32Array(2 * n); TRI_LIVE = new Uint8Array(2 * n);
+  }
+  const idx = TRI_IDX, NA = TRI_NA, NC = TRI_NC, BLK = TRI_BLK, LIVE = TRI_LIVE;
   let len = n;
-  for (let i = 0; i < n; i++) idx[i] = i;
+  for (let i = 0; i < n; i++) { idx[i] = i; BLK[i] = -1; LIVE[i] = 1; }
   const sgn = ringArea(ring) >= 0 ? 1 : -1;
   let guard = 0;
   while (len > 3 && guard++ < 4 * n * n) {
     let cut = false;
     for (let k = 0; k < len; k++) {
       const a = idx[(k + len - 1) % len], b = idx[k], c = idx[(k + 1) % len];
-      if (crossOf(ring, a, b, c, sgn) <= 1e-9) continue;
-      let inside = false;
+      const kb = BLK[b];
+      if (kb !== -1 && NA[b] === a && NC[b] === c && (kb === -2 || LIVE[kb] === 1)) continue;
+      NA[b] = a; NC[b] = c;
+      if (crossOf(ring, a, b, c, sgn) <= 1e-9) { BLK[b] = -2; continue; }
+      let inside = -1;
       for (let m = 0; m < len; m++) {
         const p = idx[m];
         if (p === a || p === b || p === c) continue;
         // (A keyhole's bridge repeats two points: a copy of a corner of
         // the ear does not block it.)
         if (same(ring, p, a) || same(ring, p, b) || same(ring, p, c)) continue;
-        if (crossOf(ring, a, b, p, sgn) >= -1e-9 && crossOf(ring, b, c, p, sgn) >= -1e-9 && crossOf(ring, c, a, p, sgn) >= -1e-9) { inside = true; break; }
+        if (crossOf(ring, a, b, p, sgn) >= -1e-9 && crossOf(ring, b, c, p, sgn) >= -1e-9 && crossOf(ring, c, a, p, sgn) >= -1e-9) { inside = p; break; }
       }
-      if (inside) continue;
+      if (inside >= 0) { BLK[b] = inside; continue; }
       out.push(ring[2 * a], ring[2 * a + 1], ring[2 * b], ring[2 * b + 1], ring[2 * c], ring[2 * c + 1]);
       idx.copyWithin(k, k + 1, len);
       len--;
+      LIVE[b] = 0;
       cut = true;
       break;
     }
@@ -448,6 +492,7 @@ export function triangulate(ring) {
         const v = Math.abs(crossOf(ring, idx[(k + len - 1) % len], idx[k], idx[(k + 1) % len], sgn));
         if (v < bv) { bv = v; bk = k; }
       }
+      LIVE[idx[bk]] = 0;
       idx.copyWithin(bk, bk + 1, len);
       len--;
     }
@@ -520,7 +565,7 @@ function goreOf(PG, A, B) {
     }
   }
   return {
-    poly: new Float64Array(poly), tris: new Float64Array(triangulate(poly)), paint: new Float64Array(paint),
+    poly: f64of(poly), tris: f64of(triangulate(poly)), paint: f64of(paint),
     qa: A.q, sideA: A.end ? 1 : 0, la: A.trim + 2 * (m - 1), qb: B.q, sideB: B.end ? 0 : 1, lb: B.trim + 2 * (m - 1),
   };
 }
@@ -553,7 +598,7 @@ export function fanMouthHull(city, J, streetsOnly = false) {
       const C = curbsAt(geo, e, d), l = C.l, r = C.r;
       pts.push(a.x + ux * d - uz * l, a.z + uz * d + ux * l, a.x + ux * d - uz * r, a.z + uz * d + ux * r);
     }
-    h = new Float64Array(pts.length >= 6 ? hullOf(pts) : pts);
+    h = f64of(pts.length >= 6 ? hullOf(pts) : pts);
     M.set(J, h);
   }
   return h;
@@ -1842,9 +1887,9 @@ function clipIsle(I, ax, az, ux, uz, L, l, r) {
     if (fi >= 0) { out.push(P[2 * i], P[2 * i + 1]); fx.push(I.fix[i]); if (fj < 0) { ix(); fx.push(0); } } else if (fj >= 0) { ix(); fx.push(I.fix[i]); }
   }
   if (out.length < 6 || Math.abs(ringArea(out)) < ISLE_MIN || !isSimple(out)) return false;
-  I.ring = new Float64Array(out);
+  I.ring = f64of(out);
   I.fix = Uint8Array.from(fx);
-  I.tris = new Float64Array(triangulate(out));
+  I.tris = f64of(triangulate(out));
   I.x0 = I.z0 = Infinity; I.x1 = I.z1 = -Infinity;
   for (let k = 0; k < out.length; k += 2) {
     if (out[k] < I.x0) I.x0 = out[k]; if (out[k] > I.x1) I.x1 = out[k];
@@ -1896,7 +1941,7 @@ function innerAsphalt(D, g, nodes, edges, uf, PG) {
   });
   if (D.islands && !D.islands.length) D.islands = null;
   if (!tris.length) return;
-  D.inner = new Float64Array(tris);
+  D.inner = f64of(tris);
   // Past an arm's mouth its own strip takes over (its paint, its curbs):
   // per arm the mouth point, the arm's direction out and its curbs there
   // (arm frame, right positive), for inJunctionArea.
@@ -1905,7 +1950,7 @@ function innerAsphalt(D, g, nodes, edges, uf, PG) {
     const l = mouthLat(PG, A, false), r = mouthLat(PG, A, true);
     cut.push(A.nx + A.ux * A.trim, A.nz + A.uz * A.trim, A.ux, A.uz, Math.min(l, r), Math.max(l, r));
   }
-  D.innerCut = new Float64Array(cut);
+  D.innerCut = f64of(cut);
   for (let k = 0; k < tris.length; k += 2) {
     if (tris[k] < D.x0) D.x0 = tris[k]; if (tris[k] > D.x1) D.x1 = tris[k];
     if (tris[k + 1] < D.z0) D.z0 = tris[k + 1]; if (tris[k + 1] > D.z1) D.z1 = tris[k + 1];
@@ -1925,7 +1970,7 @@ function finishJunction(D) {
   if (D.gores.length) { const k0 = qs.indexOf(D.gores[0].qa); if (k0 > 0) qs.push(...qs.splice(0, k0)); }
   const J = {
     id: D.id, lead: D.lead, nodes: new Int32Array(D.nodes), x: D.x, z: D.z, signal: D.signal, stop: D.stop, hull: D.hull, fan: D.fan,
-    ring: new Float64Array(D.ring), tris: D.arms.length < 2 ? new Float64Array(0) : new Float64Array(D.tris || triangulate(D.ring)),
+    ring: f64of(D.ring), tris: D.arms.length < 2 ? new Float64Array(0) : f64of(D.tris || triangulate(D.ring)),
     corners, gores: D.gores, arms: new Int32Array(qs), x0: D.x0, z0: D.z0, x1: D.x1, z1: D.z1, hullRing: D.hullRing,
     islands: D.islands || null, inner: D.inner || null, innerCut: D.innerCut || null,
   };
@@ -1941,13 +1986,13 @@ function finishJunction(D) {
         DROP[m / 6] = out ? 0 : 1;
         if (!out) drop++;
       }
-      if (!drop) tris = new Float64Array(T);
+      if (!drop) tris = f64of(T);
       else if (drop * 6 < T.length) {
-        tris = new Float64Array(T.length - drop * 6);
+        tris = f64(T.length - drop * 6);
         for (let m = 0, w = 0; m + 5 < T.length; m += 6) if (!DROP[m / 6]) for (let t = 0; t < 6; t++) tris[w++] = T[m + t];
       }
     }
-    corners[k] = { curb: new Float64Array(c.curb), tris, qa: c.qa, sideA: c.sideA, qb: c.qb, sideB: c.sideB };
+    corners[k] = { curb: f64of(c.curb), tris, qa: c.qa, sideA: c.sideA, qb: c.qb, sideB: c.sideB };
   }
   return J;
 }
@@ -2124,7 +2169,7 @@ function islandsOf(D, list, g, nodes, edges, inner, PG, edgesNear) {
     if (Math.abs(ta - ra) > 0.005 * ra + 0.5) { D.ring = ring; return; }
     D.tris = T;
   }
-  D.islands = keep.map((I) => ({ ring: new Float64Array(I.ring), fix: I.fix, tris: new Float64Array(triangulate(I.ring)), lawn: I.area >= ISLE_PLANT, x0: I.x0, z0: I.z0, x1: I.x1, z1: I.z1 }));
+  D.islands = keep.map((I) => ({ ring: f64of(I.ring), fix: I.fix, tris: f64of(triangulate(I.ring)), lawn: I.area >= ISLE_PLANT, x0: I.x0, z0: I.z0, x1: I.x1, z1: I.z1 }));
   for (const I of keep) for (const X of I.isleArms) X.isleL = true;
 }
 // One face as an island (or null): the shrunk polygon, its ring chain

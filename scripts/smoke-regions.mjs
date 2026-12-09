@@ -10,6 +10,12 @@ import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
 import { REGION_IDS } from '../src/world/regions.js';
 
+// A screenshot waits for the next drawn frame. A frame of the whole city
+// in software GL took about 3 s on a fast machine and has passed 30 s
+// (Playwright's default) on a loaded 2-core CI runner, failing the run
+// on a picture only. The game checks themselves do not wait on frames.
+const SHOT_MS = 90000;
+
 let chromium;
 try {
   ({ chromium } = await import('playwright'));
@@ -70,7 +76,7 @@ try {
           marks: g.session && g.session.travelMarkers ? !!g.session.travelMarkers() : false,
         };
       }, VIEW_R);
-      await page.screenshot({ path: `dist/regions/${id}.png` });
+      await page.screenshot({ path: `dist/regions/${id}.png`, timeout: SHOT_MS });
       check(view.mapId === id, `${id}: the page plays ${view.mapId}`);
       check(view.title && !!view.street, `${id}: a designed start view on ${view.street}`);
       check(view.land > 5 && view.onRoad && !view.inBuilding, `${id}: the start is on a road on land (${view.land.toFixed(0)} m inland)`);
@@ -95,7 +101,7 @@ try {
         const g = window.__rw, v = g.player.vehicle;
         return { x: g.player.x, z: g.player.z, speed: v ? v.speed : 0, y: v ? v.y || 0 : 0, mode: g.player.mode };
       });
-      await page.screenshot({ path: `dist/regions/${id}-drive.png` });
+      await page.screenshot({ path: `dist/regions/${id}-drive.png`, timeout: SHOT_MS });
       await page.keyboard.up('ArrowUp');
       const moved = Math.hypot(after.x - before.x, after.z - before.z);
       check(moved > 3 && Number.isFinite(after.x), `${id}: drove ${moved.toFixed(1)} m in 300 steps (${after.mode})`);

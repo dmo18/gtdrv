@@ -5,6 +5,12 @@ import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
 import { TIERS } from '../src/core/tiers.js';
 
+// A screenshot waits for the next drawn frame. A frame of the whole city
+// in software GL took about 3 s on a fast machine and has passed 30 s
+// (Playwright's default) on a loaded 2-core CI runner, failing the run
+// on a picture only. The game checks themselves do not wait on frames.
+const SHOT_MS = 90000;
+
 let chromium;
 try {
   ({ chromium } = await import('playwright'));
@@ -50,7 +56,7 @@ try {
   });
   await page.waitForTimeout(300);
   const mid = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, speed: window.__rw.player.vehicle?.speed ?? 0, t: window.__rw.time, cars: window.__rw.vehicles.length }));
-  await page.screenshot({ path: 'shots/drive.png' });
+  await page.screenshot({ path: 'shots/drive.png', timeout: SHOT_MS });
   await page.keyboard.up('ArrowUp');
   const moved = Math.hypot(mid.x - before.x, mid.z - before.z);
   check(moved > 3, `car moved under throttle (${moved.toFixed(1)} m, sim time ${mid.t.toFixed(1)} s)`);
