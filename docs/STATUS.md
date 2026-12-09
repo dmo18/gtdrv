@@ -13,6 +13,14 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.23.4 (2026-12-09): the car turns hard at high speed
+
+Owner, after 0.23.2: "Turning still sucks, especially at high speed."
+- The player's full-wheel turn (vehicle.js TURN_G) is harder at every speed and stays hard up to top speed: 2.3 / 2.8 / 3.2 / 3.4 / 3.2 / 3.0 g at 20 / 35 / 55 / 110 / 130 / 160 mph (was 2.0 / 2.3 / 2.6 / 2.6 / 2.3 / 2.0). Sedan at 65 mph: full wheel 3.2 g (was 2.6), half wheel 1.23 g (was about 1.0).
+- Handling lab Sharp now shapes at 1.2 from 70 mph (was linear): with the harder turn a linear Sharp thumb weaved through lane changes. Standard keeps 1.4 (fine lane corrections); lower made the test thumb overshoot.
+- Test thumb driver (test/thumbdriver.js): input steps 0.04, was 0.08 (the old 60 degree wheel; the 34 degree wheel of 0.23.2 reads the thumb continuously). Delay, rate and noise unchanged.
+- Steering envelope cap 4.2 g (was 3.3). `npm run test:ci` all pass; not played on a phone yet.
+
 ## 0.23.3 (2026-12-09): cars no longer pass through buildings or each other
 Still wrong:
 - Not played by hand or on a phone. Proof is node (`test/car-collision.test.js`, 7 tests) and the smoke run.
