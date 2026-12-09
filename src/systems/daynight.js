@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export const SKY_ORDER = { dome: -10, stars: -9, clouds: -8 };
 export const BEHIND_GLASS = { streaks: 0.4, glow: 0.45, rain: 0.5 };
 import { createRng, clamp, TAU } from '../core/rng.js';
-import { lampLevel, neonHalos } from '../core/nightlook.js';
+import { lampLevel, neonHalos, litFronts, frontHalos, HALO_DIM, lampIsLed, LAMP_SODIUM, LAMP_LED } from '../core/nightlook.js';
 import { tierFor, tierName, TIERS } from '../core/tiers.js';
 
 // ---- keyframes --------------------------------------------------------------
@@ -25,8 +25,8 @@ import { tierFor, tierName, TIERS } from '../core/tiers.js';
 // (close to horizon so far terrain melts into the sky). sunColor and
 // sunIntensity describe the directional light (the moon at night).
 const KEYS = [
-  { h: 0, sky: 0x0a0b2c, horizon: 0x262a62, fog: 0x1c1e48, sunColor: 0x9cb0f0, sunIntensity: 0.6, hemiSky: 0x5c6cc4, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
-  { h: 4.6, sky: 0x0b0d2e, horizon: 0x282c62, fog: 0x1d2046, sunColor: 0x9cb0f0, sunIntensity: 0.6, hemiSky: 0x5c6cc4, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 0.85 },
+  { h: 0, sky: 0x0a0b2c, horizon: 0x262a62, fog: 0x1c1e48, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
+  { h: 4.6, sky: 0x0b0d2e, horizon: 0x282c62, fog: 0x1d2046, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 0.85 },
   { h: 5.8, sky: 0x2e3274, horizon: 0xe8907a, fog: 0x86688c, sunColor: 0xffa878, sunIntensity: 0.45, hemiSky: 0x8a8ccc, hemiGround: 0x4c4048, hemiIntensity: 1.3, night: 0.65, windowGlow: 0.75 },
   { h: 6.8, sky: 0x4a86d6, horizon: 0xffbe8a, fog: 0xd8baa8, sunColor: 0xffc48a, sunIntensity: 1.1, hemiSky: 0xb8ccf2, hemiGround: 0x7e6a58, hemiIntensity: 1.55, night: 0.12, windowGlow: 0.25 },
   { h: 8.5, sky: 0x2274e2, horizon: 0xa6d4f2, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 1.55, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
@@ -34,7 +34,7 @@ const KEYS = [
   { h: 16.5, sky: 0x1e6cda, horizon: 0xacd2ee, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 1.7, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
   { h: 18.5, sky: 0x3a4ca8, horizon: 0xff9a4c, fog: 0xe6a282, sunColor: 0xffa458, sunIntensity: 1.7, hemiSky: 0xd8b4c4, hemiGround: 0x7c5c48, hemiIntensity: 1.5, night: 0, windowGlow: 0.3 },
   { h: 19.6, sky: 0x18206a, horizon: 0xff8448, fog: 0x5c4a70, sunColor: 0xff8a50, sunIntensity: 0.55, hemiSky: 0x7a82c4, hemiGround: 0x4a3848, hemiIntensity: 1.3, night: 0.5, windowGlow: 0.85 },
-  { h: 20.8, sky: 0x0c0c32, horizon: 0x2a2c66, fog: 0x1e2048, sunColor: 0x9cb0f0, sunIntensity: 0.6, hemiSky: 0x5c6cc4, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
+  { h: 20.8, sky: 0x0c0c32, horizon: 0x2a2c66, fog: 0x1e2048, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
 ];
 KEYS.push({ ...KEYS[0], h: 24 });
 const COLOR_KEYS = ['sky', 'horizon', 'fog', 'sunColor', 'hemiSky', 'hemiGround'];
@@ -350,8 +350,10 @@ void main() {
 // the camera in the vertex shader, so the geometry never changes.
 const STREAK_VS = `
 attribute vec4 aLamp;
+attribute vec4 aTint;
 varying vec2 vUv;
 varying float vD;
+varying vec3 vTint;
 void main() {
   vec2 c = aLamp.xz;
   vec2 to = cameraPosition.xz - c;
@@ -359,10 +361,11 @@ void main() {
   vec2 f = to / dist;
   vec2 s = vec2(-f.y, f.x);
   float len = min(aLamp.w * 2.4, dist * 0.7);
-  vec2 p = c + s * position.x * 0.9 + f * (position.z * len + aLamp.w * 0.15);
+  vec2 p = c + s * position.x * aTint.w + f * (position.z * len + aLamp.w * 0.15);
   vec4 mv = viewMatrix * vec4(p.x, 0.2, p.y, 1.0);
   vUv = vec2(position.x, position.z);
   vD = -mv.z;
+  vTint = aTint.rgb;
   gl_Position = projectionMatrix * mv;
 }`;
 const STREAK_FS = `
@@ -372,11 +375,14 @@ uniform float uFadeNear;
 uniform float uFadeFar;
 varying vec2 vUv;
 varying float vD;
+varying vec3 vTint;
 void main() {
   float across = exp(-vUv.x * vUv.x * 5.0);
-  float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+  // A shimmer along the smear: the damp road breaks the mirror image into bands.
+  float bands = 0.72 + 0.28 * sin(vUv.y * 31.0 + vUv.x * 2.0);
+  float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y)) * bands;
   float a = across * along * uIntensity * (1.0 - smoothstep(uFadeNear, uFadeFar, vD));
-  gl_FragColor = vec4(uColor * a, 1.0);
+  gl_FragColor = vec4(uColor * vTint * a, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -647,7 +653,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       const rot = l.rot || 0, h = l.h || 7, arm = l.arm ?? 1.75;
       const x = l.x + Math.cos(rot) * arm, z = l.z + Math.sin(rot) * arm;
       lp[i * 3] = x; lp[i * 3 + 1] = h * 0.975 - 0.12; lp[i * 3 + 2] = z;
-      lc[i * 3] = 1; lc[i * 3 + 1] = 0.8; lc[i * 3 + 2] = 0.52;
+      const tone = lampIsLed(x, z) ? LAMP_LED : LAMP_SODIUM;
+      lc[i * 3] = tone[0]; lc[i * 3 + 1] = tone[1]; lc[i * 3 + 2] = tone[2];
       ls[i] = 2.2;
       // Light pool on the ground below the head.
       const R = 7.5, y = 0.19, n = i * 4;
@@ -712,30 +719,59 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       vis.poolU = poolMat.uniforms;
 
       // Reflection streaks (see STREAK_VS): x across -1..1, z along 0..1.
+      // One per lamp (warm), then one per neon halo of the lit fronts
+      // (their tube color, wider and fainter): neon smeared on the damp
+      // road. A neon streak keeps the rank of its front, so a tier that
+      // lights fewer signs draws fewer (updateStreaks).
       const NLm = lamps.length;
-      const sp = new Float32Array(NLm * 12), sl = new Float32Array(NLm * 16), si = [];
-      for (let i = 0; i < NLm; i++) {
-        const x = pool[i * 12], z = pool[i * 12 + 2];
-        const cx = x + 7.5, cz = z + 7.5, h = lamps[i].h || 7;
+      const neon = [];
+      const lit = litFronts(fronts, TIERS.High.litNeonSigns);
+      for (let r = 0; r < lit.length; r++) {
+        const hs = frontHalos(lit[r]);
+        for (let j = 0; j < hs.length; j++) { hs[j].rank = r; neon.push(hs[j]); }
+      }
+      const NS = NLm + neon.length;
+      const sp = new Float32Array(NS * 12), sl = new Float32Array(NS * 16), st = new Float32Array(NS * 16), si = [];
+      const warm = new THREE.Color(0xffc27a).convertSRGBToLinear();
+      const lampTint = [1, 1, 1, 0.9], ledTint = [0.8, 1.55, 4.2, 0.8];
+      const nTint = [0, 0, 0, 1.15];
+      for (let i = 0; i < NS; i++) {
+        let cx, cz, h, tint;
+        if (i < NLm) {
+          cx = pool[i * 12] + 7.5; cz = pool[i * 12 + 2] + 7.5; h = lamps[i].h || 7;
+          tint = lampIsLed(cx, cz) ? ledTint : lampTint;
+        } else {
+          const e = neon[i - NLm];
+          cx = e.x; cz = e.z; h = Math.max(4, e.y + 1.5);
+          // Back to the tube color (the halo is dimmed), over the lamp color.
+          const k = 1.9 / HALO_DIM;
+          nTint[0] = e.r * k / warm.r; nTint[1] = e.g * k / warm.g; nTint[2] = e.b * k / warm.b;
+          tint = nTint;
+        }
         sp.set([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], i * 12);
-        for (let k = 0; k < 4; k++) sl.set([cx, 0, cz, h], i * 16 + k * 4);
+        for (let k = 0; k < 4; k++) { sl.set([cx, 0, cz, h], i * 16 + k * 4); st.set(tint, i * 16 + k * 4); }
         const n = i * 4;
         si.push(n, n + 2, n + 1, n, n + 3, n + 2);
       }
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
       sg.setAttribute('aLamp', new THREE.BufferAttribute(sl, 4));
+      sg.setAttribute('aTint', new THREE.BufferAttribute(st, 4));
       // Drawn: only the lamps near the camera (updateStreaks; they fade
       // out by uFadeFar anyway), the index refilled as the camera moves.
-      const sIdx = new THREE.BufferAttribute(NLm * 4 > 65535 ? new Uint32Array(si) : new Uint16Array(si), 1);
+      const sIdx = new THREE.BufferAttribute(NS * 4 > 65535 ? new Uint32Array(si) : new Uint16Array(si), 1);
       sIdx.setUsage(THREE.DynamicDrawUsage);
       sg.setIndex(sIdx);
       sg.setDrawRange(0, 0);
-      vis.streakLamps = Float32Array.from(lamps.flatMap((l, i) => [pool[i * 12] + 7.5, pool[i * 12 + 2] + 7.5]));
+      vis.streakLamps = new Float32Array(NS * 2);
+      for (let i = 0; i < NS; i++) { vis.streakLamps[i * 2] = sl[i * 16]; vis.streakLamps[i * 2 + 1] = sl[i * 16 + 2]; }
+      vis.streakNL = NLm;
+      vis.streakRank = Int16Array.from(neon, (e) => e.rank);
+      vis.streakCap = -1;
       vis.streakAt = [Infinity, Infinity];
       const streakMat = new THREE.ShaderMaterial({
         uniforms: {
-          uColor: { value: new THREE.Color().setHex(0xffc27a, THREE.SRGBColorSpace) },
+          uColor: { value: warm },
           uIntensity: { value: 0 }, uFadeNear: { value: 60 }, uFadeFar: { value: 220 },
         },
         vertexShader: STREAK_VS,
@@ -1031,7 +1067,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     const S = V.streaks;
     if (!S || !cam || !S.visible) return;
     const x = cam.position.x, z = cam.position.z, at = V.streakAt;
-    if ((x - at[0]) * (x - at[0]) + (z - at[1]) * (z - at[1]) < STREAK_STEP * STREAK_STEP) return;
+    const tier = tierFor(Number.isFinite(game.quality) ? game.quality : 1);
+    const cap = tier.neonGlow ? tier.litNeonSigns : 0;
+    if (cap === V.streakCap && (x - at[0]) * (x - at[0]) + (z - at[1]) * (z - at[1]) < STREAK_STEP * STREAK_STEP) return;
+    V.streakCap = cap;
     at[0] = x;
     at[1] = z;
     const L = V.streakLamps, idx = S.geometry.index, a = idx.array, r2 = (STREAK_R + STREAK_STEP) ** 2;
@@ -1039,6 +1078,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     for (let i = 0, n = L.length / 2; i < n; i++) {
       const dx = L[i * 2] - x, dz = L[i * 2 + 1] - z;
       if (dx * dx + dz * dz > r2) continue;
+      if (i >= V.streakNL && V.streakRank[i - V.streakNL] >= cap) continue;
       const v = i * 4;
       a[k] = v; a[k + 1] = v + 2; a[k + 2] = v + 1; a[k + 3] = v; a[k + 4] = v + 3; a[k + 5] = v + 2;
       k += 6;

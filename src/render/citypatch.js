@@ -104,9 +104,10 @@ float rwgNoise( vec2 p ) {
 // night) from the world position. aWin: 0 no windows, 1 a tower or block
 // grid (3.1 by 3.4 m), 2 small house and shop windows (4 by 3 m).
 const FAR_COLOR = `
-	float rwFarLit = 0.0;
+	vec3 rwFarLit = vec3( 0.0 );
 	if ( uRwFx.x > 0.5 ) {
 		float rwWin = 0.0, rwLit = 0.0;
+		vec3 rwTint = vec3( 1.0 );
 		if ( vRwWin > 0.5 && abs( vRwN.y ) < 0.5 ) {
 			float rwAlong = abs( vRwN.x ) > 0.5 ? vRwWp.z : vRwWp.x;
 			bool rwSmall = vRwWin > 1.5;
@@ -120,11 +121,27 @@ const FAR_COLOR = `
 			float rwFade = smoothstep( 450.0, 1100.0, length( vRwWp - cameraPosition ) );
 			rwLit = mix( rwWin * step( rwSmall ? 0.7 : 0.6, rwH ), 0.16, rwFade );
 			rwWin = mix( rwWin, rwSmall ? 0.2 : 0.45, rwFade );
+			// What light is on in the room, relative to the warm emissive
+			// (0xffd2a0): tungsten, sodium amber, cool LED white, plain
+			// white, television blue, and a few rooms lit in color. Each
+			// block of the city leans its own way (offices cooler).
+			vec2 rwCell = floor( rwC ) + floor( vRwWp.xz * 0.05 );
+			float rwBl = rwgHash( floor( vRwWp.xz * 0.05 ) + vec2( 3.0, 71.0 ) );
+			float rwT = fract( rwgHash( rwCell + vec2( 17.0, 3.0 ) ) + rwBl * 0.45 );
+			float rwQ = rwgHash( rwCell + vec2( 41.0, 9.0 ) );
+			vec3 rwHue = 0.62 * ( rwQ < 0.3 ? vec3( 1.25, 0.32, 2.7 ) : rwQ < 0.55 ? vec3( 0.2, 1.65, 3.0 ) : rwQ < 0.8 ? vec3( 0.62, 0.5, 3.8 ) : vec3( 1.35, 0.5, 0.75 ) );
+			rwTint = rwT < 0.3 ? vec3( 1.0 ) : rwT < 0.45 ? vec3( 1.15, 0.86, 0.5 ) : rwT < 0.68 ? vec3( 0.72, 1.32, 2.8 ) : rwT < 0.84 ? vec3( 0.95, 1.4, 2.3 ) : rwT < 0.92 ? vec3( 0.32, 0.9, 3.0 ) : rwHue;
+			// Room light: the ceiling lamp brighter at the top, the
+			// furniture darker at the sill; some rooms behind blinds.
+			float rwR = mix( 0.62, 1.18, smoothstep( 0.3, 0.84, rwF.y ) );
+			rwR *= rwQ > 0.82 ? 0.72 + 0.28 * step( 0.45, fract( rwF.y * 7.0 ) ) : 1.0;
+			rwR *= 0.55 + 0.75 * rwgHash( rwCell + vec2( 29.0, 53.0 ) );
+			rwTint = mix( rwTint * rwR, vec3( 0.95, 1.05, 1.3 ), rwFade );
 			// A darker shop or lobby band at street level.
 			if ( !rwSmall ) diffuseColor.rgb *= mix( 0.78, 1.0, step( 4.0, vRwWp.y ) );
 		}
 		diffuseColor.rgb *= 1.0 - 0.3 * rwWin;
-		rwFarLit = rwLit;
+		rwFarLit = rwLit * rwTint;
 	}`;
 
 // Grass and open land: slow patches of lusher and drier, yellower grass
@@ -321,6 +338,7 @@ if ( uRwFx.w > 0.5 ) {
 	float rwHk = exp( - max( vRwWp.y, 0.0 ) * 0.3 );
 	vec3 rwL = rwLl * ( uLampK * rwHk );
 	// Car lamps: a widening cone ahead of each car, red glow behind.
+	vec3 rwCarL = vec3( 0.0 );
 	for ( int i = 0; i < RW_CARS; i ++ ) {
 		if ( float( i ) >= uCarN ) break;
 		vec4 a = uCarA[ i ], b = uCarB[ i ];
@@ -331,14 +349,18 @@ if ( uRwFx.w > 0.5 ) {
 		if ( along > 0.0 ) {
 			float w = 0.7 + along * 0.36;
 			float c = 1.0 - smoothstep( w * 0.55, w, across );
-			float t = clamp( along / 42.0, 0.0, 1.0 );
-			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 / ( 1.0 + along * 0.1 );
-			rwL += vec3( 1.0, 0.94, 0.82 ) * ( c * b.x * exp( - up * 0.35 ) );
+			float t = clamp( along / 46.0, 0.0, 1.0 );
+			// A hot spot where the low beams meet the road, then a long throw.
+			float hot = 1.0 + 0.6 * exp( - ( along - 9.0 ) * ( along - 9.0 ) * 0.025 );
+			c *= smoothstep( 0.0, 1.5, along ) * ( 1.0 - t ) * ( 1.0 - t ) * 6.5 * hot / ( 1.0 + along * 0.1 );
+			rwCarL += vec3( 1.0, 0.95, 0.86 ) * ( c * b.x * exp( - up * 0.35 ) );
 		} else {
 			float r = length( vec2( along + 2.0 * b.z + 0.9, across * 0.8 ) );
-			rwL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
+			rwCarL += vec3( 1.0, 0.06, 0.03 ) * ( b.y * exp( - r * r * 0.4 ) * exp( - up * 1.5 ) );
 		}
 	}
+	// A queue of cars does not stack its beams into daylight.
+	rwL += min( rwCarL, vec3( 3.5 ) ) + max( rwCarL - 3.5, 0.0 ) * 0.3;
 	// Police searchlight: a narrow cone from the heli's lamp (apex
 	// uSpotA.xyz, strength uSpotA.w; unit direction uSpotB.xyz, half-angle
 	// tangent uSpotB.w). A bright core with a soft rim.

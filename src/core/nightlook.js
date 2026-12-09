@@ -34,6 +34,24 @@ export function lampLevel(hour) {
   return 0;
 }
 
+// ---- lamp tones ----------------------------------------------------------------
+// Most streets keep warm sodium lamps; some districts have been refitted
+// with cool white LED heads. Decided per 240 m cell of the city, so a
+// stretch of street is one tone and the next district may be the other.
+export const LED_SHARE = 0.32;
+export const LAMP_SODIUM = Object.freeze([1, 0.8, 0.52]);
+export const LAMP_LED = Object.freeze([0.86, 0.93, 1]);
+
+/** True when the street lamp at (x, z) is a cool LED head, false for sodium. */
+export function lampIsLed(x, z) {
+  const cx = Math.floor(x / 240), cz = Math.floor(z / 240);
+  // Integer hash (no Math.random: the same city lights the same way).
+  let h = (Math.imul(cx | 0, 73856093) ^ Math.imul(cz | 0, 19349663)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  return h / 4294967296 < LED_SHARE;
+}
+
 // ---- shadows per tier (docs/DESIGN_SB.md 2.2, the `shadows` column) ----------
 // map: shadow map size in texels (0: no shadow map is drawn; cars and people
 // keep their contact blobs). radius: the PCF blur in texels (soft edges).
