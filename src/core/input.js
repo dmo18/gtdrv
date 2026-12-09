@@ -151,11 +151,11 @@ export function attachKeyboard(input, target = window) {
 // (src/entities/vehicle.js) are the only rate limit. The two allowed input
 // filters are the button ramp and the tilt low-pass below.
 export const STEER_STYLES = ['wheel', 'buttons', 'tilt', 'slider'];
-export const CURVE_LINEAR = 0.9; // task PLANTED: was 0.85 (nearly linear: no vagueness near the center)
+export const CURVE_LINEAR = 1; // owner 2026-12-09 ("the car doesn't turn enough"): linear; was 0.9 (task PLANTED), 0.85 before
 // Travel for full lock at sensitivity 1: wheel degrees, slider CSS px from
 // the bar center, tilt degrees of phone roll past the dead zone, buttons
 // seconds from center to a full target.
-export const STEER_TRAVEL = { wheel: 110, slider: 90, tilt: 22, buttons: 0.3 };
+export const STEER_TRAVEL = { wheel: 60, slider: 60, tilt: 14, buttons: 0.2 }; // owner 2026-12-09 ("doesn't turn enough"): was 110, 90, 22, 0.3
 export const WHEEL_CORE_PX = 16; // inside this radius the wheel holds its angle
 export const SLIDER_W = 180; // CSS px, the slider bar width
 export const TILT_DEAD_DEG = 1.5;
@@ -170,8 +170,9 @@ export const clampSensitivity = (s) => (Number.isFinite(s) ? Math.max(0.5, Math.
 const clamp1 = (x) => (x > 1 ? 1 : x < -1 ? -1 : x);
 
 // Raw input x in -1..1 to the steering target in -1..1: odd, strictly
-// rising, wheelCurve(0) = 0, wheelCurve(1) = 1, wheelCurve(0.5) = 0.4625,
-// slope 0.9 at the center (0.9 x + 0.1 x^3: nearly linear).
+// rising, wheelCurve(0) = 0, wheelCurve(1) = 1, wheelCurve(0.5) = 0.5,
+// slope 1 (linear since owner 2026-12-09: "turn the wheel and the car
+// doesn't turn enough"; the shorter STEER_TRAVEL does the rest).
 export function wheelCurve(x) {
   const a = clamp1(+x || 0);
   return CURVE_LINEAR * a + (1 - CURVE_LINEAR) * a * a * a;

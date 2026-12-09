@@ -137,7 +137,8 @@ test('handling by class, measured (Arcade, the player\'s full wheel): turn radiu
   // The classes differ, in the owner's order: the sports car is the quickest
   // to answer and turns tightest, then the cars, then the pickup, then the trucks.
   assert.ok(sports.delay < everyday.delay - 0.01 && everyday.delay < pickup.delay - 0.01 && pickup.delay < heavy.delay - 0.01, 'answer to the wheel');
-  assert.ok(sports.delay < 0.075 && heavy.delay > 0.105 && luxury.delay > everyday.delay, 'twitchy against heavy and smooth');
+  // (Owner 2026-12-09, deliberate: the player's wheel is quicker for every class, lockRate 18; heavy was over 0.105 s.)
+  assert.ok(sports.delay < 0.075 && heavy.delay > 0.09 && luxury.delay > everyday.delay, 'twitchy against heavy and smooth');
   assert.ok(sports.t90 < everyday.t90 - 0.1 && everyday.t90 < pickup.t90 - 0.2 && pickup.t90 < heavy.t90 - 0.2, `90 degrees: sports ${sports.t90.toFixed(2)}, car ${everyday.t90.toFixed(2)}, pickup ${pickup.t90.toFixed(2)}, truck ${heavy.t90.toFixed(2)} s`);
   assert.ok(sports.r60 < everyday.r60 * 0.95 && pickup.r60 > everyday.r60 * 1.15 && heavy.r60 > pickup.r60 * 1.15 && van.r60 > pickup.r60 && bus.r60 > pickup.r60, 'radius at 60 mph');
   assert.ok(Math.abs(muscle.r60 / everyday.r60 - 1) < 0.2, 'the muscle car turns in like a car; it differs at the rear');

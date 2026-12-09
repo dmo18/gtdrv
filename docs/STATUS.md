@@ -13,6 +13,15 @@ Every publish bumps the version: `version` in package.json and android/package.j
 Last updated: 2026-11-20. The game is playable and published. Work is at
 the final review and fix stage; nothing is in progress that blocks play.
 
+## 0.23.2 (2026-12-09): much more responsive steering
+
+Owner: "You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." The car model already turns hard on full input (2.6 g at 60 mph), so the gain is in how little thumb it takes to get there:
+- Wheel style: turning the wheel reaches full lock after 34 degrees of thumb rotation (was 60). Straight slides stay at 80 px (shorter travel let a turn low on the wheel kick the wrong way past the steer-ratio limit).
+- Touch curve is linear (was 0.9 x + 0.1 x^3): small moves answer fully.
+- Travel to full lock: old wheel tracker 60 degrees (was 110), slider 60 px (was 90), tilt 14 degrees (was 22), steering buttons and keyboard 0.2 s (was 0.3).
+- The front wheels follow the thumb faster: Arcade player lockRate 18, returnRate 16 full locks per second (was 12 and 12). Service vehicles keep their own slower wheel.
+- Kept on purpose: the highway input shaping (Standard 1.4 at 70 mph) and the full-input turn (TURN_G). Making the shaping 1.2 or linear, or raising TURN_G 15 %, broke the thumb driver's lane changes at 65 and 90 mph (overshoots, never settled) and the steering envelope bands, so high speed stays controllable.
+- Tests: pins updated deliberately in steering, touch-steer, handling-bands and feel tests (heavy truck wheel-to-yaw now 0.100 s, was over 0.105). `npm run test:ci` all pass; not played on a phone yet.
 ## 0.23.1 (2026-12-09): busted, reload and respawn
 
 D: being pulled over or busted reset everything and put him back at the start line; reload did nothing; respawn must work.

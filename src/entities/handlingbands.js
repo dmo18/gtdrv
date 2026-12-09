@@ -96,7 +96,7 @@ export const DRIVE_LOCK_TIME = [0.15, 0.20];
 export const RETURN_TARGET = 0.2; // s, every player car
 // The steering buttons ramp their target over 0.3 s (input.js): a held
 // button reaches full lock at the wheels in this time (the old LOCK_TIME).
-export const BUTTON_TIME = [0.25, 0.40];
+export const BUTTON_TIME = [0.18, 0.28]; // owner 2026-12-09 (deliberate): ramp 0.2 s, was 0.3 ([0.25, 0.40])
 export const LOCK_TIME_FAST_MAX = 0.55; // s, at 30 m/s
 // Steering lock at full input and walking pace, degrees: 33 to 36 for cars
 // (2.4 item 2); trucks, buses and the vans cut further on longer wheelbases
@@ -110,7 +110,7 @@ export const LOCK_DEG = { car: [33, 36], heavy: [28, 42] };
 export const ARCADE_LOCK = { deg: 40, mass: 3000, fullMph: 15, sedanFt: [33, 36] };
 // Arcade, the player's steering (controls.steerShape): center to full lock
 // and back in `time` s (AI drivers keep DRIVE_LOCK_TIME and RETURN_TARGET).
-export const ARCADE_PLAYER_STEER = { time: [0.07, 0.10] };
+export const ARCADE_PLAYER_STEER = { time: [0.05, 0.075] }; // owner 2026-12-09 (deliberate): rates 18 / 16, was 12 ([0.07, 0.10])
 // Arcade is planted (task PLANTED): without the handbrake the slip angle at
 // the rear axle never passes `slipDeg` degrees; the yaw rate answers the
 // input within `delay` s (63 % of the settled rate, a full step) at every
@@ -230,7 +230,7 @@ export const HB_SLIP_CAP = 0.6; // rad, Arcade: the handbrake slide full steerin
 export const SQUEAL = { sim: 0.9 };
 export const SQUEAL_DEG = 3; // Arcade
 // Touch curve and travel.
-export const HALF_TRAVEL = [0.40, 0.55]; // 0.4625 on the 0.9 x + 0.1 x^3 curve (task PLANTED; 0.444 before)
+export const HALF_TRAVEL = [0.40, 0.55]; // 0.5 on the linear curve (owner 2026-12-09; 0.4625 on task PLANTED's 0.9 x + 0.1 x^3)
 // Slalom pass rule (K9): all `cones` reached in order, each passed on its own side
 // with the car's center at least `clear` m out, at least `keep` of the speed held,
 // one scripted driver for every style (only the input device and its rate limit differ).
