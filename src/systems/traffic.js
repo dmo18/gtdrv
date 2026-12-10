@@ -11,6 +11,8 @@
 // the route moves one hop on and the polyline is rebuilt.
 import { lanesPerDirection, laneOffset, signalState, signalClusters, canDrive } from '../world/citygen.js';
 import { createVehicle, steerLock, VEHICLE_SPECS } from '../entities/vehicle.js';
+import { inView, seenClear, lastView, VIEW_FAR_M } from '../core/viewcheck.js';
+import { boxesOverlap, SPAWN_GAP } from '../core/spawnclear.js';
 import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
@@ -1394,6 +1396,13 @@ export function createTraffic(game, { max = 14 } = {}) {
       if (budget > 0) { warmHead = (warmHead + 1) % WARM_LINES; warmN--; }
     }
   }
+  // Is (x, z) seen now: in the picture with a clear line to it (a line over
+  // cells not filled yet counts as clear, so as seen).
+  const seeLine = (x0, z0, x1, z1) => lineSeen(game.collision, x0, z0, x1, z1);
+  function seenNow(x, z) {
+    const col = game.collision;
+    return seenClear(game, x, z, col && col.lineClear ? seeLine : null, 3);
+  }
   // Service vehicles in traffic (docs/REVAMP.md 6.11): their own seeded
   // draw per spawn, so the ordinary mix keeps its random sequence.
   const svcRng = createRng(61101);
@@ -1508,9 +1517,14 @@ export function createTraffic(game, { max = 14 } = {}) {
       }
       if (!clear) continue;
       const ahead = ((qx - p.x) * fx + (qz - p.z) * fz) / dist;
+      // Never in plain sight (owner 2026-12-10: cars "glitching in and out
+      // of frame"): out of the picture, behind a building, or past the
+      // distance cars are drawn to (core/viewcheck.js).
       const col = game.collision;
-      const hidden = col && col.lineClear ? !lineSeen(col, p.x, p.z, qx, qz) : false;
-      const score = ahead + (hidden ? 1.5 : 0) + rng.next() * 0.2;
+      const pic = inView(game, qx, qz, 3);
+      const hidden = pic && col && col.lineClear ? !lineSeen(col, lastView().x, lastView().z, qx, qz) : !pic;
+      if (pic && !hidden) continue;
+      const score = ahead + (pic ? 1.5 : 0) + rng.next() * 0.2;
       if (score > best) {
         best = score;
         be = e.id; bf = from; bd = d; bl = lane;
@@ -1650,8 +1664,12 @@ export function createTraffic(game, { max = 14 } = {}) {
   // them. Skips a spot off a street, at a junction or next to another car.
   // Returns how many were placed. Called once per first run, not per step.
   const STAGE_LP = { x: 0, z: 0, heading: 0 };
-  const STAGE_GAP = 14, STAGE_PARKED = 2.6; // m: clearance to a driven car, to a parked one
+  const STAGE_GAP = 14; // m: clearance to a driven car
+  const STAGE_HL = 2.6, STAGE_HW = 1.0; // the longest staged car's half footprint (a parked car may not meet it)
   const STAGE_TRIES = 4, STAGE_SLIDE = 12; // m
+  // A staged spot in sight moves to STAGE_HIDDEN_M on; none past STAGE_MAX_M
+  // (traffic past DESPAWN goes).
+  const STAGE_HIDDEN_M = VIEW_FAR_M + 6, STAGE_MAX_M = DESPAWN - 30;
   // A staged car needs a way past it, and one lane between two rows of
   // parked cars has none. The car moves on at 6 m/s while the player closes
   // up (up to 100 m by the time it is passed: the pass of the first car, put
@@ -1688,7 +1706,11 @@ export function createTraffic(game, { max = 14 } = {}) {
     for (let k = 0; k < dists.length && !full; k++) {
       // a spot that is taken, off the street or at a junction slides on a little
       for (let tr = 0; tr < STAGE_TRIES; tr++) {
-        const dk = dists[k] + tr * STAGE_SLIDE;
+        let dk = dists[k] + tr * STAGE_SLIDE;
+        // Never put down in plain sight (core/viewcheck.js): a spot the
+        // player sees moves on to past the distance cars are drawn to.
+        if (seenNow(x + dx * dk, z + dz * dk)) dk = Math.max(dk, STAGE_HIDDEN_M + tr * STAGE_SLIDE);
+        if (dk > STAGE_MAX_M) break;
         const qx = x + dx * dk, qz = z + dz * dk;
         const ids = edgesAround(city, qx, qz, 30, nearIds);
         const ne = ids ? ids.length : city.edges.length;
@@ -1709,11 +1731,18 @@ export function createTraffic(game, { max = 14 } = {}) {
         const d0 = extAt(city.nodes[from], be) + 8, d1 = be.length - extAt(city.nodes[otherEnd(be, from)], be) - 14;
         if (along < d0 || along > d1) continue;
         lanePoint(city, be, from, along, 0, STAGE_LP);
+        if (seenNow(STAGE_LP.x, STAGE_LP.z)) continue;
         let clear = true;
         for (let m = 0; m < game.vehicles.length; m++) {
           const o = game.vehicles[m];
-          // parked cars line the curb beside the lane: only one on the spot itself blocks it
-          const r = o.staged ? STAGE_APART : o.parked || !(o.ai || o.driver) ? STAGE_PARKED : STAGE_GAP;
+          // parked cars line the curb beside the lane: only one whose body
+          // meets the staged car's (core/spawnclear.js) blocks it
+          if (o.parked || !(o.ai || o.driver)) {
+            if ((o.y || 0) <= 5 && boxesOverlap(STAGE_LP.x, STAGE_LP.z, STAGE_LP.heading, STAGE_HL + SPAWN_GAP, STAGE_HW + SPAWN_GAP,
+              o.x, o.z, o.heading || 0, ((o.spec && o.spec.length) || 4.6) / 2, ((o.spec && o.spec.width) || 1.9) / 2)) { clear = false; break; }
+            continue;
+          }
+          const r = o.staged ? STAGE_APART : STAGE_GAP;
           if ((o.x - STAGE_LP.x) * (o.x - STAGE_LP.x) + (o.z - STAGE_LP.z) * (o.z - STAGE_LP.z) < r * r) { clear = false; break; }
         }
         if (!clear) continue;
@@ -1724,7 +1753,7 @@ export function createTraffic(game, { max = 14 } = {}) {
           const o = cars[m];
           if (o.removed) continue;
           live++;
-          if (o.staged || o.driver !== o.ai) continue;
+          if (o.staged || o.driver !== o.ai || seenNow(o.x, o.z)) continue;
           const d = (o.x - x) * (o.x - x) + (o.z - z) * (o.z - z);
           if (d > fd) { fd = d; far = o; }
         }
@@ -1810,7 +1839,7 @@ export function createTraffic(game, { max = 14 } = {}) {
           continue;
         }
         const dx = v.x - p.x, dz = v.z - p.z;
-        if (dx * dx + dz * dz > OUT_OF_VIEW * OUT_OF_VIEW) {
+        if (dx * dx + dz * dz > OUT_OF_VIEW * OUT_OF_VIEW && !seenNow(v.x, v.z)) {
           game.removeVehicle(v);
           wrecks.splice(i, 1);
         }
@@ -1848,9 +1877,9 @@ export function createTraffic(game, { max = 14 } = {}) {
         // A gridlock (cars in a junction cluster waiting on each other in a
         // ring, 0.13.5): one that has stood behind another car for
         // JAM_WAIT s goes, once out of the player's sight.
-        const jammed = dr.waitTime > JAM_WAIT && d > JAM_NEAR && game.collision && game.collision.lineClear &&
-          !lineSeen(game.collision, p.x, p.z, v.x, v.z);
-        if (d > DESPAWN || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) {
+        const jammed = dr.waitTime > JAM_WAIT && d > JAM_NEAR;
+        // Only where nobody sees it go (core/viewcheck.js).
+        if ((d > DESPAWN || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) && !seenNow(v.x, v.z)) {
           game.removeVehicle(v);
           release(v);
           cars.splice(i, 1);

@@ -524,7 +524,7 @@ test('staged cars (the first run): spaced apart, with a bay cleared on one side 
   const rows = [];
   for (const v of st) {
     const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
-    for (const side of [-1, 1]) for (let al = -6; al <= 125; al += 6) rows.push({ x: v.x + hx * al - hz * side * 2.7, z: v.z + hz * al + hx * side * 2.7, parked: true, row: side });
+    for (const side of [-1, 1]) for (let al = -6; al <= 125; al += 6) rows.push({ x: v.x + hx * al - hz * side * 2.7, z: v.z + hz * al + hx * side * 2.7, heading: v.heading, parked: true, row: side });
   }
   for (const r of rows) b.vehicles.push(r);
   const nb = b.traffic.stageAhead(ev.x, ev.z, ev.dx, ev.dz, dists, 6);

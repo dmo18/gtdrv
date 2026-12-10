@@ -105,7 +105,7 @@ test('stageBay never removes parked cars with home, svcHome, staged, or the play
   for (const v of st) {
     const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
     for (let al = -6; al <= 70; al += 6) {
-      const at = (lat) => ({ x: v.x + hx * al - hz * lat, z: v.z + hz * al + hx * lat, parked: true });
+      const at = (lat) => ({ x: v.x + hx * al - hz * lat, z: v.z + hz * al + hx * lat, heading: v.heading, parked: true });
       keep.push({ ...at(2.7), home: true }, { ...at(-2.7), svcHome: true });
       plain.push(at(3.3), at(-3.3));
     }
