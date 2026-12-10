@@ -1814,7 +1814,7 @@ function cabin(acc, sh, gs, spec) {
     box(acc, SEAT_OPEN, CLS.CABIN, 0.46, 0.14, w, x + 0.24, floorY + 0.2, z);
     // One tall padded back with its headrest worked in (a separate round
     // headrest over a light back read as a passenger's head).
-    const bh = belt + 0.3 - floorY;
+    const bh = belt + 0.22 - floorY;
     acc.geo(new THREE.CapsuleGeometry(0.5, 0.6, 2, 6), SEAT_OPEN, CLS.CABIN, place(x - 0.02, floorY + 0.06 + bh * 0.5, z, 0, 0, 0.14, 0.19, bh / 1.6, w * 0.92));
   } : (x, z, w) => {
     const k = Math.min(1, room(x) / 0.62);
