@@ -14,6 +14,13 @@ What:
 Still wrong:
 - Pools are drawn as their area-sized box, not their exact free-form outline.
 - OSM has few pools mapped along Collins Avenue, so those roofs stay plain.
+## 0.36.1 (2026-12-10): sound comes back on the first resume
+Still wrong:
+- Not reproduced on a phone: desktop Chromium kept its sound either way. The fix removes the step that failed.
+What:
+- Owner (on 0.35.2): "if you pause to go into the main menu, when you go back into the game, there's no more audio. If you pause again and go back again, then it works." A pause suspended the audio context and Resume started it again; on Android that pair could leave the output silent. A pause now only fades the master gain to 0 (the context keeps running, the sound updates stop) and Resume brings it straight back. Only a hidden app still suspends the context (`syncQuiet` in `src/systems/audio.js`).
+- Test `test/audio-pause.test.js` (a fake Web Audio graph): three pause and resume rounds, never a suspend, the master gain at 0 while paused and back at its level on each first resume; going to the background still suspends (paused or not) and coming back resumes. In headless Chromium the game's output was silent while paused and back on each first resume.
+
 
 ## 0.36.0 (2026-12-10): paved courts round apartment blocks, lawns stay with houses
 
