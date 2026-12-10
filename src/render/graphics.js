@@ -199,6 +199,11 @@ export function createGraphics(game) {
   sun.castShadow = true;
   sun.shadow.radius = 2.4;
   const SHADOW_MAX = 0.82;
+  // High's deeper light (0.44.2): darker shade under a clear sun, less flat
+  // sky fill by day, so form and shadow read. Normal and Low keep the old
+  // balance (Low folds the fill into one light: lowEnvFrame).
+  const DEPTH = { shadow: 0.93, hemi: 0.17, env: 0.72 };
+  let deep = false;
   scene.add(sun.target);
   const sc = sun.shadow.camera;
   // The street tiles' shadow proxies live on their own layer (realcity.js).
@@ -218,7 +223,7 @@ export function createGraphics(game) {
     // keeps castShadow, so no material is compiled again.
     // SB:D2 nor inside a walk-in room: nothing in it takes the street's shadows.
     const on = inten > 0.03 && mapSize > 0 && !(game.interiors && game.interiors.inside);
-    sun.shadow.intensity = on ? Math.min(SHADOW_MAX, inten) : 0;
+    sun.shadow.intensity = on ? Math.min(deep ? DEPTH.shadow : SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));
     if (!on) {
@@ -850,6 +855,12 @@ export function createGraphics(game) {
     // After a lost WebGL context the rest of the session draws at Low.
     const q = shedApplied > 0 || safeLow ? Math.min(q0, 0.75) : q0;
     const tier = q < 1 ? 0 : q > 1 ? 2 : 1;
+    const d = tier === 2;
+    if (d !== deep) {
+      deep = d;
+      if (game.lightScale) game.lightScale.hemi = deep ? DEPTH.hemi : 0.26;
+      skyVersion = -1; // the sky reflection strength again
+    }
     ud.tier = tier; // for tiles a streamed map builds later
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
@@ -1225,7 +1236,7 @@ export function createGraphics(game) {
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
         renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
-        scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
+        scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky) * (deep ? 1 - (1 - DEPTH.env) * (1 - sky.night) : 1);
         seaTone(sky);
       }
       if (slicer && slicer.busy && !studio) slicer.step();
@@ -1276,7 +1287,7 @@ export function createGraphics(game) {
       else if (sky) {
         envKey = -1;
         updateEnv(sky, true);
-        scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
+        scene.environmentIntensity = (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky) * (deep ? 1 - (1 - DEPTH.env) * (1 - sky.night) : 1);
         seaTone(sky);
       }
       return true;
