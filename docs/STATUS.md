@@ -14,6 +14,15 @@ What:
 - Full wheel, gas held, 90 degrees (sedan, meters on x across): 10 mph 3.2 x 6.9 to 2.2 x 5.4; 20 mph 7.0 x 7.7 to 3.8 x 5.3; 30 mph 9.7 x 8.4 to 5.4 x 5.4; 45 mph 18.6 x 11.8 to 11.1 x 6.8.
 - Tests: new `test/tight-turn.test.js`; the Real grip test allows up to 2.2 g at 30 mph (town grip), 60 mph still 0.9 to 1.55 g.
 
+## 0.46.3 (2026-12-10): no bare blocks before the skin, an open road at every start
+Still wrong:
+- Not played on a phone. On a slow phone a tile can still come in late while driving very fast; the far level (plain blocks) then shows for a moment, farther off than before.
+What:
+- Owner 2026-12-10: "you see a bare version of things, low buildings, and then all of a sudden the skin finally loads". Street detail tiles (`src/render/realcity.js` update) are now built ahead: new tiles go by distance to the camera or to a lead point (where the camera will be in 4 s at the player's speed, at most 220 m off; behind the title, the place Play or Continue will open at, `session.playSpot`). A tile in view still on the far level gets CATCH_MS (8 ms) of building a frame until done; one the player is heading for gets at least SOON_MS (3 ms). At 4x CPU throttle on Low, 67 mph for 750 m: frames with a bare tile within 120 m of the camera 420 to 62.
+- The load builds every tile within 70 m of the title camera and of a point 70 m ahead of it (`START_VIEW_M`), not only the first six.
+- A cut (start, Continue, respawn, teleport, travel arrival) builds every tile within 90 m of the new spot at once (`SNAP_BUILD_M`), behind the fade.
+- Owner: "when the game starts, the street in front shouldn't be blocked by traffic". `src/core/spawnclear.js` clearLaneAhead: at every start, travel arrival and respawn in a car, any car reaching into the player's lane 90 m ahead (1.9 m either side; 5.5 m for a car with a driver) goes. Curb-parked cars stay. Proof: `test/lane-ahead.test.js`, `test/popin.test.js`.
+
 ## 0.46.2 (2026-12-10): real grass from the air, open land as grass lots, leafier far trees
 Still wrong:
 - Not played on a phone. Past the far range a tree is still one ball.
