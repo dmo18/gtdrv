@@ -101,3 +101,17 @@ test('replay.save keeps only the last seconds when asked (a highlight keeps 10 s
   assert.ok(Math.abs(s - CLIP_S) < 0.1, 'kept ' + s);
   assert.ok(r.save('All') > 17, 'no limit: the whole record, as before');
 });
+
+test('a cop wiped out near the player is a highlight (its crash is the clip)', () => {
+  const on = {};
+  let saved = '';
+  const game = {
+    events: { on: (n, f) => { on[n] = f; }, emit() {} },
+    replay: { active: false, save: (l) => { saved = l; return 12; }, openSaved: () => true },
+  };
+  const sys = createHighlightSystem(game, null);
+  on.copWipe({ police: true });
+  for (let i = 0; i < 120; i++) sys.fixedUpdate(DT);
+  assert.equal(saved, 'Cop wiped out');
+  assert.equal(sys.chip, 'Cop wiped out');
+});
