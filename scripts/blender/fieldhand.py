@@ -13,9 +13,10 @@ import kestrel as k
 from kestrel import smooth, lerp, bump
 
 WILD = os.environ.get('TIDEWINDER') == '1'
-TITLE = 'Tidewinder' if WILD else 'Fieldhand'
-k.L2, k.H = 2.65, 1.85 - (0.07 if WILD else 0.0)   # the light bar rides on top
-k.AX, k.WR, k.AZ, k.TW = 1.6, 0.42, 0.86, 0.28
+LONG = os.environ.get('IRONBARK') == '1'     # the long-bed heavy-duty crew cab ('crewcab', 5.9 m)
+TITLE = 'Tidewinder' if WILD else 'Ironbark' if LONG else 'Fieldhand'
+k.L2, k.H = (2.95, 1.95) if LONG else (2.65, 1.85 - (0.07 if WILD else 0.0))   # the light bar rides on top
+k.AX, k.WR, k.AZ, k.TW = (1.84, 0.41, 0.87, 0.28) if LONG else (1.6, 0.42, 0.86, 0.28)
 k.SPOKES = 6
 k.MATS['rim'] = ('ALLOY', (0.09, 0.09, 0.1) if WILD else (0.42, 0.43, 0.45))
 k.MATS['paint'] = ('PAINT', (1.0, 1.0, 1.0))
@@ -24,27 +25,27 @@ k.XA, k.XC = 0.92, -0.54
 k.GH_BASE, k.GH_ROOF = 0.88, 0.8
 k.DEC = 0.3
 XB = -0.02
-BED = (-0.72, -2.56)          # bed box, x from front wall to tailgate
+BED = (-0.72, -k.L2 + 0.09)   # bed box, x from front wall to tailgate
 RAIL = 1.16                   # bed rail height
 
 
 def sill(x):
-    return 0.5 + 0.06 * smooth(-2.25, -2.65, x) + 0.08 * smooth(2.2, 2.65, x)
+    return 0.5 + 0.06 * smooth(-k.L2 + 0.4, -k.L2, x) + 0.08 * smooth(k.L2 - 0.45, k.L2, x)
 
 
 def shoulder(x):
-    y = lerp(1.1, RAIL, smooth(2.6, 1.0, x))
+    y = lerp(1.1, RAIL, smooth(k.L2 - 0.05, 1.0, x))
     return y + 0.03 * bump(x, k.AX, 0.45) + 0.03 * bump(x, -k.AX, 0.45)
 
 
 def deck(x):
-    y = lerp(1.14, 1.2, smooth(2.65, k.XW, x) ** 0.3)
+    y = lerp(1.14, 1.2, smooth(k.L2, k.XW, x) ** 0.3)
     return lerp(y, RAIL + 0.02, smooth(k.XG + 0.02, k.XG - 0.12, x))
 
 
 def width(x):
     w = 0.96 + 0.05 * bump(x, k.AX, 0.5) + 0.05 * bump(x, -k.AX, 0.5)
-    return w - 0.045 * smooth(2.3, 2.65, x) ** 2 - 0.02 * smooth(-2.45, -2.65, x) ** 2
+    return w - 0.045 * smooth(k.L2 - 0.35, k.L2, x) ** 2 - 0.02 * smooth(-k.L2 + 0.2, -k.L2, x) ** 2
 
 
 def roof(x):
@@ -76,8 +77,9 @@ def band_mat(kk, x):
 
 
 def stations():
-    keys = [-k.L2 * 0.99, -2.58, -2.45, -2.2, -1.9, -1.6, -1.3, -1.0, -0.8, k.XG, k.XC, k.XRR, -0.3,
-            XB - 0.06, XB + 0.06, 0.25, k.XRF, 0.75, k.XA, k.XW, 1.3, 1.6, 1.9, 2.2, 2.4, 2.56, k.L2 * 0.99]
+    rear = [-k.L2 + 0.07, -k.L2 + 0.2] + [-0.8 - i * (k.L2 - 1.1) / 7 for i in range(7)]
+    front = [k.XW + (k.L2 - 0.1 - k.XW) * i / 6 for i in range(1, 7)]
+    keys = [-k.L2 * 0.99] + rear + [k.XG, k.XC, k.XRR, -0.3, XB - 0.06, XB + 0.06, 0.25, k.XRF, 0.75, k.XA, k.XW] + front + [k.L2 * 0.99]
     return sorted(keys)
 
 
@@ -179,8 +181,8 @@ def gaps():
     side = lambda x: ('X', x, (x - 0.1, x + 0.1), (0.6, 2), (zb(x) - 0.02, shoulder(x) + 0.02))
     return [side(0.98), side(XB), side(-0.62),
             ('Z', zb(0.0), (-0.62, 0.98), (0.6, 2), (0, 2)),
-            ('X', 2.46, (2.36, 2.58), (0, 0.82), (1.0, 2)),
-            ('Y', 0.82, (k.XW + 0.08, 2.46), (0, 2), (1.0, 2))]
+            ('X', k.L2 - 0.19, (k.L2 - 0.29, k.L2 - 0.07), (0, 0.82), (1.0, 2)),
+            ('Y', 0.82, (k.XW + 0.08, k.L2 - 0.19), (0, 2), (1.0, 2))]
 
 
 def pockets():

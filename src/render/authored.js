@@ -30,6 +30,7 @@ const SOURCES = {
   crossover: () => import('./models/sandpiper.gen.js'),
   midsize: () => import('./models/avenel.gen.js'),
   minivan: () => import('./models/homestead.gen.js'),
+  crewcab: () => import('./models/ironbark.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
