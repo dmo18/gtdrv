@@ -138,7 +138,20 @@ def build_cabin():
     return parts
 
 
-for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin):
+def gaps():
+    """Shut lines: two doors a side, the hood and the trunk lid (planes, see kestrel.gaps)."""
+    zb = lambda x: sill(x) + 0.1
+    side = lambda x: ('X', x, (x - 0.1, x + 0.1), (0.55, 2), (zb(x) - 0.02, shoulder(x) + 0.02))
+    return [side(0.86), side(XB), side(-1.0),
+            ('Z', zb(0.0), (-1.0, 0.86), (0.55, 2), (0, 2)),
+            ('X', 2.38, (2.25, 2.5), (0, 0.66), (0.6, 2)),
+            ('Y', 0.66, (k.XW + 0.06, 2.38), (0, 2), (0.6, 2)),
+            ('X', -1.74, (-1.85, -1.65), (0, 0.66), (0.8, 2)),
+            ('Y', 0.66, (-2.42, -1.74), (0, 2), (0.8, 2)),
+            ('X', -2.42, (-2.5, -2.3), (0, 0.66), (0.7, 2))]
+
+
+for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin, gaps):
     setattr(k, f.__name__, f)
 
 if __name__ == '__main__':
