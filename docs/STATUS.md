@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.46.0 (2026-12-10): Cartway van, Shoreline open-top cruiser, Sandpiper crossover, Avenel midsize, Homestead minivan and Ironbark crew cab built in Blender
+## 0.46.0 (2026-12-10): Cartway van, Shoreline open-top cruiser, Sandpiper crossover, Avenel midsize, Homestead minivan, Ironbark crew cab and Night Heron built in Blender
 What:
 - New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
 - New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windshield in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
@@ -13,7 +13,8 @@ What:
 - New scripts/blender/avenel.py: an original midsize sedan for 'midsize' (4.9 x 1.86 x 1.45 m): wide chrome-barred grille, wide tail lamps in red pockets joined by a chrome strip.
 - New scripts/blender/homestead.py: an original minivan for 'minivan' (5.18 x 1.99 x 1.78 m): long glasshouse, sliding door rail, tall tail lamps, three seat rows.
 - IRONBARK=1 scripts/blender/fieldhand.py: the long-bed heavy-duty crew cab for 'crewcab' (5.9 x 2.03 x 1.95 m); the pickup script now sizes its bed, stations and shut lines from the car's length.
-- authored.js loads them for 'van', 'convertible', 'crossover', 'midsize', 'minivan' and 'crewcab'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+- New scripts/blender/nightheron.py: the Night Heron reward car becomes an original dark super sedan (low roof, LED brow lamps over a wide black mouth, splitter, full-width tail light bar, diffuser and quad tips, black rims).
+- authored.js loads them for 'van', 'convertible', 'crossover', 'midsize', 'minivan' and 'crewcab' and 'nightheron'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
 ## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
 What:
