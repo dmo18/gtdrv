@@ -27,6 +27,7 @@ const SOURCES = {
   tidewinder: () => import('./models/tidewinder.gen.js'),
   van: () => import('./models/cartway.gen.js'),
   convertible: () => import('./models/shoreline.gen.js'),
+  crossover: () => import('./models/sandpiper.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
