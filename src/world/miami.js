@@ -16,6 +16,7 @@ import { makeBeachStrip, inStripBox } from './sbbeach.js';
 import { underWalk } from './landmarkshapes.js';
 import { applyDistrictStyles, WEST_BOX } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
+import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
 import { buildCourses } from './courses.js';
 import { placeSecrets } from './secrets.js';
@@ -5175,7 +5176,11 @@ export function createMiamiCity(data, opts = {}) {
     // Parking areas from the map (data.parking, OSM amenity=parking): on a
     // map with complete outlines a lot is a parking lot only where the map
     // says so (world/lots.js lotObjects, city.parkingShare).
-    if (data.footprintSources && Array.isArray(data.parking)) city.parkingShare = mappedParking(data.parking);
+    if (data.footprintSources && Array.isArray(data.parking)) {
+      city.parkingShare = mappedParking(data.parking);
+      // The service homes' hand-placed bays keep their paved lots.
+      city.pavedSpots = SERVICE_SPOTS;
+    }
     const L = buildLots(city, lotIn);
     // The lot rasters are build scratch: drop them (some 30 MB on a region).
     lotIn = null; labelBuf = null; queueBuf = null; parkCells = null;
