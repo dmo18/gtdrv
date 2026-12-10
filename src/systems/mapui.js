@@ -2,12 +2,34 @@
 // the player's position and blips, and handles the waypoint.
 import { createMapRenderer, createMinimap, createFullMap } from '../ui/minimap.js';
 import { storyTalking } from './tutorial.js';
+import { formatDistance } from '../core/units.js';
 
 const ZOOM = { foot: 110, car: 190, boat: 260, plane: 620, heli: 420 };
 const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '#ffd166', tank: '#c9b98a' };
 // The one-time line that says where the stores are, shown after this many steps of play.
 export const STORE_HINT = 'Stores: pause, STORES, then ROUTE';
 const STORE_HINT_AFTER = 45 * 60;
+// The one-time line that points to the nearest boats, aircraft or tank
+// (D 2026-12-10: "I don't see any helicopter anywhere"), a little after the
+// store line; never while wanted, in a mission or already in a craft.
+const CRAFT_HINT_AFTER = 100 * 60;
+const CRAFT_WHAT = { marina: 'Boats', helipad: 'A helicopter', seaplane: 'A seaplane', airfield: 'Planes', backlot: 'A tank', depot: 'Tanks' };
+const DIRS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
+// The line for a player at (x, z): the nearest craft place, how far and
+// which way, or '' when the map has none. Pure.
+export function craftHint(city, x, z) {
+  let best = null, bd = Infinity;
+  for (const p of (city && city.pois) || []) {
+    if (!CRAFT_WHAT[p.type]) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (!best) return '';
+  const a = Math.atan2(best.z - z, best.x - x); // x east, z south
+  const dir = DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+  const where = best.label ? ' at ' + best.label : '';
+  return CRAFT_WHAT[best.type] + where + ', ' + formatDistance(bd) + ' ' + dir + '. More boats and aircraft on the map.';
+}
 const LAYER_REACH = 1.5; // minimap: a layer marker shows within this many zoom radii
 
 // While wanted, every police unit on the chase is a blip that flashes red
@@ -31,7 +53,7 @@ export function copBlips(cars, blips, n, time, steady) {
     const b = blips[n++];
     b.x = v.x; b.z = v.z; b.type = 'police';
     b.color = !steady && (flash ? made % 2 === 0 : made % 2 === 1) ? COP_BLUE : COP_RED;
-    b.h = 0; b.label = ''; b.r = 0; b.text = ''; b.dim = false;
+    b.h = 0; b.label = ''; b.r = 0; b.text = ''; b.dim = false; b.craft = false;
     made++;
   }
   return n;
@@ -41,7 +63,7 @@ export function createMapUi(game, uiRoot) {
   const renderer = createMapRenderer(game.city);
   const minimap = createMinimap(game.hud.minimapCanvas, renderer);
   const blips = [];
-  for (let i = 0; i < 96; i++) blips.push({ x: 0, z: 0, type: 'dot', color: '#fff', h: 0, label: '', r: 0, text: '', dim: false });
+  for (let i = 0; i < 96; i++) blips.push({ x: 0, z: 0, type: 'dot', color: '#fff', h: 0, label: '', r: 0, text: '', dim: false, craft: false });
   // Other systems (races, deliveries) add their own markers here:
   // { x, z, type, color, label? }. The full map draws the same list.
   const markers = [];
@@ -76,6 +98,7 @@ export function createMapUi(game, uiRoot) {
   // frame at 4x CPU slowdown, every frame while moving.
   const LOW_MAP_DT = 1 / 30 - 0.002;
   let mapWait = 0;
+  let craftHintAt = 0; // steps of play so far; -1 once the craft line is shown or not needed
   let storeHint = 0; // steps of play so far; -1 once the store hint is shown or not needed
   let pausedByMap = false;
 
@@ -174,6 +197,24 @@ export function createMapUi(game, uiRoot) {
           storeHint = -1;
         }
       }
+      if (craftHintAt >= 0 && !game.paused && ++craftHintAt >= CRAFT_HINT_AFTER && craftHintAt % 60 === 0) {
+        const medals = game.progress && game.progress.medals;
+        const p = game.player;
+        const text = p ? craftHint(game.city, p.x, p.z) : '';
+        if (!medals || medals.hint_craftmap === 'bronze' || !text) craftHintAt = -1;
+        else if (p.mode === 'car' || p.mode === 'foot') {
+          if (game.hud && game.hud.toast && (!game.hud.canHint || game.hud.canHint()) && !(game.story && game.story.active) && !storyTalking(game)) {
+            game.hud.toast(text, 7, 'info');
+            medals.hint_craftmap = 'bronze';
+            game.events.emit('progress');
+            craftHintAt = -1;
+          }
+        } else {
+          // Already in a boat, plane or helicopter: found them without help.
+          medals.hint_craftmap = 'bronze';
+          craftHintAt = -1;
+        }
+      }
       if (game.input.consume('map')) {
         if (fullMap.isOpen()) fullMap.close();
         else {
@@ -221,6 +262,7 @@ export function createMapUi(game, uiRoot) {
         b.r = 0;
         b.text = '';
         b.dim = false;
+        b.craft = !v.driver; // a craft waiting to be taken: drawn as its icon
       }
       all.length = 0;
       for (let i = 0; i < markers.length; i++) all.push(markers[i]);
@@ -236,7 +278,7 @@ export function createMapUi(game, uiRoot) {
           if (n >= blips.length || (m.type !== 'explore-ring' && m.type !== 'story-next' && dx * dx + dz * dz > reach2)) continue;
           const b = blips[n++];
           b.x = m.x; b.z = m.z; b.type = m.type || 'marker'; b.color = m.color || '#FF8A2B'; b.label = m.label || ''; b.r = m.r || 0;
-          b.text = m.text || ''; b.dim = m.dim === true;
+          b.text = m.text || ''; b.dim = m.dim === true; b.craft = false;
         }
       }
       for (let i = 0; i < markers.length && n < blips.length; i++) {
@@ -250,6 +292,7 @@ export function createMapUi(game, uiRoot) {
         b.r = m.r || 0;
         b.text = m.text || '';
         b.dim = m.dim === true; // a gate or job pin in a district the story has not opened (systems/story.js)
+        b.craft = false;
       }
       state.blipCount = n;
       // The GPS line and the north-up switch.

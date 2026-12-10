@@ -5,7 +5,7 @@
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
 
-## 0.40.0 (2026-12-10): the first cars built in Blender, and a studio showroom
+## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
 
 What:
 - The owner asked for cars like the reference shots and chose "build our own in Blender". The Kestrel (sports) is now a Blender model made by script (scripts/blender/kestrel.py): a subdivided body with creased shoulder and greenhouse lines, cut wheel arches with liners, slim headlamps, a full-width tail lamp bar with wrap-round ends, twin exhausts, intakes, mirrors, a cabin with bucket seats, dash and wheel, and a concave split-spoke wheel (center cap, lug nuts) with a low-profile tire, brake disc and red caliper. Ambient occlusion is baked into the vertex colors. About 19k body triangles after a light decimate, one car on screen.
@@ -16,6 +16,19 @@ What:
 - The start car, the Brigham (sedan), is built in Blender too (scripts/blender/brigham.py on the Kestrel's kit): long hood, notchback trunk, chrome-framed grille, chrome belt line and handles, B pillar, front and rear seats.
 
 Next: sharper Kestrel design lines and wheels, then the rest of the player cars.
+
+## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
+Still wrong:
+- Not played on a phone. No land airfield on South Beach (no room in the slice); the plane here is the seaplane. The bay side past Alton Road is the slice's cut edge (plain land), so no marina was put there.
+What:
+- Owner: "there's really no place to drive boats or fly airplanes. I don't see any helicopter anywhere. I don't see planes anywhere. I don't see tanks anywhere." A pier with four boats (Lummus Landing) and a helicopter (Lummus Park) were already 150 to 300 m from the start, but with no map icon, no word about them unless you got out on foot, and no plane or tank on the map.
+- New on South Beach (`src/world/craftplaces.js`, called from `regioncontent.js dressRegion`): the seaplane moors beside Lummus Landing (open Atlantic, lifts off after about 290 m on the water); the Indian Creek Dock by 41st Street (the real creek, 60 to 120 m wide) with two jet skis and a speedboat, moored along a bank dock so the creek stays open; the Collins Park Backlot on the 21st Street lot with a tank as a film-set prop (Teen tone: a movie set, not a base).
+- Map: icons for the helipad (it had none), the seaplane and the backlot (a clapperboard); on the minimap a boat, plane or helicopter that waits to be taken is drawn as its own small icon, not a dot.
+- A one-time line about 100 s into play (never while wanted, in a mission or already in a craft): "A helicopter at Lummus Park Helipad, 460 ft east. More boats and aircraft on the map." (`mapui.js craftHint`).
+- Fixed: seaplanes moored 14 to 30 m out from their pier (Downtown's Airfield Dock, the Beach and South previews) could not be reached on foot. They now moor alongside the deck end, and a floating seaplane is boarded over the pier rail like a boat (`onfoot.js afloat`). Checked in the real game: walk up, get in, get out onto the deck.
+- Checked in the real game on South Beach: the seaplane takes off from the water, the helicopter spools up and lifts off its pad, a creek jet ski drives off at full throttle, the tank drives off the lot. `scripts/flight-review.mjs south-beach`: all three aircraft fly and land.
+- Tests: `test/craftplaces.test.js` (craft within 500 m of the start, dock and backlot with icons, seaplane boarded from the deck and lifting off within 600 m, creek boat drives 80 m, the hint line). Repins: South Beach piers 1 to 2; the island print (its seaplane moved beside the dock).
+
 
 ## 0.39.1 (2026-12-10): smashed beach props tumble whole
 Still wrong:

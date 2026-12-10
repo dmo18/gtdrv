@@ -41,8 +41,12 @@ const POI_STYLE = {
   race: { color: '#f6efe6', name: 'Race' },
   helipad: { color: '#b9a6ee', name: 'Helipad' },
   depot: { color: '#c9b98a', name: 'Military depot' },
+  seaplane: { color: '#ffd166', name: 'Seaplane' },
+  backlot: { color: '#ff8a5c', name: 'Film backlot' },
   landmark: { color: '#ffd24a', name: 'Landmark' },
 };
+// Craft blips drawn as icons on the minimap (the rest are dots).
+const CRAFT_ICON = { boat: 'boat', plane: 'plane', heli: 'helipad' };
 const LANDMARK_NAME_ZOOM = 330; // minimap zoom (meters) at which landmark names show
 // Activity markers passed in `state.markers` (races, sky courses, deliveries).
 const ACT_STYLE = {
@@ -462,6 +466,15 @@ export function createMinimap(canvas, mapRenderer) {
         ctx.stroke();
         continue;
       }
+      // A boat, plane or helicopter waiting to be taken (systems/mapui.js):
+      // its own small icon, so they stand out from the dots.
+      if (b.craft === true && CRAFT_ICON[b.type]) {
+        ctx.save();
+        ctx.translate(px, py);
+        drawIcon(ctx, CRAFT_ICON[b.type], b.color || '#ffffff', clamped ? 4.8 : 6.2);
+        ctx.restore();
+        continue;
+      }
       // A police unit on the chase (systems/mapui.js copBlips): a larger dot with a white rim, also at the rim when far.
       const cop = b.type === 'police';
       if (cop) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; }
@@ -660,7 +673,7 @@ function drawIcon(g, type, color, s) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
   g.beginPath();
-  if (type === 'airfield') { // plane
+  if (type === 'airfield' || type === 'seaplane' || type === 'plane') { // plane
     g.moveTo(0, -s); g.lineTo(s * 0.18, -s * 0.3); g.lineTo(s, s * 0.2); g.lineTo(s, s * 0.4);
     g.lineTo(s * 0.18, s * 0.15); g.lineTo(s * 0.12, s * 0.7); g.lineTo(s * 0.45, s * 0.95);
     g.lineTo(s * 0.45, s); g.lineTo(0, s * 0.85); g.lineTo(-s * 0.45, s); g.lineTo(-s * 0.45, s * 0.95);
@@ -761,7 +774,19 @@ function drawIcon(g, type, color, s) {
     }
     g.closePath();
     g.fill();
-  } else { // helipad: circle with an H
+  } else if (type === 'backlot') { // clapperboard: striped clapper over a slate
+    g.rect(-s * 0.9, -s * 0.2, s * 1.8, s * 1.1);
+    g.stroke(); g.fill();
+    g.beginPath();
+    g.moveTo(-s * 0.9, -s * 0.35); g.lineTo(s * 0.8, -s * 0.85); g.lineTo(s * 0.9, -s * 0.55); g.lineTo(-s * 0.8, -s * 0.05);
+    g.closePath();
+    g.stroke(); g.fill();
+    g.strokeStyle = '#1a120d'; g.lineWidth = Math.max(1.4, s * 0.16);
+    g.beginPath();
+    g.moveTo(-s * 0.35, -s * 0.5); g.lineTo(-s * 0.15, -s * 0.2);
+    g.moveTo(s * 0.2, -s * 0.66); g.lineTo(s * 0.4, -s * 0.36);
+    g.stroke();
+  } else { // helipad (and a helicopter blip): circle with an H
     g.arc(0, 0, s * 0.95, 0, Math.PI * 2);
     g.stroke(); g.fill();
     g.strokeStyle = '#1a120d'; g.lineWidth = Math.max(2, s * 0.22);
