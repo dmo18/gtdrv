@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;margin:0}
    the left and round glass action buttons on the right, like the main game. */
 :root{
   --pj-accent:#FF8A2B; --pj-accent-hi:#FFA65C; --pj-gold:#FFD23F; --pj-teal:#19C3C0; --pj-coral:#FF6F61;
-  --pj-text:#FFF6E8; --pj-dim:rgba(225,212,240,.72); --pj-panel:rgba(26,13,51,.55); --pj-edge:rgba(255,255,255,.3);
+  --pj-text:#FFF6E8; --pj-dim:rgba(225,212,240,.72); --pj-panel:rgba(16,9,32,.5); --pj-edge:rgba(255,255,255,.2);
   --pj-sheet:rgba(26,13,51,.95); --pj-line:rgba(255,255,255,.12);
   --kavana:#53c7ff; --cash:#62d474; --patience:#ffa646; --vest:#FF8A2B;
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
@@ -42,7 +42,7 @@ body{background:radial-gradient(ellipse at 50% 40%,#3a1f6b 0%,#1a0d33 70%);color
 #stagewrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 #stage{position:relative;overflow:hidden;background:#5aa04a;box-shadow:0 0 60px rgba(0,0,0,.55)}
 #c{display:block;width:100%;height:100%}
-.glass{background:var(--pj-panel);border:1.5px solid var(--pj-edge);box-shadow:0 2px 10px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08);
+.glass{background:var(--pj-panel);border:1px solid var(--pj-edge);box-shadow:0 1px 8px rgba(0,0,0,.16);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 body.low .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(26,13,51,.72)}
 
@@ -58,12 +58,12 @@ body.low .glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb
 .stat.hit{animation:hit .45s}
 @keyframes hit{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .tr{position:absolute;right:calc(var(--sr) + 8px);top:calc(var(--st) + 8px);display:flex;gap:8px;align-items:center}
-.zone{height:28px;line-height:25px;padding:0 12px;border-radius:14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--pj-text);border-left:4px solid var(--pj-teal)}
+.zone{height:28px;line-height:25px;padding:0 12px;border-radius:14px;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;color:var(--pj-text);border-left:2px solid var(--pj-teal)}
 .rbtn{position:relative;width:48px;height:48px;border-radius:50%;padding:0;cursor:pointer;color:var(--pj-text);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
-.rbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
-.rbtn:active{background:rgba(255,138,43,.82);border-color:#ffd7bf}
-#leaveBtn{border-color:rgba(255,143,107,.9)}
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.rbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.rbtn:active{background:rgba(255,138,43,.82);border-color:rgba(255,228,205,.9)}
+#leaveBtn{border-color:rgba(255,143,107,.75)}
 kbd{display:none}
 @media (hover:hover) and (pointer:fine){kbd{display:inline}}
 
@@ -85,10 +85,10 @@ kbd{display:none}
 .card .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;font-size:13px;margin:8px auto 12px;max-width:360px}
 .card .keys kbd{display:inline;font-family:var(--font);font-weight:700;background:rgba(255,255,255,.07);border:1px solid var(--pj-line);border-radius:6px;padding:1px 7px;color:var(--pj-gold);white-space:nowrap}
 .card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.btn{min-height:44px;padding:0 18px;border:0;border-radius:14px;cursor:pointer;font:700 15px/1.1 var(--font);letter-spacing:.02em;color:var(--pj-text);
-  background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px var(--pj-line);transition:transform .14s cubic-bezier(.2,.8,.3,1)}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:14px;cursor:pointer;font:600 14px/1.1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--pj-text);
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--pj-line);transition:transform .14s cubic-bezier(.2,.8,.3,1)}
 .btn:active{transform:scale(.97);background:rgba(255,255,255,.18)}
-.btn.vest{background:linear-gradient(180deg,var(--pj-gold),var(--pj-accent));color:#1E0F38;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(255,138,43,.25)}
+.btn.vest{background:var(--pj-accent);color:#1E0F38;font-weight:700;box-shadow:0 4px 14px rgba(255,138,43,.22)}
 .btn kbd{font-size:11px;background:rgba(0,0,0,.2);border-radius:5px;padding:1px 5px;margin-left:6px}
 
 /* controls: the floating stick (left) and round action buttons (right) */
@@ -96,19 +96,19 @@ kbd{display:none}
 #stickzone{position:absolute;left:0;bottom:0;width:42%;top:calc(var(--st) + 56px);pointer-events:auto;touch-action:none}
 body.nomove #stickzone{display:none}
 #stick{position:absolute;left:calc(var(--sl) + 24px);bottom:calc(var(--sb) + 20px);width:128px;height:128px;border-radius:50%;
-  background:radial-gradient(circle,rgba(12,16,22,.2) 0 38%,var(--pj-panel) 39%);border:1.5px solid var(--pj-edge);opacity:.7;transition:opacity .12s}
-#stick.on{opacity:1;border-color:var(--pj-accent-hi);box-shadow:0 0 0 3px rgba(255,138,43,.35)}
+  background:radial-gradient(circle,rgba(12,16,22,.2) 0 38%,var(--pj-panel) 39%);border:1px solid var(--pj-edge);opacity:.7;transition:opacity .12s}
+#stick.on{opacity:1;border-color:var(--pj-accent-hi);box-shadow:0 0 12px rgba(255,138,43,.3)}
 #stick .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
-  background:radial-gradient(circle at 38% 32%,#ffb488,var(--pj-accent) 72%);border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+  background:radial-gradient(circle at 38% 32%,#ffb488,var(--pj-accent) 72%);border:1px solid rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #ctx{position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);display:flex;flex-direction:column-reverse;align-items:flex-end;gap:10px;pointer-events:none}
 .act{pointer-events:auto;position:relative;min-width:64px;height:64px;max-width:190px;padding:0 16px;border-radius:32px;cursor:pointer;color:var(--pj-text);
-  font:800 13px/1.1 var(--font);letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.7);
+  font:600 12px/1.1 var(--font);letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.55);
   display:flex;align-items:center;justify-content:center;gap:6px;white-space:normal;text-align:center}
-.act.small{height:48px;border-radius:24px;font-size:12px}
-.act.e{border-color:rgba(255,138,43,.95);box-shadow:0 0 0 2px rgba(255,138,43,.35),0 2px 10px rgba(0,0,0,.28)}
+.act.small{height:48px;border-radius:24px;font-size:11px}
+.act.e{border-color:rgba(255,138,43,.85);background:rgba(255,138,43,.16);box-shadow:0 0 12px rgba(255,138,43,.25)}
 .act.one{border-color:rgba(98,212,116,.9)}
 .act.two{border-color:rgba(25,195,192,.95)}
-.act:active,.act.down{background:rgba(255,138,43,.82);border-color:#ffd7bf}
+.act:active,.act.down{background:rgba(255,138,43,.82);border-color:rgba(255,228,205,.9)}
 .act[disabled]{opacity:.45;cursor:default;box-shadow:none}
 .act kbd{font-size:10px;background:rgba(0,0,0,.25);border-radius:5px;padding:1px 5px}
 .hidden-tag{display:none}

@@ -15,6 +15,8 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 8. Cannot tell how to use the maps. Not intuitive.
 9. The game starts in the middle of full traffic.
 
+- 2026-12-10: "I see no share button." (DONE in 0.47.0: the replay's button always reads SHARE, SAVE without a share sheet; the highlight chip has its own SHARE.)
+- 2026-12-10: buttons "feel so fat, thick and 80s ugly", wants a modern AAA look. (PARTLY in 0.47.0: slim pass on HUD, menus, replay, chip and the hidden minigame; waiting for the owner's eye.)
 - 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
 - 2026-12-10: the same 5 taps also unlock a map teleport: tap anywhere on the full map, then TELEPORT (DONE in 0.45.3).
 - 2026-12-09: "Steering still stinks. You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." (PARTLY in 0.23.2: full lock at about a third of the old thumb turn, quicker wheels.)
