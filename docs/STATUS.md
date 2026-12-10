@@ -4,6 +4,24 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.4 (2026-12-10): Cartway van, Shoreline open-top cruiser, Sandpiper crossover, Avenel midsize, Homestead minivan, Ironbark crew cab, Night Heron, Stockman box truck, Crosstown city bus, Larkfield school bus, Plainsman semi, taxi and patrol car built in Blender
+What:
+- New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
+- New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windshield in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
+- kestrel.py export: a car with no glass in its skin (an open car) takes its glass from detail parts.
+- New scripts/blender/sandpiper.py: an original compact crossover for the 'crossover' spec (4.75 x 1.88 x 1.7 m): rising beltline, sloped tailgate, slim grille between lamp blades, big lower grille, black side cladding, roof rails.
+- New scripts/blender/avenel.py: an original midsize sedan for 'midsize' (4.9 x 1.86 x 1.45 m): wide chrome-barred grille, wide tail lamps in red pockets joined by a chrome strip.
+- New scripts/blender/homestead.py: an original minivan for 'minivan' (5.18 x 1.99 x 1.78 m): long glasshouse, sliding door rail, tall tail lamps, three seat rows.
+- IRONBARK=1 scripts/blender/fieldhand.py: the long-bed heavy-duty crew cab for 'crewcab' (5.9 x 2.03 x 1.95 m); the pickup script now sizes its bed, stations and shut lines from the car's length.
+- New scripts/blender/nightheron.py: the Night Heron reward car becomes an original dark super sedan (low roof, LED brow lamps over a wide black mouth, splitter, full-width tail light bar, diffuser and quad tips, black rims).
+- New scripts/blender/stockman.py: an original medium-duty box truck for 'truck' (7.6 x 2.4 x 3.3 m): short conventional cab with an upright windshield and five amber roof markers, tall black grille with chrome bars, square cargo box with a ribbed roll-up rear door, chassis rails, fuel tank, mud flaps, under-ride bar.
+- New scripts/blender/crosstown.py: an original low-floor city bus for 'citybus' (12.2 x 2.59 x 3.2 m): flat front with one big windshield under a glowing route sign, long dark window band, two curbside glass doors, roof air conditioning pod, rows of seats inside. kestrel.py side projections now start at SIDE_Y (wider bodies), and scripts/pack-model.mjs picks a coarser position step for models longer than 8.2 m so they fit int16.
+- New scripts/blender/larkfield.py: an original conventional school bus for 'schoolbus' (11.6 x 2.44 x 3.05 m, painted yellow by the game): short hood with a black grille and round lamps, upright windshield under a cap with red and amber flashers, a row of separate side windows, three black rub rails, a curbside door, a stop arm, a rear emergency door, bench seats inside.
+- New scripts/blender/plainsman.py: an original long-nose semi tractor for 'semi' (6.8 x 2.5 x 3.25 m): tall chrome-framed grille, long hood, cab with a sun visor and amber roof markers, sleeper under a roof fairing, twin chrome stacks, chrome fuel tanks, quarter fenders, mud flaps and a fifth wheel on the bare frame.
+- scripts/blender/brigham.py variants: PATROL=1 is the Brigham Patrol ('police'): white doors and roof as fixed livery (kestrel.py now has a 'livery' skin material, class LIVERY, that keeps its own color and still takes shut lines), a push bar, a spotlight and an antenna; the game's light bar still mounts on top. CAB=1 is the Brigham Cab ('taxi'): a pale roof sign and a black checker band on the doors.
+- authored.js loads them for 'van', 'convertible', 'crossover', 'midsize', 'minivan' and 'crewcab', 'nightheron', 'truck', 'citybus', 'schoolbus', 'semi', 'taxi' and 'police'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+
+
 ## 0.45.3 (2026-12-10): hidden developer teleport on the map
 Still wrong:
 - Not played on a phone. A tap on the water while on foot or driving lands on the nearest shore road (no boat is spawned); a boat tapped onto land goes to the nearest open water.

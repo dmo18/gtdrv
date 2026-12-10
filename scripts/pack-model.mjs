@@ -16,7 +16,12 @@ export const PARTS = ['body', 'glass', 'lamps', 'wheel'];
 
 export function packParts(model) {
   const chunks = [];
-  const head = { v: 1, q: POS_Q, parts: {} };
+  // Long vehicles (buses) pass 4.09 m from the center: a coarser step keeps
+  // every coordinate inside int16 (still under 0.2 mm).
+  let far = 0;
+  for (const name of PARTS) for (const v of (model[name] ? model[name].position : [])) far = Math.max(far, Math.abs(v));
+  const Q = Math.min(POS_Q, Math.floor(32767 / (far + 0.01)));
+  const head = { v: 1, q: Q, parts: {} };
   let off = 0;
   const push = (buf) => {
     const pad = (4 - (off % 4)) % 4;
@@ -34,7 +39,7 @@ export function packParts(model) {
     const P = [], N = [], C = [], K = [], I = [];
     for (let i = 0; i < n; i++) {
       const q = [
-        Math.round(p.position[i * 3] * POS_Q), Math.round(p.position[i * 3 + 1] * POS_Q), Math.round(p.position[i * 3 + 2] * POS_Q),
+        Math.round(p.position[i * 3] * Q), Math.round(p.position[i * 3 + 1] * Q), Math.round(p.position[i * 3 + 2] * Q),
         Math.round(p.normal[i * 3] * 127), Math.round(p.normal[i * 3 + 1] * 127), Math.round(p.normal[i * 3 + 2] * 127),
         Math.round(Math.sqrt(Math.max(0, p.color[i * 3])) * 255), Math.round(Math.sqrt(Math.max(0, p.color[i * 3 + 1])) * 255),
         Math.round(Math.sqrt(Math.max(0, p.color[i * 3 + 2])) * 255), p.cls[i],
