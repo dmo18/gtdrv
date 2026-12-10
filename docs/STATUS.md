@@ -4,12 +4,33 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.40.2 (2026-12-10): the map builds faster (whole-map prop pass)
+## 0.41.1 (2026-12-10): the map builds faster (whole-map prop pass)
 
 What:
 - The real-map city build makes one whole-map pass over the street props to collect the lamps, the traffic-light bulbs and the palm spots; its geometry is thrown away (NULL_B). It still asked the ground height (groundY, the costly geoSurface/netRound path) for every tree, palm, lamp and bench. Now that pass asks it only for the traffic lights, whose bulbs need a height (`signalGroundY` in `src/render/realcity.js`, used by `addProps` in `src/render/props.js`).
 - Node build of the South Beach renderer: the "global" stage 110 to 23 ms, the whole renderer 340 to 265 ms. With the bay map (PR 57, 40% more buildings) it was 238 ms and drops to 51 ms (renderer 515 to 343 ms, the same as before the bay).
 - The pass's outputs (3,183 lamps, 3,030 bulbs, 5,667 palm spots, 104 glows on the bay map) are byte-identical before and after.
+
+## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
+
+What:
+- The owner asked for cars like the reference shots and chose "build our own in Blender". The Kestrel (sports) is now a Blender model made by script (scripts/blender/kestrel.py): a subdivided body with creased shoulder and greenhouse lines, cut wheel arches with liners, slim headlamps, a full-width tail lamp bar with wrap-round ends, twin exhausts, intakes, mirrors, a cabin with bucket seats, dash and wheel, and a concave split-spoke wheel (center cap, lug nuts) with a low-profile tire, brake disc and red caliper. Ambient occlusion is baked into the vertex colors. About 19k body triangles after a light decimate, one car on screen.
+- It is the Kestrel you drive on Normal and High and the Kestrel in the showroom picture (render/authored.js, vehiclemesh.js heroEntry). Traffic, far levels and Low keep the procedural cars. The model loads after the first frame as its own chunk.
+- Showroom car picture is a dark studio: near-black backdrop, a warm spotlight beam and pool, glass floor reflection, vignette, stronger key light and a low fill.
+- docs/MODELS.md: the pipeline. test/authored.test.js: pack and decode, the model fits the spec and the wheel layout, lamps on the atlas cells, the hero swap with the contact shadow kept.
+
+- The start car, the Brigham (sedan), is built in Blender too (scripts/blender/brigham.py on the Kestrel's kit): long hood, notchback trunk, chrome-framed grille, chrome belt line and handles, B pillar, front and rear seats.
+
+Next: sharper Kestrel design lines and wheels, then the rest of the player cars.
+
+## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
+Still wrong:
+- Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.
+What:
+- A unit on the chase with a stopped player plainly behind it (more than 60 degrees off its nose, 22 to 250 m) turns round at once: checked 4 times a second, not after two 1 s samples of it getting farther off, and it brakes for the turn where it is (`src/systems/police.js`, chase loop and `roadAim2`).
+- On a one-way or a street too narrow to turn in (under 7 m, Ocean Drive) with the player within 90 m behind, it backs down its lane to the player at up to 6 m/s, round the corner at the end if the player is there (`backDown`). It stops by the player, at a car or the curb behind, or after 20 s, then turns round if there is room.
+- Fixed a ping-pong: told to turn round again just after it had, it turned back away.
+- Before, on South Beach: L1 seed 8 drove off round the block and the star ran out with the player 24 m behind; L2 seed 20 took 21 s to come back. Now 5 s and 4 s. Test `test/police-turnback.test.js`.
 
 ## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
 Still wrong:
