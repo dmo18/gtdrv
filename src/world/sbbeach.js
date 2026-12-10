@@ -137,12 +137,15 @@ export function makeBeachStrip(city) {
 
 // Counts the solid and breakable lot features and street props whose
 // point lies in the strip, by kind (the proof number of the beach work).
+const SMASH_KINDS = new Set(['umbrella', 'lounger', 'cooler']);
 export function stripCensus(city, strip, dress, eachStreetProp, solids) {
-  const out = { blocking: 0, trees: 0, soft: 0, byKind: {} };
+  const out = { blocking: 0, trees: 0, soft: 0, smash: 0, byKind: {} };
   const add = (kind, soft) => {
     const e = solids[kind];
     if (!e || e.mode === 'flat') return;
     if (soft || e.mode === 'soft') { out.soft++; return; }
+    // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.1): in the way, never blocking.
+    if (SMASH_KINDS.has(kind)) { out.smash++; return; }
     out.blocking++;
     if (kind === 'tree' || kind === 'palm' || kind === 'streettree' || kind === 'palmtree') out.trees++;
     out.byKind[kind] = (out.byKind[kind] || 0) + 1;

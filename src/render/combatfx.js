@@ -24,7 +24,7 @@ import { mineBlast, mineFx } from '../core/mines.js';
 // Props sheared by cars (docs/PLAN_V3.md 2.2 item 2): a falling piece from
 // the wreck part pool, at most PROP_PIECES_MAX alive; a hydrant sprays.
 export const PROP_PIECES_MAX = 8, PROP_PIECE_LIFE = 4, SPRAYS_MAX = 4;
-const BREAK_HEX = { lamp: 0x4a4e52, meter: 0x55585c, stopsign: 0x8a9096, namesign: 0x6a7076, streetsign: 0x6a7076, umbrella: 0xe8e4dc, bench: 0x8a6a48, bin: 0x2f4a3a, hydrant: 0xc8382c, mailbox: 0x2c4f8a, bikes: 0x9aa0a6, fence: 0x8a8a84, gate: 0x7a7a74, pallet: 0x9a7a55, shrub: 0x4a8a3e };
+const BREAK_HEX = { lamp: 0x4a4e52, meter: 0x55585c, stopsign: 0x8a9096, namesign: 0x6a7076, streetsign: 0x6a7076, umbrella: 0xf08a6e, lounger: 0xf2efe6, cooler: 0x3fb8b0, bench: 0x8a6a48, bin: 0x2f4a3a, hydrant: 0xc8382c, mailbox: 0x2c4f8a, bikes: 0x9aa0a6, fence: 0x8a8a84, gate: 0x7a7a74, pallet: 0x9a7a55, shrub: 0x4a8a3e };
 
 const MAX_ALPHA = 420;
 const MAX_ADD = 300;

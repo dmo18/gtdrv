@@ -47,7 +47,8 @@ test('the strip: east of Ocean Drive, lawn then promenade then sand, down to the
 
 test('numbers: blocking props in the strip (5,206 before, 2,542 of them trees)', () => {
   const c = stripCensus(city, S, dressLot, eachStreetProp, PROP_SOLIDS);
-  console.log(`# beach strip: ${c.blocking} blocking props (${c.trees} trees), ${c.soft} soft; ${JSON.stringify(c.byKind)}`);
+  console.log(`# beach strip: ${c.blocking} blocking props (${c.trees} trees), ${c.soft} soft, ${c.smash} smashable; ${JSON.stringify(c.byKind)}`);
+  assert.ok(c.smash > 100, `smashable umbrellas, lounge chairs and coolers: ${c.smash}`);
   assert.ok(c.blocking <= 800, `blocking ${c.blocking}`);
   assert.ok(c.trees <= 560, `trees ${c.trees}`);
   // (One piece of chain link: the mapped building site north of 17th
@@ -149,10 +150,23 @@ test('no soft prop has a collision shape anywhere on South Beach; a yard fence t
   assert.ok(one.breakSeq >= 1, 'the fence fell');
 });
 
-test('scripted walk and drive: straight lines every 40 m from the Ocean Drive sidewalk to the water, no contact at all', () => {
+test('scripted walk and drive: straight lines every 40 m from the Ocean Drive sidewalk to the water, no contact but smashable beach props', () => {
   const col = createCollisionWorld();
   fillCollision(city, col);
-  let lines = 0, meters = 0;
+  let lines = 0, meters = 0, smashed = 0;
+  // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.1, owner: "I drove
+  // along the beach and was able to actually drive into and through all the umbrellas"):
+  // knocked over here, they are not a contact. Anything else is.
+  const GIVE = new Set(['umbrella', 'lounger', 'cooler']);
+  const resolve = (x, z, r) => {
+    let hit = col.resolveCircle(x, z, r);
+    while (hit.hit && hit.brk && GIVE.has(hit.brk.ptype) && hit.brk.brk.breakSpeed === 0) {
+      col.breakShape(hit.brk);
+      smashed++;
+      hit = col.resolveCircle(x, z, r);
+    }
+    return hit;
+  };
   // Lines half way between two palms of a row (z = 5 mod 10), every 40 m.
   for (let z = Math.ceil((LUMMUS_Z0 + 30) / 40) * 40 + 5; z < LUMMUS_Z1 - 30; z += 40) {
     const xa = S.refX(z) + 1.5, xb = S.shoreX(z) - 2;
@@ -160,7 +174,7 @@ test('scripted walk and drive: straight lines every 40 m from the Ocean Drive si
     if (city.buildings.some((b) => b.z0 < z + 2 && b.z1 > z - 2 && b.x1 > xa && b.x0 < xb)) continue;
     for (const r of [0.35, 1.1]) { // a walker, a car's width
       for (let x = xa; x < xb; x += 0.25) {
-        const hit = col.resolveCircle(x, z, r);
+        const hit = resolve(x, z, r);
         assert.equal(hit.hit, false, `${r === 0.35 ? 'walker' : 'car'} stopped at x ${x.toFixed(1)}, z ${z} (d ${S.d(x, z).toFixed(1)}, ${city.lotTypeAt(x, z)})`);
       }
     }
@@ -171,8 +185,8 @@ test('scripted walk and drive: straight lines every 40 m from the Ocean Drive si
   // And along the sand, 70 m from the water, the whole length of the park.
   let along = 0;
   for (let z = LUMMUS_Z1 - 30; z > LUMMUS_Z0 + 30; z -= 0.5) {
-    assert.equal(col.resolveCircle(S.shoreX(z) - 70, z, 1.1).hit, false, `car stopped on the sand at z ${z}`);
+    assert.equal(resolve(S.shoreX(z) - 70, z, 1.1).hit, false, `car stopped on the sand at z ${z}`);
     along += 0.5;
   }
-  console.log(`# beach strip: ${lines} crossings (${Math.round(meters)} m) and ${Math.round(along)} m along the sand, 0 contacts`);
+  console.log(`# beach strip: ${lines} crossings (${Math.round(meters)} m) and ${Math.round(along)} m along the sand, 0 contacts, ${smashed} beach props knocked over`);
 });

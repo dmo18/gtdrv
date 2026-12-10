@@ -21,6 +21,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - 2026-12-09: "Make gameplay and driving feel great" (steering at high speed). (DONE in 0.25.0: a hard steer from 51 mph becomes a power slide; the nose turns about twice as far in the first half second. Not yet tried by the owner.)
 - 2026-12-09 18:49 UTC: "Steering, especially at high speed, is a mess. Trigger happy and impossible to control." (FIXED in 0.31.5: wheel full at 50 degrees, not 34; the soft middle is back; the power slide starts only past 60 percent of the wheel and is smaller. Not yet tried by the owner.)
 - 2026-12-10 00:38 UTC: "There's a glitch in 35.2 that if you pause to go into the main menu, when you go back into the game, there's no more audio." (FIXED in 0.36.1: a pause only turns the volume down; the audio never stops. Not yet tried by the owner.)
+- 2026-12-10 02:20 UTC: "I drove along the beach and was able to actually drive into and through all the umbrellas. Instead of hitting them and then flying off, they just went right through my car." (FIXED in 0.38.1: umbrellas, lounge chairs and coolers knock flying at any speed, with a thud and Smash points; on foot you still walk past them. Not yet tried by the owner.)
 - 2026-12-09 20:07 UTC: a hidden spot at Shaare Ezra, 945 W 41st Street: when you enter, you play Forshay Minyan Rush. (DONE in 0.33.0: ENTER at its door on 41st Street opens the minigame, Leave returns; counts as a hidden spot. Not yet tried by the owner.)
 
 ## 1. The product

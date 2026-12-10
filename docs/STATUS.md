@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.38.1 (2026-12-10): beach umbrellas knock flying
+Still wrong:
+- Not played on a phone. The flying piece is the generic one (a pole for an umbrella, a block for a chair), not a model of the umbrella.
+What:
+- Owner: "I drove along the beach and was able to actually drive into and through all the umbrellas. Instead of hitting them and then flying off, they just went right through my car." Umbrellas and lounge chairs were drive-through by the 2026-12-04 rule, and those on the open sand (`world/beachlife.js`) had no shape at all.
+- Now umbrellas, lounge chairs and coolers are props that give way at any speed (`PROP_SOLIDS` in `src/world/propsolid.js`): the car loses 1 to 2 percent of its speed, the piece flies off, the prop thud plays, Flow counts a Smash, and the tile is drawn again without it until it stands up again. This covers the lot ones and the 3,267 on the South Beach sand (`eachStreetProp` now lists them, `BEACH_SMASH`). A smashed sand item is left out of the tile of its anchor (`drawBeachItem`, `realcity.js beachTileAt`).
+- On foot they are still walked past (`walk`: SOFT_H shapes, as the yard fences).
+- Tests: `test/beach-smash.test.js` (a sedan at 30 mph knocks a sand umbrella flying, keeps over 11 m/s and drives on; a walker crosses a lounge chair); the beach line test now knocks over 18 props on its lines and still meets nothing else.
+
+
 ## 0.38.0 (2026-12-10): trees from the real map
 
 What:
