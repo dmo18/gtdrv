@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.1 (2026-12-10): the hidden minyan game looks and plays like Palmjacked
+Still wrong:
+- Not played on a phone. Proof is headless runs at 915x412 and 568x320 (`scripts/minyan-shot.mjs`), before and after pictures in project files hidden-spot/minigame-look/.
+- The scenes are still D's flat 2D drawings (now in the game's palette and light); they are not 3D.
+What:
+- D asked (2026-12-10) to make the hidden Forshay game more like the actual game, in graphics and controls (`public/minyan/`).
+- Controls: the d-pad is gone. A floating stick like the main game's on-foot stick (touch anywhere on the left 42 percent, drag; analog with a 15 percent dead zone, full speed at 46 px) drives the car and walks. The actions are round dark glass buttons at the bottom right (main action nearest the thumb, orange ring), firing on touch down. The campus map hides the stick so its buildings can be tapped. Keys still work.
+- Look: the stage fills the screen; Kavana, Cash and Patience are glass pills like the POINTS pill, Map and Exit are round glass buttons like Pause, toasts and dialogs are glass pills with a gold or teal edge, cards are the menu sheet with a gold-to-coral title and the teal Deco rule. On a wide phone the meters and buttons sit in the side bars so the picture's own labels stay clear. In the picture: Outfit text, palms among the trees, a gloss on every car, and a warm top-left light with a purple vignette (skipped on Low, where the glass also drops its blur).
 ## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
 What:
 - New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.
