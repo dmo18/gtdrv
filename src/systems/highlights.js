@@ -3,7 +3,7 @@
 // the moment (game.replay.save) and shows the REPLAY chip for a few seconds.
 // A tap opens the kept clip, where CLIP makes a video to share. The chip is
 // guarded: without a document the rules still run (node tests).
-import { createHighlights, stuntLabel, escapeLabel, CLIP_S, COP_WIPE_LABEL } from '../core/highlights.js';
+import { createHighlights, stuntLabel, escapeLabel, CLIP_S, COP_WIPE_LABEL, BLOCK_RUN_LABEL } from '../core/highlights.js';
 import { createHighlightChip } from '../ui/highlights.js';
 
 export function createHighlightSystem(game, doc = typeof document !== 'undefined' ? document : null) {
@@ -17,6 +17,7 @@ export function createHighlightSystem(game, doc = typeof document !== 'undefined
     ev.on('heatWave', (on) => { if (on) hl.note('Heat Wave'); });
     // A police car wiped out near the player (systems/score.js COP_SHAKE): the crash is the clip.
     ev.on('copWipe', () => hl.note(COP_WIPE_LABEL));
+    ev.on('roadblockRun', () => hl.note(BLOCK_RUN_LABEL));
   }
   const sys = {
     name: 'highlights',

@@ -17,6 +17,7 @@ export const JUMP_AIR_S = 1.2;
 export const JUMP_DIST_M = 35;
 export const ESCAPE_STARS = 2;
 export const COP_WIPE_LABEL = 'Cop wiped out';
+export const BLOCK_RUN_LABEL = 'Roadblock run';
 
 /** The label for a stunt event, '' when it is not a highlight. */
 export function stuntLabel(e) {

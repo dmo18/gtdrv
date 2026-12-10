@@ -1,9 +1,9 @@
 // The chase report as a system (core/chasereport.js holds the rules): keeps
 // a log of each police chase and, when it ends, shows how it went (time,
-// most stars, top speed, cops wiped out) a moment after the police's own
+// most stars, top speed, cops wiped out, roadblocks run) a moment after the police's own
 // line, plus any personal record it set (Records page). No DOM of its own:
 // it speaks through the HUD's toast, so it runs in node tests too.
-import { createChaseLog, stepChase, noteWipe, endChase, reportLine, noteChaseRecords } from '../core/chasereport.js';
+import { createChaseLog, stepChase, noteWipe, noteRun, endChase, reportLine, noteChaseRecords } from '../core/chasereport.js';
 import { loopOf } from '../core/records.js';
 
 export const REPORT_DELAY = 2.6; // s after the chase ends (the "You lost them!" toast shows first)
@@ -30,6 +30,7 @@ export function createChaseReport(game) {
   }
   if (ev && ev.on) {
     ev.on('copWipe', () => noteWipe(log));
+    ev.on('roadblockRun', () => noteRun(log));
     ev.on('policeEscaped', () => finish('escaped'));
     ev.on('hideout', () => finish('escaped'));
     ev.on('busted', () => finish('busted'));
