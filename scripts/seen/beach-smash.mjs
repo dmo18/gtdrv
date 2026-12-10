@@ -1,5 +1,5 @@
 // Seen: a car on the South Beach sand hits a row of umbrellas and lounge
-// chairs (0.38.2, 0.38.3): they break, fly off whole (the umbrella's canopy
+// chairs (0.38.2, 0.39.1): they break, fly off whole (the umbrella's canopy
 // spinning) out of a puff of sand, and lie on the sand. Pictures in flight
 // and after; numbers: breaks by type, the car's speed kept. Game time only.
 export const item = 'beach-smash';

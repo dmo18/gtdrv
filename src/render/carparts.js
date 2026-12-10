@@ -19,7 +19,7 @@ export const PARTS_MIN = 14, PARTS_MAXPER = 18;
 // Kinds. Every size has its thin axis on local y, so a part lies flat with
 // its rotation about x and z back at 0.
 export const PART = { chunk: 0, door: 1, wheel: 2, hood: 3, bumper: 4, panel: 5, umbrella: 6, lounger: 7, cooler: 8 };
-// A smashed beach prop thrown whole (0.38.3): its model's kind by prop type (render/combatfx.js draws them).
+// A smashed beach prop thrown whole (0.39.1): its model's kind by prop type (render/combatfx.js draws them).
 export const PROP_PART = { umbrella: PART.umbrella, lounger: PART.lounger, cooler: PART.cooler };
 
 // One whole beach prop knocked flying by a car moving (vx, vz): up and along

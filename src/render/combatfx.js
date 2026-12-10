@@ -95,7 +95,7 @@ function doorGeometry() {
   const handle = new THREE.BoxGeometry(0.16, 1.5, 0.05).translate(0.3, 0, 0.02);
   return mergeShaded([[lower, 1], [pillarA, 0.9], [pillarB, 0.9], [top, 0.9], [glass, 0.06], [handle, 0.25]]);
 }
-// Whole beach props knocked flying (0.38.3, carparts.js launchPropPart), in meters, the pose at
+// Whole beach props knocked flying (0.39.1, carparts.js launchPropPart), in meters, the pose at
 // rest being the one they lie in (render/carparts.js settles a part to y 0.5, flat about x and z).
 // An umbrella on its side: the pole along x, the canopy round it, half folded by the hit.
 function umbrellaGeometry() {
