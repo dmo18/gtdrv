@@ -350,7 +350,7 @@ test('wanted payoffs: turf where the stars were lost, a trophy once per level, t
   assert.ok(pc && pc.spec.id === 'police' && pc.reward === 'trophy-patrol', 'the patrol car in the bay');
   assert.ok(Math.hypot(pc.x - bays[bays.length - 1].x, pc.z - bays[bays.length - 1].z) < 0.5);
   assert.equal(H.craftAt('room6', 0).spec.id, 'sports');
-  // 3 stars: the shirt, owned and worn. 4: the SWAT van in its paint. 5: the tank on the lawn.
+  // 3 stars: the shirt, owned and worn. 4: the SWAT truck (the SUV) in its paint. 5: the tank on the lawn.
   g.time += 5; g.events.emit('policeEscaped', 3);
   assert.ok(owns(g.progress.wallet, 'outfit-mostwanted'));
   assert.equal(g.progress.wallet.outfit, 'mostwanted');
@@ -360,7 +360,7 @@ test('wanted payoffs: turf where the stars were lost, a trophy once per level, t
   step(f, 31);
   const vs = g.vehicles.filter((v) => v.bay && !v.removed);
   const swat = vs.find((v) => v.reward === 'trophy-swat');
-  assert.ok(swat && swat.spec.unit === 'swat' && swat.spec.id === 'van', 'the SWAT van');
+  assert.ok(swat && swat.spec.unit === 'swat' && swat.spec.id === 'suv', 'the SWAT truck');
   const tank = vs.find((v) => v.reward === 'trophy-tank');
   assert.ok(tank && tank.kind === 'tank', 'the tank');
   assert.ok(!(city.onRoad && city.onRoad(tank.x, tank.z)) && !(city.inBuilding && city.inBuilding(tank.x, tank.z)), 'on the lawn');

@@ -1435,11 +1435,12 @@ const SURROUND_AFTER = 2; // s stopped before officers at 3 stars and up come in
 const PARK_WALK = 85; // m: held in a queue this close to the player on foot, the officers walk from there // s an officer walks back to his car at most
 const extAt = (node, e) => (e.horizontal ? node.hx : node.hz);
 const OFFICER_LOOK = { shirt: 0x26406b, trousers: 0x1a2233, skin: 0xb98060, hair: 0x22180f };
-// The four-star SWAT van and the five-star army truck: existing chassis
-// (the van, the pickup) with their own paint, strength and a siren. They
-// keep the chassis id, so bodies, handling and saves are the chassis'.
-export const SWAT_SPEC = Object.assign({}, VEHICLE_SPECS.van, {
-  label: 'Brigham Tactical', police: true, siren: true, lightbar: true, unit: 'swat', health: 2000, colors: [0x1d2633],
+// The four-star SWAT truck and the five-star army truck: existing chassis
+// (the Tallgrass SUV, the pickup) with their own paint, strength and a
+// siren. They keep the chassis id, so bodies, handling and saves are the
+// chassis'. (Owner 2026-12-10: SWAT drives a police SUV, not a van.)
+export const SWAT_SPEC = Object.assign({}, VEHICLE_SPECS.suv, {
+  label: 'Tallgrass Tactical', police: true, siren: true, lightbar: true, unit: 'swat', health: 2000, colors: [0x1d2633],
 });
 export const MILITARY_SPEC = Object.assign({}, VEHICLE_SPECS.pickup, {
   label: 'Fieldguard', police: true, siren: true, unit: 'military', health: 2600, maxSpeed: 40, colors: [0x4b5a2c],
@@ -1511,7 +1512,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     heliPilot = null;
     heliWait = HELI_DELAY;
   }
-  // The police car, SWAT van, army truck, tank and helicopter meshes are
+  // The police car, SWAT truck, army truck, tank and helicopter meshes are
   // built on the load screen (game.js warm), so no unit is a hitch.
   const warmer = createWarmer([
     ['car', VEHICLE_SPECS.police],
@@ -1761,7 +1762,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
 
   // --- Officers inside cars: hurt through the car (combat.js occupants). ---
   function crewUp(v) {
-    // A SWAT van or an army truck carries four.
+    // A SWAT truck or an army truck carries four.
     v.occ = v.unit === 'swat' || v.unit === 'military' ? [HP.police, HP.police, HP.police, HP.police] : [HP.police, HP.police];
     v.occDown = occDown;
     v.copsDead = false;
@@ -2890,7 +2891,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           // Heat 3: every other car rams for a few seconds at a time.
           if (v.cop) {
             v.cop.slot = chaseIx;
-            // (SWAT vans and army trucks ram whenever the rams are on.)
+            // (SWAT trucks and army trucks ram whenever the rams are on.)
             v.cop.ram = heat.level >= 3 && (chaseIx % 2 === 0 || unitOf(v) !== 'police') && (game.time % 7) < 4;
             v.cop.pace = rulesFor(heat.level).pace;
             v.cop.parkE = v === parker ? park.e : -1;

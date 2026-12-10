@@ -370,7 +370,7 @@ export function createVehicleMesh(spec, color) {
   group.add(wheelLod);
 
   let bar = null;
-  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT van, systems/police.js)
+  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT truck, systems/police.js)
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     rig.add(bar);
@@ -837,7 +837,9 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // Distance LOD (also driven by game.js through head.visible, and by
   // graphics.js through lodDist: the quality tier's own, nearer limit).
   ud.own = v.driver === 'player';
-  const hero = ud.own && heroOk;
+  // The hero level: the player's own car, and the special units (the SWAT
+  // truck) once their Blender model is in, so the chase shows the real thing.
+  const hero = heroOk && (ud.own || (!!ud.spec.unit && authoredParts(ud.spec.id) !== null));
   if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);

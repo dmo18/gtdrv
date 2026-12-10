@@ -82,27 +82,23 @@ def build_details(body):
     for s in (1, -1):
         out = [(s * u, v) for (u, v) in R(0.6, 0.66, 0.4, 0.085, 0.03)]
         parts.append(ps('head', 'head', out if s > 0 else out[::-1], body, 'x+', 0.006))
-        out = [(s * u, v) for (u, v) in R(0.6, 0.66, 0.46, 0.13, 0.045)]
-        parts.append(ps('head_house', 'gloss_black', out if s > 0 else out[::-1], body, 'x+', 0.003))
-    parts.append(ps('grille_frame', 'chrome', R(0.0, 0.55, 0.78, 0.3, 0.07), body, 'x+', 0.003))
     parts.append(ps('grille', 'grille', R(0.0, 0.55, 0.7, 0.24, 0.05), body, 'x+', 0.005))
     parts.append(ps('lower', 'grille', R(0.0, 0.32, 1.2, 0.1, 0.04), body, 'x+', 0.004))
     # tail lamps: wide units at the corners joined by a thin chrome strip, plate, bumper insert
     for s in (1, -1):
         out = [(s * u, v) for (u, v) in R(0.62, 0.8, 0.38, 0.12, 0.035)]
         parts.append(ps('tail', 'tail', out if s > 0 else out[::-1], body, 'x-', 0.006))
-        out = [(s * u, v) for (u, v) in R(0.62, 0.8, 0.44, 0.16, 0.05)]
-        parts.append(ps('tail_house', 'tail_lens', out if s > 0 else out[::-1], body, 'x-', 0.003))
     parts.append(ps('trunk_strip', 'chrome', R(0.0, 0.8, 0.8, 0.03, 0.012), body, 'x-', 0.004))
     parts.append(ps('plate', 'gloss_black', R(0.0, 0.58, 0.56, 0.15, 0.02), body, 'x-', 0.003))
-    parts.append(ps('rear_lower', 'trim', R(0.0, 0.33, 1.4, 0.12, 0.04), body, 'x-', 0.004))
+    parts.append(ps('rear_lower', 'trim', R(0.0, 0.33, 1.15, 0.12, 0.04), body, 'x-', 0.004))
     # chrome window line along the belt
-    parts.append(ps('belt', 'chrome', [(x, z) for (x, z) in [(k.XA - 0.05, shoulder(k.XA) + 0.035), (k.XC + 0.05, shoulder(k.XC) + 0.035),
-                                                              (k.XC + 0.05, shoulder(k.XC) + 0.05), (k.XA - 0.05, shoulder(k.XA) + 0.05)]],
-                    body, 'y-', 0.004, 6))
-    # door handles
-    for x in (0.25, -0.95):
-        parts.append(ps('handle', 'chrome', R(x, shoulder(x) - 0.08, 0.16, 0.025, 0.01), body, 'y-', 0.006))
+    belt = [(k.XA - 0.05, shoulder(k.XA) + 0.035), (k.XC + 0.05, shoulder(k.XC) + 0.035),
+            (k.XC + 0.05, shoulder(k.XC) + 0.05), (k.XA - 0.05, shoulder(k.XA) + 0.05)]
+    for ax in ('y-', 'y+'):
+        parts.append(ps('belt', 'chrome', belt, body, ax, 0.004, 6))
+        # door handles
+        for x in (0.25, -0.95):
+            parts.append(ps('handle', 'chrome', R(x, shoulder(x) - 0.08, 0.16, 0.025, 0.01), body, ax, 0.006))
     for s in (1, -1):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=0.1, location=(k.XA - 0.12, s * 0.87, shoulder(k.XA) + 0.1))
         m = bpy.context.active_object
@@ -138,7 +134,32 @@ def build_cabin():
     return parts
 
 
-for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin):
+def gaps():
+    """Shut lines: two doors a side, the hood and the trunk lid (planes, see kestrel.gaps)."""
+    zb = lambda x: sill(x) + 0.1
+    side = lambda x: ('X', x, (x - 0.1, x + 0.1), (0.55, 2), (zb(x) - 0.02, shoulder(x) + 0.02))
+    return [side(0.86), side(XB), side(-1.0),
+            ('Z', zb(0.0), (-1.0, 0.86), (0.55, 2), (0, 2)),
+            ('X', 2.38, (2.25, 2.5), (0, 0.66), (0.6, 2)),
+            ('Y', 0.66, (k.XW + 0.06, 2.38), (0, 2), (0.6, 2)),
+            ('X', -1.74, (-1.85, -1.65), (0, 0.66), (0.8, 2)),
+            ('Y', 0.66, (-2.42, -1.74), (0, 2), (0.8, 2)),
+            ('X', -2.42, (-2.5, -2.3), (0, 0.66), (0.7, 2))]
+
+
+def pockets():
+    R = k.rounded
+    out = [(R(0.0, 0.55, 0.78, 0.3, 0.07), 'x+', 0.05, 'chrome'), (R(0.0, 0.32, 1.2, 0.1, 0.04), 'x+', 0.04, 'grille')]
+    for sgn in (1, -1):
+        def side(pts):
+            o = [(sgn * u, v) for (u, v) in pts]
+            return o if sgn > 0 else o[::-1]
+        out.append((side(R(0.6, 0.66, 0.46, 0.13, 0.045)), 'x+', 0.045, 'head_house'))
+        out.append((side(R(0.62, 0.8, 0.44, 0.16, 0.05)), 'x-', 0.03, 'tail_lens'))
+    return out
+
+
+for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin, gaps, pockets):
     setattr(k, f.__name__, f)
 
 if __name__ == '__main__':

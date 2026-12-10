@@ -32,7 +32,7 @@ const CODES = { varga: VARGA_CODE, bigtide: BIGTIDE_CODE };
 const MAKE = { car: createVehicle, boat: createBoat, heli: createAircraft, tank: createTank };
 const SPECS = { car: VEHICLE_SPECS, boat: BOAT_SPECS, heli: AIRCRAFT_SPECS, tank: TANK_SPECS };
 // Wanted trophies (docs/DESIGN_PLAY.md 3.4, package 10; core/sidejobs.js
-// TROPHIES): the patrol car and the SWAT van take Room 6's last bays (the
+// TROPHIES): the patrol car and the SWAT truck take Room 6's last bays (the
 // story's cars keep the first ones), the tank stands on the lawn across
 // Ocean Drive from the hotel. A slot's `want` is a reward id or a trophy id.
 const UNIT_SPECS = { swat: SWAT_SPEC };
@@ -110,7 +110,7 @@ export function createSafehouses(game) {
     if (!S || !Array.isArray(S.granted)) return;
     const g = S.granted;
     const boat = newest(g, 'boat'), heli = newest(g, 'heli');
-    // Trophy cars stand in Room 6's last bays (the SWAT van last), the story's cars in the bays before them.
+    // Trophy cars stand in Room 6's last bays (the SWAT truck last), the story's cars in the bays before them.
     trophyCars(S.trophies, TROPHY_CARS);
     const tank = Array.isArray(S.trophies) && S.trophies.includes(5) ? TROPHIES[5].id : '';
     // Cars are dealt newest first: Room 6's open bays, then the kiosk's, then the penthouse's.
@@ -147,7 +147,7 @@ export function createSafehouses(game) {
     try { v = MAKE[s.kind](r.spec, x, z, s.heading, game.rng || null); } catch { return null; }
     if (game.kinds && !game.kinds[v.kind]) return null;
     const spec = SPECS[s.kind][r.spec];
-    if (r.unit && UNIT_SPECS[r.unit]) { v.spec = UNIT_SPECS[r.unit]; v.health = v.spec.health; v.color = v.spec.colors[0]; } // the SWAT van: the van chassis in its unit's paint
+    if (r.unit && UNIT_SPECS[r.unit]) { v.spec = UNIT_SPECS[r.unit]; v.health = v.spec.health; v.color = v.spec.colors[0]; } // the SWAT truck: the SUV chassis in its unit's paint
     else v.color = r.code ? CODES[r.code] : r.color != null ? r.color : spec.colors ? spec.colors[0] : v.color;
     v.home = s; // not swept away (game.js keeps a craft whose home holds it)
     v.bay = true;

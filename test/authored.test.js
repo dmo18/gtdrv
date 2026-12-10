@@ -85,3 +85,33 @@ test('Brigham model (the start sedan): fits the spec and its wheel layout', asyn
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
+
+test('Tallgrass model (the SUV, the SWAT truck): fits the spec; the SWAT unit takes it near the camera', async () => {
+  assert.ok(hasAuthored('suv'));
+  await loadAuthored('suv');
+  const m = authoredParts('suv');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.suv, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.12 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+  // a SWAT truck in traffic (not the player's) draws the Blender body on Normal and High
+  const { SWAT_SPEC } = await import('../src/systems/police.js');
+  assert.equal(SWAT_SPEC.id, 'suv');
+  const mesh = createVehicleMesh(SWAT_SPEC, SWAT_SPEC.colors[0]);
+  const v = createVehicle('suv', 0, 0, 0);
+  v.spec = SWAT_SPEC;
+  setHeroDetail(true);
+  updateVehicleMesh(mesh, v, 1, 0);
+  assert.equal(mesh.userData.body.geometry, m.body);
+  // a plain Tallgrass in traffic keeps the traffic model
+  const plain = createVehicleMesh(VEHICLE_SPECS.suv, VEHICLE_SPECS.suv.colors[0]);
+  updateVehicleMesh(plain, createVehicle('suv', 0, 0, 0), 1, 0);
+  assert.notEqual(plain.userData.body.geometry, m.body);
+  setHeroDetail(false);
+});
