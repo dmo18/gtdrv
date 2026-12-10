@@ -131,6 +131,8 @@ export const LEAN = {
 // input has no `lookHeld` flag (keyboard, tests). Radians per pixel.
 // Share of a car's slide angle (v.slide) the chase camera turns back toward the travel.
 export const SLIDE_CAM = 0.5;
+// The chase view's distance with the car's acceleration (m per m/s^2, capped at max m).
+export const ACCEL_PULL = { k: 0.04, max: 0.35 };
 export const LOOK = { drag: 0.006, yawMax: (110 * Math.PI) / 180, pitchMax: (25 * Math.PI) / 180, ret: 0.06, hold: 0.08 };
 // First-person framing: the hood's front edge sits at `hoodShare` of the
 // frame height from the bottom (the plan's 10 to 20 percent) by a small
@@ -803,7 +805,9 @@ export function createChaseCamera(camera) {
         // In a slide (the power slide or the handbrake's) the camera looks
         // between the nose and the way the car is going (SLIDE_CAM of the
         // slide off the nose), so the road ahead stays in view.
-        const sl = tv && tv.slide ? tv.slide : 0;
+        // Real handling (entities/vehicle.js REAL) has no asked slide: its
+        // slide is the real one, the nose off the way the car is going.
+        const sl = tv && tv.slide ? tv.slide : tv && tv.aR && spd > 3 ? clamp(angleDiff(target.heading, Math.atan2(tv.vz, tv.vx)), -1, 1) : 0;
         const diff = angleDiff(target.heading - SLIDE_CAM * sl, camHeading);
         const step = diff * (1 - Math.exp(-Math.max(0, dt) / (LEAN.yawLag * lagK)));
         // Back behind a car that has stopped reversing: a turn, not a whip.
@@ -820,7 +824,10 @@ export function createChaseCamera(camera) {
       updateFeel(target, dt);
       // Speed sense: the chase views drop back and sink with speed (exact for any frame length).
       const cc = carChase(), ksp = dt > 0 ? 1 - Math.exp(-dt / SPEED_SENSE.ease) : 0;
-      spPull += ((cc ? speedPull(spd) : 0) - spPull) * ksp;
+      // Weight: the view hangs back as the car pulls away and closes in as it
+      // dives under the brakes (ACCEL_PULL m per m/s^2, capped; off with Reduce motion).
+      const aPull = cc && leanOn ? clamp(accel * ACCEL_PULL.k, -ACCEL_PULL.max, ACCEL_PULL.max) : 0;
+      spPull += ((cc ? speedPull(spd) + aPull : 0) - spPull) * ksp;
       spDrop += ((cc ? speedDrop(spd) * lowBody(target) : 0) - spDrop) * ksp;
       place(target, dt, collision, false);
       updateFov(spd, dt, false, target.boost);

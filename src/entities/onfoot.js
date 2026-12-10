@@ -370,8 +370,12 @@ export function findEnterable(w, crafts, maxDist = 3.2, accept = null, collision
 export const STEP_OVER = 0.95, BOAT_STEP_OVER = 1.25;
 
 // Nothing over a step between the walker and the craft's center.
+// A floating craft (a boat, a seaplane on its floats) is boarded over the
+// pier rail like a boat: the seaplane moored beside a pier sat behind the
+// rail out of reach (2026-12-10).
+const afloat = (c) => c.kind === 'boat' || (c.spec && c.spec.floats === true && c.y < 1.5);
 function reachable(col, w, c) {
-  const over = c.kind === 'boat' ? BOAT_STEP_OVER : STEP_OVER;
+  const over = afloat(c) ? BOAT_STEP_OVER : STEP_OVER;
   return lineOfSight(col, w.x, over, w.z, c.x, over, c.z);
 }
 
@@ -382,7 +386,7 @@ export function exitPosition(craft, world, out = { x: 0, z: 0, ok: false }) {
   const side = craft.spec.width / 2 + 0.8;
   const end = craft.spec.length / 2 + 0.8;
   const col = world && world.collision;
-  const over = craft.kind === 'boat' ? BOAT_STEP_OVER : STEP_OVER;
+  const over = afloat(craft) ? BOAT_STEP_OVER : STEP_OVER;
   for (let i = 0; i < 4; i++) {
     let ax, az;
     if (i === 0) { ax = s * side; az = -c * side; } // left

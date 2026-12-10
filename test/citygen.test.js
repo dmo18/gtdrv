@@ -173,7 +173,10 @@ test('task 32: the city before the military places is unchanged (buildings, road
   // R6 repin (docs/STATUS.md): the open lots' spots face square to their row
   // (they faced along it, nose to tail 3 m apart); with those headings
   // turned back the print is the old e0ac5ff1:249312.
-  assert.equal(cityPrint(city, cinder), 'b01f7058:249185');
+  // 2026-12-10: the airfield seaplane moors beside the dock (was 14 m out,
+  // out of reach on foot); with it back at x1 + 14, z1 - 12 the print is
+  // the old b01f7058:249185.
+  assert.equal(cityPrint(city, cinder), 'a204be51:249185');
   assert.ok(city.parkingSpots.length >= 960, 'only a couple of parking spaces cleared');
   for (const s of city.parkingSpots) assert.ok(Math.hypot(s.x - cinder.x, s.z - cinder.z) >= 6, 'no parking loted on the Cinder Row tank');
 });

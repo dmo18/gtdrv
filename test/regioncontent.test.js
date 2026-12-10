@@ -26,7 +26,8 @@ const COUNTS = {
   // Beach slice"): no garage, adventure or course lies in the slice yet.
   // A1b: the slice's own flavour (regioncontent.js FLAVOUR) adds two courses.
   // (2026-12-06: grown north to 46th Street, 2 -> 3 courses: the boat sprint.)
-  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 1, service: 1 },
+  // (2026-12-10: + the Indian Creek Dock, world/craftplaces.js: 1 -> 2 piers.)
+  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 2, service: 1 },
 };
 
 test('content counts per region are pinned', () => {

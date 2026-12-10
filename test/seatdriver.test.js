@@ -22,3 +22,14 @@ test('seat driver stays off without a car and on foot', () => {
   assert.equal(d.holder.visible, false);
   assert.equal(d.holder.parent, null);
 });
+
+test('driving pose: hips low in a car seat, thighs near level, back reclined', async () => {
+  const { poseAtWheel, DRIVE_DROP } = await import('../src/render/seatdriver.js');
+  const j = () => ({ rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } });
+  const P = { body: j(), torso: j(), head: j(), legL: j(), legR: j(), kneeL: j(), kneeR: j(), armL: j(), armR: j(), elbowL: j(), elbowR: j(), az: 0.2 };
+  poseAtWheel(P, 0);
+  assert.ok(DRIVE_DROP > 0);
+  assert.equal(P.body.position.y, -0.35 - DRIVE_DROP);
+  assert.ok(P.legL.rotation.z > 1.2 && P.legR.rotation.z > 1.2, 'thighs forward, near level');
+  assert.ok(P.torso.rotation.z > 0, 'reclined');
+});

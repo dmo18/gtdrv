@@ -3849,7 +3849,10 @@ export function createMiamiCity(data, opts = {}) {
   if (islet) {
     addPier('Airfield Dock', islet.x0 + 600, islet.z1 - 2, 0, 1, ['speedboat', 'jetski'], (x, z) => rectDist(islet, x, z));
     const dock = piers[piers.length - 1];
-    aircraftSpots.push({ x: dock.x1 + 14, z: dock.z1 - 12, heading: Math.PI / 2, spec: 'seaplane' });
+    // Alongside the deck near its end (as regioncontent.js seaplaneBerth,
+    // 5.6 m off the deck edge): boarded from the deck. 14 m out it could
+    // not be reached on foot.
+    aircraftSpots.push({ x: dock.x1 + 5.6, z: dock.z1 - 4.8, heading: Math.PI / 2, spec: 'seaplane' });
   }
   if (S.seaplane) aircraftSpots.push({ x: S.seaplane.x, z: S.seaplane.z, heading: S.seaplane.heading, spec: 'seaplane' });
   for (const hp of S.helipads || []) helipads.push({ x: hp.x, z: hp.z });

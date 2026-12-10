@@ -4,15 +4,66 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## VERSION_TBD (2026-12-10): no cars popping in view, no cars stuck onto you at the start
+## 0.40.1 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
 Still wrong:
-- Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN), and mission set-ups (story clearNear) and a stunt ramp's run-up still clear cars where needed.
+- Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
+- A stunt ramp's run-up and the first run's lane are now only cleared out of sight, so a car the player can see may stay in the lane.
 What:
 - Owner: "As you're driving down the street, you see cars appear and disappear, just glitching in and out of frame. When the game first starts, you're stuck in traffic with cars directly to your left and right actually stuck onto you. This shouldn't happen anywhere in the game."
 - Popping, found with a new seen script (`npm run seen -- popin`: 600 m of the South Beach start street at 40 mph past the quiet minute, counting every car that turns up or goes in the picture within 150 m with a clear line to it). Before: 5 appeared and 3 vanished. Causes: traffic spawned 90 m ahead in plain sight when no hidden spot came up (being hidden was only a bonus in the score); stuck, jammed and wrecked cars were removed 120 m off whatever the camera saw; parked cars were made 60 to 120 m off in sight and moved or evicted in sight; staged slow cars (first run, near-miss) were put 50 to 125 m ahead in the lane; the first run's lane sweep (events.js clearAhead) removed moving cars 70 to 170 m ahead in sight.
-- Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m) and clearAhead (the jump ramp run-up keeps its clear-in-sight). After: 0 appeared, 0 vanished on the same drive.
+- Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m), police patrol spawns and the lane sweeps of the first run and the jump ramps (events.js clearAhead). After: 0 appeared, 0 vanished on the same 600 m.
 - Start overlap, reproduced: Continue (and the menu's New game) skipped the quiet start, so the title's seeded street cars and the start fill of parked cars stood against the player's car (3.1 m off). Now every start runs the quiet start, and any vehicle whose body comes within 2.5 m of the player's car goes (`src/core/spawnclear.js clearAroundCar`; the player's own saved cars and safehouse cars stay). Parked cars and garage cars are never put down where their footprint meets any vehicle (`carOnSpot`, a heading box test), and staged cars test parked cars by footprint instead of a 2.6 m circle.
 - Tests: `test/popin.test.js` (90 s drives on Miami Beach with full collision: no traffic or parked car made or taken away in sight, none on another vehicle; Continue in a car with cars stuck on both sides clears them; New game clears the start spot). 5 of its 7 tests fail on 0.38.2. loop-systems first-run tests now expect a queue in plain sight to stay until it is out of sight.
+
+## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
+Still wrong:
+- Not played on a phone. No land airfield on South Beach (no room in the slice); the plane here is the seaplane. The bay side past Alton Road is the slice's cut edge (plain land), so no marina was put there.
+What:
+- Owner: "there's really no place to drive boats or fly airplanes. I don't see any helicopter anywhere. I don't see planes anywhere. I don't see tanks anywhere." A pier with four boats (Lummus Landing) and a helicopter (Lummus Park) were already 150 to 300 m from the start, but with no map icon, no word about them unless you got out on foot, and no plane or tank on the map.
+- New on South Beach (`src/world/craftplaces.js`, called from `regioncontent.js dressRegion`): the seaplane moors beside Lummus Landing (open Atlantic, lifts off after about 290 m on the water); the Indian Creek Dock by 41st Street (the real creek, 60 to 120 m wide) with two jet skis and a speedboat, moored along a bank dock so the creek stays open; the Collins Park Backlot on the 21st Street lot with a tank as a film-set prop (Teen tone: a movie set, not a base).
+- Map: icons for the helipad (it had none), the seaplane and the backlot (a clapperboard); on the minimap a boat, plane or helicopter that waits to be taken is drawn as its own small icon, not a dot.
+- A one-time line about 100 s into play (never while wanted, in a mission or already in a craft): "A helicopter at Lummus Park Helipad, 460 ft east. More boats and aircraft on the map." (`mapui.js craftHint`).
+- Fixed: seaplanes moored 14 to 30 m out from their pier (Downtown's Airfield Dock, the Beach and South previews) could not be reached on foot. They now moor alongside the deck end, and a floating seaplane is boarded over the pier rail like a boat (`onfoot.js afloat`). Checked in the real game: walk up, get in, get out onto the deck.
+- Checked in the real game on South Beach: the seaplane takes off from the water, the helicopter spools up and lifts off its pad, a creek jet ski drives off at full throttle, the tank drives off the lot. `scripts/flight-review.mjs south-beach`: all three aircraft fly and land.
+- Tests: `test/craftplaces.test.js` (craft within 500 m of the start, dock and backlot with icons, seaplane boarded from the deck and lifting off within 600 m, creek boat drives 80 m, the hint line). Repins: South Beach piers 1 to 2; the island print (its seaplane moved beside the dock).
+
+
+## 0.39.1 (2026-12-10): smashed beach props tumble whole
+Still wrong:
+- Not played on a phone. The canopy's stripes are a lighter tint of its color, not white.
+What:
+- A smashed umbrella, lounge chair or cooler no longer throws a plain block or pole: the whole model flies off along the hit and up (`launchPropPart`, `src/render/carparts.js`), in the color it had on the sand (`beachSmashColor`, `src/render/beachmesh.js`). An umbrella's striped canopy spins about its pole. A puff of sand goes up where it is hit and where it lands (`sandPuff`, `src/render/combatfx.js`), and it lies in the sand for 20 s.
+- Seen script `scripts/seen/beach-smash.mjs`: a car at 34 mph on the South Beach sand knocks over 2 umbrellas and 5 lounge chairs; pictures in flight and after (`docs/preview/seen-beach-smash-*.png`).
+- Test in `test/carparts.test.js`: each kind is thrown forward and up, rises over 1.2 m, lands once, flies along the hit and lies at rest; the umbrella spins.
+
+
+## 0.39.0 (2026-12-10): Real handling, the car drives like a road car
+
+What:
+- Owner: "doesn't feel like a real car ... feels like a joke". Measured why: the default Arcade car turned at 2.6 to 3.9 g (a road car manages about 0.9) and answered the thumb in 0.03 to 0.08 s with no tire slip at all, so it moved like a cursor.
+- New handling mode Real, now the default (Settings, Handling: Real, Arcade, Sim). Saves on the old default move to Real once (settings.handlingV 2); a later pick of Arcade is kept. Only the player's four-wheel car runs it: traffic, police, service vehicles and bikes stay on Arcade, so the AI drives as before.
+- The Real model (src/entities/vehicle.js, REAL table): front and rear tire slip angles with a relaxation length, a tire curve that peaks and sags gently past the limit, weight transfer front to back and side to side (the outside tires gain less than the inside ones lose), the front taking more of it so the car understeers gently at the limit, steering smoothed like a hand on a wheel and narrowing with speed, stability control (yaw and tail slip), traction control and brake distribution that keep the rear tires cornering, the front wheels catching a slide, more body roll and the body spring a little softer. The straight line (power, gears, ABS brakes) is unchanged.
+- Headless bench: test/realbench.js (thumb driver: lane change at 30 and 60 mph, slalom, 90 degree corners at 30 and 60 mph, step steer, 0 to 60, 60 to 0, lift and brake mid-corner) and `node scripts/handling-bench.mjs` (Arcade against Real, or an older vehicle.js). Pinned in test/real-handling.test.js.
+
+Before / after (sedan, Arcade then Real): settled grip at 60 mph 3.42 g then 0.86 g; time to 63 % of the turn 0.05 s then 0.18 s; body roll at the limit 7.5 then 6.3 deg at a third of the g; lane change at 60 mph settles in 1.95 s then 1.75 s; slalom 35 mph clears cones by 0.29 m then 0.49 m; brake mid-corner tail slip 5.3 deg (caught).
+
+- Saves moved from Arcade say so once, in the first car: "New Real handling. Arcade is still in Settings" (settings.handlingMoved).
+- Chase camera sells the weight: it hangs back up to 0.35 m as the car pulls away and closes in under the brakes (ACCEL_PULL, off with Reduce motion), and in a Real slide it looks half way between the nose and the travel, as it did for Arcade's asked slide.
+
+Still wrong:
+- Not yet tried by the owner on the phone. If it feels too soft or too slow, the knobs are REAL.gripK and REAL.lockRate.
+
+## 0.38.3 (2026-12-10): the driver sits in the car, and the player car is finer
+
+What:
+- Owner feedback on 0.38.0: "a big person sitting in a little go-kart". The car sizes and wheels were already real (convertible 4.95 x 1.88 m, wheels 0.34 m). The driver sat upright as on a chair, so the head was 1.3 m up and the chest stood over the door.
+- New driving pose (seatdriver.js poseAtWheel, also used by traffic drivers): hips DRIVE_DROP 0.1 m lower, thighs near level to the pedals, shins down, back reclined. The door line is now at the chest, as in a real car. The cockpit eye point is unchanged.
+- Open-car seat backs are lower (belt + 0.22 m, was + 0.3), so they no longer stand over the driver's shoulders.
+
+- The car you drive is built finer on Normal and High (carbody.js buildCar `hero`, vehiclemesh.js setHeroDetail): about twice the body stations, ten side sections, rounder 20-segment wheel arches, and wheels with a 32-segment tire. Sedan body 3,700 to 6,700 triangles, one car on screen. Traffic keeps its model; Low keeps the traffic model for the player too. Swapped in when you get in, given back when you get out (test/herocar.test.js).
+
+Still wrong:
+- The player car's model and paint still fall short of game level. That is the next part.
 
 ## 0.38.2 (2026-12-10): beach umbrellas knock flying
 Still wrong:
