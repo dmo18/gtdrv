@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.38.1 (2026-12-10): the driver sits in the car, not on it
+## 0.38.3 (2026-12-10): the driver sits in the car, not on it
 
 What:
 - Owner feedback on 0.38.0: "a big person sitting in a little go-kart". The car sizes and wheels were already real (convertible 4.95 x 1.88 m, wheels 0.34 m). The driver sat upright as on a chair, so the head was 1.3 m up and the chest stood over the door.
@@ -13,6 +13,15 @@ What:
 
 Still wrong:
 - The player car's model and paint still fall short of game level. That is the next part.
+
+## 0.38.1 (2026-12-10): no long frame when the sky reflection is redrawn
+
+What:
+- On Normal and High the sky reflection map (what car paint, glass and wet streets mirror) is redrawn as the sky moves: every 0.6 game hours by day, 0.12 at dawn and dusk, and when the weather turns. It was drawn in one go: D's 0.38.0 beach report (High) showed one 105 ms "graphics draw", and here one redraw takes about 630 ms on the software GPU, two thirds of it one blurred level.
+- Now the same three.js passes run in 21 slices, one a frame (`src/render/envslice.js`): the sky and the sharp level first, then each blurred level face by face, the biggest faces in two bands of rows. The worst slice is 37 ms here (was 630 ms whole), so about 6 ms on D's phone instead of 105.
+- The finished map is bit-identical to a whole redraw (read back level by level, face by face). It is drawn into the map in use, so no extra memory; for a third of a second the map is part old, part new sky, a few game minutes apart.
+- Forced redraws stay whole: the first one at start, the showroom studio, a lost graphics context, and the frozen Low map. Low never redraws, so it is unchanged.
+- test/envslice.test.js: the slices cover every pixel of every level and face once, about 20 slices, none over a tenth of the work, and the slicer's constants and formulas match the installed three.js PMREMGenerator (fails on an upgrade that changes them).
 
 ## 0.38.0 (2026-12-10): trees from the real map
 
