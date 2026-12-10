@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.36.0 (2026-12-10): paved courts round apartment blocks, lawns stay with houses
+
+What:
+- From the air the ground between condos, hotels and walk-ups was lawn everywhere. Now 80 % of those lots (by seed) are warm coral-stone pavers; houses, parks and mapped grass keep their lawns.
+- Drawn ground only (lotGrid.ground, new code T_COURT after the lot types): lot types, dressing, collision and parking are unchanged. No new material (the sidewalk one).
+
+Still wrong:
+- Condo roofs from the air are still plain (no pools or sun decks yet).
+
 ## 0.35.2 (2026-12-09): cheaper lighting on Low, same look
 - On Low every lit city surface read the sky reflection map twice a pixel (the image-based light of MeshStandardMaterial), although on Low that map is a frozen two-color gradient. Low now draws the city without it and folds the same light into the scene's hemisphere light each frame (point 4 of the Low looks in `src/render/graphics.js`: `lowEnvLight`, `lowEnvFrame`). Cars keep the map as their own (given before the first compile, so no second program) and so does the sea. Only the Low setting itself switches it, never a shed step.
 - Side by side shots at three of D's South Beach spots, 2 PM and 8 PM: mean color within 1 to 3 levels of 255, same palette and contrast. Shader programs on a Low boot 46 of 48, as before.

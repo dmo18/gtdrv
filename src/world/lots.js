@@ -793,6 +793,19 @@ const MEDIAN_REACH = 40; // m: a pair further apart is two roads, not one with a
 // Parrot Jungle Trail at the MacArthur Causeway ramp.)
 export const SAND_RINGS = 4;
 const T_BEACH = LOT_TYPES.indexOf('beach') + 1;
+// A drawn ground with no lot type of its own (lotGrid.ground only): the
+// paved court of an apartment block. From the air the real city between
+// its walk-ups, condos and hotels is pavers, drives and parking, not lawn;
+// only houses keep a lawn round them. COURT_SHARE of those lots, by seed,
+// stay lawn (a garden court).
+export const T_COURT = LOT_TYPES.length + 1;
+const T_YARD = LOT_TYPES.indexOf('yard') + 1;
+const COURT_SHARE = 0.8;
+export function courtLot(lot, b) {
+  if (!b || b.kind === 'house' || (lot.type !== 'yard' && lot.type !== 'grass')) return false;
+  if (!(b.h >= 12 || (b.h >= 7 && (b.x1 - b.x0) * (b.z1 - b.z0) > 250))) return false;
+  return ((lot.seed >>> 8) % 100) < COURT_SHARE * 100;
+}
 const SAND_NEAR = [];
 function onCarriageway(city, x, z) {
   if (!city.edgesNear) return false;
@@ -836,10 +849,18 @@ function spreadSand(city, g, land, W, H, rings) {
     for (let k = 0; k < add.length; k++) g[add[k]] = T_BEACH;
   }
 }
-function spreadGround(city, typeGrid, land, W, H) {
+function spreadGround(city, typeGrid, land, W, H, lid = null, lots = null) {
   const ground = typeGrid.slice();
   const N = W * H;
   for (let c = 0; c < N; c++) if (ground[c] === T_VERGE) ground[c] = 0;
+  if (lid && lots && city.buildings) {
+    const court = new Uint8Array(lots.length);
+    for (let k = 0; k < lots.length; k++) court[k] = courtLot(lots[k], lots[k].building >= 0 ? city.buildings[lots[k].building] : null) ? 1 : 0;
+    for (let c = 0; c < N; c++) {
+      const t = ground[c];
+      if ((t === T_YARD || t === T_GRASS) && lid[c] >= 0 && court[lid[c]]) ground[c] = T_COURT;
+    }
+  }
   // The open sand of the beach strip (world/sbbeach.js): land in no lot
   // there is sand, out to the beach lots along the water.
   const strip = city.beachStrip || null;
@@ -1000,7 +1021,7 @@ export function buildLots(city, inp) {
   // query needs. Pure and the same whenever it is made.
   let groundGrid = null;
   Object.defineProperty(lotGrid, 'ground', {
-    get: () => groundGrid || (groundGrid = spreadGround(city, typeGrid, G.data, W, H)),
+    get: () => groundGrid || (groundGrid = spreadGround(city, typeGrid, G.data, W, H, lid, lots)),
     enumerable: false,
   });
   const cellAt = (x, z) => {
