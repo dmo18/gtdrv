@@ -7,7 +7,7 @@
 ## 0.46.0 (2026-12-10): Cartway van and Shoreline open-top cruiser built in Blender
 What:
 - New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
-- New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windscreen in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
+- New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windshield in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
 - kestrel.py export: a car with no glass in its skin (an open car) takes its glass from detail parts.
 - authored.js loads them for 'van' and 'convertible'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 

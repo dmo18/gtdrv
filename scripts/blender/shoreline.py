@@ -1,5 +1,5 @@
 # Shoreline, an original open-top beach cruiser: a long low body with chrome
-# bumpers, round lamps in chrome bezels, a wraparound windscreen, an open
+# bumpers, round lamps in chrome bezels, a wraparound windshield, an open
 # cockpit with a tan interior and tail fins over round lamps. Built on the
 # Kestrel's kit (scripts/blender/kestrel.py) with its own design lines.
 # Run: python scripts/blender/shoreline.py --out build/models/shoreline.json [--render /tmp/c/c.png]
@@ -92,7 +92,7 @@ def build_details(body):
 
     def tilt(ob, c, a):
         ob.data.transform(Matrix.Translation(c) @ Matrix.Rotation(a, 4, 'Y') @ Matrix.Translation(-Vector(c)))
-    # the windscreen: raked glass in a chrome frame
+    # the windshield: raked glass in a chrome frame
     c = Vector((0.5, 0, 1.12))
     g = bp('screen', 'glass', c, (0.01, 1.42, 0.56), 0.02, 0)
     tilt(g, c, -0.55)
