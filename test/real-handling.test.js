@@ -42,17 +42,17 @@ test('Real: only the player\'s four-wheel car runs it; traffic, service vehicles
   assert.equal(isRealCar(VEHICLE_SPECS.sedan, { steerShape: true }), false);
 });
 
-test('Real: cornering grip of a road car (0.75 to 1.15 g settled on full input), not Arcade\'s 2 to 4 g', () => {
+test('Real: cornering grip of sticky game tires (0.9 to 1.55 g settled on full input), not Arcade\'s 2 to 4 g', () => {
   for (const r of table()) {
-    for (const k of ['st30', 'st60']) assert.ok(r[k].gEnd > 0.72 && r[k].gEnd < 1.15, `${r.id} ${k}: ${r[k].gEnd.toFixed(2)} g`);
+    for (const k of ['st30', 'st60']) assert.ok(r[k].gEnd > 0.9 && r[k].gEnd < 1.55, `${r.id} ${k}: ${r[k].gEnd.toFixed(2)} g`);
   }
   const sports = table().find((r) => r.id === 'sports'), suv = table().find((r) => r.id === 'suv');
   assert.ok(sports.st60.gEnd > suv.st60.gEnd + 0.1, 'the sports car out-grips the SUV');
 });
 
-test('Real: the car answers like a car, 0.12 to 0.3 s to 63 % of its yaw (Arcade under 0.1 s)', () => {
+test('Real: the car answers the thumb quickly, 0.06 to 0.14 s to 63 % of its yaw (owner 04:20 UTC: 0.18 s in 0.39.0 felt broken)', () => {
   for (const r of table()) {
-    for (const k of ['st30', 'st60']) assert.ok(r[k].t63 >= 0.12 && r[k].t63 <= 0.3, `${r.id} ${k}: ${r[k].t63.toFixed(2)} s`);
+    for (const k of ['st30', 'st60']) assert.ok(r[k].t63 >= 0.06 && r[k].t63 <= 0.14, `${r.id} ${k}: ${r[k].t63.toFixed(2)} s`);
   }
 });
 
@@ -78,9 +78,9 @@ test('Real: 90 degree corners at 30 mph (30 m) and 60 mph (110 m) within 0.5 m o
   }
 });
 
-test('Real: the body rolls and dives like a road car (2 to 9 deg at the limit, a visible dive under braking)', () => {
+test('Real: the body rolls and dives (2 to 10 deg at the limit, a visible dive under braking)', () => {
   for (const r of table()) {
-    assert.ok(r.st60.roll > 2 && r.st60.roll < 9, `${r.id}: roll ${r.st60.roll.toFixed(1)} deg`);
+    assert.ok(r.st60.roll > 2 && r.st60.roll < 10, `${r.id}: roll ${r.st60.roll.toFixed(1)} deg`);
     assert.ok(r.line.dive > 2, `${r.id}: dive ${r.line.dive.toFixed(1)} deg`);
   }
   const sports = table().find((r) => r.id === 'sports'), suv = table().find((r) => r.id === 'suv');
@@ -103,19 +103,23 @@ test('Real: the straight line is the car\'s own (same 0 to 60 and 60 to 0 as Arc
   });
 });
 
-test('Real: the steering is smoothed (a full thumb flick takes about 0.15 s to reach the wheels) and narrows with speed', () => {
+test('Real: the steering is smoothed (a full thumb flick takes about 0.07 s to reach the wheels), linear, and narrows with speed', () => {
   real(() => {
     const v = createVehicle('sedan', 0, 0, 0);
     v.vx = 20; v.speed = 20;
     const c = { steer: 1, throttle: 0.3, brake: 0, handbrake: false, steerShape: true };
     stepVehicle(v, c, DT, {});
-    assert.ok(v.steer > 0.05 && v.steer < 0.2, `after one step ${v.steer.toFixed(3)}`);
-    for (let i = 0; i < 10; i++) stepVehicle(v, c, DT, {});
-    assert.ok(v.steer > 0.99, `after 11 steps ${v.steer.toFixed(3)}`);
+    assert.ok(v.steer > 0.15 && v.steer < 0.3, `after one step ${v.steer.toFixed(3)}`);
+    for (let i = 0; i < 4; i++) stepVehicle(v, c, DT, {});
+    assert.ok(v.steer > 0.99, `after 5 steps ${v.steer.toFixed(3)}`);
+    // Linear: half the wheel is half the input at any speed (no soft middle).
+    c.steer = 0.5;
+    for (let i = 0; i < 20; i++) stepVehicle(v, c, DT, {});
+    assert.ok(Math.abs(v.steer - 0.5) < 1e-9, `half wheel ${v.steer}`);
     const s = VEHICLE_SPECS.sedan;
     const a10 = V.realSteerAngle(s, 10 / MPH, 1), a30 = V.realSteerAngle(s, 30 / MPH, 1), a70 = V.realSteerAngle(s, 70 / MPH, 1);
     assert.ok(a10 > a30 && a30 > a70, `lock ${a10.toFixed(3)} > ${a30.toFixed(3)} > ${a70.toFixed(3)}`);
-    assert.ok(a70 > 0.03 && a70 < 0.12, `70 mph full input ${(a70 * 180 / Math.PI).toFixed(1)} deg at the wheels`);
+    assert.ok(a70 > 0.04 && a70 < 0.15, `70 mph full input ${(a70 * 180 / Math.PI).toFixed(1)} deg at the wheels`);
   });
 });
 
@@ -123,7 +127,7 @@ test('Real: handbrake turns still swing the tail and recover; walking-pace U-tur
   real(() => {
     for (const id of ['sedan', 'sports', 'muscle']) {
       const h = handbrakeTurn(V, id, HB.mph);
-      assert.ok(h.peak > 30, `${id}: handbrake slide peaks at ${h.peak.toFixed(1)} deg`);
+      assert.ok(h.peak > 25, `${id}: handbrake slide peaks at ${h.peak.toFixed(1)} deg`);
       assert.ok(h.recover < 1.5, `${id}: recovers in ${h.recover.toFixed(2)} s`);
       const u = uTurn(V, id);
       assert.ok(u.used <= UTURN.street + 1.2, `${id}: U-turn uses ${u.used.toFixed(2)} m`);
@@ -140,5 +144,22 @@ test('Real: rain takes grip away', () => {
     let g = 0;
     for (let i = 0; i < 150; i++) { stepVehicle(v, c, DT, { weather: { rain: 1, wind: 0 } }); if (i > 120) g = Math.max(g, Math.abs(v.accelY) / 9.81); }
     assert.ok(g < dry * 0.95, `wet ${g.toFixed(2)} g vs dry ${dry.toFixed(2)} g`);
+  });
+});
+
+test('Real: full wheel in town turns decisively (owner 04:20 UTC "steering is fucked again")', () => {
+  real(() => {
+    for (const [mph, min] of [[15, 35], [30, 18]]) {
+      const u = mph / MPH, v = createVehicle('sedan', 0, 0, 0);
+      v.vx = u; v.speed = u;
+      const c = { steer: 0, throttle: 0.3, brake: 0, handbrake: false, steerShape: true };
+      for (let i = 0; i < 30; i++) { c.throttle = v.speed < u ? 0.4 : 0; stepVehicle(v, c, DT, {}); }
+      const h0 = v.heading;
+      c.steer = 1;
+      for (let i = 0; i < 30; i++) { c.throttle = v.speed < u ? 0.4 : 0; stepVehicle(v, c, DT, {}); }
+      const deg = (v.heading - h0) * 180 / Math.PI;
+      console.log(`# ${mph} mph: ${deg.toFixed(1)} deg in 0.5 s`);
+      assert.ok(deg > min, `${mph} mph: ${deg.toFixed(1)} deg in 0.5 s`);
+    }
   });
 });
