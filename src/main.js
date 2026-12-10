@@ -1,4 +1,5 @@
 import { createGameSteps } from './game.js';
+import { loadAuthored } from './render/authored.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
@@ -292,6 +293,8 @@ async function startUp() {
   await yieldToBrowser();
   game.draw(1, 0);
   title.endProgress();
+  // The Blender-built car models (render/authored.js) load after the first frame.
+  setTimeout(() => loadAuthored(), 0);
   // The brand line under the wordmark (the map button names the place).
   msg.textContent = 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.

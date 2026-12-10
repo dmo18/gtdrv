@@ -1,0 +1,24 @@
+# Car models built in Blender
+
+Owner decision 2026-12-10: game-level cars come from our own models, built
+in Blender by script (no bought models, no real makes or lookalikes).
+
+Pipeline:
+1. `python3 -m venv /tmp/bvenv && /tmp/bvenv/bin/pip install bpy` (Blender as
+   a Python module; headless, Cycles on the CPU).
+2. `/tmp/bvenv/bin/python scripts/blender/kestrel.py --out build/models/kestrel.json`
+   builds the car (subdivided cage, creased lines, wheel arch cuts, projected
+   lamps and intakes, cabin, wheel) and bakes ambient occlusion into the
+   vertex colors. `--render /tmp/k/k.png` renders four Cycles views to check
+   the shape; `--fast` skips the bake.
+3. `node scripts/pack-model.mjs kestrel` writes `src/render/models/kestrel.gen.js`
+   (quantized, base64). Commit it: CI never runs Blender.
+
+In the game (`src/render/authored.js`): the model loads after the first
+frame as its own chunk and replaces the hero level of its spec (the
+player's own car on Normal and High, and the showroom picture). Traffic,
+the mid and far levels and Low keep the procedural cars. The parts carry
+the attributes of `carbody.js` (material classes in `aCls`), so they draw
+with the shared car materials.
+
+Models: `sports` Kestrel (low mid-engine coupe).
