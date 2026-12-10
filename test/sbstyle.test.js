@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
 import { SB_DISTRICTS, SB_DISTRICT_IDS, sbDistricts, footprintDistrict } from '../src/world/sbstyle.js';
 import { planFronts, STYLES } from '../src/world/sbfronts.js';
-import { eachStreetProp } from '../src/world/propsolid.js';
 
 const city = regionCity('south-beach');
 const at = sbDistricts(city);
@@ -100,14 +99,20 @@ test('the Ocean Drive fronts: style, wall and neon colors from the table row of 
 });
 
 test('street trees: palms where the table says palm, shade trees where it says tree', () => {
+  // (A tree from the map, osm 1 a palm and 2 another tree, keeps its own kind.)
   let n = 0;
   const bad = [];
-  eachStreetProp(city, (type, x, z) => {
-    if (type !== 'streettree' && type !== 'palmtree') return;
+  for (const f of city.furniture) {
+    const { type, x, z } = f;
+    if (type !== 'streettree' && type !== 'palmtree') continue;
+    if (f.osm) {
+      if (type !== (f.osm === 1 ? 'palmtree' : 'streettree')) bad.push(`map tree ${type}`);
+      continue;
+    }
     n++;
     const want = SB_DISTRICTS[at(x, z)].tree === 'palm' ? 'palmtree' : 'streettree';
     if (type !== want) bad.push(`${at(x, z)} ${type}`);
-  });
+  }
   assert.ok(n >= 100, `${n} street trees`);
   assert.deepEqual(bad, []);
 });

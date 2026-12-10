@@ -2443,6 +2443,16 @@ const dressCaches = new WeakMap();
 // field's first bays); dressLot itself is the lot's own dressing.
 export function clearWalkways(city, lot, out) {
   if (out.length && city.pools && city.pools.length) clearPools(city, lot, out);
+  // A lot tree within 3 m of one of the map's trees (city.mapTreeNear): the map's stands there.
+  if (out.length && city.mapTreeNear) {
+    let n = 0;
+    for (let i = 0; i < out.length; i++) {
+      const q = out[i];
+      if (q.kind === 'tree' && !(q.l > 0) && city.mapTreeNear(q.x, q.z, 3)) continue;
+      out[n++] = q;
+    }
+    out.length = n;
+  }
   if (!out.length || !city.landmarkSites) return out;
   const W = walkBoxes(city);
   for (let k = 0; k < W.length; k++) {

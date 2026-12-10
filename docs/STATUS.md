@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.38.0 (2026-12-10): trees from the real map
+
+What:
+- 925 palms and 3,194 other trees that OpenStreetMap maps in the box (`natural=tree`, ODbL, scripts/fetch-pools.mjs writes `palms` and `trees`) stand where they really are: palms as palms, the rest as shade trees, whatever the street's style table says.
+- Where the map has trees, the made-up street trees keep 12 m off them, and lot trees 3 m off. The rng draws are still taken, so the rest of the city is unchanged.
+- No map tree on a road (2.5 m margin), in a building, on a parking or works lot, on a beach or site, in a landmark walkway, or in the South Beach strip (its kit plants its own).
+
+Still wrong:
+- Mapped trees are thin outside the parks and Brickell; most streets still use the style tables.
+
 ## 0.37.0 (2026-12-10): swimming pools from the real map, on roofs and in the courts
 
 What:

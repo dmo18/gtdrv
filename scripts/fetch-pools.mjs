@@ -1,9 +1,12 @@
-// Swimming pools from OpenStreetMap (leisure=swimming_pool) for the map
-// box: adds `pools` to src/world/data/miami.json, each { p } a closed
+// Swimming pools and trees from OpenStreetMap for the map box. Pools
+// (leisure=swimming_pool): `pools` in src/world/data/miami.json, each { p } a closed
 // outline in the file's delta-decimeter form (as buildings), plus `r` 1
 // for a pool tagged on a roof (location=roof or level >= 1). Reads the
 // OSM API map call tile by tile (cached in build/osm-cache-pools), the
-// projection of scripts/fetch-map.mjs. Then run node scripts/split-map.mjs.
+// projection of scripts/fetch-map.mjs. Trees (natural=tree nodes):
+// `palms` (leaf_type=palm, or a palm genus or family) and `trees` (the
+// rest), flat decimeter pairs [x, z, x, z, ...] as `signals`.
+// Then run node scripts/split-map.mjs.
 // Map data (c) OpenStreetMap contributors, ODbL.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,9 +47,14 @@ async function fetchBox(w, s, e, n) {
   throw new Error('failed ' + key);
 }
 
-const nodes = new Map(), pools = new Map();
+const nodes = new Map(), pools = new Map(), treeNodes = new Map();
+const PALM = /k="leaf_type" v="palm"|Arecaceae|Cocos|Roystonea|Adonidia|Phoenix|Sabal|Washingtonia|Veitchia|Wodyetia|Ptychosperma|Dypsis/;
 function parse(xml) {
   for (const m of xml.matchAll(/<node id="(\d+)"[^>]*?lat="([-\d.]+)" lon="([-\d.]+)"/g)) nodes.set(m[1], [+m[2], +m[3]]);
+  // (A node with tags: not self-closing, its body up to its own </node>.)
+  for (const m of xml.matchAll(/<node id="(\d+)"[^>]*?lat="([-\d.]+)" lon="([-\d.]+)"[^>]*(?<!\/)>((?:(?!<node )[\s\S])*?)<\/node>/g)) {
+    if (/k="natural" v="tree"/.test(m[4])) treeNodes.set(m[1], [+m[2], +m[3], PALM.test(m[4]) ? 1 : 0]);
+  }
   for (const m of xml.matchAll(/<way id="(\d+)"[^>]*>([\s\S]*?)<\/way>/g)) {
     const body = m[2];
     if (!/k="leisure" v="swimming_pool"/.test(body)) continue;
@@ -86,5 +94,12 @@ for (const [id, q] of [...pools].sort((a, b) => (BigInt(a[0]) < BigInt(b[0]) ? -
 }
 const data = JSON.parse(fs.readFileSync(OUT, 'utf8'));
 data.pools = out.map(({ p, r }) => (r ? { p, r } : { p }));
+const palms = [], trees = [];
+for (const [, [lat, lon, palm]] of [...treeNodes].sort((a, b) => (BigInt(a[0]) < BigInt(b[0]) ? -1 : 1))) {
+  (palm ? palms : trees).push(Math.round((lon - lon0) * kx * 10), Math.round(-(lat - lat0) * kz * 10));
+}
+data.palms = palms;
+data.trees = trees;
+console.log(`Trees: ${palms.length / 2} palms, ${trees.length / 2} other trees.`);
 fs.writeFileSync(OUT, JSON.stringify(data));
 console.log(`Pools: ${out.length} (${out.filter((o) => o.r).length} tagged on a roof). Wrote ${OUT}. Now run node scripts/split-map.mjs.`);
