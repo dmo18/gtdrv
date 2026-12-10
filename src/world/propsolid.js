@@ -1,6 +1,7 @@
 import { mkShape } from './shape.js';
 import { groundOf } from './ground.js';
 import { curbSpot, footClear } from './streetscape.js';
+import { beachLife, BK } from './beachlife.js';
 // Solid props (docs/PLAN_V3.md 2.2 items 1 and 2). One table, PROP_SOLIDS,
 // says what every prop type the city can emit is to a car: its shape, its
 // height and whether it stops the car, shears off above a speed, or is only
@@ -30,6 +31,8 @@ import { curbSpot, footClear } from './streetscape.js';
 //   slow    share of its speed a car loses shearing it
 //   spray   s of water (hydrants)
 //   fall    'pole' | 'chunk': the piece that falls when it breaks
+//   walk    a walker passes it (the owner's beach rule of 2026-12-04 still holds on foot):
+//           its shapes are SOFT_H tall, a car still knocks it flying, the piece is h tall
 export const PROP_SOLIDS = {
   // ---- street props (city.props) ----
   lamp: { r: 0.18, h: 7, mode: 'break', breakSpeed: 8, slow: 0.12, fall: 'pole' },
@@ -50,7 +53,11 @@ export const PROP_SOLIDS = {
   stopsign: { r: 0.08, h: 2.7, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
   namesign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
   streetsign: { r: 0.08, h: 3.4, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
-  umbrella: { r: 0.12, h: 2.3, mode: 'soft' },
+  // Beach umbrellas, lounge chairs and coolers knock flying at any speed (owner 2026-12-10:
+  // "I drove along the beach and was able to actually drive into and through all the
+  // umbrellas"; soft until 0.38.0). Lots, the street and the open sand (world/beachlife.js).
+  umbrella: { r: 0.35, h: 2.3, mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'pole', walk: true },
+  cooler: { r: 0.3, h: 0.45, mode: 'break', breakSpeed: 0, slow: 0.01, fall: 'chunk', walk: true },
   // ---- traffic signal mast (city.signals) ----
   signal: { r: 0.16, h: 5.7, mode: 'solid' },
   // ---- the striped barrier posts of a generated road end (city.roadEnds) ----
@@ -79,7 +86,7 @@ export const PROP_SOLIDS = {
   bed: { box: 'feat', h: 0.9, mode: 'soft' },
   // The beach strip (world/sbbeach.js): a lifeguard tower, a lounge chair.
   lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid' },
-  lounger: { mode: 'soft' },
+  lounger: { r: 0.55, h: 0.5, mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chunk', walk: true },
   rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.04, fall: 'chunk' },
   flagpole: { r: 0.12, h: 9, mode: 'break', breakSpeed: 8, slow: 0.1, fall: 'pole' },
   dumpster: { box: [1.9, 1.3], h: 1.3, mode: 'solid' },
@@ -205,7 +212,14 @@ export function eachStreetProp(city, fn) {
   for (let i = 0; i < palms.length; i += 3) fn('palm', palms[i], palms[i + 1], 0, palms[i + 2]);
   for (const f of city.furniture || []) fn(f.type, f.x, f.z, f.rot || 0, 0);
   for (const s of city.signals || []) fn('signal', s.x, s.z, 0, 0);
+  // The open sand's umbrellas, lounge chairs and coolers (0.38.2).
+  for (const it of beachLife(city)) {
+    const t = BEACH_SMASH[it.k];
+    if (t) fn(t, it.x, it.z, 0, 0);
+  }
 }
+// Beach life kinds (world/beachlife.js BK) that are smashable props, by the prop type they count as.
+export const BEACH_SMASH = { [BK.umbrella]: 'umbrella', [BK.lounger]: 'lounger', [BK.cooler]: 'cooler' };
 
 // ---- Shapes ----
 // The collision shape objects of one prop (pushed to `list`): a circle,
@@ -253,7 +267,7 @@ export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null
   if (!e || e.mode === 'flat' || (e.mode === 'soft' && !(soft && (e.r || e.box)))) return 0;
   const n0 = list.length;
   const tag = tagIn || (feat ? 'lot' : TAGS[type] || 'prop');
-  const h = e.h === 'feat' ? (feat && feat.h) || 1.5 : hIn > 0 && (type === 'tree' || type === 'palm' || type === 'lamp') ? hIn : e.h;
+  const h = e.walk ? SOFT_H : e.h === 'feat' ? (feat && feat.h) || 1.5 : hIn > 0 && (type === 'tree' || type === 'palm' || type === 'lamp') ? hIn : e.h;
   if (e.box) {
     let l, w, hd;
     if (e.box === 'feat') {

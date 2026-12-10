@@ -20,6 +20,25 @@ Before / after (sedan, Arcade then Real): settled grip at 60 mph 3.42 g then 0.8
 Still wrong:
 - Not yet tried by the owner on the phone. If it feels too soft or too slow, the knobs are REAL.gripK and REAL.lockRate.
 
+## 0.38.2 (2026-12-10): beach umbrellas knock flying
+Still wrong:
+- Not played on a phone. The flying piece is the generic one (a pole for an umbrella, a block for a chair), not a model of the umbrella.
+What:
+- Owner: "I drove along the beach and was able to actually drive into and through all the umbrellas. Instead of hitting them and then flying off, they just went right through my car." Umbrellas and lounge chairs were drive-through by the 2026-12-04 rule, and those on the open sand (`world/beachlife.js`) had no shape at all.
+- Now umbrellas, lounge chairs and coolers are props that give way at any speed (`PROP_SOLIDS` in `src/world/propsolid.js`): the car loses 1 to 2 percent of its speed, the piece flies off, the prop thud plays, Flow counts a Smash, and the tile is drawn again without it until it stands up again. This covers the lot ones and the 3,267 on the South Beach sand (`eachStreetProp` now lists them, `BEACH_SMASH`). A smashed sand item is left out of the tile of its anchor (`drawBeachItem`, `realcity.js beachTileAt`).
+- On foot they are still walked past (`walk`: SOFT_H shapes, as the yard fences).
+- Tests: `test/beach-smash.test.js` (a sedan at 30 mph knocks a sand umbrella flying, keeps over 11 m/s and drives on; a walker crosses a lounge chair); the beach line test now knocks over 18 props on its lines and still meets nothing else.
+
+
+## 0.38.1 (2026-12-10): no long frame when the sky reflection is redrawn
+
+What:
+- On Normal and High the sky reflection map (what car paint, glass and wet streets mirror) is redrawn as the sky moves: every 0.6 game hours by day, 0.12 at dawn and dusk, and when the weather turns. It was drawn in one go: D's 0.38.0 beach report (High) showed one 105 ms "graphics draw", and here one redraw takes about 630 ms on the software GPU, two thirds of it one blurred level.
+- Now the same three.js passes run in 21 slices, one a frame (`src/render/envslice.js`): the sky and the sharp level first, then each blurred level face by face, the biggest faces in two bands of rows. The worst slice is 37 ms here (was 630 ms whole), so about 6 ms on D's phone instead of 105.
+- The finished map is bit-identical to a whole redraw (read back level by level, face by face). It is drawn into the map in use, so no extra memory; for a third of a second the map is part old, part new sky, a few game minutes apart.
+- Forced redraws stay whole: the first one at start, the showroom studio, a lost graphics context, and the frozen Low map. Low never redraws, so it is unchanged.
+- test/envslice.test.js: the slices cover every pixel of every level and face once, about 20 slices, none over a tenth of the work, and the slicer's constants and formulas match the installed three.js PMREMGenerator (fails on an upgrade that changes them).
+
 ## 0.38.0 (2026-12-10): trees from the real map
 
 What:
