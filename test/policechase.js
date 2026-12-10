@@ -423,6 +423,18 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
   let phase = -1, stopAt = -1, endK = nMax + nWatch;
   let firstNear = Infinity, dStop = Infinity, dNear = Infinity, lostT = 0, officersAt = Infinity, officersOut = 0, minD = Infinity;
   let caughtT = Infinity, unitsAtStop = 0, starsLost = false, runX = 0, runZ = 0, ran = 0;
+  // The stop's premise, checked at rest: a unit on the chase stopFrom to 60 m
+  // off with a clear line to the car, and none already nearer than stopFrom.
+  const unitInSight = () => {
+    let seen = false;
+    for (const v of sys.cars) {
+      if (v.role === 'leave' || v.role === 'dead') continue;
+      const dv = Math.hypot(v.x - car.x, v.z - car.z);
+      if (dv < stopFrom) return false;
+      if (dv < 60 && col.lineClear(v.x, v.z, car.x, car.z)) seen = true;
+    }
+    return seen;
+  };
   for (let k = 0; k < endK && !caught; k++) {
     game.time += DT;
     game.world.time = dctx.time = game.time;
@@ -442,7 +454,15 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
       // Brake to a stop (the stars still held while braking).
       car.controls = stopCtl;
       h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
-      if (Math.abs(car.speed) < 0.3) {
+      // The premise (a unit stopFrom to 60 m off, in sight) is checked again
+      // once at rest: the braking can carry the car round a corner, out of
+      // sight, or let a unit run up beside it. The run drives on to pick
+      // another stop when it no longer holds.
+      if (Math.abs(car.speed) < 0.3 && !unitInSight()) {
+        phase = -1;
+        car.controls = null; // the driver's own controls again (stopCtl stays as it is)
+        if (k >= nMax) break;
+      } else if (Math.abs(car.speed) < 0.3) {
         phase = 1;
         stopAt = k;
         endK = k + nWatch;
