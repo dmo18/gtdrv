@@ -99,23 +99,18 @@ def build_details(body):
     def both(pts):
         return [[(s * u, v) for (u, v) in pts][::1 if s > 0 else -1] for s in (1, -1)]
     # an upright grille: a black frame, three heavy bars, slim lamps at its top corners
-    parts.append(ps('grille', 'grille', R(0.0, 0.88, 0.96, 0.34, 0.04), body, 'x+', 0.004, 4))
+    parts.append(ps('grille', 'grille', R(0.0, 0.88, 0.88, 0.28, 0.03), body, 'x+', 0.004, 4))
     for v in (0.8, 0.88, 0.96):
-        parts.append(ps('bar', 'gloss_black', R(0.0, v, 0.92, 0.035, 0.012), body, 'x+', 0.009))
-    for out in both(R(0.73, 0.94, 0.44, 0.16, 0.03)):
-        parts.append(ps('head_house', 'gloss_black', out, body, 'x+', 0.003))
+        parts.append(ps('bar', 'chrome', R(0.0, v, 0.86, 0.03, 0.012), body, 'x+', 0.012))
     for out in both(R(0.73, 1.0, 0.42, 0.028, 0.012)):
         parts.append(ps('head', 'head', out, body, 'x+', 0.008, 2))
     for out in both(R(0.63, 0.92, 0.09, 0.07, 0.03)) + both(R(0.8, 0.92, 0.09, 0.07, 0.03)):
         parts.append(ps('head', 'head', out, body, 'x+', 0.007, 2))
     # bumper: a dark lower face, fog lamps, a skid plate
-    parts.append(ps('lower', 'trim', R(0.0, 0.6, 1.7, 0.2, 0.05), body, 'x+', 0.004))
     for out in both(R(0.7, 0.6, 0.12, 0.05, 0.024)):
         parts.append(ps('head', 'head', out, body, 'x+', 0.007, 2))
     parts.append(bp('skid', 'chrome', (k.L2 - 0.15, 0, 0.47), (0.25, 0.9, 0.03), 0.01, 0))
     # tail: tall corner lamps, a tailgate garnish, plate, a black bumper with a step
-    for out in both(R(0.88, 1.0, 0.12, 0.36, 0.04)):
-        parts.append(ps('tail_house', 'tail_lens', out, body, 'x-', 0.003))
     for out in both(R(0.88, 1.08, 0.08, 0.12, 0.03)) + both(R(0.88, 0.9, 0.08, 0.1, 0.03)):
         parts.append(ps('tail', 'tail', out, body, 'x-', 0.007, 2))
     parts.append(ps('garnish', 'gloss_black', R(0.0, 1.1, 1.3, 0.09, 0.03), body, 'x-', 0.004))
@@ -156,7 +151,20 @@ def build_cabin():
     return parts
 
 
-for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin, gaps):
+def pockets():
+    R = k.rounded
+    out = [(R(0.0, 0.88, 0.96, 0.34, 0.04), 'x+', 0.06, 'gloss_black')]
+    for sgn in (1, -1):
+        def side(pts):
+            o = [(sgn * u, v) for (u, v) in pts]
+            return o if sgn > 0 else o[::-1]
+        out.append((side(R(0.73, 0.94, 0.44, 0.16, 0.03)), 'x+', 0.05, 'head_house'))
+        out.append((side(R(0.7, 0.6, 0.14, 0.07, 0.03)), 'x+', 0.04, 'gloss_black'))
+        out.append((side(R(0.88, 1.0, 0.12, 0.36, 0.04)), 'x-', 0.035, 'tail_lens'))
+    return out
+
+
+for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin, gaps, pockets):
     setattr(k, f.__name__, f)
 
 if __name__ == '__main__':

@@ -367,6 +367,87 @@ def cut_gaps(body, half=0.0028, depth=0.0035):
     bm.free()
 
 
+# ---- lamp and intake pockets ------------------------------------------------------
+# A real lamp or intake sits in a hole in the body: each pocket is the outline pushed `depth`
+# into the skin (boolean), its walls in `mat`; the lamp parts are projected onto its floor
+# afterwards, so they read as set in, not painted on.
+def pockets():
+    out = []
+    for s in (1, -1):
+        def side(pts):
+            o = [(s * u, v) for (u, v) in pts]
+            return o if s > 0 else o[::-1]
+        out.append((side(rounded(0.55, 0.405, 0.4, 0.09, 0.03, skew=0.3)), 'x+', 0.05, 'gloss_black'))
+        out.append((side([(0.56, 0.32), (0.7, 0.3), (0.68, 0.21), (0.58, 0.21)]), 'x+', 0.06, 'grille'))
+    out.append(([(-0.42, 0.32), (0.42, 0.32), (0.5, 0.2), (-0.5, 0.2)], 'x+', 0.07, 'grille'))
+    out.append((rounded(0.0, 0.72, 1.64, 0.1, 0.04), 'x-', 0.03, 'gloss_black'))
+    for ax in ('y-', 'y+'):
+        out.append((rounded(-0.73, 0.5, 0.4, 0.12, 0.045, skew=0.3), ax, 0.07, 'grille'))
+    return out
+
+
+def cut_pockets(body):
+    cutters = []
+    for (outline, axis, depth, mat) in pockets():
+        me = bpy.data.meshes.new('pocket')
+        mat_slots(me, [mat])
+        bm = bmesh.new()
+        ring_o, ring_i = [], []
+        for (u, v) in outline:
+            if axis == 'x+':
+                co = (L2 + 0.4, u, v)
+            elif axis == 'x-':
+                co = (-L2 - 0.4, u, v)
+            else:
+                co = (u, -1.4 if axis == 'y-' else 1.4, v)
+            ring_o.append(bm.verts.new(co))
+            ring_i.append(bm.verts.new(co))
+        n = len(outline)
+        bm.faces.new(ring_o)
+        bm.faces.new(ring_i[::-1])
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((ring_o[i], ring_o[j], ring_i[j], ring_i[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(me)
+        bm.free()
+        ob = new_obj('pocket', me)
+        vg = ob.vertex_groups.new(name='inner')   # the verts were made in (outer, inner) pairs
+        vg.add([i for i in range(len(me.vertices)) if i % 2 == 1], 1.0, 'REPLACE')
+        sw = ob.modifiers.new('sw', 'SHRINKWRAP')
+        sw.target = body
+        sw.wrap_method = 'PROJECT'
+        sw.use_project_x = axis.startswith('x')
+        sw.use_project_y = axis.startswith('y')
+        sw.use_negative_direction = True
+        sw.use_positive_direction = True
+        sw.offset = 0.0
+        sw.vertex_group = 'inner'
+        apply_all(ob)
+        # the floor sits `depth` straight in along the view axis, so the walls run parallel to it and
+        # every lamp part projected along that axis lands on the floor, not on a wall
+        dv = {'x+': (-depth, 0, 0), 'x-': (depth, 0, 0), 'y-': (0, depth, 0), 'y+': (0, -depth, 0)}[axis]
+        for i, v in enumerate(ob.data.vertices):
+            if i % 2 == 1:
+                v.co.x += dv[0]
+                v.co.y += dv[1]
+        inner = [v.co for i, v in enumerate(ob.data.vertices) if i % 2 == 1]
+        missed = sum(1 for c in inner if (abs(c.x) > L2 + 0.1 if axis.startswith('x') else abs(c.y) > 1.2))
+        if missed:
+            print('pocket skipped (projection missed %d of %d):' % (missed, len(inner)), axis, outline[0])
+            bpy.data.objects.remove(ob)
+            continue
+        cutters.append(ob)
+    for c in cutters:
+        mod = body.modifiers.new('pocket', 'BOOLEAN')
+        mod.operation = 'DIFFERENCE'
+        mod.object = c
+        mod.solver = 'EXACT'
+        mod.material_mode = 'TRANSFER'
+        apply_all(body)
+        bpy.data.objects.remove(c)
+
+
 def project_shape(name, mat, outline, target, axis, offset=0.004, n=3):
     """A flat panel with the 2D outline (list of (u, v)) gridded and projected onto the body along
     -axis (shrinkwrap), lifted `offset` off it: lamps, grille, intakes. axis 'x+' front, 'x-' rear."""
@@ -435,7 +516,7 @@ def build_details(body):
         def side(pts):
             out = [(s * u, v) for (u, v) in pts]
             return out if s > 0 else out[::-1]
-        parts.append(project_shape('head_house', 'gloss_black', side(rounded(0.55, 0.405, 0.4, 0.09, 0.03, skew=0.3)), body, 'x+', 0.003))
+        parts.append(project_shape('head_house', 'head_house', side(rounded(0.55, 0.405, 0.38, 0.075, 0.03, skew=0.3)), body, 'x+', 0.003))
         parts.append(project_shape('head', 'head', side(rounded(0.55, 0.434, 0.38, 0.018, 0.009, skew=0.3)), body, 'x+', 0.007))
         for u in (0.48, 0.6):
             parts.append(project_shape('head', 'head', side(rounded(u, 0.392, 0.055, 0.04, 0.02)), body, 'x+', 0.006))
@@ -755,6 +836,7 @@ def main():
     body = build_body()
     apply_all(body)
     liners = cut_arches(body)
+    cut_pockets(body)
     # fewer triangles, the same silhouette; the edges between materials (glass, trim) stay put so the
     # window outlines stay clean, and the shut lines are cut after, crisp
     keep = body.vertex_groups.new(name='keep')
