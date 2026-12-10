@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.38.3 (2026-12-10): smashed beach props tumble whole
+Still wrong:
+- Not played on a phone. The canopy's stripes are a lighter tint of its color, not white.
+What:
+- A smashed umbrella, lounge chair or cooler no longer throws a plain block or pole: the whole model flies off along the hit and up (`launchPropPart`, `src/render/carparts.js`), in the color it had on the sand (`beachSmashColor`, `src/render/beachmesh.js`). An umbrella's striped canopy spins about its pole. A puff of sand goes up where it is hit and where it lands (`sandPuff`, `src/render/combatfx.js`), and it lies in the sand for 20 s.
+- Seen script `scripts/seen/beach-smash.mjs`: a car at 34 mph on the South Beach sand knocks over 2 umbrellas and 5 lounge chairs; pictures in flight and after (`docs/preview/seen-beach-smash-*.png`).
+- Test in `test/carparts.test.js`: each kind is thrown forward and up, rises over 1.2 m, lands once, flies along the hit and lies at rest; the umbrella spins.
+
+
 ## 0.38.2 (2026-12-10): beach umbrellas knock flying
 Still wrong:
 - Not played on a phone. The flying piece is the generic one (a pole for an umbrella, a block for a chair), not a model of the umbrella.

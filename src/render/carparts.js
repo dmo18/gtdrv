@@ -18,7 +18,29 @@ export const PART_EL0 = 35 * Math.PI / 180, PART_EL1 = 75 * Math.PI / 180; // la
 export const PARTS_MIN = 14, PARTS_MAXPER = 18;
 // Kinds. Every size has its thin axis on local y, so a part lies flat with
 // its rotation about x and z back at 0.
-export const PART = { chunk: 0, door: 1, wheel: 2, hood: 3, bumper: 4, panel: 5 };
+export const PART = { chunk: 0, door: 1, wheel: 2, hood: 3, bumper: 4, panel: 5, umbrella: 6, lounger: 7, cooler: 8 };
+// A smashed beach prop thrown whole (0.38.3): its model's kind by prop type (render/combatfx.js draws them).
+export const PROP_PART = { umbrella: PART.umbrella, lounger: PART.lounger, cooler: PART.cooler };
+
+// One whole beach prop knocked flying by a car moving (vx, vz): up and along
+// the hit, tumbling (an umbrella spins about its pole). Sizes are 1: the
+// drawn model is in meters. Returns the slot.
+export function launchPropPart(P, kind, x, z, vx, vz, hex, rng) {
+  const sp = Math.sqrt(vx * vx + vz * vz);
+  const k = Math.min(1, sp / 25);
+  const az = (sp > 0.1 ? Math.atan2(vz, vx) : rng.next() * 6.283) + (rng.next() - 0.5) * 0.7;
+  const light = kind === PART.umbrella ? 1 : kind === PART.cooler ? 0.8 : 0.6;
+  const h = (3 + 9 * k) * light, up = (3.5 + 4 * k) * (0.7 + 0.3 * light);
+  const y = kind === PART.umbrella ? 1.3 : 0.4;
+  const i = addPart(P, kind, x, y, z, Math.sqrt(h * h + up * up), Math.atan2(up, h), az, 1, 1, 1, hex, rng);
+  if (kind === PART.umbrella) {
+    // A spinning canopy: fast about the pole (local x), slower end over end.
+    P.wx[i] = (rng.next() < 0.5 ? -1 : 1) * (14 + rng.next() * 8);
+    P.wy[i] *= 0.4;
+    P.wz[i] = (rng.next() * 2 - 1) * 4;
+  }
+  return i;
+}
 const G = 9.8;
 const DRAG_GROUND = 6; // 1/s sliding to a stop
 const LAY_K = 10; // 1/s easing to lie flat
