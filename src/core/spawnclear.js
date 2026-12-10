@@ -7,6 +7,14 @@
 
 export const SPAWN_GAP = 0.6; // m kept clear round a car put down
 export const START_SAFE_M = 2.5; // m kept clear round the player's car at a start
+// Owner 2026-12-10: "when the game starts, the street in front shouldn't be
+// blocked by traffic". At every start and respawn the player's lane is
+// emptied LANE_AHEAD_M m ahead (and LANE_BACK_M behind): any car whose
+// footprint reaches into a strip LANE_HALF_W m either side of the player's
+// line goes. Cars parked at the curb (their inner side past the strip) stay.
+// Moving cars (a driver at the wheel) go from the lanes beside it too
+// (LANE_WIDE_W m either side), so the start is an open road.
+export const LANE_AHEAD_M = 90, LANE_BACK_M = 6, LANE_HALF_W = 1.9, LANE_WIDE_W = 5.5;
 
 // Do two heading boxes overlap? (separating axis test on the four axes)
 export function boxesOverlap(ax, az, ah, ahl, ahw, bx, bz, bh, bhl, bhw) {
@@ -65,6 +73,30 @@ export function clearAroundCar(game, pv, remove, gap = START_SAFE_M) {
     if (!o || o === pv || o.removed || o.driver === 'player' || (o.y || 0) > 5) continue;
     if (o.garageEntry || o.home || o.svcHome) continue;
     if (!boxesOverlap(pv.x, pv.z, pv.heading || 0, halfL(pv) + gap, halfW(pv) + gap, o.x, o.z, o.heading || 0, halfL(o), halfW(o))) continue;
+    remove(o);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * The start and respawn: every vehicle reaching into the player's lane
+ * strip ahead of `pv` (LANE_AHEAD_M m on, LANE_HALF_W m either side of its
+ * line; LANE_WIDE_W for a car with a driver) is taken away, with the same keeps as clearAroundCar (own garage
+ * cars, safehouse bays, the player's own). Returns how many went.
+ */
+export function clearLaneAhead(game, pv, remove, ahead = LANE_AHEAD_M, side = LANE_HALF_W, wide = LANE_WIDE_W) {
+  if (!pv || !game || !game.vehicles) return 0;
+  const h = pv.heading || 0, c = Math.cos(h), s = Math.sin(h);
+  const hl = (ahead + LANE_BACK_M) / 2, mid = (ahead - LANE_BACK_M) / 2;
+  const cx = pv.x + c * mid, cz = pv.z + s * mid;
+  const vs = game.vehicles;
+  let n = 0;
+  for (let i = vs.length - 1; i >= 0; i--) {
+    const o = vs[i];
+    if (!o || o === pv || o.removed || o.driver === 'player' || (o.y || 0) > 5) continue;
+    if (o.garageEntry || o.home || o.svcHome) continue;
+    if (!boxesOverlap(cx, cz, h, hl, o.driver ? wide : side, o.x, o.z, o.heading || 0, halfL(o), halfW(o))) continue;
     remove(o);
     n++;
   }

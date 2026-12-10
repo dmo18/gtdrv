@@ -23,7 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
-import { clearAroundCar, START_SAFE_M } from '../core/spawnclear.js';
+import { clearAroundCar, clearLaneAhead, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
 import {
@@ -404,6 +404,25 @@ export function createSession(game, storage) {
     return true;
   }
 
+  // Where the next start puts the player (the saved place when Continue is
+  // offered, else Play's spot): the street tiles there are built behind the
+  // title (game.js), so play never opens on bare blocks.
+  function playSpot(out) {
+    const s = game.progress && game.progress.session;
+    if (s && canContinue() && Number.isFinite(s.x) && Number.isFinite(s.z)) {
+      out.x = s.x;
+      out.z = s.z;
+      return out;
+    }
+    const at = startSpot(city, out);
+    const home = { x: 0, z: 0, heading: 0, sx: NaN, sz: NaN, sh: 0 };
+    if (game.homeSpot && game.homeSpot(home) && Number.isFinite(home.sx) && Number.isFinite(home.sz)) {
+      at.x = home.sx;
+      at.z = home.sz;
+    }
+    return at;
+  }
+
   function quietAt(x, z) {
     game.quietUntil = (game.time || 0) + QUIET_S;
     if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(x, z, QUIET_CLEAR_M);
@@ -412,6 +431,8 @@ export function createSession(game, storage) {
     // Whatever else still stands on or right beside the player's car goes
     // (core/spawnclear.js): no car is ever stuck onto it at a start.
     clearAroundCar(game, game.player.vehicle, (v) => game.removeVehicle(v), START_SAFE_M);
+    // And the road ahead is open: nothing in the player's lane (core/spawnclear.js).
+    clearLaneAhead(game, game.player.vehicle, (v) => game.removeVehicle(v));
   }
   // The guided start (core/introreel.js) used up part of the first quiet
   // minute with the player standing: when it ends the whole minute starts again, where the player is.
@@ -483,6 +504,8 @@ export function createSession(game, storage) {
     p.x = a.x;
     p.z = a.z;
     p.heading = a.heading;
+    // The arrival is a start too: quiet streets and an open lane there.
+    quietAt(a.x, a.z);
     if (game.snapCam) game.snapCam();
     return true;
   }
@@ -614,6 +637,7 @@ export function createSession(game, storage) {
     flight,
     garage,
     canContinue,
+    playSpot,
     continueSaved,
     startFresh,
     rearmQuiet,

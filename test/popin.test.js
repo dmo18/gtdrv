@@ -229,7 +229,7 @@ test('Continue in a car: the cars stuck on either side of it are cleared and the
     assert.equal(boxesOverlap(pv.x, pv.z, pv.heading, pv.spec.length / 2 + START_SAFE_M, pv.spec.width / 2 + START_SAFE_M, o.x, o.z, o.heading, o.spec.length / 2, o.spec.width / 2), false, o.spec.id + ' still against the player');
   }
   assert.ok(left.removed && right.removed, 'the cars on both sides are gone');
-  assert.ok(!ahead.removed, 'a car 40 m ahead is not touched by the clear (the quiet start handles traffic)');
+  assert.ok(ahead.removed, 'a car 40 m ahead in the player\'s lane is gone (owner 2026-12-10: the street ahead is open)');
   assert.ok(g.quietUntil > g.time, 'the quiet start runs on Continue');
 });
 
