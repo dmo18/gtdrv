@@ -35,6 +35,19 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/sunchaser.gen.js | Sunchaser grand tourer (reward car) mesh | scripts/blender/sunchaser.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/fieldhand.gen.js | Fieldhand pickup mesh | scripts/blender/fieldhand.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tidewinder.gen.js | Tidewinder reward pickup mesh (light bar, roll bar) | scripts/blender/fieldhand.py (TIDEWINDER=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/cartway.gen.js | Cartway cargo van mesh | scripts/blender/cartway.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/shoreline.gen.js | Shoreline open-top beach cruiser mesh | scripts/blender/shoreline.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/sandpiper.gen.js | Sandpiper crossover mesh | scripts/blender/sandpiper.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/avenel.gen.js | Avenel midsize sedan mesh | scripts/blender/avenel.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/homestead.gen.js | Homestead minivan mesh | scripts/blender/homestead.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/ironbark.gen.js | Ironbark long-bed crew cab mesh | scripts/blender/fieldhand.py (IRONBARK=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/nightheron.gen.js | Night Heron reward super sedan mesh | scripts/blender/nightheron.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/stockman.gen.js | Stockman box truck mesh | scripts/blender/stockman.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/crosstown.gen.js | Crosstown city bus mesh | scripts/blender/crosstown.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/larkfield.gen.js | Larkfield school bus mesh | scripts/blender/larkfield.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/plainsman.gen.js | Plainsman semi tractor mesh | scripts/blender/plainsman.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/cab.gen.js | Brigham Cab taxi mesh | scripts/blender/brigham.py (CAB=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/patrol.gen.js | Brigham Patrol police car mesh | scripts/blender/brigham.py (PATROL=1) | Palmjacked team | Original | 2026-12-10 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.

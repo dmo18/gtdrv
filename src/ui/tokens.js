@@ -87,6 +87,7 @@ export const UI_ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   key: '<path d="M5 6h3M5 12h3M5 18h3M11 6h8M11 12h8M11 18h8"/>',
+  teleport: '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',
   travel: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   car: '<path d="M3 16.5v-3.2l2.6-1 2.2-4.1h7.6l3.1 4.1 2.5 1v3.2M9.6 16.5h4.8M8.6 12.3h9.6"/><circle cx="7.3" cy="16.7" r="2.1"/><circle cx="16.7" cy="16.7" r="2.1"/>',
