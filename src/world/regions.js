@@ -102,13 +102,14 @@ export const REGIONS = [
     links: [
       L('downtown-beach-macarthur', 'miami-downtown', 'MacArthur Causeway', 1400, 176),
       L('north-beach-tuttle', 'miami-north', 'Julia Tuttle Causeway', 1400, -3392),
-      // The way back into South Beach (A1): 5th Street west of the slice
-      // (arrive westbound), Dade Boulevard west of it (below).
-      T('sb-beach-5th', 'south-beach', '5th Street', 4250, 608, Math.PI),
-      // (2026-12-06: South Beach reaches Mid-Beach, so its second link is
-      // Dade Boulevard at its west edge, not Collins Avenue at 17th Street;
-      // the twin's arrival drives west, out of South Beach.)
-      T('sb-beach-dade', 'south-beach', 'Dade Boulevard', 4192, -1678, 2.59),
+      // The ways back into South Beach (A1). 2026-12-10: the slice reaches
+      // the real bay shore (x0 3150), so its links are the MacArthur
+      // Washington Avenue at its south edge (arrive southbound, out of
+      // the slice; the MacArthur Causeway and Alton Road carriageways are
+      // joined at the cut, no road end) and the Venetian Causeway (Venetian Way) at its
+      // west edge (arrive westbound), not 5th Street and Dade Boulevard.
+      T('sb-beach-washington', 'south-beach', 'Washington Avenue', 4573, 760, Math.PI / 2),
+      T('sb-beach-venetian', 'south-beach', 'Venetian Way', 3050, -1263, Math.PI),
     ],
   },
   {
@@ -158,7 +159,17 @@ export const REGIONS = [
   // Last in the table, so overlap rules of the older regions stay as
   // they were (regionsAt, regionOfPoint).
   {
-    id: 'south-beach', name: 'South Beach', crop: { x0: 4317, z0: -4575, x1: 6300, z1: 690 },
+    // 2026-12-10 (owner: the map must be real; there was no bay to drive a
+    // boat on): west to x0 3150, past the real Biscayne Bay shore (West
+    // Avenue, Sunset Harbor, Belle Isle and the Sunset Islands are in;
+    // the cut beyond is the real bay). x0 crosses the Julia Tuttle
+    // Causeway, the Venetian Causeway and Rivo Alto's Island Avenue square
+    // on; no street runs along it. 5934 to 8254 buildings (budget 10500).
+    id: 'south-beach', name: 'South Beach', crop: { x0: 3150, z0: -4575, x1: 6300, z1: 690 },
+    // Hand content the slice now holds but the Beach preview owns (each
+    // adventure, garage and locked route is in one region only; the Beach
+    // Mile needs the Sandbar adventure, which lies outside the slice).
+    leaves: ['a-beach-mile', 'g-beach', 'street-x-beach'],
     // (A1c: re-snapped 1.2 m east: Ocean Drive parks on its west curb only, 6.3 m wide.)
     start: { street: 'Ocean Drive', x: 4959.1, z: -124.3, heading: 1.766 },
     // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
@@ -187,8 +198,8 @@ export const REGIONS = [
     // past the Beach preview's crop, and the Julia Tuttle Causeway is a
     // dropped freeway on the island).
     links: [
-      L('sb-beach-5th', 'miami-beach', '5th Street', 4317, 630),
-      L('sb-beach-dade', 'miami-beach', 'Dade Boulevard', 4317, -1756),
+      L('sb-beach-washington', 'miami-beach', 'Washington Avenue', 4573, 690),
+      L('sb-beach-venetian', 'miami-beach', 'Venetian Way', 3150, -1270),
     ],
   },
 ];

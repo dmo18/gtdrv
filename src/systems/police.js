@@ -39,7 +39,7 @@ import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
   createHeat, resetHeat, updateHeat, updateCatch, bustFine, escapeReward, HEAVY_SPEEDING,
-  CORNER_DIST, CORNER_TIME, BUST_ARREST,
+  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R,
 } from '../core/heat.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
 
@@ -1473,7 +1473,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const near = [];
   const facts = {
     speeding: 0, crashedTraffic: false, passedCop: false, startledPed: false, seenByPolice: false,
-    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, hiding: false,
+    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, close: false, hiding: false,
   };
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
@@ -2659,7 +2659,16 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       // The helicopter's beam keeps the escape clock slow; lying low (stopped,
       // out of every unit's sight) runs it faster (core/heat.js).
       facts.spotted = !!(heliPilot && heliPilot.sees);
-      facts.hiding = playerSpeedOf(game) < 1;
+      // A chasing unit close by (core/heat.js CLOSE_R): no lying low under its nose.
+      let close = false;
+      for (let i = 0; i < cars.length && !close; i++) {
+        const v = cars[i];
+        if (v.role === 'leave' || v.role === 'dead' || v.removed) continue;
+        const dx = v.x - p.x, dz = v.z - p.z;
+        if (dx * dx + dz * dz < CLOSE_R * CLOSE_R) close = true;
+      }
+      facts.close = close;
+      facts.hiding = !close && playerSpeedOf(game) < 1;
       const seenNow = facts.seenByPolice;
       // Hideout (docs/DESIGN_PLAY.md 3.4): stars on, no car, officer or
       // helicopter has the player in sight, slow in a safehouse's bay or at

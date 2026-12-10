@@ -23,6 +23,13 @@ const NEAR = [];
 //     open ground (a parking lot) with the tanks parked side by side.
 export const CRAFT_PLACES = {
   'south-beach': {
+    piers: [
+      // Sunset Harbor, by Purdy Avenue and 18th Street: the real marina on
+      // the Biscayne Bay shore. A pier straight out west into the bay, with
+      // a seaplane at its end (the bay is 600 m and more wide here and runs
+      // 4 km north and south).
+      { label: 'Sunset Harbor Marina', from: { x: 3530, z: -1530 }, dx: -1, dz: 0, boats: ['speedboat', 'yacht', 'jetski', 'fisher'], seaplane: true },
+    ],
     docks: [
       // Indian Creek by 41st Street: the real creek between Indian Creek
       // Drive and Pine Tree Drive, about 60 to 120 m wide, lined with
@@ -37,6 +44,30 @@ export const CRAFT_PLACES = {
     ],
   },
 };
+
+// A seaplane berth beside a pier (any pier rect, axis-aligned, running
+// out to sea along (dx, dz)): fuselage along the deck near its far end,
+// SEAPLANE_OFF m from the deck edge (the side exit, width / 2 + 0.8 m
+// from the center, lands about a meter in on the deck; the high wing
+// passes over the rail), clear of the moored boats, open water ahead.
+// Returns an aircraft spot or null.
+export const SEAPLANE_OFF = 5.6;
+export function seaplaneBerth(city, pier, dx, dz) {
+  const half = dx ? (pier.z1 - pier.z0) / 2 : (pier.x1 - pier.x0) / 2;
+  const ex = dx ? (dx > 0 ? pier.x1 : pier.x0) : (pier.x0 + pier.x1) / 2;
+  const ez = dz ? (dz > 0 ? pier.z1 : pier.z0) : (pier.z0 + pier.z1) / 2;
+  const px = -dz, pz = dx;
+  for (const side of [1, -1]) {
+    const x = r1(ex - dx * 4.8 + px * side * (half + SEAPLANE_OFF)), z = r1(ez - dz * 4.8 + pz * side * (half + SEAPLANE_OFF));
+    if (city.shoreDist(x, z) > -6) continue;
+    if ((city.boatSpots || []).some((b) => hyp(b.x - x, b.z - z) < 12)) continue;
+    let open = true;
+    for (let d = 10; d <= 120 && open; d += 10) if (city.shoreDist(x + dx * d, z + dz * d) > -8) open = false;
+    if (!open) continue;
+    return { x, z, heading: Math.atan2(dz, dx), spec: 'seaplane' };
+  }
+  return null;
+}
 
 const rectDist = (r, x, z) => hyp(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 
@@ -161,13 +192,56 @@ export function findBacklot(city, place) {
   return null;
 }
 
-// Adds the region's docks and backlots to the city (piers, boatSpots,
+// A pier straight out from `from` along (dx, dz) (an axis): walks to the
+// water line, then LEN m out (8 m back on land), boats on both sides as
+// the hand piers (miami.js addPier). Returns { pier, boats, x, z } or null
+// when there is no water within 120 m or the bank end is built on.
+export function straightPier(city, place) {
+  const { from, dx, dz, boats = [], label } = place;
+  let x = from.x, z = from.z;
+  for (let k = 0; k < 60 && city.shoreDist(x, z) > 0; k++) { x += dx * 2; z += dz * 2; }
+  if (city.shoreDist(x, z) > 0) return null;
+  const LEN = 64, HALF = 2.6;
+  const ex = x + dx * LEN, ez = z + dz * LEN;
+  const bx = x - dx * 8, bz = z - dz * 8;
+  const pier = dx
+    ? { x0: Math.min(bx, ex), x1: Math.max(bx, ex), z0: z - HALF, z1: z + HALF }
+    : { x0: x - HALF, x1: x + HALF, z0: Math.min(bz, ez), z1: Math.max(bz, ez) };
+  for (let d = 12; d <= LEN + 30; d += 6) if (city.shoreDist(x + dx * d, z + dz * d) > -2) return null;
+  city.buildingsNear(pier.x0 - 1, pier.z0 - 1, pier.x1 + 1, pier.z1 + 1, NEAR);
+  if (NEAR.length) return null;
+  pier.label = label;
+  const spots = boats.map((spec, k) => {
+    const side = k % 2 ? 1 : -1;
+    const d = 22 + Math.floor(k / 2) * 18;
+    const off = HALF + 3.2;
+    return { x: r1(dx ? x + dx * d : x + side * off), z: r1(dx ? z + side * off : z + dz * d), heading: Math.atan2(dz, dx), spec };
+  });
+  return { pier, boats: spots, x: r1(x), z: r1(z), dx, dz };
+}
+
+// Adds the region's piers, docks and backlots to the city (piers, boatSpots,
 // tankSpots, pois). Idempotent (city.craftPlaces).
 export function placeRegionCraft(city) {
   const region = city && city.region;
   const t = region && CRAFT_PLACES[region.id];
   if (!t || city.craftPlaces) return city;
-  city.craftPlaces = { docks: [], backlots: [] };
+  city.craftPlaces = { piers: [], docks: [], backlots: [] };
+  for (const place of t.piers || []) {
+    const p = straightPier(city, place);
+    if (!p) continue;
+    city.piers.push(p.pier);
+    for (const b of p.boats) city.boatSpots.push(b);
+    city.pois.push({ type: 'marina', x: r1(p.x + p.dx * 20), z: r1(p.z + p.dz * 20), label: place.label });
+    if (place.seaplane) {
+      const sea = seaplaneBerth(city, p.pier, p.dx, p.dz);
+      if (sea) {
+        city.aircraftSpots.push(sea);
+        city.pois.push({ type: 'seaplane', x: sea.x, z: sea.z, label: 'Seaplane' });
+      }
+    }
+    city.craftPlaces.piers.push(p);
+  }
   for (const place of t.docks || []) {
     const d = findBankDock(city, place);
     if (!d) continue;

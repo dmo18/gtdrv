@@ -3,7 +3,8 @@
 // drives with the heat held at 1, 2 or 3 stars until a police car is 15 to
 // 60 m off with the player in its sight, then stops: stays at the wheel,
 // gets out and stands, or gets out and runs 4 s along the street at the
-// player's sprint (test/policechase.js runStop). From the stop the heat is
+// player's sprint (test/policechase.js runStop). The stop's premise is
+// checked again at rest (recheck): braking can carry the car out of sight. From the stop the heat is
 // the game's own (no new crimes). Before the fix: on foot at 2 and 3 stars
 // the officers stood 9 and 14 m off for good and nobody was ever caught; at
 // 1 star a car beside a player on foot sat there with nobody getting out;
@@ -24,7 +25,7 @@ for (const mode of ['car', 'foot', 'run']) {
     for (const level of [1, 2, 3]) {
       let stops = 0;
       for (const seed of SEEDS) {
-        const r = runStop({ region: 'south-beach', level, seed, foot: mode !== 'car', run: mode === 'run' ? 4 : 0, reach: REACH });
+        const r = runStop({ region: 'south-beach', level, seed, foot: mode !== 'car', run: mode === 'run' ? 4 : 0, reach: REACH, recheck: true });
         if (!r.stopped) continue;
         stops++;
         const tag = `${mode} L${level} seed ${seed} (stopped ${r.dStop} m from the nearest unit)`;

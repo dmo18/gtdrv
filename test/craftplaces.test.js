@@ -34,29 +34,42 @@ test('South Beach: a creek dock with jet skis and a film-set tank, each with its
   assert.equal(C.tankSpots.filter((t) => t.place === 'backlot').length, 1, 'a backlot tank');
   const types = new Set(C.pois.map((p) => p.type));
   for (const t of ['marina', 'seaplane', 'helipad', 'backlot']) assert.ok(types.has(t), `map icon ${t}`);
+  assert.equal(C.pois.filter((p) => p.type === 'marina').length, 3, 'Lummus Landing, Sunset Harbor, Indian Creek');
   for (const p of C.pois) assert.ok(!/[–—]/.test(p.label || ''), 'no long dashes in labels');
 });
 
-test('the seaplane at Lummus Landing is boarded from the deck, gets off the deck and takes off from open water', () => {
-  const s = C.aircraftSpots.find((a) => a.spec === 'seaplane');
-  const pier = C.piers.find((p) => p.label === 'Lummus Landing');
-  const a = createAircraft('seaplane', s.x, s.z, s.heading);
-  const world = { collision: createCollisionWorld(), city: C };
-  stepAircraft(a, null, 1 / 60, world);
-  assert.equal(a.onWater, true);
-  // Standing on the deck nearest the plane.
-  const w = createWalker(Math.max(pier.x0 + 1, Math.min(pier.x1 - 1, a.x)), Math.max(pier.z0 + 1, Math.min(pier.z1 - 1, a.z)));
-  assert.equal(findEnterable(w, [a], 3.2), a, 'in reach from the deck');
-  const out = exitPosition(a, world);
-  assert.ok(out.ok, 'steps out onto the deck');
-  a.driver = 'player';
-  let lift = null;
-  for (let i = 0; i < 60 * 40 && lift === null; i++) {
-    stepAircraft(a, { steer: 0, pitch: 0.3, throttle: 1, brake: 0 }, 1 / 60, world);
-    if (!a.onGround && a.y > 2) lift = Math.hypot(a.x - s.x, a.z - s.z);
+test('each seaplane is boarded from its deck, gets off onto the deck and takes off from open water', () => {
+  const seas = C.aircraftSpots.filter((a) => a.spec === 'seaplane');
+  assert.equal(seas.length, 2, 'Lummus Landing and Sunset Harbor');
+  for (const s of seas) {
+    // The pier it is moored by.
+    const pier = C.piers.find((p) => Math.hypot(Math.max(p.x0, Math.min(p.x1, s.x)) - s.x, Math.max(p.z0, Math.min(p.z1, s.z)) - s.z) < 9);
+    assert.ok(pier, `a pier by the seaplane at ${s.x}, ${s.z}`);
+    const a = createAircraft('seaplane', s.x, s.z, s.heading);
+    const world = { collision: createCollisionWorld(), city: C };
+    stepAircraft(a, null, 1 / 60, world);
+    assert.equal(a.onWater, true);
+    // Standing on the deck nearest the plane.
+    const w = createWalker(Math.max(pier.x0 + 1, Math.min(pier.x1 - 1, a.x)), Math.max(pier.z0 + 1, Math.min(pier.z1 - 1, a.z)));
+    assert.equal(findEnterable(w, [a], 3.2), a, `in reach from ${pier.label}`);
+    assert.ok(exitPosition(a, world).ok, 'steps out onto the deck');
+    a.driver = 'player';
+    let lift = null;
+    for (let i = 0; i < 60 * 40 && lift === null; i++) {
+      stepAircraft(a, { steer: 0, pitch: 0.3, throttle: 1, brake: 0 }, 1 / 60, world);
+      if (!a.onGround && a.y > 2) lift = Math.hypot(a.x - s.x, a.z - s.z);
+    }
+    assert.ok(lift !== null && lift < 600, `${pier.label}: lifted off after ${lift} m`);
+    assert.ok(!a.wrecked);
   }
-  assert.ok(lift !== null && lift < 600, `lifted off after ${lift} m`);
-  assert.ok(!a.wrecked);
+});
+
+test('Sunset Harbor Marina on the real bay shore, with open bay to cruise', () => {
+  const p = C.piers.find((q) => q.label === 'Sunset Harbor Marina');
+  assert.ok(p);
+  // The bay west of it: water 500 m out and 1.5 km north and south.
+  for (const [dx, dz] of [[-500, 0], [-300, -1500], [-300, 1500]]) assert.ok(C.shoreDist(p.x0 + dx, (p.z0 + p.z1) / 2 + dz) < -20, `bay at ${dx}, ${dz}`);
+  assert.ok(C.boatSpots.filter((b) => Math.hypot(b.x - (p.x0 + p.x1) / 2, b.z - p.z0) < 50).length >= 4);
 });
 
 test('a boat at the creek dock drives off up the creek', () => {

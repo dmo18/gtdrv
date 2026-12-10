@@ -26,27 +26,30 @@ test('the slice is the default and holds its start on Ocean Drive at 10th Street
   // About 1,200 by 2,150 m, 22 km of road or more (2.4 measured 22.3 km).
   // (2026-12-06: grown north to 46th Street, about 2,000 by 5,250 m:
   // 73.6 km of road and 3,807 buildings measured.)
+  // (2026-12-10: west to the bay shore, x0 3150, about 3,150 by 5,250 m:
+  // 115.5 km of road measured.)
   let km = 0;
   for (const e of city.edges) km += e.length / 1000;
-  assert.ok(km > 70 && km < 80, `${km.toFixed(1)} km of road`);
+  assert.ok(km > 110 && km < 120, `${km.toFixed(1)} km of road`);
   assert.ok(city.buildings.length > 3500, `${city.buildings.length} buildings`);
 });
 
 // (2026-12-06: the slice reaches 46th Street, past the Beach preview's
-// north edge, so its second link is Dade Boulevard at its west edge, not
-// Collins Avenue at its old north edge.)
-test('both links: 5th Street west and Dade Boulevard west, pads in the crop, arrivals facing in', () => {
+// north edge, so its second link is Dade Boulevard at its west edge.
+// 2026-12-10: it reaches the bay shore, so the links are Washington Avenue
+// at its south edge and the Venetian Causeway at its west edge.)
+test('both links: Washington Avenue south and the Venetian Causeway west, pads in the crop, arrivals facing in', () => {
   const pads = city.travelPads;
-  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-beach-5th', '5th Street', 'miami-beach'], ['sb-beach-dade', 'Dade Boulevard', 'miami-beach']]);
-  const [w, n] = pads;
+  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-beach-washington', 'Washington Avenue', 'miami-beach'], ['sb-beach-venetian', 'Venetian Way', 'miami-beach']]);
+  const [s, w] = pads;
+  assert.equal(city.roadEnds[s.end].side, 'z1');
   assert.equal(city.roadEnds[w.end].side, 'x0');
-  assert.equal(city.roadEnds[n.end].side, 'x0');
   for (const p of pads) {
     assert.ok(inCrop(p.x, p.z, -2) && inCrop(p.arrive.x, p.arrive.z, 10), p.id);
     assert.ok(city.onRoad(p.arrive.x, p.arrive.z), p.id);
   }
-  assert.ok(Math.cos(w.arrive.heading) > 0.9, '5th Street arrival eastbound');
-  assert.ok(Math.cos(n.arrive.heading) > 0.8, 'Dade Boulevard arrival eastbound');
+  assert.ok(Math.sin(s.arrive.heading) < -0.9, 'Washington Avenue arrival northbound');
+  assert.ok(Math.cos(w.arrive.heading) > 0.9, 'Venetian Causeway arrival eastbound');
   // The twins in the Beach preview lead back, out of the slice.
   const beach = regionCity('miami-beach');
   for (const p of pads) {
@@ -62,7 +65,8 @@ test('every edge in the crop has a limit from 2.5 (the tag, else by name and cla
     const a = city.nodes[e.a], b = city.nodes[e.b];
     if (!inCrop((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
     n++;
-    assert.ok(e.mph >= 15 && e.mph <= 45, `${e.name} ${e.cls} ${e.mph}`);
+    // (The Julia Tuttle Causeway, in the slice since 2026-12-10, is tagged 55.)
+    assert.ok(e.mph >= 15 && e.mph <= (e.name === 'Julia Tuttle Causeway' ? 55 : 45), `${e.name} ${e.cls} ${e.mph}`);
   }
   assert.ok(n > 200, `${n} edges`);
   assert.equal(limitMph({ name: 'Ocean Drive', cls: 'tertiary', mph: 0 }), 20);

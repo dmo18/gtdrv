@@ -25,7 +25,16 @@ const inStyleBox = (x, z) => x >= STRIP_BOX.x0 - STYLE_PAD && x <= STRIP_BOX.x1 
 // no work on them, their pins stay).
 export const NORTH_BOX = { x0: STRIP_BOX.x0 - STYLE_PAD, z0: -5600, x1: STRIP_BOX.x1 + 1300, z1: STRIP_BOX.z0 - STYLE_PAD };
 const inNorthBox = (x, z) => x >= NORTH_BOX.x0 && x <= NORTH_BOX.x1 && z >= NORTH_BOX.z0 && z < NORTH_BOX.z1;
-const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z));
+// West of the style and north boxes (2026-12-10: the South Beach slice
+// reaches the real Biscayne Bay shore): the west rows (WEST rules below)
+// dress West Avenue, Sunset Harbor, Belle Isle and the Sunset Islands, in a
+// build that reaches past the style box (city.sbWest: the slice). The
+// Beach preview and the whole box keep their old look there.
+export const WEST_BOX = { x0: 2900, z0: NORTH_BOX.z0, x1: STRIP_BOX.x0 - STYLE_PAD, z1: STRIP_BOX.z1 + STYLE_PAD };
+const inWestBox = (x, z) => x >= WEST_BOX.x0 && x < WEST_BOX.x1 && z >= WEST_BOX.z0 && z <= WEST_BOX.z1;
+/** True where a styled point takes the west rows (the bay side). */
+export const sbWestAt = (city, x, z) => !!city.sbWest && inWestBox(x, z);
+const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z)) || sbWestAt(city, x, z);
 /** True where the district rules dress the place (the style box, and the north box in a build that reaches it). */
 export const sbStyled = styled;
 /** True where a styled point takes the north rows (Mid-Beach). */
@@ -102,10 +111,20 @@ export const SB_DISTRICTS = {
     sign: 'house numbers on the gate, no shop signs', tree: 'tree',
     furniture: 'hedges, low walls and gates, cars in the drives', lighting: 'street lamps under the trees',
   },
+  // The west rows (the bay side, 2026-12-10): West Avenue and Sunset
+  // Harbor, then the islands in the bay.
+  westave: {
+    name: 'West Avenue towers and Sunset Harbor', styles: ['stucco'], palette: [0xf7f4ec, 0xf2f0e6, 0xfbf8f0, 0xe9eef2, 0xfbe9d0, 0xdfeaf0, 0xcfeef5], maxH: 60, floors: [3, 16],
+    sign: 'names on the canopies, shop boards on Purdy Avenue', tree: 'palm',
+    furniture: 'hedged drives, bike racks, cafe tables at Sunset Harbor', lighting: 'street lamps, lit lobbies and balconies over the bay',
+  },
+  bayhomes: {
+    name: 'Belle Isle and the Sunset Islands', styles: ['stucco'], palette: [0xf7f4ec, 0xf2f0e6, 0xfbe9d0, 0xf4d3e2, 0xdfeaf0, 0xe9e2d0, 0xf6c9c0], maxH: 40, floors: [1, 3],
+    sign: 'house numbers on the gate, no shop signs', tree: 'palm',
+    furniture: 'hedges, gates and walls, boats at the back docks', lighting: 'street lamps under the palms',
+  },
 };
 export const SB_DISTRICT_IDS = Object.keys(SB_DISTRICTS);
-// Not in this map (it ends at Meridian Avenue): Alton Road, West Avenue
-// and the marina and bay side. They get a row when the map grows west.
 
 // The part of segment a-b inside STRIP_BOX (Liang-Barsky), into OUT as
 // [ax, az, bx, bz]; false when none. The districts are a rule of the
@@ -179,9 +198,27 @@ function streetZ(city, name) {
  */
 export function sbDistricts(city) {
   const south = southDistricts(city);
-  if (!city.sbNorth) return south;
-  const north = northDistricts(city);
-  return (x, z) => (inNorthBox(x, z) ? north(x, z) : south(x, z));
+  const north = city.sbNorth ? northDistricts(city) : null;
+  const west = city.sbWest ? westDistricts(city) : null;
+  if (!north && !west) return south;
+  return (x, z) => (west && inWestBox(x, z) ? west(x, z) : north && inNorthBox(x, z) ? north(x, z) : south(x, z));
+}
+
+/**
+ * The west rows (z grows south), west of the style and north boxes in a
+ * build that reaches them:
+ *   north of Dade Boulevard (the Sunset Islands)              bayhomes
+ *   110 m or more west of West Avenue (Belle Isle, the bay)    bayhomes
+ *   the rest (West Avenue, Sunset Harbor, Alton Road)          westave
+ */
+function westDistricts(city) {
+  const wa = streetLine(city, 'West Avenue', WEST_BOX);
+  return (x, z) => {
+    if (z < -1750) return 'bayhomes';
+    const xw = wa(z);
+    if (Number.isFinite(xw) && x < xw - 110) return 'bayhomes';
+    return 'westave';
+  };
 }
 
 /**

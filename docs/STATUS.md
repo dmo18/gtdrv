@@ -4,6 +4,19 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.43.0 (2026-12-10): South Beach reaches the real bay, with Sunset Harbor Marina
+Still wrong:
+- Not played on a phone. The bay homes and West Avenue towers use the generic stucco kit, not their own looks. The Venetian Way and Washington Avenue are now the two ways to the Miami Beach preview (MacArthur's joined carriageways leave no road end at the cut).
+What:
+- Asked for: the plain filler land west of Alton Road went against the real-map rule. The South Beach slice now runs west to x 3150 (was 4317), so the real Biscayne Bay shore, West Avenue, Sunset Harbor and the nearest bay islands come from the map data (`src/world/regions.js`, data rebuilt by `scripts/split-map.mjs`). About 8,250 buildings (was 5,900, budget 10,500); node build 0.61 s (was 0.46 s).
+- Sunset Harbor Marina (`src/world/craftplaces.js` straightPier): a 64 m pier into the bay with a speedboat, a yacht, a jet ski, a fishing boat and a seaplane moored alongside, on the map as a marina.
+- Street looks west of the style box (`src/world/sbstyle.js` WEST_BOX, `sbkit.js`): West Avenue mid-rise stucco and low bay homes with palms.
+- Region content that runs over several regions (adventures, garages, routes) honors `region.leaves` so the wider slice does not double them.
+- Streets tagged under 15 mph in OSM (Lenox Court, 5 mph) drive at 15.
+- Police: a unit within 120 m keeps the stars from cooling (`core/heat.js` CLOSE_R), so the stars no longer run out with a cruiser in sight.
+- Police stop test (`test/policechase.js` runStop): the stop's premise (a unit 15 to 60 m off, in sight, none nearer) is checked again once the car is at rest, and the run picks another stop when braking carried it round a corner or let a unit run up beside. Limits unchanged.
+- Seen script `scripts/seen/bay-marina.mjs`: 4 boats and the seaplane within 80 m of the marina; pictures docs/preview/seen-bay-marina-*.png.
+- Re-pinned on purpose, with comments: region fingerprints and crop, the slice links, the street audit, yellow lines, junction islands, the generated ramps (a kicker and a leap), the E3 ferry stall wave.
 ## 0.42.1 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
 Still wrong:
 - Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
