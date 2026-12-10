@@ -406,9 +406,12 @@ test('parked cars fill the parking lots near the player (6 in the first view)', 
   const inView = parked.spots.filter((s) => s.vehicle && inFirstView(s.x, s.z, 80)).length;
   assert.ok(inView >= 6, `${inView} parked cars in the first view`);
   // A parking lot: its listed bays take cars when the player is close.
-  // (A downtown one: 0.46.0 the first listed lots are mapped port and works
-  // lots, a fifth full at noon.)
-  const bay = parked.spots.find((s) => s.lot && g.city.lotAt(s.x, s.z) && g.city.lotAt(s.x, s.z).district === 'downtown');
+  // (A downtown one among the most listed bays: 0.46 parking lots are the
+  // map's own, so many downtown bays now stand alone.)
+  const lotSpots = parked.spots.filter((s) => s.lot && g.city.lotAt(s.x, s.z) && g.city.lotAt(s.x, s.z).district === 'downtown');
+  const around = (b) => lotSpots.filter((s) => Math.hypot(s.x - b.x - 90, s.z - b.z) < 120).length;
+  let bay = lotSpots[0];
+  for (const s of lotSpots) if (around(s) > around(bay)) bay = s;
   assert.ok(bay, 'the map lists parking lot bays');
   // 0.13.8: at noon and 90 m off (was 70 m at 9 am). A listed bay now
   // takes a car by its lot's fill at the hour, as the drawn bays do (at

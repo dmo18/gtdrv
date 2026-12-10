@@ -209,9 +209,11 @@ const GRASS_COLOR = `
 		float rwC = sin( rwG.x * 0.71 + sin( rwG.y * 0.53 ) * 1.6 ) * sin( rwG.y * 0.67 + sin( rwG.x * 0.47 ) * 1.3 );
 		float rwDry = smoothstep( 0.15, 0.85, rwA * 0.7 + rwB * 0.3 );
 		float rwLush = smoothstep( 0.25, 0.85, - rwA * 0.75 + rwC * 0.25 );
-		diffuseColor.rgb *= ( 0.86 + 0.18 * rwB ) * ( 1.0 + 0.08 * rwC );
-		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.14, 1.02, 0.66 ), rwDry * 0.65 );
-		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.74, 0.87, 0.8 ), rwLush * 0.7 );
+		diffuseColor.rgb *= ( 0.82 + 0.24 * rwB ) * ( 1.0 + 0.1 * rwC );
+		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.16, 1.03, 0.62 ), rwDry * 0.85 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.7, 0.85, 0.8 ), rwLush * 0.85 );
+		// (0.46.2) A little less saturated: Miami turf, not a lime carpet from the air.
+		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.86 );
 	}`;
 
 // Ground detail (uRwGround, per material; docs in makeMaterials): world

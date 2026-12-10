@@ -555,6 +555,16 @@ function piecesOf(PS, list, nList, own, mainOf, byBuilding, cell) {
   }
 }
 
+// True when one of `spots` ({ x, z }) lies in the box.
+function holdsSpot(spots, x0, z0, x1, z1) {
+  if (!spots) return false;
+  for (let k = 0; k < spots.length; k++) {
+    const p = spots[k];
+    if (p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1) return true;
+  }
+  return false;
+}
+
 // Lot objects from the pieces (tiny or thin pieces become verge).
 function lotObjects(city, tmp, remap, lots, G, cell) {
   const B = city.buildings;
@@ -581,6 +591,11 @@ function lotObjects(city, tmp, remap, lots, G, cell) {
     // rules still type the land the map leaves open).
     if (city.parkingShare && type !== 'verge' && type !== 'site' && type !== 'airfield' && P.cls >= 5 && area >= CARPARK_MIN
       && city.parkingShare(lx0, lz0, lx1, lz1) >= 0.34) type = 'carpark';
+    // (0.46.2) Open land the map leaves open, with no building of its own
+    // and no parking area on it, is an open grass lot there (a vacant lot,
+    // as in Overtown), not a made-up parking lot.
+    // A lot that holds a service home's bays (city.pavedSpots) stays paved.
+    else if (city.parkingShare && type === 'carpark' && !b && !holdsSpot(city.pavedSpots, lx0, lz0, lx1, lz1)) type = 'grass';
     // A seeded 2 % of the large grass lots are building sites.
     // (Not on South Beach: no fenced building site among the hotels.)
     if (type === 'grass' && area >= 1500 && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';

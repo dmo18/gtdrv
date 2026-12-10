@@ -9,7 +9,7 @@ import { createTextures } from './textures.js';
 import { addBuilding, shade } from './buildings.js';
 import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
-import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND } from './lotmesh.js';
+import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T } from './lotmesh.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
@@ -836,8 +836,11 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       const xa = cx(i), xb = cx(i + 1);
       if (sum === 4) {
         if (LG && s === 1 && i + 1 < w && j + 1 < h && lotOwns(i, j)) { flush(i); continue; }
-        const pk = parkAt(xa, za), sd = beachAt(i, j);
-        const col = sd ? SAND_COL : LG && s > 1 ? FAR_LOT_COL[LG[j * s * w + i * s]] || (pk ? PARK : PAVE) : pk ? PARK : PAVE;
+        const lt = LG && s > 1 ? LG[j * s * w + i * s] : 0;
+        // (0.46.2) A far lawn lot is land (the grass picture and its
+        // patches), not paving tinted green.
+        const pk = parkAt(xa, za) || LAWN_GROUND_T[lt] === 1, sd = beachAt(i, j);
+        const col = sd ? SAND_COL : LAWN_GROUND_T[lt] ? LOT_GROUND.grass.col : lt ? FAR_LOT_COL[lt] || (pk ? PARK : PAVE) : pk ? PARK : PAVE;
         if (run >= 0 && (pk !== runPark || sd !== runSand || col !== runCol || i - run >= 24)) flush(i);
         if (run < 0) { run = i; runPark = pk; runCol = col; runSand = sd; }
         continue;
