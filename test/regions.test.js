@@ -165,7 +165,11 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // the Delano no longer a building site. Nodes and edges unchanged;
 // buildings, lots and lot grids follow. Was buildings 4f335a62, lots
 // 460f84fd, lotGrid 04f59927.
-const SB_PIN = { nodes: 'a1ccbde3', edges: '91e1315d', buildings: '9e692b4b', lots: 'd38f20ab', lotGrid: '28d5df0b' };
+// Bay shore re-pin (deliberate, 0.40.1): the slice grows west from x 4317
+// to 3150, so the real Biscayne Bay shore, West Avenue, Sunset Harbor and
+// the Venetian and Star islands are in. Every part follows. Was nodes
+// a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
+const SB_PIN = { nodes: 'b0488450', edges: '67c8248b', buildings: '0fca3840', lots: 'a7f11156', lotGrid: '7da750dc' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -205,7 +209,7 @@ test('the regions: exact crops, ids, names, the default; the five older ones are
     // the box's north edge into the north strip, regions.js NORTH_STRIP)
     // and east to the Atlantic (x1 5500 -> 6300), for the Grand Crescent and
     // Palm Rock.
-    [SLICE, 'South Beach', { x0: 4317, z0: -4575, x1: 6300, z1: 690 }],
+    [SLICE, 'South Beach', { x0: 3150, z0: -4575, x1: 6300, z1: 690 }],
   ]);
   // A1 re-pin (deliberate, 2.4): a new game starts in South Beach (was the
   // Beach since 0.9.0); Downtown is still the core.
@@ -387,7 +391,10 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
   // A1: the slice's two links are 5th Street west and Collins Avenue north (2.4).
   // (2026-12-06: Dade Boulevard west for Collins Avenue: the slice's north
   // edge is past the Beach preview's.)
-  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', '5th Street'], ['miami-beach', 'Dade Boulevard']]);
+  // (2026-12-10: grown west to the bay, the slice's cut roads are Washington
+  // Avenue south and the Venetian Way west; MacArthur's joined carriageways
+  // leave no road end at the new cut.)
+  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', 'Washington Avenue'], ['miami-beach', 'Venetian Way']]);
 });
 
 test('placement filter: a region is offered only what it holds; every hand place is in some region', () => {

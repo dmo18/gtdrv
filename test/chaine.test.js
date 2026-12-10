@@ -345,13 +345,17 @@ test('E3: a stalled ferry restarts the wave only, at half health; rams sink the 
     step(f); n++;
   }
   assert.ok(f.got.storyMiss && f.got.storyMiss.at(-1).reason === 'The ferry stalled', 'stalled');
+  // Two idle boats wear her down in about a minute, so the stall can land just
+  // past the first wave's end (it sat 0.2 s inside it): whichever wave it was, only that one restarts.
   const ftAtStall = f.chain.e3.ft;
   assert.ok(ftAtStall > 0);
+  const wStall = waveAt(ftAtStall);
+  assert.ok(wStall <= 1, 'stalled in the first or second wave');
   step(f, Math.ceil(RETRY_TIME * 60) + 2);
-  assert.equal(f.story.stage.key, 'wave0', 'the same wave, not a full restart');
-  assert.equal(f.story.run.stage, 2);
+  assert.equal(f.story.stage.key, 'wave' + wStall, 'the same wave, not a full restart');
+  assert.equal(f.story.run.stage, 2 + wStall);
   assert.equal(Math.round(f.chain.e3.health), FERRY_HEALTH * FERRY_FLOOR, 'half health');
-  assert.ok(f.chain.e3.ft < 1, 'the ferry back at the wave start');
+  assert.ok(f.chain.e3.ft - waveStart(wStall) < 1, 'the ferry back at the wave start');
   // Rams sink a wave boat (counted by vehicleCrash).
   const pv = g.player.vehicle;
   const b0 = f.chain.e3.boats[0];

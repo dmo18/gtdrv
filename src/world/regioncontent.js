@@ -16,7 +16,7 @@ import { laneOffset } from './citygen.js';
 import { SECRET_IDS, placeSecrets, openGroundNear } from './secrets.js';
 import { buildSpecCourses, roadPath, gateIsClear, waterLineClear } from './courses.js';
 import { generateRegionRamps } from './stunts.js';
-import { placeRegionCraft } from './craftplaces.js';
+import { placeRegionCraft, seaplaneBerth } from './craftplaces.js';
 
 export const REGION_RAMPS = 2; // the floor: stunt ramps in every region (3.3)
 
@@ -234,30 +234,6 @@ function findPier(city, anchor, label, seed, reach = 30) {
       pier.label = label;
       return { pier, boats: spots, dx, dz, x, z, len: LEN };
     }
-  }
-  return null;
-}
-
-// A seaplane berth beside a pier (any pier rect, axis-aligned, running
-// out to sea along (dx, dz)): fuselage along the deck near its far end,
-// SEAPLANE_OFF m from the deck edge (the side exit, width / 2 + 0.8 m
-// from the center, lands about a meter in on the deck; the high wing
-// passes over the rail), clear of the moored boats, open water ahead.
-// Returns an aircraft spot or null.
-export const SEAPLANE_OFF = 5.6;
-export function seaplaneBerth(city, pier, dx, dz) {
-  const half = dx ? (pier.z1 - pier.z0) / 2 : (pier.x1 - pier.x0) / 2;
-  const ex = dx ? (dx > 0 ? pier.x1 : pier.x0) : (pier.x0 + pier.x1) / 2;
-  const ez = dz ? (dz > 0 ? pier.z1 : pier.z0) : (pier.z0 + pier.z1) / 2;
-  const px = -dz, pz = dx;
-  for (const side of [1, -1]) {
-    const x = r1(ex - dx * 4.8 + px * side * (half + SEAPLANE_OFF)), z = r1(ez - dz * 4.8 + pz * side * (half + SEAPLANE_OFF));
-    if (city.shoreDist(x, z) > -6) continue;
-    if ((city.boatSpots || []).some((b) => hyp(b.x - x, b.z - z) < 12)) continue;
-    let open = true;
-    for (let d = 10; d <= 120 && open; d += 10) if (city.shoreDist(x + dx * d, z + dz * d) > -8) open = false;
-    if (!open) continue;
-    return { x, z, heading: Math.atan2(dz, dx), spec: 'seaplane' };
   }
   return null;
 }

@@ -14,7 +14,7 @@ import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
 import { makeBeachStrip, inStripBox } from './sbbeach.js';
 import { underWalk } from './landmarkshapes.js';
-import { applyDistrictStyles } from './sbstyle.js';
+import { applyDistrictStyles, WEST_BOX } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
 import { buildCourses } from './courses.js';
@@ -3105,6 +3105,8 @@ export function createMiamiCity(data, opts = {}) {
   const win = buildWindow(data, opts.crop ? null : region, opts.crop || null);
   const crop = win.crop, boxSide = win.box;
   const SB_NORTH = crop.z0 < BOX.z0;
+  // The South Beach slice reaches the bay shore past its style box (world/sbstyle.js WEST_BOX).
+  const SB_WEST = SB_NORTH && crop.x0 < WEST_BOX.x1;
   const marginOf = (side) => (boxSide[side] ? BOX_INSET : LAND_MARGIN);
   const S = regionSpots(opts.spots || MIAMI_SPOTS, region);
   const seed = opts.seed ?? CITY_SEED;
@@ -3326,7 +3328,9 @@ export function createMiamiCity(data, opts = {}) {
   // A finished region (not a preview, docs/DESIGN_SB.md 2.5): every edge
   // carries its speed limit, the map's tag or the rule of core/realfeel.js.
   // The previews keep 0 where the map has no tag (their pins hold).
-  if (region && !region.preview) for (const e of edges) if (!(e.mph > 0)) e.mph = limitMph(e);
+  // (A tag under 15 mph, Lenox Court's 5 by West Avenue, is a walking-pace
+  // court: driven at 15 like a service road.)
+  if (region && !region.preview) for (const e of edges) e.mph = e.mph > 0 ? Math.max(15, e.mph) : limitMph(e);
   lap('network');
 
   // ---- 4. Spatial index of edges; shoreDist with every road on land. ----
@@ -4526,7 +4530,7 @@ export function createMiamiCity(data, opts = {}) {
     // The beach strip (world/sbbeach.js): wherever the build holds it.
     // sbNorth: the build reaches the map data's north strip (the South
     // Beach slice since 2026-12-06): world/sbstyle.js dresses it too.
-    const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null, sbNorth: SB_NORTH };
+    const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null, sbNorth: SB_NORTH, sbWest: SB_WEST };
     sbStrip = view.beachStrip = makeBeachStrip(view);
     // South Beach: style, color and height cap by district (world/sbstyle.js),
     // wherever the build holds it (the lot types follow the heights).
@@ -5080,7 +5084,7 @@ export function createMiamiCity(data, opts = {}) {
     // The map id (world/maps.js): the region's id, or 'miami' for the
     // whole box (and the test crops). `region`: the region object, null
     // for the whole box; `boxSides`: which crop sides are the box's own.
-    mapId: region ? region.id : WHOLE_BOX, region, boxSides: boxSide, sbNorth: SB_NORTH,
+    mapId: region ? region.id : WHOLE_BOX, region, boxSides: boxSide, sbNorth: SB_NORTH, sbWest: SB_WEST,
     seed, N: 1, xs: [0], zs: [0], wx: [STREET_W], wz: [STREET_W],
     nodes, edges, blocks, buildings,
     props, parkingSpots, spawn,

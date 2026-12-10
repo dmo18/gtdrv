@@ -381,6 +381,7 @@ export function adventurePoints(def) {
 // the whole box, which offers all of them)?
 export function adventureInRegion(def, region) {
   if (!region) return true;
+  if (region.leaves && region.leaves.includes(def.id)) return false;
   return adventurePoints(def).every((p) => inRegion(region, p.x, p.z, PLACE_MARGIN));
 }
 
