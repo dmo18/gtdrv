@@ -28,6 +28,7 @@ const SOURCES = {
   van: () => import('./models/cartway.gen.js'),
   convertible: () => import('./models/shoreline.gen.js'),
   crossover: () => import('./models/sandpiper.gen.js'),
+  midsize: () => import('./models/avenel.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
