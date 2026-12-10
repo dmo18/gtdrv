@@ -21,4 +21,6 @@ the mid and far levels and Low keep the procedural cars. The parts carry
 the attributes of `carbody.js` (material classes in `aCls`), so they draw
 with the shared car materials.
 
-Models: `sports` Kestrel (low mid-engine coupe).
+Models: `sports` Kestrel (low mid-engine coupe), `sedan` Brigham (the start
+car; `scripts/blender/brigham.py` overrides the Kestrel's design lines,
+details and cabin and reuses its kit).

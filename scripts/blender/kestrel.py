@@ -17,6 +17,7 @@ from mathutils import Vector, Matrix
 
 L2, H = 2.275, 1.23
 AX, WR, AZ, TW = 1.36, 0.34, 0.825, 0.30
+SPOKES = 10
 
 # Game material classes (src/render/vehiclemats.js CLS).
 CLS = {'PAINT': 0, 'TRIM': 2, 'CHROME': 3, 'GLASS': 4, 'RUBBER': 5, 'ALLOY': 6, 'GLOW': 8, 'CABIN': 10}
@@ -486,8 +487,8 @@ def build_wheel():
     # brake disc and hub
     lathe(bm, [(0.05, -h + 0.13), (0.2, -h + 0.13), (0.2, -h + 0.15), (0.05, -h + 0.15)], 32, 2)
     lathe(bm, [(0.0, -h + 0.045), (0.05, -h + 0.045), (0.06, -h + 0.07), (0.06, -h + 0.13)], 20, 1)
-    # spokes: ten twisted twin blades from hub to lip
-    n = 10
+    # spokes: twisted blades from hub to lip
+    n = SPOKES
     for i in range(n):
         a = 2 * math.pi * i / n
         prof = []
@@ -623,7 +624,7 @@ def render(path, views, samples=24):
         bpy.ops.render.render(write_still=True)
 
 
-if __name__ == '__main__':
+def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     body = build_body()
     apply_all(body)
@@ -656,3 +657,7 @@ if __name__ == '__main__':
         wheel.hide_render = True
         render(sys.argv[sys.argv.index('--render') + 1],
                [('f3q', (6.2, -4.0, 1.9)), ('side', (0, -9, 0.7)), ('r3q', (-6.2, -4.0, 2.2)), ('front', (8, 0, 0.9))])
+
+
+if __name__ == '__main__':
+    main()

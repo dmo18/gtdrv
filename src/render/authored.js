@@ -16,6 +16,7 @@ import * as THREE from 'three';
 
 const SOURCES = {
   sports: () => import('./models/kestrel.gen.js'),
+  sedan: () => import('./models/brigham.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
