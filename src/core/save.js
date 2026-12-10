@@ -274,7 +274,9 @@ export function sanitizeProgress(raw) {
       // Real handling (0.39.0, owner 2026-12-10) is the new default: a save
       // from before it (no handlingV 2) on the old default, Arcade, moves to
       // Real once; Sim stays Sim, and a later pick of Arcade is kept.
-      if (!(own(s, 'handlingV') && s.handlingV === 2) && d.handling === 'arcade') d.handling = 'real';
+      // handlingMoved: the game tells the player once, in the first car (systems/economy.js).
+      if (!(own(s, 'handlingV') && s.handlingV === 2) && d.handling === 'arcade') { d.handling = 'real'; d.handlingMoved = true; }
+      if (own(s, 'handlingMoved') && s.handlingMoved === true) d.handlingMoved = true;
       // Handling lab (core/handlingpreset.js): absent reads as 'standard' and 'none'.
       if (own(s, 'handlingPreset') && typeof s.handlingPreset === 'string' && PRESETS.includes(s.handlingPreset)) d.handlingPreset = s.handlingPreset;
       if (own(s, 'handlingVerdict') && typeof s.handlingVerdict === 'string' && VERDICTS.includes(s.handlingVerdict)) d.handlingVerdict = s.handlingVerdict;

@@ -177,6 +177,8 @@ test('handling setting: a save from before Real on the old default (Arcade) move
   const old = sanitizeProgress({ settings: { handling: 'arcade' } }).settings;
   assert.equal(old.handling, 'real');
   assert.equal(old.handlingV, 2);
+  assert.equal(old.handlingMoved, true, 'the game says so once');
+  assert.equal(sanitizeProgress({ settings: { handling: 'real', handlingV: 2 } }).settings.handlingMoved, undefined);
   assert.equal(sanitizeProgress({ settings: { handling: 'sim' } }).settings.handling, 'sim');
   // Picked Arcade after the change: kept through a save and a load.
   assert.equal(sanitizeProgress({ settings: { ...old, handling: 'arcade' } }).settings.handling, 'arcade');

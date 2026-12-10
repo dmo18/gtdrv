@@ -14,9 +14,11 @@ What:
 
 Before / after (sedan, Arcade then Real): settled grip at 60 mph 3.42 g then 0.86 g; time to 63 % of the turn 0.05 s then 0.18 s; body roll at the limit 7.5 then 6.3 deg at a third of the g; lane change at 60 mph settles in 1.95 s then 1.75 s; slalom 35 mph clears cones by 0.29 m then 0.49 m; brake mid-corner tail slip 5.3 deg (caught).
 
+- Saves moved from Arcade say so once, in the first car: "New Real handling. Arcade is still in Settings" (settings.handlingMoved).
+- Chase camera sells the weight: it hangs back up to 0.35 m as the car pulls away and closes in under the brakes (ACCEL_PULL, off with Reduce motion), and in a Real slide it looks half way between the nose and the travel, as it did for Arcade's asked slide.
+
 Still wrong:
-- Camera still the Arcade chase camera (next step: a camera that sells the weight).
-- Not yet tried by the owner on the phone.
+- Not yet tried by the owner on the phone. If it feels too soft or too slow, the knobs are REAL.gripK and REAL.lockRate.
 
 ## 0.38.0 (2026-12-10): trees from the real map
 
