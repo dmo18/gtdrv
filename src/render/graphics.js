@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
-import { setCarGloss } from './vehiclemats.js';
+import { setCarGloss, setVehicleEnvMap } from './vehiclemats.js';
 import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX } from './vehiclemesh.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
@@ -511,7 +511,7 @@ export function createGraphics(game) {
     if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
     const rt = pmrem.fromScene(skyScene, 0, 0.1, 20);
     renderer.toneMapping = tm;
-    scene.environment = rt.texture;
+    scene.environment = lowIbl ? null : rt.texture;
     game.envMap = rt.texture;
     // The sea takes the sky map as its own, so its reflection strength
     // can differ from the rest of the scene (see seaTone).
@@ -730,7 +730,64 @@ export function createGraphics(game) {
       m.userData.rwTwoPass = false;
     }
   }
+  // 4. (0.34.3) No image-based light on the city: on Low the sky map is a
+  //    frozen two-color gradient, whose light on the city's surfaces a
+  //    hemisphere light gives for a fraction of the cost (each lit pixel
+  //    read the map twice, several texels each: about a ninth of the
+  //    frame on the software GPU, more of a weak phone's). The map's light
+  //    is folded into the scene's hemisphere light each frame. The cars
+  //    keep the map as their own (render/effects.js, and envFirst before
+  //    the first compile), as does the sea; so do the windows' looks in
+  //    side by side shots (within 1 to 3 levels of 255 by day and night).
+  const LOW_ENV_SKY = new THREE.Color().copy(ENV_HORIZON).lerp(ENV_ZENITH, 0.5);
+  const LOW_ENV_GROUND = new THREE.Color().copy(ENV_HORIZON).multiplyScalar(0.3);
+  // (Folded into the scene's own hemisphere light, after the day/night
+  // system set it: a second light would change every lit program.)
+  const hemiLight = game.lights && game.lights.hemi ? game.lights.hemi : null;
+  const hemiC = new THREE.Color(), hemiSetC = new THREE.Color();
+  const hemiBase = { i: 0, c: new THREE.Color(), g: new THREE.Color() };
+  let hemiSet = -1;
+  const LOW_ENV_K = Math.PI;
+  let lowIbl = false;
+  function lowEnvLight(low) {
+    if (low === lowIbl) return;
+    lowIbl = low;
+    scene.environment = low ? null : envRT ? envRT.texture : game.envMap || null;
+    if (!low && hemiLight && hemiSet >= 0 && hemiLight.intensity === hemiSet) {
+      hemiLight.intensity = hemiBase.i;
+      hemiLight.color.copy(hemiBase.c);
+      hemiLight.groundColor.copy(hemiBase.g);
+    }
+    hemiSet = -1;
+    scene.traverse((o) => { if (o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+  }
+  function lowEnvFrame() {
+    if (!lowIbl) return;
+    const ei = scene.environmentIntensity;
+    if (hemiLight) {
+      // sky and ground: (own color x own strength + map light) / sum. The
+      // day/night system sets the light afresh when the sky changes; when
+      // it did not, the light still holds this mix: start from its own.
+      if (hemiLight.intensity !== hemiSet || !hemiLight.color.equals(hemiSetC)) {
+        hemiBase.i = hemiLight.intensity;
+        hemiBase.c.copy(hemiLight.color);
+        hemiBase.g.copy(hemiLight.groundColor);
+      }
+      const hi = hemiBase.i, add = LOW_ENV_K * ei, sum = hi + add;
+      if (sum > 0) {
+        hemiLight.color.copy(hemiBase.c).multiplyScalar(hi).add(hemiC.copy(LOW_ENV_SKY).multiplyScalar(add)).multiplyScalar(1 / sum);
+        hemiLight.groundColor.copy(hemiBase.g).multiplyScalar(hi).add(hemiC.copy(LOW_ENV_GROUND).multiplyScalar(add)).multiplyScalar(1 / sum);
+        hemiLight.intensity = sum;
+        hemiSet = sum;
+        hemiSetC.copy(hemiLight.color);
+      }
+    }
+  }
+  // The Low setting at boot: before anything is compiled, so no program is
+  // made with the map first (and kept by a material seen only then).
+  if (+game.quality < 1) lowEnvLight(true);
   function lowLook(low) {
+    lowEnvLight(low);
     if (low === lowOn) return;
     lowOn = low;
     CITY_U.uRwDetail.value = low ? 0 : 1;
@@ -1042,6 +1099,9 @@ export function createGraphics(game) {
   function envFirst() {
     const sky = game.daynight && game.daynight.sky;
     if (sky && !envRT) updateEnv(sky, true);
+    // On Low (no scene map, point 4) the cars take the map as their own
+    // now, as render/effects.js would at its next look: compiled once.
+    if (lowIbl && game.envMap) setVehicleEnvMap(game.envMap, 1);
     // Sheets made since the setting was applied (lowLook, point 3).
     if (lowOn) scene.traverse(onePass);
   }
@@ -1155,6 +1215,7 @@ export function createGraphics(game) {
         seaTone(sky);
       }
       updateShadow(sky);
+      lowEnvFrame();
       if (lampU) {
         lampU.uLampK.value = sky ? 4.6 * sky.lit * (0.4 + 0.6 * sky.night) : 0;
         const cl = game.daynight && game.daynight.carLamps;
