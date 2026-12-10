@@ -294,6 +294,11 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     // Front tire slip as a multiple of its peak (1 = at the grip limit) and
     // how far past the limit the front is pushing (0..1, understeer).
     slipF: 0, push: 0,
+    // Real (the player's road model): front and rear slip angles as the
+    // tires carry them (rad, relaxed over REAL.relax m of travel), the
+    // lateral acceleration the body's roll has passed to the tires (m/s^2),
+    // seconds the stability control stays off after the handbrake.
+    aF: 0, aR: 0, latT: 0, escOff: 0, esc: 0,
     impact: 0,
     // Contact episodes (core/contact.js, set by the game loop): when the car
     // last touched static geometry / another craft and the hardest hit since.
@@ -505,12 +510,19 @@ const HANDLING = {
 let handlingMode = 'arcade';
 let H = HANDLING.arcade;
 const FALL = HANDLING.sim.fall; // Sim: tire force falls this much past the peak slip
+// Real (owner 2026-12-10: "doesn't feel like a real car ... feels like a
+// joke"): the player's own four-wheel car runs a road-car model, every
+// other car (traffic, police, the service vehicles, bikes) stays on
+// Arcade, so the AI planners keep the car they were tuned on. See REAL.
+let realMode = false;
 
-// Pick the handling for every car: 'arcade' (default) or 'sim'. Anything
-// else means 'arcade'.
+// Pick the handling for every car: 'arcade' (default in the module),
+// 'real' (the player's car on the road model, the rest Arcade) or 'sim'.
+// Anything else means 'arcade'.
 export function setHandlingMode(mode) {
-  handlingMode = mode === 'sim' ? 'sim' : 'arcade';
-  H = HANDLING[handlingMode];
+  handlingMode = mode === 'sim' || mode === 'real' ? mode : 'arcade';
+  realMode = handlingMode === 'real';
+  H = HANDLING[realMode ? 'arcade' : handlingMode];
   return handlingMode;
 }
 
@@ -661,9 +673,107 @@ function playerK(spec, au, aLat) {
 // Path curvature (1/m) the player's full input gives at speed u (what
 // fullLockCurvature is for the AI); steer s gives s times it in Arcade.
 export function playerLockCurvature(spec, u) {
+  if (realMode && !spec.service && spec.body !== 'bike') return realLockCurvature(spec, u);
   if (!H.planted || spec.service) return fullLockCurvature(spec, u);
   const au = u < 0 ? -u : u;
   return playerK(spec, au, playerLatG(spec, au) * G);
+}
+
+// ---- Real: the player's road car (owner 2026-12-10, "the steering, the
+// handling, the way it grips to the road doesn't feel like a real car").
+// A two-axle tire model like Sim's, with what Arcade's planted model has
+// none of:
+//   gripK      lateral grip over the class table (sedan about 0.9 g, the
+//              sports car 1.13 g: road tires, not a 3 g yaw command)
+//   apF / apR  peak slip angles (rad) of light cars; heavy ones a little
+//              softer (+heavyAp). The front peaks later: gentle understeer.
+//   fall       share of the tire force lost in a full slide past the peak
+//   relax      m of travel over which a tire builds its slip angle
+//              (relaxation length): the turn-in has a short, physical lag
+//   loadSens   each tire's grip lost per (share of load over its static
+//              share) squared summed over the axle: weight thrown onto the
+//              outside tires buys less grip than the inside ones lose
+//   rollFront  front share of the roll stiffness: the front axle carries
+//              more of the cornering load transfer, so it lets go first
+//   latLag     1/s: the load transfer follows the body roll, not the
+//              steering, so a quick flick bites before the weight arrives
+//   ask        share of the front's peak full input asks at speed (a little
+//              past it: at the limit the nose pushes wide, it never spins)
+//   lockRate / returnRate  the hand on the wheel: shares of the speed's
+//              lock per second away from / back to center (smoothed input)
+//   escK       stability control: yaw damping (1/s) when the car rotates
+//              past what the wheels ask; off with the handbrake and for
+//              escHold s after it, so a handbrake slide stays the player's
+//   rearKeep   the rear tires' drive and brake never take more than this
+//              share of their friction circle while they corner (traction
+//              control and brake distribution): a lift or a stab of the
+//              brake mid-corner tucks the nose in, it never spins the car
+//              and escBetaK (1/s^2) per rad of body slip past escBeta
+//   counter    share of the body slip past betaAllow (rad) the front
+//              wheels steer into on their own (a driver's quick hands)
+//   squeal     tire noise from this multiple of the peak slip
+//   rollK / pitchK  body roll and dive/squat over the class table, drawn
+//   rollHz / rollZeta  the body's spring: frequency and damping ratio
+export const REAL = Object.freeze({
+  gripK: 1.1, apF: 0.12, apR: 0.1, heavyAp: 0.02, fall: 0.12, relax: 0.45, loadSens: 0.15, rollFront: 0.6, latLag: 8,
+  ask: 1.04, lockRate: 7, returnRate: 8, escK: 15, escBeta: 0.08, escBetaK: 40, rearKeep: 0.2, escHold: 0.8, counter: 0.6, betaAllow: 0.06, squeal: 0.85,
+  rollK: 1.15, pitchK: 1, rollHz: 1.35, rollZeta: 0.42,
+});
+// Is the Real road model driving this car? Only the player's four-wheel car
+// (controls flagged steerShape), never a service vehicle or a bike.
+export function isRealCar(spec, controls) {
+  return realMode && !!controls && !!controls.steerShape && !spec.service && spec.body !== 'bike';
+}
+// Steady lateral grip (g) of a spec on the Real model, dry, preset in.
+export function realGrip(spec) {
+  return spec.grip * REAL.gripK * presetValues().gripK;
+}
+// The Real full lock (rad) at walking pace: the car's own, or the preset's floor.
+export function realLockMax(spec) {
+  const lockMin = (presetValues().lockDeg * Math.PI) / 180;
+  return spec.steerMax > lockMin ? spec.steerMax : lockMin;
+}
+// Front wheel angle (rad, signed) of a steer share s at speed u on the
+// Real model: the geometric angle of the share s of the grip-limited turn
+// (asking REAL.ask of the grip at full input) plus the slip angles the
+// tires need for it (front at s * ask of its peak, rear at its share),
+// scaled into the lock where the lock, not the grip, is the limit (town
+// speeds: then the angle is the plain share of the lock).
+function realAngleAbs(spec, au, q) {
+  const d = derive(spec);
+  const aLim = realGrip(spec) * G;
+  const apF = REAL.apF + (d.heavy ? REAL.heavyAp : 0), apR = REAL.apR + (d.heavy ? REAL.heavyAp : 0);
+  const yF = q * REAL.ask;
+  const xF = yF <= 1 ? 1 - Math.sqrt(1 - yF) : 1 + 2 * (yF - 1);
+  const yR = Math.min(0.99, q / REAR_K);
+  const xR = 1 - Math.sqrt(1 - yR);
+  // Below KIN_V the tires barely slip: the slip part fades in with speed.
+  const slipW = au <= KIN_V ? 0 : au >= KIN_V + 4 ? 1 : (au - KIN_V) / 4;
+  return Math.atan(d.L * q * REAL.ask * aLim / Math.max(au * au, 1)) + slipW * (apF * xF - apR * xR);
+}
+export function realSteerAngle(spec, u, s) {
+  const au = u < 0 ? -u : u;
+  const q = s < 0 ? (s < -1 ? 1 : -s) : s > 1 ? 1 : s;
+  const smax = realLockMax(spec);
+  const full = realAngleAbs(spec, au, 1);
+  const ang = full > smax ? realAngleAbs(spec, au, q) * smax / full : realAngleAbs(spec, au, q);
+  return s < 0 ? -ang : ang;
+}
+// Path curvature (1/m) full input gives on the Real model at speed u: the
+// grip's turn, or the lock's at town speeds. The thumb driver and the
+// stability control read it.
+export function realLockCurvature(spec, u) {
+  const au = u < 0 ? -u : u;
+  const kLock = Math.tan(realLockMax(spec)) / derive(spec).L;
+  const kGrip = realGrip(spec) * G / Math.max(au * au, 1);
+  return kGrip < kLock ? kGrip : kLock;
+}
+// Real tire curve: x = slip / peak slip, rises as tire() does, sags toward
+// (1 - REAL.fall) past the peak (a road tire lets go gently).
+function realTire(x) {
+  const ax = x < 0 ? -x : x;
+  const y = ax < 1 ? ax * (2 - ax) : 1 - REAL.fall * (1 - Math.exp(-(ax - 1) * 1.4));
+  return x < 0 ? -y : y;
 }
 
 // Normalized engine torque, peak around 60% of the redline.
@@ -720,6 +830,7 @@ function derive(s) {
   const drive = s.drive === 'rwd' || s.drive === 'awd' ? s.drive : 'fwd';
   const heavy = s.mass > 3000;
   d = {
+    heavy, track: Math.max(0.8, s.width - 0.25),
     L, a: L * (1 - cgF), b: L * cgF, cgF, N, vRed, drive,
     frontDrive: drive === 'fwd' ? 1 : drive === 'awd' ? 0.4 : 0,
     iz: s.mass * (s.length * s.length + s.width * s.width) / 12 * 0.9,
@@ -965,7 +1076,8 @@ export function stepVehicle(v, controls, dt, world) {
   let ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const vf0 = v.vx * ch + v.vz * sh;
   const planted = H.planted;
-  const m = s.mass, mg = m * G, mu = d.muLong * wet, muLat = lateralGrip(s, vf0) * (planted ? 1 : H.cal[0]) * wet, fLat = wetUnderSteer(rain);
+  const real = isRealCar(s, controls);
+  const m = s.mass, mg = m * G, mu = d.muLong * wet, muLat = (real ? realGrip(s) : lateralGrip(s, vf0) * (planted ? 1 : H.cal[0])) * wet, fLat = wetUnderSteer(rain);
   const avf0 = Math.abs(vf0);
   if (v.slide === undefined) { v.slide = 0; v.slideV = 0; v.knock = 0; }
   if (!(v.curv === v.curv)) v.curv = 0; // also undefined
@@ -977,16 +1089,29 @@ export function stepVehicle(v, controls, dt, world) {
   // lockRate / returnRate; in Arcade the player's own quicker rates (the
   // thumb, not the car, sets the pace; AI planners keep the spec's).
   const pv = presetValues();
-  const quick = planted && controls && controls.steerShape;
+  const quick = planted && controls && controls.steerShape && !real;
   // Arcade, the player (task GRIP): a yaw-rate command, linear in steer.
   const turn = quick && !s.service;
   // The class feel (core/feelprofile.js): the player's car in Arcade only.
   const F = turn ? v.feel || feelOf(s) : null;
-  v.steer = steerToward(v.steer, steerIn, (quick ? H.lockRate * (F ? F.steerK : 1) : d.lockRate) * pv.lockK, (quick ? H.returnRate : d.returnRate) * pv.returnK, dt);
+  if (real) v.steer = steerToward(v.steer, steerIn, REAL.lockRate * pv.lockK, REAL.returnRate * pv.returnK, dt);
+  else v.steer = steerToward(v.steer, steerIn, (quick ? H.lockRate * (F ? F.steerK : 1) : d.lockRate) * pv.lockK, (quick ? H.returnRate : d.returnRate) * pv.returnK, dt);
   const aTurn = turn ? playerLatG(s, vf0) * G : 0;
   const kTurn = turn ? playerK(s, Math.abs(vf0), aTurn) : 0;
-  const deltaGeo = turn ? Math.atan(d.L * v.steer * kTurn) : steerGeo(s, vf0, v.steer);
-  const delta = turn ? deltaGeo : steerAngle(s, vf0, v.steer);
+  const deltaGeo = real ? Math.atan(d.L * v.steer * realLockCurvature(s, vf0)) : turn ? Math.atan(d.L * v.steer * kTurn) : steerGeo(s, vf0, v.steer);
+  let delta = real ? realSteerAngle(s, vf0, v.steer) : turn ? deltaGeo : steerAngle(s, vf0, v.steer);
+  // Real: the stability control's clock, and the hands catching a slide
+  // (the front wheels turn toward the travel by REAL.counter of the body
+  // slip at the rear axle past betaAllow), never with the handbrake on.
+  if (real) {
+    if (handbrake) v.escOff = REAL.escHold;
+    else if (v.escOff > 0) v.escOff = Math.max(0, v.escOff - dt);
+    if (!handbrake && avf0 > KIN_V) {
+      const vl0 = -v.vx * sh + v.vz * ch, beta = Math.atan2(vl0 - d.b * v.yawRate, avf0); // the rear axle's slip (a tight turn's own geometry is not a slide)
+      const ex = beta > REAL.betaAllow ? beta - REAL.betaAllow : beta < -REAL.betaAllow ? beta + REAL.betaAllow : 0;
+      if (ex !== 0) { const lim = realLockMax(s); delta = clamp(delta + REAL.counter * ex, -lim, lim); }
+    }
+  }
   v.steerAngle = delta;
   const cd = Math.cos(delta), sd = Math.sin(delta);
 
@@ -1135,6 +1260,103 @@ export function stepVehicle(v, controls, dt, world) {
     }
     const spd = Math.hypot(vf, vl);
     const drag = d.kd * spd;
+
+    if (real) {
+      // ---- Real: the road car. Loads: longitudinal transfer as above,
+      // lateral transfer per axle from the body's lagged lateral
+      // acceleration, each axle's grip lost to load sensitivity.
+      const ay = v.latT;
+      const tF = clamp(m * ay * d.h / d.track * REAL.rollFront / (0.5 * fzF), -0.95, 0.95);
+      const tR = clamp(m * ay * d.h / d.track * (1 - REAL.rollFront) / (0.5 * fzR), -0.95, 0.95);
+      const capLF = muLat * fLat * fzF * (1 - REAL.loadSens * tF * tF);
+      const capLR = muLat * REAR_K * fzR * (1 - REAL.loadSens * tR * tR);
+      const apF = REAL.apF + (d.heavy ? REAL.heavyAp : 0), apR = REAL.apR + (d.heavy ? REAL.heavyAp : 0);
+      // Slip angles: the kinematic angle each axle sees, carried by the
+      // tire over its relaxation length.
+      const vlf = vl + a * r;
+      const vpar = vf * cd + vlf * sd;
+      const vperp = -vf * sd + vlf * cd;
+      const aFk = Math.atan(vperp / Math.max(Math.abs(vpar), V0));
+      const vlr = vl - b * r;
+      const aRk = Math.atan(vlr / Math.max(avf, V0));
+      const rk = Math.min(1, (avf > 2 ? avf : 2) * h / REAL.relax);
+      v.aF += (aFk - v.aF) * rk;
+      v.aR += (aRk - v.aR) * rk;
+      // Stability control: damp the yaw past what the wheels ask (over-rotation only).
+      let escMz = 0;
+      if (!handbrake && !(v.escOff > 0) && avf > KIN_V && !v.wrecked) {
+        const yLim = muLat * G * 1.05 / avf;
+        const yawRef = clamp(vf * Math.tan(deltaGeo) / L, -yLim, yLim);
+        const eY = r - yawRef;
+        if (eY * r > 0 && (r < 0 ? -r : r) > (yawRef < 0 ? -yawRef : yawRef)) {
+          escMz = -d.iz * REAL.escK * eY;
+          v.esc = 1;
+        }
+        // And the body slip past escBeta (the tail on its way out): turn the nose back toward the travel.
+        const beta = Math.atan2(vlr, avf);
+        const bx = beta > REAL.escBeta ? beta - REAL.escBeta : beta < -REAL.escBeta ? beta + REAL.escBeta : 0;
+        if (bx !== 0) { escMz += d.iz * REAL.escBetaK * bx; v.esc = 1; }
+      }
+      const uF = fxF / capF;
+      const latF = capLF * Math.sqrt(Math.max(0.05, 1 - COMB * uF * uF));
+      const xF = v.aF / apF;
+      const fyF = -latF * realTire(xF);
+      const ffx = fxF * cd - fyF * sd;
+      const ffy = fxF * sd + fyF * cd;
+      slideF = Math.max(slideF, Math.abs(xF));
+      let frx, fry;
+      if (handbrake) {
+        const sp = Math.hypot(vf, vlr);
+        const mag = HB_K * muLat * fzR * Math.min(1, sp / 0.5);
+        frx = sp > 1e-6 ? -vf / sp * mag : 0;
+        fry = sp > 1e-6 ? -vlr / sp * mag : 0;
+        if (sp > hbSlide) hbSlide = sp;
+      } else {
+        const xR = v.aR / apR;
+        const yR = realTire(xR < 0 ? -xR : xR);
+        // Traction control and brake distribution: the rear tires keep the
+        // cornering force they are using; drive or brake only takes what
+        // the friction circle leaves (so a lift, a stab of the brake or
+        // full power mid-corner tucks the nose in, it never spins the car).
+        const room = capR * Math.sqrt(Math.max(REAL.rearKeep, 1 - yR * yR));
+        let fxr = fxR;
+        if (fxr > room) fxr = room;
+        else if (fxr < -room) fxr = -room;
+        const uR = fxr / capR;
+        const latR = capLR * Math.sqrt(Math.max(0.05, 1 - COMB * uR * uR));
+        fry = -latR * realTire(xR);
+        frx = fxr;
+        slideR = Math.max(slideR, Math.abs(xR));
+      }
+      const fx = ffx + frx - drag * vf - roll;
+      const fy = ffy + fry - drag * vl;
+      const mz = a * ffy - b * fry + escMz;
+      const ax = fx / m, ayN = fy / m;
+      sumAx += ax;
+      sumAy += ayN;
+      v.accelX += (ax - v.accelX) * Math.min(1, 25 * h);
+      v.vx += (ax * ch - ayN * sh) * h;
+      v.vz += (ax * sh + ayN * ch) * h;
+      v.yawRate = clamp(v.yawRate + mz / d.iz * h, -4, 4);
+      v.heading = angleDiff(v.heading + v.yawRate * h, 0);
+      // Walking pace: blend into the kinematic (no side slip) model.
+      const blend = clamp((avf - 0.5) / (KIN_V - 0.5), 0, 1);
+      if (blend < 1) {
+        ch = Math.cos(v.heading);
+        sh = Math.sin(v.heading);
+        const nf = v.vx * ch + v.vz * sh;
+        let nl = -v.vx * sh + v.vz * ch;
+        const rkin = nf * Math.tan(delta) / L;
+        const lk = b * rkin;
+        v.yawRate = rkin + (v.yawRate - rkin) * blend;
+        nl = approach(nl, lk + (nl - lk) * blend, muLat * G * h * 1.5);
+        v.vx = nf * ch - nl * sh;
+        v.vz = nf * sh + nl * ch;
+        v.aF *= blend;
+        v.aR *= blend;
+      }
+      continue;
+    }
 
     if (planted) {
       // ---- Arcade: planted. The nose follows the steering (yaw rate =
@@ -1314,6 +1536,11 @@ export function stepVehicle(v, controls, dt, world) {
   }
   const axAvg = sumAx / NSUB, ayAvg = sumAy / NSUB;
   v.accelY = ayAvg;
+  // Real: the load transfer follows the body; v.esc fades after the control lets go.
+  if (real) {
+    v.latT += (ayAvg - v.latT) * Math.min(1, REAL.latLag * dt);
+    v.esc = v.esc > 0 ? Math.max(0, v.esc - 4 * dt) : 0;
+  } else { v.latT = 0; v.aF = 0; v.aR = 0; v.esc = 0; }
   v.abs = absOn;
 
   // Revs (smoothed so the engine note does not jump).
@@ -1325,11 +1552,11 @@ export function stepVehicle(v, controls, dt, world) {
 
   // ---- Body motion: damped springs for pitch (dive/squat) and roll.
   if (hitBefore > 0) bump(v, hitBefore);
-  const pitchEq = clamp(axAvg * 0.0065 * (F ? F.pitchK : 1), -0.075, 0.06);
+  const pitchEq = clamp(axAvg * 0.0065 * (F ? F.pitchK : real ? REAL.pitchK : 1), -0.075, 0.06);
   // Arcade corners at up to 1.6 times the real car's grip: the body rolls
   // ARCADE_ROLL times the real car's roll at its own limit, not 1.6 times.
   // The player's harder turn (task GRIP) rolls ARCADE_ROLL times the table's roll at its own full input.
-  const rollK = !planted ? 1 : turn ? ARCADE_ROLL * s.grip * G / Math.max(aTurn, s.grip * G) : ARCADE_ROLL / (H.lat[0] + (H.lat[1] - H.lat[0]) * latRamp(vf));
+  const rollK = real ? REAL.rollK : !planted ? 1 : turn ? ARCADE_ROLL * s.grip * G / Math.max(aTurn, s.grip * G) : ARCADE_ROLL / (H.lat[0] + (H.lat[1] - H.lat[0]) * latRamp(vf));
   const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1), -ROLL_MAX, ROLL_MAX);
   // The drawn drift (core/feelprofile.js driftAsk): the body turns further
   // into a hard corner under power, never with the handbrake's real slide,
@@ -1345,7 +1572,7 @@ export function stepVehicle(v, controls, dt, world) {
     v.drift += (ask - v.drift) * Math.min(1, (grow ? DRIFT.rise : DRIFT.fall) * dt);
     if (ask === 0 && v.drift < 1e-4 && v.drift > -1e-4) v.drift = 0;
   }
-  const w = 9, z2 = 2 * 0.5 * w;
+  const w = real ? 2 * Math.PI * REAL.rollHz : 9, z2 = 2 * (real ? REAL.rollZeta : 0.5) * w;
   v.pitchV += (w * w * (pitchEq - v.pitch) - z2 * v.pitchV) * dt;
   v.pitch += v.pitchV * dt;
   v.rollV += (w * w * (rollEq - v.roll) - z2 * v.rollV) * dt;
@@ -1356,7 +1583,7 @@ export function stepVehicle(v, controls, dt, world) {
   if (v.suspension < 1e-4) v.suspension = 0;
 
   v.wheelSpin = (v.wheelSpin + (vf + Math.sign(driveF) * v.spin * 8) * dt / s.wheelRadius) % (Math.PI * 2);
-  if (planted) {
+  if (planted && !real) {
     // Arcade: squeal, smoke and the drift score follow the real slide (the
     // rear axle's slip angle): silent under 3 degrees, full at 29. Locked
     // rear wheels squeal on their own; wheelspin and ABS as in Sim. The
@@ -1373,7 +1600,8 @@ export function stepVehicle(v, controls, dt, world) {
   } else {
     // Sim: squeal starts past the tire peak. A front pushing wide past its
     // limit is heard at once.
-    const slideAmt = Math.max(clamp((slideR - H.squeal) / 1.2, 0, 1), clamp((slideF - H.squeal) / 0.5, 0, 1));
+    const sq = real ? REAL.squeal : H.squeal;
+    const slideAmt = Math.max(clamp((slideR - sq) / 1.2, 0, 1), clamp((slideF - sq) / 0.5, 0, 1));
     const hbAmt = handbrake && Math.abs(vf) > 3 ? clamp(0.4 + hbSlide / 25, 0, 1) : 0;
     v.slip = Math.max(slideAmt, hbAmt, v.spin * 0.8, absOn ? 0.3 : 0);
     v.slipF = slideF;
@@ -1421,7 +1649,8 @@ export function stepVehicle(v, controls, dt, world) {
     v.x = v.px; v.z = v.pz; v.heading = v.pheading;
     v.vx = 0; v.vz = 0; v.yawRate = 0; v.speed = 0;
   }
-  if (!Number.isFinite(v.pitch + v.roll + v.pitchV + v.rollV + v.rpm + v.accelX + v.steer + v.brakeP + v.slide + v.slideV + v.curv + v.drift)) {
+  if (!Number.isFinite(v.pitch + v.roll + v.pitchV + v.rollV + v.rpm + v.accelX + v.steer + v.brakeP + v.slide + v.slideV + v.curv + v.drift + v.aF + v.aR + v.latT)) {
+    v.aF = 0; v.aR = 0; v.latT = 0;
     v.pitch = 0; v.roll = 0; v.pitchV = 0; v.rollV = 0; v.rpm = IDLE; v.accelX = 0; v.steer = 0; v.brakeP = 0; v.slide = 0; v.slideV = 0; v.curv = 0; v.drift = 0;
   }
 }

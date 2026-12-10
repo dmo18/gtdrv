@@ -178,6 +178,22 @@ export function drawUmbrella(P, x, z, y, v, tilt = 0, P1 = P) {
   }
 }
 
+// The color of the smashed sand umbrella, lounge chair or cooler of `type` that stood at (x, z)
+// (render/combatfx.js throws it whole in that color), or -1 when none of the sand's stood there.
+export function beachSmashColor(city, type, x, z) {
+  let best = null, bd = 1.5 * 1.5;
+  for (const it of beachLife(city)) {
+    if (BEACH_SMASH[it.k] !== type) continue;
+    const d = (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z);
+    if (d < bd) { bd = d; best = it; }
+  }
+  if (!best) return -1;
+  const v = best.v;
+  if (best.k === BK.umbrella) return UMB[((v % UMB.length) + UMB.length) % UMB.length][0];
+  if (best.k === BK.lounger) return UMB[(v >> 1) % UMB.length][v & 1];
+  return TOWEL[(v + 1) & 7];
+}
+
 // v: umbrella scheme * 2 + (0 its main color, 1 its stripe).
 export function drawLounger(P, x, z, y, h, l, v) {
   // A white frame, a cushion, and a back raised toward the land (-h).

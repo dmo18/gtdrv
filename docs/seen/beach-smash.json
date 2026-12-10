@@ -1,0 +1,23 @@
+{
+  "item": "beach-smash",
+  "pass": true,
+  "ms": 71827,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "umbrellas": 2,
+    "loungers": 5,
+    "coolers": 0,
+    "src": 1
+  },
+  "pictures": [
+    "docs/preview/seen-beach-smash-flight.png",
+    "docs/preview/seen-beach-smash-after.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}
