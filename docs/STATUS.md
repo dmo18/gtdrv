@@ -4,7 +4,8 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.40.2 (2026-12-10): police turn round quicker, come down a one-way, and the nearest stay on
+
+## 0.41.1 (2026-12-10): police turn round quicker, come down a one-way, and the nearest stay on
 Still wrong:
 - Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
 - South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
@@ -12,6 +13,18 @@ What:
 - A three-point turn goes into reverse as soon as the car stops (it stood 0.6 s on the brake first, the hold meant for a player's foot): bay map L1 seed 6 at the wheel now 14.8 s (was 15.4).
 - The units sent away when there are too many for the stars are now the farthest of each kind, not whichever the list reached last: at 2 stars on the bay map (L2 seed 6) both units 17 and 23 m off a player about to stop drove away and the one 110 m off was left to come back (22 s; now on the player within the time).
 - A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
+
+## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
+
+What:
+- The owner asked for cars like the reference shots and chose "build our own in Blender". The Kestrel (sports) is now a Blender model made by script (scripts/blender/kestrel.py): a subdivided body with creased shoulder and greenhouse lines, cut wheel arches with liners, slim headlamps, a full-width tail lamp bar with wrap-round ends, twin exhausts, intakes, mirrors, a cabin with bucket seats, dash and wheel, and a concave split-spoke wheel (center cap, lug nuts) with a low-profile tire, brake disc and red caliper. Ambient occlusion is baked into the vertex colors. About 19k body triangles after a light decimate, one car on screen.
+- It is the Kestrel you drive on Normal and High and the Kestrel in the showroom picture (render/authored.js, vehiclemesh.js heroEntry). Traffic, far levels and Low keep the procedural cars. The model loads after the first frame as its own chunk.
+- Showroom car picture is a dark studio: near-black backdrop, a warm spotlight beam and pool, glass floor reflection, vignette, stronger key light and a low fill.
+- docs/MODELS.md: the pipeline. test/authored.test.js: pack and decode, the model fits the spec and the wheel layout, lamps on the atlas cells, the hero swap with the contact shadow kept.
+
+- The start car, the Brigham (sedan), is built in Blender too (scripts/blender/brigham.py on the Kestrel's kit): long hood, notchback trunk, chrome-framed grille, chrome belt line and handles, B pillar, front and rear seats.
+
+Next: sharper Kestrel design lines and wheels, then the rest of the player cars.
 
 ## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
 Still wrong:
