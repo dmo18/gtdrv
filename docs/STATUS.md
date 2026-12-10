@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.36.1 (2026-12-10): sound comes back on the first resume
+Still wrong:
+- Not reproduced on a phone: desktop Chromium kept its sound either way. The fix removes the step that failed.
+What:
+- Owner (on 0.35.2): "if you pause to go into the main menu, when you go back into the game, there's no more audio. If you pause again and go back again, then it works." A pause suspended the audio context and Resume started it again; on Android that pair could leave the output silent. A pause now only fades the master gain to 0 (the context keeps running, the sound updates stop) and Resume brings it straight back. Only a hidden app still suspends the context (`syncQuiet` in `src/systems/audio.js`).
+- Test `test/audio-pause.test.js` (a fake Web Audio graph): three pause and resume rounds, never a suspend, the master gain at 0 while paused and back at its level on each first resume; going to the background still suspends (paused or not) and coming back resumes. In headless Chromium the game's output was silent while paused and back on each first resume.
+
+
 ## 0.36.0 (2026-12-10): paved courts round apartment blocks, lawns stay with houses
 
 What:
