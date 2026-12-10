@@ -10,6 +10,7 @@
 // The heat rules (createHeat / updateHeat / updateBust) and the pursuit
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
+import { seenClear } from '../core/viewcheck.js';
 import { quietLeft } from '../core/quietstart.js';
 import { lanesPerDirection, canDrive, laneOffset as edgeLaneOffset } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
@@ -2115,6 +2116,9 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
       // A chase car in the player's sight only far off.
       if (role === 'chase' && !hidden && dist < CHASE_SEEN_MIN) continue;
+      // A patrol car never turns up in the player's picture (owner
+      // 2026-12-10: cars "glitching in and out of frame", core/viewcheck.js).
+      if (role !== 'chase' && seenClear(game, qx, qz, col && col.lineClear ? col.lineClear : null, 3)) continue;
       const toward = (Math.cos(LP.heading) * (p.x - qx) + Math.sin(LP.heading) * (p.z - qz)) / dist;
       // A chase car comes from ahead of a moving player where it can.
       let ahead = 0;

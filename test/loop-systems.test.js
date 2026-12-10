@@ -497,7 +497,11 @@ test('the first run: a queue standing at a light ahead in the lane is taken away
   const parked = car({ x: 60, z: 2.9, parked: true });
   g.vehicles.push(stopped, rolling, parked);
   g.run(0.5);
-  assert.ok(stopped.removed, 'the queue goes before the player reaches it');
+  // Never in plain sight (owner 2026-12-10: cars "glitching in and out of frame").
+  assert.ok(!stopped.removed, 'the queue in plain sight stays');
+  g.collision = { lineClear: () => false }; // now behind a building or a bend
+  g.run(0.5);
+  assert.ok(stopped.removed, 'the queue goes before the player reaches it, out of sight');
   assert.ok(!rolling.removed, 'a car driving on near by stays (a pass to make)');
   assert.ok(!parked.removed, 'parked cars stay: they are the close shaves');
 });
@@ -542,7 +546,10 @@ test('the first run: slow cars are staged in the lane past the gate as the playe
   const other = car({ x: miss.x - 42 + 120, z: 0.4, ai: {}, driver: {}, speed: 9 });
   g.vehicles.push(other);
   g.run(1);
-  assert.ok(other.removed, 'other moving traffic far ahead in the lane is still cleared');
+  assert.ok(!other.removed, 'other moving traffic in plain sight stays (no car vanishes in view)');
+  g.collision = { lineClear: () => false }; // out of sight
+  g.run(1);
+  assert.ok(other.removed, 'other moving traffic far ahead in the lane is still cleared, out of sight');
   assert.ok(staged.every((v) => !v.removed), 'the staged cars stay');
   // the run starts at the gate: its sweep of the lane keeps the staged cars that move
   g.run(2.4, 20 * DT, 0);
@@ -554,7 +561,7 @@ test('the first run: slow cars are staged in the lane past the gate as the playe
   first.speed = 0;
   first.x = g.player.x + 55;
   g.run(0.5, 0, 0);
-  assert.ok(first.removed, 'a staged car standing in the lane is a queue and goes');
+  assert.ok(first.removed, 'a staged car standing in the lane is a queue and goes (out of sight)');
 });
 
 test('a tier up plays its own bigger chime (flowTier with the tier), not the plain reward chime', () => {
@@ -581,7 +588,11 @@ test('a jump keeps its run-up and landing clear of driven traffic in the lane; p
   g.place(jump.x - 10, jump.z);
   g.run(0.6, 20 * DT, 0);
   assert.ok(se.active && se.active.ev === jump);
-  assert.ok(queue.removed && landing.removed, 'the run-up and the landing are clear');
+  // Never in plain sight (owner 2026-12-10: "This shouldn't happen anywhere in the game").
+  assert.ok(!queue.removed && !landing.removed, 'cars in plain sight stay');
+  g.collision = { lineClear: () => false }; // the lane ahead out of sight (a bend, a building)
+  g.run(0.3, 20 * DT, 0);
+  assert.ok(queue.removed && landing.removed, 'the run-up and the landing are cleared out of sight');
   assert.ok(!far.removed && !parked.removed && !beside.removed, 'not past the landing, not the parked row, not the other lane');
   // a car that turns into the lane later, far enough ahead, goes too; one right in front stays (no pop in the face)
   const late = car({ x: g.player.x + JUMP_CLEAR_NEAR + 15, z: 800, ai: {}, driver: {}, speed: 5 });

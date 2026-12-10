@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { garageRemove } from '../core/garage.js';
+import { seenClear } from '../core/viewcheck.js';
+import { carOnSpot } from '../core/spawnclear.js';
 import { createPointIndex, beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
 import { LOT_CAR_SPECS, LOT_CAR_MIX, LOT_CAR_CAP, LOT_CAR_CAP_MAX, buildLotHull } from '../render/lotmesh.js';
 import { createParkedLotField, createParkedCurbField, CURB_MAX, COL_MAX } from '../render/parkedfield.js';
@@ -668,12 +670,22 @@ export function createParkedCars(game) {
 
   // Under the cap: the parked car farthest behind (outside the spawn
   // ring) makes way for a spot nearer the player. True when one went.
+  // Seen now: in the picture with a clear line to it (core/viewcheck.js; a
+  // line over collision cells not filled yet counts as clear, so as seen).
+  const seeLine = (x0, z0, x1, z1) => {
+    const col = game.collision;
+    if (!col) return true;
+    if (col.lineClearTry) return col.lineClearTry(x0, z0, x1, z1) !== 0;
+    return col.lineClear ? col.lineClear(x0, z0, x1, z1) : true;
+  };
+  const seen = (x, z) => seenClear(game, x, z, seeLine, 3);
+
   function evictFar(px, pz, nearer, beyond = SPAWN_R) {
     let far = -1, fd = beyond;
     for (let i = 0; i < live.length; i++) {
       const s = live[i];
       const d = Math.hypot(s.x - px, s.z - pz);
-      if (d > fd && d > nearer + 20) { fd = d; far = i; }
+      if (d > fd && d > nearer + 20 && !seen(s.x, s.z)) { fd = d; far = i; }
     }
     if (far < 0) return false;
     const s = live[far];
@@ -696,7 +708,7 @@ export function createParkedCars(game) {
       if (!v || v.removed || !v.asleep || v.driver || v.wrecked || v.onFire || v.garageEntry) continue;
       if (v.health !== v.spec.health || v.propHits || v.lastHitBy || v.combatHit) continue;
       const dd = Math.hypot(o.x - px, o.z - pz);
-      if (dd <= fd || kinds.indexOf(v.spec.id) < 0) continue;
+      if (dd <= fd || kinds.indexOf(v.spec.id) < 0 || seen(o.x, o.z)) continue;
       fd = dd;
       far = i;
     }
@@ -740,7 +752,7 @@ export function createParkedCars(game) {
           e.z = v.z;
           e.heading = v.heading;
           if (v.spec && v.spec.health > 0) e.health = Math.max(0.05, Math.min(1, v.health / v.spec.health));
-          if (v.parked && Math.hypot(v.x - px, v.z - pz) > DESPAWN_R) {
+          if (v.parked && Math.hypot(v.x - px, v.z - pz) > DESPAWN_R && !seen(v.x, v.z)) {
             game.removeVehicle(v);
             e.vehicle = null;
           }
@@ -749,7 +761,7 @@ export function createParkedCars(game) {
       }
       e.vehicle = null;
       const d = Math.hypot(e.x - px, e.z - pz);
-      if (d < SPAWN_R && (first || d > MIN_R)) {
+      if (d < SPAWN_R && (first || (d > MIN_R && !seen(e.x, e.z))) && !carOnSpot(game, e.x, e.z, e.heading, SPOT_HL, SPOT_HW)) {
         // The player's own cars always come back (no live cap), but at
         // most a couple a step like everything else.
         if (!takeSpawn(game)) {
@@ -811,7 +823,7 @@ export function createParkedCars(game) {
         s.vehicle = null;
         s.used = true;
         drop = true;
-      } else if (Math.hypot(s.x - px, s.z - pz) > DESPAWN_R) {
+      } else if (Math.hypot(s.x - px, s.z - pz) > DESPAWN_R && !seen(s.x, s.z)) {
         game.removeVehicle(v);
         s.vehicle = null;
         drop = true;
@@ -906,7 +918,10 @@ export function createParkedCars(game) {
       const i = pick[pHead];
       const s = spots[i];
       const d = Math.hypot(s.x - px, s.z - pz);
-      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || d > MIN_R) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z) && !onRamp(s.x, s.z, s.heading);
+      // Never in plain sight once play is on (core/viewcheck.js), and never
+      // on top of any vehicle (core/spawnclear.js).
+      const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || (d > MIN_R && !seen(s.x, s.z))) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z) && !onRamp(s.x, s.z, s.heading) &&
+        !carOnSpot(game, s.x, s.z, s.heading, SPOT_HL, SPOT_HW);
       // A listed lot bay whose lot no tile has dressed yet waits (its
       // blocked-bay test would dress the lot in this step); a later scan
       // picks it again.
