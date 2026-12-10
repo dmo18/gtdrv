@@ -119,7 +119,24 @@ function armRoots(P) {
 }
 
 /** Hands up on the wheel after the sit clip; `steer` -1..1 lifts one hand and drops the other. */
+// A car seat is low: the hips sit DRIVE_DROP m lower than the sit clip's
+// chair (hips at about the heels' height plus a cushion, not a chair's
+// 0.45 m), the thighs run nearly level to the pedals, the shins slope down,
+// and the back reclines. Upright on a chair the figure's head and chest
+// stood a hand over the door line (owner 2026-12-10: "a big person in a
+// little go-kart"); in this pose the door line is at the chest, as in a
+// real car. The cockpit eye point (carinterior.js) is unchanged: the figure
+// hides at eye level.
+export const DRIVE_DROP = 0.1;
 export function poseAtWheel(P, steer) {
+  P.body.position.y = -0.35 - DRIVE_DROP;
+  P.legL.rotation.z = 1.42;
+  P.legR.rotation.z = 1.42;
+  P.kneeL.rotation.z = -0.75;
+  P.kneeR.rotation.z = -0.75;
+  P.torso.rotation.z = 0.16;
+  P.head.rotation.z = -0.12;
+  armRoots(P);
   P.armL.rotation.z = 1.0 + steer * 0.25;
   P.armR.rotation.z = 1.0 - steer * 0.25;
   P.elbowL.rotation.z = 0.55;

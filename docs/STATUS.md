@@ -20,6 +20,18 @@ Before / after (sedan, Arcade then Real): settled grip at 60 mph 3.42 g then 0.8
 Still wrong:
 - Not yet tried by the owner on the phone. If it feels too soft or too slow, the knobs are REAL.gripK and REAL.lockRate.
 
+## 0.38.3 (2026-12-10): the driver sits in the car, and the player car is finer
+
+What:
+- Owner feedback on 0.38.0: "a big person sitting in a little go-kart". The car sizes and wheels were already real (convertible 4.95 x 1.88 m, wheels 0.34 m). The driver sat upright as on a chair, so the head was 1.3 m up and the chest stood over the door.
+- New driving pose (seatdriver.js poseAtWheel, also used by traffic drivers): hips DRIVE_DROP 0.1 m lower, thighs near level to the pedals, shins down, back reclined. The door line is now at the chest, as in a real car. The cockpit eye point is unchanged.
+- Open-car seat backs are lower (belt + 0.22 m, was + 0.3), so they no longer stand over the driver's shoulders.
+
+- The car you drive is built finer on Normal and High (carbody.js buildCar `hero`, vehiclemesh.js setHeroDetail): about twice the body stations, ten side sections, rounder 20-segment wheel arches, and wheels with a 32-segment tire. Sedan body 3,700 to 6,700 triangles, one car on screen. Traffic keeps its model; Low keeps the traffic model for the player too. Swapped in when you get in, given back when you get out (test/herocar.test.js).
+
+Still wrong:
+- The player car's model and paint still fall short of game level. That is the next part.
+
 ## 0.38.2 (2026-12-10): beach umbrellas knock flying
 Still wrong:
 - Not played on a phone. The flying piece is the generic one (a pole for an umbrella, a block for a chair), not a model of the umbrella.
