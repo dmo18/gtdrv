@@ -332,6 +332,11 @@ def project_shape(name, mat, outline, target, axis, offset=0.004, n=3):
     bm.from_mesh(ob.data)
     far = [v for v in bm.verts if (abs(v.co.x) > L2 + 0.1 if axis.startswith('x') else v.co.y < -1.2)]
     bmesh.ops.delete(bm, geom=far, context='VERTS')
+    # face outward (three.js culls back faces; Cycles drew them either way)
+    out = Vector((1, 0, 0)) if axis == 'x+' else Vector((-1, 0, 0)) if axis == 'x-' else Vector((0, -1, 0))
+    bm.normal_update()
+    if bm.faces and sum((f.normal.dot(out) for f in bm.faces), 0.0) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     bm.to_mesh(ob.data)
     bm.free()
     for p in ob.data.polygons:
@@ -372,7 +377,7 @@ def build_details(body):
     parts.append(project_shape('tail', 'tail', rounded(0.0, 0.74, 1.5, 0.05, 0.022), body, 'x-', 0.006))
     parts.append(project_shape('tail_house', 'tail_lens', rounded(0.0, 0.73, 1.62, 0.13, 0.05), body, 'x-', 0.003))
     for s in (1, -1):   # the lamp ends wrap round the corners: two tall red blocks
-        out = [(s * u, v) for (u, v) in rounded(0.68, 0.72, 0.2, 0.17, 0.05)]
+        out = [(s * u, v) for (u, v) in rounded(0.66, 0.73, 0.22, 0.09, 0.035)]
         parts.append(project_shape('tail_end', 'tail', out if s > 0 else out[::-1], body, 'x-', 0.006))
     parts.append(project_shape('plate', 'gloss_black', rounded(0.0, 0.5, 0.56, 0.16, 0.02), body, 'x-', 0.003))
     parts.append(project_shape('diffuser', 'trim', rounded(0.0, 0.31, 1.5, 0.15, 0.05), body, 'x-', 0.004))
@@ -380,7 +385,7 @@ def build_details(body):
         bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.045, depth=0.16, location=(-L2 + 0.02, s * 0.42, 0.3),
                                             rotation=(0, math.pi / 2, 0))
         ex = bpy.context.active_object
-        ex.data.materials.append(get_mat('chrome'))
+        ex.data.materials.append(get_mat('disc'))
         parts.append(ex)
     # side air intake ahead of the rear wheel
     parts.append(project_shape('scoop', 'grille', rounded(-0.72, 0.52, 0.42, 0.11, 0.05, skew=0.6), body, 'y-', 0.004))
