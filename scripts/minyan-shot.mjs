@@ -22,7 +22,8 @@ const priv = process.env.DRIVE_BUILD || join(tmpdir(), 'rustwater-minyan-build')
 if (!process.argv.includes('--no-build')) await buildGame({ outDir: priv });
 const server = await serve(0, priv);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 780, height: 360 }, deviceScaleFactor: 1, hasTouch: true });
+const W0 = Number(process.env.SHOT_W || 915), H0 = Number(process.env.SHOT_H || 412);
+const page = await browser.newPage({ viewport: { width: W0, height: H0 }, deviceScaleFactor: 1, hasTouch: true });
 page.setDefaultTimeout(300000);
 const errors = [];
 const requests = [];
@@ -78,11 +79,19 @@ await page.waitForTimeout(600);
 await page.screenshot({ path: join(out, '2-minigame-map.png') });
 await page.keyboard.press('KeyE'); // the campus map's action: the VIP lot
 await page.waitForTimeout(800);
+// Drive with the floating stick: press on the left, drag up and right, hold.
+const vp = page.viewportSize();
+const sx = Math.round(vp.width * 0.16), sy = Math.round(vp.height * 0.7);
+await page.mouse.move(sx, sy);
+await page.mouse.down();
+await page.mouse.move(sx + 30, sy - 30, { steps: 4 });
+await page.waitForTimeout(900);
 await page.screenshot({ path: join(out, '3-minigame-lot.png') });
+await page.mouse.up();
 await page.setViewportSize({ width: 568, height: 320 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: join(out, '4-minigame-568x320.png') });
-await page.setViewportSize({ width: 780, height: 360 });
+await page.setViewportSize({ width: W0, height: H0 });
 await frame.locator('#leaveBtn').click();
 await page.waitForTimeout(300);
 const after = await page.evaluate(() => ({ open: window.__rw.hiddenSpots.isOpen(), paused: window.__rw.paused, running: window.__rw.loop.running, frames: document.querySelectorAll('.rw-minigame').length, found: window.__rw.hiddenSpots.found(), menu: !!document.querySelector('.rw-menu-open') }));
