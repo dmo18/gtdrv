@@ -81,6 +81,7 @@ export function createAudio(game) {
   let muted = false;
   let hidden = typeof document !== 'undefined' && document.hidden === true;
   let wantRunning = true;
+  let quiet = false; // the game is paused: master gain at 0, the context keeps running
   const vol = { master: 0.8, engine: 1, tires: 1, world: 1, effects: 1, ui: 1, music: 0.6, sfx: 1, ambience: 1, musicOn: true, muteAll: false };
   let musicBus = null; // music -> its own duck -> master
   let musicDuck = null;
@@ -1501,7 +1502,7 @@ export function createAudio(game) {
 
   // ---- context life cycle ----
   function onGesture() {
-    if (!ctx || disposed || ctx.state === 'running' || game.paused || hidden) return;
+    if (!ctx || disposed || ctx.state === 'running' || hidden) return;
     const p = ctx.resume();
     if (p && p.catch) p.catch(() => {});
   }
@@ -1509,7 +1510,7 @@ export function createAudio(game) {
     if (!ctx) return;
     const now = ctx.currentTime;
     // master * category: the master node scales everything, each bus its category
-    const L = categoryLevels(vol, muted);
+    const L = categoryLevels(vol, muted || quiet);
     // faster fall to silence so Mute all is gone well inside 0.1 s
     master.gain.setTargetAtTime(L.master, now, L.master === 0 ? 0.012 : 0.03);
     for (const k of Object.keys(BUS)) {
@@ -1519,9 +1520,22 @@ export function createAudio(game) {
     }
   }
 
+  // The pause menu silences the game through the master gain; only a hidden
+  // app suspends the context. (0.36.1, owner: "if you pause to go into the
+  // main menu, when you go back into the game, there's no more audio. If
+  // you pause again and go back again, then it works": on Android a
+  // suspend() and resume() pair could leave the output silent while the
+  // context said 'running'; a pause no longer suspends at all.)
+  function syncQuiet() {
+    const q = !!game.paused;
+    if (q === quiet) return;
+    quiet = q;
+    applyBus();
+  }
   function syncRunState() {
     if (!ctx) return;
-    const want = !(game.paused || hidden);
+    syncQuiet();
+    const want = !hidden;
     if (want === wantRunning && (!want || ctx.state === 'running')) return;
     // a context the system suspended or interrupted: retry now and then
     const t = nowMs();
@@ -1621,7 +1635,7 @@ export function createAudio(game) {
   function unlock() {
     if (disposed || !Ctor) return;
     if (ctx) {
-      if (ctx.state !== 'running' && !game.paused && !hidden) {
+      if (ctx.state !== 'running' && !hidden) {
         const p = ctx.resume();
         if (p && p.catch) p.catch(() => {});
       }
@@ -1792,7 +1806,7 @@ export function createAudio(game) {
     if (!ctx || disposed) return;
     try {
       syncRunState();
-      if (!wantRunning || !ready) return;
+      if (!wantRunning || !ready || quiet) return;
       const step = clamp(fin(dt, 1 / 60), 0, 0.25);
       acc += step;
       placeAcc += step;
@@ -1877,6 +1891,13 @@ export function createAudio(game) {
       return renderStation(Off, buf, sanitizeStation(id), 0x7a11 + (hashId(game.seed) % 9973), seconds, startBar);
     },
     // Name of the radio track on air ('' when none).
+    // Tests and proof scripts: the master gain's target (0 when paused or muted).
+    get masterLevel() {
+      return master ? categoryLevels(vol, muted || quiet).master : -1;
+    },
+    get contextState() {
+      return ctx ? ctx.state : 'none';
+    },
     get radioTrack() {
       return radioPlayer ? radioPlayer.track : '';
     },
