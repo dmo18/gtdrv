@@ -19,6 +19,7 @@ import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
 import { mapName, pickerCurrent } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
+import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
@@ -51,19 +52,39 @@ export function fillAbout(doc, parent, opts = {}) {
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
   a.rel = 'noopener';
-  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload);
+  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'));
 }
 
 // The hidden full reset: five taps on the version line reveal it at the
 // bottom of About. Its button asks once more ("Yes, erase everything" or
 // "Cancel") before anything is erased.
 export const RESET_TAPS = 5;
-function addHiddenReset(doc, parent, add, ver, onReset) {
+// The same five taps turn on the developer tools (core/devtools.js): the map's
+// TELEPORT button. They stay on across reloads (until a full reset or
+// "Turn off dev tools"), and so does this section of About.
+function addHiddenReset(doc, parent, add, ver, onReset, storage) {
   if (!ver || typeof ver.addEventListener !== 'function') return;
   let taps = 0;
-  ver.addEventListener('click', () => {
-    taps++;
-    if (taps !== RESET_TAPS) return;
+  let shown = false;
+  let off = null;
+  const reveal = () => {
+    if (shown) return;
+    shown = true;
+    setDevUnlocked(storage, true);
+    add('div', 'rw-about-h', 'Developer tools', 'about-dev-h');
+    add('p', 'rw-about-p', 'Teleport is on: open the map, tap any spot, then TELEPORT. You land on the nearest safe road, sidewalk or open water there.', 'about-dev-text');
+    const devRow = add('div', 'rw-about-resetrow', undefined, 'about-dev-row');
+    off = doc.createElement('button');
+    off.type = 'button';
+    off.className = 'rw-about-reset';
+    off.textContent = 'Turn off dev tools';
+    off.dataset.role = 'about-dev-off';
+    off.addEventListener('click', () => {
+      setDevUnlocked(storage, false);
+      off.disabled = true;
+      off.textContent = 'Dev tools off';
+    });
+    devRow.appendChild(off);
     add('div', 'rw-about-h', 'Full reset', 'about-reset-h');
     add('p', 'rw-about-p', 'Erase all progress, points, cars, records, photos and settings on this phone and start fresh, as on a first install. This cannot be undone.', 'about-reset-text');
     const row = add('div', 'rw-about-resetrow', undefined, 'about-reset-row');
@@ -90,7 +111,21 @@ function addHiddenReset(doc, parent, add, ver, onReset) {
       btn('Cancel', 'rw-about-reset', 'about-reset-cancel', idle);
     }
     idle();
-    if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+    return row;
+  };
+  if (devUnlocked(storage)) reveal();
+  ver.addEventListener('click', () => {
+    taps++;
+    if (taps !== RESET_TAPS) return;
+    if (shown) {
+      // Tapped again after "Turn off dev tools": on again.
+      setDevUnlocked(storage, true);
+      off.disabled = false;
+      off.textContent = 'Turn off dev tools';
+      return;
+    }
+    const row = reveal();
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   });
 }
 

@@ -1103,6 +1103,11 @@ export function createMenu(root, game, economy) {
     const most = h('p', 'rw-menu-dim', 'Most Wanted run: ' + (L.wanted > 0 ? wantedText(L.wanted) + ' at 5 stars' : 'never held 5 stars yet'));
     most.dataset.role = 'records-wanted';
     body.appendChild(most);
+    // The chase records (core/chasereport.js): the longest getaway, the most cops wiped out in one chase.
+    const chase = h('p', 'rw-menu-dim', 'Longest getaway: ' + (L.getaway > 0 ? wantedText(L.getaway) : 'none yet') +
+      '  \u00b7  Most cops wiped out in a chase: ' + (L.chaseWipes > 0 ? L.chaseWipes : 0));
+    chase.dataset.role = 'records-chase';
+    body.appendChild(chase);
 
     // Three closest medals, each with a button that sets the GPS on its gate.
     if (se && se.list.length) {

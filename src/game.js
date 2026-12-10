@@ -11,6 +11,7 @@ import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
+import { planTeleport } from './core/teleport.js';
 import { createLoop, STEP } from './core/loop.js';
 import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
@@ -57,6 +58,7 @@ import { createStoryChainD } from './systems/storychaind.js';
 import { createStoryChainF } from './systems/storychainf.js';
 import { createStoryFinale } from './systems/storyfinale.js';
 import { createSideJobs } from './systems/sidejobs.js';
+import { createChaseReport } from './systems/chasereport.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
@@ -733,6 +735,59 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     combat.reviveAt(spawnSpot.x, spawnSpot.z);
     hud.toast('Respawned', 1.5);
   };
+  // Developer teleport (the full map's TELEPORT, after the hidden unlock in
+  // About): the player, and the craft they drive, land at the nearest safe
+  // spot to (x, z) (core/teleport.js). Returns '' or the reason it did not.
+  const tpSpot = { x: 0, z: 0, heading: 0, ok: false, mode: 'foot' };
+  game.teleportPlayer = (x, z) => {
+    const p = game.player;
+    const w = p.walker;
+    if (game.interiors && game.interiors.world) return 'Step outside first';
+    if (game.carjack && game.carjack.cancel) game.carjack.cancel();
+    let v = p.vehicle;
+    if (v && (v.wrecked || v.removed)) {
+      // A wreck stays where it is: step out and go on foot.
+      v.driver = null;
+      p.vehicle = null;
+      game.setPlayerMode('foot');
+      events.emit('exit', v);
+      v = null;
+    }
+    planTeleport(city, collision, game.vehicles, x, z, v, tpSpot);
+    if (!tpSpot.ok) return v ? 'No room for it near there' : 'No safe spot near there';
+    if (v) {
+      v.x = v.px = tpSpot.x;
+      v.z = v.pz = tpSpot.z;
+      if (tpSpot.mode !== 'air') {
+        v.heading = v.pheading = tpSpot.heading;
+        v.vx = v.vz = v.speed = v.yawRate = 0;
+        if (v.vy !== undefined) v.vy = 0;
+        if (v.airspeed !== undefined) v.airspeed = 0;
+        if (v.air && v.air.on) v.air.on = false;
+        if (v.y !== undefined && v.kind !== 'boat') v.y = 0;
+        if (v.onGround !== undefined) v.onGround = true;
+        v.airPitch = v.airRoll = 0;
+        v.stuntRamp = false;
+        v.rampH = 0;
+        v.pitch = v.roll = v.pitchV = v.rollV = 0;
+        v.throttle = v.brake = 0;
+      }
+      v.asleep = false;
+      v.meshDirty = true;
+    }
+    if (w) {
+      w.x = w.px = tpSpot.x;
+      w.z = w.pz = tpSpot.z;
+      w.vx = w.vz = 0;
+      if (w.speed !== undefined) w.speed = 0;
+    }
+    p.x = tpSpot.x;
+    p.z = tpSpot.z;
+    snapCam = true;
+    events.emit('teleport', tpSpot.x, tpSpot.z);
+    hud.toast('Teleported', 1.5);
+    return '';
+  };
   game.addSystem(createTutorial(game));
   game.addSystem(createIntroReelSystem(game, typeof document !== 'undefined' ? document : null)); // the guided start after Play (renders after the chase camera)
   game.objective = game.addSystem(createObjective(game, uiRoot));
@@ -748,6 +803,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createReplaySystem(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
+  game.addSystem(createChaseReport(game)); // game.chaseReport: how each chase went, and its records (core/chasereport.js)
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
 
