@@ -212,7 +212,7 @@ export function eachStreetProp(city, fn) {
   for (let i = 0; i < palms.length; i += 3) fn('palm', palms[i], palms[i + 1], 0, palms[i + 2]);
   for (const f of city.furniture || []) fn(f.type, f.x, f.z, f.rot || 0, 0);
   for (const s of city.signals || []) fn('signal', s.x, s.z, 0, 0);
-  // The open sand's umbrellas, lounge chairs and coolers (0.38.1).
+  // The open sand's umbrellas, lounge chairs and coolers (0.38.2).
   for (const it of beachLife(city)) {
     const t = BEACH_SMASH[it.k];
     if (t) fn(t, it.x, it.z, 0, 0);

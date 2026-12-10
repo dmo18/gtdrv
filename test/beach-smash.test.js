@@ -1,5 +1,5 @@
 // Beach umbrellas, lounge chairs and coolers on the open sand knock flying
-// when a car hits them (0.38.1, owner 2026-12-10: "I drove along the beach
+// when a car hits them (0.38.2, owner 2026-12-10: "I drove along the beach
 // and was able to actually drive into and through all the umbrellas.
 // Instead of hitting them and then flying off, they just went right through
 // my car."). A walker still passes them (the owner's beach rule of 2026-12-04).

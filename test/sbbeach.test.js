@@ -154,7 +154,7 @@ test('scripted walk and drive: straight lines every 40 m from the Ocean Drive si
   const col = createCollisionWorld();
   fillCollision(city, col);
   let lines = 0, meters = 0, smashed = 0;
-  // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.1, owner: "I drove
+  // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.2, owner: "I drove
   // along the beach and was able to actually drive into and through all the umbrellas"):
   // knocked over here, they are not a contact. Anything else is.
   const GIVE = new Set(['umbrella', 'lounger', 'cooler']);

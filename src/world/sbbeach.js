@@ -144,7 +144,7 @@ export function stripCensus(city, strip, dress, eachStreetProp, solids) {
     const e = solids[kind];
     if (!e || e.mode === 'flat') return;
     if (soft || e.mode === 'soft') { out.soft++; return; }
-    // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.1): in the way, never blocking.
+    // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.2): in the way, never blocking.
     if (SMASH_KINDS.has(kind)) { out.smash++; return; }
     out.blocking++;
     if (kind === 'tree' || kind === 'palm' || kind === 'streettree' || kind === 'palmtree') out.trees++;
