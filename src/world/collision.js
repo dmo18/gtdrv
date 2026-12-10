@@ -551,7 +551,7 @@ export function createCollisionWorld() {
     rec.type = shape.ptype || shape.tag || '';
     rec.x = cx / n;
     rec.z = cz / n;
-    rec.h = shape.h;
+    rec.h = shape.brk.walk ? shape.brk.h : shape.h;
     rec.vx = vx;
     rec.vz = vz;
     rec.speed = Math.sqrt(vx * vx + vz * vz);
@@ -836,7 +836,7 @@ export function addLotSolids(collision, feats, n, list = null) {
     // any car knocks flat without stopping (SOFT_FENCE) and a walker
     // passes (entities/onfoot.js resolves from SOFT_Y up).
     const softF = !!f.soft && !!e;
-    const hgt = softF ? SOFT_H : e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
+    const hgt = softF || (e && e.walk) ? SOFT_H : e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
     const first = made;
     const round = e ? !!e.r : f.r > 0;
     if (round) {

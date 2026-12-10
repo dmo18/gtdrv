@@ -41,7 +41,8 @@ import { cityPatch, patchCityMaterials, CITY_U } from './citypatch.js';
 import { lotGround, lotFringe, lotEdges, lotJob, lotsByTile } from './lotmesh.js';
 import { dressLot, lotDressCache } from '../world/lots.js';
 import { drawBeachItem, beachByTile, buildHorizon } from './beachmesh.js';
-import { horizonLife } from '../world/beachlife.js';
+import { horizonLife, beachLife } from '../world/beachlife.js';
+import { BEACH_SMASH } from '../world/propsolid.js';
 
 export const TILE = 300; // m, a near-detail tile
 export const SUPER = 4; // tiles per far block side
@@ -1296,11 +1297,32 @@ export function buildRealCity(city, collision, opts = {}) {
     }
     return done;
   }
+  // A smashed beach item is drawn by the tile of its anchor on land (beachByTile), which can be
+  // another tile than the one it stands on: that one is drawn again too.
+  let beachAnchor = null;
+  function beachTileAt(x, z) {
+    if (!city.beachStrip) return -1;
+    if (!beachAnchor) {
+      beachAnchor = new Map();
+      for (const it of beachLife(city)) if (BEACH_SMASH[it.k]) beachAnchor.set(Math.round(it.x) * 100003 + Math.round(it.z), tileOf(it.ax, it.az));
+    }
+    const rx = Math.round(x), rz = Math.round(z);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const k = beachAnchor.get((rx + dx) * 100003 + rz + dz);
+      if (k !== undefined) return k;
+    }
+    return -1;
+  }
   function propBreak(x, z) {
     const k = tileOf(x, z);
     if (k < 0 || k >= NT) return;
     if (tiles[k].group) stale[k] = 1;
     brokenAt.push({ x, z, k });
+    const kb = beachTileAt(x, z);
+    if (kb >= 0 && kb < NT && kb !== k) {
+      if (tiles[kb].group) stale[kb] = 1;
+      brokenAt.push({ x, z, k: kb });
+    }
   }
   // speed: the player's speed (m/s), set by the caller (graphics.js)
   // before each update; hold: new tiles are held back this frame.

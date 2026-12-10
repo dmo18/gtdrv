@@ -8,6 +8,7 @@
 // alone makes a three.js mesh.
 import { MeshBuilder } from './meshbuilder.js';
 import { BK, beachLife } from '../world/beachlife.js';
+import { BEACH_SMASH } from '../world/propsolid.js';
 import { SEA_LEVEL } from '../world/ground.js';
 
 // Brand palette (turquoise, coral, sunset orange, yellow, deep purple, sand) and pastels.
@@ -191,6 +192,8 @@ export function drawLounger(P, x, z, y, h, l, v) {
 /** One beach item (world/beachlife.js) into the builders of C (props, solid, paint, ao). */
 export function drawBeachItem(C, it) {
   const { x, z } = it;
+  // A smashed umbrella, lounge chair or cooler (world/propsolid.js BEACH_SMASH) is left out of a rebuilt tile.
+  if (BEACH_SMASH[it.k] && C.city && typeof C.city.propBroken === 'function' && C.city.propBroken(x, z)) return 0;
   const y = 0, h = it.h;
   const near = (q) => C.props.at(x, z, q), far = (q) => C.solid.at(x, z, q);
   switch (it.k) {

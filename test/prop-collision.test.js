@@ -17,7 +17,7 @@ import { dressLot } from '../src/world/lots.js';
 
 const DT = 1 / 60, MPH = 2.23694;
 // The light props: they give way to a car at any speed (owner, 2026-12-06).
-const LIGHT = ['bench', 'bin', 'mailbox', 'meter', 'bikes', 'stopsign', 'namesign', 'streetsign', 'fence', 'gate', 'pallet', 'sign', 'rack'];
+const LIGHT = ['bench', 'bin', 'mailbox', 'meter', 'bikes', 'stopsign', 'namesign', 'streetsign', 'fence', 'gate', 'pallet', 'sign', 'rack', 'umbrella', 'lounger', 'cooler'];
 const load = (id) => JSON.parse(fs.readFileSync(new URL(`../src/world/data/${id}.json`, import.meta.url), 'utf8'));
 let downtown = null, beach = null;
 const miami = () => downtown || (downtown = createMiamiCity(load('miami-downtown'), { region: 'miami-downtown' }));
@@ -92,9 +92,12 @@ test('table: every entry has a mode, and solid / break entries a shape, a height
   assert.equal(PROP_SOLIDS.flagpole.breakSpeed, 8);
   assert.equal(PROP_SOLIDS.hydrant.spray, 6);
   for (const t of ['tree', 'palm', 'signal', 'bollard', 'wall', 'planter', 'rock', 'cabin', 'stack', 'boat', 'lifeguard']) assert.equal(PROP_SOLIDS[t].mode, 'solid', t);
-  // The owner's rule (2026-12-04): no bush, hedge, bed of shrubs or beach
-  // umbrella stops a walker or a car. They stand, and are passed through.
-  for (const t of ['hedge', 'shrub', 'bed', 'umbrella', 'lounger']) assert.equal(PROP_SOLIDS[t].mode, 'soft', t);
+  // The owner's rule (2026-12-04): no bush, hedge or bed of shrubs stops a walker or a car.
+  // They stand, and are passed through.
+  for (const t of ['hedge', 'shrub', 'bed']) assert.equal(PROP_SOLIDS[t].mode, 'soft', t);
+  // Beach umbrellas, lounge chairs and coolers (owner 2026-12-10, "drive into and through all
+  // the umbrellas"): a car knocks them flying at any speed, a walker still passes them.
+  for (const t of ['umbrella', 'lounger', 'cooler']) assert.ok(PROP_SOLIDS[t].mode === 'break' && PROP_SOLIDS[t].walk, t);
   for (const t of ['towel', 'drive', 'bay', 'path']) assert.equal(PROP_SOLIDS[t].mode, 'flat', t);
   assert.ok(PROP_SOLIDS.tree.lotR <= 0.3 && PROP_SOLIDS.palm.r <= 0.3, 'trunks, not canopies');
 });
