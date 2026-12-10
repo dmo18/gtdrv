@@ -4,6 +4,11 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.0 (2026-12-10): Cartway cargo van built in Blender
+What:
+- New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
+- authored.js loads it for 'van'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+
 ## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
 What:
 - New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.

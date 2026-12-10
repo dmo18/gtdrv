@@ -25,6 +25,7 @@ const SOURCES = {
   sunchaser: () => import('./models/sunchaser.gen.js'),
   pickup: () => import('./models/fieldhand.gen.js'),
   tidewinder: () => import('./models/tidewinder.gen.js'),
+  van: () => import('./models/cartway.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
