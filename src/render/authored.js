@@ -2,7 +2,8 @@
 // 2026-12-10: "build our own in Blender"), packed into src/render/models
 // by scripts/pack-model.mjs. Each model replaces the near body, glass,
 // lamps and wheel of one spec for the hero level (the player's own car on
-// Normal and High, and the showroom picture; vehiclemesh.js heroEntry).
+// Normal and High, the special units such as the SWAT truck, and the
+// showroom picture; vehiclemesh.js heroEntry).
 // Traffic, the mid and far levels and Low keep the procedural models.
 //
 // The geometry carries the same attributes as carbody.js (position,
@@ -17,6 +18,7 @@ import * as THREE from 'three';
 const SOURCES = {
   sports: () => import('./models/kestrel.gen.js'),
   sedan: () => import('./models/brigham.gen.js'),
+  suv: () => import('./models/tallgrass.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;

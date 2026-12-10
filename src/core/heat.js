@@ -7,7 +7,7 @@
 //   1  patrol cars follow (and pull you over when you stop)
 //   2  more cars, officers step out, roadblocks ahead
 //   3  the police helicopter with its searchlight, SMGs, ramming
-//   4  SWAT vans join, heavier pursuit
+//   4  SWAT trucks join, heavier pursuit
 //   5  military: the police tank and army trucks
 // Crimes raise it one level at a time (a few seconds apart). Out of every
 // unit's sight long enough and they give up; lying low (stopped, unseen)
@@ -39,7 +39,7 @@ export const LEVEL_RULES = [
 export const heatRules = (level) => LEVEL_RULES[Math.max(0, Math.min(MAX_HEAT, level | 0))];
 // Patrol cars wanted on the chase at a level (`max`: the system's cap on them).
 export const unitsFor = (level, max = 3) => Math.min(heatRules(level).units, max);
-// All ground units wanted on the chase (patrol cars, SWAT vans, army trucks).
+// All ground units wanted on the chase (patrol cars, SWAT trucks, army trucks).
 export const groundFor = (level, max = 3) => {
   const r = heatRules(level);
   return unitsFor(level, max) + r.swat + r.military;

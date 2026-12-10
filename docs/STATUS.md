@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.41.3 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
+## 0.42.1 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
 Still wrong:
 - Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
 - South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
@@ -14,6 +14,27 @@ What:
 - A police car is only taken away out of the player's picture (`unseen`, the `core/viewcheck.js` rule traffic keeps since 0.41.2): leaving units, passed roadblocks, stalled and lagging chase units. A Miami Beach chase at 2 stars took two chase cars away 142 m off in plain view. Test `test/police-unseen.test.js`.
 - A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
 
+## 0.42.0 (2026-12-10): Kestrel v2, shut lines on both cars, blueprint sheets, asset license audit
+Still wrong:
+- Owner: the Blender cars are "not nearly close" to real. This round is a step, not the bar. Owner input (04:33 UTC): every car in every style (exotic, muscle, 80s Miami, modern) plus wild ones people share; lights, grilles, windows and proportions all need work, wheels less; next car a SWAT police SUV.
+- In game the paint still looks flat at noon (reflections are next).
+What:
+- Owner: no purchases and no sign-ups, so the cars stay our own Blender scripts. Kestrel redesigned (scripts/blender/kestrel.py): waist and wider rear haunches, side glass leaning in, hood ridges, thin LED headlight blades over twin lenses and a vertical fang, a trapezoid mouth with corner ducts and a splitter, full-width tail bar, quad exhausts and diffuser fins, five-spoke wheels, tighter wheel arches.
+- Shut lines cut into the finished body (kestrel.gaps / cut_gaps): doors, front lid, engine lid on the Kestrel; four doors, hood and trunk on the Brigham. Decimation keeps material edges (window outlines) in place.
+- Fixed: a black bow-tie on the doors (the cabin door panels poked through the skin) and blackened doors from the AO bake (cabin now hidden while the outside bakes).
+- scripts/blender/blueprint.py draws a blueprint sheet (side, top, body plan) from the same lines the model is built from.
+- SWAT drives a SUV now (owner: "Suv police for SWAT"): the Tallgrass, built in Blender (scripts/blender/tallgrass.py: square shoulders, upright three-bar grille, LED lamp pods, fog lamps, skid plate, running boards, roof rails, tailgate, tall corner tail lamps). systems/police.js SWAT_SPEC is the SUV chassis in navy with the light bar; the trophy is the SWAT truck. Special units (spec.unit) draw the Blender model near the camera on Normal and High, not just the player's car.
+- docs/ASSET_LICENSES.md lists every shipped asset and its license; test/asset-licenses.test.js fails on an unlisted asset or an NC/ND/SA license (owner: nothing that risks the Play Store). Dropped a committed __pycache__ file.
+
+## 0.41.3 (2026-12-10): Real steering answers the thumb
+
+What:
+- Owner (04:20 UTC, on 0.40.x): "And steering is fucked again." Measured on Real (0.39.0) against Arcade with the same thumb input: a half wheel at 30 mph turned the car 7 degrees in half a second (Arcade 24), full wheel at 15 mph 14 degrees (Arcade 48); the car took 0.18 s to answer and the middle of the wheel was soft (Arcade's speed shaping still applied on top of Real's own narrowing lock).
+- Real now: linear wheel (no speed shaping on top), steering travel twice as quick (full in about 0.07 s), a turn-in help that pulls the nose to what the wheels ask within the grip (never while the rear is near its limit, eased under the brake), stickier tires (sedan about 1.2 g, sports car 1.45 g), the 40 degree town lock of Arcade, and the no-slip model up to 7 m/s so town turns answer at once. Roll trimmed for the extra grip.
+- After (sedan): answer 0.10 s at 30 mph, 0.08 s at 60; full wheel at 15 mph 45 degrees in half a second, at 30 mph 21; lane change 60 mph settles in 1.78 s with 0.09 m overshoot; brake mid-corner tail slip under 8 degrees. Pinned in test/real-handling.test.js.
+
+Still wrong:
+- Still softer than Arcade at speed by design (about 1.2 g, not 3.4 g). Arcade stays in Settings.
 ## 0.41.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
 Still wrong:
 - Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).

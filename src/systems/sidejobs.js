@@ -17,7 +17,7 @@
 // Wanted payoffs: every escape (the police losing the player, or the
 // hideout clearing the stars) pays turf in the district where it happened
 // (2 per star, encounter turf, inside its cap), the first escape at 2 to 5
-// stars hands over a trophy once (a patrol car and a SWAT van in Room 6's
+// stars hands over a trophy once (a patrol car and a SWAT truck in Room 6's
 // bays, the Most Wanted shirt worn, the tank on the lawn: systems/
 // safehouses.js stands them) with one card; the longest time held at 5
 // stars is the Most Wanted record (core/records.js noteWanted).

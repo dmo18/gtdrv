@@ -573,7 +573,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // sooner. Without a title (?autostart) they are built here as before.
   game.finishWarm = () => {
     while (!game.traffic.warmed) game.traffic.warm(8);
-    game.police.warm(5); // police car, SWAT van, army truck, tank, helicopter
+    game.police.warm(5); // police car, SWAT truck, army truck, tank, helicopter
   };
   if (!warmBehindTitle) {
     for (let k = 0; !game.traffic.warmed; k++) {
