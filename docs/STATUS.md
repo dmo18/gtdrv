@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.3 (2026-12-10): hidden developer teleport on the map
+Still wrong:
+- Not played on a phone. A tap on the water while on foot or driving lands on the nearest shore road (no boat is spawned); a boat tapped onto land goes to the nearest open water.
+What:
+- Asked for: the same five taps on the About version line that show the full reset now also turn on a developer teleport, and it stays on across reloads (`src/core/devtools.js`, localStorage `rustwater.devTools`; a full reset or "Turn off dev tools" in About takes it away). About shows the Developer tools and Full reset sections straight away once unlocked.
+- Full map (`src/ui/minimap.js` teleport option, `src/systems/mapui.js`): with the tools on, a tap anywhere drops the GPS pin and opens its card with TELEPORT; a pin's card has TELEPORT too. The card wraps to two rows so the name stays readable.
+- `game.teleportPlayer(x, z)` (`src/game.js`) with the pure planner `src/core/teleport.js`: on foot a road or sidewalk spot clear of buildings and water; driving a car or tank a road spot clear of buildings, props and every other vehicle's footprint, facing along the lane; a boat open water; a flying aircraft keeps height and speed over the tap; a grounded one is set down like a car. Refused inside a store ("Step outside first"). A wreck is left behind.
+- Tests: `test/teleport.test.js`. Browser check: `node scripts/teleport-shot.mjs` (car landed 9 m from the tap, on a road).
 ## 0.45.2 (2026-12-10): the chase report, and cop wipeouts as highlights
 Still wrong:
 - Not played on a phone. The report is a toast line, not a card with a share button.
