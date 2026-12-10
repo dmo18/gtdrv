@@ -211,3 +211,21 @@ test('Tidewinder model (the reward pickup): fits the spec and its wheel layout',
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
+
+test('on High the nearest traffic cars (heroNear, set by graphics.js) draw the Blender model; the rest keep the traffic model', async () => {
+  await loadAuthored('compact');
+  const m = authoredParts('compact');
+  const near = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  const other = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  setHeroDetail(true);
+  near.userData.heroNear = true;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  updateVehicleMesh(other, createVehicle('compact', 5, 0, 0), 1, 0);
+  assert.equal(near.userData.body.geometry, m.body);
+  assert.notEqual(other.userData.body.geometry, m.body);
+  // leaving the near set puts the traffic model back
+  near.userData.heroNear = false;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  assert.notEqual(near.userData.body.geometry, m.body);
+  setHeroDetail(false);
+});

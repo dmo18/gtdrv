@@ -9,6 +9,7 @@ What:
 - New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.
 - New scripts/blender/sunchaser.py: the Sunchaser reward car gets its own original front-engine grand tourer (4.8 x 1.95 x 1.35 m): long low hood, cabin set back, fastback over wide hips, slim swept lamp blades, a big mouth with a bar, fender vents, twin-blade tail lamps, quad tips, black wheels.
 - New scripts/blender/fieldhand.py: an original crew-cab pickup (5.3 x 2.0 x 1.85 m) with a real open bed (boolean cut, front wall), wide chrome-bar grille, step bumpers. TIDEWINDER=1 builds the reward truck: black bumpers and wheels, a roof LED light bar and a bed roll bar.
+- On High the two nearest traffic cars (inside 16 m, with hysteresis) also draw their Blender model when one exists (graphics.js heroNear, vehiclemesh.js); Low and Normal unchanged, so the Low triangle and draw budgets do not move.
 - kestrel.py drops arch cutter end caps if the exact boolean keeps them (seen once on the Sunchaser).
 - authored.js loads them for 'compact', 'sunchaser', 'pickup' and 'tidewinder'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
