@@ -22,6 +22,7 @@ const SOURCES = {
   muscle: () => import('./models/redtail.gen.js'),
   ghostwake: () => import('./models/ghostwake.gen.js'),
   compact: () => import('./models/marlow.gen.js'),
+  sunchaser: () => import('./models/sunchaser.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;

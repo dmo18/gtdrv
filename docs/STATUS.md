@@ -4,10 +4,11 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.45.0 (2026-12-10): Marlow modern compact built in Blender
+## 0.45.0 (2026-12-10): Marlow modern compact and Sunchaser grand tourer built in Blender
 What:
 - New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.
-- authored.js loads it for 'compact'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+- New scripts/blender/sunchaser.py: the Sunchaser reward car gets its own original front-engine grand tourer (4.8 x 1.95 x 1.35 m): long low hood, cabin set back, fastback over wide hips, slim swept lamp blades, a big mouth with a bar, fender vents, twin-blade tail lamps, quad tips, black wheels.
+- authored.js loads them for 'compact' and 'sunchaser'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
 ## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
