@@ -147,3 +147,85 @@ test('Ghostwake model (the secret 80s wedge): fits the spec and its wheel layout
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
+
+test('Marlow model (the modern compact): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('compact'));
+  await loadAuthored('compact');
+  const m = authoredParts('compact');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.compact, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Sunchaser model (the reward grand tourer): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('sunchaser'));
+  await loadAuthored('sunchaser');
+  const m = authoredParts('sunchaser');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.sunchaser, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Fieldhand model (the pickup): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('pickup'));
+  await loadAuthored('pickup');
+  const m = authoredParts('pickup');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.pickup, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Tidewinder model (the reward pickup): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('tidewinder'));
+  await loadAuthored('tidewinder');
+  const m = authoredParts('tidewinder');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.tidewinder, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('on High the nearest traffic cars (heroNear, set by graphics.js) draw the Blender model; the rest keep the traffic model', async () => {
+  await loadAuthored('compact');
+  const m = authoredParts('compact');
+  const near = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  const other = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  setHeroDetail(true);
+  near.userData.heroNear = true;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  updateVehicleMesh(other, createVehicle('compact', 5, 0, 0), 1, 0);
+  assert.equal(near.userData.body.geometry, m.body);
+  assert.notEqual(other.userData.body.geometry, m.body);
+  // leaving the near set puts the traffic model back
+  near.userData.heroNear = false;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  assert.notEqual(near.userData.body.geometry, m.body);
+  setHeroDetail(false);
+});

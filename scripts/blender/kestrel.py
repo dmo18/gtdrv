@@ -277,6 +277,16 @@ def cut_arches(body):
         mod.solver = 'EXACT'
         apply_all(body)
         bpy.data.objects.remove(c)
+    # where the exact solver met a non-manifold patch it can keep the cutter's end caps (at y = +-1.5):
+    # nothing of the body lives out there, so drop them
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    out = [v for v in bm.verts if abs(v.co.y) > 1.3]
+    if out:
+        print('arch caps dropped:', len(out))
+        bmesh.ops.delete(bm, geom=out, context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
     # liners: the inside of each arch, an open half tube
     me = bpy.data.meshes.new('liners')
     mat_slots(me, ['arch'])

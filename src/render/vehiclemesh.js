@@ -839,7 +839,8 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   ud.own = v.driver === 'player';
   // The hero level: the player's own car, and the special units (the SWAT
   // truck) once their Blender model is in, so the chase shows the real thing.
-  const hero = heroOk && (ud.own || (!!ud.spec.unit && authoredParts(ud.spec.id) !== null));
+  // On High the nearest traffic cars too (graphics.js sets heroNear).
+  const hero = heroOk && (ud.own || ((!!ud.spec.unit || ud.heroNear === true) && authoredParts(ud.spec.id) !== null));
   if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
