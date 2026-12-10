@@ -433,6 +433,7 @@ export function placeGarages(city, seed = GARAGE_SEED) {
   const out = [];
   GARAGE_DEFS.forEach((def, i) => {
     if (city.region && !inRegion(city.region, def.x, def.z, GARAGE_MARGIN)) return;
+    if (city.region && city.region.leaves && city.region.leaves.includes(def.id)) return;
     const rng = createRng(seed + i);
     // Same as walking candidates(city, def, rng) in order with tryAt.
     const r = placeOne(city, def, rng, out, keep);

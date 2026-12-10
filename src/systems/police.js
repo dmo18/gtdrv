@@ -39,7 +39,7 @@ import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
   createHeat, resetHeat, updateHeat, updateCatch, bustFine, escapeReward, HEAVY_SPEEDING,
-  CORNER_DIST, CORNER_TIME, BUST_ARREST,
+  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R,
 } from '../core/heat.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
 
@@ -291,6 +291,19 @@ function targetRoad(city, tx, tz) {
   }
   return te;
 }
+// A one-way entered against its arrows to a target stopped on it within
+// WRONG_NEAR m of that end (siren on): a unit on Ocean Drive went round
+// the block for a player stopped 50 m down it, facing it, and the star
+// ran out (South Beach L1 seed 15).
+const WRONG_NEAR = 70;
+function wrongIn(T, n, along) {
+  return T.oneway && n === T.b && TV.x * TV.x + TV.z * TV.z < 4 && T.length - along < WRONG_NEAR;
+}
+// Is edge id, entered from node `from` against its arrows, the way to a
+// stopped target on it close by?
+function wrongNear(city, id, from, tx, tz) {
+  return targetRoad(city, tx, tz) === id && wrongIn(city.edges[id], from, routeAlong);
+}
 function routeFirst(city, S, X, tx, tz) {
   const te = targetRoad(city, tx, tz);
   if (te < 0) return -1;
@@ -308,7 +321,7 @@ function routeFirst(city, S, X, tx, tz) {
   // At an end of the target's road with the target driving away from it:
   // straight on after it (the search only counts ways that start with
   // another road, and found a way round the block to its far end).
-  if ((S === T.a || S === T.b) && te !== X && canDrive(T, S) && head !== S) {
+  if ((S === T.a || S === T.b) && te !== X && (canDrive(T, S) || wrongIn(T, S, along)) && head !== S) {
     best = S === T.a ? along : T.length - along;
     bestFirst = te;
   }
@@ -326,7 +339,7 @@ function routeFirst(city, S, X, tx, tz) {
       best = k + along;
       bestFirst = r.first[u];
     }
-    if (u === T.b && canDrive(T, T.b) && k + T.length - along < best && r.first[u] >= 0) {
+    if (u === T.b && (canDrive(T, T.b) || wrongIn(T, T.b, along)) && k + T.length - along < best && r.first[u] >= 0) {
       best = k + T.length - along;
       bestFirst = r.first[u];
     }
@@ -423,7 +436,7 @@ function attach(cop, v, tx, tz) {
     const cb = Math.hypot(a.x - tx, a.z - tz) + (dot > 0 ? 40 : 0);
     from = ca <= cb ? e.a : e.b;
   }
-  if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
+  if (!canDrive(e, from) && !wrongNear(city, be, from, tx, tz)) from = otherEnd(e, from); // a one-way its way
   cop.e = be;
   cop.f = from;
   cop.t = otherEnd(e, from);
@@ -1247,6 +1260,10 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // back it swung its tail over the curb of a narrow street, C3).
     c.steer = cop.revStraight ? 0 : -steer;
     c.brake = sp > 0.8 ? 1 : 0.8;
+    // (A three-point turn: into reverse as soon as it stops, without the
+    // half second a driver's foot rests on the brake: the turn round took
+    // 4.6 s, 0.6 of it standing still.)
+    if (cop.kturn && sp < 0.3) v.revHold = 0;
     // At a walk: on full reverse pedal a cruiser backed off at 10 m/s (C3 round 4).
     if (sp < -REV_V) {
       c.brake = 0;
@@ -1456,7 +1473,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const near = [];
   const facts = {
     speeding: 0, crashedTraffic: false, passedCop: false, startledPed: false, seenByPolice: false,
-    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, hiding: false,
+    inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, close: false, hiding: false,
   };
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
@@ -1998,6 +2015,13 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return false;
   }
 
+  // Out of the player's picture (core/viewcheck.js, the rule traffic and
+  // parked cars keep): a unit is only taken away where nobody sees it go
+  // (2026-12-10: a passed roadblock's two cars vanished 10 to 20 m off).
+  function unseen(v) {
+    const col = game.collision;
+    return !seenClear(game, v.x, v.z, col && col.lineClear ? col.lineClear : null, 4);
+  }
   function despawn(i) {
     const v = cars[i];
     dropOfficersOf(v);
@@ -2635,7 +2659,16 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       // The helicopter's beam keeps the escape clock slow; lying low (stopped,
       // out of every unit's sight) runs it faster (core/heat.js).
       facts.spotted = !!(heliPilot && heliPilot.sees);
-      facts.hiding = playerSpeedOf(game) < 1;
+      // A chasing unit close by (core/heat.js CLOSE_R): no lying low under its nose.
+      let close = false;
+      for (let i = 0; i < cars.length && !close; i++) {
+        const v = cars[i];
+        if (v.role === 'leave' || v.role === 'dead' || v.removed) continue;
+        const dx = v.x - p.x, dz = v.z - p.z;
+        if (dx * dx + dz * dz < CLOSE_R * CLOSE_R) close = true;
+      }
+      facts.close = close;
+      facts.hiding = !close && playerSpeedOf(game) < 1;
       const seenNow = facts.seenByPolice;
       // Hideout (docs/DESIGN_PLAY.md 3.4): stars on, no car, officer or
       // helicopter has the player in sight, slow in a safehouse's bay or at
@@ -2764,6 +2797,27 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           }
         }
       } else park.ok = false;
+      // Which chasing units are one too many: the farthest of each kind
+      // (in the order of the list the nearest went: at 2 stars both units
+      // 17 and 23 m off a player about to stop drove away, and the one
+      // left chasing was 110 m off, 22 s to come back).
+      for (let i = 0; i < cars.length; i++) {
+        const v = cars[i];
+        v.spare = false;
+        if (v.role !== 'chase' || heat.level === 0) continue;
+        const u = unitOf(v), dv = (v.x - p.x) ** 2 + (v.z - p.z) ** 2;
+        let rank = 0;
+        for (let j = 0; j < cars.length; j++) {
+          const o = cars[j];
+          if (o === v || unitOf(o) !== u) continue;
+          if (o.role === 'out' || o.role === 'stage') rank++;
+          else if (o.role === 'chase') {
+            const dO = (o.x - p.x) ** 2 + (o.z - p.z) ** 2;
+            if (dO < dv || (dO === dv && j < i)) rank++;
+          }
+        }
+        v.spare = unitSpare(heat.level, u, rank + 1, max);
+      }
       for (let i = cars.length - 1; i >= 0; i--) {
         const v = cars[i];
         if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage' || v.role === 'block' || v.role === 'blockOut')) {
@@ -2776,21 +2830,21 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, 1);
         if (v.role === 'blockOut') blockOuts++;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
-        if (v.role === 'chase' && unitSpare(heat.level, unitOf(v), kindCount(v), max)) {
+        if (v.role === 'chase' && v.spare) {
           toLeave(v);
           countUnit(v, -1);
         }
         if (v.role === 'leave') {
           v.leaveTime += dt;
           const hidden = !col || !col.lineClear(v.x, v.z, p.x, p.z);
-          if (d > 250 || (d > LEAVE_GONE && hidden) || (v.leaveTime > 40 && hidden && d > 40)) {
+          if ((d > 250 || (d > LEAVE_GONE && hidden) || (v.leaveTime > 40 && hidden && d > 40)) && unseen(v)) {
             despawn(i);
             continue;
           }
         } else if (v.role === 'block') {
           // Passed or left far behind: gone.
           const behind = pv ? ((v.x - p.x) * (pv.vx || 0) + (v.z - p.z) * (pv.vz || 0)) < 0 : false;
-          if (d > 260 || (behind && d > 70 && (!col || !col.lineClear(v.x, v.z, p.x, p.z)))) {
+          if ((d > 260 || (behind && d > 70 && (!col || !col.lineClear(v.x, v.z, p.x, p.z)))) && unseen(v)) {
             despawn(i);
             continue;
           }
@@ -2807,6 +2861,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           } else blocks++;
         } else if (d > (v.role === 'chase' || v.role === 'out' || v.role === 'stage' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
           (v.role === 'patrol' && v.ai && (v.ai.stuck || v.ai.dead) && d > 120)) {
+          if (!unseen(v)) continue;
           despawn(i);
           if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, -1);
           continue;
@@ -2905,7 +2960,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.progZ = v.z;
             v.progT = 0;
           } else v.progT += dt;
-          if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z)))) {
+          if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z))) && unseen(v)) {
             despawn(i);
             countUnit(v, -1);
             continue;
@@ -2969,7 +3024,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.lostD = d;
             v.lostN = away ? (v.lostN || 0) + 1 : 0;
             v.lagN = lag ? (v.lagN || 0) + 1 : 0;
-            if (v.lostN >= 2 || v.lagN >= LAG_N) {
+            if ((v.lostN >= 2 || v.lagN >= LAG_N) && unseen(v)) {
               despawn(i);
               countUnit(v, -1);
               continue;

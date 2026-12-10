@@ -4,13 +4,35 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.43.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
+## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
 - The traffic level (far cars) still draws the procedural coupe; only the player's own car and nearby special units use the Blender model.
 What:
 - New scripts/blender/redtail.py: an original two-door muscle coupe for the 'muscle' spec (4.8 x 1.92 x 1.38 m). Split grille with twin square lamps each side in recesses cut into the body, power bulge and scoop on the hood, fastback roof, coke-bottle hips, ducktail, corner tail lamps in red pockets, hip vents, twin chrome tips. About 38.5k triangles with wheels.
 - New scripts/blender/ghostwake.py: the secret car becomes an original 1980s wedge for social clips: knife-edge nose with a slim lamp slit, raised pop-up lamp pods, raked screen, louvered engine deck, a 12-cell full-width tail lamp grille in a red pocket, a wing on struts (its teal underglow stays). About 37.4k triangles.
 - authored.js loads them for the muscle and ghostwake specs; test/authored.test.js checks size, wheel layout and the triangle budget; docs/ASSET_LICENSES.md lists it (Original).
+## 0.43.0 (2026-12-10): South Beach reaches the real bay, with Sunset Harbor Marina
+Still wrong:
+- Not played on a phone. The bay homes and West Avenue towers use the generic stucco kit, not their own looks. The Venetian Way and Washington Avenue are now the two ways to the Miami Beach preview (MacArthur's joined carriageways leave no road end at the cut).
+What:
+- Asked for: the plain filler land west of Alton Road went against the real-map rule. The South Beach slice now runs west to x 3150 (was 4317), so the real Biscayne Bay shore, West Avenue, Sunset Harbor and the nearest bay islands come from the map data (`src/world/regions.js`, data rebuilt by `scripts/split-map.mjs`). About 8,250 buildings (was 5,900, budget 10,500); node build 0.61 s (was 0.46 s).
+- Sunset Harbor Marina (`src/world/craftplaces.js` straightPier): a 64 m pier into the bay with a speedboat, a yacht, a jet ski, a fishing boat and a seaplane moored alongside, on the map as a marina.
+- Street looks west of the style box (`src/world/sbstyle.js` WEST_BOX, `sbkit.js`): West Avenue mid-rise stucco and low bay homes with palms.
+- Region content that runs over several regions (adventures, garages, routes) honors `region.leaves` so the wider slice does not double them.
+- Streets tagged under 15 mph in OSM (Lenox Court, 5 mph) drive at 15.
+- Police: a unit within 120 m keeps the stars from cooling (`core/heat.js` CLOSE_R), so the stars no longer run out with a cruiser in sight.
+- Police stop test (`test/policechase.js` runStop): the stop's premise (a unit 15 to 60 m off, in sight, none nearer) is checked again once the car is at rest, and the run picks another stop when braking carried it round a corner or let a unit run up beside. Limits unchanged.
+- Seen script `scripts/seen/bay-marina.mjs`: 4 boats and the seaplane within 80 m of the marina; pictures docs/preview/seen-bay-marina-*.png.
+- Re-pinned on purpose, with comments: region fingerprints and crop, the slice links, the street audit, yellow lines, junction islands, the generated ramps (a kicker and a leap), the E3 ferry stall wave.
+## 0.42.1 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
+Still wrong:
+- Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
+- South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
+What:
+- A three-point turn goes into reverse as soon as the car stops (it stood 0.6 s on the brake first, the hold meant for a player's foot): bay map L1 seed 6 at the wheel now 14.8 s (was 15.4).
+- The units sent away when there are too many for the stars are now the farthest of each kind, not whichever the list reached last: at 2 stars on the bay map (L2 seed 6) both units 17 and 23 m off a player about to stop drove away and the one 110 m off was left to come back (22 s; now on the player within the time).
+- A police car is only taken away out of the player's picture (`unseen`, the `core/viewcheck.js` rule traffic keeps since 0.41.2): leaving units, passed roadblocks, stalled and lagging chase units. A Miami Beach chase at 2 stars took two chase cars away 142 m off in plain view. Test `test/police-unseen.test.js`.
+- A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
 
 ## 0.42.0 (2026-12-10): Kestrel v2, shut lines on both cars, blueprint sheets, asset license audit
 Still wrong:

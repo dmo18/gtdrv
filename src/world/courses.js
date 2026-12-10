@@ -1074,9 +1074,10 @@ export function buildRoutes(city, specs) {
   const at = (p) => nearestNode(junctions, p.x, p.z);
   const region = city.region || null;
   const holds = (v, m) => !region || holdsAll(region, pointsIn(v), m);
+  const leaves = (region && region.leaves) || [];
   const list = [];
   for (const s of specs.street || []) {
-    if (!holds(s.via, PLACE_MARGIN)) continue;
+    if (!holds(s.via, PLACE_MARGIN) || leaves.includes(s.id)) continue;
     const c = streetCircuit(city, s.via.map((p) => at(p).id), { avoid: avoidGate, ok: junction });
     const cps = groundCheckpoints(city, c.nodeIds, c.start.heading);
     const lap = roadLength(city, cps[cps.length - 1].node, c.nodeIds);

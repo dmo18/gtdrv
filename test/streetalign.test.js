@@ -112,7 +112,8 @@ test('the two halves of a pair drawn as one road paint one double yellow, not tw
       let inOld = 0;
       for (let k = 0; k < r.yellowApartAt.length; k += 2) if (inOldSb(r.yellowApartAt[k], r.yellowApartAt[k + 1])) inOld++;
       assert.equal(inOld, 0, `${id}: ${inOld} yellow samples apart in the old crop`);
-      assert.ok(r.yellowApart <= 25, `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
+      // (2026-12-10: grown west to the bay shore: 26 of 346, the one more on West Avenue's pair.)
+      assert.ok(r.yellowApart <= 26, `${id}: ${r.yellowApart} of ${r.yellowSamples} yellow samples apart`);
       assert.ok(r.yellowApart < 0.25 * r.yellowSamples, `${id}: ${r.yellowApart} of ${r.yellowSamples} apart is a quarter or more`);
       continue;
     }

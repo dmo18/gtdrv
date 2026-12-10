@@ -396,7 +396,7 @@ export function runFoot({ region = 'south-beach', level = 1, seed = 1, x, z, sec
 // `reach` m; the seconds after that with no unit within `keep` m (lost
 // interest); the officers out; the stars; the catch (pulled over or busted).
 const EXIT = { x: 0, z: 0, ok: false };
-export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = false, run = 0, driveS = 20, stopFrom = 15, watchS = 40, reach = 12, keep = 20, make = createPolice, trace = null } = {}) {
+export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = false, run = 0, driveS = 20, stopFrom = 15, watchS = 40, reach = 12, keep = 20, make = createPolice, trace = null, recheck = false } = {}) {
   const W = world(region);
   const city = W.city, col = W.collision;
   const game = chaseGame(W, seed);
@@ -422,7 +422,20 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
   const nDrive = Math.round(driveS / DT), nMax = nDrive + Math.round(60 / DT), nWatch = Math.round(watchS / DT);
   let phase = -1, stopAt = -1, endK = nMax + nWatch;
   let firstNear = Infinity, dStop = Infinity, dNear = Infinity, lostT = 0, officersAt = Infinity, officersOut = 0, minD = Infinity;
+  let stopEdge = -1, aheadFacing = false;
   let caughtT = Infinity, unitsAtStop = 0, starsLost = false, runX = 0, runZ = 0, ran = 0;
+  // The stop's premise, checked at rest: a unit on the chase stopFrom to 60 m
+  // off with a clear line to the car, and none already nearer than stopFrom.
+  const unitInSight = () => {
+    let seen = false;
+    for (const v of sys.cars) {
+      if (v.role === 'leave' || v.role === 'dead') continue;
+      const dv = Math.hypot(v.x - car.x, v.z - car.z);
+      if (dv < stopFrom) return false;
+      if (dv < 60 && col.lineClear(v.x, v.z, car.x, car.z)) seen = true;
+    }
+    return seen;
+  };
   for (let k = 0; k < endK && !caught; k++) {
     game.time += DT;
     game.world.time = dctx.time = game.time;
@@ -442,7 +455,15 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
       // Brake to a stop (the stars still held while braking).
       car.controls = stopCtl;
       h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
-      if (Math.abs(car.speed) < 0.3) {
+      // With `recheck`, the premise (a unit stopFrom to 60 m off, in sight)
+      // is checked again once at rest: the braking can carry the car round a corner, out of
+      // sight, or let a unit run up beside it. The run drives on to pick
+      // another stop when it no longer holds.
+      if (recheck && Math.abs(car.speed) < 0.3 && !unitInSight()) {
+        phase = -1;
+        car.controls = null; // the driver's own controls again (stopCtl stays as it is)
+        if (k >= nMax) break;
+      } else if (Math.abs(car.speed) < 0.3) {
         phase = 1;
         stopAt = k;
         endK = k + nWatch;
@@ -497,7 +518,21 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
     }
     if (out > 0 && officersAt === Infinity) officersAt = +t.toFixed(1);
     officersOut = Math.max(officersOut, out);
-    if (k === stopAt) dStop = best;
+    if (k === stopAt) {
+      dStop = best;
+      // The stop's street and whether the nearest unit stands ahead, facing the car.
+      stopEdge = dr.e0;
+      let nd = Infinity, nv = null;
+      for (const v of sys.cars) {
+        if (v.role === 'leave' || v.role === 'dead' || v.removed) continue;
+        const d = Math.hypot(v.x - car.x, v.z - car.z);
+        if (d < nd) { nd = d; nv = v; }
+      }
+      if (nv && nd > 0) {
+        const ux = (nv.x - car.x) / nd, uz = (nv.z - car.z) / nd;
+        aheadFacing = ux * Math.cos(car.heading) + uz * Math.sin(car.heading) > 0.5 && -(ux * Math.cos(nv.heading) + uz * Math.sin(nv.heading)) > 0.5;
+      }
+    }
     if (best < reach && firstNear === Infinity) { firstNear = +t.toFixed(1); dNear = best; }
     if (firstNear < Infinity && !(best < keep)) lostT += DT;
     if (best < minD) minD = best;
@@ -512,5 +547,6 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
     region, level, seed, foot, run, stopped: stopAt >= 0,
     dStop: +dStop.toFixed(1), firstNear, dNear: +dNear.toFixed(1), minD: +minD.toFixed(1), lostT: +lostT.toFixed(1),
     officersAt, officersOut, caught, caughtT: +caughtT.toFixed(1), starsLost, starsEnd: sys.heat.level, unitsAtStop, ran: +ran.toFixed(0),
+    stopEdge, stopOneway: stopEdge >= 0 && !!city.edges[stopEdge].oneway, aheadFacing,
   };
 }

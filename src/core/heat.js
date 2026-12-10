@@ -83,6 +83,12 @@ const SPEED_RATE = 0.15; // points per second after that
 const POINT_DECAY = 0.03;
 const CALM_TIME = 10;
 export const SPOTTED_RATE = 0.35; // escape clock speed while only the helicopter's beam is on you
+// A unit on the chase within CLOSE_R m has the player all but in sight
+// (just round the corner, turning back): the escape clock runs as slow as
+// under the helicopter's beam, and lying low there is not hiding (2026-12-10:
+// a cruiser driving on past a player who stopped beside it lost its star in
+// 8 s while it turned round 40 to 100 m off).
+export const CLOSE_R = 120;
 export const HIDE_RATE = 1.5; // escape clock speed lying low (stopped, nobody sees you)
 const BUST_TIME = 2.5;
 const BUST_SPEED = 2;
@@ -166,7 +172,7 @@ export function updateHeat(heat, dt, facts) {
   if (heat.level > 0) {
     if (seen) heat.unseen = 0;
     else {
-      const rate = away ? 1.5 : facts.spotted ? SPOTTED_RATE : facts.hiding ? HIDE_RATE : 1;
+      const rate = away ? 1.5 : facts.spotted || facts.close ? SPOTTED_RATE : facts.hiding ? HIDE_RATE : 1;
       heat.unseen += dt * rate;
     }
     const need = COOLDOWN[Math.min(MAX_HEAT, heat.level)];

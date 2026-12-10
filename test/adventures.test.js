@@ -368,7 +368,7 @@ test('regions: each offers the adventures it holds (the table of PLAN_V2 3.2), e
     for (const a of c.adventures) seen[a.id] = (seen[a.id] || 0) + 1;
     // The rule itself: the definition's giver and steps 40 m inside the crop.
     for (const d of ADVENTURE_DEFS) {
-      const holds = adventurePoints(d).every((p) => inRegion(regionFor(id), p.x, p.z, PLACE_MARGIN));
+      const holds = adventurePoints(d).every((p) => inRegion(regionFor(id), p.x, p.z, PLACE_MARGIN)) && !(regionFor(id).leaves || []).includes(d.id);
       assert.equal(adventureInRegion(d, regionFor(id)), holds, id + ' ' + d.id);
       assert.equal(c.adventures.some((a) => a.id === d.id), holds, id + ' offers ' + d.id + ' iff it holds it');
     }

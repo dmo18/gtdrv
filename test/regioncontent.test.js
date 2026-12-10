@@ -26,8 +26,10 @@ const COUNTS = {
   // Beach slice"): no garage, adventure or course lies in the slice yet.
   // A1b: the slice's own flavour (regioncontent.js FLAVOUR) adds two courses.
   // (2026-12-06: grown north to 46th Street, 2 -> 3 courses: the boat sprint.)
-  // (2026-12-10: + the Indian Creek Dock, world/craftplaces.js: 1 -> 2 piers.)
-  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 2, service: 1 },
+  // (2026-12-10: + the Indian Creek Dock and Sunset Harbor Marina,
+  // world/craftplaces.js: 1 -> 3 piers. The slice reaches the bay shore and
+  // holds the Beach garage and Mile, left to the Beach preview: regions.js leaves.)
+  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 3, service: 1 },
 };
 
 test('content counts per region are pinned', () => {
@@ -114,7 +116,7 @@ test('every garage, adventure, secret and course is in a region; none is offered
     for (const s of c.secretSpots) secrets.add(s.id);
     for (const q of c.courses) courses.add(q.id);
     // Held by the table but not placed: only a generated spot may have failed, never silently a hand one.
-    for (const d of GARAGE_DEFS) if (inRegion(regionFor(id), d.x, d.z, 60)) assert.ok(c.garages.some((g) => g.id === d.id), id + ' lost ' + d.id);
+    for (const d of GARAGE_DEFS) if (inRegion(regionFor(id), d.x, d.z, 60) && !(regionFor(id).leaves || []).includes(d.id)) assert.ok(c.garages.some((g) => g.id === d.id), id + ' lost ' + d.id);
     for (const d of ADVENTURE_DEFS) if (adventureInRegion(d, regionFor(id))) assert.ok(c.adventures.some((a) => a.id === d.id), id + ' lost ' + d.id);
   }
   assert.equal(garages.size, GARAGE_DEFS.length, 'all twelve garages are in a region');

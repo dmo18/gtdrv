@@ -11,6 +11,14 @@ import assert from 'node:assert/strict';
 import { runStop } from './policechase.js';
 
 const CASES = [{ level: 1, seed: 8 }, { level: 2, seed: 20 }];
+// Stopped 50 m down a one-way that runs toward the unit (Ocean Drive): it
+// goes down it against the arrows, siren on, not round the block (it
+// never came before: L1 seed 15).
+// (2026-12-10, 0.43.0: the slice grew west to the bay, so the seeded drives
+// changed and seed 15 no longer stops near a unit. Seed 33 is the same
+// scene: stopped on a one-way carriageway of Washington Avenue with the unit
+// 49 m ahead, facing the car; runStop now reports the stop street and that.)
+const AHEAD = { level: 1, seed: 33 };
 
 test('stopped behind a unit that just went by: it turns back and is on the player within 10 s', () => {
   for (const { level, seed } of CASES) {
@@ -21,4 +29,14 @@ test('stopped behind a unit that just went by: it turns back and is on the playe
     assert.ok(r.firstNear <= 10, `${tag}: no unit within 12 m for ${r.firstNear} s (closest ${r.minD} m)`);
     assert.equal(r.caught, level >= 3 ? 'Busted' : 'Pulled over', `${tag}: no catch`);
   }
+});
+
+test('stopped down a one-way facing a unit: it comes the wrong way down it, within 15 s', () => {
+  const { level, seed } = AHEAD;
+  const r = runStop({ region: 'south-beach', level, seed, reach: 12 });
+  assert.ok(r.stopped);
+  assert.ok(r.stopOneway && r.aheadFacing, 'the scene: a one-way, the unit ahead facing the car');
+  assert.ok(!r.starsLost, 'the stars ran out');
+  assert.ok(r.firstNear <= 15, `no unit within 12 m for ${r.firstNear} s (closest ${r.minD} m)`);
+  assert.equal(r.caught, 'Pulled over');
 });
