@@ -55,7 +55,7 @@ const KEY_RE = /^[a-z0-9_-]{1,40}$/;
 const MEDALS = ['bronze', 'silver', 'gold'];
 const QUALITIES = [0.75, 1, 1.25];
 const STEERING = ['wheel', 'buttons', 'tilt', 'slider'];
-const HANDLING = ['arcade', 'sim'];
+const HANDLING = ['real', 'arcade', 'sim'];
 const HUD_MODES = ['minimal', 'full'];
 const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
 const BEST_KEYS = ['combo', 'jump', 'airtime', 'drift', 'nearMiss'];
@@ -86,7 +86,7 @@ export function defaultProgress() {
     story: defaultStory(),
     settings: {
       master: 0.8, invertPitch: false, leftHanded: false, quality: 1, police: true,
-      steering: 'wheel', steerSensitivity: 1, handling: 'arcade', hud: 'minimal',
+      steering: 'wheel', steerSensitivity: 1, handling: 'real', handlingV: 2, hud: 'minimal',
     },
   };
 }
@@ -271,6 +271,10 @@ export function sanitizeProgress(raw) {
       }
       if (own(s, 'steering') && STEERING.includes(s.steering)) d.steering = s.steering;
       if (own(s, 'handling') && HANDLING.includes(s.handling)) d.handling = s.handling;
+      // Real handling (0.39.0, owner 2026-12-10) is the new default: a save
+      // from before it (no handlingV 2) on the old default, Arcade, moves to
+      // Real once; Sim stays Sim, and a later pick of Arcade is kept.
+      if (!(own(s, 'handlingV') && s.handlingV === 2) && d.handling === 'arcade') d.handling = 'real';
       // Handling lab (core/handlingpreset.js): absent reads as 'standard' and 'none'.
       if (own(s, 'handlingPreset') && typeof s.handlingPreset === 'string' && PRESETS.includes(s.handlingPreset)) d.handlingPreset = s.handlingPreset;
       if (own(s, 'handlingVerdict') && typeof s.handlingVerdict === 'string' && VERDICTS.includes(s.handlingVerdict)) d.handlingVerdict = s.handlingVerdict;
