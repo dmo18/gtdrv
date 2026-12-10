@@ -13,6 +13,11 @@ What:
 Still wrong:
 - Condo roofs from the air are still plain (no pools or sun decks yet).
 
+## 0.35.2 (2026-12-09): cheaper lighting on Low, same look
+- On Low every lit city surface read the sky reflection map twice a pixel (the image-based light of MeshStandardMaterial), although on Low that map is a frozen two-color gradient. Low now draws the city without it and folds the same light into the scene's hemisphere light each frame (point 4 of the Low looks in `src/render/graphics.js`: `lowEnvLight`, `lowEnvFrame`). Cars keep the map as their own (given before the first compile, so no second program) and so does the sea. Only the Low setting itself switches it, never a shed step.
+- Side by side shots at three of D's South Beach spots, 2 PM and 8 PM: mean color within 1 to 3 levels of 255, same palette and contrast. Shader programs on a Low boot 46 of 48, as before.
+- GPU time a frame on the software renderer (gl.finish after each draw, 1x CPU, alternating runs): 166 to 148 ms and 209 to 178 ms, about 11 to 15 percent less fragment work. A phone's own number will show in the next report's "average frame" line.
+- For the visuals work: on Low, `scene.environment` is null. A new material that must reflect the sky on Low (metal, glass, paint) needs its own `envMap` (as vehiclemats.js does for cars); rough, non-metal surfaces get the same light from the hemisphere.
 ## 0.35.1 (2026-12-09): the city builds about a fifth faster
 
 What:
