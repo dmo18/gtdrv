@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.40.2 (2026-12-10): Real steering answers the thumb
+
+What:
+- Owner (04:20 UTC, on 0.40.x): "And steering is fucked again." Measured on Real (0.39.0) against Arcade with the same thumb input: a half wheel at 30 mph turned the car 7 degrees in half a second (Arcade 24), full wheel at 15 mph 14 degrees (Arcade 48); the car took 0.18 s to answer and the middle of the wheel was soft (Arcade's speed shaping still applied on top of Real's own narrowing lock).
+- Real now: linear wheel (no speed shaping on top), steering travel twice as quick (full in about 0.07 s), a turn-in help that pulls the nose to what the wheels ask within the grip (never while the rear is near its limit, eased under the brake), stickier tires (sedan about 1.2 g, sports car 1.45 g), the 40 degree town lock of Arcade, and the no-slip model up to 7 m/s so town turns answer at once. Roll trimmed for the extra grip.
+- After (sedan): answer 0.10 s at 30 mph, 0.08 s at 60; full wheel at 15 mph 45 degrees in half a second, at 30 mph 21; lane change 60 mph settles in 1.78 s with 0.09 m overshoot; brake mid-corner tail slip under 8 degrees. Pinned in test/real-handling.test.js.
+
+Still wrong:
+- Still softer than Arcade at speed by design (about 1.2 g, not 3.4 g). Arcade stays in Settings.
+
 ## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
 Still wrong:
 - Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.
