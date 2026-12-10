@@ -13,6 +13,25 @@ What:
 - Slim pass (owner: buttons too fat and 80s): HUD buttons 1 px hairline edge, flat glass, no bevel, 10 px tracked small caps in Outfit, thinner icons, pressed state a glow instead of a 3 px ring; GAS and FIRE flat tinted; minimap ring 1.5 px. Menus: flat primary buttons (no gradient), RESUME in tracked caps, flat tiles with hairlines, thin tab and slider marks, lighter weights. The hidden minigame (`public/minyan/index.html`) takes the same rules. Touch targets unchanged (48 px or more).
 - `scripts/ui-look-shots.mjs`: HUD with chip, replay (idle and recording), pause menu and the minigame at 915x412 and 568x320. Pictures: project files share-slim-0.47/.
 
+## 0.46.4 (2026-12-10): turn on a dime
+Still wrong:
+- Not played on a phone. Real handling only (the default); Arcade is unchanged.
+What:
+- Owner: "steering is still not enough, need to turn on a dime". Real tires grip up to 1.6 times harder at town speeds (`REAL.cityGrip`, full up to 30 mph, fading out by 56 mph): highway lane changes and the 60 mph numbers are unchanged.
+- Corner assist is tighter and scrubs harder: full wheel holds a 3.5 m turn (was 7 m), braking at up to 1.1 g (was 0.55 g), so the car never plows wide.
+- Handbrake pivot: handbrake plus full wheel pulls the nose round (`REAL.hbYaw` 3 rad/s), so a handbrake flick spins the car 90 degrees in about 0.6 s and 1.3 m sideways at 20 to 45 mph.
+- Full wheel, gas held, 90 degrees (sedan, meters on x across): 10 mph 3.2 x 6.9 to 2.2 x 5.4; 20 mph 7.0 x 7.7 to 3.8 x 5.3; 30 mph 9.7 x 8.4 to 5.4 x 5.4; 45 mph 18.6 x 11.8 to 11.1 x 6.8.
+- Tests: new `test/tight-turn.test.js`; the Real grip test allows up to 2.2 g at 30 mph (town grip), 60 mph still 0.9 to 1.55 g.
+
+## 0.46.3 (2026-12-10): no bare blocks before the skin, an open road at every start
+Still wrong:
+- Not played on a phone. On a slow phone a tile can still come in late while driving very fast; the far level (plain blocks) then shows for a moment, farther off than before.
+What:
+- Owner 2026-12-10: "you see a bare version of things, low buildings, and then all of a sudden the skin finally loads". Street detail tiles (`src/render/realcity.js` update) are now built ahead: new tiles go by distance to the camera or to a lead point (where the camera will be in 4 s at the player's speed, at most 220 m off; behind the title, the place Play or Continue will open at, `session.playSpot`). A tile in view still on the far level gets CATCH_MS (8 ms) of building a frame until done; one the player is heading for gets at least SOON_MS (3 ms). At 4x CPU throttle on Low, 67 mph for 750 m: frames with a bare tile within 120 m of the camera 420 to 62.
+- The load builds every tile within 70 m of the title camera and of a point 70 m ahead of it (`START_VIEW_M`), not only the first six.
+- A cut (start, Continue, respawn, teleport, travel arrival) builds every tile within 90 m of the new spot at once (`SNAP_BUILD_M`), behind the fade.
+- Owner: "when the game starts, the street in front shouldn't be blocked by traffic". `src/core/spawnclear.js` clearLaneAhead: at every start, travel arrival and respawn in a car, any car reaching into the player's lane 90 m ahead (1.9 m either side; 5.5 m for a car with a driver) goes. Curb-parked cars stay. Proof: `test/lane-ahead.test.js`, `test/popin.test.js`.
+
 ## 0.46.2 (2026-12-10): real grass from the air, open land as grass lots, leafier far trees
 Still wrong:
 - Not played on a phone. Past the far range a tree is still one ball.

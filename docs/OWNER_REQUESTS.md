@@ -102,3 +102,4 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Plain explanations of any decision needed, with consequences.
 - 2026-12-09: "The run button doesn't make him run." (DONE in 0.25.1: RUN is the full run whatever the stick's reach, 20 s of breath. Not yet tried by the owner.)
 - 2026-12-10: "Steering is unusable. You turn the wheel all the way, but you still can't clear the corner." (DONE in 0.45.6: corner assist in Real holds a speed the full wheel can turn; test/city-corner.test.js. Not yet tried by the owner.)
+- 2026-12-10 22:19 UTC: "Steering is still not enough. Need to turn on a dime if needed." (DONE in 0.46.4: town grip, tighter corner assist and a handbrake pivot in Real. Full wheel at 30 mph turns 90 degrees in about 5 m instead of 9 to 10 m; handbrake plus full wheel swings the car round in about 0.6 s. test/tight-turn.test.js. Not yet tried by the owner.)

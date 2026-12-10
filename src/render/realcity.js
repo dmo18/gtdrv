@@ -93,6 +93,14 @@ const PROP_PIECE = 6;
 // the last one is in, so there is no gap, only a few frames of both.
 export const REVEAL = { bytes: 192 * 1024, meshes: 6 };
 export const FLY_HOLD = { height: 60, speed: 60 };
+// Owner 2026-12-10: "you see a bare version of things, low buildings, and
+// then all of a sudden the skin finally loads". A tile whose near detail
+// should already show (within the near distance) but is not built yet is
+// that bare look: it gets CATCH_MS of building a frame, whatever the
+// frame's room, until it is done. A tile the player is heading for (within
+// the near distance of the lead point, where the camera will be in a few
+// seconds) gets at least SOON_MS, so it is ready before it is near.
+export const CATCH_MS = 8, SOON_MS = 3;
 // Palm fronds and tree foliage of a near tile (the 'trees-detail' quarters)
 // are drawn out to this distance (m, by quality tier: Low, Normal, High);
 // past it the trunks and canopies in 'plain' carry the tree.
@@ -1386,8 +1394,14 @@ export function buildRealCity(city, collision, opts = {}) {
   // budgetMs: time for tile building this frame (Infinity: finish every
   // tile within `reach` of the camera now, e.g. at start or for a
   // screenshot; with `one`, stop after the first tile built).
-  function update(camera, budgetMs = 3, reach = nearOf(), one = false) {
+  // lead: where the camera is heading (x, z; null: the camera itself). New
+  // tiles go by distance to the camera or to it, whichever is nearer, so
+  // the street ahead is built first, and a tile within the near distance
+  // of it is built even past LOD.build (the start spot behind the title).
+  function update(camera, budgetMs = 3, reach = nearOf(), one = false, lead = null) {
     const x = camera.position.x, z = camera.position.z, hy = Math.max(0, camera.position.y) * 0.6;
+    const lx = lead ? lead.x : x, lz = lead ? lead.z : z;
+    let behind = false, soon = false; // an unbuilt tile shows bare now; one is needed soon
     const nearR = nearOf();
     const propsR = PROPS_R[ud.tier ?? 1] ?? PROPS_R[1];
     const midR = MID_BY_TIER[ud.tier ?? 1] ?? LOD.mid;
@@ -1457,19 +1471,31 @@ export function buildRealCity(city, collision, opts = {}) {
           dropTile(t);
           stats.dropped++;
         }
-      } else if (!hold && t !== jobTile && d < LOD.build && d < bd) {
-        bd = d;
-        best = t;
+      } else if (t !== jobTile) {
+        const dl = lead ? dist(t, lx, lz, 0) : d;
+        if (d < nearR) behind = true;
+        else if (dl < nearR) soon = true;
+        const sc = dl < d ? dl : d;
+        if (!hold && (d < LOD.build || dl < nearR) && sc < bd) {
+          bd = sc;
+          best = t;
+        }
       }
+    }
+    if (jobTile) {
+      const dj = dist(jobTile, x, z, hy);
+      if (dj < nearR) behind = true;
+      else if (dist(jobTile, lx, lz, 0) < nearR) soon = true;
     }
     stats.near = near;
     if (farChanged) {
       farChanged = false;
       if (!changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
     }
-    // A tile right under the camera that is not ready yet gets more time.
-    const urgent = !hold && ((jobTile && dist(jobTile, x, z, hy) < nearR * 0.5) || (best && bd < nearR * 0.5));
-    const budget = budgetMs === Infinity ? Infinity : urgent ? Math.max(budgetMs, 6) : budgetMs;
+    // A tile in view without its detail gets more time (CATCH_MS), one
+    // just ahead at least SOON_MS.
+    stats.behind = behind;
+    const budget = budgetMs === Infinity ? Infinity : hold ? budgetMs : behind ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
     const t0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';

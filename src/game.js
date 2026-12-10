@@ -10,6 +10,7 @@ import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { respawnPlacement } from './core/health.js';
+import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
 import { createLoop, STEP } from './core/loop.js';
@@ -122,6 +123,7 @@ const SKY = 0x9fc8e8;
 // the camera and two points down the view. The other near tiles stream
 // in round the camera (behind the title on a phone).
 export const START_AT = [0, 40, 80, 5, 160, 5];
+export const START_VIEW_M = 70;
 // Tile building time a frame (ms): while the title shows (nothing to
 // steer yet) the streamer gets more, so the near tiles are done sooner.
 const STREAM_MS = 3, STREAM_TITLE_MS = 6;
@@ -132,6 +134,12 @@ const STREAM_MS = 3, STREAM_TITLE_MS = 6;
 // STREAM_MS. (The streamer's own urgent case, ground the player stands on,
 // still takes 6 ms.)
 const STREAM_MIN_MS = 1, FRAME_MS = 1000 / 60;
+// The streamer builds ahead: the lead point is where the camera will be in
+// LEAD_S s at the player's speed (at most LEAD_MAX_M m off). Behind the
+// title it is the place the next start puts the player. A cut (start,
+// respawn, teleport) builds every tile within SNAP_BUILD_M m of the new
+// spot at once, so the first picture there is never bare blocks.
+export const LEAD_S = 4, LEAD_MAX_M = 220, SNAP_BUILD_M = 90;
 // Cars past this (m) are drawn as a body only (no wheels or lamps; a fleet
 // body as its L2 shell): FLEET_L2_M, where the fleet's own levels put it
 // (was 75 m, 0.13.8).
@@ -224,12 +232,21 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       at.position.z = z0 + Math.sin(h) * START_AT[k];
       while (n < 6 && stream0.flush(at, START_AT[k + 1], true)) yield { label: 'Building streets', pct: 26 + 2 * n++ };
     }
+    // Then everything the title shot sees close (owner 2026-12-10: no bare
+    // blocks that suddenly get their skin): the tiles within START_VIEW_M of
+    // a point START_VIEW_M ahead of the camera, and of the camera itself.
+    at.position.x = x0 + Math.cos(h) * START_VIEW_M;
+    at.position.z = z0 + Math.sin(h) * START_VIEW_M;
+    while (n < 10 && stream0.flush(at, START_VIEW_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
+    at.position.x = x0;
+    at.position.z = z0;
+    while (n < 10 && stream0.flush(at, START_VIEW_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     // The spawn itself, when the title shot looks from elsewhere: a quick
     // tap on Play must not stand on unbuilt ground.
     if (pose) {
       at.position.x = sp.x;
       at.position.z = sp.z;
-      while (n < 8 && stream0.flush(at, 40, true)) yield { label: 'Building streets', pct: 26 + 2 * n++ };
+      while (n < 12 && stream0.flush(at, 40, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     }
   }
   yield { label: 'Building streets', pct: 40 };
@@ -694,6 +711,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         if (v.vy !== undefined) v.vy = 0;
         // Along the road, the way its lane runs, not into the storefronts.
         if (kind === 'car') v.heading = v.pheading = respawnHeading(city, v.x, v.z, v.heading);
+        // Nothing stuck onto it and an open lane ahead (owner 2026-12-10).
+        if (kind === 'car') {
+          clearAroundCar(game, v, (o) => game.removeVehicle(o), START_SAFE_M);
+          clearLaneAhead(game, v, (o) => game.removeVehicle(o));
+        }
         // Mid jump: back on the ground, level, out of the stunt's flight.
         if (v.air && v.air.on) v.air.on = false;
         if (kind === 'car' && v.y !== undefined) v.y = 0;
@@ -1120,6 +1142,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (snapCam) {
       snapCam = false;
       chase.snap(camTarget, camCol); // the cut is placed in the world it is in now (out of a shop: the street's walls)
+      const st = cityMesh.userData.stream;
+      if (st && !titleCam.active) {
+        leadCam.position.x = p.x;
+        leadCam.position.z = p.z;
+        st.flush(leadCam, SNAP_BUILD_M);
+      }
     }
     chase.update(camTarget, dt, input, camCol);
     if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
@@ -1167,7 +1195,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     hud.update(h);
     // Real map: build and swap detail tiles round the camera.
-    if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget());
+    if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget(), undefined, false, streamLead(camera));
     // A graphics module may take over the final draw (post effects).
     const tDraw = performance.now();
     try {
@@ -1191,7 +1219,34 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
   }
   let drawEstMs = 0;
+  const lead = { x: 0, z: 0 }, leadCam = { position: { x: 0, y: 2, z: 0 } };
+  let leadTitle = false;
   // Tile building time this frame (ms): see STREAM_MS.
+  // Where the street tiles should be ready next (realcity.js update's lead).
+  function streamLead(cam) {
+    if (titleCam.active) {
+      if (!leadTitle) {
+        leadTitle = true;
+        lead.x = city.spawn.x;
+        lead.z = city.spawn.z;
+        try {
+          if (game.session && game.session.playSpot) game.session.playSpot(lead);
+        } catch {
+          // no saved place: the spawn
+        }
+      }
+      return lead;
+    }
+    leadTitle = false;
+    const p = game.player, v = p.vehicle || p.walker;
+    const vx = (v && v.vx) || 0, vz = (v && v.vz) || 0;
+    const m = Math.hypot(vx, vz) * LEAD_S;
+    if (!(m > 1)) return null;
+    const k = m > LEAD_MAX_M ? LEAD_MAX_M / m : 1;
+    lead.x = cam.position.x + vx * LEAD_S * k;
+    lead.z = cam.position.z + vz * LEAD_S * k;
+    return lead;
+  }
   function streamBudget() {
     if (!(game.frameStartMs >= 0)) return STREAM_MS;
     const room = FRAME_MS - (performance.now() - game.frameStartMs) - drawEstMs - 1;
