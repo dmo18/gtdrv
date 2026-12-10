@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
 import { createTextures } from './textures.js';
-import { addBuilding, shade, towerPlan, towerOutline, TP } from './buildings.js';
+import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { landmarkShapesOf } from '../world/landmarkshapes.js';
 import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
@@ -1037,6 +1037,13 @@ export function buildRealCity(city, collision, opts = {}) {
     if (!city.lots) for (const b of t.blocks) addBlock(B, b, DR, groundY, false);
     if (over()) { yield 'roads'; ts = now(); }
     addSurfaces(city, B, DR, own);
+    // Pools on the ground, from the map (city.pools).
+    if (city.pools) {
+      for (let k = 0; k < city.pools.length; k++) {
+        const q = city.pools[k];
+        if (!q.roof && own((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2)) groundPool(C, q);
+      }
+    }
     if (over()) { yield 'roads'; ts = now(); }
     for (let n = 0; n < t.buildings.length; n++) {
       addBuilding(C, t.buildings[n]);

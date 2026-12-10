@@ -2442,6 +2442,7 @@ const dressCaches = new WeakMap();
 // and what collides both come through here (lotDressCache, the parked
 // field's first bays); dressLot itself is the lot's own dressing.
 export function clearWalkways(city, lot, out) {
+  if (out.length && city.pools && city.pools.length) clearPools(city, lot, out);
   if (!out.length || !city.landmarkSites) return out;
   const W = walkBoxes(city);
   for (let k = 0; k < W.length; k++) {
@@ -2457,6 +2458,29 @@ export function clearWalkways(city, lot, out) {
     }
     out.length = n;
     break;
+  }
+  return out;
+}
+
+// And those in a pool on the ground (city.pools, from the map; render/
+// poolmesh.js draws them): nothing stands in the water or on its coping.
+const POOL_PAD = 0.8;
+function inPool(P, x, z) {
+  return x > P.x0 - POOL_PAD && x < P.x1 + POOL_PAD && z > P.z0 - POOL_PAD && z < P.z1 + POOL_PAD;
+}
+function clearPools(city, lot, out) {
+  const PL = city.pools;
+  for (let k = 0; k < PL.length; k++) {
+    const P = PL[k];
+    if (P.roof || lot.x1 < P.x0 - POOL_PAD || lot.x0 > P.x1 + POOL_PAD || lot.z1 < P.z0 - POOL_PAD || lot.z0 > P.z1 + POOL_PAD) continue;
+    let n = 0;
+    for (let i = 0; i < out.length; i++) {
+      const q = out[i];
+      const hl = (q.l || 0) / 2, hx = Math.cos(q.heading || 0) * hl, hz = Math.sin(q.heading || 0) * hl;
+      if (inPool(P, q.x, q.z) || (hl > 2 && (inPool(P, q.x + hx, q.z + hz) || inPool(P, q.x - hx, q.z - hz)))) continue;
+      out[n++] = q;
+    }
+    out.length = n;
   }
   return out;
 }

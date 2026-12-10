@@ -80,10 +80,17 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
   return floors;
 }
 
-// Rooftop pools: this share (%) of the flat-roofed blocks 15 to 120 m tall
-// in these districts.
-const POOL_DISTRICT = new Set(['beach', 'residential', 'midtown']);
-const POOL_SHARE = 40;
+// Rooftop pools: the pool the map puts on this box (city.roofPools,
+// OpenStreetMap leisure=swimming_pool), else, only on a map with no pools
+// at all (a test or stand-in city), POOL_SHARE % of the flat-roofed beach
+// blocks 15 to 120 m tall. Where the map has pools, a roof without one
+// stays without.
+const POOL_SHARE = 8;
+function roofPool(C, b, h) {
+  const RP = C.city && C.city.roofPools;
+  if (RP && C.city.pools && C.city.pools.length) return RP.get(b) || 0;
+  return b.district === 'beach' && h >= 15 && h <= 120 && ((b.vseed >>> 9) % 100) < POOL_SHARE;
+}
 
 // Flat roof sunk behind a parapet, with plant on top. The cornice band
 // and the roof plant (bulkhead, air handlers, penthouse, tank) are Normal
@@ -118,7 +125,8 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   // half away from the bulkhead. PD: the deck box (no deck: an empty box).
   const PD = POOL_DECK;
   PD[0] = PD[2] = 0;
-  if (opts.pool && !opts.plant && Math.min(w, d) >= 10) poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, PD);
+  if (opts.pool && typeof opts.pool === 'object') mapPool(C, b, x0, z0, x1, z1, ry, opts.pool, PD);
+  else if (opts.pool && !opts.plant && Math.min(w, d) >= 10) poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, PD);
   // Air handlers.
   const n = Math.min(5, Math.max(1, Math.floor((w * d) / 150)));
   for (let i = 0; i < n; i++) {
@@ -152,6 +160,46 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
 const POOL_DECK = new Float64Array(4);
 const POOL_WATER = 0x35c6cf, POOL_DEEP = 0x1f9fb4, DECK = 0xe8dcc6, COPING = 0xf4efe4;
 const LOUNGER = [0xf4efe4, 0xff8a2b, 0x19c3c0, 0xffd23f];
+// A pool from the map (city.roofPools, its box q) on this roof: the
+// pool where it is, cut to the roof 0.8 m in from the parapet, a deck
+// 1.5 m round it, loungers along its longer side where the deck has room.
+function mapPool(C, b, x0, z0, x1, z1, ry, q, out) {
+  const P = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  const PN = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1);
+  const px0 = Math.max(q.x0, x0 + 0.8), pz0 = Math.max(q.z0, z0 + 0.8), px1 = Math.min(q.x1, x1 - 0.8), pz1 = Math.min(q.z1, z1 - 0.8);
+  if (px1 - px0 < 1.5 || pz1 - pz0 < 1.5) return;
+  const dx0 = Math.max(px0 - 1.5, x0 + 0.4), dz0 = Math.max(pz0 - 1.5, z0 + 0.4), dx1 = Math.min(px1 + 1.5, x1 - 0.4), dz1 = Math.min(pz1 + 1.5, z1 - 0.4);
+  out[0] = dx0; out[1] = dz0; out[2] = dx1; out[3] = dz1;
+  const y = ry + 0.12;
+  P.flat(dx0, dz0, dx1, dz1, y, DECK, 0.95);
+  P.flat(px0 - 0.3, pz0 - 0.3, px1 + 0.3, pz1 + 0.3, y + 0.03, COPING, 1);
+  P.flat(px0, pz0, px1, pz1, y + 0.05, (b.vseed & 16) ? POOL_WATER : POOL_DEEP, 1);
+  const col = LOUNGER[(b.vseed >>> 6) & 3];
+  const alongX = px1 - px0 >= pz1 - pz0, len = alongX ? px1 - px0 : pz1 - pz0;
+  const n = Math.min(5, Math.floor(len / 2.2));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    if (alongX) {
+      const lx = px0 + t * len, lz = pz1 + 0.6;
+      if (lz + 1.9 > z1 - 0.4) break;
+      PN.box(lx - 0.33, lz, lx + 0.33, lz + 1.9, y, y + 0.35, col, col, 0.9, 1);
+    } else {
+      const lz = pz0 + t * len, lx = px1 + 0.6;
+      if (lx + 1.9 > x1 - 0.4) break;
+      PN.box(lx, lz - 0.33, lx + 1.9, lz + 0.33, y, y + 0.35, col, col, 0.9, 1);
+    }
+  }
+}
+// A pool on the ground (city.pools, roof null): a pale coping and the
+// water, just over the lot ground (the lot's own features keep off it,
+// world/lots.js clearPools).
+export function groundPool(C, q) {
+  const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+  const P = C.plain.at(cx, cz);
+  const v = (Math.floor(cx * 7.3) ^ Math.floor(cz * 3.1)) & 1;
+  P.flat(q.x0 - 0.6, q.z0 - 0.6, q.x1 + 0.6, q.z1 + 0.6, 0.07, COPING, 1);
+  P.flat(q.x0, q.z0, q.x1, q.z1, 0.09, v ? POOL_WATER : POOL_DEEP, 1);
+}
 function poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, out) {
   const P = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
   const PN = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1);
@@ -314,7 +362,7 @@ function tower(C, b) {
         tile: L && L.tile ? terracotta(b) : 0,
         rail: L && h >= 20 && !L.tile,
         plant: L && h > 45,
-        pool: POOL_DISTRICT.has(b.district) && h >= 15 && h <= 120 && ((b.vseed >>> 9) % 100) < POOL_SHARE,
+        pool: roofPool(C, b, h),
       });
     }
   });

@@ -5003,8 +5003,39 @@ export function createMiamiCity(data, opts = {}) {
 
   const span = Math.max(Math.abs(cut.x0), Math.abs(cut.x1), Math.abs(cut.z0), Math.abs(cut.z1));
   const inCore = (x, z) => x >= MIAMI_CORE.x0 && x <= MIAMI_CORE.x1 && z >= MIAMI_CORE.z0 && z <= MIAMI_CORE.z1;
+  // Swimming pools from the map (data.pools, scripts/fetch-pools.mjs):
+  // each { x0, z0, x1, z1, roof }, roof the box it sits on (its middle in
+  // the box, and a box of 4 m or more: an OSM pool inside a footprint is
+  // on that roof) or null for a pool on the ground. roofPools: box ->
+  // its pool's box, the largest when a roof has two.
+  const pools = [], roofPools = new Map();
+  if (Array.isArray(data.pools)) {
+    const near = [], QB = new Float64Array(5);
+    for (const q of data.pools) {
+      const pts = decodePolyline(q.p);
+      polyBox(pts, QB);
+      const cx = (QB[0] + QB[2]) / 2, cz = (QB[1] + QB[3]) / 2;
+      if (!inCrop(cx, cz) || QB[4] < 6) continue;
+      let roof = null;
+      buildingsNear(cx, cz, cx, cz, near);
+      for (let k = 0; k < near.length; k++) {
+        const b = buildings[near[k]];
+        if (b.h >= 4 && cx > b.x0 && cx < b.x1 && cz > b.z0 && cz < b.z1 && (!roof || b.h > roof.h)) roof = b;
+      }
+      // (A free-form pool: its box shrunk about the middle to the pool's own area.)
+      const ba = (QB[2] - QB[0]) * (QB[3] - QB[1]), f = ba > 0 && QB[4] < 0.85 * ba ? Math.sqrt(QB[4] / ba) : 1;
+      const hx = ((QB[2] - QB[0]) / 2) * f, hz = ((QB[3] - QB[1]) / 2) * f;
+      const P = { x0: cx - hx, z0: cz - hz, x1: cx + hx, z1: cz + hz, roof };
+      pools.push(P);
+      if (roof) {
+        const o = roofPools.get(roof);
+        if (!o || (P.x1 - P.x0) * (P.z1 - P.z0) > (o.x1 - o.x0) * (o.z1 - o.z0)) roofPools.set(roof, P);
+      }
+    }
+  }
   const city = {
     map: 'miami',
+    pools, roofPools,
     fpNames,
     // The map id (world/maps.js): the region's id, or 'miami' for the
     // whole box (and the test crops). `region`: the region object, null
