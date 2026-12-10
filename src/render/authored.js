@@ -32,6 +32,7 @@ const SOURCES = {
   minivan: () => import('./models/homestead.gen.js'),
   crewcab: () => import('./models/ironbark.gen.js'),
   nightheron: () => import('./models/nightheron.gen.js'),
+  truck: () => import('./models/stockman.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
