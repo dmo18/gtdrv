@@ -2776,6 +2776,27 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           }
         }
       } else park.ok = false;
+      // Which chasing units are one too many: the farthest of each kind
+      // (in the order of the list the nearest went: at 2 stars both units
+      // 17 and 23 m off a player about to stop drove away, and the one
+      // left chasing was 110 m off, 22 s to come back).
+      for (let i = 0; i < cars.length; i++) {
+        const v = cars[i];
+        v.spare = false;
+        if (v.role !== 'chase' || heat.level === 0) continue;
+        const u = unitOf(v), dv = (v.x - p.x) ** 2 + (v.z - p.z) ** 2;
+        let rank = 0;
+        for (let j = 0; j < cars.length; j++) {
+          const o = cars[j];
+          if (o === v || unitOf(o) !== u) continue;
+          if (o.role === 'out' || o.role === 'stage') rank++;
+          else if (o.role === 'chase') {
+            const dO = (o.x - p.x) ** 2 + (o.z - p.z) ** 2;
+            if (dO < dv || (dO === dv && j < i)) rank++;
+          }
+        }
+        v.spare = unitSpare(heat.level, u, rank + 1, max);
+      }
       for (let i = cars.length - 1; i >= 0; i--) {
         const v = cars[i];
         if (heat.level === 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage' || v.role === 'block' || v.role === 'blockOut')) {
@@ -2788,7 +2809,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, 1);
         if (v.role === 'blockOut') blockOuts++;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
-        if (v.role === 'chase' && unitSpare(heat.level, unitOf(v), kindCount(v), max)) {
+        if (v.role === 'chase' && v.spare) {
           toLeave(v);
           countUnit(v, -1);
         }
