@@ -64,7 +64,10 @@ export const LOT_GROUND = {
   site: { key: 'sand', col: 0xa08a68 },
 };
 // By type index + 1 (the lotGrid.type value), for the hot loops.
-const GROUND_BY_T = [null, ...LOT_TYPES.map((t) => LOT_GROUND[t] || null)];
+// (T_COURT, world/lots.js: a drawn ground with no lot type, after them:
+// warm coral-stone pavers.)
+export const COURT_GROUND = { key: 'sidewalk', col: 0xd9c3a3 };
+const GROUND_BY_T = [null, ...LOT_TYPES.map((t) => LOT_GROUND[t] || null), COURT_GROUND];
 
 // True where lotGrid.type t gets its own ground (land under it can go).
 export const DRAWN_T = Uint8Array.from({ length: 256 }, (_, t) => (GROUND_BY_T[t] ? 1 : 0));

@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.36.0 (2026-12-10): paved courts round apartment blocks, lawns stay with houses
+
+What:
+- From the air the ground between condos, hotels and walk-ups was lawn everywhere. Now 80 % of those lots (by seed) are warm coral-stone pavers; houses, parks and mapped grass keep their lawns.
+- Drawn ground only (lotGrid.ground, new code T_COURT after the lot types): lot types, dressing, collision and parking are unchanged. No new material (the sidewalk one).
+
+Still wrong:
+- Condo roofs from the air are still plain (no pools or sun decks yet).
+
 ## 0.35.1 (2026-12-09): the city builds about a fifth faster
 
 What:
