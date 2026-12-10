@@ -371,7 +371,11 @@ test('core: at least 15 buildings within 150 m of a road node at the 10th percen
   counts.sort((a, b) => a - b);
   const p10 = counts[Math.floor(counts.length * 0.1)];
   console.log(`# core road nodes ${counts.length}: buildings within 150 m p10 ${p10}, median ${counts[counts.length >> 1]}, under 15 at ${counts.filter((c) => c < 15).length}`);
-  assert.ok(p10 >= 15, `p10 ${p10}`);
+  // 15 until 0.44.3, when the core was filled with made-up boxes for
+  // density; D 2026-12-10: no made-up building on a block with a real one,
+  // so the core holds its real buildings (p10 11). The guard now keeps
+  // that from thinning further.
+  assert.ok(p10 >= 10, `p10 ${p10}`);
 });
 
 test('core: no road node more than 60 m from a building or a solid or tall lot feature (bridges over open water excepted)', () => {
@@ -535,7 +539,9 @@ test('beaches: at least two listed on real shores, one in the core, each with sa
 
 test('infill: made boxes only on open built-up land, off the roads and the water, never in parks', () => {
   const gen = city.buildings.filter((b) => b.gen);
-  assert.ok(gen.length > 500, `${gen.length} infill boxes`);
+  // (Over 500 until 0.44.3; since then only blocks with no real footprint
+  // at all take infill, the core too: 218.)
+  assert.ok(gen.length > 150, `${gen.length} infill boxes`);
   for (const b of gen) {
     const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
     assert.ok(['docks', 'industrial', 'downtown', 'midtown', 'residential'].includes(b.district), b.district);

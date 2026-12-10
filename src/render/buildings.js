@@ -293,7 +293,7 @@ function tower(C, b) {
   const fronted = !!FR;
   const tint = FR && FR.recipe ? FR.recipe.body : L ? L.tint : b.tint;
   const bay = style === 'glass' ? 3 : style === 'office' ? 3.4 : style === 'stucco' || style === 'havana' ? 3.6 : 3.1;
-  const floorH = style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25;
+  const floorH = realFloorH(b, style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25);
   const trim = FR && FR.recipe ? FR.recipe.trim : L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
   // Downtown towers on the real map: their own skyline kit (skyTower).
@@ -402,6 +402,15 @@ function tower(C, b) {
 // The shape is a pure function of the box and its look (towerPlan), so
 // the far level (realcity.js) draws the same silhouette.
 
+// The floor height a facade's window rows follow: the map's own floor
+// count where it has one (OSM building:levels, b.tags.lv), so a 12 story
+// hotel shows 12 rows of windows; else the style's usual height (0.44.3).
+export function realFloorH(b, def) {
+  const lv = b && b.tags ? b.tags.lv : 0;
+  if (!(lv >= 2) || !(b.h > 0)) return def;
+  const f = (b.h - (b.foot > 0 ? b.foot : 0)) / lv;
+  return f >= 2.7 && f <= 4.8 ? f : def;
+}
 const TOWER_RUNS = new Float32Array(8);
 const PODIUM = [0xd8d4cc, 0xcfd2d4, 0xe2ddd2, 0xbfc4c8];
 const GRANITE = 0x4c5056;
@@ -412,7 +421,7 @@ export function towerPlan(b, L) {
   const rng = createRng((b.vseed ^ 0x7a3c19) >>> 0);
   const { x0, z0, x1, z1, h } = b;
   const glass = L.style === 'glass';
-  const floorH = glass ? 3.7 : L.style === 'office' ? 3.5 : 3.25;
+  const floorH = realFloorH(b, glass ? 3.7 : L.style === 'office' ? 3.5 : 3.25);
   const minDim = Math.min(x1 - x0, z1 - z0);
   const gf = Math.min(glass ? 5.6 : 4.8, h * 0.3);
   const tiers = [];

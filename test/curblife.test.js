@@ -172,16 +172,14 @@ const builders = () => {
   return B;
 };
 
-test('parking lots: a curb and a planting strip toward the street, bay lines facing up', () => {
-  const lots = city.lots.filter((l) => l.type === 'carpark').sort((a, b) => b.area - a.area);
-  const lot = lots[0];
+// Planting strips (grass at the edge height) a parking lot's edging draws.
+function carparkStrips(lot) {
   const G = city.lotGrid;
   const i0 = Math.max(0, Math.floor((lot.x0 - G.x0) / G.cell) - 2), i1 = Math.min(G.w, Math.ceil((lot.x1 - G.x0) / G.cell) + 2);
   const j0 = Math.max(0, Math.floor((lot.z0 - G.z0) / G.cell) - 2), j1 = Math.min(G.h, Math.ceil((lot.z1 - G.z0) / G.cell) + 2);
   const B = builders();
   lotGround(city, B, i0, i1, j0, j1);
   lotEdges(city, B, i0, i1, j0, j1);
-  // A green planting strip (grass builder) lies in a lot of this kind, at the edge height.
   let strips = 0, onEdge = 0;
   for (const mb of B.grass.map.values()) {
     for (let v = 0; v < mb.count; v += 4) {
@@ -193,6 +191,22 @@ test('parking lots: a curb and a planting strip toward the street, bay lines fac
       if (l && l.type === 'carpark' && (Math.abs(w - 1.0) < 1e-3 || Math.abs(h - 1.0) < 1e-3)) onEdge++;
     }
   }
+  return { strips, onEdge };
+}
+
+test('parking lots: a curb and a planting strip toward the street, bay lines facing up', () => {
+  // The largest parking lots, biggest first; the first that meets a street
+  // or open land is checked (0.44.3: with the made-up Downtown boxes gone
+  // the very largest lot meets only other paved ground, which gets a curb
+  // but, rightly, no planting strip).
+  const lots = city.lots.filter((l) => l.type === 'carpark').sort((a, b) => b.area - a.area);
+  let lot = null, strips = 0, onEdge = 0;
+  for (const cand of lots.slice(0, 40)) {
+    lot = cand;
+    ({ strips, onEdge } = carparkStrips(cand));
+    if (strips > 0) break;
+  }
+  console.log(`# parking lot checked: number ${lots.indexOf(lot) + 1} by size, ${strips} strips`);
   assert.ok(strips > 0, 'planting strips inside parking lots');
   assert.ok(onEdge > 0, 'one of them is the 1 m planting strip');
   // Bay lines wound as the road paint (negative area in x, z: the top face).

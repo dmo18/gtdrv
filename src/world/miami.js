@@ -4006,8 +4006,9 @@ export function createMiamiCity(data, opts = {}) {
     for (const l of S.landmarks || []) keep.push({ x: l.x, z: l.z, r: (l.r || 20) + 10 });
     const planned = planInfill({ W, H, x0: land.x0, z0: land.z0, cell: CELL, free, bdist, water, mask, districtOf, seed, keep });
     // The infill rule (docs/PLAN_V3.md 2.1 item 9): real footprints
-    // always; infill only on blocks with no footprint at all (outside the
-    // core, whose density the first view was tuned on), and then by the
+    // always; infill only on blocks with no footprint at all, the core
+    // too (D 2026-12-10: no made-up buildings where the map has data;
+    // until 0.44.3 the core was filled for density), and then by the
     // neighborhood's style (MIAMI_SPOTS.infillStyles): floors, palette and
     // where towers may stand (by the water, or along a named street).
     const cellAt = (x, z) => {
@@ -4026,7 +4027,7 @@ export function createMiamiCity(data, opts = {}) {
     const infill = [];
     for (const f of planned) {
       const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2;
-      if (!(cx >= MIAMI_CORE.x0 && cx <= MIAMI_CORE.x1 && cz >= MIAMI_CORE.z0 && cz <= MIAMI_CORE.z1)) {
+      {
         const c = cellAt(cx, cz);
         const L = c >= 0 && blockLab ? blockLab[c] : -1;
         if (L >= 0 && fpBlock[L]) continue;

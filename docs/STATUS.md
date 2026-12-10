@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.44.3 (2026-12-10): buildings follow the real map
+
+What:
+- No made-up building on a block that has a real one, Downtown too (D 2026-12-10: buildings, pools and trees match the real map, no random fill where data exists). Until now the core (MIAMI_CORE) was filled with made-up boxes on real blocks for density: 1,242 of them on the whole map; 218 infill boxes are left, all on blocks with no real footprint. Those blocks are lots again (parking, yards, lawns). The default South Beach map already followed the rule and is unchanged.
+- Window rows follow the real floor count where the map has it (OSM building:levels, 709 buildings on the whole map, 301 in South Beach): `realFloorH` in `src/render/buildings.js`, else the style's usual floor height.
+- Tests moved to the new rule, each with a note: region fingerprints re-pinned (nodes and edges unchanged; buildings, lots, lot grids of the whole box and the regions that reach the core), core density p10 floor 15 to 10 (now 11), infill count over 150 (218), prop shape share over 81 % (82.0 %: more parking bays), the parking strip check takes the largest lot that meets a street.
+- Low unchanged: 95 of 130 calls, 104k of 120k triangles, 46 of 48 programs. Downtown before and after: /mnt/project-files/perf/downtown-real-only.png.
+
 ## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
 - The traffic level (far cars) still draws the procedural coupe; only the player's own car and nearby special units use the Blender model.

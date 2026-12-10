@@ -179,14 +179,24 @@ const SLICE = 'south-beach';
 // the Beach region and the whole box build the same lots and buildings
 // there: the whole box and miami-beach are re-pinned for that alone, with
 // the owner's OK (buildings, lots and lotGrid; nodes and edges unchanged).
+// Real buildings only re-pin (deliberate, D 2026-12-10, 0.44.3): no made-up
+// box on a block that has a real footprint, the core too (it was filled
+// for density). Nodes and edges unchanged; the whole box and every region
+// whose crop reaches the core (all but South Beach): the
+// buildings, lots and lot grids follow. Was whole box buildings fa54b6b7,
+// lots 73579245, lotGrid 28df73ac; Downtown buildings 1b48ddfe, lots
+// b4121c20, lotGrid dcaf4ccb; Miami Beach (its crop reaches into the core)
+// buildings c9d7a4c3, lots f8033b9e, lotGrid 71baa606; North buildings a6cd021c,
+// lots 0435f7cd, lotGrid 20c687fe; West buildings 65206840, lots ce61fbdd,
+// lotGrid b974d7ed; South buildings cf2ee0be, lots aaa83b74, lotGrid f0b266d7.
 const PINNED = {
   // Building looks, then heights from open data re-pins (see SB_PIN): buildings, lots and lot grids only.
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: 'fa54b6b7', lots: '73579245', lotGrid: '28df73ac' },
-  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '1b48ddfe', lots: 'b4121c20', lotGrid: 'dcaf4ccb' },
-  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'c9d7a4c3', lots: 'f8033b9e', lotGrid: '71baa606' },
-  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: 'a6cd021c', lots: '0435f7cd', lotGrid: '20c687fe' },
-  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '65206840', lots: 'ce61fbdd', lotGrid: 'b974d7ed' },
-  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'cf2ee0be', lots: 'aaa83b74', lotGrid: 'f0b266d7' },
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '57cee516', lots: '070740a1', lotGrid: 'caad0bac' },
+  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '243f7d0c', lots: 'dd8563dd', lotGrid: 'cbfd06c0' },
+  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'f4d875bc', lots: 'df5efa2b', lotGrid: '11b2970a' },
+  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: 'c09ba3d6', lots: 'e77a1e88', lotGrid: 'c90db57d' },
+  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '31d4bbea', lots: '41e367f2', lotGrid: 'a9dd60dc' },
+  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'f11ead7d', lots: '3590c293', lotGrid: '9f3bdc79' },
   // A1 South Beach slice (docs/STATUS.md "A1 South Beach slice"): new pins.
   'south-beach': SB_PIN,
 };
