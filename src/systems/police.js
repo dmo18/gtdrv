@@ -114,6 +114,7 @@ const DECEL = 7;
 const TURN_V = 8, UTURN_V = 5;
 const KTURN_V = 2.5; // m/s turning round on the spot (a three-point turn)
 const REV_V = 3.5; // m/s backing up at most
+const BACK_V = 6, BACK_MAX = 20, BACK_DONE = 14; // backing down a lane to a player behind: m/s, s at most, m off where it stops
 const MEET_NEAR = 70, MEET_MAX = 6.5; // m from the junction (both cars) to wait for the target there; s at most
 const NARROW = 5; // m: a street this narrow has room for one car and no more
 // A car drives at the target itself (off its lane if it must) only this
@@ -172,7 +173,7 @@ export function createCop(city, rng) {
     los: false, roadLine: false, slot: 0, ax: 0, az: 0, curbL: false, curbR: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
     side: 1,
     obsGap: Infinity, obsSpeed: 0,
-    n3: -1, turnT: 0, heldT: 0, obsCar: null, stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1, room: 0,
+    n3: -1, turnT: 0, backT: 0, heldT: 0, obsCar: null, stuckTime: 0, reverse: 0, revStraight: false, waitBehind: 0, creep: false, parkE: -1, room: 0,
     targetSpeed: 0,
     turning: false, kturn: false, directHold: 0, meet: false, meetT: 0, meetLeft: 0,
     // Fields traffic drivers read from other cars' `ai`.
@@ -683,6 +684,8 @@ function roadAim2(cop, v) {
   vt = Math.min(vt, Math.sqrt(c1 * c1 + 2 * DECEL * Math.max(0, distT - (turn ? E.length - endE : mouthAt(city, E, cop.t)) - 2 - lag)));
   // Turning round: at a walk by where the turn starts, 8 m short of the end.
   if (cop.n1 === cop.e) vt = Math.min(vt, Math.sqrt(KTURN_V * KTURN_V + 2 * DECEL * 0.6 * Math.max(0, distT - 10)));
+  // Told to turn round where it is (room for it before the end): brake now.
+  if (cop.n1 === cop.e && cop.turnT > 0 && distT > 30) vt = Math.min(vt, KTURN_V);
   const N2 = city.edges[cop.n2];
   const c2 = cornerSpeed(city, cop.n1, cop.t, cop.n2, far1, vmaxOf(N2));
   // (By that turn's own mouth: after a short link, Washington Avenue at 12th
@@ -877,6 +880,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   const tx = target.x, tz = target.z;
   const dist = Math.hypot(tx - v.x, tz - v.z);
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
+  if (cop.backT > 0 && backDown(cop, v, dt, tx, tz, dist, ch, sh, ctx)) return c;
 
   if (cop.tick % 4 === 0) {
     // A car-wide clear line, not just a sight line, so it never cuts
@@ -1268,6 +1272,56 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
   return c;
 }
 
+// Backing down its lane to a target behind it (a one-way, or a street too
+// narrow to turn in): straight back along the lane line, the tail aimed at
+// a point on it 7 m behind, then round the corner at the target. Ends by the target, once it is no longer
+// behind, at a car or the curb behind, or after BACK_MAX s. True while on.
+function backDown(cop, v, dt, tx, tz, dist, ch, sh, ctx) {
+  const c = v.controls, city = cop.city, E = city.edges[cop.e];
+  cop.backT -= dt;
+  const rel = (tx - v.x) * ch + (tz - v.z) * sh;
+  const sf = city.surfaceAt;
+  if (!E || cop.backT <= 0 || dist < BACK_DONE || rel > -0.5 * dist || (ctx.vehicles && behindBlocked(v, ctx.vehicles)) ||
+    (typeof cop.city.surfaceAt === 'function' && endOff(sf, v, ch, sh, -1, 0.5 + 0.35 * Math.max(0, -v.speed)))) {
+    cop.backT = 0;
+    // Still behind it on a street with room: round where it is now.
+    attach(cop, v, tx, tz);
+    const A = city.edges[cop.e];
+    if (dist >= BACK_DONE && rel < -0.5 * dist && canDrive(A, cop.t) && !(A.width < NARROW + 2)) {
+      cop.turnT = 8;
+      cop.n1 = cop.e;
+    }
+    return false;
+  }
+  const F = city.nodes[cop.f], T = city.nodes[cop.t];
+  const ux = (T.x - F.x) / E.length, uz = (T.z - F.z) / E.length;
+  const d = (v.x - F.x) * ux + (v.z - F.z) * uz - 7;
+  // (Out of the street's end, round the corner: the tail at the target.)
+  let qx = tx, qz = tz;
+  if (d > 2) {
+    drawnLanePoint(city, E, cop.f, Math.min(d, E.length), Math.min(cop.lane, lanesFrom(E, cop.f) - 1), LP);
+    qx = LP.x;
+    qz = LP.z;
+  }
+  const dx = qx - v.x, dz = qz - v.z;
+  const lx = -(dx * ch + dz * sh), ly = -dx * sh + dz * ch;
+  // (The tail goes the way the wheel turns.)
+  c.steer = clamp(Math.atan(((2 * ly) / (lx * lx + ly * ly || 1)) * v.spec.wheelBase) / steerLock(v.spec, v.speed), -1, 1);
+  c.handbrake = false;
+  const want = -Math.min(BACK_V, 1.5 + 0.5 * (dist - BACK_DONE));
+  if (v.speed > 0.8) {
+    c.throttle = 0;
+    c.brake = 1;
+  } else if (v.speed > want) {
+    c.throttle = 0;
+    c.brake = 0.8;
+  } else {
+    c.brake = 0;
+    c.throttle = v.speed < want - 1 ? 0.6 : 0;
+  }
+  return true;
+}
+
 // Is the ground `m` m ahead of the car's nose (dir 1) or behind its tail
 // (dir -1) off the roadway, at either corner or the middle?
 function endOff(sf, v, ch, sh, dir, m) {
@@ -1373,6 +1427,7 @@ const PARK_AT = 7; // m from the park point (the car stops short of it)
 const PARK_NEAR = 35; // m: held up this close to it, the car pulls over where it is
 const TACKLE_RUN = 5.8; // m/s: officers running a player on foot down (the player sprints at 5)
 const TACKLE_HOLD = 8; // m: no shots this close while running a player down
+const TURN_NEAR = 90; // m: this close behind on a one-way or a narrow street, a unit backs down to the player
 const TURN_BACK = 250; // m: a chase car going away from a stopped player this close turns round
 const SURROUND = 9; // m: officers stand this far round a stopped car whose driver holds fire
 const SURROUND_AFTER = 2; // s stopped before officers at 3 stars and up come in from 14 m to SURROUND
@@ -2864,14 +2919,40 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           // going on round the block (a unit drove 230 m away from a stopped
           // player and the star ran out). Sampled each second: 2 samples
           // farther off by 3 m or more.
+          // Plainly behind it (well off the nose, the car going on away):
+          // round at once, checked 4 times a second, not after two 1 s
+          // samples (a unit 50 m off a player stopped behind it drove on
+          // 3 s at 20 m/s before it began to brake).
           v.awayT = (v.awayT || 0) + dt;
-          if (v.awayT >= 1) {
-            v.awayT = 0;
-            const awayNow = surrenderNow && d > STEP_OUT && d < TURN_BACK && v.awayD > 0 && d > v.awayD + 3;
-            v.awayN = awayNow ? (v.awayN || 0) + 1 : 0;
-            v.awayD = d;
-            const cop = v.cop, E = cop && cop.e >= 0 ? city.edges[cop.e] : null;
-            if (v.awayN >= 2 && E && cop.state === ROAD && !(cop.turnT > 0) && canDrive(E, cop.t) && !(E.width < NARROW + 2)) {
+          v.backQ = (v.backQ || 0) + dt;
+          if (v.awayT >= 1 || v.backQ >= 0.25) {
+            v.backQ = 0;
+            const back = surrenderNow && d > STEP_OUT && d < TURN_BACK && v.speed > 0.5 &&
+              (p.x - v.x) * Math.cos(v.heading) + (p.z - v.z) * Math.sin(v.heading) < -0.5 * d;
+            if (v.awayT >= 1) {
+              v.awayT = 0;
+              const awayNow = surrenderNow && d > STEP_OUT && d < TURN_BACK && v.awayD > 0 && d > v.awayD + 3;
+              v.awayN = awayNow ? (v.awayN || 0) + 1 : 0;
+              v.awayD = d;
+            }
+            if (back) v.awayN = 2;
+            const cop = v.cop;
+            let E = cop && cop.e >= 0 && v.awayN >= 2 ? city.edges[cop.e] : null;
+            // (Not once its lane leads back to the player: turned round
+            // already and swinging about. Told again, it turned back away.)
+            if (E) {
+              const Fn = city.nodes[cop.f], Tn = city.nodes[cop.t];
+              if ((p.x - v.x) * (Tn.x - Fn.x) + (p.z - v.z) * (Tn.z - Fn.z) > 0) E = null;
+            }
+            const roomy = E && canDrive(E, cop.t) && !(E.width < NARROW + 2);
+            if (back && !roomy && E && cop.state === ROAD && d < TURN_NEAR && !(cop.backT > 0)) {
+              // (Close behind on a one-way or a street too narrow to turn
+              // in: it backs down its lane to the player with the siren on.
+              // Units on Ocean Drive drove 150 m off round the block and the
+              // star ran out with the player 25 to 50 m behind them.)
+              cop.backT = BACK_MAX;
+              v.awayN = 0;
+            } else if (E && cop.state === ROAD && !(cop.turnT > 0) && !(cop.backT > 0) && roomy) {
               cop.turnT = 8;
               cop.n1 = cop.e;
               v.awayN = 0;

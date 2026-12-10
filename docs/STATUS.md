@@ -16,6 +16,14 @@ What:
 - Police: a unit within 120 m keeps the stars from cooling (`core/heat.js` CLOSE_R), so the stars no longer run out with a cruiser in sight.
 - Seen script `scripts/seen/bay-marina.mjs`: 4 boats and the seaplane within 80 m of the marina; pictures docs/preview/seen-bay-marina-*.png.
 - Re-pinned on purpose, with comments: region fingerprints and crop, the slice links, the street audit, yellow lines, junction islands, the generated ramps (a kicker and a leap), the E3 ferry stall wave.
+## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
+Still wrong:
+- Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.
+What:
+- A unit on the chase with a stopped player plainly behind it (more than 60 degrees off its nose, 22 to 250 m) turns round at once: checked 4 times a second, not after two 1 s samples of it getting farther off, and it brakes for the turn where it is (`src/systems/police.js`, chase loop and `roadAim2`).
+- On a one-way or a street too narrow to turn in (under 7 m, Ocean Drive) with the player within 90 m behind, it backs down its lane to the player at up to 6 m/s, round the corner at the end if the player is there (`backDown`). It stops by the player, at a car or the curb behind, or after 20 s, then turns round if there is room.
+- Fixed a ping-pong: told to turn round again just after it had, it turned back away.
+- Before, on South Beach: L1 seed 8 drove off round the block and the star ran out with the player 24 m behind; L2 seed 20 took 21 s to come back. Now 5 s and 4 s. Test `test/police-turnback.test.js`.
 
 ## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
 Still wrong:
