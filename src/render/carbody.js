@@ -837,7 +837,7 @@ function lowerHalf(sh, x, lod, cut = 0, raw = false) {
     out.push([(w - fl * t * t * (3 - 2 * t)) * k - (f > 0.03 && f < 0.99 ? dz : 0), ya + (c - ya) * f]);
   }
   const ws = sh.deckW(x);
-  const K = lod === LOD_NEAR ? (sh.S.fleet ? 5 : sh.S.belt ? 6 : 8) : lod === LOD_MID ? 3 : 2;
+  const K = lod === LOD_NEAR ? (HERO && !sh.bed ? 10 : sh.S.fleet ? 5 : sh.S.belt ? 6 : 8) : lod === LOD_MID ? 3 : 2;
   if (sh.inBed(x)) {
     const floor = sh.S.floor * sh.H;
     const ww = Math.max(0.01, ws - 0.07);
@@ -907,12 +907,12 @@ function lowerStations(sh, lod, cuts) {
     : lod === LOD_MID ? (sh.S.l1Tips || (sh.car ? [0, 0.55, 0.85, 0.96] : [0, 0.5, 0.8, 0.95])) : [0, 0.45, 0.75, 0.93];
   for (const f of tips) xs.push(sh.tipX(f, true), sh.tipX(f, false));
   // Long bodies (buses) space their middle stations further apart.
-  const fill = redo ? 0.6 : econ ? Math.max(0.5, sh.L / 16) : near ? 0.3 : Math.max(lod === LOD_MID && sh.S.fleet ? 0.78 : 0.6, sh.L / 10);
+  const fill = near && HERO ? 0.2 : redo ? 0.6 : econ ? Math.max(0.5, sh.L / 16) : near ? 0.3 : Math.max(lod === LOD_MID && sh.S.fleet ? 0.78 : 0.6, sh.L / 10);
   const n = Math.max(2, Math.ceil((sh.x1 - sh.x0) / fill));
   for (let i = 1; i < n; i++) xs.push(sh.x0 + ((sh.x1 - sh.x0) * i) / n);
   // The one-draw level rounds its arches over six segments (they were a
   // half octagon: the first thing that read as a toy at 100 ft).
-  const ka = redo ? 10 : econ ? 6 : near ? 8 : lod === LOD_MID && sh.S.fleet ? 6 : 4;
+  const ka = near && HERO ? 20 : redo ? 10 : econ ? 6 : near ? 8 : lod === LOD_MID && sh.S.fleet ? 6 : 4;
   for (const wx of sh.wheels) {
     if (near) xs.push(wx + sh.R + 0.004, wx + sh.R - 0.002, wx - sh.R + 0.002, wx - sh.R - 0.004);
     // The coarse levels' arch feet stand just outside the arch, on the
@@ -1814,7 +1814,7 @@ function cabin(acc, sh, gs, spec) {
     box(acc, SEAT_OPEN, CLS.CABIN, 0.46, 0.14, w, x + 0.24, floorY + 0.2, z);
     // One tall padded back with its headrest worked in (a separate round
     // headrest over a light back read as a passenger's head).
-    const bh = belt + 0.3 - floorY;
+    const bh = belt + 0.22 - floorY;
     acc.geo(new THREE.CapsuleGeometry(0.5, 0.6, 2, 6), SEAT_OPEN, CLS.CABIN, place(x - 0.02, floorY + 0.06 + bh * 0.5, z, 0, 0, 0.14, 0.19, bh / 1.6, w * 0.92));
   } : (x, z, w) => {
     const k = Math.min(1, room(x) / 0.62);
@@ -2109,9 +2109,20 @@ function loftNormals(sh, xs, P, J, LO = null) {
 //   lite (mid distance): { body (opaque glass), glass (contact shadow
 //   only), lamps (light) };
 //   near = false (far): { body } with baked lamp blocks and tires.
-export function buildCar(spec, near = true, lite = false, trim = 0) {
+// The hero level (buildCar's `hero`): the near model of the car the player
+// drives, on Normal and High, at about three times the traffic model's
+// stations, side sections and arch segments (the chase camera looks at it
+// all game; owner 2026-12-10: "a long way from being game-level").
+let HERO = 0;
+export function buildCar(spec, near = true, lite = false, trim = 0, hero = false) {
   const lod = !near ? LOD_FAR : lite ? LOD_MID : LOD_NEAR;
-  const a = buildAccs(spec, lod, lod === LOD_NEAR ? trim : 0);
+  HERO = hero && lod === LOD_NEAR ? 1 : 0;
+  let a;
+  try {
+    a = buildAccs(spec, lod, lod === LOD_NEAR && !HERO ? trim : 0);
+  } finally {
+    HERO = 0;
+  }
   const res = { body: a.acc.build(), shape: a.sh, gh: a.gs };
   if (lod !== LOD_FAR) {
     res.glass = shadowLift(a.glassAcc.build());

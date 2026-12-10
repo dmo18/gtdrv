@@ -207,6 +207,40 @@ function specEntry(spec) {
   return e;
 }
 
+// ---- the hero level: the player's own car ------------------------------------------
+// On Normal and High the car the player drives swaps its near body for the
+// hero build (carbody.js buildCar `hero`: about twice the stations, ten
+// side sections, twenty-segment arches) and finer wheels (32-segment tire,
+// 20 for the rim). One car on screen, under the chase camera all game:
+// about 3,000 more body triangles and 1,500 more in the wheels. Low keeps
+// the traffic model. Built once per spec, on first entry.
+const heroCache = new Map();
+let heroOk = false;
+export function setHeroDetail(on) {
+  heroOk = !!on;
+}
+export function heroEntry(spec) {
+  let h = heroCache.get(spec.id);
+  if (h) return h;
+  const { wr, tw } = wheelLayout(spec);
+  const ws = wheelStyle(spec);
+  h = {
+    body: buildCar(spec, true, false, 0, true).body,
+    wheel: buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, false, 20, 0, 32),
+  };
+  heroCache.set(spec.id, h);
+  return h;
+}
+function applyHero(ud, on) {
+  if (ud.heroOn === on) return;
+  if (on && (ud.bike || ud.spec.body === 'bike' || ud.spec.service)) return;
+  const e = specEntry(ud.spec);
+  const h = on ? heroEntry(ud.spec) : null;
+  ud.body.geometry = on ? h.body : e.body;
+  ud.wheelLevels[0].geometry = on ? h.wheel : e.wheel;
+  ud.heroOn = on;
+}
+
 // Triangle counts per spec (near body, far body, one wheel, glass with
 // the contact shadow, lamps), for tools and tests.
 export function vehicleStats(spec) {
@@ -790,6 +824,8 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // Distance LOD (also driven by game.js through head.visible, and by
   // graphics.js through lodDist: the quality tier's own, nearer limit).
   ud.own = v.driver === 'player';
+  const hero = ud.own && heroOk;
+  if (hero !== !!ud.heroOn) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
     if (far !== ud.lodFar) setVehicleLod(mesh, far);
