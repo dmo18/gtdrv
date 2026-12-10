@@ -1,0 +1,21 @@
+{
+  "item": "popin",
+  "pass": false,
+  "ms": 1179239,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "meters": 951,
+    "frames": 4800,
+    "appear": 3,
+    "vanish": 5,
+    "staticAppear": 3
+  },
+  "pictures": [],
+  "problems": [],
+  "pageErrors": []
+}

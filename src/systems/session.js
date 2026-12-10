@@ -23,6 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
+import { clearAroundCar, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
 import {
@@ -265,6 +266,9 @@ export function createSession(game, storage) {
     } finally {
       restoring = false;
     }
+    // Continue is a start too (owner 2026-12-10: "stuck in traffic with cars
+    // directly to your left and right"): the quiet start round the saved place.
+    quietAt(game.player.x, game.player.z);
     if (game.snapCam) game.snapCam();
     return true;
   }
@@ -303,6 +307,7 @@ export function createSession(game, storage) {
     if (game.police && game.police.heat) resetHeat(game.police.heat, 3);
     game.progress.session = null;
     saveProgress(storage, game.progress);
+    quietAt(car.x, car.z);
     if (game.snapCam) game.snapCam();
     if (game.hud && game.hud.toast) game.hud.toast('New game: back at the start', 2.5);
     return true;
@@ -404,6 +409,9 @@ export function createSession(game, storage) {
     if (game.traffic && game.traffic.clearNear) game.traffic.clearNear(x, z, QUIET_CLEAR_M);
     if (game.police && game.police.clearPatrols) game.police.clearPatrols();
     if (game.parkedCars && game.parkedCars.keepClear) game.parkedCars.keepClear(x, z, QUIET_PARKED_M, QUIET_S);
+    // Whatever else still stands on or right beside the player's car goes
+    // (core/spawnclear.js): no car is ever stuck onto it at a start.
+    clearAroundCar(game, game.player.vehicle, (v) => game.removeVehicle(v), START_SAFE_M);
   }
   // The guided start (core/introreel.js) used up part of the first quiet
   // minute with the player standing: when it ends the whole minute starts again, where the player is.
