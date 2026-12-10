@@ -20,6 +20,7 @@ const SOURCES = {
   sedan: () => import('./models/brigham.gen.js'),
   suv: () => import('./models/tallgrass.gen.js'),
   muscle: () => import('./models/redtail.gen.js'),
+  ghostwake: () => import('./models/ghostwake.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;

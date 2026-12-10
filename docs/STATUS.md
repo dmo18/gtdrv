@@ -4,12 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.43.0 (2026-12-10): Redtail muscle coupe built in Blender
+## 0.43.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
 - The traffic level (far cars) still draws the procedural coupe; only the player's own car and nearby special units use the Blender model.
 What:
 - New scripts/blender/redtail.py: an original two-door muscle coupe for the 'muscle' spec (4.8 x 1.92 x 1.38 m). Split grille with twin square lamps each side in recesses cut into the body, power bulge and scoop on the hood, fastback roof, coke-bottle hips, ducktail, corner tail lamps in red pockets, hip vents, twin chrome tips. About 38.5k triangles with wheels.
-- authored.js loads it for the muscle spec; test/authored.test.js checks size, wheel layout and the triangle budget; docs/ASSET_LICENSES.md lists it (Original).
+- New scripts/blender/ghostwake.py: the secret car becomes an original 1980s wedge for social clips: knife-edge nose with a slim lamp slit, raised pop-up lamp pods, raked screen, louvered engine deck, a 12-cell full-width tail lamp grille in a red pocket, a wing on struts (its teal underglow stays). About 37.4k triangles.
+- authored.js loads them for the muscle and ghostwake specs; test/authored.test.js checks size, wheel layout and the triangle budget; docs/ASSET_LICENSES.md lists it (Original).
 
 ## 0.42.0 (2026-12-10): Kestrel v2, shut lines on both cars, blueprint sheets, asset license audit
 Still wrong:
