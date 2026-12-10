@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.4 (2026-12-10): turn on a dime
+Still wrong:
+- Not played on a phone. Real handling only (the default); Arcade is unchanged.
+What:
+- Owner: "steering is still not enough, need to turn on a dime". Real tires grip up to 1.6 times harder at town speeds (`REAL.cityGrip`, full up to 30 mph, fading out by 56 mph): highway lane changes and the 60 mph numbers are unchanged.
+- Corner assist is tighter and scrubs harder: full wheel holds a 3.5 m turn (was 7 m), braking at up to 1.1 g (was 0.55 g), so the car never plows wide.
+- Handbrake pivot: handbrake plus full wheel pulls the nose round (`REAL.hbYaw` 3 rad/s), so a handbrake flick spins the car 90 degrees in about 0.6 s and 1.3 m sideways at 20 to 45 mph.
+- Full wheel, gas held, 90 degrees (sedan, meters on x across): 10 mph 3.2 x 6.9 to 2.2 x 5.4; 20 mph 7.0 x 7.7 to 3.8 x 5.3; 30 mph 9.7 x 8.4 to 5.4 x 5.4; 45 mph 18.6 x 11.8 to 11.1 x 6.8.
+- Tests: new `test/tight-turn.test.js`; the Real grip test allows up to 2.2 g at 30 mph (town grip), 60 mph still 0.9 to 1.55 g.
+
 ## 0.46.3 (2026-12-10): no bare blocks before the skin, an open road at every start
 Still wrong:
 - Not played on a phone. On a slow phone a tile can still come in late while driving very fast; the far level (plain blocks) then shows for a moment, farther off than before.
