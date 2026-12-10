@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.37.0 (2026-12-10): rooftop pool decks on condos and hotels
+
+What:
+- 40 % of the flat-roofed blocks 15 to 120 m tall in the beach, residential and midtown districts (by seed) get a pool deck on the half of the roof away from the stair: pale pavers, a turquoise pool with a coping, and on Normal and High a row of loungers in the palette colors and an umbrella.
+- The deck and water are on every tier (four flats, what the roof shows from the air); air handlers keep off the deck. No new material.
+
+Still wrong:
+- Most real Miami Beach pools are at ground level in the courts; those are not drawn yet.
+
 ## 0.36.0 (2026-12-10): paved courts round apartment blocks, lawns stay with houses
 
 What:

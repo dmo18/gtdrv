@@ -80,6 +80,11 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
   return floors;
 }
 
+// Rooftop pools: this share (%) of the flat-roofed blocks 15 to 120 m tall
+// in these districts.
+const POOL_DISTRICT = new Set(['beach', 'residential', 'midtown']);
+const POOL_SHARE = 40;
+
 // Flat roof sunk behind a parapet, with plant on top. The cornice band
 // and the roof plant (bulkhead, air handlers, penthouse, tank) are Normal
 // and High detail (builder tier 1): the Low tier's draw range ends before
@@ -109,12 +114,19 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   // Stair bulkhead in a corner.
   const bx = rng.chance(0.5) ? x0 + 1.4 : x1 - 4.6, bz = rng.chance(0.5) ? z0 + 1.4 : z1 - 5.2;
   PN.box(bx, bz, bx + 3.2, bz + 3.8, ry, ry + 2.7, shade(capColor, 0.85), shade(roofCol, 0.9), 0.7, 1);
+  // A pool deck (condos and hotels: the roof of Miami from the air) on the
+  // half away from the bulkhead. PD: the deck box (no deck: an empty box).
+  const PD = POOL_DECK;
+  PD[0] = PD[2] = 0;
+  if (opts.pool && !opts.plant && Math.min(w, d) >= 10) poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, PD);
   // Air handlers.
   const n = Math.min(5, Math.max(1, Math.floor((w * d) / 150)));
   for (let i = 0; i < n; i++) {
     const ax = rng.range(x0 + 1.5, x1 - 4), az = rng.range(z0 + 1.5, z1 - 3.5);
     if (ax < bx + 3.6 && ax + 2.2 > bx - 0.4 && az < bz + 4.2 && az + 1.5 > bz - 0.4) continue;
-    PN.box(ax, az, ax + rng.range(1.6, 2.4), az + rng.range(1.2, 1.6), ry, ry + rng.range(0.9, 1.5), 0xb4b6b8, 0x8e9092, 0.65, 1);
+    const aw = rng.range(1.6, 2.4), ad = rng.range(1.2, 1.6), ah = rng.range(0.9, 1.5);
+    if (ax < PD[2] && ax + aw > PD[0] && az < PD[3] && az + ad > PD[1]) continue;
+    PN.box(ax, az, ax + aw, az + ad, ry, ry + ah, 0xb4b6b8, 0x8e9092, 0.65, 1);
   }
   if (opts.tank && Math.min(w, d) > 11) {
     // Timber water tank on legs.
@@ -129,6 +141,62 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
     P.cyl(mx, mz, ry + 3.4, ry + 3.4 + mh, 0.22, 0.06, 5, 0xd8d8d8);
     C.glows.push({ x: mx, y: ry + 3.5 + mh, z: mz, r: 1, g: 0.12, b: 0.08, size: 2.6 });
     C.glow.at(mx, mz).box(mx - 0.15, mz - 0.15, mx + 0.15, mz + 0.15, ry + 3.3 + mh, ry + 3.6 + mh, 0xff3020);
+  }
+}
+
+// A rooftop pool deck: pale pavers, a turquoise pool with a coping, and
+// (Normal and High) loungers and an umbrella. On the half of the roof
+// (along its long side) away from the stair bulkhead at bx, bz. out:
+// the deck box [x0, z0, x1, z1]. The water and deck are on every tier:
+// they are what the roof shows from the air.
+const POOL_DECK = new Float64Array(4);
+const POOL_WATER = 0x35c6cf, POOL_DEEP = 0x1f9fb4, DECK = 0xe8dcc6, COPING = 0xf4efe4;
+const LOUNGER = [0xf4efe4, 0xff8a2b, 0x19c3c0, 0xffd23f];
+function poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, out) {
+  const P = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  const PN = C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1);
+  const w = x1 - x0, d = z1 - z0, alongX = w >= d;
+  // The deck: the half away from the bulkhead, 1.2 m in from the parapet.
+  let dx0, dz0, dx1, dz1;
+  if (alongX) {
+    const west = bx > (x0 + x1) / 2;
+    dx0 = west ? x0 + 1.2 : (x0 + x1) / 2 + 0.5; dx1 = west ? (x0 + x1) / 2 - 0.5 : x1 - 1.2;
+    dz0 = z0 + 1.2; dz1 = z1 - 1.2;
+  } else {
+    const north = bz > (z0 + z1) / 2;
+    dz0 = north ? z0 + 1.2 : (z0 + z1) / 2 + 0.5; dz1 = north ? (z0 + z1) / 2 - 0.5 : z1 - 1.2;
+    dx0 = x0 + 1.2; dx1 = x1 - 1.2;
+  }
+  out[0] = dx0; out[1] = dz0; out[2] = dx1; out[3] = dz1;
+  const y = ry + 0.12;
+  P.flat(dx0, dz0, dx1, dz1, y, DECK, 0.95);
+  // The pool: a long rectangle down the deck's long axis, 1.5 m of deck round it.
+  const dw = dx1 - dx0, dd = dz1 - dz0;
+  const pl = Math.min(14, (dw >= dd ? dw : dd) - 3), pw = Math.min(5, (dw >= dd ? dd : dw) * 0.45);
+  if (pl < 4 || pw < 2.2) return;
+  const cx = (dx0 + dx1) / 2, cz = (dz0 + dz1) / 2;
+  const hx = dw >= dd ? pl / 2 : pw / 2, hz = dw >= dd ? pw / 2 : pl / 2;
+  P.flat(cx - hx - 0.35, cz - hz - 0.35, cx + hx + 0.35, cz + hz + 0.35, y + 0.03, COPING, 1);
+  P.flat(cx - hx, cz - hz, cx + hx, cz + hz, y + 0.05, (b.vseed & 16) ? POOL_WATER : POOL_DEEP, 1);
+  // Loungers in a row along one long side of the pool, and an umbrella.
+  const col = LOUNGER[(b.vseed >>> 6) & 3];
+  const n = Math.min(5, Math.floor(pl / 2.2));
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n - 0.5;
+    if (dw >= dd) {
+      const lx = cx + t * pl, lz = cz + hz + 0.9;
+      if (lz + 1.9 > dz1) break;
+      PN.box(lx - 0.33, lz, lx + 0.33, lz + 1.9, y, y + 0.35, col, col, 0.9, 1);
+    } else {
+      const lz = cz + t * pl, lx = cx + hx + 0.9;
+      if (lx + 1.9 > dx1) break;
+      PN.box(lx, lz - 0.33, lx + 1.9, lz + 0.33, y, y + 0.35, col, col, 0.9, 1);
+    }
+  }
+  const ux = dw >= dd ? cx - pl / 2 + 0.5 : cx + hx + 1.6, uz = dw >= dd ? cz + hz + 1.6 : cz - pl / 2 + 0.5;
+  if (ux < dx1 && uz < dz1) {
+    PN.cyl(ux, uz, y, y + 2.2, 0.04, 0.04, 4, 0xe8e8e8);
+    PN.cyl(ux, uz, y + 2.0, y + 2.45, 1.3, 0.05, 6, (b.vseed & 32) ? 0xff5e5b : 0xffd23f);
   }
 }
 
@@ -246,6 +314,7 @@ function tower(C, b) {
         tile: L && L.tile ? terracotta(b) : 0,
         rail: L && h >= 20 && !L.tile,
         plant: L && h > 45,
+        pool: POOL_DISTRICT.has(b.district) && h >= 15 && h <= 120 && ((b.vseed >>> 9) % 100) < POOL_SHARE,
       });
     }
   });
