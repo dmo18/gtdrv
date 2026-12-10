@@ -99,3 +99,4 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Test long drives where the car and roads glitch. Prove fixes in the running game, not only in tests.
 - Plain explanations of any decision needed, with consequences.
 - 2026-12-09: "The run button doesn't make him run." (DONE in 0.25.1: RUN is the full run whatever the stick's reach, 20 s of breath. Not yet tried by the owner.)
+- 2026-12-10: "Steering is unusable. You turn the wheel all the way, but you still can't clear the corner." (DONE in 0.45.6: corner assist in Real holds a speed the full wheel can turn; test/city-corner.test.js. Not yet tried by the owner.)

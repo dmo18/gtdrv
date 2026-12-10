@@ -16,6 +16,15 @@ What:
 - Credits: About names Overture for the missing outlines; docs/ASSET_LICENSES.md lists the source, its license and attribution.
 - Tests: fingerprints re-pinned (buildings, lots, lot grids; roads unchanged). Region files may be 1.05 MB (Downtown 1.02 MB). The guessed-height share counts OSM buildings, the added ones are checked on their own. The infill rule is tested on a stand-in map with OSM outlines only. Core density p10 10 buildings within 150 m (real map 11; was 15 with made-up boxes); shaped props 79 % (more bays); mapped parking lots over 40; planting strip and parked-car tests use a parking lot on a street and a downtown one.
 
+## 0.45.6 (2026-12-10): full wheel clears a city corner
+Still wrong:
+- Not played on a phone.
+What:
+- Owner: "you turn the wheel all the way, but you still can't clear the corner". Cause: in Real the gas held through a corner kept speeding the car up (in at 15 mph, out at 32 mph on a 15 m arc; at 25 mph the 90 degree turn took 23 m on and 28 m across).
+- Corner assist in Real (`src/entities/vehicle.js` REAL.cornerIn/cornerR/cornerUse/cornerDecel): past 55 % of the wheel the car holds the speed at which the asked turn fits the grip (full wheel: a 7 m radius, about 19 mph for a sedan). Over it the gas is cut and speed scrubs off at up to 0.55 g outside the tires (the nose keeps its bite); under it the gas tops up only to that speed. Off with the handbrake. Now a 30 mph full-gas corner points down the cross street after about 10 m on and 8 m across.
+- Lane changes, slalom and highway thumb tests unchanged (the assist only starts past 55 % of the wheel). The bench's steady-turn runs switch it off (`controls.cornerAssist = false`) to measure the tires alone.
+- Test `test/city-corner.test.js`: six cars, 15 to 30 mph, gas held or lifted, full lock must reach 90 degrees within 12 m on and 12 m across (old code: 10.5 m on, 15.5 m across at 15 mph).
+
 ## 0.45.5 (2026-12-10): running a roadblock pays
 Still wrong:
 - Not played on a phone.
