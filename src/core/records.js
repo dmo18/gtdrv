@@ -26,6 +26,8 @@ export function defaultLoop() {
     looks: {}, // spec id -> { paint, finish, wheels, tint, decal }
     tunes: {}, // spec id -> { lv, top, spoiler, bumper, kitOwn } (core/tuning.js); added without a new version
     wanted: 0, // the Most Wanted run: longest time held at 5 stars, seconds (DESIGN_PLAY.md 3.4); added without a new version
+    getaway: 0, // the longest chase that ended with the player losing them, seconds (core/chasereport.js); added without a new version
+    chaseWipes: 0, // the most police cars wiped out in one chase; added without a new version
   };
 }
 

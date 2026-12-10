@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.2 (2026-12-10): the chase report, and cop wipeouts as highlights
+Still wrong:
+- Not played on a phone. The report is a toast line, not a card with a share button.
+What:
+- When a police chase of 10 s or more ends (lost them, a hideout, or busted), a line shows how it went 2.6 s after the police's own line: "Getaway 1:42  ★★★  ·  top 89 mph  ·  2 cops wiped out" (`src/core/chasereport.js`, `src/systems/chasereport.js`).
+- Two new records, on the Records page under Most Wanted: the longest getaway and the most police cars wiped out in one chase. A new record says so ("New record: longest getaway!"). Saved in the loop record without a new save version (`getaway`, `chaseWipes`; old saves read 0).
+- A police car wiped out near the player now keeps its replay as a highlight like a big jump or an escape: the REPLAY chip and CLIP to share (`src/systems/highlights.js`, `COP_WIPE_LABEL`).
+- Tests `test/chasereport.test.js`, `test/highlights.test.js`.
+
 ## 0.45.1 (2026-12-10): the hidden minyan game looks and plays like Palmjacked
 Still wrong:
 - Not played on a phone. Proof is headless runs at 915x412 and 568x320 (`scripts/minyan-shot.mjs`), before and after pictures in project files hidden-spot/minigame-look/.
