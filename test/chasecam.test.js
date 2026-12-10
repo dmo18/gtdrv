@@ -404,3 +404,35 @@ test('a sliding car: the chase camera looks half way between the nose and the tr
   for (let i = 0; i < 120; i++) chase.update(t, 1 / 60, null, null);
   assert.ok(Math.abs(chase.getLean().heading - 0.3) < 0.01, 'back on the nose once lined up');
 });
+
+test('Real handling: a real slide (nose off the travel) turns the chase camera half way toward the travel', () => {
+  const cam = new THREE.PerspectiveCamera(62, 2, 0.5, 1800);
+  const chase = createChaseCamera(cam);
+  chase.setMode('car');
+  // Heading 0.3, travelling along 0.1: a slide of 0.2 rad (aR marks the Real model).
+  const vehicle = { slide: 0, aR: 0.05, vx: 20 * Math.cos(0.1), vz: 20 * Math.sin(0.1) };
+  const t = { x: 0, z: 0, y: 0, heading: 0.3, pitch: 0, roll: 0, speed: 20, height: 1.2, vehicle };
+  chase.snap(t);
+  for (let i = 0; i < 120; i++) chase.update(t, 1 / 60, null, null);
+  const h = chase.getLean().heading;
+  assert.ok(Math.abs(h - 0.2) < 0.01, `camera heading ${h.toFixed(3)}`);
+});
+
+test('weight: the chase view hangs back under acceleration and closes in under braking (capped; off with Reduce motion)', async () => {
+  const { ACCEL_PULL } = await import('../src/render/chasecam.js');
+  // The same speed trace with the lean on and off: the difference is the weight's part.
+  const run = (dv, lean) => {
+    const cam = new THREE.PerspectiveCamera(62, 2, 0.5, 1800);
+    const chase = createChaseCamera(cam);
+    chase.setMode('car');
+    chase.setLean(lean);
+    const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 20, height: 1.2 };
+    chase.snap(t);
+    for (let i = 0; i < 60; i++) chase.update(t, 1 / 60, null, null);
+    for (let i = 0; i < 60; i++) { t.speed = Math.max(0.5, t.speed + dv / 60); chase.update(t, 1 / 60, null, null); }
+    return chase.getSpeedSense().pull;
+  };
+  const go = run(4, true) - run(4, false), stop = run(-9, true) - run(-9, false);
+  assert.ok(go > 0.05 && go <= ACCEL_PULL.max + 1e-9, `pull back ${go.toFixed(3)} m`);
+  assert.ok(stop < -0.05 && stop >= -ACCEL_PULL.max - 1e-9, `close in ${stop.toFixed(3)} m`);
+});

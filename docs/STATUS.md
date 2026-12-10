@@ -4,6 +4,22 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.39.0 (2026-12-10): Real handling, the car drives like a road car
+
+What:
+- Owner: "doesn't feel like a real car ... feels like a joke". Measured why: the default Arcade car turned at 2.6 to 3.9 g (a road car manages about 0.9) and answered the thumb in 0.03 to 0.08 s with no tire slip at all, so it moved like a cursor.
+- New handling mode Real, now the default (Settings, Handling: Real, Arcade, Sim). Saves on the old default move to Real once (settings.handlingV 2); a later pick of Arcade is kept. Only the player's four-wheel car runs it: traffic, police, service vehicles and bikes stay on Arcade, so the AI drives as before.
+- The Real model (src/entities/vehicle.js, REAL table): front and rear tire slip angles with a relaxation length, a tire curve that peaks and sags gently past the limit, weight transfer front to back and side to side (the outside tires gain less than the inside ones lose), the front taking more of it so the car understeers gently at the limit, steering smoothed like a hand on a wheel and narrowing with speed, stability control (yaw and tail slip), traction control and brake distribution that keep the rear tires cornering, the front wheels catching a slide, more body roll and the body spring a little softer. The straight line (power, gears, ABS brakes) is unchanged.
+- Headless bench: test/realbench.js (thumb driver: lane change at 30 and 60 mph, slalom, 90 degree corners at 30 and 60 mph, step steer, 0 to 60, 60 to 0, lift and brake mid-corner) and `node scripts/handling-bench.mjs` (Arcade against Real, or an older vehicle.js). Pinned in test/real-handling.test.js.
+
+Before / after (sedan, Arcade then Real): settled grip at 60 mph 3.42 g then 0.86 g; time to 63 % of the turn 0.05 s then 0.18 s; body roll at the limit 7.5 then 6.3 deg at a third of the g; lane change at 60 mph settles in 1.95 s then 1.75 s; slalom 35 mph clears cones by 0.29 m then 0.49 m; brake mid-corner tail slip 5.3 deg (caught).
+
+- Saves moved from Arcade say so once, in the first car: "New Real handling. Arcade is still in Settings" (settings.handlingMoved).
+- Chase camera sells the weight: it hangs back up to 0.35 m as the car pulls away and closes in under the brakes (ACCEL_PULL, off with Reduce motion), and in a Real slide it looks half way between the nose and the travel, as it did for Arcade's asked slide.
+
+Still wrong:
+- Not yet tried by the owner on the phone. If it feels too soft or too slow, the knobs are REAL.gripK and REAL.lockRate.
+
 ## 0.38.3 (2026-12-10): the driver sits in the car, and the player car is finer
 
 What:
