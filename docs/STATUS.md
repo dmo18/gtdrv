@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.40.1 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
+## 0.40.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
 Still wrong:
 - Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
 - A stunt ramp's run-up and the first run's lane are now only cleared out of sight, so a car the player can see may stay in the lane.
@@ -14,6 +14,15 @@ What:
 - Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m), police patrol spawns and the lane sweeps of the first run and the jump ramps (events.js clearAhead). After: 0 appeared, 0 vanished on the same 600 m.
 - Start overlap, reproduced: Continue (and the menu's New game) skipped the quiet start, so the title's seeded street cars and the start fill of parked cars stood against the player's car (3.1 m off). Now every start runs the quiet start, and any vehicle whose body comes within 2.5 m of the player's car goes (`src/core/spawnclear.js clearAroundCar`; the player's own saved cars and safehouse cars stay). Parked cars and garage cars are never put down where their footprint meets any vehicle (`carOnSpot`, a heading box test), and staged cars test parked cars by footprint instead of a 2.6 m circle.
 - Tests: `test/popin.test.js` (90 s drives on Miami Beach with full collision: no traffic or parked car made or taken away in sight, none on another vehicle; Continue in a car with cars stuck on both sides clears them; New game clears the start spot). 5 of its 7 tests fail on 0.38.2. loop-systems first-run tests now expect a queue in plain sight to stay until it is out of sight.
+
+## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
+Still wrong:
+- Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.
+What:
+- A unit on the chase with a stopped player plainly behind it (more than 60 degrees off its nose, 22 to 250 m) turns round at once: checked 4 times a second, not after two 1 s samples of it getting farther off, and it brakes for the turn where it is (`src/systems/police.js`, chase loop and `roadAim2`).
+- On a one-way or a street too narrow to turn in (under 7 m, Ocean Drive) with the player within 90 m behind, it backs down its lane to the player at up to 6 m/s, round the corner at the end if the player is there (`backDown`). It stops by the player, at a car or the curb behind, or after 20 s, then turns round if there is room.
+- Fixed a ping-pong: told to turn round again just after it had, it turned back away.
+- Before, on South Beach: L1 seed 8 drove off round the block and the star ran out with the player 24 m behind; L2 seed 20 took 21 s to come back. Now 5 s and 4 s. Test `test/police-turnback.test.js`.
 
 ## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
 Still wrong:
