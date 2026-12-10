@@ -159,6 +159,62 @@ def pockets():
     return out
 
 
+# PATROL=1: the Brigham Patrol ('police', 5.1 x 1.9 x 1.46 m): black paint from
+# the game, white doors and roof (fixed livery), a push bar, a spotlight and an
+# antenna; the light bar is the game's own (vehiclemesh.js).
+# CAB=1: the Brigham Cab ('taxi'): a lit roof sign and a checker band on the doors.
+PATROL, CAB = os.environ.get('PATROL') == '1', os.environ.get('CAB') == '1'
+if PATROL:
+    TITLE = 'Brigham Patrol'
+    k.WR, k.AZ = 0.34, 0.835
+    k.EXTRA_BODY_MATS = ['livery']
+    _width, _band, _details = width, band_mat, build_details
+
+    def width(x):
+        return _width(x) + 0.025
+
+    def band_mat(kk, x):
+        m = _band(kk, x)
+        if m == 'paint' and 2 <= kk <= 6 and -1.0 < x < k.XA:
+            return 'livery'
+        if m == 'paint' and kk >= 8 and k.XRR < x < k.XRF:
+            return 'livery'
+        return m
+
+    def build_details(body):
+        parts = _details(body)
+        bp = k.box_part
+        for s in (1, -1):
+            parts.append(bp('bar_post', 'gloss_black', (k.L2 + 0.03, s * 0.32, 0.5), (0.06, 0.06, 0.42), 0.01, 0))
+        parts.append(bp('bar_top', 'gloss_black', (k.L2 + 0.03, 0, 0.66), (0.06, 0.74, 0.05), 0.01, 0))
+        parts.append(bp('bar_mid', 'gloss_black', (k.L2 + 0.03, 0, 0.4), (0.06, 0.74, 0.05), 0.01, 0))
+        parts.append(bp('spot', 'chrome', (k.XW - 0.18, 0.9, shoulder(k.XW) + 0.14), (0.1, 0.07, 0.07), 0.03, 1))
+        parts.append(bp('antenna', 'gloss_black', (-1.4, 0, roof(-1.4) + 0.12), (0.012, 0.012, 0.24), 0.0, 0))
+        return parts
+elif CAB:
+    TITLE = 'Brigham Cab'
+    k.MATS['sign'] = ('LIVERY', (0.96, 0.9, 0.62))
+    _details = build_details
+
+    def build_details(body):
+        parts = _details(body)
+        R, ps, bp = k.rounded, k.project_shape, k.box_part
+        xm = 0.5 * (k.XRF + k.XRR) - 0.08
+        parts.append(bp('sign', 'sign', (xm, 0, k.H + 0.11), (0.24, 0.78, 0.2), 0.04, 1))
+        parts.append(bp('sign_base', 'gloss_black', (xm, 0, k.H + 0.01), (0.3, 0.84, 0.03), 0.01, 0))
+        # a checker band along the doors: two rows of small black squares
+        for ax in ('y-', 'y+'):
+            i = 0
+            x = 0.8
+            while x > -0.98:
+                for (row, v) in ((0, 0.6), (1, 0.66)):
+                    if (i + row) % 2 == 0:
+                        parts.append(ps('check', 'gloss_black', R(x, v, 0.06, 0.06, 0.004, n=1), body, ax, 0.003, 0))
+                x -= 0.06
+                i += 1
+        return parts
+
+
 for f in (sill, shoulder, deck, width, roof, door, band_mat, stations, build_details, build_cabin, gaps, pockets):
     setattr(k, f.__name__, f)
 

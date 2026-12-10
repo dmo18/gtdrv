@@ -20,7 +20,7 @@ AX, WR, AZ, TW = 1.36, 0.34, 0.825, 0.30
 SPOKES = 5
 
 # Game material classes (src/render/vehiclemats.js CLS).
-CLS = {'PAINT': 0, 'TRIM': 2, 'CHROME': 3, 'GLASS': 4, 'RUBBER': 5, 'ALLOY': 6, 'GLOW': 8, 'CABIN': 10}
+CLS = {'PAINT': 0, 'LIVERY': 1, 'TRIM': 2, 'CHROME': 3, 'GLASS': 4, 'RUBBER': 5, 'ALLOY': 6, 'GLOW': 8, 'CABIN': 10}
 # name: (class, base color linear rgb)
 MATS = {
     'paint': ('PAINT', (1.0, 1.0, 1.0)),
@@ -42,6 +42,7 @@ MATS = {
     'arch': ('TRIM', (0.01, 0.01, 0.011)),
     'gap': ('TRIM', (0.004, 0.004, 0.005)),
     'seat': ('CABIN', (0.06, 0.035, 0.03)),
+    'livery': ('LIVERY', (0.86, 0.86, 0.85)),   # fixed-color body panels (a patrol car's white doors)
 }
 
 
@@ -58,6 +59,7 @@ def lerp(a, b, t):
 XW, XRF, XRR, XG = 1.15, 0.22, -0.38, -1.62   # screen base, roof front, roof rear, rear glass base
 XA, XC = 0.98, -1.08                          # side window front and rear
 GH_BASE, GH_ROOF = 0.72, 0.52                 # greenhouse half widths at the belt and the roof rail
+EXTRA_BODY_MATS = []                           # more skin materials band_mat may return (e.g. 'livery')
 SIDE_Y = 1.4                                   # side panels start this far out (a miss stays past SIDE_Y - 0.2)
 DEC = 0.48                                     # body decimation ratio (triangle budget)
 
@@ -176,7 +178,7 @@ def get_mat(name):
     bsdf = m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
     if bsdf:
         bsdf.inputs['Base Color'].default_value = (*col, 1) if name != 'paint' else (0.55, 0.05, 0.03, 1)
-        bsdf.inputs['Roughness'].default_value = 0.3 if cls in ('PAINT', 'CHROME', 'GLASS') else 0.6
+        bsdf.inputs['Roughness'].default_value = 0.3 if cls in ('PAINT', 'LIVERY', 'CHROME', 'GLASS') else 0.6
         if cls in ('CHROME', 'ALLOY'):
             bsdf.inputs['Metallic'].default_value = 1.0
         if cls == 'GLOW':
@@ -188,7 +190,7 @@ def get_mat(name):
 
 def build_body():
     me = bpy.data.meshes.new('body')
-    names = ['paint', 'trim', 'glass']
+    names = ['paint', 'trim', 'glass'] + EXTRA_BODY_MATS
     mat_slots(me, names)
     bm = bmesh.new()
     crease = bm.edges.layers.float.new('crease_edge')
@@ -346,7 +348,8 @@ def cut_gaps(body, half=0.0028, depth=0.0035):
     if 'gap' not in [m.name if m else '' for m in me.materials]:
         me.materials.append(get_mat('gap'))
     gi = [m.name if m else '' for m in me.materials].index('gap')
-    paint = [m.name if m else '' for m in me.materials].index('paint')
+    names = [m.name if m else '' for m in me.materials]
+    paint = {names.index(n) for n in ('paint', 'livery') if n in names}
     bm = bmesh.new()
     bm.from_mesh(me)
     ax = {'X': 0, 'Y': 1, 'Z': 2}
@@ -361,7 +364,7 @@ def cut_gaps(body, half=0.0028, depth=0.0035):
                 bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
             moved = set()
             for f in bm.faces:
-                if f.material_index != paint:
+                if f.material_index not in paint:
                     continue
                 c = f.calc_center_median()
                 if abs(c[i] - sgn * v) > half * 0.999:

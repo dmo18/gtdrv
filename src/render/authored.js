@@ -36,6 +36,8 @@ const SOURCES = {
   citybus: () => import('./models/crosstown.gen.js'),
   schoolbus: () => import('./models/larkfield.gen.js'),
   semi: () => import('./models/plainsman.gen.js'),
+  taxi: () => import('./models/cab.gen.js'),
+  police: () => import('./models/patrol.gen.js'),
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;

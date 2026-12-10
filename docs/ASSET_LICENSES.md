@@ -46,6 +46,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/crosstown.gen.js | Crosstown city bus mesh | scripts/blender/crosstown.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/larkfield.gen.js | Larkfield school bus mesh | scripts/blender/larkfield.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/plainsman.gen.js | Plainsman semi tractor mesh | scripts/blender/plainsman.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/cab.gen.js | Brigham Cab taxi mesh | scripts/blender/brigham.py (CAB=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/patrol.gen.js | Brigham Patrol police car mesh | scripts/blender/brigham.py (PATROL=1) | Palmjacked team | Original | 2026-12-10 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.
