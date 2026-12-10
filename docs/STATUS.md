@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.44.2 (2026-12-10): a cop wiped out is a replay highlight
+Still wrong:
+- Not played on a phone.
+What:
+- A police car wiped out near the player (the "Cop wiped out" 300 points, `src/systems/score.js` COP_SHAKE) now keeps its replay as a highlight, like a big jump or an escape: the REPLAY chip shows and CLIP makes a video to share (`src/systems/highlights.js`, `COP_WIPE_LABEL`). Same 25 s gap between highlights.
+
 ## 0.44.1 (2026-12-10): the chase report
 Still wrong:
 - Not played on a phone. The report is a toast line, not a card with a share button.
