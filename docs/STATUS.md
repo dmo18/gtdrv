@@ -4,6 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.3 (2026-12-10): running a roadblock pays
+Still wrong:
+- Not played on a phone.
+What:
+- Passing a police roadblock at more than 20 mph, a car of it within 25 m, is a Roadblock run: 500 points (`src/systems/police.js` RUN_SPEED, RUN_NEAR, RUN_POINTS; once a roadblock), a replay highlight like a cop wipeout (`BLOCK_RUN_LABEL`), and a count in the chase report ("1 roadblock run").
+- Test `test/roadblock-run.test.js` (a 3 star Miami Beach chase whose bot runs one).
+
 ## 0.45.2 (2026-12-10): the chase report, and cop wipeouts as highlights
 Still wrong:
 - Not played on a phone. The report is a toast line, not a card with a share button.

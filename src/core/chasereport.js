@@ -9,7 +9,7 @@ export const REPORT_MIN_S = 10; // a chase shorter than this gets no report
 export const MAX_CHASE_S = 1e6;
 
 export function createChaseLog() {
-  return { on: false, t: 0, top: 0, mph: 0, wipes: 0 };
+  return { on: false, t: 0, top: 0, mph: 0, wipes: 0, runs: 0 };
 }
 
 /** One fixed step: stars now (0 = no chase), the player's speed in m/s. */
@@ -21,6 +21,7 @@ export function stepChase(log, dt, stars, speed) {
     log.top = 0;
     log.mph = 0;
     log.wipes = 0;
+    log.runs = 0;
   }
   log.t = Math.min(MAX_CHASE_S, log.t + dt);
   if (stars > log.top) log.top = stars;
@@ -28,12 +29,17 @@ export function stepChase(log, dt, stars, speed) {
   if (mph > log.mph) log.mph = mph;
 }
 
+/** A roadblock run through at speed during the chase. */
+export function noteRun(log) {
+  if (log.on) log.runs++;
+}
+
 /** A police car wiped out by the player during the chase. */
 export function noteWipe(log) {
   if (log.on) log.wipes++;
 }
 
-const SUM = { how: '', seconds: 0, top: 0, mph: 0, wipes: 0 };
+const SUM = { how: '', seconds: 0, top: 0, mph: 0, wipes: 0, runs: 0 };
 /**
  * The chase is over: 'escaped' or 'busted'. Returns the summary (a shared
  * object, read it at once) or null when there was no chase. Resets the log.
@@ -46,6 +52,7 @@ export function endChase(log, how) {
   SUM.top = log.top;
   SUM.mph = Math.round(log.mph);
   SUM.wipes = log.wipes;
+  SUM.runs = log.runs;
   return SUM;
 }
 
@@ -59,6 +66,7 @@ export function reportLine(sum) {
   const head = (sum.how === 'escaped' ? 'Getaway ' : 'Chase ') + clockText(sum.seconds) + '  ' + STAR.repeat(Math.max(1, Math.min(5, sum.top)));
   const bits = [head, 'top ' + sum.mph + ' mph'];
   if (sum.wipes > 0) bits.push(sum.wipes + (sum.wipes === 1 ? ' cop' : ' cops') + ' wiped out');
+  if (sum.runs > 0) bits.push(sum.runs + (sum.runs === 1 ? ' roadblock' : ' roadblocks') + ' run');
   return bits.join('  ·  ');
 }
 
