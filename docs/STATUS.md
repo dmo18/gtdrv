@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.2 (2026-12-10): real grass from the air, open land as grass lots, leafier far trees
+Still wrong:
+- Not played on a phone. Past the far range a tree is still one ball.
+What:
+- From the air, far lawn lots were the sidewalk picture tinted lime green (`citymesh.js` far land took the lot's color on the paving material). A far lawn lot (yard, grass, park: `LAWN_GROUND_T`, `src/render/lotmesh.js`) is now land: the grass picture and its patches, in the near lawn color.
+- The grass patches (`citypatch.js` GRASS_COLOR) are stronger (drier and lusher spots, more light and dark) and a little less saturated: Miami turf, not a lime carpet.
+- On the real map, open land with no building and no mapped parking area is an open grass lot (a vacant lot, as Overtown really is), not a made-up parking lot (`world/lots.js` lotObjects). A lot holding a service home's hand-placed bays (`city.pavedSpots`, the SERVICE_SPOTS) stays paved. Downtown region: parking lots 2.5 km2 (were 4.2), grass 2.85 km2.
+- Far canopy trees (`props.js` farCanopy) get ten big leaf cards over their two balls (20 triangles): a leafy edge at middle distance.
+- Tests: lots and lot grids re-pinned; the parked-car test takes the downtown bay with the most listed bays round it.
+
 ## 0.46.1 (2026-12-10): leafy trees
 Still wrong:
 - Not played on a phone. Past the near range (30 m Low, 45 m Normal, 75 m High) a tree still draws its simple two-ball far shape.

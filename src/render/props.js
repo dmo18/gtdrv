@@ -617,6 +617,8 @@ function farCanopy(trunk, crown, tint, R, rng, distant = false) {
   }
   leafy(B, R.leaves, c.c[0] - c.r[0] * 0.08, c.c[1] - c.r[1] * 0.05, c.c[2] + c.r[2] * 0.06, c.r[0] * 0.86, c.r[1] * 0.92, c.r[2] * 0.86, col, 6, 4, jit);
   leafy(B, R.leaves, c.c[0] + c.r[0] * 0.3, c.c[1] + c.r[1] * 0.25, c.c[2] - c.r[2] * 0.25, c.r[0] * 0.6, c.r[1] * 0.62, c.r[2] * 0.6, hexShade(col, 1.06), 5, 3, jit);
+  // (0.46.2) A few big leaf cards: a leafy edge, not two balls (20 triangles).
+  leafCards(B, R.leafcard, 10, createRng(9291 + Math.round(c.r[0] * 1000)), c.c[0], c.c[1], c.c[2], c.r[0] * 0.95, c.r[1] * 0.9, c.r[2] * 0.95, hexShade(col, 0.9), Math.max(c.r[0], c.r[2]) * 0.42);
   roundCanopy(B, n0, c.c[0], c.c[1], c.c[2], 0.8);
   return B;
 }
