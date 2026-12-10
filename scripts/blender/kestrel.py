@@ -879,20 +879,23 @@ def main():
         bake_ao(cabin_parts)
     if '--out' in sys.argv:
         # the glass faces leave the body for their own part
-        bpy.context.view_layer.objects.active = body
-        for o in bpy.context.scene.objects:
-            o.select_set(o == body)
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.ops.mesh.select_all(action='DESELECT')
-        body.active_material_index = 2
-        bpy.ops.object.material_slot_select()
-        bpy.ops.mesh.separate(type='SELECTED')
-        bpy.ops.object.mode_set(mode='OBJECT')
-        glass = [o for o in bpy.context.scene.objects if o.name.startswith('body.')][0]
+        # (an open car has no glass in its skin: its screen is a detail part)
+        glass = [o for o in details if o.data.materials[0].name == 'glass']
+        if any(p.material_index == 2 for p in body.data.polygons):
+            bpy.context.view_layer.objects.active = body
+            for o in bpy.context.scene.objects:
+                o.select_set(o == body)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='DESELECT')
+            body.active_material_index = 2
+            bpy.ops.object.material_slot_select()
+            bpy.ops.mesh.separate(type='SELECTED')
+            bpy.ops.object.mode_set(mode='OBJECT')
+            glass += [o for o in bpy.context.scene.objects if o.name.startswith('body.')][:1]
         lamps = [o for o in details if o.data.materials[0].name in ('head', 'tail')]
-        rest = [o for o in details if o not in lamps]
+        rest = [o for o in details if o not in lamps and o not in glass]
         wheel.location = (0, 0, 0)
-        export({'body': [body, liners] + rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]},
+        export({'body': [body, liners] + rest, 'glass': glass, 'lamps': lamps, 'wheel': [wheel]},
                sys.argv[sys.argv.index('--out') + 1])
     if '--render' in sys.argv:
         wheel.hide_render = True

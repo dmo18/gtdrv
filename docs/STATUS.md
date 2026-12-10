@@ -4,10 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.46.0 (2026-12-10): Cartway cargo van built in Blender
+## 0.46.0 (2026-12-10): Cartway van and Shoreline open-top cruiser built in Blender
 What:
 - New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
-- authored.js loads it for 'van'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+- New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windscreen in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
+- kestrel.py export: a car with no glass in its skin (an open car) takes its glass from detail parts.
+- authored.js loads them for 'van' and 'convertible'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
 ## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
 What:
