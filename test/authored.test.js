@@ -1,0 +1,117 @@
+// Blender-built car models (render/authored.js, scripts/blender/*.py,
+// scripts/pack-model.mjs): decode to the attributes the shared car
+// materials read, fit the spec's size, and take over the hero level.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { VEHICLE_SPECS, createVehicle } from '../src/entities/vehicle.js';
+import { wheelLayout } from '../src/render/carbody.js';
+import { loadAuthored, authoredParts, hasAuthored, HEAD_U, TAIL_U } from '../src/render/authored.js';
+import { createVehicleMesh, updateVehicleMesh, setHeroDetail, heroEntry } from '../src/render/vehiclemesh.js';
+import { packParts } from '../scripts/pack-model.mjs';
+
+const box = (g) => new THREE.Box3().setFromBufferAttribute(g.attributes.position);
+
+test('pack and decode: a triangle survives quantization', async () => {
+  const { decodeModel } = await import('../src/render/authored.js');
+  const part = { position: [0, 0, 0, 1, 0, 0, 0, 1, 0], normal: [0, 0, 1, 0, 0, 1, 0, 0, 1], color: [1, 1, 1, 0.25, 0.25, 0.25, 0, 0, 0], cls: [0, 0, 2] };
+  const { head, bytes } = packParts({ body: part });
+  const g = decodeModel(head, Buffer.from(bytes).toString('base64')).body;
+  assert.equal(g.index.count, 3);
+  const p = g.attributes.position.array;
+  assert.ok(Math.abs(p[3] - 1) < 1e-3 && Math.abs(p[7] - 1) < 1e-3);
+  assert.ok(Math.abs(g.attributes.color.array[3] - 0.25) < 0.01);
+  assert.equal(g.attributes.aCls.array[2], 2);
+  for (const k of ['position', 'normal', 'color', 'aCls', 'uv']) assert.ok(g.attributes[k], k);
+});
+
+test('Kestrel model: fits the sports spec, wheels match the layout, lamps on the atlas cells', async () => {
+  assert.ok(hasAuthored('sports'));
+  await loadAuthored('sports');
+  const m = authoredParts('sports');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.sports, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.05 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01 && Math.abs(w.max.x - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const uv = m.lamps.attributes.uv, p = m.lamps.attributes.position;
+  for (let i = 0; i < uv.count; i++) assert.ok(Math.abs(uv.getX(i) - (p.getX(i) > 0 ? HEAD_U : TAIL_U)) < 1e-6);
+  assert.equal(m.lamps.morphAttributes.position.length, 2);
+  // Budget: one car on screen at this level.
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('hero level takes the Blender model once it is loaded, glass keeps the contact shadow', async () => {
+  await loadAuthored('sports');
+  const spec = VEHICLE_SPECS.sports;
+  const mesh = createVehicleMesh(spec, spec.colors[0]);
+  const ud = mesh.userData;
+  const v = createVehicle('sports', 0, 0, 0);
+  v.driver = 'player';
+  setHeroDetail(true);
+  updateVehicleMesh(mesh, v, 1, 0);
+  const m = authoredParts('sports'), h = heroEntry(spec);
+  assert.ok(h.authored);
+  assert.equal(ud.body.geometry, m.body);
+  assert.equal(ud.wheelLevels[0].geometry, m.wheel);
+  assert.equal(ud.lampLevels[0].geometry, m.lamps);
+  const K = ud.glassLevels[0].geometry.attributes.aCls;
+  let shadow = 0;
+  for (let i = 0; i < K.count; i++) if (K.getX(i) > 8.5) shadow++;
+  assert.ok(shadow > 0, 'contact shadow vertices kept');
+  v.driver = null;
+  updateVehicleMesh(mesh, v, 1, 0);
+  assert.notEqual(ud.body.geometry, m.body);
+  setHeroDetail(false);
+});
+
+test('Brigham model (the start sedan): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('sedan'));
+  await loadAuthored('sedan');
+  const m = authoredParts('sedan');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.sedan, b = box(m.body);
+  // (the width takes in the mirrors)
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Tallgrass model (the SUV, the SWAT truck): fits the spec; the SWAT unit takes it near the camera', async () => {
+  assert.ok(hasAuthored('suv'));
+  await loadAuthored('suv');
+  const m = authoredParts('suv');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.suv, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.12 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+  // a SWAT truck in traffic (not the player's) draws the Blender body on Normal and High
+  const { SWAT_SPEC } = await import('../src/systems/police.js');
+  assert.equal(SWAT_SPEC.id, 'suv');
+  const mesh = createVehicleMesh(SWAT_SPEC, SWAT_SPEC.colors[0]);
+  const v = createVehicle('suv', 0, 0, 0);
+  v.spec = SWAT_SPEC;
+  setHeroDetail(true);
+  updateVehicleMesh(mesh, v, 1, 0);
+  assert.equal(mesh.userData.body.geometry, m.body);
+  // a plain Tallgrass in traffic keeps the traffic model
+  const plain = createVehicleMesh(VEHICLE_SPECS.suv, VEHICLE_SPECS.suv.colors[0]);
+  updateVehicleMesh(plain, createVehicle('suv', 0, 0, 0), 1, 0);
+  assert.notEqual(plain.userData.body.geometry, m.body);
+  setHeroDetail(false);
+});

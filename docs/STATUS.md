@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.41.0 (2026-12-10): South Beach reaches the real bay, with Sunset Harbor Marina
+## 0.43.0 (2026-12-10): South Beach reaches the real bay, with Sunset Harbor Marina
 Still wrong:
 - Not played on a phone. The bay homes and West Avenue towers use the generic stucco kit, not their own looks. The Venetian Way and Washington Avenue are now the two ways to the Miami Beach preview (MacArthur's joined carriageways leave no road end at the cut).
 What:
@@ -14,8 +14,71 @@ What:
 - Region content that runs over several regions (adventures, garages, routes) honors `region.leaves` so the wider slice does not double them.
 - Streets tagged under 15 mph in OSM (Lenox Court, 5 mph) drive at 15.
 - Police: a unit within 120 m keeps the stars from cooling (`core/heat.js` CLOSE_R), so the stars no longer run out with a cruiser in sight.
+- Police stop test (`test/policechase.js` runStop): the stop's premise (a unit 15 to 60 m off, in sight, none nearer) is checked again once the car is at rest, and the run picks another stop when braking carried it round a corner or let a unit run up beside. Limits unchanged.
 - Seen script `scripts/seen/bay-marina.mjs`: 4 boats and the seaplane within 80 m of the marina; pictures docs/preview/seen-bay-marina-*.png.
 - Re-pinned on purpose, with comments: region fingerprints and crop, the slice links, the street audit, yellow lines, junction islands, the generated ramps (a kicker and a leap), the E3 ferry stall wave.
+## 0.42.1 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
+Still wrong:
+- Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
+- South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
+What:
+- A three-point turn goes into reverse as soon as the car stops (it stood 0.6 s on the brake first, the hold meant for a player's foot): bay map L1 seed 6 at the wheel now 14.8 s (was 15.4).
+- The units sent away when there are too many for the stars are now the farthest of each kind, not whichever the list reached last: at 2 stars on the bay map (L2 seed 6) both units 17 and 23 m off a player about to stop drove away and the one 110 m off was left to come back (22 s; now on the player within the time).
+- A police car is only taken away out of the player's picture (`unseen`, the `core/viewcheck.js` rule traffic keeps since 0.41.2): leaving units, passed roadblocks, stalled and lagging chase units. A Miami Beach chase at 2 stars took two chase cars away 142 m off in plain view. Test `test/police-unseen.test.js`.
+- A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
+
+## 0.42.0 (2026-12-10): Kestrel v2, shut lines on both cars, blueprint sheets, asset license audit
+Still wrong:
+- Owner: the Blender cars are "not nearly close" to real. This round is a step, not the bar. Owner input (04:33 UTC): every car in every style (exotic, muscle, 80s Miami, modern) plus wild ones people share; lights, grilles, windows and proportions all need work, wheels less; next car a SWAT police SUV.
+- In game the paint still looks flat at noon (reflections are next).
+What:
+- Owner: no purchases and no sign-ups, so the cars stay our own Blender scripts. Kestrel redesigned (scripts/blender/kestrel.py): waist and wider rear haunches, side glass leaning in, hood ridges, thin LED headlight blades over twin lenses and a vertical fang, a trapezoid mouth with corner ducts and a splitter, full-width tail bar, quad exhausts and diffuser fins, five-spoke wheels, tighter wheel arches.
+- Shut lines cut into the finished body (kestrel.gaps / cut_gaps): doors, front lid, engine lid on the Kestrel; four doors, hood and trunk on the Brigham. Decimation keeps material edges (window outlines) in place.
+- Fixed: a black bow-tie on the doors (the cabin door panels poked through the skin) and blackened doors from the AO bake (cabin now hidden while the outside bakes).
+- scripts/blender/blueprint.py draws a blueprint sheet (side, top, body plan) from the same lines the model is built from.
+- SWAT drives a SUV now (owner: "Suv police for SWAT"): the Tallgrass, built in Blender (scripts/blender/tallgrass.py: square shoulders, upright three-bar grille, LED lamp pods, fog lamps, skid plate, running boards, roof rails, tailgate, tall corner tail lamps). systems/police.js SWAT_SPEC is the SUV chassis in navy with the light bar; the trophy is the SWAT truck. Special units (spec.unit) draw the Blender model near the camera on Normal and High, not just the player's car.
+- docs/ASSET_LICENSES.md lists every shipped asset and its license; test/asset-licenses.test.js fails on an unlisted asset or an NC/ND/SA license (owner: nothing that risks the Play Store). Dropped a committed __pycache__ file.
+
+## 0.41.3 (2026-12-10): Real steering answers the thumb
+
+What:
+- Owner (04:20 UTC, on 0.40.x): "And steering is fucked again." Measured on Real (0.39.0) against Arcade with the same thumb input: a half wheel at 30 mph turned the car 7 degrees in half a second (Arcade 24), full wheel at 15 mph 14 degrees (Arcade 48); the car took 0.18 s to answer and the middle of the wheel was soft (Arcade's speed shaping still applied on top of Real's own narrowing lock).
+- Real now: linear wheel (no speed shaping on top), steering travel twice as quick (full in about 0.07 s), a turn-in help that pulls the nose to what the wheels ask within the grip (never while the rear is near its limit, eased under the brake), stickier tires (sedan about 1.2 g, sports car 1.45 g), the 40 degree town lock of Arcade, and the no-slip model up to 7 m/s so town turns answer at once. Roll trimmed for the extra grip.
+- After (sedan): answer 0.10 s at 30 mph, 0.08 s at 60; full wheel at 15 mph 45 degrees in half a second, at 30 mph 21; lane change 60 mph settles in 1.78 s with 0.09 m overshoot; brake mid-corner tail slip under 8 degrees. Pinned in test/real-handling.test.js.
+
+Still wrong:
+- Still softer than Arcade at speed by design (about 1.2 g, not 3.4 g). Arcade stays in Settings.
+## 0.41.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
+Still wrong:
+- Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
+- A stunt ramp's run-up and the first run's lane are now only cleared out of sight, so a car the player can see may stay in the lane.
+- On the 1.5 km drive the police still take a roadblock's two cars away 10 to 20 m from the player once it is passed (police.js despawn), and the lot cars drawn on their spot turn up then: left to the police work.
+What:
+- Owner: "As you're driving down the street, you see cars appear and disappear, just glitching in and out of frame. When the game first starts, you're stuck in traffic with cars directly to your left and right actually stuck onto you. This shouldn't happen anywhere in the game."
+- Popping, found with a new seen script (`npm run seen -- popin`: 600 m of the South Beach start street at 40 mph past the quiet minute, counting every car that turns up or goes in the picture within 150 m with a clear line to it). Before: 5 appeared and 3 vanished. Causes: traffic spawned 90 m ahead in plain sight when no hidden spot came up (being hidden was only a bonus in the score); stuck, jammed and wrecked cars were removed 120 m off whatever the camera saw; parked cars were made 60 to 120 m off in sight and moved or evicted in sight; staged slow cars (first run, near-miss) were put 50 to 125 m ahead in the lane; the first run's lane sweep (events.js clearAhead) removed moving cars 70 to 170 m ahead in sight.
+- Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m), police patrol spawns and the lane sweeps of the first run and the jump ramps (events.js clearAhead, by the picture alone: a low wall in the collision does not hide a car). After: 0 appeared, 0 vanished on the same 600 m.
+- Start overlap, reproduced: Continue (and the menu's New game) skipped the quiet start, so the title's seeded street cars and the start fill of parked cars stood against the player's car (3.1 m off). Now every start runs the quiet start, and any vehicle whose body comes within 2.5 m of the player's car goes (`src/core/spawnclear.js clearAroundCar`; the player's own saved cars and safehouse cars stay). Parked cars and garage cars are never put down where their footprint meets any vehicle (`carOnSpot`, a heading box test), and staged cars test parked cars by footprint instead of a 2.6 m circle.
+- Tests: `test/popin.test.js` (90 s drives on Miami Beach with full collision: no traffic or parked car made or taken away in sight, none on another vehicle; Continue in a car with cars stuck on both sides clears them; New game clears the start spot). 5 of its 7 tests fail on 0.38.2. loop-systems first-run tests now expect a queue in plain sight to stay until it is out of sight.
+
+## 0.41.1 (2026-12-10): the map builds faster (whole-map prop pass)
+
+What:
+- The real-map city build makes one whole-map pass over the street props to collect the lamps, the traffic-light bulbs and the palm spots; its geometry is thrown away (NULL_B). It still asked the ground height (groundY, the costly geoSurface/netRound path) for every tree, palm, lamp and bench. Now that pass asks it only for the traffic lights, whose bulbs need a height (`signalGroundY` in `src/render/realcity.js`, used by `addProps` in `src/render/props.js`).
+- Node build of the South Beach renderer: the "global" stage 110 to 23 ms, the whole renderer 340 to 265 ms. With the bay map (PR 57, 40% more buildings) it was 238 ms and drops to 51 ms (renderer 515 to 343 ms, the same as before the bay).
+- The pass's outputs (3,183 lamps, 3,030 bulbs, 5,667 palm spots, 104 glows on the bay map) are byte-identical before and after.
+
+## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
+
+What:
+- The owner asked for cars like the reference shots and chose "build our own in Blender". The Kestrel (sports) is now a Blender model made by script (scripts/blender/kestrel.py): a subdivided body with creased shoulder and greenhouse lines, cut wheel arches with liners, slim headlamps, a full-width tail lamp bar with wrap-round ends, twin exhausts, intakes, mirrors, a cabin with bucket seats, dash and wheel, and a concave split-spoke wheel (center cap, lug nuts) with a low-profile tire, brake disc and red caliper. Ambient occlusion is baked into the vertex colors. About 19k body triangles after a light decimate, one car on screen.
+- It is the Kestrel you drive on Normal and High and the Kestrel in the showroom picture (render/authored.js, vehiclemesh.js heroEntry). Traffic, far levels and Low keep the procedural cars. The model loads after the first frame as its own chunk.
+- Showroom car picture is a dark studio: near-black backdrop, a warm spotlight beam and pool, glass floor reflection, vignette, stronger key light and a low fill.
+- docs/MODELS.md: the pipeline. test/authored.test.js: pack and decode, the model fits the spec and the wheel layout, lamps on the atlas cells, the hero swap with the contact shadow kept.
+
+- The start car, the Brigham (sedan), is built in Blender too (scripts/blender/brigham.py on the Kestrel's kit): long hood, notchback trunk, chrome-framed grille, chrome belt line and handles, B pillar, front and rear seats.
+
+Next: sharper Kestrel design lines and wheels, then the rest of the player cars.
+
 ## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
 Still wrong:
 - Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.

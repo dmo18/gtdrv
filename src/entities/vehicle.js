@@ -683,8 +683,12 @@ export function playerLockCurvature(spec, u) {
 // handling, the way it grips to the road doesn't feel like a real car").
 // A two-axle tire model like Sim's, with what Arcade's planted model has
 // none of:
-//   gripK      lateral grip over the class table (sedan about 0.9 g, the
-//              sports car 1.13 g: road tires, not a 3 g yaw command)
+//   gripK      lateral grip over the class table (sedan about 1.3 g, the
+//              sports car 1.6 g: sticky game tires, not Arcade's 3 g yaw
+//              command; 1.1 in 0.39.0 felt like it would not turn)
+//   lockDeg    full lock (deg) of every car up to LIGHT_MASS, as Arcade
+//   kinV       m/s: under this the car blends into the no-slip model (town
+//              turns answer at once)
 //   apF / apR  peak slip angles (rad) of light cars; heavy ones a little
 //              softer (+heavyAp). The front peaks later: gentle understeer.
 //   fall       share of the tire force lost in a full slide past the peak
@@ -709,15 +713,17 @@ export function playerLockCurvature(spec, u) {
 //              control and brake distribution): a lift or a stab of the
 //              brake mid-corner tucks the nose in, it never spins the car
 //              and escBetaK (1/s^2) per rad of body slip past escBeta
+//   turnK      1/s: turn-in help, the yaw pulled toward the wheels' ask
+//              (within the grip) when the car turns less than asked
 //   counter    share of the body slip past betaAllow (rad) the front
 //              wheels steer into on their own (a driver's quick hands)
 //   squeal     tire noise from this multiple of the peak slip
 //   rollK / pitchK  body roll and dive/squat over the class table, drawn
 //   rollHz / rollZeta  the body's spring: frequency and damping ratio
 export const REAL = Object.freeze({
-  gripK: 1.1, apF: 0.12, apR: 0.1, heavyAp: 0.02, fall: 0.12, relax: 0.45, loadSens: 0.15, rollFront: 0.6, latLag: 8,
-  ask: 1.04, lockRate: 7, returnRate: 8, escK: 15, escBeta: 0.08, escBetaK: 40, rearKeep: 0.2, escHold: 0.8, counter: 0.6, betaAllow: 0.06, squeal: 0.85,
-  rollK: 1.15, pitchK: 1, rollHz: 1.35, rollZeta: 0.42,
+  gripK: 1.6, apF: 0.11, apR: 0.095, heavyAp: 0.02, fall: 0.12, relax: 0.3, lockDeg: 40, kinV: 7, loadSens: 0.15, rollFront: 0.6, latLag: 8,
+  ask: 1.04, turnK: 8, lockRate: 14, returnRate: 16, escK: 15, escBeta: 0.08, escBetaK: 40, rearKeep: 0.2, escHold: 0.8, counter: 0.6, betaAllow: 0.06, squeal: 0.85,
+  rollK: 0.95, pitchK: 1, rollHz: 1.35, rollZeta: 0.42,
 });
 // Is the Real road model driving this car? Only the player's four-wheel car
 // (controls flagged steerShape), never a service vehicle or a bike.
@@ -730,7 +736,9 @@ export function realGrip(spec) {
 }
 // The Real full lock (rad) at walking pace: the car's own, or the preset's floor.
 export function realLockMax(spec) {
-  const lockMin = (presetValues().lockDeg * Math.PI) / 180;
+  const pv = presetValues();
+  const deg = Math.max(pv.lockDeg, spec.mass <= LIGHT_MASS ? REAL.lockDeg + pv.lockAdd : 0);
+  const lockMin = (deg * Math.PI) / 180;
   return spec.steerMax > lockMin ? spec.steerMax : lockMin;
 }
 // Front wheel angle (rad, signed) of a steer share s at speed u on the
@@ -748,7 +756,7 @@ function realAngleAbs(spec, au, q) {
   const yR = Math.min(0.99, q / REAR_K);
   const xR = 1 - Math.sqrt(1 - yR);
   // Below KIN_V the tires barely slip: the slip part fades in with speed.
-  const slipW = au <= KIN_V ? 0 : au >= KIN_V + 4 ? 1 : (au - KIN_V) / 4;
+  const slipW = au <= REAL.kinV ? 0 : au >= REAL.kinV + 4 ? 1 : (au - REAL.kinV) / 4;
   return Math.atan(d.L * q * REAL.ask * aLim / Math.max(au * au, 1)) + slipW * (apF * xF - apR * xR);
 }
 export function realSteerAngle(spec, u, s) {
@@ -985,6 +993,7 @@ export const SHAPE_V1 = 15 / 2.23694, SHAPE_V2 = 70 / 2.23694, SHAPE_EXP = 1.2;
 // corrections; Sharp 1.2 (linear until 2026-12-09); Relaxed 1.6, the gentler curve); Sim keeps
 // SHAPE_EXP times shapeK.
 export function steerShapeExp(u) {
+  if (realMode) return 1; // Real: the player's input is linear (see stepVehicle)
   const au = u < 0 ? -u : u;
   const t = au <= SHAPE_V1 ? 0 : au >= SHAPE_V2 ? 1 : (au - SHAPE_V1) / (SHAPE_V2 - SHAPE_V1);
   const pv = presetValues();
@@ -1054,7 +1063,8 @@ export function stepVehicle(v, controls, dt, world) {
   let steerIn = 0, throttle = 0, brake = 0, handbrake = false, wantBoost = false;
   if (controls) {
     steerIn = clamp(+controls.steer || 0, -1, 1);
-    if (controls.steerShape) steerIn = shapeSteerBySpeed(steerIn, v.vx * Math.cos(v.heading) + v.vz * Math.sin(v.heading));
+    // Real: linear (the grip-limited lock already narrows with speed; owner 04:20 UTC "steering is fucked again").
+    if (controls.steerShape && !isRealCar(s, controls)) steerIn = shapeSteerBySpeed(steerIn, v.vx * Math.cos(v.heading) + v.vz * Math.sin(v.heading));
     throttle = clamp(+controls.throttle || 0, 0, 1);
     brake = clamp(+controls.brake || 0, 0, 1);
     handbrake = !!controls.handbrake;
@@ -1291,6 +1301,11 @@ export function stepVehicle(v, controls, dt, world) {
         if (eY * r > 0 && (r < 0 ? -r : r) > (yawRef < 0 ? -yawRef : yawRef)) {
           escMz = -d.iz * REAL.escK * eY;
           v.esc = 1;
+        } else if (eY !== 0 && (v.aR < 0 ? -v.aR : v.aR) < 0.8 * apR) {
+          // Turn-in help: the nose is pulled toward what the wheels ask
+          // (within the grip), so a thumb turn answers in about 0.1 s.
+          // Never while the rear tires are near their limit, eased off under the brake (the rear is light then).
+          escMz = -d.iz * REAL.turnK * (1 - 0.8 * v.brakeP) * eY;
         }
         // And the body slip past escBeta (the tail on its way out): turn the nose back toward the travel.
         const beta = Math.atan2(vlr, avf);
@@ -1340,7 +1355,7 @@ export function stepVehicle(v, controls, dt, world) {
       v.yawRate = clamp(v.yawRate + mz / d.iz * h, -4, 4);
       v.heading = angleDiff(v.heading + v.yawRate * h, 0);
       // Walking pace: blend into the kinematic (no side slip) model.
-      const blend = clamp((avf - 0.5) / (KIN_V - 0.5), 0, 1);
+      const blend = clamp((avf - 0.5) / (REAL.kinV - 0.5), 0, 1);
       if (blend < 1) {
         ch = Math.cos(v.heading);
         sh = Math.sin(v.heading);

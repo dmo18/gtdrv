@@ -22,6 +22,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
+import { authoredParts, authoredVersion, withShadow } from './authored.js';
 import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
@@ -221,24 +222,36 @@ export function setHeroDetail(on) {
 }
 export function heroEntry(spec) {
   let h = heroCache.get(spec.id);
-  if (h) return h;
-  const { wr, tw } = wheelLayout(spec);
-  const ws = wheelStyle(spec);
-  h = {
-    body: buildCar(spec, true, false, 0, true).body,
-    wheel: buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, false, 20, 0, 32),
-  };
+  const model = authoredParts(spec.id);
+  if (h && (h.authored || !model)) return h;
+  if (model) {
+    const e = specEntry(spec);
+    h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: model.wheel, authored: true };
+  } else {
+    const { wr, tw } = wheelLayout(spec);
+    const ws = wheelStyle(spec);
+    const e = specEntry(spec);
+    h = {
+      body: buildCar(spec, true, false, 0, true).body,
+      glass: e.glass, lamps: e.lamps,
+      wheel: buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, false, 20, 0, 32),
+      authored: false,
+    };
+  }
   heroCache.set(spec.id, h);
   return h;
 }
 function applyHero(ud, on) {
-  if (ud.heroOn === on) return;
+  if (ud.heroOn === on && (!on || ud.heroVer === authoredVersion())) return;
   if (on && (ud.bike || ud.spec.body === 'bike' || ud.spec.service)) return;
   const e = specEntry(ud.spec);
   const h = on ? heroEntry(ud.spec) : null;
   ud.body.geometry = on ? h.body : e.body;
   ud.wheelLevels[0].geometry = on ? h.wheel : e.wheel;
+  ud.glassLevels[0].geometry = on ? h.glass : e.glass;
+  ud.lampLevels[0].geometry = on ? h.lamps : e.lamps;
   ud.heroOn = on;
+  ud.heroVer = authoredVersion();
 }
 
 // Triangle counts per spec (near body, far body, one wheel, glass with
@@ -357,7 +370,7 @@ export function createVehicleMesh(spec, color) {
   group.add(wheelLod);
 
   let bar = null;
-  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT van, systems/police.js)
+  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT truck, systems/police.js)
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     rig.add(bar);
@@ -824,8 +837,10 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // Distance LOD (also driven by game.js through head.visible, and by
   // graphics.js through lodDist: the quality tier's own, nearer limit).
   ud.own = v.driver === 'player';
-  const hero = ud.own && heroOk;
-  if (hero !== !!ud.heroOn) applyHero(ud, hero);
+  // The hero level: the player's own car, and the special units (the SWAT
+  // truck) once their Blender model is in, so the chase shows the real thing.
+  const hero = heroOk && (ud.own || (!!ud.spec.unit && authoredParts(ud.spec.id) !== null));
+  if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
     if (far !== ud.lodFar) setVehicleLod(mesh, far);

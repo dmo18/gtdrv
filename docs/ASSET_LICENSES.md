@@ -1,0 +1,37 @@
+# Asset licenses
+
+Every asset that ships in the game (or in the store listing) has a row here.
+`test/asset-licenses.test.js` fails when a shipped file has no row, or when a
+row names a license outside the allowed list.
+
+Allowed licenses: Original (made for Palmjacked), CC0, Public domain,
+CC-BY 4.0 / CC-BY 3.0 (credit in the in-game About screen), MIT, OFL, ODbL
+(map data, credited in game). Not allowed: any NC (non-commercial), ND
+(no derivatives), SA (share-alike) license, "editorial use only", paid store
+licenses, and anything showing a real brand's badge, logo or car shape.
+
+A row covers one file, or a whole folder when the path ends in `/`.
+
+| Path | What | Source | Author | License | Added |
+|---|---|---|---|---|---|
+| public/icons/ | App icons | scripts/brand/*.svg via scripts/make-icons.mjs | Palmjacked team | Original | 2026-12-09 |
+| public/apple-touch-icon.png | App icon | scripts/make-icons.mjs | Palmjacked team | Original | 2026-12-09 |
+| public/icon.svg | App icon | scripts/brand | Palmjacked team | Original | 2026-12-09 |
+| public/brand/ | Wordmark | scripts/brand | Palmjacked team | Original | 2026-12-09 |
+| scripts/brand/ | Brand kit sources | this repo | Palmjacked team | Original | 2026-12-09 |
+| public/fonts/ | Outfit font (woff2) and its license text | https://github.com/Outfitio/Outfit-Fonts | The Outfit Project Authors | OFL | 2026-12-09 |
+| public/manifest.webmanifest | Web app manifest | this repo | Palmjacked team | Original | 2026-12-08 |
+| public/privacy.html | Privacy page | this repo | Palmjacked team | Original | 2026-12-08 |
+| public/sw.js | Offline worker | this repo | Palmjacked team | Original | 2026-12-08 |
+| public/minyan/ | Side page | this repo | Palmjacked team | Original | 2026-12-08 |
+| src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
+| src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
+| src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
+
+Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
+synthesized at runtime (src/audio), so there are no sound files.
+
+Overture's building data also carries Microsoft ML Buildings (ODbL); the
+in-game credit (src/ui/title.js MAP_CREDIT, HEIGHT_CREDIT) names both.

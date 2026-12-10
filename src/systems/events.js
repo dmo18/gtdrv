@@ -4,6 +4,7 @@
 // when game.scene exists). Driving through a gate starts its event at once;
 // the status is one line in the prompt strip (hud.setEvent), the start and
 // the result are one line each in the top stack. No menu, no card.
+import { inView } from '../core/viewcheck.js';
 import * as THREE from 'three';
 import { placeEvents, eventRamps, regionSlug } from '../world/eventspots.js';
 import {
@@ -166,6 +167,10 @@ export function createStreetEvents(game, opts = {}) {
     if (ev.tpl === 'jump') clearRunUp(ev, 2);
     return true;
   }
+  // Seen by the player now: in the picture (core/viewcheck.js).
+  // (No credit for a building in the way here: a low wall or hedge in the
+  // collision does not hide a car on the street; probe 2026-12-10.)
+  const seenCar = (o) => inView(game, o.x, o.z, 3);
   // A slow car to pass, far ahead in the lane, when the lane ahead is empty (a near-miss run).
   function stagePass(v) {
     const tr = game.traffic;
@@ -490,7 +495,11 @@ export function createStreetEvents(game, opts = {}) {
     // of the intro: the first gate must be reachable without a queue).
     // `from`: only traffic at least this far ahead (the far end of the view, where it is small).
     // `all`: moving traffic too (the intro's first run keeps its lane open; parked cars stay).
-    clearAhead(dist = 90, from = 2, all = false) {
+    // Only cars out of the player's sight go (owner 2026-12-10: cars
+    // "glitching in and out of frame ... This shouldn't happen anywhere in
+    // the game"; core/viewcheck.js). `inSight`: for a caller that must clear
+    // whatever is seen (none now).
+    clearAhead(dist = 90, from = 2, all = false, inSight = false) {
       const p = game.player, v = p.vehicle;
       if (!v) return 0;
       const fx = Math.cos(v.heading), fz = Math.sin(v.heading);
@@ -504,7 +513,7 @@ export function createStreetEvents(game, opts = {}) {
         // anything within 35 m, and whatever stands still farther on;
         // a car staged for the first run only when it stands (a queue)
         const standing = Math.abs(o.speed || 0) < 2;
-        if (al > from && al < dist && Math.abs(-dx * fz + dz * fx) < 3.4 && (o.staged ? standing : all || al < 35 || standing)) { game.removeVehicle(o); n++; }
+        if (al > from && al < dist && Math.abs(-dx * fz + dz * fx) < 3.4 && (o.staged ? standing : all || al < 35 || standing) && (inSight || !seenCar(o))) { game.removeVehicle(o); n++; }
       }
       return n;
     },

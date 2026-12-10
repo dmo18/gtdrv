@@ -13,7 +13,7 @@
 // gets away. Its level is the cars stopped.
 //
 // Wanted trophies: the first escape at 2, 3, 4 and 5 stars hands over a
-// patrol car, the Most Wanted shirt, a SWAT van and the tank, once each
+// patrol car, the Most Wanted shirt, a SWAT truck and the tank, once each
 // (core/story.js `trophy` keeps the list). An escape also pays turf in the
 // district where the stars were lost: 2 per star, counted as encounter turf
 // (inside its cap of 10 a district).
@@ -210,7 +210,7 @@ export const MOST_WANTED = 5; // the star level the Most Wanted record times
 export const TROPHIES = {
   2: { id: 'trophy-patrol', kind: 'car', spec: 'police', name: 'Patrol car', where: 'in your bay' },
   3: { id: 'trophy-shirt', kind: 'outfit', outfit: 'mostwanted', name: 'Most Wanted shirt', where: 'worn' },
-  4: { id: 'trophy-swat', kind: 'car', spec: 'van', unit: 'swat', name: 'SWAT van', where: 'in your bay' },
+  4: { id: 'trophy-swat', kind: 'car', spec: 'suv', unit: 'swat', name: 'SWAT truck', where: 'in your bay' },
   5: { id: 'trophy-tank', kind: 'tank', spec: 'rustback', name: 'Tank', where: 'on the lawn' },
 };
 export const TROPHY_IDS = [2, 3, 4, 5].map((s) => TROPHIES[s].id);
@@ -226,7 +226,7 @@ export const escapeTurf = (stars) => ESCAPE_TURF * Math.max(0, Math.min(5, stars
 
 /**
  * The trophy cars standing in Room 6's bays, in bay order from the last
- * bay back: the SWAT van, then the patrol car. Fills out (cleared) with
+ * bay back: the SWAT truck, then the patrol car. Fills out (cleared) with
  * trophy ids from the saved trophy list. Returns out.
  */
 export function trophyCars(trophies, out = []) {
