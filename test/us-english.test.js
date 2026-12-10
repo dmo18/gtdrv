@@ -45,7 +45,8 @@ function walk(dir, out) {
 function targets() {
   const all = [];
   walk(path.join(ROOT, 'src'), all);
-  const files = all.filter((f) => f.endsWith('.js') || f.endsWith('.html'));
+  // Generated data (packed car models, scripts/pack-model.mjs) holds no text a player reads.
+  const files = all.filter((f) => (f.endsWith('.js') && !f.endsWith('.gen.js')) || f.endsWith('.html'));
   for (const d of ['public', 'docs']) {
     const ext = d === 'public' ? '.html' : '.md';
     for (const n of fs.readdirSync(path.join(ROOT, d))) if (n.endsWith(ext)) files.push(path.join(ROOT, d, n));
