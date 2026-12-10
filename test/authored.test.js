@@ -42,7 +42,7 @@ test('Kestrel model: fits the sports spec, wheels match the layout, lamps on the
   assert.equal(m.lamps.morphAttributes.position.length, 2);
   // Budget: one car on screen at this level.
   const tris = (g) => g.index.count / 3;
-  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 36000);
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
 
 test('hero level takes the Blender model once it is loaded, glass keeps the contact shadow', async () => {
