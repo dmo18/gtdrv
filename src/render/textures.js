@@ -1688,6 +1688,36 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
       g.fill();
     }
   });
+  // A cluster of leaves on clear ground, for the leaf cards round a
+  // canopy (props.js leafCards): pale (the vertex color carries the green
+  // and the shade), lighter toward the top, thinning out to a ragged edge
+  // the alpha test cuts. Its own number stream.
+  A.add('leafcard', 128, 128, (g, ge, w, h) => {
+    g.clearRect(0, 0, w, h);
+    let q = 90210;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    for (let i = 0; i < 230; i++) {
+      // Denser in the middle: a radius from the sum of two draws.
+      const a = rnd() * TAU, d = (rnd() + rnd()) * 0.5 * w * 0.46;
+      const x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.92;
+      const v = 150 + rnd() * 80 + (1 - y / h) * 30 - (d / w) * 40;
+      const l = 5 + rnd() * 5, bw = l * (0.38 + rnd() * 0.12), ang = a + (rnd() - 0.5) * 1.6;
+      g.save();
+      g.translate(x, y);
+      g.rotate(ang);
+      g.fillStyle = gray(Math.min(250, v));
+      g.beginPath();
+      g.moveTo(-l, 0);
+      g.quadraticCurveTo(0, -bw, l, 0);
+      g.quadraticCurveTo(0, bw, -l, 0);
+      g.fill();
+      // The midrib, a little darker.
+      g.strokeStyle = gray(Math.max(0, v - 40), 0.6);
+      g.lineWidth = 0.6;
+      g.beginPath(); g.moveTo(-l * 0.8, 0); g.lineTo(l * 0.8, 0); g.stroke();
+      g.restore();
+    }
+  });
   A.add('white', 64, 64, (g, ge, w, h) => {
     g.fillStyle = '#fff';
     g.fillRect(0, 0, w, h);

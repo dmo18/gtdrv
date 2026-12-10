@@ -19,6 +19,7 @@ const MAP = opt('--map', 'miami-downtown');
 const TIER = opt('--tier', 'High');
 const HOUR = Number(opt('--hour', '17'));
 const OUT = opt('--out', 'shots/district');
+const WAIT = opt('--wait', '4000');
 const QUALITY = { Low: 0.75, Normal: 1, High: 1.25 };
 // name: [x, z, heading, lift (0: chase camera), look distance]
 const SPOTS = {
@@ -28,6 +29,7 @@ const SPOTS = {
   'flagler-street': [-1100, 780, 0, 0, 0],
   'wynwood-air': [-1500, -2400, 0.3, 150, 260],
   'park-trees': [-700, 300, 1.2, 0, 0],
+  'tree-cluster': [-753, 673, 0, 0, 0],
 };
 const want = args.filter((a) => !a.startsWith('-'));
 await buildGame({ minify: false });
@@ -36,6 +38,7 @@ await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.log('pageerror', String(e)));
+await page.addInitScript(([w]) => { window.__shotWait = w; }, [WAIT]);
 await page.addInitScript(([s]) => { try { localStorage.setItem('rustwater.save.v1', s); } catch { /* none */ } },
   [JSON.stringify({ version: 4, settings: { quality: QUALITY[TIER], qualityChosen: true, qualityBenchmarked: true, liveTime: false, timeOfDay: HOUR } })]);
 await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=${MAP}`);
@@ -62,7 +65,7 @@ for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
     if (g.snapCam) g.snapCam();
     g.daynight.setWeather('clear', true);
     g.daynight.setHour(hour);
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, Number(window.__shotWait || 4000)));
     g.daynight.setHour(hour);
     g.loop.stop();
     g.graphics.refreshEnvironment();
@@ -74,7 +77,9 @@ for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
       g.camera.updateMatrixWorld();
       g.renderFrame(0);
     }
-    const out = { x: Math.round(g.player.x), z: Math.round(g.player.z), calls: g.graphics.calls, triangles: g.graphics.triangles };
+    let trees = 0;
+    g.scene.traverse((o) => { if (o.isBatchedMesh && o.visible) trees += o._instanceInfo ? o._instanceInfo.filter((i) => i.active && i.visible).length : 0; });
+    const out = { x: Math.round(g.player.x), z: Math.round(g.player.z), calls: g.graphics.calls, triangles: g.graphics.triangles, trees };
     return out;
   }, [x, z, heading, lift, look, HOUR]);
   await page.screenshot({ path: `${OUT}/${name}.png` });
