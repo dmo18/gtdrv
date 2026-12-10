@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.39.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
+## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
 Still wrong:
 - Not played on a phone. No land airfield on South Beach (no room in the slice); the plane here is the seaplane. The bay side past Alton Road is the slice's cut edge (plain land), so no marina was put there.
 What:
