@@ -290,6 +290,19 @@ function targetRoad(city, tx, tz) {
   }
   return te;
 }
+// A one-way entered against its arrows to a target stopped on it within
+// WRONG_NEAR m of that end (siren on): a unit on Ocean Drive went round
+// the block for a player stopped 50 m down it, facing it, and the star
+// ran out (South Beach L1 seed 15).
+const WRONG_NEAR = 70;
+function wrongIn(T, n, along) {
+  return T.oneway && n === T.b && TV.x * TV.x + TV.z * TV.z < 4 && T.length - along < WRONG_NEAR;
+}
+// Is edge id, entered from node `from` against its arrows, the way to a
+// stopped target on it close by?
+function wrongNear(city, id, from, tx, tz) {
+  return targetRoad(city, tx, tz) === id && wrongIn(city.edges[id], from, routeAlong);
+}
 function routeFirst(city, S, X, tx, tz) {
   const te = targetRoad(city, tx, tz);
   if (te < 0) return -1;
@@ -307,7 +320,7 @@ function routeFirst(city, S, X, tx, tz) {
   // At an end of the target's road with the target driving away from it:
   // straight on after it (the search only counts ways that start with
   // another road, and found a way round the block to its far end).
-  if ((S === T.a || S === T.b) && te !== X && canDrive(T, S) && head !== S) {
+  if ((S === T.a || S === T.b) && te !== X && (canDrive(T, S) || wrongIn(T, S, along)) && head !== S) {
     best = S === T.a ? along : T.length - along;
     bestFirst = te;
   }
@@ -325,7 +338,7 @@ function routeFirst(city, S, X, tx, tz) {
       best = k + along;
       bestFirst = r.first[u];
     }
-    if (u === T.b && canDrive(T, T.b) && k + T.length - along < best && r.first[u] >= 0) {
+    if (u === T.b && (canDrive(T, T.b) || wrongIn(T, T.b, along)) && k + T.length - along < best && r.first[u] >= 0) {
       best = k + T.length - along;
       bestFirst = r.first[u];
     }
@@ -422,7 +435,7 @@ function attach(cop, v, tx, tz) {
     const cb = Math.hypot(a.x - tx, a.z - tz) + (dot > 0 ? 40 : 0);
     from = ca <= cb ? e.a : e.b;
   }
-  if (!canDrive(e, from)) from = otherEnd(e, from); // a one-way its way
+  if (!canDrive(e, from) && !wrongNear(city, be, from, tx, tz)) from = otherEnd(e, from); // a one-way its way
   cop.e = be;
   cop.f = from;
   cop.t = otherEnd(e, from);
@@ -1246,6 +1259,10 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // back it swung its tail over the curb of a narrow street, C3).
     c.steer = cop.revStraight ? 0 : -steer;
     c.brake = sp > 0.8 ? 1 : 0.8;
+    // (A three-point turn: into reverse as soon as it stops, without the
+    // half second a driver's foot rests on the brake: the turn round took
+    // 4.6 s, 0.6 of it standing still.)
+    if (cop.kturn && sp < 0.3) v.revHold = 0;
     // At a walk: on full reverse pedal a cruiser backed off at 10 m/s (C3 round 4).
     if (sp < -REV_V) {
       c.brake = 0;

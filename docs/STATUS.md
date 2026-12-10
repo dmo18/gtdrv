@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.40.2 (2026-12-10): police turn round quicker and come down a one-way
+Still wrong:
+- Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. L2 seed 6 there: two cruisers jam each other turning round at a junction mouth.
+- South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
+What:
+- A three-point turn goes into reverse as soon as the car stops (it stood 0.6 s on the brake first, the hold meant for a player's foot): bay map L1 seed 6 at the wheel now 14.8 s (was 15.4).
+- A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
+
 ## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
 Still wrong:
 - Not played on a phone. Two South Beach cases still go round the block: a player stopped ahead on a one-way that runs toward the unit (L1 seed 15), and one on a cross street off to the side (L1 seed 16). On the widened bay map (0.40.0) a unit 50 m past the player now arrives in 14 to 18 s (was 25 to 28 s), a little over the 15 s that test/police-stop.test.js asks.
