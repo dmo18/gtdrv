@@ -720,10 +720,21 @@ export function playerLockCurvature(spec, u) {
 //   squeal     tire noise from this multiple of the peak slip
 //   rollK / pitchK  body roll and dive/squat over the class table, drawn
 //   rollHz / rollZeta  the body's spring: frequency and damping ratio
+//   cornerIn / cornerR / cornerUse / cornerDecel / cornerV0  corner assist
+//              (owner 2026-12-10 "turn the wheel all the way, still can't
+//              clear the corner"): past cornerIn of the wheel the car
+//              holds the speed at which the asked turn fits in the grip
+//              (full wheel: a cornerR m radius at cornerUse of the grip).
+//              Over it the gas is cut and the speed scrubs off at up to
+//              cornerDecel g (not through the tires, so the nose keeps
+//              its bite); under it the gas only tops the speed up to it.
+//              Off with the handbrake, below cornerV0 m/s and for
+//              controls.cornerAssist === false (the bench's tire runs).
 export const REAL = Object.freeze({
   gripK: 1.6, apF: 0.11, apR: 0.095, heavyAp: 0.02, fall: 0.12, relax: 0.3, lockDeg: 40, kinV: 7, loadSens: 0.15, rollFront: 0.6, latLag: 8,
   ask: 1.04, turnK: 8, lockRate: 14, returnRate: 16, escK: 15, escBeta: 0.08, escBetaK: 40, rearKeep: 0.2, escHold: 0.8, counter: 0.6, betaAllow: 0.06, squeal: 0.85,
   rollK: 0.95, pitchK: 1, rollHz: 1.35, rollZeta: 0.42,
+  cornerIn: 0.55, cornerR: 7, cornerUse: 0.85, cornerDecel: 0.55, cornerV0: 4,
 });
 // Is the Real road model driving this car? Only the player's four-wheel car
 // (controls flagged steerShape), never a service vehicle or a bike.
@@ -1124,6 +1135,21 @@ export function stepVehicle(v, controls, dt, world) {
   }
   v.steerAngle = delta;
   const cd = Math.cos(delta), sd = Math.sin(delta);
+  // Real corner assist (see REAL.cornerIn): the speed the asked turn fits.
+  let assistF = 0;
+  v.cornerAssist = 0;
+  if (real && !handbrake && !v.wrecked && vf0 > REAL.cornerV0 && controls.cornerAssist !== false) {
+    const q = v.steer < 0 ? -v.steer : v.steer;
+    if (q > REAL.cornerIn) {
+      const w = (q - REAL.cornerIn) / (1 - REAL.cornerIn);
+      const vC = Math.sqrt(muLat * fLat * G * REAL.cornerUse * REAL.cornerR / w);
+      if (vf0 > vC) {
+        throttle = 0;
+        assistF = m * G * REAL.cornerDecel * Math.min(1, (vf0 - vC) / 2) * w;
+        v.cornerAssist = w;
+      } else if (throttle > 0) throttle *= clamp((vC - vf0) / 2, 0, 1);
+    }
+  }
 
   // ---- Gearbox (automatic). Reverse engages from near standstill; after
   // a stop under brake the car first holds still for REV_HOLD seconds.
@@ -1343,7 +1369,7 @@ export function stepVehicle(v, controls, dt, world) {
         frx = fxr;
         slideR = Math.max(slideR, Math.abs(xR));
       }
-      const fx = ffx + frx - drag * vf - roll;
+      const fx = ffx + frx - drag * vf - roll - (vf > 0 ? assistF : 0);
       const fy = ffy + fry - drag * vl;
       const mz = a * ffy - b * fry + escMz;
       const ax = fx / m, ayN = fy / m;

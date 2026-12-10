@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.45.6 (2026-12-10): full wheel clears a city corner
+Still wrong:
+- Not played on a phone.
+What:
+- Owner: "you turn the wheel all the way, but you still can't clear the corner". Cause: in Real the gas held through a corner kept speeding the car up (in at 15 mph, out at 32 mph on a 15 m arc; at 25 mph the 90 degree turn took 23 m on and 28 m across).
+- Corner assist in Real (`src/entities/vehicle.js` REAL.cornerIn/cornerR/cornerUse/cornerDecel): past 55 % of the wheel the car holds the speed at which the asked turn fits the grip (full wheel: a 7 m radius, about 19 mph for a sedan). Over it the gas is cut and speed scrubs off at up to 0.55 g outside the tires (the nose keeps its bite); under it the gas tops up only to that speed. Off with the handbrake. Now a 30 mph full-gas corner points down the cross street after about 10 m on and 8 m across.
+- Lane changes, slalom and highway thumb tests unchanged (the assist only starts past 55 % of the wheel). The bench's steady-turn runs switch it off (`controls.cornerAssist = false`) to measure the tires alone.
+- Test `test/city-corner.test.js`: six cars, 15 to 30 mph, gas held or lifted, full lock must reach 90 degrees within 12 m on and 12 m across (old code: 10.5 m on, 15.5 m across at 15 mph).
+
 ## 0.45.5 (2026-12-10): running a roadblock pays
 Still wrong:
 - Not played on a phone.
