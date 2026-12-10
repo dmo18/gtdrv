@@ -4,7 +4,8 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.40.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
+
+## 0.41.1 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
 Still wrong:
 - Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
 - A stunt ramp's run-up and the first run's lane are now only cleared out of sight, so a car the player can see may stay in the lane.
@@ -15,6 +16,18 @@ What:
 - Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m), police patrol spawns and the lane sweeps of the first run and the jump ramps (events.js clearAhead, by the picture alone: a low wall in the collision does not hide a car). After: 0 appeared, 0 vanished on the same 600 m.
 - Start overlap, reproduced: Continue (and the menu's New game) skipped the quiet start, so the title's seeded street cars and the start fill of parked cars stood against the player's car (3.1 m off). Now every start runs the quiet start, and any vehicle whose body comes within 2.5 m of the player's car goes (`src/core/spawnclear.js clearAroundCar`; the player's own saved cars and safehouse cars stay). Parked cars and garage cars are never put down where their footprint meets any vehicle (`carOnSpot`, a heading box test), and staged cars test parked cars by footprint instead of a 2.6 m circle.
 - Tests: `test/popin.test.js` (90 s drives on Miami Beach with full collision: no traffic or parked car made or taken away in sight, none on another vehicle; Continue in a car with cars stuck on both sides clears them; New game clears the start spot). 5 of its 7 tests fail on 0.38.2. loop-systems first-run tests now expect a queue in plain sight to stay until it is out of sight.
+
+## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
+
+What:
+- The owner asked for cars like the reference shots and chose "build our own in Blender". The Kestrel (sports) is now a Blender model made by script (scripts/blender/kestrel.py): a subdivided body with creased shoulder and greenhouse lines, cut wheel arches with liners, slim headlamps, a full-width tail lamp bar with wrap-round ends, twin exhausts, intakes, mirrors, a cabin with bucket seats, dash and wheel, and a concave split-spoke wheel (center cap, lug nuts) with a low-profile tire, brake disc and red caliper. Ambient occlusion is baked into the vertex colors. About 19k body triangles after a light decimate, one car on screen.
+- It is the Kestrel you drive on Normal and High and the Kestrel in the showroom picture (render/authored.js, vehiclemesh.js heroEntry). Traffic, far levels and Low keep the procedural cars. The model loads after the first frame as its own chunk.
+- Showroom car picture is a dark studio: near-black backdrop, a warm spotlight beam and pool, glass floor reflection, vignette, stronger key light and a low fill.
+- docs/MODELS.md: the pipeline. test/authored.test.js: pack and decode, the model fits the spec and the wheel layout, lamps on the atlas cells, the hero swap with the contact shadow kept.
+
+- The start car, the Brigham (sedan), is built in Blender too (scripts/blender/brigham.py on the Kestrel's kit): long hood, notchback trunk, chrome-framed grille, chrome belt line and handles, B pillar, front and rear seats.
+
+Next: sharper Kestrel design lines and wheels, then the rest of the player cars.
 
 ## 0.40.1 (2026-12-10): police turn back for a player who stops behind them
 Still wrong:

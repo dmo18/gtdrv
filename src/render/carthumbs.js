@@ -23,39 +23,56 @@ import { createCarMirror } from './carmirror.js';
 
 export const THUMB_LAYER = 6;
 const DOWN = -600; // m: where the car stands for its picture
-// A studio picture: a deep plum backdrop, the car mirrored in a black glass floor that fades away from it,
-// a soft glow behind it, lit by a key light high on the camera's left and the sky light as the fill (the
-// room's own two lights turned for the picture and put back; the rim is the studio reflection map).
-const BG = new THREE.Color().setHex(0x1b0f2c, THREE.SRGBColorSpace);
-const KEY_DIR = new THREE.Vector3(0.62, 0.74, 0.5).normalize(), KEY_I = 3.6, FILL_I = 1.3;
+// A studio picture (owner 2026-12-10, reference shots of car-select screens: a dark showroom, a spotlight,
+// a reflective floor): a near-black plum backdrop, the car mirrored in a black glass floor that fades away
+// from it, a warm spotlight pool on the floor under it, a soft beam from
+// above and a vignette. Lit by a strong key light high on the camera's left and a low fill (the room's own
+// two lights turned for the picture and put back; the rim is the studio reflection map).
+const BG = new THREE.Color().setHex(0x0e0818, THREE.SRGBColorSpace);
+const KEY_DIR = new THREE.Vector3(0.55, 0.8, 0.45).normalize(), KEY_I = 4.4, FILL_I = 0.75;
 const _box = new THREE.Box3(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 const vp = new THREE.Vector4(), sci = new THREE.Vector4(), keepClear = new THREE.Color();
 const keep = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), col: new THREE.Color(), i: 0, hi: 0, hc: new THREE.Color(), hg: new THREE.Color() };
-// The 2D finish, made once (unit gradients drawn through a transform): the glow and the floor's fade.
-let glowG = null, floorG = null;
+// The 2D finish, made once (unit gradients drawn through a transform).
+let beamG = null, poolG = null, floorG = null, vigG = null;
 function finish(ctx, W, H, gy) {
-  if (!glowG) {
-    glowG = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    glowG.addColorStop(0, 'rgba(255, 120, 150, 0.1)');
-    glowG.addColorStop(0.45, 'rgba(91, 42, 134, 0.14)');
-    glowG.addColorStop(1, 'rgba(43, 21, 80, 0)');
+  if (!beamG) {
+    beamG = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    beamG.addColorStop(0, 'rgba(255, 236, 214, 0.2)');
+    beamG.addColorStop(0.6, 'rgba(255, 236, 214, 0.06)');
+    beamG.addColorStop(1, 'rgba(255, 236, 214, 0)');
+    poolG = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    poolG.addColorStop(0, 'rgba(255, 226, 196, 0.34)');
+    poolG.addColorStop(0.5, 'rgba(255, 150, 140, 0.12)');
+    poolG.addColorStop(1, 'rgba(91, 42, 134, 0)');
     floorG = ctx.createLinearGradient(0, 0, 0, 1);
-    floorG.addColorStop(0, 'rgba(27, 15, 44, 0.42)');
-    floorG.addColorStop(0.55, 'rgba(27, 15, 44, 0.86)');
-    floorG.addColorStop(1, 'rgba(20, 10, 34, 0.98)');
+    floorG.addColorStop(0, 'rgba(14, 8, 24, 0.3)');
+    floorG.addColorStop(0.6, 'rgba(14, 8, 24, 0.82)');
+    floorG.addColorStop(1, 'rgba(10, 5, 18, 0.97)');
+    vigG = ctx.createRadialGradient(0, 0, 0.35, 0, 0, 1);
+    vigG.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vigG.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
   }
   ctx.save();
-  // the glow behind the car (screen: lights the backdrop, barely the car)
-  ctx.globalCompositeOperation = 'screen';
-  ctx.setTransform(W * 0.62, 0, 0, H * 0.7, W * 0.5, gy - H * 0.18);
-  ctx.fillStyle = glowG;
-  ctx.fillRect(-1, -1, 2, 2);
   // the glass floor: the reflection fades out downward
-  ctx.globalCompositeOperation = 'source-over';
   const fy = Math.min(H - 2, Math.max(0, gy));
   ctx.setTransform(W, 0, 0, Math.max(1, H - fy), 0, fy);
   ctx.fillStyle = floorG;
   ctx.fillRect(0, 0, 1, 1);
+  // the spotlight: a beam down from the top, a pool on the floor (screen: lights the floor and the
+  // backdrop, the dark car body barely)
+  ctx.globalCompositeOperation = 'screen';
+  ctx.setTransform(W * 0.32, 0, 0, Math.max(1, gy * 1.15), W * 0.5, 0);
+  ctx.fillStyle = beamG;
+  ctx.fillRect(-1, 0, 2, 1);
+  ctx.setTransform(W * 0.48, 0, 0, H * 0.16, W * 0.5, fy);
+  ctx.fillStyle = poolG;
+  ctx.fillRect(-1, -1, 2, 2);
+  // the vignette
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(W * 0.75, 0, 0, H * 0.95, W * 0.5, H * 0.45);
+  ctx.fillStyle = vigG;
+  ctx.fillRect(-2, -2, 4, 4);
   ctx.restore();
 }
 
@@ -78,6 +95,7 @@ export function createCarThumbs(renderer, scene, lights) {
     if (k === key && mesh) return true;
     drop();
     car = createVehicle(specId, 0, 0, 0, null);
+    car.driver = 'player'; // the hero level (vehiclemesh.js heroEntry): the finest model the tier allows
     if (!car) return false;
     car.color = color;
     car.y = car.py = DOWN;
