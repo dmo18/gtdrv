@@ -29,6 +29,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/redtail.gen.js | Redtail muscle coupe mesh | scripts/blender/redtail.py | Palmjacked team | Original | 2026-12-10 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.
