@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.42.0 (2026-12-10): Kestrel v2, shut lines on both cars, blueprint sheets, asset license audit
+Still wrong:
+- Owner: the Blender cars are "not nearly close" to real. This round is a step, not the bar. Owner input (04:33 UTC): every car in every style (exotic, muscle, 80s Miami, modern) plus wild ones people share; lights, grilles, windows and proportions all need work, wheels less; next car a SWAT police SUV.
+- In game the paint still looks flat at noon (reflections are next).
+What:
+- Owner: no purchases and no sign-ups, so the cars stay our own Blender scripts. Kestrel redesigned (scripts/blender/kestrel.py): waist and wider rear haunches, side glass leaning in, hood ridges, thin LED headlight blades over twin lenses and a vertical fang, a trapezoid mouth with corner ducts and a splitter, full-width tail bar, quad exhausts and diffuser fins, five-spoke wheels, tighter wheel arches.
+- Shut lines cut into the finished body (kestrel.gaps / cut_gaps): doors, front lid, engine lid on the Kestrel; four doors, hood and trunk on the Brigham. Decimation keeps material edges (window outlines) in place.
+- Fixed: a black bow-tie on the doors (the cabin door panels poked through the skin) and blackened doors from the AO bake (cabin now hidden while the outside bakes).
+- scripts/blender/blueprint.py draws a blueprint sheet (side, top, body plan) from the same lines the model is built from.
+- docs/ASSET_LICENSES.md lists every shipped asset and its license; test/asset-licenses.test.js fails on an unlisted asset or an NC/ND/SA license (owner: nothing that risks the Play Store). Dropped a committed __pycache__ file.
+
 ## 0.41.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
 Still wrong:
 - Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
