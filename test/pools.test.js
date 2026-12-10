@@ -41,3 +41,14 @@ test('pools: no lot feature stands in a ground pool', () => {
   }
   assert.ok(checked > 10, `lots by a pool ${checked}`);
 });
+
+test('map trees: palms and trees from the map stand in the city, off parking lots and roads', () => {
+  const T = city.furniture.filter((f) => f.osm);
+  assert.ok(T.length > 500, `map trees ${T.length}`);
+  for (const f of T) {
+    assert.equal(f.type, f.osm === 1 ? 'palmtree' : 'streettree');
+    // (Settling off the road can nudge a tree up to 2 m, onto a waterfront edge at most.)
+    assert.ok(!['carpark', 'works', 'beach', 'site', 'airfield'].includes(city.lotTypeAt(f.x, f.z)), `tree in a ${city.lotTypeAt(f.x, f.z)}`);
+  }
+  assert.ok(T.some((f) => f.osm === 1) && T.some((f) => f.osm === 2));
+});

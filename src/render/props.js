@@ -1001,7 +1001,7 @@ export function addProps(C, own = null, side = true, lists = null) {
     const ay = y + 0.012;
     switch (f.type) {
       case 'streettree':
-        if (MT && streetPalm(x, z)) palm(x, z, 7 + v * 4, 0);
+        if (MT && f.osm !== 2 && streetPalm(x, z)) palm(x, z, 7 + v * 4, 0);
         else tree(x, z, 5 + v * 3, 0, false);
         // Tree pit: a square of bare earth in the sidewalk.
         if (y > 0) C.decal.at(x, z).flatRect(x - 0.7, z - 0.7, x + 0.7, z + 0.7, y + 0.015, 0x6a5a48, C.DR.stain1);

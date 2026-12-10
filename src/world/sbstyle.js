@@ -313,7 +313,7 @@ export function applyDistrictStyles(city, buildings, rngAt, glassTints) {
   }
   // Street trees by district: palms or shade trees, never both on a block.
   for (const f of city.furniture || []) {
-    if ((f.type !== 'streettree' && f.type !== 'palmtree') || !styled(city, f.x, f.z)) continue;
+    if ((f.type !== 'streettree' && f.type !== 'palmtree') || f.osm || !styled(city, f.x, f.z)) continue;
     f.type = SB_DISTRICTS[at(f.x, f.z)].tree === 'palm' ? 'palmtree' : 'streettree';
   }
 }

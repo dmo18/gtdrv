@@ -33,6 +33,10 @@ roof. Nothing else in the file changes. Then `node scripts/split-map.mjs`
 (pools are cut to each region like buildings). The world (`city.pools`,
 `city.roofPools`) puts a pool whose middle lies in a box 4 m or taller on
 that roof; the others are on the ground, and lot features keep off them.
+The same script writes `palms` and `trees` (OSM `natural=tree` nodes, a
+palm by leaf_type, genus or family; flat decimeter pairs, cut per region
+like `signals`): world/miami.js stands them as street furniture (`osm` 1
+palm, 2 other) where a tree can stand.
 Map data (c) OpenStreetMap contributors, ODbL.
 `node scripts/building-looks.mjs` prints the tag coverage of four areas
 and compares well-known buildings' data with what the build makes.

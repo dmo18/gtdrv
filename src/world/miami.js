@@ -12,7 +12,8 @@ import { roadProfile, pairDivided, harmonizeStreets, divideOf, isLocalClass, PED
 import { buildRoadGeo, onJunction, curbsAt } from './junctions.js';
 import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
-import { makeBeachStrip } from './sbbeach.js';
+import { makeBeachStrip, inStripBox } from './sbbeach.js';
+import { underWalk } from './landmarkshapes.js';
 import { applyDistrictStyles } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
@@ -4159,6 +4160,22 @@ export function createMiamiCity(data, opts = {}) {
 
   // ---- 10. Curb parking, lamps, street trees, signals. ----
   const parkingSpots = [], props = [], furniture = [], signals = [];
+  // The map's trees by MAP_TREE_CELL m cell (flat x, z pairs), for mapTreeNear.
+  const MAP_TREE_CELL = 20, MAP_TREE_GAP = 12, mapTreeCells = new Map();
+  const MAP_TREE_OFF = new Set(['carpark', 'works', 'beach', 'wateredge', 'site', 'airfield']);
+  const mapTreeNear = (x, z, r) => {
+    if (!mapTreeCells.size) return false;
+    const i0 = Math.floor((x - r) / MAP_TREE_CELL), i1 = Math.floor((x + r) / MAP_TREE_CELL);
+    const j0 = Math.floor((z - r) / MAP_TREE_CELL), j1 = Math.floor((z + r) / MAP_TREE_CELL);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const c = mapTreeCells.get(i * 100003 + j);
+        if (!c) continue;
+        for (let k = 0; k < c.length; k += 2) if ((c[k] - x) * (c[k] - x) + (c[k + 1] - z) * (c[k + 1] - z) <= r * r) return true;
+      }
+    }
+    return false;
+  };
   // Where each lamp, tree, signal and stop sign was meant to stand (edge,
   // side, d, m from the curb, slide): world/streetscape.js settles them on
   // the real profile once the city is made (no rng there).
@@ -4230,6 +4247,24 @@ export function createMiamiCity(data, opts = {}) {
         break;
       }
     }
+    // Trees from the map (data.palms, data.trees: OpenStreetMap
+    // natural=tree, scripts/fetch-pools.mjs) stand where they are: a palm
+    // ('palmtree') or another tree ('streettree', osm 2: never drawn as a
+    // palm). Where the map has trees, the made-up street trees keep
+    // MAP_TREE_GAP m off them (the map's own street trees replace them).
+    for (let t = 0; t < 2; t++) {
+      const list = t ? data.trees : data.palms;
+      if (!Array.isArray(list)) continue;
+      for (let i = 0; i + 1 < list.length; i += 2) {
+        const x = list[i] / 10, z = list[i + 1] / 10;
+        if (!inCrop(x, z) || inBuilding(x, z, 0.5) || onOtherRoad(x, z, null, 2.5)) continue;
+        const h = Math.imul((list[i] * 73856093) ^ (list[i + 1] * 19349663), 0x9e3779b1) >>> 0;
+        furniture.push({ type: t ? 'streettree' : 'palmtree', x, z, rot: (h % 6283) / 1000, q: 0, v: ((h >>> 13) % 1000) / 1000, osm: t ? 2 : 1 });
+        const key = Math.floor(x / MAP_TREE_CELL) * 100003 + Math.floor(z / MAP_TREE_CELL);
+        const c = mapTreeCells.get(key);
+        if (c) c.push(x, z); else mapTreeCells.set(key, [x, z]);
+      }
+    }
     const TREE_P = { downtown: 0.55, midtown: 0.5, residential: 0.7, beach: 0.7, docks: 0.08, industrial: 0.1, park: 0.7, airfield: 0 };
     for (let eIdx = 0; eIdx < edges.length; eIdx++) {
       const e = edges[eIdx];
@@ -4245,6 +4280,8 @@ export function createMiamiCity(data, opts = {}) {
           const lo = (e.off || 0) + side * (half + 1.15);
           const x = a.x + e.ux * d + rx * lo, z = a.z + e.uz * d + rzv * lo;
           if (!blockAt(x, z) || inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5)) continue;
+          // (The draws a tree takes are still taken: the trees after it stay as they were.)
+          if (mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
           furniture.push(spec({ type: 'streettree', x, z, rot: dr.range(0, TAU), q: 0, v: dr.next() }, eIdx, side, d, 1.15));
         }
       }
@@ -5035,7 +5072,7 @@ export function createMiamiCity(data, opts = {}) {
   }
   const city = {
     map: 'miami',
-    pools, roofPools,
+    pools, roofPools, mapTreeNear,
     fpNames,
     // The map id (world/maps.js): the region's id, or 'miami' for the
     // whole box (and the test crops). `region`: the region object, null
@@ -5093,6 +5130,18 @@ export function createMiamiCity(data, opts = {}) {
     city.lotGrid = L.lotGrid;
     city.lotAt = L.lotAt;
     city.lotTypeAt = L.lotTypeAt;
+    // The map's trees (osm) only where a tree can stand in the game: not on
+    // a lot cars drive or park on, a beach or a waterfront edge, not in a landmark's
+    // walkway, not in the South Beach strip (its kit plants its own).
+    {
+      let n = 0;
+      for (let k = 0; k < furniture.length; k++) {
+        const f = furniture[k];
+        if (f.osm && (MAP_TREE_OFF.has(city.lotTypeAt(f.x, f.z)) || inStripBox(f.x, f.z) || underWalk(city, f.x, f.z))) continue;
+        furniture[n++] = f;
+      }
+      furniture.length = n;
+    }
     // Parking lot bays: some of each parking lot's bays are parking spots (the
     // parked-car system spawns a real car in each one near the player, so
     // at most 3 per lot and never over 60 %), chosen by the lot seed; the
