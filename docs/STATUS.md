@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.37.0 (2026-12-10): swimming pools from the real map, on roofs and in the courts
+
+What:
+- 661 outdoor pools from OpenStreetMap (`leisure=swimming_pool`, scripts/fetch-pools.mjs, ODbL) are drawn where they really are. A pool inside a building footprint 4 m or taller sits on that roof, with a deck, coping and, on Normal and High, loungers in the palette colors. The others sit on the ground with a coping, and trees, beds and parking bays in that lot keep off the water.
+- No random pools on the real map. A city with no pool data at all (a test or stand-in map) gets a sparse 8 % of beach blocks.
+- No new material: the water and decks draw with the building colors on every tier.
+
+Still wrong:
+- Pools are drawn as their area-sized box, not their exact free-form outline.
+- OSM has few pools mapped along Collins Avenue, so those roofs stay plain.
 ## 0.36.1 (2026-12-10): sound comes back on the first resume
 Still wrong:
 - Not reproduced on a phone: desktop Chromium kept its sound either way. The fix removes the step that failed.

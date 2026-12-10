@@ -57,7 +57,7 @@ export function nearCrop(feature, crop, m = SPLIT_MARGIN) {
 // Feature lists cut to the crop (plus SPLIT_MARGIN); the others (coast,
 // water, labels: small) are kept whole. Signal and stop points (flat
 // decimeter pairs) are cut the same way.
-const CUT = new Set(['roads', 'buildings', 'parks', 'parking', 'beaches', 'piers', 'slipways', 'barriers']);
+const CUT = new Set(['roads', 'buildings', 'parks', 'parking', 'beaches', 'piers', 'slipways', 'barriers', 'pools']);
 const POINTS = new Set(['signals', 'stops']);
 function cutPoints(v, crop, m = SPLIT_MARGIN) {
   const out = [];

@@ -24,6 +24,16 @@ polyline (23,691 of 23,694 exactly, 2 by centroid within 3 m and area
 within 20 %, 1 unmatched). Then `node scripts/split-map.mjs`. A height
 filled from open data (`hs`, see "Heights from open data") is kept by
 `--looks`.
+
+Pools only (2026-12-10): `node scripts/fetch-pools.mjs` reads the OSM API
+map call in 0.01 degree tiles (cache `build/osm-cache-pools/`) and sets
+`pools` in `miami.json`: every outdoor `leisure=swimming_pool` way (661),
+`{ p }` in the buildings' delta-decimeter form, `r: 1` when tagged on a
+roof. Nothing else in the file changes. Then `node scripts/split-map.mjs`
+(pools are cut to each region like buildings). The world (`city.pools`,
+`city.roofPools`) puts a pool whose middle lies in a box 4 m or taller on
+that roof; the others are on the ground, and lot features keep off them.
+Map data (c) OpenStreetMap contributors, ODbL.
 `node scripts/building-looks.mjs` prints the tag coverage of four areas
 and compares well-known buildings' data with what the build makes.
 
