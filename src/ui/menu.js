@@ -889,7 +889,7 @@ export function createMenu(root, game, economy) {
         min: 50, max: 150, step: 5, dflt: 1, toUi: (v) => Math.round(v * 100),
         fromUi: (v) => Math.max(0.5, Math.min(1.5, v / 100)), text: (v) => v + '%',
       }));
-      body.appendChild(segRow('Handling', [['arcade', 'Arcade'], ['sim', 'Sim']], s.handling, 'handling', (id) => { settings().handling = id; commit(); render(); }));
+      body.appendChild(segRow('Handling', [['real', 'Real'], ['arcade', 'Arcade'], ['sim', 'Sim']], s.handling, 'handling', (id) => { settings().handling = id; commit(); render(); }));
       body.appendChild(goRow('Handling lab', PRESET_LABELS[validPreset(s.handlingPreset)], 'handlinglab', 'handlinglab'));
       body.appendChild(toggleRow('Left-handed', 'leftHanded'));
       body.appendChild(toggleRow('Invert flying stick', 'invertPitch'));
