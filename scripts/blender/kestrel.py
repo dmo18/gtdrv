@@ -35,6 +35,7 @@ MATS = {
     'tail': ('GLOW', (0.75, 0.02, 0.02)),
     'tail_lens': ('TRIM', (0.32, 0.008, 0.01)),
     'tire': ('RUBBER', (0.022, 0.022, 0.024)),
+    'tire_hi': ('RUBBER', (0.045, 0.045, 0.048)),
     'rim': ('ALLOY', (0.2, 0.205, 0.215)),
     'disc': ('CHROME', (0.22, 0.22, 0.23)),
     'caliper': ('TRIM', (0.6, 0.06, 0.03)),
@@ -432,7 +433,7 @@ def build_cabin():
     parts = []
     parts.append(box_part('tub', 'cabin', (-0.05, 0, 0.3), (2.3, 1.5, 0.16), 0.04, 0))
     parts.append(box_part('wall', 'cabin', (-0.62, 0, 0.7), (0.08, 1.4, 0.6), 0.02, 0))
-    parts.append(box_part('dash', 'cabin', (1.02, 0, 0.78), (0.4, 1.5, 0.2), 0.06, 1))
+    parts.append(box_part('dash', 'cabin', (0.9, 0, 0.7), (0.4, 1.45, 0.16), 0.06, 1))
     for s in (1, -1):
         y = s * 0.36
         parts.append(box_part('seat', 'seat', (0.27, y, 0.44), (0.5, 0.48, 0.14), 0.05, 1))
@@ -469,7 +470,7 @@ def lathe(bm, prof, seg, mat_index, x0=0.0, closed=False):
 def build_wheel():
     """One wheel at the origin, axle along Y, outer face toward -Y (the game mirrors it per side)."""
     me = bpy.data.meshes.new('wheel')
-    names = ['tire', 'rim', 'disc', 'caliper', 'trim']
+    names = ['tire', 'rim', 'disc', 'caliper', 'trim', 'tire_hi']
     mat_slots(me, names)
     bm = bmesh.new()
     h = TW / 2
@@ -481,32 +482,55 @@ def build_wheel():
         a = math.pi * t
         tp.append((rr + 0.01 + (WR - rr - 0.01) * (0.55 + 0.45 * math.sin(a)) ** 0.35, -h + TW * (0.5 - 0.5 * math.cos(a))))
     tp = [(rr - 0.005, -h + 0.02)] + tp + [(rr - 0.005, h - 0.02)]
-    lathe(bm, tp, 48, 0)
+    rings = lathe(bm, tp, 48, 0)
+    # the outer sidewall's raised band (lettering) a little lighter; the tread in alternating blocks
+    for j in range(len(rings) - 1):
+        for i in range(48):
+            v = rings[j][i]
+            for f in v.link_faces:
+                if f.material_index != 0:
+                    continue
+                cy = sum(w.co.y for w in f.verts) / 4
+                cr = sum(math.hypot(w.co.x, w.co.z) for w in f.verts) / 4
+                if cr > WR - 0.012 and (i % 2) == 0:
+                    f.material_index = 5
+                elif cy < -h + 0.06 and rr + 0.025 < cr < WR - 0.03:
+                    f.material_index = 5
     # rim barrel and lip
     lathe(bm, [(rr, -h + 0.02), (rr + 0.012, -h + 0.03), (rr, -h + 0.04), (rr - 0.02, -h + 0.07), (rr - 0.02, h - 0.03), (rr, h - 0.02)], 48, 1)
     # brake disc and hub
     lathe(bm, [(0.05, -h + 0.13), (0.2, -h + 0.13), (0.2, -h + 0.15), (0.05, -h + 0.15)], 32, 2)
     lathe(bm, [(0.0, -h + 0.045), (0.05, -h + 0.045), (0.06, -h + 0.07), (0.06, -h + 0.13)], 20, 1)
-    # spokes: twisted blades from hub to lip
+    # spokes: concave split spokes (a Y from each hub arm), a chamfered section, deeper at the hub
     n = SPOKES
+    sec = ((-1.0, 0.0), (-0.75, -0.012), (0.75, -0.012), (1.0, 0.0), (0.7, 0.03), (-0.7, 0.03))
+    def spoke(a0, pts):
+        rows = []
+        for (r, y, wdt, da0) in pts:
+            row = []
+            for (u, dy) in sec:
+                aa = a0 + da0 + u * wdt / r
+                row.append(bm.verts.new((r * math.cos(aa), y + dy, r * math.sin(aa))))
+            rows.append(row)
+        m = len(sec)
+        for j in range(len(rows) - 1):
+            for q in range(m):
+                f = bm.faces.new((rows[j][q], rows[j][(q + 1) % m], rows[j + 1][(q + 1) % m], rows[j + 1][q]))
+                f.material_index = 1
+                f.smooth = True
     for i in range(n):
         a = 2 * math.pi * i / n
-        prof = []
-        for (r, y, wdt) in ((0.055, -h + 0.05, 0.03), (0.13, -h + 0.035, 0.024), (rr - 0.015, -h + 0.04, 0.03)):
-            prof.append((r, y, wdt))
-        vs = []
-        for (r, y, wdt) in prof:
-            da = wdt / r
-            row = []
-            for (dd, dy) in ((-da, 0), (da, 0), (da, 0.03), (-da, 0.03)):
-                aa = a + dd + 0.12 * (r - 0.055)
-                row.append(bm.verts.new((r * math.cos(aa), y + dy, r * math.sin(aa))))
-            vs.append(row)
-        for j in range(len(vs) - 1):
-            for q in range(4):
-                f = bm.faces.new((vs[j][q], vs[j][(q + 1) % 4], vs[j + 1][(q + 1) % 4], vs[j + 1][q]))
-                f.material_index = 1
-                f.smooth = False
+        spread = math.pi / n * 0.42
+        spoke(a, ((0.06, -h + 0.085, 0.03, 0.0), (0.11, -h + 0.06, 0.026, 0.0)))
+        for side in (-1, 1):
+            spoke(a, ((0.105, -h + 0.062, 0.021, 0.0), (0.17, -h + 0.045, 0.019, side * spread * 0.6),
+                      (rr - 0.012, -h + 0.03, 0.022, side * spread)))
+    # center cap and lug nuts
+    lathe(bm, [(0.0, -h + 0.07), (0.035, -h + 0.072), (0.048, -h + 0.08), (0.06, -h + 0.09)], 24, 2)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + 0.3
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.011, radius2=0.011, depth=0.02,
+                              matrix=Matrix.Translation((0.075 * math.cos(a), -h + 0.085, 0.075 * math.sin(a))) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
     # caliper: a block over the disc, top-rear (does not turn with the wheel in reality; fine here)
     bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((-0.13, -h + 0.115, 0.1)) @ Matrix.Diagonal((0.12, 0.035, 0.09, 1)))
     for f in bm.faces:
@@ -629,6 +653,9 @@ def main():
     body = build_body()
     apply_all(body)
     liners = cut_arches(body)
+    dec = body.modifiers.new('dec', 'DECIMATE')   # a third fewer triangles, the same silhouette
+    dec.ratio = 0.68
+    apply_all(body)
     details = build_details(body)
     details += build_cabin()
     wheel = build_wheel()
