@@ -3,6 +3,7 @@
 import { createMapRenderer, createMinimap, createFullMap } from '../ui/minimap.js';
 import { storyTalking } from './tutorial.js';
 import { formatDistance } from '../core/units.js';
+import { devUnlocked } from '../core/devtools.js';
 
 const ZOOM = { foot: 110, car: 190, boat: 260, plane: 620, heli: 420 };
 const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '#ffd166', tank: '#c9b98a' };
@@ -106,8 +107,17 @@ export function createMapUi(game, uiRoot) {
   const travel = game.city.region
     ? { current: game.city.mapId, go: (id) => (game.session && game.session.travelTo ? game.session.travelTo(id) : '') }
     : null;
+  // The developer teleport (hidden unlock in About, core/devtools.js): on once unlocked on this phone.
+  const localStore = () => {
+    try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
+  };
+  const teleport = {
+    on: () => devUnlocked(localStore()),
+    go: (x, z) => (game.teleportPlayer ? game.teleportPlayer(x, z) : 'Teleport is not ready'),
+  };
   const fullMap = createFullMap(uiRoot, renderer, {
     travel,
+    teleport,
     routeInfo,
     northUp: settings().mapNorthUp === true,
     onNorthUp(on) {

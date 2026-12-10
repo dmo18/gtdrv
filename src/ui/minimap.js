@@ -619,6 +619,11 @@ const MAP_CSS = `
 .rw-map-card .rw-ui-btn { box-shadow: inset 0 0 0 1px var(--ui-line); background: var(--ui-raise-2); }
 .rw-map-card .rw-ui-btn.rw-ui-primary { background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); min-width: 112px; }
 .rw-map-cardx { width: 48px; padding: 0; }
+.rw-map-card .rw-ui-btn.rw-map-tp { background: linear-gradient(180deg, #ff8a5c, #e8553a); color: #fff; }
+.rw-map-card .rw-map-tp[hidden] { display: none; }
+.rw-map-card.rw-map-card-dev { flex-wrap: wrap; }
+.rw-map-card.rw-map-card-dev > div { flex: 1 1 calc(100% - 120px); }
+.rw-map-card.rw-map-card-dev > .rw-ui-btn:not(.rw-map-cardx) { flex: 1 1 0; order: 2; }
 .rw-map-legend {
   position: absolute; right: calc(var(--rw-map-sr) + 74px); bottom: calc(var(--rw-map-sb) + 80px);
   display: grid; grid-template-columns: auto auto; gap: 4px 16px; padding: 10px 14px; pointer-events: none;
@@ -844,7 +849,7 @@ function buildStreetRuns(city) {
   return runs;
 }
 
-export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel = null, routeInfo = null, onNorthUp = null, northUp = false } = {}) {
+export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel = null, routeInfo = null, onNorthUp = null, northUp = false, teleport = null } = {}) {
   injectCss();
   const city = mapRenderer.city;
   const el = document.createElement('div');
@@ -921,6 +926,10 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   const cardSub = mk('small', '', cardText);
   const cardGo = mkBtn('rw-ui-primary', card, 'route', 'SET GPS', 'map-setgps', 'Set the GPS to this place', () => setGps());
   const cardGoText = cardGo.lastChild;
+  // Developer teleport (hidden unlock in About): teleport = { on() -> bool, go(x, z) -> '' or why not }.
+  const cardTp = mkBtn('rw-map-tp', card, 'teleport', 'TELEPORT', 'map-teleport', 'Teleport here', () => goTeleport());
+  cardTp.hidden = true;
+  const devOn = () => !!(teleport && teleport.on());
   mkBtn('rw-map-cardx', card, 'close', '', 'map-card-close', 'Close this card', () => select(null));
   // One list at a time over the map: the stores or the travel list.
   let travelPanel = null, sheetKind = '';
@@ -1405,6 +1414,18 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     cardGo.classList.toggle('rw-ui-primary', !sel.dest);
     cardGo.setAttribute('aria-label', sel.dest ? 'Clear the GPS destination' : 'Set the GPS to ' + sel.name + ', ' + far);
     cardGo.dataset.role = sel.dest ? 'map-cleargps' : 'map-setgps';
+    cardTp.hidden = !devOn();
+    card.classList.toggle('rw-map-card-dev', !cardTp.hidden);
+  }
+  function goTeleport() {
+    if (!sel || !devOn()) return;
+    const x = sel.x, z = sel.z;
+    const msg = teleport.go(x, z);
+    if (msg) { showToast(msg); return; }
+    // Landed on the bare GPS pin: the trip is over.
+    if (waypoint && waypoint.x === x && waypoint.z === z) clearWaypoint(false);
+    sel = null;
+    close();
   }
   function select(pin) {
     sel = pin;
@@ -1710,8 +1731,9 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
     waypoint = { x: tmpW.x, z: tmpW.z };
     if (onWaypoint) onWaypoint({ x: waypoint.x, z: waypoint.z, label: '' });
     // No card for a bare pin: it would cover map the next tap may want. The top line names the trip.
-    sel = null;
-    showToast('GPS pin set. Tap the pin to clear it');
+    // With the developer teleport on, the pin's card is up for its TELEPORT button.
+    sel = devOn() ? { x: waypoint.x, z: waypoint.z, name: 'Your GPS pin', kind: '', icon: 'target', color: '', dest: true } : null;
+    showToast(sel ? 'GPS pin set. TELEPORT to go there' : 'GPS pin set. Tap the pin to clear it');
     paintRouteInfo();
     paintCard();
     schedule();
