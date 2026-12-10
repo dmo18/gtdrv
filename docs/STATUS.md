@@ -4,6 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.40.2 (2026-12-10): the map builds faster (whole-map prop pass)
+
+What:
+- The real-map city build makes one whole-map pass over the street props to collect the lamps, the traffic-light bulbs and the palm spots; its geometry is thrown away (NULL_B). It still asked the ground height (groundY, the costly geoSurface/netRound path) for every tree, palm, lamp and bench. Now that pass asks it only for the traffic lights, whose bulbs need a height (`signalGroundY` in `src/render/realcity.js`, used by `addProps` in `src/render/props.js`).
+- Node build of the South Beach renderer: the "global" stage 110 to 23 ms, the whole renderer 340 to 265 ms. With the bay map (PR 57, 40% more buildings) it was 238 ms and drops to 51 ms (renderer 515 to 343 ms, the same as before the bay).
+- The pass's outputs (3,183 lamps, 3,030 bulbs, 5,667 palm spots, 104 glows on the bay map) are byte-identical before and after.
+
 ## 0.40.0 (2026-12-10): boats, a seaplane, a helicopter and a tank to find on South Beach
 Still wrong:
 - Not played on a phone. No land airfield on South Beach (no room in the slice); the plane here is the seaplane. The bay side past Alton Road is the slice's cut edge (plain land), so no marina was put there.

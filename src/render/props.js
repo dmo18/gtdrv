@@ -1112,7 +1112,8 @@ export function addProps(C, own = null, side = true, lists = null) {
   for (const s of lists ? lists.signals : city.signals || []) {
     if (!mine(s.x, s.z)) continue;
     const P = C.plain.at(s.x, s.z);
-    const y = C.groundY(s.x, s.z);
+    // The whole-map pass (realcity.js) asks the real ground only here.
+    const y = (C.signalGroundY || C.groundY)(s.x, s.z);
     P.cyl(s.x, s.z, y, y + 0.8, 0.16, 0.12, 6, 0x2c3034, false, 0.6, 1);
     P.cyl(s.x, s.z, y + 0.8, y + 5.7, 0.09, 0.07, 5, 0x3a3e42);
     const ax = Math.cos(s.armDir), az = Math.sin(s.armDir);
