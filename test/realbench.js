@@ -106,6 +106,7 @@ export function corner(mod, id, mph, R, seed = 11) {
 export function stepSteer(mod, id, mph, steer = 1) {
   const u = Math.min(mph / MPH, mod.VEHICLE_SPECS[id].maxSpeed * 0.9);
   const v = startAt(mod, id, 0, 0, 0, u), c = controls();
+  c.cornerAssist = false; // the tires' own steady turn at this speed (the corner assist would slow the car)
   for (let i = 0; i < 30; i++) { holdSpeed(v, c, u); mod.stepVehicle(v, c, DT, {}); }
   c.steer = steer;
   const o = { g: 0, roll: 0, slip: 0 }, r = [];
