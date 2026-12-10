@@ -9,7 +9,8 @@
 //             frame before, and stands in the picture within POP_M of the
 //             camera with a clear line to it (a fade-in counts: a car
 //             dissolving in the middle of the street is still a car that
-//             was not there);
+//             was not there; the dissolve at the draw distance is not a
+//             pop, so a car counts once over a quarter of it is drawn);
 //   vanishes  was drawn and in the picture within POP_M last frame, with a
 //             clear line to it, and is gone or hidden now.
 // Also prints the static (instanced) curb and lot cars that turn up in view.
@@ -57,7 +58,7 @@ export async function run(h) {
         if (v.kind !== 'car' || !v.mesh || v === own) continue;
         const ud = v.mesh.userData;
         const d = Math.hypot(v.x - cam.position.x, v.z - cam.position.z);
-        const drawable = v.mesh.visible && v.mesh.parent != null && (ud.fadeNow === undefined || ud.fadeNow > 0.13);
+        const drawable = v.mesh.visible && v.mesh.parent != null && (ud.fadeNow === undefined || ud.fadeNow > 0.26);
         const seen = drawable && d < POP_M && inView(v.x, v.z) && clearLine(v.x, v.z);
         now.set(v.id, { seen, drawable, kind: kindOf(v), spec: v.spec.id, d, x: v.x, z: v.z, vis: v.mesh.visible ? 1 : 0, fade: ud.fadeNow === undefined ? -1 : +ud.fadeNow.toFixed(2) });
         const was = P.prev.get(v.id);

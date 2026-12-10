@@ -4,7 +4,7 @@
 // when game.scene exists). Driving through a gate starts its event at once;
 // the status is one line in the prompt strip (hud.setEvent), the start and
 // the result are one line each in the top stack. No menu, no card.
-import { seenClear } from '../core/viewcheck.js';
+import { inView } from '../core/viewcheck.js';
 import * as THREE from 'three';
 import { placeEvents, eventRamps, regionSlug } from '../world/eventspots.js';
 import {
@@ -167,14 +167,10 @@ export function createStreetEvents(game, opts = {}) {
     if (ev.tpl === 'jump') clearRunUp(ev, 2);
     return true;
   }
-  // Seen by the player now (in the picture, a clear line to it).
-  const seeLine = (x0, z0, x1, z1) => {
-    const col = game.collision;
-    if (!col) return true;
-    if (col.lineClearTry) return col.lineClearTry(x0, z0, x1, z1) !== 0;
-    return col.lineClear ? col.lineClear(x0, z0, x1, z1) : true;
-  };
-  const seenCar = (o) => seenClear(game, o.x, o.z, seeLine, 3);
+  // Seen by the player now: in the picture (core/viewcheck.js).
+  // (No credit for a building in the way here: a low wall or hedge in the
+  // collision does not hide a car on the street; probe 2026-12-10.)
+  const seenCar = (o) => inView(game, o.x, o.z, 3);
   // A slow car to pass, far ahead in the lane, when the lane ahead is empty (a near-miss run).
   function stagePass(v) {
     const tr = game.traffic;
