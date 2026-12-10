@@ -1688,6 +1688,43 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
       g.fill();
     }
   });
+  // A clump of broad leaves for the street trees' leaf cards (props.js
+  // leafCards): pointed leaves with a midrib, thick in the middle and
+  // ragged at the rim, the gaps cut out. Gray, lighter toward the top, so
+  // the vertex color sets the green. Its own number stream (0.44.1).
+  A.add('leafcard', 128, 128, (g, ge, w, h) => {
+    g.clearRect(0, 0, w, h);
+    let q = 60607;
+    const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
+    const cx = w / 2, cy = h / 2, R = w * 0.47;
+    for (let i = 0; i < 240; i++) {
+      // Dense in the middle, thinning to a ragged rim (few strays).
+      const d = R * Math.pow(rnd(), 1.1) * 0.8, a = rnd() * TAU;
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      const len = 8 + rnd() * 6, wid = len * (0.38 + rnd() * 0.12);
+      // Leaves point outward, a little random.
+      const rot = a + (rnd() - 0.5) * 1.2;
+      const lit = 0.55 + 0.45 * (1 - y / h);
+      const v = (120 + rnd() * 110) * (0.7 + 0.3 * lit);
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.fillStyle = gray(v);
+      g.beginPath();
+      g.moveTo(-len * 0.5, 0);
+      g.quadraticCurveTo(0, -wid, len * 0.5, 0);
+      g.quadraticCurveTo(0, wid, -len * 0.5, 0);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = gray(v * 0.72);
+      g.lineWidth = 0.6;
+      g.beginPath();
+      g.moveTo(-len * 0.45, 0);
+      g.lineTo(len * 0.42, 0);
+      g.stroke();
+      g.restore();
+    }
+  });
   A.add('white', 64, 64, (g, ge, w, h) => {
     g.fillStyle = '#fff';
     g.fillRect(0, 0, w, h);

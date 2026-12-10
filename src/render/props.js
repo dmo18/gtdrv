@@ -404,6 +404,44 @@ function leafy(B, r, cx, cy, cz, rx, ry, rz, color, segs, rings, jit) {
   }
 }
 
+// Leaf cards over a canopy clump (0.44.1): flat squares of the
+// 'leafcard' picture (cut-out leaves), each facing out from the canopy's
+// center (ccx, ccy, ccz) and turned at random, set on the clump's surface
+// so they stick out past it. They break the round silhouette into leaves;
+// the clump under them hides the gaps. n cards, size s (half side).
+function leafCards(B, r, rng, ccx, ccy, ccz, cx, cy, cz, rx, ry, rz, n, s, color) {
+  if (!r) return;
+  for (let i = 0; i < n; i++) {
+    // A direction on the clump, upper side favored (the light falls there).
+    const a = rng.range(0, TAU);
+    const up = rng.range(-0.35, 1);
+    const ring = Math.sqrt(Math.max(0, 1 - up * up));
+    const px = cx + Math.cos(a) * ring * rx * 0.92, py = cy + up * ry * 0.92, pz = cz + Math.sin(a) * ring * rz * 0.92;
+    // Facing: out from the canopy's center.
+    let nx = px - ccx, ny = py - ccy, nz = pz - ccz;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    nx /= l; ny /= l; nz /= l;
+    // Two axes in the card's plane, turned by a random roll.
+    let tx = -nz, ty = 0, tz = nx;
+    let tl = Math.sqrt(tx * tx + tz * tz);
+    if (tl < 1e-4) { tx = 1; tz = 0; tl = 1; }
+    tx /= tl; tz /= tl;
+    const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+    const roll = rng.range(0, TAU), cr = Math.cos(roll), sr = Math.sin(roll);
+    const k = s * rng.range(0.85, 1.15);
+    const ux = (tx * cr + bx * sr) * k, uy = (ty * cr + by * sr) * k, uz = (tz * cr + bz * sr) * k;
+    const vx = (bx * cr - tx * sr) * k, vy = (by * cr - ty * sr) * k, vz = (bz * cr - tz * sr) * k;
+    const shade = rng.range(0.9, 1.12) * (0.92 + 0.12 * up);
+    B.quad(
+      px - ux - vx, py - uy - vy, pz - uz - vz,
+      px + ux - vx, py + uy - vy, pz + uz - vz,
+      px + ux + vx, py + uy + vy, pz + uz + vz,
+      px - ux + vx, py - uy + vy, pz - uz + vz,
+      color, nx, ny, nz, r.u0, r.v1, r.u1, r.v0, shade,
+    );
+  }
+}
+
 // One round canopy: every foliage normal leans toward the direction from
 // the canopy's center (cx, cy, cz; ry its half height), so the clumps
 // light as one soft ball instead of a heap of facets, and the side away
@@ -440,12 +478,17 @@ function makeMiamiTemplates(rng, R) {
     // Six to eight clumps (the near shape reaches 64 m now: treebatch.js NO_POP_R).
     const n = 6 + (v % 3);
     const rad = rng.range(0.19, 0.24);
+    // The cards draw from their own stream: the palms after keep their shapes.
+    const cardRng = createRng(4049 + v * 31);
     for (let i = 0; i < n; i++) {
       const a = i * 2.39996 + v;
       const up = (i + 0.5) / n;
       const ring = Math.sqrt(1 - up * up * 0.75);
       const r = rng.range(0.1, 0.135) * (1.1 - up * 0.3);
-      leafy(f, R.leaves, Math.cos(a) * rad * ring, th + 0.22 + up * 0.24, Math.sin(a) * rad * ring, r, r * 0.8, r, hexShade(LEAF[(v + i) % LEAF.length], rng.range(0.9, 1.12) * (0.9 + up * 0.18)), 6, 4, jit);
+      const col = hexShade(LEAF[(v + i) % LEAF.length], rng.range(0.9, 1.12) * (0.9 + up * 0.18));
+      const x = Math.cos(a) * rad * ring, y = th + 0.22 + up * 0.24, z = Math.sin(a) * rad * ring;
+      leafy(f, R.leaves, x, y, z, r * 0.72, r * 0.6, r * 0.72, hexShade(col, 0.85), 6, 4, jit);
+      leafCards(f, R.leafcard, cardRng, 0, th + 0.34, 0, x, y, z, r, r * 0.8, r, 9, r * 0.95, col);
     }
     roundCanopy(f, 0, 0, th + 0.34, 0, 0.7);
     T.canopies.push(t);
@@ -475,11 +518,16 @@ function makeLotTemplates(rng, R) {
     const g = LEAF[(v * 2) % LEAF.length];
     const th = rng.range(0.3, 0.4);
     t.cyl(0, 0, 0, th + 0.12, 0.05, 0.032, 5, bark, false, 0.65, 1);
-    leafy(f, R.leaves, 0, th + 0.36, 0, 0.22, 0.22, 0.22, hexShade(g, 0.95), 6, 4, jit);
+    const cardRng = createRng(5051 + v * 37);
+    leafy(f, R.leaves, 0, th + 0.36, 0, 0.17, 0.17, 0.17, hexShade(g, 0.8), 6, 4, jit);
+    leafCards(f, R.leafcard, cardRng, 0, th + 0.36, 0, 0, th + 0.36, 0, 0.22, 0.22, 0.22, 9, 0.17, hexShade(g, 0.95));
     for (let i = 0; i < 3; i++) {
       const a = i * 2.09 + v;
       const r = rng.range(0.13, 0.16);
-      leafy(f, R.leaves, Math.cos(a) * 0.14, th + 0.3 + (i % 2) * 0.15, Math.sin(a) * 0.14, r, r * 0.95, r, hexShade(LEAF[(v + i * 3) % LEAF.length], rng.range(0.95, 1.15)), 5, 3, jit);
+      const col = hexShade(LEAF[(v + i * 3) % LEAF.length], rng.range(0.95, 1.15));
+      const x = Math.cos(a) * 0.14, y = th + 0.3 + (i % 2) * 0.15, z = Math.sin(a) * 0.14;
+      leafy(f, R.leaves, x, y, z, r * 0.75, r * 0.7, r * 0.75, hexShade(col, 0.85), 5, 3, jit);
+      leafCards(f, R.leafcard, cardRng, 0, th + 0.36, 0, x, y, z, r, r * 0.95, r, 5, r * 0.9, col);
     }
     roundCanopy(f, 0, 0, th + 0.36, 0, 0.75);
     T.canopies.push(t);

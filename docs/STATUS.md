@@ -4,6 +4,14 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.44.1 (2026-12-10): leafy shade trees
+
+What:
+- The round shade trees (street and lot trees, Normal and High near shape) were smooth faceted balls. Each canopy clump now carries leaf cards: flat squares of a new cut-out picture of broad leaves (`leafcard` in `src/render/textures.js`, painted in code, Original), facing out from the canopy's center at random turns, set on the clump so they stick out past it (`leafCards` in `src/render/props.js`). The clumps under them are smaller and a shade darker, so the canopy reads as leaves with depth.
+- Street trees: 9 cards a clump; lot trees: 5 (9 on the middle clump). The cards draw from their own number stream, so the palms and every other shape built after them are unchanged.
+- The Low tier draws the far shape only (realcity.js TREE_TOP), which is unchanged: smoke Low 95 of 130 calls, 104k of 120k triangles, 46 of 48 programs, the same as 0.44.0. No new material or program (the trees already draw with the cut-out detail material).
+- Before and after: /mnt/project-files/perf/trees-before-after.png.
+
 ## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
 - The traffic level (far cars) still draws the procedural coupe; only the player's own car and nearby special units use the Blender model.
