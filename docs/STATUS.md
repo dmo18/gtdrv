@@ -4,15 +4,34 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-
-## 0.41.1 (2026-12-10): police turn round quicker, come down a one-way, and the nearest stay on
+## 0.41.3 (2026-12-10): police turn round quicker, come down a one-way, the nearest stay on, and none vanish in view
 Still wrong:
 - Not played on a phone. On the bay map (stacked PR 57), L1 seed 6 on foot: the unit went by at 17 m/s and the player stopped 49 m behind it, round a corner and out of its sight, so its officers are out after 13 s, not the 8 s police-stop.test.js asks. (The test is being changed to check sight once the player is at rest.)
 - South Beach L1 seed 16 (player on a side street) still loses the star while the unit turns round: needs the boats thread's heat CLOSE_R change.
 What:
 - A three-point turn goes into reverse as soon as the car stops (it stood 0.6 s on the brake first, the hold meant for a player's foot): bay map L1 seed 6 at the wheel now 14.8 s (was 15.4).
 - The units sent away when there are too many for the stars are now the farthest of each kind, not whichever the list reached last: at 2 stars on the bay map (L2 seed 6) both units 17 and 23 m off a player about to stop drove away and the one 110 m off was left to come back (22 s; now on the player within the time).
+- A police car is only taken away out of the player's picture (`unseen`, the `core/viewcheck.js` rule traffic keeps since 0.41.2): leaving units, passed roadblocks, stalled and lagging chase units. A Miami Beach chase at 2 stars took two chase cars away 142 m off in plain view. Test `test/police-unseen.test.js`.
 - A unit may go the wrong way down a one-way to a player stopped on it within 70 m of its end (`wrongIn`, `src/systems/police.js`): L1 seed 15 on Ocean Drive, never reached before, now 14.4 s. Test in `test/police-turnback.test.js`.
+
+## 0.41.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
+Still wrong:
+- Not played on a phone. Police chase cars still arrive in sight on purpose when far off (CHASE_SEEN_MIN 230 m), and story mission set-ups still clear cars round their spots (clearNear).
+- A stunt ramp's run-up and the first run's lane are now only cleared out of sight, so a car the player can see may stay in the lane.
+- On the 1.5 km drive the police still take a roadblock's two cars away 10 to 20 m from the player once it is passed (police.js despawn), and the lot cars drawn on their spot turn up then: left to the police work.
+What:
+- Owner: "As you're driving down the street, you see cars appear and disappear, just glitching in and out of frame. When the game first starts, you're stuck in traffic with cars directly to your left and right actually stuck onto you. This shouldn't happen anywhere in the game."
+- Popping, found with a new seen script (`npm run seen -- popin`: 600 m of the South Beach start street at 40 mph past the quiet minute, counting every car that turns up or goes in the picture within 150 m with a clear line to it). Before: 5 appeared and 3 vanished. Causes: traffic spawned 90 m ahead in plain sight when no hidden spot came up (being hidden was only a bonus in the score); stuck, jammed and wrecked cars were removed 120 m off whatever the camera saw; parked cars were made 60 to 120 m off in sight and moved or evicted in sight; staged slow cars (first run, near-miss) were put 50 to 125 m ahead in the lane; the first run's lane sweep (events.js clearAhead) removed moving cars 70 to 170 m ahead in sight.
+- Now one rule (`src/core/viewcheck.js`): a car is made or taken away only out of the camera's picture (its field of view plus 14 degrees), behind a building, or past 180 m (fleet cars are not drawn past 170 m, the last 24 m dissolving). Within 30 m counts as seen whatever the angle. Used by traffic spawn and despawn (and the wrecks list), parked spawn, despawn, relocate and evict, the player's garage cars, staged cars (a spot in sight moves on to 186 m), police patrol spawns and the lane sweeps of the first run and the jump ramps (events.js clearAhead, by the picture alone: a low wall in the collision does not hide a car). After: 0 appeared, 0 vanished on the same 600 m.
+- Start overlap, reproduced: Continue (and the menu's New game) skipped the quiet start, so the title's seeded street cars and the start fill of parked cars stood against the player's car (3.1 m off). Now every start runs the quiet start, and any vehicle whose body comes within 2.5 m of the player's car goes (`src/core/spawnclear.js clearAroundCar`; the player's own saved cars and safehouse cars stay). Parked cars and garage cars are never put down where their footprint meets any vehicle (`carOnSpot`, a heading box test), and staged cars test parked cars by footprint instead of a 2.6 m circle.
+- Tests: `test/popin.test.js` (90 s drives on Miami Beach with full collision: no traffic or parked car made or taken away in sight, none on another vehicle; Continue in a car with cars stuck on both sides clears them; New game clears the start spot). 5 of its 7 tests fail on 0.38.2. loop-systems first-run tests now expect a queue in plain sight to stay until it is out of sight.
+
+## 0.41.1 (2026-12-10): the map builds faster (whole-map prop pass)
+
+What:
+- The real-map city build makes one whole-map pass over the street props to collect the lamps, the traffic-light bulbs and the palm spots; its geometry is thrown away (NULL_B). It still asked the ground height (groundY, the costly geoSurface/netRound path) for every tree, palm, lamp and bench. Now that pass asks it only for the traffic lights, whose bulbs need a height (`signalGroundY` in `src/render/realcity.js`, used by `addProps` in `src/render/props.js`).
+- Node build of the South Beach renderer: the "global" stage 110 to 23 ms, the whole renderer 340 to 265 ms. With the bay map (PR 57, 40% more buildings) it was 238 ms and drops to 51 ms (renderer 515 to 343 ms, the same as before the bay).
+- The pass's outputs (3,183 lamps, 3,030 bulbs, 5,667 palm spots, 104 glows on the bay map) are byte-identical before and after.
 
 ## 0.41.0 (2026-12-10): the first cars built in Blender, and a studio showroom
 

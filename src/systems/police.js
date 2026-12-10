@@ -10,6 +10,7 @@
 // The heat rules (createHeat / updateHeat / updateBust) and the pursuit
 // driver (createCop / chaseStep) are pure logic, tested in node.
 // createPolice is the game system that spawns cars and officers.
+import { seenClear } from '../core/viewcheck.js';
 import { quietLeft } from '../core/quietstart.js';
 import { lanesPerDirection, canDrive, laneOffset as edgeLaneOffset } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
@@ -2013,6 +2014,13 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return false;
   }
 
+  // Out of the player's picture (core/viewcheck.js, the rule traffic and
+  // parked cars keep): a unit is only taken away where nobody sees it go
+  // (2026-12-10: a passed roadblock's two cars vanished 10 to 20 m off).
+  function unseen(v) {
+    const col = game.collision;
+    return !seenClear(game, v.x, v.z, col && col.lineClear ? col.lineClear : null, 4);
+  }
   function despawn(i) {
     const v = cars[i];
     dropOfficersOf(v);
@@ -2187,6 +2195,9 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const hidden = col && col.lineClear ? !col.lineClear(p.x, p.z, qx, qz) : false;
       // A chase car in the player's sight only far off.
       if (role === 'chase' && !hidden && dist < CHASE_SEEN_MIN) continue;
+      // A patrol car never turns up in the player's picture (owner
+      // 2026-12-10: cars "glitching in and out of frame", core/viewcheck.js).
+      if (role !== 'chase' && seenClear(game, qx, qz, col && col.lineClear ? col.lineClear : null, 3)) continue;
       const toward = (Math.cos(LP.heading) * (p.x - qx) + Math.sin(LP.heading) * (p.z - qz)) / dist;
       // A chase car comes from ahead of a moving player where it can.
       let ahead = 0;
@@ -2816,14 +2827,14 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (v.role === 'leave') {
           v.leaveTime += dt;
           const hidden = !col || !col.lineClear(v.x, v.z, p.x, p.z);
-          if (d > 250 || (d > LEAVE_GONE && hidden) || (v.leaveTime > 40 && hidden && d > 40)) {
+          if ((d > 250 || (d > LEAVE_GONE && hidden) || (v.leaveTime > 40 && hidden && d > 40)) && unseen(v)) {
             despawn(i);
             continue;
           }
         } else if (v.role === 'block') {
           // Passed or left far behind: gone.
           const behind = pv ? ((v.x - p.x) * (pv.vx || 0) + (v.z - p.z) * (pv.vz || 0)) < 0 : false;
-          if (d > 260 || (behind && d > 70 && (!col || !col.lineClear(v.x, v.z, p.x, p.z)))) {
+          if ((d > 260 || (behind && d > 70 && (!col || !col.lineClear(v.x, v.z, p.x, p.z)))) && unseen(v)) {
             despawn(i);
             continue;
           }
@@ -2840,6 +2851,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           } else blocks++;
         } else if (d > (v.role === 'chase' || v.role === 'out' || v.role === 'stage' ? CHASE_DESPAWN : PATROL_DESPAWN) ||
           (v.role === 'patrol' && v.ai && (v.ai.stuck || v.ai.dead) && d > 120)) {
+          if (!unseen(v)) continue;
           despawn(i);
           if (heat.level > 0 && (v.role === 'chase' || v.role === 'out' || v.role === 'stage')) countUnit(v, -1);
           continue;
@@ -2938,7 +2950,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.progZ = v.z;
             v.progT = 0;
           } else v.progT += dt;
-          if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z)))) {
+          if (v.progT > STALL_GONE && d > 40 && (d > 90 || (col && !col.lineClear(v.x, v.z, p.x, p.z))) && unseen(v)) {
             despawn(i);
             countUnit(v, -1);
             continue;
@@ -3002,7 +3014,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
             v.lostD = d;
             v.lostN = away ? (v.lostN || 0) + 1 : 0;
             v.lagN = lag ? (v.lagN || 0) + 1 : 0;
-            if (v.lostN >= 2 || v.lagN >= LAG_N) {
+            if ((v.lostN >= 2 || v.lagN >= LAG_N) && unseen(v)) {
               despawn(i);
               countUnit(v, -1);
               continue;
