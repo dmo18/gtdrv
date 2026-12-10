@@ -58,6 +58,7 @@ def lerp(a, b, t):
 XW, XRF, XRR, XG = 1.15, 0.22, -0.38, -1.62   # screen base, roof front, roof rear, rear glass base
 XA, XC = 0.98, -1.08                          # side window front and rear
 GH_BASE, GH_ROOF = 0.72, 0.52                 # greenhouse half widths at the belt and the roof rail
+SIDE_Y = 1.4                                   # side panels start this far out (a miss stays past SIDE_Y - 0.2)
 DEC = 0.48                                     # body decimation ratio (triangle budget)
 
 
@@ -409,7 +410,7 @@ def cut_pockets(body):
             elif axis == 'x-':
                 co = (-L2 - 0.4, u, v)
             else:
-                co = (u, -1.4 if axis == 'y-' else 1.4, v)
+                co = (u, -SIDE_Y if axis == 'y-' else SIDE_Y, v)
             ring_o.append(bm.verts.new(co))
             ring_i.append(bm.verts.new(co))
         n = len(outline)
@@ -474,7 +475,7 @@ def project_shape(name, mat, outline, target, axis, offset=0.004, n=3):
         elif axis == 'x-':
             co = (-L2 - 0.4, u, v)
         else:  # 'y-' / 'y+' side, outline in (x, z)
-            co = (u, -1.4 if axis == 'y-' else 1.4, v)
+            co = (u, -SIDE_Y if axis == 'y-' else SIDE_Y, v)
         verts.append(bm.verts.new(co))
     f = bm.faces.new(verts)
     bmesh.ops.triangulate(bm, faces=[f])
@@ -494,7 +495,7 @@ def project_shape(name, mat, outline, target, axis, offset=0.004, n=3):
     # a vertex the projection missed stays out on the panel plane: drop it
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    far = [v for v in bm.verts if (abs(v.co.x) > L2 + 0.1 if axis.startswith('x') else abs(v.co.y) > 1.2)]
+    far = [v for v in bm.verts if (abs(v.co.x) > L2 + 0.1 if axis.startswith('x') else abs(v.co.y) > SIDE_Y - 0.2)]
     bmesh.ops.delete(bm, geom=far, context='VERTS')
     # face outward (three.js culls back faces; Cycles drew them either way)
     out = Vector((1, 0, 0)) if axis == 'x+' else Vector((-1, 0, 0)) if axis == 'x-' else Vector((0, -1 if axis == 'y-' else 1, 0))
