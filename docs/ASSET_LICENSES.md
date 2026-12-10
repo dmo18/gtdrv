@@ -28,6 +28,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.

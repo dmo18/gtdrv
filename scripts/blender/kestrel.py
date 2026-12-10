@@ -57,6 +57,8 @@ def lerp(a, b, t):
 # ---- design lines along x (m, front +) -------------------------------------
 XW, XRF, XRR, XG = 1.15, 0.22, -0.38, -1.62   # screen base, roof front, roof rear, rear glass base
 XA, XC = 0.98, -1.08                          # side window front and rear
+GH_BASE, GH_ROOF = 0.72, 0.52                 # greenhouse half widths at the belt and the roof rail
+DEC = 0.48                                     # body decimation ratio (triangle budget)
 
 
 def bump(x, c, w):
@@ -113,8 +115,8 @@ def ring(x):
     yr = roof(x)
     c = cabin(x)
     belt = ys + 0.025
-    wb = lerp(w - 0.13, 0.72, c)            # greenhouse base half width
-    wr = lerp(w - 0.22, 0.52, c)            # roof rail (the side glass leans in)
+    wb = lerp(w - 0.13, GH_BASE, c)         # greenhouse base half width
+    wr = lerp(w - 0.22, GH_ROOF, c)         # roof rail (the side glass leans in)
     top = lerp(yd, yr, c) if c > 0 else yd
     return [
         (0.0, yb - 0.02),                   # 0 bottom middle
@@ -739,9 +741,10 @@ def render(path, views, samples=24):
     sc.camera = cam
     cam.data.lens = 50
     base, ext = os.path.splitext(path)
+    sc_ = L2 / 2.275   # bigger cars, the camera further back
     for name, pos in views:
-        cam.location = Vector(pos)
-        d = Vector((0, 0, 0.5)) - cam.location
+        cam.location = Vector(pos) * sc_
+        d = Vector((0, 0, 0.5 * H / 1.23)) - cam.location
         cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = base + '-' + name + ext
         bpy.ops.render.render(write_still=True)
@@ -762,7 +765,7 @@ def main():
             vm.setdefault(vi, set()).add(p.material_index)
     keep.add([vi for vi, ms in vm.items() if len(ms) > 1], 1.0, 'REPLACE')
     dec = body.modifiers.new('dec', 'DECIMATE')
-    dec.ratio = 0.48
+    dec.ratio = DEC
     dec.vertex_group = 'keep'
     dec.invert_vertex_group = True
     apply_all(body)

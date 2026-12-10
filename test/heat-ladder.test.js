@@ -1,6 +1,6 @@
 // The five-star police ladder (owner 2026-12-06, docs/FEEL.md): 1 patrol
 // cars, 2 more cars and roadblocks, 3 the helicopter with its searchlight,
-// 4 SWAT vans, 5 the tank and army trucks; active pursuers capped per
+// 4 SWAT trucks, 5 the tank and army trucks; active pursuers capped per
 // level for the phone; escape by breaking sight or lying low; no siren
 // once nobody is chasing.
 import test from 'node:test';
@@ -143,14 +143,14 @@ test('system: each star brings its units and never more pursuers than the cap', 
     });
   }
   assert.deepEqual(seen.map((s) => s.heli), [false, false, true, true, true], 'the helicopter from three stars');
-  assert.deepEqual(seen.map((s) => s.swat), [false, false, false, true, true], 'SWAT vans from four stars');
+  assert.deepEqual(seen.map((s) => s.swat), [false, false, false, true, true], 'SWAT trucks from four stars');
   assert.deepEqual(seen.map((s) => s.military), [false, false, false, false, true], 'army trucks at five stars');
   assert.deepEqual(seen.map((s) => s.tank), [false, false, false, false, true], 'the tank at five stars');
-  // The SWAT van and the army truck carry sirens (traffic yields), four
+  // The SWAT truck and the army truck carry sirens (traffic yields), four
   // officers each, and keep their chassis' body (saves, handling).
   const van = game.vehicles.find((v) => v.unit === 'swat');
   assert.equal(van.spec, SWAT_SPEC);
-  assert.equal(van.spec.id, 'van');
+  assert.equal(van.spec.id, 'suv');
   assert.ok(hasSiren(van.spec) && van.spec.lightbar && van.occ.length === 4 && van.health === SWAT_SPEC.health);
   const truck = game.vehicles.find((v) => v.unit === 'military');
   assert.equal(truck.spec, MILITARY_SPEC);

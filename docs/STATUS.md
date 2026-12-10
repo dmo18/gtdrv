@@ -13,6 +13,7 @@ What:
 - Shut lines cut into the finished body (kestrel.gaps / cut_gaps): doors, front lid, engine lid on the Kestrel; four doors, hood and trunk on the Brigham. Decimation keeps material edges (window outlines) in place.
 - Fixed: a black bow-tie on the doors (the cabin door panels poked through the skin) and blackened doors from the AO bake (cabin now hidden while the outside bakes).
 - scripts/blender/blueprint.py draws a blueprint sheet (side, top, body plan) from the same lines the model is built from.
+- SWAT drives a SUV now (owner: "Suv police for SWAT"): the Tallgrass, built in Blender (scripts/blender/tallgrass.py: square shoulders, upright three-bar grille, LED lamp pods, fog lamps, skid plate, running boards, roof rails, tailgate, tall corner tail lamps). systems/police.js SWAT_SPEC is the SUV chassis in navy with the light bar; the trophy is the SWAT truck. Special units (spec.unit) draw the Blender model near the camera on Normal and High, not just the player's car.
 - docs/ASSET_LICENSES.md lists every shipped asset and its license; test/asset-licenses.test.js fails on an unlisted asset or an NC/ND/SA license (owner: nothing that risks the Play Store). Dropped a committed __pycache__ file.
 
 ## 0.41.2 (2026-12-10): no cars popping in view, no cars stuck onto you at the start
