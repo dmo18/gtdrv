@@ -25,7 +25,7 @@ import { renderFeedback, createMarkButton } from './feedback.js';
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
-const HEIGHT_CREDIT = 'Building heights: Miami-Dade County (public record); Overture Maps Foundation (USGS lidar, public domain; Microsoft ML Buildings, ODbL)';
+const HEIGHT_CREDIT = 'Building heights and missing outlines: Miami-Dade County (public record); Overture Maps Foundation (USGS lidar, public domain; Microsoft ML Buildings, ODbL)';
 
 const CSS = `
 /* 0.16.1 redo: one token set (core/uikit.js, ui/tokens.js). Text 16 px or more, targets 48 px or more,

@@ -173,7 +173,9 @@ const builders = () => {
 };
 
 test('parking lots: a curb and a planting strip toward the street, bay lines facing up', () => {
-  const lots = city.lots.filter((l) => l.type === 'carpark').sort((a, b) => b.area - a.area);
+  // (The largest one on a street: 0.46.0 adds the map's parking areas, and
+  // a big one is cut in squares, some with no street.)
+  const lots = city.lots.filter((l) => l.type === 'carpark' && l.edge >= 0).sort((a, b) => b.area - a.area);
   const lot = lots[0];
   const G = city.lotGrid;
   const i0 = Math.max(0, Math.floor((lot.x0 - G.x0) / G.cell) - 2), i1 = Math.min(G.w, Math.ceil((lot.x1 - G.x0) / G.cell) + 2);

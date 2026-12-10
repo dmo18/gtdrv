@@ -47,7 +47,8 @@ test('a lot tile draws bay lines and no car of any kind (no three-box cars)', ()
 // capped (the field tests below).
 test('parking lots: every mapped one is a parking lot; bays take at most half a lot, 256 at most', () => {
   const mapped = parkingLots.filter((l) => l.building >= 0 && isMappedParking(city.buildings[l.building]));
-  assert.ok(mapped.length > 50, `${mapped.length} mapped parking lots`);
+  // (Over 50 while made-up 'parking' boxes stood downtown; 0.46.0 keeps only the map's own outlines.)
+  assert.ok(mapped.length > 40, `${mapped.length} mapped parking lots`);
   for (const l of city.lots) {
     if (l.building >= 0 && isMappedParking(city.buildings[l.building]) && l.area >= CARPARK_MIN && !['site', 'airfield', 'works', 'verge', 'beach', 'wateredge', 'park', 'grass'].includes(l.type)) assert.equal(l.type, 'carpark', `mapped lot ${l.id}`);
   }

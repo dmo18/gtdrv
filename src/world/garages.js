@@ -40,7 +40,7 @@ const FAST_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link'])
 // Ids, invented names, neighborhoods and anchors (the 6.6 table).
 export const GARAGE_DEFS = [
   { id: 'g-downtown', name: 'First Street Lock-up', hood: 'Downtown', x: -1300, z: 560, known: true, locked: null, nearStart: 350 },
-  { id: 'g-brickell', name: 'Keyside Garage', hood: 'Brickell', x: -1300, z: 1650, known: false, locked: null },
+  { id: 'g-brickell', name: 'Keyside Garage', hood: 'Brickell', x: -1040, z: 1720, known: false, locked: null },
   { id: 'g-wynwood', name: 'The Paintshed', hood: 'Wynwood', x: -2100, z: -2150, known: false, locked: null },
   { id: 'g-edgewater', name: 'Bayline Garage', hood: 'Edgewater', x: -800, z: -1900, known: false, locked: null },
   { id: 'g-watson', name: 'Seaplane Sheds', hood: 'Watson Island', x: 450, z: -500, known: false, locked: null },

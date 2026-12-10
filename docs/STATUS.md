@@ -4,6 +4,18 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.0 (2026-12-10): Downtown and every district built from the real map only
+Still wrong:
+- Not played on a phone. Real Overtown and parts of Wynwood are open land; with the made-up blocks gone they show as open lots (parking or grass by the old lot rules where the map has no landuse).
+- 330 of the added outlines (sheds and small houses the lidar layers miss) keep a guessed height of 4 or 8 m.
+What:
+- D's rule (2026-12-10): buildings match the real map, no random fill where data exists. `scripts/fetch-footprints.mjs` adds the 801 building outlines OpenStreetMap's ways lack, from the Overture Maps buildings theme (release 2026-11-18.0, ODbL): 155 OSM multipolygons and newer OSM edits, 646 Microsoft ML Buildings outlines. Only outlines less than 20 % covered by a building already in the file, 15 m2 or more, and no ML outline on a beach (cabana rows). Appended, so every existing building keeps its id; each carries `t.fs` (1 OSM, 2 ML; `footprintSources`). Heights: Overture's (lidar or ML) for 469, then the county lidar match (scripts/fetch-heights.mjs).
+- No made-up infill boxes on a map whose outlines are complete (`data.footprintSources`, `src/world/miami.js` step 8b): the Downtown region had 2,161, the Beach 574.
+- Parking lots from the map: OSM's 430 parking areas (`data.parking`, unused until now) make a lot a third covered by one a parking lot (`city.parkingShare`, `src/world/lots.js` lotObjects); the lot rules still type the land the map leaves open.
+- No lot bay round a port crane leg (`spotDrops`). The Brickell garage anchor moves to a real Brickell parking lot (-1040, 1720) and the Edgewater Hush step to a real Edgewater one (-700, -2000).
+- Credits: About names Overture for the missing outlines; docs/ASSET_LICENSES.md lists the source, its license and attribution.
+- Tests: fingerprints re-pinned (buildings, lots, lot grids; roads unchanged). Region files may be 1.05 MB (Downtown 1.02 MB). The guessed-height share counts OSM buildings, the added ones are checked on their own. The infill rule is tested on a stand-in map with OSM outlines only. Core density p10 10 buildings within 150 m (real map 11; was 15 with made-up boxes); shaped props 79 % (more bays); mapped parking lots over 40; planting strip and parked-car tests use a parking lot on a street and a downtown one.
+
 ## 0.45.5 (2026-12-10): running a roadblock pays
 Still wrong:
 - Not played on a phone.
