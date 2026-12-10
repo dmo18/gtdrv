@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.1 (2026-12-10): leafy trees
+Still wrong:
+- Not played on a phone. Past the near range (30 m Low, 45 m Normal, 75 m High) a tree still draws its simple two-ball far shape.
+What:
+- Every canopy tree's near shape (street trees and lot trees, `src/render/props.js` makeMiamiTemplates, makeLotTemplates) gets a fringe of leaf cards: 46 on a street tree, 24 on a lot tree, small pictures of a leaf cluster (new detail atlas cell `leafcard`, drawn in `src/render/textures.js`, clear between the leaves, cut by the detail material's alpha test) on the crown's shell, each turned and tilted out of it, lighter on top and darker underneath (`leafCards`). The crown's edge is a ragged edge of leaves instead of the facets of its clumps; the clumps are a little smaller inside it. Two triangles a card (the detail material is double sided): about 92 more triangles on a near street tree.
+- The cards use their own number streams, so every other template (palms, lot palms) is drawn as before.
+- Picture: project files visual-upgrade/round6-trees/park-trees-before-after.png (Bayfront Park, High, 5 PM).
+- `scripts/district-shots.mjs`: headless shots of a region from named spots at a tier and hour (`--wait` for the tiles and textures to stream in).
+
 ## 0.46.0 (2026-12-10): Downtown and every district built from the real map only
 Still wrong:
 - Not played on a phone. Real Overtown and parts of Wynwood are open land; with the made-up blocks gone they show as open lots (parking or grass by the old lot rules where the map has no landuse).
