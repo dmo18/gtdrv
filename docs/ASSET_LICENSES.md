@@ -31,6 +31,10 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/redtail.gen.js | Redtail muscle coupe mesh | scripts/blender/redtail.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/ghostwake.gen.js | Ghostwake 80s wedge (secret car) mesh | scripts/blender/ghostwake.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/marlow.gen.js | Marlow modern compact sedan mesh | scripts/blender/marlow.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/sunchaser.gen.js | Sunchaser grand tourer (reward car) mesh | scripts/blender/sunchaser.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/fieldhand.gen.js | Fieldhand pickup mesh | scripts/blender/fieldhand.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/tidewinder.gen.js | Tidewinder reward pickup mesh (light bar, roll bar) | scripts/blender/fieldhand.py (TIDEWINDER=1) | Palmjacked team | Original | 2026-12-10 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.

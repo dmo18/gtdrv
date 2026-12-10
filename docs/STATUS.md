@@ -4,13 +4,22 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.44.1 (2026-12-10): the chase report
+## 0.45.1 (2026-12-10): the chase report
 Still wrong:
 - Not played on a phone. The report is a toast line, not a card with a share button.
 What:
 - When a police chase of 10 s or more ends (lost them, a hideout, or busted), a line shows how it went 2.6 s after the police's own line: "Getaway 1:42  ★★★  ·  top 89 mph  ·  2 cops wiped out" (`src/core/chasereport.js`, `src/systems/chasereport.js`).
 - Two new records, on the Records page under Most Wanted: the longest getaway and the most police cars wiped out in one chase. A new record says so ("New record: longest getaway!"). Saved in the loop record without a new save version (`getaway`, `chaseWipes`; old saves read 0).
 - Test `test/chasereport.test.js`.
+
+## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
+What:
+- New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.
+- New scripts/blender/sunchaser.py: the Sunchaser reward car gets its own original front-engine grand tourer (4.8 x 1.95 x 1.35 m): long low hood, cabin set back, fastback over wide hips, slim swept lamp blades, a big mouth with a bar, fender vents, twin-blade tail lamps, quad tips, black wheels.
+- New scripts/blender/fieldhand.py: an original crew-cab pickup (5.3 x 2.0 x 1.85 m) with a real open bed (boolean cut, front wall), wide chrome-bar grille, step bumpers. TIDEWINDER=1 builds the reward truck: black bumpers and wheels, a roof LED light bar and a bed roll bar.
+- On High the two nearest traffic cars (inside 16 m, with hysteresis) also draw their Blender model when one exists (graphics.js heroNear, vehiclemesh.js); Low and Normal unchanged, so the Low triangle and draw budgets do not move.
+- kestrel.py drops arch cutter end caps if the exact boolean keeps them (seen once on the Sunchaser).
+- authored.js loads them for 'compact', 'sunchaser', 'pickup' and 'tidewinder'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
 ## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:
