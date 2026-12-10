@@ -57,6 +57,7 @@ import { createStoryChainD } from './systems/storychaind.js';
 import { createStoryChainF } from './systems/storychainf.js';
 import { createStoryFinale } from './systems/storyfinale.js';
 import { createSideJobs } from './systems/sidejobs.js';
+import { createChaseReport } from './systems/chasereport.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
@@ -748,6 +749,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createReplaySystem(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
+  game.addSystem(createChaseReport(game)); // game.chaseReport: how each chase went, and its records (core/chasereport.js)
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
 
