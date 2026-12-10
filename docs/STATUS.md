@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.46.3 (2026-12-10): no bare blocks before the skin, an open road at every start
+Still wrong:
+- Not played on a phone. On a slow phone a tile can still come in late while driving very fast; the far level (plain blocks) then shows for a moment, farther off than before.
+What:
+- Owner 2026-12-10: "you see a bare version of things, low buildings, and then all of a sudden the skin finally loads". Street detail tiles (`src/render/realcity.js` update) are now built ahead: new tiles go by distance to the camera or to a lead point (where the camera will be in 4 s at the player's speed, at most 220 m off; behind the title, the place Play or Continue will open at, `session.playSpot`). A tile in view still on the far level gets CATCH_MS (8 ms) of building a frame until done; one the player is heading for gets at least SOON_MS (3 ms). At 4x CPU throttle on Low, 67 mph for 750 m: frames with a bare tile within 120 m of the camera 420 to 62.
+- The load builds every tile within 70 m of the title camera and of a point 70 m ahead of it (`START_VIEW_M`), not only the first six.
+- A cut (start, Continue, respawn, teleport, travel arrival) builds every tile within 90 m of the new spot at once (`SNAP_BUILD_M`), behind the fade.
+- Owner: "when the game starts, the street in front shouldn't be blocked by traffic". `src/core/spawnclear.js` clearLaneAhead: at every start, travel arrival and respawn in a car, any car reaching into the player's lane 90 m ahead (1.9 m either side; 5.5 m for a car with a driver) goes. Curb-parked cars stay. Proof: `test/lane-ahead.test.js`, `test/popin.test.js`.
+
 ## 0.46.2 (2026-12-10): real grass from the air, open land as grass lots, leafier far trees
 Still wrong:
 - Not played on a phone. Past the far range a tree is still one ball.
