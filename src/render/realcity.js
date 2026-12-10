@@ -751,7 +751,11 @@ export function buildRealCity(city, collision, opts = {}) {
   for (const b of city.buildings) if ((b.h > 72 || (b.h >= 60 && (lookOf(city, b) || {}).lit >= 0)) && b.style !== 'house' && b.style !== 'container' && b.kind !== 'warehouse' && !LM.skip.has(b)) addBuilding(Cnull, b);
   // The landmarks' own warning lights.
   for (const L of LM.list) for (const part of L.parts) if (part.t === 'light') glows.push({ x: part.x, y: part.y, z: part.z, r: 1, g: 0.12, b: 0.08, size: 2.6 });
-  const { lamps, bulbs: allBulbs, palms } = addProps(Cnull, null, true);
+  // This whole-map pass keeps only the lamps, the signal bulbs and the palm
+  // spots: its geometry goes nowhere (NULL_B), so the ground is asked for
+  // the bulbs alone (0.41.1: the ground queries for every tree, palm and
+  // lamp were about 40% of this stage once the map reached the bay).
+  const { lamps, bulbs: allBulbs, palms } = addProps({ ...Cnull, groundY: () => 0, signalGroundY: groundY }, null, true);
   for (const b of allBulbs) tiles[tileOf(b.x, b.z)].bulbs.push(b);
   // Street items by tile, so a tile's prop pass looks only at its own.
   for (const t of tiles) t.lists = { props: [], furniture: [], signals: [], palms: [] };
