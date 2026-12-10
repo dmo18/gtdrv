@@ -26,6 +26,7 @@ import { createShadowFrame, shadowFrame } from './shadowframe.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
+import { createEnvSlicer } from './envslice.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -505,7 +506,11 @@ export function createGraphics(game) {
     bake();
     scene.environmentIntensity = STUDIO_EI;
   }
+  // Redraws as the sky moves go a slice a frame (render/envslice.js); a
+  // forced redraw (start, studio, lost context, the Low map) stays whole.
+  let slicer = null;
   function bake() {
+    if (slicer) slicer.cancel();
     const tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
@@ -554,11 +559,19 @@ export function createGraphics(game) {
     }
     // Lit windows in the reflected skyline after dark (frozen Low map: none).
     skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
+    if (!force && !lowEnv && pmrem && envRT) {
+      if (!slicer) slicer = createEnvSlicer(renderer, pmrem, skyScene);
+      if (slicer.ready(envRT)) {
+        slicer.start(envRT);
+        return;
+      }
+    }
     bake();
     envFrozen = lowEnv;
     if (lowEnv) {
       pmrem.dispose();
       pmrem = null;
+      slicer = null;
       skyMat.dispose();
     }
   }
@@ -1214,6 +1227,7 @@ export function createGraphics(game) {
         scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky);
         seaTone(sky);
       }
+      if (slicer && slicer.busy && !studio) slicer.step();
       updateShadow(sky);
       lowEnvFrame();
       if (lampU) {
