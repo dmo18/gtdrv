@@ -16,15 +16,19 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createEvents } from '../core/events.js';
 import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
-import { PARTS_MAX, PART, createParts, addPart, launchCarParts, stepParts, partScale, liveParts } from './carparts.js';
+import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts } from './carparts.js';
 import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
+import { beachSmashColor } from './beachmesh.js';
 import { mineBlast, mineFx } from '../core/mines.js';
 
 // Props sheared by cars (docs/PLAN_V3.md 2.2 item 2): a falling piece from
 // the wreck part pool, at most PROP_PIECES_MAX alive; a hydrant sprays.
 export const PROP_PIECES_MAX = 8, PROP_PIECE_LIFE = 4, SPRAYS_MAX = 4;
 const BREAK_HEX = { lamp: 0x4a4e52, meter: 0x55585c, stopsign: 0x8a9096, namesign: 0x6a7076, streetsign: 0x6a7076, umbrella: 0xf08a6e, lounger: 0xf2efe6, cooler: 0x3fb8b0, bench: 0x8a6a48, bin: 0x2f4a3a, hydrant: 0xc8382c, mailbox: 0x2c4f8a, bikes: 0x9aa0a6, fence: 0x8a8a84, gate: 0x7a7a74, pallet: 0x9a7a55, shrub: 0x4a8a3e };
+
+// Beach umbrella canopies (the retro-tropical palette): coral, turquoise, yellow, sunset orange, purple.
+const CANOPY_HEX = [0xf27a6a, 0x2ec4b6, 0xf6d55c, 0xf59a4a, 0x7a5ab8];
 
 const MAX_ALPHA = 420;
 const MAX_ADD = 300;
@@ -91,6 +95,37 @@ function doorGeometry() {
   const handle = new THREE.BoxGeometry(0.16, 1.5, 0.05).translate(0.3, 0, 0.02);
   return mergeShaded([[lower, 1], [pillarA, 0.9], [pillarB, 0.9], [top, 0.9], [glass, 0.06], [handle, 0.25]]);
 }
+// Whole beach props knocked flying (0.39.1, carparts.js launchPropPart), in meters, the pose at
+// rest being the one they lie in (render/carparts.js settles a part to y 0.5, flat about x and z).
+// An umbrella on its side: the pole along x, the canopy round it, half folded by the hit.
+function umbrellaGeometry() {
+  const Y = 0.3; // the pole's line above the part's middle: the canopy's rim rests on the sand
+  const pole = new THREE.CylinderGeometry(0.035, 0.035, 2.4, 6).rotateZ(Math.PI / 2).translate(-0.1, Y, 0);
+  const pieces = [[pole, 2.4]];
+  // Eight gores, every other one lighter: the stripes of the umbrellas on the sand.
+  for (let g = 0; g < 8; g++) {
+    const gore = new THREE.ConeGeometry(0.85, 0.5, 2, 1, true, (g / 8) * Math.PI * 2, Math.PI / 4).rotateZ(-Math.PI / 2).translate(0.85, Y, 0);
+    pieces.push([gore, g & 1 ? 2.4 : 1]);
+  }
+  pieces.push([new THREE.CylinderGeometry(0.85, 0.85, 0.12, 16, 1, true).rotateZ(Math.PI / 2).translate(0.55, Y, 0), 0.85]);
+  pieces.push([new THREE.SphereGeometry(0.06, 6, 4).translate(1.12, Y, 0), 2.4]);
+  return mergeShaded(pieces);
+}
+// A lounge chair: the frame on four legs, the back raised.
+function loungerGeometry() {
+  const bed = new THREE.BoxGeometry(1.35, 0.06, 0.62).translate(-0.25, -0.22, 0);
+  const back = new THREE.BoxGeometry(0.6, 0.06, 0.62).rotateZ(0.6).translate(0.66, -0.05, 0);
+  const pieces = [[bed, 1], [back, 0.92]];
+  for (const lx of [-0.85, 0.35]) for (const lz of [-0.27, 0.27]) pieces.push([new THREE.BoxGeometry(0.05, 0.28, 0.05).translate(lx, -0.36, lz), 0.6]);
+  return mergeShaded(pieces);
+}
+// A cooler: the box, a white lid, a handle.
+function coolerGeometry() {
+  const box = new THREE.BoxGeometry(0.6, 0.36, 0.42).translate(0, -0.32, 0);
+  const lid = new THREE.BoxGeometry(0.64, 0.07, 0.46).translate(0, -0.1, 0);
+  const handle = new THREE.BoxGeometry(0.36, 0.04, 0.05).translate(0, -0.04, 0);
+  return mergeShaded([[box, 1], [lid, 2.2], [handle, 0.4]]);
+}
 // A wheel (axis on y, so it lies on its side): tire, rim, hub.
 function wheelGeometry() {
   const tire = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
@@ -114,6 +149,7 @@ export function createCombatFx(game, opts = null) {
   let debrisMesh = null;
   let doorMesh = null;
   let wheelMesh = null;
+  let umbrellaMesh = null, loungerMesh = null, coolerMesh = null;
   let offs = [];
   let time = 0;
   let tick = 0;
@@ -176,6 +212,9 @@ export function createCombatFx(game, opts = null) {
     debrisMesh = mk(new THREE.BoxGeometry(1, 1, 1), false, 'cfx-parts');
     doorMesh = mk(doorGeometry(), true, 'cfx-doors');
     wheelMesh = mk(wheelGeometry(), true, 'cfx-wheels');
+    umbrellaMesh = mk(umbrellaGeometry(), true, 'cfx-umbrellas');
+    loungerMesh = mk(loungerGeometry(), true, 'cfx-loungers');
+    coolerMesh = mk(coolerGeometry(), true, 'cfx-coolers');
   }
 
   const q = () => clamp(game.quality == null ? 1 : +game.quality || 1, 0.25, 1);
@@ -385,6 +424,12 @@ export function createCombatFx(game, opts = null) {
   const landsPer = new Uint8Array(64);
   function onPartLand(i, sp) {
     const x = parts.x[i], z = parts.z[i];
+    const kind = parts.kind[i];
+    if (kind === PART.umbrella || kind === PART.lounger || kind === PART.cooler) {
+      // A beach prop lands in the sand: a puff, no sparks, no clatter of metal.
+      if (sp > 2) sandPuff(x, z, 3, parts.vx[i], parts.vz[i]);
+      return;
+    }
     if (near(x, z) && sp > 3) {
       const n = Math.max(2, Math.round(5 * q()));
       for (let k = 0; k < n; k++) add(x, 0.1, z, rs() * 4, 1 + rnd() * 3, rs() * 4, 0.25 + rnd() * 0.3, 0.14, 0.05, 2.2, 1, 0.75, 0.3, STREAK + 8, 9.8, 0.5);
@@ -400,18 +445,21 @@ export function createCombatFx(game, opts = null) {
     LAND.speed = sp;
     if (game.events && game.events.emit) game.events.emit('partLand', LAND);
   }
+  // Which mesh draws a part kind (0 none, 1 box, 2 door, 3 wheel, 4 umbrella, 5 lounge chair, 6 cooler).
+  const partWant = (k) => (k === PART.door ? 2 : k === PART.wheel ? 3 : k === PART.umbrella ? 4 : k === PART.lounger ? 5 : k === PART.cooler ? 6 : 1);
+  const partMesh = (w) => (w === 2 ? doorMesh : w === 3 ? wheelMesh : w === 4 ? umbrellaMesh : w === 5 ? loungerMesh : w === 6 ? coolerMesh : debrisMesh);
   function stepDebris(dt) {
     stepParts(parts, dt, onPartLand);
     if (!debrisMesh) return;
     let dirtyC = 0;
     for (let i = 0; i < DEBRIS_MAX; i++) {
       const live = parts.age[i] >= 0;
-      const want = !live ? 0 : parts.kind[i] === PART.door ? 2 : parts.kind[i] === PART.wheel ? 3 : 1;
-      const mesh = want === 2 ? doorMesh : want === 3 ? wheelMesh : debrisMesh;
+      const want = !live ? 0 : partWant(parts.kind[i]);
+      const mesh = partMesh(want);
       if (partShown[i] !== want || (live && partSeen[i] !== parts.gen[i])) {
         // Moved to another mesh (or freed): hide it in the old one.
         if (partShown[i]) {
-          const old = partShown[i] === 2 ? doorMesh : partShown[i] === 3 ? wheelMesh : debrisMesh;
+          const old = partMesh(partShown[i]);
           _m.makeScale(0, 0, 0);
           old.setMatrixAt(i, _m);
           old.instanceMatrix.needsUpdate = true;
@@ -1199,6 +1247,15 @@ export function createCombatFx(game, opts = null) {
   const pieceT = new Float32Array(PROP_PIECES_MAX).fill(-1);
   const sprays = [];
   for (let i = 0; i < SPRAYS_MAX; i++) sprays.push({ t: 0, x: 0, z: 0 });
+  // Sand thrown up where a beach prop is hit or lands: warm puffs, a share of the car's push.
+  function sandPuff(x, z, n, vx = 0, vz = 0) {
+    if (!near(x, z)) return;
+    const m = Math.max(2, Math.round(n * q()));
+    for (let k = 0; k < m; k++) {
+      alpha(x + rs() * 0.5, 0.2, z + rs() * 0.5, vx * 0.2 + rs() * 2, 1.5 + rnd() * 2.2, vz * 0.2 + rs() * 2,
+        0.8 + rnd() * 0.6, 0.5, 1.8 + rnd() * 1, 0.7, 0.93, 0.85, 0.66, PUFF, 4, 1.2, 0.05);
+    }
+  }
   function onPropBreak(e) {
     if (!e) return;
     let slot = -1;
@@ -1207,6 +1264,15 @@ export function createCombatFx(game, opts = null) {
       pieceT[slot] = PROP_PIECE_LIFE;
       const hex = BREAK_HEX[e.type] || 0x6a6e72;
       const k = Math.min(1, (e.speed || 0) / 25);
+      const whole = PROP_PART[e.type];
+      if (whole !== undefined) {
+        // A beach prop flies off whole, tumbling, out of a puff of sand.
+        const own = game.city ? beachSmashColor(game.city, e.type, e.x, e.z) : -1;
+        const col = own >= 0 ? own : e.type === 'umbrella' ? CANOPY_HEX[(PRNG.next() * CANOPY_HEX.length) | 0] : hex;
+        launchPropPart(parts, whole, e.x, e.z, e.vx || 0, e.vz || 0, col, PRNG);
+        sandPuff(e.x, e.z, 6 + Math.round(6 * k), e.vx || 0, e.vz || 0);
+        return;
+      }
       const pole = e.fall === 'pole';
       const h = Math.max(0.5, Math.min(7, e.h || 1));
       chunk(e.x, pole ? h * 0.5 : h * 0.5, e.z, (e.vx || 0) * (0.5 + 0.3 * k), pole ? 1 + 2 * k : 2 + 3 * k, (e.vz || 0) * (0.5 + 0.3 * k), pole ? 0.16 : Math.min(1.6, h), pole ? h : Math.min(1.2, h), pole ? 0.16 : 0.5, hex);
@@ -1319,7 +1385,7 @@ export function createCombatFx(game, opts = null) {
     dispose() {
       for (const off of offs) off();
       offs = [];
-      for (const m of [S && S.mesh, G && G.mesh, decalMesh, debrisMesh, doorMesh, wheelMesh]) {
+      for (const m of [S && S.mesh, G && G.mesh, decalMesh, debrisMesh, doorMesh, wheelMesh, umbrellaMesh, loungerMesh, coolerMesh]) {
         if (!m) continue;
         scene.remove(m);
         m.geometry.dispose();

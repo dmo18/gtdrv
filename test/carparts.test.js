@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createParts, launchCarParts, stepParts, liveParts, partScale, PART, PARTS_MAX,
-  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1,
+  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1, PROP_PART, launchPropPart,
 } from '../src/render/carparts.js';
+import { createRng } from '../src/core/rng.js';
 
 const car = (id, extra = {}) => ({ id, kind: 'car', color: 0x3060c0, spec: { length: 4.5, width: 1.8, height: 1.4 }, ...extra });
 
@@ -91,4 +92,23 @@ test('the pool of 96 is a hard cap; the oldest parts make room', () => {
   launchCarParts(Q, { id: 1, kind: 'tank', color: 0x556644, spec: { length: 7, width: 3.4, height: 2.4 } }, 0, 1, 0, out);
   assert.equal(out.door + out.wheel + out.hood + out.bumper, 0);
   assert.ok([...Q.kind].includes(PART.panel));
+});
+
+test('a smashed beach prop flies off whole along the hit, an umbrella spinning about its pole, then lies in the sand', () => {
+  for (const type of ['umbrella', 'lounger', 'cooler']) {
+    const P = createParts();
+    const i = launchPropPart(P, PROP_PART[type], 10, 20, 13, 0, 0xf27a6a, createRng(7));
+    assert.equal(P.kind[i], PROP_PART[type]);
+    assert.ok(P.vx[i] > 2 && P.vy[i] > 2, `${type} thrown forward and up (${P.vx[i].toFixed(1)}, ${P.vy[i].toFixed(1)})`);
+    if (type === 'umbrella') assert.ok(Math.abs(P.wx[i]) >= 14, 'the canopy spins');
+    let top = 0, landed = 0;
+    for (let k = 0; k < 60 * 6; k++) {
+      stepParts(P, 1 / 60, () => { landed++; });
+      top = Math.max(top, P.y[i]);
+    }
+    assert.ok(top > 1.2, `${type} rose to ${top.toFixed(1)} m`);
+    assert.equal(landed, 1, 'one landing (sand puff)');
+    assert.ok(P.x[i] > 13, `${type} flew ${(P.x[i] - 10).toFixed(1)} m along the hit`);
+    assert.ok(Math.abs(P.y[i] - 0.5) < 0.05, 'lying in the sand');
+  }
 });
