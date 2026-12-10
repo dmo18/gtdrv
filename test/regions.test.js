@@ -165,9 +165,9 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // the Delano no longer a building site. Nodes and edges unchanged;
 // buildings, lots and lot grids follow. Was buildings 4f335a62, lots
 // 460f84fd, lotGrid 04f59927.
-// Bay shore re-pin (deliberate, 0.40.1): the slice grows west from x 4317
+// Bay shore re-pin (deliberate, 0.41.0): the slice grows west from x 4317
 // to 3150, so the real Biscayne Bay shore, West Avenue, Sunset Harbor and
-// the Venetian and Star islands are in. Every part follows. Was nodes
+// the nearest bay islands are in. Every part follows. Was nodes
 // a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
 const SB_PIN = { nodes: 'b0488450', edges: '67c8248b', buildings: '0fca3840', lots: 'a7f11156', lotGrid: '7da750dc' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the

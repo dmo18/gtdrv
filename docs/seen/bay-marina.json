@@ -1,0 +1,29 @@
+{
+  "item": "bay-marina",
+  "pass": false,
+  "ms": 20731,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "pier": [
+      3426,
+      -1533,
+      3498,
+      -1527
+    ],
+    "boats": 4,
+    "planes": 1
+  },
+  "pictures": [
+    "docs/preview/seen-bay-marina-marina.png",
+    "docs/preview/seen-bay-marina-bay.png"
+  ],
+  "problems": [
+    "number \"pier\" is not a finite number"
+  ],
+  "pageErrors": []
+}
