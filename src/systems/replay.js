@@ -59,6 +59,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         return;
       }
       setClip('ready');
+      if (game.hud && game.hud.toast) game.hud.toast('Clip ready: tap ' + ((ui && ui.clipWord) || 'SHARE'), 3, 'info');
     });
   }
   const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
@@ -257,7 +258,10 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
           finishClip();
         }
       }
-      if (ui) ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
+      if (ui) {
+        ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
+        if (clipState === 'rec') ui.setClip('rec', outroT === -1 ? player.k * 0.9 : 0.9 + 0.1 * Math.max(0, outroT) / OUTRO_S);
+      }
     },
     // After the chase camera and every craft mesh are placed for the frame.
     render() {

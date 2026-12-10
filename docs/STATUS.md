@@ -4,6 +4,15 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.47.0 (2026-12-10): a Share button you can find, slimmer modern buttons
+Still wrong:
+- Not tried on a phone. Sharing a clip is still two taps (record, then send): Chrome only opens the share sheet right after a tap.
+What:
+- Why there was no share button: the replay's button read CLIP and only turned into SHARE after a 10 to 20 s recording, so nobody saw the word. It now always reads SHARE with a share icon (SAVE with a download icon where the browser has no share sheet for files). First tap records (REC with a progress line under it), then it pulses and a toast says "Clip ready: tap SHARE" (`src/ui/replay.js`, `src/systems/replay.js`).
+- The highlight chip (`src/ui/highlights.js`) is a slim dark glass pill with two taps: REPLAY plays the moment, SHARE opens it and starts the clip at once (`systems/highlights.js` share()). Under 640 px wide the moment's name hides so both taps fit.
+- Slim pass (owner: buttons too fat and 80s): HUD buttons 1 px hairline edge, flat glass, no bevel, 10 px tracked small caps in Outfit, thinner icons, pressed state a glow instead of a 3 px ring; GAS and FIRE flat tinted; minimap ring 1.5 px. Menus: flat primary buttons (no gradient), RESUME in tracked caps, flat tiles with hairlines, thin tab and slider marks, lighter weights. The hidden minigame (`public/minyan/index.html`) takes the same rules. Touch targets unchanged (48 px or more).
+- `scripts/ui-look-shots.mjs`: HUD with chip, replay (idle and recording), pause menu and the minigame at 915x412 and 568x320. Pictures: project files share-slim-0.47/.
+
 ## 0.46.4 (2026-12-10): turn on a dime
 Still wrong:
 - Not played on a phone. Real handling only (the default); Arcade is unchanged.

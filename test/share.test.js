@@ -81,11 +81,14 @@ test('replay in node: the clip button is refused without a recorder, state stays
   game.onDrawn();
 });
 
-test('wiring: photo SHARE and replay CLIP buttons, game calls onDrawn after the draw', () => {
+test('wiring: photo SHARE and replay SHARE (SAVE without a share sheet) buttons, game calls onDrawn after the draw', () => {
   const pm = readFileSync(new URL('../src/ui/photomode.js', import.meta.url), 'utf8');
   assert.match(pm, /'SHARE', 'Share the photo'/);
   const rp = readFileSync(new URL('../src/ui/replay.js', import.meta.url), 'utf8');
-  assert.match(rp, /'CLIP'/);
+  assert.match(rp, /sheet \? 'SHARE' : 'SAVE'/);
+  assert.ok(!/'CLIP'/.test(rp), 'the replay button never reads CLIP (owner 2026-12-10: no share button found)');
+  const ch = readFileSync(new URL('../src/ui/highlights.js', import.meta.url), 'utf8');
+  assert.match(ch, /SHARE \+ 'SHARE'/);
   const g = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(g.indexOf('game.onDrawn()') > g.indexOf('renderer.render(scene, camera)'));
   for (const f of ['../src/core/share.js', '../src/ui/sharemark.js', '../src/ui/cliprec.js']) {
@@ -104,4 +107,21 @@ test('clip end card: fades in fast, holds, 1 to 2 s long, tagline without dashes
   assert.equal(outroAlpha(OUTRO_S), 1);
   assert.ok(OUTRO_S >= 1 && OUTRO_S <= 2);
   assert.ok(!/[–—]/.test(TAG_LINE));
+});
+
+test('highlight chip SHARE: opens the kept clip and starts the video at once', async () => {
+  const { createHighlightSystem } = await import('../src/systems/highlights.js');
+  const calls = [];
+  const game = {
+    events: { on() {}, emit() {} },
+    replay: { active: false, save: () => 12, openSaved: () => { calls.push('open'); return true; }, clip: () => { calls.push('clip'); return true; } },
+  };
+  const sys = createHighlightSystem(game, null);
+  assert.equal(sys.share(), false, 'no chip showing: nothing to share');
+  sys.core.note('Big air');
+  for (let i = 0; i < 120; i++) sys.fixedUpdate(1 / 60);
+  assert.equal(sys.chip, 'Big air');
+  assert.equal(sys.share(), true);
+  assert.deepEqual(calls, ['open', 'clip']);
+  assert.equal(sys.chip, '', 'the chip goes away');
 });
