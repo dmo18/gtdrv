@@ -16,6 +16,7 @@ import { laneOffset } from './citygen.js';
 import { SECRET_IDS, placeSecrets, openGroundNear } from './secrets.js';
 import { buildSpecCourses, roadPath, gateIsClear, waterLineClear } from './courses.js';
 import { generateRegionRamps } from './stunts.js';
+import { placeRegionCraft } from './craftplaces.js';
 
 export const REGION_RAMPS = 2; // the floor: stunt ramps in every region (3.3)
 
@@ -50,8 +51,9 @@ const FLAVOUR = {
   'south-beach': {
     slug: 'deco', loop: 'Deco Loop', pier: 'Lummus Landing',
     boot: 'Pastel fronts, palms and the long Atlantic beach.',
-    craft: 'A boat waits at Lummus Landing on the beach. A helicopter stands on the open pad by Ocean Drive.',
-    fleet: 'The boat waits at Lummus Landing and a helicopter waits on the open pad by Ocean Drive.',
+    heli: 'Lummus Park Helipad',
+    craft: 'Boats and a seaplane wait at Lummus Landing on the beach. A helicopter stands on the pad in Lummus Park. Jet skis wait on Indian Creek, and a film crew left a tank on the Collins Park backlot.',
+    fleet: 'Boats and a seaplane wait at Lummus Landing, a helicopter on the Lummus Park pad, jet skis at the Indian Creek Dock and a film-set tank on the Collins Park backlot. Look for their icons on the map.',
     blurb: 'Two quick laps of the South Beach blocks, along Collins Avenue and Washington Avenue.',
   },
   'miami-south': {
@@ -232,6 +234,30 @@ function findPier(city, anchor, label, seed, reach = 30) {
       pier.label = label;
       return { pier, boats: spots, dx, dz, x, z, len: LEN };
     }
+  }
+  return null;
+}
+
+// A seaplane berth beside a pier (any pier rect, axis-aligned, running
+// out to sea along (dx, dz)): fuselage along the deck near its far end,
+// SEAPLANE_OFF m from the deck edge (the side exit, width / 2 + 0.8 m
+// from the center, lands about a meter in on the deck; the high wing
+// passes over the rail), clear of the moored boats, open water ahead.
+// Returns an aircraft spot or null.
+export const SEAPLANE_OFF = 5.6;
+export function seaplaneBerth(city, pier, dx, dz) {
+  const half = dx ? (pier.z1 - pier.z0) / 2 : (pier.x1 - pier.x0) / 2;
+  const ex = dx ? (dx > 0 ? pier.x1 : pier.x0) : (pier.x0 + pier.x1) / 2;
+  const ez = dz ? (dz > 0 ? pier.z1 : pier.z0) : (pier.z0 + pier.z1) / 2;
+  const px = -dz, pz = dx;
+  for (const side of [1, -1]) {
+    const x = r1(ex - dx * 4.8 + px * side * (half + SEAPLANE_OFF)), z = r1(ez - dz * 4.8 + pz * side * (half + SEAPLANE_OFF));
+    if (city.shoreDist(x, z) > -6) continue;
+    if ((city.boatSpots || []).some((b) => hyp(b.x - x, b.z - z) < 12)) continue;
+    let open = true;
+    for (let d = 10; d <= 120 && open; d += 10) if (city.shoreDist(x + dx * d, z + dz * d) > -8) open = false;
+    if (!open) continue;
+    return { x, z, heading: Math.atan2(dz, dx), spec: 'seaplane' };
   }
   return null;
 }
@@ -448,13 +474,23 @@ export function dressRegion(city) {
     }
   } else city.regionPier = null;
 
-  // A seaplane floats beside the pier (Beach and South).
-  if (g && (region.id === 'miami-beach' || region.id === 'miami-south') && !city.aircraftSpots.some((a) => a.spec === 'seaplane')) {
+  // A seaplane floats beside the pier (Beach, South Beach and South), with
+  // its own map icon: open water all round to take off.
+  if (g && (region.id === 'miami-beach' || region.id === 'miami-south' || region.id === 'south-beach') && !city.aircraftSpots.some((a) => a.spec === 'seaplane')) {
     const ex = g.dx ? (g.dx > 0 ? g.pier.x1 : g.pier.x0) : (g.pier.x0 + g.pier.x1) / 2;
     const ez = g.dz ? (g.dz > 0 ? g.pier.z1 : g.pier.z0) : (g.pier.z0 + g.pier.z1) / 2;
     const px = -g.dz, pz = g.dx;
     let put = false;
-    for (const [a, b] of [[30, 24], [30, -24], [44, 30], [44, -30], [60, 0]]) {
+    // Moored alongside the deck near its end, nose out to sea: a step from
+    // the deck over the rail boards it (entities/onfoot.js), and the side
+    // exit lands back on the deck. (It floated 30 m out before, where no
+    // one on foot could reach it.)
+    const b0 = seaplaneBerth(city, g.pier, g.dx, g.dz);
+    if (b0) {
+      city.aircraftSpots.push(b0);
+      put = true;
+    }
+    for (const [a, b] of put ? [] : [[30, 24], [30, -24], [44, 30], [44, -30], [60, 0]]) {
       const x = r1(ex + g.dx * a + px * b), z = r1(ez + g.dz * a + pz * b);
       if (city.shoreDist(x, z) < -25) {
         city.aircraftSpots.push({ x, z, heading: Math.atan2(g.dz, g.dx), spec: 'seaplane' });
@@ -463,6 +499,8 @@ export function dressRegion(city) {
       }
     }
     if (!put) city.aircraftSpots.push({ x: r1(ex + g.dx * 30), z: r1(ez + g.dz * 30), heading: Math.atan2(g.dz, g.dx), spec: 'seaplane' });
+    const sea = city.aircraftSpots[city.aircraftSpots.length - 1];
+    city.pois.push({ type: 'seaplane', x: sea.x, z: sea.z, label: 'Seaplane' });
   }
 
   // A helipad on open ground, with a helicopter on it.
@@ -471,8 +509,12 @@ export function dressRegion(city) {
     if (h) {
       city.helipads.push({ x: h.x, z: h.z });
       city.aircraftSpots.push({ x: h.x, z: h.z, heading: -Math.PI / 2, spec: 'heli' });
+      city.pois.push({ type: 'helipad', x: h.x, z: h.z, label: (f && f.heli) || 'Helipad' });
     }
   }
+
+  // Real places with more craft: a creek dock, a film-set backlot (world/craftplaces.js).
+  placeRegionCraft(city);
 
   // Ramps to two.
   const more = generateRegionRamps(city, REGION_RAMPS);

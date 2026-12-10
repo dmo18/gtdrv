@@ -365,10 +365,10 @@ export function generateCity(seed = 20261) {
   addPier('Pale Shore Pier', -1, 0, zs[8], ['jetski', 'speedboat', 'jetski', 'dinghy']);
   addPier('Northpoint Jetty', 0, -1, xs[7], ['fisher', 'dinghy', 'speedboat', 'jetski']);
   addPier('Airfield Dock', 0, 1, { x: islet.x0 + 600, z: islet.z1 - 2 }, ['speedboat', 'jetski'], (x, z) => rectDist(islet, x, z));
-  // A seaplane floats beside the airfield dock.
+  // A seaplane floats beside the airfield dock, near its end, boarded from the deck.
   {
     const dock = piers[piers.length - 1];
-    aircraftSpots.push({ x: dock.x1 + 14, z: dock.z1 - 12, heading: Math.PI / 2, spec: 'seaplane' });
+    aircraftSpots.push({ x: dock.x1 + 5.6, z: dock.z1 - 4.8, heading: Math.PI / 2, spec: 'seaplane' });
   }
   // A helipad in the docks and a city one on open ground by the center.
   let dockPad = null;
