@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap } from './vehiclemats.js';
-import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX } from './vehiclemesh.js';
+import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, setHeroDetail } from './vehiclemesh.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
@@ -857,6 +857,7 @@ export function createGraphics(game) {
     l0R = FLEET_L0_TIER_M[tier];
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     setCarGloss(tier);
+    setHeroDetail(tier > 0);
     if (seaNear && seaNear.userData.setCoarse) seaNear.userData.setCoarse(tier === 0);
     for (const m of ud.tiered || []) {
       const c = m.userData.tierCounts;
