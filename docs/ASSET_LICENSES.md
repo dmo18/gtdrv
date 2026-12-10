@@ -26,6 +26,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | public/minyan/ | Side page | this repo | Palmjacked team | Original | 2026-12-08 |
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
+| src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
@@ -51,6 +52,17 @@ A row covers one file, or a whole folder when the path ends in `/`.
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.
+
+Building outlines added in 0.46.0 (`t.fs` in src/world/data/, scripts/fetch-footprints.mjs)
+come from the Overture Maps Foundation buildings theme, release 2026-11-18.0,
+which Overture publishes under ODbL 1.0. Only two of its source datasets are
+used: OpenStreetMap (ODbL, (c) OpenStreetMap contributors) and Microsoft ML
+Buildings (ODbL). Required attribution, shown in About (src/ui/title.js and
+src/ui/menu.js HEIGHT_CREDIT) next to the OpenStreetMap credit: "Overture Maps
+Foundation" with "Microsoft ML Buildings, ODbL" and "OpenStreetMap
+contributors, ODbL". ODbL share-alike applies to the map data file as a
+database (it stays open and is published with the game), not to the game's
+own code or art. No Esri or Google Open Buildings outlines are used.
 
 Overture's building data also carries Microsoft ML Buildings (ODbL); the
 in-game credit (src/ui/title.js MAP_CREDIT, HEIGHT_CREDIT) names both.

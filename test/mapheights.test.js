@@ -26,9 +26,19 @@ test('filled heights carry their source and are no longer guesses', () => {
   assert.ok(n > 3000, `${n} filled`);
   assert.ok(per[1] > 2000 && per[2] > 50 && per[3] > 100, per.join(' '));
   assert.equal(data.heightSources.length, 3);
-  // Guessed heights left: under 5 % of the buildings (was 19 %).
-  const guessed = data.buildings.filter((b) => b.t && b.t.g).length;
-  assert.ok(guessed < data.buildings.length * 0.05, `${guessed} guessed`);
+  // Guessed heights left: under 5 % of the OSM buildings (was 19 %).
+  const osm = data.buildings.filter((b) => !(b.t && b.t.fs));
+  const guessed = osm.filter((b) => b.t && b.t.g).length;
+  assert.ok(guessed < osm.length * 0.05, `${guessed} guessed`);
+  // The outlines added from Overture (0.46.0, t.fs): most carry a measured
+  // height (lidar or ML); the rest, small sheds and houses the lidar layers
+  // miss, stay under 2 % of all buildings.
+  const added = data.buildings.filter((b) => b.t && b.t.fs);
+  assert.ok(added.length > 500 && added.length < 2000, `${added.length} added outlines`);
+  for (const b of added) assert.ok(b.t.fs === 1 || b.t.fs === 2, 'footprint source code');
+  const addedGuess = added.filter((b) => b.t.g).length;
+  assert.ok(addedGuess < data.buildings.length * 0.02, `${addedGuess} added outlines with a guessed height`);
+  assert.equal(data.footprintSources.length, 2);
 });
 
 test('famous South Beach and downtown buildings have real heights', () => {

@@ -23,7 +23,7 @@ import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
-export const HEIGHT_CREDIT = 'Building heights: Miami-Dade County (Building Footprint 2D 2017, public record) and Overture Maps Foundation (USGS 3DEP lidar, public domain; Microsoft ML Buildings, ODbL).';
+export const HEIGHT_CREDIT = 'Building heights and missing outlines: Miami-Dade County (Building Footprint 2D 2017, public record) and Overture Maps Foundation (USGS 3DEP lidar, public domain; Microsoft ML Buildings, ODbL).';
 export const PRIVACY_PAGE = 'privacy.html';
 
 export function fillAbout(doc, parent, opts = {}) {

@@ -150,7 +150,7 @@ export const ADVENTURE_DEFS = [
   {
     id: 'a-edgewater-hush', name: 'Edgewater Hush', kind: 'hidden', order: 'seq', needs: [],
     giver: { type: 'sign', x: -630, z: -1500, garage: null, line: 'Notice: something is kept at the back of an Edgewater parking lot. Quietly.' },
-    steps: [S('At the back of a parking lot, a few blocks in from the bay.', { lot: ['carpark'], near: { x: -900, z: -2100 }, within: 220 }, { r: 10, hint: 170 })],
+    steps: [S('At the back of a parking lot, a few blocks in from the bay.', { lot: ['carpark'], near: { x: -700, z: -2000 }, within: 220 }, { r: 10, hint: 170 })],
     reward: R(KIND_SCORE.hidden),
   },
   {

@@ -576,6 +576,11 @@ function lotObjects(city, tmp, remap, lots, G, cell) {
     else if (P.cls === 3) type = 'park';
     else if (P.cls === 4) type = 'grass';
     else type = lotTypeFor(b, district, area);
+    // A map with its parking areas (city.parkingShare, real Miami): a lot
+    // a third covered by one is a parking lot whatever the rules say (the
+    // rules still type the land the map leaves open).
+    if (city.parkingShare && type !== 'verge' && type !== 'site' && type !== 'airfield' && P.cls >= 5 && area >= CARPARK_MIN
+      && city.parkingShare(lx0, lz0, lx1, lz1) >= 0.34) type = 'carpark';
     // A seeded 2 % of the large grass lots are building sites.
     // (Not on South Beach: no fenced building site among the hotels.)
     if (type === 'grass' && area >= 1500 && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
