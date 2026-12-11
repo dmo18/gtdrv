@@ -15,6 +15,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 8. Cannot tell how to use the maps. Not intuitive.
 9. The game starts in the middle of full traffic.
 
+- 2026-12-11: "The share button only happens when the clip finishes playing... You should be able to share as soon as you do the clip. Also, it's only a share, not a download. It needs to be both, especially when it comes to a video." (DONE in 0.48.0: SHARE and SAVE side by side on the replay, the highlight chip and photo mode from the first frame; the clip records as the replay opens and a tap while it records goes out by itself; SAVE downloads in Chrome and saves to the gallery in the Android app.)
 - 2026-12-10: "I see no share button." (DONE in 0.47.0: the replay's button always reads SHARE, SAVE without a share sheet; the highlight chip has its own SHARE.)
 - 2026-12-10: buttons "feel so fat, thick and 80s ugly", wants a modern AAA look. (PARTLY in 0.47.0: slim pass on HUD, menus, replay, chip and the hidden minigame; waiting for the owner's eye.)
 - 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
