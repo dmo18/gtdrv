@@ -21,11 +21,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', 'dist', 'touch-test');
 const args = process.argv.slice(2);
 const sizeArg = args.includes('--size') ? args[args.indexOf('--size') + 1] : null;
-// TOUCH_HUD_SIZE: the HUD size to test (core/hudsize.js); the default, Small, is what players get.
-// At Small the drive-by SWAP folds into the More fan and a button face is 42 px (36 for the 48 cells of the
-// short-screen sets), with a 3 px hit margin round it (styles.js "HUD size"). Large keeps the 48 px rule.
-const HUD_SIZE = process.env.TOUCH_HUD_SIZE || 'small';
-const MIN_TARGET = HUD_SIZE === 'large' ? 48 : 36;
+// TOUCH_HUD_SIZE: the HUD size to test (core/hudsize.js); the default, Medium (0.49.2), is what players get.
+// At Small and Medium the drive-by SWAP folds into the More fan. The face of the 48 px cells of the
+// short-screen sets draws 43 px at Medium and 40 at Small, with a 3.6 or 4.2 px hit margin round it
+// (styles.js "HUD size"), so the hit box stays 48 px or more. Large keeps the 48 px rule on the face.
+const HUD_SIZE = process.env.TOUCH_HUD_SIZE || 'medium';
+const MIN_TARGET = HUD_SIZE === 'large' ? 48 : HUD_SIZE === 'medium' ? 43 : 40;
 const SIZES = sizeArg ? [sizeArg.split('x').map(Number)] : [[748, 360], [748, 285], [915, 412]];
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright')); }

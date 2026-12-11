@@ -88,7 +88,7 @@ export function defaultProgress() {
     settings: {
       master: 0.8, invertPitch: false, leftHanded: false, quality: 1, police: true,
       steering: 'wheel', steerSensitivity: 1, handling: 'real', handlingV: 2, hud: 'minimal',
-      hudSize: DEFAULT_HUD_SIZE,
+      hudSize: DEFAULT_HUD_SIZE, hudSizeV: 2,
     },
   };
 }
@@ -286,8 +286,10 @@ export function sanitizeProgress(raw) {
       if (own(s, 'handlingPreset') && typeof s.handlingPreset === 'string' && PRESETS.includes(s.handlingPreset)) d.handlingPreset = s.handlingPreset;
       if (own(s, 'handlingVerdict') && typeof s.handlingVerdict === 'string' && VERDICTS.includes(s.handlingVerdict)) d.handlingVerdict = s.handlingVerdict;
       if (own(s, 'hud') && HUD_MODES.includes(s.hud)) d.hud = s.hud;
-      // HUD size (core/hudsize.js, 0.49.0): a save from before it has none and loads as the default, Small.
-      if (own(s, 'hudSize') && HUD_SIZES.includes(s.hudSize)) d.hudSize = s.hudSize;
+      // HUD size (core/hudsize.js, 0.49.0): a save from before it has none and loads as the default.
+      // hudSizeV 2 (0.49.2): the default moved from Small to Medium. A 0.49.0 or 0.49.1 save (no
+      // hudSizeV) that still holds Small had the old default, so it moves to the new one once.
+      if (own(s, 'hudSize') && HUD_SIZES.includes(s.hudSize) && (s.hudSizeV === 2 || s.hudSize !== 'small')) d.hudSize = s.hudSize;
       // Map orientation (systems/mapui.js): a strict boolean; absent reads as false (heading up).
       if (own(s, 'mapNorthUp') && typeof s.mapNorthUp === 'boolean') d.mapNorthUp = s.mapNorthUp;
       // car radio: only a known station id is kept; absent means off (core/radio.js)

@@ -354,8 +354,8 @@ cap or slot of the street HUD changed.
 
 ## HUD size (0.49.0)
 
-Setting: Pause, Settings, Display, HUD size (`settings.hudSize`: `'small'`
-default, `'medium'`, `'large'`; `src/core/hudsize.js`), applied by
+Setting: Pause, Settings, Display, HUD size (`settings.hudSize`: `'small'`,
+`'medium'` (the default since 0.49.2), `'large'`; `src/core/hudsize.js`), applied by
 `touch.setHudSize`. Owner, 2026-12-11: the buttons, overlays and text took
 over the screen on a small phone.
 
@@ -376,8 +376,28 @@ over the screen on a small phone.
   the drawing shrinks.
 - A top message row that repeats the prompt strip (`repeatsStrip`,
   hud.js) is hidden: the stage line used to show at the top and the bottom.
-- `scripts/hud-size-shots.mjs` measures the painted share of the screen.
-  568x320 in the A1 parking stage: 40.9 percent before, about 26 at Small.
+- `scripts/hud-size-shots.mjs` measures the painted share of the screen
+  (`--audit` also lists each control's face and hit box and each text's drawn size).
+  568x320 in the A1 parking stage: 40.9 percent at Large, 32.1 at Medium, 30.0 at Small.
+
+### Sizing rules (0.49.2)
+
+Owner, 2026-12-11: the 0.49.0 Small was "a little overkill", some buttons and
+text too small. Sizes in CSS px, which on an Android phone are about 1 dp.
+
+- Touch targets: Material asks for 48 by 48 dp, Apple for 44 by 44 pt; the
+  visible face may be smaller than the target. Every control keeps a hit box
+  of 48 px or more at every size (`MIN_TARGET_PX`); the margin past the face is
+  4 px at Medium, 5 px at Small. Faces never draw under 40 px.
+- Medium (k 0.9, t 0.95, w 0.94): 48 cells draw 43 (hit 50), the pedals 50 by
+  65 at 568x320 (hit 58 by 79), 58 by 65 at 844x390.
+- Small (k 0.84, t 0.94, w 0.9): 48 cells draw 40 (hit 49).
+- Text: button labels and counts on buttons never draw under 10 px
+  (`MIN_LABEL_PX`, bold caps); street name, distance left, mph, combo and clock
+  never under 11 px (`MIN_TEXT_PX`, Material's smallest label size). Fan cell
+  labels set with no letter spacing so RESPAWN and RELOAD fit a 40 px face.
+- A 0.49.0 or 0.49.1 save on Small (the old default) moves to Medium once
+  (`settings.hudSizeV` 2); a size picked later is kept.
 
 ## HUD modes
 
