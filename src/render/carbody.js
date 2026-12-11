@@ -448,6 +448,7 @@ export function styleName(spec) {
 
 // Tire width per spec.
 export function tireWidth(spec) {
+  if (spec.model === 'swat') return 0.38; // the armored truck's off-road tires
   if (spec.id === 'truck' || spec.id === 'semi' || spec.body === 'bus') return 0.32;
   if (spec.body === 'truck') return 0.4;
   if (spec.id === 'sports') return 0.3;

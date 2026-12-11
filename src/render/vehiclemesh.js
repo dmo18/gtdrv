@@ -152,12 +152,18 @@ function bikeEntry(spec) {
     wheelSphere: new THREE.Sphere(new THREE.Vector3(0, a.wr, 0), Math.hypot(a.ax + a.wr, a.wr) + 0.05),
     anchors: a,
   };
-  specCache.set(spec.id, e);
+  specCache.set(modelKey(spec), e);
   return e;
 }
 
+// The model a spec draws with: its own id, or `spec.model` for a unit that
+// keeps a chassis id for handling but has its own body (the SWAT truck).
+export function modelKey(spec) {
+  return spec.model || spec.id;
+}
+
 function specEntry(spec) {
-  let e = specCache.get(spec.id);
+  let e = specCache.get(modelKey(spec));
   if (e) return e;
   if (spec.body === 'bike') return bikeEntry(spec);
   const fleet = isFleetModel(spec);
@@ -204,7 +210,7 @@ function specEntry(spec) {
     wheelSphere: new THREE.Sphere(new THREE.Vector3(0, wr, 0), Math.hypot(ax + wr, az + tw) + 0.05),
     anchors,
   };
-  specCache.set(spec.id, e);
+  specCache.set(modelKey(spec), e);
   return e;
 }
 
@@ -221,8 +227,9 @@ export function setHeroDetail(on) {
   heroOk = !!on;
 }
 export function heroEntry(spec) {
-  let h = heroCache.get(spec.id);
-  const model = authoredParts(spec.id);
+  const key = modelKey(spec);
+  let h = heroCache.get(key);
+  const model = authoredParts(key);
   if (h && (h.authored || !model)) return h;
   if (model) {
     const e = specEntry(spec);
@@ -238,7 +245,7 @@ export function heroEntry(spec) {
       authored: false,
     };
   }
-  heroCache.set(spec.id, h);
+  heroCache.set(key, h);
   return h;
 }
 function applyHero(ud, on) {
@@ -328,7 +335,7 @@ function lodPair(a, b, mat) {
 // time (game.js builds bodies while it waits on the texture worker).
 // Returns true when it built one, false when it was already there.
 export function prebuildBody(spec) {
-  if (!spec || specCache.has(spec.id)) return false;
+  if (!spec || specCache.has(modelKey(spec))) return false;
   specEntry(spec);
   return true;
 }
@@ -373,6 +380,8 @@ export function createVehicleMesh(spec, color) {
   if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT truck, systems/police.js)
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
+    // The armored truck carries a full-width bar (its roof is 2.3 m wide).
+    if (spec.model === 'swat') bar.scale.set(1.3, 1.5, 1.45);
     rig.add(bar);
   }
 
@@ -570,6 +579,8 @@ function createFleetMesh(spec, col, e) {
   if (spec.id === 'police' || spec.lightbar) {
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
+    // The armored truck carries a full-width bar (its roof is 2.3 m wide).
+    if (spec.model === 'swat') bar.scale.set(1.3, 1.5, 1.45);
     rig.add(bar);
   }
   group.rotation.order = 'YXZ';
@@ -840,7 +851,9 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // The hero level: the player's own car, and the special units (the SWAT
   // truck) once their Blender model is in, so the chase shows the real thing.
   // On High the nearest traffic cars too (graphics.js sets heroNear).
-  const hero = heroOk && (ud.own || ((!!ud.spec.unit || ud.heroNear === true) && authoredParts(ud.spec.id) !== null));
+  // A unit with its own body (spec.model, the SWAT armored truck) takes its
+  // model on every tier: the procedural chassis under it is a family SUV.
+  const hero = (heroOk || !!ud.spec.model) && (ud.own || ((!!ud.spec.unit || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
   if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);

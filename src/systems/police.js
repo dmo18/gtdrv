@@ -1459,8 +1459,14 @@ const OFFICER_LOOK = { shirt: 0x26406b, trousers: 0x1a2233, skin: 0xb98060, hair
 // (the Tallgrass SUV, the pickup) with their own paint, strength and a
 // siren. They keep the chassis id, so bodies, handling and saves are the
 // chassis'. (Owner 2026-12-10: SWAT drives a police SUV, not a van.)
+// The SWAT unit has its own body (owner 2026-12-11: the black SUV "looks
+// like something from a Benny Hill movie"): the Bulwark armored truck
+// (scripts/blender/bulwark.py, `model: 'swat'` in render/vehiclemesh.js),
+// bigger than the SUV, on the SUV's handling and mass (the chase keeps its tune).
 export const SWAT_SPEC = Object.assign({}, VEHICLE_SPECS.suv, {
-  label: 'Tallgrass Tactical', police: true, siren: true, lightbar: true, unit: 'swat', health: 2000, colors: [0x1d2633],
+  label: 'Bulwark Tactical', police: true, siren: true, lightbar: true, unit: 'swat', health: 2000, colors: [0x101215],
+  model: 'swat', length: 6.1, width: 2.35, height: 2.6, wheelBase: 3.5, wheelRadius: 0.48,
+  eye: { x: 0.35, y: 2.02, z: -0.45 },
 });
 export const MILITARY_SPEC = Object.assign({}, VEHICLE_SPECS.pickup, {
   label: 'Fieldguard', police: true, siren: true, unit: 'military', health: 2600, maxSpeed: 40, colors: [0x4b5a2c],
