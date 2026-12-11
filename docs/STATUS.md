@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.49.2 (2026-12-11): HUD sizes retuned to touch target guidance (owner: "a little overkill ... a few might be a little too small")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium at 568x320, 667x375 and 844x390 (shots), touch tests at 748x360, 748x285 and 915x412 (Medium and Small, 309/309 each).
+- The painted share at 568x320 is 32.1 percent at the new default (25.5 at the old Small, 40.9 at Large); the wheel counts as its whole square box. The road center stays clear (0 percent with the fan closed).
+What:
+- Medium is the new default (k 0.9, t 0.95). The smallest buttons (MORE, BOOST, pause, the fan cells) draw 43 px with a 50 px hit box (was 36 and 42); the pedals 50 by 65 at 568x320 (was 42 by 54). Small is less small (40 px faces, 49 px hit). Large is unchanged. Rules in docs/UI.md "Sizing rules (0.49.2)", `MIN_TARGET_PX` 48 in `src/core/hudsize.js` (Material 48 dp, Apple 44 pt).
+- Text: button labels never under 10 px (was 8.5), the ammo count 10 px (was 8.3), street name, distance left and mph never under 11 px (were 9.5), combo and clock never under 12.
+- A save from 0.49.0 or 0.49.1 still on Small (the old default) moves to Medium once (`hudSizeV`, core/save.js).
+- Shots: /mnt/project-files/hud-size-0.49.2/. `scripts/hud-size-shots.mjs --audit` prints every control's face and hit box and every text's drawn size.
+
 ## 0.49.1 (2026-12-11): fixes from the outside emulated QA on 0.48.6
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium with software GL at 667x375 (as the report ran it). The report's exact wedge spot by the Bayshore building was not captured; the check builds the same shape (a building face and a hedge across a gap shorter than the car).

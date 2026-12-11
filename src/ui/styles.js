@@ -735,10 +735,21 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-ht, 1));
   --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-ht, 1));
 }
-/* Labels never drop under 8.5 px on screen; a lighter, tighter cap at the smaller sizes. */
-.rw-touch .rw-btn .rw-face > span { font-size: max(1em, calc(8.5px / var(--rw-hk, 1))); }
+/* Text floors (0.49.2, core/hudsize.js MIN_LABEL_PX, MIN_TEXT_PX): button labels and the counts on them
+   never draw under 10 px, the HUD's small text (street, distance left, mph, combo, clock) never under 11 px,
+   whatever the zoom. A lighter, tighter cap at the smaller sizes. */
+.rw-touch .rw-btn .rw-face > span { font-size: max(1em, calc(10px / var(--rw-hk, 1))); }
+.rw-touch .rw-btn:not(.rw-a-detonate) .rw-pip { font-size: max(10px, calc(10px / var(--rw-hk, 1))); }
+.rw-touch .rw-btn .rw-fire-mag { font-size: max(11px, calc(10px / var(--rw-hk, 1))); }
+.rw-hud .rw-street, .rw-hud .rw-navrem, .rw-hud .rw-speed small { font-size: max(11px, calc(11px / var(--rw-ht, 1))); }
+.rw-hud .rw-combo, .rw-hud .rw-clock, .rw-hud .rw-objcell { font-size: max(12px, calc(11px / var(--rw-ht, 1))); }
+@media (max-height: 380px) { .rw-hud .rw-objcell { font-size: max(11px, calc(11px / var(--rw-ht, 1))); } }
+.rw-hud .rw-hptext { font-size: max(10px, calc(10px / var(--rw-ht, 1))); }
 html[data-rw-hud-size="small"] .rw-touch .rw-btn .rw-face > span,
 html[data-rw-hud-size="medium"] .rw-touch .rw-btn .rw-face > span { letter-spacing: 0.06em; font-weight: 600; }
+/* the fan cells are the narrowest faces (40 to 43 px): their 10 px labels (RESPAWN, RELOAD) set tight */
+html[data-rw-hud-size="small"] .rw-touch .rw-sec .rw-face > span,
+html[data-rw-hud-size="medium"] .rw-touch .rw-sec .rw-face > span { letter-spacing: 0; }
 /* Thinner glass: no drop shadow under idle faces, the fan cells as light as the rest. */
 html[data-rw-hud-size="small"] .rw-face, html[data-rw-hud-size="medium"] .rw-face { box-shadow: none; }
 html[data-rw-hud-size="small"] .rw-sec .rw-face, html[data-rw-hud-size="medium"] .rw-sec .rw-face { background: rgba(16, 9, 32, 0.5); }
@@ -753,9 +764,12 @@ html[data-rw-hud-size="small"] .rw-story-skip, html[data-rw-hud-size="medium"] .
   bottom: calc((max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) + var(--sgap) + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
 }
 .rw-touch.rw-lefty .rw-wheel { left: auto; right: calc((max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2); }
-/* Smaller sizes: every button's hit box reaches 4 px (zoomed: 3) past its face; neighbors sit 8 apart. */
+/* Smaller sizes: every button's hit box reaches past its face so the smallest (48 px cells) stay 48 px or
+   more to the finger (core/hudsize.js MIN_TARGET_PX): 4 px at Medium (44 face, 51 hit), 5 px at Small
+   (40 face, 49 hit). Neighbors sit 8 apart, so the margins meet in the gap at most. */
 html[data-rw-hud-size="small"] .rw-touch .rw-btn:not(.rw-pedal):not(.rw-tiltbar):not(.rw-ammo)::before,
 html[data-rw-hud-size="medium"] .rw-touch .rw-btn:not(.rw-pedal):not(.rw-tiltbar):not(.rw-ammo)::before { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+html[data-rw-hud-size="small"] .rw-touch .rw-btn:not(.rw-pedal):not(.rw-tiltbar):not(.rw-ammo)::before { inset: -5px; }
 /* The pedals keep a comfortable target at every size: their hit box reaches a little past the drawn face
    (into the margins and the gap between them, never over a neighbor). */
 .rw-touch .rw-pedal::before { content: ""; position: absolute; inset: -8px -4px; }

@@ -57,6 +57,39 @@ const measure = () => {
   for (let y = Math.floor(innerHeight * 0.25); y < innerHeight * 0.75; y++) for (let x = Math.floor(innerWidth * 0.3); x < innerWidth * 0.7; x++) { ct++; c += grid[y * innerWidth + x]; }
   return { cover: Math.round(n / grid.length * 1000) / 10, center: Math.round(c / ct * 1000) / 10, texts };
 };
+// Sizes on screen (0.49.2): each visible control's drawn face and hit box (CSS px, about dp on a phone)
+// and each visible text's drawn font size (its computed size times the zoom it is drawn at).
+const audit = () => {
+  const root = document.getElementById('ui') || document.body;
+  const vis = (e) => { for (let p = e; p && p !== root; p = p.parentElement) { const s = getComputedStyle(p); if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) < 0.05) return false; } return true; };
+  const btns = [];
+  for (const b of root.querySelectorAll('.rw-touch .rw-btn')) {
+    const r = b.getBoundingClientRect();
+    if (r.width < 2 || !vis(b) || getComputedStyle(b).pointerEvents === 'none') continue;
+    const z = b.currentCSSZoom || 1;
+    const bs = getComputedStyle(b, '::before');
+    let hw = r.width, hh = r.height;
+    if (bs.content && bs.content !== 'none' && bs.position === 'absolute') {
+      hw = r.width - (parseFloat(bs.left) + parseFloat(bs.right)) * z;
+      hh = r.height - (parseFloat(bs.top) + parseFloat(bs.bottom)) * z;
+    }
+    const name = (b.dataset.action || b.className.split(' ').find((c) => /^rw-(a-|slot-)?[a-z]+$/.test(c) && c !== 'rw-btn') || '?');
+    btns.push([name, Math.round(Math.min(r.width, r.height)), Math.round(Math.min(hw, hh))]);
+  }
+  const texts = [];
+  for (const e of root.querySelectorAll('*')) {
+    let own = '';
+    for (const n of e.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) own += n.nodeValue.trim();
+    if (!own) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || !vis(e)) continue;
+    const px = parseFloat(getComputedStyle(e).fontSize) * (e.currentCSSZoom || 1);
+    texts.push([own.slice(0, 24), Math.round(px * 10) / 10]);
+  }
+  btns.sort((a, b) => a[2] - b[2]);
+  texts.sort((a, b) => a[1] - b[1]);
+  return { btns, texts };
+};
 try {
   for (const [w, h] of sizes) {
     const ctx = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, reducedMotion: 'reduce' });
@@ -93,12 +126,14 @@ try {
     const m1 = await pg.evaluate(measure);
     console.log(tag, `${w}x${h}`, 'drive', JSON.stringify(m1));
     await pg.screenshot({ path: name('drive', w, h) });
+    if (args.includes('--audit')) console.log(tag, `${w}x${h}`, 'audit', JSON.stringify(await pg.evaluate(audit)));
     await tap('.rw-more');
     await pg.evaluate(() => window.__rw.__tick(12));
     await pg.waitForTimeout(400);
     const m2 = await pg.evaluate(measure);
     console.log(tag, `${w}x${h}`, 'fan', JSON.stringify({ cover: m2.cover, center: m2.center }));
     await pg.screenshot({ path: name('fan', w, h) });
+    if (args.includes('--audit')) console.log(tag, `${w}x${h}`, 'fan audit', JSON.stringify((await pg.evaluate(audit)).btns));
     await ctx.close();
   }
 } finally {
