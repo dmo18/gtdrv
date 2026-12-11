@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.48.7 (2026-12-11): fixes from the outside emulated QA on 0.48.6
+## 0.49.1 (2026-12-11): fixes from the outside emulated QA on 0.48.6
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium with software GL at 667x375 (as the report ran it). The report's exact wedge spot by the Bayshore building was not captured; the check builds the same shape (a building face and a hedge across a gap shorter than the car).
 - The score at 0 after reload and Continue did not reproduce here, on the old build either; the fix covers the paused case that would show it.
@@ -13,6 +13,16 @@ What:
 - Replay SAVE (Medium): the replay hides the HUD, so the toasts about the clip were never seen, and on a slow device the clip records slower than real time (20 s took over 90 s). Now the word shows on the replay itself (`say`, `rw-rp-msg`, src/ui/replay.js) at the tap ("Making the clip: it saves when the replay ends", then "Clip saved to your downloads" or why not). Past 12 s from the tap (`CLIP_WAIT_MS`, core/share.js), unless it will be done soon, the clip is cut where it is and saved shorter. A recorder that never reports it stopped is given up after 4 s (`STOP_WAIT_MS`, cliprec.js); with no video at all SAVE saves a PNG of the replay instead (`still()`).
 - Points after Continue (Low): the pill read the points only from a step, so a paused start (a card, the menu) could show stale points. Now it reads the save's balance on every drawn frame (game.js render).
 - Check: `node scripts/qa-0486-check.mjs` (wedge freed in 2.6 s, road set-down, Respawn, SAVE message at once and a download in 13 s, points on the first frame and while paused).
+## 0.49.0 (2026-12-11): smaller HUD, the road stays visible (owner: "the buttons are taking over the entire screen")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium at 568x320 and 844x390 (shots), touch tests at 748x360, 748x285 and 915x412.
+- At Small the 48 px cells of the short-screen sets draw 36 px (42 px with the hit margin); Medium or Large give bigger targets.
+What:
+- New setting Pause > Settings > Display > HUD size: Small (default, also for old saves), Medium, Large (the layout before). Small draws the controls 25 percent smaller (about 44 percent less area) and the HUD pills 14 percent smaller; the steering wheel shrinks about its old center and keeps the same feel (`src/core/hudsize.js`, styles.js "HUD size", docs/UI.md "HUD size").
+- At Small and Medium HAND and the drive-by SWAP fold into the More fan (4 columns); a held HAND keeps the fan open.
+- Thinner look: no shadow under idle buttons, lighter fan cells and SKIP, a thinner wheel rim. Labels never under 8.5 px. Pedals keep a larger hit box than their face.
+- A top message that repeats the prompt strip is hidden ("Gold pin: park in the bay" showed top and bottom; `repeatsStrip`, hud.js).
+- Painted share of the screen in the A1 parking stage at 568x320: 40.9 percent before, 25.5 now (45.6 to 29.2 with More open); 844x390: 27.5 to 17.4. Shots: /mnt/project-files/hud-size-0.49/. Script: `scripts/hud-size-shots.mjs`.
 
 ## 0.48.6 (2026-12-11): the rest of the art pass from the 0.48.4 graphics QA
 Still wrong:

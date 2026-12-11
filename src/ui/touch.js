@@ -32,6 +32,7 @@ import {
   clampSensitivity, STEER_STYLES, TILT_WAIT, stickSprint,
 } from '../core/input.js';
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
+import { hudScale, hudSizeName, DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import {
   HOLD_MS, RING_PX, WHEEL_KEEP, WHEEL_CANCEL, WHEEL_SHOW_DEG, wheelIndex, placeWheel, createDragSteer, driveWeapons, nextInList,
 } from './wheel.js';
@@ -77,7 +78,7 @@ const ICONS = {
   cannon: '<circle cx="8" cy="15" r="5"/><path d="M11 12l9-6M12 14l9-5"/>',
 };
 const FAN_MS = 4000; // the fan folds away this long after the last use
-const FAN_ROWS = 2; // fan items per column; at most 3 columns (6 items)
+const FAN_ROWS = 2; // fan items per column; at most 4 columns (8 items: HAND and the drive-by SWAP joined in 0.49.0)
 const LOW_AMMO = 0.25; // show the reload chip at or below this magazine fraction
 // Weapon icons (24x24, original line drawings).
 export const WEAPON_ICONS = {
@@ -268,22 +269,26 @@ export function createTouchControls(root, input, opts = {}) {
   // 120 on short screens (Chrome's bars showing), so MORE's fan clears it left-handed.
   const slotSize = (r) => (r.height <= 300 ? 120 : r.height < 380 ? 140 : 160);
   const stickW = (r) => (r.height <= 300 ? 112 : STICK_W);
-  function restPosition() {
+  // The HUD size (core/hudsize.js): the pad and the stick are zoomed by k in CSS like every control, so
+  // their sizes and offsets here are k times the layout values and the translate is divided back by k.
+  let hudK = 1;
+  let hudSize = ''; // set by setHudSize below; '' while the controls are built (folding actions start in the fan)
+  function restPosition(k = hudK) {
     const r = root.getBoundingClientRect();
     const slider = steerMode();
     // The steering slot (docs/REVAMP.md 6.5): 160 square at 915x412, 140 at 780x360.
-    const slot = slotSize(r);
-    const gap = r.height < 380 ? 16 : 12;
-    const h = slider ? PAD_H : stickW(r);
+    const slot = slotSize(r) * k;
+    const gap = (r.height < 380 ? 16 : 12) * k;
+    const h = (slider ? PAD_H : stickW(r)) * k;
     const y = r.bottom - safeInset('--rw-sb') - gap - (slider ? h / 2 : slot / 2);
-    if (leftHanded) return { x: r.right - safeInset('--rw-sr') - 16 - slot / 2, y };
-    return { x: r.left + safeInset('--rw-sl') + 16 + slot / 2, y };
+    if (leftHanded) return { x: r.right - safeInset('--rw-sr') - 16 * k - slot / 2, y };
+    return { x: r.left + safeInset('--rw-sl') + 16 * k + slot / 2, y };
   }
   function placeBase(base, cx, cy) {
     const r = root.getBoundingClientRect();
-    const w = base === pad ? slotSize(r) : stickW(r);
-    const h = base === pad ? PAD_H : stickW(r);
-    base.style.transform = `translate(${Math.round(cx - r.left - w / 2)}px, ${Math.round(cy - r.top - h / 2)}px)`;
+    const w = (base === pad ? slotSize(r) : stickW(r)) * hudK;
+    const h = (base === pad ? PAD_H : stickW(r)) * hudK;
+    base.style.transform = `translate(${Math.round((cx - r.left - w / 2) / hudK)}px, ${Math.round((cy - r.top - h / 2) / hudK)}px)`;
   }
   function placeRest() {
     const p = restPosition();
@@ -318,8 +323,11 @@ export function createTouchControls(root, input, opts = {}) {
           tilt.smooth = 0;
           vibrate();
         } else if (style === 'wheel') {
-          const b = wheel.getBoundingClientRect();
-          drag.down(e.clientX, e.clientY, b.left + b.width / 2, b.top + b.height / 2);
+          // The drag reads rotation about the steering slot's center at the Large size, whatever the
+          // HUD size draws: the tuned wheel feel (src/ui/wheel.js) does not change with the drawing.
+          const r = root.getBoundingClientRect();
+          const c = restPosition(1);
+          drag.down(e.clientX, e.clientY, c.x, r.bottom - safeInset('--rw-sb') - (r.height < 380 ? 16 : 12) - slotSize(r) / 2);
           wheel.classList.add('rw-active');
           setRaw(0);
           setWheelAngle(0, false);
@@ -338,7 +346,7 @@ export function createTouchControls(root, input, opts = {}) {
       const r = root.getBoundingClientRect();
       origin.x = e.clientX;
       origin.y = e.clientY;
-      const half = stickW(r) / 2;
+      const half = stickW(r) * hudK / 2;
       const zl = leftHanded ? r.left + r.width * 0.6 : r.left;
       const zr = leftHanded ? r.right : r.left + r.width * 0.4;
       placeBase(stick,
@@ -538,7 +546,10 @@ export function createTouchControls(root, input, opts = {}) {
 
   // Register a control. Returns { id, el, remove() }. See docs/UI.md.
   function addAction(def) {
-    const sec = def.group !== 'primary';
+    // def.fold (HAND, the drive-by SWAP; 0.49.0): a slotted primary at the Large HUD size, a fan
+    // cell at Small and Medium (setHudSize re-files it). Everything else keeps its group.
+    const fold = def.group === 'primary' && !!def.slot && !!def.fold;
+    const sec = def.group !== 'primary' || (fold && hudSize !== 'large');
     const named = def.input;
     const press = def.press || (named ? () => input.press(named) : () => {});
     const release = def.release || (named ? () => input.release(named) : () => {});
@@ -546,32 +557,33 @@ export function createTouchControls(root, input, opts = {}) {
       id: String(def.id), sec, visible: typeof def.visible === 'function' ? def.visible : null,
       hideWhen: typeof def.hideWhen === 'function' ? def.hideWhen : null, // hidden while this is true (BOOST yields its cell)
       modes: Array.isArray(def.modes) && def.modes.length ? def.modes.filter((m) => MODES.includes(m)) : MODES.slice(),
-      vis: true, c: -1, r: -1, el: null,
+      vis: true, c: -1, r: -1, el: null, fold,
     };
     // def.pointer { down(e), move(e), up(e) } replaces press/release for
     // fingers (keyboard clicks still use press/release): the SWAP wheel.
     const ptr = def.pointer || null;
     const idc = a.id.replace(/[^a-z0-9_-]/gi, '');
-    const slot = !sec && def.slot ? String(def.slot).replace(/[^a-z0-9_-]/gi, '') : '';
+    a.slotName = def.slot ? String(def.slot).replace(/[^a-z0-9_-]/gi, '') : '';
+    const slot = !sec ? a.slotName : '';
     a.slot = slot;
     const b = makeButton(`rw-act ${sec ? 'rw-sec' : slot ? `rw-pri rw-slot rw-slot-${slot}` : 'rw-pri rw-extra'} rw-a-${idc}`,
       def.label || a.id, def.icon || null, def.text || '',
-      (e) => { if (sec) { fanHeld++; armFan(); } if (ptr) ptr.down(e); else press(); },
+      (e) => { if (a.sec) { fanHeld++; armFan(); } if (ptr) ptr.down(e); else press(); },
       (e) => {
         if (ptr) ptr.up(e); else release();
         // keepFan (VIEW, QA 0.48.4): the fan stays open for the next tap (it folds on its timer),
         // since the folded VIEW sits under the more button and a second tap there closed the fan.
-        if (sec) { fanHeld = Math.max(0, fanHeld - 1); if (!fanHeld) { if (def.keepFan) armFan(); else setFan(false); } }
+        if (a.sec) { fanHeld = Math.max(0, fanHeld - 1); if (!fanHeld) { if (def.keepFan) armFan(); else setFan(false); } }
       }, def.buzz !== false, ptr);
     b.dataset.action = a.id;
     gate(b, ...a.modes);
-    if (sec) b.tabIndex = 0;
+    b.tabIndex = sec ? 0 : -1;
     // Keyboard: Enter or Space is a quick press.
     on(b, 'click', (e) => {
       if (e.detail !== 0) return;
       press();
       setTimeout(release, 60);
-      if (sec && !def.keepFan) setFan(false);
+      if (a.sec && !def.keepFan) setFan(false);
     });
     a.el = b;
     if (a.visible) a.vis = !!a.visible();
@@ -871,9 +883,10 @@ export function createTouchControls(root, input, opts = {}) {
 
   // ----- secondary: folded into the fan -----
   const armed = () => shown.show !== false;
-  // Handbrake is a primary button: always on screen in a car.
-  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
-    press() { src.handbrake = true; }, release() { src.handbrake = false; } });
+  // Handbrake: above BRAKE at the Large HUD size; at Small and Medium the first cell of the fan (0.49.0,
+  // owner: the buttons took over the screen). Held, it keeps the fan open; HUD Full shows it with the rest.
+  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', fold: true, label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
+    press() { src.handbrake = true; }, release() { src.handbrake = false; }, keepFan: true });
   // BOOST (turbo, planing surge, afterburner, heli surge): hold. Its own slot
   // above MORE (docs/REVAMP.md 6.12). GARAGE and TALK take this cell while they
   // are offered, so BOOST hides then.
@@ -903,7 +916,8 @@ export function createTouchControls(root, input, opts = {}) {
   // drive-by FIRE (docs/REVAMP.md 6.12 row "SWAP (car, boat)"). In a service
   // vehicle EXTRA keeps that rect and SWAP sits 8 px above SIREN instead.
   // Hold for the wheel of the drive-by weapons, tap for the next one.
-  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
+  // 0.49.0: at Small and Medium it folds into the fan (hold it there for the wheel).
+  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', fold: true, label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
     press() { const nx = nextInList(driveList, shown.weapon); if (nx && picker) picker(nx); },
     visible: () => armed() && shown.drive === true && driveList.length > 1,
     pointer: swapHooks(() => carSwapBtn) });
@@ -958,10 +972,43 @@ export function createTouchControls(root, input, opts = {}) {
     placeRest();
   }
 
-  placeRest();
+  // HUD size (core/hudsize.js): 'small' (default), 'medium', 'large' (the layout before 0.49.0).
+  // Sets the two zoom factors on <html> (styles.js "HUD size") and re-places the resting pad or stick.
+  function setHudSize(name) {
+    const n = hudSizeName(name);
+    if (n === hudSize) return hudSize;
+    hudSize = n;
+    for (const a of actions) {
+      if (!a.fold) continue;
+      const sec = n !== 'large';
+      if (sec === a.sec) continue;
+      a.sec = sec;
+      a.slot = sec ? '' : a.slotName;
+      a.c = -1; a.r = -1;
+      a.el.classList.toggle('rw-sec', sec);
+      a.el.classList.toggle('rw-pri', !sec);
+      a.el.classList.toggle('rw-slot', !sec);
+      a.el.classList.toggle('rw-slot-' + a.slotName, !sec);
+      a.el.tabIndex = sec ? 0 : -1;
+      fanDirty = true;
+    }
+    if (fanDirty) layoutActions();
+    const sc = hudScale(n);
+    hudK = sc.k;
+    const de = document.documentElement;
+    de.dataset.rwHudSize = n;
+    de.style.setProperty('--rw-hk', String(sc.k));
+    de.style.setProperty('--rw-ht', String(sc.t));
+    de.style.setProperty('--rw-hw', String(sc.w));
+    placeRest();
+    return hudSize;
+  }
+  setHudSize(DEFAULT_HUD_SIZE);
   refreshActions();
 
   return {
+    setHudSize,
+    getHudSize: () => hudSize,
     // ENTER is dimmed and inert until a craft is in reach (game.js sets it).
     setEnterReady(on) {
       const v = !!on;

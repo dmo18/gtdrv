@@ -30,7 +30,7 @@ const CSS = `
 .rw-touch.rw-hidden { display: none; }
 .rw-zone { position: absolute; pointer-events: auto; }
 .rw-look { left: 40%; right: 0; top: 0; bottom: 0; }
-.rw-stickzone { left: 0; width: 40%; top: calc(var(--rw-st) + 100px); bottom: 0; } /* the whole left 40 percent under the minimap */
+.rw-stickzone { left: 0; width: 40%; top: calc(var(--rw-st) + 100px * var(--rw-ht, 1)); bottom: 0; } /* the whole left 40 percent under the minimap */
 
 /* steering styles: only the chosen one shows (car and boat) */
 .rw-touch:not(.rw-steer-wheel) .rw-st-wheel,
@@ -714,6 +714,51 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   /* the stack is about 232 px wide at 700x278: 13 px type and a slimmer pad keep a 30 character line whole */
   .rw-msg { font-size: 13px; padding: 0 8px; }
 }
+
+/* HUD size (0.49.0, core/hudsize.js, Settings > HUD size). touch.setHudSize sets --rw-hk (controls) and
+   --rw-ht (HUD pills) on <html>. Each placed piece is zoomed, which scales its size and its offset from the
+   edge it is anchored to together, so every layout rule above keeps working at each size (Large is the
+   layout from before). The safe-area insets are divided back out so nothing slides into a cut-out. */
+.rw-touch .rw-btn, .rw-touch .rw-pad, .rw-touch .rw-stick, .rw-touch .rw-mark {
+  zoom: var(--rw-hk, 1);
+  --rw-sl: calc(max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) / var(--rw-hk, 1));
+  --rw-sr: calc(max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) / var(--rw-hk, 1));
+  --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-hk, 1));
+  --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-hk, 1));
+}
+.rw-touch .rw-btn.rw-ammo, .rw-hud .rw-tl, .rw-hud .rw-speedbox, .rw-hud .rw-hpmeter, .rw-hud .rw-boostbar, .rw-hud .rw-clock,
+.rw-hud .rw-tr, .rw-hud .rw-stack, .rw-hud .rw-prompt, .rw-hud .rw-street, .rw-hud .rw-snapcam, .rw-hud .rw-hl,
+.rw-story-skip, .rw-story-result.rw-story-mini {
+  zoom: var(--rw-ht, 1);
+  --rw-sl: calc(max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) / var(--rw-ht, 1));
+  --rw-sr: calc(max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) / var(--rw-ht, 1));
+  --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-ht, 1));
+  --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-ht, 1));
+}
+/* Labels never drop under 8.5 px on screen; a lighter, tighter cap at the smaller sizes. */
+.rw-touch .rw-btn .rw-face > span { font-size: max(1em, calc(8.5px / var(--rw-hk, 1))); }
+html[data-rw-hud-size="small"] .rw-touch .rw-btn .rw-face > span,
+html[data-rw-hud-size="medium"] .rw-touch .rw-btn .rw-face > span { letter-spacing: 0.06em; font-weight: 600; }
+/* Thinner glass: no drop shadow under idle faces, the fan cells as light as the rest. */
+html[data-rw-hud-size="small"] .rw-face, html[data-rw-hud-size="medium"] .rw-face { box-shadow: none; }
+html[data-rw-hud-size="small"] .rw-sec .rw-face, html[data-rw-hud-size="medium"] .rw-sec .rw-face { background: rgba(16, 9, 32, 0.5); }
+html[data-rw-hud-size="small"] .rw-w-rim { stroke-width: 10; }
+html[data-rw-hud-size="small"] .rw-w-spoke { stroke-width: 7; }
+html[data-rw-hud-size="small"] .rw-story-skip, html[data-rw-hud-size="medium"] .rw-story-skip { background: rgba(16, 9, 32, 0.56); border-color: rgba(246, 239, 230, 0.28); }
+/* The drawn steering wheel (its own scale, --rw-hw) shrinks about the steering slot's center, where the
+   drag reads its rotation (touch.js), not toward the corner. At 1 this is the rule at the top of the sheet. */
+.rw-touch .rw-wheel {
+  zoom: var(--rw-hw, 1);
+  left: calc((max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
+  bottom: calc((max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) + var(--sgap) + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
+}
+.rw-touch.rw-lefty .rw-wheel { left: auto; right: calc((max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2); }
+/* Smaller sizes: every button's hit box reaches 4 px (zoomed: 3) past its face; neighbors sit 8 apart. */
+html[data-rw-hud-size="small"] .rw-touch .rw-btn:not(.rw-pedal):not(.rw-tiltbar):not(.rw-ammo)::before,
+html[data-rw-hud-size="medium"] .rw-touch .rw-btn:not(.rw-pedal):not(.rw-tiltbar):not(.rw-ammo)::before { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+/* The pedals keep a comfortable target at every size: their hit box reaches a little past the drawn face
+   (into the margins and the gap between them, never over a neighbor). */
+.rw-touch .rw-pedal::before { content: ""; position: absolute; inset: -8px -4px; }
 
 /* Accessibility (0.13.0, core/access.js): data attributes on <html>. Larger HUD text uses --rw-text-scale; high
    contrast adds white outlines (outline, so no box moves); both are off by default and change no layout. */

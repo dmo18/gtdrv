@@ -352,6 +352,33 @@ and pulses there (lit without the pulse when reduced motion is asked for). The t
 on screen near the edge it would leave by, below the top bar. No button
 cap or slot of the street HUD changed.
 
+## HUD size (0.49.0)
+
+Setting: Pause, Settings, Display, HUD size (`settings.hudSize`: `'small'`
+default, `'medium'`, `'large'`; `src/core/hudsize.js`), applied by
+`touch.setHudSize`. Owner, 2026-12-11: the buttons, overlays and text took
+over the screen on a small phone.
+
+- Large is the layout below, unchanged: every rectangle in this file and in
+  docs/REVAMP.md 6.5 is the Large layout, and `scripts/ui-test.mjs` checks
+  it there (`UI_HUD_SIZE=small` runs it smaller).
+- Small and Medium zoom each placed piece (CSS `zoom`, styles.js "HUD
+  size"): the controls by k (0.75, 0.87), the HUD pills (minimap, speed,
+  score, top center stack, prompt strip, SKIP, photo camera) by t (0.86,
+  0.93). A zoom scales a piece's size and its offset from its anchored edge
+  together, so the layout keeps its shape; the safe-area insets are divided
+  back out. Button labels never draw under 8.5 px.
+- At Small and Medium HAND and the drive-by SWAP fold into the More fan
+  (`fold: true` on their actions); the fan grows to 4 columns by 2 rows.
+- The pedals keep a larger hit box than their face (`.rw-pedal::before`).
+- The steering wheel's drag reads rotation about the Large wheel center at
+  every size, so the tuned feel (`src/ui/wheel.js`) does not change; only
+  the drawing shrinks.
+- A top message row that repeats the prompt strip (`repeatsStrip`,
+  hud.js) is hidden: the stage line used to show at the top and the bottom.
+- `scripts/hud-size-shots.mjs` measures the painted share of the screen.
+  568x320 in the A1 parking stage: 40.9 percent before, about 26 at Small.
+
 ## HUD modes
 
 Setting: Pause, Settings, Display, HUD (`settings.hud`: `'minimal'`

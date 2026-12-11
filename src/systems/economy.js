@@ -55,6 +55,7 @@ export function createEconomy(game, storage) {
       if (used && used !== s.steering) steerFallback(used);
     }
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
+    if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     applyAccess(s, typeof document !== 'undefined' ? document.documentElement : null, game);
     if (game.radio && game.radio.sync) game.radio.sync();
