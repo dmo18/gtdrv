@@ -4,6 +4,10 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.2 (2026-12-11): window rows follow the map's floor counts
+- Where the real map gives a building's floor count (OSM building:levels), its facade draws that many rows of windows (`realFloorH` in buildings.js, used by tower facades and `towerPlan`), so a 12 story hotel shows 12 floors. Floor heights outside 2.7 to 4.8 m fall back to the style's usual height.
+- The rest of the old floors PR (no made-up infill on the real map) already landed in 0.46.0.
+
 ## 0.48.1 (2026-12-11): deeper light on High
 
 What:
