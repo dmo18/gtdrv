@@ -48,7 +48,7 @@ export const VEHICLE_SPECS = {
     mass: 1350, maxSpeed: 44.7, reverseSpeed: 8, accel: 3, brake: 9.8, grip: 0.95, steerMax: 0.43,
     lockRate: 3.3, returnRate: 4.2,
     drive: 'fwd', gears: 5, power: 58, firstGear: 13, cgFront: 0.62,
-    health: 700, colors: [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x8e1b1f, 0x2b4a7a, 0x3f5a4a],
+    health: 700, colors: [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x8e1b1f, 0x2b4a7a, 0x3f5a4a, 0x1f8fa0, 0xe0645a, 0xe8c23a],
   },
   // The full-size sedan (the Selwick retired); the taxi and the police car
   // share its body.
@@ -58,7 +58,7 @@ export const VEHICLE_SPECS = {
     mass: 1450, maxSpeed: 51.4, reverseSpeed: 9, accel: 3.5, brake: 10.1, grip: 0.95, steerMax: 0.48,
     lockRate: 3.3, returnRate: 4.2,
     drive: 'fwd', gears: 5, power: 92, firstGear: 14, cgFront: 0.6,
-    health: 900, colors: [0x1b1c1f, 0xeeeeec, 0xa9adb2, 0x4a4f55, 0x1c2a44, 0x5a1a20, 0x6b6052],
+    health: 900, colors: [0x1b1c1f, 0xeeeeec, 0xa9adb2, 0x4a4f55, 0x1c2a44, 0x5a1a20, 0x6b6052, 0x4a8fd0, 0xd8503a],
   },
   sports: {
     id: 'sports', label: 'Kestrel', body: 'coupe',
@@ -149,12 +149,14 @@ VEHICLE_SPECS.nightheron = rewardCar('sedan', 'nightheron', 'Night Heron', 1.4, 
 function fleetCar(base, id, label, body, size, eye, colors) {
   return Object.assign({}, VEHICLE_SPECS[base], { id, label, body, colors, eye }, size);
 }
+// The everyday cars also come in a few Miami colors (QA 0.48.5): an all gray,
+// black and white stream read as dark blobs on the asphalt at phone scale.
 VEHICLE_SPECS.midsize = fleetCar('sedan', 'midsize', 'Avenel', 'sedan',
   { length: 4.9, width: 1.86, height: 1.45, wheelBase: 2.83, wheelRadius: 0.345, mass: 1500 }, { x: -0.39, y: 1.17, z: -0.34 },
-  [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x1f3556, 0x8e1b1f, 0x6b5a4a]);
+  [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x1f3556, 0x8e1b1f, 0x6b5a4a, 0x2a9a8a, 0xc8b8e0]);
 VEHICLE_SPECS.suv = fleetCar('pickup', 'suv', 'Tallgrass', 'suv',
   { length: 5.35, width: 2.06, height: 1.92, wheelBase: 3.07, wheelRadius: 0.41 }, { x: -0.15, y: 1.64, z: -0.4 },
-  [0x121315, 0xeeeeec, 0x6c7176, 0x2a3442, 0x4a1c20, 0xb3b6ba]);
+  [0x121315, 0xeeeeec, 0x6c7176, 0x2a3442, 0x4a1c20, 0xb3b6ba, 0x7fc8a9, 0xd9803a]);
 VEHICLE_SPECS.crewcab = fleetCar('pickup', 'crewcab', 'Ironbark', 'pickup',
   { length: 5.9, width: 2.03, height: 1.95, wheelBase: 3.68, wheelRadius: 0.41 }, { x: -0.21, y: 1.68, z: -0.4 },
   [0xf0f0ee, 0x15161a, 0x8f9499, 0x7a1416, 0x233a5c, 0x4f5546]);
@@ -167,7 +169,7 @@ function newClass(base, id, label, body, size, colors, extra) {
 }
 VEHICLE_SPECS.crossover = newClass('sedan', 'crossover', 'Sandpiper', 'crossover',
   { length: 4.75, width: 1.88, height: 1.7, wheelBase: 2.75, wheelRadius: 0.37, mass: 1750 },
-  [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x2b4a7a, 0x7a1a20, 0x6b6052]);
+  [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x2b4a7a, 0x7a1a20, 0x6b6052, 0x3aa8c8, 0xf08a6a]);
 VEHICLE_SPECS.convertible = newClass('sedan', 'convertible', 'Shoreline', 'coupe',
   { length: 4.95, width: 1.88, height: 1.4, wheelBase: 2.85, wheelRadius: 0.35, mass: 1750 },
   [0xeeeeec, 0xa31621, 0x1b1c1f, 0x2e6fb0, 0xe8d9b0, 0x9aa0a6]);

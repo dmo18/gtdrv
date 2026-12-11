@@ -364,6 +364,8 @@ function coconuts(t, rng, tx, ty, tz, rr) {
 }
 // Palm kinds by variant: the street palms (four) and the lot palms (three).
 const PALM_KIND = ['coco', 'coco', 'royal', 'fan'];
+// Bench paint tints (multipliers on the bench's own colors): coral, turquoise, sunset yellow, purple.
+const BENCH_TINT = [[1.5, 0.82, 0.72], [0.62, 1.25, 1.3], [1.45, 1.22, 0.55], [1.05, 0.8, 1.35]];
 const LOT_PALM_KIND = ['coco', 'royal', 'fan'];
 // One palm: trunk builder t (with the bark picture), crown builder c.
 // light: the lot palms' cheaper build. Sets t.palm = { kind, top, r }.
@@ -1056,10 +1058,15 @@ export function addProps(C, own = null, side = true, lists = null) {
       case 'palmtree':
         palm(x, z, 6.5 + v * 3, 0);
         break;
-      case 'bench':
-        P.add(T.bench, x, y, z, rot);
+      case 'bench': {
+        // Street-level color (QA 0.48.5): about half the benches are painted
+        // in the retro-tropical colors, so a long block has landmarks.
+        const tk = v < 0.5 ? BENCH_TINT[((v * 2 * BENCH_TINT.length) | 0) % BENCH_TINT.length] : null;
+        if (tk) P.add(T.bench, x, y, z, rot, 1, 1, 1, tk[0], tk[1], tk[2]);
+        else P.add(T.bench, x, y, z, rot);
         C.ao.at(x, z).aoDisc(x, z, 1.0, ay, 0.7, 6);
         break;
+      }
       case 'bin':
         P.add(T.bin, x, y, z, rot, 1, 1, 1, v < 0.5 ? 1 : 1.6, v < 0.5 ? 1 : 1.2, 1);
         break;

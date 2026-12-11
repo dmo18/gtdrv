@@ -63,6 +63,9 @@ try {
     // Launch smoke: full throttle from a stop, boost on.
     await pg.evaluate(() => { const g = window.__rw; g.__gas.throttle = 1; g.__tick(40); });
     await shot(pg, 'launch', w, h);
+    // A block of Ocean Drive with traffic, benches and palms (0.48.6 art pass).
+    await pg.evaluate(() => { const g = window.__rw; g.__gas.throttle = 0.6; g.__tick(150); g.__gas.throttle = 0; g.__gas.brake = 1; g.__tick(60); g.__gas.brake = 0; });
+    await shot(pg, 'street', w, h);
     // The parking stage: skip to it, then VIEW three times.
     const v = await pg.evaluate(() => {
       const g = window.__rw;
