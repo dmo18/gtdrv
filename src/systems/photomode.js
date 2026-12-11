@@ -5,7 +5,8 @@
 // camera circles the player: drag, pinch, height and field of view. Four
 // looks, an hour nudge (put back on the way out), HIDE for a clean view and
 // SNAP: the frame as drawn (no HUD), through the look, saved as a PNG file
-// with the browser's own download link (nothing leaves the device) and a
+// (ui/fileout.js: the gallery in the app, downloads in a browser; nothing
+// leaves the device unless the player shares it) and a
 // small JPEG of it kept in the phone's gallery (core/photo.js, inside its
 // limits). Nothing here changes the game: the clock comes back, the world
 // was never stepped. The panel is guarded: without a document or a renderer
@@ -17,17 +18,20 @@ import {
 import { createGallery } from '../core/photo.js';
 import { formatClock12 } from '../core/units.js';
 import { createPhotoUi, createPhotoButton } from '../ui/photomode.js';
-import { shareOrSave } from '../core/share.js';
+import { createFileOut, resultText } from '../ui/fileout.js';
 import { drawMark } from '../ui/sharemark.js';
 
 export function createPhotoMode(game, doc = typeof document !== 'undefined' ? document : null) {
   let orbit = createOrbit(0);
   const pose = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
   const ts = { w: 1, h: 1 };
-  let active = false, pausedHere = false, savedClock = null, filterId = 'none', snaps = 0, lastUrl = '';
-  let lastBlob = null, lastName = '', pendingShare = false; // the last photo, for SHARE
+  let active = false, pausedHere = false, savedClock = null, filterId = 'none', snaps = 0;
+  let lastFile = null, pending = ''; // the last photo, for SHARE and SAVE; what waits for the one being made
   let gallery = null;
+  const files = game.fileOut || (game.fileOut = createFileOut(doc && typeof window !== 'undefined' ? window : null));
   const ui = createPhotoUi(doc, {
+    save: () => sys.save(),
+    canShare: files.canShare,
     exit: () => sys.close(),
     hide: (on) => { if (ui) ui.setHidden(on); },
     filter: (id) => sys.setFilter(id),
@@ -113,8 +117,8 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
     close() {
       if (!active) return false;
       active = false;
-      lastBlob = null; // a later SHARE never sends an old photo
-      pendingShare = false;
+      lastFile = null; // a later SHARE never sends an old photo
+      pending = '';
       if (savedClock !== null && game.clock !== savedClock) {
         if (game.daynight && game.daynight.setHour) game.daynight.setHour(savedClock);
         else game.clock = savedClock;
@@ -182,48 +186,49 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       const kept = thumb.length > 0 && thumb.length <= THUMB_MAX_CHARS && g.add({ data: thumb, w: ts.w, h: ts.h, label: 'Photo mode, ' + clockText() });
       snaps++;
       const name = pngName(snaps);
-      const done = (url, blob) => {
-        if (!url) { pendingShare = false; if (ui) ui.say('Could not make the PNG file'); return; }
-        lastBlob = blob || null;
-        lastName = name;
-        if (lastUrl && typeof URL !== 'undefined' && URL.revokeObjectURL && lastUrl.startsWith('blob:')) URL.revokeObjectURL(lastUrl);
-        lastUrl = url;
-        if (ui) {
-          ui.setDownload(url, name);
-          // SHARE before any photo: the share sheet opens instead of a second download.
-          if (pendingShare && lastBlob) { pendingShare = false; sys.share(); } else { pendingShare = false; ui.clickDownload(); }
-        }
+      const done = (blob) => {
+        const wanted = pending || 'save'; // SNAP saves; a SHARE or SAVE before any photo goes on by itself
+        pending = '';
+        if (!blob || typeof File === 'undefined') { if (ui) ui.say('Could not make the PNG file'); return; }
+        lastFile = new File([blob], name, { type: 'image/png' });
+        files.prepare(lastFile);
+        sys.send(wanted);
       };
-      if (full.toBlob && typeof URL !== 'undefined' && URL.createObjectURL) full.toBlob((b) => done(b ? URL.createObjectURL(b) : '', b), 'image/png');
-      else done(full.toDataURL('image/png'));
+      if (full.toBlob) full.toBlob((b) => done(b), 'image/png');
+      else done(null);
       if (ui) {
         ui.flash();
-        ui.say(kept ? 'Saved ' + name + '. Thumbnail ' + g.count + ' of ' + g.cap + ' in the phone gallery' : 'Saved ' + name + ' (no room for a thumbnail)');
+        ui.say(kept ? 'Snap ' + snaps + '. Thumbnail ' + g.count + ' of ' + g.cap + ' in the in-game phone' : 'Snap ' + snaps + ' (no room for a thumbnail)');
       }
       return { w, h, thumb: kept ? thumb : '' };
     },
-    /**
-     * SHARE: the last photo (taking one first when there is none) through the
-     * phone's share sheet, else saved as a file. Only on the player's tap.
-     */
-    share() {
+    /** SHARE: the last photo (taking one first when there is none) through the share sheet. Only on the player's tap. */
+    share() { return sys.out('share'); },
+    /** SAVE: the last photo again (taking one first when there is none) to the gallery or downloads. */
+    save() { return sys.out('save'); },
+    out(action) {
       if (!active) return false;
-      if (!lastBlob) {
-        if (pendingShare) return false; // a snap is being made, or this browser gives no Blob (no toBlob): never loop
-        pendingShare = true;
-        if (!sys.snap()) { pendingShare = false; return false; }
-        return true;
+      if (lastFile) return sys.send(action);
+      if (pending) return false; // a snap is being made, or this browser gives no Blob (no toBlob): never loop
+      pending = action;
+      if (!sys.snap()) { pending = ''; return false; }
+      return true;
+    },
+    /** Sends the last photo out ('share' or 'save'). */
+    send(action) {
+      const file = lastFile;
+      if (!file) return false;
+      const say = (t) => { if (t && ui) ui.say(t); };
+      if (action === 'share') {
+        files.share(file).then((r) => {
+          if (r === 'shared') say('Shared');
+          else if (r === 'needtap') say('Photo ready: tap SHARE');
+          else say(resultText('photo', r));
+        });
+        if (game.events) game.events.emit('share', 'photo', 'share');
+      } else {
+        files.save(file).then((r) => say(resultText('photo', r)));
       }
-      if (typeof File === 'undefined') return false;
-      const file = new File([lastBlob], lastName || pngName(snaps), { type: 'image/png' });
-      const nav = typeof navigator !== 'undefined' ? navigator : null;
-      shareOrSave(nav, file, () => { if (ui) ui.clickDownload(); }).then((r) => {
-        if (!ui) return;
-        if (r === 'shared') ui.say('Shared');
-        else if (r === 'saved') ui.say('Saved ' + file.name + ' (no share sheet here)');
-        else if (r === 'failed') ui.say('Could not share the photo');
-      });
-      if (game.events) game.events.emit('share', 'photo');
       return true;
     },
     /** The pause key while open: leaves photo mode instead of opening the menu. */

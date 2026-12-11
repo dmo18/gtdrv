@@ -1,0 +1,192 @@
+// SHARE and SAVE without waiting (owner 2026-12-11): the file routes of
+// src/ui/fileout.js and the replay's clip flow in systems/replay.js, with
+// fakes for the recorder, the share sheet and the Android app's bridge.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createFileOut, nativeBridge, toBase64, resultText } from '../src/ui/fileout.js';
+
+const file = (name = 'palmjacked-clip-1.mp4', bytes = 10, type = 'video/mp4') => new File([new Uint8Array(bytes).fill(65)], name, { type });
+
+test('base64 in pieces matches the whole', () => {
+  const b = new Uint8Array(100000);
+  for (let i = 0; i < b.length; i++) b[i] = (i * 7) & 255;
+  assert.equal(toBase64(b), Buffer.from(b).toString('base64'));
+  assert.equal(toBase64(new Uint8Array(0)), '');
+});
+
+test('bridge: only inside the native app', () => {
+  assert.equal(nativeBridge(null), null);
+  assert.equal(nativeBridge({ Capacitor: { nativePromise() {}, isNativePlatform: () => false } }), null);
+  assert.ok(nativeBridge({ Capacitor: { nativePromise() {}, isNativePlatform: () => true } }));
+});
+
+test('app: the file is copied once in pieces, then shared and saved natively', async () => {
+  const calls = [];
+  const cap = {
+    isNativePlatform: () => true,
+    nativePromise: async (p, m, o) => { calls.push([p, m, o]); return m === 'save' ? { where: 'gallery' } : undefined; },
+  };
+  const out = createFileOut({ Capacitor: cap });
+  assert.equal(out.isApp, true);
+  assert.equal(out.canShare, true, 'the app shares even with no Web Share');
+  const f = file('palmjacked-clip-2.mp4', 2 * 1024 * 1024); // two pieces
+  out.prepare(f);
+  assert.equal(await out.share(f), 'shared');
+  assert.equal(await out.save(f), 'gallery');
+  const writes = calls.filter((c) => c[1] === 'write');
+  assert.equal(writes.length, 2, 'copied once, in two pieces');
+  assert.equal(writes[0][2].append, false);
+  assert.equal(writes[1][2].append, true);
+  const total = writes.reduce((n, c) => n + Buffer.from(c[2].data, 'base64').length, 0);
+  assert.equal(total, f.size);
+  assert.deepEqual(calls.filter((c) => c[1] !== 'write').map((c) => c[1]), ['share', 'save']);
+  assert.ok(calls.every((c) => c[0] === 'ClipFiles'));
+});
+
+test('app without the plugin (older build): falls back to the browser routes', async () => {
+  let n = 0;
+  const cap = { isNativePlatform: () => true, nativePromise: async () => { n++; throw { message: 'unable to find plugin : ClipFiles' }; } };
+  const out = createFileOut({ Capacitor: cap, navigator: {} });
+  assert.equal(await out.share(file()), 'failed', 'no Web Share in a WebView');
+  assert.equal(out.isApp, false);
+  assert.equal(n, 1, 'never asks the missing plugin again');
+});
+
+test('app on Android 9: SAVE hands the file to the share sheet', async () => {
+  const seen = [];
+  const cap = { isNativePlatform: () => true, nativePromise: async (p, m) => { seen.push(m); if (m === 'save') throw { message: 'old android' }; } };
+  const out = createFileOut({ Capacitor: cap });
+  assert.equal(await out.save(file()), 'shared');
+  assert.deepEqual(seen, ['write', 'save', 'share']);
+});
+
+test('browser: share sheet when the tap is fresh, needtap when it is stale or refused, never a surprise download', async () => {
+  let shared = 0;
+  const ua = { isActive: true };
+  const nav = { userActivation: ua, canShare: () => true, share: async () => { shared++; } };
+  const out = createFileOut({ navigator: nav });
+  assert.equal(out.isApp, false);
+  assert.equal(out.canShare, true);
+  assert.equal(await out.share(file()), 'shared');
+  ua.isActive = false;
+  assert.equal(await out.share(file()), 'needtap');
+  assert.equal(shared, 1, 'a stale tap never calls the share sheet');
+  ua.isActive = true;
+  nav.share = async () => { const e = new Error('x'); e.name = 'NotAllowedError'; throw e; };
+  assert.equal(await out.share(file()), 'needtap');
+  nav.share = async () => { const e = new Error('x'); e.name = 'AbortError'; throw e; };
+  assert.equal(await out.share(file()), 'closed');
+  assert.equal(createFileOut({ navigator: {} }).canShare, false);
+});
+
+test('browser SAVE: a download link for the file, clicked once', async () => {
+  const clicked = [];
+  const body = { children: [], appendChild(e) { this.children.push(e); e.parentNode = this; }, removeChild(e) { this.children = this.children.filter((x) => x !== e); } };
+  const doc = { body, createElement: () => ({ style: {}, click() { clicked.push({ href: this.href, download: this.download }); } }) };
+  const out = createFileOut({ document: doc, navigator: {} });
+  assert.equal(await out.save(file('palmjacked-photo-1.png', 5, 'image/png')), 'downloads');
+  assert.equal(clicked.length, 1);
+  assert.equal(clicked[0].download, 'palmjacked-photo-1.png');
+  assert.match(clicked[0].href, /^blob:/);
+  assert.equal(body.children.length, 0, 'the link does not stay in the page');
+  assert.equal(await createFileOut(null).save(file()), 'failed');
+});
+
+test('result lines: plain, no dashes', () => {
+  for (const k of ['clip', 'photo']) for (const r of ['gallery', 'downloads', 'failed']) {
+    const t = resultText(k, r);
+    assert.ok(t.length > 0 && !/[–—]/.test(t), t);
+  }
+  assert.equal(resultText('clip', 'shared'), '');
+});
+
+// A fake browser for the replay: recorder, canvas and window, all in node.
+function fakeReplayGame(win) {
+  const recs = [];
+  class Rec {
+    static isTypeSupported(t) { return t === 'video/mp4'; }
+    constructor() { recs.push(this); this.state = 'inactive'; }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; if (this.ondataavailable) this.ondataavailable({ data: new Blob(['v'], { type: 'video/mp4' }) }); setTimeout(() => this.onstop && this.onstop(), 0); }
+  }
+  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (o[k] = () => ({ width: 10, addColorStop() {} }))), set: (o, k, v) => { o[k] = v; return true; } });
+  const canvas = () => ({ width: 0, height: 0, getContext: () => ctx, captureStream: () => ({ getTracks: () => [] }) });
+  const doc = { createElement: canvas };
+  globalThis.window = { MediaRecorder: Rec, ...win };
+  const toasts = [], emitted = [];
+  const game = {
+    vehicles: [], time: 0, paused: false, renderer: { domElement: { width: 640, height: 320 } },
+    events: { emit: (...a) => emitted.push(a), on() {} }, hud: { toast: (t) => toasts.push(t) },
+    player: { vehicle: { kind: 'car', x: 0, y: 0, z: 0, heading: 0, mesh: null }, walker: null },
+    fileOut: createFileOut(win),
+  };
+  return { game, doc, recs, toasts, emitted };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 5));
+function playOut(sys, game) {
+  for (let i = 0; i < 60 * 30 && sys.clipState === 'rec'; i++) { sys.always(1 / 60); game.onDrawn(); }
+}
+
+test('replay: recording starts when it opens; a SAVE tapped while it records goes out by itself once made', async () => {
+  const { createReplaySystem } = await import('../src/systems/replay.js');
+  const sent = [];
+  const cap = { isNativePlatform: () => true, nativePromise: async (p, m) => { if (m !== 'write') sent.push(m); return m === 'save' ? { where: 'gallery' } : undefined; } };
+  const { game, doc, recs, toasts } = fakeReplayGame({ Capacitor: cap });
+  try {
+    const sys = createReplaySystem(game, doc);
+    for (let i = 0; i < 600; i++) { game.time += 1 / 60; sys.fixedUpdate(); }
+    assert.ok(sys.seconds > 4);
+    assert.equal(sys.open(), true);
+    assert.equal(sys.clipState, 'rec', 'the clip records from the first frame');
+    assert.equal(recs.length, 1);
+    assert.equal(sys.saveClip(), true, 'SAVE works at once');
+    assert.equal(sys.clipPending, 'save');
+    playOut(sys, game);
+    for (let i = 0; i < 20 && !sent.length; i++) await tick();
+    assert.equal(sys.clipState, 'ready');
+    assert.deepEqual(sent, ['save'], 'saved without a second tap');
+    assert.ok(toasts.some((t) => /gallery/.test(t)), toasts.join(' | '));
+    assert.equal(sys.player.paused, false, 'the replay plays on after the end card');
+    // Later taps send the same file at once, no new recording.
+    assert.equal(sys.shareClip(), true);
+    for (let i = 0; i < 20 && sent.length < 2; i++) await tick();
+    assert.deepEqual(sent, ['save', 'share']);
+    assert.equal(recs.length, 1);
+    sys.close();
+    assert.equal(sys.clipState, 'idle');
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('replay in a browser: a stale tap leaves SHARE ready (no surprise download); a new open records again', async () => {
+  const { createReplaySystem } = await import('../src/systems/replay.js');
+  let shared = 0;
+  const ua = { isActive: true };
+  const nav = { userActivation: ua, canShare: () => true, share: async () => { shared++; } };
+  const { game, doc, recs, toasts } = fakeReplayGame({ navigator: nav });
+  try {
+    const sys = createReplaySystem(game, doc);
+    for (let i = 0; i < 600; i++) { game.time += 1 / 60; sys.fixedUpdate(); }
+    sys.open();
+    assert.equal(sys.shareClip(), true);
+    ua.isActive = false; // the browser stops counting the tap while the clip records
+    playOut(sys, game);
+    for (let i = 0; i < 20 && sys.clipState === 'rec'; i++) await tick();
+    assert.equal(sys.clipState, 'ready');
+    assert.equal(shared, 0);
+    assert.ok(toasts.some((t) => /tap SHARE/.test(t)));
+    ua.isActive = true; // the next tap
+    sys.shareClip();
+    for (let i = 0; i < 20 && !shared; i++) await tick();
+    assert.equal(shared, 1);
+    sys.close();
+    // Opened again: a fresh recording for the new view.
+    sys.open();
+    assert.equal(sys.clipState, 'rec');
+    assert.equal(recs.length, 2);
+  } finally {
+    delete globalThis.window;
+  }
+});

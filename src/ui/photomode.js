@@ -30,9 +30,9 @@ const CSS = `
 .rw-pm-clock { flex: 1 1 auto; min-width: 84px; text-align: center; font-size: var(--ui-t-body); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rw-pm-time { padding: 0 4px; border-radius: var(--ui-r-card); }
 .rw-pm-snap { min-height: 56px !important; font-size: var(--ui-t-title) !important; letter-spacing: 0.06em; }
-.rw-pm-save { display: none !important; }
+.rw-pm-save { background: rgba(14, 8, 28, 0.78) !important; color: #FFF6E8 !important; }
+@media (max-width: 640px) { .rw-pm-row .rw-pm-save, .rw-pm-row .rw-pm-share { padding: 0 10px; } }
 .rw-pm-share { background: #19C3C0 !important; color: #1E0F38 !important; font-weight: 800 !important; }
-.rw-pm-save.rw-pm-has { display: inline-flex !important; }
 .rw-pm-msg { position: absolute; left: 50%; top: calc(var(--ui-st) + 64px); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 16px;
   border-radius: 999px; background: rgba(13, 17, 24, 0.85); color: var(--ui-text); font: 600 var(--ui-t-body)/1.3 var(--ui-font);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity 0.2s linear; }
@@ -168,12 +168,15 @@ export function createPhotoUi(doc, h) {
   const plus = button('', time, '', 'One hour later', () => h.hour(1), 'pm-later');
   plus.innerHTML = uiIcon('plus');
   const row = mk('div', 'rw-pm-row', br);
-  // The browser's own download of the last picture: a link to data on this device, no request leaves it.
-  const save = mk('a', 'rw-ui-btn rw-pm-save', row, 'PNG');
-  save.dataset.role = 'pm-save';
-  save.setAttribute('aria-label', 'Save the last photo again as a PNG file');
-  // SHARE: the phone's own share sheet with the last photo (a file made here; the player picks where it goes).
-  button('rw-pm-share', row, 'SHARE', 'Share the photo', () => { if (h.share) h.share(); }, 'pm-share');
+  // SAVE (the gallery in the app, downloads in a browser) and SHARE (the share sheet) side by side, from the first frame:
+  // either one takes the photo first when there is none yet (0.48.0). Files made here; the player picks where they go.
+  const save = button('rw-pm-save', row, '', 'Save the photo', () => { if (h.save) h.save(); }, 'pm-save');
+  save.innerHTML = uiIcon('download');
+  save.appendChild(mk('span', '', null, 'SAVE'));
+  const share = button('rw-pm-share', row, '', 'Share the photo', () => { if (h.share) h.share(); }, 'pm-share');
+  share.innerHTML = uiIcon('share');
+  share.appendChild(mk('span', '', null, 'SHARE'));
+  if (h.canShare === false) share.style.display = 'none';
   const snap = button('rw-ui-primary rw-pm-snap', row, 'SNAP', 'Take the photo and save it as a PNG file', () => h.snap(), 'pm-snap');
   snap.style.flex = '1 1 auto';
 
@@ -224,12 +227,6 @@ export function createPhotoUi(doc, h) {
       shownClock = text;
       clock.textContent = text;
     },
-    setDownload(url, name) {
-      save.href = url;
-      save.download = name;
-      save.classList.add('rw-pm-has');
-    },
-    clickDownload() { if (save.href) save.click(); },
     say(text, seconds = 3) {
       msg.textContent = text;
       msg.classList.add('rw-pm-msg-on');

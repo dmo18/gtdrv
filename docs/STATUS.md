@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.0 (2026-12-11): share and save a clip at once, side by side
+Still wrong:
+- Not tried on a phone. The Android app part (native save and share) is written but not built here (no Android SDK in the sandbox); the next app build will tell.
+- In a browser, if a clip takes longer to make than Chrome keeps a tap alive (about 5 s), a SHARE tapped early ends with SHARE ready and a toast "Clip ready: tap SHARE": Chrome only opens the share sheet right after a tap. SAVE never needs the second tap.
+What:
+- Owner 2026-12-11: share only appeared after the clip played, and it was share only, no download. Now SHARE and SAVE sit side by side on the replay bar, the highlight chip (REPLAY, SHARE, SAVE) and photo mode (SAVE, SHARE, SNAP), from the first frame.
+- The clip records as soon as the replay opens (`src/systems/replay.js` record()); a SHARE or SAVE tapped while it records marks that button (outline and progress line) and goes out by itself when the file is made. Later taps send the same file at once. PAUSE or SLOW while it records with nothing waiting drops the recording; a later SHARE or SAVE records again. After the end card the replay plays on (it used to stop).
+- New `src/ui/fileout.js`: one place for where files go. Browser: Web Share for SHARE, a download link for SAVE (Chrome on Android: Downloads). Android app: the WebView has neither, so the new `ClipFilesPlugin.java` takes the file in 1.5 MB pieces into the app cache and either saves it to the gallery (Movies/Palmjacked, Pictures/Palmjacked, MediaStore, no permission on Android 10+) or opens Android's share sheet (FileProvider, cache clips/ only). Android 9 and older: SAVE opens the share sheet (save to device, Drive). An app build without the plugin falls back to the browser routes.
+- Photos: SNAP still saves at once; SAVE saves the last photo again (or snaps first); SHARE as before.
+- `scripts/share-save-shots.mjs`: chip, replay recording (SAVE waiting), replay ready, photo mode at 915x412 and 568x320, and checks that SAVE really downloads (headless Chromium: a 1.2 to 1.4 MB MP4 clip and the PNG photo). Tests: `test/fileout.test.js`.
+
 ## 0.47.0 (2026-12-10): a Share button you can find, slimmer modern buttons
 Still wrong:
 - Not tried on a phone. Sharing a clip is still two taps (record, then send): Chrome only opens the share sheet right after a tap.
