@@ -14,7 +14,7 @@ import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepV
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
-const HERO_NEAR_TIER = [0, 2, 3], HERO_NEAR_M = 26;
+const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
