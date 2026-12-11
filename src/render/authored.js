@@ -38,6 +38,7 @@ const SOURCES = {
   semi: () => import('./models/plainsman.gen.js'),
   taxi: () => import('./models/cab.gen.js'),
   police: () => import('./models/patrol.gen.js'),
+  swat: () => import('./models/bulwark.gen.js'), // the SWAT unit's armored truck (spec.model)
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;

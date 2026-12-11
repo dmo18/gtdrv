@@ -62,6 +62,9 @@ GH_BASE, GH_ROOF = 0.72, 0.52                 # greenhouse half widths at the be
 EXTRA_BODY_MATS = []                           # more skin materials band_mat may return (e.g. 'livery')
 SIDE_Y = 1.4                                   # side panels start this far out (a miss stays past SIDE_Y - 0.2)
 DEC = 0.48                                     # body decimation ratio (triangle budget)
+RR = 0.262                                     # wheel rim radius (bigger: a lower-profile tire, a bigger wheel)
+END_CREASE = 0.0                               # crease where the sides turn into the nose and the tail (a squarer face)
+RING_CREASE = {}                               # more creased ring lines: ring point index -> crease weight
 
 
 def bump(x, c, w):
@@ -240,6 +243,14 @@ def build_body():
             e[crease] = 0.6
         elif ka == 8 and cabin(0.5 * (a.co.x + b.co.x)) > 0.5:
             e[crease] = 0.5
+        if ka in RING_CREASE:
+            e[crease] = max(e[crease], RING_CREASE[ka])
+    if END_CREASE:
+        for row in (rows[0], rows[-1]):
+            for i in range(len(row) - 1):
+                e = bm.edges.get((row[i], row[i + 1]))
+                if e is not None and i >= 2:
+                    e[crease] = END_CREASE
     bm.to_mesh(me)
     bm.free()
     ob = new_obj('body', me)
@@ -646,7 +657,7 @@ def build_wheel():
     mat_slots(me, names)
     bm = bmesh.new()
     h = TW / 2
-    rr = 0.262   # rim radius (low-profile tire)
+    rr = RR   # rim radius (low-profile tire)
     # tire: rounded shoulders, sidewall bulge
     tp = []
     for i in range(15):

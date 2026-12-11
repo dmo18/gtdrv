@@ -66,7 +66,7 @@ export const VEHICLE_SPECS = {
     mass: 1550, maxSpeed: 70, reverseSpeed: 10, accel: 7, brake: 11.3, grip: 1.18, steerMax: 0.45,
     lockRate: 3.8, returnRate: 5.0,
     drive: 'rwd', gears: 6, power: 220, firstGear: 18, cgFront: 0.45,
-    health: 750, colors: [0xc8161e, 0xeeeeec, 0x111214, 0xe8b60f, 0x1e5fc8, 0x9aa0a6],
+    health: 750, colors: [0xc8161e, 0xeeeeec, 0x111214, 0xe8b60f, 0x1e5fc8, 0x9aa0a6, 0xff5a4e, 0x12b8b0, 0x6a2bc0, 0xff7a12],
   },
   // The secret car (world/secrets.js): a sports-car chassis, 10 percent
   // quicker at the top. `pedSafe`: knocking people down costs it nothing.
@@ -84,7 +84,7 @@ export const VEHICLE_SPECS = {
     mass: 1750, maxSpeed: 61.5, reverseSpeed: 9, accel: 5, brake: 10.6, grip: 1.0, steerMax: 0.48,
     lockRate: 3.3, returnRate: 4.2,
     drive: 'rwd', gears: 5, power: 215, firstGear: 21, cgFront: 0.55,
-    health: 1000, colors: [0x111214, 0xa31621, 0x1d3f8a, 0xeeeeec, 0x4a5a3a, 0xd86a14, 0x8a8f96],
+    health: 1000, colors: [0x111214, 0xa31621, 0x1d3f8a, 0xeeeeec, 0x4a5a3a, 0xd86a14, 0x8a8f96, 0x55208f, 0x14a3a0, 0xf0b814],
   },
   pickup: {
     id: 'pickup', label: 'Fieldhand', body: 'pickup',
@@ -149,6 +149,9 @@ VEHICLE_SPECS.nightheron = rewardCar('sedan', 'nightheron', 'Night Heron', 1.4, 
 function fleetCar(base, id, label, body, size, eye, colors) {
   return Object.assign({}, VEHICLE_SPECS[base], { id, label, body, colors, eye }, size);
 }
+// The sports, muscle, luxury SUV and convertible add candy Miami colors too
+// (owner 2026-12-11: cars that make you say "whoa"): coral, turquoise,
+// deep purple, sunset orange and yellow, pearl white and champagne.
 // The everyday cars also come in a few Miami colors (QA 0.48.5): an all gray,
 // black and white stream read as dark blobs on the asphalt at phone scale.
 VEHICLE_SPECS.midsize = fleetCar('sedan', 'midsize', 'Avenel', 'sedan',
@@ -156,7 +159,7 @@ VEHICLE_SPECS.midsize = fleetCar('sedan', 'midsize', 'Avenel', 'sedan',
   [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x1f3556, 0x8e1b1f, 0x6b5a4a, 0x2a9a8a, 0xc8b8e0]);
 VEHICLE_SPECS.suv = fleetCar('pickup', 'suv', 'Tallgrass', 'suv',
   { length: 5.35, width: 2.06, height: 1.92, wheelBase: 3.07, wheelRadius: 0.41 }, { x: -0.15, y: 1.64, z: -0.4 },
-  [0x121315, 0xeeeeec, 0x6c7176, 0x2a3442, 0x4a1c20, 0xb3b6ba, 0x7fc8a9, 0xd9803a]);
+  [0x121315, 0xeeeeec, 0x6c7176, 0x2a3442, 0x4a1c20, 0xb3b6ba, 0x7fc8a9, 0xd9803a, 0x2b1648, 0xf3efe6, 0xa8916a, 0x0f5a63]);
 VEHICLE_SPECS.crewcab = fleetCar('pickup', 'crewcab', 'Ironbark', 'pickup',
   { length: 5.9, width: 2.03, height: 1.95, wheelBase: 3.68, wheelRadius: 0.41 }, { x: -0.21, y: 1.68, z: -0.4 },
   [0xf0f0ee, 0x15161a, 0x8f9499, 0x7a1416, 0x233a5c, 0x4f5546]);
@@ -172,7 +175,7 @@ VEHICLE_SPECS.crossover = newClass('sedan', 'crossover', 'Sandpiper', 'crossover
   [0xeeeeec, 0x1b1c1f, 0xa9adb2, 0x5c6167, 0x2b4a7a, 0x7a1a20, 0x6b6052, 0x3aa8c8, 0xf08a6a]);
 VEHICLE_SPECS.convertible = newClass('sedan', 'convertible', 'Shoreline', 'coupe',
   { length: 4.95, width: 1.88, height: 1.4, wheelBase: 2.85, wheelRadius: 0.35, mass: 1750 },
-  [0xeeeeec, 0xa31621, 0x1b1c1f, 0x2e6fb0, 0xe8d9b0, 0x9aa0a6]);
+  [0xeeeeec, 0xa31621, 0x1b1c1f, 0x2e6fb0, 0xe8d9b0, 0x9aa0a6, 0x1fbfb8, 0xff6a5a, 0xf5e6c8]);
 VEHICLE_SPECS.minivan = newClass('van', 'minivan', 'Homestead', 'van',
   { length: 5.18, width: 1.99, height: 1.78, wheelBase: 3.03, wheelRadius: 0.36, mass: 2050 },
   [0xeeeeec, 0xa9adb2, 0x1b1c1f, 0x5c6167, 0x1c2a44, 0x5a1a20]);

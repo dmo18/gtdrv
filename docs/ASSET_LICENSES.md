@@ -29,7 +29,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
-| src/render/models/tallgrass.gen.js | Tallgrass SUV (SWAT truck) mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/tallgrass.gen.js | Tallgrass luxury SUV mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-11 |
+| src/render/models/bulwark.gen.js | Bulwark armored truck (SWAT unit) mesh | scripts/blender/bulwark.py | Palmjacked team | Original | 2026-12-11 |
 | src/render/models/redtail.gen.js | Redtail muscle coupe mesh | scripts/blender/redtail.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/ghostwake.gen.js | Ghostwake 80s wedge (secret car) mesh | scripts/blender/ghostwake.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/marlow.gen.js | Marlow modern compact sedan mesh | scripts/blender/marlow.py | Palmjacked team | Original | 2026-12-10 |

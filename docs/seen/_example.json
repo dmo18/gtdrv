@@ -1,7 +1,7 @@
 {
   "item": "_example",
   "pass": true,
-  "ms": 43483,
+  "ms": 31560,
   "map": "south-beach",
   "size": [
     780,
@@ -10,11 +10,11 @@
   "quick": true,
   "numbers": {
     "metersDriven": 88,
-    "calls": 112,
-    "triangles": 158505,
+    "calls": 132,
+    "triangles": 298627,
     "programs": 58,
     "stepMedianMs": 0.9,
-    "stepWorstMs": 7.4
+    "stepWorstMs": 4.2
   },
   "pictures": [
     "docs/preview/seen-_example-street.png"

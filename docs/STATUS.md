@@ -4,6 +4,19 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.50.0 (2026-12-11): car looks, an armored SWAT truck (owner: "ugly British Matchbox cars", "your SWAT car looks like something from a Benny Hill movie")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium (software GL) at 568x320 and 844x390, in the chase view, on foot by the curb and at night. Frame rate and heat on a real Android are not measured: the nearby traffic models add triangles (below).
+- Only the luxury SUV, the muscle coupe and the SWAT truck got new shapes this round. The fire truck, the cop car, the pickups and the far traffic models (past about 26 m) are unchanged; the fire truck is still the boxy procedural body.
+- The far level of the SWAT truck (past 75 m) is a stretched black SUV shell.
+What:
+- SWAT unit: a new armored tactical truck, Bulwark (`scripts/blender/bulwark.py`, `src/render/models/bulwark.gen.js`): faceted armor plates, a ram bar and push posts, a slotted grille with caged lamps, small thick windows with gun ports, a roof hatch, rails, steps, a rear ladder, off-road tires on bead-lock wheels, a full-width light bar, flat black paint. It keeps the SUV chassis id, handling and mass (`SWAT_SPEC.model = 'swat'`, police.js) but has its own size, 6.1 x 2.35 x 2.6 m on 0.48 m wheels, and a new driver eye point. About 14,700 triangles with its wheels, drawn on every tier, Low included (`modelKey`, vehiclemesh.js).
+- Tallgrass, the full-size SUV, is now a luxury SUV: square slab body, a huge chrome grille lattice, vertical light blades at the corners, tall tail lamps, blacked-out pillars under a floating roof, a chrome belt line, rocker trim and roof rails, big polished wheels on low tires (`scripts/blender/tallgrass.py`).
+- Redtail (muscle): bigger wheels on lower tires, a squarer nose and tail. The Blender kit gained `RR` (rim size), `END_CREASE` and `RING_CREASE` (crisper corners); old models build the same.
+- Nearby traffic shows the detailed Blender models on Normal too (2 cars, was High only) and within 26 m (was 16 m); High 3. Parked cars now swap too (they skipped their mesh update). Measured in the chase view at 844x390: about 270k triangles before, 290k to 360k after with three or four detailed cars in view; draw calls unchanged (about 130).
+- Paint: candy Miami colors added to the sports car, the muscle coupe, the luxury SUV (deep purple, pearl white, champagne, teal) and the convertible. First colors unchanged.
+- Shots: /mnt/project-files/car-looks-0.50/. Script: `scripts/car-look-shots.mjs` (the real game's chase camera and LOD choice).
+
 ## 0.49.1 (2026-12-11): fixes from the outside emulated QA on 0.48.6
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium with software GL at 667x375 (as the report ran it). The report's exact wedge spot by the Bayshore building was not captured; the check builds the same shape (a building face and a hedge across a gap shorter than the car).
