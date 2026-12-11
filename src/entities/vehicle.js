@@ -1686,7 +1686,12 @@ export function stepVehicle(v, controls, dt, world) {
     }
   }
 
-  if (controls && controls.steerShape) unstick(v, throttle > 0.1 || brake > 0.1, dt, col);
+  if (controls && controls.steerShape) {
+    const pressing = throttle > 0.1 || brake > 0.1;
+    const touched = CN_L > 0 || (v.pushX || 0) !== 0 || (v.pushZ || 0) !== 0;
+    unstick(v, pressing, dt, col);
+    unwedge(v, pressing, touched, dt, col);
+  }
   v.pushX = 0;
   v.pushZ = 0;
 
@@ -1747,6 +1752,93 @@ function unstick(v, pressing, dt, col) {
   v.unsticks = (v.unsticks || 0) + 1;
   // Never into something else.
   if (col) collideStatic(v, col);
+}
+
+// Wedged (outside QA 0.48.6: a car turned across the gap between a
+// building and a hedge, the gap shorter than the car, sat at 0 to 1 mph
+// with the gas, the reverse and the wheel all tried). A push along the
+// contacts cannot free it, so after WEDGE_T s slow, pressing a pedal and
+// touching something the car is lifted to the nearest clear pose (place
+// and heading) within WEDGE_R m (freePose). v.stuckT counts the whole time
+// it has sat like that; the game sets it down on a road past STUCK_ROAD_T
+// (game.js, nudge), for a spot with no clear pose near.
+export const WEDGE_T = 2.5, WEDGE_R = 6, STUCK_ROAD_T = 6;
+function unwedge(v, pressing, touched, dt, col) {
+  const sp2 = v.vx * v.vx + v.vz * v.vz;
+  if (sp2 > 4) {
+    v.wedgeT = 0;
+    v.stuckT = 0;
+    v.touchT = 9;
+    return;
+  }
+  v.touchT = touched ? 0 : (v.touchT || 0) + dt;
+  if (sp2 < GRIND_V * GRIND_V && v.touchT < 0.6 && pressing) {
+    v.wedgeT = (v.wedgeT || 0) + dt;
+    v.stuckT = (v.stuckT || 0) + dt;
+  } else if (!pressing) {
+    // A short let-go between gas and reverse keeps the count.
+    v.wedgeT = Math.max(0, (v.wedgeT || 0) - dt * 0.5);
+    v.stuckT = Math.max(0, (v.stuckT || 0) - dt * 0.5);
+  }
+  if (!col || (v.wedgeT || 0) < WEDGE_T) return;
+  v.wedgeT = WEDGE_T - 1; // try again in 1 s if nothing clear is near
+  if (!freePose(v, col, WEDGE_R, FREE_POSE)) return;
+  v.x = v.px = FREE_POSE.x;
+  v.z = v.pz = FREE_POSE.z;
+  v.heading = v.pheading = FREE_POSE.h;
+  v.vx = v.vz = v.yawRate = v.speed = 0;
+  v.wedgeT = 0;
+  v.stuckT = 0;
+  v.touchT = 9;
+  v.meshDirty = true;
+  v.unwedges = (v.unwedges || 0) + 1;
+}
+const FREE_POSE = { x: 0, z: 0, h: 0 };
+// Turns tried at each place: as it stands, then ever further round, then
+// end for end.
+const POSE_TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, Math.PI / 2, -Math.PI / 2, Math.PI];
+// Is the car's body (its circles and box corners, with CLEAR_PAD m to
+// spare) clear of every static shape at (x, z) facing h?
+const CLEAR_PAD = 0.15;
+export function poseClear(v, col, x, z, h) {
+  const s = v.spec;
+  const r = s.width / 2 + CLEAR_PAD;
+  const y = Number.isFinite(v.y) ? v.y : 0;
+  const ch = Math.cos(h), sh = Math.sin(h);
+  const nc = bodyCircles(s);
+  for (let i = 0; i < nc; i++) {
+    const off = circleOffset(s, i, nc);
+    if (col.resolveCircle(x + ch * off, z + sh * off, r, y).hit) return false;
+  }
+  const hl = s.length / 2, hw = s.width / 2;
+  for (let k = 0; k < 4; k++) {
+    const lo = k < 2 ? hl : -hl, la = k === 0 || k === 3 ? hw : -hw;
+    if (col.resolveCircle(x + ch * lo - sh * la, z + sh * lo + ch * la, CLEAR_PAD, y).hit) return false;
+  }
+  return true;
+}
+// The nearest clear pose to the car within maxR m, written to out
+// { x, z, h }, reached by a straight line clear of every shape. Nearer
+// places first (0.5 m rings), then the smallest turn.
+export function freePose(v, col, maxR, out) {
+  for (let r = 0; r <= maxR + 1e-9; r += 0.5) {
+    const n = r === 0 ? 1 : Math.max(8, Math.round((2 * Math.PI * r) / 0.75));
+    for (let t = 0; t < POSE_TURNS.length; t++) {
+      const h = v.heading + POSE_TURNS[t];
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * 2 * Math.PI;
+        const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
+        // Never through a wall into the yard behind it.
+        if (poseClear(v, col, x, z, h) && (r === 0 || !col.lineClear || col.lineClear(v.x, v.z, x, z))) {
+          out.x = x;
+          out.z = z;
+          out.h = h;
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 // A knock to the body: suspension travel and a jolt to the springs.

@@ -29,6 +29,10 @@ const CSS = `
 .rw-rp-track i { display: block; height: 100%; background: var(--ui-accent); transform-origin: left; transform: scaleX(0); }
 .rw-rp-tag { position: absolute; left: calc(var(--ui-sl) + 12px); top: calc(var(--ui-st) + 12px); padding: 4px 12px 4px 22px; border-radius: 6px;
   background: rgba(14, 8, 28, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); color: #fff; font: 600 var(--ui-t-label)/16px var(--ui-font); letter-spacing: 0.18em; }
+.rw-rp-msg { position: absolute; left: 50%; top: calc(var(--ui-st) + 12px); transform: translateX(-50%); max-width: calc(100% - var(--ui-sl) - var(--ui-sr) - 260px); padding: 6px 14px; border-radius: 6px;
+  background: rgba(14, 8, 28, 0.78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); color: #fff; font: 600 var(--ui-t-label)/18px var(--ui-font); text-align: center; }
+.rw-rp-msg[hidden] { display: none; }
+@media (max-width: 640px) { .rw-rp-msg { left: auto; right: calc(var(--ui-sr) + 12px); transform: none; max-width: calc(100% - var(--ui-sl) - var(--ui-sr) - 170px); } }
 .rw-rp-tag::before { content: ""; position: absolute; left: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #FF5E5B; box-shadow: 0 0 6px #FF5E5B; }
 @media (max-width: 760px) { .rw-rp-track { width: 64px; } .rw-rp-bar .rw-ui-btn { padding: 0 12px; } }
 @media (max-width: 640px) { .rw-rp-bar { gap: 4px; } .rw-rp-bar .rw-ui-btn { padding: 0 10px; min-width: 44px; } .rw-rp-exit span, .rw-rp-info { display: none; } }
@@ -65,6 +69,14 @@ export function createReplayUi(doc, h, opts = {}) {
   root.dataset.role = 'replay-panel';
   const tag = mk('div', 'rw-rp-tag', root, 'REPLAY');
   tag.dataset.role = 'rp-tag';
+  // The replay hides the game's HUD, its toasts too: the clip's word (making,
+  // saved, could not) shows here (outside QA 0.48.6: SAVE gave no word).
+  const msg = mk('div', 'rw-rp-msg', root, '');
+  msg.dataset.role = 'rp-msg';
+  msg.setAttribute('role', 'status');
+  msg.setAttribute('aria-live', 'polite');
+  msg.hidden = true;
+  let msgTimer = 0;
   const bar = mk('div', 'rw-rp-bar rw-ui-sheet', root);
   const pause = button(bar, 'PAUSE', 'Pause the replay', () => h.pause(), 'rp-pause');
   const slow = button(bar, '0.25x', 'Slow motion, a quarter speed', () => h.slow(), 'rp-slow');
@@ -121,6 +133,15 @@ export function createReplayUi(doc, h, opts = {}) {
         for (const o of outs) o.fill.style.transform = 'scaleX(' + q + ')';
       }
     },
+    /** A line of news over the replay for `seconds` (0 or less: until the next). */
+    say(text, seconds = 3) {
+      msg.textContent = text || '';
+      msg.hidden = !text;
+      if (msgTimer) clearTimeout(msgTimer);
+      msgTimer = 0;
+      if (text && seconds > 0) msgTimer = setTimeout(() => { msg.hidden = true; msgTimer = 0; }, seconds * 1000);
+    },
+    get message() { return msg.hidden ? '' : msg.textContent; },
     /** The words on the clip buttons, in order (tests and shots). */
     get clipWords() { return outs.map((o) => o.b.textContent); },
     // Only what changed is written (no per-frame work otherwise).

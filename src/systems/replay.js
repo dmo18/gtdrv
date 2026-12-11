@@ -18,7 +18,7 @@ import {
 import { replayRatio } from '../core/share.js';
 import { createReplayUi } from '../ui/replay.js';
 import { createClipRecorder } from '../ui/cliprec.js';
-import { clipName, OUTRO_S, outroAlpha } from '../core/share.js';
+import { clipName, OUTRO_S, outroAlpha, CLIP_WAIT_MS } from '../core/share.js';
 import { createFileOut, resultText } from '../ui/fileout.js';
 
 const SHOT_NAMES = SHOTS.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
@@ -55,7 +55,12 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   let clipRec = null, clipState = 'idle', clipFile = null, clipLoops = 0, clips = 0, pending = '', gen = 0;
   let outroT = -1; // s into the clip's end card (-1: not yet, -2: done, the file is being made)
   const files = game.fileOut || (game.fileOut = createFileOut(doc && typeof window !== 'undefined' ? window : null));
-  const toast = (t, s = 2.5) => { if (t && game.hud && game.hud.toast) game.hud.toast(t, s, 'info'); };
+  // While the replay is open the HUD (and its toasts) is hidden: the word goes on the replay itself.
+  const toast = (t, s = 2.5) => {
+    if (!t) return;
+    if (player.active && ui && ui.say) ui.say(t, s);
+    else if (game.hud && game.hud.toast) game.hud.toast(t, s > 0 ? s : 3, 'info');
+  };
   const controlTap = (fn) => {
     if (clipState === 'rec') {
       if (pending) return; // a SHARE or SAVE is waiting on this recording
@@ -91,11 +96,11 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     setClip('rec');
     return true;
   }
-  function send(action) {
-    const file = clipFile;
+  function send(action, file = clipFile, kind = 'clip') {
     if (!file) return false;
     if (action === 'save') {
-      files.save(file).then((r) => toast(resultText('clip', r)));
+      toast(kind === 'photo' ? 'Could not make the video: saving a photo instead' : 'Saving the clip', 2);
+      files.save(file).then((r) => toast(resultText(kind, r), 3));
     } else {
       files.share(file).then((r) => {
         if (r === 'needtap') toast('Clip ready: tap SHARE', 3);
@@ -105,7 +110,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     if (game.events) game.events.emit('share', 'clip', action);
     return true;
   }
-  function finishClip() {
+  function finishClip(cut = false) {
     const r = clipRec, mine = gen;
     if (!r) return;
     r.stop().then((blob) => {
@@ -114,9 +119,16 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       pending = '';
       if (!blob || typeof File === 'undefined') {
         setClip('idle');
-        toast('Could not record the clip');
+        // No video here: SAVE still leaves with a picture of the replay (outside QA 0.48.6).
+        if (wanted === 'save' && r.still && typeof File !== 'undefined') {
+          r.still().then((png) => {
+            if (png) send('save', new File([png], 'palmjacked-replay-' + (clips + 1) + '.png', { type: 'image/png' }), 'photo');
+            else toast('Could not record the clip', 3);
+          });
+        } else toast('Could not record the clip', 3);
         return;
       }
+      if (cut) toast('Recording was slow here: saving a shorter clip', 3);
       clips++;
       const type = blob.type || 'video/webm';
       clipFile = new File([blob], clipName(clips, type), { type });
@@ -133,16 +145,42 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     if (!player.active) return false;
     if (clipState === 'ready' && clipFile) return send(action);
     pending = action;
-    if (clipState === 'rec') {
-      if (ui && ui.setClip) ui.setClip('rec', -1, pending);
-      return true;
-    }
-    if (!record()) {
+    if (clipState !== 'rec' && !record()) {
       pending = '';
-      toast('This browser cannot record clips');
+      toast('This browser cannot record clips', 3);
       return false;
     }
+    if (ui && ui.setClip) ui.setClip('rec', -1, pending);
+    // Word at once, and a time limit: the clip records as the replay plays,
+    // which on a slow device takes far longer than the clip itself (outside
+    // QA 0.48.6: no file and no word in 90 s). Past CLIP_WAIT_MS the clip
+    // is cut where it is and goes out shorter.
+    toast(action === 'save' ? 'Making the clip: it saves when the replay ends' : 'Making the clip: it opens to share when the replay ends', 0);
+    waitPlay = 0;
+    waitFor(gen, CLIP_WAIT_MS);
     return true;
+  }
+  // Playback seconds recorded since the wait began (counted in always()).
+  let waitPlay = 0, waitMs = 0;
+  function waitFor(mine, ms) {
+    if (typeof setTimeout !== 'function') return;
+    waitMs = ms;
+    const t = setTimeout(() => {
+      if (mine !== gen || clipState !== 'rec' || !pending || outroT === -2) return;
+      // Recording near real time: let it finish when that is soon.
+      const rate = waitPlay / (ms / 1000);
+      const left = Math.max(0, src.duration - player.t) + (outroT >= 0 ? OUTRO_S - outroT : OUTRO_S);
+      if (rate > 0.5 && left / rate < 15) {
+        waitPlay = 0;
+        waitFor(mine, Math.ceil((left / rate) * 1000) + 3000);
+        return;
+      }
+      outroT = -2;
+      if (clipRec && clipRec.setOutro) clipRec.setOutro(0);
+      if (player.paused) player.togglePause();
+      finishClip(true);
+    }, CLIP_WAIT_MS);
+    if (t && t.unref) t.unref();
   }
   const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
   function showGameUi(on) {
@@ -307,6 +345,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       holdView(true);
       if (ui) {
         ui.set(SHOT_NAMES[player.shot], 0, false, false);
+        if (ui.say) ui.say('');
         ui.show(true);
       }
       if (game.events) game.events.emit('replay', true);
@@ -370,6 +409,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         outroT = 0;
       }
       player.step(dt);
+      if (pending && waitMs) waitPlay += player.paused ? dt : dt * player.speed;
       if (clipState === 'rec' && outroT !== -2 && (outroT >= 0 || player.loops !== clipLoops)) {
         if (outroT < 0) outroT = 0;
         outroT += dt;
