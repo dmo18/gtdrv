@@ -550,6 +550,7 @@ export function createMenu(root, game, economy) {
     if (game.touch && game.touch.setLeftHanded) game.touch.setLeftHanded(s.leftHanded);
     if (game.touch && game.touch.setSteering) game.touch.setSteering(s.steering, s.steerSensitivity);
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
+    if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     if (game.hud && game.hud.setStreetLabel) game.hud.setStreetLabel(s.streetLabel !== false);
     if (game.quality !== s.quality) {
@@ -942,6 +943,8 @@ export function createMenu(root, game, economy) {
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
+      // HUD size (core/hudsize.js, 0.49.0): how big the buttons, the wheel and the HUD pills are drawn.
+      body.appendChild(segRow('HUD size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], s.hudSize || 'small', 'hudSize', (v) => { settings().hudSize = v; commit(); render(); }));
       const qRow = segRow('Graphics quality', [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']], s.quality, 'quality', (v) => { settings().quality = v; settings().qualityChosen = true; commit(); render(); });
       // The tier drawn now (render/graphics.js): the adaptive resolution and
       // shed detail move it under the chosen setting.
