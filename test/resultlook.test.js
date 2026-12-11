@@ -103,3 +103,40 @@ test('story result: stopped at the finish shows the full card at once; a tap clo
   step(Math.ceil((RESULT_MINI_S + 0.1) / DT));
   assert.equal(story.resultOn, false);
 });
+
+test('resultLook: on foot stays compact; a tapped medal stays open', () => {
+  assert.equal(resultLook('mini', 0, true), 'mini', 'out of the car: no card over the walker');
+  assert.equal(resultLook('', 0, true), 'mini');
+  assert.equal(resultLook('open', 0, true), 'open');
+  assert.equal(resultLook('open', 20, false), 'open');
+});
+
+test('story result: exit, walk and re-enter keep the medal compact; a tap opens it, a second closes it', () => {
+  const { game, story, car, step } = storyGame();
+  assert.ok(story.start('A1'));
+  step(10);
+  car.speed = 12;
+  for (let k = 0; k < 4 && story.active; k++) story.skip();
+  assert.equal(story.resultLook, 'mini');
+  // Exit: the car stops, the player is on foot.
+  car.speed = 0;
+  game.player.vehicle = null; game.player.mode = 'foot';
+  step(1);
+  assert.equal(story.resultLook, 'mini', 'Exit does not expand the medal over the walker');
+  game.player.walker.speed = 1.4;
+  step(30);
+  assert.equal(story.resultLook, 'mini', 'walking keeps it compact');
+  // Re-enter, still parked: the car is still, so the full card.
+  game.player.vehicle = car; game.player.mode = 'car';
+  step(1);
+  assert.equal(story.resultLook, 'full');
+  car.speed = 12;
+  step(1);
+  assert.equal(story.resultLook, 'mini');
+  story.tapResult();
+  assert.equal(story.resultLook, 'open', 'a tap opens the full card');
+  step(1);
+  assert.equal(story.resultLook, 'open', 'and it stays open while moving');
+  story.tapResult();
+  assert.equal(story.resultOn, false);
+});

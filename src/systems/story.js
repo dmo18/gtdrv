@@ -178,7 +178,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   const layer = game.map && game.map.addLayer && on ? game.map.addLayer({ id: 'story', markers: () => pins }) : null;
 
   // ---- cards ----
-  const card = on ? createStoryCard(uiRoot, { onStart: () => { if (offered) begin(offered); }, onSkip: () => sys.skip(), onClose: () => closeResult() }) : null;
+  const card = on ? createStoryCard(uiRoot, { onStart: () => { if (offered) begin(offered); }, onSkip: () => sys.skip(), onClose: () => tapResult() }) : null;
 
   // ---- the running mission ----
   let run = null, def = null, mission = null, cont = null;
@@ -443,26 +443,43 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     emit('progress'); // progress saves at each result card (2.1)
   }
 
-  // The car's speed (m/s) for the result's look; on foot the full card.
+  // The car's speed (m/s) for the result's look.
   function moveSpeed() {
     const v = game.player && game.player.vehicle;
     return v ? Math.abs(v.speed || 0) : 0;
   }
+  // On foot (walking, just out of the car): the result stays compact.
+  function onFoot() {
+    const p = game.player;
+    return !!p && !p.vehicle;
+  }
+  function paintLook() {
+    if (card) card.mini(look === 'mini');
+  }
 
   // Shows a result (mission or trophy): the compact medal while the car moves, else the full card.
   function openResult(info) {
-    look = resultLook('', moveSpeed());
-    if (card) { card.result(info); card.mini(look === 'mini'); }
+    look = resultLook('', moveSpeed(), onFoot());
+    if (card) { card.result(info); paintLook(); }
     resultT = look === 'mini' ? RESULT_MINI_S : RESULT_S;
   }
 
   // Each step while a result shows: the look follows the car, and a stop gives the full card its 4 s.
   function lookResult() {
-    const l = resultLook(look, moveSpeed());
+    const l = resultLook(look, moveSpeed(), onFoot());
     if (l === look) return;
     look = l;
-    if (card) card.mini(l === 'mini');
+    paintLook();
     if (l === 'full' && resultT < RESULT_S) resultT = RESULT_S;
+  }
+
+  // A tap: the compact medal opens to the full card (it stays open, 4 s); a tap on the full card closes it.
+  function tapResult() {
+    if (resultT <= 0) return;
+    if (look !== 'mini') { closeResult(); return; }
+    look = 'open';
+    paintLook();
+    if (resultT < RESULT_S) resultT = RESULT_S;
   }
 
   function closeResult() {
@@ -728,6 +745,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       return true;
     },
     closeResult,
+    tapResult,
     showNext,
     /**
      * A card outside a mission (package 10: a wanted trophy), the result

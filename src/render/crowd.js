@@ -40,6 +40,18 @@ function colorsOf(L) {
   put(5, L.shoeStyle === 'sandal' ? L.skin : L.shoes);
   put(6, bare ? L.skin : L.shirt);
   put(7, longSleeve ? L.shirt : L.skin);
+  // Phone-scale readability (QA 0.48.4): a top and bottom of about the same
+  // lightness read as one blob from afar, so the legs step away from the
+  // shirt (darker under a light top, lighter under a dark one).
+  const lum = (i) => c[i * 3] * 0.2126 + c[i * 3 + 1] * 0.7152 + c[i * 3 + 2] * 0.0722;
+  const top = lum(0), legs = lum(1);
+  if (Math.abs(top - legs) < 0.08 && L.legs !== 'bare' && o !== 'sundress' && o !== 'swim') {
+    const k = top > 0.12 ? 0.45 : 2.4;
+    for (let i = 1; i <= 2; i++) {
+      if (i === 2 && L.legs !== 'long') continue;
+      for (let j = 0; j < 3; j++) c[i * 3 + j] = Math.min(1, c[i * 3 + j] * k + (k > 1 ? 0.02 : 0));
+    }
+  }
   L.crowdCols = c;
   return c;
 }
@@ -119,7 +131,8 @@ export function createCrowd(maxPeople = 48) {
       if (n + CROWD_PARTS > max) return false;
       F[OX] = x; F[OY] = y; F[OZ] = z;
       F[CH] = Math.cos(heading); F[SH] = Math.sin(heading);
-      F[SY] = L.height || 1; F[SG] = L.girth || 1;
+      // A little fuller than the near body: thin far figures broke up at phone scale.
+      F[SY] = L.height || 1; F[SG] = (L.girth || 1) * 1.08;
       cols = colorsOf(L);
       const wide = 0.93 + L.build * 0.15, belly = L.belly || 0;
       const hx = o.shift, hy = HIP_Y + o.bob;

@@ -986,9 +986,13 @@ export function addProps(C, own = null, side = true, lists = null) {
       // Coconut and royal palms by the water and on the tall rows; fan
       // palms (shorter) and a mix inland.
       const kk = hash(x + 11, z - 5), shore = city.mainShore ? city.mainShore(x, z) : 999;
-      const i = shore < 160 || h >= 11 ? (kk < 0.55 ? 0 : kk < 0.86 ? 1 : 2) : kk < 0.3 ? 0 : kk < 0.5 ? 1 : kk < 0.76 ? 2 : 3;
-      h *= i === 3 ? 0.62 : i === 2 ? 1.08 : 0.95 + hash(x - 7, z) * 0.2;
-      const s = h * (0.9 + hash(z, x) * 0.2) * (i === 3 ? 1.15 : 1);
+      // QA 0.48.4: long rows read as one palm repeated. Rows now mix in a
+      // few fan palms, a young short palm about one in seven, and a wider
+      // spread of heights and crown widths.
+      const i = shore < 160 || h >= 11 ? (kk < 0.5 ? 0 : kk < 0.8 ? 1 : kk < 0.93 ? 2 : 3) : kk < 0.3 ? 0 : kk < 0.5 ? 1 : kk < 0.76 ? 2 : 3;
+      const young = i < 2 && hash(x - 13, z + 21) < 0.14;
+      h *= i === 3 ? 0.62 : i === 2 ? 1.08 : (young ? 0.68 : 0.88 + hash(x - 7, z) * 0.34);
+      const s = h * (0.84 + hash(z, x) * 0.34) * (i === 3 ? 1.15 : young ? 1.12 : 1);
       if (C.treeSink) C.treeSink(SP_PALM + i, x, gy - 0.04, z, k * TAU, s, h, s, v);
       else {
         (C.trees || C.plain).at(x, z, q).add(MT.palmTrunks[i], x, gy - 0.04, z, k * TAU, s, h, s, v, v, v);

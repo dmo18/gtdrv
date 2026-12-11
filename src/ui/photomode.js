@@ -22,7 +22,8 @@ const CSS = `
 .rw-pm-row { display: flex; gap: var(--ui-s2); align-items: center; }
 .rw-pm .rw-ui-btn { min-height: 48px; }
 .rw-pm-seg { display: flex; gap: 2px; }
-.rw-pm-seg .rw-ui-btn { padding: 0 10px; background: transparent; box-shadow: none; color: var(--ui-dim); }
+.rw-pm-seg .rw-ui-btn { padding: 0 10px; background: transparent; box-shadow: none; color: var(--ui-dim); transition: none; }
+.rw-pm-seg .rw-ui-btn:active { transform: none; }
 .rw-pm-seg .rw-ui-btn[aria-checked="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
 .rw-pm-sl { display: flex; align-items: center; gap: var(--ui-s2); min-height: 48px; }
 .rw-pm-sl span { flex: 0 0 64px; font-size: var(--ui-t-body); font-weight: 650; }
@@ -138,6 +139,9 @@ export function createPhotoUi(doc, h) {
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(f.id === 'none'));
     b.dataset.filter = f.id;
+    // The highlight moves on the press itself (QA 0.48.4: rapid taps showed the
+    // new look before the highlight caught up); the click repeats it for keys.
+    b.addEventListener('pointerdown', () => h.filter(f.id));
     segBtns.push(b);
   }
 

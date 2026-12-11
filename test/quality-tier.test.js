@@ -7,6 +7,9 @@ test('the Settings graphics row names the tier drawn now', () => {
   assert.equal(tierText({ name: 'Normal', ratio: 2.25, max: 2.25, shed: 0 }), 'Now Normal at 2.25x');
   assert.equal(tierText({ name: 'Normal', ratio: 1.8, max: 2.25, shed: 0 }), 'Now Normal at 1.8x of 2.25x');
   assert.equal(tierText({ name: 'Low', ratio: 1.5, max: 2.25, shed: 1 }), 'Now Low at 1.5x of 2.25x, detail shed');
+  assert.equal(tierText({ name: 'Normal', ratio: 2, max: 2.25, shed: 0 }, 'Normal'), 'Now Normal at 2x of 2.25x');
+  // Picked Normal but drawn Low: say so, not just "Now Low" beside a highlighted Normal (QA 0.48.4).
+  assert.equal(tierText({ name: 'Low', ratio: 1, max: 2.25, shed: 2 }, 'Normal'), 'Picked Normal, running Low at 1x to stay smooth (less detail)');
 });
 
 test('a 3.5 ratio phone (1440p, landscape 915x412 CSS px) draws sharp on Normal', () => {

@@ -152,6 +152,7 @@ const CSS = `
 /* buttons at the right end of a row sit flush with the card's padding */
 .rw-menu-setting > .rw-menu-btn, .rw-menu-setting > .rw-menu-seg { margin-right: 6px; }
 .rw-menu-tier { display: block; max-width: 13em; overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 500; color: var(--rw-dim); font-variant-numeric: tabular-nums; }
+.rw-menu-tier.rw-menu-tier-down { max-width: 16em; white-space: normal; font-size: 14px; line-height: 1.25; color: #ffc83d; }
 /* switches: the button keeps its On / Off text beside a drawn track */
 .rw-menu-switch { min-width: 96px; }
 .rw-menu-switch[role="switch"] {
@@ -416,9 +417,15 @@ const h = (tag, cls, text) => {
 };
 // The Settings graphics row's note: what is drawn now, e.g. "Now Normal at 2.25x"
 // (pixels per CSS pixel), "of 2.25x" when the adaptive resolution is under its cap.
-export function tierText(t) {
+// With `chosen` (the picked setting's name) different from the tier drawn
+// (QA 0.48.4: "Normal" highlighted beside "Now Low at 1x, detail shed" read
+// as a contradiction), it says the game stepped down by itself to stay smooth.
+export function tierText(t, chosen) {
   const f = (x) => String(Math.round(x * 100) / 100);
   const under = t.max > 0 && t.ratio < t.max - 0.01 ? ` of ${f(t.max)}x` : '';
+  if (chosen && chosen !== t.name) {
+    return `Picked ${chosen}, running ${t.name} at ${f(t.ratio)}x to stay smooth${t.shed > 0 ? ' (less detail)' : ''}`;
+  }
   return `Now ${t.name} at ${f(t.ratio)}x${under}${t.shed > 0 ? ', detail shed' : ''}`;
 }
 
@@ -939,7 +946,8 @@ export function createMenu(root, game, economy) {
       // The tier drawn now (render/graphics.js): the adaptive resolution and
       // shed detail move it under the chosen setting.
       const tn = game.graphics && game.graphics.tierNow ? game.graphics.tierNow() : null;
-      if (tn) qRow.firstChild.appendChild(h('span', 'rw-menu-tier', tierText(tn)));
+      const picked = s.quality <= 0.8 ? 'Low' : s.quality >= 1.2 ? 'High' : 'Normal';
+      if (tn) qRow.firstChild.appendChild(h('span', 'rw-menu-tier' + (tn.name !== picked ? ' rw-menu-tier-down' : ''), tierText(tn, picked)));
       body.appendChild(qRow);
       if (typeof s.liveTime !== 'boolean') s.liveTime = true;
       body.appendChild(toggleRow('Live day and night', 'liveTime', true));
@@ -1467,7 +1475,7 @@ export function createMenu(root, game, economy) {
     commit();
     const id = settings().steering || 'wheel';
     const name = id.charAt(0).toUpperCase() + id.slice(1);
-    if (game.hud && game.hud.toast) game.hud.toast('Steering: ' + name + '. Change it in Settings.', 3, 'info');
+    if (game.hud && game.hud.toast) game.hud.toast(name + ' steering (see Settings)', 4, 'info');
     return true;
   }
   function maybeAskSteering() {
