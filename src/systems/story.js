@@ -30,7 +30,7 @@ import {
 import { MISSIONS, MISSION_BY_ID, MISSION_IDS, CONTACTS, CLEAN_STYLE } from '../world/sbstory.js';
 import { resolvePlace, turfDistrictFn, STORY_MAP } from '../world/storyplaces.js';
 import {
-  START_R, START_SPEED, BRIEF_S, RESULT_S, CLEAR_AHEAD, NEXT_DELAY_S, GOLD, DIM_TYPES,
+  START_R, START_SPEED, BRIEF_S, RESULT_S, RESULT_MINI_S, resultLook, CLEAR_AHEAD, NEXT_DELAY_S, GOLD, DIM_TYPES,
   buildRunDef, nextLine, resultLines, districtOpen, firstName, initialsOf, colorOf, clockText, rewardCardName,
 } from '../core/storyhost.js';
 import { resetHeat } from '../core/heat.js';
@@ -184,6 +184,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   let run = null, def = null, mission = null, cont = null;
   let offered = null, offerT = 0, refused = null;
   let resultT = 0, nextAfterResult = false;
+  let look = ''; // the result's look: 'mini' while the car moves, 'full' when still (storyhost resultLook)
   let lastResult = null;
   let starts = 0;
   let missT = 0;
@@ -436,15 +437,37 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     const time = run.time;
     clearRun();
     if (!res) return;
-    lastResult = { id: res.id, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards, rewardCardName) };
-    if (card) card.result({ title, medal: res.medal, lines: lastResult.lines });
-    resultT = RESULT_S;
+    lastResult = { id: res.id, title, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards, rewardCardName) };
+    openResult({ title, medal: res.medal, lines: lastResult.lines });
     nextAfterResult = true;
     emit('progress'); // progress saves at each result card (2.1)
   }
 
+  // The car's speed (m/s) for the result's look; on foot the full card.
+  function moveSpeed() {
+    const v = game.player && game.player.vehicle;
+    return v ? Math.abs(v.speed || 0) : 0;
+  }
+
+  // Shows a result (mission or trophy): the compact medal while the car moves, else the full card.
+  function openResult(info) {
+    look = resultLook('', moveSpeed());
+    if (card) { card.result(info); card.mini(look === 'mini'); }
+    resultT = look === 'mini' ? RESULT_MINI_S : RESULT_S;
+  }
+
+  // Each step while a result shows: the look follows the car, and a stop gives the full card its 4 s.
+  function lookResult() {
+    const l = resultLook(look, moveSpeed());
+    if (l === look) return;
+    look = l;
+    if (card) card.mini(l === 'mini');
+    if (l === 'full' && resultT < RESULT_S) resultT = RESULT_S;
+  }
+
   function closeResult() {
     resultT = 0;
+    look = '';
     if (card) card.hideResult();
     if (nextAfterResult) { nextAfterResult = false; showNext(); }
   }
@@ -597,6 +620,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     get lastResult() { return lastResult; },
     get offered() { return offered; },
     get resultOn() { return resultT > 0; },
+    /** The showing result's look: 'mini' (the compact medal), 'full', or '' with none. */
+    get resultLook() { return resultT > 0 ? look : ''; },
     /** The pins on the maps (gold first); the gold one, or null. */
     pins,
     get pin() { if (pinsDirty) rebuildPins(); return gold; },
@@ -711,8 +736,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
      */
     showCard(info) {
       if (!on || run || resultT > 0 || !info || !Array.isArray(info.lines)) return false;
-      if (card) card.result(info);
-      resultT = RESULT_S;
+      openResult(info);
       nextAfterResult = false;
       return true;
     },
@@ -723,6 +747,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
         bind();
       }
       if (resultT > 0) {
+        lookResult();
         resultT -= dt;
         if (resultT <= 0) closeResult();
       }

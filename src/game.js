@@ -301,6 +301,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // when not known: the graphics module times the frame's JavaScript from
     // it to the draw (adaptive resolution); never read by game logic.
     frameStartMs: -1,
+    drawn: 0, // frames drawn so far (the HUD was filled for each)
     // Errors caught round each system and at the frame loop (shown once each).
     errors: createErrorLog({ log: consoleLog }),
     time: 0, // simulated seconds since start
@@ -1197,6 +1198,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       events.emit('district', h.district, placeNow.key);
     }
     hud.update(h);
+    game.drawn++; // frames drawn with the HUD filled (main.js holds the arrival veil for a few)
     // Real map: build and swap detail tiles round the camera.
     if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget(), undefined, false, streamLead(camera));
     // A graphics module may take over the final draw (post effects).

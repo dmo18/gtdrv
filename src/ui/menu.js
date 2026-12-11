@@ -654,6 +654,12 @@ export function createMenu(root, game, economy) {
     };
     // Where to go first: the map and the stores, then the rest.
     tile('map', 'Map', 'Set your GPS', openMap, true);
+    // The last story result in full (QA report 0.48.2): while driving it was only the compact medal.
+    const lr = game.story && game.story.lastResult;
+    if (lr && lr.lines) {
+      const t = tile('lastresult', lr.title || 'Last result', lr.lines[0], () => go('lastresult'));
+      t.innerHTML = icon('records') + t.innerHTML;
+    }
     // A running story mission is left from here only (docs/DESIGN_PLAY.md 2.4: QUIT is in Pause only).
     if (game.story && game.story.active) tile('quitmission', 'Quit mission', 'No result, play it later', () => { game.story.quit(); close(); });
     const pins = storePins();
@@ -1165,6 +1171,15 @@ export function createMenu(root, game, economy) {
   }
 
   // ---------- Daily Three (docs/LOOP.md section d) ----------
+  function renderLastResult() {
+    const lr = game.story && game.story.lastResult;
+    if (!lr || !lr.lines) { body.appendChild(h('p', 'rw-menu-dim', 'No story result yet.')); return; }
+    const head = h('p', '', (lr.title ? lr.title + ': ' : '') + lr.lines[0]);
+    head.dataset.role = 'lastresult-medal';
+    body.appendChild(head);
+    for (let i = 1; i < lr.lines.length; i++) if (lr.lines[i]) body.appendChild(h('p', 'rw-menu-dim', lr.lines[i]));
+  }
+
   function renderDaily() {
     const d = game.daily;
     if (d && d.refresh) d.refresh();
@@ -1303,6 +1318,7 @@ export function createMenu(root, game, economy) {
     travel: { title: 'Travel', render: renderTravel },
     records: { title: 'Records', render: renderRecords },
     daily: { title: 'Daily Three', render: renderDaily },
+    lastresult: { title: 'Last result', render: renderLastResult },
     customize: { title: 'Customize', render: renderCustomize },
     feedback: { title: 'Send feedback', render: renderFeedbackPage },
   };

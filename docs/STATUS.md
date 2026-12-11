@@ -4,6 +4,18 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.4 (2026-12-11): fixes from the outside QA report on 0.48.2
+Still wrong:
+- Not tried on a phone. Tire smoke at a full-throttle launch is a light haze behind the car (checked at 568x320: road and car stay visible); not changed.
+- A sheared lamp still stands for about 0.3 s (17 frames in headless Chromium) while its tile is built again and revealed; it used to be 5 s or more.
+What:
+- PJ-0482-01 (High): the story result card (A1 Check-In bronze after SKIP, any mission, the wanted trophy) sat in the middle of the road while the car moved. Now, faster than 2.5 m/s, it is a compact medal (mission name and medal) in SKIP's place under the points pill, up to 8 s; below 1 m/s it opens to the full card (time, what you got) with a fresh 4 s; a tap closes either. Rewards are still granted once by the finish, not the card. The last result can be read again in Pause (a tile beside Map, and a "Last result" screen). `resultLook` in `src/core/storyhost.js`, `src/systems/story.js`, `src/ui/storycard.js`, `src/ui/menu.js`. Test: `test/resultlook.test.js`.
+- PJ-REG-02 (Low): "Hold GAS. Floor it!" no longer touches FIRE: measured 0 overlaps with any control at 844x390, 667x375 and 568x320 (the 0.23 layout fix holds). No change.
+- PJ-REG-03 (Medium): the Ocean Drive lamp by 10th Street. Reproduced: a lamp sheared at speed stopped colliding at once, but its tile was drawn again only after every new street tile ahead, so the post stood drawn through the car for seconds (12 tiles built first in the test, over 5.5 s in the browser). A shown tile with a broken prop now goes before any new tile, with the catch-up budget (`URGENT` in `src/render/realcity.js`). Lamp collisions are unchanged. Test: `test/lampbreak.test.js`.
+- Travel flash (seen once on 0.46.2): reproduced. After the travel reload the veil lifted while the game had drawn but not yet stepped, so the HUD showed 0 points (the points come from a step) and no traffic. The veil now waits for 3 drawn frames, 0.2 s of play and 4 cars within 120 m (traffic at most 1.5 s, everything at most 6 s). `arrivalReady` in `src/core/travel.js`, `arrivalDrawn` in `src/main.js`, `game.drawn`. Test: `test/arrival.test.js`.
+- Rechecked on 0.48.3: driver visible in the convertible; Wheel, Buttons, Tilt and Slider fit at 568x320; portrait pauses and turning back resumes by itself (the pause menu closes).
+- Before and after: /mnt/project-files/qa-0482/. Scripts: `scripts/qa-0482-shots.mjs`, `scripts/qa-0482-lamp.mjs`, `scripts/qa-0482-travel.mjs`.
+
 ## 0.48.3 (2026-12-11): traffic stops for walkers, a replay that shows you
 Still wrong:
 - Not tried on a phone. Police chase cars and crew cars steer their own way (not the traffic driver) and do not look for the walker yet.
