@@ -42,6 +42,10 @@ const TURN_SPEED = [0, 4.5, 5.5, 3.5]; // [straight, right, left, U-turn]; only 
 const BEND_ACC = 3; // m/s^2 of lateral acceleration a bend is driven at, at most
 const BEND_AIM_K = 1 / 40; // 1/m: a straight-on curve tighter than this is steered like a turn
 const MIN_GAP = 3.5; // standstill gap to the car ahead (m)
+// A walker in the lane (the player on foot): half their width, how far
+// beside the car's own half width still counts as in the way, and the
+// extra room a car keeps to a person (it stops MIN_GAP + this short).
+const WALKER_R = 0.35, WALKER_CLEAR = 0.6, WALKER_EXTRA = 1.5;
 const YIELD_CREEP = 2; // m/s: a car held at a line or in a queue edging right for a siren
 const YIELD_SEEK = 3; // m/s: a car giving way rolling on beside parked cars to a gap
 const STOPLINE_BACK = 1; // stop line sits this far before the junction box
@@ -133,7 +137,7 @@ export function createDriver(city, rng) {
     seg: 0, s: 0, lat: 0, latAbs: 0,
     tick: 0,
     // Results of the sparse scan.
-    obsGap: Infinity, obsSpeed: 0, obsAlong: Infinity, obsVeh: null,
+    obsGap: Infinity, obsSpeed: 0, obsAlong: Infinity, obsVeh: null, forWalker: false,
     boxBusy: false, boxOcc: false, oncoming: false, exitBlocked: false,
     // Timers and state.
     yieldTime: 0, oncomingTime: 0, blockedTime: 0, waitTime: 0, noProgress: 0, nextAround: 6, pause: 0,
@@ -921,6 +925,33 @@ function scan(dr, v, ctx) {
       }
     }
   }
+  // The player on foot in the lane (0.48.1: a fire truck on call ran a
+  // walker down; nothing here looked for people). Every driver, siren or
+  // not, stops for them like for a car standing there, a little farther
+  // back; a walker who steps out too close to stop for is still hit.
+  dr.forWalker = false;
+  const w = ctx.walker;
+  if (w && !((w.y || 0) > 2) && Number.isFinite(w.x)) {
+    const rx = w.x - v.x, rz = w.z - v.z;
+    if (rx * rx + rz * rz <= r2) {
+      let g = Infinity;
+      if (projectAhead(dr, w.x, w.z, range, PR) && Math.abs(PR.lat - dr.offset) < halfW + WALKER_CLEAR && PR.along > dr.s) {
+        g = PR.along - dr.s - halfL - WALKER_R;
+      } else {
+        // Right at the bumper, off the local path (a car swinging wide).
+        const fwd = rx * vch + rz * vsh, side = -rx * vsh + rz * vch;
+        if (fwd > 0 && fwd < halfL + 12 && Math.abs(side) < halfW + WALKER_CLEAR) g = fwd - halfL - WALKER_R;
+      }
+      g -= WALKER_EXTRA;
+      if (g < gap) {
+        gap = g;
+        gSpeed = 0;
+        gAlong = dr.s + halfL + g;
+        gVeh = null;
+        dr.forWalker = true;
+      }
+    }
+  }
   dr.obsGap = gap;
   dr.obsSpeed = gSpeed;
   dr.obsAlong = gAlong;
@@ -1188,7 +1219,7 @@ export function driveStep(dr, v, dt, ctx = {}) {
   // deadlock breaker never saw the one held at its line.)
   if ((obsLimited || (dr.exitBlocked && ov)) && vt < 0.5 && Math.abs(sp) < 0.5) dr.waitTime += dt;
   else dr.waitTime = 0;
-  if (obsLimited && vt < 0.5 && Math.abs(sp) < 0.5 && !mustStop && !queued && dr.mode === 0) dr.blockedTime += dt;
+  if (obsLimited && vt < 0.5 && Math.abs(sp) < 0.5 && !mustStop && !queued && !dr.forWalker && dr.mode === 0) dr.blockedTime += dt; // (a person in the road is waited for)
   else if (sp > 2 && dr.mode === 0) {
     dr.blockedTime = 0;
     dr.nextAround = 6;
@@ -1366,7 +1397,7 @@ export function createTraffic(game, { max = 14 } = {}) {
   const wrecks = []; // cars their drivers left: cleared once out of view
   const near = [];
   const sirens = [];
-  const ctx = { time: 0, vehicles: game.vehicles, sirens };
+  const ctx = { time: 0, vehicles: game.vehicles, sirens, walker: null };
   let nearTimer = 0, spawnTimer = 0;
   const warmQ = new Float64Array(WARM_LINES * 4);
   let warmN = 0, warmHead = 0;
@@ -1830,6 +1861,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const p = game.player;
       ctx.time = game.time;
       ctx.vehicles = game.vehicles;
+      ctx.walker = p && !p.vehicle && p.walker && !(game.replay && game.replay.active) ? p.walker : null;
       collectSirens(game.vehicles, sirens);
       const idle = city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150;
       for (let i = wrecks.length - 1; i >= 0; i--) {
