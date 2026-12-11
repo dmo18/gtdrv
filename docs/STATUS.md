@@ -4,9 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.6 (2026-12-11): the rest of the art pass from the 0.48.4 graphics QA
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium at 568x320 and 844x390.
+What:
+- Traffic: the everyday cars (Marlow, Brigham, Avenel, Tallgrass, Sandpiper) also come in a few Miami colors (teal, coral, sunny yellow, sky blue, mint, lilac, orange). The old palettes were almost all black, gray and white, which read as dark blobs on the asphalt at phone scale. First colors are unchanged (`src/entities/vehicle.js`).
+- Street level: about half the benches are painted coral, turquoise, sunset yellow or purple, so a long block has landmarks (`BENCH_TINT`, props.js).
+- Shots: /mnt/project-files/qa-0484/after-street-*.png.
+
 ## 0.48.5 (2026-12-11): fixes from the outside graphics QA on 0.48.4
 Still wrong:
-- Not tried on a phone. Smoke and the palm and walker changes were checked in headless Chromium only. Nearby traffic silhouettes and new street-level entries were not changed in this round.
+- Not tried on a phone. Smoke and the palm and walker changes were checked in headless Chromium only. Nearby traffic and street-level details followed in 0.48.6.
 What:
 - Medal on foot (Medium): after the compact medal, Exit made the car "still" and opened the full card over the walker. On foot the result now stays the compact medal (exit, walking, re-entry while moving); a tap on the medal opens the full card ('open', it stays until tapped again or its 4 s run out). `resultLook(prev, speed, onFoot)` in `src/core/storyhost.js`, `tapResult` in `src/systems/story.js`. Tests: `test/resultlook.test.js`.
 - Steering hint (Low): "Steering: Wheel. Change it in Settings." was cut to "Change it i...". Now "Wheel steering (see Settings)" for 4 s, uncut at 568x320 and 844x390 (`noteSteering`, menu.js).
