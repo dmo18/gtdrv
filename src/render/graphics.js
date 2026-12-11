@@ -924,6 +924,7 @@ export function createGraphics(game) {
   const saved = loadRes(resMax);
   res = createAdaptiveRes({ max: resMax, min: floorFor(dpr0), start: saved || resMax, firstWait: saved && saved < resMax ? 10 : 0 });
   let resApplied = res.scale, resSaved = saved, resSavedMax = resMax;
+  let heldRatio = 0; // the replay's ratio while it plays (holdRatio), 0: none
 
   // ---- lost WebGL context ----
   // A phone short of GPU memory may take the context away. It is claimed
@@ -1216,7 +1217,7 @@ export function createGraphics(game) {
       if (game.quality !== quality || res.shed !== shedApplied) applyQuality(game.quality);
       if (ctx.lost) return; // nothing is drawn; frame times mean nothing
       if (!warmed) warmUp();
-      if (sys.adaptive && res.update(dt, lastWork) !== resApplied && game.resize) {
+      if (sys.adaptive && !(heldRatio > 0) && res.update(dt, lastWork) !== resApplied && game.resize) {
         resApplied = res.scale;
         game.resize();
       }
@@ -1313,8 +1314,13 @@ export function createGraphics(game) {
       const max = capFor(dpr, w > 0 ? w : window.innerWidth, h > 0 ? h : window.innerHeight);
       res.setMax(max);
       resApplied = res.scale;
+      if (heldRatio > 0) return Math.max(res.scale, Math.min(max, heldRatio)); // the replay's sharper picture
       return sys.adaptive ? res.scale : max;
     },
+    // The replay holds a pixel ratio while it plays (0 lets go); the
+    // adaptive controller does not judge those frames.
+    holdRatio(r) { heldRatio = r > 0 ? r : 0; },
+    maxRatio() { return capFor(window.devicePixelRatio || 1, window.innerWidth, window.innerHeight); },
     adaptive: true,
     res,
     context: ctx, // { lost, losses, restores }: the WebGL context's state

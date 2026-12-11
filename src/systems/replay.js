@@ -12,8 +12,10 @@
 // save; openSaved() plays that copy instead of the live record. The copy
 // lives for the session (it holds references to the crafts, not a file).
 import {
-  createReplayBuffer, createRecorder, createReplayPlayer, replayCamera, panAnchorTime, makePose, SHOTS, SPEEDS,
+  createReplayBuffer, createRecorder, createReplayPlayer, shotCamera, panAnchorTime, makePose, SHOTS, SPEEDS,
+  FLAG_DOWN, findAction, clipWindow, smoothHeading, clearShot,
 } from '../core/replay.js';
+import { replayRatio } from '../core/share.js';
 import { createReplayUi } from '../ui/replay.js';
 import { createClipRecorder } from '../ui/cliprec.js';
 import { clipName, OUTRO_S, outroAlpha } from '../core/share.js';
@@ -27,10 +29,20 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   let kept = null; // the saved clip (save), made once
   let keptLabel = '';
   let src = buffer; // the clip playing: the live record or the saved one
-  const clip = { get duration() { return src.duration; } };
+  // The part of it that plays (0.48.3): round the action (a knock-down, a
+  // crash) when there is one, else all of it.
+  const win = { start: 0, end: 0, b1: -1, b2: -1 };
+  const action = { t: -1, kind: '', ref: null, heading: 0 };
+  const clip = { get duration() { return Math.max(0, Math.min(src.duration, win.end) - win.start); } };
   const player = createReplayPlayer(clip);
-  const ep = makePose(), own = makePose(), anchor = makePose();
+  const ep = makePose(), own = makePose(), anchor = makePose(), strikerPose = makePose();
   const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
+  const camOpts = { foot: false, size: 0, heading: NaN, striker: null, panHeading: NaN };
+  const ownRec = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, flags: 0 };
+  // The walker drawn from the record (game.posePerson animates the player's
+  // body from it): its walk cycle follows the replayed steps.
+  const proxy = { x: 0, z: 0, px: 0, pz: 0, y: 0, heading: 0, pheading: 0, speed: 0, moving: false, stride: 0, life: 'ok', act: null };
+  let lastT = -1, heldChase = false, heldRatio = false, strikerSeen = false;
   const keepPerson = { x: 0, y: 0, z: 0, ry: 0, has: false };
   let pausedHere = false;
   // The clip to SHARE or SAVE (0.48.0): recording starts the moment the
@@ -157,12 +169,79 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     }
     const pm = game.personMesh;
     if (!pm || !game.player || r !== game.player.walker) return false;
-    pm.position.set(e.x, e.y, e.z);
-    pm.rotation.y = -e.heading;
+    pm.visible = true; // seen in the replay even when the game was at eye level
+    if (e.flags & FLAG_DOWN) {
+      // Knocked down: the body as it was drawn then.
+      pm.position.set(e.x, e.y, e.z);
+      pm.rotation.set(e.roll, -e.heading, e.pitch);
+    } else {
+      // On its feet: walking as it walked (speed and stride from the record).
+      const T = player.t;
+      const moved = lastT >= 0 ? Math.hypot(e.x - proxy.x, e.z - proxy.z) : 0;
+      const dt = lastT >= 0 ? T - lastT : 0;
+      proxy.px = proxy.x; proxy.pz = proxy.z; proxy.pheading = proxy.heading;
+      proxy.x = e.x; proxy.z = e.z; proxy.y = e.y; proxy.heading = e.heading;
+      if (lastT < 0 || dt < 0 || moved > 3) { proxy.px = e.x; proxy.pz = e.z; proxy.pheading = e.heading; }
+      if (dt > 0 && moved <= 3) {
+        proxy.speed = moved / dt;
+        proxy.stride = (proxy.stride + (moved / 1.5) * Math.PI * 2) % (Math.PI * 2);
+      } else if (dt !== 0) proxy.speed = 0;
+      proxy.moving = proxy.speed > 0.3;
+      lastT = T;
+      if (game.posePerson) game.posePerson(proxy);
+      else {
+        pm.position.set(e.x, e.y, e.z);
+        pm.rotation.y = -e.heading;
+      }
+      pm.rotation.x = 0;
+      pm.rotation.z = 0;
+    }
     if (!pm.matrixAutoUpdate) pm.updateMatrix();
     return true;
   }
+  // The world's third-person view for the replay (the eye-level view hid the
+  // body and the cockpit sat on the camera), and a sharper picture while it
+  // plays (the world stands still: the frame has room for it).
+  function holdView(on) {
+    const ch = game.chase;
+    if (on && !heldChase && ch && ch.holdChase) heldChase = ch.holdChase(true);
+    else if (!on && heldChase) {
+      if (ch && ch.holdChase) ch.holdChase(false);
+      heldChase = false;
+    }
+    const gr = game.graphics;
+    if (on && !heldRatio && gr && gr.holdRatio && typeof window !== 'undefined' && game.renderer && game.renderer.getPixelRatio) {
+      const r = replayRatio(window.innerWidth, gr.maxRatio ? gr.maxRatio() : 1, game.renderer.getPixelRatio());
+      if (r > game.renderer.getPixelRatio() + 0.01) {
+        gr.holdRatio(r);
+        heldRatio = true;
+        if (game.resize) game.resize();
+      }
+    } else if (!on && heldRatio) {
+      if (gr && gr.holdRatio) gr.holdRatio(0);
+      heldRatio = false;
+      if (game.resize) game.resize();
+    }
+  }
+  // The walker's drawn body while it is down (combat's layDown tilts it): the
+  // record keeps that, so the replay shows the fall.
+  function ownPoseOf(o) {
+    const p = game.player;
+    if (!o || !p || o !== p.walker || !o.life || o.life === 'ok') return null;
+    const pm = game.personMesh;
+    ownRec.flags = o.life === 'getup' ? 0 : FLAG_DOWN;
+    if (pm && pm.position && pm.rotation) {
+      ownRec.x = pm.position.x; ownRec.y = pm.position.y; ownRec.z = pm.position.z;
+      ownRec.heading = -pm.rotation.y; ownRec.pitch = pm.rotation.z; ownRec.roll = pm.rotation.x;
+    } else {
+      ownRec.x = o.x; ownRec.y = o.up && Number.isFinite(o.y) ? o.y : 0; ownRec.z = o.z;
+      ownRec.heading = Number.isFinite(o.heading) ? o.heading : 0; ownRec.pitch = Math.PI / 2; ownRec.roll = 0;
+    }
+    if (o.life === 'getup') { ownRec.pitch = 0; ownRec.roll = 0; }
+    return ownRec;
+  }
 
+  const heightAt = (x, z) => game.collision.heightAt(x, z);
   const sys = {
     name: 'replay',
     buffer,
@@ -189,7 +268,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         kept.begin(buffer.timeAt(k));
         const n = buffer.countAt(k);
         for (let j = 0; j < n; j++) {
-          kept.push(buffer.refAt(k, j), buffer.valueAt(k, j, 0), buffer.valueAt(k, j, 1), buffer.valueAt(k, j, 2), buffer.valueAt(k, j, 3), buffer.valueAt(k, j, 4), buffer.valueAt(k, j, 5));
+          kept.push(buffer.refAt(k, j), buffer.valueAt(k, j, 0), buffer.valueAt(k, j, 1), buffer.valueAt(k, j, 2), buffer.valueAt(k, j, 3), buffer.valueAt(k, j, 4), buffer.valueAt(k, j, 5), buffer.valueAt(k, j, 6));
         }
         kept.commit();
       }
@@ -206,6 +285,11 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     open(which = buffer) {
       if (player.active || (game.photoMode && game.photoMode.active)) return false;
       src = which === kept && kept ? kept : buffer;
+      findAction(src, action);
+      clipWindow(src.duration, action.t, win);
+      player.setPlan(win.b1, win.b2);
+      lastT = -1;
+      strikerSeen = false;
       if (!player.start()) {
         if (game.hud && game.hud.toast) game.hud.toast('No replay yet: play a few seconds first', 2.5, 'info');
         return false;
@@ -220,8 +304,9 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         keepPerson.x = pm.position.x; keepPerson.y = pm.position.y; keepPerson.z = pm.position.z; keepPerson.ry = pm.rotation.y;
       }
       showGameUi(false);
+      holdView(true);
       if (ui) {
-        ui.set(SHOT_NAMES[0], 0, false, false);
+        ui.set(SHOT_NAMES[player.shot], 0, false, false);
         ui.show(true);
       }
       if (game.events) game.events.emit('replay', true);
@@ -254,6 +339,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       }
       if (ui) ui.show(false);
       showGameUi(true);
+      holdView(false);
       if (pausedHere) game.paused = false;
       pausedHere = false;
       if (game.events) game.events.emit('replay', false);
@@ -267,7 +353,8 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     // Recording: only while the world runs (fixedUpdate is not called while paused).
     fixedUpdate() {
       if (player.active) return;
-      rec.step(game.time || 0, ownOf(), game.vehicles);
+      const o = ownOf();
+      rec.step(game.time || 0, o, game.vehicles, ownPoseOf(o));
     },
     // Playback runs on the fixed steps (they go on while paused), never on the wall clock.
     always(dt) {
@@ -302,7 +389,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
     // After the chase camera and every craft mesh are placed for the frame.
     render() {
       if (!player.active) return;
-      const t = player.t;
+      const t = win.start + player.t;
       let hasOwn = false;
       for (let j = 0; j < src.maxEnt; j++) {
         if (!src.entityAt(t, j, ep)) break;
@@ -315,8 +402,25 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
       const c = game.camera;
       if (!c || !hasOwn) return;
       if (own.ref && own.ref.kind === 'boat' && Number.isFinite(game.seaY)) own.y += game.seaY;
-      const a = src.entityAt(panAnchorTime(src.duration), 0, anchor) || own;
-      replayCamera(player.k, own, a, cam);
+      // The pan stands at the action when there is one, else the clip's middle.
+      const at = win.b1 >= 0 && action.t >= 0 ? action.t : win.start + panAnchorTime(clip.duration);
+      const a = src.entityAt(at, 0, anchor) || own;
+      if (a === anchor && (anchor.flags & FLAG_DOWN)) anchor.heading = action.heading; // a tumbling body's yaw means nothing
+      camOpts.foot = !!(own.ref && !own.ref.kind);
+      camOpts.size = own.ref && own.ref.spec ? own.ref.spec.length || 0 : 0;
+      camOpts.heading = smoothHeading(src, t, camOpts.foot ? 0.6 : 0.35);
+      camOpts.striker = null;
+      camOpts.panHeading = action.t >= 0 && win.b1 >= 0 ? action.heading : NaN;
+      if (action.ref && win.b1 >= 0) {
+        const k0 = Math.max(0, Math.min(src.filled - 1, Math.floor(t * src.hz)));
+        const j = src.find(k0, action.ref);
+        if (j >= 0 && src.entityAt(t, j, strikerPose)) strikerSeen = true;
+        // Out of the record this frame (past its radius): the strike framing holds where it was last seen.
+        if (strikerSeen) camOpts.striker = strikerPose;
+      }
+      shotCamera(player.shot, player.local, own, a, cam, camOpts);
+      const col = game.collision;
+      if (col && typeof col.heightAt === 'function') clearShot(cam, heightAt);
       c.position.set(cam.x, cam.y, cam.z);
       c.lookAt(cam.lx, cam.ly, cam.lz);
       if (Math.abs(c.fov - cam.fov) > 0.01) {

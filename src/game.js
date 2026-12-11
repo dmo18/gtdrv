@@ -422,6 +422,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   scene.add(personMesh);
   personMesh.userData.person.holster = true; // the weapon shows only while in use (personmesh.js HOLSTER_S)
   game.personMesh = personMesh; // the seen scripts read whether it is hidden at eye level
+  game.posePerson = (w) => updatePersonMesh(personMesh, w, 1); // the replay walks the body from its record
   // The same look seated at the wheel, seen from outside in a car (render/seatdriver.js).
   const seatDriver = createSeatDriver(outfitLook('street'));
   game.seatDriver = seatDriver;
@@ -1115,8 +1116,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
     } else {
       const w = p.walker;
-      updatePersonMesh(personMesh, w, alpha);
-      if (w.life && w.life !== 'ok') layDown(personMesh, w);
+      const replaying = !!(game.replay && game.replay.active); // a replay poses the body from its record (systems/replay.js)
+      if (!replaying) updatePersonMesh(personMesh, w, alpha);
+      if (replaying) personMesh.visible = true;
+      else if (w.life && w.life !== 'ok') layDown(personMesh, w);
       else if (personMesh.rotation.z !== 0 || !personMesh.visible) {
         personMesh.rotation.z = 0;
         personMesh.visible = true;

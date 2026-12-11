@@ -206,13 +206,17 @@ test('a car at 10 mph into the player: no fall in either mode; Hard mode table o
       console.log(`# Hard mode, a car at ${mph} mph into the player: ${down ? 'knocked down' : 'stays up'}, ${(100 - w.hp).toFixed(0)} damage`);
     }
   });
-  // Default mode: never hurt, even at 30 mph.
+  // Default mode: never hurt, even at 30 mph; over 15 mph knocked over and
+  // back up (0.48.3: a fire truck used to drive through the walker).
   withRules(true, () => {
     const game = makeGame();
     const w = game.player.walker;
     w.x = w.px = 0; w.z = w.pz = 0;
     bumpStep(game, w, carInto(game, w, 30));
-    assert.equal(w.life, 'ok');
+    assert.equal(w.life, 'down');
+    assert.equal(w.hp, 100);
+    for (let i = 0; i < 180; i++) game.combat.fixedUpdate(DT);
+    assert.equal(w.life, 'ok', 'gets up');
     assert.equal(w.hp, 100);
   });
 });

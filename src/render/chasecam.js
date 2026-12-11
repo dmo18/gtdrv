@@ -701,6 +701,7 @@ export function createChaseCamera(camera) {
       camera.updateProjectionMatrix();
     }
   }
+  let heldView = -1, heldKey = ''; // the view the replay put aside (holdChase)
   const firstOn = () => !!mode.fp && modeKey === 'car';
   // On foot, the Eye view: standing eye height, own look, body hidden by the game.
   const footEyeOn = () => modeKey === 'foot' && mode.fp === 'eye';
@@ -920,6 +921,27 @@ export function createChaseCamera(camera) {
       orbitYaw = 0;
       orbitPitch = 0;
       return viewName;
+    },
+    // The replay (0.48.3): the kind's Chase view while it plays when the
+    // view now is first person (the body is hidden and the cockpit sits on
+    // the camera there); false lets go and brings the view back. Returns
+    // true when it switched.
+    holdChase(on) {
+      if (on) {
+        if (heldView >= 0 || !(firstOn() || footEyeOn())) return false;
+        heldView = viewIdx[modeKey];
+        heldKey = modeKey;
+        viewIdx[modeKey] = 0;
+        applyMode();
+        return true;
+      }
+      if (heldView < 0) return false;
+      if (heldKey === modeKey) {
+        viewIdx[modeKey] = heldView;
+        applyMode();
+      }
+      heldView = -1;
+      return true;
     },
     setPreferFirst(on) { preferFirst = !!on; },
     getPreferFirst: () => preferFirst,
