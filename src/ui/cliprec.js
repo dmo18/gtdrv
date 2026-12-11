@@ -6,6 +6,8 @@
 import { pickVideoType, clipSize, CLIP_FPS, CLIP_BITS } from '../core/share.js';
 import { drawMark, drawEndCard } from './sharemark.js';
 
+export const STOP_WAIT_MS = 4000;
+
 export function createClipRecorder(doc, source, win = typeof window !== 'undefined' ? window : null) {
   const Rec = win && win.MediaRecorder;
   if (!doc || !doc.createElement || !source || !Rec) return null;
@@ -61,18 +63,44 @@ export function createClipRecorder(doc, source, win = typeof window !== 'undefin
       }
       if (outro > 0) drawEndCard(ctx, size.w, size.h, outro);
     },
-    /** Ends the recording; resolves to the video Blob (null when nothing was recorded). */
+    /**
+     * Ends the recording; resolves to the video Blob (null when nothing was
+     * recorded). A recorder that never reports it stopped (outside QA
+     * 0.48.6: SAVE sat 90 s with no word) is given up on after STOP_WAIT_MS:
+     * the pieces it gave so far make the file.
+     */
     stop() {
       const r = rec, got = chunks, st = stream; // this recording's own: a new start() cannot take them
       rec = null;
       stream = null;
       if (!r) return Promise.resolve(null);
       return new Promise((resolve) => {
-        r.onstop = () => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
           if (st) for (const t of st.getTracks()) t.stop();
           resolve(got.length ? new Blob(got, { type: type.split(';')[0] }) : null);
         };
-        try { r.stop(); } catch { resolve(null); }
+        r.onstop = finish;
+        const t = setTimeout(finish, STOP_WAIT_MS);
+        if (t && t.unref) t.unref();
+        try { r.stop(); } catch { finish(); }
+      });
+    },
+    /** The last recorded frame (with the mark) as a PNG Blob, or null: the fallback when no video comes out. */
+    still() {
+      if (!cv.width || typeof cv.toBlob !== 'function') return Promise.resolve(null);
+      return new Promise((resolve) => {
+        let done = false;
+        const t = setTimeout(() => { if (!done) { done = true; resolve(null); } }, STOP_WAIT_MS);
+        if (t && t.unref) t.unref();
+        try {
+          cv.toBlob((b) => { if (!done) { done = true; resolve(b || null); } }, 'image/png');
+        } catch {
+          done = true;
+          resolve(null);
+        }
       });
     },
   };

@@ -34,6 +34,9 @@ export const CLIP_FPS = 30;
 export const CLIP_BITS = 6000000; // bits a second: sharp at 720p, about 4.5 MB for 6 s
 export const CLIP_MAX_W = 1280; // the clip is drawn at most this wide (and the photo mark scales with width)
 export const CLIP_MAX_S = 20; // a clip never records longer than the replay buffer
+// SHARE or SAVE waits at most this long (ms, from the tap) for the clip to
+// finish recording; then it goes out as far as it got (outside QA 0.48.6).
+export const CLIP_WAIT_MS = 12000;
 
 /** The first video kind the recorder can make, or '' when none (or no recorder). */
 export function pickVideoType(Recorder) {

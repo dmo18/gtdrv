@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.7 (2026-12-11): fixes from the outside emulated QA on 0.48.6
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium with software GL at 667x375 (as the report ran it). The report's exact wedge spot by the Bayshore building was not captured; the check builds the same shape (a building face and a hedge across a gap shorter than the car).
+- The score at 0 after reload and Continue did not reproduce here, on the old build either; the fix covers the paused case that would show it.
+What:
+- Wedged car (Medium): a car turned across a gap shorter than itself (building and hedge) could not get out by gas, reverse or the wheel (reproduced in node: 7 of 12 such starts were still stuck after 10 s). Now after 2.5 s slow, a pedal held and touching something, the car is lifted to the nearest clear place and heading within 6 m, never through a wall (`unwedge`, `freePose`, `poseClear` in `src/entities/vehicle.js`). If nothing is clear near, past 6 s it is set down on the nearest road with "Unstuck: back on the road" (`game.freeStuckCar`, game.js; unlike Respawn it keeps damage and the wanted level). Respawn shares the set-down code (`setCraftDown`). Tests: `test/unwedge.test.js`.
+- Replay SAVE (Medium): the replay hides the HUD, so the toasts about the clip were never seen, and on a slow device the clip records slower than real time (20 s took over 90 s). Now the word shows on the replay itself (`say`, `rw-rp-msg`, src/ui/replay.js) at the tap ("Making the clip: it saves when the replay ends", then "Clip saved to your downloads" or why not). Past 12 s from the tap (`CLIP_WAIT_MS`, core/share.js), unless it will be done soon, the clip is cut where it is and saved shorter. A recorder that never reports it stopped is given up after 4 s (`STOP_WAIT_MS`, cliprec.js); with no video at all SAVE saves a PNG of the replay instead (`still()`).
+- Points after Continue (Low): the pill read the points only from a step, so a paused start (a card, the menu) could show stale points. Now it reads the save's balance on every drawn frame (game.js render).
+- Check: `node scripts/qa-0486-check.mjs` (wedge freed in 2.6 s, road set-down, Respawn, SAVE message at once and a download in 13 s, points on the first frame and while paused).
+
 ## 0.48.6 (2026-12-11): the rest of the art pass from the 0.48.4 graphics QA
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium at 568x320 and 844x390.

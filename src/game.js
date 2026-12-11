@@ -19,7 +19,7 @@ import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
-import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS } from './entities/vehicle.js';
+import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
@@ -694,6 +694,48 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // the wanted level clears by the existing 'respawn' rule; the HUD fades in.
   const spawnSpot = { x: 0, z: 0, ok: false, craftSide: false };
   const legalSpot = { x: 0, z: 0, ok: false };
+  // The craft set down at `spot`, still, level and on the ground; a car
+  // along the road with nothing stuck onto it.
+  function setCraftDown(v, kind, spot) {
+    v.x = v.px = spot.x;
+    v.z = v.pz = spot.z;
+    v.vx = v.vz = v.speed = v.yawRate = 0;
+    if (v.vy !== undefined) v.vy = 0;
+    // Along the road, the way its lane runs, not into the storefronts.
+    if (kind === 'car') v.heading = v.pheading = respawnHeading(city, v.x, v.z, v.heading);
+    // Nothing stuck onto it and an open lane ahead (owner 2026-12-10).
+    if (kind === 'car') {
+      clearAroundCar(game, v, (o) => game.removeVehicle(o), START_SAFE_M);
+      clearLaneAhead(game, v, (o) => game.removeVehicle(o));
+    }
+    // Mid jump: back on the ground, level, out of the stunt's flight.
+    if (v.air && v.air.on) v.air.on = false;
+    if (kind === 'car' && v.y !== undefined) v.y = 0;
+    v.airPitch = v.airRoll = 0;
+    v.stuntRamp = false;
+    v.rampH = 0;
+    v.pitch = v.roll = v.pitchV = v.rollV = 0;
+    v.asleep = false;
+    v.meshDirty = true;
+    v.throttle = v.brake = 0;
+    v.wedgeT = v.stuckT = 0;
+  }
+  // Still wedged after STUCK_ROAD_T s of gas and reverse with no clear pose
+  // near (outside QA 0.48.6, entities/vehicle.js unwedge): the car is set
+  // down on the nearest road. Unlike Respawn it keeps its damage and the
+  // wanted level.
+  game.freeStuckCar = () => {
+    const v = game.player.vehicle;
+    if (!v || v.kind !== 'car' || v.wrecked) return false;
+    findRespawnSpot(city, collision, v.x, v.z, 'car', legalSpot, 60);
+    if (!legalSpot.ok) findRespawnSpot(city, collision, v.x, v.z, 'car', legalSpot, 600);
+    v.stuckT = 0;
+    if (!legalSpot.ok) return false;
+    setCraftDown(v, 'car', legalSpot);
+    snapCam = true;
+    hud.toast('Unstuck: back on the road', 2);
+    return true;
+  };
   game.respawnPlayer = () => {
     const p = game.player;
     const w = p.walker;
@@ -707,27 +749,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       // Far off road or far up the shore: look wider before leaving the craft behind.
       if (!legalSpot.ok) findRespawnSpot(city, collision, v.x, v.z, kind, legalSpot, 600);
       if (legalSpot.ok) {
-        v.x = v.px = legalSpot.x;
-        v.z = v.pz = legalSpot.z;
-        v.vx = v.vz = v.speed = v.yawRate = 0;
-        if (v.vy !== undefined) v.vy = 0;
-        // Along the road, the way its lane runs, not into the storefronts.
-        if (kind === 'car') v.heading = v.pheading = respawnHeading(city, v.x, v.z, v.heading);
-        // Nothing stuck onto it and an open lane ahead (owner 2026-12-10).
-        if (kind === 'car') {
-          clearAroundCar(game, v, (o) => game.removeVehicle(o), START_SAFE_M);
-          clearLaneAhead(game, v, (o) => game.removeVehicle(o));
-        }
-        // Mid jump: back on the ground, level, out of the stunt's flight.
-        if (v.air && v.air.on) v.air.on = false;
-        if (kind === 'car' && v.y !== undefined) v.y = 0;
-        v.airPitch = v.airRoll = 0;
-        v.stuntRamp = false;
-        v.rampH = 0;
-        v.pitch = v.roll = v.pitchV = v.rollV = 0;
-        v.asleep = false;
-        v.meshDirty = true;
-        v.throttle = v.brake = 0;
+        setCraftDown(v, kind, legalSpot);
         v.health = v.spec.health;
         v.onFire = false;
         v.burning = undefined;
@@ -892,6 +914,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         v.meshDirty = true;
       }
     }
+    const pv = p.vehicle;
+    if (pv && pv.kind === 'car' && pv.stuckT > STUCK_ROAD_T) game.freeStuckCar();
     for (let i = 0; i < vs.length; i++) {
       const a = vs[i];
       for (let j = i + 1; j < vs.length; j++) {
@@ -1197,6 +1221,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       lastDistrictKey = placeNow.key;
       events.emit('district', h.district, placeNow.key);
     }
+    // The points from the save on every drawn frame, not only after a step
+    // (outside QA 0.48.6: after a reload, Continue drew 0 points at first).
+    if (game.wallet) h.points = game.wallet.balance;
     hud.update(h);
     game.drawn++; // frames drawn with the HUD filled (main.js holds the arrival veil for a few)
     // Real map: build and swap detail tiles round the camera.
