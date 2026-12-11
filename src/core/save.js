@@ -30,6 +30,7 @@ import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage
 import { defaultWallet, sanitizeWallet } from './wallet.js';
 import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
+import { HUD_SIZES, DEFAULT_HUD_SIZE } from './hudsize.js';
 import { SECRET_IDS, emptySecrets, secretsDone } from '../world/secrets.js';
 import { regionFor, regionOfPoint, inRegion, DEFAULT_REGION } from '../world/regions.js';
 import { MAP_CHOICE_KEY } from '../world/maps.js';
@@ -87,6 +88,7 @@ export function defaultProgress() {
     settings: {
       master: 0.8, invertPitch: false, leftHanded: false, quality: 1, police: true,
       steering: 'wheel', steerSensitivity: 1, handling: 'real', handlingV: 2, hud: 'minimal',
+      hudSize: DEFAULT_HUD_SIZE,
     },
   };
 }
@@ -284,6 +286,8 @@ export function sanitizeProgress(raw) {
       if (own(s, 'handlingPreset') && typeof s.handlingPreset === 'string' && PRESETS.includes(s.handlingPreset)) d.handlingPreset = s.handlingPreset;
       if (own(s, 'handlingVerdict') && typeof s.handlingVerdict === 'string' && VERDICTS.includes(s.handlingVerdict)) d.handlingVerdict = s.handlingVerdict;
       if (own(s, 'hud') && HUD_MODES.includes(s.hud)) d.hud = s.hud;
+      // HUD size (core/hudsize.js, 0.49.0): a save from before it has none and loads as the default, Small.
+      if (own(s, 'hudSize') && HUD_SIZES.includes(s.hudSize)) d.hudSize = s.hudSize;
       // Map orientation (systems/mapui.js): a strict boolean; absent reads as false (heading up).
       if (own(s, 'mapNorthUp') && typeof s.mapNorthUp === 'boolean') d.mapNorthUp = s.mapNorthUp;
       // car radio: only a known station id is kept; absent means off (core/radio.js)

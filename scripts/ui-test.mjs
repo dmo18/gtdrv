@@ -13,6 +13,7 @@ import { INTRO_LINES } from '../src/systems/tutorial.js';
 import { HELD_LINE, TRACK_HELD_LINE, PARKED_LINE, WRONG_WAY_LINE } from '../src/systems/events.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const UI_HUD_SIZE_NODE = process.env.UI_HUD_SIZE || 'large'; // the layout contract is the Large HUD size (core/hudsize.js)
 const repo = path.resolve(here, '..');
 const out = path.join(repo, 'dist', 'ui-harness');
 
@@ -31,6 +32,7 @@ await build({
     resolveDir: repo,
     sourcefile: 'harness-entry.js',
     contents: `
+      const UI_HUD_SIZE = ${JSON.stringify(process.env.UI_HUD_SIZE || 'large')};
       import { createInput, shapeSteer, tiltAngle, tiltToSteer } from './src/core/input.js';
       import { createTouchControls } from './src/ui/touch.js';
       import { createHud } from './src/ui/hud.js';
@@ -50,6 +52,9 @@ await build({
       const fallbacks = [];
       const touch = createTouchControls(root, input, { onSteerFallback: (s, why) => fallbacks.push(why) });
       const hud = createHud(root);
+      // The layout contract (docs/REVAMP.md 6.5) is the Large HUD size; Small and Medium zoom it
+      // (core/hudsize.js, scripts/hud-size-shots.mjs checks those). UI_HUD_SIZE=small runs it smaller.
+      touch.setHudSize(UI_HUD_SIZE);
       // A small arena for the aiming tests: the real chase camera, aim
       // controller and combat HUD, plain boxes for people and walls.
       const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 800);
@@ -225,6 +230,7 @@ async function liveLayout(check) {
     // states put the player in every craft, so they run on Downtown.
     await pg.goto(`${base}?autostart&map=miami-downtown`);
     await pg.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+    await pg.evaluate((sz) => window.__rw.touch.setHudSize(sz), UI_HUD_SIZE_NODE);
     await pg.waitForTimeout(1500);
     // The fleet is made nearest first over the first seconds of play (H1): wait for it before freezing the clock.
     await pg.waitForFunction(() => !window.__rw.fleet || window.__rw.fleet.ready, null, { timeout: 240000 });
@@ -870,6 +876,7 @@ async function liveLayout(check) {
       lp.on('pageerror', (e) => lerrs.push(String(e)));
       await lp.goto(`${base}?autostart`);
       await lp.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+      await lp.evaluate((sz) => window.__rw.touch.setHudSize(sz), UI_HUD_SIZE_NODE);
       await lp.waitForTimeout(1000);
       for (const L of [0, 40]) {
         const r = await lp.evaluate((l) => {
@@ -959,6 +966,7 @@ async function photoReplay(br, base, check) {
   try {
     await pg.goto(`${base}?autostart`);
     await pg.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+    await pg.evaluate((sz) => window.__rw.touch.setHudSize(sz), UI_HUD_SIZE_NODE);
     await pg.waitForTimeout(1000);
     const hub0 = await pg.evaluate(() => {
       window.__rw.replay.buffer.clear(); // the start of play may already be recorded: begin from nothing
@@ -1421,7 +1429,8 @@ try {
   await down(3, brake.x, brake.y);
   check('brake held -> 1', (await read('rw.input.brake')) === 1);
   await up(3);
-  const hb = await center('Handbrake'); // a main button now, no fan needed
+  await openFan(); // 0.49.0: HAND is the first cell of the More fan
+  const hb = await center('Handbrake');
   await down(3, hb.x, hb.y);
   check('handbrake true while held', (await read('rw.input.handbrake')) === true);
   await up(3);
@@ -1848,6 +1857,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Handbrake held while steering and on the gas: the fan stays open until release.
+  await openFan();
   const hb2 = await center('Handbrake');
   const wbh = await wheelBox();
   const gs = await center('Gas');
@@ -1857,7 +1867,7 @@ try {
   await turn(2, wbh, 0, 90);
   await down(3, gs.x, gs.y);
   await page.waitForTimeout(4600);
-  check('hold HAND + steer + gas together past 4 s: HAND is a main button, always visible', await page.locator('[aria-label="Handbrake"]').isVisible());
+  check('hold HAND + steer + gas together past 4 s: HAND stays on screen while held', await page.locator('[aria-label="Handbrake"]').isVisible());
   const trio = await read('[rw.input.handbrake, rw.input.steer, rw.input.throttle]');
   check('handbrake, steer 1 and gas all held', trio.join() === 'true,1,1', trio.join());
   await shot('car-handbrake-hold-915x412.png');
@@ -1866,6 +1876,8 @@ try {
   check('releasing HAND: steer and gas stay', (await read('[rw.input.handbrake, rw.input.steer, rw.input.throttle]')).join() === 'false,1,1');
   await up(2); await up(3);
   check('steer and gas released', (await read('[rw.input.steer, rw.input.throttle]')).join() === '0,0');
+  if (await fanIsOpen()) await tapMore();
+  await page.waitForTimeout(300);
 
   // Idle shrink: ~85 percent and ~70 percent opacity, full under a finger within 120 ms.
   await page.waitForTimeout(200);

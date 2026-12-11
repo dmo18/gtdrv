@@ -163,6 +163,20 @@ export function toastKind(text, kind) {
   return 'info';
 }
 
+// True when a message row only repeats the prompt strip: the same line, or the same sentence start
+// ("Gold pin. Park in my bay." over "Gold pin: park in the bay"). Case, spaces and punctuation are ignored.
+const squash = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
+export function repeatsStrip(row, strip) {
+  if (!row || !strip) return false;
+  const a = squash(row), b = squash(strip);
+  if (!a || !b) return false;
+  if (b.startsWith(a)) return true;
+  let n = 0;
+  const m = Math.min(a.length, b.length);
+  while (n < m && a.charCodeAt(n) === b.charCodeAt(n)) n++;
+  return n >= 12 && n >= 0.6 * m;
+}
+
 function slot() { return { kind: '', text: '', left: 0, age: 0, wait: 0, rev: 0 }; }
 function put(s, kind, text, sec) { s.kind = kind; s.text = text; s.left = sec; s.age = 0; s.rev++; }
 function clear(s) { if (s.kind) { s.kind = ''; s.rev++; } }
@@ -317,6 +331,7 @@ export function createHud(root) {
   const msgEls = [el('div', 'rw-msg rw-m1 rw-pill', toastsEl), el('div', 'rw-msg rw-m2 rw-pill', toastsEl)];
   const msgRev = [-1, -1];
   const msgOut = [false, false];
+  const msgDup = [false, false], msgDupKey = [-1, -1], msgDupStrip = ['', ''];
   for (const m of msgEls) m.hidden = true;
 
   // top-right: score and the points waiting on the combo, left of the pause button
@@ -520,7 +535,10 @@ export function createHud(root) {
   }
 
   // Paint the two message rows from the stack state (only on change).
+  // A row that only repeats the prompt strip (a mission stage line, "Gold pin: park in the bay", shown
+  // top and bottom at once, owner 2026-12-11) stays hidden: the strip already says it.
   function paintRows() {
+    const strip = last.alert || last.event || last.prompt || '';
     for (let i = 0; i < 2; i++) {
       const r = stack.rows[i], m = msgEls[i];
       if (r.rev !== msgRev[i]) {
@@ -539,6 +557,14 @@ export function createHud(root) {
           m.classList.remove('rw-in');
         }
       }
+      // the repeat check runs only when the row or the strip changed (no strings built per frame)
+      if (msgDupKey[i] !== r.rev || msgDupStrip[i] !== strip) {
+        msgDupKey[i] = r.rev;
+        msgDupStrip[i] = strip;
+        msgDup[i] = !!r.kind && repeatsStrip(r.text, strip);
+      }
+      const hide = !r.kind || msgDup[i];
+      if (m.hidden !== hide) m.hidden = hide;
       const out = !!r.kind && r.left < 0.3;
       if (out !== msgOut[i]) { msgOut[i] = out; m.classList.toggle('rw-out', out); }
     }
@@ -577,6 +603,7 @@ export function createHud(root) {
     promptEl.classList.toggle('rw-alert', !!last.alert);
     promptEl.classList.toggle('rw-event', !last.alert && !!last.event);
     if (v) promptEl.textContent = v;
+    paintRows();
   }
   // The running street event's one line ("Passes 2/3 \u00b7 0:31"), or null.
   // It takes the prompt strip (an alert still wins); no new HUD element.

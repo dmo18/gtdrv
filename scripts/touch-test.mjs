@@ -21,6 +21,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', 'dist', 'touch-test');
 const args = process.argv.slice(2);
 const sizeArg = args.includes('--size') ? args[args.indexOf('--size') + 1] : null;
+// TOUCH_HUD_SIZE: the HUD size to test (core/hudsize.js); the default, Small, is what players get.
+// At Small the drive-by SWAP folds into the More fan and a button face is 42 px (36 for the 48 cells of the
+// short-screen sets), with a 3 px hit margin round it (styles.js "HUD size"). Large keeps the 48 px rule.
+const HUD_SIZE = process.env.TOUCH_HUD_SIZE || 'small';
+const MIN_TARGET = HUD_SIZE === 'large' ? 48 : 36;
 const SIZES = sizeArg ? [sizeArg.split('x').map(Number)] : [[748, 360], [748, 285], [915, 412]];
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright')); }
@@ -46,6 +51,7 @@ try {
     pg.on('pageerror', (e) => errs.push(String(e)));
     await pg.goto(`${base}?autostart&map=miami-downtown`);
     await pg.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+    await pg.evaluate((sz) => window.__rw.touch.setHudSize(sz), HUD_SIZE);
     await pg.waitForTimeout(1200);
     // The fleet (boats, tank, aircraft) is made over the first seconds of play: wait for it.
     await pg.waitForFunction(() => !window.__rw.fleet || window.__rw.fleet.ready, null, { timeout: 240000 });
@@ -82,6 +88,16 @@ try {
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
     }, sel);
+    // A control folded into the More fan (HUD size Small or Medium): open the fan with a real tap first.
+    const unfold = async (sel) => {
+      const folded = await pg.evaluate((q) => { const e = document.querySelector(q); return !!e && e.classList.contains('rw-sec') && !window.__rw.touch.isFanOpen(); }, sel);
+      if (!folded) return;
+      await pg.waitForTimeout(250); // a fan that just folded is still sliding its cells home over MORE
+      const m = await rect('.rw-touch .rw-more');
+      await down(7, m.x, m.y);
+      await up(7);
+      await pg.waitForTimeout(250);
+    };
     const setStyle = (st) => pg.evaluate((s) => { window.__rw.touch.setSteering(s, 1); window.__rw.touch.update(1 / 60); }, st);
     const tag = `${W}x${H}`;
     const zone = await rect('.rw-stickzone');
@@ -289,6 +305,7 @@ try {
     }
 
     // SWAP while driving: tap cycles the drive-by gun, hold opens the wheel of drive-by weapons, lift picks.
+    await unfold('.rw-touch .rw-a-carswap');
     const sw = await rect('.rw-touch .rw-a-carswap');
     check(`${tag} SWAP shows in a car`, !!sw, JSON.stringify(sw));
     if (sw) {
@@ -303,6 +320,7 @@ try {
       await down(1, gas.x, gas.y);
       await down(2, W0.x, W0.y - 30);
       await move(2, W0.x + 30, W0.y - 30);
+      await unfold('.rw-touch .rw-a-carswap');
       await down(5, sw.x, sw.y);
       await pg.waitForTimeout(400);
       const ww = await pg.evaluate(() => {
@@ -367,10 +385,11 @@ try {
       const steerPt = { x: (z ? z.l + z.r : zoneNow.l + zoneNow.r) / 2 - 10, y: (z ? z.t + z.b : zoneNow.t + zoneNow.b) / 2 + 20 };
       for (const [id, inputName] of ctl) {
         if ((id === 'gun' || id === 'msl' || id === 'bomb') && !entered[id]) continue; // this craft does not carry it
+        await unfold(`.rw-touch .rw-a-${id}`);
         const r = await rect(`.rw-touch .rw-a-${id}`);
         const inView = !!r && r.l >= 0 && r.r <= W && r.t >= 0 && r.b <= H;
-        check(`${tag} ${kind}: ${id.toUpperCase()} is on screen, at least 48 px, clear of the steering zone`,
-          inView && r.w >= 48 && r.h >= 48 && r.l >= (z ? z.r : W * 0.4) - 1, JSON.stringify({ r, zone: z }));
+        check(`${tag} ${kind}: ${id.toUpperCase()} is on screen, at least ${MIN_TARGET} px, clear of the steering zone`,
+          inView && r.w >= MIN_TARGET && r.h >= MIN_TARGET && r.l >= (z ? z.r : W * 0.4) - 1, JSON.stringify({ r, zone: z }));
         if (!inView) continue;
         // a steering finger is already down; steer reads nonzero on the stick/wheel (or pitch for aircraft)
         await down(1, steerPt.x, steerPt.y);
@@ -381,12 +400,14 @@ try {
         if (id === 'carswap') {
           const gun = () => pg.evaluate(() => { const a = window.__rw.player.walker.arms; return a.lastGun; });
           const g0 = await gun();
+          await unfold(`.rw-touch .rw-a-${id}`); // the steering finger's touch folded the fan
           await down(5, r.x, r.y);
           await pg.waitForTimeout(60);
           await up(5);
           const g1 = await gun();
           const mid = await heldNames([]);
           check(`${tag} ${kind}: SWAP tap switches the drive-by gun while the thumb steers`, g1 !== g0 && ['pistol', 'smg'].includes(g1) && Math.abs(mid.steer) > 0.05, `${g0} -> ${g1} ${JSON.stringify(mid)}`);
+          await unfold(`.rw-touch .rw-a-${id}`);
           await down(5, r.x, r.y);
           await pg.waitForTimeout(400);
           const ww = await pg.evaluate(() => { const e = document.querySelector('.rw-ww'); return { open: e.classList.contains('rw-ww-open') }; });
