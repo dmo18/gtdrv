@@ -8,6 +8,12 @@
 - Where the real map gives a building's floor count (OSM building:levels), its facade draws that many rows of windows (`realFloorH` in buildings.js, used by tower facades and `towerPlan`), so a 12 story hotel shows 12 floors. Floor heights outside 2.7 to 4.8 m fall back to the style's usual height.
 - The rest of the old floors PR (no made-up infill on the real map) already landed in 0.46.0.
 
+## 0.48.1 (2026-12-11): deeper light on High
+
+What:
+- On the High tier a clear day had flat light: the sky fill (hemisphere light and the sky reflection map) lit the shade almost as much as the sun lit the rest, so forms and shadows read weakly. High now keeps cast shadows darker (shadow strength up to 0.93, was 0.82) and fills less by day (hemisphere 0.17 of the sky table, was 0.26; sky reflection strength 0.72 of the day value, night unchanged). `DEPTH` in `src/render/graphics.js`, applied with the tier (applyQuality).
+- Normal and Low keep the old balance (Low folds the fill into its one light, lowEnvFrame, so a change there needs its own look check).
+- No new program: only light strengths. Before and after (5 PM, top before): /mnt/project-files/perf/light-depth-5pm.png and light-depth-5pm-b.png.
 ## 0.48.0 (2026-12-11): share and save a clip at once, side by side
 Still wrong:
 - Not tried on a phone. The Android app part (native save and share) is written but not built here (no Android SDK in the sandbox); the next app build will tell.
