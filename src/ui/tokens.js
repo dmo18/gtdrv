@@ -28,37 +28,37 @@ const CSS = `
 }
 .rw-ui-sheet *, .rw-ui-sheet *::before, .rw-ui-sheet *::after { box-sizing: border-box; }
 .rw-ui-head { display: flex; align-items: center; gap: var(--ui-s3); min-height: var(--ui-hit); }
-.rw-ui-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--ui-t-title); font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-ui-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--ui-t-title); font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ui-chip {
   flex: 0 0 auto; padding: 4px 12px; border-radius: 999px; background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line);
   font-size: var(--ui-t-body); font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .rw-ui-btn {
   flex: 0 0 auto; min-width: var(--ui-hit); min-height: var(--ui-hit); padding: 0 var(--ui-s4); border: 0; border-radius: var(--ui-r-card);
-  background: var(--ui-raise-2); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text);
-  font: 700 var(--ui-t-body)/1.1 var(--ui-font); letter-spacing: 0.02em; cursor: pointer; touch-action: manipulation;
+  background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text);
+  font: 600 var(--ui-t-body)/1.1 var(--ui-font); letter-spacing: 0.08em; cursor: pointer; touch-action: manipulation;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s2); text-decoration: none; -webkit-tap-highlight-color: transparent;
   transition: background-color 0.14s ease, transform 0.14s var(--ui-ease);
 }
 .rw-ui-btn:active { background: var(--ui-raise-3); transform: scale(0.97); }
-.rw-ui-btn svg { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.rw-ui-btn svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .rw-ui-btn.rw-ui-primary {
-  background: linear-gradient(180deg, var(--ui-accent-hi), var(--ui-accent)); color: var(--ui-accent-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(255, 138, 43, 0.25);
+  background: var(--ui-accent); color: var(--ui-accent-ink); font-weight: 700;
+  box-shadow: 0 4px 14px rgba(255, 138, 43, 0.22);
 }
-.rw-ui-btn.rw-ui-primary:active { background: var(--ui-accent); }
+.rw-ui-btn.rw-ui-primary:active { background: var(--ui-accent-hi); }
 .rw-ui-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.rw-ui-btn:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
+.rw-ui-btn:focus-visible { outline: 1px solid rgba(255, 210, 181, 0.85); outline-offset: 2px; }
 /* a list row: text on the left, its action on the right */
 .rw-ui-row {
   display: flex; align-items: center; gap: var(--ui-s3); min-height: 64px; padding: var(--ui-s2) var(--ui-s2) var(--ui-s2) var(--ui-s3);
-  border-radius: var(--ui-r-card); background: linear-gradient(180deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card);
+  border-radius: var(--ui-r-card); background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .rw-ui-row + .rw-ui-row { margin-top: var(--ui-s2); }
 .rw-ui-row > div { flex: 1 1 auto; min-width: 0; }
 .rw-ui-row b, .rw-ui-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rw-ui-row b { font-size: var(--ui-t-lead); font-weight: 700; }
+.rw-ui-row b { font-size: var(--ui-t-lead); font-weight: 600; }
 .rw-ui-row small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
 .rw-ui-dot { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-teal-soft); color: var(--ui-teal); box-shadow: inset 0 0 0 1px rgba(25, 195, 192, 0.22); }
 .rw-ui-dot svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -87,11 +87,14 @@ export const UI_ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   key: '<path d="M5 6h3M5 12h3M5 18h3M11 6h8M11 12h8M11 18h8"/>',
+  teleport: '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',
   travel: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   car: '<path d="M3 16.5v-3.2l2.6-1 2.2-4.1h7.6l3.1 4.1 2.5 1v3.2M9.6 16.5h4.8M8.6 12.3h9.6"/><circle cx="7.3" cy="16.7" r="2.1"/><circle cx="16.7" cy="16.7" r="2.1"/>',
   shirt: '<path d="M8 4l4 2 4-2 5 4-3 3-2-1v10H8V10l-2 1-3-3z"/>',
   gun: '<path d="M3 8h17v4h-7l-1 3H8l1-3H3zM7 15l-1 5"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
 };
 export const uiIcon = (name) => (UI_ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + UI_ICON[name] + '</svg>' : '');
 // The icon of each walk-in store (core/shopstock.js ids).

@@ -16,7 +16,8 @@ import {
 } from '../core/replay.js';
 import { createReplayUi } from '../ui/replay.js';
 import { createClipRecorder } from '../ui/cliprec.js';
-import { shareOrSave, clipName, extFor, OUTRO_S, outroAlpha } from '../core/share.js';
+import { clipName, OUTRO_S, outroAlpha } from '../core/share.js';
+import { createFileOut, resultText } from '../ui/fileout.js';
 
 const SHOT_NAMES = SHOTS.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 
@@ -32,34 +33,104 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
   const keepPerson = { x: 0, y: 0, z: 0, ry: 0, has: false };
   let pausedHere = false;
-  // SHARE CLIP: 'idle' -> 'rec' (the clip plays once from the start at normal
-  // speed while it records) -> 'ready' (a tap shares the file: the share sheet
-  // needs a fresh tap) -> 'idle' when the replay closes.
-  let clipRec = null, clipState = 'idle', clipBlob = null, clipLoops = 0, clips = 0;
+  // The clip to SHARE or SAVE (0.48.0): recording starts the moment the
+  // replay opens ('rec': the clip plays once from the start at normal speed
+  // with the brand mark, then its end card), so SHARE and SAVE are there at
+  // once. A tap while it records waits for the file and then goes on by
+  // itself ('ready' after that: later taps send the same file at once).
+  // PAUSE or SLOW while it records with nothing waiting drops the recording
+  // (a later SHARE or SAVE records again). 'idle' when the replay closes.
+  let clipRec = null, clipState = 'idle', clipFile = null, clipLoops = 0, clips = 0, pending = '', gen = 0;
   let outroT = -1; // s into the clip's end card (-1: not yet, -2: done, the file is being made)
+  const files = game.fileOut || (game.fileOut = createFileOut(doc && typeof window !== 'undefined' ? window : null));
+  const toast = (t, s = 2.5) => { if (t && game.hud && game.hud.toast) game.hud.toast(t, s, 'info'); };
+  const controlTap = (fn) => {
+    if (clipState === 'rec') {
+      if (pending) return; // a SHARE or SAVE is waiting on this recording
+      dropRec();
+    }
+    fn();
+  };
   const ui = createReplayUi(doc, {
-    pause: () => { if (clipState !== 'rec') player.togglePause(); },
-    slow: () => { if (clipState !== 'rec') player.toggleSlow(); },
+    pause: () => controlTap(() => player.togglePause()),
+    slow: () => controlTap(() => player.toggleSlow()),
     exit: () => sys.close(),
-    clip: () => sys.clip(),
-  });
+    share: () => sys.shareClip(),
+    save: () => sys.saveClip(),
+  }, { canShare: files.canShare });
   const setClip = (state) => {
     clipState = state;
-    if (ui && ui.setClip) ui.setClip(state);
+    if (ui && ui.setClip) ui.setClip(state, 0, pending);
   };
+  function dropRec() {
+    gen++;
+    if (clipState === 'rec' && clipRec) clipRec.stop();
+    pending = '';
+    setClip('idle');
+  }
+  /** Starts recording the clip from its start. False where the browser cannot record a canvas. */
+  function record() {
+    if (!clipRec) clipRec = createClipRecorder(doc, game.renderer && game.renderer.domElement);
+    if (!clipRec || !player.start() || !clipRec.start()) return false;
+    gen++;
+    clipLoops = player.loops;
+    outroT = -1;
+    clipFile = null;
+    setClip('rec');
+    return true;
+  }
+  function send(action) {
+    const file = clipFile;
+    if (!file) return false;
+    if (action === 'save') {
+      files.save(file).then((r) => toast(resultText('clip', r)));
+    } else {
+      files.share(file).then((r) => {
+        if (r === 'needtap') toast('Clip ready: tap SHARE', 3);
+        else toast(resultText('clip', r));
+      });
+    }
+    if (game.events) game.events.emit('share', 'clip', action);
+    return true;
+  }
   function finishClip() {
-    const r = clipRec;
+    const r = clipRec, mine = gen;
     if (!r) return;
     r.stop().then((blob) => {
-      if (clipState !== 'rec') return; // the replay closed meanwhile
-      clipBlob = blob;
-      if (!blob) {
+      if (mine !== gen || clipState !== 'rec') return; // dropped, or the replay closed meanwhile
+      const wanted = pending;
+      pending = '';
+      if (!blob || typeof File === 'undefined') {
         setClip('idle');
-        if (game.hud && game.hud.toast) game.hud.toast('Could not record the clip', 2.5, 'info');
+        toast('Could not record the clip');
         return;
       }
+      clips++;
+      const type = blob.type || 'video/webm';
+      clipFile = new File([blob], clipName(clips, type), { type });
+      files.prepare(clipFile);
       setClip('ready');
+      if (!wanted) return;
+      // The share sheet in a browser needs a tap the browser still counts; past that, the button pulses for one more.
+      if (wanted === 'share' && !files.isApp && !files.tapFresh()) toast('Clip ready: tap SHARE', 3);
+      else send(wanted);
     });
+  }
+  /** SHARE or SAVE: sends the clip now when it is made, else waits for it (recording first if needed). */
+  function act(action) {
+    if (!player.active) return false;
+    if (clipState === 'ready' && clipFile) return send(action);
+    pending = action;
+    if (clipState === 'rec') {
+      if (ui && ui.setClip) ui.setClip('rec', -1, pending);
+      return true;
+    }
+    if (!record()) {
+      pending = '';
+      toast('This browser cannot record clips');
+      return false;
+    }
+    return true;
   }
   const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
   function showGameUi(on) {
@@ -154,58 +225,24 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         ui.show(true);
       }
       if (game.events) game.events.emit('replay', true);
+      record(); // the shareable file is made while it plays: SHARE and SAVE work from the first tap
       return true;
     },
-    /** 'idle', 'rec' or 'ready' (see SHARE CLIP above). */
+    /** 'idle', 'rec' or 'ready' (see the clip above). */
     get clipState() { return clipState; },
-    /**
-     * The clip button: records the clip once from the start (with the brand
-     * mark) and, once it is ready, shares the video file (share sheet, else
-     * saved). False where the browser cannot record a canvas.
-     */
-    clip() {
-      if (!player.active) return false;
-      if (clipState === 'rec') return false;
-      if (clipState === 'ready' && clipBlob) {
-        if (typeof File === 'undefined') return false;
-        clips++;
-        const type = clipBlob.type || 'video/webm';
-        const file = new File([clipBlob], clipName(clips, type), { type });
-        const nav = typeof navigator !== 'undefined' ? navigator : null;
-        const save = () => {
-          if (!doc || typeof URL === 'undefined' || !URL.createObjectURL) return false;
-          const a = doc.createElement('a');
-          a.href = URL.createObjectURL(file);
-          a.download = 'palmjacked-clip-' + clips + '.' + extFor(type);
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-          return true;
-        };
-        shareOrSave(nav, file, save).then((r) => {
-          if (!game.hud || !game.hud.toast) return;
-          if (r === 'saved') game.hud.toast('Clip saved to your downloads', 2.5, 'info');
-          else if (r === 'failed') game.hud.toast('Could not share the clip', 2.5, 'info');
-        });
-        if (game.events) game.events.emit('share', 'clip');
-        return true;
-      }
-      if (!clipRec) clipRec = createClipRecorder(doc, game.renderer && game.renderer.domElement);
-      if (!clipRec || !player.start()) {
-        if (game.hud && game.hud.toast) game.hud.toast('This browser cannot record clips', 2.5, 'info');
-        return false;
-      }
-      if (!clipRec.start()) return false;
-      clipLoops = player.loops;
-      outroT = -1;
-      setClip('rec');
-      return true;
-    },
+    /** 'share', 'save' or '' : what waits for the clip being recorded. */
+    get clipPending() { return pending; },
+    /** SHARE: the clip through the share sheet (waits for it while it records). */
+    shareClip() { return act('share'); },
+    /** SAVE: the clip into the gallery (app) or downloads (browser). */
+    saveClip() { return act('save'); },
+    /** The one-button form: SHARE where there is a share sheet, else SAVE. */
+    clip() { return act(files.canShare ? 'share' : 'save'); },
     /** Leaves the replay: every mesh is drawn from its craft again, the world runs if it ran before. */
     close() {
       if (!player.active) return false;
-      if (clipState === 'rec' && clipRec) clipRec.stop();
-      clipBlob = null;
-      setClip('idle');
+      dropRec();
+      clipFile = null;
       player.stop();
       const vs = game.vehicles || [];
       for (let i = 0; i < vs.length; i++) vs[i].meshDirty = true;
@@ -253,11 +290,14 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
         if (outroT >= OUTRO_S) {
           outroT = -2;
           clipLoops = player.loops;
-          if (!player.paused) player.togglePause();
+          if (player.paused) player.togglePause(); // held for the end card: the replay loops on
           finishClip();
         }
       }
-      if (ui) ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
+      if (ui) {
+        ui.set(SHOT_NAMES[player.shot], player.k, player.paused, player.speed === SPEEDS[1]);
+        if (clipState === 'rec') ui.setClip('rec', outroT === -1 ? player.k * 0.9 : 0.9 + 0.1 * Math.max(0, outroT) / OUTRO_S, pending);
+      }
     },
     // After the chase camera and every craft mesh are placed for the frame.
     render() {

@@ -1432,6 +1432,9 @@ const BODIES_MAX = 4;
 const STEP_OUT = 22, STEP_OUT_BLOCK = 35; // officers get out this close
 const OUT_COOL = 8; // seconds after re-boarding before stepping out again
 const BLOCK_COOL = 20; // seconds between roadblocks
+// Running a roadblock: passed at more than RUN_SPEED m/s (20 mph) with
+// a car of it within RUN_NEAR m: points, a replay highlight, the chase report.
+export const RUN_SPEED = 9, RUN_NEAR = 25, RUN_POINTS = 500;
 const BLOCK_MIN = 100, BLOCK_MAX = 190;
 const OFFICER_THINK = 0.2;
 const STALL_OUT = 45; // m: held up this close to the player, its officers get out
@@ -1506,7 +1509,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   let violence = 0, lastShotStamp = NaN, officerSees = false;
   // Wanted, holding fire, and stopped in a car or on foot: the units close in (thinkOfficer).
   let surrenderNow = false, surrenderT = 0;
-  let blockCool = 0, stepTick = 0, enabledNow = true;
+  let blockCool = 0, stepTick = 0, enabledNow = true, blockSeq = 0, runBlock = 0;
   let heliPilot = null, heliWait = HELI_DELAY;
   // Pursuers on the chase: ground units by kind, and every active one
   // (roadblocks, helicopter and tank too; capped per level, core/heat.js).
@@ -1538,7 +1541,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     ['tank', TANK_SPECS.rustbackpolice],
     ['heli', AIRCRAFT_SPECS.patrolheli],
   ], 6, 5);
-  const stats = { officerShots: 0, officerHits: 0, roadblocks: 0, stepOuts: 0, blockFail: '', tanks: 0, tankShells: 0 };
+  const stats = { officerShots: 0, officerHits: 0, roadblocks: 0, blockRuns: 0, stepOuts: 0, blockFail: '', tanks: 0, tankShells: 0 };
 
   // --- The heat 5 police tank (existing tank, armor and combat code). ---
   let tankWait = TANK_DELAY, tankUnit = null, tankLeave = 0;
@@ -2351,10 +2354,12 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       stats.blockFail = 'spawn gate';
       return false;
     }
+    blockSeq++;
     for (let k = 0; k < 2; k++) {
       const v = createVehicle('police', BLK[3 * k], BLK[3 * k + 1], BLK[3 * k + 2], game.rng);
       v.police = true;
       v.role = 'block';
+      v.blockId = blockSeq;
       v.siren = true;
       v.asleep = false;
       v.officers = 0;
@@ -2844,6 +2849,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         } else if (v.role === 'block') {
           // Passed or left far behind: gone.
           const behind = pv ? ((v.x - p.x) * (pv.vx || 0) + (v.z - p.z) * (pv.vz || 0)) < 0 : false;
+          // Run through at speed (a car of it just behind the player, the
+          // player still going): a Roadblock run, once a roadblock.
+          if (behind && d < RUN_NEAR && v.blockId && v.blockId !== runBlock && heat.level > 0 && pv.kind === 'car' &&
+            Math.hypot(pv.vx || 0, pv.vz || 0) > RUN_SPEED) {
+            runBlock = v.blockId;
+            stats.blockRuns++;
+            if (game.score && game.score.add) game.score.add(RUN_POINTS, 'Roadblock run', p.x, p.z);
+            if (ev && ev.emit) ev.emit('roadblockRun', v);
+          }
           if ((d > 260 || (behind && d > 70 && (!col || !col.lineClear(v.x, v.z, p.x, p.z)))) && unseen(v)) {
             despawn(i);
             continue;

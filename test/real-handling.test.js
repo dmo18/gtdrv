@@ -42,9 +42,12 @@ test('Real: only the player\'s four-wheel car runs it; traffic, service vehicles
   assert.equal(isRealCar(VEHICLE_SPECS.sedan, { steerShape: true }), false);
 });
 
-test('Real: cornering grip of sticky game tires (0.9 to 1.55 g settled on full input), not Arcade\'s 2 to 4 g', () => {
+// Owner 2026-12-10 "need to turn on a dime": town speeds grip harder
+// (REAL.cityGrip, up to 2.2 g at 30 mph); from 55 mph the road car's 0.9 to 1.55 g.
+test('Real: cornering grip of sticky game tires (0.9 to 1.55 g settled on full input at 60 mph, up to 2.2 g in town), not Arcade\'s 2 to 4 g', () => {
   for (const r of table()) {
-    for (const k of ['st30', 'st60']) assert.ok(r[k].gEnd > 0.9 && r[k].gEnd < 1.55, `${r.id} ${k}: ${r[k].gEnd.toFixed(2)} g`);
+    assert.ok(r.st30.gEnd > 1.2 && r.st30.gEnd < 2.2, `${r.id} st30: ${r.st30.gEnd.toFixed(2)} g`);
+    assert.ok(r.st60.gEnd > 0.9 && r.st60.gEnd < 1.55, `${r.id} st60: ${r.st60.gEnd.toFixed(2)} g`);
   }
   const sports = table().find((r) => r.id === 'sports'), suv = table().find((r) => r.id === 'suv');
   assert.ok(sports.st60.gEnd > suv.st60.gEnd + 0.1, 'the sports car out-grips the SUV');

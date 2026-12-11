@@ -180,6 +180,9 @@ export function sanitizeLoop(raw) {
   if (isObj(raw.best)) for (const k of LOOP_BEST_KEYS) if (own(raw.best, k)) out.best[k] = Math.round(clampNum(raw.best[k], 100000) * 10) / 10;
   // The Most Wanted run (core/records.js noteWanted), added without a new version: a save without it reads 0.
   if (isNum(raw.wanted) && raw.wanted > 0) out.wanted = Math.round(clampNum(raw.wanted, MAX_WANTED_S) * 10) / 10;
+  // The chase records (core/chasereport.js), added without a new version: a save without them reads 0.
+  if (isNum(raw.getaway) && raw.getaway > 0) out.getaway = Math.round(clampNum(raw.getaway, MAX_WANTED_S) * 10) / 10;
+  if (isNum(raw.chaseWipes) && raw.chaseWipes > 0) out.chaseWipes = Math.floor(clampNum(raw.chaseWipes, 9999));
   if (Array.isArray(raw.driven)) {
     const n = Math.min(raw.driven.length, MAX_SCAN);
     for (let i = 0; i < n && out.driven.length < MAX_DRIVEN; i++) {

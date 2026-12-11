@@ -147,3 +147,293 @@ test('Ghostwake model (the secret 80s wedge): fits the spec and its wheel layout
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
+
+test('Marlow model (the modern compact): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('compact'));
+  await loadAuthored('compact');
+  const m = authoredParts('compact');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.compact, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Sunchaser model (the reward grand tourer): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('sunchaser'));
+  await loadAuthored('sunchaser');
+  const m = authoredParts('sunchaser');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.sunchaser, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Fieldhand model (the pickup): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('pickup'));
+  await loadAuthored('pickup');
+  const m = authoredParts('pickup');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.pickup, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Tidewinder model (the reward pickup): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('tidewinder'));
+  await loadAuthored('tidewinder');
+  const m = authoredParts('tidewinder');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.tidewinder, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('on High the nearest traffic cars (heroNear, set by graphics.js) draw the Blender model; the rest keep the traffic model', async () => {
+  await loadAuthored('compact');
+  const m = authoredParts('compact');
+  const near = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  const other = createVehicleMesh(VEHICLE_SPECS.compact, VEHICLE_SPECS.compact.colors[0]);
+  setHeroDetail(true);
+  near.userData.heroNear = true;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  updateVehicleMesh(other, createVehicle('compact', 5, 0, 0), 1, 0);
+  assert.equal(near.userData.body.geometry, m.body);
+  assert.notEqual(other.userData.body.geometry, m.body);
+  // leaving the near set puts the traffic model back
+  near.userData.heroNear = false;
+  updateVehicleMesh(near, createVehicle('compact', 0, 0, 0), 1, 0);
+  assert.notEqual(near.userData.body.geometry, m.body);
+  setHeroDetail(false);
+});
+
+test('Cartway model (the cargo van): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('van'));
+  await loadAuthored('van');
+  const m = authoredParts('van');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.van, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Shoreline model (the open-top cruiser): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('convertible'));
+  await loadAuthored('convertible');
+  const m = authoredParts('convertible');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.convertible, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Sandpiper model (the crossover): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('crossover'));
+  await loadAuthored('crossover');
+  const m = authoredParts('crossover');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.crossover, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Avenel model (the midsize sedan): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('midsize'));
+  await loadAuthored('midsize');
+  const m = authoredParts('midsize');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.midsize, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Homestead model (the minivan): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('minivan'));
+  await loadAuthored('minivan');
+  const m = authoredParts('minivan');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.minivan, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Ironbark model (the long crew cab): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('crewcab'));
+  await loadAuthored('crewcab');
+  const m = authoredParts('crewcab');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.crewcab, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Night Heron model (the reward sedan): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('nightheron'));
+  await loadAuthored('nightheron');
+  const m = authoredParts('nightheron');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.nightheron, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Stockman model (the box truck): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('truck'));
+  await loadAuthored('truck');
+  const m = authoredParts('truck');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.truck, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Crosstown model (the city bus): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('citybus'));
+  await loadAuthored('citybus');
+  const m = authoredParts('citybus');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.citybus, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Larkfield model (the school bus): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('schoolbus'));
+  await loadAuthored('schoolbus');
+  const m = authoredParts('schoolbus');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.schoolbus, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Plainsman model (the semi tractor): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('semi'));
+  await loadAuthored('semi');
+  const m = authoredParts('semi');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.semi, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Brigham Patrol model (the police car): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('police'));
+  await loadAuthored('police');
+  const m = authoredParts('police');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.police, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.06, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});
+
+test('Brigham Cab model (the taxi, its roof sign above the spec height): fits the spec and its wheel layout', async () => {
+  assert.ok(hasAuthored('taxi'));
+  await loadAuthored('taxi');
+  const m = authoredParts('taxi');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = VEHICLE_SPECS.taxi, b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.12, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.1 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(b.max.y > s.height + 0.15 && b.max.y < s.height + 0.3, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
+});

@@ -85,6 +85,9 @@ export function farGroundColor(col, key) {
   const r = Math.min(255, Math.round(((col >> 16) & 255) * m[0])), g = Math.min(255, Math.round(((col >> 8) & 255) * m[1])), b = Math.min(255, Math.round((col & 255) * m[2]));
   return (r << 16) | (g << 8) | b;
 }
+// 1 where lotGrid.type t is a lawn (far off it draws as land, with the
+// grass picture and its patches, in the near color).
+export const LAWN_GROUND_T = Uint8Array.from({ length: 256 }, (_, t) => (GROUND_BY_T[t] && GROUND_BY_T[t].key === 'grass' ? 1 : 0));
 // Far land color by lotGrid.type (0: keep the land color).
 export const FAR_LOT_COL = Uint32Array.from({ length: 256 }, (_, t) => {
   const g = GROUND_BY_T[t];

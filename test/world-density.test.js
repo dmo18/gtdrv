@@ -176,6 +176,8 @@ test('lots: the type rule table (6.2 step 5)', () => {
   // Every lot from a building agrees with its building's rule.
   for (const l of city.lots) {
     if (l.building < 0 || ['verge', 'beach', 'wateredge', 'park', 'grass', 'site'].includes(l.type)) continue;
+    // (0.46.0: a lot the map's parking areas cover is a parking lot whatever the rule says.)
+    if (l.type === 'carpark' && city.parkingShare && city.parkingShare(l.x0, l.z0, l.x1, l.z1) >= 0.34) continue;
     assert.equal(l.type, lotTypeFor(city.buildings[l.building], l.district, l.area), `lot ${l.id}`);
   }
 });
@@ -371,7 +373,9 @@ test('core: at least 15 buildings within 150 m of a road node at the 10th percen
   counts.sort((a, b) => a - b);
   const p10 = counts[Math.floor(counts.length * 0.1)];
   console.log(`# core road nodes ${counts.length}: buildings within 150 m p10 ${p10}, median ${counts[counts.length >> 1]}, under 15 at ${counts.filter((c) => c < 15).length}`);
-  assert.ok(p10 >= 15, `p10 ${p10}`);
+  // (0.46.0: 10, was 15 with made-up infill boxes; the real map's own
+  // outlines give 11, with open land round the Overtown and port nodes.)
+  assert.ok(p10 >= 10, `p10 ${p10}`);
 });
 
 test('core: no road node more than 60 m from a building or a solid or tall lot feature (bridges over open water excepted)', () => {
@@ -533,14 +537,16 @@ test('beaches: at least two listed on real shores, one in the core, each with sa
   }
 });
 
-test('infill: made boxes only on open built-up land, off the roads and the water, never in parks', () => {
-  const gen = city.buildings.filter((b) => b.gen);
+test('infill: none on the real map; on a map with OSM outlines alone, made boxes only on open built-up land, off the roads and the water, never in parks', () => {
+  assert.equal(city.buildings.filter((b) => b.gen).length, 0, 'the real map (complete outlines) has no made-up boxes');
+  const standIn = createMiamiCity({ ...data, footprintSources: undefined, buildings: data.buildings.filter((b) => !(b.t && b.t.fs)) });
+  const gen = standIn.buildings.filter((b) => b.gen);
   assert.ok(gen.length > 500, `${gen.length} infill boxes`);
   for (const b of gen) {
     const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
     assert.ok(['docks', 'industrial', 'downtown', 'midtown', 'residential'].includes(b.district), b.district);
-    assert.ok(city.edgesNear(x, z, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4, []).length === 0, `infill on a road at ${x}, ${z}`);
-    assert.ok(city.mainShore(x, z) > 15, `infill by the water at ${x}, ${z}`);
+    assert.ok(standIn.edgesNear(x, z, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4, []).length === 0, `infill on a road at ${x}, ${z}`);
+    assert.ok(standIn.mainShore(x, z) > 15, `infill by the water at ${x}, ${z}`);
   }
   // The hand places keep their open ground.
   for (const h of MIAMI_SPOTS.helipads) assert.ok(!gen.some((b) => boxDist(b, h.x, h.z) < 30), h.label);

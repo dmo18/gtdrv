@@ -16,6 +16,7 @@ import { makeBeachStrip, inStripBox } from './sbbeach.js';
 import { underWalk } from './landmarkshapes.js';
 import { applyDistrictStyles, WEST_BOX } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
+import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { buildLots, planInfill, stepDistance, dressLot, BAYS_ONLY_FAST, bayCount, bayAt, INFILL_GAP, SRC_ID, SRC_ZERO, hash32 } from './lots.js';
 import { buildCourses } from './courses.js';
 import { placeSecrets } from './secrets.js';
@@ -791,6 +792,43 @@ function partCover(pps, area) {
   return a / Math.max(1, area);
 }
 const decodeP = (q) => decodePolyline(q.p);
+// The share of a box covered by the map's parking areas (sampled 5 by 5),
+// from a 50 m grid of their outlines. Pure; built once per city.
+function mappedParking(list) {
+  const G = 50, polys = [], grid = new Map();
+  for (const q of list) {
+    if (!q || !Array.isArray(q.p) || q.p.length < 6) continue;
+    const pts = decodePolyline(q.p).slice();
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < pts.length; i += 2) {
+      if (pts[i] < x0) x0 = pts[i];
+      if (pts[i] > x1) x1 = pts[i];
+      if (pts[i + 1] < z0) z0 = pts[i + 1];
+      if (pts[i + 1] > z1) z1 = pts[i + 1];
+    }
+    const k = polys.length;
+    polys.push(pts);
+    for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) {
+      for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
+        const key = i * 65536 + j;
+        let c = grid.get(key);
+        if (!c) grid.set(key, (c = []));
+        c.push(k);
+      }
+    }
+  }
+  const at = (x, z) => {
+    const c = grid.get(Math.floor(x / G) * 65536 + Math.floor(z / G));
+    if (c) for (let k = 0; k < c.length; k++) if (inPolygon(polys[c[k]], x, z)) return true;
+    return false;
+  };
+  return (x0, z0, x1, z1) => {
+    let n = 0;
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (at(x0 + ((a + 0.5) / 5) * (x1 - x0), z0 + ((b + 0.5) / 5) * (z1 - z0))) n++;
+    return n / 25;
+  };
+}
+
 function inPolygon(pts, x, z) {
   let inside = false;
   const n = pts.length / 2;
@@ -4004,7 +4042,12 @@ export function createMiamiCity(data, opts = {}) {
     for (const p of S.piers) keep.push({ x: p.x, z: p.z, r: 40 });
     for (const r of S.ramps || []) keep.push({ x: r.x, z: r.z, r: 40 });
     for (const l of S.landmarks || []) keep.push({ x: l.x, z: l.z, r: (l.r || 20) + 10 });
-    const planned = planInfill({ W, H, x0: land.x0, z0: land.z0, cell: CELL, free, bdist, water, mask, districtOf, seed, keep });
+    // A map whose outlines are complete (data.footprintSources: OSM plus
+    // the open footprints that fill its gaps, scripts/fetch-footprints.mjs)
+    // gets no made-up boxes at all: land with no outline there is really
+    // open (parking, yards, vacant lots) and the lots dress it. A stand-in
+    // map with OSM alone keeps the infill rule below.
+    const planned = data.footprintSources ? [] : planInfill({ W, H, x0: land.x0, z0: land.z0, cell: CELL, free, bdist, water, mask, districtOf, seed, keep });
     // The infill rule (docs/PLAN_V3.md 2.1 item 9): real footprints
     // always; infill only on blocks with no footprint at all (outside the
     // core, whose density the first view was tuned on), and then by the
@@ -5130,6 +5173,14 @@ export function createMiamiCity(data, opts = {}) {
       city.beachStrip = sbStrip;
       lotIn.strip = sbStrip;
     }
+    // Parking areas from the map (data.parking, OSM amenity=parking): on a
+    // map with complete outlines a lot is a parking lot only where the map
+    // says so (world/lots.js lotObjects, city.parkingShare).
+    if (data.footprintSources && Array.isArray(data.parking)) {
+      city.parkingShare = mappedParking(data.parking);
+      // The service homes' hand-placed bays keep their paved lots.
+      city.pavedSpots = SERVICE_SPOTS;
+    }
     const L = buildLots(city, lotIn);
     // The lot rasters are build scratch: drop them (some 30 MB on a region).
     lotIn = null; labelBuf = null; queueBuf = null; parkCells = null;
@@ -5219,6 +5270,15 @@ export function createMiamiCity(data, opts = {}) {
       if (t.place !== 'cinder') continue;
       dropSpotsNear(parkingSpots, t.x, t.z, 6, true);
       spotDrops.push(t.x, t.z, 6, 1);
+    }
+    // No lot bay round a crane leg (open port ground can be a parking lot).
+    for (const c of landmarks.cranes) {
+      for (const ox of [-7, 7]) {
+        for (const oz of [-6, 6]) {
+          dropSpotsNear(parkingSpots, c.x + ox, c.z + oz, 3.5, true);
+          spotDrops.push(c.x + ox, c.z + oz, 3.5, 1);
+        }
+      }
     }
   })();
   lap('lots');

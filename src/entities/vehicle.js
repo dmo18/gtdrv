@@ -720,10 +720,30 @@ export function playerLockCurvature(spec, u) {
 //   squeal     tire noise from this multiple of the peak slip
 //   rollK / pitchK  body roll and dive/squat over the class table, drawn
 //   rollHz / rollZeta  the body's spring: frequency and damping ratio
+//   cornerIn / cornerR / cornerUse / cornerDecel / cornerV0  corner assist
+//              (owner 2026-12-10 "turn the wheel all the way, still can't
+//              clear the corner"): past cornerIn of the wheel the car
+//              holds the speed at which the asked turn fits in the grip
+//              (full wheel: a cornerR m radius at cornerUse of the grip).
+//              Over it the gas is cut and the speed scrubs off at up to
+//              cornerDecel g (not through the tires, so the nose keeps
+//              its bite); under it the gas only tops the speed up to it.
+//              Off with the handbrake, below cornerV0 m/s and for
+//              controls.cornerAssist === false (the bench's tire runs).
+//   cityGrip / cityV0 / cityV1  town grip (owner 2026-12-10 "need to turn
+//              on a dime"): cityGrip more grip up to cityV0 m/s, fading
+//              out by cityV1 (the highway keeps the road car's numbers)
+//   hbYaw / hbV / hbK  handbrake pivot: with the handbrake on, the nose is
+//              pulled (hbK 1/s) toward steer * hbYaw rad/s of yaw, full
+//              from hbV m/s down to a crawl, so a handbrake flick at
+//              town speed swings the car round on the spot
 export const REAL = Object.freeze({
   gripK: 1.6, apF: 0.11, apR: 0.095, heavyAp: 0.02, fall: 0.12, relax: 0.3, lockDeg: 40, kinV: 7, loadSens: 0.15, rollFront: 0.6, latLag: 8,
   ask: 1.04, turnK: 8, lockRate: 14, returnRate: 16, escK: 15, escBeta: 0.08, escBetaK: 40, rearKeep: 0.2, escHold: 0.8, counter: 0.6, betaAllow: 0.06, squeal: 0.85,
   rollK: 0.95, pitchK: 1, rollHz: 1.35, rollZeta: 0.42,
+  cornerIn: 0.55, cornerR: 3.5, cornerUse: 0.85, cornerDecel: 1.1, cornerV0: 4,
+  cityGrip: 0.6, cityV0: 13.5, cityV1: 25,
+  hbYaw: 3, hbV: 6, hbK: 10,
 });
 // Is the Real road model driving this car? Only the player's four-wheel car
 // (controls flagged steerShape), never a service vehicle or a bike.
@@ -731,8 +751,13 @@ export function isRealCar(spec, controls) {
   return realMode && !!controls && !!controls.steerShape && !spec.service && spec.body !== 'bike';
 }
 // Steady lateral grip (g) of a spec on the Real model, dry, preset in.
-export function realGrip(spec) {
-  return spec.grip * REAL.gripK * presetValues().gripK;
+// Town speeds (owner 2026-12-10 "turn on a dime"): the game's tires grip
+// REAL.cityGrip more up to cityV0 m/s, fading out by cityV1, so full wheel
+// in the city pivots tight while the highway keeps the road car.
+export function realGrip(spec, u = 0) {
+  const au = u < 0 ? -u : u;
+  const k = au <= REAL.cityV0 ? 1 : au >= REAL.cityV1 ? 0 : (REAL.cityV1 - au) / (REAL.cityV1 - REAL.cityV0);
+  return spec.grip * REAL.gripK * presetValues().gripK * (1 + REAL.cityGrip * k);
 }
 // The Real full lock (rad) at walking pace: the car's own, or the preset's floor.
 export function realLockMax(spec) {
@@ -749,7 +774,7 @@ export function realLockMax(spec) {
 // speeds: then the angle is the plain share of the lock).
 function realAngleAbs(spec, au, q) {
   const d = derive(spec);
-  const aLim = realGrip(spec) * G;
+  const aLim = realGrip(spec, au) * G;
   const apF = REAL.apF + (d.heavy ? REAL.heavyAp : 0), apR = REAL.apR + (d.heavy ? REAL.heavyAp : 0);
   const yF = q * REAL.ask;
   const xF = yF <= 1 ? 1 - Math.sqrt(1 - yF) : 1 + 2 * (yF - 1);
@@ -773,7 +798,7 @@ export function realSteerAngle(spec, u, s) {
 export function realLockCurvature(spec, u) {
   const au = u < 0 ? -u : u;
   const kLock = Math.tan(realLockMax(spec)) / derive(spec).L;
-  const kGrip = realGrip(spec) * G / Math.max(au * au, 1);
+  const kGrip = realGrip(spec, au) * G / Math.max(au * au, 1);
   return kGrip < kLock ? kGrip : kLock;
 }
 // Real tire curve: x = slip / peak slip, rises as tire() does, sags toward
@@ -1087,7 +1112,7 @@ export function stepVehicle(v, controls, dt, world) {
   const vf0 = v.vx * ch + v.vz * sh;
   const planted = H.planted;
   const real = isRealCar(s, controls);
-  const m = s.mass, mg = m * G, mu = d.muLong * wet, muLat = (real ? realGrip(s) : lateralGrip(s, vf0) * (planted ? 1 : H.cal[0])) * wet, fLat = wetUnderSteer(rain);
+  const m = s.mass, mg = m * G, mu = d.muLong * wet, muLat = (real ? realGrip(s, vf0) : lateralGrip(s, vf0) * (planted ? 1 : H.cal[0])) * wet, fLat = wetUnderSteer(rain);
   const avf0 = Math.abs(vf0);
   if (v.slide === undefined) { v.slide = 0; v.slideV = 0; v.knock = 0; }
   if (!(v.curv === v.curv)) v.curv = 0; // also undefined
@@ -1124,6 +1149,21 @@ export function stepVehicle(v, controls, dt, world) {
   }
   v.steerAngle = delta;
   const cd = Math.cos(delta), sd = Math.sin(delta);
+  // Real corner assist (see REAL.cornerIn): the speed the asked turn fits.
+  let assistF = 0;
+  v.cornerAssist = 0;
+  if (real && !handbrake && !v.wrecked && vf0 > REAL.cornerV0 && controls.cornerAssist !== false) {
+    const q = v.steer < 0 ? -v.steer : v.steer;
+    if (q > REAL.cornerIn) {
+      const w = (q - REAL.cornerIn) / (1 - REAL.cornerIn);
+      const vC = Math.sqrt(muLat * fLat * G * REAL.cornerUse * REAL.cornerR / w);
+      if (vf0 > vC) {
+        throttle = 0;
+        assistF = m * G * REAL.cornerDecel * Math.min(1, (vf0 - vC) / 2) * w;
+        v.cornerAssist = w;
+      } else if (throttle > 0) throttle *= clamp((vC - vf0) / 2, 0, 1);
+    }
+  }
 
   // ---- Gearbox (automatic). Reverse engages from near standstill; after
   // a stop under brake the car first holds still for REV_HOLD seconds.
@@ -1312,6 +1352,10 @@ export function stepVehicle(v, controls, dt, world) {
         const bx = beta > REAL.escBeta ? beta - REAL.escBeta : beta < -REAL.escBeta ? beta + REAL.escBeta : 0;
         if (bx !== 0) { escMz += d.iz * REAL.escBetaK * bx; v.esc = 1; }
       }
+      if (handbrake && !v.wrecked && avf > 0.3) {
+        const rT = v.steer * REAL.hbYaw * Math.min(1, avf / REAL.hbV) * (vf < 0 ? -1 : 1);
+        escMz += d.iz * REAL.hbK * (rT - r);
+      }
       const uF = fxF / capF;
       const latF = capLF * Math.sqrt(Math.max(0.05, 1 - COMB * uF * uF));
       const xF = v.aF / apF;
@@ -1343,7 +1387,7 @@ export function stepVehicle(v, controls, dt, world) {
         frx = fxr;
         slideR = Math.max(slideR, Math.abs(xR));
       }
-      const fx = ffx + frx - drag * vf - roll;
+      const fx = ffx + frx - drag * vf - roll - (vf > 0 ? assistF : 0);
       const fy = ffy + fry - drag * vl;
       const mz = a * ffy - b * fry + escMz;
       const ax = fx / m, ayN = fy / m;
@@ -1355,7 +1399,8 @@ export function stepVehicle(v, controls, dt, world) {
       v.yawRate = clamp(v.yawRate + mz / d.iz * h, -4, 4);
       v.heading = angleDiff(v.heading + v.yawRate * h, 0);
       // Walking pace: blend into the kinematic (no side slip) model.
-      const blend = clamp((avf - 0.5) / (REAL.kinV - 0.5), 0, 1);
+      // (Not under the handbrake: the locked rear slides, the pivot stays.)
+      const blend = handbrake ? clamp(avf / 0.8, 0, 1) : clamp((avf - 0.5) / (REAL.kinV - 0.5), 0, 1);
       if (blend < 1) {
         ch = Math.cos(v.heading);
         sh = Math.sin(v.heading);

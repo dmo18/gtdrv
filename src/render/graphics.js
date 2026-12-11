@@ -11,6 +11,7 @@ import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap } from './vehiclemats.js';
 import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, setHeroDetail } from './vehiclemesh.js';
+const HERO_NEAR_MAX = 2, HERO_NEAR_M = 16;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
@@ -375,6 +376,9 @@ export function createGraphics(game) {
   // Low (A2): the tier table's count of full-detail cars, and the far shell
   // from the Low car distance on (Normal and High keep the fleet's own).
   let l0Max = FLEET_L0_TIER_MAX[1], l0R = FLEET_L0_TIER_M[1], fleetFar = FLEET_L2_M;
+  // High only: the nearest traffic cars (at most HERO_NEAR_MAX, inside
+  // HERO_NEAR_M) also draw their Blender model, like the player's own car.
+  let heroNearMax = 0;
   // The distance fleet cars are hidden at this frame (fogCull: the fog's
   // limit when that is nearer than FLEET_HIDE_M).
   let carHideR = FLEET_HIDE_M;
@@ -410,8 +414,12 @@ export function createGraphics(game) {
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
-      let lvl = 1;
-      for (let k = 0; k < nL0; k++) if (l0Car[k] === i) lvl = 0;
+      let lvl = 1, rank = 0, key = -1;
+      for (let k = 0; k < nL0; k++) if (l0Car[k] === i) { lvl = 0; key = l0D[k]; }
+      if (lvl === 0 && key >= 0) for (let k = 0; k < nL0; k++) if (l0D[k] >= 0 && l0D[k] < key) rank++;
+      // (a little hysteresis, so two cars at about the same distance do not swap models back and forth)
+      const was = m.userData.heroNear === true, hr = was ? HERO_NEAR_M + 3 : HERO_NEAR_M;
+      m.userData.heroNear = lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr;
       setVehicleNearLevel(m, lvl);
       // Cross-fades between the levels, and the dissolve at the hide
       // distance (vehiclemesh.js: a car is never drawn in part).
@@ -869,6 +877,7 @@ export function createGraphics(game) {
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     setCarGloss(tier);
     setHeroDetail(tier > 0);
+    heroNearMax = tier === 2 ? HERO_NEAR_MAX : 0;
     if (seaNear && seaNear.userData.setCoarse) seaNear.userData.setCoarse(tier === 0);
     for (const m of ud.tiered || []) {
       const c = m.userData.tierCounts;

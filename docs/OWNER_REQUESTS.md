@@ -15,7 +15,11 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 8. Cannot tell how to use the maps. Not intuitive.
 9. The game starts in the middle of full traffic.
 
+- 2026-12-11: "The share button only happens when the clip finishes playing... You should be able to share as soon as you do the clip. Also, it's only a share, not a download. It needs to be both, especially when it comes to a video." (DONE in 0.48.0: SHARE and SAVE side by side on the replay, the highlight chip and photo mode from the first frame; the clip records as the replay opens and a tap while it records goes out by itself; SAVE downloads in Chrome and saves to the gallery in the Android app.)
+- 2026-12-10: "I see no share button." (DONE in 0.47.0: the replay's button always reads SHARE, SAVE without a share sheet; the highlight chip has its own SHARE.)
+- 2026-12-10: buttons "feel so fat, thick and 80s ugly", wants a modern AAA look. (PARTLY in 0.47.0: slim pass on HUD, menus, replay, chip and the hidden minigame; waiting for the owner's eye.)
 - 2026-12-09: a full reset button, hidden in About (DONE in 0.23.0: tap the version line 5 times).
+- 2026-12-10: the same 5 taps also unlock a map teleport: tap anywhere on the full map, then TELEPORT (DONE in 0.45.3).
 - 2026-12-09: "Steering still stinks. You turn the wheel and the car still doesn't turn enough. It needs to be a lot more responsive." (PARTLY in 0.23.2: full lock at about a third of the old thumb turn, quicker wheels.)
 - 2026-12-09, after trying 0.23.2: "Turning still sucks especially at high speed." (DONE in 0.23.4: the full-wheel turn at 55 mph and up is 20 to 50 % harder; not yet tried by the owner.)
 - 2026-12-09: "Make gameplay and driving feel great" (steering at high speed). (DONE in 0.25.0: a hard steer from 51 mph becomes a power slide; the nose turns about twice as far in the first half second. Not yet tried by the owner.)
@@ -27,6 +31,7 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - 2026-12-10 02:59 UTC: "Maybe Beach is the first map, but there's really no place to drive boats or fly airplanes. I don't see any helicopter anywhere. I don't see planes anywhere. I don't see tanks anywhere." (DONE in 0.40.0: on South Beach a seaplane now waits beside the boats at Lummus Landing, the helicopter in Lummus Park, jet skis and a speedboat at a new Indian Creek Dock and a film-set tank on the Collins Park backlot, each with a map icon; craft show as icons on the minimap and a one-time line says where the nearest are. Seaplanes parked out of reach on foot fixed. 0.43.0: the map now reaches west to the real Biscayne Bay shore, with Sunset Harbor Marina (boats and a second seaplane) and open bay water to cruise. Not yet tried by the owner.)
 - 2026-12-10 02:58 UTC: "As you're driving down the street, you see cars appear and disappear, just glitching in and out of frame. When the game first starts, you're stuck in traffic with cars directly to your left and right actually stuck onto you. This shouldn't happen anywhere in the game." (FIXED in 0.41.2: cars are only made or taken away out of sight; every start clears the cars round your car; no car is ever put down on another. Not yet tried by the owner.)
 - 2026-12-09 20:07 UTC: a hidden spot at Shaare Ezra, 945 W 41st Street: when you enter, you play Forshay Minyan Rush. (DONE in 0.33.0: ENTER at its door on 41st Street opens the minigame, Leave returns; counts as a hidden spot. Not yet tried by the owner.)
+- 2026-12-10 12:19 UTC: "make the hidden foshay game more like the actual game, graphics and control wise". (DONE in 0.45.1: the main game's floating stick and round glass buttons, glass HUD pills, Palmjacked light and palms. Not yet tried by the owner.)
 
 ## 1. The product
 - A fun driving, boating, flying and combat game for a Galaxy S24 Ultra (Chrome, landscape, touch): "more GTA and Gran Turismo combined". Later an Android app, maybe Apple. Must work on any Android phone less than 4 years old.
@@ -97,3 +102,5 @@ Status marks: OK = owner has not complained since, PARTLY = built but the owner 
 - Test long drives where the car and roads glitch. Prove fixes in the running game, not only in tests.
 - Plain explanations of any decision needed, with consequences.
 - 2026-12-09: "The run button doesn't make him run." (DONE in 0.25.1: RUN is the full run whatever the stick's reach, 20 s of breath. Not yet tried by the owner.)
+- 2026-12-10: "Steering is unusable. You turn the wheel all the way, but you still can't clear the corner." (DONE in 0.45.6: corner assist in Real holds a speed the full wheel can turn; test/city-corner.test.js. Not yet tried by the owner.)
+- 2026-12-10 22:19 UTC: "Steering is still not enough. Need to turn on a dime if needed." (DONE in 0.46.4: town grip, tighter corner assist and a handbrake pivot in Real. Full wheel at 30 mph turns 90 degrees in about 5 m instead of 9 to 10 m; handbrake plus full wheel swings the car round in about 0.6 s. test/tight-turn.test.js. Not yet tried by the owner.)

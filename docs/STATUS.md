@@ -4,12 +4,149 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.44.2 (2026-12-10): deeper light on High
+## 0.48.1 (2026-12-10): deeper light on High
 
 What:
 - On the High tier a clear day had flat light: the sky fill (hemisphere light and the sky reflection map) lit the shade almost as much as the sun lit the rest, so forms and shadows read weakly. High now keeps cast shadows darker (shadow strength up to 0.93, was 0.82) and fills less by day (hemisphere 0.17 of the sky table, was 0.26; sky reflection strength 0.72 of the day value, night unchanged). `DEPTH` in `src/render/graphics.js`, applied with the tier (applyQuality).
 - Normal and Low keep the old balance (Low folds the fill into its one light, lowEnvFrame, so a change there needs its own look check).
 - No new program: only light strengths. Before and after (5 PM, top before): /mnt/project-files/perf/light-depth-5pm.png and light-depth-5pm-b.png.
+## 0.48.0 (2026-12-11): share and save a clip at once, side by side
+Still wrong:
+- Not tried on a phone. The Android app part (native save and share) is written but not built here (no Android SDK in the sandbox); the next app build will tell.
+- In a browser, if a clip takes longer to make than Chrome keeps a tap alive (about 5 s), a SHARE tapped early ends with SHARE ready and a toast "Clip ready: tap SHARE": Chrome only opens the share sheet right after a tap. SAVE never needs the second tap.
+What:
+- Owner 2026-12-11: share only appeared after the clip played, and it was share only, no download. Now SHARE and SAVE sit side by side on the replay bar, the highlight chip (REPLAY, SHARE, SAVE) and photo mode (SAVE, SHARE, SNAP), from the first frame.
+- The clip records as soon as the replay opens (`src/systems/replay.js` record()); a SHARE or SAVE tapped while it records marks that button (outline and progress line) and goes out by itself when the file is made. Later taps send the same file at once. PAUSE or SLOW while it records with nothing waiting drops the recording; a later SHARE or SAVE records again. After the end card the replay plays on (it used to stop).
+- New `src/ui/fileout.js`: one place for where files go. Browser: Web Share for SHARE, a download link for SAVE (Chrome on Android: Downloads). Android app: the WebView has neither, so the new `ClipFilesPlugin.java` takes the file in 1.5 MB pieces into the app cache and either saves it to the gallery (Movies/Palmjacked, Pictures/Palmjacked, MediaStore, no permission on Android 10+) or opens Android's share sheet (FileProvider, cache clips/ only). Android 9 and older: SAVE opens the share sheet (save to device, Drive). An app build without the plugin falls back to the browser routes.
+- Photos: SNAP still saves at once; SAVE saves the last photo again (or snaps first); SHARE as before.
+- `scripts/share-save-shots.mjs`: chip, replay recording (SAVE waiting), replay ready, photo mode at 915x412 and 568x320, and checks that SAVE really downloads (headless Chromium: a 1.2 to 1.4 MB MP4 clip and the PNG photo). Tests: `test/fileout.test.js`.
+
+## 0.47.0 (2026-12-10): a Share button you can find, slimmer modern buttons
+Still wrong:
+- Not tried on a phone. Sharing a clip is still two taps (record, then send): Chrome only opens the share sheet right after a tap.
+What:
+- Why there was no share button: the replay's button read CLIP and only turned into SHARE after a 10 to 20 s recording, so nobody saw the word. It now always reads SHARE with a share icon (SAVE with a download icon where the browser has no share sheet for files). First tap records (REC with a progress line under it), then it pulses and a toast says "Clip ready: tap SHARE" (`src/ui/replay.js`, `src/systems/replay.js`).
+- The highlight chip (`src/ui/highlights.js`) is a slim dark glass pill with two taps: REPLAY plays the moment, SHARE opens it and starts the clip at once (`systems/highlights.js` share()). Under 640 px wide the moment's name hides so both taps fit.
+- Slim pass (owner: buttons too fat and 80s): HUD buttons 1 px hairline edge, flat glass, no bevel, 10 px tracked small caps in Outfit, thinner icons, pressed state a glow instead of a 3 px ring; GAS and FIRE flat tinted; minimap ring 1.5 px. Menus: flat primary buttons (no gradient), RESUME in tracked caps, flat tiles with hairlines, thin tab and slider marks, lighter weights. The hidden minigame (`public/minyan/index.html`) takes the same rules. Touch targets unchanged (48 px or more).
+- `scripts/ui-look-shots.mjs`: HUD with chip, replay (idle and recording), pause menu and the minigame at 915x412 and 568x320. Pictures: project files share-slim-0.47/.
+
+## 0.46.4 (2026-12-10): turn on a dime
+Still wrong:
+- Not played on a phone. Real handling only (the default); Arcade is unchanged.
+What:
+- Owner: "steering is still not enough, need to turn on a dime". Real tires grip up to 1.6 times harder at town speeds (`REAL.cityGrip`, full up to 30 mph, fading out by 56 mph): highway lane changes and the 60 mph numbers are unchanged.
+- Corner assist is tighter and scrubs harder: full wheel holds a 3.5 m turn (was 7 m), braking at up to 1.1 g (was 0.55 g), so the car never plows wide.
+- Handbrake pivot: handbrake plus full wheel pulls the nose round (`REAL.hbYaw` 3 rad/s), so a handbrake flick spins the car 90 degrees in about 0.6 s and 1.3 m sideways at 20 to 45 mph.
+- Full wheel, gas held, 90 degrees (sedan, meters on x across): 10 mph 3.2 x 6.9 to 2.2 x 5.4; 20 mph 7.0 x 7.7 to 3.8 x 5.3; 30 mph 9.7 x 8.4 to 5.4 x 5.4; 45 mph 18.6 x 11.8 to 11.1 x 6.8.
+- Tests: new `test/tight-turn.test.js`; the Real grip test allows up to 2.2 g at 30 mph (town grip), 60 mph still 0.9 to 1.55 g.
+
+## 0.46.3 (2026-12-10): no bare blocks before the skin, an open road at every start
+Still wrong:
+- Not played on a phone. On a slow phone a tile can still come in late while driving very fast; the far level (plain blocks) then shows for a moment, farther off than before.
+What:
+- Owner 2026-12-10: "you see a bare version of things, low buildings, and then all of a sudden the skin finally loads". Street detail tiles (`src/render/realcity.js` update) are now built ahead: new tiles go by distance to the camera or to a lead point (where the camera will be in 4 s at the player's speed, at most 220 m off; behind the title, the place Play or Continue will open at, `session.playSpot`). A tile in view still on the far level gets CATCH_MS (8 ms) of building a frame until done; one the player is heading for gets at least SOON_MS (3 ms). At 4x CPU throttle on Low, 67 mph for 750 m: frames with a bare tile within 120 m of the camera 420 to 62.
+- The load builds every tile within 70 m of the title camera and of a point 70 m ahead of it (`START_VIEW_M`), not only the first six.
+- A cut (start, Continue, respawn, teleport, travel arrival) builds every tile within 90 m of the new spot at once (`SNAP_BUILD_M`), behind the fade.
+- Owner: "when the game starts, the street in front shouldn't be blocked by traffic". `src/core/spawnclear.js` clearLaneAhead: at every start, travel arrival and respawn in a car, any car reaching into the player's lane 90 m ahead (1.9 m either side; 5.5 m for a car with a driver) goes. Curb-parked cars stay. Proof: `test/lane-ahead.test.js`, `test/popin.test.js`.
+
+## 0.46.2 (2026-12-10): real grass from the air, open land as grass lots, leafier far trees
+Still wrong:
+- Not played on a phone. Past the far range a tree is still one ball.
+What:
+- From the air, far lawn lots were the sidewalk picture tinted lime green (`citymesh.js` far land took the lot's color on the paving material). A far lawn lot (yard, grass, park: `LAWN_GROUND_T`, `src/render/lotmesh.js`) is now land: the grass picture and its patches, in the near lawn color.
+- The grass patches (`citypatch.js` GRASS_COLOR) are stronger (drier and lusher spots, more light and dark) and a little less saturated: Miami turf, not a lime carpet.
+- On the real map, open land with no building and no mapped parking area is an open grass lot (a vacant lot, as Overtown really is), not a made-up parking lot (`world/lots.js` lotObjects). A lot holding a service home's hand-placed bays (`city.pavedSpots`, the SERVICE_SPOTS) stays paved. Downtown region: parking lots 2.5 km2 (were 4.2), grass 2.85 km2.
+- Far canopy trees (`props.js` farCanopy) get ten big leaf cards over their two balls (20 triangles): a leafy edge at middle distance.
+- Tests: lots and lot grids re-pinned; the parked-car test takes the downtown bay with the most listed bays round it.
+
+## 0.46.1 (2026-12-10): leafy trees
+Still wrong:
+- Not played on a phone. Past the near range (30 m Low, 45 m Normal, 75 m High) a tree still draws its simple two-ball far shape.
+What:
+- Every canopy tree's near shape (street trees and lot trees, `src/render/props.js` makeMiamiTemplates, makeLotTemplates) gets a fringe of leaf cards: 46 on a street tree, 24 on a lot tree, small pictures of a leaf cluster (new detail atlas cell `leafcard`, drawn in `src/render/textures.js`, clear between the leaves, cut by the detail material's alpha test) on the crown's shell, each turned and tilted out of it, lighter on top and darker underneath (`leafCards`). The crown's edge is a ragged edge of leaves instead of the facets of its clumps; the clumps are a little smaller inside it. Two triangles a card (the detail material is double sided): about 92 more triangles on a near street tree.
+- The cards use their own number streams, so every other template (palms, lot palms) is drawn as before.
+- Picture: project files visual-upgrade/round6-trees/park-trees-before-after.png (Bayfront Park, High, 5 PM).
+- `scripts/district-shots.mjs`: headless shots of a region from named spots at a tier and hour (`--wait` for the tiles and textures to stream in).
+
+## 0.46.0 (2026-12-10): Downtown and every district built from the real map only
+Still wrong:
+- Not played on a phone. Real Overtown and parts of Wynwood are open land; with the made-up blocks gone they show as open lots (parking or grass by the old lot rules where the map has no landuse).
+- 330 of the added outlines (sheds and small houses the lidar layers miss) keep a guessed height of 4 or 8 m.
+What:
+- D's rule (2026-12-10): buildings match the real map, no random fill where data exists. `scripts/fetch-footprints.mjs` adds the 801 building outlines OpenStreetMap's ways lack, from the Overture Maps buildings theme (release 2026-11-18.0, ODbL): 155 OSM multipolygons and newer OSM edits, 646 Microsoft ML Buildings outlines. Only outlines less than 20 % covered by a building already in the file, 15 m2 or more, and no ML outline on a beach (cabana rows). Appended, so every existing building keeps its id; each carries `t.fs` (1 OSM, 2 ML; `footprintSources`). Heights: Overture's (lidar or ML) for 469, then the county lidar match (scripts/fetch-heights.mjs).
+- No made-up infill boxes on a map whose outlines are complete (`data.footprintSources`, `src/world/miami.js` step 8b): the Downtown region had 2,161, the Beach 574.
+- Parking lots from the map: OSM's 430 parking areas (`data.parking`, unused until now) make a lot a third covered by one a parking lot (`city.parkingShare`, `src/world/lots.js` lotObjects); the lot rules still type the land the map leaves open.
+- No lot bay round a port crane leg (`spotDrops`). The Brickell garage anchor moves to a real Brickell parking lot (-1040, 1720) and the Edgewater Hush step to a real Edgewater one (-700, -2000).
+- Credits: About names Overture for the missing outlines; docs/ASSET_LICENSES.md lists the source, its license and attribution.
+- Tests: fingerprints re-pinned (buildings, lots, lot grids; roads unchanged). Region files may be 1.05 MB (Downtown 1.02 MB). The guessed-height share counts OSM buildings, the added ones are checked on their own. The infill rule is tested on a stand-in map with OSM outlines only. Core density p10 10 buildings within 150 m (real map 11; was 15 with made-up boxes); shaped props 79 % (more bays); mapped parking lots over 40; planting strip and parked-car tests use a parking lot on a street and a downtown one.
+
+## 0.45.6 (2026-12-10): full wheel clears a city corner
+Still wrong:
+- Not played on a phone.
+What:
+- Owner: "you turn the wheel all the way, but you still can't clear the corner". Cause: in Real the gas held through a corner kept speeding the car up (in at 15 mph, out at 32 mph on a 15 m arc; at 25 mph the 90 degree turn took 23 m on and 28 m across).
+- Corner assist in Real (`src/entities/vehicle.js` REAL.cornerIn/cornerR/cornerUse/cornerDecel): past 55 % of the wheel the car holds the speed at which the asked turn fits the grip (full wheel: a 7 m radius, about 19 mph for a sedan). Over it the gas is cut and speed scrubs off at up to 0.55 g outside the tires (the nose keeps its bite); under it the gas tops up only to that speed. Off with the handbrake. Now a 30 mph full-gas corner points down the cross street after about 10 m on and 8 m across.
+- Lane changes, slalom and highway thumb tests unchanged (the assist only starts past 55 % of the wheel). The bench's steady-turn runs switch it off (`controls.cornerAssist = false`) to measure the tires alone.
+- Test `test/city-corner.test.js`: six cars, 15 to 30 mph, gas held or lifted, full lock must reach 90 degrees within 12 m on and 12 m across (old code: 10.5 m on, 15.5 m across at 15 mph).
+
+## 0.45.5 (2026-12-10): running a roadblock pays
+Still wrong:
+- Not played on a phone.
+What:
+- Passing a police roadblock at more than 20 mph, a car of it within 25 m, is a Roadblock run: 500 points (`src/systems/police.js` RUN_SPEED, RUN_NEAR, RUN_POINTS; once a roadblock), a replay highlight like a cop wipeout (`BLOCK_RUN_LABEL`), and a count in the chase report ("1 roadblock run").
+- Test `test/roadblock-run.test.js` (a 3 star Miami Beach chase whose bot runs one).
+
+## 0.45.4 (2026-12-10): Cartway van, Shoreline open-top cruiser, Sandpiper crossover, Avenel midsize, Homestead minivan, Ironbark crew cab, Night Heron, Stockman box truck, Crosstown city bus, Larkfield school bus, Plainsman semi, taxi and patrol car built in Blender
+What:
+- New scripts/blender/cartway.py: an original full-size cargo van for the 'van' spec (5.95 x 2.03 x 2.1 m): short sloping nose, slim chrome-bar grille between tall lamps in recesses, slab sides with a sliding door and its rail, twin rear doors with tall lamps, black bumpers. About 30k triangles with wheels. On High it shows on the nearest vans in traffic.
+- New scripts/blender/shoreline.py: the 'convertible' becomes an original open-top beach cruiser (4.95 x 1.88 x 1.4 m): open cockpit cut into the body with tan seats, a raked windshield in a chrome frame, round lamps in chrome bezels, chrome grille and bumperettes, a chrome side spear and small tail fins over round tail lamps.
+- kestrel.py export: a car with no glass in its skin (an open car) takes its glass from detail parts.
+- New scripts/blender/sandpiper.py: an original compact crossover for the 'crossover' spec (4.75 x 1.88 x 1.7 m): rising beltline, sloped tailgate, slim grille between lamp blades, big lower grille, black side cladding, roof rails.
+- New scripts/blender/avenel.py: an original midsize sedan for 'midsize' (4.9 x 1.86 x 1.45 m): wide chrome-barred grille, wide tail lamps in red pockets joined by a chrome strip.
+- New scripts/blender/homestead.py: an original minivan for 'minivan' (5.18 x 1.99 x 1.78 m): long glasshouse, sliding door rail, tall tail lamps, three seat rows.
+- IRONBARK=1 scripts/blender/fieldhand.py: the long-bed heavy-duty crew cab for 'crewcab' (5.9 x 2.03 x 1.95 m); the pickup script now sizes its bed, stations and shut lines from the car's length.
+- New scripts/blender/nightheron.py: the Night Heron reward car becomes an original dark super sedan (low roof, LED brow lamps over a wide black mouth, splitter, full-width tail light bar, diffuser and quad tips, black rims).
+- New scripts/blender/stockman.py: an original medium-duty box truck for 'truck' (7.6 x 2.4 x 3.3 m): short conventional cab with an upright windshield and five amber roof markers, tall black grille with chrome bars, square cargo box with a ribbed roll-up rear door, chassis rails, fuel tank, mud flaps, under-ride bar.
+- New scripts/blender/crosstown.py: an original low-floor city bus for 'citybus' (12.2 x 2.59 x 3.2 m): flat front with one big windshield under a glowing route sign, long dark window band, two curbside glass doors, roof air conditioning pod, rows of seats inside. kestrel.py side projections now start at SIDE_Y (wider bodies), and scripts/pack-model.mjs picks a coarser position step for models longer than 8.2 m so they fit int16.
+- New scripts/blender/larkfield.py: an original conventional school bus for 'schoolbus' (11.6 x 2.44 x 3.05 m, painted yellow by the game): short hood with a black grille and round lamps, upright windshield under a cap with red and amber flashers, a row of separate side windows, three black rub rails, a curbside door, a stop arm, a rear emergency door, bench seats inside.
+- New scripts/blender/plainsman.py: an original long-nose semi tractor for 'semi' (6.8 x 2.5 x 3.25 m): tall chrome-framed grille, long hood, cab with a sun visor and amber roof markers, sleeper under a roof fairing, twin chrome stacks, chrome fuel tanks, quarter fenders, mud flaps and a fifth wheel on the bare frame.
+- scripts/blender/brigham.py variants: PATROL=1 is the Brigham Patrol ('police'): white doors and roof as fixed livery (kestrel.py now has a 'livery' skin material, class LIVERY, that keeps its own color and still takes shut lines), a push bar, a spotlight and an antenna; the game's light bar still mounts on top. CAB=1 is the Brigham Cab ('taxi'): a pale roof sign and a black checker band on the doors.
+- authored.js loads them for 'van', 'convertible', 'crossover', 'midsize', 'minivan' and 'crewcab', 'nightheron', 'truck', 'citybus', 'schoolbus', 'semi', 'taxi' and 'police'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
+
+
+## 0.45.3 (2026-12-10): hidden developer teleport on the map
+Still wrong:
+- Not played on a phone. A tap on the water while on foot or driving lands on the nearest shore road (no boat is spawned); a boat tapped onto land goes to the nearest open water.
+What:
+- Asked for: the same five taps on the About version line that show the full reset now also turn on a developer teleport, and it stays on across reloads (`src/core/devtools.js`, localStorage `rustwater.devTools`; a full reset or "Turn off dev tools" in About takes it away). About shows the Developer tools and Full reset sections straight away once unlocked.
+- Full map (`src/ui/minimap.js` teleport option, `src/systems/mapui.js`): with the tools on, a tap anywhere drops the GPS pin and opens its card with TELEPORT; a pin's card has TELEPORT too. The card wraps to two rows so the name stays readable.
+- `game.teleportPlayer(x, z)` (`src/game.js`) with the pure planner `src/core/teleport.js`: on foot a road or sidewalk spot clear of buildings and water; driving a car or tank a road spot clear of buildings, props and every other vehicle's footprint, facing along the lane; a boat open water; a flying aircraft keeps height and speed over the tap; a grounded one is set down like a car. Refused inside a store ("Step outside first"). A wreck is left behind.
+- Tests: `test/teleport.test.js`. Browser check: `node scripts/teleport-shot.mjs` (car landed 9 m from the tap, on a road).
+## 0.45.2 (2026-12-10): the chase report, and cop wipeouts as highlights
+Still wrong:
+- Not played on a phone. The report is a toast line, not a card with a share button.
+What:
+- When a police chase of 10 s or more ends (lost them, a hideout, or busted), a line shows how it went 2.6 s after the police's own line: "Getaway 1:42  ★★★  ·  top 89 mph  ·  2 cops wiped out" (`src/core/chasereport.js`, `src/systems/chasereport.js`).
+- Two new records, on the Records page under Most Wanted: the longest getaway and the most police cars wiped out in one chase. A new record says so ("New record: longest getaway!"). Saved in the loop record without a new save version (`getaway`, `chaseWipes`; old saves read 0).
+- A police car wiped out near the player now keeps its replay as a highlight like a big jump or an escape: the REPLAY chip and CLIP to share (`src/systems/highlights.js`, `COP_WIPE_LABEL`).
+- Tests `test/chasereport.test.js`, `test/highlights.test.js`.
+
+## 0.45.1 (2026-12-10): the hidden minyan game looks and plays like Palmjacked
+Still wrong:
+- Not played on a phone. Proof is headless runs at 915x412 and 568x320 (`scripts/minyan-shot.mjs`), before and after pictures in project files hidden-spot/minigame-look/.
+- The scenes are still D's flat 2D drawings (now in the game's palette and light); they are not 3D.
+What:
+- D asked (2026-12-10) to make the hidden Forshay game more like the actual game, in graphics and controls (`public/minyan/`).
+- Controls: the d-pad is gone. A floating stick like the main game's on-foot stick (touch anywhere on the left 42 percent, drag; analog with a 15 percent dead zone, full speed at 46 px) drives the car and walks. The actions are round dark glass buttons at the bottom right (main action nearest the thumb, orange ring), firing on touch down. The campus map hides the stick so its buildings can be tapped. Keys still work.
+- Look: the stage fills the screen; Kavana, Cash and Patience are glass pills like the POINTS pill, Map and Exit are round glass buttons like Pause, toasts and dialogs are glass pills with a gold or teal edge, cards are the menu sheet with a gold-to-coral title and the teal Deco rule. On a wide phone the meters and buttons sit in the side bars so the picture's own labels stay clear. In the picture: Outfit text, palms among the trees, a gloss on every car, and a warm top-left light with a purple vignette (skipped on Low, where the glass also drops its blur).
+## 0.45.0 (2026-12-10): Marlow, Sunchaser, Fieldhand pickup and Tidewinder built in Blender
+What:
+- New scripts/blender/marlow.py: an original modern compact sedan for the 'compact' spec (4.63 x 1.76 x 1.43 m): a closed nose with a full-width LED light line, a fastback roof, flush black handles, dark aero wheels, a full-width tail light strip. About 34k triangles with wheels.
+- New scripts/blender/sunchaser.py: the Sunchaser reward car gets its own original front-engine grand tourer (4.8 x 1.95 x 1.35 m): long low hood, cabin set back, fastback over wide hips, slim swept lamp blades, a big mouth with a bar, fender vents, twin-blade tail lamps, quad tips, black wheels.
+- New scripts/blender/fieldhand.py: an original crew-cab pickup (5.3 x 2.0 x 1.85 m) with a real open bed (boolean cut, front wall), wide chrome-bar grille, step bumpers. TIDEWINDER=1 builds the reward truck: black bumpers and wheels, a roof LED light bar and a bed roll bar.
+- On High the two nearest traffic cars (inside 16 m, with hysteresis) also draw their Blender model when one exists (graphics.js heroNear, vehiclemesh.js); Low and Normal unchanged, so the Low triangle and draw budgets do not move.
+- kestrel.py drops arch cutter end caps if the exact boolean keeps them (seen once on the Sunchaser).
+- authored.js loads them for 'compact', 'sunchaser', 'pickup' and 'tidewinder'; test/authored.test.js checks size, wheels and budget; docs/ASSET_LICENSES.md lists it.
 
 ## 0.44.0 (2026-12-10): Redtail muscle coupe and Ghostwake 80s wedge built in Blender
 Still wrong:

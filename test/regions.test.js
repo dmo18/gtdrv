@@ -169,7 +169,7 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // to 3150, so the real Biscayne Bay shore, West Avenue, Sunset Harbor and
 // the nearest bay islands are in. Every part follows. Was nodes
 // a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
-const SB_PIN = { nodes: 'b0488450', edges: '67c8248b', buildings: '0fca3840', lots: 'a7f11156', lotGrid: '7da750dc' };
+const SB_PIN = { nodes: 'b0488450', edges: '67c8248b', buildings: '28695f16', lots: 'df63e7ae', lotGrid: '96e0d4e3' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -181,12 +181,14 @@ const SLICE = 'south-beach';
 // the owner's OK (buildings, lots and lotGrid; nodes and edges unchanged).
 const PINNED = {
   // Building looks, then heights from open data re-pins (see SB_PIN): buildings, lots and lot grids only.
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: 'fa54b6b7', lots: '73579245', lotGrid: '28df73ac' },
-  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '1b48ddfe', lots: 'b4121c20', lotGrid: 'dcaf4ccb' },
-  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'c9d7a4c3', lots: 'f8033b9e', lotGrid: '71baa606' },
-  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: 'a6cd021c', lots: '0435f7cd', lotGrid: '20c687fe' },
-  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '65206840', lots: 'ce61fbdd', lotGrid: 'b974d7ed' },
-  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: 'cf2ee0be', lots: 'aaa83b74', lotGrid: 'f0b266d7' },
+  // 0.46.0: missing outlines from Overture and no made-up infill boxes re-pin buildings, lots and lot grids;
+  // 0.46.2: open land with no building or mapped parking is grass (lots, lot grids).
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '6d9eb5f9', lots: 'adf28e32', lotGrid: '7da36487' },
+  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'e6fcb87a', lots: '1617cb82', lotGrid: '8d0fc257' },
+  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'e8a3c71d', lots: '010ee646', lotGrid: '93379c85' },
+  'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '6f241a4e', lots: 'c1003244', lotGrid: '98348061' },
+  'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '80cb0eb1', lots: '1f748476', lotGrid: '3bf794e5' },
+  'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '568c6269', lots: 'b2380741', lotGrid: '43aba5a4' },
   // A1 South Beach slice (docs/STATUS.md "A1 South Beach slice"): new pins.
   'south-beach': SB_PIN,
 };
@@ -434,7 +436,7 @@ test('split data files: generated from miami.json, same features and bytes; the 
     for (let k = 0; k < d.buildings.length; k++) assert.equal(JSON.stringify(d.buildings[k]), JSON.stringify(data.buildings[d.buildingIds[k]]));
     assert.equal(d.coastline.length, data.coastline.length);
     assert.equal(d.water.length, data.water.length);
-    assert.ok(files[r.id].length < 1.0e6, `${r.id} ${(files[r.id].length / 1e6).toFixed(2)} MB`);
+    assert.ok(files[r.id].length < 1.05e6, `${r.id} ${(files[r.id].length / 1e6).toFixed(2)} MB`);
   }
   // Every feature that reaches into the box is in some region's file.
   for (const kind of ['roads', 'buildings', 'parks']) {

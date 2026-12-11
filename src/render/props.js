@@ -404,6 +404,43 @@ function leafy(B, r, cx, cy, cz, rx, ry, rz, color, segs, rings, jit) {
   }
 }
 
+// Leaf cards round a canopy: n small pictures of a leaf cluster (atlas
+// rect r, clear between the leaves) on the crown's shell (center cx, cy,
+// cz, half sizes rx, ry, rz), each turned about its own axis and tilted
+// out of the shell, so the crown's edge is a ragged fringe of leaves, not
+// the facets of its clumps. More of them on top, fewer under the crown;
+// the lower ones darker. Two triangles each (the detail material is
+// double sided). size: a card's half width.
+function leafCards(B, r, n, rng, cx, cy, cz, rx, ry, rz, color, size) {
+  if (!r) return;
+  for (let i = 0; i < n; i++) {
+    // A spiral over the shell, from the top down to a little under the middle.
+    const up = 1 - ((i + 0.5) / n) * 1.35;
+    const ring = Math.sqrt(Math.max(0, 1 - up * up));
+    const a = i * 2.39996 + rng.range(-0.3, 0.3);
+    const dx = Math.cos(a) * ring, dy = up, dz = Math.sin(a) * ring;
+    const k = rng.range(0.9, 1.04);
+    const px = cx + dx * rx * k, py = cy + dy * ry * k, pz = cz + dz * rz * k;
+    // A frame on the shell: t round it, b up along it, the normal out.
+    let tx = -dz, tz = dx;
+    const tl = Math.hypot(tx, tz);
+    if (tl < 1e-3) { tx = 1; tz = 0; } else { tx /= tl; tz /= tl; }
+    const bx = -dy * tz, by = dz * tx - dx * tz, bz = dy * tx;
+    // Turned about the normal, then tilted out about t.
+    const spin = rng.range(0, TAU), cs = Math.cos(spin), sn = Math.sin(spin);
+    let ux = tx * cs + bx * sn, uy = by * sn, uz = tz * cs + bz * sn;
+    let vx = -tx * sn + bx * cs, vy = by * cs, vz = -tz * sn + bz * cs;
+    const tilt = rng.range(0.35, 0.8), ct = Math.cos(tilt), st = Math.sin(tilt);
+    vx = vx * ct + dx * st; vy = vy * ct + dy * st; vz = vz * ct + dz * st;
+    const s = size * rng.range(0.8, 1.2);
+    ux *= s; uy *= s; uz *= s; vx *= s; vy *= s; vz *= s;
+    const shade = (0.78 + 0.3 * (dy * 0.5 + 0.5)) * rng.range(0.92, 1.08);
+    B.quad(px - ux - vx, py - uy - vy, pz - uz - vz, px + ux - vx, py + uy - vy, pz + uz - vz,
+      px + ux + vx, py + uy + vy, pz + uz + vz, px - ux + vx, py - uy + vy, pz - uz + vz,
+      color, dx, dy, dz, r.u0, r.v0, r.u1, r.v1, shade);
+  }
+}
+
 // One round canopy: every foliage normal leans toward the direction from
 // the canopy's center (cx, cy, cz; ry its half height), so the clumps
 // light as one soft ball instead of a heap of facets, and the side away
@@ -445,8 +482,11 @@ function makeMiamiTemplates(rng, R) {
       const up = (i + 0.5) / n;
       const ring = Math.sqrt(1 - up * up * 0.75);
       const r = rng.range(0.1, 0.135) * (1.1 - up * 0.3);
-      leafy(f, R.leaves, Math.cos(a) * rad * ring, th + 0.22 + up * 0.24, Math.sin(a) * rad * ring, r, r * 0.8, r, hexShade(LEAF[(v + i) % LEAF.length], rng.range(0.9, 1.12) * (0.9 + up * 0.18)), 6, 4, jit);
+      leafy(f, R.leaves, Math.cos(a) * rad * ring, th + 0.22 + up * 0.24, Math.sin(a) * rad * ring, r * 0.88, r * 0.72, r * 0.88, hexShade(LEAF[(v + i) % LEAF.length], rng.range(0.9, 1.12) * (0.9 + up * 0.18)), 6, 4, jit);
     }
+    // A fringe of leaf cards over the clumps (0.46.1): a leafy edge.
+    // (Its own number stream: the other templates' draws stay as they were.)
+    leafCards(f, R.leafcard, 46, createRng(9091 + v), 0, th + 0.34, 0, rad + 0.12, 0.22, rad + 0.12, hexShade(g, 0.95), 0.11);
     roundCanopy(f, 0, 0, th + 0.34, 0, 0.7);
     T.canopies.push(t);
     T.foliage.push(f);
@@ -481,6 +521,7 @@ function makeLotTemplates(rng, R) {
       const r = rng.range(0.13, 0.16);
       leafy(f, R.leaves, Math.cos(a) * 0.14, th + 0.3 + (i % 2) * 0.15, Math.sin(a) * 0.14, r, r * 0.95, r, hexShade(LEAF[(v + i * 3) % LEAF.length], rng.range(0.95, 1.15)), 5, 3, jit);
     }
+    leafCards(f, R.leafcard, 24, createRng(9191 + v), 0, th + 0.36, 0, 0.31, 0.26, 0.31, hexShade(g, 0.95), 0.11);
     roundCanopy(f, 0, 0, th + 0.36, 0, 0.75);
     T.canopies.push(t);
     T.foliage.push(f);
@@ -576,6 +617,8 @@ function farCanopy(trunk, crown, tint, R, rng, distant = false) {
   }
   leafy(B, R.leaves, c.c[0] - c.r[0] * 0.08, c.c[1] - c.r[1] * 0.05, c.c[2] + c.r[2] * 0.06, c.r[0] * 0.86, c.r[1] * 0.92, c.r[2] * 0.86, col, 6, 4, jit);
   leafy(B, R.leaves, c.c[0] + c.r[0] * 0.3, c.c[1] + c.r[1] * 0.25, c.c[2] - c.r[2] * 0.25, c.r[0] * 0.6, c.r[1] * 0.62, c.r[2] * 0.6, hexShade(col, 1.06), 5, 3, jit);
+  // (0.46.2) A few big leaf cards: a leafy edge, not two balls (20 triangles).
+  leafCards(B, R.leafcard, 10, createRng(9291 + Math.round(c.r[0] * 1000)), c.c[0], c.c[1], c.c[2], c.r[0] * 0.95, c.r[1] * 0.9, c.r[2] * 0.95, hexShade(col, 0.9), Math.max(c.r[0], c.r[2]) * 0.42);
   roundCanopy(B, n0, c.c[0], c.c[1], c.c[2], 0.8);
   return B;
 }

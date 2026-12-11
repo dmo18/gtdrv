@@ -7,8 +7,8 @@ const CSS = `
   --rw-text: #FFF6E8;
   --rw-dim: rgba(225, 212, 240, 0.72);
   /* Palmjacked: deep purple glass, see-through enough to keep the road visible */
-  --rw-panel: rgba(26, 13, 51, 0.5);
-  --rw-panel-edge: rgba(255, 255, 255, 0.3);
+  --rw-panel: rgba(16, 9, 32, 0.44);
+  --rw-panel-edge: rgba(255, 255, 255, 0.2);
   --rw-sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px));
   --rw-sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px));
   --rw-st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
@@ -63,10 +63,10 @@ const CSS = `
 /* floating steering slider (car, style 'slider'): rests in the steering slot (docs/REVAMP.md 6.5) */
 .rw-pad {
   position: absolute; left: 0; top: 0; width: var(--slot); height: 56px; border-radius: 28px;
-  background: var(--rw-panel); border: 1.5px solid var(--rw-panel-edge);
+  background: var(--rw-panel); border: 1px solid var(--rw-panel-edge);
   opacity: 0.7; pointer-events: none; transition: opacity 0.12s;
 }
-.rw-pad.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.35); }
+.rw-pad.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 12px rgba(255, 138, 43, 0.3); }
 .rw-pad::before, .rw-pad::after {
   content: ""; position: absolute; top: 50%; width: 0; height: 0; margin-top: -6px;
   border: 6px solid transparent;
@@ -76,8 +76,8 @@ const CSS = `
 .rw-pad .rw-knob { left: 50%; top: 50%; margin: -20px 0 0 -20px; width: 40px; height: 40px; }
 
 /* steering arrow pads (style 'buttons'): two 72 square buttons, 8 apart, bottom of the slot */
-.rw-btn.rw-steerbtn { width: var(--sbtn); height: var(--sbtn); border-radius: 20px; bottom: calc(var(--rw-sb) + var(--sgap)); }
-.rw-btn.rw-steerbtn svg { width: 36px; height: 36px; stroke-width: 2.6; }
+.rw-btn.rw-steerbtn { width: var(--sbtn); height: var(--sbtn); border-radius: 16px; bottom: calc(var(--rw-sb) + var(--sgap)); }
+.rw-btn.rw-steerbtn svg { width: 32px; height: 32px; stroke-width: 1.8; }
 .rw-sleft { left: calc(var(--rw-sl) + 16px); }
 .rw-sright { left: calc(var(--rw-sl) + 16px + var(--sbtn) + 8px); }
 
@@ -101,17 +101,17 @@ const CSS = `
 /* floating 2-axis stick (foot, plane, heli, tank): rests in the steering slot */
 .rw-stick {
   position: absolute; left: 0; top: 0; width: 128px; height: 128px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(12, 16, 22, 0.2) 0 38%, var(--rw-panel) 39%); border: 1.5px solid var(--rw-panel-edge);
+  background: radial-gradient(circle, rgba(12, 16, 22, 0.2) 0 38%, var(--rw-panel) 39%); border: 1px solid var(--rw-panel-edge);
   opacity: 0.7; pointer-events: none; transition: opacity 0.12s;
 }
-.rw-stick.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.35); }
-.rw-stick.rw-sprint { border-color: var(--rw-accent); box-shadow: 0 0 0 3px rgba(255, 138, 43, 0.6), 0 0 16px var(--rw-accent-soft); }
+.rw-stick.rw-active { opacity: 1; border-color: var(--rw-accent-hi); box-shadow: 0 0 12px rgba(255, 138, 43, 0.3); }
+.rw-stick.rw-sprint { border-color: var(--rw-accent); box-shadow: 0 0 16px var(--rw-accent-soft); }
 .rw-stick .rw-knob { left: 50%; top: 50%; margin: -26px 0 0 -26px; width: 52px; height: 52px; }
 
 .rw-knob {
   position: absolute; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 38% 32%, #ffb488, var(--rw-accent) 72%);
-  border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 /* buttons: the box is the hit area; the .rw-face inside is what you see */
@@ -119,23 +119,23 @@ const CSS = `
   position: absolute; pointer-events: auto; display: block; padding: 0; margin: 0;
   width: 58px; height: 58px; border-radius: 50%; background: transparent; color: var(--rw-text);
   border: 0; outline: none;
-  font: 700 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0.05em;
+  font: 600 10px/1 "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0.14em; text-transform: uppercase;
 }
 /* 0.13.7: the face fills the hit box (a full circle or pedal), dark glass with a thin light edge;
-   pressed: accent fill and a ring around it */
+   pressed: accent fill and a soft glow. 0.47 slim pass: hairline edge, flat glass, no bevel, small tracked caps. */
 .rw-face {
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: var(--rw-panel); border: 1.5px solid var(--rw-panel-edge);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--rw-panel); border: 1px solid var(--rw-panel-edge);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.16);
   transition: inset 0.1s ease-out, opacity 0.12s ease-out, background-color 0.08s, border-color 0.08s, box-shadow 0.12s ease-out;
 }
-.rw-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
-.rw-btn span { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.rw-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+.rw-btn span { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
 .rw-btn:focus-visible .rw-face { outline: 2px solid #fff; outline-offset: 3px; }
 .rw-btn.rw-down .rw-face {
-  background: rgba(255, 138, 43, 0.82); border-color: #ffd7bf;
-  box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.45), 0 2px 12px rgba(0, 0, 0, 0.3);
+  background: rgba(255, 138, 43, 0.82); border-color: rgba(255, 228, 205, 0.9);
+  box-shadow: 0 0 14px rgba(255, 138, 43, 0.45);
 }
 .rw-off { display: none !important; }
 
@@ -145,10 +145,10 @@ const CSS = `
 .rw-pri.rw-down .rw-face, .rw-pri:focus-visible .rw-face { inset: 0; opacity: 1; }
 .rw-full .rw-pri .rw-face { inset: 0; opacity: 1; }
 
-.rw-pedal { width: var(--pw); height: var(--ph); border-radius: 20px; font-size: 12px; }
+.rw-pedal { width: var(--pw); height: var(--ph); border-radius: 16px; font-size: 11px; }
 .rw-pedal .rw-face { gap: 6px; }
-.rw-pedal svg { width: 26px; height: 26px; }
-.rw-pedal.rw-gas .rw-face { border-color: rgba(242, 141, 85, 0.9); background: linear-gradient(180deg, rgba(255, 138, 43, 0.34), rgba(12, 16, 22, 0.5)); }
+.rw-pedal svg { width: 24px; height: 24px; }
+.rw-pedal.rw-gas .rw-face { border-color: rgba(255, 138, 43, 0.75); background: rgba(255, 138, 43, 0.16); color: #FFE1C7; }
 .rw-pedal.rw-gas.rw-down .rw-face { background: rgba(255, 138, 43, 0.88); }
 
 /* per-mode groups: a gated element shows only in the modes it lists */
@@ -198,7 +198,7 @@ const CSS = `
 .rw-enter.rw-dim { opacity: 0.32; filter: grayscale(0.8); pointer-events: none; }
 .rw-more { --x: var(--mx); --y: var(--my); width: var(--ew); height: var(--ew); }
 .rw-full .rw-more { display: none; }
-.rw-touch.rw-fan-open .rw-more .rw-face { background: rgba(255, 138, 43, 0.82); border-color: #ffd7bf; opacity: 1; box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.45); }
+.rw-touch.rw-fan-open .rw-more .rw-face { background: rgba(255, 138, 43, 0.82); border-color: rgba(255, 228, 205, 0.9); opacity: 1; box-shadow: 0 0 14px rgba(255, 138, 43, 0.45); }
 /* extra primaries other systems register without a slot (GARAGE, TALK): the BOOST cell above MORE
    (docs/REVAMP.md 6.12). BOOST hides while one shows; a second one waits; the cell above is never used. */
 .rw-extra { --x: var(--mx); --y: calc(var(--my) + 64px); width: var(--ew); height: var(--ew); }
@@ -209,7 +209,7 @@ const CSS = `
 /* BOOST: the cell above MORE (915x412: 843, 116; 780x360: 716, 88) */
 .rw-slot-boost { --x: var(--mx); --y: calc(var(--my) + 64px); width: var(--ew); height: var(--ew); }
 .rw-slot-boost .rw-face { border-color: rgba(255, 190, 90, 0.9); color: #ffe1b8; }
-.rw-slot-boost.rw-down .rw-face { background: rgba(255, 150, 40, 0.88); color: #fff; box-shadow: 0 0 0 3px rgba(255, 170, 60, 0.5), 0 0 14px rgba(255, 150, 40, 0.7); }
+.rw-slot-boost.rw-down .rw-face { background: rgba(255, 150, 40, 0.88); color: #fff; box-shadow: 0 0 16px rgba(255, 150, 40, 0.6); }
 .rw-slot-run { --x: calc(8px + var(--pw) + 12px); --y: 8px; width: var(--pw); height: var(--ph); border-radius: 20px; }
 .rw-slot-run .rw-face { gap: 6px; }
 .rw-a-detonate .rw-face { border-color: rgba(255, 120, 90, 0.95); animation: rw-pulse 0.9s ease-in-out infinite; }
@@ -245,8 +245,8 @@ const CSS = `
 .rw-slot-gun svg, .rw-slot-cannon svg { width: 28px; height: 28px; }
 .rw-mode-tank .rw-exit { --x: 16px; --y: 108px; }
 .rw-slot-gun .rw-face, .rw-slot-cannon .rw-face { border-color: rgba(255, 120, 96, 0.85); background: rgba(120, 28, 20, 0.5); }
-.rw-slot.rw-down .rw-face { background: rgba(226, 70, 48, 0.86); border-color: #ffd7bf; box-shadow: 0 0 0 3px rgba(255, 110, 80, 0.45); }
-.rw-slot.rw-on .rw-face { background: rgba(226, 46, 31, 0.86); border-color: #ffd7bf; box-shadow: 0 0 0 3px rgba(255, 90, 60, 0.5), 0 0 12px rgba(255, 70, 50, 0.7); }
+.rw-slot.rw-down .rw-face { background: rgba(226, 70, 48, 0.86); border-color: rgba(255, 228, 205, 0.9); box-shadow: 0 0 14px rgba(255, 110, 80, 0.45); }
+.rw-slot.rw-on .rw-face { background: rgba(226, 46, 31, 0.86); border-color: rgba(255, 228, 205, 0.9); box-shadow: 0 0 16px rgba(255, 70, 50, 0.6); }
 .rw-slot .rw-face::after {
   content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; opacity: 0;
   background: conic-gradient(#ffb48a calc(var(--ring, 0) * 1turn), rgba(0, 0, 0, 0.25) 0);
@@ -360,7 +360,7 @@ const CSS = `
 }
 .rw-ww-slice svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ww-slice.rw-cur { border-color: rgba(255, 255, 255, 0.28); }
-.rw-ww-slice.rw-sel { background: var(--rw-accent); border-color: #ffd7bf; transform: scale(1.14); box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.4); }
+.rw-ww-slice.rw-sel { background: var(--rw-accent); border-color: rgba(255, 228, 205, 0.9); transform: scale(1.14); box-shadow: 0 0 0 3px rgba(242, 141, 85, 0.4); }
 .rw-ww-label {
   position: absolute; left: 50%; top: 50%; width: 84px; transform: translate(-50%, -50%);
   text-align: center; font: 700 11px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--rw-text);
@@ -368,17 +368,17 @@ const CSS = `
 .rw-ww-cancel .rw-ww-label { color: #ff9c86; }
 
 /* combat: FIRE takes the GAS rect on foot, LOCK and the reload chip share the LOCK rect */
-.rw-btn.rw-fire { --x: 8px; --y: 8px; width: var(--pw); height: var(--ph); border-radius: 20px; font-size: 12px; }
+.rw-btn.rw-fire { --x: 8px; --y: 8px; width: var(--pw); height: var(--ph); border-radius: 16px; font-size: 11px; }
 .rw-btn.rw-fire .rw-face, .rw-btn.rw-dbfire .rw-face {
-  background: linear-gradient(180deg, rgba(196, 48, 34, 0.5), rgba(90, 20, 14, 0.5)); border: 1.5px solid rgba(255, 130, 105, 0.92);
+  background: rgba(196, 48, 34, 0.24); border: 1px solid rgba(255, 130, 105, 0.75);
 }
-.rw-btn.rw-fire svg { width: 32px; height: 32px; }
+.rw-btn.rw-fire svg { width: 28px; height: 28px; }
 .rw-btn.rw-dbfire { font-size: 11px; }
 .rw-btn.rw-dbfire svg { width: 26px; height: 26px; }
-.rw-btn.rw-fire.rw-down .rw-face, .rw-btn.rw-dbfire.rw-down .rw-face { background: rgba(226, 70, 48, 0.88); border-color: #ffd7bf; box-shadow: 0 0 0 3px rgba(255, 110, 80, 0.45); }
+.rw-btn.rw-fire.rw-down .rw-face, .rw-btn.rw-dbfire.rw-down .rw-face { background: rgba(226, 70, 48, 0.85); border-color: rgba(255, 228, 205, 0.9); box-shadow: 0 0 14px rgba(255, 110, 80, 0.45); }
 .rw-fire-mag { position: absolute; right: 10%; top: 8%; font: 800 11px/1 system-ui, sans-serif; color: #ffe2cc; font-variant-numeric: tabular-nums; }
 .rw-dbfire .rw-fire-mag { right: 14%; top: 12%; }
-.rw-lock.rw-on .rw-face { background: rgba(226, 70, 48, 0.82); border-color: #ffd7bf; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 110, 80, 0.45); }
+.rw-lock.rw-on .rw-face { background: rgba(226, 70, 48, 0.82); border-color: rgba(255, 228, 205, 0.9); opacity: 1; box-shadow: 0 0 14px rgba(255, 110, 80, 0.45); }
 /* ammo panel: HUD Full only, under the score; a display (reload is RELOAD in the fan or the chip) */
 .rw-btn.rw-ammo { right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 60px); width: 160px; height: 40px; border-radius: 6px; pointer-events: none; }
 .rw-ammo .rw-face {
@@ -431,13 +431,13 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-minimap {
   display: block; width: 100%; aspect-ratio: 1; height: auto; border-radius: 50%; cursor: pointer;
   pointer-events: auto; touch-action: none;
-  background: rgba(24, 18, 15, 0.7); border: 3px solid var(--rw-accent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  background: rgba(24, 18, 15, 0.7); border: 1.5px solid var(--rw-accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 .rw-minimap:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .rw-pill {
-  background: rgba(10, 14, 20, 0.64); color: #fff; border-radius: 8px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: rgba(12, 8, 24, 0.62); color: #fff; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 /* speed: always 8 px right of the minimap (also when it is grown); a craft only */
@@ -446,7 +446,7 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   width: 88px; height: 44px; padding: 3px 6px 0; text-align: center; overflow: hidden;
 }
 .rw-speedbox.rw-none, .rw-prompt.rw-none { display: none; }
-.rw-speed { font-size: 28px; font-weight: 800; line-height: 34px; height: 34px; }
+.rw-speed { font-size: 28px; font-weight: 600; line-height: 34px; height: 34px; }
 .rw-speed small { font-size: 11px; font-weight: 700; margin-left: 3px; letter-spacing: 0.06em; }
 .rw-vehbar { position: absolute; left: 6px; right: 6px; bottom: 4px; width: auto; height: 4px; }
 .rw-hpmeter {
@@ -527,7 +527,7 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 
 /* score and combo: right aligned, left of the pause button */
 .rw-tr { position: absolute; right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 8px); width: 160px; }
-.rw-money { height: 28px; padding: 0 8px; text-align: right; font-size: 17px; font-weight: 800; line-height: 28px; letter-spacing: 0.02em; }
+.rw-money { height: 28px; padding: 0 8px; text-align: right; font-size: 17px; font-weight: 600; line-height: 28px; letter-spacing: 0.02em; }
 /* the score is the currency (systems/wallet.js): the word POINTS, and smaller digits from a billion up */
 .rw-score.rw-points::before { content: "POINTS"; float: left; font-size: 8px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
 .rw-score.rw-long { font-size: 13px; letter-spacing: 0; }
