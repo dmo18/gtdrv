@@ -33,6 +33,16 @@ const CSS = `
 .rw-story-medal.rw-m-silver { color: #dfe6ee; }
 .rw-story-medal.rw-m-bronze { color: #e0a070; }
 .rw-story-res { font-size: 13px; color: rgba(246, 239, 230, 0.9); margin-top: 2px; }
+/* The compact medal while the car moves (QA report 0.48.2, PJ-0482-01): the medal and the mission's
+   name in SKIP's place under the points pill, clear of the road ahead, the stack and every control.
+   Time and what you got wait for the full card (the car still). A tap closes it. */
+.rw-story-result.rw-story-mini { left: auto; top: calc(var(--rw-st) + 44px); right: calc(env(safe-area-inset-right, 0px) + 84px); transform: none;
+  width: auto; max-width: 108px; padding: 4px 8px 5px; border-radius: 12px; border-top-width: 3px; text-align: right; }
+.rw-story-mini h2 { margin: 0; font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-story-mini .rw-story-medal { font-size: 14px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-story-mini .rw-story-res { display: none; }
+/* Full HUD mode shows the ammo panel in that place: the medal goes under it. */
+.rw-touch.rw-full ~ .rw-story-result.rw-story-mini { top: calc(var(--rw-st) + 106px); }
 /* SKIP sits under the points pill, clear of the road ahead and of every control (docs/PLAYTEST.md 2). */
 .rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer;
   min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 12px; touch-action: manipulation;
@@ -43,12 +53,14 @@ const CSS = `
   .rw-story-go { min-height: 48px; font-size: 17px; min-width: 80px; }
   .rw-story-result { padding: 8px 12px; }
   .rw-story-medal { font-size: 22px; }
+  .rw-story-result.rw-story-mini { padding: 3px 8px 4px; }
+  .rw-story-mini .rw-story-medal { font-size: 13px; }
 }
 `;
 
 /**
  * handlers: { onStart(), onSkip(), onClose() }. Returns
- * { brief(info) | hideBrief(), result(info) | hideResult(), skip(on), briefOn, resultOn }
+ * { brief(info) | hideBrief(), result(info) | hideResult(), mini(on), skip(on), briefOn, resultOn, miniOn }
  * or null when there is no document.
  */
 export function createStoryCard(uiRoot, handlers = {}) {
@@ -100,7 +112,7 @@ export function createStoryCard(uiRoot, handlers = {}) {
   skip.setAttribute('aria-label', 'Skip this part (bronze at best)');
   press(skip, handlers.onSkip);
 
-  const st = { brief: false, result: false, skip: false };
+  const st = { brief: false, result: false, skip: false, mini: false };
   return {
     get briefOn() { return st.brief; },
     get resultOn() { return st.result; },
@@ -136,6 +148,15 @@ export function createStoryCard(uiRoot, handlers = {}) {
       result.classList.add('rw-story-off');
       st.result = false;
     },
+    /** The compact medal (true: the car moves) or the full card. */
+    mini(on) {
+      const v = !!on;
+      if (v === st.mini) return;
+      st.mini = v;
+      result.classList.toggle('rw-story-mini', v);
+      result.setAttribute('aria-label', v ? 'Close the medal (full result when the car stops)' : 'Close the result');
+    },
+    get miniOn() { return st.mini; },
     skip(on) {
       const v = !!on;
       if (v === st.skip) return;

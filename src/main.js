@@ -4,7 +4,7 @@ import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress } from './core/save.js';
-import { takeTravelNote } from './core/travel.js';
+import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
 import { setPaintQuality } from './render/vehiclemats.js';
 import { setTextureCap } from './render/textures.js';
@@ -168,6 +168,24 @@ function fadeVeil() {
       el.remove();
     },
   };
+}
+
+// Under the veil after Continue or travel: a few drawn frames and a moment
+// of play (the HUD shows the saved points) and some traffic round the player
+// (core/travel.js arrivalReady; QA report 0.48.2 saw 0 points and an empty street).
+function arrivalDrawn(game) {
+  const t0 = performance.now();
+  // Frames the game drew since play began (a waiting animation frame is not a drawn one).
+  const f0 = game.drawn | 0, s0 = game.time || 0;
+  return new Promise((resolve) => {
+    const tick = () => {
+      const p = game.player;
+      const cars = p ? carsNear(game.vehicles, p.x, p.z, p.vehicle) : 0;
+      if (arrivalReady((game.drawn | 0) - f0, (game.time || 0) - s0, cars, performance.now() - t0)) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 // Best effort: go full screen and lock sideways. Not every browser allows it.
@@ -370,6 +388,7 @@ async function startUp() {
     else if ((link || traveled) && game.session.arrive) game.session.arrive(link);
     start(game);
     if (!ok && game.hud && game.hud.toast) game.hud.toast(link ? 'Arrived at the start place' : 'Could not restore your place', 3);
+    await arrivalDrawn(game);
     await veil.to(0);
     veil.remove();
   }

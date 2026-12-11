@@ -1233,11 +1233,16 @@ export function buildRealCity(city, collision, opts = {}) {
   }
 
   // ---- The streamer: called every drawn frame with the camera. ----
-  let job = null, jobTile = null;
+  let job = null, jobTile = null, jobUrgent = false;
   // Tiles to draw again (a street or lot prop broke or stood again; props.js
   // and lotmesh.js leave a broken one out), and the breaks not yet back.
   const stale = new Uint8Array(NT);
   const brokenAt = [];
+  // A shown tile stale from a break goes before every new tile (QA report
+  // 0.48.2, PJ-REG-03): new tiles kept coming first while the street
+  // streamed in, so a sheared lamp stood drawn for seconds while the car
+  // drove through it. stale 2: such a tile.
+  const URGENT = 2;
   // The staged first draw (REVEAL). `held` lists the meshes of shown tiles
   // that have not been drawn yet. One that should be drawn now and does
   // not fit the frame's allowance waits on no layer (so neither the view
@@ -1328,11 +1333,11 @@ export function buildRealCity(city, collision, opts = {}) {
   function propBreak(x, z) {
     const k = tileOf(x, z);
     if (k < 0 || k >= NT) return;
-    if (tiles[k].group) stale[k] = 1;
+    if (tiles[k].group) stale[k] = URGENT;
     brokenAt.push({ x, z, k });
     const kb = beachTileAt(x, z);
     if (kb >= 0 && kb < NT && kb !== k) {
-      if (tiles[kb].group) stale[kb] = 1;
+      if (tiles[kb].group) stale[kb] = URGENT;
       brokenAt.push({ x, z, k: kb });
     }
   }
@@ -1410,7 +1415,7 @@ export function buildRealCity(city, collision, opts = {}) {
     lastCam.x = x;
     lastCam.y = camera.position.y;
     lastCam.z = z;
-    let changed = false, best = null, bd = Infinity, near = 0, redo = null;
+    let changed = false, best = null, bd = Infinity, near = 0, redo = null, urgent = null;
     // Broken props standing again: their tiles are drawn again with them.
     for (let i = brokenAt.length - 1; i >= 0; i--) {
       const p = brokenAt[i];
@@ -1458,6 +1463,7 @@ export function buildRealCity(city, collision, opts = {}) {
         if (show) {
           near++;
           if (stale[k] && !redo && t !== jobTile) redo = t;
+          if (stale[k] === URGENT && !urgent && t !== jobTile) urgent = t;
           const mid = d > (t.mid ? midR - LOD.hyst / 2 : midR);
           if (mid !== t.mid) {
             t.mid = mid;
@@ -1495,12 +1501,21 @@ export function buildRealCity(city, collision, opts = {}) {
     // A tile in view without its detail gets more time (CATCH_MS), one
     // just ahead at least SOON_MS.
     stats.behind = behind;
-    const budget = budgetMs === Infinity ? Infinity : hold ? budgetMs : behind ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
+    const budget = budgetMs === Infinity ? Infinity : urgent || (jobTile && jobUrgent) ? Math.max(budgetMs, CATCH_MS) : hold ? budgetMs : behind ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
     const t0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
     while (now() - t0 < budget) {
+      if (!job && urgent) {
+        // A sheared prop's tile first (its broken lamp leaves the street now).
+        stale[urgent.k] = 0;
+        jobTile = urgent;
+        jobUrgent = true;
+        job = tileJob(urgent, budgetMs !== Infinity);
+        urgent = null;
+      }
       if (!job) {
+        jobUrgent = false;
         if (!best || (budgetMs === Infinity && bd >= reach)) {
           // Nothing new to build: a shown tile whose props changed.
           if (!redo) break;

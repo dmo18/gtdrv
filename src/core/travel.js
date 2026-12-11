@@ -243,3 +243,35 @@ export function takeTravelNote(storage, mapId) {
   }
   return out;
 }
+
+// The arrival after travel or Continue (QA report 0.48.2, item 4): the
+// black veil lifted before the game had stepped in the new place, so the
+// street showed for a moment with 0 points (the HUD's points come from a
+// step) and no traffic. The veil now waits for ARRIVE_FRAMES drawn frames,
+// ARRIVE_PLAY_S of simulated play and ARRIVE_CARS cars near the player;
+// after ARRIVE_MAX_MS only for the frames and the play, and after
+// ARRIVE_HARD_MS for nothing (a page that cannot draw still gets its view).
+export const ARRIVE_FRAMES = 3;
+export const ARRIVE_PLAY_S = 0.2;
+export const ARRIVE_CARS = 4;
+export const ARRIVE_NEAR = 120; // m
+export const ARRIVE_MAX_MS = 1500;
+export const ARRIVE_HARD_MS = 6000;
+/** True when the veil can lift: `frames` drawn and `played` s simulated since play began, `cars` near, `ms` waited. */
+export function arrivalReady(frames, played, cars, ms) {
+  if (ms >= ARRIVE_HARD_MS) return true;
+  if (frames < ARRIVE_FRAMES || !(played >= ARRIVE_PLAY_S)) return false;
+  return cars >= ARRIVE_CARS || ms >= ARRIVE_MAX_MS;
+}
+/** Cars (not the player's, not removed) within ARRIVE_NEAR of (x, z). */
+export function carsNear(vehicles, x, z, mine = null) {
+  let n = 0;
+  if (!vehicles) return 0;
+  for (let i = 0; i < vehicles.length; i++) {
+    const c = vehicles[i];
+    if (!c || c === mine || c.removed) continue;
+    const dx = c.x - x, dz = c.z - z;
+    if (dx * dx + dz * dz < ARRIVE_NEAR * ARRIVE_NEAR) n++;
+  }
+  return n;
+}

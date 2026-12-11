@@ -13,6 +13,12 @@ export const START_R = 9; // m: the start ring's radius
 export const START_SPEED = 1.5; // m/s: slower than this inside the ring offers the mission
 export const BRIEF_S = 4; // s the briefing card waits before the mission starts by itself
 export const RESULT_S = 4; // s the result card stays unless tapped
+// The result while the car moves (QA report 0.48.2, PJ-0482-01): a compact
+// medal at the top right, never over the road ahead; the full card (time,
+// what you got) once the car is (nearly) still.
+export const RESULT_MINI_S = 8; // s the compact medal stays while the car keeps moving
+export const RESULT_MOVE = 2.5; // m/s: faster than this, the compact medal
+export const RESULT_STILL = 1; // m/s: slower than this, the full card
 export const CLEAR_AHEAD = 80; // m of moving traffic cleared ahead of a retry
 export const NEXT_DELAY_S = 1.5; // s of play before the "Next:" line on resume
 export const GOAL_R = 10; // m: a go ring's radius when the data gives none
@@ -89,6 +95,19 @@ export function resultLines(r, time, rewards, name = rewardName) {
   let got = '';
   for (let i = 0; i < rewards.length; i++) got += (i ? ', ' : '') + name(rewards[i]);
   return [medal, 'Time ' + clockText(time), got ? 'You got: ' + got : (r && r.upgraded ? 'Better medal kept' : 'Replay: best medal kept')];
+}
+
+/**
+ * The result's look at `speed` (m/s): 'mini' (the compact medal) or 'full'.
+ * Between RESULT_STILL and RESULT_MOVE the look stays as it was, so a car
+ * rolling to a stop does not flicker; with no look yet, anything faster
+ * than RESULT_STILL is 'mini'.
+ */
+export function resultLook(prev, speed) {
+  const s = Math.abs(speed) || 0;
+  if (s > RESULT_MOVE) return 'mini';
+  if (s < RESULT_STILL) return 'full';
+  return prev === 'mini' || prev === 'full' ? prev : 'mini';
 }
 
 /** True when the district's chain has at least one mission done (its old pins light up). */
