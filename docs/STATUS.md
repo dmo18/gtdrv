@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.1 (2026-12-11): deeper light on High
+
+What:
+- On the High tier a clear day had flat light: the sky fill (hemisphere light and the sky reflection map) lit the shade almost as much as the sun lit the rest, so forms and shadows read weakly. High now keeps cast shadows darker (shadow strength up to 0.93, was 0.82) and fills less by day (hemisphere 0.17 of the sky table, was 0.26; sky reflection strength 0.72 of the day value, night unchanged). `DEPTH` in `src/render/graphics.js`, applied with the tier (applyQuality).
+- Normal and Low keep the old balance (Low folds the fill into its one light, lowEnvFrame, so a change there needs its own look check).
+- No new program: only light strengths. Before and after (5 PM, top before): /mnt/project-files/perf/light-depth-5pm.png and light-depth-5pm-b.png.
 ## 0.48.0 (2026-12-11): share and save a clip at once, side by side
 Still wrong:
 - Not tried on a phone. The Android app part (native save and share) is written but not built here (no Android SDK in the sandbox); the next app build will tell.
