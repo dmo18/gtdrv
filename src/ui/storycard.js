@@ -47,6 +47,9 @@ const CSS = `
 .rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer;
   min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 12px; touch-action: manipulation;
   font: 800 13px/1 system-ui, sans-serif; letter-spacing: 0.06em; color: #f6efe6; background: rgba(24, 18, 15, 0.82); border: 1px solid rgba(246, 239, 230, 0.4); }
+/* The open More fan reaches up into this corner on small phones (568x320: SKIP sat on VIEW, so taps on
+   VIEW in the parking stage hit SKIP, QA 0.48.4). While the fan is open SKIP and the medal step aside. */
+.rw-touch.rw-fan-open ~ .rw-story-skip, .rw-touch.rw-fan-open ~ .rw-story-result.rw-story-mini { visibility: hidden; pointer-events: none; }
 @media (max-height: 300px) {
   .rw-story-brief { top: calc(var(--rw-st) + 96px); }
   .rw-story-brief { padding: 5px 8px; }
@@ -154,7 +157,7 @@ export function createStoryCard(uiRoot, handlers = {}) {
       if (v === st.mini) return;
       st.mini = v;
       result.classList.toggle('rw-story-mini', v);
-      result.setAttribute('aria-label', v ? 'Close the medal (full result when the car stops)' : 'Close the result');
+      result.setAttribute('aria-label', v ? 'Open the result' : 'Close the result');
     },
     get miniOn() { return st.mini; },
     skip(on) {

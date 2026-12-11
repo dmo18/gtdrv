@@ -158,6 +158,7 @@ attribute vec2 aEdge;
 uniform float uSkid;
 uniform float uTime;
 uniform float uLife;
+uniform float uAdd;
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vA;
@@ -200,7 +201,11 @@ void main() {
   vUv = vec2(c.x + 0.5, 0.5 - c.y) * 0.5 + vec2(mod(cell, 2.0), floor(cell / 2.0)) * 0.5;
   // Fades out right at the lens: smoke and spray blown onto the camera
   // grew to fill the screen and then cut off at the near plane (0.13.5).
-  vCol = vec4(iCol, iData.y * smoothstep(0.35, 2.2, -mv.z));
+  // Smoke (not the additive boost glow) also thins as it nears the chase
+  // camera, more for a big puff (QA 0.48.4: a launch plume hid the rear
+  // bumper and the road): a 2.6 m puff 4 m away keeps about half.
+  float nearF = uAdd > 0.5 ? smoothstep(0.35, 2.2, -mv.z) : smoothstep(0.35 + size * 0.6, 2.2 + size * 1.5, -mv.z);
+  vCol = vec4(iCol, iData.y * nearF);
 }
 `;
 // One program for both pools (uAdd per material). Smoke and dust: a
@@ -1090,11 +1095,15 @@ export function createEffects(game) {
         }
         // Off the road: dust in the ground's own color, and on sand and
         // dirt a spray of grit thrown up behind the wheel.
-        if (!road && spd > 4 && rnd() < clamp(spd / 22, 0, 1) * qq * 0.7) {
-          const tone = toneAt(p.x, p.z);
+        // Grass throws little dust unless the wheels slip; sand and dirt more (QA 0.48.4).
+        const lot = road || !(city && city.lotTypeAt) ? '' : city.lotTypeAt(p.x, p.z);
+        const tone = dustTone(lot);
+        const grass = lot === 'park' || lot === 'grass' || lot === 'yard' || lot === 'verge';
+        const dustK = grass ? 0.25 + Math.min(slip, 1) * 0.6 : 0.6 + Math.min(slip, 1) * 0.4;
+        if (!road && spd > 4 && rnd() < clamp(spd / 22, 0, 1) * qq * 0.7 * dustK) {
           const kk = 0.9 + rnd() * 0.15;
           smoke(p.x + rs() * 0.3, 0.2, p.z + rs() * 0.3, -fwdx * spd * 0.2 + rs(), 0.6 + rnd() * 0.6, -fwdz * spd * 0.2 + rs(),
-            1.6 + rnd(), 0.6, 3.4, 0.34, tone[0] * kk * SUN.r, tone[1] * kk * SUN.g, tone[2] * kk * SUN.b, 0.15, 1.4);
+            1.4 + rnd() * 0.8, 0.6, grass ? 2.4 : 3.0, grass ? 0.2 : 0.3, tone[0] * kk * SUN.r, tone[1] * kk * SUN.g, tone[2] * kk * SUN.b, 0.15, 1.4);
           if (tone[0] > 0.7 || sliding) {
             for (let gi = 0; gi < 2; gi++) {
               const j = emitP(A, p.x, 0.12, p.z, (v.vx || 0) * 0.3 - fwdx * spd * 0.25 + rs() * 1.5, 1.5 + rnd() * 2.5, (v.vz || 0) * 0.3 - fwdz * spd * 0.25 + rs() * 1.5,
@@ -1121,7 +1130,7 @@ export function createEffects(game) {
     if (d2 > FX_RANGE * FX_RANGE || !an) return;
     // Exhaust puffs on launch (and a little at idle when cold-ish).
     const launching = (v.throttle || 0) > 0.6 && spd < 8 && !v.wrecked;
-    s.puff += dt * (launching ? 14 : v.driver ? 0.8 : 0);
+    s.puff += dt * (launching ? 8 : v.driver ? 0.8 : 0);
     while (s.puff > 1) {
       s.puff -= 1;
       for (let ei = 0; ei < 2; ei++) {
@@ -1130,7 +1139,7 @@ export function createEffects(game) {
         const p = toWorld(v, e[0], e[2]);
         const back = spec.body === 'truck' ? 0 : -1.2 - rnd();
         smoke(p.x, e[1], p.z, fwdx * back + rs() * 0.3, spec.body === 'truck' ? 1.6 : 0.2 + rnd() * 0.3, fwdz * back + rs() * 0.3,
-          0.9 + rnd() * 0.6, 0.18, launching ? 1.1 : 0.6, launching ? 0.3 : 0.12, 0.48, 0.48, 0.5, 0.25, 1.8);
+          0.7 + rnd() * 0.5, 0.18, launching ? 0.9 : 0.6, launching ? 0.2 : 0.12, 0.48, 0.48, 0.5, 0.25, 1.8);
       }
     }
     // BOOST: a short flame (additive, so it glows at night) from each tailpipe.

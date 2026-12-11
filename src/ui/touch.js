@@ -559,7 +559,9 @@ export function createTouchControls(root, input, opts = {}) {
       (e) => { if (sec) { fanHeld++; armFan(); } if (ptr) ptr.down(e); else press(); },
       (e) => {
         if (ptr) ptr.up(e); else release();
-        if (sec) { fanHeld = Math.max(0, fanHeld - 1); if (!fanHeld) setFan(false); }
+        // keepFan (VIEW, QA 0.48.4): the fan stays open for the next tap (it folds on its timer),
+        // since the folded VIEW sits under the more button and a second tap there closed the fan.
+        if (sec) { fanHeld = Math.max(0, fanHeld - 1); if (!fanHeld) { if (def.keepFan) armFan(); else setFan(false); } }
       }, def.buzz !== false, ptr);
     b.dataset.action = a.id;
     gate(b, ...a.modes);
@@ -569,7 +571,7 @@ export function createTouchControls(root, input, opts = {}) {
       if (e.detail !== 0) return;
       press();
       setTimeout(release, 60);
-      if (sec) setFan(false);
+      if (sec && !def.keepFan) setFan(false);
     });
     a.el = b;
     if (a.visible) a.vis = !!a.visible();
@@ -894,7 +896,7 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
   // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
-  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera' });
+  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
   // SWAP while driving (car, boat): the LOCK rect, the free cell above the

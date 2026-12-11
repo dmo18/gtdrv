@@ -64,7 +64,9 @@ test('sea: the shore tint fades at the edge of its window, the ripples by 75 m',
 
 test('particles fade out at the lens instead of filling the screen', async () => {
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/render/effects.js', import.meta.url), 'utf8'));
-  assert.match(src, /vCol = vec4\(iCol, iData\.y \* smoothstep\([\d.]+, [\d.]+, -mv\.z\)\);/);
+  // Additive glow fades at the lens; smoke also thins with its size near the camera (QA 0.48.4).
+  assert.match(src, /float nearF = uAdd > 0\.5 \? smoothstep\([\d.]+, [\d.]+, -mv\.z\) : smoothstep\([\d.]+ \+ size \* [\d.]+, [\d.]+ \+ size \* [\d.]+, -mv\.z\);/);
+  assert.match(src, /vCol = vec4\(iCol, iData\.y \* nearF\);/);
 });
 
 test('storm: lightning in a downpour, wet streets after it, a bow at the clear-up', () => {

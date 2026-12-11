@@ -4,6 +4,19 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.5 (2026-12-11): fixes from the outside graphics QA on 0.48.4
+Still wrong:
+- Not tried on a phone. Smoke and the palm and walker changes were checked in headless Chromium only. Nearby traffic silhouettes and new street-level entries were not changed in this round.
+What:
+- Medal on foot (Medium): after the compact medal, Exit made the car "still" and opened the full card over the walker. On foot the result now stays the compact medal (exit, walking, re-entry while moving); a tap on the medal opens the full card ('open', it stays until tapped again or its 4 s run out). `resultLook(prev, speed, onFoot)` in `src/core/storyhost.js`, `tapResult` in `src/systems/story.js`. Tests: `test/resultlook.test.js`.
+- Steering hint (Low): "Steering: Wheel. Change it in Settings." was cut to "Change it i...". Now "Wheel steering (see Settings)" for 4 s, uncut at 568x320 and 844x390 (`noteSteering`, menu.js).
+- Smoke (Medium): smoke and dust thin as they near the camera, more for big puffs (`nearF` in the particle shader, effects.js; the additive boost flame keeps the old lens fade, so the jets stay bright). Launch exhaust puffs: 8 a second (was 14), smaller and fainter. Off-road dust follows the surface and slip: grass throws little unless the wheels slip; sand and dirt more.
+- Art: far walkers read better: legs step away from a top of the same lightness and far figures are 8% fuller (`src/render/crowd.js`). Palm rows mix in a few fan palms and a young short palm about one in seven, with a wider spread of heights and crowns (props.js `palm`).
+- Photo Mode: the look buttons move the highlight on the press, with no color transition (photomode.js).
+- VIEW in the parking stage: at 568x320 the open More fan puts VIEW under SKIP, so taps on VIEW hit SKIP (or reopened the fan). While the fan is open SKIP and the compact medal step aside; VIEW also keeps the fan open for the next tap (`keepFan`, touch.js). Checked by touch: Chase, Cockpit, Chase at both sizes.
+- Display: "Normal" beside "Now Low at 1x, detail shed" now reads "Picked Normal, running Low at 1x to stay smooth (less detail)" in amber (`tierText(t, chosen)`, menu.js).
+- Shots: /mnt/project-files/qa-0484/. Script: `scripts/qa-0484-shots.mjs`.
+
 ## 0.48.4 (2026-12-11): fixes from the outside QA report on 0.48.2
 Still wrong:
 - Not tried on a phone. Tire smoke at a full-throttle launch is a light haze behind the car (checked at 568x320: road and car stay visible); not changed.

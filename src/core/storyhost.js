@@ -101,9 +101,14 @@ export function resultLines(r, time, rewards, name = rewardName) {
  * The result's look at `speed` (m/s): 'mini' (the compact medal) or 'full'.
  * Between RESULT_STILL and RESULT_MOVE the look stays as it was, so a car
  * rolling to a stop does not flicker; with no look yet, anything faster
- * than RESULT_STILL is 'mini'.
+ * than RESULT_STILL is 'mini'. On foot it is always 'mini'; 'open' (the
+ * player tapped the medal) stays the full card until closed.
  */
-export function resultLook(prev, speed) {
+export function resultLook(prev, speed, onFoot = false) {
+  // On foot (QA 0.48.4): the full card covered the walker's upper body and
+  // the street, so a passive result stays the compact medal; a tap opens it ('open').
+  if (prev === 'open') return 'open';
+  if (onFoot) return 'mini';
   const s = Math.abs(speed) || 0;
   if (s > RESULT_MOVE) return 'mini';
   if (s < RESULT_STILL) return 'full';
