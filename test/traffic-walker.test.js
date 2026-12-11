@@ -1,4 +1,4 @@
-// A walker in the road (0.48.1, D's report: "a fire truck ran me over"):
+// A walker in the road (0.48.3, D's report: "a fire truck ran me over"):
 // traffic, a fire truck on call with its siren included, stops for the
 // player on foot instead of driving through them, waits without giving up
 // (no swing round, no "stuck"), and drives on once they step aside. A walker

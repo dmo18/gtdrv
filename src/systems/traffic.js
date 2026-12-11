@@ -925,7 +925,7 @@ function scan(dr, v, ctx) {
       }
     }
   }
-  // The player on foot in the lane (0.48.1: a fire truck on call ran a
+  // The player on foot in the lane (0.48.3: a fire truck on call ran a
   // walker down; nothing here looked for people). Every driver, siren or
   // not, stops for them like for a car standing there, a little farther
   // back; a walker who steps out too close to stop for is still hit.

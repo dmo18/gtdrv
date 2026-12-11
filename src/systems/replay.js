@@ -29,7 +29,7 @@ export function createReplaySystem(game, doc = typeof document !== 'undefined' ?
   let kept = null; // the saved clip (save), made once
   let keptLabel = '';
   let src = buffer; // the clip playing: the live record or the saved one
-  // The part of it that plays (0.48.1): round the action (a knock-down, a
+  // The part of it that plays (0.48.3): round the action (a knock-down, a
   // crash) when there is one, else all of it.
   const win = { start: 0, end: 0, b1: -1, b2: -1 };
   const action = { t: -1, kind: '', ref: null, heading: 0 };

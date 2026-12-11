@@ -207,7 +207,7 @@ test('a car at 10 mph into the player: no fall in either mode; Hard mode table o
     }
   });
   // Default mode: never hurt, even at 30 mph; over 15 mph knocked over and
-  // back up (0.48.1: a fire truck used to drive through the walker).
+  // back up (0.48.3: a fire truck used to drive through the walker).
   withRules(true, () => {
     const game = makeGame();
     const w = game.player.walker;

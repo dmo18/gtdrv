@@ -495,7 +495,7 @@ export function damage(game, target, amount, source = null, kind = 'bullet') {
   if (!target || !(amount > 0) || !Number.isFinite(amount)) return 0;
   const p = game && game.player;
   // The player cannot die: nothing that hurts them, or the craft they sit in, counts.
-  // A car that runs into them on foot still knocks them over (0.48.1: a fire
+  // A car that runs into them on foot still knocks them over (0.48.3: a fire
   // truck drove through the walker as if they were not there): a tumble and
   // a get-up, no damage, no blood.
   if (RULES.invulnerable && p && target === p.walker && !p.vehicle && kind === 'ram' && canBeHit(target)) {

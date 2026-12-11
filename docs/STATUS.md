@@ -4,6 +4,18 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.48.3 (2026-12-11): traffic stops for walkers, a replay that shows you
+Still wrong:
+- Not tried on a phone. Police chase cars and crew cars steer their own way (not the traffic driver) and do not look for the walker yet.
+- The replay's limbs while the walker lies down keep the standing pose (the body tilts over as in play; the player has no ragdoll).
+What:
+- D 2026-12-11: walking down the street in first person, a fire truck ran them over, and the replay showed an empty street. Two causes. Traffic only ever looked for vehicles ahead (`scan` in `src/systems/traffic.js`): a walking player in the lane was invisible to every driver, siren or not. And the replay's camera framing was the car's (1 m up, 5 m back) while the first-person view kept the body hidden, so the clip was a low shot of the road with nobody in it.
+- Traffic now stops for the player on foot in its lane (`ctx.walker`), fire trucks and ambulances on call included, a little farther back than for a car, waits without swinging round them or giving up, and drives on once they step aside. Someone on the sidewalk does not stop it.
+- Stepping out too close to stop for still gets you hit, now in the default cannot-die mode too: a knock-down and a get-up, no damage, no blood (`damage` in `src/systems/combat.js`; it used to drive through you).
+- Replay (`src/core/replay.js`, `src/systems/replay.js`): the clip plays round its action (the knock-down, else the hardest crash stop): 6 s before to 3.5 s after, with the side pan on the hit, set square across the striker's path so the truck drives into the picture. First person gives way to Chase while it plays and comes back after (`holdChase` in chasecam.js). The walker is shown, walks with its recorded steps and falls as it fell (the record keeps the drawn body while down: a flags field per entity). On foot the framing is over the shoulder at head height; bigger craft pull the camera out. The chase heading is smoothed over the clip, and the camera is pulled in front of any building in the way.
+- Sharper clips: while the replay plays the pixel ratio goes up to fill a 1280 px clip (`replayRatio`, at most 1.75 and the device cap; graphics.js `holdRatio`). D's clip was 848 px wide.
+- Before and after: /mnt/project-files/replay-hit-0.48.3/. Script: `scripts/replay-hit-shots.mjs`. Tests: `test/replay-hit.test.js`, `test/traffic-walker.test.js`.
+
 ## 0.48.2 (2026-12-11): window rows follow the map's floor counts
 - Where the real map gives a building's floor count (OSM building:levels), its facade draws that many rows of windows (`realFloorH` in buildings.js, used by tower facades and `towerPlan`), so a 12 story hotel shows 12 floors. Floor heights outside 2.7 to 4.8 m fall back to the style's usual height.
 - The rest of the old floors PR (no made-up infill on the real map) already landed in 0.46.0.

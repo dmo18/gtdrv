@@ -1,5 +1,5 @@
 // The fire truck that ran a walker over, and the replay that showed an
-// empty street (0.48.1, D's recording): the walker's knock-down is kept in
+// empty street (0.48.3, D's recording): the walker's knock-down is kept in
 // the record, the clip plays round it, the camera frames the walker (never
 // at eye level, never inside the body) and the striker, and first person
 // gives way to the Chase view while the replay plays.

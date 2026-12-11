@@ -922,7 +922,7 @@ export function createChaseCamera(camera) {
       orbitPitch = 0;
       return viewName;
     },
-    // The replay (0.48.1): the kind's Chase view while it plays when the
+    // The replay (0.48.3): the kind's Chase view while it plays when the
     // view now is first person (the body is hidden and the cockpit sits on
     // the camera there); false lets go and brings the view back. Returns
     // true when it switched.

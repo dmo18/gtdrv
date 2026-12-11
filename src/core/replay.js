@@ -386,7 +386,7 @@ export function smoothHeading(buf, t, half = 0.5, samples = 9) {
 export const LOW = { back: 5.2, up: 1.05, ahead: 3, lookUp: 0.7, fov: 58 };
 export const SIDE = { off: 9, up: 2.2, lead: 6, fov: 50 };
 export const TOP = { r: 11, up: 15, turn: 1.3, fov: 54 };
-// On foot (0.48.1): over the shoulder at head height, a close side shot and
+// On foot (0.48.3): over the shoulder at head height, a close side shot and
 // a low orbit. The car's framing (1 m up, 5 m back) left a walker as a small
 // figure at the bottom of the picture, and hid it at eye level.
 export const LOW_FOOT = { back: 3.3, up: 1.75, ahead: 2.5, lookUp: 1.2, fov: 56 };
@@ -394,7 +394,7 @@ export const SIDE_FOOT = { off: 5.5, up: 1.6, lead: 1, fov: 50 };
 export const TOP_FOOT = { r: 6.5, up: 6, turn: 1.3, fov: 54 };
 // The side shot of a strike: far enough out to hold the striker and the
 // walker both, a little toward where the striker came from.
-export const STRIKE = { off: 10, back: 4, up: 1.9, fov: 54 };
+export const STRIKE = { off: 9, back: 4, up: 3.4, fov: 56 }; // up: over the parked cars of the curb lane
 export const MIN_CAM_Y = 0.5; // m: never under the street
 // A craft longer than a car pulls the framing out with it (a bus, a plane).
 export const sizeScale = (len) => (len > 4.6 ? Math.min(3.5, len / 4.6) : 1);

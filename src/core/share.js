@@ -113,7 +113,7 @@ export function markLayout(w, h, out = { size: 0, tagSize: 0, x: 0, y: 0, pad: 0
   return out;
 }
 
-// The replay draws sharper (0.48.1): while it plays the world stands still,
+// The replay draws sharper (0.48.3): while it plays the world stands still,
 // so the pixel ratio goes up to fill a clip CLIP_MAX_W wide, within the
 // device's cap and REPLAY_RATIO_MAX (the clip was drawn at the play ratio,
 // often the floor of 1.0: an 848 px wide, soft video). Never lower than now.

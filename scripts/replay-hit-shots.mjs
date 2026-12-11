@@ -1,4 +1,4 @@
-// The fire truck hit and its replay (0.48.1, D's recording): the player
+// The fire truck hit and its replay (0.48.3, D's recording): the player
 // walks down the street in first person, a fire truck drives into them,
 // then the replay plays. Three frames of the replay (before the hit, the
 // hit, after it) at the S24 Ultra's landscape size, plus the clip size.
@@ -44,18 +44,25 @@ try {
     truck.siren = true;
     if (g.replay.buffer) g.replay.buffer.clear();
     let hitAt = -1;
+    const dbg = [];
+    let downs = 0;
+    g.events.on('down', (d) => { if (d && d.target === w) downs++; });
     for (let i = 0; i < 60 * 9; i++) {
       const t = i / 60;
       // Walking ahead at 1.4 m/s; the truck runs at 15 m/s and stops 8 m past the walker.
       if (w.life === 'ok' && hitAt < 0) { w.x += fx * 1.4 / 60; w.z += fz * 1.4 / 60; }
       const ahead = (truck.x - w.x) * fx + (truck.z - w.z) * fz;
       const go = t > 1 && ahead < 4;
-      truck.controls.throttle = go ? 1 : 0; truck.controls.brake = go ? 0 : 1; truck.controls.handbrake = !go; truck.controls.steer = 0;
+      // Held at 15 m/s on its line (the physics step still moves it and meets the walker).
+      truck.controls.throttle = 0; truck.controls.brake = go ? 0 : 1; truck.controls.handbrake = !go; truck.controls.steer = 0;
+      truck.asleep = false;
+      if (go) { truck.vx = fx * 15; truck.vz = fz * 15; truck.speed = 15; truck.heading = h; truck.yawRate = 0; }
+      if (i % 60 === 0) dbg.push(Math.round(ahead) + '/' + truck.speed.toFixed(1));
       if (hitAt < 0 && Math.abs(ahead) < 5) hitAt = t;
       g.step(1 / 60);
       g.draw(1, 1 / 60);
     }
-    return { life: w.life, hitAt, fp: g.chase.isFirstPerson() };
+    return { life: w.life, hitAt, fp: g.chase.isFirstPerson(), dbg: dbg.join(' '), downs };
   });
   console.log(tag, 'walker', JSON.stringify(info));
   await pg.evaluate(() => window.__rw.replay.open());
