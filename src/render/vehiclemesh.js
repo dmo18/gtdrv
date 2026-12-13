@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { shownY } from '../core/camfollow.js';
+import { paintCode } from '../core/custom.js';
 import { buildBike, buildBikeWheel, bikeAnchors } from './bikemesh.js';
 import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel, classOf } from './carbody.js';
 
@@ -348,7 +349,10 @@ export function prebuildBody(spec) {
 export function createVehicleMesh(spec, color) {
   const col = color == null ? spec.colors[0] : color;
   const e = specEntry(spec);
-  if (e.fleet) return createFleetMesh(spec, col, e);
+  if (e.fleet) {
+    const factory = spec.factoryFinish && col === spec.colors[0];
+    return createFleetMesh(spec, factory ? paintCode(col, spec.factoryFinish) : col, e);
+  }
   const group = new THREE.Group();
   const rig = new THREE.Group();
   group.add(rig);

@@ -55,12 +55,12 @@ function spotHash(x, z) {
 // pickups about half; convertibles and sports cars at the beach; vans and
 // box trucks where work is done. No buses or semis at the curb.
 export const PARKED_MIX = {
-  downtown: ['midsize', 'midsize', 'sedan', 'compact', 'taxi', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'minivan', 'van', 'sports'],
-  midtown: ['midsize', 'sedan', 'compact', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'crewcab', 'minivan', 'van', 'muscle'],
+  downtown: ['vesper', 'midsize', 'midsize', 'sedan', 'compact', 'taxi', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'minivan', 'van', 'sports'],
+  midtown: ['outlaw', 'midsize', 'sedan', 'compact', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'crewcab', 'minivan', 'van', 'muscle'],
   residential: ['midsize', 'compact', 'sedan', 'suv', 'suv', 'crossover', 'crossover', 'crewcab', 'crewcab', 'minivan', 'minivan', 'muscle', 'convertible'],
   docks: ['crewcab', 'pickup', 'van', 'van', 'truck', 'suv', 'midsize'],
   industrial: ['crewcab', 'pickup', 'van', 'van', 'truck', 'truck', 'suv'],
-  beach: ['convertible', 'convertible', 'sports', 'sports', 'muscle', 'suv', 'crossover', 'midsize', 'compact', 'crewcab'],
+  beach: ['solstice', 'vesper', 'convertible', 'convertible', 'sports', 'sports', 'muscle', 'suv', 'crossover', 'midsize', 'compact', 'crewcab'],
   park: ['suv', 'crossover', 'midsize', 'minivan', 'compact'],
 };
 

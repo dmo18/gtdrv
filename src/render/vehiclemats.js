@@ -884,7 +884,8 @@ export function applyLook(mesh, look, base) {
   const ud = mesh && mesh.userData;
   if (!ud || !ud.body || !ud.wheelLevels) return false;
   const rgb = paintRgb(look.paint) >= 0 ? paintRgb(look.paint) : codeRgb(base);
-  const code = paintCode(rgb, look.finish, look.decal);
+  const factory = look.paint < 0 && rgb === ud.spec?.colors[0] ? ud.spec.factoryFinish : 0;
+  const code = paintCode(rgb, look.finish || factory, look.decal);
   if (code !== ud.color) {
     ud.color = code;
     if (ud.ownPaint) {

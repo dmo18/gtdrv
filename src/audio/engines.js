@@ -86,6 +86,7 @@ export const ENGINES = {
 
 // Which character a craft uses.
 const CAR_ENGINE = {
+  vesper: 'sports', outlaw: 'v8', solstice: 'v6',
   compact: 'i4', sedan: 'v6', taxi: 'v6', police: 'v6', sports: 'sports', ghostwake: 'sports',
   muscle: 'v8', pickup: 'v8', van: 'diesel', truck: 'diesel',
 };

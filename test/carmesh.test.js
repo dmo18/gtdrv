@@ -327,15 +327,16 @@ test('walk pose: legs swing opposite, knees only fold backward', () => {
 // ---- the fleet bodies (docs/FLEET.md): three levels, smooth, American --------------
 // The sixteen classes of PLAN_V3 2.4 (the taxi shares the full-size sedan's
 // row), and the work pickup on the old pickup chassis.
-const CLASSES = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup'];
+const CLASSES = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice'];
 
 test('fleet: the sixteen classes and the work pickup, each with a spec, an invented name and US paint', () => {
   assert.deepEqual(FLEET_MODELS, CLASSES);
+  const specialty = { vesper: 'Vesper GT', outlaw: 'Outlaw 728', solstice: 'Solstice RS' };
   const fixed = ['police', 'taxi', 'schoolbus', 'citybus']; // one livery each
   for (const id of FLEET_MODELS) {
     const s = VEHICLE_SPECS[id];
-    assert.ok(s && s.id === id && /^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(s.label), id);
-    assert.ok(fixed.includes(id) ? s.colors.length >= 1 : s.colors.length >= 5, id + ' palette');
+    assert.ok(s && s.id === id && (specialty[id] ? s.label === specialty[id] : /^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(s.label)), id);
+    assert.ok(fixed.includes(id) || specialty[id] ? s.colors.length >= 1 : s.colors.length >= 5, id + ' palette');
     // The sedan keeps no eye of its own: test/carinterior checks the per-kind
     // default on it.
     assert.ok(s.mass > 1000 && s.length > 4.4 && (s.eye || id === 'sedan'), id);

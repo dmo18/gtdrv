@@ -21,6 +21,7 @@ const ROOM = {
   streetbike: [0.12, '2 on the saddle'], sportbike: [0.1, '1 rider'],
   minivan: [0.9, '7 seats'], van: [1, '2 + cargo bay'], pickup: [0.7, '2 + open bed'],
   crewcab: [0.8, '5 + open bed'], crossover: [0.7, '5 seats'], suv: [0.8, '5 seats'],
+  vesper: [0.25, '2 seats'], outlaw: [0.35, '2 seats'], solstice: [0.3, '2, open top'],
   convertible: [0.3, '2, open top'], truck: [0.95, '2 + box body'], muscle: [0.35, '2 seats'], sports: [0.25, '2 seats'],
 };
 const ROOM_BY_BODY = { bike: [0.12, '2 on the saddle'], coupe: [0.3, '2 seats'], van: [0.9, '7 seats'], pickup: [0.7, '2 + open bed'], truck: [0.95, '2 + box body'], suv: [0.8, '5 seats'] };
