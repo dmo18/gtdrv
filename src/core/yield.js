@@ -49,6 +49,7 @@ export function yieldTarget(car, siren, out, engaged = false) {
   out.along = 0;
   out.lat = 0;
   if (!car || !siren || car === siren || siren.removed) return out;
+  if (siren.soft) return softTarget(car, siren, out, engaged);
   const sp = siren.speed || 0;
   // (Once pulled over a car waits while the siren car is about at any speed, standing
   // in a queue too: it released them and a queue at a red light never let it through, C2.)
@@ -71,6 +72,61 @@ export function yieldTarget(car, siren, out, engaged = false) {
   return out;
 }
 
+// --- Making way for the player (plan 1.3). ---
+// No siren, but the player honks, or closes in fast on a slower car in the
+// same lane: that one car (not oncoming or crossing traffic, not a police
+// car, ambulance or fire truck, never a story or chase car: the caller leaves
+// those out) moves to the curb and slows down to let the player by, with
+// the siren pull-over code. On a one-lane street the player had no way past.
+export const SOFT_RANGE = 35; // m ahead of the player
+export const SOFT_LAT = 2.6; // m: the player's own lane only
+export const SOFT_PAST = 6; // m: it waits until the player is this far past it
+export const SOFT_MIN_SPEED = 9; // m/s: closing in counts from this speed
+export const SOFT_CLOSE = 4; // m/s faster than the car ahead
+export const HONK_KEEP = 2; // s a honk keeps asking after the horn is let go
+
+// The player's car as a soft siren: a caller-owned proxy, filled each step.
+export function createMakeWay() {
+  return { soft: true, removed: false, x: 0, z: 0, heading: 0, speed: 0, honk: false, active: false, honkT: 0 };
+}
+
+// One step: copy the player's car into the proxy. `car` is the car the player
+// drives (or null), `honk` true while the horn is held. Returns proxy.active.
+export function stepMakeWay(mw, car, honk, dt) {
+  if (mw.honkT > 0) mw.honkT -= dt;
+  if (honk) mw.honkT = HONK_KEEP;
+  mw.active = false;
+  mw.honk = false;
+  if (!car || car.kind !== 'car' || car.removed || car.wrecked || car.siren || (car.y || 0) > 3) return false;
+  mw.x = car.x;
+  mw.z = car.z;
+  mw.heading = car.heading;
+  mw.speed = Math.max(0, car.speed || 0);
+  mw.honk = mw.honkT > 0;
+  mw.active = true;
+  return true;
+}
+
+function softTarget(car, mw, out, engaged) {
+  if (car.siren || (car.spec && (car.spec.police || car.spec.emergency))) return out;
+  const fx = Math.cos(mw.heading), fz = Math.sin(mw.heading);
+  if (Math.cos(car.heading) * fx + Math.sin(car.heading) * fz < 0.7) return out;
+  const dx = car.x - mw.x, dz = car.z - mw.z;
+  const along = dx * fx + dz * fz;
+  const lat = -dx * fz + dz * fx;
+  out.along = along;
+  out.lat = lat;
+  if (engaged) {
+    // (Once over it waits for the player to go by: wider, since it has moved to the curb.)
+    out.yield = along > -SOFT_PAST && along < SOFT_RANGE + 10 && Math.abs(lat) < SOFT_LAT + 2.5;
+    return out;
+  }
+  if (Math.abs(lat) >= SOFT_LAT || along < 3 || along > SOFT_RANGE) return out;
+  const sp = mw.speed;
+  out.yield = mw.honk || (sp > SOFT_MIN_SPEED && sp - Math.max(0, car.speed || 0) > SOFT_CLOSE);
+  return out;
+}
+
 // Cross traffic (docs/DESIGN_SB.md C2): a car whose next junction the siren
 // vehicle is about to cross holds at its stop line. (nx, nz) is the node,
 // `ext` the half size of its box, (hx, hz) the unit heading of the car on
@@ -80,7 +136,7 @@ export function yieldTarget(car, siren, out, engaged = false) {
 export const CROSS_RANGE = 80;
 export const CROSS_PAST = 12;
 export function crossHold(nx, nz, ext, hx, hz, siren) {
-  if (!siren || siren.removed || !((siren.speed || 0) > START_SPEED)) return false;
+  if (!siren || siren.removed || siren.soft || !((siren.speed || 0) > START_SPEED)) return false;
   const fx = Math.cos(siren.heading), fz = Math.sin(siren.heading);
   if (Math.abs(hx * fx + hz * fz) > 0.7) return false;
   const dx = nx - siren.x, dz = nz - siren.z;
@@ -104,7 +160,7 @@ export function sirenBehind(car, sirens, range = TURN_HOLD_RANGE) {
   if (!sirens) return false;
   for (let i = 0; i < sirens.length; i++) {
     const sv = sirens[i];
-    if (!sv || sv === car || sv.removed || !((sv.speed || 0) > START_SPEED)) continue;
+    if (!sv || sv === car || sv.removed || sv.soft || !((sv.speed || 0) > START_SPEED)) continue;
     const fx = Math.cos(sv.heading), fz = Math.sin(sv.heading);
     if (Math.cos(car.heading) * fx + Math.sin(car.heading) * fz < 0.7) continue;
     const dx = car.x - sv.x, dz = car.z - sv.z, along = dx * fx + dz * fz, lat = -dx * fz + dz * fx;
