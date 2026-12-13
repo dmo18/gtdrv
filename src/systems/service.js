@@ -238,6 +238,58 @@ export function planIslandSpots(city, seed = 6011) {
 // from the start place that passes checkSpot. The whole box and the island
 // get the list unchanged. Pure; same city, same list.
 export const SERVICE_MARGIN = 8;
+// Generated bases (names invented). `kinds`: the vehicles parked side by
+// side in one lot, the first names the base; `yard`: a hand-in yard.
+export const BASE_REGIONS = ['south-beach'];
+export const REGION_BASES = [
+  { kinds: ['firetruck', 'ambulance'], name: 'Seabreeze Fire House', near: 250, reach: 0 },
+  { kinds: ['towtruck', 'towtruck'], name: 'Hookline Towing', yard: true, near: 250, reach: 0 },
+  { kinds: ['garbage', 'garbage'], name: 'Tidewater Works Yard', yard: true, near: 250, reach: 0 },
+];
+const BASE_APART = 300; // m between two generated bases
+const BASE_LOTS = 80; // candidate lots tried per base (nearest the start first)
+// Place base `b` (or the single police bay: kind, n 1) into `out`. Lots of
+// the parking types at least `near` m from the start, inside the region
+// (`reach` m past its crop allowed), every vehicle passing checkSpot.
+function placeBase(city, region, b, out, taken, cache) {
+  const kinds = b.kinds || [b.kind];
+  const sp = city.spawn;
+  const isBase = !!b.kinds;
+  const lots = city.lots.filter((l) => SPOT_RULES.lotTypes.includes(l.type) && l.area >= (isBase ? 500 : 300))
+    .map((l) => ({ l, cx: (l.x0 + l.x1) / 2, cz: (l.z0 + l.z1) / 2 }))
+    .map((q) => ({ ...q, d: Math.hypot(q.cx - sp.x, q.cz - sp.z) }))
+    .filter((q) => q.d >= b.near && inRegion(region, q.cx, q.cz, isBase ? -40 : b.reach))
+    .filter((q) => !isBase || !out.some((s) => s.base && Math.hypot(s.x - q.cx, s.z - q.cz) < BASE_APART))
+    .sort((a, c) => a.d - c.d || a.l.id - c.l.id);
+  const res = {};
+  for (const { l } of lots.slice(0, BASE_LOTS)) {
+    const got = [];
+    for (const kind of kinds) {
+      const spec = VEHICLE_SPECS[kind];
+      if (!spec) return;
+      let found = null;
+      for (let x = l.x0 + 3; x < l.x1 && !found; x += 4) {
+        for (let z = l.z0 + 3; z < l.z1 && !found; z += 4) {
+          if (city.lotAt(x, z) !== l) continue;
+          if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < 12) || got.some((t) => Math.hypot(t.x - x, t.z - z) < 7)) continue;
+          if (checkSpot(city, { x, z, heading: null }, spec, cache, res).ok) found = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, heading: Math.round(res.heading * 1000) / 1000 };
+        }
+      }
+      if (!found) break;
+      got.push(found);
+    }
+    if (got.length < kinds.length) continue;
+    for (let i = 0; i < kinds.length; i++) {
+      const s = { kind: kinds[i], x: got[i].x, z: got[i].z, heading: got[i].heading, name: b.name };
+      if (b.yard) s.yard = true;
+      if (isBase) s.base = true;
+      out.push(s);
+      taken.push({ x: s.x, z: s.z });
+    }
+    return;
+  }
+}
+
 export function regionServiceSpots(city, all = SERVICE_SPOTS) {
   const region = city && city.region;
   if (!region) return all;
@@ -247,28 +299,18 @@ export function regionServiceSpots(city, all = SERVICE_SPOTS) {
     const road = nearestRoad(city, s.x, s.z);
     return !!road && road.dist < SPOT_RULES.roadNear;
   });
-  if (!out.some((s) => s.kind === 'police') && city.lots && city.spawn && VEHICLE_SPECS.police) {
-    const sp = city.spawn;
-    const spec = VEHICLE_SPECS.police;
-    const lots = city.lots.filter((l) => SPOT_RULES.lotTypes.includes(l.type) && l.area >= 300)
-      .map((l) => ({ l, d: Math.hypot((l.x0 + l.x1) / 2 - sp.x, (l.z0 + l.z1) / 2 - sp.z) }))
-      .filter((q) => q.d >= SPOT_RULES.titleClear + 20 && inRegion(region, (q.l.x0 + q.l.x1) / 2, (q.l.z0 + q.l.z1) / 2, 150))
-      .sort((a, b) => a.d - b.d || a.l.id - b.l.id);
-    const cache = new Map();
-    const res = {};
-    const taken = out.map((s) => ({ x: s.x, z: s.z }));
-    for (const { l } of lots.slice(0, 60)) {
-      let found = null;
-      for (let x = l.x0 + 3; x < l.x1 && !found; x += 4) {
-        for (let z = l.z0 + 3; z < l.z1 && !found; z += 4) {
-          if (city.lotAt(x, z) !== l || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 12)) continue;
-          if (checkSpot(city, { x, z, heading: null }, spec, cache, res).ok) found = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, heading: Math.round(res.heading * 1000) / 1000 };
-        }
-      }
-      if (found) {
-        out.push({ kind: 'police', x: found.x, z: found.z, heading: found.heading, name: 'Patrol bay' });
-        break;
-      }
+  if (!(city.lots && city.spawn)) return out;
+  const taken = out.map((s) => ({ x: s.x, z: s.z }));
+  const cache = new Map();
+  if (!out.some((s) => s.kind === 'police')) placeBase(city, region, { kind: 'police', name: 'Patrol bay', n: 1, near: SPOT_RULES.titleClear + 20, reach: 150 }, out, taken, cache);
+  // A region with service bases of its own (the default map): each kind it
+  // lacks gets a base on a real parking lot, so every truck has a home and the
+  // tow and garbage trucks a yard to hand in at (owner, 2026-12-13: "garbage
+  // trucks that do nothing", "you need to be able to use tow trucks").
+  if (BASE_REGIONS.includes(region.id)) {
+    for (const b of REGION_BASES) {
+      if (out.some((s) => s.kind === b.kinds[0])) continue;
+      placeBase(city, region, b, out, taken, cache);
     }
   }
   return out;
@@ -374,6 +416,14 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
   // --- Places where a load or a towed car is handed in.
   const spots = givenSpots || (city && city.lots && city.lots.length ? regionServiceSpots(city) : city && city.parkingSpots ? planIslandSpots(city) : []);
   const yardOf = (kind) => spots.filter((s) => s.kind === kind && s.yard);
+  // The generated bases on the map (one icon each, once per city).
+  if (city && Array.isArray(city.pois) && !city.serviceBasePois) {
+    city.serviceBasePois = true;
+    for (const s of spots) {
+      if (!s.base || city.pois.some((p) => p.type === 'service' && p.label === s.name)) continue;
+      city.pois.push({ type: 'service', x: s.x, z: s.z, label: s.name });
+    }
+  }
   const garbageYards = yardOf('garbage'), towYards = yardOf('towtruck');
   function inYard(list, v) {
     const lot = city && city.lotAt ? city.lotAt(v.x, v.z) : null;
@@ -745,6 +795,13 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
   const hookable = (c, v) => c && c !== v && c.kind === 'car' && !c.removed && c.spec && !c.spec.service
     && c.spec.mass <= H.maxMass && !c.towedBy && c !== (game.player && game.player.vehicle)
     && (c.wrecked || (c.driver !== 'player' && !(c.ai && c.cop)));
+  // A car the hook could take somewhere close (not yet in reach): the
+  // hint says to back up to it.
+  function carNear(v) {
+    const vs = game.vehicles || [];
+    for (let i = 0; i < vs.length; i++) if (hookable(vs[i], v) && Math.hypot(vs[i].x - v.x, vs[i].z - v.z) < H.hintRange) return true;
+    return false;
+  }
   function findTow(v) {
     const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
     const rx = v.x - ch * v.spec.length / 2, rz = v.z - sh * v.spec.length / 2;
@@ -851,7 +908,7 @@ export function createService(game, { seed = 6110, spots: givenSpots = null } = 
       else if (sp >= H.maxSpeed) toast('Stop to hook', 1.2);
       else {
         const c = findTow(v);
-        if (!c) toast('Nothing to hook', 1.2);
+        if (!c) toast(carNear(v) ? 'Back up to the car' : 'No car to hook here', 1.4);
         else if (Math.abs(c.speed || 0) > H.targetSpeed) toast('It is moving', 1.2);
         else {
           s.hooking = c;

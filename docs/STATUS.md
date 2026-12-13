@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.2 (2026-12-13): South Beach gets a fire house, a tow lot and a works yard; the tow hook reaches (owner: "you need to be able to use tow trucks and actually tow things. You have garbage trucks that do nothing. You have fire trucks that don't really do much")
+Still wrong:
+- Not tried on a phone. Checked in node (regions, parking rules) and in headless Chromium on South Beach: three map icons, seven homes, the fire truck and ambulance parked at their base.
+- No side jobs yet for the three trucks (Tow Run, Trash Route, Fire Call: plan items 3.2 to 3.4) and no highlight on the car the hook would take.
+What:
+- South Beach had one service home (a generated patrol bay): no fire truck, ambulance, tow truck or garbage truck home, and no yard to hand a towed car or a load of trash in. Now the region gets three generated bases on real parking lots, 250 m or more from the start and 300 m apart: Seabreeze Fire House (fire truck and ambulance), Hookline Towing (two tow trucks, a tow yard) and Tidewater Works Yard (two garbage trucks, a garbage yard). Names invented. Only regions in `BASE_REGIONS` (South Beach) get them; the other maps keep their lists (`placeBase`, `REGION_BASES`, service.js; the patrol bay uses the same helper, same spot as before).
+- Each base has a map icon (`service`, a red diamond, minimap.js).
+- Tow hook: reach 6 m (was 3.5) in a 55 degree cone (was 30). With a car close but out of reach, HOOK says "Back up to the car" (was "Nothing to hook").
+- Tests: SV-R4 (the bases and yards on South Beach, none elsewhere), the South Beach content count 1 to 7.
+
 ## 0.51.1 (2026-12-13): the opening points at the ramp (owner: "you start the game and you're immediately sitting in traffic with a truck in front of you. You have no idea what to do")
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium at 844x390 from a fresh Play (title, Play, hold GAS).

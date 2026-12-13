@@ -29,7 +29,7 @@ const COUNTS = {
   // (2026-12-10: + the Indian Creek Dock and Sunset Harbor Marina,
   // world/craftplaces.js: 1 -> 3 piers. The slice reaches the bay shore and
   // holds the Beach garage and Mile, left to the Beach preview: regions.js leaves.)
-  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 3, service: 1 },
+  'south-beach': { garages: 0, adventures: 0, courses: 3, routes: 0, secrets: 0, ramps: 2, piers: 3, service: 7 }, // 2026-12-13: a patrol bay plus three generated bases (fire house, tow lot, works yard)
 };
 
 test('content counts per region are pinned', () => {
