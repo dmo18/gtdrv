@@ -12,3 +12,18 @@ export function registerSpecialty(specs) {
     specs[id] = { ...donor, ...trim, id };
   }
 }
+
+// Only the closest parked specialty car competes for a high-detail slot.
+// Negative distance denotes the player's car, which has its own budget.
+export function parkedSpecialtyIndex(cars, indices, distances, count) {
+  let best = -1, nearest = Infinity;
+  for (let j = 0; j < count; j++) {
+    const car = cars[indices[j]], d = distances[j];
+    if (d < 0 || !car.parked || !SPECIALTY[car.spec?.id]) continue;
+    if (d < nearest || (d === nearest && indices[j] < best)) {
+      nearest = d;
+      best = indices[j];
+    }
+  }
+  return best;
+}

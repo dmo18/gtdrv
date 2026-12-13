@@ -32,7 +32,7 @@ controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Mat
 controls.minDistance=4;controls.maxDistance=18;
 {
   const {HEAD,DATA}=next;
-  const v=createVehicle(config.id,0,0);
+  const v=createVehicle(config.chassis,0,0);
   const model=decodeModel(HEAD,DATA);
   const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
   updateVehicleMesh(mesh,v);

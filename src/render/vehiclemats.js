@@ -830,7 +830,7 @@ if (uRwGlass.x > 0.5) {
 `;
 const GLASS_OUT = /* glsl */`
 float rwNV = saturate(dot(normal, normalize(vViewPosition)));
-float rwAl = mix(mix(0.7, 0.98, uRwGlass.z), 0.97, pow(1.0 - rwNV, 3.0));
+float rwAl = mix(mix(vRwA < 0.0 ? -vRwA : 0.7, 0.98, uRwGlass.z), 0.97, pow(1.0 - rwNV, 3.0));
 if (uRwGlass.x > 0.5) rwAl = max(rwAl, 0.55 + 0.4 * rwK);
 gl_FragColor = vec4(totalDiffuse * rwAl + totalSpecular, rwAl);
 if (rwC > 8.5) gl_FragColor = vec4(0.0, 0.0, 0.0, vRwA);

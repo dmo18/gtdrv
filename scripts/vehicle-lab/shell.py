@@ -1,15 +1,9 @@
-# Solstice RS, an original two-seat roadster: long crowned hood between
-# rounded front fenders, round lamps in chrome bezels, a low oval grille
-# with split chrome bumperettes, a side vent behind each front wheel, cream
-# seats with fairings, a low chrome-framed screen and a rounded tail.
-# Built on the Shoreline convertible (scripts/blender/shoreline.py), which
-# keeps the donor's wheel layout: wheels at x = +-1.425, radius 0.35.
-# Run from repository root with node scripts/solstice-lab/run.mjs
+# Parametric two-seat shell, Blender coordinates.
 import math, os, sys, json
 from pathlib import Path
 sys.path.insert(0, os.path.abspath('scripts/car-lab'))
 from geometry import check_skin, rotate_part
-cfg = json.loads(Path(__file__).with_name('solstice.json').read_text())
+cfg = json.loads(Path(sys.argv[sys.argv.index('--preset')+1]).read_text())
 style = cfg['shape']
 
 sys.path.insert(0, os.path.abspath('scripts/blender'))
@@ -55,11 +49,12 @@ def ring(x):
     w, floor, crown, top = width(x), sill(x), shoulder(x), deck(x)
     hip = style['tuck']
     hood = style['hood']*bell(x,1.23,.72)
-    return [(0,floor),(.44*w,floor),(w-hip,floor+.009),
-            (w-.055,floor+.065),(w-.016,floor+.185),
-            (w+.012,crown-.145),(w-.012,crown-.045),
-            (w-.102,crown+.031),(.72*w,crown+.042),
-            (.54*w,top+.003),(.30*w,top+hood*.54), (0,top+hood)]
+    base,low,mid,lip,inset,upper,rail,cap,ridge=cfg['section']
+    return [(0,floor),(base*w,floor),(w-hip,floor+.009),
+            (w-low,floor+.065),(w-mid,floor+.185),
+            (w+lip,crown-.145),(w-inset,crown-.045),
+            (w-upper,crown+.031),(rail*w,crown+.042),
+            (cap*w,top+.003),(ridge*w,top+hood*.54), (0,top+hood)]
 
 
 def stations():
@@ -97,8 +92,10 @@ def build_details(body):
         wing=S(1.82,2.16,x)*S(.42,.68,side)*S(.37,.67,h)
         vertex.co.x+=.067*wing
         vertex.co.z+=.033*wing
-        blend=S(2.03,2.33,x)*S(.52,.30,side)*S(.43,.60,h)
-        vertex.co.z+=blend*(.588+.10*side*side-h)*.86
+        # Compress the upper nose monotonically so cap vertices never cross.
+        u=S(1.82,2.35,x)*S(.59,.27,side)
+        vertex.co.x-=u*(.014+.036*(side/.46)**2+.045*S(.5,.74,h))
+        vertex.co.z-=u*.061*S(.48,.78,h)
         # Keep painted vertices behind the reflector plane, even at the upper edge.
         lens=cfg['lights']
         cx,cy,cz=lens['center']
@@ -123,18 +120,6 @@ def build_details(body):
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
         m.data.materials.append(k.get_mat(mat))
         return m
-    # a low screen in a chrome frame
-    c = Vector((0.38, 0, 0.968))
-    g = bp('screen', 'glass', c, (0.01, 1.36, 0.45), 0.02, 0)
-    rotate_part(g,-.78,'Y',c)
-    parts.append(g)
-    f = bp('frame', 'chrome', Vector((0.38, 0, 0.968 + 0.232)), (0.03, 1.4, 0.025), 0.01, 0)
-    rotate_part(f,-.78,'Y',c)
-    parts.append(f)
-    for s in (1, -1):
-        f = bp('post', 'chrome', Vector((0.38, s * 0.69, 0.968)), (0.03, 0.03, 0.47), 0.01, 0)
-        rotate_part(f,-.78,'Y',c)
-        parts.append(f)
     # two cream seats and a wood-rimmed wheel
     for s in (1, -1):
         parts.append(bp('seat', 'cream', (-0.25, s * 0.34, 0.5), (0.5, 0.48, 0.14), 0.05, 1))

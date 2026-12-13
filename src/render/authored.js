@@ -120,6 +120,10 @@ export function decodeModel(head, data) {
     const idx = p.i32 ? new Uint32Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 4))
       : new Uint16Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
+    // Negative U encodes a clear screen's opacity. Zero keeps stock glass.
+    if (name === 'glass' && p.opacity > 0 && p.opacity <= 1) {
+      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -p.opacity);
+    }
     if (name === 'lamps') lampCells(g);
     g.computeBoundingSphere();
     g.computeBoundingBox();

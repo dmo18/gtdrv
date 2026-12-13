@@ -16,6 +16,7 @@ import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepV
 // cars around you should look like the real thing, not toys).
 const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
+import { SPECIALTY, parkedSpecialtyIndex } from '../entities/specialty.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { TANK_SPECS } from '../entities/tank.js';
@@ -414,6 +415,7 @@ export function createGraphics(game) {
         if (key < l0D[worst]) { l0Car[worst] = i; l0D[worst] = key; }
       }
     }
+    const featured = heroNearMax ? parkedSpecialtyIndex(vs, l0Car, l0D, nL0) : -1;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
@@ -422,7 +424,8 @@ export function createGraphics(game) {
       if (lvl === 0 && key >= 0) for (let k = 0; k < nL0; k++) if (l0D[k] >= 0 && l0D[k] < key) rank++;
       // (a little hysteresis, so two cars at about the same distance do not swap models back and forth)
       const was = m.userData.heroNear === true, hr = was ? HERO_NEAR_M + 3 : HERO_NEAR_M;
-      const hn = lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr;
+      const hn = heroNearMax > 0 && lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr &&
+        (!v.parked || !SPECIALTY[v.spec?.id] || i === featured);
       // A parked (asleep) car skips its mesh update: mark it so the swap runs.
       if (hn !== was) v.meshDirty = true;
       m.userData.heroNear = hn;

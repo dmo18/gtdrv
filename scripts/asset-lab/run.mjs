@@ -1,12 +1,19 @@
 // Development only. Never copy a candidate into the game from this command.
 import { readFileSync as read, writeFileSync as write, mkdirSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { runVehicle } from '../vehicle-lab/run.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { building, vegetation, bench, engine } from './assets.mjs';
 
 const root='scripts/asset-lab';
 const presets=JSON.parse(read(root+'/presets.json'));
+for(const file of readdirSync(root+'/vehicles').sort()){
+  if(!file.endsWith('.json')) continue;
+  const id=file.slice(0,-5);
+  assert.ok(!Object.hasOwn(presets,id),'Duplicate preset '+id);
+  presets[id]={kind:'vehicle'};
+}
 const kinds={building,vegetation,bench,engine};
 function digest(data){ return createHash('sha256').update(data).digest('hex'); }
 
@@ -20,17 +27,15 @@ function mesh(g, spec){
   return {data:JSON.stringify(g.toJSON()),ext:'json',metrics:{triangles,bounds:[min.toArray(),max.toArray()]}};
 }
 
-function run(id){
+async function run(id){
   assert.ok(Object.hasOwn(presets,id) && /^[a-z0-9-]+$/.test(id),'Unknown asset '+id);
   const spec=presets[id];
   const dir='build/asset-lab/'+id+'/';
   mkdirSync(dir,{recursive:true});
   const report=dir+'report.json';
   if(spec.kind==='vehicle'){
-    assert.equal(id,'solstice');
-    execFileSync(process.execPath,['scripts/solstice-lab/run.mjs'],{stdio:'inherit'});
-    const info=JSON.parse(read('build/solstice-lab/report.json'));
-    write(report,JSON.stringify({...info,output:'build/solstice-lab/'+info.hash+'/'+id+'.gen.js'}));
+    const info=await runVehicle(id);
+    write(report,JSON.stringify(info));
     return;
   }
   assert.ok(Object.hasOwn(kinds,spec.kind));
@@ -53,4 +58,13 @@ function run(id){
   console.log(id,metrics.triangles ? metrics.triangles+' triangles' : metrics.seconds.toFixed(2)+' s',output);
 }
 const ids=process.argv.slice(2);
-for(const id of (ids.length?ids:Object.keys(presets))) run(id);
+for(const id of (ids.length?ids:Object.keys(presets))) {
+  try { await run(id); }
+  catch(err) {
+    if(process.env.LAB_DEBUG) throw err;
+    const lines=String(err.stderr || err.stdout || err.message).trim().split('\n');
+    console.error(id+': '+(lines.reverse().find(l=>/Error:|Exception:/.test(l))||lines.at(-1)).slice(0,200));
+    process.exitCode=1;
+    break;
+  }
+}

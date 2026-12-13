@@ -74,3 +74,13 @@ test('specialty paint is limited to the factory look on physical materials', asy
     }
   } finally { setPaintQuality(false); }
 });
+
+test('only the nearest parked specialty competes for detail, excluding player and traffic', async () => {
+  const { parkedSpecialtyIndex } = await import('../src/entities/specialty.js');
+  const cars = ['vesper', 'outlaw', 'solstice', 'compact'].map(id => ({ spec: { id }, parked: true }));
+  const indices = [2, 1, 0, 3];
+  assert.equal(parkedSpecialtyIndex(cars, indices, [4, 4, 25, 1], 4), 1);
+  cars[1].parked = false;
+  assert.equal(parkedSpecialtyIndex(cars, indices, [-1, 4, 25, 1], 4), 0);
+  assert.equal(parkedSpecialtyIndex(cars, indices, [-1, 4, 25, 1], 2), -1);
+});

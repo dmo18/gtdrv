@@ -23,7 +23,7 @@ shadow=(2,[.004,.004,.005])
 paint=(0,[1.,1.,1.])
 amber=(2,[.67,.165,.012])
 
-def round_lens(body,center,axis,radius,indicator=False):
+def round_lens(body,center,axis,radius,indicator=False,aspect=1,exponent=1):
     """Concentric painted housing, rolled bezel, seal and fluted reflector."""
     normal=np.array(axis)/np.linalg.norm(axis)
     u=np.cross([0,0,1],normal)
@@ -31,7 +31,9 @@ def round_lens(body,center,axis,radius,indicator=False):
     v=np.cross(normal,u)
     count=16 if indicator else 40
     t=np.linspace(0,math.tau,count+1)[:,None]
-    spoke=u*np.cos(t)+v*np.sin(t)
+    def curve(q): return np.sign(q)*np.abs(q)**exponent
+    u=u*aspect
+    spoke=u*curve(np.cos(t))+v*curve(np.sin(t))
     profile=[(1.12,-.86,paint),(1.07,.25,paint),(1.04,.68,paint),
              (1.015,.84,chrome),(.948,.90,chrome),(.895,.87,chrome),
              (.875,.845,shadow),(.82,.84,shadow)]
@@ -42,17 +44,24 @@ def round_lens(body,center,axis,radius,indicator=False):
                         (.62,.725,(3,[.43]*3)),(.35,.78,(6,[.16]*3)),(.135,.87,chrome),(.01,.88,shadow)])
     for i,(r,z,mat) in enumerate(profile):
         row=center+radius*(normal*z+spoke*r)
-        if not indicator and i in (9,10,11):
-            row+=normal*.001*np.cos(20*t)
-        if i: strip(prev,row,mat,False,body,i<9)
+
+        if i: strip(prev,row,mat,False,body,True)
         prev=row
+
+    if not indicator:
+        # Horizontal prismatic bands over a concave reflector.
+        for j in range(-3,4):
+            q=j*.183
+            r=np.linspace(-1,1,13)*math.sqrt(.77**2-q*q)
+            line=center+radius*(q*u+r[:,None]*v+(.925-.07*r[:,None]**2)*normal)
+            strip(line,line+.003*u+.0007*normal,chrome,True,body,True)
 
 def roadster_front(body,cfg,chassis):
     lamp=cfg['lights']
     x,y,z=lamp['center']
     for sign in (-1,1):
         axis=[1,lamp['tilt'],sign*lamp['yaw']]
-        round_lens(body,[x,y,sign*z],axis,lamp['radius'])
+        round_lens(body,[x,y,sign*z],axis,lamp['radius'],aspect=lamp.get('aspect',1),exponent=lamp.get('exponent',1))
         round_lens(body,[2.235,.498,sign*.63],[1,.03,sign*.46],.042,True)
     g=cfg['grille']
     w,h=g['width']/2,g['height']/2
@@ -114,14 +123,29 @@ def fit_views(model,cfg,chassis):
         low,high=p.min(0),p.max(0)
         f=min(size*(1-2*margin)/(high-low))
         offset=(size-f*(low+high))/2
-        if margin==c['margin']:
+        if margin==c['margin'] and 'landmarks' in cfg:
             ideal=np.mean(cfg['landmarks']-project(landmarks)*f,axis=0)
             offset=np.clip(ideal,size*margin-low*f,size*(1-margin)-high*f)
-        error=np.linalg.norm(project(landmarks)*f+offset-cfg['landmarks'],axis=1).mean()
+        error=np.linalg.norm(project(landmarks)*f+offset-cfg['landmarks'],axis=1).mean() if 'landmarks' in cfg else 0
         return float(error),[a,e,d,float(f),*offset.tolist()]
     length=chassis['length']
     d=length*c['distanceInLengths']
     score,front=min(frame(c['azimuth']+a,c['elevation']+e,d*r,c['margin'])
                     for a in (-.06,-.03,0,.03,.06) for e in (-.02,0,.02) for r in (.9,1,1.1))
+    if "landmarks" not in cfg:
+        score,front=frame(c["azimuth"],c["elevation"],d,c["margin"])
     other=[frame(a,e,length*2.2,.05)[1] for a,e in [(.13,.075),(math.pi/2,.1),(math.pi-.89,.21)]]
-    return dict(camera=front,views=[other[0],front,*other[1:]],landmarkErrorPx=round(score,2))
+    result=dict(camera=front,views=[other[0],front,*other[1:]])
+    if 'landmarks' in cfg: result['landmarkErrorPx']=round(score,2)
+    if 'outline' in cfg:
+        # Compare normalized upper silhouette against traced points, using the fixed reference view.
+        a,e=c['azimuth'],c['elevation']
+        x,y,z=points.T
+        depth=d-(x*np.cos(a)-z*np.sin(a))*np.cos(e)-(y-.59)*np.sin(e)
+        u=-(x*np.sin(a)+z*np.cos(a))/depth
+        v=((y-.59)*np.cos(e)-(x*np.cos(a)-z*np.sin(a))*np.sin(e))/depth
+        u=(u-u.min())/np.ptp(u)
+        v=(v-v.min())/np.ptp(v)
+        errors=[abs(v[abs(u-t)<.014].max()-h) for t,h in cfg['outline']]
+        result['outlineMaePercent']=round(float(np.mean(errors))*100,2)
+    return result

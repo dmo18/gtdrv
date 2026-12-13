@@ -1,5 +1,4 @@
 {
-  "solstice": {"kind":"vehicle"},
   "ocean-drive": {"kind":"building","width":16,"depth":12,"floors":5,"floorHeight":3.2,"radius":1.8,"triangleLimit":1400},
   "royal-palm": {"kind":"vegetation","height":8,"fronds":11,"triangleLimit":420},
   "promenade": {"kind":"bench","width":1.8,"triangleLimit":120},
