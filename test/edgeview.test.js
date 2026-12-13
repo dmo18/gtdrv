@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { createEdgeLayer, WALL_H } from '../src/world/edgelines.js';
 import { attachGround } from '../src/world/ground.js';
 import { createMiamiCity } from '../src/world/miami.js';
-import { createEdgeLineView, edgeLinePieces, EDGE_VIEW_R, EDGE_COLORS, LEDGE_IN, LEDGE_TOP } from '../src/render/props.js';
+import { createEdgeLineView, edgeLinePieces, EDGE_INST_PER_FRAME, EDGE_VIEW_R, EDGE_COLORS, LEDGE_IN, LEDGE_TOP } from '../src/render/props.js';
 
 const c = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/miami-beach.json', import.meta.url), 'utf8')), { region: 'miami-beach' });
 attachGround(c);
@@ -48,8 +48,9 @@ function expected(L, cx, cz, ground) {
 test('the edge view draws the traced lines, and places each cell once', () => {
   const L = createEdgeLayer(c);
   let reads = 0;
-  const groundAt = c.groundAt;
-  const game = { scene: { add() {}, remove() {} }, city: Object.assign(Object.create(c), { edgeLines: L, groundAt: (x, z) => { reads++; return groundAt(x, z); } }) };
+  // Rails stand on the ground without the narrow-gap net (0.54.3).
+  const groundAt = c.baseGroundAt;
+  const game = { scene: { add() {}, remove() {} }, city: Object.assign(Object.create(c), { edgeLines: L, baseGroundAt: (x, z) => { reads++; return groundAt(x, z); } }) };
   globalThis.document = {};
   let view;
   try {
@@ -82,4 +83,39 @@ test('the edge view draws the traced lines, and places each cell once', () => {
   view.update(mx, mz);
   assert.equal(reads - before, moved, 'moving back and forth over placed cells reads no ground');
   assert.equal(view.count, want.length);
+});
+
+// 0.54.3: D's 0.54.2 report, "combatfx draw" 42 to 100 ms at 130 mph over
+// the Venetian Causeway. A call builds at most EDGE_INST_PER_FRAME new
+// cells, nearest the view's middle first, so a fresh view starts with the
+// pieces round the car and grows outward a ring a call.
+test('0.54.3: a fresh edge view builds the cells nearest the car first, a few a call', () => {
+  const L = createEdgeLayer(c);
+  const game = { scene: { add() {}, remove() {} }, city: Object.assign(Object.create(c), { edgeLines: L }) };
+  globalThis.document = {};
+  let view;
+  try {
+    view = createEdgeLineView(game);
+  } finally {
+    delete globalThis.document;
+  }
+  assert.ok(EDGE_INST_PER_FRAME >= 1 && EDGE_INST_PER_FRAME <= 4);
+  const e = c.edges.find((x) => x.bridge && !x.ped && x.length > 60);
+  const a = c.nodes[e.a], mx = a.x + e.ux * e.length / 2, mz = a.z + e.uz * e.length / 2;
+  const cx = (Math.floor(mx / 64) + 0.5) * 64, cz = (Math.floor(mz / 64) + 0.5) * 64;
+  // Trace every cell first (tracing has its own budget), then watch builds.
+  for (let i = 0; i < 400; i++) L.rawCell(Math.floor(cx / 32) - 9 + (i % 19), Math.floor(cz / 32) - 9 + Math.floor(i / 19) % 19);
+  view.update(mx, mz);
+  const M = view.mesh.instanceMatrix.array;
+  let far = 0;
+  for (let i = 0; i < view.count; i++) far = Math.max(far, Math.abs(M[i * 16 + 12] - cx), Math.abs(M[i * 16 + 14] - cz));
+  assert.ok(view.count > 0, 'the cells round the car are drawn at once');
+  assert.ok(far < 100, `first call stays near the car: ${far.toFixed(0)} m of ${EDGE_VIEW_R}`);
+  let last = view.count, grew = 0;
+  for (let i = 0; i < 600; i++) {
+    view.update(mx, mz);
+    if (view.count > last) grew++;
+    last = view.count;
+  }
+  assert.ok(grew >= 3, `the view filled over several calls (${grew})`);
 });

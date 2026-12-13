@@ -198,3 +198,25 @@ test('a beach: the car wades in, slows and bogs down by 0.5 m of water', () => {
   for (let i = 0; i < 60 * 3; i++) stepVehicle(v, { brake: 1 }, DT, world);
   assert.ok(SEA_LEVEL - isl.groundAt(v.x, v.z) < depth, 'backs out to shallower water');
 });
+
+// 0.54.3: baseGroundAt (rails of the sea wall view) is groundAt without
+// the narrow-gap net: the same height wherever baseAt agrees with
+// surfaceAt.
+test('0.54.3: baseGroundAt matches groundAt off the net slivers', async () => {
+  const { createMiamiCity } = await import('../src/world/miami.js');
+  const { groundOf } = await import('../src/world/ground.js');
+  const city = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/miami-beach.json', import.meta.url), 'utf8')), { region: 'miami-beach' });
+  const g = groundOf(city);
+  let same = 0, n = 0;
+  for (const e of city.edges.slice(0, 200)) {
+    const a = city.nodes[e.a];
+    for (let s = -12; s <= 12; s += 1.5) {
+      const x = a.x + e.ux * e.length / 2 - e.uz * s, z = a.z + e.uz * e.length / 2 + e.ux * s;
+      n++;
+      if (g.baseAt(x, z) !== g.surfaceAt(x, z)) continue;
+      assert.equal(g.baseGroundAt(x, z), g.groundAt(x, z));
+      same++;
+    }
+  }
+  assert.ok(same > n * 0.9, `${same} of ${n}`);
+});
