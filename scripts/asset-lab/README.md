@@ -2,15 +2,24 @@
 
 ## One-command offline vehicle search
 
-After setup below, run from the repository root.
+One-time setup (the only one V4 needs; Blender is not required):
 
-    node scripts/asset-lab/auto.mjs classic coral-440
+    sh scripts/asset-lab/setup.sh --v3
 
-Choose classic, exotic or utility and a fresh lowercase ID. Optional third argument sets the maximum gzipped bytes (default 199999). Each ID deterministically varies the body and paint. Three profiles combine existing chassis-compatible parts with interchangeable stock, dish or split wheels. Results stay in build/asset-lab-v4/FAMILY/ID. Run one job per family and ID at a time.
+Then, from the repository root:
 
-Open review.html once. The sheet links to rotatable previews and JSON presets. The lightest valid preset is selected.json. The ranking measures size. Review appearance yourself. Report details, model hashes and failures are in report.json. A failed batch clears the selection. Do not use a previous result after failure.
+    node scripts/asset-lab/auto.mjs classic coral-440 199999 "Coral 440"
 
-After visual approval, copy the chosen JSON to scripts/asset-lab/vehicles/ID.json under a new name matching its id, then use the promotion steps below. Keep existing presets intact. For the offline smoke test run:
+Choose classic, exotic or utility and a fresh lowercase ID. Optional third argument sets the maximum gzipped bytes (default 199999). Optional fourth argument is the in-game display name; without it the id is title-cased (coral-440 becomes Coral 440). Each ID deterministically varies the body and paint. Three profiles combine existing chassis-compatible parts with interchangeable stock, dish or split wheels. Results stay in build/asset-lab-v4/FAMILY/ID. Run one job per family and ID at a time.
+
+Open review.html once. The sheet links to rotatable previews and JSON presets. The size budget is a hard gate. Among candidates within budget, selected.json is the best brand look (paint closest to turquoise, coral, sunset orange, yellow or deep purple; near-black, grey and blacked-out bodies score lower), with size breaking ties. The score cannot judge shape, so still review appearance yourself. Console output is one summary line and a path; do not print review.html, which embeds images. Report details, model hashes and failures are in report.json. A failed batch clears the selection. Do not use a previous result after failure.
+
+After visual approval, copy the selection (or another candidate's PROFILE/preset.json) into the presets folder under its own id, then promote it:
+
+    cp build/asset-lab-v4/classic/coral-440/selected.json scripts/asset-lab/vehicles/coral-440.json
+    node scripts/asset-lab/promote.mjs coral-440
+
+See the promotion notes below for the tests to run afterwards. Keep existing presets intact. For the offline smoke test run:
 
     node scripts/asset-lab/prove.mjs
 
@@ -40,7 +49,7 @@ Only after approval, run in a clean worktree with docs/ASSET_LICENSES.md present
     node --test test/{bodies,carmesh,specialty,handling-bands,authored,carinterior,feel,labfleet,asset-licenses}.test.js
     npm run build
 
-## Full setup including V2
+## Full setup including V2 (only for V2 presets; V3 and V4 use setup.sh --v3)
 
 Run from the repository root. For a fresh Linux setup install Node, Python 3 and [Blender 4.3](https://www.blender.org/download/releases/4-3/), then run the setup command below. BLENDER, PYTHON and CHROMIUM can point to installed executables. Setup can download missing npm dependencies, NumPy in an isolated environment, and Playwright Chromium. Follow the printed export command if it creates a virtual environment. Generation and review are offline.
 

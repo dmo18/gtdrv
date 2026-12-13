@@ -5,6 +5,7 @@ import { VEHICLE_SPECS } from '../../src/entities/vehicle.js';
 import { LAB_FLEET } from '../../src/entities/labfleet.js';
 import { PARKED_MIX } from '../../src/systems/parked.js';
 import { runVehicle } from '../vehicle-lab/run.mjs';
+import { displayName } from './common.mjs';
 
 const ids = process.argv.slice(2);
 assert.ok(ids.length && new Set(ids).size === ids.length, 'Specify approved IDs once each');
@@ -20,14 +21,15 @@ for (const id of ids) {
   assert.ok(!Object.hasOwn(VEHICLE_SPECS,id) || Object.hasOwn(LAB_FLEET,id), 'Reserved vehicle ID');
   const target = 'src/render/models/'+id+'.gen.js';
   assert.ok(!existsSync(target) || Object.hasOwn(LAB_FLEET,id), 'Existing model');
+  const label = displayName(id, cfg.label);
   const info = await runVehicle(id);
   assert.ok(info.status === 'REVIEW' && info.drawCalls<=4 && info.gzipBytes<200000);
   copies.push([info.output,target]);
-  fleet[id] = {base:cfg.chassis,label:cfg.label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
+  fleet[id] = {base:cfg.chassis,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
   if (!rows.includes('| '+target+' |')) {
     const anchor = rows.indexOf('| src/render/models/');
     assert.ok(anchor>=0,'Missing license table');
-    const row = '| '+target+' | '+cfg.label+' mesh | '+file+' | Palmjacked team | Original | '+new Date().toISOString().slice(0,10)+' |\n';
+    const row = '| '+target+' | '+label+' mesh | '+file+' | Palmjacked team | Original | '+new Date().toISOString().slice(0,10)+' |\n';
     rows = rows.slice(0,anchor)+row+rows.slice(anchor);
   }
 }
@@ -37,3 +39,4 @@ for (const [source,target] of copies) copyFileSync(source,target);
 write('src/render/labmodels.js',header+'export const LAB_MODELS = {\n'+loaders.join('\n')+'\n};\n');
 write('src/entities/labfleet.js',header+'export const LAB_FLEET = '+JSON.stringify(fleet,null,2)+';\n');
 write(licenses,rows);
+console.log('Promoted '+ids.length+' | '+ids.map(id=>fleet[id].label).join(', ')+' | review: git diff --stat');
