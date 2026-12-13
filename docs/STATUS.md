@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.5 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
+## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
 Still wrong:
 - Not tried on a phone. Checked in node: a honked-at truck on a two-way street moves about 0.7 m to the curb, stops, waits for the player to go by and drives on (test/yield.test.js); every traffic and siren test passes.
 - On a street with parked cars on the curb side the car has less room to move over; it crawls to the next gap like a car making room for a siren.
@@ -12,6 +12,18 @@ Still wrong:
 What:
 - Honk (the HORN button) or close in fast (over 9 m/s and 4 m/s faster than it) on a car in your lane up to 35 m ahead: it pulls toward the curb and slows to a stop until you are 6 m past it, then drives on. A honk keeps asking for 2 s after you let go.
 - Only the car in your own lane ahead of you. Oncoming and crossing traffic, police cars, ambulances, fire trucks, story and chase cars and staged event cars never do. It runs on the siren pull-over code (src/core/yield.js: createMakeWay, stepMakeWay; src/systems/traffic.js).
+
+## 0.51.5 (2026-12-13): you show up in the boat, and you can always get out (owner: "you just go right through the ramp. You don't show up inside the boat ... you can't get out")
+Still wrong:
+- Not tried on a phone. Checked in node and in headless Chromium (software GL) at Sunset Harbor Marina: boarded all four boats from the pier, got out onto the pier from 1.6 m further off, got out in the open bay (swam to shore).
+- The figure sits or stands on the hull; there is no seat model on the yacht's flybridge or the fishing boat's deck, and the fishing boat's skipper stands at the wheelhouse door (its wheelhouse glass is dark).
+- A stunt ramp lifts the walker only for the city's ramps (`city.rampSpots`), not a mission's ramp that comes and goes.
+What:
+- The player shows at the helm of every boat (`BOAT_HELM`, seatdriver.js): seated at the speedboat's console and the inflatable's stern, astride the jet ski, standing on the yacht's flybridge and at the fishing boat's wheelhouse. Hidden at eye level like the car driver.
+- ENTER reaches a floating craft from 1.5 m further (`AFLOAT_REACH`, onfoot.js findEnterable): a boat rides off a dock or a ramp on its lines.
+- Getting out of a boat: a stride off a dock, a ramp or the shore steps across (`BOAT_EXIT_REACH` 1.2, 2.4, 3.6 m past the usual step, `exitPosition` `extra`); anywhere else the player swims to the nearest dry land ("Swam to shore", the rescue aircraft already used). Was "Pull up to a pier to get out" and stuck.
+- On foot, a stunt ramp on land is walked up and over (`w.ramp`, the player and camera lift with it); the walker went through it.
+- Tests: boat helm per hull, helm figure on the boat and off at eye level, a boat reached from further than a car, exit with `extra`, walking over a ramp.
 
 ## 0.51.4 (2026-12-13): Seagrape Airstrip, planes on South Beach (owner: "you can't get to the airport in Miami Beach with the current map"; choice: "both, islet first")
 Still wrong:

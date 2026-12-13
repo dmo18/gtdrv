@@ -7,6 +7,7 @@ import { lineOfSight } from '../core/aim.js';
 import { pushOutOfRect } from '../world/footprint.js';
 import { PLAYER_WALK, PLAYER_RUN } from '../core/realfeel.js';
 import { SOFT_Y } from '../world/propsolid.js';
+import { rampAt, rampHeight } from '../world/stunts.js';
 
 // m/s at full stick (docs/DESIGN_SB.md 2.5, A1: were 2.4 and 6)
 const WALK = PLAYER_WALK;
@@ -315,6 +316,19 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   }
   if (!on && g) w.y = gy;
   w.up = on;
+  // Up and over a stunt ramp on land, never through it (D 2026-12-13:
+  // "you just go right through the ramp"). w.ramp: the deck height under
+  // the feet, 0 off a ramp (game.js lifts the player and the camera).
+  w.ramp = 0;
+  const ramps = !on && city ? city.rampSpots : null;
+  if (ramps && ramps.length) {
+    const r = rampAt(ramps, nx, nz, false);
+    const rh = r ? rampHeight(r, nx, nz) : 0;
+    if (rh > w.y) {
+      w.y = rh;
+      w.ramp = rh;
+    }
+  }
 
   // Velocity is what actually happened, so walls stop the walk cycle.
   if (dt > 0) {
@@ -345,6 +359,10 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
 // through a garden wall into a car parked behind it, and the step out
 // left them on the other side): the collision world is `collision`,
 // else the one the walker last stepped in.
+// A floating craft is reached from AFLOAT_REACH m further: a boat rides
+// off a dock edge or a ramp on its lines and the water between can't be
+// walked (D 2026-12-13: walking up to a boat did not get the player in).
+export const AFLOAT_REACH = 1.5;
 export function findEnterable(w, crafts, maxDist = 3.2, accept = null, collision = null) {
   let best = null, bestD = maxDist;
   if (!crafts) return null;
@@ -353,7 +371,7 @@ export function findEnterable(w, crafts, maxDist = 3.2, accept = null, collision
     const c = crafts[i];
     if (!c || c.wrecked || !(Math.abs(c.speed) < 4) || !(c.y < 1.5)) continue;
     if (accept && !accept(c)) continue;
-    const d = Math.hypot(c.x - w.x, c.z - w.z) - c.radius * 0.7;
+    const d = Math.hypot(c.x - w.x, c.z - w.z) - c.radius * 0.7 - (afloat(c) ? AFLOAT_REACH : 0);
     if (d < bestD && col && !reachable(col, w, c)) continue;
     if (d < bestD) {
       bestD = d;
@@ -381,10 +399,11 @@ function reachable(col, w, c) {
 
 // Where someone stepping out of `craft` should stand. Tries the left
 // (driver) side, then right, rear and front. Writes { x, z, ok } to out.
-export function exitPosition(craft, world, out = { x: 0, z: 0, ok: false }) {
+// `extra` m further out on every side (a boat stopped a stride off a dock).
+export function exitPosition(craft, world, out = { x: 0, z: 0, ok: false }, extra = 0) {
   const c = Math.cos(craft.heading), s = Math.sin(craft.heading);
-  const side = craft.spec.width / 2 + 0.8;
-  const end = craft.spec.length / 2 + 0.8;
+  const side = craft.spec.width / 2 + 0.8 + extra;
+  const end = craft.spec.length / 2 + 0.8 + extra;
   const col = world && world.collision;
   const over = afloat(craft) ? BOAT_STEP_OVER : STEP_OVER;
   for (let i = 0; i < 4; i++) {

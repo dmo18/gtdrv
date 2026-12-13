@@ -3,9 +3,10 @@
 // in the player's look rides on the car's rig (so it rolls and pitches with
 // the body), placed from the cockpit eye point (render/carinterior.js) so
 // the outside driver and the cockpit view agree. It shows in cars and on
-// bikes (boats and aircraft draw their own or none) and hides at eye
+// bikes and boats (aircraft draw their own or none) and hides at eye
 // level, where the cockpit kit and its hands take over. The hands follow
-// the steering input the same way the cockpit wheel does. On a motorcycle
+// the steering input the same way the cockpit wheel does. At a boat's helm
+// it sits on the hull itself (BOAT_HELM). On a motorcycle
 // the same figure sits astride the saddle in a helmet and leans with the
 // bike (the rig rolls into the turn). Traffic drivers and riders reuse the
 // seat, the poses and the helmet (render/occupants.js).
@@ -78,6 +79,27 @@ export function bikeSeat(spec, out) {
   out.y = seatTop + 0.06 - SIT_HIP_UP;
   out.z = 0;
   return out;
+}
+
+// ---- the player at a boat's helm (render/boatmesh.js builders) --------------
+// D 2026-12-13: "You don't show up inside the boat." Per hull: the
+// figure's origin in boat local meters (x forward, z to starboard, y up
+// from the waterline) and whether it sits at a wheel, rides astride a
+// saddle or stands. Measured from the builders: the runabout's helm seat
+// (x -0.55, top 0.51, starboard W * 0.2), the jet ski's saddle (top
+// 0.74), the fishing boat's deck at the wheelhouse door (deck 0.65; its
+// wheelhouse glass is dark, a skipper inside would not show), the
+// yacht's flybridge (deck 3.2 behind the windshield), the inflatable's
+// stern thwart.
+export const BOAT_HELM = {
+  runabout: { x: -0.41, y: -0.1, z: 0.46, astride: false, stand: false },
+  jetski: { x: -0.16, y: 0.25, z: 0, astride: true, stand: false },
+  fisher: { x: -0.25, y: 0.65, z: 0.45, astride: false, stand: true },
+  yacht: { x: -1.2, y: 3.2, z: 0.5, astride: false, stand: true },
+  inflatable: { x: -0.9, y: -0.14, z: 0, astride: false, stand: false },
+};
+export function boatHelm(spec) {
+  return BOAT_HELM[spec && spec.hull] || BOAT_HELM.runabout;
 }
 
 // One helmet per figure: an open-face shell on the head bone, a plain lit
@@ -193,7 +215,7 @@ export function createSeatDriver(palette) {
   const P = mesh.userData.person;
   P.anim.sit = 1; // seated from the first frame, no ease in from standing
   addHelmet(mesh, 1); // white, worn on a motorcycle only
-  let rig = null, open = false;
+  let rig = null, open = false, stand = false;
   const SEAT = { x: 0, y: 0, z: 0 };
 
   function detach() {
@@ -211,17 +233,22 @@ export function createSeatDriver(palette) {
     // traffic drivers on Low (occupants.js). Open cars and bikes keep it near.
     update(v, eyeLevel, low = false) {
       const ud = v && v.kind === 'car' && v.mesh && v.mesh.userData;
-      const want = ud && ud.rig ? ud.rig : null;
-      const bike = !!(want && v.spec && v.spec.body === 'bike');
+      const boat = !!(v && v.kind === 'boat' && v.mesh);
+      const want = boat ? v.mesh : ud && ud.rig ? ud.rig : null;
+      const helm = boat ? boatHelm(v.spec) : null;
+      const bike = !!(want && v.spec && (v.spec.body === 'bike' || (helm && helm.astride)));
       if (want !== rig) {
         detach();
         if (want) {
-          const s = bike ? bikeSeat(v.spec, SEAT) : seatFor(v);
+          const s = helm || (bike ? bikeSeat(v.spec, SEAT) : seatFor(v));
           holder.position.set(s.x, s.y, s.z);
           want.add(holder);
           rig = want;
-          open = bike || !!styleFor(v.spec).open;
-          P.helmet.visible = bike;
+          open = bike || boat || !!styleFor(v.spec).open;
+          P.helmet.visible = bike && !boat;
+          stand = !!(helm && helm.stand);
+          w.act = stand ? 'idle' : 'sit';
+          P.anim.sit = stand ? 0 : 1; // no ease between a standing helm and a seat
         }
       }
       if (!rig) return;
@@ -235,9 +262,20 @@ export function createSeatDriver(palette) {
         poseOnBike(P, v.spec, steer);
         return;
       }
+      if (stand) {
+        // On their feet at the helm: hands forward on the wheel.
+        armRoots(P);
+        P.armL.rotation.z = 0.85 + steer * 0.2;
+        P.armR.rotation.z = 0.85 - steer * 0.2;
+        P.elbowL.rotation.z = 0.7;
+        P.elbowR.rotation.z = 0.7;
+        P.head.rotation.y = -steer * 0.25;
+        return;
+      }
       // Hands up on the wheel: upper arms forward, forearms bent toward the rim;
       // steering lifts one hand and drops the other like the cockpit wheel.
       poseAtWheel(P, steer);
+      if (boat) P.body.position.y = -0.35; // a helm seat is a chair, not a low car seat
       P.head.rotation.y = -steer * 0.25; // positive steer turns right (heading grows), three.js +y yaw turns left
     },
     detach,

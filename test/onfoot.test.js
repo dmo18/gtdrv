@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 // A1 re-pin (deliberate, docs/DESIGN_SB.md 2.5): the player walks 1.6 m/s and
 // runs 5.0 (were 2.4 and 6); the checks scale with the two constants.
 import { PLAYER_WALK as W, PLAYER_RUN as R } from '../src/core/realfeel.js';
-import { createWalker, stepWalker, findEnterable, exitPosition } from '../src/entities/onfoot.js';
+import { createWalker, stepWalker, findEnterable, exitPosition, AFLOAT_REACH } from '../src/entities/onfoot.js';
+import { makeSpot, RAMP_LAND } from '../src/world/stunts.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -124,6 +125,45 @@ test('exitPosition prefers the left side, falls back when blocked', () => {
   world.city = { isGround: () => false };
   exitPosition(c, world, out);
   assert.equal(out.ok, false);
+});
+
+test('a boat is reached from further than a car (D 2026-12-13)', () => {
+  const w = createWalker(0, 0, 0);
+  // 2.5 * 0.7 + 3.2 = 4.95 m for a car; a boat AFLOAT_REACH m more.
+  const d = 4.95 + AFLOAT_REACH * 0.5;
+  assert.equal(findEnterable(w, [craft(d, 0)]), null);
+  const boat = craft(d, 0, { kind: 'boat' });
+  assert.equal(findEnterable(w, [boat]), boat);
+});
+
+test('exitPosition reaches a dock a stride further out with extra', () => {
+  const world = emptyWorld();
+  const c = craft(0, 0);
+  const out = { x: 0, z: 0, ok: false };
+  world.city = { isGround: (x, z) => z < -3.5 }; // a dock edge 3.5 m to the left
+  exitPosition(c, world, out);
+  assert.equal(out.ok, false);
+  exitPosition(c, world, out, 2.4);
+  assert.ok(out.ok);
+  assert.ok(Math.abs(out.z + 4.2) < 1e-9, `${out.z}`);
+});
+
+test('walker goes up and over a stunt ramp, not through it (D 2026-12-13)', () => {
+  const world = emptyWorld();
+  const ramp = makeSpot('r', 'R', 10, 0, 0, RAMP_LAND, false);
+  world.city = { isGround: () => true, rampSpots: [ramp] };
+  const w = createWalker(0, 0, 0);
+  run(w, { moveX: 0, moveY: 1 }, 30, world);
+  assert.equal(w.ramp, 0);
+  let top = 0;
+  for (let i = 0; i < 1800 && w.x < 20; i++) {
+    stepWalker(w, { moveX: 0, moveY: 1 }, DT, world, 0);
+    top = Math.max(top, w.y);
+  }
+  assert.ok(w.x > 18, `crossed the ramp, x ${w.x}`);
+  assert.ok(Math.abs(top - RAMP_LAND.height) < 1e-9, `top ${top}`);
+  assert.equal(w.ramp, 0, 'back down off the far end');
+  assert.equal(w.y, 0);
 });
 
 test('no NaN over 2000 random steps', () => {
