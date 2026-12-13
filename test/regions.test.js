@@ -169,7 +169,8 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // to 3150, so the real Biscayne Bay shore, West Avenue, Sunset Harbor and
 // the nearest bay islands are in. Every part follows. Was nodes
 // a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
-const SB_PIN = { nodes: 'b0488450', edges: '67c8248b', buildings: '28695f16', lots: 'df63e7ae', lotGrid: '96e0d4e3' };
+// 2026-12-13 (owner choice: the airstrip islet first): Seagrape Airstrip, its causeway, hangars and depot. Was nodes b0488450, edges 67c8248b, buildings 28695f16, lots df63e7ae, lotGrid 96e0d4e3.
+const SB_PIN = { nodes: '42849e59', edges: '6afda837', buildings: 'bd19696e', lots: '1d240742', lotGrid: '5fb640ae' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).

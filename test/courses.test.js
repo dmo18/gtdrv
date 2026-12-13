@@ -520,7 +520,7 @@ const REGION_COURSES = {
   // A1b: the slice's own (regioncontent.js FLAVOUR 'south-beach').
   // (2026-12-06: grown north to 46th Street, the slice holds the Lummus
   // Landing boat sprint too.)
-  'south-beach': ['street-deco-loop', 'boat-deco-sprint', 'deliver-deco-courier'],
+  'south-beach': ['street-deco-loop', 'boat-deco-sprint', 'deliver-deco-courier', 'deliver-airmail'], // 2026-12-13: Seagrape Air Mail off the airstrip islet
 };
 
 test('regions: the courses each builds are pinned, ids unique across the regions that share one', () => {

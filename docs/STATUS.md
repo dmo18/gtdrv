@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.4 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+## 0.51.6 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
 Still wrong:
 - Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
 - The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
@@ -13,6 +13,30 @@ What:
 - Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
 - A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
 - Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
+
+## 0.51.5 (2026-12-13): you show up in the boat, and you can always get out (owner: "you just go right through the ramp. You don't show up inside the boat ... you can't get out")
+Still wrong:
+- Not tried on a phone. Checked in node and in headless Chromium (software GL) at Sunset Harbor Marina: boarded all four boats from the pier, got out onto the pier from 1.6 m further off, got out in the open bay (swam to shore).
+- The figure sits or stands on the hull; there is no seat model on the yacht's flybridge or the fishing boat's deck, and the fishing boat's skipper stands at the wheelhouse door (its wheelhouse glass is dark).
+- A stunt ramp lifts the walker only for the city's ramps (`city.rampSpots`), not a mission's ramp that comes and goes.
+What:
+- The player shows at the helm of every boat (`BOAT_HELM`, seatdriver.js): seated at the speedboat's console and the inflatable's stern, astride the jet ski, standing on the yacht's flybridge and at the fishing boat's wheelhouse. Hidden at eye level like the car driver.
+- ENTER reaches a floating craft from 1.5 m further (`AFLOAT_REACH`, onfoot.js findEnterable): a boat rides off a dock or a ramp on its lines.
+- Getting out of a boat: a stride off a dock, a ramp or the shore steps across (`BOAT_EXIT_REACH` 1.2, 2.4, 3.6 m past the usual step, `exitPosition` `extra`); anywhere else the player swims to the nearest dry land ("Swam to shore", the rescue aircraft already used). Was "Pull up to a pier to get out" and stuck.
+- On foot, a stunt ramp on land is walked up and over (`w.ramp`, the player and camera lift with it); the walker went through it.
+- Tests: boat helm per hull, helm figure on the boat and off at eye level, a boat reached from further than a car, exit with `extra`, walking over a ramp.
+
+## 0.51.4 (2026-12-13): Seagrape Airstrip, planes on South Beach (owner: "you can't get to the airport in Miami Beach with the current map"; choice: "both, islet first")
+Still wrong:
+- Not tried on a phone. Checked in node (the region build, every pinned region test) and in headless Chromium: drove the causeway onto the apron, took the prop plane off the runway westward (airborne after about 470 m at 42 m/s).
+- The drive from South Beach to Downtown's Gullwing Airfield (the second half of the owner's choice) is a later project.
+- The planes and the depot sit at the north edge of the map: flying west or north leaves the crop after a few hundred meters (craft turn back 600 m past it, as everywhere).
+What:
+- South Beach gets an invented runway islet in the open bay off North Bay Road, Seagrape Airstrip (780 by 300 m, x 3230 to 4010, z -4441 to -4141), reached by Seagrape Causeway west from West 44th Street. Real Miami Beach has no airport. It is Gullwing's layout mirrored east to west (`region.airfield` with `flip`, regions.js; `MX`, `MH`, `MR` in miami.js section 8): runway with lights and a windsock, apron, five hangars, a tower, the prop, stunt plane, jet and two prop planes, two helicopters, a seaplane at the airstrip dock, and Seagrape Depot (two tanks, two fighter jets, a patrol helicopter). Map icons for the airstrip and the depot.
+- The causeway drives straight onto the apron: no road-end barricade at an airfield gate (deadends.js; Gullwing too).
+- Seagrape Air Mail course (the Air Mail run named for the airfield, regioncontent.js); Gullwing's first-flight course is left out where the islet is mirrored.
+- The start-area seaplane at Lummus Landing stays (a seaplane 1.5 km off no longer counts as one near the start).
+- Pins moved: South Beach fingerprints (regions.test.js), courses 3 to 4 and piers 3 to 4 (regioncontent.test.js), its ramps are the dock ramps (stunts.test.js), marinas and seaplanes 3 (craftplaces.test.js), its course list (courses.test.js).
 
 ## 0.51.3 (2026-12-13): tow, trash and fire calls (owner: "garbage trucks that do nothing ... fire trucks that don't really do much")
 Still wrong:

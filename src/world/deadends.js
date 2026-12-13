@@ -54,6 +54,8 @@ export function deadEnds(city) {
     if (deg[n] !== 1 || ends.has(n)) continue;
     const e = E[last[n]];
     if (!e || e.ped || e.bridge || e.length < 8) continue;
+    // The airfield causeway runs on onto the apron at its gate: no barricade (2026-12-13).
+    if (e.causeway && city.airfield && city.airfield.gate === N[n]) continue;
     const o = N[e.a === n ? e.b : e.a], p = N[n];
     const l = Math.hypot(p.x - o.x, p.z - o.z);
     if (l < 1) continue;

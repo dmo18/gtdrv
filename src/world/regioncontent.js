@@ -98,11 +98,15 @@ export function regionCourseSpec(city, spec = MIAMI_COURSES) {
   out.boats = spec.boats.filter((b) => hold([b.start, b.gates]));
   const af = city.airfield;
   if (af) {
-    out.gull = spec.gull;
+    if (!af.flip) out.gull = spec.gull; // Gullwing's first-flight course is laid out east of its islet
     if (hold(spec.threader.rings)) out.threader = spec.threader;
     const icz = (af.islet.z0 + af.islet.z1) / 2;
     if (hold([{ x: af.islet.x0 - 380, z: icz - 140 }, { x: af.islet.x0 - 520, z: icz + 120 }, { x: af.islet.x0 - 300, z: icz + 260 }], 0)) out.rooftop = spec.rooftop;
-    if (city.helipads.some((p) => !(p.x > af.islet.x0 && p.x < af.islet.x1 && p.z > af.islet.z0 && p.z < af.islet.z1))) out.airmail = spec.airmail;
+    if (city.helipads.some((p) => !(p.x > af.islet.x0 && p.x < af.islet.x1 && p.z > af.islet.z0 && p.z < af.islet.z1))) {
+      // Another airfield than Gullwing (South Beach's Seagrape Airstrip) names its own run.
+      const own = af.name && af.name !== 'Gullwing Airfield';
+      out.airmail = own ? { ...spec.airmail, name: af.name.split(' ')[0] + ' Air Mail', blurb: 'Fly the mail bag from ' + af.name + ' to the helipad.' } : spec.airmail;
+    }
   }
   if (hold([spec.courier.from, spec.courier.to])) out.courier = spec.courier;
   if (hold(spec.fare)) out.fare = spec.fare;
@@ -452,7 +456,8 @@ export function dressRegion(city) {
 
   // A seaplane floats beside the pier (Beach, South Beach and South), with
   // its own map icon: open water all round to take off.
-  if (g && (region.id === 'miami-beach' || region.id === 'miami-south' || region.id === 'south-beach') && !city.aircraftSpots.some((a) => a.spec === 'seaplane')) {
+  // (A seaplane far off at an airfield dock, as South Beach's Seagrape Airstrip, does not count.)
+  if (g && (region.id === 'miami-beach' || region.id === 'miami-south' || region.id === 'south-beach') && !city.aircraftSpots.some((a) => a.spec === 'seaplane' && Math.hypot(a.x - sp.x, a.z - sp.z) < 1500)) {
     const ex = g.dx ? (g.dx > 0 ? g.pier.x1 : g.pier.x0) : (g.pier.x0 + g.pier.x1) / 2;
     const ez = g.dz ? (g.dz > 0 ? g.pier.z1 : g.pier.z0) : (g.pier.z0 + g.pier.z1) / 2;
     const px = -g.dz, pz = g.dx;

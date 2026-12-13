@@ -166,6 +166,12 @@ export const REGIONS = [
     // Causeway, the Venetian Causeway and Rivo Alto's Island Avenue square
     // on; no street runs along it. 5934 to 8254 buildings (budget 10500).
     id: 'south-beach', name: 'South Beach', crop: { x0: 3150, z0: -4575, x1: 6300, z1: 690 },
+    // Seagrape Airstrip (owner choice 2026-12-13, "both, islet first"): an
+    // invented runway islet in the open bay off North Bay Road, reached by a
+    // short causeway west from West 44th Street (real Miami Beach has no
+    // airport). Built by world/miami.js like Gullwing, mirrored (`flip`: the
+    // islet lies west of its street). The bay there is about 950 m wide.
+    airfield: { street: 'West 44th Street', x: 4247, z: -4236, isletX0: 3230, isletX1: 4010, flip: true, name: 'Seagrape Airstrip', depot: 'Seagrape Depot', causeway: 'Seagrape Causeway' },
     // Hand content the slice now holds but the Beach preview owns (each
     // adventure, garage and locked route is in one region only; the Beach
     // Mile needs the Sandbar adventure, which lies outside the slice).

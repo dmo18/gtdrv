@@ -242,7 +242,7 @@ const RAMPS = {
   // (2026-12-10 re-pin, deliberate: grown west to the real bay shore and
   // the islands, the kicker sits at 3787, -244 and the second ramp is a leap
   // at 4282, 399.)
-  'south-beach': ['stunt_miami_beach_kicker', 'stunt_miami_beach_leap'],
+  'south-beach': ['stunt_dock_kicker', 'stunt_dock_splash'], // 2026-12-13: the Seagrape Airstrip dock ramps
 };
 
 test('regions: every region has at least two ramps, on land or in the water, clear of buildings, inside the crop', () => {

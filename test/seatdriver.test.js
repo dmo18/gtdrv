@@ -18,8 +18,30 @@ test('seat driver stays off without a car and on foot', () => {
   const d = createSeatDriver({});
   d.update(null, false);
   assert.equal(d.holder.visible, false);
-  d.update({ kind: 'boat', mesh: { userData: { rig: {} } } }, false);
+  d.update({ kind: 'plane', mesh: { userData: { rig: {} } } }, false);
   assert.equal(d.holder.visible, false);
+  assert.equal(d.holder.parent, null);
+});
+
+test('seat driver sits at a boat\'s helm, on the hull itself (D 2026-12-13)', async () => {
+  const THREE = await import('three');
+  const { boatHelm, BOAT_HELM } = await import('../src/render/seatdriver.js');
+  const { BOAT_SPECS } = await import('../src/entities/boat.js');
+  for (const spec of Object.values(BOAT_SPECS)) {
+    const h = boatHelm(spec);
+    assert.equal(h, BOAT_HELM[spec.hull], spec.id + ' has its own helm');
+    assert.ok(Math.abs(h.x) < spec.length / 2 && Math.abs(h.z) < spec.width / 2, spec.id + ' helm inside the hull');
+  }
+  const d = createSeatDriver({});
+  const hull = new THREE.Group();
+  const boat = { kind: 'boat', spec: BOAT_SPECS.speedboat, mesh: hull, steer: 0 };
+  d.update(boat, false);
+  assert.equal(d.holder.parent, hull);
+  assert.equal(d.holder.visible, true);
+  assert.equal(d.holder.position.x, BOAT_HELM.runabout.x);
+  d.update(boat, true); // eye level: the cockpit view hides it
+  assert.equal(d.holder.visible, false);
+  d.update(null, false);
   assert.equal(d.holder.parent, null);
 });
 
