@@ -21,7 +21,7 @@ export async function runVehicle(id, reference, batchDir) {
   assert.equal(cfg.id,id);
   assert.match(cfg.label,/^[A-Za-z0-9 .-]+$/);
   const base={exotic:'kestrel',classic:'redtail',utility:'tallgrass'}[cfg.family];
-  if(cfg.family) assert.ok(base && cfg.chassis==={exotic:'sports',classic:'muscle',utility:'suv'}[cfg.family],'Unknown family or chassis');
+  if(cfg.family) assert.ok(base && {exotic:['sports','compact'],classic:['muscle','sedan','police','compact'],utility:['suv','pickup']}[cfg.family].includes(cfg.chassis),'Unknown family or chassis');
   if(!base) assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});
@@ -46,7 +46,7 @@ export async function runVehicle(id, reference, batchDir) {
   const digest=createHash('sha256').update(chassis+process.version);
   if(prior) digest.update(before+priorPaint+priorFinish).update(read(prior));
   for(const file of [config,dir+'/families.py',...(base?['src/render/models/'+base+'.gen.js']:[]),dir+'/surfaces.py',kit+'geometry.py',kit+'coachwork.py','scripts/blender/shoreline.py',
-    'scripts/blender/kestrel.py',dir+'/shell.py',dir+'/fit.py',dir+'/view.js',dir+'/run.mjs',
+    'scripts/blender/kestrel.py',dir+'/shell.py',dir+'/fit.py',dir+'/qa.py',dir+'/view.js',dir+'/run.mjs',
     'src/core/custom.js','src/render/vehiclemats.js','src/render/solsticeFinish.js','src/render/vehiclemesh.js',
     'src/render/carbody.js','src/render/authored.js','src/entities/specialty.js',
     'src/entities/vehicle.js','scripts/pack-model.mjs','package-lock.json',...(ref?[ref]:[])]) digest.update(read(file));
@@ -81,7 +81,9 @@ export async function runVehicle(id, reference, batchDir) {
     execFileSync(blender,['-b','-t','1','--python-exit-code','1','-P',dir+'/shell.py','--','--fast',
     '--out',model,'--chassis',chassis,'--preset',config],{stdio:'pipe'});
   }
-  execFileSync(python,[dir+(base?'/families.py':'/fit.py'),out,config,model,chassis],{stdio:'pipe',env:{...process.env,OPENBLAS_NUM_THREADS:'1'}});
+  try{ execFileSync(python,[dir+(base?'/families.py':'/fit.py'),out,config,model,chassis],{stdio:'pipe',env:{...process.env,OPENBLAS_NUM_THREADS:'1'}}); }
+  // Surface the generator's own last error line (QA failure or assertion), not the command.
+  catch(e){ throw new Error(String(e.stderr||e.message).trim().split('\n').pop(),{cause:e}); }
   const report=JSON.parse(read(path('fit.json')));
   report.blenderStamp=stamp; report.blenderVersion=version;
   const candidate=JSON.parse(read(path('candidate.json')));

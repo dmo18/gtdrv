@@ -5,76 +5,108 @@ import {join,relative} from 'node:path';
 import assert from 'node:assert/strict';
 import {requireSetup,short,displayName,paletteFit} from './common.mjs';
 
-const templates={classic:'cinder',exotic:'serein',utility:'meridian'};
-const colors=['ff671f','186b75','921a36','392965','e5ab22','297abb','c5c9d1','132035'];
+const designs=JSON.parse(read('scripts/asset-lab/designs.json'));
+const legacy={classic:'classic-muscle',exotic:'sports',utility:'suv'};
 const profiles=[
-  {name:'touring',wheel:'dish',finish:1,bars:[9,4,21]},
-  {name:'sport',wheel:'split',finish:4,bars:[6,3,15]},
-  {name:'light',wheel:'stock',finish:1,bars:[5,2,11]},
+  {name:'touring',wheel:'dish',bars:[9,4,21]},
+  {name:'sport',wheel:'split',bars:[6,3,15]},
+  {name:'light',wheel:'stock',bars:[5,2,11]},
 ];
-function recipe(base,id,i,seed,title){
-  const p=profiles[i], family=base.family;
-  const c={...base,id,label:displayName(id,title),paint:colors[(seed[0]+3*i)%colors.length],
-    wheelStyle:p.wheel,factoryFinish:p.finish,blackout:i===1,
-    grilleBars:p.bars[Object.keys(templates).indexOf(family)],
-    spokes:[5,5,7][i],segments:[36,36,32][i]};
-  // Stable per-ID changes within the donor envelope.
-  const delta=(n,range)=>range*(seed[n]/127.5-1);
+const FAMILIES=['classic','exotic','utility'];
+// Weighted quality score. Invalid candidates are rejected by the generator before this runs.
+export const WEIGHTS={proportion:.3,geometry:.2,distinct:.15,color:.15,placement:.1,efficiency:.1};
+export function distinctness(p,key){
+  let best=1;
+  for(const [name,d] of Object.entries(designs)){
+    if(name===key||name[0]==='_') continue;
+    const diffs=Object.entries(d.targets).map(([k,[lo,hi]])=>Math.abs(p[k]-(lo+hi)/2)/((lo+hi)/2));
+    best=Math.min(best,Math.min(1,diffs.reduce((a,b)=>a+b,0)/diffs.length/.15));
+  }
+  return best;
+}
+export function quality(qa,look,triangles,bytes,key){
+  const parts={...qa.scores,distinct:distinctness(qa.metrics.proportions,key),color:look,
+    efficiency:Math.max(0,1-.5*triangles/22000-.5*bytes/200000)};
+  const total=Object.entries(WEIGHTS).reduce((sum,[k,w])=>sum+w*parts[k],0);
+  return {total:Math.round(total*1000)/1000,parts:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,Math.round(v*1000)/1000]))};
+}
+export function recipe(key,id,i,seed,title,scale=1){
+  const d=designs[key],p=profiles[i];
+  const base=JSON.parse(read('scripts/asset-lab/vehicles/'+d.base+'.json'));
+  const c={...base,...d.set,id,label:displayName(id,title),chassis:d.chassis,design:key,targets:d.targets,
+    paint:d.paints[(seed[0]+i)%d.paints.length],factoryFinish:d.finishes[i],
+    wheelStyle:p.wheel,blackout:i===1||!!d.set?.blackout,
+    grilleBars:p.bars[FAMILIES.indexOf(base.family)],spokes:[5,5,7][i],segments:[36,36,32][i]};
+  for(const k of Object.keys(c)) if(c[k]===null) delete c[k];
+  // Plain classic grilles (no street pack) allow at most five bars.
+  if(base.family==='classic'&&!c.streetPack) c.grilleBars=Math.min(c.grilleBars,5);
+  // Stable per-ID changes within the family envelope; scale shrinks them on correction retries.
+  const delta=(n,range)=>scale*range*(seed[n]/127.5-1);
   c.sweep+=delta(1,.016);
-  c.fall+=delta(2,.012);
-  c.crown+=delta(3,.006)+(i===1?.009:i===2?-.007:0);
-  c.waist+=i===1?.009:0;
-  c.roofWidth+=delta(4,.014)-i*.012;
-  c.cabin=base.cabin.map((x,k)=>x+(k===2?-.055*i:k===1?.032*i:0));
-  if(base.streetPack) c.streetPack={...base.streetPack,scoop:[.057,.12,0][i],
-    spoiler:[.042,.1,0][i],sideStripe:i!==0,grilleDepth:[.03,.055,.021][i]};
-  if(base.performance) c.performance={...base.performance,satinHood:i===1,
+  c.fall=Math.max(0,c.fall+delta(2,.012));
+  c.crown+=delta(3,.006)+scale*(i===1?.009:i===2?-.007:0);
+  c.waist+=i===1?.009*scale:0;
+  c.roofWidth+=delta(4,.014)-scale*i*.012;
+  c.cabin=c.cabin.map((x,k)=>x+scale*(k===2?-.04*i:k===1?.025*i:0));
+  c.heightRange=[c.height-.05,c.height+.1];
+  if(c.streetPack) c.streetPack={...c.streetPack,scoop:Math.min(.15,c.streetPack.scoop*[1,1.6,0][i]),
+    spoiler:Math.min(.12,c.streetPack.spoiler*[1,1.5,0][i]),sideStripe:i!==0&&c.streetPack.sideStripe!==false};
+  if(c.performance) c.performance={...c.performance,satinHood:i===1,
     extractors:[3,5,2][i],projectors:[2,3,1][i],ducktail:[.04,.086,.025][i]};
   return c;
 }
 
-async function main([family,id,budget='199999',title,...extra]){
-  assert.ok(Object.hasOwn(templates,family) && /^[a-z][a-z0-9-]{1,39}$/.test(id||'') && !extra.length,
-    'Usage: node scripts/asset-lab/auto.mjs classic|exotic|utility new-id [maxGzipBytes] ["Display Name"]');
+export async function main([family,id,budget='199999',title,...extra]){
+  const key=legacy[family]||family;
+  assert.ok(Object.hasOwn(designs,key) && key[0]!=='_' && /^[a-z][a-z0-9-]{1,39}$/.test(id||'') && !extra.length,
+    'Usage: node scripts/asset-lab/auto.mjs '+Object.keys(designs).filter(k=>k[0]!=='_').join('|')+' new-id [maxGzipBytes] ["Display Name"]');
   assert.ok(title===undefined || /^[\w .'&-]{1,32}$/.test(title),'Display name: 1 to 32 letters, digits, spaces or .\'&-');
   requireSetup();
   const {runVehicle}=await import('../vehicle-lab/run.mjs');
   const limit=Number(budget);
   assert.ok(Number.isInteger(limit)&&limit>0&&limit<200000,'Budget must be 1 to 199999 bytes');
-  const base=JSON.parse(read('scripts/asset-lab/vehicles/'+templates[family]+'.json'));
-  const root=join('build/asset-lab-v4',family,id);
+  const root=join('build/asset-lab-v5',key,id);
   mkdirSync(root,{recursive:true});
   for(const file of ['review.html','report.json','selected.json']) rmSync(join(root,file),{force:true});
   const seed=createHash('sha256').update(id).digest();
   const passed=[],rejected=[];
+  const started=Date.now();
   for(const [i,{name}] of profiles.entries()){
-    const dir=join(root,name),preset=recipe(base,id,i,seed,title);
+    const dir=join(root,name);
     mkdirSync(dir,{recursive:true});
-    write(join(dir,'preset.json'),JSON.stringify(preset,null,2)+'\n');
-    try{
-      const r=await runVehicle(id,null,dir);
-      assert.ok(r.gzipBytes<=limit,'Over compressed budget');
-      const model=join(r.dir,id+'.gen.js');
-      const sha=createHash('sha256').update(read(model)).digest('hex');
-      assert.ok(!passed.some(p=>p.sha===sha),'Duplicate geometry');
-      passed.push({name,sha,look:paletteFit(preset),triangles:r.triangles,bytes:r.gzipBytes,draws:r.drawCalls,
-        cached:r.cached,path:relative(root,r.dir),preset});
-    }catch(e){
-      if(process.env.LAB_DEBUG) console.error(e);
-      rejected.push({name,reason:short(e.message,110)});
+    // Bounded correction: a failed variant is regenerated closer to the family template.
+    let reason;
+    for(const scale of [1,.5,0]){
+      const preset=recipe(key,id,i,seed,title,scale);
+      write(join(dir,'preset.json'),JSON.stringify(preset,null,2)+'\n');
+      try{
+        const r=await runVehicle(id,null,dir);
+        assert.ok(r.gzipBytes<=limit,'Over compressed budget');
+        const model=join(r.dir,id+'.gen.js');
+        const sha=createHash('sha256').update(read(model)).digest('hex');
+        assert.ok(!passed.some(p=>p.sha===sha),'Duplicate geometry');
+        const look=paletteFit(preset),q=quality(r.qa,look,r.triangles,r.gzipBytes,key);
+        passed.push({name,sha,score:q.total,parts:q.parts,look,retries:[1,.5,0].indexOf(scale),triangles:r.triangles,bytes:r.gzipBytes,draws:r.drawCalls,
+          cached:r.cached,path:relative(root,r.dir),preset});
+        reason=null; break;
+      }catch(e){
+        if(process.env.LAB_DEBUG) console.error(e);
+        reason=short(e.message,140);
+      }
     }
+    if(reason) rejected.push({name,reason});
   }
-  // Budget is a hard gate above; among survivors rank by brand look, then size.
-  passed.sort((a,b)=>b.look-a.look||a.bytes-b.bytes||a.triangles-b.triangles);
-  write(join(root,'report.json'),JSON.stringify({limit,passed,rejected},null,2));
+  // Budget and QA are hard gates above; survivors rank by weighted quality, then size.
+  passed.sort((a,b)=>b.score-a.score||a.bytes-b.bytes||a.triangles-b.triangles);
+  write(join(root,'report.json'),JSON.stringify({design:key,limit,seconds:(Date.now()-started)/1000,passed,rejected},null,2));
   assert.ok(passed.length,'No candidates passed. See '+root+'/report.json');
   const best=passed[0];
   const cards=passed.map(p=>{
     const jpg=read(join(root,p.path,'preview.jpg')).toString('base64');
-    return '<article><h2>'+p.name+(p===best?' · selected':'')+'</h2><img src="data:image/jpeg;base64,'+jpg+'"><p>'+'look '+p.look+' · '+p.triangles+' triangles · '+p.bytes+' B gzip · '+p.draws+' draws</p><a href="'+p.path+'/review.html">Rotate</a> · <a href="'+p.name+'/preset.json">Preset</a></article>';
+    return '<article><h2>'+p.name+(p===best?' · selected':'')+'</h2><img src="data:image/jpeg;base64,'+jpg+'"><p>'+'score '+p.score+' · '+p.triangles+' triangles · '+p.bytes+' B gzip · '+p.draws+' draws</p><a href="'+p.path+'/review.html">Rotate</a> · <a href="'+p.name+'/preset.json">Preset</a></article>';
   });
   write(join(root,'review.html'),'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{background:#161329;color:white;font:16px system-ui;margin:3%}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(410px,100%),1fr));gap:20px}img{width:100%}a{color:#7fecd4}</style><h1>'+id+' / review</h1><main>'+cards.join('')+'</main>');
   write(join(root,'selected.json'),JSON.stringify(best.preset,null,2)+'\n');
-  console.log(passed.length+'/3 passed, '+passed.filter(p=>p.cached).length+' cached | selected '+best.name+' look '+best.look+' '+best.bytes+' B | '+root+'/review.html');
+  console.log(passed.length+'/3 passed, '+passed.filter(p=>p.cached).length+' cached | '+key+' selected '+best.name+' score '+best.score+' '+best.bytes+' B | '+root+'/review.html');
 }
-main(process.argv.slice(2)).catch(e=>{console.error(process.env.LAB_DEBUG?e:short(e.message));process.exitCode=1;});
+if(process.argv[1]?.endsWith('auto.mjs')) main(process.argv.slice(2)).catch(e=>{console.error(process.env.LAB_DEBUG?e:short(e.message));process.exitCode=1;});

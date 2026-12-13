@@ -5,6 +5,7 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'car-lab'))
 from coachwork import fit_views
 from surfaces import canonicalize
+from qa import check
 
 out=Path(sys.argv[1])
 cfg=json.loads(Path(sys.argv[2]).read_text())
@@ -56,6 +57,13 @@ def grid(rows,mat,flip=False,dst='body',seam=None):
     """Continuous surface normals, split only at intentional trim boundaries."""
     a=np.asarray(rows,float)
     normals=unit(np.cross(np.gradient(a,axis=1),np.gradient(a,axis=0)))
+    # A row collapsed to a point (lens centre, cap tip) takes its neighbour row's mean normal,
+    # so poles shade as a smooth dome instead of a dark fan.
+    for i in range(len(a)):
+        bad=np.linalg.norm(normals[i],axis=1)<1e-6
+        if bad.any():
+            j=i+1 if i+1<len(a) else i-1
+            normals[i][bad]=normals[j][bad] if not bad.all() else unit(normals[j].mean(0)[None])[0]
     if flip: normals*=-1
     if seam is not None:
         # Match the deck tangent at the rolled front edge without welding trim.
@@ -519,7 +527,7 @@ for i,t in enumerate(times[1:]):
     edgeWidth=.94 if tuned and not roof else 1
     grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
     for side in [-1,1]:
-        post=t<(.29 if street else .14) or t>.932 or (suv and (abs(x)<.078 or abs(x+1.25)<.085))
+        post=t<(.29 if street else .14) or t>.932 or (suv and any(abs(x-(back+(front-back)*f))<.08 for f in ([.5] if front-back<1.6 else [.354,.815])))
         def edge(q,k): return np.array(top(q,side))*(1-k)+np.array(bottom(q,side))*k
         for k0,k1,color in [(0,.085,paint),(.085,.928,(paint if street and t<.29 else trim) if post else glass),(.928,1,metal if suv or street else dark)]:
             grid([[edge(q,k) for q in [t0,t]] for k in [k0,k1]],color,side>0,'glass' if color==glass else 'body')
@@ -531,9 +539,9 @@ for s in [-1,1]:
     # Mirror: a tapered stalk rooted inside the door skin carries a teardrop
     # housing (blunt outboard, narrow inboard) with a recessed dark glass face.
     root=half(x)-.035
-    head=W+.012
+    head=max(W+.012,half(x)+.065)
     # Geometry check: stalk starts inside the door skin and overlaps the housing.
-    assert root<half(x)<head-.05 and head-W<.03, 'mirror detached'
+    assert root<half(x)<head-.05 and head-W<.06, 'mirror detached'
     grid([[[x+dx,y-.088+dy,s*z] for dx,dy in [(-.03,0),(.03,0),(.022,.05),(-.022,.05),(-.03,0)]]
           for z in [root,head-.05]],dark,s<0)
     a=np.linspace(0,math.tau,13)
@@ -543,9 +551,25 @@ for s in [-1,1]:
                 y+(.03+.026*f)*math.sin(t),s*(head-.07+.07*math.sin(u)*math.cos(t))]
     grid([[shell(t,u) for u in a] for t in np.linspace(-1.56,1.56,7)],trim if tuned else paint,True)
     box([x-.052,y,s*(head-.07)],[.012,.064,.12],(3,[.18,.2,.24]))
-    if suv:
-        box([-.82,H-.013,s*width*.85],[2.23,.046,.05],metal)
-        for x in [-1.86,.22]: box([x,H-.062,s*width*.85],[.14,.094,.044],trim)
+    acc=cfg.get('accessories',{})
+    if acc.get('lightBar') and s>0:
+        mid=(back+front)/2
+        box([mid,H+.012,0],[.2,.03,2*width*.86],trim)
+        for z,col in [(-1,[1,.08,.05]),(1,[.1,.3,1])]:
+            box([mid,H+.045,z*width*.43],[.17,.05,width*.8],(8,col),'lamps')
+    if acc.get('pushBar') and s>0:
+        box([L+.025,.5,0],[.04,.07,1.0],trim)
+        for z in [-.32,.32]: box([L+.0,.42,z],[.09,.36,.06],trim)
+    if acc.get('bed'):
+        # Covered cargo bed: raised side rails, cab gap and tailgate seam.
+        box([(rear-L)/2,hood((rear-L)/2,0)+.02,s*(half((rear-L)/2)-.05)],[L+rear-.1,.04,.07],trim)
+        box([rear-.03,hood(rear,0)+.004,s*half(rear)*.45],[.025,.012,half(rear)*.9],dark)
+        box([-L+.14,hood(-L+.14,0)+.004,s*half(-L)*.45],[.02,.012,half(-L)*.85],dark)
+    if suv and not acc.get('bed'):
+        # Roof rails span the roof panel on any cabin length.
+        span=front-back
+        box([(front+back)/2,H-.013,s*width*.85],[span*.92,.046,.05],metal)
+        for x in [back+span*.08,front-span*.08]: box([x,H-.062,s*width*.85],[.14,.094,.044],trim)
     if street:
         # Tapered satin hood insert with a three-dimensional induction scoop.
         run=[x for x in xs if screen-.06<x<L-.04]
@@ -675,11 +699,6 @@ if wheel!='stock':
     box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
 else:
     box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
-# Geometry check: left and right body halves mirror within 2 mm.
-pts=np.round(np.array(model['body']['position']).reshape(-1,3),3)
-left={tuple(q) for q in pts[pts[:,2]>.01]}
-right={(q[0],q[1],-q[2]) for q in pts[pts[:,2]<-.01]}
-assert len(left^right)<=.02*len(left), 'body asymmetric'
 extent=max(abs(x) for x in model['body']['position'][2::3])
 assert .94<extent/W<1.06
 for key,part in model.items():
@@ -689,5 +708,8 @@ for key,part in model.items():
         part['position']=points.ravel().tolist()
     canonicalize(part)
 report=fit_views(model,dict(cfg,lights={'center':[L,belt(L),.6]}),c)
+report['qa']=check(model,cfg,c,{'mirrorEmbed':.035})
 (out/'fit.json').write_text(json.dumps(report))
 (out/'candidate.json').write_text(json.dumps(model))
+# Diagnostics stay on disk; failures block the candidate.
+assert not report['qa']['fail'], 'QA: '+'; '.join(report['qa']['fail'])

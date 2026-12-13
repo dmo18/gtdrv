@@ -25,6 +25,8 @@ for (const id of ids) {
   const info = await runVehicle(id);
   assert.ok(info.status === 'REVIEW' && info.drawCalls<=4 && info.gzipBytes<200000);
   copies.push([info.output,target]);
+  // The game renderer (src/render/carbody.js LAB_FLEET loop) styles only these lab chassis.
+  if(!['sports','muscle','suv'].includes(cfg.chassis)) throw new Error(id+': chassis '+cfg.chassis+' needs game renderer support before promotion (src/render/carbody.js)');
   fleet[id] = {base:cfg.chassis,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
   if (!rows.includes('| '+target+' |')) {
     const anchor = rows.indexOf('| src/render/models/');

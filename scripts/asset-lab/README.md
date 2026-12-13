@@ -1,4 +1,27 @@
-# Palmjacked Asset Lab V4
+# Palmjacked Asset Lab V5
+
+## One command per vehicle, or a whole batch
+
+Setup once: `sh scripts/asset-lab/setup.sh --v3` (Node, Python 3 with NumPy, Chromium; no Blender, no network, no AI).
+
+    node scripts/asset-lab/auto.mjs pickup tradewind 199999 "Tradewind"
+    node scripts/asset-lab/batch.mjs                # every entry in batch.json (or pass your own list)
+
+Families (scripts/asset-lab/designs.json): classic-muscle, modern-muscle, sports, luxury-sedan, pickup, suv, compact, police.
+Each family names a generator family, a game chassis, shape overrides, palette, finishes and proportion targets.
+A new family is a JSON entry, not code. The old names classic, exotic and utility still work.
+
+Every candidate passes scripts/vehicle-lab/qa.py before ranking: degenerate triangles, normals, material classes,
+left/right symmetry, floating parts (voxel connectivity), ground clearance, wheel radius and track,
+mirror attachment and family proportions. A failed variant is regenerated up to two more times closer to the
+family template. Survivors rank by a weighted score (proportion .3, geometry .2, distinctiveness .15,
+colour .15, placement .1, mobile efficiency .1). Output: build/asset-lab-v5/<family>/<id>/ (review.html,
+report.json, selected.json); batch adds build/asset-lab-v5/summary.md and contact.jpg. Unchanged inputs are cached.
+
+Still needs a person: final visual approval, and promotion (below). promote.mjs refuses pickup, sedan,
+police and compact chassis until the game renderer maps them (src/render/carbody.js).
+
+# Asset Lab V4 (previous notes)
 
 ## One-command offline vehicle search
 
