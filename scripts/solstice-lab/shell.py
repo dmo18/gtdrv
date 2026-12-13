@@ -29,8 +29,8 @@ def sill(x):
 
 def shoulder(x):
     # rounded fender crowns over both axles, a dip at the doors, round ends
-    y = 0.7 + 0.1 * bell(x, 1.45, 0.8) + 0.09 * bell(x, -1.45, 0.7) - 0.02 * bell(x, -0.2, 0.5)
-    return y - 0.2 * S(1.95, k.L2, x) ** 1.5 - 0.2 * S(-1.85, -k.L2, x) ** 1.6
+    y = 0.69 + 0.12 * bell(x, 1.6, 0.85) + 0.1 * bell(x, -1.45, 0.7) - 0.02 * bell(x, -0.2, 0.5)
+    return y - 0.13 * S(2.05, k.L2, x) ** 1.5 - 0.2 * S(-1.85, -k.L2, x) ** 1.6
 
 
 def deck(x):
@@ -41,7 +41,24 @@ def deck(x):
 
 def width(x):
     w = 0.9 + 0.035 * bell(x, 1.425, 0.6) + 0.04 * bell(x, -1.425, 0.6) - 0.02 * bell(x, -0.1, 0.5)
-    return w - 0.26 * S(1.85, k.L2, x) ** 2 - 0.16 * S(-1.95, -k.L2, x) ** 2
+    return w - 0.3 * S(1.6, k.L2, x) ** 2 - 0.16 * S(-1.95, -k.L2, x) ** 2
+
+
+def ring(x):
+    # a rounder section than the kit's: the flank tucks in under the belt
+    w, yb, ys, yd = width(x), sill(x), shoulder(x), deck(x)
+    c = k.cabin(x)
+    belt = ys + 0.025
+    wb = k.lerp(w - 0.13, k.GH_BASE, c)
+    wr = k.lerp(w - 0.22, k.GH_ROOF, c)
+    top = k.lerp(yd, yd, c)
+    return [
+        (0.0, yb - 0.02), (w * 0.55, yb - 0.02), (w - 0.13, yb - 0.005),
+        (w - 0.05, yb + 0.07), (w + 0.012, k.lerp(yb, ys, 0.62)), (w - 0.012, ys - 0.06),
+        (w - 0.05, ys), (wb, k.lerp(belt, belt + 0.03, c)),
+        (wr + 0.03, k.lerp(top - 0.02, top - 0.06, c)), (wr - 0.04, k.lerp(top - 0.005, top - 0.025, c)),
+        (wr * 0.5, top + 0.018 * (1 - c) * S(2.2, 1.6, x)), (0.0, top + 0.005 * c),
+    ]
 
 
 def stations():
@@ -102,11 +119,10 @@ def build_details(body):
         f = bp('post', 'chrome', Vector((0.4, s * 0.69, 0.98)), (0.03, 0.03, 0.4), 0.01, 0)
         tilt(f, c, -0.85)
         parts.append(f)
-    # two cream seats with fairings behind them, a wood-rimmed wheel
+    # two cream seats and a wood-rimmed wheel
     for s in (1, -1):
         parts.append(bp('seat', 'cream', (-0.25, s * 0.34, 0.5), (0.5, 0.48, 0.14), 0.05, 1))
         parts.append(bp('back', 'cream', (-0.55, s * 0.34, 0.78), (0.14, 0.48, 0.52), 0.06, 1))
-        parts.append(blob('fairing', 'paint', (-1.15, s * 0.34, 0.74), (0.55, 0.2, 0.13)))
     parts.append(bp('dash', 'paint', (0.36, 0, 0.72), (0.2, 1.36, 0.1), 0.04, 1))
     bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.016, major_segments=24, minor_segments=6,
                                      location=(0.12, 0.34, 0.86), rotation=(0, math.pi / 2 - 0.5, 0))
@@ -115,18 +131,18 @@ def build_details(body):
     parts.append(sw)
     # front: big round lamps, an oval grille with chrome bars, split bumperettes
     for s in (1, -1):
-        parts.append(blob('head', 'head', (2.19, s * 0.6, 0.64), (0.07, 0.1, 0.1), 20, (0, -0.35, s * 0.25)))
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.105, minor_radius=0.016, major_segments=24, minor_segments=6,
-                                         location=(2.21, s * 0.6, 0.64), rotation=(0, math.pi / 2 - 0.35, s * 0.25))
+        parts.append(blob('head', 'head', (2.19, s * 0.6, 0.67), (0.07, 0.118, 0.118), 20, (0, -0.2, s * 0.3)))
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.122, minor_radius=0.018, major_segments=24, minor_segments=6,
+                                         location=(2.21, s * 0.6, 0.67), rotation=(0, math.pi / 2 - 0.2, s * 0.3))
         rim = bpy.context.active_object
         rim.data.materials.append(k.get_mat('chrome'))
         parts.append(rim)
-    parts.append(ps('grille', 'grille', R(0.0, 0.42, 0.78, 0.2, 0.1, n=8), body, 'x+', 0.004, 3))
-    for v in (0.36, 0.40, 0.44, 0.48):
-        parts.append(ps('bar', 'chrome', R(0.0, v, 0.7 - 0.25 * abs(v - 0.42) / 0.06, 0.012, 0.005), body, 'x+', 0.008))
+    parts.append(ps('grille', 'grille', R(0.0, 0.4, 0.9, 0.2, 0.1, n=8), body, 'x+', 0.004, 3))
+    for v in (0.33, 0.36, 0.39, 0.42, 0.45, 0.48):
+        parts.append(ps('bar', 'chrome', R(0.0, v, 0.84 - 0.3 * abs(v - 0.405) / 0.075, 0.008, 0.004), body, 'x+', 0.008))
     for s in (1, -1):
-        b = bp('bumper', 'chrome', (k.L2 - 0.2, s * 0.64, 0.34), (0.1, 0.42, 0.05), 0.024, 1)
-        spin(b, (k.L2 - 0.2, s * 0.64, 0.34), -s * 0.45)
+        b = bp('bumper', 'chrome', (k.L2 - 0.22, s * 0.62, 0.34), (0.06, 0.56, 0.04), 0.018, 1)
+        spin(b, (k.L2 - 0.22, s * 0.62, 0.34), -s * 0.5)
         parts.append(b)
         rb = bp('rear_bumper', 'chrome', (-k.L2 + 0.14, s * 0.6, 0.38), (0.1, 0.42, 0.05), 0.024, 1)
         spin(rb, (-k.L2 + 0.14, s * 0.6, 0.38), s * 0.4)
@@ -150,13 +166,12 @@ def gaps():
     side = lambda x: ('X', x, (x - 0.1, x + 0.1), (0.55, 2), (zb(x) - 0.02, shoulder(x) + 0.02))
     return [side(0.45), side(-0.75),
             ('Z', zb(0.0), (-0.75, 0.45), (0.55, 2), (0, 2)),
-            ('Y', 0.62, (0.7, 2.2), (0, 2), (0.5, 2)),
             ('Y', 0.62, (-2.2, -1.45), (0, 2), (0.5, 2))]
 
 
 def pockets():
     R = k.rounded
-    out = [(R(0.0, 0.42, 0.84, 0.25, 0.125, n=8), 'x+', 0.04, 'chrome')]
+    out = [(R(0.0, 0.4, 0.96, 0.25, 0.125, n=8), 'x+', 0.04, 'chrome')]
     for sgn in (1, -1):
         def side(pts):
             o = [(sgn * u, v) for (u, v) in pts]
