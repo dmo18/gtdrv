@@ -24,8 +24,9 @@ function geometry(build) {
   return mergeGeometries(parts);
 }
 
-export function building({width:w, depth:d, radius:r, floors, floorHeight:h}) {
+export function building({width:w, depth:d, radius:r, floors, floorHeight:h, bays=1,wall=0xffdfb4,band=0xff875c,glazing=0x1e6570}) {
   assert.ok(w>2*r && d>2*r && r>=0 && h>1 && Number.isInteger(floors) && floors>0 && floors<=100);
+  assert.ok(Number.isInteger(bays) && bays>=1 && bays<=24);
   return geometry((add, box) => {
     function slab(y, height, extra, color) {
       const pts = new Float32Array(64);
@@ -34,24 +35,29 @@ export function building({width:w, depth:d, radius:r, floors, floorHeight:h}) {
       const g = new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
       add(g.rotateX(-Math.PI/2),color,0,y,0);
     }
-    slab(0,floors*h,0,0xffdfb4);
+    slab(0,floors*h,0,wall);
     for(let i=0;i<floors;i++) {
-      slab((i+1)*h-.18,.18,.26,0xff875c);
+      slab((i+1)*h-.18,.18,.26,band);
       for (const side of [-1,1]) {
-        box(0x1e6570,0,(i+.51)*h,side*d/2,w-2*r,h*.5,.05);
-        box(0x1e6570,side*w/2,(i+.51)*h,0,.05,h*.5,d-2*r);
+        const bay=(w-2*r)/bays;
+        for(let j=0;j<bays;j++) {
+          box(glazing,(j+.5-bays/2)*bay,(i+.51)*h,side*d/2,bay*(bays===1?1:.86),h*.5,.05);
+        }
+        box(glazing,side*w/2,(i+.51)*h,0,.05,h*.5,d-2*r);
       }
     }
     box(0xfbf4d8,0,floors*h+.55,0,w*.48,1.1,d*.45);
   });
 }
 
-export function vegetation({height:h,fronds:n}) {
+export function vegetation({height:h,fronds:n,lean=0,spread=.26}) {
   assert.ok(h>1 && Number.isInteger(n) && n>=4 && n<=32);
   return geometry(add => {
-    add(new T.CylinderGeometry(.10,.21,h,8),0x936348,0,h/2,0);
+    assert.ok(Math.abs(lean)<.5 && spread>.1 && spread<.6);
+    const trunk=new T.CylinderGeometry(.10,.21,Math.hypot(h,h*lean),8);
+    add(trunk.rotateZ(-Math.atan(lean)),0x936348,h*lean/2,h/2,0);
     for(let i=0;i<n;i++) {
-      const a=i*2.4, span=h*(.26+.05*(i%3));
+      const a=i*2.4, span=h*(spread+.05*(i%3));
       const leaf=new T.PlaneGeometry(1,1,2,5);
       const p=leaf.attributes.position;
       for(let j=0;j<p.count;j++) {
@@ -60,7 +66,7 @@ export function vegetation({height:h,fronds:n}) {
           span*(.42*Math.sin(t*Math.PI)-.14*(i%3)*t-Math.abs(p.getX(j))*.075),-span*t);
       }
       leaf.computeVertexNormals();
-      add(leaf.rotateY(a),i%2?0x388651:0x699b45,0,h,0);
+      add(leaf.rotateY(a),i%2?0x388651:0x699b45,h*lean,h,0);
     }
   });
 }

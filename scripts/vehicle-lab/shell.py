@@ -95,7 +95,7 @@ def build_details(body):
         # Compress the upper nose monotonically so cap vertices never cross.
         u=S(1.82,2.35,x)*S(.59,.27,side)
         vertex.co.x-=u*(.014+.036*(side/.46)**2+.045*S(.5,.74,h))
-        vertex.co.z-=u*.061*S(.48,.78,h)
+        vertex.co.z-=u*.036*S(.48,.78,h)
         # Keep painted vertices behind the reflector plane, even at the upper edge.
         lens=cfg['lights']
         cx,cy,cz=lens['center']

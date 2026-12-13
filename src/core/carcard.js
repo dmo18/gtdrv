@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // What a car on sale says about itself, and how to use what was bought
 // (owner feedback 2026-12-08: "you can't see the pictures of the cars you're
 // buying, there's no instructions on how to use it, you have no idea what
@@ -51,7 +52,8 @@ const bar = (x) => Math.round((0.1 + 0.9 * Math.max(0, Math.min(1, x))) * 100) /
 export function carStats(specOrId) {
   const s = typeof specOrId === 'string' ? VEHICLE_SPECS[specOrId] : specOrId;
   if (!s) return { speed: 0.1, handling: 0.1, toughness: 0.1, room: 0.1, roomText: '' };
-  const room = Object.hasOwn(ROOM, s.id) ? ROOM[s.id] : ROOM_BY_BODY[s.body] || [0.6, '5 seats'];
+  const key = LAB_FLEET[s.id]?.base || s.id;
+  const room = Object.hasOwn(ROOM, key) ? ROOM[key] : ROOM_BY_BODY[s.body] || [0.6, '5 seats'];
   // Speed: top speed and pull (power to weight). Handling: tire grip, and a light car turns in sooner.
   // Toughness: how much a crash takes (health), and a heavy body shoves others aside.
   return {

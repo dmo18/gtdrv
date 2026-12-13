@@ -1,3 +1,6 @@
+import {statSync,realpathSync} from 'node:fs';
+import {delimiter} from 'node:path';
+import {gzipSync} from 'node:zlib';
 // Run from repository root with node scripts/asset-lab/run.mjs <preset>
 import {readFileSync as read, writeFileSync as write, existsSync, mkdirSync, copyFileSync, rmSync} from 'node:fs';
 import {resolve,join} from 'node:path';
@@ -16,13 +19,19 @@ export async function runVehicle(id, reference) {
   const config='scripts/asset-lab/vehicles/'+id+'.json',cfg=JSON.parse(read(config));
   assert.equal(cfg.id,id);
   assert.match(cfg.label,/^[A-Za-z0-9 .-]+$/);
-  assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
+  const base={exotic:'kestrel',classic:'redtail',utility:'tallgrass'}[cfg.family];
+  if(cfg.family) assert.ok(base && cfg.chassis==={exotic:'sports',classic:'muscle',utility:'suv'}[cfg.family],'Unknown family or chassis');
+  if(!base) assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});
   const ref=reference||cfg.reference;
   const kit='scripts/car-lab/';
+  const blender=process.env.BLENDER||'blender';
+  // Cache hits read executable metadata only. Invalidate on an installed upgrade.
+  const binary=base?null:[blender,...(process.env.PATH||'').split(delimiter).map(d=>join(d,blender))].find(f=>existsSync(f)&&statSync(f).isFile());
+  const stamp=binary?realpathSync(binary)+statSync(binary).mtimeMs+':'+statSync(binary).size:null;
   const digest=createHash('sha256').update(chassis+process.version);
-  for(const file of [config,dir+'/surfaces.py',kit+'geometry.py',kit+'coachwork.py','scripts/blender/shoreline.py',
+  for(const file of [config,dir+'/families.py',...(base?['src/render/models/'+base+'.gen.js']:[]),dir+'/surfaces.py',kit+'geometry.py',kit+'coachwork.py','scripts/blender/shoreline.py',
     'scripts/blender/kestrel.py',dir+'/shell.py',dir+'/fit.py',dir+'/view.js',dir+'/run.mjs',
     'src/render/vehiclemats.js','src/render/solsticeFinish.js','src/render/vehiclemesh.js',
     'src/render/carbody.js','src/render/authored.js','src/entities/specialty.js',
@@ -41,16 +50,24 @@ export async function runVehicle(id, reference) {
     return {...info,output:'build/'+id+'-lab/'+hash+'/'+generated};
   }
   if(!process.env.LAB_REBUILD && existsSync(path('report.json')) && outputs.every(n=>existsSync(path(n)))){
-    try { if(JSON.parse(read(path('report.json'))).checksum===checksum()) return publish(true); }
+    try {
+        const last=JSON.parse(read(path('report.json')));
+        if((!stamp || stamp===last.blenderStamp) && last.checksum===checksum()) return publish(true);
+      }
     catch(e){ if(!(e instanceof SyntaxError)) throw e; }
   }
-  const blender=process.env.BLENDER||'blender';
   const python=process.env.PYTHON||'python3';
   execFileSync(python,['-c','import numpy'],{stdio:'pipe'});
-  execFileSync(blender,['-b','-t','1','--python-exit-code','1','-P',dir+'/shell.py','--','--fast',
+  let version=null;
+  if(!base){
+    version=execFileSync(blender,['--version'],{encoding:'utf8'}).split('\n')[0];
+    assert.match(version,/^Blender 4\.3\./,'This shell requires Blender 4.3.x');
+    execFileSync(blender,['-b','-t','1','--python-exit-code','1','-P',dir+'/shell.py','--','--fast',
     '--out',model,'--chassis',chassis,'--preset',config],{stdio:'pipe'});
-  execFileSync(python,[dir+'/fit.py',out,config,model,chassis],{stdio:'pipe',env:{...process.env,OPENBLAS_NUM_THREADS:'1'}});
+  }
+  execFileSync(python,[dir+(base?'/families.py':'/fit.py'),out,config,model,chassis],{stdio:'pipe',env:{...process.env,OPENBLAS_NUM_THREADS:'1'}});
   const report=JSON.parse(read(path('fit.json')));
+  report.blenderStamp=stamp; report.blenderVersion=version;
   const candidate=JSON.parse(read(path('candidate.json')));
   const {head,bytes}=packParts(candidate), b64=Buffer.from(bytes).toString('base64');
   if(cfg.openRoof) head.parts.glass.opacity=.34;
@@ -82,10 +99,12 @@ export async function runVehicle(id, reference) {
   report.triangles=tris;report.bytes=bytes.length;report.hash=hash;
   report.status='REVIEW';
   write(path(generated),"export const HEAD="+JSON.stringify(head)+";export const DATA='"+b64+"';\n");
+  report.gzipBytes=gzipSync(read(path(generated))).length;
+  if(base) assert.ok(report.gzipBytes<200000,'Compressed model exceeds 200 KB');
   save('scene.json',{...report,...cfg});
   const result=await build({entryPoints:[dir+'/view.js'],bundle:true,minify:true,write:false,plugins:[{
     name:'car-lab',setup(b){
-      b.onResolve({filter:/^lab-/},a=>({path:path(a.path==='lab-model'?generated:'scene.json')}));
+      b.onResolve({filter:/^lab-/},a=>({path:a.path==='lab-base'?(base?resolve('src/render/models/'+base+'.gen.js'):path(generated)):path(a.path==='lab-model'?generated:'scene.json')}));
       b.onResolve({filter:/models\/.*gen\.js$/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:null);
     },
   }]});
@@ -112,9 +131,9 @@ export async function runVehicle(id, reference) {
     report.drawCalls=shots[1].calls-1;
     assert.ok(report.drawCalls<=cfg.drawLimit);
     assert.equal(shots[0].calls,shots[1].calls);
-    assert.ok(shots.every(s=>s.triangles>=tris && s.image.length>5000));
+    assert.ok(shots.slice(0,4).every(s=>s.triangles>=tris && s.image.length>5000));
     assert.notEqual(shots[1].image,shots[3].image);
-    const refRow=ref && existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-'+cfg.cropTop+'px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
+    const refRow=base?'<header>01 &nbsp; GAME BASELINE &nbsp; / &nbsp; '+base.toUpperCase()+'</header><img src="'+shots[4].image+'">':ref && existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-'+cfg.cropTop+'px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
     const img=i=>'<img src="'+shots[i].image+'">';
     await page.setContent(`<style>*{margin:0}body{background:#19182b;color:white;font:bold 18px Arial}header{padding:12px 20px;letter-spacing:2px}img{width:100%;display:block}section{height:${cfg.referenceHeight}px;overflow:hidden}aside{display:flex}aside div{width:50%}</style>
     ${refRow}<header>02 &nbsp; ${cfg.label.toUpperCase()} &nbsp; / &nbsp; GAME MODEL IN STUDIO LIGHTING</header>${img(1)}<aside><div>${img(2)}</div><div>${img(3)}</div></aside>`);
@@ -125,6 +144,6 @@ export async function runVehicle(id, reference) {
   assert.ok(Math.abs(report.width-spec.width)<.003,'Body width differs from chassis');
   report.summary=cfg.label+' '+report.status+' | '+tris+' triangles | '+report.drawCalls+' vehicle draws | '+hash;
   save('report.json',report);
-  for(const name of ['candidate.json','shell.json']) rmSync(path(name));
+  for(const name of ['candidate.json','shell.json']) rmSync(path(name),{force:true});
   return publish(false);
 }

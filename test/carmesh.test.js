@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../src/entities/labfleet.js';
 // Car and person mesh structure: triangle budgets per LOD, draw calls per
 // car, wheel and tire profiles, the plate atlas, people looks and poses.
 import test from 'node:test';
@@ -330,8 +331,8 @@ test('walk pose: legs swing opposite, knees only fold backward', () => {
 const CLASSES = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice'];
 
 test('fleet: the sixteen classes and the work pickup, each with a spec, an invented name and US paint', () => {
-  assert.deepEqual(FLEET_MODELS, CLASSES);
-  const specialty = { vesper: 'Vesper GT', outlaw: 'Outlaw 728', solstice: 'Solstice RS' };
+  assert.deepEqual(FLEET_MODELS, [...CLASSES, ...Object.keys(LAB_FLEET)]);
+  const specialty = { ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, car.label])), vesper: 'Vesper GT', outlaw: 'Outlaw 728', solstice: 'Solstice RS' };
   const fixed = ['police', 'taxi', 'schoolbus', 'citybus']; // one livery each
   for (const id of FLEET_MODELS) {
     const s = VEHICLE_SPECS[id];

@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Handling bands (docs/REVAMP.md section 6.3): plain constants, imported
 // by test/handling-bands.test.js and by nothing at runtime.
 // Units: m/s, m, s, g = 9.81 m/s2. "mph" is m/s times 2.23694. All
@@ -161,6 +162,7 @@ const fleetBand = (id) => {
   };
 };
 export const BANDS = { // [min, max]
+  ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, fleetBand(car.base)])),
   ...Object.fromEntries(FLEET_CLASSES.map((id) => [id, fleetBand(id)])),
   ghostwake: { r0: [5.0, 6.5], t60: [3.3, 4.3], top: [165, 180], stop: [30, 36] },
   // The three reward cars of section 6.6 (W3): bands set from their base

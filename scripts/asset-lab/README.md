@@ -1,4 +1,21 @@
-# Palmjacked Asset Lab V2
+# Palmjacked Asset Lab V3
+
+## Three vehicle families
+
+From the root with Node and Python 3, use NumPy and Chromium for these presets. Follow any export command printed by setup.
+
+    sh scripts/asset-lab/setup.sh --v3
+    node scripts/asset-lab/run.mjs serein cinder meridian
+
+Copy one JSON preset in scripts/asset-lab/vehicles and match the filename to the new id. Keep its family and chassis pairing. Serein R uses sports, Cinder 440 uses muscle and Meridian LX uses suv. Review build/ID-lab/comparison.jpg against the donor and inspect review.html. Force two builds with LAB_REBUILD=1 and compare packed bytes.
+
+Only after approval, run in a clean worktree with docs/ASSET_LICENSES.md present. Promotion writes models, game registration and license entries. Review the diff before committing.
+
+    node scripts/asset-lab/promote.mjs serein cinder meridian
+    node --test test/{bodies,carmesh,specialty,handling-bands,authored,carinterior,feel,labfleet,asset-licenses}.test.js
+    npm run build
+
+## Full setup including V2
 
 Run from the repository root. For a fresh Linux setup install Node, Python 3 and [Blender 4.3](https://www.blender.org/download/releases/4-3/), then run the setup command below. BLENDER, PYTHON and CHROMIUM can point to installed executables. Setup can download missing npm dependencies, NumPy in an isolated environment, and Playwright Chromium. Follow the printed export command if it creates a virtual environment. Generation and review are offline.
 
@@ -8,7 +25,7 @@ Run from the repository root. For a fresh Linux setup install Node, Python 3 and
 
 Omit IDs to run all presets. Each item emits one line. Check exit status before opening previous results. LAB_DEBUG=1 shows stack traces. LAB_REBUILD=1 forces fresh vehicle builds. The vehicle cache checks source files and output hashes before invoking any external program. Force a rebuild after changing installed software. Use separate worktrees for concurrent runs of the same preset.
 
-## Add a vehicle
+## Add a V2 vehicle
 
 Copy scripts/asset-lab/vehicles/marlin.json to a new file in that directory. Set id to the filename stem using lowercase letters, digits and hyphens. Change label, paint, dimensions and style. The runner discovers it automatically. Keep chassis set to the compatible donor. Both examples use the Solstice chassis. The asset ID is independent of the game registry. This kit supports two-seat roadsters and coupes on that platform. Other body families require another shell.
 

@@ -57,8 +57,8 @@ for name,part in M.items():
             def ramp(v):
                 u=np.clip(v,0,1)
                 return u*u*(3-2*u)
-            amount=ramp((x-1.74)/.4)*ramp((.57-abs(z))/.21)*ramp((y-.50)/.095)*(np.array(part['cls'])==0)
-            pitch=.27+.24*ramp((x-1.85)/.46)+1.3*ramp((.63-y)/.12)
+            amount=ramp((x-1.55)/.38)*ramp((.625-abs(z))/.24)*ramp((y-.48)/.09)*(np.array(part['cls'])==0)
+            pitch=.1+.53*ramp((x-1.56)/.78)+1.1*ramp((.6-y)/.13)
             slope=np.column_stack((pitch,np.ones_like(y),.08*z-.29*z**3))
             n+=(slope-n)*amount[:,None]
         n[:,2]/=scale

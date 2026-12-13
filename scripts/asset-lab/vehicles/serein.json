@@ -1,0 +1,43 @@
+{
+  "id": "serein",
+  "label": "Serein R",
+  "family": "exotic",
+  "chassis": "sports",
+  "paint": "f38415",
+  "waist": 0.055,
+  "belt": 0.747,
+  "crown": 0.069,
+  "fall": 0.135,
+  "sill": 0.124,
+  "sweep": 0.174,
+  "cabin": [
+    -1.85,
+    -0.82,
+    0.033,
+    1.19
+  ],
+  "roofWidth": 0.596,
+  "height": 1.22,
+  "spokes": 7,
+  "alloy": [
+    0.145,
+    0.154,
+    0.168
+  ],
+  "segments": 44,
+  "district": "downtown",
+  "heightRange": [
+    1.123,
+    1.28
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  }
+}

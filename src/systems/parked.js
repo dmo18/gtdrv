@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Keeps parked cars around the player: cars appear in parking spots a
 // little way off and are removed again once far behind, so the city
 // feels full without simulating a thousand vehicles.
@@ -63,6 +64,7 @@ export const PARKED_MIX = {
   beach: ['solstice', 'vesper', 'convertible', 'convertible', 'sports', 'sports', 'muscle', 'suv', 'crossover', 'midsize', 'compact', 'crewcab'],
   park: ['suv', 'crossover', 'midsize', 'minivan', 'compact'],
 };
+for (const [id, car] of Object.entries(LAB_FLEET)) PARKED_MIX[car.district].push(id);
 
 // ---- The room of a live parked car (R6) ----
 // A curb spot's car keeps to half the gap to the next spot along its lane

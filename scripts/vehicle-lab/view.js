@@ -1,3 +1,4 @@
+import * as original from 'lab-base';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -30,8 +31,7 @@ document.querySelector('main').append(canvas);
 const controls=new OrbitControls(cam,canvas);
 controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Math.PI/2-.01;
 controls.minDistance=4;controls.maxDistance=18;
-{
-  const {HEAD,DATA}=next;
+const cars=(config.family?[next,original]:[next]).map(({HEAD,DATA})=>{
   const v=createVehicle(config.chassis,0,0);
   const model=decodeModel(HEAD,DATA);
   const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
@@ -42,10 +42,12 @@ controls.minDistance=4;controls.maxDistance=18;
   u.lampLevels[0].geometry=model.lamps;
   u.wheelLevels[0].geometry=model.wheel;
   scene.add(mesh);
-}
+  return mesh;
+});
 function draw(){renderer.render(scene,cam);}
 function show(i){
-  const [angle,el,dist,focal,cx,cy]=config.views[i];
+  cars.forEach((mesh,k)=>{mesh.visible=k===(i===4?1:0);});
+  const [angle,el,dist,focal,cx,cy]=config.views[i===4?1:i];
   cam.position.set(Math.cos(angle)*Math.cos(el),Math.sin(el),-Math.sin(angle)*Math.cos(el)).multiplyScalar(dist).add(controls.target);
   cam.fov=360/Math.PI*Math.atan(H/(2*focal));
   cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
@@ -56,7 +58,7 @@ const views=config.views.map((_,i)=>[i]);
 for(const [i,b] of [...document.querySelectorAll('button')].entries()){
   b.onclick=()=>show(...views[i]);
 }
-window.captureLab=()=>views.map(v=>{
+window.captureLab=()=>(config.family?[...views,[4]]:views).map(v=>{
   show(...v);
   return {image:canvas.toDataURL('image/jpeg',.94),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
 });

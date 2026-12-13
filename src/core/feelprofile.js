@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Feel profiles (docs/FEEL.md, owner interview 2026-12-04): how the player's
 // car answers by car type, on top of the planted Arcade model of
 // entities/vehicle.js. Pure data and small functions: no three.js, no DOM,
@@ -65,6 +66,7 @@ export const FEEL = Object.freeze({
 // The class of every car in the fleet (entities/vehicle.js VEHICLE_SPECS and
 // the service vehicles). A spec may also name its own (`feel`).
 export const FEEL_OF = Object.freeze({
+  ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, car.base])),
   compact: 'everyday', midsize: 'everyday', sedan: 'everyday', taxi: 'everyday', crossover: 'everyday',
   convertible: 'luxury', nightheron: 'luxury', solstice: 'luxury',
   sports: 'sports', ghostwake: 'sports', vesper: 'sports',

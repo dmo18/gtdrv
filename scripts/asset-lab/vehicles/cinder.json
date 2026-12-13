@@ -1,0 +1,43 @@
+{
+  "id": "cinder",
+  "label": "Cinder 440",
+  "family": "classic",
+  "chassis": "muscle",
+  "paint": "772149",
+  "waist": 0.024,
+  "belt": 0.886,
+  "crown": 0.045,
+  "fall": 0.055,
+  "sill": 0.158,
+  "sweep": 0.074,
+  "cabin": [
+    -1.835,
+    -0.84,
+    0.025,
+    0.807
+  ],
+  "roofWidth": 0.67,
+  "height": 1.334,
+  "spokes": 5,
+  "alloy": [
+    0.42,
+    0.425,
+    0.438
+  ],
+  "segments": 44,
+  "district": "midtown",
+  "heightRange": [
+    1.274,
+    1.3940000000000001
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  }
+}

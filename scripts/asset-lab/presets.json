@@ -2,5 +2,8 @@
   "ocean-drive": {"kind":"building","width":16,"depth":12,"floors":5,"floorHeight":3.2,"radius":1.8,"triangleLimit":1400},
   "royal-palm": {"kind":"vegetation","height":8,"fronds":11,"triangleLimit":420},
   "promenade": {"kind":"bench","width":1.8,"triangleLimit":120},
+  "sunset-inn": {"kind":"building","width":21,"depth":11,"floors":4,"floorHeight":3.1,"radius":1.4,"bays":6,"wall":"#f4c4a5","band":"#87ddd0","triangleLimit":1400},
+  "bay-palm": {"kind":"vegetation","height":6,"fronds":14,"lean":0.22,"spread":0.36,"triangleLimit":400},
+  "cinder-idle": {"kind":"engine","voice":"v8","speed":0.16,"load":0,"seed":440,"seconds":2,"peak":0.75},
   "roadster": {"kind":"engine","voice":"v6","speed":0.54,"load":1,"seed":728,"seconds":2,"peak":0.83}
 }
