@@ -111,12 +111,19 @@ export const TREE_DETAIL_R = [70, 110, 200];
 export const TREE_NEAR_R = [30, 45, 75];
 // Past this (m, by tier) the far shape gives way to the distant one.
 export const TREE_FAR_R = [90, 120, 180];
-// The Low tier (120k triangles): every tree keeps its far shape inside
-// TREE_FAR_R (the near shape is Normal and High detail; no shape change
-// near the camera either way), and tree cells wholly past TREE_HIDE_R
-// are left out (the haze and the far level carry the block there).
-export const TREE_TOP = [1, 2, 2];
+// The finest tree shape drawn, by tier (2 near, 1 far). The Low tier drew
+// only the far shape, so the palms beside the car were a few flat
+// triangles (owner: "your graphics are not at high level"); the near shape
+// of the trees by the street costs about 5k more triangles at the Ocean
+// Drive start (8.5k near for 3.5k far of 182 trees), so Low has it too.
+// Tree cells wholly past TREE_HIDE_R are left out on Low (the haze and the
+// far level carry the block there).
+export const TREE_TOP = [2, 2, 2];
 export const TREE_HIDE_R = [200, Infinity, Infinity];
+// The near shape's smallest ring (m, by tier): treebatch.js NO_POP_R (64) on
+// Normal and High; Low keeps it to the trees beside the street (36), so its
+// city share at the Downtown start stays inside the budget.
+export const TREE_MIN_NEAR = [36, 64, 64];
 
 // Near-tile mesh arrays come from the builders' pool (views of pooled
 // arrays, the pooled array kept on the attribute as rwPool) and go back
@@ -1591,7 +1598,7 @@ export function buildRealCity(city, collision, opts = {}) {
     if (revealStep(budgetMs === Infinity)) changed = true;
     if (trees) {
       const tier = TREE_NEAR_R[ud.tier] ? ud.tier : 1;
-      trees.update(camera, TREE_NEAR_R[tier], TREE_FAR_R[tier], TREE_TOP[tier], TREE_HIDE_R[tier]);
+      trees.update(camera, TREE_NEAR_R[tier], TREE_FAR_R[tier], TREE_TOP[tier], TREE_HIDE_R[tier], TREE_MIN_NEAR[tier]);
     }
     if (changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
     if (changed || bulbsStale) {

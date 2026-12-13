@@ -11,7 +11,7 @@ import { createWater } from '../src/render/water.js';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { LOT_NEAR_MAX, LOT_NEAR_TIER_MAX } from '../src/systems/parked.js';
-import { compactFar, buildRealCity, NEAR_BY_TIER, MID_BY_TIER, LOD, PROPS_R, TREE_TOP, TREE_HIDE_R, TREE_NEAR_R, TREE_FAR_R, FAR_DETAIL_BY_TIER } from '../src/render/realcity.js';
+import { compactFar, buildRealCity, NEAR_BY_TIER, MID_BY_TIER, LOD, PROPS_R, TREE_TOP, TREE_HIDE_R, TREE_NEAR_R, TREE_FAR_R, TREE_MIN_NEAR, FAR_DETAIL_BY_TIER } from '../src/render/realcity.js';
 
 function shape(n) {
   const b = new MeshBuilder(true);
@@ -23,16 +23,17 @@ test('Low ranges: Normal and High keep theirs, Low draws less', () => {
   assert.deepEqual(NEAR_BY_TIER.slice(1), [300, 340]);
   assert.deepEqual(MID_BY_TIER.slice(1), [LOD.mid, LOD.mid]);
   assert.deepEqual(TREE_TOP.slice(1), [2, 2]);
+  assert.deepEqual(TREE_MIN_NEAR.slice(1), [NO_POP_R, NO_POP_R]);
   assert.deepEqual(TREE_HIDE_R.slice(1), [Infinity, Infinity]);
   assert.deepEqual(LOT_NEAR_TIER_MAX.slice(1), [LOT_NEAR_MAX, LOT_NEAR_MAX]);
-  assert.ok(NEAR_BY_TIER[0] < NEAR_BY_TIER[1] && MID_BY_TIER[0] < LOD.mid && TREE_TOP[0] === 1 && LOT_NEAR_TIER_MAX[0] < LOT_NEAR_MAX);
+  assert.ok(NEAR_BY_TIER[0] < NEAR_BY_TIER[1] && MID_BY_TIER[0] < LOD.mid && TREE_TOP[0] === 2 && LOT_NEAR_TIER_MAX[0] < LOT_NEAR_MAX);
   // Props are never drawn past the middle level, the far detail never inside the near tiles.
   assert.ok(PROPS_R[0] <= MID_BY_TIER[0] && FAR_DETAIL_BY_TIER[0] >= NEAR_BY_TIER[0]);
   // Tree cells are hidden only well past the no-pop ring and the far shape.
   assert.ok(TREE_HIDE_R[0] > Math.max(NO_POP_R, TREE_NEAR_R[0]) + 20 && TREE_HIDE_R[0] > TREE_FAR_R[0] + CELL);
 });
 
-test('tree batch on Low: the far shape at most, never a change inside NO_POP_R, far cells left out', () => {
+test('tree batch on Low: the near shape by the street, the far shape past it, far cells left out', () => {
   const sp = [{ distant: shape(1), far: shape(3), near: shape(9) }];
   const batch = createTreeBatch(sp, new THREE.MeshBasicMaterial(), 64);
   // Trees on a line east of the camera, 10 m to 290 m.
@@ -48,17 +49,18 @@ test('tree batch on Low: the far shape at most, never a change inside NO_POP_R, 
     if (xOf(k) < NO_POP_R) assert.equal(e.lod[k], 2);
     assert.equal(batch.mesh.getVisibleAt(e.ids[k]), true);
   }
-  // Low: the far shape inside NO_POP_R (one shape all the way in), the cells past TREE_HIDE_R hidden.
-  batch.update(cam, TREE_NEAR_R[0], TREE_FAR_R[0], TREE_TOP[0], TREE_HIDE_R[0]);
+  // Low: the near shape beside the street (inside TREE_MIN_NEAR), the far one past it, the cells past TREE_HIDE_R hidden.
+  batch.update(cam, TREE_NEAR_R[0], TREE_FAR_R[0], TREE_TOP[0], TREE_HIDE_R[0], TREE_MIN_NEAR[0]);
   for (let k = 0; k < n; k++) {
-    assert.ok(e.lod[k] <= 1, 'no near shape on Low');
-    if (xOf(k) < NO_POP_R) assert.equal(e.lod[k], 1, `far shape at ${xOf(k)} m`);
+    const r0 = Math.max(TREE_MIN_NEAR[0], TREE_NEAR_R[0]);
+    if (xOf(k) < r0) assert.equal(e.lod[k], 2, `near shape at ${xOf(k)} m`);
+    else if (xOf(k) < NO_POP_R) assert.equal(e.lod[k], 1, `far shape at ${xOf(k)} m`);
     const cellFar = Math.floor(xOf(k) / CELL) * CELL + CELL / 2;
     const vis = batch.mesh.getVisibleAt(e.ids[k]);
     if (cellFar > TREE_HIDE_R[0] + CELL) assert.equal(vis, false, `tree at ${xOf(k)} m hidden`);
     if (cellFar + CELL < TREE_HIDE_R[0]) assert.equal(vis, true, `tree at ${xOf(k)} m drawn`);
   }
-  assert.ok(batch.stats.tris[2] === 0 && batch.stats.drawn < n);
+  assert.ok(batch.stats.tris[2] > 0 && batch.stats.drawn < n);
   // Back to Normal: everything as before.
   batch.update(cam, 45, 120);
   for (let k = 0; k < n; k++) {

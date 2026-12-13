@@ -187,8 +187,10 @@ export function createTreeBatch(species, material, cap = 4096) {
   // keeps its far shape all the way in and still never changes shape
   // inside NO_POP_R). hideR: cells wholly past it are not drawn (the Low
   // tier; Infinity elsewhere).
-  function update(camera, nearR0, farR0, top = 2, hideR = Infinity) {
-    const nearR = Math.max(NO_POP_R, nearR0), farR = Math.max(nearR + 20, farR0);
+  // minNear: the near shape is kept at least this far out (NO_POP_R; the Low tier
+  // passes less, a smaller ring of near trees for its triangle budget).
+  function update(camera, nearR0, farR0, top = 2, hideR = Infinity, minNear = NO_POP_R) {
+    const nearR = Math.max(minNear, nearR0), farR = Math.max(nearR + 20, farR0);
     const x = camera.position.x, z = camera.position.z;
     const cull = !!(camera.isCamera && camera.projectionMatrix);
     if (cull) {
