@@ -39,6 +39,7 @@ const SOURCES = {
   taxi: () => import('./models/cab.gen.js'),
   police: () => import('./models/patrol.gen.js'),
   swat: () => import('./models/bulwark.gen.js'), // the SWAT unit's armored truck (spec.model)
+  firetruck: () => import('./models/brandwell.gen.js'), // the fire engine (in place of the service kit's near body)
 };
 const cache = new Map(); // spec id -> { body, glass, lamps, wheel } | null while loading
 let version = 0;
