@@ -11,6 +11,8 @@ Copy one JSON preset in scripts/asset-lab/vehicles and match the filename to the
 
 For an American fastback copy serein.json. The optional exotic performance package exposes haunch height (0 to 0.09 m), powerDome (0 to 0.1 m), ducktail (0 to 0.09 m), extractors (1 to 6) and projectors (1 to 3). Keep all five fields together. Optional performance controls include grilleDepth (0 to 0.055 m) and satinHood (true or false) for a low-glare insert. The optional top-level factoryFinish uses the game finish index in src/core/custom.js for preview and promotion (0 gloss, 1 metallic, 4 pearl). Remove performance to use standard trim.
 
+For a muscle car copy cinder.json. Its optional streetPack uses scoop height (0 to 0.15 m), grilleDepth (0 to 0.06 m), spoiler height (0 to 0.12 m) and sideStripe (true or false). Zero height removes the scoop or spoiler. Remove streetPack for standard classic trim.
+
 To compare passes, save the baseline key before editing the preset or generator. The second command uses the cached model and paint under the new camera and lighting. Inspect build/serein-lab/comparison.jpg. Keep both builds in the same worktree.
 
     before=$(cat build/serein-lab/latest.txt)
