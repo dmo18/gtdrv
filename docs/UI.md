@@ -43,7 +43,11 @@ where this file differs from 6.12 it says so under "Differences from
   button (clipboard, else the text is selected for a long press):
   `RW 0.5.0 | 915x412 inset L40 R0 T0 B0 | median 16.7 ms worst 48.3 ms |
   over33 3 | res 0.85 | fullscreen yes | bad 2,5` (one line; `res` is the
-  lowest adaptive resolution scale seen). The player and the car they were
+  lowest adaptive resolution scale seen; later versions add start, map,
+  mem, slowsys, and from 0.51.7 `split phys 1.5 traffic 1.2 peds 0.6
+  tiles 0.5 draw 6.0 top police 0.9`, the average ms per drawn frame for
+  craft physics, traffic, people, street tiles, the final draw and the
+  costliest other system, then handling). The player and the car they were
   in are put back afterwards. Nothing leaves the phone. Tests:
   test/phonecheck.test.js (headless, shortened run and the line format).
 - About (0.6.0, U2): Settings is unchanged; the Help tab starts with an

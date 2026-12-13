@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.7 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+## 0.51.8 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
 Still wrong:
 - Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
 - The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
@@ -13,6 +13,13 @@ What:
 - Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
 - A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
 - Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
+
+## 0.51.7 (2026-12-13): Phone check says where a frame goes (plan 2.1; owner: "the game is choppy and glitchy")
+Still wrong:
+- Needs the owner's phone: run Settings, Display, Phone check on this build and paste the result line. The last phone line on record is from 0.14.4.
+- "draw" is the draw call's JavaScript time on the main thread; the GPU's own time is not in it (a slow GPU shows as a high median with a low split).
+What:
+- The result line gains `split phys 1.5 traffic 1.2 peds 0.6 tiles 0.5 draw 6.0 top police 0.9`: average ms per drawn frame for the craft physics and contacts, traffic, people, street tile building, the final draw, and the costliest other system (src/ui/phonecheck.js splitOf, formatSplit; src/game.js game.frameProbe, timed only while the check runs).
 
 ## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
 Still wrong:
