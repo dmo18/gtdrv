@@ -23,7 +23,7 @@ for (const [id, district, finish] of [['vesper', 'beach', 4], ['outlaw', 'midtow
   });
 }
 
-for (const id of ['vesper','outlaw']) test(id + ' loads the Blender body on player detail and restores the light mesh on Low', async () => {
+for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender body on player detail and restores the light mesh on Low', async () => {
   const { loadAuthored, authoredParts } = await import('../src/render/authored.js');
   const { updateVehicleMesh, setHeroDetail } = await import('../src/render/vehiclemesh.js');
   const car = createVehicle(id, 0, 0);
