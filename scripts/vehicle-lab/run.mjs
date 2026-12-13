@@ -24,6 +24,16 @@ export async function runVehicle(id, reference) {
   if(!base) assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});
+  // Draw both meshes with one renderer, camera and lighting rig.
+  const before=process.env.LAB_BEFORE;
+  let prior,priorPaint;
+  if(before){
+    assert.ok(base && /^[a-f0-9]{16}$/.test(before),'Expected a cached V3 build hash');
+    const scene=JSON.parse(read(join(folder,before,'scene.json')));
+    assert.ok(scene.id===id && scene.chassis===cfg.chassis && scene.hash===before,'Incompatible baseline');
+    prior=join(folder,before,id+'.gen.js');
+    priorPaint=scene.paint;
+  }
   const ref=reference||cfg.reference;
   const kit='scripts/car-lab/';
   const blender=process.env.BLENDER||'blender';
@@ -31,6 +41,7 @@ export async function runVehicle(id, reference) {
   const binary=base?null:[blender,...(process.env.PATH||'').split(delimiter).map(d=>join(d,blender))].find(f=>existsSync(f)&&statSync(f).isFile());
   const stamp=binary?realpathSync(binary)+statSync(binary).mtimeMs+':'+statSync(binary).size:null;
   const digest=createHash('sha256').update(chassis+process.version);
+  if(prior) digest.update(before+priorPaint).update(read(prior));
   for(const file of [config,dir+'/families.py',...(base?['src/render/models/'+base+'.gen.js']:[]),dir+'/surfaces.py',kit+'geometry.py',kit+'coachwork.py','scripts/blender/shoreline.py',
     'scripts/blender/kestrel.py',dir+'/shell.py',dir+'/fit.py',dir+'/view.js',dir+'/run.mjs',
     'src/render/vehiclemats.js','src/render/solsticeFinish.js','src/render/vehiclemesh.js',
@@ -101,10 +112,10 @@ export async function runVehicle(id, reference) {
   write(path(generated),"export const HEAD="+JSON.stringify(head)+";export const DATA='"+b64+"';\n");
   report.gzipBytes=gzipSync(read(path(generated))).length;
   if(base) assert.ok(report.gzipBytes<200000,'Compressed model exceeds 200 KB');
-  save('scene.json',{...report,...cfg});
+  save('scene.json',{...report,...cfg,priorPaint});
   const result=await build({entryPoints:[dir+'/view.js'],bundle:true,minify:true,write:false,plugins:[{
     name:'car-lab',setup(b){
-      b.onResolve({filter:/^lab-/},a=>({path:a.path==='lab-base'?(base?resolve('src/render/models/'+base+'.gen.js'):path(generated)):path(a.path==='lab-model'?generated:'scene.json')}));
+      b.onResolve({filter:/^lab-/},a=>({path:a.path==='lab-base'?(prior || (base?resolve('src/render/models/'+base+'.gen.js'):path(generated))):path(a.path==='lab-model'?generated:'scene.json')}));
       b.onResolve({filter:/models\/.*gen\.js$/},a=>a.kind==='dynamic-import'?{path:a.path,external:true}:null);
     },
   }]});
@@ -133,10 +144,10 @@ export async function runVehicle(id, reference) {
     assert.equal(shots[0].calls,shots[1].calls);
     assert.ok(shots.slice(0,4).every(s=>s.triangles>=tris && s.image.length>5000));
     assert.notEqual(shots[1].image,shots[3].image);
-    const refRow=base?'<header>01 &nbsp; GAME BASELINE &nbsp; / &nbsp; '+base.toUpperCase()+'</header><img src="'+shots[4].image+'">':ref && existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-'+cfg.cropTop+'px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
+    const refRow=prior?'<header>01 &nbsp; BEFORE &nbsp; / &nbsp; '+cfg.label.toUpperCase()+'</header><img src="'+shots[4].image+'">':base?'<header>01 &nbsp; GAME BASELINE &nbsp; / &nbsp; '+base.toUpperCase()+'</header><img src="'+shots[4].image+'">':ref && existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-'+cfg.cropTop+'px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
     const img=i=>'<img src="'+shots[i].image+'">';
     await page.setContent(`<style>*{margin:0}body{background:#19182b;color:white;font:bold 18px Arial}header{padding:12px 20px;letter-spacing:2px}img{width:100%;display:block}section{height:${cfg.referenceHeight}px;overflow:hidden}aside{display:flex}aside div{width:50%}</style>
-    ${refRow}<header>02 &nbsp; ${cfg.label.toUpperCase()} &nbsp; / &nbsp; GAME MODEL IN STUDIO LIGHTING</header>${img(1)}<aside><div>${img(2)}</div><div>${img(3)}</div></aside>`);
+    ${refRow}<header>02 &nbsp; ${prior?'AFTER &nbsp; / &nbsp; ':''}${cfg.label.toUpperCase()} &nbsp; / &nbsp; GAME MODEL IN STUDIO LIGHTING</header>${img(1)}<aside><div>${img(2)}</div><div>${img(3)}</div></aside>`);
     await page.screenshot({path:path('comparison.jpg'),quality:92,fullPage:true});
   } finally {await browser.close();}
   report.checksum=checksum();

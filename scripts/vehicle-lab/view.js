@@ -31,10 +31,10 @@ document.querySelector('main').append(canvas);
 const controls=new OrbitControls(cam,canvas);
 controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Math.PI/2-.01;
 controls.minDistance=4;controls.maxDistance=18;
-const cars=(config.family?[next,original]:[next]).map(({HEAD,DATA})=>{
+const cars=(config.family?[next,original]:[next]).map(({HEAD,DATA},index)=>{
   const v=createVehicle(config.chassis,0,0);
   const model=decodeModel(HEAD,DATA);
-  const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
+  const mesh=createVehicleMesh(v.spec,parseInt(index && config.priorPaint || config.paint,16));
   updateVehicleMesh(mesh,v);
   const u=mesh.userData;
   u.body.geometry=model.body;

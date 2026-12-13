@@ -14,6 +14,13 @@ ax,r,tw=c['ax'],c['wr'],c['tw']
 family=cfg['family']
 sports,muscle,suv=[family==x for x in ('exotic','classic','utility')]
 assert sports or muscle or suv
+kit=cfg.get('performance')
+if kit is not None:
+    assert sports and isinstance(kit,dict), 'Performance trim requires an exotic chassis'
+    for key,cap in [('haunch',.09),('powerDome',.1),('ducktail',.09)]:
+        assert 0<=kit[key]<=cap, key
+    for key,cap in [('extractors',6),('projectors',3)]:
+        assert type(kit[key]) is int and 1<=kit[key]<=cap, key
 H=cfg['height']
 n=cfg['segments']
 assert 24<=n<=64 and n%2==0
@@ -70,24 +77,40 @@ def ramp(t):
 def bell(x,w): return math.exp(-(x/w)**2)
 def flare(x): return bell(abs(x)-ax,.58)
 def half(x):
+    if kit:
+        return W-.009-cfg['waist']*(1-flare(x))-.074*ramp((abs(x)-ax-.18)/(L-ax-.18))
     return W-.009-cfg['waist']*(1-flare(x))-.045*ramp((abs(x)-ax-.2)/(L-ax-.2))
 def roll(x): return ramp((abs(x)-L+.234)/.234)
 def belt(x):
     return -roll(x)*(.064 if sports else .038)+cfg['belt']+cfg['crown']*flare(x)-cfg['fall']*ramp((x-.63)/(L-.63))+.058*ramp(-x/1.3)
 def bend(x,z):
+    if kit:
+        return x-math.copysign(cfg['sweep']*(abs(z)/W)**2*ramp((abs(x)-ax-R)/(L-ax-R)),x)
     return x-math.copysign(cfg['sweep']*(abs(z)/W)**3*ramp((abs(x)-ax-.36)/(L-ax-.36)),x)
 def hood(x,z):
     t=abs(z)/half(x)
+    if kit:
+        # Decouple the hood from the wheel arch peaks. Raise the rear deck into a lip.
+        y=belt(x)+.055
+        y+=kit['ducktail']*ramp((-x-L+.29)/.29)*(1-ramp((t-.62)/.35))
+        y+=kit['haunch']*flare(x)*(bell(t-.795,.168)-.94)
+        y+=kit['powerDome']*ramp((x-.26)/.6)*ramp((L-x)/.73)*ramp((.52-t)/.21)
+        return y+.039*(1-t*t)-.043*ramp((t-.83)/.17)
     return belt(x)+.055+(.03+.035*muscle)*bell(t,.39)+.033*bell(t-.73,.13)-.12*max(0,t-.76)
 base=cfg['sill']
 R=r+.043
 xs=sorted(set([L-.048,L-.125,-L+.048,-L+.125]+np.linspace(-L,L,n+1).tolist()+[s*ax+R*math.cos(a) for s in (-1,1) for a in np.linspace(0,math.pi,n//2+1)]))
+if kit:
+    xs=sorted(set(xs+[s*(ax+d*(R+.033)) for s in [-1,1] for d in [-1,1]]))
 def foot(x):
     d=abs(abs(x)-ax)
     return r+math.sqrt(max(0,R**2-d**2)) if d<=R+.00001 else base+(r-base)*ramp(1-(d-R)/.032)
 def flank(x,t,side):
     z=side*(half(x)+np.interp(t,[0,.13,.38,.72,.92,1],[-.045,-.017,-.03,.007,.009,-.03]))
+    if kit:
+        z-=side*.038*bell(x-.17,.81)*bell(t-.38,.21)
     return [bend(x,z),foot(x)*(1-t)+(belt(x)+.055)*t,z]
+stations=[0,.15,.32,.415,.52,.64,.74,.82,.91,.976] if kit else [0,.17,.33,.49,.62,.72,.82,.90,.96]
 for side in [-1,1]:
     rows=[[flank(x,t,side) for x in xs] for t in [0,.13,.38,.72,.92,1]]
     grid(rows,paint,side<0)
@@ -97,13 +120,36 @@ for side in [-1,1]:
         def arch(radius,offset):
             return [[a+radius*math.cos(t),r+radius*math.sin(t),side*(half(a+radius*math.cos(t))+offset)] for t in angles]
         grid([arch(R,-.06),arch(R,.006),arch(R+.018,.009),arch(R+.032,-.012)],trim if suv else paint,side>0)
-        grid([arch(R,-.29),arch(R,-.055)],dark,side<0)
+        if kit:
+            # Close the gap between the outer lip and liner, including the arch legs.
+            grid([arch(R,-.29),arch(R,.006)],dark,side>0)
+            for edge in [-1,1]:
+                x=a+edge*R
+                grid([[[x+edge*k,y,side*(half(x)-d)] for d in [.29,.036,-.001]]
+                      for y,k in [(base,.033),(r,0)]],dark,edge*side>0)
+        else:
+            grid([arch(R,-.29),arch(R,-.055)],dark,side<0)
         grid([arch(R,-.29),arch(.003,-.29)],dark,side<0)
-    box([0,base+.034,side*(W-.065)],[2*(ax-R),.081,.086],trim)
-    box([0,base+.08,side*(W-.026)],[2*(ax-R-.05),.014,.022],accent)
+    if kit:
+        # Wrap the splitter into the fender and pick up the amber side marker.
+        def strip(x0,x1,t0,t1,mat):
+            def point(x,t):
+                q=flank(x,t,side)
+                q[2]+=side*.005
+                return q
+            grid([[point(x,t) for x in np.linspace(x0,x1,15)] for t in (t0,t1)],mat,side<0)
+        strip(ax+R+.033,L,0,.126,dark)
+        strip(ax+R+.069,ax+R+.232,.687,.721,(1,[.96,.19,.008]))
+        # Tapered rocker blade with raised ends.
+        for low,high,mat in [(.0,.072,dark),(.072,.084,rim)]:
+            grid([[[x,base+k+.067*(x/.98)**6,side*(half(x)+.014)] for x in np.linspace(-.98,.98,25)]
+                  for k in [low,high]],mat,side<0)
+    else:
+        box([0,base+.034,side*(W-.065)],[2*(ax-R),.081,.086],trim)
+        box([0,base+.08,side*(W-.026)],[2*(ax-R-.05),.014,.022],accent)
     # Hood and rear deck with a continuous crown.
     deck=[]
-    for t in [0,.17,.33,.49,.62,.72,.82,.90,.96]:
+    for t in stations:
         row=[]
         for x in xs:
             z=side*t*(half(x)-.03)
@@ -121,7 +167,19 @@ for side in [-1,1]:
     if suv:
         box([0,base+.099,side*(W-.032)],[2*(ax-R-.05),.042,.038],metal)
         # Belt trim follows the lower edge of the glazing.
-    if sports:
+    if kit:
+        # The fender exit follows the actual door surface, including its undercut.
+        def gill(t,f,d):
+            x=.925-.17*(1-t)-f*(.042+.32*t)
+            p=flank(x,t,side)
+            p[2]+=side*d
+            return p
+        levels=[.22,.38,.72,.823]
+        grid([[gill(t,u,.008) for u in np.linspace(0,1,7)] for t in levels],dark,side>0)
+        for u in [.12,.39,.66]:
+            grid([[gill(t,u,.019),gill(t,u+.072,.009)] for t in [.34,.38,.72,.78]],trim,side>0)
+
+    elif sports:
         # Swept duct and a painted turning vane.
         def vent(x,y):
             z=half(x)+np.interp(y,[.16,.36,.58,.74],[-.025,-.023,.019,.004])
@@ -149,17 +207,59 @@ for end in [-1,1]:
         rows=[]
         for t,boundary in zip(ts,edge):
             row=[]
-            for f in [0,.17,.33,.49,.62,.72,.82,.90,.96]:
+            for f in stations:
                 z=side*f*(w-.03)
                 y=base+t*(hood(x,z)-base)
                 row.append(face(z,y,-.046*(1-t)**3-.024*t**12))
             rows.append(row+[boundary])
         grid(rows,paint,side*end>0)
-        cap=[[face(side*f*(w-.03),hood(x,side*f*(w-.03))) for f in [0,.17,.33,.49,.62,.72,.82,.90,.96]]+[edge[-1]],rows[-1]]
+        cap=[[face(side*f*(w-.03),hood(x,side*f*(w-.03))) for f in stations]+[edge[-1]],rows[-1]]
         grid(cap,paint,side*end>0)
     band(-w+.032,w-.032,base+.031,.075,trim,.022)
     band(-w+.03,w-.03,base+.079,.018,accent,.023)
     front=end>0
+    if kit and front:
+        # Cross sections of each duct, from shadowed core to the painted outer bevel.
+        def duct(sections):
+            for sign in ([1] if sections[0][0]<0 else [-1,1]):
+                ring=[(z,lo) for z,lo,hi in sections]+[(z,hi) for z,lo,hi in sections[::-1]]
+                ring.append(ring[0])
+                cz=(sections[0][0]+sections[-1][0])/2
+                cy=(sections[1][1]+sections[1][2])/2
+                def loop(scale,lift):
+                    return [face(sign*(cz+scale*(z-cz)),cy+scale*(y-cy),lift) for z,y in ring]
+                grid([loop(0,.012),loop(.86,.013)],dark,sign<0)
+                grid([loop(.86,.013),loop(.94,.041)],trim,sign<0)
+                grid([loop(.94,.041),loop(1,.044),loop(1.09,-.013)],paint,sign<0)
+        center=[(0,.193,.407),(.17,.193,.405),(.326,.197,.402),(.414,.211,.392),(.49,.359,.387)]
+        duct([(-z,a,b) for z,a,b in center[:0:-1]]+center)
+        duct([(.53,.227,.39),(.591,.21,.416),(.74,.204,.443),(.763,.236,.406)])
+        for sign in [-1,1]:
+            def blade(a,b,y,size,mat,lift=.02,slope=0,dst='body'):
+                panel(sorted([(sign*z,y+slope*(z-a),y+slope*(z-a)+size) for z in np.linspace(a,b,9)]),mat,lift,dst)
+            for y in [.24,.287,.334,.373]:
+                blade(0,.413,y,.009,trim)
+            for y in [.25,.303,.356]:
+                blade(.58,.735,y,.014,rim,.026,.1)
+            # Swept lamp pockets, projector bezels and a hooked light guide.
+            pocket=[(.35,.481,.494),(.47,.461,.539),(.665,.474,.559),(.751,.5,.553),(.765,.527,.54)]
+            outline=[(z,lo) for z,lo,hi in pocket]+[(z,hi) for z,lo,hi in pocket[::-1]]
+            outline.append(outline[0])
+            def bezel(d):
+                return [face(sign*z,y,d) for z,y in outline]
+            grid([bezel(-.039),bezel(.013)],trim,sign>0)
+            panel(sorted([(sign*z,lo,hi) for z,lo,hi in pocket]),dark,.013)
+            blade(.395,.751,.489,.014,light,.021,.159,'lamps')
+            blade(.714,.751,.509,.012,light,.021,.9,'lamps')
+            for z in np.linspace(.691,.518,kit['projectors']):
+                y=.489+.103*(z-.518)
+                for radius,lift,mat in [(.024,.017,metal),(.021,.019,glass),(.011,.023,light)]:
+                    panel([(sign*z+radius*math.sin(a),y-radius*math.cos(a),y+radius*math.cos(a))
+                           for a in np.linspace(-1.57,1.57,13)],mat,lift,'lamps' if mat==light else 'body')
+            # Two swept metal inlays above the grille.
+            blade(.001,.071,.429,.014,metal,.011,.25)
+        band(-.783,.783,.151,.047,dark,.042)
+        continue
     if front and sports:
         for sign in [-1,1]:
             a,b=sorted([.033*sign,.642*sign])
@@ -188,6 +288,8 @@ for end in [-1,1]:
         band(-.832,.832,h-.084,.245,dark,.016)
         for y in np.linspace(h-.171,h+.003,7):
             band(-.445,.445,y,.008,trim,.023)
+    if kit and not front:
+        band(-.79,.79,base+.101,.192,dark,.009)
     if not front:
         band(-.844,.844,h-.082,.19,dark)
         band(-.235,.235,h-.319,.137,trim)
@@ -197,6 +299,16 @@ for end in [-1,1]:
     if front and muscle:
         band(-.854,.854,.559,.043,metal,.031)
     for side in [-1,1]:
+        if kit and not front:
+            for z in [.48,.626]:
+                # Each exhaust seat follows the curved bumper.
+                def pipe(radius,d):
+                    return [face(side*z+radius*math.cos(t),base+.125+radius*math.sin(t),d)
+                            for t in np.linspace(0,math.tau,21)]
+                grid([pipe(.063,-.033),pipe(.063,.04),pipe(.052,.042)],metal)
+                grid([pipe(.052,.042),pipe(.048,.012),pipe(0,.012)],dark)
+            for z in [.14,.31,.755]:
+                box([bend(x,z)+.038,base+.049,side*z],[.126,.103,.017],trim)
         if front and muscle:
             for center in [.55,.747]:
                 for rad,lift,mat in [(.098,.021,metal),(.087,.023,trim),(.07,.026,light)]:
@@ -215,7 +327,7 @@ for end in [-1,1]:
             panel([(z,bottom+.038*abs(z),top-.045*(abs(z)/.8)**5) for z in np.linspace(a,b,17)],dark,.014)
             for z in np.linspace(a+.05,b-.05,10):
                 band(z-.008,z+.008,(bottom+top)/2+.01,max(.036,top-bottom-.098),trim,.021)
-        elif not front:
+        elif not front and not kit:
             box([x+.005,base+.124,side*.616],[.069,.095,.253],metal)
             box([x-.015,base+.124,side*.616],[.04,.07,.216],dark)
 # Greenhouse. Each longitudinal station defines both side glass and roof.
@@ -225,21 +337,27 @@ def canopy(t):
     x=rear+(screen-rear)*t
     u=min(1,(x-rear)/(back-rear),(screen-x)/(screen-front))
     f=math.sin(u*math.pi*.5) if not suv else 1-(1-u)**1.32
+    if kit:
+        f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
     height=hood(x,0)-.035
     return x,height+(H-height)*f,half(x)*.835*(1-f)+width*f
 times=sorted(set([0,1]+[(x-rear)/(screen-rear) for x in (front,back)]+list(np.linspace(0,1,31))))
 def top(t,a):
     x,h,w=canopy(t)
+    if kit:
+        return [x-.105*a*a*ramp((x-front)/(screen-front)),h-.045*a*a,w*a]
     return [x,h-.048*a*a,w*a]
 def bottom(t,s):
     x,h,w=canopy(t)
+    if kit: x-=.105*ramp((x-front)/(screen-front))
     return [x,belt(x)+.019,s*half(x)*.87]
 for i,t in enumerate(times[1:]):
     t0=times[i]
     x,h,w=canopy((t+t0)/2)
     roof=back<=x<=front
-    mat=paint if roof else glass
-    grid([[top(q,a) for a in np.linspace(-1,1,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
+    mat=(trim if kit else paint) if roof else glass
+    edgeWidth=.94 if kit and not roof else 1
+    grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
     for side in [-1,1]:
         post=t<.14 or t>.932 or (suv and (abs(x)<.078 or abs(x+1.25)<.085))
         def edge(q,k): return np.array(top(q,side))*(1-k)+np.array(bottom(q,side))*k
@@ -250,9 +368,9 @@ for i,t in enumerate(times[1:]):
 for s in [-1,1]:
     x=screen-.36
     y=belt(x)+.16
-    box([x,y-.069,s*(W-.117)],[.08,.117,.19],dark)
+    box([x,y-.062,s*(W-.117)],[.046,.084,.19] if kit else [.08,.117,.19],dark)
     a=np.linspace(0,math.tau,17)
-    grid([[[x+.096*math.cos(t)*math.cos(u),y+.061*math.sin(t),s*(W-.083)+.079*math.sin(u)*math.cos(t)] for u in a] for t in np.linspace(-1.56,1.56,9)],paint,True)
+    grid([[[x+.096*math.cos(t)*math.cos(u),y+(.042 if kit else .061)*math.sin(t),s*(W-.083)+.079*math.sin(u)*math.cos(t)] for u in a] for t in np.linspace(-1.56,1.56,9)],trim if kit else paint,True)
     box([x-.075,y,s*(W-.066)],[.012,.062,.118],metal)
     if suv:
         box([-.82,H-.013,s*width*.85],[2.23,.046,.05],metal)
@@ -264,13 +382,25 @@ for s in [-1,1]:
         # Contrasting bonnet stripes, carried over the raised centre.
         grid([[[x,hood(x,z)+.014,z] for x in np.linspace(screen,L-.014,42)]
               for z in np.linspace(s*.047,s*.228,6)],dark,s>0)
-    if sports:
+    if kit:
+        # Paired tapered hood extractors with recessed slats.
+        def hoodStrip(x0,x1,z0,z1,mat,lift,steps):
+            def pt(x,f):
+                z=s*(z0+f*(z1-z0))*(1-.29*(x-1))
+                return [bend(x,z),hood(x,z)+lift,z]
+            grid([[pt(x,f) for x in np.linspace(x0,x1,steps)] for f in [0,.5,1]],mat,s>0)
+        hoodStrip(.96,1.59,.089,.305,dark,.014,17)
+        for x in np.linspace(1.02,1.53,kit['extractors']):
+            hoodStrip(x-.033,x+.02,.098,.295,trim,.025,3)
+        grid([[[bend(x,z),hood(x,z)+.009,z] for x in [-L,-L+.041,-L+.095]]
+              for z in np.linspace(0,s*.73,15)],trim,s<0)
+    elif sports:
         for i in range(4):
             x=1.31+.064*i
             box([x,hood(x,.535)+.008,s*.535],[.038,.02,.182],trim)
         heel=belt(-L+.22)+.135
         box([-L+.22,heel,s*.48],[.084,.162,.03],dark)
-if sports: box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
+if sports and not kit: box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
 # Weld-free rim profile and daylight-visible brake disc. The game instances one wheel.
 def turn(profile,mat):
     t=np.linspace(0,math.tau,n+1)
@@ -283,6 +413,22 @@ turn([(.002,.53),(.137,.53),(.198,.488),(.221,.376)],rim)
 turn([(.002,.544),(.079,.544)],metal)
 for i in range(cfg['spokes']):
     a=math.tau*i/cfg['spokes']
+    if kit:
+        box([r*.128*math.cos(a),r*.128*math.sin(a),tw*.532],[.014,.014,.009],metal,'wheel',a)
+        for sign in [-1,1]:
+            # Forged Y spokes with a milled face and a dished hub.
+            def spoke(rad,split,height,edge):
+                angle=a+sign*split+edge
+                return [r*rad*math.cos(angle),r*rad*math.sin(angle),tw*height]
+            def rail(h,scale):
+                return [[spoke(rad,b,h+d,e*w*scale) for e in (-1,1)]
+                        for rad,b,d,w in [(.15,.053,-.089,.155),(.39,.074,-.015,.078),(.72,.237,0,.046)]]
+            frontRail=rail(.521,1)
+            grid(frontRail,rim,True,'wheel')
+            grid(rail(.528,.48),metal,True,'wheel')
+            for j in [0,1]:
+                grid([[row[j] for row in rail(h,1)] for h in [.395,.521]],rim,j==1,'wheel')
+        continue
     for offset in ([-.061,.061] if sports or suv else [0]):
         angle=a+offset
         box([r*.452*math.cos(angle),r*.452*math.sin(angle),tw*.444],
