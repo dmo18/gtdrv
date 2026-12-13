@@ -9,14 +9,21 @@
 //   3  the police helicopter with its searchlight, SMGs, ramming
 //   4  SWAT trucks join, heavier pursuit
 //   5  military: the police tank and army trucks
-// Crimes raise it one level at a time (a few seconds apart). Out of every
-// unit's sight long enough and they give up; lying low (stopped, unseen)
-// runs that clock faster, while the helicopter's beam only slows it.
+// Crimes raise it one level at a time, each step a little further apart
+// than the last (STEP_GRACE), so a chase builds instead of jumping to five
+// stars. Out of every unit's sight long enough and they give up; lying low
+// (stopped, unseen) runs that clock faster, while the helicopter's beam
+// only slows it. A glimpse costs some of that progress, not all of it.
+//
+// Chase tuning, 0.51.7 (owner: "as soon as it gets exciting, you're busted
+// and that's it"): the catch is a meter (heat.bust 0..1, on the HUD) that
+// fills while the police have the player stopped and drains while the
+// player gets moving, never before CHASE_GRACE s into a chase.
 import { clamp } from './rng.js';
 
 export const MAX_HEAT = 5;
 export const HEAVY_SPEEDING = 6; // m/s over the town limit that counts
-export const COOLDOWN = [0, 12, 18, 25, 32, 40]; // seconds out of sight to escape, per level
+export const COOLDOWN = [0, 9, 13, 18, 23, 28]; // seconds out of sight to escape, per level
 export const FINE_PER_LEVEL = 60; // points per star an arrest costs (3 stars and up; a warning at 1 or 2 stars is free)
 export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 
@@ -75,7 +82,8 @@ export function heatMessage(before, level) {
     : level === 4 ? 'SWAT is rolling in!' : level >= 5 ? 'The army is on your tail!' : 'More patrol cars on your tail';
 }
 
-const GRACE = 4; // seconds between level steps
+// Seconds after a step to this level before the next step may come.
+export const STEP_GRACE = [0, 8, 12, 16, 20, 20];
 const RAM_POINTS = 1;
 const PED_POINTS = 0.5;
 const SPEED_DELAY = 3; // seconds of seen speeding before it counts
@@ -89,8 +97,13 @@ export const SPOTTED_RATE = 0.35; // escape clock speed while only the helicopte
 // a cruiser driving on past a player who stopped beside it lost its star in
 // 8 s while it turned round 40 to 100 m off).
 export const CLOSE_R = 120;
-export const HIDE_RATE = 1.5; // escape clock speed lying low (stopped, nobody sees you)
-const BUST_TIME = 2.5;
+export const HIDE_RATE = 2; // escape clock speed lying low (stopped, nobody sees you)
+// Seconds of escape progress one second in sight costs (it used to reset at once).
+export const SEEN_DRAIN = 3;
+export const BUST_TIME = 4.5; // s stopped beside a police car to fill the bust meter
+export const FOOT_BUST_TIME = 2.5; // s on foot within an officer's reach
+export const BUST_DRAIN = 0.5; // meter per second drained while the player gets free (2 s from full)
+export const CHASE_GRACE = 6; // s into a chase before the meter may fill at all
 const BUST_SPEED = 2;
 const BUST_DIST_CAR = 7;
 const BUST_DIST_FOOT = 5;
@@ -105,7 +118,8 @@ export function createHeat() {
     unseen: 0, // seconds continuously out of sight
     cooldown: 0, // 0..1 progress toward escaping (HUD blink)
     speedTime: 0,
-    bustTime: 0,
+    bust: 0, // 0..1 bust meter (HUD); full: caught
+    chase: 0, // seconds since the stars came on
     escapedLevel: 0, // level of the last escape (for the reward)
   };
 }
@@ -118,7 +132,8 @@ export function resetHeat(heat, grace = 0) {
   heat.unseen = 0;
   heat.cooldown = 0;
   heat.speedTime = 0;
-  heat.bustTime = 0;
+  heat.bust = 0;
+  heat.chase = 0;
   return heat;
 }
 
@@ -160,9 +175,10 @@ export function updateHeat(heat, dt, facts) {
 
   if (heat.level >= heat.ceiling && heat.points > 0.9) heat.points = 0.9; // at the ceiling: no step up
   if (heat.points >= 1 && heat.grace <= 0 && heat.level < MAX_HEAT) {
+    if (heat.level === 0) heat.chase = 0;
     heat.level++;
     heat.points -= 1;
-    heat.grace = GRACE;
+    heat.grace = STEP_GRACE[heat.level];
     heat.unseen = 0;
     heat.cooldown = 0;
     return 'up';
@@ -170,7 +186,8 @@ export function updateHeat(heat, dt, facts) {
   if (heat.level >= MAX_HEAT && heat.points > 1) heat.points = 1;
 
   if (heat.level > 0) {
-    if (seen) heat.unseen = 0;
+    heat.chase += dt;
+    if (seen) heat.unseen = Math.max(0, heat.unseen - dt * SEEN_DRAIN);
     else {
       const rate = away ? 1.5 : facts.spotted || facts.close ? SPOTTED_RATE : facts.hiding ? HIDE_RATE : 1;
       heat.unseen += dt * rate;
@@ -191,63 +208,59 @@ export function updateHeat(heat, dt, facts) {
 
 // Pulled over? facts: { playerSpeed, copDist (nearest police car center,
 // meters), onFoot, inCar }. Returns true on the step the bust happens.
+// (The plain pull-over half of updateCatch, kept for its tests.)
 export function updateBust(heat, dt, facts) {
   if (heat.level <= 0 || !facts) {
-    heat.bustTime = 0;
+    heat.bust = 0;
     return false;
   }
-  const d = facts.copDist;
-  if (facts.onFoot) {
-    heat.bustTime = 0;
-    return d < BUST_DIST_FOOT;
-  }
-  if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED && d < BUST_DIST_CAR) {
-    heat.bustTime += dt;
-    if (heat.bustTime >= BUST_TIME) {
-      heat.bustTime = 0;
-      return true;
-    }
-  } else heat.bustTime = 0;
-  return false;
+  const r = updateCatch(heat, dt, facts.onFoot ? facts : { ...facts, units: 0, fighting: false });
+  return r !== BUST_NONE;
 }
 
 // The catch rule the police system runs (docs/PLAYTEST.md 2: a chase that
-// catches the player needs an ending at every star level). It is
-// updateBust's rule, unchanged, plus "cornered": stopped in a car with
-// CORNER_UNITS police units (cars, or officers on foot) within CORNER_DIST
-// m for CORNER_TIME s, however far the nearest car's center is. One clock
-// (heat.bustTime) for both: cornered fills it slower.
+// catches the player needs an ending at every star level). One meter,
+// heat.bust 0..1, shown on the HUD under the stars:
+//   stopped in a car within BUST_DIST_CAR m of a police car: full in BUST_TIME s
+//   "cornered", stopped in a car with CORNER_UNITS police units (cars, or
+//   officers on foot) within CORNER_DIST m: full in CORNER_TIME s
+//   on foot within BUST_DIST_FOOT m of a police car or officer: full in FOOT_BUST_TIME s
+// Anything else (driving off, backing out, running clear) drains it at
+// BUST_DRAIN a second, so a scrape that gets free keeps the chase going.
+// It never fills in the first CHASE_GRACE s of a chase.
 //   1 or 2 stars: BUST_WARNING ("Pulled over! Off with a warning.")
 //   3 stars and up: BUST_ARREST ("Busted": a small fine, stars cleared,
-//   dropped off at home)
+//   dropped off nearby)
 // Giving up means holding fire too: while `fighting` (the player did
-// violence in the last CORNER_TIME s) the cornered clock stays at 0.
-// facts: updateBust's, plus units (police units within CORNER_DIST m)
-// and fighting.
-export const CORNER_TIME = 4;
+// violence in the last CORNER_TIME s) cornering does not count.
+// facts: { playerSpeed, copDist, onFoot, inCar, units (police units within
+// CORNER_DIST m), fighting }.
+export const CORNER_TIME = 6;
 export const CORNER_DIST = 20;
 export const CORNER_UNITS = 2;
 export const ARREST_FROM = 3; // stars
 export const BUST_NONE = 0, BUST_WARNING = 1, BUST_ARREST = 2;
 export function updateCatch(heat, dt, facts) {
   if (heat.level <= 0 || !facts) {
-    heat.bustTime = 0;
+    heat.bust = 0;
     return BUST_NONE;
   }
+  if (!(dt > 0)) return BUST_NONE;
   const kind = heat.level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING;
+  let fill = 0;
   if (facts.onFoot) {
-    heat.bustTime = 0;
-    return facts.copDist < BUST_DIST_FOOT ? kind : BUST_NONE;
+    if (facts.copDist < BUST_DIST_FOOT) fill = 1 / FOOT_BUST_TIME;
+  } else if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED) {
+    if (facts.copDist < BUST_DIST_CAR) fill = 1 / BUST_TIME;
+    else if (facts.units >= CORNER_UNITS && !facts.fighting) fill = 1 / CORNER_TIME;
   }
-  if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED) {
-    if (facts.copDist < BUST_DIST_CAR) heat.bustTime += dt;
-    else if (facts.units >= CORNER_UNITS && !facts.fighting) heat.bustTime += dt * (BUST_TIME / CORNER_TIME);
-    else heat.bustTime = 0;
-    if (heat.bustTime >= BUST_TIME) {
-      heat.bustTime = 0;
+  if (fill > 0 && heat.chase >= CHASE_GRACE) {
+    heat.bust += dt * fill;
+    if (heat.bust >= 1 - 1e-9) {
+      heat.bust = 0;
       return kind;
     }
-  } else heat.bustTime = 0;
+  } else if (fill <= 0) heat.bust = Math.max(0, heat.bust - dt * BUST_DRAIN);
   return BUST_NONE;
 }
 

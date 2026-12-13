@@ -6,7 +6,7 @@ import { createVehicle, stepVehicle, collideVehicles } from '../src/entities/veh
 import { createRng } from '../src/core/rng.js';
 import { createEvents } from '../src/core/events.js';
 import {
-  createHeat, updateHeat, updateBust, bustFine, isRam, escapeReward,
+  createHeat, updateHeat, updateBust, bustFine, isRam, escapeReward, STEP_GRACE, CHASE_GRACE, BUST_TIME, FOOT_BUST_TIME,
   createCop, chaseStep, createPolice, COOLDOWN, TANK_DELAY, TANK_REPEAT, startleIsCrime,
 } from '../src/systems/police.js';
 import { createTank, stepTank } from '../src/entities/tank.js';
@@ -60,7 +60,9 @@ test('a minor bump does not count; ramming traffic raises heat one step at a tim
   // A second ram straight away waits out the grace period, then steps up.
   runHeat(heat, 0.5, (f, t) => { f.crashedTraffic = t === 0; f.seenByPolice = true; });
   assert.equal(heat.level, 1, 'grace period');
-  runHeat(heat, 4, (f) => { f.seenByPolice = true; });
+  runHeat(heat, STEP_GRACE[1] - 2, (f) => { f.seenByPolice = true; });
+  assert.equal(heat.level, 1, 'still in the grace a step later');
+  runHeat(heat, 2, (f) => { f.seenByPolice = true; });
   assert.equal(heat.level, 2);
   // Never above 5, however many rams.
   runHeat(heat, 60, (f, t) => { f.crashedTraffic = Math.floor(t * 60) % 30 === 0; f.seenByPolice = true; });
@@ -135,17 +137,20 @@ test('bust: stopped beside a police car, or on foot next to one; fine is clamped
   const f = { playerSpeed: 0.5, copDist: 5, onFoot: false, inCar: true };
   assert.equal(updateBust(heat, 3, f), false, 'not wanted');
   heat.level = 2;
+  heat.chase = CHASE_GRACE;
   let busted = false, t = 0;
-  while (!busted && t < 5) {
+  while (!busted && t < 10) {
     busted = updateBust(heat, DT, f);
     t += DT;
   }
-  assert.ok(busted && Math.abs(t - 2.5) < 0.05, `busted at ${t}`);
-  heat.bustTime = 0;
-  for (let k = 0; k < 300; k++) assert.equal(updateBust(heat, DT, { ...f, playerSpeed: 6 }), false);
-  for (let k = 0; k < 300; k++) assert.equal(updateBust(heat, DT, { ...f, copDist: 9 }), false);
-  assert.equal(updateBust(heat, DT, { playerSpeed: 0, copDist: 4, onFoot: true, inCar: false }), true);
-  assert.equal(updateBust(heat, DT, { playerSpeed: 0, copDist: 6, onFoot: true, inCar: false }), false);
+  assert.ok(busted && Math.abs(t - BUST_TIME) < 0.05, `busted at ${t}`);
+  heat.bust = 0;
+  for (let k = 0; k < 600; k++) assert.equal(updateBust(heat, DT, { ...f, playerSpeed: 6 }), false);
+  for (let k = 0; k < 600; k++) assert.equal(updateBust(heat, DT, { ...f, copDist: 9 }), false);
+  let foot = false;
+  for (let k = 0; k < Math.round(FOOT_BUST_TIME / DT) + 1 && !foot; k++) foot = updateBust(heat, DT, { playerSpeed: 0, copDist: 4, onFoot: true, inCar: false });
+  assert.equal(foot, true, 'on foot within reach');
+  for (let k = 0; k < 600; k++) assert.equal(updateBust(heat, DT, { playerSpeed: 0, copDist: 6, onFoot: true, inCar: false }), false);
   assert.equal(bustFine(1, 1000), 60);
   assert.equal(bustFine(3, 1000), 180);
   assert.equal(bustFine(3, 75), 75);
@@ -405,7 +410,7 @@ test('system: pulled over ends the chase with no fine', () => {
   ram(game);
   sys.fixedUpdate(DT);
   ram(game);
-  for (let k = 0; k < 300; k++) sys.fixedUpdate(DT);
+  for (let k = 0; k < Math.ceil(STEP_GRACE[1] * 60) + 10; k++) sys.fixedUpdate(DT);
   ram(game);
   for (let k = 0; k < 2; k++) sys.fixedUpdate(DT);
   assert.equal(sys.heat.level, 2);
@@ -413,7 +418,7 @@ test('system: pulled over ends the chase with no fine', () => {
   const pv = game.player.vehicle;
   let cop = game.vehicles.find((v) => v.police && v.role === 'chase');
   assert.ok(cop, 'a pursuit car');
-  for (let k = 0; k < 200 && sys.heat.level > 0; k++) {
+  for (let k = 0; k < 60 * 12 && sys.heat.level > 0; k++) {
     cop.x = pv.x; cop.z = pv.z + 3.5; cop.vx = cop.vz = 0; cop.speed = 0;
     sys.fixedUpdate(DT);
   }

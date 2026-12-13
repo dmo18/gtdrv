@@ -17,6 +17,7 @@ import { defaultWallet, balance, spend } from '../src/core/wallet.js';
 import {
   createHeat, updateBust, updateCatch, bustFine, FINE_PER_LEVEL, MAX_HEAT,
   CORNER_TIME, CORNER_DIST, CORNER_UNITS, ARREST_FROM, BUST_NONE, BUST_WARNING, BUST_ARREST,
+  BUST_TIME, FOOT_BUST_TIME, BUST_DRAIN, CHASE_GRACE,
 } from '../src/core/heat.js';
 import { createPolice } from '../src/systems/police.js';
 import { HOME_NEAR } from '../src/core/respawn.js';
@@ -35,6 +36,7 @@ for (const b of city.buildings) collision.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.
 function catchTime(level, facts, seconds = 10) {
   const heat = createHeat();
   heat.level = level;
+  heat.chase = CHASE_GRACE;
   const f = { playerSpeed: 0, copDist: 30, onFoot: false, inCar: true, units: 0, fighting: false, ...facts };
   for (let k = 1; k <= Math.round(seconds / DT); k++) {
     const r = updateCatch(heat, DT, f);
@@ -43,27 +45,50 @@ function catchTime(level, facts, seconds = 10) {
   return { t: Infinity, r: BUST_NONE };
 }
 
-test('catch rule: the old pull-over is unchanged and is a warning at 1 and 2 stars, an arrest from 3', () => {
+test('catch rule: stopped beside a police car fills the bust meter in BUST_TIME s; a warning at 1 and 2 stars, an arrest from 3', () => {
   assert.equal(ARREST_FROM, 3);
+  assert.ok(BUST_TIME >= 4, 'time to see the meter and get moving');
   for (let level = 1; level <= MAX_HEAT; level++) {
     const want = level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING;
-    // Beside a police car: the same 2.5 s as updateBust.
     const close = catchTime(level, { copDist: 4 });
-    assert.ok(Math.abs(close.t - 2.5) < 0.05 && close.r === want, `level ${level}: ${close.t} ${close.r}`);
+    assert.ok(Math.abs(close.t - BUST_TIME) < 0.05 && close.r === want, `level ${level}: ${close.t} ${close.r}`);
     const old = createHeat();
     old.level = level;
+    old.chase = CHASE_GRACE;
     let k = 1;
     while (k < 600 && !updateBust(old, DT, { playerSpeed: 0, copDist: 4, onFoot: false, inCar: true })) k++;
     assert.ok(Math.abs(k * DT - close.t) < 1e-6, 'the same step as updateBust');
-    // On foot next to a police car: at once.
-    assert.equal(updateCatch(Object.assign(createHeat(), { level }), DT, { playerSpeed: 0, copDist: 4, onFoot: true, inCar: false, units: 0 }), want);
-    assert.equal(updateCatch(Object.assign(createHeat(), { level }), DT, { playerSpeed: 0, copDist: 6, onFoot: true, inCar: false, units: 9 }), BUST_NONE);
+    // On foot within reach: FOOT_BUST_TIME, not at once.
+    const foot = catchTime(level, { copDist: 4, onFoot: true, inCar: false });
+    assert.ok(Math.abs(foot.t - FOOT_BUST_TIME) < 0.05 && foot.r === want, `level ${level} on foot: ${foot.t}`);
+    assert.equal(catchTime(level, { copDist: 6, onFoot: true, inCar: false, units: 9 }).r, BUST_NONE);
   }
   assert.equal(catchTime(0, { copDist: 4, units: 5 }).r, BUST_NONE, 'not wanted');
 });
 
+test('catch rule: never in the first CHASE_GRACE s of a chase; the meter drains while the player gets free', () => {
+  assert.ok(CHASE_GRACE >= 5);
+  const heat = createHeat();
+  heat.level = 3;
+  const f = { playerSpeed: 0, copDist: 4, onFoot: false, inCar: true, units: 3, fighting: false };
+  for (let k = 0; k < Math.round((CHASE_GRACE - 0.1) / DT); k++) {
+    heat.chase += DT;
+    assert.equal(updateCatch(heat, DT, f), BUST_NONE);
+  }
+  assert.equal(heat.bust, 0, 'nothing filled during the grace');
+  heat.chase = CHASE_GRACE;
+  // Half full, then away: it drains at BUST_DRAIN, and the next squeeze starts from what is left.
+  for (let k = 0; k < Math.round(BUST_TIME / 2 / DT); k++) updateCatch(heat, DT, f);
+  assert.ok(Math.abs(heat.bust - 0.5) < 0.01, String(heat.bust));
+  f.playerSpeed = 8;
+  for (let k = 0; k < 30; k++) assert.equal(updateCatch(heat, DT, f), BUST_NONE);
+  assert.ok(Math.abs(heat.bust - (0.5 - 0.5 * BUST_DRAIN)) < 0.01, String(heat.bust));
+  for (let k = 0; k < 600; k++) updateCatch(heat, DT, f);
+  assert.equal(heat.bust, 0);
+});
+
 test('catch rule: cornered at every star level, after CORNER_TIME, only stopped, in a car, with two units, holding fire', () => {
-  assert.ok(CORNER_TIME >= 3 && CORNER_TIME <= 6, 'a few seconds');
+  assert.ok(CORNER_TIME >= 4 && CORNER_TIME <= 8, 'a few seconds');
   assert.ok(CORNER_DIST >= 15, 'officers stand 14 m off at 3 stars and up');
   assert.equal(CORNER_UNITS, 2);
   for (let level = 1; level <= MAX_HEAT; level++) {
@@ -76,14 +101,18 @@ test('catch rule: cornered at every star level, after CORNER_TIME, only stopped,
     assert.equal(catchTime(level, { copDist: 14, units: 4, fighting: true }).r, BUST_NONE, 'still shooting');
     assert.equal(catchTime(level, { copDist: 14, units: 4, inCar: false }).r, BUST_NONE, 'a boat or an aircraft');
   }
-  // Moving off in time starts the clock again.
+  // Moving off in time drains the meter rather than clearing it.
   const heat = createHeat();
   heat.level = 3;
+  heat.chase = CHASE_GRACE;
   const f = { playerSpeed: 0, copDist: 14, onFoot: false, inCar: true, units: 3, fighting: false };
   for (let k = 0; k < Math.round((CORNER_TIME - 0.5) / DT); k++) assert.equal(updateCatch(heat, DT, f), BUST_NONE);
   f.playerSpeed = 5;
+  const before = heat.bust;
   assert.equal(updateCatch(heat, DT, f), BUST_NONE);
-  assert.equal(heat.bustTime, 0);
+  assert.ok(heat.bust < before && heat.bust > 0);
+  for (let k = 0; k < 600; k++) updateCatch(heat, DT, f);
+  assert.equal(heat.bust, 0);
   f.playerSpeed = 0;
   for (let k = 0; k < Math.round((CORNER_TIME - 0.5) / DT); k++) assert.equal(updateCatch(heat, DT, f), BUST_NONE);
 });
@@ -135,7 +164,8 @@ function corner(game, sys, level, dist, seconds, each) {
   // Wait for two chase cars (kept away meanwhile, so nothing is caught early).
   for (let k = 0; k < 60 * 60; k++) {
     hold();
-    sys.heat.bustTime = 0;
+    sys.heat.bust = 0;
+    sys.heat.chase = 99;
     game.time += DT;
     sys.fixedUpdate(DT);
     if (sys.cars.filter((v) => v.role === 'chase').length >= 2) break;
@@ -197,7 +227,8 @@ test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let g
     // Every police car leaves.
     for (let k = 0; k < 300; k++) { game.time += DT; sys.fixedUpdate(DT); }
     assert.equal(sys.heat.level, 0, 'the stars stay cleared');
-    assert.ok(game.vehicles.filter((v) => v.police).every((v) => v.role === 'leave' && !v.siren));
+    // (The helicopter, called in 6 s into three stars, flies off on its own.)
+    assert.ok(game.vehicles.filter((v) => v.police && v.kind !== 'heli').every((v) => v.role === 'leave' && !v.siren), JSON.stringify(game.vehicles.filter((v) => v.police).map((v) => [v.kind, v.role, v.siren])));
   }
 });
 
@@ -275,15 +306,15 @@ test('system: not cornered while driving, while shooting, or with the police far
   // Police cars 40 m off: never.
   let game = fakeGame();
   let sys = createPolice(game);
-  assert.equal(corner(game, sys, 3, 40, 8), Infinity);
+  assert.equal(corner(game, sys, 3, 40, CORNER_TIME + 4), Infinity);
   // Shooting on: never; holding fire for CORNER_TIME: busted.
   game = fakeGame();
   sys = createPolice(game);
-  assert.equal(corner(game, sys, 3, 12, 8, () => { sys.violentAt = game.time; }), Infinity);
-  // Shooting for 3 s, then holding fire: the clock starts CORNER_TIME after the last shot.
+  assert.equal(corner(game, sys, 3, 12, CORNER_TIME + 4, () => { sys.violentAt = game.time; }), Infinity);
+  // Shooting for 3 s, then holding fire: the meter starts CORNER_TIME after the last shot.
   game = fakeGame();
   sys = createPolice(game);
-  const t = corner(game, sys, 3, 12, 14, (k) => { if (k * DT <= 3) sys.violentAt = game.time; });
+  const t = corner(game, sys, 3, 12, 3 + 2 * CORNER_TIME + 2, (k) => { if (k * DT <= 3) sys.violentAt = game.time; });
   assert.ok(Math.abs(t - (3 + 2 * CORNER_TIME)) < 0.2, String(t));
   // Driving (8 m/s): never.
   game = fakeGame();
@@ -291,7 +322,7 @@ test('system: not cornered while driving, while shooting, or with the police far
   const pv = game.player.vehicle;
   const orig = sys.fixedUpdate;
   sys.fixedUpdate = (dt) => { pv.speed = 8; orig.call(sys, dt); };
-  assert.equal(corner(game, sys, 4, 12, 8), Infinity);
+  assert.equal(corner(game, sys, 4, 12, CORNER_TIME + 4), Infinity);
 });
 
 // ---- a story mission in progress takes its retry path ----

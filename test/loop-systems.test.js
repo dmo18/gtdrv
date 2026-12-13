@@ -300,11 +300,11 @@ test('each template runs on the game: passes, a jump, a drop with the GPS, stars
   assert.equal(se.lastResult.result, 'done');
   assert.equal(se.lastResult.medal, 'gold');
   // stars carried over from an earlier chase do not make the next escape unfair: it starts at the gate's own level, clean
-  Object.assign(g.police.heat, { level: 3, points: 0.4, calm: 5, unseen: 7, speedTime: 2, bustTime: 1 });
+  Object.assign(g.police.heat, { level: 3, points: 0.4, calm: 5, unseen: 7, speedTime: 2, bust: 0.5 });
   through(heat);
   assert.ok(se.active, 'the heat gate starts again');
   assert.equal(g.police.heat.level, heat.level, 'the gate sets its own stars, not the carried ones');
-  assert.deepEqual([g.police.heat.points, g.police.heat.unseen, g.police.heat.speedTime, g.police.heat.bustTime], [0, 0, 0, 0]);
+  assert.deepEqual([g.police.heat.points, g.police.heat.unseen, g.police.heat.speedTime, g.police.heat.bust], [0, 0, 0, 0]);
   se.cancel();
   // with the police switched off in Settings the heat gate says so and does not start
   g.progress.settings.police = false;

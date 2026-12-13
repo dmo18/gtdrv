@@ -6,7 +6,7 @@ import { createChaseCamera } from '../src/render/chasecam.js';
 import {
   SLOWMO, PULL, createSlowMo, createPullback, pullCurve, isBigKill, createCinematic, createHitStop, FREEZE,
 } from '../src/systems/cinematic.js';
-import { wantedStars, unitsFor, groundFor, pursuitCap, LEVEL_RULES, COOLDOWN, MAX_HEAT, createHeat, updateHeat } from '../src/systems/police.js';
+import { wantedStars, unitsFor, groundFor, pursuitCap, LEVEL_RULES, COOLDOWN, MAX_HEAT, createHeat, updateHeat, SEEN_DRAIN } from '../src/systems/police.js';
 import { createEvents } from '../src/core/events.js';
 
 // The five-star ladder (owner 2026-12-06): 1 patrol cars, 2 more cars and
@@ -54,10 +54,12 @@ test('heat cooldown fills while unseen and the level resets when it is full', ()
   }
   assert.equal(res, 'escaped');
   assert.equal(heat.level, 0);
-  // Seen again: the meter empties at once.
+  // Seen again: the meter drains, SEEN_DRAIN s of progress a second (a glimpse is not a reset).
   heat.level = 2;
   heat.unseen = 5;
-  updateHeat(heat, STEP, { ...facts, seenByPolice: true });
+  updateHeat(heat, 1, { ...facts, seenByPolice: true });
+  assert.ok(Math.abs(heat.unseen - (5 - SEEN_DRAIN)) < 1e-9, String(heat.unseen));
+  updateHeat(heat, 1, { ...facts, seenByPolice: true });
   assert.equal(heat.unseen, 0);
   assert.equal(heat.cooldown, 0);
 });

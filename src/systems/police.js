@@ -1515,6 +1515,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   let violence = 0, lastShotStamp = NaN, officerSees = false;
   // Wanted, holding fire, and stopped in a car or on foot: the units close in (thinkOfficer).
   let surrenderNow = false, surrenderT = 0;
+  let bustPeak = 0, bustHinted = false; // the bust meter's high mark this squeeze; its hint toast shown once a session
   let blockCool = 0, stepTick = 0, enabledNow = true, blockSeq = 0, runBlock = 0;
   let heliPilot = null, heliWait = HELI_DELAY;
   // Pursuers on the chase: ground units by kind, and every active one
@@ -2751,6 +2752,18 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       bustFacts.units = unitsNear;
       bustFacts.fighting = sys.violentAt >= 0 && game.time - sys.violentAt < CORNER_TIME;
       const caught = playerUp(game) ? updateCatch(heat, dt, bustFacts) : 0;
+      // The bust meter on the HUD: a first fill says how to get out of it;
+      // a near-full meter that drains away is a close call worth a cheer.
+      if (heat.bust > bustPeak) bustPeak = heat.bust;
+      if (!caught && heat.bust > 0.25 && !bustHinted) {
+        bustHinted = true;
+        if (game.hud && game.hud.toast) game.hud.toast('Keep moving or get busted!', 2, 'police');
+      }
+      if (!caught && heat.bust <= 0 && bustPeak >= 0.6 && heat.level > 0) {
+        if (game.hud && game.hud.toast) game.hud.toast('Slipped free!', 2, 'police');
+        if (ev && ev.emit) ev.emit('bustSlip', heat.level);
+      }
+      if (heat.bust <= 0 || caught) bustPeak = 0;
       if (caught === BUST_ARREST) arrest(ev);
       else if (caught) {
         resetHeat(heat, 6);
