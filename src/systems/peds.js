@@ -1871,6 +1871,14 @@ export function createPeds(game, { max = 30 } = {}) {
 
   return {
     name: 'peds',
+    // Up to n look bodies built now (game.finishWarm); true while some are left.
+    warm(n) {
+      for (let k = 0; k < n && game.scene && warmNext < PERSON_PALETTES.length * 2; k++) {
+        personGeometry(PERSON_PALETTES[warmNext >> 1], warmNext & 1);
+        warmNext++;
+      }
+      return !!game.scene && warmNext < PERSON_PALETTES.length * 2;
+    },
     get count() { return active; },
     slots,
     spawnFleeing,
@@ -1893,7 +1901,9 @@ export function createPeds(game, { max = 30 } = {}) {
       if (slow) runWork();
       // Meshes built ahead: one look's body (near or far) every third step
       // in the first seconds, so a new face in the crowd later is no hitch.
-      if (game.scene && warmNext < PERSON_PALETTES.length * 2 && ++warmTick % 3 === 0) {
+      // (Behind the title one every step, and game.finishWarm builds what is left at Play:
+      // in play they were 2 to 10 ms hitches for the first five seconds, plan 2.2.)
+      if (game.scene && warmNext < PERSON_PALETTES.length * 2 && (++warmTick % 3 === 0 || (game.titleCam && game.titleCam.active))) {
         personGeometry(PERSON_PALETTES[warmNext >> 1], warmNext & 1);
         warmNext++;
       }
