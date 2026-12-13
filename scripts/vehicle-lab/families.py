@@ -45,6 +45,9 @@ rubber=(5,[.012,.013,.016])
 red=(2,[.55,.018,.006])
 gold=(3,[.72,.41,.15])
 accent=metal if suv or muscle else trim
+bars=cfg.get('grilleBars',8 if street else 21 if suv else 3)
+assert type(bars) is int and 2<=bars<=(12 if street else 25 if suv else 5)
+bright=trim if cfg.get('blackout',False) else metal
 
 def unit(a):
     return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1.e-10)
@@ -299,8 +302,8 @@ for end in [-1,1]:
         if front:
             mid=h-.115
             backDepth=.008-street['grilleDepth']*.47
-            surround(-.849,.849,mid-.149,mid+.149,.07,backDepth,metal)
-            for y in np.linspace(mid-.097,mid+.097,8):
+            surround(-.849,.849,mid-.149,mid+.149,.07,backDepth,bright)
+            for y in np.linspace(mid-.097,mid+.097,bars):
                 band(-.401,.401,y,.007,trim,.003)
             for z in np.linspace(-.38,.38,13):
                 band(z-.005,z+.005,mid,.182,trim,.006)
@@ -380,7 +383,7 @@ for end in [-1,1]:
             # Staggered vertical fins behind three forward-facing, chamfered blades.
             for z in np.linspace(.023,.391,9):
                 panel(sorted([(sign*q,.224,.378) for q in (z-.004,z+.004)]),trim,.011-depth*.54)
-            for y in [.239,.296,.353]:
+            for y in (np.linspace(.239,.353,bars) if bars!=3 else [.239,.296,.353]):
                 def vane(d,h):
                     return [face(sign*z,y+h,d) for z in np.linspace(0,.386+(y-.239)*.39,7)]
                 grid([vane(.01-depth*.42,-.008),vane(.018,0),vane(.018,.007),vane(.01-depth*.42,.011)],(9,[.009,.012,.016]),sign>0)
@@ -426,14 +429,14 @@ for end in [-1,1]:
             band(a,b,.278,.157,dark,.023)
             for y in [.245,.282,.319]: band(a,b,y,.011,trim,.029)
     if front and suv:
-        band(-.51,.51,.783,.597,metal)
+        band(-.51,.51,.783,.597,bright)
         band(-.483,.483,.733,.60,dark,.016)
-        for z in np.linspace(-.457,.457,21):
-            band(z-.008,z+.008,.732,.532,metal,.023)
+        for z in np.linspace(-.457,.457,bars):
+            band(z-.008,z+.008,.732,.532,bright,.023)
         band(-.068,.068,.756,.134,trim,.029)
         band(-.04,.04,.756,.061,gold,.032)
     if front and suv:
-        band(-.91,.91,.383,.043,metal,.024)
+        band(-.91,.91,.383,.043,bright,.024)
         band(-.81,.81,.321,.052,dark,.022)
         for sign in [-1,1]:
             a,b=sorted([.56*sign,.875*sign])
@@ -607,9 +610,12 @@ turn([(.745,.51),(.768,.51)],metal)
 turn([(.01,.24),(.612,.24),(.632,.218)],(6,[.165]*3))
 turn([(.002,.53),(.137,.53),(.198,.488),(.221,.376)],rim)
 turn([(.002,.544),(.079,.544)],metal)
-if tuned:
+# Rim profiles are independent of the body family.
+wheel=cfg.get('wheelStyle','dish' if street else 'split' if kit else 'stock')
+assert wheel in ('stock','dish','split')
+if wheel!='stock':
     # Raised sidewall bead, two-tone centre lock and slotted rotor.
-    if street:
+    if wheel=='dish':
         turn([(.687,.495),(.711,.512),(.753,.513)],metal)
     turn([(.835,.511),(.848,.511)],(5,[.027]*3))
     turn([(.001,.55),(.063,.55)],dark,12)
@@ -620,7 +626,7 @@ if tuned:
         grid([slot(angle),slot(angle+.038)],dark,False,'wheel')
 for i in range(cfg['spokes']):
     a=math.tau*i/cfg['spokes']
-    if street:
+    if wheel=='dish':
         # Five deeply dished blades with bright machined edges.
         def spokeRail(f,h):
             return [[r*rad*math.cos(a+e*b*f),r*rad*math.sin(a+e*b*f),tw*(d+h)]
@@ -633,7 +639,7 @@ for i in range(cfg['spokes']):
             grid([bladeFace(1,h)[:,j] for h in [-.111,0]],rim,j==1,'wheel')
         box([r*.127*math.cos(a),r*.127*math.sin(a),tw*.533],[.014,.014,.01],metal,'wheel',a)
         continue
-    if kit:
+    if wheel=='split':
         box([r*.128*math.cos(a),r*.128*math.sin(a),tw*.532],[.014,.014,.009],metal,'wheel',a)
         for sign in [-1,1]:
             # Forged Y spokes with a milled face and a dished hub.
@@ -653,7 +659,7 @@ for i in range(cfg['spokes']):
         angle=a+offset
         box([r*.452*math.cos(angle),r*.452*math.sin(angle),tw*.444],
             [.556*r,.046*r if sports else .078*r if suv else .164*r,tw*.108],rim,'wheel',angle)
-if tuned:
+if wheel!='stock':
     box([-.47*r,.03*r,.327*tw],[r*.23,r*.61,.11*tw],red,'wheel',-.09)
     box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
 else:

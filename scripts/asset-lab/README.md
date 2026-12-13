@@ -1,4 +1,20 @@
-# Palmjacked Asset Lab V3
+# Palmjacked Asset Lab V4
+
+## One-command offline vehicle search
+
+After setup below, run from the repository root.
+
+    node scripts/asset-lab/auto.mjs classic coral-440
+
+Choose classic, exotic or utility and a fresh lowercase ID. Optional third argument sets the maximum gzipped bytes (default 199999). Each ID deterministically varies the body and paint. Three profiles combine existing chassis-compatible parts with interchangeable stock, dish or split wheels. Results stay in build/asset-lab-v4/FAMILY/ID. Run one job per family and ID at a time.
+
+Open review.html once. The sheet links to rotatable previews and JSON presets. The lightest valid preset is selected.json. The ranking measures size. Review appearance yourself. Report details, model hashes and failures are in report.json. A failed batch clears the selection. Do not use a previous result after failure.
+
+After visual approval, copy the chosen JSON to scripts/asset-lab/vehicles/ID.json under a new name matching its id, then use the promotion steps below. Keep existing presets intact. For the offline smoke test run:
+
+    node scripts/asset-lab/prove.mjs
+
+The smoke test owns the classic/proof-v4 output directory. It checks three distinct models, partial and complete budget rejection, cleanup and a cached repeat. No API keys, network calls or language models are required during generation. New chassis families still need generator code.
 
 ## Three vehicle families
 

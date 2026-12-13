@@ -14,10 +14,10 @@ import {VEHICLE_SPECS} from '../../src/entities/vehicle.js';
 import {FINISHES} from '../../src/core/custom.js';
 import {wheelLayout} from '../../src/render/carbody.js';
 
-export async function runVehicle(id, reference) {
+export async function runVehicle(id, reference, batchDir) {
   assert.match(id,/^[a-z0-9-]+$/);
-  const dir='scripts/vehicle-lab', folder=resolve('build/'+id+'-lab');
-  const config='scripts/asset-lab/vehicles/'+id+'.json',cfg=JSON.parse(read(config));
+  const dir='scripts/vehicle-lab', folder=resolve(batchDir || 'build/'+id+'-lab');
+  const config=batchDir?join(folder,'preset.json'):'scripts/asset-lab/vehicles/'+id+'.json',cfg=JSON.parse(read(config));
   assert.equal(cfg.id,id);
   assert.match(cfg.label,/^[A-Za-z0-9 .-]+$/);
   const base={exotic:'kestrel',classic:'redtail',utility:'tallgrass'}[cfg.family];
@@ -26,7 +26,7 @@ export async function runVehicle(id, reference) {
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});
   // Draw both meshes with one renderer, camera and lighting rig.
-  const before=process.env.LAB_BEFORE;
+  const before=!batchDir && process.env.LAB_BEFORE;
   let prior,priorPaint,priorFinish;
   const finish=cfg.factoryFinish??0;
   assert.ok(Number.isInteger(finish) && FINISHES[finish],'Invalid factory finish');
@@ -55,11 +55,13 @@ export async function runVehicle(id, reference) {
   const save=(n,v)=>write(path(n),JSON.stringify(v));
   const generated=id+'.gen.js',model=path('shell.json');
   const outputs=['comparison.jpg','review.html',generated];
+  if(batchDir) outputs.push('preview.jpg');
   const checksum=()=>outputs.map(n=>createHash('sha256').update(read(path(n))).digest('hex')).join(':');
   function publish(cached){
     const info=JSON.parse(read(path('report.json')));
     for(const file of ['comparison.jpg','report.json','review.html']) copyFileSync(path(file),join(folder,file));
     write(join(folder,'latest.txt'),hash);
+    if(batchDir) return {...info,cached,dir:out};
     console.log((cached?'cached ':'')+info.summary);
     return {...info,output:'build/'+id+'-lab/'+hash+'/'+generated};
   }
@@ -99,7 +101,7 @@ export async function runVehicle(id, reference) {
   assert.ok(Math.abs(decoded.wheel.boundingBox.max.y-wr)<.002);
 
   assert.ok(decoded.lamps.boundingBox.min.x < -2 && decoded.lamps.boundingBox.max.x>2);
-  assert.ok(tris<=Math.min(cfg.triangleLimit,42000));
+  assert.ok(tris<=Math.min(cfg.triangleLimit,42000),'Triangle limit exceeded');
   const p=decoded.body.attributes.position;
   let intrusions=0;
   for(let i=0;i<p.count;i++){
@@ -142,6 +144,7 @@ export async function runVehicle(id, reference) {
     assert.equal(errors.length,0,errors.join(' '));
     const shots=await page.evaluate(()=>window.captureLab());
     assert.equal(errors.length,0,errors.join(' '));
+    if(batchDir) write(path('preview.jpg'),Buffer.from(shots[1].image.split(',')[1],'base64'));
     report.drawCalls=shots[1].calls-1;
     assert.ok(report.drawCalls<=cfg.drawLimit);
     assert.equal(shots[0].calls,shots[1].calls);
