@@ -13,7 +13,7 @@ import { FEEL, FEEL_OF, feelClass, feelOf, FEEL_CLASSES, CRASH_FEEL } from '../s
 import { BANDS } from '../src/entities/handlingbands.js';
 import { createVehicleMesh, updateVehicleMesh, vehicleStats, BIKE_LEAN_MAX } from '../src/render/vehiclemesh.js';
 import { BIKE_NEAR_MAX } from '../src/render/bikemesh.js';
-import { planBikeSpots, BIKE_SPEC_ORDER } from '../src/world/bikespots.js';
+import { planBikeSpots, BIKE_SPEC_ORDER, planShowroomCars, SHOWROOM_CAR_ORDER } from '../src/world/bikespots.js';
 import { CAR_IDS, shopItems, carDeal } from '../src/core/shopstock.js';
 import { defaultWallet, PRICES, carKey, BUY_OK } from '../src/core/wallet.js';
 import { sanitizeCraft, kindOfSpec } from '../src/core/garage.js';
@@ -221,6 +221,19 @@ test('bikes: the spawn is two spots in the showroom\'s curb lane, ahead of where
   assert.deepEqual(planBikeSpots({ places: [{ id: 'showroom', car: { x: NaN, z: 0, heading: 0 } }] }), []);
 });
 
+test('showroom cars: Vesper GT, Outlaw 728 and Solstice RS wait in the curb lane behind the delivery spot, clear of each other and the bikes', () => {
+  const city = { places: [{ id: 'showroom', car: { x: 100, z: -50, heading: Math.PI / 2 } }] };
+  const cars = planShowroomCars(city), bikes = planBikeSpots(city);
+  assert.deepEqual(cars.map((s) => s.spec), SHOWROOM_CAR_ORDER);
+  for (const s of cars) {
+    assert.ok(Math.abs(s.x - 100) < 0.2 && s.z < -50 - 6, 'in the lane, behind the delivery spot');
+    assert.equal(s.heading, Math.PI / 2);
+    for (const b of bikes) assert.ok(Math.hypot(s.x - b.x, s.z - b.z) > 8);
+  }
+  for (let i = 1; i < cars.length; i++) assert.ok(Math.hypot(cars[i].x - cars[i - 1].x, cars[i].z - cars[i - 1].z) >= 5.5, 'one car length apart');
+  assert.deepEqual(planShowroomCars({ places: [] }), []);
+});
+
 test('bikes: the fleet puts both bikes at their spots from the first fill and a walker next to one is offered it (tap to enter)', () => {
   const placed = [];
   const city = { boatSpots: [], aircraftSpots: [], tankSpots: [], piers: [], places: [{ id: 'showroom', car: { x: 10, z: 10, heading: 0 } }] };
@@ -229,13 +242,13 @@ test('bikes: the fleet puts both bikes at their spots from the first fill and a 
     addVehicle(v) { placed.push(v); this.vehicles.push(v); return v; },
   };
   const fleet = createFleet(game);
-  assert.equal(fleet.spots.length, 2);
+  assert.equal(fleet.spots.length, 5, 'two bikes and the three showroom cars');
   for (let i = 0; i < 40 && !fleet.ready; i++) {
     game.spawnBudget = 99;
     fleet.fixedUpdate(1 / 60);
   }
-  assert.deepEqual(placed.map((v) => v.spec.id).sort(), ['sportbike', 'streetbike']);
-  for (const v of placed) {
+  assert.deepEqual(placed.map((v) => v.spec.id).sort(), ['outlaw', 'solstice', 'sportbike', 'streetbike', 'vesper']);
+  for (const v of placed.filter((c) => c.home.bike)) {
     assert.equal(v.kind, 'car');
     assert.equal(v.driver, null);
     assert.ok(v.home && v.home.bike === true);

@@ -11,7 +11,7 @@ import { createBoat, BOAT_SPECS } from '../entities/boat.js';
 import { createAircraft, AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { createTank, TANK_SPECS } from '../entities/tank.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
-import { planBikeSpots } from '../world/bikespots.js';
+import { planBikeSpots, planShowroomCars } from '../world/bikespots.js';
 import { beginSpawnStep, takeSpawn, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 
 const RESPAWN_DIST = 260;
@@ -58,6 +58,8 @@ export function createFleet(game) {
   for (const s of game.city.tankSpots || []) spots.push({ ...s, make: createTank, craft: null, made: false });
   // Two motorcycles wait at the curb by the car showroom (world/bikespots.js).
   for (const s of planBikeSpots(game.city)) spots.push({ ...s, make: createVehicle, craft: null, made: false });
+  // The Vesper GT, Outlaw 728 and Solstice RS wait behind the showroom's delivery spot.
+  for (const s of planShowroomCars(game.city)) spots.push({ ...s, make: createVehicle, craft: null, made: false });
   // The first mesh of each berth's model is built behind the title (or at Play, game.finishWarm),
   // not by the fill: the first of a model cost 14 to 94 ms in node, and the far berths (the
   // Seagrape Airstrip's dozen aircraft) were filled one every FAR_EVERY steps in the first

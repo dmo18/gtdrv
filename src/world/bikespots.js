@@ -22,3 +22,22 @@ export function planBikeSpots(city) {
   }
   return out;
 }
+
+// The three specialty cars (Vesper GT, Outlaw 728, Solstice RS) wait in the
+// same curb lane, behind the delivery spot (the bikes are ahead of it), one
+// car length and a gap apart.
+export const SHOWROOM_CAR_ORDER = ['vesper', 'outlaw', 'solstice'];
+export const SHOWROOM_CAR_GAP = 6.5; // m behind the delivery spot to the first car
+export const SHOWROOM_CAR_STEP = 6.0; // m between cars (center to center)
+
+export function planShowroomCars(city) {
+  const places = city && Array.isArray(city.places) ? city.places : [];
+  const shop = places.find((p) => p && p.id === 'showroom' && p.car);
+  if (!shop) return [];
+  const c = shop.car, h = c.heading, fx = Math.cos(h), fz = Math.sin(h);
+  if (!Number.isFinite(c.x + c.z + h)) return [];
+  return SHOWROOM_CAR_ORDER.map((spec, i) => {
+    const d = -(SHOWROOM_CAR_GAP + i * SHOWROOM_CAR_STEP);
+    return { x: Math.round((c.x + fx * d) * 10) / 10, z: Math.round((c.z + fz * d) * 10) / 10, heading: h, spec };
+  });
+}
