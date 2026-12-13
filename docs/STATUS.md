@@ -4,6 +4,18 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.4 (2026-12-13): Seagrape Airstrip, planes on South Beach (owner: "you can't get to the airport in Miami Beach with the current map"; choice: "both, islet first")
+Still wrong:
+- Not tried on a phone. Checked in node (the region build, every pinned region test) and in headless Chromium: drove the causeway onto the apron, took the prop plane off the runway westward (airborne after about 470 m at 42 m/s).
+- The drive from South Beach to Downtown's Gullwing Airfield (the second half of the owner's choice) is a later project.
+- The planes and the depot sit at the north edge of the map: flying west or north leaves the crop after a few hundred meters (craft turn back 600 m past it, as everywhere).
+What:
+- South Beach gets an invented runway islet in the open bay off North Bay Road, Seagrape Airstrip (780 by 300 m, x 3230 to 4010, z -4441 to -4141), reached by Seagrape Causeway west from West 44th Street. Real Miami Beach has no airport. It is Gullwing's layout mirrored east to west (`region.airfield` with `flip`, regions.js; `MX`, `MH`, `MR` in miami.js section 8): runway with lights and a windsock, apron, five hangars, a tower, the prop, stunt plane, jet and two prop planes, two helicopters, a seaplane at the airstrip dock, and Seagrape Depot (two tanks, two fighter jets, a patrol helicopter). Map icons for the airstrip and the depot.
+- The causeway drives straight onto the apron: no road-end barricade at an airfield gate (deadends.js; Gullwing too).
+- Seagrape Air Mail course (the Air Mail run named for the airfield, regioncontent.js); Gullwing's first-flight course is left out where the islet is mirrored.
+- The start-area seaplane at Lummus Landing stays (a seaplane 1.5 km off no longer counts as one near the start).
+- Pins moved: South Beach fingerprints (regions.test.js), courses 3 to 4 and piers 3 to 4 (regioncontent.test.js), its ramps are the dock ramps (stunts.test.js), marinas and seaplanes 3 (craftplaces.test.js), its course list (courses.test.js).
+
 ## 0.51.3 (2026-12-13): tow, trash and fire calls (owner: "garbage trucks that do nothing ... fire trucks that don't really do much")
 Still wrong:
 - Not tried on a phone. Checked in node (rules and the system on the real South Beach map) and in headless Chromium (a fire truck gets a fire call, the car burns, the GPS and strip point at it).

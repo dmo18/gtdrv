@@ -34,13 +34,13 @@ test('South Beach: a creek dock with jet skis and a film-set tank, each with its
   assert.equal(C.tankSpots.filter((t) => t.place === 'backlot').length, 1, 'a backlot tank');
   const types = new Set(C.pois.map((p) => p.type));
   for (const t of ['marina', 'seaplane', 'helipad', 'backlot']) assert.ok(types.has(t), `map icon ${t}`);
-  assert.equal(C.pois.filter((p) => p.type === 'marina').length, 3, 'Lummus Landing, Sunset Harbor, Indian Creek');
+  assert.equal(C.pois.filter((p) => p.type === 'marina').length, 4, 'Lummus Landing, Sunset Harbor, Indian Creek, the Seagrape Airstrip dock');
   for (const p of C.pois) assert.ok(!/[–—]/.test(p.label || ''), 'no long dashes in labels');
 });
 
 test('each seaplane is boarded from its deck, gets off onto the deck and takes off from open water', () => {
   const seas = C.aircraftSpots.filter((a) => a.spec === 'seaplane');
-  assert.equal(seas.length, 2, 'Lummus Landing and Sunset Harbor');
+  assert.equal(seas.length, 3, 'Lummus Landing, Sunset Harbor and the Seagrape Airstrip dock');
   for (const s of seas) {
     // The pier it is moored by.
     const pier = C.piers.find((p) => Math.hypot(Math.max(p.x0, Math.min(p.x1, s.x)) - s.x, Math.max(p.z0, Math.min(p.z1, s.z)) - s.z) < 9);
