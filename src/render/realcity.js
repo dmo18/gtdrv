@@ -1243,6 +1243,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // streamed in, so a sheared lamp stood drawn for seconds while the car
   // drove through it. stale 2: such a tile.
   const URGENT = 2;
+  const LOT_SLACK = 2;
   // The staged first draw (REVEAL). `held` lists the meshes of shown tiles
   // that have not been drawn yet. One that should be drawn now and does
   // not fit the frame's allowance waits on no layer (so neither the view
@@ -1330,15 +1331,30 @@ export function buildRealCity(city, collision, opts = {}) {
     }
     return -1;
   }
+  // Marks tile kb to be drawn again now (once per break), unless it is k.
+  function breakTile(x, z, k, kb) {
+    if (kb < 0 || kb >= NT || kb === k) return;
+    for (let i = brokenAt.length - 1; i >= 0 && brokenAt[i].x === x && brokenAt[i].z === z; i--) if (brokenAt[i].k === kb) return;
+    if (tiles[kb].group) stale[kb] = URGENT;
+    brokenAt.push({ x, z, k: kb });
+  }
   function propBreak(x, z) {
     const k = tileOf(x, z);
     if (k < 0 || k >= NT) return;
     if (tiles[k].group) stale[k] = URGENT;
     brokenAt.push({ x, z, k });
-    const kb = beachTileAt(x, z);
-    if (kb >= 0 && kb < NT && kb !== k) {
-      if (tiles[kb].group) stale[kb] = URGENT;
-      brokenAt.push({ x, z, k: kb });
+    breakTile(x, z, k, beachTileAt(x, z));
+    // A lot's features are drawn by the tile of the lot's middle
+    // (lotsByTile), which for a big lot (the beach park along Ocean Drive)
+    // is often another tile than the one the lamp stands on: that tile is
+    // drawn again too, or the hit lamp stood there until the tile streamed
+    // out (owner, 2026-12-13). A few meters of slack: features on the edge.
+    const lots = city.lots || [];
+    for (let i = 0; i < lots.length; i++) {
+      const L = lots[i];
+      if (!L || L.type === 'verge' || L.type === 'airfield') continue;
+      if (x < L.x0 - LOT_SLACK || x > L.x1 + LOT_SLACK || z < L.z0 - LOT_SLACK || z > L.z1 + LOT_SLACK) continue;
+      breakTile(x, z, k, tileOf((L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2));
     }
   }
   // speed: the player's speed (m/s), set by the caller (graphics.js)
@@ -1506,6 +1522,14 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
     while (now() - t0 < budget) {
+      if (urgent && job && !jobUrgent) {
+        // A new tile half built waits: the sheared prop's tile goes now
+        // (owner, 2026-12-13: on a phone a hit lamp stood drawn for a second
+        // or more while a new tile ahead finished first). The half-built
+        // tile starts over later; a rebuild stays marked to be done.
+        if (jobTile.group && !stale[jobTile.k]) stale[jobTile.k] = 1;
+        job = jobTile = null;
+      }
       if (!job && urgent) {
         // A sheared prop's tile first (its broken lamp leaves the street now).
         stale[urgent.k] = 0;

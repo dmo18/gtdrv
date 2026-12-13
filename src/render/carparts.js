@@ -102,6 +102,17 @@ export function addPart(P, kind, x, y, z, sp, el, az, sx, sy, sz, hex, rng, blas
   return i;
 }
 
+// The thrown piece of a broken street prop (combatfx.js onPropBreak), its
+// box sizes in out.sx, out.sy, out.sz. A pole (lamp, sign, meter) lies
+// along x: a landed part settles with its y axis up (stepParts), so a pole
+// sized along y stood back up where it landed, a second lamp beside the
+// spot (owner, 2026-12-13). Returns out.
+export function propPieceSize(fall, h, out) {
+  if (fall === 'pole') { out.sx = h; out.sy = 0.16; out.sz = 0.16; }
+  else { out.sx = Math.min(1.6, h); out.sy = Math.min(1.2, h); out.sz = 0.5; }
+  return out;
+}
+
 // Darken a hex color by k (scorched paint).
 export function burnt(hex, k) {
   const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
