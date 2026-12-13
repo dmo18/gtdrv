@@ -15,6 +15,14 @@ What:
 - The pick is saved by name (`settings.carView`, src/core/save.js) and kept across getting out and in; replays still switch the rigid views (Bumper, Hood, Cockpit) to Chase while they play.
 - Pictures of every view: `node scripts/camview-shots.mjs`.
 
+## 0.51.8 (2026-12-13): no hitches from the boats and planes in the first seconds (plan 2.2; owner: "the game is choppy and glitchy")
+Still wrong:
+- Not tried on a phone. Checked headless (scripts/perf-phonecheck.mjs, 15 s, no throttle): the fleet's worst step in the first seconds of play went from 10.4 ms to 1.0 ms, and the five slow frames it caused at 1 to 2 s (up to 9.3 ms over) are gone.
+- The very first frame of play still builds the nearest street tiles and people (27 ms in that run); the other hitches of plan 2.2 (per-step allocations, tile slices) wait for the phone's Phone check split.
+What:
+- Each berth's boat, aircraft and tank model is built behind the title (or at Play, `game.finishWarm`) in the color that berth will use, instead of when the berth is filled in play (src/systems/fleet.js `warm`, `createWarmer`). A model's first build cost 14 to 94 ms in node; Seagrape Airstrip's dozen aircraft were filled one every six steps in the first seconds.
+- A berth's color is fixed by its index (no draw), so a craft put back later has the same color and reuses the same parts.
+
 ## 0.51.7 (2026-12-13): Phone check says where a frame goes (plan 2.1; owner: "the game is choppy and glitchy")
 Still wrong:
 - Needs the owner's phone: run Settings, Display, Phone check on this build and paste the result line. The last phone line on record is from 0.14.4.

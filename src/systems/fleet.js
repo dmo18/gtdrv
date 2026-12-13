@@ -8,11 +8,11 @@
 // a few steps apart, so every craft is waiting within a few seconds and no
 // step builds a burst of meshes.
 import { createBoat, BOAT_SPECS } from '../entities/boat.js';
-import { createAircraft } from '../entities/aircraft.js';
-import { createTank } from '../entities/tank.js';
-import { createVehicle } from '../entities/vehicle.js';
+import { createAircraft, AIRCRAFT_SPECS } from '../entities/aircraft.js';
+import { createTank, TANK_SPECS } from '../entities/tank.js';
+import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { planBikeSpots } from '../world/bikespots.js';
-import { beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
+import { beginSpawnStep, takeSpawn, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 
 const RESPAWN_DIST = 260;
 // Berths within this of the player are filled one a step; farther ones one
@@ -58,6 +58,27 @@ export function createFleet(game) {
   for (const s of game.city.tankSpots || []) spots.push({ ...s, make: createTank, craft: null, made: false });
   // Two motorcycles wait at the curb by the car showroom (world/bikespots.js).
   for (const s of planBikeSpots(game.city)) spots.push({ ...s, make: createVehicle, craft: null, made: false });
+  // The first mesh of each berth's model is built behind the title (or at Play, game.finishWarm),
+  // not by the fill: the first of a model cost 14 to 94 ms in node, and the far berths (the
+  // Seagrape Airstrip's dozen aircraft) were filled one every FAR_EVERY steps in the first
+  // seconds of play, a hitch each (plan 2.2). Later ones of a model reuse its parts.
+  // The body color is baked into a model's parts, so each berth's color is fixed here (by its
+  // index, no draw) and that model and color is the one warmed.
+  const models = [];
+  const seenModel = new Set();
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i];
+    const spec = s.make === createBoat ? BOAT_SPECS[s.spec] : s.make === createAircraft ? AIRCRAFT_SPECS[s.spec]
+      : s.make === createTank ? TANK_SPECS[s.spec] : VEHICLE_SPECS[s.spec];
+    if (!spec) continue;
+    if (s.make !== createVehicle && spec.colors && spec.colors.length) s.color = spec.colors[(i * 7 + 3) % spec.colors.length];
+    const key = spec.id + ':' + s.color;
+    if (seenModel.has(key)) continue;
+    seenModel.add(key);
+    const kind = s.make === createBoat ? 'boat' : s.make === createAircraft ? spec.kind : s.make === createTank ? 'tank' : 'car';
+    models.push([kind, spec, s.color]);
+  }
+  const warmer = createWarmer(models, 6, 4);
   let timer = 0;
   let order = null; // spot indices, nearest the player first (set on the first step)
   let next = 0, wait = 0;
@@ -66,6 +87,7 @@ export function createFleet(game) {
     s.made = true;
     const c = s.make(s.spec, s.x, s.z, s.heading, game.rng);
     if (!game.kinds[c.kind]) return;
+    if (s.color !== undefined) c.color = s.color;
     c.home = s;
     s.craft = c;
     game.addVehicle(c);
@@ -117,8 +139,17 @@ export function createFleet(game) {
     get ready() {
       return filled;
     },
+    // Up to n berth models built now (game.finishWarm); true while some are left.
+    warm(n) {
+      warmer.buildNow(game, n);
+      return !warmer.done;
+    },
+    get warmed() {
+      return warmer.done;
+    },
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.fleet);
+      warmer.step(game);
       if (!filled) filled = stepFirstFill();
       timer -= dt;
       if (timer > 0) return;
