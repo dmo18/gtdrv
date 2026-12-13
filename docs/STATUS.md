@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.53.1 (2026-12-13): Arcade handling by default, and planes that take off and fly like planes (owner: "A wheel in Arcade Mode works best"; the seaplane "wouldn't even take off, and it does physical things that a regular airplane cannot possibly do")
+Still wrong:
+- Not tried on a phone. Checked in node: the seaplane at Seagrape takes off after about 15 s and 300 m of water at full THRUST, also with the stick pushed hard sideways (it sat at 9 m/s before), then climbs about 7 m/s at 70 mph instead of 11 m/s while speeding up to 100 mph.
+- Planes still have no slip (the path follows the nose) and no cockpit view; the fighter keeps its arcade assists.
+What:
+- Handling: Arcade is the default again (src/core/save.js handlingV 3). A save on Real moves to Arcade once and the first car says so; Sim stays Sim, and a later pick of Real is kept. The wheel was already the default steering.
+- Take-off (src/entities/aircraft.js): the taxi speed cap (9 m/s while the stick turns hard, for turning onto a runway) no longer applies on water, or while the stick also asks to climb. A thumb pushing up a little off center held the seaplane at taxi speed for good.
+- Flight: the prop plane, seaplane and jet get near real thrust to weight in the air (prop 6.5 to 3.2, seaplane 6.8 to 3.0, jet 7 to 5.5), real climb caps (20, 18 and 25 degrees, were 35, 32 and 45) and a near real turn for the bank (turnGain 1.3, 1.2 and 2.1, were 2.4, 2.3 and 3.0). The stunt plane is a bit tamer (thrust 9 to 6, turnGain 2.2 to 1.6). Flaps on a power-off approach slow a little harder (6, was 4), so a plane no longer floats past the runway.
+- Hints and Help: "Hold THRUST, keep the stick level." then "Fast enough? Push the stick up."
+
 ## 0.53.0 (2026-12-13): South Pointe and the MacArthur drive to Downtown (plan 4.1, second half; owner: "both, islet first", then "start MacArthur now")
 Still wrong:
 - Not tried on a phone. Checked headless: South Pointe Drive, 1st Street and the MacArthur Causeway build and drive; on the causeway's west end the pad says "Drive onto the pad to travel to Downtown". Downtown is still a preview map ("Not finished"), so the drive ends in a load into it, not one seamless road.

@@ -87,7 +87,7 @@ export function defaultProgress() {
     story: defaultStory(),
     settings: {
       master: 0.8, invertPitch: false, leftHanded: false, quality: 1, police: true,
-      steering: 'wheel', steerSensitivity: 1, handling: 'real', handlingV: 2, hud: 'minimal',
+      steering: 'wheel', steerSensitivity: 1, handling: 'arcade', handlingV: 3, hud: 'minimal',
       hudSize: DEFAULT_HUD_SIZE, hudSizeV: 2,
     },
   };
@@ -278,11 +278,12 @@ export function sanitizeProgress(raw) {
       }
       if (own(s, 'steering') && STEERING.includes(s.steering)) d.steering = s.steering;
       if (own(s, 'handling') && HANDLING.includes(s.handling)) d.handling = s.handling;
-      // Real handling (0.39.0, owner 2026-12-10) is the new default: a save
-      // from before it (no handlingV 2) on the old default, Arcade, moves to
-      // Real once; Sim stays Sim, and a later pick of Arcade is kept.
+      // Arcade is the default again (handlingV 3, owner 2026-12-13: "a wheel in
+      // Arcade Mode works best"; Real was the default from 0.39.0, handlingV 2).
+      // A save from before it on Real moves to Arcade once; Sim stays Sim, and
+      // a later pick of Real is kept.
       // handlingMoved: the game tells the player once, in the first car (systems/economy.js).
-      if (!(own(s, 'handlingV') && s.handlingV === 2) && d.handling === 'arcade') { d.handling = 'real'; d.handlingMoved = true; }
+      if (!(own(s, 'handlingV') && s.handlingV === 3) && d.handling === 'real') { d.handling = 'arcade'; d.handlingMoved = true; }
       if (own(s, 'handlingMoved') && s.handlingMoved === true) d.handlingMoved = true;
       // Handling lab (core/handlingpreset.js): absent reads as 'standard' and 'none'.
       if (own(s, 'handlingPreset') && typeof s.handlingPreset === 'string' && PRESETS.includes(s.handlingPreset)) d.handlingPreset = s.handlingPreset;

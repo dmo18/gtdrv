@@ -1279,7 +1279,7 @@ export function createMenu(root, game, economy) {
         'Hold the handbrake to slide round tight corners, then let go to straighten up.']],
       ['Boating', ['Throttle up to plane across the water. Steer gently; boats keep sliding after you turn.',
         'Pull up to a pier to get out.']],
-      ['Flying a plane', ['Hold THRUST to speed up. Pick up speed on the runway before you climb.',
+      ['Flying a plane', ['Hold THRUST to speed up and keep the stick level until you are fast (about 70 mph in the seaplane), then push it up to climb.',
         inv ? 'Pull the stick down to climb and push it up to dive (the inverted stick setting is on).'
           : 'Push the stick up to climb and pull it down to dive (change this under Settings).',
         'Push the stick left or right to bank and turn. Ease off before landing and touch down gently.']],

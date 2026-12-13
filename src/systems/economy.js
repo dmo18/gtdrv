@@ -123,10 +123,10 @@ export function createEconomy(game, storage) {
       }
       lastX = p.x;
       lastZ = p.z;
-      // A save moved from Arcade to Real handling (core/save.js): say so once, in the first car.
+      // A save moved from Real to Arcade handling (core/save.js): say so once, in the first car.
       const st = progress.settings;
       if (st.handlingMoved && p.mode === 'car' && p.vehicle && game.hud && game.hud.toast) {
-        game.hud.toast('New Real handling. Arcade is still in Settings', 5);
+        game.hud.toast('Arcade handling is the default now. Real is still in Settings', 5);
         delete st.handlingMoved;
         dirty = true;
       }

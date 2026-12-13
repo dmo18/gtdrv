@@ -19,7 +19,7 @@ const HINTS = {
   car: null, // built from the steering choice by carHints()
   foot: ['Left stick to walk.', 'Drag the right side to look around.', 'Hold FIRE to shoot. LOCK sticks to a target.', 'SWAP changes weapon.', 'Boats wait at the piers.', 'Aircraft are at Gullwing Airfield.'],
   boat: ['Hold GAS. Boats turn best under power.', 'Pull up beside a pier to get out.'],
-  plane: ['Hold THRUST, push the stick up.', 'Let go of the stick to level out.', 'Ease off THRUST to come down.'],
+  plane: ['Hold THRUST, keep the stick level.', 'Fast enough? Push the stick up.', 'Let go of the stick to level out.', 'Ease off THRUST to come down.'],
   heli: ['Hold UP to lift off.', 'Stick forward to fly, sideways to turn.', 'Let go of both pedals to hover.'],
   // Craft hints by spec id, offered on entering (docs/ARMS.md section 8).
   fighter: ['Gannetfang: hold BOOST for afterburner.', 'LOCK on, then MSL.'],
