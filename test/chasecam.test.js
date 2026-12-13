@@ -28,7 +28,7 @@ test('VIEW cycles through distinct camera views for every kind', () => {
   }
 });
 
-test('car views: Chase, Far chase, Hood, Cockpit; Bumper is gone; FOV and near plane per view (PLAN_V3 2.8)', async () => {
+test('car views: Chase, Far chase, Cinematic, Overhead, Bumper, Hood, Cockpit; FOV and near plane per view (PLAN_V3 2.8)', async () => {
   const { LOOK } = await import('../src/render/chasecam.js');
   const cam = new THREE.PerspectiveCamera(62, 915 / 412, 0.5, 1800);
   const chase = createChaseCamera(cam);
@@ -36,6 +36,9 @@ test('car views: Chase, Far chase, Hood, Cockpit; Bumper is gone; FOV and near p
   chase.snap(target);
   assert.equal(chase.isFirstPerson(), false);
   assert.equal(chase.cycleView(), 'Far chase');
+  assert.equal(chase.cycleView(), 'Cinematic');
+  assert.equal(chase.cycleView(), 'Overhead');
+  assert.equal(chase.cycleView(), 'Bumper');
   assert.equal(chase.cycleView(), 'Hood');
   let pos = settle(cam, chase, 30);
   assert.ok(chase.isFirstPerson());
@@ -435,4 +438,55 @@ test('weight: the chase view hangs back under acceleration and closes in under b
   const go = run(4, true) - run(4, false), stop = run(-9, true) - run(-9, false);
   assert.ok(go > 0.05 && go <= ACCEL_PULL.max + 1e-9, `pull back ${go.toFixed(3)} m`);
   assert.ok(stop < -0.05 && stop >= -ACCEL_PULL.max - 1e-9, `close in ${stop.toFixed(3)} m`);
+});
+
+test('the new car views: Cinematic low behind, Overhead high above, Bumper ahead of the nose; the pick is remembered', () => {
+  const cam = new THREE.PerspectiveCamera(62, 915 / 412, 0.5, 1800);
+  const chase = createChaseCamera(cam);
+  chase.setMode('car');
+  chase.snap(target);
+  const base = (target.y || 0) + target.height;
+  chase.setView('Cinematic');
+  let pos = settle(cam, chase);
+  assert.ok(pos.x < target.x - 4, 'cinematic sits behind');
+  assert.ok(pos.y < base + 1.2, `cinematic is low (${pos.y.toFixed(2)})`);
+  assert.equal(chase.isFirstPerson(), false);
+  chase.setView('Overhead');
+  pos = settle(cam, chase);
+  assert.ok(pos.y > base + 25, `overhead is high (${pos.y.toFixed(1)})`);
+  assert.ok(Math.hypot(pos.x - target.x, pos.z - target.z) < 8, 'overhead is nearly above the car');
+  const dir = new THREE.Vector3();
+  cam.getWorldDirection(dir);
+  assert.ok(dir.y < -0.85, `overhead looks down (${dir.y.toFixed(2)})`);
+  assert.equal(chase.isFirstPerson(), false);
+  chase.setView('Bumper');
+  pos = settle(cam, chase, 30);
+  assert.ok(chase.isFirstPerson(), 'bumper is rigid on the car like Hood');
+  assert.ok(pos.x > target.x + 2, `bumper ahead of the car's center (${(pos.x - target.x).toFixed(2)})`);
+  assert.ok(pos.y > 0.3 && pos.y < 1, `bumper height ${pos.y.toFixed(2)}`);
+  assert.equal(cam.near, 0.1);
+  // The replay holds Chase in the rigid views and gives the pick back.
+  assert.equal(chase.holdChase(true), true);
+  assert.equal(chase.getView(), 'Chase');
+  chase.holdChase(false);
+  assert.equal(chase.getView(), 'Bumper');
+  // The pick survives getting out and back in, and a reload (setCarView).
+  chase.setView('Hood');
+  chase.cycleView();
+  assert.equal(chase.getCarView(), 'Cockpit');
+  chase.setView('Chase');
+  chase.cycleView();
+  chase.cycleView();
+  chase.cycleView();
+  assert.equal(chase.getCarView(), 'Overhead');
+  chase.setMode('foot');
+  chase.setMode('car');
+  assert.equal(chase.getView(), 'Overhead');
+  const again = createChaseCamera(new THREE.PerspectiveCamera(62, 2, 0.5, 1800));
+  again.setCarView('Bumper');
+  again.setMode('car');
+  assert.equal(again.getView(), 'Bumper');
+  again.setCarView('Nonsense');
+  again.setMode('car');
+  assert.ok(again.viewNames().length >= 7, 'seven car views');
 });

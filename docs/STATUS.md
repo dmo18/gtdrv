@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.52.0 (2026-12-13): seven car camera views on the VIEW button (owner: "u only have 2 views now? Lame")
+Still wrong:
+- Not tried on a phone. Checked in node tests and in headless Chromium (software GL, desktop) at 844x390 and 568x320 on Ocean Drive: every view settles, the HUD and the "Camera: ..." toast show in each, draw calls stay 108 to 158 (Overhead is the lowest).
+- Overhead can lose the car under a tall tower or an overpass (the building pull-in only helps the low views); drag still orbits it.
+- Boats, planes, helicopters, the tank and on foot keep their own 3 views each, now all reached by the button (Far chase was hidden since D1).
+What:
+- The VIEW button cycles every view of the kind instead of toggling Chase and first person. A car: Chase, Far chase, Cinematic (low and long lens, slow heading follow), Overhead (28 m up, heading up), Bumper (rigid just ahead of the nose), Hood, Cockpit (src/render/chasecam.js VIEWS.car, bumperPoint).
+- Cinematic and Overhead are `calm`: no speed pull, lean, turn look or speed FOV.
+- The pick is saved by name (`settings.carView`, src/core/save.js) and kept across getting out and in; replays still switch the rigid views (Bumper, Hood, Cockpit) to Chase while they play.
+- Pictures of every view: `node scripts/camview-shots.mjs`.
+
 ## 0.51.7 (2026-12-13): Phone check says where a frame goes (plan 2.1; owner: "the game is choppy and glitchy")
 Still wrong:
 - Needs the owner's phone: run Settings, Display, Phone check on this build and paste the result line. The last phone line on record is from 0.14.4.

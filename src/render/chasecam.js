@@ -46,10 +46,17 @@ const MODES = {
 // vertical, 122 across: a fish-eye with unreadable gauges.
 // Bow and the aircraft cockpits were 74 to 80 degrees vertical (113 to 120
 // across a 748x360 phone): fish-eyes. Now 60 to 62 (about 100 across).
+// The VIEW button cycles the whole list (owner, 0.52.0: "only 2 views? Lame").
+// `calm` views (Cinematic, Overhead) skip the chase views' speed pull,
+// lean, turn look and speed FOV; `lag` stretches the heading lag (the
+// car's yaw shows more). Bumper sits rigid just ahead of the nose.
 const VIEWS = {
   car: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 12.5, height: 4.8, lookHeight: 1.0, lookAhead: 7, baseFov: 66 },
+    { name: 'Cinematic', calm: true, dist: 7.5, height: 0.5, lookHeight: 1.1, lookAhead: 2, baseFov: 46, follow: 5, lag: 2.6 },
+    { name: 'Overhead', calm: true, dist: 4, height: 28, lookHeight: 0, lookAhead: 6, baseFov: 55, follow: 8 },
+    { name: 'Bumper', fp: 'bumper', dist: -1, fovH: 92, near: 0.1 },
     { name: 'Hood', fp: 'hood', dist: -1, fovH: 80, near: 0.12 },
     { name: 'Cockpit', first: true, fp: 'cockpit', dist: -1, fovH: COCKPIT_FOV_H, near: 0.12 },
   ],
@@ -107,6 +114,16 @@ export const AIM = {
 };
 // Tank aim: drag turns it (radians per pixel as AIM.drag), pitch limits.
 export const TANK_AIM = { pitchMin: -0.3, pitchMax: 0.42 };
+// The Bumper view's point (car local, m): just ahead of the body's front,
+// at bumper height. From the body's bounds when there is a mesh.
+export function bumperPoint(spec, body) {
+  let front = (spec.length || 4.6) / 2;
+  if (body) {
+    if (!body.boundingBox && body.computeBoundingBox) body.computeBoundingBox();
+    if (body.boundingBox && Number.isFinite(body.boundingBox.max.x)) front = body.boundingBox.max.x;
+  }
+  return { x: front + 0.08, y: clamp((spec.height || 1.45) * 0.36, 0.42, 0.9), z: 0 };
+}
 const smooth01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Car weight (docs/REVAMP.md 6.3), the same in both handling modes: the
 // chase views lag the car's heading by a 0.12 s time constant (task DRIVE:
@@ -203,7 +220,7 @@ export function createChaseCamera(camera) {
   // attached interior.
   const fp = {
     yaw: 0, pitch: 0, since: 99, headX: 0, headY: 0, headVY: 0, lastY: null, lastVY: 0,
-    veh: null, vmesh: null, cab: null, eye: null, hood: null, hoodDrop: 0.3, att: null, bias: 0,
+    veh: null, vmesh: null, cab: null, eye: null, hood: null, bumper: null, hoodDrop: 0.3, att: null, bias: 0,
   };
   let camHeading = 0; // smoothed follow heading
   let camPitch = 0; // smoothed share of the target's climb angle
@@ -503,7 +520,7 @@ export function createChaseCamera(camera) {
       turnLook = 0;
     } else {
       steerLook = 0;
-      const wantLook = clamp(yawRate * Math.min(fwd, 30) * 0.06 * feel.turnLook, -1.4, 1.4);
+      const wantLook = mode.calm ? 0 : clamp(yawRate * Math.min(fwd, 30) * 0.06 * feel.turnLook, -1.4, 1.4);
       turnLook += (wantLook - turnLook) * Math.min(1, 2.5 * dt);
     }
     const a = clamp((spd - lastSpeed) / dt, -30, 30);
@@ -513,7 +530,7 @@ export function createChaseCamera(camera) {
     fovKick += (wantKick - fovKick) * Math.min(1, (wantKick > fovKick ? 3 : 1.5) * dt);
     // Weight: roll into the turn from the cornering g, pitch from braking.
     let wantRoll = 0, wantPitch = 0;
-    if (leanOn && modeKey === 'car' && mode.dist > 0.5 && aim.k <= 0) {
+    if (leanOn && carChase()) {
       const latG = (yawRate * fwd) / 9.81;
       wantRoll = clamp(latG * LEAN.rollPerG, -LEAN.rollMaxDeg, LEAN.rollMaxDeg) * RAD;
       wantPitch = clamp((-accel / 9.81) * LEAN.pitchPerG, 0, LEAN.pitchMaxDeg) * RAD;
@@ -528,8 +545,9 @@ export function createChaseCamera(camera) {
   function updateFov(spd, dt, snap, boost = 0) {
     const wantB = leanOn ? BOOST_FOV * clamp(boost, 0, 1) : 0;
     boostFov = snap ? wantB : boostFov + (wantB - boostFov) * Math.min(1, 4 * dt);
-    const base = modeKey === 'car' && !mode.fp ? chaseBaseFov(mode.baseFov, camera.aspect) : mode.baseFov;
-    const want = base + (modeKey === 'car' && !mode.fp ? speedFov(spd) : Math.min(spd, 50) * SPEED_FOV) + fovKick + boostFov;
+    const chaseFov = modeKey === 'car' && !mode.fp && !mode.calm;
+    const base = chaseFov ? chaseBaseFov(mode.baseFov, camera.aspect) : mode.baseFov;
+    const want = base + (chaseFov ? speedFov(spd) : Math.min(spd, 50) * SPEED_FOV) + fovKick + boostFov;
     const next = snap ? want : curFov + (want - curFov) * Math.min(1, 3 * dt);
     curFov = next;
     // The aim view blends its own FOV in with the same 0.2 s ease.
@@ -588,6 +606,7 @@ export function createChaseCamera(camera) {
           }
         }
         fp.hoodDrop = Number.isFinite(drop) ? drop : 0.3;
+        fp.bumper = bumperPoint(spec, geo.body);
       } else {
         // No mesh (tests, a car being swapped): points from the spec.
         const e = spec.eye;
@@ -595,6 +614,7 @@ export function createChaseCamera(camera) {
         fp.eye = e && Number.isFinite(e.x) ? { x: e.x, y: e.y, z: e.z } : { x: spec.length * 0.2 - 1.05, y: spec.height * 0.81, z: -spec.width * 0.215 };
         fp.hood = { x: spec.length * 0.2, y: fp.eye.y, z: 0 };
         fp.hoodDrop = 0.3;
+        fp.bumper = bumperPoint(spec, null);
       }
       fp.lastY = null;
     }
@@ -648,7 +668,7 @@ export function createChaseCamera(camera) {
   // ground frame: the yaw and slope of the car, never its body roll, so
   // the horizon stays level.
   function placeFirst(target) {
-    const p = mode.fp === 'cockpit' ? fp.eye : fp.hood;
+    const p = mode.fp === 'cockpit' ? fp.eye : mode.fp === 'bumper' ? fp.bumper : fp.hood;
     const lxl = p.x + fp.headX, lyl = p.y + fp.headY, lzl = p.z;
     let cx, cy, cz, yaw, slope;
     const mesh = fp.vmesh;
@@ -707,6 +727,7 @@ export function createChaseCamera(camera) {
   const footEyeOn = () => modeKey === 'foot' && mode.fp === 'eye';
   const eye = { yaw: 0, pitch: 0, phase: 0, init: false, out: { x: 0, y: 0, z: 0, dx: 1, dy: 0, dz: 0 } };
   let preferFirst = false;
+  let carView = ''; // the car view the player picked last (by name), '' = by preferFirst
   function placeEye(target) {
     const o = footEye(target.x, target.y || 0, target.z, eye.yaw, eye.pitch, bobHeight(eye.phase, target.speed || 0, !leanOn), eye.out);
     camera.position.set(o.x, o.y, o.z);
@@ -724,8 +745,8 @@ export function createChaseCamera(camera) {
     }
     eye.phase = bobPhase(eye.phase, target.speed || 0, dt);
   }
-  // A car's chase views (Chase, Far chase): not first person, not aiming.
-  const carChase = () => modeKey === 'car' && !mode.fp && mode.dist > 0.5 && aim.k <= 0;
+  // A car's chase views (Chase, Far chase): not first person, not calm, not aiming.
+  const carChase = () => modeKey === 'car' && !mode.fp && !mode.calm && mode.dist > 0.5 && aim.k <= 0;
 
   return {
     update(target, dt, input, collision) {
@@ -802,7 +823,7 @@ export function createChaseCamera(camera) {
       } else if (modeKey === 'car' && mode.dist > 0.5 && (target.speed || 0) > -2) {
         // Chase views: a fixed lag, so the car's yaw shows (0.12 s times the
         // car class's camLag, core/feelprofile.js: a heavy truck swings wider).
-        const tv = target.vehicle, lagK = tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1;
+        const tv = target.vehicle, lagK = (tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1) * (mode.lag || 1);
         // In a slide (the power slide or the handbrake's) the camera looks
         // between the nose and the way the car is going (SLIDE_CAM of the
         // slide off the nose), so the road ahead stays in view.
@@ -884,7 +905,9 @@ export function createChaseCamera(camera) {
       // The saved choice: first person where the kind has it, else chase.
       const list = VIEWS[modeKey] || VIEWS.car;
       const fi = list.findIndex((v) => v.first);
-      if (fi >= 0 && (preferFirst || viewIdx[modeKey] === fi)) viewIdx[modeKey] = preferFirst ? fi : 0;
+      const ci = modeKey === 'car' && carView ? list.findIndex((v) => v.name === carView) : -1;
+      if (ci >= 0) viewIdx.car = ci;
+      else if (fi >= 0 && (preferFirst || viewIdx[modeKey] === fi)) viewIdx[modeKey] = preferFirst ? fi : 0;
       eye.init = false;
       applyMode();
       if (modeKey !== 'foot') setAim(false, true);
@@ -902,7 +925,12 @@ export function createChaseCamera(camera) {
     // Returns the new view's name for a toast.
     cycleView() {
       const list = VIEWS[modeKey] || VIEWS.car;
+      if (heldView >= 0 && heldKey === modeKey) { viewIdx[modeKey] = heldView; heldView = -1; }
       viewIdx[modeKey] = (viewIdx[modeKey] + 1) % list.length;
+      const v = list[viewIdx[modeKey]];
+      preferFirst = !!v.first;
+      if (modeKey === 'car') carView = v.name;
+      eye.init = false;
       applyMode();
       orbitYaw = 0;
       orbitPitch = 0;
@@ -944,6 +972,11 @@ export function createChaseCamera(camera) {
       return true;
     },
     setPreferFirst(on) { preferFirst = !!on; },
+    // The car's saved view by name (settings.carView); '' or unknown: by preferFirst.
+    setCarView(name) { carView = typeof name === 'string' && VIEWS.car.some((v) => v.name === name) ? name : ''; },
+    getCarView: () => carView,
+    // The names the VIEW button goes through for the kind now.
+    viewNames: () => (VIEWS[modeKey] || VIEWS.car).map((v) => v.name),
     getPreferFirst: () => preferFirst,
     getView() {
       return viewName;
