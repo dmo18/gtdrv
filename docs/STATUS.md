@@ -15,6 +15,16 @@ What:
 - The pick is saved by name (`settings.carView`, src/core/save.js) and kept across getting out and in; replays still switch the rigid views (Bumper, Hood, Cockpit) to Chase while they play.
 - Pictures of every view: `node scripts/camview-shots.mjs`.
 
+## 0.51.9 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+Still wrong:
+- Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
+- The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
+What:
+- The thrown piece of a lamp, sign, meter or flagpole lies down when it lands (`propPieceSize`, `src/render/carparts.js`). It was sized along its up axis, so it settled standing upright: a second post beside the spot for 20 s.
+- Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
+- A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
+- Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
+
 ## 0.51.8 (2026-12-13): no hitches from the boats and planes in the first seconds (plan 2.2; owner: "the game is choppy and glitchy")
 Still wrong:
 - Not tried on a phone. Checked headless (scripts/perf-phonecheck.mjs, 15 s, no throttle): the fleet's worst step in the first seconds of play went from 10.4 ms to 1.0 ms, and the five slow frames it caused at 1 to 2 s (up to 9.3 ms over) are gone.
