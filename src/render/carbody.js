@@ -406,12 +406,13 @@ FLEET_STYLES.pickup = {
 };
 Object.assign(FLEET_STYLES, specialtyStyles(FLEET_STYLES));
 for (const [id, car] of Object.entries(LAB_FLEET)) {
-  const base = FLEET_STYLES[{sports:'vesper', muscle:'outlaw', suv:'suv'}[car.base]];
+  // Lab chassis without a tuned donor fall back to the stock style of the same chassis.
+  const base = FLEET_STYLES[{sports:'vesper', muscle:'outlaw', suv:'suv'}[car.base]] || FLEET_STYLES[car.base] || STYLES[car.base];
   const gh = {
     sports: { xA: .213, roof: .97 },
     muscle: { xA: .133, xR0: -.141, xC: -.33, roof: .97 },
     suv: { xA: .228, xR0: -.4615, xC: -.463, roof: .97 },
-  }[car.base];
+  }[car.base] || {};
   const top = car.base === 'sports' ? base.top.map(([x, h]) => [x, h + Math.max(0, x) * .16]) : base.top;
   FLEET_STYLES[id] = { ...base, top, eyeDrop: car.base === 'muscle' ? .19 : base.eyeDrop, gh: { ...base.gh, ...gh } };
 }

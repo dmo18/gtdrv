@@ -66,7 +66,8 @@ export const FEEL = Object.freeze({
 // The class of every car in the fleet (entities/vehicle.js VEHICLE_SPECS and
 // the service vehicles). A spec may also name its own (`feel`).
 export const FEEL_OF = Object.freeze({
-  ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, car.base])),
+  // Lab cars drive like their donor chassis (feel class names differ for three).
+  ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, { compact: 'everyday', sedan: 'luxury', police: 'pursuit' }[car.base] || car.base])),
   compact: 'everyday', midsize: 'everyday', sedan: 'everyday', taxi: 'everyday', crossover: 'everyday',
   convertible: 'luxury', nightheron: 'luxury', solstice: 'luxury',
   sports: 'sports', ghostwake: 'sports', vesper: 'sports',

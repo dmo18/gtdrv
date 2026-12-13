@@ -6,7 +6,7 @@ import { recipe, quality, distinctness, WEIGHTS } from '../scripts/asset-lab/aut
 
 const designs = JSON.parse(readFileSync(new URL('../scripts/asset-lab/designs.json', import.meta.url)));
 const names = Object.keys(designs).filter((k) => k[0] !== '_');
-const CHASSIS = { exotic: ['sports', 'compact'], classic: ['muscle', 'sedan', 'police', 'compact'], utility: ['suv', 'pickup'] };
+const CHASSIS = { exotic: ['sports', 'compact', 'muscle', 'sedan'], classic: ['muscle', 'sedan', 'police', 'compact'], utility: ['suv', 'pickup'] };
 const KEYS = ['hood', 'deck', 'greenhouse', 'stance', 'roof', 'wheelbase'];
 
 test('design system covers eight families with valid envelopes', () => {

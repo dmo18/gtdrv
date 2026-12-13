@@ -21,7 +21,7 @@ export async function runVehicle(id, reference, batchDir) {
   assert.equal(cfg.id,id);
   assert.match(cfg.label,/^[A-Za-z0-9 .-]+$/);
   const base={exotic:'kestrel',classic:'redtail',utility:'tallgrass'}[cfg.family];
-  if(cfg.family) assert.ok(base && {exotic:['sports','compact'],classic:['muscle','sedan','police','compact'],utility:['suv','pickup']}[cfg.family].includes(cfg.chassis),'Unknown family or chassis');
+  if(cfg.family) assert.ok(base && {exotic:['sports','compact','muscle','sedan'],classic:['muscle','sedan','police','compact'],utility:['suv','pickup']}[cfg.family].includes(cfg.chassis),'Unknown family or chassis');
   if(!base) assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});

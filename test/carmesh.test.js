@@ -176,7 +176,10 @@ function outline(id) {
 test('silhouettes: the fleet and the older road cars have distinct outlines at 50 m', () => {
   const ids = [...FLEET_MODELS, 'ghostwake'];
   const o = ids.map((id) => [id, outline(id)]);
-  assert.equal(new Set(o.map(([, s]) => s.hash)).size, ids.length, 'hashes differ');
+  // Lab-generated cars replace only the near body; their distant outline is
+  // their donor chassis's, so two cars on one donor may share it.
+  const kind = (id) => LAB_FLEET[id]?.base || id;
+  assert.ok(new Set(o.map(([, s]) => s.hash)).size >= new Set(ids.map(kind)).size, 'hashes differ');
   // And not by a stray pixel: every pair differs in at least 12 pixels
   // (the taxi is the sedan's body by design: its sign and paint tell it).
   // HANDLE: the police car is that body too (PLAN_V3 2.6 item 1) and now
@@ -186,6 +189,7 @@ test('silhouettes: the fleet and the older road cars have distinct outlines at 5
   for (let i = 0; i < o.length; i++) {
     for (let j = i + 1; j < o.length; j++) {
       if (o[i][0] === 'sedan' && o[j][0] === 'taxi') continue;
+      if ((LAB_FLEET[o[i][0]] || LAB_FLEET[o[j][0]]) && kind(o[i][0]) === kind(o[j][0])) continue;
       let d = 0;
       const a = o[i][1].grid, b = o[j][1].grid;
       for (let k = 0; k < a.length; k++) d += a[k] !== b[k] ? 1 : 0;
@@ -509,7 +513,8 @@ test('fleet: not a box: sloped windshield, rounded hood falling to the nose, roo
     // proportion), and the roof is the highest point.
     // B1b: the hatchback's hood is a little shorter, the mid-engine
     // supercar's (its engine behind the cabin) under a meter.
-    const minHood = id === 'sports' ? 0.9 : id === 'compact' ? 1.1 : 1.25;
+    const base = LAB_FLEET[id]?.base || id;
+    const minHood = base === 'sports' ? 0.9 : base === 'compact' ? 1.1 : 1.25;
     assert.ok(sh.x1 - gs.xA >= minHood, `${id} hood ${(sh.x1 - gs.xA).toFixed(2)} m`);
     for (let x = sh.x0; x <= sh.x1; x += 0.1) assert.ok(sh.top(x) <= gs.roofY + gs.crown + 1e-6, `${id} deck over the roof at ${x.toFixed(1)}`);
     // Windshield: the glass climbs from its base to the roof without a dip.

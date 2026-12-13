@@ -115,6 +115,8 @@ def bend(x,z):
     return x-math.copysign(cfg['sweep']*(abs(z)/W)**3*ramp((abs(x)-ax-.36)/(L-ax-.36)),x)
 def hood(x,z):
     t=abs(z)/half(x)
+    if bedFloor is not None and -L+.11<x<cfg['cabin'][0]-.07 and t<.85:
+        return bedFloor
     if street:
         # Keep the hood low between the arch peaks and sweep the quarters upward.
         y=belt(x)+.055+.052*(1-t*t)-.065*flare(x)*(1-ramp((t-.45)/.35))
@@ -130,8 +132,9 @@ def hood(x,z):
         return y+.039*(1-t*t)-.029*ramp((t-.84)/.16)
     return belt(x)+.055+(.03+.035*muscle)*bell(t,.39)+.033*bell(t-.73,.13)-.12*max(0,t-.76)
 base=cfg['sill']
+bedFloor=cfg['belt']-cfg['accessories']['bed'] if isinstance(cfg.get('accessories',{}).get('bed'),(int,float)) and cfg['accessories']['bed'] is not True else None
 R=r+.043
-xs=sorted(set([L-.048,L-.125,-L+.048,-L+.125]+np.linspace(-L,L,n+1).tolist()+[s*ax+R*math.cos(a) for s in (-1,1) for a in np.linspace(0,math.pi,n//2+1)]))
+xs=sorted(set([L-.048,L-.125,-L+.048,-L+.125]+([-L+.1,-L+.12,cfg['cabin'][0]-.08,cfg['cabin'][0]-.06] if bedFloor is not None else [])+np.linspace(-L,L,n+1).tolist()+[s*ax+R*math.cos(a) for s in (-1,1) for a in np.linspace(0,math.pi,n//2+1)]))
 if tuned:
     xs=sorted(set(xs+[s*(ax+d*(R+.033)) for s in [-1,1] for d in [-1,1]]))
 def foot(x):
@@ -143,7 +146,7 @@ def flank(x,t,side):
         z-=side*.038*bell(x-.17,.81)*bell(t-.38,.21)
     return [bend(x,z),foot(x)*(1-t)+(belt(x)+.055)*t,z]
 seams={}
-stations=[0,.15,.32,.415,.52,.64,.74,.82,.91,.976] if kit else [0,.17,.33,.49,.62,.72,.82,.90,.96]
+stations=[0,.15,.32,.415,.52,.64,.74,.82,.91,.976] if kit else [0,.17,.33,.49,.62,.72,.82,.849,.851,.90,.96] if bedFloor is not None else [0,.17,.33,.49,.62,.72,.82,.90,.96]
 for side in [-1,1]:
     rows=[[flank(x,t,side) for x in xs] for t in [0,.13,.38,.72,.92,1]]
     grid(rows,paint,side<0)
@@ -230,7 +233,7 @@ for side in [-1,1]:
         for u in [.12,.39,.66]:
             grid([[gill(t,u,.019),gill(t,u+.072,.009)] for t in [.34,.38,.72,.78]],trim,side>0)
 
-    elif sports:
+    elif sports and cfg.get('sideVent',True):
         # Swept duct and a painted turning vane.
         def vent(x,y):
             z=half(x)+np.interp(y,[.16,.36,.58,.74],[-.025,-.023,.019,.004])
@@ -561,10 +564,9 @@ for s in [-1,1]:
         box([L+.025,.5,0],[.04,.07,1.0],trim)
         for z in [-.32,.32]: box([L+.0,.42,z],[.09,.36,.06],trim)
     if acc.get('bed'):
-        # Covered cargo bed: raised side rails, cab gap and tailgate seam.
-        box([(rear-L)/2,hood((rear-L)/2,0)+.02,s*(half((rear-L)/2)-.05)],[L+rear-.1,.04,.07],trim)
-        box([rear-.03,hood(rear,0)+.004,s*half(rear)*.45],[.025,.012,half(rear)*.9],dark)
-        box([-L+.14,hood(-L+.14,0)+.004,s*half(-L)*.45],[.02,.012,half(-L)*.85],dark)
+        # Bed rail caps along the top of both side walls.
+        mid=(rear-L)/2
+        box([mid,hood(mid,s*half(mid)*.93)+.012,s*(half(mid)-.045)],[L+rear-.12,.03,.07],trim)
     if suv and not acc.get('bed'):
         # Roof rails span the roof panel on any cabin length.
         span=front-back
@@ -628,13 +630,13 @@ for s in [-1,1]:
             if kit.get("satinHood"): hoodStrip(x-.038,x-.025,.098,.295,(9,[.066,.071,.078]),.027,2)
         grid([[[bend(x,z),hood(x,z)+.009,z] for x in [-L,-L+.041,-L+.095]]
               for z in np.linspace(0,s*.73,15)],trim,s<0)
-    elif sports:
+    elif sports and cfg.get('wing',True):
         for i in range(4):
             x=1.31+.064*i
             box([x,hood(x,.535)+.008,s*.535],[.038,.02,.182],trim)
         heel=belt(-L+.22)+.135
         box([-L+.22,heel,s*.48],[.084,.162,.03],dark)
-if sports and not kit: box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
+if sports and not kit and cfg.get('wing',True): box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
 # Weld-free rim profile and daylight-visible brake disc. The game instances one wheel.
 def turn(profile,mat,segments=None):
     t=np.linspace(0,math.tau,(segments or n)+1)
@@ -699,6 +701,25 @@ if wheel!='stock':
     box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
 else:
     box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
+# Bedliner: the open bed floor becomes dark textured trim so it reads as a cargo bed.
+if bedFloor is not None:
+    P=np.array(model['body']['position']).reshape(-1,3)
+    cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
+    tri=(np.abs(P[:,1]-bedFloor)<.004).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
+    mask=np.repeat(tri,3)
+    cls[mask]=2;C[mask]=trim[1]
+    model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()
+# Livery through vertex colour: light doors, dark ends, roof in a brand colour (white paint).
+liv=cfg.get('livery')
+if liv:
+    P=np.array(model['body']['position']).reshape(-1,3)
+    C=np.array(model['body']['color'],float).reshape(-1,3)
+    paintMask=np.array(model['body']['cls'])==0
+    door=(np.abs(P[:,0])<ax-r-.02)&(P[:,1]<np.array([belt(x) for x in P[:,0]])+.02)
+    stripe=P[:,1]>H-.12
+    C[paintMask&~door]*=np.array(liv['dark'])
+    C[paintMask&stripe]=np.array(liv['roof'])
+    model['body']['color']=C.ravel().tolist()
 extent=max(abs(x) for x in model['body']['position'][2::3])
 assert .94<extent/W<1.06
 for key,part in model.items():

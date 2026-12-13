@@ -35,11 +35,11 @@ export function recipe(key,id,i,seed,title,scale=1){
   const base=JSON.parse(read('scripts/asset-lab/vehicles/'+d.base+'.json'));
   const c={...base,...d.set,id,label:displayName(id,title),chassis:d.chassis,design:key,targets:d.targets,
     paint:d.paints[(seed[0]+i)%d.paints.length],factoryFinish:d.finishes[i],
-    wheelStyle:p.wheel,blackout:i===1||!!d.set?.blackout,
-    grilleBars:p.bars[FAMILIES.indexOf(base.family)],spokes:[5,5,7][i],segments:[36,36,32][i]};
+    wheelStyle:d.set?.wheelStyle||p.wheel,blackout:i===1||!!d.set?.blackout,
+    grilleBars:p.bars[FAMILIES.indexOf(d.set?.family||base.family)],spokes:[5,5,7][i],segments:[36,36,32][i]};
   for(const k of Object.keys(c)) if(c[k]===null) delete c[k];
   // Plain classic grilles (no street pack) allow at most five bars.
-  if(base.family==='classic'&&!c.streetPack) c.grilleBars=Math.min(c.grilleBars,5);
+  if(c.family==='classic'&&!c.streetPack) c.grilleBars=Math.min(c.grilleBars,5);
   // Stable per-ID changes within the family envelope; scale shrinks them on correction retries.
   const delta=(n,range)=>scale*range*(seed[n]/127.5-1);
   c.sweep+=delta(1,.016);
