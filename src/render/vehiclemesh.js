@@ -357,7 +357,7 @@ export function createVehicleMesh(spec, color) {
   const rig = new THREE.Group();
   group.add(rig);
 
-  const paint = paintMaterial(col);
+  const paint = paintMaterial(col, spec);
   // The renderer picks the full or the lighter level by camera distance;
   // the one-call far model (game.js, 75 m) hides them all.
   const [bodyLod, body, bodyMid] = lodPair(e.body, e.mid, paint);
@@ -570,7 +570,7 @@ function createFleetMesh(spec, col, e) {
   const group = new THREE.Group();
   const rig = new THREE.Group();
   group.add(rig);
-  const paint = paintMaterial(col);
+  const paint = paintMaterial(col, spec);
   const body = new THREE.Mesh(e.body, paint);
   const bodyMid = new THREE.Mesh(e.mid, paint);
   const glass = new THREE.Mesh(e.glass, carGlassMaterial('clean'));
@@ -730,7 +730,7 @@ function applyDamage(ud, v) {
   const wear = 1 - hf;
   const needOwn = wear > 0.02 || ud.wrecked || ud.hits[0].w > 0 || ud.hits[1].w > 0;
   if (needOwn && !ud.ownPaint) {
-    ud.ownPaint = ownPaintMaterial(ud.color, ud.box);
+    ud.ownPaint = ownPaintMaterial(ud.color, ud.box, ud.spec);
     ud.body.material = ud.ownPaint;
     ud.bodyMid.material = ud.ownPaint;
   }

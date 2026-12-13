@@ -23,15 +23,15 @@ for (const [id, district, finish] of [['vesper', 'beach', 4], ['outlaw', 'midtow
   });
 }
 
-test('Vesper GT loads the Blender body on player detail and restores the light mesh on Low', async () => {
+for (const id of ['vesper','outlaw']) test(id + ' loads the Blender body on player detail and restores the light mesh on Low', async () => {
   const { loadAuthored, authoredParts } = await import('../src/render/authored.js');
   const { updateVehicleMesh, setHeroDetail } = await import('../src/render/vehiclemesh.js');
-  const car = createVehicle('vesper', 0, 0);
+  const car = createVehicle(id, 0, 0);
   car.driver = 'player';
   const mesh = createVehicleMesh(car.spec);
   const ud = mesh.userData, light = ud.body.geometry;
-  await loadAuthored('vesper');
-  const model = authoredParts('vesper');
+  await loadAuthored(id);
+  const model = authoredParts(id);
   const { body, wheel, glass, lamps } = model;
   const tris = (g) => g.index.count / 3;
   for (const g of [body, wheel, glass, lamps]) {
@@ -54,4 +54,23 @@ test('Vesper GT loads the Blender body on player detail and restores the light m
   }
   updateVehicleMesh(mesh, car);
   assert.equal(ud.body.geometry, light);
+});
+
+test('specialty paint is limited to the factory look on physical materials', async () => {
+  const { setPaintQuality, paintMaterial, ownPaintMaterial, releaseMaterial } = await import('../src/render/vehiclemats.js');
+  setPaintQuality(true);
+  try {
+    for (const [id, key] of [['vesper','vesperDetail'], ['outlaw','outlawCherry']]) {
+      const car = createVehicle(id, 0, 0);
+      const mesh = createVehicleMesh(car.spec, car.color);
+      const ud = mesh.userData;
+      assert.equal(ud.body.material.customProgramCacheKey(), key);
+      assert.notEqual(paintMaterial(ud.color), ud.body.material);
+      const damaged = ownPaintMaterial(ud.color, ud.box, car.spec);
+      assert.equal(damaged.customProgramCacheKey(), key);
+      releaseMaterial(damaged);
+      applyLook(mesh, { ...defaultLook(), paint: 1 }, car.color);
+      assert.notEqual(ud.body.material.customProgramCacheKey(), key);
+    }
+  } finally { setPaintQuality(false); }
 });
