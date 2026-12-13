@@ -5,7 +5,7 @@ import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
 import { createInput } from '../src/core/input.js';
 import { createRng } from '../src/core/rng.js';
 import {
-  frameStats, formatResult, RESULT_RE, createSystemTimer, buildRoute, createDriver, createCheckRun, SOUNDS, findLabStreet, createLabDrive,
+  frameStats, formatResult, RESULT_RE, splitOf, formatSplit, createSystemTimer, buildRoute, createDriver, createCheckRun, SOUNDS, findLabStreet, createLabDrive,
 } from '../src/ui/phonecheck.js';
 import { makeFightGame, cityAndCollision } from './fightgame.js';
 
@@ -27,16 +27,29 @@ test('result line: one ASCII line in the agreed format', () => {
     scale: 0.85, fullscreen: true, bad: [5, 2], startMs: 4630, map: 'miami-downtown', memMb: 255.4, worstSystem: { name: 'parked', ms: 7.34 },
   });
   assert.match(line, RESULT_RE);
-  assert.equal(line, 'RW 0.5.0 | 915x412 inset L40 R0 T0 B0 | median 16.7 ms worst 48.3 ms | over33 3 | res 0.85 | start 4.6 s | map miami-downtown | mem 255 MB | slowsys parked 7.3 ms | fullscreen yes | bad 2,5 | handling standard none');
+  assert.equal(line, 'RW 0.5.0 | 915x412 inset L40 R0 T0 B0 | median 16.7 ms worst 48.3 ms | over33 3 | res 0.85 | start 4.6 s | map miami-downtown | mem 255 MB | slowsys parked 7.3 ms | split n/a | fullscreen yes | bad 2,5 | handling standard none');
   const none = formatResult({ version: 'dev', w: 780, h: 360, median: 8.3, worst: 9, over33: 0, scale: 1, fullscreen: false, bad: [] });
   assert.match(none, RESULT_RE);
   assert.ok(none.endsWith('fullscreen no | bad none | handling standard none'));
-  assert.ok(none.includes('| start n/a | map n/a | mem n/a | slowsys n/a |'), none);
+  assert.ok(none.includes('| start n/a | map n/a | mem n/a | slowsys n/a | split n/a |'), none);
   // Names are cleaned to plain ASCII so the line always matches.
   const odd = formatResult({ version: 'dev', w: 780, h: 360, median: 8.3, worst: 9, over33: 0, scale: 1, fullscreen: false, bad: [], map: 'mi ami\u2014-x', worstSystem: { name: 'a b', ms: 1 } });
   assert.match(odd, RESULT_RE);
   assert.ok(/\| map miami-x \| mem n\/a \| slowsys ab 1\.0 ms \|/.test(odd), odd);
   assert.ok(!/[\u2013\u2014\n]/.test(line + none), 'no dashes, no newline');
+});
+
+test('result line: the split says where a frame goes, per drawn frame', () => {
+  const totals = new Map([['traffic', 120], ['peds', 60], ['police', 90], ['hud x', 30], ['parked', 10]]);
+  const sp = splitOf({ physics: 150, tiles: 45, draw: 600, frames: 100 }, totals);
+  assert.equal(formatSplit(sp), 'phys 1.5 traffic 1.2 peds 0.6 tiles 0.5 draw 6.0 top police 0.9');
+  assert.equal(splitOf({ physics: 1, tiles: 0, draw: 0, frames: 0 }, totals), null, 'no frames yet');
+  assert.equal(formatSplit(null), 'n/a');
+  assert.equal(formatSplit(splitOf({ physics: 0, tiles: 0, draw: 0, frames: 10 }, new Map())), 'phys 0.0 traffic 0.0 peds 0.0 tiles 0.0 draw 0.0 top none');
+  const base = { version: 'dev', w: 780, h: 360, median: 8.3, worst: 9, over33: 0, scale: 1, fullscreen: false, bad: [] };
+  const line = formatResult({ ...base, split: splitOf({ physics: 150, tiles: 45, draw: 600, frames: 100 }, new Map([['a b\u2014', 99]])) });
+  assert.match(line, RESULT_RE);
+  assert.ok(line.includes('| split phys 1.5 traffic 0.0 peds 0.0 tiles 0.5 draw 6.0 top ab 1.0 |'), line);
 });
 
 test('result line: the Handling lab preset and verdict close the line, bad values read as standard none', () => {

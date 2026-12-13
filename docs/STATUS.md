@@ -4,6 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.7 (2026-12-13): Phone check says where a frame goes (plan 2.1; owner: "the game is choppy and glitchy")
+Still wrong:
+- Needs the owner's phone: run Settings, Display, Phone check on this build and paste the result line. The last phone line on record is from 0.14.4.
+- "draw" is the draw call's JavaScript time on the main thread; the GPU's own time is not in it (a slow GPU shows as a high median with a low split).
+What:
+- The result line gains `split phys 1.5 traffic 1.2 peds 0.6 tiles 0.5 draw 6.0 top police 0.9`: average ms per drawn frame for the craft physics and contacts, traffic, people, street tile building, the final draw, and the costliest other system (src/ui/phonecheck.js splitOf, formatSplit; src/game.js game.frameProbe, timed only while the check runs).
+
 ## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
 Still wrong:
 - Not tried on a phone. Checked in node: a honked-at truck on a two-way street moves about 0.7 m to the curb, stops, waits for the player to go by and drives on (test/yield.test.js); every traffic and siren test passes.
