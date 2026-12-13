@@ -20,6 +20,7 @@ import {
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
+  RAMP_AIM_KEYS, RAMP_RING,
 } from '../world/sbslice.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
@@ -148,12 +149,7 @@ export function createStorySlice(game) {
     else if (k === 'skim') W.holdOk = (game.flow ? (game.flow.passes || 0) - passes0 : 0) >= SKIM_NEED || driven >= SKIM_GIVE_M;
     else if (k === 'ramp') {
       if (v && v.air && v.air.on && v.air.spot === rampSpot && rampSpot) jumped = true;
-      let past = true;
-      if (rampAt) {
-        const dx = p.x - rampAt.x, dz = p.z - rampAt.z, c = Math.cos(rampAt.heading), sn = Math.sin(rampAt.heading);
-        past = dx * c + dz * sn > RAMP_PAST_M && Math.abs(-dx * sn + dz * c) < 40;
-      }
-      W.holdOk = (jumped && !(v && v.air && v.air.on)) || past;
+      W.holdOk = (jumped && !(v && v.air && v.air.on)) || rampPassed();
     } else if (k === 'star') {
       if (h) {
         h.ceiling = 1;
@@ -269,6 +265,10 @@ export function createStorySlice(game) {
   // the car to take (the van, the sports car).
   function goalOf(id, key, out) {
     if (id === 'A1' && key === 'star' && home) { out.x = home.bay.x; out.z = home.bay.z; out.r = BAY_R; return true; }
+    // The opening beats point at the ramp truck ahead (owner, 2026-12-13: "you're
+    // immediately sitting in traffic with a truck in front of you, no idea what
+    // to do"): the arrow and a ring over the ramp say it is the way to go.
+    if (id === 'A1' && rampAt && RAMP_AIM_KEYS.indexOf(key) >= 0 && !rampPassed()) { out.x = rampAt.x; out.z = rampAt.z; out.r = RAMP_RING.r; out.direct = true; return true; } // direct: straight down Ocean Drive, no GPS turn
     const c = id === 'A2' && key === 'van' ? van : id === 'A3' && key === 'board' ? sports : null;
     if (c && !c.removed && game.player.vehicle !== c) { out.x = c.x; out.z = c.z; out.r = BOARD_R; return true; }
     return false;
@@ -276,7 +276,16 @@ export function createStorySlice(game) {
   const GOAL = { x: 0, z: 0, r: 0 };
   function markStage(id, index, stages) {
     const s = stages[index];
-    if (s && story.mark && goalOf(id, s.key, GOAL)) story.mark(GOAL.x, GOAL.z, GOAL.r);
+    if (!(s && story.mark && goalOf(id, s.key, GOAL))) return;
+    // Over the ramp: a standing ring to fly through, facing the way in.
+    if (id === 'A1' && RAMP_AIM_KEYS.indexOf(s.key) >= 0) story.mark(GOAL.x, GOAL.z, GOAL.r, RAMP_RING.y, 'ring', rampAt.heading);
+    else story.mark(GOAL.x, GOAL.z, GOAL.r);
+  }
+  // The player is past the ramp along its way (or drove round it).
+  function rampPassed() {
+    if (!rampAt) return true;
+    const p = game.player, dx = p.x - rampAt.x, dz = p.z - rampAt.z, c = Math.cos(rampAt.heading), sn = Math.sin(rampAt.heading);
+    return dx * c + dz * sn > RAMP_PAST_M && Math.abs(-dx * sn + dz * c) < 40;
   }
 
   // ---- registering ----

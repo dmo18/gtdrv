@@ -4,6 +4,17 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.1 (2026-12-13): the opening points at the ramp (owner: "you start the game and you're immediately sitting in traffic with a truck in front of you. You have no idea what to do")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium at 844x390 from a fresh Play (title, Play, hold GAS).
+- The ramp truck stays in the lane on Ocean Drive by design; with no traffic it is the only thing ahead, so it is now marked as the goal instead of moved.
+What:
+- Check-In's first three beats (floor, skim, ramp) aim the objective arrow and the distance pill at the ramp truck from the first second, and a standing ring floats over its top deck to fly through (`goalOf`, `markStage`, `RAMP_AIM_KEYS`, `RAMP_RING`, storyslice.js and sbslice.js). The aim is direct (no GPS route): before, a route to the ramp told the player to turn right at 10th Street.
+- Lines: "Skim past two cars" (was "Skim two cars"), "Jump the ramp ahead" (was "Jump the ramp truck"), Oda's "Ramp ahead. Hit it fast." (was "Ramp truck. Do not ask why."). The skim beat is given after 120 m on a quiet street (was 220 m: a slow first drive sat on it for 20 s).
+- The ramp deck is sunset orange with brand yellow stripes (was brown with cream stripes, which read as a truck bed).
+- `story.objective` clears `direct` before a content aims, so the flag never leaks into the next stage.
+- Plan for the rest of the owner's list (tow, garbage and fire trucks, planes, boats, airfield, looks, smoothness): the fine-tuning plan doc in the project.
+
 ## 0.51.0 (2026-12-13): a real fire engine, a bolder patrol car
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium (software GL) at 568x320 and 844x390.
