@@ -80,7 +80,9 @@ export const REGIONS = [
     id: 'miami-downtown', name: 'Downtown and the Bay', crop: { x0: -2700, z0: -2700, x1: 2450, z1: 1900 }, preview: true,
     start: null, // MIAMI_SPOTS.spawn and startView (Southeast 1st Street)
     links: [
-      L('downtown-beach-macarthur', 'miami-beach', 'MacArthur Causeway', 2450, 678),
+      // 2026-12-13 (owner: "both, islet first"): MacArthur drives straight
+      // into South Beach (the finished default) instead of the Beach preview.
+      L('sb-downtown-macarthur', 'south-beach', 'MacArthur Causeway', 2450, 678),
       L('downtown-north-biscayne', 'miami-north', 'Biscayne Boulevard', -936, -2699),
       L('downtown-north-nw2', 'miami-north', 'Northwest 2nd Avenue', -1923, -2700),
       L('downtown-west-sw8', 'miami-west', 'Southwest 8th Street', -2700, 1555),
@@ -100,7 +102,6 @@ export const REGIONS = [
     // The numbers are the snapped lane point (test/regioncontent.test.js).
     start: { street: 'Ocean Drive', x: 4957.9, z: -124.5, heading: 1.766 },
     links: [
-      L('downtown-beach-macarthur', 'miami-downtown', 'MacArthur Causeway', 1400, 176),
       L('north-beach-tuttle', 'miami-north', 'Julia Tuttle Causeway', 1400, -3392),
       // The ways back into South Beach (A1). 2026-12-10: the slice reaches
       // the real bay shore (x0 3150), so its links are the MacArthur
@@ -108,7 +109,6 @@ export const REGIONS = [
       // the slice; the MacArthur Causeway and Alton Road carriageways are
       // joined at the cut, no road end) and the Venetian Causeway (Venetian Way) at its
       // west edge (arrive westbound), not 5th Street and Dade Boulevard.
-      T('sb-beach-washington', 'south-beach', 'Washington Avenue', 4573, 760, Math.PI / 2),
       T('sb-beach-venetian', 'south-beach', 'Venetian Way', 3050, -1263, Math.PI),
     ],
   },
@@ -165,7 +165,7 @@ export const REGIONS = [
     // the cut beyond is the real bay). x0 crosses the Julia Tuttle
     // Causeway, the Venetian Causeway and Rivo Alto's Island Avenue square
     // on; no street runs along it. 5934 to 8254 buildings (budget 10500).
-    id: 'south-beach', name: 'South Beach', crop: { x0: 3150, z0: -4575, x1: 6300, z1: 690 },
+    id: 'south-beach', name: 'South Beach', crop: { x0: 3150, z0: -4575, x1: 6300, z1: 1790 },
     // Seagrape Airstrip (owner choice 2026-12-13, "both, islet first"): an
     // invented runway islet in the open bay off North Bay Road, reached by a
     // short causeway west from West 44th Street (real Miami Beach has no
@@ -175,7 +175,7 @@ export const REGIONS = [
     // Hand content the slice now holds but the Beach preview owns (each
     // adventure, garage and locked route is in one region only; the Beach
     // Mile needs the Sandbar adventure, which lies outside the slice).
-    leaves: ['a-beach-mile', 'g-beach', 'street-x-beach'],
+    leaves: ['a-beach-mile', 'a-sandbar', 'g-beach', 'street-x-beach'],
     // (A1c: re-snapped 1.2 m east: Ocean Drive parks on its west curb only, 6.3 m wide.)
     start: { street: 'Ocean Drive', x: 4959.1, z: -124.3, heading: 1.766 },
     // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
@@ -204,7 +204,7 @@ export const REGIONS = [
     // past the Beach preview's crop, and the Julia Tuttle Causeway is a
     // dropped freeway on the island).
     links: [
-      L('sb-beach-washington', 'miami-beach', 'Washington Avenue', 4573, 690),
+      L('sb-downtown-macarthur', 'miami-downtown', 'MacArthur Causeway', 3150, 870),
       L('sb-beach-venetian', 'miami-beach', 'Venetian Way', 3150, -1270),
     ],
   },

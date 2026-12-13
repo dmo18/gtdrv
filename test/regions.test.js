@@ -170,7 +170,8 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // the nearest bay islands are in. Every part follows. Was nodes
 // a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
 // 2026-12-13 (owner choice: the airstrip islet first): Seagrape Airstrip, its causeway, hangars and depot. Was nodes b0488450, edges 67c8248b, buildings 28695f16, lots df63e7ae, lotGrid 96e0d4e3.
-const SB_PIN = { nodes: '42849e59', edges: '6afda837', buildings: 'bd19696e', lots: '1d240742', lotGrid: '5fb640ae' };
+// 2026-12-13 (owner choice: both, so the MacArthur drive to Downtown next): south to South Pointe (z1 690 to 1790), the MacArthur Causeway its link. Was nodes 42849e59, edges 6afda837, buildings bd19696e, lots 1d240742, lotGrid 5fb640ae.
+const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: '64f8e7c7', lots: '7644ebbe', lotGrid: '789432ce' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -212,7 +213,7 @@ test('the regions: exact crops, ids, names, the default; the five older ones are
     // the box's north edge into the north strip, regions.js NORTH_STRIP)
     // and east to the Atlantic (x1 5500 -> 6300), for the Grand Crescent and
     // Palm Rock.
-    [SLICE, 'South Beach', { x0: 3150, z0: -4575, x1: 6300, z1: 690 }],
+    [SLICE, 'South Beach', { x0: 3150, z0: -4575, x1: 6300, z1: 1790 }],
   ]);
   // A1 re-pin (deliberate, 2.4): a new game starts in South Beach (was the
   // Beach since 0.9.0); Downtown is still the core.
@@ -389,15 +390,18 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
   }
   // The named pairs of 3.4 (Beach and South share no road).
   const pairs = new Set(REGIONS.flatMap((r) => r.links.map((l) => [r.id, l.to].sort().join(' '))));
-  assert.deepEqual([...pairs].sort(), ['miami-beach miami-downtown', 'miami-beach miami-north', 'miami-beach south-beach', 'miami-downtown miami-north', 'miami-downtown miami-south',
-    'miami-downtown miami-west', 'miami-north miami-west', 'miami-south miami-west']);
+  // (2026-12-13: MacArthur links Downtown with South Beach, not the Beach preview.)
+  assert.deepEqual([...pairs].sort(), ['miami-beach miami-north', 'miami-beach south-beach', 'miami-downtown miami-north', 'miami-downtown miami-south',
+    'miami-downtown miami-west', 'miami-downtown south-beach', 'miami-north miami-west', 'miami-south miami-west']);
   // A1: the slice's two links are 5th Street west and Collins Avenue north (2.4).
   // (2026-12-06: Dade Boulevard west for Collins Avenue: the slice's north
   // edge is past the Beach preview's.)
   // (2026-12-10: grown west to the bay, the slice's cut roads are Washington
   // Avenue south and the Venetian Way west; MacArthur's joined carriageways
   // leave no road end at the new cut.)
-  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-beach', 'Washington Avenue'], ['miami-beach', 'Venetian Way']]);
+  // (2026-12-13: grown south to South Pointe, Washington Avenue ends inside
+  // the slice; the MacArthur Causeway at the west edge leads to Downtown.)
+  assert.deepEqual(regionFor(SLICE).links.map((l) => [l.to, l.road]), [['miami-downtown', 'MacArthur Causeway'], ['miami-beach', 'Venetian Way']]);
 });
 
 test('placement filter: a region is offered only what it holds; every hand place is in some region', () => {

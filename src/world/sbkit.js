@@ -87,6 +87,8 @@ export const SB_KIT = {
   // The bay side (2026-12-10).
   westave: { family: 'commercial', lamp: 'cobra', step: 32, both: true, sign: 'commercial', main: ['West Avenue', 'Purdy Avenue'], furniture: ['bin', 'bikes', 'bench'], tree: 'palmtree' },
   bayhomes: { family: 'midbeach', lamp: 'cobra', step: 40, both: false, sign: 'standard', main: [], furniture: [], tree: '' },
+  // South Pointe (2026-12-13).
+  southpointe: { family: 'deco', lamp: 'acorn', step: 30, both: true, sign: 'deco', main: ['South Pointe Drive'], furniture: ['bench', 'bin'], tree: 'palmtree' },
 };
 export const SB_KIT_IDS = Object.keys(SB_KIT);
 

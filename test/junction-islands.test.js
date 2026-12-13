@@ -87,7 +87,8 @@ test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', (
   // junction, counted once.)
   const beach = regionCity('miami-beach').roadGeo.junctions.filter((J) => Math.abs(ringArea(J.ring)) > 800);
   // (2026-12-10: the same for the slice grown west to the bay shore, west of its old x0 4317.)
-  const counted = (id, J) => id !== 'south-beach' || (J.z >= -1460 && J.x >= 4317) || !beach.some((B) => Math.hypot(B.x - J.x, B.z - J.z) < 3);
+  // (2026-12-13: and south of its old z1 690, grown to South Pointe.)
+  const counted = (id, J) => id !== 'south-beach' || (J.z >= -1460 && J.x >= 4317 && J.z <= 690) || !beach.some((B) => Math.hypot(B.x - J.x, B.z - J.z) < 3);
   for (const id of REGION_IDS) {
     for (const J of regionCity(id).roadGeo.junctions) {
       if (!counted(id, J)) continue;
@@ -98,7 +99,10 @@ test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', (
   }
   // (2026-12-10: + 1, Alton Road at West 43rd Street, 1293 m2, past the Beach
   // preview's north edge, newly in the slice grown west.)
-  assert.ok(o8 <= 53, `${o8} over 800`);
+  // (2026-12-13: + 1, South Pointe Drive at Washington Avenue, 831 m2, in the
+  // slice grown south; 5th Street at Collins Avenue, 861 m2, now a whole
+  // crossing with Collins running on south, the Beach preview's own.)
+  assert.ok(o8 <= 54, `${o8} over 800`);
   assert.ok(o15 <= 8, `${o15} over 1500`);
 });
 

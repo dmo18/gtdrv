@@ -28,35 +28,40 @@ test('the slice is the default and holds its start on Ocean Drive at 10th Street
   // 73.6 km of road and 3,807 buildings measured.)
   // (2026-12-10: west to the bay shore, x0 3150, about 3,150 by 5,250 m:
   // 115.5 km of road measured.)
+  // (2026-12-13: south to South Pointe and the MacArthur Causeway, z1 1790:
+  // 126.0 km of road measured.)
   let km = 0;
   for (const e of city.edges) km += e.length / 1000;
-  assert.ok(km > 110 && km < 120, `${km.toFixed(1)} km of road`);
+  assert.ok(km > 121 && km < 131, `${km.toFixed(1)} km of road`);
   assert.ok(city.buildings.length > 3500, `${city.buildings.length} buildings`);
 });
 
 // (2026-12-06: the slice reaches 46th Street, past the Beach preview's
 // north edge, so its second link is Dade Boulevard at its west edge.
 // 2026-12-10: it reaches the bay shore, so the links are Washington Avenue
-// at its south edge and the Venetian Causeway at its west edge.)
-test('both links: Washington Avenue south and the Venetian Causeway west, pads in the crop, arrivals facing in', () => {
+// at its south edge and the Venetian Causeway at its west edge.
+// 2026-12-13: it reaches South Pointe, so Washington Avenue ends inside it;
+// the MacArthur Causeway at the west edge drives straight into Downtown.)
+test('both links: the MacArthur Causeway to Downtown and the Venetian Causeway west, pads in the crop, arrivals facing in', () => {
   const pads = city.travelPads;
-  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-beach-washington', 'Washington Avenue', 'miami-beach'], ['sb-beach-venetian', 'Venetian Way', 'miami-beach']]);
-  const [s, w] = pads;
-  assert.equal(city.roadEnds[s.end].side, 'z1');
+  assert.deepEqual(pads.map((p) => [p.id, p.road, p.to]), [['sb-downtown-macarthur', 'MacArthur Causeway', 'miami-downtown'], ['sb-beach-venetian', 'Venetian Way', 'miami-beach']]);
+  const [m, w] = pads;
+  assert.equal(city.roadEnds[m.end].side, 'x0');
   assert.equal(city.roadEnds[w.end].side, 'x0');
   for (const p of pads) {
     assert.ok(inCrop(p.x, p.z, -2) && inCrop(p.arrive.x, p.arrive.z, 10), p.id);
     assert.ok(city.onRoad(p.arrive.x, p.arrive.z), p.id);
   }
-  assert.ok(Math.sin(s.arrive.heading) < -0.9, 'Washington Avenue arrival northbound');
+  assert.ok(Math.cos(m.arrive.heading) > 0.8, 'MacArthur Causeway arrival eastbound');
   assert.ok(Math.cos(w.arrive.heading) > 0.9, 'Venetian Causeway arrival eastbound');
-  // The twins in the Beach preview lead back, out of the slice.
+  // The Venetian twin in the Beach preview leads back, out of the slice.
   const beach = regionCity('miami-beach');
-  for (const p of pads) {
-    const t = beach.travelPads.find((q) => q.id === p.id);
-    assert.ok(t && t.to === SB && t.through, p.id);
-    assert.ok(!inRegion(SB, t.arrive.x, t.arrive.z, 0), `${p.id} arrives outside the slice`);
-  }
+  const t = beach.travelPads.find((q) => q.id === w.id);
+  assert.ok(t && t.to === SB && t.through, w.id);
+  assert.ok(!inRegion(SB, t.arrive.x, t.arrive.z, 0), `${w.id} arrives outside the slice`);
+  // The MacArthur twin in Downtown leads back into the slice.
+  const dt = regionCity('miami-downtown').travelPads.find((q) => q.id === m.id);
+  assert.ok(dt && dt.to === SB && !dt.through, m.id);
 });
 
 test('every edge in the crop has a limit from 2.5 (the tag, else by name and class)', () => {

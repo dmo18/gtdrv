@@ -146,8 +146,10 @@ export function placeAnchorProps(city, grid, seed = PROP_SEED) {
       for (let t = 0; t < TRIES && placed < PROP_COUNT[kind]; t++) {
         const anyGround = t >= TRIES / 2;
         const ci = cells[Math.floor(rng.next() * cells.length)];
-        const x = grid.x0 + ((ci % grid.cols) + rng.next()) * grid.cell;
-        const z = grid.z0 + (Math.floor(ci / grid.cols) + rng.next()) * grid.cell;
+        // Rounded to 0.1 m before the checks, as it is stored (a point a few
+        // cm inside its cell could round into the next one).
+        const x = Math.round((grid.x0 + ((ci % grid.cols) + rng.next()) * grid.cell) * 10) / 10;
+        const z = Math.round((grid.z0 + (Math.floor(ci / grid.cols) + rng.next()) * grid.cell) * 10) / 10;
         if (gridDistrict(grid, x, z) !== d || itemNear(out, x, z, PROP_SPACING)) continue;
         const clear = ROAD_CLEAR[kind];
         if (onRoad(x, z) || onRoad(x + clear, z) || onRoad(x - clear, z) || onRoad(x, z + clear) || onRoad(x, z - clear)) continue;
@@ -166,7 +168,7 @@ export function placeAnchorProps(city, grid, seed = PROP_SEED) {
           if (!anyGround) continue;
           heading = Math.floor(rng.next() * DIRS) / DIRS * Math.PI * 2;
         }
-        out.push({ district: d, kind, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, heading: Math.round(heading * 1000) / 1000, tier: placed % 2 });
+        out.push({ district: d, kind, x, z, heading: Math.round(heading * 1000) / 1000, tier: placed % 2 });
         placed++;
       }
     }

@@ -85,7 +85,7 @@ test('travelSession: the car goes with the player, the left region keeps only it
   const p = defaultProgress();
   const garageHere = [{ spec: 'sedan', color: 1, health: 1, x: 5, z: 5, heading: 0 }];
   p.session = buildSession(null, car(), garageHere, 'miami-downtown');
-  const pose = arrivalApprox('miami-beach', 'downtown-beach-macarthur');
+  const pose = arrivalApprox('miami-beach', 'north-beach-tuttle');
   const s = travelSession(p, 'miami-downtown', 'miami-beach', car(), { mode: 'car' }, pose);
   assert.equal(s.map, 'miami-beach');
   assert.equal(s.mode, 'car');
@@ -120,7 +120,7 @@ test('travelSession keeps the target region garage and the other sessions', () =
   p.session = buildSession(null, car(), [], 'miami-downtown');
   p.mapSessions['miami-beach'] = buildSession(null, car({ x: 3000, z: 0 }), [{ spec: 'compact', color: 5, health: 1, x: 2000, z: 100, heading: 0 }], 'miami-beach');
   p.mapSessions.island = buildSession(null, null, [], 'island');
-  const s = travelSession(p, 'miami-downtown', 'miami-beach', car(), { mode: 'car' }, arrivalApprox('miami-beach', 'downtown-beach-macarthur'));
+  const s = travelSession(p, 'miami-downtown', 'miami-beach', car(), { mode: 'car' }, arrivalApprox('miami-beach', 'north-beach-tuttle'));
   assert.deepEqual(s.garage.map((g) => g.spec), ['compact']);
   assert.ok(p.mapSessions.island);
   assert.ok(p.mapSessions['miami-downtown']);
@@ -145,10 +145,10 @@ test('travelSave writes the session and the map choice together; both survive a 
 
 test('arrival note: allow-listed ids only, cleared when read, must match the loaded map', () => {
   const ss = memory();
-  assert.equal(writeTravelNote(ss, 'miami-beach', 'downtown-beach-macarthur'), true);
-  assert.deepEqual(takeTravelNote(ss, 'miami-beach'), { to: 'miami-beach', link: 'downtown-beach-macarthur' });
+  assert.equal(writeTravelNote(ss, 'miami-beach', 'north-beach-tuttle'), true);
+  assert.deepEqual(takeTravelNote(ss, 'miami-beach'), { to: 'miami-beach', link: 'north-beach-tuttle' });
   assert.equal(ss.getItem(TRAVEL_NOTE_KEY), null);
-  writeTravelNote(ss, 'miami-beach', 'downtown-beach-macarthur');
+  writeTravelNote(ss, 'miami-beach', 'north-beach-tuttle');
   assert.equal(takeTravelNote(ss, 'miami-west'), null);
   assert.equal(ss.getItem(TRAVEL_NOTE_KEY), null);
   ss.setItem(TRAVEL_NOTE_KEY, JSON.stringify({ to: 'miami-beach', link: '<script>' }));
