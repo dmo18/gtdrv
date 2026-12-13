@@ -655,6 +655,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     get objective() {
       if (!run || run.phase !== 'run') return null;
       const s = def.stages[run.stage];
+      OBJ.direct = false; // a content's aim may set it (a goal straight ahead on the player's street)
       if (cont && cont.objective && cont.objective(game, run, s, OBJ)) { OBJ.label = s.text; return OBJ; } // a content's moving target (it fills OBJ.x, OBJ.z)
       if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else if (!(cont && typeof cont.aim === 'function' && cont.aim(OBJ))) return null; // a content's own goal (a race's next gate, a car to steal)
       OBJ.label = s.text;

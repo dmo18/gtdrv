@@ -18,7 +18,7 @@ export const ODA = {
   hello: 'Oda here. Your room is ready.',
   floor: 'Floor it. The season is open.',
   skim: 'Skim them. Do not kiss them.',
-  ramp: 'Ramp truck. Do not ask why.',
+  ramp: 'Ramp ahead. Hit it fast.',
   star: 'Anchors called the cops. Rude.',
   hideout: 'Cops? Never saw you. Room 6.',
   bored: 'The cops got bored. Lucky.',
@@ -42,7 +42,7 @@ export const ODA = {
 export const A1_NUDGE = 20; // s
 export const FLOOR_SPEED = 13.4; // m/s (30 mph) held for half a second
 export const SKIM_NEED = 2; // flow passes (traffic or parked cars)
-export const SKIM_GIVE_M = 220; // m driven in the stage: the beat is given anyway (a quiet street)
+export const SKIM_GIVE_M = 120; // m driven in the stage: the beat is given anyway (a quiet street; was 220, a slow first drive sat on it for 20 s)
 export const RAMP_PAST_M = 30; // m past the ramp along its way: the beat is given (driven round it)
 export const STAR_GIVE_S = 40; // s of the star stage: the cops give up (the cold open cannot be blocked)
 export const MAP_GIVE_S = 8; // s of the map beat without opening it: it is given
@@ -52,6 +52,11 @@ export const DOOR_R = 2.5; // m: the door ring (on foot)
 
 // The ramp truck on Ocean Drive, between 9th and 8th Street (the design's "ramp at 8th").
 export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street', t: 0.55, slope: 6, top: 4, height: 1.5, width: 4.2 };
+// The beats that point at the ramp (the arrow, the distance and a standing
+// ring over its top to fly through): from the first second of play, so the
+// truck ahead reads as the way to go, not a road block.
+export const RAMP_AIM_KEYS = ['floor', 'skim', 'ramp'];
+export const RAMP_RING = { r: 3.6, y: 4.6 }; // m: ring radius and center height over the road (the top deck is 1.5 m up)
 
 export const A1_KEYS = ['floor', 'skim', 'ramp', 'star', 'park', 'map', 'door'];
 // Pars (docs/PLAYTEST.md 9; the same as the table's rows, src/world/sbstory.js).
@@ -69,8 +74,8 @@ export const A1_SKIP_TO = 4; // the park leg
 export function a1Stages(bay, door) {
   return [
     { key: 'floor', kind: 'hold', text: 'Hold GAS. Floor it!', hold: 0.5, nudge: A1_NUDGE, checkpoint: true },
-    { key: 'skim', kind: 'hold', text: 'Skim two cars', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
-    { key: 'ramp', kind: 'hold', text: 'Jump the ramp truck', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'skim', kind: 'hold', text: 'Skim past two cars', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'ramp', kind: 'hold', text: 'Jump the ramp ahead', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'star', kind: 'hold', text: 'Cops! Hide at the hotel bay', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'park', kind: 'park', text: 'Gold pin: park in the bay', x: bay.x, z: bay.z, r: BAY_R, nudge: A1_NUDGE, checkpoint: true },
     { key: 'map', kind: 'hold', text: 'Tap the mini-map twice', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },

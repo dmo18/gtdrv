@@ -79,7 +79,7 @@ export function makeCake() {
 export function makeRampTrailer(spot) {
   const grp = new THREE.Group();
   const mat = (c) => new THREE.MeshBasicMaterial({ color: c, fog: true });
-  const deck = mat(0xc4662f), dark = mat(0x2a2d31), pale = mat(0xf2e6c8), tire = mat(0x16181b);
+  const deck = mat(0xff6b3d), dark = mat(0x2a2d31), pale = mat(0xffd23f), tire = mat(0x16181b); // sunset orange and brand yellow: reads as a ramp from 200 m (was a brown deck that read as a truck)
   const w = spot.width, t2 = spot.top / 2, h = spot.height, sl = Math.hypot(spot.slope, h);
   const th = 0.12; // deck plate thickness
   grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top, th, w).translate(0, h - th / 2, 0), deck));
