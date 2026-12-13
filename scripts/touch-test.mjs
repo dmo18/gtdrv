@@ -21,7 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', 'dist', 'touch-test');
 const args = process.argv.slice(2);
 const sizeArg = args.includes('--size') ? args[args.indexOf('--size') + 1] : null;
-// TOUCH_HUD_SIZE: the HUD size to test (core/hudsize.js); the default, Medium (0.49.2), is what players get.
+// TOUCH_HUD_SIZE: the HUD size to test (core/hudsize.js); the default, Medium (0.50.1), is what players get.
 // At Small and Medium the drive-by SWAP folds into the More fan. The face of the 48 px cells of the
 // short-screen sets draws 43 px at Medium and 40 at Small, with a 3.6 or 4.2 px hit margin round it
 // (styles.js "HUD size"), so the hit box stays 48 px or more. Large keeps the 48 px rule on the face.

@@ -355,7 +355,7 @@ cap or slot of the street HUD changed.
 ## HUD size (0.49.0)
 
 Setting: Pause, Settings, Display, HUD size (`settings.hudSize`: `'small'`,
-`'medium'` (the default since 0.49.2), `'large'`; `src/core/hudsize.js`), applied by
+`'medium'` (the default since 0.50.1), `'large'`; `src/core/hudsize.js`), applied by
 `touch.setHudSize`. Owner, 2026-12-11: the buttons, overlays and text took
 over the screen on a small phone.
 
@@ -380,7 +380,7 @@ over the screen on a small phone.
   (`--audit` also lists each control's face and hit box and each text's drawn size).
   568x320 in the A1 parking stage: 40.9 percent at Large, 32.1 at Medium, 30.0 at Small.
 
-### Sizing rules (0.49.2)
+### Sizing rules (0.50.1)
 
 Owner, 2026-12-11: the 0.49.0 Small was "a little overkill", some buttons and
 text too small. Sizes in CSS px, which on an Android phone are about 1 dp.
@@ -396,7 +396,7 @@ text too small. Sizes in CSS px, which on an Android phone are about 1 dp.
   (`MIN_LABEL_PX`, bold caps); street name, distance left, mph, combo and clock
   never under 11 px (`MIN_TEXT_PX`, Material's smallest label size). Fan cell
   labels set with no letter spacing so RESPAWN and RELOAD fit a 40 px face.
-- A 0.49.0 or 0.49.1 save on Small (the old default) moves to Medium once
+- A save from 0.49.0 to 0.50.0 on Small (the old default) moves to Medium once
   (`settings.hudSizeV` 2); a size picked later is kept.
 
 ## HUD modes

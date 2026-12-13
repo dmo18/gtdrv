@@ -735,7 +735,7 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-ht, 1));
   --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-ht, 1));
 }
-/* Text floors (0.49.2, core/hudsize.js MIN_LABEL_PX, MIN_TEXT_PX): button labels and the counts on them
+/* Text floors (0.50.1, core/hudsize.js MIN_LABEL_PX, MIN_TEXT_PX): button labels and the counts on them
    never draw under 10 px, the HUD's small text (street, distance left, mph, combo, clock) never under 11 px,
    whatever the zoom. A lighter, tighter cap at the smaller sizes. */
 .rw-touch .rw-btn .rw-face > span { font-size: max(1em, calc(10px / var(--rw-hk, 1))); }

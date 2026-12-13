@@ -7,7 +7,7 @@
 // it reads as a rotation (src/ui/wheel.js ROT_CORE_PX) on the shortest screens.
 // Large is the layout from before 0.49.0. Pure data: no DOM here.
 //
-// 0.49.2 (owner: "a little overkill ... a few might be a little too small"):
+// 0.50.1 (owner: "a little overkill ... a few might be a little too small"):
 // the 0.49.0 Small drew the 48 px cells at 36 px (42 with the hit margin) and
 // labels at 8.5 px. The sizes now follow the platform guidance for touch
 // targets, in CSS px (about 1 dp on an Android phone): Material asks for a

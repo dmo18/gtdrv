@@ -57,7 +57,7 @@ const measure = () => {
   for (let y = Math.floor(innerHeight * 0.25); y < innerHeight * 0.75; y++) for (let x = Math.floor(innerWidth * 0.3); x < innerWidth * 0.7; x++) { ct++; c += grid[y * innerWidth + x]; }
   return { cover: Math.round(n / grid.length * 1000) / 10, center: Math.round(c / ct * 1000) / 10, texts };
 };
-// Sizes on screen (0.49.2): each visible control's drawn face and hit box (CSS px, about dp on a phone)
+// Sizes on screen (0.50.1): each visible control's drawn face and hit box (CSS px, about dp on a phone)
 // and each visible text's drawn font size (its computed size times the zoom it is drawn at).
 const audit = () => {
   const root = document.getElementById('ui') || document.body;

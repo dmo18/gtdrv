@@ -4,15 +4,29 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.49.2 (2026-12-11): HUD sizes retuned to touch target guidance (owner: "a little overkill ... a few might be a little too small")
+## 0.50.1 (2026-12-13): HUD sizes retuned to touch target guidance (owner: "a little overkill ... a few might be a little too small")
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium at 568x320, 667x375 and 844x390 (shots), touch tests at 748x360, 748x285 and 915x412 (Medium and Small, 309/309 each).
 - The painted share at 568x320 is 32.1 percent at the new default (25.5 at the old Small, 40.9 at Large); the wheel counts as its whole square box. The road center stays clear (0 percent with the fan closed).
 What:
-- Medium is the new default (k 0.9, t 0.95). The smallest buttons (MORE, BOOST, pause, the fan cells) draw 43 px with a 50 px hit box (was 36 and 42); the pedals 50 by 65 at 568x320 (was 42 by 54). Small is less small (40 px faces, 49 px hit). Large is unchanged. Rules in docs/UI.md "Sizing rules (0.49.2)", `MIN_TARGET_PX` 48 in `src/core/hudsize.js` (Material 48 dp, Apple 44 pt).
+- Medium is the new default (k 0.9, t 0.95). The smallest buttons (MORE, BOOST, pause, the fan cells) draw 43 px with a 50 px hit box (was 36 and 42); the pedals 50 by 65 at 568x320 (was 42 by 54). Small is less small (40 px faces, 49 px hit). Large is unchanged. Rules in docs/UI.md "Sizing rules (0.50.1)", `MIN_TARGET_PX` 48 in `src/core/hudsize.js` (Material 48 dp, Apple 44 pt).
 - Text: button labels never under 10 px (was 8.5), the ammo count 10 px (was 8.3), street name, distance left and mph never under 11 px (were 9.5), combo and clock never under 12.
-- A save from 0.49.0 or 0.49.1 still on Small (the old default) moves to Medium once (`hudSizeV`, core/save.js).
+- A save from 0.49.0 to 0.50.0 still on Small (the old default) moves to Medium once (`hudSizeV`, core/save.js).
 - Shots: /mnt/project-files/hud-size-0.49.2/. `scripts/hud-size-shots.mjs --audit` prints every control's face and hit box and every text's drawn size.
+
+## 0.50.0 (2026-12-11): car looks, an armored SWAT truck (owner: "ugly British Matchbox cars", "your SWAT car looks like something from a Benny Hill movie")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium (software GL) at 568x320 and 844x390, in the chase view, on foot by the curb and at night. Frame rate and heat on a real Android are not measured: the nearby traffic models add triangles (below).
+- Only the luxury SUV, the muscle coupe and the SWAT truck got new shapes this round. The fire truck, the cop car, the pickups and the far traffic models (past about 26 m) are unchanged; the fire truck is still the boxy procedural body.
+- The far level of the SWAT truck (past 75 m) is a stretched black SUV shell.
+What:
+- SWAT unit: a new armored tactical truck, Bulwark (`scripts/blender/bulwark.py`, `src/render/models/bulwark.gen.js`): faceted armor plates, a ram bar and push posts, a slotted grille with caged lamps, small thick windows with gun ports, a roof hatch, rails, steps, a rear ladder, off-road tires on bead-lock wheels, a full-width light bar, flat black paint. It keeps the SUV chassis id, handling and mass (`SWAT_SPEC.model = 'swat'`, police.js) but has its own size, 6.1 x 2.35 x 2.6 m on 0.48 m wheels, and a new driver eye point. About 14,700 triangles with its wheels, drawn on every tier, Low included (`modelKey`, vehiclemesh.js).
+- Tallgrass, the full-size SUV, is now a luxury SUV: square slab body, a huge chrome grille lattice, vertical light blades at the corners, tall tail lamps, blacked-out pillars under a floating roof, a chrome belt line, rocker trim and roof rails, big polished wheels on low tires (`scripts/blender/tallgrass.py`).
+- Redtail (muscle): bigger wheels on lower tires, a squarer nose and tail. The Blender kit gained `RR` (rim size), `END_CREASE` and `RING_CREASE` (crisper corners); old models build the same.
+- Nearby traffic shows the detailed Blender models on Normal too (the nearest car, was High only) and within 26 m (was 16 m); High 3. Parked cars now swap too (they skipped their mesh update). Gate scene b1b (Ocean Drive start, Normal): 289k triangles before, 313k after, under its 330k cap; draw calls unchanged (143). With 2 on Normal it was 349k, over the cap, so Normal keeps 1.
+- Gate: seen a2 fails on this build and on 0.49.1 alike (not from this change).
+- Paint: candy Miami colors added to the sports car, the muscle coupe, the luxury SUV (deep purple, pearl white, champagne, teal) and the convertible. First colors unchanged.
+- Shots: /mnt/project-files/car-looks-0.50/. Script: `scripts/car-look-shots.mjs` (the real game's chase camera and LOD choice).
 
 ## 0.49.1 (2026-12-11): fixes from the outside emulated QA on 0.48.6
 Still wrong:

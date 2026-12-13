@@ -287,7 +287,7 @@ export function sanitizeProgress(raw) {
       if (own(s, 'handlingVerdict') && typeof s.handlingVerdict === 'string' && VERDICTS.includes(s.handlingVerdict)) d.handlingVerdict = s.handlingVerdict;
       if (own(s, 'hud') && HUD_MODES.includes(s.hud)) d.hud = s.hud;
       // HUD size (core/hudsize.js, 0.49.0): a save from before it has none and loads as the default.
-      // hudSizeV 2 (0.49.2): the default moved from Small to Medium. A 0.49.0 or 0.49.1 save (no
+      // hudSizeV 2 (0.50.1): the default moved from Small to Medium. A save from 0.49.0 to 0.50.0 (no
       // hudSizeV) that still holds Small had the old default, so it moves to the new one once.
       if (own(s, 'hudSize') && HUD_SIZES.includes(s.hudSize) && (s.hudSizeV === 2 || s.hudSize !== 'small')) d.hudSize = s.hudSize;
       // Map orientation (systems/mapui.js): a strict boolean; absent reads as false (heading up).

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { HUD_SIZES, DEFAULT_HUD_SIZE, hudSizeName, hudScale, MIN_TARGET_PX, MIN_LABEL_PX, MIN_TEXT_PX } from '../src/core/hudsize.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 
-test('HUD size: Medium is the default (0.49.2), Large is the old layout', () => {
+test('HUD size: Medium is the default (0.50.1), Large is the old layout', () => {
   assert.equal(DEFAULT_HUD_SIZE, 'medium');
   assert.deepEqual(hudScale('large'), { k: 1, t: 1, w: 1 });
   assert.equal(hudSizeName('huge'), 'medium');
@@ -48,7 +48,7 @@ test('HUD size: a 0.49.0 save on the old default Small moves to Medium once, a c
   assert.equal(a.settings.hudSizeV, 2);
   old.settings.hudSize = 'large';
   assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(old))).settings.hudSize, 'large');
-  // picked Small after 0.49.2: kept across reloads
+  // picked Small after 0.50.1: kept across reloads
   a.settings.hudSize = 'small';
   const b = sanitizeProgress(JSON.parse(JSON.stringify(a)));
   assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(b))).settings.hudSize, 'small');
