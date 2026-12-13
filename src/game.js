@@ -145,6 +145,8 @@ export const LEAD_S = 4, LEAD_MAX_M = 220, SNAP_BUILD_M = 90;
 // body as its L2 shell): FLEET_L2_M, where the fleet's own levels put it
 // (was 75 m, 0.13.8).
 const CAR_FAR_M = FLEET_L2_M;
+// The player's look-ahead collision warm (fixedUpdate): from this speed (m/s), this far ahead (s).
+const WARM_MIN_V = 10, WARM_AHEAD_S = 1.5;
 // The wake trail's foam lives under 5.8 s (render/water.js).
 const WAKE_IDLE = 6;
 
@@ -302,6 +304,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // when not known: the graphics module times the frame's JavaScript from
     // it to the draw (adaptive resolution); never read by game logic.
     frameStartMs: -1,
+    craftStepMs: 0, // ms the craft steps and contacts took since the last drawn frame (core/flightprobe.js)
     drawn: 0, // frames drawn so far (the HUD was filled for each)
     // Errors caught round each system and at the frame loop (shown once each).
     errors: createErrorLog({ log: consoleLog }),
@@ -920,7 +923,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const vs = game.vehicles;
     // Phone check (ui/phonecheck.js): time the craft steps and contacts.
     const probe = game.frameProbe;
-    const tPhys = probe ? performance.now() : 0;
+    // (Timed always since 0.54.2: the feedback report names the craft steps
+    // when they make a frame long; a diagnostic only, never read by the logic.)
+    const tPhys = performance.now();
 
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
@@ -942,6 +947,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     const pv = p.vehicle;
     if (pv && pv.kind === 'car' && pv.stuckT > STUCK_ROAD_T) game.freeStuckCar();
+    // Fill the cold collision cells (lots, street props, sea walls) on the
+    // player's path WARM_AHEAD_S ahead, one a step, so a fast car does not
+    // meet several at once in one step (0.54.2, the owner's phone: long
+    // frames at 70 mph on Pine Tree Drive). What a cell holds does not
+    // depend on when it is filled.
+    if (pv && pv.kind === 'car' && collision.warmLine && pv.speed * pv.speed > WARM_MIN_V * WARM_MIN_V) {
+      collision.warmLine(pv.x, pv.z, pv.x + pv.vx * WARM_AHEAD_S, pv.z + pv.vz * WARM_AHEAD_S, 1);
+    }
     for (let i = 0; i < vs.length; i++) {
       const a = vs[i];
       for (let j = i + 1; j < vs.length; j++) {
@@ -1043,7 +1056,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         if (dx * dx + dz * dz > 300 * 300) game.removeVehicle(v);
       }
     }
-    if (probe) probe.physics += performance.now() - tPhys;
+    const physMs = performance.now() - tPhys;
+    if (probe) probe.physics += physMs;
+    game.craftStepMs += physMs;
     for (let i = 0; i < game.systems.length; i++) {
       const s = game.systems[i];
       if (!s.fixedUpdate) continue;

@@ -256,3 +256,15 @@ test('flight recorder: the report has a load line when the page knows its times'
   assert.doesNotMatch(formatReport(rec, { version: 't', load: { titleMs: 0 } }), /load:/);
   assert.match(formatReport(rec, { version: 't', load: { titleMs: 5000, shadersMs: 0, playMs: -1, programs: 0 } }), /\nload: title ready at 5\.0 s(\n|$)/);
 });
+
+test('flight recorder: each of the worst frames names its slowest part (0.54.2), the craft steps too', () => {
+  const rec = createFlightRecorder({ seconds: 20, capacity: 200 });
+  drive(rec, 120, 1000 / 60, 20, (f, i) => {
+    f.sys = 'peds';
+    f.sysMs = 1;
+    if (i === 60) { f.ms = 92; f.steps = 3; f.work = 105; f.sys = 'craft steps'; f.sysMs = 88; }
+  });
+  const text = formatReport(rec, { version: 't' });
+  assert.match(text, /worst frames \(s ago, ms, steps, step ms, mph, map x z, tags, slowest part\):\n -\d+\.\d 92 3 105 \d+ -?\d+ -?\d+ long craft steps 88\n/);
+  assert.deepEqual(rec.names, ['', 'peds', 'craft steps']);
+});

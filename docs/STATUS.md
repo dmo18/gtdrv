@@ -4,6 +4,13 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.54.2 (2026-12-13): fewer cold collision cells at speed, and the feedback report names what made each long frame (owner's 0.54.1 report: 50 to 105 ms of step work a frame for 0.6 s at 70 mph on Pine Tree Drive at 26th Street)
+Still wrong:
+- Not reproduced. Headless and in node the same drive (Pine Tree Drive north from 25th Street at 70 to 80 mph, in the Solstice RS and a sedan) keeps every step under 12 ms, and no system call in the owner's report passed 13.5 ms, so the time went to code outside the systems: the craft steps and their contacts, or a cold collision cell being filled (3 ms each on the desktop, several times that on a phone). This is a likely fix, not a proven one; the next report will say.
+What:
+- The player's car fills the cold collision cells on its path 1.5 s ahead, one a step (collision.warmLine in src/game.js fixedUpdate, from 10 m/s), instead of meeting several in one step. What a cell holds does not depend on when it is filled.
+- The feedback report: each of the worst frames of the last 20 s now ends with its slowest part (as the longest frames since start already did), and the craft steps and their contacts count as a part ("craft steps") in the frame, the average parts and the slowest call (src/core/flightrec.js, flightprobe.js; test/flightrec.test.js).
+
 ## 0.53.1 (2026-12-13): Arcade handling by default, and planes that take off and fly like planes (owner: "A wheel in Arcade Mode works best"; the seaplane "wouldn't even take off, and it does physical things that a regular airplane cannot possibly do")
 Still wrong:
 - Not tried on a phone. Checked in node: the seaplane at Seagrape takes off after about 15 s and 300 m of water at full THRUST, also with the stick pushed hard sideways (it sat at 9 m/s before), then climbs about 7 m/s at 70 mph instead of 11 m/s while speeding up to 100 mph.

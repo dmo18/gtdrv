@@ -61,6 +61,10 @@ export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
     car: new Float32Array(n), // nearest other car, m (999: none)
     ped: new Float32Array(n), // nearest person, m
     tags: new Uint16Array(n),
+    // The frame's slowest part (a system call, the craft steps or the draw): its name's index in `names` and ms.
+    sysIx: new Uint8Array(n),
+    sysMs: new Float32Array(n),
+    names: [''],
     // The frame being filled: set its fields, then commit().
     // sys, sysMs: the slowest single system call (or the draw) since the frame before.
     next: { ms: 0, work: 0, moved: 0, steps: 0, x: 0, z: 0, heading: 0, speed: 0, cx: 0, cz: 0, calls: 0, tris: 0, programs: 0, car: 999, ped: 999, sys: '', sysMs: 0 },
@@ -100,6 +104,10 @@ export function createFlightRecorder({ seconds = 20, capacity = 2400 } = {}) {
       rec.car[i] = f.car;
       rec.ped[i] = f.ped;
       rec.tags[i] = tags;
+      let si = f.sys ? rec.names.indexOf(f.sys) : 0;
+      if (si < 0 && rec.names.length < 255) { rec.names.push(f.sys); si = rec.names.length - 1; }
+      rec.sysIx[i] = si > 0 ? si : 0;
+      rec.sysMs[i] = f.sysMs > 0 ? f.sysMs : 0;
       rec.head = (i + 1) % n;
       if (rec.count < n) rec.count++;
       t.frames++;
@@ -244,7 +252,7 @@ export function summarize(rec, seconds = rec.seconds) {
   order.sort((a, b) => rec.ms[at(b)] - rec.ms[at(a)]);
   for (let q = 0; q < Math.min(10, frames); q++) {
     const k = order[q], i = at(k);
-    out.worst.push({ ago: ago[k], ms: rec.ms[i], work: rec.work[i], steps: rec.steps[i], speed: rec.speed[i], x: rec.x[i], z: rec.z[i], tags: rec.tags[i] });
+    out.worst.push({ ago: ago[k], ms: rec.ms[i], work: rec.work[i], steps: rec.steps[i], speed: rec.speed[i], x: rec.x[i], z: rec.z[i], tags: rec.tags[i], sys: rec.names[rec.sysIx[i]] || '', sysMs: rec.sysMs[i] });
   }
   out.jumps.sort((a, b) => b.m - a.m);
   if (out.jumps.length > 12) out.jumps.length = 12;
@@ -282,11 +290,11 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     L.push(`slow frames: ${s.slow} over 33 ms, ${s.long} over 50 ms, ${s.busy} with steps over ${BUSY_MS} ms; steps per frame 0/1/2/3+: ${s.steps.join('/')}`);
     L.push(`draw calls max ${s.calls.max} avg ${r0(s.calls.avg)}, triangles max ${k1(s.tris.max)} avg ${k1(s.tris.avg)}, programs ${s.programs}`);
     L.push(`speed avg ${r0(s.speed.avg * MPH)} max ${r0(s.speed.max * MPH)} mph; nearest car ${near(s.nearest.car)}, person ${near(s.nearest.ped)}`);
-    const head = 'worst frames (s ago, ms, steps, step ms, mph, map x z, tags):';
+    const head = 'worst frames (s ago, ms, steps, step ms, mph, map x z, tags, slowest part):';
     L.push(head);
     for (const w of s.worst) {
       if (w.ms <= SLOW_MS && L[L.length - 1] !== head) break;
-      L.push(` -${r1(w.ago)} ${r0(w.ms)} ${w.steps} ${r0(w.work)} ${r0(Math.abs(w.speed) * MPH)} ${r0(w.x)} ${r0(w.z)} ${tagNames(w.tags) || '-'}`);
+      L.push(` -${r1(w.ago)} ${r0(w.ms)} ${w.steps} ${r0(w.work)} ${r0(Math.abs(w.speed) * MPH)} ${r0(w.x)} ${r0(w.z)} ${tagNames(w.tags) || '-'} ${w.sys ? w.sys + ' ' + r0(w.sysMs) : '-'}`);
     }
     if (s.jumps.length) {
       L.push('jumps (s ago, kind, ft, mph, frame ms, map x z):');
