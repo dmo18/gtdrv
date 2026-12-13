@@ -1,3 +1,4 @@
+import {paintCode} from '../../src/core/custom.js';
 import * as original from 'lab-base';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -34,7 +35,9 @@ controls.minDistance=4;controls.maxDistance=18;
 const cars=(config.family?[next,original]:[next]).map(({HEAD,DATA},index)=>{
   const v=createVehicle(config.chassis,0,0);
   const model=decodeModel(HEAD,DATA);
-  const mesh=createVehicleMesh(v.spec,parseInt(index && config.priorPaint || config.paint,16));
+  const prior=index && config.priorPaint;
+  const color=parseInt(prior || config.paint,16);
+  const mesh=createVehicleMesh(v.spec,paintCode(color,prior?config.priorFinish:config.factoryFinish));
   updateVehicleMesh(mesh,v);
   const u=mesh.userData;
   u.body.geometry=model.body;

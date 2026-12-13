@@ -11,6 +11,7 @@ import {build} from 'esbuild';
 import {packParts} from "../../scripts/pack-model.mjs";
 import {decodeModel} from '../../src/render/authored.js';
 import {VEHICLE_SPECS} from '../../src/entities/vehicle.js';
+import {FINISHES} from '../../src/core/custom.js';
 import {wheelLayout} from '../../src/render/carbody.js';
 
 export async function runVehicle(id, reference) {
@@ -26,13 +27,15 @@ export async function runVehicle(id, reference) {
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});
   // Draw both meshes with one renderer, camera and lighting rig.
   const before=process.env.LAB_BEFORE;
-  let prior,priorPaint;
+  let prior,priorPaint,priorFinish;
+  const finish=cfg.factoryFinish??0;
+  assert.ok(Number.isInteger(finish) && FINISHES[finish],'Invalid factory finish');
   if(before){
     assert.ok(base && /^[a-f0-9]{16}$/.test(before),'Expected a cached V3 build hash');
     const scene=JSON.parse(read(join(folder,before,'scene.json')));
     assert.ok(scene.id===id && scene.chassis===cfg.chassis && scene.hash===before,'Incompatible baseline');
     prior=join(folder,before,id+'.gen.js');
-    priorPaint=scene.paint;
+    priorPaint=scene.paint; priorFinish=scene.factoryFinish??0;
   }
   const ref=reference||cfg.reference;
   const kit='scripts/car-lab/';
@@ -41,10 +44,10 @@ export async function runVehicle(id, reference) {
   const binary=base?null:[blender,...(process.env.PATH||'').split(delimiter).map(d=>join(d,blender))].find(f=>existsSync(f)&&statSync(f).isFile());
   const stamp=binary?realpathSync(binary)+statSync(binary).mtimeMs+':'+statSync(binary).size:null;
   const digest=createHash('sha256').update(chassis+process.version);
-  if(prior) digest.update(before+priorPaint).update(read(prior));
+  if(prior) digest.update(before+priorPaint+priorFinish).update(read(prior));
   for(const file of [config,dir+'/families.py',...(base?['src/render/models/'+base+'.gen.js']:[]),dir+'/surfaces.py',kit+'geometry.py',kit+'coachwork.py','scripts/blender/shoreline.py',
     'scripts/blender/kestrel.py',dir+'/shell.py',dir+'/fit.py',dir+'/view.js',dir+'/run.mjs',
-    'src/render/vehiclemats.js','src/render/solsticeFinish.js','src/render/vehiclemesh.js',
+    'src/core/custom.js','src/render/vehiclemats.js','src/render/solsticeFinish.js','src/render/vehiclemesh.js',
     'src/render/carbody.js','src/render/authored.js','src/entities/specialty.js',
     'src/entities/vehicle.js','scripts/pack-model.mjs','package-lock.json',...(ref?[ref]:[])]) digest.update(read(file));
   const hash=digest.digest('hex').slice(0,16),out=join(folder,hash),path=n=>join(out,n);
@@ -112,7 +115,7 @@ export async function runVehicle(id, reference) {
   write(path(generated),"export const HEAD="+JSON.stringify(head)+";export const DATA='"+b64+"';\n");
   report.gzipBytes=gzipSync(read(path(generated))).length;
   if(base) assert.ok(report.gzipBytes<200000,'Compressed model exceeds 200 KB');
-  save('scene.json',{...report,...cfg,priorPaint});
+  save('scene.json',{...report,...cfg,priorPaint,priorFinish});
   const result=await build({entryPoints:[dir+'/view.js'],bundle:true,minify:true,write:false,plugins:[{
     name:'car-lab',setup(b){
       b.onResolve({filter:/^lab-/},a=>({path:a.path==='lab-base'?(prior || (base?resolve('src/render/models/'+base+'.gen.js'):path(generated))):path(a.path==='lab-model'?generated:'scene.json')}));

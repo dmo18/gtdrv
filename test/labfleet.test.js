@@ -13,6 +13,7 @@ for (const [id, cfg] of Object.entries(LAB_FLEET)) {
   test(id+' approval registers the car, fallback, authored model and garage', async () => {
     const v=createVehicle(id,10,20), donor=createVehicle(cfg.base,10,20);
     assert.equal(v.spec.id,id);
+    assert.equal(v.spec.factoryFinish,cfg.factoryFinish);
     assert.equal(classOf(v.spec),classOf(donor.spec));
     assert.equal(engineFor(v),engineFor(donor));
     assert.ok(PARKED_MIX[cfg.district].includes(id));

@@ -23,7 +23,7 @@ for (const id of ids) {
   const info = await runVehicle(id);
   assert.ok(info.status === 'REVIEW' && info.drawCalls<=4 && info.gzipBytes<200000);
   copies.push([info.output,target]);
-  fleet[id] = {base:cfg.chassis,label:cfg.label,color:parseInt(cfg.paint,16),district:cfg.district};
+  fleet[id] = {base:cfg.chassis,label:cfg.label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
   if (!rows.includes('| '+target+' |')) {
     const anchor = rows.indexOf('| src/render/models/');
     assert.ok(anchor>=0,'Missing license table');

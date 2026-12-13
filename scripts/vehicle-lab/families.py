@@ -40,11 +40,14 @@ accent=metal if suv or muscle else trim
 def unit(a):
     return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1.e-10)
 
-def grid(rows,mat,flip=False,dst='body'):
+def grid(rows,mat,flip=False,dst='body',seam=None):
     """Continuous surface normals, split only at intentional trim boundaries."""
     a=np.asarray(rows,float)
     normals=unit(np.cross(np.gradient(a,axis=1),np.gradient(a,axis=0)))
     if flip: normals*=-1
+    if seam is not None:
+        # Match the deck tangent at the rolled front edge without welding trim.
+        normals[-1,:-1]=seam
     p=model[dst]
     def tris(v):
         q=np.stack((v[:-1,:-1],v[:-1,1:],v[1:,1:],v[:-1,:-1],v[1:,1:],v[1:,:-1]),2).reshape(-1,3,3)
@@ -95,7 +98,9 @@ def hood(x,z):
         y+=kit['ducktail']*ramp((-x-L+.29)/.29)*(1-ramp((t-.62)/.35))
         y+=kit['haunch']*flare(x)*(bell(t-.795,.168)-.94)
         y+=kit['powerDome']*ramp((x-.26)/.6)*ramp((L-x)/.73)*ramp((.52-t)/.21)
-        return y+.039*(1-t*t)-.043*ramp((t-.83)/.17)
+        # Continuous shoulder above the lamp, with space for the rolled nose.
+        y+=.047*ramp((x-L+.36)/.36)*ramp((t-.26)/.46)*(1-ramp((t-.88)/.12))
+        return y+.039*(1-t*t)-.029*ramp((t-.84)/.16)
     return belt(x)+.055+(.03+.035*muscle)*bell(t,.39)+.033*bell(t-.73,.13)-.12*max(0,t-.76)
 base=cfg['sill']
 R=r+.043
@@ -110,6 +115,7 @@ def flank(x,t,side):
     if kit:
         z-=side*.038*bell(x-.17,.81)*bell(t-.38,.21)
     return [bend(x,z),foot(x)*(1-t)+(belt(x)+.055)*t,z]
+seams={}
 stations=[0,.15,.32,.415,.52,.64,.74,.82,.91,.976] if kit else [0,.17,.33,.49,.62,.72,.82,.90,.96]
 for side in [-1,1]:
     rows=[[flank(x,t,side) for x in xs] for t in [0,.13,.38,.72,.92,1]]
@@ -153,9 +159,15 @@ for side in [-1,1]:
         row=[]
         for x in xs:
             z=side*t*(half(x)-.03)
-            row.append([bend(x,z),hood(x,z),z])
+            setback=.054*ramp((x-L+.16)/.16)*(1-t**12) if kit else 0
+            row.append([bend(x,z)-setback,hood(x,z),z])
         deck.append(row)
     grid(deck+[rows[-1]],paint,side>0)
+    if kit:
+        surface=np.array(deck+[rows[-1]])
+        tangent=surface[:,-1]-surface[:,-2]
+        across=np.gradient(surface[:,-1],axis=0)
+        seams[side]=unit(np.cross(tangent,across))[:-1]*(-side)
     # Door shut lines and inset handles.
     for x in ([-1.04,.04,.96] if suv else [-.79,.68]):
         line=np.array([flank(x,t,side) for t in [.12,.38,.72,.92,1]])
@@ -210,8 +222,25 @@ for end in [-1,1]:
             for f in stations:
                 z=side*f*(w-.03)
                 y=base+t*(hood(x,z)-base)
-                row.append(face(z,y,-.046*(1-t)**3-.024*t**12))
+                if kit and end>0:
+                    # Quarter round in profile fading to zero at the fender seam.
+                    blend=1-f**12
+                    y-=.042*blend*t**3
+                    row.append(face(z,y,-.046*(1-t)**3-.012*t**6))
+                else:
+                    row.append(face(z,y,-.046*(1-t)**3-.024*t**12))
             rows.append(row+[boundary])
+        if kit and end>0:
+            for angle in np.linspace(0,math.pi/2,5)[1:]:
+                strip=[]
+                for f in stations:
+                    z=side*f*(w-.03)
+                    k=1-f**12
+                    strip.append(face(z,hood(x,z)-.042*k*(1-math.sin(angle)),
+                                      -.054*k+(.054*k-.012)*math.cos(angle)))
+                rows.append(strip+[edge[-1]])
+            grid(rows,paint,side>0,seam=seams[side])
+            continue
         grid(rows,paint,side*end>0)
         cap=[[face(side*f*(w-.03),hood(x,side*f*(w-.03))) for f in stations]+[edge[-1]],rows[-1]]
         grid(cap,paint,side*end>0)
@@ -223,17 +252,26 @@ for end in [-1,1]:
         def duct(sections):
             for sign in ([1] if sections[0][0]<0 else [-1,1]):
                 ring=[(z,lo) for z,lo,hi in sections]+[(z,hi) for z,lo,hi in sections[::-1]]
-                ring.append(ring[0])
+                # Round each corner with a short quadratic arc.
+                smooth=[]
+                for j,v in enumerate(ring):
+                    corner=np.array(v)
+                    def inset(neighbor):
+                        delta=np.array(neighbor)-corner
+                        return corner+delta*min(.32,.025/max(1e-6,np.linalg.norm(delta)))
+                    a,b=inset(ring[j-1]),inset(ring[(j+1)%len(ring)])
+                    smooth.extend([a,(a+2*corner+b)/4,b])
+                smooth.append(smooth[0])
                 cz=(sections[0][0]+sections[-1][0])/2
                 cy=(sections[1][1]+sections[1][2])/2
                 def loop(scale,lift):
-                    return [face(sign*(cz+scale*(z-cz)),cy+scale*(y-cy),lift) for z,y in ring]
-                grid([loop(0,.012),loop(.86,.013)],dark,sign<0)
-                grid([loop(.86,.013),loop(.94,.041)],trim,sign<0)
-                grid([loop(.94,.041),loop(1,.044),loop(1.09,-.013)],paint,sign<0)
-        center=[(0,.193,.407),(.17,.193,.405),(.326,.197,.402),(.414,.211,.392),(.49,.359,.387)]
+                    return [face(sign*(cz+scale*(z-cz)),cy+scale*(y-cy),lift) for z,y in smooth]
+                grid([loop(0,.005),loop(.84,.006)],dark,sign<0)
+                grid([loop(.84,.006),loop(.94,.029)],trim,sign<0)
+                grid([loop(.94,.029),loop(.966,.032),loop(1,.029),loop(1.09,.008),loop(1.14,-.012)],paint,sign<0)
+        center=[(0,.193,.407),(.17,.193,.405),(.326,.197,.402),(.414,.211,.392),(.492,.352,.387)]
         duct([(-z,a,b) for z,a,b in center[:0:-1]]+center)
-        duct([(.53,.227,.39),(.591,.21,.416),(.74,.204,.443),(.763,.236,.406)])
+        duct([(.539,.247,.378),(.578,.209,.399),(.736,.208,.422),(.762,.252,.39)])
         for sign in [-1,1]:
             def blade(a,b,y,size,mat,lift=.02,slope=0,dst='body'):
                 panel(sorted([(sign*z,y+slope*(z-a),y+slope*(z-a)+size) for z in np.linspace(a,b,9)]),mat,lift,dst)
@@ -241,24 +279,35 @@ for end in [-1,1]:
                 blade(0,.413,y,.009,trim)
             for y in [.25,.303,.356]:
                 blade(.58,.735,y,.014,rim,.026,.1)
-            # Swept lamp pockets, projector bezels and a hooked light guide.
-            pocket=[(.35,.481,.494),(.47,.461,.539),(.665,.474,.559),(.751,.5,.553),(.765,.527,.54)]
+            # One swept housing with a continuous eyebrow, recessed projector
+            # cups, polished rings and a domed optical core.
+            pocket=[(.295,.473,.483),(.39,.451,.526),(.495,.448,.551),
+                    (.68,.46,.585),(.734,.482,.588),(.766,.546,.578)]
             outline=[(z,lo) for z,lo,hi in pocket]+[(z,hi) for z,lo,hi in pocket[::-1]]
             outline.append(outline[0])
-            def bezel(d):
-                return [face(sign*z,y,d) for z,y in outline]
-            grid([bezel(-.039),bezel(.013)],trim,sign>0)
-            panel(sorted([(sign*z,lo,hi) for z,lo,hi in pocket]),dark,.013)
-            blade(.395,.751,.489,.014,light,.021,.159,'lamps')
-            blade(.714,.751,.509,.012,light,.021,.9,'lamps')
-            for z in np.linspace(.691,.518,kit['projectors']):
-                y=.489+.103*(z-.518)
-                for radius,lift,mat in [(.024,.017,metal),(.021,.019,glass),(.011,.023,light)]:
-                    panel([(sign*z+radius*math.sin(a),y-radius*math.cos(a),y+radius*math.cos(a))
-                           for a in np.linspace(-1.57,1.57,13)],mat,lift,'lamps' if mat==light else 'body')
+            def bezel(scale,d):
+                return [face(sign*(.562+(z-.562)*scale),.514+(y-.514)*scale,d) for z,y in outline]
+            grid([bezel(.97,.009),bezel(1,.018),bezel(1.05,.016),bezel(1.09,-.02)],paint,sign<0)
+            grid([bezel(.86,.001),bezel(.97,.009)],trim,sign<0)
+            grid([bezel(0,.002),bezel(.87,.002)],dark,sign<0)
+            # Light guide wraps the outer corner and returns under the optics.
+            guide=[(.35,.488),(.413,.524),(.665,.569),(.736,.57),(.706,.491),(.64,.481)]
+            grid([[face(sign*(z+dz),y+dy,.02) for (z,y),(dz,dy) in zip(guide,offsets)]
+                  for offsets in [[(0,0)]*6,[(0,-.006),(0,-.014),(0,-.014),(-.022,-.014),(-.01,.012),(0,.006)]]],light,sign<0,'lamps')
+            count=kit['projectors']
+            for z in np.linspace(.63,.478,count) if count>1 else [.566]:
+                y=.489+.108*(z-.478)
+                def lens(radius,lift):
+                    return [face(sign*(z+radius*math.cos(t)),y+radius*math.sin(t),lift)
+                            for t in np.linspace(0,math.tau,17)]
+                grid([lens(.036,.003),lens(.031,.012),lens(.027,.014)],metal,sign>0)
+                grid([lens(.027,.014),lens(.022,.005),lens(.016,.013)],(4,[.04,.085,.145]),sign>0)
+                grid([lens(.016,.013),lens(.01,.016),lens(0,.017)],light,sign>0,'lamps')
             # Two swept metal inlays above the grille.
             blade(.001,.071,.429,.014,metal,.011,.25)
-        band(-.783,.783,.151,.047,dark,.042)
+        # Continuous splitter wraps into both corner vents.
+        grid([[face(z,base+dy+.02*(z/.79)**4,depth) for z in np.linspace(-.79,.79,39)]
+              for dy,depth in [(0,.014),(.008,.045),(.036,.045),(.056,-.018)]],dark,True)
         continue
     if front and sports:
         for sign in [-1,1]:

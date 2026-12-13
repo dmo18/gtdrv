@@ -9,7 +9,7 @@ From the root with Node and Python 3, use NumPy and Chromium for these presets. 
 
 Copy one JSON preset in scripts/asset-lab/vehicles and match the filename to the new id. Keep its family and chassis pairing. Serein R uses sports, Cinder 440 uses muscle and Meridian LX uses suv. Review build/ID-lab/comparison.jpg against the donor and inspect review.html. Force two builds with LAB_REBUILD=1 and compare packed bytes.
 
-For an American fastback copy serein.json. The optional exotic performance package exposes haunch height (0 to 0.09 m), powerDome (0 to 0.1 m), ducktail (0 to 0.09 m), extractors (1 to 6) and projectors (1 to 3). Keep all five fields together. Remove performance to use standard trim.
+For an American fastback copy serein.json. The optional exotic performance package exposes haunch height (0 to 0.09 m), powerDome (0 to 0.1 m), ducktail (0 to 0.09 m), extractors (1 to 6) and projectors (1 to 3). Keep all five fields together. The optional top-level factoryFinish uses the game finish index in src/core/custom.js for preview and promotion (0 gloss, 1 metallic, 4 pearl). Remove performance to use standard trim.
 
 To compare passes, save the baseline key before editing the preset or generator. The second command uses the cached model and paint under the new camera and lighting. Inspect build/serein-lab/comparison.jpg. Keep both builds in the same worktree.
 
