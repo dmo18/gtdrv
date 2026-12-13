@@ -524,6 +524,9 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-cool { display: none; position: absolute; left: 0; top: 25px; width: 150px; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.6); overflow: hidden; }
 .rw-cooling .rw-cool { display: block; }
 .rw-coolfill { height: 100%; width: 100%; background: #6fd18b; transform-origin: left; transform: scaleX(0); }
+.rw-busting .rw-cool { height: 6px; top: 25px; box-shadow: 0 0 0 1px rgba(255, 111, 97, 0.7); }
+.rw-busting .rw-coolfill { background: #ff6f61; animation: rw-bustpulse 0.5s steps(1, end) infinite; }
+@keyframes rw-bustpulse { 50% { background: #ffd24a; } }
 
 /* score and combo: right aligned, left of the pause button */
 .rw-tr { position: absolute; right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 8px); width: 160px; }

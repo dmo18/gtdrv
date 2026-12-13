@@ -4,6 +4,16 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.7 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
+Still wrong:
+- Not tried on a phone. Checked in node (the chase and catch tests on the South Beach and Miami Beach maps) and in headless Chromium for the smoke run; the new meter's look was not screenshotted.
+- Ramming at 3 stars and up is unchanged (about 4 s in every 7): a softer rhythm changed the seeded chase sims enough to fail them, so it is left for a playtest to call.
+What:
+- A bust meter (src/core/heat.js updateCatch, `heat.bust` 0..1) under the stars: a coral bar that fills while the police have you stopped and drains (2 s from full) once you get moving. Was a hidden 2.5 s clock that reset; now 4.5 s beside a police car, 6 s cornered by two units, 2.5 s on foot within reach (was instant). A first fill says "Keep moving or get busted!"; a near-full meter that drains away says "Slipped free!" (event `bustSlip`).
+- No catch at all in the first 6 s of a chase (`CHASE_GRACE`).
+- Easier escapes: out of sight 9 / 13 / 18 / 23 / 28 s per star (was 12 / 18 / 25 / 32 / 40), lying low counts double (was 1.5), and a glimpse costs 3 s of escape progress a second instead of all of it. The street event heat escape uses the same seconds.
+- Slower climb: each star waits 8 / 12 / 16 / 20 s after the last (was 4 s each), so five stars take about a minute of mayhem instead of 16 s.
+
 ## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
 Still wrong:
 - Not tried on a phone. Checked in node: a honked-at truck on a two-way street moves about 0.7 m to the curb, stops, waits for the player to go by and drives on (test/yield.test.js); every traffic and siren test passes.

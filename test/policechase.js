@@ -168,7 +168,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     h.level = level;
     h.unseen = 0;
     h.points = 0;
-    h.bustTime = 0;
+    h.bust = 0;
     h.grace = 99;
     driveStep(dr, car, DT, dctx);
     const p = game.player;
@@ -441,7 +441,7 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
     game.world.time = dctx.time = game.time;
     const h = sys.heat;
     if (phase === -1) {
-      h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
+      h.level = level; h.unseen = 0; h.points = 0; h.bust = 0; h.grace = 99;
       driveStep(dr, car, DT, dctx);
       if (k >= nDrive && k % 6 === 0) {
         for (const v of sys.cars) {
@@ -454,7 +454,7 @@ export function runStop({ region = 'south-beach', level = 1, seed = 1, foot = fa
     } else if (phase === 0) {
       // Brake to a stop (the stars still held while braking).
       car.controls = stopCtl;
-      h.level = level; h.unseen = 0; h.points = 0; h.bustTime = 0; h.grace = 99;
+      h.level = level; h.unseen = 0; h.points = 0; h.bust = 0; h.grace = 99;
       // With `recheck`, the premise (a unit stopFrom to 60 m off, in sight)
       // is checked again once at rest: the braking can carry the car round a corner, out of
       // sight, or let a unit run up beside it. The run drives on to pick

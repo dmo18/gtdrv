@@ -69,7 +69,7 @@ export function dashTargets(meters) {
 export const dashLimit = (targets) => Math.min(90, Math.round(targets.bronze * DASH_OVER));
 
 // Heat escape: the seconds out of sight the level needs, plus a margin.
-export const HEAT_COOL = [0, 12, 18, 25], HEAT_MARGIN = [12, 26, 45], HEAT_LIMIT = 90;
+export const HEAT_COOL = [0, 9, 13, 18], HEAT_MARGIN = [12, 26, 45], HEAT_LIMIT = 90;
 // A heat escape lets the stars climb one above the gate's (the speeding and
 // the rams of a chase must not make the bronze time out of reach).
 export const heatCeiling = (level) => Math.min(4, Math.max(1, level | 0) + 1);

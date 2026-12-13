@@ -27,11 +27,11 @@ test('heat rules: violence points add up to level 5 at most, each step after the
   const f = { violence: 0, seenByPolice: true, inCar: false };
   updateHeat(heat, DT, { ...f, violence: VIOLENCE.officerDown });
   assert.equal(heat.level, 1);
-  for (let k = 0; k < 60 * 40; k++) updateHeat(heat, DT, { ...f, violence: k % 30 === 0 ? 1 : 0 });
+  for (let k = 0; k < 60 * 70; k++) updateHeat(heat, DT, { ...f, violence: k % 30 === 0 ? 1 : 0 });
   assert.equal(heat.level, MAX_HEAT);
   assert.equal(MAX_HEAT, 5);
-  assert.equal(COOLDOWN[4], 32);
-  assert.equal(COOLDOWN[5], 40);
+  assert.equal(COOLDOWN[4], 23);
+  assert.equal(COOLDOWN[5], 28);
   assert.equal(updateHeat(heat, DT, { ...f, violence: NaN }), null);
 });
 

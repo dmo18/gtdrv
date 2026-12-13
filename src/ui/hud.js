@@ -400,7 +400,7 @@ export function createHud(root) {
   // cached last values (undefined forces the first write)
   const last = {
     mode: undefined, speed: undefined, speedWide: false,
-    score: undefined, pending: undefined, combo: undefined, wanted: undefined, cool: undefined, district: undefined, clock: undefined,
+    score: undefined, pending: undefined, combo: undefined, wanted: undefined, cool: undefined, busting: false, district: undefined, clock: undefined,
     veh: undefined, prompt: null, health: undefined, meter: undefined, meterOn: undefined, meterCraft: undefined,
     fx: undefined, boost: undefined, boostOn: undefined, boostLock: undefined,
     objOn: undefined, objAngle: 1e9, objDist: undefined,
@@ -474,11 +474,18 @@ export function createHud(root) {
       wantedEl.setAttribute('aria-label', 'Police attention: ' + (stars > 0 ? stars + ' of ' + BADGES + ' stars' : 'none'));
       stack.setWanted(stars > 0);
     }
-    const cool = stars > 0 && s.cooling > 0 ? Math.round(Math.min(1, s.cooling) * 50) : 0;
-    if (cool !== last.cool) {
+    // The bar under the stars: the bust meter (coral) while the police have
+    // the player pinned, else the escape clock (green).
+    const bust = stars > 0 && s.busting > 0 ? Math.max(1, Math.round(Math.min(1, s.busting) * 50)) : 0;
+    const cool = bust > 0 ? bust : stars > 0 && s.cooling > 0 ? Math.round(Math.min(1, s.cooling) * 50) : 0;
+    if (cool !== last.cool || (bust > 0) !== last.busting) {
       last.cool = cool;
       coolFill.style.transform = 'scaleX(' + (cool / 50).toFixed(2) + ')';
       wantedEl.classList.toggle('rw-cooling', cool > 0);
+      if ((bust > 0) !== last.busting) {
+        last.busting = bust > 0;
+        wantedEl.classList.toggle('rw-busting', last.busting);
+      }
     }
     if (s.health !== last.health) {
       last.health = s.health;

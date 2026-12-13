@@ -1223,6 +1223,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     h.wanted = p.wanted;
     h.stars = game.police ? game.police.stars : p.wanted;
     h.cooling = game.police ? game.police.heat.cooldown : 0;
+    h.busting = game.police ? game.police.heat.bust : 0;
     h.boost = p.vehicle && p.vehicle.kind !== 'tank' && p.vehicle.boostMeter >= 0 ? p.vehicle.boostMeter : -1;
     // Speed lines (ui/hud.js rw-speedlines): the boost's, and a car's own from 40 mph up (core/speedsense.js).
     const sl = p.vehicle && p.vehicle.kind === 'car' && game.progress.settings.reduceMotion !== true ? speedLines(p.vehicle.speed) : 0;
