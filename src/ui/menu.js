@@ -18,6 +18,7 @@ import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance,
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
 import { PAINTS, STORY_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
+import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
@@ -944,7 +945,7 @@ export function createMenu(root, game, economy) {
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
       // HUD size (core/hudsize.js, 0.49.0): how big the buttons, the wheel and the HUD pills are drawn.
-      body.appendChild(segRow('HUD size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], s.hudSize || 'small', 'hudSize', (v) => { settings().hudSize = v; commit(); render(); }));
+      body.appendChild(segRow('HUD size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], s.hudSize || DEFAULT_HUD_SIZE, 'hudSize', (v) => { settings().hudSize = v; commit(); render(); }));
       const qRow = segRow('Graphics quality', [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']], s.quality, 'quality', (v) => { settings().quality = v; settings().qualityChosen = true; commit(); render(); });
       // The tier drawn now (render/graphics.js): the adaptive resolution and
       // shed detail move it under the chosen setting.

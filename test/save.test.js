@@ -19,7 +19,7 @@ test('round trip keeps valid progress', () => {
   p.medals = { race1: 'gold', seen_docks: 'bronze', hint_car: 'bronze' };
   p.bestTimes = { race1: 61.5 };
   p.stats = { distance: 5000.5, flights: 2, races: 3 };
-  p.settings = { master: 0.3, invertPitch: true, leftHanded: true, quality: 1.25, police: false, steering: 'tilt', steerSensitivity: 1.25, handling: 'sim', handlingV: 2, hud: 'full', hudSize: 'medium' };
+  p.settings = { master: 0.3, invertPitch: true, leftHanded: true, quality: 1.25, police: false, steering: 'tilt', steerSensitivity: 1.25, handling: 'sim', handlingV: 2, hud: 'full', hudSize: 'small', hudSizeV: 2 };
   const s = memory();
   assert.equal(saveProgress(s, p), true);
   assert.deepEqual(loadProgress(s), p);
@@ -51,7 +51,7 @@ test('version 1 save migrates: money x 10 is the total, medals, times, stats, se
   assert.deepEqual(p.bestTimes, v1.bestTimes);
   assert.deepEqual(p.stats, v1.stats);
   // Settings kept (Sim stays Sim); the handling marker of 0.39.0 is added.
-  assert.deepEqual(p.settings, { ...v1.settings, handlingV: 2, hudSize: 'small' });
+  assert.deepEqual(p.settings, { ...v1.settings, handlingV: 2, hudSize: 'medium', hudSizeV: 2 });
   // Migrated once: saving writes version 3 and loading it again changes nothing.
   const s = memory(JSON.stringify(v1));
   saveProgress(s, loadProgress(s));
@@ -128,7 +128,7 @@ test('field checks', () => {
   assert.deepEqual(p.medals, { b: 'gold' });
   assert.deepEqual(p.bestTimes, { c: 12 });
   assert.deepEqual(p.stats, { distance: 0, flights: 4, races: 0 });
-  assert.deepEqual(p.settings, { master: 1, invertPitch: false, leftHanded: true, quality: 1, police: true, steering: 'wheel', steerSensitivity: 1.5, handling: 'real', handlingV: 2, hud: 'minimal', hudSize: 'small' });
+  assert.deepEqual(p.settings, { master: 1, invertPitch: false, leftHanded: true, quality: 1, police: true, steering: 'wheel', steerSensitivity: 1.5, handling: 'real', handlingV: 2, hud: 'minimal', hudSize: 'medium', hudSizeV: 2 });
 });
 
 test('prototype pollution is ignored', () => {

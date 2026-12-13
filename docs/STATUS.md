@@ -14,6 +14,15 @@ What:
 - Found: the kit's `END_CREASE` folds the Brigham's tail cap out 0.4 m, so the patrol car does not use it.
 - Gate scene b1b (Normal): 313k triangles, unchanged.
 - Shots: /mnt/project-files/car-looks-0.51/.
+## 0.50.1 (2026-12-13): HUD sizes retuned to touch target guidance (owner: "a little overkill ... a few might be a little too small")
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium at 568x320, 667x375 and 844x390 (shots), touch tests at 748x360, 748x285 and 915x412 (Medium and Small, 309/309 each).
+- The painted share at 568x320 is 32.1 percent at the new default (25.5 at the old Small, 40.9 at Large); the wheel counts as its whole square box. The road center stays clear (0 percent with the fan closed).
+What:
+- Medium is the new default (k 0.9, t 0.95). The smallest buttons (MORE, BOOST, pause, the fan cells) draw 43 px with a 50 px hit box (was 36 and 42); the pedals 50 by 65 at 568x320 (was 42 by 54). Small is less small (40 px faces, 49 px hit). Large is unchanged. Rules in docs/UI.md "Sizing rules (0.50.1)", `MIN_TARGET_PX` 48 in `src/core/hudsize.js` (Material 48 dp, Apple 44 pt).
+- Text: button labels never under 10 px (was 8.5), the ammo count 10 px (was 8.3), street name, distance left and mph never under 11 px (were 9.5), combo and clock never under 12.
+- A save from 0.49.0 to 0.50.0 still on Small (the old default) moves to Medium once (`hudSizeV`, core/save.js).
+- Shots: /mnt/project-files/hud-size-0.49.2/. `scripts/hud-size-shots.mjs --audit` prints every control's face and hit box and every text's drawn size.
 
 ## 0.50.0 (2026-12-11): car looks, an armored SWAT truck (owner: "ugly British Matchbox cars", "your SWAT car looks like something from a Benny Hill movie")
 Still wrong:
