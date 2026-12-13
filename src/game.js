@@ -432,6 +432,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   const occupants = createOccupants(game);
   game.occupants = occupants;
   const exitSpot = { x: 0, z: 0, ok: false };
+  // Further out a boat looks for a dock, a ramp or the shore to step onto (m past the usual step).
+  const BOAT_EXIT_REACH = [1.2, 2.4, 3.6];
   const uiModeFor = (kind) => kind;
 
   // Nearest safe standing spot on land: walk a line from the given
@@ -535,15 +537,20 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       hud.toast(v.y > 0.6 ? 'Land first' : 'Slow down to get out', 1.5);
       return false;
     }
-    const rolling = Math.abs(v.speed) > 1;
+    const boat = v.kind === 'boat';
+    let rolling = Math.abs(v.speed) > 1;
     exitPosition(v, game.world, exitSpot);
-    if (!exitSpot.ok && (v.wrecked || v.kind === 'plane' || v.kind === 'heli')) {
-      // Stranded (ditched at sea, wrecked boat): a rescue back to dry land.
+    // A boat stopped a few strides off a dock, a ramp or the shore: step
+    // across onto it (BOAT_EXIT_REACH, D 2026-12-13: "you can't get out").
+    for (let i = 0; boat && !exitSpot.ok && i < BOAT_EXIT_REACH.length; i++) exitPosition(v, game.world, exitSpot, BOAT_EXIT_REACH[i]);
+    if (!exitSpot.ok && (boat || v.wrecked || aircraft)) {
+      // Out on open water (or ditched, wrecked): swim to the nearest dry land.
       findRescueSpot(v.x, v.z, exitSpot);
-      hud.toast('Rescued! Back on dry land.', 2.5);
+      hud.toast(boat && !v.wrecked ? 'Swam to shore' : 'Rescued! Back on dry land.', 2.5);
+      rolling = false;
     }
     if (!exitSpot.ok) {
-      hud.toast(v.kind === 'boat' ? 'Pull up to a pier to get out' : 'No room to get out here', 2);
+      hud.toast('No room to get out here', 2);
       return false;
     }
     v.driver = null;
@@ -1005,7 +1012,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       else stepWalker(w, input, dt, (game.interiors && game.interiors.world) || game.world, game.camHeading); // SB:D2 a room is its own small world
       p.x = w.x;
       p.z = w.z;
-      p.y = w.up ? w.y : 0; // on a landmark stair or terrace
+      p.y = w.up || w.ramp ? w.y : 0; // on a landmark stair or terrace, or a stunt ramp
       p.heading = w.heading;
       const up = !w.life || w.life === 'ok';
       const rooms = game.interiors; // SB:D2 a shop door or counter takes ENTER before a car does
@@ -1161,7 +1168,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
       camTarget.x = w.px + (w.x - w.px) * alpha;
       camTarget.z = w.pz + (w.z - w.pz) * alpha;
-      camTarget.y = w.up ? w.y : 0;
+      camTarget.y = w.up || w.ramp ? w.y : 0;
       camTarget.heading = w.heading;
       camTarget.pitch = 0;
       camTarget.roll = 0;
