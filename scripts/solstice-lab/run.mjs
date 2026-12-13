@@ -14,10 +14,24 @@ const dir='scripts/solstice-lab', folder=resolve('build/solstice-lab');
 mkdirSync(folder,{recursive:true});
 const config=join(dir,'solstice.json'), cfg=JSON.parse(read(config)), id=cfg.id;
 assert.equal(id,'solstice');
+const spec=VEHICLE_SPECS[id],{wr,ax,az,tw}=wheelLayout(spec);
+const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length});
+const kit='scripts/car-lab/';
 const model=folder+'/shell.json';
+const blender=process.env.BLENDER||'blender';
+const python=process.env.PYTHON||'python3';
+const version=execFileSync(blender,['--version']).toString().split('\n')[0];
+const numpy=execFileSync(python,['-c','import numpy; print(numpy.__version__)']).toString();
+const shellHash=createHash('sha256').update(chassis+version);
+for(const file of [config,dir+'/shell.py',kit+'geometry.py','scripts/blender/shoreline.py','scripts/blender/kestrel.py']) shellHash.update(read(file));
+const key=shellHash.digest('hex'), stamp=folder+'/shell.key';
+if(!existsSync(model)||!existsSync(stamp)||read(stamp,'utf8')!==key){
+  execFileSync(blender,['-b','-t','5','--python-exit-code','1','-P',dir+'/shell.py','--','--fast','--out',model,'--chassis',chassis]);
+  write(stamp,key);
+}
 const ref=process.argv[2] || 'scripts/car-lab/concept.png';
-const digest=createHash('sha256');
-for(const path of [config,model,dir+'/fit.py',dir+'/run.mjs',dir+'/view.js','src/render/vehiclemats.js','src/render/vehiclemesh.js','src/render/authored.js','src/entities/specialty.js','scripts/pack-model.mjs',ref]){
+const digest=createHash('sha256').update(key+numpy);
+for(const path of [config,model,kit+'coachwork.py','src/render/solsticeFinish.js',dir+'/fit.py',dir+'/run.mjs',dir+'/view.js','src/render/vehiclemats.js','src/render/vehiclemesh.js','src/render/authored.js','src/entities/specialty.js','scripts/pack-model.mjs',ref]){
   if(!existsSync(path) && path===ref && !process.argv[2]) continue;
   digest.update(read(path));
 }
@@ -30,7 +44,7 @@ const publish=()=>{
   console.log(JSON.parse(read(path('report.json'))).summary);
 };
 if(['report.json','review.html','comparison.jpg','solstice.gen.js'].every(n=>existsSync(path(n)))){publish();process.exit(0);}
-execFileSync(process.env.PYTHON||'python3',[dir+'/fit.py',out,config,model],{env:{...process.env,OPENBLAS_NUM_THREADS:'1'}});
+execFileSync(process.env.PYTHON||'python3',[dir+'/fit.py',out,config,model,chassis],{env:{...process.env,OPENBLAS_NUM_THREADS:'1'}});
 const report=JSON.parse(read(path('fit.json')));
 const candidate=JSON.parse(read(path('candidate.json')));
 const {head,bytes}=packParts(candidate), b64=Buffer.from(bytes).toString('base64');
@@ -43,9 +57,8 @@ for(const [name,g] of Object.entries(decoded)){
 
   g.computeBoundingBox();
 }
-const spec=VEHICLE_SPECS[id],{wr,ax,az,tw}=wheelLayout(spec);
 const b=decoded.body.boundingBox;
-assert.ok(Math.abs(b.max.x-b.min.x-spec.length)<.09 && b.max.y<spec.height+.06 && b.max.y>1.1,'Body outside chassis envelope');
+assert.ok(Math.abs(b.max.x-b.min.x-spec.length)<.09 && (cfg.openRoof ? b.max.y>=cfg.heightRange[0] && b.max.y<=cfg.heightRange[1] : Math.abs(b.max.y-spec.height)<.06),'Body outside chassis envelope');
 assert.ok(Math.abs(decoded.wheel.boundingBox.max.y-wr)<.002);
 
 assert.ok(decoded.lamps.boundingBox.min.x < -2 && decoded.lamps.boundingBox.max.x>2);
@@ -57,6 +70,7 @@ for(let i=0;i<p.count;i++){
   if(z>az-tw/2 && z<az+tw/2 && Math.hypot(x-ax,y-wr)<wr-.005 &&
     decoded.body.attributes.aCls.getX(i)===0) intrusions++;
 }
+assert.ok(p.count>1500 && Math.max(b.max.z,-b.min.z)<spec.width*.55,'Body collapsed or disconnected trim');
 assert.equal(intrusions,0,'Painted body enters the tire envelope');
 assert.match(cfg.paint,/^[0-9a-f]{6}$/i);
 report.triangles=tris;report.bytes=bytes.length;report.hash=hash;
@@ -90,10 +104,11 @@ try{
   const shots=await page.evaluate(()=>window.captureLab());
   assert.equal(errors.length,0,errors.join(' '));
   report.drawCalls=shots[1].calls-1;
+  assert.ok(report.drawCalls<=cfg.drawLimit);
   assert.equal(shots[0].calls,shots[1].calls);
   assert.ok(shots.every(s=>s.triangles>=tris && s.image.length>5000));
   assert.notEqual(shots[1].image,shots[3].image);
-  const refRow=existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-945px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
+  const refRow=existsSync(ref)?'<header>01 &nbsp; CONCEPT</header><section><img style="margin-top:-'+cfg.cropTop+'px" src="data:image/png;base64,'+read(ref).toString('base64')+'"></section>':'';
   const img=i=>'<img src="'+shots[i].image+'">';
   await page.setContent(`<style>*{margin:0}body{background:#19182b;color:white;font:bold 18px Arial}header{padding:12px 20px;letter-spacing:2px}img{width:100%;display:block}section{height:${cfg.referenceHeight}px;overflow:hidden}aside{display:flex}aside div{width:50%}</style>
   ${refRow}<header>02 &nbsp; SOLSTICE RS &nbsp; / &nbsp; GAME MODEL IN STUDIO LIGHTING</header>${img(1)}<aside><div>${img(2)}</div><div>${img(3)}</div></aside>`);

@@ -1,1 +1,11 @@
-{"id":"solstice","referenceWidth":1122,"referenceHeight":464,"triangleLimit":42000,"paint":"d4523a"}
+{
+  "id":"solstice", "paint":"d4523a", "triangleLimit":42000, "drawLimit":4,
+  "referenceWidth":1122, "referenceHeight":464, "cropTop":945,
+  "openRoof":true, "heightRange":[1.1,1.28],
+  "shape":{"waist":0.042,"tuck":0.145,"frontCrown":0.17,"rearCrown":0.182,"hood":0.05,"noseTaper":0.399,"sill":0.166},
+  "lights":{"center":[2.159,0.722,0.639],"radius":0.13,"yaw":0.36,"tilt":0.49},
+  "grille":{"width":1.065,"height":0.222,"bars":8,"center":0.389},
+  "wheels":{"laces":32,"wall":[0.271,0.300]},
+  "camera":{"distanceInLengths":1.50,"elevation":0.068,"azimuth":0.589,"margin":0.022},
+  "landmarks":[[580,349],[1029,295],[74,239],[434,238]]
+}

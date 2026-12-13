@@ -60,7 +60,7 @@ test('specialty paint is limited to the factory look on physical materials', asy
   const { setPaintQuality, paintMaterial, ownPaintMaterial, releaseMaterial } = await import('../src/render/vehiclemats.js');
   setPaintQuality(true);
   try {
-    for (const [id, key] of [['vesper','vesperDetail'], ['outlaw','outlawCherry']]) {
+    for (const [id, key] of [['vesper','vesperDetail'], ['outlaw','outlawCherry'], ['solstice','solsticeCoral']]) {
       const car = createVehicle(id, 0, 0);
       const mesh = createVehicleMesh(car.spec, car.color);
       const ud = mesh.userData;

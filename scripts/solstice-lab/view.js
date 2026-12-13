@@ -9,11 +9,11 @@ import {decodeModel,withShadow} from '../../src/render/authored.js';
 import * as next from 'lab-model';
 import config from 'lab-config';
 
-const {referenceWidth:W,referenceHeight:H,camera:[a,e,d,f,ox,oy]}=config;
+const {referenceWidth:W,referenceHeight:H}=config;
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(W,H,false);
 renderer.toneMapping=T.ACESFilmicToneMapping;
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(360/Math.PI*Math.atan(H/(2*f)),W/H,.1,80);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(360/Math.PI*Math.atan(H/(2*config.views[1][3])),W/H,.1,80);
 const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
 setPaintQuality(true);
 setCarGloss(2);
@@ -30,7 +30,8 @@ document.querySelector('main').append(canvas);
 const controls=new OrbitControls(cam,canvas);
 controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Math.PI/2-.01;
 controls.minDistance=4;controls.maxDistance=18;
-const meshes=[next].map(({HEAD,DATA})=>{
+{
+  const {HEAD,DATA}=next;
   const v=createVehicle(config.id,0,0);
   const model=decodeModel(HEAD,DATA);
   const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
@@ -41,18 +42,17 @@ const meshes=[next].map(({HEAD,DATA})=>{
   u.lampLevels[0].geometry=model.lamps;
   u.wheelLevels[0].geometry=model.wheel;
   scene.add(mesh);
-  return mesh;
-});
+}
 function draw(){renderer.render(scene,cam);}
-function show(i,angle=a,el=e){
-  meshes.forEach((m,j)=>m.visible=j===0);
-  cam.position.set(Math.cos(angle)*Math.cos(el),Math.sin(el),-Math.sin(angle)*Math.cos(el)).multiplyScalar(angle===a?d:d*1.26).add(controls.target);
-  if(angle===a) cam.setViewOffset(W,H,W/2-ox,H/2-oy,W,H);
-  else cam.clearViewOffset();
+function show(i){
+  const [angle,el,dist,focal,cx,cy]=config.views[i];
+  cam.position.set(Math.cos(angle)*Math.cos(el),Math.sin(el),-Math.sin(angle)*Math.cos(el)).multiplyScalar(dist).add(controls.target);
+  cam.fov=360/Math.PI*Math.atan(H/(2*focal));
+  cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
   controls.update();draw();
 }
 controls.addEventListener('change',draw);
-const views=[[0,.13,.075],[1],[1,Math.PI/2,.1],[1,Math.PI-.89,.21]];
+const views=config.views.map((_,i)=>[i]);
 for(const [i,b] of [...document.querySelectorAll('button')].entries()){
   b.onclick=()=>show(...views[i]);
 }

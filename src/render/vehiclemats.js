@@ -1,3 +1,4 @@
+import { finish as solsticeFinish } from './solsticeFinish.js';
 import { finish as vesperFinish } from './vesperFinish.js';
 import { finish as outlawFinish } from './outlawFinish.js';
 // Shared vehicle materials. One patched PBR material draws a whole car
@@ -440,6 +441,7 @@ export function setPaintQuality(physical) {
 
 const paintCache = new Map();
 function factoryDetail(code, spec) {
+  if (usePhysical && spec?.id === 'solstice' && code === spec.colors[0]) return solsticeFinish;
   if (!usePhysical || !spec?.factoryFinish || code !== paintCode(spec.colors[0], spec.factoryFinish)) return null;
   return spec.id === 'vesper' ? vesperFinish : spec.id === 'outlaw' ? outlawFinish : null;
 }
