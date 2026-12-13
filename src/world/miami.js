@@ -3272,7 +3272,11 @@ export function createMiamiCity(data, opts = {}) {
   // ---- 3. Airfield islet and causeway (citygen's layout, placed here). ----
   // Only where the region holds the islet and the street it leaves from
   // (Downtown and North share Gullwing); elsewhere there is none.
-  const AF = S.airfield;
+  // A region may carry its own airfield (South Beach: an invented airstrip
+  // islet in the bay, owner choice 2026-12-13). `flip`: the islet lies WEST
+  // of the street it leaves from, so the layout is mirrored east to west.
+  const AF = (region && region.airfield) || S.airfield;
+  const FLIP = !!(AF && AF.flip);
   const IW = 300;
   const hasAirfield = !!AF && inRegion(region, AF.x, AF.z) && inRegion(region, AF.isletX0, AF.z - 205) && inRegion(region, AF.isletX1, AF.z - 205 + IW);
   // Anchor: the shore end of the street the causeway leaves from.
@@ -3283,17 +3287,19 @@ export function createMiamiCity(data, opts = {}) {
   let gate = null;
   const extraLand = [];
   if (islet) {
-    gate = { id: nodes.length, i: -1, j: -1, x: islet.x0 + 60, z: anchor.z, hx: roadHalf, hz: roadHalf, edges: [], signal: false, stop: false, blade: false, signalSrc: '' };
+    gate = { id: nodes.length, i: -1, j: -1, x: FLIP ? islet.x1 - 60 : islet.x0 + 60, z: anchor.z, hx: roadHalf, hz: roadHalf, edges: [], signal: false, stop: false, blade: false, signalSrc: '' };
     nodes.push(gate);
-    const L = gate.x - anchor.x;
+    const L = Math.abs(gate.x - anchor.x);
     const P = causewayProf;
     edges.push({
-      id: edges.length, a: anchor.id, b: gate.id, horizontal: true, width: P.width, avenue: false, length: L, ux: 1, uz: 0, causeway: true, bridge: false, oneway: false, cls: 'causeway', name: 'Gullwing Causeway',
+      id: edges.length, a: FLIP ? gate.id : anchor.id, b: FLIP ? anchor.id : gate.id, horizontal: true, width: P.width, avenue: false, length: L, ux: 1, uz: 0, causeway: true, bridge: false, oneway: false, cls: 'causeway', name: AF.causeway || 'Gullwing Causeway',
       lanesF: P.lanesF, lanesB: P.lanesB, laneW: P.laneW, parkL: 0, parkR: 0, median: 0, center: 0, off: 0, sidewalk: 0, ped: false, divided: false, pair: -1, mph: 35, lanesTag: 0,
     });
     anchor.edges.push(edges.length - 1);
     gate.edges.push(edges.length - 1);
-    const causewayRect = { x0: anchor.x - 30, z0: anchor.z - roadHalf - 4, x1: islet.x0 + 30, z1: anchor.z + roadHalf + 4 };
+    const causewayRect = FLIP
+      ? { x0: islet.x1 - 30, z0: anchor.z - roadHalf - 4, x1: anchor.x, z1: anchor.z + roadHalf + 4 } // stops at the street: the far side has houses
+      : { x0: anchor.x - 30, z0: anchor.z - roadHalf - 4, x1: islet.x0 + 30, z1: anchor.z + roadHalf + 4 };
     extraLand.push(islet, causewayRect);
   }
 
@@ -3836,26 +3842,33 @@ export function createMiamiCity(data, opts = {}) {
   // ---- 8. Airfield contents (as citygen, relative to the islet). ----
   const pois = [], aircraftSpots = [], boatSpots = [], surfaces = [], helipads = [], piers = [];
   let runway = null, apron = null;
+  // The layout is written for an islet east of its street; FLIP mirrors
+  // every x across the islet's middle (and headings east to west).
+  const MX = (x) => (FLIP ? islet.x0 + islet.x1 - x : x);
+  const MH = (h) => (FLIP ? Math.atan2(Math.sin(h), -Math.cos(h)) : h);
+  const MR = (r) => (FLIP ? { ...r, x0: MX(r.x1), x1: MX(r.x0) } : r);
+  const addB = (x0, z0, x1, z1, ...rest) => addBuilding(Math.min(MX(x0), MX(x1)), z0, Math.max(MX(x0), MX(x1)), z1, ...rest);
   if (islet) {
-    runway = { x0: islet.x0 + 40, z0: islet.z0 + 40, x1: islet.x1 - 30, z1: islet.z0 + 70, type: 'runway' };
-    apron = { x0: islet.x0 + 40, z0: runway.z1, x1: islet.x0 + 470, z1: anchor.z + roadHalf + 30, type: 'apron' };
+    const rw = { x0: islet.x0 + 40, z0: islet.z0 + 40, x1: islet.x1 - 30, z1: islet.z0 + 70, type: 'runway' };
+    runway = MR(rw);
+    apron = MR({ x0: islet.x0 + 40, z0: rw.z1, x1: islet.x0 + 470, z1: anchor.z + roadHalf + 30, type: 'apron' });
     surfaces.push(apron, runway);
     for (let k = 0; k < 5; k++) {
       const hx0 = islet.x0 + 110 + k * 70;
-      addBuilding(hx0, islet.z1 - 50, hx0 + 52, islet.z1 - 14, rng.range(11, 14), 'industrial', 'warehouse');
+      addB(hx0, islet.z1 - 50, hx0 + 52, islet.z1 - 14, rng.range(11, 14), 'industrial', 'warehouse');
     }
-    addBuilding(islet.x0 + 480, islet.z1 - 44, islet.x0 + 494, islet.z1 - 30, 34, 'downtown', 'building', 0xcfd6dc);
-    const rz = (runway.z0 + runway.z1) / 2;
-    aircraftSpots.push({ x: runway.x0 + 30, z: rz, heading: 0, spec: 'prop' });
+    addB(islet.x0 + 480, islet.z1 - 44, islet.x0 + 494, islet.z1 - 30, 34, 'downtown', 'building', 0xcfd6dc);
+    const rz = (rw.z0 + rw.z1) / 2;
+    aircraftSpots.push({ x: MX(rw.x0 + 30), z: rz, heading: MH(0), spec: 'prop' });
     ['stunt', 'jet', 'prop'].forEach((spec, k) => {
-      aircraftSpots.push({ x: islet.x0 + 150 + k * 60, z: runway.z1 + 34, heading: -Math.PI / 2, spec });
+      aircraftSpots.push({ x: MX(islet.x0 + 150 + k * 60), z: rw.z1 + 34, heading: -Math.PI / 2, spec });
     });
     ['heli', 'heavyheli'].forEach((spec, k) => {
-      const hp = { x: islet.x0 + 360 + k * 50, z: runway.z1 + 40 };
+      const hp = { x: MX(islet.x0 + 360 + k * 50), z: rw.z1 + 40 };
       helipads.push(hp);
       aircraftSpots.push({ ...hp, heading: -Math.PI / 2, spec });
     });
-    pois.push({ type: 'airfield', x: islet.x0 + 250, z: anchor.z - 60, label: 'Gullwing Airfield' });
+    pois.push({ type: 'airfield', x: MX(islet.x0 + 250), z: anchor.z - 60, label: AF.name || 'Gullwing Airfield' });
   }
 
   const rectDist = (r, x, z) => {
@@ -3889,12 +3902,12 @@ export function createMiamiCity(data, opts = {}) {
   }
   for (const p of S.piers) addPier(p.label, p.x, p.z, p.dx, p.dz, p.boats, mainShore);
   if (islet) {
-    addPier('Airfield Dock', islet.x0 + 600, islet.z1 - 2, 0, 1, ['speedboat', 'jetski'], (x, z) => rectDist(islet, x, z));
+    addPier('Airfield Dock', MX(islet.x0 + 600), islet.z1 - 2, 0, 1, ['speedboat', 'jetski'], (x, z) => rectDist(islet, x, z));
     const dock = piers[piers.length - 1];
     // Alongside the deck near its end (as regioncontent.js seaplaneBerth,
     // 5.6 m off the deck edge): boarded from the deck. 14 m out it could
     // not be reached on foot.
-    aircraftSpots.push({ x: dock.x1 + 5.6, z: dock.z1 - 4.8, heading: Math.PI / 2, spec: 'seaplane' });
+    aircraftSpots.push({ x: FLIP ? dock.x0 - 5.6 : dock.x1 + 5.6, z: dock.z1 - 4.8, heading: Math.PI / 2, spec: 'seaplane' });
   }
   if (S.seaplane) aircraftSpots.push({ x: S.seaplane.x, z: S.seaplane.z, heading: S.seaplane.heading, spec: 'seaplane' });
   for (const hp of S.helipads || []) helipads.push({ x: hp.x, z: hp.z });
@@ -3904,11 +3917,12 @@ export function createMiamiCity(data, opts = {}) {
   let depot = null;
   if (islet) {
     const D = { x0: islet.x0 + 520, z0: runway.z1 + 12, x1: islet.x1 - 40, z1: islet.z1 - 24 };
-    depot = { ...D, gate: { x: D.x0, z: 0 } };
+    depot = { ...MR(D), gate: { x: MX(D.x0), z: 0 } };
     const WALL = 0xb7b09c, WALL_H = 2.5, T = 1.2;
     const gz = Math.round((D.z0 + D.z1) / 2);
     depot.gate.z = gz;
-    const put = (x0, z0, x1, z1, h, kind, style, color) => {
+    const put = (ax0, z0, ax1, z1, h, kind, style, color) => {
+      const x0 = Math.min(MX(ax0), MX(ax1)), x1 = Math.max(MX(ax0), MX(ax1));
       buildings.push({ x0, z0, x1, z1, h, district: 'airfield', kind, color, osm: '', fp: -1, gen: false, landmark: '', style, tint: color, vseed: 32032 + buildings.length, block: -1, street: 0, tags: null, part: 0, foot: 0, depot: true });
     };
     const wall = (x0, z0, x1, z1) => put(x0, z0, x1, z1, WALL_H, 'container', 'container', WALL);
@@ -3925,18 +3939,18 @@ export function createMiamiCity(data, opts = {}) {
     for (const bx of [D.x0 + 48, D.x0 + 66, D.x0 + 84]) wall(bx - 0.6, bayZ - 8, bx + 0.6, bayZ + 6);
     wall(D.x0 + 8, gz - 22, D.x0 + 20, gz - 21);
     wall(D.x0 + 8, gz + 40, D.x0 + 20, gz + 41);
-    for (const bx of [D.x0 + 57, D.x0 + 75]) tankSpots.push({ x: bx, z: bayZ, heading: -Math.PI / 2, spec: 'rustback', place: 'depot' });
-    for (const fx of [D.x0 + 120, D.x0 + 160]) aircraftSpots.push({ x: fx, z: D.z0 + 34, heading: -Math.PI / 2, spec: 'fighter', depot: true });
-    const pad = { x: D.x1 - 30, z: gz + 10 };
+    for (const bx of [D.x0 + 57, D.x0 + 75]) tankSpots.push({ x: MX(bx), z: bayZ, heading: -Math.PI / 2, spec: 'rustback', place: 'depot' });
+    for (const fx of [D.x0 + 120, D.x0 + 160]) aircraftSpots.push({ x: MX(fx), z: D.z0 + 34, heading: -Math.PI / 2, spec: 'fighter', depot: true });
+    const pad = { x: MX(D.x1 - 30), z: gz + 10 };
     helipads.push(pad);
-    aircraftSpots.push({ ...pad, heading: Math.PI, spec: 'patrolheli', depot: true });
-    surfaces.push({ x0: D.x0, z0: D.z0, x1: D.x1, z1: D.z1, type: 'apron', depot: true });
-    pois.push({ type: 'depot', x: D.x0 + 110, z: gz, label: 'Ironbank Depot' });
+    aircraftSpots.push({ ...pad, heading: MH(Math.PI), spec: 'patrolheli', depot: true });
+    surfaces.push({ ...MR({ x0: D.x0, z0: D.z0, x1: D.x1, z1: D.z1 }), type: 'apron', depot: true });
+    pois.push({ type: 'depot', x: MX(D.x0 + 110), z: gz, label: AF.depot || 'Ironbank Depot' });
   }
   if (islet) {
     aircraftSpots.push(
-      { x: islet.x0 + 90, z: runway.z1 + 34, heading: -Math.PI / 2, spec: 'fighter' },
-      { x: islet.x0 + 448, z: runway.z1 + 40, heading: -Math.PI / 2, spec: 'patrolheli' },
+      { x: MX(islet.x0 + 90), z: runway.z1 + 34, heading: -Math.PI / 2, spec: 'fighter' },
+      { x: MX(islet.x0 + 448), z: runway.z1 + 40, heading: -Math.PI / 2, spec: 'patrolheli' },
     );
   }
 
@@ -5136,7 +5150,7 @@ export function createMiamiCity(data, opts = {}) {
     // The real places, then the invented landmarks not already listed.
     mapLandmarks: MIAMI_LANDMARKS.concat(landmarkSites.filter((t) => !MIAMI_LANDMARKS.some((m) => m.landmark === t.id)).map((t) => ({ name: t.name, src: '', x: t.x, z: t.z, landmark: t.id }))),
     tankSpots, roofPads, depot,
-    airfield: islet ? { islet, runway, apron, gate } : null,
+    airfield: islet ? { islet, runway, apron, gate, name: AF.name || 'Gullwing Airfield', flip: FLIP } : null,
     // Activities, secrets and stunt ramps: filled in below, from the spots.
     courses: [], secretSpots: [], secretGarage: null, rampSpots: [], courseSpec: S.courses || null, texts: S.texts || null,
     shoreDist, mainShore, isLand, isGround, districtOf, onRoad, placeOf, placeNames: placeNames.slice(1),
