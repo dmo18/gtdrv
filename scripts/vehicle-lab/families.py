@@ -17,6 +17,8 @@ assert sports or muscle or suv
 kit=cfg.get('performance')
 if kit is not None:
     assert sports and isinstance(kit,dict), 'Performance trim requires an exotic chassis'
+    depth=kit.get('grilleDepth',0)
+    assert 0<=depth<=.055 and isinstance(kit.get('satinHood',False),bool)
     for key,cap in [('haunch',.09),('powerDome',.1),('ducktail',.09)]:
         assert 0<=kit[key]<=cap, key
     for key,cap in [('extractors',6),('projectors',3)]:
@@ -226,7 +228,9 @@ for end in [-1,1]:
                     # Quarter round in profile fading to zero at the fender seam.
                     blend=1-f**12
                     y-=.042*blend*t**3
-                    row.append(face(z,y,-.046*(1-t)**3-.012*t**6))
+                    # Sink the backing behind the central radiator, retaining the crash bar.
+                    recess=depth*ramp((.62-abs(z))/.13)*ramp((.49-y)/.084)*ramp((y-.13)/.065)
+                    row.append(face(z,y,-.046*(1-t)**3-.012*t**6-recess))
                 else:
                     row.append(face(z,y,-.046*(1-t)**3-.024*t**12))
             rows.append(row+[boundary])
@@ -266,8 +270,9 @@ for end in [-1,1]:
                 cy=(sections[1][1]+sections[1][2])/2
                 def loop(scale,lift):
                     return [face(sign*(cz+scale*(z-cz)),cy+scale*(y-cy),lift) for z,y in smooth]
-                grid([loop(0,.005),loop(.84,.006)],dark,sign<0)
-                grid([loop(.84,.006),loop(.94,.029)],trim,sign<0)
+                back=.006-depth*.76 if sections[0][0]<0 else .006
+                grid([loop(0,back),loop(.84,back)],dark,sign<0)
+                grid([loop(.84,back),loop(.94,.029)],trim,sign<0)
                 grid([loop(.94,.029),loop(.966,.032),loop(1,.029),loop(1.09,.008),loop(1.14,-.012)],paint,sign<0)
         center=[(0,.193,.407),(.17,.193,.405),(.326,.197,.402),(.414,.211,.392),(.492,.352,.387)]
         duct([(-z,a,b) for z,a,b in center[:0:-1]]+center)
@@ -275,8 +280,14 @@ for end in [-1,1]:
         for sign in [-1,1]:
             def blade(a,b,y,size,mat,lift=.02,slope=0,dst='body'):
                 panel(sorted([(sign*z,y+slope*(z-a),y+slope*(z-a)+size) for z in np.linspace(a,b,9)]),mat,lift,dst)
-            for y in [.24,.287,.334,.373]:
-                blade(0,.413,y,.009,trim)
+            # Staggered vertical fins behind three forward-facing, chamfered blades.
+            for z in np.linspace(.023,.391,9):
+                panel(sorted([(sign*q,.224,.378) for q in (z-.004,z+.004)]),trim,.011-depth*.54)
+            for y in [.239,.296,.353]:
+                def vane(d,h):
+                    return [face(sign*z,y+h,d) for z in np.linspace(0,.386+(y-.239)*.39,7)]
+                grid([vane(.01-depth*.42,-.008),vane(.018,0),vane(.018,.007),vane(.01-depth*.42,.011)],(9,[.009,.012,.016]),sign>0)
+                grid([vane(.019,.005),vane(.019,.009)],rim,sign>0)
             for y in [.25,.303,.356]:
                 blade(.58,.735,y,.014,rim,.026,.1)
             # One swept housing with a continuous eyebrow, recessed projector
@@ -438,9 +449,22 @@ for s in [-1,1]:
                 z=s*(z0+f*(z1-z0))*(1-.29*(x-1))
                 return [bend(x,z),hood(x,z)+lift,z]
             grid([[pt(x,f) for x in np.linspace(x0,x1,steps)] for f in [0,.5,1]],mat,s>0)
-        hoodStrip(.96,1.59,.089,.305,dark,.014,17)
+        if kit.get('satinHood'):
+            # A tapered low-glare panel follows the exact deck tessellation.
+            def inset(x,f):
+                z=s*f*(half(x)-.03)
+                return [bend(x,z),hood(x,z)+.005,z]
+            span=[x for x in xs if screen-.09<x<L-.22]
+            panelRows=[]
+            for f in [0,.15,.32,.415]:
+                tip=L-.086-.128*(f/.415)**2
+                panelRows.append([inset(x,f) for x in span if x<L-.26]+
+                                 [inset(x,f) for x in np.linspace(L-.26,tip,6)])
+            grid(panelRows,(9,[.012,.014,.018]),s>0)
+        hoodStrip(.96,1.59,.089,.305,(9,[.003]*3) if kit.get('satinHood') else dark,.014,17)
         for x in np.linspace(1.02,1.53,kit['extractors']):
-            hoodStrip(x-.033,x+.02,.098,.295,trim,.025,3)
+            hoodStrip(x-.033,x+.02,.098,.295,(5,[.003]*3) if kit.get("satinHood") else trim,.025,3)
+            if kit.get("satinHood"): hoodStrip(x-.038,x-.025,.098,.295,(9,[.066,.071,.078]),.027,2)
         grid([[[bend(x,z),hood(x,z)+.009,z] for x in [-L,-L+.041,-L+.095]]
               for z in np.linspace(0,s*.73,15)],trim,s<0)
     elif sports:
@@ -451,8 +475,8 @@ for s in [-1,1]:
         box([-L+.22,heel,s*.48],[.084,.162,.03],dark)
 if sports and not kit: box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
 # Weld-free rim profile and daylight-visible brake disc. The game instances one wheel.
-def turn(profile,mat):
-    t=np.linspace(0,math.tau,n+1)
+def turn(profile,mat,segments=None):
+    t=np.linspace(0,math.tau,(segments or n)+1)
     grid([np.stack([r*a*np.cos(t),r*a*np.sin(t),tw*b+0*t],1) for a,b in profile],mat,True,'wheel')
 turn([(.73,.47),(.81,.51),(.925,.498),(.987,.42),(1,.30),(1,-.34),(.965,-.437),(.78,-.486)],rubber)
 turn([(.675,-.43),(.675,.417),(.707,.49),(.747,.507),(.777,.484)],rim)
@@ -460,6 +484,15 @@ turn([(.745,.51),(.768,.51)],metal)
 turn([(.01,.24),(.612,.24),(.632,.218)],(6,[.165]*3))
 turn([(.002,.53),(.137,.53),(.198,.488),(.221,.376)],rim)
 turn([(.002,.544),(.079,.544)],metal)
+if kit:
+    # Raised sidewall bead, two-tone centre lock and slotted rotor.
+    turn([(.835,.511),(.848,.511)],(5,[.027]*3))
+    turn([(.001,.55),(.063,.55)],dark,12)
+    turn([(.27,.249),(.58,.249)],(6,[.105,.115,.125]),24)
+    for angle in np.linspace(0,math.tau,20,endpoint=False):
+        def slot(t):
+            return [[r*d*math.cos(t+b),r*d*math.sin(t+b),tw*.254] for d,b in [(.397,0),(.566,.147)]]
+        grid([slot(angle),slot(angle+.038)],dark,False,'wheel')
 for i in range(cfg['spokes']):
     a=math.tau*i/cfg['spokes']
     if kit:
@@ -471,10 +504,10 @@ for i in range(cfg['spokes']):
                 return [r*rad*math.cos(angle),r*rad*math.sin(angle),tw*height]
             def rail(h,scale):
                 return [[spoke(rad,b,h+d,e*w*scale) for e in (-1,1)]
-                        for rad,b,d,w in [(.15,.053,-.089,.155),(.39,.074,-.015,.078),(.72,.237,0,.046)]]
+                        for rad,b,d,w in [(.15,.053,-.089,.17),(.354,.079,-.032,.108),(.72,.278,0,.067)]]
             frontRail=rail(.521,1)
             grid(frontRail,rim,True,'wheel')
-            grid(rail(.528,.48),metal,True,'wheel')
+            grid(rail(.528,.72),metal,True,'wheel')
             for j in [0,1]:
                 grid([[row[j] for row in rail(h,1)] for h in [.395,.521]],rim,j==1,'wheel')
         continue
@@ -482,7 +515,11 @@ for i in range(cfg['spokes']):
         angle=a+offset
         box([r*.452*math.cos(angle),r*.452*math.sin(angle),tw*.444],
             [.556*r,.046*r if sports else .078*r if suv else .164*r,tw*.108],rim,'wheel',angle)
-box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
+if kit:
+    box([-.47*r,.03*r,.327*tw],[r*.23,r*.61,.11*tw],red,'wheel',-.09)
+    box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
+else:
+    box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
 extent=max(abs(x) for x in model['body']['position'][2::3])
 assert .94<extent/W<1.06
 for key,part in model.items():
