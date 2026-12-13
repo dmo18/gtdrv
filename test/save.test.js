@@ -19,7 +19,7 @@ test('round trip keeps valid progress', () => {
   p.medals = { race1: 'gold', seen_docks: 'bronze', hint_car: 'bronze' };
   p.bestTimes = { race1: 61.5 };
   p.stats = { distance: 5000.5, flights: 2, races: 3 };
-  p.settings = { master: 0.3, invertPitch: true, leftHanded: true, quality: 1.25, police: false, steering: 'tilt', steerSensitivity: 1.25, handling: 'sim', handlingV: 2, hud: 'full', hudSize: 'small', hudSizeV: 2 };
+  p.settings = { master: 0.3, invertPitch: true, leftHanded: true, quality: 1.25, police: false, steering: 'tilt', steerSensitivity: 1.25, handling: 'sim', handlingV: 3, hud: 'full', hudSize: 'small', hudSizeV: 2 };
   const s = memory();
   assert.equal(saveProgress(s, p), true);
   assert.deepEqual(loadProgress(s), p);
@@ -50,8 +50,8 @@ test('version 1 save migrates: money x 10 is the total, medals, times, stats, se
   assert.deepEqual(p.medals, v1.medals);
   assert.deepEqual(p.bestTimes, v1.bestTimes);
   assert.deepEqual(p.stats, v1.stats);
-  // Settings kept (Sim stays Sim); the handling marker of 0.39.0 is added.
-  assert.deepEqual(p.settings, { ...v1.settings, handlingV: 2, hudSize: 'medium', hudSizeV: 2 });
+  // Settings kept (Sim stays Sim); the handling marker is added.
+  assert.deepEqual(p.settings, { ...v1.settings, handlingV: 3, hudSize: 'medium', hudSizeV: 2 });
   // Migrated once: saving writes version 3 and loading it again changes nothing.
   const s = memory(JSON.stringify(v1));
   saveProgress(s, loadProgress(s));
@@ -128,7 +128,7 @@ test('field checks', () => {
   assert.deepEqual(p.medals, { b: 'gold' });
   assert.deepEqual(p.bestTimes, { c: 12 });
   assert.deepEqual(p.stats, { distance: 0, flights: 4, races: 0 });
-  assert.deepEqual(p.settings, { master: 1, invertPitch: false, leftHanded: true, quality: 1, police: true, steering: 'wheel', steerSensitivity: 1.5, handling: 'real', handlingV: 2, hud: 'minimal', hudSize: 'medium', hudSizeV: 2 });
+  assert.deepEqual(p.settings, { master: 1, invertPitch: false, leftHanded: true, quality: 1, police: true, steering: 'wheel', steerSensitivity: 1.5, handling: 'arcade', handlingV: 3, hud: 'minimal', hudSize: 'medium', hudSizeV: 2 });
 });
 
 test('prototype pollution is ignored', () => {
@@ -164,24 +164,28 @@ test('storage problems are tolerated', () => {
   assert.deepEqual(loadProgress(memory(big)), defaultProgress());
 });
 
-test('handling setting: real by default, sim kept, anything else falls back', () => {
-  assert.equal(defaultProgress().settings.handling, 'real');
-  const h = (x, v = 2) => sanitizeProgress({ settings: { handling: x, handlingV: v } }).settings.handling;
+test('handling setting: arcade by default, sim kept, anything else falls back', () => {
+  assert.equal(defaultProgress().settings.handling, 'arcade');
+  const h = (x, v = 3) => sanitizeProgress({ settings: { handling: x, handlingV: v } }).settings.handling;
   assert.equal(h('sim'), 'sim');
   assert.equal(h('arcade'), 'arcade');
   assert.equal(h('real'), 'real');
-  for (const bad of ['SIM', 'realistic', '', 1, null, ['sim'], { sim: 1 }]) assert.equal(h(bad), 'real');
+  for (const bad of ['SIM', 'realistic', '', 1, null, ['sim'], { sim: 1 }]) assert.equal(h(bad), 'arcade');
 });
 
-test('handling setting: a save from before Real on the old default (Arcade) moves to Real once', () => {
-  const old = sanitizeProgress({ settings: { handling: 'arcade' } }).settings;
-  assert.equal(old.handling, 'real');
-  assert.equal(old.handlingV, 2);
-  assert.equal(old.handlingMoved, true, 'the game says so once');
-  assert.equal(sanitizeProgress({ settings: { handling: 'real', handlingV: 2 } }).settings.handlingMoved, undefined);
-  assert.equal(sanitizeProgress({ settings: { handling: 'sim' } }).settings.handling, 'sim');
-  // Picked Arcade after the change: kept through a save and a load.
-  assert.equal(sanitizeProgress({ settings: { ...old, handling: 'arcade' } }).settings.handling, 'arcade');
+test('handling setting: a save from before Arcade came back (Real the default) moves to Arcade once', () => {
+  for (const v of [undefined, 2]) {
+    const old = sanitizeProgress({ settings: { handling: 'real', handlingV: v } }).settings;
+    assert.equal(old.handling, 'arcade');
+    assert.equal(old.handlingV, 3);
+    assert.equal(old.handlingMoved, true, 'the game says so once');
+  }
+  assert.equal(sanitizeProgress({ settings: { handling: 'arcade', handlingV: 3 } }).settings.handlingMoved, undefined);
+  assert.equal(sanitizeProgress({ settings: { handling: 'arcade' } }).settings.handlingMoved, undefined, 'already on Arcade: nothing to say');
+  assert.equal(sanitizeProgress({ settings: { handling: 'sim', handlingV: 2 } }).settings.handling, 'sim');
+  // Picked Real after the change: kept through a save and a load.
+  const moved = sanitizeProgress({ settings: { handling: 'real', handlingV: 2 } }).settings;
+  assert.equal(sanitizeProgress({ settings: { ...moved, handling: 'real' } }).settings.handling, 'real');
 });
 
 test('hud setting: minimal by default, only minimal or full accepted', () => {

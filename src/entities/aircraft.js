@@ -20,12 +20,20 @@ const DEG = Math.PI / 180;
 // maxDive is the steepest nose-down the stick asks for; rollMax and
 // pitchMax cap how fast (rad/s) bank and nose move, so a thumb cannot
 // snap the plane around. turnGain scales the coordinated turn for bank.
+// 2026-12-13 (owner: the seaplane "does physical things that a regular
+// airplane cannot possibly do"): thrust in the air is the plane's excess
+// push (m/s2), so the prop, seaplane and jet sit near real thrust to
+// weight (they climbed 25 degrees and more at full speed before), their
+// climb caps are real climb angles and turnGain is near 1 (a real
+// coordinated turn for the bank; the jet 2.1, so a circle still takes under
+// a minute). The stunt plane stays lively and the
+// fighter keeps its arcade assists.
 export const AIRCRAFT_SPECS = {
   prop: {
     id: 'prop', label: 'Pipwick', kind: 'plane',
     length: 7.6, width: 10.4, height: 2.6, mass: 900, health: 400,
-    maxSpeed: 65, stallSpeed: 22, thrust: 6.5, groundBrake: 9,
-    maxBank: 55 * DEG, maxClimb: 35 * DEG, rollRate: 3.2, pitchRate: 2.2, turnGain: 2.4,
+    maxSpeed: 65, stallSpeed: 22, thrust: 3.2, groundBrake: 9,
+    maxBank: 55 * DEG, maxClimb: 20 * DEG, rollRate: 3.2, pitchRate: 2.2, turnGain: 1.3,
     rotate: 34, groundAccel: 3.3, maxDive: 30 * DEG, rollMax: 90 * DEG, pitchMax: 30 * DEG,
     floats: false, hitRadius: 1.6,
     colors: [0xe8e2d0, 0xd9542b, 0x2f6fb5, 0xf0b429, 0x4f9d69],
@@ -33,8 +41,8 @@ export const AIRCRAFT_SPECS = {
   stunt: {
     id: 'stunt', label: 'Barrowlark', kind: 'plane',
     length: 6.0, width: 6.8, height: 2.3, mass: 650, health: 350,
-    maxSpeed: 72, stallSpeed: 20, thrust: 9, groundBrake: 9,
-    maxBank: 80 * DEG, maxClimb: 60 * DEG, rollRate: 5.5, pitchRate: 3.4, turnGain: 2.2,
+    maxSpeed: 72, stallSpeed: 20, thrust: 6, groundBrake: 9,
+    maxBank: 80 * DEG, maxClimb: 60 * DEG, rollRate: 5.5, pitchRate: 3.4, turnGain: 1.6,
     rotate: 30, groundAccel: 4.2, maxDive: 45 * DEG, rollMax: 200 * DEG, pitchMax: 55 * DEG,
     floats: false, hitRadius: 1.4,
     colors: [0xd81e2a, 0xf2d21b, 0x1c2f5e, 0x18a0a0, 0xf5f5f5],
@@ -42,8 +50,8 @@ export const AIRCRAFT_SPECS = {
   seaplane: {
     id: 'seaplane', label: 'Ottermere', kind: 'plane',
     length: 8.4, width: 11.6, height: 3.5, mass: 1300, health: 500,
-    maxSpeed: 58, stallSpeed: 24, thrust: 6.8, groundBrake: 7,
-    maxBank: 50 * DEG, maxClimb: 32 * DEG, rollRate: 2.6, pitchRate: 1.9, turnGain: 2.3,
+    maxSpeed: 58, stallSpeed: 24, thrust: 3.0, groundBrake: 7,
+    maxBank: 50 * DEG, maxClimb: 18 * DEG, rollRate: 2.6, pitchRate: 1.9, turnGain: 1.2,
     rotate: 32, groundAccel: 5.0, maxDive: 28 * DEG, rollMax: 75 * DEG, pitchMax: 26 * DEG,
     floats: true, hitRadius: 1.8,
     colors: [0xf2efe6, 0xe07a1f, 0x2a9d8f, 0x3a5fa8, 0xc9c13a],
@@ -51,8 +59,8 @@ export const AIRCRAFT_SPECS = {
   jet: {
     id: 'jet', label: 'Velloria', kind: 'plane',
     length: 12.5, width: 12.2, height: 3.9, mass: 4200, health: 600,
-    maxSpeed: 120, stallSpeed: 40, thrust: 7, groundBrake: 11,
-    maxBank: 62 * DEG, maxClimb: 45 * DEG, rollRate: 3.0, pitchRate: 2.0, turnGain: 3.0,
+    maxSpeed: 120, stallSpeed: 40, thrust: 5.5, groundBrake: 11,
+    maxBank: 62 * DEG, maxClimb: 25 * DEG, rollRate: 3.0, pitchRate: 2.0, turnGain: 2.1,
     rotate: 55, groundAccel: 4.8, maxDive: 35 * DEG, rollMax: 80 * DEG, pitchMax: 26 * DEG,
     floats: false, hitRadius: 2.0,
     colors: [0xf4f4f0, 0x23272e, 0x7a1f2b, 0x1f4e79, 0xb8a36a],
@@ -470,7 +478,10 @@ function planeGround(a, s, manned, pitchIn, throttle, brake, dt, world) {
       // runway. (The fighter's 14 m/s2 push ran it straight across the
       // runway into the sea wall at any thrust: the nose wheel cannot turn
       // at 30 m/s.) Straight ahead the take-off run is unchanged.
-      const cap = taxiCap(a.steer, vto);
+      // Not on water (a seaplane has the whole bay) and not while the stick
+      // also asks to climb: a thumb pushing up a little off center held the
+      // seaplane at 9 m/s and it never took off (owner, 2026-12-13).
+      const cap = onWater || pitchIn > 0.3 ? Infinity : taxiCap(a.steer, vto);
       if (vf < cap) vf = Math.min(cap, vf + push);
       else if (manned) vf = approach(vf, cap, TAXI_SLOW * dt);
     } else {
@@ -636,7 +647,9 @@ function planeAir(a, s, pitchIn, throttle, brake, dt, world, abTarget) {
   acc -= 2.5 * (1 / Math.cos(bank) - 1) * clamp((v - 1.25 * vs) / (0.3 * vs), 0, 1);
   // Landing assist: THRUST released low over the ground, flaps and drag
   // ease a fast plane down to about 1.4 x stall speed for the flare.
-  if (throttle < 0.3 && h < 40) acc -= 4 * clamp((v - 1.4 * vs) / (0.5 * vs), 0, 1);
+  // (6, was 4: with the real thrust of 2026-12-13 the parasite drag is lower,
+  // so flaps do more of the slowing, or a plane floated past the runway.)
+  if (throttle < 0.3 && h < 40) acc -= 6 * clamp((v - 1.4 * vs) / (0.5 * vs), 0, 1);
   // The air brake cannot drag the plane into a stall.
   if (brake > 0.02) acc -= 9 * brake * clamp((v - 1.1 * vs) / (0.3 * vs), 0, 1);
   // (Power off and hands off it glides instead, and settles in the flare.)
