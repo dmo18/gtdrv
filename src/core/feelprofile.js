@@ -66,9 +66,9 @@ export const FEEL = Object.freeze({
 // the service vehicles). A spec may also name its own (`feel`).
 export const FEEL_OF = Object.freeze({
   compact: 'everyday', midsize: 'everyday', sedan: 'everyday', taxi: 'everyday', crossover: 'everyday',
-  convertible: 'luxury', nightheron: 'luxury',
-  sports: 'sports', ghostwake: 'sports',
-  muscle: 'muscle', sunchaser: 'muscle',
+  convertible: 'luxury', nightheron: 'luxury', solstice: 'luxury',
+  sports: 'sports', ghostwake: 'sports', vesper: 'sports',
+  muscle: 'muscle', sunchaser: 'muscle', outlaw: 'muscle',
   police: 'pursuit',
   suv: 'suv',
   pickup: 'pickup', crewcab: 'pickup', tidewinder: 'pickup',

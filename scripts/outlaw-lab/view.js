@@ -30,7 +30,7 @@ document.querySelector('main').append(canvas);
 const controls=new OrbitControls(cam,canvas);
 controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Math.PI/2-.01;
 controls.minDistance=4;controls.maxDistance=18;
-const meshes=[next].map(({HEAD,DATA},i)=>{
+const meshes=[next].map(({HEAD,DATA})=>{
   const v=createVehicle(config.id,0,0);
   const model=decodeModel(HEAD,DATA);
   const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
