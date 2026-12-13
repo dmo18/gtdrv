@@ -4,13 +4,23 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.9 (2026-12-13): people's bodies built behind the title (plan 2.2; owner's phone reports on 0.51.7)
+## 0.51.10 (2026-12-13): people's bodies built behind the title (plan 2.2; owner's phone reports on 0.51.7)
 Still wrong:
 - Not tried on a phone. The owner's two reports (0.51.7, Normal and Low) show a steady 60 with steps of 0.8 to 4 ms, the final draw at 6 to 7 ms of JavaScript, and long frames of 33 to 58 ms when driving fast down 5th Street and Washington Avenue (3 steps a frame at 10 ms a step, with tile builds) plus a 250 ms first frame (fleet 31 ms, fixed in 0.51.8).
 - The final draw's cost (92 to 133 draw calls) is not touched here.
 What:
 - Every look's body (54 looks, near and far: 108 builds) is now built one a step behind the title, and whatever is left at Play is built then (`game.finishWarm`, `peds.warm`). Before, one was built every third step for the first five seconds of play: a CPU profile of a fast drive had person building as the largest part of the people step.
 - Headless check (scripts/perf-phonecheck.mjs, 15 s): the people step's worst call on the first frame 6.3 ms to 4.2 ms, in the drive 1.4 to 1.3 ms.
+
+## 0.51.9 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+Still wrong:
+- Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
+- The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
+What:
+- The thrown piece of a lamp, sign, meter or flagpole lies down when it lands (`propPieceSize`, `src/render/carparts.js`). It was sized along its up axis, so it settled standing upright: a second post beside the spot for 20 s.
+- Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
+- A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
+- Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
 
 ## 0.51.8 (2026-12-13): no hitches from the boats and planes in the first seconds (plan 2.2; owner: "the game is choppy and glitchy")
 Still wrong:
