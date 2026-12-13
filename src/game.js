@@ -59,6 +59,7 @@ import { createStoryChainD } from './systems/storychaind.js';
 import { createStoryChainF } from './systems/storychainf.js';
 import { createStoryFinale } from './systems/storyfinale.js';
 import { createSideJobs } from './systems/sidejobs.js';
+import { createServiceCalls } from './systems/servicecalls.js';
 import { createChaseReport } from './systems/chasereport.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
@@ -658,6 +659,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createStoryChainF(game)); // game.storyChainF (package 13): Chain F, Air Mail, laid over game.story (after crew, combat and the helicopter pilots)
   game.addSystem(createStoryFinale(game)); // game.storyFinale (package 14): A4 and A5, Marla's taunts, the nightly fireworks, laid over game.story
   game.addSystem(createSideJobs(game)); // game.sidejobs (docs/DESIGN_PLAY.md package 10): Fare Streak, Night Shift, wanted trophies (after service, turf and encounters, which it reads)
+  game.addSystem(createServiceCalls(game)); // game.serviceCalls: tow, trash and fire calls in the service trucks (after service and side jobs, which it reads)
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,

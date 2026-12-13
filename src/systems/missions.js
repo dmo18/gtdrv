@@ -59,6 +59,7 @@ export function createMissions(game, uiRoot) {
     get objective() {
       if (game.story && game.story.active) return game.story.objective;
       if (game.sidejobs && game.sidejobs.objective) return game.sidejobs.objective; // a fare's drop (package 10) before a tracked gate
+      if (game.serviceCalls && game.serviceCalls.objective) return game.serviceCalls.objective; // a tow, trash or fire call's goal
       return game.streetEvents ? game.streetEvents.objective : null;
     },
     fixedUpdate(dt) {

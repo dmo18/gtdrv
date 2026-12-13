@@ -4,6 +4,19 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.51.3 (2026-12-13): tow, trash and fire calls (owner: "garbage trucks that do nothing ... fire trucks that don't really do much")
+Still wrong:
+- Not tried on a phone. Checked in node (rules and the system on the real South Beach map) and in headless Chromium (a fire truck gets a fire call, the car burns, the GPS and strip point at it).
+- No highlight on the car the hook would take; the call's car uses the normal parked look (no hazard lights yet).
+What:
+- New `game.serviceCalls` (`src/core/servicecalls.js` rules, `src/systems/servicecalls.js`): sit 3 s in a tow truck, garbage truck or fire truck on South Beach with nothing else running and dispatch gives a call.
+  - Tow call: a stalled car at a curb 180 to 450 m away; HOOK it, bring it to Hookline Towing. 3:30 on the clock.
+  - Trash run: empty 4 curb bins (the GPS points at the nearest full one), then dump at Tidewater Works Yard. 4:00.
+  - Fire call: a car on fire 250 to 600 m away. It smolders (the 8 s burn clock is held) until the truck is within 45 m; hose it with WATER before it goes up. 2:30.
+- Pay 700, 600 and 800 points plus 4 a second left. A floating marker in the call's color over the goal, the step and clock in the strip. Fails: out of the truck 10 s, time, the car gone, or it went up. 6 s between calls. Held off during story missions, jobs, side jobs, events and while wanted.
+- GPS: missions.js hands the call's goal after a side job's.
+- Tests: `test/servicecalls.test.js` (rules, lines, the three calls on South Beach with a fake game).
+
 ## 0.51.2 (2026-12-13): South Beach gets a fire house, a tow lot and a works yard; the tow hook reaches (owner: "you need to be able to use tow trucks and actually tow things. You have garbage trucks that do nothing. You have fire trucks that don't really do much")
 Still wrong:
 - Not tried on a phone. Checked in node (regions, parking rules) and in headless Chromium on South Beach: three map icons, seven homes, the fire truck and ambulance parked at their base.
