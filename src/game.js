@@ -471,6 +471,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.mode = mode;
     touch.setMode(uiModeFor(mode));
     chase.setPreferFirst(game.progress.settings.firstPerson === true);
+    chase.setCarView(game.progress.settings.carView);
     chase.setMode(mode);
     personMesh.visible = mode === 'foot';
     events.emit('mode', mode);
@@ -910,8 +911,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (input.consume('respawn')) game.respawnPlayer();
     if (input.consume('radio') && game.radio) game.radio.cycle();
     if (input.consume('camera')) {
-      const name = chase.toggleFirst();
+      const name = chase.cycleView(); // every view of the kind in turn (Chase, Far chase, Cinematic, Overhead, Bumper, Hood, Cockpit in a car)
       game.progress.settings.firstPerson = chase.getPreferFirst(); // saved with the other settings
+      if (chase.getCarView()) game.progress.settings.carView = chase.getCarView();
       hud.toast('Camera: ' + name, 1.2);
     }
     const p = game.player;

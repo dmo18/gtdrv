@@ -270,6 +270,8 @@ export function sanitizeProgress(raw) {
         if (own(s, k) && typeof s[k] === 'boolean') d[k] = s[k];
       }
       if (own(s, 'quality') && QUALITIES.includes(s.quality)) d.quality = s.quality;
+      // The car's camera view by name (render/chasecam.js VIEWS.car); the camera ignores an unknown one.
+      if (own(s, 'carView') && typeof s.carView === 'string' && /^[A-Za-z ]{1,20}$/.test(s.carView)) d.carView = s.carView;
       // The player picked a quality, or the first-run benchmark did (core/qualitybench.js): never measured again.
       for (const k of ['qualityChosen', 'qualityBenchmarked']) {
         if (own(s, k) && s[k] === true) d[k] = true;
