@@ -611,6 +611,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.finishWarm = () => {
     while (!game.traffic.warmed) game.traffic.warm(8);
     game.police.warm(5); // police car, SWAT truck, army truck, tank, helicopter
+    while (game.fleet.warm(8)); // the berths' boats, aircraft and tanks (systems/fleet.js)
   };
   if (!warmBehindTitle) {
     for (let k = 0; !game.traffic.warmed; k++) {
@@ -618,6 +619,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
     }
     game.police.warm(5);
+    while (game.fleet.warm(8));
   }
   // Combat core and the systems built on it. Registered once here; the
   // later combat tasks fill these files without touching this one.
