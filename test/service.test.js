@@ -1154,3 +1154,14 @@ test('SV-R3: the service system parks the region\'s homes', () => {
   assert.deepEqual(sys.spots, regionServiceSpots(c));
   assert.equal(sys.homes.length, sys.spots.length);
 });
+
+test('SV-R4: South Beach gets a fire house, a tow lot and a works yard; the yards hand in', () => {
+  const c = regionCity('south-beach');
+  const list = regionServiceSpots(c);
+  for (const kind of ['firetruck', 'ambulance', 'towtruck', 'garbage']) assert.ok(list.some((s) => s.kind === kind && s.base), 'a base for ' + kind);
+  assert.ok(list.some((s) => s.kind === 'towtruck' && s.yard), 'a tow yard');
+  assert.ok(list.some((s) => s.kind === 'garbage' && s.yard), 'a garbage yard');
+  for (const s of list.filter((q) => q.base)) assert.ok(Math.hypot(s.x - c.spawn.x, s.z - c.spawn.z) > 200, s.name + ' away from the start');
+  // The other regions keep their lists (no generated base).
+  for (const [id, rc] of allRegionCities()) if (id !== 'south-beach') assert.ok(!regionServiceSpots(rc).some((s) => s.base), id);
+});

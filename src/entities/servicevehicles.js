@@ -154,9 +154,12 @@ export const EXTRAS = {
     cap: 20, yardStop: 2, yardScore: 400, crushRange: 4.0, crushMax: 3, crushScore: 20, crushTime: 1.0,
   },
   hook: {
-    caption: 'HOOK', release: 'DROP', input: 'tap', maxSpeed: 1.5, range: 3.5, cone: 30 * DEG, maxMass: 2600, targetSpeed: 1,
+    caption: 'HOOK', release: 'DROP', input: 'tap', maxSpeed: 1.5, range: 6, cone: 55 * DEG, hintRange: 18, maxMass: 2600, targetSpeed: 1,
     attachT: 1.0, tapGap: 1.0, lift: 0.35, hitch: 0.8, massShare: 0.6, topCap: 26.8, releaseAngle: 75 * DEG,
     yardStop: 2, score: 300, policeStars: 2,
+    // 2026-12-13 (owner: "you need to be able to use tow trucks and actually tow things"):
+    // range 3.5 to 6 m, cone 30 to 55 degrees; with a thumb and the chase camera the old
+    // reach almost never caught a car.
   },
 };
 

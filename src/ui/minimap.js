@@ -43,6 +43,7 @@ const POI_STYLE = {
   depot: { color: '#c9b98a', name: 'Military depot' },
   seaplane: { color: '#ffd166', name: 'Seaplane' },
   backlot: { color: '#ff8a5c', name: 'Film backlot' },
+  service: { color: '#ff5a4f', name: 'Service base' },
   landmark: { color: '#ffd24a', name: 'Landmark' },
 };
 // Craft blips drawn as icons on the minimap (the rest are dots).
@@ -791,6 +792,11 @@ function drawIcon(g, type, color, s) {
     g.moveTo(-s * 0.35, -s * 0.5); g.lineTo(-s * 0.15, -s * 0.2);
     g.moveTo(s * 0.2, -s * 0.66); g.lineTo(s * 0.4, -s * 0.36);
     g.stroke();
+  } else if (type === 'service') { // a fire house, tow lot or works yard: diamond with a bar
+    g.moveTo(0, -s); g.lineTo(s, 0); g.lineTo(0, s); g.lineTo(-s, 0); g.closePath();
+    g.stroke(); g.fill();
+    g.beginPath(); g.moveTo(-s * 0.45, 0); g.lineTo(s * 0.45, 0);
+    g.lineWidth = Math.max(1.6, s * 0.22); g.strokeStyle = '#1a120d'; g.stroke();
   } else { // helipad (and a helicopter blip): circle with an H
     g.arc(0, 0, s * 0.95, 0, Math.PI * 2);
     g.stroke(); g.fill();
