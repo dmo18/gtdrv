@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.52.2 (2026-12-13): real palms on the Low tier (plan 4.2; owner: "your graphics are not at high level")
+Still wrong:
+- Not tried on a phone. The owner's phone runs the Low tier (reports on 0.51.7 and 0.52.0). Checked headless at the Ocean Drive start: the trees went from 3.5k to 8.5k triangles (182 trees, 109k in the frame), well inside the Low budget; lawns, sand and light are not touched yet.
+What:
+- The Low tier draws the near tree shape (textured, curved trunks and feathered fronds) for the trees within 36 m, instead of the far shape of a few flat triangles (`TREE_TOP`, new `TREE_MIN_NEAR` in src/render/realcity.js, `minNear` in treebatch.js; Normal and High keep their 64 m ring). On Low a tree now changes shape at 36 m (it never did inside 64 m); the city share at the Downtown start stays inside the Low budget (test/lowbudget-views.test.js; test/lowtris.test.js updated).
+
 ## 0.52.1 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
 Still wrong:
 - Not tried on a phone. Checked in node (the chase and catch tests on the South Beach and Miami Beach maps) and in headless Chromium for the smoke run; the new meter's look was not screenshotted.
