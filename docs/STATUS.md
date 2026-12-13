@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.52.3 (2026-12-13): mow stripes on the lawns (plan 4.2; owner: "your graphics are not at high level")
+Still wrong:
+- Not tried on a phone. Checked headless at the Ocean Drive start: the park lawn shows soft light and dark bands instead of one flat green field. The shader cost is two extra lines per grass pixel, on every tier. A warmer daylight grade is not touched yet.
+What:
+- The grass shader (GRASS_COLOR in src/render/citypatch.js) adds 3 m mow stripes slanted to the street grid, about plus or minus 17 percent brightness, fading where the grass already runs dry.
+
 ## 0.52.2 (2026-12-13): real palms on the Low tier (plan 4.2; owner: "your graphics are not at high level")
 Still wrong:
 - Not tried on a phone. The owner's phone runs the Low tier (reports on 0.51.7 and 0.52.0). Checked headless at the Ocean Drive start: the trees went from 3.5k to 8.5k triangles (182 trees, 109k in the frame), well inside the Low budget; lawns, sand and light are not touched yet.
