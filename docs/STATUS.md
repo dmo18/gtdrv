@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.50.2 (2026-12-13): the opening points at the ramp (owner: "you start the game and you're immediately sitting in traffic with a truck in front of you. You have no idea what to do")
+## 0.51.1 (2026-12-13): the opening points at the ramp (owner: "you start the game and you're immediately sitting in traffic with a truck in front of you. You have no idea what to do")
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium at 844x390 from a fresh Play (title, Play, hold GAS).
 - The ramp truck stays in the lane on Ocean Drive by design; with no traffic it is the only thing ahead, so it is now marked as the goal instead of moved.
@@ -15,6 +15,16 @@ What:
 - `story.objective` clears `direct` before a content aims, so the flag never leaks into the next stage.
 - Plan for the rest of the owner's list (tow, garbage and fire trucks, planes, boats, airfield, looks, smoothness): the fine-tuning plan doc in the project.
 
+## 0.51.0 (2026-12-13): a real fire engine, a bolder patrol car
+Still wrong:
+- Not tried on a phone. Checked in headless Chromium (software GL) at 568x320 and 844x390.
+- The ambulance, tow truck and garbage truck keep their procedural service bodies. Pickups and the far traffic models are unchanged.
+What:
+- Fire engine (Brandwell): a Blender model (`scripts/blender/brandwell.py`, `src/render/models/brandwell.gen.js`) in place of the service kit's near body: a tall flat-faced custom cab with a big split windshield, chrome grille and bumper, air horns, a white roof cap, crew doors with steps, west-coast mirrors, a pump panel with gauges, red locker body with roller doors, a white stripe, hose bed, the roof monitor, a ladder on its rack, a tailboard and hose reel, polished truck wheels. It follows the kit's layout, so the light bars, the monitor and the water jet stay where they were. About 12,400 triangles with wheels, drawn on every tier. The fitted service body is kept for when the model is off (`ud.svcNear`, servicebody.js; vehiclemesh.js `applyHero`).
+- Patrol car: a heavy push bumper (uprights, crossbars, wraps round the lamps, red lenses), spotlights on both pillars, bigger black seven-spoke wheels (`PATROL=1 scripts/blender/brigham.py`).
+- Found: the kit's `END_CREASE` folds the Brigham's tail cap out 0.4 m, so the patrol car does not use it.
+- Gate scene b1b (Normal): 313k triangles, unchanged.
+- Shots: /mnt/project-files/car-looks-0.51/.
 ## 0.50.1 (2026-12-13): HUD sizes retuned to touch target guidance (owner: "a little overkill ... a few might be a little too small")
 Still wrong:
 - Not tried on a phone. Checked in headless Chromium at 568x320, 667x375 and 844x390 (shots), touch tests at 748x360, 748x285 and 915x412 (Medium and Small, 309/309 each).

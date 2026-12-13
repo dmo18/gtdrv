@@ -83,7 +83,7 @@ try {
       } else if (name.startsWith('close-')) {
         // one car close ahead, turned three quarters to the camera
         drive('compact');
-        put(name.slice(6), 8.5, -0.2, h + Math.PI + 0.75);
+        put(name.slice(6), name === 'close-firetruck' ? 12 : 8.5, -0.2, h + Math.PI + 0.75);
       } else if (name === 'swat') {
         drive('sports');
         put('swat', 10, 2.7, h + Math.PI + 0.5);

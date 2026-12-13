@@ -448,6 +448,8 @@ export function fitServiceMesh(mesh, spec) {
   ud.far.geometry = f.far;
   ud.lampLevels[0].geometry = f.lampNear;
   ud.lampLevels[1].geometry = f.lampMid;
+  // The fitted near body, for vehiclemesh.js to go back to after a Blender model (the fire engine).
+  ud.svcNear = { body: f.near, lamps: f.lampNear };
   const bar = new THREE.Mesh(f.bar, lightbarState(spec.id, { siren: false, beacon: false }, 0, false));
   bar.name = 'rw-svcbar';
   ud.rig.add(bar);

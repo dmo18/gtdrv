@@ -30,6 +30,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tallgrass.gen.js | Tallgrass luxury SUV mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-11 |
+| src/render/models/brandwell.gen.js | Brandwell fire engine mesh | scripts/blender/brandwell.py | Palmjacked team | Original | 2026-12-13 |
 | src/render/models/bulwark.gen.js | Bulwark armored truck (SWAT unit) mesh | scripts/blender/bulwark.py | Palmjacked team | Original | 2026-12-11 |
 | src/render/models/redtail.gen.js | Redtail muscle coupe mesh | scripts/blender/redtail.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/ghostwake.gen.js | Ghostwake 80s wedge (secret car) mesh | scripts/blender/ghostwake.py | Palmjacked team | Original | 2026-12-10 |
