@@ -168,6 +168,7 @@ export const BANDS = { // [min, max]
   sunchaser: { r0: [5.0, 6.5], t60: [4.6, 5.6], top: [135, 150], stop: [34, 42] },
   tidewinder: { r0: [6.0, 7.5], t60: [8, 10], top: [102, 115], stop: [36, 44] },
   nightheron: { r0: [5.0, 6.5], t60: [5.5, 7], top: [122, 135], stop: [34, 42] },
+  vesper: fleetBand('sports'), outlaw: fleetBand('muscle'), solstice: fleetBand('convertible'),
   ...SERVICE_BANDS,
   ...BIKE_BANDS,
 };

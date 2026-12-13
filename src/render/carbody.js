@@ -12,6 +12,7 @@
 // light body with opaque glass, light lamps, the contact shadow. Far
 // model: one light body with baked lamp blocks and tires.
 // All styles are invented; none copies a real vehicle.
+import { specialtyStyles, specialtyFaces, specialtyTrim } from './specialty.js';
 import * as THREE from 'three';
 import { Acc, emitGrid, curve, uniqSorted, lin, spow, lathe } from './loft.js';
 import { CLS, SIGN_TEXT, signUV } from './vehiclemats.js';
@@ -402,6 +403,7 @@ FLEET_STYLES.pickup = {
   gh: { xC: -0.096, xR0: -0.089, xR1: 0.062, xA: 0.198, roof: 1, base: 0.94, tumble: 0.13, crown: 0.016, side: [-0.085, 0.17], b: null, rear: true },
   seams: [0.17, -0.085], hood: 0.208,
 };
+Object.assign(FLEET_STYLES, specialtyStyles(FLEET_STYLES));
 Object.assign(STYLES, FLEET_STYLES);
 // Spec ids of the bodies built at three levels (L0, L1, L2).
 // ---- car classes (B1b) -----------------------------------------------------------
@@ -417,13 +419,14 @@ export const CLASS_GROUPS = Object.freeze({
 export const CAR_CLASSES = Object.freeze({
   compact: 'hatch', midsize: 'midsize', taxi: 'taxi', pickup: 'pickup', crewcab: 'pickup', van: 'van', minivan: 'van',
   sedan: 'large', police: 'large', nightheron: 'large', suv: 'suv', crossover: 'suv', tidewinder: 'suv', convertible: 'convertible',
+  vesper: 'supercar', outlaw: 'coupe', solstice: 'convertible',
   muscle: 'coupe', sunchaser: 'coupe', sports: 'supercar', ghostwake: 'supercar',
 });
 /** Class of a spec ('hatch' ... 'supercar'), or 'heavy' for a truck or bus. */
 export function classOf(spec) {
   return CAR_CLASSES[spec.id] || 'heavy';
 }
-export const FLEET_MODELS = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup'];
+export const FLEET_MODELS = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice'];
 export function isFleetModel(spec) {
   return !!(spec && FLEET_STYLES[spec.id]);
 }
@@ -448,6 +451,7 @@ export function styleName(spec) {
 
 // Tire width per spec.
 export function tireWidth(spec) {
+  if (FLEET_STYLES[spec.id]?.tire) return FLEET_STYLES[spec.id].tire;
   if (spec.model === 'swat') return 0.38; // the armored truck's off-road tires
   if (spec.id === 'truck' || spec.id === 'semi' || spec.body === 'bus') return 0.32;
   if (spec.body === 'truck') return 0.4;
@@ -1473,6 +1477,7 @@ FACES.citybus = {
   plateF: null, plateR: 0.3,
 };
 // Florida plates: rear only on every body, the older ones included.
+Object.assign(FACES, specialtyFaces(FACES));
 for (const k in FACES) if (FACES[k].plateF != null) FACES[k] = { ...FACES[k], plateF: null };
 function faceFor(spec) {
   const n = styleName(spec);
@@ -1812,16 +1817,16 @@ function cabin(acc, sh, gs, spec) {
     // headrest, all in light leather.
     // Design pass: the back and headrest are padded (rounded), not boxes:
     // they are what shows over the doors of the open car.
-    box(acc, SEAT_OPEN, CLS.CABIN, 0.46, 0.14, w, x + 0.24, floorY + 0.2, z);
+    box(acc, sh.S.seat ?? SEAT_OPEN, CLS.CABIN, 0.46, 0.14, w, x + 0.24, floorY + 0.2, z);
     // One tall padded back with its headrest worked in (a separate round
     // headrest over a light back read as a passenger's head).
     const bh = belt + 0.22 - floorY;
-    acc.geo(new THREE.CapsuleGeometry(0.5, 0.6, 2, 6), SEAT_OPEN, CLS.CABIN, place(x - 0.02, floorY + 0.06 + bh * 0.5, z, 0, 0, 0.14, 0.19, bh / 1.6, w * 0.92));
+    acc.geo(new THREE.CapsuleGeometry(0.5, 0.6, 2, 6), sh.S.seat ?? SEAT_OPEN, CLS.CABIN, place(x - 0.02, floorY + 0.06 + bh * 0.5, z, 0, 0, 0.14, 0.19, bh / 1.6, w * 0.92));
   } : (x, z, w) => {
     const k = Math.min(1, room(x) / 0.62);
     const yb = belt - 0.12;
-    box(acc, SEAT, CLS.CABIN, 0.13, 0.5 * k, w, x, yb + 0.25 * k, z, 0, 0, 0.2);
-    box(acc, SEAT, CLS.CABIN, 0.1, 0.16 * k, Math.min(w, 0.26) * 0.95, x - 0.07, yb + 0.58 * k, z, 0, 0, 0.12);
+    box(acc, sh.S.seat ?? SEAT, CLS.CABIN, 0.13, 0.5 * k, w, x, yb + 0.25 * k, z, 0, 0, 0.2);
+    box(acc, sh.S.seat ?? SEAT, CLS.CABIN, 0.1, 0.16 * k, Math.min(w, 0.26) * 0.95, x - 0.07, yb + 0.58 * k, z, 0, 0, 0.12);
   };
   const two = len > 2.0 && (g.rear || open) && !sh.S.cargo;
   if (spec.body !== 'truck') {
@@ -2332,6 +2337,7 @@ function buildAccs(spec, lod, trim = 0) {
     underside(acc, sh, xs);
     fascia(acc, headAcc, tailAcc, sh, spec, lod, trim);
     details(acc, headAcc, tailAcc, sh, gs, spec, lod);
+    if (nearM && S.rimSpec) specialtyTrim(acc, sh, ribbon, surfY, deckNormal, box);
   } else {
     farDetails(acc, sh, spec);
   }
@@ -2886,7 +2892,7 @@ function fleetExtras(acc, headAcc, tailAcc, sh, gs, spec, near) {
           const w = halfWidthAt(sh, x, y);
           // (The one-draw body's coarser side can stand proud of the near
           // surface the rays find: the scoop sits further out there.)
-          ids.push(acc.vert(x, y, side * ((w > 0 ? w : sh.planW(x)) + (near ? 0.004 : 0.03)), 0, 0, side, col, CLS.TRIM));
+          ids.push(acc.vert(x, y, side * ((w > 0 ? w : sh.planW(x)) + (near ? 0.014 : 0.03)), 0, 0, side, col, CLS.TRIM));
         }
       }
       for (let i = 0; i < n; i++) {
@@ -3201,6 +3207,7 @@ const RIM = 0.72; // rim radius / tire radius
 
 // Wheel look per spec: spoke count, spoke style and rim color.
 export function wheelStyle(spec) {
+  if (FLEET_STYLES[spec.id]?.rimSpec) return FLEET_STYLES[spec.id].rimSpec;
   const id = spec.id;
   if (id === 'schoolbus') return { spokes: 10, kind: 'steel', rim: 0x2a2c30 };
   if (id === 'citybus' || id === 'semi') return { spokes: 10, kind: 'steel', rim: 0xc8ccd2 };

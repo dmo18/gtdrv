@@ -1,3 +1,5 @@
+import { finish as vesperFinish } from './vesperFinish.js';
+import { finish as outlawFinish } from './outlawFinish.js';
 // Shared vehicle materials. One patched PBR material draws a whole car
 // body: a per-vertex class attribute (`aCls`) picks paint, glass, chrome,
 // plastic trim, rubber, alloy or plate behavior, so body + glass + trim
@@ -437,21 +439,29 @@ export function setPaintQuality(physical) {
 }
 
 const paintCache = new Map();
-export function paintMaterial(hex) {
-  const key = hex + (usePhysical ? 'p' : 's');
+function factoryDetail(code, spec) {
+  if (!usePhysical || !spec?.factoryFinish || code !== paintCode(spec.colors[0], spec.factoryFinish)) return null;
+  return spec.id === 'vesper' ? vesperFinish : spec.id === 'outlaw' ? outlawFinish : null;
+}
+
+export function paintMaterial(hex, spec) {
+  const detail = factoryDetail(hex, spec);
+  const key = hex + (usePhysical ? 'p' : 's') + (detail ? spec.id : '');
   let m = paintCache.get(key);
   if (!m) {
     // Shared paints use the damage variant too (all zeros), so a car that
     // gets damaged keeps the same shader program.
     m = makePaint(hex, true, usePhysical);
+    if (detail) detail(m);
     paintCache.set(key, m);
   }
   return m;
 }
 
 // A private paint for one damaged car. Caller disposes it.
-export function ownPaintMaterial(hex, box) {
+export function ownPaintMaterial(hex, box, spec) {
   const m = makePaint(hex, true, usePhysical);
+  factoryDetail(hex, spec)?.(m);
   m.userData.rw.uBox.value.copy(box);
   m.userData.own = true;
   return m;
@@ -884,17 +894,18 @@ export function applyLook(mesh, look, base) {
   const ud = mesh && mesh.userData;
   if (!ud || !ud.body || !ud.wheelLevels) return false;
   const rgb = paintRgb(look.paint) >= 0 ? paintRgb(look.paint) : codeRgb(base);
-  const code = paintCode(rgb, look.finish, look.decal);
+  const factory = look.paint < 0 && rgb === ud.spec?.colors[0] ? ud.spec.factoryFinish : 0;
+  const code = paintCode(rgb, look.finish || factory, look.decal);
   if (code !== ud.color) {
     ud.color = code;
     if (ud.ownPaint) {
       const old = ud.ownPaint;
-      ud.ownPaint = ownPaintMaterial(code, ud.box);
+      ud.ownPaint = ownPaintMaterial(code, ud.box, ud.spec);
       const a = old.userData.rw, b = ud.ownPaint.userData.rw;
       b.uDmg.value.copy(a.uDmg.value); b.uHit0.value.copy(a.uHit0.value); b.uHit1.value.copy(a.uHit1.value); b.uCrush.value.copy(a.uCrush.value);
       ud.body.material = ud.bodyMid.material = ud.ownPaint;
       releaseMaterial(old);
-    } else ud.body.material = ud.bodyMid.material = paintMaterial(code);
+    } else ud.body.material = ud.bodyMid.material = paintMaterial(code, ud.spec);
     if (ud.far) ud.far.material = farMaterial(code, !!ud.wrecked);
   }
   ud.look = { wheels: look.wheels | 0, tint: (TINTS[look.tint] || TINTS[0])[1] };

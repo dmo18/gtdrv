@@ -90,6 +90,8 @@ function hardShare(g) {
 
 // Triangles of the cars' one-draw level in 0.17.0, before the remodel.
 const L1_BEFORE = {
+  // Specialty models inherit the corresponding chassis budget.
+  vesper: 1304, outlaw: 1336, solstice: 1364,
   compact: 1300, midsize: 1344, sedan: 1288, police: 1300, taxi: 1372, crossover: 1340, suv: 1320, crewcab: 1324, muscle: 1336,
   sports: 1304, convertible: 1364, minivan: 1300, van: 1352, pickup: 1336,
 };
