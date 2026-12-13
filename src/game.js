@@ -40,7 +40,7 @@ import { createFrontMesh } from './render/frontmesh.js';
 import { planPlaces, walkReach, markShopFronts } from './world/sbplaces.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
 import { createActivities } from './systems/activities.js';
-import { createPolice, resetHeat } from './systems/police.js';
+import { createPolice, resetHeat, SWAT_SPEC } from './systems/police.js';
 import { createCombat, layDown, warmCombat } from './systems/combat.js';
 import { createCrew } from './systems/crew.js';
 import { createMissions } from './systems/missions.js';
@@ -496,7 +496,15 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // Test hook: put a fresh car on the map and keep it from being swept away.
   game.debug = {
     spawnCar(specId, x, z, heading = 0) {
-      const v = createVehicle(specId, x, z, heading, rng);
+      // 'swat': the SWAT unit's armored truck (its own spec on the SUV chassis).
+      const unit = specId === 'swat' ? SWAT_SPEC : null;
+      const v = createVehicle(unit ? unit.id : specId, x, z, heading, unit ? null : rng);
+      if (unit) {
+        v.spec = unit;
+        v.color = unit.colors[0];
+        v.health = unit.health;
+        v.unit = unit.unit;
+      }
       v.home = { craft: v };
       return game.addVehicle(v);
     },

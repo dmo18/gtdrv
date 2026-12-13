@@ -86,7 +86,7 @@ test('Brigham model (the start sedan): fits the spec and its wheel layout', asyn
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
 
-test('Tallgrass model (the SUV, the SWAT truck): fits the spec; the SWAT unit takes it near the camera', async () => {
+test('Tallgrass model (the luxury SUV): fits the spec and its wheel layout', async () => {
   assert.ok(hasAuthored('suv'));
   await loadAuthored('suv');
   const m = authoredParts('suv');
@@ -100,16 +100,43 @@ test('Tallgrass model (the SUV, the SWAT truck): fits the spec; the SWAT unit ta
   assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
-  // a SWAT truck in traffic (not the player's) draws the Blender body on Normal and High
+});
+
+test('Bulwark model (the SWAT armored truck): fits its spec, drawn for the SWAT unit on every tier', async () => {
   const { SWAT_SPEC } = await import('../src/systems/police.js');
+  // the chassis id (handling, saves) stays the SUV's; the body is its own
   assert.equal(SWAT_SPEC.id, 'suv');
+  assert.equal(SWAT_SPEC.model, 'swat');
+  assert.ok(hasAuthored('swat'));
+  await loadAuthored('swat');
+  await loadAuthored('suv');
+  const m = authoredParts('swat');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const s = SWAT_SPEC, b = box(m.body);
+  assert.ok(s.length > VEHICLE_SPECS.suv.length && s.height > VEHICLE_SPECS.suv.height, 'bigger than the SUV');
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.15, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.35 && // (mirrors on stalks stand outside)
+     b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`);
+  assert.ok(Math.abs(b.max.y - s.height) < 0.08, `height ${b.max.y}`);
+  const { wr, tw, az } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01 && Math.abs(w.max.x - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  assert.ok(Math.abs(az - 0.995) < 0.01, `wheel track ${az}`);
+  // phone budget: it is drawn on Low too
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 16000);
   const mesh = createVehicleMesh(SWAT_SPEC, SWAT_SPEC.colors[0]);
   const v = createVehicle('suv', 0, 0, 0);
   v.spec = SWAT_SPEC;
+  for (const on of [true, false]) {
+    setHeroDetail(on);
+    updateVehicleMesh(mesh, v, 1, 0);
+    assert.equal(mesh.userData.body.geometry, m.body, on ? 'Normal and High' : 'Low');
+    assert.equal(mesh.userData.wheelLevels[0].geometry, m.wheel);
+  }
   setHeroDetail(true);
-  updateVehicleMesh(mesh, v, 1, 0);
-  assert.equal(mesh.userData.body.geometry, m.body);
-  // a plain Tallgrass in traffic keeps the traffic model
+  assert.notEqual(m.body, authoredParts('suv').body);
+// a plain Tallgrass in traffic keeps the traffic model
   const plain = createVehicleMesh(VEHICLE_SPECS.suv, VEHICLE_SPECS.suv.colors[0]);
   updateVehicleMesh(plain, createVehicle('suv', 0, 0, 0), 1, 0);
   assert.notEqual(plain.userData.body.geometry, m.body);

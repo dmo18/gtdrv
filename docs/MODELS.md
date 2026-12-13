@@ -24,3 +24,14 @@ with the shared car materials.
 Models: `sports` Kestrel (low mid-engine coupe), `sedan` Brigham (the start
 car; `scripts/blender/brigham.py` overrides the Kestrel's design lines,
 details and cabin and reuses its kit).
+
+Kit options (kestrel.py, 2026-12-11): `RR` the rim radius (a bigger wheel
+on a lower tire), `END_CREASE` (square corners where the sides turn into
+the nose and the tail) and `RING_CREASE` (more creased ring lines). Their
+defaults build the old models unchanged.
+
+Bulwark (`swat`, scripts/blender/bulwark.py): the SWAT unit's armored
+truck. Not a lofted skin: chamfered armor plates with flat shading, arch
+cuts by boolean, its own off-road wheel. It is the model of `SWAT_SPEC`
+through `spec.model` (the unit keeps the SUV's chassis id for handling and
+saves) and is drawn on every tier, Low included.
