@@ -327,7 +327,7 @@ for end in [-1,1]:
                     grid([halo(.1,.021),halo(.091,.023)],metal,sign>0)
                     grid([halo(.091,.023),halo(.085,.017),halo(.076,.021)],dark,sign>0)
                     grid([halo(.076,.021),halo(.064,.022)],light,sign>0,'lamps')
-                    grid([halo(.064,.022),halo(.033,.011),halo(.023,.019)],(6,[.018,.024,.04]),sign>0)
+                    grid([halo(.064,.022),halo(.048,.004),halo(.033,-.004),halo(.023,.019)],metal,sign>0)
                     grid([halo(.023,.019),halo(0,.022)],light,sign<0,'lamps')
                 a,b=sorted([sign*.582,sign*.782])
                 surround(a,b,.245,.399,.048,.012,trim)
@@ -528,10 +528,21 @@ for i,t in enumerate(times[1:]):
 for s in [-1,1]:
     x=screen-.36
     y=belt(x)+.16
-    box([x,y-.062,s*(W-.117)],[.046,.084,.19] if tuned else [.08,.117,.19],dark)
-    a=np.linspace(0,math.tau,17)
-    grid([[[x+.096*math.cos(t)*math.cos(u),y+(.042 if tuned else .061)*math.sin(t),s*(W-.083)+.079*math.sin(u)*math.cos(t)] for u in a] for t in np.linspace(-1.56,1.56,9)],trim if tuned else paint,True)
-    box([x-.075,y,s*(W-.066)],[.012,.062,.118],metal)
+    # Mirror: a tapered stalk rooted inside the door skin carries a teardrop
+    # housing (blunt outboard, narrow inboard) with a recessed dark glass face.
+    root=half(x)-.035
+    head=W+.012
+    # Geometry check: stalk starts inside the door skin and overlaps the housing.
+    assert root<half(x)<head-.05 and head-W<.03, 'mirror detached'
+    grid([[[x+dx,y-.088+dy,s*z] for dx,dy in [(-.03,0),(.03,0),(.022,.05),(-.022,.05),(-.03,0)]]
+          for z in [root,head-.05]],dark,s<0)
+    a=np.linspace(0,math.tau,13)
+    def shell(t,u):
+        f=.62+.38*math.sin(u)
+        return [x+(.05+.046*f)*math.cos(t)*math.cos(u)*(1 if math.cos(u)>0 else .55),
+                y+(.03+.026*f)*math.sin(t),s*(head-.07+.07*math.sin(u)*math.cos(t))]
+    grid([[shell(t,u) for u in a] for t in np.linspace(-1.56,1.56,7)],trim if tuned else paint,True)
+    box([x-.052,y,s*(head-.07)],[.012,.064,.12],(3,[.18,.2,.24]))
     if suv:
         box([-.82,H-.013,s*width*.85],[2.23,.046,.05],metal)
         for x in [-1.86,.22]: box([x,H-.062,s*width*.85],[.14,.094,.044],trim)
@@ -542,7 +553,7 @@ for s in [-1,1]:
             return [bend(x,z),hood(x,z)+lift,s*z]
         def ribbon(f):
             return [deckPoint(x,f*(half(x)-.03),.009) for x in run]
-        grid([ribbon(f) for f in [0,.17,.33,.49]],(9,[.012,.015,.019]),s>0)
+        grid([ribbon(f) for f in [0,.17,.33,.49]],(0,[.035,.037,.042]),s>0)
         grid([ribbon(f) for f in [.513,.537]],dark,s>0)
         if street['scoop']:
             mouth=1.846
@@ -664,6 +675,11 @@ if wheel!='stock':
     box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
 else:
     box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
+# Geometry check: left and right body halves mirror within 2 mm.
+pts=np.round(np.array(model['body']['position']).reshape(-1,3),3)
+left={tuple(q) for q in pts[pts[:,2]>.01]}
+right={(q[0],q[1],-q[2]) for q in pts[pts[:,2]<-.01]}
+assert len(left^right)<=.02*len(left), 'body asymmetric'
 extent=max(abs(x) for x in model['body']['position'][2::3])
 assert .94<extent/W<1.06
 for key,part in model.items():
