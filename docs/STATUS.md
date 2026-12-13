@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.9 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
+## 0.51.10 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
 Still wrong:
 - Not tried on a phone. Checked in node (the chase and catch tests on the South Beach and Miami Beach maps) and in headless Chromium for the smoke run; the new meter's look was not screenshotted.
 - Ramming at 3 stars and up is unchanged (about 4 s in every 7): a softer rhythm changed the seeded chase sims enough to fail them, so it is left for a playtest to call.
@@ -13,6 +13,16 @@ What:
 - No catch at all in the first 6 s of a chase (`CHASE_GRACE`).
 - Easier escapes: out of sight 9 / 13 / 18 / 23 / 28 s per star (was 12 / 18 / 25 / 32 / 40), lying low counts double (was 1.5), and a glimpse costs 3 s of escape progress a second instead of all of it. The street event heat escape uses the same seconds.
 - Slower climb: each star waits 8 / 12 / 16 / 20 s after the last (was 4 s each), so five stars take about a minute of mayhem instead of 16 s.
+## 0.51.9 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+Still wrong:
+- Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
+- The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
+What:
+- The thrown piece of a lamp, sign, meter or flagpole lies down when it lands (`propPieceSize`, `src/render/carparts.js`). It was sized along its up axis, so it settled standing upright: a second post beside the spot for 20 s.
+- Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
+- A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
+- Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
+
 ## 0.51.8 (2026-12-13): no hitches from the boats and planes in the first seconds (plan 2.2; owner: "the game is choppy and glitchy")
 Still wrong:
 - Not tried on a phone. Checked headless (scripts/perf-phonecheck.mjs, 15 s, no throttle): the fleet's worst step in the first seconds of play went from 10.4 ms to 1.0 ms, and the five slow frames it caused at 1 to 2 s (up to 9.3 ms over) are gone.
