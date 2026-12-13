@@ -45,6 +45,7 @@ export function createFlightProbe(game, opts = {}) {
     return partName.length - 1;
   };
   const titleUp = () => !!(game.titleCam && game.titleCam.active);
+  let craftIx = -1;
   function note(name, d, ix = -1) {
     if (ix >= 0) cur[ix] += d;
     const t = rec.total.ms;
@@ -128,6 +129,12 @@ export function createFlightProbe(game, opts = {}) {
     frame(dt) {
       timeSystems();
       const paused = !!game.paused || !!(game.titleCam && game.titleCam.active);
+      // The craft steps and their contacts this frame (game.js), as one more part: they run outside any system.
+      if (game.craftStepMs > 0) {
+        if (craftIx < 0) craftIx = partOf('craft steps');
+        note('craft steps', game.craftStepMs, craftIx);
+        game.craftStepMs = 0;
+      }
       // The last final draw (game.js), as one more part.
       if (game.lastDrawMs > frameMs) { frameMs = game.lastDrawMs; frameName = 'final draw'; }
       if (game.lastDrawMs > 0) cur[0] += game.lastDrawMs;
