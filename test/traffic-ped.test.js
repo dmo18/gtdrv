@@ -113,7 +113,11 @@ test('a car on a road whose only way on is a walking street turns round there an
         const world = { collision, city, time: 0 };
         const ctx = { time: 0, vehicles: [v] };
         let onPed = 0, turned = false, dist = 0, px = v.x, pz = v.z;
-        for (let k = 0; k < 60 * 60; k++) {
+        // 90 s (was 60): a signal's cycle is up to 80 s, so a car that turns
+        // round and meets a fresh red waits up to about 40 s (2026-12-13:
+        // Jefferson Avenue at 16th Street, 35 s, after the slice grew south
+        // and the edge ids that seed each case moved).
+        for (let k = 0; k < 60 * 90; k++) {
           world.time += DT;
           ctx.time = world.time;
           stepVehicle(v, v.controls, DT, world);

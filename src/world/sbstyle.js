@@ -34,7 +34,16 @@ export const WEST_BOX = { x0: 2900, z0: NORTH_BOX.z0, x1: STRIP_BOX.x0 - STYLE_P
 const inWestBox = (x, z) => x >= WEST_BOX.x0 && x < WEST_BOX.x1 && z >= WEST_BOX.z0 && z <= WEST_BOX.z1;
 /** True where a styled point takes the west rows (the bay side). */
 export const sbWestAt = (city, x, z) => !!city.sbWest && inWestBox(x, z);
-const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z)) || sbWestAt(city, x, z);
+// South of the style and west boxes (2026-12-13: the South Beach slice
+// reaches South Pointe and the MacArthur Causeway): the south row dresses
+// South of Fifth and South Pointe, in the same builds as the west rows
+// (city.sbWest: the slice). The Beach preview and the whole box keep their
+// old look there.
+export const SOUTH_BOX = { x0: WEST_BOX.x0, z0: STRIP_BOX.z1 + STYLE_PAD, x1: NORTH_BOX.x1, z1: 2600 };
+const inSouthBox = (x, z) => x >= SOUTH_BOX.x0 && x <= SOUTH_BOX.x1 && z > SOUTH_BOX.z0 && z <= SOUTH_BOX.z1;
+/** True where a styled point takes the south row (South Pointe). */
+export const sbSouthAt = (city, x, z) => !!city.sbWest && inSouthBox(x, z);
+const styled = (city, x, z) => inStyleBox(x, z) || (!!city.sbNorth && inNorthBox(x, z)) || sbWestAt(city, x, z) || sbSouthAt(city, x, z);
 /** True where the district rules dress the place (the style box, and the north box in a build that reaches it). */
 export const sbStyled = styled;
 /** True where a styled point takes the north rows (Mid-Beach). */
@@ -123,6 +132,13 @@ export const SB_DISTRICTS = {
     sign: 'house numbers on the gate, no shop signs', tree: 'palm',
     furniture: 'hedges, gates and walls, boats at the back docks', lighting: 'street lamps under the palms',
   },
+  // The south row (2026-12-13): South of Fifth and South Pointe, white and
+  // cream condo towers over the park, the pier and the cut.
+  southpointe: {
+    name: 'South Pointe towers and South of Fifth', styles: ['stucco'], palette: [0xf7f4ec, 0xf2f0e6, 0xfbf8f0, 0xfbe9d0, 0xe9eef2, 0xcfeef5, 0xf6c9c0], maxH: 60, floors: [2, 16],
+    sign: 'names on the canopies, restaurant boards by the park', tree: 'palm',
+    furniture: 'hedged drives, cafe tables, benches along the park walk', lighting: 'street lamps under the palms, lit lobbies',
+  },
 };
 export const SB_DISTRICT_IDS = Object.keys(SB_DISTRICTS);
 
@@ -201,7 +217,7 @@ export function sbDistricts(city) {
   const north = city.sbNorth ? northDistricts(city) : null;
   const west = city.sbWest ? westDistricts(city) : null;
   if (!north && !west) return south;
-  return (x, z) => (west && inWestBox(x, z) ? west(x, z) : north && inNorthBox(x, z) ? north(x, z) : south(x, z));
+  return (x, z) => (west && inWestBox(x, z) ? west(x, z) : west && inSouthBox(x, z) ? 'southpointe' : north && inNorthBox(x, z) ? north(x, z) : south(x, z));
 }
 
 /**

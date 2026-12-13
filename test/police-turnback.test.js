@@ -18,7 +18,9 @@ const CASES = [{ level: 1, seed: 8 }, { level: 2, seed: 20 }];
 // changed and seed 15 no longer stops near a unit. Seed 33 is the same
 // scene: stopped on a one-way carriageway of Washington Avenue with the unit
 // 49 m ahead, facing the car; runStop now reports the stop street and that.)
-const AHEAD = { level: 1, seed: 33 };
+// (2026-12-13: grown south to South Pointe, the seeded drives changed again;
+// seed 96 is the same scene, stopped on a one-way with the unit 48 m ahead.)
+const AHEAD = { level: 1, seed: 96 };
 
 test('stopped behind a unit that just went by: it turns back and is on the player within 10 s', () => {
   for (const { level, seed } of CASES) {

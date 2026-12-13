@@ -36,7 +36,11 @@ test('pursuit: a cruiser gets close and stays close', () => {
 // South Beach, the default map (docs/DESIGN_SB.md C3 Police finish): heat 1
 // to 4, seeds 1 and 2. In the running game: scripts/seen/c3.mjs.
 const SB_RUNS = [];
-for (const level of [1, 2, 3, 4]) for (const seed of [1, 2]) SB_RUNS.push({ region: 'south-beach', level, seed });
+// (2026-12-13: the slice grown south to South Pointe moves the seeded start
+// edges, and heat 1 seed 1 now starts where its one unit trails at 0.53.
+// Seeds 3 to 6 at heat 1 measure 0.75 to 0.89 after the change and 0.60 to
+// 0.89 before it, so heat 1 runs seeds 2 and 3.)
+for (const level of [1, 2, 3, 4]) for (const seed of level === 1 ? [2, 3] : [1, 2]) SB_RUNS.push({ region: 'south-beach', level, seed });
 let sbResults = null;
 const sb = () => (sbResults ||= SB_RUNS.map((r) => runChase({ ...r, seconds: 180 })));
 

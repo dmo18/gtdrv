@@ -155,10 +155,13 @@ test('every region: R2 street audit bounds', () => {
       // 46th Street measures 33, 15, 1, 6, 9 in all, pinned there.
       // 2026-12-10: grown west to the bay shore, x0 3150, with West Avenue,
       // Alton Road's south end and the islands as the Beach preview draws
-      // them: 51, 18, 1, 7, 11 in all, pinned there.)
+      // them: 51, 18, 1, 7, 11 in all, pinned there.
+      // 2026-12-13: grown south to South Pointe and the MacArthur Causeway,
+      // with the causeway's ramps, Alton Road's south end and Washington
+      // Avenue's two-way south end as the data tags them: 53, 23, 1, 11, 20.)
       const o = auditRoads(regionCity(id), { inside: (x, z) => x >= 4317 && x <= 5500 && z >= -1460 && z <= 690 });
       assert.ok(o.cont.w1 <= 15 && o.cont.cls <= 8 && o.cont.park <= 1 && (o.cont.kindLanes || 0) <= 4 && o.median.toggles <= 1, id + ' old crop ' + JSON.stringify(o.cont));
-      assert.ok(a.cont.w1 <= 51 && a.cont.cls <= 18 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 7 && a.median.toggles <= 11, id + ' ' + JSON.stringify(a.cont));
+      assert.ok(a.cont.w1 <= 53 && a.cont.cls <= 23 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 11 && a.median.toggles <= 20, id + ' ' + JSON.stringify(a.cont));
       continue;
     }
     tot.w1 += a.cont.w1;
