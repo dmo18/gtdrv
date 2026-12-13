@@ -44,7 +44,7 @@ export function frameStats(ms) {
 // One line, plain ASCII: version, screen size and insets, median and worst frame
 // time, frames over 33 ms, the lowest adaptive resolution scale, the start time
 // (page load to running), the map id, script heap in MB, the system with the
-// slowest single step, fullscreen, bad sounds, the handling preset and the last
+// slowest single step, where a frame's time goes (split), fullscreen, bad sounds, the handling preset and the last
 // one-tap verdict of the Handling lab (none until tapped). A field that is not known prints n/a.
 const ID_CLEAN = /[^A-Za-z0-9_.]/g;
 const MAP_CLEAN = /[^A-Za-z0-9_.-]/g; // region ids have hyphens: miami-downtown
@@ -58,11 +58,11 @@ export function formatResult(r) {
   const sys = sysName ? `${sysName} ${(r.worstSystem.ms || 0).toFixed(1)} ms` : 'n/a';
   return `RW ${r.version || 'dev'} | ${Math.round(r.w)}x${Math.round(r.h)} inset L${Math.round(ins.l)} R${Math.round(ins.r)} T${Math.round(ins.t)} B${Math.round(ins.b)}`
     + ` | median ${r.median.toFixed(1)} ms worst ${r.worst.toFixed(1)} ms | over33 ${r.over33} | res ${r.scale.toFixed(2)}`
-    + ` | start ${start} | map ${map} | mem ${mem} | slowsys ${sys}`
+    + ` | start ${start} | map ${map} | mem ${mem} | slowsys ${sys} | split ${formatSplit(r.split)}`
     + ` | fullscreen ${r.fullscreen ? 'yes' : 'no'} | bad ${bad}`
     + ` | handling ${validPreset(r.handlingPreset)} ${validVerdict(r.handlingVerdict)}`;
 }
-export const RESULT_RE = /^RW \S+ \| \d+x\d+ inset L\d+ R\d+ T\d+ B\d+ \| median \d+\.\d ms worst \d+\.\d ms \| over33 \d+ \| res \d+\.\d\d \| start (\d+\.\d s|n\/a) \| map ([A-Za-z0-9_.-]+|n\/a) \| mem (\d+ MB|n\/a) \| slowsys ([A-Za-z0-9_.]+ \d+\.\d ms|n\/a) \| fullscreen (yes|no) \| bad (none|[1-8](,[1-8])*) \| handling (standard|relaxed|sharp) (none|right|twitchy|heavy|wide)$/;
+export const RESULT_RE = /^RW \S+ \| \d+x\d+ inset L\d+ R\d+ T\d+ B\d+ \| median \d+\.\d ms worst \d+\.\d ms \| over33 \d+ \| res \d+\.\d\d \| start (\d+\.\d s|n\/a) \| map ([A-Za-z0-9_.-]+|n\/a) \| mem (\d+ MB|n\/a) \| slowsys ([A-Za-z0-9_.]+ \d+\.\d ms|n\/a) \| split (phys \d+\.\d traffic \d+\.\d peds \d+\.\d tiles \d+\.\d draw \d+\.\d top ([A-Za-z0-9_.]+ \d+\.\d|none)|n\/a) \| fullscreen (yes|no) \| bad (none|[1-8](,[1-8])*) \| handling (standard|relaxed|sharp) (none|right|twitchy|heavy|wide)$/;
 
 // Times each system's own calls (fixedUpdate and always) while a check runs and
 // remembers the slowest single call. It wraps the methods in place at start()
@@ -71,6 +71,7 @@ export function createSystemTimer(systems, now) {
   const clock = now || (() => (typeof performance !== 'undefined' ? performance.now() : 0));
   const saved = [];
   const worst = { name: '', ms: 0 };
+  const total = new Map(); // system name -> summed ms over the run (for the split)
   return {
     start() {
       if (saved.length || !systems) return;
@@ -80,10 +81,13 @@ export function createSystemTimer(systems, now) {
           const f = s[key];
           if (typeof f !== 'function') continue;
           saved.push([s, key, f]);
+          if (!total.has(s.name)) total.set(s.name, 0);
+          const name = s.name;
           s[key] = function timed(dt) {
             const t = clock();
             try { return f.call(s, dt); } finally {
               const d = clock() - t;
+              total.set(name, total.get(name) + d);
               if (d > worst.ms) { worst.ms = d; worst.name = s.name; }
             }
           };
@@ -95,7 +99,34 @@ export function createSystemTimer(systems, now) {
       saved.length = 0;
     },
     worst: () => ({ name: worst.name, ms: worst.ms }),
+    totals: () => new Map(total),
   };
+}
+
+// Where a frame's time goes (plan 2.1): average ms per drawn frame for the
+// craft physics, traffic, people, street tiles and the final draw, plus the
+// costliest other system. `probe` is game.frameProbe's sums, `totals` the
+// system timer's. Systems named here are left out of "top".
+const SPLIT_SYS = { traffic: 'traffic', peds: 'peds' };
+export function splitOf(probe, totals) {
+  const n = probe && probe.frames > 0 ? probe.frames : 0;
+  if (!n) return null;
+  const per = (ms) => (ms || 0) / n;
+  const out = { physics: per(probe.physics), traffic: 0, peds: 0, tiles: per(probe.tiles), draw: per(probe.draw), top: '', topMs: 0 };
+  if (totals) {
+    for (const [name, ms] of totals) {
+      const key = SPLIT_SYS[name];
+      if (key) out[key] += per(ms);
+      else if (per(ms) > out.topMs) { out.topMs = per(ms); out.top = name; }
+    }
+  }
+  return out;
+}
+const f1 = (x) => (x > 0 ? x : 0).toFixed(1);
+export function formatSplit(sp) {
+  if (!sp) return 'n/a';
+  const top = String(sp.top || '').replace(ID_CLEAN, '');
+  return `phys ${f1(sp.physics)} traffic ${f1(sp.traffic)} peds ${f1(sp.peds)} tiles ${f1(sp.tiles)} draw ${f1(sp.draw)} top ${top ? `${top} ${f1(sp.topMs)}` : 'none'}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +216,7 @@ export function createCheckRun(game, opts = {}) {
   const run = {
     phase: 'idle', t: 0, sound: -1, car: null, frames, bad, source: src, minScale: 99, fullscreen: false, error: '', fixtures: 0,
   };
+  const probe = { physics: 0, tiles: 0, draw: 0, frames: 0 }; // game.frameProbe while the check runs (src/game.js)
   let saved = null, sysTimer = null, driver = null, fixtureCars = null, firing = 0, fought = false, blasted = false, prevStation = null, lastSound = -1;
   const ev = () => game.events;
   const emit = (name, payload) => { try { if (ev() && ev().emit) ev().emit(name, payload); } catch { /* a missing hook is fine */ } };
@@ -215,6 +247,9 @@ export function createCheckRun(game, opts = {}) {
     run.t = 0;
     sysTimer = createSystemTimer(game.systems);
     sysTimer.start();
+    probe.physics = probe.tiles = probe.draw = 0;
+    probe.frames = 0;
+    game.frameProbe = probe;
     run.fullscreen = typeof document !== 'undefined' && !!document.fullscreenElement;
     game.phoneCheckRunning = true; // objective.js: no turn by turn while the check drives
     return true;
@@ -318,6 +353,7 @@ export function createCheckRun(game, opts = {}) {
       fullscreen: run.fullscreen || !!env.fullscreen, bad: [...bad],
       startMs: env.startMs, map: env.map, memMb: env.memMb,
       worstSystem: sysTimer ? sysTimer.worst() : (run.lastWorst || null),
+      split: splitOf(probe, sysTimer ? sysTimer.totals() : (run.lastTotals || null)),
       handlingPreset: env.handlingPreset, handlingVerdict: env.handlingVerdict,
     };
   };
@@ -325,7 +361,8 @@ export function createCheckRun(game, opts = {}) {
   // Put everything back: the test car and its fixtures go, the player returns.
   run.finish = function finish() {
     if (run.phase === 'idle') return;
-    if (sysTimer) { run.lastWorst = sysTimer.worst(); sysTimer.stop(); sysTimer = null; }
+    if (sysTimer) { run.lastWorst = sysTimer.worst(); run.lastTotals = sysTimer.totals(); sysTimer.stop(); sysTimer = null; }
+    if (game.frameProbe === probe) game.frameProbe = null;
     src.steer = src.throttle = src.brake = 0; src.handbrake = false;
     if (game.input) game.input.release('fire');
     if (lastSound >= 0 && lastSound < SOUNDS.length) endSound(lastSound);
