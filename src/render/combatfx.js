@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createEvents } from '../core/events.js';
 import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
-import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts } from './carparts.js';
+import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts, propPieceSize } from './carparts.js';
 import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
 import { beachSmashColor } from './beachmesh.js';
@@ -1256,6 +1256,7 @@ export function createCombatFx(game, opts = null) {
         0.8 + rnd() * 0.6, 0.5, 1.8 + rnd() * 1, 0.7, 0.93, 0.85, 0.66, PUFF, 4, 1.2, 0.05);
     }
   }
+  const PIECE = { sx: 0, sy: 0, sz: 0 };
   function onPropBreak(e) {
     if (!e) return;
     let slot = -1;
@@ -1275,7 +1276,8 @@ export function createCombatFx(game, opts = null) {
       }
       const pole = e.fall === 'pole';
       const h = Math.max(0.5, Math.min(7, e.h || 1));
-      chunk(e.x, pole ? h * 0.5 : h * 0.5, e.z, (e.vx || 0) * (0.5 + 0.3 * k), pole ? 1 + 2 * k : 2 + 3 * k, (e.vz || 0) * (0.5 + 0.3 * k), pole ? 0.16 : Math.min(1.6, h), pole ? h : Math.min(1.2, h), pole ? 0.16 : 0.5, hex);
+      propPieceSize(e.fall, h, PIECE); // a pole lies down when it lands
+      chunk(e.x, h * 0.5, e.z, (e.vx || 0) * (0.5 + 0.3 * k), pole ? 1 + 2 * k : 2 + 3 * k, (e.vz || 0) * (0.5 + 0.3 * k), PIECE.sx, PIECE.sy, PIECE.sz, hex);
       dust(e.x, 0.3, e.z, rs() * 0.5, 0.6, rs() * 0.5, 0.9, 0.4, 1.4, 0.35, 0.6);
     }
     if (e.spray > 0) {

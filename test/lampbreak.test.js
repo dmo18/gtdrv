@@ -49,3 +49,39 @@ test('a sheared lamp\'s tile is drawn again before the new tiles ahead', () => {
   broken = false;
   delete city.propBroken;
 });
+
+test('a sheared lot lamp is drawn again by its lot\'s tile when that is another tile', () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  const col = createCollisionWorld();
+  let group;
+  try { group = buildRealCity(city, col, { textures: tex, startNear: -1 }); } finally { console.warn = warn; }
+  const st = group.userData.stream;
+  // A lamp of a lot (the beach park, a plaza) on another tile than the lot's middle.
+  let lamp = null, lotK = -1;
+  col.lotLayer.allShapes((s) => {
+    if (lamp || s.ptype !== 'lamp' || !s.brk) return;
+    const k = st.tileOf(s.x, s.z);
+    for (const L of city.lots) {
+      if (!L || L.type === 'verge' || L.type === 'airfield') continue;
+      if (s.x < L.x0 || s.x > L.x1 || s.z < L.z0 || s.z > L.z1) continue;
+      const kl = st.tileOf((L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2);
+      if (kl !== k) { lamp = s; lotK = kl; return; }
+    }
+  });
+  assert.ok(lamp, 'a lot lamp off its lot\'s tile');
+  const lt = st.tiles[lotK];
+  const at = { position: { x: (lt.x0 + lt.x1) / 2, y: 0, z: (lt.z0 + lt.z1) / 2 } };
+  st.update(at, Infinity, 1, true);
+  assert.ok(lt.group, 'the lot tile is built');
+  st.update(at, 0);
+  let broken = true;
+  city.propBroken = (x, z) => broken && Math.hypot(x - lamp.x, z - lamp.z) < 0.6;
+  const g0 = lt.group;
+  st.propBreak(lamp.x, lamp.z);
+  let n = 0;
+  while (n < 600 && lt.group === g0) { st.update(at, 3); n++; }
+  assert.ok(lt.group !== g0, `the lot's tile is built again without the lamp (${n} frames)`);
+  broken = false;
+  delete city.propBroken;
+});

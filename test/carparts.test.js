@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createParts, launchCarParts, stepParts, liveParts, partScale, PART, PARTS_MAX,
-  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1, PROP_PART, launchPropPart,
+  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1, PROP_PART, launchPropPart, addPart, propPieceSize,
 } from '../src/render/carparts.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -111,4 +111,21 @@ test('a smashed beach prop flies off whole along the hit, an umbrella spinning a
     assert.ok(P.x[i] > 13, `${type} flew ${(P.x[i] - 10).toFixed(1)} m along the hit`);
     assert.ok(Math.abs(P.y[i] - 0.5) < 0.05, 'lying in the sand');
   }
+});
+
+test('a knocked-over lamp lies down where it lands, it does not stand back up', () => {
+  for (const h of [7, 4.8, 2.7]) {
+    const s = propPieceSize('pole', h, {});
+    const P = createParts();
+    // Thrown as combatfx.js throws it (16 m/s car, pole: 1 to 3 m/s up).
+    const i = addPart(P, PART.chunk, 0, h * 0.5, 0, 9, Math.atan2(2, 8), 0.3, s.sx, s.sy, s.sz, 0x666666, createRng(5));
+    for (let n = 0; n < 60 * 6; n++) stepParts(P, 1 / 60);
+    assert.ok(P.hits[i] >= 2, 'landed');
+    // Settled with its y axis up: the standing height is sy.
+    assert.ok(Math.abs(Math.sin(P.rx[i])) < 0.05 && Math.abs(Math.sin(P.rz[i])) < 0.05, 'flat');
+    assert.ok(P.sy[i] < 0.5 && P.y[i] < 0.5, `lying low: sy ${P.sy[i]}, y ${P.y[i]}`);
+    assert.ok(Math.hypot(P.x[i], P.z[i]) > 1, 'off its spot');
+  }
+  const c = propPieceSize('chunk', 0.75, {});
+  assert.ok(c.sy <= 0.75 && c.sx <= 1.6);
 });
