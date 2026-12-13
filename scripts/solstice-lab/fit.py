@@ -4,7 +4,7 @@ from scipy.optimize import least_squares
 out=Path(sys.argv[1])
 M=json.loads(Path(sys.argv[3]).read_text())
 B=M['body'];W=M['wheel']={k:[] for k in B}
-trim=(2,[.016,.015,.019]);bright=(3,[.42,.42,.43]);wall=(2,[.62,.58,.5]);tire=(5,[.017,.017,.02]);hub=(3,[.3,.3,.31])
+trim=(2,[.016,.015,.019]);bright=(3,[.7,.7,.71]);wall=(2,[.62,.58,.5]);tire=(5,[.017,.017,.02]);hub=(3,[.3,.3,.31])
 def strip(a,b,mat,rev=False,dst=W,smooth=False):
     a,b=np.asarray(a,float),np.asarray(b,float)
     p=np.stack([a[:-1],a[1:],b[1:],a[:-1],b[1:],b[:-1]],axis=1).reshape(-1,3,3)
@@ -48,14 +48,16 @@ for i in range(3):
     row=np.array([[0,0,.104],[.075*math.cos(a),.075*math.sin(a),.104]])
     strip(row,row+[0,0,.012],bright);strip(row+[0,0,.012],row,bright)
 # Match the composition to the third row of the concept: axles, lamps, tail
-land=np.array([[1.425,.35,-.94],[-1.425,.35,-.94],[2.21,.64,.6],[2.21,.64,-.6],[1.425,0,-.85],[-2.32,.62,-.6]])
+land=np.array([[1.425,.35,-.94],[-1.425,.35,-.94],[2.21,.67,.6],[2.21,.67,-.6],[1.425,0,-.85],[-2.32,.62,-.6]])
 def error(c):
     a,e,d,f,ox,oy=c
     x,y,z=land.T;y=y-.59
     u=x*np.cos(a)-z*np.sin(a)
     r=d-u*np.cos(e)-y*np.sin(e)
     pix=np.stack([ox-f*(x*np.sin(a)+z*np.cos(a))/r,oy-f*(y*np.cos(e)-u*np.sin(e))/r],1)
-    return np.r_[(pix-[[578,350],[1030,293],[75,250],[435,243],[585,455],[1100,248]]).ravel(),(a-.765)*110]
-cam=least_squares(error,[.75,.045,7,1680,590,258],bounds=([.58,.001,5,850,410,198],[.99,.16,11,3600,725,300])).x
+    # the donor wheelbase is fixed, so the proportions cannot match exactly:
+    # hold the camera at a concept-like 9 m instead of letting it run to a telephoto
+    return (pix-[[578,350],[1030,293],[75,250],[435,243],[585,455],[1100,248]]).ravel()
+cam=least_squares(error,[.65,.035,8.995,1680,590,258],bounds=([.4,.001,8.99,850,410,198],[1.2,.16,9,6000,725,300])).x
 (out/'fit.json').write_text(json.dumps({'camera':cam.tolist()}))
 (out/'candidate.json').write_text(json.dumps(M))
