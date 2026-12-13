@@ -464,3 +464,31 @@ test('Brigham Cab model (the taxi, its roof sign above the spec height): fits th
   const tris = (g) => g.index.count / 3;
   assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 42000);
 });
+
+test('Brandwell model (the fire engine): fits the spec, drawn in place of the service body on every tier', async () => {
+  const { SERVICE_SPECS } = await import('../src/entities/servicevehicles.js');
+  const { fitServiceMesh } = await import('../src/render/servicebody.js');
+  const s = SERVICE_SPECS.firetruck;
+  assert.ok(hasAuthored('firetruck'));
+  await loadAuthored('firetruck');
+  const m = authoredParts('firetruck');
+  assert.ok(m && m.body && m.glass && m.lamps && m.wheel);
+  const b = box(m.body);
+  assert.ok(Math.abs(b.max.x - b.min.x - s.length) < 0.15, `length ${b.max.x - b.min.x}`);
+  assert.ok(b.max.z - b.min.z <= s.width + 0.65 && b.max.z - b.min.z > s.width - 0.15, `width ${b.max.z - b.min.z}`); // (west-coast mirrors stand outside)
+  assert.ok(Math.abs(b.max.y - s.height) < 0.1, `height ${b.max.y}`);
+  const { wr, tw } = wheelLayout(s), w = box(m.wheel);
+  assert.ok(Math.abs(w.max.y - wr) < 0.01 && Math.abs(w.max.x - wr) < 0.01, `wheel radius ${w.max.y}`);
+  assert.ok(w.max.z - w.min.z <= tw + 0.01, `wheel width ${w.max.z - w.min.z}`);
+  const tris = (g) => g.index.count / 3;
+  assert.ok(tris(m.body) + tris(m.glass) + tris(m.lamps) + 4 * tris(m.wheel) < 16000);
+  const mesh = fitServiceMesh(createVehicleMesh(s, s.colors[0]), s);
+  const fitted = mesh.userData.body.geometry;
+  const v = createVehicle('sedan', 0, 0, 0);
+  v.spec = s;
+  setHeroDetail(false);
+  updateVehicleMesh(mesh, v, 1, 0);
+  assert.equal(mesh.userData.body.geometry, m.body, 'drawn on Low too');
+  assert.equal(mesh.userData.svcNear.body, fitted);
+  setHeroDetail(true);
+});

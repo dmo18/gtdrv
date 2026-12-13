@@ -250,13 +250,18 @@ export function heroEntry(spec) {
 }
 function applyHero(ud, on) {
   if (ud.heroOn === on && (!on || ud.heroVer === authoredVersion())) return;
-  if (on && (ud.bike || ud.spec.body === 'bike' || ud.spec.service)) return;
+  if (on && (ud.bike || ud.spec.body === 'bike')) return;
+  // A service vehicle takes only a Blender model of its own (the fire
+  // engine), and goes back to its fitted service body (servicebody.js
+  // keeps it in ud.svcNear), not to the bare kit body.
+  if (on && ud.spec.service && !authoredParts(modelKey(ud.spec))) return;
   const e = specEntry(ud.spec);
   const h = on ? heroEntry(ud.spec) : null;
-  ud.body.geometry = on ? h.body : e.body;
+  const off = ud.svcNear || e;
+  ud.body.geometry = on ? h.body : off.body;
   ud.wheelLevels[0].geometry = on ? h.wheel : e.wheel;
   ud.glassLevels[0].geometry = on ? h.glass : e.glass;
-  ud.lampLevels[0].geometry = on ? h.lamps : e.lamps;
+  ud.lampLevels[0].geometry = on ? h.lamps : off.lamps;
   ud.heroOn = on;
   ud.heroVer = authoredVersion();
 }
@@ -853,7 +858,9 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // On High the nearest traffic cars too (graphics.js sets heroNear).
   // A unit with its own body (spec.model, the SWAT armored truck) takes its
   // model on every tier: the procedural chassis under it is a family SUV.
-  const hero = (heroOk || !!ud.spec.model) && (ud.own || ((!!ud.spec.unit || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
+  // The fire engine too (its service kit body is the boxy fallback).
+  const always = !!ud.spec.model || ud.spec.service === 'fire';
+  const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
   if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);

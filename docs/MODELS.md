@@ -35,3 +35,8 @@ truck. Not a lofted skin: chamfered armor plates with flat shading, arch
 cuts by boolean, its own off-road wheel. It is the model of `SWAT_SPEC`
 through `spec.model` (the unit keeps the SUV's chassis id for handling and
 saves) and is drawn on every tier, Low included.
+
+Brandwell (`firetruck`, scripts/blender/brandwell.py): the fire engine, built
+like the Bulwark (it reuses its helpers) on the service kit's layout. It
+replaces the fitted service body's near level on every tier; the other
+service vehicles keep their kit bodies.

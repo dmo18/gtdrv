@@ -168,6 +168,11 @@ if PATROL:
     TITLE = 'Brigham Patrol'
     k.WR, k.AZ = 0.34, 0.835
     k.EXTRA_BODY_MATS = ['livery']
+    k.RR = 0.26                                    # bigger black wheels (owner 2026-12-11: bolder cars)
+    k.SPOKES = 7
+    k.DEC *= 0.93                                  # (the bumper and spotlights within the 42k budget)
+    k.MATS['rim'] = ('ALLOY', (0.05, 0.05, 0.055))
+    # (no END_CREASE: the Brigham's tail cap folds out with it)
     _width, _band, _details = width, band_mat, build_details
 
     def width(x):
@@ -184,11 +189,18 @@ if PATROL:
     def build_details(body):
         parts = _details(body)
         bp = k.box_part
+        # a heavy push bumper: tall uprights, crossbars, wraps round the lamps
+        X = k.L2 + 0.04
         for s in (1, -1):
-            parts.append(bp('bar_post', 'gloss_black', (k.L2 + 0.03, s * 0.32, 0.5), (0.06, 0.06, 0.42), 0.01, 0))
-        parts.append(bp('bar_top', 'gloss_black', (k.L2 + 0.03, 0, 0.66), (0.06, 0.74, 0.05), 0.01, 0))
-        parts.append(bp('bar_mid', 'gloss_black', (k.L2 + 0.03, 0, 0.4), (0.06, 0.74, 0.05), 0.01, 0))
-        parts.append(bp('spot', 'chrome', (k.XW - 0.18, 0.9, shoulder(k.XW) + 0.14), (0.1, 0.07, 0.07), 0.03, 1))
+            parts.append(bp('bar_post', 'gloss_black', (X, s * 0.3, 0.55), (0.08, 0.08, 0.56), 0.012, 0))
+            parts.append(bp('bar_wrap', 'gloss_black', (X - 0.06, s * 0.62, 0.72), (0.05, 0.5, 0.05), 0.01, 0))
+            parts.append(bp('bar_wrap_end', 'gloss_black', (X - 0.12, s * 0.86, 0.66), (0.05, 0.05, 0.16), 0.01, 0))
+            parts.append(bp('bar_lamp', 'tail_lens', (X + 0.045, s * 0.3, 0.74), (0.012, 0.05, 0.1), 0.004, 0))
+        parts.append(bp('bar_top', 'gloss_black', (X, 0, 0.81), (0.08, 0.68, 0.06), 0.012, 0))
+        parts.append(bp('bar_mid', 'gloss_black', (X, 0, 0.6), (0.08, 0.68, 0.05), 0.012, 0))
+        parts.append(bp('bar_plate', 'gloss_black', (X - 0.02, 0, 0.36), (0.1, 0.9, 0.1), 0.012, 0))
+        for s in (1, -1):
+            parts.append(bp('spot', 'chrome', (k.XW - 0.18, s * 0.9, shoulder(k.XW) + 0.14), (0.12, 0.08, 0.08), 0.03, 1))
         parts.append(bp('antenna', 'gloss_black', (-1.4, 0, roof(-1.4) + 0.12), (0.012, 0.012, 0.24), 0.0, 0))
         return parts
 elif CAB:
