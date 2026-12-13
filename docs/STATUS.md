@@ -11,6 +11,7 @@ Still wrong:
 - Nothing in the game tells the player yet that the horn does this.
 What:
 - Honk (the HORN button) or close in fast (over 9 m/s and 4 m/s faster than it) on a car in your lane up to 35 m ahead: it pulls toward the curb and slows to a stop until you are 6 m past it, then drives on. A honk keeps asking for 2 s after you let go.
+- CI fix: the opening's step timers (src/systems/storyslice.js) are kept in a typed array; as closure numbers they were boxed anew every step (16 bytes a step), and the rewards test's heap check failed on the base too.
 - Only the car in your own lane ahead of you. Oncoming and crossing traffic, police cars, ambulances, fire trucks, story and chase cars and staged event cars never do. It runs on the siren pull-over code (src/core/yield.js: createMakeWay, stepMakeWay; src/systems/traffic.js).
 
 ## 0.51.5 (2026-12-13): you show up in the boat, and you can always get out (owner: "you just go right through the ramp. You don't show up inside the boat ... you can't get out")
