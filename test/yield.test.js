@@ -7,8 +7,8 @@ import { createRng } from '../src/core/rng.js';
 import { createDriver, placeDriver, driveStep } from '../src/systems/traffic.js';
 import { createPed, stepPed } from '../src/systems/peds.js';
 import {
-  hasSiren, pullShift, yieldTarget, crossHold, crossHoldAny, wantsYield, createYield, stepYield, resumeDelay, curbShift, collectSirens, isSirenCar,
-  asideNeed, MAX_YIELD, COOLDOWN, START_SPEED,
+  hasSiren, pullShift, yieldTarget, crossHoldAny, wantsYield, createYield, stepYield, resumeDelay, curbShift, collectSirens, isSirenCar,
+  asideNeed, MAX_YIELD, COOLDOWN, START_SPEED, createMakeWay, stepMakeWay, sirenBehind, crossHold, HONK_KEEP,
 } from '../src/core/yield.js';
 
 const DT = 1 / 60;
@@ -421,4 +421,88 @@ test('the siren run is deterministic', () => {
   const edge = edgeSorted((e) => !e.avenue && e.length > 95)[0];
   const snap = () => run({ edge, withSiren: true, seed: 41 }).cars.map((v) => [v.x, v.z, v.heading, v.ai.yld.total]);
   assert.deepEqual(snap(), snap());
+});
+
+// --- Making way for the player (plan 1.3). ---
+
+test('makeWay: honk or fast closing asks the car ahead in the same lane only', () => {
+  const mw = createMakeWay();
+  const me = { kind: 'car', x: 0, z: 0, heading: 0, speed: 3 };
+  const out = { yield: false, along: 0, lat: 0 };
+  const ahead = { x: 20, z: 0, heading: 0, speed: 4, spec: {} };
+  assert.equal(stepMakeWay(mw, me, false, DT), true);
+  assert.equal(yieldTarget(ahead, mw, out).yield, false, 'slow, no honk: nothing');
+  stepMakeWay(mw, me, true, DT);
+  assert.equal(yieldTarget(ahead, mw, out).yield, true, 'honk');
+  // The honk keeps asking for a moment after the horn is let go, then stops.
+  for (let i = 0; i < Math.round(HONK_KEEP * 60) - 5; i++) stepMakeWay(mw, me, false, DT);
+  assert.equal(yieldTarget(ahead, mw, out).yield, true, 'honk still on');
+  for (let i = 0; i < 10; i++) stepMakeWay(mw, me, false, DT);
+  assert.equal(yieldTarget(ahead, mw, out).yield, false, 'honk over');
+  // Closing in fast.
+  me.speed = 16;
+  stepMakeWay(mw, me, false, DT);
+  assert.equal(yieldTarget(ahead, mw, out).yield, true, 'closing fast');
+  assert.equal(yieldTarget({ ...ahead, speed: 14 }, mw, out).yield, false, 'about as fast: no');
+  // Not oncoming, not the next lane over, not far ahead, not behind, not the police.
+  stepMakeWay(mw, me, true, DT);
+  assert.equal(yieldTarget({ ...ahead, heading: Math.PI }, mw, out).yield, false, 'oncoming');
+  assert.equal(yieldTarget({ ...ahead, z: 3.5 }, mw, out).yield, false, 'next lane');
+  assert.equal(yieldTarget({ ...ahead, x: 60 }, mw, out).yield, false, 'far');
+  assert.equal(yieldTarget({ ...ahead, x: -10 }, mw, out).yield, false, 'behind');
+  assert.equal(yieldTarget({ ...ahead, spec: { police: true } }, mw, out).yield, false, 'police');
+  assert.equal(yieldTarget({ ...ahead, siren: true }, mw, out).yield, false, 'siren car');
+  // Engaged: waits until the player is past.
+  assert.equal(yieldTarget({ ...ahead, z: 3, x: -3 }, mw, out, true).yield, true, 'engaged, beside');
+  assert.equal(yieldTarget({ ...ahead, z: 3, x: -8 }, mw, out, true).yield, false, 'engaged, passed');
+  // Cross traffic and turning cars do not hold for it.
+  assert.equal(crossHold(20, 0, 6, 0, 1, mw), false);
+  assert.equal(sirenBehind(ahead, [mw]), false);
+  // Not on foot, in the air, in a boat, or with a real siren on.
+  assert.equal(stepMakeWay(mw, null, true, DT), false);
+  assert.equal(stepMakeWay(mw, { ...me, kind: 'boat' }, true, DT), false);
+  assert.equal(stepMakeWay(mw, { ...me, y: 10 }, true, DT), false);
+  assert.equal(stepMakeWay(mw, { ...me, siren: true }, true, DT), false);
+});
+
+test('makeWay: a honked-at car on a street moves to the curb, lets the player by, and drives on', () => {
+  const edge = edgeSorted((e) => !e.avenue && e.length > 95)[0];
+  const from = edge.a;
+  const d0 = extAt(city.nodes[from], edge) + 30;
+  const car = mkCar(901, edge, from, d0, 0, 'truck', 5);
+  const world = { collision, city, time: 0 };
+  const fx = Math.cos(car.heading), fz = Math.sin(car.heading);
+  // The player: 16 m behind, in the same lane a little to its left (where a driver goes
+  // by), driven by hand (not an AI driver).
+  const me = { kind: 'car', x: car.x - fx * 16 + fz * 1.6, z: car.z - fz * 16 - fx * 1.6, heading: car.heading, speed: 0, spec: {} };
+  const mw = createMakeWay();
+  const ctx = { time: 0, vehicles: [car], sirens: [], makeWay: [mw] };
+  let yielded = false, maxLat = 0, passed = false, resumed = false, minGap = Infinity, waited = 0;
+  for (let k = 0; k < 60 * 25; k++) {
+    world.time += DT;
+    ctx.time = world.time;
+    stepVehicle(car, car.controls, DT, world);
+    const along = (car.x - me.x) * fx + (car.z - me.z) * fz;
+    const lat = -(car.x - me.x) * fz + (car.z - me.z) * fx;
+    // Honks for 1 s, waits behind until the truck is over, then goes by on its left at 8 m/s.
+    if (car.ai.yld.on && car.ai.lat > 0.5) waited = 1;
+    me.speed = waited ? 8 : Math.min(me.speed, 0);
+    me.x += fx * me.speed * DT;
+    me.z += fz * me.speed * DT;
+    stepMakeWay(mw, me, k < 60, DT);
+    driveStep(car.ai, car, DT, ctx);
+    if (car.ai.yld.on) {
+      yielded = true;
+      maxLat = Math.max(maxLat, car.ai.lat);
+    }
+    if (!passed && Math.abs(along) < 6) minGap = Math.min(minGap, Math.abs(lat));
+    if (along < -10) passed = true;
+    if (passed && !car.ai.yld.on && car.speed > 2) resumed = true;
+  }
+  console.log(`# makeWay: moved over ${maxLat.toFixed(2)} m, passed ${passed}, resumed ${resumed}, side gap ${minGap.toFixed(2)} m, width ${edge.width}`);
+  assert.ok(yielded, 'the car ahead gave way');
+  assert.ok(maxLat > 0.5, `moved over ${maxLat.toFixed(2)} m`);
+  assert.ok(passed, 'the player got past');
+  assert.ok(resumed, 'the car drove on after');
+  assert.ok(minGap > 2.3, `side gap ${minGap.toFixed(2)} m`);
 });

@@ -55,7 +55,11 @@ export function createStorySlice(game) {
   let mine = ''; // the running mission, when it is this slice's content
   let stageKey = '', stageT = 0, driven = 0, lastX = 0, lastZ = 0, passes0 = 0;
   let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
-  let hits = 0, hitGap = 0;
+  let hits = 0;
+  // Step timers in a typed array: a number kept in a closure variable and
+  // changed every step is boxed anew each time (16 bytes a step, the
+  // rewards test's heap check). [0] cake hit gap, [1] sports car wait.
+  const T = new Float64Array(2);
   let van = null, sports = null, truck = null;
   let rampSpot = null;
   let clubX = 0, clubZ = 0;
@@ -199,11 +203,11 @@ export function createStorySlice(game) {
     } else if (index >= 2) toast(ODA.slice);
   }
   function hit(v, impact) {
-    if (mine !== 'A2' || !van || v !== van || hitGap > 0 || !(impact > CAKE_HIT_SPEED)) return;
+    if (mine !== 'A2' || !van || v !== van || T[0] > 0 || !(impact > CAKE_HIT_SPEED)) return;
     const run = story.run;
     if (!run || run.phase !== 'run' || run.stage === 0) return;
     hits++;
-    hitGap = CAKE_HIT_GAP;
+    T[0] = CAKE_HIT_GAP;
     toast(hits === 1 ? ODA.hit : 'Cake wobbles: ' + hits + ' of ' + CAKE_HITS, 2);
   }
 
@@ -329,11 +333,10 @@ export function createStorySlice(game) {
   // player who had just walked up, in plain view, in every story run). It is
   // put there while the player is too far off to see it appear; a player who
   // never went that far still gets it at the start, as before.
-  let sportsWait = 0;
   function waitSports(dt) {
-    sportsWait -= dt;
-    if (sportsWait > 0) return;
-    sportsWait = 0.5;
+    T[1] -= dt;
+    if (T[1] > 0) return;
+    T[1] = 0.5;
     if (!S3 || mine || story.active || (sports && !sports.removed && !sports.wrecked)) return;
     if (!story.medal('A2') || story.medal('A3')) return;
     const st = story.placeOf('A3'), p = game.player;
@@ -422,7 +425,7 @@ export function createStorySlice(game) {
     },
     fixedUpdate(dt) {
       if (!on) return;
-      if (hitGap > 0) hitGap -= dt;
+      if (T[0] > 0) T[0] -= dt;
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
       waitSports(dt);
