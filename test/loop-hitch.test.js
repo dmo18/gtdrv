@@ -93,3 +93,43 @@ test('loop: a 1/60 pace draws every other refresh at 120 Hz, every one at 60 and
     assert.ok(Math.abs(d - 1 / 60) < 1e-3, 'frame ' + i + ' advanced ' + d);
   }
 });
+
+// 0.54.3: slow steps no longer feed a spiral (the owner's High tier report:
+// 13 ms steps, three a frame, every frame).
+test('loop: the steps of one frame keep to STEP_BUDGET, at least one runs', async () => {
+  const { STEP_BUDGET } = await import('../src/core/loop.js');
+  assert.ok(STEP_BUDGET >= 0.025 && STEP_BUDGET <= 0.035);
+  let cb = null, steps = 0, t = 0;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const per = [];
+  let last = 0;
+  const loop = createLoop({
+    fixedUpdate: () => { steps++; t += 0.013; },
+    render: () => { per.push(steps - last); last = steps; },
+    clock: () => t,
+  });
+  const realNow = globalThis.performance.now;
+  globalThis.performance.now = () => t * 1000;
+  loop.start();
+  for (let i = 0; i < 20; i++) {
+    t += 0.065;
+    const f = cb;
+    cb = null;
+    f(t * 1000);
+  }
+  loop.stop();
+  globalThis.performance.now = realNow;
+  for (const n of per) assert.ok(n >= 1 && n <= 2, 'steps in a frame ' + n);
+  // One 40 ms step still runs alone.
+  steps = 0;
+  const one = createLoop({ fixedUpdate: () => { steps++; t += 0.04; }, render: () => {}, clock: () => t });
+  globalThis.performance.now = () => t * 1000;
+  one.start();
+  t += 0.1;
+  const f = cb;
+  f(t * 1000);
+  one.stop();
+  globalThis.performance.now = realNow;
+  assert.equal(steps, 1);
+});

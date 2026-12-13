@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.54.4 (2026-12-13): no more stuck-at-15-fps spells (owner's 0.54.2 High tier report: 65 ms frames for 20 s at 40 to 57 mph, three physics steps in 300 of 305 frames, 20 to 28 ms of draw calls)
+
+What: a frame that ran long asked for three steps next time, which made it long again, and because most of the frame was JavaScript the adaptive resolution counted it as on budget, so nothing was ever shed. Now the steps of one frame stop at 30 ms (core/loop.js STEP_BUDGET; at least one always runs, ordinary 1 to 4 ms steps never meet it), and when real frames average over 40 ms for 3 s the game drops one step of detail (the Low tier's draw ranges and shadow map, render/adaptres.js cpuShed) whatever the pixel ratio. It comes back after 30 s at under 22 ms a frame, and each time it has to go again the wait doubles (to 4 minutes). The feedback report shows it as "shed 1".
+
+Still wrong: why a step took about 13 ms on that phone is not found (a node replay of the same street is under 1 ms a step on a desktop); a slow spell now runs the game a little slower in time instead of at 15 fps.
+
 ## 0.54.3 (2026-12-13): smooth sea walls and rails at speed over the causeways (owner's 0.54.2 report: "combatfx draw" frames of 42 to 100 ms at 126 to 135 mph on the Venetian Causeway, Low tier)
 
 What: the sea wall and bridge rail view built every newly seen 32 m cell in one frame, and each rail joint read the ground through the narrow-gap net, about 0.2 ms a joint the first time, so a fast run onto a causeway could cost 50 ms in one frame on a desktop. Now a call builds at most 2 new cells (EDGE_INST_PER_FRAME), nearest the car first and a ring further out each call, rails read the ground without the net (baseGroundAt: the same height but on a few slivers, 7 of 1661 rail joints in South Beach), and a run of rail pieces reads each shared joint once. A node replay of the reported drive (1 m a call from 4400,-1800 to 3300,-1270) went from calls of up to 50 ms to none over 2 ms after the first.
