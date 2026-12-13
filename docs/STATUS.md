@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.7 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
+## 0.51.9 (2026-12-13): police chases last longer (owner: "as soon as it gets exciting, you're busted and that's it, it's over")
 Still wrong:
 - Not tried on a phone. Checked in node (the chase and catch tests on the South Beach and Miami Beach maps) and in headless Chromium for the smoke run; the new meter's look was not screenshotted.
 - Ramming at 3 stars and up is unchanged (about 4 s in every 7): a softer rhythm changed the seeded chase sims enough to fail them, so it is left for a playtest to call.
@@ -13,6 +13,20 @@ What:
 - No catch at all in the first 6 s of a chase (`CHASE_GRACE`).
 - Easier escapes: out of sight 9 / 13 / 18 / 23 / 28 s per star (was 12 / 18 / 25 / 32 / 40), lying low counts double (was 1.5), and a glimpse costs 3 s of escape progress a second instead of all of it. The street event heat escape uses the same seconds.
 - Slower climb: each star waits 8 / 12 / 16 / 20 s after the last (was 4 s each), so five stars take about a minute of mayhem instead of 16 s.
+## 0.51.8 (2026-12-13): no hitches from the boats and planes in the first seconds (plan 2.2; owner: "the game is choppy and glitchy")
+Still wrong:
+- Not tried on a phone. Checked headless (scripts/perf-phonecheck.mjs, 15 s, no throttle): the fleet's worst step in the first seconds of play went from 10.4 ms to 1.0 ms, and the five slow frames it caused at 1 to 2 s (up to 9.3 ms over) are gone.
+- The very first frame of play still builds the nearest street tiles and people (27 ms in that run); the other hitches of plan 2.2 (per-step allocations, tile slices) wait for the phone's Phone check split.
+What:
+- Each berth's boat, aircraft and tank model is built behind the title (or at Play, `game.finishWarm`) in the color that berth will use, instead of when the berth is filled in play (src/systems/fleet.js `warm`, `createWarmer`). A model's first build cost 14 to 94 ms in node; Seagrape Airstrip's dozen aircraft were filled one every six steps in the first seconds.
+- A berth's color is fixed by its index (no draw), so a craft put back later has the same color and reuses the same parts.
+
+## 0.51.7 (2026-12-13): Phone check says where a frame goes (plan 2.1; owner: "the game is choppy and glitchy")
+Still wrong:
+- Needs the owner's phone: run Settings, Display, Phone check on this build and paste the result line. The last phone line on record is from 0.14.4.
+- "draw" is the draw call's JavaScript time on the main thread; the GPU's own time is not in it (a slow GPU shows as a high median with a low split).
+What:
+- The result line gains `split phys 1.5 traffic 1.2 peds 0.6 tiles 0.5 draw 6.0 top police 0.9`: average ms per drawn frame for the craft physics and contacts, traffic, people, street tile building, the final draw, and the costliest other system (src/ui/phonecheck.js splitOf, formatSplit; src/game.js game.frameProbe, timed only while the check runs).
 
 ## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
 Still wrong:

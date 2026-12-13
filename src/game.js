@@ -611,6 +611,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.finishWarm = () => {
     while (!game.traffic.warmed) game.traffic.warm(8);
     game.police.warm(5); // police car, SWAT truck, army truck, tank, helicopter
+    while (game.fleet.warm(8)); // the berths' boats, aircraft and tanks (systems/fleet.js)
   };
   if (!warmBehindTitle) {
     for (let k = 0; !game.traffic.warmed; k++) {
@@ -618,6 +619,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       yield { label: 'Placing traffic', pct: Math.min(69, 62 + k) };
     }
     game.police.warm(5);
+    while (game.fleet.warm(8));
   }
   // Combat core and the systems built on it. Registered once here; the
   // later combat tasks fill these files without touching this one.
@@ -912,6 +914,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     const p = game.player;
     const vs = game.vehicles;
+    // Phone check (ui/phonecheck.js): time the craft steps and contacts.
+    const probe = game.frameProbe;
+    const tPhys = probe ? performance.now() : 0;
 
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
@@ -1034,6 +1039,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         if (dx * dx + dz * dz > 300 * 300) game.removeVehicle(v);
       }
     }
+    if (probe) probe.physics += performance.now() - tPhys;
     for (let i = 0; i < game.systems.length; i++) {
       const s = game.systems[i];
       if (!s.fixedUpdate) continue;
@@ -1245,7 +1251,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     hud.update(h);
     game.drawn++; // frames drawn with the HUD filled (main.js holds the arrival veil for a few)
     // Real map: build and swap detail tiles round the camera.
+    const probe = game.frameProbe;
+    const tTiles = probe ? performance.now() : 0;
     if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget(), undefined, false, streamLead(camera));
+    if (probe) probe.tiles += performance.now() - tTiles;
     // A graphics module may take over the final draw (post effects).
     const tDraw = performance.now();
     try {
@@ -1258,6 +1267,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // single long one, a shader compile, is clipped.)
     const d = performance.now() - tDraw;
     game.lastDrawMs = d; // (the feedback report's slowest part of a frame, core/flightprobe.js)
+    if (probe) {
+      probe.draw += d;
+      probe.frames++;
+    }
     drawEstMs += ((d < 3 * drawEstMs + 4 ? d : 3 * drawEstMs + 4) - drawEstMs) * 0.1;
     // After the draw (the drawing buffer is readable now): the replay's clip recorder.
     if (game.onDrawn) {
