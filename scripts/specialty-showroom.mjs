@@ -2,6 +2,14 @@
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 const result = await build({
+  // Only the prototype needs an authored asset in this isolated viewer.
+  plugins: [{
+    name: 'vesper-only',
+    setup(b) {
+      b.onResolve({ filter: /models\/.*gen\.js$/ }, (a) =>
+        a.path.endsWith('/vesper.gen.js') ? null : { path: a.path, external: true });
+    },
+  }],
   entryPoints: ['scripts/specialty-view.js'], bundle: true, write: false, minify: true,
 });
 await mkdir('build', { recursive: true });

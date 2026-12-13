@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadAuthored, authoredParts } from '../src/render/authored.js';
 import { SPECIALTY } from '../src/entities/specialty.js';
 import { createVehicle } from '../src/entities/vehicle.js';
 import { setCarGloss, setVehicleEnvMap, setLampNight, setLampUniform, setPaintQuality } from '../src/render/vehiclemats.js';
@@ -42,6 +43,13 @@ const cars = Object.keys(SPECIALTY).map((id) => {
   v.driver = 'player';
   const mesh = createVehicleMesh(v.spec);
   updateVehicleMesh(mesh, v);
+  if (id === 'vesper') {
+    loadAuthored(id).then(() => {
+      if (!authoredParts(id)) throw Error('Vesper GT model missing');
+      updateVehicleMesh(mesh, v);
+      draw();
+    });
+  }
   scene.add(mesh);
   const button = document.createElement('button');
   button.textContent = v.spec.label;

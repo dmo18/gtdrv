@@ -22,3 +22,36 @@ for (const [id, district, finish] of [['vesper', 'beach', 4], ['outlaw', 'midtow
     assert.equal(codeFinish(mesh.userData.color), finish);
   });
 }
+
+test('Vesper GT loads the Blender body on player detail and restores the light mesh on Low', async () => {
+  const { loadAuthored, authoredParts } = await import('../src/render/authored.js');
+  const { updateVehicleMesh, setHeroDetail } = await import('../src/render/vehiclemesh.js');
+  const car = createVehicle('vesper', 0, 0);
+  car.driver = 'player';
+  const mesh = createVehicleMesh(car.spec);
+  const ud = mesh.userData, light = ud.body.geometry;
+  await loadAuthored('vesper');
+  const model = authoredParts('vesper');
+  const { body, wheel, glass, lamps } = model;
+  const tris = (g) => g.index.count / 3;
+  for (const g of [body, wheel, glass, lamps]) {
+    assert.ok(tris(g) > 0);
+    assert.ok(g.attributes.position.array.every(Number.isFinite));
+    g.computeBoundingBox();
+  }
+  assert.ok(tris(body) + tris(glass) + tris(lamps) + 4 * tris(wheel) < 42000);
+  assert.ok(Math.abs(body.boundingBox.max.x - body.boundingBox.min.x - car.spec.length) < 0.05);
+  assert.ok(Math.abs(wheel.boundingBox.max.y - car.spec.wheelRadius) < 0.001);
+  assert.ok(lamps.boundingBox.min.x < -2 && lamps.boundingBox.max.x > 2);
+  setHeroDetail(true);
+  try {
+    updateVehicleMesh(mesh, car);
+    assert.equal(ud.body.geometry, body);
+    assert.equal(ud.wheelLevels[0].geometry, wheel);
+    assert.equal(ud.lampLevels[0].geometry, lamps);
+  } finally {
+    setHeroDetail(false);
+  }
+  updateVehicleMesh(mesh, car);
+  assert.equal(ud.body.geometry, light);
+});
