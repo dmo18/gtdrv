@@ -16,7 +16,7 @@ import { boxesOverlap, SPAWN_GAP } from '../core/spawnclear.js';
 import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 import { exitPosition } from '../entities/onfoot.js';
 import { clamp, createRng } from '../core/rng.js';
-import { createYield, stepYield, pullShift, collectSirens, crossHoldAny, sirenBehind, PULL_SPEED } from '../core/yield.js';
+import { createYield, stepYield, pullShift, collectSirens, crossHoldAny, sirenBehind, PULL_SPEED, createMakeWay, stepMakeWay } from '../core/yield.js';
 import { driverFactor, edgeCruise, driverAccel, driverBrake, driverTurn, createAccelLimit, stepAccelLimit } from '../core/trafficspeed.js';
 import { limitMph, mphToMs } from '../core/realfeel.js';
 import { pickTrafficService, onCallDraw, TRAFFIC_RULES } from '../entities/servicevehicles.js';
@@ -1133,7 +1133,10 @@ export function driveStep(dr, v, dt, ctx = {}) {
   // A siren vehicle behind or coming: pull over and wait (src/core/yield.js).
   // Never stopped inside a junction, nor when about to enter one at speed.
   const yl = dr.yld;
-  stepYield(yl, v, ctx.sirens, dt, dr.id);
+  // (The player's honk or fast closing too, ctx.makeWay, for an ordinary car: never a
+  // staged event car, a car on a planned route (a chase or story car) or a police car.)
+  const soft = ctx.makeWay && civil && !dr.steady && !dr.plan;
+  stepYield(yl, v, soft ? ctx.makeWay : ctx.sirens, dt, dr.id);
   // (Inside a junction box going straight on it moves over but does not stop there: C2
   // round 2, cars caught in a long box drove on in the middle of the lane.)
   const yFree = dr.mode === 0 && (!dr.inJunction || dr.t1 === STRAIGHT);
@@ -1397,7 +1400,10 @@ export function createTraffic(game, { max = 14 } = {}) {
   const wrecks = []; // cars their drivers left: cleared once out of view
   const near = [];
   const sirens = [];
-  const ctx = { time: 0, vehicles: game.vehicles, sirens, walker: null };
+  // The sirens plus the player's car while it asks for room (plan 1.3, src/core/yield.js).
+  const makeWayList = [];
+  const makeWay = createMakeWay();
+  const ctx = { time: 0, vehicles: game.vehicles, sirens, makeWay: null, walker: null };
   let nearTimer = 0, spawnTimer = 0;
   const warmQ = new Float64Array(WARM_LINES * 4);
   let warmN = 0, warmHead = 0;
@@ -1863,6 +1869,15 @@ export function createTraffic(game, { max = 14 } = {}) {
       ctx.vehicles = game.vehicles;
       ctx.walker = p && !p.vehicle && p.walker && !(game.replay && game.replay.active) ? p.walker : null;
       collectSirens(game.vehicles, sirens);
+      ctx.makeWay = null;
+      const replaying = !!(game.replay && game.replay.active);
+      const honk = !replaying && !!(game.input && game.input.held && game.input.held('horn'));
+      if (!replaying && p && stepMakeWay(makeWay, p.vehicle, honk, dt)) {
+        makeWayList.length = 0;
+        for (let i = 0; i < sirens.length; i++) makeWayList.push(sirens[i]);
+        makeWayList.push(makeWay);
+        ctx.makeWay = makeWayList;
+      }
       const idle = city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150;
       for (let i = wrecks.length - 1; i >= 0; i--) {
         const v = wrecks[i];

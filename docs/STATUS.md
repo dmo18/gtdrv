@@ -4,7 +4,7 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
-## 0.51.6 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
+## 0.51.7 (2026-12-13): a hit street light really falls (owner: "the street light goes flying off, but it also stays right in place")
 Still wrong:
 - Not tried on a phone. Checked in node and in headless Chromium at phone size (desktop CPU, plus a 4x CPU slowdown for the redraw timing).
 - The real lamp still takes about 20 drawn frames (a third of a second) to leave on a slow CPU: its street block is redrawn in slices to keep the frame rate.
@@ -13,6 +13,16 @@ What:
 - Lamps that belong to a lot (the beach park along Ocean Drive, plazas) are drawn by the tile of the lot's middle; that tile is now drawn again too (`propBreak`, `src/render/realcity.js`). Before, the hit lamp stood there until the tile streamed out.
 - A tile with a hit prop no longer waits behind a new tile half built (at 4x CPU slowdown: 68 frames down to about 20).
 - Checked in the browser: Ocean Drive, Collins and Washington lamps, lot lamps, benches, bins, bike racks, stop and street signs, flagpoles, umbrellas and loungers all leave their spot.
+
+## 0.51.6 (2026-12-13): traffic makes room for you (owner: "driving around doesn't feel like fun", "sitting in traffic with a truck in front of you")
+Still wrong:
+- Not tried on a phone. Checked in node: a honked-at truck on a two-way street moves about 0.7 m to the curb, stops, waits for the player to go by and drives on (test/yield.test.js); every traffic and siren test passes.
+- On a street with parked cars on the curb side the car has less room to move over; it crawls to the next gap like a car making room for a siren.
+- Nothing in the game tells the player yet that the horn does this.
+What:
+- Honk (the HORN button) or close in fast (over 9 m/s and 4 m/s faster than it) on a car in your lane up to 35 m ahead: it pulls toward the curb and slows to a stop until you are 6 m past it, then drives on. A honk keeps asking for 2 s after you let go.
+- CI fix: the opening's step timers (src/systems/storyslice.js) are kept in a typed array; as closure numbers they were boxed anew every step (16 bytes a step), and the rewards test's heap check failed on the base too.
+- Only the car in your own lane ahead of you. Oncoming and crossing traffic, police cars, ambulances, fire trucks, story and chase cars and staged event cars never do. It runs on the siren pull-over code (src/core/yield.js: createMakeWay, stepMakeWay; src/systems/traffic.js).
 
 ## 0.51.5 (2026-12-13): you show up in the boat, and you can always get out (owner: "you just go right through the ramp. You don't show up inside the boat ... you can't get out")
 Still wrong:
