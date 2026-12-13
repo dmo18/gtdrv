@@ -1023,7 +1023,16 @@ export function createGround(city) {
   }
 
   function groundAt(x, z) {
-    const s = surfaceAt(x, z);
+    return heightOf(surfaceAt(x, z), x, z);
+  }
+  // groundAt without the narrow-gap net (baseAt for surfaceAt): the same
+  // height except on the few net-filled slivers, at a sliver of the cost
+  // on ground not read before (0.54.3: the net's first look round a point
+  // is about 0.2 ms, and every rail joint of a causeway was one).
+  function baseGroundAt(x, z) {
+    return heightOf(baseAt(x, z), x, z);
+  }
+  function heightOf(s, x, z) {
     if (s === 2 || s === 3) return CURB_H;
     if (s === 1) return 0;
     if (shore) {
@@ -1035,7 +1044,7 @@ export function createGround(city) {
     }
     return 0;
   }
-  return { groundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
+  return { groundAt, baseGroundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
 }
 
 // The ground of a city, made once and kept (city.groundAt when the city
@@ -1058,6 +1067,7 @@ export function attachGround(city) {
   const g = groundOf(city);
   city.groundAt = g.groundAt;
   city.surfaceAt = g.surfaceAt;
+  city.baseGroundAt = g.baseGroundAt;
   return city;
 }
 

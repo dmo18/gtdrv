@@ -1319,6 +1319,12 @@ export function addProps(C, own = null, side = true, lists = null) {
 // camera (the same program as the wreck debris), refilled when the camera
 // moves to another 64 m square; new edge cells are traced a few per frame.
 export const EDGE_VIEW_R = 260, EDGE_VIEW_MAX = 4000, EDGE_CELLS_PER_FRAME = 10;
+// Cells whose wall pieces are worked out a call (0.54.3: a rail cell reads
+// the street under each of its pieces, and ten new cells in one call cost
+// up to 50 ms on a desktop at 130 mph over the Venetian Causeway, the
+// "combatfx draw" frames of the owner's 0.54.2 report). The rest wait for
+// the next calls, nearest the camera first.
+export const EDGE_INST_PER_FRAME = 2;
 export const EDGE_COLORS = { seawall: 0xbdb7aa, rail: 0xa9aaa6, steel: 0x8d949b };
 
 // The wall pieces of the edge lines in a rectangle, as flat numbers in
@@ -1428,7 +1434,9 @@ export function createEdgeLineView(game) {
   mesh.count = 0;
   scene.add(mesh);
   let lastKey = null, pending = 0;
-  const ground = city.groundAt || (() => 0);
+  // Rails stand on the ground without the narrow-gap net (same height but
+  // on a few slivers, far cheaper the first time a spot is read).
+  const ground = city.baseGroundAt || city.groundAt || (() => 0);
   // Each traced cell's instances (matrices and colors) worked out once and
   // kept with the cell (0.32.4: a refill read the ground under every piece
   // of the 520 m view again, every frame while cells were still missing,
@@ -1457,13 +1465,18 @@ export function createEdgeLineView(game) {
   function cellInst(r) {
     let k = INST.get(r);
     if (k) return k;
-    let n = 0, io = null;
+    let n = 0, io = null, px = NaN, pz = NaN, pg = 0;
     for (let s = 0, t = 0; s < r.segs.length; s += 4, t++) {
       const tag = r.tags[t];
       if (tag !== 'seawall' && tag !== 'rail') continue;
       const x0 = r.segs[s], z0 = r.segs[s + 1], x1 = r.segs[s + 2], z1 = r.segs[s + 3];
       if (tag === 'rail') {
-        const y = Math.min(ground(x0, z0), ground(x1, z1)) - 0.05;
+        // A run of rail pieces shares its joints: the ground under the
+        // last piece's end is read once, not again as the next start
+        // (0.54.3: groundAt was most of a cell's cost).
+        const g0 = x0 === px && z0 === pz ? pg : ground(x0, z0), g1 = ground(x1, z1);
+        px = x1; pz = z1; pg = g1;
+        const y = Math.min(g0, g1) - 0.05;
         n = put(n, x0, z0, x1, z1, y, 0.82, 0.5, EDGE_COLORS.rail);
         n = put(n, x0, z0, x1, z1, y + 0.82, 0.08, 0.12, EDGE_COLORS.steel);
         // The ledge over the slot between the deck and the barrier.
@@ -1483,17 +1496,29 @@ export function createEdgeLineView(game) {
   // them: at most EDGE_CELLS_PER_FRAME untraced cells traced a call, the
   // rest left for the next (pending).
   const C = 32;
+  // A cell's pieces are worked out nearest the camera first: a call builds
+  // only cells within `ring` m (Chebyshev, cell middles) of the view's
+  // middle, and the ring grows to the whole view once nothing nearer waits.
+  let ring = 0;
+  function nearFirst(qx, qz, cx, cz) {
+    return Math.max(Math.abs((qx + 0.5) * C - cx), Math.abs((qz + 0.5) * C - cz)) <= ring;
+  }
   function refill(cx, cz) {
     const x0 = cx - EDGE_VIEW_R, z0 = cz - EDGE_VIEW_R, x1 = cx + EDGE_VIEW_R, z1 = cz + EDGE_VIEW_R;
     const M = mesh.instanceMatrix.array, CA = mesh.instanceColor ? mesh.instanceColor.array : null;
-    let n = 0, budget = EDGE_CELLS_PER_FRAME, missing = 0;
+    let n = 0, budget = EDGE_CELLS_PER_FRAME, inst = EDGE_INST_PER_FRAME, missing = 0;
     for (let qz = Math.floor(z0 / C); qz <= Math.floor(z1 / C); qz++) {
       for (let qx = Math.floor(x0 / C); qx <= Math.floor(x1 / C); qx++) {
         if (!layer.hasCell(qx, qz)) {
           if (budget <= 0) { missing++; continue; }
           budget--;
         }
-        const k = cellInst(layer.rawCell(qx, qz));
+        const r = layer.rawCell(qx, qz);
+        if (!INST.has(r)) {
+          if (inst <= 0 || !nearFirst(qx, qz, cx, cz)) { missing++; continue; }
+          inst--;
+        }
+        const k = cellInst(r);
         if (!k.n) continue;
         const take = Math.min(k.n, EDGE_VIEW_MAX - n);
         if (take <= 0) continue;
@@ -1503,6 +1528,8 @@ export function createEdgeLineView(game) {
       }
     }
     pending = missing;
+    // Nothing nearer is waiting: the next call may build one ring further out.
+    if (missing && inst === EDGE_INST_PER_FRAME) ring += C;
     // Only the instances in use go to the GPU, and nothing while it stays
     // empty (0.13.8: a refill runs every frame while cells are still
     // missing, and uploaded all EDGE_VIEW_MAX slots, 300 KB, each time).
@@ -1525,6 +1552,7 @@ export function createEdgeLineView(game) {
       const kx = Math.floor(x / 64), kz = Math.floor(z / 64);
       const key = kx * 100003 + kz;
       if (key === lastKey && pending === 0) return;
+      if (key !== lastKey) ring = C;
       lastKey = key;
       refill((kx + 0.5) * 64, (kz + 0.5) * 64);
     },

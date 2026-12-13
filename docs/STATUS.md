@@ -4,6 +4,12 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.54.3 (2026-12-13): smooth sea walls and rails at speed over the causeways (owner's 0.54.2 report: "combatfx draw" frames of 42 to 100 ms at 126 to 135 mph on the Venetian Causeway, Low tier)
+
+What: the sea wall and bridge rail view built every newly seen 32 m cell in one frame, and each rail joint read the ground through the narrow-gap net, about 0.2 ms a joint the first time, so a fast run onto a causeway could cost 50 ms in one frame on a desktop. Now a call builds at most 2 new cells (EDGE_INST_PER_FRAME), nearest the car first and a ring further out each call, rails read the ground without the net (baseGroundAt: the same height but on a few slivers, 7 of 1661 rail joints in South Beach), and a run of rail pieces reads each shared joint once. A node replay of the reported drive (1 m a call from 4400,-1800 to 3300,-1270) went from calls of up to 50 ms to none over 2 ms after the first.
+
+Still wrong: not measured on the phone yet; the far rails of a causeway can now appear a few frames after the near ones.
+
 ## 0.54.2 (2026-12-13): fewer cold collision cells at speed, and the feedback report names what made each long frame (owner's 0.54.1 report: 50 to 105 ms of step work a frame for 0.6 s at 70 mph on Pine Tree Drive at 26th Street)
 Still wrong:
 - Not reproduced. Headless and in node the same drive (Pine Tree Drive north from 25th Street at 70 to 80 mph, in the Solstice RS and a sedan) keeps every step under 12 ms, and no system call in the owner's report passed 13.5 ms, so the time went to code outside the systems: the craft steps and their contacts, or a cold collision cell being filled (3 ms each on the desktop, several times that on a phone). This is a likely fix, not a proven one; the next report will say.
