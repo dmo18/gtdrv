@@ -298,9 +298,15 @@ test('reading the rules does not allocate', () => {
   for (const id of ['A1', 'A2', 'A3', 'B1', 'C1']) play(s, id, 'silver');
   const out = [];
   for (let i = 0; i < 2000; i++) { nextMission(s.state); openContacts(s.state, out); isOpen(s.state, 'A4'); turfPercent(s.state); }
-  const before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 200000; i++) { nextMission(s.state); openContacts(s.state, out); isOpen(s.state, 'A5'); mercyFor(i & 7, s.mercy); }
-  const grown = process.memoryUsage().heapUsed - before;
+  // The least growth of three rounds: an allocation per call grows the heap in every round, while a
+  // one-off (the optimizing compiler or a late collection on a busy CI runner, seen at 3.9 MB once
+  // in a round) shows in one only.
+  let grown = Infinity;
+  for (let round = 0; round < 3 && grown >= 2e6; round++) {
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 200000; i++) { nextMission(s.state); openContacts(s.state, out); isOpen(s.state, 'A5'); mercyFor(i & 7, s.mercy); }
+    grown = Math.min(grown, process.memoryUsage().heapUsed - before);
+  }
   assert.ok(grown < 2e6, `heap grew ${grown}`);
 });
 
