@@ -16,6 +16,8 @@
 import * as THREE from 'three';
 
 const SOURCES = {
+  vesper: () => import('./models/vesper.gen.js'),
+  outlaw: () => import('./models/outlaw.gen.js'),
   sports: () => import('./models/kestrel.gen.js'),
   sedan: () => import('./models/brigham.gen.js'),
   suv: () => import('./models/tallgrass.gen.js'),

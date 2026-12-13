@@ -15,6 +15,7 @@
 import { clamp, angleDiff } from '../core/rng.js';
 import { stepBoost, CAR_BOOST } from './boost.js';
 import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, merged below the reward cars
+import { registerSpecialty } from './specialty.js';
 import { BIKE_SPECS } from './bikes.js'; // the two motorcycles, merged with the service vehicles
 import { wetGrip, wetUnderSteer, wetBrake, wetTopSpeed, windPush, lightnessOfMass } from '../core/weather.js';
 import { groundFn, SEA_LEVEL } from '../world/ground.js';
@@ -258,6 +259,8 @@ for (const id in FLEET_EYES) {
   VEHICLE_SPECS[id].eye = { x, y, z };
 }
 Object.assign(VEHICLE_SPECS, SERVICE_SPECS, BIKE_SPECS, { police: Object.assign(VEHICLE_SPECS.police, { siren: true }) });
+
+registerSpecialty(VEHICLE_SPECS);
 
 let nextId = 1;
 
