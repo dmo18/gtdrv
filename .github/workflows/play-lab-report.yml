@@ -1,0 +1,44 @@
+name: Play Lab consolidated evidence
+on:
+  push:
+    branches: [generator/play-lab-v1]
+    paths: ['scripts/play-lab/campaign.json']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  collect:
+    if: github.repository == 'dmo18/gtdrv' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/play-lab
+      - name: Allow the final bounded test to finish without polling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,time,datetime
+          target=json.load(open('scripts/play-lab/campaign.json')).get('collect_after')
+          import subprocess,os
+          rid=json.load(open('scripts/play-lab/campaign.json'))['runs']['pending']
+          status=subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+str(rid),'--jq','.status'],text=True).strip()
+          if target and status!='completed':
+              wait=datetime.datetime.fromisoformat(target.replace('Z','+00:00')).timestamp()-time.time()
+              if wait>1500: raise ValueError('Collection time beyond bounded wait')
+              if wait>0: time.sleep(wait)
+          PY
+      - name: Consolidate existing evidence without executing game code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/play-lab/collect.py
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: palmjacked-qa-report
+          path: qa-report.json
+          if-no-files-found: error
+          retention-days: 30

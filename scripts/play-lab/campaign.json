@@ -1,0 +1,18 @@
+{
+  "candidate": "a431f0b1fc34fc44a7cab55a9aec19796c118f44",
+  "baseline": "97d98c6172eb5b814ca1ed3d4479347ec2d404bc",
+  "version": "0.54.4",
+  "runs": {
+    "regression": 49375279867,
+    "comparison": 49375700454,
+    "boundary": 49376760222,
+    "journey": 49377315252,
+    "android_trace": 49378210219,
+    "trace": 49394025210,
+    "focused": 49393735247,
+    "live": 49394620743,
+    "android": 49393536175,
+    "pending": 49397502950
+  },
+  "collect_after": "2026-12-14T21:57:00Z"
+}

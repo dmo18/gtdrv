@@ -1,0 +1,969 @@
+build,map,vehicle,seed,step,x,z,driver_edge,nearest_edge,type,object_or_edge,lateral_m,detector,cause
+baseline,miami-beach,sedan,1,22246,1402.69,175.31,1884,1884,hit,"[1401.1, 178.1]",-0.08,road,ran into barrier standing in the lane
+baseline,miami-beach,sedan,1,22358,1402.8,175.5,1884,1884,hit,"[1401.1, 178.1]",-0.2,road,ran into barrier standing in the lane
+baseline,miami-beach,sedan,1,22465,1402.92,175.62,1884,1884,stuck,,-0.32,road,held by barrier 2.52 m away
+baseline,miami-beach,sedan,1,68278,3040.95,915.43,4,-1,offroad,,-1.19,road,the lane path runs over median (road geometry)
+baseline,miami-beach,sedan,1,86980,2925.13,943.78,371,359,wrongway,359,-0.47,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,132863,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,132983,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,221915,3819.05,-1517.52,1059,-1,offroad,,-0.86,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-beach,sedan,1,222205,3818.24,-1505.9,1059,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-beach,sedan,1,235110,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,235230,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,243353,4385.47,-3335.56,945,946,wrongway,946,0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,243483,4386.17,-3355.76,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,271103,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,271223,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+baseline,miami-beach,sedan,1,295927,4287.19,-3856.26,959,-1,offroad,,-1.09,road,the lane path runs over land (road geometry)
+baseline,miami-beach,sedan,1,296044,4282.01,-3860.08,959,-1,hit,"[4279.3, -3860.8]",-1.14,drive,ran into lot -1.1 m off the lane
+baseline,miami-beach,sedan,1,296194,4282.01,-3860.02,959,-1,hit,"[4279.3, -3860.8]",-1.19,drive,ran into lot -1.2 m off the lane
+baseline,miami-beach,sedan,1,296214,4282.01,-3860.01,959,-1,hit,"[4279.3, -3860.8]",-1.21,drive,ran into lot -1.2 m off the lane
+baseline,miami-beach,sedan,1,296314,4281.98,-3859.93,959,-1,stuck,,-1.29,drive,held by lot 2.55 m away
+baseline,miami-beach,sedan,1,331128,3851.16,-1792.8,1166,1166,offroad,,0.36,road,the lane path runs over land (road geometry)
+baseline,miami-beach,sedan,1,442107,4824.01,587.16,1205,1227,hit,"[4823.1, 584.9]",-1.16,drive,ran into prop -1.2 m off the lane
+baseline,miami-beach,sedan,1,442232,4824.14,586.92,1205,1227,hit,"[4823.1, 584.9]",-0.94,drive,ran into prop -0.9 m off the lane
+baseline,miami-beach,sedan,1,442237,4824.15,586.86,1205,1227,hit,"[4823.1, 584.9]",-0.9,drive,ran into prop -0.9 m off the lane
+baseline,miami-beach,sedan,1,442292,4823.95,585.56,1205,1227,hit,"[4823.1, 584.9]",-0.59,road,ran into prop standing in the lane
+baseline,miami-beach,sedan,1,442348,4824.22,585.54,1205,1227,offroad,,-0.36,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-beach,sedan,1,442454,4824.08,585.36,1205,-1,hit,"[4823.1, 584.9]",-0.35,road,ran into prop standing in the lane
+baseline,miami-beach,sedan,1,442574,4824.06,585.4,1205,-1,stuck,,-0.39,road,held by prop 0.92 m away
+baseline,miami-beach,sedan,1,247104,4202.89,-3846.14,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+baseline,miami-beach,truck,1,22342,1402.3,175.34,167,1884,hit,"[1401.1, 178.1]",0.26,road,ran into barrier standing in the lane
+baseline,miami-beach,truck,1,22353,1401.53,175.71,167,1884,hit,"[1401.1, 178.1]",1.03,drive,ran into barrier 1.0 m off the lane
+baseline,miami-beach,truck,1,22360,1401.23,175.8,167,1884,hit,"[1401.1, 178.1]",1.35,drive,ran into barrier 1.3 m off the lane
+baseline,miami-beach,truck,1,22472,1400.45,176.45,1884,1884,hit,"[1401.1, 178.1]",2.16,drive,ran into barrier 2.2 m off the lane
+baseline,miami-beach,truck,1,22529,1400.18,176.58,1884,-1,offroad,,2.46,drive,the car left its lane by 2.5 m onto sidewalk (steering)
+baseline,miami-beach,truck,1,22734,1399.4,177.57,1884,-1,hit,"[1401.1, 178.1]",3.33,drive,ran into barrier 3.3 m off the lane
+baseline,miami-beach,truck,1,22737,1399.36,177.64,1884,-1,hit,"[1401.1, 178.1]",3.38,drive,ran into barrier 3.4 m off the lane
+baseline,miami-beach,truck,1,22755,1399.14,178.01,1884,-1,hit,"[1400.7, 178.9]",3.66,drive,ran into barrier 3.7 m off the lane
+baseline,miami-beach,truck,1,22816,1398.7,178.83,1884,-1,hit,"[1400.2, 179.8]",4.26,drive,ran into barrier 4.3 m off the lane
+baseline,miami-beach,truck,1,22818,1398.67,178.86,1884,-1,hit,"[1400.2, 179.8]",4.29,drive,ran into barrier 4.3 m off the lane
+baseline,miami-beach,truck,1,22889,1398.26,179.67,1884,-1,hit,"[1399.8, 180.7]",4.87,drive,ran into barrier 4.9 m off the lane
+baseline,miami-beach,truck,1,22972,1397.82,180.52,1884,-1,hit,"[1399.4, 181.5]",5.57,drive,ran into barrier 5.6 m off the lane
+baseline,miami-beach,truck,1,23060,1397.39,181.37,1884,-1,hit,"[1399, 182.4]",6.25,drive,ran into barrier 6.2 m off the lane
+baseline,miami-beach,truck,1,23147,1397.04,181.98,1884,-1,hit,"[1398.5, 183.2]",6.8,drive,ran into barrier 6.8 m off the lane
+baseline,miami-beach,truck,1,23157,1396.95,182.22,1884,-1,hit,"[1398.5, 183.2]",6.99,drive,ran into barrier 7.0 m off the lane
+baseline,miami-beach,truck,1,23251,1396.6,182.85,1884,-1,hit,"[1398.1, 184.1]",7.55,drive,ran into barrier 7.6 m off the lane
+baseline,miami-beach,truck,1,23261,1396.5,183.08,1884,-1,hit,"[1398.1, 184.1]",7.73,drive,ran into barrier 7.7 m off the lane
+baseline,miami-beach,truck,1,32400,1396.48,183.42,1884,-1,stuck,,7.91,road,circling within 150 m for 2 min (a trap with no way on) on edge 1884
+baseline,miami-beach,truck,1,33543,5013.86,-2181.75,1461,-1,offroad,,-0.94,road,the lane path runs over land (road geometry)
+baseline,miami-beach,truck,1,55923,4408.06,-3663.09,967,967,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+baseline,miami-beach,truck,1,58993,4157.35,-3783.05,955,955,curb,,-0.58,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-beach,truck,1,87573,4049.24,621.92,154,154,curb,,-0.4,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-beach,truck,1,107819,3955.65,618.88,147,153,wrongway,153,-7.79,drive,the car left its lane by -7.8 m onto one-way edge 153 the other way
+baseline,miami-beach,truck,1,107921,3972.42,627.59,147,-1,offroad,,-3.4,drive,the car left its lane by -3.4 m onto land (steering)
+baseline,miami-beach,truck,1,99564,1782.91,363.87,170,170,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+baseline,miami-beach,truck,1,22341,1399.91,175.5,167,167,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+baseline,miami-downtown,sedan,1,99442,2446.7,678.67,1133,2417,hit,"[2449, 676.5]",-0.66,road,ran into barrier standing in the lane
+baseline,miami-downtown,sedan,1,99446,2446.69,678.54,1133,2417,hit,"[2449, 676.5]",-0.66,road,ran into barrier standing in the lane
+baseline,miami-downtown,sedan,1,99473,2446.66,678.52,1133,2417,hit,"[2449, 676.5]",-0.71,road,ran into barrier standing in the lane
+baseline,miami-downtown,sedan,1,99488,2446.65,678.51,1133,2417,hit,"[2449, 676.5]",-0.72,road,ran into barrier standing in the lane
+baseline,miami-downtown,sedan,1,99570,2446.59,678.45,1133,2417,stuck,,-0.77,road,held by barrier 2.55 m away
+baseline,miami-downtown,sedan,1,124779,424.21,-486.76,1652,2028,wrongway,2028,0.01,road,the lane of edge 1652 lies inside the strip of one-way edge 2028 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,124802,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,124820,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,124847,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,128229,130.62,-805.08,2006,1998,wrongway,1998,-0.01,road,the lane of edge 2006 lies inside the strip of one-way edge 1998 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,254720,-713.73,-1092.95,2389,2389,curb,,0.38,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,285330,718.33,486.99,968,946,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,301338,1004.51,625.95,2416,-1,offroad,,-3.71,drive,the car left its lane by -3.7 m onto land (steering)
+baseline,miami-downtown,sedan,1,311895,745.65,470.38,964,-1,curb,,-0.06,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,312003,759.45,477.15,964,-1,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,312004,759.58,477.26,964,-1,hit,"[762.7, 474.3]",-0.01,road,ran into car standing in the lane
+baseline,miami-downtown,sedan,1,358024,-736.84,888.24,688,688,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,379058,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,379076,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,379103,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,379501,425.33,-508.98,1652,-1,offroad,,-1.11,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-downtown,sedan,1,380133,427.73,-496.25,2028,-1,curb,,0.61,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+baseline,miami-downtown,sedan,1,380275,427.93,-491.45,2028,1652,curb,,0.14,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,380291,427.92,-490.24,2028,1652,wrongway,1652,0.09,road,the lane of edge 2028 lies inside the strip of one-way edge 1652 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,380296,427.91,-489.83,2028,1652,curb,,0.07,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,380307,427.89,-488.89,2028,1652,curb,,0.04,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,387485,1648.83,275.7,1160,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-downtown,sedan,1,446715,424.21,-486.76,1652,2028,wrongway,2028,0.01,road,the lane of edge 1652 lies inside the strip of one-way edge 2028 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,446738,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,446756,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,446783,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,450165,130.62,-805.08,2006,1998,wrongway,1998,-0.01,road,the lane of edge 2006 lies inside the strip of one-way edge 1998 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,456010,701.87,-337.55,2051,-1,offroad,,0.55,road,the lane path runs over land (road geometry)
+baseline,miami-downtown,sedan,1,456209,698.61,-327.84,2049,-1,curb,,-0.54,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+baseline,miami-downtown,sedan,1,456222,697.52,-326.67,2049,2048,wrongway,2048,-0.45,road,the lane of edge 2049 lies inside the strip of one-way edge 2048 the other way (overlapping carriageways)
+baseline,miami-downtown,sedan,1,456222,697.52,-326.67,2049,2048,curb,,-0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,sedan,1,456006,700.65,-338.84,2051,2051,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+baseline,miami-downtown,truck,1,3622,-712.41,710.1,474,596,hit,"[-714.7, 711.3]",-0.38,road,ran into prop standing in the lane
+baseline,miami-downtown,truck,1,3634,-712.17,709.2,596,596,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-downtown,truck,1,24393,1784.6,23.48,1108,1108,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-downtown,truck,1,50424,-871.94,53.99,635,635,curb,,-0.62,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-downtown,truck,1,64889,851.42,424.34,769,769,curb,,-0.65,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-downtown,truck,1,64926,847.85,426.36,770,770,curb,,-0.97,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+baseline,miami-downtown,truck,1,64944,846.51,427.62,770,770,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+baseline,miami-downtown,truck,1,75016,373.1,174.69,714,714,curb,,-0.6,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-downtown,truck,1,75589,332.37,224.51,921,921,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+baseline,miami-downtown,truck,1,100948,2446.29,678.87,1133,2417,hit,"[2449, 676.5]",-0.8,drive,ran into barrier -0.8 m off the lane
+baseline,miami-downtown,truck,1,101093,2447.3,678.91,1133,2417,hit,"[2449, 676.5]",0.19,road,ran into barrier standing in the lane
+baseline,miami-downtown,truck,1,101096,2447.4,678.88,1133,2417,hit,"[2449, 676.5]",0.27,road,ran into barrier standing in the lane
+baseline,miami-downtown,truck,1,101098,2447.47,678.85,1133,2417,hit,"[2449, 676.5]",0.32,road,ran into barrier standing in the lane
+baseline,miami-downtown,truck,1,101106,2447.76,678.71,1133,2417,hit,"[2449, 676.5]",0.56,road,ran into barrier standing in the lane
+baseline,miami-downtown,truck,1,101216,2449.19,678.24,1133,2417,hit,"[2449, 676.5]",1.88,drive,ran into barrier 1.9 m off the lane
+baseline,miami-downtown,truck,1,101356,2449.84,678.04,1133,-1,offroad,,2.49,drive,the car left its lane by 2.5 m onto land (steering)
+baseline,miami-downtown,truck,1,101451,2450.69,677.01,2417,-1,hit,"[2449, 676.5]",3.42,drive,ran into barrier 3.4 m off the lane
+baseline,miami-downtown,truck,1,101555,2451.05,676.31,2417,-1,hit,"[2449.4, 675.6]",3.88,drive,ran into barrier 3.9 m off the lane
+baseline,miami-downtown,truck,1,101558,2451.07,676.27,2417,-1,hit,"[2449.4, 675.6]",3.92,drive,ran into barrier 3.9 m off the lane
+baseline,miami-downtown,truck,1,101589,2451.37,675.7,2417,-1,hit,"[2449.8, 674.8]",4.34,drive,ran into barrier 4.3 m off the lane
+baseline,miami-downtown,truck,1,101657,2451.8,674.87,2417,-1,hit,"[2450.2, 673.9]",4.95,drive,ran into barrier 4.9 m off the lane
+baseline,miami-downtown,truck,1,101659,2451.83,674.85,2417,-1,hit,"[2450.2, 673.9]",4.99,drive,ran into barrier 5.0 m off the lane
+baseline,miami-downtown,truck,1,101732,2452.22,674.03,2417,-1,hit,"[2450.7, 673.1]",5.63,drive,ran into barrier 5.6 m off the lane
+baseline,miami-downtown,truck,1,101819,2452.66,673.17,2417,-1,hit,"[2451.1, 672.2]",6.31,drive,ran into barrier 6.3 m off the lane
+baseline,miami-downtown,truck,1,101909,2453.1,672.31,2417,-1,hit,"[2451.5, 671.3]",7.06,drive,ran into barrier 7.1 m off the lane
+baseline,miami-downtown,truck,1,101991,2453.42,671.7,2417,-1,hit,"[2451.9, 670.5]",7.6,drive,ran into barrier 7.6 m off the lane
+baseline,miami-downtown,truck,1,102001,2453.51,671.46,2417,-1,hit,"[2451.9, 670.5]",7.78,drive,ran into barrier 7.8 m off the lane
+baseline,miami-downtown,truck,1,102002,2453.53,671.45,2417,-1,hit,"[2451.9, 670.5]",7.79,drive,ran into barrier 7.8 m off the lane
+baseline,miami-downtown,truck,1,102003,2453.54,671.44,2417,-1,hit,"[2451.9, 670.5]",7.81,drive,ran into barrier 7.8 m off the lane
+baseline,miami-downtown,truck,1,102092,2453.86,670.81,2417,-1,hit,"[2452.3, 669.6]",8.36,drive,ran into barrier 8.4 m off the lane
+baseline,miami-downtown,truck,1,102101,2453.95,670.6,2417,-1,hit,"[2452.3, 669.6]",8.54,drive,ran into barrier 8.5 m off the lane
+baseline,miami-downtown,truck,1,102202,2454.3,669.93,2417,-1,hit,"[2452.7, 668.7]",8.59,drive,ran into barrier 8.6 m off the lane
+baseline,miami-downtown,truck,1,102210,2454.37,669.74,2417,-1,hit,"[2452.7, 668.7]",8.71,drive,ran into barrier 8.7 m off the lane
+baseline,miami-downtown,truck,1,102321,2454.72,669.07,2417,-1,hit,"[2453.2, 667.9]",9.22,drive,ran into barrier 9.2 m off the lane
+baseline,miami-downtown,truck,1,102329,2454.8,668.88,2417,-1,hit,"[2453.2, 667.9]",9.33,drive,ran into barrier 9.3 m off the lane
+baseline,miami-downtown,truck,1,102442,2455.16,668.18,2417,-1,hit,"[2453.6, 667]",9.86,drive,ran into barrier 9.9 m off the lane
+baseline,miami-downtown,truck,1,102449,2455.23,668.01,2417,-1,hit,"[2453.6, 667]",9.96,drive,ran into barrier 10.0 m off the lane
+baseline,miami-downtown,truck,1,102451,2455.25,667.98,2417,-1,hit,"[2453.6, 667]",10,drive,ran into barrier 10.0 m off the lane
+baseline,miami-downtown,truck,1,102541,2455.75,666.78,2417,-1,hit,"[2454, 666.2]",10.77,drive,ran into barrier 10.8 m off the lane
+baseline,miami-downtown,truck,1,102668,2456.29,665.36,2417,-1,hit,"[2454.8, 664.4]",11.64,drive,ran into barrier 11.6 m off the lane
+baseline,miami-downtown,truck,1,102881,2456.27,663.46,1157,-1,hit,"[2454.8, 664.4]",4.59,drive,ran into barrier 4.6 m off the lane
+baseline,miami-downtown,truck,1,103862,2446.51,662.79,1157,1157,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+baseline,miami-north,sedan,1,34187,-923.93,-3508.38,1365,1365,offroad,,-1.19,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,34506,-926.74,-3497.52,1365,-1,offroad,,-1.1,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,128430,-3541.66,-2680.72,634,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,192881,-3543.64,-2609.08,707,-1,curb,,-0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,192938,-3544.21,-2617.81,707,707,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,193626,-3549.67,-2750.78,487,487,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,264039,-3566.91,-2683.92,706,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,267619,-3566.92,-2683.92,706,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,280415,-2713,-3335.88,1046,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,402274,-3228.63,-1665.8,86,84,curb,,0.2,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,402301,-3229.46,-1661.66,86,84,wrongway,84,0.15,road,the lane of edge 86 lies inside the strip of one-way edge 84 the other way (overlapping carriageways)
+baseline,miami-north,sedan,1,403056,-3220.07,-1615.11,85,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+baseline,miami-north,sedan,1,403347,-3225.9,-1628.14,84,84,curb,,0.86,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+baseline,miami-north,sedan,1,403691,-3231.45,-1650.99,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+baseline,miami-north,sedan,1,403766,-3232.54,-1656.33,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+baseline,miami-north,sedan,1,403919,-3233.07,-1658.95,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,403935,-3233.22,-1659.67,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+baseline,miami-north,sedan,1,403976,-3233.73,-1662.18,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,403981,-3233.81,-1662.56,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-north,sedan,1,280538,-2721.01,-3337.22,1046,1046,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+baseline,miami-north,truck,1,33056,-922.31,-3506.24,1365,1365,offroad,,-2.08,drive,the car left its lane by -2.1 m onto land (steering)
+baseline,miami-north,truck,1,33580,-928.61,-3495.98,1365,-1,offroad,,0.64,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-north,truck,1,33648,-926.81,-3495.68,1365,-1,hit,"[-922.2, -3491.5]",0.73,road,ran into car standing in the lane
+baseline,miami-north,truck,1,99740,-1078.75,-3396.92,1404,1404,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+baseline,miami-west,sedan,1,121442,-4223.36,-759.26,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,sedan,1,121673,-4267.82,-775.34,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,sedan,1,121786,-4286,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+baseline,miami-west,sedan,1,121790,-4286.56,-781.76,1275,1275,curb,,-0.29,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,sedan,1,160898,-2219.03,654.7,677,850,wrongway,850,-0.01,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+baseline,miami-west,sedan,1,233931,-2282.27,244.54,840,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,sedan,1,251908,-4300.38,-465.46,982,1303,hit,"[-4302.8, -465.8]",-1.13,drive,ran into prop -1.1 m off the lane
+baseline,miami-west,sedan,1,252078,-4300.53,-465.67,982,1303,hit,"[-4302.8, -465.8]",-0.96,drive,ran into prop -1.0 m off the lane
+baseline,miami-west,sedan,1,252082,-4300.56,-465.71,982,1303,hit,"[-4302.8, -465.8]",-0.94,drive,ran into prop -0.9 m off the lane
+baseline,miami-west,sedan,1,252141,-4301.81,-466.21,982,1303,hit,"[-4302.8, -465.8]",-0.56,road,ran into prop standing in the lane
+baseline,miami-west,sedan,1,252289,-4301.93,-466.42,982,1303,hit,"[-4302.8, -465.8]",-0.32,road,ran into prop standing in the lane
+baseline,miami-west,sedan,1,252409,-4301.91,-466.4,982,1303,stuck,,-0.34,road,held by prop 0.93 m away
+baseline,miami-west,sedan,1,292602,-3968.13,-834.6,1292,-1,offroad,,-0.82,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,sedan,1,292936,-3968.96,-822.96,1292,-1,offroad,,-1.13,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,sedan,1,296493,-4224.65,-759.7,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,sedan,1,296732,-4269.5,-775.9,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,sedan,1,297457,-4286.01,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+baseline,miami-west,sedan,1,297476,-4287.31,-782.24,1275,-1,curb,,-0.09,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,sedan,1,297482,-4287.8,-782.4,1275,-1,hit,"[-4287.6, -783.5]",-0.08,road,ran into prop standing in the lane
+baseline,miami-west,sedan,1,377068,-2612.38,1952.8,180,182,wrongway,182,-5.64,drive,the car left its lane by -5.6 m onto one-way edge 182 the other way
+baseline,miami-west,sedan,1,378183,-2545.43,2040.89,186,186,offroad,,-1.34,drive,the car left its lane by -1.3 m onto sidewalk (steering)
+baseline,miami-west,sedan,1,379552,-2634.36,1934.13,183,181,wrongway,181,0.06,road,the lane of edge 183 lies inside the strip of one-way edge 181 the other way (overlapping carriageways)
+baseline,miami-west,sedan,1,422210,-2903.83,161.82,278,-1,offroad,,-1.22,drive,the car left its lane by -1.2 m onto land (steering)
+baseline,miami-west,sedan,1,518926,-2635.25,1934.49,183,181,wrongway,181,-0.91,drive,the car left its lane by -0.9 m onto one-way edge 181 the other way
+baseline,miami-west,sedan,1,25077,-3519.63,-1695.15,1395,1395,mesh,,,road,drawn ground under the physics ground by 0.16 m (physics surface 2)
+baseline,miami-west,sedan,1,292634,-3971.41,-835.35,1292,1292,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+baseline,miami-west,truck,1,55034,-2757.09,1453.06,928,670,hit,"[-2759.5, 1456.1]",-0.13,road,ran into prop standing in the lane
+baseline,miami-west,truck,1,55088,-2758.5,1453.48,670,670,curb,,-0.29,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,truck,1,57737,-2745.1,1545.58,556,556,curb,,0.06,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,truck,1,80420,-2451.65,687.06,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+baseline,miami-west,truck,1,80535,-2451.66,687.05,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+baseline,miami-west,truck,1,80549,-2451.65,687.04,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+baseline,miami-west,truck,1,80655,-2451.61,687.01,830,747,stuck,,-1.13,drive,held by prop 3.76 m away
+baseline,miami-west,truck,1,82898,-2222.95,681.39,834,834,curb,,-0.64,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-west,truck,1,124264,-4221.41,-758.29,1275,1275,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-west,truck,1,124592,-4276.44,-778.2,1275,1275,offroad,,-0.25,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-west,truck,1,124658,-4284.94,-781.25,1275,1275,hit,"[-4287.6, -783.5]",-0.25,road,ran into prop standing in the lane
+baseline,miami-west,truck,1,124664,-4285.56,-781.16,1275,1275,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+baseline,miami-west,truck,1,125831,-4342.99,-810.99,1666,-1,offroad,,-0.02,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-south,sedan,1,131734,-1143.08,2040.13,1228,-1,offroad,,-0.3,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-south,sedan,1,131951,-1134.44,2033.66,1228,1225,hit,"[-1133.2, 2031.4]",-1.17,drive,ran into prop -1.2 m off the lane
+baseline,miami-south,sedan,1,132052,-1137.04,2029.32,1228,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+baseline,miami-south,sedan,1,181159,-3990.02,3673.63,56,-1,offroad,,-1.2,drive,the car left its lane by -1.2 m onto land (steering)
+baseline,miami-south,sedan,1,198428,-1504.83,2437.61,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,sedan,1,217474,-3419.73,3188.34,539,541,offroad,,0.11,road,the lane path runs over median (road geometry)
+baseline,miami-south,sedan,1,261777,-3343.03,3131.9,503,503,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,sedan,1,301467,-2309.07,3249.53,1062,-1,offroad,,-1.22,drive,the car left its lane by -1.2 m onto land (steering)
+baseline,miami-south,sedan,1,314966,-4025.17,3701.81,51,-1,offroad,,-1.14,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-south,sedan,1,415301,-1515.26,2452.68,1088,1088,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,sedan,1,419215,-1504.83,2437.61,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,sedan,1,444486,-2655.07,1908.82,1132,1205,hit,"[-2657.5, 1909.6]",-1.24,drive,ran into prop -1.2 m off the lane
+baseline,miami-south,sedan,1,444584,-2655.88,1913.83,1132,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+baseline,miami-south,sedan,1,445006,-2637.53,1927.19,1130,1132,wrongway,1132,0.02,road,the lane of edge 1130 lies inside the strip of one-way edge 1132 the other way (overlapping carriageways)
+baseline,miami-south,sedan,1,532557,-3343.03,3131.87,503,503,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,sedan,1,261783,-3342.13,3130.93,503,503,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+baseline,miami-south,sedan,1,323881,-2636.77,3300.7,1382,1382,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+baseline,miami-south,truck,1,42586,-2577.9,3040.43,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,truck,1,45018,-2653.69,3335.76,1382,-1,offroad,,0.22,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-south,truck,1,62624,-2456.68,3022.98,906,906,curb,,-0.47,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,truck,1,75968,-2577.93,3040.39,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,truck,1,76023,-2576.15,3042.25,980,980,hit,"[-2572.7, 3043.6]",-0.3,road,ran into prop standing in the lane
+baseline,miami-south,truck,1,79666,-2532.87,3084.11,997,997,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,truck,1,91795,-3623.64,2811.81,416,416,curb,,-0.57,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-south,truck,1,103327,-2577.9,3040.43,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,miami-south,truck,1,117142,-2928.19,3684.43,665,665,curb,,-0.64,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,miami-south,truck,1,133095,-1142.5,2039.99,1228,1225,offroad,,-0.62,road,the lane path runs over sidewalk (road geometry)
+baseline,miami-south,truck,1,133266,-1134.93,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.66,drive,ran into prop -1.7 m off the lane
+baseline,miami-south,truck,1,133381,-1134.99,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.72,drive,ran into prop -1.7 m off the lane
+baseline,miami-south,truck,1,133501,-1135.1,2034.89,1228,1225,stuck,,-1.84,drive,held by prop 3.80 m away
+baseline,miami-south,truck,1,133850,-1138,2028.99,1228,-1,offroad,,-1.36,drive,the car left its lane by -1.4 m onto land (steering)
+baseline,miami-south,truck,1,134103,-1149.63,2031.53,1226,1226,curb,,0.93,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+baseline,miami-south,truck,1,133993,-1144.22,2027.88,1228,1228,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+baseline,south-beach,sedan,1,84882,4287.94,-3856.89,689,-1,curb,,-0.3,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,84930,4285.51,-3863.11,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,85003,4280.27,-3874.84,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+baseline,south-beach,sedan,1,85005,4280.11,-3875.19,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,187076,5540.64,-3711.92,1435,1035,hit,"[5541, -3709.1]",-1.17,drive,ran into rail -1.2 m off the lane
+baseline,south-beach,sedan,1,241783,4385.45,-3335.58,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,241902,4386.17,-3355.77,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,245906,4270.91,-3865.38,1704,682,wrongway,682,-0.65,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,245959,4274.94,-3862.09,1694,682,wrongway,682,0.64,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,246055,4276.69,-3859.26,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,304183,4385.45,-3335.58,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,304302,4386.17,-3355.77,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,514772,4270.95,-3865.35,1704,682,wrongway,682,-0.64,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,514825,4274.95,-3862.09,1694,682,wrongway,682,0.63,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,514921,4276.67,-3859.29,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+baseline,south-beach,sedan,1,587083,4496.6,-1848.76,894,-1,hit,"[4497, -1846.1]",-5.06,drive,ran into seawall -5.1 m off the lane
+baseline,south-beach,sedan,1,587105,4496.78,-1849.09,894,-1,offroad,,-5.44,drive,the car left its lane by -5.4 m onto median (steering)
+baseline,south-beach,sedan,1,587206,4496.96,-1848.76,894,-1,hit,"[4497, -1846.1]",-5.34,drive,ran into seawall -5.3 m off the lane
+baseline,south-beach,sedan,1,587218,4497.01,-1848.74,894,-1,hit,"[4497, -1846.1]",-5.37,drive,ran into seawall -5.4 m off the lane
+baseline,south-beach,sedan,1,587326,4497.29,-1848.64,893,-1,stuck,,-5.52,drive,held by seawall 2.26 m away
+baseline,south-beach,sedan,1,587467,4497.94,-1848.2,893,-1,hit,"[4497, -1846.1]",-5.74,drive,ran into seawall -5.7 m off the lane
+baseline,south-beach,sedan,1,587474,4498.01,-1848.18,893,-1,hit,"[4497, -1846.1]",-5.77,drive,ran into seawall -5.8 m off the lane
+baseline,south-beach,sedan,1,587555,4499.01,-1847.18,893,-1,hit,"[4498.5, -1846.1]",-5.9,drive,ran into seawall -5.9 m off the lane
+baseline,south-beach,sedan,1,587565,4499.2,-1847.15,893,392,hit,"[4498.5, -1846.1]",-6.02,drive,ran into seawall -6.0 m off the lane
+baseline,south-beach,sedan,1,587685,4499.19,-1847.15,893,392,stuck,,-6.01,drive,held by seawall 0.92 m away
+baseline,south-beach,sedan,1,612882,4287.94,-3856.89,689,-1,curb,,-0.3,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,612930,4285.51,-3863.11,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,613003,4280.27,-3874.84,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+baseline,south-beach,sedan,1,613005,4280.11,-3875.19,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,sedan,1,638396,5739.96,-3996.1,1602,1602,curb,,-0.84,drive,"a wheel up on a curb, the car -0.8 m off its lane"
+baseline,south-beach,truck,1,20423,3155.56,894.35,99,99,curb,,0.57,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+baseline,south-beach,truck,1,20563,3159.16,895.32,99,-1,offroad,,2.8,drive,the car left its lane by 2.8 m onto sidewalk (steering)
+baseline,south-beach,truck,1,20627,3160.86,895.02,99,-1,hit,"[3164.1, 893.8]",3.15,drive,ran into tree 3.1 m off the lane
+baseline,south-beach,truck,1,20632,3160.91,895.04,99,-1,hit,"[3164.1, 893.8]",3.19,drive,ran into tree 3.2 m off the lane
+baseline,south-beach,truck,1,20736,3162.19,895.17,99,-1,hit,"[3164.1, 893.8]",3.75,drive,ran into tree 3.8 m off the lane
+baseline,south-beach,truck,1,20884,3163.67,895.25,99,-1,hit,"[3164.1, 893.8]",4.38,drive,ran into tree 4.4 m off the lane
+baseline,south-beach,truck,1,21244,3165.45,894.59,99,-1,hit,"[3164.1, 893.8]",4.43,drive,ran into tree 4.4 m off the lane
+baseline,south-beach,truck,1,22005,3168.05,889.89,99,99,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+baseline,south-beach,truck,1,55571,5037.62,-2311.03,1127,1127,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,truck,1,60141,5082.58,-2610.86,1284,1289,wrongway,1289,-0.24,road,the lane of edge 1284 lies inside the strip of one-way edge 1289 the other way (overlapping carriageways)
+baseline,south-beach,truck,1,83687,5369.41,-3767.81,1491,1491,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+baseline,south-beach,truck,1,117108,3840.39,-1501.1,783,783,curb,,-0.41,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,truck,1,117184,3840.42,-1494.43,784,784,curb,,-0.22,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+baseline,south-beach,truck,1,117949,3816.09,-1442.27,784,748,hit,"[3819.7, -1440.3]",-1.2,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118071,3816.1,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118105,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118129,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118147,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118161,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118172,3816.11,-1442.3,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+baseline,south-beach,truck,1,118226,3816.12,-1442.3,784,748,stuck,,-1.21,drive,held by seawall 3.81 m away
+baseline,south-beach,truck,1,166779,5328.86,-2528.2,1323,1323,curb,,-0.86,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+baseline,south-beach,truck,1,166797,5329.64,-2526.52,1323,1323,curb,,-0.61,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+baseline,south-beach,truck,1,166911,5337.38,-2515.74,1322,1322,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+baseline,south-beach,truck,1,20866,3160.86,894.44,99,99,mesh,,,road,drawn props under the physics ground by 0.12 m (physics surface 2)
+candidate,miami-beach,sedan,1,32343,2925.13,943.78,371,359,wrongway,359,-0.47,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,75478,3040.95,915.43,4,-1,offroad,,-1.19,road,the lane path runs over median (road geometry)
+candidate,miami-beach,sedan,1,141503,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,141623,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,230555,3819.05,-1517.52,1059,-1,offroad,,-0.86,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,1,230845,3818.24,-1505.9,1059,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,1,243750,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,243870,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,251993,4385.47,-3335.56,945,946,wrongway,946,0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,252123,4386.17,-3355.76,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,279743,4385.45,-3335.5,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,279863,4386.17,-3355.81,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,1,304567,4287.19,-3856.26,959,-1,offroad,,-1.09,road,the lane path runs over land (road geometry)
+candidate,miami-beach,sedan,1,304684,4282.01,-3860.08,959,-1,hit,"[4279.3, -3860.8]",-1.14,drive,ran into lot -1.1 m off the lane
+candidate,miami-beach,sedan,1,304803,4282.01,-3860.02,959,-1,hit,"[4279.3, -3860.8]",-1.19,drive,ran into lot -1.2 m off the lane
+candidate,miami-beach,sedan,1,304823,4282.01,-3860.01,959,-1,hit,"[4279.3, -3860.8]",-1.21,drive,ran into lot -1.2 m off the lane
+candidate,miami-beach,sedan,1,304923,4281.98,-3859.93,959,-1,stuck,,-1.29,drive,held by lot 2.55 m away
+candidate,miami-beach,sedan,1,339768,3851.16,-1792.8,1166,1166,offroad,,0.36,road,the lane path runs over land (road geometry)
+candidate,miami-beach,sedan,1,450747,4824.01,587.16,1205,1227,hit,"[4823.1, 584.9]",-1.16,drive,ran into prop -1.2 m off the lane
+candidate,miami-beach,sedan,1,450918,4824.14,586.92,1205,1227,hit,"[4823.1, 584.9]",-0.94,drive,ran into prop -0.9 m off the lane
+candidate,miami-beach,sedan,1,450923,4824.15,586.86,1205,1227,hit,"[4823.1, 584.9]",-0.9,drive,ran into prop -0.9 m off the lane
+candidate,miami-beach,sedan,1,450978,4823.95,585.56,1205,1227,hit,"[4823.1, 584.9]",-0.59,road,ran into prop standing in the lane
+candidate,miami-beach,sedan,1,451034,4824.22,585.54,1205,1227,offroad,,-0.36,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,1,451126,4824.08,585.36,1205,-1,hit,"[4823.1, 584.9]",-0.35,road,ran into prop standing in the lane
+candidate,miami-beach,sedan,1,451246,4824.06,585.4,1205,-1,stuck,,-0.39,road,held by prop 0.92 m away
+candidate,miami-beach,sedan,1,255744,4202.89,-3846.14,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,truck,1,32110,2918.26,930.01,360,-1,offroad,,-7.67,drive,the car left its lane by -7.7 m onto land (steering)
+candidate,miami-beach,truck,1,32316,2925.06,943.82,371,359,wrongway,359,-0.33,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,truck,1,40204,3955.7,618.89,147,153,wrongway,153,-7.79,drive,the car left its lane by -7.8 m onto one-way edge 153 the other way
+candidate,miami-beach,truck,1,40305,3972.29,627.48,147,-1,offroad,,-3.48,drive,the car left its lane by -3.5 m onto land (steering)
+candidate,miami-beach,truck,1,49515,3041.45,915.63,4,-1,offroad,,-1.28,drive,the car left its lane by -1.3 m onto median (steering)
+candidate,miami-beach,truck,1,78282,1784.63,23.49,133,133,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-beach,truck,1,92061,3955.69,618.89,147,153,wrongway,153,-7.79,drive,the car left its lane by -7.8 m onto one-way edge 153 the other way
+candidate,miami-beach,truck,1,92162,3972.29,627.48,147,-1,offroad,,-3.48,drive,the car left its lane by -3.5 m onto land (steering)
+candidate,miami-beach,truck,1,99328,4823.78,587.92,1205,1227,hit,"[4823.1, 584.9]",-1.62,drive,ran into prop -1.6 m off the lane
+candidate,miami-beach,truck,1,99346,4823.97,587.39,1205,1227,hit,"[4823.1, 584.9]",-1.25,drive,ran into prop -1.3 m off the lane
+candidate,miami-beach,truck,1,99566,4824.18,586.71,1205,1227,stuck,,-0.82,drive,held by prop 1.96 m away
+candidate,miami-beach,truck,1,99629,4824.28,585.56,1205,1227,hit,"[4823.1, 584.9]",-0.34,road,ran into prop standing in the lane
+candidate,miami-beach,truck,1,99635,4824.37,585.39,1205,-1,hit,"[4823.1, 584.9]",-0.18,road,ran into prop standing in the lane
+candidate,miami-beach,truck,1,99686,4824.23,584.13,1205,-1,offroad,,0.59,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,truck,1,99697,4824.06,583.88,1205,-1,hit,"[4823.1, 584.9]",0.63,road,ran into prop standing in the lane
+candidate,miami-beach,truck,1,100271,4823.06,583.52,1205,-1,stuck,,0.14,road,held by prop 1.21 m away
+candidate,miami-beach,truck,1,100574,4816.09,584.22,1205,1205,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,truck,1,100574,4820.59,584.27,1205,1205,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,truck,1,83315,1781.85,363.21,170,170,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-beach,truck,1,22341,1399.91,175.5,167,167,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,1,123339,424.21,-486.76,1652,2028,wrongway,2028,0.01,road,the lane of edge 1652 lies inside the strip of one-way edge 2028 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,123362,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,123380,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,123407,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,126789,130.62,-805.08,2006,1998,wrongway,1998,-0.01,road,the lane of edge 2006 lies inside the strip of one-way edge 1998 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,253280,-713.73,-1092.95,2389,2389,curb,,0.38,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,283890,718.33,486.99,968,946,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,299898,1004.51,625.95,2416,-1,offroad,,-3.71,drive,the car left its lane by -3.7 m onto land (steering)
+candidate,miami-downtown,sedan,1,310455,745.65,470.38,964,-1,curb,,-0.06,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,310563,759.45,477.15,964,-1,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,310564,759.58,477.26,964,-1,hit,"[762.7, 474.3]",-0.01,road,ran into car standing in the lane
+candidate,miami-downtown,sedan,1,356584,-736.84,888.24,688,688,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,377618,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,377636,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,377663,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,378061,425.33,-508.98,1652,-1,offroad,,-1.11,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,1,378693,427.73,-496.25,2028,-1,curb,,0.61,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+candidate,miami-downtown,sedan,1,378835,427.93,-491.45,2028,1652,curb,,0.14,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,378851,427.92,-490.24,2028,1652,wrongway,1652,0.09,road,the lane of edge 2028 lies inside the strip of one-way edge 1652 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,378856,427.91,-489.83,2028,1652,curb,,0.07,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,378867,427.89,-488.89,2028,1652,curb,,0.04,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,386045,1648.83,275.7,1160,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,1,445275,424.21,-486.76,1652,2028,wrongway,2028,0.01,road,the lane of edge 1652 lies inside the strip of one-way edge 2028 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,445298,423.46,-487.83,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,445316,422.74,-488.86,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,445343,421.45,-490.72,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,448725,130.62,-805.08,2006,1998,wrongway,1998,-0.01,road,the lane of edge 2006 lies inside the strip of one-way edge 1998 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,454570,701.87,-337.55,2051,-1,offroad,,0.55,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,1,454769,698.61,-327.84,2049,-1,curb,,-0.54,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-downtown,sedan,1,454782,697.52,-326.67,2049,2048,wrongway,2048,-0.45,road,the lane of edge 2049 lies inside the strip of one-way edge 2048 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,1,454782,697.52,-326.67,2049,2048,curb,,-0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,1,454566,700.65,-338.84,2051,2051,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-downtown,truck,1,3622,-712.41,710.1,474,596,hit,"[-714.7, 711.3]",-0.38,road,ran into prop standing in the lane
+candidate,miami-downtown,truck,1,3634,-712.17,709.2,596,596,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,1,24393,1784.6,23.48,1108,1108,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,1,50424,-871.94,53.99,635,635,curb,,-0.62,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,1,64889,851.42,424.34,769,769,curb,,-0.65,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,1,64926,847.85,426.36,770,770,curb,,-0.97,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+candidate,miami-downtown,truck,1,64944,846.51,427.62,770,770,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,1,75016,373.1,174.69,714,714,curb,,-0.6,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,1,75589,332.37,224.51,921,921,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-north,sedan,1,34187,-923.93,-3508.38,1365,1365,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,34506,-926.74,-3497.52,1365,-1,offroad,,-1.1,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,128430,-3541.66,-2680.72,634,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,192881,-3543.64,-2609.08,707,-1,curb,,-0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,192938,-3544.21,-2617.81,707,707,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,193626,-3549.67,-2750.78,487,487,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,264039,-3566.91,-2683.92,706,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,267619,-3566.92,-2683.92,706,-1,offroad,,-1.14,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,280415,-2713,-3335.88,1046,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,402274,-3228.63,-1665.8,86,84,curb,,0.2,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,402301,-3229.46,-1661.66,86,84,wrongway,84,0.15,road,the lane of edge 86 lies inside the strip of one-way edge 84 the other way (overlapping carriageways)
+candidate,miami-north,sedan,1,403056,-3220.07,-1615.11,85,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,1,403347,-3225.9,-1628.14,84,84,curb,,0.86,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-north,sedan,1,403691,-3231.45,-1650.99,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+candidate,miami-north,sedan,1,403766,-3232.54,-1656.33,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+candidate,miami-north,sedan,1,403919,-3233.07,-1658.95,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,403935,-3233.22,-1659.67,84,86,wrongway,86,0,road,the lane of edge 84 lies inside the strip of one-way edge 86 the other way (overlapping carriageways)
+candidate,miami-north,sedan,1,403976,-3233.73,-1662.18,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,403981,-3233.81,-1662.56,84,86,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,sedan,1,280538,-2721.01,-3337.22,1046,1046,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-north,truck,1,33056,-922.31,-3506.24,1365,1365,offroad,,-2.08,drive,the car left its lane by -2.1 m onto land (steering)
+candidate,miami-north,truck,1,33580,-928.61,-3495.98,1365,-1,offroad,,0.64,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-north,truck,1,33648,-926.81,-3495.68,1365,-1,hit,"[-922.2, -3491.5]",0.73,road,ran into car standing in the lane
+candidate,miami-north,truck,1,99740,-1078.75,-3396.92,1404,1404,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-west,sedan,1,121442,-4223.36,-759.26,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,1,121673,-4267.82,-775.34,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,1,121786,-4286,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,1,121790,-4286.56,-781.76,1275,1275,curb,,-0.29,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,1,160898,-2219.03,654.7,677,850,wrongway,850,-0.01,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+candidate,miami-west,sedan,1,233931,-2282.27,244.54,840,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,1,251908,-4300.38,-465.46,982,1303,hit,"[-4302.8, -465.8]",-1.13,drive,ran into prop -1.1 m off the lane
+candidate,miami-west,sedan,1,252078,-4300.53,-465.67,982,1303,hit,"[-4302.8, -465.8]",-0.96,drive,ran into prop -1.0 m off the lane
+candidate,miami-west,sedan,1,252082,-4300.56,-465.71,982,1303,hit,"[-4302.8, -465.8]",-0.94,drive,ran into prop -0.9 m off the lane
+candidate,miami-west,sedan,1,252141,-4301.81,-466.21,982,1303,hit,"[-4302.8, -465.8]",-0.56,road,ran into prop standing in the lane
+candidate,miami-west,sedan,1,252289,-4301.93,-466.42,982,1303,hit,"[-4302.8, -465.8]",-0.32,road,ran into prop standing in the lane
+candidate,miami-west,sedan,1,252409,-4301.91,-466.4,982,1303,stuck,,-0.34,road,held by prop 0.93 m away
+candidate,miami-west,sedan,1,292602,-3968.13,-834.6,1292,-1,offroad,,-0.82,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,1,292936,-3968.96,-822.96,1292,-1,offroad,,-1.13,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,1,296493,-4224.65,-759.7,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,1,296732,-4269.5,-775.9,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,1,297457,-4286.01,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,1,297476,-4287.31,-782.24,1275,-1,curb,,-0.09,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,1,297482,-4287.8,-782.4,1275,-1,hit,"[-4287.6, -783.5]",-0.08,road,ran into prop standing in the lane
+candidate,miami-west,sedan,1,377068,-2612.38,1952.8,180,182,wrongway,182,-5.64,drive,the car left its lane by -5.6 m onto one-way edge 182 the other way
+candidate,miami-west,sedan,1,378183,-2545.43,2040.89,186,186,offroad,,-1.34,drive,the car left its lane by -1.3 m onto sidewalk (steering)
+candidate,miami-west,sedan,1,379552,-2634.36,1934.13,183,181,wrongway,181,0.06,road,the lane of edge 183 lies inside the strip of one-way edge 181 the other way (overlapping carriageways)
+candidate,miami-west,sedan,1,422210,-2903.83,161.82,278,-1,offroad,,-1.22,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-west,sedan,1,518926,-2635.25,1934.49,183,181,wrongway,181,-0.91,drive,the car left its lane by -0.9 m onto one-way edge 181 the other way
+candidate,miami-west,sedan,1,25077,-3519.63,-1695.15,1395,1395,mesh,,,road,drawn ground under the physics ground by 0.16 m (physics surface 2)
+candidate,miami-west,sedan,1,292634,-3971.41,-835.35,1292,1292,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-west,truck,1,55034,-2757.09,1453.06,928,670,hit,"[-2759.5, 1456.1]",-0.13,road,ran into prop standing in the lane
+candidate,miami-west,truck,1,55088,-2758.5,1453.48,670,670,curb,,-0.29,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,1,57737,-2745.1,1545.58,556,556,curb,,0.06,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,1,80420,-2451.65,687.06,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+candidate,miami-west,truck,1,80535,-2451.66,687.05,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+candidate,miami-west,truck,1,80549,-2451.65,687.04,830,747,hit,"[-2451.7, 690.9]",-1.08,drive,ran into prop -1.1 m off the lane
+candidate,miami-west,truck,1,80655,-2451.61,687.01,830,747,stuck,,-1.13,drive,held by prop 3.76 m away
+candidate,miami-west,truck,1,82898,-2222.95,681.39,834,834,curb,,-0.64,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-west,truck,1,124264,-4221.41,-758.29,1275,1275,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,1,124592,-4276.44,-778.2,1275,1275,offroad,,-0.25,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,truck,1,124658,-4284.94,-781.25,1275,1275,hit,"[-4287.6, -783.5]",-0.25,road,ran into prop standing in the lane
+candidate,miami-west,truck,1,124664,-4285.56,-781.16,1275,1275,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-west,truck,1,125831,-4342.99,-810.99,1666,-1,offroad,,-0.02,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,1,131734,-1143.08,2040.13,1228,-1,offroad,,-0.3,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,1,131951,-1134.44,2033.66,1228,1225,hit,"[-1133.2, 2031.4]",-1.17,drive,ran into prop -1.2 m off the lane
+candidate,miami-south,sedan,1,132052,-1137.04,2029.32,1228,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-south,sedan,1,181159,-3990.02,3673.63,56,-1,offroad,,-1.2,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-south,sedan,1,198428,-1504.83,2437.61,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,1,217474,-3419.73,3188.34,539,541,offroad,,0.11,road,the lane path runs over median (road geometry)
+candidate,miami-south,sedan,1,261777,-3343.03,3131.9,503,503,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,1,301467,-2309.07,3249.53,1062,-1,offroad,,-1.22,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-south,sedan,1,314966,-4025.17,3701.81,51,-1,offroad,,-1.14,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,1,415301,-1515.26,2452.68,1088,1088,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,1,419215,-1504.83,2437.61,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,1,444486,-2655.07,1908.82,1132,1205,hit,"[-2657.5, 1909.6]",-1.24,drive,ran into prop -1.2 m off the lane
+candidate,miami-south,sedan,1,444584,-2655.88,1913.83,1132,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-south,sedan,1,445006,-2637.53,1927.19,1130,1132,wrongway,1132,0.02,road,the lane of edge 1130 lies inside the strip of one-way edge 1132 the other way (overlapping carriageways)
+candidate,miami-south,sedan,1,532557,-3343.03,3131.87,503,503,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,1,261783,-3342.13,3130.93,503,503,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-south,sedan,1,323881,-2636.77,3300.7,1382,1382,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-south,truck,1,42586,-2577.9,3040.43,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,1,45018,-2653.69,3335.76,1382,-1,offroad,,0.22,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,truck,1,62624,-2456.68,3022.98,906,906,curb,,-0.47,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,1,75968,-2577.93,3040.39,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,1,76023,-2576.15,3042.25,980,980,hit,"[-2572.7, 3043.6]",-0.3,road,ran into prop standing in the lane
+candidate,miami-south,truck,1,79666,-2532.87,3084.11,997,997,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,1,91795,-3623.64,2811.81,416,416,curb,,-0.57,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,1,103327,-2577.9,3040.43,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,1,117142,-2928.19,3684.43,665,665,curb,,-0.64,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,1,133095,-1142.5,2039.99,1228,1225,offroad,,-0.62,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,truck,1,133266,-1134.93,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.66,drive,ran into prop -1.7 m off the lane
+candidate,miami-south,truck,1,133381,-1134.99,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.72,drive,ran into prop -1.7 m off the lane
+candidate,miami-south,truck,1,133501,-1135.1,2034.89,1228,1225,stuck,,-1.84,drive,held by prop 3.80 m away
+candidate,miami-south,truck,1,133850,-1138,2028.99,1228,-1,offroad,,-1.36,drive,the car left its lane by -1.4 m onto land (steering)
+candidate,miami-south,truck,1,134103,-1149.63,2031.53,1226,1226,curb,,0.93,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-south,truck,1,133993,-1144.22,2027.88,1228,1228,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,south-beach,sedan,1,84882,4287.94,-3856.89,689,-1,curb,,-0.3,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,84930,4285.51,-3863.11,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,85003,4280.27,-3874.84,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+candidate,south-beach,sedan,1,85005,4280.11,-3875.19,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,187076,5540.64,-3711.92,1435,1035,hit,"[5541, -3709.1]",-1.17,drive,ran into rail -1.2 m off the lane
+candidate,south-beach,sedan,1,241783,4385.45,-3335.58,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,241902,4386.17,-3355.77,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,245906,4270.91,-3865.38,1704,682,wrongway,682,-0.65,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,245959,4274.94,-3862.09,1694,682,wrongway,682,0.64,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,246055,4276.69,-3859.26,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,304183,4385.45,-3335.58,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,304302,4386.17,-3355.77,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,514772,4270.95,-3865.35,1704,682,wrongway,682,-0.64,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,514825,4274.95,-3862.09,1694,682,wrongway,682,0.63,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,514921,4276.67,-3859.29,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,1,587083,4496.6,-1848.76,894,-1,hit,"[4497, -1846.1]",-5.06,drive,ran into seawall -5.1 m off the lane
+candidate,south-beach,sedan,1,587105,4496.78,-1849.09,894,-1,offroad,,-5.44,drive,the car left its lane by -5.4 m onto median (steering)
+candidate,south-beach,sedan,1,587206,4496.96,-1848.76,894,-1,hit,"[4497, -1846.1]",-5.34,drive,ran into seawall -5.3 m off the lane
+candidate,south-beach,sedan,1,587218,4497.01,-1848.74,894,-1,hit,"[4497, -1846.1]",-5.37,drive,ran into seawall -5.4 m off the lane
+candidate,south-beach,sedan,1,587326,4497.29,-1848.64,893,-1,stuck,,-5.52,drive,held by seawall 2.26 m away
+candidate,south-beach,sedan,1,587467,4497.94,-1848.2,893,-1,hit,"[4497, -1846.1]",-5.74,drive,ran into seawall -5.7 m off the lane
+candidate,south-beach,sedan,1,587474,4498.01,-1848.18,893,-1,hit,"[4497, -1846.1]",-5.77,drive,ran into seawall -5.8 m off the lane
+candidate,south-beach,sedan,1,587555,4499.01,-1847.18,893,-1,hit,"[4498.5, -1846.1]",-5.9,drive,ran into seawall -5.9 m off the lane
+candidate,south-beach,sedan,1,587565,4499.2,-1847.15,893,392,hit,"[4498.5, -1846.1]",-6.02,drive,ran into seawall -6.0 m off the lane
+candidate,south-beach,sedan,1,587685,4499.19,-1847.15,893,392,stuck,,-6.01,drive,held by seawall 0.92 m away
+candidate,south-beach,sedan,1,612882,4287.94,-3856.89,689,-1,curb,,-0.3,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,612930,4285.51,-3863.11,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,613003,4280.27,-3874.84,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+candidate,south-beach,sedan,1,613005,4280.11,-3875.19,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,1,638396,5739.96,-3996.1,1602,1602,curb,,-0.84,drive,"a wheel up on a curb, the car -0.8 m off its lane"
+candidate,south-beach,truck,1,20423,3155.56,894.35,99,99,curb,,0.57,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+candidate,south-beach,truck,1,20563,3159.16,895.32,99,-1,offroad,,2.8,drive,the car left its lane by 2.8 m onto sidewalk (steering)
+candidate,south-beach,truck,1,20627,3160.86,895.02,99,-1,hit,"[3164.1, 893.8]",3.15,drive,ran into tree 3.1 m off the lane
+candidate,south-beach,truck,1,20632,3160.91,895.04,99,-1,hit,"[3164.1, 893.8]",3.19,drive,ran into tree 3.2 m off the lane
+candidate,south-beach,truck,1,20736,3162.19,895.17,99,-1,hit,"[3164.1, 893.8]",3.75,drive,ran into tree 3.8 m off the lane
+candidate,south-beach,truck,1,20884,3163.67,895.25,99,-1,hit,"[3164.1, 893.8]",4.38,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,1,21244,3165.45,894.59,99,-1,hit,"[3164.1, 893.8]",4.43,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,1,22005,3168.05,889.89,99,99,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,south-beach,truck,1,55571,5037.62,-2311.03,1127,1127,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,1,60141,5082.58,-2610.86,1284,1289,wrongway,1289,-0.24,road,the lane of edge 1284 lies inside the strip of one-way edge 1289 the other way (overlapping carriageways)
+candidate,south-beach,truck,1,83687,5369.41,-3767.81,1491,1491,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,south-beach,truck,1,117108,3840.39,-1501.1,783,783,curb,,-0.41,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,1,117184,3840.42,-1494.43,784,784,curb,,-0.22,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,1,117949,3816.09,-1442.27,784,748,hit,"[3819.7, -1440.3]",-1.2,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118071,3816.1,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118105,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118129,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118147,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118161,3816.11,-1442.31,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118172,3816.11,-1442.3,784,748,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,south-beach,truck,1,118226,3816.12,-1442.3,784,748,stuck,,-1.21,drive,held by seawall 3.81 m away
+candidate,south-beach,truck,1,166779,5328.86,-2528.2,1323,1323,curb,,-0.86,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,south-beach,truck,1,166797,5329.64,-2526.52,1323,1323,curb,,-0.61,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,south-beach,truck,1,166911,5337.38,-2515.74,1322,1322,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,south-beach,truck,1,20866,3160.86,894.44,99,99,mesh,,,road,drawn props under the physics ground by 0.12 m (physics surface 2)
+candidate,miami-beach,sedan,2,16022,3819.09,-1517.52,1059,-1,offroad,,-0.85,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,2,16313,3818.27,-1505.9,1059,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,2,75280,4385.45,-3335.62,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,75398,4386.17,-3355.88,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,110409,5037.99,-2311.92,1359,1359,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-beach,sedan,2,112653,5082.7,-2611.24,1507,1512,wrongway,1512,0,road,the lane of edge 1507 lies inside the strip of one-way edge 1512 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,123574,4385.45,-3335.58,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,123692,4386.17,-3355.84,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,220720,4385.45,-3335.62,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,220838,4386.17,-3355.88,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,243875,5082.71,-2611.29,1507,1512,wrongway,1512,0.03,road,the lane of edge 1507 lies inside the strip of one-way edge 1512 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,254861,4385.45,-3335.59,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,254979,4386.17,-3355.85,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,255766,4363.83,-3420.67,941,941,curb,,0.27,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-beach,sedan,2,269386,5540.61,-3711.93,1628,1284,hit,"[5541, -3709.1]",-1.17,drive,ran into rail -1.2 m off the lane
+candidate,miami-beach,sedan,2,314163,2926.36,941.41,359,371,wrongway,371,-0.53,road,the lane of edge 359 lies inside the strip of one-way edge 371 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,314564,2924.98,943.77,371,359,wrongway,359,-0.57,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,345851,2926.36,941.41,359,371,wrongway,371,-0.53,road,the lane of edge 359 lies inside the strip of one-way edge 371 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,346252,2924.98,943.77,371,359,wrongway,359,-0.57,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,471280,4385.45,-3335.62,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,471398,4386.17,-3355.88,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,2,83004,4396.1,-3332,946,946,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-beach,sedan,2,79033,4203.51,-3845.09,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,sedan,2,475033,4203.51,-3845.09,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,truck,2,16231,3817.79,-1505.27,1059,-1,offroad,,-0.44,road,the lane path runs over land (road geometry)
+candidate,miami-beach,truck,2,16752,3840.55,-1501.14,1061,1061,curb,,-0.58,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-beach,truck,2,16835,3840.44,-1494.44,1062,1062,curb,,-0.23,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-beach,truck,2,17612,3816.08,-1442.27,1062,1031,hit,"[3819.7, -1440.3]",-1.18,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17755,3816.1,-1442.3,1062,1031,hit,"[3819.7, -1440.3]",-1.22,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17789,3816.1,-1442.3,1062,1031,hit,"[3819.7, -1440.3]",-1.21,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17813,3816.11,-1442.3,1062,1031,hit,"[3819.7, -1440.3]",-1.21,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17831,3816.11,-1442.29,1062,1031,hit,"[3819.7, -1440.3]",-1.21,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17845,3816.11,-1442.29,1062,1031,hit,"[3819.7, -1440.3]",-1.21,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17856,3816.11,-1442.29,1062,1031,hit,"[3819.7, -1440.3]",-1.2,drive,ran into seawall -1.2 m off the lane
+candidate,miami-beach,truck,2,17910,3816.12,-1442.28,1062,1031,stuck,,-1.2,drive,held by seawall 3.80 m away
+candidate,miami-beach,truck,2,44483,3955.29,618.78,147,153,wrongway,153,-7.79,drive,the car left its lane by -7.8 m onto one-way edge 153 the other way
+candidate,miami-beach,truck,2,44589,3970.23,626.57,147,-1,offroad,,-3.88,drive,the car left its lane by -3.9 m onto land (steering)
+candidate,miami-beach,truck,2,44638,3974.64,630.59,147,147,curb,,-0.99,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+candidate,miami-beach,truck,2,71016,4385.23,-3335.59,945,946,wrongway,946,-0.22,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,truck,2,71136,4385.91,-3355.66,945,943,wrongway,943,-0.25,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,truck,2,72045,4360.62,-3420.16,941,-1,offroad,,2.77,drive,the car left its lane by 2.8 m onto sidewalk (steering)
+candidate,miami-beach,truck,2,72415,4358.74,-3411.2,942,942,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-beach,truck,2,72619,4360.71,-3401.12,943,943,curb,,-0.5,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-beach,truck,2,110533,4385.23,-3335.59,945,946,wrongway,946,-0.22,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,truck,2,110653,4385.91,-3355.64,945,943,wrongway,943,-0.25,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,truck,2,114362,4203.65,-3842.45,977,977,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-beach,truck,2,114729,4194.38,-3849.53,1885,1885,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-beach,truck,2,115397,4157.34,-3783.03,955,955,curb,,-0.57,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-beach,truck,2,114460,4199.52,-3850.67,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-beach,truck,2,114460,4201.28,-3851.81,977,977,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,2,20640,423.48,-487.81,1652,2028,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,20658,422.75,-488.85,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,20685,421.44,-490.73,1652,2028,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,21080,425.34,-508.97,1652,-1,offroad,,-1.11,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,2,21712,427.73,-496.26,2028,-1,curb,,0.61,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+candidate,miami-downtown,sedan,2,21854,427.93,-491.46,2028,1652,curb,,0.14,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,21869,427.92,-490.31,2028,1652,wrongway,1652,0.09,road,the lane of edge 2028 lies inside the strip of one-way edge 1652 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,21875,427.91,-489.81,2028,1652,curb,,0.07,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,21886,427.89,-488.86,2028,1652,curb,,0.04,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,62020,-736.84,886.89,688,688,curb,,0.18,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,89607,1004.64,626.02,2416,-1,offroad,,-3.64,drive,the car left its lane by -3.6 m onto land (steering)
+candidate,miami-downtown,sedan,2,107398,-624.34,4.59,927,925,wrongway,925,0.38,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,108843,-789.57,-11.75,1073,829,wrongway,829,-0.03,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,124649,-624.36,4.59,927,925,wrongway,925,0.38,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,126096,-789.61,-11.76,1073,829,wrongway,829,-0.03,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,167146,1648.84,275.7,1160,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,2,193503,-703.61,808.22,472,-1,offroad,,-1.25,drive,the car left its lane by -1.3 m onto land (steering)
+candidate,miami-downtown,sedan,2,236950,-624.36,4.59,927,925,wrongway,925,0.38,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,238397,-789.61,-11.76,1073,829,wrongway,829,-0.03,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,376143,-989.54,1008.69,536,536,curb,,-0.86,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,miami-downtown,sedan,2,424924,1648.83,275.7,1160,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,2,430066,690.38,-328.18,2048,2049,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,430079,690.19,-329.09,2048,2049,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,430135,689.45,-334.21,2048,-1,curb,,0.28,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,430187,689.4,-337.02,2048,2051,curb,,0.81,drive,"a wheel up on a curb, the car 0.8 m off its lane"
+candidate,miami-downtown,sedan,2,430534,703.52,-345.91,2048,-1,offroad,,-1.12,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,2,431166,701.5,-333.66,2049,-1,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-downtown,sedan,2,431228,701.15,-331.77,2049,-1,offroad,,0.04,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,2,431289,698.56,-328.06,2049,-1,curb,,-0.35,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,431305,697.51,-326.84,2049,2048,wrongway,2048,-0.33,road,the lane of edge 2049 lies inside the strip of one-way edge 2048 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,2,431305,697.51,-326.84,2049,2048,curb,,-0.33,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,2,430108,688.63,-332.79,2048,2048,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-downtown,sedan,2,430473,703.75,-342.97,2048,2048,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,truck,2,3645,-712.22,709.16,596,596,curb,,-0.05,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,20396,423.89,-486.76,1652,2028,curb,,-0.26,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,20412,423.23,-487.71,1652,2028,curb,,-0.26,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,20461,420.87,-491.17,1652,2028,curb,,-0.23,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,20844,424.14,-510.11,1652,2398,offroad,,-1.68,drive,the car left its lane by -1.7 m onto sidewalk (steering)
+candidate,miami-downtown,truck,2,21108,412.79,-506.88,1652,-1,offroad,,0.35,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,truck,2,21606,427.58,-497.02,2028,-1,curb,,0.81,drive,"a wheel up on a curb, the car 0.8 m off its lane"
+candidate,miami-downtown,truck,2,21710,428.81,-491.6,2028,1652,curb,,-0.74,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,21719,428.74,-490.79,2028,1652,curb,,-0.71,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,21731,428.63,-489.71,2028,1652,wrongway,1652,-0.66,road,the lane of edge 2028 lies inside the strip of one-way edge 1652 the other way (overlapping carriageways)
+candidate,miami-downtown,truck,2,21731,428.63,-489.71,2028,1652,curb,,-0.66,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,22797,466.92,-331.72,2032,2032,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,2,61616,-899.52,832.91,505,505,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,63438,-736.73,889.8,688,688,curb,,-0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,63757,-742.94,838.54,688,688,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,63797,-744.45,834.68,687,687,curb,,-0.98,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+candidate,miami-downtown,truck,2,63815,-745.52,833.24,687,687,curb,,-0.67,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,67157,-712.36,710,474,596,hit,"[-714.7, 711.3]",-0.32,road,ran into prop standing in the lane
+candidate,miami-downtown,truck,2,67169,-712.22,709.17,596,596,curb,,-0.05,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,truck,2,90772,996.04,625.04,2416,-1,hit,"[990.3, 620]",-4.71,drive,ran into lot -4.7 m off the lane
+candidate,miami-downtown,truck,2,90815,996.13,625.26,2416,-1,offroad,,-4.53,drive,the car left its lane by -4.5 m onto land (steering)
+candidate,miami-downtown,truck,2,90870,996.22,625.04,2416,-1,hit,"[990.3, 620]",-4.73,drive,ran into lot -4.7 m off the lane
+candidate,miami-downtown,truck,2,90990,996.49,624.93,2416,-1,stuck,,-4.85,drive,held by lot 3.69 m away
+candidate,miami-downtown,truck,2,100788,373.11,174.69,714,714,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,2,101415,332.35,224.64,921,921,curb,,-0.61,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,2,104108,135.09,199.79,737,-1,offroad,,2.5,drive,the car left its lane by 2.5 m onto sidewalk (steering)
+candidate,miami-downtown,truck,2,104252,134.82,203.61,737,737,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-downtown,truck,2,108993,-624.63,4.6,927,925,wrongway,925,0.45,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,truck,2,110353,-789.78,-11.55,1073,829,wrongway,829,-0.27,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,truck,2,112091,-871.94,53.95,635,635,curb,,-0.66,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,2,20830,425.36,-511.76,1652,1652,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,truck,2,21693,429.1,-495.54,2028,2028,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-downtown,truck,2,20469,420.83,-489.38,1652,1652,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-north,sedan,2,128731,-905.87,-3700.92,1419,-1,offroad,,-1.15,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,2,190800,78.53,-3423.39,1367,1367,stuck,,0,road,circling within 150 m for 2 min (a trap with no way on) on edge 1367
+candidate,miami-north,sedan,2,261812,-923.96,-3508.39,1365,1365,offroad,,-1.18,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,2,262130,-926.77,-3497.52,1365,-1,offroad,,-1.11,road,the lane path runs over land (road geometry)
+candidate,miami-north,truck,2,19174,-3518.37,-1502.4,1540,1540,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,truck,2,19383,-3504.1,-1508.98,130,130,curb,,0.05,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-north,truck,2,19157,-3520.72,-1504.95,117,117,mesh,,,road,drawn ground under the physics ground by 0.16 m (physics surface 2)
+candidate,miami-west,sedan,2,28016,-4224.62,-759.68,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,28234,-4274.9,-777.85,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,2,28290,-4286.03,-781.83,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,2,28294,-4286.59,-781.77,1275,1275,curb,,-0.23,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,40833,-4259.31,743.64,495,495,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,40860,-4262.85,743.75,495,495,curb,,0.08,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,71509,-4259.3,743.64,495,495,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,71536,-4262.84,743.75,495,495,curb,,0.08,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,122850,-4223.38,-759.27,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,123084,-4267.73,-775.31,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,2,123215,-4285.88,-781.85,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,2,123221,-4286.45,-781.7,1275,1275,curb,,-0.32,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,124017,-4312.87,-783.21,1275,-1,offroad,,-1.21,drive,the car left its lane by -1.2 m onto sidewalk (steering)
+candidate,miami-west,sedan,2,140572,-2614.57,178.39,929,-1,offroad,,-1.16,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,2,182686,-2598.45,1967.46,180,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,2,183614,-2634.34,1934.17,183,181,wrongway,181,0.06,road,the lane of edge 183 lies inside the strip of one-way edge 181 the other way (overlapping carriageways)
+candidate,miami-west,sedan,2,221452,-2219.03,654.7,677,850,wrongway,850,-0.01,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+candidate,miami-west,sedan,2,279081,-2219.03,654.7,677,850,wrongway,850,-0.01,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+candidate,miami-west,sedan,2,384109,-3509.72,-438.14,1369,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,2,497306,-3231.5,-1650.12,1336,1338,wrongway,1338,0,road,the lane of edge 1336 lies inside the strip of one-way edge 1338 the other way (overlapping carriageways)
+candidate,miami-west,sedan,2,497533,-3233.29,-1658.44,1336,1338,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,2,497563,-3233.54,-1659.58,1336,1338,wrongway,1338,0,road,the lane of edge 1336 lies inside the strip of one-way edge 1338 the other way (overlapping carriageways)
+candidate,miami-west,sedan,2,497623,-3234.32,-1663.65,1336,1338,curb,,0.08,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,26796,-4086.89,-704.24,1276,1276,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-west,truck,2,27674,-4222.61,-758.7,1275,1275,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,28021,-4277.15,-778.4,1275,1275,offroad,,-0.25,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,truck,2,28160,-4285.01,-781.24,1275,1275,hit,"[-4287.6, -783.5]",-0.25,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,28166,-4285.41,-781.3,1275,1275,hit,"[-4287.6, -783.5]",-0.33,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,28178,-4286.17,-781.57,1275,1275,curb,,-0.34,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,28183,-4286.5,-781.69,1275,1275,hit,"[-4287.6, -783.5]",-0.33,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,28202,-4287.86,-782.13,1275,1275,hit,"[-4287.6, -783.5]",-0.37,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,28427,-4306.17,-782.28,1282,1282,curb,,0.98,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-west,truck,2,28645,-4305.5,-776.46,1282,1282,curb,,0.92,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-west,truck,2,39633,-4147.85,748.58,215,216,hit,"[-4150.3, 751.5]",-0.2,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,39687,-4149.1,748.94,216,216,curb,,-0.31,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,40508,-4258.24,744.01,495,495,curb,,-0.43,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,53214,-2785.69,365.64,449,449,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,64488,-2782.45,701.57,517,516,hit,"[-2784.9, 704.6]",-0.16,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,64567,-2783.9,701.99,516,516,curb,,-0.3,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,71487,-4258.25,744.01,495,495,curb,,-0.43,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,122846,-4221.58,-758.35,1275,1275,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,2,123178,-4278.04,-778.77,1275,1275,offroad,,-0.25,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,truck,2,123223,-4284.97,-781.24,1275,1275,hit,"[-4287.6, -783.5]",-0.25,road,ran into prop standing in the lane
+candidate,miami-west,truck,2,123228,-4285.52,-781.17,1275,1275,curb,,-0.51,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-west,truck,2,123919,-4312.92,-782.82,1275,-1,offroad,,-0.9,road,the lane path runs over land (road geometry)
+candidate,miami-south,sedan,2,20902,-1143.08,2040.13,1228,-1,offroad,,-0.3,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,2,21119,-1134.44,2033.66,1228,1225,hit,"[-1133.2, 2031.4]",-1.17,drive,ran into prop -1.2 m off the lane
+candidate,miami-south,sedan,2,21221,-1137.08,2029.29,1228,-1,offroad,,-1.2,road,the lane path runs over land (road geometry)
+candidate,miami-south,sedan,2,103418,-4025.18,3701.81,51,-1,offroad,,-1.14,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,2,123770,-2618.37,1953.56,1125,1129,wrongway,1129,-1.66,drive,the car left its lane by -1.7 m onto one-way edge 1129 the other way
+candidate,miami-south,sedan,2,124900,-2655.08,1908.85,1132,1205,hit,"[-2657.5, 1909.6]",-1.24,drive,ran into prop -1.2 m off the lane
+candidate,miami-south,sedan,2,124996,-2655.87,1913.83,1132,-1,offroad,,-1.19,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,2,125418,-2637.54,1927.17,1130,1132,wrongway,1132,0.02,road,the lane of edge 1130 lies inside the strip of one-way edge 1132 the other way (overlapping carriageways)
+candidate,miami-south,sedan,2,285703,-1515.3,2452.71,1088,1088,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,2,316575,-1504.87,2437.65,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,2,360815,-3430.81,3140.73,573,-1,offroad,,-1.21,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-south,sedan,2,361078,-3426.95,3153.34,541,541,curb,,0.89,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-south,sedan,2,496633,-3141.73,2086.89,377,-1,offroad,,-1.2,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-south,sedan,2,125065,-2653.23,1918.63,1132,1132,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-south,sedan,2,125065,-2652,1917.68,1132,1132,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-south,sedan,2,496748,-3140.32,2094.42,377,377,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-south,truck,2,3197,-1649.25,2224.45,1117,1117,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-south,truck,2,7113,-1307.54,2459.23,1152,1152,curb,,-1,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+candidate,miami-south,truck,2,22255,-1142.51,2039.99,1228,1225,offroad,,-0.62,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,truck,2,22426,-1134.93,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.66,drive,ran into prop -1.7 m off the lane
+candidate,miami-south,truck,2,22557,-1134.99,2034.94,1228,1225,hit,"[-1133.2, 2031.4]",-1.71,drive,ran into prop -1.7 m off the lane
+candidate,miami-south,truck,2,22677,-1135.1,2034.89,1228,1225,stuck,,-1.83,drive,held by prop 3.80 m away
+candidate,miami-south,truck,2,23031,-1138,2028.99,1228,-1,offroad,,-1.36,drive,the car left its lane by -1.4 m onto land (steering)
+candidate,miami-south,truck,2,23285,-1149.65,2031.54,1226,1226,curb,,0.92,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-south,truck,2,41064,-2532.87,3084.13,997,997,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,2,42907,-2534.07,2916.57,1040,1040,curb,,-0.58,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,2,44583,-2720.56,2665.72,848,848,curb,,-0.62,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,2,104984,-4025.54,3702.91,51,-1,offroad,,-0.32,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,truck,2,125403,-2612.2,1940.12,1400,-1,offroad,,4.25,drive,the car left its lane by 4.3 m onto land (steering)
+candidate,miami-south,truck,2,125622,-2610.34,1934.67,1400,1400,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-south,truck,2,23191,-1145.14,2028.3,1228,1228,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,south-beach,sedan,2,45953,5038,-2312.05,1127,1127,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,174591,4385.45,-3335.52,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,174709,4386.17,-3355.79,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,224012,4287.92,-3857.08,689,-1,curb,,-0.24,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,224053,4285.49,-3862.99,689,-1,curb,,-0.04,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,224124,4280.11,-3875.16,689,689,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,294591,4385.45,-3335.52,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,294709,4386.17,-3355.79,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,332369,4270.92,-3865.37,1704,682,wrongway,682,-0.65,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,332427,4274.94,-3862.12,1694,682,wrongway,682,0.62,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,332528,4276.65,-3859.35,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,368136,5082.72,-2611.26,1284,1289,wrongway,1289,0.03,road,the lane of edge 1284 lies inside the strip of one-way edge 1289 the other way (overlapping carriageways)
+candidate,south-beach,sedan,2,382520,4287.97,-3856.86,689,-1,curb,,-0.28,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,382570,4285.54,-3863.04,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,382644,4280.35,-3874.66,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+candidate,south-beach,sedan,2,382647,4280.11,-3875.2,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,2,517886,5739.95,-3996.19,1602,1602,curb,,-0.78,drive,"a wheel up on a curb, the car -0.8 m off its lane"
+candidate,south-beach,sedan,2,585566,5540.61,-3711.93,1435,1035,hit,"[5541, -3709.1]",-1.17,drive,ran into rail -1.2 m off the lane
+candidate,south-beach,sedan,2,658800,4770.64,-343.03,1163,1163,stuck,,0,road,circling within 150 m for 2 min (a trap with no way on) on edge 1163
+candidate,south-beach,truck,2,45968,5037.62,-2311.04,1127,1127,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,2,53046,5089.09,-2737.27,1203,1203,curb,,0.33,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,2,103380,4112.16,-1653.05,762,762,curb,,-0.85,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,south-beach,truck,2,125364,3155.52,894.22,99,99,curb,,0.44,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,2,125513,3159.37,895.18,99,-1,offroad,,2.74,drive,the car left its lane by 2.7 m onto sidewalk (steering)
+candidate,south-beach,truck,2,125565,3160.74,894.92,99,-1,hit,"[3164.1, 893.8]",3.01,drive,ran into tree 3.0 m off the lane
+candidate,south-beach,truck,2,125571,3160.79,894.94,99,-1,hit,"[3164.1, 893.8]",3.05,drive,ran into tree 3.0 m off the lane
+candidate,south-beach,truck,2,125708,3162.16,895.13,99,-1,hit,"[3164.1, 893.8]",3.71,drive,ran into tree 3.7 m off the lane
+candidate,south-beach,truck,2,125859,3163.62,895.24,99,-1,hit,"[3164.1, 893.8]",4.36,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,2,126278,3165.46,894.57,99,-1,hit,"[3164.1, 893.8]",4.42,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,2,127030,3168.06,889.88,99,99,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,south-beach,truck,2,125421,3159.32,895.49,99,99,mesh,,,road,drawn props under the physics ground by 0.12 m (physics surface 2)
+candidate,miami-beach,sedan,7,24898,4385.45,-3335.59,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,25024,4386.17,-3355.78,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,143160,3040.94,915.42,4,-1,offroad,,-1.19,road,the lane path runs over median (road geometry)
+candidate,miami-beach,sedan,7,161528,2926.61,941.49,359,371,wrongway,371,-0.41,road,the lane of edge 359 lies inside the strip of one-way edge 371 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,161927,2924.97,943.74,371,359,wrongway,359,-0.6,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,193378,4385.45,-3335.59,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,193504,4386.17,-3355.78,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,231382,4287.19,-3856.24,959,-1,offroad,,-1.1,road,the lane path runs over land (road geometry)
+candidate,miami-beach,sedan,7,231500,4282.01,-3860.07,959,-1,hit,"[4279.3, -3860.8]",-1.14,drive,ran into lot -1.1 m off the lane
+candidate,miami-beach,sedan,7,231646,4282.01,-3860.01,959,-1,hit,"[4279.3, -3860.8]",-1.2,drive,ran into lot -1.2 m off the lane
+candidate,miami-beach,sedan,7,231665,4282.01,-3860,959,-1,hit,"[4279.3, -3860.8]",-1.22,drive,ran into lot -1.2 m off the lane
+candidate,miami-beach,sedan,7,231766,4281.98,-3859.92,959,-1,stuck,,-1.3,drive,held by lot 2.54 m away
+candidate,miami-beach,sedan,7,371768,2926.61,941.49,359,371,wrongway,371,-0.41,road,the lane of edge 359 lies inside the strip of one-way edge 371 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,372167,2924.97,943.74,371,359,wrongway,359,-0.6,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,411140,3905.48,-1752.81,1019,-1,offroad,,-0.84,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,sedan,7,446358,4511.67,-1823.18,1165,-1,offroad,,-1.11,road,the lane path runs over land (road geometry)
+candidate,miami-beach,sedan,7,459790,4385.45,-3335.59,945,946,wrongway,946,-0.01,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,459916,4386.17,-3355.78,945,943,wrongway,943,0,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,sedan,7,214565,4518.25,-1655.59,1147,1147,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 3)
+candidate,miami-beach,truck,7,24925,4385.24,-3335.66,945,946,wrongway,946,-0.22,road,the lane of edge 945 lies inside the strip of one-way edge 946 the other way (overlapping carriageways)
+candidate,miami-beach,truck,7,25049,4385.91,-3355.67,945,943,wrongway,943,-0.25,road,the lane of edge 945 lies inside the strip of one-way edge 943 the other way (overlapping carriageways)
+candidate,miami-beach,truck,7,28750,4203.63,-3842.42,977,977,curb,,-0.66,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-beach,truck,7,29113,4194.4,-3849.53,1885,1885,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-beach,truck,7,29780,4157.35,-3783.02,955,955,curb,,-0.58,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-beach,truck,7,69163,1784.64,23.49,133,133,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-beach,truck,7,83901,2822.94,836.36,34,30,hit,"[2819.1, 835.9]",-1.67,drive,ran into tree -1.7 m off the lane
+candidate,miami-beach,truck,7,84018,2822.92,836.25,34,30,hit,"[2819.1, 835.9]",-1.58,drive,ran into tree -1.6 m off the lane
+candidate,miami-beach,truck,7,84138,2822.88,836.16,34,30,stuck,,-1.5,drive,held by tree 3.53 m away
+candidate,miami-beach,truck,7,84462,2822.41,835.64,34,-1,offroad,,-0.94,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-beach,truck,7,84516,2821.33,835.18,34,-1,hit,"[2819.1, 835.9]",-0.32,road,ran into tree standing in the lane
+candidate,miami-beach,truck,7,84519,2821.25,835.1,34,-1,hit,"[2819.1, 835.9]",-0.21,road,ran into tree standing in the lane
+candidate,miami-beach,truck,7,84570,2819.9,834.61,34,-1,hit,"[2819.1, 835.9]",0.55,road,ran into tree standing in the lane
+candidate,miami-beach,truck,7,84823,2818.82,834.37,34,-1,hit,"[2819.1, 835.9]",1.35,drive,ran into tree 1.4 m off the lane
+candidate,miami-beach,truck,7,84936,2817.92,834.87,34,-1,hit,"[2819.1, 835.9]",1.42,drive,ran into tree 1.4 m off the lane
+candidate,miami-beach,truck,7,90960,3955.33,618.79,147,153,wrongway,153,-7.79,drive,the car left its lane by -7.8 m onto one-way edge 153 the other way
+candidate,miami-beach,truck,7,91066,3972.62,627.64,147,-1,offroad,,-3.4,drive,the car left its lane by -3.4 m onto median (steering)
+candidate,miami-beach,truck,7,101266,2917.96,930.07,360,-1,offroad,,-7.81,drive,the car left its lane by -7.8 m onto land (steering)
+candidate,miami-beach,truck,7,101494,2924.93,943.78,371,359,wrongway,359,-0.44,road,the lane of edge 371 lies inside the strip of one-way edge 359 the other way (overlapping carriageways)
+candidate,miami-beach,truck,7,101319,2924.1,931.67,370,370,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-beach,truck,7,101319,2919.6,931.42,370,370,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 0)
+candidate,miami-beach,truck,7,109464,1782.33,363.51,170,170,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-downtown,sedan,7,59848,-624.32,4.59,927,925,wrongway,925,0.37,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,7,87542,-1202.08,110.3,611,611,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-downtown,sedan,7,149763,-901.92,-617.57,2137,-1,offroad,,-1.15,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,7,200823,1004.11,625.86,2416,-1,offroad,,-3.81,drive,the car left its lane by -3.8 m onto land (steering)
+candidate,miami-downtown,sedan,7,234847,1648.86,275.73,1160,-1,offroad,,-1.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,7,240013,690.38,-328.13,2048,2049,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,240027,690.2,-329.04,2048,2049,curb,,0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,240087,689.43,-334.21,2048,-1,curb,,0.26,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,240109,689.33,-335.93,2048,-1,curb,,0.55,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+candidate,miami-downtown,sedan,7,240137,689.39,-337.03,2048,2051,curb,,0.8,drive,"a wheel up on a curb, the car 0.8 m off its lane"
+candidate,miami-downtown,sedan,7,240483,703.51,-345.9,2048,-1,offroad,,-1.12,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,7,241115,701.5,-333.66,2049,-1,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-downtown,sedan,7,241178,701.14,-331.73,2049,-1,offroad,,0.03,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,7,241240,698.57,-328.1,2049,-1,curb,,-0.34,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,241257,697.53,-326.88,2049,2048,wrongway,2048,-0.31,road,the lane of edge 2049 lies inside the strip of one-way edge 2048 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,7,241257,697.53,-326.88,2049,2048,curb,,-0.31,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,270517,-2683.34,168.99,2305,2306,hit,"[-2686, 170.8]",-0.85,drive,ran into barrier -0.8 m off the lane
+candidate,miami-downtown,sedan,7,270681,-2683.27,169.08,2305,2306,hit,"[-2685.4, 171.5]",-0.95,drive,ran into barrier -1.0 m off the lane
+candidate,miami-downtown,sedan,7,270801,-2683.25,169.33,2305,2306,stuck,,-1.09,drive,held by barrier 2.50 m away
+candidate,miami-downtown,sedan,7,272827,-2624.95,188.43,2319,-1,offroad,,-1.01,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,7,359792,284.92,456.08,895,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,7,359851,287.14,453.51,895,-1,hit,"[294.5, 462.4]",-1.17,drive,ran into warehouse -1.2 m off the lane
+candidate,miami-downtown,sedan,7,366036,-624.32,4.59,927,925,wrongway,925,0.37,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,7,367690,-789.51,-11.74,1073,829,wrongway,829,-0.01,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,sedan,7,383453,797.14,515.34,963,-1,offroad,,-0.26,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,sedan,7,384808,718.27,486.96,968,946,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,456140,1350.31,837.95,884,884,curb,,-0.85,drive,"a wheel up on a curb, the car -0.8 m off its lane"
+candidate,miami-downtown,sedan,7,456379,1360.78,831.32,884,-1,offroad,,0.57,road,the lane path runs over land (road geometry)
+candidate,miami-downtown,sedan,7,456701,1387.68,837.64,1061,-1,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-downtown,sedan,7,463274,1004.11,625.86,2416,-1,offroad,,-3.81,drive,the car left its lane by -3.8 m onto land (steering)
+candidate,miami-downtown,sedan,7,26288,-903.24,-624.9,1895,1895,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,7,149930,-901.71,-625.46,2137,2137,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,7,149930,-902.98,-624.56,2137,2137,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,7,241102,699.96,-334.76,2048,2048,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,sedan,7,241102,701.21,-335.68,2048,2048,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,truck,7,20921,-902.61,95.23,819,819,curb,,-0.7,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,7,47558,-871.97,53.97,635,635,curb,,-0.63,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,7,59900,-624.64,4.59,927,925,wrongway,925,0.46,road,the lane of edge 927 lies inside the strip of one-way edge 925 the other way (overlapping carriageways)
+candidate,miami-downtown,truck,7,61251,-789.7,-11.53,1073,829,wrongway,829,-0.28,road,the lane of edge 1073 lies inside the strip of one-way edge 829 the other way (overlapping carriageways)
+candidate,miami-downtown,truck,7,87504,-1201.32,111.4,611,611,offroad,,2.12,drive,the car left its lane by 2.1 m onto sidewalk (steering)
+candidate,miami-downtown,truck,7,87593,-1199.25,110.2,611,611,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-downtown,truck,7,106254,1511.98,764.62,859,859,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,7,107251,1461.01,791.23,858,-1,offroad,,0.22,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-downtown,truck,7,112824,851.28,424.39,769,769,curb,,-0.66,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,7,112862,847.84,426.34,770,770,curb,,-0.95,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,miami-downtown,truck,7,112881,846.47,427.63,770,770,curb,,-0.65,drive,"a wheel up on a curb, the car -0.7 m off its lane"
+candidate,miami-downtown,truck,7,122583,373.11,174.7,714,714,curb,,-0.6,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,7,123204,332.35,224.62,921,921,curb,,-0.62,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-downtown,truck,7,78462,-1351.13,1004.1,608,608,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-downtown,truck,7,26254,-903.41,-624.33,1895,1895,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-downtown,truck,7,112878,849.13,426.93,770,770,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-north,sedan,7,104277,-905.87,-3700.92,1419,-1,offroad,,-1.15,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,7,176400,118.92,-3422.98,1367,1367,stuck,,0,road,circling within 150 m for 2 min (a trap with no way on) on edge 1367
+candidate,miami-north,sedan,7,183955,-2713,-3335.88,1046,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,7,289265,-923.94,-3508.38,1365,1365,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-north,sedan,7,289584,-926.73,-3497.51,1365,-1,offroad,,-1.1,road,the lane path runs over land (road geometry)
+candidate,miami-north,truck,7,104570,-905.69,-3701.28,1419,-1,offroad,,-1.37,drive,the car left its lane by -1.4 m onto land (steering)
+candidate,miami-west,sedan,7,33765,-3511.48,-1460.8,1102,-1,offroad,,-1.25,drive,the car left its lane by -1.2 m onto median (steering)
+candidate,miami-west,sedan,7,101481,-3968.12,-834.6,1292,-1,offroad,,-0.82,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,7,101815,-3968.97,-822.96,1292,-1,offroad,,-1.13,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,7,120740,-2219.01,654.71,677,850,wrongway,850,-0.01,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+candidate,miami-west,sedan,7,210774,-4223.2,-759.2,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,211003,-4269.43,-775.93,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,7,211092,-4285.93,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,7,211097,-4286.48,-781.72,1275,1275,curb,,-0.31,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,211853,-4312.86,-783.19,1275,-1,offroad,,-1.2,drive,the car left its lane by -1.2 m onto sidewalk (steering)
+candidate,miami-west,sedan,7,228417,-2614.59,178.37,929,-1,offroad,,-1.16,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,7,285654,-4223.2,-759.2,1275,1275,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,285883,-4269.43,-775.93,1275,1275,offroad,,0,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,sedan,7,285968,-4285.99,-781.84,1275,-1,hit,"[-4287.6, -783.5]",0,road,ran into prop standing in the lane
+candidate,miami-west,sedan,7,285972,-4286.5,-781.75,1275,1275,curb,,-0.28,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,287549,-4346.17,-811.62,1286,-1,offroad,,-1.17,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,7,401220,-3916.82,-1036.28,1159,1159,curb,,0.65,drive,"a wheel up on a curb, the car 0.6 m off its lane"
+candidate,miami-west,sedan,7,452496,-2637.56,1927.15,181,183,wrongway,183,0.01,road,the lane of edge 181 lies inside the strip of one-way edge 183 the other way (overlapping carriageways)
+candidate,miami-west,sedan,7,453526,-2598.46,1967.44,180,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-west,sedan,7,454461,-2634.37,1934.11,183,181,wrongway,181,0.06,road,the lane of edge 183 lies inside the strip of one-way edge 181 the other way (overlapping carriageways)
+candidate,miami-west,sedan,7,516487,-4259.3,743.64,495,495,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,516515,-4262.84,743.75,495,495,curb,,0.08,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,sedan,7,517267,-4277.62,747.74,494,-1,curb,,-0.95,drive,"a wheel up on a curb, the car -1.0 m off its lane"
+candidate,miami-west,truck,7,12758,-2726.11,256.62,450,-1,offroad,,-0.16,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-west,truck,7,13126,-2740.96,252.15,933,933,curb,,-0.21,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,7,32279,-3511.61,-1460.34,1102,-1,offroad,,-0.79,road,the lane path runs over median (road geometry)
+candidate,miami-west,truck,7,46762,-2534.47,-1672.42,1677,1565,offroad,,-2.14,drive,the car left its lane by -2.1 m onto land (steering)
+candidate,miami-west,truck,7,48167,-2570.94,-1676.67,1677,-1,offroad,,-1.22,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-west,truck,7,66881,-3968.92,-834.26,1292,-1,offroad,,-1.27,drive,the car left its lane by -1.3 m onto sidewalk (steering)
+candidate,miami-west,truck,7,67176,-3969.97,-822,1292,-1,offroad,,-0.18,road,the lane path runs over land (road geometry)
+candidate,miami-west,truck,7,67711,-3946.63,-812.44,1291,1291,curb,,-0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-west,truck,7,85098,-2218.47,654.87,677,850,wrongway,850,-0.27,road,the lane of edge 677 lies inside the strip of one-way edge 850 the other way (overlapping carriageways)
+candidate,miami-west,truck,7,132615,-4302.6,874.4,642,642,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-south,sedan,7,17047,-3343.03,3131.81,503,503,offroad,,0.1,road,the lane path runs over median (road geometry)
+candidate,miami-south,sedan,7,17048,-3343.03,3131.88,503,503,curb,,0.1,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,7,27748,-2851.51,2514.28,615,615,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,7,27767,-2850.12,2516.71,615,615,curb,,-0.01,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,7,67006,-1504.82,2437.6,1086,1086,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,7,71753,-2384.46,3127.24,949,949,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,miami-south,sedan,7,98919,-3430.81,3140.72,573,-1,offroad,,-1.21,drive,the car left its lane by -1.2 m onto land (steering)
+candidate,miami-south,sedan,7,99183,-3426.94,3153.36,541,541,curb,,0.88,drive,"a wheel up on a curb, the car 0.9 m off its lane"
+candidate,miami-south,sedan,7,162465,-4025.18,3701.81,51,-1,offroad,,-1.14,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,7,182197,-1143.08,2040.13,1228,-1,offroad,,-0.3,road,the lane path runs over sidewalk (road geometry)
+candidate,miami-south,sedan,7,182413,-1134.42,2033.7,1228,1225,hit,"[-1133.2, 2031.4]",-1.18,drive,ran into prop -1.2 m off the lane
+candidate,miami-south,sedan,7,182519,-1137.05,2029.31,1228,-1,offroad,,-1.19,road,the lane path runs over land (road geometry)
+candidate,miami-south,sedan,7,368695,-3419.73,3188.34,539,541,offroad,,0.11,road,the lane path runs over median (road geometry)
+candidate,miami-south,sedan,7,409782,-2904.34,3349.38,33,33,curb,,-0.53,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,miami-south,sedan,7,496046,-1515.16,2452.62,1088,1088,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,sedan,7,413197,-2638.88,3302.24,1382,1382,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-south,sedan,7,512908,-2652.49,3334.16,1382,1382,mesh,,,road,drawn ground under the physics ground by 0.18 m (physics surface 2)
+candidate,miami-south,truck,7,18476,-3342.74,3130.75,503,503,offroad,,-0.11,road,the lane path runs over median (road geometry)
+candidate,miami-south,truck,7,18480,-3342.75,3131.04,503,503,curb,,-0.12,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,29119,-2851.98,2513.17,615,615,curb,,-0.23,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,29148,-2849.81,2517.02,615,615,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,31403,-2741.94,2665.05,519,519,curb,,-0.55,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,7,35105,-2577.92,3040.41,980,980,curb,,0.45,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,43772,-3992.4,3686.81,57,55,offroad,,4.4,drive,the car left its lane by 4.4 m onto land (steering)
+candidate,miami-south,truck,7,55109,-2532.87,3084.09,997,997,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,70839,-1503.09,2436.53,1086,1086,curb,,-0.25,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,76808,-2314.69,3229.59,952,952,curb,,-0.61,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,miami-south,truck,7,91460,-2456.66,3023,906,906,curb,,-0.47,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,miami-south,truck,7,101711,-3430.94,3141.17,573,-1,offroad,,-1.42,drive,the car left its lane by -1.4 m onto land (steering)
+candidate,miami-south,truck,7,101988,-3426.9,3153.34,541,541,curb,,0.84,drive,"a wheel up on a curb, the car 0.8 m off its lane"
+candidate,miami-south,truck,7,104382,-3471.13,3232.11,585,-1,offroad,,0.21,road,the lane path runs over land (road geometry)
+candidate,miami-south,truck,7,118575,-1930.94,2070.11,1107,1107,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,miami-south,truck,7,91834,-2456.45,3024.59,906,906,mesh,,,road,drawn ground over the physics ground by 0.15 m (physics surface 1)
+candidate,south-beach,sedan,7,47875,4495.78,-1848.55,894,-1,hit,"[4495.7, -1846]",-4.34,drive,ran into seawall -4.3 m off the lane
+candidate,south-beach,sedan,7,47896,4495.94,-1848.87,894,-1,offroad,,-4.68,drive,the car left its lane by -4.7 m onto median (steering)
+candidate,south-beach,sedan,7,48000,4496.15,-1848.56,894,-1,hit,"[4497, -1846.1]",-4.6,drive,ran into seawall -4.6 m off the lane
+candidate,south-beach,sedan,7,48016,4496.19,-1848.55,894,-1,hit,"[4497, -1846.1]",-4.63,drive,ran into seawall -4.6 m off the lane
+candidate,south-beach,sedan,7,48120,4496.36,-1848.53,894,-1,stuck,,-4.75,drive,held by seawall 2.20 m away
+candidate,south-beach,sedan,7,48331,4497.58,-1848.01,893,-1,hit,"[4497, -1846.1]",-5.33,drive,ran into seawall -5.3 m off the lane
+candidate,south-beach,sedan,7,48336,4497.66,-1847.99,893,-1,hit,"[4497, -1846.1]",-5.38,drive,ran into seawall -5.4 m off the lane
+candidate,south-beach,sedan,7,48339,4497.7,-1847.98,893,-1,hit,"[4497, -1846.1]",-5.4,drive,ran into seawall -5.4 m off the lane
+candidate,south-beach,sedan,7,48410,4498.78,-1847.22,893,-1,hit,"[4498.5, -1846.1]",-5.75,drive,ran into seawall -5.7 m off the lane
+candidate,south-beach,sedan,7,48418,4499.01,-1847.18,893,-1,hit,"[4498.5, -1846.1]",-5.89,drive,ran into seawall -5.9 m off the lane
+candidate,south-beach,sedan,7,48422,4499.07,-1847.17,893,-1,hit,"[4498.5, -1846.1]",-5.93,drive,ran into seawall -5.9 m off the lane
+candidate,south-beach,sedan,7,48538,4499.08,-1847.17,893,-1,stuck,,-5.94,drive,held by seawall 0.93 m away
+candidate,south-beach,sedan,7,112990,4794.85,-2029.43,1418,1418,curb,,-0.86,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,south-beach,sedan,7,117973,5037.99,-2311.95,1127,1127,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,7,122582,5082.68,-2611.29,1284,1289,wrongway,1289,0,road,the lane of edge 1284 lies inside the strip of one-way edge 1289 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,200094,4288,-3856.79,689,-1,curb,,-0.28,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,7,200146,4285.54,-3863.04,689,-1,curb,,0.03,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,7,200220,4280.59,-3874.12,689,689,offroad,,0.02,road,the lane path runs over sidewalk (road geometry)
+candidate,south-beach,sedan,7,200227,4280.05,-3875.31,689,689,curb,,0.02,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,7,347428,4385.45,-3335.52,667,668,wrongway,668,-0.01,road,the lane of edge 667 lies inside the strip of one-way edge 668 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,347554,4386.17,-3355.72,667,665,wrongway,665,0,road,the lane of edge 667 lies inside the strip of one-way edge 665 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,351624,4270.91,-3865.38,1704,682,wrongway,682,-0.66,road,the lane of edge 1704 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,351681,4274.93,-3862.14,1694,682,wrongway,682,0.63,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,351783,4276.66,-3859.33,1694,682,wrongway,682,0.24,road,the lane of edge 1694 lies inside the strip of one-way edge 682 the other way (overlapping carriageways)
+candidate,south-beach,sedan,7,449173,5037.99,-2311.95,1127,1127,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,sedan,7,549790,4794.85,-2029.43,1418,1418,curb,,-0.86,drive,"a wheel up on a curb, the car -0.9 m off its lane"
+candidate,south-beach,sedan,7,569173,5037.99,-2311.95,1127,1127,curb,,0,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,7,20478,3155.52,894.25,99,99,curb,,0.47,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,7,20625,3159.31,895.21,99,-1,offroad,,2.76,drive,the car left its lane by 2.8 m onto sidewalk (steering)
+candidate,south-beach,truck,7,20680,3160.77,894.94,99,-1,hit,"[3164.1, 893.8]",3.04,drive,ran into tree 3.0 m off the lane
+candidate,south-beach,truck,7,20686,3160.82,894.97,99,-1,hit,"[3164.1, 893.8]",3.08,drive,ran into tree 3.1 m off the lane
+candidate,south-beach,truck,7,20815,3162.18,895.14,99,-1,hit,"[3164.1, 893.8]",3.72,drive,ran into tree 3.7 m off the lane
+candidate,south-beach,truck,7,20963,3163.63,895.24,99,-1,hit,"[3164.1, 893.8]",4.36,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,7,21382,3165.47,894.56,99,-1,hit,"[3164.1, 893.8]",4.41,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,7,22118,3168.06,889.88,99,99,curb,,0.99,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,south-beach,truck,7,54753,3678.68,-2840.22,376,376,curb,,0.09,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,7,74131,5369.43,-3767.85,1491,1491,curb,,-0.52,drive,"a wheel up on a curb, the car -0.5 m off its lane"
+candidate,south-beach,truck,7,91588,5539.43,-3713.73,1435,1035,hit,"[5539, -3709.5]",-1.31,drive,ran into rail -1.3 m off the lane
+candidate,south-beach,truck,7,91708,5539.71,-3713.67,1435,1035,stuck,,-1.55,drive,held by rail 3.96 m away
+candidate,south-beach,truck,7,104392,5328.84,-2528.2,1323,1323,curb,,-0.84,drive,"a wheel up on a curb, the car -0.8 m off its lane"
+candidate,south-beach,truck,7,104411,5329.63,-2526.51,1323,1323,curb,,-0.59,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,south-beach,truck,7,104533,5337.37,-2515.71,1322,1322,curb,,-0.63,drive,"a wheel up on a curb, the car -0.6 m off its lane"
+candidate,south-beach,truck,7,140478,3155.52,894.25,99,99,curb,,0.47,road,a wheel up on a curb or sidewalk with the car on its lane (the lane runs at or over the curb)
+candidate,south-beach,truck,7,140625,3159.31,895.21,99,-1,offroad,,2.76,drive,the car left its lane by 2.8 m onto sidewalk (steering)
+candidate,south-beach,truck,7,140680,3160.77,894.94,99,-1,hit,"[3164.1, 893.8]",3.04,drive,ran into tree 3.0 m off the lane
+candidate,south-beach,truck,7,140686,3160.82,894.97,99,-1,hit,"[3164.1, 893.8]",3.08,drive,ran into tree 3.1 m off the lane
+candidate,south-beach,truck,7,140815,3162.18,895.14,99,-1,hit,"[3164.1, 893.8]",3.72,drive,ran into tree 3.7 m off the lane
+candidate,south-beach,truck,7,140963,3163.63,895.24,99,-1,hit,"[3164.1, 893.8]",4.36,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,7,141382,3165.46,894.57,99,-1,hit,"[3164.1, 893.8]",4.42,drive,ran into tree 4.4 m off the lane
+candidate,south-beach,truck,7,142129,3168.05,889.89,99,99,curb,,1,drive,"a wheel up on a curb, the car 1.0 m off its lane"
+candidate,south-beach,truck,7,20943,3160.79,894.39,99,99,mesh,,,road,drawn props under the physics ground by 0.12 m (physics surface 2)
+candidate,south-beach,truck,7,140567,3160.22,895.41,99,99,mesh,,,road,drawn props under the physics ground by 0.12 m (physics surface 2)
