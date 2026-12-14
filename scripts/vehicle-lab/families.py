@@ -546,6 +546,24 @@ for end in [-1,1]:
     if front and sports:
         band(-.314,.314,.437,.027,trim,.019)
     fascia=cfg.get('fascia')
+    if not front and (fascia or suv):
+        top=hood(x,0)-.03
+        if suv:
+            # Tall corner lamps framing the tailgate.
+            for sign in [-1,1]:
+                band(*sorted([.78*sign,.9*sign]),(base+.45+top-.06)/2,top-.06-base-.45,dark,.016)
+                band(*sorted([.8*sign,.88*sign]),(base+.47+top-.08)/2,top-.08-base-.47,light,.022,'lamps')
+        elif fascia=='executive':
+            band(-.86,.86,top-.1,.03,light,.03,'lamps')
+            band(-.6,.6,top-.15,.014,metal,.03)
+        elif fascia=='hatch':
+            for sign in [-1,1]:
+                band(*sorted([.62*sign,.86*sign]),top-.12,.04,light,.03,'lamps')
+                band(*sorted([.8*sign,.86*sign]),top-.2,.16,light,.03,'lamps')
+        elif fascia=='modern':
+            band(-.86,.86,top-.13,.13,dark,.03)
+            for sign in [-1,1]:
+                for dy in [-.035,.035]: band(*sorted([.12*sign,.82*sign]),top-.13+dy,.022,light,.036,'lamps')
     if front and fascia:
         # Design-specific front identity laid over the shared nose.
         top=hood(x,0)-.03
@@ -562,10 +580,13 @@ for end in [-1,1]:
             for y in [base+.12,base+.2]: band(-.55,.55,y,.012,trim,.04)
             for sign in [-1,1]: band(*sorted([.66*sign,.8*sign]),base+.15,.035,light,.04,'lamps')
         elif fascia=='modern':
-            # Full-width dark slot between the lamps with chrome edges and a lower blade.
+            # Full-width dark slot between the lamps with chrome edges, set ahead of the
+            # performance nose, and twin horizontal LED blades that set it apart from the sports car.
             y=base+.36
-            band(-.56,.56,y,.13,dark,.052)
-            for dy in [-.072,.072]: band(-.58,.58,y+dy,.012,metal,.056)
+            band(-.5,.5,y,.13,dark,.075)
+            for dy in [-.072,.072]: band(-.52,.52,y+dy,.012,metal,.079)
+            for sign in [-1,1]:
+                for dy in [.1,.135]: band(*sorted([.55*sign,.84*sign]),y+dy,.014,light,.072,'lamps')
             band(-.5,.5,base+.06,.05,dark,.034)
     if front and muscle:
         band(-.854,.854,.559,.043,metal,.031)
