@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Engine tone generator: a firing-pulse model rendered into seamless
 // loops. Each firing is a short exhaust pressure pulse (a fast blowdown
 // spike followed by a slower rarefaction) that rings a few exhaust/body
@@ -95,7 +96,7 @@ const BOAT_ENGINE = { fisher: 'inboard', yacht: 'inboard' };
 export function engineFor(craft) {
   if (!craft || !craft.spec) return null;
   const id = String(craft.spec.id || '');
-  if (craft.kind === 'car') return CAR_ENGINE[id] || 'v6';
+  if (craft.kind === 'car') return CAR_ENGINE[LAB_FLEET[id]?.base || id] || 'v6';
   if (craft.kind === 'boat') return BOAT_ENGINE[id] || 'outboard';
   if (craft.kind === 'plane') return isJet(craft) ? null : 'prop';
   return null;

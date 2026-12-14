@@ -71,11 +71,12 @@ async function run() {
     return s && s.time > before.time && s;
   }, 30);
   const distance = Math.hypot(after.x-before.x, after.z-before.z);
-  if (!(distance > 0.5)) throw Error('No drive ' + JSON.stringify({before,after,gas}));
+  if (!(distance >= 3 && after.speed > 0.5)) throw Error('No drive ' + JSON.stringify({before,after,gas}));
   const brake = await control('.rw-touch .rw-brake');
   input('swipe', ...brake, ...brake, 2000);
   const end = await state();
   if (!end || !(end.time > after.time)) throw Error('Simulation stalled during brake');
+  if (!(Math.abs(end.speed) < Math.abs(after.speed))) throw Error('Brake did not reduce speed ' + JSON.stringify({after,end}));
   const result = { resume, readyMs, distance, speed:after.speed, brakeSpeed:end.speed };
   console.log(result);
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(result) + '\n\n');

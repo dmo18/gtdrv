@@ -2,7 +2,7 @@ name: Play Lab V1
 on:
   push:
     branches: [generator/play-lab-v1]
-    paths: ['.github/workflows/play-lab.yml', 'scripts/play-lab/**', 'android/**', 'src/**', 'public/**', 'package*.json', 'scripts/build.mjs', 'test/**']
+    paths: ['.github/workflows/play-lab.yml', 'scripts/play-lab/**']
   workflow_dispatch:
     inputs:
       gameplay:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   gameplay:
-    if: github.event_name == 'workflow_dispatch' && inputs.gameplay
+    if: ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay'))
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -33,11 +33,17 @@ jobs:
         run: |
           node scripts/longdrive.mjs --region miami-beach --km 5 --seed 1 --json drive.json
           node -e "const r=require('./drive.json'); console.log(r.summary); if (!r.summary['miami-beach'] || r.glitches.length) process.exit(1)"
+      - if: failure() && hashFiles('drive.json') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: drive-failures
+          path: drive.json
+          retention-days: 1
       - if: always()
         run: echo "Gameplay and Miami drive • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
   android:
     env:
-      PLAY_LAB_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.gameplay && 'drive' || 'setup' }}
+      PLAY_LAB_MODE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay')) && 'drive' || 'setup' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:
@@ -82,8 +88,14 @@ jobs:
           EOF
             cd native && ./gradlew assembleDebug
           fi
+      - id: verify
+        name: Verify APK contains the freshly built game
+        run: |
+          apk=android/native/app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" assets/public/game.js | cmp - build/web/game.js
+          echo "Game $GITHUB_SHA • mode $PLAY_LAB_MODE • APK $(sha256sum "$apk" | cut -c1-16)" >> "$GITHUB_STEP_SUMMARY"
       - name: Android 35 lab connection
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         id: api35
         timeout-minutes: 14
         run: |
@@ -96,7 +108,7 @@ jobs:
           path: failure-35.png
           retention-days: 1
       - name: Android 34 lab connection
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         id: api34
         timeout-minutes: 14
         run: |

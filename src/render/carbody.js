@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Procedural car bodies lofted from a few control curves per style.
 // A body is a lower shell (plan-view superellipse, side profile curves,
 // wheel arches cut into the sill line, a section with a tucked sill, a
@@ -404,6 +405,17 @@ FLEET_STYLES.pickup = {
   seams: [0.17, -0.085], hood: 0.208,
 };
 Object.assign(FLEET_STYLES, specialtyStyles(FLEET_STYLES));
+for (const [id, car] of Object.entries(LAB_FLEET)) {
+  // Lab chassis without a tuned donor fall back to the stock style of the same chassis.
+  const base = FLEET_STYLES[{sports:'vesper', muscle:'outlaw', suv:'suv'}[car.base]] || FLEET_STYLES[car.base] || STYLES[car.base];
+  const gh = {
+    sports: { xA: .213, roof: .97 },
+    muscle: { xA: .133, xR0: -.141, xC: -.33, roof: .97 },
+    suv: { xA: .228, xR0: -.4615, xC: -.463, roof: .97 },
+  }[car.base] || {};
+  const top = car.base === 'sports' ? base.top.map(([x, h]) => [x, h + Math.max(0, x) * .16]) : base.top;
+  FLEET_STYLES[id] = { ...base, top, eyeDrop: car.base === 'muscle' ? .19 : base.eyeDrop, gh: { ...base.gh, ...gh } };
+}
 Object.assign(STYLES, FLEET_STYLES);
 // Spec ids of the bodies built at three levels (L0, L1, L2).
 // ---- car classes (B1b) -----------------------------------------------------------
@@ -424,9 +436,9 @@ export const CAR_CLASSES = Object.freeze({
 });
 /** Class of a spec ('hatch' ... 'supercar'), or 'heavy' for a truck or bus. */
 export function classOf(spec) {
-  return CAR_CLASSES[spec.id] || 'heavy';
+  return CAR_CLASSES[LAB_FLEET[spec.id]?.base || spec.id] || 'heavy';
 }
-export const FLEET_MODELS = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice'];
+export const FLEET_MODELS = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice', ...Object.keys(LAB_FLEET)];
 export function isFleetModel(spec) {
   return !!(spec && FLEET_STYLES[spec.id]);
 }
@@ -1478,6 +1490,7 @@ FACES.citybus = {
 };
 // Florida plates: rear only on every body, the older ones included.
 Object.assign(FACES, specialtyFaces(FACES));
+for (const [id, car] of Object.entries(LAB_FLEET)) FACES[id] = FACES[car.base];
 for (const k in FACES) if (FACES[k].plateF != null) FACES[k] = { ...FACES[k], plateF: null };
 function faceFor(spec) {
   const n = styleName(spec);

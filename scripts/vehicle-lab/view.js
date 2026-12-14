@@ -1,3 +1,5 @@
+import {paintCode} from '../../src/core/custom.js';
+import * as original from 'lab-base';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -9,11 +11,11 @@ import {decodeModel,withShadow} from '../../src/render/authored.js';
 import * as next from 'lab-model';
 import config from 'lab-config';
 
-const {referenceWidth:W,referenceHeight:H,camera:[a,e,d,f,ox,oy]}=config;
+const {referenceWidth:W,referenceHeight:H}=config;
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(W,H,false);
 renderer.toneMapping=T.ACESFilmicToneMapping;
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(360/Math.PI*Math.atan(H/(2*f)),W/H,.1,80);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(360/Math.PI*Math.atan(H/(2*config.views[1][3])),W/H,.1,80);
 const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
 setPaintQuality(true);
 setCarGloss(2);
@@ -30,10 +32,12 @@ document.querySelector('main').append(canvas);
 const controls=new OrbitControls(cam,canvas);
 controls.target.set(0,.59,0);controls.enablePan=false;controls.maxPolarAngle=Math.PI/2-.01;
 controls.minDistance=4;controls.maxDistance=18;
-const meshes=[next].map(({HEAD,DATA})=>{
-  const v=createVehicle(config.id,0,0);
+const cars=(config.family?[next,original]:[next]).map(({HEAD,DATA},index)=>{
+  const v=createVehicle(config.chassis,0,0);
   const model=decodeModel(HEAD,DATA);
-  const mesh=createVehicleMesh(v.spec,parseInt(config.paint,16));
+  const prior=index && config.priorPaint;
+  const color=parseInt(prior || config.paint,16);
+  const mesh=createVehicleMesh(v.spec,paintCode(color,prior?config.priorFinish:config.factoryFinish));
   updateVehicleMesh(mesh,v);
   const u=mesh.userData;
   u.body.geometry=model.body;
@@ -44,19 +48,20 @@ const meshes=[next].map(({HEAD,DATA})=>{
   return mesh;
 });
 function draw(){renderer.render(scene,cam);}
-function show(i,angle=a,el=e){
-  meshes.forEach((m,j)=>m.visible=j===0);
-  cam.position.set(Math.cos(angle)*Math.cos(el),Math.sin(el),-Math.sin(angle)*Math.cos(el)).multiplyScalar(angle===a?d:d*1.26).add(controls.target);
-  if(angle===a) cam.setViewOffset(W,H,W/2-ox,H/2-oy,W,H);
-  else cam.clearViewOffset();
+function show(i){
+  cars.forEach((mesh,k)=>{mesh.visible=k===(i===4?1:0);});
+  const [angle,el,dist,focal,cx,cy]=config.views[i===4?1:i];
+  cam.position.set(Math.cos(angle)*Math.cos(el),Math.sin(el),-Math.sin(angle)*Math.cos(el)).multiplyScalar(dist).add(controls.target);
+  cam.fov=360/Math.PI*Math.atan(H/(2*focal));
+  cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
   controls.update();draw();
 }
 controls.addEventListener('change',draw);
-const views=[[0,.13,.075],[1],[1,Math.PI/2,.1],[1,Math.PI-.89,.21]];
+const views=config.views.map((_,i)=>[i]);
 for(const [i,b] of [...document.querySelectorAll('button')].entries()){
   b.onclick=()=>show(...views[i]);
 }
-window.captureLab=()=>views.map(v=>{
+window.captureLab=()=>(config.family?[...views,[4]]:views).map(v=>{
   show(...v);
   return {image:canvas.toDataURL('image/jpeg',.94),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
 });

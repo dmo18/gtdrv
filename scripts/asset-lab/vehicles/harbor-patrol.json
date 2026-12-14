@@ -1,0 +1,77 @@
+{
+  "id": "harbor-patrol",
+  "label": "Harbor Patrol",
+  "family": "classic",
+  "chassis": "police",
+  "paint": "f2efe6",
+  "waist": 0.035,
+  "belt": 0.93,
+  "crown": 0.02836470588235294,
+  "fall": 0.028188235294117646,
+  "sill": 0.135,
+  "sweep": 0.11499607843137255,
+  "cabin": [
+    -1.55,
+    -1.07,
+    0.16999999999999998,
+    0.98
+  ],
+  "roofWidth": 0.6494509803921569,
+  "height": 1.46,
+  "spokes": 7,
+  "alloy": [
+    0.03,
+    0.03,
+    0.035
+  ],
+  "segments": 32,
+  "district": "midtown",
+  "heightRange": [
+    1.41,
+    1.56
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 5,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  },
+  "factoryFinish": 0,
+  "livery": {
+    "dark": [
+      0.035,
+      0.037,
+      0.045
+    ],
+    "roof": [
+      0.1,
+      0.76,
+      0.75
+    ]
+  },
+  "accessories": {
+    "pushBar": true
+  },
+  "wheelStyle": "stock",
+  "design": "police",
+  "targets": {
+    "deck": [
+      0.13,
+      0.23
+    ],
+    "greenhouse": [
+      0.3,
+      0.41
+    ],
+    "stance": [
+      1.2,
+      1.42
+    ]
+  },
+  "blackout": false,
+  "grilleBars": 5
+}

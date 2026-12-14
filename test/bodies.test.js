@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../src/entities/labfleet.js';
 // The remodeled fleet bodies (owner report: "the cars look bad"): rounded
 // fenders over the wheels, crowned hoods, a near loft with more sections,
 // and a one-draw level that shades smooth, with round arches on the sill and
@@ -105,7 +106,7 @@ test('bodies: the one-draw level shades smooth (few hard folds in the paint) and
     // Low draws this level for every car but the player's: it must not grow
     // past what it was before the remodel (0.17.0). Trucks and buses keep
     // the fleet test's own budget (the school bus is 16 triangles heavier).
-    if (!heavy(id)) assert.ok(g.index.count / 3 <= L1_BEFORE[id], `${id} L1 ${g.index.count / 3} (was ${L1_BEFORE[id]})`);
+    if (!heavy(id)) assert.ok(g.index.count / 3 <= L1_BEFORE[LAB_FLEET[id]?.base || id], `${id} L1 ${g.index.count / 3} (was ${L1_BEFORE[id]})`);
   }
 });
 

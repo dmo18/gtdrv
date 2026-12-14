@@ -24,6 +24,9 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
 import { authoredParts, authoredVersion, withShadow } from './authored.js';
+import { craftFor, graftCraft, craftFar } from './craftmodels.js';
+import { LAB_FLEET } from '../entities/labfleet.js';
+import { clusterLod, LAB_NEAR_TRIS, LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS, LAB_WHEEL_TRIS } from './lablod.js';
 import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
@@ -249,8 +252,65 @@ export function heroEntry(spec) {
   heroCache.set(key, h);
   return h;
 }
+// Generated (Asset Lab) cars: their own model at every level once it has
+// loaded. The full model is the hero level (the same slots as any car); past
+// the hero slot the near level is a reduced copy (lablod.js) with the model's
+// lamps and wheels, and L1 / L2 are one-draw reductions, wheels included.
+// Without these a lab car showed its donor's procedural body except in the
+// one hero slot (graphics.js heroNear).
+const labCache = new Map();
+function labGeometry(m) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(m.color, 3));
+  g.setAttribute('aCls', new THREE.BufferAttribute(m.cls, 1));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((m.position.length / 3) * 2), 2));
+  g.setIndex(new THREE.BufferAttribute(m.index, 1));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
+}
+function labPart(g, extra) {
+  const a = g.attributes;
+  return { position: a.position.array, normal: a.normal.array, color: a.color.array, cls: a.aCls.array, index: g.index.array, ...extra };
+}
+export function labEntry(spec) {
+  if (!spec || !LAB_FLEET[spec.id]) return null;
+  const key = modelKey(spec);
+  const model = authoredParts(key);
+  if (!model) return null;
+  let l = labCache.get(key);
+  if (l && l.model === model) return l;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  const e = specEntry(spec), a = e.anchors;
+  const at = [{ x: a.ax, y: a.wr, z: a.az }, { x: -a.ax, y: a.wr, z: a.az }, { x: a.ax, y: a.wr, z: -a.az, flip: true }, { x: -a.ax, y: a.wr, z: -a.az, flip: true }];
+  const body = labPart(model.body), glass = labPart(model.glass), lamps = labPart(model.lamps, { lamps: true });
+  const all = [body, glass, lamps, labPart(model.wheel, { at })];
+  const noGlass = new THREE.BufferGeometry();
+  for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['aCls', 1], ['uv', 2]]) noGlass.setAttribute(n, new THREE.BufferAttribute(new Float32Array(0), s));
+  noGlass.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1));
+  l = {
+    model,
+    near: labGeometry(clusterLod([body, glass], LAB_NEAR_TRIS)),
+    wheel: labGeometry(clusterLod([labPart(model.wheel)], LAB_WHEEL_TRIS)),
+    glass: withShadow(noGlass, e.glass),
+    lamps: model.lamps,
+    mid: labGeometry(clusterLod(all, LAB_MID_TRIS)),
+    // Low tier's medium level (Low draws no hero cars and keeps a smaller triangle budget).
+    low: labGeometry(clusterLod(all, LAB_LOW_TRIS)),
+    far: labGeometry(clusterLod(all, LAB_FAR_TRIS)),
+  };
+  labCache.set(key, l);
+  if (t0) LAB_STATS.ms += performance.now() - t0;
+  LAB_STATS.built++;
+  return l;
+}
+// Load-time cost of the reductions (tools: the gameplay lab reports it).
+export const LAB_STATS = { built: 0, ms: 0 };
+
 function applyHero(ud, on) {
-  if (ud.heroOn === on && (!on || ud.heroVer === authoredVersion())) return;
+  if (ud.heroOn === on && ((!on && !ud.labSpec) || ud.heroVer === authoredVersion()) && (!ud.labSpec || ud.labLow === !heroOk)) return;
   if (on && (ud.bike || ud.spec.body === 'bike')) return;
   // A service vehicle takes only a Blender model of its own (the fire
   // engine), and goes back to its fitted service body (servicebody.js
@@ -259,10 +319,17 @@ function applyHero(ud, on) {
   const e = specEntry(ud.spec);
   const h = on ? heroEntry(ud.spec) : null;
   const off = ud.svcNear || e;
-  ud.body.geometry = on ? h.body : off.body;
-  ud.wheelLevels[0].geometry = on ? h.wheel : e.wheel;
-  ud.glassLevels[0].geometry = on ? h.glass : e.glass;
-  ud.lampLevels[0].geometry = on ? h.lamps : off.lamps;
+  const lab = ud.labSpec && !ud.svcNear ? labEntry(ud.spec) : null;
+  const l0 = on ? h : lab;
+  ud.body.geometry = l0 ? (on ? h.body : lab.near) : off.body;
+  ud.wheelLevels[0].geometry = l0 ? l0.wheel : e.wheel;
+  ud.glassLevels[0].geometry = l0 ? l0.glass : e.glass;
+  ud.lampLevels[0].geometry = l0 ? l0.lamps : off.lamps;
+  if (ud.labSpec && ud.fleet) {
+    ud.bodyMid.geometry = lab ? (heroOk ? lab.mid : lab.low) : e.mid;
+    ud.labLow = !heroOk;
+    ud.far.geometry = lab ? lab.far : e.far;
+  }
   ud.heroOn = on;
   ud.heroVer = authoredVersion();
 }
@@ -370,6 +437,13 @@ export function createVehicleMesh(spec, color) {
   const far = new THREE.Mesh(e.far, farMaterial(col));
   far.visible = false;
   rig.add(bodyLod, glass, far, lamps);
+  // A generated motorcycle body (craftmodels.js) at every level; wheels and rider stay the game's.
+  const gm = e.bike ? craftFor(spec.id) : null;
+  if (gm) {
+    body.geometry = graftCraft(e.body, gm, false);
+    bodyMid.geometry = craftFar(body.geometry, 300);
+    far.geometry = craftFar(body.geometry, 150);
+  }
 
   // Four wheels per LOD level in one instanced draw; both levels share
   // the instance matrices, written by updateVehicleMesh.
@@ -386,7 +460,7 @@ export function createVehicleMesh(spec, color) {
   group.add(wheelLod);
 
   let bar = null;
-  if (spec.id === 'police' || spec.lightbar) { // (spec.lightbar: the SWAT truck, systems/police.js)
+  if (spec.id === 'police' || spec.lightbar || LAB_FLEET[spec.id]?.base === 'police') { // (spec.lightbar: the SWAT truck, systems/police.js)
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     // The armored truck carries a full-width bar (its roof is 2.3 m wide).
@@ -451,6 +525,9 @@ export const FLEET_L0_M = 20, FLEET_L2_M = 60, FLEET_HIDE_M = 170, FLEET_L0_MAX 
 // (scripts/seen/cars.mjs reads them back).
 export const FLEET_L0_TIER_M = Object.freeze([FLEET_L0_M, 28, 34]);
 export const FLEET_L0_TIER_MAX = Object.freeze([1, 5, 6]);
+// Medium-level (L1) car count by tier beyond the L0 ones (graphics.js adaptive far radius), and the nearest that radius goes.
+export const FLEET_L1_TIER_MAX = Object.freeze([4, 10, 16]);
+export const FLEET_L1_MIN_M = Object.freeze([18, 24, 24]);
 
 // A car is never drawn in part (owner report: wheels first, then a car
 // around them; in the game a car turned up whole at the hide distance and
@@ -585,7 +662,7 @@ function createFleetMesh(spec, col, e) {
   // The police car's light bar (one more draw at every level; the service
   // look swaps in the lightbar.js geometry, servicebody fitServiceMesh).
   let bar = null;
-  if (spec.id === 'police' || spec.lightbar) {
+  if (spec.id === 'police' || spec.lightbar || LAB_FLEET[spec.id]?.base === 'police') {
     bar = new THREE.Mesh(lightBarGeometry(), LAMP.bar0);
     bar.position.set(e.anchors.roofX, e.anchors.roofY - 0.01, 0);
     // The armored truck carries a full-width bar (its roof is 2.3 m wide).
@@ -600,7 +677,7 @@ function createFleetMesh(spec, col, e) {
     wheels: [wNear], wheelLevels: [wNear], wheelMatrix: wNear.instanceMatrix,
     bar, barRed: bar, barBlue: bar, glowMesh: null,
     anchors: e.anchors,
-    fleet: true, level: 0, nearLevel: 0, lodFar: false, own: false,
+    fleet: true, labSpec: !!LAB_FLEET[spec.id], level: 0, nearLevel: 0, lodFar: false, own: false,
     levelSet: false, l0On: true, fadeOk: false, fx: null, fxDir: 0, fxV: 1, appear: 0, fadeNow: 1,
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
@@ -865,7 +942,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // The fire engine too (its service kit body is the boxy fallback).
   const always = !!ud.spec.model || ud.spec.service === 'fire';
   const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
-  if (hero !== !!ud.heroOn || (hero && ud.heroVer !== authoredVersion())) applyHero(ud, hero);
+  if (hero !== !!ud.heroOn || ((hero || ud.labSpec) && ud.heroVer !== authoredVersion()) || (ud.labSpec && ud.labLow !== !heroOk)) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
     if (far !== ud.lodFar) setVehicleLod(mesh, far);

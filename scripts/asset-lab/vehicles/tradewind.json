@@ -1,0 +1,66 @@
+{
+  "id": "tradewind",
+  "label": "Tradewind",
+  "family": "utility",
+  "chassis": "pickup",
+  "paint": "e5ab22",
+  "waist": 0.013,
+  "belt": 1.22,
+  "crown": 0.03057058823529412,
+  "fall": 0.05363529411764706,
+  "sill": 0.36,
+  "sweep": 0.08998823529411765,
+  "cabin": [
+    -0.6,
+    -0.44499999999999995,
+    0.5599999999999999,
+    1.3
+  ],
+  "roofWidth": 0.7914313725490196,
+  "height": 1.9,
+  "spokes": 7,
+  "alloy": [
+    0.605,
+    0.588,
+    0.53
+  ],
+  "segments": 32,
+  "district": "beach",
+  "heightRange": [
+    1.8499999999999999,
+    2
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  },
+  "accessories": {
+    "bed": 0.36
+  },
+  "glassOpacity": 0.9,
+  "design": "pickup",
+  "targets": {
+    "deck": [
+      0.32,
+      0.42
+    ],
+    "roof": [
+      0.18,
+      0.24
+    ],
+    "stance": [
+      0.98,
+      1.18
+    ]
+  },
+  "factoryFinish": 3,
+  "wheelStyle": "stock",
+  "blackout": false,
+  "grilleBars": 11
+}

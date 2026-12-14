@@ -9,7 +9,9 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const pkgVersion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+// CI builds show the commit beside the version (menu, boot screen, phone check).
+const sha = (process.env.GITHUB_SHA || '').slice(0, 7);
+const pkgVersion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version + (sha ? '+' + sha : '');
 const defaultDist = join(root, 'dist');
 
 // Every file under dir, as paths relative to dir with forward slashes.
@@ -59,13 +61,15 @@ const jsonParsePlugin = {
 
 // outDir lets the Android wrapper build into a clean folder (build/web)
 // instead of dist/, which test scripts also write screenshots into.
-export async function buildGame({ minify = true, prod = minify, outDir = defaultDist } = {}) {
+// entry: another page module in place of src/main.js (the vehicle gameplay lab).
+// preview: the web preview build (generated-vehicle picker); version: shown in place of package.json's.
+export async function buildGame({ minify = true, prod = minify, outDir = defaultDist, entry = join(root, 'src/main.js'), preview = false, version = pkgVersion } = {}) {
   const dist = outDir;
   await mkdir(dist, { recursive: true });
   // Old lazy chunks would otherwise pile up (and be listed for offline use).
   for (const f of await readdir(dist)) if (/^chunk-[\w-]+\.js$/.test(f)) await rm(join(dist, f));
   await build({
-    entryPoints: { game: join(root, 'src/main.js') },
+    entryPoints: { game: entry },
     bundle: true,
     format: 'esm',
     target: 'es2020',
@@ -75,7 +79,7 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     splitting: true,
     outdir: dist,
     chunkNames: 'chunk-[hash]',
-    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
+    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(version), __PREVIEW__: String(!!preview) },
     // The map data files ship as JSON.parse of one string, not as a JS
     // object literal: V8 parses JSON about twice as fast (a region's 0.85 MB
     // file: 13 ms against 24 ms in node; a slow phone saves several times
@@ -94,11 +98,11 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     minify,
     sourcemap: false,
     outdir: dist,
-    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
+    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(version), __PREVIEW__: 'false' },
     logLevel: 'warning',
   });
   // The splash screen shows the version from package.json.
-  const html = (await read(join(root, 'src/index.html'), 'utf8')).replaceAll('{{VERSION}}', pkgVersion);
+  const html = (await read(join(root, 'src/index.html'), 'utf8')).replaceAll('{{VERSION}}', version);
   await writeFile(join(dist, 'index.html'), html);
   await cp(join(root, 'public'), dist, { recursive: true });
   await writeServiceWorker(dist);

@@ -27,6 +27,14 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
+| src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/causeway-xl.gen.js | Causeway XL mesh | scripts/asset-lab/vehicles/causeway-xl.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/tradewind.gen.js | Tradewind mesh | scripts/asset-lab/vehicles/tradewind.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/baywood-grand.gen.js | Baywood Grand mesh | scripts/asset-lab/vehicles/baywood-grand.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/keyrunner.gen.js | Keyrunner mesh | scripts/asset-lab/vehicles/keyrunner.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/voltline-gt.gen.js | Voltline GT mesh | scripts/asset-lab/vehicles/voltline-gt.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/ember-428.gen.js | Ember 428 mesh | scripts/asset-lab/vehicles/ember-428.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tallgrass.gen.js | Tallgrass luxury SUV mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-11 |
