@@ -89,18 +89,19 @@ const fail = [];
 if (process.argv.includes('--scene')) {
   // A street scene: every generated car parked along both kerbs, game-chosen levels.
   const { page, errors, at } = await open(Number(arg('q', '1')));
-  const cars = ids.map((id, i) => ({ id, ...grid(at, 6 + Math.floor(i / 2) * 7.5, i % 2 ? 1.9 : -1.9), heading: at.heading + (i % 2 ? Math.PI : 0) }));
-  for (const hour of list('hours', '13').map(Number)) {
+  const sets = [['gen', ids], ...(process.argv.includes('--donors') ? [['prod', ids.map((id) => LAB_FLEET[id].base)]] : [])];
+  for (const [tag, set] of sets) for (const hour of list('hours', '13').map(Number)) {
+    const cars = set.map((id, i) => ({ id, ...grid(at, 6 + Math.floor(i / 2) * 7.5, i % 2 ? 1.9 : -1.9), heading: at.heading + (i % 2 ? Math.PI : 0) }));
     await page.evaluate((h) => window.__lab.hour(h), hour);
     await page.evaluate((c) => { window.__lab.place(c); window.__lab.level('auto'); }, cars);
     const c = { ...grid(at, -4, 0.6), heading: at.heading };
     const f = [Math.cos(at.heading), Math.sin(at.heading)];
     await page.evaluate((v) => window.__lab.camera(v), { x: c.x, y: 3.1, z: c.z, tx: c.x + f[0] * 30, ty: 0.4, tz: c.z + f[1] * 30, fov: 55 });
     const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
-    const file = `scene_${String(hour).replace('.', 'h')}.jpg`;
+    const file = `scene_${tag}_${String(hour).replace('.', 'h')}.jpg`;
     await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
     report.shots.push({ file, hour, scene: rep.map((r) => r.id + ':' + r.level + ':' + r.source) });
-    for (const r of rep) if (r.source === 'procedural') fail.push(`${r.id} scene: procedural body drawn`);
+    if (tag === 'gen') for (const r of rep) if (r.source === 'procedural') fail.push(`${r.id} scene: procedural body drawn`);
   }
   report.errors.push(...errors);
   await page.close();
