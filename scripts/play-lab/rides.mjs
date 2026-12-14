@@ -35,7 +35,7 @@ try{
  return {units,stars,mode:g.player.mode,errors:g.errors.count};
  });
  console.log('HEAT',heat);if(!heat.units||!heat.stars||heat.errors)process.exitCode=1;
- await page.reload({waitUntil:'commit'});await page.waitForFunction(()=>window.__rw?.loop.running);
+ await page.reload({waitUntil:'commit'});await page.waitForFunction(()=>window.__rw?.loop.running&&(!__rw.fleet||__rw.fleet.ready),null,{timeout:180000});
  await page.evaluate(()=>{__rw.loop.stop();window.ctl=__rw.input.addSource({steer:0,throttle:0,brake:0})});
  for(const id of ['streetbike','sportbike','speedboat','jetski','yacht','fisher']){
  const r=await page.evaluate(id=>{

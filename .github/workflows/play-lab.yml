@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - id: pin
         run: |
-          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace','live'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace','live','pending'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
   regression:
     needs: select
     if: contains('fast extended', needs.select.outputs.mode)
@@ -428,7 +428,7 @@ jobs:
           node scripts/play-lab/escape.mjs game
   focused:
     needs: select
-    if: contains('focused rides', needs.select.outputs.mode)
+    if: contains('focused rides pending', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     defaults:
@@ -457,7 +457,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         id: install
-      - run: node scripts/play-lab/rides.mjs
+      - if: needs.select.outputs.mode != 'pending'
+        run: node scripts/play-lab/rides.mjs
+      - if: needs.select.outputs.mode == 'pending'
+        run: node scripts/play-lab/boats.mjs
+      - if: ${{ !cancelled() && needs.select.outputs.mode == 'pending' }}
+        run: node scripts/play-lab/media.mjs
       - if: ${{ !cancelled() && needs.select.outputs.mode == 'focused' }}
         run: |
           node scripts/play-lab/focus.mjs
