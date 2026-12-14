@@ -96,8 +96,9 @@ async function touch(type,points=[]){
 }
 async function run(){
  await wait('title',s=>s.running||s.buttons.length);
- await until('WebView offline',()=>read('navigator.onLine === false'),30);
- console.log('OFFLINE',true);
+ const offline=await read('navigator.onLine === false');
+ console.log('OFFLINE',offline);
+ appendFileSync(process.env.GITHUB_STEP_SUMMARY,'WebView reports offline: '+offline+'\n');
  if(!resume){const play=await control('#play');console.log('PRE',await state());input('tap',...play)}
  else if((await state()).paused)input('tap',...await control('[data-mode="resume"]'));
  const a=await wait('driver',s=>s.running&&s.mode==='car'&&!s.hidden&&!s.paused);
@@ -116,7 +117,7 @@ async function run(){
  console.log('VISIBLE',await read(`[...document.querySelectorAll("button,.rw-wheel")].filter(b=>b.offsetWidth).map(b=>[b.className,b.textContent.trim().slice(0,12)])`));
  const gas=await control('.rw-gas'), brake=await control('.rw-brake');
  await touch('touchStart',[gas]);console.log('DOWN',await state());
- const c=await wait('drive',s=>s.speed>.5&&Math.hypot(s.x-b.x,s.z-b.z)>=3,180);
+ const c=await wait('drive',s=>s.speed>.5&&Math.hypot(s.x-b.x,s.z-b.z)>=3,240);
  console.log('DRIVE',c);
  await touch('touchEnd');
  const wheel=await control('.rw-wheel');

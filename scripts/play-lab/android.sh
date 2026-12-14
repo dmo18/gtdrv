@@ -44,6 +44,10 @@ adb logcat > "$RUNNER_TEMP/log-$api.txt" 2>&1 &
 # via connectivity and verify offline state before running the game.
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
+if adb shell service check phone | grep -q ': found'; then
+  adb shell svc data disable || echo 'Cellular service not available'
+fi
+adb shell dumpsys connectivity | grep -i 'Active default network:' || true
 [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 adb install -t android/native/app/build/outputs/apk/debug/app-debug.apk
 pkg=com.ssi18.palmjacked
