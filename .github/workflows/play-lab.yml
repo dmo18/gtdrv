@@ -95,18 +95,18 @@ jobs:
           name: failure-35
           path: failure-35.png
           retention-days: 1
-      - name: Android 30 lab connection
+      - name: Android 34 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        id: api30
+        id: api34
         timeout-minutes: 14
         run: |
-          sdkmanager "system-images;android-30;google_apis;x86_64" > "$RUNNER_TEMP/sdk-30.log"
-          bash scripts/play-lab/android.sh 30 1200x1920 240
-      - if: ${{ !cancelled() && steps.api30.outcome == 'failure' && hashFiles('failure-30.png') != '' }}
+          sdkmanager "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk-34.log"
+          bash scripts/play-lab/android.sh 34 800x1280 160
+      - if: ${{ !cancelled() && steps.api34.outcome == 'failure' && hashFiles('failure-34.png') != '' }}
         uses: actions/upload-artifact@v6
         with:
-          name: failure-30
-          path: failure-30.png
+          name: failure-34
+          path: failure-34.png
           retention-days: 1
       - if: always()
-        run: echo "Android 15 phone • ${{ steps.api35.outcome }} | Android 11 tablet • ${{ steps.api30.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Android 15 phone • ${{ steps.api35.outcome }} | Android 14 tablet • ${{ steps.api34.outcome }}" >> "$GITHUB_STEP_SUMMARY"

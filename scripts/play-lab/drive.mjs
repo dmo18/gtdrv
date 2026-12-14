@@ -54,6 +54,7 @@ const state = () => read(`(() => {
 })()`);
 async function run() {
   if (!['drive','resume'].includes(process.argv[3])) {
+    console.log('WebView', await read('navigator.userAgent'));
     const ready = await until('title and telemetry', () => read(`window.__rw?.loop && document.getElementById('play') ? {connected:true, viewport:[innerWidth,innerHeight]} : null`));
     console.log('SETUP OK', ready);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(ready) + '\n\n');
