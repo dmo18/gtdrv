@@ -40,8 +40,11 @@ adb shell input keyevent 82
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size
 adb logcat > "$RUNNER_TEMP/log-$api.txt" 2>&1 &
+# An AVD may finish booting before telephony registers. Disable all radios
+# via connectivity and verify offline state before running the game.
+adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
-adb shell svc data disable
+[[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
 adb install -t android/native/app/build/outputs/apk/debug/app-debug.apk
 pkg=com.ssi18.palmjacked
 adb shell am start -W -n "$pkg/.MainActivity"

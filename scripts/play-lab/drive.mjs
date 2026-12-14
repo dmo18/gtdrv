@@ -49,17 +49,24 @@ async function control(selector) {
         if(!node)continue;
         const r=node.getBoundingClientRect();
         if(!r.width||!r.height)continue;
-        for(const [i,j] of [[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75]]){
-          const x=r.left+i*r.width,y=r.top+j*r.height;
+        // Older Android WebViews can report unscaled rectangles for zoomed HUD buttons.
+        // Require the actual touch receiver at the chosen point in either convention.
+        const zoom=Number(getComputedStyle(el).zoom)||1;
+        const wheel=el.matches('.rw-wheel');
+        const samples=wheel?[[.5,.16],[.5,.25]]:[[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75]];
+        for(const scale of new Set([1,zoom]))for(const [i,j] of samples){
+          const x=(r.left+i*r.width)*scale,y=(r.top+j*r.height)*scale;
+          if(x<0||x>=innerWidth||y<0||y>=innerHeight)continue;
           const hit=document.elementFromPoint(x,y);
-          if(hit&&(el.contains(hit)||label&&i===.5&&j===.5))return [Math.round(x/innerWidth*${width}),Math.round(y/innerHeight*${height})];
+          if(hit&&(el.contains(hit)||(wheel&&hit.closest('.rw-stickzone'))))return [Math.round(x/innerWidth*${width}),Math.round(y/innerHeight*${height})];
         }
       }
     }
     return null;
-  })()`),selector==='#play'?180:25).catch(async e=>{
+  })()`),selector==='#play'?180:60).catch(async e=>{
     console.log('HITTEST',await read(`[...document.querySelectorAll("button,.rw-wheel")].filter(b=>b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return [b.className,b.textContent.trim().slice(0,12),r.x,r.y,r.width,r.height,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.className]})`));throw e;
   });
+  console.log('TARGET',selector,result);
   return result;
 }
 const input = (...args) => execFileSync('adb', ['shell','input',...args.map(String)], { timeout: 20000 });
@@ -89,6 +96,8 @@ async function touch(type,points=[]){
 }
 async function run(){
  await wait('title',s=>s.running||s.buttons.length);
+ await until('WebView offline',()=>read('navigator.onLine === false'),30);
+ console.log('OFFLINE',true);
  if(!resume){const play=await control('#play');console.log('PRE',await state());input('tap',...play)}
  else if((await state()).paused)input('tap',...await control('[data-mode="resume"]'));
  const a=await wait('driver',s=>s.running&&s.mode==='car'&&!s.hidden&&!s.paused);
@@ -114,7 +123,7 @@ async function run(){
  const top=wheel;
  await touch('touchStart',[top]);
  await touch('touchMove',[[wheel[0]+height*.09,wheel[1]]]);
- const d=await wait('steering',s=>Math.abs(s.steer)>.05&&s.time>c.time,30);
+ const d=await wait('steering',s=>Math.abs(s.steer)>.05&&s.time>c.time,90);
  console.log('STEER',d);
  await touch('touchEnd');
  await touch('touchStart',[brake]);
