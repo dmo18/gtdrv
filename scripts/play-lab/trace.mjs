@@ -3,7 +3,7 @@ import {runLongDrive,REGIONS} from '../longdrive.mjs';
 import {generateCity} from '../../src/world/citygen.js';
 import fs from 'node:fs';
 const coords=[["miami-beach",4823.1,584.9],["miami-downtown",-714.7,711.3],["miami-south",-2657.5,1909.6],["miami-south",-2572.7,3043.6],["miami-south",-1133.2,2031.4],["miami-west",-4302.8,-465.8],["miami-west",-4287.6,-783.5],["miami-west",-4150.3,751.5],["miami-west",-2784.9,704.6],["miami-west",-2759.5,1456.1],["miami-west",-2451.7,690.9]];
-for(const id of [...REGIONS,'south-beach']){
+if(!process.argv[2]||process.argv[2]==='trace')for(const id of [...REGIONS,'south-beach']){
  const W=buildWorld(id);
  const {city}=W;
  for(const [map,x,z] of coords.filter(c=>c[0]===id)){
@@ -24,7 +24,7 @@ for(const id of [...REGIONS,'south-beach']){
  }
 }
 const all=[];
-for(const seed of [1,2,7])for(const spec of ['sedan','truck']){
+for(const seed of JSON.parse(fs.readFileSync(new URL("./target.json",import.meta.url))).seeds)for(const spec of ['sedan','truck']){
  const W=buildWorld('island',generateCity());
  const r=runLongDrive(W,{region:'island',seed,spec,km:12});
  console.log('ISLAND',seed,spec,r.km,JSON.stringify(r.counts),JSON.stringify(r.glitches.slice(0,1)));

@@ -2,7 +2,7 @@ name: Play Lab pinned
 on:
   push:
     branches: [generator/play-lab-v1]
-    paths: ['scripts/play-lab/target.json', '.github/workflows/play-lab.yml']
+    paths: ['scripts/play-lab/target.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - id: pin
         run: |
-          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace','live'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
   regression:
     needs: select
     if: contains('fast extended', needs.select.outputs.mode)
@@ -51,7 +51,10 @@ jobs:
       - run: npm ci
       - run: npm run test:ci > unit.log || { grep -A15 '^not ok\|^✖' unit.log | tail -100; exit 1; }
       - if: always()
-        run: tail -12 unit.log
+        run: grep -E '^(ℹ|# (tests|pass|fail|todo|skipped|duration))' unit.log | tail -12 || tail -12 unit.log
+      - name: Simulated stale first timestamp and CPU load
+        if: ${{ !cancelled() }}
+        run: node scripts/play-lab/time.mjs candidate
   roads:
     needs: select
     if: contains('roads extended', needs.select.outputs.mode)
@@ -148,25 +151,27 @@ jobs:
       - name: Browser navigation allowance for software rendering
         run: |
           sed -i "/^const page = await browser.newPage/a page.setDefaultNavigationTimeout(120000);" scripts/smoke.mjs
+          sed -i 's/await pg.screenshot({ path:/await pg.screenshot({ timeout:120000, path:/' scripts/menu-test.mjs
           sed -i "s/city.mapId === 'miami-beach'/city.mapId === 'south-beach'/;s/timeout: 30000/timeout: 120000/g; /^const page = await context.newPage/a page.setDefaultNavigationTimeout(120000);" scripts/offline-test.mjs
       - name: smoke
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 13
-        run: node scripts/smoke.mjs --extra
+        run: |
+          if [[ '${{ needs.select.outputs.mode }}' == fast ]]; then node scripts/smoke.mjs; else node scripts/smoke.mjs --extra; fi
       - name: offline-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ needs.select.outputs.mode == 'extended' && !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 6
         run: node scripts/offline-test.mjs
       - name: map-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ needs.select.outputs.mode == 'extended' && !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 6
         run: node scripts/map-test.mjs
       - name: menu-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ needs.select.outputs.mode == 'extended' && !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 6
         run: node scripts/menu-test.mjs
       - name: ui-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ needs.select.outputs.mode == 'extended' && !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 16
         run: node scripts/ui-test.mjs
   android:
@@ -461,7 +466,7 @@ jobs:
         run: node scripts/qa-menu.mjs
   followthrough:
     needs: select
-    if: contains('trace', needs.select.outputs.mode)
+    if: contains('trace extended roads', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     defaults:
@@ -488,10 +493,60 @@ jobs:
           mkdir -p scripts/play-lab
           cp -r ../lab/scripts/play-lab/. scripts/play-lab/
       - run: npm ci
-      - run: node scripts/play-lab/trace.mjs
+      - run: node scripts/play-lab/trace.mjs ${{ needs.select.outputs.mode }}
       - if: always()
         uses: actions/upload-artifact@v6
         with:
           name: island
           path: island.json
           retention-days: 7
+  live:
+    needs: select
+    if: contains('live extended', needs.select.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: lab
+          sparse-checkout: scripts/play-lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        id: install
+      - run: node scripts/play-lab/links.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/play-lab/live.mjs
+  results:
+    if: always()
+    needs: [select, regression, roads, browser, android, comparison, journey, boundary, focused, followthrough, live]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Consolidated results
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          node <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          const jobs=JSON.parse(process.env.JOBS), {sha,base,mode}=jobs.select.outputs;
+          console.log('# Play Lab',mode,'\n\nCandidate',sha,'\n\nBaseline',base,'\n\n| Suite | Result |\n| :--- | :--- |');
+          for(const [name,j] of Object.entries(jobs))if(j.result!=='skipped')console.log('|',name,'|',j.result,'|');
+          console.log('\nReview each failed suite and the road clusters before assigning severity. Skipped suites provide no evidence.');
+          JS
