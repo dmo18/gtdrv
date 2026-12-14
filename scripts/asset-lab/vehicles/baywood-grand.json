@@ -1,0 +1,65 @@
+{
+  "id": "baywood-grand",
+  "label": "Baywood Grand",
+  "family": "exotic",
+  "chassis": "sedan",
+  "factoryFinish": 4,
+  "paint": "392965",
+  "waist": 0.06,
+  "belt": 0.86,
+  "crown": 0.05571764705882353,
+  "fall": 0.06115294117647059,
+  "sill": 0.124,
+  "sweep": 0.12859607843137255,
+  "cabin": [
+    -1.72,
+    -0.98,
+    0.32,
+    1.05
+  ],
+  "roofWidth": 0.6459843137254903,
+  "height": 1.4,
+  "spokes": 5,
+  "alloy": [
+    0.051,
+    0.058,
+    0.066
+  ],
+  "segments": 36,
+  "district": "downtown",
+  "heightRange": [
+    1.3499999999999999,
+    1.5
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  },
+  "sideVent": false,
+  "wing": false,
+  "fascia": "executive",
+  "design": "luxury-sedan",
+  "targets": {
+    "deck": [
+      0.1,
+      0.2
+    ],
+    "roof": [
+      0.22,
+      0.32
+    ],
+    "greenhouse": [
+      0.3,
+      0.41
+    ]
+  },
+  "wheelStyle": "dish",
+  "blackout": false,
+  "grilleBars": 4
+}

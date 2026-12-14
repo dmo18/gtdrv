@@ -1,3 +1,4 @@
+import { finish as solsticeFinish } from './solsticeFinish.js';
 import { finish as vesperFinish } from './vesperFinish.js';
 import { finish as outlawFinish } from './outlawFinish.js';
 // Shared vehicle materials. One patched PBR material draws a whole car
@@ -22,6 +23,8 @@ const shared = {
   uLamp: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) }, uDecal: { value: new THREE.Vector4(0, 0, 0, 0) },
   // Reflection gains (setCarGloss): clear coat, paint base, bright metal.
   uGloss: { value: new THREE.Vector3(1, 1, 1) },
+  // Analytic sky/ground reflection strength by tier (cheap: no texture, no pass).
+  uSkyRefl: { value: 1 },
 };
 // Showroom gloss by quality tier (0 Low, 1 Normal, 2 High; docs/FEEL.md:
 // Normal and High get the realistic cars, Low keeps the simpler paint).
@@ -32,6 +35,7 @@ export const CAR_GLOSS = [[1, 1, 1], [2.3, 1.25, 2.1], [2.6, 1.3, 2.3]];
 export function setCarGloss(tier) {
   const g = CAR_GLOSS[tier] || CAR_GLOSS[1];
   shared.uGloss.value.set(g[0], g[1], g[2]);
+  shared.uSkyRefl.value = [0.6, 1, 1.15][tier] ?? 1;
 }
 export function setLampUniform(v) {
   shared.uLamp.value = v;
@@ -75,6 +79,7 @@ varying float vCls;
 varying vec3 vObj;
 varying vec3 vObjN;
 uniform float uLamp;
+uniform float uSkyRefl;
 uniform vec3 uRim;
 uniform vec4 uDecal;
 uniform vec3 uGloss;
@@ -154,13 +159,15 @@ if (rwC < 0.5) {
 } else if (rwC < 1.5) {
   rwCC = 1.0;
 } else if (rwC < 2.5) {
-  roughnessFactor = 0.62; metalnessFactor = 0.0; rwCC = 0.08;
+  roughnessFactor = 0.55; metalnessFactor = 0.0; rwCC = 0.12;
+  rwCol = max(rwCol, vec3(0.028, 0.03, 0.034));
 } else if (rwC < 3.5) {
   roughnessFactor = 0.14; metalnessFactor = 1.0;
 } else if (rwC < 4.5) {
   roughnessFactor = 0.04; metalnessFactor = 0.3; rwCC = 1.0;
 } else if (rwC < 5.5) {
-  roughnessFactor = 0.92; metalnessFactor = 0.0;
+  roughnessFactor = 0.88; metalnessFactor = 0.0;
+  rwCol = max(rwCol, vec3(0.035, 0.035, 0.038));
 } else if (rwC < 6.5) {
   roughnessFactor = 0.3; metalnessFactor = 0.85;
   rwCol *= uRim;
@@ -242,6 +249,28 @@ material.clearcoatF0 = vec3(0.075);
 // sharp clearcoat reflection and, softer, into the base layer.
 const FRAG_REFL = /* glsl */`
 #include <lights_fragment_maps>
+{
+  // Inexpensive automotive sheen: a view-dependent (Schlick) Fresnel weight times an
+  // analytic sky/horizon/ground gradient in world space. Gives paint a clearcoat edge,
+  // glass a tinted reflection and chrome a horizon line without any reflection pass.
+  float rwPaint = rwC < 1.5 ? 1.0 : 0.0;
+  float rwGlass = (rwC > 3.5 && rwC < 4.5) ? 1.0 : 0.0;
+  float rwMetal = ((rwC > 2.5 && rwC < 3.5) || (rwC > 5.5 && rwC < 6.5)) ? 1.0 : 0.0;
+  float rwW = rwPaint * 0.58 + rwGlass * 0.9 + rwMetal * 0.4;
+  if (rwW > 0.0) {
+    vec3 rwRw = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+    float rwNv = clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0);
+    float rwF = 0.04 + 0.96 * pow(1.0 - rwNv, 5.0);
+    float rwUp = rwRw.y;
+    vec3 rwSky = mix(vec3(0.78, 0.86, 0.92), vec3(0.36, 0.58, 0.86), smoothstep(0.0, 0.7, rwUp));
+    vec3 rwGnd = mix(vec3(0.2, 0.19, 0.17), vec3(0.62, 0.66, 0.68), smoothstep(-0.22, 0.0, rwUp));
+    vec3 rwEnv = rwUp > 0.0 ? rwSky : rwGnd;
+    rwEnv += vec3(1.0, 0.97, 0.9) * smoothstep(0.0, 0.035, rwUp) * (1.0 - smoothstep(0.035, 0.09, rwUp)) * 0.35;
+    float rwDay = 1.0 - 0.8 * clamp(uLamp, 0.0, 1.0);
+    float rwSmooth = 1.0 - smoothstep(0.15, 0.75, roughnessFactor);
+    reflectedLight.indirectSpecular += rwEnv * rwF * rwW * rwSmooth * rwDay * uSkyRefl;
+  }
+}
 // Tier gloss: paint and glass take more of the sky in the clear coat and a
 // little more in the base; chrome and wheel rims more of everything.
 if (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5)) {
@@ -282,7 +311,7 @@ if (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5)) {
 
 const FRAG_EMIT = /* glsl */`
 #include <emissivemap_fragment>
-if (rwC > 7.5 && rwC < 8.5) totalEmissiveRadiance += vColor.rgb * (0.15 + 1.6 * uLamp);
+if (rwC > 7.5 && rwC < 8.5) totalEmissiveRadiance += vColor.rgb * (0.32 + 1.45 * uLamp);
 `;
 
 // Dissolve (uFade under 1): a screen-door pattern, so a car level can fade
@@ -303,6 +332,7 @@ function patch(mat, damage, street = false) {
     shader.uniforms.uLamp = shared.uLamp;
     shader.uniforms.uFade = u.uFade || FADE_ONE;
     shader.uniforms.uGloss = shared.uGloss;
+    shader.uniforms.uSkyRefl = shared.uSkyRefl;
     shader.uniforms.uRim = u.uRim || shared.uRim;
     shader.uniforms.uDecal = u.uDecal || shared.uDecal;
     if (damage) {
@@ -440,6 +470,7 @@ export function setPaintQuality(physical) {
 
 const paintCache = new Map();
 function factoryDetail(code, spec) {
+  if (usePhysical && spec?.id === 'solstice' && code === spec.colors[0]) return solsticeFinish;
   if (!usePhysical || !spec?.factoryFinish || code !== paintCode(spec.colors[0], spec.factoryFinish)) return null;
   return spec.id === 'vesper' ? vesperFinish : spec.id === 'outlaw' ? outlawFinish : null;
 }
@@ -828,7 +859,7 @@ if (uRwGlass.x > 0.5) {
 `;
 const GLASS_OUT = /* glsl */`
 float rwNV = saturate(dot(normal, normalize(vViewPosition)));
-float rwAl = mix(mix(0.7, 0.98, uRwGlass.z), 0.97, pow(1.0 - rwNV, 3.0));
+float rwAl = mix(mix(vRwA < 0.0 ? -vRwA : 0.7, 0.98, uRwGlass.z), 0.97, pow(1.0 - rwNV, 3.0));
 if (uRwGlass.x > 0.5) rwAl = max(rwAl, 0.55 + 0.4 * rwK);
 gl_FragColor = vec4(totalDiffuse * rwAl + totalSpecular, rwAl);
 if (rwC > 8.5) gl_FragColor = vec4(0.0, 0.0, 0.0, vRwA);

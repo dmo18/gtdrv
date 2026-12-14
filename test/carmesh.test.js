@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../src/entities/labfleet.js';
 // Car and person mesh structure: triangle budgets per LOD, draw calls per
 // car, wheel and tire profiles, the plate atlas, people looks and poses.
 import test from 'node:test';
@@ -175,7 +176,10 @@ function outline(id) {
 test('silhouettes: the fleet and the older road cars have distinct outlines at 50 m', () => {
   const ids = [...FLEET_MODELS, 'ghostwake'];
   const o = ids.map((id) => [id, outline(id)]);
-  assert.equal(new Set(o.map(([, s]) => s.hash)).size, ids.length, 'hashes differ');
+  // Lab-generated cars replace only the near body; their distant outline is
+  // their donor chassis's, so two cars on one donor may share it.
+  const kind = (id) => LAB_FLEET[id]?.base || id;
+  assert.ok(new Set(o.map(([, s]) => s.hash)).size >= new Set(ids.map(kind)).size, 'hashes differ');
   // And not by a stray pixel: every pair differs in at least 12 pixels
   // (the taxi is the sedan's body by design: its sign and paint tell it).
   // HANDLE: the police car is that body too (PLAN_V3 2.6 item 1) and now
@@ -185,6 +189,7 @@ test('silhouettes: the fleet and the older road cars have distinct outlines at 5
   for (let i = 0; i < o.length; i++) {
     for (let j = i + 1; j < o.length; j++) {
       if (o[i][0] === 'sedan' && o[j][0] === 'taxi') continue;
+      if ((LAB_FLEET[o[i][0]] || LAB_FLEET[o[j][0]]) && kind(o[i][0]) === kind(o[j][0])) continue;
       let d = 0;
       const a = o[i][1].grid, b = o[j][1].grid;
       for (let k = 0; k < a.length; k++) d += a[k] !== b[k] ? 1 : 0;
@@ -330,8 +335,8 @@ test('walk pose: legs swing opposite, knees only fold backward', () => {
 const CLASSES = ['compact', 'midsize', 'sedan', 'police', 'taxi', 'crossover', 'suv', 'crewcab', 'muscle', 'sports', 'convertible', 'minivan', 'van', 'truck', 'semi', 'schoolbus', 'citybus', 'pickup', 'vesper', 'outlaw', 'solstice'];
 
 test('fleet: the sixteen classes and the work pickup, each with a spec, an invented name and US paint', () => {
-  assert.deepEqual(FLEET_MODELS, CLASSES);
-  const specialty = { vesper: 'Vesper GT', outlaw: 'Outlaw 728', solstice: 'Solstice RS' };
+  assert.deepEqual(FLEET_MODELS, [...CLASSES, ...Object.keys(LAB_FLEET)]);
+  const specialty = { ...Object.fromEntries(Object.entries(LAB_FLEET).map(([id, car]) => [id, car.label])), vesper: 'Vesper GT', outlaw: 'Outlaw 728', solstice: 'Solstice RS' };
   const fixed = ['police', 'taxi', 'schoolbus', 'citybus']; // one livery each
   for (const id of FLEET_MODELS) {
     const s = VEHICLE_SPECS[id];
@@ -399,7 +404,7 @@ test('fleet: draw calls per level (4, 1, 1) and the level switches', () => {
     const m = createVehicleMesh(spec, spec.colors[0]);
     const ud = m.userData;
     // The police car's light bar is one more draw at every level.
-    const bar = id === 'police' ? 1 : 0;
+    const bar = id === 'police' || LAB_FLEET[id]?.base === 'police' ? 1 : 0;
     assert.equal(!!ud.bar, !!bar, id + ' light bar');
     assert.equal(drawn(m), 4 + bar, id + ' L0');
     assert.ok(ud.body.visible && ud.glass.visible && ud.lamps.visible && ud.wheels[0].visible);
@@ -508,7 +513,8 @@ test('fleet: not a box: sloped windshield, rounded hood falling to the nose, roo
     // proportion), and the roof is the highest point.
     // B1b: the hatchback's hood is a little shorter, the mid-engine
     // supercar's (its engine behind the cabin) under a meter.
-    const minHood = id === 'sports' ? 0.9 : id === 'compact' ? 1.1 : 1.25;
+    const base = LAB_FLEET[id]?.base || id;
+    const minHood = base === 'sports' ? 0.9 : base === 'compact' ? 1.1 : 1.25;
     assert.ok(sh.x1 - gs.xA >= minHood, `${id} hood ${(sh.x1 - gs.xA).toFixed(2)} m`);
     for (let x = sh.x0; x <= sh.x1; x += 0.1) assert.ok(sh.top(x) <= gs.roofY + gs.crown + 1e-6, `${id} deck over the roof at ${x.toFixed(1)}`);
     // Windshield: the glass climbs from its base to the roof without a dip.

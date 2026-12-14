@@ -1,3 +1,4 @@
+import { LAB_MODELS } from './labmodels.js';
 // Car models built in Blender by script (scripts/blender/*.py, owner
 // 2026-12-10: "build our own in Blender"), packed into src/render/models
 // by scripts/pack-model.mjs. Each model replaces the near body, glass,
@@ -16,6 +17,7 @@
 import * as THREE from 'three';
 
 const SOURCES = {
+  ...LAB_MODELS,
   vesper: () => import('./models/vesper.gen.js'),
   outlaw: () => import('./models/outlaw.gen.js'),
   solstice: () => import('./models/solstice.gen.js'),
@@ -120,6 +122,10 @@ export function decodeModel(head, data) {
     const idx = p.i32 ? new Uint32Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 4))
       : new Uint16Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
+    // Negative U encodes a clear screen's opacity. Zero keeps stock glass.
+    if (name === 'glass' && p.opacity > 0 && p.opacity <= 1) {
+      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -p.opacity);
+    }
     if (name === 'lamps') lampCells(g);
     g.computeBoundingSphere();
     g.computeBoundingBox();

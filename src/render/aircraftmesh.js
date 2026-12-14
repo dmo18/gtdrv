@@ -6,6 +6,7 @@
 // near aircraft is 2..4 draw calls; past LOD_FAR a coarse body only.
 // Origin is the ground-contact center; the nose points along local +x.
 import * as THREE from 'three';
+import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { angleDiff } from '../core/rng.js';
 import { Kit, RIG, CLS, shade, createSkin, skinLook, glassMaterial, discMaterial, buildKit, discGeometry, loftSurface, surfacePatch, V } from './hullkit.js';
 import { stepAircraftRig, wrapAngle, storesLeft } from './craftmath.js';
@@ -1034,10 +1035,12 @@ export function createAircraftMesh(spec, color) {
   const entry = bodyEntry(spec, col);
   const skin = createSkin(spec.id === 'fighter' ? 'jet' : 'air');
   const near = new THREE.Group();
-  const body = new THREE.Mesh(entry.geometry, skin);
+  // A generated airframe (craftmodels.js) in place of the static body; rotors, propellers and surfaces kept.
+  const gm = craftFor(spec.id);
+  const body = new THREE.Mesh(gm ? graftCraft(entry.geometry, gm, true, col) : entry.geometry, skin);
   near.add(body);
   let glass = null, disc = null;
-  if (entry.glass) {
+  if (entry.glass && !gm) {
     glass = new THREE.Mesh(entry.glass, canopyGlass());
     glass.renderOrder = 2;
     near.add(glass);
@@ -1050,7 +1053,7 @@ export function createAircraftMesh(spec, color) {
   }
   const lod = new THREE.LOD();
   lod.addLevel(near, 0);
-  const farMesh = new THREE.Mesh(entry.far, skin);
+  const farMesh = new THREE.Mesh(gm ? craftFar(body.geometry, 700) : entry.far, skin);
   lod.addLevel(farMesh, LOD_FAR);
   group.add(lod);
 

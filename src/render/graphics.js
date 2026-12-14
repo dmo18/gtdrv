@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap } from './vehiclemats.js';
-import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, setHeroDetail } from './vehiclemesh.js';
+import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
 const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
+import { SPECIALTY, parkedSpecialtyIndex } from '../entities/specialty.js';
 import { BOAT_SPECS } from '../entities/boat.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { TANK_SPECS } from '../entities/tank.js';
@@ -385,16 +386,32 @@ export function createGraphics(game) {
   // The distance fleet cars are hidden at this frame (fogCull: the fog's
   // limit when that is nearer than FLEET_HIDE_M).
   let carHideR = FLEET_HIDE_M;
+  // Adaptive medium level: at most FLEET_L1_TIER_MAX[tier] fleet cars
+  // (plus the L0 ones) draw more than the one-draw L2 shell. With a crowd in
+  // view the far radius drops to the last car inside that count (from the
+  // next frame on, never nearer than FLEET_L1_MIN_M; lodDist's 4 m gives the
+  // hysteresis), so 40 parked cars stay inside the tier's triangle budget.
+  let l1Max = FLEET_L1_TIER_MAX[1], l1Min = FLEET_L1_MIN_M[1], l1Lim = Infinity;
+  const l1D = new Float64Array(64);
   function updateCarLod(dt) {
     const vs = game.vehicles, cx = camera.position.x, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
-    let nL0 = 0;
+    let nL0 = 0, nL1 = 0;
+    const k1 = Math.min(l1D.length, l1Max + l0Max);
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (v.kind !== 'car' || !m || !m.userData.head || !m.userData.wheels) continue;
       const ud = m.userData;
       const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
-      const fr = ud.fleet ? Math.max(farR, fleetFar) : farR;
+      const fr = ud.fleet ? Math.min(Math.max(farR, fleetFar), l1Lim) : farR;
+      if (ud.fleet && v !== own) {
+        if (nL1 < k1) l1D[nL1++] = d2;
+        else {
+          let worst = 0;
+          for (let k = 1; k < k1; k++) if (l1D[k] > l1D[worst]) worst = k;
+          if (d2 < l1D[worst]) l1D[worst] = d2;
+        }
+      }
       const r = ud.lodDist ? fr - 4 : fr;
       const far = v !== own && d2 > r * r;
       if (far !== (ud.lodDist === true)) ud.lodDist = far;
@@ -414,6 +431,13 @@ export function createGraphics(game) {
         if (key < l0D[worst]) { l0Car[worst] = i; l0D[worst] = key; }
       }
     }
+    if (nL1 < k1) l1Lim = Infinity;
+    else {
+      let kth = 0;
+      for (let k = 0; k < k1; k++) if (l1D[k] > kth) kth = l1D[k];
+      l1Lim = Math.max(l1Min, Math.sqrt(kth) + 0.5);
+    }
+    const featured = heroNearMax ? parkedSpecialtyIndex(vs, l0Car, l0D, nL0) : -1;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
@@ -422,7 +446,8 @@ export function createGraphics(game) {
       if (lvl === 0 && key >= 0) for (let k = 0; k < nL0; k++) if (l0D[k] >= 0 && l0D[k] < key) rank++;
       // (a little hysteresis, so two cars at about the same distance do not swap models back and forth)
       const was = m.userData.heroNear === true, hr = was ? HERO_NEAR_M + 3 : HERO_NEAR_M;
-      const hn = lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr;
+      const hn = heroNearMax > 0 && lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr &&
+        (!v.parked || !SPECIALTY[v.spec?.id] || i === featured);
       // A parked (asleep) car skips its mesh update: mark it so the swap runs.
       if (hn !== was) v.meshDirty = true;
       m.userData.heroNear = hn;
@@ -881,6 +906,8 @@ export function createGraphics(game) {
     l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];
     l0R = FLEET_L0_TIER_M[tier];
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
+    l1Max = FLEET_L1_TIER_MAX[tier];
+    l1Min = FLEET_L1_MIN_M[tier];
     setCarGloss(tier);
     setHeroDetail(tier > 0);
     heroNearMax = HERO_NEAR_TIER[tier];

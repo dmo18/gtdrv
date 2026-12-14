@@ -1,0 +1,10 @@
+[
+  {"design": "classic-muscle", "id": "ember-428", "title": "Ember 428"},
+  {"design": "modern-muscle", "id": "voltline-gt", "title": "Voltline GT"},
+  {"design": "sports", "id": "keyrunner", "title": "Keyrunner"},
+  {"design": "luxury-sedan", "id": "baywood-grand", "title": "Baywood Grand"},
+  {"design": "pickup", "id": "tradewind", "title": "Tradewind"},
+  {"design": "suv", "id": "causeway-xl", "title": "Causeway XL"},
+  {"design": "compact", "id": "pocket-coupe", "title": "Pocket Coupe"},
+  {"design": "police", "id": "harbor-patrol", "title": "Harbor Patrol"}
+]

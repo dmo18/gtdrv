@@ -1,0 +1,71 @@
+{
+  "id": "keyrunner",
+  "label": "Keyrunner",
+  "family": "exotic",
+  "chassis": "sports",
+  "factoryFinish": 0,
+  "paint": "ff5e5b",
+  "waist": 0.088,
+  "belt": 0.762,
+  "crown": 0.09817647058823528,
+  "fall": 0.19888235294117648,
+  "sill": 0.124,
+  "sweep": 0.23355294117647057,
+  "cabin": [
+    -2.025,
+    -0.95,
+    -0.29,
+    0.865
+  ],
+  "roofWidth": 0.5557215686274509,
+  "height": 1.212,
+  "spokes": 7,
+  "alloy": [
+    0.051,
+    0.058,
+    0.066
+  ],
+  "segments": 32,
+  "district": "downtown",
+  "heightRange": [
+    1.162,
+    1.312
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  },
+  "performance": {
+    "satinHood": false,
+    "grilleDepth": 0.046,
+    "haunch": 0.064,
+    "powerDome": 0.071,
+    "extractors": 2,
+    "projectors": 1,
+    "ducktail": 0.025
+  },
+  "design": "sports",
+  "targets": {
+    "hood": [
+      0.27,
+      0.36
+    ],
+    "stance": [
+      1.45,
+      1.7
+    ],
+    "greenhouse": [
+      0.3,
+      0.42
+    ]
+  },
+  "wheelStyle": "stock",
+  "blackout": false,
+  "grilleBars": 2
+}

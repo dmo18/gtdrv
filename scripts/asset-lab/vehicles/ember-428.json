@@ -1,0 +1,68 @@
+{
+  "id": "ember-428",
+  "label": "Ember 428",
+  "family": "classic",
+  "chassis": "muscle",
+  "paint": "ff671f",
+  "waist": 0.055,
+  "belt": 0.854,
+  "crown": 0.07436470588235294,
+  "fall": 0.05281176470588236,
+  "sill": 0.135,
+  "sweep": 0.1257607843137255,
+  "cabin": [
+    -2.02,
+    -0.928,
+    -0.065,
+    0.805
+  ],
+  "roofWidth": 0.6416941176470589,
+  "height": 1.324,
+  "spokes": 5,
+  "alloy": [
+    0.064,
+    0.066,
+    0.072
+  ],
+  "segments": 36,
+  "district": "midtown",
+  "heightRange": [
+    1.274,
+    1.4240000000000002
+  ],
+  "triangleLimit": 22000,
+  "drawLimit": 4,
+  "referenceWidth": 1122,
+  "referenceHeight": 500,
+  "camera": {
+    "azimuth": 0.79,
+    "elevation": 0.145,
+    "distanceInLengths": 1.55,
+    "margin": 0.072
+  },
+  "factoryFinish": 1,
+  "streetPack": {
+    "scoop": 0.098,
+    "grilleDepth": 0.047,
+    "spoiler": 0.078,
+    "sideStripe": false
+  },
+  "design": "classic-muscle",
+  "targets": {
+    "hood": [
+      0.29,
+      0.37
+    ],
+    "deck": [
+      0.05,
+      0.13
+    ],
+    "stance": [
+      1.32,
+      1.56
+    ]
+  },
+  "wheelStyle": "dish",
+  "blackout": false,
+  "grilleBars": 9
+}
