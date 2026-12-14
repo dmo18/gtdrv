@@ -18,7 +18,11 @@ def add(kind,key,source,detail):
     g['count']+=1
     g['evidence'].append(dict(source=source,detail=detail))
 def get(path):
-    return subprocess.check_output(['gh','api',f'repos/{repo}/actions/{path}'],timeout=90)
+    # Allow ANSI only for captured log bytes, never for terminal output.
+    cmd=['gh','api',f'repos/{repo}/actions/{path}']
+    if path.endswith('/logs'):
+        cmd.append('--allow-escape-sequences')
+    return subprocess.check_output(cmd,timeout=90)
 def gap(name,e):
     report['gaps'].append(dict(source=name,error=str(e)[:220]))
 def collect(name,rid):
@@ -40,6 +44,7 @@ def collect(name,rid):
         except Exception as e:
             gap(ref,e)
             continue
+        log=re.sub(r'\x1b\[[0-9;]*m','',log).replace('\r\n','\n')
         log=re.sub(r'^\S+Z ','',log,flags=re.M)
         meta['verified']=bool(re.search('^'+sha+'$',log,re.M))
         if not meta['verified']:
@@ -48,7 +53,7 @@ def collect(name,rid):
         meta['baseline_logged']=cfg['baseline'] in log
         stage=''
         for line in log.splitlines():
-            line=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
+            line=line.strip()
             if 'android.sh 35 ' in line: stage='api35'
             if 'android.sh 34 ' in line: stage='api34'
             if line.startswith('TRACE '):
@@ -128,4 +133,8 @@ report['unique_groups']=len(groups)
 report['groups_by_category']=Counter(k[0] for k in groups)
 Path('qa-report.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
 print('Evidence groups',len(groups),'collection gaps',len(report['gaps']))
+print('Verified jobs',sum(j.get('verified',False) for s in report['sources'].values() for j in s['jobs'].values()))
+print('Review groups, not confirmed bugs',dict(report['groups_by_category']))
+print('Road counts',json.dumps(report['road_counts'],sort_keys=True))
+for item in report['gaps']: print('Gap',item['source'],repr(item['error']))
 if report['gaps']:raise SystemExit(1)
