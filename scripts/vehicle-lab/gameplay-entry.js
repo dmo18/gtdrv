@@ -5,7 +5,7 @@
 // part of the production bundle.
 import '../../src/main.js';
 import { createVehicle } from '../../src/entities/vehicle.js';
-import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey } from '../../src/render/vehiclemesh.js';
+import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey, LAB_STATS } from '../../src/render/vehiclemesh.js';
 import { authoredParts } from '../../src/render/authored.js';
 
 const G = () => window.__rw;
@@ -78,7 +78,7 @@ function report() {
     const lab = labEntry(v.spec);
     // Which geometry the body slot holds: the generated model (or its reduction) or the procedural donor.
     const body = lvl === 'distant' ? ud.far.geometry : lvl === 'medium' ? ud.bodyMid.geometry : ud.body.geometry;
-    const source = parts && body === parts.body ? 'generated-full' : lab && (body === lab.near || body === lab.mid || body === lab.far) ? 'generated-lod' : 'procedural';
+    const source = parts && body === parts.body ? 'generated-full' : lab && (body === lab.near || body === lab.mid || body === lab.low || body === lab.far) ? 'generated-lod' : 'procedural';
     out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, materials: [...new Set(shown.map((x) => x.mat))] });
   }
   return out;
@@ -135,6 +135,16 @@ window.__lab = {
       head: ud.headState, finite: Number.isFinite(v.x) && Number.isFinite(v.heading),
     };
   },
+  // State after n more frames with the keys the caller holds.
+  steps(n, siren = false) {
+    const g = G(), v = cars[0], ud = v.mesh.userData, o = cars[1];
+    if (siren) v.siren = true;
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+    g.draw(1, 1 / 60);
+    return { x: v.x, z: v.z, heading: v.heading, speed: v.speed, health: v.health, brake: !!ud.brakeOn, reverse: !!ud.reverseOn,
+      head: ud.headState, siren: !!ud.sirenOn, hero: !!ud.heroOn, otherMoved: o ? Math.hypot(o.x - o.px0, o.z - o.pz0) : 0, otherHealth: o ? o.health : null };
+  },
+  markOthers() { for (const v of cars) { v.px0 = v.x; v.pz0 = v.z; } },
   exit() {
     const g = G();
     g.exitVehicle();
@@ -147,6 +157,7 @@ window.__lab = {
   draw() { for (let i = 0; i < 3; i++) G().draw(1, 0.25); return report(); },
   stats() {
     const i = G().renderer.info.render;
-    return { calls: i.calls, tris: i.triangles };
+    const m = performance.memory;
+    return { calls: i.calls, tris: i.triangles, lodBuilt: LAB_STATS.built, lodMs: Math.round(LAB_STATS.ms), heapMB: m ? Math.round(m.usedJSHeapSize / 1048576) : null, bootMs: window.__rwStartMs || null };
   },
 };

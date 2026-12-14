@@ -138,4 +138,5 @@ export function lodTris(m) {
 
 // Targets (triangles): the medium level stands in for the full model past
 // the hero slot, the distant one past FLEET_L2_M.
-export const LAB_MID_TRIS = 5200, LAB_LOW_TRIS = 2400, LAB_FAR_TRIS = 1000, LAB_WHEEL_TRIS = 420;
+// Budgets (docs: 40 parked cars stay inside Low 120k / Normal 330k scene triangles).
+export const LAB_NEAR_TRIS = 5200, LAB_MID_TRIS = 2600, LAB_LOW_TRIS = 1000, LAB_FAR_TRIS = 500, LAB_WHEEL_TRIS = 420;

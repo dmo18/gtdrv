@@ -16,8 +16,9 @@ export const short=(text,max=160)=>String(text??'').trim().split('\n')[0].slice(
 export function displayName(id,name){
   const source=(name||'').trim();
   if(source && source!==source.toLowerCase()) return source;
+  // Trim suffixes (GT, XL, RS...) stay upper case; other words are capitalized.
   return (source||id).split(/[-\s]+/).filter(Boolean)
-    .map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
+    .map(w=>/^(gt|gts|gtx|gti|rs|ss|st|sx|xl|xlt|xt|lx|ex|se|le|sl|slx|r\/t|v6|v8|v12)$/i.test(w)?w.toUpperCase():w[0].toUpperCase()+w.slice(1)).join(' ');
 }
 
 // Brand palette from the Palmjacked brand kit: turquoise, coral, sunset orange, yellow, deep purple (body tone).

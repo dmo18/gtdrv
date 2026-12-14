@@ -483,9 +483,9 @@ for end in [-1,1]:
         if cfg.get('fascia')=='modern':
             # Modern muscle identity: a chrome frame round the radiator and a lit
             # bar joining the head lamps across its top (the sports car has neither).
-            for y in [.205,.395]: band(-.66,.66,y,.018,metal,.03)
-            for sign in [-1,1]: band(*sorted([.64*sign,.68*sign]),.3,.208,metal,.03)
-            band(-.31,.31,.418,.016,light,.032,'lamps')
+            for y in [.205,.395]: band(-.67,.67,y,.026,metal,.03)
+            for sign in [-1,1]: band(*sorted([.63*sign,.69*sign]),.3,.216,metal,.03)
+            band(-.34,.34,.425,.026,light,.034,'lamps')
         continue
     if front and sports:
         for sign in [-1,1]:
@@ -688,6 +688,10 @@ for s in [-1,1]:
         x0,x1=-L+SEC['corner']*.8,rear-.06
         mid=(x0+x1)/2
         box([mid,hood(mid,s*half(mid)*.93)+.012,s*(half(mid)-.045)],[x1-x0,.03,.07],trim)
+        # Cab back: a rack frame above the bed's front wall keeps cab and bed apart.
+        xr=rear-.1
+        box([xr,belt(xr)+.11,0],[.04,.22,2*half(xr)*.84],trim)
+        box([xr,belt(xr)+.235,0],[.07,.035,2*half(xr)*.9],trim)
     if suv and not acc.get('bed'):
         # Roof rails span the roof panel on any cabin length.
         span=front-back

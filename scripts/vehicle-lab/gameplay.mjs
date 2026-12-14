@@ -108,15 +108,30 @@ if (process.argv.includes('--scene')) {
   // Entry, throttle, wheels and exit for every car (the simulation runs here).
   const { page, errors, at } = await open(1);
   report.drive = [];
-  for (const id of ids) {
-    await page.evaluate((p) => { window.__lab.place(p); window.__lab.level('auto'); }, [{ id, x: at.x, z: at.z, heading: at.heading }]);
-    const inCar = await page.evaluate(() => window.__lab.enter());
-    await page.keyboard.down('ArrowUp');
-    const r = await page.evaluate(() => window.__lab.drive(150));
-    await page.keyboard.up('ArrowUp');
-    const out = await page.evaluate(() => window.__lab.exit());
-    report.drive.push({ id, inCar, out, ...r });
-    if (!inCar || !out || r.moved < 3 || !r.wheelsTurned || !r.finite || !r.hero) fail.push(`${id} drive: ${JSON.stringify(r)}`);
+  const ev = (f, ...a) => page.evaluate(f, ...a);
+  const hold = async (keys, n, siren) => { for (const k of keys) await page.keyboard.down(k); const r = await ev(([m, sr]) => window.__lab.steps(m, sr), [n, !!siren]); for (const k of keys) await page.keyboard.up(k); return r; };
+  const all = [...ids, ...(process.argv.includes('--donors') ? [...new Set(ids.map((id) => LAB_FLEET[id].base))] : [])];
+  for (const hour of [13, 22]) {
+    await ev((h) => window.__lab.hour(h), hour);
+    for (const id of all) {
+      // The car, and a parked production sedan 16 m ahead to drive into.
+      const ahead = grid(at, 16, 0);
+      await ev((p) => { window.__lab.place(p); window.__lab.level('auto'); window.__lab.markOthers(); }, [{ id, x: at.x, z: at.z, heading: at.heading }, { id: 'sedan', ...ahead, heading: at.heading }]);
+      const inCar = await ev(() => window.__lab.enter());
+      const s0 = await ev(() => window.__lab.steps(1));
+      const go = await hold(['ArrowUp'], 150);
+      const brake = await hold(['ArrowDown'], 20);
+      await hold([], 120);
+      const rev = await hold(['ArrowDown'], 120);
+      const steer = await hold(['ArrowDown', 'ArrowLeft'], 60, LAB_FLEET[id]?.base === 'police' || id === 'police');
+      const out = await ev(() => window.__lab.exit());
+      const r = { id, hour, inCar, out, moved: Math.hypot(go.x - s0.x, go.z - s0.z), hitOther: go.otherMoved > 0.05 || go.otherHealth < 1000 || go.health < s0.health,
+        braked: brake.brake && brake.speed < go.speed, reversed: rev.speed < -0.5 && rev.reverse, steered: Math.abs(steer.heading - rev.heading) > 0.05,
+        headlights: go.head, siren: steer.siren, hero: go.hero, finite: [go.x, rev.x, steer.heading].every(Number.isFinite) };
+      report.drive.push(r);
+      const lab = !!LAB_FLEET[id];
+      if (!inCar || !out || r.moved < 3 || !r.braked || !r.reversed || !r.steered || !r.finite || (lab && !r.hero) || ((LAB_FLEET[id]?.base === 'police' || id === 'police') && !r.siren)) fail.push(`${id} ${hour}h drive: ${JSON.stringify(r)}`);
+    }
   }
   report.errors.push(...errors);
   await page.close();

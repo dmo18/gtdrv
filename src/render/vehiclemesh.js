@@ -25,7 +25,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 export const GLASS_ORDER = 1;
 import { authoredParts, authoredVersion, withShadow } from './authored.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
-import { clusterLod, LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS, LAB_WHEEL_TRIS } from './lablod.js';
+import { clusterLod, LAB_NEAR_TRIS, LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS, LAB_WHEEL_TRIS } from './lablod.js';
 import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
@@ -281,6 +281,7 @@ export function labEntry(spec) {
   if (!model) return null;
   let l = labCache.get(key);
   if (l && l.model === model) return l;
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   const e = specEntry(spec), a = e.anchors;
   const at = [{ x: a.ax, y: a.wr, z: a.az }, { x: -a.ax, y: a.wr, z: a.az }, { x: a.ax, y: a.wr, z: -a.az, flip: true }, { x: -a.ax, y: a.wr, z: -a.az, flip: true }];
   const body = labPart(model.body), glass = labPart(model.glass), lamps = labPart(model.lamps, { lamps: true });
@@ -290,7 +291,7 @@ export function labEntry(spec) {
   noGlass.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1));
   l = {
     model,
-    near: labGeometry(clusterLod([body, glass], LAB_MID_TRIS)),
+    near: labGeometry(clusterLod([body, glass], LAB_NEAR_TRIS)),
     wheel: labGeometry(clusterLod([labPart(model.wheel)], LAB_WHEEL_TRIS)),
     glass: withShadow(noGlass, e.glass),
     lamps: model.lamps,
@@ -300,8 +301,12 @@ export function labEntry(spec) {
     far: labGeometry(clusterLod(all, LAB_FAR_TRIS)),
   };
   labCache.set(key, l);
+  if (t0) LAB_STATS.ms += performance.now() - t0;
+  LAB_STATS.built++;
   return l;
 }
+// Load-time cost of the reductions (tools: the gameplay lab reports it).
+export const LAB_STATS = { built: 0, ms: 0 };
 
 function applyHero(ud, on) {
   if (ud.heroOn === on && ((!on && !ud.labSpec) || ud.heroVer === authoredVersion()) && (!ud.labSpec || ud.labLow === !heroOk)) return;
@@ -512,6 +517,9 @@ export const FLEET_L0_M = 20, FLEET_L2_M = 60, FLEET_HIDE_M = 170, FLEET_L0_MAX 
 // (scripts/seen/cars.mjs reads them back).
 export const FLEET_L0_TIER_M = Object.freeze([FLEET_L0_M, 28, 34]);
 export const FLEET_L0_TIER_MAX = Object.freeze([1, 5, 6]);
+// Medium-level (L1) car count by tier beyond the L0 ones (graphics.js adaptive far radius), and the nearest that radius goes.
+export const FLEET_L1_TIER_MAX = Object.freeze([4, 10, 16]);
+export const FLEET_L1_MIN_M = Object.freeze([18, 24, 24]);
 
 // A car is never drawn in part (owner report: wheels first, then a car
 // around them; in the game a car turned up whole at the hide distance and
