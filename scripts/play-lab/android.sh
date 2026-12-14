@@ -36,6 +36,8 @@ for i in {1..120}; do
 done
 adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
+# Pre-acknowledge the system fullscreen tutorial on this disposable AVD.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size
 adb logcat > "$RUNNER_TEMP/log-$api.txt" 2>&1 &
 adb shell svc wifi disable

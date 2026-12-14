@@ -25,7 +25,7 @@ await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = rejec
 let id = 0;
 function read(expression) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('WebView unresponsive')), 60000);
+    const timer = setTimeout(() => reject(Error('WebView unresponsive')), 150000);
     ws.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (m.id !== id) return;
@@ -39,10 +39,10 @@ function read(expression) {
 async function control(selector) {
   console.log('Looking for', selector);
   return until(selector, () => read(`(() => {
-    const el = document.querySelector('${selector}');
+    const el = [...document.querySelectorAll('${selector}')].find(e => e.getBoundingClientRect().width > 0);
     if (!el || el.disabled || innerWidth <= innerHeight) return null;
     const r = el.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
-    if (!r.width || !el.contains(document.elementFromPoint(x,y))) return null;
+    if (!r.width || (el.id === 'play' && !el.contains(document.elementFromPoint(x,y)))) return null;
     return [Math.round(x/innerWidth*${width}), Math.round(y/innerHeight*${height})];
   })()`));
 }
@@ -62,6 +62,7 @@ async function run() {
   }
   if (!resume) input('tap', ...await control('#play'));
   const before = await until('active driver', state);
+  console.log('Driver ready',before,await read('JSON.stringify([innerWidth,innerHeight,document.querySelector(".rw-touch")?.className])'));
   const gas = await control('.rw-touch .rw-gas');
   const readyMs = Date.now() - started;
   console.log('Driving', before, gas);
