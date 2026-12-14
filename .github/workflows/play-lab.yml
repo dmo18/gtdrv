@@ -30,9 +30,10 @@ jobs:
       - name: Gameplay regression
         run: npm run test:ci
       - name: Seeded Miami drive
+        if: ${{ !cancelled() }}
         run: |
-          node scripts/longdrive.mjs --region miami-beach --km 5 --seed 1 --json drive.json
-          node -e "const r=require('./drive.json'); console.log(r.summary); if (!r.summary['miami-beach'] || r.glitches.length) process.exit(1)"
+          node scripts/longdrive.mjs --mesh --km 82 --seed 1 --json drive.json
+          node -e "const r=require('./drive.json'); const runs=Object.values(r.summary).flatMap(x=>x.runs), km=runs.reduce((a,b)=>a+b.km,0); console.log('ROAD',km,runs.length,JSON.stringify(Object.entries(r.summary).map(([k,v])=>[k,v.counts])),JSON.stringify(r.glitches.slice(0,2))); if (runs.length!==10 || km<500 || r.glitches.length) process.exit(1)"
       - if: failure() && hashFiles('drive.json') != ''
         uses: actions/upload-artifact@v6
         with:
@@ -41,6 +42,40 @@ jobs:
           retention-days: 1
       - if: always()
         run: echo "Gameplay and Miami drive • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+  browser:
+    if: ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        id: install
+      - name: smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 4
+        run: node scripts/smoke.mjs --extra
+      - name: offline-test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 4
+        run: node scripts/offline-test.mjs
+      - name: map-test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 4
+        run: node scripts/map-test.mjs
+      - name: menu-test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 4
+        run: node scripts/menu-test.mjs
+      - name: ui-test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 9
+        run: node scripts/ui-test.mjs
   android:
     env:
       PLAY_LAB_MODE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay')) && 'drive' || 'setup' }}
