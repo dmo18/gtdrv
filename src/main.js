@@ -313,6 +313,9 @@ async function startUp() {
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
   setTimeout(() => loadAuthored(), 0);
+  // Web preview builds only (scripts/asset-lab/live.mjs): the generated-vehicle picker.
+  /* global __PREVIEW__ */
+  if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__) import('./ui/labpicker.js').then((m) => { window.__labPicker = m.mountLabPicker(game); });
   // The brand line under the wordmark (the map button names the place).
   msg.textContent = 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.

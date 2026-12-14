@@ -60,7 +60,8 @@ const jsonParsePlugin = {
 // outDir lets the Android wrapper build into a clean folder (build/web)
 // instead of dist/, which test scripts also write screenshots into.
 // entry: another page module in place of src/main.js (the vehicle gameplay lab).
-export async function buildGame({ minify = true, prod = minify, outDir = defaultDist, entry = join(root, 'src/main.js') } = {}) {
+// preview: the web preview build (generated-vehicle picker); version: shown in place of package.json's.
+export async function buildGame({ minify = true, prod = minify, outDir = defaultDist, entry = join(root, 'src/main.js'), preview = false, version = pkgVersion } = {}) {
   const dist = outDir;
   await mkdir(dist, { recursive: true });
   // Old lazy chunks would otherwise pile up (and be listed for offline use).
@@ -76,7 +77,7 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     splitting: true,
     outdir: dist,
     chunkNames: 'chunk-[hash]',
-    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
+    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(version), __PREVIEW__: String(!!preview) },
     // The map data files ship as JSON.parse of one string, not as a JS
     // object literal: V8 parses JSON about twice as fast (a region's 0.85 MB
     // file: 13 ms against 24 ms in node; a slow phone saves several times
@@ -95,11 +96,11 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     minify,
     sourcemap: false,
     outdir: dist,
-    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(pkgVersion) },
+    define: { __PROD__: String(prod), __VERSION__: JSON.stringify(version), __PREVIEW__: 'false' },
     logLevel: 'warning',
   });
   // The splash screen shows the version from package.json.
-  const html = (await read(join(root, 'src/index.html'), 'utf8')).replaceAll('{{VERSION}}', pkgVersion);
+  const html = (await read(join(root, 'src/index.html'), 'utf8')).replaceAll('{{VERSION}}', version);
   await writeFile(join(dist, 'index.html'), html);
   await cp(join(root, 'public'), dist, { recursive: true });
   await writeServiceWorker(dist);
