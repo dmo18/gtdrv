@@ -40,7 +40,7 @@ dark=(2,[.006,.008,.012])
 trim=(2,[.028,.033,.043])
 metal=(3,[.74,.75,.78])
 rim=(6,cfg['alloy'])
-glass=(4,[.009,.017,.024])
+glass=(4,[.04,.065,.08])
 light=(8,[1]*3)
 rubber=(5,[.012,.013,.016])
 red=(2,[.55,.018,.006])
@@ -141,7 +141,13 @@ def hood(x,z):
     return belt(x)+.055+(.03+.035*muscle)*bell(t,.39)+.033*bell(t-.73,.13)-.12*max(0,t-.76)
 base=cfg['sill']
 bedFloor=cfg['belt']-cfg['accessories']['bed'] if isinstance(cfg.get('accessories',{}).get('bed'),(int,float)) and cfg['accessories']['bed'] is not True else None
-R=r+.043
+SECTION={
+    'classic':dict(bow=.06,bump=.03,rim=.76,archGap=.034,tuck=.085,swell=.02,fenderF=.055,fenderR=.075,lip=.022,crease=.86,roll=.05,endTuck=.08,rake=0.07,corner=.32),
+    'exotic':dict(bow=.07,bump=.02,rim=.8,archGap=.03,tuck=.09,swell=.014,fenderF=.05,fenderR=.09,lip=.016,crease=.84,roll=.06,endTuck=.09,rake=0.09,corner=.4),
+    'utility':dict(bow=.045,bump=.035,rim=.64,archGap=.05,tuck=.055,swell=.012,fenderF=.05,fenderR=.05,lip=.04,crease=.9,roll=.03,endTuck=.06,rake=0.05,corner=.26),
+}
+SEC={**SECTION[family],**cfg.get('body',{})}
+R=r+SEC['archGap']
 xs=sorted(set([L-.048,L-.125,-L+.048,-L+.125]+([-L+.1,-L+.12,cfg['cabin'][0]-.08,cfg['cabin'][0]-.06] if bedFloor is not None else [])+np.linspace(-L,L,n+1).tolist()+[s*ax+R*math.cos(a) for s in (-1,1) for a in np.linspace(0,math.pi,n//2+1)]))
 if tuned:
     xs=sorted(set(xs+[s*(ax+d*(R+.033)) for s in [-1,1] for d in [-1,1]]))
@@ -153,12 +159,6 @@ def foot(x):
 # The outward offset from the plan width is a sum of smooth, family-tuned terms:
 # rocker tuck-under, lower-body swell, front fender and rear haunch bulges centred
 # over each axle, a flared arch lip, a defined shoulder crease and the roll into the deck.
-SECTION={
-    'classic':dict(tuck=.085,swell=.02,fenderF=.055,fenderR=.075,lip=.022,crease=.86,roll=.05,endTuck=.08,rake=0.07,corner=.32),
-    'exotic':dict(tuck=.09,swell=.014,fenderF=.05,fenderR=.09,lip=.016,crease=.84,roll=.06,endTuck=.09,rake=0.09,corner=.4),
-    'utility':dict(tuck=.055,swell=.012,fenderF=.05,fenderR=.05,lip=.04,crease=.9,roll=.03,endTuck=.06,rake=0.05,corner=.26),
-}
-SEC={**SECTION[family],**cfg.get('body',{})}
 SECT=[0,.08,.2,.36,.52,.66,.78,SEC['crease'],.95,1]
 def smooth(a,b,t):
     u=min(1,max(0,(t-a)/(b-a)))
@@ -297,7 +297,9 @@ for end in [-1,1]:
     fk=half(x)/plan(x)
     def face(z,y,lift=0,raw=False):
         z=z if raw else z*fk
-        return [bend(x,z,y)+end*lift,y,z]
+        f=min(1,abs(z)/w)
+        sculpt=SEC['bow']*(.2-f*f)+SEC['bump']*(math.exp(-((y-base-.2)/.085)**2)*(1-f**4)-.6)
+        return [bend(x,z,y)+end*(lift+sculpt),y,z]
     def panel(points,mat,lift=.01,dst='body'):
         grid([[face(z,lo,lift) for z,lo,hi in points],[face(z,hi,lift) for z,lo,hi in points]],mat,end>0,dst)
     def band(z0,z1,y,thick,mat,lift=.01,dst='body',slope=0):
@@ -488,20 +490,48 @@ for end in [-1,1]:
             band(a,b,.278,.157,dark,.023)
             for y in [.245,.282,.319]: band(a,b,y,.011,trim,.029)
     if front and suv:
-        band(-.51,.51,.783,.597,bright)
-        band(-.483,.483,.733,.60,dark,.016)
-        for z in np.linspace(-.457,.457,bars):
-            band(z-.008,z+.008,.732,.532,bright,.023)
-        band(-.068,.068,.756,.134,trim,.029)
-        band(-.04,.04,.756,.061,gold,.032)
-    if front and suv:
-        band(-.91,.91,.383,.043,bright,.024)
-        band(-.81,.81,.321,.052,dark,.022)
-        for sign in [-1,1]:
-            a,b=sorted([.56*sign,.875*sign])
-            band(a,b,.637,.332,dark,.018)
-            for y in [.524,.606,.688,.77]: band(a,b,y,.02,trim,.024)
-            band(a,b,.783,.017,light,.027,'lamps')
+        top=hood(x,0)-.03
+        if bedFloor is not None:
+            # Pickup: tall framed grille with two heavy bars, stacked lamps with a C-shaped
+            # light guide, and a full-width steel bumper with a dark centre step.
+            g0,g1=base+.2,top
+            band(-.6,.6,(g0+g1)/2,g1-g0,bright,.012)
+            band(-.54,.54,(g0+g1)/2,g1-g0-.07,dark,.018)
+            for y in np.linspace(g0+.12,g1-.12,6): band(-.53,.53,y,.012,trim,.022)
+            for y in [g0+(g1-g0)*.36,g0+(g1-g0)*.68]: band(-.56,.56,y,.06,bright,.03)
+            for sign in [-1,1]:
+                a,b=sorted([.62*sign,.88*sign])
+                band(a,b,top-.15,.24,dark,.014)
+                for y in [top-.09,top-.2]:
+                    band(*sorted([.65*sign,.84*sign]),y,.075,metal,.02)
+                    band(*sorted([.68*sign,.81*sign]),y,.05,light,.026,'lamps')
+                band(*sorted([.855*sign,.875*sign]),top-.15,.22,light,.03,'lamps')
+            band(-.92,.92,base+.08,.12,metal,.03)
+            band(-.36,.36,base+.08,.05,dark,.036)
+            for sign in [-1,1]: box([x+.035,base+.04,sign*.5],[.05,.04,.05],red)
+        else:
+            # SUV: wide low grille with three chrome blades, a light bar that joins slim
+            # corner headlamps, and a body-colour bumper over a dark intake and skid plate.
+            g0,g1=base+.27,top-.08
+            band(-.62,.62,(g0+g1)/2,g1-g0,bright,.012)
+            band(-.58,.58,(g0+g1)/2,g1-g0-.05,dark,.018)
+            for y in np.linspace(g0+.08,g1-.08,3): band(-.58,.58,y,.045,bright,.026)
+            band(-.07,.07,(g0+g1)/2,.09,trim,.032)
+            band(-.86,.86,top-.035,.022,light,.03,'lamps')
+            for sign in [-1,1]:
+                a,b=sorted([.63*sign,.89*sign])
+                band(a,b,top-.1,.12,dark,.014)
+                band(*sorted([.66*sign,.86*sign]),top-.1,.075,metal,.02)
+                band(*sorted([.7*sign,.82*sign]),top-.1,.045,light,.026,'lamps')
+                panel([(z,base+.15,base+.2) for z in np.linspace(*sorted([.68*sign,.8*sign]),5)],light,.02,'lamps')
+            band(-.6,.6,base+.12,.13,dark,.02)
+            band(-.32,.32,base+.04,.05,metal,.024)
+    if not front and suv:
+        # Tailgate: chrome handle bar between the lamps, plate recess, dark bumper and step.
+        top=hood(x,0)-.03
+        band(-.5,.5,top-.16,.035,bright,.016)
+        band(-.86,.86,base+.12,.15,dark,.008)
+        band(-.4,.4,base+.2,.03,metal,.012)
     if front and muscle:
         band(-.846,.846,h-.084,.268,metal)
         band(-.832,.832,h-.084,.245,dark,.016)
@@ -515,6 +545,28 @@ for end in [-1,1]:
         band(-.196,.196,h-.316,.097,metal,.014)
     if front and sports:
         band(-.314,.314,.437,.027,trim,.019)
+    fascia=cfg.get('fascia')
+    if front and fascia:
+        # Design-specific front identity laid over the shared nose.
+        top=hood(x,0)-.03
+        if fascia=='executive':
+            # Wide, low horizontal grille under a chrome light bar (no upright radiator).
+            g0,g1=base+.2,base+.44
+            band(-.64,.64,(g0+g1)/2,g1-g0,metal,.034)
+            band(-.61,.61,(g0+g1)/2,g1-g0-.035,dark,.04)
+            for y in np.linspace(g0+.05,g1-.05,4): band(-.6,.6,y,.016,metal,.044)
+            band(-.84,.84,top-.03,.02,metal,.03)
+        elif fascia=='hatch':
+            band(-.3,.3,top-.1,.05,dark,.034)
+            panel([(z,base+.06,base+.3-.12*abs(z)) for z in np.linspace(-.62,.62,13)],dark,.034)
+            for y in [base+.12,base+.2]: band(-.55,.55,y,.012,trim,.04)
+            for sign in [-1,1]: band(*sorted([.66*sign,.8*sign]),base+.15,.035,light,.04,'lamps')
+        elif fascia=='modern':
+            # Full-width dark slot between the lamps with chrome edges and a lower blade.
+            y=base+.36
+            band(-.56,.56,y,.13,dark,.052)
+            for dy in [-.072,.072]: band(-.58,.58,y+dy,.012,metal,.056)
+            band(-.5,.5,base+.06,.05,dark,.034)
     if front and muscle:
         band(-.854,.854,.559,.043,metal,.031)
     for side in [-1,1]:
@@ -692,7 +744,7 @@ if sports and not kit and cfg.get('wing',True): box([-L+.214,heel+.074,0],[.176,
 def turn(profile,mat,segments=None):
     t=np.linspace(0,math.tau,(segments or n)+1)
     grid([np.stack([r*a*np.cos(t),r*a*np.sin(t),tw*b+0*t],1) for a,b in profile],mat,True,'wheel')
-turn([(.73,.47),(.81,.51),(.925,.498),(.987,.42),(1,.30),(1,-.34),(.965,-.437),(.78,-.486)],rubber)
+turn([(SEC['rim']-.05,.47),(SEC['rim']+.03,.51),(.925,.498),(.987,.42),(1,.30),(1,-.34),(.965,-.437),(.78,-.486)],rubber)
 turn([(.675,-.43),(.675,.417),(.707,.49),(.747,.507),(.777,.484)],rim)
 turn([(.745,.51),(.768,.51)],metal)
 turn([(.01,.24),(.612,.24),(.632,.218)],(6,[.165]*3))
@@ -752,6 +804,15 @@ if wheel!='stock':
     box([-.47*r,.03*r,.386*tw],[r*.05,r*.32,.012*tw],metal,'wheel',-.09)
 else:
     box([-.45*r,.03*r,.31*tw],[r*.192,r*.57,.101*tw],red,'wheel')
+# Cabin silhouettes seen through the tinted glass: dash, front seats, rear bench.
+seat=(2,[.02,.018,.017])
+box([screen-.18,belt(screen)+.02,0],[.32,.09,2*half(screen)*.78],dark)
+xs0=front-(front-back)*.3 if front-back>.6 else back+.1
+for z in [-.36,.36]:
+    box([xs0,belt(xs0)+.1,z],[.1,.42,.42],seat)
+    box([xs0-.02,belt(xs0)+.36,z],[.08,.1,.22],seat)
+if front-back>1.3:
+    box([xs0-.85,belt(xs0-.85)+.08,0],[.1,.36,2*half(xs0-.85)*.72],seat)
 # Bedliner: the open bed floor becomes dark textured trim so it reads as a cargo bed.
 if bedFloor is not None:
     P=np.array(model['body']['position']).reshape(-1,3)
@@ -771,6 +832,10 @@ if liv:
     C[paintMask&~door]*=np.array(liv['dark'])
     C[paintMask&stripe]=np.array(liv['roof'])
     model['body']['color']=C.ravel().tolist()
+# Scale every non-rubber wheel part to the family rim radius (taller sidewalls on trucks).
+WP=np.array(model['wheel']['position']).reshape(-1,3)
+WP[np.array(model['wheel']['cls'])!=5,:2]*=SEC['rim']/.777
+model['wheel']['position']=WP.ravel().tolist()
 extent=max(abs(x) for x in model['body']['position'][2::3])
 assert .94<extent/W<1.06
 for key,part in model.items():

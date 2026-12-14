@@ -88,7 +88,8 @@ export async function runVehicle(id, reference, batchDir) {
   report.blenderStamp=stamp; report.blenderVersion=version;
   const candidate=JSON.parse(read(path('candidate.json')));
   const {head,bytes}=packParts(candidate), b64=Buffer.from(bytes).toString('base64');
-  if(cfg.openRoof) head.parts.glass.opacity=.34;
+  // Tinted see-through glass shows the cabin silhouettes; open roofs keep their clear screen.
+  head.parts.glass.opacity=cfg.openRoof?.34:(cfg.glassOpacity??.78);
   const decoded=decodeModel(head,b64);
   let tris=0;
   for(const [name,g] of Object.entries(decoded)){

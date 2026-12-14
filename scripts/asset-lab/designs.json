@@ -56,7 +56,8 @@
     "projectors": 2,
     "grilleDepth": 0.04,
     "satinHood": false
-   }
+   },
+   "fascia": "modern"
   },
   "targets": {
    "hood": [
@@ -133,7 +134,8 @@
    "sweep": 0.12,
    "performance": null,
    "sideVent": false,
-   "wing": false
+   "wing": false,
+   "fascia": "executive"
   },
   "targets": {
    "deck": [
@@ -253,7 +255,8 @@
    "sweep": 0.15,
    "performance": null,
    "sideVent": false,
-   "wing": false
+   "wing": false,
+   "fascia": "hatch"
   },
   "targets": {
    "hood": [
