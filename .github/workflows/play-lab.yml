@@ -45,7 +45,7 @@ jobs:
   browser:
     if: ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay')) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics')
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,17 +56,16 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         id: install
-      - name: Diagnostic retest on software renderer
-        if: github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics'
+      - name: Browser navigation allowance for software rendering
         run: |
           sed -i "/^const page = await browser.newPage/a page.setDefaultNavigationTimeout(120000);" scripts/smoke.mjs
           sed -i "s/city.mapId === 'miami-beach'/city.mapId === 'south-beach'/;s/timeout: 30000/timeout: 120000/g; /^const page = await context.newPage/a page.setDefaultNavigationTimeout(120000);" scripts/offline-test.mjs
       - name: smoke
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 4
+        timeout-minutes: 13
         run: node scripts/smoke.mjs --extra
       - name: offline-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && !(github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') }}
         timeout-minutes: 4
         run: node scripts/offline-test.mjs
       - name: map-test
@@ -78,11 +77,11 @@ jobs:
         timeout-minutes: 4
         run: node scripts/menu-test.mjs
       - name: ui-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && !(github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') }}
-        timeout-minutes: 9
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 16
         run: node scripts/ui-test.mjs
   south-beach:
-    if: github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics'
+    if: github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

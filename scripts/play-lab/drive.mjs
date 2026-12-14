@@ -39,11 +39,16 @@ function read(expression) {
 async function control(selector) {
   console.log('Looking for', selector);
   return until(selector, () => read(`(() => {
-    const el = [...document.querySelectorAll('${selector}')].find(e => e.getBoundingClientRect().width > 0);
-    if (!el || el.disabled || innerWidth <= innerHeight) return null;
-    const r = el.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
-    if (!r.width || (el.id === 'play' && !el.contains(document.elementFromPoint(x,y)))) return null;
-    return [Math.round(x/innerWidth*${width}), Math.round(y/innerHeight*${height})];
+    if (innerWidth <= innerHeight) return null;
+    for (const el of document.querySelectorAll('${selector}')) {
+      if (el.disabled) continue;
+      const r = (el.querySelector('.rw-face') || el).getBoundingClientRect();
+      const x = (Math.max(0,r.left)+Math.min(innerWidth,r.right))/2;
+      const y = (Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;
+      if (!r.width || !r.height || x<=0 || y<=0 || x>=innerWidth || y>=innerHeight || !el.contains(document.elementFromPoint(x,y))) continue;
+      return [Math.round(x/innerWidth*${width}), Math.round(y/innerHeight*${height})];
+    }
+    return null;
   })()`));
 }
 const input = (...args) => execFileSync('adb', ['shell','input',...args.map(String)], { timeout: 20000 });
@@ -61,7 +66,11 @@ async function run() {
     return;
   }
   if (!resume) input('tap', ...await control('#play'));
-  const before = await until('active driver', state);
+  const first = await until('active driver', state);
+  const before = await until('running clock before input', async () => {
+    const s = await state();
+    return s && s.time > first.time && s;
+  });
   console.log('Driver ready',before,await read('JSON.stringify([innerWidth,innerHeight,document.querySelector(".rw-touch")?.className])'));
   const gas = await control('.rw-touch .rw-gas');
   const readyMs = Date.now() - started;
@@ -75,7 +84,7 @@ async function run() {
   if (!(distance >= 3 && after.speed > 0.5)) throw Error('No drive ' + JSON.stringify({before,after,gas}));
   const brake = await control('.rw-touch .rw-brake');
   input('swipe', ...brake, ...brake, 2000);
-  const end = await state();
+  const end = await until('brake tick',async()=>{ const s=await state();return s && s.time>after.time && s; },60);
   if (!end || !(end.time > after.time)) throw Error('Simulation stalled during brake');
   if (!(Math.abs(end.speed) < Math.abs(after.speed))) throw Error('Brake did not reduce speed ' + JSON.stringify({after,end}));
   const result = { resume, readyMs, distance, speed:after.speed, brakeSpeed:end.speed };
