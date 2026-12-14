@@ -100,6 +100,9 @@ def ramp(t):
 def bell(x,w): return math.exp(-(x/w)**2)
 def flare(x): return bell(abs(x)-ax,.58)
 def half(x):
+    u=ramp((abs(x)-L+SEC['corner'])/SEC['corner'])
+    return plan(x)-SEC['corner']*.5*(1-math.sqrt(max(0,1-u*u)))-PAD
+def plan(x):
     if kit:
         return W-.009-cfg['waist']*(1-flare(x))-.074*ramp((abs(x)-ax-.18)/(L-ax-.18))
     return W-.009-cfg['waist']*(1-flare(x))-.045*ramp((abs(x)-ax-.2)/(L-ax-.2))
@@ -109,7 +112,12 @@ def belt(x):
         return (cfg['belt']+cfg['crown']*flare(x)+.096*ramp(-x/1.33)
                 -cfg['fall']*ramp((x-.8)/(L-.8))-.021*roll(x))
     return -roll(x)*(.064 if sports else .038)+cfg['belt']+cfg['crown']*flare(x)-cfg['fall']*ramp((x-.63)/(L-.63))+.058*ramp(-x/1.3)
-def bend(x,z):
+def bend(x,z,y=None):
+    # Profile rake: bumpers roll back above and below their centre line near both ends.
+    if y is not None:
+        x-=math.copysign(SEC['rake']*((y-.5*(cfg['sill']+cfg['belt']))/.45)**2*ramp((abs(x)-L+.45)/.45),x)
+    return bend0(x,z)
+def bend0(x,z):
     if tuned:
         return x-math.copysign(cfg['sweep']*(abs(z)/W)**2*ramp((abs(x)-ax-R)/(L-ax-R)),x)
     return x-math.copysign(cfg['sweep']*(abs(z)/W)**3*ramp((abs(x)-ax-.36)/(L-ax-.36)),x)
@@ -140,21 +148,56 @@ if tuned:
 def foot(x):
     d=abs(abs(x)-ax)
     return r+math.sqrt(max(0,R**2-d**2)) if d<=R+.00001 else base+(r-base)*ramp(1-(d-R)/.032)
+# Cross-section body (V7). Each longitudinal station is a sculpted section from the
+# rocker (t=0, on the sill or the arch lip) to the shoulder roll (t=1, meeting the deck).
+# The outward offset from the plan width is a sum of smooth, family-tuned terms:
+# rocker tuck-under, lower-body swell, front fender and rear haunch bulges centred
+# over each axle, a flared arch lip, a defined shoulder crease and the roll into the deck.
+SECTION={
+    'classic':dict(tuck=.085,swell=.02,fenderF=.055,fenderR=.075,lip=.022,crease=.86,roll=.05,endTuck=.08,rake=0.07,corner=.32),
+    'exotic':dict(tuck=.09,swell=.014,fenderF=.05,fenderR=.09,lip=.016,crease=.84,roll=.06,endTuck=.09,rake=0.09,corner=.4),
+    'utility':dict(tuck=.055,swell=.012,fenderF=.05,fenderR=.05,lip=.04,crease=.9,roll=.03,endTuck=.06,rake=0.05,corner=.26),
+}
+SEC={**SECTION[family],**cfg.get('body',{})}
+SECT=[0,.08,.2,.36,.52,.66,.78,SEC['crease'],.95,1]
+def smooth(a,b,t):
+    u=min(1,max(0,(t-a)/(b-a)))
+    return u*u*(3-2*u)
+def archness(x):
+    return 1-smooth(R*.7,R*.7+.3,abs(abs(x)-ax))
+def offset(x,t):
+    a=archness(x)
+    end=ramp((abs(x)-L+.5)/.5)
+    d=-SEC['tuck']*(1-a)*(1-smooth(0,.24,t))*(1+end)
+    d+=SEC['lip']*a*(1-smooth(0,.16,t))
+    d+=SEC['swell']*smooth(.05,.5,t)
+    d+=(SEC['fenderF'] if x>0 else SEC['fenderR'])*a*math.exp(-((t-.6)/.24)**2)
+    d-=SEC['endTuck']*end*end*(1-t)**2
+    c=SEC['crease']
+    if t>c:
+        k=smooth(c,1,t)
+        d=d*(1-k)-.03*k-SEC['roll']*math.sin(math.pi*k)*.35
+    return d
+# Keep the widest point (fender peaks) inside the chassis width.
+PAD=max(0,max(offset(xx,t) for xx in (ax,-ax) for t in np.linspace(0,1,41))-.009)
 def flank(x,t,side):
-    z=side*(half(x)+np.interp(t,[0,.13,.38,.72,.92,1],[-.045,-.017,-.03,.007,.009,-.03]))
+    z=side*(half(x)+offset(x,t))
     if tuned:
         z-=side*.038*bell(x-.17,.81)*bell(t-.38,.21)
-    return [bend(x,z),foot(x)*(1-t)+(belt(x)+.055)*t,z]
+    y=foot(x)*(1-t)+(belt(x)+.055)*t
+    return [bend(x,z,y),y,z]
 seams={}
 stations=[0,.15,.32,.415,.52,.64,.74,.82,.91,.976] if kit else [0,.17,.33,.49,.62,.72,.82,.849,.851,.90,.96] if bedFloor is not None else [0,.17,.33,.49,.62,.72,.82,.90,.96]
 for side in [-1,1]:
-    rows=[[flank(x,t,side) for x in xs] for t in [0,.13,.38,.72,.92,1]]
-    grid(rows,paint,side<0)
+    rows=[[flank(x,t,side) for x in xs] for t in SECT]
+    crease=SECT.index(SEC['crease'])
+    grid(rows[:crease+1],paint,side<0)
+    grid(rows[crease:],paint,side<0)
     # Rolled arch lips and the dark wheel well.
     for a in (-ax,ax):
         angles=np.linspace(0,math.pi,n//2+1)
-        def arch(radius,offset):
-            return [[a+radius*math.cos(t),r+radius*math.sin(t),side*(half(a+radius*math.cos(t))+offset)] for t in angles]
+        def arch(radius,lift):
+            return [[a+radius*math.cos(t),r+radius*math.sin(t),side*(half(a+radius*math.cos(t))+offset(a+radius*math.cos(t),0)+lift)] for t in angles]
         grid([arch(R,-.06),arch(R,.006),arch(R+.018,.009),arch(R+.032,-.012)],trim if suv else paint,side>0)
         if tuned:
             # Close the gap between the outer lip and liner, including the arch legs.
@@ -181,8 +224,10 @@ for side in [-1,1]:
             grid([[[x,base+k+.067*(x/.98)**6,side*(half(x)+.014)] for x in np.linspace(-.98,.98,25)]
                   for k in [low,high]],mat,side<0)
     else:
-        box([0,base+.034,side*(W-.065)],[2*(ax-R),.081,.086],trim)
-        box([0,base+.08,side*(W-.026)],[2*(ax-R-.05),.014,.022],accent)
+        # Rocker panel seated on the tucked lower section.
+        zc=min(half(x) for x in np.linspace(R-ax,ax-R,9))+offset(0,0)-.012
+        box([0,base+.034,side*zc],[2*(ax-R),.081,.086],trim)
+        box([0,base+.08,side*(zc+.033)],[2*(ax-R-.05),.014,.022],accent)
     # Hood and rear deck with a continuous crown.
     deck=[]
     for t in stations:
@@ -190,7 +235,7 @@ for side in [-1,1]:
         for x in xs:
             z=side*t*(half(x)-.03)
             setback=.054*ramp((x-L+.16)/.16)*(1-t**12) if kit else 0
-            row.append([bend(x,z)-setback,hood(x,z),z])
+            row.append([bend(x,z,hood(x,z))-setback,hood(x,z),z])
         deck.append(row)
     grid(deck+[rows[-1]],paint,side>0)
     if kit:
@@ -248,15 +293,18 @@ for end in [-1,1]:
     x=end*L
     w=half(x)
     h=belt(x)
-    def face(z,y,lift=0):
-        return [bend(x,z)+end*lift,y,z]
+    # Fascia parts are laid out on the uncornered nose; scale them into the rounded plan.
+    fk=half(x)/plan(x)
+    def face(z,y,lift=0,raw=False):
+        z=z if raw else z*fk
+        return [bend(x,z,y)+end*lift,y,z]
     def panel(points,mat,lift=.01,dst='body'):
         grid([[face(z,lo,lift) for z,lo,hi in points],[face(z,hi,lift) for z,lo,hi in points]],mat,end>0,dst)
     def band(z0,z1,y,thick,mat,lift=.01,dst='body',slope=0):
         panel([(z,y+slope*(z-z0)-thick/2,y+slope*(z-z0)+thick/2) for z in np.linspace(z0,z1,10)],mat,lift,dst)
     # Wrap each cross-section around the corner so the fascia meets the flank.
     for side in [-1,1]:
-        ts=[0,.13,.38,.72,.92,1]
+        ts=SECT
         edge=[flank(x,t,side) for t in ts]
         rows=[]
         for t,boundary in zip(ts,edge):
@@ -267,16 +315,16 @@ for end in [-1,1]:
                 if street and end>0:
                     recess=street['grilleDepth']*ramp((.88-abs(z))/.1)*ramp((y-.42)/.112)
                     if t==1: recess=0
-                    row.append(face(z,y,-.02*(1-t)**3-recess))
+                    row.append(face(z,y,-.02*(1-t)**3-recess,raw=True))
                 elif kit and end>0:
                     # Quarter round in profile fading to zero at the fender seam.
                     blend=1-f**12
                     y-=.042*blend*t**3
                     # Sink the backing behind the central radiator, retaining the crash bar.
                     recess=depth*ramp((.62-abs(z))/.13)*ramp((.49-y)/.084)*ramp((y-.13)/.065)
-                    row.append(face(z,y,-.046*(1-t)**3-.012*t**6-recess))
+                    row.append(face(z,y,-.046*(1-t)**3-.012*t**6-recess,raw=True))
                 else:
-                    row.append(face(z,y,-.046*(1-t)**3-.024*t**12))
+                    row.append(face(z,y,-.046*(1-t)**3-.024*t**12,raw=True))
             rows.append(row+[boundary])
         if kit and end>0:
             for angle in np.linspace(0,math.pi/2,5)[1:]:
@@ -285,12 +333,12 @@ for end in [-1,1]:
                     z=side*f*(w-.03)
                     k=1-f**12
                     strip.append(face(z,hood(x,z)-.042*k*(1-math.sin(angle)),
-                                      -.054*k+(.054*k-.012)*math.cos(angle)))
+                                      -.054*k+(.054*k-.012)*math.cos(angle),raw=True))
                 rows.append(strip+[edge[-1]])
             grid(rows,paint,side>0,seam=seams[side])
             continue
         grid(rows,paint,side*end>0)
-        cap=[[face(side*f*(w-.03),hood(x,side*f*(w-.03))) for f in stations]+[edge[-1]],rows[-1]]
+        cap=[[face(side*f*(w-.03),hood(x,side*f*(w-.03)),raw=True) for f in stations]+[edge[-1]],rows[-1]]
         if not street: grid(cap,paint,side*end>0)
     band(-w+.032,w-.032,base+.031,.075,trim,.022)
     band(-w+.03,w-.03,base+.079,.018,accent,.023)
@@ -479,7 +527,7 @@ for end in [-1,1]:
                 grid([pipe(.063,-.033),pipe(.063,.04),pipe(.052,.042)],metal)
                 grid([pipe(.052,.042),pipe(.048,.012),pipe(0,.012)],dark)
             for z in [.14,.31,.755]:
-                box([bend(x,z)+.038,base+.049,side*z],[.126,.103,.017],trim)
+                box([bend(x,z*fk,base+.049)+.038,base+.049,side*z*fk],[.126,.103,.017],trim)
         if front and muscle:
             for center in [.55,.747]:
                 for rad,lift,mat in [(.098,.021,metal),(.087,.023,trim),(.07,.026,light)]:
@@ -499,8 +547,9 @@ for end in [-1,1]:
             for z in np.linspace(a+.05,b-.05,10):
                 band(z-.008,z+.008,(bottom+top)/2+.01,max(.036,top-bottom-.098),trim,.021)
         elif not front and not kit:
-            box([x+.005,base+.124,side*.616],[.069,.095,.253],metal)
-            box([x-.015,base+.124,side*.616],[.04,.07,.216],dark)
+            ex=bend(x,.616*fk,base+.124)-x
+            box([x+ex+.005,base+.124,side*.616*fk],[.069,.095,.253*fk],metal)
+            box([x+ex-.015,base+.124,side*.616*fk],[.04,.07,.216*fk],dark)
 # Greenhouse. Each longitudinal station defines both side glass and roof.
 rear,back,front,screen=cfg['cabin']
 width=W*cfg['roofWidth']
@@ -565,8 +614,10 @@ for s in [-1,1]:
         for z in [-.32,.32]: box([L+.0,.42,z],[.09,.36,.06],trim)
     if acc.get('bed'):
         # Bed rail caps along the top of both side walls.
-        mid=(rear-L)/2
-        box([mid,hood(mid,s*half(mid)*.93)+.012,s*(half(mid)-.045)],[L+rear-.12,.03,.07],trim)
+        # Stop short of the rounded tail corners.
+        x0,x1=-L+SEC['corner']*.8,rear-.06
+        mid=(x0+x1)/2
+        box([mid,hood(mid,s*half(mid)*.93)+.012,s*(half(mid)-.045)],[x1-x0,.03,.07],trim)
     if suv and not acc.get('bed'):
         # Roof rails span the roof panel on any cabin length.
         span=front-back
@@ -576,7 +627,7 @@ for s in [-1,1]:
         # Tapered satin hood insert with a three-dimensional induction scoop.
         run=[x for x in xs if screen-.06<x<L-.04]
         def deckPoint(x,z,lift):
-            return [bend(x,z),hood(x,z)+lift,s*z]
+            return [bend(x,z,hood(x,z)),hood(x,z)+lift,s*z]
         def ribbon(f):
             return [deckPoint(x,f*(half(x)-.03),.009) for x in run]
         grid([ribbon(f) for f in [0,.17,.33,.49]],(0,[.035,.037,.042]),s>0)
@@ -596,8 +647,8 @@ for s in [-1,1]:
             grid([lip,np.asarray(lip)+[.003,-.009,0]],rim,s<0)
             box([mouth,hood(mouth,0)+.012+street['scoop']*.5,s*.005],[.012,street['scoop'],.01],trim)
         if street['spoiler']:
-            grid([[[bend(-L+d,z),hood(-L+d,z)+.006+street['spoiler']*m,z]
-                   for z in np.linspace(0,s*.804,18)] for d,m in [(.18,0),(.063,1),(.016,.99),(.02,0)]],trim,s>0)
+            grid([[[bend(-L+d,z,hood(-L+d,z)),hood(-L+d,z)+.006+street['spoiler']*m,z]
+                   for z in np.linspace(0,s*min(.804,half(-L+.1)-.05),18)] for d,m in [(.18,0),(.063,1),(.016,.99),(.02,0)]],trim,s>0)
     elif muscle:
         for j in range(4):
             x=1.17+.08*j
@@ -610,13 +661,13 @@ for s in [-1,1]:
         def hoodStrip(x0,x1,z0,z1,mat,lift,steps):
             def pt(x,f):
                 z=s*(z0+f*(z1-z0))*(1-.29*(x-1))
-                return [bend(x,z),hood(x,z)+lift,z]
+                return [bend(x,z,hood(x,z)),hood(x,z)+lift,z]
             grid([[pt(x,f) for x in np.linspace(x0,x1,steps)] for f in [0,.5,1]],mat,s>0)
         if kit.get('satinHood'):
             # A tapered low-glare panel follows the exact deck tessellation.
             def inset(x,f):
                 z=s*f*(half(x)-.03)
-                return [bend(x,z),hood(x,z)+.005,z]
+                return [bend(x,z,hood(x,z)),hood(x,z)+.005,z]
             span=[x for x in xs if screen-.09<x<L-.22]
             panelRows=[]
             for f in [0,.15,.32,.415]:
@@ -628,8 +679,8 @@ for s in [-1,1]:
         for x in np.linspace(1.02,1.53,kit['extractors']):
             hoodStrip(x-.033,x+.02,.098,.295,(5,[.003]*3) if kit.get("satinHood") else trim,.025,3)
             if kit.get("satinHood"): hoodStrip(x-.038,x-.025,.098,.295,(9,[.066,.071,.078]),.027,2)
-        grid([[[bend(x,z),hood(x,z)+.009,z] for x in [-L,-L+.041,-L+.095]]
-              for z in np.linspace(0,s*.73,15)],trim,s<0)
+        grid([[[bend(x,z,hood(x,z)),hood(x,z)+.009,z] for x in [-L,-L+.041,-L+.095]]
+              for z in np.linspace(0,s*min(.73,half(-L+.05)-.05),15)],trim,s<0)
     elif sports and cfg.get('wing',True):
         for i in range(4):
             x=1.31+.064*i
