@@ -9,7 +9,9 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const pkgVersion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+// CI builds show the commit beside the version (menu, boot screen, phone check).
+const sha = (process.env.GITHUB_SHA || '').slice(0, 7);
+const pkgVersion = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version + (sha ? '+' + sha : '');
 const defaultDist = join(root, 'dist');
 
 // Every file under dir, as paths relative to dir with forward slashes.

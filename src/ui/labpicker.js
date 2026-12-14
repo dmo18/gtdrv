@@ -8,6 +8,7 @@ import { createVehicle } from '../entities/vehicle.js';
 import { createBoat } from '../entities/boat.js';
 import { createAircraft } from '../entities/aircraft.js';
 import { findRespawnSpot } from '../core/respawn.js';
+import { loadCrafts } from '../render/craftmodels.js';
 
 const spot = { ok: false, x: 0, z: 0, heading: 0 };
 
@@ -49,5 +50,5 @@ export function mountLabPicker(game) {
   }
   btn.onclick = () => { panel.style.display = panel.style.display === 'none' ? 'grid' : 'none'; };
   document.body.append(btn, panel);
-  return { btn, panel, spawn: (id) => spawn(game, entries.find((e) => e.id === id)) };
+  return { btn, panel, ready: loadCrafts(), spawn: (id) => spawn(game, entries.find((e) => e.id === id)) };
 }

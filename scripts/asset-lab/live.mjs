@@ -11,11 +11,15 @@ import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { trialTree } from './trial.mjs';
 
-if (!process.argv.includes('--skip-batch')) execFileSync('node', ['scripts/asset-lab/batch.mjs'], { stdio: 'inherit' });
+if (!process.argv.includes('--skip-batch')) {
+  execFileSync('node', ['scripts/asset-lab/batch.mjs'], { stdio: 'inherit' });
+  execFileSync('node', ['scripts/craft-lab/craft.mjs'], { stdio: 'inherit' });
+}
 const { tree } = trialTree({});
 // Generated boats, aircraft and bikes too, when the craft lab has a batch run.
 if (existsSync('build/craft-lab/summary.json')) execFileSync('node', ['scripts/craft-lab/promote.mjs', '--trial', tree], { stdio: 'inherit' });
-const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim();
+// The branch commit (in CI the checkout is merged with the default branch first).
+const sha = process.env.GITHUB_SHA ? process.env.GITHUB_SHA.slice(0, 7) : execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim();
 const version = JSON.parse(read('package.json')).version + '-lab.' + sha;
 const out = resolve('dist-live');
 rmSync(out, { recursive: true, force: true });
@@ -34,6 +38,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__labPicker, null, { timeout: 180000 });
 const spawned = await page.evaluate(async () => {
   const g = window.__rw, P = window.__labPicker;
+  await P.ready;
   const out = [];
   for (const b of [...P.panel.children]) {
     b.click();
@@ -41,13 +46,13 @@ const spawned = await page.evaluate(async () => {
     await new Promise((ok) => setTimeout(ok, 50));
     g.draw(1, 1 / 60);
     const v = g.player.vehicle, ud = v && v.mesh && v.mesh.userData;
-    out.push({ label: b.textContent, kind: v && v.kind, id: v && v.spec.id, hero: !!(ud && (ud.heroOn || ud.labOn)) });
+    out.push({ label: b.textContent, kind: v && v.kind, id: v && v.spec.id, hero: !!(ud && (ud.heroOn || (ud.body && ud.body.geometry.userData.generated))) });
   }
   return out;
 });
 await browser.close();
 server.close();
-const bad = [...errors, ...spawned.filter((s) => !s.id || (s.kind === 'car' && !s.hero)).map((s) => 'not spawned or not generated: ' + s.label)];
+const bad = [...errors, ...spawned.filter((s) => !s.id || !s.hero).map((s) => 'not spawned or not generated: ' + s.label)];
 console.log(`live build ${version}: ${spawned.length} picker vehicles, ${bad.length} problems -> ${out}`);
 for (const s of spawned) console.log(`  ${s.label}: ${s.kind} ${s.id}${s.hero ? ' generated model' : ''}`);
 for (const b of bad.slice(0, 8)) console.log('  ' + b);

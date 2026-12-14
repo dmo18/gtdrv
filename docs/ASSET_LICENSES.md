@@ -27,6 +27,14 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
+| src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/causeway-xl.gen.js | Causeway XL mesh | scripts/asset-lab/vehicles/causeway-xl.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/tradewind.gen.js | Tradewind mesh | scripts/asset-lab/vehicles/tradewind.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/baywood-grand.gen.js | Baywood Grand mesh | scripts/asset-lab/vehicles/baywood-grand.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/keyrunner.gen.js | Keyrunner mesh | scripts/asset-lab/vehicles/keyrunner.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/voltline-gt.gen.js | Voltline GT mesh | scripts/asset-lab/vehicles/voltline-gt.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/ember-428.gen.js | Ember 428 mesh | scripts/asset-lab/vehicles/ember-428.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/kestrel.gen.js | Kestrel sports car mesh | scripts/blender/kestrel.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/brigham.gen.js | Brigham sedan mesh | scripts/blender/brigham.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/tallgrass.gen.js | Tallgrass luxury SUV mesh | scripts/blender/tallgrass.py | Palmjacked team | Original | 2026-12-11 |
@@ -54,6 +62,15 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/plainsman.gen.js | Plainsman semi tractor mesh | scripts/blender/plainsman.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/cab.gen.js | Brigham Cab taxi mesh | scripts/blender/brigham.py (CAB=1) | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/patrol.gen.js | Brigham Patrol police car mesh | scripts/blender/brigham.py (PATROL=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/craft-speedboat-surf.gen.js | Surfline 24 boat shell | scripts/craft-lab/crafts.json (speedboat-surf) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-fisher-keys.gen.js | Keys Angler boat shell | scripts/craft-lab/crafts.json (fisher-keys) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-yacht-biscayne.gen.js | Biscayne 60 boat shell | scripts/craft-lab/crafts.json (yacht-biscayne) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-jetski-wake.gen.js | Wake Dart boat shell | scripts/craft-lab/crafts.json (jetski-wake) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-dinghy-tender.gen.js | Bay Tender boat shell | scripts/craft-lab/crafts.json (dinghy-tender) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-prop-skylark.gen.js | Skylark 2 plane shell | scripts/craft-lab/crafts.json (prop-skylark) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-jet-palmetto.gen.js | Palmetto Jet plane shell | scripts/craft-lab/crafts.json (jet-palmetto) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-heli-gator.gen.js | Gator Copter heli shell | scripts/craft-lab/crafts.json (heli-gator) | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/craft-moto-tamiami.gen.js | Tamiami Twin bike shell | scripts/craft-lab/crafts.json (moto-tamiami) | Palmjacked team | Original | 2026-12-14 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.

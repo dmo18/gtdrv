@@ -20,4 +20,15 @@ for (const r of rows) {
 }
 const src = read(join(dest, 'src/render/labcraft.js'), 'utf8').replace(/export const LAB_CRAFT = \{[\s\S]*?\};/, 'export const LAB_CRAFT = {\n' + lines.join('\n') + '\n};');
 write(join(dest, 'src/render/labcraft.js'), src);
+// Every shipped asset file needs a license row (test/asset-licenses.test.js).
+const lic = join(dest, 'docs/ASSET_LICENSES.md');
+let doc = read(lic, 'utf8');
+const day = new Date().toISOString().slice(0, 10);
+for (const r of rows) {
+  const f = 'src/render/models/craft-' + r.id + '.gen.js';
+  if (!want.includes(r.id) || !r.best || !r.spec || doc.includes('| ' + f + ' |')) continue;
+  const row = `| ${f} | ${r.label} ${r.kind} shell | scripts/craft-lab/crafts.json (${r.id}) | Palmjacked team | Original | ${day} |`;
+  doc = doc.replace(/(\| src\/render\/models\/[^\n]*\n)(?!\| src\/render\/models\/)/, (m) => m + row + '\n');
+}
+write(lic, doc);
 console.log('Craft Lab promoted ' + lines.length + (t >= 0 ? ' into ' + dest : ''));

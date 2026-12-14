@@ -31,7 +31,7 @@ function arr(g, name, n) {
   return g.attributes[name] ? g.attributes[name].array : new Float32Array(n);
 }
 
-// Average colour of the donor's paint (class 0) vertices: the craft's own paint.
+// Average color of the donor's paint (class 0) vertices: the craft's own paint.
 function paintOf(g) {
   const k = g.attributes.aCls.array, c = g.attributes.color.array;
   let r = 0, gg = 0, b = 0, n = 0;
@@ -62,7 +62,7 @@ export function graftCraft(donor, model, keepMoving = true, color = null) {
     for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { glo[k] = Math.min(glo[k], p[i + k]); ghi[k] = Math.max(ghi[k], p[i + k]); }
   }
   const s = [0, 1, 2].map((k) => (hi[k] - lo[k]) / Math.max(1e-6, ghi[k] - glo[k]));
-  // The craft's own paint (its colour code), else the donor's painted vertices.
+  // The craft's own paint (its color code), else the donor's painted vertices.
   const paint = color != null ? (() => { const c = new THREE.Color().setHex(color); return [c.r, c.g, c.b]; })() : paintOf(donor);
   // Donor triangles that move (any vertex with a rig code) are kept.
   const di = donor.index.array, keep = [];
