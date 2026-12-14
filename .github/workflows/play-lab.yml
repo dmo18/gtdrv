@@ -247,7 +247,7 @@ jobs:
         timeout-minutes: 18
         run: |
           sdkmanager "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/sdk-35.log"
-          bash scripts/play-lab/android.sh 35 720x1520 320
+          bash scripts/play-lab/android.sh 35 540x1140 240
       - if: ${{ !cancelled() && steps.api35.outcome == 'failure' && hashFiles('game/failure-35.png') != '' }}
         uses: actions/upload-artifact@v6
         with:
@@ -260,7 +260,7 @@ jobs:
         timeout-minutes: 18
         run: |
           sdkmanager "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk-34.log"
-          bash scripts/play-lab/android.sh 34 800x1280 160
+          bash scripts/play-lab/android.sh 34 600x960 120
       - if: ${{ !cancelled() && steps.api34.outcome == 'failure' && hashFiles('game/failure-34.png') != '' }}
         uses: actions/upload-artifact@v6
         with:

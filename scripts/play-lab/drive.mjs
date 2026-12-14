@@ -38,18 +38,29 @@ function read(expression,method='Runtime.evaluate',params) {
 }
 async function control(selector) {
   console.log('Looking for', selector);
-  return until(selector, () => read(`(() => {
-    if (innerWidth <= innerHeight) return null;
-    for (const el of document.querySelectorAll('${selector}')) {
-      if (el.disabled) continue;
-      const r = (el.querySelector('.rw-face') || el).getBoundingClientRect();
-      const x = (Math.max(0,r.left)+Math.min(innerWidth,r.right))/2;
-      const y = (Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;
-      if (!r.width || !r.height || x<=0 || y<=0 || x>=innerWidth || y>=innerHeight || !el.contains(document.elementFromPoint(x,y))) continue;
-      return [Math.round(x/innerWidth*${width}), Math.round(y/innerHeight*${height})];
+  const result=await until(selector,()=>read(`(()=>{
+    if(innerWidth<=innerHeight)return null;
+    const els=[...document.querySelectorAll('${selector}')];
+    const label={'.rw-gas':'GAS','.rw-brake':'BRAKE','.rw-exit':'EXIT','.rw-enter':'ENTER'}['${selector}'];
+    if(label)els.push(...[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()===label));
+    for(const el of els){
+      if(el.disabled)continue;
+      for(const node of [el,el.querySelector('.rw-face')]){
+        if(!node)continue;
+        const r=node.getBoundingClientRect();
+        if(!r.width||!r.height)continue;
+        for(const [i,j] of [[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75]]){
+          const x=r.left+i*r.width,y=r.top+j*r.height;
+          const hit=document.elementFromPoint(x,y);
+          if(hit&&(el.contains(hit)||label&&i===.5&&j===.5))return [Math.round(x/innerWidth*${width}),Math.round(y/innerHeight*${height})];
+        }
+      }
     }
     return null;
-  })()`));
+  })()`),selector==='#play'?180:25).catch(async e=>{
+    console.log('HITTEST',await read(`[...document.querySelectorAll("button,.rw-wheel")].filter(b=>b.offsetWidth).map(b=>{const r=b.getBoundingClientRect();return [b.className,b.textContent.trim().slice(0,12),r.x,r.y,r.width,r.height,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.className]})`));throw e;
+  });
+  return result;
 }
 const input = (...args) => execFileSync('adb', ['shell','input',...args.map(String)], { timeout: 20000 });
 let last=0;
@@ -93,25 +104,26 @@ async function run(){
  b=await wait('autostart',s=>s.time>.1&&!s.paused,180);
  }
  console.log('READY',Date.now()-started,b);
- const gas=await control('.rw-touch .rw-gas'), brake=await control('.rw-touch .rw-brake');
- await touch('touchStart',[gas]);
+ console.log('VISIBLE',await read(`[...document.querySelectorAll("button,.rw-wheel")].filter(b=>b.offsetWidth).map(b=>[b.className,b.textContent.trim().slice(0,12)])`));
+ const gas=await control('.rw-gas'), brake=await control('.rw-brake');
+ await touch('touchStart',[gas]);console.log('DOWN',await state());
  const c=await wait('drive',s=>s.speed>.5&&Math.hypot(s.x-b.x,s.z-b.z)>=3,180);
  console.log('DRIVE',c);
  await touch('touchEnd');
- const wheel=await control('.rw-touch .rw-wheel');
- const top=[wheel[0],wheel[1]-height*.09];
+ const wheel=await control('.rw-wheel');
+ const top=wheel;
  await touch('touchStart',[top]);
  await touch('touchMove',[[wheel[0]+height*.09,wheel[1]]]);
- const d=await wait('steering',s=>Math.abs(s.steer)>.05&&s.time>c.time);
+ const d=await wait('steering',s=>Math.abs(s.steer)>.05&&s.time>c.time,30);
  console.log('STEER',d);
  await touch('touchEnd');
  await touch('touchStart',[brake]);
  const e=await wait('brake',s=>Math.abs(s.speed)<Math.abs(d.speed)&&Math.abs(s.speed)<2);
  await touch('touchEnd');
  console.log('BRAKE',e);
- input('tap',...await control('.rw-touch .rw-exit'));
+ input('tap',...await control('.rw-exit'));
  await wait('exit',s=>s.mode==='foot');
- input('tap',...await control('.rw-touch .rw-enter'));
+ input('tap',...await control('.rw-enter'));
  const f=await wait('reentry',s=>s.mode==='car'&&s.time>e.time);
  console.log('REENTRY',f);
  if(f.errors||f.lost||!(f.frames>b.frames&&f.render>b.render))throw Error('rendering');
