@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - id: pin
         run: |
-          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
   regression:
     needs: select
     if: contains('fast extended', needs.select.outputs.mode)
@@ -374,6 +374,8 @@ jobs:
       - if: ${{ !cancelled() }}
         name: First drive, migrate, purchase, board and pursue
         run: node scripts/play-lab/journey.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/play-lab/rides.mjs
   boundary:
     needs: select
     if: contains('boundary', needs.select.outputs.mode)
@@ -419,3 +421,41 @@ jobs:
         run: |
           (cd ../base && node scripts/play-lab/escape.mjs base)
           node scripts/play-lab/escape.mjs game
+  focused:
+    needs: select
+    if: contains('focused rides', needs.select.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: lab
+          sparse-checkout: scripts/play-lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        id: install
+      - run: node scripts/play-lab/rides.mjs
+      - if: ${{ !cancelled() && needs.select.outputs.mode == 'focused' }}
+        run: |
+          node scripts/play-lab/focus.mjs
+          UI_LIVE_ONLY=1 node scripts/qa-ui.mjs
+      - if: ${{ !cancelled() && needs.select.outputs.mode == 'focused' }}
+        run: node scripts/qa-menu.mjs

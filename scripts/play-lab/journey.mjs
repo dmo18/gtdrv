@@ -73,30 +73,5 @@ try{
  });
  check('alton boundary',boundary,!boundary.some(x=>x[1]<-4605));
  await page.reload({waitUntil:'commit'});await ready();
- const results=await page.evaluate(()=>{
- const g=__rw,p=g.player,ctl=g.input.addSource({steer:0,throttle:0,brake:0});
- function step(n){for(let i=0;i<n;i++)g.step(1/60)}
- function press(key){g.input.press(key);g.input.release(key);step(2)}
- const out=[];
- for(let i=0;i<8;i++){const orig=p.vehicle;press('enter');const foot=p.mode==='foot';press('enter');out.push([foot,!!orig&&p.vehicle===orig]);if(!p.vehicle)break}
- const rides=[];
- for(const id of ['streetbike','sportbike','speedboat','jetski','yacht','fisher']){
- const v=g.vehicles.find(v=>v.spec?.id===id&&!v.driver&&!v.wrecked);
- if(!v){rides.push({id,absent:true});continue}
- if(p.vehicle)press('enter');
- const w=p.walker;
- w.x=w.px=v.x;w.z=w.pz=v.z+1.4;
- press('enter');const ok=p.vehicle===v,x=v.x,z=v.z;
- ctl.throttle=1;step(180);ctl.throttle=0;
- rides.push({id,ok,mode:p.mode,x,z,d:Math.hypot(v.x-x,v.z-z)});
- }
- g.police.heat.level=3;
- let units=0,stars=0;
- for(let i=0;i<900;i++){step(1);units=Math.max(units,g.police.pursuers);stars=Math.max(stars,g.police.stars)}
- return {out,rides,units,stars};
- });
- check('switch',results.out,results.out.length===8&&results.out.every(x=>x.every(Boolean)));
- check('boarding',results.rides,results.rides.every(x=>!x.absent&&x.ok&&x.d>1));
- check('pursuit',[results.units,results.stars],results.units>0&&results.stars>0);
  }
 }finally{await browser.close();server.close()}
