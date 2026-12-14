@@ -59,13 +59,14 @@ const jsonParsePlugin = {
 
 // outDir lets the Android wrapper build into a clean folder (build/web)
 // instead of dist/, which test scripts also write screenshots into.
-export async function buildGame({ minify = true, prod = minify, outDir = defaultDist } = {}) {
+// entry: another page module in place of src/main.js (the vehicle gameplay lab).
+export async function buildGame({ minify = true, prod = minify, outDir = defaultDist, entry = join(root, 'src/main.js') } = {}) {
   const dist = outDir;
   await mkdir(dist, { recursive: true });
   // Old lazy chunks would otherwise pile up (and be listed for offline use).
   for (const f of await readdir(dist)) if (/^chunk-[\w-]+\.js$/.test(f)) await rm(join(dist, f));
   await build({
-    entryPoints: { game: join(root, 'src/main.js') },
+    entryPoints: { game: entry },
     bundle: true,
     format: 'esm',
     target: 'es2020',

@@ -4,7 +4,7 @@ import { LAB_FLEET } from '../src/entities/labfleet.js';
 import { createVehicle } from '../src/entities/vehicle.js';
 import { PARKED_MIX } from '../src/systems/parked.js';
 import { loadAuthored, authoredParts } from '../src/render/authored.js';
-import { createVehicleMesh, setHeroDetail, updateVehicleMesh } from '../src/render/vehiclemesh.js';
+import { createVehicleMesh, setHeroDetail, updateVehicleMesh, labEntry } from '../src/render/vehiclemesh.js';
 import { classOf } from '../src/render/carbody.js';
 import { engineFor } from '../src/audio/engines.js';
 import { sanitizeGarage } from '../src/core/garage.js';
@@ -26,9 +26,10 @@ for (const [id, cfg] of Object.entries(LAB_FLEET)) {
     setHeroDetail(true);
     try {
       updateVehicleMesh(mesh,v);
-      assert.equal(mesh.userData.body.geometry,authoredParts(id).body);
+      assert.ok(mesh.userData.body.geometry===authoredParts(id).body,id+': hero is the generated model');
     } finally { setHeroDetail(false); }
     updateVehicleMesh(mesh,v);
-    assert.equal(mesh.userData.body.geometry,light);
+    // Without the hero level (Low) the car keeps a generated reduction, not its donor's body.
+    assert.ok(light!==labEntry(v.spec).near && mesh.userData.body.geometry===labEntry(v.spec).near,id+': Low draws the generated reduction');
   });
 }

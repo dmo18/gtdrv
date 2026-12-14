@@ -1,0 +1,152 @@
+// Gameplay test lab page (scripts/vehicle-lab/gameplay.mjs): the real game
+// (src/main.js) plus a small window.__lab API that clears the street, parks
+// chosen cars by spec ID, forces their detail level, fixes the camera and
+// reports what is drawn. Built only by the lab into its own folder; never
+// part of the production bundle.
+import '../../src/main.js';
+import { createVehicle } from '../../src/entities/vehicle.js';
+import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey } from '../../src/render/vehiclemesh.js';
+import { authoredParts } from '../../src/render/authored.js';
+
+const G = () => window.__rw;
+const cars = [];
+let view = null, force = 'auto', heroAll = false;
+
+function clearStreet() {
+  const g = G();
+  if (g.player.vehicle && !cars.includes(g.player.vehicle)) {
+    const v = g.player.vehicle;
+    v.vx = v.vz = 0; v.speed = 0; v.driver = null;
+    g.player.vehicle = null;
+    g.setPlayerMode('foot');
+  }
+  for (const v of [...g.vehicles]) if (!cars.includes(v)) g.removeVehicle(v);
+  if (g.peds && g.peds.slots) for (const s of g.peds.slots) { s.ped.active = false; if (s.mesh) s.mesh.visible = false; }
+  // People (skinned figures, the player's walker too) and the far crowd.
+  for (const o of g.scene.children) {
+    if (o.isGroup && o.children.some((c) => c.isBone)) o.visible = false;
+    if (o.isInstancedMesh && o.geometry.type === 'SphereGeometry') o.visible = false;
+  }
+}
+
+// Detail levels: near = the hero slot (full model), mid0 = the near level
+// past the hero slot, medium = L1, distant = L2; auto = the game's choice.
+function applyForce() {
+  for (const v of cars) {
+    const m = v.mesh, ud = m.userData;
+    if (force === 'auto') continue;
+    ud.fadeOk = false;
+    ud.heroNear = force === 'near' || heroAll;
+    v.lodFar = force === 'distant';
+    setVehicleLod(m, v.lodFar);
+    setVehicleNearLevel(m, force === 'medium' ? 1 : 0);
+    v.meshDirty = true;
+    updateVehicleMesh(m, v, 1, G().time);
+  }
+}
+
+function hookRender() {
+  const g = G();
+  const prev = g.renderFrame;
+  g.renderFrame = (dt) => {
+    clearStreet();
+    if (view) {
+      const c = g.camera;
+      c.position.set(view.x, view.y, view.z);
+      c.up.set(0, 1, 0);
+      c.lookAt(view.tx, view.ty, view.tz);
+      if (view.fov && c.fov !== view.fov) { c.fov = view.fov; c.updateProjectionMatrix(); }
+      c.updateMatrixWorld(true);
+    }
+    applyForce();
+    if (prev) prev(dt); else g.renderer.render(g.scene, g.camera);
+  };
+}
+
+function report() {
+  const out = [];
+  for (const v of cars) {
+    const ud = v.mesh.userData;
+    const lvl = ud.lodFar ? 'distant' : ud.nearLevel === 1 ? 'medium' : ud.heroOn ? 'near-full' : 'near';
+    const shown = [];
+    v.mesh.traverseVisible((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.index) return;
+      const n = o.isInstancedMesh ? o.count : 1;
+      shown.push({ tris: (o.geometry.index.count / 3) * n, mat: o.material.type, cls: !!o.geometry.attributes.aCls });
+    });
+    const parts = authoredParts(modelKey(v.spec));
+    const lab = labEntry(v.spec);
+    // Which geometry the body slot holds: the generated model (or its reduction) or the procedural donor.
+    const body = lvl === 'distant' ? ud.far.geometry : lvl === 'medium' ? ud.bodyMid.geometry : ud.body.geometry;
+    const source = parts && body === parts.body ? 'generated-full' : lab && (body === lab.near || body === lab.mid || body === lab.far) ? 'generated-lod' : 'procedural';
+    out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, materials: [...new Set(shown.map((x) => x.mat))] });
+  }
+  return out;
+}
+
+window.__lab = {
+  ready: () => !!(G() && G().loop && G().loop.running),
+  start() {
+    const g = G();
+    g.loop.stop();
+    // The start car stands on the street: the lab parks its cars there.
+    const v = g.player.vehicle;
+    const at = v ? { x: v.x, z: v.z, heading: v.heading } : { x: g.player.x, z: g.player.z, heading: 0 };
+    hookRender();
+    clearStreet();
+    const canvas = g.renderer.domElement;
+    for (const el of document.body.children) if (el !== canvas && !el.contains(canvas)) el.style.visibility = 'hidden';
+    return at;
+  },
+  // Run the clock to an hour (the sky and lamps apply in the frame steps).
+  hour(h) {
+    const g = G();
+    g.daynight.setHour(h);
+    for (let i = 0; i < 4; i++) { g.step(1 / 60); clearStreet(); }
+  },
+  // Park cars: [{ id, x, z, heading, color }]. Replaces the current set.
+  place(list) {
+    const g = G();
+    for (const v of cars.splice(0)) g.removeVehicle(v);
+    for (const it of list) {
+      const v = createVehicle(it.id, it.x, it.z, it.heading || 0);
+      if (it.color != null) v.color = it.color;
+      v.parked = true;
+      cars.push(g.addVehicle(v));
+    }
+    return cars.length;
+  },
+  // Get in the first car, (keys held by the caller) step `n` frames, get out.
+  enter() {
+    const g = G(), v = cars[0];
+    v.parked = false;
+    g.enterVehicle(v);
+    return g.player.vehicle === v;
+  },
+  drive(n) {
+    const g = G(), v = cars[0], ud = v.mesh.userData;
+    const x0 = v.x, z0 = v.z, w0 = Array.from(ud.wheelMatrix.array.slice(0, 16));
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+    g.draw(1, 1 / 60);
+    const w1 = Array.from(ud.wheelMatrix.array.slice(0, 16));
+    return {
+      moved: Math.hypot(v.x - x0, v.z - z0), speed: v.speed, hero: !!ud.heroOn, own: !!ud.own,
+      wheelsTurned: w0.some((a, i) => Math.abs(a - w1[i]) > 1e-3), bar: !!ud.bar, siren: !!v.spec.siren,
+      head: ud.headState, finite: Number.isFinite(v.x) && Number.isFinite(v.heading),
+    };
+  },
+  exit() {
+    const g = G();
+    g.exitVehicle();
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    return !g.player.vehicle;
+  },
+  level(f, all = false) { force = f; heroAll = all; },
+  camera(v) { view = v; },
+  // A few frames with time passing so level cross-fades finish (render only; no simulation step).
+  draw() { for (let i = 0; i < 3; i++) G().draw(1, 0.25); return report(); },
+  stats() {
+    const i = G().renderer.info.render;
+    return { calls: i.calls, tris: i.triangles };
+  },
+};

@@ -404,7 +404,7 @@ test('fleet: draw calls per level (4, 1, 1) and the level switches', () => {
     const m = createVehicleMesh(spec, spec.colors[0]);
     const ud = m.userData;
     // The police car's light bar is one more draw at every level.
-    const bar = id === 'police' ? 1 : 0;
+    const bar = id === 'police' || LAB_FLEET[id]?.base === 'police' ? 1 : 0;
     assert.equal(!!ud.bar, !!bar, id + ' light bar');
     assert.equal(drawn(m), 4 + bar, id + ' L0');
     assert.ok(ud.body.visible && ud.glass.visible && ud.lamps.visible && ud.wheels[0].visible);

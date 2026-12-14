@@ -119,18 +119,18 @@
   "label": "Executive sedan",
   "set": {
    "family": "exotic",
-   "height": 1.45,
-   "belt": 0.94,
+   "height": 1.43,
+   "belt": 0.89,
    "cabin": [
     -1.72,
     -0.98,
     0.32,
     1.05
    ],
-   "roofWidth": 0.66,
+   "roofWidth": 0.64,
    "fall": 0.05,
    "crown": 0.05,
-   "waist": 0.04,
+   "waist": 0.06,
    "sweep": 0.12,
    "performance": null,
    "sideVent": false,
@@ -240,15 +240,15 @@
   "chassis": "compact",
   "label": "Compact street",
   "set": {
-   "height": 1.42,
-   "belt": 0.86,
+   "height": 1.37,
+   "belt": 0.82,
    "cabin": [
     -2.05,
     -1.32,
     0.22,
     1.0
    ],
-   "roofWidth": 0.64,
+   "roofWidth": 0.62,
    "fall": 0.06,
    "waist": 0.04,
    "crown": 0.05,

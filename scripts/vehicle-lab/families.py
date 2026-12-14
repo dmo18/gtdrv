@@ -480,6 +480,12 @@ for end in [-1,1]:
         # Continuous splitter wraps into both corner vents.
         grid([[face(z,base+dy+.02*(z/.79)**4,depth) for z in np.linspace(-.79,.79,39)]
               for dy,depth in [(0,.014),(.008,.045),(.036,.045),(.056,-.018)]],dark,True)
+        if cfg.get('fascia')=='modern':
+            # Modern muscle identity: a chrome frame round the radiator and a lit
+            # bar joining the head lamps across its top (the sports car has neither).
+            for y in [.205,.395]: band(-.66,.66,y,.018,metal,.03)
+            for sign in [-1,1]: band(*sorted([.64*sign,.68*sign]),.3,.208,metal,.03)
+            band(-.31,.31,.418,.016,light,.032,'lamps')
         continue
     if front and sports:
         for sign in [-1,1]:
@@ -579,15 +585,6 @@ for end in [-1,1]:
             panel([(z,base+.06,base+.3-.12*abs(z)) for z in np.linspace(-.62,.62,13)],dark,.034)
             for y in [base+.12,base+.2]: band(-.55,.55,y,.012,trim,.04)
             for sign in [-1,1]: band(*sorted([.66*sign,.8*sign]),base+.15,.035,light,.04,'lamps')
-        elif fascia=='modern':
-            # Full-width dark slot between the lamps with chrome edges, set ahead of the
-            # performance nose, and twin horizontal LED blades that set it apart from the sports car.
-            y=base+.36
-            band(-.5,.5,y,.13,dark,.075)
-            for dy in [-.072,.072]: band(-.52,.52,y+dy,.012,metal,.079)
-            for sign in [-1,1]:
-                for dy in [.1,.135]: band(*sorted([.55*sign,.84*sign]),y+dy,.014,light,.072,'lamps')
-            band(-.5,.5,base+.06,.05,dark,.034)
     if front and muscle:
         band(-.854,.854,.559,.043,metal,.031)
     for side in [-1,1]:
