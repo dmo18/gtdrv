@@ -2,7 +2,7 @@
 set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 echo no | avdmanager create avd -n lab -k "system-images;android-$1;google_apis;x86_64" --force
-emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
+emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then

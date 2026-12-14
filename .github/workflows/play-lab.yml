@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm ci
@@ -44,16 +44,17 @@ jobs:
             size: 1200x1920
             dpi: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@v3
       - name: Check virtualization and install Android SDK components
         run: |
           test -c /dev/kvm
@@ -72,11 +73,11 @@ jobs:
         run: bash scripts/play-lab/android.sh ${{ matrix.api }} ${{ matrix.size }} ${{ matrix.dpi }}
       - if: failure()
         run: |
-          adb logcat -d -t 1500 | grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' | tail -40 || true
+          timeout 10 adb logcat -d -t 1500 | grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' | tail -40 || true
       - if: always()
         run: echo "Android API ${{ matrix.api }} • ${{ matrix.size }} • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
       - if: failure() && hashFiles('failure.png') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: failure-${{ matrix.api }}
           path: failure.png
