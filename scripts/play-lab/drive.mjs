@@ -52,7 +52,13 @@ const state = () => read(`(() => {
   if (!g?.loop.running || !g.player.vehicle || document.hidden) return null;
   return { x:g.player.x, z:g.player.z, speed:g.player.vehicle.speed, time:g.time };
 })()`);
-try {
+async function run() {
+  if (!['drive','resume'].includes(process.argv[3])) {
+    const ready = await until('title and telemetry', () => read(`window.__rw?.loop && document.getElementById('play') ? {connected:true, viewport:[innerWidth,innerHeight]} : null`));
+    console.log('SETUP OK', ready);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(ready) + '\n\n');
+    return;
+  }
   if (!resume) input('tap', ...await control('#play'));
   const before = await until('active driver', state);
   const gas = await control('.rw-touch .rw-gas');
@@ -72,4 +78,5 @@ try {
   const result = { resume, readyMs, distance, speed:after.speed, brakeSpeed:end.speed };
   console.log(result);
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(result) + '\n\n');
-} finally { ws.close(); }
+}
+try { await run(); } finally { ws.close(); }

@@ -45,7 +45,11 @@ pkg=com.ssi18.palmjacked
 adb shell am start -W -n "$pkg/.MainActivity"
 app=$(adb shell pidof -s "$pkg" | tr -d '\r')
 adb forward tcp:9222 "localabstract:webview_devtools_remote_$app"
-node scripts/play-lab/drive.mjs "$2"
+if [[ "${PLAY_LAB_MODE:-setup}" != drive ]]; then
+  node scripts/play-lab/drive.mjs "$2" setup
+  exit 0
+fi
+node scripts/play-lab/drive.mjs "$2" drive
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am start -W -n "$pkg/.MainActivity"

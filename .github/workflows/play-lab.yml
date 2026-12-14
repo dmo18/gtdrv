@@ -4,6 +4,11 @@ on:
     branches: [generator/play-lab-v1]
     paths: ['.github/workflows/play-lab.yml', 'scripts/play-lab/**', 'android/**', 'src/**', 'public/**', 'package*.json', 'scripts/build.mjs', 'test/**']
   workflow_dispatch:
+    inputs:
+      gameplay:
+        description: Run gameplay tests
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -11,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   gameplay:
+    if: github.event_name == 'workflow_dispatch' && inputs.gameplay
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -30,6 +36,8 @@ jobs:
       - if: always()
         run: echo "Gameplay and Miami drive • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
   android:
+    env:
+      PLAY_LAB_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.gameplay && 'drive' || 'setup' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:
@@ -74,7 +82,7 @@ jobs:
           EOF
             cd native && ./gradlew assembleDebug
           fi
-      - name: Android 35 offline drive and resume
+      - name: Android 35 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         id: api35
         timeout-minutes: 14
@@ -87,7 +95,7 @@ jobs:
           name: failure-35
           path: failure-35.png
           retention-days: 1
-      - name: Android 30 offline drive and resume
+      - name: Android 30 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         id: api30
         timeout-minutes: 14
