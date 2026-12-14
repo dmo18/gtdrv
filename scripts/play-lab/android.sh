@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+api=$1
 echo no | avdmanager create avd -n lab -k "system-images;android-$1;google_apis;x86_64" --force
+if ! emulator -list-avds | grep -Fx lab; then
+  avdmanager list avd
+  exit 1
+fi
 emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then
     tail -25 "$RUNNER_TEMP/boot.log"
-    timeout 10 adb exec-out screencap -p > failure.png || true
+    timeout 10 adb logcat -d -t 2000 | grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' | tail -30 || true
+    timeout 10 adb exec-out screencap -p > "failure-$api.png" || rm -f "failure-$api.png"
   fi
   kill "$pid" || true
+  wait "$pid" || true
+  avdmanager delete avd -n lab || true
 }
 trap cleanup EXIT
-timeout 240 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+for i in {1..120}; do
+  kill -0 "$pid"
+  if timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+  sleep 2
+done
+adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
 adb shell wm size "$2"
 adb shell wm density "$3"

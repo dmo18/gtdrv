@@ -7,12 +7,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: play-lab-${{ github.ref }}
+  group: play-lab-v1-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   gameplay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,18 +31,7 @@ jobs:
         run: echo "Gameplay and Miami drive • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - api: 35
-            size: 720x1520
-            dpi: 320
-          - api: 30
-            size: 1200x1920
-            dpi: 240
+    timeout-minutes: 42
     steps:
       - uses: actions/checkout@v6
         with:
@@ -63,26 +52,53 @@ jobs:
           test -c /dev/kvm
           sudo setfacl -m u:$USER:rw /dev/kvm
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api }};google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" || { tail -c 600 "$RUNNER_TEMP/sdk.log"; exit 1; }
-      - name: Package debug APK in disposable checkout
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "emulator" > "$RUNNER_TEMP/sdk.log" || { tail -c 600 "$RUNNER_TEMP/sdk.log"; exit 1; }
+      - id: build
+        name: Package debug APK in disposable checkout
         run: |
           npm ci
           cd android
           npm ci
           chmod +x native/gradlew
           node -e "const f='capacitor.config.json', c=require('./'+f); c.android.webContentsDebuggingEnabled=true; require('fs').writeFileSync(f,JSON.stringify(c))"
-          npm run apk
-      - name: Boot, install and drive
-        timeout-minutes: 12
-        run: bash scripts/play-lab/android.sh ${{ matrix.api }} ${{ matrix.size }} ${{ matrix.dpi }}
-      - if: failure()
+          if ! npm run apk > "$RUNNER_TEMP/build.log" 2>&1; then
+            tail -30 "$RUNNER_TEMP/build.log"
+            grep -q 'status code 429' "$RUNNER_TEMP/build.log" || exit 1
+            mkdir -p ~/.gradle/init.d
+            cat > ~/.gradle/init.d/central.gradle <<'EOF'
+          beforeProject { p ->
+            [p.buildscript.repositories, p.repositories].each { repos ->
+              repos.maven { url = p.uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+            }
+          }
+          EOF
+            cd native && ./gradlew assembleDebug
+          fi
+      - name: Android 35 offline drive and resume
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: api35
+        timeout-minutes: 14
         run: |
-          timeout 10 adb logcat -d -t 1500 | grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' | tail -40 || true
-      - if: always()
-        run: echo "Android API ${{ matrix.api }} • ${{ matrix.size }} • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
-      - if: failure() && hashFiles('failure.png') != ''
+          sdkmanager "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/sdk-35.log"
+          bash scripts/play-lab/android.sh 35 720x1520 320
+      - if: ${{ !cancelled() && steps.api35.outcome == 'failure' && hashFiles('failure-35.png') != '' }}
         uses: actions/upload-artifact@v6
         with:
-          name: failure-${{ matrix.api }}
-          path: failure.png
+          name: failure-35
+          path: failure-35.png
           retention-days: 1
+      - name: Android 30 offline drive and resume
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: api30
+        timeout-minutes: 14
+        run: |
+          sdkmanager "system-images;android-30;google_apis;x86_64" > "$RUNNER_TEMP/sdk-30.log"
+          bash scripts/play-lab/android.sh 30 1200x1920 240
+      - if: ${{ !cancelled() && steps.api30.outcome == 'failure' && hashFiles('failure-30.png') != '' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: failure-30
+          path: failure-30.png
+          retention-days: 1
+      - if: always()
+        run: echo "Android 15 phone • ${{ steps.api35.outcome }} | Android 11 tablet • ${{ steps.api30.outcome }}" >> "$GITHUB_STEP_SUMMARY"
