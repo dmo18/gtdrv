@@ -7,7 +7,14 @@ import { PARKED_MIX } from '../../src/systems/parked.js';
 import { runVehicle } from '../vehicle-lab/run.mjs';
 import { displayName } from './common.mjs';
 
-const ids = process.argv.slice(2);
+// Promotion rule (D, 2026-12-14): a generated asset replaces its production
+// model only after a side-by-side gameplay comparison shows a visible
+// improvement. Automated geometry checks alone are not enough. Production
+// promotion (no --trial) therefore requires --approved <comparison image>.
+const argv = process.argv.slice(2), ap = argv.indexOf('--approved');
+// trial.mjs promotes inside a throwaway copy and sets PROMOTE_TRIAL=1.
+if (!process.env.PROMOTE_TRIAL && (ap < 0 || !existsSync(argv[ap + 1]))) throw new Error('Production promotion needs --approved <comparison image showing a visible improvement>');
+const ids = argv.filter((a, i) => a !== '--approved' && i !== ap + 1);
 assert.ok(ids.length && new Set(ids).size === ids.length, 'Specify approved IDs once each');
 const fleet = {...LAB_FLEET};
 const copies = [];
