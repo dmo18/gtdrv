@@ -13,7 +13,7 @@ const spot = { ok: false, x: 0, z: 0, heading: 0 };
 
 export function labEntries() {
   const cars = Object.entries(LAB_FLEET).map(([id, c]) => ({ id, label: c.label, kind: 'car' }));
-  const crafts = Object.entries(LAB_CRAFT).map(([id, c]) => ({ id, label: c.label, kind: c.kind }));
+  const crafts = Object.values(LAB_CRAFT).map((c) => ({ id: c.spec, label: c.label, kind: c.kind }));
   return [...cars, ...crafts];
 }
 
@@ -23,7 +23,7 @@ function spawn(game, e) {
   const mode = e.kind === 'boat' ? 'boat' : 'car';
   findRespawnSpot(game.city, game.world.collision, w.x, w.z, mode, spot, 600);
   const x = spot.ok ? spot.x : w.x + 6, z = spot.ok ? spot.z : w.z, h = spot.ok ? spot.heading || 0 : 0;
-  const v = e.kind === 'car' ? createVehicle(e.id, x, z, h) : e.kind === 'boat' ? createBoat(e.id, x, z, h) : createAircraft(e.id, x, z, h);
+  const v = e.kind === 'car' || e.kind === 'bike' ? createVehicle(e.id, x, z, h) : e.kind === 'boat' ? createBoat(e.id, x, z, h) : createAircraft(e.id, x, z, h);
   v.home = { craft: v };
   game.addVehicle(v);
   game.enterVehicle(v);

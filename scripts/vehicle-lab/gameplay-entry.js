@@ -7,6 +7,11 @@ import '../../src/main.js';
 import { createVehicle } from '../../src/entities/vehicle.js';
 import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey, LAB_STATS } from '../../src/render/vehiclemesh.js';
 import { authoredParts } from '../../src/render/authored.js';
+import { createBoat } from '../../src/entities/boat.js';
+import { createAircraft } from '../../src/entities/aircraft.js';
+import { findRespawnSpot } from '../../src/core/respawn.js';
+import { LAB_CRAFT } from '../../src/render/labcraft.js';
+import { loadCrafts, setCraftsOff } from '../../src/render/craftmodels.js';
 
 const G = () => window.__rw;
 const cars = [];
@@ -150,6 +155,26 @@ window.__lab = {
     g.exitVehicle();
     for (let i = 0; i < 60; i++) g.step(1 / 60);
     return !g.player.vehicle;
+  },
+  // Generated crafts (boats, aircraft, bikes): place one by spec on water or a
+  // road near the start, generated or (off) the game's own; returns where.
+  crafts: () => Object.values(LAB_CRAFT).map((c) => ({ spec: c.spec, kind: c.kind, label: c.label })),
+  async placeCraft(c, generated, near, keep = false) {
+    const g = G();
+    await loadCrafts();
+    setCraftsOff(!generated);
+    if (!keep) for (const v of cars.splice(0)) g.removeVehicle(v);
+    const out = { ok: false, x: 0, z: 0, heading: 0 };
+    findRespawnSpot(g.city, g.world.collision, near.x, near.z, c.kind === 'boat' ? 'boat' : 'car', out, 900);
+    const x = out.ok ? out.x : near.x, z = out.ok ? out.z : near.z, h = out.heading || 0;
+    const v = c.kind === 'boat' ? createBoat(c.spec, x, z, h) : c.kind === 'plane' || c.kind === 'heli' ? createAircraft(c.spec, x, z, h) : createVehicle(c.spec, x, z, h);
+    v.parked = true;
+    cars.push(g.addVehicle(v));
+    setCraftsOff(false);
+    const ud = v.mesh.userData;
+    let len = 4;
+    if (ud.body && ud.body.geometry) { ud.body.geometry.computeBoundingSphere(); len = ud.body.geometry.boundingSphere.radius * 2; }
+    return { x, z, heading: h, len, generated: !!(ud.body && ud.body.geometry.userData.generated) };
   },
   level(f, all = false) { force = f; heroAll = all; },
   camera(v) { view = v; },

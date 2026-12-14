@@ -86,7 +86,49 @@ const grid = (at, a, b) => ({ x: at.x + Math.cos(at.heading) * a - Math.sin(at.h
 const report = { tree, ids, shots: [], perf: [], errors: [] };
 const fail = [];
 
-if (process.argv.includes('--scene')) {
+if (process.argv.includes('--mixed')) {
+  // Ground, water and air together: 20 parked cars plus every promoted craft
+  // (two of each), the game's own crafts against the generated ones.
+  report.mixed = [];
+  for (const q of list('quality', '0.75,1,1.25').map(Number)) {
+    const { page, errors, at } = await open(q);
+    for (const gen of [false, true]) {
+      const cars = [];
+      for (let i = 0; i < 20; i++) cars.push({ id: ids[i % ids.length], ...grid(at, 8 + Math.floor(i / 4) * 7, -6 + (i % 4) * 4), heading: at.heading });
+      await page.evaluate((c) => { window.__lab.place(c); window.__lab.level('auto'); }, cars);
+      for (const c of await page.evaluate(() => window.__lab.crafts())) for (let k = 0; k < 2; k++) await page.evaluate(([cc, g, n]) => window.__lab.placeCraft(cc, g, n, true), [c, gen, grid(at, 10 + k * 25, 0)]);
+      await page.evaluate((v) => window.__lab.camera(v), { x: at.x, y: 40, z: at.z, tx: at.x + Math.cos(at.heading) * 120, ty: 0, tz: at.z + Math.sin(at.heading) * 120, fov: 60 });
+      const r = await page.evaluate(() => { for (let i = 0; i < 4; i++) window.__lab.draw(); return window.__lab.stats(); });
+      report.mixed.push({ quality: q, generatedCrafts: gen, ...r, renderer: 'SwiftShader (software); not an Android device' });
+      await page.screenshot({ path: join(out, 'shots', `mixed_${q}_${gen ? 'generated' : 'original'}.jpg`), type: 'jpeg', quality: 85 });
+    }
+    report.errors.push(...errors);
+    await page.close();
+  }
+} else if (process.argv.includes('--crafts')) {
+  // Every promoted craft: the game's own and the generated one, same spot, camera and hour.
+  const { page, errors, at } = await open(1);
+  await page.evaluate((h) => window.__lab.hour(h), Number(arg('hour', '13')));
+  report.crafts = [];
+  for (const c of await page.evaluate(() => window.__lab.crafts())) {
+    for (const gen of [false, true]) {
+      const p = await page.evaluate(([cc, g, n]) => window.__lab.placeCraft(cc, g, n), [c, gen, at]);
+      const r = p.len / 2;
+      const v = camera('front', { x: p.x, z: p.z, heading: p.heading });
+      const f = [Math.cos(p.heading), Math.sin(p.heading)], sd = [-f[1], f[0]];
+      const d = Math.max(4, r * 2.3);
+      Object.assign(v, { x: p.x + f[0] * d * .75 + sd[0] * d * .65, z: p.z + f[1] * d * .75 + sd[1] * d * .65, y: Math.max(1.6, r * .7), tx: p.x, tz: p.z, ty: Math.min(1.5, r * .25), fov: 45 });
+      await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
+      await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
+      const file = `craft_${c.spec}_${gen ? 'generated' : 'original'}.jpg`;
+      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+      report.crafts.push({ spec: c.spec, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
+      if (gen && !p.generated) fail.push(c.spec + ': generated craft not drawn');
+    }
+  }
+  report.errors.push(...errors);
+  await page.close();
+} else if (process.argv.includes('--scene')) {
   // A street scene: every generated car parked along both kerbs, game-chosen levels.
   const { page, errors, at } = await open(Number(arg('q', '1')));
   const sets = [['gen', ids], ...(process.argv.includes('--donors') ? [['prod', ids.map((id) => LAB_FLEET[id].base)]] : [])];

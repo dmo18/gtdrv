@@ -1,3 +1,4 @@
+import { loadCrafts } from './render/craftmodels.js';
 import { createGameSteps } from './game.js';
 import { loadAuthored } from './render/authored.js';
 import { registerServiceWorker } from './pwa.js';
@@ -313,6 +314,8 @@ async function startUp() {
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
   setTimeout(() => loadAuthored(), 0);
+  // Generated boats, aircraft and bikes (empty until promoted; render/craftmodels.js).
+  setTimeout(() => loadCrafts(), 0);
   // Web preview builds only (scripts/asset-lab/live.mjs): the generated-vehicle picker.
   /* global __PREVIEW__ */
   if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__) import('./ui/labpicker.js').then((m) => { window.__labPicker = m.mountLabPicker(game); });

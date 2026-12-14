@@ -24,6 +24,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
 import { authoredParts, authoredVersion, withShadow } from './authored.js';
+import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { clusterLod, LAB_NEAR_TRIS, LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS, LAB_WHEEL_TRIS } from './lablod.js';
 import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
@@ -436,6 +437,13 @@ export function createVehicleMesh(spec, color) {
   const far = new THREE.Mesh(e.far, farMaterial(col));
   far.visible = false;
   rig.add(bodyLod, glass, far, lamps);
+  // A generated motorcycle body (craftmodels.js) at every level; wheels and rider stay the game's.
+  const gm = e.bike ? craftFor(spec.id) : null;
+  if (gm) {
+    body.geometry = graftCraft(e.body, gm, false);
+    bodyMid.geometry = craftFar(body.geometry, 300);
+    far.geometry = craftFar(body.geometry, 150);
+  }
 
   // Four wheels per LOD level in one instanced draw; both levels share
   // the instance matrices, written by updateVehicleMesh.

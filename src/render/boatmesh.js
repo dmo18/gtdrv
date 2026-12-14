@@ -6,6 +6,7 @@
 // additive bow spray / stern wash mesh. Past LOD_FAR a coarse hull only.
 // Origin is the waterline center; the bow points along local +x, up +y.
 import * as THREE from 'three';
+import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { angleDiff } from '../core/rng.js';
 import { Kit, RIG, CLS, createSkin, skinLook, glassMaterial, buildKit } from './hullkit.js';
 import { wrapAngle } from './craftmath.js';
@@ -535,17 +536,19 @@ export function createBoatMesh(spec, color) {
   const e = boatEntry(spec, col);
   const skin = createSkin(spec.hull === 'inflatable' ? 'rib' : 'boat');
   const near = new THREE.Group();
-  const body = new THREE.Mesh(e.body, skin);
+  // A generated hull (craftmodels.js) in place of the static body, rig parts kept.
+  const gm = craftFor(spec.id);
+  const body = new THREE.Mesh(gm ? graftCraft(e.body, gm, true, col) : e.body, skin);
   near.add(body);
   let glass = null;
-  if (e.glass) {
+  if (e.glass && !gm) {
     glass = new THREE.Mesh(e.glass, glassMaterial());
     glass.renderOrder = 2;
     near.add(glass);
   }
   const lod = new THREE.LOD();
   lod.addLevel(near, 0);
-  lod.addLevel(new THREE.Mesh(e.far, skin), LOD_FAR);
+  lod.addLevel(new THREE.Mesh(gm ? craftFar(body.geometry) : e.far, skin), LOD_FAR);
   // An instanced mesh of one, so it shares the wake's foam program; its
   // instance matrix's [3][3] carries this boat's foam strength.
   const spray = new THREE.InstancedMesh(e.spray, foamMaterial(), 1);

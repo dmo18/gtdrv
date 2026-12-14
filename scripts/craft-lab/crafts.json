@@ -1,0 +1,15 @@
+{
+ "speedboat-surf": {"family": "watercraft", "template": "runabout", "spec": "speedboat", "kind": "boat", "label": "Surfline 24", "budget": 6000, "paints": [[0.1, 0.76, 0.75], [1, 0.37, 0.36], [0.36, 0.16, 0.53]]},
+ "fisher-keys": {"family": "watercraft", "template": "fisher", "spec": "fisher", "kind": "boat", "label": "Keys Angler", "budget": 6000},
+ "yacht-biscayne": {"family": "watercraft", "template": "yacht", "spec": "yacht", "kind": "boat", "label": "Biscayne 60", "budget": 9000},
+ "jetski-wake": {"family": "watercraft", "template": "jetski", "spec": "jetski", "kind": "boat", "label": "Wake Dart", "budget": 4000},
+ "dinghy-tender": {"family": "watercraft", "template": "dinghy", "spec": "dinghy", "kind": "boat", "label": "Bay Tender", "budget": 4000},
+ "cruise-coral": {"family": "watercraft", "template": "cruise", "kind": "scenery", "label": "Coral Star", "dims": [120, 18, 30], "budget": 12000, "shape": {"decks": 6, "lifeboats": 6, "funnels": [-0.22]}},
+ "cargo-gulf": {"family": "watercraft", "template": "cargo", "kind": "scenery", "label": "Gulf Trader", "dims": [140, 22, 24], "budget": 12000},
+ "prop-skylark": {"family": "aircraft", "template": "prop", "spec": "prop", "kind": "plane", "label": "Skylark 2", "budget": 8000},
+ "jet-palmetto": {"family": "aircraft", "template": "jet", "spec": "jet", "kind": "plane", "label": "Palmetto Jet", "budget": 9000},
+ "airliner-sunway": {"family": "aircraft", "template": "airliner", "kind": "scenery", "label": "Sunway 300", "dims": [38, 35, 11], "budget": 12000},
+ "heli-gator": {"family": "aircraft", "template": "heli", "spec": "heli", "kind": "heli", "label": "Gator Copter", "budget": 7000},
+ "moto-tamiami": {"family": "bike", "template": "motorcycle", "spec": "streetbike", "kind": "bike", "label": "Tamiami Twin", "budget": 5000},
+ "scooter-duval": {"family": "bike", "template": "scooter", "kind": "scenery", "label": "Duval Scoot", "dims": [1.8, 0.7, 1.15], "budget": 4000}
+}
