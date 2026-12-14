@@ -37,6 +37,7 @@ function read(expression) {
   });
 }
 async function control(selector) {
+  console.log('Looking for', selector);
   return until(selector, () => read(`(() => {
     const el = document.querySelector('${selector}');
     if (!el || el.disabled || innerWidth <= innerHeight) return null;
@@ -56,6 +57,7 @@ try {
   const before = await until('active driver', state);
   const gas = await control('.rw-touch .rw-gas');
   const readyMs = Date.now() - started;
+  console.log('Driving', before, gas);
   input('swipe', ...gas, ...gas, 6000);
   const after = await until('simulation tick', async () => {
     const s = await state();

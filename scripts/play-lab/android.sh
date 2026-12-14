@@ -5,17 +5,23 @@ export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 api=$1
+ulimit -c 0
+sudo setfacl -m u:$USER:rw /dev/kvm
+emulator -accel-check
 echo no | avdmanager create avd -n lab -k "system-images;android-$1;google_apis;x86_64" --force
 if ! emulator -list-avds | grep -Fx lab; then
   avdmanager list avd
   exit 1
 fi
-emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
+cfg="$ANDROID_AVD_HOME/lab.avd/config.ini"
+sed -i '/^hw.lcd./d' "$cfg"
+printf 'hw.lcd.width=%s\\nhw.lcd.height=%s\\nhw.lcd.density=%s\\n' "${2%x*}" "${2#*x}" "$3" >> "$cfg"
+emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle -feature -Vulkan -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 cleanup() {
   if [ "$?" != 0 ]; then
     tail -25 "$RUNNER_TEMP/boot.log"
-    timeout 10 adb logcat -d -t 2000 | grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' | tail -30 || true
+    grep -Ei 'FATAL EXCEPTION|chromium|WebGL|AndroidRuntime|Capacitor/Console' "$RUNNER_TEMP/log-$api.txt" | tail -30 || true
     timeout 10 adb exec-out screencap -p > "failure-$api.png" || rm -f "failure-$api.png"
   fi
   kill "$pid" || true
@@ -30,8 +36,8 @@ for i in {1..120}; do
 done
 adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
-adb shell wm size "$2"
-adb shell wm density "$3"
+adb shell wm size
+adb logcat > "$RUNNER_TEMP/log-$api.txt" 2>&1 &
 adb shell svc wifi disable
 adb shell svc data disable
 adb install -t android/native/app/build/outputs/apk/debug/app-debug.apk
