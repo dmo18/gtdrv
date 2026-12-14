@@ -670,6 +670,7 @@ export function fillCollision(city, collision) {
     collision.landmarkLayer = layer; // the loader fills it before play (render/realcity.js)
   }
   fillRoadEndCollision(city, collision);
+  fillCropFence(city, collision);
   fillLandmarkCollision(city, collision);
   fillPropCollision(city, collision);
   fillEdgeCollision(city, collision);
@@ -771,6 +772,39 @@ export function fillRoadEndCollision(city, collision) {
     }
   }
   return collision;
+}
+
+// The edge of a region on land (Play Lab round 2): a road-end barrier
+// spans its own road and a little more, and a car steered round its end
+// over the sidewalk or the verge (by a median 3.9 m, up to 17 m) drove on
+// off the map: 309 of 1547 steered runs at the 221 road ends of the six
+// maps. A low line of posts CROP_FENCE m outside the crop, on land only
+// (sea and bay stay open to boats, swimmers and seaplanes, which have their
+// own edge), stops a car or a walker there. It stands past every road-end
+// barrier (at most 16.4 m past the crop in the six maps; every road node is inside it), so it never crosses a road that is
+// in play. Pure.
+export const CROP_FENCE = 22, CROP_FENCE_STEP = 6, CROP_FENCE_H = 3;
+export function fillCropFence(city, collision) {
+  const c = city && city.region ? city.crop : null;
+  if (!c || !collision.addSegment || typeof city.shoreDist !== 'function') return 0;
+  const F = CROP_FENCE, S = CROP_FENCE_STEP;
+  const x0 = c.x0 - F, x1 = c.x1 + F, z0 = c.z0 - F, z1 = c.z1 + F;
+  let n = 0;
+  const run = (ax, az, bx, bz) => {
+    const L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(L / S));
+    for (let i = 0; i < k; i++) {
+      const t0 = i / k, t1 = (i + 1) / k;
+      const sx = ax + (bx - ax) * t0, sz = az + (bz - az) * t0, ex = ax + (bx - ax) * t1, ez = az + (bz - az) * t1;
+      if (Math.max(city.shoreDist(sx, sz), city.shoreDist(ex, ez), city.shoreDist((sx + ex) / 2, (sz + ez) / 2)) <= -3) continue;
+      collision.addSegment(sx, sz, ex, ez, 0.3, CROP_FENCE_H, 'edge');
+      n++;
+    }
+  };
+  run(x0, z0, x1, z0);
+  run(x1, z0, x1, z1);
+  run(x1, z1, x0, z1);
+  run(x0, z1, x0, z0);
+  return n;
 }
 
 // ---- Lot solids (docs/REVAMP.md 6.2) ----

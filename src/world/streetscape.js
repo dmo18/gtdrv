@@ -418,8 +418,24 @@ function rowTest(T, G, x, z, ca, sa, hl, R, list, n, ns) {
 // and gores (ground.js baseAt 1); with `net`, also the narrow-gap net
 // (surfaceAt 1: working it out at build cost about 0.5 s on the whole box,
 // so the city's props are placed without it).
+// On the paved turning pad of a road end (city.roadEnds, world/miami.js):
+// drivable, so nothing stands there (Play Lab round 2: palms on both
+// MacArthur pads of South Beach, hit 20 times by a truck turning round).
+export function onTurnPad(city, x, z, r) {
+  const ends = city.roadEnds;
+  if (!ends) return false;
+  for (let i = 0; i < ends.length; i++) {
+    const p = ends[i].pad;
+    if (!p) continue;
+    const dx = x - p.x, dz = z - p.z, lim = p.r + r + CURB_CLEAR;
+    if (dx * dx + dz * dz < lim * lim) return true;
+  }
+  return false;
+}
+
 export function footClear(city, G, x, z, r, net = false, list = null, n = 0) {
   if (city.inBuilding && city.inBuilding(x, z, r + 0.1)) return false;
+  if (onTurnPad(city, x, z, r)) return false;
   if (city.mainShore && city.mainShore(x, z) < r + 0.5) return false;
   return !discOnRoad(city, G, x, z, r + CURB_CLEAR, list, n, false, net);
 }
@@ -563,7 +579,7 @@ function makeSettler(city, specs) {
         const sd = q ? -side : side;
         for (let k = 0; k < slides.length; k++) {
           const s = dir ? slides[k] * dir : slides[k];
-          if (!curbSpot(city, G, e, d0 + s, sd, want, r, kind, P)) continue;
+          if (!curbSpot(city, G, e, d0 + s, sd, want, r, kind, P) || onTurnPad(city, P.x, P.z, r)) continue;
           if (P.on === 'median') stats.median++;
           else if (P.on === 'verge') stats.verge++;
           const moved = Math.abs(P.x - item.x) > 0.01 || Math.abs(P.z - item.z) > 0.01;

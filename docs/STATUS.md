@@ -4,6 +4,23 @@
 2. High Tide (A5). Start at Collins Avenue and 23rd Street. Chase Marla's limo by car, then fly Toad's copter after her speedboat, then drop into Brine's boat and ram her yacht three times. Does each part feel long enough, and is the drop from the copter clear?
 3. The fireworks. Once you have won A5 (or C4), stand on the sand at Lummus Park at 9 at night and watch the show. Does it look good on the phone, and does the game stay smooth while it plays?
 
+## 0.54.5 (2026-12-14): release stabilization round 2 (Play Lab run 49400664493, QA evidence 0e3be708)
+
+What:
+- Map edge (world/collision.js fillCropFence): a low edge line 22 m outside the map crop on land, past every road-end barrier (they stand at most 16.4 m out). Every escape of the QA steering runs went round the end of a barrier, not through it (median 3.9 m past its end, worst 17.3 m). No barrier moved or removed, no road crossed: every road node is inside the crop. escape.mjs 273 runs: 50 exits to 0; every road end of the six maps at 7 steering values (1547 runs): 312 exits to 0.
+- Startup (core/loop.js): a first frame stamped before start() (Android WebView, up to 49 s behind performance.now()) put a negative time into the accumulator and no step ran until slow frames paid it back, so the game drew frames with the clock at 0. Now that frame starts the count from its own time. No time is invented. Test: loop-hitch "first frame stamped before start()".
+- Travel pads (world/miami.js travelPadsAt): a pad goes on a road end most of the map can drive to and the arrival on one most of the map leads on from (one-way carriageways that only lead in, or only out, and a 4-node scrap of NW 2nd Avenue had them). links.mjs: 2 NO ROUTE and 5 PARTIAL to 1 PARTIAL. Known limit: Beach's North Beach link via the Julia Tuttle Causeway (the map holds only its eastbound carriageway, regions.js), so the Beach-side pad can be reached only along that causeway. Downtown's SW 8th Street pad is on SW 9th Street (the 8th Street end only leads in).
+- Settings at 640x360: Tilt and Full buttons were squeezed to 44 and 46 px (now at least 48), and the Sound test intro wrapped to three lines and pushed the Phone check row off. menu-test now also checks 640x360 (with 748, 780, 915).
+- Turning pads: no palm, lamp or bench is settled onto a road end's turning pad (world/streetscape.js onTurnPad): two MacArthur palms in South Beach (QA collision cluster 3164.1, 893.8) and an Alton Road lamp.
+
+Checked, not changed:
+- Boats: speedboat, fishing boat and yacht board from their piers and drive (the QA script only tried land, never the pier).
+- Sport bike: parked at the showroom in South Beach and the Beach, in traffic (40 % of bikes), a story reward. The QA run rode the street bike into the sport bike parked 2.6 m ahead and pushed it, so it was moving when checked.
+- Replay: plays round the action as designed in 0.48.3 (ui-test replay shots, replay-hit tests). With the startup fix the real frames round ui-test's scripted drive now step, and that drive can end on its crash: the clip then holds the pan to the end with no orbit (clipWindow, by design). ui-test reads the plan: three shots when the clip has an orbit, else the pan held to the end.
+- Signal masts at West (-4287.6, -783.5) and Beach (4823.1, 584.9) stand 1.6 and 0.9 m behind the road strip: the turning path cuts the corner (the same driver as AI traffic). SB (4497, -1846.1): the rail round a small median island at a gore of a secondary link, cut across the same way.
+- Beach edge 945 runs 0.15 m beside the Alton Road two-way chain (edges 1793 to 1796) and edges 943 and 946 end on its line: a duplicated corridor in the map data.
+- Mesh mismatches of 0.12 to 0.18 m (SB edge 99, Beach edge 977): physics sidewalk where no sidewalk is drawn, within 6 m of the map crop. Left as is.
+
 ## 0.54.4 (2026-12-14): release stabilization (owner: "Palmjacked is entering release stabilization"; Play Lab runs 49285850502, 49289034932, 49291301125; PR #115)
 
 What:

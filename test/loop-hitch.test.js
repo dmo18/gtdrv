@@ -133,3 +133,28 @@ test('loop: the steps of one frame keep to STEP_BUDGET, at least one runs', asyn
   globalThis.performance.now = realNow;
   assert.equal(steps, 1);
 });
+
+// Play Lab round 2: on the Android emulator the first animation frame came
+// stamped up to 49 s before performance.now() at start(); the negative dt
+// went into the accumulator and the game drew 144 to 173 frames with the
+// simulation clock at 0.
+test('loop: a first frame stamped before start() does not starve the steps', () => {
+  let cb = null;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const realNow = globalThis.performance.now;
+  for (const late of [0, 100, 2000, 49475]) {
+    let now = 86402, steps = 0, renders = 0, first = 0;
+    globalThis.performance.now = () => now;
+    const loop = createLoop({ fixedUpdate: () => steps++, render: () => renders++, getPace: () => 1 / 60 });
+    loop.start();
+    cb(now - late);
+    for (let i = 1; i <= 3 && !steps; i++) { now += 500; cb(now); if (steps) first = i; }
+    loop.stop();
+    assert.equal(first, 1, `late ${late} ms: first step on frame ${first}`);
+    assert.ok(renders >= 1);
+    // Exactly the real time since the late frame, capped as usual: 0.25 s -> 3 steps (MAX_STEPS).
+    assert.equal(steps, 3, `late ${late}: ${steps} steps`);
+  }
+  globalThis.performance.now = realNow;
+});

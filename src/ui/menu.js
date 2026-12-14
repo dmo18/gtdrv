@@ -184,7 +184,7 @@ const CSS = `
   .rw-menu-setting { gap: 8px; }
   .rw-menu-setting > span:first-child { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
   .rw-menu-seg { flex: 0 1 auto; min-width: 0; }
-  .rw-menu-seg button { min-width: 0; padding: 0 9px; }
+  .rw-menu-seg button { min-width: 48px; padding: 0 9px; } /* words decide, never under the 48 px target (640x360: Tilt 44, Full 46) */
 }
 .rw-menu-seg button[aria-checked="true"] { background: var(--rw-accent); color: var(--rw-accent-ink); font-weight: 650; box-shadow: none; }
 /* a row that opens another screen: its value and a chevron */
@@ -998,7 +998,7 @@ export function createMenu(root, game, economy) {
 
   // ---------- Sound test: the eight numbered sounds of the Phone check ----------
   function renderSoundTest() {
-    body.appendChild(h('p', 'rw-menu-dim', 'The Phone check drives a test car for ' + DRIVE_SECONDS + ' seconds, then plays these ' + SOUNDS.length + ' sounds in order, ' + SOUND_SECONDS + ' seconds each. Tap the number of any that sounds bad.'));
+    body.appendChild(h('p', 'rw-menu-dim', 'The Phone check drives a test car for ' + DRIVE_SECONDS + ' s, then plays these ' + SOUNDS.length + ' sounds, ' + SOUND_SECONDS + ' s each. Tap the number of any that sounds bad.'));
     const list = h('ol', 'rw-menu-sounds');
     list.dataset.role = 'sound-list';
     SOUNDS.forEach((name, i) => {

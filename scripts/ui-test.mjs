@@ -1084,11 +1084,16 @@ async function photoReplay(br, base, check) {
     // Since 0.48.3 the replay plays a window round the action (a crash, a knock-down) and the side
     // pan sits on it (player.plan), so the shots are not thirds of the whole record: sample the middle
     // of each shot of the clip that plays (its length is t / k).
+    // An action under 0.8 s from the clip's end holds the pan to the end, no orbit (core/replay.js
+    // clipWindow, 0.48.3): then the last sample is just before the end and shows the pan. (Since the
+    // loop no longer starves its first steps, 0.54.5, the real frames round the scripted drive play
+    // too, and this drive can end on its crash.)
     const at = await pg.evaluate(() => {
       const p = window.__rw.replay.player, d = p.k > 0 ? p.t / p.k : window.__rw.replay.buffer.duration, pl = p.plan;
-      return pl ? [pl.b1 / 2, (pl.b1 + pl.b2) / 2, (pl.b2 + d) / 2] : [0.15 * d, 0.5 * d, 0.85 * d];
+      const orbit = !pl || pl.b2 < d - 1e-6;
+      return { orbit, t: pl ? [pl.b1 / 2, (pl.b1 + pl.b2) / 2, orbit ? (pl.b2 + d) / 2 : d - 0.4] : [0.15 * d, 0.5 * d, 0.85 * d] };
     });
-    for (const k of at) {
+    for (const k of at.t) {
       await pg.evaluate((tt) => { window.__rw.replay.player.t = tt; }, k);
       await pg.waitForTimeout(200);
       shots.push(await pg.evaluate(() => [document.querySelector('[data-role="rp-shot"]').textContent, Math.round(window.__rw.camera.position.y * 10) / 10]));
@@ -1106,8 +1111,8 @@ async function photoReplay(br, base, check) {
       return { active: window.__rw.replay.active, paused: window.__rw.paused, off: m };
     });
     check('replay: opens over a held world, the three shots (low chase, side pan, top orbit), 0.25x and PAUSE, no craft state changed, meshes back on EXIT',
-      rp.active && rp.paused && !rp.menu && shots.map((x) => x[0]).join() === 'Low chase,Side pan,Top orbit' && shots[2][1] > shots[0][1] + 5
-      && ctl.speed === 0.25 && ctl.paused && st0 === st1 && !back.active && !back.paused && back.off < 0.5, JSON.stringify({ rp, shots, ctl, same: st0 === st1, back }));
+      rp.active && rp.paused && !rp.menu && (at.orbit ? shots.map((x) => x[0]).join() === 'Low chase,Side pan,Top orbit' && shots[2][1] > shots[0][1] + 5 : shots.map((x) => x[0]).join() === 'Low chase,Side pan,Side pan')
+      && ctl.speed === 0.25 && ctl.paused && st0 === st1 && !back.active && !back.paused && back.off < 0.5, JSON.stringify({ rp, at, shots, ctl, same: st0 === st1, back }));
     check('photo mode and replay: no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await ctx.close();

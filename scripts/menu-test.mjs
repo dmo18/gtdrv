@@ -665,8 +665,8 @@ try {
   await page.setViewportSize({ width: 915, height: 412 });
   await ev(() => { window.rw.game.player.vehicle = null; });
 
-  // Smaller phone: every screen at both sizes, every group; rows 48 px or more; nothing scrolls except Help.
-  for (const size of [{ width: 915, height: 412 }, { width: 780, height: 360 }, { width: 748, height: 360 }]) {
+  // Smaller phone: every screen at each size (640x360: Play Lab round 2), every group; rows 48 px or more; nothing scrolls except Help.
+  for (const size of [{ width: 915, height: 412 }, { width: 780, height: 360 }, { width: 748, height: 360 }, { width: 640, height: 360 }]) {
     await page.setViewportSize(size);
     await ev(() => { window.rw.game.paused = true; window.rw.game.events.emit('pause', true); });
     const probe = () => ev(() => {

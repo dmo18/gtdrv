@@ -5076,15 +5076,57 @@ export function createMiamiCity(data, opts = {}) {
   const travelPads = [];
   (function travelPadsAt() {
     if (region) {
-      const LINK_SNAP = 60, ARRIVE = 30;
+      const LINK_SNAP = 60, ARRIVE = 30, LINK_WIDE = 200;
       const P = { x: 0, z: 0, heading: 0 };
-      for (const lk of region.links || []) {
-        let end = null, bd = LINK_SNAP;
-        for (const re of roadEnds) {
-          if (re.road !== lk.road) continue;
-          const d = Math.hypot(re.x - lk.x, re.z - lk.z);
-          if (d < bd) { bd = d; end = re; }
+      // How many nodes a car can reach from node n (out) or reach n from
+      // (in) by legal driving. Play Lab round 2 (links.mjs): pads stood at
+      // the end of a one-way carriageway that only leads in from the edge
+      // (no legal way to the pad), arrivals on one that only leads out (a
+      // wrong-way start with no way on), and one pad on a 4-node scrap of
+      // NW 2nd Avenue cut off from the rest. A pad needs most of the map
+      // behind it, an arrival most of the map ahead.
+      const reachMemo = new Map();
+      const reachOf = (n, out) => {
+        const key = n * 2 + (out ? 1 : 0);
+        if (reachMemo.has(key)) return reachMemo.get(key);
+        const seen = new Uint8Array(nodes.length), q = [n];
+        seen[n] = 1;
+        let count = 1;
+        while (q.length) {
+          const m = q.pop();
+          for (const id of nodes[m].edges) {
+            const e = edges[id];
+            if (e.ped) continue;
+            const o = e.a === m ? e.b : e.a;
+            if (seen[o]) continue;
+            // out: drive m -> o; in: drive o -> m.
+            if (e.oneway && (out ? e.a !== m : e.a !== o)) continue;
+            seen[o] = 1;
+            count++;
+            q.push(o);
+          }
         }
+        reachMemo.set(key, count);
+        return count;
+      };
+      const half = nodes.length / 2;
+      // The road end nearest the link: of its road within LINK_SNAP m that
+      // passes `good`, else (not for a through road) of any road within
+      // LINK_WIDE m, else of its road within LINK_SNAP m as before.
+      const pick = (lk, good) => {
+        let best = null, bd = LINK_SNAP, any = null, ad = LINK_SNAP, wide = null, wd = LINK_WIDE;
+        for (const re of roadEnds) {
+          const d = Math.hypot(re.x - lk.x, re.z - lk.z);
+          if (re.road === lk.road && d < ad) { ad = d; any = re; }
+          if (!good(re)) continue;
+          if (re.road === lk.road && d < bd) { bd = d; best = re; }
+          if (!lk.through && d < wd) { wd = d; wide = re; }
+        }
+        return best || wide || any;
+      };
+      for (const lk of region.links || []) {
+        const end = pick(lk, (re) => reachOf(re.node, false) > half);
+        const inEnd = end ? pick(lk, (re) => reachOf(re.node, true) > half) : null;
         if (!end && lk.through) {
           // A road that runs on through this region (regions.js T): the
           // pad on the nearest edge of the road, the arrival on its lane
@@ -5113,8 +5155,11 @@ export function createMiamiCity(data, opts = {}) {
           continue;
         }
         if (!end) continue;
-        // Walk in from the end along the road (through bends) ARRIVE m.
-        let cur = nodes[end.node], ce = edges[end.edge], left = ARRIVE + (end.head ? Math.hypot(end.x - end.head.x, end.z - end.head.z) : 0), guard = 0;
+        // Walk in from the end along the road (through bends) ARRIVE m:
+        // from an end a car can drive on from (inEnd: often the pad's own,
+        // the other carriageway or one-way partner otherwise).
+        const ae = inEnd || end;
+        let cur = nodes[ae.node], ce = edges[ae.edge], left = ARRIVE + (ae.head ? Math.hypot(ae.x - ae.head.x, ae.z - ae.head.z) : 0), guard = 0;
         while (left > ce.length - 6 && guard++ < 20) {
           // On through bends and junctions: the next edge of the same road
           // that goes on most straight.
@@ -5136,7 +5181,7 @@ export function createMiamiCity(data, opts = {}) {
         }
         lanePoint(city0(), ce, cur.id, Math.max(2, Math.min(left, ce.length - 2)), 0, P);
         travelPads.push({
-          id: lk.id, to: lk.to, road: lk.road, end: end.id, x: end.pad.x, z: end.pad.z, r: end.pad.r, heading: end.heading,
+          id: lk.id, to: lk.to, road: lk.road, end: end.id, in: ae.id, x: end.pad.x, z: end.pad.z, r: end.pad.r, heading: end.heading,
           arrive: { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, heading: Math.round(P.heading * 1000) / 1000 },
         });
       }

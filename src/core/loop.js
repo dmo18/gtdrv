@@ -68,6 +68,13 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
     if (!running) return;
     raf = requestAnimationFrame(frame);
     const now = nowMs / 1000;
+    // A frame stamped before the last one (a WebView whose first frame time
+    // is behind performance.now() at start(), by up to 49 s on the Android
+    // emulator, Play Lab round 2) starts the count again from it: before,
+    // its negative dt went into the accumulator and no step ran until slow
+    // frames had paid it back, 0.25 s each (simulation time stuck at 0 for
+    // 150 frames while the game drew). No time is invented.
+    if (now < last) last = now;
     const pace = getPace ? getPace() : 0;
     if (pace > 0) {
       const iv = now - lastCall;
