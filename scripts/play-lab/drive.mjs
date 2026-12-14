@@ -23,7 +23,7 @@ const page = await until('debug WebView', async () => {
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
 let id = 0;
-function read(expression) {
+function read(expression,method='Runtime.evaluate',params) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('WebView unresponsive')), 150000);
     ws.onmessage = ({ data }) => {
@@ -31,9 +31,9 @@ function read(expression) {
       if (m.id !== id) return;
       clearTimeout(timer);
       if (m.error || m.result.exceptionDetails) reject(Error(data.slice(0, 400)));
-      else resolve(m.result.result.value);
+      else resolve(m.result.result?.value);
     };
-    ws.send(JSON.stringify({ id: ++id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    ws.send(JSON.stringify({ id: ++id, method, params: params || { expression, returnByValue: true } }));
   });
 }
 async function control(selector) {
@@ -52,43 +52,55 @@ async function control(selector) {
   })()`));
 }
 const input = (...args) => execFileSync('adb', ['shell','input',...args.map(String)], { timeout: 20000 });
-const state = () => read(`(() => {
-  const g = window.__rw;
-  if (!g?.loop.running || !g.player.vehicle || document.hidden) return null;
-  return { x:g.player.x, z:g.player.z, speed:g.player.vehicle.speed, time:g.time };
-})()`);
-async function run() {
-  if (!['drive','resume'].includes(process.argv[3])) {
-    console.log('WebView', await read('navigator.userAgent'));
-    const ready = await until('title and telemetry', () => read(`window.__rw?.loop && document.getElementById('play') ? {connected:true, viewport:[innerWidth,innerHeight]} : null`));
-    console.log('SETUP OK', ready);
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(ready) + '\n\n');
-    return;
-  }
-  if (!resume) input('tap', ...await control('#play'));
-  const first = await until('active driver', state);
-  const before = await until('running clock before input', async () => {
-    const s = await state();
-    return s && s.time > first.time && s;
-  });
-  console.log('Driver ready',before,await read('JSON.stringify([innerWidth,innerHeight,document.querySelector(".rw-touch")?.className])'));
-  const gas = await control('.rw-touch .rw-gas');
-  const readyMs = Date.now() - started;
-  console.log('Driving', before, gas);
-  input('swipe', ...gas, ...gas, 6000);
-  const after = await until('simulation tick', async () => {
-    const s = await state();
-    return s && s.time > before.time && s;
-  }, 30);
-  const distance = Math.hypot(after.x-before.x, after.z-before.z);
-  if (!(distance >= 3 && after.speed > 0.5)) throw Error('No drive ' + JSON.stringify({before,after,gas}));
-  const brake = await control('.rw-touch .rw-brake');
-  input('swipe', ...brake, ...brake, 2000);
-  const end = await until('brake tick',async()=>{ const s=await state();return s && s.time>after.time && s; },60);
-  if (!end || !(end.time > after.time)) throw Error('Simulation stalled during brake');
-  if (!(Math.abs(end.speed) < Math.abs(after.speed))) throw Error('Brake did not reduce speed ' + JSON.stringify({after,end}));
-  const result = { resume, readyMs, distance, speed:after.speed, brakeSpeed:end.speed };
-  console.log(result);
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(result) + '\n\n');
+let last=0;
+async function state(){
+ const s=await read(`(()=>{
+ const g=window.__rw,v=g?.player?.vehicle;
+ if(!window.qa){
+ window.qa={frames:0,taps:0,lost:false};
+ function tick(){qa.frames++;requestAnimationFrame(tick)} tick();
+ for(const e of ['pointerdown','pointerup','pointercancel'])document.addEventListener(e,x=>{qa.taps++;qa.input=e+':'+x.target.className},true);
+ document.addEventListener('webglcontextlost',()=>qa.lost=true,true);
+ }
+ return {...qa,ms:Math.round(performance.now()),viewport:[innerWidth,innerHeight],hidden:document.hidden,loading:document.readyState,overlay:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName,buttons:[...document.querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.textContent.trim().slice(0,15)).slice(0,7),paused:g?.paused,running:g?.loop?.running,held:g?.loop?.held,render:g?.renderer?.info?.render?.frame,draw:g?.renderer?.info?.render?.calls,mode:g?.player.mode,x:g?.player.x,z:g?.player.z,speed:v?.speed,angle:v?.heading,steer:g?.input?.steer,time:g?.time}
+ })()`);
+ if(Date.now()-last>9000){console.log('TRACE',JSON.stringify(s));last=Date.now()}
+ return s;
 }
-try { await run(); } finally { ws.close(); }
+const wait=(name,p,sec=105)=>until(name,async()=>{const s=await state();return p(s)&&s},sec);
+async function touch(type,points=[]){
+ const [w,h]=await read('[innerWidth,innerHeight]');
+ await read('', 'Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({id,x:x*w/width,y:y*h/height}))});
+}
+async function run(){
+ await wait('title',s=>s.running||s.buttons.length);
+ if(!resume)input('tap',...await control('#play'));
+ else if((await state()).paused)input('tap',...await control('[data-mode="resume"]'));
+ const a=await wait('driver',s=>s.running&&s.mode==='car'&&!s.hidden&&!s.paused);
+ const b=await wait('clock',s=>s.time>a.time);
+ console.log('READY',Date.now()-started,b);
+ const gas=await control('.rw-touch .rw-gas'), brake=await control('.rw-touch .rw-brake');
+ await touch('touchStart',[gas]);
+ const c=await wait('drive',s=>s.speed>.5&&Math.hypot(s.x-b.x,s.z-b.z)>=3,180);
+ console.log('DRIVE',c);
+ await touch('touchEnd');
+ const wheel=await control('.rw-touch .rw-wheel');
+ const top=[wheel[0],wheel[1]-height*.09];
+ await touch('touchStart',[top]);
+ await touch('touchMove',[[wheel[0]+height*.09,wheel[1]]]);
+ const d=await wait('steering',s=>Math.abs(s.steer)>.05&&s.time>c.time);
+ console.log('STEER',d);
+ await touch('touchEnd');
+ await touch('touchStart',[brake]);
+ const e=await wait('brake',s=>Math.abs(s.speed)<Math.abs(d.speed)&&Math.abs(s.speed)<2);
+ await touch('touchEnd');
+ console.log('BRAKE',e);
+ input('tap',...await control('.rw-touch .rw-exit'));
+ await wait('exit',s=>s.mode==='foot');
+ input('tap',...await control('.rw-touch .rw-enter'));
+ const f=await wait('reentry',s=>s.mode==='car'&&s.time>e.time);
+ console.log('REENTRY',f);
+ if(f.lost||!(f.frames>b.frames&&f.render>b.render))throw Error('rendering');
+ appendFileSync(process.env.GITHUB_STEP_SUMMARY,JSON.stringify({resume,elapsed:Date.now()-started,speed:c.speed,braked:e.speed})+'\\n');
+}
+try {await run()}catch(err){console.log('FINAL',await state());throw err}finally{ws.close()}

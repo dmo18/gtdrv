@@ -1,58 +1,144 @@
-name: Play Lab V1
+name: Play Lab pinned
 on:
   push:
     branches: [generator/play-lab-v1]
-    paths: ['.github/workflows/play-lab.yml', 'scripts/play-lab/**']
+    paths: ['scripts/play-lab/target.json', '.github/workflows/play-lab.yml']
   workflow_dispatch:
-    inputs:
-      gameplay:
-        description: Run gameplay tests
-        type: boolean
-        default: false
 permissions:
   contents: read
-concurrency:
-  group: play-lab-v1-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  gameplay:
-    if: ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay'))
+  select:
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+      base: ${{ steps.pin.outputs.base }}
+      mode: ${{ steps.pin.outputs.mode }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - id: pin
+        run: |
+          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+  regression:
+    needs: select
+    if: contains('fast extended', needs.select.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
       - run: npm ci
-      - name: Gameplay regression
-        run: npm run test:ci
-      - name: Seeded Miami drive
-        if: ${{ !cancelled() }}
+      - run: npm run test:ci > unit.log || { grep -A15 '^not ok\|^✖' unit.log | tail -100; exit 1; }
+      - if: always()
+        run: tail -12 unit.log
+  roads:
+    needs: select
+    if: contains('roads extended', needs.select.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.base }}
+          path: base
+          persist-credentials: false
+      - run: |
+          npm ci
+          cd ../base
+          git log -1 --format=%H
+          npm ci
+      - name: Matched seed 1 and expanded drives
         run: |
-          node scripts/longdrive.mjs --mesh --km 82 --seed 1 --json drive.json
-          node -e "const r=require('./drive.json'); const runs=Object.values(r.summary).flatMap(x=>x.runs), km=runs.reduce((a,b)=>a+b.km,0); console.log('ROAD',km,runs.length,JSON.stringify(Object.entries(r.summary).map(([k,v])=>[k,v.counts])),JSON.stringify(r.glitches.slice(0,2))); if (runs.length!==10 || km<500 || r.glitches.length) process.exit(1)"
-      - if: failure() && hashFiles('drive.json') != ''
+          mkdir ../reports
+          for dir in base game; do
+            cd ../$dir
+            sed -i 's/if (seen\[k\] <= 15) keep.push(g);/keep.push(g);/' scripts/longdrive.mjs
+            for seed in $(node -p "require('../lab/scripts/play-lab/target.json').seeds.join(' ')"); do
+              for region in five south-beach; do
+                opt=''
+                if [[ $region != five ]]; then opt="--region $region"; fi
+                out=../reports/$dir-$seed-$region
+                node scripts/longdrive.mjs --mesh --km 82 --seed "$seed" $opt --json "$out.json" > "$out.txt"
+                grep 'km, .* s sim' "$out.txt" || true
+              done
+              if [[ $dir == base ]]; then break; fi
+            done
+          done
+          node scripts/play-lab/report.mjs
+      - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: drive-failures
-          path: drive.json
-          retention-days: 1
-      - if: always()
-        run: echo "Gameplay and Miami drive • ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          name: roads
+          path: reports
+          retention-days: 7
   browser:
-    if: ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay')) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics')
+    needs: select
+    if: contains('fast extended', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
-    timeout-minutes: 32
+    timeout-minutes: 44
+    defaults:
+      run:
+        working-directory: game
     steps:
       - uses: actions/checkout@v6
         with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         id: install
@@ -65,48 +151,50 @@ jobs:
         timeout-minutes: 13
         run: node scripts/smoke.mjs --extra
       - name: offline-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && !(github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') }}
-        timeout-minutes: 4
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 6
         run: node scripts/offline-test.mjs
       - name: map-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && !(github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') }}
-        timeout-minutes: 4
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 6
         run: node scripts/map-test.mjs
       - name: menu-test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && !(github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') }}
-        timeout-minutes: 4
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 6
         run: node scripts/menu-test.mjs
       - name: ui-test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 16
         run: node scripts/ui-test.mjs
-  south-beach:
-    if: github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: |
-          node scripts/longdrive.mjs --region south-beach --km 10 --mesh --seed 1 --json south.json
-          node -e "const r=require('./south.json');console.log('SOUTH',JSON.stringify(r.summary['south-beach']?.counts)); if (!r.summary['south-beach'] || r.glitches.length) process.exit(1)"
   android:
-    env:
-      PLAY_LAB_MODE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.gameplay) || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab run gameplay')) && 'drive' || (github.event_name == 'push' && github.event.head_commit.message == '[wip] Play Lab diagnostics') && 'drive' || 'setup' }}
+    needs: select
+    if: contains('android extended', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 42
+    defaults:
+      run:
+        working-directory: game
+    env:
+      PLAY_LAB_MODE: drive
     steps:
       - uses: actions/checkout@v6
         with:
+          path: lab
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          path: game
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.sha }}"
+          git log -1 --format=%H
+          node -p "require('./package.json').version"
+          mkdir -p scripts/play-lab
+          cp -r ../lab/scripts/play-lab/. scripts/play-lab/
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -131,7 +219,7 @@ jobs:
           node -e "const f='capacitor.config.json', c=require('./'+f); c.android.webContentsDebuggingEnabled=true; require('fs').writeFileSync(f,JSON.stringify(c))"
           if ! npm run apk > "$RUNNER_TEMP/build.log" 2>&1; then
             tail -30 "$RUNNER_TEMP/build.log"
-            grep -q 'status code 429' "$RUNNER_TEMP/build.log" || exit 1
+            grep -Ei '429|502|503|timed out|reset by peer' "$RUNNER_TEMP/build.log" || exit 1
             mkdir -p ~/.gradle/init.d
             cat > ~/.gradle/init.d/central.gradle <<'EOF'
           beforeProject { p ->
@@ -140,14 +228,15 @@ jobs:
             }
           }
           EOF
-            cd native && ./gradlew assembleDebug
+            sleep 12
+            cd native && ./gradlew assembleDebug --max-workers=2
           fi
       - id: verify
         name: Verify APK contains the freshly built game
         run: |
           apk=android/native/app/build/outputs/apk/debug/app-debug.apk
           unzip -p "$apk" assets/public/game.js | cmp - build/web/game.js
-          echo "Game $GITHUB_SHA • mode $PLAY_LAB_MODE • APK $(sha256sum "$apk" | cut -c1-16)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Game $(git rev-parse HEAD) • mode $PLAY_LAB_MODE • APK $(sha256sum "$apk" | cut -c1-16)" >> "$GITHUB_STEP_SUMMARY"
       - name: Android 35 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         id: api35
@@ -155,11 +244,11 @@ jobs:
         run: |
           sdkmanager "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/sdk-35.log"
           bash scripts/play-lab/android.sh 35 720x1520 320
-      - if: ${{ !cancelled() && steps.api35.outcome == 'failure' && hashFiles('failure-35.png') != '' }}
+      - if: ${{ !cancelled() && steps.api35.outcome == 'failure' && hashFiles('game/failure-35.png') != '' }}
         uses: actions/upload-artifact@v6
         with:
           name: failure-35
-          path: failure-35.png
+          path: game/failure-35.png
           retention-days: 1
       - name: Android 34 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
@@ -168,11 +257,11 @@ jobs:
         run: |
           sdkmanager "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk-34.log"
           bash scripts/play-lab/android.sh 34 800x1280 160
-      - if: ${{ !cancelled() && steps.api34.outcome == 'failure' && hashFiles('failure-34.png') != '' }}
+      - if: ${{ !cancelled() && steps.api34.outcome == 'failure' && hashFiles('game/failure-34.png') != '' }}
         uses: actions/upload-artifact@v6
         with:
           name: failure-34
-          path: failure-34.png
+          path: game/failure-34.png
           retention-days: 1
       - if: always()
         run: echo "Android 15 phone • ${{ steps.api35.outcome }} | Android 14 tablet • ${{ steps.api34.outcome }}" >> "$GITHUB_STEP_SUMMARY"
