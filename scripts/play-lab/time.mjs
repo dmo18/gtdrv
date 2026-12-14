@@ -10,7 +10,7 @@ for(const late of [0,100,500,2000,49475]){
  loop.start();frame(now-late);
  for(let i=1;!steps&&i<600;i++){now+=500;frame(now);if(steps)first=i}
  console.log({late,first,steps,renders});
- if(first>1)delayed=true;
+ if(!steps||first>1)delayed=true;
  loop.stop();
 }
 import {createAdaptiveRes} from '../../src/render/adaptres.js';

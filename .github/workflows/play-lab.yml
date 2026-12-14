@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - id: pin
         run: |
-          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace','live','pending'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          node -e "const {candidate:sha,baseline:base,mode,seeds}=require('./scripts/play-lab/target.json');if(![sha,base].every(x=>/^[0-9a-f]{40}$/.test(x))||!['fast','extended','android','roads','diagnostics','journey','boundary','focused','rides','trace','live','pending','verify'].includes(mode)||!seeds.length||!seeds.every(Number.isSafeInteger))throw Error('target');for(const [k,v] of Object.entries({sha,base,mode}))console.log(k+'='+v)" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
   regression:
     needs: select
     if: contains('fast extended', needs.select.outputs.mode)
@@ -176,7 +176,7 @@ jobs:
         run: node scripts/ui-test.mjs
   android:
     needs: select
-    if: contains('android extended', needs.select.outputs.mode)
+    if: contains('android extended verify', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 46
     defaults:
@@ -383,7 +383,7 @@ jobs:
         run: node scripts/play-lab/rides.mjs
   boundary:
     needs: select
-    if: contains('boundary', needs.select.outputs.mode)
+    if: contains('boundary verify', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
@@ -426,9 +426,15 @@ jobs:
         run: |
           (cd ../base && node scripts/play-lab/escape.mjs base)
           node scripts/play-lab/escape.mjs game
+      - name: Check animation clock and recovery
+        if: ${{ !cancelled() && needs.select.outputs.mode == 'verify' }}
+        run: node scripts/play-lab/time.mjs candidate
+      - name: Check pad routing in both directions
+        if: ${{ !cancelled() && needs.select.outputs.mode == 'verify' }}
+        run: node scripts/play-lab/links.mjs
   focused:
     needs: select
-    if: contains('focused rides pending', needs.select.outputs.mode)
+    if: contains('focused rides pending verify', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     defaults:
@@ -457,9 +463,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         id: install
-      - if: needs.select.outputs.mode != 'pending'
+      - if: needs.select.outputs.mode != 'pending' && needs.select.outputs.mode != 'verify'
         run: node scripts/play-lab/rides.mjs
-      - if: needs.select.outputs.mode == 'pending'
+      - if: needs.select.outputs.mode == 'pending' || needs.select.outputs.mode == 'verify'
         run: node scripts/play-lab/boats.mjs
       - if: ${{ !cancelled() && needs.select.outputs.mode == 'pending' }}
         run: node scripts/play-lab/media.mjs
@@ -469,6 +475,9 @@ jobs:
           UI_LIVE_ONLY=1 node scripts/qa-ui.mjs
       - if: ${{ !cancelled() && needs.select.outputs.mode == 'focused' }}
         run: node scripts/qa-menu.mjs
+      - name: Check display and sound sizes
+        if: ${{ !cancelled() && needs.select.outputs.mode == 'verify' }}
+        run: node scripts/play-lab/live.mjs --settings-only
   followthrough:
     needs: select
     if: contains('trace extended roads', needs.select.outputs.mode)

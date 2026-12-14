@@ -13,6 +13,12 @@ try{
  await page.evaluate(()=>{__rw.loop.stop();window.ctl=__rw.input.addSource({steer:0,throttle:0,brake:0})});
  console.log("FLEET",await page.evaluate(()=>__rw.vehicles.filter(v=>v.kind==='boat'||v.spec?.body==='bike').map(v=>[v.spec.id,v.speed,!!v.driver])));
  for(const id of ['streetbike','sportbike','speedboat','jetski','yacht','fisher']){
+ // Restore parked positions so a previous ride cannot displace the next target.
+ if(id!=='streetbike'){
+   await page.reload({waitUntil:'commit'});
+   await page.waitForFunction(()=>window.__rw?.loop.running&&!__rw.paused&&(!__rw.fleet||__rw.fleet.ready),null,{timeout:180000});
+   await page.evaluate(()=>{__rw.loop.stop();window.ctl=__rw.input.addSource({steer:0,throttle:0,brake:0})});
+ }
  const r=await page.evaluate(id=>{
  const g=__rw,p=g.player,w=p.walker;
  const step=n=>{for(let i=0;i<n;i++)g.step(1/60)};
@@ -23,7 +29,7 @@ try{
  if(p.vehicle){press('enter');if(p.vehicle)return {id,blocked:p.mode}}
  for(const radius of [2,3,4,5,6,7,8,9,10,11,12])for(let k=0;k<12;k++){
  const a=k*Math.PI/6,x=v.x+Math.cos(a)*radius,z=v.z+Math.sin(a)*radius;
- if(g.city.shoreDist(x,z)<0)continue;
+ if(!g.city.isGround(x,z))continue;
  w.x=w.px=x;w.z=w.pz=z;w.vx=w.vz=0;
  step(1);picked.add(p.near?.spec.id);
  if(p.near!==v)continue;

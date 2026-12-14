@@ -27,6 +27,7 @@ try{
  }
  await page.setViewportSize({width:780,height:360});
  }
+ if(!process.argv.includes('--settings-only')){
  await page.locator('.rw-menu-back').tap();
  await page.evaluate(()=>{if(__rw.paused){__rw.input.press('pause');__rw.input.release('pause')}});
  await page.waitForFunction(()=>!__rw.paused);
@@ -47,5 +48,6 @@ try{
  return {dt:g.time,drawn:g.drawn,frames:a.length,p95:a[Math.floor(a.length*.95)],max:a.at(-1),v:g.player.vehicle?.speed,x:g.player.x,z:g.player.z,traffic:g.vehicles.filter(v=>v.driver&&v.driver!=='player').length,calls:g.renderer.info.render.calls,errors:g.errors.count,lost:g.renderer.getContext().isContextLost()};
  });
  console.log('CADENCE',JSON.stringify(m));if(m.errors||!m.frames||m.lost||m.dt<=last)process.exitCode=1;last=m.dt;
+ }
  }
 }finally{await browser.close();server.close()}
