@@ -26,3 +26,6 @@ Conventions:
 - No network requests at runtime. No secrets. Dependencies pinned exactly.
 - Avoid allocating objects inside per-frame loops (phone performance).
 - Plan and progress: `docs/PLAN.md`, `docs/STATUS.md`.
+- Promotion rule: a generated asset replaces a production model only after a
+  side-by-side gameplay comparison shows a visible improvement and D approves
+  it. Automated geometry checks alone are not enough (`--approved <image>`).

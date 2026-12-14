@@ -30,7 +30,7 @@ export function trialTree({ batch = 'build/asset-lab-v5', ids = null, tree = 'bu
       for (const h of readdirSync(join(lab, prof.name))) cpSync(join(lab, prof.name, h), join(dest, 'build', r.id + '-lab', h), { recursive: true });
     }
   }
-  execFileSync('node', ['scripts/asset-lab/promote.mjs', ...chosen.map((r) => r.id)], { cwd: dest, stdio: quiet ? 'pipe' : 'inherit' });
+  execFileSync('node', ['scripts/asset-lab/promote.mjs', ...chosen.map((r) => r.id)], { cwd: dest, stdio: quiet ? 'pipe' : 'inherit', env: { ...process.env, PROMOTE_TRIAL: '1' } });
   return { tree: dest, ids: chosen.map((r) => r.id) };
 }
 

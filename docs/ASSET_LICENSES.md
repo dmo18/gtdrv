@@ -62,15 +62,6 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/plainsman.gen.js | Plainsman semi tractor mesh | scripts/blender/plainsman.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/cab.gen.js | Brigham Cab taxi mesh | scripts/blender/brigham.py (CAB=1) | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/patrol.gen.js | Brigham Patrol police car mesh | scripts/blender/brigham.py (PATROL=1) | Palmjacked team | Original | 2026-12-10 |
-| src/render/models/craft-speedboat-surf.gen.js | Surfline 24 boat shell | scripts/craft-lab/crafts.json (speedboat-surf) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-fisher-keys.gen.js | Keys Angler boat shell | scripts/craft-lab/crafts.json (fisher-keys) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-yacht-biscayne.gen.js | Biscayne 60 boat shell | scripts/craft-lab/crafts.json (yacht-biscayne) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-jetski-wake.gen.js | Wake Dart boat shell | scripts/craft-lab/crafts.json (jetski-wake) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-dinghy-tender.gen.js | Bay Tender boat shell | scripts/craft-lab/crafts.json (dinghy-tender) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-prop-skylark.gen.js | Skylark 2 plane shell | scripts/craft-lab/crafts.json (prop-skylark) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-jet-palmetto.gen.js | Palmetto Jet plane shell | scripts/craft-lab/crafts.json (jet-palmetto) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-heli-gator.gen.js | Gator Copter heli shell | scripts/craft-lab/crafts.json (heli-gator) | Palmjacked team | Original | 2026-12-14 |
-| src/render/models/craft-moto-tamiami.gen.js | Tamiami Twin bike shell | scripts/craft-lab/crafts.json (moto-tamiami) | Palmjacked team | Original | 2026-12-14 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.
