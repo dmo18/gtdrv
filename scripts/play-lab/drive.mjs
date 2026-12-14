@@ -1,0 +1,73 @@
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const [height, width] = process.argv[2].split('x').map(Number);
+const resume = process.argv[3] === 'resume';
+const started = Date.now();
+async function until(name, fn, seconds = 150) {
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(750);
+  }
+  throw Error('Timed out waiting for ' + name);
+}
+const page = await until('debug WebView', async () => {
+  try {
+    const res = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(3000) });
+    return (await res.json()).find(p => p.type === 'page' && p.url.startsWith('https://localhost'));
+  } catch { return null; }
+}, 60);
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+let id = 0;
+function read(expression) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('WebView unresponsive')), 60000);
+    ws.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.id !== id) return;
+      clearTimeout(timer);
+      if (m.error || m.result.exceptionDetails) reject(Error(data.slice(0, 400)));
+      else resolve(m.result.result.value);
+    };
+    ws.send(JSON.stringify({ id: ++id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+  });
+}
+async function control(selector) {
+  return until(selector, () => read(`(() => {
+    const el = document.querySelector('${selector}');
+    if (!el || el.disabled || innerWidth <= innerHeight) return null;
+    const r = el.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;
+    if (!r.width || !el.contains(document.elementFromPoint(x,y))) return null;
+    return [Math.round(x/innerWidth*${width}), Math.round(y/innerHeight*${height})];
+  })()`));
+}
+const input = (...args) => execFileSync('adb', ['shell','input',...args.map(String)], { timeout: 20000 });
+const state = () => read(`(() => {
+  const g = window.__rw;
+  if (!g?.loop.running || !g.player.vehicle || document.hidden) return null;
+  return { x:g.player.x, z:g.player.z, speed:g.player.vehicle.speed, time:g.time };
+})()`);
+try {
+  if (!resume) input('tap', ...await control('#play'));
+  const before = await until('active driver', state);
+  const gas = await control('.rw-touch .rw-gas');
+  const readyMs = Date.now() - started;
+  input('swipe', ...gas, ...gas, 6000);
+  const after = await until('simulation tick', async () => {
+    const s = await state();
+    return s && s.time > before.time && s;
+  }, 30);
+  const distance = Math.hypot(after.x-before.x, after.z-before.z);
+  if (!(distance > 0.5)) throw Error('No drive ' + JSON.stringify({before,after,gas}));
+  const brake = await control('.rw-touch .rw-brake');
+  input('swipe', ...brake, ...brake, 2000);
+  const end = await state();
+  if (!end || !(end.time > after.time)) throw Error('Simulation stalled during brake');
+  const result = { resume, readyMs, distance, speed:after.speed, brakeSpeed:end.speed };
+  console.log(result);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, JSON.stringify(result) + '\n\n');
+} finally { ws.close(); }
