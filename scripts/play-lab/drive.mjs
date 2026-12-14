@@ -58,11 +58,15 @@ async function state(){
  const g=window.__rw,v=g?.player?.vehicle;
  if(!window.qa){
  window.qa={frames:0,taps:0,lost:false};
- function tick(){qa.frames++;requestAnimationFrame(tick)} tick();
+ const raf=window.requestAnimationFrame.bind(window);
+ qa.lag=0;qa.first=[];qa.poll=0;
+ window.requestAnimationFrame=fn=>raf(t=>{const lag=performance.now()-t;qa.lag=Math.max(qa.lag,lag);if(qa.first.length<8&&window.__rw?.loop?.running)qa.first.push([t,Math.round(lag),window.__rw.time]);fn(t)});
+ function tick(t){qa.stamp=t;qa.frames++;raf(tick)} raf(tick);
  for(const e of ['pointerdown','pointerup','pointercancel'])document.addEventListener(e,x=>{qa.taps++;qa.input=e+':'+x.target.className},true);
  document.addEventListener('webglcontextlost',()=>qa.lost=true,true);
  }
- return {...qa,ms:Math.round(performance.now()),viewport:[innerWidth,innerHeight],hidden:document.hidden,loading:document.readyState,overlay:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName,buttons:[...document.querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.textContent.trim().slice(0,15)).slice(0,7),paused:g?.paused,running:g?.loop?.running,held:g?.loop?.held,render:g?.renderer?.info?.render?.frame,draw:g?.renderer?.info?.render?.calls,mode:g?.player.mode,x:g?.player.x,z:g?.player.z,speed:v?.speed,angle:v?.heading,steer:g?.input?.steer,time:g?.time}
+ if(g?.input&&!qa.watch){qa.watch=true;const poll=g.input.poll;g.input.poll=function(...a){qa.poll++;return poll.apply(this,a)}}
+ return {...qa,errors:g?.errors?.count,err:g?.errors?.list?.[0]?.message,scale:g?.timeScale,drawn:g?.drawn,gas:g?.input.throttle,ms:Math.round(performance.now()),viewport:[innerWidth,innerHeight],hidden:document.hidden,loading:document.readyState,overlay:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName,buttons:[...document.querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.textContent.trim().slice(0,15)).slice(0,7),paused:g?.paused,running:g?.loop?.running,held:g?.loop?.held,render:g?.renderer?.info?.render?.frame,draw:g?.renderer?.info?.render?.calls,mode:g?.player.mode,x:g?.player.x,z:g?.player.z,speed:v?.speed,angle:v?.heading,steer:g?.input?.steer,time:g?.time}
  })()`);
  if(Date.now()-last>9000){console.log('TRACE',JSON.stringify(s));last=Date.now()}
  return s;
@@ -74,10 +78,20 @@ async function touch(type,points=[]){
 }
 async function run(){
  await wait('title',s=>s.running||s.buttons.length);
- if(!resume)input('tap',...await control('#play'));
+ if(!resume){const play=await control('#play');console.log('PRE',await state());input('tap',...play)}
  else if((await state()).paused)input('tap',...await control('[data-mode="resume"]'));
  const a=await wait('driver',s=>s.running&&s.mode==='car'&&!s.hidden&&!s.paused);
- const b=await wait('clock',s=>s.time>a.time);
+ console.log('POST',a);
+ let b;
+ try{b=await wait('clock',s=>s.time>a.time,185)}
+ catch(e){
+ console.log('NATURAL STALL',await state());
+ process.exitCode=1;
+ console.log('STEP PROBE',await read(`(()=>{const g=__rw;try{g.step(1/60);return [g.time,g.errors.count]}catch(e){return String(e)}})()`));
+ await read(`location.replace(location.origin+location.pathname+'?autostart')`);
+ await sleep(6000);
+ b=await wait('autostart',s=>s.time>.1&&!s.paused,180);
+ }
  console.log('READY',Date.now()-started,b);
  const gas=await control('.rw-touch .rw-gas'), brake=await control('.rw-touch .rw-brake');
  await touch('touchStart',[gas]);
@@ -100,7 +114,7 @@ async function run(){
  input('tap',...await control('.rw-touch .rw-enter'));
  const f=await wait('reentry',s=>s.mode==='car'&&s.time>e.time);
  console.log('REENTRY',f);
- if(f.lost||!(f.frames>b.frames&&f.render>b.render))throw Error('rendering');
+ if(f.errors||f.lost||!(f.frames>b.frames&&f.render>b.render))throw Error('rendering');
  appendFileSync(process.env.GITHUB_STEP_SUMMARY,JSON.stringify({resume,elapsed:Date.now()-started,speed:c.speed,braked:e.speed})+'\\n');
 }
 try {await run()}catch(err){console.log('FINAL',await state());throw err}finally{ws.close()}

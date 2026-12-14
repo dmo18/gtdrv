@@ -173,7 +173,7 @@ jobs:
     needs: select
     if: contains('android extended', needs.select.outputs.mode)
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 46
     defaults:
       run:
         working-directory: game
@@ -244,7 +244,7 @@ jobs:
       - name: Android 35 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         id: api35
-        timeout-minutes: 14
+        timeout-minutes: 18
         run: |
           sdkmanager "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/sdk-35.log"
           bash scripts/play-lab/android.sh 35 720x1520 320
@@ -257,7 +257,7 @@ jobs:
       - name: Android 34 lab connection
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         id: api34
-        timeout-minutes: 14
+        timeout-minutes: 18
         run: |
           sdkmanager "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk-34.log"
           bash scripts/play-lab/android.sh 34 800x1280 160
