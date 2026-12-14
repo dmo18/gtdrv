@@ -130,6 +130,7 @@ const CSS = `
   display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 0 0 16px;
   background: var(--rw-fill); box-shadow: inset 0 -1px var(--rw-line); font-size: 16px;
 }
+.rw-menu-pair { display: flex; align-self: stretch; }
 .rw-menu-setting:not(.rw-menu-setting + .rw-menu-setting) { margin-top: 4px; border-top-left-radius: var(--ui-r-card); border-top-right-radius: var(--ui-r-card); }
 .rw-menu-setting:not(:has(+ .rw-menu-setting)) { border-bottom-left-radius: var(--ui-r-card); border-bottom-right-radius: var(--ui-r-card); box-shadow: none; margin-bottom: 4px; }
 .rw-menu-setting > span:first-child { flex: 0 0 auto; min-width: 7.5em; white-space: nowrap; font-weight: 600; line-height: 1.15; }
@@ -959,14 +960,20 @@ export function createMenu(root, game, economy) {
         min: 0, max: 23.5, step: 0.5, dflt: game.clock || 9, toUi: (v) => v, fromUi: (v) => v,
         text: hourText, disabled: s.liveTime, aria: 'Time of day',
       }));
-      // Phone check (docs/PLAN_V1.md 4.2): the game drives itself for a minute, then plays eight test sounds.
+      // Phone check (docs/PLAN_V1.md 4.2): the game drives itself for a minute, then plays eight
+      // test sounds. It shares one row with the Sound test: with HUD size (0.49.0) the group had 7
+      // rows and the last one fell below a 360 to 412 px high screen.
       const row = h('div', 'rw-menu-setting');
-      row.appendChild(h('span', '', 'Phone check'));
-      const pb = button('Start', 'rw-menu-go', startPhoneCheck, 'Phone check: a one minute drive and eight test sounds. Start');
+      row.appendChild(h('span', '', 'Checks'));
+      const pair = h('span', 'rw-menu-pair');
+      const pb = button('Phone check', 'rw-menu-go', startPhoneCheck, 'Phone check: a one minute drive and eight test sounds. Start');
       pb.dataset.role = 'phonecheck';
-      row.appendChild(pb);
+      pair.appendChild(pb);
+      const sb = button('Sound test', 'rw-menu-go', () => go('soundtest'), 'Sound test: Open');
+      sb.dataset.role = 'soundtest';
+      pair.appendChild(sb);
+      row.appendChild(pair);
       body.appendChild(row);
-      body.appendChild(goRow('Sound test', 'Open', 'soundtest', 'soundtest'));
     }
   }
 

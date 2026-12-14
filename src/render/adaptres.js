@@ -69,6 +69,20 @@ export const DEFAULTS = {
   firstWait: 0, // probe wait to begin with (0: upWait); longer when start is a level known good
   cpuAt: 0.8, // a late frame whose own work took budget * cpuAt or more was the main thread's
   cpuShare: 0.5, // ... and at least this share of the frame (else mostly a GPU wait)
+  // A main thread that stays far behind (0.54.3, the owner's High tier
+  // report: 15 fps for 20 s, three steps every frame and 20 to 28 ms of
+  // draw calls, never judged as the pixels' fault): after cpuShedAfter
+  // seconds of real frames averaging over budget * cpuShedAt, one step of
+  // detail goes (the Low tier's draw ranges, fewer draw calls and
+  // triangles), whatever the pixel ratio. It comes back after cpuCalm
+  // seconds averaging under budget * cpuCalmAt, and each time it has to go
+  // again the wait doubles (to cpuCalmMax), so a phone that cannot hold it
+  // does not swing back and forth.
+  cpuShedAt: 2.4,
+  cpuShedAfter: 3,
+  cpuCalmAt: 1.3,
+  cpuCalm: 30,
+  cpuCalmMax: 240,
 };
 
 export function createAdaptiveRes(opts = {}) {
@@ -77,6 +91,9 @@ export function createAdaptiveRes(opts = {}) {
     scale: 0, avg: o.budget, sinceChange: 0, sinceUp: 1e9, sinceDrop: 0,
     wait: o.firstWait > 0 ? o.firstWait : o.upWait, samples: 0, changes: 0, shed: 0, overFloor: 0, calmFloor: 0,
     sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0,
+    // The CPU shed (cpuShedAt): the real frame time averaged (not the
+    // masked one), seconds over and under, the step it holds, its wait.
+    real: o.budget, sinceCpuBack: 1e9, cpuOver: 0, cpuUnder: 0, cpuShed: 0, cpuWait: o.cpuCalm, cpuShedN: 0,
     // A level a probe failed at (0.33.3): not tried again for ceilFor
     // seconds. On a 60 Hz screen the frame time cannot drop under the
     // budget, so the probe wait alone let it try the same level every 10
@@ -106,6 +123,37 @@ export function createAdaptiveRes(opts = {}) {
     return true;
   }
 
+  // The CPU shed: judged on every real frame, before the main thread's
+  // late frames are counted as on budget below.
+  function cpuWatch(dt) {
+    st.real += (Math.min(dt, o.budget * 4) - st.real) * o.smooth;
+    if (st.real > o.budget * o.cpuShedAt) {
+      st.cpuUnder = 0;
+      st.cpuOver += dt;
+      if (st.cpuShed === 0 && st.cpuOver >= o.cpuShedAfter && st.shed < o.shedMax) {
+        // (Shed again soon after it came back: wait longer next time.)
+        if (st.cpuShedN > 0 && st.sinceCpuBack < st.cpuWait) st.cpuWait = Math.min(o.cpuCalmMax, st.cpuWait * 2);
+        st.cpuShed = 1;
+        st.cpuShedN++;
+        st.shed++;
+        st.cpuOver = 0;
+        st.real = o.budget * 2; // judged on fresh frames
+        st.changes++;
+      }
+    } else {
+      st.cpuOver = 0;
+      st.cpuUnder = st.real < o.budget * o.cpuCalmAt ? st.cpuUnder + dt : 0;
+      if (st.cpuShed && st.cpuUnder >= st.cpuWait) {
+        st.cpuShed = 0;
+        if (st.shed > 0) st.shed--;
+        st.cpuUnder = 0;
+        st.sinceCpuBack = 0;
+        st.changes++;
+      }
+    }
+    st.sinceCpuBack += dt;
+  }
+
   return {
     get scale() { return st.scale; },
     get average() { return st.avg; },
@@ -129,6 +177,10 @@ export function createAdaptiveRes(opts = {}) {
     },
     // Frames counted as the main thread's (late, with work over budget * cpuAt).
     get cpuFrames() { return st.cpuFrames; },
+    // Detail shed because the main thread stayed far behind (0 or 1).
+    get cpuShed() { return st.cpuShed; },
+    // How many times that happened.
+    get cpuShedCount() { return st.cpuShedN; },
     // One drawn frame of `dt` seconds; `work` (optional, seconds): the
     // frame's own JavaScript time up to issuing its draw (the steps and
     // the systems' updates, never the draw calls, where a GPU-bound phone
@@ -136,6 +188,7 @@ export function createAdaptiveRes(opts = {}) {
     update(dt, work) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
+      cpuWatch(dt);
       // Late because of its own JavaScript (a slow step, a tile build, a
       // collection): the pixels were not the cause.
       if (work >= o.budget * o.cpuAt && work >= dt * o.cpuShare && dt > o.budget * 1.2) {
@@ -179,7 +232,8 @@ export function createAdaptiveRes(opts = {}) {
         } else {
           st.overFloor = 0;
           st.calmFloor = st.avg < o.budget * o.roomAt ? st.calmFloor + dt : 0;
-          if (st.shed > 0 && st.calmFloor >= o.shedCalm) {
+          // (The step the CPU shed holds is its own to give back: cpuWatch.)
+          if (st.shed > st.cpuShed && st.calmFloor >= o.shedCalm) {
             st.shed--;
             st.calmFloor = 0;
             st.sinceChange = 0;

@@ -7,6 +7,9 @@ import { createRequire } from 'node:module';
 import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { SAVE_VERSION } from '../src/core/save.js';
+import { DEFAULT_REGION } from '../src/world/regions.js';
+import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -313,7 +316,7 @@ try {
   let pr = await progress();
   check('score persists', pr.score.total === 2000 && pr.score.sessionBest === 4200, JSON.stringify(pr.score));
   check('live score restored', (await ev(() => window.rw.score.total)) === 2000);
-  check('save is version 3 without money', (await stored()).version === 3 && (await stored()).money === undefined && (await stored()).owned === undefined);
+  check(`save is version ${SAVE_VERSION} without money`, (await stored()).version === SAVE_VERSION && (await stored()).money === undefined && (await stored()).owned === undefined);
 
   // Settings: four groups, rows as in the table, applied and saved.
   await ev(() => { window.rw.game.paused = true; window.rw.game.events.emit('pause', true); });
@@ -333,7 +336,8 @@ try {
   await page.locator('[data-setting="streetLabel"]').click();
   await grp('display');
   // 6 rows: the Phone check (docs/PLAN_V1.md 4.2) and the Sound test join HUD, graphics quality, live day and night and time of day (at most 6)
-  check('display: 6 rows (HUD, quality, live time, time of day, Phone check, Sound test)', (await rowCount()) === 6 && (await page.locator('[data-role="phonecheck"]').count()) === 1 && (await page.locator('[data-role="soundtest"]').count()) === 1);
+  // HUD size joined in 0.49.0 (the owner's smaller HUD and its setting); Phone check and Sound test share a row.
+  check('display: 6 rows (HUD, HUD size, quality, live time, time of day, Checks: Phone check and Sound test)', (await rowCount()) === 6 && (await page.locator('[data-role="phonecheck"]').count()) === 1 && (await page.locator('[data-role="soundtest"]').count()) === 1);
   check('time of day grayed while live is on', await ev(() => document.querySelector('[data-setting="timeOfDay"]').disabled === true));
   // Sound test: the eight numbered sounds of the Phone check, reachable from Settings.
   await page.locator('[data-role="soundtest"]').tap();
@@ -366,7 +370,8 @@ try {
   await page.locator('.rw-menu-body [data-steering="tilt"]').tap();
   check('settings: tilt kept where it works', (await progress()).settings.steering === 'tilt');
   await page.screenshot({ path: path.join(out, 'settings-controls-915x412.png') });
-  check('settings: two handling choices, arcade marked', (await page.locator('.rw-menu-body [data-handling]').count()) === 2
+  // Real, Arcade and Sim (src/ui/menu.js Handling row; Arcade the default since 0.53.1).
+  check('settings: three handling choices, arcade marked', (await page.locator('.rw-menu-body [data-handling]').count()) === 3
     && (await page.locator('.rw-menu-body [data-handling="arcade"]').getAttribute('aria-checked')) === 'true');
   await page.locator('.rw-menu-body [data-handling="sim"]').tap();
   check('settings: handling applied at once and saved', (await ev(() => window.rw.getHandlingMode())) === 'sim' && (await progress()).settings.handling === 'sim' && (await stored()).settings.handling === 'sim');
@@ -451,8 +456,8 @@ try {
   await ev(() => { window.rw.game.paused = true; window.rw.game.events.emit('pause', true); });
   await tab('Settings');
   await grp('game');
-  // 0.9.0 re-pin (deliberate): with no stored choice the current map is the default region, the Beach.
-  check('game group: the Map row names the current map', (await page.locator('[data-role="map"]').innerText()).includes('Miami Beach and the Islands'));
+  // With no stored choice the current map is the default region (regions.js DEFAULT_REGION: South Beach since 0.53.0).
+  check('game group: the Map row names the current map', (await page.locator('[data-role="map"]').innerText()).includes(DEFAULT_REGION === 'south-beach' ? 'South Beach' : 'Miami Beach and the Islands'), await page.locator('[data-role="map"]').innerText());
   await page.locator('[data-role="newgame"]').tap();
   check('New game screen opens', (await page.locator('.rw-menu-title').innerText()) === 'New game' && (await page.locator('.rw-menu-confirmrow').count()) === 2);
   await page.screenshot({ path: path.join(out, 'newgame-915x412.png') });
@@ -488,21 +493,21 @@ try {
     && pr0.settings.steering === 'wheel' && pr0.settings.steerSensitivity === 1 && pr0.settings.handling === 'arcade', JSON.stringify(pr0));
   check('reset re-applies arcade handling and steering', (await ev(() => window.rw.getHandlingMode())) === 'arcade' && JSON.stringify(await lastSteer()) === '["wheel",1]');
   const sv = await stored();
-  check('reset saved', sv && sv.version === 3 && sv.score.total === 0);
+  check('reset saved', sv && sv.version === SAVE_VERSION && sv.score.total === 0);
   check('progress object kept in place', await ev(() => window.rw.game.progress === window.refP && window.rw.game.progress.score === window.refO));
   // Map choice: one card per region and the island; one tap on another map stores it and reloads behind a veil.
   await page.locator('.rw-menu-back').tap();
   await page.locator('[data-role="map"]').tap();
-  // 0.9.0 re-pin (deliberate): the default region, the Beach, is the one marked.
-  check('Map choice: five regions and the island, Beach marked', (await page.locator('.rw-mp-card').count()) === 6 && (await page.locator('.rw-mp-card[data-map="miami-beach"]').getAttribute('data-current')) === 'true'
+  // The default region is the one marked (South Beach since 0.53.0, its own card first).
+  check('Map choice: six regions and the island, the default marked', (await page.locator('.rw-mp-card').count()) === 7 && (await page.locator(`.rw-mp-card[data-map="${DEFAULT_REGION}"]`).getAttribute('data-current')) === 'true'
     && (await page.locator('.rw-mp-card[data-current="true"]').count()) === 1);
   const mapNames = await page.locator('.rw-mp-card b').allInnerTexts();
-  check('Map choice: clear names', JSON.stringify(mapNames) === JSON.stringify(['Downtown and the Bay', 'Miami Beach and the Islands', 'Wynwood and the North Side', 'Little Havana and Civic Center', 'The Roads and the South Shore', 'Classic island']), JSON.stringify(mapNames));
+  check('Map choice: clear names', JSON.stringify(mapNames) === JSON.stringify(['South Beach', 'Downtown and the Bay', 'Miami Beach and the Islands', 'Wynwood and the North Side', 'Little Havana and Civic Center', 'The Roads and the South Shore', 'Classic island']), JSON.stringify(mapNames));
   const cardBox = await page.locator('.rw-mp-card').first().boundingBox();
   check('Map choice: touch targets 48+', cardBox.height >= 48 && cardBox.width >= 48, JSON.stringify(cardBox));
   await page.screenshot({ path: path.join(out, 'mapchoice-915x412.png') });
-  // 0.9.0 re-pin (deliberate): the current map is the Beach now, Downtown the other one.
-  await page.locator('[data-role="map-miami-beach"]').tap();
+  // The current map is the default region; Downtown is another one.
+  await page.locator(`[data-role="map-${DEFAULT_REGION}"]`).tap();
   check('Map choice: the current map does nothing', (await ev(() => localStorage.getItem('rustwater.map'))) === null && (await page.locator('[data-role="map-veil"]').count()) === 0);
   await Promise.all([page.waitForNavigation().catch(() => {}), page.locator('[data-role="map-miami-downtown"]').tap()]);
   await page.waitForFunction(() => window.rw);
@@ -528,7 +533,7 @@ try {
   await page.evaluate(() => { window.name = 'v1'; });
   await load();
   pr = await progress();
-  check('v1 migrates: total money x 10', pr.score.total === 43210 && pr.version === 3, JSON.stringify(pr.score));
+  check('v1 migrates: total money x 10', pr.score.total === 43210 && pr.version === SAVE_VERSION, JSON.stringify(pr.score));
   check('v1 migrates: nothing lost', pr.medals.race_harbor === 'gold' && pr.medals.seen_docks === 'bronze' && pr.medals.hint_car === 'bronze'
     && pr.bestTimes.race_harbor === 70.5 && pr.stats.races === 4 && pr.settings.quality === 0.75 && pr.settings.handling === 'sim' && pr.settings.steering === 'slider', JSON.stringify(pr));
 
@@ -568,7 +573,7 @@ try {
   await page.locator('[data-role="records"]').tap();
   const recText = await page.locator('.rw-menu-body').innerText();
   check('records: opens from the hub with its title', (await page.locator('.rw-menu-title').innerText()) === 'Records' && (await page.locator('.rw-menu-tab[aria-selected="true"]').innerText()) === 'Resume');
-  check('records: twelve tiles, best flow run here and overall, miles', (await page.locator('[data-role="records-stats"] .rw-menu-stat').count()) === 12 && recText.includes('12,450') && recText.includes('10.0 mi') && recText.includes('97 mph') && recText.includes('118 ft') && recText.includes('x4') && /2 \/ 26/.test(recText), recText.slice(0, 400));
+  check('records: twelve tiles, best flow run here and overall, miles', (await page.locator('[data-role="records-stats"] .rw-menu-stat').count()) === 12 && recText.includes('12,450') && recText.includes('10.0 mi') && recText.includes('97 mph') && recText.includes('118 ft') && recText.includes('x4') && new RegExp(`2 / ${Object.keys(VEHICLE_SPECS).length}\\b`).test(recText), recText.slice(0, 400));
   const regions = await ev(() => [...document.querySelectorAll('[data-role="records-regions"] tr')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()));
   check('records: every region and overall (gold, silver, bronze, best flow, miles)', regions.length === 7 && regions[1] === 'Miami Beach 1 0 1 12,450 10.0' && regions.includes('North Side 0 1 0 800 1.0') && regions[6] === 'Overall 1 1 1 12,450 11.0', JSON.stringify(regions));
   const close3 = await ev(() => [...document.querySelectorAll('.rw-menu-group')].find((g) => g.textContent === 'Closest medals') && [...document.querySelectorAll('.rw-lp-row')].slice(0, 3).map((r) => r.dataset.event + '|' + r.querySelector(':scope > i').textContent));

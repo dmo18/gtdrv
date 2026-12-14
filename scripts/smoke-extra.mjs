@@ -46,6 +46,10 @@ export default async function extra(page, check) {
   });
   await page.waitForTimeout(300);
   await tap('enter');
+  // As for getting out: the tap is latched until the next frame runs, which on a loaded CI runner
+  // can come after the 250 ms of tap(). Wait for it (up to 4 s); a tap still pending would be
+  // consumed by the boat boarded below and drop the player out of it.
+  await page.waitForFunction(() => window.__rw.player.mode === 'car', null, { timeout: 4000 }).catch(() => {});
   s = await page.evaluate(() => ({ mode: window.__rw.player.mode }));
   check(s.mode === 'car', `player gets back in (${s.mode})`);
 
@@ -1028,7 +1032,9 @@ export default async function extra(page, check) {
     // Jack this very car (the ENTER press and its nearest-car pick are checked in the carjack step above;
     // at a busy junction another car can be nearer, and this step is about saving the stolen car).
     g.tryEnterVehicle(car);
-    for (let i = 0; i < 200; i++) g.step(1 / 60);
+    // A jack ends within JACK.APPROACH_MAX + ENTER_AT (3.7 s) even when the run to the door is
+    // blocked (a car nudged onto the junction): step until it is over, up to 5 s.
+    for (let i = 0; i < 300 && (i < 200 || g.carjack.busy); i++) g.step(1 / 60);
     const ok = p.vehicle === car;
     if (!ok) return { ok, mode: p.mode, near: !!p.near, busy: g.carjack.busy };
     car.vx = car.vz = car.speed = 0;

@@ -348,3 +348,37 @@ test('adaptive res: a held-back level is tried again later, and a new cap clears
   res2.setMax(2.25);
   assert.equal(res2.ceiling, Infinity);
 });
+
+// 0.54.3: the owner's High tier report, 15 fps for 20 s with most of each
+// frame the main thread's (three 13 ms steps and 25 ms of draw calls), so
+// the resolution never moved and nothing was shed.
+test('a main thread stuck far behind sheds one step of detail, and gets it back after a calm spell', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 1.85 });
+  for (let i = 0; i < 15 * 2; i++) c.update(0.065, 0.04);
+  assert.equal(c.shed, 0, 'two seconds is not yet a spell');
+  for (let i = 0; i < 15 * 2; i++) c.update(0.065, 0.04);
+  assert.equal(c.shed, 1);
+  assert.equal(c.cpuShed, 1);
+  assert.equal(c.scale, 1.85, 'the resolution is not the cause, it stays');
+  for (let i = 0; i < 15 * 20; i++) c.update(0.065, 0.04);
+  assert.equal(c.shed, 1, 'one step only');
+  // Calm (60 fps): back after cpuCalm seconds.
+  let t = 0;
+  while (c.cpuShed && t < 120) { c.update(1 / 60, 0.008); t += 1 / 60; }
+  assert.equal(c.shed, 0);
+  assert.ok(t > 25 && t < 35, `back after ${t.toFixed(1)} s`);
+  // Slow again at once: shed again, and the next wait is twice as long.
+  for (let i = 0; i < 15 * 5; i++) c.update(0.065, 0.04);
+  assert.equal(c.cpuShed, 1);
+  t = 0;
+  while (c.cpuShed && t < 200) { c.update(1 / 60, 0.008); t += 1 / 60; }
+  assert.ok(t > 55 && t < 65, `second wait ${t.toFixed(1)} s`);
+  assert.equal(c.cpuShedCount, 2);
+});
+
+test('30 fps from JavaScript sheds nothing (the CPU shed is for far behind only)', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  for (let i = 0; i < 30 * 60; i++) c.update(1 / 30, 0.028);
+  assert.equal(c.shed, 0);
+  assert.equal(c.cpuShedCount, 0);
+});

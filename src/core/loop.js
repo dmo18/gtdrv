@@ -19,6 +19,14 @@ export const HOLD_MAX = 4;
 // old limit of 5 steps; it is 2.9 to 3.9 ft now). A phone that draws 20
 // pictures a second or more loses no time at all.
 export const MAX_STEPS = 3;
+// STEP_BUDGET: the time the steps of one frame may take (s) before the
+// next would be left for later (0.54.3, the owner's High tier report: 13
+// ms steps and a 25 ms draw made 65 ms frames, each asking for three steps
+// again, 15 fps that never recovered). A step that would take the frame's
+// steps past it (by the last step's own time) waits, and its time is
+// dropped like the cap's. At least one step a frame always runs; ordinary
+// steps (1 to 4 ms) never meet it.
+export const STEP_BUDGET = 0.03;
 const KEEP = 0.999999; // of a step, kept when the cap cuts a frame
 // errors (optional): a createErrorLog to report to. A step or a draw that
 // throws is caught here, reported once per distinct message, and the loop
@@ -32,7 +40,8 @@ const KEEP = 0.999999; // of a step, kept when the cap cuts a frame
 // time since the last drawn frame is short of the pace by more than 0.6
 // of a refresh, so 60 and 90 Hz screens still draw every refresh and
 // 144 Hz draws 72.
-export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale = null, errors = null, getPace = null }) {
+export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale = null, errors = null, getPace = null, stepBudget = STEP_BUDGET, clock = null }) {
+  const nowS = clock || (() => performance.now() / 1000);
   const errs = errors || createErrorLog({ log: consoleLog });
   const safeStep = () => {
     try {
@@ -78,7 +87,14 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
     if (!(scale > 0)) scale = 1;
     acc += dt * scale;
     let steps = 0;
+    const t0 = stepBudget > 0 ? nowS() : 0;
+    let tPrev = t0;
     while (acc >= STEP && steps < maxSteps) {
+      if (steps > 0 && stepBudget > 0) {
+        const t = nowS();
+        if (t - t0 + (t - tPrev) > stepBudget) break;
+        tPrev = t;
+      }
       safeStep();
       acc -= STEP;
       steps++;

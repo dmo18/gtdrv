@@ -9,6 +9,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DRAG_FULL_PX, WHEEL_SLACK } from '../src/ui/wheel.js';
+import { STEER_TRAVEL } from '../src/core/input.js';
 import { INTRO_LINES } from '../src/systems/tutorial.js';
 import { HELD_LINE, TRACK_HELD_LINE, PARKED_LINE, WRONG_WAY_LINE } from '../src/systems/events.js';
 
@@ -147,6 +148,8 @@ const js = await readFile(path.join(out, 'harness.js'));
 const server = createServer((req, res) => {
   if (req.url === '/harness.js') {
     res.writeHead(200, { 'content-type': 'text/javascript' }).end(js);
+  } else if (/^\/fonts\/outfit-latin-\d+-normal\.woff2$/.test(req.url)) {
+    readFile(path.join(repo, 'public', req.url)).then((b) => res.writeHead(200, { 'content-type': 'font/woff2' }).end(b), () => res.writeHead(404).end());
   } else {
     res.writeHead(200, { 'content-type': 'text/html' }).end(html);
   }
@@ -819,7 +822,8 @@ async function liveLayout(check) {
         const tag = `title ${w}x${h} L${L}`;
         check(`${tag}: Loading while the city builds, then Start (180x56), bottom edge 24 up`, loading.startsWith('"Loading"') && /Start/.test(r.play.after) && r.play.w === 180 && r.play.h === 56 && Math.abs(r.play.b - (h - 24)) < 1.5, JSON.stringify([loading, r.play]));
         check(`${tag}: Continue (180x56) hidden on a fresh profile, left of Start with 16 between`, r.before === true && r.cont.w === 180 && r.cont.h === 56 && Math.abs(r.play.x - r.cont.r - 16) < 1.5 && r.cont.x < r.play.x, JSON.stringify([r.cont, r.play]));
-        check(`${tag}: name at 24 + inset, 20, 40 high; credit bottom left; version bottom right`, Math.abs(r.h1.x - (24 + L)) < 1.5 && Math.abs(r.h1.y - 20) < 1.5 && Math.abs(r.h1.h - 40) < 1.5
+        // The name is the brand wordmark image (brand kit): 20 + inset, 14 down, 54 high (src/index.html #boot h1).
+        check(`${tag}: name at 20 + inset, 14, 54 high; credit bottom left; version bottom right`, Math.abs(r.h1.x - (20 + L)) < 1.5 && Math.abs(r.h1.y - 14) < 1.5 && Math.abs(r.h1.h - 54) < 1.5
           && /OpenStreetMap contributors, ODbL/.test(r.credit.text) && r.credit.x >= L + 7.5 && /^v\d+\.\d+\.\d+/.test(r.ver.text) && r.ver.r <= w - 7.5, JSON.stringify([r.h1, r.credit, r.ver]));
         // The About button (top right) and its panel: 48 px, clear of the name, the message and the other buttons, inside the safe edges.
         const ab = await tp.evaluate(() => {
@@ -995,7 +999,10 @@ async function photoReplay(br, base, check) {
         if (Math.min(a.r, b.r) - Math.max(a.x, b.x) > 0.5 && Math.min(a.b, b.b) - Math.max(a.y, b.y) > 0.5) bad.push(`overlap ${items[i][0]} / ${items[j][0]}`);
       }
       if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page scrolls');
-      return { n: items.length, bad };
+      // Photo mode: EXIT, HIDE, 4 looks, height, FOV, earlier, later, SAVE, SNAP; replay: PAUSE, 0.25x,
+      // SAVE, EXIT (SAVE beside SHARE since 0.48.0). SHARE shows only where the browser can share
+      // files (Android Chrome can; headless Chromium cannot): one more control then.
+      return { n: items.length, bad, share: items.some(([n]) => /-share$/.test(n)) ? 1 : 0 };
     }, sel);
     // The HUD camera: shown in Minimal, clear of MARK by 8 px; a tap opens photo mode.
     const cam = await pg.evaluate(() => {
@@ -1007,6 +1014,9 @@ async function photoReplay(br, base, check) {
     });
     await pg.locator('.rw-snapcam').tap();
     await pg.waitForTimeout(300);
+    // The tap is latched as the 'photo' press and opens photo mode on the next game step; a
+    // software-GL frame on a loaded CI runner can take seconds. Wait for it (up to 10 s).
+    await pg.waitForFunction(() => window.__rw.photoMode.active, null, { timeout: 10000 }).catch(() => {});
     const on = await pg.evaluate(() => ({ active: window.__rw.photoMode.active, paused: window.__rw.paused, menu: window.__rw.menu.isOpen(), hud: getComputedStyle(document.getElementById('ui')).visibility }));
     check('photo mode: the HUD camera is 48 px, 8 px or more from MARK, and opens photo mode over a held world, the HUD away, no pause menu',
       cam.cr.w >= 47.5 && cam.cr.h >= 47.5 && cam.gap >= 7.5 && on.active && on.paused && !on.menu && on.hud === 'hidden', JSON.stringify({ cam, on }));
@@ -1014,8 +1024,8 @@ async function photoReplay(br, base, check) {
       await pg.setViewportSize({ width: w, height: h });
       await pg.waitForTimeout(150);
       const m = await panel('.rw-pm');
-      check(`photo mode ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 11 && m.bad.length === 0, m.bad.join(', '));
-      await pg.screenshot({ path: path.join(out, `photo-${w}x${h}.png`) });
+      check(`photo mode ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 12 + m.share && m.bad.length === 0, m.bad.join(', '));
+      await pg.screenshot({ path: path.join(out, `photo-${w}x${h}.png`), timeout: 90000 }); // a whole-city software-GL frame: see smoke-extra SHOT_MS
     }
     await pg.setViewportSize({ width: 748, height: 360 });
     const c0 = await pg.evaluate(() => [window.__rw.camera.position.x, window.__rw.camera.position.z, window.__rw.clock]);
@@ -1067,15 +1077,22 @@ async function photoReplay(br, base, check) {
       await pg.setViewportSize({ width: w, height: h });
       await pg.waitForTimeout(150);
       const m = await panel('.rw-rp');
-      check(`replay ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 3 && m.bad.length === 0, m.bad.join(', '));
+      check(`replay ${w}x${h}: ${m.n} controls, every target 48+, inside the screen, no overlap, no scrolling`, m.n === 4 + m.share && m.bad.length === 0, m.bad.join(', '));
     }
     await pg.setViewportSize({ width: 748, height: 360 });
     const shots = [];
-    for (const k of [0.15, 0.5, 0.85]) {
-      await pg.evaluate((kk) => { const r = window.__rw.replay; r.player.t = kk * r.buffer.duration; }, k);
+    // Since 0.48.3 the replay plays a window round the action (a crash, a knock-down) and the side
+    // pan sits on it (player.plan), so the shots are not thirds of the whole record: sample the middle
+    // of each shot of the clip that plays (its length is t / k).
+    const at = await pg.evaluate(() => {
+      const p = window.__rw.replay.player, d = p.k > 0 ? p.t / p.k : window.__rw.replay.buffer.duration, pl = p.plan;
+      return pl ? [pl.b1 / 2, (pl.b1 + pl.b2) / 2, (pl.b2 + d) / 2] : [0.15 * d, 0.5 * d, 0.85 * d];
+    });
+    for (const k of at) {
+      await pg.evaluate((tt) => { window.__rw.replay.player.t = tt; }, k);
       await pg.waitForTimeout(200);
       shots.push(await pg.evaluate(() => [document.querySelector('[data-role="rp-shot"]').textContent, Math.round(window.__rw.camera.position.y * 10) / 10]));
-      await pg.screenshot({ path: path.join(out, `replay-${Math.round(k * 100)}.png`) });
+      await pg.screenshot({ path: path.join(out, `replay-${shots.length}.png`), timeout: 90000 });
     }
     await pg.locator('[data-role="rp-slow"]').tap();
     await pg.locator('[data-role="rp-pause"]').tap();
@@ -1114,6 +1131,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
   await page.waitForFunction(() => window.rw);
+  // Measure text in the game's font: load all three weights before any fit check.
+  await page.evaluate(() => Promise.all(['400', '700', '800'].map((w) => document.fonts.load(`${w} 16px Outfit`))).then(() => document.fonts.ready));
   const cdp = await ctx.newCDPSession(page);
 
   // ---- helpers ----
@@ -1264,7 +1283,8 @@ try {
   check('button: no steer before update', (await read('rw.input.steer')) === 0);
   await tick(6);
   const b1 = await read('rw.input.steer');
-  check('button ramp 0.1 s -> 1/3 raw (0.3 s to full lock)', near(b1, await shape(1 / 3)), `${b1}`);
+  // Full lock takes STEER_TRAVEL.buttons s (owner 2026-12-09: 0.2 s, was 0.3).
+  check(`button ramp 0.1 s -> ${(0.1 / STEER_TRAVEL.buttons).toFixed(2)} raw (${STEER_TRAVEL.buttons} s to full lock)`, near(b1, await shape(0.1 / STEER_TRAVEL.buttons)), `${b1}`);
   await tick(12);
   check('button ramp 0.3 s -> full lock', (await read('rw.input.steer')) === 1);
   await up(3);
@@ -1293,19 +1313,22 @@ try {
   check('slider: landing off center gives no steer (relative)', (await read('rw.input.steer')) === 0);
   await drag(1, pb.x + 45, pb.y, pb.x + 90, pb.y, 3);
   const s55 = await read('rw.input.steer');
-  check('slider: 45 px of travel -> raw 0.5, curved', near(s55, await shape(0.5)) && s55 > 0.4 && s55 < 0.5, `${s55}`);
+  // Full lock is STEER_TRAVEL.slider px of travel (owner 2026-12-09: 60, was 90) and the curve is
+  // linear (CURVE_LINEAR 1), so 45 px gives 45 / travel through shapeSteer.
+  const SL = STEER_TRAVEL.slider;
+  check(`slider: 45 px of travel -> raw ${(45 / SL).toFixed(2)}, curved`, near(s55, await shape(45 / SL)) && s55 > 0 && s55 < 1, `${s55}`);
   await drag(1, pb.x + 90, pb.y, pb.x + 160, pb.y);
   check('slider 90+ px -> full right', (await read('rw.input.steer')) === 1);
   await drag(1, pb.x + 160, pb.y, pb.x - 300, pb.y, 16);
   check('slider far left (off the bar) still steers full left', (await read('rw.input.steer')) === -1);
-  await move(1, pb.x - 300 + 90, pb.y);
-  check('slider back 90 px from full left -> 0', Math.abs(await read('rw.input.steer')) < 1e-9);
+  await move(1, pb.x - 300 + SL, pb.y);
+  check(`slider back ${SL} px (full travel) from full left -> 0`, Math.abs(await read('rw.input.steer')) < 1e-9, `${await read('rw.input.steer')}`);
   await up(1);
   await page.evaluate(() => rw.touch.setSteering('slider', 1.5));
   await down(1, pb.x, pb.y);
   await move(1, pb.x + 45, pb.y);
   const s55b = await read('rw.input.steer');
-  check('higher sensitivity -> more steer', s55b > s55 + 0.1 && near(s55b, await shape(45 / 60)), `${s55b} vs ${s55}`);
+  check('higher sensitivity -> more steer', s55b > s55 + 0.1 && near(s55b, await shape(45 / (SL / 1.5))), `${s55b} vs ${s55}`);
   await up(1);
   check('slider released -> 0', (await read('rw.input.steer')) === 0);
   await down(1, 140, 330);

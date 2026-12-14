@@ -5023,6 +5023,48 @@ export function createMiamiCity(data, opts = {}) {
         barrier: { x: hx + ux * (head ? 0 : reach + 3), z: hz + uz * (head ? 0 : reach + 3), heading: Math.atan2(uz, ux), w: e.width + 2 },
       });
     }
+    // A barrier stands across its own road only: where the road meets the
+    // crop side at a slant, one end of the row can reach back over another
+    // lane at the end, such as the U-turn link that joins the two
+    // carriageways of a divided causeway (MacArthur Causeway, link 1884 of
+    // the Beach map: a post stood in its lane and a truck turning the
+    // hairpin onto it was held there, longdrive seed 1). Move the whole
+    // barrier on out along its road, 0.5 m at a time up to 12 m, until no
+    // post is inside another edge's strip, with room to swing (TURN_ROOM)
+    // past an edge that meets the end's own node, where cars turn. Full
+    // width kept; if no spot is clear it stays where it was.
+    const POST_R = 0.55, MARGIN = 0.3, TURN_ROOM = 3;
+    const inOther = (re, x, z) => {
+      for (const ed of edges) {
+        if (ed.id === re.edge || ed.ped) continue;
+        const turn = ed.a === re.node || ed.b === re.node;
+        const a = nodes[ed.a], b = nodes[ed.b], lim = ed.width / 2 + POST_R + (turn ? TURN_ROOM : MARGIN);
+        if (Math.min(a.x, b.x) - lim > x || Math.max(a.x, b.x) + lim < x || Math.min(a.z, b.z) - lim > z || Math.max(a.z, b.z) + lim < z) continue;
+        const sx = b.x - a.x, sz = b.z - a.z, L2 = sx * sx + sz * sz;
+        let t = L2 > 1e-9 ? ((x - a.x) * sx + (z - a.z) * sz) / L2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        if (Math.hypot(x - a.x - sx * t, z - a.z - sz * t) < lim) return true;
+      }
+      return false;
+    };
+    const blocked = (re, bx, bz) => {
+      const b = re.barrier, px = -Math.sin(b.heading), pz = Math.cos(b.heading);
+      const n = Math.max(2, Math.ceil(b.w));
+      for (let k = 0; k <= n; k++) {
+        const t = -b.w / 2 + (b.w * k) / n;
+        if (inOther(re, bx + px * t, bz + pz * t)) return true;
+      }
+      return false;
+    };
+    for (const re of roadEnds) {
+      const b = re.barrier;
+      if (!blocked(re, b.x, b.z)) continue;
+      const ux = Math.cos(b.heading), uz = Math.sin(b.heading);
+      for (let d = 0.5; d <= 12; d += 0.5) {
+        const x = b.x + ux * d, z = b.z + uz * d;
+        if (!blocked(re, x, z)) { b.x = x; b.z = z; break; }
+      }
+    }
   })();
   // (A1c) A finished region marks the node of each road end: traffic turns
   // round there as at a dead end, short of the barrier (systems/traffic.js).
