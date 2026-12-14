@@ -15,7 +15,7 @@ if ! emulator -list-avds | grep -Fx lab; then
 fi
 cfg="$ANDROID_AVD_HOME/lab.avd/config.ini"
 sed -i '/^hw.lcd./d' "$cfg"
-printf 'hw.lcd.width=%s\\nhw.lcd.height=%s\\nhw.lcd.density=%s\\n' "${2%x*}" "${2#*x}" "$3" >> "$cfg"
+printf '\nhw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\n' "${2%x*}" "${2#*x}" "$3" >> "$cfg"
 emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle -feature -Vulkan -accel on -cores 2 -memory 3072 > "$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 cleanup() {
