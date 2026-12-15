@@ -20,7 +20,7 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
-import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody } from './render/vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -341,6 +341,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     addVehicle(v) {
       const kind = game.kinds[v.kind];
       v.mesh = kind.createMesh(v.spec, v.color);
+      const pending = v.kind === 'car' && requestVehicleModel(v.spec);
+      if (pending) pending.then(() => { if (v.mesh) v.meshDirty = true; });
       v.meshDirty = true;
       scene.add(v.mesh);
       game.vehicles.push(v);
@@ -603,7 +605,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
   game.police = game.addSystem(createPolice(game));
-  // Every car body (and the police car, tank and helicopter) built now, a
+  // Traffic bodies (and the police car, tank and helicopter) built now, a
   // few between load steps, not one every six steps after Start (a 24 ms
   // traffic step on a desktop about 2 s into play, 0.17.x hunt).
   // warmBehindTitle (a launch that shows the title, main.js): the bodies
@@ -1128,7 +1130,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // big saving in draw calls that nobody can see. Checked in slices.
     for (let i = wakeTick % 8; i < vs.length; i += 8) {
       const v = vs[i];
-      if (v.kind !== 'car' || !v.mesh) continue;
+      // Fleet visibility belongs to graphics.updateCarLod. A second
+      // distance switch here used to restart fades at the 60 m boundary.
+      if (v.kind !== 'car' || !v.mesh || v.mesh.userData.fleet) continue;
       const dx = v.x - camera.position.x, dz = v.z - camera.position.z;
       const far = dx * dx + dz * dz > CAR_FAR_M * CAR_FAR_M;
       if (v.lodFar === far) continue;

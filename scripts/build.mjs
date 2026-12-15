@@ -39,7 +39,7 @@ async function writeServiceWorker(dist) {
   const files = (await walk(join(root, 'public'))).filter((f) => f !== 'sw.js');
   // Lazily loaded chunks (the Miami map) are kept offline too.
   const chunks = (await readdir(dist)).filter((f) => /^chunk-[\w-]+\.js$/.test(f)).sort();
-  const all = ['index.html', 'game.js', 'texworker.js', ...chunks, ...files];
+  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', ...chunks, ...files];
   const entries = [];
   for (const f of all) entries.push([f, await read(join(dist, f))]);
   const list = ['./', ...all];
@@ -91,7 +91,10 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
   // as ./texworker.js next to game.js): its own bundle, so game.js loads
   // as before and the worker loads beside it.
   await build({
-    entryPoints: { texworker: join(root, 'src/render/texworker.js') },
+    entryPoints: {
+      texworker: join(root, 'src/render/texworker.js'),
+      fleetworker: join(root, 'src/render/fleetworker.js'),
+    },
     bundle: true,
     format: 'esm',
     target: 'es2020',

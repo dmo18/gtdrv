@@ -1,6 +1,7 @@
 import { loadCrafts } from './render/craftmodels.js';
 import { createGameSteps } from './game.js';
-import { loadAuthored } from './render/authored.js';
+import { startFleetStreaming } from './render/vehiclemesh.js';
+import { VEHICLE_SPECS } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
@@ -273,6 +274,7 @@ async function startUp() {
   } catch {
     /* blocked storage: the default */
   }
+  startFleetStreaming(VEHICLE_SPECS.sedan);
   const baseTextures = mapFromSearch(location.search, storedMap()) !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
   const city = await loadCity();
@@ -299,11 +301,16 @@ async function startUp() {
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
     baseTextures,
   });
+  let sliceStart = performance.now();
   let step = steps.next();
   while (!step.done) {
     title.setProgress(step.value.label, step.value.pct);
+    // Coalesce cheap setup stages without holding the UI through a long task.
     if (step.value.wait) await step.value.wait;
-    await yieldToBrowser();
+    if (performance.now() - sliceStart >= 8) {
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
     step = steps.next();
   }
   const game = step.value;
@@ -313,7 +320,6 @@ async function startUp() {
   game.draw(1, 0);
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
-  setTimeout(() => loadAuthored(), 0);
   // Generated boats, aircraft and bikes (empty until promoted; render/craftmodels.js).
   setTimeout(() => loadCrafts(), 0);
   // Web preview builds only (scripts/asset-lab/live.mjs): the generated-vehicle picker.
