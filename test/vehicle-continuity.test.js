@@ -31,7 +31,7 @@ test('a collision during a distance fade always leaves a visible body from the s
       stepVehicleFade(mesh, 1 / 60);
       for (const part of [u.body, u.bodyMid, u.far]) {
         assert.equal(part.material.color.getHex(), paint, `paint at frame ${i}`);
-        assert.ok(fadeBase(part.material) === fadeBase(u.body.material), `shared finish at frame ${i}`);
+        assert.ok(fadeBase(part.material).userData.rw.uDmg === fadeBase(u.body.material).userData.rw.uDmg, `shared finish at frame ${i}`);
       }
       assert.ok(u.body.visible || u.bodyMid.visible || u.far.visible);
       assert.ok(u.body.geometry === (u.heroNear ? authoredParts('sedan').body : levels.near), `near body at frame ${i}`);

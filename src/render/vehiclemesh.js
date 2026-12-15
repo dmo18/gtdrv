@@ -27,7 +27,7 @@ import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow }
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
-import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
+import { shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
 const specCache = new Map();
@@ -717,7 +717,7 @@ function createFleetMesh(spec, col, e) {
   const lamps = new THREE.Mesh(e.lamps, lampMaterial(false, 0));
   // One finish at all three distances, including the cinematic camera
   // where even a car touching the player can cross the far threshold.
-  const far = new THREE.Mesh(e.far, paint);
+  const far = new THREE.Mesh(e.far, shellPaint(paint));
   rig.add(body, bodyMid, glass, far, lamps);
   const wNear = new THREE.InstancedMesh(e.wheel, wheelMaterial(), 4);
   wNear.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -906,7 +906,10 @@ function applyDamage(ud, v) {
   // Keep scuffs and paint through a distance fade. A hit used to
   // replace the far level with a clean, differently shaded finish.
   if (ud.fleet) {
-    if (ud.ownPaint && fadeBase(ud.far.material) !== ud.ownPaint) ud.far.material = ud.ownPaint;
+    if (ud.ownPaint) {
+      const shell = shellPaint(ud.ownPaint);
+      if (fadeBase(ud.far.material) !== shell) ud.far.material = shell;
+    }
   } else ud.far.material = farMaterial(ud.color, ud.wrecked);
   setLevels(ud.wheelLevels, wheelMaterial(ud.wrecked));
   if (ud.glowMesh) ud.glowMesh.visible = !ud.wrecked;

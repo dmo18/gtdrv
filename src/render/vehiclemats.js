@@ -502,8 +502,25 @@ export function ownPaintMaterial(hex, box, spec) {
   return m;
 }
 
+// Distant shells use the existing standard program. Share all paint and
+// hit inputs without compiling the clearcoat shader for another geometry.
+export function shellPaint(base) {
+  if (!base.isMeshPhysicalMaterial) return base;
+  const ud = base.userData;
+  if (!ud.shellPaint) {
+    const m = new THREE.MeshStandardMaterial({ color: base.color, vertexColors: true,
+      roughness: base.roughness, metalness: base.metalness });
+    m.userData.rw = ud.rw;
+    m.userData.own = ud.own;
+    patch(m, true, true);
+    ud.shellPaint = track(m);
+  }
+  return ud.shellPaint;
+}
+
 export function releaseMaterial(m) {
   if (m && m.userData.own) {
+    if (m.userData.shellPaint) releaseMaterial(m.userData.shellPaint);
     const fades = m.userData.rwFades;
     if (fades) {
       for (let i = 0; i < fades.length; i++) {
@@ -941,7 +958,7 @@ export function applyLook(mesh, look, base) {
       ud.body.material = ud.bodyMid.material = ud.ownPaint;
       releaseMaterial(old);
     } else ud.body.material = ud.bodyMid.material = paintMaterial(code, ud.spec);
-    if (ud.far) ud.far.material = ud.fleet ? ud.body.material : farMaterial(code, !!ud.wrecked);
+    if (ud.far) ud.far.material = ud.fleet ? shellPaint(ud.body.material) : farMaterial(code, !!ud.wrecked);
   }
   ud.look = { wheels: look.wheels | 0, tint: (TINTS[look.tint] || TINTS[0])[1] };
   keepLook(mesh);
