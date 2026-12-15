@@ -42,12 +42,21 @@ boot_device() {
 # the Android 13 SDK image. Android verifies signatures on installation.
 if [[ "$ANDROID_API" == 30 ]]; then
   boot_device 33
+  adb root
+  adb wait-for-device
   for pkg in com.google.android.trichromelibrary com.google.android.webview; do
     mkdir -p "$pkg"
     while read -r path; do
       adb pull "$path" "$pkg/"
     done < <(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')
   done
+  if ! compgen -G 'com.google.android.trichromelibrary/*.apk' >/dev/null; then
+    library=$(adb shell 'find /data/app /product /system /system_ext -iname "*trichrome*.apk" 2>/dev/null' | tr -d '\r' | head -1)
+    if [[ -z "$library" ]]; then
+      library=$(adb shell 'find /data/app -ipath "*trichromelibrary*/base.apk"' | tr -d '\r' | head -1)
+    fi
+    adb pull "$library" com.google.android.trichromelibrary/
+  fi
   adb emu kill
   wait "$emulator_pid" || true
 fi
