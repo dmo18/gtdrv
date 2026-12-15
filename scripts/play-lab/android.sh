@@ -18,9 +18,18 @@ trap capture_evidence EXIT
 
 echo no | avdmanager create avd --force --name palmjacked-lab \
   --package "system-images;android-${ANDROID_API};google_apis;x86_64" --device pixel_4
-emulator -avd palmjacked-lab -no-window -no-audio -no-boot-anim -no-snapshot \
+"${ANDROID_HOME:?Android SDK path is required}/emulator/emulator" -avd palmjacked-lab -no-window -no-audio -no-boot-anim -no-snapshot \
   -accel on -gpu swiftshader_indirect -memory "$ram" -cores 2 >play-lab-results/emulator.txt 2>&1 &
-timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 2; done'
+emulator_pid=$!
+if ! timeout 240 bash -c '
+  until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+    kill -0 "$1" 2>/dev/null || exit 1
+    sleep 2
+  done
+' _ "$emulator_pid"; then
+  tail -60 play-lab-results/emulator.txt
+  exit 1
+fi
 adb shell wm size "$size"
 adb shell wm density "$density"
 adb shell settings put system accelerometer_rotation 0
