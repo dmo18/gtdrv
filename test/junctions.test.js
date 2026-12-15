@@ -8,7 +8,6 @@
 // no lane count step
 // without a taper (the curbs of the two edges at a bend meet).
 import test from 'node:test';
-import { setImmediate } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { regionCity, REGION_IDS } from './regionfixture.js';
 import { createGround } from '../src/world/ground.js';
@@ -174,16 +173,12 @@ function metrics(city) {
   return m;
 }
 
-// Run the full scan only for selected checks and report progress by region.
 const results = {};
-function metricsFor(id) {
-  if (!results[id]) {
-    const c = regionCity(id);
-    results[id] = metrics(c);
-    if (process.env.RW_JUNCTIONS_LOG) console.log(id, JSON.stringify(results[id]), JSON.stringify(c.roadGeo.stats));
-  }
-  return results[id];
+for (const id of REGION_IDS) {
+  const c = regionCity(id);
+  results[id] = metrics(c);
 }
+if (process.env.RW_JUNCTIONS_LOG) for (const id of REGION_IDS) console.log(id, JSON.stringify(results[id]), JSON.stringify(regionCity(id).roadGeo.stats));
 
 test('junction geometry: every region has junction polygons, simple and triangulated', () => {
   for (const id of REGION_IDS) {
@@ -204,15 +199,13 @@ test('junction geometry: every region has junction polygons, simple and triangul
   }
 });
 
-for (const id of REGION_IDS) test(`(a) no lane paint inside a junction polygon, ${id}`, async () => {
-  await setImmediate(); // Flush the previous region's results before the next synchronous scan.
-  const r = metricsFor(id);
-  assert.equal(r.paint, 0, `${id}: ${JSON.stringify(r.where.filter((w) => w[0] === 'paint'))}`);
+test('(a) no lane paint inside a junction polygon', () => {
+  for (const id of REGION_IDS) assert.equal(results[id].paint, 0, `${id}: ${JSON.stringify(results[id].where.filter((w) => w[0] === 'paint'))}`);
 });
 
 test('(b) road strips overlap outside junction polygons in under 0.5 % of samples', () => {
   for (const id of REGION_IDS) {
-    const r = metricsFor(id);
+    const r = results[id];
     assert.ok(r.strips > 20000, id);
     assert.ok(r.overlap / r.strips < 0.005, `${id}: ${r.overlap} of ${r.strips}`);
   }
@@ -220,7 +213,7 @@ test('(b) road strips overlap outside junction polygons in under 0.5 % of sample
 
 test('(c) every strip end lies on its junction boundary within 0.3 m', () => {
   for (const id of REGION_IDS) {
-    const r = metricsFor(id);
+    const r = results[id];
     assert.ok(r.ends > floorOf(id).ends, id);
     assert.equal(r.badEnds, 0, `${id}: worst ${r.worstEnd.toFixed(2)} m`);
   }
@@ -228,7 +221,7 @@ test('(c) every strip end lies on its junction boundary within 0.3 m', () => {
 
 test('(d) no road-space sliver under 1.5 m', () => {
   for (const id of REGION_IDS) {
-    const r = metricsFor(id);
+    const r = results[id];
     assert.ok(r.sliverProbes > 5000, id);
     assert.equal(r.slivers, 0, `${id}: ${JSON.stringify(r.where.filter((w) => w[0] === 'sliver'))}`);
   }
@@ -238,7 +231,7 @@ test('(d) no road-space sliver under 1.5 m', () => {
 
 test('(e) no lane count step without a taper', () => {
   for (const id of REGION_IDS) {
-    const r = metricsFor(id);
+    const r = results[id];
     assert.ok(r.bends > floorOf(id).bends, id);
     assert.equal(r.steps, 0, id);
   }

@@ -27,9 +27,9 @@ test('a collision during a distance fade always leaves a visible body from the s
       updateVehicleMesh(mesh, v);
       stepVehicleFade(mesh, 1 / 60);
       assert.ok(u.body.visible || u.bodyMid.visible || u.far.visible);
-      assert.equal(u.body.geometry, u.heroNear ? authoredParts('sedan').body : levels.near);
-      assert.equal(u.bodyMid.geometry, levels.mid);
-      assert.equal(u.far.geometry, levels.far);
+      assert.ok(u.body.geometry === (u.heroNear ? authoredParts('sedan').body : levels.near), `near body at frame ${i}`);
+      assert.ok(u.bodyMid.geometry === levels.mid, `middle body at frame ${i}`);
+      assert.ok(u.far.geometry === levels.far, `far body at frame ${i}`);
     }
   } finally { setHeroDetail(false); }
 });
