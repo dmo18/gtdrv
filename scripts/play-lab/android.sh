@@ -16,8 +16,13 @@ capture_evidence() {
 }
 trap capture_evidence EXIT
 
-echo no | avdmanager create avd --force --name palmjacked-lab \
+export ANDROID_USER_HOME="${RUNNER_TEMP:?}/palmjacked-android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --force --name palmjacked-lab --path "$ANDROID_AVD_HOME/palmjacked-lab.avd" \
   --package "system-images;android-${ANDROID_API};google_apis;x86_64" --device pixel_4
+test -f "$ANDROID_AVD_HOME/palmjacked-lab.ini"
 "${ANDROID_HOME:?Android SDK path is required}/emulator/emulator" -avd palmjacked-lab -no-window -no-audio -no-boot-anim -no-snapshot \
   -accel on -gpu swiftshader_indirect -memory "$ram" -cores 2 >play-lab-results/emulator.txt 2>&1 &
 emulator_pid=$!
