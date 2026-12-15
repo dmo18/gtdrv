@@ -965,7 +965,16 @@ function* cornerTri(wb, G, city, J, ax, az, bx, bz, cx, cz, depth, over) {
   n += (yield* onRoadAsk(G, city, J, (ax + bx) * 0.375 + mx * 0.25, (az + bz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
   n += (yield* onRoadAsk(G, city, J, (bx + cx) * 0.375 + mx * 0.25, (bz + cz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
   n += (yield* onRoadAsk(G, city, J, (cx + ax) * 0.375 + mx * 0.25, (cz + az) * 0.375 + mz * 0.25, over)) ? 1 : 0;
-  if (n === 7) return;
+  // On a long, thin corner all seven probes can land on asphalt while
+  // missing a strip of sidewalk between them. Give these triangles two
+  // extra subdivisions, keeping the usual budget on ordinary corners.
+  if (depth === 0 && n === 7) {
+    const area2 = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    const span = Math.max(Math.hypot(ax - bx, az - bz), Math.hypot(bx - cx, bz - cz), Math.hypot(cx - ax, cz - az));
+    // A raised median already fills these slivers on divided approaches.
+    if (span > 24 && area2 < 2 * span && !J.arms.some(q => city.edges[q >> 1].median > 0)) depth = -2;
+  }
+  if (n === 7 && depth >= 0) return;
   const lab = Math.hypot(bx - ax, bz - az), lbc = Math.hypot(cx - bx, cz - bz), lca = Math.hypot(ax - cx, az - cz);
   const long = Math.max(lab, lbc, lca);
   if (n === 0 && long > 2 * CORNER_CUT && depth < 3) {

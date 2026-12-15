@@ -1106,6 +1106,7 @@ const GROW_F64 = (a, n) => {
 // run leaves the crop: x, z, unit direction out, run index).
 function readWays(data, S, crop, landCell, coastLand, baseLand) {
   const R = {
+    westboundCauseway: S.streetRules?.westboundCauseway,
     crop, landCell, coastLand, baseLand, districts: S.districts, curb: bothCurbs(S),
     // A1b: a region's lane cap classes by street name (regions.js streets.capClass).
     capClass: (S.streetRules && S.streetRules.capClass) || null,
@@ -1473,9 +1474,14 @@ function readRoadInto(R, r, ramp) {
   const bx0 = ix0 / 10, bx1 = ix1 / 10, bz0 = iz0 / 10, bz1 = iz1 / 10;
   if (bx1 < crop.x0 || bx0 > crop.x1 || bz1 < crop.z0 || bz0 > crop.z1) return;
   const landCell = R.landCell, coastLand = R.coastLand;
+  // Keep the continuous westbound crossing to the Beach travel pad.
+  // Its island approach includes a short bridge over land. Test direction
+  // after decoding and reversing, keeping all other freeway filters intact.
+  const crossing = R.westboundCauseway && r.name === R.westboundCauseway &&
+    r.class === 'motorway' && pts[m - 2] < pts[0];
   // Freeway pieces at grade between the dropped flyovers are islands of
   // ramps; only the ones that run out to a water crossing are kept.
-  if (!ramp && !r.bridge && r.class.startsWith('motorway') && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
+  if (!crossing && !ramp && !r.bridge && r.class.startsWith('motorway') && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
     if (r.class === 'motorway_link') R.ramps.push(r);
     R.dropped.push(r);
     return;
@@ -1483,7 +1489,7 @@ function readRoadInto(R, r, ramp) {
   // A long bridge over land is a flyover: the flat world would make it
   // cross the streets below at grade, so it is left out. Bridges that
   // land near the water are approaches to a crossing: kept.
-  if (r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
+  if (!crossing && r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
     if (!ramp) R.dropped.push(r);
     return;
   }
@@ -2988,6 +2994,28 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // island, a turn bay, a sliver median, a short split) becomes one two-way
   // street (world/pairmerge.js); a true divided road is kept.
   const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S), keep: S.streetRules ? S.streetRules.keepPairs : null });
+  // A fork originally between a pair can overlap its new centerline.
+  // Start it at the last shared junction, preserving every intermediate
+  // connection on the two-way street and the one-way exit beyond it.
+  const fork = S.streetRules?.fork;
+  if (fork) {
+    const end = nearestLinkedNode(g.nodes, fork.x, fork.z);
+    const spur = end?.edges.map(k => g.edges[k]).find(e => e.b === end.id && e.oneway && !e.name && e.cls === 'trunk');
+    const start = g.nodes.find(n => Math.hypot(n.x - fork.x, n.z - fork.z) < 20 &&
+      n.edges.some(k => g.edges[k].name === fork.cross) &&
+      n.edges.some(k => g.edges[k].name === fork.street && g.edges[k].merged));
+    if (spur && start && start !== end && start.id !== spur.a && Math.hypot(end.x - fork.x, end.z - fork.z) < 1) {
+      const old = g.nodes[spur.a].edges;
+      old.splice(old.indexOf(spur.id), 1);
+      start.edges.push(spur.id);
+      spur.a = start.id;
+      const dx = end.x - start.x, dz = end.z - start.z;
+      spur.length = Math.hypot(dx, dz);
+      spur.ux = dx / spur.length;
+      spur.uz = dz / spur.length;
+      spur.horizontal = Math.abs(dx) >= Math.abs(dz);
+    }
+  }
   // One cross section along each street (0.13.7 road logic).
   harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking, parkRight: S.streetRules.parkRight } : null });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins

@@ -54,7 +54,7 @@ export const STREETS = [
   { name: '41st Street', kind: 'two', ft: [30, 75], lanes: [3, 6], median: 0, nb: ['Collins Avenue', 'Pine Tree Drive', 'Alton Road'], note: 'Arthur Godfrey Road, the Julia Tuttle link; wide in reality' },
   { name: 'Dade Boulevard', kind: 'two', ft: [30, 65], lanes: [2, 5], median: 0, nb: ['Alton Road', 'Purdy Avenue'] },
   { name: 'Venetian Way', kind: 'mixed', ft: [22, 60], lanes: [2, 4], median: 0.3, lopsided: 0.25, nb: ['Dade Boulevard', 'Purdy Avenue'] },
-  { name: 'Julia Tuttle Causeway', kind: 'one', ft: [22, 60], lanes: [2, 4], median: 0.2, nb: ['41st Street', 'North Bay Road'], note: 'I-195 deck, one carriageway each way' },
+  { name: 'Julia Tuttle Causeway', kind: 'one', ft: [22, 60], lanes: [2, 4], median: 0.97, medianMin: 0.85, nb: ['41st Street', 'North Bay Road'], note: 'I-195 deck, one carriageway each way' },
   { name: 'MacArthur Causeway', kind: 'one', ft: [22, 80], lanes: [2, 5], median: 0.9, nb: ['5th Street', 'Fountain Street'], note: 'one carriageway each way (US 41 / I-395)' },
   { name: 'South Pointe Drive', kind: 'mixed', ft: [22, 60], lanes: [1, 4], median: 0.2, nb: ['Washington Avenue', 'Collins Avenue', 'Ocean Drive'] },
   { name: 'Fountain Street', kind: 'mixed', ft: [22, 44], lanes: [1, 3], median: 0.7, nb: [] },
@@ -175,6 +175,7 @@ export function checkStreet(city, spec) {
     if (spec.kind === 'one' && f.onewayShare < 0.65) fails.push(`one-way share ${(f.onewayShare * 100).toFixed(0)} % on a one-way street`);
     if (spec.kind === 'ped' && f.pedShare < 0.1) fails.push('no pedestrian paving');
     if (spec.kind !== 'ped' && f.pedShare > 0.05 && spec.name !== 'Lincoln Road') fails.push('pedestrian paving on a street');
+    if (f.medianShare < (spec.medianMin || 0)) fails.push('missing separated carriageways');
     if (f.medianShare > spec.median + 1e-9) fails.push(`median on ${(f.medianShare * 100).toFixed(0)} % of its length (allowed ${(spec.median * 100).toFixed(0)} %)`);
     if (f.sidewalk < (spec.sidewalkMin || 1.8) && spec.kind !== 'one') fails.push(`sidewalk ${f.sidewalk} m`);
     if (spec.parking && f.parkShare < 0.5) fails.push(`curb parking on only ${(f.parkShare * 100).toFixed(0)} % of its length`);

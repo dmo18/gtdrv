@@ -368,9 +368,14 @@ function buildPath(dr) {
   const N2 = city.nodes[otherEnd(e1, dr.f1)];
   lanePoint(city, e0, dr.f0, Math.min(extAt(F, e0), e0.length * 0.3), dr.l0, LP);
   setPt(dr, 0, LP.x, LP.z);
-  lanePoint(city, e0, dr.f0, e0.length - extAt(T, e0), dr.l0, LP);
-  let bx = LP.x, bz = LP.z;
+  // Sample the shift where the painted lane ends. Inside the junction
+  // its extrapolated taper can put the entire approach through a mast.
+  const trim = city.roadGeo?.trim;
+  const approach = trim ? trim[2 * e0.id + (T.id === e0.b ? 1 : 0)] : 0;
+  const inset = Math.max(0, approach - extAt(T, e0));
+  lanePoint(city, e0, dr.f0, e0.length - extAt(T, e0) - inset, dr.l0, LP);
   const h0x = Math.cos(LP.heading), h0z = Math.sin(LP.heading);
+  let bx = LP.x + h0x * inset, bz = LP.z + h0z * inset;
   lanePoint(city, e1, dr.f1, extAt(T, e1), dr.l1, LP);
   let cx = LP.x, cz = LP.z;
   const h1x = Math.cos(LP.heading), h1z = Math.sin(LP.heading);
@@ -383,8 +388,11 @@ function buildPath(dr) {
   if (t === UTURN) {
     // Keyhole: tangent out to a circle beyond the node, round it to the
     // left, and tangent back into the opposite lane.
-    let R = Math.max(dr.rmin, 7);
-    let qx = T.x + h0x * (R * 0.7), qz = T.z + h0z * (R * 0.7);
+    // Stay near the median when rounding onto the opposite carriageway.
+    const split = e0.oneway && e1.oneway && e0 !== e1;
+    let R = split ? dr.rmin : Math.max(dr.rmin, 7);
+    const lead = R * (split ? 0.2 : 0.7);
+    let qx = T.x + h0x * lead, qz = T.z + h0z * lead;
     // A dead end (0.13.5): a barricade or the road end posts stand just
     // past the node (world/deadends.js), so the turn is as tight as the
     // car can make it and stays short of the node, between the two lanes.
@@ -484,6 +492,16 @@ function buildPath(dr) {
         cx = ox + h1x * dC;
         cz = oz + h1z * dC;
       }
+      // Reserve the far end of a short exit for its next bend. Otherwise
+      // the final segment can point backwards, reversing the steering.
+      if (t === RIGHT && e1.length < 20 && !T.bend) {
+        const room = Math.max(2, e1.length * 0.55 - ((ox - T.x) * h1x + (oz - T.z) * h1z));
+        if (dC > room) {
+          dC = room;
+          cx = ox + h1x * dC;
+          cz = oz + h1z * dC;
+        }
+      }
       k0 = 0.5523 * dB;
       k1 = 0.5523 * dC;
     }
@@ -527,8 +545,8 @@ function buildPath(dr) {
       if (k > kmax) kmax = k;
     }
     if (kmax > 1e-3) dr.turnSpeed = Math.min(dr.turnSpeed, Math.max(Math.min(dr.turnV, 5), Math.sqrt(BEND_ACC / kmax)));
-    // (A real bend, not a jog: aimed from the rear axle like a turn.)
-    dr.curbTurn = kmax > BEND_AIM_K;
+    // Aim from the center on bridge entries so the nose clears the rails.
+    dr.curbTurn = kmax > BEND_AIM_K && !(e1.bridge && !e0.bridge);
   }
 }
 

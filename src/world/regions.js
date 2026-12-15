@@ -93,6 +93,12 @@ export const REGIONS = [
   },
   {
     id: 'miami-beach', name: 'Miami Beach and the Islands', crop: { x0: 1400, z0: -3891, x1: 6508, z1: 3891 }, preview: true,
+    // The unnamed northbound fork follows the merged Alton lanes up to
+    // West 34th Street. Only its independent stretch needs a new edge.
+    streets: {
+      westboundCauseway: 'Julia Tuttle Causeway',
+      fork: { street: 'Alton Road', cross: 'West 34th Street', x: 4388.7, z: -3376.5 },
+    },
     // Ocean Drive at 10th Street (2.1 item 10), just north of the
     // junction. The plan asks for "facing north, the sea on the right",
     // but the data maps Ocean Drive from 5th to 15th Street as one-way

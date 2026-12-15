@@ -222,6 +222,10 @@ export function createGround(city) {
       const C = curbsAt(geo, e, d);
       const cl = C.l, cr = C.r;
       if (s >= cl && s <= cr) return 1;
+      // At a crop turnaround without corner pads, the raised sidewalk
+      // stops at the strip mouth. Keep the road through the turnaround.
+      if (qf >= 0 && geo.jEnd[qf] >= 0 && nodes[qf === qa ? e.a : e.b].cropEnd &&
+          !geo.junctions[geo.jEnd[qf]].corners.length) continue;
       if (s > cr) {
         // A gap to a facing strip under GAP_MAX: asphalt (gapAt).
         const g = gapAt(k, 0, d);
