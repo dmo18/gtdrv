@@ -25,7 +25,7 @@ import { bayRooms, staticPosts } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
 import { createVehicleMesh, fleetShell } from '../render/vehiclemesh.js';
-import { paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
+import { paintColor, paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
 import { isFleetModel } from '../render/carbody.js';
 
 const SPAWN_R = 120;
@@ -299,6 +299,10 @@ function createLotCarView(game, field) {
     return b;
   };
   const hullN = new Int32Array(nSpec);
+  // The field is reordered by distance four times a second. Hold each
+  // close bay's body choice until it reaches the shell fade band again.
+  let locked = new Map(), nextLocked = new Map();
+  const keyAt = i => field.x[i] + ',' + field.z[i];
   let shellFar = SHELL_FAR_M;
   const view = {
     root, hulls, stats: { hull: 0, real: 0, draws: 0 },
@@ -330,7 +334,13 @@ function createLotCarView(game, field) {
         r.n = 0;
         for (const b of r.byColor.values()) b.userData.n = 0;
       }
-      let nReal = 0, flag = 0;
+      let nReal = 0, flag = 0, reserved = 0;
+      nextLocked.clear();
+      for (let i = 0; i < field.n; i++) {
+        if (field.dist[i] >= view.nearM) continue;
+        const key = keyAt(i);
+        if (locked.get(key) === true) reserved++;
+      }
       for (let i = 0; i < field.n; i++) {
         const si = field.spec[i];
         // Heading h (x ahead, z toward +z) is a turn of -h about y.
@@ -342,11 +352,17 @@ function createLotCarView(game, field) {
         // refreshes): a car whose body is not ready is a hull this time.
         const r0 = real[si];
         const b0 = r0 ? r0.byColor.get(field.color[i]) : null;
-        if (field.dist[i] < view.nearM && nReal < view.nearMax && !b0 && view.wantSi < 0) {
+        // Warm before the next refresh can bring a fast car into view.
+        if (field.dist[i] < view.nearM + 16 && !b0 && view.wantSi < 0) {
           view.wantSi = si;
           view.wantColor = field.color[i];
         }
-        if (field.dist[i] < view.nearM && nReal < view.nearMax && b0) {
+        const key = field.dist[i] < view.nearM ? keyAt(i) : null;
+        const prev = key === null ? undefined : locked.get(key);
+        if (prev) reserved--;
+        const keep = !!(key !== null && b0 && (prev ? nReal < view.nearMax : prev !== false && nReal + reserved < view.nearMax));
+        if (key !== null) nextLocked.set(key, keep);
+        if (keep) {
           nReal++;
           const r = r0;
           const b = b0;
@@ -368,10 +384,14 @@ function createLotCarView(game, field) {
         const h = hulls[si];
         const k = hullN[si]++;
         h.setMatrixAt(k, tmp);
-        col.setHex(field.color[i]);
+        if (h.userData.rwShell) paintColor(col, field.color[i]);
+        else col.setHex(field.color[i]);
         h.setColorAt(k, col);
         if (flag) { h.instanceColor.array[k * 3] += flag; flag = 0; }
       }
+      const old = locked;
+      locked = nextLocked;
+      nextLocked = old;
       let draws = 0, nh = 0;
       for (let si = 0; si < nSpec; si++) {
         const h = hulls[si];

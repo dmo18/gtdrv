@@ -1371,16 +1371,19 @@ export function buildRealCity(city, collision, opts = {}) {
   const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
-  function treeDetail(t, x, z, r) {
+  function inDetailRange(bb, x, z, r) {
+    const dx = Math.max(0, bb.min.x - x, x - bb.max.x);
+    const dz = Math.max(0, bb.min.z - z, z - bb.max.z);
+    return dx * dx + dz * dz < r * r;
+  }
+  function treeDetail(t, x, z, r, fx, fz) {
     const list = t.trees;
     if (!list || !list.length) return;
     if (!t.treeOn) t.treeOn = new Uint8Array(list.length).fill(2);
     for (let i = 0; i < list.length; i++) {
       const bb = list[i].geometry.boundingBox;
-      const dx = x < bb.min.x ? bb.min.x - x : x > bb.max.x ? x - bb.max.x : 0;
-      const dz = z < bb.min.z ? bb.min.z - z : z > bb.max.z ? z - bb.max.z : 0;
       const rr = t.treeOn[i] === 1 ? r + 15 : r;
-      const on = dx * dx + dz * dz < rr * rr ? 1 : 0;
+      const on = inDetailRange(bb, x, z, rr) || inDetailRange(bb, fx, fz, rr) ? 1 : 0;
       if (on !== t.treeOn[i]) {
         t.treeOn[i] = on;
         list[i].visible = on === 1;
@@ -1389,7 +1392,7 @@ export function buildRealCity(city, collision, opts = {}) {
   }
   // Props quarters by distance (PROPS_R): on within r of the camera, never
   // at the middle level. propsOn: 1 on, 0 off, 2 not set yet.
-  function propsDetail(t, x, z, r) {
+  function propsDetail(t, x, z, r, fx, fz) {
     const list = t.props;
     if (!list || !list.length) return;
     if (!t.propsOn) t.propsOn = new Uint8Array(list.length).fill(2);
@@ -1397,10 +1400,8 @@ export function buildRealCity(city, collision, opts = {}) {
       let on = 0;
       if (!t.mid) {
         const bb = list[i].geometry.boundingBox;
-        const dx = x < bb.min.x ? bb.min.x - x : x > bb.max.x ? x - bb.max.x : 0;
-        const dz = z < bb.min.z ? bb.min.z - z : z > bb.max.z ? z - bb.max.z : 0;
         const rr = t.propsOn[i] === 1 ? r + PROPS_HYST : r;
-        on = dx * dx + dz * dz < rr * rr ? 1 : 0;
+        on = inDetailRange(bb, x, z, rr) || inDetailRange(bb, fx, fz, rr) ? 1 : 0;
       }
       if (on !== t.propsOn[i]) {
         t.propsOn[i] = on;
@@ -1451,6 +1452,11 @@ export function buildRealCity(city, collision, opts = {}) {
     const hold = budgetMs !== Infinity && (camera.position.y > FLY_HOLD.height || (!stats.groundDrive && stats.speed > FLY_HOLD.speed));
     stats.hold = hold;
     const driving = stats.groundDrive && lead && budgetMs !== Infinity;
+    // Look 0.6 seconds along the four-second lead. Keep the current
+    // camera footprint too, including on turns and when braking.
+    const forward = driving && stats.speed > 1;
+    const fx = forward ? x + (lx - x) * 0.15 : x;
+    const fz = forward ? z + (lz - z) * 0.15 : z;
     const here = driving ? tileOf(x, z) : -1;
     const next = driving ? tileOf((x + lx) / 2, (z + lz) / 2) : -1;
     const ahead = driving ? tileOf(lx, lz) : -1;
@@ -1466,6 +1472,7 @@ export function buildRealCity(city, collision, opts = {}) {
     for (let k = 0; k < NT; k++) {
       const t = tiles[k];
       const d = dist(t, x, z, hy);
+      const approach = forward && d < nearR + 60 ? Math.min(d, dist(t, fx, fz, hy)) : d;
       // The far copy's detail level (small buildings, roofs) near by.
       let fd = d < (farDetail[k] === 1 ? farDetailR + LOD.hyst : farDetailR) ? 1 : 0;
       if (fogFar === Infinity) {
@@ -1480,7 +1487,7 @@ export function buildRealCity(city, collision, opts = {}) {
       }
       if (fd !== farDetail[k]) { farDetail[k] = fd; farChanged = true; }
       if (t.group) {
-        const show = d < (t.shown ? nearR + LOD.hyst : nearR);
+        const show = approach < (t.shown ? nearR + LOD.hyst : nearR);
         if (show !== t.shown) {
           t.shown = show;
           t.group.visible = show;
@@ -1492,26 +1499,26 @@ export function buildRealCity(city, collision, opts = {}) {
           near++;
           if (stale[k] && !redo && t !== jobTile) redo = t;
           if (stale[k] === URGENT && !urgent && t !== jobTile) urgent = t;
-          const mid = d > (t.mid ? midR - LOD.hyst / 2 : midR);
+          const mid = approach > (t.mid ? midR - LOD.hyst / 2 : midR);
           if (mid !== t.mid) {
             t.mid = mid;
             for (const m of t.small) m.visible = !mid;
             t.propsOn = null;
             bulbsStale = true;
           }
-          treeDetail(t, x, z, treeR);
-          propsDetail(t, x, z, propsR);
+          treeDetail(t, x, z, treeR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz);
         } else if (d > LOD.drop && t !== jobTile) {
           dropTile(t);
           stats.dropped++;
         }
       } else if (t !== jobTile) {
         const dl = lead ? dist(t, lx, lz, 0) : d;
-        if (d < nearR) behind = true;
+        if (approach < nearR) behind = true;
         else if (dl < nearR) soon = true;
         // Ties at zero used to select by array order, sometimes building
         // the end of the lead segment before the street under the car.
-        const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 : Math.min(dl, d);
+        const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 : Math.min(dl, approach);
         if (!hold && (d < LOD.build || dl < nearR) && sc < bd) {
           bd = sc;
           best = t;
@@ -1519,7 +1526,7 @@ export function buildRealCity(city, collision, opts = {}) {
       }
     }
     if (jobTile) {
-      const dj = dist(jobTile, x, z, hy);
+      const dj = Math.min(dist(jobTile, x, z, hy), dist(jobTile, fx, fz, hy));
       if (dj < nearR) behind = true;
       else if (dist(jobTile, lx, lz, 0) < nearR) soon = true;
     }
@@ -1576,7 +1583,7 @@ export function buildRealCity(city, collision, opts = {}) {
         stats.built++;
         const t = jobTile;
         job = jobTile = null;
-        const d = dist(t, x, z, hy);
+        const d = Math.min(dist(t, x, z, hy), dist(t, fx, fz, hy));
         if (d < nearR) {
           t.shown = true;
           t.group.visible = true;
@@ -1585,9 +1592,9 @@ export function buildRealCity(city, collision, opts = {}) {
           t.mid = d > midR;
           for (const m of t.small) m.visible = !t.mid;
           t.treeOn = null;
-          treeDetail(t, x, z, treeR);
+          treeDetail(t, x, z, treeR, fx, fz);
           t.propsOn = null;
-          propsDetail(t, x, z, propsR);
+          propsDetail(t, x, z, propsR, fx, fz);
         } else dropOld(t);
         if (budgetMs === Infinity) {
           if (one) { stats.lastOne = t.k; break; }

@@ -62,10 +62,8 @@ function markRunning() {
 }
 
 function start(game, blend) {
-  // Car bodies not yet built behind the title are built now, before play.
+  // Leave unfinished models to the systems' incremental warmers.
   const tPlay = performance.now();
-  if (game.finishWarm) game.finishWarm();
-  if (!(game.playTapMs >= 0)) game.playTapMs = performance.now() - tPlay; // the feedback report's load line
   title.hide();
   // Play begins: from here the place is autosaved again.
   game.session.hold(false);
@@ -73,6 +71,7 @@ function start(game, blend) {
   // The title no longer covers a portrait screen: pause under the rotate cover.
   if (game.checkRotation) game.checkRotation();
   game.loop.start();
+  if (!(game.playTapMs >= 0)) game.playTapMs = performance.now() - tPlay;
   markRunning();
   // The HUD and controls show when the camera has blended to the chase view
   // (docs/REVAMP.md 6.8); then, on the first visit only, the player may pick

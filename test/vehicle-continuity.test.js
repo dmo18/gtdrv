@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fadeBase } from '../src/render/vehiclemats.js';
 import { createVehicle, collideVehicles } from '../src/entities/vehicle.js';
 import { loadAuthored, authoredParts } from '../src/render/authored.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLod, setVehicleNearLevel,
@@ -10,7 +11,9 @@ test('a collision during a distance fade always leaves a visible body from the s
   const v = createVehicle('sedan', 0, 0, 0);
   const other = createVehicle('sedan', -v.spec.length + 0.2, 0, 0);
   other.vx = 15;
+  v.color = 0xffbb44;
   const mesh = createVehicleMesh(v.spec, v.color), u = mesh.userData;
+  const paint = u.body.material.color.getHex();
   const levels = labEntry(v.spec);
   setHeroDetail(true);
   try {
@@ -26,6 +29,10 @@ test('a collision during a distance fade always leaves a visible body from the s
       setVehicleLod(mesh, i >= 50 && i < 58);
       updateVehicleMesh(mesh, v);
       stepVehicleFade(mesh, 1 / 60);
+      for (const part of [u.body, u.bodyMid, u.far]) {
+        assert.equal(part.material.color.getHex(), paint, `paint at frame ${i}`);
+        assert.ok(fadeBase(part.material) === fadeBase(u.body.material), `shared finish at frame ${i}`);
+      }
       assert.ok(u.body.visible || u.bodyMid.visible || u.far.visible);
       assert.ok(u.body.geometry === (u.heroNear ? authoredParts('sedan').body : levels.near), `near body at frame ${i}`);
       assert.ok(u.bodyMid.geometry === levels.mid, `middle body at frame ${i}`);

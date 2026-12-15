@@ -185,7 +185,7 @@ if (rwC < 0.5) {
   float n1 = rwNoise(vObj * 6.0 + uDmg.w);
   float n2 = rwNoise(vObj * vec3(1.3, 38.0, 9.0) + uDmg.w * 3.0);
   // Overall dulling and a little grime with wear.
-  rwCol *= 1.0 - 0.22 * wear * paintLike;
+  rwCol *= 1.0 - 0.10 * wear * paintLike;
   roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.55), wear * 0.75 * paintLike);
   rwCC *= 1.0 - 0.65 * wear * paintLike;
   // Road dirt on the lower body.
@@ -200,7 +200,7 @@ if (rwC < 0.5) {
   float hit = clamp(h0 + h1, 0.0, 1.0);
   float scuff = smoothstep(0.42, 0.62, n1 * 0.7 + n2 * 0.45 + hit * 0.55 - 0.25) * hit;
   float metal = smoothstep(0.75, 0.95, n2) * scuff;
-  rwCol = mix(rwCol, vec3(0.055, 0.05, 0.048), scuff * (rwC < 3.5 ? 0.85 : 0.3));
+  rwCol = mix(rwCol, vec3(0.055, 0.05, 0.048), scuff * (rwC < 3.5 ? 0.55 : 0.3));
   rwCol = mix(rwCol, vec3(0.2, 0.2, 0.21), metal * paintLike);
   roughnessFactor = mix(roughnessFactor, 0.8, scuff);
   metalnessFactor = mix(metalnessFactor, 0.7, metal * paintLike);
@@ -439,6 +439,12 @@ function paintParams(hex) {
 // finishes only change material numbers (the clearcoat is never 0), so
 // they share the one paint program.
 const PAINT_MAX = 0.68;
+export function paintColor(out, hex) {
+  out.setHex(hex);
+  const hi = Math.max(out.r, out.g, out.b);
+  if (hi > PAINT_MAX) out.multiplyScalar(PAINT_MAX / hi);
+  return out;
+}
 function makePaint(code, damage, physical) {
   const hex = codeRgb(code), fin = FINISHES[codeFinish(code)] || FINISHES[0], dec = DECALS[codeDecal(code)] || DECALS[0];
   const stock = codeFinish(code) === 0;
@@ -446,9 +452,7 @@ function makePaint(code, damage, physical) {
   // White paints held a little under paper white: in the noon sun with
   // the clear coat on top the roof, hood and trunk burnt out to one flat
   // white shape (0.13.7).
-  const col = new THREE.Color(hex);
-  const hi = Math.max(col.r, col.g, col.b);
-  if (hi > PAINT_MAX) col.multiplyScalar(PAINT_MAX / hi);
+  const col = paintColor(new THREE.Color(), hex);
   const opts = { color: col, vertexColors: true, metalness: p.metalness, roughness: p.roughness };
   const mat = physical
     ? new THREE.MeshPhysicalMaterial({ ...opts, clearcoat: stock ? 1 : fin[3], clearcoatRoughness: stock ? 0.06 : fin[4] })
@@ -937,7 +941,7 @@ export function applyLook(mesh, look, base) {
       ud.body.material = ud.bodyMid.material = ud.ownPaint;
       releaseMaterial(old);
     } else ud.body.material = ud.bodyMid.material = paintMaterial(code, ud.spec);
-    if (ud.far) ud.far.material = farMaterial(code, !!ud.wrecked);
+    if (ud.far) ud.far.material = ud.fleet ? ud.body.material : farMaterial(code, !!ud.wrecked);
   }
   ud.look = { wheels: look.wheels | 0, tint: (TINTS[look.tint] || TINTS[0])[1] };
   keepLook(mesh);

@@ -220,7 +220,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // A real map: the far level and the whole map's collision here, then only
   // the street tiles the first view stands on, one stage each (the rest
   // stream in round the camera, behind the title on a phone).
-  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), startNear: -1 }) : buildCityMesh(city, collision);
+  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1 }) : buildCityMesh(city, collision);
   const stream0 = cityMesh.userData.stream;
   if (stream0) {
     // The tiles the first view sees close: round the title shot's camera
@@ -250,7 +250,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (pose) {
       at.position.x = sp.x;
       at.position.z = sp.z;
-      while (n < 12 && stream0.flush(at, 40, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
+      while (n < 12 && stream0.flush(at, SNAP_BUILD_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     }
   }
   yield { label: 'Building streets', pct: 40 };
@@ -611,8 +611,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // traffic step on a desktop about 2 s into play, 0.17.x hunt).
   // warmBehindTitle (a launch that shows the title, main.js): the bodies
   // are built behind the title instead, a few a frame (core/spatial.js
-  // createWarmer), and whatever is left when Play or Continue is tapped is
-  // built then (game.finishWarm). 33 bodies were about a quarter of the
+  // createWarmer), and continue incrementally after a quick tap on Play.
+  // Tools can still force completion with game.finishWarm(). 33 bodies were about a quarter of the
   // load at 4x CPU throttle (3 s of 12.7 s), so the title shows that much
   // sooner. Without a title (?autostart) they are built here as before.
   game.finishWarm = () => {

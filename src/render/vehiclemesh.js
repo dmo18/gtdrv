@@ -715,7 +715,9 @@ function createFleetMesh(spec, col, e) {
   const glass = new THREE.Mesh(e.glass, carGlassMaterial('clean'));
   glass.renderOrder = GLASS_ORDER;
   const lamps = new THREE.Mesh(e.lamps, lampMaterial(false, 0));
-  const far = new THREE.Mesh(e.far, farMaterial(col));
+  // One finish at all three distances, including the cinematic camera
+  // where even a car touching the player can cross the far threshold.
+  const far = new THREE.Mesh(e.far, paint);
   rig.add(body, bodyMid, glass, far, lamps);
   const wNear = new THREE.InstancedMesh(e.wheel, wheelMaterial(), 4);
   wNear.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -881,7 +883,7 @@ function applyDamage(ud, v) {
   }
   if (ud.ownPaint) {
     const u = ud.ownPaint.userData.rw;
-    u.uDmg.value.set(Math.min(1, wear * 1.1), ud.wrecked ? 1 : 0, Math.min(1, 0.15 + wear * 1.3), ud.seed);
+    u.uDmg.value.set(Math.min(1, wear * 1.1), ud.wrecked ? 1 : 0, Math.min(1, wear * 0.85), ud.seed);
     u.uHit0.value.copy(ud.hits[0]);
     u.uHit1.value.copy(ud.hits[1]);
     u.uCrush.value.set(ud.crushF, ud.crushR, ud.box.x, -ud.box.x);
@@ -901,7 +903,11 @@ function applyDamage(ud, v) {
     ud.glassState = gst;
     setLevels(ud.glassLevels, carGlassMaterial(gst));
   }
-  ud.far.material = farMaterial(ud.color, ud.wrecked);
+  // Keep scuffs and paint through a distance fade. A hit used to
+  // replace the far level with a clean, differently shaded finish.
+  if (ud.fleet) {
+    if (ud.ownPaint && fadeBase(ud.far.material) !== ud.ownPaint) ud.far.material = ud.ownPaint;
+  } else ud.far.material = farMaterial(ud.color, ud.wrecked);
   setLevels(ud.wheelLevels, wheelMaterial(ud.wrecked));
   if (ud.glowMesh) ud.glowMesh.visible = !ud.wrecked;
   void v;

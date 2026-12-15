@@ -5,7 +5,7 @@
 // simulation, and nothing is allocated per frame. No DOM, no three.js.
 import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.js';
 
-import { flagSnapshot, flagText } from './runreport.js';
+import { flagSnapshot, flagText, vehicleSnapshot } from './runreport.js';
 
 const SCAN_EVERY = 3; // frames between scans for the nearest car and person
 const TELEPORT_M = 30;
@@ -17,10 +17,18 @@ export function createFlightProbe(game, opts = {}) {
   let lastX = 0, lastZ = 0, have = false;
   let lastQuality = -1, lastRatio = -1, lastShed = -1, lastBuilt = -1;
   let nearCar = 999, nearPed = 999;
+  let contact = null;
   const mine = (v) => !!v && v === game.player.vehicle;
   if (ev && ev.on) {
     ev.on('vehicleImpact', (v) => { if (mine(v)) rec.tag(TAG.collision); });
-    ev.on('vehicleCrash', (a, b) => { if (mine(a) || mine(b)) rec.tag(TAG.collision); });
+    ev.on('vehicleCrash', (a, b) => {
+      if (!mine(a) && !mine(b)) return;
+      rec.tag(TAG.collision);
+      const other = mine(a) ? b : a;
+      if (other && (contact?.other !== other || rec.total.ms - contact.ms > 1000)) {
+        contact = { ms: rec.total.ms, other, hit: vehicleSnapshot(other) };
+      }
+    });
     ev.on('respawn', () => rec.tag(TAG.respawn));
     ev.on('propBreak', () => rec.tag(TAG.prop));
     ev.on('mode', () => rec.tag(TAG.mode));
@@ -210,6 +218,10 @@ export function createFlightProbe(game, opts = {}) {
     mark() {
       rec.tag(TAG.mark);
       const entry = flagSnapshot(game, rec, flags.length + 1);
+      if (contact && rec.total.ms - contact.ms <= 5000) {
+        const { ms, hit, other } = contact;
+        entry.contact = { ms, hit, now: other.id === hit.id ? vehicleSnapshot(other) : null };
+      }
       flags.push(entry);
       return entry;
     },

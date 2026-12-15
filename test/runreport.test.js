@@ -70,3 +70,19 @@ test('a failed asynchronous encoder retries the same scaled frame', async () => 
   assert.equal(flag.image, 'flag-005.jpg');
   assert.deepEqual([...shots.pictures.get(5)], [97, 98, 99]);
 });
+
+test('a flag compares impact paint with the current finish and includes nearby parked cars', () => {
+  const car = { x: 1, z: 2, kind: 'car' }, handlers = {};
+  let paint = 123;
+  const body = { material: { color: { getHex: () => paint } } };
+  const other = { id: 42, x: 4, z: 2, mesh: { userData: { body } } };
+  const carField = { n: 2, x: [2, 200], z: [2, 2], spec: [0, 0], color: [123, 444] };
+  const probe = createFlightProbe({ player: { vehicle: car }, vehicles: [car, other],
+    events: { on(name, fn) { handlers[name] = fn; } }, parkedCars: { carField, carSpecs: ['sedan'] } });
+  handlers.vehicleCrash(other, car);
+  paint = 456;
+  const flag = probe.mark();
+  assert.equal(flag.contact.hit.paint[0], 123);
+  assert.equal(flag.contact.now.paint[0], 456);
+  assert.deepEqual(flag.parked, [{ x: 2, z: 2, model: 'sedan', color: 123 }]);
+});

@@ -6,13 +6,14 @@ const round = n => Math.round((Number(n) || 0) * 10) / 10;
 const mph = v => round(Math.abs(v.speed || 0) * 2.23694);
 export const flagName = id => 'flag-' + String(id).padStart(3, '0') + '.jpg';
 
-function vehicle(v) {
+export function vehicleSnapshot(v) {
   const u = v.mesh?.userData;
   return {
     id: v.id, model: v.spec?.id || v.kind, color: v.color, mph: mph(v),
     x: round(v.x), z: round(v.z), heading: round(v.heading), health: round(v.health),
     visible: v.mesh?.visible, level: u?.level, hero: u?.heroOn,
     family: u?.modelFamily ? 'authored' : u?.fallbackShown ? 'fallback' : undefined,
+    paint: [u?.body, u?.bodyMid, u?.far].map(m => m?.material?.color?.getHex?.()),
     body: [u?.body, u?.bodyMid, u?.far].map(m => !!m?.visible),
   };
 }
@@ -32,14 +33,22 @@ export function flagSnapshot(game, rec, id) {
   const distance = v => Math.hypot(v.x - at.x, v.z - at.z);
   const tier = game.graphics?.tierNow?.();
   const cam = game.camera?.position;
+  const field = game.parkedCars?.carField, parked = [];
+  for (let i = 0; i < (field?.n || 0); i++) {
+    const x = field.x[i], z = field.z[i];
+    if (Math.hypot(x - at.x, z - at.z) <= 35) {
+      parked.push({ x: round(x), z: round(z), color: field.color[i], model: game.parkedCars.carSpecs?.[field.spec[i]] });
+    }
+  }
   return {
     id, playedMs: Math.round(rec.total.ms), mode: player.mode, map: game.city?.mapId || game.city?.map || 'island',
     x: round(at.x), z: round(at.z), mph: mph(at), tier: tier?.name, quality: game.quality,
     pixelRatio: game.renderer?.getPixelRatio?.(), shed: tier?.shed,
     camera: cam && [round(cam.x), round(cam.y), round(cam.z)],
-    vehicle: own && vehicle(own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
+    vehicle: own && vehicleSnapshot(own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
     nearby: (game.vehicles || []).filter(v => v !== own && distance(v) < 125)
-      .sort((a, b) => distance(a) - distance(b)).slice(0, 8).map(vehicle),
+      .sort((a, b) => distance(a) - distance(b)).slice(0, 8).map(vehicleSnapshot),
+    parked: parked.sort((a, b) => distance(a) - distance(b)).slice(0, 6),
     street: street(game, at),
     before: {
       seconds: round(s.seconds), frames: s.frames, fps: s.avgMs ? round(1000 / s.avgMs) : 0,

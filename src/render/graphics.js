@@ -402,7 +402,14 @@ export function createGraphics(game) {
       const v = vs[i], m = v.mesh;
       if (v.kind !== 'car' || !m || !m.userData.head || !m.userData.wheels) continue;
       const ud = m.userData;
-      const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      const dx = v.x - cx, dz = v.z - cz;
+      let d2 = dx * dx + dz * dz;
+      // A trailing chase camera can be almost 20 m from a collision.
+      // Keep traffic near the player in the same detail budget as traffic near the lens.
+      if (ud.fleet && own && own.kind === 'car' && !game.titleCam?.active) {
+        const px = v.x - own.x, pz = v.z - own.z;
+        d2 = Math.min(d2, px * px + pz * pz);
+      }
       const fr = ud.fleet ? Math.min(Math.max(farR, fleetFar), l1Lim) : farR;
       if (ud.fleet && v !== own) {
         if (nL1 < k1) l1D[nL1++] = d2;
@@ -1232,6 +1239,7 @@ export function createGraphics(game) {
   // shows, so none of them costs a frame in play.
   const prebuild = Object.keys(VEHICLE_SPECS).sort((a, b) => (a === 'police' ? -1 : b === 'police' ? 1 : 0));
   function prebuildNext() {
+    if (game.titleCam && !game.titleCam.active) return;
     const id = prebuild.shift();
     if (!id) return;
     try {
