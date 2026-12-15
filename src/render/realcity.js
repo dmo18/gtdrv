@@ -1451,7 +1451,10 @@ export function buildRealCity(city, collision, opts = {}) {
     // a road run can have the same speed, so use the player's mode.
     const hold = budgetMs !== Infinity && (camera.position.y > FLY_HOLD.height || (!stats.groundDrive && stats.speed > FLY_HOLD.speed));
     stats.hold = hold;
-    const driving = stats.groundDrive && lead && budgetMs !== Infinity;
+    // The title lead is a separate destination, not a road between the
+    // camera and a saved game. Retain its tiles until the camera arrives.
+    const destination = lead?.destination === true;
+    const driving = !destination && stats.groundDrive && lead && budgetMs !== Infinity;
     // Look 0.6 seconds along the four-second lead. Keep the current
     // camera footprint too, including on turns and when braking.
     const forward = driving && stats.speed > 1;
@@ -1460,6 +1463,11 @@ export function buildRealCity(city, collision, opts = {}) {
     const here = driving ? tileOf(x, z) : -1;
     const next = driving ? tileOf((x + lx) / 2, (z + lz) / 2) : -1;
     const ahead = driving ? tileOf(lx, lz) : -1;
+    // Prefetch the next stretch before it enters the four-second route.
+    // Spend less on speculative work to the sides on constrained devices.
+    const look = forward ? Math.min(2, 400 / Math.max(1, Math.hypot(lx - x, lz - z))) : 1;
+    const routeX = x + (lx - x) * look, routeZ = z + (lz - z) * look;
+    const buildR = ud.tier === 0 && budgetMs !== Infinity ? nearR + 120 : LOD.build;
     const treeR = TREE_DETAIL_R[ud.tier ?? 1] ?? TREE_DETAIL_R[1];
     const farDetailR = FAR_DETAIL_BY_TIER[ud.tier ?? 1] ?? FAR_DETAIL;
     // Fog (ud.fogFar, set by graphics.js): a far tile whose nearest
@@ -1508,7 +1516,7 @@ export function buildRealCity(city, collision, opts = {}) {
           }
           treeDetail(t, x, z, treeR, fx, fz);
           propsDetail(t, x, z, propsR, fx, fz);
-        } else if (d > LOD.drop && t !== jobTile) {
+        } else if (d > LOD.drop && t !== jobTile && (!lead || dist(t, lx, lz, 0) >= nearR + LOD.hyst)) {
           dropTile(t);
           stats.dropped++;
         }
@@ -1518,8 +1526,11 @@ export function buildRealCity(city, collision, opts = {}) {
         else if (dl < nearR) soon = true;
         // Ties at zero used to select by array order, sometimes building
         // the end of the lead segment before the street under the car.
-        const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 : Math.min(dl, approach);
-        if (!hold && (d < LOD.build || dl < nearR) && sc < bd) {
+        if (hold) continue;
+        const route = forward && d < LOD.build ? dist(t, routeX, routeZ, 0) : Infinity;
+        const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 :
+          Math.min(dl, approach, route + 60);
+        if ((d < buildR || dl < nearR || route < 100) && sc < bd) {
           bd = sc;
           best = t;
         }
@@ -1539,7 +1550,11 @@ export function buildRealCity(city, collision, opts = {}) {
     // A tile in view without its detail gets more time (CATCH_MS), one
     // just ahead at least SOON_MS.
     stats.behind = behind;
-    const budget = budgetMs === Infinity ? Infinity : urgent || (jobTile && jobUrgent) ? Math.max(budgetMs, CATCH_MS) : hold ? budgetMs : behind || stats.roadPending ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
+    // Reserve catch-up bursts for the actual route and broken props on
+    // overloaded phones. Peripheral tiles can use the normal slice.
+    const rush = urgent || (jobTile && jobUrgent) || (!hold && (stats.roadPending || (behind && !stats.busy)));
+    const budget = rush ? Math.max(budgetMs, CATCH_MS)
+      : !hold && (soon || behind) ? Math.max(budgetMs, SOON_MS) : budgetMs;
     const t0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
@@ -1621,6 +1636,24 @@ export function buildRealCity(city, collision, opts = {}) {
       refillBulbs();
     }
   }
+  // Startup only. Build one tile without moving the visible camera,
+  // compacting the far city or evicting the other startup viewpoints.
+  function prime(camera, reach) {
+    const { x, y, z } = camera.position;
+    let best = null, bd = reach;
+    for (const t of tiles) {
+      if (t.group) continue;
+      const d = dist(t, x, z, Math.max(0, y) * 0.6);
+      if (d < bd) { best = t; bd = d; }
+    }
+    if (!best) return false;
+    const start = now();
+    const build = tileJob(best, false);
+    while (!build.next().done) { /* finish this loading step */ }
+    stats.built++;
+    stats.buildMs += now() - start;
+    return true;
+  }
   // Every tile near the point, now (start, screenshots, tests); within
   // `reach` only, or (one) a single tile: true when one was built.
   function flush(camera, reach = nearOf(), one = false) {
@@ -1653,7 +1686,7 @@ export function buildRealCity(city, collision, opts = {}) {
     flush({ position: lastCam });
   }
   ud.trees = trees;
-  ud.stream = { update, flush, reset, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
+  ud.stream = { update, prime, flush, reset, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
 
   // Start: the tiles round the spawn point. opts.startNear: only those
   // within this distance (m; a negative one: none, the caller builds

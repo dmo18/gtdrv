@@ -24,7 +24,7 @@ function street(game, at) {
   const k = stream.tileOf(at.x, at.z), tile = stream.tiles[k], s = stream.stats;
   return { tile: k, built: !!tile?.group, shown: !!tile?.shown, revealed: !!stream.nearMask?.[k],
     hold: s.hold, roadPending: s.roadPending, behind: s.behind, near: s.near,
-    tilesBuilt: s.built, dropped: s.dropped, slice: s.frameSlice, sliceMs: round(s.frameSliceMs) };
+    tilesBuilt: s.built, dropped: s.dropped, buildMs: round(s.buildMs), busy: !!s.busy, slice: s.frameSlice, sliceMs: round(s.frameSliceMs) };
 }
 
 export function flagSnapshot(game, rec, id) {

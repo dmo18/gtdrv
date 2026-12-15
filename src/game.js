@@ -234,24 +234,29 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     for (let k = 0; k < START_AT.length; k += 2) {
       at.position.x = x0 + Math.cos(h) * START_AT[k];
       at.position.z = z0 + Math.sin(h) * START_AT[k];
-      while (n < 6 && stream0.flush(at, START_AT[k + 1], true)) yield { label: 'Building streets', pct: 26 + 2 * n++ };
+      while (n < 6 && stream0.prime(at, START_AT[k + 1])) yield { label: 'Building streets', pct: 26 + 2 * n++ };
     }
     // Then everything the title shot sees close (owner 2026-12-10: no bare
     // blocks that suddenly get their skin): the tiles within START_VIEW_M of
     // a point START_VIEW_M ahead of the camera, and of the camera itself.
     at.position.x = x0 + Math.cos(h) * START_VIEW_M;
     at.position.z = z0 + Math.sin(h) * START_VIEW_M;
-    while (n < 10 && stream0.flush(at, START_VIEW_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
+    while (n < 10 && stream0.prime(at, START_VIEW_M)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     at.position.x = x0;
     at.position.z = z0;
-    while (n < 10 && stream0.flush(at, START_VIEW_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
+    while (n < 10 && stream0.prime(at, START_VIEW_M)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     // The spawn itself, when the title shot looks from elsewhere: a quick
     // tap on Play must not stand on unbuilt ground.
     if (pose) {
       at.position.x = sp.x;
       at.position.z = sp.z;
-      while (n < 12 && stream0.flush(at, SNAP_BUILD_M, true)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
+      while (n < 12 && stream0.prime(at, SNAP_BUILD_M)) yield { label: 'Building streets', pct: Math.min(38, 26 + 2 * n++) };
     }
+    // Commit visibility once for the actual first camera, retaining the
+    // spawn neighborhood even when it is far from the title.
+    at.position.x = x0;
+    at.position.z = z0;
+    stream0.update(at, Infinity, 0, false, sp);
   }
   yield { label: 'Building streets', pct: 40 };
   scene.add(cityMesh);
@@ -1318,6 +1323,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (titleCam.active) {
       if (!leadTitle) {
         leadTitle = true;
+        lead.destination = true;
         lead.x = city.spawn.x;
         lead.z = city.spawn.z;
         try {
@@ -1329,6 +1335,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       return lead;
     }
     leadTitle = false;
+    lead.destination = false;
     const p = game.player, v = p.vehicle || p.walker;
     const vx = (v && v.vx) || 0, vz = (v && v.vz) || 0;
     const m = Math.hypot(vx, vz) * LEAD_S;

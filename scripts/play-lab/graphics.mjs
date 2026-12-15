@@ -43,10 +43,22 @@ export async function graphicsRun(page, check) {
       if (!s.nearMask[k]) unrevealed++;
       frames++;
     }
-    return { levels: [...levels], mismatched, missing, held, gaps, unrevealed,
+    // Park the title far from a saved position. Its prebuilt tile must
+    // stay cached, even when the camera is beyond the eviction radius.
+    const destination = { x: camera.position.x, z, destination: true };
+    const saved = s.tiles[s.tileOf(destination.x, z)].group;
+    camera.position.x -= sign * 1400;
+    s.stats.busy = true;
+    let retained = !!saved;
+    for (let i = 0; i < 12; i++) {
+      s.update(camera, 1, undefined, false, destination);
+      if (s.tiles[s.tileOf(destination.x, z)].group !== saved) retained = false;
+    }
+    return { levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
       frames, built: s.stats.built - start, speed: s.stats.speed };
   });
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
+  check(result.retained, 'the title camera retains the distant saved street');
   check(result.levels.length === 3 && !result.mismatched && !result.missing,
     'traffic sedan keeps its model family across distance changes');
   check(result.speed === 80 && !result.held && !result.gaps && !result.unrevealed,

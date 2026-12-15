@@ -498,7 +498,7 @@ export function createVehicleMesh(spec, color) {
   // (only a Group's passes to its children), so the glass of every LOD car
   // drew at 0, under the rain and the clouds (0.13.9).
   glass.renderOrder = glassNear.renderOrder = glassMid.renderOrder = GLASS_ORDER;
-  const far = new THREE.Mesh(e.far, farMaterial(col));
+  const far = new THREE.Mesh(e.far, e.bike ? shellPaint(paint) : farMaterial(col));
   far.visible = false;
   rig.add(bodyLod, glass, far, lamps);
   // A generated motorcycle body (craftmodels.js) at every level; wheels and rider stay the game's.
@@ -905,7 +905,7 @@ function applyDamage(ud, v) {
   }
   // Keep scuffs and paint through a distance fade. A hit used to
   // replace the far level with a clean, differently shaded finish.
-  if (ud.fleet) {
+  if (ud.fleet || ud.bike) {
     if (ud.ownPaint) {
       const shell = shellPaint(ud.ownPaint);
       if (fadeBase(ud.far.material) !== shell) ud.far.material = shell;

@@ -40,3 +40,21 @@ test('a collision during a distance fade always leaves a visible body from the s
     }
   } finally { setHeroDetail(false); }
 });
+
+for (const id of ['streetbike', 'sportbike']) {
+  test(id + ' retains its bright paint and impact state across distance changes', () => {
+    const v = createVehicle(id, 0, 0, 0);
+    v.color = 0xffccaa;
+    const mesh = createVehicleMesh(v.spec, v.color), u = mesh.userData;
+    const paint = u.body.material.color.getHex();
+    assert.ok(u.bike);
+    for (const far of [false, true, false]) {
+      if (far) noteVehicleHit(mesh, -1, 0, 0, 12);
+      setVehicleLod(mesh, far);
+      updateVehicleMesh(mesh, v);
+      assert.equal(u.far.material.color.getHex(), paint);
+      assert.ok(u.far.material.userData.rw.uDmg === u.body.material.userData.rw.uDmg);
+      assert.ok(u.far.material.userData.rw.uHit0 === u.bodyMid.material.userData.rw.uHit0);
+    }
+  });
+}

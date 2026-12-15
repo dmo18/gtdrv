@@ -958,7 +958,7 @@ export function applyLook(mesh, look, base) {
       ud.body.material = ud.bodyMid.material = ud.ownPaint;
       releaseMaterial(old);
     } else ud.body.material = ud.bodyMid.material = paintMaterial(code, ud.spec);
-    if (ud.far) ud.far.material = ud.fleet ? shellPaint(ud.body.material) : farMaterial(code, !!ud.wrecked);
+    if (ud.far) ud.far.material = (ud.fleet || ud.bike) ? shellPaint(ud.body.material) : farMaterial(code, !!ud.wrecked);
   }
   ud.look = { wheels: look.wheels | 0, tint: (TINTS[look.tint] || TINTS[0])[1] };
   keepLook(mesh);

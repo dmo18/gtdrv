@@ -1266,10 +1266,11 @@ export function createGraphics(game) {
     bloomEnabled: false,
     render(alpha, dt) {
       const sky = game.daynight && game.daynight.sky;
+      const pressureChanged = (res.shed >= 2) !== (shedApplied >= 2);
       if (game.quality !== quality || res.shed !== shedApplied) applyQuality(game.quality);
       if (ctx.lost) return; // nothing is drawn; frame times mean nothing
       if (!warmed) warmUp();
-      if (sys.adaptive && !(heldRatio > 0) && res.update(dt, lastWork) !== resApplied && game.resize) {
+      if (sys.adaptive && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
       }
@@ -1281,6 +1282,7 @@ export function createGraphics(game) {
       // The tile streamer holds new street tiles back in fast flight.
       if (streamStats) {
         const pv = game.player && game.player.vehicle;
+        streamStats.busy = shedApplied >= 2;
         streamStats.groundDrive = !!pv && (pv.kind === 'car' || pv.kind === 'tank');
         streamStats.speed = pv ? Math.max(Math.abs(pv.speed || 0), Math.hypot(pv.vx || 0, pv.vz || 0)) : 0;
       }
@@ -1368,6 +1370,9 @@ export function createGraphics(game) {
       res.setMax(max);
       resApplied = res.scale;
       if (heldRatio > 0) return Math.max(res.scale, Math.min(max, heldRatio)); // the replay's sharper picture
+      // At sustained maximum pressure draw one pixel per CSS pixel.
+      // Preserve the controller's normal floor for recovery and replay.
+      if (sys.adaptive && shedApplied >= 2) return Math.min(1, res.scale);
       return sys.adaptive ? res.scale : max;
     },
     // The replay holds a pixel ratio while it plays (0 lets go); the
