@@ -1106,6 +1106,7 @@ const GROW_F64 = (a, n) => {
 // run leaves the crop: x, z, unit direction out, run index).
 function readWays(data, S, crop, landCell, coastLand, baseLand) {
   const R = {
+    westboundCauseway: S.streetRules?.westboundCauseway,
     crop, landCell, coastLand, baseLand, districts: S.districts, curb: bothCurbs(S),
     // A1b: a region's lane cap classes by street name (regions.js streets.capClass).
     capClass: (S.streetRules && S.streetRules.capClass) || null,
@@ -1473,9 +1474,14 @@ function readRoadInto(R, r, ramp) {
   const bx0 = ix0 / 10, bx1 = ix1 / 10, bz0 = iz0 / 10, bz1 = iz1 / 10;
   if (bx1 < crop.x0 || bx0 > crop.x1 || bz1 < crop.z0 || bz0 > crop.z1) return;
   const landCell = R.landCell, coastLand = R.coastLand;
+  // Keep the continuous westbound crossing to the Beach travel pad.
+  // Its island approach includes a short bridge over land. Test direction
+  // after decoding and reversing, keeping all other freeway filters intact.
+  const crossing = R.westboundCauseway && r.name === R.westboundCauseway &&
+    r.class === 'motorway' && pts[m - 2] < pts[0];
   // Freeway pieces at grade between the dropped flyovers are islands of
   // ramps; only the ones that run out to a water crossing are kept.
-  if (!ramp && !r.bridge && r.class.startsWith('motorway') && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
+  if (!crossing && !ramp && !r.bridge && r.class.startsWith('motorway') && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
     if (r.class === 'motorway_link') R.ramps.push(r);
     R.dropped.push(r);
     return;
@@ -1483,7 +1489,7 @@ function readRoadInto(R, r, ramp) {
   // A long bridge over land is a flyover: the flat world would make it
   // cross the streets below at grade, so it is left out. Bridges that
   // land near the water are approaches to a crossing: kept.
-  if (r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
+  if (!crossing && r.bridge && flyoverOverLand(landCell, R.baseLand, pts, m) && !nearWater(landCell, coastLand, pts[0], pts[1]) && !nearWater(landCell, coastLand, pts[m - 2], pts[m - 1])) {
     if (!ramp) R.dropped.push(r);
     return;
   }

@@ -10,7 +10,7 @@
 // The answer is a pure function of the city and the point.
 
 import { divideOf, GUTTER } from './roadprofile.js';
-import { inJunctionArea, inIsland, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt } from './junctions.js';
+import { inTri, inJunctionArea, inIsland, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt } from './junctions.js';
 
 export const CURB_H = 0.15; // m, curb step (docs/MAP.md edge contract)
 export const SIDEWALK_W = 2.0; // m, sidewalk on an edge without `sidewalk`
@@ -170,6 +170,14 @@ export function createGround(city) {
   // the polygon and the sidewalk corners take over).
   // Edges whose reach covered the last geoSurface point (read at once by
   // surfaceAt for the narrow-gap net below).
+  // Past a strip mouth the mesh only draws the junction's corner pads.
+  function onCorner(J, x, z) {
+    for (let i = 0; i < J.corners.length; i++) {
+      const t = J.corners[i].tris;
+      if (t) for (let k = 0; k < t.length; k += 6) if (inTri(t, k, x, z)) return true;
+    }
+    return false;
+  }
   let nearEdges = 0;
   function geoSurface(x, z, c, fills = true) {
     const js = cellJ[c];
@@ -222,6 +230,7 @@ export function createGround(city) {
       const C = curbsAt(geo, e, d);
       const cl = C.l, cr = C.r;
       if (s >= cl && s <= cr) return 1;
+      if (qf >= 0 && geo.jEnd[qf] >= 0 && !onCorner(geo.junctions[geo.jEnd[qf]], x, z)) continue;
       if (s > cr) {
         // A gap to a facing strip under GAP_MAX: asphalt (gapAt).
         const g = gapAt(k, 0, d);

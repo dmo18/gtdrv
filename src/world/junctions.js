@@ -570,7 +570,7 @@ function goreOf(PG, A, B) {
   };
 }
 
-function inTri(t, k, x, z) {
+export function inTri(t, k, x, z) {
   const ax = t[k], az = t[k + 1], bx = t[k + 2], bz = t[k + 3], cx = t[k + 4], cz = t[k + 5];
   const d1 = (bx - ax) * (z - az) - (bz - az) * (x - ax);
   const d2 = (cx - bx) * (z - bz) - (cz - bz) * (x - bx);

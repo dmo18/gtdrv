@@ -950,7 +950,7 @@ function flatTris(bld, tris, y, color) {
 // A corner triangle of junction J where the ground has it raised: whole
 // when its middle, its three corners and the middles of its three sides
 // (each a quarter of the way in) are off road, left out when all are on road, else cut in four at the
-// mid points and each judged again (down to CORNER_CUT m, three cuts at
+// mid points and each judged again (down to CORNER_CUT m, five cuts at
 // most), so a sliver across the asphalt is not drawn as a raised strip
 // and a corner that only touches the road keeps its sidewalk.
 const CORNER_CUT = 1.5;
@@ -965,9 +965,11 @@ function* cornerTri(wb, G, city, J, ax, az, bx, bz, cx, cz, depth, over) {
   n += (yield* onRoadAsk(G, city, J, (ax + bx) * 0.375 + mx * 0.25, (az + bz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
   n += (yield* onRoadAsk(G, city, J, (bx + cx) * 0.375 + mx * 0.25, (bz + cz) * 0.375 + mz * 0.25, over)) ? 1 : 0;
   n += (yield* onRoadAsk(G, city, J, (cx + ax) * 0.375 + mx * 0.25, (cz + az) * 0.375 + mz * 0.25, over)) ? 1 : 0;
-  if (n === 7) return;
   const lab = Math.hypot(bx - ax, bz - az), lbc = Math.hypot(cx - bx, cz - bz), lca = Math.hypot(ax - cx, az - cz);
   const long = Math.max(lab, lbc, lca);
+  // Long, thin corner triangles can hide a raised sliver between
+  // the seven probes (#120). Only subdivide all-road faces above 8 m.
+  if (n === 7 && long < 8) return;
   if (n === 0 && long > 2 * CORNER_CUT && depth < 3) {
     // (A long sliver can cross a narrow band of road that no sample above
     // meets: its longest side, a quarter of the way in, every meter.)
@@ -978,7 +980,7 @@ function* cornerTri(wb, G, city, J, ax, az, bx, bz, cx, cz, depth, over) {
       if (yield* onRoadAsk(G, city, J, (px + (qx - px) * f) * 0.75 + mx * 0.25, (pz + (qz - pz) * f) * 0.75 + mz * 0.25, over)) n = 1;
     }
   }
-  if (n === 0 || depth >= 3 || long < CORNER_CUT) {
+  if (n === 0 || depth >= 5 || long < CORNER_CUT) {
     if (n > 0 && (yield* onRoadAsk(G, city, J, mx, mz, over))) return;
     TRI6[0] = ax; TRI6[1] = az; TRI6[2] = bx; TRI6[3] = bz; TRI6[4] = cx; TRI6[5] = cz;
     flatTris(wb, TRI6, CURB_H, COL.sidewalk);

@@ -187,7 +187,8 @@ const PINNED = {
   // 0.46.2: open land with no building or mapped parking is grass (lots, lot grids).
   [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '6d9eb5f9', lots: 'adf28e32', lotGrid: '7da36487' },
   'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'e6fcb87a', lots: '1617cb82', lotGrid: '8d0fc257' },
-  'miami-beach': { nodes: '39d83a99', edges: 'f823129c', buildings: 'e8a3c71d', lots: '010ee646', lotGrid: '93379c85' },
+  // #120 keeps the westbound crossing and both Alton carriageways.
+  'miami-beach': { nodes: '1835d67f', edges: '3804dd86', buildings: '3b530097', lots: 'ec2f0bc5', lotGrid: '8da2aeb5' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '6f241a4e', lots: 'c1003244', lotGrid: '98348061' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '80cb0eb1', lots: '1f748476', lotGrid: '3bf794e5' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '568c6269', lots: 'b2380741', lotGrid: '43aba5a4' },
@@ -410,11 +411,7 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
         }
         return seen.size;
       };
-      // The one known exception: the Beach map holds only the eastbound
-      // Julia Tuttle Causeway (regions.js: the westbound is a dropped
-      // freeway), which leads in from the edge, and no other road ends
-      // within 200 m. Its pad stays on the causeway's end.
-      if (id + '/' + p.id !== 'miami-beach/north-beach-tuttle') assert.ok(reach(end.node, false) > c.nodes.length / 2, `${id} ${p.id} pad can be driven to`);
+      assert.ok(reach(end.node, false) > c.nodes.length / 2, `${id} ${p.id} pad can be driven to`);
       const ownEnds = c.roadEnds.filter((re) => re.road === lk.road && Math.hypot(re.x - lk.x, re.z - lk.z) < 60);
       if (ownEnds.some((re) => reach(re.node, false) > c.nodes.length / 2)) {
         assert.equal(end.road, lk.road, p.id);
