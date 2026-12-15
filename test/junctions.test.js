@@ -8,6 +8,7 @@
 // no lane count step
 // without a taper (the curbs of the two edges at a bend meet).
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { regionCity, REGION_IDS } from './regionfixture.js';
 import { createGround } from '../src/world/ground.js';
@@ -203,7 +204,8 @@ test('junction geometry: every region has junction polygons, simple and triangul
   }
 });
 
-for (const id of REGION_IDS) test(`(a) no lane paint inside a junction polygon, ${id}`, () => {
+for (const id of REGION_IDS) test(`(a) no lane paint inside a junction polygon, ${id}`, async () => {
+  await setImmediate(); // Flush the previous region's results before the next synchronous scan.
   const r = metricsFor(id);
   assert.equal(r.paint, 0, `${id}: ${JSON.stringify(r.where.filter((w) => w[0] === 'paint'))}`);
 });
