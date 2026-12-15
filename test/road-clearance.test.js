@@ -10,7 +10,7 @@ import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
 
 const cases = [
   ['miami-west', [1275, 1666, 1283], 971, 85, 0, 1666],
-  ['miami-beach', [1314, 1320, 1316], 1083, 2, 0, 1316, [4202.89, -3846.14]],
+  ['miami-beach', [1218, 1224, 1220], 1059, 2, 0, 1220, [4202.89, -3846.14]],
   ['south-beach', [895, 894, 893, 888], 783, 1, 1, 888, [3160.86, 894.44]],
 ];
 

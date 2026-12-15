@@ -2994,6 +2994,28 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   // island, a turn bay, a sliver median, a short split) becomes one two-way
   // street (world/pairmerge.js); a true divided road is kept.
   const pm = collapsePairs(g.nodes, g.edges, { curb: bothCurbs(S), keep: S.streetRules ? S.streetRules.keepPairs : null });
+  // A fork originally between a pair can overlap its new centerline.
+  // Start it at the last shared junction, preserving every intermediate
+  // connection on the two-way street and the one-way exit beyond it.
+  const fork = S.streetRules?.fork;
+  if (fork) {
+    const end = nearestLinkedNode(g.nodes, fork.x, fork.z);
+    const spur = end?.edges.map(k => g.edges[k]).find(e => e.b === end.id && e.oneway && !e.name && e.cls === 'trunk');
+    const start = g.nodes.find(n => Math.hypot(n.x - fork.x, n.z - fork.z) < 20 &&
+      n.edges.some(k => g.edges[k].name === fork.cross) &&
+      n.edges.some(k => g.edges[k].name === fork.street && g.edges[k].merged));
+    if (spur && start && start !== end && start.id !== spur.a && Math.hypot(end.x - fork.x, end.z - fork.z) < 1) {
+      const old = g.nodes[spur.a].edges;
+      old.splice(old.indexOf(spur.id), 1);
+      start.edges.push(spur.id);
+      spur.a = start.id;
+      const dx = end.x - start.x, dz = end.z - start.z;
+      spur.length = Math.hypot(dx, dz);
+      spur.ux = dx / spur.length;
+      spur.uz = dz / spur.length;
+      spur.horizontal = Math.abs(dx) >= Math.abs(dz);
+    }
+  }
   // One cross section along each street (0.13.7 road logic).
   harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking, parkRight: S.streetRules.parkRight } : null });
   // (After a collapse the nodes and edges changed: keepMainNetwork joins

@@ -187,8 +187,8 @@ const PINNED = {
   // 0.46.2: open land with no building or mapped parking is grass (lots, lot grids).
   [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '6d9eb5f9', lots: 'adf28e32', lotGrid: '7da36487' },
   'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'e6fcb87a', lots: '1617cb82', lotGrid: '8d0fc257' },
-  // #120 keeps the westbound crossing and both Alton carriageways.
-  'miami-beach': { nodes: '1835d67f', edges: '3804dd86', buildings: '3b530097', lots: 'ec2f0bc5', lotGrid: '8da2aeb5' },
+  // #120 restores the westbound crossing and joins the Alton fork at West 34th.
+  'miami-beach': { nodes: '312896c1', edges: 'fee5e48e', buildings: '4ab072e0', lots: '07aab861', lotGrid: 'b6722361' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '6f241a4e', lots: 'c1003244', lotGrid: '98348061' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '80cb0eb1', lots: '1f748476', lotGrid: '3bf794e5' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '568c6269', lots: 'b2380741', lotGrid: '43aba5a4' },
@@ -369,6 +369,15 @@ test('road ends: every road cut by a sea edge ends in a barrier and a turning pa
       assert.ok(Number.isFinite(e.heading + e.pad.r + e.barrier.w));
     }
   }
+});
+
+test('the northbound Alton fork leaves at West 34th instead of duplicating the merged lanes', () => {
+  const c = cities['miami-beach'];
+  const end = c.nodes.find(n => Math.hypot(n.x - 4388.7, n.z + 3376.5) < 1);
+  const fork = end.edges.map(k => c.edges[k]).find(e => e.b === end.id && e.cls === 'trunk');
+  const streets = c.nodes[fork.a].edges.map(k => c.edges[k].name);
+  assert.ok(streets.includes('Alton Road') && streets.includes('West 34th Street'));
+  assert.ok(fork.oneway && fork.length < 20);
 });
 
 test('travel links: every link snaps to a cut road end of its road and has a twin', () => {
