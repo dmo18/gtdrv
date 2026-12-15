@@ -27,6 +27,8 @@ for api in apis:
             "checks": r["checks"],
             "viewport": r.get("viewport"),
             "touchInset": r.get("touchInset"),
+            "calibrationTaps": r.get("calibrationTaps"),
+            "focus": r.get("focus"),
             "titleMs": r.get("titleMs"),
             "gasHolds": r.get("gasHolds"),
             "gasMeters": r.get("gasMeters"),

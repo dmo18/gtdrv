@@ -44,19 +44,31 @@ try {
   let inset;
   const screenInset = async () => {
     if (inset) return inset;
-    const target = await page.evaluate(() => {
-      window.labTap = null;
-      addEventListener('touchstart', event => {
-        window.labTap = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-        event.stopImmediatePropagation();
-        event.preventDefault();
-      }, { capture: true, once: true, passive: false });
-      return { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2), dpr: devicePixelRatio };
-    });
-    execFileSync('adb', ['shell', 'input', 'tap', Math.round(target.x * target.dpr), Math.round(target.y * target.dpr)].map(String));
-    const tap = await page.waitForFunction(() => window.labTap, null, { timeout: 10000 })
-      .then(handle => handle.jsonValue())
-      .catch(() => { throw new Error('Native calibration tap never reached the WebView'); });
+    // A native tap can be swallowed while a slow emulator is still settling
+    // (or by a system window). Retry the calibration tap, and record which
+    // window held focus if it never arrives.
+    let target, tap;
+    for (let attempt = 1; !tap && attempt <= 4; attempt++) {
+      target = await page.evaluate(() => {
+        window.labTap = null;
+        window.labTapListener ||= event => {
+          window.labTap = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+          removeEventListener('touchstart', window.labTapListener, true);
+          event.stopImmediatePropagation();
+          event.preventDefault();
+        };
+        addEventListener('touchstart', window.labTapListener, { capture: true, passive: false });
+        return { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2), dpr: devicePixelRatio };
+      });
+      execFileSync('adb', ['shell', 'input', 'tap', Math.round(target.x * target.dpr), Math.round(target.y * target.dpr)].map(String));
+      tap = await page.waitForFunction(() => window.labTap, null, { timeout: 5000 })
+        .then(handle => handle.jsonValue()).catch(() => null);
+      report.calibrationTaps = attempt;
+    }
+    if (!tap) {
+      report.focus = execFileSync('adb', ['shell', 'dumpsys window | grep -E "mCurrentFocus|mFocusedApp"'], { encoding: 'utf8' }).trim();
+      throw new Error('Native calibration tap never reached the WebView: ' + report.focus.replace(/\s+/g, ' ').slice(0, 300));
+    }
     inset = { x: target.x - tap.x, y: target.y - tap.y };
     report.touchInset = inset;
     return inset;
