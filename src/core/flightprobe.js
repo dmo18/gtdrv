@@ -5,6 +5,8 @@
 // simulation, and nothing is allocated per frame. No DOM, no three.js.
 import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.js';
 
+import { flagSnapshot, flagText } from './runreport.js';
+
 const SCAN_EVERY = 3; // frames between scans for the nearest car and person
 const TELEPORT_M = 30;
 
@@ -117,7 +119,9 @@ export function createFlightProbe(game, opts = {}) {
     return { frames: n, ms: avg.ms / n, work: avg.work / n, top };
   }
 
+  const flags = [];
   const probe = {
+    flags,
     rec,
     /** Every fixed step that ran (not paused). */
     step() {
@@ -205,6 +209,9 @@ export function createFlightProbe(game, opts = {}) {
     /** The player's MARK button: tags this moment. */
     mark() {
       rec.tag(TAG.mark);
+      const entry = flagSnapshot(game, rec, flags.length + 1);
+      flags.push(entry);
+      return entry;
     },
     /** The window as numbers (core/flightrec.js summarize). */
     summary(seconds) {
@@ -215,7 +222,7 @@ export function createFlightProbe(game, opts = {}) {
       const gr = game.graphics;
       const tier = gr && gr.tierNow ? gr.tierNow() : null;
       const errs = game.errors && game.errors.list ? game.errors.list.map((e) => `${e.where}: ${e.message} (x${e.n})`) : [];
-      return formatReport(rec, {
+      const text = formatReport(rec, {
         version: env.version, width: env.width, height: env.height, dpr: env.dpr, ua: env.ua,
         map: game.city ? game.city.mapId || game.city.map || '' : '',
         tier: tier ? tier.name : game.quality <= 0.75 ? 'Low' : game.quality > 1 ? 'High' : 'Normal',
@@ -233,6 +240,7 @@ export function createFlightProbe(game, opts = {}) {
           programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
         },
       });
+      return text + '\n\n' + flagText(flags);
     },
   };
   return probe;

@@ -697,8 +697,8 @@ export function createMenu(root, game, economy) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });
     }
-    // The last 20 s of play as a text report (ui/feedback.js).
-    tile('feedback', 'Send feedback', 'Last 20 seconds', () => go('feedback'));
+    const count = game.flight?.flags?.length || 0;
+    tile('feedback', 'Report', count + (count === 1 ? ' flag' : ' flags') + ' this run', () => go('feedback'));
     box.appendChild(tiles);
     body.appendChild(box);
   }
@@ -1339,7 +1339,7 @@ export function createMenu(root, game, economy) {
     daily: { title: 'Daily Three', render: renderDaily },
     lastresult: { title: 'Last result', render: renderLastResult },
     customize: { title: 'Customize', render: renderCustomize },
-    feedback: { title: 'Send feedback', render: renderFeedbackPage },
+    feedback: { title: 'Run report', render: renderFeedbackPage },
   };
   const screenOf = (id) => BUILTIN[id] || screens.get(id) || null;
   const isTop = (id) => TABS.some(([t]) => t === id);

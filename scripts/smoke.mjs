@@ -1,7 +1,7 @@
 // Builds the game, opens it in headless Chromium at phone size, drives
 // forward for a few seconds and fails on any error.
 import { createRequire } from 'node:module';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { graphicsRun } from './play-lab/graphics.mjs';
 import { buildGame, serve } from './build.mjs';
 import { TIERS } from '../src/core/tiers.js';
@@ -110,6 +110,29 @@ try {
     return { p0, p1: n(), shot };
   });
   check(shots.shot > 0 && shots.p1 === shots.p0 && shots.p1 <= 60, `Miami: shots fired compile no shader program, at most 60 in all (${shots.shot} shots, ${shots.p0} -> ${shots.p1})`);
+  // Use the built HUD, next WebGL draw, pause card and actual downloaded ZIP.
+  const played = await page.evaluate(() => {
+    const g = window.__rw;
+    g.loop.stop();
+    const flag = document.querySelector('.rw-mark');
+    for (let i = 0; i < 2; i++) {
+      flag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      g.draw(1, 0);
+    }
+    g.menu.open();
+    document.querySelector('[data-role="feedback"]').click();
+    return g.flight.rec.total.frames;
+  });
+  await page.waitForSelector('[data-role="feedback-save"]:enabled', { state: 'attached', timeout: 30000 });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.evaluate(() => document.querySelector('[data-role="feedback-save"]').click()),
+  ]);
+  const zip = await readFile(await download.path());
+  check(played > 0 && zip.readUInt16LE(zip.length - 12) === 4 && zip.includes('Run flags: 2') &&
+    zip.includes('flag-001.jpg') && zip.includes('flag-002.jpg') && zip.includes(Buffer.from([255, 216, 255])),
+  'Report downloads two numbered game screenshots and session details in one ZIP');
+  await page.evaluate(() => window.__rw.menu.close());
   await graphicsRun(page, check);
   if (process.argv.includes('--extra')) {
     // The extra checks start on the procedural island (?map=island).

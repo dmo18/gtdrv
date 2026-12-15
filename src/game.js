@@ -13,6 +13,7 @@ import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
+import { createFlightProbe } from './core/flightprobe.js';
 import { createLoop, STEP } from './core/loop.js';
 import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
@@ -877,6 +878,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
   game.addSystem(createChaseReport(game)); // game.chaseReport: how each chase went, and its records (core/chasereport.js)
+  game.flight = createFlightProbe(game);
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
 
@@ -910,6 +912,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       input.endStep();
       return;
     }
+    game.flight.step();
     game.time += dt;
     game.world.time = game.time;
     game.world.weather = game.weather || null;
@@ -1096,6 +1099,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (!frameOpen) game.frameStartMs = performance.now();
     frameOpen = false;
     render(alpha, dt);
+    game.flight.frame(dt);
   }
 
   function render(alpha, dt) {
@@ -1296,6 +1300,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     drawEstMs += ((d < 3 * drawEstMs + 4 ? d : 3 * drawEstMs + 4) - drawEstMs) * 0.1;
     // After the draw (the drawing buffer is readable now): the replay's clip recorder.
+    if (game.captureFlag) game.captureFlag(renderer.domElement);
     if (game.onDrawn) {
       try {
         game.onDrawn();

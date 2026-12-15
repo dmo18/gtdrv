@@ -1,8 +1,6 @@
-// SEND FEEDBACK: the pause menu's card that turns the flight recorder
-// (core/flightrec.js, fed by core/flightprobe.js) into a text report the
-// player copies and pastes into a chat, and the small MARK button on the
-// driving screen that tags a glitch the moment it is seen. Nothing leaves
-// the phone from here: no network, the report is only put on the clipboard.
+// One local report per run. Sharing and downloads require a player action.
+import { reportZip } from '../core/reportzip.js';
+import { createFlagShots } from './flagshots.js';
 import { ensureUiTokens } from './tokens.js';
 
 const STYLE_ID = 'rw-feedback-style';
@@ -11,6 +9,8 @@ const CSS = `
 .rw-fb p { margin: 0; font-size: var(--ui-t-body); line-height: 1.35; color: var(--ui-dim); }
 .rw-fb-row { display: flex; align-items: center; gap: var(--ui-s2); flex-wrap: wrap; }
 .rw-fb-row .rw-ui-btn { flex: 1 1 0; min-height: var(--ui-hit); white-space: nowrap; }
+.rw-fb-note { display: grid; gap: 4px; color: var(--ui-text); }
+.rw-fb-note input { font: inherit; font-size: 16px; min-width: 0; padding: 8px; color: var(--ui-text); background: rgba(0,0,0,.4); border: 1px solid var(--ui-line); border-radius: 8px; user-select: text; -webkit-user-select: text; }
 .rw-fb-status { min-height: 22px; font-size: var(--ui-t-body); font-weight: 700; color: var(--ui-good); }
 .rw-fb-status[data-bad="true"] { color: var(--ui-warn); }
 .rw-fb-text {
@@ -97,19 +97,22 @@ export function createMarkButton(root, game) {
   b.tabIndex = -1;
   b.setAttribute('aria-label', 'Mark a glitch now');
   b.innerHTML = '<i>' + FLAG + '</i>';
+  const shots = createFlagShots(game, doc);
   let timer = 0;
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (game.flight) game.flight.mark();
+    const flag = game.flight?.mark();
+    if (!flag) return;
+    shots.request(flag);
     b.dataset.hit = 'true';
     clearTimeout(timer);
     timer = setTimeout(() => { b.dataset.hit = 'false'; }, 700);
-    if (game.hud && game.hud.toast) game.hud.toast('Glitch marked. Pause, then Send feedback.', 2, 'info');
+    if (game.hud && game.hud.toast) game.hud.toast('Flag ' + flag.id + ' saved. Pause > Report', 1.4, 'info');
   });
   layer.appendChild(b);
   const api = {
-    el: b,
+    el: b, shots,
     refresh() {
       b.hidden = !markShown(game);
     },
@@ -118,36 +121,75 @@ export function createMarkButton(root, game) {
   return api;
 }
 
-/** Fills the pause menu's Send feedback page. o: { version, mark (the button's api), rerender() }. */
+/** Pause > Report. Reopening, copying and exporting never clear the flags. */
 export function renderFeedback(body, game, o = {}) {
   const doc = body.ownerDocument || document;
   styles(doc);
   const box = el(doc, 'div', 'rw-fb');
   box.dataset.role = 'feedback';
-  box.appendChild(el(doc, 'p', '', 'This is a log of the last 20 seconds you played: frame times, where the car was, jumps and slow frames. Tap Copy report, then paste it into the chat. Nothing is sent anywhere.'));
-  const text = game.flight ? game.flight.report(pageEnv(o.version)) : 'The recorder is not running.';
+  const flags = game.flight?.flags || [];
+  const shots = o.mark?.shots;
+  const pictures = shots?.pictures || new Map();
+  const env = pageEnv(o.version);
+  const summary = el(doc, 'p', '', 'Preparing report...');
+  box.append(summary, el(doc, 'p', '', 'Includes game images, map positions, browser details and performance. Attach the ZIP to chat before quitting or switching maps. Nothing is sent automatically.'));
   const row = el(doc, 'div', 'rw-fb-row');
-  const copy = el(doc, 'button', 'rw-ui-btn rw-ui-primary', 'Copy report');
-  copy.type = 'button';
-  copy.dataset.role = 'feedback-copy';
+  function action(label, role, primary = false) {
+    const button = el(doc, 'button', 'rw-ui-btn' + (primary ? ' rw-ui-primary' : ''), label);
+    button.type = 'button';
+    button.dataset.role = 'feedback-' + role;
+    return button;
+  }
+  const save = action('Save ZIP', 'save', true);
+  const share = action('Share ZIP', 'share');
+  const copy = action('Copy text', 'copy');
   const status = el(doc, 'div', 'rw-fb-status');
   status.setAttribute('role', 'status');
   status.dataset.role = 'feedback-status';
   const area = el(doc, 'textarea', 'rw-fb-text');
   area.readOnly = true;
-  area.value = text;
   area.setAttribute('aria-label', 'The report text');
   area.dataset.role = 'feedback-text';
-  copy.addEventListener('click', () => {
-    Promise.resolve(copyText(text, area)).then((ok) => {
-      status.dataset.bad = String(!ok);
-      status.textContent = ok ? 'Copied. Paste it into the chat.' : 'Could not copy. Press and hold the text below, Select all, Copy.';
-    });
+  const update = () => { area.value = game.flight?.report(env) || 'No frame data.'; };
+  const message = (value, bad = false) => {
+    status.dataset.bad = String(bad);
+    status.textContent = value;
+  };
+  const filename = 'Palmjacked-' + env.version + '-' + Date.now() + '.zip';
+  const archive = () => reportZip(area.value, flags, pictures);
+  save.addEventListener('click', () => {
+    try {
+      const link = doc.createElement('a');
+      const url = URL.createObjectURL(archive());
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      link.href = url;
+      link.download = filename;
+      box.appendChild(link);
+      link.click();
+      link.remove();
+      message('Check Downloads for ' + filename);
+    } catch { message('Could not save ZIP. Use Copy text.', true); }
   });
+  share.addEventListener('click', async () => {
+    try {
+      const files = [new File([archive()], filename, { type: 'application/zip' })];
+      if (!navigator.canShare({ files })) { message('This phone cannot share ZIP files. Use Save ZIP.', true); return; }
+      await navigator.share({ files });
+      message('Report shared.');
+    } catch (err) {
+      if (err.name !== 'AbortError') message('Sharing unavailable. Use Save ZIP.', true);
+    }
+  });
+  copy.addEventListener('click', async () => {
+    const ok = await copyText(area.value, area);
+    message(ok ? 'Text copied without pictures.' : 'Select and copy the report text below.', !ok);
+  });
+  row.appendChild(save);
+  if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare && typeof File !== 'undefined') row.appendChild(share);
+  row.appendChild(copy);
+  box.append(row, status);
   const shown = markShown(game);
-  const toggle = el(doc, 'button', 'rw-ui-btn', shown ? 'Mark button: On' : 'Mark button: Off');
-  toggle.type = 'button';
-  toggle.dataset.role = 'feedback-mark';
+  const toggle = action(shown ? 'Flag button: On' : 'Flag button: Off', 'mark');
   toggle.setAttribute('role', 'switch');
   toggle.setAttribute('aria-checked', String(shown));
   toggle.setAttribute('aria-label', 'Mark button while driving');
@@ -159,9 +201,29 @@ export function renderFeedback(body, game, o = {}) {
     if (game.events) game.events.emit('progress');
     else if (o.rerender) o.rerender();
   });
-  row.append(copy, toggle);
-  box.append(row, status);
-  box.appendChild(el(doc, 'p', '', 'While you play, tap the small flag under the speed readout the moment something glitches. The report then shows what happened just before each flag.'));
-  box.appendChild(area);
+  const notes = el(doc, 'div', 'rw-fb');
+  box.append(notes, toggle, area);
   body.appendChild(box);
+  const ready = () => {
+    update();
+    summary.textContent = flags.length + (flags.length === 1 ? ' flag' : ' flags') + ' • ' +
+      pictures.size + (pictures.size === 1 ? ' screenshot' : ' screenshots') + ' • ' +
+      Math.round((game.flight?.rec?.total?.ms || 0) / 1000) + 's played';
+    if (pictures.size < flags.length) message('Some flags have data only. See details below.', true);
+    if (!flags.length) notes.appendChild(el(doc, 'p', '', 'Tap the flag while driving to include a screenshot and details from that moment.'));
+    for (const f of flags) {
+      const label = el(doc, 'label', 'rw-fb-note', '#' + f.id + ' • ' + (f.playedMs / 1000).toFixed(1) + 's • ' + f.mph + ' mph • ' + f.image);
+      const input = el(doc, 'input');
+      input.maxLength = 180;
+      input.placeholder = 'What went wrong? (optional)';
+      input.value = f.note;
+      input.addEventListener('input', () => { f.note = input.value; update(); });
+      label.appendChild(input);
+      notes.appendChild(label);
+    }
+    save.disabled = share.disabled = copy.disabled = false;
+  };
+  save.disabled = share.disabled = copy.disabled = true;
+  if (shots) shots.ready().then(ready);
+  else ready();
 }
