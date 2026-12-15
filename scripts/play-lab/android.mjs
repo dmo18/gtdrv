@@ -28,7 +28,8 @@ try {
   });
   const cdp = await page.context().newCDPSession(page);
   page.on('pageerror', error => check(false, error.message));
-  await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
+  console.log('Title ready');
   const snapshot = () => page.evaluate(() => {
     const g = window.__rw, v = g.player.vehicle;
     const stats = g.cityMesh.userData.stream?.stats;
@@ -60,6 +61,7 @@ try {
   check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
 
   // Keep the native simulation and WebView renderer running throughout the sample.
+  console.log('Drive started', JSON.stringify(report.viewport));
   const end = Date.now() + seconds * 1000;
   while (Date.now() < end) {
     await touch('.rw-gas', Math.min(5000, Math.max(0, end - Date.now())));

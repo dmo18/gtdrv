@@ -20,20 +20,44 @@ export ANDROID_USER_HOME="${RUNNER_TEMP:?}/palmjacked-android"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | avdmanager create avd --force --name palmjacked-lab --path "$ANDROID_AVD_HOME/palmjacked-lab.avd" \
-  --package "system-images;android-${ANDROID_API};google_apis;x86_64" --device pixel_4
-test -f "$ANDROID_AVD_HOME/palmjacked-lab.ini"
-"${ANDROID_HOME:?Android SDK path is required}/emulator/emulator" -avd palmjacked-lab -no-window -no-audio -no-boot-anim -no-snapshot \
-  -accel on -gpu swiftshader -feature -Vulkan -memory "$ram" -cores 2 >play-lab-results/emulator.txt 2>&1 &
-emulator_pid=$!
-if ! timeout 240 bash -c '
-  until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
-    kill -0 "$1" 2>/dev/null || exit 1
-    sleep 2
+boot_device() {
+  echo no | avdmanager create avd --force --name palmjacked-$1 --path "$ANDROID_AVD_HOME/palmjacked-$1.avd" \
+    --package "system-images;android-$1;google_apis;x86_64" --device pixel_4
+  test -f "$ANDROID_AVD_HOME/palmjacked-$1.ini"
+  "${ANDROID_HOME:?Android SDK path is required}/emulator/emulator" -avd palmjacked-$1 -no-window -no-audio -no-boot-anim -no-snapshot \
+    -accel on -gpu host -feature -Vulkan -memory "$ram" -cores 4 >play-lab-results/emulator.txt 2>&1 &
+  emulator_pid=$!
+  if ! timeout 240 bash -c '
+    until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+      kill -0 "$1" 2>/dev/null || exit 1
+      sleep 2
+    done
+  ' _ "$emulator_pid"; then
+    tail -60 play-lab-results/emulator.txt
+    exit 1
+  fi
+}
+
+# Update Android 11's WebView 83 using only Google-signed packages from
+# the Android 13 SDK image. Android verifies signatures on installation.
+if [[ "$ANDROID_API" == 30 ]]; then
+  boot_device 33
+  for pkg in com.google.android.trichromelibrary com.google.android.webview; do
+    mkdir -p "$pkg"
+    while read -r path; do
+      adb pull "$path" "$pkg/"
+    done < <(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')
   done
-' _ "$emulator_pid"; then
-  tail -60 play-lab-results/emulator.txt
-  exit 1
+  adb emu kill
+  wait "$emulator_pid" || true
+fi
+boot_device "$ANDROID_API"
+if [[ "$ANDROID_API" == 30 ]]; then
+  for pkg in com.google.android.trichromelibrary com.google.android.webview; do
+    if compgen -G "$pkg/*.apk" >/dev/null; then
+      adb install-multiple -r "$pkg"/*.apk
+    fi
+  done
 fi
 adb logcat -c
 adb logcat chromium:V Capacitor:V AndroidRuntime:E '*:W' >play-lab-results/app-log.txt &

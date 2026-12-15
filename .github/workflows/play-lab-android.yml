@@ -60,7 +60,7 @@ jobs:
   phone:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 21
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -88,11 +88,21 @@ jobs:
         with:
           packages: platform-tools
       - name: Enable KVM
-        run: sudo chmod a+rw /dev/kvm
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb libgl1-mesa-dri libegl1
       - name: Install system image
-        run: sdkmanager 'emulator' 'platform-tools' "system-images;android-${ANDROID_API};google_apis;x86_64"
+        run: |
+          sdkmanager 'emulator' 'platform-tools' "system-images;android-${ANDROID_API};google_apis;x86_64"
+          if [[ "$ANDROID_API" == 30 ]]; then
+            sdkmanager 'system-images;android-33;google_apis;x86_64'
+          fi
       - name: Test the packaged app
-        run: bash scripts/play-lab/android.sh
+        run: xvfb-run -a bash scripts/play-lab/android.sh
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
       - uses: actions/upload-artifact@v4
         if: always()
         with:

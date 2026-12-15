@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/play-lab-mobile.yml'
       - 'scripts/play-lab/**'
+      - '!scripts/play-lab/android*'
   workflow_dispatch:
     inputs:
       seconds:
