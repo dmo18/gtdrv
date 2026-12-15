@@ -35,12 +35,16 @@ export function createFlagShots(game, doc, limit = 24 * 1024 * 1024) {
         canvas.width = Math.max(1, Math.round(source.width * scale));
         canvas.height = Math.max(1, Math.round(source.height * scale));
         canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+        // Readback may itself take seconds on software WebGL. Allow the
+        // encoder its own deadline, starting only after the pixels exist.
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(), 15000);
         canvas.toBlob(async blob => {
           try { finish(new Uint8Array(await blob.arrayBuffer())); } catch { finish(); }
         }, 'image/jpeg', 0.78);
       } catch { finish(); }
     }
-    const timer = setTimeout(() => finish(), 5000);
+    let timer = setTimeout(() => finish(), 5000);
     game.captureFlag = capture;
   }
   return { pictures, request, ready: () => Promise.all(pending) };

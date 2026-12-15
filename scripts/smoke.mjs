@@ -111,13 +111,15 @@ try {
   });
   check(shots.shot > 0 && shots.p1 === shots.p0 && shots.p1 <= 60, `Miami: shots fired compile no shader program, at most 60 in all (${shots.shot} shots, ${shots.p0} -> ${shots.p1})`);
   // Use the built HUD, next WebGL draw, pause card and actual downloaded ZIP.
-  const played = await page.evaluate(() => {
+  const played = await page.evaluate(async () => {
     const g = window.__rw;
     g.loop.stop();
     const flag = document.querySelector('.rw-mark');
     for (let i = 0; i < 2; i++) {
       flag.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       g.draw(1, 0);
+      // Return control to the browser between taps, as on a phone.
+      if (!i) await new Promise(resolve => requestAnimationFrame(() => resolve()));
     }
     g.menu.open();
     document.querySelector('[data-role="feedback"]').click();
@@ -129,6 +131,9 @@ try {
     page.evaluate(() => document.querySelector('[data-role="feedback-save"]').click()),
   ]);
   const zip = await readFile(await download.path());
+  const archiveState = await page.evaluate(() => window.__rw.flight.flags.map(f => [f.id, f.image]));
+  console.log('PLAY_LAB_REPORT ' + JSON.stringify({ played, flags: archiveState, entries: zip.readUInt16LE(zip.length - 12),
+    bytes: zip.length, summary: zip.includes('Run flags: 2'), jpeg: zip.includes(Buffer.from([255, 216, 255])) }));
   check(played > 0 && zip.readUInt16LE(zip.length - 12) === 4 && zip.includes('Run flags: 2') &&
     zip.includes('flag-001.jpg') && zip.includes('flag-002.jpg') && zip.includes(Buffer.from([255, 216, 255])),
   'Report downloads two numbered game screenshots and session details in one ZIP');
