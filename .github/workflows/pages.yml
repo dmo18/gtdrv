@@ -6,7 +6,10 @@
 # website with GitHub Pages.
 name: Check and publish
 on:
+  # claude/** branches always have a pull request, whose run checks them: a push
+  # run there checked the same commit twice.
   push:
+    branches-ignore: ['claude/**']
   pull_request:
 permissions:
   contents: read
