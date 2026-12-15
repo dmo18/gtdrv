@@ -24,7 +24,7 @@ echo no | avdmanager create avd --force --name palmjacked-lab --path "$ANDROID_A
   --package "system-images;android-${ANDROID_API};google_apis;x86_64" --device pixel_4
 test -f "$ANDROID_AVD_HOME/palmjacked-lab.ini"
 "${ANDROID_HOME:?Android SDK path is required}/emulator/emulator" -avd palmjacked-lab -no-window -no-audio -no-boot-anim -no-snapshot \
-  -accel on -gpu swiftshader_indirect -memory "$ram" -cores 2 >play-lab-results/emulator.txt 2>&1 &
+  -accel on -gpu swiftshader -feature -Vulkan -memory "$ram" -cores 2 >play-lab-results/emulator.txt 2>&1 &
 emulator_pid=$!
 if ! timeout 240 bash -c '
   until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
@@ -35,6 +35,8 @@ if ! timeout 240 bash -c '
   tail -60 play-lab-results/emulator.txt
   exit 1
 fi
+adb logcat -c
+adb logcat chromium:V Capacitor:V AndroidRuntime:E '*:W' >play-lab-results/app-log.txt &
 adb shell wm size "$size"
 adb shell wm density "$density"
 adb shell settings put system accelerometer_rotation 0

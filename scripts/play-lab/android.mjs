@@ -14,13 +14,18 @@ const check = (ok, name) => {
 };
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-let device;
+let device, page;
 try {
   if (!Number.isInteger(seconds) || seconds < 15 || seconds > 300) throw new Error('Sample length must be 15 to 300 seconds');
   [device] = await android.devices();
   if (!device) throw new Error('ADB did not find the running emulator');
   const webview = await device.webView({ pkg: 'com.ssi18.palmjacked', timeout: 40000 });
-  const page = await webview.page();
+  page = await webview.page();
+  report.url = page.url();
+  report.consoleErrors = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && report.consoleErrors.length < 15) report.consoleErrors.push(message.text().slice(0, 500));
+  });
   const cdp = await page.context().newCDPSession(page);
   page.on('pageerror', error => check(false, error.message));
   await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000 });
@@ -82,6 +87,13 @@ try {
   await graphicsRun(page, check);
 } catch (error) {
   check(false, error.message);
+  if (page) {
+    report.page = await page.evaluate(() => ({ url: location.href, body: document.body?.innerText.slice(0, 700),
+      webgl2: !!document.createElement('canvas').getContext('webgl2') }), null)
+      .catch(() => null);
+    await page.screenshot({ path: dir + '/failure.png', timeout: 10000 }).catch(() => {});
+  }
+  console.log(JSON.stringify({ page: report.page, consoleErrors: report.consoleErrors }));
 } finally {
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
   await device?.close();
