@@ -23,9 +23,9 @@ for (const [id, district, finish] of [['vesper', 'beach', 4], ['outlaw', 'midtow
   });
 }
 
-for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender body on player detail and restores the light mesh on Low', async () => {
+for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender body on player detail and uses a reduction of the same body on Low', async () => {
   const { loadAuthored, authoredParts } = await import('../src/render/authored.js');
-  const { updateVehicleMesh, setHeroDetail } = await import('../src/render/vehiclemesh.js');
+  const { updateVehicleMesh, setHeroDetail, labEntry } = await import('../src/render/vehiclemesh.js');
   const car = createVehicle(id, 0, 0);
   car.driver = 'player';
   const mesh = createVehicleMesh(car.spec);
@@ -46,14 +46,18 @@ for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender b
   setHeroDetail(true);
   try {
     updateVehicleMesh(mesh, car);
-    assert.equal(ud.body.geometry, body);
-    assert.equal(ud.wheelLevels[0].geometry, wheel);
-    assert.equal(ud.lampLevels[0].geometry, lamps);
+    assert.ok(ud.body.geometry === body);
+    assert.ok(ud.wheelLevels[0].geometry === wheel);
+    assert.ok(ud.lampLevels[0].geometry === lamps);
   } finally {
     setHeroDetail(false);
   }
   updateVehicleMesh(mesh, car);
-  assert.equal(ud.body.geometry, light);
+  const reduced = labEntry(car.spec);
+  assert.ok(reduced && reduced.model === model);
+  assert.ok(ud.body.geometry !== light && ud.body.geometry === reduced.near);
+  assert.ok(tris(reduced.near) > 0 && tris(reduced.near) < tris(body) + tris(glass));
+  assert.ok(ud.bodyMid.geometry === reduced.low && ud.far.geometry === reduced.far);
 });
 
 test('specialty paint is limited to the factory look on physical materials', async () => {
