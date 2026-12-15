@@ -44,13 +44,18 @@ try {
     await element.waitFor({ state: 'visible', timeout: 30000 });
     const box = await element.boundingBox();
     if (hold) {
-      const { x, y, hit } = await element.evaluate(button => {
+      const { x, y } = await element.evaluate(button => {
         const rect = button.getBoundingClientRect();
-        const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
-        return { x: Math.round(cx * devicePixelRatio), y: Math.round(cy * devicePixelRatio),
-          hit: document.elementFromPoint(cx, cy)?.closest('button')?.getAttribute('aria-label') };
+        for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+          const cx = Math.min(innerWidth - 5, rect.left + rect.width * fraction);
+          const cy = Math.min(innerHeight - 5, rect.top + rect.height * fraction);
+          if (button.contains(document.elementFromPoint(cx, cy))) {
+            return { x: Math.round(cx * devicePixelRatio), y: Math.round(cy * devicePixelRatio) };
+          }
+        }
+        throw new Error('No touch target for gas ' + JSON.stringify([rect, innerWidth, innerHeight,
+          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 150)]));
       });
-      if (hit !== 'Gas') throw new Error('Gas covered by ' + hit);
       execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
       return;
     }
@@ -66,11 +71,7 @@ try {
   await touch('#play');
   await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
   report.play = await snapshot();
-  await page.waitForFunction(() => {
-    const b = document.querySelector('.rw-gas[aria-label="Gas"]');
-    const r = b?.getBoundingClientRect();
-    return r && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  }, null, { timeout: 60000 });
+  await page.waitForTimeout(4000);
   await touch('.rw-gas[aria-label="Gas"]', 9000);
   const moving = await snapshot();
   check(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) > 3, 'touch gas moves the car');

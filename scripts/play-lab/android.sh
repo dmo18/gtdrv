@@ -51,9 +51,9 @@ if [[ "$ANDROID_API" == 30 ]]; then
     done < <(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')
   done
   if ! compgen -G 'com.google.android.trichromelibrary/*.apk' >/dev/null; then
-    library=$(adb shell 'find /data/app /product /system /system_ext -iname "*trichrome*.apk" 2>/dev/null' | tr -d '\r' | head -1)
+    library=$(adb shell 'find /data/app /product /system /system_ext -iname "*trichrome*.apk" 2>/dev/null' | tr -d '\r' | sed -n '1p' || true)
     if [[ -z "$library" ]]; then
-      library=$(adb shell 'find /data/app -ipath "*trichromelibrary*/base.apk"' | tr -d '\r' | head -1)
+      library=$(adb shell 'find /data/app -ipath "*trichromelibrary*/base.apk"' | tr -d '\r' | sed -n '1p' || true)
     fi
     adb pull "$library" com.google.android.trichromelibrary/
   fi
@@ -75,6 +75,7 @@ adb shell wm density "$density"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install app-debug.apk
 # Disable network in the guest after installation to exercise the packaged app.
 adb shell svc wifi disable
