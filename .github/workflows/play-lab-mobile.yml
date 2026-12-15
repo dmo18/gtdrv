@@ -1,0 +1,41 @@
+name: Play Lab mobile
+on:
+  push:
+    branches: ['play-lab/mobile']
+    paths:
+      - '.github/workflows/play-lab-mobile.yml'
+      - 'scripts/play-lab/**'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds of live driving to sample (15 to 300)
+        default: '300'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Collision and motorcycle paint regressions
+        run: node --test test/vehicle-continuity.test.js
+      - name: Mobile browser campaign
+        env:
+          PLAY_LAB_SECONDS: ${{ inputs.seconds || '300' }}
+        run: node scripts/play-lab/mobile.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: play-lab-mobile
+          path: play-lab-results/
+          retention-days: 14
