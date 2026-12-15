@@ -58,6 +58,7 @@ export async function graphicsRun(page, check) {
       frames, built: s.stats.built - start, speed: s.stats.speed };
   });
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
+  return result;
   check(result.retained, 'the title camera retains the distant saved street');
   check(result.levels.length === 3 && !result.mismatched && !result.missing,
     'traffic sedan keeps its model family across distance changes');

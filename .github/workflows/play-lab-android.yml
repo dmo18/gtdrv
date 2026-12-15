@@ -11,6 +11,14 @@ on:
         description: Live simulation sample in seconds (15 to 300)
         type: string
         default: '300'
+      apis:
+        description: JSON list of Android API levels, for example [35]
+        type: string
+        default: '[30, 33, 35]'
+      profiles:
+        description: JSON list of phone profiles, for example ["compact"]
+        type: string
+        default: '["compact", "large"]'
 
 permissions:
   contents: read
@@ -64,8 +72,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 33, 35]
-        profile: [compact, large]
+        api: ${{ fromJSON(inputs.apis || '[30, 33, 35]') }}
+        profile: ${{ fromJSON(inputs.profiles || '["compact", "large"]') }}
     env:
       ANDROID_API: ${{ matrix.api }}
       PHONE_PROFILE: ${{ matrix.profile }}
@@ -98,7 +106,17 @@ jobs:
             sdkmanager 'system-images;android-33;google_apis;x86_64'
           fi
       - name: Test the packaged app
-        run: xvfb-run -a bash scripts/play-lab/android.sh
+        # Retry only infrastructure failures (no report.json was written).
+        # A written report with failed checks is a real result and is kept.
+        run: |
+          for attempt in 1 2; do
+            rm -rf play-lab-results
+            if xvfb-run -a bash scripts/play-lab/android.sh; then exit 0; fi
+            if [[ -f play-lab-results/report.json ]]; then exit 1; fi
+            echo "::warning::Attempt $attempt ended before a report; retrying emulator setup"
+            adb kill-server || true
+          done
+          exit 1
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
@@ -113,26 +131,18 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: android-*
           path: profiles
       - name: Summarize profiles
-        run: |
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("| Profile | Result | Title ms | Samples | Failures |\n|---|---|---:|---:|---|", file=out)
-              for api in (30, 33, 35):
-                  for profile in ("compact", "large"):
-                      name = f"android-{api}-{profile}"
-                      path = Path("profiles", name, "report.json")
-                      if not path.exists():
-                          print(f"| {name} | Missing report | | | Check emulator setup logs |", file=out)
-                          continue
-                      r = json.loads(path.read_text())
-                      failures = "; ".join(r["failures"]).replace("|", "/").replace("\n", " ")
-                      status = "Fail" if failures else "Pass"
-                      print(f"| {name} | {status} | {r.get('titleMs', '')} | {len(r['samples'])} | {failures} |", file=out)
-          PY
+        run: python3 scripts/play-lab/android-summary.py profiles play-lab-summary
+        env:
+          APIS: ${{ inputs.apis || '[30, 33, 35]' }}
+          PROFILES: ${{ inputs.profiles || '["compact", "large"]' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-summary
+          path: play-lab-summary/
+          retention-days: 30

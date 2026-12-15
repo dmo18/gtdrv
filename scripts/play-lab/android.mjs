@@ -39,23 +39,45 @@ try {
       built: stats?.built, dropped: stats?.dropped, behind: stats?.behind, pending: stats?.roadPending,
       graphics: g.graphics.tierNow(), performance: g.flight.summary(20) };
   });
+  // Android 15 draws edge to edge, so the WebView can sit below a system
+  // bar. Measure where one native tap lands in page coordinates once.
+  let inset;
+  const screenInset = async () => {
+    if (inset) return inset;
+    const target = await page.evaluate(() => {
+      window.labTap = null;
+      addEventListener('touchstart', event => {
+        window.labTap = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+        event.stopImmediatePropagation();
+        event.preventDefault();
+      }, { capture: true, once: true, passive: false });
+      return { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2), dpr: devicePixelRatio };
+    });
+    execFileSync('adb', ['shell', 'input', 'tap', Math.round(target.x * target.dpr), Math.round(target.y * target.dpr)].map(String));
+    const tap = await page.waitForFunction(() => window.labTap, null, { timeout: 10000 })
+      .then(handle => handle.jsonValue())
+      .catch(() => { throw new Error('Native calibration tap never reached the WebView'); });
+    inset = { x: target.x - tap.x, y: target.y - tap.y };
+    report.touchInset = inset;
+    return inset;
+  };
   const touch = async (selector, hold = 0) => {
     const element = page.locator(selector).filter({ visible: true }).first();
     await element.waitFor({ state: 'visible', timeout: 30000 });
     const box = await element.boundingBox();
     if (hold) {
-      const { x, y } = await element.evaluate(button => {
+      const { x, y } = await element.evaluate((button, inset) => {
         const rect = button.getBoundingClientRect();
         for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
           const cx = Math.min(innerWidth - 5, rect.left + rect.width * fraction);
           const cy = Math.min(innerHeight - 5, rect.top + rect.height * fraction);
           if (button.contains(document.elementFromPoint(cx, cy))) {
-            return { x: Math.round(cx * devicePixelRatio), y: Math.round(cy * devicePixelRatio) };
+            return { x: Math.round((cx + inset.x) * devicePixelRatio), y: Math.round((cy + inset.y) * devicePixelRatio) };
           }
         }
         throw new Error('No touch target for gas ' + JSON.stringify([rect, innerWidth, innerHeight,
           document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 150)]));
-      });
+      }, await screenInset());
       execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
       return;
     }
@@ -72,9 +94,18 @@ try {
   await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
   report.play = await snapshot();
   await page.waitForTimeout(4000);
-  await touch('.rw-gas[aria-label="Gas"]', 9000);
-  const moving = await snapshot();
-  check(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) > 3, 'touch gas moves the car');
+  // Software-rendered emulators can draw at a few frames per second, which
+  // slows the fixed-step simulation in wall time. Hold again (at most three
+  // 9 s holds) before judging; the 3 m threshold itself is unchanged.
+  let moving;
+  for (report.gasHolds = 1; ; report.gasHolds++) {
+    await touch('.rw-gas[aria-label="Gas"]', 9000);
+    moving = await snapshot();
+    report.gasMeters = Math.round(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) * 10) / 10;
+    if (report.gasMeters > 3 || report.gasHolds >= 3) break;
+  }
+  report.moving = moving;
+  check(report.gasMeters > 3, 'touch gas moves the car');
   check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
 
   // Keep the native simulation and WebView renderer running throughout the sample.
@@ -120,7 +151,7 @@ try {
     const { x, z } = g.city.spawn;
     g.cityMesh.userData.stream.flush({ position: { x, y: 3, z } });
   });
-  await graphicsRun(page, check);
+  report.graphics = await graphicsRun(page, check);
 } catch (error) {
   check(false, error.message);
   if (page) {
