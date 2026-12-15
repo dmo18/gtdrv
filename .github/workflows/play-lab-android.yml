@@ -1,0 +1,119 @@
+name: Play Lab Android
+on:
+  push:
+    branches: ['play-lab/mobile']
+    paths:
+      - '.github/workflows/play-lab-android.yml'
+      - 'scripts/play-lab/android*'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Live simulation sample in seconds (15 to 300)
+        type: string
+        default: '300'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm ci --prefix android
+      - name: Collision and motorcycle paint regressions
+        run: node --test test/vehicle-continuity.test.js
+      - name: Build lab-only debug APK
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'android/capacitor.config.json';
+          const cfg = JSON.parse(readFileSync(path, 'utf8'));
+          cfg.android.webContentsDebuggingEnabled = true;
+          writeFileSync(path, JSON.stringify(cfg));
+          JS
+          npm run apk --prefix android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-apk
+          path: android/native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 2
+  phone:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 21
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33, 35]
+        profile: [compact, large]
+    env:
+      ANDROID_API: ${{ matrix.api }}
+      PHONE_PROFILE: ${{ matrix.profile }}
+      PLAY_LAB_SECONDS: ${{ inputs.seconds || '300' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-apk
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Install system image
+        run: sdkmanager 'emulator' 'platform-tools' "system-images;android-${ANDROID_API};google_apis;x86_64"
+      - name: Test the packaged app
+        run: bash scripts/play-lab/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.api }}-${{ matrix.profile }}
+          path: play-lab-results/
+          retention-days: 14
+  summary:
+    needs: phone
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-*
+          path: profiles
+      - name: Summarize profiles
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("| Profile | Result | Title ms | Samples | Failures |\n|---|---|---:|---:|---|", file=out)
+              for api in (30, 33, 35):
+                  for profile in ("compact", "large"):
+                      name = f"android-{api}-{profile}"
+                      path = Path("profiles", name, "report.json")
+                      if not path.exists():
+                          print(f"| {name} | Missing report | | | Check emulator setup logs |", file=out)
+                          continue
+                      r = json.loads(path.read_text())
+                      failures = "; ".join(r["failures"]).replace("|", "/").replace("\n", " ")
+                      status = "Fail" if failures else "Pass"
+                      print(f"| {name} | {status} | {r.get('titleMs', '')} | {len(r['samples'])} | {failures} |", file=out)
+          PY

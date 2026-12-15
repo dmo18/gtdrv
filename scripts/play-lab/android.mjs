@@ -1,0 +1,91 @@
+import { chromium } from 'playwright';
+import { writeFile } from 'node:fs/promises';
+import { graphicsRun } from './graphics.mjs';
+
+const dir = 'play-lab-results';
+const seconds = Number(process.env.PLAY_LAB_SECONDS || 300);
+const report = {
+  commit: process.env.GITHUB_SHA, api: process.env.ANDROID_API,
+  profile: process.env.PHONE_PROFILE, checks: {}, samples: [], failures: [],
+};
+const check = (ok, name) => {
+  report.checks[name] = Boolean(ok);
+  if (!ok && !report.failures.includes(name)) report.failures.push(name);
+};
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+let browser;
+try {
+  if (!Number.isInteger(seconds) || seconds < 15 || seconds > 300) throw new Error('Sample length must be 15 to 300 seconds');
+  browser = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 30000 });
+  const [context] = browser.contexts();
+  const [page] = context.pages();
+  if (!page) throw new Error('The APK did not expose a WebView page');
+  const cdp = await context.newCDPSession(page);
+  page.on('pageerror', error => check(false, error.message));
+  await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000 });
+  const snapshot = () => page.evaluate(() => {
+    const g = window.__rw, v = g.player.vehicle;
+    const stats = g.cityMesh.userData.stream?.stats;
+    return { atMs: performance.now(), titleMs: window.__rwStartMs, playTapMs: g.playTapMs,
+      shadersMs: g.graphics.warmAt, frames: g.drawn, x: v?.x, z: v?.z, speed: v?.speed,
+      built: stats?.built, dropped: stats?.dropped, behind: stats?.behind, pending: stats?.roadPending,
+      graphics: g.graphics.tierNow(), performance: g.flight.summary(20) };
+  });
+  const touch = async (selector, hold = 0) => {
+    const element = page.locator(selector).filter({ visible: true }).first();
+    await element.waitFor({ state: 'visible', timeout: 30000 });
+    const box = await element.boundingBox();
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    });
+    try { if (hold) await pause(hold); }
+    finally { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+  };
+  const title = await snapshot();
+  report.titleMs = Math.round(title.titleMs || title.atMs);
+  report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }));
+  check(report.viewport.width > report.viewport.height, 'landscape mobile viewport');
+  await touch('#play');
+  await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
+  report.play = await snapshot();
+  await touch('.rw-gas', 4500);
+  const moving = await snapshot();
+  check(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) > 3, 'touch gas moves the car');
+  check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
+
+  // Keep the native simulation and WebView renderer running throughout the sample.
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    await touch('.rw-gas', Math.min(5000, Math.max(0, end - Date.now())));
+    report.samples.push(await snapshot());
+  }
+  check(report.samples.at(-1).frames > moving.frames, 'live simulation continued drawing');
+  await touch('.rw-mark');
+  await page.waitForFunction(() => window.__rw.flight.flags.at(-1)?.image, null, { timeout: 30000 });
+
+  await page.evaluate(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (!this.download.endsWith('.zip') || !this.href.startsWith('blob:')) return click.call(this);
+      // Capture the exact bytes emitted by Save ZIP before Android handles the URL.
+      window.labZip = fetch(this.href).then(r => r.arrayBuffer()).then(b => Array.from(new Uint8Array(b)));
+    };
+    window.__rw.menu.open('feedback');
+  });
+  await touch('[data-role="feedback-save"]:enabled');
+  await page.waitForFunction(() => window.labZip, null, { timeout: 15000 });
+  const zip = Buffer.from(await page.evaluate(() => window.labZip));
+  await writeFile(dir + '/feedback.zip', zip);
+  check(zip.includes('flags.json') && zip.includes('report.txt') && zip.includes('flag-001.jpg'), 'Save ZIP includes report, flag data and screenshot');
+  await page.evaluate(() => window.__rw.menu.close());
+  await graphicsRun(page, check);
+} catch (error) {
+  check(false, error.message);
+} finally {
+  await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
+  await browser?.close();
+}
+
+console.log(JSON.stringify({ checks: report.checks, failures: report.failures, samples: report.samples.length }));
+if (report.failures.length) process.exitCode = 1;
