@@ -2,6 +2,7 @@
 // forward for a few seconds and fails on any error.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
+import { graphicsRun } from './play-lab/graphics.mjs';
 import { buildGame, serve } from './build.mjs';
 import { TIERS } from '../src/core/tiers.js';
 
@@ -105,6 +106,7 @@ try {
     return { p0, p1: n(), shot };
   });
   check(shots.shot > 0 && shots.p1 === shots.p0 && shots.p1 <= 60, `Miami: shots fired compile no shader program, at most 60 in all (${shots.shot} shots, ${shots.p0} -> ${shots.p1})`);
+  await graphicsRun(page, check);
   if (process.argv.includes('--extra')) {
     // The extra checks start on the procedural island (?map=island).
     await page.goto(`http://127.0.0.1:${port}/?autostart&map=island`);

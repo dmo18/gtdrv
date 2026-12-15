@@ -236,3 +236,25 @@ test('lot field: a lot no tile has dressed loads from the quick bays-only dressi
   assert.equal(quick.update(cam.x, cam.z, 1, 0, 13, 60), nf);
   for (let i = 0; i < nf; i++) { assert.equal(quick.x[i], full.x[i]); assert.equal(quick.color[i], full.color[i]); }
 });
+
+test('stopping against a parked car keeps its bay occupied through contact and departure', () => {
+  const g = game(cam.x, cam.z), p = createParkedCars(g);
+  const tick = n => {
+    for (let i = 0; i < n; i++) { g.time += 1 / 60; p.fixedUpdate(1 / 60); }
+  };
+  tick(240);
+  const f = p.lotField;
+  assert.ok(f.n > 0);
+  const x = f.x[0], z = f.z[0], spec = f.spec[0], color = f.color[0];
+  const car = { kind: 'car', spec: { length: 4.6, width: 2 }, x: x - 4.5, z, heading: 0, driver: 'player' };
+  g.vehicles.push(car);
+  g.player.vehicle = car;
+  for (const speed of [5, 1, 0, -1, -4]) {
+    car.speed = speed;
+    tick(17);
+    const index = f.x.subarray(0, f.n).findIndex((v, i) => v === x && f.z[i] === z);
+    assert.ok(index >= 0, 'parked car disappeared at ' + speed + ' m/s');
+    assert.equal(f.spec[index], spec);
+    assert.equal(f.color[index], color);
+  }
+});

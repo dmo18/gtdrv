@@ -5,7 +5,8 @@ import { LAB_MODELS } from './labmodels.js';
 // lamps and wheel of one spec for the hero level (the player's own car on
 // Normal and High, the special units such as the SWAT truck, and the
 // showroom picture; vehiclemesh.js heroEntry).
-// Traffic, the mid and far levels and Low keep the procedural models.
+// Fleet traffic, Low and the distant levels share reductions of this
+// source once ready. The procedural family covers unavailable models.
 //
 // The geometry carries the same attributes as carbody.js (position,
 // normal, color with the baked occlusion, aCls, uv), so it draws with the

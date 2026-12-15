@@ -415,7 +415,7 @@ export function createGraphics(game) {
       const r = ud.lodDist ? fr - 4 : fr;
       const far = v !== own && d2 > r * r;
       if (far !== (ud.lodDist === true)) ud.lodDist = far;
-      const want = far || (!!v.lodFar && v !== own);
+      const want = far || (!ud.fleet && !!v.lodFar && v !== own);
       if (want !== ud.lodFar) setVehicleLod(m, want);
       if (!ud.fleet) continue;
       // L0 candidates: the nearest FLEET_L0_MAX inside the radius (a little
@@ -486,6 +486,10 @@ export function createGraphics(game) {
       const l2 = m.userData.fleet ? Math.min(lim2, FLEET_HIDE2) : lim2;
       const hide = v !== own && (dx * fwd.x + ((v.y || 0) - cy) * fwd.y + dz * fwd.z > far || (!air && dx * dx + dz * dz > l2));
       if (hide) {
+        if (m.userData.fallbackShown) {
+          m.userData.fallbackShown = false;
+          v.meshDirty = true;
+        }
         if (m.visible) { m.visible = false; m.userData.rwFogHid = true; }
       } else if (m.userData.rwFogHid) {
         m.visible = true;
@@ -1262,6 +1266,7 @@ export function createGraphics(game) {
       // The tile streamer holds new street tiles back in fast flight.
       if (streamStats) {
         const pv = game.player && game.player.vehicle;
+        streamStats.groundDrive = !!pv && (pv.kind === 'car' || pv.kind === 'tank');
         streamStats.speed = pv ? Math.max(Math.abs(pv.speed || 0), Math.hypot(pv.vx || 0, pv.vz || 0)) : 0;
       }
       if ((frame & 3) === 0) markCasters();

@@ -1055,7 +1055,9 @@ export function createParkedCars(game) {
     const vs = game.vehicles;
     for (let i = 0; vs && i < vs.length && nb < 48; i++) {
       const v = vs[i];
-      if (!v || v.removed || !v.spec) continue;
+      // A driver braking against a solid parked car can dip below 2 m/s.
+      // Contact must not vacate the bay or remove its curb collider.
+      if (!v || v.removed || !v.spec || v.driver || v.ai || v === game.player.vehicle) continue;
       if (Math.abs(v.x - cx) > 170 || Math.abs(v.z - cz) > 170 || Math.abs(v.speed || 0) > 2) continue;
       const o = nb++ * 6;
       blockers[o] = v.x; blockers[o + 1] = v.z;

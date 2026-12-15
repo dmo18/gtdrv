@@ -23,10 +23,10 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
-import { authoredParts, authoredVersion, withShadow } from './authored.js';
+import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
-import { clusterLod, LAB_NEAR_TRIS, LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS, LAB_WHEEL_TRIS } from './lablod.js';
+import { reduceFleet } from './lablod.js';
 import { paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
@@ -275,31 +275,85 @@ function labPart(g, extra) {
   const a = g.attributes;
   return { position: a.position.array, normal: a.normal.array, color: a.color.array, cls: a.aCls.array, index: g.index.array, ...extra };
 }
-export function labEntry(spec) {
-  if (!spec || !LAB_FLEET[spec.id]) return null;
+function reductionInput(spec, model) {
+  const { ax, az, wr } = wheelLayout(spec);
+  const at = [{ x: ax, y: wr, z: az }, { x: -ax, y: wr, z: az },
+    { x: ax, y: wr, z: -az, flip: true }, { x: -ax, y: wr, z: -az, flip: true }];
+  return { body: labPart(model.body), glass: labPart(model.glass),
+    lamps: labPart(model.lamps, { lamps: true }), wheel: labPart(model.wheel), at };
+}
+
+// Load one requested model at a time. The worker builds all distance
+// levels together so the animation thread never runs the reductions.
+let streaming = false, worker = null, tail = Promise.resolve();
+const requests = new Map();
+export function startFleetStreaming(starter) {
+  streaming = true;
+  return requestVehicleModel(starter);
+}
+function reduceAsync(input) {
+  return new Promise((resolve, reject) => {
+    if (!worker) worker = new Worker(new URL('./fleetworker.js', import.meta.url), { type: 'module' });
+    const stop = () => {
+      clearTimeout(timer);
+      worker.terminate();
+      worker = null;
+      reject(new Error('Vehicle reduction unavailable'));
+    };
+    const timer = setTimeout(stop, 15000);
+    worker.onerror = worker.onmessageerror = stop;
+    worker.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      resolve(data);
+    };
+    try { worker.postMessage(input); } catch { stop(); }
+  });
+}
+export function requestVehicleModel(spec) {
+  if (!streaming || !spec) return null;
+  const key = modelKey(spec);
+  if (!hasAuthored(key)) return null;
+  if (requests.has(key)) return requests.get(key);
+  tail = tail.then(async () => {
+    if (isFleetModel(spec) && typeof Worker === 'undefined') return;
+    await loadAuthored(key);
+    const model = authoredParts(key);
+    if (!model || !isFleetModel(spec)) return;
+    const levels = await reduceAsync(reductionInput(spec, model));
+    labEntry(spec, levels);
+  }).catch(() => {
+    // A failed worker leaves the complete fallback family in place.
+    requests.delete(key);
+  });
+  requests.set(key, tail);
+  return tail;
+}
+
+export function labEntry(spec, levels = null) {
+  if (!spec || !isFleetModel(spec)) return null;
   const key = modelKey(spec);
   const model = authoredParts(key);
   if (!model) return null;
   let l = labCache.get(key);
   if (l && l.model === model) return l;
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  const e = specEntry(spec), a = e.anchors;
-  const at = [{ x: a.ax, y: a.wr, z: a.az }, { x: -a.ax, y: a.wr, z: a.az }, { x: a.ax, y: a.wr, z: -a.az, flip: true }, { x: -a.ax, y: a.wr, z: -a.az, flip: true }];
-  const body = labPart(model.body), glass = labPart(model.glass), lamps = labPart(model.lamps, { lamps: true });
-  const all = [body, glass, lamps, labPart(model.wheel, { at })];
+  if (!levels && streaming) return null;
+  const e = specEntry(spec);
+  if (!levels) levels = reduceFleet(reductionInput(spec, model));
   const noGlass = new THREE.BufferGeometry();
   for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['aCls', 1], ['uv', 2]]) noGlass.setAttribute(n, new THREE.BufferAttribute(new Float32Array(0), s));
   noGlass.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1));
   l = {
     model,
-    near: labGeometry(clusterLod([body, glass], LAB_NEAR_TRIS)),
-    wheel: labGeometry(clusterLod([labPart(model.wheel)], LAB_WHEEL_TRIS)),
+    near: labGeometry(levels.near),
+    wheel: labGeometry(levels.wheel),
     glass: withShadow(noGlass, e.glass),
     lamps: model.lamps,
-    mid: labGeometry(clusterLod(all, LAB_MID_TRIS)),
+    mid: labGeometry(levels.mid),
     // Low tier's medium level (Low draws no hero cars and keeps a smaller triangle budget).
-    low: labGeometry(clusterLod(all, LAB_LOW_TRIS)),
-    far: labGeometry(clusterLod(all, LAB_FAR_TRIS)),
+    low: labGeometry(levels.low),
+    far: labGeometry(levels.far),
   };
   labCache.set(key, l);
   if (t0) LAB_STATS.ms += performance.now() - t0;
@@ -310,7 +364,7 @@ export function labEntry(spec) {
 export const LAB_STATS = { built: 0, ms: 0 };
 
 function applyHero(ud, on) {
-  if (ud.heroOn === on && ((!on && !ud.labSpec) || ud.heroVer === authoredVersion()) && (!ud.labSpec || ud.labLow === !heroOk)) return;
+  if (ud.labSpec && streaming && !labCache.has(modelKey(ud.spec))) return;
   if (on && (ud.bike || ud.spec.body === 'bike')) return;
   // A service vehicle takes only a Blender model of its own (the fire
   // engine), and goes back to its fitted service body (servicebody.js
@@ -326,6 +380,7 @@ function applyHero(ud, on) {
   ud.glassLevels[0].geometry = l0 ? l0.glass : e.glass;
   ud.lampLevels[0].geometry = l0 ? l0.lamps : off.lamps;
   if (ud.labSpec && ud.fleet) {
+    ud.modelFamily = lab;
     ud.bodyMid.geometry = lab ? (heroOk ? lab.mid : lab.low) : e.mid;
     ud.labLow = !heroOk;
     ud.far.geometry = lab ? lab.far : e.far;
@@ -511,9 +566,7 @@ export function createVehicleMesh(spec, color) {
 // L0 (under FLEET_L0_M, at most FLEET_L0_MAX cars, graphics.js picks them):
 // body, glass, lamps and the four wheels, 4 draws. L1 (to FLEET_L2_M): one
 // merged mesh in the paint material. L2 (to FLEET_HIDE_M, then hidden by
-// graphics.js): the 8-section shell, the `far` mesh of the old models.
-// game.js and setVehicleLod switch far / not far through head.visible as
-// before; graphics.js sets the near level (0 or 1) with setVehicleNearLevel.
+// graphics.js): a reduced shell. Graphics selects both distance boundaries.
 export const FLEET_L0_M = 20, FLEET_L2_M = 60, FLEET_HIDE_M = 170, FLEET_L0_MAX = 4;
 // The full body by quality tier (Low, Normal, High): how far out it is drawn
 // and for how many cars at once. Low keeps the tier table's one car inside
@@ -677,7 +730,7 @@ function createFleetMesh(spec, col, e) {
     wheels: [wNear], wheelLevels: [wNear], wheelMatrix: wNear.instanceMatrix,
     bar, barRed: bar, barBlue: bar, glowMesh: null,
     anchors: e.anchors,
-    fleet: true, labSpec: !!LAB_FLEET[spec.id], level: 0, nearLevel: 0, lodFar: false, own: false,
+    fleet: true, labSpec: hasAuthored(modelKey(spec)), level: 0, nearLevel: 0, lodFar: false, own: false,
     levelSet: false, l0On: true, fadeOk: false, fx: null, fxDir: 0, fxV: 1, appear: 0, fadeNow: 1,
     hf: 1, wrecked: false, ownPaint: null, glassState: 'clean', lampMat: null,
     hits: [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(-1, 0, 0, 0)], hitN: 0, hitDirty: false,
@@ -690,6 +743,12 @@ function createFleetMesh(spec, col, e) {
   // The lamps and the wheels draw with the L0 parts only (also while L1
   // dissolves over them): their `visible` reads that; writing the lamps' visible switches far / not far (game.js),
   // writing the wheels' is ignored (they follow the level).
+  if (streaming && ud.labSpec) {
+    // A late download can upgrade a car before first draw or while hidden,
+    // never halfway through a visible approach.
+    const mark = () => { if (!ud.modelFamily) ud.fallbackShown = true; };
+    body.onBeforeRender = bodyMid.onBeforeRender = far.onBeforeRender = mark;
+  }
   Object.defineProperty(lamps, 'visible', {
     get() { return ud.l0On; },
     set(v) {
@@ -942,7 +1001,8 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // The fire engine too (its service kit body is the boxy fallback).
   const always = !!ud.spec.model || ud.spec.service === 'fire';
   const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
-  if (hero !== !!ud.heroOn || ((hero || ud.labSpec) && ud.heroVer !== authoredVersion()) || (ud.labSpec && ud.labLow !== !heroOk)) applyHero(ud, hero);
+  if (!ud.fallbackShown && (hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
+      (ud.labSpec && (!ud.modelFamily || ud.labLow !== !heroOk)))) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
     if (far !== ud.lodFar) setVehicleLod(mesh, far);

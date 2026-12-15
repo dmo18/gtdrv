@@ -1446,9 +1446,14 @@ export function buildRealCity(city, collision, opts = {}) {
       if (tiles[p.k].group) stale[p.k] = 1;
       brokenAt.splice(i, 1);
     }
-    // Flying high or fast: no new street tiles (flush still builds).
-    const hold = budgetMs !== Infinity && (camera.position.y > FLY_HOLD.height || stats.speed > FLY_HOLD.speed);
+    // Fast ground vehicles still need solid scenery. A low flight and
+    // a road run can have the same speed, so use the player's mode.
+    const hold = budgetMs !== Infinity && (camera.position.y > FLY_HOLD.height || (!stats.groundDrive && stats.speed > FLY_HOLD.speed));
     stats.hold = hold;
+    const driving = stats.groundDrive && lead && budgetMs !== Infinity;
+    const here = driving ? tileOf(x, z) : -1;
+    const next = driving ? tileOf((x + lx) / 2, (z + lz) / 2) : -1;
+    const ahead = driving ? tileOf(lx, lz) : -1;
     const treeR = TREE_DETAIL_R[ud.tier ?? 1] ?? TREE_DETAIL_R[1];
     const farDetailR = FAR_DETAIL_BY_TIER[ud.tier ?? 1] ?? FAR_DETAIL;
     // Fog (ud.fogFar, set by graphics.js): a far tile whose nearest
@@ -1504,7 +1509,9 @@ export function buildRealCity(city, collision, opts = {}) {
         const dl = lead ? dist(t, lx, lz, 0) : d;
         if (d < nearR) behind = true;
         else if (dl < nearR) soon = true;
-        const sc = dl < d ? dl : d;
+        // Ties at zero used to select by array order, sometimes building
+        // the end of the lead segment before the street under the car.
+        const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 : Math.min(dl, d);
         if (!hold && (d < LOD.build || dl < nearR) && sc < bd) {
           bd = sc;
           best = t;
@@ -1517,6 +1524,7 @@ export function buildRealCity(city, collision, opts = {}) {
       else if (dist(jobTile, lx, lz, 0) < nearR) soon = true;
     }
     stats.near = near;
+    stats.roadPending = !!driving && (!tiles[here].group || !tiles[next].group || !tiles[ahead].group);
     if (farChanged) {
       farChanged = false;
       if (!changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
@@ -1524,7 +1532,7 @@ export function buildRealCity(city, collision, opts = {}) {
     // A tile in view without its detail gets more time (CATCH_MS), one
     // just ahead at least SOON_MS.
     stats.behind = behind;
-    const budget = budgetMs === Infinity ? Infinity : urgent || (jobTile && jobUrgent) ? Math.max(budgetMs, CATCH_MS) : hold ? budgetMs : behind ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
+    const budget = budgetMs === Infinity ? Infinity : urgent || (jobTile && jobUrgent) ? Math.max(budgetMs, CATCH_MS) : hold ? budgetMs : behind || stats.roadPending ? Math.max(budgetMs, CATCH_MS) : soon ? Math.max(budgetMs, SOON_MS) : budgetMs;
     const t0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';

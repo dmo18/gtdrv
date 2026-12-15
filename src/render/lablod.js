@@ -140,3 +140,16 @@ export function lodTris(m) {
 // the hero slot, the distant one past FLEET_L2_M.
 // Budgets (docs: 40 parked cars stay inside Low 120k / Normal 330k scene triangles).
 export const LAB_NEAR_TRIS = 5200, LAB_MID_TRIS = 2600, LAB_LOW_TRIS = 1000, LAB_FAR_TRIS = 500, LAB_WHEEL_TRIS = 420;
+
+// Every distance uses the same body, paint, lamp and wheel locations.
+// Runs in the model worker in play, or directly in headless asset tests.
+export function reduceFleet({ body, glass, lamps, wheel, at }) {
+  const all = [body, glass, lamps, { ...wheel, at }];
+  return {
+    near: clusterLod([body, glass], LAB_NEAR_TRIS),
+    wheel: clusterLod([wheel], LAB_WHEEL_TRIS),
+    mid: clusterLod(all, LAB_MID_TRIS),
+    low: clusterLod(all, LAB_LOW_TRIS),
+    far: clusterLod(all, LAB_FAR_TRIS),
+  };
+}
