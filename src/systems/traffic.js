@@ -1466,9 +1466,11 @@ export function createTraffic(game, { max = 14 } = {}) {
   const busRng = createRng(61102);
   // Motorcycles: their own seeded draw too.
   const bikeRng = createRng(61103);
-  // Every car body is built once in the first seconds of play (one every
-  // six steps), so the first ambulance or fire truck later is no hitch.
-  const warmer = createWarmer(Object.keys(VEHICLE_SPECS).map((id) => ['car', VEHICLE_SPECS[id]]), 6, 2);
+  // Only models that can enter ordinary traffic belong on the startup
+  // path. Service vehicles warm with their fittings in game.js, and
+  // graphics prebuilds specialty cars in idle time.
+  const trafficIds = new Set([...Object.values(MIX).flat(), 'citybus', 'schoolbus', 'streetbike', 'sportbike']);
+  const warmer = createWarmer(Array.from(trafficIds, id => ['car', VEHICLE_SPECS[id]]), 6, 2);
 
   const cap = () => {
     const q = game.quality;

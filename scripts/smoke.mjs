@@ -46,6 +46,10 @@ try {
   await page.goto(`http://127.0.0.1:${port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 90000 });
   const loadMs = Date.now() - t0;
+  console.log('PLAY_LAB_START ' + JSON.stringify(await page.evaluate(() => ({
+    runningMs: window.__rwStartMs, cityMs: window.__rw.city.buildMs,
+    warmMs: window.__rw.graphics.warmMs, modelWorker: performance.getEntriesByType('resource').some(e => e.name.endsWith('/fleetworker.js')),
+  }))));
   await page.waitForTimeout(1500);
   const before = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, cars: window.__rw.vehicles.length, map: window.__rw.city.map, cityMs: window.__rw.city.buildMs, meshMs: Math.round(window.__rw.cityMesh.userData.buildMs) }));
   check(before.map === 'miami', `the default page is the Miami map (${before.map}; loaded in ${loadMs} ms: city ${before.cityMs} ms, mesh ${before.meshMs} ms)`);

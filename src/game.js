@@ -605,7 +605,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.seaY = SEA_Y;
   game.activities = game.addSystem(createActivities(game, uiRoot));
   game.police = game.addSystem(createPolice(game));
-  // Every car body (and the police car, tank and helicopter) built now, a
+  // Traffic bodies (and the police car, tank and helicopter) built now, a
   // few between load steps, not one every six steps after Start (a 24 ms
   // traffic step on a desktop about 2 s into play, 0.17.x hunt).
   // warmBehindTitle (a launch that shows the title, main.js): the bodies

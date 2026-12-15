@@ -25,6 +25,9 @@ export async function graphicsRun(page, check) {
     v.speed = v.vx = 80;
     v.vz = 0;
     g.graphics.render(1, 1 / 30);
+    g.kinds.car.updateMesh(v.mesh, v, 1, g.time);
+    levels.add(u.level);
+    if (!family || u.level !== 0 || (u.body.geometry !== family.near && u.body.geometry !== family.model.body)) mismatched++;
     const start = s.stats.built;
     const sign = x < (g.city.bounds.x0 + g.city.bounds.x1) / 2 ? 1 : -1;
     let held = 0, gaps = 0, unrevealed = 0, frames = 0;
@@ -44,7 +47,7 @@ export async function graphicsRun(page, check) {
       frames, built: s.stats.built - start, speed: s.stats.speed };
   });
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
-  check(result.levels.length >= 2 && !result.mismatched && !result.missing,
+  check(result.levels.length === 3 && !result.mismatched && !result.missing,
     'traffic sedan keeps its model family across distance changes');
   check(result.speed === 80 && !result.held && !result.gaps && !result.unrevealed,
     '80 m/s ground stream never holds or enters an unfinished tile');

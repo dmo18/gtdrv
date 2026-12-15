@@ -24,9 +24,9 @@ import { rampUnder, RAMP_PARK_GAP, RAMP_RUN } from '../world/stunts.js';
 import { bayRooms, staticPosts } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
-import { createVehicleMesh } from '../render/vehiclemesh.js';
+import { createVehicleMesh, fleetShell } from '../render/vehiclemesh.js';
 import { paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
-import { buildCarL2, isFleetModel } from '../render/carbody.js';
+import { isFleetModel } from '../render/carbody.js';
 
 const SPAWN_R = 120;
 const DESPAWN_R = 170;
@@ -228,7 +228,7 @@ function createLotCarView(game, field) {
     const spec = VEHICLE_SPECS[id];
     let g, mat = hullMat;
     if (isFleetModel(spec)) {
-      g = buildCarL2(spec);
+      g = fleetShell(spec);
       mat = lotShellMaterial();
     } else {
       const h = buildLotHull(spec);

@@ -166,6 +166,15 @@ export function modelKey(spec) {
   return spec.model || spec.id;
 }
 
+// A parked instance and a traffic car of the same type can share the
+// fallback shell. The lot renderer needs it before any full car exists.
+const shellCache = new Map();
+export function fleetShell(spec) {
+  const key = modelKey(spec);
+  if (!shellCache.has(key)) shellCache.set(key, buildCarL2(spec));
+  return shellCache.get(key);
+}
+
 function specEntry(spec) {
   let e = specCache.get(modelKey(spec));
   if (e) return e;
@@ -185,7 +194,7 @@ function specEntry(spec) {
   // Fleet bodies: L1 is one merged geometry (no glass or lamp mesh), L2
   // the 8-section shell.
   const mid = fleet ? { body: buildCarL1(spec), glass: EMPTY, lamps: null } : buildCar(spec, true, true);
-  const far = fleet ? { body: buildCarL2(spec) } : buildCar(spec, false);
+  const far = fleet ? { body: fleetShell(spec) } : buildCar(spec, false);
   const sh = near.shape, gs = near.gh;
   const S = styleFor(spec);
   const { wr, tw, ax, az } = wheelLayout(spec);

@@ -17,7 +17,7 @@
 // never in a step; a mesh is kept for the car on show and rebuilt only when
 // the car or the paint changes.
 import * as THREE from 'three';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
+import { requestVehicleModel, createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { createCarMirror } from './carmirror.js';
 
@@ -97,6 +97,7 @@ export function createCarThumbs(renderer, scene, lights) {
     car = createVehicle(specId, 0, 0, 0, null);
     car.driver = 'player'; // the hero level (vehiclemesh.js heroEntry): the finest model the tier allows
     if (!car) return false;
+    requestVehicleModel(car.spec);
     car.color = color;
     car.y = car.py = DOWN;
     mesh = createVehicleMesh(car.spec, color);

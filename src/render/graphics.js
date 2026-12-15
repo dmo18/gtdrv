@@ -1007,8 +1007,7 @@ export function createGraphics(game) {
   // ---- shader warm-up ----
   // Every shader program the game can need is compiled behind the title
   // screen, never mid-play (docs/PLAN_V2.md 1.4, hitch 3):
-  // 1. one mesh of every boat, aircraft and tank (H1 makes fleet craft
-  //    by distance, so they are not all in the scene at start) and a
+  // 1. one representative of each craft shader family and a
   //    damaged car join the scene, hidden, in a warm group;
   // 2. compileAsync builds every material in the scene, hidden ones too
   //    (night lamps, rain, effect pools), in parallel where the driver can;
@@ -1030,7 +1029,10 @@ export function createGraphics(game) {
       const k = K[kind];
       if (!k || !k.createMesh) return;
       try {
-        const m = k.createMesh(spec);
+        // Hull geometry is cached by model AND color. Reuse the actual
+        // berth color instead of building a second hull just to warm it.
+        const berth = game.fleet?.spots?.find(s => s.spec === spec.id);
+        const m = k.createMesh(spec, berth?.color);
         if (m) warmGroup.add(m);
       } catch {
         /* drawn on first use instead */
@@ -1058,8 +1060,13 @@ export function createGraphics(game) {
         warmGroup.add(o);
       }
     }
-    for (const id in BOAT_SPECS) add('boat', BOAT_SPECS[id]);
-    for (const id in AIRCRAFT_SPECS) add(AIRCRAFT_SPECS[id].kind || 'plane', AIRCRAFT_SPECS[id]);
+    // Boat, inflatable, prop, jet and rotor materials. The patrol helicopter
+    // includes the rotor disc, beacons and spotlight. Fleet warms the rest.
+    add('boat', BOAT_SPECS.speedboat);
+    add('boat', BOAT_SPECS.dinghy);
+    add('plane', AIRCRAFT_SPECS.prop);
+    add('plane', AIRCRAFT_SPECS.fighter);
+    add('heli', AIRCRAFT_SPECS.patrolheli);
     for (const id in TANK_SPECS) add('tank', TANK_SPECS[id]);
     // A damaged, braking police car: its own paint, cracked glass and lamp
     // states (the first crash or chase would otherwise compile them).
