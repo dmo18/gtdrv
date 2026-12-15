@@ -12,7 +12,7 @@ import {
   regionFor, inRegion, holdsAll, pointsIn, regionsAt, regionOfPoint, cityFingerprint, loadRegionData,
 } from '../src/world/regions.js';
 import { loadMapCity, MAP_IDS } from '../src/world/maps.js';
-import { createCollisionWorld, fillCollision } from '../src/world/collision.js';
+import { createCollisionWorld, fillCollision, fillCropFence, CROP_FENCE } from '../src/world/collision.js';
 import { splitText, nearCrop, regionFile } from '../scripts/split-map.mjs';
 
 const read = (f) => fs.readFileSync(new URL('../src/world/data/' + f, import.meta.url), 'utf8');
@@ -324,6 +324,28 @@ test('start places: on a road, on land, 300 m or more from every edge; the arriv
   assert.equal(cities[CORE_REGION].startView.spawn.x, cities[CORE_REGION].spawn.x, 'Downtown keeps the designed first view');
 });
 
+// Play Lab round 2: every way out of a map went round the end of a road-end
+// barrier (up to 17.3 m past it). The edge line stands past every barrier
+// and road node, on land, so it closes those ways without touching a road.
+test('map edge: an edge line on land past every road-end barrier and road node', () => {
+  for (const id of REGION_IDS) {
+    const c = cities[id], k = c.crop;
+    const out = (x, z) => Math.max(k.x0 - x, x - k.x1, k.z0 - z, z - k.z1);
+    const segs = [];
+    const n = fillCropFence(c, { addSegment: (ax, az, bx, bz) => segs.push([ax, az, bx, bz]) });
+    assert.ok(n > 0 && n === segs.length, `${id}: ${n} pieces`);
+    for (const [ax, az, bx, bz] of segs) {
+      assert.ok(Math.abs(out(ax, az) - CROP_FENCE) < 1e-6 && Math.abs(out(bx, bz) - CROP_FENCE) < 1e-6, `${id} piece on the line`);
+      assert.ok(Math.max(c.shoreDist(ax, az), c.shoreDist(bx, bz), c.shoreDist((ax + bx) / 2, (az + bz) / 2)) > -3, `${id} piece on land`);
+    }
+    for (const e of c.roadEnds) {
+      const b = e.barrier, px = -Math.sin(b.heading) * (b.w / 2), pz = Math.cos(b.heading) * (b.w / 2);
+      assert.ok(Math.max(out(b.x + px, b.z + pz), out(b.x - px, b.z - pz)) < CROP_FENCE - 1, `${id} barrier ${e.id} inside the line`);
+    }
+    for (const nd of c.nodes) assert.ok(out(nd.x, nd.z) < CROP_FENCE - 1, `${id} node ${nd.id} inside the line`);
+  }
+});
+
 test('road ends: every road cut by a sea edge ends in a barrier and a turning pad on land', () => {
   for (const id of REGION_IDS) {
     const c = cities[id], k = c.crop;
@@ -370,13 +392,45 @@ test('travel links: every link snaps to a cut road end of its road and has a twi
         continue;
       }
       const end = c.roadEnds[p.end];
-      assert.equal(end.road, lk.road, p.id);
-      assert.ok(Math.hypot(end.x - lk.x, end.z - lk.z) < 60, `${id} ${p.id} snaps within 60 m`);
+      // Play Lab round 2: a pad goes where most of the map can drive to it,
+      // an arrival where most of the map is ahead of it. On the link's road
+      // within 60 m when that end can be driven to, else the nearest end
+      // within 200 m that can (Downtown's Southwest 8th Street end only
+      // leads in from the edge: its pad is on Southwest 9th Street).
+      const reach = (n, out) => {
+        const seen = new Set([n]), q = [n];
+        while (q.length) {
+          const m = q.pop();
+          for (const k of c.nodes[m].edges) {
+            const e = c.edges[k], o = e.a === m ? e.b : e.a;
+            if (e.ped || seen.has(o) || (e.oneway && (out ? e.a !== m : e.a !== o))) continue;
+            seen.add(o);
+            q.push(o);
+          }
+        }
+        return seen.size;
+      };
+      // The one known exception: the Beach map holds only the eastbound
+      // Julia Tuttle Causeway (regions.js: the westbound is a dropped
+      // freeway), which leads in from the edge, and no other road ends
+      // within 200 m. Its pad stays on the causeway's end.
+      if (id + '/' + p.id !== 'miami-beach/north-beach-tuttle') assert.ok(reach(end.node, false) > c.nodes.length / 2, `${id} ${p.id} pad can be driven to`);
+      const ownEnds = c.roadEnds.filter((re) => re.road === lk.road && Math.hypot(re.x - lk.x, re.z - lk.z) < 60);
+      if (ownEnds.some((re) => reach(re.node, false) > c.nodes.length / 2)) {
+        assert.equal(end.road, lk.road, p.id);
+        assert.ok(Math.hypot(end.x - lk.x, end.z - lk.z) < 60, `${id} ${p.id} snaps within 60 m`);
+      } else {
+        assert.ok(Math.hypot(end.x - lk.x, end.z - lk.z) < 200, `${id} ${p.id} within 200 m`);
+      }
       assert.ok(c.onRoad(p.arrive.x, p.arrive.z) && c.shoreDist(p.arrive.x, p.arrive.z) > 2, `${id} ${p.id} arrival on a road`);
-      const dIn = Math.hypot(p.arrive.x - end.x, p.arrive.z - end.z);
+      // The arrival walks in from its own end (p.in: the pad's, or the
+      // nearest one a car can drive on from).
+      const inEnd = c.roadEnds[p.in];
+      assert.ok(reach(inEnd.node, true) > c.nodes.length / 2, `${id} ${p.id} arrival leads on`);
+      const dIn = Math.hypot(p.arrive.x - inEnd.x, p.arrive.z - inEnd.z);
       assert.ok(dIn > 15 && dIn < 45, `${id} ${p.id} arrives ${dIn.toFixed(0)} m inside`);
       // Facing in: against the end's way out.
-      assert.ok(Math.cos(p.arrive.heading - end.heading) < 0, `${id} ${p.id} faces in`);
+      assert.ok(Math.cos(p.arrive.heading - inEnd.heading) < 0, `${id} ${p.id} faces in`);
       pads[id + '/' + p.id] = p;
     }
     for (const lk of r.links) {

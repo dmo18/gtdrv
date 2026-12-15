@@ -130,6 +130,7 @@ const CSS = `
   display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 0 0 16px;
   background: var(--rw-fill); box-shadow: inset 0 -1px var(--rw-line); font-size: 16px;
 }
+.rw-menu-pair { display: flex; align-self: stretch; }
 .rw-menu-setting:not(.rw-menu-setting + .rw-menu-setting) { margin-top: 4px; border-top-left-radius: var(--ui-r-card); border-top-right-radius: var(--ui-r-card); }
 .rw-menu-setting:not(:has(+ .rw-menu-setting)) { border-bottom-left-radius: var(--ui-r-card); border-bottom-right-radius: var(--ui-r-card); box-shadow: none; margin-bottom: 4px; }
 .rw-menu-setting > span:first-child { flex: 0 0 auto; min-width: 7.5em; white-space: nowrap; font-weight: 600; line-height: 1.15; }
@@ -183,7 +184,7 @@ const CSS = `
   .rw-menu-setting { gap: 8px; }
   .rw-menu-setting > span:first-child { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
   .rw-menu-seg { flex: 0 1 auto; min-width: 0; }
-  .rw-menu-seg button { min-width: 0; padding: 0 9px; }
+  .rw-menu-seg button { min-width: 48px; padding: 0 9px; } /* words decide, never under the 48 px target (640x360: Tilt 44, Full 46) */
 }
 .rw-menu-seg button[aria-checked="true"] { background: var(--rw-accent); color: var(--rw-accent-ink); font-weight: 650; box-shadow: none; }
 /* a row that opens another screen: its value and a chevron */
@@ -959,14 +960,20 @@ export function createMenu(root, game, economy) {
         min: 0, max: 23.5, step: 0.5, dflt: game.clock || 9, toUi: (v) => v, fromUi: (v) => v,
         text: hourText, disabled: s.liveTime, aria: 'Time of day',
       }));
-      // Phone check (docs/PLAN_V1.md 4.2): the game drives itself for a minute, then plays eight test sounds.
+      // Phone check (docs/PLAN_V1.md 4.2): the game drives itself for a minute, then plays eight
+      // test sounds. It shares one row with the Sound test: with HUD size (0.49.0) the group had 7
+      // rows and the last one fell below a 360 to 412 px high screen.
       const row = h('div', 'rw-menu-setting');
-      row.appendChild(h('span', '', 'Phone check'));
-      const pb = button('Start', 'rw-menu-go', startPhoneCheck, 'Phone check: a one minute drive and eight test sounds. Start');
+      row.appendChild(h('span', '', 'Checks'));
+      const pair = h('span', 'rw-menu-pair');
+      const pb = button('Phone check', 'rw-menu-go', startPhoneCheck, 'Phone check: a one minute drive and eight test sounds. Start');
       pb.dataset.role = 'phonecheck';
-      row.appendChild(pb);
+      pair.appendChild(pb);
+      const sb = button('Sound test', 'rw-menu-go', () => go('soundtest'), 'Sound test: Open');
+      sb.dataset.role = 'soundtest';
+      pair.appendChild(sb);
+      row.appendChild(pair);
       body.appendChild(row);
-      body.appendChild(goRow('Sound test', 'Open', 'soundtest', 'soundtest'));
     }
   }
 
@@ -991,7 +998,7 @@ export function createMenu(root, game, economy) {
 
   // ---------- Sound test: the eight numbered sounds of the Phone check ----------
   function renderSoundTest() {
-    body.appendChild(h('p', 'rw-menu-dim', 'The Phone check drives a test car for ' + DRIVE_SECONDS + ' seconds, then plays these ' + SOUNDS.length + ' sounds in order, ' + SOUND_SECONDS + ' seconds each. Tap the number of any that sounds bad.'));
+    body.appendChild(h('p', 'rw-menu-dim', 'The Phone check drives a test car for ' + DRIVE_SECONDS + ' s, then plays these ' + SOUNDS.length + ' sounds, ' + SOUND_SECONDS + ' s each. Tap the number of any that sounds bad.'));
     const list = h('ol', 'rw-menu-sounds');
     list.dataset.role = 'sound-list';
     SOUNDS.forEach((name, i) => {

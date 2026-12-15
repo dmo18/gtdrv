@@ -5023,6 +5023,48 @@ export function createMiamiCity(data, opts = {}) {
         barrier: { x: hx + ux * (head ? 0 : reach + 3), z: hz + uz * (head ? 0 : reach + 3), heading: Math.atan2(uz, ux), w: e.width + 2 },
       });
     }
+    // A barrier stands across its own road only: where the road meets the
+    // crop side at a slant, one end of the row can reach back over another
+    // lane at the end, such as the U-turn link that joins the two
+    // carriageways of a divided causeway (MacArthur Causeway, link 1884 of
+    // the Beach map: a post stood in its lane and a truck turning the
+    // hairpin onto it was held there, longdrive seed 1). Move the whole
+    // barrier on out along its road, 0.5 m at a time up to 12 m, until no
+    // post is inside another edge's strip, with room to swing (TURN_ROOM)
+    // past an edge that meets the end's own node, where cars turn. Full
+    // width kept; if no spot is clear it stays where it was.
+    const POST_R = 0.55, MARGIN = 0.3, TURN_ROOM = 3;
+    const inOther = (re, x, z) => {
+      for (const ed of edges) {
+        if (ed.id === re.edge || ed.ped) continue;
+        const turn = ed.a === re.node || ed.b === re.node;
+        const a = nodes[ed.a], b = nodes[ed.b], lim = ed.width / 2 + POST_R + (turn ? TURN_ROOM : MARGIN);
+        if (Math.min(a.x, b.x) - lim > x || Math.max(a.x, b.x) + lim < x || Math.min(a.z, b.z) - lim > z || Math.max(a.z, b.z) + lim < z) continue;
+        const sx = b.x - a.x, sz = b.z - a.z, L2 = sx * sx + sz * sz;
+        let t = L2 > 1e-9 ? ((x - a.x) * sx + (z - a.z) * sz) / L2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        if (Math.hypot(x - a.x - sx * t, z - a.z - sz * t) < lim) return true;
+      }
+      return false;
+    };
+    const blocked = (re, bx, bz) => {
+      const b = re.barrier, px = -Math.sin(b.heading), pz = Math.cos(b.heading);
+      const n = Math.max(2, Math.ceil(b.w));
+      for (let k = 0; k <= n; k++) {
+        const t = -b.w / 2 + (b.w * k) / n;
+        if (inOther(re, bx + px * t, bz + pz * t)) return true;
+      }
+      return false;
+    };
+    for (const re of roadEnds) {
+      const b = re.barrier;
+      if (!blocked(re, b.x, b.z)) continue;
+      const ux = Math.cos(b.heading), uz = Math.sin(b.heading);
+      for (let d = 0.5; d <= 12; d += 0.5) {
+        const x = b.x + ux * d, z = b.z + uz * d;
+        if (!blocked(re, x, z)) { b.x = x; b.z = z; break; }
+      }
+    }
   })();
   // (A1c) A finished region marks the node of each road end: traffic turns
   // round there as at a dead end, short of the barrier (systems/traffic.js).
@@ -5034,15 +5076,57 @@ export function createMiamiCity(data, opts = {}) {
   const travelPads = [];
   (function travelPadsAt() {
     if (region) {
-      const LINK_SNAP = 60, ARRIVE = 30;
+      const LINK_SNAP = 60, ARRIVE = 30, LINK_WIDE = 200;
       const P = { x: 0, z: 0, heading: 0 };
-      for (const lk of region.links || []) {
-        let end = null, bd = LINK_SNAP;
-        for (const re of roadEnds) {
-          if (re.road !== lk.road) continue;
-          const d = Math.hypot(re.x - lk.x, re.z - lk.z);
-          if (d < bd) { bd = d; end = re; }
+      // How many nodes a car can reach from node n (out) or reach n from
+      // (in) by legal driving. Play Lab round 2 (links.mjs): pads stood at
+      // the end of a one-way carriageway that only leads in from the edge
+      // (no legal way to the pad), arrivals on one that only leads out (a
+      // wrong-way start with no way on), and one pad on a 4-node scrap of
+      // NW 2nd Avenue cut off from the rest. A pad needs most of the map
+      // behind it, an arrival most of the map ahead.
+      const reachMemo = new Map();
+      const reachOf = (n, out) => {
+        const key = n * 2 + (out ? 1 : 0);
+        if (reachMemo.has(key)) return reachMemo.get(key);
+        const seen = new Uint8Array(nodes.length), q = [n];
+        seen[n] = 1;
+        let count = 1;
+        while (q.length) {
+          const m = q.pop();
+          for (const id of nodes[m].edges) {
+            const e = edges[id];
+            if (e.ped) continue;
+            const o = e.a === m ? e.b : e.a;
+            if (seen[o]) continue;
+            // out: drive m -> o; in: drive o -> m.
+            if (e.oneway && (out ? e.a !== m : e.a !== o)) continue;
+            seen[o] = 1;
+            count++;
+            q.push(o);
+          }
         }
+        reachMemo.set(key, count);
+        return count;
+      };
+      const half = nodes.length / 2;
+      // The road end nearest the link: of its road within LINK_SNAP m that
+      // passes `good`, else (not for a through road) of any road within
+      // LINK_WIDE m, else of its road within LINK_SNAP m as before.
+      const pick = (lk, good) => {
+        let best = null, bd = LINK_SNAP, any = null, ad = LINK_SNAP, wide = null, wd = LINK_WIDE;
+        for (const re of roadEnds) {
+          const d = Math.hypot(re.x - lk.x, re.z - lk.z);
+          if (re.road === lk.road && d < ad) { ad = d; any = re; }
+          if (!good(re)) continue;
+          if (re.road === lk.road && d < bd) { bd = d; best = re; }
+          if (!lk.through && d < wd) { wd = d; wide = re; }
+        }
+        return best || wide || any;
+      };
+      for (const lk of region.links || []) {
+        const end = pick(lk, (re) => reachOf(re.node, false) > half);
+        const inEnd = end ? pick(lk, (re) => reachOf(re.node, true) > half) : null;
         if (!end && lk.through) {
           // A road that runs on through this region (regions.js T): the
           // pad on the nearest edge of the road, the arrival on its lane
@@ -5071,8 +5155,11 @@ export function createMiamiCity(data, opts = {}) {
           continue;
         }
         if (!end) continue;
-        // Walk in from the end along the road (through bends) ARRIVE m.
-        let cur = nodes[end.node], ce = edges[end.edge], left = ARRIVE + (end.head ? Math.hypot(end.x - end.head.x, end.z - end.head.z) : 0), guard = 0;
+        // Walk in from the end along the road (through bends) ARRIVE m:
+        // from an end a car can drive on from (inEnd: often the pad's own,
+        // the other carriageway or one-way partner otherwise).
+        const ae = inEnd || end;
+        let cur = nodes[ae.node], ce = edges[ae.edge], left = ARRIVE + (ae.head ? Math.hypot(ae.x - ae.head.x, ae.z - ae.head.z) : 0), guard = 0;
         while (left > ce.length - 6 && guard++ < 20) {
           // On through bends and junctions: the next edge of the same road
           // that goes on most straight.
@@ -5094,7 +5181,7 @@ export function createMiamiCity(data, opts = {}) {
         }
         lanePoint(city0(), ce, cur.id, Math.max(2, Math.min(left, ce.length - 2)), 0, P);
         travelPads.push({
-          id: lk.id, to: lk.to, road: lk.road, end: end.id, x: end.pad.x, z: end.pad.z, r: end.pad.r, heading: end.heading,
+          id: lk.id, to: lk.to, road: lk.road, end: end.id, in: ae.id, x: end.pad.x, z: end.pad.z, r: end.pad.r, heading: end.heading,
           arrive: { x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, heading: Math.round(P.heading * 1000) / 1000 },
         });
       }

@@ -93,3 +93,68 @@ test('loop: a 1/60 pace draws every other refresh at 120 Hz, every one at 60 and
     assert.ok(Math.abs(d - 1 / 60) < 1e-3, 'frame ' + i + ' advanced ' + d);
   }
 });
+
+// 0.54.3: slow steps no longer feed a spiral (the owner's High tier report:
+// 13 ms steps, three a frame, every frame).
+test('loop: the steps of one frame keep to STEP_BUDGET, at least one runs', async () => {
+  const { STEP_BUDGET } = await import('../src/core/loop.js');
+  assert.ok(STEP_BUDGET >= 0.025 && STEP_BUDGET <= 0.035);
+  let cb = null, steps = 0, t = 0;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const per = [];
+  let last = 0;
+  const loop = createLoop({
+    fixedUpdate: () => { steps++; t += 0.013; },
+    render: () => { per.push(steps - last); last = steps; },
+    clock: () => t,
+  });
+  const realNow = globalThis.performance.now;
+  globalThis.performance.now = () => t * 1000;
+  loop.start();
+  for (let i = 0; i < 20; i++) {
+    t += 0.065;
+    const f = cb;
+    cb = null;
+    f(t * 1000);
+  }
+  loop.stop();
+  globalThis.performance.now = realNow;
+  for (const n of per) assert.ok(n >= 1 && n <= 2, 'steps in a frame ' + n);
+  // One 40 ms step still runs alone.
+  steps = 0;
+  const one = createLoop({ fixedUpdate: () => { steps++; t += 0.04; }, render: () => {}, clock: () => t });
+  globalThis.performance.now = () => t * 1000;
+  one.start();
+  t += 0.1;
+  const f = cb;
+  f(t * 1000);
+  one.stop();
+  globalThis.performance.now = realNow;
+  assert.equal(steps, 1);
+});
+
+// Play Lab round 2: on the Android emulator the first animation frame came
+// stamped up to 49 s before performance.now() at start(); the negative dt
+// went into the accumulator and the game drew 144 to 173 frames with the
+// simulation clock at 0.
+test('loop: a first frame stamped before start() does not starve the steps', () => {
+  let cb = null;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const realNow = globalThis.performance.now;
+  for (const late of [0, 100, 2000, 49475]) {
+    let now = 86402, steps = 0, renders = 0, first = 0;
+    globalThis.performance.now = () => now;
+    const loop = createLoop({ fixedUpdate: () => steps++, render: () => renders++, getPace: () => 1 / 60 });
+    loop.start();
+    cb(now - late);
+    for (let i = 1; i <= 3 && !steps; i++) { now += 500; cb(now); if (steps) first = i; }
+    loop.stop();
+    assert.equal(first, 1, `late ${late} ms: first step on frame ${first}`);
+    assert.ok(renders >= 1);
+    // Exactly the real time since the late frame, capped as usual: 0.25 s -> 3 steps (MAX_STEPS).
+    assert.equal(steps, 3, `late ${late}: ${steps} steps`);
+  }
+  globalThis.performance.now = realNow;
+});
