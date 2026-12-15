@@ -8,6 +8,14 @@ src, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 apis = json.loads(os.environ.get("APIS", "[30, 33, 35]"))
 profiles = json.loads(os.environ.get("PROFILES", '["compact", "large"]'))
+# Every report must contain every check; a missing check is a failure.
+EXPECTED = [
+    "landscape mobile viewport", "touch gas moves the car", "startup avoids repeated tile eviction",
+    "live simulation continued drawing", "Save ZIP includes report, flag data and screenshot",
+    "the title camera retains the distant saved street",
+    "traffic sedan keeps its model family across distance changes",
+    "80 m/s ground stream never holds or enters an unfinished tile",
+]
 rows = []
 for api in apis:
     for profile in profiles:
@@ -17,6 +25,7 @@ for api in apis:
             rows.append({"profile": name, "result": "missing", "failures": ["no report (emulator or setup failure)"]})
             continue
         r = json.loads(path.read_text())
+        r["failures"] = r["failures"] + [f"check not run: {c}" for c in EXPECTED if c not in r["checks"]]
         samples = r.get("samples", [])
         first, last = (samples[0], samples[-1]) if samples else ({}, {})
         g = r.get("graphics") or {}
@@ -55,3 +64,4 @@ if summary:
     with open(summary, "a") as f:
         f.write(text)
 print(text)
+sys.exit(0 if passed == len(rows) else 1)
