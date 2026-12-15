@@ -32,6 +32,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - run: npm ci --prefix android
@@ -77,6 +78,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: lab-apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
       - name: Enable KVM
         run: sudo chmod a+rw /dev/kvm
       - name: Install system image

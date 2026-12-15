@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { _android as android } from 'playwright';
 import { writeFile } from 'node:fs/promises';
 import { graphicsRun } from './graphics.mjs';
 
@@ -14,14 +14,14 @@ const check = (ok, name) => {
 };
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-let browser;
+let device;
 try {
   if (!Number.isInteger(seconds) || seconds < 15 || seconds > 300) throw new Error('Sample length must be 15 to 300 seconds');
-  browser = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 30000 });
-  const [context] = browser.contexts();
-  const [page] = context.pages();
-  if (!page) throw new Error('The APK did not expose a WebView page');
-  const cdp = await context.newCDPSession(page);
+  [device] = await android.devices();
+  if (!device) throw new Error('ADB did not find the running emulator');
+  const webview = await device.webView({ pkg: 'com.ssi18.palmjacked', timeout: 40000 });
+  const page = await webview.page();
+  const cdp = await page.context().newCDPSession(page);
   page.on('pageerror', error => check(false, error.message));
   await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000 });
   const snapshot = () => page.evaluate(() => {
@@ -84,7 +84,7 @@ try {
   check(false, error.message);
 } finally {
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
-  await browser?.close();
+  await device?.close();
 }
 
 console.log(JSON.stringify({ checks: report.checks, failures: report.failures, samples: report.samples.length }));

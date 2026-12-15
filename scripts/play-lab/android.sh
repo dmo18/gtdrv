@@ -32,7 +32,5 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb shell am start -W -n "$package/.MainActivity"
 timeout 40 bash -c 'until adb shell cat /proc/net/unix | grep -Fq webview_devtools_remote_; do sleep 1; done'
-pid=$(adb shell pidof "$package" | tr -d '\r')
-adb forward tcp:9222 "localabstract:webview_devtools_remote_${pid}"
 adb shell dumpsys webviewupdate >play-lab-results/webview.txt
 node scripts/play-lab/android.mjs
