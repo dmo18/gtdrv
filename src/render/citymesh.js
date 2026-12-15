@@ -971,7 +971,8 @@ function* cornerTri(wb, G, city, J, ax, az, bx, bz, cx, cz, depth, over) {
   if (depth === 0 && n === 7) {
     const area2 = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
     const span = Math.max(Math.hypot(ax - bx, az - bz), Math.hypot(bx - cx, bz - cz), Math.hypot(cx - ax, cz - az));
-    if (span > 24 && area2 < 2 * span) depth = -2;
+    // A raised median already fills these slivers on divided approaches.
+    if (span > 24 && area2 < 2 * span && !J.arms.some(q => city.edges[q >> 1].median > 0)) depth = -2;
   }
   if (n === 7 && depth >= 0) return;
   const lab = Math.hypot(bx - ax, bz - az), lbc = Math.hypot(cx - bx, cz - bz), lca = Math.hypot(ax - cx, az - cz);
