@@ -35,13 +35,27 @@ export function createFlagShots(game, doc, limit = 24 * 1024 * 1024) {
         canvas.width = Math.max(1, Math.round(source.width * scale));
         canvas.height = Math.max(1, Math.round(source.height * scale));
         canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
-        // Readback may itself take seconds on software WebGL. Allow the
-        // encoder its own deadline, starting only after the pixels exist.
+        // Some WebViews defer toBlob until idle. Keep the scaled frame
+        // until committed, so a slow GPU cannot discard an earlier flag.
         clearTimeout(timer);
-        timer = setTimeout(() => finish(), 15000);
-        canvas.toBlob(async blob => {
-          try { finish(new Uint8Array(await blob.arrayBuffer())); } catch { finish(); }
-        }, 'image/jpeg', 0.78);
+        const backup = () => {
+          if (!pending.has(task)) return;
+          try {
+            const data = canvas.toDataURL('image/jpeg', 0.78);
+            const raw = atob(data.split(',')[1]);
+            const bytes = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+            finish(bytes);
+          } catch { finish(); }
+        };
+        timer = setTimeout(backup, 5000);
+        try {
+          canvas.toBlob(async blob => {
+            if (!pending.has(task)) return;
+            if (!blob?.size) { backup(); return; }
+            try { finish(new Uint8Array(await blob.arrayBuffer())); } catch { backup(); }
+          }, 'image/jpeg', 0.78);
+        } catch { backup(); }
       } catch { finish(); }
     }
     let timer = setTimeout(() => finish(), 5000);

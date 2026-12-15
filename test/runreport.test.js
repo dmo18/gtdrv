@@ -54,3 +54,19 @@ test('same-frame taps, image budget and canvas failures preserve numbered eviden
   assert.equal(data.getUint32(index, true), 0x02014b50);
   assert.match(await zip.text(), /flag-001.jpg/);
 });
+
+test('a failed asynchronous encoder retries the same scaled frame', async () => {
+  const game = {}, flag = { id: 5 };
+  let late;
+  const shots = createFlagShots(game, { createElement: () => ({
+    getContext: () => ({ drawImage() {} }),
+    toBlob(cb) { late = cb; cb(null); },
+    toDataURL() { return 'data:image/jpeg;base64,YWJj'; },
+  }) });
+  shots.request(flag);
+  game.captureFlag({ width: 915, height: 412 });
+  await shots.ready();
+  await late(new Blob(['late']));
+  assert.equal(flag.image, 'flag-005.jpg');
+  assert.deepEqual([...shots.pictures.get(5)], [97, 98, 99]);
+});

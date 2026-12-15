@@ -9,6 +9,9 @@ const CSS = `
 .rw-fb p { margin: 0; font-size: var(--ui-t-body); line-height: 1.35; color: var(--ui-dim); }
 .rw-fb-row { display: flex; align-items: center; gap: var(--ui-s2); flex-wrap: wrap; }
 .rw-fb-row .rw-ui-btn { flex: 1 1 0; min-height: var(--ui-hit); white-space: nowrap; }
+.rw-fb details { margin-bottom: var(--ui-s2); }
+.rw-fb summary { cursor: pointer; color: var(--ui-good); padding: 6px 0; }
+.rw-fb img { display: block; max-width: 100%; max-height: 52vh; border-radius: 8px; }
 .rw-fb-note { display: grid; gap: 4px; color: var(--ui-text); }
 .rw-fb-note input { font: inherit; font-size: 16px; min-width: 0; padding: 8px; color: var(--ui-text); background: rgba(0,0,0,.4); border: 1px solid var(--ui-line); border-radius: 8px; user-select: text; -webkit-user-select: text; }
 .rw-fb-status { min-height: 22px; font-size: var(--ui-t-body); font-weight: 700; color: var(--ui-good); }
@@ -220,6 +223,20 @@ export function renderFeedback(body, game, o = {}) {
       input.addEventListener('input', () => { f.note = input.value; update(); });
       label.appendChild(input);
       notes.appendChild(label);
+      if (pictures.has(f.id)) {
+        const preview = el(doc, 'details');
+        preview.appendChild(el(doc, 'summary', '', 'View screenshot #' + f.id));
+        preview.addEventListener('toggle', () => {
+          if (!preview.open) { preview.querySelector('img')?.remove(); return; }
+          const img = el(doc, 'img');
+          img.alt = 'Game at flag ' + f.id;
+          const url = URL.createObjectURL(new Blob([pictures.get(f.id)], { type: 'image/jpeg' }));
+          img.onload = img.onerror = () => URL.revokeObjectURL(url);
+          img.src = url;
+          preview.appendChild(img);
+        });
+        notes.appendChild(preview);
+      }
     }
     save.disabled = share.disabled = copy.disabled = false;
   };
