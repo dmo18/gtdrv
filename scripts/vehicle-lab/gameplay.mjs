@@ -15,6 +15,7 @@
 //   --batch build/asset-lab-v5   batch run to promote from
 //   --ids a,b                    car IDs (default: every batch winner)
 //   --donors                     also shoot each car's production chassis
+//                                (for refresh-<spec>: the production <spec> it would replace)
 //   --hours 13,19.2,22           clock hours
 //   --levels near,mid0,medium,distant,auto
 //   --views front,rear,side,drive
@@ -210,7 +211,10 @@ if (process.argv.includes('--mixed')) {
   }
 } else {
   const { page, errors, at } = await open(Number(arg('q', '1')));
-  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: LAB_FLEET[id].base, gen: false, of: id })) : [])];
+  // A fleet refresh candidate (refresh-<spec>) is compared with the production
+  // model it would replace (<spec>), not with its generator chassis.
+  const donorOf = (id) => (id.startsWith('refresh-') ? id.slice(8) : LAB_FLEET[id].base);
+  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: donorOf(id), gen: false, of: id })) : [])];
   for (const hour of list('hours', '13').map(Number)) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
