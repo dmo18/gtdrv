@@ -581,8 +581,14 @@ async function probes() {
       };
       const play = await back('driving', async () => { await qa(page, 'ensureCar'); });
       if (play.r !== 'paused') await record(page, 0, [{ id: 'back-driving' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back while driving answered "${play.r}" (expected "paused")`, key: 'stale-ui:back-driving' }], play);
-      const menu = await back('pause menu', async () => { await page.keyboard.press('Escape'); });
-      if (menu.r !== 'paused') await record(page, 0, [{ id: 'back-pause-menu' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back with the pause menu open answered "${menu.r}": the app goes to the background instead of closing the menu (${menu.before})`, key: 'stale-ui:back-pause-menu' }], menu);
+      // The pause hub itself answers "leave" by design (Back from the hub puts the app away); a screen under it must go back.
+      await back('pause hub', async () => { await page.keyboard.press('Escape'); });
+      const sub = await back('pause sub-screen (Fuel)', async () => {
+        await page.keyboard.press('Escape');
+        await step(page, 3);
+        await page.locator('.rw-menu.rw-menu-open button', { hasText: /^Fuel/ }).first().click().catch(() => {});
+      });
+      if (sub.r !== 'paused') await record(page, 0, [{ id: 'back-pause-sub-screen' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back on a pause sub-screen answered "${sub.r}": the app goes to the background instead of going back (${sub.before})`, key: 'stale-ui:back-pause-sub-screen' }], sub);
       const map = await back('full map', async () => { await page.keyboard.press('KeyM'); });
       if (map.r !== 'paused') await record(page, 0, [{ id: 'back-full-map' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back with the full map open answered "${map.r}": the app goes to the background instead of closing the map (${map.before})`, key: 'stale-ui:back-full-map' }], map);
       await page.keyboard.press('KeyM'); await step(page, 3);
