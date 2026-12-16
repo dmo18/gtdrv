@@ -54,7 +54,8 @@ const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s
 await mkdir(join(OUT, 'shots'), { recursive: true });
 if (!flag('no-build')) await buildGame({ minify: false, prod: true }); // production rules (map guard, service worker), readable stacks
 const server = await serve(0);
-const base = `http://127.0.0.1:${server.address().port}/`;
+// ?pwa: the service worker registers under automation too (src/pwa.js), so offline reloads are real.
+const base = `http://127.0.0.1:${server.address().port}/?pwa`;
 const pageJs = await readFile(new URL('./page.js', import.meta.url), 'utf8');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
@@ -161,8 +162,15 @@ async function reload(sess, { offline = false } = {}) {
     if (!ctl) return { skipped: 'no service worker in control' };
     await context.setOffline(true);
   }
-  await page.evaluate(() => window.__rw.economy && window.__rw.economy.save && window.__rw.economy.save()).catch(() => {});
-  await page.reload({ waitUntil: 'commit' });
+  // What the reload has to write: the save's size and how long one save takes (a hang on reload is triaged with these).
+  sess.lastSave = await page.evaluate(() => {
+    let bytes = 0;
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); bytes += k.length + (localStorage.getItem(k) || '').length; }
+    const t = performance.now();
+    try { if (window.__rw.economy && window.__rw.economy.save) window.__rw.economy.save(); } catch { /* reported by the game */ }
+    return { bytes, saveMs: Math.round(performance.now() - t), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, vehicles: window.__rw.vehicles.length, t: Math.round(window.__rw.time) };
+  }).catch((e) => ({ error: String(e).slice(0, 120) }));
+  await page.reload({ waitUntil: 'commit', timeout: 120000 });
   try {
     await enterGame(page, 'none');
   } finally {
@@ -297,6 +305,7 @@ async function runAction(sess, a, seed) {
       const before = await snap(page);
       const r = await reload(sess, { offline: a.id === 'offlineReload' });
       if (r.skipped) { notes.push(`seed ${seed} ${a.id}: skipped, ${r.skipped}`); ctx.skipped = r.skipped; break; }
+      coverage.push({ seed, kind: 'reload', id: a.id, reached: true, reacted: true, used: true, note: JSON.stringify(sess.lastSave) });
       ctx.reloaded = true;
       ctx.offline = a.id === 'offlineReload';
       ctx.before = before;
@@ -578,7 +587,7 @@ async function runSeed(seed) {
         // A page that no longer answers (crashed or hung) is a game defect.
         const alive = await page.evaluate(() => !!window.__rw, null).catch(() => false);
         // Recorded for triage, not as a defect: a slow runner can time out where a phone does not.
-        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id} (${String(e).split('\n')[0].slice(0, 90)})`, key: 'frozen-sim:page-' + a.id, triage: true }], null); break; }
+        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id} (${String(e).split('\n')[0].slice(0, 90)}); before it ${JSON.stringify(sess.lastSave || null)}`, key: 'frozen-sim:page-' + a.id, triage: true }], sess.lastSave || null); break; }
         continue;
       }
       const cur = await snap(page);
