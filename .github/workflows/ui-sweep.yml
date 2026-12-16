@@ -37,6 +37,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: pip install pillow==11.0.0
       - name: Menus and gameplay screens
         if: ${{ !inputs.sizes || contains(inputs.sizes, matrix.size) }}
