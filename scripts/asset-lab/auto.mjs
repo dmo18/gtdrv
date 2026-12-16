@@ -72,6 +72,18 @@ export function recipe(key,id,i,seed,title,scale=1,fit=null){
     c.targets=Object.fromEntries(Object.keys(d.targets).concat(['roof','greenhouse']).filter((v,n,a)=>a.indexOf(v)===n)
       .map(t=>{const v=t==='stance'?VEHICLE_SPECS[fit.specId].width/fit.height:fit.ratios[t];return [t,[+(v-.035).toFixed(3),+(v+.035).toFixed(3)]];}));
   }
+  // Load bodies fitted from the production van or truck (profile.mjs probeEquipment).
+  if(fit&&!fit.dimsOnly&&fit.blind!=null){
+    c.blind=Math.round(fit.blind*k*1000)/1000;
+    // Keep the load box's tail inside the rolled rear corner.
+    c.cabin=[c.cabin[0]+.06,c.cabin[1]+.06,c.cabin[2],c.cabin[3]];
+  }
+  if(fit&&!fit.dimsOnly&&fit.cargo){
+    // The box floor stays above the tyres (the lower body keeps the arches).
+    const {wr}=wheelLayout(VEHICLE_SPECS[fit.specId]);
+    c.cargo={x:Math.round(fit.cargo.x*k*1000)/1000,floor:Math.round(Math.max(fit.cargo.floor,2*wr+.08)*1000)/1000};
+    c.roofHeight=Math.round((fit.glassTop+.04)*1000)/1000;
+  }
   c.heightRange=[c.height-.05,c.height+.1];
   if(c.streetPack) c.streetPack={...c.streetPack,scoop:Math.min(.15,c.streetPack.scoop*[1,1.6,0][i]),
     spoiler:Math.min(.12,c.streetPack.spoiler*[1,1.5,0][i]),sideStripe:i!==0&&c.streetPack.sideStripe!==false};

@@ -60,11 +60,76 @@ export function measureParts(parts) {
   let hood = -Infinity;
   for (let i = 0; i < body.length; i += 3) if (Math.abs(body[i] - hx) < .05 && Math.abs(body[i + 2]) < .3) hood = Math.max(hood, body[i + 1]);
   const height = r(maxY);
-  const out = {length: r(length), width: r(maxZ * 2), height, sill: r(minY), belt, deck: Number.isFinite(deck) ? r(deck) : null, hood: r(hood), cabin};
+  const equipment = probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt});
+  const out = {length: r(length), width: r(maxZ * 2), height, sill: r(minY), belt, deck: Number.isFinite(deck) ? r(deck) : null, hood: r(hood), cabin,
+    glassTop: r(gTop), equipment};
+  if (equipment.roofRack) out.rack = r(maxY - gTop);
+  // A closed load box: a van's roof runs to the tail (windowless sides behind
+  // the cab); a box truck's box stands apart behind the cab.
+  if (equipment.box === 'van') { out.blind = cabin[0]; cabin[0] = r(minX - mid + .04); cabin[1] = r(minX - mid + .12); }
+  if (equipment.box === 'truck') out.cargo = {x: r(equipment.boxFront - mid), floor: r(equipment.boxFloor)};
   const [rear, b, f, screen] = cabin, L = length / 2;
   out.ratios = {hood: r((L - screen) / length), deck: r((rear + L) / length), roof: r((f - b) / length),
     greenhouse: r((height - belt) / height), stance: r(maxZ * 2 / height)};
   return out;
+}
+
+// Rearmost side window (a van may keep small windows in its rear doors).
+function sideGlassMin(parts, maxZ) {
+  const g = parts.glass.attributes.position.array;
+  let m = Infinity;
+  for (let i = 0; i < g.length; i += 3) if (Math.abs(g[i + 2]) > maxZ * .6) m = Math.min(m, g[i]);
+  return m;
+}
+
+// Equipment a replacement must keep, read from the geometry alone (no names):
+//   roofRack  body structure standing above the glass over a run of the roof
+//   lightBar  red and blue lamps above the glass line
+//   bed       an open cargo bed: the centre line drops well below the belt behind the cab
+//   spare     a tyre (rubber class) carried high on the tail
+//   box       'van' (closed full-height rear, no side glass behind the cab) or
+//             'truck' (a separate box behind the cab, taller than the cab glass)
+export function probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt}) {
+  const body = parts.body.attributes.position.array, cls = parts.body.attributes.aCls.array;
+  const lamps = parts.lamps.attributes.position.array, col = parts.lamps.attributes.color.array;
+  const length = maxX - minX;
+  let rx0 = Infinity, rx1 = -Infinity, bedTop = -Infinity, spare = 0, boxFront = -Infinity, boxFloor = Infinity;
+  const b0 = minX + length * .08, b1 = Math.min(gMin - .15, minX + length * .3);
+  for (let i = 0, k = 0; i < body.length; i += 3, k++) {
+    const x = body[i], y = body[i + 1], z = Math.abs(body[i + 2]);
+    if (y > gTop + .03 && z < maxZ * .9) { rx0 = Math.min(rx0, x); rx1 = Math.max(rx1, x); }
+    if (x > b0 && x < b1 && z < maxZ * .4) bedTop = Math.max(bedTop, y);
+    if (cls[k] === 5 && x < minX + .3 && y > .55) spare++;
+    if (y > gTop + .1) boxFront = Math.max(boxFront, x);
+  }
+  let red = 0, blue = 0;
+  for (let i = 0; i < lamps.length; i += 3) {
+    if (lamps[i + 1] < gTop - .02) continue;
+    const R = col[i], G = col[i + 1], B = col[i + 2];
+    if (R > .25 && G < .12 && B < .12) red++;
+    if (B > .25 && R < .12) blue++;
+  }
+  const tall = maxY > gTop + .25;
+  let box = null;
+  if (tall && boxFront < gMin - .05) box = 'truck';
+  else if (b1 > b0 && bedTop > maxY - .08 && sideGlassMin(parts, maxZ) > minX + length * .45) box = 'van';
+  if (box === 'truck') {
+    // Box floor: the low edge of the box sides (15th percentile, so fenders and steps don't count).
+    const ys = [];
+    for (let i = 0; i < body.length; i += 3) {
+      const x = body[i], z = Math.abs(body[i + 2]);
+      if (x < boxFront - .3 && x > minX + .3 && z > maxZ * .9) ys.push(body[i + 1]);
+    }
+    ys.sort((a, b) => a - b);
+    boxFloor = ys[Math.floor(ys.length * .15)];
+  }
+  return {
+    roofRack: !tall && rx1 - rx0 > .8 && maxY - gTop > .07, // roof rails alone stay under 7 cm
+    lightBar: red > 8 && blue > 8,
+    bed: !box && b1 > b0 && bedTop < belt - .15,
+    spare: spare > 20,
+    box, ...(box === 'truck' ? {boxFront, boxFloor} : {}),
+  };
 }
 
 export async function measureProduction(specId) {
