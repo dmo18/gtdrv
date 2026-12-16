@@ -31,7 +31,7 @@ import { createShadowFrame, shadowFrame } from './shadowframe.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
-import { createEnvSlicer } from './envslice.js';
+import { createEnvSlicer, envClockJump } from './envslice.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -614,7 +614,8 @@ export function createGraphics(game) {
     }
     // Lit windows in the reflected skyline after dark (frozen Low map: none).
     skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
-    if (!force && !lowEnv && pmrem && envRT) {
+    // A jump in the clock is redrawn whole (envClockJump: the sea seam).
+    if (!force && !lowEnv && pmrem && envRT && !envClockJump(dc, stepH)) {
       if (!slicer) slicer = createEnvSlicer(renderer, pmrem, skyScene);
       if (slicer.ready(envRT)) {
         slicer.start(envRT);
