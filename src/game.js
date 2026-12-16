@@ -21,7 +21,7 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
-import { trackedMaterialCount } from './render/vehiclemats.js';
+import { trackedMaterialCount, materialCensus } from './render/vehiclemats.js';
 import { scratchPooledBytes } from './render/meshbuilder.js';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
@@ -532,6 +532,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const L = st && st.lotLayer ? st.lotLayer() : null;
       return {
         vehicleMaterials: trackedMaterialCount(),
+        materialCensus: (() => {
+          const used = new Set();
+          if (game.scene) game.scene.traverse((o) => { const m = o.material; if (Array.isArray(m)) for (const x of m) used.add(x); else if (m) used.add(m); });
+          return materialCensus(used);
+        })(),
         scratchMB: +(scratchPooledBytes() / 1048576).toFixed(1),
         dressedLots: L && L.cache && L.cache.size ? L.cache.size() : null,
         dressMax: L && L.cache && L.cache.max ? L.cache.max() : null,
