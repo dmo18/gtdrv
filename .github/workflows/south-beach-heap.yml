@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned); empty runs all'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late); empty runs all but late'
         required: false
         default: ''
   push:
@@ -148,6 +148,42 @@ jobs:
         with:
           name: pinned-stress
           path: pinned-results/
+          retention-days: 14
+  late:
+    # What the heap keeps between 3000 and 7200 simulated s (the slow ~1 MB per 15 min after
+    # the caches warm, run 49799751825). Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',late,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Two hour South Beach soak, snapshots at 3000 and 7200 s
+        env:
+          SOAK_HEAP_DIR: heap-results
+          SOAK_CHECKPOINTS: '3000,7200'
+        run: |
+          mkdir -p heap-results
+          set -o pipefail
+          node scripts/soak.mjs 7200 120 | tee heap-results/soak.log
+      - name: Classes, 3000 to 7200 s
+        if: always()
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results 3000 7200
+      - name: Retainers, 3000 to 7200 s
+        if: always()
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 3000 7200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: late-heap-summary
+          path: |
+            heap-results/*.json
+            heap-results/soak.log
           retention-days: 14
   summary:
     needs: [profile, roads, traffic, first-drive, pinned]

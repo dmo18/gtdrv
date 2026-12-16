@@ -221,7 +221,8 @@ log(`fast drive: ${JSON.stringify(drive)}`);
 const startT = await page.evaluate(() => window.__rw.time);
 const inspector = await page.context().newCDPSession(page);
 const heapDir = process.env.SOAK_HEAP_DIR;
-const checkpoints = [600, 3000];
+// Heap snapshot times in simulated s (SOAK_CHECKPOINTS="3000,7200" for the late window).
+const checkpoints = (process.env.SOAK_CHECKPOINTS || '600,3000').split(',').map(Number).filter((n) => n > 0);
 if (heapDir) mkdirSync(heapDir, { recursive: true });
 async function snapshotHeap(seconds) {
   const fd = openSync(join(heapDir, `heap-${seconds}.heapsnapshot`), 'w');
