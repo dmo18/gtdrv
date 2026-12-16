@@ -426,7 +426,11 @@ export function createStorySlice(game) {
       if (story.showNext) story.showNext();
       // Oda's hello first: the stage's own line ("Floor it") waits behind it.
       toast(ODA.hello, 3);
-      return story.start('A1');
+      if (!story.start('A1')) return false;
+      // The welcome gift (A1's Pocket Rattler) comes at the first drive, not at the door:
+      // the first car can fire from the start (owner playtest 0.58). A1's reward then has it already.
+      story.grant('weapon-rattler');
+      return true;
     },
   };
 
