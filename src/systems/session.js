@@ -32,7 +32,7 @@ import {
 } from '../core/garage.js';
 import { placeValid, startSpot } from '../core/startplace.js';
 import {
-  padNear, padHint, travelRefusal, travelSave, TRAVEL_SAVE_FAILED, TRAVEL_NO_STORAGE, arrivalApprox, writeTravelNote, mapName, PAD_STOP,
+  padNear, padHint, travelRefusal, travelSave, TRAVEL_SAVE_FAILED, TRAVEL_NO_STORAGE, arrivalApprox, writeTravelNote, mapName, PAD_STOP, travelAllowed, canChooseMap,
 } from '../core/travel.js';
 import { regionFor, REGIONS } from '../world/regions.js';
 import { createTravelMarkers } from '../render/markers.js';
@@ -452,7 +452,7 @@ export function createSession(game, storage) {
   };
   let traveling = false;
   function travelTo(toId, linkId = null) {
-    if (traveling || !regionFor(toId) || toId === mapId) return '';
+    if (traveling || !regionFor(toId) || toId === mapId || !travelAllowed(mapId, toId)) return '';
     const p = game.player;
     const why = travelRefusal(p.wanted || 0);
     if (why) return why;
@@ -567,7 +567,7 @@ export function createSession(game, storage) {
     const out = Math.max(c.x0 - v.x, v.x - c.x1, c.z0 - v.z, v.z - c.z1, 0);
     if (out > 400 && clock - edgeAt > 10) {
       edgeAt = clock;
-      toast('Edge of this map. Open the map to travel.', 4);
+      toast(canChooseMap(mapId, true) ? 'Edge of this map. Open the map to travel.' : 'Edge of the map. Turn back to South Beach.', 4);
     }
   }
 

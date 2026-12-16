@@ -22,6 +22,7 @@ import {
 import { ADV_SEEN_R, ADV_SIGN_R, ADV_TALK_R, ADV_TALKERS_MAX, ADV_TALKER_NEAR, ADV_FINALE_BONUS, playerStepMode, stepReached } from '../world/adventures.js';
 import { GARAGE_FIND_R } from '../world/garages.js';
 import { trackedElsewhere } from '../core/travel.js';
+import { isLaunchMap } from '../world/regions.js';
 import { createExploreMeshes } from '../render/exploremesh.js';
 import { specOf } from '../core/garage.js';
 
@@ -37,6 +38,8 @@ export function createAdventures(game, storage) {
   const advs = Array.isArray(city.adventures) ? city.adventures : [];
   const garages = Array.isArray(city.garages) ? city.garages : [];
   const on = advs.length > 0;
+  // At launch only this map's garages and adventures count (others stay saved).
+  const scope = isLaunchMap(city.mapId) ? { garages: garages.map((g) => g.id), adventures: advs.map((a) => a.id) } : null;
   const loaded = on ? loadExplore(storage) : { state: defaultExplore(), newer: false };
   let ex = loaded.state;
   // A save from a newer build is left alone: play on defaults, never write.
@@ -85,7 +88,7 @@ export function createAdventures(game, storage) {
     active: on,
     garages,
     adventures: advs,
-    counts: () => exploreCounts(ex, percent),
+    counts: () => exploreCounts(ex, percent, scope),
     isDone,
     routeOpen: (advId) => routeOpen(ex, advId),
     garageOpen: (gid) => garageOpen(ex, gid),
@@ -350,7 +353,7 @@ export function createAdventures(game, storage) {
     get objective() { return objective; },
     // The tracked adventure when another region holds it: { id, name, where } or null.
     get elsewhere() {
-      return on && city.mapId ? trackedElsewhere(ex.adventures.tracked, city.mapId, advs.map((a) => a.id)) : null;
+      return on && !scope && city.mapId ? trackedElsewhere(ex.adventures.tracked, city.mapId, advs.map((a) => a.id)) : null;
     },
     get talkers() { return nearTalk; },
     get talkTarget() { return talkTarget; },

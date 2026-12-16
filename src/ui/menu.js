@@ -11,7 +11,8 @@ import { volumeFromSettings } from '../audio/levels.js';
 import { nextStation, stationInfo } from '../core/radio.js';
 import { SECRET_DEFS, GARAGE_NAME } from '../world/secrets.js';
 import { fillMapPicker, switchMap } from './mappicker.js';
-import { mapName, pickerCurrent } from '../core/travel.js';
+import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
+import { isLaunchMap } from '../world/regions.js';
 import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
@@ -677,10 +678,10 @@ export function createMenu(root, game, economy) {
       const st = tile('stores', 'Stores', pins.length ? pins.length + ' on the map' : 'Weapons', () => go('stores'), true);
       if (!flagged('stores')) st.dataset.new = 'true';
     }
-    if (game.city && game.city.region && game.session && game.session.travelTo) tile('travel', 'Travel', 'Other areas', () => go('travel'));
+    if (game.city && game.city.region && game.session && game.session.travelTo && canChooseMap(currentMap(), true)) tile('travel', 'Travel', 'Other areas', () => go('travel'));
     // The first two belong to Miami (the classic island has no garages or adventures).
-    if (miami && ex && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
-    if (miami && ex && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
+    if (miami && ex && ex.garagesTotal > 0 && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
+    if (miami && ex && ex.adventuresTotal > 0 && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
     // The buy panel opens over the paused menu (systems/wallet.js); CLOSE comes back here.
     if (game.wallet && game.wallet.openShop) tile('shop', 'Weapons', game.wallet.ownedWeapons() + ' / ' + game.wallet.weaponCount + ' owned', () => game.wallet.openShop());
     // The loop (docs/LOOP.md): events and records, the Daily Three, the looks, the intro.
@@ -793,10 +794,14 @@ export function createMenu(root, game, economy) {
     // Hidden spots: a found one shows its name.
     const foundIds = p.secrets && Array.isArray(p.secrets.found) ? p.secrets.found : [];
     const names = SECRET_DEFS.filter((d) => foundIds.includes(d.id)).map((d) => d.name);
-    const line = h('p', '', 'Secrets ' + foundIds.length + ' / ' + SECRET_DEFS.length + (names.length ? ': ' + names.join(', ') : ''));
+    // At launch (one map) the line counts only the secrets this map holds, and hides when it holds none.
+    const here = isLaunchMap(currentMap()) && game.city ? (game.city.secretSpots || []).map((s) => s.id) : null;
+    const secFound = here ? foundIds.filter((id) => here.includes(id)).length : foundIds.length;
+    const secTotal = here ? here.length : SECRET_DEFS.length;
+    const line = h('p', '', 'Secrets ' + secFound + ' / ' + secTotal + (names.length ? ': ' + names.join(', ') : ''));
     line.dataset.role = 'secrets';
-    body.appendChild(line);
-    if (foundIds.length >= SECRET_DEFS.length) body.appendChild(h('p', 'rw-menu-dim', GARAGE_NAME + ' unlocked: look for the lock-up garage on the map.'));
+    if (secTotal > 0) body.appendChild(line);
+    if (!here && foundIds.length >= SECRET_DEFS.length) body.appendChild(h('p', 'rw-menu-dim', GARAGE_NAME + ' unlocked: look for the lock-up garage on the map.'));
     // Hidden spots on the Miami maps (world/hiddenspots.js): listed only once one is found.
     const hs = game.hiddenSpots && game.hiddenSpots.names ? game.hiddenSpots.names() : [];
     if (hs.length) {
@@ -941,7 +946,7 @@ export function createMenu(root, game, economy) {
       // Street names: the small label under the minimap (src/ui/hud.js), on unless switched off.
       if (typeof s.streetLabel !== 'boolean') delete s.streetLabel;
       body.appendChild(toggleRow('Street names', 'streetLabel', true));
-      body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
+      if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));

@@ -17,7 +17,7 @@
 // the pause menu shows the same content on its About screen.
 import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
-import { mapName, pickerCurrent } from '../core/travel.js';
+import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
 
@@ -318,7 +318,11 @@ export function createTitle(doc) {
     // The map being played: the Map button names it.
     setMap(id) {
       mapId = pickerCurrent(id);
-      if (mapBtn) mapBtn.textContent = mapName(mapId) || 'Map';
+      if (mapBtn) {
+        mapBtn.textContent = mapName(mapId) || 'Map';
+        // One map at launch (South Beach): nothing to choose, no button.
+        mapBtn.hidden = !canChooseMap(mapId);
+      }
     },
     isAboutOpen: () => !!aboutBox,
     isMapOpen: () => !!mapBox,

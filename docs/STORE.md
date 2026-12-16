@@ -14,31 +14,34 @@ Technical facts used below:
 - Permissions: none. The app asks for no permission at all (checked in the
   merged manifest: no INTERNET permission, see docs/ANDROID.md).
 - The game is bundled inside the app and runs offline.
-- Version at the time of writing: 0.13.x (the game as it is now: five Miami
-  regions plus the classic island, Flow meter, street events, records, Daily
-  Three, free paint and wheels, steering styles and feel presets).
+- Launch scope (docs/SOUTH_BEACH_LAUNCH.md 1, 2026-12): South Beach is the
+  only player-facing map. The other Miami regions and the classic island stay
+  in the source for later expansion but are hidden from menus and travel, so
+  no listing text, screenshot or video may show or promise them.
+- Before upload, recheck "NO ADS, NO PURCHASES" below against the rewarded
+  video plan (owner monetization rule, Dec 2026): it must change in the same
+  release that turns rewarded ads on, together with the Data Safety form.
 
 ## Listing text
 
 **App name (30 characters max):** Palmjacked: Miami Open World
 
 **Short description (80 characters max):**
-Drive, sail and fly across Miami. Stunts, tanks, races. Plays fully offline.
+Drive, sail and fly in South Beach, Miami. Stunts, chases, races. Offline play.
 
 **Full description (4000 characters max):**
 
 ```
-Palmjacked is an open-world sandbox set across Miami, built for phones. Climb
-into a car, take a boat out across the bay, fly a plane or a helicopter, or
-roll a tank down the avenue. There is no story to follow and nothing to buy.
+Palmjacked is an open-world sandbox set in South Beach, Miami, built for
+phones. Climb into a car, take a boat out along the beach, fly a seaplane or a
+helicopter, or roll a tank down Collins Avenue. There is no story to follow and nothing to buy.
 Go where you like and chase your own best runs.
 
-FIVE PARTS OF MIAMI
-- Downtown and the Bay, Miami Beach and the Islands, Wynwood and the North
-  Side, Little Havana and Civic Center, and The Roads and the South Shore.
-- Real streets and places, with traffic, parked cars, docks, bridges and an
-  airfield. Travel between parts from the pause menu or the map.
-- A smaller classic island is there too.
+SOUTH BEACH
+- Ocean Drive, Collins and Washington Avenues, from 5th to 17th Street, built
+  from real map data.
+- Real streets and places, with traffic, parked cars, the beach, Lummus Park,
+  a pier and a helipad.
 
 DRIVE, SAIL, FLY, FIGHT
 - Cars, trucks and service vehicles, speedboats, planes, helicopters and a
@@ -53,7 +56,7 @@ THE FLOW METER
   lose it. Risk against reward, all the time.
 
 STREET EVENTS AND RECORDS
-- Thirty gates in every part of the city: speed traps, near-miss runs, jumps,
+- Street event gates across South Beach: speed traps, near-miss runs, jumps,
   rush drops, police escapes and wrecking sprees. Drive through a gate and the
   event starts at once, with a quick retry.
 - Earn bronze, silver and gold medals and keep your best scores in Records.
@@ -185,6 +188,12 @@ hand if you want them in the listing. For tablet slots you may reuse the same
 screenshots, or leave those slots empty.
 
 ### Screenshot list (8 shots, 1920 x 1080, landscape, HUD visible)
+
+**Launch (South Beach only): outstanding.** The current `store/` set and the
+list below still use Downtown, North, West and South regions. Retake every
+shot in South Beach (for example with `?map=south-beach`) before the first
+listing; a screenshot of a hidden region would promise content players cannot
+reach.
 
 Take each from a real run (phone screen capture scaled, or a desktop browser at
 1920 x 1080 with touch controls on). Keep the on-screen controls in view, show

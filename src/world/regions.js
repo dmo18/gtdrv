@@ -47,6 +47,14 @@ export const START_EDGE = 300;
 export const DEFAULT_REGION = 'south-beach';
 export const CORE_REGION = 'miami-downtown';
 
+// The launch (docs/SOUTH_BEACH_LAUNCH.md 1): South Beach is the only map a
+// player can reach. The other regions and the classic island keep their
+// data and builds for future expansion and development checks; they load
+// only from a `?map=` URL (tests, benches, the Play Lab), never from a
+// menu, the travel list, a travel pad or a stored choice.
+export const LAUNCH_MAPS = Object.freeze(['south-beach']);
+export function isLaunchMap(id) { return LAUNCH_MAPS.includes(id); }
+
 // The map id of the whole box: tests, benches and a development build
 // (`?map=miami`); not in the picker.
 export const WHOLE_BOX = 'miami';

@@ -5,7 +5,7 @@
 // the title screen and the pause menu. All text goes through textContent;
 // nothing is fetched; no wall-clock time reaches the game logic.
 import { MAP_CHOICE_KEY } from '../world/maps.js';
-import { PICKER, mapName, pickerCurrent, ISLAND } from '../core/travel.js';
+import { PICKER, mapName, pickerCurrent, pickerFor, ISLAND } from '../core/travel.js';
 import { regionFor } from '../world/regions.js';
 
 // A1 (docs/DESIGN_SB.md 2.4): South Beach is the finished map; the five
@@ -13,8 +13,11 @@ import { regionFor } from '../world/regions.js';
 // finished maps come first.
 export const PREVIEW_TAG = 'Preview', PREVIEW_LINE = 'Not finished';
 export const isPreview = (id) => { const r = regionFor(id); return !!(r && r.preview); };
-export function pickerOrder() {
-  return PICKER.filter((m) => m.id !== ISLAND && !isPreview(m.id)).concat(PICKER.filter((m) => isPreview(m.id)), PICKER.filter((m) => m.id === ISLAND));
+// current: the map being played; its pickerFor list (launch maps only on a
+// launch map). null: every map.
+export function pickerOrder(current = null) {
+  const all = current === null ? PICKER : pickerFor(current);
+  return all.filter((m) => m.id !== ISLAND && !isPreview(m.id)).concat(all.filter((m) => isPreview(m.id)), all.filter((m) => m.id === ISLAND));
 }
 
 const SUB = {
@@ -98,7 +101,7 @@ export function fillMapPicker(doc, parent, { current, onPick, regionsOnly = fals
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Choose a map');
   list.dataset.role = 'map-picker';
-  for (const m of pickerOrder()) {
+  for (const m of pickerOrder(cur)) {
     if (regionsOnly && m.id === ISLAND) continue;
     const b = doc.createElement('button');
     b.type = 'button';

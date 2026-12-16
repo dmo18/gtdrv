@@ -346,7 +346,23 @@ export function unlocks(ex) {
 export const garageOpen = (ex, gid) => !LOCK_OF[gid] || ex.adventures.done.includes(LOCK_OF[gid]);
 export const routeOpen = (ex, advId) => !advId || ex.adventures.done.includes(advId);
 
-export function counts(ex, percent = 0) {
+// scope (launch, docs/SOUTH_BEACH_LAUNCH.md 1): { garages: [ids],
+// adventures: [ids] } of the map being played; the counts then cover only
+// what that map holds (the rest stay saved for later regions), and the
+// percent is NaN when the map has no exploration (the menu shows Areas seen).
+export function counts(ex, percent = 0, scope = null) {
+  if (scope) {
+    let gf = 0, ad = 0;
+    for (const id of ex.garages.found) if (scope.garages.includes(id)) gf++;
+    for (const id of ex.adventures.done) if (scope.adventures.includes(id)) ad++;
+    return {
+      garagesFound: gf,
+      garagesTotal: scope.garages.length,
+      adventuresDone: ad,
+      adventuresTotal: scope.adventures.length,
+      percent: scope.adventures.length && Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : NaN,
+    };
+  }
   return {
     garagesFound: ex.garages.found.length,
     garagesTotal: GARAGE_IDS.length,

@@ -4,6 +4,7 @@ import { createMapRenderer, createMinimap, createFullMap } from '../ui/minimap.j
 import { storyTalking } from './tutorial.js';
 import { formatDistance } from '../core/units.js';
 import { devUnlocked } from '../core/devtools.js';
+import { canChooseMap } from '../core/travel.js';
 
 const ZOOM = { foot: 110, car: 190, boat: 260, plane: 620, heli: 420 };
 const BLIP_COLORS = { car: '#f4efe6', boat: '#7fd3e6', plane: '#ffd166', heli: '#ffd166', tank: '#c9b98a' };
@@ -104,7 +105,7 @@ export function createMapUi(game, uiRoot) {
   let pausedByMap = false;
 
   // The Travel list (PLAN_V2 3.4): only on a Miami region; returns the plain refusal or ''.
-  const travel = game.city.region
+  const travel = game.city.region && canChooseMap(game.city.mapId, true)
     ? { current: game.city.mapId, go: (id) => (game.session && game.session.travelTo ? game.session.travelTo(id) : '') }
     : null;
   // The developer teleport (hidden unlock in About, core/devtools.js): on once unlocked on this phone.

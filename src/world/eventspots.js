@@ -140,6 +140,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   const keep = []; // garages, travel pads, ramps the map already has
   for (const g of city.garages || []) keep.push({ x: g.x, z: g.z, r: 60 });
   for (const t of city.travelPads || []) keep.push({ x: t.x, z: t.z, r: 90 });
+  for (const t of city.lockedPads || []) keep.push({ x: t.x, z: t.z, r: 90 }); // closed at launch (maps.js lockTravel): same layout
   const oldRamps = Array.isArray(city.rampSpots) ? city.rampSpots.filter((r) => !r.event) : [];
   for (const r of oldRamps) keep.push({ x: r.x, z: r.z, r: 70 });
   const main = mainLegalEdges(city);
