@@ -48,6 +48,8 @@ try {
     // (or by a system window). Retry the calibration tap, and record which
     // window held focus if it never arrives.
     let target, tap;
+    // Keep crash and ANR boxes of other apps from covering the game.
+    execFileSync('adb', ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1']);
     for (let attempt = 1; !tap && attempt <= 4; attempt++) {
       target = await page.evaluate(() => {
         window.labTap = null;
@@ -64,6 +66,16 @@ try {
       tap = await page.waitForFunction(() => window.labTap, null, { timeout: 5000 })
         .then(handle => handle.jsonValue()).catch(() => null);
       report.calibrationTaps = attempt;
+      if (!tap) {
+        // A system dialog (seen: the emulator launcher's "not responding"
+        // box) can hold focus over the game. Dismiss it before retrying.
+        const focus = execFileSync('adb', ['shell', 'dumpsys window | grep mCurrentFocus'], { encoding: 'utf8' });
+        if (!focus.includes('com.ssi18.palmjacked')) {
+          report.dismissedWindow = focus.trim().slice(0, 200);
+          execFileSync('adb', ['shell', 'input', 'keyevent', 'KEYCODE_BACK']);
+          await page.waitForTimeout(1000);
+        }
+      }
     }
     if (!tap) {
       report.focus = execFileSync('adb', ['shell', 'dumpsys window | grep -E "mCurrentFocus|mFocusedApp"'], { encoding: 'utf8' }).trim();
