@@ -111,7 +111,7 @@ test('startFresh: the starter car at the designed start, the old car left behind
   assert.deepEqual(startSpot(g.city, {}), { x: -1100, z: 780, heading: 0 });
   assert.equal(s.startFresh(), true);
   const v = g.player.vehicle;
-  assert.equal(v.spec.id, 'sedan');
+  assert.equal(v.spec.id, 'baywood-grand'); // the contemporary V5 starter (owner playtest 2026-12-16)
   assert.equal(v.x, -1100);
   assert.equal(v.z, 780);
   // Again: the unused starter car is removed, not left behind.

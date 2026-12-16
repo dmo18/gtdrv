@@ -18,13 +18,13 @@ const memory = (init) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), raw: () => m.get(SAVE_KEY) };
 };
 
-test('wallet: a new wallet holds no spendable points and the three starter cars (launch plan 2)', () => {
+test('wallet: a new wallet holds no spendable points and the starter cars (launch plan 2, Baywood Grand since v0.58)', () => {
   const w = defaultWallet();
   // Launch re-pin (deliberate, docs/SOUTH_BEACH_LAUNCH.md 2): no billion-point allowance.
   assert.equal(START_POINTS, 0);
   assert.equal(balance(w, 0), 0);
   assert.equal(balance(w, 2500), 2500);
-  assert.deepEqual(STARTER_CARS, ['car-sedan', 'car-suv', 'car-pickup']);
+  assert.deepEqual(STARTER_CARS, ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup']);
   for (const k of STARTER_CARS) {
     assert.equal(owns(w, k), true, k);
     assert.equal(buy(w, 0, k), BUY_OWNED, k + ' costs nothing');
@@ -271,4 +271,15 @@ test('wallet system: bought weapons are usable at once and the hand survives new
   saveProgress(store, g.progress);
   const back = loadProgress(store).wallet;
   assert.deepEqual([back.hand, back.gun], ['lobber', 'smg']);
+});
+
+test('wallet: a save from before v0.58 keeps everything and gains the Baywood Grand starter', () => {
+  // A pre-0.58 wallet that had bought the Baywood Grand and the sports car.
+  const old = sanitizeWallet({ points: 1200, owned: ['car-baywood-grand', 'car-sports'] });
+  for (const k of ['car-baywood-grand', 'car-sports', 'car-sedan', 'car-suv', 'car-pickup']) assert.equal(owns(old, k), true, k);
+  assert.equal(balance(old, 0), balance(sanitizeWallet({ points: 1200, owned: [] }), 0));
+  // One that never had it owns it now, at no cost.
+  const fresh = sanitizeWallet({ points: 0, owned: [] });
+  assert.equal(owns(fresh, 'car-baywood-grand'), true);
+  assert.equal(buy(fresh, 0, 'car-baywood-grand'), BUY_OWNED);
 });

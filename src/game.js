@@ -9,6 +9,7 @@ import { buildRealCity } from './render/realcity.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
+import { STARTER_SPEC } from './core/wallet.js';
 import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
@@ -412,7 +413,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   }
 
   // --- Player starts in a car on the street. ---
-  const car = createVehicle('sedan', city.spawn.x, city.spawn.z, city.spawn.heading, rng);
+  const car = createVehicle(STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, rng);
   car.driver = 'player';
   car.starter = true; // the untouched first car: Start (session.startFresh) removes it
   game.addVehicle(car);
