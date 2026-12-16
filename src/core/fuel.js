@@ -80,10 +80,16 @@ export function fillUp(f) {
   f.level = FUEL_MAX;
 }
 
-/** The free can is offered only when empty and off cooldown. */
-export const canReady = (f) => isEmpty(f) && !(f.canT > 0);
-export function useCan(f) {
-  if (!canReady(f)) return false;
+/**
+ * The free can is offered only when empty, off cooldown, and when the player
+ * cannot pay for a refill (`canPay`): it is the safety net, not a free tank.
+ * Without that rule a 25 percent can (3 km, about 5.4 minutes of cruising)
+ * outlasted its own 5 minute cooldown, so a player could drive forever
+ * without paying and never limp (scripts/econ-sim.mjs, probe canOnly).
+ */
+export const canReady = (f, canPay = false) => isEmpty(f) && !(f.canT > 0) && !canPay;
+export function useCan(f, canPay = false) {
+  if (!canReady(f, canPay)) return false;
   f.level = EMERGENCY_FILL;
   f.canT = EMERGENCY_COOLDOWN_S;
   return true;

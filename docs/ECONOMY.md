@@ -101,3 +101,45 @@ Added:
 - Encounter take-up and job skill in the model are assumptions (documented in `scripts/earn-model.mjs`). Measuring
   them needs scripted job runs in the browser.
 - No physical-phone measurement: these are emulator and game-clock numbers.
+
+## Player-type simulation (campaign 2)
+
+`node scripts/econ-sim.mjs --seeds 12 --hours 60 --json docs/economy/sim.json --md docs/economy/sim.md` plays nine
+seeded player types second by second through the real code: wallet buy and spend, fuel burn and the free can, ammo,
+`watchForReward` with a fake provider, and a `sanitizeProgress` save round trip after every session. It reports at
+15 minutes, 1 hour, 5 hours, 20 hours and 60 hours of play. It runs in about 2 seconds and exits 1 on an invariant
+break. The CI workflow is "Economy simulation". `test/econsim.test.js` runs a 5 hour version in `npm test`. Earning
+comes from `docs/economy/model.json` (driving is measured, activity take-up is assumed, as in earn-model.mjs).
+The model now has all 6 South Beach jobs (valet, delivery and photo build with PR #134's shop-front planner). The
+typical rate moved from 368 to 374 (p10 286 to 296), which still rounds to the 250 price rate: no price changed.
+
+Results (median of 12 seeds; full tables in `docs/economy/sim.md`):
+
+| Player type | Min a day | First buy (min) | 5 h: cars of 20 | Whole wishlist (h) |
+|---|---|---|---|---|
+| Casual, lane cruising only | 20 | 54 | 4 | 52.5 |
+| Mission focused | 45 | 3.5 | 16 | 8.2 |
+| Explorer | 30 | 28 | 6 | 46.5 |
+| Vehicle switcher | 30 | 11 | 14 | 9.4 |
+| Returning (3 weeks away) | 30 | 11 | 14 | 9.9 |
+| Never watches a video | 40 | 5.5 | 14 | 10.2 |
+| Takes every video (same play) | 40 | 4.5 | 19 | 5.5 |
+| Completionist (then tunes) | 120 | 7.7 | 19 | 6.8 (all 35 items) |
+
+Invariants held in every run: no negative balance, nothing lost or owned twice, saves round trip exactly, no
+placement over its daily limit, a doubled reward never paid twice for one claim, and the three achievement cars have
+no points or video path. Nobody who pays for fuel ever crawled.
+
+Findings and fixes:
+- Fixed: the free emergency can was unlimited free fuel. A 25% can (3 km, about 5.4 minutes cruising) outlasted its
+  5 minute cooldown, so a player who never paid drove forever at full speed and finished the wishlist faster than one
+  who paid (40 h against 52.5 h). The can is now offered only when the player cannot pay for a refill
+  (`canReady(f, canPay)`). A broke player is still never stranded.
+- Fixed: changing the phone's date refilled every daily video limit. Days now only move forward (`rollAds`), so a
+  date set back gives nothing and a date set ahead gives one day at most.
+- Video takers progress about 1.85 times faster (wishlist 5.5 h against 10.2 h). The video value is about 30% of all
+  their points. Doubled job rewards are most of it. Within the "optional shortcut" rule, but an owner call.
+- A lane-only cruiser earns 113 a minute: 54 minutes of play for the first car, 52 hours for the whole fleet, and fuel
+  takes about 20% of their income. Stunts, encounters and jobs pay far better, so this is the slowest way to play.
+- After the wishlist, points stay useful: full tuning is 582,000 points a car (about 13 million for the fleet), plus
+  fuel and ammo. Players who do not tune bank 1.5 million points by 60 hours with nothing else to buy.

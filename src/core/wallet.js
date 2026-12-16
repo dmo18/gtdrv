@@ -22,7 +22,7 @@ export const MAX_OWNED = 200;
 // the real game on South Beach (median of 8 runs: seeds 1 to 4 on two
 // machines, 10 simulated minutes each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
 // their own pay tables. Points a minute, and meters driven a minute.
-export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 368, typicalP10: 286 };
+export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 374, typicalP10: 296 };
 // The rate prices are set against: what 9 in 10 typical 15 minute sessions
 // earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
 export const POINTS_PER_MINUTE = 250;
