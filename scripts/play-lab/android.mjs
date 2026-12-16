@@ -187,11 +187,28 @@ try {
         s = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, ...window.__rw.startInput }));
       } while (Math.hypot(s.x - x0[0], s.z - x0[1]) <= 3 && holds < 3);
       const moved = Math.round(Math.hypot(s.x - x0[0], s.z - x0[1]) * 10) / 10;
+      const why = moved > 3 ? null : await page.evaluate(() => {
+        const g = window.__rw, v = g.player.vehicle, b = document.querySelector('.rw-gas[aria-label="Gas"]');
+        const r = b && b.getBoundingClientRect();
+        const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { frames: g.drawn, paused: !!g.paused, running: g.loop.running, mode: g.player.mode, speed: v && v.speed, held: v && v.asleep,
+          gas: r && { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), visible: b.offsetParent !== null }, onTop: top && (top.className || top.tagName) };
+      });
       return { native: true, activityTotalMs: totalTime, titleMs, playMs, firstDriveMs: Date.now() - t0, holds, moved, drove: moved > 3,
-        presses: s.presses, firstPressMs: s.firstPressMs, note: 'software-rendered emulator: not a phone timing' };
+        presses: s.presses, firstPressMs: s.firstPressMs, why, note: 'software-rendered emulator: not a phone timing' };
     },
     async restart(opt = {}) {
-      if (!opt.hardKill) { adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await sleep(4000); }
+      if (!opt.hardKill) {
+        adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+        await sleep(4000);
+        // What the page saw and saved while in the background (diagnoses lost progress).
+        (report.backgroundSaves ||= []).push(await page.evaluate(() => {
+          const raw = localStorage.getItem('rustwater.save.v1');
+          let fuel = null;
+          try { fuel = JSON.parse(raw).fuel; } catch { /* unreadable */ }
+          return { hidden: document.hidden, visibility: document.visibilityState, savedFuel: fuel, liveFuel: window.__rw.progress.fuel };
+        }).catch(e => 'page not reachable: ' + e.message));
+      }
       await sleep(3000); // let WebView commit local storage, as a phone does before the system reclaims a background app
       adb('shell', 'am', 'force-stop', pkg);
       return relaunch(true);
