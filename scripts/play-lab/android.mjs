@@ -105,6 +105,8 @@ try {
   await touch('#play');
   await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
   report.play = await snapshot();
+  report.startInput = await page.evaluate(() => window.__rw.startInput);
+  console.log('LAB_INPUT', JSON.stringify({ calibrationTaps: report.calibrationTaps, ...report.startInput }));
   await page.waitForTimeout(4000);
   // Software-rendered emulators can draw at a few frames per second, which
   // slows the fixed-step simulation in wall time. Hold again (at most three
@@ -117,6 +119,7 @@ try {
     if (report.gasMeters > 3 || report.gasHolds >= 3) break;
   }
   report.moving = moving;
+  await writeFile(dir + '/driving.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
   check(report.gasMeters > 3, 'touch gas moves the car');
   check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
 

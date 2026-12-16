@@ -206,6 +206,9 @@ const drive = await page.evaluate((drawEvery) => {
 log(`fast drive: ${JSON.stringify(drive)}`);
 
 const startT = await page.evaluate(() => window.__rw.time);
+const inspector = await page.context().newCDPSession(page);
+let baselineHeap = 0;
+let nextSample = 300;
 let simDone = 0, leg = 0;
 const legSteps = 600; // 10 simulated seconds per leg
 while (simDone < simSeconds) {
@@ -327,6 +330,14 @@ while (simDone < simSeconds) {
   }
   const s = await run(legSteps);
   simDone = s.t - startT;
+  if (simDone >= nextSample || simDone >= simSeconds) {
+    await inspector.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await inspector.send('Runtime.getHeapUsage');
+    if (!baselineHeap) baselineHeap = usedSize;
+    const growth = 100 * (usedSize / baselineHeap - 1);
+    log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2) }));
+    nextSample += 300;
+  }
   // Every other leg, also flush the streamed tiles round the camera.
   if (leg % 2 === 0) await act('flush', (g) => { const st = g.cityMesh.userData.stream; if (st) st.flush(g.camera); });
   // Every drawable in the scene has a material (three.js reads

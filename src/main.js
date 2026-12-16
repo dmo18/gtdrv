@@ -346,6 +346,16 @@ async function startUp() {
     title.showView(true);
   }
   title.setMap(mapId);
+  // Record what the WebView actually received, including a first tap
+  // which never became a click. Keep only counts and timing.
+  const playButton = document.getElementById('play');
+  game.startInput = { presses: 0, focused: document.hasFocus(), firstPressMs: null };
+  const readyAt = performance.now();
+  playButton?.addEventListener('pointerdown', () => {
+    const input = game.startInput;
+    input.presses++;
+    if (input.firstPressMs === null) input.firstPressMs = Math.round(performance.now() - readyAt);
+  });
   title.setReady(true);
   shellCall('__rwOk');
   if (!autostart) markRunning();
@@ -363,6 +373,7 @@ async function startUp() {
     }, 3600);
   }
   title.onStart(() => {
+    game.startInput.playMs = Math.round(performance.now() - readyAt);
     game.audio.unlock();
     // Best effort: go full screen and lock sideways. Not every browser allows it.
     // The camera blend must not wait on this: some browsers never settle it.

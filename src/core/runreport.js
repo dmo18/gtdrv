@@ -41,6 +41,7 @@ export function flagSnapshot(game, rec, id) {
     }
   }
   return {
+    startInput: game.startInput && { ...game.startInput },
     id, playedMs: Math.round(rec.total.ms), mode: player.mode, map: game.city?.mapId || game.city?.map || 'island',
     x: round(at.x), z: round(at.z), mph: mph(at), tier: tier?.name, quality: game.quality,
     pixelRatio: game.renderer?.getPixelRatio?.(), shed: tier?.shed,

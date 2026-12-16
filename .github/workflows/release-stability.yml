@@ -1,0 +1,45 @@
+name: Release stability
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ccr-ab955321-f0bcru']
+    paths:
+      - android/native/version.properties
+      - .github/workflows/release-stability.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [offline, soak, dependencies]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - if: matrix.suite != 'dependencies'
+        run: npx playwright install --with-deps chromium
+      - if: matrix.suite == 'offline'
+        run: node scripts/offline-test.mjs
+      - if: matrix.suite == 'soak'
+        run: node scripts/soak.mjs 3600 120
+      - if: matrix.suite == 'dependencies'
+        run: |
+          status=0
+          for project in . android; do
+            npm --prefix "$project" audit --audit-level=moderate || status=1
+            node - "$project" <<'JS'
+          const lock = require('./' + process.argv[2] + '/package-lock.json');
+          for (const [path, pkg] of Object.entries(lock.packages)) {
+            if (!path || pkg.dev) continue;
+            console.log(path, pkg.version, pkg.license || 'verify license');
+          }
+          JS
+          done
+          exit "$status"

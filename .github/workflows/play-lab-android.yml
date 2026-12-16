@@ -1,8 +1,9 @@
 name: Play Lab Android
 on:
   push:
-    branches: ['play-lab/mobile']
+    branches: ['play-lab/mobile', 'ccr-ab955321-f0bcru']
     paths:
+      - 'android/native/version.properties'
       - '.github/workflows/play-lab-android.yml'
       - 'scripts/play-lab/android*'
   workflow_dispatch:
@@ -58,7 +59,12 @@ jobs:
           cfg.android.webContentsDebuggingEnabled = true;
           writeFileSync(path, JSON.stringify(cfg));
           JS
-          npm run apk --prefix android
+          for attempt in 1 2 3; do
+            if npm run apk --prefix android 2>&1 | tee apk-build.log; then exit 0; fi
+            if ! grep -Eq '429|Too Many Requests|Read timed out' apk-build.log; then exit 1; fi
+            sleep "$((attempt * 30))"
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: lab-apk
@@ -142,6 +148,7 @@ jobs:
           APIS: ${{ inputs.apis || '[30, 33, 35]' }}
           PROFILES: ${{ inputs.profiles || '["compact", "large"]' }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: android-summary
           path: play-lab-summary/
