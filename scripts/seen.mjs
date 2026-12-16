@@ -13,6 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// A screenshot waits for a drawn frame; on a 2-core runner a frame of the city has taken 30 s and more.
+const SHOT_WAIT = 120000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Flip to 'south-beach' once the A1 slice lands (docs/DESIGN_SB.md 2.4).
 export const DEFAULT_MAP = 'south-beach';
@@ -110,8 +112,9 @@ export async function openGame(opts = {}) {
   });
 
   const pics = [];
+  let shotRetries = 0; // shots that needed a second try (reported in the result)
   const h = {
-    page, errors, map, size: [W, H], flags: opts.flags || {}, quick: !!opts.quick, item: opts.item || 'seen', pics,
+    page, errors, map, size: [W, H], flags: opts.flags || {}, quick: !!opts.quick, item: opts.item || 'seen', pics, get shotRetries() { return shotRetries; },
     /** n fixed steps (1/60 s each), drawing every `drawEvery`th. */
     steps: (n, drawEvery = 8, measure = false) => page.evaluate(([a, b, c]) => window.__rw.__tick(a, b, c), [n, drawEvery, measure]),
     /** Put the player (and the car, if driving) at x, z facing heading. */
@@ -224,8 +227,23 @@ export async function openGame(opts = {}) {
       await page.evaluate(() => window.__rw.draw(1, 1 / 60));
       const p = join(ROOT, `docs/preview/seen-${h.item}-${name}.png`);
       try {
-        await page.screenshot({ path: p });
-      } catch (error) {
+        await page.screenshot({ path: p, timeout: SHOT_WAIT });
+      } catch (first) {
+        // No frame in SHOT_WAIT: record what the page and its GL context look like, draw once
+        // more and try a second time; a second miss fails as before.
+        const gl = await page.evaluate(() => {
+          const g = window.__rw, r = g && g.renderer, c = r && r.getContext && r.getContext();
+          return { contextLost: !!(c && c.isContextLost && c.isContextLost()), memory: r ? r.info.memory : null,
+            heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
+        }).catch((e) => 'evaluate failed: ' + e.message);
+        console.log('SEEN_SHOT_RETRY ' + name + ' ' + JSON.stringify(gl) + ' ' + first.message.split('\n')[0]);
+        shotRetries++;
+        try {
+          await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+          await page.screenshot({ path: p, timeout: SHOT_WAIT });
+          pics.push(p);
+          return p;
+        } catch (error) {
         // Diagnose a shot that never gets a frame (seen once on 2-core runners after d5's valet result):
         // what holds the page, then fail as before.
         const state = await page.evaluate(() => ({ hidden: document.hidden, fullscreen: !!document.fullscreenElement,
@@ -234,6 +252,7 @@ export async function openGame(opts = {}) {
           text: document.body.innerText.slice(0, 400) }), null).catch((e) => 'evaluate failed: ' + e.message);
         console.log('SEEN_SHOT_STUCK ' + JSON.stringify(state));
         throw error;
+        }
       }
       pics.push(p);
       return p;
@@ -288,7 +307,7 @@ export async function runSeen(item, flags = {}) {
   await h.close();
   const ms = Date.now() - t0;
   const pass = !!result && problems.length === 0 && result.pass === true && errors.length === 0;
-  const out = { item: mod.item || item, pass, ms, map: h.map, size: h.size, quick: h.quick, numbers: result ? result.numbers : null, pictures: h.pics.map((p) => p.slice(ROOT.length + 1)), problems, pageErrors: errors };
+  const out = { item: mod.item || item, pass, ms, shotRetries: h.shotRetries || 0, map: h.map, size: h.size, quick: h.quick, numbers: result ? result.numbers : null, pictures: h.pics.map((p) => p.slice(ROOT.length + 1)), problems, pageErrors: errors };
   mkdirSync(join(ROOT, 'docs/seen'), { recursive: true });
   writeFileSync(join(ROOT, 'docs/seen', `${out.item}.json`), JSON.stringify(out, null, 2) + '\n');
   return out;

@@ -18,6 +18,8 @@ on:
     paths:
       - '.github/workflows/south-beach-content.yml'
       - 'scripts/sb-opening.mjs'
+      - 'scripts/seen.mjs'
+      - 'scripts/seen/d5.mjs'
       - 'src/world/sbjobs.js'
       - 'src/world/sbslice.js'
       - 'src/world/sbcontent.js'
