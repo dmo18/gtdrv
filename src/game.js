@@ -534,7 +534,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         vehicleMaterials: trackedMaterialCount(),
         scratchMB: +(scratchPooledBytes() / 1048576).toFixed(1),
         dressedLots: L && L.cache && L.cache.size ? L.cache.size() : null,
+        dressMax: L && L.cache && L.cache.max ? L.cache.max() : null,
+        dressMade: L && L.cache ? L.cache.stats.dressed : null,
+        dressEvicted: L && L.cache ? L.cache.stats.evicted : null,
         lotShapesKept: L ? L.stats.kept : null,
+        lotShapesMade: L ? L.stats.shapes : null,
+        lotsDropped: L ? L.stats.dropped : null,
         lotCells: L ? L.stats.cells : null,
         vehicles: game.vehicles.length,
       };

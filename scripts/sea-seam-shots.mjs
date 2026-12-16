@@ -1,10 +1,10 @@
 // Repro for the straight sea seam (v0.58 horizon review): a speedboat held at
 // (5450, -124) off South Beach at 13:00, the chase camera at four headings.
-// At heading 0.55 a hard seam runs from the boat to the horizon (one side
-// draws like the far plane alone, the other like the near patch alone); at
-// 1.3 and -0.4 there is none. Not the near/far depth offset and not the near
-// patch's rim tone (both tried, no change). Next suspect: the shore distance
-// window (water.js createShoreMap) and its refill after a jump.
+// At heading 0.55 a hard seam ran from the boat to the horizon. Cause: the
+// sky reflection map (render/envslice.js) is redrawn a slice a frame, and the
+// jump to 13:00 left some cube faces on the old sky and some on the new; the
+// seam was a cube face edge (azimuth 45 deg) mirrored on the sea. Fixed in
+// 0.58 (envClockJump: a clock jump redraws the map whole).
 //   node scripts/sea-seam-shots.mjs /tmp/seam   -> /tmp/seam-h0.png ... h3
 import { buildGame, serve } from './build.mjs';
 import { chromium } from 'playwright';

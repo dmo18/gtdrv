@@ -11,6 +11,10 @@ export const TIERS = Object.freeze({
     trafficAlive: 8, carsLod0: 1,
     peopleAlive: 12, peopleSkinned: 2,
     litNeonSigns: 12, textureCap: 512,
+    // Lot caches (world/lots.js dressing, world/collision.js lot shapes):
+    // about 4.5 KB a dressed lot and 420 B a shape (South Beach). Low: the
+    // lowest heap of four 2 h soaks (run 49886665860, cache-compare.md).
+    lotDress: 1024, lotShapes: 6000,
   }),
   Normal: Object.freeze({
     calls: 230, triangles: 330000, programs: 64,
@@ -18,6 +22,7 @@ export const TIERS = Object.freeze({
     trafficAlive: 14, carsLod0: 3,
     peopleAlive: 28, peopleSkinned: 6,
     litNeonSigns: 40, textureCap: 1024,
+    lotDress: 4096, lotShapes: 24000,
   }),
   High: Object.freeze({
     calls: 300, triangles: 470000, programs: 64,
@@ -25,6 +30,7 @@ export const TIERS = Object.freeze({
     trafficAlive: 20, carsLod0: 5,
     peopleAlive: 40, peopleSkinned: 10,
     litNeonSigns: 80, textureCap: 1024,
+    lotDress: 4096, lotShapes: 24000,
   }),
 });
 

@@ -31,7 +31,7 @@ import { createShadowFrame, shadowFrame } from './shadowframe.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
-import { createEnvSlicer } from './envslice.js';
+import { createEnvSlicer, envClockJump } from './envslice.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -614,7 +614,8 @@ export function createGraphics(game) {
     }
     // Lit windows in the reflected skyline after dark (frozen Low map: none).
     skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
-    if (!force && !lowEnv && pmrem && envRT) {
+    // A jump in the clock is redrawn whole (envClockJump: the sea seam).
+    if (!force && !lowEnv && pmrem && envRT && !envClockJump(dc, stepH)) {
       if (!slicer) slicer = createEnvSlicer(renderer, pmrem, skyScene);
       if (slicer.ready(envRT)) {
         slicer.start(envRT);
@@ -912,6 +913,13 @@ export function createGraphics(game) {
       skyVersion = -1; // the sky reflection strength again
     }
     ud.tier = tier; // for tiles a streamed map builds later
+    // Smaller lot caches on Low by choice (or after a lost context), not
+    // when shedding for frame rate: a passing shed would empty them.
+    if (ud.stream && ud.stream.setCacheLimits) {
+      const row = q0 < 1 || safeLow ? TIERS.Low : q0 > 1 ? TIERS.High : TIERS.Normal;
+      const cur = ud.stream.cacheLimits();
+      if (cur.dress !== row.lotDress || cur.shapes !== row.lotShapes) ud.stream.setCacheLimits({ dress: row.lotDress, shapes: row.lotShapes });
+    }
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
     l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];
