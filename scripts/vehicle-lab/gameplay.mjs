@@ -15,6 +15,7 @@
 //   --batch build/asset-lab-v5   batch run to promote from
 //   --ids a,b                    car IDs (default: every batch winner)
 //   --donors                     also shoot each car's production chassis
+//                                (for refresh-<spec>: the production <spec> it would replace)
 //   --hours 13,19.2,22           clock hours
 //   --levels near,mid0,medium,distant,auto
 //   --views front,rear,side,drive
@@ -121,7 +122,7 @@ if (process.argv.includes('--mixed')) {
       await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
       await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
       const file = `craft_${c.spec}_${gen ? 'generated' : 'original'}.jpg`;
-      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
       report.crafts.push({ spec: c.spec, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
       if (gen && !p.generated) fail.push(c.spec + ': generated craft not drawn');
     }
@@ -141,7 +142,7 @@ if (process.argv.includes('--mixed')) {
     await page.evaluate((v) => window.__lab.camera(v), { x: c.x, y: 3.1, z: c.z, tx: c.x + f[0] * 30, ty: 0.4, tz: c.z + f[1] * 30, fov: 55 });
     const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
     const file = `scene_${tag}_${String(hour).replace('.', 'h')}.jpg`;
-    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
     report.shots.push({ file, hour, scene: rep.map((r) => r.id + ':' + r.level + ':' + r.source) });
     if (tag === 'gen') for (const r of rep) if (r.source === 'procedural') fail.push(`${r.id} scene: procedural body drawn`);
   }
@@ -210,19 +211,30 @@ if (process.argv.includes('--mixed')) {
   }
 } else {
   const { page, errors, at } = await open(Number(arg('q', '1')));
-  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: LAB_FLEET[id].base, gen: false, of: id })) : [])];
+  // A fleet refresh candidate (refresh-<spec>) is compared with the production
+  // model it would replace (<spec>), not with its generator chassis.
+  const donorOf = (id) => (id.startsWith('refresh-') ? id.slice(8) : LAB_FLEET[id].base);
+  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: donorOf(id), gen: false, of: id })) : [])];
   for (const hour of list('hours', '13').map(Number)) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
-      const spot = { x: at.x, z: at.z, heading: at.heading };
+      // Both sides of a comparison in the candidate's paint, so only the shape differs.
+      const spot = { x: at.x, z: at.z, heading: at.heading, color: LAB_FLEET[c.gen ? c.id : c.of]?.color };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
+      // Models load asynchronously (a chunk and a worker reduction) and a car's
+      // mesh takes its body when it is created, with the game loop stopped here:
+      // wait (without drawing) until the model is ready, then park the car
+      // again, so neither side of a comparison is the procedural stand-in.
+      if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).then(() => true, () => false)) {
+        await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
+      }
       for (const level of list('levels', 'near,medium,distant')) {
         const views = level === 'medium' || level === 'distant' ? [level] : list('views', 'front,rear,side,drive');
         for (const view of views) {
           await page.evaluate(([lv, v]) => { window.__lab.level(lv === 'mid0' ? 'mid0' : lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
           const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
           const file = `${c.id}_${level}_${view}_${String(hour).replace('.', 'h')}.jpg`;
-          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
           const r = rep[0];
           report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r });
           if (c.gen && r.source === 'procedural') fail.push(`${c.id} ${level}: procedural body drawn`);

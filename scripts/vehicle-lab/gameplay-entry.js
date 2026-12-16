@@ -109,6 +109,8 @@ window.__lab = {
     g.daynight.setHour(h);
     for (let i = 0; i < 4; i++) { g.step(1 / 60); clearStreet(); }
   },
+  // True once a parked car's model and its reductions are ready (no drawing).
+  modelReady(i = 0) { const v = cars[i]; return !!(v && labEntry(v.spec)); },
   // Park cars: [{ id, x, z, heading, color }]. Replaces the current set.
   place(list) {
     const g = G();

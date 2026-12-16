@@ -1,0 +1,47 @@
+name: Fleet and Coral Motors trials
+on:
+  push:
+    branches: [south-beach/fleet]
+    paths: ['scripts/fleet-refresh.mjs', '.github/workflows/vehicle-refresh.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: [cars, craft]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+      - if: matrix.lab == 'cars'
+        run: |
+          node scripts/fleet-refresh.mjs
+          cat build/fleet.md >> "$GITHUB_STEP_SUMMARY"
+          sh scripts/asset-lab/setup.sh --v3
+          node scripts/asset-lab/batch.mjs build/jobs.json
+          cat build/asset-lab-v5/summary.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/fleet-refresh.mjs --verify
+      - if: matrix.lab == 'craft'
+        run: node scripts/craft-lab/craft.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fleet-${{ matrix.lab }}
+          retention-days: 5
+          path: |
+            build/fleet.md
+            build/jobs.json
+            build/asset-lab-v5/
+            build/craft-lab/

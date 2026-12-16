@@ -1,0 +1,89 @@
+name: Fleet side-by-side and Coral Motors
+# Evidence for a person's review, never a promotion. compare: the fleet-cars
+# batch of a "Fleet and Coral Motors trials" run, each refresh candidate next
+# to the production model it would replace, through the game renderer (same
+# spot, camera, hour and detail level). showroom: every Coral Motors car in the
+# built game, tile and big picture drawn, no stale preview, delivered car same
+# spec and paint.
+# workflow_dispatch needs the file on the default branch, so this runs on a
+# push to the fleet branch; set FLEET_RUN and FLEET_IDS below (empty FLEET_IDS
+# skips compare).
+on:
+  push:
+    branches: [south-beach/fleet]
+    paths: ['.github/workflows/fleet-compare.yml', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/showroom-*', 'src/render/**', 'src/ui/shop.js', 'src/systems/interiors.js']
+env:
+  FLEET_RUN: '49710927239'
+  FLEET_IDS: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - if: env.FLEET_IDS == ''
+        run: echo 'FLEET_IDS is empty, compare skipped' >> "$GITHUB_STEP_SUMMARY"
+      - if: env.FLEET_IDS != ''
+        uses: actions/checkout@v4
+      - if: env.FLEET_IDS != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: env.FLEET_IDS != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: env.FLEET_IDS != ''
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+          npx playwright install --with-deps chromium
+      - if: env.FLEET_IDS != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: fleet-cars
+          path: build
+          run-id: ${{ env.FLEET_RUN }}
+          github-token: ${{ github.token }}
+      - if: env.FLEET_IDS != ''
+        run: |
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$FLEET_IDS" --donors \
+            --levels near,medium,distant --views front,side,rear,drive --hours 13,19.2
+      - if: always() && env.FLEET_IDS != ''
+        run: |
+          python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
+          cat build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && env.FLEET_IDS != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-compare
+          retention-days: 7
+          path: |
+            build/fleet-compare/
+            build/gameplay-lab/report.json
+  showroom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install pillow
+          npx playwright install --with-deps chromium
+      - run: node scripts/showroom-shots.mjs --sizes 915x412,640x360
+      - if: always()
+        run: python scripts/showroom-sheet.py build/showroom
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coral-motors
+          retention-days: 7
+          path: build/showroom/
