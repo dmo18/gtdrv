@@ -49,6 +49,17 @@ await page.evaluate((drawEvery) => {
     caught.push(s);
   };
   const src = (window.__soakSrc = g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false, moveX: 0, moveY: 0, sprint: false, pitch: 0, boost: false }));
+  // Craft the soak spawns are pinned by debug.spawn* (never swept). Tag
+  // them so each leg can let go of the ones left behind, as a player's
+  // abandoned car would be; otherwise they pile up and inflate the heap.
+  for (const name of Object.keys(g.debug)) {
+    if (!name.startsWith('spawn')) continue;
+    const f = g.debug[name];
+    g.debug[name] = (...a) => { const v = f(...a); if (v) v.soakSpawned = true; return v; };
+  }
+  window.__soakRelease = () => {
+    for (const v of g.vehicles) if (v.soakSpawned && v !== g.player.vehicle && v.home && v.home.craft === v) v.home = null;
+  };
   let k = 0;
   window.__soakRun = (n) => {
     for (let i = 0; i < n; i++) {
@@ -214,6 +225,7 @@ const legSteps = 600; // 10 simulated seconds per leg
 while (simDone < simSeconds) {
   const pl = places[leg % places.length];
   const what = leg % 9;
+  await page.evaluate(() => window.__soakRelease());
   await page.evaluate(() => { window.__soakSrc.throttle = 1; window.__soakSrc.boost = false; });
   if (what === 0 || what === 3 || what === 6) {
     // Plain driving at speed with boost and the siren (police car).
@@ -328,7 +340,26 @@ while (simDone < simSeconds) {
     await run(150);
     await page.evaluate(() => { window.__soakSrc.throttle = 0.6; });
   }
-  const s = await run(legSteps);
+  const before = await page.evaluate(() => window.__rw.time);
+  let s = await run(legSteps);
+  if (s.t - before < legSteps / 120) {
+    // The world stopped advancing: something holds the pause. The pad
+    // travel prompt is expected when the car stops on a pad (answer Stay);
+    // anything else is a finding.
+    const held = await page.evaluate(() => {
+      const g = window.__rw;
+      const stay = document.querySelector('.rw-tp-stay');
+      const dialogs = [...document.querySelectorAll('[role=dialog], .rw-tp, .rw-menu')].filter((e) => e.offsetParent).map((e) => (e.className + ': ' + e.textContent).slice(0, 120));
+      if (stay) stay.click();
+      return { paused: g.paused, travelPrompt: !!stay, dialogs, x: Math.round(g.player.x), z: Math.round(g.player.z), mode: g.player.mode };
+    });
+    log('LAB_STALL ' + JSON.stringify(held));
+    if (!held.travelPrompt) {
+      errors.push('the world stopped advancing (sim ' + s.t.toFixed(0) + ' s): ' + JSON.stringify(held));
+      break;
+    }
+    s = await run(legSteps);
+  }
   simDone = s.t - startT;
   if (simDone >= nextSample || simDone >= simSeconds) {
     await inspector.send('HeapProfiler.collectGarbage');
