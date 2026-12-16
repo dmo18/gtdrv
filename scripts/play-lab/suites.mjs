@@ -250,7 +250,8 @@ export const CHECKS = {
           g.graphics.render(1, 1 / 30);
           if (v.mesh !== mesh) bad.push(id + ': mesh replaced at ' + d + ' m');
           u = v.mesh.userData;
-          levels.add(u.level);
+          // Cars built by the authored path carry no level number: read which body is drawn.
+          levels.add(u.level ?? (u.far.visible ? 'far' : u.bodyMid && u.bodyMid.visible ? 'mid' : 'near'));
           const shown = v.mesh.visible && (u.body.visible || u.bodyMid.visible || u.far.visible);
           if (!shown) bad.push(id + ': nothing drawn at ' + d + ' m');
           if (u.far.geometry !== far || u.modelFamily !== family) bad.push(id + ': far model swapped at ' + d + ' m');
