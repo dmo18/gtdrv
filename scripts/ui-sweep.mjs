@@ -324,8 +324,9 @@ try {
     check(JSON.stringify(backs.r) === JSON.stringify(want), `${w}x${h}: Back closes the map and sub-screens first and leaves only from the pause hub`, JSON.stringify(backs.r));
     if (backs.opened) {
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(400);
-      check(await page.evaluate(() => !window.__rw.map.fullMap.isOpen()), `${w}x${h}: Escape closes the full map`);
+      // The key is read on the next fixed step: wait for steps, not a fixed time (seconds apart on a CI runner's software GL).
+      const shut = await page.waitForFunction(() => !window.__rw.map.fullMap.isOpen(), null, { timeout: 20000 }).then(() => true, () => false);
+      check(shut, `${w}x${h}: Escape closes the full map`);
     } else check(false, `${w}x${h}: the map key opens the full map`);
     await page.evaluate(() => { const g = window.__rw; if (g.map.fullMap.isOpen()) g.map.fullMap.close(); g.menu.close(); });
     check(errors.length === 0, `${w}x${h}: no page errors`, errors.slice(0, 3).join(' | '));
