@@ -395,21 +395,15 @@ export function createStorySlice(game) {
   game.coldOpen = {
     /** A new game on the story map with A1 not done: the cold open plays. */
     ready: () => on && !!S1 && !story.medal('A1') && story.ready('A1') && !story.active,
-    /** Before the opening shot: the borrowed convertible instead of the plain starter car. */
+    /**
+     * Before the opening shot. The cold open is played in the player's own
+     * starter car (core/wallet.js STARTER_SPEC): the first car seen is the
+     * one the player keeps (owner playtest 0.58; it used to swap in a
+     * borrowed 1950s-style convertible). Nothing is swapped; kept as a hook.
+     */
     prepare() {
       if (prepared || !on) return;
       prepared = true;
-      const p = game.player, v = p.vehicle;
-      if (!v || !v.starter || !game.addVehicle || !game.enterVehicle) return;
-      const nv = addCar('convertible', v.x, v.z, v.heading, TANGERINE);
-      if (!nv) return;
-      nv.home = null;
-      nv.starter = true;
-      v.driver = null;
-      p.vehicle = null;
-      if (game.removeVehicle) game.removeVehicle(v);
-      game.enterVehicle(nv);
-      if (game.snapCam) game.snapCam();
     },
     /** A1 (the cold open) is running. */
     get running() { return on && mine === 'A1' && story.active === 'A1'; },
