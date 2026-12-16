@@ -21,3 +21,4 @@ Short state file so work survives a context reset. Newest first.
 - 05:58 UTC: rerun 49726520133 failed (screenshot timeout in CI; candidates still procedural locally). Root cause: lab parks with the game loop stopped, so a mesh keeps the body it was created with; now re-parks until its own model draws. Local check: compact and police both sides generated, 0 problems.
 - 06:02 UTC: both sides now drawn in the candidate's paint. Early local look: refresh-compact reads as a raised crossover and refresh-sedan as a two-door fastback, so both lose the production identity (retain).
 - 06:32 UTC: run 49730624931 hit a 30 s screenshot timeout in CI after the re-park loop. Now waits on a no-draw readiness check (labEntry) then parks once; screenshot timeout 90 s. Local 16 shots 0 problems.
+- 07:25 UTC: compare passed (run 49735392615). Verdicts and report in docs/FLEET_REFRESH_REPORT.md. Nothing promoted; refresh-sports flagged for D.
