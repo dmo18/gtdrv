@@ -1,0 +1,36 @@
+{
+  "source": {
+    "tag": "v0.57.0",
+    "commit": "7af700cbf838e9f98a77a9b1270a9aad88228f62",
+    "script": "scripts/play-lab/v057-fixture.mjs"
+  },
+  "player": {
+    "x": 4959.077253040288,
+    "z": -124.29730844097092
+  },
+  "bought": [
+    "weapon-pistol",
+    "car-compact",
+    "outfit-beach"
+  ],
+  "summary": {
+    "version": 4,
+    "scoreTotal": 20000,
+    "wallet": {
+      "grant": 1000000000,
+      "spent": 9000,
+      "owned": [
+        "weapon-pistol",
+        "car-compact",
+        "outfit-beach"
+      ],
+      "hand": "wrench",
+      "gun": "",
+      "outfit": ""
+    }
+  },
+  "storage": {
+    "rustwater.save.v1": "{\"version\":4,\"score\":{\"total\":20000,\"sessionBest\":20000,\"best\":{\"combo\":0,\"jump\":0,\"airtime\":0,\"drift\":0,\"nearMiss\":0},\"missions\":{},\"courses\":{}},\"wallet\":{\"grant\":1000000000,\"spent\":9000,\"owned\":[\"weapon-pistol\",\"car-compact\",\"outfit-beach\"],\"hand\":\"wrench\",\"gun\":\"\",\"outfit\":\"\"},\"medals\":{\"seen_beach\":\"bronze\"},\"bestTimes\":{},\"stats\":{\"distance\":0,\"flights\":0,\"races\":0},\"session\":{\"map\":\"south-beach\",\"mode\":\"car\",\"x\":4959.08,\"z\":-124.3,\"heading\":1.766,\"craft\":{\"spec\":\"sedan\",\"color\":5904928,\"health\":1,\"y\":0,\"speed\":0,\"airborne\":false},\"garage\":[]},\"mapSessions\":{},\"secrets\":{\"found\":[],\"ghostwake\":false},\"loop\":{\"events\":{},\"flow\":{},\"dist\":{},\"totals\":{\"banked\":0,\"runs\":0,\"nearMiss\":0,\"passes\":0,\"drifts\":0,\"jumps\":0,\"takedowns\":0,\"smashes\":0,\"escapes\":0,\"events\":0,\"crashes\":0},\"best\":{\"mph\":0,\"jumpFt\":0,\"tier\":0,\"chain\":0},\"driven\":[],\"daily\":{\"day\":0,\"done\":[false,false,false],\"streak\":0},\"intro\":{\"step\":0,\"done\":false},\"looks\":{},\"tunes\":{},\"wanted\":0,\"getaway\":0,\"chaseWipes\":0},\"story\":{\"done\":{},\"turf\":{\"oceandrive\":0,\"washington\":0,\"lummus\":0,\"lincoln\":0,\"pier\":0,\"collins\":0},\"extra\":{\"oceandrive\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0},\"washington\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0},\"lummus\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0},\"lincoln\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0},\"pier\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0},\"collins\":{\"flow\":0,\"gate\":0,\"enc\":0,\"prop\":0}},\"granted\":[],\"trophies\":[],\"side\":{\"fare\":0,\"shift\":0},\"seen\":[]},\"settings\":{\"master\":0.8,\"invertPitch\":false,\"leftHanded\":false,\"quality\":1,\"police\":true,\"steering\":\"wheel\",\"steerSensitivity\":1,\"handling\":\"arcade\",\"handlingV\":3,\"hud\":\"minimal\",\"hudSize\":\"medium\",\"hudSizeV\":2}}",
+    "rustwater.sbDefault": "1"
+  }
+}

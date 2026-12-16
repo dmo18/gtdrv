@@ -2,7 +2,7 @@
 set -euo pipefail
 
 mkdir -p play-lab-results
-package=com.ssi18.palmjacked
+package=${BLACKBOX_PACKAGE:-com.ssi18.palmjacked}
 case "$PHONE_PROFILE" in
   compact) size=720x1600; density=320; ram=2048 ;;
   large) size=1080x2400; density=420; ram=3072 ;;
@@ -76,10 +76,14 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb install app-debug.apk
-# Disable network in the guest after installation to exercise the packaged app.
+# Disable network in the guest before the app is installed and started: every run is offline.
 adb shell svc wifi disable
 adb shell svc data disable
+if [[ -n "${BLACKBOX_APK:-}" ]]; then
+  bash scripts/play-lab/blackbox.sh
+  exit $?
+fi
+adb install app-debug.apk
 adb shell am start -W -n "$package/.MainActivity"
 timeout 40 bash -c 'until adb shell cat /proc/net/unix | grep -Fq webview_devtools_remote_; do sleep 1; done'
 adb shell dumpsys webviewupdate >play-lab-results/webview.txt

@@ -8,14 +8,16 @@ src, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 apis = json.loads(os.environ.get("APIS", "[30, 33, 35]"))
 profiles = json.loads(os.environ.get("PROFILES", '["compact", "large"]'))
-# Every report must contain every check; a missing check is a failure.
-EXPECTED = [
-    "landscape mobile viewport", "touch gas moves the car", "startup avoids repeated tile eviction",
-    "live simulation continued drawing", "Save ZIP includes report, flag data and screenshot",
-    "the title camera retains the distant saved street",
-    "traffic sedan keeps its model family across distance changes",
-    "80 m/s ground stream never holds or enters an unfinished tile",
-]
+# Every report must contain every check of every selected suite
+# (scripts/play-lab/checks.json); a missing or skipped check is a failure.
+manifest = json.loads((Path(__file__).parent / "checks.json").read_text())
+spec = os.environ.get("SUITES", "all").strip() or "all"
+selected = [x for x in manifest["suites"] if x not in manifest.get("separate", [])] if spec == "all" else [x.strip() for x in spec.split(",") if x.strip()]
+for name in list(selected):
+    for need in manifest.get("needs", {}).get(name, []):
+        if need not in selected:
+            selected.append(need)
+EXPECTED = [c for suite in manifest["suites"] if suite in selected for c in manifest["suites"][suite]]
 rows = []
 for api in apis:
     for profile in profiles:
@@ -25,7 +27,9 @@ for api in apis:
             rows.append({"profile": name, "result": "missing", "failures": ["no report (emulator or setup failure)"]})
             continue
         r = json.loads(path.read_text())
-        r["failures"] = r["failures"] + [f"check not run: {c}" for c in EXPECTED if c not in r["checks"]]
+        skipped = {x["name"]: x.get("reason", "") for x in r.get("results", []) if x.get("result") == "skipped"}
+        r["failures"] = r["failures"] + [f"check not run: {c}" + (f" (skipped: {skipped[c]})" if c in skipped else "")
+                                         for c in EXPECTED if c not in r["checks"]]
         samples = r.get("samples", [])
         first, last = (samples[0], samples[-1]) if samples else ({}, {})
         g = r.get("graphics") or {}
@@ -48,15 +52,27 @@ for api in apis:
             "tilesDropped": last.get("dropped"),
             "graphics": g,
             "consoleErrors": r.get("consoleErrors", []),
+            "suites": r.get("suites"),
+            "soak": r.get("soak"),
+            "results": r.get("results", []),
         })
 passed = sum(row["result"] == "pass" for row in rows)
-(out / "results.json").write_text(json.dumps({"passed": passed, "total": len(rows), "profiles": rows}, indent=2) + "\n")
+(out / "results.json").write_text(json.dumps({"passed": passed, "total": len(rows), "suites": selected, "expected": EXPECTED,
+                                             "profiles": rows}, indent=2) + "\n")
 lines = [f"**Android Play Lab: {passed} of {len(rows)} profiles passed**", "",
          "| Profile | Result | Title ms | Gas holds | Drive m | Samples | Failures |", "|---|---|---:|---:|---:|---:|---|"]
 for row in rows:
     fails = "; ".join(row["failures"]).replace("|", "/").replace("\n", " ")
     lines.append(f"| {row['profile']} | {row['result']} | {row.get('titleMs') or ''} | {row.get('gasHolds') or ''} | "
                  f"{row.get('driveMeters', '')} | {row.get('samples', '')} | {fails} |")
+# One row per check: its result in each profile.
+lines += ["", "| Check | " + " | ".join(r["profile"].replace("android-", "") for r in rows) + " |", "|---|" + "---|" * len(rows)]
+for c in EXPECTED:
+    cells = []
+    for r in rows:
+        v = (r.get("checks") or {}).get(c)
+        cells.append("pass" if v is True else "FAIL" if v is False else "missing")
+    lines.append(f"| {c} | " + " | ".join(cells) + " |")
 text = "\n".join(lines) + "\n"
 (out / "summary.md").write_text(text)
 summary = os.environ.get("GITHUB_STEP_SUMMARY")

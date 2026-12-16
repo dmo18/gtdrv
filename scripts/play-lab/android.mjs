@@ -2,12 +2,16 @@ import { _android as android } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { graphicsRun } from './graphics.mjs';
+import { selectSuites, runSuites } from './suites.mjs';
 
 const dir = 'play-lab-results';
 const seconds = Number(process.env.PLAY_LAB_SECONDS || 300);
+const suites = selectSuites(process.env.PLAY_LAB_SUITES || 'all');
+const pkg = process.env.LAB_PACKAGE || 'com.ssi18.palmjacked';
+const activity = pkg + '/com.ssi18.palmjacked.MainActivity';
 const report = {
   commit: process.env.GITHUB_SHA, api: process.env.ANDROID_API,
-  profile: process.env.PHONE_PROFILE, checks: {}, samples: [], failures: [],
+  profile: process.env.PHONE_PROFILE, package: pkg, suites, checks: {}, samples: [], failures: [], results: [], pageErrors: 0,
 };
 const check = (ok, name) => {
   report.checks[name] = Boolean(ok);
@@ -15,20 +19,22 @@ const check = (ok, name) => {
 };
 
 
-let device, page;
+let device, page, webview, cdp;
+const state = {};
 try {
   if (!Number.isInteger(seconds) || seconds < 15 || seconds > 300) throw new Error('Sample length must be 15 to 300 seconds');
   [device] = await android.devices();
   if (!device) throw new Error('ADB did not find the running emulator');
-  const webview = await device.webView({ pkg: 'com.ssi18.palmjacked', timeout: 40000 });
+  webview = await device.webView({ pkg, timeout: 40000 });
   page = await webview.page();
   report.url = page.url();
   report.consoleErrors = [];
   page.on('console', message => {
     if (message.type() === 'error' && report.consoleErrors.length < 15) report.consoleErrors.push(message.text().slice(0, 500));
   });
-  const cdp = await page.context().newCDPSession(page);
-  page.on('pageerror', error => check(false, error.message));
+  cdp = await page.context().newCDPSession(page);
+  const hookPage = p => p.on('pageerror', error => { report.pageErrors++; check(false, error.message); });
+  hookPage(page);
   await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
   console.log('Title ready');
   const snapshot = () => page.evaluate(() => {
@@ -110,75 +116,203 @@ try {
     });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  const title = await snapshot();
-  report.titleMs = Math.round(title.titleMs || title.atMs);
-  report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }));
-  check(report.viewport.width > report.viewport.height, 'landscape mobile viewport');
-  await touch('#play');
-  await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
-  report.play = await snapshot();
-  report.startInput = await page.evaluate(() => window.__rw.startInput);
-  console.log('LAB_INPUT', JSON.stringify({ calibrationTaps: report.calibrationTaps, ...report.startInput }));
-  await page.waitForTimeout(4000);
-  // Software-rendered emulators can draw at a few frames per second, which
-  // slows the fixed-step simulation in wall time. Hold again (at most three
-  // 9 s holds) before judging; the 3 m threshold itself is unchanged.
-  let moving;
-  for (report.gasHolds = 1; ; report.gasHolds++) {
-    await touch('.rw-gas[aria-label="Gas"]', 9000);
-    moving = await snapshot();
-    report.gasMeters = Math.round(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) * 10) / 10;
-    if (report.gasMeters > 3 || report.gasHolds >= 3) break;
-  }
-  report.moving = moving;
-  await writeFile(dir + '/driving.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
-  check(report.gasMeters > 3, 'touch gas moves the car');
-  check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
 
-  // Keep the native simulation and WebView renderer running throughout the sample.
-  console.log('Drive started', JSON.stringify(report.viewport));
-  const end = Date.now() + seconds * 1000;
-  while (Date.now() < end) {
-    await touch('.rw-gas[aria-label="Gas"]', Math.min(5000, Math.max(0, end - Date.now())));
-    report.samples.push(await snapshot());
+  // ---- the Android host for the lifecycle suite (adb) ----
+  const adb = (...a) => execFileSync('adb', a.map(String), { encoding: 'utf8', timeout: 90000 });
+  const pidof = () => { try { return adb('shell', 'pidof', pkg).trim(); } catch { return ''; } };
+  const fatals = () => { try { return (adb('logcat', '-d', '-b', 'crash').match(new RegExp('FATAL EXCEPTION[\\s\\S]{0,400}' + pkg.replace(/\./g, '\\.'), 'g')) || []).length; } catch { return 0; } };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function nativeTap(selector) {
+    const at = await page.locator(selector).filter({ visible: true }).first().evaluate((el, inset) => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.round((r.left + r.width / 2 + inset.x) * devicePixelRatio), y: Math.round((r.top + r.height / 2 + inset.y) * devicePixelRatio) };
+    }, await screenInset());
+    adb('shell', 'input', 'tap', at.x, at.y);
   }
-  check(report.samples.at(-1).frames > moving.frames, 'live simulation continued drawing');
-  await touch('.rw-mark');
-  await page.waitForFunction(() => window.__rw.flight.flags.at(-1)?.image, null, { timeout: 30000 });
+  async function waitPlay(p) {
+    await p.waitForFunction(() => {
+      const ask = document.querySelector('.rw-menu-ask [aria-checked="true"], .rw-menu-ask button');
+      if (ask) ask.click();
+      return window.__rw && window.__rw.player.vehicle && !window.__rw.titleCam.active && !window.__rw.paused;
+    }, null, { timeout: 120000, polling: 1000 });
+  }
+  async function attach() {
+    const old = webview;
+    if (old) await Promise.race([old.waitForEvent('close').catch(() => {}), sleep(15000)]);
+    for (let i = 0; i < 60 && !adb('shell', 'cat', '/proc/net/unix').includes('webview_devtools_remote_'); i++) await sleep(1000);
+    webview = await device.webView({ pkg, timeout: 60000 });
+    page = await webview.page();
+    hookPage(page);
+    cdp = await page.context().newCDPSession(page);
+    host.page = page;
+    await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
+    return page;
+  }
+  async function relaunch(play = true) {
+    adb('shell', 'am', 'start', '-W', '-n', activity);
+    await attach();
+    if (play) {
+      await nativeTap('#play');
+      await waitPlay(page);
+    }
+    return page;
+  }
+  const host = {
+    page,
+    async coldStart() {
+      adb('shell', 'am', 'force-stop', pkg);
+      const t0 = Date.now();
+      const am = adb('shell', 'am', 'start', '-W', '-n', activity);
+      const totalTime = Number((am.match(/TotalTime: (\d+)/) || [])[1]) || null;
+      await attach();
+      const titleMs = Date.now() - t0;
+      await nativeTap('#play');
+      await waitPlay(page);
+      const playMs = Date.now() - t0;
+      const x0 = await page.evaluate(() => [window.__rw.player.x, window.__rw.player.z]);
+      let holds = 0, s;
+      do {
+        holds++;
+        await touch('.rw-gas[aria-label="Gas"]', 9000);
+        s = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, ...window.__rw.startInput }));
+      } while (Math.hypot(s.x - x0[0], s.z - x0[1]) <= 3 && holds < 3);
+      const moved = Math.round(Math.hypot(s.x - x0[0], s.z - x0[1]) * 10) / 10;
+      return { native: true, activityTotalMs: totalTime, titleMs, playMs, firstDriveMs: Date.now() - t0, holds, moved, drove: moved > 3,
+        presses: s.presses, firstPressMs: s.firstPressMs, note: 'software-rendered emulator: not a phone timing' };
+    },
+    async restart(opt = {}) {
+      if (!opt.hardKill) { adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await sleep(4000); }
+      await sleep(3000); // let WebView commit local storage, as a phone does before the system reclaims a background app
+      adb('shell', 'am', 'force-stop', pkg);
+      return relaunch(true);
+    },
+    async background(ms) {
+      const pid0 = pidof();
+      adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+      await sleep(ms);
+      adb('shell', 'am', 'start', '-n', activity);
+      await sleep(3000);
+      const pid1 = pidof();
+      const alive = await page.evaluate(() => 1).catch(() => 0);
+      if (!alive) await relaunch(true);
+      return { page, samePid: !!pid0 && pid0 === pid1 && !!alive };
+    },
+    async rotate(o) {
+      adb('shell', 'settings', 'put', 'system', 'user_rotation', o === 'portrait' ? 0 : 1);
+      return { native: true };
+    },
+    async back() {
+      const f0 = fatals(), pid0 = pidof();
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+      await sleep(3000);
+      const focus = adb('shell', 'dumpsys window | grep mCurrentFocus');
+      let outcome = focus.includes(pkg) ? 'stayed in the game' : 'left the game';
+      if (outcome === 'left the game') {
+        adb('shell', 'am', 'start', '-n', activity);
+        await sleep(4000);
+        const alive = await page.evaluate(() => !!window.__rw).catch(() => false);
+        if (!alive) { await attach(); await nativeTap('#play'); await waitPlay(page); outcome += ', the game reloaded on return'; }
+        else outcome += ', the same session resumed';
+      }
+      return { page, outcome, crashed: fatals() > f0, samePid: pid0 === pidof() };
+    },
+    async offline() {
+      try { adb('shell', 'ping', '-c', '1', '-W', '2', '8.8.8.8'); return false; } catch { return true; }
+    },
+  };
+  if (suites.includes('core')) {
+    const title = await snapshot();
+    report.titleMs = Math.round(title.titleMs || title.atMs);
+    report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }));
+    check(report.viewport.width > report.viewport.height, 'landscape mobile viewport');
+    await touch('#play');
+    await page.waitForFunction(() => window.__rw.player.vehicle && !window.__rw.titleCam.active, null, { timeout: 60000 });
+    report.play = await snapshot();
+    report.startInput = await page.evaluate(() => window.__rw.startInput);
+    console.log('LAB_INPUT', JSON.stringify({ calibrationTaps: report.calibrationTaps, ...report.startInput }));
+    await page.waitForTimeout(4000);
+    // Software-rendered emulators can draw at a few frames per second, which
+    // slows the fixed-step simulation in wall time. Hold again (at most three
+    // 9 s holds) before judging; the 3 m threshold itself is unchanged.
+    let moving;
+    for (report.gasHolds = 1; ; report.gasHolds++) {
+      await touch('.rw-gas[aria-label="Gas"]', 9000);
+      moving = await snapshot();
+      report.gasMeters = Math.round(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) * 10) / 10;
+      if (report.gasMeters > 3 || report.gasHolds >= 3) break;
+    }
+    report.moving = moving;
+    await writeFile(dir + '/driving.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
+    check(report.gasMeters > 3, 'touch gas moves the car');
+    check(moving.dropped - title.dropped < 30, 'startup avoids repeated tile eviction');
 
-  await page.evaluate(() => {
-    const urls = new Map();
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = blob => {
-      const url = create(blob);
-      urls.set(url, blob);
-      return url;
-    };
-    const click = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function () {
-      if (!this.download.endsWith('.zip') || !this.href.startsWith('blob:')) return click.call(this);
-      // Capture the exact bytes emitted by Save ZIP before Android handles the URL.
-      window.labZip = urls.get(this.href).arrayBuffer().then(buffer => {
-        const bytes = new Uint8Array(buffer);
-        let data = '';
-        for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
-        return btoa(data);
-      });
-    };
-    window.__rw.menu.open('feedback');
-  });
-  await touch('[data-role="feedback-save"]:enabled');
-  await page.waitForFunction(() => !!window.labZip, null, { timeout: 15000 });
-  const zip = Buffer.from(await page.evaluate(() => window.labZip), 'base64');
-  await writeFile(dir + '/feedback.zip', zip);
-  check(zip.includes('flags.json') && zip.includes('report.txt') && zip.includes('flag-001.jpg'), 'Save ZIP includes report, flag data and screenshot');
-  await page.evaluate(() => window.__rw.menu.close());
-  await page.evaluate(() => {
-    const g = window.__rw;
-    const { x, z } = g.city.spawn;
-    g.cityMesh.userData.stream.flush({ position: { x, y: 3, z } });
-  });
-  report.graphics = await graphicsRun(page, check);
+    await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
+    report.heapStart = (await cdp.send('Runtime.getHeapUsage').catch(() => ({}))).usedSize;
+    // Keep the native simulation and WebView renderer running throughout the sample.
+    console.log('Drive started', JSON.stringify(report.viewport));
+    const end = Date.now() + seconds * 1000;
+    while (Date.now() < end) {
+      await touch('.rw-gas[aria-label="Gas"]', Math.min(5000, Math.max(0, end - Date.now())));
+      report.samples.push(await snapshot());
+    }
+    check(report.samples.at(-1).frames > moving.frames, 'live simulation continued drawing');
+    if (suites.includes('soak')) {
+      // Item 20: every sample of the long drive drew new frames and moved the simulation on, with no page error.
+      const frozen = report.samples.filter((x, k) => k > 0 && !(x.frames > report.samples[k - 1].frames)).length;
+      await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
+      const heapEnd = await cdp.send('Runtime.getHeapUsage').catch(() => null);
+      report.soak = { samples: report.samples.length, frozenSamples: frozen, pageErrors: report.pageErrors, heapStart: report.heapStart, heapEnd: heapEnd && heapEnd.usedSize,
+        growthPct: report.heapStart && heapEnd ? Math.round((heapEnd.usedSize / report.heapStart - 1) * 1000) / 10 : null, seconds };
+      check(report.samples.length >= 3 && frozen === 0 && report.pageErrors === 0, 'extended session keeps drawing with no errors');
+    }
+    await touch('.rw-mark');
+    await page.waitForFunction(() => window.__rw.flight.flags.at(-1)?.image, null, { timeout: 30000 });
+
+    await page.evaluate(() => {
+      const urls = new Map();
+      const create = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => {
+        const url = create(blob);
+        urls.set(url, blob);
+        return url;
+      };
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (!this.download.endsWith('.zip') || !this.href.startsWith('blob:')) return click.call(this);
+        // Capture the exact bytes emitted by Save ZIP before Android handles the URL.
+        window.labZip = urls.get(this.href).arrayBuffer().then(buffer => {
+          const bytes = new Uint8Array(buffer);
+          let data = '';
+          for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
+          return btoa(data);
+        });
+      };
+      window.__rw.menu.open('feedback');
+    });
+    await touch('[data-role="feedback-save"]:enabled');
+    await page.waitForFunction(() => !!window.labZip, null, { timeout: 15000 });
+    const zip = Buffer.from(await page.evaluate(() => window.labZip), 'base64');
+    state.zip = zip;
+    await writeFile(dir + '/feedback.zip', zip);
+    check(zip.includes('flags.json') && zip.includes('report.txt') && zip.includes('flag-001.jpg'), 'Save ZIP includes report, flag data and screenshot');
+    await page.evaluate(() => window.__rw.menu.close());
+    await page.evaluate(() => {
+      const g = window.__rw;
+      const { x, z } = g.city.spawn;
+      g.cityMesh.userData.stream.flush({ position: { x, y: 3, z } });
+    });
+    report.graphics = await graphicsRun(page, check);
+  } else {
+    report.titleMs = Math.round((await snapshot()).titleMs || 0);
+    report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }));
+    await nativeTap('#play');
+    await waitPlay(page);
+  }
+  if (suites.some(x => x !== 'core' && x !== 'soak')) {
+    const ctx = { page, host, state, results: report.results };
+    await runSuites(ctx, suites, check);
+    page = ctx.page;
+  }
 } catch (error) {
   check(false, error.message);
   if (page) {
