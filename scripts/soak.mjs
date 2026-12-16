@@ -8,6 +8,8 @@
 // step or a draw (printed with its stack from an unminified build).
 // usage: node scripts/soak.mjs [simSeconds=600] [drawEvery=12]
 import { createRequire } from 'node:module';
+import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildGame, serve } from './build.mjs';
 
 let chromium;
@@ -28,7 +30,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || String(e))))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
-await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
+await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 180000 });
 
 // The in-page driver: run(n) steps n times, drawing every `drawEvery`
@@ -218,6 +220,20 @@ log(`fast drive: ${JSON.stringify(drive)}`);
 
 const startT = await page.evaluate(() => window.__rw.time);
 const inspector = await page.context().newCDPSession(page);
+const heapDir = process.env.SOAK_HEAP_DIR;
+const checkpoints = [600, 3000];
+if (heapDir) mkdirSync(heapDir, { recursive: true });
+async function snapshotHeap(seconds) {
+  const fd = openSync(join(heapDir, `heap-${seconds}.heapsnapshot`), 'w');
+  const append = ({ chunk }) => writeSync(fd, chunk);
+  inspector.on('HeapProfiler.addHeapSnapshotChunk', append);
+  try {
+    await inspector.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+  } finally {
+    inspector.off('HeapProfiler.addHeapSnapshotChunk', append);
+    closeSync(fd);
+  }
+}
 let baselineHeap = 0;
 let nextSample = 300;
 let simDone = 0, leg = 0;
@@ -361,6 +377,12 @@ while (simDone < simSeconds) {
     s = await run(legSteps);
   }
   simDone = s.t - startT;
+  if (heapDir && checkpoints.length && simDone >= checkpoints[0]) {
+    await inspector.send('HeapProfiler.collectGarbage');
+    const checkpoint = checkpoints.shift();
+    await snapshotHeap(checkpoint);
+    log('LAB_SNAPSHOT ' + checkpoint);
+  }
   if (simDone >= nextSample || simDone >= simSeconds) {
     await inspector.send('HeapProfiler.collectGarbage');
     const { usedSize } = await inspector.send('Runtime.getHeapUsage');

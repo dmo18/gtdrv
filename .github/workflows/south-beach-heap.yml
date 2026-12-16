@@ -1,0 +1,114 @@
+name: South Beach launch investigation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['south-beach/launch']
+    paths:
+      - '.github/workflows/south-beach-heap.yml'
+      - 'scripts/soak.mjs'
+      - 'scripts/play-lab/heap-summary.mjs'
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Profile South Beach soak
+        env:
+          SOAK_HEAP_DIR: heap-results
+        run: |
+          mkdir -p heap-results
+          set -o pipefail
+          node scripts/soak.mjs 3000 120 | tee heap-results/soak.log
+      - name: Summarize heap growth
+        if: always()
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heap-summary
+          path: |
+            heap-results/heap-summary.json
+            heap-results/soak.log
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heap-snapshots
+          path: heap-results/*.heapsnapshot
+          retention-days: 3
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: South Beach geometry and road collision audit
+        run: |
+          mkdir -p road-results
+          set -o pipefail
+          node scripts/road-audit.mjs south-beach --json >road-results/roads.json
+          node --test --test-name-pattern='south-beach' test/road-clearance.test.js | tee road-results/clearance.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: south-beach-roads
+          path: road-results/
+          retention-days: 14
+  traffic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: South Beach 10 km traffic audit
+        run: |
+          mkdir -p traffic-results
+          set -o pipefail
+          node scripts/caraudit.mjs --regions south-beach --km 10 --seed ${{ matrix.seed }} --json traffic-results/traffic.json | tee traffic-results/traffic.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traffic-${{ matrix.seed }}
+          path: traffic-results/
+          retention-days: 14
+  first-drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: South Beach startup and driving smoke
+        run: node scripts/smoke-regions.mjs south-beach
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: south-beach-startup
+          path: dist/regions/
+          retention-days: 14
