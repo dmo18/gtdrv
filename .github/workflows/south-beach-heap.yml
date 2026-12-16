@@ -112,3 +112,19 @@ jobs:
           name: south-beach-startup
           path: dist/regions/
           retention-days: 14
+  summary:
+    needs: [profile, roads, traffic, first-drive]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report suite status
+        run: |
+          {
+            echo '## South Beach overnight investigation'
+            echo '| Suite | Result |'
+            echo '|---|---|'
+            echo '| Heap profile | ${{ needs.profile.result }} |'
+            echo '| Road audit | ${{ needs.roads.result }} |'
+            echo '| Traffic (two routes) | ${{ needs.traffic.result }} |'
+            echo '| First drive | ${{ needs.first-drive.result }} |'
+          } >> "$GITHUB_STEP_SUMMARY"
