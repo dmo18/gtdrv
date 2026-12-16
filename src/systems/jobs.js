@@ -381,6 +381,8 @@ export function createJobs(game, uiRoot = null) {
       toast(msg, 3.5);
       return { ok: false, msg };
     }
+    // The cold open never holds the sandbox: taking a job steps A1 aside (systems/storyslice.js).
+    if (game.story && game.story.active && game.coldOpen && game.coldOpen.running) game.coldOpen.yieldTo();
     dismissResult();
     def = d;
     hideIdle();
@@ -554,7 +556,8 @@ export function createJobs(game, uiRoot = null) {
     const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
     const speed = v ? Math.abs(v.speed || 0) : 0;
     const act = game.activities;
-    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || (game.story && game.story.active)) offered = -1; // a story mission holds the jobs shut
+    const held = !!(game.story && game.story.active) && !(game.coldOpen && game.coldOpen.running); // a story mission holds the jobs shut; the cold open offers them (START steps it aside)
+    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || held) offered = -1;
     else if (speed < OFFER_SPEED) offered = here;
   }
 

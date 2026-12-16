@@ -36,6 +36,21 @@ test('six jobs on the South Beach map, well formed, each inside 3 minutes and in
   assert.deepEqual(buildJobs(regionCity('miami-downtown')), [], 'no jobs on another map');
 });
 
+test('all six jobs build from a city without planned fronts (scripts, node models), at the same places', () => {
+  const bare = { ...city, fronts: undefined };
+  const again = buildJobs(bare);
+  assert.deepEqual(again.map((j) => j.id), JOB_IDS);
+  for (const j of again) assert.deepEqual(j, byId[j.id], j.id + ' is the same job the game builds');
+  assert.equal(bare.fronts, undefined, 'the city is not changed');
+  // Each front job stands at the front it names, not at a stand-in.
+  const marks = Object.fromEntries(jobLandmarks(city).map((m) => [m.id, m]));
+  const near = (p, id, r) => assert.ok(marks[id] && Math.hypot(p.x - marks[id].x, p.z - marks[id].z) < r, `${id} within ${r} m`);
+  near(byId.valet.car, 'coral-crown-hotel', 25);
+  near(byId.delivery.start, 'sunrise-cafe', 12);
+  near(byId.delivery.stages[0], 'hotel-seabreak', 12);
+  assert.deepEqual(byId.photo.stages[0].targets, ['parkside-hotel', 'seashell-hotel', 'coral-crown-hotel']);
+});
+
 test('places: car jobs start and end on the roadway, door jobs off it, starts apart', () => {
   for (const id of ['taxi', 'race', 'getaway']) {
     const j = byId[id];

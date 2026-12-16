@@ -16,6 +16,7 @@ import { resolvePlace, frontDoor, STORY_PLACES, storyAlias } from '../src/world/
 import { sliceLines, homePlace, rampPlace, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
+import { createJobs } from '../src/systems/jobs.js';
 import { regionFor } from '../src/world/regions.js';
 
 const DT = 1 / 60;
@@ -165,7 +166,11 @@ for (const kind of ['idle', 'erratic']) {
         assert.equal(f.story.run.stage, 0);
         const nudges = f.toasts.slice(before).filter((t) => t === 'Hold GAS. Floor it!').length;
         assert.ok(nudges >= 15, 'the line repeats every 20 s: ' + nudges);
-      } else assert.ok(f.story.active === 'A1' || g.progress.story.done.A1, 'still in A1 or done');
+      } else {
+        // Still in A1, done, or stepped aside because the bot left every A1 place (never a miss).
+        const deferred = !f.story.active && !g.progress.story.done.A1 && f.story.ready('A1') && f.toasts.includes(ODA.later);
+        assert.ok(f.story.active === 'A1' || g.progress.story.done.A1 || deferred, 'still in A1, done, or stepped aside');
+      }
     }
   });
 }
@@ -204,6 +209,72 @@ test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in h
   const out = {};
   assert.ok(g.homeSpot(out) && Math.hypot(out.x - home.door.x, out.z - home.door.z) < 0.01, 'respawn at Room 6');
   assert.equal(f.story.pin.id, 'A2');
+});
+
+test('A1 never holds the sandbox: driving off to explore steps it aside after 5 s, its ring keeps it for later', () => {
+  const f = fakeGame();
+  const g = f.game;
+  assert.ok(g.coldOpen.begin());
+  const st = f.story.placeOf('A1'), home = f.slice.home, ramp = f.slice.rampSpot;
+  // Along Ocean Drive (the start, the ramp, the bay) A1 stays, however long.
+  for (const q of [st, ramp, home.bay]) { place(g, q.x + 100, q.z, 10); step(f, 60 * 8); assert.equal(f.story.active, 'A1'); }
+  // Far from every A1 place: 4.9 s is not enough, 5 s is.
+  const far = { x: st.x - 600, z: st.z - 400 };
+  assert.ok(city.nodes.some((n) => Math.hypot(n.x - far.x, n.z - far.z) < 300), 'a place on the map');
+  place(g, far.x, far.z, 12);
+  step(f, Math.round(4.9 / DT));
+  assert.equal(f.story.active, 'A1', 'not before 5 s');
+  step(f, Math.round(0.2 / DT));
+  assert.equal(f.story.active, null, 'stepped aside');
+  assert.ok(f.toasts.includes(ODA.later), 'with its line');
+  assert.equal((f.got.storyMiss || []).length, 0, 'not a miss');
+  assert.ok(!g.progress.story.done.A1, 'no result');
+  assert.ok(!g.stunts.spots.includes(ramp), 'the ramp is put away');
+  assert.equal(f.story.pin.id, 'A1', 'the gold pin still shows A1');
+  // Back at its start ring it is offered and starts again.
+  place(g, st.x, st.z, 0, st.heading); step(f, 2);
+  assert.equal(f.story.offered, 'A1');
+  step(f, Math.ceil(4.1 / DT));
+  assert.equal(f.story.active, 'A1');
+});
+
+test('A1 never holds the jobs: their offers show while it runs, START steps it aside and the job runs', () => {
+  const f = fakeGame();
+  const g = f.game;
+  g.map.addMarker = () => {};
+  g.map.removeMarker = () => {};
+  const jobs = createJobs(g);
+  assert.ok(g.coldOpen.begin());
+  assert.equal(g.coldOpen.running, true);
+  const d = jobs.defs.find((q) => q.id === 'taxi');
+  place(g, d.start.x, d.start.z, 0, d.start.heading);
+  for (let i = 0; i < 30; i++) { step(f); jobs.fixedUpdate(DT); }
+  assert.equal(f.story.active, 'A1', 'standing in a job start does not end A1 by itself');
+  assert.equal(jobs.offer, 'taxi', 'the job is offered during the cold open');
+  assert.equal(jobs.acceptOffer(), true);
+  assert.equal(f.story.active, null, 'START stepped A1 aside');
+  assert.equal(g.coldOpen.running, false);
+  assert.ok(jobs.active, 'the taxi job runs');
+  assert.ok(!g.progress.story.done.A1 && f.story.ready('A1'), 'A1 kept for later');
+  assert.equal(g.coldOpen.yieldTo(), false, 'nothing to step aside now');
+});
+
+test('A1 stepping aside in the star stage takes back the star it raised', () => {
+  const f = fakeGame();
+  const g = f.game;
+  assert.ok(g.coldOpen.begin());
+  const v = g.player.vehicle; // the borrowed convertible
+  place(g, v.x, v.z, 15); step(f, 40);
+  g.flow.passes += 2; step(f, 2);
+  v.air = { on: true, spot: f.slice.rampSpot }; step(f, 2);
+  v.air.on = false; step(f, 4);
+  assert.equal(f.story.stage.key, 'star');
+  g.police.heat.level = 1;
+  const st = f.story.placeOf('A1');
+  place(g, st.x - 600, st.z - 400, 12);
+  step(f, Math.round(5.2 / DT));
+  assert.equal(f.story.active, null);
+  assert.equal(g.police.heat.level, 0, 'no star left behind');
 });
 
 test('A1 SKIP is always on: to the bay, then the end (bronze)', () => {

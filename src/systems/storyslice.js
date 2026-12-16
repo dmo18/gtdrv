@@ -20,7 +20,7 @@ import {
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
-  RAMP_AIM_KEYS, RAMP_RING,
+  RAMP_AIM_KEYS, RAMP_RING, A1_WANDER_S, a1Away,
 } from '../world/sbslice.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
@@ -56,6 +56,8 @@ export function createStorySlice(game) {
   let stageKey = '', stageT = 0, driven = 0, lastX = 0, lastZ = 0, passes0 = 0;
   let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
   let hits = 0;
+  let wanderT = 0; // s the player has been away from every A1 place
+  const wanderAt = [null, null, null]; // A1's start, the ramp, the bay (filled per step, no allocation)
   // Step timers in a typed array: a number kept in a closure variable and
   // changed every step is boxed anew each time (16 bytes a step, the
   // rewards test's heap check). [0] cake hit gap, [1] sports car wait.
@@ -149,6 +151,10 @@ export function createStorySlice(game) {
     W.busted = false; // the cold open cannot be missed: a stop by the police only takes the star
     W.down = false;
     const k = s.key, p = game.player, v = p.vehicle, h = heatOf();
+    wanderAt[0] = story.placeOf ? story.placeOf('A1') : null;
+    wanderAt[1] = rampAt;
+    wanderAt[2] = home ? home.bay : null;
+    wanderT = a1Away(p.x, p.z, wanderAt) ? wanderT + STEP : 0;
     if (k === 'floor') W.holdOk = W.speed >= FLOOR_SPEED;
     else if (k === 'skim') W.holdOk = (game.flow ? (game.flow.passes || 0) - passes0 : 0) >= SKIM_NEED || driven >= SKIM_GIVE_M;
     else if (k === 'ramp') {
@@ -308,6 +314,7 @@ export function createStorySlice(game) {
       },
       enter(g, run, index, retry) {
         mine = id;
+        wanderT = 0;
         stageKey = ''; jumped = false;
         passes0 = game.flow ? game.flow.passes || 0 : 0;
         try {
@@ -350,6 +357,14 @@ export function createStorySlice(game) {
     if (sports) sports.asleep = true;
   }
 
+  // The player drove off to explore: A1 steps aside with no result (its start
+  // ring keeps it for later) and takes back the star it raised, if any.
+  function deferA1() {
+    wanderT = 0;
+    const s = story.stage;
+    if (s && s.key === 'star') clearHeat();
+    if (story.quit()) toast(ODA.later, 3);
+  }
   function endMine() {
     if (mine === 'A1') teardownA1();
     if (mine === 'A2') { if (van) van.home = null; van = null; if (cake) cake.visible = false; }
@@ -396,6 +411,14 @@ export function createStorySlice(game) {
       game.enterVehicle(nv);
       if (game.snapCam) game.snapCam();
     },
+    /** A1 (the cold open) is running. */
+    get running() { return on && mine === 'A1' && story.active === 'A1'; },
+    /** The player chose other play (a job's START): A1 steps aside with no result. True when it did. */
+    yieldTo() {
+      if (!game.coldOpen.running) return false;
+      deferA1();
+      return !story.active;
+    },
     /** A1 starts now (as the camera blends back to the car). True when it did. */
     begin() {
       if (!game.coldOpen.ready()) return false;
@@ -428,6 +451,7 @@ export function createStorySlice(game) {
       if (T[0] > 0) T[0] -= dt;
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
+      if (mine === 'A1' && wanderT >= A1_WANDER_S) deferA1();
       waitSports(dt);
       if (rewards) rewards.step();
       if (houses) houses.step();

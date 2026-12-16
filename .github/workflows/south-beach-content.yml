@@ -1,0 +1,130 @@
+name: South Beach content
+# v0.58 campaign, Agent 2: the South Beach launch content checks, by suite.
+#   unit     node: every garage, adventure, reward car, secret, hidden spot,
+#            job start and a year of Daily Three (test/sbwalk.test.js), the
+#            jobs, the cold open and the map lock.
+#   opening  headless first install at 844x390 and 568x320: title, PLAY to
+#            driving, the cold open steps aside, ?map= only for testing.
+#   jobs     the six jobs played start to pay in the running game (seen d5).
+# Each suite uploads JSON and Markdown; the summary fails if one did not pass.
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: 'Comma list of suites (unit,opening,jobs); empty runs all'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - '.github/workflows/south-beach-content.yml'
+      - 'scripts/sb-opening.mjs'
+      - 'src/world/sbjobs.js'
+      - 'src/world/sbslice.js'
+      - 'src/world/sbcontent.js'
+      - 'src/world/maps.js'
+      - 'src/systems/jobs.js'
+      - 'src/systems/storyslice.js'
+      - 'test/sbwalk.test.js'
+permissions:
+  contents: read
+jobs:
+  unit:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',unit,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: South Beach content tests
+        run: |
+          mkdir -p sb-results
+          set -o pipefail
+          node --expose-gc --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=sb-results/unit.xml \
+            test/sbwalk.test.js test/sbcontent.test.js test/jobs.test.js test/jobprops.test.js test/storyslice.test.js \
+            test/launch-region.test.js test/maps.test.js test/daily.test.js | tee sb-results/unit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sb-unit
+          path: sb-results/
+          retention-days: 14
+  opening:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',opening,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['844x390', '568x320']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Opening (${{ matrix.size }})
+        run: node scripts/sb-opening.mjs --size=${{ matrix.size }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sb-opening-${{ matrix.size }}
+          path: dist/opening/
+          retention-days: 14
+  jobs:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',jobs,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Six jobs played start to pay (seen d5)
+        run: npm run seen -- d5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sb-jobs
+          path: |
+            docs/seen/d5.json
+            docs/preview/seen-d5-*.png
+          retention-days: 14
+  summary:
+    needs: [unit, opening, jobs]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Suite results
+        env:
+          UNIT: ${{ needs.unit.result }}
+          OPENING: ${{ needs.opening.result }}
+          JOBS: ${{ needs.jobs.result }}
+        run: |
+          {
+            echo '# South Beach content'
+            echo
+            echo '| Suite | Result |'
+            echo '|---|---|'
+            echo "| unit | $UNIT |"
+            echo "| opening | $OPENING |"
+            echo "| jobs | $JOBS |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '{"unit":"%s","opening":"%s","jobs":"%s"}\n' "$UNIT" "$OPENING" "$JOBS" > summary.json
+          for r in "$UNIT" "$OPENING" "$JOBS"; do
+            if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sb-summary
+          path: summary.json
+          retention-days: 14

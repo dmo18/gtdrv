@@ -35,6 +35,30 @@ export function mapFromSearch(search = '', stored = null) {
   return isLaunchMap(stored) ? stored : DEFAULT_MAP;
 }
 
+// Development maps (docs/SOUTH_BEACH_LAUNCH.md 1): a ?map= link to a map
+// that is not open at launch works only for testing. Allowed on a local test
+// server (plain http on the loopback: the smoke, seen and Play Lab scripts
+// and `npm run dev`), in the web preview build, or with the storage flag
+// DEV_MAPS_KEY set to '1' by hand. The Android app (https://localhost) and
+// the published web game (https) never open one from a link.
+export const DEV_MAPS_KEY = 'rustwater.devMaps';
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+/** May a ?map= link open a map that is not open at launch? */
+export function devMapAccess(loc = null, flag = null, preview = false) {
+  if (preview === true || flag === '1') return true;
+  return !!loc && loc.protocol === 'http:' && LOOPBACK.has(loc.hostname);
+}
+/**
+ * The map to play, as mapFromSearch, but a link to a map that is not open
+ * at launch is followed only with development access (devMapAccess);
+ * otherwise the player's stored launch map or the default plays.
+ */
+export function pickMap(search = '', stored = null, dev = false) {
+  const id = mapFromSearch(search, stored);
+  if (dev || isLaunchMap(id)) return id;
+  return isLaunchMap(stored) ? stored : DEFAULT_MAP;
+}
+
 // The city of a map id, built from its own data chunk (the data is
 // bundled with the game and fetched from the page's own origin, never
 // from elsewhere): null for the island (createGame generates it), a

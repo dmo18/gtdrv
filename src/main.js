@@ -4,7 +4,7 @@ import { startFleetStreaming } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
-import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
+import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
@@ -138,9 +138,20 @@ function migrateStoredMap() {
   }
 }
 
+// A ?map= link opens an unfinished map only for testing (world/maps.js devMapAccess).
+function chosenMap() {
+  let flag = null;
+  try {
+    flag = localStorage.getItem(DEV_MAPS_KEY);
+  } catch {
+    // no storage: no flag
+  }
+  return pickMap(location.search, storedMap(), devMapAccess(location, flag, typeof __PREVIEW__ !== 'undefined' && __PREVIEW__));
+}
+
 async function loadCity() {
   migrateStoredMap();
-  const id = mapFromSearch(location.search, storedMap());
+  const id = chosenMap();
   if (id === 'island') return null;
   try {
     return await loadMapCity(id);
@@ -274,7 +285,7 @@ async function startUp() {
     /* blocked storage: the default */
   }
   startFleetStreaming(VEHICLE_SPECS.sedan);
-  const baseTextures = mapFromSearch(location.search, storedMap()) !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
+  const baseTextures = chosenMap() !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
   const city = await loadCity();
   const mapId = (city && city.mapId) || 'island';
