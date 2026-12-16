@@ -254,6 +254,7 @@
         talk: !!(g.adventures && g.adventures.talkTarget), jobOffer: g.jobs ? g.jobs.offer : null, job: g.jobs ? g.jobs.active : null,
         jobResult: g.jobs && g.jobs.lastResult ? { ok: g.jobs.lastResult.ok, id: g.jobs.lastResult.id, medal: g.jobs.lastResult.medal } : null,
         shopPrompt: g.interiors ? g.interiors.prompt : null, inside: g.interiors ? g.interiors.inside : '', panel: g.interiors ? g.interiors.panelOpen : false,
+        advSeen: g.explore && g.explore.state ? g.explore.state.adventures.seen.slice() : [],
         hiddenPrompt: g.hiddenSpots ? g.hiddenSpots.prompt : null, secrets: g.secrets ? g.secrets.count() : 0,
         paused: !!g.paused, fuel: g.progress.fuel ? g.progress.fuel.level : null, fuelView: g.fuel && g.fuel.view ? g.fuel.view() : null,
       };

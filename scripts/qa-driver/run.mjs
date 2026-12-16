@@ -380,8 +380,10 @@ async function visit(sess, a, kind, bearing, ctx, seed) {
       await closeMenus(page);
     }
   } else if (kind === 'adventure') {
-    cov.reacted = s.talk;
-    if (cov.reacted) {
+    // A talker offers TALK; a sign or a garage giver is heard by coming by (the adventure becomes seen).
+    cov.reacted = t.type === 'talker' ? s.talk : s.talk || s.advSeen.includes(t.id);
+    cov.note = 'giver ' + t.type;
+    if (s.talk) {
       const r = await tapControl(page, '.rw-a-talk', 'TALK');
       ctx.extra = r.finds;
       await step(page, 4);
