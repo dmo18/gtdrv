@@ -2,7 +2,7 @@
   "_doc": "Integration QA groups. Each unit test file is counted in the first group whose list names it; files named nowhere fall into 'other'. Add new test files here so the report shows them in the right row. Read by scripts/qa/report.mjs.",
   "groups": [
     { "id": "launch", "title": "South Beach launch restrictions", "files": ["launch-region", "launch", "launch-title", "maps", "travel", "travel-nostorage", "southbeach", "sbbeach", "sbfronts", "sbkit", "sblandmarks", "sbstyle", "regions"] },
-    { "id": "content", "title": "Accessible content and reward paths", "files": ["access", "regioncontent", "adventures", "garages", "garage", "secrets", "hiddenspots", "explore", "authored", "rewards", "daily", "records", "turf", "encounters", "storychaind", "chainc", "chaine", "chainf", "markers-matrix", "courses", "stunts"] },
+    { "id": "content", "title": "Accessible content and reward paths", "files": ["earned-only", "access", "regioncontent", "adventures", "garages", "garage", "secrets", "hiddenspots", "explore", "authored", "rewards", "daily", "records", "turf", "encounters", "storychaind", "chainc", "chaine", "chainf", "markers-matrix", "courses", "stunts"] },
     { "id": "saves", "title": "Save migrations and testing profile", "files": ["save", "oldsaves", "badsaves", "sbmigrate", "saves-records", "about"] },
     { "id": "economy", "title": "Shared fuel and economy", "files": ["fuel", "wallet", "score", "sidejobs", "jobs", "service", "servicecalls", "custom", "tuning", "tuning-system"] },
     { "id": "showroom", "title": "Showroom correctness and resource release", "files": ["shop", "shopnav", "shopsigns", "carcard", "specialty", "uikit", "hudsize", "thumb"] },
