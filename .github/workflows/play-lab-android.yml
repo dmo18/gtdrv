@@ -1,7 +1,10 @@
 name: Play Lab Android
 on:
   push:
-    branches: ['play-lab/mobile', 'ccr-ab955321-f0bcru']
+    # Not the default branch: every website checkpoint bumps the version, and a
+    # six-phone matrix per checkpoint would hold the runners the publish needs.
+    # Dispatch this workflow (with suites) on the candidate instead.
+    branches: ['play-lab/mobile']
     paths:
       - 'android/native/version.properties'
       - '.github/workflows/play-lab-android.yml'
