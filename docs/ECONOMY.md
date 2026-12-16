@@ -54,12 +54,13 @@ Findings:
 | Tuning and kits | unchanged | unchanged | level 1 is 11 minutes of typical play, level 5 is 109 |
 
 Added:
-- Prices for the v5 models and the premium collection (Tidewinder, Night Heron, Sunchaser). The seven v5 cars the 0.58
-  showroom sells (PR #129) are listed. The rest and the premium collection are in `UNLISTED`, so
-  the showroom list is unchanged until the showroom work and the owner add them. Lab models still need promotion
-  approval.
-- The premium collection opens with points, or with optional videos: `VIDEO_UNLOCK`, 7 to 10 videos at 5 a day, and
-  the progress is kept across days. Story grants still work, and an owned car is never charged again.
+- Prices for the v5 models. The seven the 0.58 showroom sells (PR #129) are listed; the rest are in `UNLISTED`.
+- Sunchaser, Tidewinder and Night Heron are achievement rewards only (owner decision, 2026-12-16). They have no
+  price and no video path. `core/rewardcars.js` reports progress toward each from the adventure that awards it (the
+  South Beach one when there is one) or a story grant, for the showroom's locked preview.
+- Optional video unlocks (`VIDEO_KEYS`) go to advanced cars (Causeway XL, Ember 428, Voltline GT, Keyrunner) and to
+  the Pearl, Chrome and Gold wheels looks. Each takes 2 to 10 videos at 5 a day, its progress is kept across days,
+  and the points price always works too.
 - Medal looks (Pearl, Chrome, Gold wheels) can also be bought. Medals still open them free. Candy stays a gold-medal
   prize.
 - Ammo reserves (`core/ammo.js`), for the player only. Reloads draw from the reserve, and one-round weapons use one
@@ -80,7 +81,8 @@ Added:
 ## Interface for presentation (stable)
 
 - `game.wallet.offer(key, out?)` returns `{ key, kind, price, state: owned|free|affordable|short|locked, short, lock,
-  videos: {need, have}|null }`.
+  videos: {need, have}|null, earn }`. `earn` is set only for the three achievement cars, as
+  `{ id, name, done, total, earned, text }`; otherwise it is null.
 - `game.wallet.purchase(key)` (also `buy`) returns a BUY_ code.
 - `game.wallet.videoUnlock(key)` and `game.wallet.doubleReward(claim, points)` return a Promise of an AD_ code
   (`limit`, `claimed` and `owned` included).

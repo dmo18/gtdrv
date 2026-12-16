@@ -269,7 +269,7 @@ export function createWallet(game, uiRoot) {
   const ledger = game.adLedger || (game.adLedger = createRewardLedger());
   const videoBlocked = () => !!game.testMode || !game.ads || (game.player && game.player.wanted > 0);
   // Open by a medal or story reward (systems/custom.js sets game.custom.opensKey).
-  const ctx = { ads: null, open: (key) => !!(game.custom && game.custom.opensKey && game.custom.opensKey(key)) };
+  const ctx = { ads: null, ex: null, granted: null, open: (key) => !!(game.custom && game.custom.opensKey && game.custom.opensKey(key)) };
   const sys = {
     name: 'wallet',
     game,
@@ -277,11 +277,15 @@ export function createWallet(game, uiRoot) {
     /** The shop state of one key (core/offers.js). `out` is reused when given. */
     offer(key, out = null) {
       ctx.ads = adsOf(game);
+      ctx.ex = game.explore && game.explore.state ? game.explore.state : null;
+      const st = game.progress && game.progress.story;
+      ctx.granted = st && Array.isArray(st.granted) ? st.granted : null;
       return offerFor(wal(), total(), key, ctx, out);
     },
     purchase,
     /**
-     * One optional video toward a premium item (VIDEO_UNLOCK). The item is
+     * One optional video toward an advanced car or a look (VIDEO_UNLOCK;
+     * never the three achievement cars, which only play earns). The item is
      * owned when enough videos are done; an owned item never shows another.
      * Resolves with an AD_ code, or 'owned'.
      */
@@ -289,7 +293,7 @@ export function createWallet(game, uiRoot) {
       const w = wal();
       const need = Object.prototype.hasOwnProperty.call(VIDEO_UNLOCK, key) ? VIDEO_UNLOCK[key] : 0;
       if (!w || !need) return Promise.resolve(AD_OFF);
-      if (owns(w, key)) return Promise.resolve('owned');
+      if (owns(w, key) || ctx.open(key)) return Promise.resolve('owned');
       return watchForReward(ledger, game.ads, 'unlock', () => {
         const a = adsOf(game);
         const n = Math.min(need, (a.unlock[key] | 0) + 1);

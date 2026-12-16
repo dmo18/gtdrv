@@ -3,6 +3,7 @@
 // can afford it, or what still opens it. Presentation reads this; the
 // purchase itself is core/wallet.js buy. Pure: runs in node tests.
 import { priceOf, owns, balance, isFree, ownable, VIDEO_UNLOCK, GRANT_ONLY } from './wallet.js';
+import { isRewardCarKey, rewardProgress, rewardLock } from './rewardcars.js';
 
 export const OWNED = 'owned', FREE_ITEM = 'free', AFFORDABLE = 'affordable', SHORT = 'short', LOCKED = 'locked';
 
@@ -15,12 +16,26 @@ export const kindOf = (key) => {
 /**
  * The offer for `key`. `total` is the lifetime score. ctx (optional):
  * { ads (progress.ads, for video unlock progress), open(key) (true when a
- * medal or story reward already opens it, e.g. a medal finish) }.
- * Fills and returns `out` ({ key, kind, price, state, short, lock, videos }).
+ * medal or story reward already opens it, e.g. a medal finish), ex (the
+ * explore state), granted (the story's granted reward ids) }.
+ * Fills and returns `out` ({ key, kind, price, state, short, lock, videos, earn }).
+ * `earn` is set only for the three achievement cars (core/rewardcars.js):
+ * { id, name, done, total, earned, text }; they are never priced or sold.
  */
 export function offerFor(w, total, key, ctx = null, out = null) {
-  const o = out || { key: '', kind: '', price: 0, state: LOCKED, short: 0, lock: '', videos: null };
+  const o = out || { key: '', kind: '', price: 0, state: LOCKED, short: 0, lock: '', videos: null, earn: null };
   o.key = key;
+  if (isRewardCarKey(key)) {
+    o.kind = 'car';
+    o.price = 0;
+    o.short = 0;
+    o.videos = null;
+    o.earn = rewardProgress(key, ctx ? ctx.ex : null, ctx ? ctx.granted : null, o.earn || undefined);
+    o.state = o.earn.earned ? OWNED : LOCKED;
+    o.lock = o.earn.earned ? '' : rewardLock(o.earn);
+    return o;
+  }
+  o.earn = null;
   o.kind = kindOf(key);
   o.price = priceOf(key);
   o.short = 0;

@@ -9,9 +9,12 @@ import {
 } from '../src/core/rewarded.js';
 import { offerFor, OWNED, FREE_ITEM, AFFORDABLE, SHORT, LOCKED } from '../src/core/offers.js';
 import {
-  PRICES, MEASURED, POINTS_PER_MINUTE, VIDEO_UNLOCK, PREMIUM, UNLISTED, defaultWallet, balance, owns, buy, BUY_POOR, BUY_OK,
+  PRICES, MEASURED, POINTS_PER_MINUTE, VIDEO_UNLOCK, VIDEO_KEYS, UNLISTED, ownable, defaultWallet, balance, owns, buy, BUY_POOR, BUY_OK,
 } from '../src/core/wallet.js';
 import { CAR_IDS } from '../src/core/shopstock.js';
+import { REWARD_CAR_KEYS, rewardProgress } from '../src/core/rewardcars.js';
+import { defaultExplore } from '../src/core/explore.js';
+import { ADVENTURE_DEFS, REWARD_CARS } from '../src/world/adventures.js';
 import { refillPrice, FULL_RANGE_M } from '../src/core/fuel.js';
 import { defaultAmmo, sanitizeAmmo, stepAmmo, refillCost, AMMO_MAX, AMMO_START, PISTOL_FLOOR, FLOOR_EVERY } from '../src/core/ammo.js';
 import { createArms, tryUse, stepArms, startReload, reloadRefusal, USE_OK, USE_NO, OUT_OF_AMMO, WEAPONS } from '../src/core/weapons.js';
@@ -58,8 +61,10 @@ test('economy: prices follow the measured rates; casual play affords fuel withou
   assert.ok(full <= 0.3 * MEASURED.casual * tankMin, `full refill ${full} vs casual tank earnings ${Math.round(MEASURED.casual * tankMin)}`);
   // A tank lasts within the approved pilot window at the measured hard-driving pace, a bit longer cruising.
   assert.ok(FULL_RANGE_M / MEASURED.spiritedMetersPerMin >= 15 && tankMin <= 23);
-  // Premium items: points or videos, never a dead end.
-  for (const k of PREMIUM) assert.ok(PRICES[k] > 0 && VIDEO_UNLOCK[k] >= 1 && VIDEO_UNLOCK[k] <= 12, k);
+  // Video unlocks: advanced cars and looks, each also sold for points.
+  for (const k of VIDEO_KEYS) assert.ok(PRICES[k] > 0 && VIDEO_UNLOCK[k] >= 1 && VIDEO_UNLOCK[k] <= 12, k);
+  // The three achievement cars: no price, no video, not ownable through the wallet (owner decision).
+  for (const k of REWARD_CAR_KEYS) assert.ok(!(k in PRICES) && !(k in VIDEO_UNLOCK) && !ownable(k), k);
   // Unlisted cars stay out of the showroom list until the showroom and the owner add them.
   for (const k of UNLISTED) assert.ok(!CAR_IDS.includes(k.slice(4)), k);
 });
@@ -74,8 +79,9 @@ test('offers: owned, free, affordable, short and locked', () => {
   assert.equal(offerFor(w, 0, 'outfit-gold').state, LOCKED);
   assert.equal(offerFor(w, 0, 'outfit-gold').lock, 'A story reward');
   assert.equal(offerFor(w, 0, 'car-nope').state, LOCKED);
-  const reuse = offerFor(w, 0, 'car-sunchaser', { ads: { unlock: { 'car-sunchaser': 3 } } });
-  assert.deepEqual(reuse.videos, { need: VIDEO_UNLOCK['car-sunchaser'], have: 3 });
+  const reuse = offerFor(w, 0, 'car-keyrunner', { ads: { unlock: { 'car-keyrunner': 3 } } });
+  assert.deepEqual(reuse.videos, { need: VIDEO_UNLOCK['car-keyrunner'], have: 3 });
+  assert.equal(reuse.earn, null);
   assert.equal(offerFor(w, 0, 'car-compact', null, reuse), reuse, 'out is reused');
   assert.equal(reuse.videos, null);
   w.owned.push('car-compact');
@@ -201,7 +207,7 @@ test('ammo system: insufficient points refuse, points refill, one video fills ev
 
 test('videos: unlocks count toward premium cars, double rewards pay spendable points only, wanted blocks', async () => {
   const g = fakeGame({ ads: createFakeAds() });
-  const key = PREMIUM[0];
+  const key = 'car-keyrunner';
   const need = VIDEO_UNLOCK[key];
   let shown = 0;
   for (let d = 0; shown < need; d++) {
@@ -267,8 +273,47 @@ test('testing profile: no reserve on the arms, no videos, no ad accounting', asy
   g.ammo.fixedUpdate(DT);
   assert.ok(!g.player.walker.arms.reserve);
   assert.equal(await g.ammo.refillWithVideo(), AD_OFF);
-  assert.equal(await g.wallet.videoUnlock(PREMIUM[0]), AD_OFF);
+  assert.equal(await g.wallet.videoUnlock('car-keyrunner'), AD_OFF);
   assert.equal(await g.fuel.refillWithVideo(), AD_OFF);
   assert.deepEqual(g.progress.ads, defaultAds());
   assert.equal(g.ads.shown.length, 0);
+});
+
+test('achievement cars: locked with progress, owned once earned, never sold or opened by a video', async () => {
+  const g = fakeGame({ ads: createFakeAds() });
+  g.progress.score.total = 1e7;
+  for (const key of REWARD_CAR_KEYS) {
+    const o = g.wallet.offer(key);
+    assert.equal(o.state, LOCKED, key);
+    assert.equal(o.price, 0);
+    assert.equal(o.videos, null);
+    assert.ok(o.earn && o.earn.total >= 1 && o.earn.done === 0 && !o.earn.earned, key);
+    assert.match(o.lock, /^Finish .+ in South Beach$/);
+    assert.equal(g.wallet.buy(key), 'unknown', 'never sold');
+    assert.equal(await g.wallet.videoUnlock(key), AD_OFF, 'never a video');
+  }
+  assert.equal(g.ads.shown.length, 0);
+  // progress through the explore state, then earned
+  const ex = defaultExplore();
+  g.explore = { state: ex };
+  const key = REWARD_CAR_KEYS[0];
+  const def = ADVENTURE_DEFS.find((d) => d.id === g.wallet.offer(key).earn.id);
+  assert.equal(REWARD_CARS[def.id], key.slice(4));
+  if (def.steps.length > 1) {
+    ex.adventures.step[def.id] = 1;
+    const o = g.wallet.offer(key);
+    assert.deepEqual([o.earn.done, o.earn.total, o.state], [1, def.steps.length, LOCKED]);
+    assert.equal(o.earn.text, def.name + ': 1 of ' + def.steps.length + ' steps');
+  }
+  ex.adventures.done.push(def.id);
+  assert.equal(g.wallet.offer(key).state, OWNED);
+  assert.equal(g.wallet.offer(key).earn.text, 'Earned');
+  // a story grant earns it too
+  g.progress.story = { granted: [REWARD_CAR_KEYS[1]] };
+  assert.equal(g.wallet.offer(REWARD_CAR_KEYS[1]).state, OWNED);
+  assert.equal(rewardProgress('car-keyrunner', ex), null);
+  // a save from this branch's earlier builds: an owned or video-progress achievement car is dropped from the wallet
+  const p = sanitizeProgress({ version: 4, score: { total: 10 }, wallet: { grant: 0, spent: 0, owned: ['car-sunchaser', 'car-compact'] }, ads: { unlock: { 'car-sunchaser': 4, 'car-keyrunner': 2 } } });
+  assert.deepEqual(p.wallet.owned, ['car-compact']);
+  assert.deepEqual(p.ads.unlock, { 'car-keyrunner': 2 });
 });
