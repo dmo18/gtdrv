@@ -12,6 +12,7 @@ import { createBoat } from '../../src/entities/boat.js';
 import { createAircraft } from '../../src/entities/aircraft.js';
 import { findRespawnSpot } from '../../src/core/respawn.js';
 import { LAB_CRAFT } from '../../src/render/labcraft.js';
+import { horizonLife } from '../../src/world/beachlife.js';
 import { loadCrafts, setCraftsOff } from '../../src/render/craftmodels.js';
 
 const G = () => window.__rw;
@@ -94,6 +95,8 @@ function report() {
 }
 
 window.__lab = {
+  // Horizon ships with the shore point in front of each (gameplay.mjs --horizon).
+  horizon: () => { const c = G().city, S = c && c.beachStrip; return S ? horizonLife(c).filter((it) => it.k === 'ship').map((it) => ({ ...it, shore: S.shoreX(Math.max(S.z0, Math.min(S.z1, it.z))) })) : []; },
   ready: () => !!(G() && G().loop && G().loop.running),
   start() {
     const g = G();

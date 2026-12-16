@@ -330,7 +330,8 @@
    },
    "drawLimit": 5,
    "wheelStyle": "stock",
-   "doors": 4
+   "doors": 4,
+   "hoodTrim": false
   },
   "targets": {
    "deck": [

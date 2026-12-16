@@ -55,8 +55,12 @@ export function measureParts(parts) {
   let belt = (Number.isFinite(beltY) ? beltY : gTop) - .019;
   if (Number.isFinite(deck)) belt = Math.min(belt, deck - .1);
   belt = r(belt);
+  // Hood height on the centre line halfway between windscreen base and nose.
+  const hx = (gMax + maxX) / 2;
+  let hood = -Infinity;
+  for (let i = 0; i < body.length; i += 3) if (Math.abs(body[i] - hx) < .05 && Math.abs(body[i + 2]) < .3) hood = Math.max(hood, body[i + 1]);
   const height = r(maxY);
-  const out = {length: r(length), width: r(maxZ * 2), height, sill: r(minY), belt, deck: Number.isFinite(deck) ? r(deck) : null, cabin};
+  const out = {length: r(length), width: r(maxZ * 2), height, sill: r(minY), belt, deck: Number.isFinite(deck) ? r(deck) : null, hood: r(hood), cabin};
   const [rear, b, f, screen] = cabin, L = length / 2;
   out.ratios = {hood: r((L - screen) / length), deck: r((rear + L) / length), roof: r((f - b) / length),
     greenhouse: r((height - belt) / height), stance: r(maxZ * 2 / height)};

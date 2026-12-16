@@ -34,10 +34,10 @@ for (const id of ids) {
   copies.push([info.output,target]);
   // The game renderer (src/render/carbody.js LAB_FLEET loop) styles only these lab chassis.
   // Fitted candidates of other production chassis (midsize, crewcab, sunchaser,
-  // tidewinder, nightheron) are drawn in a trial copy only, on the nearest lab
+  // tidewinder, nightheron, crossover, minivan, van) are drawn in a trial copy only, on the nearest lab
   // chassis the game already styles (the mesh keeps its own fitted size).
   // Promoting them into the game needs renderer, handling and sound support first.
-  const TRIAL_BASE={midsize:'sedan',nightheron:'sedan',crewcab:'pickup',tidewinder:'pickup',sunchaser:'muscle'};
+  const TRIAL_BASE={midsize:'sedan',nightheron:'sedan',crewcab:'pickup',tidewinder:'suv',sunchaser:'muscle',crossover:'suv',minivan:'suv',van:'suv'};
   const base=process.env.PROMOTE_TRIAL&&TRIAL_BASE[cfg.chassis]||cfg.chassis;
   if(!['sports','muscle','suv','sedan','police','pickup','compact'].includes(base)) throw new Error(id+': chassis '+cfg.chassis+' needs game renderer support before promotion (src/render/carbody.js)');
   fleet[id] = {base,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
