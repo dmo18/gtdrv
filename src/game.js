@@ -21,6 +21,8 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
+import { trackedMaterialCount } from './render/vehiclemats.js';
+import { scratchPooledBytes } from './render/meshbuilder.js';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
@@ -519,6 +521,19 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   };
   // Test hook: put a fresh car on the map and keep it from being swept away.
   game.debug = {
+    // Fill of the bounded caches the soak's heap samples watch (scripts/soak.mjs LAB_CACHES).
+    caches() {
+      const st = game.cityMesh && game.cityMesh.userData && game.cityMesh.userData.stream;
+      const L = st && st.lotLayer ? st.lotLayer() : null;
+      return {
+        vehicleMaterials: trackedMaterialCount(),
+        scratchMB: +(scratchPooledBytes() / 1048576).toFixed(1),
+        dressedLots: L && L.cache && L.cache.size ? L.cache.size() : null,
+        lotShapesKept: L ? L.stats.kept : null,
+        lotCells: L ? L.stats.cells : null,
+        vehicles: game.vehicles.length,
+      };
+    },
     spawnCar(specId, x, z, heading = 0) {
       // 'swat': the SWAT unit's armored truck (its own spec on the SUV chassis).
       const unit = specId === 'swat' ? SWAT_SPEC : null;

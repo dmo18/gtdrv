@@ -24,3 +24,15 @@ Short log to survive context resets. Newest last.
   a2c1e7a), so effects' releaseVehicleMesh never ran. Fix: removeVehicle releases via
   kinds.car.releaseMesh before dropping the mesh; garages repaint releases the old mesh too.
   Test: vehicle-continuity "a damaged car gives back its own paint...".
+- Rerun 49721743733 (cb52a2b): soak +21.4% final usedSize (100.2 MB @3009 vs 82.5 @313), 0 errors,
+  no stall. Own paints now released (own materials 1->2, 75->78 vs 32->146, 108->226 before).
+  NET growth by path 600->3000 (/tmp net diff, snapshot bytes 13.4 MB): lot dress cache 7.0 MB
+  (lots.js, capped DRESS_CACHE_MAX 4096 lots), meshbuilder scratch pools 6.2 MB (capped 24 MB,
+  external, not in usedSize), fade twins of shared paints 3.8 MB (envUsers: up to 7 twins + shell
+  per paint key; keys are finite spec colors, 45->70 keys), lot collision shapes 3.6 MB (capped
+  LOT_KEEP_SHAPES 24000). All bounded; still filling at 3000 s, so the 313 s baseline metric
+  stays above 10%. Added debug.caches() + LAB_CACHES log line to prove where they plateau.
+- Traffic rerun (75 min ok): seed 1 fails 4 (sidewalk: solstice+suv 'other' at Ocean Dr
+  (4953,-117)/(4943,-66) again, police (4197,-2237); median police (4803,-1640)); seed 2 fails 2
+  (sidewalk lot crewcab (3970,647), police (3902,-225)). The solstice/suv spot repeats in both
+  seeds: a fixed placement, not traffic; not the showroom (South Beach has none).
