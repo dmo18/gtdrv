@@ -1034,6 +1034,10 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
   }
   const lotAt = lot && city && typeof city.lotAt === 'function' ? city.lotAt : null;
   const typeAt = lotAt ? null : city && typeof city.lotTypeAt === 'function' ? city.lotTypeAt : null;
+  // The ground is attached here (as fillCollision does): the bays' answer must not depend on
+  // which ran first, or the drawn lot cars and the collision world's would differ.
+  if (city && city.edges && city.nodes && typeof city.surfaceAt !== 'function') attachGround(city);
+  const surfAt = city && typeof city.surfaceAt === 'function' ? city.surfaceAt : null;
   let k = 0;
   for (let q = 0; q < feats.length; q++) {
     const f = feats[q];
@@ -1049,6 +1053,11 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
       const bx = f.x + ca * o, bz = f.z + sa * o;
       ROOM.f = BAY_REACH;
       ROOM.b = BAY_REACH;
+      // A bay whose own strip lies on a street's sidewalk, median or road (a lot box that
+      // reaches over a slip road's island, South Beach (3969.7, 646.8)): no car. The ends
+      // below only look along the car's axis, so a car beside such a strip stood on it.
+      // Only the bays by the lot's box edge are asked (surfaceAt is dear; the street is outside).
+      if (surfAt && lot && Math.min(bx - lot.x0, lot.x1 - bx, bz - lot.z0, lot.z1 - bz) < BAY_EDGE && bayOnStreet(surfAt, bx, bz, ax, az, ca, sa)) { fwd[k] = back[k] = 0; continue; }
       for (let m = 0; m < ROOM_SOL.length && ROOM.f > 0; m++) {
         const sh = ROOM_SOL[m];
         if (sh.kind === 0) roomBox(bx, bz, ax, az, ca, sa, (sh.x0 + sh.x1) / 2, (sh.z0 + sh.z1) / 2, (sh.x1 - sh.x0) / 2, (sh.z1 - sh.z0) / 2, 0, 1, BAY_SIDE);
@@ -1101,6 +1110,18 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
   ROOM_SOL.length = 0;
 }
 const ROOM = { f: 0, b: 0 };
+// The bay's car strip (its middle, and 0 and 2.2 m each way along the car's axis at
+// BAY_SIDE - 0.1 each side of its center line) touches street ground (ground.js surfaceAt: 1 road, 2 sidewalk, 3 median).
+const BAY_EDGE = 4; // m: a bay center this near the lot box's edge is checked
+function bayOnStreet(surfAt, bx, bz, ax, az, rx, rz) {
+  const sw = BAY_SIDE - 0.1;
+  for (let e = -2.2; e <= 2.2 + 1e-6; e += 2.2) {
+    for (let t = -1; t <= 1; t += 2) {
+      if (surfAt(bx + ax * e + rx * t * sw, bz + az * e + rz * t * sw) !== 0) return true;
+    }
+  }
+  return surfAt(bx, bz) !== 0;
+}
 const PAVE_PAD = 0.4;
 // A box (center cx, cz; half extents ex, ez along its axes (c, s) and
 // (-s, c): s = 0, c = 1 for a box along the world axes) against the bay at
