@@ -86,6 +86,7 @@ function sideGlassMin(parts, maxZ) {
 //   roofRack  body structure standing above the glass over a run of the roof
 //   lightBar  red and blue lamps above the glass line
 //   bed       an open cargo bed: the centre line drops well below the belt behind the cab
+//             while the side walls stand above it (a low sedan trunk has no walls)
 //   spare     a tyre (rubber class) carried high on the tail
 //   box       'van' (closed full-height rear, no side glass behind the cab) or
 //             'truck' (a separate box behind the cab, taller than the cab glass)
@@ -93,12 +94,13 @@ export function probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt}
   const body = parts.body.attributes.position.array, cls = parts.body.attributes.aCls.array;
   const lamps = parts.lamps.attributes.position.array, col = parts.lamps.attributes.color.array;
   const length = maxX - minX;
-  let rx0 = Infinity, rx1 = -Infinity, bedTop = -Infinity, spare = 0, boxFront = -Infinity, boxFloor = Infinity;
+  let rx0 = Infinity, rx1 = -Infinity, bedTop = -Infinity, wallTop = -Infinity, spare = 0, boxFront = -Infinity, boxFloor = Infinity;
   const b0 = minX + length * .08, b1 = Math.min(gMin - .15, minX + length * .3);
   for (let i = 0, k = 0; i < body.length; i += 3, k++) {
     const x = body[i], y = body[i + 1], z = Math.abs(body[i + 2]);
     if (y > gTop + .03 && z < maxZ * .9) { rx0 = Math.min(rx0, x); rx1 = Math.max(rx1, x); }
     if (x > b0 && x < b1 && z < maxZ * .4) bedTop = Math.max(bedTop, y);
+    if (x > b0 && x < b1 && z > maxZ * .8) wallTop = Math.max(wallTop, y);
     if (cls[k] === 5 && x < minX + .3 && y > .55) spare++;
     if (y > gTop + .1) boxFront = Math.max(boxFront, x);
   }
@@ -129,7 +131,7 @@ export function probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt}
   return {
     roofRack: !tall && rx1 - rx0 > .8 && maxY - gTop > .07, // roof rails alone stay under 7 cm
     lightBar: red > 8 && blue > 8,
-    bed: !box && b1 > b0 && bedTop < belt - .15,
+    bed: !box && b1 - b0 > .2 && Number.isFinite(bedTop) && bedTop < belt - .15 && wallTop > bedTop + .15,
     spare: spare > 20,
     box, ...(box === 'truck' ? {boxFront, boxFloor} : {}),
   };

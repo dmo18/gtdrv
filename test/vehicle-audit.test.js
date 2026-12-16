@@ -60,3 +60,12 @@ test('a car the game draws procedurally is held to its drawn style', () => {
   assert.deepEqual(compareCandidate(m({roofRack: true, spare: true}), m({bed: true}), 'tidewinder'), []);
   assert.ok(compareCandidate(m({spare: true}), m({bed: true}), 'tidewinder').some((i) => i.code === 'missing-equipment'));
 });
+
+test('a size jump on a trial-mapped chassis is a warning, elsewhere a failure', async () => {
+  const {trialChassis} = await import('../scripts/vehicle-lab/audit.mjs');
+  assert.ok(trialChassis().has('crossover') && !trialChassis().has('sedan'));
+  const shot = (o) => ({car: 'refresh-crossover', generated: true, hour: 13, tris: 900, source: 'generated-lod', ...o});
+  const r = {shots: [shot({level: 'near', asked: 'hero', size: [4.77, 1.7, 1.86]}), shot({level: 'medium', asked: 'medium', size: [4.76, 1.7, 2.1]})]};
+  assert.equal(checkLevels(r, new Set(['refresh-crossover'])).issues[0].level, 'warn');
+  assert.equal(checkLevels(r).issues[0].level, 'fail');
+});

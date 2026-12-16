@@ -145,7 +145,17 @@ export function compareCandidate(cand, prod, specId) {
 }
 
 /** Detail-level records from gameplay.mjs (report.json shots: car, generated, hour, level drawn, source, tris, size = [length, top, width]). */
-export function checkLevels(report) {
+// Chassis a trial can only draw on the nearest lab chassis (promote.mjs TRIAL_BASE):
+// their medium and distant levels take that base's reductions, so a size jump
+// there is a known trial limit (a warning), not a generator defect. Promotion of
+// these chassis needs renderer support first.
+export function trialChassis() {
+  const src = readFileSync(new URL('../asset-lab/promote.mjs', import.meta.url), 'utf8');
+  const m = src.match(/const TRIAL_BASE=\{([^}]*)\}/);
+  return new Set(m ? [...m[1].matchAll(/([a-z]+):/g)].map((x) => x[1]) : []);
+}
+
+export function checkLevels(report, trialIds = new Set()) {
   const issues = [], byCar = new Map();
   for (const s of report.shots || []) {
     if (!s.car) continue;
@@ -165,7 +175,7 @@ export function checkLevels(report) {
       if (!c.size || c === ref) continue;
       for (const [i, axis] of ['length', 'top', 'width'].entries()) {
         const d = Math.abs(c.size[i] - ref.size[i]) / ref.size[i];
-        if (d > .08) issues.push({level: 'fail', code: 'detail-transition', detail: `${key} ${name} ${axis} ${c.size[i]} m vs ${ref.size[i]} m at ${ref.level}`});
+        if (d > .08) issues.push({level: trialIds.has(key.split(' ')[0]) && key.includes('(generated)') ? 'warn' : 'fail', code: 'detail-transition', detail: `${key} ${name} ${axis} ${c.size[i]} m vs ${ref.size[i]} m at ${ref.level}`});
       }
     }
   }
@@ -201,7 +211,8 @@ async function main(argv) {
       result.candidates.push(row);
     }
   }
-  if (gameplay) result.levels = checkLevels(JSON.parse(readFileSync(gameplay, 'utf8')));
+  const trial = trialChassis(), trialIds = new Set(result.candidates.filter((r) => trial.has(r.spec)).map((r) => r.id));
+  if (gameplay) result.levels = checkLevels(JSON.parse(readFileSync(gameplay, 'utf8')), trialIds);
   const all = [...result.candidates.flatMap((r) => r.issues || []), ...(result.levels?.issues || [])];
   result.failures = all.filter((i) => i.level === 'fail').length;
   writeFileSync(join(out, 'audit.json'), JSON.stringify(result, null, 1));
