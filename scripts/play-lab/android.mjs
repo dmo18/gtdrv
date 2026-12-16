@@ -78,7 +78,10 @@ try {
         const focus = execFileSync('adb', ['shell', 'dumpsys window | grep mCurrentFocus'], { encoding: 'utf8' });
         if (!focus.includes('com.ssi18.palmjacked')) {
           report.dismissedWindow = focus.trim().slice(0, 200);
-          execFileSync('adb', ['shell', 'input', 'keyevent', 'KEYCODE_BACK']);
+          // An emulator app's "not responding" box (seen: the launcher) survives Back: stop that app.
+          const anr = focus.match(/Application Not Responding: ([\w.]+)/);
+          if (anr) execFileSync('adb', ['shell', 'am', 'force-stop', anr[1]]);
+          else execFileSync('adb', ['shell', 'input', 'keyevent', 'KEYCODE_BACK']);
           await page.waitForTimeout(1000);
         }
       }
@@ -122,7 +125,14 @@ try {
   const pidof = () => { try { return adb('shell', 'pidof', pkg).trim(); } catch { return ''; } };
   const fatals = () => { try { return (adb('logcat', '-d', '-b', 'crash').match(new RegExp('FATAL EXCEPTION[\\s\\S]{0,400}' + pkg.replace(/\./g, '\\.'), 'g')) || []).length; } catch { return 0; } };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // An emulator app's "not responding" box can cover the game at any time: stop the app it names.
+  function clearAnr() {
+    const focus = adb('shell', 'dumpsys window | grep mCurrentFocus');
+    const anr = focus.match(/Application Not Responding: ([\w.]+)/);
+    if (anr) { adb('shell', 'am', 'force-stop', anr[1]); (report.anrCleared ||= []).push(anr[1]); }
+  }
   async function nativeTap(selector) {
+    clearAnr();
     const at = await page.locator(selector).filter({ visible: true }).first().evaluate((el, inset) => {
       const r = el.getBoundingClientRect();
       return { x: Math.round((r.left + r.width / 2 + inset.x) * devicePixelRatio), y: Math.round((r.top + r.height / 2 + inset.y) * devicePixelRatio) };
@@ -192,6 +202,7 @@ try {
       await sleep(ms);
       adb('shell', 'am', 'start', '-n', activity);
       await sleep(3000);
+      clearAnr();
       const pid1 = pidof();
       const alive = await page.evaluate(() => 1).catch(() => 0);
       if (!alive) await relaunch(true);
@@ -205,6 +216,7 @@ try {
       const f0 = fatals(), pid0 = pidof();
       adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
       await sleep(3000);
+      clearAnr();
       const focus = adb('shell', 'dumpsys window | grep mCurrentFocus');
       let outcome = focus.includes(pkg) ? 'stayed in the game' : 'left the game';
       if (outcome === 'left the game') {
