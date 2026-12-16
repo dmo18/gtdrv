@@ -20,6 +20,7 @@ import { ensureUiTokens } from './tokens.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
+import { testModeOn, setTestMode } from '../core/testmode.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
@@ -85,6 +86,25 @@ function addHiddenReset(doc, parent, add, ver, onReset, storage) {
       off.textContent = 'Dev tools off';
     });
     devRow.appendChild(off);
+    // The testing profile (core/testmode.js): its own save with unlimited points and fuel and
+    // everything unlocked. The normal save is never touched; switching back finds it as it was.
+    const testing = testModeOn(storage);
+    add('div', 'rw-about-h', 'Testing profile', 'about-test-h');
+    add('p', 'rw-about-p', testing
+      ? 'You are in the testing profile: unlimited points and fuel, every vehicle unlocked, no videos. Your normal save is put aside, untouched.'
+      : 'A separate save for testing: unlimited points and fuel, every vehicle, weapon and outfit unlocked, no videos. Your normal save is put aside, untouched.', 'about-test-text');
+    const testRow = add('div', 'rw-about-resetrow', undefined, 'about-test-row');
+    const tb = doc.createElement('button');
+    tb.type = 'button';
+    tb.className = 'rw-about-reset';
+    tb.textContent = testing ? 'Back to my normal save' : 'Open the testing profile';
+    tb.dataset.role = 'about-test-toggle';
+    tb.addEventListener('click', () => {
+      tb.disabled = true;
+      setTestMode(storage, !testing);
+      if (typeof location !== 'undefined' && location.reload) location.reload();
+    });
+    testRow.appendChild(tb);
     add('div', 'rw-about-h', 'Full reset', 'about-reset-h');
     add('p', 'rw-about-p', 'Erase all progress, points, cars, records, photos and settings on this phone and start fresh, as on a first install. This cannot be undone.', 'about-reset-text');
     const row = add('div', 'rw-about-resetrow', undefined, 'about-reset-row');

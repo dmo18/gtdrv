@@ -5,12 +5,16 @@
 //
 //   balance = grant + lifetime score - spent
 //
-// No real money, no ads, nothing bought outside the game, nothing networked.
+// No real money and nothing networked. Rewarded videos (core/rewarded.js) are
+// optional shortcuts that a points price always matches.
 // Pure: runs in node tests.
 
-// A new game (and an older save, once) starts with this many points, so
-// everything can be bought. One constant, to lower later.
-export const START_POINTS = 1000000000;
+// A new game starts with no spendable points (docs/SOUTH_BEACH_LAUNCH.md 2):
+// points are earned by play. The three starter cars are owned from the start
+// (STARTER_CARS, in FREE). LEGACY_GRANT is the pre-release allowance every
+// wallet used to start with; sanitizeWallet takes it back once (see there).
+export const START_POINTS = 0;
+export const LEGACY_GRANT = 1000000000;
 export const MAX_GRANT = 2000000000;
 export const MAX_OWNED = 200;
 
@@ -54,8 +58,11 @@ export const PRICES = {
 };
 // What a job should pay (3 to 6 minutes of normal play); jobs (D5) read this.
 export const JOB_PAY = { min: minutes(3), max: minutes(6) };
+// The three basic free vehicles (launch plan 2): sedan, SUV and pickup.
+// The showroom still lists them; taking delivery costs nothing.
+export const STARTER_CARS = ['car-sedan', 'car-suv', 'car-pickup'];
 // Owned from the start and never sold: the player always has something in hand.
-export const FREE = ['weapon-wrench', 'outfit-street'];
+export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
 // Story things that no shop sells (docs/DESIGN_PLAY.md 3.3, owner decision 1):
 // the story hands them over (grantOwned), they are never priced or bought.
 // The outfits are core/shopstock.js STORY_OUTFITS (a test keeps the two lists one).
@@ -83,12 +90,22 @@ export function defaultWallet() {
   return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '' };
 }
 
-/** Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet. */
+/**
+ * Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet.
+ * Save migration (launch plan 2): a wallet still holding the pre-release
+ * LEGACY_GRANT loses it once. What was granted on top of it (gifts, refunds)
+ * stays, everything owned stays, and `spent` restarts at 0, because what was
+ * bought was paid from the allowance: the balance becomes exactly the points
+ * the player earned (lifetime score plus gifts). Lifetime score, records and
+ * medals are untouched. A migrated wallet is below LEGACY_GRANT, so this runs once.
+ */
 export function sanitizeWallet(raw, total = 0) {
   const w = defaultWallet();
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return w;
   if (own(raw, 'grant') && isNum(raw.grant)) w.grant = whole(raw.grant, MAX_GRANT);
-  w.spent = Math.min(whole(raw.spent, MAX_GRANT * 2), w.grant + whole(total, MAX_GRANT));
+  const legacy = w.grant >= LEGACY_GRANT;
+  if (legacy) w.grant -= LEGACY_GRANT;
+  w.spent = legacy ? 0 : Math.min(whole(raw.spent, MAX_GRANT * 2), w.grant + whole(total, MAX_GRANT));
   if (Array.isArray(raw.owned)) {
     const n = Math.min(raw.owned.length, 2000);
     for (let i = 0; i < n && w.owned.length < MAX_OWNED; i++) {

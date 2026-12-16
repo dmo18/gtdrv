@@ -34,6 +34,8 @@ import { createRadio } from './systems/radio.js';
 import { createPeds } from './systems/peds.js';
 import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
+import { testModeOn, profileStorage } from './core/testmode.js';
+import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
 import { planFronts } from './world/sbfronts.js';
@@ -598,6 +600,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   } catch {
     storage = null;
   }
+  // The testing profile (hidden About tools, core/testmode.js): its own keys, the normal save untouched.
+  game.testMode = testModeOn(storage);
+  if (game.testMode) storage = profileStorage(storage);
   game.economy = game.addSystem(createEconomy(game, storage));
   game.session = game.addSystem(createSession(game, storage));
   yield { label: 'Placing traffic', pct: 60 };
@@ -669,6 +674,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.score = game.addSystem(createScore(game));
   game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
+  game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
   game.jobs = game.addSystem(createJobs(game, uiRoot)); // SB:D5 (after score, wallet and police: it pays and reads the heat)
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
@@ -886,6 +892,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.flight = createFlightProbe(game);
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
+  registerFuelScreen(game);
 
   // --- Simulation step. ---
   // A crash between two crafts: the event once per contact episode

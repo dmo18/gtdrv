@@ -83,6 +83,8 @@ try {
       g.setPlayerMode('foot');
     }
     // Weapons are locked until bought (owner decision, D3): buy the pistol first, as a player would.
+    // A new game holds no points since the launch plan: give the harness some, as earned play would.
+    if (g.progress && g.progress.wallet) g.progress.wallet.grant += 100000;
     if (g.wallet && g.wallet.buy) g.wallet.buy('weapon-pistol');
     for (let i = 0; i < 30; i++) g.step(1 / 60);
     g.draw(1, 0);

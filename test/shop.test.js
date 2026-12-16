@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import {
   SHOP_IDS, SHOPS, GREETING_MAX, ARMOR_SOLD, CAR_PAINTS, CAR_IDS, OUTFITS, shopItems, carDeal, outfitDeal, outfitLook, wornOutfit, panelView,
 } from '../src/core/shopstock.js';
-import { defaultWallet, sanitizeWallet, balance, owns, carKey, outfitKey, isFree, PRICES, START_POINTS, BUY_OK, BUY_OWNED, BUY_POOR } from '../src/core/wallet.js';
+import { defaultWallet, sanitizeWallet, balance, owns, carKey, outfitKey, isFree, PRICES, BUY_OK, BUY_OWNED, BUY_POOR } from '../src/core/wallet.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { resolveLook } from '../src/render/personmesh.js';
+const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
 
 test('shops: three shops, one short greeting each, invented names', () => {
   assert.deepEqual(SHOP_IDS, ['showroom', 'gear', 'clothing']);
@@ -38,14 +39,14 @@ test('shops: every stock item has a price and a name', () => {
 });
 
 test('showroom: the balance drops by exactly the price, once', () => {
-  const w = defaultWallet();
+  const w = { ...defaultWallet(), grant: FUND };
   const price = PRICES['car-compact'];
   const r = carDeal(w, 0, 'compact', 3);
   assert.equal(r.result, BUY_OK);
   assert.equal(r.charged, price);
   assert.equal(r.deliver, true);
   assert.equal(r.color, CAR_PAINTS[3][1]);
-  assert.equal(balance(w, 0), START_POINTS - price);
+  assert.equal(balance(w, 0), FUND - price);
   assert.ok(owns(w, carKey('compact')));
   // again, in another paint: delivered for nothing
   const again = carDeal(w, 0, 'compact', 7);
@@ -53,7 +54,7 @@ test('showroom: the balance drops by exactly the price, once', () => {
   assert.equal(again.charged, 0);
   assert.equal(again.deliver, true);
   assert.equal(again.color, CAR_PAINTS[7][1]);
-  assert.equal(balance(w, 0), START_POINTS - price);
+  assert.equal(balance(w, 0), FUND - price);
   // a paint out of range reads as the first one; a car not on sale is refused
   assert.equal(carDeal(w, 0, 'sedan', 99).color, CAR_PAINTS[0][1]);
   assert.equal(carDeal(w, 0, 'police', 0).deliver, false);
@@ -73,6 +74,7 @@ test('showroom: not enough points buys nothing', () => {
 test('clothing: buy once, wear, change back; the save keeps both', () => {
   const p = defaultProgress();
   const w = p.wallet;
+  w.grant = FUND;
   assert.equal(wornOutfit(w), 'street');
   const r = outfitDeal(w, 0, 'beach');
   assert.deepEqual([r.result, r.charged, r.worn], [BUY_OK, PRICES['outfit-beach'], true]);
@@ -81,7 +83,7 @@ test('clothing: buy once, wear, change back; the save keeps both', () => {
   const back = sanitizeProgress(JSON.parse(JSON.stringify(p)));
   assert.equal(wornOutfit(back.wallet), 'beach');
   assert.ok(owns(back.wallet, outfitKey('beach')));
-  assert.equal(balance(back.wallet, 0), START_POINTS - PRICES['outfit-beach']);
+  assert.equal(balance(back.wallet, 0), FUND - PRICES['outfit-beach']);
   // the free street clothes go back on without a charge
   assert.deepEqual([outfitDeal(w, 0, 'street').result, wornOutfit(w)], [BUY_OWNED, 'street']);
   // an outfit that is not owned is never worn after a load
@@ -105,7 +107,7 @@ test('clothing: every outfit is a look the people mesh can build, on the same bo
 });
 
 test('panel: Buy is off when the balance is short, on when it is not', () => {
-  const w = defaultWallet();
+  const w = { ...defaultWallet(), grant: FUND };
   let v = panelView('showroom', w, 0, '', 0);
   assert.equal(v.lines.length, CAR_IDS.length);
   assert.equal(v.action.enabled, false);
@@ -118,7 +120,9 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   v = panelView('showroom', poor, 0, 'compact', 0);
   assert.equal(v.action.enabled, false);
   assert.match(v.message, /Not enough points/);
-  assert.ok(v.lines.every((l) => l.poor));
+  // Every car is out of reach except the three starter cars, owned from the start (launch plan 2).
+  assert.ok(v.lines.every((l) => l.poor || isFree(carKey(l.id))));
+  for (const id of ['sedan', 'suv', 'pickup']) assert.equal(v.lines.find((l) => l.id === id).state, 'OWNED', id);
   carDeal(w, 0, 'compact', 0);
   v = panelView('showroom', w, 0, 'compact', 0);
   assert.deepEqual([v.action.label, v.action.enabled], ['DELIVER', true]);

@@ -14,10 +14,12 @@ import { createVehicleMesh, updateVehicleMesh } from '../src/render/vehiclemesh.
 import { kitBoxes } from '../src/render/tunekit.js';
 import { LEVEL_PRICES, SPOILERS, MAX_LEVEL } from '../src/core/tuning.js';
 import { createTuningPanel } from '../src/ui/tuning.js';
+const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
 
 function world() {
   const events = createEvents();
   const progress = defaultProgress();
+  progress.wallet.grant = FUND;
   const game = { events, progress, player: { vehicle: null }, paused: false };
   game.wallet = {
     get balance() { return balance(progress.wallet, 0); },

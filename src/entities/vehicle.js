@@ -12,6 +12,7 @@
 // - `pitch`/`roll` body motion from a damped spring (visual only),
 //   `suspension` 0..1 extra wheel travel after an impact (decays).
 // - `slip` 0..1 tire squeal / skid amount, `abs` true while ABS works.
+import { LIMP_SPEED } from '../core/fuel.js';
 import { clamp, angleDiff } from '../core/rng.js';
 import { stepBoost, CAR_BOOST } from './boost.js';
 import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, merged below the reward cars
@@ -1104,6 +1105,11 @@ export function stepVehicle(v, controls, dt, world) {
     wantBoost = !!controls.boost;
   }
   if (v.wrecked) throttle = 0;
+  // An empty shared reserve (systems/fuel.js): the car crawls, no boost.
+  if (v.fuelLimp) {
+    throttle = Math.abs(v.speed || 0) < LIMP_SPEED ? Math.min(throttle, 0.4) : 0;
+    wantBoost = false;
+  }
   v.throttle = throttle;
   v.brake = brake;
   v.handbrake = handbrake;

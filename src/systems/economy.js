@@ -3,6 +3,7 @@
 // more: everything is available from the start and the only progression
 // is score (src/systems/score.js).
 import { loadProgress, saveProgress, defaultProgress } from '../core/save.js';
+import { applyTestPrivileges } from '../core/testmode.js';
 import { setHandlingMode, setHandlingPreset } from '../entities/vehicle.js';
 import { volumeFromSettings } from '../audio/levels.js';
 import { RULES } from '../core/weapons.js';
@@ -92,7 +93,9 @@ export function createEconomy(game, storage) {
     return g && g.dropOldest ? g.dropOldest() : dropOldestStored(storage);
   }
 
-  assignInPlace(progress, loadProgress(storage));
+  // The testing profile (core/testmode.js) gets its privileges on every load; its storage is its own.
+  const testing = !!(storage && storage.testProfile);
+  assignInPlace(progress, testing ? applyTestPrivileges(loadProgress(storage)) : loadProgress(storage));
   applySettings();
 
   events.on('progress', save);
@@ -134,7 +137,7 @@ export function createEconomy(game, storage) {
     },
     save, applySettings,
     reset() {
-      assignInPlace(progress, defaultProgress());
+      assignInPlace(progress, testing ? applyTestPrivileges(defaultProgress()) : defaultProgress());
       applySettings();
       save();
       events.emit('progressReset');

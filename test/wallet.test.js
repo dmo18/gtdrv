@@ -6,7 +6,7 @@ import { defaultProgress, loadProgress, saveProgress, sanitizeProgress, SAVE_KEY
 import { WEAPON_IDS, createArms } from '../src/core/weapons.js';
 import { VEHICLE_SPECS as SPECS } from '../src/entities/vehicle.js';
 import {
-  START_POINTS, MAX_OWNED, PRICES, FREE, JOB_PAY, POINTS_PER_MINUTE, defaultWallet, sanitizeWallet, balance, canAfford, earn, spend, owns, buy,
+  START_POINTS, LEGACY_GRANT, STARTER_CARS, MAX_OWNED, PRICES, FREE, JOB_PAY, POINTS_PER_MINUTE, defaultWallet, sanitizeWallet, balance, canAfford, earn, spend, owns, buy,
   priceOf, weaponKey, carKey, BUY_OK, BUY_OWNED, BUY_UNKNOWN, BUY_POOR,
 } from '../src/core/wallet.js';
 import { createScore } from '../src/systems/score.js';
@@ -17,11 +17,34 @@ const memory = (init) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), raw: () => m.get(SAVE_KEY) };
 };
 
-test('wallet: a new wallet holds the starting points, a billion', () => {
+test('wallet: a new wallet holds no spendable points and the three starter cars (launch plan 2)', () => {
   const w = defaultWallet();
-  assert.equal(START_POINTS, 1000000000);
-  assert.equal(balance(w, 0), START_POINTS);
-  assert.equal(balance(w, 2500), START_POINTS + 2500);
+  // Launch re-pin (deliberate, docs/SOUTH_BEACH_LAUNCH.md 2): no billion-point allowance.
+  assert.equal(START_POINTS, 0);
+  assert.equal(balance(w, 0), 0);
+  assert.equal(balance(w, 2500), 2500);
+  assert.deepEqual(STARTER_CARS, ['car-sedan', 'car-suv', 'car-pickup']);
+  for (const k of STARTER_CARS) {
+    assert.equal(owns(w, k), true, k);
+    assert.equal(buy(w, 0, k), BUY_OWNED, k + ' costs nothing');
+  }
+  assert.equal(balance(w, 0), 0);
+  assert.equal(owns(w, carKey('sports')), false);
+});
+
+test('wallet: the pre-release billion is taken back once; earned points, gifts and ownership stay', () => {
+  const old = { grant: LEGACY_GRANT + 4500, spent: 250000, owned: ['car-sports', 'weapon-smg'], hand: 'smg', gun: 'smg', outfit: '' };
+  const w = sanitizeWallet(old, 12000);
+  assert.equal(w.grant, 4500, 'gifts on top of the allowance stay');
+  assert.equal(w.spent, 0, 'purchases were paid from the allowance');
+  assert.equal(balance(w, 12000), 16500, 'the balance is what was earned: lifetime score plus gifts');
+  assert.deepEqual(w.owned, ['car-sports', 'weapon-smg']);
+  assert.equal(w.hand, 'smg');
+  // runs once: a migrated wallet is left as it is
+  w.spent = 100;
+  assert.deepEqual(sanitizeWallet(JSON.parse(JSON.stringify(w)), 12000), w);
+  // a wallet below the allowance (a new game) is never touched
+  assert.deepEqual(sanitizeWallet({ grant: 300, spent: 200, owned: [] }, 0).spent, 200);
 });
 
 test('wallet: earn adds, spend is the only way down and refuses what cannot be paid', () => {
@@ -83,8 +106,8 @@ test('wallet: every weapon and every sold car has a price by the rule', () => {
   assert.equal(PRICES['car-sports'], 120 * POINTS_PER_MINUTE);
   assert.equal(JOB_PAY.min, 3 * POINTS_PER_MINUTE);
   assert.equal(JOB_PAY.max, 6 * POINTS_PER_MINUTE);
-  // a billion buys everything
-  assert.ok(values.reduce((a, b) => a + b, 0) < START_POINTS);
+  // the most a wallet can hold buys everything (the testing profile, core/testmode.js)
+  assert.ok(values.reduce((a, b) => a + b, 0) < 2000000000);
   assert.equal(priceOf('nothing'), 0);
   assert.equal(priceOf('constructor'), 0);
 });
@@ -97,7 +120,7 @@ test('wallet: hostile saved values read as safe ones', () => {
     assert.deepEqual(w.owned, []);
   }
   const w = sanitizeWallet({ grant: 1e300, spent: -5, owned: ['weapon-smg', 'weapon-smg', '__proto__', 'weapon-wrench', 5, 'car-sports'] }, 0);
-  assert.equal(w.grant, 2000000000);
+  assert.equal(w.grant, 2000000000 - LEGACY_GRANT); // clamped, then read as a pre-release wallet
   assert.equal(w.spent, 0);
   assert.deepEqual(w.owned, ['weapon-smg', 'car-sports']);
   // spent is bounded to grant + total: the balance is never negative
@@ -154,9 +177,11 @@ function fake() {
   };
   game.combat = { pickWeapon(id) { game.player.walker.arms.weapon = id; return true; } };
   game.score = createScore(game);
+  game.progress.wallet.grant = FUND; // a player who has earned some points
   createWallet(game, null);
   return game;
 }
+const FUND = 1000000;
 
 test('wallet system: HUD balance, locks, purchase, points from score events', () => {
   const g = fake();
@@ -164,7 +189,7 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
   g.events.on('progress', () => { saves++; });
   const step = () => { g.score.fixedUpdate(1 / 60); g.wallet.fixedUpdate(1 / 60); };
   step();
-  assert.equal(g.hudState.points, START_POINTS);
+  assert.equal(g.hudState.points, FUND);
   // a locked weapon does not stay in the hand: a new game holds the wrench
   assert.equal(g.player.walker.arms.weapon, 'wrench');
   assert.equal(g.wallet.weaponLocked('wrench'), false);
@@ -181,16 +206,16 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
   assert.equal(g.wallet.weaponLocked('smg'), false);
   assert.equal(g.wallet.lockPrice('smg'), 0);
   step();
-  assert.equal(g.hudState.points, START_POINTS - PRICES['weapon-smg']);
+  assert.equal(g.hudState.points, FUND - PRICES['weapon-smg']);
 
   // an award (a race medal, a job) and banked stunt points raise the balance
   g.score.add(3000, 'Gold', 0, 0, true);
   step();
-  assert.equal(g.hudState.points, START_POINTS - PRICES['weapon-smg'] + 3000);
+  assert.equal(g.hudState.points, FUND - PRICES['weapon-smg'] + 3000);
   g.score.add(150, 'Near miss', 0, 0);
   g.score.bank();
   step();
-  assert.equal(g.hudState.points, START_POINTS - PRICES['weapon-smg'] + 3150);
+  assert.equal(g.hudState.points, FUND - PRICES['weapon-smg'] + 3150);
   assert.equal(g.wallet.balance, g.hudState.points);
 
   // a poor player cannot buy

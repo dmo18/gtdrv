@@ -21,7 +21,7 @@ import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { BOAT_SPECS } from '../src/entities/boat.js';
 import { AIRCRAFT_SPECS } from '../src/entities/aircraft.js';
 import { STORY_OUTFITS, OUTFITS, outfitOf, outfitLook, wornOutfit, panelView, carDeal, outfitDeal, nextOutfit, shopItems } from '../src/core/shopstock.js';
-import { GRANT_ONLY, PRICES, START_POINTS, defaultWallet, sanitizeWallet, balance, owns, grantOwned, ownable, buy, BUY_UNKNOWN, BUY_OWNED } from '../src/core/wallet.js';
+import { GRANT_ONLY, PRICES, FREE, START_POINTS, defaultWallet, sanitizeWallet, balance, owns, grantOwned, ownable, buy, BUY_UNKNOWN, BUY_OWNED } from '../src/core/wallet.js';
 import { PAINTS, STORY_PAINTS, STORY_OPENS, FINISHES, WHEELS, unlocked, sanitizeLook, paintRgb, VARGA_CODE, BIGTIDE_CODE, codeRgb, codeFinish, codeDecal } from '../src/core/custom.js';
 import { nextZoom, zoomRect, ZOOMS, ZOOM_TOP } from '../src/core/photo.js';
 import { HOUSES, HOUSE_BY_ID, housePlaces, houseLines, HIDEOUT_R } from '../src/world/safehouses.js';
@@ -100,6 +100,7 @@ test('wallet keys: weapons, outfits and sold cars are marked owned; the story ou
 
 test('a grant never charges: grantOwned and every reward through the story', () => {
   for (const k of [...Object.keys(PRICES), ...GRANT_ONLY]) {
+    if (FREE.includes(k)) continue; // the starter cars are owned from the start: nothing to grant
     const w = defaultWallet();
     w.spent = 1234;
     const before = balance(w, 777);
