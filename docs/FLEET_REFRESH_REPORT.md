@@ -48,7 +48,7 @@ At 915x412 and 640x360, all 16 cars on sale were checked: tile and big picture d
 
 ## Rendering and performance (Assignment 4)
 - Tested: targeted unit tests 80/81 pass (1 skipped): authored, lab fleet/levels/LOD, labcraft, shop, shopnav, thumbs, asset-lab. Lint is clean. The Check-and-publish run passed (check, perf, smoke) on each push; publish and tag were skipped.
-- Nothing promoted, so the game's startup, frame time, memory and LOD behaviour are unchanged by this branch.
+- Nothing promoted, so the game's startup, frame time, memory and LOD behavior are unchanged by this branch.
 - Not verified (outstanding until something is promoted): identity on approach, paint after collisions, LOD swaps, 80 m/s streaming, showroom resource release, and the six-profile Play Lab (owned by the stability thread).
 
 ## Next for Codex
