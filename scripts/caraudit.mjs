@@ -47,6 +47,7 @@ try {
 } catch {
   ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
 }
+const COLLIDE = process.argv.includes('--collide');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const REGIONS = arg('--regions', 'miami-beach,miami-downtown').split(',');
 const KM = +arg('--km', 10);
@@ -490,12 +491,16 @@ for (const region of REGIONS) {
   const keys = Object.keys(r.bad).sort();
   if (!keys.length) console.log('  no car out of place');
   for (const k of keys) console.log(`  ${k.padEnd(22)} ${String(r.bad[k]).padStart(4)}  e.g. ${r.examples[k].slice(0, 3).map((e) => `(${e.x}, ${e.z}) ${e.spec} ${e.mid}`).join('; ')}`);
-  for (const k of keys) if (/^(sidewalk|median|building|water)\|/.test(k)) fail += r.bad[k];
+  // Under --collide the rams put cars on curbs and sidewalks by design: only
+  // cars pushed into buildings or the water, or a stalled clock, fail it.
+  const failCls = COLLIDE ? /^(building|water)\|/ : /^(sidewalk|median|building|water)\|/;
+  for (const k of keys) if (failCls.test(k)) fail += r.bad[k];
+  if (COLLIDE && r.steps && r.steps.stalls) fail += r.steps.stalls;
   for (const s of r.shots) console.log(`  shot ${s.file}: ${s.cls} ${s.src} (${s.x}, ${s.z})`);
 }
 if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out.map((r) => ({ ...r, worst: r.worst.slice(0, 40) })), null, 1));
 console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors');
-console.log(`cars on sidewalks, medians, in buildings or water: ${fail}`);
+console.log(COLLIDE ? `cars in buildings or water, stalled steps (solid audit car): ${fail}` : `cars on sidewalks, medians, in buildings or water: ${fail}`);
 await browser.close();
 server.close();
 process.exit(errors.length || fail ? 1 : 0);
