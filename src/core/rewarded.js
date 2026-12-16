@@ -45,8 +45,12 @@ export function defaultAds() {
   return { day: 0, used, cool, unlock: {}, claimed: [] };
 }
 
-/** Hostile input reads as a fresh record; unknown placements and keys are dropped. */
-export function sanitizeAds(raw) {
+/**
+ * Hostile input reads as a fresh record; unknown placements and keys are
+ * dropped. `unlockKeys` (optional): the keys video unlock progress may be
+ * kept for (core/wallet.js VIDEO_KEYS); progress on any other key is dropped.
+ */
+export function sanitizeAds(raw, unlockKeys = null) {
   const a = defaultAds();
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return a;
   if (Number.isInteger(raw.day) && raw.day >= 0 && raw.day < 1e9) a.day = raw.day;
@@ -59,6 +63,7 @@ export function sanitizeAds(raw) {
     for (const key of Object.keys(raw.unlock)) {
       const v = raw.unlock[key];
       if (n++ >= 64) break;
+      if (unlockKeys && !unlockKeys.includes(key)) continue;
       if (typeof key === 'string' && key.length < 40 && isNum(v) && v > 0) a.unlock[key] = Math.min(999, Math.floor(v));
     }
   }

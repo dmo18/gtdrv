@@ -30,7 +30,7 @@ import { defaultFuel, sanitizeFuel } from './fuel.js';
 import { defaultAmmo, sanitizeAmmo, AMMO_IDS, AMMO_MAX } from './ammo.js';
 import { defaultAds, sanitizeAds } from './rewarded.js';
 import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
-import { defaultWallet, sanitizeWallet } from './wallet.js';
+import { defaultWallet, sanitizeWallet, VIDEO_KEYS } from './wallet.js';
 import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { HUD_SIZES, DEFAULT_HUD_SIZE } from './hudsize.js';
@@ -255,7 +255,7 @@ export function sanitizeProgress(raw) {
     if (own(raw, 'ammo')) p.ammo = sanitizeAmmo(raw.ammo);
     else for (const id of AMMO_IDS) if (p.wallet.owned.includes('weapon-' + id)) p.ammo[id] = AMMO_MAX[id];
     if (own(raw, 'fuel')) p.fuel = sanitizeFuel(raw.fuel);
-    if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads);
+    if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads, VIDEO_KEYS);
     if (own(raw, 'session')) p.session = sanitizeSession(raw.session);
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);
     if (own(raw, 'secrets')) p.secrets = sanitizeSecrets(raw.secrets);

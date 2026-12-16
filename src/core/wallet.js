@@ -69,11 +69,6 @@ export const PRICES = {
   'car-outlaw': minutes(105),
   'car-keyrunner': minutes(115),
   'car-vesper': minutes(120),
-  // The premium collection (PREMIUM): story reward cars that can also be
-  // bought with points or opened with optional videos (VIDEO_UNLOCK).
-  'car-tidewinder': minutes(75),
-  'car-nightheron': minutes(90),
-  'car-sunchaser': minutes(120),
   // Customization that medals open can also be bought (core/custom.js LOOK_BUY).
   'look-finish-4': minutes(15), // Pearl
   'look-finish-5': minutes(35), // Chrome
@@ -86,18 +81,21 @@ export const PRICES = {
   'outfit-gala': minutes(15),
 };
 // Priced but not in the showroom's list (core/shopstock.js CAR_IDS): the v5
-// models the showroom does not sell yet (the 0.58 showroom sells seven) and
-// the premium collection (earned in South Beach, or points or videos on its
-// own screen).
+// models the showroom does not sell yet (the 0.58 showroom sells seven).
+// Sunchaser, Tidewinder and Night Heron have no price at all: they are
+// achievement rewards only (core/rewardcars.js, owner decision 2026-12-16).
 export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] > 0 && [
   'solstice', 'harbor-patrol', 'outlaw', 'vesper',
-  'tidewinder', 'nightheron', 'sunchaser',
 ].includes(k.slice(4)));
-// The premium collection: points or optional videos, never a forced path.
-// VIDEO_UNLOCK: completed videos that open one (about 12 minutes of typical
-// play each); at most UNLOCK_VIDEOS_PER_DAY count a day (core/adledger.js).
-export const PREMIUM = ['car-tidewinder', 'car-nightheron', 'car-sunchaser'];
-export const VIDEO_UNLOCK = Object.fromEntries(PREMIUM.map((k) => [k, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12)]));
+// Optional video unlocks (owner decision 2026-12-16: advanced cars and
+// customization, never the three achievement cars): completed videos that
+// open each key, about 12 minutes of typical play per video, at most 5 a
+// day (core/rewarded.js LIMITS.unlock). The points price always works too.
+export const VIDEO_KEYS = [
+  'car-causeway-xl', 'car-ember-428', 'car-voltline-gt', 'car-keyrunner',
+  'look-finish-4', 'look-finish-5', 'look-wheels-5',
+];
+export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));
 // What a job pays (D5). Fixed numbers since 0.58 (they were 3 and 6 minutes
 // of the assumed rate, the same 900 and 1800): the measured rate depends on
 // them, so they must not move with it.
