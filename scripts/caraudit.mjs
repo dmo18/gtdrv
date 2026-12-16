@@ -366,6 +366,10 @@ async function runRegion(page, base, region, spotsIn) {
     const g = window.__rw, p = g.player;
     let v = p.vehicle;
     if (!v || v.kind !== 'car') { if (v) { v.driver = null; p.vehicle = null; g.setPlayerMode('foot'); } v = g.debug.spawnCar('sedan', path[0], path[1], 0); g.enterVehicle(v); }
+    // The audit car passes through the other cars (game.js pair loop): moved at a steady speed
+    // it never brakes, and its rams put traffic on the curb and set off police chases that the
+    // audit then counted as the game's own placement (Ocean Drive (4953,-117), (4943,-66)).
+    v.ghost = true;
     window.__caPath = path;
     window.__caAt = { i: 0, f: 0 };
   }, path);
@@ -385,6 +389,8 @@ async function runRegion(page, base, region, spotsIn) {
       v.x = v.px = P[2 * i] + dx * A.f; v.z = v.pz = P[2 * i + 1] + dz * A.f;
       v.heading = v.pheading = h; v.vx = Math.cos(h) * sp; v.vz = Math.sin(h) * sp; v.speed = sp;
       g.step(1 / 60);
+      const pol = g.police;
+      if (pol && pol.stars > (window.__caStars || 0)) window.__caStars = pol.stars;
       if (++k % 15 === 0) g.draw(1, 15 / 60);
     }
     return A.i >= N - 2;
@@ -411,6 +417,8 @@ async function runRegion(page, base, region, spotsIn) {
     if (++n % 10 === 0) log(`${region}: ${n} samples (s: drive ${T.drive / 1000 | 0}, settle ${T.settle / 1000 | 0}, sample ${T.sample / 1000 | 0})`);
   }
   const sum = await page.evaluate(() => window.__caSummary());
+  sum.maxStars = await page.evaluate(() => window.__caStars || 0);
+  log(`${region}: most wanted stars during the drive: ${sum.maxStars}`);
   sum.km = +km.toFixed(2);
   // ---- pictures of the worst spots ----
   const shots = [];

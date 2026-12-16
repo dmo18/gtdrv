@@ -1005,6 +1005,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       for (let j = i + 1; j < vs.length; j++) {
         const b = vs[j];
         if (a.asleep && b.asleep) continue;
+        // A car moved by a test harness along a fixed way (scripts/caraudit.mjs) passes through
+        // the others: at a steady 18 m/s it never brakes, so it rammed the traffic ahead into the
+        // parked cars and up the curb, and its rams called the police (v0.58 audit).
+        if (a.ghost || b.ghost) continue;
         const aAir = a.kind === 'plane' || a.kind === 'heli';
         const bAir = b.kind === 'plane' || b.kind === 'heli';
         if (aAir || bAir) {
