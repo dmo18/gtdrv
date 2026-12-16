@@ -24,7 +24,7 @@ permissions:
 jobs:
   sweep:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45 # 915x412 finished every step at 31 min (run 49893629197) and was cancelled
     strategy:
       fail-fast: false
       matrix:
