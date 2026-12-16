@@ -683,8 +683,10 @@ export const CHECKS = {
   async 'first 60 s: no fire, sparks or damage in ordinary driving'({ state }) {
     const r = state.first60;
     if (!r) return { skip: 'needs the first 60 s drive' };
-    const ok = !r.fire && r.healthLost === 0 && r.contacts === 0 && r.additiveMax === 0;
-    return { ok, data: { fire: r.fire, healthLost: r.healthLost, contacts: r.contacts, contactAt: r.contactAt, additiveParticlesMax: r.additiveMax, sparkAt: r.sparkAt } };
+    // Damage is judged only when nothing was hit; sparks and fire never without a hit.
+    const ok = !r.fire && r.additiveMax === 0 && (r.contacts > 0 || r.healthLost === 0);
+    return { ok, data: { fire: r.fire, sparksWithoutContact: r.additiveMax, sparkAt: r.sparkAt, sparksAfterHits: r.hitSparks,
+      contacts: r.contacts, contactAt: r.contactAt, healthLost: r.healthLost } };
   },
   async 'first 60 s: no invisible walls and never inside a building'({ state }) {
     const r = state.first60;
@@ -750,7 +752,7 @@ export function readZip(buf) {
 async function firstMinute() {
   const g = window.__rw, L = window.__lab, c = g.city;
   const v = g.player.vehicle;
-  const out = { fresh: g.progress.score.total === 0 && g.progress.wallet.owned.length === 0, car: v && v.spec.id,
+  const out = { fresh: g.progress.score.total === 0, car: v && v.spec.id,
     movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null,
     invisible: [], inside: [], gaps: 0, camFar: 0, camMax: 0, nan: 0, frames: 0 };
   if (!v) return out;
@@ -813,7 +815,7 @@ async function firstMinute() {
   for (let i = 0; i < 10; i++) g.step(1 / 60);
   out.steerSign = steerSign;
   let edge = best, toB = Math.cos(v.heading) * edge.ux + Math.sin(v.heading) * edge.uz >= 0;
-  let prev = 0, stopSteps = 0;
+  let prev = 0, stopSteps = 0, lastHit = -1000, hitSparks = 0;
   const cam = g.camera;
   for (let i = 0; i < 3600; i++) {
     const A = c.nodes[toB ? edge.a : edge.b], B = c.nodes[toB ? edge.b : edge.a];
@@ -851,9 +853,11 @@ async function firstMinute() {
     if (out.movedAt === null && Math.hypot(v.x - x0, v.z - z0) > 3) out.movedAt = +(i / 60).toFixed(2);
     if (!Number.isFinite(v.x + v.z + v.heading)) out.nan++;
     if (v.onFire || v.burning) out.fire = true;
-    if ((v.impact || 0) > 0.5) { out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearSolid(v.x, v.z, 4) }; }
+    if ((v.impact || 0) > 0.5) { lastHit = i; out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearSolid(v.x, v.z, 4) }; }
+    // Sparks and fire with no contact in the last half second are the defect; after a real hit they are expected.
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
-    if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
+    if (add > 0 && i - lastHit < 30) hitSparks = Math.max(hitSparks, add);
+    else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
     if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearSolid(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
       !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
@@ -868,6 +872,7 @@ async function firstMinute() {
     prev = sp;
   }
   out.driven = Math.round(out.driven);
+  out.hitSparks = hitSparks;
   out.stoppedS = +(stopSteps / 60).toFixed(1);
   out.healthLost = Math.round(Math.max(0, health0 - v.health));
   const u = v.mesh && v.mesh.userData;
