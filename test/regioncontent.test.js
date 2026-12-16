@@ -29,7 +29,7 @@ const COUNTS = {
   // (2026-12-10: + the Indian Creek Dock and Sunset Harbor Marina,
   // world/craftplaces.js: 1 -> 3 piers. The slice reaches the bay shore and
   // holds the Beach garage and Mile, left to the Beach preview: regions.js leaves.)
-  'south-beach': { garages: 0, adventures: 0, courses: 4, routes: 0, secrets: 0, ramps: 2, piers: 4, service: 7 }, // 2026-12-13: a patrol bay plus three generated bases (fire house, tow lot, works yard)
+  'south-beach': { garages: 3, adventures: 6, courses: 4, routes: 2, secrets: 6, ramps: 2, piers: 5, service: 7 }, // 2026-12-13: a patrol bay plus three generated bases (fire house, tow lot, works yard)
 };
 
 test('content counts per region are pinned', () => {
@@ -54,9 +54,7 @@ test('the content floor: start, garages, adventures, courses, a pier with boats,
     for (const d of [c.spawn.x - crop.x0, crop.x1 - c.spawn.x, c.spawn.z - crop.z0, crop.z1 - c.spawn.z]) assert.ok(d >= START_EDGE, id + ' start near an edge');
     assert.ok(c.onRoad(c.spawn.x, c.spawn.z) || c.edgesNear(c.spawn.x, c.spawn.z, 12, []).length > 0, id + ' start on a road');
     // Garages, adventures, courses, routes inside the crop.
-    // (A1: the slice has none yet; placing them is outside A1, docs/STATUS.md.)
-    if (id !== 'south-beach') assert.ok(c.garages.length >= 1 && c.adventures.length >= 1 && c.courses.length >= 1, id);
-    else assert.ok(c.courses.length >= 1, id);
+    assert.ok(c.garages.length >= 1 && c.adventures.length >= 1 && c.courses.length >= 1, id);
     // A pier on the main land with boats beside it.
     const main = c.piers.filter((p) => p.label !== 'Airfield Dock');
     assert.ok(main.length >= 1, id + ' pier');

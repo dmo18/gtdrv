@@ -12,6 +12,7 @@ import { buildRoutes } from './courses.js';
 import { MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
 import { inRegion, PLACE_MARGIN } from './regions.js';
 import { attachRegionContent } from './regioncontent.js';
+import { SB_ADVENTURE_DEFS, SB_ROUTE_SPECS, SB_ROUTE_IDS } from './sbcontent.js';
 
 export const ADVENTURE_SEED = 9241;
 export const ADV_SEEN_R = 300; // m from the giver: the adventure appears on the map
@@ -25,7 +26,12 @@ export const ADV_KINDS = ['lookout', 'clue', 'hidden', 'tour'];
 export const STEP_MODES = ['any', 'foot', 'car', 'boat', 'air'];
 
 // The three reward cars (entities/vehicle.js VEHICLE_SPECS), by adventure.
-export const REWARD_CARS = { 'a-sunchaser': 'sunchaser', 'a-tidewinder': 'tidewinder', 'a-nightheron': 'nightheron' };
+// South Beach (the launch map) has its own adventure for each: either one
+// done gives the car (core/explore.js keeps one copy).
+export const REWARD_CARS = {
+  'a-sunchaser': 'sunchaser', 'a-tidewinder': 'tidewinder', 'a-nightheron': 'nightheron',
+  'a-sb-sunchaser': 'sunchaser', 'a-sb-tidewinder': 'tidewinder', 'a-sb-nightheron': 'nightheron',
+};
 
 // The three locked routes: built by world/courses.js buildRoutes in the
 // shape of MIAMI_COURSES.street and .boats entries; activities hide each
@@ -38,6 +44,7 @@ export const ROUTE_SPECS = {
     { id: 'street-x-beach', name: 'Beach Mile Sprint', laps: 1, locked: 'a-beach-mile',
       blurb: 'One fast lap of Miami Beach, up the island and back down by the sand.',
       via: [{ x: 3700, z: -3000 }, { x: 4300, z: -3000 }, { x: 4300, z: -900 }, { x: 3700, z: -900 }] },
+    ...SB_ROUTE_SPECS.street,
   ],
   boats: [
     { id: 'boat-x-river', name: 'River Mouth Run', r: 9, river: true, locked: 'a-river-run',
@@ -45,9 +52,10 @@ export const ROUTE_SPECS = {
       start: { x: -250, z: 600 },
       gates: [{ x: -250, z: 780 }, { x: -270, z: 950 }, { x: -380, z: 1030 }, { x: -520, z: 1060 }, { x: -680, z: 1076 },
         { x: -742, z: 1066 }, { x: -800, z: 1086 }, { x: -870, z: 1104 }] },
+    ...SB_ROUTE_SPECS.boats,
   ],
 };
-export const ROUTE_IDS = ['boat-x-river', 'street-x-keys', 'street-x-beach'];
+export const ROUTE_IDS = ['boat-x-river', 'street-x-keys', 'street-x-beach', ...SB_ROUTE_IDS];
 
 // The sixteen definitions. `at` is resolved by placeAdventures into the
 // step's x, z (see resolveStep). Clues never give coordinates.
@@ -185,6 +193,8 @@ export const ADVENTURE_DEFS = [
     ],
     reward: R(KIND_SCORE.tour),
   },
+  // The six South Beach launch adventures (world/sbcontent.js).
+  ...SB_ADVENTURE_DEFS,
 ];
 export const ADVENTURE_IDS = ADVENTURE_DEFS.map((d) => d.id);
 

@@ -13,7 +13,7 @@
 // is untrusted: only known ids survive.
 //
 // Coordinates: x east, z south, meters. Heading 0 faces +x.
-import { SHAARE_EZRA, centroid, faceFrame, landmarkShapesOf } from './landmarkshapes.js';
+import { SHAARE_EZRA, DECO_VAULT, GRAND_CRESCENT, centroid, faceFrame, landmarkShapesOf } from './landmarkshapes.js';
 
 export const SPOT_R = 3.5; // m from the door that offers ENTER (as a shop door, world/interiors.js ENTER_R)
 export const SPOT_OUT = 1.2; // m in front of the face where the door spot stands
@@ -33,6 +33,31 @@ export const HIDDEN_SPOTS = [
     game: 'Forshay Minyan Rush',
     page: 'minyan/index.html',
     prompt: 'Tap ENTER: step inside Shaare Ezra',
+  },
+  // South Beach launch spots (v0.58): doors with no minigame (`page` null).
+  // ENTER opens onto a short discovery line (`note`); the first visit
+  // counts as a find, like the minigame door.
+  {
+    id: 'vault-stacks',
+    name: 'The Vault Stacks',
+    landmark: 'wolfsonian',
+    poly: DECO_VAULT,
+    face: 2, // the back face, on the service alley
+    game: null,
+    page: null,
+    note: 'Behind the service door: rows of old neon signs, ticket booths and a jukebox that still plays.',
+    prompt: 'Tap ENTER: try the service door',
+  },
+  {
+    id: 'crescent-cellar',
+    name: 'The Crescent Cellar',
+    landmark: 'fontainebleau',
+    poly: GRAND_CRESCENT,
+    face: 31, // the west side, off Collins Avenue
+    game: null,
+    page: null,
+    note: 'Down the back stairs: a forgotten bowling alley from the hotel\'s first summer, pins still standing.',
+    prompt: 'Tap ENTER: try the side door',
   },
 ];
 export const SPOT_IDS = HIDDEN_SPOTS.map((d) => d.id);

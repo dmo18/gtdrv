@@ -246,7 +246,9 @@ export function createAdventures(game, storage) {
     events.emit('adventureDone', { id: a.id });
     // A revealed garage goes on the map at once.
     if (a.reward.garage) markGarageSeen(ex, a.reward.garage);
-    if (ex.adventures.done.length === advs.length) {
+    // Every adventure this map offers (a launch save may hold ones done
+    // on other maps, which count toward neither side).
+    if (advs.every((q) => ex.adventures.done.includes(q.id))) {
       award(ADV_FINALE_BONUS, 'All adventures', x, z);
       toast('Every adventure done. +' + ADV_FINALE_BONUS.toLocaleString('en-US'), 5);
     }
