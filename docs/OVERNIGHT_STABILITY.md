@@ -36,3 +36,41 @@ Short log to survive context resets. Newest last.
   (4953,-117)/(4943,-66) again, police (4197,-2237); median police (4803,-1640)); seed 2 fails 2
   (sidewalk lot crewcab (3970,647), police (3902,-225)). The solstice/suv spot repeats in both
   seeds: a fixed placement, not traffic; not the showroom (South Beach has none).
+- Profile-only run 49734395496 (c8b88d7): +18.8% final (98.6 MB @3009 vs 83.0 @313), 0 errors,
+  no stall. LAB_CACHES: vehicle materials 651 -> 971 (+5 in the last 300 s), dressed lots 2791 ->
+  3402 (+3 last 300 s, cap 4096), kept lot shapes oscillate under ~22k (cap 24k), scratch <= 24 MB.
+  (`lotCells` is a fill counter, not a live count.) Heap 1202 s -> 3009 s: +5.4%, slope ~1 MB per
+  15 min at the end. Target (10% vs 313 s) NOT met; see report.
+
+## Morning report (Assignment 1)
+
+Branch south-beach/launch: 9b579ab -> cb52a2b (fix) -> a61817e (doc) -> c8b88d7 (soak cache log)
+plus this report commit. Not merged, no tag, no version change.
+
+Runs: 49710423907 (baseline), 49721743733 (fix, all suites), 49734395496 (profile only).
+
+| | Before (9b579ab) | After (cb52a2b) | After (c8b88d7) |
+|---|---|---|---|
+| usedSize after GC, 313 s -> 3009 s | +18.8% (peak +22.9%) | +21.4% | +18.8% |
+| own paint materials 600 -> 3000 s | +232 | +4 | n/a |
+| errors / LAB_STALL | 0 / none | 0 / none | 0 / none |
+
+Implemented and tested: removeVehicle releases a damaged car's own paint, fade twins and shell
+paint (leak since 0.51.2); garage repaint releases the old mesh; regression test; heap-retainers.mjs
+in the workflow; traffic timeout 75 min; `suites` dispatch input; LAB_CACHES soak log.
+Unit checks: Check and publish 49730470644 success.
+
+Outstanding:
+1. Heap target. The rest of the growth is bounded caches warming: lot dressing cache (cap 4096
+   lots), lot collision shapes (cap 24k), fade twins of shared paints (89 colors max), scratch pool
+   (24 MB, external). They are near their caps at 3000 s, so the measured number is mostly the
+   313 s baseline being taken before warm-up. A slow ~1 MB / 15 min creep remains unattributed
+   (city lazy layers such as edge lines and onDrawn `kept`, each < 1.5 MB net). Options for the
+   owner, not done here because they change the measure or trade CPU: (a) a 2 h soak to show the
+   plateau, (b) lower DRESS_CACHE_MAX / LOT_KEEP_SHAPES on Low graphics and measure re-dress cost.
+2. Traffic audit fails on both seeds (4 and 2 cars on sidewalks or medians; target 0). A solstice
+   and an SUV at Ocean Drive (4953,-117)/(4943,-66) repeat in all three seed runs: a fixed
+   placement classed 'other', not traffic. The rest are police cars pushed up during chases.
+3. 200-pinned-car freeze: not reproduced in three 3057 s soaks (vehicles 38-61) since #125
+   releases soak-spawned cars; root cause of the original freeze not established.
+4. Physical phone: heap on a real low-end Android device (issue #121) still needed.
