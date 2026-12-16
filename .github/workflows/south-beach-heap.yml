@@ -1,16 +1,23 @@
 name: South Beach launch investigation
 on:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive); empty runs all'
+        required: false
+        default: ''
   push:
     branches: ['south-beach/launch']
     paths:
       - '.github/workflows/south-beach-heap.yml'
       - 'scripts/soak.mjs'
       - 'scripts/play-lab/heap-summary.mjs'
+      - 'scripts/play-lab/heap-retainers.mjs'
 permissions:
   contents: read
 jobs:
   profile:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',profile,')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -31,12 +38,16 @@ jobs:
       - name: Summarize heap growth
         if: always()
         run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results
+      - name: Attribute heap growth to retaining paths
+        if: always()
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: heap-summary
           path: |
             heap-results/heap-summary.json
+            heap-results/heap-retainers.json
             heap-results/soak.log
           retention-days: 14
       - uses: actions/upload-artifact@v4
@@ -46,6 +57,7 @@ jobs:
           path: heap-results/*.heapsnapshot
           retention-days: 3
   roads:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',roads,')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,8 +80,9 @@ jobs:
           path: road-results/
           retention-days: 14
   traffic:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',traffic,')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75 # a 10 km seed takes about 48 min on the runner (45 cut both off in 49710423907)
     strategy:
       fail-fast: false
       matrix:
@@ -94,6 +107,7 @@ jobs:
           path: traffic-results/
           retention-days: 14
   first-drive:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',first-drive,')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

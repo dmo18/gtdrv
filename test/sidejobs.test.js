@@ -5,6 +5,8 @@
 // with a fake game (no document, no scene).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import { regionCity } from './regionfixture.js';
 import { planFronts } from '../src/world/sbfronts.js';
 import { createEvents } from '../src/core/events.js';
@@ -394,6 +396,10 @@ test('the hideout counts as an escape at the stars it cleared; the Most Wanted r
   assert.deepEqual(g.progress.story.trophies, [2]);
 });
 
+// A full collection between the counts (the flag set here, as the test runner gives none).
+v8.setFlagsFromString('--expose-gc');
+const gc = vm.runInNewContext('gc');
+
 test('side jobs hold off during a story mission and do not allocate a step', () => {
   const f = fakeGame();
   const g = f.game, S = f.side;
@@ -401,14 +407,21 @@ test('side jobs hold off during a story mission and do not allocate a step', () 
   S.start('fare');
   S.fare.limit = 1e9;
   for (let i = 0; i < 3000; i++) step(f, 1);
-  for (let i = 0; i < 60000; i++) S.fixedUpdate(DT); // warm (optimized code is made once)
-  if (global.gc) global.gc();
+  // Warm, collect, warm again, collect: the step code is optimized in the first warm-up, but
+  // it can depend on objects of the tests above (the games of "Fare Streak in a taxi"). A full
+  // collection that frees them throws that code away ("weak objects"); after one collection
+  // only, the count below then ran unoptimized until the code was made again and boxed every
+  // fraction (2 to 6 MB of short-lived garbage, PR #127). The second warm-up remakes it.
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 60000; i++) S.fixedUpdate(DT); // warm (optimized code is made once)
+    gc();
+  }
   let before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 100000; i++) S.fixedUpdate(DT);
   let grew = process.memoryUsage().heapUsed - before;
   assert.ok(grew < 1.5e6, 'running: heap grew ' + grew);
   S.quit();
-  if (global.gc) global.gc();
+  gc();
   before = process.memoryUsage().heapUsed;
   for (let i = 0; i < 200000; i++) S.fixedUpdate(DT);
   grew = process.memoryUsage().heapUsed - before;
