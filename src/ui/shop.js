@@ -64,7 +64,7 @@ const CSS = `
 .rw-store-dname b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-store-dname span { flex: none; font-size: 18px; font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; }
 .rw-store-dname span.rw-owned { color: var(--ui-good); }
-.rw-store-stats { flex: none; display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; align-items: center; column-gap: 8px; row-gap: 6px; }
+.rw-store-stats { flex: none; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; column-gap: 8px; row-gap: 6px; }
 .rw-store-stats span { font-size: 16px; font-weight: 600; white-space: nowrap; }
 .rw-store-stats i { display: block; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .rw-store-stats i b { display: block; height: 100%; border-radius: 6px; background: var(--ui-teal); }

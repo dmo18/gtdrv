@@ -80,7 +80,8 @@ try {
         const big = document.querySelector('canvas.rw-store-big');
         let sum = 0;
         if (big) { const d = big.getContext('2d').getImageData(0, 0, big.width, big.height).data; for (let k = 0; k < d.length; k += 16) sum = (sum * 31 + d[k]) >>> 0; }
-        return { card: document.querySelector('.rw-store-item.rw-pick')?.dataset.item, bigFill: fill('canvas.rw-store-big'), bigSum: sum, picsDrawn: it.picsDrawn, car };
+        const clipped = [...document.querySelectorAll('.rw-store-stats small')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
+        return { clipped, card: document.querySelector('.rw-store-item.rw-pick')?.dataset.item, bigFill: fill('canvas.rw-store-big'), bigSum: sum, picsDrawn: it.picsDrawn, car };
       }, [id, filled.toString()]);
       await page.screenshot({ path: `${out}/${w}x${h}-car-${String(i + 1).padStart(2, '0')}-${id}.jpg`, type: 'jpeg', quality: 82 });
       const buy = await page.evaluate(([car, p]) => {
@@ -91,6 +92,7 @@ try {
       await page.evaluate(() => { const it = window.__rw.interiors; if (it.panel && it.panel.hideHowTo) it.panel.hideHowTo(); });
       const row = { size: `${w}x${h}`, id, paint, ...r, ...buy };
       report.cars.push(row);
+      check(r.clipped.length === 0, `${w}x${h} ${id}: stats fit ${r.clipped.join(", ")}`);
       check(r.card === id && r.bigSum !== prevSum, `${w}x${h} ${id}: big picture is this car, not the one before (${r.card})`);
       check(r.bigFill < 0 || r.bigFill > 0.05, `${w}x${h} ${id}: big picture drawn (${r.bigFill.toFixed(3)})`);
       check(!buy.spec || (buy.spec === id && (buy.vcolor == null || buy.vcolor === buy.color)), `${w}x${h} ${id}: delivered car matches (${buy.spec} ${buy.vcolor} vs ${buy.color})`);
