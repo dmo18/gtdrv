@@ -4,11 +4,13 @@ name: Fleet fit trials and side-by-side
 # replace (scripts/vehicle-lab/profile.mjs).
 # compare: each candidate next to its production model through the game
 # renderer, same spot, camera, paint, hour and detail level (near, medium,
-# distant; 13h and 19.2h). Sheets, summary.json and index.md are uploaded.
+# distant; 13h and 19.2h). Craft Lab (boats, aircraft, bike) runs in the
+# compare job: game craft vs generated craft in one sheet (crafts.jpg).
+# Sheets, summary.json and index.md are uploaded.
 on:
   push:
     branches: [claude/project-thread-rbft2h]
-    paths: ['.github/workflows/fleet-fit.yml', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**']
+    paths: ['.github/workflows/fleet-fit.yml', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/craft-lab/**']
 permissions:
   contents: read
 jobs:
@@ -61,7 +63,17 @@ jobs:
         with:
           name: fit-cars
           path: build
-      - run: |
+      - name: Crafts
+        run: |
+          node scripts/craft-lab/craft.mjs
+          node --input-type=module -e "import {trialTree} from './scripts/asset-lab/trial.mjs'; trialTree({});"
+          node scripts/craft-lab/promote.mjs --trial build/trial/tree --all
+          first=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').find(r=>!r.error).id)")
+          node scripts/vehicle-lab/gameplay.mjs --tree build/trial/tree --ids "$first" --crafts
+          python scripts/craft-lab/craft-sheet.py build/gameplay-lab/shots build/craft-compare
+          cp build/craft-lab/summary.json build/craft-compare/crafts.json
+      - name: Cars
+        run: |
           ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
           node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
             --levels near,medium,distant --views front,side,rear,drive --hours 13,19.2
@@ -77,4 +89,5 @@ jobs:
           retention-days: 7
           path: |
             build/fleet-compare/
+            build/craft-compare/
             build/gameplay-lab/report.json

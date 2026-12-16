@@ -80,6 +80,17 @@ def tube(a, b, r, mat, n=8, dst='body'):
     ring = lambda c: [(c + r * (math.cos(t) * u + math.sin(t) * v)).tolist() for t in np.linspace(0, math.tau, n + 1)]
     grid([ring(a), ring(b)], mat, True, dst)
 
+def sweep(path, radius, mat, n=12, dst='body', squash=1.):
+    """Tube along a polyline with smooth joints: radius(t) for t in [0, 1]; squash < 1 flattens it vertically."""
+    path = np.array(path, float); rings = []
+    for i, c in enumerate(path):
+        d = unit(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)])
+        u = unit(np.cross(d, [0, 1, 0] if abs(d[1]) < .9 else [1, 0, 0])); v = np.cross(d, u)
+        r = radius(i / (len(path) - 1)) if callable(radius) else radius
+        ring = [c + r * (math.cos(t) * u + math.sin(t) * v) for t in np.linspace(0, math.tau, n + 1)]
+        rings.append([[q[0], c[1] + (q[1] - c[1]) * squash, q[2]] for q in ring])
+    grid(rings, mat, True, dst)
+
 def lathe(x0, x1, prof, mat, axis_y=0, n=14, dst='body', z=0):
     """Round body along x (engine nacelle, funnel lying down, wheel hub): prof(t) -> radius."""
     loft(np.linspace(x0, x1, 9), lambda x, a, t0=x0, t1=x1: (axis_y + prof((x - t0) / (t1 - t0)) * math.sin(a), z + prof((x - t0) / (t1 - t0)) * math.cos(a)), mat, dst, n)
@@ -87,13 +98,14 @@ def lathe(x0, x1, prof, mat, axis_y=0, n=14, dst='body', z=0):
 def ramp(t): return max(0., min(1., t))
 
 # ---------------------------------------------------------------- watercraft
-def hull(len_, beam, depth, dead=.18, bow=.32, sheer=.0, freeboard=None, transom=.82, mat=paint, boot=None):
+def hull(len_, beam, depth, dead=.18, bow=.32, sheer=.0, freeboard=None, transom=.82, mat=paint, boot=None, stern=0.):
     """Planing / displacement hull: V bottom with deadrise, flared sides, a fine bow and a flat transom."""
     xs = np.linspace(-len_ / 2, len_ / 2, 25)
     def half(x):
         t = (x + len_ / 2) / len_
         w = beam / 2 * (transom + (1 - transom) * math.sin(min(1, t / .55) * math.pi / 2))
         if t > 1 - bow: w *= math.cos((t - 1 + bow) / bow * math.pi / 2) ** .8
+        if stern and t < .18: w *= 1 - stern * (1 - t / .18) ** 2  # rounded, tapered stern
         return max(w, .01)
     def deckY(x): return depth + sheer * ((x / (len_ / 2)) ** 2)
     def keel(x):
@@ -142,8 +154,12 @@ def cabin(x0, x1, y0, h, w0, w1, rake=.4, mat=white, win=True):
 def watercraft():
     k = cfg['template']
     if k == 'jetski':
-        half, dY = hull(L, B, H * .45, dead=.3, bow=.4, transom=.7, boot=accent)
-        deck(half, dY, -L / 2, L / 2 * .7, paint)
+        # Rounded, tapered stern with a dark boarding step (not a flat square transom).
+        half, dY = hull(L, B, H * .45, dead=.3, bow=.4, transom=.62, mat=(2, [.16, .17, .19]), stern=.5)
+        deck(half, dY, -L * .32, L / 2 * .7, paint)
+        deck(half, lambda x: dY(x) - .07, -L / 2, -L * .32, (2, [.06, .06, .07]))
+        mirror(lambda s: [[[x, dY(x) - .07, s * half(x) * .99] for x in np.linspace(-L / 2, -L * .32, 7)], [[x, dY(x), s * half(x) * .99] for x in np.linspace(-L / 2, -L * .32, 7)]], paint)
+        grid([[[-L * .32, dY(0) - .07, -half(-L * .32) * .99], [-L * .32, dY(0) - .07, half(-L * .32) * .99]], [[-L * .32, dY(0), -half(-L * .32) * .99], [-L * .32, dY(0), half(-L * .32) * .99]]], paint, True)
         loft(np.linspace(-L * .35, L * .1, 9), lambda x, a: (H * .45 + .16 + .1 * math.sin(a), .17 * math.cos(a)), (2, [.05, .05, .06]), n=12)  # seat
         loft(np.linspace(L * .05, L * .38, 9), lambda x, a: (H * .45 + .1 + (.25 - (x - L * .05) * .3) * max(0, math.sin(a)), B * .32 * math.cos(a)), paint, n=14)  # cowl
         tube([L * .22, H * .45 + .38, -.32], [L * .22, H * .45 + .38, .32], .022, trim)
@@ -178,10 +194,13 @@ def watercraft():
         return
     # Runabout, fisher, yacht, dinghy: hull, deck, cockpit or cabin, glass, rails.
     dead = {'runabout': .28, 'fisher': .2, 'yacht': .16, 'dinghy': .08}[k]
-    d = H * {'runabout': .42, 'fisher': .45, 'yacht': .38, 'dinghy': .55}[k]
+    d = H * {'runabout': .42, 'fisher': .45, 'yacht': .38, 'dinghy': .36}[k]
     half, dY = hull(L, B, d, dead=dead, bow={'dinghy': .25}.get(k, .32), transom={'dinghy': .95}.get(k, .82), sheer=P.get('sheer', .08), boot=accent if k != 'dinghy' else None,
                     mat=paint if k != 'dinghy' else (2, [.18, .19, .2]))
-    deck(half, dY, -L / 2, L / 2, wood if k in ('runabout', 'yacht') else white, .002)
+    if k == 'dinghy':  # a grey floor sunk between the tubes
+        deck(half, lambda x: dY(x) * .7, -L / 2, L / 2, (2, [.32, .33, .35]), .002)
+    else:
+        deck(half, dY, -L / 2, L / 2, wood if k in ('runabout', 'yacht') else white, .002)
     if k == 'runabout':
         x0 = L * .05
         loft(np.linspace(x0 - .05, x0 + .06, 3), lambda x, a: (d + .28 + .26 * math.sin(a) * 0, B * .4 * math.cos(a)), glass, 'glass', 16)
@@ -199,11 +218,16 @@ def watercraft():
         cabin(-L * .2, L * .1, d + H * .32, H * .22, B * .36, B * .3, rake=.7, mat=white)
         box([-L * .05, d + H * .56, 0], [L * .2, .08, B * .55], white)
         rails(half, dY, -L * .45, L * .45, .55)
-    else:  # dinghy: inflatable tubes over a hard floor
-        for s in (1, -1):
-            pts = [[x, d * .75, s * (half(x) - .18)] for x in np.linspace(-L / 2 + .1, L / 2 - .3, 9)]
-            for a, b in zip(pts, pts[1:]): tube(a, b, .2, (2, [.85, .32, .12]), 10)
-        box([-L * .4, d * .6, 0], [.3, .5, .3], (2, [.1, .1, .12]))
+    else:  # dinghy: one inflatable tube runs down each side and wraps round the bow
+        tr = min(.26, B * .16)
+        xs = np.linspace(-L / 2 + tr * .4, L / 2 - tr * 1.6, 12)
+        side = lambda s: [[x, d + tr * .3, s * (half(x) - tr * .2)] for x in xs]
+        xb, wb = xs[-1], half(xs[-1]) - tr * .2
+        # Port stern to bow, round the bow, starboard bow to stern.
+        pts = side(-1) + [[xb + wb * .9 * math.sin(a), d + tr * .3, -wb * math.cos(a)] for a in np.linspace(.3, math.pi - .3, 9)] + side(1)[::-1]
+        sweep(pts, lambda t: tr * (1 - .25 * (abs(t - .5) * 2) ** 6), paint, n=14)
+        box([-L * .02, d + .02, 0], [.28, .05, B * .62], white)  # thwart seat
+        box([-L * .4, d + .1, 0], [.3, .5, .3], (2, [.1, .1, .12]))
     box([L * .48, d + .05, 0], [.04, .06, .12], light, 'lamps')
     for s in (1, -1): box([-L * .48, d + .06, s * B * .35], [.03, .05, .08], tail, 'lamps')
 
@@ -243,7 +267,12 @@ def aircraft():
         r = H * .3
         loft(np.linspace(-L * .05, L * .3, 15), lambda x, a: (r * 1.2 + r * (1.1 - ((x - L * .12) / (L * .2)) ** 2 * .5) * math.sin(a), B * .32 * (1 - ((x - L * .12) / (L * .22)) ** 4 * .3) * math.cos(a)), paint, n=20)
         loft(np.linspace(L * .12, L * .32, 9), lambda x, a: (r * 1.35 + r * .9 * max(-.2, math.sin(a)), B * .31 * math.cos(a) * 1.02), glass, 'glass', 18)
-        loft(np.linspace(-L * .5, -L * .05, 9), lambda x, a: (r * 1.6 + .12 * (1 + (x + L * .05) / L) * math.sin(a), .1 * math.cos(a)), paint, n=10)  # boom
+        # Tail boom: rooted in the cabin's back and tapering to the fin.
+        def boom(x, a):
+            t = (x + L * .5) / (L * .42)  # 0 at the tail, 1 at the root
+            ry = .11 + r * .42 * t ** 1.6; rz = .1 + B * .13 * t ** 1.6
+            return (r * (1.65 - .25 * t) + ry * math.sin(a), rz * math.cos(a))
+        loft(np.linspace(-L * .5, -L * .08, 11), boom, paint, n=12)
         wing(-L * .44, r * 1.6, H * .3, .5, .35, .2, mat=paint, vertical=True)
         wing(-L * .38, r * 1.5, B * .25, .35, .25, .05, mat=paint)
         for s in (1, -1):  # skids
@@ -252,7 +281,8 @@ def aircraft():
         box([0, r * 2.35, 0], [.5, .2, .4], trim)  # mast fairing (the rotor comes from the game rig)
         box([L * .3, r * .9, 0], [.06, .06, .14], light, 'lamps')
         return
-    r = B * {'prop': .085, 'jet': .07, 'airliner': .06}[k] if 'r' not in P else P['r']
+    # A light plane's fuselage is slim (about 1.2 m across on a 10 m span).
+    r = B * {'prop': .056, 'jet': .07, 'airliner': .06}[k] if 'r' not in P else P['r']
     r = min(r, H * .32)
     fuselage(L, r, nose={'prop': .16, 'jet': .22, 'airliner': .14}[k], tail=.3, up=r * .3)
     # Canopy or cockpit glazing near the nose.
@@ -265,11 +295,12 @@ def aircraft():
     low = k != 'prop'
     wy = r * (.55 if low else 1.85)
     span = B / 2
-    wing(L * (.08 if k == 'prop' else .02), wy, span, L * (.16 if k == 'prop' else .2), L * .07, L * (.02 if k == 'prop' else .12), dihedral=.04 if low else .01, mat=paint)
+    # A light plane's wing is broad and thick (about 15% of chord), not a blade.
+    wing(L * (.08 if k == 'prop' else .02), wy, span, L * (.16 if k == 'prop' else .2), L * (.12 if k == 'prop' else .07), L * (.02 if k == 'prop' else .12), dihedral=.04 if low else .01, thick=.32 if k == 'prop' else .12, mat=paint)
     wing(-L * .38, r * 1.5, span * .38, L * .1, L * .05, L * .05, mat=paint)
     wing(-L * .36, r * 1.8, H - r * 1.8, L * .16, L * .08, L * .1, mat=paint, vertical=True)
     if k == 'prop':
-        lathe(L * .44, L * .5, lambda t: r * (1 - t * .7), chrome, axis_y=r * 1.1)  # spinner housing
+        lathe(L * .47, L * .5, lambda t: r * .35 * (1 - t * .8), chrome, axis_y=r * 1.05)  # spinner (the painted nose is the cowling)
         for s in (1, -1): tube([L * .1, wy, s * span * .3], [L * .05, .1, s * span * .3], .02, trim)
     elif k == 'jet':
         for s in (1, -1): lathe(-L * .3, -L * .12, lambda t: r * .45 * (1 - .25 * t), white, axis_y=r * 1.5, z=s * r * 1.35)
@@ -293,6 +324,13 @@ def bike():
         loft(np.linspace(-wb * .1, wb * .12, 7), lambda x, a: (ty + .12 + .14 * math.sin(a), .12 * math.cos(a)), chrome, n=12)  # engine
         tube([-wb * .05, ty - .05, .12], [-wb * .55, ty + .05, .14], .04, chrome)  # exhaust
         tube([wb * .22, ty + .72, -.36], [wb * .22, ty + .72, .36], .018, trim)  # bars
+        # Body panels: side covers under the seat, a tail cowl, both fenders and a headlamp nacelle.
+        for sd in (1, -1): box([-wb * .2, ty + .33, sd * .12], [wb * .22, .2, .03], paint)
+        loft(np.linspace(-wb * .58, -wb * .34, 7), lambda x, a: (ty + .5 + .02 * (x + wb * .34) / wb + .07 * math.sin(a) * (1 - ((x + wb * .34) / (wb * .26)) ** 2 * .5), .11 * (1 - ((x + wb * .34) / (wb * .3)) ** 2 * .6) * math.cos(a)), paint, n=12)
+        for cx, arc, rw in ((wb / 2, (.35, 2.4), .07), (-wb / 2, (.9, 2.2), .09)):
+            pts = [[cx + (wr + .06) * math.cos(a), ty + (wr + .06) * math.sin(a), 0] for a in np.linspace(*arc, 9)]
+            sweep(pts, rw, paint, n=10, squash=.35)
+        loft(np.linspace(wb * .26, wb * .36, 6), lambda x, a: (ty + .62 + .09 * math.sin(a), .1 * math.cos(a)), paint, n=12)
         box([wb * .3, ty + .62, 0], [.08, .1, .14], light, 'lamps')
         box([-wb * .52, ty + .45, 0], [.04, .05, .1], tail, 'lamps')
     else:  # scooter: step-through body, apron, floor board, seat over the engine
