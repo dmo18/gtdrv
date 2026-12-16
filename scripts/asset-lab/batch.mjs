@@ -8,9 +8,9 @@ const list=JSON.parse(read(process.argv[2]||'scripts/asset-lab/batch.json'));
 requireSetup();
 const {main}=await import('./auto.mjs');
 const rows=[];
-for(const {design,id,title} of list){
+for(const {design,id,title,fit} of list){
   const t=Date.now();
-  try{ await main([design,id,'199999',title]); }catch(e){ console.error(design+' '+id+': '+short(e.message)); }
+  try{ await main([design,id,'199999',title,...(fit?['--fit='+fit]:[])]); }catch(e){ console.error(design+' '+id+': '+short(e.message)); }
   const file=join('build/asset-lab-v5',design,id,'report.json');
   if(!existsSync(file)){ rows.push({design,id,title,error:true}); continue; }
   const r=JSON.parse(read(file)),b=r.passed[0];

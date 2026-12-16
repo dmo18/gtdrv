@@ -1,0 +1,80 @@
+name: Fleet fit trials and side-by-side
+# v0.58 Agent 3. Evidence for D's review, never a promotion.
+# generate: every refresh candidate fitted to the production car it would
+# replace (scripts/vehicle-lab/profile.mjs).
+# compare: each candidate next to its production model through the game
+# renderer, same spot, camera, paint, hour and detail level (near, medium,
+# distant; 13h and 19.2h). Sheets, summary.json and index.md are uploaded.
+on:
+  push:
+    branches: [claude/project-thread-rbft2h]
+    paths: ['.github/workflows/fleet-fit.yml', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**']
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+      - run: |
+          node scripts/fleet-refresh.mjs
+          sh scripts/asset-lab/setup.sh --v3
+          node scripts/asset-lab/batch.mjs build/jobs.json
+          cat build/asset-lab-v5/summary.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/fleet-refresh.mjs --verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fit-cars
+          retention-days: 7
+          path: |
+            build/fleet.md
+            build/jobs.json
+            build/asset-lab-v5/
+  compare:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-cars
+          path: build
+      - run: |
+          ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
+            --levels near,medium,distant --views front,side,rear,drive --hours 13,19.2
+      - if: always()
+        run: |
+          python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
+          cp build/asset-lab-v5/summary.json build/fleet-compare/candidates.json
+          cat build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fit-compare
+          retention-days: 7
+          path: |
+            build/fleet-compare/
+            build/gameplay-lab/report.json

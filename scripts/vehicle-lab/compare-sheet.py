@@ -18,6 +18,11 @@ src = sys.argv[1] if len(sys.argv) > 1 else 'build/gameplay-lab'
 out = sys.argv[2] if len(sys.argv) > 2 else 'build/fleet-compare'
 os.makedirs(out, exist_ok=True)
 shots = json.load(open(os.path.join(src, 'report.json')))['shots']
+def lvl(s):
+    # 'near-full' (the full-detail hero mesh) pairs with the production 'near' shot.
+    return s['level'].split('-')[0]
+
+
 W = 640  # each tile; two tiles per row keeps a sheet readable on a phone
 gen = [s for s in shots if s.get('generated')]
 lines = ['# Fleet refresh: current vs proposed (gameplay renderer)', '',
@@ -27,7 +32,7 @@ for car in dict.fromkeys(s['car'] for s in gen):
     mine = [s for s in gen if s['car'] == car]
     pairs = []
     for s in mine:
-        cur = next((d for d in shots if not d.get('generated') and d.get('of') == car and d['hour'] == s['hour'] and d['level'] == s['level'] and d['view'] == s['view']), None)
+        cur = next((d for d in shots if not d.get('generated') and d.get('of') == car and d['hour'] == s['hour'] and lvl(d) == lvl(s) and d['view'] == s['view']), None)
         if cur:
             pairs.append((cur, s))
     if not pairs:

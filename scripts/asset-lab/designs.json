@@ -135,7 +135,14 @@
    "performance": null,
    "sideVent": false,
    "wing": false,
-   "fascia": "executive"
+   "fascia": "executive",
+   "doors": 4,
+   "body": {
+    "fenderF": 0.035,
+    "fenderR": 0.045,
+    "swell": 0.012,
+    "lip": 0.018
+   }
   },
   "targets": {
    "deck": [
@@ -180,7 +187,8 @@
    "accessories": {
     "bed": 0.36
    },
-   "glassOpacity": 0.9
+   "glassOpacity": 0.9,
+   "doors": 2
   },
   "targets": {
    "deck": [
@@ -257,7 +265,14 @@
    "performance": null,
    "sideVent": false,
    "wing": false,
-   "fascia": "hatch"
+   "fascia": "executive",
+   "doors": 4,
+   "body": {
+    "fenderF": 0.035,
+    "fenderR": 0.045,
+    "swell": 0.012,
+    "lip": 0.018
+   }
   },
   "targets": {
    "hood": [
@@ -309,23 +324,13 @@
     0.03,
     0.035
    ],
-   "livery": {
-    "dark": [
-     0.035,
-     0.037,
-     0.045
-    ],
-    "roof": [
-     0.1,
-     0.76,
-     0.75
-    ]
-   },
+   "livery": null,
    "accessories": {
     "pushBar": true
    },
    "drawLimit": 5,
-   "wheelStyle": "stock"
+   "wheelStyle": "stock",
+   "doors": 4
   },
   "targets": {
    "deck": [

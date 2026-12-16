@@ -193,6 +193,18 @@ for side in [-1,1]:
     crease=SECT.index(SEC['crease'])
     grid(rows[:crease+1],paint,side<0)
     grid(rows[crease:],paint,side<0)
+    # Door cut lines (doors: 2 or 4): a thin dark ribbon just proud of the skin from
+    # the rocker to the shoulder crease, so a four-door reads as one at a glance.
+    if cfg.get('doors'):
+        rr,bb,ff,ss=cfg['cabin']
+        cuts=[min(ss-.03,ax-R-.03)]
+        if cfg['doors']==4:
+            cuts+=[bb+(ff-bb)*cfg.get('pillar',.45),max(-ax+R+.03,rr+.12)]
+        else:
+            cuts+=[max(-ax+R+.03,bb+(ff-bb)*.1)]
+        for cx in cuts:
+            def cut(x,t): return [p+(side*.004 if k==2 else 0) for k,p in enumerate(flank(x,t,side))]
+            grid([[cut(cx-.006,t),cut(cx+.006,t)] for t in SECT[1:crease+1]],dark,side<0)
     # Rolled arch lips and the dark wheel well.
     for a in (-ax,ax):
         angles=np.linspace(0,math.pi,n//2+1)
@@ -295,8 +307,25 @@ for end in [-1,1]:
     h=belt(x)
     # Fascia parts are laid out on the uncornered nose; scale them into the rounded plan.
     fk=half(x)/plan(x)
+    def inside(y):
+        # Half width of the nose skin at height y: the flank tucks in towards the
+        # rocker, so lamps and intakes laid on the flat nose are kept inside it.
+        t=min(1,max(0,(y-foot(x))/(belt(x)+.055-foot(x))))
+        return abs(flank(x,t,1)[2])-.07
+    def skin(z,y):
+        # The nose skin's own setback at this height (matches the rows below), so
+        # lamps and intakes sit on the skin instead of floating ahead of it.
+        t=min(1,max(0,(y-base)/max(.05,hood(x,z)-base)))
+        if street and end>0: return -.02*(1-t)**3
+        if kit and end>0: return -.046*(1-t)**3-.012*t**6
+        return -.046*(1-t)**3-.024*t**12
     def face(z,y,lift=0,raw=False):
-        z=z if raw else z*fk
+        if not raw:
+            # Soft knee: unchanged well inside, compressed (never merged) near the edge.
+            a,m=abs(z*fk),inside(y)
+            if a>.8*m: a=.8*m+.2*m*math.tanh((a-.8*m)/(.2*m))
+            z=math.copysign(a,z)
+            lift+=skin(z,y)
         f=min(1,abs(z)/w)
         sculpt=SEC['bow']*(.2-f*f)+SEC['bump']*(math.exp(-((y-base-.2)/.085)**2)*(1-f**4)-.6)
         return [bend(x,z,y)+end*(lift+sculpt),y,z]
@@ -312,7 +341,8 @@ for end in [-1,1]:
         for t,boundary in zip(ts,edge):
             row=[]
             for f in stations:
-                z=side*f*(w-.03)
+                # Stations stay inside the flank at this height (no fold at a tucked rocker).
+                z=side*f*min(w-.03,abs(boundary[2])-.01)
                 y=base+t*(hood(x,z)-base)
                 if street and end>0:
                     recess=street['grilleDepth']*ramp((.88-abs(z))/.1)*ramp((y-.42)/.112)
@@ -631,7 +661,8 @@ def canopy(t):
         f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
     height=hood(x,0)-.035
     return x,height+(H-height)*f,half(x)*.835*(1-f)+width*f
-times=sorted(set([0,1]+[(x-rear)/(screen-rear) for x in (front,back)]+list(np.linspace(0,1,31))))
+bpost=back+(front-back)*cfg.get('pillar',.45)
+times=sorted(set([0,1]+[(x-rear)/(screen-rear) for x in (front,back)+((bpost-.04,bpost+.04) if cfg.get('doors')==4 else ())]+list(np.linspace(0,1,31))))
 def top(t,a):
     x,h,w=canopy(t)
     if tuned:
@@ -649,7 +680,7 @@ for i,t in enumerate(times[1:]):
     edgeWidth=.94 if tuned and not roof else 1
     grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
     for side in [-1,1]:
-        post=t<(.29 if street else .14) or t>.932 or (suv and any(abs(x-(back+(front-back)*f))<.08 for f in ([.5] if front-back<1.6 else [.354,.815])))
+        post=t<(.29 if street else .14) or t>.932 or (cfg.get('doors')==4 and abs(x-bpost)<.04) or (suv and any(abs(x-(back+(front-back)*f))<.08 for f in ([.5] if front-back<1.6 else [.354,.815])))
         def edge(q,k): return np.array(top(q,side))*(1-k)+np.array(bottom(q,side))*k
         for k0,k1,color in [(0,.085,paint),(.085,.928,(paint if street and t<.29 else trim) if post else glass),(.928,1,metal if suv or street else dark)]:
             grid([[edge(q,k) for q in [t0,t]] for k in [k0,k1]],color,side>0,'glass' if color==glass else 'body')
@@ -680,8 +711,13 @@ for s in [-1,1]:
         for z,col in [(-1,[1,.08,.05]),(1,[.1,.3,1])]:
             box([mid,H+.045,z*width*.43],[.17,.05,width*.8],(8,col),'lamps')
     if acc.get('pushBar') and s>0:
-        box([L+.025,.5,0],[.04,.07,1.0],trim)
-        for z in [-.32,.32]: box([L+.0,.42,z],[.09,.36,.06],trim)
+        # Patrol push bar: two uprights and two cross bars standing clear of the nose.
+        # Kept within 5 cm of the nose so the car stays inside its chassis length.
+        px=L+.03
+        for y in [.47,.66]: box([px,y,0],[.04,.06,1.04],trim)
+        for z in [-.33,.33]:
+            box([px-.01,.55,z],[.06,.46,.07],trim)
+            box([px-.07,.36,z],[.14,.05,.06],trim)
     if acc.get('bed'):
         # Bed rail caps along the top of both side walls.
         # Stop short of the rounded tail corners.
