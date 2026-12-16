@@ -18,3 +18,30 @@ test('fuel gauge: without a DOM or a fuel system it is a quiet no-op system', ()
   assert.equal(sys.name, 'fuelgauge');
   assert.equal(sys.render, undefined);
 });
+
+// Integration (v0.58 candidate): the gauge against the real fuel system, not a stand-in view.
+test('fuel gauge reads the real fuel system: ok, low, critical, empty at its own thresholds', async () => {
+  const { createFuel } = await import('../src/systems/fuel.js');
+  const { createWallet } = await import('../src/systems/wallet.js');
+  const { createScore } = await import('../src/systems/score.js');
+  const { createEvents } = await import('../src/core/events.js');
+  const { defaultProgress } = await import('../src/core/save.js');
+  const { LOW_AT, FUEL_MAX } = await import('../src/core/fuel.js');
+  const game = { events: createEvents(), progress: defaultProgress(), hudState: { score: 0, pending: 0, combo: 1 }, hud: { toast() {} }, player: { x: 0, z: 0, y: 0, vehicle: null, mode: 'foot' }, vehicles: [] };
+  game.score = createScore(game);
+  createWallet(game, null);
+  createFuel(game);
+  assert.equal(typeof game.fuel.view, 'function', 'the gauge has a view to read');
+  const at = (level) => { game.progress.fuel.level = level; return fuelLevel(game.fuel.view()); };
+  assert.equal(at(FUEL_MAX), FUEL_OK);
+  assert.equal(at(LOW_AT[0] + 1), FUEL_OK);
+  assert.equal(at(LOW_AT[0]), FUEL_LOW);
+  assert.equal(at(LOW_AT[1] + 1), FUEL_LOW);
+  assert.equal(at(LOW_AT[1]), FUEL_CRITICAL);
+  assert.equal(at(0), FUEL_EMPTY);
+  assert.equal(game.fuel.view(), game.fuel.view(), 'one view object, filled in place (no allocation per frame)');
+  assert.ok(fuelText(game.fuel.view()).length > 0);
+  // Without a page the gauge is a working system that draws nothing.
+  const sys = createFuelGauge(game, null);
+  assert.doesNotThrow(() => { if (sys.render) sys.render(0); if (sys.fixedUpdate) sys.fixedUpdate(1 / 60); });
+});
