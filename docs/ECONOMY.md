@@ -20,13 +20,13 @@ About 2 minutes of CPU for all 4 seeds. Rerun both after any change to scoring, 
 
 | Player type | Points a minute (median) | 10th to 90th percentile | Tank lasts (min) |
 |---|---|---|---|
-| Casual: just drives, obeys the lanes | 87 | 87 to 87 | 21.7 |
-| Relaxed: drives, takes some encounters | 141 | 97 to 181 | 22.4 |
-| Typical: drives hard, jobs, fares, encounters | 432 | 350 to 485 | 19.3 |
+| Casual: just drives, obeys the lanes | 113 | 113 to 113 | 21.7 |
+| Relaxed: drives, takes some encounters | 159 | 115 to 199 | 22.4 |
+| Typical: drives hard, jobs, fares, encounters | 368 | 286 to 421 | 20 |
 | Grinder: back to back jobs and fares | 513 | 412 to 577 | 24.1 |
 
-Driving measured in the real game: cruise 86.5 (14 to 208), spirited 472 (220 to 839) points a minute over 4 seeds.
-A full refill costs 500 points: 26% of what a casual player earns on that tank, 6% for a typical one.
+Driving measured in the real game: cruise 113 (14 to 208), spirited 329.5 (220 to 839) points a minute over 8 runs.
+A full refill costs 500 points: 20% of what a casual player earns on that tank, 7% for a typical one.
 One-off discoveries (3 garages, 6 secrets, 3 hidden spots): 10750 points.
 
 
@@ -35,6 +35,10 @@ Findings:
   bumps. Points come from stunts, near misses, chases and activities, as designed.
 - Only 3 of the 6 South Beach jobs build on the current South Beach data (taxi, race, getaway). Valet, delivery and
   photo find no fronts, so the model uses the 3 that build.
+- The same seed earns differently on different machines (seed 1 cruising: 72 locally, 82 on GitHub Actions; driving
+  hard: 591 and 255). Traffic and police are not machine deterministic under this autopilot, so the rates pool 8 runs:
+  seeds 1 to 4 locally (`drive-seedN.json`) and on CI (`ci-drive-seedN.json`, run 49807604377). Treat any single run as
+  one sample.
 - A 16 km tank lasted 22 to 35 minutes at the measured speeds (8 to 15 m/s on average, not the 15 m/s assumed), so it
   was over the approved 15 to 20 minute pilot.
 
@@ -42,12 +46,12 @@ Findings:
 
 | Item | Before | After | Why |
 |---|---|---|---|
-| Price rate | 300 points a minute, assumed | 350, the typical p10 rounded down to 50 | 9 in 10 typical sessions earn at least this |
+| Price rate | 300 points a minute, assumed | 250, the typical p10 (286) rounded down to 50 | 9 in 10 typical sessions earn at least this |
 | Full tank | 16 km | 12 km | 15 min driven hard, 22 min cruising |
-| Full refill | 3,000 points | 500 points | 3,000 was 119% of what a casual player earns on a tank. Now 26% casual, 6% typical |
+| Full refill | 3,000 points | 500 points | 3,000 was 119% of what a casual player earns on a tank. Now 20% casual, 7% typical |
 | Job pay | 3 to 6 minutes of the assumed rate | fixed 900 to 1,800 (same numbers) | the measured rate depends on it, so it must not move with it |
-| Weapons, outfits, cars | rule at 300 | same rule at 350 (5 minutes to 2 hours) | about 17% dearer |
-| Tuning and kits | unchanged | unchanged | level 1 is 11 minutes of typical play, level 5 is 114 |
+| Weapons, outfits, cars | rule at 300 | same rule at 250 (5 minutes to 2 hours) | about 17% cheaper |
+| Tuning and kits | unchanged | unchanged | level 1 is 11 minutes of typical play, level 5 is 109 |
 
 Added:
 - Prices for the v5 models and the premium collection (Tidewinder, Night Heron, Sunchaser). The seven v5 cars the 0.58

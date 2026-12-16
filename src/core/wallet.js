@@ -19,13 +19,13 @@ export const MAX_GRANT = 2000000000;
 export const MAX_OWNED = 200;
 
 // Measured earning rates (docs/ECONOMY.md): scripts/earn-rate.mjs drives
-// the real game on South Beach (median of 4 seeds, 10 simulated minutes
-// each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
+// the real game on South Beach (median of 8 runs: seeds 1 to 4 on two
+// machines, 10 simulated minutes each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
 // their own pay tables. Points a minute, and meters driven a minute.
-export const MEASURED = { cruise: 87, spirited: 472, cruiseMetersPerMin: 552, spiritedMetersPerMin: 778, casual: 87, relaxed: 141, typical: 432, typicalP10: 350 };
+export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 368, typicalP10: 286 };
 // The rate prices are set against: what 9 in 10 typical 15 minute sessions
 // earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
-export const POINTS_PER_MINUTE = 350;
+export const POINTS_PER_MINUTE = 250;
 const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
 
 // Rule: the cheapest item costs 5 minutes of normal play, the dearest car

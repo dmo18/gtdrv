@@ -116,7 +116,7 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   assert.equal(v.paints.length, 12);
   v = panelView('showroom', w, 0, 'compact', 2);
   assert.equal(v.action.enabled, true);
-  assert.match(v.action.label, /^BUY 7,000$/);
+  assert.match(v.action.label, /^BUY 5,000$/);
   assert.match(v.message, /Taxi yellow/);
   const poor = { ...defaultWallet(), grant: 2000 };
   v = panelView('showroom', poor, 0, 'compact', 0);

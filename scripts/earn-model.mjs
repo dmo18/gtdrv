@@ -146,7 +146,7 @@ if (md) {
   const L = [];
   L.push('| Player type | Points a minute (median) | 10th to 90th percentile | Tank lasts (min) |', '|---|---|---|---|');
   for (const t of Object.values(types)) L.push(`| ${t.label} | ${t.pointsPerMin} | ${t.p10} to ${t.p90} | ${t.tankMinutes} |`);
-  L.push('', `Driving measured in the real game: cruise ${drive.cruise.pointsPerMin} (${drive.cruise.min} to ${drive.cruise.max}), spirited ${drive.spirited.pointsPerMin} (${drive.spirited.min} to ${drive.spirited.max}) points a minute over ${drive.cruise.runs} seeds.`);
+  L.push('', `Driving measured in the real game: cruise ${drive.cruise.pointsPerMin} (${drive.cruise.min} to ${drive.cruise.max}), spirited ${drive.spirited.pointsPerMin} (${drive.spirited.min} to ${drive.spirited.max}) points a minute over ${drive.cruise.runs} runs.`);
   L.push(`A full refill costs ${fullRefill} points: ${Math.round(report.fuel.shareOfCasualTank * 100)}% of what a casual player earns on that tank, ${Math.round(report.fuel.shareOfTypicalTank * 100)}% for a typical one.`);
   L.push(`One-off discoveries (${counts.garages} garages, ${counts.secrets} secrets, ${counts.spots} hidden spots): ${oneOff} points.`);
   L.push('', '| Item | Price | Minutes, casual | Minutes, typical |', '|---|---|---|---|');
