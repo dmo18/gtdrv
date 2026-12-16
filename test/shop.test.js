@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EARNED_CARS, SHOWROOM_IDS, CAR_FINISHES, carColor, carStatus, ST_OWNED, ST_AFFORD, ST_SHORT, ST_LOCKED, topMph,
+  EARNED_CARS, SHOWROOM_IDS, earnedGoal, CAR_FINISHES, carColor, carStatus, ST_OWNED, ST_AFFORD, ST_SHORT, ST_LOCKED, topMph,
   SHOP_IDS, SHOPS, GREETING_MAX, ARMOR_SOLD, CAR_PAINTS, CAR_IDS, OUTFITS, shopItems, carDeal, outfitDeal, outfitLook, wornOutfit, panelView,
 } from '../src/core/shopstock.js';
 import { defaultWallet, sanitizeWallet, balance, owns, carKey, outfitKey, isFree, PRICES, BUY_OK, BUY_OWNED, BUY_POOR } from '../src/core/wallet.js';
@@ -220,7 +220,7 @@ test('showroom: every car has one status, from the wallet or from the economy of
   assert.deepEqual(carStatus(w, 0, 'sports', offer), { status: ST_LOCKED, short: 0, lock: 'Finish 3 adventures' });
   assert.deepEqual(carStatus(w, 0, 'van', offer), { status: ST_SHORT, short: 251, lock: '' });
   const v = panelView('showroom', w, 0, 'sports', 0, 0, offer);
-  assert.deepEqual([v.action.label, v.action.enabled, v.card.priceText], ['LOCKED', false, 'Earned']);
+  assert.deepEqual([v.action.label, v.action.enabled, v.card.priceText], ['LOCKED', false, 'Reward']);
   assert.match(v.message, /Finish 3 adventures/);
   // the V5 cars are on sale, every showroom car has a top speed
   for (const id of ['pocket-coupe', 'baywood-grand', 'tradewind', 'causeway-xl', 'ember-428', 'voltline-gt', 'keyrunner']) assert.ok(CAR_IDS.includes(id), id);
@@ -247,4 +247,45 @@ test('showroom: the finish picked is the finish delivered, and only free finishe
   assert.equal(carColor(5, 0), CAR_PAINTS[5][1]); // gloss is the plain color, as before
   assert.equal(carColor(99, 99), CAR_PAINTS[0][1]);
   assert.match(panelView('showroom', w, 0, 'compact', 5, 2).message, /Teal matte/);
+});
+
+test('earned cars (owner decision 2026-12-16): never for points or videos, shown with their goal and progress', () => {
+  const rich = { ...defaultWallet(), grant: 1e9 };
+  // The economy may still price them somewhere: the showroom never sells them, whatever the offer says.
+  const sellingOffer = () => ({ state: 'affordable', short: 0, videos: { need: 8, have: 7 } });
+  for (const id of EARNED_CARS) {
+    assert.ok(!CAR_IDS.includes(id), id);
+    assert.equal(carStatus(rich, 0, id, sellingOffer).status, ST_LOCKED, id);
+    const r = carDeal(rich, 0, id, 0);
+    assert.deepEqual([r.deliver, r.charged], [false, 0], id);
+    const v = panelView('showroom', rich, 0, id, 0, 0, sellingOffer);
+    assert.deepEqual([v.action.label, v.action.enabled, v.card.videos], ['LOCKED', false, null], id);
+    assert.ok(v.card.earn && v.card.earn.adventure, id);
+    assert.notEqual(v.card.showColor, -1, id);
+  }
+  // Progress from the explore state: one of three marks of Pastel Trail.
+  const ex = { adventures: { seen: ['a-sb-sunchaser'], done: [], step: { 'a-sb-sunchaser': 1 }, tracked: null } };
+  const g = earnedGoal('sunchaser', ex);
+  assert.deepEqual([g.adventure, g.have, g.need, g.text], ['Pastel Trail', 1, 3, '1 of 3 marks']);
+  assert.match(g.hint, /mint green/);
+  assert.equal(earnedGoal('sunchaser', null).text, 'Not started yet');
+  assert.equal(earnedGoal('compact', ex), null);
+  const tile = panelView('showroom', rich, 0, '', 0, 0, null, ex).lines.find((l) => l.id === 'sunchaser');
+  assert.equal(tile.badge, 'Locked 1/3');
+  // The economy's own field (core/offers.js `earn`) wins when present.
+  const offer = (key) => (key === 'car-sunchaser' ? { state: 'locked', lock: 'Finish Pastel Trail in South Beach', earn: { id: 'a-sb-sunchaser', name: 'Pastel Trail', done: 2, total: 3, earned: false, text: 'Pastel Trail: 2 of 3 steps' } } : { state: 'short', short: 10 });
+  const v = panelView('showroom', rich, 0, 'sunchaser', 0, 0, offer, ex);
+  assert.deepEqual([v.card.earn.have, v.card.earn.need, v.card.earn.text, v.card.lock], [2, 3, '2 of 3 steps', 'Finish Pastel Trail in South Beach']);
+  // Owned (adventure done or story grant): delivered free, shown in the picked paint.
+  const owner = (key) => (key === 'car-sunchaser' ? { state: 'owned', earn: null } : { state: 'short', short: 10 });
+  const w2 = { ...defaultWallet(), owned: ['car-sunchaser'] };
+  const o = panelView('showroom', w2, 0, 'sunchaser', 0, 0, owner);
+  assert.deepEqual([o.action.label, o.card.earn, o.card.showColor], ['DELIVER', null, -1]);
+});
+
+test('showroom: optional videos show for a car on sale that the economy opens with videos', () => {
+  const w = { ...defaultWallet(), grant: 0 };
+  const offer = (key) => (key === 'car-keyrunner' ? { state: 'short', short: 30000, videos: { need: 8, have: 3 } } : { state: 'short', short: 10, videos: null });
+  assert.deepEqual(panelView('showroom', w, 0, 'keyrunner', 0, 0, offer).card.videos, { need: 8, have: 3 });
+  assert.equal(panelView('showroom', w, 0, 'compact', 0, 0, offer).card.videos, null);
 });

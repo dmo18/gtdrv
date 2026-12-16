@@ -91,11 +91,34 @@ const CSS = `
   .rw-store-dl { flex: 0 0 308px; }
   .rw-store-dr .rw-store-finishes { grid-template-columns: minmax(0, 1fr); }
   .rw-store-finish:not(.rw-pick) { display: none; }
-  .rw-store-finish.rw-pick::before { content: "Finish: "; font-weight: 600; color: var(--ui-dim); }
+  .rw-store-box:not(.rw-store-vidon) .rw-store-finish.rw-pick::before { content: "Finish: "; font-weight: 600; color: var(--ui-dim); }
   .rw-store-dname { flex-wrap: wrap; row-gap: 0; }
   .rw-store-dname b { max-width: 100%; line-height: 22px; }
   .rw-store-dname span { line-height: 16px; }
 }
+/* an earned car (owner decision 2026-12-16: achievement rewards only): a locked preview in its own
+   color, no paints or finish, a lock tag on the picture, and the goal with the player's progress */
+.rw-store-earnedcar .rw-store-paints { display: none; }
+.rw-store-dl { position: relative; }
+.rw-store-locktag { position: absolute; left: 8px; top: 8px; display: none; padding: 3px 10px; border-radius: 8px; background: rgba(43, 21, 80, 0.88);
+  box-shadow: inset 0 0 0 1px #9b73e6; color: #e6dcff; font-size: 14px; font-weight: 800; letter-spacing: 0.04em; pointer-events: none; }
+.rw-store-earnedcar .rw-store-locktag { display: block; }
+.rw-store-earnedcar .rw-store-big { filter: saturate(0.75) brightness(0.85); }
+.rw-store-earn { flex: none; display: none; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; row-gap: 3px; padding: 6px 8px; border-radius: 10px; background: rgba(155, 115, 230, 0.14); box-shadow: inset 0 0 0 1px rgba(155, 115, 230, 0.45); }
+.rw-store-earnedcar .rw-store-earn { display: flex; }
+.rw-store-earn b { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: #e6dcff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-earn i { display: block; flex: 1 0 100%; order: 3; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-store-earn i u { display: block; height: 100%; border-radius: 4px; background: #ffd23f; transform-origin: left; }
+.rw-store-earn small { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+@media (min-height: 371px) { .rw-store-earnedcar .rw-store-dmsg { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; align-self: stretch; flex: 0 1 auto; } }
+/* a car on sale that optional videos can also open: the finish steps in one button, the video beside it */
+.rw-store-vid { display: none; min-height: 40px; padding: 0 4px; border: 0; border-radius: 10px; background: rgba(25, 195, 192, 0.16); color: #bff3f1; font: inherit; font-size: 14px; font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(25, 195, 192, 0.6); touch-action: manipulation; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-vidon .rw-store-vid { display: block; }
+.rw-store-vidon .rw-store-dr .rw-store-finishes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rw-store-vidon .rw-store-finish:not(.rw-pick) { display: none; }
+.rw-store-vid[disabled] { opacity: 0.55; }
+@media (max-height: 340px) { .rw-store-vid { min-height: 36px; } .rw-store-earn { padding: 3px 8px; row-gap: 2px; } .rw-store-earn b, .rw-store-earn small { line-height: 16px; } }
 /* an unlock text (the economy's own words) may take two lines */
 .rw-store-dsub.rw-store-locked { white-space: normal; align-items: flex-start; }
 .rw-store-dsub.rw-store-locked span { color: #c9b4ff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
@@ -147,7 +170,7 @@ const hex = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
 export const THUMB_W = 256, THUMB_H = 112, BIG_W = 512, BIG_H = 288;
 
 /**
- * handlers: { onPick(id), onPaint(i), onFinish(i), onAction(), onClose(), onTune(), onBack(), onGo(), onTurn(px) }.
+ * handlers: { onPick(id), onPaint(i), onFinish(i), onVideo(), onAction(), onClose(), onTune(), onBack(), onGo(), onTurn(px) }.
  * Returns { show(view, swatches, extra), hide(), isOpen(), pics(), showHowTo(card), hideHowTo() }
  * or null without a DOM.
  * swatches: optional { itemId: [colors] } drawn as dots on an item's line.
@@ -220,6 +243,8 @@ export function createShopPanel(uiRoot, handlers) {
   big.addEventListener('pointerup', turnEnd);
   big.addEventListener('pointercancel', turnEnd);
   const paints = mk('div', 'rw-store-paints', dl);
+  const lockTag = mk('div', 'rw-store-locktag', dl, 'LOCKED: EARN IT');
+  lockTag.dataset.role = 'store-locktag';
   const dr = mk('div', 'rw-store-dr', detail);
   const dname = mk('div', 'rw-store-dname', dr);
   const dnameB = mk('b', '', dname);
@@ -231,6 +256,14 @@ export function createShopPanel(uiRoot, handlers) {
   const dstate = mk('span', '', dsub);
   const stats = mk('div', 'rw-store-stats', dr);
   stats.dataset.role = 'store-stats';
+  // An earned car: what earns it and how far the player is.
+  const earn = mk('div', 'rw-store-earn', dr);
+  earn.dataset.role = 'store-earn';
+  const earnHow = mk('b', '', earn);
+  const earnBar = mk('i', '', earn);
+  const earnFill = mk('u', '', earnBar);
+  const earnText = mk('small', '', earn);
+  earnBar.setAttribute('role', 'progressbar');
   // The finish: what the picture shows is what is delivered.
   const finishes = mk('div', 'rw-store-finishes', dr);
   finishes.dataset.role = 'store-finishes';
@@ -255,6 +288,7 @@ export function createShopPanel(uiRoot, handlers) {
   const hOk = button('rw-store-btn rw-store-ok rw-ui-btn', hFoot, 'KEEP SHOPPING', () => { howto.classList.remove('rw-on'); });
   hOk.dataset.role = 'store-ok';
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
+  let vidBtn = null;
   let open = false, builtFor = '', itemEls = {}, paintEls = [], finishEls = [], thumbs = {}, statEls = [], cardId = '';
 
   function rebuild(view, swatches) {
@@ -305,6 +339,8 @@ export function createShopPanel(uiRoot, handlers) {
         b.dataset.finish = String(i);
         finishEls.push(b);
       });
+      vidBtn = button('rw-store-vid', finishes, '', () => { if (handlers.onVideo) { vidBtn.disabled = true; handlers.onVideo(); } });
+      vidBtn.dataset.role = 'store-video';
     }
   }
   function showCard(card) {
@@ -317,9 +353,24 @@ export function createShopPanel(uiRoot, handlers) {
     dprice.textContent = card.priceText;
     dprice.classList.toggle('rw-owned', card.owned);
     dtop.textContent = card.topText || '';
-    dstate.textContent = card.owned ? 'In your garage' : card.status === 'locked' ? card.lock : card.status === 'short' ? card.short.toLocaleString('en-US') + ' pts to go' : 'You can buy it';
+    dstate.textContent = card.owned ? 'In your garage' : card.earn ? 'Earn it' : card.status === 'locked' ? card.lock : card.status === 'short' ? card.short.toLocaleString('en-US') + ' pts to go' : 'You can buy it';
     finishes.style.display = card.status === 'locked' ? 'none' : '';
-    dsub.classList.toggle('rw-store-locked', card.status === 'locked');
+    dsub.classList.toggle('rw-store-locked', card.status === 'locked' && !card.earn);
+    const g = card.earn;
+    box.classList.toggle('rw-store-earnedcar', !!g);
+    if (g) {
+      earnHow.textContent = 'Finish ' + g.adventure;
+      earnFill.style.transform = 'scaleX(' + (g.need > 0 ? Math.max(0.02, g.have / g.need) : 0.02) + ')';
+      earnText.textContent = g.text;
+      earnBar.setAttribute('aria-label', g.adventure + ': ' + g.text);
+    }
+    const vids = card.videos;
+    box.classList.toggle('rw-store-vidon', !!vids && !!vidBtn);
+    if (vids && vidBtn) {
+      vidBtn.textContent = '\u25B6 Video ' + vids.have + '/' + vids.need;
+      vidBtn.setAttribute('aria-label', 'Watch an optional video: ' + vids.have + ' of ' + vids.need + ' open the ' + card.name + ' for free');
+      vidBtn.disabled = false;
+    }
     big.setAttribute('aria-label', 'Picture of the ' + card.name);
     if (statEls.length !== card.stats.length) {
       stats.textContent = '';
@@ -369,6 +420,7 @@ export function createShopPanel(uiRoot, handlers) {
       }
       for (let i = 0; i < paintEls.length; i++) paintEls[i].classList.toggle('rw-pick', i === view.paint);
       for (let i = 0; i < finishEls.length; i++) finishEls[i].classList.toggle('rw-pick', i === view.finish);
+      if (!view.card) box.classList.remove('rw-store-earnedcar', 'rw-store-vidon');
       showCard(view.card || null);
       msgEl.textContent = view.message;
       dmsg.textContent = view.message;

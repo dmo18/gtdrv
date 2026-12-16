@@ -66,6 +66,9 @@ try {
       const g = window.__rw, wl = g.progress.wallet;
       wl.grant = 9000; wl.spent = 0; wl.owned = wl.owned.filter((k) => !k.startsWith('car-')).concat(['car-compact', 'car-midsize']);
       if (g.progress.score) g.progress.score.total = 0;
+      // One of three Pastel Trail marks found (the Sunchaser's goal), so its progress shows.
+      const ex = g.explore && g.explore.state;
+      if (ex && ex.adventures) { if (!ex.adventures.seen.includes('a-sb-sunchaser')) ex.adventures.seen.push('a-sb-sunchaser'); ex.adventures.step['a-sb-sunchaser'] = 1; }
       g.interiors.closePanel(); g.interiors.openPanel();
     });
     await page.waitForTimeout(2500); // the tile pictures draw a few per frame
@@ -85,7 +88,7 @@ try {
       cut: [...b.querySelectorAll('span, small')].some((e) => e.scrollWidth > e.clientWidth + 1),
     })));
     const want = (t) => (['compact', 'midsize'].includes(t.id) ? 'owned' : ['sunchaser', 'tidewinder', 'nightheron'].includes(t.id) ? 'locked' : null);
-    const badBadge = tiles.filter((t) => (want(t) && t.st !== want(t)) || !t.st || (t.st === 'owned' && t.tag !== 'Owned') || (t.st === 'locked' && t.tag !== 'Locked') || (/afford|short/.test(t.st) && !/pts$/.test(t.tag)));
+    const badBadge = tiles.filter((t) => (want(t) && t.st !== want(t)) || !t.st || (t.st === 'owned' && t.tag !== 'Owned') || (t.st === 'locked' && !/^Locked( \d+\/\d+)?$/.test(t.tag)) || (/afford|short/.test(t.st) && !/pts$/.test(t.tag)));
     check(!badBadge.length, `${w}x${h}: every tile shows its status (${badBadge.map((t) => t.id + ':' + t.st + ':' + t.tag).join(', ')})`);
     check(tiles.some((t) => t.st === 'afford') && tiles.some((t) => t.st === 'short'), `${w}x${h}: owned, can buy, short and locked all on show`);
     const cutTiles = tiles.filter((t) => t.cut).map((t) => t.id);
@@ -105,7 +108,7 @@ try {
     let prevSum = -1;
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i], paint = i % 12, finish = i % 4;
-      if (quick && i % 4 && !['sunchaser', 'keyrunner', 'ember-428'].includes(id)) continue;
+      if (quick && i % 4 && !['sunchaser', 'tidewinder', 'nightheron', 'keyrunner', 'ember-428'].includes(id)) continue;
       await page.evaluate(([car, p, f]) => { const it = window.__rw.interiors; it.back(); it.pick(car); it.pickPaint(p); it.pickFinish(f); }, [id, paint, finish]);
       await page.waitForTimeout(900);
       const r = await page.evaluate(([car, f]) => {
@@ -113,13 +116,22 @@ try {
         const big = document.querySelector('canvas.rw-store-big');
         let sum = 0;
         if (big) { const d = big.getContext('2d').getImageData(0, 0, big.width, big.height).data; for (let k = 0; k < d.length; k += 16) sum = (sum * 31 + d[k]) >>> 0; }
-        const clipped = [...document.querySelectorAll('.rw-store-stats small, .rw-store-stats span, .rw-store-dname b, .rw-store-finish, .rw-store-dsub span, .rw-store-dsub b')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
+        const clipped = [...document.querySelectorAll('.rw-store-stats small, .rw-store-stats span, .rw-store-dname b, .rw-store-finish, .rw-store-dsub span, .rw-store-dsub b, .rw-store-vid, .rw-store-earn b, .rw-store-earn small')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
         // BUY and BACK fully on screen, and the status line shown.
         const off = ['.rw-store-buy', '.rw-store-back', '.rw-store-dsub'].filter((q) => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return !b || b.height < 1 || b.bottom > innerHeight || b.top < 0; });
         // The paints never run into the right pane, and the foot stays inside the panel.
         const pr = document.querySelector('.rw-store-paints').getBoundingClientRect(), dr = document.querySelector('.rw-store-dr').getBoundingClientRect();
         const fb = document.querySelector('.rw-store-dfoot').getBoundingClientRect();
-        if (pr.right > dr.left + 1) off.push('paints over the right pane');
+        if (pr.width && pr.right > dr.left + 1) off.push('paints over the right pane');
+        // An earned car: locked preview (no paints), the lock tag, and its goal with progress.
+        const vis = (q) => { const e = document.querySelector(q); return !!e && e.getBoundingClientRect().height > 0; };
+        if (['sunchaser', 'tidewinder', 'nightheron'].includes(car)) {
+          if (!vis('.rw-store-earn')) off.push('goal and progress');
+          if (car === 'sunchaser' && !/1 of 3/.test(document.querySelector('.rw-store-earn small').textContent)) off.push('Sunchaser progress 1 of 3');
+          if (!vis('.rw-store-locktag')) off.push('lock tag');
+          if (vis('.rw-store-paints') || vis('.rw-store-vid')) off.push('paints or video on an earned car');
+          if (!document.querySelector('.rw-store-buy').disabled) off.push('BUY enabled on an earned car');
+        }
         if (fb.bottom > dr.bottom + 1) off.push('foot below the panel');
         return { off, clipped, card: document.querySelector('.rw-store-item.rw-pick')?.dataset.item, bigFill: fill('canvas.rw-store-big'), bigSum: sum, picsDrawn: it.picsDrawn, car };
       }, [id, filled.toString()]);
