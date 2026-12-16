@@ -389,6 +389,9 @@ while (simDone < simSeconds) {
     if (!baselineHeap) baselineHeap = usedSize;
     const growth = 100 * (usedSize / baselineHeap - 1);
     log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2) }));
+    // Bounded caches (dressed lots, lot shapes, vehicle materials): their fill shows
+    // whether growth is a cache warming toward its cap or something unbounded.
+    log('LAB_CACHES ' + JSON.stringify(await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null))));
     nextSample += 300;
   }
   // Every other leg, also flush the streamed tiles round the camera.

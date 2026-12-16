@@ -409,6 +409,11 @@ function track(mat) {
   return mat;
 }
 
+// Materials the registry holds (tests: a released car gives all of its back).
+export function trackedMaterialCount() {
+  return envUsers.size;
+}
+
 // Use `tex` as the reflection map for all vehicle materials (null: fall
 // back to scene.environment). Intensity scales reflections (night).
 export function setVehicleEnvMap(tex, intensity = 1) {

@@ -1,0 +1,58 @@
+name: South Beach two hour memory trend
+on:
+  push:
+    branches: ['south-beach/launch']
+    paths: ['.github/workflows/south-beach-plateau.yml']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Profile South Beach soak
+        env:
+          SOAK_HEAP_DIR: heap-results
+        run: |
+          mkdir -p heap-results
+          set -o pipefail
+          node scripts/soak.mjs 7200 120 | tee heap-results/soak.log
+      - name: Report full run against original baseline
+        if: always()
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import fs from 'node:fs';
+          const rows = fs.readFileSync('heap-results/soak.log','utf8').split('\n').filter(l=>l.includes('LAB_HEAP ')).map(l=>JSON.parse(l.split('LAB_HEAP ')[1]));
+          const last = rows.at(-1);
+          console.log('Original baseline, 10% target. Samples in seconds, bytes and percent.');
+          for(const r of rows) console.log('- '+[r.seconds,r.usedSize,r.growth].join(' / '));
+          if(!last || last.seconds < 7200 || last.growth > 10) process.exitCode=1;
+          JS
+      - name: Summarize heap growth
+        if: always()
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results
+      - name: Attribute heap growth to retaining paths
+        if: always()
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heap-summary
+          path: |
+            heap-results/heap-summary.json
+            heap-results/heap-retainers.json
+            heap-results/soak.log
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heap-snapshots
+          path: heap-results/*.heapsnapshot
+          retention-days: 3

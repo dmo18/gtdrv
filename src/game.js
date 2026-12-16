@@ -21,7 +21,9 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
-import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
+import { trackedMaterialCount } from './render/vehiclemats.js';
+import { scratchPooledBytes } from './render/meshbuilder.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -296,7 +298,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // How each kind of craft is simulated and drawn. Boats and aircraft
     // register themselves here.
     kinds: {
-      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh },
+      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh, releaseMesh: releaseVehicleMesh },
       boat: { step: stepBoat, createMesh: createBoatMesh, updateMesh: updateBoatMesh },
       plane: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
       heli: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
@@ -375,7 +377,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
       const i = game.vehicles.indexOf(v);
       if (i >= 0) game.vehicles.splice(i, 1);
-      if (v.mesh) scene.remove(v.mesh);
+      // A damaged car's private paint (and its fade twins) is held by the
+      // vehicle material registry until released: let go of it here, before
+      // the mesh is dropped (0.51.2 to 0.57.0 nulled the mesh first, so the
+      // vehicleRemoved listener never saw it and every damaged car that left
+      // the world kept its materials: the soak's heap growth).
+      if (v.mesh) {
+        scene.remove(v.mesh);
+        const kind = game.kinds[v.kind];
+        if (kind && kind.releaseMesh) kind.releaseMesh(v.mesh);
+      }
       v.mesh = null;
       v.removed = true;
       events.emit('vehicleRemoved', v);
@@ -512,6 +523,19 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   };
   // Test hook: put a fresh car on the map and keep it from being swept away.
   game.debug = {
+    // Fill of the bounded caches the soak's heap samples watch (scripts/soak.mjs LAB_CACHES).
+    caches() {
+      const st = game.cityMesh && game.cityMesh.userData && game.cityMesh.userData.stream;
+      const L = st && st.lotLayer ? st.lotLayer() : null;
+      return {
+        vehicleMaterials: trackedMaterialCount(),
+        scratchMB: +(scratchPooledBytes() / 1048576).toFixed(1),
+        dressedLots: L && L.cache && L.cache.size ? L.cache.size() : null,
+        lotShapesKept: L ? L.stats.kept : null,
+        lotCells: L ? L.stats.cells : null,
+        vehicles: game.vehicles.length,
+      };
+    },
     spawnCar(specId, x, z, heading = 0) {
       // 'swat': the SWAT unit's armored truck (its own spec on the SUV chassis).
       const unit = specId === 'swat' ? SWAT_SPEC : null;
