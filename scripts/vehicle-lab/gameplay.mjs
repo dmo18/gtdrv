@@ -122,7 +122,7 @@ if (process.argv.includes('--mixed')) {
       await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
       await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
       const file = `craft_${c.spec}_${gen ? 'generated' : 'original'}.jpg`;
-      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
       report.crafts.push({ spec: c.spec, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
       if (gen && !p.generated) fail.push(c.spec + ': generated craft not drawn');
     }
@@ -142,7 +142,7 @@ if (process.argv.includes('--mixed')) {
     await page.evaluate((v) => window.__lab.camera(v), { x: c.x, y: 3.1, z: c.z, tx: c.x + f[0] * 30, ty: 0.4, tz: c.z + f[1] * 30, fov: 55 });
     const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
     const file = `scene_${tag}_${String(hour).replace('.', 'h')}.jpg`;
-    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
     report.shots.push({ file, hour, scene: rep.map((r) => r.id + ':' + r.level + ':' + r.source) });
     if (tag === 'gen') for (const r of rep) if (r.source === 'procedural') fail.push(`${r.id} scene: procedural body drawn`);
   }
@@ -223,13 +223,9 @@ if (process.argv.includes('--mixed')) {
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
       // Models load asynchronously (a chunk and a worker reduction) and a car's
       // mesh takes its body when it is created, with the game loop stopped here:
-      // park the car again until its own model draws, so neither side of a
-      // comparison is the procedural stand-in (up to 15 s, then the shot
-      // records what drew).
-      for (let t = 0; t < 60; t++) {
-        const src = await page.evaluate(() => { window.__lab.level('near'); return window.__lab.draw()[0].source; });
-        if (src !== 'procedural') break;
-        await page.waitForTimeout(250);
+      // wait (without drawing) until the model is ready, then park the car
+      // again, so neither side of a comparison is the procedural stand-in.
+      if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).then(() => true, () => false)) {
         await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
       }
       for (const level of list('levels', 'near,medium,distant')) {
@@ -238,7 +234,7 @@ if (process.argv.includes('--mixed')) {
           await page.evaluate(([lv, v]) => { window.__lab.level(lv === 'mid0' ? 'mid0' : lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
           const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
           const file = `${c.id}_${level}_${view}_${String(hour).replace('.', 'h')}.jpg`;
-          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
           const r = rep[0];
           report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r });
           if (c.gen && r.source === 'procedural') fail.push(`${c.id} ${level}: procedural body drawn`);
