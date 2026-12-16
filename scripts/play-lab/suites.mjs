@@ -629,10 +629,27 @@ export const CHECKS = {
   async 'Android Back keeps progress and does not crash'({ page, host }) {
     if (!host.back) return { skip: 'host has no Back key' };
     const before = await page.evaluate(() => { window.__rw.economy.save(); return { balance: window.__rw.wallet.balance, total: window.__rw.progress.score.total }; });
-    const r = await host.back();
-    const after = await r.page.evaluate(() => ({ balance: window.__rw.wallet.balance, total: window.__rw.progress.score.total, menu: window.__rw.menu.isOpen() }));
-    const ok = !r.crashed && after.balance === before.balance && after.total === before.total;
-    return { ok, data: { outcome: r.outcome, crashed: r.crashed, menuOpenAfter: after.menu, before, after } };
+    // Back closes the innermost screen first; only Back on the top pause menu may leave the app.
+    const steps = [];
+    let r = await host.back();
+    let p = r.page;
+    steps.push({ from: 'driving', outcome: r.outcome, crashed: r.crashed, paused: await p.evaluate(() => !!window.__rw.paused) });
+    await p.evaluate(() => window.__rw.menu.open('fuel'));
+    r = await host.back();
+    p = r.page;
+    steps.push({ from: 'pause sub-screen (Fuel)', outcome: r.outcome, crashed: r.crashed, menuOpen: await p.evaluate(() => window.__rw.menu.isOpen()) });
+    await p.evaluate(() => { window.__rw.menu.close(); window.__rw.input.press('map'); });
+    await p.waitForTimeout(1500);
+    await p.evaluate(() => window.__rw.input.release('map'));
+    const mapOpen = await p.evaluate(() => window.__rw.map.fullMap.isOpen());
+    r = await host.back();
+    p = r.page;
+    steps.push({ from: 'full map', mapWasOpen: mapOpen, outcome: r.outcome, crashed: r.crashed, mapOpen: await p.evaluate(() => window.__rw.map.fullMap.isOpen()) });
+    await p.evaluate(() => { if (window.__rw.menu.isOpen()) window.__rw.menu.close(); window.__rw.paused = false; });
+    const after = await p.evaluate(() => ({ balance: window.__rw.wallet.balance, total: window.__rw.progress.score.total }));
+    const stayed = steps.every((x) => x.outcome === 'stayed in the game');
+    const ok = steps.every((x) => !x.crashed) && stayed && mapOpen && !steps[2].mapOpen && after.balance === before.balance && after.total === before.total;
+    return { ok, data: { steps, before, after } };
   },
 };
 
