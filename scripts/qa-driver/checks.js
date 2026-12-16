@@ -18,6 +18,8 @@ export const KINDS = {
   'negative-balance': 4, 'lost-ownership': 4, 'lost-progress': 4, 'duplicate-reward': 4, 'fuel-range': 4,
   'save-restore': 4, 'unreachable-objective': 2, 'activation-failed': 2, 'region-leak': 2,
   'inaccessible-control': 5, 'stale-ui': 5, 'harness': 7,
+  // Owner playtest P0s (2026-12-16): through buildings, sparks and fire with nothing hit.
+  'building-entered': 1, 'phantom-sparks': 1, 'unexpected-fire': 3,
 };
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -82,6 +84,20 @@ export function checkStep(a, b, ctx = {}) {
   if (a.veh && b.veh && a.veh.uid === b.veh.uid && !ctx.switched) {
     if (a.veh.spec !== b.veh.spec) out.push(f('model-substitution', `${a.veh.spec} became ${b.veh.spec} during ${act}`, a.veh.spec + '>' + b.veh.spec));
     if (a.veh.color !== b.veh.color && !ctx.repaint) out.push(f('paint-changed', `${a.veh.spec} paint ${a.veh.color} -> ${b.veh.color} during ${act}`, a.veh.spec));
+  }
+  // P0 detectors (scripts/qa-driver/page.js monitor): counters only grow within one page.
+  const fa = (!ctx.reloaded && a.fx) || { inside: 0, openScrapeSteps: 0, openImpacts: 0, fireSteps: 0 }, fb = b.fx;
+  if (fb) {
+    if (fb.inside > fa.inside && b.insideLast) {
+      const x = b.insideLast;
+      out.push(f('building-entered', `${x.spec} at ${x.speed} m/s is inside building box ${x.box.join(',')} (h ${x.h} m, ${x.kind}${x.osm ? ', ' + x.osm : ''}); collision ${x.collision}; at ${x.x},${x.z} during ${act}`, x.collision.split(' ')[0] + '@' + x.box.join(',')));
+    }
+    const sparks = fb.openScrapeSteps - fa.openScrapeSteps, hits = fb.openImpacts - fa.openImpacts;
+    if (sparks >= 6 || hits > 0) {
+      const l = fb.last || {};
+      out.push(f('phantom-sparks', `${sparks} spark samples and ${hits} hard impacts with no wall or craft within reach during ${act}; last: ${JSON.stringify(l)}`, (l.spec || '?') + ':' + (l.what || '').split(' ')[0]));
+    }
+    if (fb.fireSteps > fa.fireSteps) out.push(f('unexpected-fire', `the player's car burned (not wrecked) during ${act}: ${JSON.stringify(fb.last)}`, (fb.last && fb.last.spec) || '?'));
   }
   if (ctx.reloaded) {
     // A save and a restart keep progress (the reload snapshot was taken after Continue).

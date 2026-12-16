@@ -10,7 +10,7 @@
 // it, the game state and one screenshot; findings are deduplicated by key.
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
-//          [--suite=mixed|chaos|content] [--probes=all|none|menu,switch,controls,region,back]
+//          [--suite=mixed|chaos|content] [--probes=all|none|first60,buildings,menu,switch,controls,region,back]
 //          [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
@@ -251,6 +251,13 @@ async function runAction(sess, a, seed) {
       const w = await qa(page, 'wallAhead');
       if (w) { ctx.steps += 360; await qa(page, 'goTo', w.x, w.z, 2, 6, 28); }
       await stepN(60);
+      break;
+    }
+    case 'ramBuilding': {
+      const speed = 20 + (a.pick % 3) * 12;
+      const r = await qa(page, 'ramBuilding', a.pick * 7 + seed, speed);
+      ctx.steps += 330;
+      if (r) coverage.push({ seed, kind: 'ram-building', id: (r.box || []).join(','), reached: !r.skipped, reacted: r.skipped ? false : !r.entered, used: true, note: r.skipped ? 'skipped: ' + r.skipped : `${speed} m/s, face ${r.face}, ${r.deepest} m past the face${r.entered ? ', INSIDE' : ''}` });
       break;
     }
     case 'switchCar': {
@@ -512,6 +519,43 @@ async function job(sess, a, bearing, ctx, abandon) {
   return ctx;
 }
 
+// ---- the first 60 seconds of a brand-new player (owner playtest P1) ----
+// A clean profile, PLAY, and a minute of ordinary driving along the GPS to a
+// point 700 m ahead: no fire, sparks or hits with nothing near, no building
+// entered, the car and its paint unchanged, the drive controls on screen.
+async function first60() {
+  const sess = await newSession();
+  const { page } = sess;
+  const t0p = Date.now();
+  try {
+    const s0 = await enterGame(page, 'play');
+    const ready = ((Date.now() - t0p) / 1000).toFixed(1);
+    const shot0 = await shot(page, 'first60-start');
+    const ui = await page.evaluate(() => {
+      const vis = (sel) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).pointerEvents !== 'none');
+      const g = window.__rw, v = g.player.vehicle;
+      const names = [...document.querySelectorAll('.rw-act, .rw-pri, button')].filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter(Boolean);
+      return { spec: v && v.spec.id, name: v && v.spec.name, color: v && v.color, fireControl: vis('.rw-a-fire, .rw-a-carfire, [aria-label*="Fire" i], [aria-label*="Shoot" i]'), controls: [...new Set(names)].slice(0, 30) };
+    });
+    const far = await page.evaluate(() => { const g = window.__rw, v = g.player.vehicle; return { x: v.x + Math.cos(v.heading) * 700, z: v.z + Math.sin(v.heading) * 700 }; });
+    const go = await qa(page, 'goTo', far.x, far.z, 10, 60, 16);
+    const fire = await qa(page, 'fireTest', 1);
+    const s1 = await snap(page);
+    const shot1 = await shot(page, 'first60-end');
+    const moved = s1.veh ? Math.round(Math.hypot(s1.veh.x - s0.veh.x, s1.veh.z - s0.veh.z)) : 0;
+    const finds = [...checkState(s1), ...checkStep(s0, s1, { action: 'first60', steps: 3600 })];
+    if (!s1.veh || s1.veh.uid !== s0.veh.uid) finds.push({ kind: 'model-substitution', owner: 3, detail: 'the starting car changed during the first minute', key: 'model-substitution:first60' });
+    if (ui.fireControl && fire.shots === 0) finds.push({ kind: 'activation-failed', owner: 2, detail: `the ${fire.spec} shows a drive-by fire control but a second of FIRE fired nothing`, key: 'activation-failed:first60-fire' });
+    if (moved < 150) finds.push({ kind: 'stuck', owner: 1, detail: `the first minute of driving covered only ${moved} m (the driver's own steering may be at fault)`, key: 'stuck:first60', triage: true });
+    coverage.push({ seed: 0, kind: 'first-60-seconds', id: ui.spec + ' (' + ui.name + ')', reached: true, reacted: finds.length === 0, used: true,
+      note: `title to driving ${ready} s; drove ${moved} m (${go.ok ? 'arrived' : go.why}); sparks with nothing near ${s1.fx.openScrapeSteps}, hits with nothing near ${s1.fx.openImpacts}, all hits ${s1.fx.impacts}, fire ${s1.fx.fireSteps}, landings ${s1.fx.landings}, buildings entered ${s1.fx.inside}; car-mode fire control visible: ${ui.fireControl}, 1 s of FIRE: ${fire.shots} shots; controls: ${ui.controls.join(', ')}; shots ${shot0} ${shot1}` });
+    await record(page, 0, [{ id: 'first60' }], 0, finds, s1);
+  } catch (e) {
+    notes.push('first60: ' + String(e).slice(0, 200));
+  }
+  await sess.context.close();
+}
+
 // ---- fixed probes ----
 async function probes() {
   if (wantProbe('region')) {
@@ -533,6 +577,7 @@ async function probes() {
     }
     await remote.close();
   }
+  if (wantProbe('first60')) await first60();
   const sess = await newSession();
   const { page } = sess;
   try {
@@ -563,6 +608,21 @@ async function probes() {
         });
         coverage.push({ seed: 0, kind: 'controls-' + mode, id: `${VW}x${VH}`, reached: true, reacted: bad.length === 0, used: true, note: bad.map((b) => b.name + ': ' + b.why).join('; ') });
         await record(page, 0, [{ id: 'controls-' + mode }], 0, bad.map((b) => ({ kind: 'inaccessible-control', owner: 5, detail: `${mode}: ${b.name} ${b.why} at ${VW}x${VH}`, key: `inaccessible-control:${mode}-${b.name}-${b.why.split(' ')[0]}` })), null);
+      }
+    }
+    if (wantProbe('buildings')) {
+      // P0: every building box has collision at its middle and a meter inside each face, then
+      // 24 seeded rams at 20, 32 and 44 m/s from all four sides.
+      const audit = await qa(page, 'buildingAudit');
+      coverage.push({ seed: 0, kind: 'building-audit', id: `${audit.boxes} boxes`, reached: true, reacted: audit.missingCenter === 0 && audit.missingEdge === 0, used: true, note: `no collision at all: ${audit.missingCenter}; partly: ${audit.missingEdge}; first: ${JSON.stringify(audit.worst.slice(0, 8))}` });
+      if (audit.missingCenter || audit.missingEdge) await record(page, 0, [{ id: 'building-audit' }], 0, [{ kind: 'building-entered', owner: 1, detail: `${audit.missingCenter} building boxes with no collision at their middle or faces and ${audit.missingEdge} with gaps (of ${audit.boxes}); e.g. ${JSON.stringify(audit.worst.slice(0, 5))}`, key: 'building-entered:audit' }], audit);
+      for (let i = 0; i < 24; i++) {
+        const speed = [20, 32, 44][i % 3];
+        const r = await qa(page, 'ramBuilding', 9973 * (i + 1), speed);
+        if (!r) break;
+        coverage.push({ seed: 0, kind: 'ram-building', id: (r.box || []).join(','), reached: !r.skipped, reacted: r.skipped ? false : !r.entered, used: true, note: r.skipped ? 'skipped: ' + r.skipped : `${speed} m/s, face ${r.face}, from ${r.start.x},${r.start.z} to ${r.end.x},${r.end.z}, ${r.deepest} m past the face line${r.entered ? ', INSIDE ' + JSON.stringify(r.inside) : ''}` });
+        const s = await snap(page);
+        if (r.entered) await record(page, 0, [{ id: `ram ${i} ${speed} m/s` }], 0, [{ kind: 'building-entered', owner: 1, detail: `rammed at ${speed} m/s, ${r.deepest} m past the face: ${JSON.stringify(r.inside)}`, key: 'building-entered:ram-' + (r.inside ? r.inside.collision.split(' ')[0] : '?') + '@' + r.box.join(',') }], s);
       }
     }
     if (wantProbe('back')) {

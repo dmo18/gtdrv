@@ -16,10 +16,73 @@
   const idle = () => { src.steer = src.throttle = src.brake = src.moveX = src.moveY = 0; src.handbrake = src.boost = src.sprint = false; };
   let drawEvery = 10, k = 0, steps = 0;
 
+  // ---- Owner playtest P0 detectors (2026-12-16): driving through buildings, fire and sparks ----
+  // Buildings are axis-aligned boxes (world/miami.js addBuilding); a 40 m grid of them for the per-step test.
+  const GRID = 40, bgrid = new Map();
+  for (const b of g.city.buildings || []) {
+    if (!(b.h > 2.5) || b.x1 - b.x0 < 2 || b.z1 - b.z0 < 2) continue;
+    for (let cx = Math.floor(b.x0 / GRID); cx <= Math.floor(b.x1 / GRID); cx++) {
+      for (let cz = Math.floor(b.z0 / GRID); cz <= Math.floor(b.z1 / GRID); cz++) {
+        const key = cx + ',' + cz;
+        let l = bgrid.get(key);
+        if (!l) bgrid.set(key, (l = []));
+        l.push(b);
+      }
+    }
+  }
+  function buildingAt(x, z, inset = 0.6) {
+    const l = bgrid.get(Math.floor(x / GRID) + ',' + Math.floor(z / GRID));
+    if (!l) return null;
+    for (const b of l) if (x > b.x0 + inset && x < b.x1 - inset && z > b.z0 + inset && z < b.z1 - inset) return b;
+    return null;
+  }
+  // Events: the player's craft hit something (the effects throw sparks over 2.5).
+  const fx = { impacts: 0, hardImpacts: 0, openImpacts: 0, scrapeSteps: 0, openScrapeSteps: 0, fireSteps: 0, landings: 0, flatLandings: 0, inside: [], seen: 0, last: null };
+  const solidNear = (v) => {
+    const r = ((v.spec && v.spec.length) || 4.5) * 0.5 + 1.2;
+    const h = g.collision.resolveCircle(v.x, v.z, r, 0.2);
+    if (h.hit) return true;
+    for (const o of g.vehicles) if (o !== v && !o.removed && Math.hypot(o.x - v.x, o.z - v.z) < r + 2.5) return true;
+    return false;
+  };
+  if (g.events && g.events.on) {
+    g.events.on('shot', () => { fx.shots = (fx.shots || 0) + 1; });
+    g.events.on('vehicleImpact', (v, strength) => {
+      if (v !== g.player.vehicle) return;
+      fx.impacts++;
+      if (strength > 2.5) {
+        fx.hardImpacts++;
+        if (!solidNear(v)) { fx.openImpacts++; fx.last = { what: 'impact with nothing near', strength: +strength.toFixed(1), x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, t: +g.time.toFixed(1) }; }
+      }
+    });
+  }
+  let wasAir = false;
+  function monitor() {
+    const v = g.player.vehicle;
+    if (!v || v.kind !== 'car' || v.removed) { wasAir = false; return; }
+    fx.seen++;
+    const now = g.time, spd = Math.abs(v.speed || 0);
+    // The effects' scrape sparks (render/effects.js carMoments): over 4 m/s with a fresh touch or rub.
+    if (spd > 4 && !v.wrecked && (now - v.touchT < 0.1 || now - v.rubT < 0.1)) {
+      fx.scrapeSteps++;
+      if (!solidNear(v)) { fx.openScrapeSteps++; fx.last = { what: 'scrape sparks with nothing near', x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, speed: +spd.toFixed(1), t: +now.toFixed(1) }; }
+    }
+    if ((v.onFire || (v.burning !== undefined && v.burning)) && !v.wrecked) { fx.fireSteps++; fx.last = { what: 'on fire', health: +(v.health / v.spec.health).toFixed(2), x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, t: +now.toFixed(1) }; }
+    const air = !!(v.air && v.air.on);
+    if (wasAir && !air) { fx.landings++; if (!v.stuntRamp && !(v.rampH > 0)) fx.flatLandings++; }
+    wasAir = air;
+    const b = buildingAt(v.x, v.z);
+    if (b && fx.inside.length < 20) {
+      const solid = g.collision.resolveCircle(v.x, v.z, 0.3, 0.2).hit;
+      fx.inside.push({ x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, speed: +spd.toFixed(1), box: [b.x0, b.z0, b.x1, b.z1].map(Math.round), h: Math.round(b.h), kind: b.kind, osm: b.osm || '', collision: solid ? 'present (tunneled through)' : 'missing here', t: +now.toFixed(1) });
+    }
+  }
+
   function step(n) {
     for (let i = 0; i < n; i++) {
       try { g.step(1 / 60); } catch (e) { g.errors.report('qa.step', e); }
       steps++;
+      if (steps % 3 === 0) { try { monitor(); } catch (e) { harness.push('monitor: ' + e.message); } }
       if (++k % drawEvery === 0) { try { g.draw(1, drawEvery / 60); } catch (e) { g.errors.report('qa.draw', e); } }
     }
   }
@@ -55,6 +118,8 @@
       inside: g.interiors ? g.interiors.inside : '', panel: g.interiors ? !!g.interiors.panelOpen : false,
       job: g.jobs && g.jobs.active ? g.jobs.active.id + ':' + g.jobs.active.phase : '',
       map: g.city && g.city.mapId, harness: harness.length,
+      fx: { impacts: fx.impacts, hardImpacts: fx.hardImpacts, openImpacts: fx.openImpacts, scrapeSteps: fx.scrapeSteps, openScrapeSteps: fx.openScrapeSteps, fireSteps: fx.fireSteps, landings: fx.landings, flatLandings: fx.flatLandings, inside: fx.inside.length, samples: fx.seen, last: fx.last },
+      insideLast: fx.inside.length ? fx.inside[fx.inside.length - 1] : null,
     };
   }
 
@@ -243,6 +308,65 @@
     },
     snap, step: (n) => { step(n); return snap(); }, draw: () => { draw(); return snap(); },
     harness: () => harness.splice(0),
+    // Hold FIRE (the input the keyboard G and the drive-by button press) for `secs`: shots heard.
+    fireTest(secs = 1) {
+      const before = fx.shots || 0;
+      g.input.press('fire');
+      step(Math.round(secs * 60));
+      g.input.release('fire');
+      step(10);
+      const v = g.player.vehicle;
+      return { shots: (fx.shots || 0) - before, mode: g.player.mode, spec: v && v.spec.id };
+    },
+    // Every building box: is there collision at its middle and a meter inside each face? (whole map, P0 audit)
+    buildingAudit(limit = 1e9) {
+      const out = { boxes: 0, missingCenter: 0, missingEdge: 0, worst: [] };
+      for (const b of g.city.buildings || []) {
+        if (!(b.h > 2.5) || b.x1 - b.x0 < 3 || b.z1 - b.z0 < 3) continue;
+        if (out.boxes++ >= limit) break;
+        const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+        const pts = [[cx, cz], [b.x0 + 1, cz], [b.x1 - 1, cz], [cx, b.z0 + 1], [cx, b.z1 - 1]];
+        let miss = 0;
+        for (const [x, z] of pts) if (!g.collision.resolveCircle(x, z, 0.3, 0.2).hit) miss++;
+        if (miss === 5) out.missingCenter++;
+        else if (miss > 0) out.missingEdge++;
+        if (miss > 0 && out.worst.length < 25) out.worst.push({ box: [b.x0, b.z0, b.x1, b.z1].map(Math.round), h: Math.round(b.h), kind: b.kind, osm: b.osm || '', part: b.part, miss });
+      }
+      return out;
+    },
+    // Drive the player's car straight at the middle of a building face (P0: through walls).
+    ramBuilding(pick, speed) {
+      const bs = (g.city.buildings || []).filter((b) => b.h > 4 && b.x1 - b.x0 > 8 && b.z1 - b.z0 > 8 && b.kind !== 'container');
+      if (!bs.length) return null;
+      const b = bs[pick % bs.length], face = Math.floor(pick / bs.length) % 4;
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      const [fx0, fz0, nx, nz] = face === 0 ? [b.x0, cz, -1, 0] : face === 1 ? [b.x1, cz, 1, 0] : face === 2 ? [cx, b.z0, 0, -1] : [cx, b.z1, 0, 1];
+      const sx = fx0 + nx * 45, sz = fz0 + nz * 45;
+      if (buildingAt(sx, sz, 0) || g.collision.resolveCircle(sx, sz, 2.5, 0.2).hit) return { skipped: 'no clear run-up', box: [b.x0, b.z0, b.x1, b.z1].map(Math.round) };
+      const v = ensureCar();
+      v.heading = v.pheading = Math.atan2(-nz, -nx);
+      const why = g.teleportPlayer(sx, sz);
+      if (why) return { skipped: why };
+      // Keep the clear run-up from teleport (it may move the car to a safe spot).
+      v.heading = v.pheading = Math.atan2(cz - v.z, cx - v.x);
+      v.vx = Math.cos(v.heading) * speed; v.vz = Math.sin(v.heading) * speed; v.speed = speed;
+      const before = fx.inside.length;
+      idle(); src.throttle = 1;
+      let deepest = 0, crossed = null;
+      const start = { x: Math.round(v.x), z: Math.round(v.z) };
+      for (let i = 0; i < 300; i++) {
+        step(1);
+        const d = (v.x - fx0) * -nx + (v.z - fz0) * -nz; // meters past the face, into the building
+        if (d > deepest) deepest = d;
+        // Inside this box (0.6 m in) on any step: the car went into the building.
+        if (!crossed && v.x > b.x0 + 0.6 && v.x < b.x1 - 0.6 && v.z > b.z0 + 0.6 && v.z < b.z1 - 0.6) {
+          crossed = { x: Math.round(v.x), z: Math.round(v.z), speed: +Math.abs(v.speed).toFixed(1), step: i, collision: g.collision.resolveCircle(v.x, v.z, 0.3, 0.2).hit ? 'present (tunneled through)' : 'missing here', spec: v.spec.id };
+        }
+      }
+      idle();
+      step(30);
+      return { box: [b.x0, b.z0, b.x1, b.z1].map(Math.round), face, speed, start, end: { x: Math.round(v.x), z: Math.round(v.z) }, deepest: +deepest.toFixed(2), entered: !!crossed || fx.inside.length > before, inside: crossed || fx.inside.slice(before, before + 1)[0] || null, osm: b.osm || '' };
+    },
     targets: (kind) => targets[kind](),
     idle,
     pressEnter: () => { pressEnter(); return snap(); },

@@ -88,3 +88,13 @@ test('deduplicate keeps one record per key with the shortest reproduction', () =
   assert.deepEqual(d[0].seeds, [1, 2]);
   assert.equal(d[0].detail, 'short');
 });
+
+test('P0 detectors: a building entered, sparks with nothing near, fire without a wreck', () => {
+  const a = { ...base(), fx: { inside: 0, openScrapeSteps: 0, openImpacts: 0, fireSteps: 0 } };
+  const b = { ...base(), t: 12, fx: { inside: 1, openScrapeSteps: 8, openImpacts: 1, fireSteps: 2, last: { spec: 'convertible', what: 'scrape sparks with nothing near' } },
+    insideLast: { spec: 'sedan', speed: 20, box: [1, 2, 3, 4], h: 9, kind: 'building', osm: '', collision: 'missing here', x: 2, z: 3 } };
+  const kinds = checkStep(a, b, { action: 'drive', steps: 60 }).map((x) => x.kind).sort();
+  assert.deepEqual(kinds, ['building-entered', 'phantom-sparks', 'unexpected-fire']);
+  // A few spark samples against a real wall are normal; counters reset with a reload.
+  assert.deepEqual(checkStep(a, { ...a, t: 12, fx: { inside: 0, openScrapeSteps: 3, openImpacts: 0, fireSteps: 0 } }, { action: 'drive', steps: 60 }), []);
+});

@@ -12,6 +12,8 @@ export const VOCAB = [
   { id: 'drive', owner: 1, w: { mixed: 6, chaos: 2, content: 2 } },
   { id: 'highSpeed', owner: 1, w: { mixed: 3, chaos: 2, content: 1 } },
   { id: 'crash', owner: 1, w: { mixed: 3, chaos: 3, content: 1 } },
+  // Straight at a building face at 20 to 44 m/s (owner playtest P0: "can drive through buildings").
+  { id: 'ramBuilding', owner: 1, w: { mixed: 2, chaos: 3, content: 0 } },
   { id: 'switchCar', owner: 3, w: { mixed: 3, chaos: 2, content: 1 } },
   { id: 'exitEnter', owner: 1, w: { mixed: 2, chaos: 2, content: 1 } },
   { id: 'visitSecret', owner: 2, w: { mixed: 2, chaos: 1, content: 5 } },
