@@ -74,6 +74,15 @@ function installHelpers() {
       const side = e.oneway ? 0 : (e.median || 0) / 2 + (e.laneW || 3.3) / 2;
       return { x: a.x + e.ux * along - e.uz * side, z: a.z + e.uz * along + e.ux * side, heading: Math.atan2(e.uz, e.ux) };
     },
+    // Any solid within r, through the game's own ray test (it also sees lot, landmark and prop layers).
+    nearAny(x, z, r) {
+      const W = g.world.collision;
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8, dx = Math.cos(a), dz = Math.sin(a);
+        if (W.raycast(x, z, dx, dz, r) < r - 1e-6) return 'ray ' + k;
+      }
+      return lab.nearSolid(x, z, r);
+    },
     nearSolid(x, z, r) {
       const W = g.world.collision;
       for (const b of W.boxes || []) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return 'box';
@@ -319,7 +328,7 @@ export const CHECKS = {
           driven += Math.hypot(v.x - x, v.z - z);
           const sp = Math.abs(v.speed);
           if (prev > 8 && (prev - sp) / prev > 0.4) {
-            const near = L.nearSolid(v.x, v.z, (v.spec.length || 4.5) / 2 + 3);
+            const near = L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3);
             const car = g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8);
             if (!near && !car) flags.push({ road: e.name || e.cls, x: Math.round(v.x), z: Math.round(v.z), from: +prev.toFixed(1), to: +sp.toFixed(1) });
             break;
@@ -672,7 +681,7 @@ export const CHECKS = {
     ctx.state.first60 = r;
     if (ctx.shot) await ctx.shot('first-60-end');
     const ok = r.fresh && r.movedAt !== null && r.movedAt <= 30 && r.driven > 150;
-    return { ok, data: { appToPlayMs: playMs, steerSign: r.steerSign, stoppedS: r.stoppedS, fresh: r.fresh, car: r.car, movedAfterS: r.movedAt, driven: r.driven, note: 'seconds are simulated game time from Play' } };
+    return { ok, data: { appToPlayMs: playMs, startStreet: r.startStreet, contactAt: r.contactAt, steerSign: r.steerSign, stoppedS: r.stoppedS, fresh: r.fresh, car: r.car, movedAfterS: r.movedAt, driven: r.driven, note: 'seconds are simulated game time from Play' } };
   },
   async 'first 60 s: the starting car is a free modern starter'({ state }) {
     const r = state.first60;
@@ -763,6 +772,8 @@ async function firstMinute() {
     if (o && o.state === 'free') free.push(id);
   }
   out.freeStarters = free;
+  const own = g.wallet.offer('car-' + v.spec.id);
+  if (own && own.state === 'free' && !free.includes(v.spec.id)) free.push(v.spec.id);
   out.carFree = free.includes(v.spec.id);
   const u0 = v.mesh && v.mesh.userData;
   const paint0 = u0 && u0.body && u0.body.material.color.getHex();
@@ -792,16 +803,19 @@ async function firstMinute() {
   const W = g.world.collision;
   const health0 = v.health;
   const x0 = v.x, z0 = v.z;
-  // Start on the nearest street, heading the way the car faces.
+  // Start on the street the car stands on: near, and lined up with the way it faces.
   let best = null, bd = 1e9;
+  const hx = Math.cos(v.heading), hz = Math.sin(v.heading);
   for (const e of c.edges) {
-    if (e.oneway) continue;
     const a = c.nodes[e.a], b = c.nodes[e.b];
     const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((v.x - a.x) * dx + (v.z - a.z) * dz) / l2));
     const d = Math.hypot(a.x + dx * t - v.x, a.z + dz * t - v.z);
-    if (d < bd) { bd = d; best = e; }
+    const align = Math.abs(hx * e.ux + hz * e.uz);
+    const cost = d + (1 - align) * 40;
+    if (cost < bd) { bd = cost; best = e; }
   }
+  out.startStreet = best && (best.name || best.cls);
   // Which way does steer +1 turn this car? Measured, not assumed (a short roll, then put back).
   const save0 = { x: v.x, z: v.z, h: v.heading };
   src.throttle = 1; src.steer = 1;
@@ -853,12 +867,13 @@ async function firstMinute() {
     if (out.movedAt === null && Math.hypot(v.x - x0, v.z - z0) > 3) out.movedAt = +(i / 60).toFixed(2);
     if (!Number.isFinite(v.x + v.z + v.heading)) out.nan++;
     if (v.onFire || v.burning) out.fire = true;
-    if ((v.impact || 0) > 0.5) { lastHit = i; out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearSolid(v.x, v.z, 4) }; }
-    // Sparks and fire with no contact in the last half second are the defect; after a real hit they are expected.
+    if ((v.impact || 0) > 0) lastHit = i; // even a graze scrapes sparks
+    if ((v.impact || 0) > 0.5) { out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearAny(v.x, v.z, 4) }; }
+    // Sparks and fire with no contact in the last second are the defect; after a real hit (and its scrape) they are expected.
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
-    if (add > 0 && i - lastHit < 30) hitSparks = Math.max(hitSparks, add);
+    if (add > 0 && i - lastHit < 60) hitSparks = Math.max(hitSparks, add);
     else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
-    if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearSolid(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
+    if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
       !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
     if (i % 4 === 0) {
