@@ -231,11 +231,12 @@ export async function openGame(opts = {}) {
       } catch (first) {
         // No frame in SHOT_WAIT: record what the page and its GL context look like, draw once
         // more and try a second time; a second miss fails as before.
-        const gl = await page.evaluate(() => {
+        let gl = await page.evaluate(() => {
           const g = window.__rw, r = g && g.renderer, c = r && r.getContext && r.getContext();
           return { contextLost: !!(c && c.isContextLost && c.isContextLost()), memory: r ? r.info.memory : null,
             heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
         }).catch((e) => 'evaluate failed: ' + e.message);
+        if (!gl || typeof gl !== 'object') gl = { error: String(gl) };
         // Does the page still get animation frames, and does a GL read finish (a stuck GPU process holds both)?
         gl.raf = await page.evaluate(() => Promise.race([new Promise((r) => requestAnimationFrame(() => r('frame'))), new Promise((r) => setTimeout(() => r('no frame in 10 s'), 10000))])).catch((e) => 'failed: ' + e.message);
         gl.readMs = await Promise.race([page.evaluate(() => { const c = window.__rw.renderer.getContext(), t = performance.now(), px = new Uint8Array(4); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); return Math.round(performance.now() - t); }), new Promise((r) => setTimeout(() => r('readPixels over 20 s'), 20000))]).catch((e) => 'failed: ' + e.message);
