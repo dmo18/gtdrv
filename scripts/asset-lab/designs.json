@@ -420,8 +420,9 @@
   "finishes": [
    0,
    0,
-   1
-  ]
+   0
+  ],
+  "_finish": "Work vehicles keep the plain production finish (a metallic finish turned the large flat box into a mirror-like dome in the game renderer, run 49888196434)."
  },
  "box-truck": {
   "base": "meridian",
@@ -449,7 +450,8 @@
   "finishes": [
    0,
    0,
-   1
-  ]
+   0
+  ],
+  "_finish": "Work vehicles keep the plain production finish (a metallic finish turned the large flat box into a mirror-like dome in the game renderer, run 49888196434)."
  }
 }
