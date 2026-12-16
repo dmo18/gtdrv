@@ -5,7 +5,8 @@ name: South Beach content
 #            jobs, the cold open and the map lock.
 #   opening  headless first install at 844x390 and 568x320: title, PLAY to
 #            driving, the cold open steps aside, ?map= only for testing.
-#   jobs     the six jobs played start to pay in the running game (seen d5).
+#   jobs     the six jobs played start to pay in the running game (seen d5),
+#            one fresh page per job.
 # Each suite uploads JSON and Markdown; the summary fails if one did not pass.
 on:
   workflow_dispatch:
@@ -82,6 +83,13 @@ jobs:
     if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',jobs,')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # One fresh browser page per job (Agent 6, PR 139): a long single session on a
+    # 2-core runner stalled on late screenshots. Each job keeps its own verdict and
+    # every one must pass.
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [valet, taxi, race, getaway, delivery, photo]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,12 +98,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Six jobs played start to pay (seen d5)
-        run: npm run seen -- d5
+      - name: ${{ matrix.job }} played start to pay (seen d5)
+        run: npm run seen -- d5 --only=${{ matrix.job }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sb-jobs
+          name: sb-jobs-${{ matrix.job }}
           path: |
             docs/seen/d5.json
             docs/preview/seen-d5-*.png

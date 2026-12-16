@@ -209,7 +209,8 @@ export async function run(h) {
   await h.at(valet.start.x, valet.start.z, valet.start.heading);
   await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('jobs'); });
   await tick(6);
-  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.length }));
+  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.filter((c) => !c.locked || (window.__rw.explore && window.__rw.explore.isDone(c.locked))).length }));
+  // (courses: the open ones; a record route stays off the list until its adventure is done, systems/phone.js courseOpen)
   await h.shot('phone-list');
   await closePhone();
   numbers.phoneRows = listed.rows; numbers.phoneShopRoutes = listed.shops; numbers.phoneJobs = listed.jobs; numbers.activities = listed.courses;
