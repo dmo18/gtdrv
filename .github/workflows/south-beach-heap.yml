@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,caches,crash-traffic); empty runs all but late, caches and crash-traffic'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,caches,crash-traffic,walls); empty runs all but late, caches, crash-traffic and walls'
         required: false
         default: ''
   push:
@@ -210,6 +210,27 @@ jobs:
         with:
           name: crash-traffic
           path: crash-results/
+          retention-days: 14
+  walls:
+    # Drawn walls against the collision world over all of South Beach
+    # (scripts/wall-audit.mjs, 0.58 playtest P0). Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',walls,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/wall-audit.mjs wall-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wall-audit
+          path: wall-audit.json
           retention-days: 14
   caches:
     # Lot cache limits compared over the original two hour soak (0.58 second

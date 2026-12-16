@@ -414,6 +414,18 @@ export function trackedMaterialCount() {
   return envUsers.size;
 }
 
+// The registry by kind, and how many are on a mesh in `used` (a Set of the
+// materials the scene draws), for the soak's heap samples.
+export function materialCensus(used) {
+  const c = { total: envUsers.size, own: 0, fade: 0, shell: 0, other: 0, unused: 0, unusedOwn: 0, unusedFade: 0 };
+  for (const m of envUsers) {
+    const ud = m.userData;
+    if (ud.rwFadeOf) c.fade++; else if (ud.own) c.own++; else if (m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && ud.rw && !ud.rwFades) c.other++; else c.shell++;
+    if (used && !used.has(m)) { c.unused++; if (ud.own) c.unusedOwn++; if (ud.rwFadeOf) c.unusedFade++; }
+  }
+  return c;
+}
+
 // Use `tex` as the reflection map for all vehicle materials (null: fall
 // back to scene.environment). Intensity scales reflections (night).
 export function setVehicleEnvMap(tex, intensity = 1) {
