@@ -32,8 +32,20 @@ never tagged or published). Base: `south-beach/launch`. Package version stays
 - Android: dispatch `play-lab-android.yml` on this branch once, when all
   agent work is merged (six profiles, eight checks each; a missing check fails).
 
+## Test adjustments (none weaken a budget)
+
+- `scripts/smoke-regions.mjs`: on a launch map (`isLaunchMap`) the check now
+  requires exactly 0 travel pads, since PR #126's lock removes every pad that
+  leads off South Beach; other regions keep "pads > 0 and drawn". Verified
+  locally: REGION SMOKE PASSED for south-beach.
+
 ## Known
 
 - `test/sidejobs.test.js` "side jobs hold off ... do not allocate a step"
   fails locally on every branch (heap grew 1.9 to 2.2 MB, limit 1.5 MB) but
-  passed in CI run 49797717123. Machine-dependent; not weakened.
+  passed in CI run 49797717123, then failed in CI on the candidate (2.05 MB).
+  Order-dependent: passes alone; fails when run after "Fare Streak in a taxi"
+  in the same file. The bytes are garbage, not retained (after GC: under
+  10 KB), and stubbing `stepFareJob` removes them, so the allocation is in the
+  fare step's optimized path after that test's warm-up. Not weakened; owner
+  needed (side jobs).
