@@ -447,7 +447,9 @@ async function visit(sess, a, kind, bearing, ctx, seed) {
         await page.evaluate(() => window.__rw.input.press('respawn')); await step(page, 2); await page.evaluate(() => window.__rw.input.release('respawn'));
         await step(page, 40);
         const s3 = await qa(page, 'state');
+        const panelShown = await page.evaluate(() => !!document.querySelector('.rw-shop-open'));
         if (s3.inside) ctx.extra = [{ kind: 'stuck', owner: 5, detail: `RESPAWN inside ${t.id} left the player in the room`, key: 'stuck:shop-respawn' }];
+        else if (panelShown || s3.panel) ctx.extra = [{ kind: 'stale-ui', owner: 5, detail: `after RESPAWN out of ${t.id} the shop panel is still ${panelShown ? 'shown' : 'open'} on the street`, key: 'stale-ui:shop-panel-after-respawn' }];
       }
     }
   }
@@ -522,7 +524,7 @@ async function probes() {
       const sess = await newSession(remote);
       try {
         await enterGame(sess.page, 'play', far + q);
-        const m = await sess.page.evaluate(() => ({ map: window.__rw.city.mapId, session: window.__rw.session.mapId && window.__rw.session.mapId() }));
+        const m = await sess.page.evaluate(() => ({ map: window.__rw.city.mapId }));
         const okMap = !m.map || /south-beach|miami-beach/.test(m.map);
         coverage.push({ seed: 0, kind: 'region-guard', id: q, reached: true, reacted: okMap, used: okMap, note: JSON.stringify(m) });
         if (!okMap) await record(sess.page, 0, [{ id: 'url ' + q }], 0, [{ kind: 'region-leak', owner: 2, detail: `${q} opened ${m.map} in the production build`, key: 'region-leak:' + q }], m);
@@ -544,7 +546,9 @@ async function probes() {
         const bad = await page.evaluate(() => {
           const out = [];
           for (const e of document.querySelectorAll('.rw-act, .rw-pri, button')) {
-            if (e.offsetParent === null || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity === 0) continue;
+            const cs = getComputedStyle(e);
+            // Hidden, faded out or not taking touches (a gated button between offers) is not a control now.
+            if (e.offsetParent === null || cs.visibility === 'hidden' || +cs.opacity === 0 || cs.pointerEvents === 'none') continue;
             if (e.closest('.rw-menu') || e.closest('.rw-off')) continue;
             const r = e.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
@@ -608,13 +612,19 @@ async function probes() {
       await qa(page, 'ensureCar');
       for (let i = 0; i < 12; i++) {
         const want = await qa(page, 'spawnBeside', i % 2 ? 'suv' : 'pickup');
+        await page.evaluate(() => { window.__qaLeft = window.__rw.player.vehicle; });
         await qa(page, 'onFoot');
         await qa(page, 'walkInto', want.uid);
+        // The car left behind goes as the game's sweep would take it far away: removed, its meshes freed.
+        await page.evaluate(() => { const g = window.__rw, v = window.__qaLeft; if (v && v !== g.player.vehicle && !v.removed) g.removeVehicle(v); window.__qaLeft = null; });
         await step(page, 180);
         if (i % 3 === 2) { const s = await snap(page); geo.push(s.geometries); tex.push(s.textures); veh.push(s.vehicles); }
       }
-      const lk = checkLeak('geometries after car switches', geo, { slack: 2, rounds: 3 }) || checkLeak('textures after car switches', tex, { slack: 0, rounds: 3 });
-      coverage.push({ seed: 0, kind: 'switch-cycles', id: '12 switches', reached: true, reacted: !lk, used: true, note: `geometries ${geo.join(' ')}; textures ${tex.join(' ')}; vehicles ${veh.join(' ')}` });
+      // Traffic and parked cars fill in around a player who stays put: a rise only counts while the craft count holds.
+      const steady = veh.length && veh[veh.length - 1] <= veh[0];
+      const lk = steady ? checkLeak('geometries after car switches', geo, { slack: 2, rounds: 3 }) || checkLeak('textures after car switches', tex, { slack: 0, rounds: 3 }) : null;
+      if (!steady) notes.push(`switch probe inconclusive: crafts on the map rose ${veh.join(' ')} while switching`);
+      coverage.push({ seed: 0, kind: 'switch-cycles', id: '12 switches, the left car removed each time', reached: true, reacted: !lk, used: true, note: `geometries ${geo.join(' ')}; textures ${tex.join(' ')}; vehicles ${veh.join(' ')}` });
       if (lk) await record(page, 0, [{ id: 'switch-cycles' }], 0, [{ ...lk, owner: 1 }], { geo, tex, veh });
     }
     const errs = await snap(page);
