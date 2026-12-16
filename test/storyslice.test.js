@@ -178,7 +178,9 @@ for (const kind of ['idle', 'erratic']) {
 test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in hand, Room 6 granted', () => {
   const f = fakeGame();
   const g = f.game;
+  assert.ok(!g.progress.story.granted.includes('weapon-rattler'), 'no gun before the first drive');
   assert.ok(g.coldOpen.begin());
+  assert.ok(g.progress.story.granted.includes('weapon-rattler'), 'the welcome gun comes with the first drive (FIRE works in the first car)');
   const home = f.slice.home, ramp = f.slice.rampSpot;
   const v = g.player.vehicle;
   place(g, v.x, v.z, 15); step(f, 40);

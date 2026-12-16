@@ -311,7 +311,7 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     impact: 0,
     // Contact episodes (core/contact.js, set by the game loop): when the car
     // last touched static geometry / another craft and the hardest hit since.
-    touchT: undefined, touchPeak: undefined, rubT: undefined, rubPeak: undefined,
+    touchT: undefined, touchPeak: undefined, rubT: undefined, rubPeak: undefined, wedgeTouchT: 0,
     // Unsticking (stepVehicle): seconds spent pressed slowly against
     // something, and the pushes other cars gave it since its last step.
     grind: 0, pushX: 0, pushZ: 0, unsticks: 0,
@@ -1780,11 +1780,14 @@ function unwedge(v, pressing, touched, dt, col) {
   if (sp2 > 4) {
     v.wedgeT = 0;
     v.stuckT = 0;
-    v.touchT = 9;
+    v.wedgeTouchT = 9;
     return;
   }
-  v.touchT = touched ? 0 : (v.touchT || 0) + dt;
-  if (sp2 < GRIND_V * GRIND_V && v.touchT < 0.6 && pressing) {
+  // Seconds since the last touch, its own field: v.touchT is the game time of the last
+  // static touch (core/contact.js), read by the scrape sparks and sounds. Sharing it put
+  // 9 there at speed, and a game under 9.1 s old drew a scrape stream from the car's middle.
+  v.wedgeTouchT = touched ? 0 : (v.wedgeTouchT || 0) + dt;
+  if (sp2 < GRIND_V * GRIND_V && v.wedgeTouchT < 0.6 && pressing) {
     v.wedgeT = (v.wedgeT || 0) + dt;
     v.stuckT = (v.stuckT || 0) + dt;
   } else if (!pressing) {
@@ -1801,7 +1804,7 @@ function unwedge(v, pressing, touched, dt, col) {
   v.vx = v.vz = v.yawRate = v.speed = 0;
   v.wedgeT = 0;
   v.stuckT = 0;
-  v.touchT = 9;
+  v.wedgeTouchT = 9;
   v.meshDirty = true;
   v.unwedges = (v.unwedges || 0) + 1;
 }
