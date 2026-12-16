@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 src = sys.argv[1] if len(sys.argv) > 1 else 'build/gameplay-lab/shots'
 out = sys.argv[2] if len(sys.argv) > 2 else 'build/craft-compare'
 os.makedirs(out, exist_ok=True)
-specs = sorted(f[6:-14] for f in os.listdir(src) if f.startswith('craft_') and f.endswith('_original.jpg'))
+specs = sorted(f[6:-13] for f in os.listdir(src) if f.startswith('craft_') and f.endswith('_original.jpg'))
 W, rows = 640, []
 for s in specs:
     gen = os.path.join(src, f'craft_{s}_generated.jpg')
