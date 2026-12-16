@@ -1,4 +1,5 @@
 import { loadCrafts } from './render/craftmodels.js';
+import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
 import { startFleetStreaming } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS } from './entities/vehicle.js';
@@ -449,15 +450,11 @@ registerServiceWorker((apply) => {
 });
 
 // Called by the Android wrapper when the system Back button is pressed.
-// Returns 'paused' when it paused a running game, or 'leave' when the app
-// should go to the background (title screen, or game already paused).
+// Returns 'paused' when it closed what was on top (the map, a panel, a pause
+// sub-screen) or paused a running game, and 'leave' when the app should go to
+// the background (the title screen, or the top of the pause menu). ui/backnav.js.
 window.__rwBack = () => {
   const game = window.__rw;
   if (!game || title.isShown()) return 'leave';
-  if (!game.paused) {
-    game.paused = true;
-    game.events.emit('pause', true);
-    return 'paused';
-  }
-  return 'leave';
+  return backStep(game);
 };

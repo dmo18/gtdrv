@@ -303,6 +303,31 @@ try {
       check(c.geo <= b.geo && c.tex <= b.tex && b.geo <= a.geo + 1 && b.tex <= a.tex + 1, `${w}x${h}: menu cycles leave no geometries or textures (${a.geo}/${a.tex} -> ${b.geo}/${b.tex} -> ${c.geo}/${c.tex})`);
       check(heapGrow < 1.5e6, `${w}x${h}: 40 menu cycles keep the heap after GC (${(heapGrow / 1e6).toFixed(2)} MB growth, under 1.5)`);
     }
+    // ---- Android Back and Escape: what is on top closes first (QA driver PR 138). ----
+    const backs = await page.evaluate(async () => {
+      const g = window.__rw, r = [];
+      const tick = () => new Promise((res) => setTimeout(res, 250));
+      g.menu.close(); g.paused = false; await tick();
+      r.push(['play', window.__rwBack(), g.menu.isOpen()]);
+      g.menu.open('settings'); g.menu.open('access');
+      r.push(['access', window.__rwBack(), g.menu.screen()]);
+      r.push(['settings', window.__rwBack(), g.menu.screen()]);
+      r.push(['hub', window.__rwBack(), g.menu.screen()]);
+      g.menu.close(); await tick();
+      g.input.press('map'); g.input.release('map'); await tick();
+      const opened = g.map.fullMap.isOpen();
+      r.push(['map', opened ? window.__rwBack() : 'not opened', g.map.fullMap.isOpen()]);
+      g.input.press('map'); g.input.release('map'); await tick();
+      return { r, opened };
+    });
+    const want = [['play', 'paused', true], ['access', 'paused', 'settings'], ['settings', 'paused', 'resume'], ['hub', 'leave', 'resume'], ['map', 'paused', false]];
+    check(JSON.stringify(backs.r) === JSON.stringify(want), `${w}x${h}: Back closes the map and sub-screens first and leaves only from the pause hub`, JSON.stringify(backs.r));
+    if (backs.opened) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(400);
+      check(await page.evaluate(() => !window.__rw.map.fullMap.isOpen()), `${w}x${h}: Escape closes the full map`);
+    } else check(false, `${w}x${h}: the map key opens the full map`);
+    await page.evaluate(() => { const g = window.__rw; if (g.map.fullMap.isOpen()) g.map.fullMap.close(); g.menu.close(); });
     check(errors.length === 0, `${w}x${h}: no page errors`, errors.slice(0, 3).join(' | '));
     await ctx.close();
 

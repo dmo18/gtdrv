@@ -1365,11 +1365,13 @@ export function createMenu(root, game, economy) {
   const screenOf = (id) => BUILTIN[id] || screens.get(id) || null;
   const isTop = (id) => TABS.some(([t]) => t === id);
 
+  // The rail tab a screen sits under (its own when it is one).
+  const railOf = (id) => (isTop(id) ? id : (parents.get(id) && isTop(parents.get(id)) ? parents.get(id) : (id === 'newgame' || id === 'mapchoice' || id === 'soundtest' || id === 'handlinglab' || id === 'access' ? 'settings' : (id === 'about' ? 'help' : 'resume'))));
   function render() {
     const top = body.scrollTop;
     body.textContent = '';
     const sc = screenOf(active) || BUILTIN.resume;
-    const railId = isTop(active) ? active : (parents.get(active) && isTop(parents.get(active)) ? parents.get(active) : (active === 'newgame' || active === 'mapchoice' || active === 'soundtest' || active === 'handlinglab' || active === 'access' ? 'settings' : (active === 'about' ? 'help' : 'resume')));
+    const railId = railOf(active);
     for (const [id] of TABS) {
       tabButtons[id].setAttribute('aria-selected', String(id === railId));
       tabButtons[id].tabIndex = id === railId ? 0 : -1;
@@ -1568,5 +1570,14 @@ export function createMenu(root, game, economy) {
       return () => { if (screens.get(s.id) === s) screens.delete(s.id); };
     },
     screen: () => active,
+    /** Android Back inside the menu: a sub-screen goes to its parent (else its rail tab), a top tab to the hub. False at the hub (the app may leave). */
+    back() {
+      if (!opened || active === 'resume') return false;
+      const p = parents.get(active);
+      const to = p && screenOf(p) ? p : (isTop(active) ? 'resume' : railOf(active));
+      parents.delete(active);
+      show(to);
+      return true;
+    },
   };
 }
