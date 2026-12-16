@@ -114,7 +114,8 @@ jobs:
 
   report:
     needs: qa
-    if: always()
+    # Not when a newer push cancelled the run (cancel-in-progress): its report would only list missing steps.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
