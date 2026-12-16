@@ -334,6 +334,33 @@
       }
       return out;
     },
+    // The drawn street fronts (world/sbfronts.js, Ocean Drive): drive at front i's middle from the
+    // curb at `speed` and report how far behind its face the car's middle got (P0, Agent 1 PR 135).
+    fronts() { const L = (g.city.fronts && g.city.fronts.length ? g.city.fronts : g.fronts && g.fronts.list) || []; return L.length; },
+    ramFront(i, speed, ang = 0) {
+      const L = (g.city.fronts && g.city.fronts.length ? g.city.fronts : g.fronts && g.fronts.list) || [];
+      const f = L[i];
+      if (!f) return null;
+      const v = ensureCar();
+      const a = f.w / 2, hd = Math.atan2(-f.nz, -f.nx) + ang;
+      const back = 14;
+      const sx = f.ox + f.tx * a + f.nx * back - Math.cos(hd - Math.atan2(-f.nz, -f.nx)) * 0, sz = f.oz + f.tz * a + f.nz * back;
+      v.heading = v.pheading = hd;
+      const why = g.teleportPlayer(sx, sz);
+      if (why) return { id: f.id, skipped: why };
+      if (Math.hypot(v.x - sx, v.z - sz) > 3) return { id: f.id, skipped: 'travel moved the car ' + Math.round(Math.hypot(v.x - sx, v.z - sz)) + ' m' };
+      v.heading = v.pheading = hd;
+      v.vx = Math.cos(hd) * speed; v.vz = Math.sin(hd) * speed; v.speed = speed;
+      idle(); src.throttle = 1;
+      let worst = -Infinity;
+      for (let k = 0; k < 120; k++) {
+        step(1);
+        const ta = (v.x - f.ox) * f.tx + (v.z - f.oz) * f.tz, n = (v.x - f.ox) * f.nx + (v.z - f.oz) * f.nz;
+        if (ta > 0.5 && ta < f.w - 0.5) worst = Math.max(worst, -n);
+      }
+      idle(); step(20);
+      return { id: f.id, speed, ang, behind: +worst.toFixed(2), through: worst > 0.6, at: [Math.round(f.ox), Math.round(f.oz)] };
+    },
     // Drive the player's car straight at the middle of a building face (P0: through walls).
     ramBuilding(pick, speed) {
       const bs = (g.city.buildings || []).filter((b) => b.h > 4 && b.x1 - b.x0 > 8 && b.z1 - b.z0 > 8 && b.kind !== 'container');

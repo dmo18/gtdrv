@@ -11,7 +11,7 @@
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
 //          [--suite=mixed|chaos|content] [--probes=all|none|first60,buildings,menu,switch,controls,region,back]
-//          [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
+//          [--rams=24] [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
 import { createRequire } from 'node:module';
@@ -553,7 +553,7 @@ async function first60() {
   } catch (e) {
     notes.push('first60: ' + String(e).slice(0, 200));
   }
-  await sess.context.close();
+  await sess.context.close().catch(() => {});
 }
 
 // ---- fixed probes ----
@@ -573,7 +573,7 @@ async function probes() {
         coverage.push({ seed: 0, kind: 'region-guard', id: q, reached: true, reacted: okMap, used: okMap, note: JSON.stringify(m) });
         if (!okMap) await record(sess.page, 0, [{ id: 'url ' + q }], 0, [{ kind: 'region-leak', owner: 2, detail: `${q} opened ${m.map} in the production build`, key: 'region-leak:' + q }], m);
       } catch (e) { notes.push(`region probe ${q}: ${String(e).slice(0, 160)}`); }
-      await sess.context.close();
+      await sess.context.close().catch(() => {});
     }
     await remote.close();
   }
@@ -616,7 +616,21 @@ async function probes() {
       const audit = await qa(page, 'buildingAudit');
       coverage.push({ seed: 0, kind: 'building-audit', id: `${audit.boxes} boxes`, reached: true, reacted: audit.missingCenter === 0 && audit.missingEdge === 0, used: true, note: `no collision at all: ${audit.missingCenter}; partly: ${audit.missingEdge}; first: ${JSON.stringify(audit.worst.slice(0, 8))}` });
       if (audit.missingCenter || audit.missingEdge) await record(page, 0, [{ id: 'building-audit' }], 0, [{ kind: 'building-entered', owner: 1, detail: `${audit.missingCenter} building boxes with no collision at their middle or faces and ${audit.missingEdge} with gaps (of ${audit.boxes}); e.g. ${JSON.stringify(audit.worst.slice(0, 5))}`, key: 'building-entered:audit' }], audit);
-      for (let i = 0; i < 24; i++) {
+      // Every drawn street front (Ocean Drive), straight on at 30 m/s and angled at 12 m/s.
+      const nf = await qa(page, 'fronts');
+      let through = 0, tried = 0;
+      const worst = [];
+      for (let i = 0; i < nf; i++) {
+        for (const [speed, ang] of [[30, 0], [12, 0.5]]) {
+          const r = await qa(page, 'ramFront', i, speed, ang);
+          if (!r || r.skipped) continue;
+          tried++;
+          if (r.through) { through++; if (worst.length < 8) worst.push(r); }
+        }
+      }
+      coverage.push({ seed: 0, kind: 'ram-fronts', id: `${nf} street fronts`, reached: tried > 0, reacted: through === 0, used: true, note: `${tried} drives, ${through} got over 0.6 m behind a face; ${JSON.stringify(worst.slice(0, 4))}` });
+      if (through) await record(page, 0, [{ id: 'ram-fronts' }], 0, [{ kind: 'building-entered', owner: 1, detail: `${through} of ${tried} drives at the Ocean Drive street fronts went through the drawn face: ${JSON.stringify(worst.slice(0, 4))}`, key: 'building-entered:street-fronts' }], { worst });
+      for (let i = 0; i < +opt('rams', 24); i++) {
         const speed = [20, 32, 44][i % 3];
         const r = await qa(page, 'ramBuilding', 9973 * (i + 1), speed);
         if (!r) break;
@@ -698,7 +712,7 @@ async function probes() {
   } catch (e) {
     notes.push('probes: ' + String(e).slice(0, 200));
   }
-  await sess.context.close();
+  await sess.context.close().catch(() => {});
 }
 
 // ---- seeded runs ----
@@ -744,7 +758,7 @@ async function runSeed(seed) {
     notes.push(`seed ${seed}: ${String(e).slice(0, 300)}`);
     log(`  seed ${seed} aborted: ${String(e).slice(0, 160)}`);
   }
-  await sess.context.close();
+  await sess.context.close().catch(() => {});
 }
 
 if (PROBES !== 'none') await probes();
