@@ -1,0 +1,638 @@
+// Autonomous gameplay QA driver (Agent 7, v0.58 second campaign).
+// Plays the built game in headless Chromium at phone size from seeded
+// plans (scripts/qa-driver/plan.js), through the title's own PLAY and
+// CONTINUE buttons, the game's input channel, its HUD and menu buttons, and
+// real page reloads (with the network off, or the clock moved days ahead).
+// After every action it reads a snapshot and runs the invariants of
+// scripts/qa-driver/checks.js; fixed probes add a menu open/close leak test,
+// a car-switch leak test, a HUD control reachability test and a production
+// URL region guard. Every finding keeps its seed, the action sequence up to
+// it, the game state and one screenshot; findings are deduplicated by key.
+//
+// usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
+//          [--suite=mixed|chaos|content] [--probes=all|none|menu,switch,controls,region]
+//          [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
+// Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
+// any defect is found (harness notes alone do not fail the run).
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { buildGame, serve } from '../build.mjs';
+import { makePlan } from './plan.js';
+import { checkState, checkStep, checkLeak, checkStuck, deduplicate } from './checks.js';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
+}
+const opt = (n, d) => {
+  const a = process.argv.find((s) => s.startsWith('--' + n + '='));
+  return a ? a.slice(n.length + 3) : d;
+};
+const flag = (n) => process.argv.includes('--' + n);
+const range = (s) => {
+  const out = [];
+  for (const part of String(s).split(',')) {
+    const [a, b] = part.split('-').map(Number);
+    for (let i = a; i <= (b || a); i++) out.push(i);
+  }
+  return out;
+};
+const SEEDS = range(opt('seeds', '1-4'));
+const LENGTH = +opt('length', 16);
+const SUITE = opt('suite', 'mixed');
+const PROBES = opt('probes', 'all');
+const DRAW = +opt('draw', 10);
+const [VW, VH] = opt('size', '844x390').split('x').map(Number);
+const OUT = opt('out', 'qa-results');
+const wantProbe = (p) => PROBES === 'all' || PROBES.split(',').includes(p);
+const t0 = Date.now();
+const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
+
+await mkdir(join(OUT, 'shots'), { recursive: true });
+if (!flag('no-build')) await buildGame({ minify: false, prod: true }); // production rules (map guard, service worker), readable stacks
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/`;
+const pageJs = await readFile(new URL('./page.js', import.meta.url), 'utf8');
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+const failures = [];
+const notes = [];
+const coverage = [];
+const shotKeys = new Set();
+
+// The clock shift for "returning after days away": Date moved ahead by
+// localStorage qa.dateShift before any game code runs.
+const DATE_SHIFT = `(() => { try {
+  const shift = +localStorage.getItem('qa.dateShift') || 0;
+  if (!shift) return;
+  const D = Date;
+  class QD extends D { constructor(...a) { if (a.length === 0) super(D.now() + shift); else super(...a); } static now() { return D.now() + shift; } }
+  window.Date = QD;
+} catch {} })();`;
+
+async function newSession(br = browser) {
+  const context = await br.newContext({ viewport: { width: VW, height: VH }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  await context.addInitScript(DATE_SHIFT);
+  const page = await context.newPage();
+  page.setDefaultTimeout(180000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e && e.message || e).slice(0, 200)));
+  return { context, page, pageErrors };
+}
+
+// From the title: PLAY on a fresh profile, CONTINUE after a reload.
+async function enterGame(page, how = 'play', url = base) {
+  if (how !== 'none') await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForFunction((how) => {
+    const b = document.getElementById(how);
+    return window.__rw && b && !b.disabled && b.offsetParent !== null;
+  }, how === 'none' ? 'continue' : how, { timeout: 180000 });
+  await page.locator('#' + (how === 'none' ? 'continue' : how)).tap();
+  await page.waitForFunction(() => { const g = window.__rw; return g && g.player && !g.titleCam.active && g.loop.running; }, null, { timeout: 120000 });
+  await page.evaluate(pageJs); // through the debugger protocol: the page's CSP forbids inline script tags
+  return page.evaluate((d) => window.__qa.init({ drawEvery: d }), DRAW);
+}
+
+const snap = (page) => page.evaluate(() => window.__qa.snap());
+const step = (page, n) => page.evaluate((n) => window.__qa.step(n), n);
+const qa = (page, fn, ...args) => page.evaluate(([fn, args]) => window.__qa[fn](...args), [fn, args]);
+
+async function shot(page, tag) {
+  try {
+    await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+    const path = join(OUT, 'shots', tag.replace(/[^a-z0-9_.-]/gi, '_') + '.jpg');
+    await page.screenshot({ path, type: 'jpeg', quality: 70, timeout: 20000 });
+    return path;
+  } catch { return null; }
+}
+
+async function record(page, seed, plan, i, finds, state) {
+  for (const x of finds) {
+    let path = null;
+    if (!shotKeys.has(x.key)) { shotKeys.add(x.key); path = await shot(page, `${x.kind}-s${seed}-a${i}`); }
+    failures.push({ ...x, seed, suite: SUITE, actions: plan.slice(0, i + 1).map((a) => a.id + (a.illegal ? '!' : '')), action: plan[i] && plan[i].id, state, shot: path });
+    log(`  FIND [agent ${x.owner}] ${x.kind}: ${x.detail}`);
+  }
+}
+
+// Tap a HUD or menu control as a finger would, and check it is reachable:
+// in the viewport, at least 32 CSS px, and the topmost element at its center.
+async function tapControl(page, sel, label) {
+  const info = await page.evaluate((sel) => {
+    const els = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden');
+    const e = els[0];
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const top = document.elementFromPoint(cx, cy);
+    return { x: cx, y: cy, w: r.width, h: r.height, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, onTop: !!top && (top === e || e.contains(top)), topIs: top ? (top.className || top.tagName) + '' : '' };
+  }, sel);
+  const finds = [];
+  if (!info) return { ok: false, finds };
+  if (!info.inView) finds.push({ kind: 'inaccessible-control', owner: 5, detail: `${label} is off screen at ${VW}x${VH}`, key: 'inaccessible-control:offscreen-' + label });
+  else if (!info.onTop) finds.push({ kind: 'inaccessible-control', owner: 5, detail: `${label} is covered by ${String(info.topIs).slice(0, 60)} at ${VW}x${VH}`, key: 'inaccessible-control:covered-' + label });
+  if (Math.min(info.w, info.h) < 32) finds.push({ kind: 'inaccessible-control', owner: 5, detail: `${label} is ${Math.round(info.w)}x${Math.round(info.h)} CSS px`, key: 'inaccessible-control:small-' + label });
+  await page.touchscreen.tap(info.x, info.y);
+  return { ok: true, finds };
+}
+
+async function closeMenus(page) {
+  for (let i = 0; i < 5; i++) {
+    const s = await page.evaluate(() => ({ paused: !!window.__rw.paused, open: !!document.querySelector('.rw-menu.rw-menu-open') }));
+    if (!s.paused && !s.open) return true;
+    await page.keyboard.press('Escape');
+    await step(page, 3);
+  }
+  return false;
+}
+
+// Reload with the same storage (the game saves on pagehide), then CONTINUE.
+async function reload(sess, { offline = false } = {}) {
+  const { page, context } = sess;
+  if (offline) {
+    const ctl = await page.evaluate(async () => {
+      if (!navigator.serviceWorker) return false;
+      for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 500));
+      return !!navigator.serviceWorker.controller;
+    });
+    if (!ctl) return { skipped: 'no service worker in control' };
+    await context.setOffline(true);
+  }
+  await page.evaluate(() => window.__rw.economy && window.__rw.economy.save && window.__rw.economy.save()).catch(() => {});
+  await page.reload({ waitUntil: 'commit' });
+  try {
+    await enterGame(page, 'none');
+  } finally {
+    if (offline) await context.setOffline(false);
+  }
+  return {};
+}
+
+const CAR_SPECS = ['sedan', 'suv', 'pickup', 'sports', 'muscle', 'compact', 'van', 'police'];
+const KIND_OF = { visitSecret: 'secret', visitGarage: 'garage', visitAdventure: 'adventure', visitShop: 'shop' };
+
+// One action of a plan. Returns ctx for checkStep plus anything learned.
+async function runAction(sess, a, seed) {
+  const { page } = sess;
+  const ctx = { action: a.id, steps: 0 };
+  const bearing = (a.pick % 360) * Math.PI / 180;
+  const secs = a.secs;
+  const stepN = async (n) => { ctx.steps += n; return step(page, n); };
+  switch (a.id) {
+    case 'drive': {
+      await qa(page, 'ensureCar');
+      await qa(page, 'hold', { throttle: 1, steer: a.steer * 0.4 });
+      const samples = [];
+      for (let s = 0; s < secs; s += 1) { const r = await stepN(60); if (r.veh) samples.push({ x: r.veh.x, z: r.veh.z, throttle: 1 }); }
+      await qa(page, 'idle');
+      // Stuck: held the throttle and did not move, even after the game's RESPAWN.
+      const st = checkStuck(samples, 3);
+      if (st) {
+        await page.evaluate(() => { window.__rw.input.press('respawn'); });
+        await stepN(30);
+        await qa(page, 'hold', { throttle: 1 });
+        const again = [];
+        for (let s = 0; s < 3; s++) { const r = await stepN(60); if (r.veh) again.push({ x: r.veh.x, z: r.veh.z, throttle: 1 }); }
+        await qa(page, 'idle');
+        const st2 = checkStuck(again, 3);
+        if (st2) ctx.extra = [st2];
+      }
+      break;
+    }
+    case 'highSpeed': {
+      await qa(page, 'ensureCar', 'sports');
+      await qa(page, 'hold', { throttle: 1, boost: true });
+      for (let s = 0; s < secs; s += 1) await stepN(60);
+      await qa(page, 'idle');
+      break;
+    }
+    case 'crash': {
+      await qa(page, 'ensureCar');
+      const w = await qa(page, 'wallAhead');
+      if (w) { ctx.steps += 360; await qa(page, 'goTo', w.x, w.z, 2, 6, 28); }
+      await stepN(60);
+      break;
+    }
+    case 'switchCar': {
+      const spec = CAR_SPECS[a.pick % CAR_SPECS.length];
+      await qa(page, 'ensureCar');
+      const want = await qa(page, 'spawnBeside', spec);
+      await qa(page, 'onFoot');
+      await stepN(10);
+      // Walk to it and press ENTER as a player would.
+      await page.evaluate(() => {
+        const g = window.__rw, p = g.player;
+        let best = null, bd = 1e9;
+        for (const v of g.vehicles) { if (v.kind !== 'car' || v.removed) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } }
+        if (best) window.__qa.goTo(best.x, best.z, 2.2, 8, 0);
+      });
+      await qa(page, 'pressEnter');
+      ctx.steps += 60;
+      const s = await stepN(60);
+      ctx.switched = true;
+      if (s.veh && s.veh.uid !== want.uid) notes.push(`seed ${seed} switchCar: entered ${s.veh.spec}, not the ${spec} put beside`);
+      if (!s.veh) ctx.extra = [{ kind: 'activation-failed', owner: 1, detail: `ENTER beside a parked ${spec} did not enter it`, key: 'activation-failed:enter-' + spec }];
+      break;
+    }
+    case 'exitEnter': {
+      await qa(page, 'ensureCar');
+      await qa(page, 'hold', { throttle: 1 });
+      await stepN(Math.round(secs * 30));
+      await qa(page, 'pressEnter');
+      await qa(page, 'idle');
+      await stepN(120);
+      await qa(page, 'pressEnter');
+      await stepN(60);
+      ctx.switched = true;
+      break;
+    }
+    case 'visitSecret': case 'visitGarage': case 'visitAdventure': case 'visitShop':
+      return visit(sess, a, KIND_OF[a.id], bearing, ctx, seed);
+    case 'startJob': case 'abandonJob':
+      return job(sess, a, bearing, ctx, a.id === 'abandonJob');
+    case 'menuSpam': {
+      await page.keyboard.press('Escape');
+      await stepN(3);
+      for (let i = 0; i < 6; i++) {
+        const hit = await page.evaluate((r) => {
+          const bad = /reset|erase|new game|travel|quit|delete|release|share|export|send|video|watch|feedback|report|leave|replay|photo|buy|sell|unlock|about/i;
+          const bs = [...document.querySelectorAll('.rw-menu.rw-menu-open button')].filter((b) => b.offsetParent !== null && !b.disabled
+            && !b.classList.contains('rw-menu-danger') && !/confirm|reset|newgame/.test(b.dataset.role || '') && !bad.test(b.textContent + ' ' + (b.getAttribute('aria-label') || '')));
+          if (!bs.length) return null;
+          const b = bs[(r + 7) % bs.length];
+          b.click();
+          return (b.textContent || '').trim().slice(0, 30);
+        }, a.pick + i * 13);
+        if (!hit) break;
+        await stepN(4);
+      }
+      const ok = await closeMenus(page);
+      if (!ok) ctx.extra = [{ kind: 'stale-ui', owner: 5, detail: 'the pause menu did not close after five presses of Back', key: 'stale-ui:menu-stuck' }];
+      break;
+    }
+    case 'pauseFlicker': {
+      for (let i = 0; i < 7; i++) { await page.keyboard.press('Escape'); await stepN(1); }
+      await closeMenus(page);
+      const s = await page.evaluate(() => ({ paused: !!window.__rw.paused, open: !!document.querySelector('.rw-menu.rw-menu-open') }));
+      if (s.open !== s.paused) ctx.extra = [{ kind: 'stale-ui', owner: 5, detail: `after a fast pause flicker the menu is ${s.open ? 'shown' : 'hidden'} while the game is ${s.paused ? 'paused' : 'running'}`, key: 'stale-ui:pause-flicker' }];
+      await stepN(30);
+      break;
+    }
+    case 'enterSpam': {
+      await qa(page, 'ensureCar');
+      await qa(page, 'hold', { throttle: 1, boost: true });
+      await stepN(120);
+      for (let i = 0; i < 6; i++) { await qa(page, 'pressEnter'); await stepN(5); }
+      await qa(page, 'idle');
+      await stepN(120);
+      ctx.switched = true;
+      break;
+    }
+    case 'respawnSpam': {
+      for (let i = 0; i < 4; i++) { await page.evaluate(() => window.__rw.input.press('respawn')); await stepN(2); await page.evaluate(() => window.__rw.input.release('respawn')); }
+      await stepN(60);
+      break;
+    }
+    case 'saveReload': case 'reloadMidAction': case 'offlineReload': case 'idleDays': {
+      if (a.id === 'reloadMidAction') { await qa(page, 'ensureCar'); await qa(page, 'hold', { throttle: 1 }); await stepN(90); }
+      else { await qa(page, 'idle'); await stepN(90); } // a moment for the autosave of a stopped car
+      if (a.id === 'idleDays') await page.evaluate((d) => localStorage.setItem('qa.dateShift', String((+localStorage.getItem('qa.dateShift') || 0) + d * 86400000)), 1 + (a.pick % 9));
+      const before = await snap(page);
+      const r = await reload(sess, { offline: a.id === 'offlineReload' });
+      if (r.skipped) { notes.push(`seed ${seed} ${a.id}: skipped, ${r.skipped}`); ctx.skipped = r.skipped; break; }
+      ctx.reloaded = true;
+      ctx.offline = a.id === 'offlineReload';
+      ctx.before = before;
+      ctx.lenient = a.id === 'reloadMidAction'; // a moving car is saved where the last autosave caught it
+      break;
+    }
+    case 'refuel': {
+      await page.keyboard.press('Escape');
+      await stepN(3);
+      const before = await snap(page);
+      const view = await page.evaluate(() => ({ ...window.__rw.fuel.view() }));
+      const fuelTile = page.locator('.rw-menu.rw-menu-open button', { hasText: /^Fuel/ }).first();
+      if (await fuelTile.count()) {
+        await fuelTile.click();
+        await stepN(2);
+        const btn = page.locator('[data-role="fuel-points"]');
+        if (await btn.count() && await btn.isEnabled()) { await btn.click(); await stepN(2); }
+        const after = await snap(page);
+        const paid = (after.spent || 0) - (before.spent || 0);
+        if (after.fuel > before.fuel + 0.5 && paid <= 0 && !before.testMode) ctx.extra = [{ kind: 'duplicate-reward', owner: 4, detail: `fuel ${before.fuel.toFixed(1)} -> ${after.fuel.toFixed(1)} with nothing paid (price ${view.price})`, key: 'duplicate-reward:free-fuel' }];
+        if (paid > 0 && after.fuel < 99.5) ctx.extra = [{ kind: 'lost-progress', owner: 4, detail: `paid ${paid} for fuel and got ${after.fuel.toFixed(1)} percent`, key: 'lost-progress:fuel-paid' }];
+        if (paid > 0 && paid !== view.price) ctx.extra = [{ kind: 'negative-balance', owner: 4, detail: `fuel refill charged ${paid}, the screen said ${view.price}`, key: 'negative-balance:fuel-price' }];
+      } else notes.push(`seed ${seed} refuel: no Fuel tile in the pause menu`);
+      await closeMenus(page);
+      break;
+    }
+    case 'garageAtSpeed': {
+      const gs = await qa(page, 'targets', 'garage');
+      if (!gs.length) break;
+      const t = gs[a.pick % gs.length];
+      await qa(page, 'ensureCar');
+      await qa(page, 'near', t.x, t.z, 120, bearing);
+      ctx.steps += 600;
+      await qa(page, 'goTo', t.x, t.z, 2, 10, 30);
+      await stepN(60);
+      break;
+    }
+    default: notes.push('unknown action ' + a.id);
+  }
+  return ctx;
+}
+
+// Visit one place of a kind: travel near, then drive or walk the last stretch;
+// check that the place reacts (found, offered, a prompt) and its control works.
+async function visit(sess, a, kind, bearing, ctx, seed) {
+  const { page } = sess;
+  const list = await qa(page, 'targets', kind);
+  if (!list.length) { notes.push(`no ${kind} targets`); return ctx; }
+  const t = list[a.pick % list.length];
+  const cov = { seed, kind, id: t.id, x: Math.round(t.x), z: Math.round(t.z), reached: false, reacted: false, used: false, note: '' };
+  coverage.push(cov);
+  const foot = kind === 'adventure' || kind === 'shop';
+  if (!foot) await qa(page, 'ensureCar');
+  const tp = await qa(page, 'near', t.x, t.z, foot ? 40 : 110, bearing, foot ? null : t.start || null);
+  if (tp) { cov.note = 'travel: ' + tp; return ctx; }
+  if (foot) await qa(page, 'onFoot');
+  const before = await qa(page, 'state');
+  ctx.steps += 2400;
+  const go = await qa(page, 'goVia', foot ? null : t.via, t.x, t.z, foot ? 1.6 : 4, foot ? 40 : 60, foot ? 0 : 12);
+  cov.reached = go.ok;
+  cov.dist = Math.round(go.d);
+  await step(page, 30);
+  const s = await qa(page, 'state');
+  if (kind === 'secret') {
+    cov.reacted = s.secrets > before.secrets || (await snap(page)).secrets.includes(t.id);
+    if (!cov.reacted && !go.ok) { await qa(page, 'onFoot'); const g2 = await qa(page, 'goTo', t.x, t.z, 1.2, 30, 0); cov.reached = g2.ok; cov.dist = Math.round(g2.d); await step(page, 40); cov.reacted = (await snap(page)).secrets.includes(t.id); }
+  } else if (kind === 'garage') {
+    cov.reacted = s.garageOffer >= 0;
+    if (!t.open) cov.note = 'locked until its adventure is done (by design)';
+    if (cov.reacted) {
+      const r = await tapControl(page, '.rw-a-garage', 'GARAGE');
+      ctx.extra = r.finds;
+      await step(page, 4);
+      cov.used = await page.evaluate(() => !!document.querySelector('.rw-menu.rw-menu-open'));
+      await closeMenus(page);
+    }
+  } else if (kind === 'adventure') {
+    cov.reacted = s.talk;
+    if (cov.reacted) {
+      const r = await tapControl(page, '.rw-a-talk', 'TALK');
+      ctx.extra = r.finds;
+      await step(page, 4);
+      cov.used = await page.evaluate(() => !!document.querySelector('.rw-menu.rw-menu-open'));
+      await closeMenus(page);
+    }
+  } else if (kind === 'shop') {
+    cov.reacted = !!s.shopPrompt;
+    if (cov.reacted) {
+      await qa(page, 'pressEnter');
+      await step(page, 30);
+      const s2 = await qa(page, 'state');
+      if (s2.inside) {
+        const atCounter = await qa(page, 'walkToCounter', 15);
+        if (atCounter) { await qa(page, 'pressEnter'); await step(page, 10); cov.used = (await qa(page, 'state')).panel; }
+        await page.keyboard.press('Escape'); await step(page, 5);
+        await closeMenus(page);
+        // RESPAWN from inside the room (an unexpected way out): the street comes back.
+        await page.evaluate(() => window.__rw.input.press('respawn')); await step(page, 2); await page.evaluate(() => window.__rw.input.release('respawn'));
+        await step(page, 40);
+        const s3 = await qa(page, 'state');
+        if (s3.inside) ctx.extra = [{ kind: 'stuck', owner: 5, detail: `RESPAWN inside ${t.id} left the player in the room`, key: 'stuck:shop-respawn' }];
+      }
+    }
+  }
+  // A place the player stands on that does nothing: an activation defect (to triage).
+  if (cov.reached && !cov.reacted && !(kind === 'garage' && !t.open)) {
+    const owner = kind === 'shop' ? 5 : 2;
+    (ctx.extra || (ctx.extra = [])).push({ kind: 'activation-failed', owner, detail: `${kind} ${t.id} at ${cov.x},${cov.z}: reached (${cov.dist} m) but nothing offered`, key: `activation-failed:${kind}-${t.id}`, triage: true });
+  }
+  if (!cov.reached) cov.note = cov.note || `stopped ${cov.dist} m short (${go.why || ''})`;
+  if (!foot) await qa(page, 'ensureCar');
+  return ctx;
+}
+
+async function job(sess, a, bearing, ctx, abandon) {
+  const { page } = sess;
+  const list = await qa(page, 'targets', 'job');
+  if (!list.length) return ctx;
+  const t = list[a.pick % list.length];
+  const cov = { seed: sess.seed, kind: 'job', id: t.id, x: Math.round(t.x), z: Math.round(t.z), reached: false, reacted: false, used: false, note: '' };
+  coverage.push(cov);
+  await qa(page, 'ensureCar');
+  const tp = await qa(page, 'near', t.x, t.z, 90, bearing);
+  if (tp) { cov.note = 'travel: ' + tp; return ctx; }
+  ctx.steps += 2400;
+  const go = await qa(page, 'goTo', t.x, t.z, 4, 40, 7);
+  cov.reached = go.ok; cov.dist = Math.round(go.d);
+  await qa(page, 'hold', { brake: 1 }); await step(page, 60); await qa(page, 'idle'); await step(page, 30);
+  const s = await qa(page, 'state');
+  cov.reacted = !!s.jobOffer;
+  if (!cov.reacted) {
+    if (cov.reached) (ctx.extra || (ctx.extra = [])).push({ kind: 'activation-failed', owner: 2, detail: `job ${t.id} start at ${cov.x},${cov.z}: stopped there, no offer`, key: `activation-failed:job-${t.id}`, triage: true });
+    return ctx;
+  }
+  const r = await tapControl(page, '.rw-job-go', 'job START');
+  ctx.extra = r.finds;
+  await step(page, 10);
+  const s2 = await qa(page, 'state');
+  cov.used = !!s2.job;
+  if (!s2.job) return ctx;
+  if (abandon) {
+    await step(page, 120);
+    await tapControl(page, '.rw-job-quit', 'job Quit');
+    await step(page, 20);
+    const s3 = await qa(page, 'state');
+    if (s3.job) ctx.extra = [...(ctx.extra || []), { kind: 'stale-ui', owner: 2, detail: `Quit did not end job ${t.id}`, key: 'stale-ui:job-quit-' + t.id }];
+    return ctx;
+  }
+  // Follow the job's target for up to 150 s (the objective moves stage by stage).
+  const phases = [];
+  for (let k = 0; k < 15; k++) {
+    const j = (await qa(page, 'state')).job;
+    if (!j) break;
+    phases.push(j.phase + '/' + j.stage);
+    ctx.steps += 600;
+    await qa(page, 'goTo', j.x, j.z, 4, 10, 14);
+  }
+  const end = await qa(page, 'state');
+  cov.result = end.jobResult;
+  cov.phases = [...new Set(phases)].join(' ');
+  return ctx;
+}
+
+// ---- fixed probes ----
+async function probes() {
+  if (wantProbe('region')) {
+    // Production URL parameters must not open an unfinished region. A
+    // player's address is not loopback (developer builds on 127.0.0.1 may
+    // open them), so this probe reaches the same server as qa-player.test.
+    const remote = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--host-resolver-rules=MAP qa-player.test 127.0.0.1'] });
+    const far = `http://qa-player.test:${server.address().port}/`;
+    for (const q of ['?map=miami-downtown', '?map=miami-west', '?region=miami-north', '?map=island']) {
+      const sess = await newSession(remote);
+      try {
+        await enterGame(sess.page, 'play', far + q);
+        const m = await sess.page.evaluate(() => ({ map: window.__rw.city.mapId, session: window.__rw.session.mapId && window.__rw.session.mapId() }));
+        const okMap = !m.map || /south-beach|miami-beach/.test(m.map);
+        coverage.push({ seed: 0, kind: 'region-guard', id: q, reached: true, reacted: okMap, used: okMap, note: JSON.stringify(m) });
+        if (!okMap) await record(sess.page, 0, [{ id: 'url ' + q }], 0, [{ kind: 'region-leak', owner: 2, detail: `${q} opened ${m.map} in the production build`, key: 'region-leak:' + q }], m);
+      } catch (e) { notes.push(`region probe ${q}: ${String(e).slice(0, 160)}`); }
+      await sess.context.close();
+    }
+    await remote.close();
+  }
+  const sess = await newSession();
+  const { page } = sess;
+  try {
+    await enterGame(page, 'play');
+    if (wantProbe('controls')) {
+      // Every visible HUD button in each mode: on screen, big enough, not covered.
+      for (const mode of ['car', 'foot']) {
+        if (mode === 'foot') await qa(page, 'onFoot'); else await qa(page, 'ensureCar');
+        await step(page, 30);
+        await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+        const bad = await page.evaluate(() => {
+          const out = [];
+          for (const e of document.querySelectorAll('.rw-act, .rw-pri, button')) {
+            if (e.offsetParent === null || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity === 0) continue;
+            if (e.closest('.rw-menu') || e.closest('.rw-off')) continue;
+            const r = e.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const top = document.elementFromPoint(cx, cy);
+            const name = e.getAttribute('aria-label') || e.textContent.trim().slice(0, 20) || e.className;
+            if (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1) out.push({ name, why: 'off screen' });
+            else if (top && top !== e && !e.contains(top)) out.push({ name, why: 'covered by ' + String(top.className || top.tagName).slice(0, 50) });
+            else if (Math.min(r.width, r.height) < 32) out.push({ name, why: `${Math.round(r.width)}x${Math.round(r.height)} px` });
+          }
+          return out;
+        });
+        coverage.push({ seed: 0, kind: 'controls-' + mode, id: `${VW}x${VH}`, reached: true, reacted: bad.length === 0, used: true, note: bad.map((b) => b.name + ': ' + b.why).join('; ') });
+        await record(page, 0, [{ id: 'controls-' + mode }], 0, bad.map((b) => ({ kind: 'inaccessible-control', owner: 5, detail: `${mode}: ${b.name} ${b.why} at ${VW}x${VH}`, key: `inaccessible-control:${mode}-${b.name}-${b.why.split(' ')[0]}` })), null);
+      }
+    }
+    if (wantProbe('menu')) {
+      // Open and close the pause menu 16 times: DOM nodes and listeners must not keep rising.
+      const dom = [], heap = [];
+      for (let i = 0; i < 16; i++) {
+        await page.keyboard.press('Escape'); await step(page, 3);
+        const tile = page.locator('.rw-menu.rw-menu-open button').nth(i % 4);
+        if (await tile.count()) { await tile.click().catch(() => {}); await step(page, 2); }
+        await closeMenus(page);
+        await step(page, 10);
+        if (i % 4 === 3) {
+          const s = await page.evaluate(() => { if (window.gc) window.gc(); return { dom: document.getElementsByTagName('*').length, heap: performance.memory ? performance.memory.usedJSHeapSize : 0 }; });
+          dom.push(s.dom); heap.push(Math.round(s.heap / 1048576));
+        }
+      }
+      const lk = checkLeak('menu DOM nodes', dom, { slack: 5, rounds: 3 });
+      coverage.push({ seed: 0, kind: 'menu-cycles', id: '16 open/close', reached: true, reacted: !lk, used: true, note: `dom ${dom.join(' ')}; heap MB ${heap.join(' ')}` });
+      if (lk) await record(page, 0, [{ id: 'menu-cycles' }], 0, [{ ...lk, owner: 5 }], { dom, heap });
+    }
+    if (wantProbe('switch')) {
+      // Switch between two cars 12 times at the same place: geometry and texture counts must settle.
+      const geo = [], tex = [], veh = [];
+      await qa(page, 'ensureCar');
+      for (let i = 0; i < 12; i++) {
+        await qa(page, 'spawnBeside', i % 2 ? 'suv' : 'pickup');
+        await qa(page, 'onFoot');
+        await page.evaluate(() => {
+          const g = window.__rw, p = g.player;
+          let best = null, bd = 1e9;
+          for (const v of g.vehicles) { if (v.kind !== 'car' || v.removed) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } }
+          if (best) window.__qa.goTo(best.x, best.z, 2.2, 8, 0);
+        });
+        await qa(page, 'pressEnter');
+        await step(page, 240);
+        if (i % 3 === 2) { const s = await snap(page); geo.push(s.geometries); tex.push(s.textures); veh.push(s.vehicles); }
+      }
+      const lk = checkLeak('geometries after car switches', geo, { slack: 2, rounds: 3 }) || checkLeak('textures after car switches', tex, { slack: 0, rounds: 3 });
+      coverage.push({ seed: 0, kind: 'switch-cycles', id: '12 switches', reached: true, reacted: !lk, used: true, note: `geometries ${geo.join(' ')}; textures ${tex.join(' ')}; vehicles ${veh.join(' ')}` });
+      if (lk) await record(page, 0, [{ id: 'switch-cycles' }], 0, [{ ...lk, owner: 1 }], { geo, tex, veh });
+    }
+    const errs = await snap(page);
+    if (errs.errCount) await record(page, 0, [{ id: 'probes' }], 0, errs.errLast.map((e) => ({ kind: 'exception', owner: 1, detail: e + ' (during probes)', key: 'exception:' + e.slice(0, 90) })), errs);
+  } catch (e) {
+    notes.push('probes: ' + String(e).slice(0, 200));
+  }
+  await sess.context.close();
+}
+
+// ---- seeded runs ----
+async function runSeed(seed) {
+  const plan = makePlan(seed, LENGTH, SUITE);
+  log(`seed ${seed} (${SUITE}): ${plan.map((a) => a.id).join(' ')}`);
+  const sess = await newSession();
+  sess.seed = seed;
+  const { page } = sess;
+  try {
+    let prev = await enterGame(page, 'play');
+    await record(page, seed, plan, 0, checkState(prev), prev);
+    for (let i = 0; i < plan.length; i++) {
+      const a = plan[i];
+      let ctx;
+      const ta = Date.now();
+      try {
+        ctx = await runAction(sess, a, seed);
+        log(`  ${i} ${a.id}${a.illegal ? '!' : ''} ${((Date.now() - ta) / 1000).toFixed(1)} s`);
+      } catch (e) {
+        notes.push(`seed ${seed} action ${i} ${a.id}: harness error ${String(e).slice(0, 200)}`);
+        log(`  harness: ${a.id} ${String(e).slice(0, 120)}`);
+        // A page that no longer answers (crashed or hung) is a game defect.
+        const alive = await page.evaluate(() => !!window.__rw, null).catch(() => false);
+        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id}`, key: 'frozen-sim:page-' + a.id }], null); break; }
+        continue;
+      }
+      const cur = await snap(page);
+      const finds = [...checkState(cur), ...(ctx.extra || [])];
+      const from = ctx.reloaded ? ctx.before : prev;
+      for (const x of checkStep(from, cur, ctx)) {
+        if (ctx.lenient && x.kind === 'save-restore' && /fuel|mode/.test(x.key)) continue;
+        finds.push(x);
+      }
+      if (sess.pageErrors.length) {
+        for (const e of sess.pageErrors.splice(0)) finds.push({ kind: 'exception', owner: 1, detail: `page error: ${e} (during ${a.id})`, key: 'exception:page-' + e.replace(/\d+/g, '#').slice(0, 80) });
+      }
+      for (const h of await qa(page, 'harness')) notes.push(`seed ${seed} ${a.id}: ${h}`);
+      await record(page, seed, plan, i, finds, cur);
+      prev = cur;
+    }
+  } catch (e) {
+    notes.push(`seed ${seed}: ${String(e).slice(0, 300)}`);
+    log(`  seed ${seed} aborted: ${String(e).slice(0, 160)}`);
+  }
+  await sess.context.close();
+}
+
+if (PROBES !== 'none') await probes();
+for (const seed of SEEDS) await runSeed(seed);
+await browser.close();
+server.close();
+
+const defects = deduplicate(failures.filter((x) => !x.triage));
+const triage = deduplicate(failures.filter((x) => x.triage));
+const report = {
+  commit: process.env.GITHUB_SHA || null, suite: SUITE, seeds: SEEDS, length: LENGTH, size: `${VW}x${VH}`, probes: PROBES,
+  minutes: +((Date.now() - t0) / 60000).toFixed(1), defects, triage, coverage, notes,
+};
+await writeFile(join(OUT, 'report.json'), JSON.stringify(report, null, 1) + '\n');
+const md = [
+  `# Autonomous gameplay QA: ${SUITE}, seeds ${opt('seeds', '1-4')}, ${LENGTH} actions, ${VW}x${VH}`,
+  '', `Commit ${report.commit || 'local'}; ${report.minutes} min. ${defects.length} defects, ${triage.length} to triage, ${coverage.length} place visits.`, '',
+  '## Defects (deduplicated)', '', '| Agent | Kind | Hits | Seeds | Detail | Repro (actions) | Shot |', '|---|---|---|---|---|---|---|',
+  ...defects.map((d) => `| ${d.owner} | ${d.kind} | ${d.hits} | ${d.seeds.join(',')} | ${d.detail.replace(/\|/g, '/')} | ${(d.actions || []).join(' ')} | ${d.shot || ''} |`),
+  '', '## To triage (a place reached that did not react)', '', '| Agent | Detail | Seeds |', '|---|---|---|',
+  ...triage.map((d) => `| ${d.owner} | ${d.detail} | ${d.seeds.join(',')} |`),
+  '', '## Coverage', '', '| Kind | Id | Reached | Reacted | Used | Note |', '|---|---|---|---|---|---|',
+  ...coverage.map((c) => `| ${c.kind} | ${c.id} | ${c.reached ? 'yes' : 'no'} | ${c.reacted ? 'yes' : 'no'} | ${c.used ? 'yes' : 'no'} | ${(c.note || '') + (c.result ? ' result ' + JSON.stringify(c.result) : '') + (c.phases ? ' phases ' + c.phases : '')} |`),
+  '', '## Harness notes', '', ...notes.map((n) => '- ' + n), '',
+];
+await writeFile(join(OUT, 'report.md'), md.join('\n'));
+log(`done: ${defects.length} defects, ${triage.length} to triage, ${coverage.length} visits, ${notes.length} notes`);
+process.exitCode = defects.length ? 1 : 0;

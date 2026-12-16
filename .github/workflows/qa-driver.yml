@@ -1,0 +1,77 @@
+name: QA driver
+# Autonomous gameplay QA (Agent 7): seeded plans played in headless
+# Chromium at phone size, with invariants checked after every action.
+# Pick the suite, seeds and probes; each matrix entry uploads its own
+# report.json, report.md and shots, and the summary job merges them.
+on:
+  push:
+    branches: ['qa-driver/**']
+    paths:
+      - '.github/workflows/qa-driver.yml'
+      - 'scripts/qa-driver/**'
+  workflow_dispatch:
+    inputs:
+      suites:
+        description: Comma separated suites (mixed, chaos, content)
+        default: 'mixed,chaos,content'
+        type: string
+      seeds:
+        description: Seeds per suite, e.g. 1-6
+        default: '1-6'
+        type: string
+      length:
+        description: Actions per seed
+        default: '16'
+        type: string
+      probes:
+        description: Fixed probes (all, none, or menu,switch,controls,region)
+        default: 'all'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.m.outputs.suites }}
+    steps:
+      - id: m
+        env:
+          SUITES: ${{ inputs.suites || 'mixed,chaos,content' }}
+        run: echo "suites=$(echo "$SUITES" | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Pure checks
+        run: node --test test/qa-driver.test.js
+      - name: Drive
+        env:
+          SEEDS: ${{ inputs.seeds || '1-6' }}
+          LENGTH: ${{ inputs.length || '16' }}
+          # The fixed probes run once, with the first suite.
+          PROBES: ${{ matrix.suite == fromJSON(needs.plan.outputs.suites)[0] && (inputs.probes || 'all') || 'none' }}
+        run: node scripts/qa-driver/run.mjs --suite=${{ matrix.suite }} --seeds="$SEEDS" --length="$LENGTH" --probes="$PROBES" --out=qa-results
+      - name: Summary
+        if: always()
+        run: test -f qa-results/report.md && cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-driver-${{ matrix.suite }}
+          path: qa-results/
+          retention-days: 14
