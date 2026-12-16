@@ -236,6 +236,9 @@ export async function openGame(opts = {}) {
           return { contextLost: !!(c && c.isContextLost && c.isContextLost()), memory: r ? r.info.memory : null,
             heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
         }).catch((e) => 'evaluate failed: ' + e.message);
+        // Does the page still get animation frames, and does a GL read finish (a stuck GPU process holds both)?
+        gl.raf = await page.evaluate(() => Promise.race([new Promise((r) => requestAnimationFrame(() => r('frame'))), new Promise((r) => setTimeout(() => r('no frame in 10 s'), 10000))])).catch((e) => 'failed: ' + e.message);
+        gl.readMs = await Promise.race([page.evaluate(() => { const c = window.__rw.renderer.getContext(), t = performance.now(), px = new Uint8Array(4); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); return Math.round(performance.now() - t); }), new Promise((r) => setTimeout(() => r('readPixels over 20 s'), 20000))]).catch((e) => 'failed: ' + e.message);
         console.log('SEEN_SHOT_RETRY ' + name + ' ' + JSON.stringify(gl) + ' ' + first.message.split('\n')[0]);
         shotRetries++;
         try {
