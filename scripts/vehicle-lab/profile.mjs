@@ -102,6 +102,9 @@ export function probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt}
     if (cls[k] === 5 && x < minX + .3 && y > .55) spare++;
     if (y > gTop + .1) boxFront = Math.max(boxFront, x);
   }
+  // A wagon's glass over the load area is not an open bed.
+  const glass = parts.glass.attributes.position.array;
+  for (let i = 0; i < glass.length; i += 3) if (glass[i] > b0 && glass[i] < b1 && Math.abs(glass[i + 2]) < maxZ * .4) bedTop = Math.max(bedTop, glass[i + 1]);
   let red = 0, blue = 0;
   for (let i = 0; i < lamps.length; i += 3) {
     if (lamps[i + 1] < gTop - .02) continue;

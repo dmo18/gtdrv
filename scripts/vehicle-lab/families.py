@@ -678,7 +678,9 @@ def canopy(t):
     if tuned:
         f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
     height=hood(x,0)-.035
-    return x,height+(H-height)*f,half(x)*(glassBase-.035)*(1-f)+width*f
+    # A load body's roof follows the body's plan at the tail instead of overhanging it.
+    w=min(width,half(x)*glassBase) if blind is not None or cargo else width
+    return x,height+(H-height)*f,half(x)*(glassBase-.035)*(1-f)+w*f
 bpost=back+(front-back)*cfg.get('pillar',.45)
 times=sorted(set([0,1]+[(x-rear)/(screen-rear) for x in (front,back)+((bpost-.04,bpost+.04) if cfg.get('doors')==4 else ())]+list(np.linspace(0,1,31))))
 def top(t,a):
@@ -843,7 +845,7 @@ if cargo:
     # corner posts, a split rear door, red tail lamps and amber roof markers.
     x0,x1=-L+.012,cargo['x']
     y0,y1=cargo['floor'],cfg['height']
-    zb,xm,ym=W-.014,(x0+x1)/2,(y0+y1)/2
+    zb,xm,ym=W-.004,(x0+x1)/2,(y0+y1)/2  # just outside the lower body's widest point (W-.009)
     box([xm,ym,0],[x1-x0,y1-y0,2*zb],paint)
     box([x0-.004,ym,0],[.01,y1-y0-.14,.035],dark)
     for s in [-1,1]:
@@ -932,6 +934,15 @@ if bedFloor is not None:
     P=np.array(model['body']['position']).reshape(-1,3)
     cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
     tri=(np.abs(P[:,1]-bedFloor)<.004).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
+    mask=np.repeat(tri,3)
+    cls[mask]=2;C[mask]=trim[1]
+    model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()
+# Box truck: under the load box the lower body reads as dark chassis and
+# fenders, not as painted body sides down to the sill.
+if cargo:
+    P=np.array(model['body']['position']).reshape(-1,3)
+    cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
+    tri=((P[:,0]<cargo['x']-.04)&(P[:,1]<cargo['floor']+.01)).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
     mask=np.repeat(tri,3)
     cls[mask]=2;C[mask]=trim[1]
     model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()

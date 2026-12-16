@@ -30,6 +30,13 @@ export function runtimeEquipment(specId) {
   return {lightBar: specId === 'police' || !!spec.lightbar || LAB_FLEET[specId]?.base === 'police'};
 }
 
+// Cars the game draws with their procedural carbody.js style even at the hero
+// level (gameplay lab: source 'procedural', heroOn false), so a candidate is
+// held to that style's equipment, not to the unused authored model's.
+// Tidewinder: STYLES.tidewinder is a long-roof wagon with rack: true, spare: true;
+// its authored model (tidewinder.gen.js) is a pickup.
+export const DRAWN_PROCEDURAL = {tidewinder: {roofRack: true, lightBar: false, bed: false, spare: true, box: null}};
+
 export function labModelFile(specId) {
   const src = readFileSync(new URL('../../src/render/labmodels.js', import.meta.url), 'utf8');
   const m = src.match(new RegExp('"' + specId + '": \\(\\) => import\\(\'\\./models/([a-z0-9-]+)\\.gen\\.js\'\\)'));
@@ -123,12 +130,13 @@ export function checkModel(parts, specId) {
 /** Candidate against the production model it would replace. */
 export function compareCandidate(cand, prod, specId) {
   const issues = [], add = (level, code, detail) => issues.push({level, code, detail});
-  const ce = cand.measure.equipment, pe = prod?.measure?.equipment, runtime = runtimeEquipment(specId);
+  const ce = cand.measure.equipment, pe = DRAWN_PROCEDURAL[specId] || prod?.measure?.equipment, runtime = runtimeEquipment(specId);
   for (const [k, v] of Object.entries(runtime)) if (v && ce[k]) add('fail', 'duplicate-equipment', k + ' is attached by the game at runtime');
   if (pe) {
     if ((pe.box || null) !== (ce.box || null)) add('fail', 'model-substitution', `body type ${ce.box || 'car'} vs production ${pe.box || 'car'}`);
     if (pe.bed !== ce.bed) add('fail', 'model-substitution', `open bed ${ce.bed} vs production ${pe.bed}`);
     for (const k of ['roofRack', 'spare']) if (pe[k] && !ce[k]) add('fail', 'missing-equipment', k);
+    if (DRAWN_PROCEDURAL[specId] || !prod?.measure) return issues;
     const d = cand.measure.paintShare - prod.measure.paintShare;
     if (Math.abs(d) > .25) add('warn', 'material-mismatch', `paint share ${cand.measure.paintShare} vs production ${prod.measure.paintShare}`);
     if (prod.measure.glassArea > .5 && cand.measure.glassArea < prod.measure.glassArea * .4) add('fail', 'material-mismatch', 'glass area ' + cand.measure.glassArea + ' m² vs ' + prod.measure.glassArea);
@@ -136,7 +144,7 @@ export function compareCandidate(cand, prod, specId) {
   return issues;
 }
 
-/** Detail-level records from gameplay.mjs (report.json shots: car, generated, hour, level drawn, source, tris, size). */
+/** Detail-level records from gameplay.mjs (report.json shots: car, generated, hour, level drawn, source, tris, size = [length, top, width]). */
 export function checkLevels(report) {
   const issues = [], byCar = new Map();
   for (const s of report.shots || []) {
@@ -155,7 +163,7 @@ export function checkLevels(report) {
     if (!ref?.size) continue;
     for (const [name, c] of Object.entries(lv)) {
       if (!c.size || c === ref) continue;
-      for (const [i, axis] of ['length', 'height', 'width'].entries()) {
+      for (const [i, axis] of ['length', 'top', 'width'].entries()) {
         const d = Math.abs(c.size[i] - ref.size[i]) / ref.size[i];
         if (d > .08) issues.push({level: 'fail', code: 'detail-transition', detail: `${key} ${name} ${axis} ${c.size[i]} m vs ${ref.size[i]} m at ${ref.level}`});
       }

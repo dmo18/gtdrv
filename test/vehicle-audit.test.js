@@ -53,3 +53,10 @@ test('detail levels: empty, resized and procedural stand-ins fail', () => {
     shot({level: 'medium', asked: 'medium', tris: 0})]};
   assert.deepEqual(checkLevels(bad).issues.map((i) => i.code).sort(), ['detail-transition', 'missing-geometry', 'model-substitution']);
 });
+
+test('a car the game draws procedurally is held to its drawn style', () => {
+  const m = (e) => ({measure: {equipment: {roofRack: false, lightBar: false, bed: false, spare: false, box: null, ...e}, paintShare: .4, glassArea: 2}});
+  // The authored Tidewinder file is a pickup, but the game draws a wagon with a rack and a spare.
+  assert.deepEqual(compareCandidate(m({roofRack: true, spare: true}), m({bed: true}), 'tidewinder'), []);
+  assert.ok(compareCandidate(m({spare: true}), m({bed: true}), 'tidewinder').some((i) => i.code === 'missing-equipment'));
+});
