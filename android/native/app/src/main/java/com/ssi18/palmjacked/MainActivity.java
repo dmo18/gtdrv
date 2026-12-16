@@ -53,6 +53,19 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    // The WebView keeps reporting "visible" when the app goes to the
+    // background (Play Lab, Android 15), so the game's own save on
+    // visibilitychange never runs and a later system kill lost progress.
+    // Tell the game the page is being hidden: it saves on pagehide.
+    @Override
+    public void onPause() {
+        final WebView web = getBridge() != null ? getBridge().getWebView() : null;
+        if (web != null) {
+            web.evaluateJavascript("(function(){try{dispatchEvent(new Event('pagehide'));}catch(e){}})()", null);
+        }
+        super.onPause();
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);

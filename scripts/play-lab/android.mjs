@@ -155,6 +155,7 @@ try {
     hookPage(page);
     cdp = await page.context().newCDPSession(page);
     host.page = page;
+    inset = undefined; // a new WebView may sit under different system bars: calibrate the native tap again
     await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
     return page;
   }
@@ -187,11 +188,13 @@ try {
         s = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, ...window.__rw.startInput }));
       } while (Math.hypot(s.x - x0[0], s.z - x0[1]) <= 3 && holds < 3);
       const moved = Math.round(Math.hypot(s.x - x0[0], s.z - x0[1]) * 10) / 10;
+      if (moved <= 3) await writeFile(dir + '/cold-start-no-drive.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
       const why = moved > 3 ? null : await page.evaluate(() => {
         const g = window.__rw, v = g.player.vehicle, b = document.querySelector('.rw-gas[aria-label="Gas"]');
         const r = b && b.getBoundingClientRect();
         const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return { frames: g.drawn, paused: !!g.paused, running: g.loop.running, mode: g.player.mode, speed: v && v.speed, held: v && v.asleep,
+        return { w: innerWidth, h: innerHeight, vw: visualViewport && Math.round(visualViewport.width), cw: document.documentElement.clientWidth,
+          frames: g.drawn, paused: !!g.paused, running: g.loop.running, mode: g.player.mode, speed: v && v.speed, held: v && v.asleep,
           gas: r && { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), visible: b.offsetParent !== null }, onTop: top && (top.className || top.tagName) };
       });
       return { native: true, activityTotalMs: totalTime, titleMs, playMs, firstDriveMs: Date.now() - t0, holds, moved, drove: moved > 3,
