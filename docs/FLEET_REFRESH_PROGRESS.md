@@ -13,3 +13,6 @@ Short state file so work survives a context reset. Newest first.
   fleet-compare.yml runs both on push (set FLEET_RUN / FLEET_IDS for compare).
 - Local showroom check 915x412: 16 of 16 cars, tiles and big pictures drawn, no stale preview, delivered car same
   spec and paint, 0 page errors. Contact sheet looked at: right model and paint for each car.
+- 04:12 UTC: cars job passed, 12 of 12 candidates pass QA (muscle 2/3 variants). Compare queued for the 9 same-chassis
+  candidates (compact, sedan, sports, muscle, pickup, police, sunchaser, tidewinder, suv) from run 49710927239.
+  Showroom job on 06c6ac3 (run 49711937327) passed at 915x412 and 640x360.

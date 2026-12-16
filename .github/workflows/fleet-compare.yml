@@ -13,8 +13,8 @@ on:
     branches: [south-beach/fleet]
     paths: ['.github/workflows/fleet-compare.yml', 'scripts/vehicle-lab/**', 'scripts/showroom-*', 'src/render/**', 'src/ui/shop.js', 'src/systems/interiors.js']
 env:
-  FLEET_RUN: ''
-  FLEET_IDS: ''
+  FLEET_RUN: '49710927239'
+  FLEET_IDS: 'refresh-compact,refresh-sedan,refresh-sports,refresh-muscle,refresh-pickup,refresh-police,refresh-sunchaser,refresh-tidewinder,refresh-suv'
 permissions:
   contents: read
   actions: read
