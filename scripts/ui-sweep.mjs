@@ -314,10 +314,13 @@ try {
       r.push(['settings', window.__rwBack(), g.menu.screen()]);
       r.push(['hub', window.__rwBack(), g.menu.screen()]);
       g.menu.close(); await tick();
-      g.input.press('map'); g.input.release('map'); await tick();
-      const opened = g.map.fullMap.isOpen();
+      // The map key is read on the next fixed step: poll for it (steps are seconds apart on a CI runner's software GL).
+      const until = async (f) => { for (let t = 0; t < 80 && !f(); t++) await tick(); return f(); };
+      g.input.press('map'); g.input.release('map');
+      const opened = await until(() => g.map.fullMap.isOpen());
       r.push(['map', opened ? window.__rwBack() : 'not opened', g.map.fullMap.isOpen()]);
-      g.input.press('map'); g.input.release('map'); await tick();
+      g.input.press('map'); g.input.release('map');
+      await until(() => g.map.fullMap.isOpen());
       return { r, opened };
     });
     const want = [['play', 'paused', true], ['access', 'paused', 'settings'], ['settings', 'paused', 'resume'], ['hub', 'leave', 'resume'], ['map', 'paused', false]];
