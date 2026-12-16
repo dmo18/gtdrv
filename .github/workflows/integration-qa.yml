@@ -1,0 +1,141 @@
+name: Integration QA
+# Deterministic validation of the v0.58 integration candidate (and any
+# integration/** branch). Never publishes, tags or deploys. Each job reuses
+# its last passing result when no file it depends on changed (cache keyed on
+# the git tree of everything but docs and Markdown), so a docs-only or
+# report-only commit costs one short job. Output: qa-report (qa-report.json,
+# qa-report.md) and the job summary. Android is separate: dispatch
+# play-lab-android.yml on the same ref once the candidate is finished.
+on:
+  push:
+    branches: ['claude/project-thread-aw6maj', 'integration/**']
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: Simulated soak seconds (heap sample every 300)
+        type: string
+        default: '1200'
+      fresh:
+        description: Ignore reusable results and run everything
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: integration-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [unit, smoke, soak]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Content key
+        id: key
+        run: |
+          h=$(git ls-files -s -- . ':!docs' ':!*.md' | sha1sum | cut -c1-16)
+          echo "hash=$h" >> "$GITHUB_OUTPUT"
+          mkdir -p qa-out/${{ matrix.job }}
+      - name: Reuse a passing result for the same content
+        id: reuse
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v4
+        with:
+          path: qa-out/${{ matrix.job }}
+          key: qa-${{ matrix.job }}-${{ steps.key.outputs.hash }}
+      - uses: actions/setup-node@v4
+        if: steps.reuse.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.reuse.outputs.cache-hit != 'true' && matrix.job != 'unit'
+        run: npx playwright install --with-deps chromium
+      - name: Run ${{ matrix.job }}
+        if: steps.reuse.outputs.cache-hit != 'true'
+        env:
+          JOB: ${{ matrix.job }}
+          SOAK_SECONDS: ${{ inputs.soak_seconds || '1200' }}
+        run: |
+          o=qa-out/$JOB
+          step() { name=$1; shift; set +e; "$@" > "$o/$name.log" 2>&1; echo $? > "$o/$name.exit"; set -e; echo "$name exit $(cat $o/$name.exit)"; tail -n 40 "$o/$name.log"; }
+          R=--test-reporter=./scripts/qa/reporter.mjs
+          case "$JOB" in
+            unit)
+              step lint npm run lint
+              # Same selection as npm run test:ci, plus a JSON line per test.
+              step unit node --expose-gc --test $R --test-reporter-destination="$o/unit.jsonl" --test-reporter=spec --test-reporter-destination=stdout \
+                --test-skip-pattern="build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap" "test/*.test.js"
+              step perf node --test $R --test-reporter-destination="$o/perf.jsonl" --test-reporter=dot --test-reporter-destination=stdout \
+                --test-name-pattern="build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap" "test/*.test.js"
+              step build npm run build
+              du -b dist/game.js dist/index.html >> "$o/build.log" ;;
+            smoke)
+              step presmoke npm run presmoke
+              step smoke node scripts/smoke.mjs ;;
+            soak)
+              step soak node scripts/soak.mjs "$SOAK_SECONDS" 120 ;;
+          esac
+          printf '{"sha":"%s","run":"%s/%s/actions/runs/%s","reused":false}\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$o/meta.json"
+      - name: Mark reused
+        if: steps.reuse.outputs.cache-hit == 'true'
+        run: node -e "const f='qa-out/${{ matrix.job }}/meta.json';const m=require('./'+f);m.reused=true;m.reusedFor=process.env.GITHUB_SHA;require('fs').writeFileSync(f,JSON.stringify(m))"
+      - name: Passed?
+        id: ok
+        run: |
+          ok=true
+          for f in qa-out/${{ matrix.job }}/*.exit; do
+            case "$f" in */perf.exit) continue;; esac
+            [ "$(cat "$f")" = 0 ] || ok=false
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+      - name: Keep a passing result for reuse
+        if: steps.reuse.outputs.cache-hit != 'true' && steps.ok.outputs.ok == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: qa-out/${{ matrix.job }}
+          key: qa-${{ matrix.job }}-${{ steps.key.outputs.hash }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-${{ matrix.job }}
+          path: qa-out/${{ matrix.job }}
+          retention-days: 14
+
+  report:
+    needs: qa
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qa-*
+          path: qa-in
+      - name: Merge
+        run: |
+          mkdir -p qa-out
+          for j in unit smoke soak; do [ -d "qa-in/qa-$j" ] && mv "qa-in/qa-$j" "qa-out/$j"; done
+          node scripts/qa/report.mjs qa-out qa-out
+          cat qa-out/qa-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-report
+          path: |
+            qa-out/qa-report.json
+            qa-out/qa-report.md
+          retention-days: 30
+      - name: Fail on a blocking failure
+        run: node -e "process.exit(require('./qa-out/qa-report.json').result==='pass'?0:1)"
