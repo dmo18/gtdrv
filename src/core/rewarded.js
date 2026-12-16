@@ -73,9 +73,14 @@ export function sanitizeAds(raw, unlockKeys = null) {
   return a;
 }
 
-/** A new day starts the counts at zero (cooldowns and unlock progress stay). */
+/**
+ * A new day starts the counts at zero (cooldowns and unlock progress stay).
+ * Days only move forward: setting the phone's date back never starts a
+ * fresh count, so changing the clock back and forth cannot refill the daily
+ * limits (a date set ahead buys one day at most, then waits for the real one).
+ */
 export function rollAds(ads, day) {
-  if (Number.isInteger(day) && day !== ads.day) {
+  if (Number.isInteger(day) && day > ads.day) {
     ads.day = day;
     for (const k of PLACEMENTS) ads.used[k] = 0;
   }
@@ -91,7 +96,7 @@ export function stepAds(ads, dt) {
 export function adStatus(ads, placement, day, out = { left: 0, waitS: 0 }) {
   const L = own(LIMITS, placement) ? LIMITS[placement] : null;
   if (!L || !ads) { out.left = 0; out.waitS = 0; return out; }
-  const used = ads.day === day ? ads.used[placement] || 0 : 0;
+  const used = ads.day >= day ? ads.used[placement] || 0 : 0; // an earlier day reads as the saved one (rollAds)
   out.left = Math.max(0, L.perDay - used);
   out.waitS = Math.ceil(ads.cool[placement] || 0);
   return out;
