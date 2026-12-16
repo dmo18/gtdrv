@@ -651,6 +651,72 @@ export const CHECKS = {
     const ok = steps.every((x) => !x.crashed) && stayed && mapOpen && !steps[2].mapOpen && after.balance === before.balance && after.total === before.total;
     return { ok, data: { steps, before, after } };
   },
+
+  // ---- First 60 seconds: a clean save, played like a first-time player ----
+  async 'first 60 s: a clean save starts driving within 30 s of Play'(ctx) {
+    if (!ctx.host.restart) return { skip: 'host cannot restart the app' };
+    // Keep the lab's own progress, start from nothing, and put it back afterwards (last first-60 check).
+    ctx.state.keptStorage = await ctx.page.evaluate(() => {
+      const out = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out[k] = localStorage.getItem(k); }
+      window.__rw.loop.stop();
+      localStorage.clear();
+      Storage.prototype.setItem = Storage.prototype.removeItem = Storage.prototype.clear = () => {};
+      return out;
+    });
+    const t0 = Date.now();
+    const p = await ctx.host.restart({ hardKill: true });
+    const playMs = Date.now() - t0;
+    await p.evaluate(installHelpers);
+    const r = await p.evaluate(firstMinute);
+    ctx.state.first60 = r;
+    if (ctx.shot) await ctx.shot('first-60-end');
+    const ok = r.fresh && r.movedAt !== null && r.movedAt <= 30 && r.driven > 150;
+    return { ok, data: { appToPlayMs: playMs, steerSign: r.steerSign, stoppedS: r.stoppedS, fresh: r.fresh, car: r.car, movedAfterS: r.movedAt, driven: r.driven, note: 'seconds are simulated game time from Play' } };
+  },
+  async 'first 60 s: the starting car is a free modern starter'({ state }) {
+    const r = state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    // Starters are the free cars of the shop (offer state "free"); the car you start in must be one of them.
+    return { ok: r.carFree && r.carKept, data: { car: r.car, freeStarters: r.freeStarters, keptLook: r.carKept, paint: r.paint } };
+  },
+  async 'first 60 s: no fire, sparks or damage in ordinary driving'({ state }) {
+    const r = state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    const ok = !r.fire && r.healthLost === 0 && r.contacts === 0 && r.additiveMax === 0;
+    return { ok, data: { fire: r.fire, healthLost: r.healthLost, contacts: r.contacts, contactAt: r.contactAt, additiveParticlesMax: r.additiveMax, sparkAt: r.sparkAt } };
+  },
+  async 'first 60 s: no invisible walls and never inside a building'({ state }) {
+    const r = state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    return { ok: r.invisible.length === 0 && r.inside.length === 0, data: { invisible: r.invisible, insideBuilding: r.inside } };
+  },
+  async 'first 60 s: every driving control is on screen and big enough'({ state }) {
+    const r = state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    return { ok: r.controls.bad.length === 0 && r.controls.found === 5, data: r.controls };
+  },
+  async 'first 60 s: FIRE in the first car does something'({ state }) {
+    const r = state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    return { ok: r.fireResponse.any, data: r.fireResponse };
+  },
+  async 'first 60 s: world, camera and frames stay sound'(ctx) {
+    const r = ctx.state.first60;
+    if (!r) return { skip: 'needs the first 60 s drive' };
+    const ok = r.gaps === 0 && r.camFar === 0 && r.nan === 0 && r.frames > 0;
+    // Give the lab its own progress back for the checks that follow.
+    if (ctx.state.keptStorage) {
+      await ctx.page.evaluate((storage) => {
+        window.__rw.loop.stop();
+        localStorage.clear();
+        for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
+        Storage.prototype.setItem = Storage.prototype.removeItem = Storage.prototype.clear = () => {};
+      }, ctx.state.keptStorage);
+      await ctx.host.restart({ hardKill: true });
+    }
+    return { ok, data: { tileGaps: r.gaps, cameraTooFar: r.camFar, badNumbers: r.nan, frames: r.frames, camMax: r.camMax } };
+  },
 };
 
 // A strict reader for the Save ZIP: local headers, central directory and CRC-32 of every entry.
@@ -674,6 +740,157 @@ export function readZip(buf) {
     p += 46 + nlen + xlen + clen;
   }
   return files;
+}
+
+
+// The first minute of a new player, in the page: hold gas and follow the
+// streets from the spawn (steering toward the lane 12 m ahead, turning at
+// each corner onto the straightest street), drawing every 4th step.
+// Records everything the first-60 checks read.
+async function firstMinute() {
+  const g = window.__rw, L = window.__lab, c = g.city;
+  const v = g.player.vehicle;
+  const out = { fresh: g.progress.score.total === 0 && g.progress.wallet.owned.length === 0, car: v && v.spec.id,
+    movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null,
+    invisible: [], inside: [], gaps: 0, camFar: 0, camMax: 0, nan: 0, frames: 0 };
+  if (!v) return out;
+  // Which cars the shop gives for free, and whether this car is one.
+  const free = [];
+  for (const id of ['sedan', 'suv', 'pickup', 'compact', 'midsize', 'convertible', 'crossover', 'minivan']) {
+    const o = g.wallet.offer('car-' + id);
+    if (o && o.state === 'free') free.push(id);
+  }
+  out.freeStarters = free;
+  out.carFree = free.includes(v.spec.id);
+  const u0 = v.mesh && v.mesh.userData;
+  const paint0 = u0 && u0.body && u0.body.material.color.getHex();
+  out.paint = paint0;
+  // Controls a new player needs, on screen and at least 40 px.
+  const bad = [];
+  let found = 0;
+  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
+    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null);
+    if (!el) { bad.push(name + ': missing'); continue; }
+    found++;
+    const b = el.getBoundingClientRect();
+    if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.left), Math.round(b.top), Math.round(b.width), innerWidth, innerHeight]));
+    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
+    if (top && !el.contains(top) && !top.contains(el) && !(name === 'steering' && top.classList.contains('rw-stickzone'))) bad.push(name + ': covered by ' + (top.className || top.tagName));
+  }
+  out.controls = { found, bad, viewport: [innerWidth, innerHeight] };
+  // The drive.
+  g.loop.stop();
+  const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, moveX: 0, moveY: 0 });
+  const adj = new Map();
+  for (const e of c.edges) {
+    for (const n of [e.a, e.b]) { if (!adj.has(n)) adj.set(n, []); adj.get(n).push(e); }
+  }
+  const W = g.world.collision;
+  const health0 = v.health;
+  const x0 = v.x, z0 = v.z;
+  // Start on the nearest street, heading the way the car faces.
+  let best = null, bd = 1e9;
+  for (const e of c.edges) {
+    if (e.oneway) continue;
+    const a = c.nodes[e.a], b = c.nodes[e.b];
+    const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((v.x - a.x) * dx + (v.z - a.z) * dz) / l2));
+    const d = Math.hypot(a.x + dx * t - v.x, a.z + dz * t - v.z);
+    if (d < bd) { bd = d; best = e; }
+  }
+  // Which way does steer +1 turn this car? Measured, not assumed (a short roll, then put back).
+  const save0 = { x: v.x, z: v.z, h: v.heading };
+  src.throttle = 1; src.steer = 1;
+  for (let i = 0; i < 40; i++) g.step(1 / 60);
+  let turn = v.heading - save0.h;
+  while (turn > Math.PI) turn -= 2 * Math.PI;
+  while (turn < -Math.PI) turn += 2 * Math.PI;
+  const steerSign = turn >= 0 ? 1 : -1;
+  src.throttle = 0; src.steer = 0;
+  L.place(v, save0.x, save0.z, save0.h);
+  for (let i = 0; i < 10; i++) g.step(1 / 60);
+  out.steerSign = steerSign;
+  let edge = best, toB = Math.cos(v.heading) * edge.ux + Math.sin(v.heading) * edge.uz >= 0;
+  let prev = 0, stopSteps = 0;
+  const cam = g.camera;
+  for (let i = 0; i < 3600; i++) {
+    const A = c.nodes[toB ? edge.a : edge.b], B = c.nodes[toB ? edge.b : edge.a];
+    const ux = (B.x - A.x) / (edge.length || 1), uz = (B.z - A.z) / (edge.length || 1);
+    if (Math.hypot(B.x - v.x, B.z - v.z) < 10) {
+      // At the corner: the straightest next street, never straight back.
+      let next = null, score = -2;
+      for (const e of adj.get(toB ? edge.b : edge.a) || []) {
+        if (e === edge || e.bridge) continue;
+        const out1 = e.a === (toB ? edge.b : edge.a);
+        if (e.oneway && !out1) continue;
+        const ex = out1 ? e.ux : -e.ux, ez = out1 ? e.uz : -e.uz;
+        const sc = ex * ux + ez * uz;
+        if (sc > score) { score = sc; next = { e, out1 }; }
+      }
+      if (next) { edge = next.e; toB = next.out1; }
+    }
+    const A2 = c.nodes[toB ? edge.a : edge.b], B2 = c.nodes[toB ? edge.b : edge.a];
+    const fx = (B2.x - A2.x) / (edge.length || 1), fz = (B2.z - A2.z) / (edge.length || 1);
+    const side = edge.oneway ? 0 : (edge.median || 0) / 2 + (edge.laneW || 3.3) / 2;
+    const along = Math.max(0, (v.x - A2.x) * fx + (v.z - A2.z) * fz) + 12;
+    const tx = A2.x + fx * along - fz * side, tz = A2.z + fz * along + fx * side;
+    let dh = Math.atan2(tz - v.z, tx - v.x) - v.heading;
+    while (dh > Math.PI) dh -= 2 * Math.PI;
+    while (dh < -Math.PI) dh += 2 * Math.PI;
+    src.steer = steerSign * Math.max(-1, Math.min(1, dh * 2.5));
+    const sp = Math.abs(v.speed);
+    src.throttle = sp < 14 ? 1 : 0;
+    src.brake = sp > 18 ? 1 : 0;
+    const px = v.x, pz = v.z;
+    g.step(1 / 60);
+    if (i % 4 === 0) { g.draw(1, 1 / 15); out.frames++; }
+    const moved = Math.hypot(v.x - px, v.z - pz);
+    out.driven += moved;
+    if (out.movedAt === null && Math.hypot(v.x - x0, v.z - z0) > 3) out.movedAt = +(i / 60).toFixed(2);
+    if (!Number.isFinite(v.x + v.z + v.heading)) out.nan++;
+    if (v.onFire || v.burning) out.fire = true;
+    if ((v.impact || 0) > 0.5) { out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearSolid(v.x, v.z, 4) }; }
+    const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
+    if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
+    if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearSolid(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
+      !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
+    for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
+    if (i % 4 === 0) {
+      const s = g.cityMesh.userData.stream, t = s.tiles[s.tileOf(v.x, v.z)];
+      if (!t || !t.group || !t.shown) out.gaps++;
+      const cd = Math.hypot(cam.position.x - v.x, cam.position.z - v.z);
+      out.camMax = Math.max(out.camMax, Math.round(cd));
+      if (cd > 30) out.camFar++;
+    }
+    if (sp < 0.5 && out.movedAt !== null) stopSteps++;
+    prev = sp;
+  }
+  out.driven = Math.round(out.driven);
+  out.stoppedS = +(stopSteps / 60).toFixed(1);
+  out.healthLost = Math.round(Math.max(0, health0 - v.health));
+  const u = v.mesh && v.mesh.userData;
+  out.carKept = g.player.vehicle === v && !!u && u.body.material.color.getHex() === paint0;
+  // FIRE in the first car: does the game answer (a shot, a hint or a weapon pick)?
+  const seen = [];
+  const emit = g.events.emit;
+  g.events.emit = function (name, ...rest) { seen.push(name); return emit.call(this, name, ...rest); };
+  const toast = g.hud.toast;
+  const toasts = [];
+  g.hud.toast = function (text, ...rest) { toasts.push(String(text)); return toast.call(this, text, ...rest); };
+  g.input.press('fire');
+  for (let i = 0; i < 30; i++) g.step(1 / 60);
+  g.input.release('fire');
+  for (let i = 0; i < 30; i++) g.step(1 / 60);
+  g.events.emit = emit;
+  g.hud.toast = toast;
+  const shots = seen.filter((n) => /shot|fire|shoot|weapon|projectile/i.test(n));
+  out.fireResponse = { any: shots.length > 0 || toasts.length > 0, events: [...new Set(shots)].slice(0, 6), toasts: toasts.slice(0, 3),
+    weapon: g.progress.wallet.gun || null };
+  src.steer = src.throttle = src.brake = 0;
+  g.loop.start();
+  return out;
 }
 
 // Run the selected suites' checks in checks.json order (core is run by the caller).
