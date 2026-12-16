@@ -33,7 +33,7 @@ test('shops: every stock item has a price and a name', () => {
   }
   assert.equal(shopItems('nowhere').length, 0);
   assert.equal(CAR_PAINTS.length, 12);
-  assert.equal(CAR_IDS.length, 16);
+  assert.equal(CAR_IDS.length, 23); // 16 stock cars and 7 V5 cars
   for (const id of CAR_IDS) assert.ok(VEHICLE_SPECS[id], id);
   for (let i = 1; i < CAR_IDS.length; i++) assert.ok(PRICES[carKey(CAR_IDS[i - 1])] <= PRICES[carKey(CAR_IDS[i])]);
 });
@@ -114,9 +114,9 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   assert.equal(v.paints.length, 12);
   v = panelView('showroom', w, 0, 'compact', 2);
   assert.equal(v.action.enabled, true);
-  assert.match(v.action.label, /^BUY 6,000$/);
+  assert.match(v.action.label, /^BUY 7,000$/);
   assert.match(v.message, /Taxi yellow/);
-  const poor = { ...defaultWallet(), grant: 5000 };
+  const poor = { ...defaultWallet(), grant: 2000 };
   v = panelView('showroom', poor, 0, 'compact', 0);
   assert.equal(v.action.enabled, false);
   assert.match(v.message, /Not enough points/);

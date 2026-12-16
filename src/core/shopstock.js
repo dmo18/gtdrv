@@ -15,6 +15,7 @@ import { PAINTS } from './custom.js';
 import { statRows } from './carcard.js';
 import {
   PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  UNLISTED,
 } from './wallet.js';
 
 export const SHOP_IDS = ['showroom', 'gear', 'clothing'];
@@ -31,7 +32,7 @@ export const ARMOR_SOLD = false; // see the note at the top
 export const CAR_PAINTS = PAINTS.slice(0, 12);
 
 // Cars on sale, cheapest first: every `car-` price in the wallet table.
-export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-')).map((k) => k.slice(4))
+export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-') && !UNLISTED.includes(k)).map((k) => k.slice(4))
   .filter((id) => Object.prototype.hasOwnProperty.call(VEHICLE_SPECS, id))
   .sort((a, b) => PRICES[carKey(a)] - PRICES[carKey(b)] || (a < b ? -1 : 1));
 

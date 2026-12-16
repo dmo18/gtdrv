@@ -1,3 +1,4 @@
+import { lookOfKey } from '../src/core/custom.js';
 import test from 'node:test';
 import { OUTFITS } from '../src/core/shopstock.js';
 import assert from 'node:assert/strict';
@@ -97,15 +98,17 @@ test('wallet: every weapon and every sold car has a price by the rule', () => {
     assert.match(k, /^[a-z0-9_-]{1,40}$/);
     if (k.startsWith('car-')) assert.ok(SPECS[k.slice(4)], k + ' is not a car spec');
     else if (k.startsWith('outfit-')) assert.ok(OUTFITS.some((o) => o.id === k.slice(7)), k + ' is not an outfit');
+    else if (k.startsWith('look-')) assert.ok(lookOfKey(k), k + ' is not a buyable look');
     else assert.ok(WEAPON_IDS.includes(k.slice(7)), k + ' is not a weapon');
   }
   const values = all.map((k) => PRICES[k]);
-  // cheapest: 5 minutes of normal play; dearest car: 2 hours
-  assert.equal(Math.min(...values), 5 * POINTS_PER_MINUTE);
-  assert.equal(Math.max(...values), 120 * POINTS_PER_MINUTE);
-  assert.equal(PRICES['car-sports'], 120 * POINTS_PER_MINUTE);
-  assert.equal(JOB_PAY.min, 3 * POINTS_PER_MINUTE);
-  assert.equal(JOB_PAY.max, 6 * POINTS_PER_MINUTE);
+  // cheapest: 5 minutes of the measured price rate; dearest car: 2 hours (rounded to 100)
+  const min = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
+  assert.equal(Math.min(...values), min(5));
+  assert.equal(Math.max(...values), min(120));
+  assert.equal(PRICES['car-sports'], min(120));
+  // job pay is fixed (the measured rate depends on it)
+  assert.deepEqual(JOB_PAY, { min: 900, max: 1800 });
   // the most a wallet can hold buys everything (the testing profile, core/testmode.js)
   assert.ok(values.reduce((a, b) => a + b, 0) < 2000000000);
   assert.equal(priceOf('nothing'), 0);
@@ -135,17 +138,17 @@ test('wallet: hostile saved values read as safe ones', () => {
 test('save: version 4 keeps the wallet; older saves load with the starting points once', () => {
   assert.equal(SAVE_VERSION, 4);
   const p = defaultProgress();
-  p.score.total = 4000;
+  p.score.total = 5000;
   assert.equal(buy(p.wallet, p.score.total, weaponKey('smg')), BUY_OK);
   const s = memory();
   assert.equal(saveProgress(s, p), true);
   assert.equal(JSON.parse(s.raw()).version, 4);
   const back = loadProgress(s);
   assert.deepEqual(back.wallet, p.wallet);
-  assert.equal(balance(back.wallet, back.score.total), START_POINTS + 4000 - PRICES['weapon-smg']);
+  assert.equal(balance(back.wallet, back.score.total), START_POINTS + 5000 - PRICES['weapon-smg']);
   // saved again and loaded again: the grant is not given twice
   saveProgress(s, back);
-  assert.equal(balance(loadProgress(s).wallet, 4000), START_POINTS + 4000 - PRICES['weapon-smg']);
+  assert.equal(balance(loadProgress(s).wallet, 5000), START_POINTS + 5000 - PRICES['weapon-smg']);
 
   // version 3 (no wallet): score, medals and settings kept, a new wallet
   const v3 = sanitizeProgress({ version: 3, score: { total: 123456 }, medals: { race_a: 'gold' }, wallet: { grant: 5, spent: 1, owned: ['weapon-smg'] }, settings: { master: 0.3 } });

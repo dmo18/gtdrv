@@ -200,9 +200,16 @@ export function nextWeapon(arms) {
   return arms.weapon;
 }
 
+// The player's arms may carry `reserve` (core/ammo.js, the saved rounds per
+// weapon): then a reload takes rounds from it and a one-round weapon uses one
+// per throw or shot. Arms without it (everyone else) stay unlimited.
+const reserveOf = (arms, id) => (arms.reserve && typeof arms.reserve[id] === 'number' ? arms.reserve[id] : -1);
+export const OUT_OF_AMMO = 'Out of ammo. Refill in the Shop';
+
 export function startReload(arms, id = arms.weapon) {
   const w = WEAPONS[id];
   if (!w || !(w.mag > 0) || arms.mag[id] >= w.mag || arms.reloading === id) return false;
+  if (reserveOf(arms, id) === 0) return false;
   arms.reloading = id;
   arms.reloadT = w.reload;
   return true;
@@ -214,6 +221,7 @@ export function reloadRefusal(arms, id = arms.weapon) {
   if (!w || !(w.mag > 0)) return 'Nothing to reload';
   if (arms.reloading === id) return 'Reloading';
   if (arms.mag[id] >= w.mag) return 'Magazine full';
+  if (reserveOf(arms, id) === 0) return OUT_OF_AMMO;
   return '';
 }
 
@@ -225,7 +233,13 @@ export function stepArms(arms, dt) {
     arms.reloadT -= dt;
     if (arms.reloadT <= 0) {
       const id = arms.reloading;
-      arms.mag[id] = WEAPONS[id].mag;
+      const r = reserveOf(arms, id);
+      if (r < 0) arms.mag[id] = WEAPONS[id].mag;
+      else {
+        const n = Math.min(r, WEAPONS[id].mag - (arms.mag[id] | 0));
+        arms.reserve[id] = r - n;
+        arms.mag[id] = (arms.mag[id] | 0) + n;
+      }
       arms.reloading = null;
       arms.reloadT = 0;
       return id;
@@ -239,6 +253,14 @@ export function stepArms(arms, dt) {
 export function tryUse(arms, id = arms.weapon) {
   const w = WEAPONS[id];
   if (!w || arms.cool > 0 || arms.reloading === id) return USE_NO;
+  const r = reserveOf(arms, id);
+  // A one-round weapon with a reserve: one from the reserve per use, none left: nothing happens.
+  if (w.mag === 1 && r >= 0) {
+    if (r <= 0) return USE_NO;
+    arms.reserve[id] = r - 1;
+    arms.cool = 1 / w.rate;
+    return USE_OK;
+  }
   if (w.mag > 0 && !(arms.mag[id] > 0)) {
     startReload(arms, id);
     return USE_NO;

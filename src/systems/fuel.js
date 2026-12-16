@@ -8,13 +8,14 @@
 //
 // The logic runs in node tests: the menu screen is registered only when a
 // menu exists.
-import { defaultFuel, burn, isEmpty, percent, crossedLow, refillPrice, fillUp, canReady, useCan, FUEL_MAX, EMERGENCY_FILL } from '../core/fuel.js';
-import { createNoAds, createRewardLedger, watchForReward, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY } from '../core/rewarded.js';
+import { defaultFuel, burn, isEmpty, percent, crossedLow, refillPrice, fillUp, canReady, useCan, FUEL_MAX, EMERGENCY_FILL, LOW_AT } from '../core/fuel.js';
+import { createNoAds, createRewardLedger, watchForReward, stepAds, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT } from '../core/rewarded.js';
+import { adOpts, adLeft } from './adctx.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 export function createFuel(game) {
-  const ledger = createRewardLedger();
+  const ledger = game.adLedger || (game.adLedger = createRewardLedger()); // one video at a time, shared
   if (!game.ads) game.ads = createNoAds(); // the shipped game: no ad network (core/rewarded.js)
   const reserve = () => {
     const p = game.progress;
@@ -50,7 +51,7 @@ export function createFuel(game) {
     const f = reserve();
     const p = game.player;
     const blocked = !!game.testMode || !f || (p && p.wanted > 0);
-    return watchForReward(ledger, game.ads, 'fuel-refill', () => { fillUp(f); emptyTold = false; saved(); }, blocked);
+    return watchForReward(ledger, game.ads, 'fuel-refill', () => { fillUp(f); emptyTold = false; saved(); }, blocked, adOpts(game));
   }
   function emergencyCan() {
     const f = reserve();
@@ -60,9 +61,29 @@ export function createFuel(game) {
     return true;
   }
 
+  // The HUD's view (docs/ECONOMY.md interface): one object, filled in place.
+  const VIEW = { percent: 100, low: false, critical: false, empty: false, price: 0, affordable: true, video: { offered: false, left: 0, waitS: 0 }, can: { ready: false, waitS: 0, fill: EMERGENCY_FILL } };
+  let lastPct = -1;
+  function view() {
+    const f = reserve();
+    const pct = percent(f);
+    VIEW.percent = pct;
+    VIEW.low = pct <= LOW_AT[0];
+    VIEW.critical = pct <= LOW_AT[1];
+    VIEW.empty = isEmpty(f);
+    VIEW.price = game.testMode || !f ? 0 : refillPrice(f);
+    VIEW.affordable = VIEW.price <= 0 || (!!game.wallet && game.wallet.balance >= VIEW.price);
+    VIEW.video.offered = sys.videoOffered() && VIEW.price > 0;
+    adLeft(game, 'fuel-refill', VIEW.video);
+    VIEW.can.ready = !!f && canReady(f);
+    VIEW.can.waitS = f ? Math.ceil(f.canT) : 0;
+    return VIEW;
+  }
+
   const sys = {
     name: 'fuel',
     ledger,
+    view,
     get level() { const f = reserve(); return f ? f.level : FUEL_MAX; },
     get percent() { return percent(reserve()); },
     get empty() { return isEmpty(reserve()); },
@@ -75,6 +96,9 @@ export function createFuel(game) {
     fixedUpdate(dt) {
       const f = reserve();
       if (!f) return;
+      if (game.progress.ads) stepAds(game.progress.ads, dt); // the video cooldowns (core/rewarded.js), every placement
+      const pc = percent(f);
+      if (pc !== lastPct) { lastPct = pc; if (game.events) game.events.emit('fuel', pc); }
       const p = game.player;
       const v = p && p.vehicle;
       const car = v && v.kind === 'car' && !v.wrecked ? v : null;
@@ -126,7 +150,7 @@ export function registerFuelScreen(game) {
         vid.disabled = true;
         fuel.refillWithVideo().then((r) => {
           vid.disabled = false;
-          msg.textContent = r === AD_REWARDED ? 'Filled up. Thanks for watching.' : r === AD_CANCELED ? 'Video closed early: no refill, nothing charged.' : r === AD_BUSY ? '' : r === AD_OFF ? 'Videos are off right now. Points always work.' : 'No video right now. Points always work.';
+          msg.textContent = r === AD_REWARDED ? 'Filled up. Thanks for watching.' : r === AD_CANCELED ? 'Video closed early: no refill, nothing charged.' : r === AD_BUSY ? '' : r === AD_OFF ? 'Videos are off right now. Points always work.' : r === AD_LIMIT ? 'No more video refills for now. Points always work.' : 'No video right now. Points always work.';
           if (r === AD_REWARDED) api.rerender();
         });
       });

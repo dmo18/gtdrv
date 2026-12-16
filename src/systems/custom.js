@@ -2,7 +2,7 @@
 // vehicle class goes on whatever car of that class they get into. Free, no
 // currency. The rules are core/custom.js; the materials render/vehiclemats.js
 // (only touched when a mesh exists, so the logic runs in node tests).
-import { defaultLook, sanitizeLook, isDefaultLook, unlocked, LOOK_KEYS, LOOK_SIZE, MAX_LOOKS } from '../core/custom.js';
+import { defaultLook, sanitizeLook, isDefaultLook, unlocked, lookOfKey, LOOK_KEYS, LOOK_SIZE, MAX_LOOKS } from '../core/custom.js';
 import { loopOf, medalCounts } from '../core/records.js';
 import { kindOfSpec } from '../core/garage.js';
 import { applyLook, keepLook } from '../render/vehiclemats.js';
@@ -19,7 +19,13 @@ export function createCustom(game) {
     return true;
   }
   // Is option `i` of `key` open to the player now? (Medals, and the story's looks: DESIGN_PLAY.md 3.3.)
-  const granted = (id) => { const st = game.progress && game.progress.story; return !!(st && Array.isArray(st.granted) && st.granted.includes(id)); };
+  const granted = (id) => {
+    const p = game.progress;
+    const st = p && p.story;
+    if (st && Array.isArray(st.granted) && st.granted.includes(id)) return true;
+    // A look bought with points (core/custom.js LOOK_BUY) sits in the wallet.
+    return !!(p && p.wallet && Array.isArray(p.wallet.owned) && p.wallet.owned.includes(id));
+  };
   function open(key, i) {
     const c = medalCounts(loopOf(game.progress));
     return unlocked(key, i, c.any, c.gold, granted);
@@ -47,6 +53,8 @@ export function createCustom(game) {
     lookFor,
     set,
     open,
+    // A bought look key (core/custom.js LOOK_BUY) that medals already open: the shop shows it as owned.
+    opensKey(k) { const o = lookOfKey(k); return !!o && open(o[0], o[1]); },
     apply,
     reset(specId) { if (kindOfSpec(specId) !== 'car') return; delete looks()[specId]; const v = game.player.vehicle; if (v && v.spec.id === specId) apply(v); if (game.events) game.events.emit('progress'); },
     // Damage swaps the wheel and glass materials back: put the look's on again (one check a frame, the player's car only).

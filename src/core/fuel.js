@@ -4,8 +4,9 @@
 // or stealing a car never refills it. Boats, aircraft and the tank do not
 // use it (they are rare and placed; a later pass may add their own).
 //
-// Pilot numbers (not yet measured on a phone): a full reserve lasts about
-// 18 minutes of normal South Beach driving. The burn is per meter driven
+// Measured (docs/ECONOMY.md, scripts/earn-rate.mjs): South Beach driving
+// covers 550 m a minute cruising and 780 m a minute driven hard, so a 12 km
+// reserve lasts about 22 and 15 minutes (the approved pilot is 15 to 20). The burn is per meter driven
 // while moving, and a small idle burn while standing, so parking costs
 // almost nothing.
 //
@@ -16,12 +17,15 @@
 // car still limps at LIMP_SPEED. Pure: runs in node tests.
 
 export const FUEL_MAX = 100; // units: percent of a full reserve
-export const FULL_RANGE_M = 16000; // m of normal driving on a full reserve (~18 min at ~15 m/s)
+export const FULL_RANGE_M = 12000; // m of driving on a full reserve (measured: 15 to 22 minutes)
 export const BURN_PER_M = FUEL_MAX / FULL_RANGE_M;
 export const IDLE_PER_S = FUEL_MAX / (90 * 60); // engine running, not moving: 90 minutes to empty
 export const LIMP_SPEED = 6; // m/s an empty car can still crawl at
 export const LOW_AT = [25, 10]; // percent: a toast as the reserve falls past each
-export const POINTS_PER_UNIT = 30; // a full refill costs 3000 points (10 minutes of the assumed rate)
+// A full refill costs 500 points: about a quarter of what a casual player
+// (lane cruising only, the lowest measured rate) earns on that tank, and
+// about 6% for typical play, so ordinary play never needs a video.
+export const POINTS_PER_UNIT = 5;
 export const EMERGENCY_FILL = 25; // percent the free can gives
 export const EMERGENCY_COOLDOWN_S = 300; // simulated seconds between free cans
 export const MAX_STEP_M = 120; // a bigger jump in one step is a teleport, not driving

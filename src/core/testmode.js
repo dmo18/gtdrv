@@ -11,6 +11,7 @@
 // future cloud save must skip TEST_PREFIX keys (docs/OVERNIGHT_SB_LOCK_PROGRESSION.md).
 // A full reset (core/reset.js, prefix rustwater.) erases the profile too.
 // Pure: no DOM.
+import { AMMO_MAX } from './ammo.js';
 import { PRICES, MAX_GRANT, GRANT_ONLY, ownable } from './wallet.js';
 import { FUEL_MAX } from './fuel.js';
 
@@ -61,5 +62,6 @@ export function applyTestPrivileges(progress) {
     for (const k of Object.keys(PRICES).concat(GRANT_ONLY)) if (ownable(k) && !w.owned.includes(k)) w.owned.push(k);
   }
   if (progress.fuel) progress.fuel.level = FUEL_MAX;
+  if (progress.ammo) for (const id of Object.keys(AMMO_MAX)) progress.ammo[id] = AMMO_MAX[id];
   return progress;
 }

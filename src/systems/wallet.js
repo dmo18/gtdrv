@@ -10,7 +10,13 @@
 // and a UI root exist, and only when it is first opened.
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
 import { ensureUiTokens, UI_ICON } from '../ui/tokens.js';
-import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn, spend } from '../core/wallet.js';
+import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn, spend, grantOwned, VIDEO_UNLOCK } from '../core/wallet.js';
+import { offerFor } from '../core/offers.js';
+import { createRewardLedger, watchForReward, AD_OFF } from '../core/rewarded.js';
+import { adOpts, adsOf } from './adctx.js';
+
+// A doubled reward pays at most this (a job tops out at 1800).
+export const DOUBLE_MAX = 5000;
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -259,10 +265,54 @@ export function createWallet(game, uiRoot) {
   if (game.touch && game.touch.setWeaponLock) game.touch.setWeaponLock(lockPrice);
 
   let seenArms = null, noGunT = 0;
+  // One video at a time across every offer (fuel, ammo, unlocks, rewards).
+  const ledger = game.adLedger || (game.adLedger = createRewardLedger());
+  const videoBlocked = () => !!game.testMode || !game.ads || (game.player && game.player.wanted > 0);
+  // Open by a medal or story reward (systems/custom.js sets game.custom.opensKey).
+  const ctx = { ads: null, open: (key) => !!(game.custom && game.custom.opensKey && game.custom.opensKey(key)) };
   const sys = {
     name: 'wallet',
     game,
     get balance() { return bal(); },
+    /** The shop state of one key (core/offers.js). `out` is reused when given. */
+    offer(key, out = null) {
+      ctx.ads = adsOf(game);
+      return offerFor(wal(), total(), key, ctx, out);
+    },
+    purchase,
+    /**
+     * One optional video toward a premium item (VIDEO_UNLOCK). The item is
+     * owned when enough videos are done; an owned item never shows another.
+     * Resolves with an AD_ code, or 'owned'.
+     */
+    videoUnlock(key) {
+      const w = wal();
+      const need = Object.prototype.hasOwnProperty.call(VIDEO_UNLOCK, key) ? VIDEO_UNLOCK[key] : 0;
+      if (!w || !need) return Promise.resolve(AD_OFF);
+      if (owns(w, key)) return Promise.resolve('owned');
+      return watchForReward(ledger, game.ads, 'unlock', () => {
+        const a = adsOf(game);
+        const n = Math.min(need, (a.unlock[key] | 0) + 1);
+        a.unlock[key] = n;
+        if (n >= need && grantOwned(w, key) && game.events) game.events.emit('unlocked', key);
+        if (game.events) game.events.emit('progress');
+      }, videoBlocked(), adOpts(game));
+    },
+    /**
+     * Doubles a reward just paid (a job, a fare streak) for one optional
+     * video. `claim` names that reward once (a second claim is refused, also
+     * after a reload). The extra goes to spendable points only: the
+     * lifetime score, records and medals stay what play earned.
+     */
+    doubleReward(claim, points) {
+      const w = wal();
+      if (!w || typeof claim !== 'string' || !claim || !(points > 0)) return Promise.resolve(AD_OFF);
+      const extra = Math.min(DOUBLE_MAX, Math.round(points));
+      return watchForReward(ledger, game.ads, 'double-reward', () => {
+        earn(w, extra);
+        if (game.events) game.events.emit('progress');
+      }, videoBlocked(), adOpts(game, claim));
+    },
     get open() { return open; },
     owns: (key) => { const w = wal(); return !!w && owns(w, key); },
     priceOf,

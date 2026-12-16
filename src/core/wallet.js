@@ -18,9 +18,14 @@ export const LEGACY_GRANT = 1000000000;
 export const MAX_GRANT = 2000000000;
 export const MAX_OWNED = 200;
 
-// Assumed earning rate of normal play, points per minute. NOT yet measured
-// by the scripted 10 minute drive the design asks for (docs/STATUS.md).
-export const POINTS_PER_MINUTE = 300;
+// Measured earning rates (docs/ECONOMY.md): scripts/earn-rate.mjs drives
+// the real game on South Beach (median of 4 seeds, 10 simulated minutes
+// each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
+// their own pay tables. Points a minute, and meters driven a minute.
+export const MEASURED = { cruise: 87, spirited: 472, cruiseMetersPerMin: 552, spiritedMetersPerMin: 778, casual: 87, relaxed: 141, typical: 432, typicalP10: 350 };
+// The rate prices are set against: what 9 in 10 typical 15 minute sessions
+// earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
+export const POINTS_PER_MINUTE = 350;
 const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
 
 // Rule: the cheapest item costs 5 minutes of normal play, the dearest car
@@ -49,6 +54,30 @@ export const PRICES = {
   'car-truck': minutes(70),
   'car-muscle': minutes(90),
   'car-sports': minutes(120),
+  // Newer models (the v5 fleet, entities/labfleet.js), priced by the class
+  // they match plus a small premium. Priced is not listed: whether the
+  // showroom offers one is the showroom's choice (and a lab model needs the
+  // owner's promotion approval first, CLAUDE.md).
+  'car-pocket-coupe': minutes(25),
+  'car-baywood-grand': minutes(35),
+  'car-tradewind': minutes(45),
+  'car-causeway-xl': minutes(60),
+  'car-solstice': minutes(70),
+  'car-harbor-patrol': minutes(80),
+  'car-ember-428': minutes(100),
+  'car-voltline-gt': minutes(100),
+  'car-outlaw': minutes(105),
+  'car-keyrunner': minutes(115),
+  'car-vesper': minutes(120),
+  // The premium collection (PREMIUM): story reward cars that can also be
+  // bought with points or opened with optional videos (VIDEO_UNLOCK).
+  'car-tidewinder': minutes(75),
+  'car-nightheron': minutes(90),
+  'car-sunchaser': minutes(120),
+  // Customization that medals open can also be bought (core/custom.js LOOK_BUY).
+  'look-finish-4': minutes(15), // Pearl
+  'look-finish-5': minutes(35), // Chrome
+  'look-wheels-5': minutes(25), // Gold wheels
   'outfit-beach': minutes(5),
   'outfit-deco': minutes(6),
   'outfit-night': minutes(8),
@@ -56,8 +85,23 @@ export const PRICES = {
   'outfit-linen': minutes(10),
   'outfit-gala': minutes(15),
 };
-// What a job should pay (3 to 6 minutes of normal play); jobs (D5) read this.
-export const JOB_PAY = { min: minutes(3), max: minutes(6) };
+// Priced but not in the showroom's list (core/shopstock.js CAR_IDS): the v5
+// models the showroom does not sell yet (the 0.58 showroom sells seven) and
+// the premium collection (earned in South Beach, or points or videos on its
+// own screen).
+export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] > 0 && [
+  'solstice', 'harbor-patrol', 'outlaw', 'vesper',
+  'tidewinder', 'nightheron', 'sunchaser',
+].includes(k.slice(4)));
+// The premium collection: points or optional videos, never a forced path.
+// VIDEO_UNLOCK: completed videos that open one (about 12 minutes of typical
+// play each); at most UNLOCK_VIDEOS_PER_DAY count a day (core/adledger.js).
+export const PREMIUM = ['car-tidewinder', 'car-nightheron', 'car-sunchaser'];
+export const VIDEO_UNLOCK = Object.fromEntries(PREMIUM.map((k) => [k, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12)]));
+// What a job pays (D5). Fixed numbers since 0.58 (they were 3 and 6 minutes
+// of the assumed rate, the same 900 and 1800): the measured rate depends on
+// them, so they must not move with it.
+export const JOB_PAY = { min: 900, max: 1800 };
 // The three basic free vehicles (launch plan 2): sedan, SUV and pickup.
 // The showroom still lists them; taking delivery costs nothing.
 export const STARTER_CARS = ['car-sedan', 'car-suv', 'car-pickup'];

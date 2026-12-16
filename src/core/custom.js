@@ -39,6 +39,17 @@ export const STORY_PAINTS = [['Varga Special', 0xc4361c, 'look-varga'], ['Tide g
 // Medal locked options a story reward also opens: { key: { index: reward id } }.
 export const STORY_OPENS = { finish: { 5: 'look-chrome' }, wheels: { 5: 'look-goldwheels' } };
 export const LOOK_KEYS = ['paint', 'finish', 'wheels', 'tint', 'decal'];
+// Medal options that points can also open (core/wallet.js PRICES 'look-<key>-<i>'):
+// the medals still open them for free; buying is the other way in.
+export const LOOK_BUY = { finish: [4, 5], wheels: [5] }; // Candy (6) stays a gold medal prize
+export const lookKey = (key, i) => 'look-' + key + '-' + i;
+/** The [key, index] a bought look key opens, or null. */
+export function lookOfKey(k) {
+  if (typeof k !== 'string' || !k.startsWith('look-')) return null;
+  const parts = k.split('-');
+  const i = +parts[2];
+  return parts.length === 3 && Object.hasOwn(LOOK_BUY, parts[1]) && LOOK_BUY[parts[1]].includes(i) ? [parts[1], i] : null;
+}
 const SIZE = { paint: PAINTS.length + STORY_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
 export const LOOK_SIZE = SIZE;
 export const MAX_LOOKS = 40; // vehicle classes with a saved look
@@ -49,9 +60,11 @@ export const isDefaultLook = (l) => !l || (l.paint < 0 && !l.finish && !l.wheels
 
 // Is option `i` of `key` open with this many medals (any) and gold medals?
 // `has(rewardId)` (optional) says which story rewards are granted: they open
-// the story paints and the options in STORY_OPENS.
+// the story paints and the options in STORY_OPENS. It also answers for a
+// bought look key (lookKey): those open their option as medals would.
 export function unlocked(key, i, medals = 0, golds = 0, has = null) {
-  const story = has && Object.hasOwn(STORY_OPENS, key) && Object.hasOwn(STORY_OPENS[key], i) && has(STORY_OPENS[key][i]);
+  const story = has && ((Object.hasOwn(STORY_OPENS, key) && Object.hasOwn(STORY_OPENS[key], i) && has(STORY_OPENS[key][i]))
+    || (Object.hasOwn(LOOK_BUY, key) && LOOK_BUY[key].includes(i) && has(lookKey(key, i))));
   if (key === 'finish') return !!FINISHES[i] && ((medals >= FINISHES[i][5] && golds >= FINISHES[i][6]) || !!story);
   if (key === 'wheels') return !!WHEELS[i] && (medals >= WHEELS[i][2] || !!story);
   if (key === 'paint' && i >= PAINTS.length) return i < SIZE.paint && !!has && !!has(STORY_PAINTS[i - PAINTS.length][2]);
