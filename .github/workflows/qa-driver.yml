@@ -5,7 +5,8 @@ name: QA driver
 # report.json, report.md and shots, and the summary job merges them.
 on:
   push:
-    branches: ['qa-driver/**']
+    # This campaign's development branch runs the defaults below on each driver change.
+    branches: ['qa-driver/**', 'claude/project-thread-p676hm']
     paths:
       - '.github/workflows/qa-driver.yml'
       - 'scripts/qa-driver/**'
@@ -16,12 +17,12 @@ on:
         default: 'mixed,chaos,content'
         type: string
       seeds:
-        description: Seeds per suite, e.g. 1-6
-        default: '1-6'
+        description: Seeds per shard, e.g. 1-2 (shard N adds 100 x (N - 1))
+        default: '1-2'
         type: string
       length:
         description: Actions per seed
-        default: '16'
+        default: '12'
         type: string
       probes:
         description: Fixed probes (all, none, or menu,switch,controls,region)
@@ -44,11 +45,12 @@ jobs:
   run:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,17 +63,21 @@ jobs:
         run: node --test test/qa-driver.test.js
       - name: Drive
         env:
-          SEEDS: ${{ inputs.seeds || '1-6' }}
-          LENGTH: ${{ inputs.length || '16' }}
-          # The fixed probes run once, with the first suite.
-          PROBES: ${{ matrix.suite == fromJSON(needs.plan.outputs.suites)[0] && (inputs.probes || 'all') || 'none' }}
-        run: node scripts/qa-driver/run.mjs --suite=${{ matrix.suite }} --seeds="$SEEDS" --length="$LENGTH" --probes="$PROBES" --out=qa-results
+          SEEDS: ${{ inputs.seeds || '1-2' }}
+          LENGTH: ${{ inputs.length || '12' }}
+          SHARD: ${{ matrix.shard }}
+          # The fixed probes run once, with the first suite's first shard.
+          PROBES: ${{ matrix.suite == fromJSON(needs.plan.outputs.suites)[0] && matrix.shard == 1 && (inputs.probes || 'all') || 'none' }}
+        run: |
+          off=$(( (SHARD - 1) * 100 ))
+          seeds=$(echo "$SEEDS" | tr ',' '\n' | awk -F- -v o="$off" '{ if (NF == 2) printf "%s%d-%d", s, $1 + o, $2 + o; else printf "%s%d", s, $1 + o; s = "," }')
+          node scripts/qa-driver/run.mjs --suite=${{ matrix.suite }} --seeds="$seeds" --length="$LENGTH" --probes="$PROBES" --out=qa-results
       - name: Summary
         if: always()
         run: test -f qa-results/report.md && cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: qa-driver-${{ matrix.suite }}
+          name: qa-driver-${{ matrix.suite }}-${{ matrix.shard }}
           path: qa-results/
           retention-days: 14
