@@ -141,6 +141,7 @@ try {
     report.sizes.push(`${w}x${h}`);
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, acceptDownloads: true });
     const page = await ctx.newPage();
+    page.setDefaultTimeout(120000); // screenshots wait for a drawn frame: seconds apart on a CI runner's software GL
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
 
@@ -176,7 +177,8 @@ try {
     await view(page, w, h, 'hud-drive', '#ui', null, { wait: 600 });
     // Fuel gauge low: the gauge must show the reserve's percent.
     await page.evaluate(() => { const g = window.__rw; if (g.progress.fuel) g.progress.fuel.level = g.progress.fuel.level * 0.08; });
-    await page.waitForTimeout(700);
+    // The gauge reads the reserve each drawn frame: wait for frames, not a fixed time (a CI runner on software GL draws one every few seconds).
+    await page.waitForFunction(() => { const e = document.querySelector('[data-role="fuel-gauge"] span'); return !!e && e.textContent === window.__rw.fuel.percent + '%'; }, null, { timeout: 20000 }).catch(() => {});
     const gauge = await page.evaluate(() => {
       const g = window.__rw;
       const e = [...document.querySelectorAll('#ui [class*="fuel"]')].find((x) => x.offsetParent && /\d/.test(x.textContent));
@@ -305,6 +307,7 @@ try {
     // ---- The testing profile: About says so, and the normal save keys stay untouched. ----
     const tctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const tp = await tctx.newPage();
+    tp.setDefaultTimeout(120000);
     await tp.addInitScript(() => { if (!sessionStorage.getItem('rw-sweep')) { sessionStorage.setItem('rw-sweep', '1'); localStorage.setItem('rustwater.marker', 'normal'); localStorage.setItem('rustwater.devTools', '1'); localStorage.setItem('rustwater.testProfile', '1'); } });
     await tp.goto(`http://127.0.0.1:${port}/?autostart`);
     await tp.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
