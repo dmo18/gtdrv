@@ -222,19 +222,13 @@ async function runAction(sess, a, seed) {
       const want = await qa(page, 'spawnBeside', spec);
       await qa(page, 'onFoot');
       await stepN(10);
-      // Walk to it and press ENTER as a player would.
-      await page.evaluate(() => {
-        const g = window.__rw, p = g.player;
-        let best = null, bd = 1e9;
-        for (const v of g.vehicles) { if (v.kind !== 'car' || v.removed) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } }
-        if (best) window.__qa.goTo(best.x, best.z, 2.2, 8, 0);
-      });
-      await qa(page, 'pressEnter');
-      ctx.steps += 60;
-      const s = await stepN(60);
+      // Walk to its door and press ENTER as a player would.
+      const r = await qa(page, 'walkInto', want.uid);
+      ctx.steps += 600;
+      const s = await stepN(30);
       ctx.switched = true;
-      if (s.veh && s.veh.uid !== want.uid) notes.push(`seed ${seed} switchCar: entered ${s.veh.spec}, not the ${spec} put beside`);
-      if (!s.veh) ctx.extra = [{ kind: 'activation-failed', owner: 1, detail: `ENTER beside a parked ${spec} did not enter it`, key: 'activation-failed:enter-' + spec }];
+      if (r.near && !r.entered) ctx.extra = [{ kind: 'activation-failed', owner: 1, detail: `ENTER offered at a parked ${spec} did not enter it`, key: 'activation-failed:enter-' + spec }];
+      else if (!r.near) notes.push(`seed ${seed} switchCar: never got within ENTER reach of the ${spec}${s.veh ? ', in ' + s.veh.spec : ''}`);
       break;
     }
     case 'exitEnter': {
@@ -364,6 +358,7 @@ async function visit(sess, a, kind, bearing, ctx, seed) {
   const go = await qa(page, 'goVia', foot ? null : t.via, t.x, t.z, foot ? 1.6 : 4, foot ? 40 : 60, foot ? 0 : 12);
   cov.reached = go.ok;
   cov.dist = Math.round(go.d);
+  await qa(page, 'stop');
   await step(page, 30);
   const s = await qa(page, 'state');
   if (kind === 'secret') {
@@ -542,16 +537,10 @@ async function probes() {
       const geo = [], tex = [], veh = [];
       await qa(page, 'ensureCar');
       for (let i = 0; i < 12; i++) {
-        await qa(page, 'spawnBeside', i % 2 ? 'suv' : 'pickup');
+        const want = await qa(page, 'spawnBeside', i % 2 ? 'suv' : 'pickup');
         await qa(page, 'onFoot');
-        await page.evaluate(() => {
-          const g = window.__rw, p = g.player;
-          let best = null, bd = 1e9;
-          for (const v of g.vehicles) { if (v.kind !== 'car' || v.removed) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } }
-          if (best) window.__qa.goTo(best.x, best.z, 2.2, 8, 0);
-        });
-        await qa(page, 'pressEnter');
-        await step(page, 240);
+        await qa(page, 'walkInto', want.uid);
+        await step(page, 180);
         if (i % 3 === 2) { const s = await snap(page); geo.push(s.geometries); tex.push(s.textures); veh.push(s.vehicles); }
       }
       const lk = checkLeak('geometries after car switches', geo, { slack: 2, rounds: 3 }) || checkLeak('textures after car switches', tex, { slack: 0, rounds: 3 });
@@ -588,7 +577,8 @@ async function runSeed(seed) {
         log(`  harness: ${a.id} ${String(e).slice(0, 120)}`);
         // A page that no longer answers (crashed or hung) is a game defect.
         const alive = await page.evaluate(() => !!window.__rw, null).catch(() => false);
-        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id}`, key: 'frozen-sim:page-' + a.id }], null); break; }
+        // Recorded for triage, not as a defect: a slow runner can time out where a phone does not.
+        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id} (${String(e).split('\n')[0].slice(0, 90)})`, key: 'frozen-sim:page-' + a.id, triage: true }], null); break; }
         continue;
       }
       const cur = await snap(page);

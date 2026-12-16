@@ -171,17 +171,37 @@
     return why;
   }
 
+  // On foot to a car's driver side (the game's ENTER reach is 3.2 m), then
+  // ENTER. Returns { near: the game offered this car, entered }.
+  function walkInto(v) {
+    const p = g.player;
+    if (!v || p.vehicle) return { near: false, entered: false };
+    const sx = -Math.sin(v.heading), sz = Math.cos(v.heading);
+    const side = Math.hypot(v.x + sx * 2.4 - p.x, v.z + sz * 2.4 - p.z) < Math.hypot(v.x - sx * 2.4 - p.x, v.z - sz * 2.4 - p.z) ? 1 : -1;
+    goTo(v.x + sx * 2.4 * side, v.z + sz * 2.4 * side, 0.8, 8, 0);
+    step(5);
+    const near = p.near === v;
+    pressEnter();
+    step(60);
+    return { near, entered: p.vehicle === v };
+  }
+  const byUid = (id) => g.vehicles.find((v) => uids.get(v) === id) || null;
+
   function ensureCar(spec) {
     const p = g.player;
     if (p.vehicle && p.vehicle.kind === 'car' && !p.vehicle.wrecked) return p.vehicle;
+    // In a shop room, or at a door that takes ENTER before a car: out with RESPAWN first.
+    if ((g.interiors && (g.interiors.inside || g.interiors.prompt)) || (g.hiddenSpots && g.hiddenSpots.prompt)) {
+      g.input.press('respawn'); step(2); g.input.release('respawn'); step(30);
+      if (g.interiors && g.interiors.prompt) { const w = p.walker; if (w) { w.x += 6; w.z += 6; } step(10); }
+    }
     // On foot: a car is put beside the player and entered with ENTER (the normal path).
     if (p.vehicle) { pressEnter(); step(30); }
-    const v = g.debug.spawnCar(spec || 'sedan', p.x + Math.cos(p.heading || 0) * 3, p.z + Math.sin(p.heading || 0) * 3, p.heading || 0);
+    const v = g.debug.spawnCar(spec || 'sedan', p.x + Math.cos(p.heading || 0) * 5, p.z + Math.sin(p.heading || 0) * 5, p.heading || 0);
     v.home = null;
     step(5);
-    pressEnter();
-    step(60);
-    if (!p.vehicle) g.enterVehicle(v), harness.push('ENTER did not take the car beside the player; entered directly');
+    walkInto(v);
+    if (!p.vehicle) g.enterVehicle(v), harness.push('could not walk into the car put beside the player; entered directly');
     return p.vehicle;
   }
   function onFoot() {
@@ -191,6 +211,14 @@
       pressEnter(); step(40);
     }
     return !p.vehicle;
+  }
+  // Brake to a stop (offers like GARAGE need under 3 m/s).
+  function stop(secs = 4) {
+    const v = g.player.vehicle;
+    for (let i = 0; v && i < secs * 60 && Math.abs(v.speed) > 0.3; i++) { idle(); src.brake = v.speed > 0 ? 1 : 0; src.throttle = v.speed < 0 ? 1 : 0; step(1); }
+    idle();
+    step(15);
+    return v ? Math.abs(v.speed) : 0;
   }
   function pressEnter() { g.input.press('enter'); step(1); g.input.release('enter'); }
 
@@ -219,7 +247,8 @@
     idle,
     pressEnter: () => { pressEnter(); return snap(); },
     hold(o) { idle(); Object.assign(src, o); },
-    goTo, goVia, near, ensureCar, onFoot,
+    goTo, goVia, near, ensureCar, onFoot, stop,
+    walkInto: (id) => walkInto(byUid(id)),
     // The first craft of a spec other than the current one, spawned beside the player.
     spawnBeside(spec) {
       const p = g.player;
