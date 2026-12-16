@@ -3,7 +3,8 @@ name: Fleet fit trials and side-by-side
 # generate: every refresh candidate fitted to the production car it would
 # replace (scripts/vehicle-lab/profile.mjs).
 # compare: each candidate next to its production model through the game
-# renderer, same spot, camera, paint, hour and detail level (near, medium,
+# renderer, same spot, camera, paint, hour and detail level (near, hero (the
+# player's-own-car model, production included), medium,
 # distant; 13h and 19.2h). Craft Lab (boats, aircraft, bike) runs in the
 # compare job: game craft vs generated craft in one sheet (crafts.jpg).
 # Sheets, summary.json and index.md are uploaded.
@@ -76,7 +77,7 @@ jobs:
         run: |
           ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
           node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
-            --levels near,medium,distant --views front,side,rear,drive --hours 13,19.2
+            --levels near,hero,medium,distant --views front,side,rear,drive --hours 13,19.2
       - if: always()
         run: |
           python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare

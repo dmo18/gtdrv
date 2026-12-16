@@ -17,7 +17,8 @@
 //   --donors                     also shoot each car's production chassis
 //                                (for refresh-<spec>: the production <spec> it would replace)
 //   --hours 13,19.2,22           clock hours
-//   --levels near,mid0,medium,distant,auto
+//   --levels near,hero,mid0,medium,distant,auto   (hero: every car at the
+//                                player's-own-car level, production included)
 //   --views front,rear,side,drive
 //   --perf 1,8,20,40             performance scenes (auto levels) instead of views
 //   --quality 0.75,1,1.25        tiers for --perf (Low, Normal, High)
@@ -231,12 +232,12 @@ if (process.argv.includes('--mixed')) {
       for (const level of list('levels', 'near,medium,distant')) {
         const views = level === 'medium' || level === 'distant' ? [level] : list('views', 'front,rear,side,drive');
         for (const view of views) {
-          await page.evaluate(([lv, v]) => { window.__lab.level(lv === 'mid0' ? 'mid0' : lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
+          await page.evaluate(([lv, v]) => { if (lv === 'hero') window.__lab.level('near', true); else window.__lab.level(lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
           const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
           const file = `${c.id}_${level}_${view}_${String(hour).replace('.', 'h')}.jpg`;
           await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
           const r = rep[0];
-          report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r });
+          report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r, asked: level });
           if (c.gen && r.source === 'procedural') fail.push(`${c.id} ${level}: procedural body drawn`);
         }
       }

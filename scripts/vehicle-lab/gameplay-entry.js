@@ -6,7 +6,8 @@
 import '../../src/main.js';
 import { createVehicle } from '../../src/entities/vehicle.js';
 import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey, LAB_STATS } from '../../src/render/vehiclemesh.js';
-import { authoredParts } from '../../src/render/authored.js';
+import { authoredParts, loadAuthored } from '../../src/render/authored.js';
+import { isFleetModel } from '../../src/render/carbody.js';
 import { createBoat } from '../../src/entities/boat.js';
 import { createAircraft } from '../../src/entities/aircraft.js';
 import { findRespawnSpot } from '../../src/core/respawn.js';
@@ -42,6 +43,9 @@ function applyForce() {
     if (force === 'auto') continue;
     ud.fadeOk = false;
     ud.heroNear = force === 'near' || heroAll;
+    // graphics.js keeps a parked reward car off the hero level unless it is the
+    // featured one; at the hero level every lab car counts as featured.
+    if (heroAll) v.parked = false;
     v.lodFar = force === 'distant';
     setVehicleLod(m, v.lodFar);
     setVehicleNearLevel(m, force === 'medium' ? 1 : 0);
@@ -110,13 +114,16 @@ window.__lab = {
     for (let i = 0; i < 4; i++) { g.step(1 / 60); clearStreet(); }
   },
   // True once a parked car's model and its reductions are ready (no drawing).
-  modelReady(i = 0) { const v = cars[i]; return !!(v && labEntry(v.spec)); },
+  // A car outside the fleet kit (the reward cars) has no reductions: its hero model is enough.
+  modelReady(i = 0) { const v = cars[i]; return !!(v && (labEntry(v.spec) || (!isFleetModel(v.spec) && authoredParts(modelKey(v.spec))))); },
   // Park cars: [{ id, x, z, heading, color }]. Replaces the current set.
   place(list) {
     const g = G();
     for (const v of cars.splice(0)) g.removeVehicle(v);
     for (const it of list) {
       const v = createVehicle(it.id, it.x, it.z, it.heading || 0);
+      // Reward cars outside the fleet kit draw their hero model only once it is loaded.
+      if (!isFleetModel(v.spec)) loadAuthored(modelKey(v.spec));
       if (it.color != null) v.color = it.color;
       v.parked = true;
       cars.push(g.addVehicle(v));
