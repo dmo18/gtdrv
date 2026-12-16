@@ -41,11 +41,10 @@ never tagged or published). Base: `south-beach/launch`. Package version stays
 
 ## Known
 
-- `test/sidejobs.test.js` "side jobs hold off ... do not allocate a step"
-  fails locally on every branch (heap grew 1.9 to 2.2 MB, limit 1.5 MB) but
-  passed in CI run 49797717123, then failed in CI on the candidate (2.05 MB).
-  Order-dependent: passes alone; fails when run after "Fare Streak in a taxi"
-  in the same file. The bytes are garbage, not retained (after GC: under
-  10 KB), and stubbing `stepFareJob` removes them, so the allocation is in the
-  fare step's optimized path after that test's warm-up. Not weakened; owner
-  needed (side jobs).
+- `test/sidejobs.test.js` "do not allocate a step" (test-measurement change
+  for Codex review, from Agent 1's 5695aa4, test file only): it failed in CI on
+  the candidate (2.05 MB against 1.5 MB) only after "Fare Streak in a taxi".
+  Cause: one gc() before the count freed that test's objects and threw away the
+  optimized fare step ("weak objects"), so counted steps ran unoptimized. The
+  test now warms, collects, warms, collects, then counts; the 1.5 MB limit is
+  unchanged and gc works without --expose-gc.
