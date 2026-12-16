@@ -150,7 +150,7 @@ test('round trip of a full state', () => {
   const want = sanitizeExplore(JSON.parse(JSON.stringify(ex)));
   assert.deepEqual(back, want);
   assert.equal(back.garages.cars.length, GARAGE_CARS_MAX);
-  assert.equal(back.garages.found.length, 12);
+  assert.equal(back.garages.found.length, GARAGE_IDS.length - 1, 'all but the Creekside Boathouse (its adventure is not done)');
   assert.equal(back.adventures.tracked, 'a-hammock-trail');
   assert.equal(back.adventures.step['a-hammock-trail'], 0b101);
   assert.deepEqual([...cellsFrom(back)], [...b]);
@@ -192,8 +192,8 @@ test('unlock rule: garages, cars and routes come from the done list only', () =>
   ex.adventures.done.push(...ADVENTURE_IDS);
   deriveExplore(ex);
   const u = unlocks(ex);
-  assert.deepEqual(u.garages.sort(), ['g-beach', 'g-key', 'g-roads']);
-  assert.deepEqual(u.cars.sort(), Object.values(REWARD_CARS).sort());
+  assert.deepEqual(u.garages.sort(), ['g-beach', 'g-key', 'g-roads', 'g-sb-creek']);
+  assert.deepEqual([...new Set(u.cars)].sort(), [...new Set(Object.values(REWARD_CARS))].sort());
   assert.deepEqual(u.routes.sort(), [...ROUTE_IDS].sort());
   assert.equal(markGarageFound(ex, 'g-roads'), true);
   assert.deepEqual(ex.garages.cars.filter((c) => c.reward).map((c) => c.spec).sort(), ['nightheron', 'sunchaser', 'tidewinder']);
@@ -202,7 +202,7 @@ test('unlock rule: garages, cars and routes come from the done list only', () =>
   assert.deepEqual(fake.garages.found, []);
   assert.deepEqual(fake.garages.cars, []);
   const c = counts(ex, 41.5);
-  assert.deepEqual(c, { garagesFound: 1, garagesTotal: 12, adventuresDone: 16, adventuresTotal: 16, percent: 41.5 });
+  assert.deepEqual(c, { garagesFound: 1, garagesTotal: GARAGE_IDS.length, adventuresDone: ADVENTURE_IDS.length, adventuresTotal: ADVENTURE_IDS.length, percent: 41.5 });
   assert.equal(counts(ex, NaN).percent, 0);
 });
 

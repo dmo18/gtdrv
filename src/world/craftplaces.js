@@ -29,6 +29,10 @@ export const CRAFT_PLACES = {
       // a seaplane at its end (the bay is 600 m and more wide here and runs
       // 4 km north and south).
       { label: 'Sunset Harbor Marina', from: { x: 3530, z: -1530 }, dx: -1, dz: 0, boats: ['speedboat', 'yacht', 'jetski', 'fisher'], seaplane: true },
+      // The marina by Alton Road below 5th Street (v0.58): boats on the bay
+      // south of Venetian Way, which the causeway fill cuts off from Sunset
+      // Harbor, so the ship channel and the south bay have their own.
+      { label: 'Pointe Marina', from: { x: 4000, z: 1000 }, dx: -1, dz: 0, boats: ['speedboat', 'dinghy', 'jetski', 'fisher'] },
     ],
     docks: [
       // Indian Creek by 41st Street: the real creek between Indian Creek

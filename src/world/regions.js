@@ -14,6 +14,7 @@
 // region's crop (garages GARAGE_MARGIN m). The whole box (region null)
 // holds everything. Placement code skips what a region does not hold; it
 // never throws for it.
+import { SB_ONLY } from './sbcontent.js';
 
 // The data box (the bounds of src/world/data/miami.json, whole meters).
 // 0.9.0 (docs/PLAN_V3.md 2.1 item 1): the data reaches the Atlantic, so
@@ -101,6 +102,9 @@ export const REGIONS = [
   },
   {
     id: 'miami-beach', name: 'Miami Beach and the Islands', crop: { x0: 1400, z0: -3891, x1: 6508, z1: 3891 }, preview: true,
+    // The South Beach launch garages, adventures and routes (world/sbcontent.js)
+    // lie in this crop too; they belong to the slice.
+    leaves: SB_ONLY,
     // The unnamed northbound fork follows the merged Alton lanes up to
     // West 34th Street. Only its independent stretch needs a new edge.
     streets: {

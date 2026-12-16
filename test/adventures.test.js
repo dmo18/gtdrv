@@ -19,6 +19,7 @@ import { createAdventures } from '../src/systems/adventures.js';
 import { createActivities } from '../src/systems/activities.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { EXPLORE_KEY, defaultExplore, saveExplore } from '../src/core/explore.js';
+import { SB_ADVENTURE_IDS } from '../src/world/sbcontent.js';
 
 const DT = 1 / 60;
 const data = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8'));
@@ -26,15 +27,18 @@ const city = createMiamiCity(data);
 attachExplore(city);
 const advs = city.adventures;
 const byId = Object.fromEntries(advs.map((a) => [a.id, a]));
+// The sixteen of the Miami tables (the six South Beach ones are tested in sbcontent.test.js).
+const base = advs.filter((a) => !SB_ADVENTURE_IDS.includes(a.id));
 
 test('sixteen adventures: ids, kinds, core split and the fixed ten', () => {
   assert.equal(ADVENTURE_SEED, 9241);
-  assert.equal(advs.length, 16);
+  assert.equal(base.length, 16);
+  assert.equal(advs.length, 22);
   assert.deepEqual(advs.map((a) => a.id), ADVENTURE_IDS);
-  assert.equal(new Set(advs.map((a) => a.name)).size, 16);
+  assert.equal(new Set(advs.map((a) => a.name)).size, 22);
   for (const k of ['lookout', 'clue', 'hidden', 'tour']) assert.ok(advs.filter((a) => a.kind === k).length >= 3, k);
-  assert.equal(advs.filter((a) => a.core).length, 8, 'eight in the core');
-  assert.equal(advs.filter((a) => !a.core).length, 8, 'eight outside');
+  assert.equal(base.filter((a) => a.core).length, 8, 'eight in the core');
+  assert.equal(base.filter((a) => !a.core).length, 8, 'eight outside');
   const fixed = {
     'a-first-light': ['lookout', {}], 'a-roads-end': ['clue', { garage: 'g-roads' }], 'a-sandbar': ['tour', { garage: 'g-beach' }],
     'a-far-key': ['lookout', { garage: 'g-key' }], 'a-river-run': ['clue', { route: 'boat-x-river' }], 'a-keys-dash': ['hidden', { route: 'street-x-keys' }],
@@ -54,12 +58,12 @@ test('sixteen adventures: ids, kinds, core split and the fixed ten', () => {
   assert.equal(byId['a-river-run'].steps.every((s) => s.mode === 'boat'), true);
   assert.equal(byId['a-nightheron'].steps[0].mode, 'air');
   // The other six reward score only.
-  for (const a of advs) {
+  for (const a of base) {
     if (fixed[a.id]) continue;
     assert.deepEqual([a.reward.garage, a.reward.car, a.reward.route], [null, null, null], a.id);
   }
   for (const a of advs) assert.equal(a.reward.score, KIND_SCORE[a.kind], a.id);
-  assert.deepEqual(Object.values(REWARD_CARS).filter((c) => VEHICLE_SPECS[c]).length, 3);
+  assert.deepEqual(new Set(Object.values(REWARD_CARS).filter((c) => VEHICLE_SPECS[c])).size, 3);
   // Every garage neighborhood has one.
   const places = new Set();
   for (const a of advs) {
@@ -175,7 +179,7 @@ test('island: nothing placed, the system does nothing', () => {
   assert.equal(game.explore.active, false);
   sys.fixedUpdate(DT);
   assert.equal(st.map.size, 0, 'nothing written');
-  assert.deepEqual(game.explore.counts(), { garagesFound: 0, garagesTotal: 12, adventuresDone: 0, adventuresTotal: 16, percent: 0 });
+  assert.deepEqual(game.explore.counts(), { garagesFound: 0, garagesTotal: 15, adventuresDone: 0, adventuresTotal: 22, percent: 0 });
 });
 
 // ---- the system -------------------------------------------------------------------
@@ -287,7 +291,7 @@ test('scripted run: First Light and Roads End step by step, score, events and th
   assert.equal(game2.explore.counts().adventuresDone, 2);
 });
 
-test('the boat clue needs a boat; the roof needs height; all sixteen pay the finale once', () => {
+test('the boat clue needs a boat; the roof needs height; all of them pay the finale once', () => {
   const game = fakeGame();
   const st = memory();
   const ex = defaultExplore();
@@ -315,7 +319,7 @@ test('the boat clue needs a boat; the roof needs height; all sixteen pay the fin
     }
     assert.ok(game.explore.isDone(id), id);
   }
-  assert.equal(game.explore.counts().adventuresDone, 16);
+  assert.equal(game.explore.counts().adventuresDone, ADVENTURE_IDS.length);
   assert.equal(game.toasts.filter((t) => t.startsWith('Every adventure done')).length, 1);
   assert.equal(game.toasts.filter((t) => t.includes(String(ADV_FINALE_BONUS.toLocaleString('en-US')))).length >= 1, true);
 });
@@ -325,7 +329,7 @@ test('activities: a locked route is hidden until its adventure is done', () => {
   const st = memory();
   game.adventures = createAdventures(game, st);
   const acts = createActivities(game);
-  assert.equal(acts.courses.length, 17);
+  assert.equal(acts.courses.length, 19);
   const r = city.routes.find((q) => q.id === 'street-x-keys');
   assert.ok(!game.markers.some((m) => m.label === r.name), 'no map marker while locked');
   const v = { kind: 'car', x: r.start.x, z: r.start.z, y: 0, speed: 0 };
@@ -357,8 +361,8 @@ const OFFERED = {
   'miami-north': ['a-sunchaser', 'a-tidewinder'],
   'miami-west': ['a-civic-ledger'],
   'miami-south': ['a-roads-end', 'a-hammock-trail'],
-  // A1b: no adventure lies 40 m inside the South Beach slice.
-  'south-beach': [],
+  // v0.58: the six launch adventures (world/sbcontent.js).
+  'south-beach': ['a-sb-sunchaser', 'a-sb-tidewinder', 'a-sb-nightheron', 'a-sb-pointe', 'a-sb-cutwater', 'a-sb-creekside'],
 };
 
 test('regions: each offers the adventures it holds (the table of PLAN_V2 3.2), every one in exactly one', () => {

@@ -30,16 +30,16 @@ attachExplore(city);
 const garages = city.garages;
 const NEAR = [];
 
-test('twelve garages, ids and names as the contract, the same on every build', () => {
-  assert.equal(garages.length, 12);
+test('twelve garages plus the three of South Beach, ids and names as the contract, the same on every build', () => {
+  assert.equal(garages.length, 15);
   assert.deepEqual(garages.map((g) => g.id), GARAGE_IDS);
   assert.equal(GARAGE_SEED, 7129);
-  assert.equal(new Set(garages.map((g) => g.name)).size, 12);
+  assert.equal(new Set(garages.map((g) => g.name)).size, 15);
   for (const g of garages) assert.ok(!/[\u2013\u2014]/.test(g.name + g.place), g.id);
   assert.deepEqual(placeGarages(city), garages, 'same result from the same city');
   assert.deepEqual(GARAGE_DEFS.filter((d) => d.locked).map((d) => [d.id, d.locked]),
-    [['g-roads', 'a-roads-end'], ['g-beach', 'a-sandbar'], ['g-key', 'a-far-key']]);
-  assert.deepEqual(GARAGE_DEFS.filter((d) => d.known).map((d) => d.id), ['g-downtown']);
+    [['g-roads', 'a-roads-end'], ['g-beach', 'a-sandbar'], ['g-key', 'a-far-key'], ['g-sb-creek', 'a-sb-creekside']]);
+  assert.deepEqual(GARAGE_DEFS.filter((d) => d.known).map((d) => d.id), ['g-downtown', 'g-sb-deco']);
   assert.equal(PAINT_COLORS.length, 16);
   assert.equal(GARAGE_BONUS, 500);
 });
@@ -53,8 +53,8 @@ test('each garage is in its neighborhood, within 300 m of its anchor; the Downto
   const dt = garages[0];
   assert.ok(Math.hypot(dt.x - city.spawn.x, dt.z - city.spawn.z) <= 350, 'within 350 m of the start view');
   assert.equal(garages.filter((g) => g.core).length, 5, 'five in the core');
-  for (let i = 0; i < 12; i++) {
-    for (let j = i + 1; j < 12; j++) {
+  for (let i = 0; i < garages.length; i++) {
+    for (let j = i + 1; j < garages.length; j++) {
       const a = garages[i], b = garages[j];
       assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= GARAGE_APART, `${a.id} vs ${b.id}`);
     }
@@ -403,9 +403,9 @@ const HELD = {
   'miami-north': ['g-wynwood', 'g-edgewater', 'g-allapattah', 'g-design'],
   'miami-west': ['g-civic', 'g-havana'],
   'miami-south': ['g-roads'],
-  // A1c: no garage anchor lies 60 m inside the South Beach slice (adding
-  // one in the slice would also add it to the Beach preview's pinned content).
-  'south-beach': [],
+  // v0.58: the three launch garages (world/sbcontent.js); the Beach preview
+  // leaves them to the slice.
+  'south-beach': ['g-sb-deco', 'g-sb-nautilus', 'g-sb-creek'],
 };
 
 test('regions: each builds the garages its crop holds, the table of PLAN_V2 3.2', () => {
