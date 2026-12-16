@@ -55,6 +55,8 @@ const CSS = `
 .rw-shop-key svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rw-shop-btn { flex: none; width: 100%; }
 @media (min-height: 400px) { .rw-shop-box { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); gap: var(--ui-s3); } .rw-shop-item { min-height: 64px; } }
+/* narrow phones (568 to 640 wide): a weapon's name wraps to two lines rather than being cut (ui-sweep) */
+@media (max-width: 640px) { .rw-shop-item > span { white-space: normal; line-height: 1.1; flex: none; } }
 /* short screens (748x285, 690x280): the seven weapons in two rows of four, the line and CLOSE in a row under them */
 @media (max-height: 300px) {
   .rw-shop-cols { flex-direction: column; gap: var(--ui-s2); }

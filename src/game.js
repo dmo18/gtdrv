@@ -39,6 +39,7 @@ import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createAmmo } from './systems/ammo.js';
+import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
 import { planFronts } from './world/sbfronts.js';
@@ -921,6 +922,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---
   // A crash between two crafts: the event once per contact episode
@@ -934,7 +936,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     touch.update(dt);
     input.poll();
     // A shop panel owns the pause while it is open: the key closes it instead of running the game behind it.
-    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
+    // The full map takes the key first: Escape closes it (QA driver PR 138: it was ignored while the map was open).
+    if (game.map && game.map.fullMap.isOpen() && input.consume('pause')) game.map.fullMap.close();
+    else if (input.consume('pause') && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
       && !(game.photoMode && game.photoMode.pauseKey()) && !(game.replay && game.replay.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);
