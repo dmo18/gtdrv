@@ -357,5 +357,101 @@
    0,
    0
   ]
+ },
+ "wagon": {
+  "base": "meridian",
+  "chassis": "tidewinder",
+  "label": "Off-road wagon",
+  "_note": "Tidewinder as the game draws it: long-roof wagon with a roof rack and a spare wheel on the tailgate (carbody.js STYLES.tidewinder).",
+  "set": {
+   "accessories": {
+    "roofRack": 0.1,
+    "spare": true
+   },
+   "roofWidth": 0.8
+  },
+  "targets": {
+   "roof": [
+    0.48,
+    0.58
+   ],
+   "greenhouse": [
+    0.33,
+    0.43
+   ],
+   "stance": [
+    0.98,
+    1.18
+   ]
+  },
+  "paints": [
+   "0c5258",
+   "f2efe6",
+   "392965"
+  ],
+  "finishes": [
+   1,
+   0,
+   4
+  ]
+ },
+ "cargo-van": {
+  "base": "meridian",
+  "chassis": "van",
+  "label": "Cargo van",
+  "_note": "Full-length roof, windowless load sides behind the cab (blind, fitted from the production van).",
+  "set": {
+   "roofWidth": 0.93,
+   "fall": 0.03,
+   "doors": 2,
+   "glassBase": 0.96
+  },
+  "targets": {
+   "stance": [
+    0.9,
+    1.06
+   ]
+  },
+  "paints": [
+   "f2efe6",
+   "186b75",
+   "c0392b"
+  ],
+  "finishes": [
+   0,
+   0,
+   0
+  ],
+  "_finish": "Work vehicles keep the plain production finish (a metallic finish turned the large flat box into a mirror-like dome in the game renderer, run 49888196434)."
+ },
+ "box-truck": {
+  "base": "meridian",
+  "chassis": "truck",
+  "label": "Box truck",
+  "_note": "Conventional cab with a separate load box behind it (cargo, fitted from the production truck).",
+  "set": {
+   "roofWidth": 0.86,
+   "fall": 0.03,
+   "doors": 2,
+   "triangleLimit": 24000,
+   "glassBase": 0.92
+  },
+  "targets": {
+   "stance": [
+    0.66,
+    0.8
+   ]
+  },
+  "paints": [
+   "f2efe6",
+   "e5ab22",
+   "186b75"
+  ],
+  "finishes": [
+   0,
+   0,
+   0
+  ],
+  "_finish": "Work vehicles keep the plain production finish (a metallic finish turned the large flat box into a mirror-like dome in the game renderer, run 49888196434)."
  }
 }

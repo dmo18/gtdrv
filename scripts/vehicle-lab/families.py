@@ -32,6 +32,17 @@ if street is not None:
     assert isinstance(street['sideStripe'],bool)
 tuned=bool(kit or street)
 H=cfg['height']
+acc0=cfg.get('accessories',{})
+# Roof rack (wagon): the roof sits the rack's height under the overall height.
+rack=float(acc0.get('roofRack',0) or 0)
+assert 0<=rack<=.16, 'roof rack height'
+# Load bodies: blind closes the side glass behind x (panel van); cargo draws a
+# separate box behind the cab (box truck) up to the overall height, the cab
+# roof at roofHeight.
+blind=cfg.get('blind')
+cargo=cfg.get('cargo')
+assert not (cargo and rack) and (cargo is None or ('roofHeight' in cfg and cargo['floor']<cfg['height']-1))
+H=cfg.get('roofHeight',cfg['height']-rack)
 n=cfg['segments']
 assert 24<=n<=64 and n%2==0
 model={k:{a:[] for a in ('position','normal','color','cls')} for k in ['body','wheel','glass','lamps']}
@@ -657,6 +668,9 @@ for end in [-1,1]:
 # Greenhouse. Each longitudinal station defines both side glass and roof.
 rear,back,front,screen=cfg['cabin']
 width=W*cfg['roofWidth']
+# Glass base width as a share of the body: a van's load sides stand nearly flush.
+glassBase=cfg.get('glassBase',.87)
+assert .8<=glassBase<=.98
 def canopy(t):
     x=rear+(screen-rear)*t
     u=min(1,(x-rear)/(back-rear),(screen-x)/(screen-front))
@@ -664,7 +678,9 @@ def canopy(t):
     if tuned:
         f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
     height=hood(x,0)-.035
-    return x,height+(H-height)*f,half(x)*.835*(1-f)+width*f
+    # A load body's roof follows the body's plan at the tail instead of overhanging it.
+    w=min(width,half(x)*glassBase) if blind is not None or cargo else width
+    return x,height+(H-height)*f,half(x)*(glassBase-.035)*(1-f)+w*f
 bpost=back+(front-back)*cfg.get('pillar',.45)
 times=sorted(set([0,1]+[(x-rear)/(screen-rear) for x in (front,back)+((bpost-.04,bpost+.04) if cfg.get('doors')==4 else ())]+list(np.linspace(0,1,31))))
 def top(t,a):
@@ -675,18 +691,20 @@ def top(t,a):
 def bottom(t,s):
     x,h,w=canopy(t)
     if tuned: x-=.105*ramp((x-front)/(screen-front))
-    return [x,belt(x)+.019,s*half(x)*.87]
+    return [x,belt(x)+.019,s*half(x)*glassBase]
 for i,t in enumerate(times[1:]):
     t0=times[i]
     x,h,w=canopy((t+t0)/2)
-    roof=back<=x<=front
+    # A panel van's tail (behind blind) is closed sheet metal too.
+    roof=back<=x<=front or (blind is not None and x<blind)
     mat=(trim if kit else paint) if roof else glass
     edgeWidth=.94 if tuned and not roof else 1
     grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
     for side in [-1,1]:
         post=t<(.29 if street else .14) or t>.932 or (cfg.get('doors')==4 and abs(x-bpost)<.04) or (suv and any(abs(x-(back+(front-back)*f))<.08 for f in ([.5] if front-back<1.6 else [.354,.815])))
         def edge(q,k): return np.array(top(q,side))*(1-k)+np.array(bottom(q,side))*k
-        for k0,k1,color in [(0,.085,paint),(.085,.928,(paint if street and t<.29 else trim) if post else glass),(.928,1,metal if suv or street else dark)]:
+        closed=blind is not None and x<blind
+        for k0,k1,color in [(0,.085,paint),(.085,.928,paint if closed else (paint if street and t<.29 else trim) if post else glass),(.928,1,paint if closed else metal if suv or street else dark)]:
             grid([[edge(q,k) for q in [t0,t]] for k in [k0,k1]],color,side>0,'glass' if color==glass else 'body')
         if not roof:
             grid([[top(q,side*a) for a in [.94,1.]] for q in [t0,t]],paint,side<0)
@@ -732,7 +750,7 @@ for s in [-1,1]:
         xr=rear-.1
         box([xr,belt(xr)+.11,0],[.04,.22,2*half(xr)*.84],trim)
         box([xr,belt(xr)+.235,0],[.07,.035,2*half(xr)*.9],trim)
-    if suv and not acc.get('bed'):
+    if suv and not acc.get('bed') and not rack and blind is None and not cargo:
         # Roof rails span the roof panel on any cabin length.
         span=front-back
         box([(front+back)/2,H-.013,s*width*.85],[span*.92,.046,.05],metal)
@@ -803,6 +821,41 @@ for s in [-1,1]:
         heel=belt(-L+.22)+.135
         box([-L+.22,heel,s*.48],[.084,.162,.03],dark)
 if sports and not kit and cfg.get('wing',True): box([-L+.214,heel+.074,0],[.176,.034,1.79],trim)
+if rack:
+    # Roof rack: a perimeter frame on four pairs of feet, with crossbars.
+    span=front-back
+    x0r,x1r=back+span*.05,front-span*.05
+    zr,yr=width*.8,H+rack-.018
+    for s in [-1,1]:
+        box([(x0r+x1r)/2,yr,s*zr],[x1r-x0r,.036,.036],trim)
+        for x in np.linspace(x0r+.04,x1r-.04,4):
+            box([x,(H-.045+yr)/2,s*zr],[.045,yr-H+.045,.04],trim)
+    for x in np.linspace(x0r,x1r,6):
+        box([x,yr,0],[.032,.028,2*zr],trim)
+if acc0.get('spare'):
+    # Spare wheel on the tailgate: tyre, rim face and a mounting bracket into the tail.
+    rs,yc=r*.86,belt(-L)-.1
+    def ring(rad,x): return [[x,yc+rad*math.cos(a),rad*math.sin(a)] for a in np.linspace(0,math.tau,25)]
+    for rows,mat,flip in [([ring(rs*.62,-L-.06),ring(rs,-L-.06),ring(rs,-L+.06)],rubber,False),
+                          ([ring(.001,-L-.065),ring(rs*.62,-L-.06)],rim,False)]:
+        grid(rows,mat,flip)
+    box([-L+.02,yc,0],[.14,.16,.16],trim)
+if cargo:
+    # Box body: closed load box behind the cab, rails at roof and floor, rear
+    # corner posts, a split rear door, red tail lamps and amber roof markers.
+    x0,x1=-L+.012,cargo['x']
+    y0,y1=cargo['floor'],cfg['height']
+    zb,xm,ym=W-.004,(x0+x1)/2,(y0+y1)/2  # just outside the lower body's widest point (W-.009)
+    box([xm,ym,0],[x1-x0,y1-y0,2*zb],paint)
+    box([x0-.004,ym,0],[.01,y1-y0-.14,.035],dark)
+    for s in [-1,1]:
+        box([xm,y1-.035,s*(zb+.006)],[x1-x0+.012,.07,.014],metal)
+        box([xm,y0+.06,s*(zb+.006)],[x1-x0,.12,.014],trim)
+        for x in [x0,x1]: box([x,ym,s*(zb-.025)],[.03,y1-y0,.06],metal)
+        for y in [y0+.5,(y0+y1)/2,y1-.5]: box([x0-.008,y,s*.35],[.016,.05,.16],metal)
+        box([x0-.009,y0+.32,s*(zb-.16)],[.018,.2,.13],(8,[1,.07,.04]),'lamps')
+        box([x1-.06,y1-.1,s*(zb+.008)],[.1,.05,.016],(8,[1,.5,.04]),'lamps')
+    box([x0+.02,y0-.08,0],[.06,.12,2*zb-.12],trim)
 # Weld-free rim profile and daylight-visible brake disc. The game instances one wheel.
 def turn(profile,mat,segments=None):
     t=np.linspace(0,math.tau,(segments or n)+1)
@@ -881,6 +934,15 @@ if bedFloor is not None:
     P=np.array(model['body']['position']).reshape(-1,3)
     cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
     tri=(np.abs(P[:,1]-bedFloor)<.004).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
+    mask=np.repeat(tri,3)
+    cls[mask]=2;C[mask]=trim[1]
+    model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()
+# Box truck: under the load box the lower body reads as dark chassis and
+# fenders, not as painted body sides down to the sill.
+if cargo:
+    P=np.array(model['body']['position']).reshape(-1,3)
+    cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
+    tri=((P[:,0]<cargo['x']-.04)&(P[:,1]<cargo['floor']+.01)).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
     mask=np.repeat(tri,3)
     cls[mask]=2;C[mask]=trim[1]
     model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()

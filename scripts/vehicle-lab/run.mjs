@@ -23,7 +23,7 @@ export async function runVehicle(id, reference, batchDir) {
   const base={exotic:'kestrel',classic:'redtail',utility:'tallgrass'}[cfg.family];
   // Any production chassis whose body type suits the family (fitted candidates use their own spec).
   const bodyType=VEHICLE_SPECS[cfg.chassis]?.body;
-  if(cfg.family) assert.ok(base && {exotic:['sedan','coupe'],classic:['sedan','coupe'],utility:['suv','pickup','van','crossover']}[cfg.family].includes(bodyType),'Unknown family or chassis');
+  if(cfg.family) assert.ok(base && {exotic:['sedan','coupe'],classic:['sedan','coupe'],utility:['suv','pickup','van','crossover','truck']}[cfg.family].includes(bodyType),'Unknown family or chassis');
   if(!base) assert.ok(cfg.section.length===9 && cfg.section.every(Number.isFinite),'Expected nine section controls');
   const spec=VEHICLE_SPECS[cfg.chassis],{wr,ax,az,tw}=wheelLayout(spec);
   const chassis=JSON.stringify({wr,ax,az,tw,length:spec.length,width:spec.width});

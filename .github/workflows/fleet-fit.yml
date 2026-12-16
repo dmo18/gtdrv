@@ -8,12 +8,25 @@ name: Fleet fit trials and side-by-side
 # distant; 13h and 19.2h). Craft Lab (boats, aircraft, bike) runs in the
 # compare job: game craft vs generated craft in one sheet (crafts.jpg).
 # Sheets, summary.json and index.md are uploaded.
+# v0.58 campaign 2: audit.mjs checks every production model and candidate
+# (dimensions, wheels, equipment, substitution, materials) and every car's
+# detail levels in the game renderer. Full sheets only for the cars changed
+# this round (FULL_IDS); crafts and horizon ships reuse round 2's results
+# (their code is unchanged) unless run by hand with crafts: true.
 on:
+  workflow_dispatch:
+    inputs:
+      crafts:
+        description: 'Also run the Craft Lab and horizon ships'
+        type: boolean
+        default: false
   push:
-    branches: [claude/project-thread-rbft2h]
+    branches: [claude/project-thread-rbft2h, claude/project-thread-nuha4l]
     paths: ['.github/workflows/fleet-fit.yml', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/craft-lab/**']
 permissions:
   contents: read
+env:
+  FULL_IDS: refresh-tidewinder,refresh-van,refresh-truck
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -35,6 +48,8 @@ jobs:
           node scripts/asset-lab/batch.mjs build/jobs.json
           cat build/asset-lab-v5/summary.md >> "$GITHUB_STEP_SUMMARY"
           node scripts/fleet-refresh.mjs --verify
+          node scripts/vehicle-lab/audit.mjs --batch build/asset-lab-v5 --out build/vehicle-audit || echo "AUDIT_FAILED=1" >> "$GITHUB_ENV"
+          cat build/vehicle-audit/audit.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,6 +59,7 @@ jobs:
             build/fleet.md
             build/jobs.json
             build/asset-lab-v5/
+            build/vehicle-audit/
   compare:
     needs: generate
     runs-on: ubuntu-latest
@@ -65,6 +81,7 @@ jobs:
           name: fit-cars
           path: build
       - name: Crafts
+        if: github.event_name == 'workflow_dispatch' && inputs.crafts
         run: |
           node scripts/craft-lab/craft.mjs
           node --input-type=module -e "import {trialTree} from './scripts/asset-lab/trial.mjs'; trialTree({});"
@@ -74,20 +91,27 @@ jobs:
           python scripts/craft-lab/craft-sheet.py build/gameplay-lab/shots build/craft-compare
           cp build/craft-lab/summary.json build/craft-compare/crafts.json
       - name: Horizon ships
+        if: github.event_name == 'workflow_dispatch' && inputs.crafts
         run: |
           first=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').find(r=>!r.error).id)")
           node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$first" --horizon
           mkdir -p build/horizon && cp build/gameplay-lab/shots/horizon_*.jpg build/horizon/ && cp build/gameplay-lab/report.json build/horizon/report.json
-      - name: Cars
+      - name: Detail levels, every car
         run: |
           ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
           node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
+            --levels hero,medium,distant --views side --hours 13
+          rm -rf build/levels-lab && mv build/gameplay-lab build/levels-lab
+          node scripts/vehicle-lab/audit.mjs --batch build/asset-lab-v5 --gameplay build/levels-lab/report.json --out build/vehicle-audit || echo "AUDIT_FAILED=1" >> "$GITHUB_ENV"
+      - name: Cars changed this round
+        run: |
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$FULL_IDS" --donors \
             --levels near,hero,medium,distant --views front,side,rear,drive --hours 13,19.2
       - if: always()
         run: |
           python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
           cp build/asset-lab-v5/summary.json build/fleet-compare/candidates.json
-          cat build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+          cat build/vehicle-audit/audit.md build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -98,3 +122,10 @@ jobs:
             build/craft-compare/
             build/horizon/
             build/gameplay-lab/report.json
+            build/levels-lab/report.json
+            build/vehicle-audit/
+      # The run fails when the audit found candidate or detail-level failures (after the sheets are uploaded).
+      - if: env.AUDIT_FAILED == '1'
+        run: |
+          echo "Vehicle audit failures: build/vehicle-audit/audit.md"
+          exit 1
