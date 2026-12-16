@@ -16,3 +16,4 @@ Short state file so work survives a context reset. Newest first.
 - 04:12 UTC: cars job passed, 12 of 12 candidates pass QA (muscle 2/3 variants). Compare queued for the 9 same-chassis
   candidates (compact, sedan, sports, muscle, pickup, police, sunchaser, tidewinder, suv) from run 49710927239.
   Showroom job on 06c6ac3 (run 49711937327) passed at 915x412 and 640x360.
+- 04:40 UTC: compare run 49716257411 failed: promote.mjs dropped the first id when --approved was absent (argv index ap+1 = 0). Fixed; rerun.

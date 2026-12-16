@@ -14,7 +14,7 @@ import { displayName } from './common.mjs';
 const argv = process.argv.slice(2), ap = argv.indexOf('--approved');
 // trial.mjs promotes inside a throwaway copy and sets PROMOTE_TRIAL=1.
 if (!process.env.PROMOTE_TRIAL && (ap < 0 || !existsSync(argv[ap + 1]))) throw new Error('Production promotion needs --approved <comparison image showing a visible improvement>');
-const ids = argv.filter((a, i) => a !== '--approved' && i !== ap + 1);
+const ids = ap < 0 ? argv : argv.filter((_, i) => i !== ap && i !== ap + 1);
 assert.ok(ids.length && new Set(ids).size === ids.length, 'Specify approved IDs once each');
 const fleet = {...LAB_FLEET};
 const copies = [];
