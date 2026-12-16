@@ -10,7 +10,7 @@
 // it, the game state and one screenshot; findings are deduplicated by key.
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
-//          [--suite=mixed|chaos|content] [--probes=all|none|menu,switch,controls,region]
+//          [--suite=mixed|chaos|content] [--probes=all|none|menu,switch,controls,region,back]
 //          [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
@@ -140,6 +140,21 @@ async function tapControl(page, sel, label) {
   return { ok: true, finds };
 }
 
+// What is showing over the game (for a stuck pause): the menu screen, the map, a panel.
+const openUi = (page) => page.evaluate(() => {
+  const g = window.__rw, out = [];
+  const m = document.querySelector('.rw-menu.rw-menu-open');
+  if (m) out.push('menu "' + ((m.querySelector('h1,h2,.rw-menu-title') || {}).textContent || '').trim().slice(0, 30) + '"');
+  if (g.map && g.map.fullMap && g.map.fullMap.isOpen()) out.push('full map');
+  if (g.tuning && g.tuning.isOpen && g.tuning.isOpen()) out.push('tuning');
+  if (g.interiors && g.interiors.panelOpen) out.push('shop panel');
+  if (g.wallet && g.wallet.open) out.push('gear panel');
+  if (g.photoMode && g.photoMode.active) out.push('photo mode');
+  if (g.replay && g.replay.active) out.push('replay');
+  out.push('paused=' + !!g.paused);
+  return out.join(', ');
+}).catch(() => '?');
+
 async function closeMenus(page) {
   for (let i = 0; i < 5; i++) {
     const s = await page.evaluate(() => ({ paused: !!window.__rw.paused, open: !!document.querySelector('.rw-menu.rw-menu-open') }));
@@ -258,6 +273,7 @@ async function runAction(sess, a, seed) {
     case 'menuSpam': {
       await page.keyboard.press('Escape');
       await stepN(3);
+      const clicked = [];
       for (let i = 0; i < 6; i++) {
         const hit = await page.evaluate((r) => {
           const bad = /reset|erase|new game|travel|quit|delete|release|share|export|send|video|watch|feedback|report|leave|replay|photo|buy|sell|unlock|about/i;
@@ -269,10 +285,17 @@ async function runAction(sess, a, seed) {
           return (b.textContent || '').trim().slice(0, 30);
         }, a.pick + i * 13);
         if (!hit) break;
+        clicked.push(hit);
         await stepN(4);
       }
       const ok = await closeMenus(page);
-      if (!ok) ctx.extra = [{ kind: 'stale-ui', owner: 5, detail: 'the pause menu did not close after five presses of Back', key: 'stale-ui:menu-stuck' }];
+      if (!ok) {
+        const open = await openUi(page);
+        ctx.extra = [{ kind: 'stale-ui', owner: 5, detail: `the game stayed paused after five presses of Back (Escape); menu buttons tapped: ${clicked.join(' > ')}; open: ${open}`, key: 'stale-ui:menu-stuck-' + open.split(',')[0].replace(/"[^"]*"/, '') }];
+        // Carry on with the run: the full map's own key closes it.
+        await page.keyboard.press('KeyM'); await stepN(3);
+        await closeMenus(page);
+      }
       break;
     }
     case 'pauseFlicker': {
@@ -522,6 +545,29 @@ async function probes() {
         coverage.push({ seed: 0, kind: 'controls-' + mode, id: `${VW}x${VH}`, reached: true, reacted: bad.length === 0, used: true, note: bad.map((b) => b.name + ': ' + b.why).join('; ') });
         await record(page, 0, [{ id: 'controls-' + mode }], 0, bad.map((b) => ({ kind: 'inaccessible-control', owner: 5, detail: `${mode}: ${b.name} ${b.why} at ${VW}x${VH}`, key: `inaccessible-control:${mode}-${b.name}-${b.why.split(' ')[0]}` })), null);
       }
+    }
+    if (wantProbe('back')) {
+      // Android Back (android/native MainActivity: window.__rwBack(), any answer but "paused" sends
+      // the app to the background). Playing: Back pauses. A menu or the map open: Back must not leave the app.
+      const back = async (label, setup) => {
+        await closeMenus(page);
+        await setup();
+        await step(page, 3);
+        const before = await openUi(page);
+        const r = await page.evaluate(() => (window.__rwBack ? window.__rwBack() : 'none'));
+        await step(page, 3);
+        const after = await openUi(page);
+        coverage.push({ seed: 0, kind: 'android-back', id: label, reached: true, reacted: r === 'paused', used: true, note: `${before} -> Back "${r}" -> ${after}` });
+        return { r, before, after };
+      };
+      const play = await back('driving', async () => { await qa(page, 'ensureCar'); });
+      if (play.r !== 'paused') await record(page, 0, [{ id: 'back-driving' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back while driving answered "${play.r}" (expected "paused")`, key: 'stale-ui:back-driving' }], play);
+      const menu = await back('pause menu', async () => { await page.keyboard.press('Escape'); });
+      if (menu.r !== 'paused') await record(page, 0, [{ id: 'back-pause-menu' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back with the pause menu open answered "${menu.r}": the app goes to the background instead of closing the menu (${menu.before})`, key: 'stale-ui:back-pause-menu' }], menu);
+      const map = await back('full map', async () => { await page.keyboard.press('KeyM'); });
+      if (map.r !== 'paused') await record(page, 0, [{ id: 'back-full-map' }], 0, [{ kind: 'stale-ui', owner: 5, detail: `Android Back with the full map open answered "${map.r}": the app goes to the background instead of closing the map (${map.before})`, key: 'stale-ui:back-full-map' }], map);
+      await page.keyboard.press('KeyM'); await step(page, 3);
+      await closeMenus(page);
     }
     if (wantProbe('menu')) {
       // Open and close the pause menu 16 times: DOM nodes and listeners must not keep rising.
