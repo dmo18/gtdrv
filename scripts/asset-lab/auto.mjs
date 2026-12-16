@@ -54,9 +54,14 @@ export function recipe(key,id,i,seed,title,scale=1,fit=null){
   c.waist+=i===1?.009*scale:0;
   c.roofWidth+=delta(4,.014)-scale*i*.012;
   c.cabin=c.cabin.map((x,k)=>x+scale*(k===2?-.04*i:k===1?.025*i:0));
+  const k=fit?VEHICLE_SPECS[fit.specId].length/fit.length:1;
   if(fit){
-    const k=VEHICLE_SPECS[fit.specId].length/fit.length;
-    c.chassis=fit.specId; c.height=fit.height; c.belt=fit.belt; c.sill=fit.sill;
+    c.chassis=fit.specId; c.height=fit.height;
+  }
+  if(fit&&!fit.dimsOnly){
+    c.belt=fit.belt; c.sill=fit.sill;
+    // The generator's hood rides about 0.11 m above its belt; drop it to the production hood.
+    c.noseDrop=fit.hood>c.belt-.3?Math.round(Math.min(.2,Math.max(0,c.belt+.11-fit.hood))*1000)/1000:0;
     // A pickup bed floor stays above the tyres on this chassis.
     if(typeof c.accessories?.bed==='number'){
       const {wr}=wheelLayout(VEHICLE_SPECS[fit.specId]);
@@ -76,7 +81,9 @@ export function recipe(key,id,i,seed,title,scale=1,fit=null){
 }
 
 export async function main([family,id,budget='199999',title,...extra]){
-  const fitArg=extra[0]?.startsWith('--fit=')?extra.shift().slice(6):null;
+  // --fit=<spec> fits the whole profile; --fit=<spec>:dims only the chassis and height
+  // (for a car whose game body differs from its authored model, e.g. Tidewinder).
+  const [fitArg,fitMode]=extra[0]?.startsWith('--fit=')?extra.shift().slice(6).split(':'):[null];
   const key=legacy[family]||family;
   assert.ok(Object.hasOwn(designs,key) && key[0]!=='_' && /^[a-z][a-z0-9-]{1,39}$/.test(id||'') && !extra.length,
     'Usage: node scripts/asset-lab/auto.mjs '+Object.keys(designs).filter(k=>k[0]!=='_').join('|')+' new-id [maxGzipBytes] ["Display Name"]');
@@ -94,7 +101,7 @@ export async function main([family,id,budget='199999',title,...extra]){
     const {measureProduction}=await import('../vehicle-lab/profile.mjs');
     fit=await measureProduction(fitArg);
     assert.ok(fit,'No production model for '+fitArg);
-    fit.specId=fitArg;
+    fit.specId=fitArg; fit.dimsOnly=fitMode==='dims';
   }
   const passed=[],rejected=[];
   const started=Date.now();

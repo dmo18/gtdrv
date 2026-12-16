@@ -108,6 +108,10 @@ def plan(x):
     return W-.009-cfg['waist']*(1-flare(x))-.045*ramp((abs(x)-ax-.2)/(L-ax-.2))
 def roll(x): return ramp((abs(x)-L+.234)/.234)
 def belt(x):
+    return belt0(x)-cfg.get('noseDrop',0)*ramp((x-cfg['cabin'][3]+.05)/.45)
+def belt0(x):
+    # noseDrop (fitted from the production car): the hood and nose sit this much
+    # lower ahead of the windscreen, so the front is not bulbous.
     if street:
         return (cfg['belt']+cfg['crown']*flare(x)+.096*ramp(-x/1.33)
                 -cfg['fall']*ramp((x-.8)/(L-.8))-.021*roll(x))
@@ -759,7 +763,8 @@ for s in [-1,1]:
         if street['spoiler']:
             grid([[[bend(-L+d,z,hood(-L+d,z)),hood(-L+d,z)+.006+street['spoiler']*m,z]
                    for z in np.linspace(0,s*min(.804,half(-L+.1)-.05),18)] for d,m in [(.18,0),(.063,1),(.016,.99),(.02,0)]],trim,s>0)
-    elif muscle:
+    elif muscle and cfg.get('hoodTrim',True):
+        # (hoodTrim false: a plain hood, e.g. the patrol car)
         for j in range(4):
             x=1.17+.08*j
             box([x,hood(x,.41)+.006,s*.41],[.037,.018,.205],dark)

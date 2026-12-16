@@ -107,6 +107,26 @@ if (process.argv.includes('--mixed')) {
     report.errors.push(...errors);
     await page.close();
   }
+} else if (process.argv.includes('--horizon')) {
+  // Horizon cruise ships as a player sees them: standing on the sand at the
+  // waterline (1.7 m) and from a chase camera on the beach road (4 m), each hour.
+  const { page, errors } = await open(1);
+  report.horizon = [];
+  const ships = await page.evaluate(() => window.__lab.horizon());
+  for (const hour of list('hours', '13,19.2').map(Number)) {
+    await page.evaluate((h) => window.__lab.hour(h), hour);
+    for (const [i, it] of ships.entries()) {
+      for (const [name, back, y, fov] of [['sand', 15, 1.7, 55], ['road', 140, 4, 60], ['zoom', 15, 1.7, 20]]) {
+        const v = { x: it.shore - back, y, z: it.z, tx: it.x, ty: 8, tz: it.z, fov };
+        await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); window.__lab.draw(); window.__lab.draw(); }, v);
+        const file = `horizon_${i}_${name}_${String(hour).replace('.', 'h')}.jpg`;
+        await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
+        report.horizon.push({ file, ship: i, view: name, hour, distance: Math.round(Math.hypot(it.x - v.x, it.z - v.z)) });
+      }
+    }
+  }
+  report.errors.push(...errors);
+  await page.close();
 } else if (process.argv.includes('--crafts')) {
   // Every promoted craft: the game's own and the generated one, same spot, camera and hour.
   const { page, errors, at } = await open(1);

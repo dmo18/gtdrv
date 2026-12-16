@@ -41,3 +41,16 @@ test('a fitted recipe uses the production chassis, cabin and ratios', async () =
   const p = recipe('pickup', 'refresh-crewcab', 0, seed, 'Ironbark', 1, pf);
   assert.ok(p.belt - p.accessories.bed > .86);
 });
+
+test('fitted hoods drop to production height; dims-only fits keep the design body', async () => {
+  const seed = Buffer.alloc(32, 7);
+  const sedan = recipe('luxury-sedan', 'refresh-sedan', 0, seed, 'Brigham', 1, {...await measureProduction('sedan'), specId: 'sedan'});
+  assert.ok(sedan.noseDrop > .1 && sedan.noseDrop <= .2);
+  const fit = {...await measureProduction('tidewinder'), specId: 'tidewinder', dimsOnly: true};
+  const t = recipe('suv', 'refresh-tidewinder', 0, seed, 'Tidewinder', 1, fit);
+  const plain = recipe('suv', 'refresh-tidewinder', 0, seed, 'Tidewinder', 1);
+  assert.equal(t.chassis, 'tidewinder');
+  assert.equal(t.height, fit.height);
+  assert.deepEqual(t.cabin, plain.cabin);
+  assert.equal(t.noseDrop, undefined);
+});

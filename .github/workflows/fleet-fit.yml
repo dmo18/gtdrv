@@ -73,6 +73,11 @@ jobs:
           node scripts/vehicle-lab/gameplay.mjs --tree build/trial/tree --ids "$first" --crafts
           python scripts/craft-lab/craft-sheet.py build/gameplay-lab/shots build/craft-compare
           cp build/craft-lab/summary.json build/craft-compare/crafts.json
+      - name: Horizon ships
+        run: |
+          first=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').find(r=>!r.error).id)")
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$first" --horizon
+          mkdir -p build/horizon && cp build/gameplay-lab/shots/horizon_*.jpg build/horizon/ && cp build/gameplay-lab/report.json build/horizon/report.json
       - name: Cars
         run: |
           ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
@@ -91,4 +96,5 @@ jobs:
           path: |
             build/fleet-compare/
             build/craft-compare/
+            build/horizon/
             build/gameplay-lab/report.json
