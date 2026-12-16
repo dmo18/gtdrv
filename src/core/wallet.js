@@ -49,6 +49,15 @@ export const PRICES = {
   'car-truck': minutes(70),
   'car-muscle': minutes(90),
   'car-sports': minutes(120),
+  // The V5 cars on sale at Coral Motors (development prices: the base car's
+  // price plus a premium; the economy pass retunes the values, not the keys).
+  'car-pocket-coupe': minutes(30),
+  'car-baywood-grand': minutes(40),
+  'car-tradewind': minutes(50),
+  'car-causeway-xl': minutes(65),
+  'car-ember-428': minutes(100),
+  'car-voltline-gt': minutes(110),
+  'car-keyrunner': minutes(120),
   'outfit-beach': minutes(5),
   'outfit-deco': minutes(6),
   'outfit-night': minutes(8),

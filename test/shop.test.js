@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  EARNED_CARS, SHOWROOM_IDS, CAR_FINISHES, carColor, carStatus, ST_OWNED, ST_AFFORD, ST_SHORT, ST_LOCKED, topMph,
   SHOP_IDS, SHOPS, GREETING_MAX, ARMOR_SOLD, CAR_PAINTS, CAR_IDS, OUTFITS, shopItems, carDeal, outfitDeal, outfitLook, wornOutfit, panelView,
 } from '../src/core/shopstock.js';
 import { defaultWallet, sanitizeWallet, balance, owns, carKey, outfitKey, isFree, PRICES, BUY_OK, BUY_OWNED, BUY_POOR } from '../src/core/wallet.js';
@@ -27,13 +28,14 @@ test('shops: every stock item has a price and a name', () => {
     assert.ok(items.length >= 6, id + ' sells ' + items.length);
     for (const it of items) {
       assert.ok(it.name, it.key);
+      if (EARNED_CARS.includes(it.id) && it.key.startsWith('car-')) { assert.equal(it.price, 0, it.key); continue; } // shown, never sold
       assert.ok(isFree(it.key) || (Number.isInteger(it.price) && it.price > 0 && it.price === PRICES[it.key]), it.key + ' has no price');
     }
     assert.equal(new Set(items.map((i) => i.key)).size, items.length);
   }
   assert.equal(shopItems('nowhere').length, 0);
   assert.equal(CAR_PAINTS.length, 12);
-  assert.equal(CAR_IDS.length, 16);
+  assert.equal(CAR_IDS.length, 23); // 16 stock cars and 7 V5 cars
   for (const id of CAR_IDS) assert.ok(VEHICLE_SPECS[id], id);
   for (let i = 1; i < CAR_IDS.length; i++) assert.ok(PRICES[carKey(CAR_IDS[i - 1])] <= PRICES[carKey(CAR_IDS[i])]);
 });
@@ -109,7 +111,7 @@ test('clothing: every outfit is a look the people mesh can build, on the same bo
 test('panel: Buy is off when the balance is short, on when it is not', () => {
   const w = { ...defaultWallet(), grant: FUND };
   let v = panelView('showroom', w, 0, '', 0);
-  assert.equal(v.lines.length, CAR_IDS.length);
+  assert.equal(v.lines.length, SHOWROOM_IDS.length);
   assert.equal(v.action.enabled, false);
   assert.equal(v.paints.length, 12);
   v = panelView('showroom', w, 0, 'compact', 2);
@@ -119,9 +121,9 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   const poor = { ...defaultWallet(), grant: 5000 };
   v = panelView('showroom', poor, 0, 'compact', 0);
   assert.equal(v.action.enabled, false);
-  assert.match(v.message, /Not enough points/);
-  // Every car is out of reach except the three starter cars, owned from the start (launch plan 2).
-  assert.ok(v.lines.every((l) => l.poor || isFree(carKey(l.id))));
+  assert.match(v.message, /^1,000 more points for the /);
+  // Every car is out of reach (short or locked) except the three starter cars, owned from the start (launch plan 2).
+  assert.ok(v.lines.every((l) => l.poor || l.status === ST_LOCKED || isFree(carKey(l.id))));
   for (const id of ['sedan', 'suv', 'pickup']) assert.equal(v.lines.find((l) => l.id === id).state, 'OWNED', id);
   carDeal(w, 0, 'compact', 0);
   v = panelView('showroom', w, 0, 'compact', 0);
@@ -194,4 +196,52 @@ test('shop panel: an outfit won since the last visit gets its button (it threw, 
   } finally {
     if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
   }
+});
+
+test('showroom: every car has one status, from the wallet or from the economy offer', () => {
+  const w = { ...defaultWallet(), grant: PRICES['car-compact'] };
+  carDeal(w, 0, 'compact', 0); // owned now, balance 0
+  assert.equal(carStatus(w, 0, 'compact').status, ST_OWNED);
+  // The sedan is a starter car, owned from the start (launch plan 2); a bought car shows short and affordable.
+  assert.equal(carStatus(w, 0, 'sedan').status, ST_OWNED);
+  assert.deepEqual(carStatus(w, 0, 'muscle'), { status: ST_SHORT, short: PRICES['car-muscle'], lock: '' });
+  assert.equal(carStatus(w, PRICES['car-muscle'], 'muscle').status, ST_AFFORD);
+  for (const id of EARNED_CARS) {
+    const s = carStatus(w, 0, id);
+    assert.equal(s.status, ST_LOCKED, id);
+    assert.ok(s.lock.length > 0 && s.lock.length <= 40, id);
+  }
+  // The economy's offer wins when the game has one (core/offers.js contract).
+  const offer = (key) => (key === 'car-sedan' ? { state: 'free' } : key === 'car-sports' ? { state: 'locked', lock: 'Finish 3 adventures' } : { state: 'short', short: 250.4 });
+  assert.equal(carStatus(w, 0, 'sedan', offer).status, ST_OWNED);
+  assert.deepEqual(carStatus(w, 0, 'sports', offer), { status: ST_LOCKED, short: 0, lock: 'Finish 3 adventures' });
+  assert.deepEqual(carStatus(w, 0, 'van', offer), { status: ST_SHORT, short: 251, lock: '' });
+  const v = panelView('showroom', w, 0, 'sports', 0, 0, offer);
+  assert.deepEqual([v.action.label, v.action.enabled, v.card.priceText], ['LOCKED', false, 'Earned']);
+  assert.match(v.message, /Finish 3 adventures/);
+  // the V5 cars are on sale, every showroom car has a top speed
+  for (const id of ['pocket-coupe', 'baywood-grand', 'tradewind', 'causeway-xl', 'ember-428', 'voltline-gt', 'keyrunner']) assert.ok(CAR_IDS.includes(id), id);
+  for (const id of SHOWROOM_IDS) assert.ok(topMph(id) >= 50 && topMph(id) <= 200, id + ' ' + topMph(id));
+});
+
+test('showroom: an earned car is never sold, and once owned it is delivered free', () => {
+  const w = { ...defaultWallet(), grant: 10000000 };
+  const r = carDeal(w, 0, 'sunchaser', 0);
+  assert.deepEqual([r.deliver, r.charged], [false, 0]);
+  w.owned.push(carKey('sunchaser'));
+  const d = carDeal(w, 0, 'sunchaser', 3);
+  assert.deepEqual([d.result, d.deliver, d.charged], [BUY_OWNED, true, 0]);
+  assert.equal(panelView('showroom', w, 0, 'sunchaser', 0).action.label, 'DELIVER');
+});
+
+test('showroom: the finish picked is the finish delivered, and only free finishes are offered', () => {
+  assert.deepEqual(CAR_FINISHES.map((f) => f[0]), ['Gloss', 'Metallic', 'Matte', 'Satin']);
+  const w = { ...defaultWallet(), grant: 10000000 };
+  const r = carDeal(w, 0, 'compact', 5, 2);
+  assert.equal(r.color, carColor(5, 2));
+  assert.equal(r.color % 0x1000000, CAR_PAINTS[5][1]);
+  assert.equal(Math.floor(r.color / 0x1000000) % 16, 2);
+  assert.equal(carColor(5, 0), CAR_PAINTS[5][1]); // gloss is the plain color, as before
+  assert.equal(carColor(99, 99), CAR_PAINTS[0][1]);
+  assert.match(panelView('showroom', w, 0, 'compact', 5, 2).message, /Teal matte/);
 });

@@ -59,7 +59,8 @@ export function wrapAngle(a) {
 const round2 = (v) => Math.round(v * 100) / 100;
 
 function cleanColor(v) {
-  return isNum(v) && Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null;
+  // A paint code (core/custom.js paintCode: the color, a finish and a decal in the bits above) is kept whole.
+  return isNum(v) && Number.isInteger(v) && v >= 0 && v <= 0x7fffffff ? v : null;
 }
 
 // One craft record: { spec, color, health }. Null when it is not usable.

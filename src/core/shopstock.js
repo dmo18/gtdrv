@@ -11,10 +11,10 @@
 // no armor value is read by the damage rules, so there is nothing to sell.
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { WEAPON_IDS } from './weapons.js';
-import { PAINTS } from './custom.js';
+import { PAINTS, FINISHES, paintCode } from './custom.js';
 import { statRows } from './carcard.js';
 import {
-  PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  PRICES, priceOf, isFree, carKey, outfitKey, weaponKey, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
 } from './wallet.js';
 
 export const SHOP_IDS = ['showroom', 'gear', 'clothing'];
@@ -34,6 +34,22 @@ export const CAR_PAINTS = PAINTS.slice(0, 12);
 export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-')).map((k) => k.slice(4))
   .filter((id) => Object.prototype.hasOwnProperty.call(VEHICLE_SPECS, id))
   .sort((a, b) => PRICES[carKey(a)] - PRICES[carKey(b)] || (a < b ? -1 : 1));
+// Cars on show but never sold: earned in South Beach (adventures and story),
+// shown last with what earns them; once owned, delivered free like any car.
+export const EARNED_CARS = ['sunchaser', 'tidewinder', 'nightheron'].filter((id) => Object.prototype.hasOwnProperty.call(VEHICLE_SPECS, id));
+export const EARNED_TEXT = 'Earn it in South Beach';
+// Every car the showroom lists: on sale first (cheapest first), then the earned ones.
+export const SHOWROOM_IDS = CAR_IDS.concat(EARNED_CARS.filter((id) => !CAR_IDS.includes(id)));
+// The finishes the showroom offers: the free ones (no medals needed, custom.js FINISHES).
+export const CAR_FINISHES = FINISHES.map((f, i) => [f[0], i]).filter((f) => !FINISHES[f[1]][5] && !FINISHES[f[1]][6]);
+export const finishIndex = (i) => (Number.isInteger(i) && i >= 0 && i < CAR_FINISHES.length ? i : 0);
+/** The paint code a showroom pick builds (custom.js paintCode: color plus finish): what is shown is what is delivered. */
+export const carColor = (paint, finish = 0) => paintCode(CAR_PAINTS[paintIndex(paint)][1], CAR_FINISHES[finishIndex(finish)][1]);
+// Status of a showroom line, for the badge on its tile.
+export const ST_OWNED = 'owned', ST_AFFORD = 'afford', ST_SHORT = 'short', ST_LOCKED = 'locked';
+const MPH = 2.23694;
+/** Top speed in mph (spec.maxSpeed is m/s), a number the HUD's own speed unit matches. */
+export const topMph = (id) => (VEHICLE_SPECS[id] ? Math.round(VEHICLE_SPECS[id].maxSpeed * MPH / 5) * 5 : 0);
 
 // Outfits: the colors and cut of the player's body (render/personmesh.js
 // palette fields). `street` is what a new game wears; it is free.
@@ -75,7 +91,7 @@ const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 /** Everything a shop sells: [{ key, id, name, price }]. */
 export function shopItems(shopId) {
-  if (shopId === 'showroom') return CAR_IDS.map((id) => ({ key: carKey(id), id, name: VEHICLE_SPECS[id].label, price: priceOf(carKey(id)) }));
+  if (shopId === 'showroom') return SHOWROOM_IDS.map((id) => ({ key: carKey(id), id, name: VEHICLE_SPECS[id].label, price: priceOf(carKey(id)) }));
   if (shopId === 'clothing') return OUTFITS.map((o) => ({ key: outfitKey(o.id), id: o.id, name: o.name, price: priceOf(outfitKey(o.id)) }));
   if (shopId === 'gear') return WEAPON_IDS.filter((id) => !isFree(weaponKey(id))).map((id) => ({ key: weaponKey(id), id, name: id, price: priceOf(weaponKey(id)) }));
   return [];
@@ -89,10 +105,11 @@ export const paintIndex = (i) => (Number.isInteger(i) && i >= 0 && i < CAR_PAINT
  * already owned is delivered again for nothing (result 'owned').
  * `deliver` is true when a car should be put at the door.
  */
-export function carDeal(w, total, specId, paint) {
+export function carDeal(w, total, specId, paint, finish = 0) {
   const key = carKey(specId);
-  const out = { result: 'unknown', charged: 0, spec: specId, color: CAR_PAINTS[paintIndex(paint)][1], deliver: false };
-  if (!CAR_IDS.includes(specId)) return out;
+  const out = { result: 'unknown', charged: 0, spec: specId, color: carColor(paint, finish), deliver: false };
+  // An earned car is never bought here; once the player owns it, it is delivered like a bought one.
+  if (!CAR_IDS.includes(specId) && !(EARNED_CARS.includes(specId) && owns(w, key))) return out;
   const before = balance(w, total);
   out.result = buy(w, total, key);
   out.charged = before - balance(w, total);
@@ -136,44 +153,82 @@ export function nextOutfit(w) {
 export const wornOutfit = (w) => (w && typeof w.outfit === 'string' && OUTFIT_BY_ID[w.outfit] && owns(w, outfitKey(w.outfit)) ? w.outfit : 'street');
 
 /**
+ * The showroom state of one car: { status, short, lock }. `offer` is the
+ * economy's own answer when the game has one (core/offers.js offerFor via
+ * game.wallet.offer(key): state owned | free | affordable | short | locked,
+ * short, lock); without it the wallet rules here give the same answer.
+ * The panel only presents it: prices and unlock rules are the economy's.
+ */
+export function carStatus(w, total, id, offer = null) {
+  const key = carKey(id);
+  const o = typeof offer === 'function' ? offer(key) : null;
+  if (o && typeof o.state === 'string') {
+    const st = o.state === 'owned' || o.state === 'free' ? ST_OWNED : o.state === 'affordable' ? ST_AFFORD : o.state === 'short' ? ST_SHORT : ST_LOCKED;
+    return { status: st, short: st === ST_SHORT ? Math.max(0, Math.ceil(+o.short || 0)) : 0, lock: st === ST_LOCKED ? String(o.lock || EARNED_TEXT) : '' };
+  }
+  if (owns(w, key)) return { status: ST_OWNED, short: 0, lock: '' };
+  if (!CAR_IDS.includes(id)) return { status: ST_LOCKED, short: 0, lock: EARNED_TEXT };
+  const gap = priceOf(key) - balance(w, total);
+  return gap > 0 ? { status: ST_SHORT, short: gap, lock: '' } : { status: ST_AFFORD, short: 0, lock: '' };
+}
+
+/**
  * What a buy panel shows for a shop: title, balance text, one line per
  * item (state text, flags), the action button and a message.
- * `sel` is the picked item id ('' = none), `paint` the picked paint.
+ * `sel` is the picked item id ('' = none), `paint` the picked paint,
+ * `finish` the picked showroom finish (CAR_FINISHES index), `offer` the
+ * economy's optional offer lookup (see carStatus).
  */
-export function panelView(shopId, w, total, sel = '', paint = 0) {
+export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, offer = null) {
   const b = balance(w, total);
   const items = shopItems(shopId);
+  const cars = shopId === 'showroom';
   // Story outfits are never sold, but an owned one hangs on the rail to wear.
   if (shopId === 'clothing') for (const o of STORY_OUTFITS) if (owns(w, outfitKey(o.id))) items.push({ key: outfitKey(o.id), id: o.id, name: o.name, price: 0 });
   const worn = wornOutfit(w);
   const lines = items.map((it) => {
-    const owned = owns(w, it.key);
+    const cs = cars ? carStatus(w, total, it.id, offer) : null;
+    const owned = cs ? cs.status === ST_OWNED : owns(w, it.key);
     const on = shopId === 'clothing' && it.id === worn;
-    return { id: it.id, name: it.name, price: it.price, owned, on, poor: !owned && it.price > b, picked: it.id === sel, state: on ? 'WEARING' : owned ? 'OWNED' : fmt(it.price) };
+    const locked = !!cs && cs.status === ST_LOCKED;
+    const poor = cs ? cs.status === ST_SHORT : !owned && it.price > b;
+    const state = on ? 'WEARING' : owned ? 'OWNED' : locked ? 'LOCKED' : fmt(it.price);
+    const line = { id: it.id, name: it.name, price: it.price, owned, on, poor, picked: it.id === sel, state };
+    if (cs) Object.assign(line, cs, { badge: owned ? 'Owned' : locked ? 'Locked' : poor ? fmt(it.price) + ' pts' : fmt(it.price) + ' pts' });
+    return line;
   });
   const cur = lines.find((l) => l.picked) || null;
   const action = { label: 'BUY', enabled: false };
-  let message = shopId === 'showroom' ? 'Pick a car, then a color' : 'Pick an outfit';
+  let message = cars ? 'Pick a car, then a color' : 'Pick an outfit';
   if (cur) {
-    const paintName = shopId === 'showroom' ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] : '';
+    const paintName = cars ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] + (finishIndex(finish) ? ' ' + CAR_FINISHES[finishIndex(finish)][0].toLowerCase() : '') : '';
     if (cur.owned) {
-      action.label = shopId === 'showroom' ? 'DELIVER' : 'WEAR';
+      action.label = cars ? 'DELIVER' : 'WEAR';
       action.enabled = !cur.on;
-      message = cur.on ? 'You are wearing ' + cur.name : shopId === 'showroom' ? cur.name + paintName + ': yours, brought to the door for free' : cur.name + ' is yours';
+      message = cur.on ? 'You are wearing ' + cur.name : cars ? cur.name + paintName + ': yours, brought to the door for free' : cur.name + ' is yours';
+    } else if (cars && cur.status === ST_LOCKED) {
+      action.label = 'LOCKED';
+      message = cur.name + ': ' + cur.lock;
     } else if (cur.poor) {
       action.label = 'BUY';
-      message = 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
+      message = cars ? fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
     } else {
       action.label = 'BUY ' + fmt(cur.price);
       action.enabled = true;
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
     }
   }
-  // The showroom's detail of the picked car: its picture (drawn by the panel), price and four plain bars.
-  const card = shopId === 'showroom' && cur ? {
-    id: cur.id, name: cur.name, priceText: cur.owned ? 'Yours' : fmt(cur.price) + ' pts', owned: cur.owned, stats: statRows(cur.id),
+  // The showroom's detail of the picked car: its picture (drawn by the panel), price, status and plain bars.
+  const card = cars && cur ? {
+    id: cur.id, name: cur.name, owned: cur.owned, status: cur.status, short: cur.short, lock: cur.lock,
+    priceText: cur.owned ? 'Yours' : cur.status === ST_LOCKED ? 'Earned' : fmt(cur.price) + ' pts',
+    topText: 'Top ' + topMph(cur.id) + ' mph',
+    stats: statRows(cur.id),
   } : null;
-  return { title: SHOPS[shopId] ? SHOPS[shopId].title : '', balance: b, balanceText: fmt(b) + ' POINTS', lines, action, message, paints: shopId === 'showroom' ? CAR_PAINTS : null, paint: paintIndex(paint), card };
+  return {
+    title: SHOPS[shopId] ? SHOPS[shopId].title : '', balance: b, balanceText: fmt(b) + ' POINTS', lines, action, message,
+    paints: cars ? CAR_PAINTS : null, paint: paintIndex(paint), finishes: cars ? CAR_FINISHES : null, finish: finishIndex(finish), card,
+  };
 }
 
 export { BUY_OK, BUY_OWNED, BUY_POOR };
