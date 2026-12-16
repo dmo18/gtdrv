@@ -218,7 +218,8 @@ if (process.argv.includes('--mixed')) {
   for (const hour of list('hours', '13').map(Number)) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
-      const spot = { x: at.x, z: at.z, heading: at.heading };
+      // Both sides of a comparison in the candidate's paint, so only the shape differs.
+      const spot = { x: at.x, z: at.z, heading: at.heading, color: LAB_FLEET[c.gen ? c.id : c.of]?.color };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
       // Models load asynchronously (a chunk and a worker reduction) and a car's
       // mesh takes its body when it is created, with the game loop stopped here:

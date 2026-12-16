@@ -19,3 +19,4 @@ Short state file so work survives a context reset. Newest first.
 - 04:40 UTC: compare run 49716257411 failed: promote.mjs dropped the first id when --approved was absent (argv index ap+1 = 0). Fixed; rerun.
 - 05:30 UTC: compare run 49720038604: 54 of 108 candidate shots (all at 13h) drew the procedural stand-in before the model loaded; some production shots too. gameplay.mjs now waits for the car's own model before shooting. Rerun.
 - 05:58 UTC: rerun 49726520133 failed (screenshot timeout in CI; candidates still procedural locally). Root cause: lab parks with the game loop stopped, so a mesh keeps the body it was created with; now re-parks until its own model draws. Local check: compact and police both sides generated, 0 problems.
+- 06:02 UTC: both sides now drawn in the candidate's paint. Early local look: refresh-compact reads as a raised crossover and refresh-sedan as a two-door fastback, so both lose the production identity (retain).
