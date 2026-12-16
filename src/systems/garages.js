@@ -211,6 +211,7 @@ export function createGarages(game) {
       if (v.fav && ex().garages.road) { ex().garages.road.color = color; game.explore.changed(); }
       if (game.kinds && game.kinds.car && v.mesh) {
         game.scene.remove(v.mesh);
+        if (game.kinds.car.releaseMesh) game.kinds.car.releaseMesh(v.mesh);
         v.mesh = game.kinds.car.createMesh(v.spec, v.color);
         game.scene.add(v.mesh);
         v.meshDirty = true;

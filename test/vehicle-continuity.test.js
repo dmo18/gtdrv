@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fadeBase } from '../src/render/vehiclemats.js';
+import { fadeBase, trackedMaterialCount } from '../src/render/vehiclemats.js';
 import { createVehicle, collideVehicles } from '../src/entities/vehicle.js';
 import { loadAuthored, authoredParts } from '../src/render/authored.js';
 import { createVehicleMesh, updateVehicleMesh, setVehicleLod, setVehicleNearLevel,
-  stepVehicleFade, setHeroDetail, labEntry, noteVehicleHit } from '../src/render/vehiclemesh.js';
+  stepVehicleFade, setHeroDetail, labEntry, noteVehicleHit, releaseVehicleMesh } from '../src/render/vehiclemesh.js';
 
 test('a collision during a distance fade always leaves a visible body from the same car', async () => {
   await loadAuthored('sedan');
@@ -58,3 +58,30 @@ for (const id of ['streetbike', 'sportbike']) {
     }
   });
 }
+
+test('a damaged car gives back its own paint, fade twins and shell when released', async () => {
+  await loadAuthored('sedan');
+  // One damaged, fading life of a car; shared materials (cracked glass,
+  // lamp states, fade twins of shared parts) are cached on first use.
+  const life = () => {
+    const v = createVehicle('sedan', 0, 0, 0);
+    const mesh = createVehicleMesh(v.spec, 0x3366cc);
+    updateVehicleMesh(mesh, v);
+    v.health = v.spec.health * 0.4;
+    noteVehicleHit(mesh, 1, 0, 0, 20);
+    for (let i = 0; i < 30; i++) {
+      setVehicleLod(mesh, i % 10 < 5);
+      updateVehicleMesh(mesh, v);
+      stepVehicleFade(mesh, 1 / 60);
+    }
+    return mesh;
+  };
+  releaseVehicleMesh(life());
+  const before = trackedMaterialCount();
+  const mesh = life();
+  assert.ok(mesh.userData.ownPaint, 'damage gives the car its own paint');
+  assert.ok(trackedMaterialCount() > before, 'the own paint is tracked while the car lives');
+  releaseVehicleMesh(mesh);
+  assert.equal(mesh.userData.ownPaint, null);
+  assert.equal(trackedMaterialCount(), before, 'nothing of the car stays in the material registry');
+});

@@ -21,7 +21,7 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
-import { createVehicleMesh, updateVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -294,7 +294,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // How each kind of craft is simulated and drawn. Boats and aircraft
     // register themselves here.
     kinds: {
-      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh },
+      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh, releaseMesh: releaseVehicleMesh },
       boat: { step: stepBoat, createMesh: createBoatMesh, updateMesh: updateBoatMesh },
       plane: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
       heli: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
@@ -373,7 +373,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
       const i = game.vehicles.indexOf(v);
       if (i >= 0) game.vehicles.splice(i, 1);
-      if (v.mesh) scene.remove(v.mesh);
+      // A damaged car's private paint (and its fade twins) is held by the
+      // vehicle material registry until released: let go of it here, before
+      // the mesh is dropped (0.51.2 to 0.57.0 nulled the mesh first, so the
+      // vehicleRemoved listener never saw it and every damaged car that left
+      // the world kept its materials: the soak's heap growth).
+      if (v.mesh) {
+        scene.remove(v.mesh);
+        const kind = game.kinds[v.kind];
+        if (kind && kind.releaseMesh) kind.releaseMesh(v.mesh);
+      }
       v.mesh = null;
       v.removed = true;
       events.emit('vehicleRemoved', v);

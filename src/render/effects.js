@@ -12,7 +12,7 @@
 //
 // Usage: game.addSystem(createEffects(game));
 import * as THREE from 'three';
-import { noteVehicleHit, releaseVehicleMesh } from './vehiclemesh.js';
+import { noteVehicleHit } from './vehiclemesh.js';
 import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
@@ -1024,10 +1024,8 @@ export function createEffects(game) {
   if (game.events && game.events.on) {
     offs.push(game.events.on('vehicleImpact', onImpact));
     offs.push(game.events.on('vehicleCrash', onCrash));
-    offs.push(game.events.on('vehicleRemoved', (v) => {
-      if (v && v.kind === 'car' && v.mesh) releaseVehicleMesh(v.mesh);
-      state.delete(v);
-    }));
+    // (game.removeVehicle releases the car's own paint before this.)
+    offs.push(game.events.on('vehicleRemoved', (v) => state.delete(v)));
     offs.push(game.events.on('splash', (a, b) => {
       // Accept (craft) or (x, z).
       if (a && typeof a === 'object' && Number.isFinite(a.x)) bigSplash(a.x, a.z, 1.2, a.vx || 0, a.vz || 0);
