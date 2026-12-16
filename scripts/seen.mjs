@@ -101,12 +101,22 @@ export async function openGame(opts = {}) {
     const times = (g.__stepMs = []);
     // One fixed step, timed; every `draw` steps also a draw. No per-frame
     // allocation beyond the timing list, which only grows when measuring.
+    // A draw only queues GL work; nothing here presents a frame, so on a
+    // 2-core software GPU queued draws piled up faster than they rendered and
+    // a later screenshot waited behind minutes of backlog (d5 on CI: a 1 px
+    // readPixels took over 20 s). Reading one pixel after each draw waits for
+    // that draw, so the queue never grows. Same draws, same total GPU work.
+    const px = new Uint8Array(4);
+    g.__sync = () => {
+      const c = g.renderer && g.renderer.getContext && g.renderer.getContext();
+      if (c) c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+    };
     g.__tick = (n, drawEvery, measure) => {
       for (let i = 0; i < n; i++) {
         const t = performance.now();
         g.step(1 / 60);
         if (measure) times.push(performance.now() - t);
-        if (drawEvery && i % drawEvery === 0) g.draw(1, 1 / 60);
+        if (drawEvery && i % drawEvery === 0) { g.draw(1, 1 / 60); g.__sync(); }
       }
     };
   });
@@ -224,7 +234,7 @@ export async function openGame(opts = {}) {
     /** Save the view to docs/preview/seen-<item>-<name>.png; returns the path. */
     async shot(name) {
       mkdirSync(join(ROOT, 'docs/preview'), { recursive: true });
-      await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+      await page.evaluate(() => { window.__rw.draw(1, 1 / 60); window.__rw.__sync(); });
       const p = join(ROOT, `docs/preview/seen-${h.item}-${name}.png`);
       try {
         await page.screenshot({ path: p, timeout: SHOT_WAIT });
