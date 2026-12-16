@@ -185,13 +185,27 @@ async function reload(sess, { offline = false } = {}) {
     try { if (window.__rw.economy && window.__rw.economy.save) window.__rw.economy.save(); } catch { /* reported by the game */ }
     return { bytes, saveMs: Math.round(performance.now() - t), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, vehicles: window.__rw.vehicles.length, t: Math.round(window.__rw.time) };
   }).catch((e) => ({ error: String(e).slice(0, 120) }));
-  await page.reload({ waitUntil: 'commit', timeout: 120000 });
+  let hung = null;
   try {
-    await enterGame(page, 'none');
+    await page.reload({ waitUntil: 'commit', timeout: 90000 });
+  } catch (e) {
+    // The reload never committed (seen on GitHub runners, not locally). Note whether the old
+    // document still answers, then go on in a new tab of the same profile (same storage), as a
+    // player reopening the game would, so the rest of the plan still tests the save.
+    const answers = await Promise.race([page.evaluate(() => 1).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 5000))]);
+    hung = { error: String(e).split('\n')[0].slice(0, 100), oldPageAnswers: answers };
+    page.close({ runBeforeUnload: false }).catch(() => {});
+    sess.page = await context.newPage();
+    sess.page.setDefaultTimeout(180000);
+    sess.page.on('pageerror', (er) => sess.pageErrors.push(String(er && er.message || er).slice(0, 200)));
+    await sess.page.goto(base, { waitUntil: 'commit' });
+  }
+  try {
+    await enterGame(sess.page, 'none');
   } finally {
     if (offline) await context.setOffline(false);
   }
-  return {};
+  return { hung };
 }
 
 const CAR_SPECS = ['sedan', 'suv', 'pickup', 'sports', 'muscle', 'compact', 'van', 'police'];
@@ -329,6 +343,7 @@ async function runAction(sess, a, seed) {
       const r = await reload(sess, { offline: a.id === 'offlineReload' });
       if (r.skipped) { notes.push(`seed ${seed} ${a.id}: skipped, ${r.skipped}`); ctx.skipped = r.skipped; break; }
       coverage.push({ seed, kind: 'reload', id: a.id, reached: true, reacted: true, used: true, note: JSON.stringify(sess.lastSave) });
+      if (r.hung) (ctx.extra || (ctx.extra = [])).push({ kind: 'frozen-sim', owner: 1, detail: `page reload did not commit in 90 s (${r.hung.error}); the old page ${r.hung.oldPageAnswers ? 'still answered' : 'no longer answered'}; save before it ${JSON.stringify(sess.lastSave)}`, key: 'frozen-sim:reload-' + (r.hung.oldPageAnswers ? 'answers' : 'silent'), triage: true });
       ctx.reloaded = true;
       ctx.offline = a.id === 'offlineReload';
       ctx.before = before;
@@ -616,10 +631,9 @@ async function runSeed(seed) {
   log(`seed ${seed} (${SUITE}): ${plan.map((a) => a.id).join(' ')}`);
   const sess = await newSession();
   sess.seed = seed;
-  const { page } = sess;
   try {
-    let prev = await enterGame(page, 'play');
-    await record(page, seed, plan, 0, checkState(prev), prev);
+    let prev = await enterGame(sess.page, 'play');
+    await record(sess.page, seed, plan, 0, checkState(prev), prev);
     for (let i = 0; i < plan.length; i++) {
       const a = plan[i];
       let ctx;
@@ -631,12 +645,12 @@ async function runSeed(seed) {
         notes.push(`seed ${seed} action ${i} ${a.id}: harness error ${String(e).slice(0, 200)}`);
         log(`  harness: ${a.id} ${String(e).slice(0, 120)}`);
         // A page that no longer answers (crashed or hung) is a game defect.
-        const alive = await page.evaluate(() => !!window.__rw, null).catch(() => false);
+        const alive = await sess.page.evaluate(() => !!window.__rw, null).catch(() => false);
         // Recorded for triage, not as a defect: a slow runner can time out where a phone does not.
-        if (!alive) { await record(page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id} (${String(e).split('\n')[0].slice(0, 90)}); before it ${JSON.stringify(sess.lastSave || null)}`, key: 'frozen-sim:page-' + a.id, triage: true }], sess.lastSave || null); break; }
+        if (!alive) { await record(sess.page, seed, plan, i, [{ kind: 'frozen-sim', owner: 1, detail: `the page stopped answering during ${a.id} (${String(e).split('\n')[0].slice(0, 90)}); before it ${JSON.stringify(sess.lastSave || null)}`, key: 'frozen-sim:page-' + a.id, triage: true }], sess.lastSave || null); break; }
         continue;
       }
-      const cur = await snap(page);
+      const cur = await snap(sess.page);
       const finds = [...checkState(cur), ...(ctx.extra || [])];
       const from = ctx.reloaded ? ctx.before : prev;
       for (const x of checkStep(from, cur, ctx)) {
@@ -646,8 +660,8 @@ async function runSeed(seed) {
       if (sess.pageErrors.length) {
         for (const e of sess.pageErrors.splice(0)) finds.push({ kind: 'exception', owner: 1, detail: `page error: ${e} (during ${a.id})`, key: 'exception:page-' + e.replace(/\d+/g, '#').slice(0, 80) });
       }
-      for (const h of await qa(page, 'harness')) notes.push(`seed ${seed} ${a.id}: ${h}`);
-      await record(page, seed, plan, i, finds, cur);
+      for (const h of await qa(sess.page, 'harness')) notes.push(`seed ${seed} ${a.id}: ${h}`);
+      await record(sess.page, seed, plan, i, finds, cur);
       prev = cur;
     }
   } catch (e) {
