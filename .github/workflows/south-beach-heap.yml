@@ -225,7 +225,7 @@ jobs:
         include:
           - { name: normal-default, quality: '1', cache: '' }
           - { name: low-tier, quality: '0.75', cache: '' }
-          - { name: low-tight, quality: '0.75', cache: '1024,6000' }
+          - { name: low-mid, quality: '0.75', cache: '1536,10000' }
           - { name: low-loose, quality: '0.75', cache: '2048,14000' }
     steps:
       - uses: actions/checkout@v4
