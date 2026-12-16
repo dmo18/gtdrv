@@ -6,7 +6,7 @@ Short log to survive context resets. Newest last.
 - Added scripts/play-lab/heap-retainers.mjs: attributes bytes new between the two
   snapshots to their shortest retaining path from window (DevTools-style).
 - 49710423907 roads: success (clearance test 0 fail; road-audit informational). first-drive: success.
-- 49710423907 traffic seeds 1 and 2: both CANCELLED by the 45 min job timeout (seed 1 finished
+- 49710423907 traffic seeds 1 and 2: both CANCELED by the 45 min job timeout (seed 1 finished
   its 10 km at 44:36, seed 2 at 60/67 samples). Workflow: traffic timeout -> 75 min, added
   `suites` dispatch input to rerun only affected jobs, added retainer step.
 - Seed 1 findings (would fail the audit, 5 cars): sidewalk|other solstice (4953,-118) + suv
