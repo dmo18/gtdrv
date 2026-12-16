@@ -10,6 +10,18 @@ never tagged or published). Base: `south-beach/launch`. Package version stays
 |---|---|---|---|---|
 | 1 | south-beach/launch into PR #126 (`claude/project-thread-ug3arq`) | 942cca7 into 850754a = ccf9762 | none (auto-merged src/game.js) | clean |
 | 2 | south-beach/fleet | 894c6e2 | none | clean |
+| 3 | Agent 5 PR #129 | 9916d4d | game.js, shop.test.js | resolved |
+| 4 | Agent 4 PR #130 | 8a1c447 | wallet.js, shopstock.js, game.js | resolved |
+| 5 | Agent 2 PR #128 | fb503e0 | none | clean |
+| 6 | Agent 4 PR #130 retune | 56d83c4 | none | clean |
+| 7 | Agent 4 PR #130 earned-only | 690139b | none | clean |
+| 8 | Agent 5 PR #131 | 2bd35a4 | none | clean |
+| 9 | Agent 1 PR #132 interim | 506a78a | none | clean |
+| 10 | Agent 3 tooling | 8cea27a | none | clean |
+
+Results: Integration QA PASS on 56b4e1c (run 49826929849). Android Play Lab
+6/6 profiles, 8/8 checks each (run 49832842176; two setup failures rerun once).
+Full report: project files v058-integration/report.md.
 
 ## Owners (shared files go through the coordinator)
 
