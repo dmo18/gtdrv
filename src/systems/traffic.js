@@ -275,7 +275,45 @@ function weightOf(dr, ea, fa, eb, fb, walk) {
   // (With the walking-street rule a road that ends in one ends: roadEndAhead.)
   const de = walk ? roadEndAhead(dr.city, eb, fb) : deadEndAhead(dr.city, eb, fb);
   if (de) w *= de === 2 ? CROP_END_WEIGHT : 0;
+  // A one-way loop too small to drive round (pickNext's fallback can still take it).
+  if (microLoops(dr.city)[eb]) return 0;
   return w;
+}
+
+// The edges of one-way loops of two or three edges and under MICRO_LOOP_M
+// all round. The map draws a few such knots (South Beach, 6th Street at
+// (3870, 483): 9 -> 145 -> 1328 -> 9, 19 m round): a car sent round one
+// turned 120 degrees every 5 m and ran up on the sidewalk (v0.58 traffic
+// audit, seed 2). Through traffic passes them by. Cached per city.
+const MICRO_LOOP_M = 30;
+const LOOP_CACHE = new WeakMap();
+export function microLoops(city) {
+  let m = LOOP_CACHE.get(city);
+  if (m) return m;
+  const E = city.edges || [];
+  m = new Uint8Array(E.length);
+  const outOf = (node, skip) => {
+    // The one-way edges leaving `node` (their a end).
+    const n = city.nodes[node];
+    const out = [];
+    if (!n || !n.edges) return out;
+    for (const id of n.edges) { const e = E[id]; if (e && id !== skip && e.oneway && e.a === node) out.push(id); }
+    return out;
+  };
+  for (let i = 0; i < E.length; i++) {
+    const e = E[i];
+    if (!e || !e.oneway || !(e.length < MICRO_LOOP_M)) continue;
+    for (const j of outOf(e.b, i)) {
+      const f = E[j];
+      if (f.b === e.a && e.length + f.length < MICRO_LOOP_M) { m[i] = m[j] = 1; continue; }
+      for (const k of outOf(f.b, j)) {
+        const g = E[k];
+        if (g.b === e.a && e.length + f.length + g.length < MICRO_LOOP_M) m[i] = m[j] = m[k] = 1;
+      }
+    }
+  }
+  LOOP_CACHE.set(city, m);
+  return m;
 }
 
 // Does edge `edgeId`, driven away from `from`, run (through two-way

@@ -1,7 +1,7 @@
 // Parking lot cars stay off the street (v0.58 traffic audit, seed 2): a
 // lot whose box reaches over a slip road's island on 5th Street put a
 // pickup on the island at (3969.7, 646.8). A bay by the lot box's edge whose
-// car strip touches road, sidewalk or median ground (ground.js surfaceAt) is
+// car strip touches road, sidewalk or median ground (ground.js baseAt) is
 // left empty, in the drawn field and in the collision world alike.
 import test from 'node:test';
 import assert from 'node:assert/strict';

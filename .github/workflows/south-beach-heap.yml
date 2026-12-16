@@ -82,7 +82,7 @@ jobs:
   traffic:
     if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',traffic,')
     runs-on: ubuntu-latest
-    timeout-minutes: 75 # a 10 km seed takes about 48 min on the runner (45 cut both off in 49710423907)
+    timeout-minutes: 90 # a 10 km seed takes 48 to 75 min on the runner (75 cut seed 2 off at its last line in 49833929034)
     strategy:
       fail-fast: false
       matrix:
