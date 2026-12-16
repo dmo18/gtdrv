@@ -1,0 +1,51 @@
+name: Palmjacked 0.58 phone test
+on:
+  push:
+    branches: [south-beach/phone-v058]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm ci --prefix android
+      - name: Prepare isolated test install
+        run: |
+          npm run bump -- minor
+          test "$(node -p "require('./package.json').version")" = 0.58.0
+          sed -i '/^    buildTypes {/a\        debug { applicationIdSuffix ".test058" }' android/native/app/build.gradle
+          sed -i 's/>Palmjacked</>Palmjacked 0.58 Test</g' android/native/app/src/main/res/values/strings.xml
+      - name: Build and verify
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          npm run apk --prefix android
+          cp android/native/app/build/outputs/apk/debug/app-debug.apk Palmjacked-0.58.0-test.apk
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/apksigner" verify Palmjacked-0.58.0-test.apk
+          "$TOOLS/aapt" dump badging Palmjacked-0.58.0-test.apk > metadata.txt
+          grep "^package: name='com.ssi18.palmjacked.test058' versionCode='166' versionName='0.58.0'" metadata.txt
+          sha256sum Palmjacked-0.58.0-test.apk >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Palmjacked-0.58.0-test
+          path: Palmjacked-0.58.0-test.apk
+          if-no-files-found: error
+          retention-days: 14
