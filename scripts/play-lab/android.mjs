@@ -148,7 +148,7 @@ try {
   }
   async function attach() {
     const old = webview;
-    if (old) await Promise.race([old.waitForEvent('close').catch(() => {}), sleep(15000)]);
+    if (old) await Promise.race([new Promise(r => old.once('close', r)), sleep(15000)]);
     for (let i = 0; i < 60 && !adb('shell', 'cat', '/proc/net/unix').includes('webview_devtools_remote_'); i++) await sleep(1000);
     webview = await device.webView({ pkg, timeout: 60000 });
     page = await webview.page();
