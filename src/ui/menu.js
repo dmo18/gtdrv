@@ -24,6 +24,7 @@ import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
+import { ownedGuns, bonusOffered } from './offers.js';
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -212,7 +213,7 @@ const CSS = `
 .rw-menu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .rw-menu-stat { padding: 5px 10px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); min-height: 56px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
 .rw-menu-stat b { display: block; font-size: 20px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-.rw-menu-stat span { font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-menu-stat span { display: block; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; } /* wraps: a cut label hid what the number counts (ui-sweep) */
 @media (max-width: 700px) { .rw-menu-stat { padding: 5px 8px; } .rw-menu-stat b { font-size: 18px; } }
 .rw-menu ul { margin: 0 0 10px; padding-left: 24px; }
 .rw-menu li { margin-bottom: 6px; font-size: 16px; line-height: 1.4; }
@@ -238,6 +239,8 @@ const CSS = `
 .rw-menu-tile svg { grid-row: 1; grid-column: 1; width: 20px; height: 20px; stroke-width: 1.7; align-self: center; color: var(--ui-teal); }
 .rw-menu-tile b { grid-row: 1; grid-column: 2; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rw-menu-tile span { grid-row: 2; grid-column: 1 / -1; font-size: 16px; font-weight: 500; color: var(--rw-dim); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* narrow phones (568 to 640 wide): three tiles a row leave about 110 px, so names and lines step down a size instead of being cut (ui-sweep) */
+@media (max-width: 640px) { .rw-menu-tile b, .rw-menu-tile span { font-size: 14px; letter-spacing: 0; } .rw-menu-see .rw-menu-title { white-space: normal; font-size: 17px; line-height: 1.1; } }
 .rw-menu-tile[data-new="true"]::after { content: ""; position: absolute; right: 10px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--rw-accent-hi); box-shadow: 0 0 8px rgba(255,166,92,0.8); }
 .rw-menu-tile[data-key="true"] { background: rgba(255,143,107,0.08); box-shadow: inset 0 0 0 1px rgba(255,143,107,0.32); }
 .rw-menu-tile[data-key="true"] svg { color: var(--rw-accent-hi); }
@@ -254,7 +257,7 @@ const CSS = `
   .rw-menu .rw-menu-sounds { margin-bottom: 8px; row-gap: 2px; }
   .rw-menu-sounds li > div { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
   .rw-menu-sounds b { flex: 0 0 auto; }
-  .rw-menu-sounds span.rw-menu-note { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rw-menu-sounds span.rw-menu-note { min-width: 0; overflow-wrap: anywhere; } /* wraps rather than cut (ui-sweep) */
   .rw-lp-card { min-height: 60px; padding-top: 6px; padding-bottom: 6px; }
 }
 .rw-menu-stores .rw-ui-btn { min-width: 104px; }
@@ -264,8 +267,8 @@ const CSS = `
 }
 .rw-menu-hint svg { width: 22px; height: 22px; color: var(--ui-teal); }
 .rw-lp-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 2px 6px 2px 14px; margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--rw-fill); }
-.rw-lp-row > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.rw-lp-row > i { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--rw-dim); }
+.rw-lp-row > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; font-weight: 600; }
+.rw-lp-row > i { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; text-align: right; font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--rw-dim); } /* event names and targets wrap, not cut (ui-sweep 568x320) */
 .rw-lp-row .rw-menu-btn { flex: 0 0 auto; min-width: 84px; min-height: 48px; }
 .rw-lp-medal { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; background: rgba(255,255,255,0.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
 .rw-lp-gold { background: #ffd34d; } .rw-lp-silver { background: #d4dbe2; } .rw-lp-bronze { background: #c98a52; }
@@ -393,6 +396,8 @@ const STEER_CHOICES = [
 // Small line icons (24 by 24, 2 px stroke), static markup only.
 const ICON = {
   fuel: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 8h6"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  ammo: '<rect x="5" y="9" width="4" height="12" rx="1"/><rect x="15" y="9" width="4" height="12" rx="1"/><path d="M5 9l2-5 2 5M15 9l2-5 2 5M11 21V12h2v9"/>',
+  bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   resume: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stats: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -619,6 +624,12 @@ export function createMenu(root, game, economy) {
   };
 
   // ---------- Resume (the hub) ----------
+  const gunsTmp = [];
+  function ammoSub() {
+    let have = 0, max = 0;
+    for (const id of gunsTmp) { const v = game.ammo.view(id); have += v.rounds; max += v.max; }
+    return max > 0 && have >= max ? 'Full' : 'Refill';
+  }
   const storePins = () => (game.interiors && game.interiors.pins ? game.interiors.pins : []);
   const flagged = (k) => game.progress.medals['hint_' + k] === 'bronze';
   const flag = (k) => { if (!flagged(k)) { game.progress.medals['hint_' + k] = 'bronze'; game.events.emit('progress'); } };
@@ -682,6 +693,9 @@ export function createMenu(root, game, economy) {
     if (game.city && game.city.region && game.session && game.session.travelTo && canChooseMap(currentMap(), true)) tile('travel', 'Travel', 'Other areas', () => go('travel'));
     // The first two belong to Miami (the classic island has no garages or adventures).
     if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + ' percent', () => go('fuel'));
+    // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
+    if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
+    if (screens.has('bonus') && bonusOffered(game)) tile('bonus', 'Bonus', '+' + num(game.bonus.points) + ' pts', () => go('bonus'));
     if (miami && ex && ex.garagesTotal > 0 && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
     if (miami && ex && ex.adventuresTotal > 0 && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
     // The buy panel opens over the paused menu (systems/wallet.js); CLOSE comes back here.
@@ -1120,7 +1134,7 @@ export function createMenu(root, game, economy) {
     const mc = medalCounts(L), mh = medalCounts(L, here);
     add(num(L.flow[here] || 0), 'Best flow run here');
     add(num(bestFlow(L)), 'Best flow run');
-    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Gold, silver, bronze here');
+    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Medals here, G/S/B');
     add(mc.any + '', 'Event medals');
     add(num(L.totals.banked), 'Flow banked');
     add(L.best.tier > 1 ? 'x' + Math.round(L.best.tier) : '-', 'Top multiplier');

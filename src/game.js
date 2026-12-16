@@ -39,6 +39,7 @@ import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createAmmo } from './systems/ammo.js';
+import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
 import { planFronts } from './world/sbfronts.js';
@@ -921,6 +922,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---
   // A crash between two crafts: the event once per contact episode

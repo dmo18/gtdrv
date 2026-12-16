@@ -1,0 +1,59 @@
+name: UI sweep
+# Every menu and gameplay screen at the four phone sizes (scripts/ui-sweep.mjs)
+# and the full Coral Motors sweep (scripts/showroom-shots.mjs), one job per
+# size so they run side by side. Results: report.json per size, screenshots
+# and contact sheets as artifacts. A failed check fails its job.
+on:
+  push:
+    branches: ['claude/project-thread-h7cpwu', 'ui-sweep/**']
+    paths:
+      - '.github/workflows/ui-sweep.yml'
+      - 'scripts/ui-sweep*'
+      - 'scripts/showroom-*'
+      - 'src/ui/**'
+  workflow_dispatch:
+    inputs:
+      sizes:
+        description: Comma separated sizes (default all four)
+        default: '568x320,640x360,844x390,915x412'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['568x320', '640x360', '844x390', '915x412']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: pip install pillow==11.0.0
+      - name: Menus and gameplay screens
+        if: ${{ !inputs.sizes || contains(inputs.sizes, matrix.size) }}
+        run: node scripts/ui-sweep.mjs --sizes ${{ matrix.size }}
+      - name: Coral Motors
+        if: ${{ always() && (!inputs.sizes || contains(inputs.sizes, matrix.size)) }}
+        run: node scripts/showroom-shots.mjs --sizes ${{ matrix.size }}
+      - name: Contact sheets
+        if: always()
+        run: |
+          [ -f build/ui-sweep/report.json ] && python scripts/ui-sweep-sheet.py build/ui-sweep || true
+          [ -d build/showroom ] && python scripts/showroom-sheet.py build/showroom || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-sweep-${{ matrix.size }}
+          path: |
+            build/ui-sweep/
+            build/showroom/
+          retention-days: 14
