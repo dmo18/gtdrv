@@ -14,7 +14,8 @@ import { WEAPON_IDS } from './weapons.js';
 import { PAINTS, FINISHES, paintCode } from './custom.js';
 import { statRows } from './carcard.js';
 import {
-  PRICES, priceOf, isFree, carKey, outfitKey, weaponKey, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  UNLISTED,
 } from './wallet.js';
 
 export const SHOP_IDS = ['showroom', 'gear', 'clothing'];
@@ -31,7 +32,7 @@ export const ARMOR_SOLD = false; // see the note at the top
 export const CAR_PAINTS = PAINTS.slice(0, 12);
 
 // Cars on sale, cheapest first: every `car-` price in the wallet table.
-export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-')).map((k) => k.slice(4))
+export const CAR_IDS = Object.keys(PRICES).filter((k) => k.startsWith('car-') && !UNLISTED.includes(k)).map((k) => k.slice(4))
   .filter((id) => Object.prototype.hasOwnProperty.call(VEHICLE_SPECS, id))
   .sort((a, b) => PRICES[carKey(a)] - PRICES[carKey(b)] || (a < b ? -1 : 1));
 // Cars on show but never sold: earned in South Beach (adventures and story),
@@ -91,7 +92,8 @@ const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 /** Everything a shop sells: [{ key, id, name, price }]. */
 export function shopItems(shopId) {
-  if (shopId === 'showroom') return SHOWROOM_IDS.map((id) => ({ key: carKey(id), id, name: VEHICLE_SPECS[id].label, price: priceOf(carKey(id)) }));
+  // Earned cars are shown, never sold here (price 0): their points and video unlock is the premium screen's (core/wallet.js PREMIUM).
+  if (shopId === 'showroom') return SHOWROOM_IDS.map((id) => ({ key: carKey(id), id, name: VEHICLE_SPECS[id].label, price: CAR_IDS.includes(id) ? priceOf(carKey(id)) : 0 }));
   if (shopId === 'clothing') return OUTFITS.map((o) => ({ key: outfitKey(o.id), id: o.id, name: o.name, price: priceOf(outfitKey(o.id)) }));
   if (shopId === 'gear') return WEAPON_IDS.filter((id) => !isFree(weaponKey(id))).map((id) => ({ key: weaponKey(id), id, name: id, price: priceOf(weaponKey(id)) }));
   return [];
@@ -163,7 +165,9 @@ export function carStatus(w, total, id, offer = null) {
   const key = carKey(id);
   const o = typeof offer === 'function' ? offer(key) : null;
   if (o && typeof o.state === 'string') {
-    const st = o.state === 'owned' || o.state === 'free' ? ST_OWNED : o.state === 'affordable' ? ST_AFFORD : o.state === 'short' ? ST_SHORT : ST_LOCKED;
+    let st = o.state === 'owned' || o.state === 'free' ? ST_OWNED : o.state === 'affordable' ? ST_AFFORD : o.state === 'short' ? ST_SHORT : ST_LOCKED;
+    // An earned car is never sold in the showroom, even when the economy can sell it elsewhere.
+    if (st !== ST_OWNED && !CAR_IDS.includes(id)) return { status: ST_LOCKED, short: 0, lock: st === ST_LOCKED ? String(o.lock || EARNED_TEXT) : EARNED_TEXT };
     return { status: st, short: st === ST_SHORT ? Math.max(0, Math.ceil(+o.short || 0)) : 0, lock: st === ST_LOCKED ? String(o.lock || EARNED_TEXT) : '' };
   }
   if (owns(w, key)) return { status: ST_OWNED, short: 0, lock: '' };

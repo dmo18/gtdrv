@@ -116,14 +116,17 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   assert.equal(v.paints.length, 12);
   v = panelView('showroom', w, 0, 'compact', 2);
   assert.equal(v.action.enabled, true);
-  assert.match(v.action.label, /^BUY 6,000$/);
+  assert.match(v.action.label, /^BUY 7,000$/);
   assert.match(v.message, /Taxi yellow/);
-  const poor = { ...defaultWallet(), grant: 5000 };
+  const poor = { ...defaultWallet(), grant: 2000 };
   v = panelView('showroom', poor, 0, 'compact', 0);
   assert.equal(v.action.enabled, false);
-  assert.match(v.message, /^1,000 more points for the /);
+  assert.ok(v.message.startsWith((PRICES['car-compact'] - poor.grant).toLocaleString('en-US') + ' more points for the '), v.message);
   // Every car is out of reach (short or locked) except the three starter cars, owned from the start (launch plan 2).
   assert.ok(v.lines.every((l) => l.poor || l.status === ST_LOCKED || isFree(carKey(l.id))));
+  // Earned cars stay earned-only here, even with the economy's offer (their unlock is the premium screen's).
+  const sell = () => ({ state: 'short', short: 1 });
+  for (const id of EARNED_CARS) assert.equal(carStatus(poor, 0, id, sell).status, ST_LOCKED, id);
   for (const id of ['sedan', 'suv', 'pickup']) assert.equal(v.lines.find((l) => l.id === id).state, 'OWNED', id);
   carDeal(w, 0, 'compact', 0);
   v = panelView('showroom', w, 0, 'compact', 0);

@@ -1,0 +1,51 @@
+{
+  "region": "south-beach",
+  "seed": 3,
+  "minutes": 10,
+  "styles": [
+    {
+      "style": "cruise",
+      "banked": 1012,
+      "pending": 0,
+      "simS": 600,
+      "m": 5527,
+      "fuelUsed": 34.57,
+      "recovers": 0,
+      "wantedS": 73,
+      "maxWanted": 3,
+      "by": {
+        "Lost the police": 500
+      },
+      "done": "",
+      "pointsPerMin": 101,
+      "km": 5.53,
+      "avgSpeed": 9.2,
+      "fuelPerMin": 3.46,
+      "tankMinutes": 28.9,
+      "errors": []
+    },
+    {
+      "style": "spirited",
+      "banked": 8386,
+      "pending": 0,
+      "simS": 600,
+      "m": 8853,
+      "fuelUsed": 55.43,
+      "recovers": 0,
+      "wantedS": 408,
+      "maxWanted": 5,
+      "by": {
+        "Roadblock run": 2500,
+        "Near miss": 300,
+        "Lost the police": 1000
+      },
+      "done": "",
+      "pointsPerMin": 839,
+      "km": 8.85,
+      "avgSpeed": 14.8,
+      "fuelPerMin": 5.54,
+      "tankMinutes": 18,
+      "errors": []
+    }
+  ]
+}

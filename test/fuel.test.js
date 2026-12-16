@@ -25,11 +25,14 @@ const DT = 1 / 60;
 test('fuel: a full reserve covers the pilot range; parking costs almost nothing', () => {
   const f = defaultFuel();
   assert.equal(f.level, FUEL_MAX);
-  // 15 m/s, normal South Beach driving: about 18 minutes to empty
-  let steps = 0;
-  while (!isEmpty(f) && steps < 60 * 60 * 60) { burn(f, 15 * DT, DT, true); steps++; }
-  const minutes = steps * DT / 60;
-  assert.ok(minutes > 15 && minutes < 20, 'full reserve lasted ' + minutes.toFixed(1) + ' min');
+  // Measured South Beach driving (docs/ECONOMY.md): cruising 550 m a minute, driven hard 780.
+  for (const [mPerMin, lo, hi] of [[550, 20, 23], [780, 14.5, 16.5]]) {
+    const r = defaultFuel();
+    let steps = 0;
+    while (!isEmpty(r) && steps < 60 * 60 * 60) { burn(r, mPerMin / 60 * DT, DT, true); steps++; }
+    const minutes = steps * DT / 60;
+    assert.ok(minutes > lo && minutes < hi, mPerMin + ' m a minute: a full reserve lasted ' + minutes.toFixed(1) + ' min');
+  }
   // a teleport-sized jump is not driving
   const g = defaultFuel();
   burn(g, 500, DT, true);
@@ -38,7 +41,7 @@ test('fuel: a full reserve covers the pilot range; parking costs almost nothing'
   const h = defaultFuel();
   for (let i = 0; i < 3600; i++) burn(h, 0, DT, true);
   assert.ok(h.level > FUEL_MAX - 2);
-  assert.equal(FULL_RANGE_M, 16000);
+  assert.equal(FULL_RANGE_M, 12000);
 });
 
 test('fuel: hostile saves read as a full reserve; an older save without fuel loads full', () => {
@@ -59,7 +62,7 @@ test('fuel: low marks, the refill price, and the free emergency can with its coo
   assert.equal(crossedLow(24, 23), 0);
   const f = { level: 0, canT: 0 };
   assert.equal(refillPrice({ level: FUEL_MAX }), 0);
-  assert.equal(refillPrice(f), 3000);
+  assert.equal(refillPrice(f), 500);
   assert.equal(canReady(f), true);
   assert.equal(useCan(f), true);
   assert.equal(f.level, EMERGENCY_FILL);
@@ -81,7 +84,7 @@ test('rewarded: one grant per completed video; cancel and failure grant nothing;
   assert.equal(grants, 1);
   assert.deepEqual([ledger.granted, ledger.canceled, ledger.failed], [1, 1, 1]);
   assert.equal(await watchForReward(ledger, ads, 'fuel-refill', grant, true), AD_OFF, 'blocked: testing profile or wanted');
-  assert.equal(await watchForReward(ledger, ads, 'nitro', grant), AD_OFF, 'unknown placement');
+  assert.equal(await watchForReward(ledger, ads, 'bogus', grant), AD_OFF, 'unknown placement');
   assert.equal(await watchForReward(ledger, createNoAds(), 'fuel-refill', grant), AD_OFF, 'the shipped game has no ads');
   assert.equal(ads.shown.length, 3);
   // one at a time
@@ -124,9 +127,9 @@ test('fuel system: one reserve for every car, stolen or not; empty limps; points
   const g = fakeGame();
   const a = { kind: 'car', x: 0, z: 0, px: 0, pz: 0 }, b = { kind: 'car', x: 0, z: 0, px: 0, pz: 0 };
   g.player.vehicle = a;
-  drive(g, a, 0.25, 60 * 60); // a minute at 15 m/s
+  drive(g, a, 0.25, 60 * 60); // a minute at 15 m/s: 900 m of a 12 km reserve
   const afterA = g.fuel.level;
-  assert.ok(afterA < FUEL_MAX - 4 && afterA > FUEL_MAX - 7, String(afterA));
+  assert.ok(afterA < FUEL_MAX - 6.5 && afterA > FUEL_MAX - 8.5, String(afterA));
   // a different (stolen) car does not come with its own tank
   g.player.vehicle = b;
   drive(g, b, 0, 1);

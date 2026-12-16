@@ -1,0 +1,43 @@
+# Measured earning rates (docs/ECONOMY.md): the real game drives South Beach
+# for 4 seeds, then the model adds the activities. Deterministic per build.
+# Runs when the economy code or this file changes on a claude/ or
+# south-beach/ branch, or by hand. Non-blocking: it reports, it does not gate.
+name: Economy earning rates
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'south-beach/**']
+    paths:
+      - '.github/workflows/economy-rates.yml'
+      - 'scripts/earn-rate.mjs'
+      - 'scripts/earn-model.mjs'
+      - 'src/core/wallet.js'
+      - 'src/core/fuel.js'
+permissions:
+  contents: read
+jobs:
+  rates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Drive 4 seeds in the real game
+        run: |
+          mkdir -p econ
+          node scripts/earn-rate.mjs --seed 1 --json econ/drive-seed1.json > econ/build.log
+          for s in 2 3 4; do node scripts/earn-rate.mjs --seed $s --no-build --json econ/drive-seed$s.json >> econ/build.log; done
+      - name: Model and summary
+        run: |
+          node scripts/earn-model.mjs --rates econ/drive-seed1.json,econ/drive-seed2.json,econ/drive-seed3.json,econ/drive-seed4.json --json econ/model.json --md econ/model.md > /dev/null
+          cat econ/model.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: economy-rates
+          path: econ/

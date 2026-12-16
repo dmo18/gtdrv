@@ -28,7 +28,7 @@ import { setDamageRule, getDamageRule, createVehicle } from '../entities/vehicle
 import { createEvents } from '../core/events.js';
 import { createCollisionWorld } from '../world/collision.js';
 import {
-  RULES, WEAPONS, MOUNTS, createArms, nextWeapon, selectWeapon, startReload, reloadRefusal, stepArms, tryUse, USE_NO, USE_LAST,
+  RULES, WEAPONS, MOUNTS, createArms, nextWeapon, selectWeapon, startReload, reloadRefusal, stepArms, tryUse, USE_NO, USE_LAST, OUT_OF_AMMO,
   isThrown, createCraftArms, mountFor, stepCraftArms, tryMount,
 } from '../core/weapons.js';
 import { MINE_MAX, MINE_LINK, mineBlast, mineRadius, mineScale, mineSafe, clusterMines } from '../core/mines.js';
@@ -1328,6 +1328,15 @@ export function createCombat(game, { seed = 23023 } = {}) {
     const r = tryUse(arms, id);
     if (r === USE_NO) {
       if (arms.reloading && !was) emitReload(actor, id);
+      else if (arms.reserve && arms.reserve[id] === 0 && !(arms.mag[id] > 0 && w.mag > 1) && !(arms.cool > 0)) {
+        // The player's reserve is empty (core/ammo.js): a click and a line, twice a second at most.
+        arms.cool = 0.5;
+        const e = EV.empty;
+        e.actor = actor;
+        e.weapon = id;
+        emit(game, 'empty');
+        if (game.hud && game.hud.toast) game.hud.toast(w.name + ': ' + OUT_OF_AMMO, 2, 'info');
+      }
       return false;
     }
     if (r === USE_LAST) {
