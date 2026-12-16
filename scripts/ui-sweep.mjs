@@ -51,6 +51,7 @@ const check = (ok, label, detail = '') => {
 function audit({ sel, min }) {
   const root = document.querySelector(sel);
   if (!root) return { missing: true };
+  { const r = root.getBoundingClientRect(); const cs = getComputedStyle(root); if (cs.display === 'none' || cs.visibility === 'hidden' || r.width < 1 || r.height < 1) return { missing: true }; }
   const W = innerWidth, H = innerHeight;
   const shown = (e) => {
     for (let p = e; p && p !== document.documentElement; p = p.parentElement) {
@@ -116,11 +117,12 @@ async function view(page, w, h, id, sel, setup, opts = {}) {
   }
   await page.waitForTimeout(opts.wait ?? 350);
   const file = `${w}x${h}-${String(report.views.length % 1000).padStart(3, '0')}-${id}.jpg`;
-  await page.screenshot({ path: `${out}/${file}`, type: 'jpeg', quality: 78 });
+  // Open animations jump to their end: a slow runner otherwise shoots a panel still at opacity 0 (CI 568x320, Weapons and Tuning).
+  await page.screenshot({ path: `${out}/${file}`, type: 'jpeg', quality: 78, animations: 'disabled' });
   const a = await page.evaluate(audit, { sel, min: MIN_TARGET });
   const v = { size: `${w}x${h}`, id, file, ...a };
   report.views.push(v);
-  if (a.missing) { check(false, `${w}x${h} ${id}: ${sel} shown`); return v; }
+  if (a.missing) { check(false, `${w}x${h} ${id}: ${sel} shown (present and visible)`); return v; }
   const allow = opts.allowClipped || [];
   const clipped = a.clipped.filter((c) => !allow.some((p) => c.startsWith(p)));
   const small = a.small.filter((c) => !(opts.allowSmall || []).some((p) => c.startsWith(p)));
