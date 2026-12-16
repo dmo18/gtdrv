@@ -5,7 +5,13 @@
 // from the car before), and the car delivered is the same spec in the same
 // paint. Writes build/showroom/<w>x<h>-*.jpg and build/showroom/report.json;
 // scripts/showroom-sheet.py makes the contact sheet. Exits non-zero on a
-// failed check. Usage: node scripts/showroom-shots.mjs [--sizes 915x412,640x360]
+// failed check. v0.58 adds: the four phone sizes by default, a wallet with
+// some cars owned, some short and the earned ones locked (each tile's badge
+// must match its status), a finish per car (delivered car = paint + finish),
+// clipped text on tiles and the detail line, repeated browsing with resource
+// counts (geometries and textures back to where they were), and the fuel
+// gauge at four levels on the street (a stand-in game.fuel with the economy's
+// view() shape). Usage: node scripts/showroom-shots.mjs [--sizes 915x412,640x360] [--quick]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { buildGame, serve } from './build.mjs';
@@ -17,8 +23,9 @@ try {
   ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
 }
 const ai = process.argv.indexOf('--sizes');
-const sizes = (ai > 0 ? process.argv[ai + 1] : '915x412,640x360').split(',').map((s) => s.split('x').map(Number));
+const sizes = (ai > 0 ? process.argv[ai + 1] : '568x320,640x360,844x390,915x412').split(',').map((s) => s.split('x').map(Number));
 const out = 'build/showroom';
+const quick = process.argv.includes('--quick'); // every fourth car up close (the checks per car are the same)
 mkdirSync(out, { recursive: true });
 await buildGame();
 const server = await serve(0);
@@ -54,6 +61,13 @@ try {
     });
     check(entered, `${w}x${h}: Coral Motors opens`);
     if (!entered) { await page.close(); continue; }
+    // A player part way in: the cheap cars owned, 9,000 points to spend (so some cars are short), the earned ones locked.
+    await page.evaluate(() => {
+      const g = window.__rw, wl = g.progress.wallet;
+      wl.grant = 9000; wl.spent = 0; wl.owned = wl.owned.filter((k) => !k.startsWith('car-')).concat(['car-compact', 'car-midsize']);
+      if (g.progress.score) g.progress.score.total = 0;
+      g.interiors.closePanel(); g.interiors.openPanel();
+    });
     await page.waitForTimeout(2500); // the tile pictures draw a few per frame
     const ids = await page.evaluate(() => [...document.querySelectorAll('.rw-store-item[data-item]')].map((b) => b.dataset.item));
     report.sizes.push({ w, h, cars: ids.length });
@@ -65,6 +79,24 @@ try {
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${out}/${w}x${h}-grid-${p + 1}.jpg`, type: 'jpeg', quality: 82 });
     }
+    // Each tile's badge says its status, and no tile text is cut off.
+    const tiles = await page.evaluate(() => [...document.querySelectorAll('.rw-store-item[data-item]')].map((b) => ({
+      id: b.dataset.item, st: (b.className.match(/rw-st-(\w+)/) || [])[1] || '', tag: b.querySelector('.rw-store-tag')?.textContent || '',
+      cut: [...b.querySelectorAll('span, small')].some((e) => e.scrollWidth > e.clientWidth + 1),
+    })));
+    const want = (t) => (['compact', 'midsize'].includes(t.id) ? 'owned' : ['sunchaser', 'tidewinder', 'nightheron'].includes(t.id) ? 'locked' : null);
+    const badBadge = tiles.filter((t) => (want(t) && t.st !== want(t)) || !t.st || (t.st === 'owned' && t.tag !== 'Owned') || (t.st === 'locked' && t.tag !== 'Locked') || (/afford|short/.test(t.st) && !/pts$/.test(t.tag)));
+    check(!badBadge.length, `${w}x${h}: every tile shows its status (${badBadge.map((t) => t.id + ':' + t.st + ':' + t.tag).join(', ')})`);
+    check(tiles.some((t) => t.st === 'afford') && tiles.some((t) => t.st === 'short'), `${w}x${h}: owned, can buy, short and locked all on show`);
+    const cutTiles = tiles.filter((t) => t.cut).map((t) => t.id);
+    check(!cutTiles.length, `${w}x${h}: no tile text cut off (${cutTiles.join(', ')})`);
+    report.sizes[report.sizes.length - 1].status = Object.fromEntries(tiles.map((t) => [t.id, t.st]));
+    await page.evaluate(() => { const g = document.querySelector('.rw-store-grid'); g.scrollTop = 0; });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${out}/${w}x${h}-grid.jpg`, type: 'jpeg', quality: 82 });
+    // Enough points for everything from here on: every car (but the earned ones) is bought and delivered.
+    await page.evaluate(() => { window.__rw.progress.wallet.grant = 100000000; });
+    const mem0 = await page.evaluate(() => { const m = window.__rw.renderer.info.memory; return [m.geometries, m.textures]; });
     const blankTiles = await page.evaluate((f) => {
       const fill = new Function('return ' + f)();
       return [...document.querySelectorAll('canvas[data-pic]')].filter((c) => fill(`canvas[data-pic="${c.dataset.pic}"]`) < 0.05).map((c) => c.dataset.pic);
@@ -72,32 +104,85 @@ try {
     check(!blankTiles.length, `${w}x${h}: every tile has a picture (${blankTiles.join(', ')})`);
     let prevSum = -1;
     for (let i = 0; i < ids.length; i++) {
-      const id = ids[i], paint = i % 12;
-      await page.evaluate(([car, p]) => { const it = window.__rw.interiors; it.back(); it.pick(car); it.pickPaint(p); }, [id, paint]);
+      const id = ids[i], paint = i % 12, finish = i % 4;
+      if (quick && i % 4 && !['sunchaser', 'keyrunner', 'ember-428'].includes(id)) continue;
+      await page.evaluate(([car, p, f]) => { const it = window.__rw.interiors; it.back(); it.pick(car); it.pickPaint(p); it.pickFinish(f); }, [id, paint, finish]);
       await page.waitForTimeout(900);
       const r = await page.evaluate(([car, f]) => {
         const it = window.__rw.interiors, fill = new Function('return ' + f)();
         const big = document.querySelector('canvas.rw-store-big');
         let sum = 0;
         if (big) { const d = big.getContext('2d').getImageData(0, 0, big.width, big.height).data; for (let k = 0; k < d.length; k += 16) sum = (sum * 31 + d[k]) >>> 0; }
-        const clipped = [...document.querySelectorAll('.rw-store-stats small')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
-        return { clipped, card: document.querySelector('.rw-store-item.rw-pick')?.dataset.item, bigFill: fill('canvas.rw-store-big'), bigSum: sum, picsDrawn: it.picsDrawn, car };
+        const clipped = [...document.querySelectorAll('.rw-store-stats small, .rw-store-stats span, .rw-store-dname b, .rw-store-finish, .rw-store-dsub span, .rw-store-dsub b')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
+        // BUY and BACK fully on screen, and the status line shown.
+        const off = ['.rw-store-buy', '.rw-store-back', '.rw-store-dsub'].filter((q) => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return !b || b.height < 1 || b.bottom > innerHeight || b.top < 0; });
+        // The paints never run into the right pane, and the foot stays inside the panel.
+        const pr = document.querySelector('.rw-store-paints').getBoundingClientRect(), dr = document.querySelector('.rw-store-dr').getBoundingClientRect();
+        const fb = document.querySelector('.rw-store-dfoot').getBoundingClientRect();
+        if (pr.right > dr.left + 1) off.push('paints over the right pane');
+        if (fb.bottom > dr.bottom + 1) off.push('foot below the panel');
+        return { off, clipped, card: document.querySelector('.rw-store-item.rw-pick')?.dataset.item, bigFill: fill('canvas.rw-store-big'), bigSum: sum, picsDrawn: it.picsDrawn, car };
       }, [id, filled.toString()]);
       await page.screenshot({ path: `${out}/${w}x${h}-car-${String(i + 1).padStart(2, '0')}-${id}.jpg`, type: 'jpeg', quality: 82 });
-      const buy = await page.evaluate(([car, p]) => {
-        const g = window.__rw, rr = g.interiors.buyCar(car, p);
+      const buy = await page.evaluate(([car, p, f]) => {
+        const g = window.__rw, rr = g.interiors.buyCar(car, p, f);
         const v = rr && rr.vehicle;
-        return { result: rr && rr.result, color: rr && rr.color, spec: v ? v.spec.id : '', vcolor: v ? v.color : null };
-      }, [id, paint]);
+        const rec = v && g.garage ? g.garage.find((e) => e.vehicle === v) : null;
+        return { result: rr && rr.result, color: rr && rr.color, spec: v ? v.spec.id : '', vcolor: v ? v.color : null, gcolor: rec ? rec.color : null };
+      }, [id, paint, finish]);
       await page.evaluate(() => { const it = window.__rw.interiors; if (it.panel && it.panel.hideHowTo) it.panel.hideHowTo(); });
       const row = { size: `${w}x${h}`, id, paint, ...r, ...buy };
       report.cars.push(row);
+      check(r.off.length === 0, `${w}x${h} ${id}: BUY, BACK and the status line on screen (${r.off.join(', ')})`);
       check(r.clipped.length === 0, `${w}x${h} ${id}: stats fit ${r.clipped.join(", ")}`);
       check(r.card === id && r.bigSum !== prevSum, `${w}x${h} ${id}: big picture is this car, not the one before (${r.card})`);
       check(r.bigFill < 0 || r.bigFill > 0.05, `${w}x${h} ${id}: big picture drawn (${r.bigFill.toFixed(3)})`);
       check(!buy.spec || (buy.spec === id && (buy.vcolor == null || buy.vcolor === buy.color)), `${w}x${h} ${id}: delivered car matches (${buy.spec} ${buy.vcolor} vs ${buy.color})`);
+      check(!buy.spec || buy.gcolor == null || buy.gcolor === buy.color, `${w}x${h} ${id}: garage keeps the paint and finish (${buy.gcolor} vs ${buy.color})`);
+      const earned = ['sunchaser', 'tidewinder', 'nightheron'].includes(id);
+      check(earned ? !buy.spec : !!buy.spec, `${w}x${h} ${id}: ${earned ? 'earned car is not sold' : 'bought car is delivered'} (${buy.result})`);
       prevSum = r.bigSum;
     }
+    // Repeated browsing: close, open and page through the cars three times; geometries and textures come back down.
+    const mem = await page.evaluate(async (cars) => {
+      const g = window.__rw, it = g.interiors, m = g.renderer.info.memory, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const at = [];
+      for (let k = 0; k < 3; k++) {
+        it.closePanel(); await wait(100);
+        at.push([m.geometries, m.textures]);
+        it.openPanel();
+        for (const c of cars) { it.back(); it.pick(c); await wait(60); }
+        it.back();
+      }
+      it.closePanel(); await wait(200);
+      at.push([m.geometries, m.textures]);
+      return at;
+    }, ids.slice(0, 8));
+    report.sizes[report.sizes.length - 1].memory = { before: mem0, closed: mem };
+    // The first pass loads each car's model once (the shared model cache, kept for the street);
+    // from then on a pass must leave nothing behind.
+    const [g1, t1] = mem[1], [gN, tN] = mem[mem.length - 1];
+    check(gN <= g1 && tN <= t1, `${w}x${h}: repeated browsing frees its pictures (after warm-up: geometries ${g1} -> ${gN}, textures ${t1} -> ${tN})`);
+    // The fuel gauge on the street (a stand-in reserve with the economy's view() shape), at four levels.
+    await page.evaluate(() => { const g = window.__rw; g.interiors.closePanel(); g.interiors.leave(); });
+    await page.waitForTimeout(600);
+    const inCar = await page.evaluate(() => {
+      const g = window.__rw, v = g.interiors.lastCar;
+      if (v && !g.player.vehicle && g.enterVehicle) g.enterVehicle(v);
+      return !!g.player.vehicle;
+    });
+    for (const pct of [82, 22, 7, 0]) {
+      await page.evaluate((p) => {
+        const g = window.__rw;
+        const V = { percent: p, low: p <= 25, critical: p <= 10, empty: p <= 0, price: 0, affordable: true, video: { offered: false, left: 0, waitS: 0 }, can: { ready: p <= 0, waitS: 0, fill: 25 } };
+        g.fuel = Object.assign(g.fuel || {}, { view: () => V });
+      }, pct);
+      await page.waitForTimeout(700);
+      const fg = await page.evaluate(() => { const e = document.querySelector('[data-role="fuel-gauge"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { shown: getComputedStyle(e).display !== 'none' && r.width > 0, text: e.querySelector('span').textContent, cls: e.className, r: [r.x, r.y, r.width, r.height].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1 }; });
+      if (inCar) check(!!fg && fg.shown && !fg.cut && fg.text === (pct ? pct + '%' : 'EMPTY'), `${w}x${h}: fuel gauge ${pct}% (${JSON.stringify(fg)})`);
+      await page.screenshot({ path: `${out}/${w}x${h}-fuel-${pct}.jpg`, type: 'jpeg', quality: 82 });
+    }
+    check(inCar, `${w}x${h}: in a car for the fuel gauge`);
     check(!errors.length, `${w}x${h}: no page errors (${errors.slice(0, 3).join('; ')})`);
     await page.close();
   }

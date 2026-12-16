@@ -66,7 +66,9 @@ test('craft sessions: spec ids, colors and health are validated', () => {
   assert.ok(Number.isInteger(c.color) && c.color >= 0 && c.color <= 0xffffff, 'a bad color falls back to a spec color');
   assert.equal(sanitizeCraft({ spec: 'sedan', color: 1.5 }).color !== 1.5, true);
   assert.equal(sanitizeCraft({ spec: 'sedan', color: -1 }).color !== -1, true);
-  assert.equal(sanitizeCraft({ spec: 'sedan', color: 0x1000000 }).color !== 0x1000000, true);
+  assert.equal(sanitizeCraft({ spec: 'sedan', color: 0x80000000 }).color !== 0x80000000, true);
+  // A showroom paint code (color plus finish, core/custom.js paintCode) survives a reload whole.
+  assert.equal(sanitizeCraft({ spec: 'sedan', color: 0x216877f }).color, 0x216877f);
   assert.equal(sanitizeCraft({ spec: 'sedan', health: -5 }).health, 0.05, 'a nearly dead craft is not a zero health craft');
   assert.equal(sanitizeCraft({ spec: 'sedan', health: NaN }).health, 1);
   assert.equal(sanitizeCraft({ spec: 'sedan', health: '0.2' }).health, 1);
