@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive); empty runs all'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned); empty runs all'
         required: false
         default: ''
   push:
@@ -126,8 +126,31 @@ jobs:
           name: south-beach-startup
           path: dist/regions/
           retention-days: 14
+  pinned:
+    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',pinned,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: 200 pinned cars, 60 s, then released and swept
+        run: |
+          mkdir -p pinned-results
+          set -o pipefail
+          node scripts/pinned-stress.mjs --cars 200 --seconds 60 --json pinned-results/pinned.json | tee pinned-results/pinned.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pinned-stress
+          path: pinned-results/
+          retention-days: 14
   summary:
-    needs: [profile, roads, traffic, first-drive]
+    needs: [profile, roads, traffic, first-drive, pinned]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -141,4 +164,5 @@ jobs:
             echo '| Road audit | ${{ needs.roads.result }} |'
             echo '| Traffic (two routes) | ${{ needs.traffic.result }} |'
             echo '| First drive | ${{ needs.first-drive.result }} |'
+            echo '| 200 pinned cars | ${{ needs.pinned.result }} |'
           } >> "$GITHUB_STEP_SUMMARY"
