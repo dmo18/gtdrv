@@ -17,3 +17,4 @@ Short state file so work survives a context reset. Newest first.
   candidates (compact, sedan, sports, muscle, pickup, police, sunchaser, tidewinder, suv) from run 49710927239.
   Showroom job on 06c6ac3 (run 49711937327) passed at 915x412 and 640x360.
 - 04:40 UTC: compare run 49716257411 failed: promote.mjs dropped the first id when --approved was absent (argv index ap+1 = 0). Fixed; rerun.
+- 05:30 UTC: compare run 49720038604: 54 of 108 candidate shots (all at 13h) drew the procedural stand-in before the model loaded; some production shots too. gameplay.mjs now waits for the car's own model before shooting. Rerun.

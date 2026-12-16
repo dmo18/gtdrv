@@ -220,6 +220,14 @@ if (process.argv.includes('--mixed')) {
     for (const c of cars) {
       const spot = { x: at.x, z: at.z, heading: at.heading };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
+      // Models load asynchronously (a chunk and a worker reduction): wait until
+      // the car's own model draws, so neither side of a comparison is the
+      // procedural stand-in (up to 15 s, then the shot records what drew).
+      for (let t = 0; t < 60; t++) {
+        const src = await page.evaluate(() => { window.__lab.level('near'); return window.__lab.draw()[0].source; });
+        if (src !== 'procedural') break;
+        await page.waitForTimeout(250);
+      }
       for (const level of list('levels', 'near,medium,distant')) {
         const views = level === 'medium' || level === 'distant' ? [level] : list('views', 'front,rear,side,drive');
         for (const view of views) {
