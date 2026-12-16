@@ -1671,6 +1671,7 @@ export function buildRealCity(city, collision, opts = {}) {
     lotSrc = null;
     // The old lots' layer goes, the new lots' layer comes in.
     lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);
+    applyCacheLimits();
     buildFar();
   }
   // Trees back in the tiles' own meshes (a renderer without multi-draw):
@@ -1686,7 +1687,20 @@ export function buildRealCity(city, collision, opts = {}) {
     flush({ position: lastCam });
   }
   ud.trees = trees;
-  ud.stream = { update, prime, flush, reset, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
+  // The lot caches' limits by graphics tier (graphics.js applyQuality,
+  // core/tiers.js lotDress and lotShapes; 0 = the defaults).
+  const cacheLimits = { dress: 0, shapes: 0, keepR: 0 };
+  function applyCacheLimits() {
+    if (lotLayer.cache && lotLayer.cache.setMax) lotLayer.cache.setMax(cacheLimits.dress);
+    if (lotLayer.setKeep) lotLayer.setKeep(cacheLimits.shapes || LOT_KEEP_SHAPES, cacheLimits.keepR);
+  }
+  function setCacheLimits(o) {
+    cacheLimits.dress = o && o.dress > 0 ? o.dress : 0;
+    cacheLimits.shapes = o && o.shapes > 0 ? o.shapes : 0;
+    cacheLimits.keepR = o && o.keepR > 0 ? o.keepR : 0;
+    applyCacheLimits();
+  }
+  ud.stream = { update, prime, flush, reset, setCacheLimits, cacheLimits: () => cacheLimits, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
 
   // Start: the tiles round the spawn point. opts.startNear: only those
   // within this distance (m; a negative one: none, the caller builds

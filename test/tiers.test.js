@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TIERS, TIER_NAMES, tierName, tierFor } from '../src/core/tiers.js';
 import { PED_ACTS, PED_ACT_LIST, isPedAct } from '../src/core/pedpose.js';
 
-const KEYS = ['calls', 'triangles', 'programs', 'shadows', 'bloom', 'neonGlow', 'trafficAlive', 'carsLod0', 'peopleAlive', 'peopleSkinned', 'litNeonSigns', 'textureCap'];
+const KEYS = ['calls', 'triangles', 'programs', 'shadows', 'bloom', 'neonGlow', 'trafficAlive', 'carsLod0', 'peopleAlive', 'peopleSkinned', 'litNeonSigns', 'textureCap', 'lotDress', 'lotShapes'];
 
 test('tiers table has the same shape in every tier', () => {
   assert.deepEqual([...TIER_NAMES], ['Low', 'Normal', 'High']);

@@ -30,8 +30,22 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || String(e))))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
+const tLoad = Date.now();
 await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 180000 });
+const startupMs = Date.now() - tLoad;
+// Cache comparisons (south-beach-heap.yml, suite caches): SOAK_QUALITY sets
+// the graphics tier (0.75 Low, 1 Normal: the original baseline), and
+// SOAK_CACHE="dress,shapes[,keepR]" overrides the lot cache limits after it.
+const soakQuality = Number(process.env.SOAK_QUALITY) || 0;
+const soakCache = (process.env.SOAK_CACHE || '').split(',').map(Number).filter((n) => n > 0);
+const cacheConfig = await page.evaluate(([q, c]) => {
+  const g = window.__rw;
+  if (q > 0) { g.quality = q; if (g.graphics && 'adaptive' in g.graphics) g.graphics.adaptive = false; g.draw(1, 1 / 60); }
+  const st = g.cityMesh && g.cityMesh.userData.stream;
+  if (st && st.setCacheLimits && c.length >= 2) st.setCacheLimits({ dress: c[0], shapes: c[1], keepR: c[2] || 0 });
+  return { quality: g.quality, limits: st && st.cacheLimits ? { ...st.cacheLimits() } : null };
+}, [soakQuality, soakCache]);
 
 // The in-page driver: run(n) steps n times, drawing every `drawEvery`
 // steps; exceptions are kept with their stacks (and the step carries on so
@@ -63,13 +77,23 @@ await page.evaluate((drawEvery) => {
     for (const v of g.vehicles) if (v.soakSpawned && v !== g.player.vehicle && v.home && v.home.craft === v) v.home = null;
   };
   let k = 0;
+  // Step and draw times since the last heap sample (LAB_FRAMES): a frame is
+  // the steps between two draws plus the draw (software GPU: compare
+  // configurations, not against a phone budget).
+  const fr = (window.__soakFrames = { n: 0, sum: 0, worst: 0, over33: 0, stepSum: 0, steps: 0, stepWorst: 0, acc: 0 });
   window.__soakRun = (n) => {
     for (let i = 0; i < n; i++) {
       // Weave a little so the car does not just hit the first wall.
       src.steer = Math.sin(g.time * 0.7) * 0.35;
+      const t0 = performance.now();
       try { g.step(1 / 60); } catch (e) { keep('step', e); }
+      const t1 = performance.now(), sm = t1 - t0;
+      fr.steps++; fr.stepSum += sm; if (sm > fr.stepWorst) fr.stepWorst = sm;
+      fr.acc += sm;
       if (++k % drawEvery === 0) {
         try { g.draw(1, drawEvery / 60); } catch (e) { keep('draw', e); }
+        const f = fr.acc + performance.now() - t1;
+        fr.acc = 0; fr.n++; fr.sum += f; if (f > fr.worst) fr.worst = f; if (f > 33.3) fr.over33++;
       }
     }
     return { t: g.time, vehicles: g.vehicles.length, mode: g.player.mode };
@@ -218,7 +242,9 @@ const drive = await page.evaluate((drawEvery) => {
 }, drawEvery);
 log(`fast drive: ${JSON.stringify(drive)}`);
 
+log('LAB_STARTUP ' + JSON.stringify({ startupMs, ...cacheConfig }));
 const startT = await page.evaluate(() => window.__rw.time);
+const samples = [];
 const inspector = await page.context().newCDPSession(page);
 const heapDir = process.env.SOAK_HEAP_DIR;
 // Heap snapshot times in simulated s (SOAK_CHECKPOINTS="3000,7200" for the late window).
@@ -392,7 +418,26 @@ while (simDone < simSeconds) {
     log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2) }));
     // Bounded caches (dressed lots, lot shapes, vehicle materials): their fill shows
     // whether growth is a cache warming toward its cap or something unbounded.
-    log('LAB_CACHES ' + JSON.stringify(await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null))));
+    const caches = await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null));
+    log('LAB_CACHES ' + JSON.stringify(caches));
+    // Geometry and texture memory the renderer holds, and frame times since
+    // the last sample.
+    const gpu = await page.evaluate(() => {
+      const g = window.__rw, mem = g.renderer.info.memory, seen = new Set();
+      let bytes = 0;
+      g.scene.traverse((o) => {
+        const geo = o.geometry;
+        if (!geo || seen.has(geo)) return;
+        seen.add(geo);
+        for (const k in geo.attributes) { const a = geo.attributes[k].array; if (a) bytes += a.byteLength; }
+        if (geo.index && geo.index.array) bytes += geo.index.array.byteLength;
+      });
+      const fr = window.__soakFrames, out = { geometries: mem.geometries, textures: mem.textures, sceneGeoMB: +(bytes / 1048576).toFixed(1), frames: fr.n, frameMeanMs: +(fr.sum / Math.max(1, fr.n)).toFixed(1), frameWorstMs: +fr.worst.toFixed(1), framesOver33: fr.over33, stepMeanMs: +(fr.stepSum / Math.max(1, fr.steps)).toFixed(2), stepWorstMs: +fr.stepWorst.toFixed(1) };
+      Object.assign(fr, { n: 0, sum: 0, worst: 0, over33: 0, stepSum: 0, steps: 0, stepWorst: 0 });
+      return out;
+    });
+    log('LAB_FRAMES ' + JSON.stringify(gpu));
+    samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), caches, gpu });
     nextSample += 300;
   }
   // Every other leg, also flush the streamed tiles round the camera.
@@ -413,6 +458,11 @@ while (simDone < simSeconds) {
   const errs = await page.evaluate(() => window.__soakErr.length + window.__rw.errors.count);
   log(`leg ${leg} (${what}) sim ${s.t.toFixed(0)} s, ${s.vehicles} vehicles, ${s.mode}, ${errs} caught, ${errors.length} page errors`);
   leg++;
+}
+if (heapDir) {
+  const fd = openSync(join(heapDir, 'soak-result.json'), 'w');
+  writeSync(fd, JSON.stringify({ simSeconds, drawEvery, startupMs, config: cacheConfig, cacheEnv: process.env.SOAK_CACHE || '', baselineHeap, samples }, null, 1));
+  closeSync(fd);
 }
 const caught = await page.evaluate(() => window.__soakErr.concat(window.__rw.errors.list.map((e) => `${e.where} (${e.n}x): ${e.stack || e.message}`)));
 const simT = await page.evaluate(() => window.__rw.time);

@@ -913,6 +913,13 @@ export function createGraphics(game) {
       skyVersion = -1; // the sky reflection strength again
     }
     ud.tier = tier; // for tiles a streamed map builds later
+    // Smaller lot caches on Low by choice (or after a lost context), not
+    // when shedding for frame rate: a passing shed would empty them.
+    if (ud.stream && ud.stream.setCacheLimits) {
+      const row = q0 < 1 || safeLow ? TIERS.Low : q0 > 1 ? TIERS.High : TIERS.Normal;
+      const cur = ud.stream.cacheLimits();
+      if (cur.dress !== row.lotDress || cur.shapes !== row.lotShapes) ud.stream.setCacheLimits({ dress: row.lotDress, shapes: row.lotShapes });
+    }
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
     l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];

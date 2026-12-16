@@ -1208,7 +1208,8 @@ export function attachLotCollision(city, collision, dress = dressLot, opts = {})
 }
 
 export function createLotLayer(city, dress = dressLot, opts = {}) {
-  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepR = opts.keepR > 0 ? opts.keepR : LOT_KEEP_R;
   const lots = city.lots || [];
   const cache = lotDressCache(city, dress);
   const cellOf = (v) => Math.floor(v / CELL);
@@ -1280,7 +1281,7 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   // Lets go of the lots far from lot `near` (see LOT_KEEP_SHAPES).
   function dropFar(near) {
     // (Box to box: a lot sharing a cell with it, however big, stays.)
-    const A = lots[near], R2 = LOT_KEEP_R * LOT_KEEP_R;
+    const A = lots[near], R2 = keepR * keepR;
     let w = 0, gone = 0;
     for (let r = 0; r < made.length; r++) {
       const k = made[r], lot = lots[k], list = lotShapes[k];
@@ -1396,5 +1397,12 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     fill(c, cx, cz);
     return 1;
   }
-  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour };
+  // New limits (render/realcity.js setCacheLimits, the Low tier): applied
+  // when the next lot is made.
+  function setKeep(shapes, r) {
+    keepShapes = shapes > 0 ? shapes : Infinity;
+    keepR = r > 0 ? r : LOT_KEEP_R;
+    dropAt = Math.min(dropAt, keepShapes);
+  }
+  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour, setKeep };
 }
