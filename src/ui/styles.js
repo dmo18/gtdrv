@@ -563,6 +563,12 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-msg[hidden] { display: none; }
 .rw-m1 { top: 32px; }
 .rw-m2 { top: 64px; }
+/* The full HUD on short screens: the always-open grid reaches up to about 92 px under the right half, so the
+   two rows tighten (26 and 24 high, 2 apart) to end above it (hud-sweep 568x320: the second row sat on RESPAWN). */
+@media (max-height: 380px) {
+  .rw-touch.rw-full ~ .rw-hud .rw-m1 { top: 30px; height: 26px; line-height: 26px; }
+  .rw-touch.rw-full ~ .rw-hud .rw-m2 { top: 58px; height: 24px; line-height: 24px; }
+}
 .rw-msg.rw-in { animation: rw-toast-in 0.2s ease-out; }
 .rw-msg.rw-out { opacity: 0; }
 .rw-k-police { border-left-color: #ff4a3a; }
