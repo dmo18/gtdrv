@@ -122,7 +122,12 @@ async function session(dir, name) {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(arg('dsf', '1')) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
-  await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1, qualityBenchmarked: true } })));
+  await page.addInitScript(() => {
+    localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1, qualityBenchmarked: true } }));
+    // A slow software renderer would make the adaptive controller shed to
+    // the Low tier, which turns the hero models off: hold Normal for the shots.
+    const hold = setInterval(() => { const g = window.__rw && window.__rw.graphics; if (g && 'adaptive' in g) { g.adaptive = false; clearInterval(hold); } }, 5);
+  });
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 120000 });
@@ -199,7 +204,7 @@ for (const s of subjects) {
       }
       if (!shot) (s.missing ||= []).push(side + ':' + sc.name);
       await S.page.evaluate(() => window.__review.studio(false));
-      (s.framing ||= {})[side + ':' + sc.name] = { ndc: rep.framing, aspect: +rep.aspect.toFixed(3), fov: rep.fov };
+      (s.framing ||= {})[side + ':' + sc.name] = { ndc: rep.framing, aspect: +rep.aspect.toFixed(3), fov: rep.fov, level: rep.rep[0] && rep.rep[0].level };
       const r0 = rep.rep[0];
       if (sc.name === 'day-fq') s.drawn[side] = r0 ? { tris: r0.tris, draws: r0.draws, materials: r0.materials, source: r0.source, level: r0.level, size: r0.size } : null;
     }

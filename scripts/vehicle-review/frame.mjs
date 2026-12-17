@@ -101,6 +101,10 @@ export function findings(s, kind, errors = []) {
   const P = s.drawn && s.drawn.production, C = s.drawn && s.drawn.candidate;
   if (!s.box || !s.box.candidate) defect('candidate was not drawn (no visible geometry measured)');
   if (kind === 'car' && s.hero) for (const side of ['production', 'candidate']) if (s.hero[side] === false) defect(`${side}: the full hero model never drew; its close shots show the near reduction instead`);
+  if (kind === 'car' && s.framing) {
+    const low = Object.entries(s.framing).filter(([k, f]) => /:(studio|day|sunset|night)-(fq|rq|side|front|rear)$/.test(k) && f.level && f.level !== 'near-full').map(([k]) => k);
+    if (low.length) defect(`close shots drawn without the full hero model: ${low.join(', ')}`);
+  }
   if (C && C.source === 'procedural' && kind === 'car') defect('the procedural stand-in was drawn instead of the candidate model');
   if (kind === 'car' && s.build && s.build.checks) {
     const flipped = Object.values(s.build.checks).reduce((a, v) => a + v.flipped, 0), nan = Object.values(s.build.checks).reduce((a, v) => a + v.nan, 0);
