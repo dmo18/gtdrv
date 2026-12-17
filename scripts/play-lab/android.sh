@@ -63,7 +63,10 @@ fi
 boot_device "$ANDROID_API"
 # Root adbd before any port forward: the lab writes taps to the kernel touchscreen (sendevent).
 adb root || true
+# adbd restarts as root: wait until it is back and the system is still fully booted before any setting.
+sleep 3
 adb wait-for-device
+until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do sleep 2; done
 if [[ "$ANDROID_API" == 30 ]]; then
   for pkg in com.google.android.trichromelibrary com.google.android.webview; do
     if compgen -G "$pkg/*.apk" >/dev/null; then
