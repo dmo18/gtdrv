@@ -3,7 +3,7 @@
 Shared, durable engineering memory for Claude, Codex and any other agent.
 Short-term coordination lives in `docs/ACTIVE_WORK.md`. Rules for code are in
 `CLAUDE.md`. The full owner instructions are the project instructions in the
-Claude project. Last reviewed 2026-12-17 (0.58.26).
+Claude project. Last reviewed 2026-12-17 (0.58.29).
 
 Labels: **[fact]** verified in the repo, **[decision]** approved by D (the
 owner), **[proposed]** not yet approved, **[open]** unresolved.
@@ -32,9 +32,8 @@ physical, or implemented with verified.
 - [decision] Polish before geographic expansion. Defer multiplayer, global
   leaderboards, subscriptions, in-app purchases, big map expansions.
 - [decision] Existing saves and ownership must survive every update.
-- [decision] Normal cornering is the default; grip mode stays behind
-  `?corner=grip`. Rewarded-video speed-up (about 1.85x) stays as is.
-  Seated driver hands removed, dashboard polished (0.58.23).
+- [decision] Normal cornering stays the default (grip only via
+  `?corner=grip`). Rewarded-video speed-up (about 1.85x) stays as is.
 - [decision] D gives direction, visual approval and subjective feedback only.
   Do not assign repetitive regression testing to D; automate it.
 - [decision] Owner headings: "# ACTION REQUIRED FROM D", "# READY FOR YOUR
@@ -72,10 +71,27 @@ physical, or implemented with verified.
   (`scripts/vehicle-lab/`) passed them, looked worse, got zero approvals.
 - [fact] V6 generator: `scripts/vehicle-lab-v6/`, `docs/VEHICLE-V6.md`;
   `trial.mjs` + `compare.py` render matched sheets.
-- [open] Harbor Patrol, Causeway XL, Ember 428, Pocket Coupe, Keyrunner and
-  the pickup are candidates only; none is a clear improvement yet.
-- Preserve identity, dimensions, paint, attachments and silhouette at every
-  distance. Improve the shared generator rather than hand-building one car.
+- [decision] 2026-12-17: all current vehicle and craft approvals withheld
+  (PR 185 SUV, crossover, minivan, pickup, crew cab, panel van, box truck;
+  PR 186 Surfline 24, Tern Roadster, Merlin RS, Wake Dart, Gator Copter).
+  Old box truck design rejected. None of PR 194 is approved either. Keep
+  all code, generators and candidates.
+- [decision] Review sequence: Claude engineers the generator; GitHub
+  generates, validates and renders matched comparisons (gameplay plus a
+  neutral studio shot, whole vehicle in frame); Claude rejects first; Codex
+  reviews the shortlist; D sees only clearly better, commercial-quality cars
+  in one "# READY FOR YOUR REVIEW" package. "About even" stays in the lab.
+  Index: `docs/VEHICLE_REVIEW.md` (`scripts/vehicle-review/`, workflow
+  `vehicle-review.yml`, sheets on the `vehicle-review` branch).
+- [decision] One shared platform with category-specific construction
+  (sedan, sports, muscle, SUV, pickup, van, truck, bus, motorcycle, boat,
+  watercraft, helicopter, plane); never derive one category from another
+  (the old box truck inherited the SUV). D authorized the dedicated
+  commercial architecture (PR 206) and independent research into other
+  methods (e.g. headless Blender); keep whichever looks clearly better.
+  Comparisons record the candidate branch and generator commit; never show
+  an obsolete or rejected design as current.
+- Preserve identity, dimensions, paint and silhouette at every distance.
 - Past defects (several fixed; verify before reopening): peeling skins,
   see-through bodies, floating lamps, visible internals, wrong model or color,
   cars vanishing, stray sparks or fire, late loading.
@@ -85,14 +101,10 @@ physical, or implemented with verified.
   `sb*.js`, `data/`); `src/render/realcity.js` streams lots and caches.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
-- [fact] Since 0.58.24 traffic distance models are prebuilt at build time
-  (dist about 26 to 33 MB); since 0.58.25 they unpack in the fleet worker.
 
 ## 7. Audio
-- [fact] Synthesized engine, ambience, radio and event sounds in `src/audio/`
-  (`engines.js`, `wander.js`, `radio.js`). Audio Lab workflow renders samples.
-  D confirmed sound works on their phone. [open] Owner reported delayed audio
-  before 0.58.24; not yet reconfirmed.
+- [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
+  samples. [open] Audio start and engine response latency (P0 with driving).
 
 ## 8. Gameplay and progression
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
@@ -117,21 +129,17 @@ physical, or implemented with verified.
   banners, loot boxes, excess currencies, or ads during driving, combat or
   missions. Grant only on a confirmed earned-reward callback, with duplicate
   protection, cooldowns, caps and an offline alternative; fake providers in
-  tests. Fuel and ammo refill with points or a video. Essential
-  play works offline and with ads unavailable (`src/core/rewarded.js` has a
-  test provider; no real AdMob bridge yet).
+  tests (`src/core/rewarded.js`; no real AdMob bridge yet). Fuel and ammo
+  refill with points or a video; essential play works offline without ads.
 - [decision] In-app purchases deferred; PR #1 (Play Billing) parked.
 - [proposed] Google Play Games cloud saves: full snapshots, never field-by-
   field balance merges; progression separate from entitlements. Not built.
-- [decision] Never enable production ads, billing or credentials without D's
-  explicit authorization. Never incentivize ratings.
+- [decision] No production ads, billing or credentials without D's say-so.
 
 ## 10. Mobile controls and HUD
-- [decision] Target: Android phones in landscape, Chrome or WebView, touch.
-- [decision] Handbrake never moves into a submenu. Steering, throttle and
-  handbrake work at the same time. Essential controls stay visible, reachable,
-  in fixed places and away from exit actions. No overlap between HUD,
-  notifications and controls (`src/ui/hudzones.js`, HUD and UI sweep labs).
+- [decision] Android landscape touch. Handbrake never in a submenu; steer,
+  throttle and handbrake work together. Essential controls visible, fixed,
+  away from exit actions; no HUD overlap (`src/ui/hudzones.js`).
   Frequent functions take at most 2 interactions. Support size, opacity,
   sensitivity, handedness, position and restore defaults.
 
@@ -146,10 +154,11 @@ physical, or implemented with verified.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
 
 ## 12. Android emulator lab
-- [fact] Play Lab Android: six profiles, Android 11, 13 and 15, each compact
-  and large, on software emulators (`play-lab-android.yml`, dispatch only).
-- [decision] Emulator results never prove real-device thermals, GPU frame
-  rate, battery or touch latency. Issue #121 tracks physical-device checks.
+- [fact] Six profiles: Android 11, 13, 15, each compact and large, software
+  emulators (`play-lab-android.yml`, dispatch only).
+- [decision] Emulators never prove real-device thermals, GPU, battery or
+  touch latency; issue #121 tracks physical-device checks. Optional phone
+  measurements by D are never blockers.
 
 ## 13. Performance budgets
 - [fact] Tiers in `src/core/tiers.js`: Low 130 calls, 120,000 triangles, 48
@@ -158,20 +167,20 @@ physical, or implemented with verified.
 - [decision] Never raise budgets or move baselines to pass a check.
 - [decision] Two-hour memory growth target +10% (original conditions).
   [open] Last +12.7% (bounded caches, no leak); needs distance eviction.
+  D authorized continued memory optimization and detailed investigation.
+- [decision] Target at least 30 FPS sustained on lower-end supported phones,
+  60 where practical.
 - [decision] Responsiveness first: measure frame pacing, input latency, sim
   slowdown, memory, draw calls, loading. Headless CI numbers are relative.
   Detail: `docs/PERF.md`.
 
 ## 14. Publishing
-- [fact] Default branch `ccr-ab955321-f0bcru` is the publishing branch; any
-  non-wip code push there deploys GitHub Pages and tags `v<version>`. Only the
-  integration owner pushes there. Steps: `docs/RELEASE.md` (`npm run gate`,
-  `npm run bump`).
-- [decision] D authorizes incremental verified web publishing during active
-  campaigns, about every 20 to 30 minutes when a checkpoint is ready.
-  Never publish broken work to hit the schedule. Sequential versions,
-  rollback tags, save compatibility, never skip checks. Keep the last working
-  release; [open] a newer pending publish run replaces an older pending one
+- [fact] Default branch `ccr-ab955321-f0bcru` publishes: a non-wip code push
+  deploys Pages and tags `v<version>`. Integration owner only; steps in
+  `docs/RELEASE.md`.
+- [decision] Verified web publishing about every 20 to 30 minutes; never
+  broken work, never skipped checks; sequential versions, rollback tags,
+  saves kept; [open] a newer pending publish run replaces an older pending one
   (`concurrency` in `pages.yml`), so a checkpoint can be skipped.
 - [decision] No Google Play upload without D's explicit authorization.
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
@@ -182,24 +191,18 @@ physical, or implemented with verified.
 - Build-time traffic LOD packs removed on-phone model work (0.58.24); worker
   unpack moved the rest off the driving thread (0.58.25).
 - Android HOME pauses and saves on `pagehide`/`freeze` (0.58.22).
-- Play Lab taps use kernel-level touches (slow `input tap` was a long press).
-- Offline test flake: the third navigation leaves a page mid-drive on a
-  2-vCPU runner; stop the loop or use `waitUntil: 'commit'` with a longer
-  timeout before calling it an offline defect.
 
 ## 16. Outstanding technical issues
-- [open] D reports driving still sluggish after 0.58.24 (P0, performance).
+- [open] P0: driving still sluggish. Suspects to measure: gear-change torque
+  gaps and about 200 KB allocation per frame. Needs an automated
+  input-to-response benchmark; keep normal cornering.
 - [open] Memory +12.7% vs +10% target.
-- [open] Android 15 large ANR and Android 15 compact knock-out after Play on
-  the emulator lab.
-- [open] CI noise: offline verify timing, South Beach content d5 screenshot
-  stall, perf H1 budget 8.1 vs 8 ms, audio pitch check.
+- [open] Emulator and CI defects of the moment: see `docs/ACTIVE_WORK.md`.
 - [open] Title About text may still claim "no ads and no purchases"; verify.
 
 ## 17. Current priorities (owner order)
-1. Brand identity. 2. Driving, controls, opening. 3. Android performance.
-4. Fun sandbox gameplay. 5. Progression, rewarded ads, cloud saves.
-6. Sharing and repeatable challenges. 7. Store graphics and videos.
+Brand; driving, controls, opening; Android performance; fun sandbox;
+progression, ads, cloud saves; sharing; store graphics.
 Live priorities and owners: `docs/ACTIVE_WORK.md`.
 
 ## 18. Responsibilities
@@ -212,7 +215,9 @@ Live priorities and owners: `docs/ACTIVE_WORK.md`.
 - One owner per file area (`docs/ACTIVE_WORK.md`); no duplicate investigations.
 
 ## Maintaining this file
-Internal Claude memory is off for this project; this file is the record.
+[decision] D will not enable Claude internal memory (settled; do not ask).
+GitHub is the permanent record: this file, `ACTIVE_WORK.md`,
+`VEHICLE_REVIEW.md`, `CLAUDE.md`, `AGENTS.md`.
 Never claim a memory update without verifying the file on GitHub.
 Update it on owner decisions, architecture changes, resolved recurring
 defects, new test systems, constraints and campaign ends. Replace stale

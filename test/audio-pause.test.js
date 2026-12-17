@@ -168,3 +168,12 @@ test('the title screen builds the sound bank before Start, so play starts with s
     delete globalThis.AudioBuffer;
   }
 });
+
+test('?audio=interactive asks for the smallest output buffer; balanced stays the default', async () => {
+  const { latencyHintFor } = await import('../src/systems/audio.js');
+  assert.equal(latencyHintFor(''), 'balanced');
+  assert.equal(latencyHintFor('?corner=grip'), 'balanced');
+  assert.equal(latencyHintFor('?audio=interactive'), 'interactive');
+  assert.equal(latencyHintFor('?corner=grip&audio=interactive'), 'interactive');
+  assert.equal(latencyHintFor('?audio=interactiveX'), 'balanced');
+});

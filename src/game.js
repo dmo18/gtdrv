@@ -172,6 +172,13 @@ export function createGame(opts) {
   return r.value;
 }
 
+// Crafts whose centers are farther apart than this (m, plus their travel
+// in the step) cannot touch: the longest body (a yacht, a bus, the heavy
+// helicopter) is 14 m, so two half-lengths and a wide margin.
+export const PAIR_REACH = 30;
+// Empty boats and aircraft at rest farther than this (m) from the player sleep.
+export const FAR_SLEEP_M = 260;
+
 export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null, fixedWork = false }) {
   // The clock the city stream budgets its draw-time work by. Normally the
   // page's own; with fixedWork (test runs, ?fixedwork) a counter that moves
@@ -957,22 +964,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const st = Math.max(a.impact, b.impact);
     if (pairTouch(a, b, game.time, st)) events.emit('vehicleCrash', a, b, st);
   }
-  // (Per craft reach for the pair broad phase in fixedUpdate: grown, never
-  // reallocated per step.)
+  // (Per craft travel term of the pair broad phase, its speed times twice the
+  // step: grown, never reallocated per step.)
   let pairReach = new Float64Array(64);
-  function reachOf(v, dt) {
-    const sp = v.spec;
-    let r = +v.radius;
-    if (sp) {
-      const h = +sp.hitRadius, l = sp.length / 2;
-      if (h > r) r = h;
-      if (l > r) r = l;
-    }
-    // The sweep (vehicle.js sweepable) only reaches back this far along the step.
-    return r + Math.hypot(v.vx || 0, v.vz || 0) * dt * 1.5 + 0.5 + 0.5;
-  }
-  // (Its own function, not inline in fixedUpdate: that one is too large for the
-  // top compiler tier, and this loop ran there with every number boxed.)
   // (Its own functions, not inline in fixedUpdate: that one is too large for
   // the top compiler tier. Positions are copied once a step into typed arrays:
   // a car's x read from the object makes a new boxed number each time, and the
@@ -987,7 +981,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     for (let i = 0; i < n; i++) {
       const v = vs[i];
-      pairReach[i] = reachOf(v, dt);
+      pairReach[i] = Math.abs(v.speed || 0) * dt * 2;
       pairX[i] = v.x;
       pairZ[i] = v.z;
     }
@@ -998,19 +992,26 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     for (let i = 0; i < n; i++) {
       const a = vs[i];
       for (let j = i + 1; j < n; j++) {
-        const lim = pairReach[i] + pairReach[j], dx = pairX[i] - pairX[j], dz = pairZ[i] - pairZ[j];
-        if (dx > lim || dx < -lim || dz > lim || dz < -lim) continue;
+        // Broad phase: no two crafts farther apart than PAIR_REACH (the
+        // largest body's length twice over) plus this step's travel can
+        // touch. With 60 crafts, 1,800 pairs a step went through the
+        // per-kind tests below (frame breakdown, owner's 41 ms at 4x CPU).
+        const dx = pairX[j] - pairX[i], dz = pairZ[j] - pairZ[i];
+        const reach = PAIR_REACH + pairReach[i] + pairReach[j];
+        if (dx * dx + dz * dz > reach * reach) continue;
         const b = vs[j];
         if (a.asleep && b.asleep) continue;
         pairTest(a, b, dt);
         // (A crash handler that removed or added a craft: go on over the list as
         // it is now, as the loop over the live list always did.)
         if (vs.length !== n) { n = pairFill(vs, dt); continue; }
-        // (The tests may have moved either: the later pairs see where they are now.)
+        // (The tests may have moved either: the later pairs see where they are, and how fast, now.)
         pairX[i] = a.x;
         pairZ[i] = a.z;
         pairX[j] = b.x;
         pairZ[j] = b.z;
+        pairReach[i] = Math.abs(a.speed || 0) * dt * 2;
+        pairReach[j] = Math.abs(b.speed || 0) * dt * 2;
       }
     }
   }
@@ -1113,9 +1114,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // when they make a frame long; a diagnostic only, never read by the logic.)
     const tPhys = performance.now();
 
+    const fx = p.x, fz = p.z;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
-      if (v.asleep) continue;
+      if (v.asleep) {
+        // A boat or aircraft put to sleep far away wakes as the player nears
+        // (its bobbing and idle motion show again).
+        if (v.farSleep && (v.x - fx) * (v.x - fx) + (v.z - fz) * (v.z - fz) < FAR_SLEEP_M * FAR_SLEEP_M * 0.8) { v.asleep = false; v.farSleep = false; } else continue;
+      }
       keepShown(v); // x, z, heading and the height before the step (core/camfollow.js)
       const controls = v === p.vehicle ? input : v.controls || null;
       game.kinds[v.kind].step(v, controls, dt, game.world);
@@ -1129,6 +1135,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       if ((v.kind === 'car' || v.kind === 'tank') && !v.driver && !v.controls && Math.abs(v.speed) < 0.02 && Math.abs(v.yawRate) < 0.02) {
         v.asleep = true;
         v.meshDirty = true;
+      } else if ((v.kind === 'boat' || v.kind === 'plane' || v.kind === 'heli') && !v.driver && !v.controls && !v.ai && !(v.y > 0.6 && v.kind !== 'boat')
+        && Math.abs(v.speed || 0) < 0.3 && (v.x - fx) * (v.x - fx) + (v.z - fz) * (v.z - fz) > FAR_SLEEP_M * FAR_SLEEP_M) {
+        // An empty boat or aircraft at rest far from the player (out of
+        // sight) is not stepped (frame breakdown: 25 of them took a fifth
+        // of the craft steps); a crash or the player nearing wakes it.
+        v.asleep = true;
+        v.farSleep = true;
+        v.meshDirty = true;
       }
     }
     const pv = p.vehicle;
@@ -1141,13 +1155,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (pv && pv.kind === 'car' && collision.warmLine && pv.speed * pv.speed > WARM_MIN_V * WARM_MIN_V) {
       collision.warmLine(pv.x, pv.z, pv.x + pv.vx * WARM_AHEAD_S, pv.z + pv.vz * WARM_AHEAD_S, 1);
     }
-    // Broad phase: each craft's reach this step (its largest body extent plus
-    // the farthest it may be swept back along its move), so a pair farther
-    // apart than both reaches on x or z is skipped before any of the pair
-    // tests below, none of which can touch it. Live positions are read per
-    // pair, so a push from an earlier pair is seen. (Every pair used to run
-    // the tests: about 450 aircraft and car calls a frame in traffic, with
-    // their garbage.)
+    // Pairs of crafts that can touch (broad phase: PAIR_REACH), see collidePairs.
     collidePairs(vs, dt);
 
     if (p.vehicle) {

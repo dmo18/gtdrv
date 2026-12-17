@@ -11,7 +11,8 @@ export async function buildCandidate(id, outDir = 'build/vehicle-lab-v6') {
   const design = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
   const parts = design.build();
   const prod = await import(pathToFileURL(resolve('src/render/models', id + '.gen.js')).href);
-  parts.wheel = decodePart(prod.HEAD, prod.DATA, 'wheel');
+  // A design may build its own wheel (parts.mjs makeWheel); otherwise the production wheel is kept.
+  if (!parts.wheel || !parts.wheel.cls.length) parts.wheel = decodePart(prod.HEAD, prod.DATA, 'wheel');
   const { head, bytes } = packParts(parts);
   head.parts.glass.opacity = prod.HEAD.parts.glass?.opacity || 0.78;
   const b64 = Buffer.from(bytes).toString('base64');
@@ -36,7 +37,8 @@ export function decodePart(head, data, name) {
   return out;
 }
 
-// Geometry checks: vertex normals agree with the triangle's winding, nothing NaN.
+// Geometry checks: vertex normals agree with the triangle's winding (ignoring
+// sub-2 mm² slivers), nothing NaN.
 export function checks(parts) {
   const r = {};
   for (const [name, p] of Object.entries(parts)) {
@@ -47,7 +49,8 @@ export function checks(parts) {
       const vx = P[t + 6] - P[t], vy = P[t + 7] - P[t + 1], vz = P[t + 8] - P[t + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const d = nx * (N[t] + N[t + 3] + N[t + 6]) + ny * (N[t + 1] + N[t + 4] + N[t + 7]) + nz * (N[t + 2] + N[t + 5] + N[t + 8]);
-      if (d < 0) bad++;
+      // Slivers under 2 mm² (packing quantization) have no visible facing.
+      if (d < 0 && Math.hypot(nx, ny, nz) > 4e-6) bad++;
       for (let j = 0; j < 9; j++) if (!Number.isFinite(P[t + j]) || !Number.isFinite(N[t + j])) { nan++; break; }
     }
     r[name] = { tris: P.length / 9, flipped: bad, nan };

@@ -28,6 +28,7 @@ import { SHADOW_LAYER } from './realcity.js';
 import { groundFn } from '../world/ground.js';
 import { groundUnder } from '../world/stunts.js';
 import { createShadowFrame, shadowFrame } from './shadowframe.js';
+import { updateShownOnly } from './markers.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
@@ -174,6 +175,12 @@ function saveRes(v, max) {
 export function createGraphics(game) {
   if (game.graphics) return game.graphics;
   const { renderer, scene, camera } = game;
+  // World matrices of shown objects only (markers.js): three.js walks every
+  // node every frame, hidden or not, and most of the scene's nodes are kept
+  // hidden (pooled people with their bones, parked aircraft and boats out of
+  // view, marker slots). 0.58.24 phone check drive, CPU profile: 11 % of the
+  // main thread. A hidden subtree is brought up to date the frame it shows.
+  if (scene) scene.updateMatrixWorld = updateShownOnly;
   const ud = (game.cityMesh && game.cityMesh.userData) || {};
   const sun = game.lights.sun;
   const t0 = performance.now();
