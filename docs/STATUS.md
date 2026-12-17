@@ -1,3 +1,9 @@
+## v0.58 campaign 3: camera transitions checked; success chime on every success (2026-12-17; not released)
+
+Camera (item 9): scripts/cam-transitions.mjs records the camera every drawn frame through each VIEW press (all seven car views) and getting out and back in, and reports the largest one-frame jump, the settle time and any frame with a third-person camera inside the car. Third-person changes glide (settle in 8 to 12 frames), first-person changes are deliberate cuts, getting out and in move at most 1.6 m in a frame, and no frame put the camera inside the car. Not changed.
+Notification sound (item 10): only street events, activities, flow tiers and one story line played the success chime; a paid job, a story result, a secret, a hidden spot, a garage found, an adventure done and a turf mark showed their toast in silence. systems/audio.js now chimes on each of them (story.js emits storyResult with the result card). test/success-chime.test.js pins the wiring and that each event is still emitted. The HUD's visual side is left to the HUD work (ui/hud.js not touched).
+Still open: not heard on a phone.
+
 ## v0.58 campaign 3: loading feedback; storefront and beach look checked (2026-12-17; not released)
 
 Loading (src/index.html): measured headless at 844x390, the build reaches 'Starting 95 percent' about 3 s in, then the first draw holds the page 1.4 to 7 s (shader compile) with nothing moving but the Play spinner. The bar's fill now eases between steps (0.35 s) and carries a soft glow pulse (opacity only, on the compositor), so it keeps moving while a long step holds the page. Off with reduced motion or the calm setting.
