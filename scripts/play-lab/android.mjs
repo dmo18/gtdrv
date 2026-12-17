@@ -162,18 +162,66 @@ try {
     }
     const at = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), p]);
     // What the tap became in the page (a down with no click: a cancel, a long press or a context menu?).
+    await installTapLog();
+    const t0 = Date.now();
+    const how = await kernelReady() ? 'kernel' : 'input';
+    if (how === 'kernel') kernelTap(at.x, at.y); else adb('shell', 'input', 'tap', at.x, at.y);
+    (report.nativeTaps ||= []).push({ selector, how, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y], adbMs: Date.now() - t0 });
+  }
+  // `input tap` on a slow emulator waits for the app to finish the DOWN before it injects the UP. On
+  // Android 11 that gap passed the long-press time: the WebView fired contextmenu and no click (run
+  // 50073341404). Touches written to the kernel touchscreen carry their own timing, as a finger's do.
+  let kernel;
+  function kernelTap(x, y) {
+    const k = kernel, W = k.natW, H = k.natH;
+    let rx = x, ry = y;
+    if (k.rot === 1) { rx = W - 1 - y; ry = x; } else if (k.rot === 2) { rx = W - 1 - x; ry = H - 1 - y; } else if (k.rot === 3) { rx = y; ry = H - 1 - x; }
+    const ax = Math.round(rx * (k.maxX + 1) / W), ay = Math.round(ry * (k.maxY + 1) / H), d = k.dev;
+    adb('shell', [`sendevent ${d} 3 57 ${k.id++}`, `sendevent ${d} 3 53 ${ax}`, `sendevent ${d} 3 54 ${ay}`, `sendevent ${d} 3 58 50`, `sendevent ${d} 1 330 1`, `sendevent ${d} 0 0 0`,
+      `sendevent ${d} 3 57 4294967295`, `sendevent ${d} 1 330 0`, `sendevent ${d} 0 0 0`].join('; '));
+  }
+  async function kernelReady() {
+    if (kernel !== undefined) return !!kernel;
+    kernel = null;
+    try {
+      const ev = adb('shell', 'getevent', '-lp');
+      const blocks = ev.split(/\nadd device \d+: /);
+      const b = blocks.find((t) => /ABS_MT_POSITION_X/.test(t));
+      const dev = b && (b.match(/(\/dev\/input\/event\d+)/) || [])[1];
+      const maxX = b && +(b.match(/ABS_MT_POSITION_X[^\n]*max (\d+)/) || [])[1], maxY = b && +(b.match(/ABS_MT_POSITION_Y[^\n]*max (\d+)/) || [])[1];
+      const size = (adb('shell', 'wm', 'size').match(/Physical size: (\d+)x(\d+)/) || []).slice(1).map(Number);
+      const rot = +((adb('shell', 'dumpsys', 'input').match(/SurfaceOrientation: (\d)/) || [])[1] || 0);
+      if (!dev || !(maxX > 0) || !(maxY > 0) || size.length !== 2) { report.kernelTouch = { ok: false, why: 'no multitouch device', dev, maxX, maxY, size }; return false; }
+      kernel = { dev, maxX, maxY, natW: size[0], natH: size[1], rot, id: 100 };
+      // Calibrate once on the title's open sky: the page must see the touch where it was aimed.
+      await installTapLog();
+      const aim = await page.evaluate(() => ({ x: Math.round(innerWidth / 2), y: Math.round(innerHeight * 0.3) }));
+      const sc = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), aim]);
+      const n0 = await page.evaluate(() => window.__tapLog.length);
+      kernelTap(sc.x, sc.y);
+      await sleep(2500);
+      const seen = await page.evaluate((n) => window.__tapLog.slice(n).filter((e) => e.type === 'pointerdown' || e.type === 'contextmenu' || e.type === 'click'), n0);
+      const down = seen.find((e) => e.type === 'pointerdown');
+      const ok = !!down && Math.abs(down.x - aim.x) < 24 && Math.abs(down.y - aim.y) < 24 && !seen.some((e) => e.type === 'contextmenu');
+      report.kernelTouch = { ok, dev, maxX, maxY, size, rot, aim, seen };
+      if (!ok) kernel = null;
+      return ok;
+    } catch (e) {
+      report.kernelTouch = { ok: false, why: String(e.message || e).slice(0, 200) };
+      kernel = null;
+      return false;
+    }
+  }
+  async function installTapLog() {
     await page.evaluate(() => {
       if (window.__tapLog) return;
       const log = window.__tapLog = [];
       for (const type of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'contextmenu']) {
         document.addEventListener(type, (e) => {
-          if (log.length < 40) log.push({ type, t: Math.round(e.timeStamp), on: (e.target && e.target.id) || (e.target && e.target.tagName) || '', prevented: e.defaultPrevented });
+          if (log.length < 40) log.push({ type, t: Math.round(e.timeStamp), on: (e.target && e.target.id) || (e.target && e.target.tagName) || '', prevented: e.defaultPrevented, x: e.clientX != null ? Math.round(e.clientX) : undefined, y: e.clientY != null ? Math.round(e.clientY) : undefined });
         }, { capture: true, passive: true });
       }
     }).catch(() => {});
-    const t0 = Date.now();
-    adb('shell', 'input', 'tap', at.x, at.y);
-    (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y], adbMs: Date.now() - t0 });
   }
   // Which lifecycle events the page sees around HOME (a WebView that never reports hidden never saves on leave).
   const watchLifecycle = (pg) => pg.evaluate(() => {
