@@ -44,8 +44,8 @@ function installHelpers() {
     screenRect(el) {
       const r = el.getBoundingClientRect();
       if (!legacyZoom) return r;
-      let k = 1;
-      for (let e = el; e && e.nodeType === 1; e = e.parentElement) k *= parseFloat(getComputedStyle(e).zoom) || 1;
+      // computed zoom is the element's effective zoom; old WebViews fold the device pixel ratio into it, so divide by the root's
+      const k = (parseFloat(getComputedStyle(el).zoom) || 1) / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1);
       return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k, right: r.right * k, bottom: r.bottom * k };
     },
     // Keys go through the game's own keyboard listener (core/input.js), as a player's would.
