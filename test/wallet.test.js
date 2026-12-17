@@ -229,7 +229,7 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
 });
 
 test('wallet: the weapon in hand is saved only while it is owned', () => {
-  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg', outfit: '' });
+  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg', outfit: '', refunded: [] });
   const w = sanitizeWallet({ owned: ['weapon-smg'], hand: 'scatter', gun: 'pistol' });
   assert.equal(w.hand, '');
   assert.equal(w.gun, '');
@@ -282,4 +282,51 @@ test('wallet: a save from before v0.58 keeps everything and gains the Baywood Gr
   const fresh = sanitizeWallet({ points: 0, owned: [] });
   assert.equal(owns(fresh, 'car-baywood-grand'), true);
   assert.equal(buy(fresh, 0, 'car-baywood-grand'), BUY_OWNED);
+});
+
+// Baywood Grand refund (owner approval 2026-12-17): once, only for a car that was bought.
+test('refunds a bought Baywood Grand once, at the price it sold for', async () => {
+  const { applyRefunds, REFUNDS, sanitizeWallet: sw, balance: bal, owns: ow } = await import('../src/core/wallet.js');
+  const r = REFUNDS.find((x) => x.key === 'car-baywood-grand');
+  assert.equal(r.points, 8800); // 35 minutes at 250 a minute, the 0.58.1 and 0.58.2 price
+  // A 0.58.2 save that bought it with earned points: 10000 earned, 8800 spent.
+  const w = sw({ grant: 0, spent: 8800, owned: ['car-baywood-grand', 'weapon-pistol'] }, 10000);
+  assert.equal(bal(w, 10000), 1200);
+  assert.deepEqual(applyRefunds(w), [{ label: 'Baywood Grand', points: 8800 }]);
+  assert.equal(bal(w, 10000), 10000);
+  assert.ok(ow(w, 'car-baywood-grand'), 'still drivable: it is a free starter');
+  assert.ok(!w.owned.includes('car-baywood-grand'));
+  // Idempotent: again, and after a save round trip, nothing more is paid.
+  assert.deepEqual(applyRefunds(w), []);
+  const again = sw(JSON.parse(JSON.stringify(w)), 10000);
+  assert.deepEqual(applyRefunds(again), []);
+  assert.equal(bal(again, 10000), 10000);
+  // An older build that drops the mark: the owned entry is gone, so still nothing.
+  const { refunded: _drop, ...old } = JSON.parse(JSON.stringify(w));
+  assert.deepEqual(applyRefunds(sw(old, 10000)), []);
+});
+
+test('no refund for a Baywood Grand that was free or never owned', async () => {
+  const { applyRefunds, sanitizeWallet: sw, defaultWallet: dw, LEGACY_GRANT: LG } = await import('../src/core/wallet.js');
+  const fresh = dw();
+  assert.deepEqual(applyRefunds(fresh), []);
+  assert.equal(fresh.grant, 0);
+  // Settled while not owned: a later owned entry (which buying a free car cannot add) pays nothing.
+  fresh.owned.push('car-baywood-grand');
+  assert.deepEqual(applyRefunds(fresh), []);
+  // A pre-release wallet paid from the allowance, not from earned points.
+  const legacy = sw({ grant: LG + 500, spent: 8800, owned: ['car-baywood-grand'] }, 0);
+  assert.deepEqual(applyRefunds(legacy), []);
+  assert.equal(legacy.grant, 500);
+  // Hostile mark values are dropped.
+  assert.deepEqual(sw({ grant: 0, spent: 0, owned: [], refunded: ['x', 7, null] }).refunded, []);
+});
+
+test('the testing profile is never refunded', async () => {
+  const { applyRefunds } = await import('../src/core/wallet.js');
+  const { applyTestPrivileges } = await import('../src/core/testmode.js');
+  const { defaultProgress } = await import('../src/core/save.js');
+  const p = applyTestPrivileges(defaultProgress());
+  assert.ok(p.wallet.owned.includes('car-baywood-grand'));
+  assert.deepEqual(applyRefunds(p.wallet), []);
 });

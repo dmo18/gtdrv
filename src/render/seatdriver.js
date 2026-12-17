@@ -159,12 +159,43 @@ export function poseAtWheel(P, steer) {
   P.torso.rotation.z = 0.16;
   P.head.rotation.z = -0.12;
   armRoots(P);
-  P.armL.rotation.z = 1.0 + steer * 0.25;
-  P.armR.rotation.z = 1.0 - steer * 0.25;
-  P.elbowL.rotation.z = 0.55;
-  P.elbowR.rotation.z = 0.55;
-  P.armL.rotation.x = 0.12;
-  P.armR.rotation.x = -0.12;
+  // Elbows bent, hands forward and a little under the shoulders, on the
+  // rim (campaign 2 owner review: the arms reached out straight at
+  // shoulder height, hands open, like a sleepwalker). Steering lifts one
+  // hand and drops the other.
+  const k = Math.max(-1, Math.min(1, steer || 0));
+  armReach(GRIP.fwd, GRIP.down - k * GRIP.lift, ARM_OUT);
+  P.armL.rotation.z = ARM_OUT.a;
+  P.elbowL.rotation.z = ARM_OUT.e;
+  armReach(GRIP.fwd, GRIP.down + k * GRIP.lift, ARM_OUT);
+  P.armR.rotation.z = ARM_OUT.a;
+  P.elbowR.rotation.z = ARM_OUT.e;
+  P.armL.rotation.x = 0.14;
+  P.armR.rotation.x = -0.14;
+}
+
+// The driver's grip relative to the shoulder joint (m): forward, down,
+// and how far a hand rises or drops at full steering lock.
+export const GRIP = { fwd: 0.47, down: 0.24, lift: 0.1 };
+// Upper arm (shoulder to elbow, personbody ELBOW_DY) and elbow to the palm
+// (the hand sits 0.64 m under the shoulder joint, personbody.js).
+export const ARM_UPPER = 0.3, ARM_LOWER = 0.34;
+const ARM_OUT = { a: 0, e: 0 };
+
+/**
+ * Two-bone reach in the figure's side plane (pure): the shoulder's forward
+ * swing `a` from hanging and the elbow's further bend `e` (radians, both
+ * the bones' +z rotations) that put the palm `fwd` m ahead of and `down` m
+ * under the shoulder, the elbow below the line. Out of reach: arm straight.
+ */
+export function armReach(fwd, down, out, l1 = ARM_UPPER, l2 = ARM_LOWER) {
+  const d = Math.max(Math.abs(l1 - l2) + 1e-4, Math.min(l1 + l2 - 1e-4, Math.hypot(fwd, down)));
+  const phi = Math.atan2(fwd, down); // from straight down toward forward
+  const inner = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+  const alpha = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+  out.a = phi - alpha;
+  out.e = Math.PI - inner;
+  return out;
 }
 
 /** A passenger: the sit clip with the hands in the lap, upright. */

@@ -165,6 +165,285 @@ export function clusterLod(parts, target, lo = target * 0.7, hi = target * 1.3) 
   return best;
 }
 
+// ---- edge collapse ----------------------------------------------------------
+// Vertex clustering (above) averages every vertex in a cell, so a thin skin
+// and the panel behind it fold into one surface, faces flip and are culled,
+// and the silhouette shrinks: at the medium and Low levels 4 to 14 percent
+// of a car's pixels showed holes or the inside (owner 0.58: "skins peel",
+// "internal frames visible", "transparent roof"; levelcheck.js measures it).
+// Edge collapse with quadric error (Garland and Heckbert) removes the edge
+// that moves the surface least, refuses a collapse that flips a face, and
+// pins open borders and the seams between surface classes (paint to glass,
+// lamp to body), so windows, lamps and the outline stay where they were.
+const SEAM_W = 8, FLIP_COS = 0.2;
+// Small parts that carry a car's identity cost more to move: lamps (GLOW),
+// plates, chrome trim and windows keep their area at the lighter levels.
+const CLS_W = [1, 1, 1, 2, 2, 1, 1, 3, 6, 1, 1, 1, 1, 1, 1, 1];
+
+function planeQ(Q, o, a, b, c, d, w) {
+  Q[o] += w * a * a; Q[o + 1] += w * a * b; Q[o + 2] += w * a * c; Q[o + 3] += w * a * d;
+  Q[o + 4] += w * b * b; Q[o + 5] += w * b * c; Q[o + 6] += w * b * d;
+  Q[o + 7] += w * c * c; Q[o + 8] += w * c * d; Q[o + 9] += w * d * d;
+}
+function qErr(Q, u, v, x, y, z) {
+  const a = u * 10, b = v * 10;
+  const q = (k) => Q[a + k] + Q[b + k];
+  return q(0) * x * x + 2 * q(1) * x * y + 2 * q(2) * x * z + 2 * q(3) * x
+    + q(4) * y * y + 2 * q(5) * y * z + 2 * q(6) * y + q(7) * z * z + 2 * q(8) * z + q(9);
+}
+
+function collapse(src, targets) {
+  const outs = [];
+  let ti = 0;
+  const { pos, col, cls, idx } = src;
+  // Weld by position (the source splits vertices at hard edges and classes).
+  const nv0 = cls.length, wid = new Int32Array(nv0), keys = new Map();
+  const Pl = [];
+  for (let i = 0; i < nv0; i++) {
+    const key = ((Math.round(pos[i * 3] * 5000) + 65536) * 131072 + Math.round(pos[i * 3 + 1] * 5000) + 65536) * 131072 + Math.round(pos[i * 3 + 2] * 5000) + 65536;
+    let k = keys.get(key);
+    if (k === undefined) { k = Pl.length / 3; keys.set(key, k); Pl.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); }
+    wid[i] = k;
+  }
+  const nv = Pl.length / 3, P = Float64Array.from(Pl);
+  const nt = idx.length / 3, F = new Int32Array(idx.length), FK = new Uint8Array(nt), live = new Uint8Array(nt);
+  // Color per (vertex, class): sums, so a merge averages.
+  const attr = new Map();
+  let faces = 0;
+  for (let f = 0; f < nt; f++) {
+    const a = wid[idx[f * 3]], b = wid[idx[f * 3 + 1]], c = wid[idx[f * 3 + 2]];
+    F[f * 3] = a; F[f * 3 + 1] = b; F[f * 3 + 2] = c;
+    FK[f] = cls[idx[f * 3]] | 0;
+    if (a === b || b === c || a === c) continue;
+    live[f] = 1; faces++;
+    for (let j = 0; j < 3; j++) {
+      const s = idx[f * 3 + j], v = F[f * 3 + j], key = v * 16 + FK[f];
+      let e = attr.get(key);
+      if (!e) attr.set(key, e = [0, 0, 0, 0]);
+      e[0] += col[s * 3]; e[1] += col[s * 3 + 1]; e[2] += col[s * 3 + 2]; e[3]++;
+    }
+  }
+  // Output: one vertex per (vertex, class, smoothed normal), as cluster() does.
+  const colorOf = (v, k) => {
+    const e = attr.get(v * 16 + k);
+    if (e) return e;
+    for (let j = 0; j < 16; j++) { const g = attr.get(v * 16 + j); if (g) return g; }
+    return [1, 1, 1, 1];
+  };
+  const Q = new Float64Array(nv * 10), vf = Array.from({ length: nv }, () => []);
+  const edges = new Map();
+  const nrm = (f, out) => {
+    const a = F[f * 3] * 3, b = F[f * 3 + 1] * 3, c = F[f * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    out[0] = uy * vz - uz * vy; out[1] = uz * vx - ux * vz; out[2] = ux * vy - uy * vx;
+    return Math.hypot(out[0], out[1], out[2]);
+  };
+  const n3 = [0, 0, 0];
+  for (let f = 0; f < nt; f++) {
+    if (!live[f]) continue;
+    const l = nrm(f, n3);
+    if (l > 1e-12) {
+      const a = n3[0] / l, b = n3[1] / l, c = n3[2] / l, o = F[f * 3] * 3;
+      const d = -(a * P[o] + b * P[o + 1] + c * P[o + 2]);
+      for (let j = 0; j < 3; j++) planeQ(Q, F[f * 3 + j] * 10, a, b, c, d, (l / 2) * CLS_W[FK[f]]);
+    }
+    for (let j = 0; j < 3; j++) {
+      const u = F[f * 3 + j], v = F[f * 3 + (j + 1) % 3];
+      vf[u].push(f);
+      const key = u < v ? u * nv + v : v * nv + u;
+      const e = edges.get(key);
+      if (!e) edges.set(key, [u < v ? u : v, u < v ? v : u, 1, FK[f], f]);
+      else { e[2]++; if (e[3] !== FK[f]) e[3] = 255; }
+    }
+  }
+  // Open borders and class seams: a plane through the edge, upright on its face.
+  for (const e of edges.values()) {
+    if (e[2] !== 1 && e[3] !== 255) continue;
+    const u = e[0] * 3, v = e[1] * 3, f = e[4];
+    const ex = P[v] - P[u], ey = P[v + 1] - P[u + 1], ez = P[v + 2] - P[u + 2];
+    const el = Math.hypot(ex, ey, ez);
+    if (nrm(f, n3) < 1e-12 || el < 1e-9) continue;
+    let a = ey * n3[2] - ez * n3[1], b = ez * n3[0] - ex * n3[2], c = ex * n3[1] - ey * n3[0];
+    const l = Math.hypot(a, b, c);
+    if (l < 1e-12) continue;
+    a /= l; b /= l; c /= l;
+    const d = -(a * P[u] + b * P[u + 1] + c * P[u + 2]);
+    planeQ(Q, e[0] * 10, a, b, c, d, SEAM_W * el * el);
+    planeQ(Q, e[1] * 10, a, b, c, d, SEAM_W * el * el);
+  }
+  // Heap of candidate collapses (lazy: an entry is stale once either end changed).
+  const ver = new Int32Array(nv), dead = new Uint8Array(nv);
+  let hc = [], hu = [], hv = [], hx = [], hy = [], hz = [], hs = [], ht = [], heap = [];
+  const less = (i, j) => hc[heap[i]] < hc[heap[j]] || (hc[heap[i]] === hc[heap[j]] && heap[i] < heap[j]);
+  const swap = (i, j) => { const t = heap[i]; heap[i] = heap[j]; heap[j] = t; };
+  const push = (u, v) => {
+    const a = u * 3, b = v * 3;
+    let bx = P[a], by = P[a + 1], bz = P[a + 2], best = qErr(Q, u, v, bx, by, bz);
+    const tryAt = (x, y, z) => { const c = qErr(Q, u, v, x, y, z); if (c < best) { best = c; bx = x; by = y; bz = z; } };
+    tryAt(P[b], P[b + 1], P[b + 2]);
+    tryAt((P[a] + P[b]) / 2, (P[a + 1] + P[b + 1]) / 2, (P[a + 2] + P[b + 2]) / 2);
+    const id = hc.length;
+    hc.push(best); hu.push(u); hv.push(v); hx.push(bx); hy.push(by); hz.push(bz); hs.push(ver[u]); ht.push(ver[v]);
+    heap.push(id);
+    let i = heap.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (!less(i, p)) break; swap(i, p); i = p; }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && less(l, m)) m = l;
+        if (r < heap.length && less(r, m)) m = r;
+        if (m === i) break;
+        swap(i, m); i = m;
+      }
+    }
+    return top;
+  };
+  for (const e of edges.values()) push(e[0], e[1]);
+  const o3 = [0, 0, 0];
+  // Would moving u (and v) to (x, y, z) flip or crush a face that stays?
+  const flips = (w, other, x, y, z) => {
+    for (const f of vf[w]) {
+      if (!live[f]) continue;
+      const a = F[f * 3], b = F[f * 3 + 1], c = F[f * 3 + 2];
+      if (a === other || b === other || c === other) continue;
+      const l0 = nrm(f, o3);
+      if (l0 < 1e-14) continue;
+      const ox = o3[0], oy = o3[1], oz = o3[2];
+      const s = w * 3;
+      const sx = P[s], sy = P[s + 1], sz = P[s + 2];
+      P[s] = x; P[s + 1] = y; P[s + 2] = z;
+      const l1 = nrm(f, n3);
+      P[s] = sx; P[s + 1] = sy; P[s + 2] = sz;
+      if (l1 < 1e-14 || (ox * n3[0] + oy * n3[1] + oz * n3[2]) / (l0 * l1) < FLIP_COS) return true;
+    }
+    return false;
+  };
+  const snap = () => {
+    const tri = [], tk = [];
+    for (let f = 0; f < nt; f++) if (live[f]) { tri.push(F[f * 3], F[f * 3 + 1], F[f * 3 + 2]); tk.push(FK[f]); }
+    outs.push(finish(P, tri, tk, colorOf));
+  };
+  for (;;) {
+    while (ti < targets.length && (faces <= targets[ti] || !heap.length)) { snap(); ti++; }
+    if (ti >= targets.length) break;
+    const h = pop();
+    const u = hu[h], v = hv[h];
+    if (dead[u] || dead[v] || hs[h] !== ver[u] || ht[h] !== ver[v]) continue;
+    const x = hx[h], y = hy[h], z = hz[h];
+    if (flips(u, v, x, y, z) || flips(v, u, x, y, z)) continue;
+    // Collapse u into v.
+    P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
+    for (let k = 0; k < 10; k++) Q[v * 10 + k] += Q[u * 10 + k];
+    for (const f of vf[u]) {
+      if (!live[f]) continue;
+      const a = F[f * 3], b = F[f * 3 + 1], c = F[f * 3 + 2];
+      if (a === v || b === v || c === v) { live[f] = 0; faces--; continue; }
+      if (a === u) F[f * 3] = v; else if (b === u) F[f * 3 + 1] = v; else F[f * 3 + 2] = v;
+      vf[v].push(f);
+    }
+    for (let k = 0; k < 16; k++) {
+      const eu = attr.get(u * 16 + k);
+      if (!eu) continue;
+      const ev = attr.get(v * 16 + k);
+      if (ev) for (let j = 0; j < 4; j++) ev[j] += eu[j];
+      else attr.set(v * 16 + k, eu);
+    }
+    dead[u] = 1; vf[u] = [];
+    ver[v]++;
+    const keep = [];
+    for (const f of vf[v]) if (live[f]) keep.push(f);
+    vf[v] = keep;
+    // Only v's quadric changed: re-queue its edges (the rest stay valid;
+    // a flip is checked again when an edge comes off the heap).
+    for (const f of keep) for (let j = 0; j < 3; j++) {
+      const p = F[f * 3 + j], q = F[f * 3 + (j + 1) % 3];
+      if (p === v || q === v) push(p, q);
+    }
+    if (heap.length > 8 * (edges.size + 1024)) {
+      // Drop stale entries now and then (memory).
+      const ids = heap.filter((i) => !dead[hu[i]] && !dead[hv[i]] && hs[i] === ver[hu[i]] && ht[i] === ver[hv[i]]);
+      const nh = [], nc = [], nu = [], nvv = [], nx = [], ny = [], nz = [], ns = [], ntt = [];
+      for (const i of ids) { nh.push(nc.length); nc.push(hc[i]); nu.push(hu[i]); nvv.push(hv[i]); nx.push(hx[i]); ny.push(hy[i]); nz.push(hz[i]); ns.push(hs[i]); ntt.push(ht[i]); }
+      hc = nc; hu = nu; hv = nvv; hx = nx; hy = ny; hz = nz; hs = ns; ht = ntt;
+      heap = [];
+      for (const id of nh) {
+        heap.push(id);
+        let i = heap.length - 1;
+        while (i > 0) { const p = (i - 1) >> 1; if (!less(i, p)) break; swap(i, p); i = p; }
+      }
+    }
+  }
+  return outs;
+}
+
+function finish(P, tri, tk, colorOf) {
+  const nt = tri.length / 3, n = P.length / 3;
+  const Fn = new Float32Array(nt * 3), U = new Float32Array(nt * 3);
+  const deg = new Int32Array(n + 1);
+  for (let f = 0; f < nt; f++) {
+    const a = tri[f * 3] * 3, b = tri[f * 3 + 1] * 3, c = tri[f * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    Fn[f * 3] = nx; Fn[f * 3 + 1] = ny; Fn[f * 3 + 2] = nz;
+    U[f * 3] = nx / l; U[f * 3 + 1] = ny / l; U[f * 3 + 2] = nz / l;
+    for (let j = 0; j < 3; j++) deg[tri[f * 3 + j] + 1]++;
+  }
+  for (let k = 0; k < n; k++) deg[k + 1] += deg[k];
+  const inc = new Int32Array(deg[n]), fill = deg.slice(0, n);
+  for (let f = 0; f < nt; f++) for (let j = 0; j < 3; j++) inc[fill[tri[f * 3 + j]]++] = f;
+  const outP = [], outN = [], outC = [], outK = [], split = new Map(), out = new Array(tri.length);
+  for (let f = 0; f < nt; f++) {
+    for (let j = 0; j < 3; j++) {
+      const k = tri[f * 3 + j];
+      let x = 0, y = 0, z = 0;
+      for (let q = deg[k]; q < deg[k + 1]; q++) {
+        const g = inc[q];
+        if (tk[g] === tk[f] && U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += Fn[g * 3]; y += Fn[g * 3 + 1]; z += Fn[g * 3 + 2]; }
+      }
+      let l = Math.hypot(x, y, z);
+      if (l < 1e-12) { x = U[f * 3]; y = U[f * 3 + 1]; z = U[f * 3 + 2]; l = Math.hypot(x, y, z) || 1; }
+      x /= l; y /= l; z /= l;
+      const key = (k * 16 + tk[f]) * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
+      let v = split.get(key);
+      if (v === undefined) {
+        v = outK.length;
+        split.set(key, v);
+        const c = colorOf(k, tk[f]);
+        outP.push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+        outC.push(c[0] / c[3], c[1] / c[3], c[2] / c[3]);
+        outN.push(x, y, z);
+        outK.push(tk[f]);
+      }
+      out[f * 3 + j] = v;
+    }
+  }
+  const m = outK.length;
+  return { position: Float32Array.from(outP), normal: Float32Array.from(outN), color: Float32Array.from(outC), cls: Float32Array.from(outK),
+    index: m > 65535 ? Uint32Array.from(out) : Uint16Array.from(out) };
+}
+
+/**
+ * Reduce `parts` to at most `target` triangles by edge collapse (quadric
+ * error, no flipped faces, borders and class seams kept). Deterministic.
+ */
+export function collapseLod(parts, target) {
+  return collapse(gather(parts), [target])[0];
+}
+
+/** The same, one pass for several falling targets (each level continues the last). */
+export function collapseLevels(parts, targets) {
+  return collapse(gather(parts), targets);
+}
+
 /** Triangle count of a reduced mesh. */
 export function lodTris(m) {
   return m.index.length / 3;
@@ -177,13 +456,33 @@ export const LAB_NEAR_TRIS = 5200, LAB_MID_TRIS = 2600, LAB_LOW_TRIS = 1000, LAB
 
 // Every distance uses the same body, paint, lamp and wheel locations.
 // Runs in the model worker in play, or directly in headless asset tests.
+// The lighter levels are one draw each, but the parts are reduced apart and
+// then merged: lamps and wheels are small next to the body, so in one pool
+// the lamps were the first thing collapsed away (0.58: a car lost its lamps
+// past 28 m) and the wheels went hollow. Shares of each level's target:
+const LAMP_SHARE = 0.07, WHEEL_SHARE = 0.16;
+function merged(parts) {
+  const g = gather(parts);
+  const n = g.cls.length;
+  return { position: g.pos, normal: g.nor, color: g.col, cls: g.cls, index: n > 65535 ? g.idx : Uint16Array.from(g.idx) };
+}
+const LEVELS = [LAB_MID_TRIS, LAB_LOW_TRIS, LAB_FAR_TRIS];
+// A coarser body bulges over flush lamps (the tail lamps were covered at
+// the Low and distant levels), so the lamp lenses stand off it a little,
+// along their normals: under the body's own error at each level (m).
+const LAMP_LIFT = [0.005, 0.015, 0.03];
+function lift(m, d) {
+  for (let i = 0; i < m.position.length; i++) m.position[i] += m.normal[i] * d;
+  return m;
+}
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
-  const all = [body, glass, lamps, { ...wheel, at }];
+  const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
+  const B = collapseLevels([body, glass], LEVELS.map((t, i) => t - lampN[i] - wheelN[i] * at.length));
+  const Lp = collapseLevels([lamps], lampN), W = collapseLevels([wheel], wheelN);
+  const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return {
-    near: clusterLod([body, glass], LAB_NEAR_TRIS),
-    wheel: clusterLod([wheel], LAB_WHEEL_TRIS),
-    mid: clusterLod(all, LAB_MID_TRIS),
-    low: clusterLod(all, LAB_LOW_TRIS),
-    far: clusterLod(all, LAB_FAR_TRIS),
+    near: collapseLod([body, glass], LAB_NEAR_TRIS),
+    wheel: collapseLod([wheel], LAB_WHEEL_TRIS),
+    mid, low, far,
   };
 }

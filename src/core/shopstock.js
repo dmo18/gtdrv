@@ -115,7 +115,7 @@ export const STORY_OUTFITS = [
   { id: 'press', name: 'Press vest', look: { shirt: 0x4a5640, trousers: 0xb9a27a, outfit: 'jacket', inner: 0xe8e4d8, hairStyle: 'cap', hat: 0x4a5640 } },
   { id: 'aviator', name: 'Aviator', look: { shirt: 0x6a4428, trousers: 0x3a3f2e, outfit: 'jacket', inner: 0xe8e2d0, hairStyle: 'cap', hat: 0x6a4428 } },
   // The 3 star trophy (DESIGN_PLAY.md 3.4, core/sidejobs.js TROPHIES): handed over at the first 3 star escape.
-  { id: 'mostwanted', name: 'Most Wanted shirt', look: { shirt: 0xd8262e, trousers: 0x1b1d24, outfit: 'tee' } },
+  { id: 'mostwanted', name: 'Five Star shirt', look: { shirt: 0xd8262e, trousers: 0x1b1d24, outfit: 'tee' } },
 ];
 export const ALL_OUTFITS = OUTFITS.concat(STORY_OUTFITS);
 const OUTFIT_BY_ID = Object.fromEntries(ALL_OUTFITS.map((o) => [o.id, o]));

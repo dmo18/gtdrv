@@ -298,13 +298,22 @@ function reductionInput(spec, model) {
 
 // Load one requested model at a time. The worker builds all distance
 // levels together so the animation thread never runs the reductions.
+// A slow phone can take longer than one attempt allows (Play Lab, Android
+// 13 compact: a sedan still on its fallback body after 20 s, and nothing
+// asked again for the cars already on the road). So an attempt that times
+// out or fails goes to the back of the queue after a pause with a longer
+// limit, and the promise every car of that model holds settles only when
+// the levels are in (or every attempt failed): then those cars upgrade.
+// Times in ms (loading, not simulation; tests shorten them).
+const STREAM = { limit: [20000, 45000, 90000], pause: [3000, 15000] };
+export function setStreamTimings(t) { Object.assign(STREAM, t); }
 let streaming = false, worker = null, tail = Promise.resolve();
 const requests = new Map();
 export function startFleetStreaming(starter) {
   streaming = true;
   return requestVehicleModel(starter);
 }
-function reduceAsync(input) {
+function reduceAsync(input, ms) {
   return new Promise((resolve, reject) => {
     if (!worker) worker = new Worker(new URL('./fleetworker.js', import.meta.url), { type: 'module' });
     const stop = () => {
@@ -313,7 +322,7 @@ function reduceAsync(input) {
       worker = null;
       reject(new Error('Vehicle reduction unavailable'));
     };
-    const timer = setTimeout(stop, 15000);
+    const timer = setTimeout(stop, ms);
     worker.onerror = worker.onmessageerror = stop;
     worker.onmessage = ({ data }) => {
       clearTimeout(timer);
@@ -323,24 +332,31 @@ function reduceAsync(input) {
     try { worker.postMessage(input); } catch { stop(); }
   });
 }
+function attemptModel(spec, key, n) {
+  const run = tail.then(async () => {
+    if (isFleetModel(spec) && typeof Worker === 'undefined') return;
+    await loadAuthored(key);
+    const model = authoredParts(key);
+    if (!model) throw new Error('Vehicle model unavailable');
+    if (!isFleetModel(spec)) return;
+    const levels = await reduceAsync(reductionInput(spec, model), STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
+    labEntry(spec, levels);
+  });
+  tail = run.catch(() => {});
+  // A failed attempt leaves the complete fallback family in place meanwhile.
+  return run.catch(() => {
+    if (n >= STREAM.pause.length) { requests.delete(key); return; }
+    return new Promise((r) => setTimeout(r, STREAM.pause[n])).then(() => attemptModel(spec, key, n + 1));
+  });
+}
 export function requestVehicleModel(spec) {
   if (!streaming || !spec) return null;
   const key = modelKey(spec);
   if (!hasAuthored(key)) return null;
   if (requests.has(key)) return requests.get(key);
-  tail = tail.then(async () => {
-    if (isFleetModel(spec) && typeof Worker === 'undefined') return;
-    await loadAuthored(key);
-    const model = authoredParts(key);
-    if (!model || !isFleetModel(spec)) return;
-    const levels = await reduceAsync(reductionInput(spec, model));
-    labEntry(spec, levels);
-  }).catch(() => {
-    // A failed worker leaves the complete fallback family in place.
-    requests.delete(key);
-  });
-  requests.set(key, tail);
-  return tail;
+  const p = attemptModel(spec, key, 0);
+  requests.set(key, p);
+  return p;
 }
 
 export function labEntry(spec, levels = null) {

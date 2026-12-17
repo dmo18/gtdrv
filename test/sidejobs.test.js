@@ -387,7 +387,7 @@ test('the hideout counts as an escape at the stars it cleared; the Most Wanted r
   g.police.heat.level = 0;
   step(f, 1);
   assert.equal(g.progress.loop.wanted, 12);
-  assert.ok(f.toasts.includes('Most Wanted record: 0:12'));
+  assert.ok(f.toasts.includes('Five-star record: 0:12'));
   g.police.heat.level = 2;
   step(f, 3);
   g.police.heat.level = 0;

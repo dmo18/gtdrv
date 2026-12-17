@@ -299,7 +299,7 @@ const CSS = `
 .rw-menu.rw-menu-see .rw-menu-main { margin-left: auto; flex: 0 0 min(48%, 400px); }
 .rw-menu.rw-menu-see .rw-menu-points { display: none; }
 .rw-menu.rw-menu-see .rw-menu-head .rw-menu-btn { min-width: 84px; height: 48px; }
-.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; }
+.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 .rw-menu-steer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 10px; }
 .rw-menu-btn.rw-menu-choice {
   min-height: 72px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
@@ -1146,26 +1146,26 @@ export function createMenu(root, game, economy) {
       stats.appendChild(s);
     };
     const mc = medalCounts(L), mh = medalCounts(L, here);
-    add(num(L.flow[here] || 0), 'Best flow run here');
-    add(num(bestFlow(L)), 'Best flow run');
-    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Medals here, G/S/B');
-    add(mc.any + '', 'Event medals');
-    add(num(L.totals.banked), 'Flow banked');
-    add(L.best.tier > 1 ? 'x' + Math.round(L.best.tier) : '-', 'Top multiplier');
+    add(num(L.flow[here] || 0), 'Best Flow run, this map');
+    add(num(bestFlow(L)), 'Best Flow run, all maps');
+    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Gold / silver / bronze, this map');
+    add(mc.any + '', 'Medals won');
+    add(num(L.totals.banked), 'Flow points banked');
+    add(L.best.tier > 1 ? 'x' + Math.round(L.best.tier) : '-', 'Best Flow multiplier');
     add(L.best.mph > 0 ? Math.round(L.best.mph) + ' mph' : '-', 'Top speed');
-    add(L.best.jumpFt > 0 ? Math.round(L.best.jumpFt) + ' ft' : '-', 'Longest event jump');
-    add(num(L.totals.nearMiss + L.totals.passes), 'Close passes');
+    add(L.best.jumpFt > 0 ? Math.round(L.best.jumpFt) + ' ft' : '-', 'Longest jump');
+    add(num(L.totals.nearMiss + L.totals.passes), 'Near misses');
     add(num(L.totals.smashes), 'Things smashed');
     add(L.driven.length + ' / ' + Object.keys(VEHICLE_SPECS).length, 'Vehicles driven');
-    add(formatMiles(L.dist[here] || 0), 'Distance here');
+    add(formatMiles(L.dist[here] || 0), 'Distance on this map');
     body.appendChild(stats);
-    // The Most Wanted run (DESIGN_PLAY.md 3.4): one line under the tiles, the longest time held at 5 stars.
-    const most = h('p', 'rw-menu-dim', 'Most Wanted run: ' + (L.wanted > 0 ? wantedText(L.wanted) + ' at 5 stars' : 'never held 5 stars yet'));
+    // The longest 5-star run (DESIGN_PLAY.md 3.4): one line under the tiles, the longest time held at 5 stars.
+    const most = h('p', 'rw-menu-dim', 'Longest at 5 stars: ' + (L.wanted > 0 ? wantedText(L.wanted) : 'never reached 5 stars yet'));
     most.dataset.role = 'records-wanted';
     body.appendChild(most);
     // The chase records (core/chasereport.js): the longest getaway, the most cops wiped out in one chase.
     const chase = h('p', 'rw-menu-dim', 'Longest getaway: ' + (L.getaway > 0 ? wantedText(L.getaway) : 'none yet') +
-      '  \u00b7  Most cops wiped out in a chase: ' + (L.chaseWipes > 0 ? L.chaseWipes : 0));
+      '  \u00b7  Most police cars stopped in one chase: ' + (L.chaseWipes > 0 ? L.chaseWipes : 0));
     chase.dataset.role = 'records-chase';
     body.appendChild(chase);
 
