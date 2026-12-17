@@ -1,3 +1,11 @@
+## v0.58 campaign 4, Agent 14: rush drops that could not be won (2026-12-17; not released)
+
+Defect: a rush drop's targets are timed from the street-block distance to the drop (|dx| + |dz|), but the drop was never checked against the drivable route. Across water the route can be three times longer: South Beach "Rush drop to Flamingo Dr" (ev_miami_dash_5) was 512 m of blocks and a 1,643 m drive (GPS 151 s) on a 70 s clock with gold at 36 s, so no medal was possible, and it could be dealt as the Daily Three skill pick. "Rush drop to N Michigan Ave" (dash_2) was 634 m of blocks and an 846 m drive. Miami Beach had one too (dash_4, 661 m, 2.5 km drive).
+Fix (world/eventspots.js): a drop whose legal route is more than DASH_DETOUR (1.3) times its block distance is drawn again from the gate's own seeded draws. A drop that was fine keeps its place and every other draw is unchanged, so only those gates' destinations change (South Beach: dash_2 now to 41st St, 430 m drive; dash_5 now to Indian Creek Dr, 489 m). Event ids, gates and every other event are as before, so saved medals still match their events. Cost: one road router and about 8 route searches at world build (about 15 ms on a desktop, measured in node).
+Test: test/eventspots.test.js, every region's rush drops have a route within 1.3 times the blocks and bronze inside the limit (fails on the old code).
+Also: scripts/loop-test.mjs taps the intro reel's SKIP only when it shows (the run hung there). With `--approach-only`, the scripted driver still gets no dash or heat medal from cold approaches (it drives slowly); not a game defect on its own, left as a note.
+Still open: not played on a phone.
+
 ## v0.58 campaign 3: the getaway chase plays the same on any machine (2026-12-17; not released)
 
 Cause: game logic read caches that the city stream fills during draws, and the stream budgets that draw-time work by the wall clock (game.js streamBudget, render/realcity.js slices). On identical inputs a slow and a fast run then differed in where traffic, parked cars and people appeared, the shared random stream parted, and the chase ended differently (busted, out of time, busted at 38 s).
