@@ -15,7 +15,8 @@ const dir = process.argv[2] || 'all';
 const by = new Map();
 let jobs = 0, visits = 0;
 const missing = [];
-for (const name of (await readdir(dir)).sort()) {
+const names = await readdir(dir).catch(() => []); // no artifacts: every job was cancelled or never ran
+for (const name of names.sort()) {
   let r;
   try { r = JSON.parse(await readFile(join(dir, name, 'report.json'), 'utf8')); } catch { missing.push(name); continue; }
   jobs++;
