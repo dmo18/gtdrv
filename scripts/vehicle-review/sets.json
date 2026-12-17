@@ -5,7 +5,7 @@
    "label": "pr206-commercial",
    "kind": "car",
    "branch": "claude/vehicle-v6-commercial-1797539158",
-   "ref": "fa6bc9776a68b5edd036ec529f08a5a8a707d9b7",
+   "ref": "dac4a7ac1248930ed8e28b8aa635ac1861e02b69",
    "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
