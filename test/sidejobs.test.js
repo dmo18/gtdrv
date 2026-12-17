@@ -416,15 +416,27 @@ test('side jobs hold off during a story mission and do not allocate a step', () 
     for (let i = 0; i < 60000; i++) S.fixedUpdate(DT); // warm (optimized code is made once)
     gc();
   }
-  let before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 100000; i++) S.fixedUpdate(DT);
-  let grew = process.memoryUsage().heapUsed - before;
+  // Heap growth over n steps, the least of three counts, each after a short
+  // warm-up and a full collection. A step that allocates grows the heap in
+  // every count; a count run while the optimized code is still being made
+  // again (a busy machine compiles it later: 3 MB in one CI count of 0.58.31)
+  // does not repeat. The limit stays as it was.
+  const growth = (n) => {
+    let least = Infinity;
+    for (let k = 0; k < 3 && least >= 1.5e6; k++) {
+      for (let i = 0; i < 20000; i++) S.fixedUpdate(DT);
+      gc();
+      const before = process.memoryUsage().heapUsed;
+      for (let i = 0; i < n; i++) S.fixedUpdate(DT);
+      least = Math.min(least, process.memoryUsage().heapUsed - before);
+    }
+    return least;
+  };
+  let grew = growth(100000);
   assert.ok(grew < 1.5e6, 'running: heap grew ' + grew);
   S.quit();
   gc();
-  before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 200000; i++) S.fixedUpdate(DT);
-  grew = process.memoryUsage().heapUsed - before;
+  grew = growth(200000);
   assert.ok(grew < 1.5e6, 'idle: heap grew ' + grew);
   // A story mission running: no offer, and a running side job ends.
   S.start('fare');
