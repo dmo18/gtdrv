@@ -13,6 +13,12 @@ src = args[0] if args else 'build/ui-sweep'
 only = None
 if '--only' in sys.argv:
     only = set(sys.argv[sys.argv.index('--only') + 1].split(','))
+def label(f, size):
+    """The view id: the file name without the size and a 3-digit order number (ui-sweep) if any."""
+    n = os.path.basename(f)[len(size) + 1:-4]
+    return n[4:] if n[:3].isdigit() and n[3:4] == '-' else n
+
+
 report = json.load(open(os.path.join(src, 'report.json')))
 issues = {}
 for v in report['views']:
@@ -23,7 +29,7 @@ for v in report['views']:
 for size in report['sizes']:
     files = sorted(f for f in glob.glob(os.path.join(src, size + '-*.jpg')))
     if only:
-        files = [f for f in files if os.path.basename(f)[len(size) + 5:-4] in only]
+        files = [f for f in files if label(f, size) in only]
     if not files:
         continue
     tw = 480
@@ -37,7 +43,7 @@ for size in report['sizes']:
         x, y = (i % cols) * tw, (i // cols) * (th + 20)
         sheet.paste(Image.open(f).convert('RGB').resize((tw, th)), (x, y + 20))
         name = os.path.basename(f)
-        d.text((x + 4, y + 4), name[len(size) + 5:-4], fill=(255, 220, 120))
+        d.text((x + 4, y + 4), label(f, size), fill=(255, 220, 120))
         if issues.get(name):
             d.text((x + 200, y + 4), issues[name], fill=(255, 110, 110))
     tag = '-only' if only else ''
