@@ -8,7 +8,8 @@
 // 50 ms, simulation speed vs wall clock), so a slow feel can be pinned on
 // input, simulation or rendering instead of average FPS.
 // Checks (fail the run): every touch reaches the simulation on the first step
-// after its handler; nothing stays held; no page errors. Timings are reported,
+// after its handler; pressed GAS lights up with no fade-in; nothing stays
+// held; no page errors. Timings are reported,
 // not gated: a CI runner draws in software, so its milliseconds are not a phone's.
 // Usage: node scripts/latency-lab.mjs [--size 915x412] [--cpu 1,4] [--trials 12]
 // Writes build/latency-lab/report.json and summary.md.
@@ -128,6 +129,11 @@ try {
       await waitDone();
       const a = await page.evaluate(result);
       if (a && a.pick) run.gas.push(row(a)); else check(false, `cpu x${cpu}: GAS touch ${k + 1} reached the simulation`, JSON.stringify(a));
+      if (k === 0) {
+        // Press feedback: the pressed face must not fade in (a 0.1 s ease read as lag).
+        const tr = await page.evaluate(() => { const f = document.querySelector('.rw-touch .rw-gas.rw-down .rw-face'); return f ? getComputedStyle(f).transitionDuration : 'not pressed'; });
+        check(/^0s(, 0s)*$/.test(tr), `cpu x${cpu}: GAS lights up at once when pressed (no fade-in)`, tr);
+      }
       await up(1); await steps(6);
     }
     // Steering while GAS is held and the car rolls.
