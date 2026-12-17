@@ -552,6 +552,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         dressMade: L && L.cache ? L.cache.stats.dressed : null,
         dressEvicted: L && L.cache ? L.cache.stats.evicted : null,
         lotShapesKept: L ? L.stats.kept : null,
+        propShapesKept: collision.layerNamed && collision.layerNamed('props') ? collision.layerNamed('props').stats.kept : null,
+        edgeShapesKept: collision.layerNamed && collision.layerNamed('edges') ? collision.layerNamed('edges').stats.kept : null,
         lotShapesMade: L ? L.stats.shapes : null,
         lotsDropped: L ? L.stats.dropped : null,
         lotCells: L ? L.stats.cells : null,
