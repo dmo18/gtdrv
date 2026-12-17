@@ -160,8 +160,8 @@ function lampCells(g) {
 // below it, so from any chase camera the roof read as a window onto the
 // seats. Glass triangles that face up (normal y over ROOF_NY) and lie
 // within ROOF_BAND_M of the body's top move into the body as paint: class 0
-// with the colour of the nearest painted roof vertex (a two-tone roof or a
-// livery stays). Windscreens and side glass stay glass. Cars only (the
+// with the color of the nearest painted roof vertex (a two-tone roof or a
+// livery stays). Windshields and side glass stay glass. Cars only (the
 // craft canopies are glass on purpose; craftmodels.js decodes its own).
 // Returns the number of triangles moved.
 export const ROOF_NY = 0.85, ROOF_BAND_M = 0.08;

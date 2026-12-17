@@ -32,14 +32,14 @@ test('every packed car has a solid roof: no up-facing glass at roof height', asy
     const m = authoredParts(id);
     if (!m) continue;
     assert.ok(roofGlass(m) < 1e-6, `${id}: ${roofGlass(m).toFixed(2)} m2 of roof glass`);
-    // The panel became painted roof in the body, the windscreen stayed glass.
+    // The panel became painted roof in the body, the windshield stayed glass.
     assert.ok(m.glass.index.count > 0, `${id} keeps its windows`);
     const k = m.body.attributes.aCls;
     for (let i = 0; i < k.count; i++) assert.ok(Number.isFinite(k.getX(i)));
   }
 });
 
-test('the starter car: its roof is paint, the windscreen and side glass are not', async () => {
+test('the starter car: its roof is paint, the windshield and side glass are not', async () => {
   await loadAuthored(STARTER_SPEC);
   const m = authoredParts(STARTER_SPEC);
   const bp = m.body.attributes.position, k = m.body.attributes.aCls;
