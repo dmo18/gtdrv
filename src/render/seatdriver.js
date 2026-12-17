@@ -4,7 +4,7 @@
 // the body), placed from the cockpit eye point (render/carinterior.js) so
 // the outside driver and the cockpit view agree. It shows in cars and on
 // bikes and boats (aircraft draw their own or none) and hides at eye
-// level, where the cockpit kit and its hands take over. The hands follow
+// level, where the cockpit kit takes over. The hands follow
 // the steering input the same way the cockpit wheel does. At a boat's helm
 // it sits on the hull itself (BOAT_HELM). On a motorcycle
 // the same figure sits astride the saddle in a helmet and leans with the
@@ -283,7 +283,7 @@ export function createSeatDriver(palette) {
         }
       }
       if (!rig) return;
-      // Off at eye level (the cockpit's own hands) and in a burnt-out shell.
+      // Off at eye level (the cockpit kit) and in a burnt-out shell.
       holder.visible = !eyeLevel && !v.wrecked;
       if (!holder.visible) return;
       setPersonCheap(mesh, low && !open);
