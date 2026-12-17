@@ -176,10 +176,11 @@ export function createActivities(game, uiRoot = null) {
     const oldBest = p.bestTimes[course.id];
     const newBest = !(oldBest > 0) || time < oldBest;
     if (newBest) p.bestTimes[course.id] = time;
-    if (rank(medal) > rank(prev)) p.medals[course.id] = medal;
+    const fresh = rank(medal) > rank(prev);
+    if (fresh) p.medals[course.id] = medal;
     p.stats.races = (p.stats.races || 0) + 1;
-    // Points: the placement plus a bonus for a new best time, every run.
-    const points = racePoints(medal, newBest);
+    // Points: the placement (in full for a medal not held before) plus a bonus for a new best time.
+    const points = racePoints(medal, newBest, fresh);
     const sc = game.score;
     if (sc) {
       sc.add(points, course.name + (medal ? ': ' + medal : ': finished'), game.player.x, game.player.z, true);

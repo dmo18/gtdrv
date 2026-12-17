@@ -30,15 +30,21 @@ import { takeForReload, refillAllCost, fillAll, stepAmmo, GUN_IDS } from '../src
 import { createFakeAds, createRewardLedger, watchForReward, stepAds, LIMITS, AD_REWARDED } from '../src/core/rewarded.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 import { LEVEL_PRICES, TUNE_STATS, SPOILERS, BUMPERS } from '../src/core/tuning.js';
+import { eventPoints, medalRank, MEDALS } from '../src/core/streetevents.js';
+import { QUOTA } from '../src/world/eventspots.js';
+import { DAILY_ALL_BONUS } from '../src/systems/daily.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const MODEL = JSON.parse(readFileSync(HERE + '../docs/economy/model.json', 'utf8'));
 const DRIVE = MODEL.drive; // measured: { cruise, spirited } with pointsPerMin, metersPerMin
 const JOBS = MODEL.jobs; // the South Beach jobs that build: { id, par, limit }
 const DOUBLE_MAX = 5000; // systems/wallet.js
+const EVENT_IDS = Object.entries(QUOTA).flatMap(([tpl, n]) => Array.from({ length: n }, (_, i) => tpl + i)); // South Beach street events
+// Seconds one street event run takes, by template (measured trap run: 16 s in the starter car, worlds/eventspots.js runs).
+const EVENT_S = { trap: 18, miss: 40, jump: 15, dash: 55, heat: 45, wreck: 40 };
 const DISCOVERIES = [...Array(3).fill(GARAGE_BONUS), ...Array(6).fill(SECRET_BONUS), FINALE_BONUS, ...Array(3).fill(SPOT_BONUS)];
 
-// What one car class costs to tune fully, and the listed catalogue.
+// What one car class costs to tune fully, and the listed catalog.
 export const TUNE_ALL = TUNE_STATS.length * LEVEL_PRICES.reduce((a, b) => a + b, 0) + SPOILERS.concat(BUMPERS).reduce((a, s) => a + s[1], 0);
 const LISTED_CARS = CAR_IDS.map((id) => 'car-' + id).filter((k) => !STARTER_CARS.includes(k));
 const byPrice = (keys) => keys.slice().sort((a, b) => PRICES[a] - PRICES[b] || (a < b ? -1 : 1));
@@ -46,7 +52,7 @@ const WEAPONS = byPrice(Object.keys(PRICES).filter((k) => k.startsWith('weapon-'
 const OUTFITS = byPrice(Object.keys(PRICES).filter((k) => k.startsWith('outfit-')));
 const LOOKS = byPrice(Object.keys(PRICES).filter((k) => k.startsWith('look-')));
 const CARS = byPrice(LISTED_CARS);
-export const CATALOGUE = [...CARS, ...WEAPONS, ...OUTFITS, ...LOOKS];
+export const CATALOG = [...CARS, ...WEAPONS, ...OUTFITS, ...LOOKS];
 
 // Player types. mix: share of play time in each activity; day: minutes a
 // day played; ads: which optional videos they take; buys: what they want.
@@ -59,8 +65,10 @@ export const TYPES = {
   returning: { label: 'Returning player: 3 days, 3 weeks away, then daily', skill: 0.5, day: 30, gap: { after: 3, days: 21 }, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: '', buys: [...CARS, ...LOOKS] },
   noAds: { label: 'Never watches a video', skill: 0.5, day: 40, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: '', buys: [...WEAPONS.slice(0, 1), ...CARS, ...LOOKS] },
   adUser: { label: 'Takes every optional video (same play as above)', skill: 0.5, day: 40, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: 'all', buys: [...WEAPONS.slice(0, 1), ...CARS, ...LOOKS] },
-  completionist: { label: 'Owns everything, then tunes', skill: 0.8, day: 120, mix: { job: 0.5, fares: 0.3, encounter: 0.2 }, ads: 'some', buys: CATALOGUE, tunes: true },
+  completionist: { label: 'Owns everything, then tunes', skill: 0.8, day: 120, mix: { job: 0.5, fares: 0.3, encounter: 0.2 }, ads: 'some', buys: CATALOG, tunes: true },
   canOnly: { label: 'Probe: never pays for fuel, lives on the free can', skill: 0, day: 30, mix: { cruise: 1 }, ads: '', buys: [...CARS], noRefill: true },
+  daily: { label: 'Daily player: 15 min a day, the Daily Three first, then events', skill: 0.5, day: 15, daily: true, mix: { events: 0.6, spirited: 0.4 }, ads: '', buys: [...CARS, ...LOOKS] },
+  trapFarm: { label: 'Probe: repeats one speed trap gold with RETRY', skill: 1, day: 30, mix: { trapFarm: 1 }, ads: '', buys: CATALOG },
 };
 export const CHECKPOINTS_MIN = [15, 60, 300, 1200, 3600]; // 15 minutes, 1 hour, 5 hours, 20 hours, 60 hours
 
@@ -80,7 +88,7 @@ export async function simulatePlayer(type, seed, minutes) {
   const spentOn = { car: 0, weapon: 0, outfit: 0, look: 0, tuning: 0, fuel: 0, ammo: 0 };
   const videos = { 'fuel-refill': 0, 'ammo-refill': 0, unlock: 0, 'double-reward': 0 };
   const videoValue = { fuel: 0, ammo: 0, unlock: 0, double: 0 };
-  const st = { limpS: 0, limpRun: 0, maxLimpRun: 0, cans: 0, refills: 0, refillsPoints: 0, poorAtEmpty: 0, emptyEvents: 0, buys: 0, lastBuyMin: 0, maxGapMin: 0, firstBuyMin: -1, allOwnedMin: -1, unlockedByVideo: 0, tuned: 0, switches: 0, discoveries: 0, ammoEmptyS: 0 };
+  const st = { limpS: 0, limpRun: 0, maxLimpRun: 0, cans: 0, refills: 0, refillsPoints: 0, poorAtEmpty: 0, emptyEvents: 0, buys: 0, lastBuyMin: 0, maxGapMin: 0, firstBuyMin: -1, allOwnedMin: -1, dailyAll: 0, unlockedByVideo: 0, tuned: 0, switches: 0, discoveries: 0, ammoEmptyS: 0 };
   let day = 20270101, dayIdx = 0, playedS = 0, sessionS = 0, cpI = 0;
   let disc = 0, doubleN = 0;
   const wish = T.buys.slice();
@@ -186,7 +194,7 @@ export async function simulatePlayer(type, seed, minutes) {
     if (rawBal() < 0) violations.push(`negative balance ${rawBal()} at ${playedS} s`);
   }
   function checkpoint() {
-    const owned = CATALOGUE.filter((k) => owns(p.wallet, k)).length;
+    const owned = CATALOG.filter((k) => owns(p.wallet, k)).length;
     cps.push({
       minutes: CHECKPOINTS_MIN[cpI++], earned: p.score.total + (p.wallet.grant), balance: bal(), owned, cars: CARS.filter((k) => owns(p.wallet, k)).length,
       spent: { ...spentOn }, videos: { ...videos }, videoValue: Math.round(videoValue.fuel + videoValue.ammo + videoValue.unlock + videoValue.double),
@@ -200,6 +208,17 @@ export async function simulatePlayer(type, seed, minutes) {
   }
   async function activity(what) {
     const sk = T.skill;
+    if (what === 'trapFarm') { await drive('spirited', 20); score(eventPoints('gold', false, held.trap0 !== 'gold')); held.trap0 = 'gold'; return; }
+    if (what === 'events') {
+      const id = pick(rng, EVENT_IDS);
+      const tpl = id.replace(/[0-9]+$/, '');
+      await drive('cruise', Math.round(between(40, 120)));
+      await drive('spirited', EVENT_S[tpl]);
+      const m = medalOf(sk);
+      score(eventPoints(m, false, medalRank(m) > medalRank(held[id] || '')));
+      if (medalRank(m) > medalRank(held[id] || '')) held[id] = m;
+      return;
+    }
     if (what === 'cruise' || what === 'spirited') return drive(what, 60);
     if (what === 'explore') {
       await drive('cruise', Math.round(between(120, 300)));
@@ -243,12 +262,26 @@ export async function simulatePlayer(type, seed, minutes) {
       }
     }
   }
+  const held = {}; // street event id -> best medal
+  const medalOf = (sk) => { const r = rng(); return r < 0.2 + 0.5 * sk ? MEDALS[2] : r < 0.55 + 0.3 * sk ? MEDALS[1] : r < 0.85 + 0.1 * sk ? MEDALS[0] : null; };
+  async function dailyThree() {
+    let n = 0;
+    for (let k = 0; k < 3; k++) {
+      const tpl = pick(rng, Object.keys(EVENT_S));
+      await drive('cruise', 30); // the daily screen stages the player at the gate
+      await drive('spirited', EVENT_S[tpl]);
+      const m = medalOf(T.skill);
+      if (m) { score(eventPoints(m, false, true)); n++; }
+    }
+    if (n === 3) { score(DAILY_ALL_BONUS); st.dailyAll++; }
+  }
   const acts = Object.entries(T.mix);
   const choose = () => { let r = rng(); for (const [k, w] of acts) { if ((r -= w) <= 0) return k; } return acts[acts.length - 1][0]; };
 
   // Days of play, with a save round trip after every session.
   while (playedS < playS) {
     sessionS = 0;
+    if (T.daily) await dailyThree();
     while (sessionS < T.day * 60 && playedS < playS) { await activity(choose()); await shop(); }
     const keep = JSON.stringify({ w: p.wallet, f: p.fuel, a: p.ads, m: p.ammo, s: p.score.total });
     p = sanitizeProgress(JSON.parse(JSON.stringify(p)));
@@ -273,7 +306,7 @@ export async function simulatePlayer(type, seed, minutes) {
 /** Every type over `seeds` seeds. */
 export async function simulate({ seeds = 12, hours = 60 } = {}) {
   const minutes = hours * 60;
-  const out = { seeds, hours, catalogue: CATALOGUE.length, catalogueCost: CATALOGUE.reduce((a, k) => a + PRICES[k], 0), tuneAllPerCar: TUNE_ALL, types: {}, violations: [] };
+  const out = { seeds, hours, catalog: CATALOG.length, catalogCost: CATALOG.reduce((a, k) => a + PRICES[k], 0), tuneAllPerCar: TUNE_ALL, types: {}, violations: [] };
   for (const type of Object.keys(TYPES)) {
     const runs = [];
     for (let s = 1; s <= seeds; s++) runs.push(await simulatePlayer(type, s, minutes));
@@ -288,7 +321,7 @@ export async function simulate({ seeds = 12, hours = 60 } = {}) {
       label: TYPES[type].label, minutesADay: TYPES[type].day, at,
       firstBuyMin: sm((r) => r.stats.firstBuyMin), allOwnedHours: runs.every((r) => r.stats.allOwnedMin >= 0) ? sm((r) => r.stats.allOwnedMin / 60) : null,
       maxLimpRunS: Math.max(...runs.map((r) => r.stats.maxLimpRun)), poorAtEmpty: Math.max(...runs.map((r) => r.stats.poorAtEmpty)),
-      unlockedByVideo: sm((r) => r.stats.unlockedByVideo), refillsPoints: sm((r) => r.stats.refillsPoints), tunedShare: sm((r) => r.stats.tuned / 40 / (CARS.length + 3)),
+      unlockedByVideo: sm((r) => r.stats.unlockedByVideo), dailyAllShare: sm((r) => r.stats.dailyAll / r.days), refillsPoints: sm((r) => r.stats.refillsPoints), tunedShare: sm((r) => r.stats.tuned / 40 / (CARS.length + 3)),
       days: sm((r) => r.days),
     };
   }
@@ -296,10 +329,10 @@ export async function simulate({ seeds = 12, hours = 60 } = {}) {
 }
 
 function markdown(r) {
-  const L = [`Seeds: ${r.seeds} per type, ${r.hours} hours of play each. Catalogue: ${r.catalogue} items for ${r.catalogueCost} points; full tuning ${r.tuneAllPerCar} points per car.`, ''];
+  const L = [`Seeds: ${r.seeds} per type, ${r.hours} hours of play each. Catalog: ${r.catalog} items for ${r.catalogCost} points; full tuning ${r.tuneAllPerCar} points per car.`, ''];
   L.push('| Player type | Play time | Earned | Balance | Cars owned | Items owned | Videos | Video value | Fuel spent | Limping (min) | Longest wait for a buy (min) |', '|---|---|---|---|---|---|---|---|---|---|---|');
   const hm = (m) => (m < 60 ? m + ' min' : m / 60 + ' h');
-  for (const [k, t] of Object.entries(r.types)) for (const a of t.at) L.push(`| ${k} | ${hm(a.minutes)} | ${a.earned} | ${a.balance} | ${a.cars}/${CARS.length} | ${a.owned}/${r.catalogue} | ${a.videos} | ${a.videoValue} | ${a.fuelSpent} | ${a.limpMin} | ${a.maxGapMin} |`);
+  for (const [k, t] of Object.entries(r.types)) for (const a of t.at) L.push(`| ${k} | ${hm(a.minutes)} | ${a.earned} | ${a.balance} | ${a.cars}/${CARS.length} | ${a.owned}/${r.catalog} | ${a.videos} | ${a.videoValue} | ${a.fuelSpent} | ${a.limpMin} | ${a.maxGapMin} |`);
   L.push('', '| Player type | First buy (min) | Wishlist done (h) | Longest limp (s) | Video unlocks | Days played |', '|---|---|---|---|---|---|');
   for (const [k, t] of Object.entries(r.types)) L.push(`| ${k} | ${t.firstBuyMin} | ${t.allOwnedHours ?? 'not reached'} | ${t.maxLimpRunS} | ${t.unlockedByVideo} | ${t.days} |`);
   L.push('', r.violations.length ? `Violations (${r.violations.length}):\n` + r.violations.slice(0, 30).map((v) => '- ' + v).join('\n') : 'Violations: none.');

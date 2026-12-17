@@ -373,6 +373,12 @@ async function startUp() {
     if (input.firstPressMs === null) input.firstPressMs = Math.round(performance.now() - readyAt);
   });
   title.setReady(true);
+  // The sound bank is built while the title shows, so play starts with sound.
+  try {
+    if (game.audio && game.audio.prewarm) game.audio.prewarm();
+  } catch (e) {
+    console.error(e);
+  }
   shellCall('__rwOk');
   if (!autostart) markRunning();
   title.setCanContinue(game.session.canContinue());

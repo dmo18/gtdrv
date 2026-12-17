@@ -427,6 +427,10 @@ function approach(v, target, step) {
 // ---------------------------------------------------------------------
 // Tuning constants.
 const IDLE = 0.14; // idle rpm as a fraction of the redline
+// The player's shifts: this share of the spec's shift time, and this share
+// of the drive kept while the clutch is out (traffic: 1 and 0.2), while the
+// car turns slower than QUICK_SHIFT_YAW rad/s.
+export const QUICK_SHIFT = 0.5, QUICK_SHIFT_DRIVE = 0.55, QUICK_SHIFT_YAW = 0.3;
 const RP = 0.75; // rpm fraction where the engine makes its rated power
 const NSUB = 3; // tire-dynamics sub-steps per simulation step
 const V0 = 4; // m/s: slip angles use at least this speed (low-speed sanity)
@@ -1200,11 +1204,18 @@ export function stepVehicle(v, controls, dt, world) {
   else if (brake <= 0.02) v.revHold = 0;
   else if (v.revHold > 0 && avf0 < 0.12) v.revHold = Math.max(0, v.revHold - dt);
   const wantReverse = brake > 0.02 && throttle <= 0.02 && vf0 < 0.8 && !v.wrecked && !(v.revHold > 0);
+  // The player's car shifts quicker and keeps more drive through a shift
+  // (owner, 0.58.24 "sluggish": a 0.22 s cut to a fifth of the drive at
+  // every upshift read as the car hesitating). Traffic keeps the spec's,
+  // and so does a car turning (a slide's recovery keeps its gentle shift,
+  // test/feel.test.js rear looseness: no snap back).
+  const quickShift = !!(controls && controls.steerShape) && Math.abs(v.yawRate || 0) < QUICK_SHIFT_YAW;
+  const shiftTime = quickShift ? d.shiftTime * QUICK_SHIFT : d.shiftTime;
   if (v.gear === 0) {
-    if (throttle > 0.02 && vf0 > -0.5) { v.gear = 1; v.shiftT = d.shiftTime; v.sinceShift = 0; }
+    if (throttle > 0.02 && vf0 > -0.5) { v.gear = 1; v.shiftT = shiftTime; v.sinceShift = 0; }
   } else if (wantReverse && vf0 < 0.3) {
     v.gear = 0;
-    v.shiftT = d.shiftTime;
+    v.shiftT = shiftTime;
     v.sinceShift = 0;
   }
   v.sinceShift += dt;
@@ -1218,11 +1229,11 @@ export function stepVehicle(v, controls, dt, world) {
     if (v.shiftT === 0) {
       if (v.gear < d.N && rw > rUp && v.sinceShift > 0.3) {
         v.gear++;
-        v.shiftT = d.shiftTime;
+        v.shiftT = shiftTime;
         v.sinceShift = 0;
       } else if (v.gear > 1 && rw < rDown && v.sinceShift > 0.6) {
         v.gear--;
-        v.shiftT = d.shiftTime * 0.6;
+        v.shiftT = shiftTime * 0.6;
         v.sinceShift = 0;
       }
     }
@@ -1242,7 +1253,7 @@ export function stepVehicle(v, controls, dt, world) {
     const limiter = clamp((1 - rWheel) / 0.035, 0, 1);
     driveF = pedal * torque(Math.min(rEng, 1)) * d.P * (1 + (CAR_BOOST.force - 1) * bLevel) / (RP * vRed) * limiter;
     if (reversing) driveF *= -0.8;
-    if (v.shiftT > 0) driveF *= 0.2; // torque dip while the clutch is out
+    if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
     // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).
     if (v.health < s.health * 0.3) driveF *= 0.85;
     // Wading: the water takes most of the drive away (followGround stops

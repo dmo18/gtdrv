@@ -143,3 +143,26 @@ Findings and fixes:
   takes about 20% of their income. Stunts, encounters and jobs pay far better, so this is the slowest way to play.
 - After the wishlist, points stay useful: full tuning is 582,000 points a car (about 13 million for the fleet), plus
   fuel and ammo. Players who do not tune bank 1.5 million points by 60 hours with nothing else to buy.
+
+## Repeat pay and the Daily Three (campaign 3, Agent 15)
+
+Found: medals paid in full on every repeat. With RETRY staging the player back at the gate, a South Beach speed trap
+gold (86 mph over 420 m) takes about 16 s in the free starter car (straight-line run with the real vehicle physics in
+node). Full pay was 3000 points about every 20 s: about 9000 a minute, 24 times typical play. The sim's trap farmer
+owned the whole catalog (34 items, 336,200 points) after 0.6 hours. The 39 s boat sprint paid its 3000 gold every run
+too, about 8 times typical.
+
+Fixed:
+- Street events (`core/streetevents.js eventPoints`): a medal pays in full the first time it is won at that event and
+  on a Daily Three run. A repeat of a medal already held pays 10% (gold 300). A new best still adds 500. The trap
+  farmer now earns about 1,240 a minute (3.3 times typical, for skilled repetition) and needs 4.8 hours.
+- Races and courses (`systems/score.js racePoints`): a medal pays in full the first time. A repeat pays what finishing
+  pays (500), plus the new-best bonus.
+- Daily Three (`systems/daily.js`): the three daily runs pay their medals in full, and finishing all three pays
+  `DAILY_ALL_BONUS` (2500, about 7 minutes of typical play). Before, it paid nothing beyond the events. A missed day
+  still costs nothing.
+- Days only move forward for the Daily Three (`core/daily.js rollDay`), as for the video limits: setting the date back
+  cannot pay the bonus again.
+
+The sim has two new types: a daily player (15 minutes a day, the Daily Three first) and the trap-farm probe. One-off
+content (first medals at 30 street events, up to 180,000 points) still pays in full.

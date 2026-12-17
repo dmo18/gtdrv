@@ -57,10 +57,12 @@ export function dailyThree(events, day, slug, labels = {}) {
 }
 
 // The saved state moved to `day`: a new day clears the three ticks and
-// keeps the streak (a missed day costs nothing).
+// keeps the streak (a missed day costs nothing). Days only move forward:
+// setting the phone's date back never clears the ticks (the Daily Three
+// pays, so a date changed back and forth must not pay again).
 export function rollDay(state, day) {
   if (!validDay(day)) return state;
-  if (state.day !== day) {
+  if (day > state.day) {
     state.day = day;
     state.done[0] = state.done[1] = state.done[2] = false;
   }
@@ -71,7 +73,7 @@ export function rollDay(state, day) {
 // or '' (already done).
 export function completeDaily(state, day, slot) {
   rollDay(state, day);
-  if (!(slot >= 0 && slot < 3) || state.done[slot]) return '';
+  if (!(slot >= 0 && slot < 3) || state.done[slot] || (validDay(day) && day < state.day)) return '';
   const first = !state.done[0] && !state.done[1] && !state.done[2];
   state.done[slot] = true;
   if (first) state.streak = Math.min(99999, state.streak + 1);
