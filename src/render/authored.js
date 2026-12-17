@@ -71,7 +71,9 @@ export function loadAuthored(specId = null) {
     if (!hasAuthored(id) || cache.has(id)) return null;
     cache.set(id, null);
     return SOURCES[id]().then((m) => {
-      cache.set(id, decodeModel(m.HEAD, m.DATA));
+      const model = decodeModel(m.HEAD, m.DATA);
+      opaqueRoof(model);
+      cache.set(id, model);
       version++;
     }, () => cache.delete(id));
   }));
@@ -149,6 +151,97 @@ function lampCells(g) {
   }
   g.morphAttributes.position = [new THREE.BufferAttribute(new Float32Array(p.count * 3), 3), new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)];
   g.morphTargetsRelative = true;
+}
+
+// A solid roof (owner playtest 0.58: "roofs appear to be transparent
+// glass", "internal frames visible"). Most packed cars carry a flat glass
+// panel on the roof (0.1 to 0.8 m2: every Asset Lab car, the starter
+// Baywood Grand, the patrol car) with nothing but the cabin 0.2 to 1.2 m
+// below it, so from any chase camera the roof read as a window onto the
+// seats. Glass triangles that face up (normal y over ROOF_NY) and lie
+// within ROOF_BAND_M of the body's top move into the body as paint: class 0
+// with the colour of the nearest painted roof vertex (a two-tone roof or a
+// livery stays). Windscreens and side glass stay glass. Cars only (the
+// craft canopies are glass on purpose; craftmodels.js decodes its own).
+// Returns the number of triangles moved.
+export const ROOF_NY = 0.85, ROOF_BAND_M = 0.08;
+export function opaqueRoof(model) {
+  const body = model && model.body, glass = model && model.glass;
+  if (!body || !glass || !glass.index || !body.index) return 0;
+  const bp = body.attributes.position, bk = body.attributes.aCls, gp = glass.attributes.position;
+  let top = -Infinity;
+  for (let i = 0; i < bp.count; i++) if (bp.getY(i) > top) top = bp.getY(i);
+  const gi = glass.index.array, move = [], keep = [];
+  for (let t = 0; t < gi.length; t += 3) {
+    const a = gi[t], b = gi[t + 1], c = gi[t + 2];
+    const ax = gp.getX(a), ay = gp.getY(a), az = gp.getZ(a);
+    const ux = gp.getX(b) - ax, uy = gp.getY(b) - ay, uz = gp.getZ(b) - az;
+    const vx = gp.getX(c) - ax, vy = gp.getY(c) - ay, vz = gp.getZ(c) - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz);
+    const low = Math.min(ay, gp.getY(b), gp.getY(c));
+    (l > 0 && ny / l > ROOF_NY && low > top - ROOF_BAND_M ? move : keep).push(a, b, c);
+  }
+  if (!move.length) return 0;
+  // Painted vertices near the top: the roof skin around the panel.
+  const near = [];
+  for (let i = 0; i < bp.count; i++) if (bk.getX(i) < 0.5 && bp.getY(i) > top - 0.25) near.push(i);
+  const bc = body.attributes.color;
+  const n0 = bp.count, remap = new Map();
+  for (const v of move) if (!remap.has(v)) remap.set(v, n0 + remap.size);
+  const n = n0 + remap.size;
+  const attrs = {};
+  for (const name of ['position', 'normal', 'color', 'aCls', 'uv']) {
+    const a = body.attributes[name], s = a.itemSize, arr = new Float32Array(n * s);
+    arr.set(a.array.subarray(0, n0 * s));
+    attrs[name] = arr;
+  }
+  const gn = glass.attributes.normal;
+  for (const [v, at] of remap) {
+    const x = gp.getX(v), y = gp.getY(v), z = gp.getZ(v);
+    attrs.position.set([x, y, z], at * 3);
+    attrs.normal.set([gn.getX(v), gn.getY(v), gn.getZ(v)], at * 3);
+    let best = -1, bd = Infinity;
+    for (const i of near) {
+      const d = (bp.getX(i) - x) ** 2 + (bp.getY(i) - y) ** 2 + (bp.getZ(i) - z) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best >= 0) attrs.color.set([bc.getX(best), bc.getY(best), bc.getZ(best)], at * 3);
+    else attrs.color.set([1, 1, 1], at * 3);
+    attrs.aCls[at] = 0;
+  }
+  for (const name in attrs) body.setAttribute(name, new THREE.BufferAttribute(attrs[name], body.attributes[name].itemSize));
+  const bi = body.index.array, I = new Uint32Array(bi.length + move.length);
+  I.set(bi);
+  for (let i = 0; i < move.length; i++) I[bi.length + i] = remap.get(move[i]);
+  body.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1));
+  glass.setIndex(new THREE.BufferAttribute(gi instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep), 1));
+  body.computeBoundingSphere();
+  body.computeBoundingBox();
+  return move.length / 3;
+}
+
+// The crumple of a packed car's lamps (owner playtest 0.58: "headlights
+// float about two feet in front of cars"). The body's damage shader moves
+// the nose back by uCrush.x * smoothstep(h - 1.2, h, x) and the tail
+// forward by uCrush.y * smoothstep(-h + 1.2, -h, x) (vehiclemats.js
+// VERT_BODY, h half the spec's length); vehiclemesh applyDamage drives the
+// lamps' two morph targets with the same two weights. lampCells left the
+// targets zero, so after a front hit the lamps stayed where the nose had
+// been. This writes the same shift into them. Idempotent for one h.
+export function crumpleLamps(lamps, h) {
+  if (!lamps || !lamps.morphAttributes.position || !(h > 0)) return false;
+  if (lamps.userData.crumpleH === h) return false;
+  const p = lamps.attributes.position, [f, r] = lamps.morphAttributes.position;
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    f.setX(i, -ss(h - 1.2, h, x));
+    r.setX(i, ss(-h + 1.2, -h, x));
+  }
+  f.needsUpdate = r.needsUpdate = true;
+  lamps.userData.crumpleH = h;
+  return true;
 }
 
 /** The model's glass with the procedural glass's contact shadow (class 9 triangles, their lift morph). */
