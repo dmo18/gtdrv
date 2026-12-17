@@ -1,7 +1,7 @@
 {
-  "_": "Game builds the QA driver checks on each push of this branch (job 'verify'): before/after pairs for fixes. Each entry: a commit, a label, the probes, and touch sizes.",
+  "_": "Game builds the QA driver checks on each push of this branch (job 'verify'): before/after pairs for fixes. Each entry: a full commit SHA (actions/checkout needs the whole id), a label, the probes, and touch sizes.",
   "targets": [
-    { "ref": "65387d8", "label": "before-0.58.11", "probes": "touch,hud" },
-    { "ref": "a44459d", "label": "after-pr142-a44459d", "probes": "touch,hud" }
+    { "ref": "65387d8120163c383d7ee62aa2c034be7c8d3cf9", "label": "before-0.58.11", "probes": "touch,hud" },
+    { "ref": "a44459ddf727388770b6d71b0de828300f9ce4b3", "label": "after-pr142-a44459d", "probes": "touch,hud" }
   ]
 }
