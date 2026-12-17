@@ -1,0 +1,13 @@
+{
+  "label": "pr209-blender-kit",
+  "source": "PR 209, Blender construction kit box truck (headless Blender, component-assembled; prebuilt packed model). The kit van is about even with the PR 206 van and stays out of the gallery.",
+  "baseline": "production Stockman truck on that commit",
+  "ref": "claude/project-thread-2b6qn4",
+  "sha": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
+  "runId": "50183601075",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50183601075",
+  "artifactId": "17174859679",
+  "artifactName": "vehicle-review-pr209-blender-kit",
+  "pipelineSha": "4b2f1c42a0dee1a90d84d216f2dc309efccf4a01",
+  "createdAt": "2026-12-17T23:35:33Z"
+}
