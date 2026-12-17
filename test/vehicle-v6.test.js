@@ -93,3 +93,17 @@ test('V6 car options: hood bulge, rear, side vent and skirt build clean and rais
   const top = (pos) => { let m = -Infinity; for (let i = 0; i < pos.length; i += 3) if (pos[i] > 1.2 && pos[i] < 1.8 && Math.abs(pos[i + 2]) < 0.05) m = Math.max(m, pos[i + 1]); return m; };
   assert.ok(top(r.body.position) - top(makeCar(BAYWOOD).parts.body.position) > 0.03);
 });
+
+test('V6 gates: floating parts are found by distance to triangles, not vertices', async () => {
+  const { makeCar, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const { floating } = await import('../scripts/vehicle-lab-v6/gates.mjs');
+  const { bevelBox } = await import('../scripts/vehicle-lab-v6/parts.mjs');
+  const p = makeCar(BAYWOOD).parts;
+  assert.equal(floating(p.body, p.lamps).length, 0);
+  // A badge lying on one big sparse quad is attached; a box above it is not.
+  const panel = { position: [-1, 0, -1, -1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0, -1], normal: [], color: [], cls: [0, 0, 0, 0, 0, 0] };
+  bevelBox(panel, [0.1, 0.012, 0.2], [0.05, 0.01, 0.05], 0.004, 3);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 0);
+  bevelBox(panel, [0, 0.3, 0], [0.05, 0.05, 0.05], 0.01, 0);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 1);
+});

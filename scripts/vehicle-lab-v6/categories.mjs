@@ -10,6 +10,8 @@
 // belt at mid-car) / height; paint share of body area that is paint;
 // flat: bluntness, the share of painted area on faces looking straight
 // fore or aft (|nx| > 0.97). Boxes and slab fronts score high.
+// The game centers the axles (wheelLayout), so a truck's front overhang
+// is the mean of a real truck's short front and long rear overhang.
 // requires: features the design must build (see gates.mjs FEATURES).
 const R = (lo, hi) => [lo, hi];
 export const CATEGORIES = {
@@ -23,7 +25,7 @@ export const CATEGORIES = {
   pickup: { h_l: R(0.32, 0.38), wb_l: R(0.55, 0.64), ovf_l: R(0.14, 0.2), clear: R(0.2, 0.32), wr_h: R(0.2, 0.25), gh_h: R(0.27, 0.38), flat: R(0, 0.16), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors1', 'mirrors', 'bed'], bedDepth: R(0.42, 0.62), bed_l: R(0.28, 0.42) },
   crewcab: { h_l: R(0.31, 0.36), wb_l: R(0.58, 0.67), ovf_l: R(0.13, 0.19), clear: R(0.2, 0.32), wr_h: R(0.19, 0.24), gh_h: R(0.27, 0.38), flat: R(0, 0.16), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors2', 'mirrors', 'bed'], bedDepth: R(0.42, 0.62), bed_l: R(0.24, 0.36) },
   van: { h_l: R(0.33, 0.47), wb_l: R(0.53, 0.64), ovf_l: R(0.12, 0.2), clear: R(0.14, 0.23), wr_h: R(0.15, 0.2), gh_h: R(0.2, 0.42), flat: R(0, 0.16), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors2', 'mirrors'] },
-  truck: { h_l: R(0.38, 0.5), wb_l: R(0.52, 0.66), ovf_l: R(0.08, 0.17), clear: R(0.22, 0.4), wr_h: R(0.13, 0.18), gh_h: R(0.15, 0.32), flat: R(0.08, 0.3), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors1', 'mirrors', 'box', 'chassis', 'rearBumper', 'markers', 'commercialWheel'], box_l: R(0.5, 0.74) },
+  truck: { h_l: R(0.38, 0.5), wb_l: R(0.52, 0.66), ovf_l: R(0.08, 0.21), clear: R(0.22, 0.4), wr_h: R(0.13, 0.18), gh_h: R(0.15, 0.32), flat: R(0.08, 0.3), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors1', 'mirrors', 'box', 'chassis', 'rearBumper', 'markers', 'commercialWheel'], box_l: R(0.5, 0.74) },
   bus: { h_l: R(0.24, 0.36), wb_l: R(0.48, 0.62), ovf_l: R(0.15, 0.25), clear: R(0.2, 0.35), wr_h: R(0.13, 0.17), gh_h: R(0.25, 0.4), flat: R(0.05, 0.3), requires: ['headLamps', 'tailLamps', 'sideGlass', 'doors1', 'mirrors', 'commercialWheel'] },
 };
 // Spec body types (src/entities/vehicle.js) and the categories they admit:
