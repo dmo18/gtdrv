@@ -82,6 +82,11 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
 adb shell settings put secure immersive_mode_confirmations confirmed
+# The software-rendered Android 15 launcher often hits an input ANR in the
+# background; its system dialog then takes focus from the game. Hide other
+# apps' error dialogs for every path (blackbox.sh fails on the game's own ANR
+# or crash from logcat, so nothing of the game's is hidden from the checks).
+adb shell settings put global hide_error_dialogs 1
 # Disable network in the guest before the app is installed and started: every run is offline.
 # svc alone is not always enough (Android 15 large kept a route to 8.8.8.8 in
 # run 50052238104): airplane mode too, then confirm the guest cannot reach out.

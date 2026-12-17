@@ -12,6 +12,7 @@ declare -A ok=() detail=()
 pass() { ok["$1"]=true; detail["$1"]="$2"; }
 fail() { ok["$1"]=false; detail["$1"]="$2"; }
 crashes() { adb logcat -d -b crash 2>/dev/null | grep -c "Process: $pkg" || true; }
+anrs() { adb logcat -d 2>/dev/null | grep -c "ANR in $pkg" || true; }
 alive() { [[ -n "$(adb shell pidof "$pkg" | tr -d '\r')" ]]; }
 focused() { adb shell dumpsys window | grep mCurrentFocus | grep -q "$pkg"; }
 
@@ -22,13 +23,15 @@ if [[ "$info" == *"versionCode=${BLACKBOX_VERSION_CODE:?}"* && "$info" == *"vers
 
 c='exact phone APK cold-starts offline and stays running'
 c0=$(crashes)
+a0=$(anrs)
 start=$(adb shell am start -W -n "$act" | tr -d '\r' | sed -n 's/^TotalTime: //p')
 sleep 90
 adb exec-out screencap -p >"$out/blackbox-title-a.png"
 sleep 20
 adb exec-out screencap -p >"$out/blackbox-title-b.png"
 size=$(stat -c %s "$out/blackbox-title-b.png")
-if alive && focused && [[ "$(crashes)" == "$c0" && "$size" -gt 20000 ]]; then pass "$c" "activity TotalTime ${start} ms; screenshot ${size} bytes"; else fail "$c" "alive=$(alive && echo y || echo n) start=${start} size=${size}"; fi
+if alive && focused && [[ "$(crashes)" == "$c0" && "$(anrs)" == "$a0" && "$size" -gt 20000 ]]; then pass "$c" "activity TotalTime ${start} ms; screenshot ${size} bytes"
+else fail "$c" "alive=$(alive && echo y || echo n) start=${start} size=${size} crashes=$c0->$(crashes) anrs=$a0->$(anrs) focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' | xargs)"; fi
 
 c='exact phone APK backgrounds and resumes in the same process'
 pid0=$(adb shell pidof "$pkg" | tr -d '\r')
@@ -47,6 +50,7 @@ if [[ "$w" == True ]] && alive; then pass "$c" "$rot; screenshot is landscape"; 
 
 c='exact phone APK Back key causes no crash and the app reopens'
 c0=$(crashes)
+a0=$(anrs)
 adb shell input keyevent KEYCODE_BACK; sleep 4
 where=$(focused && echo 'stayed in the game' || echo 'left the game')
 adb shell am start -n "$act" >/dev/null; sleep 15
