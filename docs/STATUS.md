@@ -1,3 +1,8 @@
+## v0.58 campaign 3: brand paints; tuning screen with a story paint (2026-12-17; not released)
+
+Paint (item 8, core/custom.js): five free paints in Palmjacked's own colors (Coral, Turquoise, Deep purple, Seafoam, Sunset gold, from the brand kit tokens) after the story paints (look index 18 to 22), so every saved look reads as before. The Customize menu and the Tune screen list them. Fixed on the way: the Tune screen named the paint with PAINTS[look.paint], so a car wearing a story paint (Varga Special, Tide gold; index 16 or 17) broke the screen; it now uses paintName, and the paint list there shows the story paints, locked until handed over. Finishes unchanged. Tests: test/rewards.test.js (the end of the paint range is now LOOK_SIZE.paint), test/tuning-system.test.js.
+Still open: not seen on a phone.
+
 ## v0.58 campaign 3: oncoming headlights at night; tire contact checked (2026-12-17; not released)
 
 Night lighting (item 2): at night the effects drew tail, brake, reverse and police bar glows but no headlight glow, so oncoming traffic came at you with dark fronts. render/effects.js lampGlows now adds a warm glow on each headlamp of moving cars (parked cars stay dark, the player's own car is left to its beam): strong when the car faces the camera, faint from the side, none from behind, within 70 m. The glows sit on each model's lamps (render/vehiclemesh.js anchors.head; checked on the Baywood Grand, sedan, SUV, sports, police, compact, pickup and muscle in scripts/night-lamps.mjs). Cost: in the existing additive particle draw, 2 triangles a lamp; Low 89 calls before and after, 110,711 to 110,743 triangles with eight cars facing the camera. Picture docs/preview/night-headlights-before-after.jpg.
