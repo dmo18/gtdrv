@@ -103,7 +103,9 @@ export async function run(h) {
       if (since > 0 && since % 60 === 0 && side <= 0) { side = 70; turn = -turn; }
       // The stick is relative to the camera (entities/onfoot.js): aim it at the target.
       const dir = Math.atan2(z - k.z, x - k.x) - w.camHeading + (side-- > 0 ? turn * 1.35 : 0);
-      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = true;
+      // RUN held; winded (entities/onfoot.js runs again only on a fresh ask), it is lifted for
+      // one step once the breath is back, as a player taps RUN again.
+      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = !(k.winded && k.stamina >= 0.25 && !k.letGo);
       w.__tick(1, n % 4 === 0 ? 1 : 0, true);
       n++;
       // No meter gained in 5 s: stuck on something, give up.

@@ -82,7 +82,7 @@ jobs:
   jobs:
     if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',jobs,')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60 # each draw is waited for (seen.mjs); the delivery leg ran 45 min on CI
     # One fresh browser page per job (Agent 6, PR 139): a long single session on a
     # 2-core runner stalled on late screenshots. Each job keeps its own verdict and
     # every one must pass.
