@@ -3,6 +3,7 @@
 //
 //   node scripts/blender-kit/trial.mjs <spec>=<model>[,...] [--hours 13,19.2,22] [--views f3q,r3q,side,front,rear,drive,medium]
 //   e.g. node scripts/blender-kit/trial.mjs truck=stockman,sedan=brigham
+//   [--v6 cartway=<gen.js>] a prebuilt V6 candidate (another branch) for the V6 column
 //
 // Needs build/blender-kit/<model>.gen.js (scripts/blender-kit/pack.mjs). The V6
 // column is built from scripts/vehicle-lab-v6/designs/<model>.mjs when that
@@ -41,10 +42,13 @@ function copyTree(dest, swaps) {
 const columns = [{ name: 'production', tree: root, label: 'Production' }];
 const v6swaps = [], kitswaps = [];
 const { buildCandidate } = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/build.mjs')).href);
+// --v6 cartway=/path/cartway.gen.js: a prebuilt V6 candidate (another branch's) for the V6 column.
+const v6files = Object.fromEntries(list('v6', '').map((e) => e.split('=')));
 for (const [, model] of pairs) {
+  if (v6files[model]) v6swaps.push([model, resolve(v6files[model])]);
   // A lab-fleet car whose production model is already its V6 design (baywood-grand) has no separate V6 column.
   const promoted = existsSync(resolve('src/render/models', model + '.gen.js')) && /vehicle-lab-v6\/promote/.test(readFileSync(resolve('src/render/models', model + '.gen.js'), 'utf8').slice(0, 200));
-  if (!promoted && existsSync(resolve('scripts/vehicle-lab-v6/designs', model + '.mjs'))) {
+  if (!v6files[model] && !promoted && existsSync(resolve('scripts/vehicle-lab-v6/designs', model + '.mjs'))) {
     await buildCandidate(model, join(out, 'v6-models'));
     v6swaps.push([model, join(out, 'v6-models', model + '.gen.js')]);
   }
