@@ -84,3 +84,12 @@ test('V6 parts: primitives and wheels wind outward', async () => {
     assert.equal(r.nan, 0, name);
   }
 });
+
+test('V6 car options: hood bulge, rear, side vent and skirt build clean and raise the hood', async () => {
+  const { makeCar, design, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const P = design({ hoodBulge: { h: 0.04, w: 0.3, len: 1.1 }, rear_: { lampH: 0.11, wrap: 0.18, trunkLine: true, bumper: true, diffuser: true }, sideVent: {}, skirt: true });
+  const r = makeCar(P).parts;
+  for (const [name, c] of Object.entries(checks(r))) { assert.equal(c.flipped, 0, name); assert.equal(c.nan, 0, name); }
+  const top = (pos) => { let m = -Infinity; for (let i = 0; i < pos.length; i += 3) if (pos[i] > 1.2 && pos[i] < 1.8 && Math.abs(pos[i + 2]) < 0.05) m = Math.max(m, pos[i + 1]); return m; };
+  assert.ok(top(r.body.position) - top(makeCar(BAYWOOD).parts.body.position) > 0.03);
+});

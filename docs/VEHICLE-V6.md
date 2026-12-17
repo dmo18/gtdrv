@@ -49,3 +49,8 @@ One shared platform, category-specific construction:
   `reject` or `visual-review`; passing the gates never means approved.
   The approved Baywood Grand is the calibration reference and must pass.
   The Vehicle Lab V6 workflow runs the gates and uploads the report.
+
+### car.mjs options added for sedans, sports and muscle cars (all off by default)
+- `hoodBulge: { h, w, len }` raised center hood panel surfaced into the top levels.
+- `rear_: { lampH, wrap, trunkLine, bumper, diffuser }` taller lamp band, lamps wrapping onto the flank (m), lid shut line, dark lower valance with bright strip, black diffuser with fins.
+- `sideVent: { x, len }` fender vent behind the front arch; `skirt: true` dark rocker panel between the arches.
