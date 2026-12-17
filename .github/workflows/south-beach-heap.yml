@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,alloc,caches,crash-traffic,walls); empty runs all but late, alloc, caches, crash-traffic and walls'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,early,alloc,caches,crash-traffic,walls); empty runs all but late, early, alloc, caches, crash-traffic and walls'
         required: false
         default: ''
   push:
@@ -181,6 +181,42 @@ jobs:
         if: always()
         with:
           name: late-heap-summary
+          path: |
+            heap-results/*.json
+            heap-results/soak.log
+          retention-days: 14
+  early:
+    # What the heap keeps between the soak's 300 s baseline sample and 3000 s,
+    # where most of the 2 h growth happens. Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',early,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: South Beach soak, snapshots at 300 and 3000 s
+        env:
+          SOAK_HEAP_DIR: heap-results
+          SOAK_CHECKPOINTS: '300,3000'
+        run: |
+          mkdir -p heap-results
+          set -o pipefail
+          node scripts/soak.mjs 3000 120 | tee heap-results/soak.log
+      - name: Classes, 300 to 3000 s
+        if: always()
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results 300 3000
+      - name: Retainers, 300 to 3000 s
+        if: always()
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 300 3000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: early-heap-summary
           path: |
             heap-results/*.json
             heap-results/soak.log
