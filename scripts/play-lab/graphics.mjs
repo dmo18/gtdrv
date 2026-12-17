@@ -2,13 +2,24 @@
 // The last probe advances only the streamer, at a simulated 30 frames/s.
 // It measures tile readiness along a path, not device frame rate.
 export async function graphicsRun(page, check) {
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const g = window.__rw, s = g.cityMesh.userData.stream;
     g.loop.stop();
     const { x, z } = g.city.spawn;
     const v = g.debug.spawnCar('sedan', x, z);
     const u = v.mesh.userData, family = u.modelFamily;
     const cam = g.camera;
+    // A slow phone streams the sedan's model from a worker after spawn.
+    // Wait for it (up to 20 s, reported as familyMs) so the check judges
+    // distance swaps, not the first load.
+    const t0 = performance.now();
+    v.x = cam.position.x + 15;
+    v.z = cam.position.z;
+    while (!u.modelFamily && performance.now() - t0 < 20000) {
+      g.graphics.render(1, 1 / 30);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const familyMs = Math.round(performance.now() - t0);
     let missing = 0, mismatched = 0;
     const levels = new Set();
     for (const d of [120, 80, 61, 59, 55, 35, 15, 4, 15, 45, 70, 120]) {
@@ -54,7 +65,7 @@ export async function graphicsRun(page, check) {
       s.update(camera, 1, undefined, false, destination);
       if (s.tiles[s.tileOf(destination.x, z)].group !== saved) retained = false;
     }
-    return { levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
+    return { familyMs, levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
       frames, built: s.stats.built - start, speed: s.stats.speed };
   });
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));

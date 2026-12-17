@@ -11,6 +11,7 @@ on:
     paths:
       - 'scripts/qa-driver/**'
       - '!scripts/qa-driver/targets.json'
+      - '!scripts/qa-driver/acceptance.json'
   workflow_dispatch:
     inputs:
       suites:
