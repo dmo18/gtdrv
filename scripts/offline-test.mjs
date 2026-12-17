@@ -37,8 +37,18 @@ const check = (ok, label) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`);
   if (!ok) failed = true;
 };
+async function navigate(label, url) {
+  const start = Date.now();
+  console.log('navigation start:', label);
+  try {
+    // The game readiness checks below are stricter than a document load.
+    await page.goto(url, { waitUntil: 'commit', timeout: 30000 });
+  } finally {
+    console.log('navigation elapsed:', label, Date.now() - start, 'ms');
+  }
+}
 try {
-  await page.goto(`${base}?pwa`);
+  await navigate('online install', `${base}?pwa`);
   console.log('step: loaded');
   await page.waitForFunction(() => window.__rw, null, { timeout: 30000 });
   console.log('step: game object ready');
@@ -51,7 +61,7 @@ try {
   });
   check(ctl.caches.length === 1 && ctl.files >= 15, `worker active, cache ${ctl.caches[0]} holds ${ctl.files} files`);
   await context.setOffline(true);
-  await page.goto(`${base}?pwa&autostart`);
+  await navigate('offline drive', `${base}?pwa&autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   const state = await page.evaluate(() => ({ t: window.__rw.time, ctl: !!navigator.serviceWorker.controller }));
@@ -62,7 +72,10 @@ try {
   // it waited 60 s for a reload that never comes. Offline instead: the
   // title loads, a travel to another map is refused without a reload, and
   // Play from the title starts the drive.
-  await page.goto(`${base}?pwa`);
+  // Stop only the outgoing frame loop after validating the offline drive.
+  // Keep this tab, the same service worker and the offline context.
+  await page.evaluate(() => window.__rw.loop.stop());
+  await navigate('offline title', `${base}?pwa`);
   await page.waitForFunction((start) => window.__rw && window.__rw.session && window.__rw.city.mapId === start, DEFAULT_REGION, { timeout: 30000 });
   const refused = await page.evaluate(() => window.__rw.session.travelTo('miami-west'));
   await page.waitForTimeout(500);
