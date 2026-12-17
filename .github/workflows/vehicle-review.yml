@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # One set at a time: generation yields runners to publishing and regression checks.
+      max-parallel: 1
       matrix:
         set: ${{ fromJson(needs.plan.outputs.sets) }}
     env:
