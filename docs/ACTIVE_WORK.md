@@ -4,21 +4,26 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 19:42 UTC (campaign 3, acceleration window
+**Last updated:** 2026-12-17 20:12 UTC (campaign 3, acceleration window
 19:10 to 23:10 UTC). Updated by: integration owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: 0.58.25+ce4dfac at 19:42 UTC.
-- Publishing now: **0.58.27** (sound ready at Start and faster engine response
-  PR 188, event spots PR 187, V6 engine options PR 184 lab only). test:ci 2495
-  pass, smoke ok locally.
+- Last verified live: 0.58.25 (`ce4dfac`) at 20:12 UTC. 0.58.26 and 0.58.27
+  runs waited for runners and were superseded (their changes ship in 0.58.28).
+- Publishing now: **0.58.28**: no freeze frames while driving and quicker
+  gear shifts (PR 193), sound at Start (PR 188), medal farming fix and
+  paying Daily Three (PR 183), event spots (PR 187), release record job
+  (PR 190), V6 lab work (PR 184, 185). test:ci 2501 pass plus 1
+  load-sensitive side-jobs test that passes alone; smoke ok.
+- After each publish the `record` job pushes a bot commit to the default
+  branch: fetch and merge it before the next push.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.28.
-- Queued for 0.58.28: PR 189 (instant pressed-control highlight, touch
-  latency lab) once its CI is green. PR 138 (Android Lab) after confirming
-  run 50132145915. Codex offline-drive-reload not merged (its run
-  50132068835 fails a 30 s page.goto timeout).
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.29.
+- Queued: PR 189 (instant control highlight) when its CI is green. PR 138
+  (Android Lab): confirming run 50132145915 failed, waiting on Agent 10.
+  Codex offline-drive-reload not merged (run 50132068835 fails a 30 s
+  page.goto timeout).
 
 ## Branches
 | Branch | Purpose | Who pushes |
@@ -31,7 +36,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.27 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.28 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
