@@ -149,3 +149,23 @@ test('customization: every medal-locked look is reachable on South Beach alone, 
   for (const w of WHEELS) assert.ok(w[2] <= events, `${w[0]} wheels need ${w[2]} medals`);
   for (const [key, list] of Object.entries(LOOK_BUY)) for (const i of list) assert.ok(PRICES[lookKey(key, i)] > 0, lookKey(key, i));
 });
+
+test('daily three bonus: the Bonus screen can double it once for one optional video', async () => {
+  const { createDaily, DAILY_ALL_BONUS } = await import('../src/systems/daily.js');
+  const { trackBonus, bonusOffered } = await import('../src/ui/offers.js');
+  const events = createEvents();
+  const game = { events, progress: defaultProgress(), hudState: { score: 0, pending: 0, combo: 1 }, hud: { toast() {} }, player: { vehicle: null, wanted: 0 }, vehicles: [], ads: createFakeAds([AD_REWARDED]), adDay: () => 20270110 };
+  game.score = createScore(game);
+  createWallet(game, null);
+  trackBonus(game);
+  createDaily(game, { now: () => new Date(2027, 0, 10) });
+  for (let s = 0; s < 3; s++) events.emit('streetEventEnd', { daily: s, medal: 'gold' });
+  assert.equal(game.bonus.claim, 'daily-20270110');
+  assert.equal(game.bonus.points, DAILY_ALL_BONUS);
+  assert.equal(bonusOffered(game), true);
+  const before = game.wallet.balance;
+  assert.equal(await game.wallet.doubleReward(game.bonus.claim, game.bonus.points), AD_REWARDED);
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS);
+  assert.equal(bonusOffered(game), false, 'once');
+  assert.equal(await game.wallet.doubleReward(game.bonus.claim, game.bonus.points), 'claimed');
+});

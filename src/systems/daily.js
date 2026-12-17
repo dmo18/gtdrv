@@ -68,7 +68,11 @@ export function createDaily(game, opts = {}) {
       const how = completeDaily(st, day, r.daily);
       if (!how) return;
       const n = st.done.filter(Boolean).length;
-      if (how === 'all' && game.wallet && game.wallet.pay) game.wallet.pay(DAILY_ALL_BONUS, 'Daily Three');
+      if (how === 'all' && game.wallet && game.wallet.pay) {
+        const paid = game.wallet.pay(DAILY_ALL_BONUS, 'Daily Three');
+        // The pause menu's Bonus screen may offer to double it for one optional video (ui/offers.js), once per day.
+        if (paid > 0) game.events.emit('dailyBonus', day, paid);
+      }
       toast(how === 'all' ? 'Daily Three done!  +' + DAILY_ALL_BONUS + ' points  Day ' + st.streak : 'Daily ' + n + ' of 3 done' + (how === 'first' ? '  Day ' + st.streak : ''), 3.5);
       if (game.loopSave) game.loopSave(); else game.events.emit('progress');
     });

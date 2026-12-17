@@ -47,6 +47,11 @@ export function trackBonus(game) {
       const total = p && p.score ? p.score.total : 0;
       game.bonus = { claim: bonusClaim(id, total), points: Math.min(DOUBLE_MAX, Math.round(paid)), name: (result && result.name) || 'Job' };
     });
+    // The Daily Three bonus (systems/daily.js): one claim per day, so it doubles once at most.
+    game.events.on('dailyBonus', (day, paid) => {
+      if (!(paid > 0)) return;
+      game.bonus = { claim: 'daily-' + day, points: Math.min(DOUBLE_MAX, Math.round(paid)), name: 'Daily Three' };
+    });
   }
   return game;
 }
