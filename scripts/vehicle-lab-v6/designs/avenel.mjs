@@ -5,7 +5,9 @@ import { makeCar, design } from '../car.mjs';
 
 export const SPEC = 'midsize';
 export const COLOR = 0x2a9a8a;
+export const CATEGORY = 'sedan';
 export const P = design({
+  rear_: { lampH: 0.12, wrap: 0.2, trunkLine: true, bumper: true },
   fascia: { bumper: { width: 0.58 }, fog: true }, liner: true,
   flare: 0.03, hipRise: 0.015,
   hw: 0.93, waist: 0.008, axle: 1.415, wr: 0.345, archR: 0.4, p: 3.1,
