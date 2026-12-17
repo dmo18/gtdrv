@@ -13,6 +13,6 @@ export const P = design({
   roof: { top: 1.37, crown: 0.05, peak: -0.45, len: 0.55, z: 0.63 },
   pillars: [[-0.66, -0.56]], seams: [0.6, -0.6], handles: [[-0.5, -0.36]],
   mirror: 0.5, seats: [[-0.45, -0.7, 0.8], [-1.25, -1.45, 0.78]],
-  grille: { z: 0.5, bars: 2, chrome: false }, chromeWindow: false,
+  grille: { z: 0.74, bars: 2, chrome: false, top: 0.03 }, lamps: 'quad', scoop: 1.45, chromeWindow: false,
 });
 export function build() { return makeCar(P).parts; }
