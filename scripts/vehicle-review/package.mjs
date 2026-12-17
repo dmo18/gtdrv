@@ -190,7 +190,14 @@ for (const s of subjects) {
         window.__lab.draw();
         return { rep: window.__lab.draw(), framing: window.__review.framing(), aspect: window.__rw.camera.aspect, fov: window.__rw.camera.fov };
       }, [level, cam, !!sc.studio]);
-      await S.page.screenshot({ path: join(dir, sc.name + '.jpg'), type: 'jpeg', quality: 90, timeout: 90000 });
+      // SwiftShader can stall on one frame: retry once after another draw, then
+      // record the shot as missing instead of losing the whole package.
+      let shot = false;
+      for (let k = 0; k < 2 && !shot; k++) {
+        shot = await S.page.screenshot({ path: join(dir, sc.name + '.jpg'), type: 'jpeg', quality: 90, timeout: 90000 }).then(() => true, (e) => { console.log(`${s.id} ${side} ${sc.name}: ${String(e.message).split('\n')[0]}`); return false; });
+        if (!shot) await S.page.evaluate(() => window.__lab.draw()).catch(() => {});
+      }
+      if (!shot) (s.missing ||= []).push(side + ':' + sc.name);
       await S.page.evaluate(() => window.__review.studio(false));
       (s.framing ||= {})[side + ':' + sc.name] = { ndc: rep.framing, aspect: +rep.aspect.toFixed(3), fov: rep.fov };
       const r0 = rep.rep[0];

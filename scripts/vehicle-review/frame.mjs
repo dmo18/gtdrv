@@ -126,6 +126,7 @@ export function findings(s, kind, errors = []) {
       if (Math.abs(d) > 0.04) flag(`${names[i]} ${b[i].toFixed(2)} m against production ${a[i].toFixed(2)} m (${d > 0 ? '+' : ''}${(d * 100).toFixed(0)}%): identity and the collision box follow production`);
     }
   }
+  if (s.missing && s.missing.length) defect(`shots missing after a retry (renderer stall): ${s.missing.join(', ')}`);
   for (const e of errors) defect('page error during the shots: ' + e);
   return out;
 }
