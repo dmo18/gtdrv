@@ -158,7 +158,13 @@ export function createCrowd(maxPeople = 48) {
       mesh.count = n;
       mesh.visible = n > 0;
       if (n > 0) {
+        // Only the parts drawn go to the GPU (the buffer holds the whole
+        // crowd's room: 1,014 parts, 78 KB a frame sent for about 300 drawn).
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, n * 16);
         mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0, n * 3);
         mesh.instanceColor.needsUpdate = true;
       }
     },
