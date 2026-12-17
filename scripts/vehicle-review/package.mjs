@@ -48,7 +48,20 @@ const subjects = [];
 if (kind === 'car') {
   const { buildCandidate } = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/build.mjs')).href);
   const ids = (arg('ids', '') || '').split(',').filter(Boolean);
-  for (const id of ids) {
+  const designIds = [];
+  for (const entry of ids) {
+    // A prebuilt packed model (another generator, e.g. a prototype): model@spec=path.
+    const pre = entry.match(/^([\w-]+)@([\w-]+)=(.+)$/);
+    if (pre) {
+      const [, id, spec, file] = pre;
+      mkdirSync(join(out, 'models'), { recursive: true });
+      cpSync(resolve(file), join(out, 'models', id + '.gen.js'));
+      subjects.push({ id, spec, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') + ' (prebuilt)', category: spec, color: 0x3f6fae, about: 'prebuilt ' + file,
+        build: { file }, bytes: { production: gzipSync(readFileSync(resolve('src/render/models', id + '.gen.js'))).length, candidate: gzipSync(readFileSync(resolve(file))).length } });
+      continue;
+    }
+    const id = entry;
+    designIds.push(id);
     const rep = await buildCandidate(id, join(out, 'models'));
     const d = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
     const prodSrc = readFileSync(resolve('src/render/models', id + '.gen.js'));
@@ -64,9 +77,9 @@ if (kind === 'car') {
   // Category quality gates (scripts/vehicle-lab-v6/gates.mjs, owned by the
   // vehicle engine work) when this tree has them: their verdict and reasons
   // open each rejection report.
-  if (existsSync(resolve('scripts/vehicle-lab-v6/gates.mjs'))) {
+  if (designIds.length && existsSync(resolve('scripts/vehicle-lab-v6/gates.mjs'))) {
     try {
-      execFileSync('node', ['scripts/vehicle-lab-v6/gates.mjs', ids.join(','), '--out', join(out, 'gates')], { stdio: 'inherit' });
+      if (designIds.length) execFileSync('node', ['scripts/vehicle-lab-v6/gates.mjs', designIds.join(','), '--out', join(out, 'gates')], { stdio: 'inherit' });
       const rows = JSON.parse(readFileSync(join(out, 'gates', 'report.json'), 'utf8'));
       for (const s of subjects) {
         const g = rows.find((r) => r.id === s.id);

@@ -76,9 +76,11 @@ jobs:
       - name: Package
         working-directory: work
         env:
-          REVIEW_REF: ${{ matrix.set.ref }}
+          REVIEW_REF: ${{ matrix.set.branch || matrix.set.ref }}
+          PREBUILD: ${{ matrix.set.prebuild }}
         run: |
           export REVIEW_SHA=$(git rev-parse HEAD)
+          if [ -n "$PREBUILD" ]; then bash -c "$PREBUILD"; fi
           node scripts/vehicle-review/package.mjs --kind "${{ matrix.set.kind }}" --ids "${{ join(matrix.set.ids, ',') }}" --label "${{ matrix.set.label }}"
       - id: full
         uses: actions/upload-artifact@v4
@@ -100,9 +102,9 @@ jobs:
           cp -r $P/lite $P/results.json lite/${{ matrix.set.label }}/
           jq -n --arg runId "${{ github.run_id }}" --arg runUrl "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --arg artifactId "${{ steps.full.outputs.artifact-id }}" --arg artifactName "vehicle-review-${{ matrix.set.label }}" \
-            --arg ref "${{ matrix.set.ref }}" --arg sha "$(git -C work rev-parse HEAD)" --arg source "$SOURCE" --arg label "${{ matrix.set.label }}" \
+            --arg ref "${{ matrix.set.branch || matrix.set.ref }}" --arg baseline "${{ matrix.set.baseline }}" --arg sha "$(git -C work rev-parse HEAD)" --arg source "$SOURCE" --arg label "${{ matrix.set.label }}" \
             --arg pipeline "${{ github.sha }}" --arg at "$(date -u +%FT%TZ)" \
-            '{label:$label, source:$source, ref:$ref, sha:$sha, runId:$runId, runUrl:$runUrl, artifactId:$artifactId, artifactName:$artifactName, pipelineSha:$pipeline, createdAt:$at}' \
+            '{label:$label, source:$source, baseline:$baseline, ref:$ref, sha:$sha, runId:$runId, runUrl:$runUrl, artifactId:$artifactId, artifactName:$artifactName, pipelineSha:$pipeline, createdAt:$at}' \
             > lite/${{ matrix.set.label }}/meta.json
           {
             echo "### ${{ matrix.set.label }}"

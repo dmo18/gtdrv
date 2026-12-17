@@ -46,7 +46,8 @@ const STATUS = {
 const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const kb = (b) => (b ? (b / 1024).toFixed(0) : '-');
 
-export function renderIndex(packages, verdicts) {
+export function renderIndex(packages, verdicts, current = null) {
+  const isCurrent = (label) => !current || current.includes(label);
   const blob = (p) => `https://github.com/${REPO}/blob/${BRANCH}/packages/${p}`;
   const L = [];
   L.push('# Vehicle review index', '',
@@ -80,10 +81,13 @@ export function renderIndex(packages, verdicts) {
       const run = m.runUrl ? `[${m.runId}](${m.runUrl})` : '-';
       const art = m.artifactId ? `[${m.artifactId}](https://github.com/${REPO}/actions/runs/${m.runId}/artifacts/${m.artifactId})` : '-';
       const sha = r.sha ? `[\`${r.sha.slice(0, 7)}\`](https://github.com/${REPO}/commit/${r.sha})` : '-';
-      rows.push(`| [${esc(s.name)}](#${anchor(p.label, s.id)}) | \`${s.spec}\` | ${esc(s.gates?.category || s.category)} | ${esc(r.generator.split(' (')[0])} | \`${esc(r.ref)}\` | ${sha} | ${run} | ${art} | [sheet](${blob(`${p.label}/lite/${s.id}.jpg`)}) | ${gate}; ${defects} defects, ${flags} flags | ${P.tris ?? '-'} / ${C.tris ?? '-'} | ${P.draws ?? '-'} / ${C.draws ?? '-'} | ${kb(s.bytes?.production)} / ${kb(s.bytes?.candidate)} | ${STATUS.claude[claude] || claude} | ${esc(v.codex || 'Not sent')} | ${esc(v.owner || 'Not requested')} |`);
+      const hist = isCurrent(p.label) ? '' : ' (history)';
+      rows.push(`| [${esc(s.name)}${hist}](#${anchor(p.label, s.id)}) | \`${s.spec}\` | ${esc(s.gates?.category || s.category)} | ${esc(r.generator.split(' (')[0])} | \`${esc(r.ref)}\` | ${sha} | ${run} | ${art} | [sheet](${blob(`${p.label}/lite/${s.id}.jpg`)}) | ${gate}; ${defects} defects, ${flags} flags | ${P.tris ?? '-'} / ${C.tris ?? '-'} | ${P.draws ?? '-'} / ${C.draws ?? '-'} | ${kb(s.bytes?.production)} / ${kb(s.bytes?.candidate)} | ${STATUS.claude[claude] || claude} | ${esc(v.codex || 'Not sent')} | ${esc(v.owner || 'Not requested')} |`);
       const S = [];
       S.push(`### <a id="${anchor(p.label, s.id)}"></a>${s.name} (\`${s.spec}\`, ${p.label})`, '');
-      S.push(`- Source: ${esc(p.meta.source || r.source || '')} branch \`${r.ref}\` at \`${(r.sha || '').slice(0, 7)}\`; generator ${r.generator}.`);
+      if (!isCurrent(p.label)) S.push('- **History only:** this set is no longer in `scripts/vehicle-review/sets.json`; a newer round supersedes it.');
+      S.push(`- Source: ${esc(p.meta.source || r.source || '')}; branch \`${r.ref}\`, generator commit \`${r.sha || '-'}\`; ${r.generator}; pipeline \`${(p.meta.pipelineSha || '').slice(0, 7) || '-'}\`.`);
+      S.push(`- Production baseline (left side): ${esc(p.meta.baseline || 'production models on the same commit')}.`);
       S.push(`- Sheet: [lite/${s.id}.jpg](${blob(`${p.label}/lite/${s.id}.jpg`)}); full-resolution pairs in the artifact: ${(r.scenes || []).map((n) => `\`full/${s.id}/${n}.jpg\``).join(', ')}.`);
       S.push(`- Hero level (day front three-quarter, game renderer): production ${P.tris ?? '-'} triangles in ${P.draws ?? '-'} draws, candidate ${C.tris ?? '-'} in ${C.draws ?? '-'}. Compressed model: production ${kb(s.bytes?.production)} KB, candidate ${kb(s.bytes?.candidate)} KB.`);
       S.push(`- Claude's preliminary verdict: **${STATUS.claude[claude] || claude}**. Codex: ${v.codex || 'Not sent'}. D: ${v.owner || 'Not requested'}.`);
@@ -115,8 +119,10 @@ const anchor = (label, id) => `${label}-${id}`.toLowerCase().replace(/[^a-z0-9-]
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const verdictsFile = arg('verdicts', resolve(here, '../../docs/vehicle-review/verdicts.json'));
   const verdicts = existsSync(verdictsFile) ? JSON.parse(readFileSync(verdictsFile, 'utf8')).verdicts || {} : {};
+  const setsFile = resolve(here, 'sets.json');
+  const current = existsSync(setsFile) ? JSON.parse(readFileSync(setsFile, 'utf8')).sets.map((x) => x.label) : null;
   const packages = loadPackages({ dir: arg('packages', null), ref: arg('ref', `origin/${BRANCH}`) });
   const out = arg('out', resolve(here, '../../docs/VEHICLE_REVIEW.md'));
-  writeFileSync(out, renderIndex(packages, verdicts));
+  writeFileSync(out, renderIndex(packages, verdicts, current));
   console.log(`vehicle review index: ${packages.length} packages -> ${out}`);
 }

@@ -1,11 +1,62 @@
 {
- "_about": "Candidate sets the Vehicle review workflow packages. label: folder on the vehicle-review branch; ref: branch holding the generator and designs; kind: car (scripts/vehicle-lab-v6) or craft (scripts/craft-lab-v6); ids: design ids; source: where the candidates came from. Add a set, push, and the workflow packages it (or dispatch it by label).",
+ "_about": "Candidate sets the Vehicle review workflow packages, in render order (one job at a time). label: folder on the vehicle-review branch. branch: source branch; ref: the exact generator commit checked out (pin it; update when the owner of the branch pushes a new round). kind: car (V6 designs) or craft (Craft Lab V6 designs). ids: design ids; a prebuilt packed model is 'model@spec=path' (prebuild: command run first). baseline: what the left side shows. Keep older sets only under a 'history-' label so obsolete designs never read as current candidates.",
  "sets": [
-  { "label": "pr185-utility", "kind": "car", "ref": "ccr-ab955321-f0bcru", "source": "PR 185 (merged to the default branch as lab-only designs)",
-    "ids": ["tallgrass", "sandpiper", "homestead", "fieldhand", "ironbark", "cartway", "stockman"] },
-  { "label": "pr194-cars", "kind": "car", "ref": "claude/vehicle-v6-cars-ssm", "source": "PR 194",
-    "ids": ["brigham", "avenel", "marlow", "kestrel", "redtail", "keyrunner", "ember-428", "voltline-gt"] },
-  { "label": "pr186-crafts", "kind": "craft", "ref": "claude/project-thread-d3n5bw", "source": "PR 186",
-    "ids": ["speedboat-surfline", "streetbike-tern", "sportbike-merlin", "jetski-wakedart", "heli-gator"] }
+  {
+   "label": "pr206-commercial",
+   "kind": "car",
+   "branch": "claude/vehicle-v6-commercial-1797539158",
+   "ref": "fa6bc9776a68b5edd036ec529f08a5a8a707d9b7",
+   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial)",
+   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
+   "ids": [
+    "stockman",
+    "fieldhand",
+    "ironbark",
+    "cartway"
+   ]
+  },
+  {
+   "label": "pr203-passenger",
+   "kind": "car",
+   "branch": "claude/vehicle-v6-cars-ssm",
+   "ref": "95137fa669c3c14536a750128364550208d9772e",
+   "source": "PR 203, V6 round 2 passenger cars (supersedes PR 194)",
+   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
+   "ids": [
+    "brigham",
+    "kestrel",
+    "redtail",
+    "avenel",
+    "marlow",
+    "keyrunner",
+    "ember-428",
+    "voltline-gt"
+   ]
+  },
+  {
+   "label": "pr186-bikes",
+   "kind": "craft",
+   "branch": "claude/project-thread-d3n5bw",
+   "ref": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
+   "source": "PR 186, Craft Lab V6 shortlisted motorcycles",
+   "baseline": "the game's own code-built bikes (render/bikemesh.js)",
+   "ids": [
+    "streetbike-tern",
+    "sportbike-merlin"
+   ]
+  },
+  {
+   "label": "pr186-crafts-held",
+   "kind": "craft",
+   "branch": "claude/project-thread-d3n5bw",
+   "ref": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
+   "source": "PR 186, Craft Lab V6 boat, jet ski and helicopter (held by the craft thread: about equal)",
+   "baseline": "the game's own boats and aircraft",
+   "ids": [
+    "speedboat-surfline",
+    "jetski-wakedart",
+    "heli-gator"
+   ]
+  }
  ]
 }
