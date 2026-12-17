@@ -167,6 +167,16 @@ try {
     adb('shell', 'input', 'tap', at.x, at.y);
     (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y], adbMs: Date.now() - t0 });
   }
+  // Which lifecycle events the page sees around HOME (a WebView that never reports hidden never saves on leave).
+  const watchLifecycle = (pg) => pg.evaluate(() => {
+    if (window.__visLog) return;
+    const log = window.__visLog = [];
+    for (const type of ['visibilitychange', 'pagehide', 'pageshow', 'freeze', 'resume', 'blur', 'focus']) {
+      (type === 'visibilitychange' || type === 'freeze' || type === 'resume' ? document : window).addEventListener(type, () => {
+        if (log.length < 30) log.push({ type, t: Math.round(performance.now()), hidden: document.hidden });
+      }, { capture: true });
+    }
+  }).catch(() => {});
   // The title as a missed Play tap leaves it: did a pointerdown reach #play (main.js counts them), is it enabled, on top?
   const titleState = () => {
     const b = document.getElementById('play'), si = window.__rw && window.__rw.startInput;
@@ -252,6 +262,7 @@ try {
     },
     async restart(opt = {}) {
       if (!opt.hardKill) {
+        await watchLifecycle(page);
         adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
         await sleep(4000);
         // What the page saw and saved while in the background (diagnoses lost progress).
@@ -259,7 +270,7 @@ try {
           const raw = localStorage.getItem('rustwater.save.v1');
           let fuel = null;
           try { fuel = JSON.parse(raw).fuel; } catch { /* unreadable */ }
-          return { hidden: document.hidden, visibility: document.visibilityState, savedFuel: fuel, liveFuel: window.__rw.progress.fuel };
+          return { hidden: document.hidden, visibility: document.visibilityState, events: window.__visLog || [], savedFuel: fuel, liveFuel: window.__rw.progress.fuel };
         }).catch(e => 'page not reachable: ' + e.message));
       }
       await sleep(3000); // let WebView commit local storage, as a phone does before the system reclaims a background app
@@ -267,6 +278,7 @@ try {
       return relaunch(true);
     },
     async background(ms) {
+      await watchLifecycle(page);
       const pid0 = pidof();
       adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
       await sleep(ms);

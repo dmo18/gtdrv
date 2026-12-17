@@ -644,7 +644,7 @@ export const CHECKS = {
     const p = r.page;
     await p.waitForTimeout(3000);
     const after = await p.evaluate(() => ({ frames: window.__rw.drawn, t: window.__rw.time, boot: window.__rwStartMs, x: window.__rw.player.x,
-      paused: !!window.__rw.paused, hidden: document.hidden }));
+      paused: !!window.__rw.paused, hidden: document.hidden, lifecycle: window.__visLog || null }));
     const ok = after.boot === before.boot && after.frames > before.frames && !after.hidden && r.samePid !== false;
     return { ok, data: { before, after, samePid: r.samePid, pausedOnReturn: after.paused } };
   },
