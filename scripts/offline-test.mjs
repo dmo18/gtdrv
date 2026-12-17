@@ -57,14 +57,28 @@ try {
   const state = await page.evaluate(() => ({ t: window.__rw.time, ctl: !!navigator.serviceWorker.controller }));
   check(state.ctl, 'page is controlled by the service worker');
   check(true, 'offline reload: the game started and is running');
-  // Travel with the network off: the second region's chunk comes from the offline cache.
+  // South Beach is the only launch map (src/world/regions.js LAUNCH_MAPS):
+  // the travel this used to check (to miami-west, 0.57) is refused now, so
+  // it waited 60 s for a reload that never comes. Offline instead: the
+  // title loads, a travel to another map is refused without a reload, and
+  // Play from the title starts the drive.
   await page.goto(`${base}?pwa`);
   await page.waitForFunction((start) => window.__rw && window.__rw.session && window.__rw.city.mapId === start, DEFAULT_REGION, { timeout: 30000 });
-  await Promise.all([page.waitForNavigation({ timeout: 30000 }).catch(() => {}), page.evaluate(() => window.__rw.session.travelTo('miami-west'))]);
-  await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.city.mapId === 'miami-west', null, { timeout: 60000 });
-  await page.waitForFunction(() => document.getElementById('boot').style.display === 'none', null, { timeout: 30000 }).catch(() => {});
-  const trav = await page.evaluate(() => ({ id: window.__rw.city.mapId, choice: localStorage.getItem('rustwater.map'), mode: window.__rw.player.mode, shown: document.getElementById('boot').style.display }));
-  check(trav.id === 'miami-west' && trav.choice === 'miami-west' && trav.mode === 'car' && trav.shown === 'none', `offline travel to a second region: playing there in the car, title skipped ${JSON.stringify(trav)}`);
+  const refused = await page.evaluate(() => window.__rw.session.travelTo('miami-west'));
+  await page.waitForTimeout(500);
+  const stay = await page.evaluate(() => window.__rw.city.mapId);
+  check(refused === '' && stay === DEFAULT_REGION, `offline, launch lock: travel to another map refused, ${stay} stays (${JSON.stringify(refused)})`);
+  await page.waitForFunction(() => document.querySelector('#play:not(:disabled)'), null, { timeout: 60000 });
+  const box = await page.locator('#play').boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  // A new profile is asked once how it wants to steer: take the suggested style, as a tap would.
+  const played = await page.waitForFunction(() => {
+    const ask = document.querySelector('.rw-menu-ask [aria-checked="true"], .rw-menu-ask button');
+    if (ask) ask.click();
+    return window.__rw.player.vehicle && !window.__rw.titleCam.active && !window.__rw.paused;
+  }, null, { timeout: 60000, polling: 500 }).then(() => true, () => false);
+  const drive = await page.evaluate(() => ({ id: window.__rw.city.mapId, mode: window.__rw.player.mode, title: window.__rw.titleCam.active, ctl: !!navigator.serviceWorker.controller }));
+  check(played && drive.id === DEFAULT_REGION && drive.mode === 'car' && drive.ctl, `offline Play from the title: driving in South Beach ${JSON.stringify(drive)}`);
   const probe = await page.evaluate(() => caches.match('privacy.html', { ignoreSearch: true }).then((r) => (r ? r.status : -1)));
   check(probe === 200, `privacy page held in the offline cache (${probe})`);
   const manifest = await page.evaluate(() => caches.match('manifest.webmanifest').then((r) => r.json()).then((j) => j.name));
