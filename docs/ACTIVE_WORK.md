@@ -13,16 +13,18 @@ Verify everything below against GitHub before acting on it.
   recorded automatically (bot commit 30b0e6a): the record job works.
 - 0.58.29 (`dfeb7e2`) run 50153007147 stayed pending for 70 min; 0.58.30
   supersedes it.
-- Publishing now: **0.58.30**: everything in 0.58.29 (instant control
-  highlight PR 189, invisible parked cars PR 196, render savings PR 192,
-  `?audio=interactive` PR 195) plus craft physics broad phase and far-sleep
-  and probe sampling (PR 211), SWAT truck distance models baked (PR 213),
-  ground checks half the work (PR 210), review pipeline lab tooling (PR
-  200), Release stability after publish. test:ci 2514 pass, smoke ok.
+- 0.58.29 (`dfeb7e2`) publishing at 22:00; 0.58.30 (`f1485e1`) was pending
+  behind it and is superseded by 0.58.31.
+- Publishing next: **0.58.31**: 0.58.29 and 0.58.30 content (instant control
+  highlight, invisible parked cars, render, craft physics and ground savings,
+  SWAT truck LODs baked) plus per-frame garbage 179 to 122 KB and far
+  collision shapes released (PR 212), pedestrians built ahead and far
+  walkers at half rate (PR 214), cheaper HUD and a glowing GAS button until
+  the first press (PR 189). test:ci 2521 pass, smoke ok.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.31.
-- Waiting: PR 212 (Agent 9 allocations and collision memory) rebasing onto
-  PR 211's pair check; its 2 h soak is run 50162750073. PR 201 is
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.32.
+- PR 212 merged with one pair check (Agent 9); its 2 h soak is run
+  50162750073. PR 201 is
   measurement only: do not merge. PR 138 (Android Lab) six-profile run
   after 0.58.30 is live.
 - D 20:25 and 21:02: all candidates in PR 185, 186 and 194 withheld; old
@@ -60,7 +62,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.30 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.31 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
