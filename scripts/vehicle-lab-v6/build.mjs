@@ -11,7 +11,8 @@ export async function buildCandidate(id, outDir = 'build/vehicle-lab-v6') {
   const design = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
   const parts = design.build();
   const prod = await import(pathToFileURL(resolve('src/render/models', id + '.gen.js')).href);
-  parts.wheel = decodePart(prod.HEAD, prod.DATA, 'wheel');
+  // A design may build its own wheel (parts.mjs makeWheel); otherwise the production wheel is kept.
+  if (!parts.wheel || !parts.wheel.cls.length) parts.wheel = decodePart(prod.HEAD, prod.DATA, 'wheel');
   const { head, bytes } = packParts(parts);
   head.parts.glass.opacity = prod.HEAD.parts.glass?.opacity || 0.78;
   const b64 = Buffer.from(bytes).toString('base64');
