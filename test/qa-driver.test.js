@@ -98,3 +98,25 @@ test('P0 detectors: a building entered, sparks with nothing near, fire without a
   // A few spark samples against a real wall are normal; counters reset with a reload.
   assert.deepEqual(checkStep(a, { ...a, t: 12, fx: { inside: 0, openScrapeSteps: 3, openImpacts: 0, fireSteps: 0 } }, { action: 'drive', steps: 60 }), []);
 });
+
+test('touch lab: layout rules (hidden, small, covered, overlap, edge, exit near pedals, moved)', async () => {
+  const { judgeLayout, judgePlacement } = await import('../scripts/qa-driver/touchlab.mjs');
+  const box = (x, y, w, h, extra = {}) => ({ x: x + w / 2, y: y + h / 2, w, h, l: x, t: y, r: x + w, b: y + h, hit: true, ...extra });
+  const good = { gas: box(760, 250, 70, 100), brake: box(680, 270, 64, 80), handbrake: box(680, 180, 64, 60), exit: box(780, 120, 56, 56), steer: box(20, 200, 140, 140), camera: box(600, 20, 48, 48) };
+  assert.deepEqual(judgeLayout(good, '844x390'), []);
+  const kinds = (f) => f.map((x) => x.key.split(':')[1]).sort();
+  const noHb = { ...good }; delete noHb.handbrake;
+  assert.deepEqual(kinds(judgeLayout(noHb, '844x390')), ['car-hidden-handbrake']);
+  assert.deepEqual(kinds(judgeLayout({ ...good, handbrake: box(680, 180, 40, 30) }, '844x390')), ['car-small-handbrake']);
+  assert.deepEqual(kinds(judgeLayout({ ...good, gas: box(760, 250, 70, 100, { hit: false, cover: 'toast' }) }, '844x390')), ['car-covered-gas']);
+  assert.deepEqual(kinds(judgeLayout({ ...good, exit: box(770, 200, 56, 56) }, '844x390')), ['car-exit-near-gas', 'car-overlap-gas-exit']);
+  assert.deepEqual(kinds(judgeLayout({ ...good, gas: box(800, 250, 70, 100) }, '844x390')), ['car-edge-gas']);
+  // Tier 2 may be one tap away: missing is not a find, small is.
+  const noCam = { ...good }; delete noCam.camera;
+  assert.deepEqual(judgeLayout(noCam, '844x390'), []);
+  assert.deepEqual(kinds(judgeLayout({ ...good, camera: box(600, 20, 30, 30) }, '844x390')), ['car-small-camera']);
+  assert.deepEqual(judgePlacement({ car: good, pickup: good }, '844x390'), []);
+  const moved = judgePlacement({ car: good, pickup: { ...good, gas: box(700, 250, 70, 100) } }, '844x390');
+  assert.equal(moved.length, 1);
+  assert.match(moved[0].detail, /gas moves 60 px between car and pickup/);
+});

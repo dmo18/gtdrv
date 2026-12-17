@@ -22,6 +22,8 @@ export const KINDS = {
   'building-entered': 1, 'phantom-sparks': 1, 'unexpected-fire': 3,
   // Overnight section 10: vehicle parts out of place or see-through, HUD widgets over each other.
   'vehicle-visual': 3, 'hud-overlap': 5,
+  // The interaction lab (controls redesign): controls a finger cannot use, inputs left held, exits by accident.
+  'touch-control': 5, 'stuck-input': 5, 'accidental-exit': 5,
 };
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);

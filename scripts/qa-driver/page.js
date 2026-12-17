@@ -57,7 +57,24 @@
     });
   }
   let wasAir = false;
+  // The last 6 s of the player's car (driven or just left), sampled every 3
+  // steps, and the toasts shown meanwhile: attached to a building-entered find.
+  const TRACE_N = 120, trace = [], toasts = [];
+  let trk = null;
+  if (g.hud && g.hud.toast) {
+    const orig = g.hud.toast;
+    g.hud.toast = function (text, ...rest) { toasts.push({ t: +g.time.toFixed(2), text: String(text).slice(0, 60) }); if (toasts.length > 12) toasts.shift(); return orig.call(this, text, ...rest); };
+  }
+  function sample() {
+    if (g.player.vehicle) trk = g.player.vehicle;
+    const v = trk;
+    if (!v || v.removed) return;
+    const r = (n, d = 100) => (Number.isFinite(n) ? Math.round(n * d) / d : n);
+    trace.push({ t: r(g.time), mode: g.player.mode, driven: v === g.player.vehicle, x: r(v.x), z: r(v.z), speed: r(v.speed, 10), heading: r(v.heading), asleep: !!v.asleep, stuckT: r(v.stuckT || 0) });
+    if (trace.length > TRACE_N) trace.shift();
+  }
   function monitor() {
+    sample();
     const v = g.player.vehicle;
     if (!v || v.kind !== 'car' || v.removed) { wasAir = false; return; }
     fx.seen++;
@@ -74,7 +91,8 @@
     const b = buildingAt(v.x, v.z);
     if (b && fx.inside.length < 20) {
       const solid = g.collision.resolveCircle(v.x, v.z, 0.3, 0.2).hit;
-      fx.inside.push({ x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, speed: +spd.toFixed(1), box: [b.x0, b.z0, b.x1, b.z1].map(Math.round), h: Math.round(b.h), kind: b.kind, osm: b.osm || '', collision: solid ? 'present (tunneled through)' : 'missing here', t: +now.toFixed(1) });
+      fx.inside.push({ x: Math.round(v.x), z: Math.round(v.z), spec: v.spec.id, speed: +spd.toFixed(1), box: [b.x0, b.z0, b.x1, b.z1].map(Math.round), h: Math.round(b.h), kind: b.kind, osm: b.osm || '', collision: solid ? 'present (tunneled through)' : 'missing here', t: +now.toFixed(1),
+        trace: fx.inside.length < 3 ? trace.slice() : undefined, toasts: fx.inside.length < 3 ? toasts.filter((x) => x.t > now - 3) : undefined });
     }
   }
 
@@ -118,7 +136,7 @@
       inside: g.interiors ? g.interiors.inside : '', panel: g.interiors ? !!g.interiors.panelOpen : false,
       job: g.jobs && g.jobs.active ? g.jobs.active.id + ':' + g.jobs.active.phase : '',
       map: g.city && g.city.mapId, harness: harness.length,
-      fx: { impacts: fx.impacts, hardImpacts: fx.hardImpacts, openImpacts: fx.openImpacts, scrapeSteps: fx.scrapeSteps, openScrapeSteps: fx.openScrapeSteps, fireSteps: fx.fireSteps, landings: fx.landings, flatLandings: fx.flatLandings, inside: fx.inside.length, samples: fx.seen, last: fx.last },
+      fx: { shots: fx.shots || 0, impacts: fx.impacts, hardImpacts: fx.hardImpacts, openImpacts: fx.openImpacts, scrapeSteps: fx.scrapeSteps, openScrapeSteps: fx.openScrapeSteps, fireSteps: fx.fireSteps, landings: fx.landings, flatLandings: fx.flatLandings, inside: fx.inside.length, samples: fx.seen, last: fx.last },
       insideLast: fx.inside.length ? fx.inside[fx.inside.length - 1] : null,
     };
   }
@@ -440,6 +458,93 @@
       cam.updateProjectionMatrix();
       g.renderer.render(g.scene, cam);
       return g.renderer.domElement.toDataURL('image/jpeg', 0.85);
+    },
+    // What the game reads from all inputs this step, and the player's craft (the touch lab).
+    inputs() {
+      const i = g.input, v = g.player.vehicle, r = (n) => Math.round(n * 100) / 100;
+      return { thr: r(i.throttle), brake: r(i.brake), hb: !!i.handbrake, steer: r(i.steer), boost: !!i.boost, mode: g.player.mode, kind: v ? v.kind : null, spec: v ? v.spec.id : null,
+        speed: v ? r(v.speed || 0) : 0, heading: v ? r(v.heading || 0) : 0, y: v ? r(v.y || 0) : 0, view: g.progress.settings.carView || null, shots: fx.shots || 0, paused: !!g.paused };
+    },
+    // Spawn a craft of `spec` beside the player and get in on foot (any kind the debug spawner makes).
+    board(spec) {
+      const p = g.player, v0 = p.vehicle;
+      let v;
+      if (spec === 'heli' || spec === 'plane' || spec === 'boat') {
+        // Aircraft and boats wait at their pads and docks (safehouses, marinas): walk to the nearest.
+        let bd = 1e9;
+        for (const c of g.vehicles) {
+          if (c.kind !== spec || c.removed || c.driver) continue;
+          const d = Math.hypot(c.x - p.x, c.z - p.z);
+          if (d < bd) { bd = d; v = c; }
+        }
+        if (!v) return { error: 'no ' + spec + ' on the map' };
+        onFoot(); step(10);
+        if (v0 && !v0.removed) g.removeVehicle(v0);
+        g.teleportPlayer(v.x + Math.cos(v.heading + Math.PI / 2) * 4, v.z + Math.sin(v.heading + Math.PI / 2) * 4);
+        step(30);
+        // Dev travel lands on the nearest walkable spot: walk the rest.
+        if (Math.hypot(v.x - p.x, v.z - p.z) > 3) goTo(v.x, v.z, 3, 80);
+      } else {
+        const h = v0 ? v0.heading : (p.heading || 0);
+        const x = (v0 ? v0.x : p.x) + Math.cos(h + Math.PI / 2) * 6, z = (v0 ? v0.z : p.z) + Math.sin(h + Math.PI / 2) * 6;
+        try { v = g.debug.spawnCar(spec, x, z, h); } catch (e) { return { error: String(e.message || e).slice(0, 80) }; }
+        if (!v) return { error: 'no craft' };
+        if (v.spec.id !== spec) return { error: `asked for ${spec}, got ${v.spec.id}` };
+        onFoot(); step(20);
+        // The craft left behind goes (else the walk may end in it again).
+        if (v0 && v0 !== v && !v0.removed) g.removeVehicle(v0);
+      }
+      walkInto(v); step(30);
+      const pl = g.player;
+      return { spec: v.spec.id, kind: v.kind, entered: g.player.vehicle === v, mode: pl.mode, gap: Math.round(Math.hypot(v.x - pl.x, v.z - pl.z) * 10) / 10, craftY: Math.round((v.y || 0) * 10) / 10 };
+    },
+    // First-person hands on the wheel (owner: "hands look like boxes"): the
+    // hands mesh and the wheel in the wheel mount's frame (rim in its xy
+    // plane). Per hand: the closest approach to the rim's center line (a grip
+    // touches the rim), the share of its vertices inside the rim tube
+    // (clipping) and its triangles (a box is 12).
+    handsAudit() {
+      const hm = g.scene.getObjectByName('rw-hands-mesh');
+      if (!hm) return { skipped: 'no cockpit hands in the scene' };
+      let shownNow = true;
+      for (let o = hm; o; o = o.parent) if (!o.visible) shownNow = false;
+      const mount = hm.parent && hm.parent.parent;
+      let wheel = null;
+      if (mount) mount.traverse((o) => { if (!wheel && o.isMesh && o !== hm && o.parent !== hm.parent) wheel = o; });
+      if (!wheel) return { skipped: 'no wheel mesh beside the hands' };
+      mount.updateMatrixWorld(true);
+      const inv = mount.matrixWorld.clone().invert();
+      const pt = mount.position.clone();
+      const toMount = (o) => inv.clone().multiply(o.matrixWorld);
+      const wp = wheel.geometry.attributes.position, wm = toMount(wheel);
+      const rad = [], zs = [];
+      let rOut = 0;
+      for (let i = 0; i < wp.count; i++) { pt.fromBufferAttribute(wp, i).applyMatrix4(wm); const r = Math.hypot(pt.x, pt.y); rad.push(r); zs.push(pt.z); rOut = Math.max(rOut, r); }
+      let rimR = 0;
+      for (let i = 0; i < rad.length; i++) if (rad[i] > rOut * 0.8) rimR = Math.max(rimR, Math.abs(zs[i]));
+      const R = rOut - rimR;
+      const hp = hm.geometry.attributes.position, hmM = toMount(hm), n = hp.count, idx = hm.geometry.index;
+      const side = (from, to) => {
+        let minD = 1e9, inside = 0, grip = 0;
+        for (let i = from; i < to; i++) {
+          pt.fromBufferAttribute(hp, i).applyMatrix4(hmM);
+          const d = Math.hypot(Math.hypot(pt.x, pt.y) - R, pt.z);
+          minD = Math.min(minD, d);
+          if (d < rimR * 0.7) inside++;
+          if (d < rimR * 2.5) grip++;
+        }
+        const r3 = (x) => Math.round(x * 1000) / 1000;
+        return { minD: r3(minD), insidePct: Math.round((inside / (to - from)) * 1000) / 10, gripVerts: grip, verts: to - from };
+      };
+      const tris = idx ? idx.count / 3 : n / 3;
+      return { shown: shownNow, R: Math.round(R * 1000) / 1000, rimR: Math.round(rimR * 1000) / 1000, left: side(0, n >> 1), right: side(n >> 1, n), trisPerHand: Math.round(tris / 2), steer: Math.round(g.input.steer * 100) / 100 };
+    },
+    // Graphics quality as the Settings row sets it (0.75 Low, 1 Normal, 1.25 High), then the draw cost of a frame.
+    drawCost(q) {
+      if (q != null) { g.progress.settings.quality = q; g.quality = q; if (g.resize) g.resize(); }
+      for (let i = 0; i < 4; i++) draw();
+      const gr = g.graphics || {}, info = g.renderer && g.renderer.info && g.renderer.info.render;
+      return { quality: g.quality, tier: gr.tierNow ? gr.tierNow().name : null, calls: gr.calls || (info && info.calls), triangles: gr.triangles || (info && info.triangles) };
     },
     // Cycle the camera view once (the game's own 'camera' input, the HUD camera button).
     cameraCycle() {

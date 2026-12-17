@@ -83,7 +83,8 @@ jobs:
           retention-days: 14
   probes:
     # The fixed probes, in groups that each fit one job: the first minute of a
-    # new player, the starting car's looks and the HUD at six phone sizes;
+    # new player, the starting car's looks, the cockpit and the HUD at six phone sizes;
+    # the interaction lab (real multitouch on the controls at six sizes, contact sheet);
     # building collision; controls, Android Back, menus, car switches, region guard.
     if: ${{ github.event_name == 'push' || inputs.probes }}
     runs-on: ubuntu-latest
@@ -91,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['first60,vehicle,hud', 'buildings', 'region,controls,back,menu,switch']
+        group: ['first60,vehicle,cockpit,hud', 'touch', 'buildings', 'region,controls,back,menu,switch']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

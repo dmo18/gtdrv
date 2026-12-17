@@ -10,10 +10,11 @@
 // it, the game state and one screenshot; findings are deduplicated by key.
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
-//          [--suite=mixed|chaos|content] [--probes=all|none|first60,vehicle,hud,buildings,menu,switch,controls,region,back]
+//          [--suite=mixed|chaos|content] [--probes=all|none|first60,vehicle,cockpit,hud,touch,buildings,menu,switch,controls,region,back]
 //          [--rams=24] [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
+import { touchLab, contactSheet } from './touchlab.mjs';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -691,9 +692,58 @@ async function vehicleVisual() {
   await sess.context.close().catch(() => {});
 }
 
+// ---- first-person cockpit (owner: driver not convincingly human, hands like boxes) ----
+// The Cockpit view, the wheel at rest and at full left and right lock: the
+// hands touch the rim and do not sink into it, are rounded, and the frame's
+// draw calls and triangles on Low and Normal. Pictures of each pose.
+async function cockpit() {
+  const sess = await newSession();
+  const { page } = sess;
+  try {
+    await enterGame(page, 'play');
+    await step(page, 240);
+    await qa(page, 'stop');
+    let view = null;
+    for (let i = 0; i < 8 && view !== 'Cockpit'; i++) view = (await qa(page, 'cameraCycle')).view;
+    if (view !== 'Cockpit') { notes.push('cockpit: no Cockpit view in the camera cycle'); return; }
+    const finds = [], parts = [];
+    for (const [label, steer] of [['center', 0], ['full-left', -1], ['full-right', 1]]) {
+      await qa(page, 'hold', { steer });
+      await step(page, 45);
+      const a = await qa(page, 'handsAudit');
+      const p = await shot(page, `cockpit-${label}`);
+      parts.push(`${label}: ${JSON.stringify(a)} ${p}`);
+      if (a.skipped) { finds.push({ kind: 'missing-geometry', owner: 3, detail: `cockpit ${label}: ${a.skipped}`, key: 'missing-geometry:cockpit-hands' }); continue; }
+      for (const h of ['left', 'right']) {
+        const x = a[h];
+        if (!a.shown) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `cockpit ${label}: the hands are hidden`, key: 'vehicle-visual:cockpit-hands-hidden' });
+        if (x.minD > a.rimR * 1.6) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `cockpit ${label}: the ${h} hand comes no closer than ${x.minD} m to the rim's center line (rim tube ${a.rimR} m): not holding the wheel`, key: `vehicle-visual:cockpit-${h}-off-wheel` });
+        if (x.insidePct > 3) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `cockpit ${label}: ${x.insidePct}% of the ${h} hand is inside the rim (clipping)`, key: `vehicle-visual:cockpit-${h}-clips-rim` });
+      }
+      if (a.trisPerHand < 60) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `cockpit hands are ${a.trisPerHand} triangles each (box-like)`, key: 'vehicle-visual:cockpit-box-hands' });
+    }
+    await qa(page, 'hold', {});
+    const low = await qa(page, 'drawCost', 0.75);
+    const normal = await qa(page, 'drawCost', 1);
+    parts.push(`cost Low ${JSON.stringify(low)}; Normal ${JSON.stringify(normal)}`);
+    coverage.push({ seed: 0, kind: 'cockpit', id: 'first person, Cockpit view', reached: true, reacted: finds.length === 0, used: true, note: parts.join(' | ') });
+    await record(page, 0, [{ id: 'cockpit' }], 0, finds, { low, normal });
+  } catch (e) { notes.push('cockpit: ' + String(e).slice(0, 200)); }
+  await sess.context.close().catch(() => {});
+}
+
 // ---- fixed probes ----
+let touch = null;
 async function probes() {
+  if (wantProbe('touch')) {
+    // The interaction lab (scripts/qa-driver/touchlab.mjs): real multitouch on the on-screen controls.
+    const sizes = opt('touch-sizes', '568x320,640x360,740x360,844x390,915x412,960x432').split(',');
+    const r = await touchLab({ browser, newSession, enterGame, qa, step, shot, record, coverage, notes, sizes, log });
+    const sheetPath = await contactSheet(browser, r.sheet, join(OUT, 'touch-contact-sheet.jpg'), readFile).catch((e) => { notes.push('contact sheet: ' + String(e).slice(0, 120)); return null; });
+    touch = { matrix: r.matrix, sheet: sheetPath };
+  }
   if (wantProbe('vehicle')) await vehicleVisual();
+  if (wantProbe('cockpit')) await cockpit();
   if (wantProbe('hud')) await hudSizes();
   if (wantProbe('region')) {
     // Production URL parameters must not open an unfinished region. A
@@ -907,7 +957,7 @@ const defects = deduplicate(failures.filter((x) => !x.triage));
 const triage = deduplicate(failures.filter((x) => x.triage));
 const report = {
   commit: process.env.GITHUB_SHA || null, suite: SUITE, seeds: SEEDS, length: LENGTH, size: `${VW}x${VH}`, probes: PROBES,
-  minutes: +((Date.now() - t0) / 60000).toFixed(1), defects, triage, coverage, notes,
+  minutes: +((Date.now() - t0) / 60000).toFixed(1), defects, triage, coverage, notes, touch,
 };
 await writeFile(join(OUT, 'report.json'), JSON.stringify(report, null, 1) + '\n');
 const md = [
