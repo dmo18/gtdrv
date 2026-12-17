@@ -1150,6 +1150,10 @@ export function createTouchControls(root, input, opts = {}) {
       const weak = !!c.weak;
       if (weak !== extraWeak) { extraWeak = weak; extraAct.el.classList.toggle('rw-weak', weak); extraAct.el.setAttribute('aria-disabled', String(weak)); }
     },
+    // Button opacity (Settings > Controls, 0.4 to 1): untouched controls are drawn this see-through.
+    setOpacity(v) {
+      layer.style.setProperty('--rw-ctl-op', String(Number.isFinite(v) ? Math.max(0.4, Math.min(1, v)) : 1));
+    },
     setLeftHanded(v) {
       const next = !!v;
       if (next === leftHanded) return;

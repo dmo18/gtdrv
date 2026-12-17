@@ -338,6 +338,9 @@ const CSS = `
   .rw-lefty.rw-extra-on .rw-slot-cswap { display: none; }
 }
 
+/* Button opacity (Settings > Controls): untouched faces and the steering widget; a held button shows in full. */
+.rw-touch .rw-btn:not(.rw-down) .rw-face, .rw-touch .rw-wheel-rot, .rw-touch .rw-stick, .rw-touch .rw-pad { filter: opacity(var(--rw-ctl-op, 1)); }
+
 /* EXIT and the HAND slot above the pedals keep 12 screen px from them, and HAND 12 px from EXIT, at every
    size and HUD zoom (the touch lab, QA: 7 to 11 px, so a thumb slipping off GAS could land on EXIT).
    12px / --rw-hk is 12 screen px inside the zoomed touch layer. */

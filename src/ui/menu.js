@@ -560,6 +560,7 @@ export function createMenu(root, game, economy) {
     if (game.touch && game.touch.setSteering) game.touch.setSteering(s.steering, s.steerSensitivity);
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
+    if (game.touch && game.touch.setOpacity) game.touch.setOpacity(Number.isFinite(s.controlOpacity) ? s.controlOpacity : 1);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     if (game.hud && game.hud.setStreetLabel) game.hud.setStreetLabel(s.streetLabel !== false);
     if (game.quality !== s.quality) {
@@ -930,6 +931,24 @@ export function createMenu(root, game, economy) {
       body.appendChild(goRow('Handling lab', PRESET_LABELS[validPreset(s.handlingPreset)], 'handlinglab', 'handlinglab'));
       body.appendChild(toggleRow('Left-handed', 'leftHanded'));
       body.appendChild(toggleRow('Invert flying stick', 'invertPitch'));
+      // Button opacity: how see-through the on-screen controls are while untouched (a held one shows in full).
+      body.appendChild(sliderRow('Button opacity', 'controlOpacity', {
+        min: 40, max: 100, step: 5, dflt: 1, toUi: (v) => Math.round(v * 100),
+        fromUi: (v) => Math.max(0.4, Math.min(1, v / 100)), text: (v) => v + '%',
+      }));
+      // Restore: steering, sensitivity, hands, stick, opacity and HUD size back to the defaults. Two taps.
+      const rr = h('div', 'rw-menu-setting');
+      rr.appendChild(h('span', '', 'Control defaults'));
+      const rb = button('Restore', 'rw-menu-switch', () => {
+        if (rb.dataset.armed !== '1') { rb.dataset.armed = '1'; rb.textContent = 'Tap again'; return; }
+        const st = settings();
+        st.steering = 'wheel'; st.steerSensitivity = 1; st.leftHanded = false; st.invertPitch = false; st.hudSize = DEFAULT_HUD_SIZE; st.hud = 'minimal';
+        delete st.controlOpacity;
+        commit(); render();
+      }, 'Restore the default controls');
+      rb.dataset.setting = 'restoreControls';
+      rr.appendChild(rb);
+      body.appendChild(rr);
     } else if (group === 'sound') {
       if (typeof s.muteAll !== 'boolean') s.muteAll = false;
       // The old music on/off switch is gone: the Music slider at 0 is off.
