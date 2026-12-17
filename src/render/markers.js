@@ -133,7 +133,8 @@ function makeIcon(type, mat) {
 // three.js updates the world matrix of hidden objects too, every frame.
 // The roots skip their hidden children instead: a skipped child is marked
 // so its subtree is updated in full the first frame it shows again.
-function updateShownOnly(force) {
+// (render/graphics.js gives the whole scene the same rule.)
+export function updateShownOnly(force) {
   if (this.matrixAutoUpdate) this.updateMatrix();
   if (this.matrixWorldNeedsUpdate || force) {
     if (this.matrixWorldAutoUpdate === true) {
