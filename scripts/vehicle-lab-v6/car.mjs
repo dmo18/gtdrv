@@ -123,6 +123,7 @@ export function makeCar(P) {
     if (P.livery === 'patrol' && b >= 2 && b <= 14 && !(b >= 8 && x > WS0 - 0.2 && x < BL0 + 0.2) && !(x < P.seams[0] && x > P.seams[P.seams.length - 1] && b >= 3)) paint = { part: 'body', cls: 1, color: [0.03, 0.03, 0.035] };
     // Open bed (P.bed): no top surface behind the cab; the bed tub is built below.
     if (P.bed && b >= 8 && x < P.bed.cab) return null;
+    if (P.box && b >= 8 && x < P.box.x) return null; // the load box covers it
     const lining = f.lifted > 0.99 || (f.lifted > 0 && f.n[1] < -0.2);
     if (b <= 1) return { part: 'body', cls: C.TRIM, color: UNDER };
     // Rugged arch cladding (SUVs): a black band round each arch on the flank.
@@ -135,6 +136,8 @@ export function makeCar(P) {
       if (!dlo(x)) return paint;
       return bPillar(x) ? { part: 'body', cls: C.TRIM, color: BLACK } : { part: 'glass', cls: C.GLASS, color: GLASS };
     }
+    // P.backGlass = { bottom, top } (y): only that band of the back glass is glass (panel vans).
+    if (x > BL0 && x < BL1 && P.backGlass && (f.c[1] < P.backGlass.bottom || f.c[1] > P.backGlass.top)) return paint;
     if ((x > WS1 && x < WS0) || (x > BL0 && x < BL1)) return { part: 'glass', cls: C.GLASS, color: GLASS };
     return paint;
   }
@@ -149,12 +152,17 @@ export function makeCar(P) {
     const xs = new Set();
     const add = (arr) => arr.forEach((x) => xs.add(Math.round(x * 1e4) / 1e4));
     if (upper) {
-      add([XS[0], BL0]); if (P.bed) add([P.bed.cab]); add(range(BL1, WS1, 0.09)); add(P.pillars.flat()); add(DLO); add(range(WS0, XS[1], 0.07));
+      add([XS[0], BL0]); if (P.bed) add([P.bed.cab]); if (P.box) add([P.box.x]);
+      if (P.backGlass) { // rows across the back glass where it crosses bottom and top, so the band can be split by height
+        const y0 = yB(BL0), y1 = roofC(BL1);
+        for (const y of [P.backGlass.bottom, P.backGlass.top]) if (y > y0 && y < y1) add([BL0 + (BL1 - BL0) * (y - y0) / (y1 - y0)]);
+      } add(range(BL1, WS1, 0.09)); add(P.pillars.flat()); add(DLO); add(range(WS0, XS[1], 0.07));
     } else {
       add(range(XS[0], XS[1], 0.07));
       for (const ax of [-P.axle, P.axle]) add(range(ax - P.archR - 0.065, ax + P.archR + 0.065, 0.025));
       add([...P.pillars.flat(), ...DLO, BL1, WS0, WS1, BL0]);
       if (P.bed) add([P.bed.cab]);
+      if (P.box) add([P.box.x]);
     }
     const main = [...xs].filter((x) => x >= XS[0] && x <= XS[1]).sort((a, b) => a - b).map((x) => 1 + (x - XS[0]) / (XS[1] - XS[0]));
     const N = 16;
@@ -303,6 +311,19 @@ export function makeCar(P) {
       const z = lerp(-zw, zw, k / 6);
       B.quad([xt, yf + 0.012, z - 0.03], [xc, yf + 0.012, z - 0.03], [xc, yf + 0.012, z + 0.03], [xt, yf + 0.012, z + 0.03], C.TRIM, CLAD, 'body', false);
     }
+  }
+  // Load box (P.box = { x: front face, top: roof y, gap: m behind the cab,
+  // color: optional rgb, else body paint }): a near-square superellipsoid on
+  // the chassis behind the cab, blind sides, rear doors with a center seam,
+  // hinge lines and a black bumper step.
+  if (P.box) {
+    const xf = P.box.x - (P.box.gap ?? 0.06), xr = P.rear[7] - 0.02, y0 = yB(xf) - 0.03, y1 = P.box.top;
+    const bw = (P.box.width || P.hw) + 0.01, col = P.box.color || PAINT, cls = P.box.color ? C.TRIM : C.PAINT;
+    B.blob([(xf + xr) / 2, (y0 + y1) / 2, 0], [(xf - xr) / 2, (y1 - y0) / 2, bw], 0.08, cls, col, 'body', false, 24, 12);
+    const xb = xr - 0.004;
+    B.quad([xb, y0 + 0.08, 0.008], [xb, y1 - 0.08, 0.008], [xb, y1 - 0.08, -0.008], [xb, y0 + 0.08, -0.008], C.TRIM, BLACK, 'body', false);
+    for (const y of [y0 + 0.25, y1 - 0.25]) B.quad([xb, y - 0.012, bw - 0.04], [xb, y + 0.012, bw - 0.04], [xb, y + 0.012, bw - 0.12], [xb, y - 0.012, bw - 0.12], C.CHROME, CHROME);
+    B.blob([xr + 0.02, floorY(xr) + 0.05, 0], [0.06, 0.04, bw * 0.9], 0.2, C.TRIM, BLACK, 'body', false);
   }
   if (P.spoiler) { // 'lip': a ducktail on the deck edge; 'wing': a black wing on two stalks
     const xe = P.rear[7], x = xe + (P.spoiler === 'wing' ? 0.28 : 0.1), y = belt(x) + P.deck[1];

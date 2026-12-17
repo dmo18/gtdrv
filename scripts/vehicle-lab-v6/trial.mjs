@@ -24,11 +24,12 @@ const reports = [];
 // -> src/render/models/brigham.gen.js). A production model's design exports
 // SPEC, the spec id that draws it (brigham: 'sedan'); the trial parks that
 // spec. Lab-fleet designs (baywood-grand) are their own spec.
-const specs = [];
+const specs = [], colors = [];
 for (const id of ids) {
   reports.push(await buildCandidate(id, join(out, 'models')));
   const d = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
   specs.push(typeof d.SPEC === 'string' ? d.SPEC : id);
+  if (Number.isFinite(d.COLOR)) colors.push(specs[specs.length - 1] + '=' + d.COLOR.toString(16)); // sheet paint, both sides
 }
 writeFileSync(join(out, 'candidates.json'), JSON.stringify(reports, null, 1));
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root }).toString().split('\0').filter(Boolean);
@@ -40,7 +41,7 @@ for (const f of files) {
 symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
 for (const id of ids) cpSync(join(out, 'models', id + '.gen.js'), join(tree, 'src/render/models', id + '.gen.js'));
 const shoot = (t, name) => {
-  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', specs.join(','), '--levels', levels, '--views', views, '--hours', hours], { stdio: 'inherit' });
+  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', specs.join(','), '--levels', levels, '--views', views, '--hours', hours, ...(colors.length ? ['--colors', colors.join(',')] : [])], { stdio: 'inherit' });
   renameSync(resolve('build/gameplay-lab'), join(out, name));
 };
 shoot(root, 'production');
