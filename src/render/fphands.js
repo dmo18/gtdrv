@@ -157,7 +157,12 @@ export function buildHands(radius, rimR, sleeveHex = 0xff5e5b, tilt = 22 * DEG) 
     const len = Math.hypot(E[0] - W[0], E[1] - W[1], E[2] - W[2]);
     const aw = side < 0 ? -1 : -2;
     arms.push(W[0], W[1], W[2], W[0] + D[0] * (len + 0.28), W[1] + D[1] * (len + 0.28), W[2] + D[2] * (len + 0.28));
-    const F = [[0, 0.019, 0.023, skinC, aw], [0.06, 0.022, 0.026, skinC, aw], [0.06, 0.033, 0.037, sleeveC, aw], [len, 0.041, 0.046, sleeveC, aw]];
+    // The sleeve runs on past the elbow toward the shoulder and bends down
+    // (car frame) at its end, so a raised arm at full lock leaves the frame
+    // below the view instead of ending in mid-air; the end stays farther
+    // than the near plane (test/firstview.test.js).
+    const END = len + 0.25, DROP = 0.15, dX = -DROP * ct, dZ = -DROP * st;
+    const F = [[0, 0.019, 0.023, skinC, aw], [0.06, 0.022, 0.026, skinC, aw], [0.06, 0.033, 0.037, sleeveC, aw], [END, 0.041, 0.046, sleeveC, aw]];
     const NA = 7, fr = [];
     for (const [d, a1, a2, base, w] of F) {
       fr.push(pos.length / 3);
@@ -165,7 +170,8 @@ export function buildHands(radius, rimR, sleeveHex = 0xff5e5b, tilt = 22 * DEG) 
         const th = (j / NA) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
         const nl = Math.hypot(c / a1, s / a2);
         const n = [(Q1[0] * c) / a1 / nl + (Q2[0] * s) / a2 / nl, (Q1[1] * c) / a1 / nl + (Q2[1] * s) / a2 / nl, (Q1[2] * c) / a1 / nl + (Q2[2] * s) / a2 / nl];
-        vert([W[0] + D[0] * d + Q1[0] * c * a1 + Q2[0] * s * a2, W[1] + D[1] * d + Q1[1] * c * a1 + Q2[1] * s * a2, W[2] + D[2] * d + Q1[2] * c * a1 + Q2[2] * s * a2], n, base, w);
+        const dy = d === END ? dX : 0, dz = d === END ? dZ : 0; // wheel frame: grip X is +y
+        vert([W[0] + D[0] * d + Q1[0] * c * a1 + Q2[0] * s * a2, W[1] + D[1] * d + Q1[1] * c * a1 + Q2[1] * s * a2 + dy, W[2] + D[2] * d + Q1[2] * c * a1 + Q2[2] * s * a2 + dz], n, base, w);
       }
     }
     // The arm's frame (D, Q1, Q2) has the same handedness on both sides.
@@ -176,7 +182,7 @@ export function buildHands(radius, rimR, sleeveHex = 0xff5e5b, tilt = 22 * DEG) 
       }
     }
     // Close the elbow end (it comes into view with the wheel turned).
-    const eR = fr[fr.length - 1], eC = vert([W[0] + D[0] * len, W[1] + D[1] * len, W[2] + D[2] * len], D, sleeveC, aw, 0.8);
+    const eR = fr[fr.length - 1], eC = vert([W[0] + D[0] * END, W[1] + D[1] * END + dX, W[2] + D[2] * END + dZ], D, sleeveC, aw, 0.8);
     for (let j = 0; j < NA; j++) idx.push(eR + j, eR + ((j + 1) % NA), eC);
   }
   const rest = new Float32Array(pos);
