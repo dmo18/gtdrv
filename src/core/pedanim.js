@@ -260,11 +260,28 @@ export function heroIdleClip(t, seed, o) {
 }
 
 /** out = a + (b - a) * k for every pose key. `out` may be `a`. */
+// (Written out key by key, in KEYS order: a store through a variable key boxes
+// every number it writes, 19 a blend and several blends a pose a person.)
 export function blendPose(out, a, b, k) {
-  for (let i = 0; i < KEYS.length; i++) {
-    const key = KEYS[i];
-    out[key] = a[key] + (b[key] - a[key]) * k;
-  }
+  out.legL = a.legL + (b.legL - a.legL) * k;
+  out.legR = a.legR + (b.legR - a.legR) * k;
+  out.kneeL = a.kneeL + (b.kneeL - a.kneeL) * k;
+  out.kneeR = a.kneeR + (b.kneeR - a.kneeR) * k;
+  out.armL = a.armL + (b.armL - a.armL) * k;
+  out.armR = a.armR + (b.armR - a.armR) * k;
+  out.elbowL = a.elbowL + (b.elbowL - a.elbowL) * k;
+  out.elbowR = a.elbowR + (b.elbowR - a.elbowR) * k;
+  out.armOut = a.armOut + (b.armOut - a.armOut) * k;
+  out.lean = a.lean + (b.lean - a.lean) * k;
+  out.twist = a.twist + (b.twist - a.twist) * k;
+  out.roll = a.roll + (b.roll - a.roll) * k;
+  out.head = a.head + (b.head - a.head) * k;
+  out.headYaw = a.headYaw + (b.headYaw - a.headYaw) * k;
+  out.bob = a.bob + (b.bob - a.bob) * k;
+  out.shift = a.shift + (b.shift - a.shift) * k;
+  out.hipYaw = a.hipYaw + (b.hipYaw - a.hipYaw) * k;
+  out.bank = a.bank + (b.bank - a.bank) * k;
+  out.breath = a.breath + (b.breath - a.breath) * k;
   return out;
 }
 

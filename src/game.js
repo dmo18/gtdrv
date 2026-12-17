@@ -955,6 +955,117 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const st = Math.max(a.impact, b.impact);
     if (pairTouch(a, b, game.time, st)) events.emit('vehicleCrash', a, b, st);
   }
+  // (Per craft reach for the pair broad phase in fixedUpdate: grown, never
+  // reallocated per step.)
+  let pairReach = new Float64Array(64);
+  function reachOf(v, dt) {
+    const sp = v.spec;
+    let r = +v.radius;
+    if (sp) {
+      const h = +sp.hitRadius, l = sp.length / 2;
+      if (h > r) r = h;
+      if (l > r) r = l;
+    }
+    // The sweep (vehicle.js sweepable) only reaches back this far along the step.
+    return r + Math.hypot(v.vx || 0, v.vz || 0) * dt * 1.5 + 0.5 + 0.5;
+  }
+  // (Its own function, not inline in fixedUpdate: that one is too large for the
+  // top compiler tier, and this loop ran there with every number boxed.)
+  // (Its own functions, not inline in fixedUpdate: that one is too large for
+  // the top compiler tier. Positions are copied once a step into typed arrays:
+  // a car's x read from the object makes a new boxed number each time, and the
+  // loop met every pair of craft, about 3,000 a frame in traffic.)
+  let pairX = new Float64Array(64), pairZ = new Float64Array(64);
+  function pairFill(vs, dt) {
+    const n = vs.length;
+    if (pairReach.length < n) {
+      pairReach = new Float64Array(n * 2);
+      pairX = new Float64Array(n * 2);
+      pairZ = new Float64Array(n * 2);
+    }
+    for (let i = 0; i < n; i++) {
+      const v = vs[i];
+      pairReach[i] = reachOf(v, dt);
+      pairX[i] = v.x;
+      pairZ[i] = v.z;
+    }
+    return n;
+  }
+  function collidePairs(vs, dt) {
+    let n = pairFill(vs, dt);
+    for (let i = 0; i < n; i++) {
+      const a = vs[i];
+      for (let j = i + 1; j < n; j++) {
+        const lim = pairReach[i] + pairReach[j], dx = pairX[i] - pairX[j], dz = pairZ[i] - pairZ[j];
+        if (dx > lim || dx < -lim || dz > lim || dz < -lim) continue;
+        const b = vs[j];
+        if (a.asleep && b.asleep) continue;
+        pairTest(a, b, dt);
+        // (A crash handler that removed or added a craft: go on over the list as
+        // it is now, as the loop over the live list always did.)
+        if (vs.length !== n) { n = pairFill(vs, dt); continue; }
+        // (The tests may have moved either: the later pairs see where they are now.)
+        pairX[i] = a.x;
+        pairZ[i] = a.z;
+        pairX[j] = b.x;
+        pairZ[j] = b.z;
+      }
+    }
+  }
+  function pairTest(a, b, dt) {
+    // A car moved by a test harness along a fixed way (scripts/caraudit.mjs) passes through
+    // the others: at a steady 18 m/s it never brakes, so it rammed the traffic ahead into the
+    // parked cars and up the curb, and its rams called the police (v0.58 audit).
+    if (a.ghost || b.ghost) return;
+    const aAir = a.kind === 'plane' || a.kind === 'heli';
+    const bAir = b.kind === 'plane' || b.kind === 'heli';
+    if (aAir || bAir) {
+      // On the ground an aircraft and a car or tank meet body to body (collideGrounded),
+      // also when the aircraft is parked: it is solid to a car that drives into it.
+      if (aAir !== bAir && a.kind !== 'boat' && b.kind !== 'boat' && (aAir ? a : b).onGround !== false) {
+        const air = aAir ? a : b, o = aAir ? b : a;
+        if (collideGrounded(air, o)) {
+          const hard = Math.max(a.impact, b.impact) > 1;
+          a.asleep = false;
+          b.asleep = false;
+          if (hard) crash(a, b);
+        }
+        return;
+      }
+      // Only aircraft that are moving need checking against others.
+      if (aAir && (a.driver || Math.abs(a.speed) > 1) && collideAircraft(a, b)) {
+        b.asleep = false;
+        crash(a, b);
+      } else if (bAir && (b.driver || Math.abs(b.speed) > 1) && collideAircraft(b, a)) {
+        a.asleep = false;
+        crash(a, b);
+      }
+      return;
+    }
+    // Tanks shove, ram and crush any ground craft (docs/ARMS.md section 3).
+    if (a.kind === 'tank' || b.kind === 'tank') {
+      if ((a.kind === 'tank' ? collideTank(a, b) : collideTank(b, a)) && Math.max(a.impact, b.impact) > 1) crash(a, b);
+      return;
+    }
+    if (a.kind !== b.kind) return;
+    if (a.kind === 'boat') {
+      if (collideBoats(a, b)) crash(a, b);
+      return;
+    }
+    if (a.kind !== 'car') return;
+    // A story prop car (chain C's buses, `flyOver`) is passed over by a car in the air: its solid is in the collision world.
+    if ((a.flyOver && b.air && b.air.on) || (b.flyOver && a.air && a.air.on)) return;
+    // A car on a ramp or in the air clear above another (higher than the lower one's roof) does not touch it.
+    if (carsClear(a, b)) return;
+    // Fast pairs are met where they first touched (no tunnelling), and the push apart is
+    // resolved against the walls, so no car is shoved into a building.
+    sweepVehicles(a, b, dt, collision);
+    if (collideVehicles(a, b, collision)) {
+      a.asleep = false;
+      b.asleep = false;
+      crash(a, b);
+    }
+  }
   function fixedUpdate(dt) {
     // Lets button and tilt steering ramp smoothly, independent of frame rate.
     touch.update(dt);
@@ -1028,65 +1139,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (pv && pv.kind === 'car' && collision.warmLine && pv.speed * pv.speed > WARM_MIN_V * WARM_MIN_V) {
       collision.warmLine(pv.x, pv.z, pv.x + pv.vx * WARM_AHEAD_S, pv.z + pv.vz * WARM_AHEAD_S, 1);
     }
-    for (let i = 0; i < vs.length; i++) {
-      const a = vs[i];
-      for (let j = i + 1; j < vs.length; j++) {
-        const b = vs[j];
-        if (a.asleep && b.asleep) continue;
-        // A car moved by a test harness along a fixed way (scripts/caraudit.mjs) passes through
-        // the others: at a steady 18 m/s it never brakes, so it rammed the traffic ahead into the
-        // parked cars and up the curb, and its rams called the police (v0.58 audit).
-        if (a.ghost || b.ghost) continue;
-        const aAir = a.kind === 'plane' || a.kind === 'heli';
-        const bAir = b.kind === 'plane' || b.kind === 'heli';
-        if (aAir || bAir) {
-          // On the ground an aircraft and a car or tank meet body to body (collideGrounded),
-          // also when the aircraft is parked: it is solid to a car that drives into it.
-          if (aAir !== bAir && a.kind !== 'boat' && b.kind !== 'boat' && (aAir ? a : b).onGround !== false) {
-            const air = aAir ? a : b, o = aAir ? b : a;
-            if (collideGrounded(air, o)) {
-              const hard = Math.max(a.impact, b.impact) > 1;
-              a.asleep = false;
-              b.asleep = false;
-              if (hard) crash(a, b);
-            }
-            continue;
-          }
-          // Only aircraft that are moving need checking against others.
-          if (aAir && (a.driver || Math.abs(a.speed) > 1) && collideAircraft(a, b)) {
-            b.asleep = false;
-            crash(a, b);
-          } else if (bAir && (b.driver || Math.abs(b.speed) > 1) && collideAircraft(b, a)) {
-            a.asleep = false;
-            crash(a, b);
-          }
-          continue;
-        }
-        // Tanks shove, ram and crush any ground craft (docs/ARMS.md section 3).
-        if (a.kind === 'tank' || b.kind === 'tank') {
-          if ((a.kind === 'tank' ? collideTank(a, b) : collideTank(b, a)) && Math.max(a.impact, b.impact) > 1) crash(a, b);
-          continue;
-        }
-        if (a.kind !== b.kind) continue;
-        if (a.kind === 'boat') {
-          if (collideBoats(a, b)) crash(a, b);
-          continue;
-        }
-        if (a.kind !== 'car') continue;
-        // A story prop car (chain C's buses, `flyOver`) is passed over by a car in the air: its solid is in the collision world.
-        if ((a.flyOver && b.air && b.air.on) || (b.flyOver && a.air && a.air.on)) continue;
-        // A car on a ramp or in the air clear above another (higher than the lower one's roof) does not touch it.
-        if (carsClear(a, b)) continue;
-        // Fast pairs are met where they first touched (no tunnelling), and the push apart is
-        // resolved against the walls, so no car is shoved into a building.
-        sweepVehicles(a, b, dt, collision);
-        if (collideVehicles(a, b, collision)) {
-          a.asleep = false;
-          b.asleep = false;
-          crash(a, b);
-        }
-      }
-    }
+    // Broad phase: each craft's reach this step (its largest body extent plus
+    // the farthest it may be swept back along its move), so a pair farther
+    // apart than both reaches on x or z is skipped before any of the pair
+    // tests below, none of which can touch it. Live positions are read per
+    // pair, so a push from an earlier pair is seen. (Every pair used to run
+    // the tests: about 450 aircraft and car calls a frame in traffic, with
+    // their garbage.)
+    collidePairs(vs, dt);
 
     if (p.vehicle) {
       p.x = p.vehicle.x;
