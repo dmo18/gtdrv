@@ -57,6 +57,18 @@
     "jetski-wakedart",
     "heli-gator"
    ]
+  },
+  {
+   "label": "alt-blender-kit",
+   "kind": "car",
+   "branch": "claude/project-thread-2b6qn4",
+   "ref": "652ff6fb0c9c45190dedcff06c0050942609b0d1",
+   "source": "Alternative modeling prototype: headless Blender component kit (scripts/blender-kit), prebuilt packed models",
+   "baseline": "production models on that commit (Stockman truck, Baywood Grand V6)",
+   "ids": [
+    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec",
+    "baywood-grand@baywood-grand=scripts/blender-kit/out/baywood-grand-hybrid-ao.gen.js"
+   ]
   }
  ]
 }

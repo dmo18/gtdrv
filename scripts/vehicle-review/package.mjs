@@ -50,13 +50,13 @@ if (kind === 'car') {
   const ids = (arg('ids', '') || '').split(',').filter(Boolean);
   const designIds = [];
   for (const entry of ids) {
-    // A prebuilt packed model (another generator, e.g. a prototype): model@spec=path.
-    const pre = entry.match(/^([\w-]+)@([\w-]+)=(.+)$/);
+    // A prebuilt packed model (another generator, e.g. a prototype): model@spec=path[#rrggbb paint].
+    const pre = entry.match(/^([\w-]+)@([\w-]+)=([^#]+)(?:#([0-9a-f]{6}))?$/i);
     if (pre) {
-      const [, id, spec, file] = pre;
+      const [, id, spec, file, paint] = pre;
       mkdirSync(join(out, 'models'), { recursive: true });
       cpSync(resolve(file), join(out, 'models', id + '.gen.js'));
-      subjects.push({ id, spec, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') + ' (prebuilt)', category: spec, color: 0x3f6fae, about: 'prebuilt ' + file,
+      subjects.push({ id, spec, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') + ' (prebuilt)', category: spec, color: paint ? parseInt(paint, 16) : spec === id ? undefined : 0x3f6fae, about: 'prebuilt ' + file,
         build: { file }, bytes: { production: gzipSync(readFileSync(resolve('src/render/models', id + '.gen.js'))).length, candidate: gzipSync(readFileSync(resolve(file))).length } });
       continue;
     }
