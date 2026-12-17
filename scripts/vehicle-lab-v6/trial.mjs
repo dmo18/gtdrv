@@ -1,5 +1,5 @@
 // V6 trial: production vs candidate through the real game renderer.
-//   node scripts/vehicle-lab-v6/trial.mjs baywood-grand[,id2] [--levels hero,medium,distant]
+//   node scripts/vehicle-lab-v6/trial.mjs baywood-grand[,brigham]  (design ids = model file names) [--levels hero,medium,distant]
 //        [--views front,rear,side,drive] [--hours 13,19.2]
 // Builds each candidate (build.mjs), copies the working tree to
 // build/v6-trial/tree with the candidate models swapped in (the repository is
@@ -20,7 +20,16 @@ const root = resolve('.'), out = resolve('build/v6-trial'), tree = join(out, 'tr
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const reports = [];
-for (const id of ids) reports.push(await buildCandidate(id, join(out, 'models')));
+// A design is named after the packed model file it replaces (designs/brigham.mjs
+// -> src/render/models/brigham.gen.js). A production model's design exports
+// SPEC, the spec id that draws it (brigham: 'sedan'); the trial parks that
+// spec. Lab-fleet designs (baywood-grand) are their own spec.
+const specs = [];
+for (const id of ids) {
+  reports.push(await buildCandidate(id, join(out, 'models')));
+  const d = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
+  specs.push(typeof d.SPEC === 'string' ? d.SPEC : id);
+}
 writeFileSync(join(out, 'candidates.json'), JSON.stringify(reports, null, 1));
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root }).toString().split('\0').filter(Boolean);
 for (const f of files) {
@@ -30,17 +39,8 @@ for (const f of files) {
 }
 symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
 for (const id of ids) cpSync(join(out, 'models', id + '.gen.js'), join(tree, 'src/render/models', id + '.gen.js'));
-// A design of a production model is named after its model file and exports
-// SPEC (the spec id the game parks, e.g. brigham -> 'sedan') and COLOR.
-const specOf = [], colors = [];
-for (const id of ids) {
-  const d = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
-  specOf.push(d.SPEC || id);
-  if (d.SPEC && d.COLOR != null) colors.push(d.SPEC + '=' + d.COLOR);
-}
-const extra = specOf.some((s, i) => s !== ids[i]) ? ['--specs', ...(colors.length ? ['--colors', colors.join(',')] : [])] : [];
 const shoot = (t, name) => {
-  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', specOf.join(','), ...extra, '--levels', levels, '--views', views, '--hours', hours], { stdio: 'inherit' });
+  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', specs.join(','), '--levels', levels, '--views', views, '--hours', hours], { stdio: 'inherit' });
   renameSync(resolve('build/gameplay-lab'), join(out, name));
 };
 shoot(root, 'production');

@@ -40,11 +40,9 @@ let ids = list('ids', '');
 const tree = arg('tree') ? resolve(arg('tree')) : trialTree({ batch, ids: ids.length ? ids : null }).tree;
 if (!ids.length) ids = JSON.parse(readFileSync(join(batch, 'summary.json'))).map((r) => r.id);
 const { LAB_FLEET } = await import(pathToFileURL(join(tree, 'src/entities/labfleet.js')).href);
-// --specs: production spec ids may be shot too (V6 trials of a production
-// model, scripts/vehicle-lab-v6/trial.mjs); --colors spec=rgb,... paints them.
-const SPEC_IDS = process.argv.includes('--specs') ? Object.keys((await import(pathToFileURL(join(tree, 'src/entities/vehicle.js')).href)).VEHICLE_SPECS) : [];
-const COLORS = Object.fromEntries(list('colors', '').map((kv) => kv.split('=')).map(([k, v]) => [k, Number(v)]));
-for (const id of ids) if (!LAB_FLEET[id] && !SPEC_IDS.includes(id)) throw new Error(id + ' is not promoted in the trial copy');
+// Production specs (sedan, suv, ...) are allowed too: a V6 trial swaps their packed model file in the trial copy.
+const { VEHICLE_SPECS } = await import(pathToFileURL(join(tree, 'src/entities/vehicle.js')).href);
+for (const id of ids) if (!LAB_FLEET[id] && !VEHICLE_SPECS[id]) throw new Error(id + ' is neither promoted in the trial copy nor a vehicle spec');
 
 const { buildGame, serve } = await import(pathToFileURL(join(tree, 'scripts/build.mjs')).href);
 const dist = join(out, 'dist');
@@ -244,7 +242,7 @@ if (process.argv.includes('--mixed')) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
       // Both sides of a comparison in the candidate's paint, so only the shape differs.
-      const spot = { x: at.x, z: at.z, heading: at.heading, color: LAB_FLEET[c.gen ? c.id : c.of]?.color ?? COLORS[c.gen ? c.id : c.of] };
+      const spot = { x: at.x, z: at.z, heading: at.heading, color: LAB_FLEET[c.gen ? c.id : c.of]?.color };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
       // Models load asynchronously (a chunk and a worker reduction) and a car's
       // mesh takes its body when it is created, with the game loop stopped here:
