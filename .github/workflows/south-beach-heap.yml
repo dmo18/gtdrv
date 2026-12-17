@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,caches,crash-traffic,walls); empty runs all but late, caches, crash-traffic and walls'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,alloc,caches,crash-traffic,walls); empty runs all but late, alloc, caches, crash-traffic and walls'
         required: false
         default: ''
   push:
@@ -184,6 +184,38 @@ jobs:
           path: |
             heap-results/*.json
             heap-results/soak.log
+          retention-days: 14
+  alloc:
+    # Where the memory alive at 7200 s that was allocated after 3000 s comes
+    # from, by call site (sampling heap profiler; the GC'd heap growth is
+    # logged as in the other soaks). Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',alloc,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Two hour South Beach soak, live allocations from 3000 s
+        env:
+          SOAK_HEAP_DIR: alloc-results
+          SOAK_CHECKPOINTS: '99999'
+          SOAK_ALLOC_FROM: '3000'
+        run: |
+          mkdir -p alloc-results
+          set -o pipefail
+          node scripts/soak.mjs 7200 120 | tee alloc-results/soak.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alloc-live
+          path: |
+            alloc-results/*.json
+            alloc-results/soak.log
           retention-days: 14
   crash-traffic:
     # The collision-enabled traffic stress (the audit car solid, ramming the

@@ -261,6 +261,35 @@ async function snapshotHeap(seconds) {
     closeSync(fd);
   }
 }
+// SOAK_ALLOC_FROM=3000: from that simulated s on, the sampling heap profiler
+// records where memory still alive at the end was allocated (objects the
+// collector freed drop out), written to alloc-live.json by call site.
+const allocFrom = Number(process.env.SOAK_ALLOC_FROM || 0);
+let allocOn = false;
+async function writeAllocProfile() {
+  await inspector.send('HeapProfiler.collectGarbage');
+  const { profile } = await inspector.send('HeapProfiler.getSamplingProfile');
+  await inspector.send('HeapProfiler.stopSampling');
+  const site = new Map(), stack = new Map();
+  let total = 0;
+  const name = (f) => `${f.functionName || '(anon)'} ${(f.url || '').split('/').pop()}:${f.lineNumber + 1}`;
+  (function walk(node, path) {
+    const p = path.concat(name(node.callFrame)).slice(-4);
+    if (node.selfSize) {
+      total += node.selfSize;
+      const top = p[p.length - 1];
+      site.set(top, (site.get(top) || 0) + node.selfSize);
+      const k = p.join(' < ');
+      stack.set(k, (stack.get(k) || 0) + node.selfSize);
+    }
+    for (const c of node.children) walk(c, p);
+  })(profile.head, []);
+  const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => ({ bytes: v, at: k }));
+  const fd = openSync(join(heapDir || '.', 'alloc-live.json'), 'w');
+  writeSync(fd, JSON.stringify({ from: allocFrom, to: Math.round(simDone), liveBytes: total, sites: top(site), stacks: top(stack) }, null, 1));
+  closeSync(fd);
+  log('LAB_ALLOC ' + JSON.stringify({ liveMB: +(total / 1048576).toFixed(1), top: top(site).slice(0, 5) }));
+}
 let baselineHeap = 0;
 let nextSample = 300;
 let simDone = 0, leg = 0;
@@ -404,6 +433,12 @@ while (simDone < simSeconds) {
     s = await run(legSteps);
   }
   simDone = s.t - startT;
+  if (allocFrom && !allocOn && simDone >= allocFrom) {
+    await inspector.send('HeapProfiler.collectGarbage');
+    await inspector.send('HeapProfiler.startSampling', { samplingInterval: 16384 });
+    allocOn = true;
+    log('LAB_ALLOC_START ' + Math.round(simDone));
+  }
   if (heapDir && checkpoints.length && simDone >= checkpoints[0]) {
     await inspector.send('HeapProfiler.collectGarbage');
     const checkpoint = checkpoints.shift();
@@ -459,6 +494,7 @@ while (simDone < simSeconds) {
   log(`leg ${leg} (${what}) sim ${s.t.toFixed(0)} s, ${s.vehicles} vehicles, ${s.mode}, ${errs} caught, ${errors.length} page errors`);
   leg++;
 }
+if (allocOn) await writeAllocProfile();
 if (heapDir) {
   const fd = openSync(join(heapDir, 'soak-result.json'), 'w');
   writeSync(fd, JSON.stringify({ simSeconds, drawEvery, startupMs, config: cacheConfig, cacheEnv: process.env.SOAK_CACHE || '', baselineHeap, samples }, null, 1));
