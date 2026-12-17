@@ -10,15 +10,15 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.31** (`6b4f833`) at 22:30 UTC. release/last.json
+- Last verified live: **0.58.32** (`3f3dbd0`) at 23:40 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.32**: opening SKIP INTRO label and welcome gift
-  line waits for the car (PR 202), fares and service calls never drop across
-  the water (PR 191), steady side-jobs heap test, same 1.5 MB limit (PR 216).
-  test:ci 2523 pass, smoke ok (Low 101/130 calls, 117k/120k triangles).
+- Publishing next: **0.58.33**: breaks the 30 fps two-step lock seen on the
+  owner's Low tier phone and snaps refresh jitter to one step a frame (PR
+  219, src/core/loop.js); cabin measure guard (PR 218); V6 glass gate, lab
+  only (PR 217). test:ci 2530 pass, smoke ok.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.33.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.34.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
@@ -112,7 +112,7 @@ Thread "Fix stutters from phone feedback report", branch
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.32 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.33 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
