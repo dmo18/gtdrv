@@ -90,6 +90,24 @@ try {
         await shot(`${label}-probe-front.png`);
       }
     }
+    // The seated figure alone (the car hidden, the figure kept in its seat
+    // and pose): side and front three-quarter, close.
+    for (const [tag, at, look] of [['driver-side', [0.1, 1.15, -2.2], [0.1, 0.95, -0.4]], ['driver-front34', [1.6, 1.4, -1.6], [0.05, 0.95, -0.4]]]) {
+      await pg.evaluate(([a, l]) => {
+        const g = window.__rw;
+        const v = g.player.vehicle, m = v.mesh, sd = g.seatDriver;
+        m.updateMatrixWorld(true);
+        const hidden = [];
+        m.traverse((o) => { if (o.isMesh && o.visible) { let p = o, own = false; while (p) { if (p === sd.holder) own = true; p = p.parent; } if (!own) { o.visible = false; hidden.push(o); } } });
+        const cam = g.camera, P = cam.position.constructor;
+        cam.position.copy(new P(a[0], a[1], a[2]).applyMatrix4(m.matrixWorld)); cam.lookAt(new P(l[0], l[1], l[2]).applyMatrix4(m.matrixWorld));
+        cam.fov = 30; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        g.renderer.render(g.scene, cam);
+        g.__hidden = hidden;
+      }, [at, look]);
+      await shot(`${label}-${tag}.png`);
+      await pg.evaluate(() => { for (const o of window.__rw.__hidden) o.visible = true; });
+    }
   };
   await runCar('start');
   for (const id of cars) {

@@ -690,7 +690,8 @@ export function buildPerson(L, far = false) {
   if (!far) {
     // Nose, brows, eyes (or sunglasses), mouth, ears.
     const fx = (y, z) => headFront(y, z);
-    blob(bd, fx(H.y - 0.01, 0) + 0.004, H.y - 0.012, 0, 0.022, 0.03, 0.015, mul(skin, 1.02), B.head, { seg: 6, rows: 4, deform: (pt, nx, ny) => { if (ny < 0) pt.x *= 1 + 0.4 * -ny; } });
+    // A smaller, flatter tip than before (campaign 2: a beak in profile).
+    blob(bd, fx(H.y - 0.01, 0) - 0.001, H.y - 0.012, 0, 0.019, 0.029, 0.014, mul(skin, 1.02), B.head, { seg: 6, rows: 4, deform: (pt, nx, ny) => { if (ny < 0) pt.x *= 1 + 0.22 * -ny; } });
     for (const s of [-1, 1]) {
       const ez = s * 0.034;
       if (glassCol) {
