@@ -1,4 +1,4 @@
-import { ensureUiTokens, uiIcon } from './tokens.js';
+import { ensureUiTokens, uiIcon, backButton } from './tokens.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
@@ -209,11 +209,12 @@ export function createShopPanel(uiRoot, handlers) {
   const titleEl = mk('h2', 'rw-ui-title', head);
   const balEl = mk('span', 'rw-store-bal rw-ui-chip', head);
   // The showroom's way to the Tuning screen (systems/tuning.js) for the player's own car.
-  const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'TUNE MY CAR', () => { if (handlers.onTune) handlers.onTune(); });
+  const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'Tune my car', () => { if (handlers.onTune) handlers.onTune(); });
   tuneBtn.dataset.role = 'store-tune';
   tuneBtn.style.display = 'none';
-  // CLOSE stays in the head, on screen in every view.
-  const closeBtn = button('rw-store-close rw-ui-btn', head, 'CLOSE', () => handlers.onClose());
+  // Back is first in the head (as in the pause menu and every panel), on screen in every view.
+  const closeBtn = backButton(document, head, 'Back', () => handlers.onClose(), 'Back: close the store');
+  closeBtn.classList.add('rw-store-close');
   closeBtn.dataset.role = 'store-close';
   const cols = mk('div', 'rw-store-cols', box);
   const grid = mk('div', 'rw-store-grid', cols);
@@ -221,7 +222,7 @@ export function createShopPanel(uiRoot, handlers) {
   const msgEl = mk('div', 'rw-store-msg', side);
   msgEl.setAttribute('aria-live', 'polite');
   const foot = mk('div', 'rw-store-foot', side);
-  const buyBtn = button('rw-store-btn rw-store-buy rw-ui-btn rw-ui-primary', foot, 'BUY', () => handlers.onAction());
+  const buyBtn = button('rw-store-btn rw-store-buy rw-ui-btn rw-ui-primary', foot, 'Buy', () => handlers.onAction());
   // The car up close (the showroom).
   const detail = mk('div', 'rw-store-detail', box);
   const dl = mk('div', 'rw-store-dl', detail);
@@ -273,7 +274,7 @@ export function createShopPanel(uiRoot, handlers) {
   // One BUY button: in the side pane (clothing), moved into the car up close (showroom).
   const back = button('rw-store-btn rw-store-back rw-ui-btn', dfoot, '', () => { if (handlers.onBack) handlers.onBack(); });
   back.innerHTML = uiIcon('back');
-  back.appendChild(document.createTextNode('BACK'));
+  back.appendChild(document.createTextNode('Back'));
   back.dataset.role = 'store-back';
   // After a buy: where it is and how to drive it.
   const howto = mk('div', 'rw-store-howto', box);
@@ -285,7 +286,7 @@ export function createShopPanel(uiRoot, handlers) {
   const hFoot = mk('div', 'rw-store-foot', howto);
   const hGo = button('rw-store-btn rw-store-go rw-ui-btn rw-ui-primary', hFoot, 'GO TO IT', () => { if (handlers.onGo) handlers.onGo(); });
   hGo.dataset.role = 'store-go';
-  const hOk = button('rw-store-btn rw-store-ok rw-ui-btn', hFoot, 'KEEP SHOPPING', () => { howto.classList.remove('rw-on'); });
+  const hOk = button('rw-store-btn rw-store-ok rw-ui-btn', hFoot, 'Keep shopping', () => { howto.classList.remove('rw-on'); });
   hOk.dataset.role = 'store-ok';
   for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
   let vidBtn = null;

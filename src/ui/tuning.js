@@ -1,4 +1,4 @@
-import { ensureUiTokens, uiIcon } from './tokens.js';
+import { ensureUiTokens, uiIcon, backButton } from './tokens.js';
 // The Tuning screen (systems/tuning.js draws it from core/tuning.js): two
 // glass panes over the paused game with the car left in view between them.
 // Left: every part of the car as a tile with its level bar or its choice.
@@ -177,7 +177,8 @@ export function createTuningPanel(uiRoot, handlers) {
   const right = mk('div', 'rw-tune-pane rw-tune-right rw-ui-sheet', el);
   const head = mk('div', 'rw-tune-head', right);
   const carEl = mk('h2', '', head);
-  const done = btn('rw-ui-btn rw-ui-primary', head, 'DONE', () => handlers.onClose(), 'Done: close tuning');
+  // Back first in the head, as in every panel (it was DONE at the far right).
+  const done = backButton(document, head, 'Back', () => handlers.onClose(), 'Back: close tuning');
   done.dataset.role = 'tune-done';
   const sub = mk('div', 'rw-tune-sub', right);
   // The sub line: what is fitted now (left) and the balance (right).

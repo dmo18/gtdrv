@@ -86,7 +86,7 @@ const CSS = `
 }
 .rw-menu-btn.rw-menu-primary:active { background: var(--rw-accent-hi); }
 .rw-menu-btn.rw-menu-danger { background: var(--ui-bad); color: #fff; box-shadow: none; }
-.rw-menu-btn:disabled { opacity: 0.5; cursor: default; }
+.rw-menu-btn:disabled { opacity: 0.45; cursor: default; } /* the one disabled look, as .rw-ui-btn */
 .rw-menu button:focus-visible, .rw-menu input:focus-visible { outline: 1px solid rgba(255,210,181,0.85); outline-offset: 2px; }
 .rw-menu-main {
   flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -226,7 +226,7 @@ const CSS = `
 .rw-menu-hubrow > .rw-menu-cam { box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-menu-hubrow > .rw-menu-cam svg { width: 20px; height: 20px; stroke-width: 1.7; color: var(--ui-teal); }
 @media (max-width: 800px) { .rw-menu-hubrow > .rw-menu-cam { padding: 0 12px; } }
-.rw-menu-hub .rw-menu-primary { height: 52px; font-size: var(--ui-t-lead); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--ui-r-card);
+.rw-menu-hub .rw-menu-primary { height: 52px; font-size: var(--ui-t-lead); font-weight: 700; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--ui-r-card);
   box-shadow: 0 6px 18px rgba(255,110,80,0.22); }
 .rw-menu-hub .rw-menu-primary svg { width: 16px; height: 16px; fill: currentColor; stroke-width: 1.5; }
 .rw-menu-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -752,7 +752,7 @@ export function createMenu(root, game, economy) {
       const b = h('button', 'rw-ui-btn rw-ui-primary');
       b.type = 'button';
       b.innerHTML = uiIcon('route');
-      b.appendChild(h('span', '', 'ROUTE'));
+      b.appendChild(h('span', '', 'Route'));
       b.setAttribute('aria-label', 'Route to ' + row.name + ', ' + row.distance);
       b.dataset.role = 'store-route';
       b.addEventListener('click', () => routeStore(row));
@@ -765,7 +765,7 @@ export function createMenu(root, game, economy) {
       dot.innerHTML = uiIcon('gun');
       const text = h('div');
       text.append(h('b', '', 'Weapons, right now'), h('small', '', game.wallet.ownedWeapons() + ' of ' + game.wallet.weaponCount + ' owned'));
-      const b = h('button', 'rw-ui-btn', 'BUY');
+      const b = h('button', 'rw-ui-btn', 'Buy');
       b.type = 'button';
       b.setAttribute('aria-label', 'Buy weapons now');
       b.dataset.role = 'stores-weapons';
@@ -936,19 +936,14 @@ export function createMenu(root, game, economy) {
         min: 40, max: 100, step: 5, dflt: 1, toUi: (v) => Math.round(v * 100),
         fromUi: (v) => Math.max(0.4, Math.min(1, v / 100)), text: (v) => v + '%',
       }));
-      // Restore: steering, sensitivity, hands, stick, opacity and HUD size back to the defaults. Two taps.
-      const rr = h('div', 'rw-menu-setting');
-      rr.appendChild(h('span', '', 'Control defaults'));
-      const rb = button('Restore', 'rw-menu-switch', () => {
-        if (rb.dataset.armed !== '1') { rb.dataset.armed = '1'; rb.textContent = 'Tap again'; return; }
+      // Restore: steering, sensitivity, hands, stick, opacity and HUD size back to the defaults, with the
+      // menu's one confirm pattern (Restore, then a red "Yes, restore" beside Cancel).
+      body.appendChild(confirmRow('Restore', 'Yes, restore', () => {
         const st = settings();
         st.steering = 'wheel'; st.steerSensitivity = 1; st.leftHanded = false; st.invertPitch = false; st.hudSize = DEFAULT_HUD_SIZE; st.hud = 'minimal';
         delete st.controlOpacity;
         commit(); render();
-      }, 'Restore the default controls');
-      rb.dataset.setting = 'restoreControls';
-      rr.appendChild(rb);
-      body.appendChild(rr);
+      }, { id: 'restoreControls', role: 'restoreControls', text: 'Control defaults' }));
     } else if (group === 'sound') {
       if (typeof s.muteAll !== 'boolean') s.muteAll = false;
       // The old music on/off switch is gone: the Music slider at 0 is off.

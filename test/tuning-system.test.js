@@ -51,7 +51,7 @@ test('tuning system: no car, no screen; in a car it opens, pauses and closes aga
   assert.equal(view.car, VEHICLE_SPECS.sedan.label);
   assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'finish', 'wheels']);
   assert.equal(view.detail.kind, 'level');
-  assert.equal(view.detail.action.label, 'FITTED');
+  assert.equal(view.detail.action.label, 'Fitted');
   assert.ok(game.tuning.pauseKey(), 'the pause key closes it');
   assert.ok(!game.paused && !game.tuning.isOpen);
   // Service vehicles are not tuned.
@@ -70,7 +70,7 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   game.tuning.setDraft(3);
   let d = game.tuning.view().detail;
   assert.equal(d.draft, 3);
-  assert.equal(d.action.label, 'BUY ' + (LEVEL_PRICES[1] + LEVEL_PRICES[2] + LEVEL_PRICES[3]).toLocaleString('en-US'));
+  assert.equal(d.action.label, 'Buy ' + (LEVEL_PRICES[1] + LEVEL_PRICES[2] + LEVEL_PRICES[3]).toLocaleString('en-US'));
   assert.ok(d.rows.length >= 2 && d.rows[0].before !== d.rows[0].after, 'before and after');
   assert.equal(v.spec, VEHICLE_SPECS.sedan, 'a preview changes nothing');
   assert.ok(game.tuning.fit().ok);
@@ -79,7 +79,7 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   assert.ok(v.spec.power > VEHICLE_SPECS.sedan.power);
   assert.equal(game.progress.loop.tunes.sedan.lv.engine, 3);
   d = game.tuning.view().detail;
-  assert.equal(d.action.label, 'FITTED');
+  assert.equal(d.action.label, 'Fitted');
   // The kit: a preview puts the wing on the mesh; closing without buying takes it off.
   game.tuning.pick('spoiler');
   game.tuning.setDraft(2);

@@ -116,7 +116,7 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   assert.equal(v.paints.length, 12);
   v = panelView('showroom', w, 0, 'compact', 2);
   assert.equal(v.action.enabled, true);
-  assert.match(v.action.label, /^BUY 5,000$/);
+  assert.match(v.action.label, /^Buy 5,000$/);
   assert.match(v.message, /Taxi yellow/);
   const poor = { ...defaultWallet(), grant: 2000 };
   v = panelView('showroom', poor, 0, 'compact', 0);
@@ -138,7 +138,7 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   assert.deepEqual([v.action.label, v.action.enabled], ['WEAR', false]);
   assert.equal(v.lines.find((l) => l.id === 'street').state, 'WEARING');
   v = panelView('clothing', w, 0, 'night', 0);
-  assert.deepEqual([v.action.label, v.action.enabled], ['BUY ' + PRICES['outfit-night'].toLocaleString('en-US'), true]);
+  assert.deepEqual([v.action.label, v.action.enabled], ['Buy ' + PRICES['outfit-night'].toLocaleString('en-US'), true]);
 });
 
 // The burn-in (2 game hours, story on): "TypeError: Cannot read properties of
@@ -220,7 +220,7 @@ test('showroom: every car has one status, from the wallet or from the economy of
   assert.deepEqual(carStatus(w, 0, 'sports', offer), { status: ST_LOCKED, short: 0, lock: 'Finish 3 adventures' });
   assert.deepEqual(carStatus(w, 0, 'van', offer), { status: ST_SHORT, short: 251, lock: '' });
   const v = panelView('showroom', w, 0, 'sports', 0, 0, offer);
-  assert.deepEqual([v.action.label, v.action.enabled, v.card.priceText], ['LOCKED', false, 'Reward']);
+  assert.deepEqual([v.action.label, v.action.enabled, v.card.priceText], ['Locked', false, 'Reward']);
   assert.match(v.message, /Finish 3 adventures/);
   // the V5 cars are on sale, every showroom car has a top speed
   for (const id of ['pocket-coupe', 'baywood-grand', 'tradewind', 'causeway-xl', 'ember-428', 'voltline-gt', 'keyrunner']) assert.ok(CAR_IDS.includes(id), id);
@@ -259,7 +259,7 @@ test('earned cars (owner decision 2026-12-16): never for points or videos, shown
     const r = carDeal(rich, 0, id, 0);
     assert.deepEqual([r.deliver, r.charged], [false, 0], id);
     const v = panelView('showroom', rich, 0, id, 0, 0, sellingOffer);
-    assert.deepEqual([v.action.label, v.action.enabled, v.card.videos], ['LOCKED', false, null], id);
+    assert.deepEqual([v.action.label, v.action.enabled, v.card.videos], ['Locked', false, null], id);
     assert.ok(v.card.earn && v.card.earn.adventure, id);
     assert.notEqual(v.card.showColor, -1, id);
   }
