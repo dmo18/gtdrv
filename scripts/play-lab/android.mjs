@@ -400,7 +400,16 @@ try {
     // 9 s holds) before judging; the 3 m threshold itself is unchanged.
     let moving;
     for (report.gasHolds = 1; ; report.gasHolds++) {
-      await touch('.rw-gas[aria-label="Gas"]', 9000);
+      try { await touch('.rw-gas[aria-label="Gas"]', 9000); } catch (e) {
+        // GAS gone mid-drive (seen on Android 15 compact: on foot, "Knocked out"): what put the player out of the car?
+        report.gasLost = await page.evaluate(() => {
+          const g = window.__rw, p = g.player, v = p.vehicle || p.lastVehicle;
+          return { mode: p.mode, health: p.health, ko: p.ko ?? p.knockedOut ?? null, wanted: g.wanted && (g.wanted.level ?? g.wanted.stars), time: g.time,
+            x: p.x, z: p.z, car: v ? { spec: v.spec && v.spec.id, x: v.x, z: v.z, speed: v.speed, health: v.health, wrecked: !!v.wrecked, onFire: !!v.onFire, driver: v.driver } : null,
+            text: document.body.innerText.slice(0, 300) };
+        }).catch((x) => 'page not reachable: ' + x.message);
+        throw e;
+      }
       moving = await snapshot();
       report.gasMeters = Math.round(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) * 10) / 10;
       if (report.gasMeters > 3 || report.gasHolds >= 3) break;
