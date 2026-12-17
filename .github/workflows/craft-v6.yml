@@ -41,7 +41,15 @@ jobs:
           IDS="${{ github.event.inputs.ids }}"
           VIEWS="${{ github.event.inputs.views }}"
           [ -n "$VIEWS" ] || VIEWS=front,close,rear,side,far
-          if [ -n "$IDS" ]; then node scripts/craft-lab-v6/trial.mjs "$IDS" --views "$VIEWS"; else node scripts/craft-lab-v6/trial.mjs --views "$VIEWS"; fi
+          run() { if [ -n "$IDS" ]; then node scripts/craft-lab-v6/trial.mjs "$IDS" "$@"; else node scripts/craft-lab-v6/trial.mjs "$@"; fi; }
+          # Day (every view), then sunset and night (front and close), each in its own folder.
+          for set in "day 13 $VIEWS" "sunset 19.2 front,close" "night 22 front,close"; do
+            read -r name hour views <<< "$set"
+            run --views "$views" --hour "$hour"
+            mkdir -p "build/craft-v6-review/$name"
+            mv build/craft-lab-v6/sheets build/craft-lab-v6/shots "build/craft-v6-review/$name/"
+          done
+          cp build/craft-lab-v6/report.json build/craft-lab-v6/gameplay.json build/craft-v6-review/
           node -e "for (const r of require('./build/craft-lab-v6/report.json')) console.log('| ' + [r.id, r.spec, r.triangles, (r.gzip / 1024).toFixed(1) + ' KB', r.fit.join(' x '), r.fail.join('; ') || 'pass'].join(' | ') + ' |')" > rows.md
           { echo '| Design | Replaces | Triangles | Gzip | Fit scale | QA |'; echo '|---|---|---|---|---|---|'; cat rows.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -49,8 +57,4 @@ jobs:
         with:
           name: craft-v6-trial
           retention-days: 14
-          path: |
-            build/craft-lab-v6/sheets/
-            build/craft-lab-v6/shots/
-            build/craft-lab-v6/report.json
-            build/craft-lab-v6/gameplay.json
+          path: build/craft-v6-review/

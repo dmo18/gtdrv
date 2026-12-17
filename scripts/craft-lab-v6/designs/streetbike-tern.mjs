@@ -44,7 +44,7 @@ export default {
     const cowl = (x) => { const u = (x + 0.95) / 0.4; return { y: seatY + 0.02 + 0.03 * u, w: 0.06 + 0.08 * u ** 0.8, up: 0.05 + 0.03 * u, down: 0.05 + 0.03 * u, p: 3.5 }; };
     loftX(B, cxs, cowl, PAINT, 14);
     // Side covers under the seat with a tucked bottom edge.
-    for (const sd of [1, -1]) slab(B, [[-0.08, seatY - 0.02, sd * 0.15], [-0.42, seatY - 0.01, sd * 0.14], [-0.38, seatY - 0.17, sd * 0.13], [-0.1, seatY - 0.19, sd * 0.14]], [0, 0, 1], 0.025, PAINT);
+    for (const sd of [1, -1]) blob(B, [-0.25, seatY - 0.1, sd * 0.13], [0.17, 0.075, 0.03], PAINT, 14, 3.5, 6);
 
     // Frame: steering head, twin spars to the pivot, rear subframe.
     lathe(B, [hx - 0.04, hy - 0.14, 0], [hx + 0.02, hy + 0.08, 0], [[0, 0.04], [1, 0.04]], FRAME, 10);

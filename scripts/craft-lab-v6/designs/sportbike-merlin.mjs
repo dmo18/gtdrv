@@ -21,15 +21,17 @@ export default {
     const ex = (hx + pv[0]) / 2 + 0.02, ey = wr + 0.17;
 
     // Upper fairing: a pointed nose around the headlamp, flaring into side panels.
-    const nxs = Array.from({ length: 16 }, (_, i) => lerp(0.08, fx + 0.03, i / 15));
+    const nxs = Array.from({ length: 18 }, (_, i) => lerp(-0.02, fx + 0.03, i / 17));
     const nose = (x) => {
-      const u = (x - 0.08) / (fx + 0.03 - 0.08), tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.55) / 0.45) ** 2.2));
-      return { y: lerp(ey + 0.12, hy - 0.06, smooth(0, 0.85, u)), w: (0.19 - 0.04 * u) * tip, up: lerp(0.22, 0.12, u) * tip, down: lerp(0.24, 0.08, smooth(0.25, 1, u)) * tip, p: 2.8 };
+      const u = (x + 0.02) / (fx + 0.05), tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.55) / 0.45) ** 2.2));
+      return { y: lerp(ey + 0.08, hy - 0.07, smooth(0, 0.85, u)), w: (0.2 - 0.05 * u) * tip, up: lerp(0.26, 0.11, u) * tip, down: lerp(0.3, 0.07, smooth(0.3, 1, u)) * tip, p: 3.6 };
     };
     loftX(B, nxs, nose, PAINT, 20);
     // Livery: a white flash along the fairing side and a dark vent cut.
     for (const sd of [1, -1]) {
-      surface(B, nxs.slice(1, 12).map((x) => { const s = nose(x); return [[x, s.y + 0.02, sd * (s.w + 0.003)], [x, s.y - 0.05, sd * (s.w * 0.99 + 0.003)]]; }), WHITE, [0, 0, sd]);
+      // Swept livery flash rising toward the nose, and a dark side vent behind the front wheel.
+      surface(B, nxs.slice(2, 14).map((x, i) => { const s = nose(x), k = i / 11; return [[x, s.y - s.down * lerp(0.55, 0.05, k) + 0.035, sd * (s.w + 0.004)], [x, s.y - s.down * lerp(0.55, 0.05, k) - 0.01, sd * (s.w + 0.004)]]; }), WHITE, [0, 0, sd]);
+      surface(B, nxs.slice(5, 10).map((x, i) => { const s = nose(x), k = i / 4; return [[x, s.y - s.down * 0.15 - 0.05 * k, sd * (s.w + 0.005)], [x, s.y - s.down * 0.5 - 0.03 * k, sd * (s.w + 0.005)]]; }), DARK, [0, 0, sd]);
     }
     // Belly pan under the engine.
     const pxs = Array.from({ length: 9 }, (_, i) => lerp(-0.12, 0.42, i / 8));
@@ -41,9 +43,9 @@ export default {
     const sxs = Array.from({ length: 11 }, (_, i) => lerp(-0.5, -0.08, i / 10));
     loftX(B, sxs, (x) => { const e = Math.sqrt(Math.max(0, 1 - ((x + 0.29) / 0.21) ** 8)); return { y: seatY + 0.04 + 0.03 * smooth(-0.2, -0.45, x), w: 0.12 * e, up: 0.04 * e, down: 0.03 * e, p: 3.2 }; }, SEAT, 14);
     const cxs = Array.from({ length: 13 }, (_, i) => lerp(-0.98, -0.35, i / 12));
-    const tail = (x) => { const u = (x + 0.98) / 0.63; return { y: lerp(seatY + 0.09, seatY + 0.0, u), w: 0.06 + 0.09 * u ** 0.7, up: 0.05 + 0.03 * u, down: 0.06 + 0.06 * u, p: 2.8 }; };
+    const tail = (x) => { const u = (x + 0.98) / 0.63; return { y: lerp(seatY + 0.13, seatY + 0.0, u), w: 0.07 + 0.08 * u ** 0.7, up: 0.05 + 0.03 * u, down: 0.08 + 0.05 * u, p: 3.6 }; };
     loftX(B, cxs, tail, PAINT, 14);
-    for (const sd of [1, -1]) surface(B, cxs.slice(1, 11).map((x) => { const s = tail(x); return [[x, s.y - s.down * 0.2, sd * (s.w + 0.003)], [x, s.y - s.down * 0.55, sd * (s.w * 0.97 + 0.003)]]; }), WHITE, [0, 0, sd]);
+    for (const sd of [1, -1]) surface(B, cxs.slice(1, 11).map((x) => { const s = tail(x); return [[x, s.y - s.down * 0.35, sd * (s.w + 0.004)], [x, s.y - s.down * 0.6, sd * (s.w + 0.004)]]; }), WHITE, [0, 0, sd]);
     // Hugger and plate bracket.
     pipe(B, [[-0.8, seatY - 0.02, 0], [-0.96, seatY - 0.12, 0]], 0.018, BLACK, 6);
     slab(B, [[-0.94, seatY - 0.12, -0.09], [-0.92, seatY - 0.12, 0.09], [-0.97, seatY - 0.24, 0.09], [-0.99, seatY - 0.24, -0.09]], [1, 0, -0.3], 0.01, PLATE);
