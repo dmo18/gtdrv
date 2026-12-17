@@ -560,11 +560,12 @@ try {
       // engine never goes silent and its level drifts, which swamped the
       // small left-right difference). Compared as RMS over a long window.
       const cut = ['engine', 'tires', 'world'].filter((k) => dbg.buses[k]);
-      for (const k of cut) dbg.buses[k].disconnect(dbg.master);
+      const via = dbg.cabin || dbg.master; // these buses feed the cabin filter, which feeds the master
+      for (const k of cut) dbg.buses[k].disconnect(via);
       const quiet = await measure(() => {}, true);
       const rightB = await measure(() => events.emit('shot', payload('scatter', 25, 0)), true);
       const leftB = await measure(() => events.emit('shot', payload('scatter', -25, 0)), true);
-      for (const k of cut) dbg.buses[k].connect(dbg.master);
+      for (const k of cut) dbg.buses[k].connect(via);
       // Balance index -1 (all left) .. +1 (all right), independent of loudness.
       const bal = (v) => (v[1] - v[0]) / (v[1] + v[0] + 1e-9);
       check('shot pans to its side', rightB[1] > rightB[0] && leftB[0] > leftB[1] && bal(rightB) - bal(leftB) > 0.12,
