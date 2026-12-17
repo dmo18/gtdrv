@@ -711,8 +711,9 @@ export const CHECKS = {
     const r = state.first60;
     if (!r) return { skip: 'needs the first 60 s drive' };
     // Damage is judged only when nothing was hit; sparks and fire never without a hit.
-    const ok = !r.fire && r.additiveMax === 0 && (r.contacts > 0 || r.healthLost === 0);
-    return { ok, data: { fire: r.fire, sparksWithoutContact: r.additiveMax, sparkAt: r.sparkAt, sparksAfterHits: r.hitSparks,
+    const ok = !r.fire && r.unexplainedSparks.length === 0 && (r.contacts > 0 || r.healthLost === 0);
+    return { ok, data: { fire: r.fire, unexplainedSparks: r.unexplainedSparks, playerSparkSteps: r.playerSparkSteps,
+      ambientSparksNoPlayerHit: r.additiveMax, ambientSparkAt: r.sparkAt, sparksAfterHits: r.hitSparks,
       contacts: r.contacts, contactAt: r.contactAt, healthLost: r.healthLost } };
   },
   async 'first 60 s: no invisible walls and never inside a building'({ state }) {
@@ -780,7 +781,7 @@ async function firstMinute() {
   const g = window.__rw, L = window.__lab, c = g.city;
   const v = g.player.vehicle;
   const out = { fresh: g.progress.score.total === 0, car: v && v.spec.id,
-    movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null,
+    movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null, playerSparkSteps: 0, unexplainedSparks: [],
     invisible: [], inside: [], gaps: 0, camFar: 0, camMax: 0, nan: 0, frames: 0 };
   if (!v) return out;
   // Which cars the shop gives for free, and whether this car is one.
@@ -887,7 +888,15 @@ async function firstMinute() {
     if (v.onFire || v.burning) out.fire = true;
     if ((v.impact || 0) > 0) lastHit = i; // even a graze scrapes sparks
     if ((v.impact || 0) > 0.5) { out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearAny(v.x, v.z, 4) }; }
-    // Sparks and fire with no contact in the last second are the defect; after a real hit (and its scrape) they are expected.
+    // The player car's own scrape sparks (render/effects.js carMoments: over 4 m/s and touching or rubbing
+    // within 0.1 s). Sparks with nothing visible to touch (no solid, no car) are the defect. The shared
+    // additive pool also holds other cars' sparks and boosts, so it is recorded only as context.
+    const now = g.time || 0;
+    if (sp > 4 && (now - v.touchT < 0.1 || now - v.rubT < 0.1) && !v.wrecked) {
+      out.playerSparkSteps++;
+      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8) &&
+        out.unexplainedSparks.length < 5) out.unexplainedSparks.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1) });
+    }
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
     if (add > 0 && i - lastHit < 60) hitSparks = Math.max(hitSparks, add);
     else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
