@@ -73,13 +73,29 @@ Adopt one platform with category templates, split by what each method is good at
   panels only), Decimate LOD report, the three-way game trial and the studio
   sheets.
 
-Integration needed before any kit model is promoted (not done here):
-- The kit truck's cab is 0.3 m further back than the procedural truck
-  (`FLEET_STYLES.truck` in `src/render/carbody.js`). That style drives the
-  mid and far procedural levels, the cockpit eye and the seated driver, so it
-  must be moved to match, or the kit cab moved forward.
-- Promotion still needs D's approval of a matched gameplay comparison
-  (`docs/VEHICLE_REVIEW.md`, CLAUDE.md promotion rule).
+## Promotion readiness (box truck), not promoted
+- Levels: the game derives near, mid, low and far from the packed model
+  (`src/render/lablod.js`, baked per build by `scripts/bakelods.mjs`), so the
+  kit truck needs no hand-made LODs. Low and traffic never draw the 30k hero
+  model; they draw the reductions. Level audit
+  (`scripts/lod-audit/audit.mjs --check truck`) on the promoted state passes:
+  near 8,284 triangles (holes 0.4 percent), mid 2,598 (1.4), low 1,000 (3.4),
+  far 498 (7.0); limits 1, 2.5, 5 and 9 percent. Production: 0.2, 0.6, 1.4
+  and 3.2. So no extra near tier is needed.
+- Procedural stand-in (drawn only until the model loads):
+  `scripts/blender-kit/truck-style.mjs` moves `FLEET_STYLES.truck`'s cab,
+  glass, seams, hood and box front to the kit layout (cab 0.3 m back, behind
+  the front wheel). Heights unchanged. The studio check
+  (`proc-dump.mjs`, `studio.py`) shows the shifted stand-in matching the kit
+  cab position.
+- Cockpit and seated driver: the eye, interior and seat are measured from the
+  drawn model (`carinterior.js` `measureCabin`), so they follow the kit cab.
+  Verified in the trial's cockpit and chase shots.
+- Gate: `node scripts/blender-kit/promote.mjs stockman --approved
+  docs/approvals/<image>` writes `src/render/models/stockman.gen.js` from
+  `scripts/blender-kit/out/` and applies the style patch. It refuses to run
+  without an existing approval image under `docs/approvals/`. Only after
+  Codex review and D's approval.
 
 ## Files
 - `scripts/blender-kit/kit.py` component library; `boxtruck.py` truck template;

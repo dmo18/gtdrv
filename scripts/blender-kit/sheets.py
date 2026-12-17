@@ -64,7 +64,7 @@ lines = ['# Construction-kit trial', '', 'Columns: ' + ', '.join(labels[c] for c
 contact = []
 for spec, model in meta['pairs']:
     keys = sorted({(s['view'], s['hour']) for s in meta['shots'] if s['spec'] == spec}, key=lambda k: (k[1], k[0]))
-    order = ['f3q', 'r3q', 'side', 'front', 'rear', 'drive', 'medium']
+    order = ['f3q', 'r3q', 'side', 'front', 'rear', 'drive', 'medium', 'chase', 'cockpit']
     keys.sort(key=lambda k: (k[1], order.index(k[0]) if k[0] in order else 99))
     for view, hour in keys:
         name = f"{spec}-full-{view}-{str(hour).replace('.', 'h')}.jpg"

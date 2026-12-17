@@ -54,6 +54,9 @@ for (const [, model] of pairs) {
 }
 if (v6swaps.length && v6swaps.length === pairs.length) { copyTree(join(out, 'tree-v6'), v6swaps); columns.push({ name: 'v6', tree: join(out, 'tree-v6'), label: 'V6 candidate' }); }
 copyTree(join(out, 'tree-kit'), kitswaps);
+// The kit tree is the promoted state: the procedural stand-in follows the kit cab (truck-style.mjs).
+const { applyTruckStyle } = await import(pathToFileURL(resolve('scripts/blender-kit/truck-style.mjs')).href);
+if (kitswaps.some(([m]) => m === 'stockman')) applyTruckStyle(join(out, 'tree-kit'));
 columns.push({ name: 'kit', tree: join(out, 'tree-kit'), label: 'Construction kit' });
 
 let chromium;
@@ -111,6 +114,32 @@ for (const col of columns) {
         await page.screenshot({ path: join(out, 'shots', col.name, file), type: 'jpeg', quality: 88, timeout: 90000 });
         shots.push({ column: col.name, file, spec, hour, view, ...rep[0] });
       }
+    }
+  }
+  // The player's own seat: the game's chase camera and the cockpit (eye and
+  // interior measured from the drawn model), hour of the first shot.
+  if (!process.argv.includes('--no-cockpit')) {
+    for (const [spec] of pairs) {
+      const S = VEHICLE_SPECS[spec] || VEHICLE_SPECS[LAB_FLEET[spec].base];
+      const color = LAB_FLEET[spec] ? LAB_FLEET[spec].color : S.colors ? S.colors[0] : undefined;
+      await page.evaluate((h) => window.__lab.hour(h), hours[0]);
+      await page.evaluate((p) => window.__lab.place(p), [{ id: spec, x: at.x, z: at.z, heading: at.heading, color }]);
+      await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).catch(() => {});
+      await page.evaluate((p) => window.__lab.place(p), [{ id: spec, x: at.x, z: at.z, heading: at.heading, color }]);
+      await page.evaluate(() => { window.__lab.camera(null); window.__lab.level('auto'); window.__lab.enter(); });
+      for (const [view, name] of [['Chase', 'chase'], ['Cockpit', 'cockpit']]) {
+        const rep = await page.evaluate((vw) => {
+          const g = window.__rw;
+          g.chase.setView(vw);
+          for (let i = 0; i < 90; i++) g.step(1 / 60);
+          window.__lab.draw();
+          return window.__lab.draw();
+        }, view);
+        const file = `${spec}_${name}_${String(hours[0]).replace('.', 'h')}.jpg`;
+        await page.screenshot({ path: join(out, 'shots', col.name, file), type: 'jpeg', quality: 88, timeout: 90000 });
+        shots.push({ column: col.name, file, spec, hour: hours[0], view: name, ...rep[0] });
+      }
+      await page.evaluate(() => { try { window.__lab.exit(); } catch { /* already out */ } window.__rw.chase.setView('Chase'); });
     }
   }
   if (errors.length) console.log(col.name, 'page errors:', errors.slice(0, 5));
