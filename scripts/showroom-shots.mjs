@@ -47,6 +47,7 @@ const filled = (sel) => {
 try {
   for (const [w, h] of sizes) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    page.setDefaultTimeout(120000); // screenshots wait for a drawn frame: seconds apart on a CI runner's software GL
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`http://127.0.0.1:${port}/?autostart`);
@@ -189,7 +190,8 @@ try {
         const V = { percent: p, low: p <= 25, critical: p <= 10, empty: p <= 0, price: 0, affordable: true, video: { offered: false, left: 0, waitS: 0 }, can: { ready: p <= 0, waitS: 0, fill: 25 } };
         g.fuel = Object.assign(g.fuel || {}, { view: () => V });
       }, pct);
-      await page.waitForTimeout(700);
+      // The gauge reads the view each drawn frame: wait for frames, not a fixed time (a CI runner on software GL draws one every few seconds).
+      await page.waitForFunction((t) => { const e = document.querySelector('[data-role="fuel-gauge"] span'); return !!e && e.textContent === t; }, pct ? pct + '%' : 'EMPTY', { timeout: 20000 }).catch(() => {});
       const fg = await page.evaluate(() => { const e = document.querySelector('[data-role="fuel-gauge"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { shown: getComputedStyle(e).display !== 'none' && r.width > 0, text: e.querySelector('span').textContent, cls: e.className, r: [r.x, r.y, r.width, r.height].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1 }; });
       if (inCar) check(!!fg && fg.shown && !fg.cut && fg.text === (pct ? pct + '%' : 'EMPTY'), `${w}x${h}: fuel gauge ${pct}% (${JSON.stringify(fg)})`);
       await page.screenshot({ path: `${out}/${w}x${h}-fuel-${pct}.jpg`, type: 'jpeg', quality: 82 });

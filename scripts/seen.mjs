@@ -223,7 +223,18 @@ export async function openGame(opts = {}) {
       mkdirSync(join(ROOT, 'docs/preview'), { recursive: true });
       await page.evaluate(() => window.__rw.draw(1, 1 / 60));
       const p = join(ROOT, `docs/preview/seen-${h.item}-${name}.png`);
-      await page.screenshot({ path: p });
+      try {
+        await page.screenshot({ path: p });
+      } catch (error) {
+        // Diagnose a shot that never gets a frame (seen once on 2-core runners after d5's valet result):
+        // what holds the page, then fail as before.
+        const state = await page.evaluate(() => ({ hidden: document.hidden, fullscreen: !!document.fullscreenElement,
+          dialogs: [...document.querySelectorAll('dialog[open], [role="dialog"]')].map((d) => d.className).slice(0, 5),
+          loop: !!(window.__rw && window.__rw.loop.running), paused: !!(window.__rw && window.__rw.paused),
+          text: document.body.innerText.slice(0, 400) }), null).catch((e) => 'evaluate failed: ' + e.message);
+        console.log('SEEN_SHOT_STUCK ' + JSON.stringify(state));
+        throw error;
+      }
       pics.push(p);
       return p;
     },

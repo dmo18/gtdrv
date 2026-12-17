@@ -17,6 +17,20 @@
   },
   "jobs": [
     {
+      "id": "valet",
+      "par": 60,
+      "limit": 150,
+      "payAtPar": 1800,
+      "payAtLimit": 900
+    },
+    {
+      "id": "delivery",
+      "par": 45,
+      "limit": 150,
+      "payAtPar": 1800,
+      "payAtLimit": 900
+    },
+    {
       "id": "taxi",
       "par": 85,
       "limit": 170,
@@ -27,6 +41,13 @@
       "id": "race",
       "par": 85,
       "limit": 170,
+      "payAtPar": 1800,
+      "payAtLimit": 900
+    },
+    {
+      "id": "photo",
+      "par": 70,
+      "limit": 175,
       "payAtPar": 1800,
       "payAtLimit": 900
     },
@@ -57,19 +78,19 @@
     },
     "typical": {
       "label": "Typical: drives hard, jobs, fares, encounters",
-      "pointsPerMin": 368,
-      "p10": 286,
-      "p90": 421,
+      "pointsPerMin": 374,
+      "p10": 296,
+      "p90": 438,
       "tankMinutes": 20,
-      "earnedPerTank": 7360
+      "earnedPerTank": 7480
     },
     "grinder": {
       "label": "Grinder: back to back jobs and fares",
-      "pointsPerMin": 513,
-      "p10": 412,
-      "p90": 577,
+      "pointsPerMin": 537,
+      "p10": 425,
+      "p90": 605,
       "tankMinutes": 24.1,
-      "earnedPerTank": 12363
+      "earnedPerTank": 12942
     }
   },
   "oneOff": {
@@ -94,273 +115,255 @@
   "items": [
     {
       "key": "weapon-pistol",
-      "price": 1800,
-      "casualMin": 15.9,
-      "typicalMin": 4.9
+      "price": 1300,
+      "casualMin": 11.5,
+      "typicalMin": 3.5
     },
     {
       "key": "weapon-fizz",
-      "price": 2800,
-      "casualMin": 24.8,
-      "typicalMin": 7.6
+      "price": 2000,
+      "casualMin": 17.7,
+      "typicalMin": 5.3
     },
     {
       "key": "weapon-smg",
-      "price": 4200,
-      "casualMin": 37.2,
-      "typicalMin": 11.4
+      "price": 3000,
+      "casualMin": 26.5,
+      "typicalMin": 8
     },
     {
       "key": "weapon-scatter",
-      "price": 5300,
-      "casualMin": 46.9,
-      "typicalMin": 14.4
+      "price": 3800,
+      "casualMin": 33.6,
+      "typicalMin": 10.2
     },
     {
       "key": "weapon-sticky",
-      "price": 7000,
-      "casualMin": 61.9,
-      "typicalMin": 19
+      "price": 5000,
+      "casualMin": 44.2,
+      "typicalMin": 13.4
     },
     {
       "key": "weapon-lobber",
-      "price": 10500,
-      "casualMin": 92.9,
-      "typicalMin": 28.5
+      "price": 7500,
+      "casualMin": 66.4,
+      "typicalMin": 20.1
     },
     {
       "key": "car-compact",
-      "price": 7000,
-      "casualMin": 61.9,
-      "typicalMin": 19
+      "price": 5000,
+      "casualMin": 44.2,
+      "typicalMin": 13.4
     },
     {
       "key": "car-streetbike",
-      "price": 10500,
-      "casualMin": 92.9,
-      "typicalMin": 28.5
+      "price": 7500,
+      "casualMin": 66.4,
+      "typicalMin": 20.1
     },
     {
       "key": "car-sportbike",
-      "price": 28000,
-      "casualMin": 247.8,
-      "typicalMin": 76.1
+      "price": 20000,
+      "casualMin": 177,
+      "typicalMin": 53.5
     },
     {
       "key": "car-sedan",
-      "price": 8800,
-      "casualMin": 77.9,
-      "typicalMin": 23.9
+      "price": 6300,
+      "casualMin": 55.8,
+      "typicalMin": 16.8
     },
     {
       "key": "car-midsize",
-      "price": 8800,
-      "casualMin": 77.9,
-      "typicalMin": 23.9
+      "price": 6300,
+      "casualMin": 55.8,
+      "typicalMin": 16.8
     },
     {
       "key": "car-taxi",
-      "price": 10500,
-      "casualMin": 92.9,
-      "typicalMin": 28.5
+      "price": 7500,
+      "casualMin": 66.4,
+      "typicalMin": 20.1
     },
     {
       "key": "car-pickup",
-      "price": 12300,
-      "casualMin": 108.8,
-      "typicalMin": 33.4
+      "price": 8800,
+      "casualMin": 77.9,
+      "typicalMin": 23.5
     },
     {
       "key": "car-van",
-      "price": 12300,
-      "casualMin": 108.8,
-      "typicalMin": 33.4
+      "price": 8800,
+      "casualMin": 77.9,
+      "typicalMin": 23.5
     },
     {
       "key": "car-minivan",
-      "price": 12300,
-      "casualMin": 108.8,
-      "typicalMin": 33.4
+      "price": 8800,
+      "casualMin": 77.9,
+      "typicalMin": 23.5
     },
     {
       "key": "car-crossover",
-      "price": 14000,
-      "casualMin": 123.9,
-      "typicalMin": 38
+      "price": 10000,
+      "casualMin": 88.5,
+      "typicalMin": 26.7
     },
     {
       "key": "car-crewcab",
-      "price": 15800,
-      "casualMin": 139.8,
-      "typicalMin": 42.9
+      "price": 11300,
+      "casualMin": 100,
+      "typicalMin": 30.2
     },
     {
       "key": "car-suv",
-      "price": 17500,
-      "casualMin": 154.9,
-      "typicalMin": 47.6
+      "price": 12500,
+      "casualMin": 110.6,
+      "typicalMin": 33.4
     },
     {
       "key": "car-convertible",
-      "price": 21000,
-      "casualMin": 185.8,
-      "typicalMin": 57.1
+      "price": 15000,
+      "casualMin": 132.7,
+      "typicalMin": 40.1
     },
     {
       "key": "car-truck",
-      "price": 24500,
-      "casualMin": 216.8,
-      "typicalMin": 66.6
+      "price": 17500,
+      "casualMin": 154.9,
+      "typicalMin": 46.8
     },
     {
       "key": "car-muscle",
-      "price": 31500,
-      "casualMin": 278.8,
-      "typicalMin": 85.6
+      "price": 22500,
+      "casualMin": 199.1,
+      "typicalMin": 60.2
     },
     {
       "key": "car-sports",
-      "price": 42000,
-      "casualMin": 371.7,
-      "typicalMin": 114.1
+      "price": 30000,
+      "casualMin": 265.5,
+      "typicalMin": 80.2
     },
     {
       "key": "car-pocket-coupe",
-      "price": 8800,
-      "casualMin": 77.9,
-      "typicalMin": 23.9
+      "price": 6300,
+      "casualMin": 55.8,
+      "typicalMin": 16.8
     },
     {
       "key": "car-baywood-grand",
-      "price": 12300,
-      "casualMin": 108.8,
-      "typicalMin": 33.4
+      "price": 8800,
+      "casualMin": 77.9,
+      "typicalMin": 23.5
     },
     {
       "key": "car-tradewind",
-      "price": 15800,
-      "casualMin": 139.8,
-      "typicalMin": 42.9
+      "price": 11300,
+      "casualMin": 100,
+      "typicalMin": 30.2
     },
     {
       "key": "car-causeway-xl",
-      "price": 21000,
-      "casualMin": 185.8,
-      "typicalMin": 57.1
+      "price": 15000,
+      "casualMin": 132.7,
+      "typicalMin": 40.1
     },
     {
       "key": "car-solstice",
-      "price": 24500,
-      "casualMin": 216.8,
-      "typicalMin": 66.6
+      "price": 17500,
+      "casualMin": 154.9,
+      "typicalMin": 46.8
     },
     {
       "key": "car-harbor-patrol",
-      "price": 28000,
-      "casualMin": 247.8,
-      "typicalMin": 76.1
+      "price": 20000,
+      "casualMin": 177,
+      "typicalMin": 53.5
     },
     {
       "key": "car-ember-428",
-      "price": 35000,
-      "casualMin": 309.7,
-      "typicalMin": 95.1
+      "price": 25000,
+      "casualMin": 221.2,
+      "typicalMin": 66.8
     },
     {
       "key": "car-voltline-gt",
-      "price": 35000,
-      "casualMin": 309.7,
-      "typicalMin": 95.1
+      "price": 25000,
+      "casualMin": 221.2,
+      "typicalMin": 66.8
     },
     {
       "key": "car-outlaw",
-      "price": 36800,
-      "casualMin": 325.7,
-      "typicalMin": 100
+      "price": 26300,
+      "casualMin": 232.7,
+      "typicalMin": 70.3
     },
     {
       "key": "car-keyrunner",
-      "price": 40300,
-      "casualMin": 356.6,
-      "typicalMin": 109.5
+      "price": 28800,
+      "casualMin": 254.9,
+      "typicalMin": 77
     },
     {
       "key": "car-vesper",
-      "price": 42000,
-      "casualMin": 371.7,
-      "typicalMin": 114.1
-    },
-    {
-      "key": "car-tidewinder",
-      "price": 26300,
-      "casualMin": 232.7,
-      "typicalMin": 71.5
-    },
-    {
-      "key": "car-nightheron",
-      "price": 31500,
-      "casualMin": 278.8,
-      "typicalMin": 85.6
-    },
-    {
-      "key": "car-sunchaser",
-      "price": 42000,
-      "casualMin": 371.7,
-      "typicalMin": 114.1
+      "price": 30000,
+      "casualMin": 265.5,
+      "typicalMin": 80.2
     },
     {
       "key": "look-finish-4",
-      "price": 5300,
-      "casualMin": 46.9,
-      "typicalMin": 14.4
+      "price": 3800,
+      "casualMin": 33.6,
+      "typicalMin": 10.2
     },
     {
       "key": "look-finish-5",
-      "price": 12300,
-      "casualMin": 108.8,
-      "typicalMin": 33.4
+      "price": 8800,
+      "casualMin": 77.9,
+      "typicalMin": 23.5
     },
     {
       "key": "look-wheels-5",
-      "price": 8800,
-      "casualMin": 77.9,
-      "typicalMin": 23.9
+      "price": 6300,
+      "casualMin": 55.8,
+      "typicalMin": 16.8
     },
     {
       "key": "outfit-beach",
-      "price": 1800,
-      "casualMin": 15.9,
-      "typicalMin": 4.9
+      "price": 1300,
+      "casualMin": 11.5,
+      "typicalMin": 3.5
     },
     {
       "key": "outfit-deco",
-      "price": 2100,
-      "casualMin": 18.6,
-      "typicalMin": 5.7
+      "price": 1500,
+      "casualMin": 13.3,
+      "typicalMin": 4
     },
     {
       "key": "outfit-night",
-      "price": 2800,
-      "casualMin": 24.8,
-      "typicalMin": 7.6
+      "price": 2000,
+      "casualMin": 17.7,
+      "typicalMin": 5.3
     },
     {
       "key": "outfit-track",
-      "price": 2800,
-      "casualMin": 24.8,
-      "typicalMin": 7.6
+      "price": 2000,
+      "casualMin": 17.7,
+      "typicalMin": 5.3
     },
     {
       "key": "outfit-linen",
-      "price": 3500,
-      "casualMin": 31,
-      "typicalMin": 9.5
+      "price": 2500,
+      "casualMin": 22.1,
+      "typicalMin": 6.7
     },
     {
       "key": "outfit-gala",
-      "price": 5300,
-      "casualMin": 46.9,
-      "typicalMin": 14.4
+      "price": 3800,
+      "casualMin": 33.6,
+      "typicalMin": 10.2
     }
   ]
 }

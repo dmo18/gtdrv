@@ -2522,7 +2522,8 @@ export function lotDressCache(city, dress = dressLot) {
   if (c) return c;
   const map = new Map();
   let lots = city.lots, garages = city.garages;
-  const stats = { dressed: 0, hits: 0 };
+  const stats = { dressed: 0, hits: 0, evicted: 0 };
+  let max = DRESS_CACHE_MAX;
   c = {
     stats,
     get(lot) {
@@ -2537,11 +2538,18 @@ export function lotDressCache(city, dress = dressLot) {
       dress(city, lot, f);
       clearWalkways(city, lot, f);
       stats.dressed++;
-      if (map.size >= DRESS_CACHE_MAX) map.delete(map.keys().next().value);
+      if (map.size >= max) { map.delete(map.keys().next().value); stats.evicted++; }
       map.set(lot.id, f);
       return f;
     },
     size: () => map.size,
+    max: () => max,
+    // A smaller (or the default, n <= 0) limit: the Low graphics tier keeps
+    // fewer dressed lots (render/realcity.js setCacheLimits). The oldest go.
+    setMax(n) {
+      max = n > 0 ? Math.floor(n) : DRESS_CACHE_MAX;
+      while (map.size > max) { map.delete(map.keys().next().value); stats.evicted++; }
+    },
     // True when lot's features are made (get would not dress it now).
     has(lot) {
       return city.lots === lots && city.garages === garages && map.has(lot.id);

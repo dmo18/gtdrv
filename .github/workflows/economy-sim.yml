@@ -1,0 +1,45 @@
+# Economy simulation across player types (docs/ECONOMY.md): 9 player types,
+# 12 seeds, 60 hours of play each, through the real economy code. Node only,
+# about 5 seconds. Fails on an invariant break (negative balance, lost or
+# duplicated item, save drift, a video over its limit, an achievement car
+# bought or opened by a video). Writes JSON and Markdown results.
+name: Economy simulation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'south-beach/**']
+    paths:
+      - '.github/workflows/economy-sim.yml'
+      - 'scripts/econ-sim.mjs'
+      - 'docs/economy/model.json'
+      - 'src/core/wallet.js'
+      - 'src/core/fuel.js'
+      - 'src/core/ammo.js'
+      - 'src/core/rewarded.js'
+      - 'src/core/save.js'
+      - 'src/core/tuning.js'
+permissions:
+  contents: read
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Simulate 9 player types, 60 hours, 12 seeds
+        run: |
+          mkdir -p econ
+          node scripts/econ-sim.mjs --seeds 12 --hours 60 --json econ/sim.json --md econ/sim.md > /dev/null
+          status=$?
+          cat econ/sim.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: economy-sim
+          path: econ/

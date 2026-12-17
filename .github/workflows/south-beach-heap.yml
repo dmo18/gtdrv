@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late); empty runs all but late'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,caches,crash-traffic,walls); empty runs all but late, caches, crash-traffic and walls'
         required: false
         default: ''
   push:
@@ -185,6 +185,114 @@ jobs:
             heap-results/*.json
             heap-results/soak.log
           retention-days: 14
+  crash-traffic:
+    # The collision-enabled traffic stress (the audit car solid, ramming the
+    # traffic ahead). The traffic suite above keeps its ghost car and its
+    # counts. Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',crash-traffic,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: South Beach 6 km traffic audit, solid audit car
+        run: |
+          mkdir -p crash-results
+          set -o pipefail
+          node scripts/caraudit.mjs --regions south-beach --km 6 --seed 1 --collide --json crash-results/crash-traffic.json | tee crash-results/crash-traffic.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-traffic
+          path: crash-results/
+          retention-days: 14
+  walls:
+    # Drawn walls against the collision world over all of South Beach
+    # (scripts/wall-audit.mjs, 0.58 playtest P0). Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',walls,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/wall-audit.mjs wall-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wall-audit
+          path: wall-audit.json
+          retention-days: 14
+  caches:
+    # Lot cache limits compared over the original two hour soak (0.58 second
+    # campaign, Agent 1). The normal row is the original baseline and +10%
+    # target, unchanged; the low rows are the Low graphics tier at its own
+    # limits (core/tiers.js) and two alternatives. Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',caches,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: normal-default, quality: '1', cache: '' }
+          - { name: low-tier, quality: '0.75', cache: '' }
+          - { name: low-mid, quality: '0.75', cache: '1536,10000' }
+          - { name: low-loose, quality: '0.75', cache: '2048,14000' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Two hour soak, ${{ matrix.name }}
+        env:
+          SOAK_HEAP_DIR: cache-results/${{ matrix.name }}
+          SOAK_CHECKPOINTS: '99999'
+          SOAK_QUALITY: ${{ matrix.quality }}
+          SOAK_CACHE: ${{ matrix.cache }}
+        run: |
+          mkdir -p "$SOAK_HEAP_DIR"
+          set -o pipefail
+          node scripts/soak.mjs 7200 120 | tee "$SOAK_HEAP_DIR/soak.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-${{ matrix.name }}
+          path: cache-results/${{ matrix.name }}/soak-result.json
+          retention-days: 14
+  caches-summary:
+    needs: [caches]
+    if: always() && contains(format(',{0},', inputs.suites), ',caches,')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cache-*
+          path: cache-results
+      - name: Compare
+        run: |
+          node scripts/play-lab/cache-compare.mjs cache-results
+          cat cache-results/cache-compare.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cache-compare
+          path: |
+            cache-results/cache-compare.json
+            cache-results/cache-compare.md
+          retention-days: 30
   summary:
     needs: [profile, roads, traffic, first-drive, pinned]
     if: always()

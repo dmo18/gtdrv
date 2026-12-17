@@ -2,6 +2,8 @@
 // is taken from the map's own data (street names, junctions, the named
 // fronts of Ocean Drive, curb parking spots), so a road fix moves the jobs
 // with it. Pure: no three.js, no DOM. Rules are in src/core/jobs.js.
+import { planFronts } from './sbfronts.js';
+
 export const SB_JOBS_MAP = 'south-beach';
 export const CHECK_R = 13; // race checkpoint radius, meters
 export const CHECK_GAP = 80; // meters between race checkpoints at least
@@ -134,6 +136,10 @@ const doorSpot = (m, out = 0.7) => ({ x: r1(m.x + m.nx * Math.min(m.gap, 8) * ou
  */
 export function buildJobs(city, fronts = city ? city.fronts : null) {
   if (!city || city.mapId !== SB_JOBS_MAP || !Array.isArray(city.nodes)) return [];
+  // The valet, delivery and photo jobs stand at named fronts. A city built
+  // without its planned fronts (a node model, a script) plans them here, the
+  // same seeded plan the game makes (game.js), so all six jobs always build.
+  if (!Array.isArray(fronts) || !fronts.length) fronts = planFronts(city);
   const marks = jobLandmarks(city, fronts);
   const mark = (name) => marks.find((m) => m.id === slug(name)) || null;
   const J = (a, b) => junction(city, a, b);

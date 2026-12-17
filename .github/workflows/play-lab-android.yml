@@ -1,7 +1,10 @@
 name: Play Lab Android
 on:
   push:
-    branches: ['play-lab/mobile', 'ccr-ab955321-f0bcru']
+    # Not the default branch: every website checkpoint bumps the version, and a
+    # six-phone matrix per checkpoint would hold the runners the publish needs.
+    # Dispatch this workflow (with suites) on the candidate instead.
+    branches: ['play-lab/mobile']
     paths:
       - 'android/native/version.properties'
       - '.github/workflows/play-lab-android.yml'
@@ -20,9 +23,22 @@ on:
         description: JSON list of phone profiles, for example ["compact"]
         type: string
         default: '["compact", "large"]'
+      suites:
+        description: Comma list of suites from scripts/play-lab/checks.json (core, soak, reporting, drive, world, garage, lifecycle), or all
+        type: string
+        default: all
+      phone_run:
+        description: Run id of the phone test APK build for the black-box job (empty skips it)
+        type: string
+        default: '49878411132'
+      phone_package:
+        description: Package of that phone test APK
+        type: string
+        default: com.ssi18.palmjacked.test058
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   apk:
@@ -48,7 +64,7 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix android
       - name: Collision and motorcycle paint regressions
-        run: node --test test/vehicle-continuity.test.js
+        run: node --test test/vehicle-continuity.test.js test/play-lab-zip.test.js
       - name: Build lab-only debug APK
         run: |
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
@@ -84,6 +100,7 @@ jobs:
       ANDROID_API: ${{ matrix.api }}
       PHONE_PROFILE: ${{ matrix.profile }}
       PLAY_LAB_SECONDS: ${{ inputs.seconds || '300' }}
+      PLAY_LAB_SUITES: ${{ inputs.suites || 'all' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -132,8 +149,88 @@ jobs:
           name: android-${{ matrix.api }}-${{ matrix.profile }}
           path: play-lab-results/
           retention-days: 14
+  # The exact phone test APK, black box (adb only): it ships without WebView
+  # debugging, so in-game checks run on the lab APK above. apk-relation.json
+  # records how the two builds differ.
+  phone-apk:
+    if: ${{ inputs.phone_run != '' && inputs.phone_run != null }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.apis || '[30, 33, 35]') }}
+        profile: ['compact']
+    env:
+      ANDROID_API: ${{ matrix.api }}
+      PHONE_PROFILE: ${{ matrix.profile }}
+      BLACKBOX_APK: phone/Palmjacked-0.58.0-test.apk
+      BLACKBOX_PACKAGE: ${{ inputs.phone_package }}
+      BLACKBOX_VERSION_CODE: '166'
+      BLACKBOX_VERSION_NAME: 0.58.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Palmjacked-0.58.0-test
+          path: phone
+          run-id: ${{ inputs.phone_run }}
+          github-token: ${{ github.token }}
+      - name: Record the phone APK and its relation to this build
+        run: |
+          mkdir -p play-lab-results
+          run=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.phone_run }}" --jq '{sha: .head_sha, branch: .head_branch}')
+          phone_sha=$(jq -r .sha <<<"$run")
+          git fetch -q origin "$phone_sha" || true
+          base=$(git merge-base "$phone_sha" HEAD || echo none)
+          jq -n --argjson run "$run" --arg apk_sha256 "$(sha256sum "$BLACKBOX_APK" | cut -d' ' -f1)" --arg lab_sha "$GITHUB_SHA" --arg base "$base" \
+            --arg phone_only "$(git diff --stat "$base" "$phone_sha" | tail -20)" --arg lab_only "$(git diff --stat "$base" HEAD | tail -1)" \
+            '{phone_run: ${{ inputs.phone_run }}, phone: $run, apk_sha256: $apk_sha256, lab_commit: $lab_sha, merge_base: $base,
+              phone_changes_since_base: $phone_only, lab_changes_since_base: $lab_only,
+              build_differences: ["phone: applicationIdSuffix .test058, app label Palmjacked 0.58 Test, version bumped to 0.58.0 (code 166)",
+                                  "lab: webContentsDebuggingEnabled true so in-game checks can attach; package com.ssi18.palmjacked; candidate version"]}' \
+            > play-lab-results/apk-relation.json
+          cat play-lab-results/apk-relation.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Install system image
+        run: |
+          sdkmanager 'emulator' 'platform-tools' "system-images;android-${ANDROID_API};google_apis;x86_64"
+          if [[ "$ANDROID_API" == 30 ]]; then
+            sdkmanager 'system-images;android-33;google_apis;x86_64'
+          fi
+      - name: Black-box test of the exact phone APK
+        run: |
+          for attempt in 1 2; do
+            mkdir -p play-lab-results
+            if xvfb-run -a bash scripts/play-lab/android.sh; then exit 0; fi
+            if [[ -f play-lab-results/report.json ]]; then exit 1; fi
+            echo "::warning::Attempt $attempt ended before a report; retrying emulator setup"
+            adb kill-server || true
+          done
+          exit 1
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-apk-${{ matrix.api }}-${{ matrix.profile }}
+          path: play-lab-results/
+          retention-days: 14
   summary:
-    needs: phone
+    needs: [phone, phone-apk]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -147,6 +244,21 @@ jobs:
         env:
           APIS: ${{ inputs.apis || '[30, 33, 35]' }}
           PROFILES: ${{ inputs.profiles || '["compact", "large"]' }}
+          SUITES: ${{ inputs.suites || 'all' }}
+      - uses: actions/download-artifact@v4
+        if: ${{ always() && inputs.phone_run != '' && inputs.phone_run != null }}
+        with:
+          pattern: phone-apk-*
+          path: phone-profiles
+      - name: Summarize the exact phone APK
+        if: ${{ always() && inputs.phone_run != '' && inputs.phone_run != null }}
+        run: |
+          for d in phone-profiles/phone-apk-*; do mv "$d" "phone-profiles/android-${d#phone-profiles/phone-apk-}"; done
+          python3 scripts/play-lab/android-summary.py phone-profiles play-lab-summary/phone-apk
+        env:
+          APIS: ${{ inputs.apis || '[30, 33, 35]' }}
+          PROFILES: '["compact"]'
+          SUITES: phone-apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

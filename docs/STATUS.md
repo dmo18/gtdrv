@@ -1,3 +1,15 @@
+## v0.58 campaign 2, Agent 2: South Beach jobs, opening and map lock (2026-12-16; not released)
+
+What:
+- Jobs (world/sbjobs.js): valet, delivery and photo stand at named fronts. A city built without its planned fronts (the economy model, scripts) dropped them, so "3 of 6 jobs" was a builder gap, not the game: in the game all six built. buildJobs now plans the fronts itself when they are missing (the same seeded plan), so all six always build at the same places.
+- Opening (systems/storyslice.js, world/sbslice.js, systems/jobs.js): the cold open (A1) no longer holds the sandbox. Driving farther than 260 m from every A1 place (start, ramp, bay) for 5 s steps A1 aside with no result ("Explore. Room 6 can wait."); its start ring keeps it for later. Job offers show during A1 and START steps it aside. A star A1 raised is taken back. No miss, no change to A1 played through.
+- Map lock (world/maps.js pickMap, devMapAccess; main.js): a ?map= link to an unfinished map is followed only on a local test server (http on the loopback), in the preview build, or with storage flag rustwater.devMaps = '1'. The Android app (https://localhost) and the web game (https) play South Beach.
+- Tests: test/sbwalk.test.js (every garage, adventure and reward car, secret, hidden spot, job start; Daily Three for a year), new cases in jobs, storyslice and launch-region tests. scripts/sb-opening.mjs (first install: title, PLAY to driving, step aside, map lock in the browser). Workflow south-beach-content.yml (suites unit, opening, jobs).
+
+Proof: headless 844x390 first install: title in 4.4 to 5.7 s, moving under GAS 4.3 s after PLAY (launch to driving 8.7 to 9.2 s, not a phone figure); A1 steps aside off its route; ?map= follows only on the test server.
+
+Still open: not tried on a phone or by hand. The A1 lines and the step-aside line are not voiced.
+
 ## 3 things to try (package 14, the finale)
 
 1. Counting Night (A4). It opens once two other story lines are at their second job. Go to Club Undertow on Collins Avenue; the job starts at 10 at night. Jump in Oda's car, ram the cash van three times, then take the van and drive it to the pier at Lummus Landing. Is the van too easy or too hard to stop?

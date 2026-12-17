@@ -53,9 +53,11 @@ export function createFuel(game) {
     const blocked = !!game.testMode || !f || (p && p.wanted > 0);
     return watchForReward(ledger, game.ads, 'fuel-refill', () => { fillUp(f); emptyTold = false; saved(); }, blocked, adOpts(game));
   }
+  // Can the player pay for a full refill now? Then the free can is not offered (core/fuel.js canReady).
+  const canPay = (f) => !game.testMode && !!game.wallet && game.wallet.balance >= refillPrice(f);
   function emergencyCan() {
     const f = reserve();
-    if (!f || !useCan(f)) return false;
+    if (!f || !useCan(f, canPay(f))) return false;
     emptyTold = false;
     saved();
     return true;
@@ -75,7 +77,7 @@ export function createFuel(game) {
     VIEW.affordable = VIEW.price <= 0 || (!!game.wallet && game.wallet.balance >= VIEW.price);
     VIEW.video.offered = sys.videoOffered() && VIEW.price > 0;
     adLeft(game, 'fuel-refill', VIEW.video);
-    VIEW.can.ready = !!f && canReady(f);
+    VIEW.can.ready = !!f && canReady(f, canPay(f));
     VIEW.can.waitS = f ? Math.ceil(f.canT) : 0;
     return VIEW;
   }
@@ -88,7 +90,7 @@ export function createFuel(game) {
     get percent() { return percent(reserve()); },
     get empty() { return isEmpty(reserve()); },
     get price() { const f = reserve(); return f ? refillPrice(f) : 0; },
-    get canReady() { const f = reserve(); return !!f && canReady(f); },
+    get canReady() { const f = reserve(); return !!f && canReady(f, canPay(f)); },
     videoOffered: () => !game.testMode && !!game.ads && game.ads.available(),
     refillWithPoints,
     refillWithVideo,

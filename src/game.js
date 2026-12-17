@@ -9,6 +9,7 @@ import { buildRealCity } from './render/realcity.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
+import { STARTER_SPEC } from './core/wallet.js';
 import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
@@ -21,7 +22,7 @@ import { createErrorLog, consoleLog } from './core/errorlog.js';
 import { createEvents } from './core/events.js';
 import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
-import { trackedMaterialCount } from './render/vehiclemats.js';
+import { trackedMaterialCount, materialCensus } from './render/vehiclemats.js';
 import { scratchPooledBytes } from './render/meshbuilder.js';
 import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
@@ -39,6 +40,7 @@ import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createAmmo } from './systems/ammo.js';
+import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
 import { planFronts } from './world/sbfronts.js';
@@ -412,7 +414,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   }
 
   // --- Player starts in a car on the street. ---
-  const car = createVehicle('sedan', city.spawn.x, city.spawn.z, city.spawn.heading, rng);
+  const car = createVehicle(STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, rng);
   car.driver = 'player';
   car.starter = true; // the untouched first car: Start (session.startFresh) removes it
   game.addVehicle(car);
@@ -531,9 +533,19 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const L = st && st.lotLayer ? st.lotLayer() : null;
       return {
         vehicleMaterials: trackedMaterialCount(),
+        materialCensus: (() => {
+          const used = new Set();
+          if (game.scene) game.scene.traverse((o) => { const m = o.material; if (Array.isArray(m)) for (const x of m) used.add(x); else if (m) used.add(m); });
+          return materialCensus(used);
+        })(),
         scratchMB: +(scratchPooledBytes() / 1048576).toFixed(1),
         dressedLots: L && L.cache && L.cache.size ? L.cache.size() : null,
+        dressMax: L && L.cache && L.cache.max ? L.cache.max() : null,
+        dressMade: L && L.cache ? L.cache.stats.dressed : null,
+        dressEvicted: L && L.cache ? L.cache.stats.evicted : null,
         lotShapesKept: L ? L.stats.kept : null,
+        lotShapesMade: L ? L.stats.shapes : null,
+        lotsDropped: L ? L.stats.dropped : null,
         lotCells: L ? L.stats.cells : null,
         vehicles: game.vehicles.length,
       };
@@ -921,6 +933,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---
   // A crash between two crafts: the event once per contact episode
@@ -934,7 +947,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     touch.update(dt);
     input.poll();
     // A shop panel owns the pause while it is open: the key closes it instead of running the game behind it.
-    if (input.consume('pause') && !(game.map && game.map.fullMap.isOpen()) && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
+    // The full map takes the key first: Escape closes it (QA driver PR 138: it was ignored while the map was open).
+    if (game.map && game.map.fullMap.isOpen() && input.consume('pause')) game.map.fullMap.close();
+    else if (input.consume('pause') && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
       && !(game.photoMode && game.photoMode.pauseKey()) && !(game.replay && game.replay.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);

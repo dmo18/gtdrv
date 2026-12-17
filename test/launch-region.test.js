@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAUNCH_MAPS, isLaunchMap, REGIONS, DEFAULT_REGION } from '../src/world/regions.js';
-import { lockTravel, mapFromSearch, MAP_IDS } from '../src/world/maps.js';
+import { lockTravel, mapFromSearch, MAP_IDS, pickMap, devMapAccess, DEV_MAPS_KEY } from '../src/world/maps.js';
 import { pickerFor, canChooseMap, travelAllowed, PICKER } from '../src/core/travel.js';
 import { counts, defaultExplore } from '../src/core/explore.js';
 import { selectMapSession } from '../src/core/garage.js';
@@ -61,4 +61,30 @@ test('explore counts on a launch map cover only what the map holds', () => {
   assert.deepEqual(ex.garages.found, ['g-downtown'], 'progress elsewhere is kept');
   const all = counts(ex, 40);
   assert.equal(all.garagesFound, 1);
+});
+
+test('a ?map= link opens an unfinished map only with development access', () => {
+  const app = { protocol: 'https:', hostname: 'localhost' }; // the Android app (Capacitor's https scheme)
+  const web = { protocol: 'https:', hostname: 'dmo18.github.io' };
+  const lab = { protocol: 'http:', hostname: '127.0.0.1' };
+  const dev = { protocol: 'http:', hostname: 'localhost' };
+  assert.equal(devMapAccess(app), false, 'the app');
+  assert.equal(devMapAccess(web), false, 'the published web game');
+  assert.equal(devMapAccess({ protocol: 'http:', hostname: '192.168.1.20' }), false, 'a LAN address is not a test server');
+  assert.equal(devMapAccess(null), false);
+  assert.equal(devMapAccess(lab), true, 'the test scripts');
+  assert.equal(devMapAccess(dev), true, 'npm run dev');
+  assert.equal(devMapAccess(app, '1'), true, 'the storage flag');
+  assert.equal(devMapAccess(app, 'true'), false, 'only the exact flag');
+  assert.equal(devMapAccess(web, null, true), true, 'the preview build');
+  for (const id of MAP_IDS) {
+    const prod = pickMap('?map=' + id, null, false);
+    assert.ok(isLaunchMap(prod), `${id}: production plays a launch map (${prod})`);
+    assert.equal(prod, isLaunchMap(id) ? id : 'south-beach');
+    assert.equal(pickMap('?autostart&map=' + id, 'south-beach', false), 'south-beach');
+    assert.equal(pickMap('?map=' + id, null, true), id, `${id}: development access keeps every map`);
+  }
+  assert.equal(pickMap('', 'miami-downtown', false), 'south-beach', 'a stored closed map plays South Beach');
+  assert.equal(pickMap('?map=island', 'south-beach', false), 'south-beach', 'the island too');
+  assert.equal(DEV_MAPS_KEY.startsWith('rustwater.'), true, 'a game key (the reset clears it)');
 });

@@ -23,6 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
+import { STARTER_SPEC } from '../core/wallet.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
@@ -293,7 +294,7 @@ export function createSession(game, storage) {
       game.removeVehicle(old);
     }
     const favOk = !!(fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car');
-    const car = createVehicle(favOk ? fav.spec : 'sedan', city.spawn.x, city.spawn.z, city.spawn.heading, game.rng);
+    const car = createVehicle(favOk ? fav.spec : STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, game.rng);
     if (favOk && typeof fav.color === 'number') car.color = fav.color;
     game.addVehicle(car);
     const w = p.walker;
@@ -370,7 +371,7 @@ export function createSession(game, storage) {
       // The favorite car (docs/REVAMP.md 6.6), when the garage screen offers one.
       const fav = game.favoriteCar ? game.favoriteCar() : null;
       const favSpec = fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car' ? fav : null;
-      const car = createVehicle(favSpec ? favSpec.spec : 'sedan', at.x, at.z, at.heading, game.rng);
+      const car = createVehicle(favSpec ? favSpec.spec : STARTER_SPEC, at.x, at.z, at.heading, game.rng);
       if (favSpec) {
         if (typeof favSpec.color === 'number') car.color = favSpec.color;
       } else {

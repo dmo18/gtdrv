@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 // (--fit: its own chassis, ride height, belt and cabin; see vehicle-lab/profile.mjs).
 // Tidewinder uses the SUV design. muscle moves to the classic family (modern-muscle turned it into an exotic).
 // sports is not regenerated: refresh-sports from run 49710927239 awaits D's review.
-const families = {compact:'compact', sedan:'luxury-sedan', midsize:'luxury-sedan', police:'police', muscle:'classic-muscle', sunchaser:'classic-muscle', pickup:'pickup', tidewinder:'suv', suv:'suv', crewcab:'pickup', nightheron:'luxury-sedan', crossover:'suv', minivan:'suv'};
+const families = {compact:'compact', sedan:'luxury-sedan', midsize:'luxury-sedan', police:'police', muscle:'classic-muscle', sunchaser:'classic-muscle', pickup:'pickup', tidewinder:'wagon', suv:'suv', crewcab:'pickup', nightheron:'luxury-sedan', crossover:'suv', minivan:'suv', van:'cargo-van', truck:'box-truck'};
 const jobs = [], rows = ['| ID | Coral Motors | Candidate family |','|---|---|---|'];
 for (const [id,s] of Object.entries(VEHICLE_SPECS)) {
   const design = families[id];

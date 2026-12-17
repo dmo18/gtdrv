@@ -672,11 +672,41 @@ export function fillCollision(city, collision) {
   fillRoadEndCollision(city, collision);
   fillCropFence(city, collision);
   fillLandmarkCollision(city, collision);
+  fillFrontCollision(city, collision);
   fillPropCollision(city, collision);
   fillEdgeCollision(city, collision);
   attachGround(city);
   if (collision.isBroken) city.propBroken = (x, z) => collision.broken > 0 && collision.isBroken(x, z);
   return collision;
+}
+
+// The Ocean Drive street fronts (world/sbfronts.js, city.fronts, planned
+// before the tiles): each is a solid face laid up to a few meters in front
+// of its building's boxes, with returns back to them. Only the boxes
+// collided, so a car drove through the drawn face and its returns into the
+// room behind (0.58 playtest: "the player can drive through buildings").
+// The face's volume (t 0..w along it, n 0..-depth into it) is filled with
+// capsules parallel to the face, at most FRONT_STEP m apart, so no car fits
+// between them and none tunnels through at speed.
+const FRONT_R = 0.5, FRONT_STEP = 0.9;
+export function fillFrontCollision(city, collision) {
+  const F = city && city.fronts;
+  if (!F || !F.length || !collision.addSegment) return 0;
+  let n = 0;
+  for (const f of F) {
+    if (!(f.w > 0) || !(f.depth > 0)) continue;
+    const h = Math.max(3, f.h || 6);
+    const d = Math.max(f.depth, 2 * FRONT_R);
+    const k = Math.max(1, Math.ceil((d - 2 * FRONT_R) / FRONT_STEP) + 1);
+    for (let i = 0; i < k; i++) {
+      const o = -(FRONT_R + (k > 1 ? (i * (d - 2 * FRONT_R)) / (k - 1) : 0));
+      const x0 = f.ox + f.nx * o + f.tx * FRONT_R, z0 = f.oz + f.nz * o + f.tz * FRONT_R;
+      const x1 = f.ox + f.nx * o + f.tx * (f.w - FRONT_R), z1 = f.oz + f.nz * o + f.tz * (f.w - FRONT_R);
+      collision.addSegment(x0, z0, x1, z1, FRONT_R, h, 'building');
+      n++;
+    }
+  }
+  return n;
 }
 
 // The landmarks' solids (moved from render/props.js): four legs per dock
@@ -1208,7 +1238,8 @@ export function attachLotCollision(city, collision, dress = dressLot, opts = {})
 }
 
 export function createLotLayer(city, dress = dressLot, opts = {}) {
-  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepR = opts.keepR > 0 ? opts.keepR : LOT_KEEP_R;
   const lots = city.lots || [];
   const cache = lotDressCache(city, dress);
   const cellOf = (v) => Math.floor(v / CELL);
@@ -1280,7 +1311,7 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   // Lets go of the lots far from lot `near` (see LOT_KEEP_SHAPES).
   function dropFar(near) {
     // (Box to box: a lot sharing a cell with it, however big, stays.)
-    const A = lots[near], R2 = LOT_KEEP_R * LOT_KEEP_R;
+    const A = lots[near], R2 = keepR * keepR;
     let w = 0, gone = 0;
     for (let r = 0; r < made.length; r++) {
       const k = made[r], lot = lots[k], list = lotShapes[k];
@@ -1396,5 +1427,12 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     fill(c, cx, cz);
     return 1;
   }
-  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour };
+  // New limits (render/realcity.js setCacheLimits, the Low tier): applied
+  // when the next lot is made.
+  function setKeep(shapes, r) {
+    keepShapes = shapes > 0 ? shapes : Infinity;
+    keepR = r > 0 ? r : LOT_KEEP_R;
+    dropAt = Math.min(dropAt, keepShapes);
+  }
+  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour, setKeep };
 }

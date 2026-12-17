@@ -4,6 +4,7 @@
 // reports what is drawn. Built only by the lab into its own folder; never
 // part of the production bundle.
 import '../../src/main.js';
+import * as THREE from 'three';
 import { createVehicle } from '../../src/entities/vehicle.js';
 import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey, LAB_STATS } from '../../src/render/vehiclemesh.js';
 import { authoredParts, loadAuthored } from '../../src/render/authored.js';
@@ -73,6 +74,18 @@ function hookRender() {
   };
 }
 
+// Size of the body slot drawn at this level, in the car's own frame (x length,
+// roof top above the ground, z width), for the detail-transition check in audit.mjs
+// (the top, not the extent: some levels merge the wheels into the body).
+const extent = new THREE.Box3(), inverse = new THREE.Matrix4(), local = new THREE.Matrix4();
+function sizeOf(car, slot) {
+  if (!slot || !slot.geometry) return null;
+  car.updateMatrixWorld(true);
+  if (!slot.geometry.boundingBox) slot.geometry.computeBoundingBox();
+  extent.copy(slot.geometry.boundingBox).applyMatrix4(local.multiplyMatrices(inverse.copy(car.matrixWorld).invert(), slot.matrixWorld));
+  return [extent.max.x - extent.min.x, extent.max.y, extent.max.z - extent.min.z].map((v) => Math.round(v * 1000) / 1000);
+}
+
 function report() {
   const out = [];
   for (const v of cars) {
@@ -87,9 +100,9 @@ function report() {
     const parts = authoredParts(modelKey(v.spec));
     const lab = labEntry(v.spec);
     // Which geometry the body slot holds: the generated model (or its reduction) or the procedural donor.
-    const body = lvl === 'distant' ? ud.far.geometry : lvl === 'medium' ? ud.bodyMid.geometry : ud.body.geometry;
+    const slot = lvl === 'distant' ? ud.far : lvl === 'medium' ? ud.bodyMid : ud.body, body = slot.geometry;
     const source = parts && body === parts.body ? 'generated-full' : lab && (body === lab.near || body === lab.mid || body === lab.low || body === lab.far) ? 'generated-lod' : 'procedural';
-    out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, materials: [...new Set(shown.map((x) => x.mat))] });
+    out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, size: sizeOf(v.mesh, slot), materials: [...new Set(shown.map((x) => x.mat))] });
   }
   return out;
 }

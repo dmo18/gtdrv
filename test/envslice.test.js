@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
-  envSlicePlan, PMREM_LOD_MIN, PMREM_GGX_SAMPLES, PMREM_INTEGRATION_SIZE, PMREM_INTEGRATION_LEVELS,
+  envSlicePlan, envClockJump, PMREM_LOD_MIN, PMREM_GGX_SAMPLES, PMREM_INTEGRATION_SIZE, PMREM_INTEGRATION_LEVELS,
 } from '../src/render/envslice.js';
 
 test('the sliced sky map redraw covers every pixel of every level and face once', () => {
@@ -55,4 +55,14 @@ test('the slicer mirrors the installed three.js PMREMGenerator', () => {
     'return maxLod > 0 ? 1 - Math.sqrt( 1 - lod / maxLod ) : 0;',
     'this._renderCube( pmremTarget, lod, this._ggxMaterial );',
   ]) assert.ok(src.includes(line), line);
+});
+
+test('a jump in the clock redraws the sky map whole, the normal drift goes in slices (sea seam)', () => {
+  // The normal drift: just over a step (0.6 h by day, 0.12 h at dawn).
+  assert.equal(envClockJump(0.61, 0.6), false);
+  assert.equal(envClockJump(0.13, 0.12), false);
+  // A new hour set (the seam repro: start to 13:00), a save, a time skip.
+  assert.equal(envClockJump(3, 0.6), true);
+  assert.equal(envClockJump(1, 0.12), true);
+  assert.equal(envClockJump(12, 0.6), true);
 });

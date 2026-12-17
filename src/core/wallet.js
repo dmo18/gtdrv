@@ -22,7 +22,7 @@ export const MAX_OWNED = 200;
 // the real game on South Beach (median of 8 runs: seeds 1 to 4 on two
 // machines, 10 simulated minutes each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
 // their own pay tables. Points a minute, and meters driven a minute.
-export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 368, typicalP10: 286 };
+export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 374, typicalP10: 296 };
 // The rate prices are set against: what 9 in 10 typical 15 minute sessions
 // earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
 export const POINTS_PER_MINUTE = 250;
@@ -100,9 +100,15 @@ export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.ma
 // of the assumed rate, the same 900 and 1800): the measured rate depends on
 // them, so they must not move with it.
 export const JOB_PAY = { min: 900, max: 1800 };
-// The three basic free vehicles (launch plan 2): sedan, SUV and pickup.
+// The basic free vehicles (launch plan 2): sedan, SUV and pickup, and since
+// v0.58 the contemporary Baywood Grand (V5 model), which a new game starts in
+// (owner playtest 2026-12-16: the Brigham sedan looked dated as a first
+// impression). Ownership is derived (owns: free or owned), so every existing
+// save keeps what it had and gains it; nothing is taken away.
 // The showroom still lists them; taking delivery costs nothing.
-export const STARTER_CARS = ['car-sedan', 'car-suv', 'car-pickup'];
+export const STARTER_CARS = ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup'];
+// The car a new game, and a fresh start without a favorite, puts the player in.
+export const STARTER_SPEC = 'baywood-grand';
 // Owned from the start and never sold: the player always has something in hand.
 export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
 // Story things that no shop sells (docs/DESIGN_PLAY.md 3.3, owner decision 1):
