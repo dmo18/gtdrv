@@ -142,6 +142,14 @@ async function park(S, s, side) {
   if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).then(() => true, () => false)) {
     await page.evaluate((p) => window.__lab.place(p), spot);
   }
+  // The close views compare the full hero models (the player's own car level),
+  // which load after the reductions: wait until the hero model is drawn.
+  let hero = false;
+  for (let i = 0; i < 40 && !hero; i++) {
+    hero = await page.evaluate(() => { window.__lab.level('near', true); window.__lab.camera(null); const r = window.__lab.draw()[0]; return !!r && r.level === 'near-full'; });
+    if (!hero) await page.waitForTimeout(750);
+  }
+  (s.hero ||= {})[side] = hero;
   return { x: at.x, z: at.z, heading: at.heading };
 }
 

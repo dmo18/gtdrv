@@ -5,25 +5,24 @@
    "label": "pr209-blender-kit",
    "kind": "car",
    "branch": "claude/project-thread-2b6qn4",
-   "ref": "2e3b34cb4634499142d8654772aa5ff570a25c8a",
-   "source": "PR 209, Blender construction kit (headless Blender, component-assembled; prebuilt packed models): the rebuilt box truck and van",
-   "baseline": "production models on that commit (Stockman truck, Cartway van)",
+   "ref": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
+   "source": "PR 209, Blender construction kit box truck (headless Blender, component-assembled; prebuilt packed model). The kit van is about even with the PR 206 van and stays out of the gallery.",
+   "baseline": "production Stockman truck on that commit",
    "ids": [
-    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec",
-    "cartway@van=scripts/blender-kit/out/cartway.gen.js#eeeeec"
+    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec"
    ]
   },
   {
    "label": "pr206-commercial",
    "kind": "car",
    "branch": "claude/vehicle-v6-commercial-1797539158",
-   "ref": "ed7ac66afab3aee5c1849a705eab12e7694645a9",
+   "ref": "12cc97e215ddf51614bb6211f762d186fb1b6425",
    "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
+    "cartway",
     "fieldhand",
-    "ironbark",
-    "cartway"
+    "ironbark"
    ]
   },
   {
@@ -73,7 +72,7 @@
    "label": "alt-baywood-ao",
    "kind": "car",
    "branch": "claude/project-thread-2b6qn4",
-   "ref": "2e3b34cb4634499142d8654772aa5ff570a25c8a",
+   "ref": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
    "source": "Blender kit hybrid: approved Baywood Grand V6 surface with Blender-baked occlusion",
    "baseline": "production Baywood Grand V6 (approved)",
    "ids": [

@@ -100,6 +100,7 @@ export function findings(s, kind, errors = []) {
   const defect = (text) => out.push({ level: 'defect', text }), flag = (text) => out.push({ level: 'flag', text });
   const P = s.drawn && s.drawn.production, C = s.drawn && s.drawn.candidate;
   if (!s.box || !s.box.candidate) defect('candidate was not drawn (no visible geometry measured)');
+  if (kind === 'car' && s.hero) for (const side of ['production', 'candidate']) if (s.hero[side] === false) defect(`${side}: the full hero model never drew; its close shots show the near reduction instead`);
   if (C && C.source === 'procedural' && kind === 'car') defect('the procedural stand-in was drawn instead of the candidate model');
   if (kind === 'car' && s.build && s.build.checks) {
     const flipped = Object.values(s.build.checks).reduce((a, v) => a + v.flipped, 0), nan = Object.values(s.build.checks).reduce((a, v) => a + v.nan, 0);
