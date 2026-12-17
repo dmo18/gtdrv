@@ -17,7 +17,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, STORY_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -1286,8 +1286,8 @@ export function createMenu(root, game, economy) {
       });
       body.appendChild(row);
     };
-    // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones.
-    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null))), true);
+    // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones, then the brand paints.
+    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS), true);
     group('Finish', 'finish', FINISHES, false);
     group('Wheels', 'wheels', WHEELS, false);
     group('Window tint', 'tint', TINTS, false);

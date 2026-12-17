@@ -34,6 +34,8 @@ const CSS = `
 .rw-tune-mini i.rw-on { background: var(--ui-accent-hi); }
 .rw-tune-head { flex: none; display: flex; align-items: center; gap: var(--ui-s2); min-height: 48px; }
 .rw-tune-head h2 { flex: 1 1 auto; min-width: 0; margin: 0 0 0 4px; font-size: 18px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* narrow phones: a long car name wraps to two lines instead of being cut (ui-sweep 568x320: "Tuning: Baywood Grand") */
+@media (max-width: 640px) { .rw-tune-head h2 { white-space: normal; font-size: 16px; line-height: 1.1; } }
 .rw-tune-sub { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); padding: 0 4px; }
 .rw-tune-sub b { min-width: 0; font-size: 16px; font-weight: 750; color: var(--ui-good); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-sub span { flex: none; font-size: 16px; font-weight: 600; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap; }

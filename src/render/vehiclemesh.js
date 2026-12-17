@@ -23,7 +23,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
-import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow } from './authored.js';
+import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
@@ -246,6 +246,7 @@ export function heroEntry(spec) {
   if (h && (h.authored || !model)) return h;
   if (model) {
     const e = specEntry(spec);
+    crumpleLamps(model.lamps, spec.length / 2);
     h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: model.wheel, authored: true };
   } else {
     const { wr, tw } = wheelLayout(spec);
@@ -349,6 +350,7 @@ export function labEntry(spec, levels = null) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   if (!levels && streaming) return null;
   const e = specEntry(spec);
+  crumpleLamps(model.lamps, spec.length / 2);
   if (!levels) levels = reduceFleet(reductionInput(spec, model));
   const noGlass = new THREE.BufferGeometry();
   for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['aCls', 1], ['uv', 2]]) noGlass.setAttribute(n, new THREE.BufferAttribute(new Float32Array(0), s));

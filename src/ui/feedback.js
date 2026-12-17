@@ -23,9 +23,12 @@ const CSS = `
   -webkit-user-select: text; user-select: text; touch-action: pan-x pan-y;
 }
 .rw-mark {
-  position: absolute; left: calc(var(--rw-sl) + 96px); top: calc(var(--rw-st) + 56px); width: 48px; height: 48px; padding: 0; border: 0;
+  position: absolute; left: calc(var(--rw-sl) + 158px); top: calc(var(--rw-st) + 114px); width: 48px; height: 48px; padding: 0; border: 0;
   background: transparent; color: var(--rw-text); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
+/* Beside the photo button, on its row: the column right of the minimap holds the speed, health, boost bar
+   and clock, which grow with the HUD mode and Hard (hud-sweep: the flag sat on the boost bar, the clock and
+   the health meter there), and under the minimap sit the street name and, left-handed, BOOST. */
 .rw-mark i {
   display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%;
   background: var(--rw-panel); box-shadow: inset 0 0 0 1px var(--rw-panel-edge); opacity: 0.6; transition: opacity 0.2s, background-color 0.2s;
@@ -33,7 +36,7 @@ const CSS = `
 .rw-mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .rw-mark[data-hit="true"] i { opacity: 1; background: rgba(255, 138, 43, 0.9); }
 .rw-mark[hidden] { display: none; }
-.rw-touch.rw-lefty .rw-mark { top: calc(var(--rw-st) + 88px); }
+.rw-touch.rw-lefty .rw-mark { top: calc(var(--rw-st) + 144px); }
 `;
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg>';
 const OFF_KEY = 'hint_markoff'; // a flag kept with the other first-run flags (progress.medals)

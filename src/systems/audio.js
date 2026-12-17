@@ -1761,6 +1761,16 @@ export function createAudio(game) {
         ev.on('exit', guard(onExit)),
         ev.on('ui', guard(() => uiShot('click', 0.5))),
         ev.on('reward', guard(() => uiShot('chime', 0.6))),
+        // Every other success the HUD celebrates gets the same chime, so a
+        // job paid, a secret, a hidden spot, a garage, an adventure or a
+        // turf mark never lands in silence beside a chiming street event.
+        ev.on('jobDone', guard(() => uiShot('chime', 0.6))),
+        ev.on('storyResult', guard(() => uiShot('chime', 0.6))),
+        ev.on('secret', guard(() => uiShot('chime', 0.55))),
+        ev.on('hiddenSpot', guard(() => uiShot('chime', 0.55))),
+        ev.on('garageFound', guard(() => uiShot('chime', 0.55))),
+        ev.on('adventureDone', guard(() => uiShot('chime', 0.6))),
+        ev.on('turfMark', guard(() => uiShot('chime', 0.5))),
         ev.on('flowTier', guard(onFlowTier)),
         ev.on('heatWave', guard((on) => { waveOn = !!on; })),
         ev.on('fail', guard(() => uiShot('fail', 0.6))),

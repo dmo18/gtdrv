@@ -6,6 +6,8 @@
 // none of it is a touch control (the button caps of scripts/ui-test.mjs
 // count .rw-touch .rw-btn only). Returns null without a document.
 
+import { createZoneKeeper } from './hudzones.js';
+
 const CSS = `
 .rw-story-brief, .rw-story-result, .rw-story-skip {
   --rw-st: env(safe-area-inset-top, 0px);
@@ -116,6 +118,9 @@ export function createStoryCard(uiRoot, handlers = {}) {
   press(skip, handlers.onSkip);
 
   const st = { brief: false, result: false, skip: false, mini: false };
+  // SKIP and the compact medal live under the top-right status stack, placed from its size (ui/hudzones.js).
+  const zone = createZoneKeeper(document, () => [skip, st.mini ? result : null]);
+  const placeLater = () => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => zone.place()); else zone.place(); };
   return {
     get briefOn() { return st.brief; },
     get resultOn() { return st.result; },
@@ -145,6 +150,7 @@ export function createStoryCard(uiRoot, handlers = {}) {
       rGot.textContent = info.lines[2];
       result.classList.remove('rw-story-off');
       st.result = true;
+      if (st.mini) placeLater();
     },
     hideResult() {
       if (!st.result) return;
@@ -157,6 +163,8 @@ export function createStoryCard(uiRoot, handlers = {}) {
       if (v === st.mini) return;
       st.mini = v;
       result.classList.toggle('rw-story-mini', v);
+      if (v) placeLater();
+      else { result.style.top = ''; result.style.right = ''; }
       result.setAttribute('aria-label', v ? 'Open the result' : 'Close the result');
     },
     get miniOn() { return st.mini; },
@@ -165,6 +173,7 @@ export function createStoryCard(uiRoot, handlers = {}) {
       if (v === st.skip) return;
       st.skip = v;
       skip.classList.toggle('rw-story-off', !v);
+      if (v) placeLater();
     },
   };
 }

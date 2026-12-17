@@ -11,7 +11,7 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, FINISHES, WHEELS, lockText, paintRgb } from '../core/custom.js';
+import { PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName } from '../core/custom.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
@@ -116,7 +116,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       const icon = UPGRADES[id].icon;
       if (TUNE_STATS.includes(id)) return { id, name: STAT_INFO[id].name, icon, kind: 'level', level: t.lv[id], max: MAX_LEVEL, state: t.lv[id] ? 'Level ' + t.lv[id] + ' of ' + MAX_LEVEL : 'Stock' };
       if (KIT[id]) return { id, name: NAMES[id], icon, kind: 'choice', value: KIT[id][t[id]][0], state: t[id] ? 'Fitted: ' + KIT[id][t[id]][0] : 'Stock' };
-      if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: look.paint < 0 ? 'Stock' : PAINTS[look.paint][0], state: look.paint < 0 ? 'Stock' : 'Fitted: ' + PAINTS[look.paint][0] };
+      if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: paintName(look.paint), state: look.paint < 0 ? 'Stock' : 'Fitted: ' + paintName(look.paint) };
       if (id === 'finish') return { id, name: NAMES.finish, icon, kind: 'choice', value: FINISHES[fin][0], state: fin ? 'Fitted: ' + FINISHES[fin][0] : 'Stock' };
       return { id, name: NAMES.wheels, icon, kind: 'choice', value: WHEELS[look.wheels][0], state: look.wheels ? 'Fitted: ' + WHEELS[look.wheels][0] : 'Stock' };
     });
@@ -137,8 +137,12 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     } else if (sel === 'paint') {
       detail = {
         kind: 'choice', name: NAMES.paint, swatch: true, message: 'Free, kept for every ' + base.label,
-        options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINTS.map((p, i) => ({ name: p[0], color: p[1], picked: look.paint === i }))),
-        action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + PAINTS[look.paint][0],
+        // Every paint in look-index order (option k is paint k - 1); a story paint not handed over yet is locked.
+        options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINT_LIST.map((p, i) => {
+          const open = i < PAINTS.length || !game.custom || game.custom.open('paint', i);
+          return { name: p[0], color: open ? p[1] : null, picked: look.paint === i, locked: !open, sub: open ? '' : 'Story reward' };
+        })),
+        action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + paintName(look.paint),
       };
     } else if (sel === 'finish') {
       // Each finish as a chip in the car's own color (ui/tuning.js draws how it takes the light).
