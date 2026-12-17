@@ -44,6 +44,12 @@ export function makePickup(K) {
   // ---- cab lower body (doors) ----
   const cx0 = cab.x0, cx1 = cab.x1;
   slab(B, samples(cx0, cx1, 0.4), () => rocker, () => belt, -hw, hw, 0.1, CLS.PAINT, PAINT, LINER);
+  // Shoulder: a raised band along the front clip, doors and bed that catches the light.
+  mirrorZ((s) => {
+    const z0 = s > 0 ? hw - 0.02 : -hw - 0.016, z1 = s > 0 ? hw + 0.016 : -hw + 0.02;
+    slab(B, [cx0 + 0.01, (cx0 + xg) / 2, xg - 0.06], () => belt - 0.19, () => belt - 0.06, z0, z1, 0.014, CLS.PAINT, PAINT);
+    slab(B, [bed.x0 + 0.02, bed.x1 - 0.03], () => bed.rail - 0.27, () => bed.rail - 0.14, z0, z1, 0.014, CLS.PAINT, PAINT);
+  });
   // ---- greenhouse: glass on four sloped faces, painted roof and pillars ----
   const gz0 = hw - 0.05, gz1 = cab.roofZ, gy1 = cab.roof - 0.05;
   const gb = [cx0 + 0.03, cx1], gt = [cx0 + 0.08, cab.wsTop];
@@ -128,12 +134,13 @@ export function makePickup(K) {
   rbox(B, [xg + 0.035, (gy0 + gyT) / 2 - 0.01, 0], [0.025, (gyT - gy0) / 2 - 0.04, gz - 0.04], 0.01, CLS.TRIM, BLACK, 1);
   for (let k = 1; k <= K.bars; k++) rbox(B, [xg + 0.055, gy0 + 0.02 + k * (gyT - gy0 - 0.04) / (K.bars + 1), 0], [0.012, 0.022, gz - 0.05], 0.008, CLS.PAINT, PAINT, 1);
   rbox(L, [xg + 0.06, gyT - 0.035, 0], [0.006, 0.006, gz - 0.06], 0.004, CLS.GLOW, WHITE, 1); // DRL bar across the grille
+  // Slim LED headlamps set into the grille's upper corners (contemporary full-width face).
   mirrorZ((s) => {
-    const lz = s * (gz + (hw - 0.06 - gz) / 2), lw = (hw - 0.08 - gz) / 2, ly = K.lampY;
-    rbox(B, [xg - 0.005, ly, lz], [0.025, 0.085, lw], 0.025, CLS.TRIM, BLACK, 2);
-    rbox(L, [xg + 0.028, ly + 0.02, lz], [0.008, 0.042, lw - 0.03], 0.006, CLS.GLOW, WHITE, 1);
-    rbox(L, [xg + 0.026, ly - 0.055, lz], [0.008, 0.014, lw - 0.03], 0.006, CLS.GLOW, AMBER, 1);
-    rbox(L, [xg + 0.034, ly - 0.01, lz - s * (lw - 0.035)], [0.006, 0.07, 0.009], 0.004, CLS.GLOW, WHITE, 1); // C-shaped DRL leg
+    const lw = K.lampW, lz = s * (gz - lw - 0.03), ly = gyT - 0.075;
+    rbox(B, [xg + 0.05, ly, lz], [0.025, 0.055, lw + 0.02], 0.02, CLS.TRIM, BLACK, 2);
+    rbox(L, [xg + 0.072, ly + 0.012, lz], [0.008, 0.026, lw - 0.01], 0.006, CLS.GLOW, WHITE, 1);
+    rbox(L, [xg + 0.07, ly - 0.032, lz], [0.008, 0.008, lw - 0.01], 0.004, CLS.GLOW, AMBER, 1);
+    rbox(L, [xg + 0.078, ly - 0.06, lz + s * (lw - 0.01)], [0.006, 0.07, 0.008], 0.004, CLS.GLOW, WHITE, 1); // DRL drops down the grille edge
   });
   const bt = K.bumperTop, by = bt - 0.12;
   rbox(B, [xF - 0.08, by, 0], [0.08, 0.12, hw - 0.02], 0.05, CLS.CHROME, SILVER, 2);

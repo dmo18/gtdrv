@@ -10,9 +10,9 @@ export const K = {
   ...FIELDHAND,
   len: 5.9, hw: 1.015, ax: 1.84, wr: 0.41, archR: 0.49, az: 0.88,
   belt: 1.14, hood: [1.26, 1.22],
-  cab: { x0: -0.85, x1: 1.3, roof: 1.95, roofZ: 0.81, wsTop: 0.62, cPillar: 0.07, bPillars: [0.55], seams: [1.26, 0.3, -0.75], handles: [0.55, -0.6], seats: [0.35, -0.62] },
+  cab: { x0: -0.85, x1: 1.3, roof: 1.95, roofZ: 0.81, wsTop: 0.5, cPillar: 0.07, bPillars: [0.55], seams: [1.26, 0.3, -0.75], handles: [0.55, -0.6], seats: [0.35, -0.62] },
   bed: { x0: -2.93, x1: -0.9, rail: 1.24, floor: 0.77, tailBottom: 0.62 },
-  rearBumper: 0.53, bumperTop: 0.78, grilleZ: 0.58, bars: 3, lampY: 1.06, grilleChrome: true,
+  rearBumper: 0.53, bumperTop: 0.78, grilleZ: 0.92, lampW: 0.21, bars: 3, lampY: 1.06, grilleChrome: true,
 };
 const built = makePickup(K);
 export const FEATURES = ['doors2', 'chassis', 'bed', 'rearBumper'];
