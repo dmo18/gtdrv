@@ -74,13 +74,15 @@ physical, or implemented with verified.
 - [decision] 2026-12-17: all current vehicle and craft approvals withheld
   (PR 185 SUV, crossover, minivan, pickup, crew cab, panel van, box truck;
   PR 186 Surfline 24, Tern Roadster, Merlin RS, Wake Dart, Gator Copter).
-  Old box truck design rejected. Keep all code, generators and candidates.
+  Old box truck design rejected. None of PR 194 is approved either. Keep
+  all code, generators and candidates.
 - [decision] Review sequence: Claude engineers the generator; GitHub
   generates, validates and renders matched comparisons (gameplay plus a
   neutral studio shot, whole vehicle in frame); Claude rejects first; Codex
   reviews the shortlist; D sees only clearly better, commercial-quality cars
   in one "# READY FOR YOUR REVIEW" package. "About even" stays in the lab.
-  Index: `docs/VEHICLE_REVIEW.md` (owned by the review pipeline thread).
+  Index: `docs/VEHICLE_REVIEW.md` (`scripts/vehicle-review/`, workflow
+  `vehicle-review.yml`, sheets on the `vehicle-review` branch).
 - [decision] One shared platform with category-specific construction
   (sedan, sports, muscle, SUV, pickup, van, truck, bus, motorcycle, boat,
   watercraft, helicopter, plane); never derive one category from another

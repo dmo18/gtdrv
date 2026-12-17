@@ -27,8 +27,8 @@ Verify everything below against GitHub before acting on it.
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
   to the same branch or PR cancels the older run. Publishing-branch runs and
-  manual dispatches are never cancelled.
-- 33 superseded runs cancelled at 20:58 (older integration audits, checks
+  manual dispatches are never canceled.
+- 33 superseded runs canceled at 20:58 (older integration audits, checks
   on already-merged PR branches). Active release validation kept.
 - Integration owner batches pushes to `claude/project-thread-aw6maj`: each
   push there starts the integration PR's audit set.
