@@ -72,8 +72,10 @@ test('a dented nose takes its lamps with it (packed models, hero and traffic lev
   let front = 0, rear = 0;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
-    if (x > h - 0.3) { front++; assert.ok(f.getX(i) < -0.9, `head lamp vertex at ${x.toFixed(2)} moves back with the nose`); }
-    if (x < -h + 0.3) { rear++; assert.ok(r.getX(i) > 0.9, 'tail lamp vertex moves forward with the tail'); }
+    // Exactly the body's crumple at that x (vehiclemats.js VERT_BODY), so lamps that wrap round the corners stay on the skin.
+    const ss = (e0, e1, t) => { const u = Math.min(1, Math.max(0, (t - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+    if (x > h - 0.3) { front++; assert.ok(f.getX(i) < -0.8 && Math.abs(f.getX(i) + ss(h - 1.2, h, x)) < 1e-5, `head lamp vertex at ${x.toFixed(2)} moves back with the nose`); }
+    if (x < -h + 0.3) { rear++; assert.ok(r.getX(i) > 0.8 && Math.abs(r.getX(i) - ss(-h + 1.2, -h, x)) < 1e-5, 'tail lamp vertex moves forward with the tail'); }
     if (Math.abs(x) < h - 1.2) assert.equal(f.getX(i) + r.getX(i), 0, 'the middle does not move');
   }
   assert.ok(front > 0 && rear > 0);

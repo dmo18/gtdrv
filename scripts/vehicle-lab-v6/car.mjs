@@ -98,7 +98,9 @@ export function makeCar(P) {
 
   const PAINT = [1, 1, 1], BLACK = [0.012, 0.012, 0.014], UNDER = [0.02, 0.02, 0.022], CLAD = [0.03, 0.032, 0.036];
   const CHROME = [0.74, 0.75, 0.78], GLASS = [0.04, 0.065, 0.08], LINING = [0.045, 0.04, 0.037], HEADLINER = [0.28, 0.26, 0.24];
-  const WHITE = [1, 1, 1], RED = [0.85, 0.05, 0.04], PLATE = [0.8, 0.8, 0.76], SEAT = [0.02, 0.018, 0.017];
+  const WHITE = [1, 1, 1], RED = [0.85, 0.05, 0.04], PLATE = [0.8, 0.8, 0.76];
+  // Seat backs and headrests in carinterior.js SEAT_RGB (seatsBehindDriver finds them); cushions a shade lighter.
+  const SEAT = [0.02, 0.018, 0.017], CUSHION = [0.03, 0.027, 0.025];
   const C = { PAINT: 0, TRIM: 2, CHROME: 3, GLASS: 4, PLATE: 7, GLOW: 8 };
   const frame = P.chromeWindow ? { cls: C.CHROME, color: CHROME } : { cls: C.TRIM, color: BLACK };
 
@@ -124,7 +126,8 @@ export function makeCar(P) {
   function inner(f) {
     const x = f.c[0];
     if (f.band < 3 || f.lifted > 0 || x < BL0 || x > WS0) return null;
-    return { off: 0.018, cls: C.TRIM, color: f.band >= 12 ? HEADLINER : LINING };
+    // The headliner sits 3 cm under the roof skin (the roof's top 2 cm stays paint only).
+    return { off: f.band >= 12 ? 0.03 : 0.018, cls: C.TRIM, color: f.band >= 12 ? HEADLINER : LINING };
   }
   const range = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
   function stations(upper) {
@@ -204,7 +207,7 @@ export function makeCar(P) {
   B.blob([WS0 - 0.17, belt(WS0) - 0.055, 0], [0.2, 0.09, W - 0.135], 0.35, C.TRIM, LINING, 'body', false, 16, 8);
   B.blob([(WS0 + P.seats[0][1]) / 2 - 0.1, cf + 0.12, 0], [0.62, 0.08, 0.1], 0.35, C.TRIM, LINING, 'body', false);
   P.seats.forEach(([cx, bx, by], i) => {
-    B.blob([cx, 0.53 + dy, 0.38], [0.25, 0.065, 0.24], 0.4, C.TRIM, SEAT);
+    B.blob([cx, 0.53 + dy, 0.38], [0.25, 0.065, 0.24], 0.4, C.TRIM, CUSHION);
     B.blob([bx, by + dy, 0.38], [0.075, 0.3, 0.23], 0.4, C.TRIM, SEAT);
     if (i === 0) B.blob([bx - 0.02, by + dy + 0.35, 0.38], [0.055, 0.08, 0.13], 0.5, C.TRIM, SEAT);
   });
