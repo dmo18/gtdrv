@@ -29,6 +29,8 @@ import { makeCake, makeRampTrailer } from '../render/jobprops.js';
 import { createRewards } from './rewards.js';
 import { createSafehouses } from './safehouses.js';
 
+const GIFT_SPEED = 4, GIFT_WAIT = 12; // m/s, s: the welcome gift's line (stepGift)
+
 const STEP = 1 / 60;
 const TANGERINE = 0xff9a3c;
 const DROPS = A2_DROPS.map((d) => d.lost);
@@ -373,7 +375,16 @@ export function createStorySlice(game) {
   }
 
   // ---- grants: systems/rewards.js makes each real; Oda hands over the first gift ----
-  if (on) story.onGrant('weapon-rattler', () => toast(ODA.gift, 3));
+  // The gift's line waits until the car is moving (QA 0.58.25: it showed during the camera blend,
+  // with no car on screen to point at); at most GIFT_WAIT s of game time.
+  let giftT = -1;
+  if (on) story.onGrant('weapon-rattler', () => { giftT = 0; });
+  function stepGift(dt) {
+    if (giftT < 0) return;
+    giftT += dt;
+    const v = game.player && game.player.vehicle;
+    if ((v && Math.abs(v.speed || 0) > GIFT_SPEED) || giftT >= GIFT_WAIT) { giftT = -1; toast(ODA.gift, 3); }
+  }
 
   const events = game.events;
   if (on && events && events.on) {
@@ -451,6 +462,7 @@ export function createStorySlice(game) {
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
       if (mine === 'A1' && wanderT >= A1_WANDER_S) deferA1();
       waitSports(dt);
+      stepGift(dt);
       if (rewards) rewards.step();
       if (houses) houses.step();
     },
