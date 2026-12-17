@@ -11,6 +11,22 @@ const bounds = (p) => {
   return { mn, mx };
 };
 
+import { readdirSync } from 'node:fs';
+const designs = readdirSync(new URL('../scripts/vehicle-lab-v6/designs/', import.meta.url)).filter((f) => f.endsWith('.mjs'));
+test('V6 designs: every car builds clean (winding, NaN, budget, no glass in the roof band)', async () => {
+  for (const f of designs) {
+    const p = (await import('../scripts/vehicle-lab-v6/designs/' + f)).build();
+    const c = checks(p);
+    for (const [name, r] of Object.entries(c)) assert.equal(r.flipped + r.nan, 0, f + ' ' + name);
+    assert.ok(Object.values(c).reduce((a, r) => a + r.tris, 0) < 20000, f + ' budget');
+    const top = bounds(p.body).mx[1], P = p.glass.position;
+    for (let t = 0; t < P.length; t += 9) {
+      const low = Math.min(P[t + 1], P[t + 4], P[t + 7]), mz = (P[t + 2] + P[t + 5] + P[t + 8]) / 3;
+      assert.ok(!(low > top - 0.15 && Math.abs(mz) < 0.25), f + ' glass in the roof band');
+    }
+  }
+});
+
 test('V6 Baywood Grand: normals follow the winding, nothing NaN, within budget', () => {
   const c = checks(parts);
   for (const [name, r] of Object.entries(c)) {

@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       ids:
-        description: 'Spec ids with a design in scripts/vehicle-lab-v6/designs (comma separated)'
-        default: 'baywood-grand'
+        description: 'Spec ids with a design in scripts/vehicle-lab-v6/designs (comma separated; empty: every design)'
+        default: ''
   push:
     branches: ['claude/project-thread-cqkpjx', 'claude/vehicle-v6-*']
     paths: ['scripts/vehicle-lab-v6/**', '.github/workflows/vehicle-v6.yml']
@@ -31,7 +31,9 @@ jobs:
           npx playwright install --with-deps chromium
       - run: |
           node --test test/vehicle-v6.test.js
-          node scripts/vehicle-lab-v6/trial.mjs "${{ github.event.inputs.ids || 'baywood-grand' }}"
+          IDS="${{ github.event.inputs.ids }}"
+          [ -n "$IDS" ] || IDS=$(ls scripts/vehicle-lab-v6/designs | sed 's/\.mjs$//' | paste -sd, -)
+          node scripts/vehicle-lab-v6/trial.mjs "$IDS"
           cat build/v6-trial/sheets/index.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
