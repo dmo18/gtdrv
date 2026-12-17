@@ -444,10 +444,47 @@ try {
     // Keep the native simulation and WebView renderer running throughout the sample.
     console.log('Drive started', JSON.stringify(report.viewport));
     const end = Date.now() + seconds * 1000;
+    // Frame timing while driving, from the game's own flight recorder: each
+    // frame's interval (ms) and its own main-thread work (work). Read only the
+    // frames drawn since the last read, so the drive is covered once.
+    const frameMs = [], workMs = [];
+    let lastDrawn = (await snapshot()).frames;
+    const readFrames = async () => {
+      const got = await page.evaluate(since => {
+        const g = window.__rw, rec = g.flight.rec, n = rec.ms.length;
+        const k = Math.min(g.drawn - since, rec.count, n), ms = [], work = [];
+        for (let j = k - 1; j >= 0; j--) {
+          const i = (rec.head - 1 - j + n) % n;
+          ms.push(rec.ms[i]);
+          work.push(rec.work[i]);
+        }
+        return { drawn: g.drawn, ms, work };
+      }, lastDrawn).catch(() => null);
+      if (!got) return;
+      lastDrawn = got.drawn;
+      frameMs.push(...got.ms);
+      workMs.push(...got.work);
+    };
     while (Date.now() < end) {
       await touch('.rw-gas[aria-label="Gas"]', Math.min(5000, Math.max(0, end - Date.now())));
+      await readFrames();
       report.samples.push(await snapshot());
     }
+    const pct = (list, q) => {
+      if (!list.length) return null;
+      const sorted = Float64Array.from(list).sort();
+      return Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] * 10) / 10;
+    };
+    const share = (list, ms) => list.length ? Math.round(list.filter(x => x > ms).length / list.length * 1000) / 10 : null;
+    // Metrics, not a pass/fail check: the emulator renders on the CPU
+    // (llvmpipe), so absolute numbers compare profiles and commits, not phones.
+    report.frameTiming = {
+      frames: frameMs.length, seconds,
+      frameMs: { p50: pct(frameMs, 0.5), p95: pct(frameMs, 0.95), p99: pct(frameMs, 0.99), over33Pct: share(frameMs, 1000 / 30) },
+      workMs: { p50: pct(workMs, 0.5), p95: pct(workMs, 0.95), p99: pct(workMs, 0.99), over16Pct: share(workMs, 1000 / 60) },
+      note: 'frameMs is the recorded frame interval (the recorder caps it); workMs is the frame\'s own main-thread work',
+    };
+    console.log('PLAY_LAB_FRAMES ' + JSON.stringify(report.frameTiming));
     check(report.samples.at(-1).frames > moving.frames, 'live simulation continued drawing');
     if (suites.includes('soak')) {
       // Item 20: every sample of the long drive drew new frames and moved the simulation on, with no page error.
