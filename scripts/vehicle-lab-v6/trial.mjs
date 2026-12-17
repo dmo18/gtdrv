@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, existsSync, cpSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildCandidate } from './build.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
@@ -29,8 +30,17 @@ for (const f of files) {
 }
 symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
 for (const id of ids) cpSync(join(out, 'models', id + '.gen.js'), join(tree, 'src/render/models', id + '.gen.js'));
+// A design of a production model is named after its model file and exports
+// SPEC (the spec id the game parks, e.g. brigham -> 'sedan') and COLOR.
+const specOf = [], colors = [];
+for (const id of ids) {
+  const d = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/designs', id + '.mjs')).href);
+  specOf.push(d.SPEC || id);
+  if (d.SPEC && d.COLOR != null) colors.push(d.SPEC + '=' + d.COLOR);
+}
+const extra = specOf.some((s, i) => s !== ids[i]) ? ['--specs', ...(colors.length ? ['--colors', colors.join(',')] : [])] : [];
 const shoot = (t, name) => {
-  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', ids.join(','), '--levels', levels, '--views', views, '--hours', hours], { stdio: 'inherit' });
+  execFileSync('node', ['scripts/vehicle-lab/gameplay.mjs', '--tree', t, '--ids', specOf.join(','), ...extra, '--levels', levels, '--views', views, '--hours', hours], { stdio: 'inherit' });
   renameSync(resolve('build/gameplay-lab'), join(out, name));
 };
 shoot(root, 'production');
