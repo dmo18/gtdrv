@@ -664,8 +664,9 @@ export function createTouchControls(root, input, opts = {}) {
   const cb = (b) => gate(pri(b), 'car', 'boat');
   cb(makeButton('rw-pedal rw-brake', 'Brake / reverse', 'brake', 'BRAKE',
     () => { src.brake = 1; }, () => { src.brake = 0; }, false));
-  cb(makeButton('rw-pedal rw-gas', 'Gas', 'gas', 'GAS',
-    () => { src.throttle = 1; }, () => { src.throttle = 0; }, false));
+  // First drive: GAS glows until its first press (setGasHint; first-player QA: at rest it was the faintest control).
+  const gasBtn = cb(makeButton('rw-pedal rw-gas', 'Gas', 'gas', 'GAS',
+    () => { src.throttle = 1; gasBtn.classList.remove('rw-gas-hint'); }, () => { src.throttle = 0; }, false));
   // One EXIT for car and boat; setMode names it for the craft (screen readers, the touch lab matrix).
   const carExit = cb(nameButton('rw-exit', 'Exit car', 'exit', 'EXIT', 'enter'));
 
@@ -1162,6 +1163,8 @@ export function createTouchControls(root, input, opts = {}) {
     setOpacity(v) {
       layer.style.setProperty('--rw-ctl-op', String(Number.isFinite(v) ? Math.max(0.4, Math.min(1, v)) : 1));
     },
+    // A save that has never driven: GAS glows until it is first pressed.
+    setGasHint(on) { gasBtn.classList.toggle('rw-gas-hint', !!on); },
     setLeftHanded(v) {
       const next = !!v;
       if (next === leftHanded) return;

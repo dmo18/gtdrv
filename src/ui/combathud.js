@@ -33,8 +33,10 @@ import {
   DRIVE_CONE, DRIVE_RANGE, LOCK_RANGE_MIN, DRAG_SLOW, FLICK_PX, FLICK_WINDOW, PITCH_MIN, PITCH_MAX,
 } from '../core/aim.js';
 import { AIM } from '../render/chasecam.js';
+import { viewSize } from './viewsize.js';
 import { createTraceResult } from '../systems/combat.js';
 import { angleDiff } from '../core/rng.js';
+const DRIVE_IDLE_SEARCH = 6; // steps between drive-by target searches while no shot or crosshair is up
 
 // Shows or hides an element for everyone: the visible state and the
 // accessibility tree change together (hidden + aria-hidden). Safe on null.
@@ -90,7 +92,7 @@ export function createCombatHud(game, uiRoot) {
   // ---------------- controller state ----------------
   const st = {
     mode: '', lock: null, lostT: 0, hold: 0, aiming: false, target: null, melee: false,
-    fightT: 0, flickAcc: 0, flickT: 0, noTargetT: 0, driveT: 0, conv: 30,
+    fightT: 0, searchN: 0, flickAcc: 0, flickT: 0, noTargetT: 0, driveT: 0, conv: 30,
     hitMarkT: 0, downT: -1, upT: -1,
   };
   const ctx = { actors: null, vehicles: null, collision: null, self: null, selfCraft: null, seaY: 0 };
@@ -285,7 +287,13 @@ export function createCombatHud(game, uiRoot) {
     fwd.y = 0;
     fwd.z = Math.sin(yaw);
     const range = Math.min(wpn.range, DRIVE_RANGE);
-    const t = pickAssist(ctx, muzzle, fwd, muzzle, { range, cone: DRIVE_CONE });
+    // Just cruising (no shot, no crosshair): look for a target 10 times a second, not every step
+    // (0.58.25 profile: the search was most of this system's step cost while driving). A press of FIRE searches at once.
+    let t = st.target;
+    if (firing || st.driveT > 0 || st.fightT > 0 || ++st.searchN >= DRIVE_IDLE_SEARCH) {
+      st.searchN = 0;
+      t = pickAssist(ctx, muzzle, fwd, muzzle, { range, cone: DRIVE_CONE });
+    }
     st.target = t;
     if (t) {
       targetPoint(t, ctx.seaY, tp);
@@ -539,7 +547,7 @@ export function createCombatHud(game, uiRoot) {
     if (armsCtl) armsCtl.update();
     if (!ui || !w) return;
     const cam = game.camera;
-    const W = window.innerWidth || 1, H = window.innerHeight || 1;
+    const vs = viewSize(), W = vs.w, H = vs.h;
     if (cam && cam.updateMatrixWorld) cam.updateMatrixWorld();
     if (p.vehicle && p.vehicle.spec) renderCraft(p.vehicle, cam, W, H);
     else if (cview.pip || cview.box || cview.arrow) renderCraft(p.vehicle || w, null, W, H);

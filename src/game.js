@@ -16,6 +16,7 @@ import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
 import { createFlightProbe } from './core/flightprobe.js';
 import { createLoop, STEP } from './core/loop.js';
+import { loopOf } from './core/records.js';
 import { keepShown, shownY } from './core/camfollow.js';
 import { speedLines } from './core/speedsense.js';
 import { createErrorLog, consoleLog } from './core/errorlog.js';
@@ -660,6 +661,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   if (game.testMode) storage = profileStorage(storage);
   game.economy = game.addSystem(createEconomy(game, storage));
   game.session = game.addSystem(createSession(game, storage));
+  // First drive: GAS glows until its first press on a save that has never driven (first-player QA, v0.58.25).
+  { const d = loopOf(game.progress).dist; let m = 0; for (const k in d) m += d[k] || 0; touch.setGasHint(m < 50); }
   yield { label: 'Placing traffic', pct: 60 };
   game.fleet = game.addSystem(createFleet(game));
   game.traffic = game.addSystem(createTraffic(game));
