@@ -57,8 +57,11 @@ export function makePickup(K) {
   const ws = [[gb[1], belt, -gz0], [gb[1], belt, gz0], [gt[1], gy1, gz1], [gt[1], gy1, -gz1]];
   const bk = [[gb[0], belt, -gz0], [gb[0], belt, gz0], [gt[0], gy1, gz1], [gt[0], gy1, -gz1]];
   mirrorZ((s) => face(G, sideQ(s), [0, 0.3, s], CLS.GLASS, GLASS));
-  face(G, ws, [1, 1, 0], CLS.GLASS, GLASS);
-  face(G, bk, [-1, 0.2, 0], CLS.GLASS, GLASS);
+  // Split across z so the centre line has glass vertices (the cockpit finds the windshield there).
+  for (let c = 0; c < 4; c++) {
+    patch(G, ws, [1, 1, 0], c / 4, (c + 1) / 4, 0, 1, 0, CLS.GLASS, GLASS);
+    patch(G, bk, [-1, 0.2, 0], c / 4, (c + 1) / 4, 0, 1, 0, CLS.GLASS, GLASS);
+  }
   rbox(B, [(gt[0] + gt[1]) / 2, cab.roof - 0.035, 0], [(gt[1] - gt[0]) / 2 + 0.015, 0.035, gz1 + 0.02], 0.03, CLS.PAINT, PAINT, 2);
   mirrorZ((s) => {
     const q = sideQ(s), h = [0, 0.3, s];
