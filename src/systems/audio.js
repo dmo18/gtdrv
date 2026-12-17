@@ -37,6 +37,12 @@ const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 // follows the gearbox rpm and the throttle (per second), and the time
 // constant of the pitch and level ramps on the audio thread (seconds).
 export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
+// The output buffer: 'balanced' by default (a smaller one crackled on
+// Android when a frame ran long). ?audio=interactive asks for the smallest
+// the device allows, so the owner can compare the two on a phone.
+export function latencyHintFor(search) {
+  return /(?:^|[?&])audio=interactive(?:&|$)/.test(String(search || '')) ? 'interactive' : 'balanced';
+}
 const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
 const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
 const SLICE_MS = 5; // generation budget per slice
@@ -1720,7 +1726,7 @@ export function createAudio(game) {
         // 'balanced', not 'interactive': Android Chrome then gives the
         // audio thread a larger buffer, so a busy frame does not underrun
         // it (underruns are heard as crackle on every sound)
-        ctx = new Ctor({ latencyHint: 'balanced' });
+        ctx = new Ctor({ latencyHint: latencyHintFor(typeof location !== 'undefined' ? location.search : '') });
       } catch {
         ctx = new Ctor();
       }

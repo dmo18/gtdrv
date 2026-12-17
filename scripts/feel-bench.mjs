@@ -24,6 +24,7 @@
 //   --pace  drawn frames of steady driving for the smoothness sample
 //   --miss  share of refreshes a busy phone misses in the smoothness sample
 //   --quality the saved graphics setting (0.75 Low, 1 Normal, 1.25 High)
+//   --realtime rates  the real-time pass's CPU throttle rates (default 1,4; none: '')
 //   --alloc sample the heap's allocations in the smoothness drive: the top
 //           allocating functions (an unminified build names them)
 import { createRequire } from 'node:module';
@@ -80,6 +81,35 @@ export function smoothStats(rows, speed) {
     gcFrames: gcs,
   };
 }
+// Real-time rows { wall, gt, run, heap }: game time against wall time,
+// frame intervals, each refresh's callback time, heap growth (allocation)
+// and drops (collections), with the frame interval of collection frames.
+export function realStats(rows) {
+  const iv = [], run = [], gcIv = [];
+  let grow = 0, gcs = 0, sim = 0, wall = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i], d = b.wall - a.wall, dg = b.gt - a.gt;
+    if (!(d > 0) || dg < 0 || dg > 1) continue; // a reset between samples
+    iv.push(d);
+    run.push(b.run);
+    wall += d;
+    sim += dg * 1000;
+    if (a.heap > 0 && b.heap > 0) {
+      if (b.heap >= a.heap) grow += b.heap - a.heap;
+      else if (a.heap - b.heap > 524288) { gcs++; gcIv.push(d); }
+    }
+  }
+  const s = wall / 1000 || 1;
+  return {
+    frames: iv.length, seconds: Math.round(s * 10) / 10,
+    simPerReal: Math.round((sim / (wall || 1)) * 1000) / 1000,
+    frameMs: { p50: pct(iv, 0.5), p95: pct(iv, 0.95), p99: pct(iv, 0.99), max: pct(iv, 1) },
+    callbackMs: { p50: pct(run, 0.5), p95: pct(run, 0.95), p99: pct(run, 0.99) },
+    allocMBps: Math.round((grow / 1048576 / s) * 10) / 10,
+    gcPerSec: Math.round((gcs / s) * 10) / 10,
+    gcFrameMs: { p50: pct(gcIv, 0.5), max: pct(gcIv, 1) },
+  };
+}
 // A seeded vsync train: n refresh intervals (ms) at `hz`, a share `miss`
 // of them missed (two refreshes long), with a little timestamp noise.
 export function vsyncTrain(n, hz, miss, seed = 1) {
@@ -107,7 +137,9 @@ function initScript() {
   const run = (ts) => {
     const cbs = [...fb.q.values()];
     fb.q.clear();
+    const t0 = performance.now();
     for (const cb of cbs) cb(ts);
+    fb.runMs = performance.now() - t0;
   };
   window.requestAnimationFrame = (cb) => {
     const id = ++fb.id;
@@ -150,11 +182,16 @@ function install() {
       vSteer: v ? v.steer : 0, vThr: v ? v.throttle : 0, speed: v ? v.speed : 0, yawRate: v ? v.yawRate : 0,
       mx: m ? m.position.x : 0, mz: m ? m.position.z : 0, myaw: m ? m.rotation.y : 0,
       cx: ce[12], cz: ce[14], camYaw: Math.atan2(ce[8], ce[10]),
+      aRpm: g.audio && g.audio.debug ? g.audio.debug.rpm || 0 : 0,
+      run: fb.runMs, wall: performance.now(),
       phys: probe.physics - lp, tiles: probe.tiles - lt, draw: probe.draw - ld,
       heap: performance.memory ? performance.memory.usedJSHeapSize : 0,
     });
     lp = probe.physics; lt = probe.tiles; ld = probe.draw;
   };
+  // ?autostart skips the Start tap that unlocks the sound: unlock it here
+  // (the browser runs with autoplay allowed).
+  if (g.audio && g.audio.unlock) g.audio.unlock();
   const c = g.city, p = g.player;
   let best = null, bd = Infinity;
   for (const e of c.edges || []) {
@@ -241,7 +278,7 @@ async function main() {
   const ms = (rows, i0, i) => (i < 0 ? NaN : Math.round(rows[i].ts - rows[Math.max(0, i0 - 1)].ts));
 
   // --- throttle: from standing, GAS pressed ---
-  const thr = { toInput: [], toSim: [], toMoved: [], to1ms: [], to10ms: [] };
+  const thr = { toInput: [], toSim: [], toEngineSound: [], toMoved: [], to1ms: [], to10ms: [] };
   for (let i = 0; i < TRIALS; i++) {
     await page.evaluate(resetCar, 0);
     await pump(Math.round(HZ * 0.5));
@@ -258,6 +295,9 @@ async function main() {
     const F = r.frames, i0 = ev.frame, f0 = F[Math.max(0, i0 - 1)];
     thr.toInput.push(ms(F, i0, firstFrom(F, i0, (f) => f.inThr > 0)));
     thr.toSim.push(ms(F, i0, firstFrom(F, i0, (f) => f.vThr > 0)));
+    // The engine sound's own revs (systems/audio.js) rising: what the ear
+    // gets one audio ramp and the device's output latency later.
+    thr.toEngineSound.push(ms(F, i0, firstFrom(F, i0, (f) => f.aRpm > f0.aRpm + 0.03)));
     thr.toMoved.push(ms(F, i0, firstFrom(F, i0, (f) => Math.hypot(f.mx - f0.mx, f.mz - f0.mz) > 0.02)));
     thr.to1ms.push(ms(F, i0, firstFrom(F, i0, (f) => f.speed > 1)));
     thr.to10ms.push(ms(F, i0, firstFrom(F, i0, (f) => f.speed > 10)));
@@ -350,12 +390,44 @@ async function main() {
   if (process.env.FB_DUMP) await writeFile(process.env.FB_DUMP, JSON.stringify(rows));
   const cost = { physMs: summary(rows.map((f) => f.phys)), drawMs: summary(rows.map((f) => f.draw)), tilesMs: summary(rows.map((f) => f.tiles)) };
 
+  // --- real time: the browser's own refresh, draw calls stubbed, at 1x and
+  // a 4x slower CPU (a mid-range phone stand-in): game time against wall
+  // time, frame times, heap growth and collections while driving.
+  const realtime = {};
+  for (const rate of (arg('realtime', '1,4') || '').split(',').filter(Boolean).map(Number)) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    await page.evaluate(resetCar, SPEED);
+    // A 60 Hz refresh from a timer on the page's real clock: the headless
+    // compositor's own refresh (software raster) would set the pace instead
+    // of the game's main-thread work, which is what this measures.
+    await page.evaluate(() => {
+      const fb = window.__fb;
+      const tick = () => { fb.pump(performance.now()); fb.timer = setTimeout(tick, Math.max(0, 16.667 - (performance.now() - fb.vt))); };
+      tick();
+    });
+    await touch('touchStart', [[gas.x, gas.y]]);
+    await new Promise((r) => setTimeout(r, 1000));
+    await take();
+    await on(true);
+    const R2 = [];
+    for (let k = 0; k < 4; k++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      await page.evaluate(resetCar, SPEED);
+      R2.push(...(await take()).frames.slice(4));
+    }
+    await on(false);
+    await touch('touchEnd', []);
+    await page.evaluate(() => clearTimeout(window.__fb.timer));
+    realtime['x' + rate] = realStats(R2);
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
   const audio = await page.evaluate(() => window.__fb.ctx.map(({ ctx, opts }) => ({ hint: opts && opts.latencyHint, state: ctx.state, rate: ctx.sampleRate, baseMs: Math.round((ctx.baseLatency || 0) * 10000) / 10, outputMs: Math.round((ctx.outputLatency || 0) * 10000) / 10 })));
   const report = {
     label: LABEL, hz: HZ, trials: TRIALS, refreshMs: Math.round(IV * 10) / 10, street: where.street, vehicle: where.veh, quality: where.quality,
     throttle: Object.fromEntries(Object.entries(thr).map(([k, v]) => [k, summary(v)])),
     steering: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, summary(v)])),
-    smooth, cost, alloc, audio, errors: errors.slice(0, 5),
+    smooth, cost, realtime, alloc, audio, errors: errors.slice(0, 5),
   };
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, `report-${LABEL}-${HZ}hz.json`), JSON.stringify(report, null, 1));

@@ -79,8 +79,17 @@ export async function gateDesign(id) {
   M.clear = r3(clear);
   // Greenhouse: roof top minus the lowest side-glass point near mid-car.
   let gLo = Infinity;
-  forTris(glass, (c, n) => { if (Math.abs(n[2]) > 0.6 && Math.abs(c[0]) < L * 0.25 && c[1] < gLo) gLo = c[1]; });
-  M.gh_h = Number.isFinite(gLo) ? r3((H - gLo) / H) : null;
+  if (cat && cat.requires.includes('box')) {
+    // Cargo bodies: mid-car is the box, so measure the cab: lowest side
+    // glass against the cab roof over the side-glass x range.
+    let gx0 = Infinity, gx1 = -Infinity, cabTop = 0;
+    forTris(glass, (c, n) => { if (Math.abs(n[2]) > 0.6) { gLo = Math.min(gLo, c[1]); gx0 = Math.min(gx0, c[0]); gx1 = Math.max(gx1, c[0]); } });
+    forVerts(body.position, (x, y) => { if (x >= gx0 && x <= gx1 && y > cabTop) cabTop = y; });
+    M.gh_h = Number.isFinite(gLo) && cabTop > gLo ? r3((cabTop - gLo) / cabTop) : null;
+  } else {
+    forTris(glass, (c, n) => { if (Math.abs(n[2]) > 0.6 && Math.abs(c[0]) < L * 0.25 && c[1] < gLo) gLo = c[1]; });
+    M.gh_h = Number.isFinite(gLo) ? r3((H - gLo) / H) : null;
+  }
   // Surface character: paint share, flat (box-like) share of the paint.
   let area = 0, paint = 0, flat = 0, sideGlass = 0;
   forTris(body, (c, n, a, cls) => { area += a; if (cls <= 1) { paint += a; if (Math.abs(n[0]) > 0.97) flat += a; } });
@@ -160,7 +169,28 @@ function forTris(part, fn) {
 // Connected components (by shared vertex position, 1 mm) of the body's
 // exterior pieces (paint, chrome) and of the lamps; each must come within
 // 3 cm of another component's vertices (the hull or a part it sits on).
-function floating(body, lamps) {
+// Distance from a point to the triangle whose first coordinate is at P[o].
+function pointTri(px, py, pz, P, o) {
+  const ax = P[o], ay = P[o + 1], az = P[o + 2];
+  const abx = P[o + 3] - ax, aby = P[o + 4] - ay, abz = P[o + 5] - az;
+  const acx = P[o + 6] - ax, acy = P[o + 7] - ay, acz = P[o + 8] - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const d00 = abx * abx + aby * aby + abz * abz, d01 = abx * acx + aby * acy + abz * acz, d11 = acx * acx + acy * acy + acz * acz;
+  const d20 = apx * abx + apy * aby + apz * abz, d21 = apx * acx + apy * acy + apz * acz;
+  const den = d00 * d11 - d01 * d01;
+  let v = den > 1e-12 ? (d11 * d20 - d01 * d21) / den : 0, w = den > 1e-12 ? (d00 * d21 - d01 * d20) / den : 0;
+  if (v < 0 || w < 0 || v + w > 1) { // outside: nearest of the three edges
+    const seg = (sx, sy, sz, ex, ey, ez) => {
+      const dx = ex - sx, dy = ey - sy, dz = ez - sz, l = dx * dx + dy * dy + dz * dz;
+      const u = l > 1e-12 ? Math.max(0, Math.min(1, ((px - sx) * dx + (py - sy) * dy + (pz - sz) * dz) / l)) : 0;
+      return Math.hypot(px - sx - u * dx, py - sy - u * dy, pz - sz - u * dz);
+    };
+    const bx = ax + abx, by = ay + aby, bz = az + abz, cx = ax + acx, cy = ay + acy, cz = az + acz;
+    return Math.min(seg(ax, ay, az, bx, by, bz), seg(bx, by, bz, cx, cy, cz), seg(cx, cy, cz, ax, ay, az));
+  }
+  return Math.hypot(apx - v * abx - w * acx, apy - v * aby - w * acy, apz - v * abz - w * acz);
+}
+export function floating(body, lamps) {
   const comps = [];
   for (const [part, what, keep] of [[body, 'part', (c) => c === 0 || c === 1 || c === 3], [lamps, 'lamp', () => true]]) {
     const P = part.position, n = P.length / 3, parent = new Int32Array(n).map((_, i) => i), key = new Map();
@@ -180,29 +210,34 @@ function floating(body, lamps) {
     }
     for (const vs of groups.values()) comps.push({ what, vs, P });
   }
-  // Spatial hash of every body vertex (all classes), tagged by component.
+  // Spatial hash of every body triangle (all classes) by the cells its box
+  // covers, so a part lying on a big sparse panel finds the panel itself.
   const cell = 0.05, grid = new Map(), owner = new Map();
   comps.forEach((c, ci) => { for (const v of c.vs) owner.set(c.P === body.position ? v : -1 - v, ci); });
   const bp = body.position;
-  for (let i = 0; i < bp.length / 3; i++) {
-    const k = `${Math.floor(bp[i * 3] / cell)},${Math.floor(bp[i * 3 + 1] / cell)},${Math.floor(bp[i * 3 + 2] / cell)}`;
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(i);
+  for (let t = 0; t < bp.length / 3; t += 3) {
+    const lo = [0, 1, 2].map((k) => Math.floor((Math.min(bp[t * 3 + k], bp[t * 3 + 3 + k], bp[t * 3 + 6 + k]) - 0.03) / cell));
+    const hi = [0, 1, 2].map((k) => Math.floor((Math.max(bp[t * 3 + k], bp[t * 3 + 3 + k], bp[t * 3 + 6 + k]) + 0.03) / cell));
+    for (let gx = lo[0]; gx <= hi[0]; gx++) for (let gy = lo[1]; gy <= hi[1]; gy++) for (let gz = lo[2]; gz <= hi[2]; gz++) {
+      const k = `${gx},${gy},${gz}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(t);
+    }
   }
   const res = [];
-  const biggest = comps.reduce((m, c, i) => (c.what === 'part' && (m < 0 || c.vs.length > comps[m].vs.length) ? i : m), -1);
+  // The main shell is the body component with the largest surface area.
+  const areaOf = (c) => { let a = 0; for (let k = 0; k < c.vs.length; k += 3) { const o = c.vs[k] * 3, P = c.P; const ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2]; a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx); } return a; };
+  const areas = comps.map((c) => (c.what === 'part' ? areaOf(c) : 0));
+  const biggest = areas.reduce((m, a, i) => (a > 0 && (m < 0 || a > areas[m]) ? i : m), -1);
   comps.forEach((c, ci) => {
     if (ci === biggest) return;
     let best = Infinity;
     for (const v of c.vs) {
       const x = c.P[v * 3], y = c.P[v * 3 + 1], z = c.P[v * 3 + 2];
-      const gx = Math.floor(x / cell), gy = Math.floor(y / cell), gz = Math.floor(z / cell);
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
-        for (const i of grid.get(`${gx + a},${gy + b},${gz + d}`) || []) {
-          if (c.P === bp && owner.get(i) === ci) continue;
-          const dd = Math.hypot(bp[i * 3] - x, bp[i * 3 + 1] - y, bp[i * 3 + 2] - z);
-          if (dd < best) best = dd;
-        }
+      for (const t of grid.get(`${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`) || []) {
+        if (c.P === bp && owner.get(t) === ci) continue;
+        const dd = pointTri(x, y, z, bp, t * 3);
+        if (dd < best) best = dd;
       }
       if (best < 0.03) break;
     }

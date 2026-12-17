@@ -137,6 +137,8 @@ const CSS = `
   background: rgba(255, 138, 43, 0.82); border-color: rgba(255, 228, 205, 0.9);
   box-shadow: 0 0 14px rgba(255, 138, 43, 0.45);
 }
+/* Press feedback lands on the frame the finger does (no ease-in: a 0.1 s fade read as input lag); release still eases. */
+.rw-btn.rw-down .rw-face, .rw-wheel.rw-active, .rw-pad.rw-active, .rw-stick.rw-active { transition: none; }
 .rw-off { display: none !important; }
 
 /* idle: the face sits 7.5 percent in from the hit box (85 percent wide, the HUD cover budget) and dims; under a

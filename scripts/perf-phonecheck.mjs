@@ -19,6 +19,8 @@
 //          [--root dir] [--out shots/perf-phonecheck.json] [--quiet] [--all] [--gpu]
 //   --check    exit 1 when a pinned limit below is missed (not wired into the gate yet)
 //   --profile  an unminified build under the CPU profiler: names the functions of each slow frame
+//   --uploads  an unminified build; prints the bytes sent to the GPU by the game functions that sent them
+//   --profile-raw file  with --profile: also write the first pass's CPU profile (open it in DevTools)
 //   --alloc    a sampled heap profile of the drive: the top allocating functions
 //   --alloc-raw file  with --alloc: also write the raw sampled profile (open it in DevTools)
 //   --root     another source tree to build and measure (an older version in a scratch copy)
@@ -163,15 +165,93 @@ function installTimers(cfg) {
   // Bytes handed to the GPU each frame (buffers and texture pixels): on the phone an upload
   // is driver work this run cannot time, so it is counted.
   D.up = 0;
+  D.byCaller = cfg.uploads ? {} : null;
+  if (cfg.uploads) {
+    Error.stackTraceLimit = 30;
+    // Which objects' buffers are sent (bytes per attribute, named by the scene path).
+    const names = new WeakMap();
+    const path = (o) => { const p = []; for (let x = o; x && p.length < 4; x = x.parent) p.push(x.name || x.type); return p.reverse().join('/'); };
+    D.byObject = {};
+    D.pend = 0;
+    let hooked = false;
+    D.tree = null;
+    // Draws per frame by pass, material and object (renderBufferDirect: the shadow pass has no scene).
+    const R = g.renderer, rbd = R.renderBufferDirect;
+    D.draws = { frames: 0, main: 0, shadow: 0, mats: 0, byObj: {} };
+    const matsSeen = new Set();
+    let lastFrame = -1;
+    R.renderBufferDirect = function counted(cam, sc, geo, mat, obj, grp) {
+      if (D.frame !== lastFrame) { lastFrame = D.frame; D.draws.frames++; D.draws.mats += matsSeen.size; matsSeen.clear(); }
+      if (sc) { D.draws.main++; matsSeen.add(mat); } else D.draws.shadow++;
+      let k = (sc ? 'main ' : 'shadow ');
+      for (let x = obj, d = 0; x && d < 3; x = x.parent, d++) k += (x.name || (x.userData && x.userData.spec ? 'veh:' + (x.userData.spec.body || x.userData.spec.id) : x.type)) + '<';
+      D.draws.byObj[k] = (D.draws.byObj[k] || 0) + 1;
+      return rbd.call(this, cam, sc, geo, mat, obj, grp);
+    };
+    D.scan = () => {
+      if (!D.tree && D.frame > 600) {
+        // Objects under each top-level group, and how many the renderer recomputes every frame.
+        D.tree = {};
+        for (const top of g.scene.children) {
+          const r = { all: 0, auto: 0, world: 0, visible: 0 };
+          top.traverse((o) => { r.all++; if (o.matrixAutoUpdate) r.auto++; if (o.matrixWorldAutoUpdate) r.world++; });
+          top.traverseVisible(() => r.visible++);
+          const ud = top.userData || {};
+          const k = (top.name || top.type) + (top.isMesh ? ' mesh' : '') + (top.name ? '' : ' [' + (ud.spec ? 'vehicle ' + (ud.spec.body || ud.spec.id) + (ud.fleet ? ' fleet' : '') : Object.keys(ud).slice(0, 4).join(',') + ' / ' + top.children.map((c) => c.name || c.type).slice(0, 3).join(',')) + ']');
+          const t = D.tree[k] || (D.tree[k] = { n: 0, all: 0, auto: 0, world: 0, visible: 0 });
+          t.n++; t.all += r.all; t.auto += r.auto; t.world += r.world; t.visible += r.visible;
+        }
+      }
+      g.scene.traverse((o) => {
+        const geo = o.geometry;
+        const tag = (at, nm) => {
+          if (!at || !at.array || names.has(at)) return;
+          names.set(at, path(o) + ' ' + nm + ' (' + (o.isInstancedMesh ? 'inst cap ' : '') + at.count + ')');
+          if (!hooked) {
+            hooked = true;
+            for (let pr = Object.getPrototypeOf(at); pr; pr = Object.getPrototypeOf(pr)) {
+              if (!Object.prototype.hasOwnProperty.call(pr, 'onUploadCallback')) continue;
+              const f = pr.onUploadCallback;
+              pr.onUploadCallback = function up() {
+                const k = names.get(this) || 'unnamed ' + this.count;
+                D.byObject[k] = (D.byObject[k] || 0) + D.pend;
+                D.pend = 0;
+                return f.call(this);
+              };
+              break;
+            }
+          }
+        };
+        if (geo && geo.attributes) for (const nm in geo.attributes) tag(geo.attributes[nm], nm);
+        if (geo && geo.index) tag(geo.index, 'index');
+        if (o.isInstancedMesh) { tag(o.instanceMatrix, 'instanceMatrix'); tag(o.instanceColor, 'instanceColor'); }
+      });
+    };
+  }
   const wrapUp = (k, size) => {
     const f = gl[k];
     if (typeof f !== 'function') return;
-    gl[k] = function counted(...a) { try { D.up += size(a) || 0; } catch { /* count only */ } return f.apply(gl, a); };
+    gl[k] = function counted(...a) {
+      try {
+        const n = size(a) || 0;
+        D.up += n;
+        if (k.startsWith('buffer') && D.byObject) D.pend += n;
+        // --uploads: bytes by the game functions that asked (an unminified build).
+        if (cfg.uploads && n && D.byCaller) {
+          const st = new Error().stack.split('\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/ \(.*$/, ''))
+            .filter((l) => !/^(counted|Object\.\w+|WebGL\w*\.|SingleUniform|setValue|uploadBuffer|updateBuffer|update|bindVertex|setup|setProgram|renderBufferDirect|renderObjects?|renderScene|renderTransmission|Proxy|Array\.)/.test(l));
+          const key = k + ' ' + st.slice(0, 4).join(' < ');
+          D.byCaller[key] = (D.byCaller[key] || 0) + n;
+        }
+      } catch { /* count only */ }
+      return f.apply(gl, a);
+    };
   };
   const bytes = (x) => (typeof x === 'number' ? x : x && x.byteLength ? x.byteLength : 0);
   const pix = (x) => (x && x.width ? x.width * x.height * 4 : x && x.byteLength ? x.byteLength : 0);
   wrapUp('bufferData', (a) => bytes(a[1]));
-  wrapUp('bufferSubData', (a) => bytes(a[2]));
+  // (target, offset, data[, srcOffset, length]): a ranged upload sends `length` elements only.
+  wrapUp('bufferSubData', (a) => (a.length >= 5 && a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : bytes(a[2]) - (a.length >= 4 && a[3] ? a[3] * a[2].BYTES_PER_ELEMENT : 0)));
   wrapUp('texImage2D', (a) => (a.length >= 9 ? (a[8] ? a[3] * a[4] * 4 : 0) : pix(a[5])));
   wrapUp('texSubImage2D', (a) => (a.length >= 9 ? (a[8] && a[8].byteLength ? a[4] * a[5] * 4 : pix(a[8])) : pix(a[6])));
   wrapUp('texImage3D', (a) => (a[9] ? a[3] * a[4] * a[5] * 4 : 0));
@@ -262,6 +342,7 @@ function driveFrames(cfg) {
     }
     const core = Math.max(0, t1 - t0 - sysStep);
     D.cur.fill(0);
+    if (D.scan) D.scan(); // before the draw: the update ranges are cleared by the upload
     g.draw(1, STEP);
     const t2 = performance.now();
     for (let k = 0; k < D.cur.length - 1; k++) { const c = D.cur[k]; D.sysSum[k] += c; if (c > bm) { bm = c; bi = k; } }
@@ -426,7 +507,7 @@ async function main() {
   // Its own folder: other scripts build into dist/ at the same time.
   const dist = await mkdtemp(join(tmpdir(), 'rw-phonecheck-'));
   const allocOn = has('--alloc');
-  await buildGame({ minify: !profileOn && !allocOn, prod: true, outDir: dist });
+  await buildGame({ minify: !profileOn && !allocOn && !has('--uploads'), prod: true, outDir: dist });
   const server = await serve(0, dist);
   const url = `http://127.0.0.1:${server.address().port}/?autostart&map=${map}`;
   const result = { rate, map, heat, seconds, settle, quality, passes: nPass, profile: profileOn, root: srcRoot === here ? '.' : srcRoot };
@@ -446,7 +527,7 @@ async function main() {
       await page.goto(url);
       await page.waitForFunction(() => window.__rw && window.__rw.loop && window.__rw.loop.running, null, { timeout: 180000 });
       const out = { startMs: await page.evaluate(() => Math.round(window.__rwStartMs || performance.now())) };
-      await page.evaluate(installTimers, { gpu: has('--gpu'), quality });
+      await page.evaluate(installTimers, { gpu: has('--gpu'), quality, uploads: has('--uploads') });
       // Garbage collections of the first pass (a trace of the v8 category only).
       const trace = [];
       const tracing = n === 0 && !has('--no-gc');
@@ -490,6 +571,7 @@ async function main() {
       }
       if (profileOn) {
         const { profile } = await cdp.send('Profiler.stop');
+        if (has('--profile-raw') && n === 0) await writeFile(resolve(opt('--profile-raw', 'drive.cpuprofile')), JSON.stringify(profile));
         out.index = profileIndex(profile);
         // First sample inside the sync burn: profile time of performance.now() == sync.t0.
         let at = -1;
@@ -503,6 +585,20 @@ async function main() {
         out.trace = trace;
       }
       await cdp.send('HeapProfiler.collectGarbage');
+      if (has('--uploads') && n === 0) {
+        const dr = await page.evaluate(() => window.__pcr.draws);
+        if (dr) {
+          const f = Math.max(1, dr.frames);
+          console.log(`  draws a frame: main ${(dr.main / f).toFixed(0)}, shadow ${(dr.shadow / f).toFixed(0)}, distinct materials ${(dr.mats / f).toFixed(0)}`);
+          for (const [k, n] of Object.entries(dr.byObj).sort((x, y) => y[1] - x[1]).slice(0, 30)) console.log(`  draw ${(n / f).toFixed(1).padStart(6)}  ${k}`);
+        }
+        const tr = await page.evaluate(() => window.__pcr.tree);
+        if (tr) for (const [k, t] of Object.entries(tr).sort((x, y) => y[1].auto - x[1].auto).slice(0, 25)) console.log(`  tree ${String(t.all).padStart(6)} objects, ${String(t.auto).padStart(6)} auto, ${String(t.visible).padStart(6)} visible  ${k} x${t.n}`);
+        const ob = await page.evaluate(() => window.__pcr.byObject);
+        if (ob) for (const [k, b] of Object.entries(ob).sort((x, y) => y[1] - x[1]).slice(0, 30)) console.log(`  object ${(b / 1048576).toFixed(1).padStart(7)} MB  ${k}`);
+        const by = await page.evaluate(() => window.__pcr.byCaller);
+        if (by) for (const [k, b] of Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 25)) console.log(`  upload ${(b / 1048576).toFixed(1).padStart(7)} MB  ${k}`);
+      }
       out.memEndMb = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null));
       return out;
     } finally {

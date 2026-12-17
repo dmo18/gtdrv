@@ -66,3 +66,19 @@ test('no hit stop while the player drives; on foot it stays', async () => {
   assert.equal(game.hitStop(3), 3);
   assert.deepEqual(held, [2, 3]);
 });
+
+test('feel bench: real-time rows give game time against wall time, allocation and collections', async () => {
+  const { realStats } = await import('../scripts/feel-bench.mjs');
+  const rows = [];
+  let heap = 10e6;
+  for (let i = 0; i < 61; i++) {
+    heap = i % 20 === 19 ? heap - 2e6 : heap + 100e3;
+    rows.push({ wall: i * 20, gt: i * (16.667 / 1000), run: 5, heap });
+  }
+  const r = realStats(rows);
+  assert.equal(r.frames, 60);
+  assert.ok(Math.abs(r.simPerReal - 0.833) < 0.01, String(r.simPerReal)); // 20 ms frames, one 16.7 ms step each
+  assert.equal(r.frameMs.p50, 20);
+  assert.equal(r.gcPerSec, 2.5); // 3 drops in 1.2 s
+  assert.ok(r.allocMBps > 4 && r.allocMBps < 5, String(r.allocMBps));
+});

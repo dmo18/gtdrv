@@ -1,0 +1,64 @@
+name: Stream audit
+# Campaign 3, Agent 8 (world streaming, invisible obstacles):
+#   solids  every collision solid of South Beach against what is drawn
+#           (scripts/solid-audit.mjs; reports, does not fail on suspects);
+#   drive   the street stream on a 25 m/s drive with the CPU slowed 4x,
+#           Normal and Low (scripts/stream-drive.mjs): stream time per
+#           frame, slow steps by system, bare tiles, undrawn solids near the car.
+# Each job uploads its JSON; the summary carries the headline numbers.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/stream-audit.yml'
+      - 'scripts/solid-audit.mjs'
+      - 'scripts/stream-drive.mjs'
+      - 'src/render/realcity.js'
+      - 'src/render/parkedfield.js'
+      - 'src/systems/parked.js'
+      - 'src/world/collision.js'
+permissions:
+  contents: read
+jobs:
+  solids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/solid-audit.mjs --json solids.json | tail -n 20 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stream-audit-solids
+          path: solids.json
+          retention-days: 14
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/stream-drive.mjs --seconds 60 --fast 2.5 --rail --cpu 4 --tier ${{ matrix.tier }} --json drive-${{ matrix.tier }}.json > drive.log
+      - if: always()
+        run: node -e "const d=require('./drive-${{ matrix.tier }}.json'); const f=String.fromCharCode(96).repeat(3); console.log('### Stream drive, tier ${{ matrix.tier }}'); console.log(f); console.log(JSON.stringify({stream:{...d.stream,slowFrames:undefined},step:{...d.step,slowest:undefined},bare:[d.bareUnderCar,d.bareAhead60m],invisible:d.invisibleExposure},null,1)); console.log(f)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stream-audit-drive-${{ matrix.tier }}
+          path: drive-${{ matrix.tier }}.json
+          retention-days: 14

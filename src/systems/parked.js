@@ -1100,7 +1100,8 @@ export function createParkedCars(game) {
       blockers[o + 4] = (v.spec.length || 4.5) / 2; blockers[o + 5] = (v.spec.width || 1.8) / 2;
     }
     lotWant = Math.max(8, lotCap - curb);
-    lotField.update(cx, cz, fx, fz, game.clock ?? 12, lotWant, blockers, nb);
+    // Every filled bay near the player is drawn, cap or not (they all collide).
+    lotField.update(cx, cz, fx, fz, game.clock ?? 12, lotWant, blockers, nb, game.player.x, game.player.z);
     if (curbField) {
       curbWant = curbCap;
       curbField.update(cx, cz, fx, fz, game.player.x, game.player.z, curbCap, blockers, nb);
