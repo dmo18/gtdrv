@@ -4,26 +4,37 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 20:12 UTC (campaign 3, acceleration window
+**Last updated:** 2026-12-17 20:50 UTC (campaign 3, acceleration window
 19:10 to 23:10 UTC). Updated by: integration owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: 0.58.25 (`ce4dfac`) at 20:12 UTC. 0.58.26 and 0.58.27
-  runs waited for runners and were superseded (their changes ship in 0.58.28).
-- Publishing now: **0.58.28**: no freeze frames while driving and quicker
-  gear shifts (PR 193), sound at Start (PR 188), medal farming fix and
-  paying Daily Three (PR 183), event spots (PR 187), release record job
-  (PR 190), V6 lab work (PR 184, 185). test:ci 2501 pass plus 1
-  load-sensitive side-jobs test that passes alone; smoke ok.
+- Last verified live: 0.58.25 (`ce4dfac`) at 20:48 UTC. 0.58.28 (`0cf654c`,
+  run 50146131164) waited 35+ min for runners; GitHub runner queue is the
+  bottleneck.
+- Publishing next: **0.58.29**: controls light up instantly (PR 189),
+  invisible parked cars fixed (PR 196), render savings (PR 192),
+  `?audio=interactive` option (PR 195), V6 category tooling and lab
+  designs (PR 194, 198, lab only), feel bench (PR 199). test:ci 2504 pass
+  plus a spelling fix in docs/STATUS.md; smoke ok.
 - After each publish the `record` job pushes a bot commit to the default
   branch: fetch and merge it before the next push.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.29.
-- Queued: PR 189 (instant control highlight) when its CI is green. PR 138
-  (Android Lab): confirming run 50132145915 failed, waiting on Agent 10.
-  Codex offline-drive-reload not merged (run 50132068835 fails a 30 s
-  page.goto timeout).
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.30.
+- D 20:25: all candidates in PR 185 and 186 withheld (box truck rejected).
+  No generated model is promoted. Lab source kept on integration.
+
+## Short-lived lab and CI notes
+- Android emulator lab: Android 15 large ANR (software-rendered emulator,
+  1.1 s frames) and Android 15 compact "Knocked out" after Play
+  (diagnostics ff769a5) are lab-side findings under Agent 10. PR 138 runs
+  six profiles once 0.58.28 is live.
+- Speed tests (test:perf, non-blocking): "H1 budget" slowest traffic step
+  8.0 to 10 ms vs 8 ms limit, also on 0.58.21 code: runner noise.
+- Load-sensitive in full test:ci, pass alone: "side jobs hold off during a
+  story mission", rewards "does not allocate".
+- Codex offline-drive-reload not merged: run 50132068835 fails a 30 s
+  page.goto timeout.
 
 ## Branches
 | Branch | Purpose | Who pushes |
@@ -36,7 +47,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.28 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.29 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
