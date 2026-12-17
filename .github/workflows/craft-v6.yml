@@ -1,0 +1,56 @@
+name: Craft Lab V6 trial
+# Builds the V6 craft candidates (boats, bikes, helicopter) and shoots the
+# game's own craft vs the candidate through the game renderer
+# (scripts/craft-lab-v6/trial.mjs). Evidence for D's review, never a
+# promotion. Sheets are uploaded as the craft-v6-trial artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'Design ids in scripts/craft-lab-v6/designs (comma separated; empty: every design)'
+        default: ''
+      views:
+        description: 'Views: front, rear, side, close, far'
+        default: 'front,close,rear,side,far'
+  push:
+    branches: ['claude/project-thread-d3n5bw', 'claude/craft-v6-*']
+    paths: ['scripts/craft-lab-v6/**', 'src/render/craftmodels.js', '.github/workflows/craft-v6.yml']
+permissions:
+  contents: read
+concurrency:
+  group: craft-v6-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install pillow
+          npx playwright install --with-deps chromium
+      - run: |
+          node --test test/craft-v6.test.js test/labcraft.test.js
+          IDS="${{ github.event.inputs.ids }}"
+          VIEWS="${{ github.event.inputs.views }}"
+          [ -n "$VIEWS" ] || VIEWS=front,close,rear,side,far
+          if [ -n "$IDS" ]; then node scripts/craft-lab-v6/trial.mjs "$IDS" --views "$VIEWS"; else node scripts/craft-lab-v6/trial.mjs --views "$VIEWS"; fi
+          node -e "for (const r of require('./build/craft-lab-v6/report.json')) console.log('| ' + [r.id, r.spec, r.triangles, (r.gzip / 1024).toFixed(1) + ' KB', r.fit.join(' x '), r.fail.join('; ') || 'pass'].join(' | ') + ' |')" > rows.md
+          { echo '| Design | Replaces | Triangles | Gzip | Fit scale | QA |'; echo '|---|---|---|---|---|---|'; cat rows.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: craft-v6-trial
+          retention-days: 14
+          path: |
+            build/craft-lab-v6/sheets/
+            build/craft-lab-v6/shots/
+            build/craft-lab-v6/report.json
+            build/craft-lab-v6/gameplay.json

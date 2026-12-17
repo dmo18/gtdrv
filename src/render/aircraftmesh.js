@@ -1037,11 +1037,12 @@ export function createAircraftMesh(spec, color) {
   const near = new THREE.Group();
   // A generated airframe (craftmodels.js) in place of the static body; rotors, propellers and surfaces kept.
   const gm = craftFor(spec.id);
-  const body = new THREE.Mesh(gm ? graftCraft(entry.geometry, gm, true, col) : entry.geometry, skin);
+  const body = new THREE.Mesh(gm ? graftCraft(entry.geometry, gm, true, col, true) : entry.geometry, skin);
   near.add(body);
   let glass = null, disc = null;
-  if (entry.glass && !gm) {
-    glass = new THREE.Mesh(entry.glass, canopyGlass());
+  const gGlass = gm ? body.geometry.userData.glass : entry.glass;
+  if (gGlass) {
+    glass = new THREE.Mesh(gGlass, canopyGlass());
     glass.renderOrder = 2;
     near.add(glass);
   }

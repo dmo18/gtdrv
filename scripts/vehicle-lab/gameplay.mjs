@@ -133,18 +133,24 @@ if (process.argv.includes('--mixed')) {
   await page.evaluate((h) => window.__lab.hour(h), Number(arg('hour', '13')));
   report.crafts = [];
   for (const c of await page.evaluate(() => window.__lab.crafts())) {
+    // --craft-views (Craft Lab V6): front (the original single view), rear,
+    // side, close (front three-quarter at half distance), far (gameplay distance).
+    const VIEWS = { front: [0.75, 0.65, 1], rear: [-0.75, 0.65, 1], side: [0, 1, 1], close: [0.62, 0.5, 0.62], far: [-0.55, 0.8, 2.6] };
     for (const gen of [false, true]) {
       const p = await page.evaluate(([cc, g, n]) => window.__lab.placeCraft(cc, g, n), [c, gen, at]);
       const r = p.len / 2;
-      const v = camera('front', { x: p.x, z: p.z, heading: p.heading });
-      const f = [Math.cos(p.heading), Math.sin(p.heading)], sd = [-f[1], f[0]];
-      const d = Math.max(4, r * 2.3);
-      Object.assign(v, { x: p.x + f[0] * d * .75 + sd[0] * d * .65, z: p.z + f[1] * d * .75 + sd[1] * d * .65, y: Math.max(1.6, r * .7), tx: p.x, tz: p.z, ty: Math.min(1.5, r * .25), fov: 45 });
-      await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
-      await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
-      const file = `craft_${c.spec}_${gen ? 'generated' : 'original'}.jpg`;
-      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
-      report.crafts.push({ spec: c.spec, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
+      for (const vn of list('craft-views', 'front')) {
+        const [fa, sa, k] = VIEWS[vn];
+        const v = camera('front', { x: p.x, z: p.z, heading: p.heading });
+        const f = [Math.cos(p.heading), Math.sin(p.heading)], sd = [-f[1], f[0]];
+        const d = Math.max(4, r * 2.3) * k;
+        Object.assign(v, { x: p.x + f[0] * d * fa + sd[0] * d * sa, z: p.z + f[1] * d * fa + sd[1] * d * sa, y: Math.max(1.6, r * .7) * Math.sqrt(k), tx: p.x, tz: p.z, ty: Math.min(1.5, r * .25), fov: 45 });
+        await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
+        await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
+        const file = `craft_${c.spec}${vn === 'front' ? '' : '-' + vn}_${gen ? 'generated' : 'original'}.jpg`;
+        await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
+        report.crafts.push({ spec: c.spec, view: vn, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
+      }
       if (gen && !p.generated) fail.push(c.spec + ': generated craft not drawn');
     }
   }
