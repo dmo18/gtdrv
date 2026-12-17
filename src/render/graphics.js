@@ -393,6 +393,16 @@ export function createGraphics(game) {
   // hysteresis), so 40 parked cars stay inside the tier's triangle budget.
   let l1Max = FLEET_L1_TIER_MAX[1], l1Min = FLEET_L1_MIN_M[1], l1Lim = Infinity;
   const l1D = new Float64Array(64);
+  // A car beside the camera is never drawn at L1 (owner playtest 0.58:
+  // "skins peel", "internal frames visible"). On Low the full body went to
+  // the player's car alone, so a car alongside, 2 or 3 m from the lens,
+  // showed its 1,300-triangle one-draw reduction with the wheels melted
+  // into it. The two nearest others within CLOSE_L0_M (3 m of hysteresis)
+  // take L0 as well: 3 more draws each, only while a car is that close.
+  // Low keeps its budget (TIERS.Low: 120k triangles at boot): one close car,
+  // and only when it is truly beside the lens (CLOSE_L0_LOW_M).
+  const CLOSE_L0_M = 9, CLOSE_L0_LOW_M = 4.5, closeCar = new Int32Array(2), closeD = new Float64Array(2);
+  let closeR = CLOSE_L0_M, closeMax = 2;
   function updateCarLod(dt) {
     const vs = game.vehicles, cx = camera.position.x, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
@@ -445,6 +455,21 @@ export function createGraphics(game) {
       l1Lim = Math.max(l1Min, Math.sqrt(kth) + 0.5);
     }
     const featured = heroNearMax ? parkedSpecialtyIndex(vs, l0Car, l0D, nL0) : -1;
+    // The two nearest other cars inside CLOSE_L0_M of the lens.
+    closeCar[0] = closeCar[1] = -1; closeD[0] = closeD[1] = Infinity;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i], m = v.mesh;
+      if (v === own || !m || !m.userData.fleet || m.userData.lodDist === true) continue;
+      let sel = false;
+      for (let k = 0; k < nL0; k++) if (l0Car[k] === i) sel = true;
+      if (sel) continue;
+      const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      const r = m.userData.nearLevel === 0 ? closeR + 3 : closeR;
+      if (d2 >= r * r) continue;
+      if (d2 < closeD[0]) { closeD[1] = closeD[0]; closeCar[1] = closeCar[0]; closeD[0] = d2; closeCar[0] = i; }
+      else if (d2 < closeD[1]) { closeD[1] = d2; closeCar[1] = i; }
+    }
+    if (closeMax < 2) closeCar[1] = -1;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
@@ -453,6 +478,8 @@ export function createGraphics(game) {
       if (lvl === 0 && key >= 0) for (let k = 0; k < nL0; k++) if (l0D[k] >= 0 && l0D[k] < key) rank++;
       // (a little hysteresis, so two cars at about the same distance do not swap models back and forth)
       const was = m.userData.heroNear === true, hr = was ? HERO_NEAR_M + 3 : HERO_NEAR_M;
+      // Close to the lens: full body (CLOSE_L0_M above).
+      if (lvl === 1 && (closeCar[0] === i || closeCar[1] === i)) lvl = 0;
       const hn = heroNearMax > 0 && lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr &&
         (!v.parked || !SPECIALTY[v.spec?.id] || i === featured);
       // A parked (asleep) car skips its mesh update: mark it so the swap runs.
@@ -925,6 +952,8 @@ export function createGraphics(game) {
     farR = FAR_RS[tier];
     l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];
     l0R = FLEET_L0_TIER_M[tier];
+    closeR = tier === 0 ? CLOSE_L0_LOW_M : CLOSE_L0_M;
+    closeMax = tier === 0 ? 1 : 2;
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     l1Max = FLEET_L1_TIER_MAX[tier];
     l1Min = FLEET_L1_MIN_M[tier];

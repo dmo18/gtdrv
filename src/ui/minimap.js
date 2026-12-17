@@ -977,7 +977,7 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       const d = mk('div', '', line);
       mk('b', '', d, row.name);
       mk('small', '', d, row.sells + ' · ' + row.distance);
-      mkBtn('rw-ui-primary', line, 'route', 'ROUTE', 'store-route', 'Route to ' + row.name + ', ' + row.distance, () => {
+      mkBtn('rw-ui-primary', line, 'route', 'Route', 'store-route', 'Route to ' + row.name + ', ' + row.distance, () => {
         closeSheet();
         select({ x: row.x, z: row.z, name: row.name, kind: row.sells, icon: STORE_ICON[row.id] || 'store', color: row.color });
         setGps();

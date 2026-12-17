@@ -317,6 +317,8 @@ export function sanitizeProgress(raw) {
       if (own(s, 'steerSensitivity') && isNum(s.steerSensitivity)) {
         d.steerSensitivity = Math.round(Math.max(0.5, Math.min(1.5, s.steerSensitivity)) * 100) / 100;
       }
+      // Button opacity (Settings > Controls): absent means 100 percent.
+      if (own(s, 'controlOpacity') && isNum(s.controlOpacity)) d.controlOpacity = Math.round(Math.max(0.4, Math.min(1, s.controlOpacity)) * 100) / 100;
     }
   } catch {
     return defaultProgress();

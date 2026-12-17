@@ -99,18 +99,19 @@ try {
     await element.waitFor({ state: 'visible', timeout: 30000 });
     const box = await element.boundingBox();
     if (hold) {
-      const { x, y } = await element.evaluate((button, inset) => {
-        const rect = button.getBoundingClientRect();
+      // The box comes from the browser's own layout (CDP), which old WebViews get right for CSS-zoomed
+      // controls; their getBoundingClientRect does not (unzoomed rects, run 49993640251).
+      const { x, y } = await element.evaluate((button, [inset, b]) => {
         for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
-          const cx = Math.min(innerWidth - 5, rect.left + rect.width * fraction);
-          const cy = Math.min(innerHeight - 5, rect.top + rect.height * fraction);
+          const cx = Math.min(innerWidth - 5, b.x + b.width * fraction);
+          const cy = Math.min(innerHeight - 5, b.y + b.height * fraction);
           if (button.contains(document.elementFromPoint(cx, cy))) {
             return { x: Math.round((cx + inset.x) * devicePixelRatio), y: Math.round((cy + inset.y) * devicePixelRatio) };
           }
         }
-        throw new Error('No touch target for gas ' + JSON.stringify([rect, innerWidth, innerHeight,
-          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 150)]));
-      }, await screenInset());
+        throw new Error('No touch target for gas ' + JSON.stringify([b, innerWidth, innerHeight,
+          document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.outerHTML.slice(0, 150)]));
+      }, [await screenInset(), box]);
       execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
       return;
     }
@@ -133,10 +134,9 @@ try {
   }
   async function nativeTap(selector) {
     clearAnr();
-    const at = await page.locator(selector).filter({ visible: true }).first().evaluate((el, inset) => {
-      const r = el.getBoundingClientRect();
-      return { x: Math.round((r.left + r.width / 2 + inset.x) * devicePixelRatio), y: Math.round((r.top + r.height / 2 + inset.y) * devicePixelRatio) };
-    }, await screenInset());
+    const el = page.locator(selector).filter({ visible: true }).first();
+    const r = await el.boundingBox(); // browser layout box: right for CSS-zoomed controls on old WebViews too
+    const at = await page.evaluate(([inset, b]) => ({ x: Math.round((b.x + b.width / 2 + inset.x) * devicePixelRatio), y: Math.round((b.y + b.height / 2 + inset.y) * devicePixelRatio) }), [await screenInset(), r]);
     adb('shell', 'input', 'tap', at.x, at.y);
   }
   async function waitPlay(p, timeout = 120000) {

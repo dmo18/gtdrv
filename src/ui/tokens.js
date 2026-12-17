@@ -36,12 +36,14 @@ const CSS = `
 .rw-ui-btn {
   flex: 0 0 auto; min-width: var(--ui-hit); min-height: var(--ui-hit); padding: 0 var(--ui-s4); border: 0; border-radius: var(--ui-r-card);
   background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text);
-  font: 600 var(--ui-t-body)/1.1 var(--ui-font); letter-spacing: 0.08em; cursor: pointer; touch-action: manipulation;
+  font: 600 var(--ui-t-body)/1.1 var(--ui-font); letter-spacing: 0.02em; cursor: pointer; /* sentence case labels (design pass 2026-12-17) */ touch-action: manipulation;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s2); text-decoration: none; -webkit-tap-highlight-color: transparent;
   transition: background-color 0.14s ease, transform 0.14s var(--ui-ease);
 }
 .rw-ui-btn:active { background: var(--ui-raise-3); transform: scale(0.97); }
 .rw-ui-btn svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* Back: the one way out of every panel (pause menu, shops, tuning), first in the head, a chevron and a word */
+.rw-ui-btn.rw-ui-back { padding: 0 var(--ui-s4) 0 var(--ui-s2); gap: var(--ui-s1); }
 .rw-ui-btn.rw-ui-primary {
   background: var(--ui-accent); color: var(--ui-accent-ink); font-weight: 700;
   box-shadow: 0 4px 14px rgba(255, 138, 43, 0.22);
@@ -99,6 +101,21 @@ export const UI_ICON = {
 export const uiIcon = (name) => (UI_ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + UI_ICON[name] + '</svg>' : '');
 // The icon of each walk-in store (core/shopstock.js ids).
 export const STORE_ICON = { showroom: 'car', gear: 'gun', clothing: 'shirt' };
+
+/** The shared Back button (a chevron and a word), put first in `parent`. Needs a DOM. */
+export function backButton(doc, parent, label, onClick, aria) {
+  const b = doc.createElement('button');
+  b.type = 'button';
+  b.className = 'rw-ui-btn rw-ui-back';
+  b.innerHTML = uiIcon('back');
+  const t = doc.createElement('span');
+  t.textContent = label;
+  b.appendChild(t);
+  b.setAttribute('aria-label', aria || label);
+  b.addEventListener('click', onClick);
+  if (parent.firstChild && parent.insertBefore) parent.insertBefore(b, parent.firstChild); else parent.appendChild(b);
+  return b;
+}
 
 /** Puts the token sheet in the page once. Safe without a DOM. */
 export function ensureUiTokens(doc = typeof document !== 'undefined' ? document : null) {

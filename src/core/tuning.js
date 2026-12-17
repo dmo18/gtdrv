@@ -299,11 +299,11 @@ export function statView(base, t, stat, draft, balancePts) {
   const tv = tunedValues(base, lv, {});
   const capped = (stat === 'engine' || stat === 'turbo' || stat === 'weight') ? tv.cappedPower || (stat === 'turbo' && tv.cappedTop) : stat === 'tires' || stat === 'brakes' ? tv.cappedGrip : false;
   const price = levelPrice(t, stat, draft);
-  const action = { label: 'FITTED', enabled: false };
+  const action = { label: 'Fitted', enabled: false };
   let message = STAT_INFO[stat].what;
   if (draft !== now) {
     if (price > balancePts) { action.label = 'BUY'; message = 'Not enough points (' + fmt(price) + ')'; }
-    else { action.label = price > 0 ? 'BUY ' + fmt(price) : 'FIT'; action.enabled = true; message = price > 0 ? 'Level ' + draft + ' for ' + fmt(price) + ' points' : 'Level ' + draft + ': already yours'; }
+    else { action.label = price > 0 ? 'Buy ' + fmt(price) : 'Fit'; action.enabled = true; message = price > 0 ? 'Level ' + draft + ' for ' + fmt(price) + ' points' : 'Level ' + draft + ': already yours'; }
   }
   if (capped && draft > 0) message = 'Capped: no quicker than the best stock car';
   return { stat, name: STAT_INFO[stat].name, now, draft, top: t.top[stat], max: MAX_LEVEL, rows, price, action, message, capped, spec };
@@ -313,11 +313,11 @@ export function statView(base, t, stat, draft, balancePts) {
 export function kitView(t, part, draft, balancePts) {
   const now = t[part];
   const price = kitPrice(t, part, draft);
-  const action = { label: 'FITTED', enabled: false };
+  const action = { label: 'Fitted', enabled: false };
   let message = part === 'spoiler' ? 'A wing on the trunk' : 'Front and rear bumpers';
   if (draft !== now) {
     if (price > balancePts) { action.label = 'BUY'; message = 'Not enough points (' + fmt(price) + ')'; }
-    else { action.label = price > 0 ? 'BUY ' + fmt(price) : 'FIT'; action.enabled = true; message = KIT[part][draft][0] + (price > 0 ? ' for ' + fmt(price) + ' points' : ': already yours'); }
+    else { action.label = price > 0 ? 'Buy ' + fmt(price) : 'Fit'; action.enabled = true; message = KIT[part][draft][0] + (price > 0 ? ' for ' + fmt(price) + ' points' : ': already yours'); }
   }
   return { part, now, draft, options: KIT[part].map((o, i) => ({ name: o[0], price: kitPrice(t, part, i), on: i === now, picked: i === draft })), action, message };
 }

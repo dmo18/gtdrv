@@ -169,6 +169,7 @@ export function createAdventures(game, storage) {
   const meshes = on && game.scene ? createExploreMeshes(game.scene, {
     garages, adventures: advs,
     makeCar: game.kinds && game.kinds.car ? (spec, color) => game.kinds.car.createMesh(spec, color) : null,
+    releaseCar: game.kinds && game.kinds.car && game.kinds.car.releaseMesh ? (m) => game.kinds.car.releaseMesh(m) : null,
   }) : null;
 
   // ---- talkers: the two nearest within 200 m, hidden while wanted ---------------------

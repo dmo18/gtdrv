@@ -10,6 +10,7 @@
 // profile that is missing any check of a suite it selected.
 import { inflateRawSync, crc32 } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
+import { PAINT_COLORS } from '../../src/world/garages.js';
 
 const MANIFEST = JSON.parse(await readFile(new URL('./checks.json', import.meta.url), 'utf8'));
 export const SUITES = MANIFEST.suites;
@@ -81,6 +82,9 @@ function installHelpers() {
         const a = k * Math.PI / 8, dx = Math.cos(a), dz = Math.sin(a);
         if (W.raycast(x, z, dx, dz, r) < r - 1e-6) return 'ray ' + k;
       }
+      // A thin street prop (a 0.2 m bollard, a palm) can sit between the 16 rays: the game's own circle
+      // test over the whole reach, which also sees the lazy prop layers (Agent 5, Android run 50019197716).
+      if (W.resolveCircle && W.resolveCircle(x, z, r, 0.5).hit) return 'circle';
       return lab.nearSolid(x, z, r);
     },
     nearSolid(x, z, r) {
@@ -352,7 +356,7 @@ export const CHECKS = {
   },
 
   async 'garage stores and returns the same car and paint'({ page }) {
-    return inPage(page, () => {
+    return inPage(page, (garagePaints) => {
       const g = window.__rw, L = window.__lab;
       g.loop.stop();
       const ga = g.garages.list.find((x) => g.garages.open && x) || g.garages.list[0];
@@ -364,7 +368,8 @@ export const CHECKS = {
       const opened = g.garages.open();
       const spec = v.spec.id;
       // Repaint through the garage (a paint the car does not wear now), then store and take out.
-      const paint = (v.spec.colors || []).find((c) => c !== v.color);
+      // (a car with no factory colour list, like the 0.58.4 starter, takes the garage palette)
+      const paint = [...(v.spec.colors || []), ...garagePaints].find((c) => c !== v.color);
       const repainted = g.garages.repaint('arrived', paint);
       const stored = g.garages.store();
       L.steps(10);
@@ -377,7 +382,7 @@ export const CHECKS = {
         back.spec.id === spec && back.color === paint && repainted && repainted.ok !== false;
       return { ok, data: { garage: ga.name, offered, opened, paint, repainted: repainted && (repainted.ok ?? repainted), stored: stored.ok || stored.reason, out: out.ok || out.reason,
         spec, backSpec: back && back.spec.id, backColor: back && back.color } };
-    });
+    }, PAINT_COLORS);
   },
 
   async 'Coral Motors sells, charges and delivers the chosen paint'({ page }) {
@@ -677,7 +682,9 @@ export const CHECKS = {
     const p = await ctx.host.restart({ hardKill: true });
     const playMs = Date.now() - t0;
     await p.evaluate(installHelpers);
+    const controls = await measureControls(p);
     const r = await p.evaluate(firstMinute);
+    r.controls = controls;
     ctx.state.first60 = r;
     if (ctx.shot) await ctx.shot('first-60-end');
     const ok = r.fresh && r.movedAt !== null && r.movedAt <= 30 && r.driven > 150;
@@ -693,8 +700,9 @@ export const CHECKS = {
     const r = state.first60;
     if (!r) return { skip: 'needs the first 60 s drive' };
     // Damage is judged only when nothing was hit; sparks and fire never without a hit.
-    const ok = !r.fire && r.additiveMax === 0 && (r.contacts > 0 || r.healthLost === 0);
-    return { ok, data: { fire: r.fire, sparksWithoutContact: r.additiveMax, sparkAt: r.sparkAt, sparksAfterHits: r.hitSparks,
+    const ok = !r.fire && r.unexplainedSparks.length === 0 && (r.contacts > 0 || r.healthLost === 0);
+    return { ok, data: { fire: r.fire, unexplainedSparks: r.unexplainedSparks, playerSparkSteps: r.playerSparkSteps,
+      ambientSparksNoPlayerHit: r.additiveMax, ambientSparkAt: r.sparkAt, sparksAfterHits: r.hitSparks,
       contacts: r.contacts, contactAt: r.contactAt, healthLost: r.healthLost } };
   },
   async 'first 60 s: no invisible walls and never inside a building'({ state }) {
@@ -758,11 +766,35 @@ export function readZip(buf) {
 // streets from the spawn (steering toward the lane 12 m ahead, turning at
 // each corner onto the straightest street), drawing every 4th step.
 // Records everything the first-60 checks read.
+// Controls a new player needs, on screen and at least 40 px, measured from the browser's layout box
+// (CDP). getBoundingClientRect is wrong for CSS-zoomed controls on WebViews before Chrome 128
+// (unzoomed rects; Android Play Lab runs 49993640251 and 50019197716).
+async function measureControls(p) {
+  const bad = [];
+  let found = 0;
+  const [vw, vh] = await p.evaluate(() => [innerWidth, innerHeight]);
+  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
+    const loc = p.locator(sel).filter({ visible: true }).first();
+    const b = (await loc.count()) ? await loc.boundingBox() : null;
+    if (!b) { bad.push(name + ': missing'); continue; }
+    found++;
+    if (b.x < 0 || b.y < 0 || b.x + b.width > vw + 0.5 || b.y + b.height > vh + 0.5) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.x), Math.round(b.y), Math.round(b.width), vw, vh]));
+    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
+    const cover = await loc.evaluate((el, [x, y, nm]) => {
+      const top = document.elementFromPoint(x, y);
+      // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
+      return top && !el.contains(top) && !top.contains(el) && !(nm === 'steering' && top.classList.contains('rw-stickzone')) ? (top.className || top.tagName) : null;
+    }, [b.x + b.width / 2, b.y + b.height / 2, name]);
+    if (cover) bad.push(name + ': covered by ' + cover);
+  }
+  return { found, bad, viewport: [vw, vh] };
+}
+
 async function firstMinute() {
   const g = window.__rw, L = window.__lab, c = g.city;
   const v = g.player.vehicle;
   const out = { fresh: g.progress.score.total === 0, car: v && v.spec.id,
-    movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null,
+    movedAt: null, driven: 0, fire: false, healthLost: 0, contacts: 0, contactAt: null, additiveMax: 0, sparkAt: null, playerSparkSteps: 0, unexplainedSparks: [],
     invisible: [], inside: [], gaps: 0, camFar: 0, camMax: 0, nan: 0, frames: 0 };
   if (!v) return out;
   // Which cars the shop gives for free, and whether this car is one.
@@ -778,21 +810,6 @@ async function firstMinute() {
   const u0 = v.mesh && v.mesh.userData;
   const paint0 = u0 && u0.body && u0.body.material.color.getHex();
   out.paint = paint0;
-  // Controls a new player needs, on screen and at least 40 px.
-  const bad = [];
-  let found = 0;
-  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
-    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null);
-    if (!el) { bad.push(name + ': missing'); continue; }
-    found++;
-    const b = el.getBoundingClientRect();
-    if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.left), Math.round(b.top), Math.round(b.width), innerWidth, innerHeight]));
-    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
-    if (top && !el.contains(top) && !top.contains(el) && !(name === 'steering' && top.classList.contains('rw-stickzone'))) bad.push(name + ': covered by ' + (top.className || top.tagName));
-  }
-  out.controls = { found, bad, viewport: [innerWidth, innerHeight] };
   // The drive.
   g.loop.stop();
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, moveX: 0, moveY: 0 });
@@ -869,7 +886,15 @@ async function firstMinute() {
     if (v.onFire || v.burning) out.fire = true;
     if ((v.impact || 0) > 0) lastHit = i; // even a graze scrapes sparks
     if ((v.impact || 0) > 0.5) { out.contacts++; if (!out.contactAt) out.contactAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), near: L.nearAny(v.x, v.z, 4) }; }
-    // Sparks and fire with no contact in the last second are the defect; after a real hit (and its scrape) they are expected.
+    // The player car's own scrape sparks (render/effects.js carMoments: over 4 m/s and touching or rubbing
+    // within 0.1 s). Sparks with nothing visible to touch (no solid, no car) are the defect. The shared
+    // additive pool also holds other cars' sparks and boosts, so it is recorded only as context.
+    const now = g.time || 0;
+    if (sp > 4 && (now - v.touchT < 0.1 || now - v.rubT < 0.1) && !v.wrecked) {
+      out.playerSparkSteps++;
+      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8) &&
+        out.unexplainedSparks.length < 5) out.unexplainedSparks.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1) });
+    }
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
     if (add > 0 && i - lastHit < 60) hitSparks = Math.max(hitSparks, add);
     else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }

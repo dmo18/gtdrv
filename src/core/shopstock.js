@@ -262,7 +262,7 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
     return line;
   });
   const cur = lines.find((l) => l.picked) || null;
-  const action = { label: 'BUY', enabled: false };
+  const action = { label: 'Buy', enabled: false };
   let message = cars ? 'Pick a car, then a color' : 'Pick an outfit';
   if (cur) {
     const paintName = cars ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] + (finishIndex(finish) ? ' ' + CAR_FINISHES[finishIndex(finish)][0].toLowerCase() : '') : '';
@@ -271,14 +271,14 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
       action.enabled = !cur.on;
       message = cur.on ? 'You are wearing ' + cur.name : cars ? cur.name + paintName + ': yours, brought to the door for free' : cur.name + ' is yours';
     } else if (cars && cur.status === ST_LOCKED) {
-      action.label = 'LOCKED';
+      action.label = 'Locked';
       const g = earnedGoal(cur.id, ex, offerProgress(offer, cur.id));
       message = g && g.hint ? g.hint : cur.name + ': ' + cur.lock;
     } else if (cur.poor) {
-      action.label = 'BUY';
+      action.label = 'Buy';
       message = cars ? fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
     } else {
-      action.label = 'BUY ' + fmt(cur.price);
+      action.label = 'Buy ' + fmt(cur.price);
       action.enabled = true;
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
     }

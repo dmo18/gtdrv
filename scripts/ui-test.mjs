@@ -1685,7 +1685,7 @@ try {
   // ---- boat ----
   await page.evaluate(() => rw.touch.setMode('boat'));
   check('boat: no handbrake button', !(await page.locator('[aria-label="Handbrake"]').isVisible()));
-  check('boat: gas, exit visible', (await page.locator('[aria-label="Gas"]').isVisible()) && (await page.locator('[aria-label="Exit car"]').isVisible()));
+  check('boat: gas, exit visible', (await page.locator('[aria-label="Gas"]').isVisible()) && (await page.locator('[aria-label="Exit boat"]').isVisible()));
   const bw = await wheelBox();
   check('boat: same steering wheel', bw.vis);
   const bp = rimPt(bw, 0);

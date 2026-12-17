@@ -60,6 +60,7 @@ accent=metal if suv or muscle else trim
 bars=cfg.get('grilleBars',8 if street else 21 if suv else 3)
 assert type(bars) is int and 2<=bars<=(12 if street else 25 if suv else 5)
 bright=trim if cfg.get('blackout',False) else metal
+lampY=cfg.get('lampY')  # production head lamp centre height (auto.mjs fit), or None
 
 def unit(a):
     return a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1.e-10)
@@ -546,17 +547,10 @@ for end in [-1,1]:
             # Pickup: tall framed grille with two heavy bars, stacked lamps with a C-shaped
             # light guide, and a full-width steel bumper with a dark centre step.
             g0,g1=base+.2,top
-            band(-.6,.6,(g0+g1)/2,g1-g0,bright,.012)
-            band(-.54,.54,(g0+g1)/2,g1-g0-.07,dark,.018)
-            for y in np.linspace(g0+.12,g1-.12,6): band(-.53,.53,y,.012,trim,.022)
-            for y in [g0+(g1-g0)*.36,g0+(g1-g0)*.68]: band(-.56,.56,y,.06,bright,.03)
-            for sign in [-1,1]:
-                a,b=sorted([.62*sign,.88*sign])
-                band(a,b,top-.15,.24,dark,.014)
-                for y in [top-.09,top-.2]:
-                    band(*sorted([.65*sign,.84*sign]),y,.075,metal,.02)
-                    band(*sorted([.68*sign,.81*sign]),y,.05,light,.026,'lamps')
-                band(*sorted([.855*sign,.875*sign]),top-.15,.22,light,.03,'lamps')
+            band(-.46,.46,(g0+g1)/2,g1-g0,bright,.012)
+            band(-.4,.4,(g0+g1)/2,g1-g0-.07,dark,.018)
+            for y in np.linspace(g0+.12,g1-.12,6): band(-.39,.39,y,.012,trim,.022)
+            for y in [g0+(g1-g0)*.36,g0+(g1-g0)*.68]: band(-.42,.42,y,.06,bright,.03)
             band(-.92,.92,base+.08,.12,metal,.03)
             band(-.36,.36,base+.08,.05,dark,.036)
             for sign in [-1,1]: box([x+.035,base+.04,sign*.5],[.05,.04,.05],red)
@@ -564,16 +558,11 @@ for end in [-1,1]:
             # SUV: wide low grille with three chrome blades, a light bar that joins slim
             # corner headlamps, and a body-colour bumper over a dark intake and skid plate.
             g0,g1=base+.27,top-.08
-            band(-.62,.62,(g0+g1)/2,g1-g0,bright,.012)
-            band(-.58,.58,(g0+g1)/2,g1-g0-.05,dark,.018)
-            for y in np.linspace(g0+.08,g1-.08,3): band(-.58,.58,y,.045,bright,.026)
+            band(-.46,.46,(g0+g1)/2,g1-g0,bright,.012)
+            band(-.42,.42,(g0+g1)/2,g1-g0-.05,dark,.018)
+            for y in np.linspace(g0+.08,g1-.08,3): band(-.42,.42,y,.045,bright,.026)
             band(-.07,.07,(g0+g1)/2,.09,trim,.032)
-            band(-.86,.86,top-.035,.022,light,.03,'lamps')
             for sign in [-1,1]:
-                a,b=sorted([.63*sign,.89*sign])
-                band(a,b,top-.1,.12,dark,.014)
-                band(*sorted([.66*sign,.86*sign]),top-.1,.075,metal,.02)
-                band(*sorted([.7*sign,.82*sign]),top-.1,.045,light,.026,'lamps')
                 panel([(z,base+.15,base+.2) for z in np.linspace(*sorted([.68*sign,.8*sign]),5)],light,.02,'lamps')
             band(-.6,.6,base+.12,.13,dark,.02)
             band(-.32,.32,base+.04,.05,metal,.024)
@@ -621,10 +610,11 @@ for end in [-1,1]:
         if fascia=='executive':
             # Wide, low horizontal grille under a chrome light bar (no upright radiator).
             g0,g1=base+.2,base+.44
-            band(-.64,.64,(g0+g1)/2,g1-g0,metal,.034)
-            band(-.61,.61,(g0+g1)/2,g1-g0-.035,dark,.04)
-            for y in np.linspace(g0+.05,g1-.05,4): band(-.6,.6,y,.016,metal,.044)
-            band(-.84,.84,top-.03,.02,metal,.03)
+            band(-.42,.42,(g0+g1)/2,g1-g0,metal,.034)
+            band(-.39,.39,(g0+g1)/2,g1-g0-.035,dark,.04)
+            for y in np.linspace(g0+.05,g1-.05,4): band(-.38,.38,y,.016,metal,.044)
+            # Chrome bar over the grille, ending at the head lamps.
+            band(-.43,.43,top-.03,.02,metal,.03)
         elif fascia=='hatch':
             band(-.3,.3,top-.1,.05,dark,.034)
             panel([(z,base+.06,base+.3-.12*abs(z)) for z in np.linspace(-.62,.62,13)],dark,.034)
@@ -647,10 +637,35 @@ for end in [-1,1]:
             for center in [.55,.747]:
                 for rad,lift,mat in [(.098,.021,metal),(.087,.023,trim),(.07,.026,light)]:
                     panel([(side*center+rad*math.sin(t),h-.083-rad*math.cos(t),h-.083+rad*math.cos(t)) for t in np.linspace(-1.56,1.56,19)],mat,lift,'lamps' if mat==light else 'body')
+        elif front:
+            # Shared head lamp unit: polished bezel, dark housing, silver reflector,
+            # a lit signature strip along the top and two projector lenses, so the
+            # lamp reads as a finished light in daylight. Its centre follows the
+            # production lamp line (lampY) and stays under the nose top.
+            z0,z1=(.5,.8) if suv else (.45,.76)
+            hgt=(.15 if bedFloor is not None else .13) if suv else .1
+            slope=.06 if sports else 0
+            yc=lampY if lampY is not None else h-(.1 if suv else .108 if sports else .064)
+            lim=min(hood(x,zz*fk) for zz in np.linspace(z0,z1,5))-hgt/2-slope*(z1-z0)-.016
+            yc=max(base+.2+hgt/2,min(yc,lim))
+            def at(z): return yc+slope*(z-(z0+z1)/2)
+            def lampPart(a,b,grow,mat,lift,dst='body'):
+                panel([(side*z,at(z)-hgt/2-grow,at(z)+hgt/2+grow) for z in (np.linspace(a,b,10) if side>0 else np.linspace(b,a,10))],mat,lift,dst)
+            lampPart(z0-.014,z1+.014,.014,bright,.012)
+            lampPart(z0,z1,0,dark,.016)
+            lampPart(z0+.012,z1-.012,-.014,metal,.018)
+            panel([(side*z,at(z)+hgt/2-.03,at(z)+hgt/2-.012) for z in (np.linspace(z0+.016,z1-.016,10) if side>0 else np.linspace(z1-.016,z0+.016,10))],light,.023,'lamps')
+            rad=min(.05,hgt*.34)
+            for share in (.3,.72):
+                cz=z0+(z1-z0)*share; cy=at(cz)-.01
+                def ring(radius,d):
+                    return [face(side*(cz+radius*math.cos(t)),cy+radius*math.sin(t),d) for t in np.linspace(0,math.tau,21)]
+                grid([ring(rad+.008,.019),ring(rad,.022)],metal,side>0)
+                grid([ring(rad,.022),ring(rad*.55,.026),ring(0,.027)],light,side>0,'lamps')
         else:
-            z0,z1=(.523,.872) if front and suv else ((.34,.783) if front else (.18,.814))
-            mid=h-(.108 if front and sports else .064 if front else .086)
-            slope=.135 if front and sports else .015
+            z0,z1=.18,.814
+            mid=h-.086
+            slope=.015
             start,stop=sorted([side*z0,side*z1])
             for delta,thick,mat,lift in [(0,.119,dark,.016),(.031,.021,light,.024),(-.022,.013,light,.024)]:
                 band(start,stop,mid+delta+(slope*(z1-z0) if side<0 else 0),thick,mat,lift,'lamps' if mat==light else 'body',slope*side)
@@ -671,12 +686,16 @@ width=W*cfg['roofWidth']
 # Glass base width as a share of the body: a van's load sides stand nearly flush.
 glassBase=cfg.get('glassBase',.87)
 assert .8<=glassBase<=.98
-def canopy(t):
+def rise(t):
+    # 0 at the glass base, 1 at the roof.
     x=rear+(screen-rear)*t
     u=min(1,(x-rear)/(back-rear),(screen-x)/(screen-front))
-    f=math.sin(u*math.pi*.5) if not suv else 1-(1-u)**1.32
     if tuned:
-        f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
+        return u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
+    return math.sin(u*math.pi*.5) if not suv else 1-(1-u)**1.32
+def canopy(t):
+    x=rear+(screen-rear)*t
+    f=rise(t)
     height=hood(x,0)-.035
     # A load body's roof follows the body's plan at the tail instead of overhanging it.
     w=min(width,half(x)*glassBase) if blind is not None or cargo else width
@@ -696,7 +715,10 @@ for i,t in enumerate(times[1:]):
     t0=times[i]
     x,h,w=canopy((t+t0)/2)
     # A panel van's tail (behind blind) is closed sheet metal too.
-    roof=back<=x<=front or (blind is not None and x<blind)
+    # Where the windscreen or back light has flattened into the roof (rise over
+    # 0.97) it is the painted roof header, not glass: otherwise the roof read as a
+    # glass panel from every raised camera (owner playtest, v0.58).
+    roof=back<=x<=front or (blind is not None and x<blind) or rise((t+t0)/2)>.97
     mat=(trim if kit else paint) if roof else glass
     edgeWidth=.94 if tuned and not roof else 1
     grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')

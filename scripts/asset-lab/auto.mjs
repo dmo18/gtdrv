@@ -61,6 +61,8 @@ export function recipe(key,id,i,seed,title,scale=1,fit=null){
   if(fit&&!fit.dimsOnly){
     c.belt=fit.belt; c.sill=fit.sill;
     // The generator's hood rides about 0.11 m above its belt; drop it to the production hood.
+    // Production head lamp line (profile.mjs); the generator keeps it below the hood.
+    if(fit.headLamp!=null) c.lampY=fit.headLamp;
     c.noseDrop=fit.hood>c.belt-.3?Math.round(Math.min(.2,Math.max(0,c.belt+.11-fit.hood))*1000)/1000:0;
     // A pickup bed floor stays above the tyres on this chassis.
     if(typeof c.accessories?.bed==='number'){

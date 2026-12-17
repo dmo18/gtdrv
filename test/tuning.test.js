@@ -149,15 +149,15 @@ test('tuning: buying levels and kit parts, refunds none, a level bought stays bo
   assert.ok(fit(t, 'spoiler', 0, spend).ok && fit(t, 'spoiler', 2, spend).charged === 0);
   // The view: the button and the figures before and after.
   const v = statView(VEHICLE_SPECS.sedan, t, 'engine', 3, 1e9);
-  assert.equal(v.action.label, 'BUY 15,000');
+  assert.equal(v.action.label, 'Buy 15,000');
   assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 3, pts).action.enabled, false, 'short of points');
   assert.ok(v.action.enabled);
   assert.equal(v.rows[0].label, 'Power');
   assert.ok(v.rows.every((row) => row.better >= 0), 'more engine is never worse');
   assert.ok(v.rows.some((row) => row.better > 0));
-  assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 2, pts).action.label, 'FITTED');
+  assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 2, pts).action.label, 'Fitted');
   assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 5, 0).action.enabled, false);
-  assert.equal(kitView(t, 'bumper', 1, pts).action.label, 'BUY 4,000');
+  assert.equal(kitView(t, 'bumper', 1, pts).action.label, 'Buy 4,000');
   assert.ok(!isDefaultTune(t));
 });
 

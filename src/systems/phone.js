@@ -381,7 +381,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     body = mk('div', 'rw-ph-body', screen);
     const finder = mk('div', 'rw-ph-finder', panel);
     for (let i = 0; i < 4; i++) mk('em', '', finder);
-    btn('rw-ph-fb rw-ph-fback', finder, 'BACK', 'Back to the phone', goBack);
+    btn('rw-ph-fb rw-ph-fback', finder, 'Back', 'Back to the phone', goBack);
     zoomBtn = btn('rw-ph-fb rw-ph-zoom', finder, '1x', 'Zoom', () => { setZoom(nextZoom(zoom, game.rewards ? game.rewards.zoomMax() : undefined)); dirty = true; paint(); });
     btn('rw-ph-fb rw-ph-shut', finder, '', 'Take photo', () => shoot());
     galBtn = btn('rw-ph-fb rw-ph-gal', finder, 'PHOTOS', 'Photos', () => { if (openGallery(state)) { setZoom(1); dirty = true; paint(); } });
@@ -414,7 +414,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     const d = mk('div', '', el);
     mk('b', '', d, lead + row.name);
     mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
-    btn('rw-ph-btn rw-ph-route', el, 'ROUTE', 'Route to ' + row.name + ', ' + row.distance, () => routeShop(row.id));
+    btn('rw-ph-btn rw-ph-route', el, 'Route', 'Route to ' + row.name + ', ' + row.distance, () => routeShop(row.id));
   }
   function paintShops() {
     const pins = game.interiors && game.interiors.pins ? game.interiors.pins : [];
@@ -427,7 +427,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
       const d = mk('div', '', el);
       mk('b', '', d, row.name);
       mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
-      btn('rw-ph-btn rw-ph-route', el, 'ROUTE', 'Route to ' + row.name, () => routeShop(row.id));
+      btn('rw-ph-btn rw-ph-route', el, 'Route', 'Route to ' + row.name, () => routeShop(row.id));
     }
   }
   function paintJobs() {

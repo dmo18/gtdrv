@@ -295,3 +295,21 @@ test('hero layer: leans into turns and pushes off, dips on a landing, looks arou
   assert.equal(o.hipYaw, 0);
   assert.equal(o.bank, 0);
 });
+
+test('each walker has its own gait, the same every run, within natural limits', async () => {
+  const { gaitOf, gaitLayer } = await import('../src/core/pedanim.js');
+  assert.deepEqual(gaitOf(0.37), gaitOf(0.37));
+  const swings = new Set();
+  for (let i = 0; i < 40; i++) {
+    const g = gaitOf(i / 40);
+    swings.add(g.swing.toFixed(2));
+    const o = gaitLayer(g, 1.1, walkClip(1.1, makePose()));
+    for (const k of POSE_KEYS) assert.ok(Number.isFinite(o[k]), k);
+    assert.ok(Math.abs(o.armL) < 0.6 && Math.abs(o.lean) < 0.12 && Math.abs(o.roll) < 0.07, 'no extreme pose');
+  }
+  assert.ok(swings.size > 25, 'arm swing differs between walkers');
+  // Two walkers on the same step now look different.
+  const a = poseOf(Object.assign(makeAnim(0.1), { move: 1, phase: 1 }), makePose());
+  const b = poseOf(Object.assign(makeAnim(0.6), { move: 1, phase: 1 }), makePose());
+  assert.notEqual(a.armL.toFixed(3), b.armL.toFixed(3));
+});

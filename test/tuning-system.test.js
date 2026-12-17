@@ -3,6 +3,7 @@
 // fits parts through the wallet, previews a kit without fitting it, keeps
 // the pause, and the save keeps it.
 import test from 'node:test';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, BRAND_BASE, paintName } from '../src/core/custom.js';
 import assert from 'node:assert/strict';
 import { createTuning } from '../src/systems/tuning.js';
 import { createCustom } from '../src/systems/custom.js';
@@ -50,7 +51,7 @@ test('tuning system: no car, no screen; in a car it opens, pauses and closes aga
   assert.equal(view.car, VEHICLE_SPECS.sedan.label);
   assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'finish', 'wheels']);
   assert.equal(view.detail.kind, 'level');
-  assert.equal(view.detail.action.label, 'FITTED');
+  assert.equal(view.detail.action.label, 'Fitted');
   assert.ok(game.tuning.pauseKey(), 'the pause key closes it');
   assert.ok(!game.paused && !game.tuning.isOpen);
   // Service vehicles are not tuned.
@@ -69,7 +70,7 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   game.tuning.setDraft(3);
   let d = game.tuning.view().detail;
   assert.equal(d.draft, 3);
-  assert.equal(d.action.label, 'BUY ' + (LEVEL_PRICES[1] + LEVEL_PRICES[2] + LEVEL_PRICES[3]).toLocaleString('en-US'));
+  assert.equal(d.action.label, 'Buy ' + (LEVEL_PRICES[1] + LEVEL_PRICES[2] + LEVEL_PRICES[3]).toLocaleString('en-US'));
   assert.ok(d.rows.length >= 2 && d.rows[0].before !== d.rows[0].after, 'before and after');
   assert.equal(v.spec, VEHICLE_SPECS.sedan, 'a preview changes nothing');
   assert.ok(game.tuning.fit().ok);
@@ -78,7 +79,7 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   assert.ok(v.spec.power > VEHICLE_SPECS.sedan.power);
   assert.equal(game.progress.loop.tunes.sedan.lv.engine, 3);
   d = game.tuning.view().detail;
-  assert.equal(d.action.label, 'FITTED');
+  assert.equal(d.action.label, 'Fitted');
   // The kit: a preview puts the wing on the mesh; closing without buying takes it off.
   game.tuning.pick('spoiler');
   game.tuning.setDraft(2);
@@ -118,6 +119,14 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   game.tuning.setDraft(3);
   assert.equal(game.custom.lookFor('sedan').paint, 2);
   assert.equal(game.wallet.balance, b1);
+  // A brand paint is free and named; a story paint has a name too (the
+  // screen read PAINTS[i] and broke on one).
+  game.tuning.setDraft(BRAND_BASE + 1);
+  assert.equal(game.custom.lookFor('sedan').paint, BRAND_BASE);
+  assert.equal(game.tuning.view().detail.state, 'Fitted: ' + BRAND_PAINTS[0][0]);
+  assert.ok(game.tuning.view().detail.options[PAINTS.length + 1].locked, 'a story paint not handed over is locked');
+  assert.equal(paintName(PAINTS.length), STORY_PAINTS[0][0], 'a story paint has a name (the screen read PAINTS[16] and broke)');
+  game.tuning.setDraft(3);
   game.tuning.pick('wheels');
   assert.ok(game.tuning.view().detail.options.some((o) => o.locked), 'the medal wheel stays locked');
 });

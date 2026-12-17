@@ -36,6 +36,11 @@ export const DECALS = [['None', -1, 0], ['Twin white', 0xf2f2f0, 1], ['Twin blac
 // story hands them over ([name, color, reward id]). Their look index follows
 // the free paints (PAINTS.length + j), so every saved look reads as before.
 export const STORY_PAINTS = [['Varga Special', 0xc4361c, 'look-varga'], ['Tide gold', 0xd9a520, 'car-bigtide']];
+// Palmjacked's own colors (brand kit tokens: coral, turquoise, deep purple,
+// seafoam, sunset gold), free from the start. Their look index follows the
+// story paints (PAINTS.length + STORY_PAINTS.length + j), so saves stay valid.
+export const BRAND_PAINTS = [['Coral', 0xff5e5b], ['Turquoise', 0x19c3c0], ['Deep purple', 0x2b1550], ['Seafoam', 0x8fd9c0], ['Sunset gold', 0xffb238]];
+export const BRAND_BASE = PAINTS.length + STORY_PAINTS.length;
 // Medal locked options a story reward also opens: { key: { index: reward id } }.
 export const STORY_OPENS = { finish: { 5: 'look-chrome' }, wheels: { 5: 'look-goldwheels' } };
 export const LOOK_KEYS = ['paint', 'finish', 'wheels', 'tint', 'decal'];
@@ -50,7 +55,7 @@ export function lookOfKey(k) {
   const i = +parts[2];
   return parts.length === 3 && Object.hasOwn(LOOK_BUY, parts[1]) && LOOK_BUY[parts[1]].includes(i) ? [parts[1], i] : null;
 }
-const SIZE = { paint: PAINTS.length + STORY_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
+const SIZE = { paint: BRAND_BASE + BRAND_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
 export const LOOK_SIZE = SIZE;
 export const MAX_LOOKS = 40; // vehicle classes with a saved look
 
@@ -67,14 +72,22 @@ export function unlocked(key, i, medals = 0, golds = 0, has = null) {
     || (Object.hasOwn(LOOK_BUY, key) && LOOK_BUY[key].includes(i) && has(lookKey(key, i))));
   if (key === 'finish') return !!FINISHES[i] && ((medals >= FINISHES[i][5] && golds >= FINISHES[i][6]) || !!story);
   if (key === 'wheels') return !!WHEELS[i] && (medals >= WHEELS[i][2] || !!story);
-  if (key === 'paint' && i >= PAINTS.length) return i < SIZE.paint && !!has && !!has(STORY_PAINTS[i - PAINTS.length][2]);
+  if (key === 'paint' && i >= BRAND_BASE) return i < SIZE.paint;
+  if (key === 'paint' && i >= PAINTS.length) return !!has && !!has(STORY_PAINTS[i - PAINTS.length][2]);
   return i >= (key === 'paint' ? -1 : 0) && i < SIZE[key];
 }
 /** The color of paint option `i` (a free or a story paint), or -1 for stock or a bad index. */
 export function paintRgb(i) {
   if (!Number.isInteger(i) || i < 0) return -1;
-  if (i < PAINTS.length) return PAINTS[i][1];
-  return i < SIZE.paint ? STORY_PAINTS[i - PAINTS.length][1] : -1;
+  const p = PAINT_LIST[i];
+  return p ? p[1] : -1;
+}
+/** Every paint option in look-index order: [name, color] (free, story, brand). */
+export const PAINT_LIST = Object.freeze([...PAINTS, ...STORY_PAINTS.map((p) => [p[0], p[1]]), ...BRAND_PAINTS]);
+/** The name of paint option `i`, 'Stock' for -1 or a bad index. */
+export function paintName(i) {
+  const p = Number.isInteger(i) ? PAINT_LIST[i] : null;
+  return p ? p[0] : 'Stock';
 }
 // What a locked option needs, as the menu says it.
 export function lockText(key, i) {

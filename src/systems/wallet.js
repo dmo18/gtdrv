@@ -9,7 +9,7 @@
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist, and only when it is first opened.
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
-import { ensureUiTokens, UI_ICON } from '../ui/tokens.js';
+import { ensureUiTokens, UI_ICON, backButton } from '../ui/tokens.js';
 import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn, spend, grantOwned, VIDEO_UNLOCK } from '../core/wallet.js';
 import { offerFor } from '../core/offers.js';
 import { createRewardLedger, watchForReward, AD_OFF } from '../core/rewarded.js';
@@ -170,7 +170,7 @@ export function createWallet(game, uiRoot) {
       const text = state + (locked && price > b ? '!' : '');
       if (it.text !== text) {
         it.text = text;
-        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>BUY</u>' : '') + (WEAPONS[id].driveBy ? '<i>' + CAR_SVG + '</i>' : '');
+        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>Buy</u>' : '') + (WEAPONS[id].driveBy ? '<i>' + CAR_SVG + '</i>' : '');
       }
     }
     const lockedPick = !!picked && weaponLocked(picked);
@@ -234,9 +234,9 @@ export function createWallet(game, uiRoot) {
     const key = mk('p', 'rw-shop-key', side);
     key.innerHTML = CAR_SVG;
     mk('span', '', key, 'Also fires from a car or boat');
-    const closeBtn = mk('button', 'rw-shop-btn rw-shop-close rw-ui-btn', side, 'CLOSE');
-    closeBtn.type = 'button';
-    closeBtn.addEventListener('click', close);
+    // Back is first in the head, as in every panel (it was CLOSE under the list).
+    const closeBtn = backButton(document, head, 'Back', close, 'Back: close the weapons shop');
+    closeBtn.classList.add('rw-shop-close');
     // Touches on the panel never reach the game controls under it.
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
     return true;
