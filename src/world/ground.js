@@ -108,6 +108,25 @@ export function createGround(city) {
     const o = 6 * k;
     ER[o] = ax[k]; ER[o + 1] = az[k]; ER[o + 2] = ux[k]; ER[o + 3] = uz[k]; ER[o + 4] = len[k]; ER[o + 5] = reach[k];
   }
+  // Per edge numbers geoSurface reads on every edge near a point, as typed
+  // arrays (campaign 3, Agent 8: each call of walkOf, medianBand, curbsAt or
+  // supAt that the optimizer leaves out of line boxes its numbers, about 600
+  // bytes of garbage a surface ask, 15 KB a drawn frame on South Beach).
+  // The same values as those helpers: curb lateral offsets without a taper
+  // (COFF +- CHW, as curbsAt adds them), sidewalk and median widths.
+  const COFF = new Float64Array(NE), CHW = new Float64Array(NE), ELEN = new Float64Array(NE);
+  const WALK = new Float64Array(NE), WALKL = new Float64Array(NE), MEDB = new Float64Array(NE);
+  if (geo) {
+    for (let k = 0; k < NE; k++) {
+      const e = edges[k];
+      COFF[k] = (e.off || 0) + (geo.eoff ? geo.eoff[e.id] : 0);
+      CHW[k] = e.width / 2;
+      ELEN[k] = e.length;
+      WALK[k] = walkOf(e);
+      WALKL[k] = walkLeftOf(e);
+      MEDB[k] = medianBand(e);
+    }
+  }
   const scratch = [];
   const segD2 = (px, pz, k) => {
     let t = (px - ax[k]) * ux[k] + (pz - az[k]) * uz[k];
@@ -219,8 +238,12 @@ export function createGround(city) {
       const d0 = geo.jEnd[qa] >= 0 ? 0 : geo.trim[qa] + geo.miter[qa] * s;
       const d1 = geo.jEnd[qb] >= 0 ? len[k] : len[k] - geo.trim[qb] + geo.miter[qb] * s;
       if (d < d0 || d > d1) continue;
-      const C = curbsAt(geo, e, d);
-      const cl = C.l, cr = C.r;
+      // (curbsAt, in line where no taper applies: same sums, same values.)
+      let cl = COFF[k] - CHW[k], cr = COFF[k] + CHW[k];
+      if ((geo.taper[qa] > 0 && d < geo.taper[qa]) || (geo.taper[qb] > 0 && d > ELEN[k] - geo.taper[qb])) {
+        const C = curbsAt(geo, e, d);
+        cl = C.l; cr = C.r;
+      }
       if (s >= cl && s <= cr) return 1;
       // At a crop turnaround without corner pads, the raised sidewalk
       // stops at the strip mouth. Keep the road through the turnaround.
@@ -230,8 +253,9 @@ export function createGround(city) {
         // A gap to a facing strip under GAP_MAX: asphalt (gapAt).
         const g = gapAt(k, 0, d);
         if (g > 0) { if (s <= cr + g) return 1; continue; }
-        const wr = walkOf(e), back = cr + wr;
-        if (supAt(geo, e, 0, d)) continue;
+        const wr = WALK[k], back = cr + wr;
+        // (supAt in line.)
+        if (d < geo.sup[4 * k] || d > ELEN[k] - geo.sup[4 * k + 2]) continue;
         // (A side with no sidewalk gets no raised fill either: a narrow
         // gap beside a bare curb is the net's, flat asphalt.)
         if (s <= back || (fills && wr > 0 && (s <= back + fillAt(k, 0, d) || (fills !== 1 && closes(k, x, z, s - back, 1, fills === true ? 2 : 1))))) side = true;
@@ -239,9 +263,9 @@ export function createGround(city) {
       }
       const gl = gapAt(k, 1, d);
       if (gl > 0) { if (s >= cl - gl) return 1; continue; }
-      if (supAt(geo, e, 1, d)) continue;
-      const m = medianBand(e) > 0;
-      const wl = m ? medianAt(city, e, d, cl) : walkLeftOf(e), back = cl - wl;
+      if (d < geo.sup[4 * k + 1] || d > ELEN[k] - geo.sup[4 * k + 3]) continue;
+      const m = MEDB[k] > 0;
+      const wl = m ? medianAt(city, e, d, cl) : WALKL[k], back = cl - wl;
       if (s >= back) { if (m) median = true; else side = true; } else if (fills && wl > 0 && (s >= back - fillAt(k, 1, d) || (fills !== 1 && closes(k, x, z, back - s, -1, fills === true ? 2 : 1)))) side = true;
     }
     return median ? 3 : side ? 2 : 0;
@@ -574,13 +598,38 @@ export function createGround(city) {
   const NET_BITS = 15;
   const netTable = () => ({ qx: new Int32Array(1 << NET_BITS), qz: new Int32Array(1 << NET_BITS), v: new Int8Array(1 << NET_BITS).fill(-1) });
   const netCache = netTable(), netCache1 = netTable();
+  // baseSurface at the net's probe points. The probes of a lattice point
+  // along x and z land on the 1/8 m lattice, and its neighbors' probes
+  // land on the same points (up to 16 times over), so those answers are
+  // kept: exact points only (x and z whole eighths), the same answer.
+  const BL_BITS = 16;
+  const blX = new Int32Array(1 << BL_BITS), blZ = new Int32Array(1 << BL_BITS), blV = new Int8Array(1 << BL_BITS).fill(-1);
+  function baseLat(x, z) {
+    const kx = x * 8, kz = z * 8;
+    if ((kx | 0) !== kx || (kz | 0) !== kz) return baseSurface(x, z);
+    const slot = (Math.imul(kx, 0x9e3779b1) ^ Math.imul(kz, 0x7feb352d)) >>> (32 - BL_BITS);
+    if (blV[slot] >= 0 && blX[slot] === kx && blZ[slot] === kz) return blV[slot];
+    const v = baseSurface(x, z);
+    blX[slot] = kx; blZ[slot] = kz; blV[slot] = v;
+    return v;
+  }
   // Two rounds: the second sees what the first filled, so a fill never
   // leaves a new narrow strip beside itself.
-  const net1 = (x, z) => baseSurface(x, z) || netRound(x, z, netCache1, baseSurface);
-  function netAt(x, z) {
-    return netRound(x, z, netCache, net1);
+  function net1(x, z) {
+    return baseLat(x, z) || netRound(x, z, netCache1, 0);
   }
-  function netRound(x, z, cache, probe) {
+  function netAt(x, z) {
+    return netRound(x, z, netCache, 1);
+  }
+  // (Round `second` probes with net1, the first with baseSurface; the
+  // point goes in through NQ, as GQ above.)
+  const NQ = new Float64Array(2);
+  function netRound(x, z, cache, second) {
+    NQ[0] = x; NQ[1] = z;
+    return netRoundQ(cache, second);
+  }
+  function netRoundQ(cache, second) {
+    let x = NQ[0], z = NQ[1];
     const qx = Math.round(x / NET_STEP), qz = Math.round(z / NET_STEP);
     // (A point off the int32 range is worked out every time.)
     const keyed = (qx | 0) === qx && (qz | 0) === qz;
@@ -590,19 +639,19 @@ export function createGround(city) {
     // whatever point of the cell asked first.
     x = qx * NET_STEP;
     z = qz * NET_STEP;
-    let out = probe === baseSurface ? 0 : probe(x, z);
+    let out = second ? net1(x, z) : 0;
     // (A pair with road on one side settles it; a raised pair is kept
     // unless another direction finds road.)
     for (let q = 0, raised = !out; q < 8 && (!out || (raised && out !== 1)); q += 2) {
       const ux2 = NET_DIRS[q], uz2 = NET_DIRS[q + 1];
       let a = 0, sa = 0;
       for (let g = NET_STEP / 2; g <= NET_MAX; g += NET_STEP / 2) {
-        sa = probe(x + ux2 * g, z + uz2 * g);
+        sa = second ? net1(x + ux2 * g, z + uz2 * g) : baseLat(x + ux2 * g, z + uz2 * g);
         if (sa) { a = g; break; }
       }
       if (!a) continue;
       for (let g = NET_STEP / 2; a + g <= NET_MAX + 1e-9; g += NET_STEP / 2) {
-        const sb = probe(x - ux2 * g, z - uz2 * g);
+        const sb = second ? net1(x - ux2 * g, z - uz2 * g) : baseLat(x - ux2 * g, z - uz2 * g);
         // Flat road ground where road lies on either side; between two
         // raised sides (sidewalk or median each way) raised sidewalk, one
         // island, not a slot 15 cm deep (render/citymesh.js netRoads
@@ -714,7 +763,7 @@ export function createGround(city) {
   // net1 when it is cheap (road space there, or the point already worked
   // out), else -1: spares a generator for most probes.
   function net1Try(x, z) {
-    const b = baseSurface(x, z);
+    const b = baseLat(x, z);
     if (b) return b;
     const c = netCache1;
     const qx = Math.round(x / NET_STEP), qz = Math.round(z / NET_STEP);
@@ -723,7 +772,7 @@ export function createGround(city) {
     return c.v[slot] >= 0 && c.qx[slot] === qx && c.qz[slot] === qz ? c.v[slot] : -1;
   }
   function* net1Job(x, z, over) {
-    const b = baseSurface(x, z);
+    const b = baseLat(x, z);
     if (b) return b;
     const c = netCache1;
     const qx = Math.round(x / NET_STEP), qz = Math.round(z / NET_STEP);
@@ -738,13 +787,13 @@ export function createGround(city) {
       let a = 0, sa = 0;
       for (let g = NET_STEP / 2; g <= NET_MAX; g += NET_STEP / 2) {
         if (stop(over)) yield 'net';
-        sa = baseSurface(x + ux2 * g, z + uz2 * g);
+        sa = baseLat(x + ux2 * g, z + uz2 * g);
         if (sa) { a = g; break; }
       }
       if (!a) continue;
       for (let g = NET_STEP / 2; a + g <= NET_MAX + 1e-9; g += NET_STEP / 2) {
         if (stop(over)) yield 'net';
-        const sb = baseSurface(x - ux2 * g, z - uz2 * g);
+        const sb = baseLat(x - ux2 * g, z - uz2 * g);
         if (sb) { out = sa === 1 || sb === 1 ? 1 : 2; break; }
       }
     }

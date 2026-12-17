@@ -83,12 +83,60 @@ function drawFace(g, m, s) {
     g.stroke();
   }
   if (m.text) {
+    const px = r >= 12 ? 12 : r >= 8 ? 9 : 7;
+    if (drawTextSprite(g, textSprite(m.text, px, 900, 'system-ui, sans-serif', '#1a120d'), 0, 0.5)) return;
     g.fillStyle = '#1a120d';
-    g.font = r >= 12 ? '900 12px system-ui, sans-serif' : r >= 8 ? '900 9px system-ui, sans-serif' : '900 7px system-ui, sans-serif';
+    g.font = `900 ${px}px system-ui, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(m.text, 0, 0.5);
   }
+}
+// Map text (a pin's letter or number, the N, a landmark name) drawn once on
+// a small detached canvas and reused. Setting font on the on-screen map
+// canvas made Chrome recompute the page's style mid-frame (after the HUD's
+// DOM writes): the hottest line of the minimap in the 0.58.25 profile at 4x
+// CPU. Drawn at 2x for sharp text; null without a DOM (node tests).
+const FACE_TEXT_SCALE = 2;
+const textSprites = new Map();
+function textSprite(text, px, weight, family, fill, edge) {
+  const key = text + '|' + px + '|' + weight + '|' + family + '|' + fill + '|' + (edge || '');
+  let c = textSprites.get(key);
+  if (c !== undefined) return c;
+  c = null;
+  if (typeof document !== 'undefined' && document.createElement) {
+    const k = document.createElement('canvas');
+    const g = k && k.getContext ? k.getContext('2d') : null;
+    if (g && g.measureText) {
+      const S = FACE_TEXT_SCALE, pad = (edge ? 3 : 1) * S;
+      const font = `${weight} ${px * S}px ${family}`;
+      g.font = font;
+      k.width = Math.ceil(g.measureText(text).width) + 2 * pad;
+      k.height = Math.ceil(px * 1.5 * S) + 2 * pad;
+      g.font = font; // a resize resets the state
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      if (edge) {
+        g.lineJoin = 'round';
+        g.lineWidth = 3 * S;
+        g.strokeStyle = edge;
+        g.strokeText(text, k.width / 2, k.height / 2);
+      }
+      g.fillStyle = fill;
+      g.fillText(text, k.width / 2, k.height / 2);
+      c = k;
+    }
+  }
+  if (textSprites.size >= 256) textSprites.clear();
+  textSprites.set(key, c);
+  return c;
+}
+// Draws a text sprite centered on (x, y) in the context's current transform; false without one.
+function drawTextSprite(g, c, x, y) {
+  if (!c) return false;
+  const S = FACE_TEXT_SCALE;
+  g.drawImage(c, x - c.width / (2 * S), y - c.height / (2 * S), c.width / S, c.height / S);
+  return true;
 }
 const LABEL_ZOOM = 2; // full-map zoom at which marker labels appear
 export const SHOP_MERGE_PX = 30; // shop pins nearer than this on the full map are drawn as one
@@ -416,6 +464,8 @@ export function createMinimap(canvas, mapRenderer) {
       }
       if (best >= 0 && s.zoomMeters <= LANDMARK_NAME_ZOOM) {
         project(lms[best].x - s.x, lms[best].z - s.z);
+        // Centered 5 px below the dot, as the 'top' baseline text was (9 px text: its middle 4.5 px lower).
+        if (!drawTextSprite(ctx, textSprite(lms[best].name, 9, 700, 'system-ui, sans-serif', '#fff6d6', 'rgba(14, 26, 32, 0.9)'), px, py + 5 + 5.5)) {
         ctx.font = '700 9px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -425,6 +475,7 @@ export function createMinimap(canvas, mapRenderer) {
         ctx.fillStyle = '#fff6d6';
         ctx.strokeText(lms[best].name, px, py + 5);
         ctx.fillText(lms[best].name, px, py + 5);
+        }
       }
     }
     const blips = s.blips;
@@ -502,11 +553,13 @@ export function createMinimap(canvas, mapRenderer) {
     ctx.arc(nx, ny, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('N', nx, ny + 0.5);
+    if (!drawTextSprite(ctx, textSprite('N', 11, 'bold', 'sans-serif', '#fff'), nx, ny + 0.5)) {
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('N', nx, ny + 0.5);
+    }
 
     // Player arrow (pointing up heading-up; along the heading north-up).
     if (s.northUp) {

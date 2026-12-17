@@ -1522,8 +1522,9 @@ export function createMenu(root, game, economy) {
     medals.hint_steer = 'bronze';
     commit();
     const id = settings().steering || 'wheel';
-    const name = id.charAt(0).toUpperCase() + id.slice(1);
-    if (game.hud && game.hud.toast) game.hud.toast(name + ' steering (see Settings)', 4, 'info');
+    // Plain words for a new player (first-player QA: "Wheel steering (see Settings)" was jargon).
+    const how = { wheel: 'Drag the wheel to steer', buttons: 'Hold the arrows to steer', tilt: 'Tilt your phone to steer', slider: 'Slide your thumb on the pad to steer' }[id] || 'Drag the wheel to steer';
+    if (game.hud && game.hud.toast) game.hud.toast(how + '. Other ways in Settings.', 4, 'info');
     return true;
   }
   function maybeAskSteering() {

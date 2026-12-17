@@ -4,25 +4,31 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 20:50 UTC (campaign 3, acceleration window
+**Last updated:** 2026-12-17 21:50 UTC (campaign 3, acceleration window
 19:10 to 23:10 UTC). Updated by: integration owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: 0.58.25 (`ce4dfac`) at 20:48 UTC. 0.58.28 (`0cf654c`,
-  run 50146131164) waited 35+ min for runners; GitHub runner queue is the
-  bottleneck.
-- Publishing next: **0.58.29**: controls light up instantly (PR 189),
-  invisible parked cars fixed (PR 196), render savings (PR 192),
-  `?audio=interactive` option (PR 195), V6 category tooling and lab
-  designs (PR 194, 198, lab only), feel bench (PR 199). test:ci 2504 pass
-  plus a spelling fix in docs/STATUS.md; smoke ok.
-- After each publish the `record` job pushes a bot commit to the default
-  branch: fetch and merge it before the next push.
+- Last verified live: **0.58.28** (`0cf654c`) at 21:23 UTC. release/last.json
+  recorded automatically (bot commit 30b0e6a): the record job works.
+- 0.58.29 (`dfeb7e2`) run 50153007147 stayed pending for 70 min; 0.58.30
+  supersedes it.
+- 0.58.29 (`dfeb7e2`) publishing at 22:00; 0.58.30 (`f1485e1`) was pending
+  behind it and is superseded by 0.58.31.
+- Publishing next: **0.58.31**: 0.58.29 and 0.58.30 content (instant control
+  highlight, invisible parked cars, render, craft physics and ground savings,
+  SWAT truck LODs baked) plus per-frame garbage 179 to 122 KB and far
+  collision shapes released (PR 212), pedestrians built ahead and far
+  walkers at half rate (PR 214), cheaper HUD and a glowing GAS button until
+  the first press (PR 189). test:ci 2521 pass, smoke ok.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.30.
-- D 20:25: all candidates in PR 185 and 186 withheld (box truck rejected).
-  No generated model is promoted. Lab source kept on integration.
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.32.
+- PR 212 merged with one pair check (Agent 9); its 2 h soak is run
+  50162750073. PR 201 is
+  measurement only: do not merge. PR 138 (Android Lab) six-profile run
+  after 0.58.30 is live.
+- D 20:25 and 21:02: all candidates in PR 185, 186 and 194 withheld; old
+  box truck rejected. No generated model is promoted.
 
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
@@ -56,11 +62,11 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.29 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.31 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
-| World streaming, invisible obstacles | "Fix world streaming and invisible obstacles" | PR 196 open (invisible lot cars fixed, lot warm-up sliced, stream and solid audits). Facade and ground texture array: design only, docs/TEXARRAY.md; open for Agent 6 |
+| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Branch claude/project-thread-5v474w: ground.js garbage and net work cut (net slices halved, same answers), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
 | Sedan, sports, muscle cars (V6) | "Generate sedan, sports and muscle cars" | working |
 | SUVs, pickups, trucks, vans (V6) | "Upgrade SUVs, pickups, trucks and vans on V6" | waiting on D |
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |

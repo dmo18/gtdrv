@@ -941,11 +941,16 @@ export function collideGrounded(a, other) {
   const os = other.spec;
   const hw = os && os.width ? os.width / 2 : other.radius;
   const half = os && os.length ? Math.max(0, os.length / 2 - hw) : 0;
+  const rr = (a.spec.hitRadius || a.radius * HIT_SCALE) + hw;
+  // Every point of the other body's center line lies within half of its center on
+  // each axis, so a pair farther apart than rr + half on x or z cannot touch: skip
+  // the trigonometry (this runs for every aircraft and car pair, every step).
+  const lim = rr + half, ox = a.x - other.x, oz = a.z - other.z;
+  if (ox > lim || ox < -lim || oz > lim || oz < -lim) return false;
   const c = Math.cos(other.heading || 0), s = Math.sin(other.heading || 0);
   let t = (a.x - other.x) * c + (a.z - other.z) * s;
   t = t > half ? half : t < -half ? -half : t;
   let dx = other.x + c * t - a.x, dz = other.z + s * t - a.z;
-  const rr = (a.spec.hitRadius || a.radius * HIT_SCALE) + hw;
   const d2 = dx * dx + dz * dz;
   if (!(d2 < rr * rr)) return false;
   const d = Math.sqrt(d2);

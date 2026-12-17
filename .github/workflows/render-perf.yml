@@ -4,6 +4,8 @@ name: Render perf A/B
 # on this change, one after the other on the same runner, and a table of
 # main-thread frame time, draw and step cost and bytes sent to the GPU.
 # Report only (runner speed varies; read the change, not the absolute ms).
+# A drive that fails its own checks (page errors) still writes its numbers,
+# so the other drive and the table run anyway.
 on:
   workflow_dispatch:
   pull_request:
@@ -18,13 +20,12 @@ on:
       - 'src/systems/mapui.js'
 permissions:
   contents: read
-# Superseded runs on the same branch or PR are cancelled to free runners;
-# runs on the default (publishing) branch and manual dispatches never are.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
+# P2: skipped on the integration branch's own PR (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
 jobs:
   ab:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -36,14 +37,20 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Base tree
         run: |
           git worktree add ../base "origin/${{ github.base_ref || 'claude/project-thread-aw6maj' }}"
           ln -s "$PWD/node_modules" ../base/node_modules
       - name: Base drive
-        run: node scripts/perf-phonecheck.mjs --root ../base --passes 3 --quiet --out base.json | tail -12
+        run: |
+          set -o pipefail
+          node scripts/perf-phonecheck.mjs --root ../base --passes 3 --quiet --out base.json | tail -12
       - name: This change
-        run: node scripts/perf-phonecheck.mjs --passes 3 --quiet --out head.json | tail -12
+        if: always()
+        run: |
+          set -o pipefail
+          node scripts/perf-phonecheck.mjs --passes 3 --quiet --out head.json | tail -12
       - name: Table
         if: always()
         run: node scripts/render-perf/compare.mjs base.json head.json | tee -a "$GITHUB_STEP_SUMMARY"

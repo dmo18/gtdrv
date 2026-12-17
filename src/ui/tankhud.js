@@ -2,6 +2,7 @@
 // the gun, a circle where the shell would land now (they merge when the
 // turret is on target), a ring around a LOCK target and a reload arc on
 // the circle. A small SVG overlay; nothing is built without a DOM.
+import { viewSize } from './viewsize.js';
 import { MOUNTS, mountReload } from '../core/weapons.js';
 import { barrelRay } from '../entities/tank.js';
 import { targetPoint } from '../core/aim.js';
@@ -70,7 +71,7 @@ export function createTankHud(root) {
         svg.style.display = on ? '' : 'none';
       }
       if (!on) return;
-      const W = window.innerWidth, H = window.innerHeight;
+      const vs = viewSize(), W = vs.w, H = vs.h;
       // Cross: the point the camera asks the gun to hit.
       let crossOn = false;
       if (view.have) {

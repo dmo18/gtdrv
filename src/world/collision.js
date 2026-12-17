@@ -19,8 +19,8 @@
 import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
-import { PROP_SOLIDS, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
-import { createEdgeLayer } from './edgelines.js';
+import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
+import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
 import { mkShape, shapeX, shapeZ } from './shape.js';
@@ -809,7 +809,7 @@ function createLandmarkLayer(city) {
 // The street props (lamps, signs, signal masts, furniture, trees, palms)
 // as the lazy 'props' layer (world/propsolid.js). Returns the layer.
 export function fillPropCollision(city, collision) {
-  const layer = createPropLayer(city);
+  const layer = createPropLayer(city, { keepShapes: PROP_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   return layer;
 }
@@ -817,7 +817,7 @@ export function fillPropCollision(city, collision) {
 // The sea walls and rails as the lazy 'edges' layer (world/edgelines.js).
 // Returns the layer (city.edgeLines points at it for the renderer).
 export function fillEdgeCollision(city, collision) {
-  const layer = createEdgeLayer(city);
+  const layer = createEdgeLayer(city, { keepShapes: EDGE_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   city.edgeLines = layer;
   return layer;
