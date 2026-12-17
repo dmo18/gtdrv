@@ -91,6 +91,7 @@ async function openLab(w, h) {
   await page.goto(`http://127.0.0.1:${port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
   const cdp = await ctx.newCDPSession(page);
+  if (process.env.LAB_THROTTLE) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LAB_THROTTLE) });
   const fingers = new Map();
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()] });
   const lab = {
@@ -106,9 +107,10 @@ async function openLab(w, h) {
     async cancel() { fingers.clear(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); },
     async upAll() { for (const id of [...fingers.keys()]) await lab.up(id); },
     // Wait for n simulation steps (the game polls input once a step).
+    // CI draws in software at 2 to 5 frames a second and runs a few steps a frame: allow 1 s a step on top.
     async steps(n = 3) {
       const t0 = await page.evaluate(() => window.__rw.time);
-      await page.waitForFunction((t) => window.__rw.time >= t, t0 + n / 60 - 1e-6, { timeout: 60000, polling: 50 }).catch(async () => {
+      await page.waitForFunction((t) => window.__rw.time >= t, t0 + n / 60 - 1e-6, { timeout: 60000 + n * 1000, polling: 50 }).catch(async () => {
         throw new Error('the game stopped stepping: ' + JSON.stringify(await page.evaluate(read)));
       });
     },
@@ -164,14 +166,33 @@ async function carScenarios(L, tag) {
   await L.upAll(); await L.steps(3); s = await L.state();
   check(idle(s), `nothing held after reverse and turn`, fmt(s));
 
-  // camera while driving: GAS held, VIEW through MORE (or on screen in the full HUD)
-  await L.down(1, gas.x, gas.y); await L.steps(2);
-  const cam0 = (await L.state()).cam;
+  // camera while driving: GAS held, VIEW through MORE (or on screen in the full HUD).
+  // The fan folds 4 s (wall clock) after the last use, and a CI runner with software GL can take
+  // that long between two page calls. So the fan is opened once first to learn where VIEW sits,
+  // and with GAS held MORE and VIEW are then tapped back to back, as a thumb would.
+  const more = await L.find(/rw-more/);
   let view = await L.find(/Change camera/);
-  if (!view) { const more = await L.find(/rw-more/); if (more) { await L.tap(more, 4); view = await L.find(/Change camera/); } }
-  if (check(!!view, `camera while driving: VIEW reachable with GAS held`)) {
-    await L.tap(view, 5); s = await L.state();
-    check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
+  let tries = 0;
+  while (!view && more && tries < 3) {
+    tries++;
+    await L.down(4, more.x, more.y); await L.up(4);
+    for (let k = 0; k < 10 && !view; k++) { await L.page.waitForTimeout(150); view = await L.find(/Change camera/); }
+  }
+  if (more) await L.page.evaluate(() => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); // folds the fan (a touch elsewhere)
+  await L.page.waitForFunction(() => !document.querySelector('.rw-touch').classList.contains('rw-fan-open'), null, { timeout: 10000 }).catch(() => {});
+  if (check(!!view, `camera while driving: VIEW reachable through MORE`, `MORE tapped ${tries} times; fan ${await L.page.evaluate(() => document.querySelector('.rw-touch').className)}`)) {
+    await L.down(1, gas.x, gas.y); await L.steps(2);
+    const cam0 = (await L.state()).cam;
+    const onScreen = !view.sec;
+    if (!onScreen) {
+      await L.down(4, more.x, more.y); await L.up(4);
+      // In the page (no round trips): wait until a touch at VIEW's place would land on VIEW (the fan's fade-in).
+      await L.page.waitForFunction(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('[aria-label="Change camera"]')); }, [view.x, view.y], { polling: 'raf', timeout: 3000 }).catch(() => {});
+    }
+    await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
+    const toast = await L.page.evaluate(() => /Camera:/.test(document.querySelector('.rw-hud') ? document.querySelector('.rw-hud').textContent : ''));
+    const hit = await L.page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.getAttribute && e.getAttribute('aria-label')) || String(e.className && e.className.baseVal !== undefined ? e.tagName : e.className) : null; }, [view.x, view.y]);
+    check(s.throttle === 1 && (s.cam !== cam0 || toast), `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam}, toast ${toast}, at VIEW now: ${hit} ${fmt(s)}`);
   }
   await L.upAll(); await L.steps(3);
   check(idle(await L.state()), `nothing held after camera while driving`, fmt(await L.state()));
@@ -245,18 +266,28 @@ async function carScenarios(L, tag) {
 
   // exit and enter with taps
   if (exit) {
+    // Stopped first: a car still rolling from the scenarios above carries on without its driver and ENTER stays dim.
+    await L.page.evaluate(() => { const v = window.__rw.player.vehicle; v.speed = 0; v.vx = 0; v.vz = 0; });
+    await L.steps(10);
     await L.tap(exit);
     await L.page.waitForFunction(() => window.__rw.player.mode === 'foot', null, { timeout: 30000 }).catch(() => {});
     s = await L.state();
     check(s.mode === 'foot', `exit and enter: EXIT leaves the car`, fmt(s));
-    await L.steps(30);
-    const enter = await L.find(/rw-enter/);
-    if (check(!!enter, `exit and enter: ENTER shows beside the car`)) {
+    // ENTER lights up once the walker stands clear of the door beside the car (it is dimmed and takes no taps until then).
+    let enter = null;
+    for (let k = 0; k < 8 && !enter; k++) { await L.steps(15); enter = await L.find(/rw-enter/); }
+    const why = enter ? '' : JSON.stringify(await L.page.evaluate(() => {
+      const g = window.__rw, p = g.player, e = document.querySelector('.rw-touch .rw-enter'); const r = e ? e.getBoundingClientRect() : null; const cs = e ? getComputedStyle(e) : null;
+      let near = null, d = 1e9; for (const v of g.vehicles) { const k = Math.hypot(v.x - p.walker.x, v.z - p.walker.z); if (k < d) { d = k; near = v.kind; } }
+      return { near: !!p.near, nearest: near, dist: +d.toFixed(1), cls: e ? e.className : null, rect: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width)] : null, pe: cs && cs.pointerEvents, op: cs && cs.opacity, vis: cs && cs.visibility, disp: cs && cs.display };
+    }));
+    if (check(!!enter, `exit and enter: ENTER shows beside the car`, why)) {
       await L.tap(enter);
       await L.page.waitForFunction(() => window.__rw.player.mode === 'car', null, { timeout: 30000 }).catch(() => {});
       s = await L.state();
       check(s.mode === 'car', `exit and enter: ENTER gets back in`, fmt(s));
     }
+    if ((await L.state()).mode !== 'car') await L.page.evaluate(board, 'car'); // the next scenarios start in the car
   }
 }
 
@@ -275,6 +306,7 @@ const board = (kind) => {
 };
 
 async function craftScenarios(L) {
+  const anchors = {};
   for (const kind of CRAFTS) {
     const ok = await L.page.evaluate(board, kind);
     if (!check(ok, `${kind}: board`, 'no craft of this kind on the map')) continue;
@@ -288,6 +320,11 @@ async function craftScenarios(L) {
       await L.down(7, more.x, more.y); await L.up(7); await L.steps(3);
       fan = (await L.controls()).filter((c) => c.sec);
       await L.down(7, more.x, more.y); await L.up(7); await L.steps(3);
+    }
+    // Anchors (right and bottom edges: controls are placed from that corner) for the same-place check.
+    for (const [key, re] of [['Pause', /rw-pause/], ['MORE', /rw-more/], ['EXIT or ENTER', /rw-exit|rw-enter/], ['GAS', /rw-gas/], ['BRAKE', /rw-brake/]]) {
+      const c = cs.find((b) => re.test(b.cls) && !b.sec);
+      if (c) (anchors[key] ||= []).push({ kind, r: c.r, b: c.b });
     }
     report.matrix[size][kind] = cs.filter((c) => !c.sec).concat(fan).map((c) => ({ label: c.label, w: c.w, h: c.h, more: c.sec }));
     // EXIT keeps 12 px clear of the pedals and HAND, so a slipping thumb does not land on it.
@@ -320,6 +357,11 @@ async function craftScenarios(L) {
       await L.upAll(); await L.steps(3);
       check(idle(await L.state()), `${kind}: nothing held after both fingers lift`, fmt(await L.state()));
     } else check(false, `${kind}: a steering or stick widget on screen`, cs.map((c) => c.label).join(', '));
+  }
+  // Pause, MORE, EXIT, GAS and BRAKE sit in the same place in every craft that has them, so a thumb finds them blind.
+  for (const [key, list] of Object.entries(anchors)) {
+    const off = list.filter((a) => Math.abs(a.r - list[0].r) > 4 || Math.abs(a.b - list[0].b) > 4);
+    check(off.length === 0, `same place in every craft: ${key}`, `${list[0].kind} ${list[0].r},${list[0].b} vs ` + off.map((a) => `${a.kind} ${a.r},${a.b}`).join(', '));
   }
   await L.page.evaluate(board, 'car');
 }

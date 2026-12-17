@@ -664,7 +664,8 @@ export function createTouchControls(root, input, opts = {}) {
     () => { src.brake = 1; }, () => { src.brake = 0; }, false));
   cb(makeButton('rw-pedal rw-gas', 'Gas', 'gas', 'GAS',
     () => { src.throttle = 1; }, () => { src.throttle = 0; }, false));
-  cb(nameButton('rw-exit', 'Exit car', 'exit', 'EXIT', 'enter'));
+  // One EXIT for car and boat; setMode names it for the craft (screen readers, the touch lab matrix).
+  const carExit = cb(nameButton('rw-exit', 'Exit car', 'exit', 'EXIT', 'enter'));
 
   // ----- primary: plane / heli buttons -----
   const pedals = (mode2, cls, label, icon, text, axis, value) => gate(pri(makeButton(
@@ -1024,6 +1025,7 @@ export function createTouchControls(root, input, opts = {}) {
       releaseAll();
       mode = next;
       for (const k of MODES) layer.classList.toggle('rw-mode-' + k, k === mode);
+      carExit.setAttribute('aria-label', mode === 'boat' ? 'Exit boat' : 'Exit car');
       stick.classList.toggle('rw-flight', mode === 'plane' || mode === 'heli' || mode === 'tank');
       setFan(false);
       fanDirty = true;
