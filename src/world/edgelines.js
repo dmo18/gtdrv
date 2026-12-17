@@ -327,5 +327,7 @@ export function createEdgeLayer(city) {
     cell(cx, cz);
     return 1;
   }
-  return { name: 'edges', cell, has, warm1, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
+  // The most warm1 pieces a cell can take: its block of nine raw cells, then the list.
+  const pieces = () => 10;
+  return { name: 'edges', cell, has, warm1, pieces, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
 }

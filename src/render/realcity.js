@@ -673,6 +673,8 @@ function tileMeshPlan(M) {
 
 export function buildRealCity(city, collision, opts = {}) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // The clock the draw-time slices are budgeted by (game.js workNow); `now` stays the page's, for the stats.
+  const workNow = typeof opts.now === 'function' ? opts.now : now;
   const tStart = now();
   const group = new THREE.Group();
   group.name = 'city';
@@ -992,8 +994,8 @@ export function buildRealCity(city, collision, opts = {}) {
   // their own): no clock at all, the ground asked straight (0.13.9: the
   // clock reads of the slices were a tenth of the start tiles' cost).
   function* tileJob(t, sliced = true) {
-    let ts = now();
-    const over = sliced ? () => now() - ts > SLICE_MS : NEVER;
+    let ts = workNow();
+    const over = sliced ? () => workNow() - ts > SLICE_MS : NEVER;
     const sub = sliced ? over : null;
     const B = {};
     for (const [key, uv, scale] of TILE_KEYS) B[key] = QUARTERED.has(key) ? new QuarterBuilder(t, uv, scale) : new ChunkedBuilder(1e7, 1, uv, scale);
@@ -1012,30 +1014,30 @@ export function buildRealCity(city, collision, opts = {}) {
     const li0 = ci(t.x0, G.x0, G.w), li1 = ci(t.x1, G.x0, G.w), lj0 = ci(t.z0, G.z0, G.h), lj1 = ci(t.z1, G.z0, G.h);
     for (let j = j0; j < j1; j += 2) {
       realLand(city, B, i0, i1, j, Math.min(j1, j + 2));
-      if (over()) { yield 'land'; ts = now(); }
+      if (over()) { yield 'land'; ts = workNow(); }
     }
     // (Ground in bands of LOT_ROWS rows, so its quads merge down z too;
     // cheap: no queries, a few hundred cells a band.)
     for (let j = lj0; j < lj1; j += LOT_ROWS) {
       lotGround(city, B, li0, li1, j, Math.min(lj1, j + LOT_ROWS));
       lotFringe(city, B, li0, li1, j, Math.min(lj1, j + LOT_ROWS));
-      if (over()) { yield 'lotGround'; ts = now(); }
+      if (over()) { yield 'lotGround'; ts = workNow(); }
     }
     for (let j = lj0; j < lj1; j += 3) {
       lotEdges(city, B, li0, li1, j, Math.min(lj1, j + 3));
-      if (over()) { yield 'lotGround'; ts = now(); }
+      if (over()) { yield 'lotGround'; ts = workNow(); }
     }
     // One junction a piece (a fan or mall junction alone was up to 20 ms
     // at 1x; three of them in one piece made the worst tile slice).
     // (A junction stops inside itself too: a corner's ground ask where
     // the narrow-gap net is not known yet was up to 100 ms at 4x.)
     for (let a = 0; a < t.nodes.length; a++) {
-      for (const step of realJunctionJob(city, B, t.nodes[a], own, sub)) { yield step; ts = now(); }
-      if (over()) { yield 'junction'; ts = now(); }
+      for (const step of realJunctionJob(city, B, t.nodes[a], own, sub)) { yield step; ts = workNow(); }
+      if (over()) { yield 'junction'; ts = workNow(); }
     }
     for (let a = 0; a < t.edges.length; a++) {
-      for (const step of realEdgeJob(city, B, t.edges[a], own, sub, DR)) { yield step; ts = now(); }
-      if (over()) { yield 'edge'; ts = now(); }
+      for (const step of realEdgeJob(city, B, t.edges[a], own, sub, DR)) { yield step; ts = workNow(); }
+      if (over()) { yield 'edge'; ts = workNow(); }
     }
     // The narrow-gap net as asphalt, in boxes of NET_BOX m (a slice each).
     if (city.roadGeo) {
@@ -1046,8 +1048,8 @@ export function buildRealCity(city, collision, opts = {}) {
           for (let kind = 1; kind <= 2; kind++) {
             // (The flood itself stops and goes on inside a box: a dense
             // box was 30 to 50 ms at 4x in one piece.)
-            for (const _ of netRoadsJob(city, B, x, z, Math.min(t.x1, x + NET_BOX), Math.min(t.z1, z + NET_BOX), kind, netCache, sub)) { yield 'net'; ts = now(); }
-            if (over()) { yield 'net'; ts = now(); }
+            for (const _ of netRoadsJob(city, B, x, z, Math.min(t.x1, x + NET_BOX), Math.min(t.z1, z + NET_BOX), kind, netCache, sub)) { yield 'net'; ts = workNow(); }
+            if (over()) { yield 'net'; ts = workNow(); }
           }
         }
       }
@@ -1055,7 +1057,7 @@ export function buildRealCity(city, collision, opts = {}) {
     // Block middles only where there is no lot ground (the island): on the real map the lots draw the
     // ground, and a second layer hid bay lines and fought with lot features.
     if (!city.lots) for (const b of t.blocks) addBlock(B, b, DR, groundY, false);
-    if (over()) { yield 'roads'; ts = now(); }
+    if (over()) { yield 'roads'; ts = workNow(); }
     addSurfaces(city, B, DR, own);
     // Pools on the ground, from the map (city.pools).
     if (city.pools) {
@@ -1064,30 +1066,30 @@ export function buildRealCity(city, collision, opts = {}) {
         if (!q.roof && own((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2)) groundPool(C, q);
       }
     }
-    if (over()) { yield 'roads'; ts = now(); }
+    if (over()) { yield 'roads'; ts = workNow(); }
     for (let n = 0; n < t.buildings.length; n++) {
       addBuilding(C, t.buildings[n]);
-      if (over()) { yield 'buildings'; ts = now(); }
+      if (over()) { yield 'buildings'; ts = workNow(); }
     }
     if (t.landmarks) {
       for (const L of t.landmarks) {
         drawLandmark(C, L);
-        if (over()) { yield 'buildings'; ts = now(); }
+        if (over()) { yield 'buildings'; ts = workNow(); }
       }
     }
     yield 'buildings';
-    ts = now();
+    ts = workNow();
     // Street props: the one-off pieces first, then the tile's items in
     // pieces of PROP_PIECE.
     const PC = { ...C, plain: B.props, detail: B.propsDetail, trees: B.plain, treesDetail: B.treeDetail, treeSink };
     const TL = t.lists;
     addProps(PC, own, false, { props: [], furniture: [], signals: [], palms: [] });
-    if (over()) { yield 'props'; ts = now(); }
+    if (over()) { yield 'props'; ts = workNow(); }
     const nItems = Math.max(TL.props.length, TL.furniture.length, TL.signals.length, TL.palms.length / 3);
     for (let a = 0; a < nItems; a += PROP_PIECE) {
       const e = a + PROP_PIECE;
       addProps(PC, own, false, { props: TL.props.slice(a, e), furniture: TL.furniture.slice(a, e), signals: TL.signals.slice(a, e), palms: TL.palms.slice(a * 3, e * 3), extras: false });
-      if (over()) { yield 'props'; ts = now(); }
+      if (over()) { yield 'props'; ts = workNow(); }
     }
     // Lot dressing: solids and trees stay drawn at the middle level,
     // small things (bins, paint, fences, towels) hide with the props.
@@ -1100,19 +1102,19 @@ export function buildRealCity(city, collision, opts = {}) {
     const idxOf = (k) => { let n = 0; for (const mb of B[k].map.values()) n += mb.ni; return n; };
     const before = {};
     for (const [k] of TILE_KEYS) before[k] = idxOf(k);
-    for (const step of lotJob(LC, lotsOf(t), dressOf(), over)) { yield step; ts = now(); }
+    for (const step of lotJob(LC, lotsOf(t), dressOf(), over)) { yield step; ts = workNow(); }
     // The open sand's life (dune line, umbrella rows, courts, kites, buoys): drawing only, no shapes.
     const bt = beachOf(t);
     for (let i = 0; i < bt.length; i++) {
       drawBeachItem(LC, bt[i]);
-      if ((i & 31) === 31 && over()) { yield 'lots'; ts = now(); }
+      if ((i & 31) === 31 && over()) { yield 'lots'; ts = workNow(); }
     }
     // Warm-up: the lazy lot collision cells under this tile's lots, filled
     // now from the features just dressed (cached), so a step seldom has to.
     // The simulation answers the same with or without it.
     for (const lot of lotsOf(t)) {
       lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
-      if (over()) { yield 'lots'; ts = now(); }
+      if (over()) { yield 'lots'; ts = workNow(); }
     }
     // Triangles the lots added, by builder (perf.mjs reports them).
     for (const [k] of TILE_KEYS) {
@@ -1145,7 +1147,7 @@ export function buildRealCity(city, collision, opts = {}) {
           for (let k = 0; k < 3; k++) tiersQ[k].push(...pq[k]);
         }
         const holder = [];
-        for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = now(); }
+        for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = workNow(); }
         const m = holder[0];
         if (m) m.layers.set(SHADOW_LAYER);
         put(m, false);
@@ -1167,7 +1169,7 @@ export function buildRealCity(city, collision, opts = {}) {
           const up = e === 'trim' ? 1 : 0;
           for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
         }
-        for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = now(); }
+        for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
         put(holder[0], isSmall);
       }
@@ -1175,7 +1177,7 @@ export function buildRealCity(city, collision, opts = {}) {
         for (const p of B[k].map.values()) if (!p.count) p.release();
         B[k] = null;
       }
-      if (over()) { yield 'mesh'; ts = now(); }
+      if (over()) { yield 'mesh'; ts = workNow(); }
     }
     // A rebuild (a prop broke or stood again): the old meshes go only now,
     // so the tile never shows a gap while the new one is made.
@@ -1555,10 +1557,10 @@ export function buildRealCity(city, collision, opts = {}) {
     const rush = urgent || (jobTile && jobUrgent) || (!hold && (stats.roadPending || (behind && !stats.busy)));
     const budget = rush ? Math.max(budgetMs, CATCH_MS)
       : !hold && (soon || behind) ? Math.max(budgetMs, SOON_MS) : budgetMs;
-    const t0 = now();
+    const t0 = workNow(), real0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
-    while (now() - t0 < budget) {
+    while (workNow() - t0 < budget) {
       if (urgent && job && !jobUrgent) {
         // A new tile half built waits: the sheared prop's tile goes now
         // (owner, 2026-12-13: on a phone a hit lamp stood drawn for a second
@@ -1624,7 +1626,7 @@ export function buildRealCity(city, collision, opts = {}) {
         }
       }
     }
-    stats.buildMs += now() - t0;
+    stats.buildMs += now() - real0;
     if (revealStep(budgetMs === Infinity)) changed = true;
     if (trees) {
       const tier = TREE_NEAR_R[ud.tier] ? ud.tier : 1;

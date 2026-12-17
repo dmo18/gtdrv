@@ -1633,7 +1633,15 @@ export function createPeds(game, { max = 30 } = {}) {
   const lotGrid = new Map();
   const benchCache = new Map(); // lot id -> [{ x, z, h, taken }]
   let lotsReady = false;
-  const benchPending = new Set();
+  // A lot's benches asked for (lot id -> game time): read by the simulation
+  // BENCH_WAIT_S after the ask, whether or not the later queue (one job a
+  // drawn frame) has dressed the lot by then. Its readiness used to decide,
+  // and draws come as fast as the machine allows: on identical inputs a
+  // person sat down a step apart and the shared random stream parted (0.58
+  // getaway chase). At most BENCH_ASKS asks wait at once.
+  const BENCH_WAIT_S = 0.5, BENCH_ASKS = 4;
+  const benchAsked = new Map();
+  const benchRecent = [];
   function indexLots() {
     lotsReady = true;
     const lots = city.lots;
@@ -1679,13 +1687,23 @@ export function createPeds(game, { max = 30 } = {}) {
         for (let k = 0; k < list.length; k++) {
           const l = list[k];
           if (l.x1 < px - FAR || l.x0 > px + FAR || l.z1 < pz - FAR || l.z0 > pz + FAR) continue;
-          let arr = benchCache.get(l.id);
-          if (!arr) {
-            // Dressing a lot costs hundreds of map queries: in the later queue (idle frames) when there is one.
-            if (typeof game.later === 'function') {
-              if (!benchPending.has(l.id) && benchPending.size < 4) { benchPending.add(l.id); game.later(() => { benchesOf(l, true); benchPending.delete(l.id); }); }
+          let arr;
+          if (typeof game.later === 'function') {
+            // Dressing a lot costs hundreds of map queries: in the later queue (idle frames), read after a fixed wait.
+            const t = benchAsked.get(l.id);
+            if (t === undefined) {
+              while (benchRecent.length && game.time - benchRecent[0] >= BENCH_WAIT_S) benchRecent.shift();
+              if (benchRecent.length < BENCH_ASKS) {
+                benchAsked.set(l.id, game.time);
+                benchRecent.push(game.time);
+                game.later(() => { benchesOf(l, true); });
+              }
               continue;
             }
+            if (game.time - t < BENCH_WAIT_S) continue;
+            arr = benchesOf(l, true);
+          } else arr = benchCache.get(l.id);
+          if (!arr) {
             if (built >= 1) continue;
             built++;
             arr = benchesOf(l, true);
