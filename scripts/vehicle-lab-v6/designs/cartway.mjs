@@ -10,7 +10,7 @@ export const P = design({
   hw: 1.015, waist: 0.004, axle: 1.65, wr: 0.38, archR: 0.43, lip: 0.018, p: 3.6,
   xs: [-2.9, 2.3],
   front: [2.8, 2.85, 2.9, 2.94, 2.94, 2.93, 2.9, 2.86], rear: [-2.93, -2.95, -2.96, -2.975, -2.975, -2.97, -2.965, -2.96],
-  ws: [1.94, 1.3], bl: [-2.82, -2.88], dlo: [0.98, 1.94],
+  ws: [1.94, 1.3], bl: [-2.82, -2.88], dlo: [0.98, 1.94], backGlass: { bottom: 1.55, top: 1.95 },
   belt: { cowl: 1.27, rise: 0.0, nose: 0.05, noseEnd: 2.9, tail: 0.0, tailLen: 0.2 },
   shoulderDrop: 0.12, bulgeDrop: 0.22, rocker: 0.16,
   floor: { y: 0.28, front: 0.08, frontAt: [2.4, 2.9], rear: 0.06, rearAt: [-2.6, -2.95] },
