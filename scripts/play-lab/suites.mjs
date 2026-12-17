@@ -31,23 +31,7 @@ export function selectSuites(spec) {
 function installHelpers() {
   if (window.__lab) return;
   const g = window.__rw;
-  // Android System WebView before Chrome 128 reports getBoundingClientRect of a CSS-zoomed element
-  // (the HUD size zoom, styles.js --rw-hk) in unzoomed px, so a control looked about 11 % further
-  // right and down than it is drawn. Probe once and convert those rects to screen px.
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;left:100px;top:0;width:100px;height:4px;zoom:0.5;visibility:hidden';
-  document.body.appendChild(probe);
-  const legacyZoom = probe.getBoundingClientRect().left > 75;
-  probe.remove();
   const lab = {
-    legacyZoom,
-    screenRect(el) {
-      const r = el.getBoundingClientRect();
-      if (!legacyZoom) return r;
-      // computed zoom is the element's effective zoom; old WebViews fold the device pixel ratio into it, so divide by the root's
-      const k = (parseFloat(getComputedStyle(el).zoom) || 1) / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1);
-      return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k, right: r.right * k, bottom: r.bottom * k };
-    },
     // Keys go through the game's own keyboard listener (core/input.js), as a player's would.
     key(code, down) {
       document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
@@ -695,7 +679,9 @@ export const CHECKS = {
     const p = await ctx.host.restart({ hardKill: true });
     const playMs = Date.now() - t0;
     await p.evaluate(installHelpers);
+    const controls = await measureControls(p);
     const r = await p.evaluate(firstMinute);
+    r.controls = controls;
     ctx.state.first60 = r;
     if (ctx.shot) await ctx.shot('first-60-end');
     const ok = r.fresh && r.movedAt !== null && r.movedAt <= 30 && r.driven > 150;
@@ -777,6 +763,30 @@ export function readZip(buf) {
 // streets from the spawn (steering toward the lane 12 m ahead, turning at
 // each corner onto the straightest street), drawing every 4th step.
 // Records everything the first-60 checks read.
+// Controls a new player needs, on screen and at least 40 px, measured from the browser's layout box
+// (CDP). getBoundingClientRect is wrong for CSS-zoomed controls on WebViews before Chrome 128
+// (unzoomed rects; Android Play Lab runs 49993640251 and 50019197716).
+async function measureControls(p) {
+  const bad = [];
+  let found = 0;
+  const [vw, vh] = await p.evaluate(() => [innerWidth, innerHeight]);
+  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
+    const loc = p.locator(sel).filter({ visible: true }).first();
+    const b = (await loc.count()) ? await loc.boundingBox() : null;
+    if (!b) { bad.push(name + ': missing'); continue; }
+    found++;
+    if (b.x < 0 || b.y < 0 || b.x + b.width > vw + 0.5 || b.y + b.height > vh + 0.5) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.x), Math.round(b.y), Math.round(b.width), vw, vh]));
+    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
+    const cover = await loc.evaluate((el, [x, y, nm]) => {
+      const top = document.elementFromPoint(x, y);
+      // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
+      return top && !el.contains(top) && !top.contains(el) && !(nm === 'steering' && top.classList.contains('rw-stickzone')) ? (top.className || top.tagName) : null;
+    }, [b.x + b.width / 2, b.y + b.height / 2, name]);
+    if (cover) bad.push(name + ': covered by ' + cover);
+  }
+  return { found, bad, viewport: [vw, vh] };
+}
+
 async function firstMinute() {
   const g = window.__rw, L = window.__lab, c = g.city;
   const v = g.player.vehicle;
@@ -797,21 +807,6 @@ async function firstMinute() {
   const u0 = v.mesh && v.mesh.userData;
   const paint0 = u0 && u0.body && u0.body.material.color.getHex();
   out.paint = paint0;
-  // Controls a new player needs, on screen and at least 40 px.
-  const bad = [];
-  let found = 0;
-  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
-    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null);
-    if (!el) { bad.push(name + ': missing'); continue; }
-    found++;
-    const b = window.__lab.screenRect(el);
-    if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.left), Math.round(b.top), Math.round(b.width), innerWidth, innerHeight]));
-    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
-    if (top && !el.contains(top) && !top.contains(el) && !(name === 'steering' && top.classList.contains('rw-stickzone'))) bad.push(name + ': covered by ' + (top.className || top.tagName));
-  }
-  out.controls = { found, bad, viewport: [innerWidth, innerHeight], legacyZoom: window.__lab.legacyZoom };
   // The drive.
   g.loop.stop();
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, moveX: 0, moveY: 0 });
