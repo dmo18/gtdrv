@@ -1,0 +1,11 @@
+{
+ "_about": "Candidate sets the Vehicle review workflow packages. label: folder on the vehicle-review branch; ref: branch holding the generator and designs; kind: car (scripts/vehicle-lab-v6) or craft (scripts/craft-lab-v6); ids: design ids; source: where the candidates came from. Add a set, push, and the workflow packages it (or dispatch it by label).",
+ "sets": [
+  { "label": "pr185-utility", "kind": "car", "ref": "ccr-ab955321-f0bcru", "source": "PR 185 (merged to the default branch as lab-only designs)",
+    "ids": ["tallgrass", "sandpiper", "homestead", "fieldhand", "ironbark", "cartway", "stockman"] },
+  { "label": "pr194-cars", "kind": "car", "ref": "claude/vehicle-v6-cars-ssm", "source": "PR 194",
+    "ids": ["brigham", "avenel", "marlow", "kestrel", "redtail", "keyrunner", "ember-428", "voltline-gt"] },
+  { "label": "pr186-crafts", "kind": "craft", "ref": "claude/project-thread-d3n5bw", "source": "PR 186",
+    "ids": ["speedboat-surfline", "streetbike-tern", "sportbike-merlin", "jetski-wakedart", "heli-gator"] }
+ ]
+}

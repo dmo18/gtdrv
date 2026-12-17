@@ -1,0 +1,156 @@
+name: Vehicle review
+# Comparison packages for the vehicle review sequence (docs/VEHICLE_REVIEW.md):
+# production vs candidate through the game renderer and a neutral studio,
+# with the whole vehicle in frame, plus automatic findings and category gates.
+# Full-resolution packages are workflow artifacts; lightweight sheets,
+# results and the review index go to the vehicle-review branch (never the
+# game bundle) so Codex can fetch them. Evidence only, never a promotion.
+on:
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: 'Set labels from scripts/vehicle-review/sets.json (comma separated; empty: every set)'
+        default: ''
+      gates_ref:
+        description: 'Branch with scripts/vehicle-lab-v6/gates.mjs, used when a set ref has none'
+        default: 'claude/vehicle-v6-categories'
+  push:
+    branches: ['claude/project-thread-lylb80']
+    paths: ['scripts/vehicle-review/**', '.github/workflows/vehicle-review.yml']
+permissions:
+  contents: read
+concurrency:
+  group: vehicle-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      sets: ${{ steps.p.outputs.sets }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          WANT="${{ github.event.inputs.sets }}"
+          echo "sets=$(jq -c --arg w "$WANT" '[.sets[] | select($w == "" or (($w | split(",")) | index(.label)))]' scripts/vehicle-review/sets.json)" >> "$GITHUB_OUTPUT"
+  package:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ${{ fromJson(needs.plan.outputs.sets) }}
+    env:
+      GATES_REF: ${{ github.event.inputs.gates_ref || 'claude/vehicle-v6-categories' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.set.ref }}
+          path: work
+      - name: Pipeline and gates into the candidate tree
+        run: |
+          rm -rf work/scripts/vehicle-review
+          cp -r pipeline/scripts/vehicle-review work/scripts/
+          if [ "${{ matrix.set.kind }}" = car ] && [ ! -f work/scripts/vehicle-lab-v6/gates.mjs ]; then
+            if git -C work fetch --depth 1 origin "$GATES_REF"; then
+              git -C work checkout FETCH_HEAD -- scripts/vehicle-lab-v6/gates.mjs scripts/vehicle-lab-v6/categories.mjs scripts/vehicle-lab-v6/parts.mjs || echo "gates not available"
+            fi
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: work
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install pillow
+          npx playwright install --with-deps chromium
+      - name: Package
+        working-directory: work
+        env:
+          REVIEW_REF: ${{ matrix.set.ref }}
+        run: |
+          export REVIEW_SHA=$(git rev-parse HEAD)
+          node scripts/vehicle-review/package.mjs --kind "${{ matrix.set.kind }}" --ids "${{ join(matrix.set.ids, ',') }}" --label "${{ matrix.set.label }}"
+      - id: full
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-review-${{ matrix.set.label }}
+          retention-days: 30
+          path: |
+            work/build/vehicle-review/${{ matrix.set.label }}/full/
+            work/build/vehicle-review/${{ matrix.set.label }}/lite/
+            work/build/vehicle-review/${{ matrix.set.label }}/shots/
+            work/build/vehicle-review/${{ matrix.set.label }}/gates/
+            work/build/vehicle-review/${{ matrix.set.label }}/results.json
+      - name: Lightweight package
+        env:
+          SOURCE: ${{ matrix.set.source }}
+        run: |
+          P=work/build/vehicle-review/${{ matrix.set.label }}
+          mkdir -p lite/${{ matrix.set.label }}
+          cp -r $P/lite $P/results.json lite/${{ matrix.set.label }}/
+          jq -n --arg runId "${{ github.run_id }}" --arg runUrl "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --arg artifactId "${{ steps.full.outputs.artifact-id }}" --arg artifactName "vehicle-review-${{ matrix.set.label }}" \
+            --arg ref "${{ matrix.set.ref }}" --arg sha "$(git -C work rev-parse HEAD)" --arg source "$SOURCE" --arg label "${{ matrix.set.label }}" \
+            --arg pipeline "${{ github.sha }}" --arg at "$(date -u +%FT%TZ)" \
+            '{label:$label, source:$source, ref:$ref, sha:$sha, runId:$runId, runUrl:$runUrl, artifactId:$artifactId, artifactName:$artifactName, pipelineSha:$pipeline, createdAt:$at}' \
+            > lite/${{ matrix.set.label }}/meta.json
+          {
+            echo "### ${{ matrix.set.label }}"
+            jq -r '.subjects[] | "- \(.name) (\(.spec)): \(.drawn.production.tris // "-") -> \(.drawn.candidate.tris // "-") tris; gates \(.gates.verdict // "not run"); \([.auto[] | select(.level=="defect")] | length) defects, \([.auto[] | select(.level=="flag")] | length) flags"' lite/${{ matrix.set.label }}/results.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lite-${{ matrix.set.label }}
+          retention-days: 7
+          path: lite/
+  publish:
+    needs: package
+    if: always() && needs.package.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: vehicle-review-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lite-*
+          path: incoming
+          merge-multiple: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish to the vehicle-review branch
+        run: |
+          ls incoming || exit 0
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          URL="${{ github.server_url }}/${{ github.repository }}.git"
+          for i in 1 2 3 4; do
+            rm -rf review
+            if git -C pipeline ls-remote --exit-code --heads origin vehicle-review >/dev/null 2>&1; then
+              git clone --depth 1 --branch vehicle-review "https://x-access-token:${{ github.token }}@${URL#https://}" review
+            else
+              mkdir review && git -C review init -b vehicle-review && git -C review remote add origin "https://x-access-token:${{ github.token }}@${URL#https://}"
+            fi
+            mkdir -p review/packages
+            for d in incoming/*/; do L=$(basename "$d"); rm -rf "review/packages/$L"; cp -r "$d" "review/packages/$L"; done
+            node pipeline/scripts/vehicle-review/index.mjs --packages review/packages --verdicts pipeline/docs/vehicle-review/verdicts.json --out review/README.md
+            git -C review add -A
+            git -C review commit -q -m "Vehicle review packages: run ${{ github.run_id }}" || exit 0
+            if git -C review push origin vehicle-review; then exit 0; fi
+            sleep $((i * 10))
+          done
+          exit 1
