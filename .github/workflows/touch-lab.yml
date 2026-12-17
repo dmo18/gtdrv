@@ -1,0 +1,46 @@
+name: Touch lab
+# Multitouch interaction lab (scripts/touch-lab.mjs): real multi-finger touch on
+# the on-screen controls at six phone sizes, one job per size. Fails on stuck
+# input, lost multitouch, accidental exits, small targets and EXIT too close to
+# the pedals. report.json and the control-accessibility matrix are the artifact.
+on:
+  push:
+    branches: ['claude/project-thread-h7cpwu', 'touch-lab/**']
+    paths:
+      - '.github/workflows/touch-lab.yml'
+      - 'scripts/touch-lab.mjs'
+      - 'src/ui/**'
+      - 'src/core/input.js'
+      - 'src/game.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['568x320', '640x360', '740x360', '844x390', '915x412', '960x432']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Touch lab
+        run: node scripts/touch-lab.mjs --sizes ${{ matrix.size }}
+      - name: Matrix in the job summary
+        if: always()
+        run: '[ -f build/touch-lab/matrix.md ] && cat build/touch-lab/matrix.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touch-lab-${{ matrix.size }}
+          path: build/touch-lab/
+          retention-days: 14
