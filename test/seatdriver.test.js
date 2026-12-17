@@ -71,9 +71,10 @@ test('generated seat backs move behind the seated driver (starter car)', async (
     }
     return f;
   };
-  assert.ok(frontSeat() > spec.eye.x, 'the shipped model has its seat backs ahead of the eye');
+  // V5 starter: seat backs ahead of the eye, moved back. V6 starter (2026-12-17): built behind it, left alone.
+  const ahead = frontSeat() > spec.eye.x - SEAT_BEHIND_EYE + 1e-3;
   const shift = seatsBehindDriver(spec, model);
-  assert.ok(shift < 0);
+  assert.ok(ahead ? shift < 0 : shift === 0);
   assert.ok(frontSeat() <= spec.eye.x - SEAT_BEHIND_EYE + 1e-3, 'seat front face behind the driver');
   assert.equal(seatsBehindDriver(spec, model), 0, 'once per model');
 });

@@ -14,5 +14,6 @@ Baseline shots of the starter Baywood Grand (V5, `scripts/vehicle-lab/families.p
 - `build.mjs`: writes `build/vehicle-lab-v6/<id>.gen.js` and a report. `trial.mjs` + `compare.py`: production vs candidate sheets through the game renderer (same spot, camera, paint, hour, level). Workflow: `vehicle-v6.yml`.
 
 ## Status
-- Baywood Grand: candidate built, 15.2k triangles (production 17.6k at the hero level). Awaiting D's approval; production untouched.
+- Baywood Grand: **approved by D 2026-12-17** ("much more like a car"), promoted with `promote.mjs baywood-grand --approved docs/approvals/baywood-grand-v6.jpg`. 15.2k triangles (V5 17.6k at the hero level).
+- Lab trials (not promoted): harbor-patrol, pocket-coupe, keyrunner, ember-428, causeway-xl.
 - Next: one representative per family (sports, muscle, SUV, pickup, compact, police), sharing the engine with per-design curves.
