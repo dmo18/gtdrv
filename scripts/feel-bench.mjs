@@ -25,6 +25,7 @@
 //   --miss  share of refreshes a busy phone misses in the smoothness sample
 //   --quality the saved graphics setting (0.75 Low, 1 Normal, 1.25 High)
 //   --realtime rates  the real-time pass's CPU throttle rates (default 1,4; none: '')
+//   --profile  a CPU profile of the real-time passes: the hottest functions
 //   --alloc sample the heap's allocations in the smoothness drive: the top
 //           allocating functions (an unminified build names them)
 import { createRequire } from 'node:module';
@@ -110,6 +111,70 @@ export function realStats(rows) {
     gcFrameMs: { p50: pct(gcIv, 0.5), max: pct(gcIv, 1) },
   };
 }
+// Which part of the frame each timed label belongs to (the owner's list).
+export const PARTS = {
+  traffic: ['parked', 'traffic', 'police', 'service', 'helipilot', 'carjack', 'crew', 'serviceCalls'],
+  pedestrians: ['peds'],
+  audio: ['audio', 'radio'],
+  ui: ['hud', 'map', 'fuelgauge', 'combathud', 'objective', 'tutorial', 'introreel', 'phone'],
+  effects: ['graphics', 'effects', 'combatfx', 'jetfx', 'cinematic', 'replay', 'photomode', 'highlights', 'daynight'],
+};
+export function partOf(label) {
+  if (label === 'shadows') return 'shadows';
+  if (label === 'renderer' || label === 'renderFrame') return 'draw';
+  const n = label.replace(/^(step|draw):/, '');
+  for (const k in PARTS) if (PARTS[k].includes(n)) return k;
+  return 'gameplay';
+}
+// Frame parts: rows [total, craftSteps, tiles, ...labels]. The draw's own
+// time is the outer draw (renderFrame, else renderer.render) less the
+// shadow pass inside it; "other" is the frame's callback time not timed
+// by any part (the loop's own step: collisions between cars, the camera,
+// the scene's matrices). Mean and p95 ms per frame, largest first.
+export function partStats(rows, labels) {
+  const n = rows.length || 1, by = {};
+  const add = (k, i, v) => { (by[k] || (by[k] = new Float64Array(rows.length)))[i] += v; };
+  const outer = labels.includes('renderFrame') ? 'renderFrame' : 'renderer';
+  rows.forEach((r, i) => {
+    let timed = r[1] + r[2];
+    add('physics (craft steps)', i, r[1]);
+    add('streaming (tiles)', i, r[2]);
+    labels.forEach((l, j) => {
+      const v = r[j + 3] || 0;
+      if (l === 'renderer' && outer === 'renderFrame') return; // inside renderFrame
+      const p = partOf(l);
+      if (p === 'draw') { add('rendering (draw)', i, v - (r[3 + labels.indexOf('shadows')] || 0)); timed += v; return; }
+      if (p === 'shadows') { add('shadows', i, v); return; } // counted in the draw's total
+      add(p, i, v);
+      timed += v;
+    });
+    add('other (loop, camera, scene)', i, Math.max(0, r[0] - timed));
+    add('total', i, r[0]);
+  });
+  return Object.entries(by).map(([k, a]) => ({ part: k, meanMs: Math.round((a.reduce((x, y) => x + y, 0) / n) * 100) / 100, p95Ms: pct(Array.from(a), 0.95) }))
+    .sort((a, b) => b.meanMs - a.meanMs);
+}
+// The top systems by mean ms per frame (labels, not parts).
+export function topLabels(rows, labels, k = 12) {
+  const n = rows.length || 1;
+  return labels.map((l, j) => ({ label: l, meanMs: Math.round((rows.reduce((s, r) => s + (r[j + 3] || 0), 0) / n) * 100) / 100 }))
+    .sort((a, b) => b.meanMs - a.meanMs).slice(0, k);
+}
+// V8 collections on the page's main thread from a trace: count, total and
+// longest pause (ms), per second of trace.
+export function gcFromTrace(events, seconds) {
+  const main = new Set();
+  for (const e of events) if (e.name === 'thread_name' && e.args && e.args.name === 'CrRendererMain') main.add(e.pid + ':' + e.tid);
+  let n = 0, total = 0, worst = 0, minor = 0;
+  for (const e of events) {
+    if (e.ph !== 'X' || !(e.name === 'MinorGC' || e.name === 'MajorGC')) continue;
+    if (main.size && !main.has(e.pid + ':' + e.tid)) continue;
+    const ms = (e.dur || 0) / 1000;
+    n++; total += ms; if (ms > worst) worst = ms; if (e.name === 'MinorGC') minor++;
+  }
+  const s = seconds || 1;
+  return { perSec: Math.round((n / s) * 10) / 10, minorShare: n ? Math.round((minor / n) * 100) / 100 : 0, msPerSec: Math.round((total / s) * 10) / 10, worstMs: Math.round(worst * 10) / 10 };
+}
 // A seeded vsync train: n refresh intervals (ms) at `hz`, a share `miss`
 // of them missed (two refreshes long), with a little timestamp noise.
 export function vsyncTrain(n, hz, miss, seed = 1) {
@@ -134,13 +199,30 @@ function initScript() {
     addEventListener(t, () => { if (fb.on) fb.ev.push({ t, frame: fb.frames.length }); }, { capture: true, passive: true });
   }
   const nraf = window.requestAnimationFrame.bind(window);
+  // Per-part timers (install() wraps the systems): cumulative ms by label
+  // index; each refresh's share is copied out after its callbacks.
+  fb.labels = [];
+  fb.T = new Float64Array(128);
+  fb.T0 = new Float64Array(128);
+  fb.last = new Float64Array(128);
   const run = (ts) => {
     const cbs = [...fb.q.values()];
     fb.q.clear();
+    fb.T0.set(fb.T);
     const t0 = performance.now();
     for (const cb of cbs) cb(ts);
     fb.runMs = performance.now() - t0;
+    for (let i = 0; i < fb.labels.length; i++) fb.last[i] = fb.T[i] - fb.T0[i];
+    if (fb.partsOn && fb.probe) {
+      const pr = fb.probe, row = new Array(fb.labels.length + 3);
+      row[0] = fb.runMs; row[1] = pr.physics - fb.pp0; row[2] = pr.tiles - fb.pt0;
+      for (let i = 0; i < fb.labels.length; i++) row[i + 3] = fb.last[i];
+      fb.parts.push(row);
+    }
+    if (fb.probe) { fb.pp0 = fb.probe.physics; fb.pt0 = fb.probe.tiles; }
   };
+  fb.parts = [];
+  fb.pp0 = 0; fb.pt0 = 0;
   window.requestAnimationFrame = (cb) => {
     const id = ++fb.id;
     fb.q.set(id, cb);
@@ -167,9 +249,26 @@ function install() {
   const g = window.__rw, fb = window.__fb;
   const probe = { physics: 0, tiles: 0, draw: 0, frames: 0 };
   g.frameProbe = probe;
+  fb.probe = probe;
   const gl = g.renderer.getContext();
   const none = () => {};
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) if (gl[k]) gl[k] = none;
+  // Time every system's step and draw, the HUD, the shadow pass and the
+  // final draw, by label (fb.parts groups them; see PARTS).
+  const label = (n) => { let i = fb.labels.indexOf(n); if (i < 0) { i = fb.labels.length; fb.labels.push(n); } return i; };
+  const wrap = (o, k, n) => {
+    const f = o && o[k];
+    if (typeof f !== 'function' || f.__fbWrapped) return;
+    const i = label(n);
+    const w = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { fb.T[i] += performance.now() - t; } };
+    w.__fbWrapped = true;
+    o[k] = w;
+  };
+  g.systems.forEach((sys, i) => { const n = sys.name || 'system' + i; wrap(sys, 'fixedUpdate', 'step:' + n); wrap(sys, 'render', 'draw:' + n); });
+  wrap(g.hud, 'update', 'hud');
+  wrap(g.renderer.shadowMap, 'render', 'shadows');
+  wrap(g.renderer, 'render', 'renderer');
+  if (g.renderFrame) wrap(g, 'renderFrame', 'renderFrame');
   let lp = 0, lt = 0, ld = 0;
   const prev = g.onDrawn;
   g.onDrawn = function () {
@@ -234,7 +333,7 @@ async function main() {
   const MISS = Number(arg('miss', 0.08));
   const OUT = resolve(arg('out', 'build/feel-bench'));
   const LABEL = arg('label', 'build');
-  const ALLOC_BUILD = process.argv.includes('--alloc');
+  const ALLOC_BUILD = process.argv.includes('--alloc') || process.argv.includes('--profile');
   let chromium;
   try {
     ({ chromium } = await import('playwright'));
@@ -408,6 +507,12 @@ async function main() {
     await touch('touchStart', [[gas.x, gas.y]]);
     await new Promise((r) => setTimeout(r, 1000));
     await take();
+    await page.evaluate(() => { window.__fb.parts = []; window.__fb.partsOn = true; });
+    const traceDone = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
+    await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['disabled-by-default-v8.gc', 'v8', '__metadata'] }, transferMode: 'ReturnAsStream' });
+    const PROFILE = process.argv.includes('--profile');
+    if (PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
+    const tTrace = Date.now();
     await on(true);
     const R2 = [];
     for (let k = 0; k < 4; k++) {
@@ -416,9 +521,31 @@ async function main() {
       R2.push(...(await take()).frames.slice(4));
     }
     await on(false);
+    const traceS = (Date.now() - tTrace) / 1000;
+    let hot = null;
+    if (PROFILE) {
+      const { profile: pr } = await cdp.send('Profiler.stop');
+      const cnt = new Map();
+      pr.samples.forEach((id, i) => cnt.set(id, (cnt.get(id) || 0) + (pr.timeDeltas[i] || 0)));
+      const self = new Map();
+      for (const n of pr.nodes) {
+        const f = n.callFrame, k = `${f.functionName || '(anon)'} ${(f.url || '').split('/').pop()}:${f.lineNumber + 1}`;
+        self.set(k, (self.get(k) || 0) + (cnt.get(n.id) || 0));
+      }
+      const busy = [...self.entries()].filter(([k]) => !/^\((idle|program)\)/.test(k)).reduce((a, [, v]) => a + v, 0) || 1;
+      hot = [...self.entries()].filter(([k]) => !/^\((idle|program)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => ({ fn: k, pct: Math.round((v / busy) * 1000) / 10 }));
+    }
+    await cdp.send('Tracing.end');
+    const { stream } = await traceDone;
+    let txt = '';
+    for (;;) { const c = await cdp.send('IO.read', { handle: stream, size: 1 << 20 }); txt += c.base64Encoded ? Buffer.from(c.data, 'base64').toString() : c.data; if (c.eof) break; }
+    await cdp.send('IO.close', { handle: stream });
+    let events = [];
+    try { const j = JSON.parse(txt); events = Array.isArray(j) ? j : j.traceEvents || []; } catch { /* no trace */ }
+    const P = await page.evaluate(() => { const fb = window.__fb; fb.partsOn = false; const out = { rows: fb.parts, labels: fb.labels.slice() }; fb.parts = []; return out; });
     await touch('touchEnd', []);
     await page.evaluate(() => clearTimeout(window.__fb.timer));
-    realtime['x' + rate] = realStats(R2);
+    realtime['x' + rate] = { ...realStats(R2), parts: partStats(P.rows, P.labels), top: topLabels(P.rows, P.labels), gc: gcFromTrace(events, traceS), hot };
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 

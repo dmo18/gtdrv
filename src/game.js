@@ -172,6 +172,13 @@ export function createGame(opts) {
   return r.value;
 }
 
+// Crafts whose centers are farther apart than this (m, plus their travel
+// in the step) cannot touch: the longest body (a yacht, a bus, the heavy
+// helicopter) is 14 m, so two half-lengths and a wide margin.
+export const PAIR_REACH = 30;
+// Empty boats and aircraft at rest farther than this (m) from the player sleep.
+export const FAR_SLEEP_M = 260;
+
 export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null, fixedWork = false }) {
   // The clock the city stream budgets its draw-time work by. Normally the
   // page's own; with fixedWork (test runs, ?fixedwork) a counter that moves
@@ -1000,9 +1007,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // when they make a frame long; a diagnostic only, never read by the logic.)
     const tPhys = performance.now();
 
+    const fx = p.x, fz = p.z;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
-      if (v.asleep) continue;
+      if (v.asleep) {
+        // A boat or aircraft put to sleep far away wakes as the player nears
+        // (its bobbing and idle motion show again).
+        if (v.farSleep && (v.x - fx) * (v.x - fx) + (v.z - fz) * (v.z - fz) < FAR_SLEEP_M * FAR_SLEEP_M * 0.8) { v.asleep = false; v.farSleep = false; } else continue;
+      }
       keepShown(v); // x, z, heading and the height before the step (core/camfollow.js)
       const controls = v === p.vehicle ? input : v.controls || null;
       game.kinds[v.kind].step(v, controls, dt, game.world);
@@ -1015,6 +1027,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       // A parked car that has settled goes back to sleep.
       if ((v.kind === 'car' || v.kind === 'tank') && !v.driver && !v.controls && Math.abs(v.speed) < 0.02 && Math.abs(v.yawRate) < 0.02) {
         v.asleep = true;
+        v.meshDirty = true;
+      } else if ((v.kind === 'boat' || v.kind === 'plane' || v.kind === 'heli') && !v.driver && !v.controls && !v.ai && !(v.y > 0.6 && v.kind !== 'boat')
+        && Math.abs(v.speed || 0) < 0.3 && (v.x - fx) * (v.x - fx) + (v.z - fz) * (v.z - fz) > FAR_SLEEP_M * FAR_SLEEP_M) {
+        // An empty boat or aircraft at rest far from the player (out of
+        // sight) is not stepped (frame breakdown: 25 of them took a fifth
+        // of the craft steps); a crash or the player nearing wakes it.
+        v.asleep = true;
+        v.farSleep = true;
         v.meshDirty = true;
       }
     }
@@ -1033,6 +1053,13 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       for (let j = i + 1; j < vs.length; j++) {
         const b = vs[j];
         if (a.asleep && b.asleep) continue;
+        // Broad phase: no two crafts farther apart than PAIR_REACH (the
+        // largest body's length twice over) plus this step's travel can
+        // touch. With 60 crafts, 1,800 pairs a step went through the
+        // per-kind tests below (frame breakdown, owner's 41 ms at 4x CPU).
+        const pdx = b.x - a.x, pdz = b.z - a.z;
+        const reach = PAIR_REACH + (Math.abs(a.speed || 0) + Math.abs(b.speed || 0)) * dt * 2;
+        if (pdx * pdx + pdz * pdz > reach * reach) continue;
         // A car moved by a test harness along a fixed way (scripts/caraudit.mjs) passes through
         // the others: at a steady 18 m/s it never brakes, so it rammed the traffic ahead into the
         // parked cars and up the curb, and its rams called the police (v0.58 audit).
