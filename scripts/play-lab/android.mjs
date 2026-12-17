@@ -151,7 +151,15 @@ try {
   async function nativeTap(selector) {
     clearAnr();
     const el = page.locator(selector).filter({ visible: true }).first();
-    const p = await touchPoint(el); // hit tested: right under CSS zoom on every WebView
+    // Hit tested (right under CSS zoom on every WebView), and only once the layout holds still: the title
+    // shows Continue a moment after Start enables, which moves Start right (run 50063590304 tapped the gap).
+    let p = await touchPoint(el);
+    for (let i = 0; i < 10; i++) {
+      await sleep(500);
+      const q = await touchPoint(el);
+      if (Math.abs(q.x - p.x) < 2 && Math.abs(q.y - p.y) < 2) break;
+      p = q;
+    }
     const at = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), p]);
     // What the tap became in the page (a down with no click: a cancel, a long press or a context menu?).
     await page.evaluate(() => {
