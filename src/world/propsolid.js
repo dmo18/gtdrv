@@ -303,7 +303,16 @@ const NO_ITEMS = [];
 // (collision.addLayer). Items are binned by cell now (numbers only); the
 // shape objects of an item are made the first time a cell that holds it
 // is touched, once, and shared by every cell it reaches.
-export function createPropLayer(city) {
+// opts.keepShapes: past that many shapes held, the cells farther than
+// opts.keepCells cells from the one being filled are let go (dropFar), as
+// the lot layer does (world/collision.js LOT_KEEP_SHAPES): a long drive
+// otherwise kept a shape for every prop it ever passed (0.58 soak: the
+// largest grower over two hours). Infinity (the default) keeps them all.
+export const PROP_KEEP_SHAPES = 6000;
+export const PROP_KEEP_CELLS = 20; // 640 m
+export function createPropLayer(city, opts = {}) {
+  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  const keepCells = opts.keepCells > 0 ? opts.keepCells : PROP_KEEP_CELLS;
   const types = [], xs = [], zs = [], rots = [], hs = [];
   eachStreetProp(city, (type, x, z, rot, h) => {
     const e = PROP_SOLIDS[type];
@@ -332,7 +341,9 @@ export function createPropLayer(city) {
   for (let i = 0; i < N; i++) span(i, (c) => { items[fillAt[c]++] = i; });
   const itemShapes = new Array(N).fill(null);
   const cellLists = new Array(NC).fill(null);
-  const stats = { items: N, cells: 0, made: 0, shapes: 0 };
+  // kept: shapes held now; dropped: items let go (see dropFar).
+  const stats = { items: N, cells: 0, made: 0, shapes: 0, kept: 0, dropped: 0 };
+  let dropAt = keepShapes;
 
   function shapesOf(i) {
     let list = itemShapes[i];
@@ -342,7 +353,37 @@ export function createPropLayer(city) {
     itemShapes[i] = list;
     stats.made++;
     stats.shapes += list.length;
+    stats.kept += list.length;
     return list;
+  }
+  const isOff = (list) => {
+    for (let s = 0; s < list.length; s++) if (list[s].off) return true;
+    return false;
+  };
+  // Lets go of the cells more than keepCells cells (on x or z) from cell
+  // (ci, cj), and of the items none of whose cells is kept, unless knocked
+  // down (the collision world's broken list holds those shapes until they
+  // stand again). A kept cell only lists items that reach it, so no kept
+  // cell holds a shape of an item let go: a refill makes one object per
+  // prop, as before. The shapes are pure, so a refill answers the same.
+  function dropFar(ci, cj) {
+    const K = keepCells;
+    for (let c = 0; c < NC; c++) {
+      if (cellLists[c] === null) continue;
+      const i = c % W, j = (c - i) / W;
+      if (i - ci > K || ci - i > K || j - cj > K || cj - j > K) cellLists[c] = null;
+    }
+    for (let q = 0; q < N; q++) {
+      const list = itemShapes[q];
+      if (!list) continue;
+      const i0 = cellOf(xs[q] - PROP_REACH) - gx0, i1 = cellOf(xs[q] + PROP_REACH) - gx0;
+      const j0 = cellOf(zs[q] - PROP_REACH) - gz0, j1 = cellOf(zs[q] + PROP_REACH) - gz0;
+      if (i1 >= ci - K && i0 <= ci + K && j1 >= cj - K && j0 <= cj + K) continue;
+      if (isOff(list)) continue;
+      itemShapes[q] = null;
+      stats.kept -= list.length;
+      stats.dropped++;
+    }
   }
   function fill(c, cx, cz) {
     let list = null;
@@ -357,8 +398,14 @@ export function createPropLayer(city) {
       }
     }
     stats.cells++;
-    cellLists[c] = list || NO_ITEMS;
-    return cellLists[c];
+    list = list || NO_ITEMS;
+    if (stats.kept > dropAt) {
+      dropFar(cx - gx0, cz - gz0);
+      // Not again before another quarter of the limit is made.
+      dropAt = Math.max(keepShapes, stats.kept + keepShapes / 4);
+    }
+    cellLists[c] = list;
+    return list;
   }
   function cell(cx, cz) {
     const i = cx - gx0, j = cz - gz0;
