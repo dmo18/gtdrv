@@ -177,7 +177,9 @@ function installTimers(cfg) {
     D.tree = null;
     // Draws per frame by pass, material and object (renderBufferDirect: the shadow pass has no scene).
     const R = g.renderer, rbd = R.renderBufferDirect;
-    D.draws = { frames: 0, main: 0, shadow: 0, mats: 0, byObj: {} };
+    D.draws = { frames: 0, main: 0, shadow: 0, mats: 0, progs: 0, byObj: {} };
+    const up = gl.useProgram;
+    gl.useProgram = function counted(p) { D.draws.progs++; return up.call(gl, p); };
     const matsSeen = new Set();
     let lastFrame = -1;
     R.renderBufferDirect = function counted(cam, sc, geo, mat, obj, grp) {
@@ -522,6 +524,7 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+      page.on('response', (r) => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
       const cdp = await page.context().newCDPSession(page);
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
       await page.goto(url);
@@ -589,7 +592,7 @@ async function main() {
         const dr = await page.evaluate(() => window.__pcr.draws);
         if (dr) {
           const f = Math.max(1, dr.frames);
-          console.log(`  draws a frame: main ${(dr.main / f).toFixed(0)}, shadow ${(dr.shadow / f).toFixed(0)}, distinct materials ${(dr.mats / f).toFixed(0)}`);
+          console.log(`  draws a frame: main ${(dr.main / f).toFixed(0)}, shadow ${(dr.shadow / f).toFixed(0)}, distinct materials ${(dr.mats / f).toFixed(0)}, program switches ${(dr.progs / f).toFixed(0)}`);
           for (const [k, n] of Object.entries(dr.byObj).sort((x, y) => y[1] - x[1]).slice(0, 30)) console.log(`  draw ${(n / f).toFixed(1).padStart(6)}  ${k}`);
         }
         const tr = await page.evaluate(() => window.__pcr.tree);
