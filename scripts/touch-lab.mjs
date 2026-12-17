@@ -356,7 +356,13 @@ async function craftScenarios(L) {
           const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
           const e = document.elementFromPoint(x, y); return e && e.closest && e.closest('[aria-label="Change camera"]') === b ? { x, y } : null;
         }, null, { polling: 'raf', timeout: 3000 }).then((h) => h.jsonValue(), () => null);
-        if (check(!!at, `foot: VIEW reachable through MORE`)) {
+        let why = '';
+        if (!at) {
+          // Evidence for the CI-only miss: the fan state, what is on top at MORE, and a picture.
+          why = JSON.stringify(await L.page.evaluate((m) => { const e = document.elementFromPoint(m.x, m.y); const b = document.querySelector('.rw-touch .rw-sec[aria-label="Change camera"]'); const r = b && b.getBoundingClientRect(); const cs = b && getComputedStyle(b); return { fan: document.querySelector('.rw-touch').className, atMore: e ? String(e.getAttribute && e.getAttribute('aria-label') || e.className) : null, view: b ? { r: [Math.round(r.left), Math.round(r.top), Math.round(r.width)], vis: cs.visibility, op: cs.opacity, pe: cs.pointerEvents } : null, paused: !!window.__rw.paused }; }, mb));
+          await L.page.screenshot({ path: `${out}/fail-${size}-foot-more.jpg`, type: 'jpeg', quality: 70 }).catch(() => {});
+        }
+        if (check(!!at, `foot: VIEW reachable through MORE`, why)) {
           await L.down(5, at.x, at.y); await L.up(5); await L.steps(3);
           const toast = await L.page.evaluate(() => /Camera:/.test(document.querySelector('.rw-hud') ? document.querySelector('.rw-hud').textContent : ''));
           check(toast, `foot: VIEW through MORE changes the camera`);
