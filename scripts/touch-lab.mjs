@@ -171,15 +171,15 @@ async function carScenarios(L, tag) {
   let view = await L.find(/Change camera/);
   // The fan folds 4 s (wall clock) after the last use and CI runs about 3 steps a second, so
   // MORE and VIEW are tapped without waiting for steps in between.
-  if (!view) {
-    const more = await L.find(/rw-more/);
-    if (more) {
-      await L.down(4, more.x, more.y); await L.up(4);
-      await L.page.waitForFunction(() => { const b = document.querySelector('.rw-touch [aria-label="Change camera"]'); return !!b && b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden'; }, null, { timeout: 3000 }).catch(() => {});
-      view = await L.find(/Change camera/);
-    }
+  let tries = 0;
+  const more = await L.find(/rw-more/);
+  while (!view && more && tries < 3) {
+    tries++;
+    const open = await L.page.evaluate(() => document.querySelector('.rw-touch').classList.contains('rw-fan-open'));
+    if (!open) { await L.down(4, more.x, more.y); await L.up(4); }
+    for (let k = 0; k < 10 && !view; k++) { await L.page.waitForTimeout(150); view = await L.find(/Change camera/); }
   }
-  if (check(!!view, `camera while driving: VIEW reachable with GAS held`)) {
+  if (check(!!view, `camera while driving: VIEW reachable with GAS held`, `MORE tapped ${tries} times, fan ${await L.page.evaluate(() => document.querySelector('.rw-touch').className)}`)) {
     await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
     check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
   }
@@ -255,6 +255,9 @@ async function carScenarios(L, tag) {
 
   // exit and enter with taps
   if (exit) {
+    // Stopped first: a car still rolling from the scenarios above carries on without its driver and ENTER stays dim.
+    await L.page.evaluate(() => { const v = window.__rw.player.vehicle; v.speed = 0; v.vx = 0; v.vz = 0; });
+    await L.steps(10);
     await L.tap(exit);
     await L.page.waitForFunction(() => window.__rw.player.mode === 'foot', null, { timeout: 30000 }).catch(() => {});
     s = await L.state();
@@ -262,7 +265,12 @@ async function carScenarios(L, tag) {
     // ENTER lights up once the walker stands clear of the door beside the car (it is dimmed and takes no taps until then).
     let enter = null;
     for (let k = 0; k < 8 && !enter; k++) { await L.steps(15); enter = await L.find(/rw-enter/); }
-    if (check(!!enter, `exit and enter: ENTER shows beside the car`)) {
+    const why = enter ? '' : JSON.stringify(await L.page.evaluate(() => {
+      const g = window.__rw, p = g.player, e = document.querySelector('.rw-touch .rw-enter'); const r = e ? e.getBoundingClientRect() : null; const cs = e ? getComputedStyle(e) : null;
+      let near = null, d = 1e9; for (const v of g.vehicles) { const k = Math.hypot(v.x - p.walker.x, v.z - p.walker.z); if (k < d) { d = k; near = v.kind; } }
+      return { near: !!p.near, nearest: near, dist: +d.toFixed(1), cls: e ? e.className : null, rect: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width)] : null, pe: cs && cs.pointerEvents, op: cs && cs.opacity, vis: cs && cs.visibility, disp: cs && cs.display };
+    }));
+    if (check(!!enter, `exit and enter: ENTER shows beside the car`, why)) {
       await L.tap(enter);
       await L.page.waitForFunction(() => window.__rw.player.mode === 'car', null, { timeout: 30000 }).catch(() => {});
       s = await L.state();
