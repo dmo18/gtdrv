@@ -4,7 +4,7 @@
 // background freezes the page, rotation swaps the viewport. Android Back
 // and native touch have no desktop form: those checks are reported skipped.
 //
-//   npm run build && node scripts/play-lab/local.mjs [--suites drive,garage] [--size 844x390] [--out play-lab-local]
+//   npm run build && node scripts/play-lab/local.mjs [--suites drive,garage] [--size 844x390] [--cpu 4] [--quality 0.75] [--out play-lab-local]
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { serve } from '../build.mjs';
@@ -20,6 +20,9 @@ const server = await serve(0, arg('dist', 'dist'));
 const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
+// --quality 0.75: boot at that saved graphics setting (0.75: Low), as a slow phone's first-run probe stores it.
+const quality = arg('quality', '');
+if (quality) await context.addInitScript((q) => { if (!localStorage.getItem('rustwater.save.v1')) localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })); }, Number(quality));
 const report = { runner: 'desktop-chromium', size: `${W}x${H}`, suites, checks: {}, failures: [], results: [], pageErrors: [] };
 const check = (ok, name) => {
   report.checks[name] = Boolean(ok);
@@ -29,6 +32,9 @@ const check = (ok, name) => {
 const hook = (p) => p.on('pageerror', (e) => report.pageErrors.push(String(e.message).slice(0, 300)));
 let page = await context.newPage();
 hook(page);
+// --cpu N: slow the page's CPU N times (CDP), to stand in for a slow phone.
+const cpu = Number(arg('cpu', '1'));
+if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
 
 async function play(p) {
   const t0 = Date.now();
