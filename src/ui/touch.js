@@ -911,7 +911,7 @@ export function createTouchControls(root, input, opts = {}) {
   const extraBar = el('i', 'rw-xbar', extraAct.el.querySelector('.rw-face'));
   extraBar.appendChild(document.createElement('i'));
   // Tier 2 while driving (owner controls brief, 2026-12-17): HORN and VIEW are one tap, beside the
-  // steering slot toward the screen centre (the SIREN rect and the one above it), not behind MORE.
+  // steering slot toward the screen center (the SIREN rect and the one above it), not behind MORE.
   // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
   addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
