@@ -225,10 +225,10 @@ const FRAG_FLAKE = /* glsl */`
 #include <normal_fragment_maps>
 if (rwC < 1.5) {
   vec3 rwFc = floor(vObj * 360.0);
-  float rwK = 1.0 - smoothstep(3.0, 11.0, length(vViewPosition));
+  float rwK = 1.0 - smoothstep(2.0, 7.0, length(vViewPosition));
   if (rwK > 0.0) {
     vec3 rwJ = vec3(rwHash(rwFc), rwHash(rwFc + 7.31), rwHash(rwFc + 3.17)) - 0.5;
-    normal = normalize(normal + rwJ * 0.07 * rwK);
+    normal = normalize(normal + rwJ * 0.03 * rwK);
   }
 }
 `;
