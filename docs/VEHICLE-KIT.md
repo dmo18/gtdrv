@@ -35,12 +35,17 @@ output is our own data). Free, offline, no external API, no bought asset.
 Build time on a 4-core container: truck about 25 s with the bake.
 
 ## Results (game renderer, identical cameras, see `review/blender-kit` branch)
-| Candidate | Triangles (model) | Bytes packed | Draw calls in game | Verdict |
-|---|---|---|---|---|
-| Stockman production (old Blender loft) | 35,655 | 365 KB | 5 | reference |
-| Stockman V6 (PR 185) | 28,132 | | 5 | withheld by D |
-| Stockman kit | 30,034 (body 25,390, wheel 3,232, lamps 1,404) | 404 KB | 5 | clear improvement; shortlist for Codex |
-| Baywood Grand hybrid (V6 + AO) | 15,166 (unchanged) | 329 KB | 5 | about even; stays in the lab |
+| Candidate | Triangles, model (one wheel) | Triangles drawn in game (hero) | Bytes packed | Draw calls | Verdict |
+|---|---|---|---|---|---|
+| Stockman production (old Blender loft) | 25,708 | 35,655 | 365 KB | 5 | reference |
+| Stockman V6 (PR 185) | n/a | 28,132 | | 5 | withheld by D |
+| Stockman kit | 30,034 (body 25,390, wheel 3,232, lamps 1,404) | 40,364 | 404 KB | 5 | clear improvement; shortlist for Codex |
+| Baywood Grand hybrid (V6 + AO) | 15,166 (unchanged) | unchanged | 329 KB | 5 | about even; stays in the lab |
+
+The kit truck's hero model costs about 4.7k more triangles than production
+(+13 percent as drawn). The hero model is drawn only for the player's own
+truck on Normal and High (budgets 295k and 425k); traffic and Low draw the
+reductions, which have the same fixed budgets as production.
 
 Auto LOD (Decimate, measured only): truck body 25.4k, 12.7k at 50 percent,
 6.1k at 25 percent. The game's worker reduction already makes the traffic
@@ -50,8 +55,7 @@ triangles in the shots) keeps the chassis, box frame and wheels readable.
 Truck, preliminary verdict: the kit truck is the first candidate that reads as
 a real medium-duty box truck at every angle: conventional hood and lower
 fenders, cab behind the front wheel, exposed chassis and crossmembers, a framed
-box with rear doors and hardware, commercial wheels, proper lamps. Fewer
-triangles than production. Known deficiencies: plain cab sides (no
+box with rear doors and hardware, commercial wheels, proper lamps. Known deficiencies: plain cab sides (no
 character line), hood front slightly bulbous, no wipers, single side window
 per door, the static inner dual does not turn, mirror arms are thin at
 distance.
