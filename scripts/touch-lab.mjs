@@ -91,6 +91,7 @@ async function openLab(w, h) {
   await page.goto(`http://127.0.0.1:${port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
   const cdp = await ctx.newCDPSession(page);
+  if (process.env.LAB_THROTTLE) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LAB_THROTTLE) });
   const fingers = new Map();
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()] });
   const lab = {
@@ -165,21 +166,25 @@ async function carScenarios(L, tag) {
   await L.upAll(); await L.steps(3); s = await L.state();
   check(idle(s), `nothing held after reverse and turn`, fmt(s));
 
-  // camera while driving: GAS held, VIEW through MORE (or on screen in the full HUD)
-  await L.down(1, gas.x, gas.y); await L.steps(2);
-  const cam0 = (await L.state()).cam;
-  let view = await L.find(/Change camera/);
-  // The fan folds 4 s (wall clock) after the last use and CI runs about 3 steps a second, so
-  // MORE and VIEW are tapped without waiting for steps in between.
-  let tries = 0;
+  // camera while driving: GAS held, VIEW through MORE (or on screen in the full HUD).
+  // The fan folds 4 s (wall clock) after the last use, and a CI runner with software GL can take
+  // that long between two page calls. So the fan is opened once first to learn where VIEW sits,
+  // and with GAS held MORE and VIEW are then tapped back to back, as a thumb would.
   const more = await L.find(/rw-more/);
+  let view = await L.find(/Change camera/);
+  let tries = 0;
   while (!view && more && tries < 3) {
     tries++;
-    const open = await L.page.evaluate(() => document.querySelector('.rw-touch').classList.contains('rw-fan-open'));
-    if (!open) { await L.down(4, more.x, more.y); await L.up(4); }
+    await L.down(4, more.x, more.y); await L.up(4);
     for (let k = 0; k < 10 && !view; k++) { await L.page.waitForTimeout(150); view = await L.find(/Change camera/); }
   }
-  if (check(!!view, `camera while driving: VIEW reachable with GAS held`, `MORE tapped ${tries} times at ${more && more.x},${more && more.y}: ` + JSON.stringify(await L.page.evaluate((m) => { const e = m && document.elementFromPoint(m.x, m.y); const b = document.querySelector('.rw-more'); return { top: e ? (e.className && e.className.baseVal !== undefined ? e.tagName : e.className || e.tagName) : null, more: b.className, fan: document.querySelector('.rw-touch').className }; }, more)))) {
+  if (more) await L.page.evaluate(() => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); // folds the fan (a touch elsewhere)
+  await L.page.waitForFunction(() => !document.querySelector('.rw-touch').classList.contains('rw-fan-open'), null, { timeout: 10000 }).catch(() => {});
+  if (check(!!view, `camera while driving: VIEW reachable through MORE`, `MORE tapped ${tries} times; fan ${await L.page.evaluate(() => document.querySelector('.rw-touch').className)}`)) {
+    await L.down(1, gas.x, gas.y); await L.steps(2);
+    const cam0 = (await L.state()).cam;
+    const onScreen = !view.sec;
+    if (!onScreen) { await L.down(4, more.x, more.y); await L.up(4); }
     await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
     check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
   }
