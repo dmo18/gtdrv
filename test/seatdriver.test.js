@@ -55,3 +55,25 @@ test('driving pose: hips low in a car seat, thighs near level, back reclined', a
   assert.ok(P.legL.rotation.z > 1.2 && P.legR.rotation.z > 1.2, 'thighs forward, near level');
   assert.ok(P.torso.rotation.z > 0, 'reclined');
 });
+
+test('generated seat backs move behind the seated driver (starter car)', async () => {
+  const { decodeModel } = await import('../src/render/authored.js');
+  const { VEHICLE_SPECS } = await import('../src/entities/vehicle.js');
+  const { seatsBehindDriver, SEAT_RGB, SEAT_BEHIND_EYE } = await import('../src/render/carinterior.js');
+  const m = await import('../src/render/models/baywood-grand.gen.js');
+  const model = decodeModel(m.HEAD, m.DATA);
+  const spec = VEHICLE_SPECS['baywood-grand'];
+  const a = model.body.attributes, p = a.position.array, c = a.color.array;
+  const frontSeat = () => {
+    let f = -Infinity;
+    for (let i = 0; i < a.position.count; i++) {
+      if (Math.abs(c[i * 3] - SEAT_RGB[0]) < 0.004 && Math.abs(c[i * 3 + 1] - SEAT_RGB[1]) < 0.004 && Math.abs(c[i * 3 + 2] - SEAT_RGB[2]) < 0.004) f = Math.max(f, p[i * 3]);
+    }
+    return f;
+  };
+  assert.ok(frontSeat() > spec.eye.x, 'the shipped model has its seat backs ahead of the eye');
+  const shift = seatsBehindDriver(spec, model);
+  assert.ok(shift < 0);
+  assert.ok(frontSeat() <= spec.eye.x - SEAT_BEHIND_EYE + 1e-3, 'seat front face behind the driver');
+  assert.equal(seatsBehindDriver(spec, model), 0, 'once per model');
+});

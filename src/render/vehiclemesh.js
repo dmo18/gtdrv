@@ -23,6 +23,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
+import { seatsBehindDriver } from './carinterior.js';
 import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
@@ -247,6 +248,7 @@ export function heroEntry(spec) {
   if (model) {
     const e = specEntry(spec);
     crumpleLamps(model.lamps, spec.length / 2);
+    seatsBehindDriver(spec, model);
     h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: model.wheel, authored: true };
   } else {
     const { wr, tw } = wheelLayout(spec);
@@ -286,6 +288,7 @@ function labPart(g, extra) {
   return { position: a.position.array, normal: a.normal.array, color: a.color.array, cls: a.aCls.array, index: g.index.array, ...extra };
 }
 function reductionInput(spec, model) {
+  seatsBehindDriver(spec, model); // before the levels copy the body
   const { ax, az, wr } = wheelLayout(spec);
   const at = [{ x: ax, y: wr, z: az }, { x: -ax, y: wr, z: az },
     { x: ax, y: wr, z: -az, flip: true }, { x: -ax, y: wr, z: -az, flip: true }];
