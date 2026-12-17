@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit on the same branch or PR supersedes an older run: the newest
+# commit is still fully checked, older queued work is dropped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   lab:
     runs-on: ubuntu-latest
