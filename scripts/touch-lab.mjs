@@ -106,9 +106,10 @@ async function openLab(w, h) {
     async cancel() { fingers.clear(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); },
     async upAll() { for (const id of [...fingers.keys()]) await lab.up(id); },
     // Wait for n simulation steps (the game polls input once a step).
+    // CI draws in software at 2 to 5 frames a second and runs a few steps a frame: allow 1 s a step on top.
     async steps(n = 3) {
       const t0 = await page.evaluate(() => window.__rw.time);
-      await page.waitForFunction((t) => window.__rw.time >= t, t0 + n / 60 - 1e-6, { timeout: 60000, polling: 50 }).catch(async () => {
+      await page.waitForFunction((t) => window.__rw.time >= t, t0 + n / 60 - 1e-6, { timeout: 60000 + n * 1000, polling: 50 }).catch(async () => {
         throw new Error('the game stopped stepping: ' + JSON.stringify(await page.evaluate(read)));
       });
     },
