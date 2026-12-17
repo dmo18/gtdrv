@@ -95,7 +95,8 @@ export function createMapUi(game, uiRoot) {
     return routeView;
   }
   let zoom = 190;
-  // On Low the minimap is drawn at most 30 times a second (0.34.2): its
+  // The minimap is drawn at most 30 times a second (Low since 0.34.2, every
+  // tier since 0.58.25): its
   // canvas redraw (map image, route, blips) was about 1 ms of main thread a
   // frame at 4x CPU slowdown, every frame while moving.
   const LOW_MAP_DT = 1 / 30 - 0.002;
@@ -312,11 +313,12 @@ export function createMapUi(game, uiRoot) {
       state.northUp = settings().mapNorthUp === true;
       // Under the title the HUD is hidden: the map raster waits for play (or main.js's idle build).
       if (uiRoot && uiRoot.style && uiRoot.style.visibility === 'hidden' && !renderer.built) return;
-      if (game.quality < 1) {
-        mapWait += dt > 0 ? dt : 0;
-        if (mapWait < LOW_MAP_DT) return;
-        mapWait = 0;
-      }
+      // 30 redraws a second on every tier (was Low only): the round map's
+      // canvas work was 3.5 % of the main thread in the 0.58.24 phone check
+      // drive on High, the owner's tier.
+      mapWait += dt > 0 ? dt : 0;
+      if (mapWait < LOW_MAP_DT) return;
+      mapWait = 0;
       minimap.draw(state);
     },
   };
