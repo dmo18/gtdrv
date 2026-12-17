@@ -8,6 +8,8 @@
 // (flip turns it half a turn about y: the left-hand wheels).
 
 const GLOW = 8;
+// Faces meeting at more than this angle keep a hard edge (cos 55 degrees).
+const CREASE = Math.cos(55 * Math.PI / 180);
 
 // Merge parts into one list of triangles in car space.
 function gather(parts) {
@@ -84,29 +86,61 @@ function cluster(src, cell) {
     seen.add(key);
     tri.push(a, b, c);
   }
-  // Area-weighted face normals, with the source normals as the tie-break
-  // (a cluster whose faces cancel, a thin fin seen from both sides).
-  const N = new Float32Array(n * 3);
-  for (let t = 0; t < tri.length; t += 3) {
-    const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3;
+  // Normals per corner, smoothed only across faces within CREASE of each
+  // other (v0.58: welding by position alone averaged a box's three faces at
+  // every corner, so flat panels, bumpers and lamp housings shaded like
+  // domes). A vertex is split where its faces meet at a hard edge; the
+  // source normals stay the tie-break (a cluster whose faces cancel, a thin
+  // fin seen from both sides).
+  const nt = tri.length / 3;
+  const F = new Float32Array(nt * 3), U = new Float32Array(nt * 3);
+  const deg = new Int32Array(n + 1);
+  for (let f = 0; f < nt; f++) {
+    const a = tri[f * 3] * 3, b = tri[f * 3 + 1] * 3, c = tri[f * 3 + 2] * 3;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
     const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const o of [a, b, c]) { N[o] += nx; N[o + 1] += ny; N[o + 2] += nz; }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    F[f * 3] = nx; F[f * 3 + 1] = ny; F[f * 3 + 2] = nz;
+    U[f * 3] = nx / l; U[f * 3 + 1] = ny / l; U[f * 3 + 2] = nz / l;
+    for (let j = 0; j < 3; j++) deg[tri[f * 3 + j] + 1]++;
   }
+  for (let k = 0; k < n; k++) deg[k + 1] += deg[k];
+  const inc = new Int32Array(deg[n]), fill = deg.slice(0, n);
+  for (let f = 0; f < nt; f++) for (let j = 0; j < 3; j++) inc[fill[tri[f * 3 + j]]++] = f;
   const S = new Float32Array(n * 3);
   for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) S[id[i] * 3 + j] += src.nor[i * 3 + j];
-  for (let k = 0; k < n; k++) {
-    let x = N[k * 3], y = N[k * 3 + 1], z = N[k * 3 + 2];
-    let l = Math.hypot(x, y, z);
-    const sl = Math.hypot(S[k * 3], S[k * 3 + 1], S[k * 3 + 2]);
-    if (l < 1e-9 || (sl > 1e-6 && (x * S[k * 3] + y * S[k * 3 + 1] + z * S[k * 3 + 2]) / (l * sl) < -0.2)) {
-      x = S[k * 3]; y = S[k * 3 + 1]; z = S[k * 3 + 2]; l = sl;
+  const outP = [], outN = [], outC = [], outK = [], split = new Map(), out = new Array(tri.length);
+  for (let f = 0; f < nt; f++) {
+    for (let j = 0; j < 3; j++) {
+      const k = tri[f * 3 + j];
+      let x = 0, y = 0, z = 0;
+      for (let q = deg[k]; q < deg[k + 1]; q++) {
+        const g = inc[q];
+        if (U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += F[g * 3]; y += F[g * 3 + 1]; z += F[g * 3 + 2]; }
+      }
+      let l = Math.hypot(x, y, z);
+      const sx = S[k * 3], sy = S[k * 3 + 1], sz = S[k * 3 + 2], sl = Math.hypot(sx, sy, sz);
+      if (l < 1e-9 || (sl > 1e-6 && (x * sx + y * sy + z * sz) / (l * sl) < -0.2)) { x = sx; y = sy; z = sz; l = sl; }
+      if (l < 1e-9) { x = 0; y = 1; z = 0; l = 1; }
+      x /= l; y /= l; z /= l;
+      // One output vertex per cluster and normal (rounded), so smooth surfaces stay shared.
+      const key = k * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
+      let v = split.get(key);
+      if (v === undefined) {
+        v = outK.length;
+        split.set(key, v);
+        outP.push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+        outC.push(C[k * 3], C[k * 3 + 1], C[k * 3 + 2]);
+        outN.push(x, y, z);
+        outK.push(K[k]);
+      }
+      out[f * 3 + j] = v;
     }
-    if (l < 1e-9) { x = 0; y = 1; z = 0; l = 1; }
-    N[k * 3] = x / l; N[k * 3 + 1] = y / l; N[k * 3 + 2] = z / l;
   }
-  return { position: P, normal: N, color: C, cls: K, index: n > 65535 ? Uint32Array.from(tri) : Uint16Array.from(tri) };
+  const m = outK.length;
+  return { position: Float32Array.from(outP), normal: Float32Array.from(outN), color: Float32Array.from(outC), cls: Float32Array.from(outK),
+    index: m > 65535 ? Uint32Array.from(out) : Uint16Array.from(out) };
 }
 
 /**

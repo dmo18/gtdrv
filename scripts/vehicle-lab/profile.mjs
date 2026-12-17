@@ -61,8 +61,13 @@ export function measureParts(parts) {
   for (let i = 0; i < body.length; i += 3) if (Math.abs(body[i] - hx) < .05 && Math.abs(body[i + 2]) < .3) hood = Math.max(hood, body[i + 1]);
   const height = r(maxY);
   const equipment = probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt});
+  // Head lamp height: mean of the bright lamp vertices in the front 0.45 m
+  // (the same reading as audit.mjs), so candidates keep production's lamp line.
+  let ly = 0, ln = 0;
+  const lp = parts.lamps && parts.lamps.attributes.position.array, lc = parts.lamps && parts.lamps.attributes.color && parts.lamps.attributes.color.array;
+  if (lp && lc) for (let i = 0; i < lp.length; i += 3) if (lp[i] > maxX - .45 && lc[i] + lc[i + 1] + lc[i + 2] > 1.5) { ly += lp[i + 1]; ln++; }
   const out = {length: r(length), width: r(maxZ * 2), height, sill: r(minY), belt, deck: Number.isFinite(deck) ? r(deck) : null, hood: r(hood), cabin,
-    glassTop: r(gTop), equipment};
+    glassTop: r(gTop), equipment, headLamp: ln ? r(ly / ln) : null};
   if (equipment.roofRack) out.rack = r(maxY - gTop);
   // A closed load box: a van's roof runs to the tail (windowless sides behind
   // the cab); a box truck's box stands apart behind the cab.

@@ -21,12 +21,13 @@ on:
         type: boolean
         default: false
   push:
-    branches: [claude/project-thread-rbft2h, claude/project-thread-nuha4l]
-    paths: ['.github/workflows/fleet-fit.yml', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/craft-lab/**']
+    branches: [claude/project-thread-rbft2h, claude/project-thread-nuha4l, 'claude/vehicle-gen-*']
+    paths: ['.github/workflows/fleet-fit.yml', 'src/render/lablod.js', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/craft-lab/**']
 permissions:
   contents: read
 env:
-  FULL_IDS: refresh-tidewinder,refresh-van,refresh-truck
+  # Cars with full sheets: 'all' (every candidate, split over the sheets shards) or a list.
+  FULL_IDS: all
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -103,15 +104,8 @@ jobs:
             --levels hero,medium,distant --views side --hours 13
           rm -rf build/levels-lab && mv build/gameplay-lab build/levels-lab
           node scripts/vehicle-lab/audit.mjs --batch build/asset-lab-v5 --gameplay build/levels-lab/report.json --out build/vehicle-audit || echo "AUDIT_FAILED=1" >> "$GITHUB_ENV"
-      - name: Cars changed this round
-        run: |
-          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$FULL_IDS" --donors \
-            --levels near,hero,medium,distant --views front,side,rear,drive --hours 13,19.2
       - if: always()
-        run: |
-          python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
-          cp build/asset-lab-v5/summary.json build/fleet-compare/candidates.json
-          cat build/vehicle-audit/audit.md build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat build/vehicle-audit/audit.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -129,3 +123,53 @@ jobs:
         run: |
           echo "Vehicle audit failures: build/vehicle-audit/audit.md"
           exit 1
+  # Full matched sheets (front and rear three-quarter, side, driving camera;
+  # near, hero, medium, distant; day 13h and sunset 19.2h), split in four shards
+  # so the whole fleet fits the job limit. Each shard uploads its own sheets.
+  sheets:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-cars
+          path: build
+      - name: Cars in this shard
+        run: |
+          ids=$(SHARD=${{ matrix.shard }} node -e "const all=require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id);const f=process.env.FULL_IDS==='all'?all:process.env.FULL_IDS.split(',');console.log(f.filter((id,i)=>i%4===+process.env.SHARD).join(','))")
+          echo "ids: $ids"
+          if [ -n "$ids" ]; then
+            for attempt in 1 2; do
+              node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
+                --levels near,hero,medium,distant --views front,side,rear,drive --hours 13,19.2 && break
+              echo "gameplay lab attempt $attempt failed"; [ $attempt = 2 ] && exit 1
+            done
+            python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
+            python scripts/vehicle-lab/overview-sheet.py build/fleet-compare/overview-${{ matrix.shard }}.jpg build/gameplay-lab
+            cat build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-sheets-${{ matrix.shard }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            build/fleet-compare/
+            build/gameplay-lab/report.json
