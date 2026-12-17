@@ -4,25 +4,29 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 20:50 UTC (campaign 3, acceleration window
+**Last updated:** 2026-12-17 21:50 UTC (campaign 3, acceleration window
 19:10 to 23:10 UTC). Updated by: integration owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: 0.58.25 (`ce4dfac`) at 20:48 UTC. 0.58.28 (`0cf654c`,
-  run 50146131164) waited 35+ min for runners; GitHub runner queue is the
-  bottleneck.
-- Publishing next: **0.58.29**: controls light up instantly (PR 189),
-  invisible parked cars fixed (PR 196), render savings (PR 192),
-  `?audio=interactive` option (PR 195), V6 category tooling and lab
-  designs (PR 194, 198, lab only), feel bench (PR 199). test:ci 2504 pass
-  plus a spelling fix in docs/STATUS.md; smoke ok.
-- After each publish the `record` job pushes a bot commit to the default
-  branch: fetch and merge it before the next push.
+- Last verified live: **0.58.28** (`0cf654c`) at 21:23 UTC. release/last.json
+  recorded automatically (bot commit 30b0e6a): the record job works.
+- 0.58.29 (`dfeb7e2`) run 50153007147 stayed pending for 70 min; 0.58.30
+  supersedes it.
+- Publishing now: **0.58.30**: everything in 0.58.29 (instant control
+  highlight PR 189, invisible parked cars PR 196, render savings PR 192,
+  `?audio=interactive` PR 195) plus craft physics broad phase and far-sleep
+  and probe sampling (PR 211), SWAT truck distance models baked (PR 213),
+  ground checks half the work (PR 210), review pipeline lab tooling (PR
+  200), Release stability after publish. test:ci 2514 pass, smoke ok.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.30.
-- D 20:25: all candidates in PR 185 and 186 withheld (box truck rejected).
-  No generated model is promoted. Lab source kept on integration.
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.31.
+- Waiting: PR 212 (Agent 9 allocations and collision memory) rebasing onto
+  PR 211's pair check; its 2 h soak is run 50162750073. PR 201 is
+  measurement only: do not merge. PR 138 (Android Lab) six-profile run
+  after 0.58.30 is live.
+- D 20:25 and 21:02: all candidates in PR 185, 186 and 194 withheld; old
+  box truck rejected. No generated model is promoted.
 
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
@@ -56,7 +60,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.29 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.30 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
