@@ -157,7 +157,7 @@ export function buildHands(radius, rimR, sleeveHex = 0xff5e5b, tilt = 22 * DEG) 
     const len = Math.hypot(E[0] - W[0], E[1] - W[1], E[2] - W[2]);
     const aw = side < 0 ? -1 : -2;
     arms.push(W[0], W[1], W[2], W[0] + D[0] * (len + 0.28), W[1] + D[1] * (len + 0.28), W[2] + D[2] * (len + 0.28));
-    const F = [[0, 0.019, 0.023, skinC, aw], [0.06, 0.022, 0.026, skinC, aw], [0.06, 0.033, 0.037, sleeveC, aw], [len, 0.041, 0.046, sleeveC, aw]];
+    const F = [[0, 0.019, 0.023, skinC, aw], [0.06, 0.022, 0.026, skinC, aw], [0.06, 0.033, 0.037, sleeveC, aw], [len + 0.4, 0.046, 0.05, sleeveC, aw]];
     const NA = 7, fr = [];
     for (const [d, a1, a2, base, w] of F) {
       fr.push(pos.length / 3);
@@ -176,7 +176,7 @@ export function buildHands(radius, rimR, sleeveHex = 0xff5e5b, tilt = 22 * DEG) 
       }
     }
     // Close the elbow end (it comes into view with the wheel turned).
-    const eR = fr[fr.length - 1], eC = vert([W[0] + D[0] * len, W[1] + D[1] * len, W[2] + D[2] * len], D, sleeveC, aw, 0.8);
+    const eR = fr[fr.length - 1], eC = vert([W[0] + D[0] * (len + 0.4), W[1] + D[1] * (len + 0.4), W[2] + D[2] * (len + 0.4)], D, sleeveC, aw, 0.8);
     for (let j = 0; j < NA; j++) idx.push(eR + j, eR + ((j + 1) % NA), eC);
   }
   const rest = new Float32Array(pos);

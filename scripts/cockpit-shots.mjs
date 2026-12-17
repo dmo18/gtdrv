@@ -45,7 +45,7 @@ try {
   const shot = async (name) => { await pg.screenshot({ path: path.join(shots, name), timeout: 120000 }); };
   const runCar = async (label) => {
     // Cockpit: straight, then the wheel turned right.
-    for (const [tag, steer] of [['straight', 0], ['turn', 0.7]]) {
+    for (const [tag, steer] of [['straight', 0], ['turn', +opt('--steer', '0.7')]]) {
       const r = await pg.evaluate((s) => {
         const g = window.__rw;
         g.chase.setView('Cockpit');
