@@ -77,3 +77,20 @@ test('generated seat backs move behind the seated driver (starter car)', async (
   assert.ok(frontSeat() <= spec.eye.x - SEAT_BEHIND_EYE + 1e-3, 'seat front face behind the driver');
   assert.equal(seatsBehindDriver(spec, model), 0, 'once per model');
 });
+
+test('driver arms: the two-bone reach lands the palm on the grip, elbows bent', async () => {
+  const { armReach, ARM_UPPER, ARM_LOWER, GRIP } = await import('../src/render/seatdriver.js');
+  const out = { a: 0, e: 0 };
+  for (const down of [GRIP.down - GRIP.lift, GRIP.down, GRIP.down + GRIP.lift]) {
+    armReach(GRIP.fwd, down, out);
+    // Forward kinematics: hanging bone (0, -1) turned by a, then the forearm by a + e.
+    const ex = Math.sin(out.a) * ARM_UPPER, ey = -Math.cos(out.a) * ARM_UPPER;
+    const hx = ex + Math.sin(out.a + out.e) * ARM_LOWER, hy = ey - Math.cos(out.a + out.e) * ARM_LOWER;
+    assert.ok(Math.abs(hx - GRIP.fwd) < 1e-6 && Math.abs(hy + down) < 1e-6, `palm at ${hx.toFixed(3)}, ${hy.toFixed(3)}`);
+    assert.ok(out.e > 0.8 && out.e < 1.8, `elbow bent ${out.e.toFixed(2)} rad`);
+    assert.ok(out.a > 0.3 && out.a < 1.0, `upper arm forward ${out.a.toFixed(2)} rad`);
+  }
+  // Out of reach: the arm goes straight toward the target, no NaN.
+  armReach(2, 0, out);
+  assert.ok(Number.isFinite(out.a) && out.e < 0.05);
+});
