@@ -40,7 +40,7 @@ Verify everything below against GitHub before acting on it.
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
-| World streaming, invisible obstacles | "Fix world streaming and invisible obstacles" | working |
+| World streaming, invisible obstacles | "Fix world streaming and invisible obstacles" | PR 196 open (invisible lot cars fixed, lot warm-up sliced, stream and solid audits). Facade and ground texture array: design only, docs/TEXARRAY.md; open for Agent 6 |
 | Sedan, sports, muscle cars (V6) | "Generate sedan, sports and muscle cars" | working |
 | SUVs, pickups, trucks, vans (V6) | "Upgrade SUVs, pickups, trucks and vans on V6" | waiting on D |
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |

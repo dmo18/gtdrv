@@ -1449,6 +1449,17 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   function prepare(x0, z0, x1, z1) {
     for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) for (let cz = cellOf(z0); cz <= cellOf(z1); cz++) cell(cx, cz);
   }
+  // The same in pieces (warm1: one lot's shapes, or one cell's list), a
+  // stop whenever over() says the slice is used up (the city stream's
+  // warm-up: a whole lot at once was up to 6 ms here, 25 ms at a 4x
+  // throttle, campaign 3 Agent 8). The same cells filled, the same lists.
+  function* prepareJob(x0, z0, x1, z1, over) {
+    for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) {
+      for (let cz = cellOf(z0); cz <= cellOf(z1); cz++) {
+        while (warm1(cx, cz)) if (over()) yield 'lots';
+      }
+    }
+  }
   function count() {
     let n = 0;
     allShapes(() => n++);
@@ -1488,5 +1499,5 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     keepR = r > 0 ? r : LOT_KEEP_R;
     dropAt = Math.min(dropAt, keepShapes);
   }
-  return { cell, has, warm1, pieces, allShapes, prepare, count, shapesOf, stats, cache, setHour, setKeep };
+  return { cell, has, warm1, pieces, allShapes, prepare, prepareJob, count, shapesOf, stats, cache, setHour, setKeep };
 }

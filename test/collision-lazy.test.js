@@ -145,3 +145,31 @@ test('lazy lots: two visit orders give the same collision world, and the same an
   assert.ok(A.segments.length > 0, 'slanted fences and walls');
   assert.equal(A.segments.map(val).join('|'), full.segments.map(val).join('|'));
 });
+
+// The city stream's warm-up in pieces (prepareJob, campaign 3 Agent 8): the
+// same cells filled with the same lists as prepare in one go, with a stop
+// between pieces whenever the slice is used up.
+test('lazy lots: prepareJob fills the same cells as prepare, in pieces', () => {
+  const lots = city.lots.filter((l) => l.type === 'carpark' || l.type === 'yard').slice(0, 40);
+  const a = createCollisionWorld(), b = createCollisionWorld();
+  const la = attachLotCollision(city, a, dressLot), lb = attachLotCollision(city, b, dressLot);
+  let stops = 0;
+  for (const lot of lots) {
+    la.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
+    for (const _ of lb.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, () => true)) stops++;
+  }
+  assert.ok(stops >= lots.length, `a stop after each piece (${stops})`);
+  for (const lot of lots) {
+    for (let cx = cellOf(lot.x0); cx <= cellOf(lot.x1); cx++) {
+      for (let cz = cellOf(lot.z0); cz <= cellOf(lot.z1); cz++) {
+        assert.ok(lb.has(cx, cz), 'filled');
+        assert.equal(listVal(lb.cell(cx, cz)), listVal(la.cell(cx, cz)));
+      }
+    }
+  }
+  // Never over() true: no stop at all.
+  const c = createCollisionWorld(), lc = attachLotCollision(city, c, dressLot);
+  let none = 0;
+  for (const lot of lots) for (const _ of lc.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, () => false)) none++;
+  assert.equal(none, 0);
+});
