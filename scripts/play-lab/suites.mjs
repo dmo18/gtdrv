@@ -766,28 +766,55 @@ export function readZip(buf) {
 // streets from the spawn (steering toward the lane 12 m ahead, turning at
 // each corner onto the straightest street), drawing every 4th step.
 // Records everything the first-60 checks read.
-// Controls a new player needs, on screen and at least 40 px, measured from the browser's layout box
-// (CDP). getBoundingClientRect is wrong for CSS-zoomed controls on WebViews before Chrome 128
-// (unzoomed rects; Android Play Lab runs 49993640251 and 50019197716).
-async function measureControls(p) {
-  const bad = [];
-  let found = 0;
-  const [vw, vh] = await p.evaluate(() => [innerWidth, innerHeight]);
-  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
-    const loc = p.locator(sel).filter({ visible: true }).first();
-    const b = (await loc.count()) ? await loc.boundingBox() : null;
-    if (!b) { bad.push(name + ': missing'); continue; }
-    found++;
-    if (b.x < 0 || b.y < 0 || b.x + b.width > vw + 0.5 || b.y + b.height > vh + 0.5) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.x), Math.round(b.y), Math.round(b.width), vw, vh]));
-    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
-    const cover = await loc.evaluate((el, [x, y, nm]) => {
-      const top = document.elementFromPoint(x, y);
-      // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
-      return top && !el.contains(top) && !top.contains(el) && !(nm === 'steering' && top.classList.contains('rw-stickzone')) ? (top.className || top.tagName) : null;
-    }, [b.x + b.width / 2, b.y + b.height / 2, name]);
-    if (cover) bad.push(name + ': covered by ' + cover);
-  }
-  return { found, bad, viewport: [vw, vh] };
+// Where each driving control can actually be touched, measured by hit
+// testing: elementFromPoint over a 4 px grid of the viewport. Viewport
+// points are the coordinates a finger lands on in every engine, whereas
+// rectangles of elements under CSS zoom (the HUD size zooms the controls)
+// come back in different spaces before Chromium 128's standardized zoom:
+// WebView 109 and 124 put GAS at x 817 of an 800 px screen while the
+// screenshot shows it on screen (runs 49993640251, 50019197716, 50033674289;
+// the DevTools layout box is off the same way). The rectangles stay in the data for
+// diagnosis; the verdict uses only the touchable region.
+export async function measureControls(p) {
+  return p.evaluate(() => {
+    const W = innerWidth, H = innerHeight, STEP = 4;
+    const want = [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']];
+    const shown = (e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.rw-off');
+    const items = want.map(([sel, name]) => {
+      const el = [...document.querySelectorAll(sel)].find(shown) || null;
+      const r = el && el.getBoundingClientRect();
+      // The steering wheel is a drawing over its touch zone: the zone under it takes the touch.
+      const zone = name === 'steering' && el ? el.closest('.rw-stickzone') || document.querySelector('.rw-stickzone') : null;
+      return { name, el, zone, rect: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], x0: 1e9, y0: 1e9, x1: -1, y1: -1, n: 0 };
+    });
+    for (let y = STEP / 2; y < H; y += STEP) {
+      for (let x = STEP / 2; x < W; x += STEP) {
+        const top = document.elementFromPoint(x, y);
+        if (!top) continue;
+        for (const it of items) {
+          if (!it.el) continue;
+          const hit = it.el.contains(top) || (it.zone && top === it.zone);
+          if (!hit) continue;
+          it.n++;
+          if (x < it.x0) it.x0 = x; if (y < it.y0) it.y0 = y; if (x > it.x1) it.x1 = x; if (y > it.y1) it.y1 = y;
+        }
+      }
+    }
+    const bad = [];
+    let found = 0;
+    const out = {};
+    for (const it of items) {
+      if (!it.el) { bad.push(it.name + ': missing'); continue; }
+      found++;
+      if (!it.n) { bad.push(it.name + ': shown but no point of the screen reaches it (covered or off screen)'); out[it.name] = { rect: it.rect }; continue; }
+      const w = it.x1 - it.x0 + STEP, h = it.y1 - it.y0 + STEP;
+      out[it.name] = { touch: [it.x0 - STEP / 2, it.y0 - STEP / 2, w, h], points: it.n, rect: it.rect };
+      // The steering zone is a large area; the size rule is for buttons.
+      if (it.name !== 'steering' && Math.min(w, h) < 40) bad.push(it.name + ': touchable area ' + w + 'x' + h + ' px');
+    }
+    const zoom = getComputedStyle(document.documentElement).zoom;
+    return { found, bad, viewport: [W, H], method: 'hit test, 4 px grid', zoom, ua: (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || null, controls: out };
+  });
 }
 
 async function firstMinute() {

@@ -94,30 +94,46 @@ try {
     report.touchInset = inset;
     return inset;
   };
+  // Where a finger lands on an element, in page (viewport) coordinates: the
+  // middle of the points of a 4 px grid where hit testing returns the element.
+  // Rectangles are no help here: under the HUD's CSS zoom both
+  // getBoundingClientRect and the DevTools box come back in unzoomed space on
+  // WebView 109 and 124 (GAS at x 937 of a 915 px screen, run 50033674289),
+  // while elementFromPoint takes the viewport point a touch arrives at.
+  const touchPoint = (element) => element.evaluate((el) => {
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 2; y < innerHeight; y += 4) {
+      for (let x = 2; x < innerWidth; x += 4) {
+        const top = document.elementFromPoint(x, y);
+        if (top && el.contains(top)) { sx += x; sy += y; n++; }
+      }
+    }
+    if (!n) throw new Error('No point of the screen reaches ' + (el.id ? '#' + el.id : el.className) + ' (' + innerWidth + 'x' + innerHeight + ')');
+    // The middle of the hit points, moved to the nearest hit point (a ring-shaped target has a hollow middle).
+    let cx = sx / n, cy = sy / n;
+    const top = document.elementFromPoint(cx, cy);
+    if (!top || !el.contains(top)) {
+      let best = null, bd = 1e18;
+      for (let y = 2; y < innerHeight; y += 4) for (let x = 2; x < innerWidth; x += 4) {
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d < bd) { const t = document.elementFromPoint(x, y); if (t && el.contains(t)) { bd = d; best = [x, y]; } }
+      }
+      [cx, cy] = best;
+    }
+    return { x: cx, y: cy, points: n };
+  });
   const touch = async (selector, hold = 0) => {
     const element = page.locator(selector).filter({ visible: true }).first();
     await element.waitFor({ state: 'visible', timeout: 30000 });
-    const box = await element.boundingBox();
+    const p = await touchPoint(element);
     if (hold) {
-      // The box comes from the browser's own layout (CDP), which old WebViews get right for CSS-zoomed
-      // controls; their getBoundingClientRect does not (unzoomed rects, run 49993640251).
-      const { x, y } = await element.evaluate((button, [inset, b]) => {
-        for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
-          const cx = Math.min(innerWidth - 5, b.x + b.width * fraction);
-          const cy = Math.min(innerHeight - 5, b.y + b.height * fraction);
-          if (button.contains(document.elementFromPoint(cx, cy))) {
-            return { x: Math.round((cx + inset.x) * devicePixelRatio), y: Math.round((cy + inset.y) * devicePixelRatio) };
-          }
-        }
-        throw new Error('No touch target for gas ' + JSON.stringify([b, innerWidth, innerHeight,
-          document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.outerHTML.slice(0, 150)]));
-      }, [await screenInset(), box]);
+      const ins = await screenInset();
+      const d = await page.evaluate(() => devicePixelRatio);
+      const x = Math.round((p.x + ins.x) * d), y = Math.round((p.y + ins.y) * d);
       execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
       return;
     }
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
@@ -135,8 +151,9 @@ try {
   async function nativeTap(selector) {
     clearAnr();
     const el = page.locator(selector).filter({ visible: true }).first();
-    const r = await el.boundingBox(); // browser layout box: right for CSS-zoomed controls on old WebViews too
-    const at = await page.evaluate(([inset, b]) => ({ x: Math.round((b.x + b.width / 2 + inset.x) * devicePixelRatio), y: Math.round((b.y + b.height / 2 + inset.y) * devicePixelRatio) }), [await screenInset(), r]);
+    const p = await touchPoint(el); // hit tested: right under CSS zoom on every WebView
+    const at = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), p]);
+    (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y] });
     adb('shell', 'input', 'tap', at.x, at.y);
   }
   async function waitPlay(p, timeout = 120000) {
