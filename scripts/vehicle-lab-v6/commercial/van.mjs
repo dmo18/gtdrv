@@ -102,7 +102,9 @@ export function makeVan(V) {
   const xr = xR - 0.004, rt = roof - 0.14;
   for (const s of [1, -1]) {
     const z0 = s * 0.09, z1 = s * (hw - 0.24), y0 = V.rearGlass[0], y1 = V.rearGlass[1];
-    face(G, [[xr - 0.002, y0, z0], [xr - 0.002, y0, z1], [xr - 0.002, y1, z1], [xr - 0.002, y1, z0]], [-1, 0, 0], CLS.GLASS, GLASS);
+    // Privacy-tinted rear windows, opaque: real glass this far back makes the game's
+    // cabin shell reach out behind the van (runtime issue reported to the engine thread).
+    face(B, [[xr - 0.002, y0, z0], [xr - 0.002, y0, z1], [xr - 0.002, y1, z1], [xr - 0.002, y1, z0]], [-1, 0, 0], CLS.TRIM, [0.03, 0.04, 0.05]);
     rbox(B, [xr + 0.001, (y0 + y1) / 2, (z0 + z1) / 2], [0.003, (y1 - y0) / 2 + 0.03, Math.abs(z1 - z0) / 2 + 0.03], 0.002, CLS.TRIM, BLACK, 1);
     for (let k = 0; k < 3; k++) rbox(B, [xr - 0.012, rocker + 0.35 + k * (rt - rocker - 0.6) / 2, s * (hw - 0.16)], [0.014, 0.05, 0.05], 0.008, CLS.TRIM, DARK, 1);
     rbox(B, [xr, (rocker + rt) / 2 + 0.05, s * (hw - 0.2)], [0.004, (rt - rocker) / 2 - 0.02, 0.004], 0.002, CLS.TRIM, BLACK, 1);
