@@ -721,7 +721,8 @@ async function cockpit() {
       const a = await qa(page, 'handsAudit');
       const p = await shot(page, `cockpit-${label}`);
       parts.push(`${label}: ${JSON.stringify(a)} ${p}`);
-      if (a.skipped) { finds.push({ kind: 'missing-geometry', owner: 3, detail: `cockpit ${label}: ${a.skipped}`, key: 'missing-geometry:cockpit-hands' }); continue; }
+      // No hands is the design since 0.58.23 (PR 181 removed them): noted, not a defect.
+      if (a.skipped) { notes.push(`cockpit ${label}: ${a.skipped}`); continue; }
       for (const h of ['left', 'right']) {
         const x = a[h];
         if (!a.shown) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `cockpit ${label}: the hands are hidden`, key: 'vehicle-visual:cockpit-hands-hidden' });
