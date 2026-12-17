@@ -4,6 +4,7 @@
 // is score (src/systems/score.js).
 import { loadProgress, saveProgress, defaultProgress } from '../core/save.js';
 import { applyTestPrivileges } from '../core/testmode.js';
+import { applyRefunds } from '../core/wallet.js';
 import { setHandlingMode, setHandlingPreset } from '../entities/vehicle.js';
 import { volumeFromSettings } from '../audio/levels.js';
 import { RULES } from '../core/weapons.js';
@@ -98,6 +99,14 @@ export function createEconomy(game, storage) {
   const testing = !!(storage && storage.testProfile);
   assignInPlace(progress, testing ? applyTestPrivileges(loadProgress(storage)) : loadProgress(storage));
   applySettings();
+  // Refunds for things sold before they became free (core/wallet.js REFUNDS),
+  // paid once and saved at once; the player hears about it in the first second.
+  let refundNote = '';
+  if (!testing) {
+    const paid = applyRefunds(progress.wallet);
+    for (const r of paid) refundNote += (refundNote ? '. ' : '') + r.label + ' is free now: ' + r.points.toLocaleString('en-US') + ' points refunded';
+    if (paid.length) save();
+  }
 
   events.on('progress', save);
   events.on('district', (name, k) => {
@@ -127,6 +136,7 @@ export function createEconomy(game, storage) {
       }
       lastX = p.x;
       lastZ = p.z;
+      if (refundNote && game.hud && game.hud.toast) { game.hud.toast(refundNote, 6); refundNote = ''; }
       // A save moved from Real to Arcade handling (core/save.js): say so once, in the first car.
       const st = progress.settings;
       if (st.handlingMoved && p.mode === 'car' && p.vehicle && game.hud && game.hud.toast) {

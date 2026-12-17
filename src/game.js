@@ -827,6 +827,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const p = game.player;
     const w = p.walker;
     if (game.carjack && game.carjack.cancel) game.carjack.cancel();
+    // In a shop: out through the door first, so the spot search starts on the
+    // street. From inside, the nearest legal spot was the sidewalk in front of
+    // the shop, still within the room's reach, so the room stayed and its
+    // walls held the player (QA driver, content seed 201).
+    if (game.interiors && game.interiors.world && game.interiors.leave) game.interiors.leave(true);
     const v = p.vehicle;
     const combat = game.combat;
     const keepCraft = !!v && !v.wrecked && (v.kind === 'car' || v.kind === 'boat');
@@ -1473,13 +1478,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   if (portraitQuery && portraitQuery.addEventListener) portraitQuery.addEventListener('change', checkRotation);
   checkRotation();
 
-  // Pause automatically when the page is hidden.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !game.paused) {
+  // Pause automatically when the page is hidden. The Android WebView keeps
+  // document.hidden false on HOME and only sends pagehide (MainActivity).
+  const pauseHidden = () => {
+    if (!game.paused) {
       game.paused = true;
       events.emit('pause', true);
     }
-  });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseHidden(); });
+  window.addEventListener('pagehide', pauseHidden);
+  document.addEventListener('freeze', pauseHidden);
 
   // Pick up where the player left off on this map (a no-op on a new
   // game; a session saved on another map stays with that map).

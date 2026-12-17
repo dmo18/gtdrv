@@ -99,3 +99,38 @@ test('pause mutes through the master gain, keeps the context running, and resume
     delete globalThis.document;
   }
 });
+
+test('the Cockpit view closes the cabin filter over engine, tires and world; outside views open it', async () => {
+  const made = [];
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { AudioContext: class extends FakeCtx { constructor(o) { super(o); made.push(this); } }, addEventListener() {}, removeEventListener() {} };
+  try {
+    const { createAudio, CABIN } = await import('../src/systems/audio.js');
+    const { VEHICLE_SPECS } = await import('../src/entities/vehicle.js');
+    let view = 'Chase';
+    const car = { kind: 'car', id: 1, spec: VEHICLE_SPECS['baywood-grand'] || VEHICLE_SPECS.sedan, x: 0, y: 0, z: 0, heading: 0, speed: 10, throttle: 0.5, rpm: 2000, gear: 2 };
+    const game = { events: createEvents(), paused: false, player: { mode: 'car', x: 0, z: 0, vehicle: car }, vehicles: [car], seed: 1, chase: { getView: () => view } };
+    const audio = createAudio(game);
+    audio.unlock();
+    for (let i = 0; i < 2000 && !audio.ready; i++) await new Promise((r) => setTimeout(r, 2));
+    assert.ok(audio.ready, 'the sound bank was built');
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'chase view: outside');
+    view = 'Cockpit';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, true, 'cockpit: inside');
+    assert.ok(CABIN.closedHz < 4000 && CABIN.openHz >= 16000 && CABIN.worldIn < 1);
+    view = 'Hood';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'hood camera is outside the cabin');
+    view = 'Cockpit';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    game.player.mode = 'foot';
+    game.player.vehicle = null;
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'on foot: open again');
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});

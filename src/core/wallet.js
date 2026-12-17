@@ -135,7 +135,8 @@ export const ownable = (key) => typeof key === 'string' && (own(PRICES, key) || 
 export function defaultWallet() {
   // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
   // outfit: the clothes worn ('' = the ones the game starts with).
-  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '' };
+  // refunded: the REFUNDS ids already settled for this wallet (each is paid at most once).
+  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '', refunded: [] };
 }
 
 /**
@@ -166,9 +167,53 @@ export function sanitizeWallet(raw, total = 0) {
     const k = typeof raw[f] === 'string' ? weaponKey(raw[f]) : '';
     if (k && (isFree(k) || w.owned.includes(k))) w[f] = raw[f];
   }
+  // Settled refunds. A legacy wallet paid for everything from the allowance, so it has nothing to refund.
+  if (legacy) w.refunded = REFUNDS.map((r) => r.id);
+  else if (Array.isArray(raw.refunded)) for (const r of REFUNDS) if (raw.refunded.includes(r.id)) w.refunded.push(r.id);
   // The outfit worn is kept only while it is owned.
   if (typeof raw.outfit === 'string' && raw.outfit.length < 30 && w.owned.includes(outfitKey(raw.outfit))) w.outfit = raw.outfit;
   return w;
+}
+
+/**
+ * Refunds for things that were sold and later became free (owner approval
+ * 2026-12-17). Baywood Grand: the showroom sold it for 8800 points (35
+ * minutes at 250 a minute) in 0.58.1 and 0.58.2 only, the two builds published
+ * between it entering the showroom and becoming a free starter (0.58.3,
+ * 2026-12-16 22:43 UTC). Points were the only way to get it (never a video or
+ * a reward), and a wallet that still held the pre-release allowance loses it
+ * on load before anything can be bought, so a normal save that lists the car
+ * as owned paid exactly 8800 earned points. Builds before 0.58.1 never priced
+ * it. The amount is fixed here, not read from PRICES, so a later price change
+ * cannot change what was paid.
+ */
+export const REFUNDS = [
+  { id: 'baywood-grand-0.58.3', key: 'car-baywood-grand', points: 8800, label: 'Baywood Grand' },
+];
+
+/**
+ * Pays every refund this wallet has not settled yet, once. A wallet that owns
+ * the key (it was bought) gets the points and loses the now redundant owned
+ * entry (the key is free, so it stays usable). Every refund is then marked
+ * settled, owned or not, so it can never pay again; with the owned entry gone
+ * even an older build that drops the mark cannot pay it twice.
+ * Never call it on the testing profile (its privileges own everything free).
+ * Returns the refunds paid, as [{ label, points }] (empty when none).
+ */
+export function applyRefunds(w) {
+  const paid = [];
+  if (!w || !Array.isArray(w.owned)) return paid;
+  if (!Array.isArray(w.refunded)) w.refunded = [];
+  for (const r of REFUNDS) {
+    if (w.refunded.includes(r.id)) continue;
+    w.refunded.push(r.id);
+    const i = w.owned.indexOf(r.key);
+    if (i < 0) continue;
+    w.owned.splice(i, 1);
+    const got = earn(w, r.points);
+    if (got > 0) paid.push({ label: r.label, points: got });
+  }
+  return paid;
 }
 
 /** Points the player can spend now. `total` is the lifetime score. */

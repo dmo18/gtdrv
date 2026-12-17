@@ -66,25 +66,41 @@ export const CAR_SHOTS = {
     for (let i = 0; i < n; i++) out[i] += hi[i] * 0.3;
     return fadeEdges(normalize(removeDC(out), 0.8), 8, 800);
   },
-  // footsteps: a heel tap and a sole scuff on sidewalk; a soft rustle on grass
+  // footsteps (0.58.18, owner: the old ones were clicks): a rubber sole, not
+  // a tap. Every attack is a few milliseconds (a 1 ms edge reads as a click),
+  // the energy sits low (a dull heel thump and the body's weight), then the
+  // toe rolls off a beat later. No bright band at all on the sidewalk.
   stepHard(rng) {
     const out = z(len(0.16));
-    const b = z(out.length);
-    addBurst(b, 0, 0.003, 1, rng);
-    filter(b, out, biquad('bp', 2200, 1.1), { gain: 0.8, add: true, loop: false });
-    addMode(out, 0, 150 + rng.next() * 40, 0.015, 0.6);
-    const s2 = z(out.length);
-    addBurst(s2, len(0.03), 0.025, 0.35, rng, { attack: 0.006 });
-    filter(s2, out, biquad('hp', 3000, 0.7), { add: true, loop: false });
-    return fadeEdges(normalize(removeDC(out), 0.6), 2, 300);
+    const t = z(out.length), u = z(out.length);
+    // heel: a soft-edged noise thump, low-passed well under the click band
+    addBurst(t, 0, 0.014, 1, rng, { attack: 0.004 });
+    filter(t, u, biquad('lp', 1100 + rng.next() * 250, 0.7), { loop: false });
+    filter(u, out, biquad('hp', 90, 0.7), { gain: 0.9, add: true, loop: false });
+    addMode(out, 0, 80 + rng.next() * 25, 0.03, 0.35); // the weight landing
+    // toe roll-off, quieter and a little brighter, 45 to 65 ms later
+    t.fill(0); u.fill(0);
+    addBurst(t, len(0.045 + rng.next() * 0.02), 0.016, 0.45, rng, { attack: 0.006 });
+    filter(t, u, biquad('lp', 1900, 0.7), { loop: false });
+    filter(u, out, biquad('hp', 250, 0.7), { add: true, loop: false });
+    // a breath of grit under the sole (texture, far below the thump)
+    t.fill(0);
+    addBurst(t, len(0.003), 0.03, 0.05, rng, { attack: 0.008 });
+    filter(t, out, biquad('bp', 2600, 0.8), { add: true, loop: false });
+    return fadeEdges(normalize(removeDC(out), 0.55), 8, 600);
   },
+  // sand and grass: a slow press and a short crunch of grains
   stepSoft(rng) {
     const out = z(len(0.22));
-    const b = z(out.length);
-    addBurst(b, 0, 0.05, 1, rng, { attack: 0.01 });
-    filter(b, out, biquad('bp', 1500, 0.6), { gain: 0.8, add: true, loop: false });
-    addMode(out, 0, 110, 0.02, 0.3);
-    return fadeEdges(normalize(removeDC(out), 0.5), 8, 400);
+    const t = z(out.length), u = z(out.length);
+    addBurst(t, 0, 0.05, 1, rng, { attack: 0.018 });
+    filter(t, u, biquad('lp', 1200, 0.6), { loop: false });
+    filter(u, out, biquad('hp', 120, 0.7), { gain: 0.8, add: true, loop: false });
+    addMode(out, 0, 70 + rng.next() * 20, 0.035, 0.25);
+    t.fill(0);
+    for (let k = 0; k < 9; k++) addBurst(t, len(0.01 + rng.next() * 0.09), 0.004, 0.12 + rng.next() * 0.1, rng, { attack: 0.002 });
+    filter(t, out, biquad('lp', 2800, 0.7), { add: true, loop: false });
+    return fadeEdges(normalize(removeDC(out), 0.45), 12, 600);
   },
   shift(rng) {
     const out = z(len(0.18));

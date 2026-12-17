@@ -339,3 +339,21 @@ test('a chasing police car that crashes on its own scores Cop wiped out', () => 
   assert.ok(scored.every((r) => r === 'Cop wiped out'));
   assert.equal(wipes, scored.length, 'one copWipe event per award (systems/cinematic.js)');
 });
+
+test('economy: a save that bought the Baywood Grand is refunded once on load, saved and told', () => {
+  const save = JSON.stringify({ version: 4, score: { total: 10000 }, wallet: { grant: 0, spent: 8800, owned: ['car-baywood-grand'] } });
+  const storage = memory(save);
+  const toasts = [];
+  const g = { events: createEvents(), progress: defaultProgress(), player: { x: 0, z: 0 }, hud: { toast: (t) => toasts.push(t) } };
+  g.economy = createEconomy(g, storage);
+  assert.equal(g.progress.wallet.spent - g.progress.wallet.grant, 0, '8800 back');
+  const stored = JSON.parse(storage.getItem(SAVE_KEY));
+  assert.equal(stored.wallet.grant, 8800, 'saved at once');
+  assert.deepEqual(stored.wallet.owned, []);
+  g.economy.fixedUpdate(DT);
+  assert.deepEqual(toasts, ['Baywood Grand is free now: 8,800 points refunded']);
+  // The next load pays nothing more.
+  const g2 = { events: createEvents(), progress: defaultProgress(), player: { x: 0, z: 0 } };
+  createEconomy(g2, storage);
+  assert.equal(g2.progress.wallet.grant, 8800);
+});

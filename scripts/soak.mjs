@@ -31,6 +31,29 @@ page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
 const tLoad = Date.now();
+// SOAK_GL_TRACE=1: every three.js texture not disposed is kept with the
+// code that made it (three marks one with this.isTexture = true in its
+// constructor), for LAB_TEXTURES: counts by call site, and how many of
+// them the page no longer holds (a texture dropped without dispose()
+// keeps its GPU copy).
+if (process.env.SOAK_GL_TRACE) {
+  await page.addInitScript(() => {
+    const live = new Set();
+    window.__texLive = live;
+    Error.stackTraceLimit = 24;
+    Object.defineProperty(Object.prototype, 'isTexture', {
+      configurable: true,
+      set(v) {
+        Object.defineProperty(this, 'isTexture', { value: v, writable: true, configurable: true, enumerable: true });
+        const st = (new Error().stack || '').split('\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '').replace(/\)$/, ''));
+        const at = st.filter((l) => !/^(new _?\w*Texture|_?\w*Texture\.|Object\.defineProperty|new _?WebGL|_?PMREMGenerator|_?WebGLRenderTarget|new _?RenderTarget|_?RenderTarget)/.test(l)).slice(0, 3).join(' < ');
+        const e = { at, ref: new WeakRef(this) };
+        live.add(e);
+        if (this.addEventListener) this.addEventListener('dispose', () => live.delete(e));
+      },
+    });
+  });
+}
 await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 180000 });
 const startupMs = Date.now() - tLoad;
@@ -261,6 +284,35 @@ async function snapshotHeap(seconds) {
     closeSync(fd);
   }
 }
+// SOAK_ALLOC_FROM=3000: from that simulated s on, the sampling heap profiler
+// records where memory still alive at the end was allocated (objects the
+// collector freed drop out), written to alloc-live.json by call site.
+const allocFrom = Number(process.env.SOAK_ALLOC_FROM || 0);
+let allocOn = false;
+async function writeAllocProfile() {
+  await inspector.send('HeapProfiler.collectGarbage');
+  const { profile } = await inspector.send('HeapProfiler.getSamplingProfile');
+  await inspector.send('HeapProfiler.stopSampling');
+  const site = new Map(), stack = new Map();
+  let total = 0;
+  const name = (f) => `${f.functionName || '(anon)'} ${(f.url || '').split('/').pop()}:${f.lineNumber + 1}`;
+  (function walk(node, path) {
+    const p = path.concat(name(node.callFrame)).slice(-4);
+    if (node.selfSize) {
+      total += node.selfSize;
+      const top = p[p.length - 1];
+      site.set(top, (site.get(top) || 0) + node.selfSize);
+      const k = p.join(' < ');
+      stack.set(k, (stack.get(k) || 0) + node.selfSize);
+    }
+    for (const c of node.children) walk(c, p);
+  })(profile.head, []);
+  const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => ({ bytes: v, at: k }));
+  const fd = openSync(join(heapDir || '.', 'alloc-live.json'), 'w');
+  writeSync(fd, JSON.stringify({ from: allocFrom, to: Math.round(simDone), liveBytes: total, sites: top(site), stacks: top(stack) }, null, 1));
+  closeSync(fd);
+  log('LAB_ALLOC ' + JSON.stringify({ liveMB: +(total / 1048576).toFixed(1), top: top(site).slice(0, 5) }));
+}
 let baselineHeap = 0;
 let nextSample = 300;
 let simDone = 0, leg = 0;
@@ -404,6 +456,12 @@ while (simDone < simSeconds) {
     s = await run(legSteps);
   }
   simDone = s.t - startT;
+  if (allocFrom && !allocOn && simDone >= allocFrom) {
+    await inspector.send('HeapProfiler.collectGarbage');
+    await inspector.send('HeapProfiler.startSampling', { samplingInterval: 16384 });
+    allocOn = true;
+    log('LAB_ALLOC_START ' + Math.round(simDone));
+  }
   if (heapDir && checkpoints.length && simDone >= checkpoints[0]) {
     await inspector.send('HeapProfiler.collectGarbage');
     const checkpoint = checkpoints.shift();
@@ -437,6 +495,21 @@ while (simDone < simSeconds) {
       return out;
     });
     log('LAB_FRAMES ' + JSON.stringify(gpu));
+    if (process.env.SOAK_GL_TRACE) {
+      const tex = await page.evaluate(() => {
+        const by = new Map();
+        let gone = 0;
+        for (const e of window.__texLive) {
+          const dead = !e.ref.deref();
+          if (dead) gone++;
+          const r = by.get(e.at) || by.set(e.at, [0, 0]).get(e.at);
+          r[0]++;
+          if (dead) r[1]++;
+        }
+        return { live: window.__texLive.size, goneUndisposed: gone, top: [...by].sort((a, b) => b[1][0] - a[1][0]).slice(0, 15) };
+      });
+      log('LAB_TEXTURES ' + JSON.stringify(tex));
+    }
     samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), caches, gpu });
     nextSample += 300;
   }
@@ -459,6 +532,7 @@ while (simDone < simSeconds) {
   log(`leg ${leg} (${what}) sim ${s.t.toFixed(0)} s, ${s.vehicles} vehicles, ${s.mode}, ${errs} caught, ${errors.length} page errors`);
   leg++;
 }
+if (allocOn) await writeAllocProfile();
 if (heapDir) {
   const fd = openSync(join(heapDir, 'soak-result.json'), 'w');
   writeSync(fd, JSON.stringify({ simSeconds, drawEvery, startupMs, config: cacheConfig, cacheEnv: process.env.SOAK_CACHE || '', baselineHeap, samples }, null, 1));

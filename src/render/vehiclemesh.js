@@ -24,6 +24,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
 import { seatsBehindDriver } from './carinterior.js';
+import { decodeLevels } from './lodpack.js';
 import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
@@ -298,13 +299,22 @@ function reductionInput(spec, model) {
 
 // Load one requested model at a time. The worker builds all distance
 // levels together so the animation thread never runs the reductions.
+// A slow phone can take longer than one attempt allows (Play Lab, Android
+// 13 compact: a sedan still on its fallback body after 20 s, and nothing
+// asked again for the cars already on the road). So an attempt that times
+// out or fails goes to the back of the queue after a pause with a longer
+// limit, and the promise every car of that model holds settles only when
+// the levels are in (or every attempt failed): then those cars upgrade.
+// Times in ms (loading, not simulation; tests shorten them).
+const STREAM = { limit: [20000, 45000, 90000], pause: [3000, 15000] };
+export function setStreamTimings(t) { Object.assign(STREAM, t); }
 let streaming = false, worker = null, tail = Promise.resolve();
 const requests = new Map();
 export function startFleetStreaming(starter) {
   streaming = true;
   return requestVehicleModel(starter);
 }
-function reduceAsync(input) {
+function reduceAsync(input, ms) {
   return new Promise((resolve, reject) => {
     if (!worker) worker = new Worker(new URL('./fleetworker.js', import.meta.url), { type: 'module' });
     const stop = () => {
@@ -313,7 +323,7 @@ function reduceAsync(input) {
       worker = null;
       reject(new Error('Vehicle reduction unavailable'));
     };
-    const timer = setTimeout(stop, 15000);
+    const timer = setTimeout(stop, ms);
     worker.onerror = worker.onmessageerror = stop;
     worker.onmessage = ({ data }) => {
       clearTimeout(timer);
@@ -323,24 +333,53 @@ function reduceAsync(input) {
     try { worker.postMessage(input); } catch { stop(); }
   });
 }
+// lod/<key>.js next to game.js (scripts/bakelods.mjs: a module of one
+// base64 string; the CSP allows no fetch); null in node, or when the file is
+// missing or unreadable.
+function bakedLevels(key) {
+  if (typeof document === 'undefined' || typeof atob !== 'function') return Promise.resolve(null);
+  const url = new URL(`./lod/${key}.js`, import.meta.url).href;
+  return import(/* @vite-ignore */ url)
+    .then((m) => {
+      const s = atob(m.default), u = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      return decodeLevels(u);
+    })
+    .catch(() => null);
+}
+function attemptModel(spec, key, n) {
+  const run = tail.then(async () => {
+    if (isFleetModel(spec) && typeof Worker === 'undefined') return;
+    await loadAuthored(key);
+    const model = authoredParts(key);
+    if (!model) throw new Error('Vehicle model unavailable');
+    if (!isFleetModel(spec)) return;
+    // Levels made at build time (render/lodpack.js) when the build has them:
+    // no reduction on the phone. Otherwise the worker makes them.
+    const baked = await bakedLevels(key);
+    if (baked) {
+      seatsBehindDriver(spec, model); // as reductionInput does
+      labEntry(spec, baked);
+      return;
+    }
+    const levels = await reduceAsync(reductionInput(spec, model), STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
+    labEntry(spec, levels);
+  });
+  tail = run.catch(() => {});
+  // A failed attempt leaves the complete fallback family in place meanwhile.
+  return run.catch(() => {
+    if (n >= STREAM.pause.length) { requests.delete(key); return; }
+    return new Promise((r) => setTimeout(r, STREAM.pause[n])).then(() => attemptModel(spec, key, n + 1));
+  });
+}
 export function requestVehicleModel(spec) {
   if (!streaming || !spec) return null;
   const key = modelKey(spec);
   if (!hasAuthored(key)) return null;
   if (requests.has(key)) return requests.get(key);
-  tail = tail.then(async () => {
-    if (isFleetModel(spec) && typeof Worker === 'undefined') return;
-    await loadAuthored(key);
-    const model = authoredParts(key);
-    if (!model || !isFleetModel(spec)) return;
-    const levels = await reduceAsync(reductionInput(spec, model));
-    labEntry(spec, levels);
-  }).catch(() => {
-    // A failed worker leaves the complete fallback family in place.
-    requests.delete(key);
-  });
-  requests.set(key, tail);
-  return tail;
+  const p = attemptModel(spec, key, 0);
+  requests.set(key, p);
+  return p;
 }
 
 export function labEntry(spec, levels = null) {

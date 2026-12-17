@@ -602,6 +602,7 @@ export function createSession(game, storage) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) save();
     });
+    document.addEventListener('freeze', save);
   }
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('pagehide', save);

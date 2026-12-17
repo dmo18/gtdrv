@@ -209,7 +209,7 @@ export const MOST_WANTED = 5; // the star level the Most Wanted record times
 // outfit (owned and worn at once), tank (on the lawn across from the hotel).
 export const TROPHIES = {
   2: { id: 'trophy-patrol', kind: 'car', spec: 'police', name: 'Patrol car', where: 'in your bay' },
-  3: { id: 'trophy-shirt', kind: 'outfit', outfit: 'mostwanted', name: 'Most Wanted shirt', where: 'worn' },
+  3: { id: 'trophy-shirt', kind: 'outfit', outfit: 'mostwanted', name: 'Five Star shirt', where: 'worn' },
   4: { id: 'trophy-swat', kind: 'car', spec: 'suv', unit: 'swat', name: 'SWAT truck', where: 'in your bay' },
   5: { id: 'trophy-tank', kind: 'tank', spec: 'rustback', name: 'Tank', where: 'on the lawn' },
 };

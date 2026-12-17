@@ -2,7 +2,7 @@ import { loadCrafts } from './render/craftmodels.js';
 import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
 import { startFleetStreaming } from './render/vehiclemesh.js';
-import { VEHICLE_SPECS } from './entities/vehicle.js';
+import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
@@ -303,6 +303,8 @@ async function startUp() {
   } catch {
     /* blocked storage: the default paint */
   }
+  // ?corner=grip: the grip cornering under evaluation (entities/vehicle.js setGripCornering).
+  setGripCornering(new URLSearchParams(location.search).get('corner') === 'grip');
   // The build runs in stages; between them the browser paints the bar.
   const steps = createGameSteps({
     canvas: document.getElementById('game'),

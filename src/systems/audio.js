@@ -41,6 +41,11 @@ const SLICE_MS = 5; // generation budget per slice
 // the world so the city still reads.
 // (A1: music up 3 dB; it sat 6 dB under every effect in the phone check)
 const BUS = { engine: 0.42, tires: 0.5, world: 0.6, effects: 0.75, ui: 0.4, music: 0.28 };
+// Inside the car (the Cockpit view): engine, tires and the world outside
+// reach the ear through the body, so one shared low-pass closes over them
+// and the outside world steps down. Outside views keep it wide open.
+export const CABIN = { openHz: 18000, closedHz: 2400, worldIn: 0.7, tau: 0.12 };
+const CABIN_BUSES = ['engine', 'tires', 'world'];
 const GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
 
 const URBAN = { downtown: 1, midtown: 0.85, industrial: 0.8, docks: 0.6, residential: 0.45, park: 0.35, beach: 0.3, airfield: 0.25, shore: 0.3 };
@@ -94,6 +99,8 @@ export function createAudio(game) {
   let waveOn = false; // a flow Heat Wave (systems/flow.js): the music steps up
   let boomDuck = null; // world ambience ducking under explosions
   let bassIn = null;
+  let cabinLp = null; // the inside-the-car filter (CABIN)
+  let cabinOn = false;
   let resumeAt = 0;
   const perf = { renderMs: 0, renderN: 0, renderMax: 0, over4: 0 };
   let disposed = false;
@@ -425,6 +432,12 @@ export function createAudio(game) {
   function updatePlayer(now, dt) {
     const p = game.player;
     const c = p.mode === 'foot' ? null : p.vehicle;
+    const inside = !!(c && c.kind === 'car' && game.chase && game.chase.getView && game.chase.getView() === 'Cockpit');
+    if (inside !== cabinOn && cabinLp) {
+      cabinOn = inside;
+      cabinLp.frequency.setTargetAtTime(inside ? CABIN.closedHz : CABIN.openHz, now, CABIN.tau);
+      applyBus();
+    }
     const key = c && c.spec ? `${c.kind}:${c.spec.id}:${c.id}` : '';
     if (key !== pv.key) {
       if (pv.rig) stopSources(rigSources(pv.rig), pv.rig.out, now, true);
@@ -1529,7 +1542,7 @@ export function createAudio(game) {
     for (const k of Object.keys(BUS)) {
       const cat = L[BUS_CATEGORY[k]];
       const v = k === 'music' ? cat : cat * vol[k];
-      bus[k].gain.setTargetAtTime(BUS[k] * v, now, 0.04);
+      bus[k].gain.setTargetAtTime(BUS[k] * v * (k === 'world' && cabinOn ? CABIN.worldIn : 1), now, 0.04);
     }
   }
 
@@ -1719,8 +1732,9 @@ export function createAudio(game) {
       }
       sirenDuck = gainNode(1, master);
       musicDuck = gainNode(1, sirenDuck);
+      cabinLp = biq('lowpass', CABIN.openHz, 0.5, master);
       for (const k of Object.keys(BUS)) {
-        bus[k] = gainNode(BUS[k], k === 'music' ? musicDuck : master);
+        bus[k] = gainNode(BUS[k], k === 'music' ? musicDuck : CABIN_BUSES.includes(k) ? cabinLp : master);
         if (k !== 'ui') {
           send[k] = gainNode(k === 'music' ? 0.12 : 0.1, convolver || null);
           bus[k].connect(send[k]);
@@ -1915,6 +1929,9 @@ export function createAudio(game) {
     },
     // Name of the radio track on air ('' when none).
     // Tests and proof scripts: the master gain's target (0 when paused or muted).
+    /** True while the cabin filter is closed (the Cockpit view in a car). */
+    get inCabin() { return cabinOn; },
+    get ready() { return ready; },
     get masterLevel() {
       return master ? categoryLevels(vol, muted || quiet).master : -1;
     },
@@ -1958,6 +1975,7 @@ export function createAudio(game) {
         buses: bus,
         reverb: ret,
         master,
+        cabin: cabinLp, // engine, tires and world reach the master through it (CABIN)
         comp,
         limiter,
         sirenOn,
