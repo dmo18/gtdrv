@@ -318,6 +318,141 @@
       const v = g.player.vehicle;
       return { shots: (fx.shots || 0) - before, mode: g.player.mode, spec: v && v.spec.id };
     },
+    // Vehicle visual regression (owner playtest: peeling or see-through bodies,
+    // headlights floating ahead of the car, glass roofs): the player's car mesh
+    // as drawn now, in the car's own frame (x along the length, y up, z across).
+    // Every visible part must sit inside the spec box plus `margin`; parts that
+    // are not glass or additive light must be opaque; the wheels must touch the
+    // ground under the body. Returns the issues found and a summary.
+    vehicleAudit(margin = 0.45) {
+      const v = g.player.vehicle;
+      const grp = v && v.mesh;
+      if (!grp || !grp.userData || !grp.userData.box) return { skipped: 'no car mesh' };
+      const ud = grp.userData;
+      grp.updateMatrixWorld(true);
+      const inv = grp.matrixWorld.clone().invert();
+      const L2 = ud.box.x, W2 = ud.box.y, H = ud.box.z;
+      const glass = new Set([ud.glass, ...(ud.glassLevels || [])].filter(Boolean));
+      const skip = new Set([ud.glowMesh, ud.kitMesh].filter(Boolean));
+      const issues = [], parts = [];
+      const glassMeshes = [];
+      let bodyTop = -1e9, glassTop = -1e9, wheelMin = 1e9, opaqueParts = 0;
+      const shown = (o) => { for (let p = o; p && p !== grp.parent; p = p.parent) if (!p.visible) return false; return true; };
+      grp.traverse((o) => {
+        if (!o.isMesh || !o.geometry || skip.has(o) || !shown(o)) return;
+        const isGlass = glass.has(o);
+        // From the vertices themselves: a geometry's stored bounding box can be
+        // set wide on purpose (culling) and says nothing about where parts are drawn.
+        const pos = o.geometry.attributes.position;
+        if (!pos || !pos.count) return;
+        const base = inv.clone().multiply(o.matrixWorld), m4 = base.clone(), im = base.clone(), pt = grp.position.clone();
+        const bb = { min: pt.clone().set(1e9, 1e9, 1e9), max: pt.clone().set(-1e9, -1e9, -1e9) };
+        const morph = o.geometry.morphAttributes && o.geometry.morphAttributes.position, infl = o.morphTargetInfluences || [], rel = !!o.geometry.morphTargetsRelative;
+        const n = o.isInstancedMesh ? o.count : 1, stride = Math.max(1, Math.floor(pos.count / 4000));
+        for (let k = 0; k < n; k++) {
+          if (o.isInstancedMesh) { o.getMatrixAt(k, im); m4.copy(base).multiply(im); }
+          for (let q = 0; q < pos.count; q += stride) {
+            pt.fromBufferAttribute(pos, q);
+            // Morph targets as the GPU applies them (the crumpled lamps follow the crushed nose this way).
+            if (morph) {
+              for (let t = 0; t < morph.length; t++) {
+                const w = infl[t] || 0;
+                if (!w) continue;
+                const a = morph[t];
+                pt.x += w * (a.getX(q) - (rel ? 0 : pos.getX(q))); pt.y += w * (a.getY(q) - (rel ? 0 : pos.getY(q))); pt.z += w * (a.getZ(q) - (rel ? 0 : pos.getZ(q)));
+              }
+            }
+            pt.applyMatrix4(m4); bb.min.min(pt); bb.max.max(pt);
+          }
+        }
+        if (!Number.isFinite(bb.min.x) || bb.min.x > 1e8) return;
+        const r = (n) => Math.round(n * 100) / 100;
+        const name = o.name || (o === ud.lamps || (ud.lampLevels || []).includes(o) ? 'lamps' : o === ud.body || o === ud.bodyMid || o === ud.bodyLod ? 'body' : isGlass ? 'glass' : (ud.wheelLevels || []).includes(o) || (ud.wheels || []).includes(o) ? 'wheels' : o === ud.bar ? 'bar' : 'part') ;
+        const out = Math.max(bb.max.x - L2, -L2 - bb.min.x, bb.max.z - W2, -W2 - bb.min.z, bb.max.y - H, -0.35 - bb.min.y);
+        parts.push({ name, min: [r(bb.min.x), r(bb.min.y), r(bb.min.z)], max: [r(bb.max.x), r(bb.max.y), r(bb.max.z)], out: r(out) });
+        if (out > margin) issues.push({ kind: 'detached', part: name, detail: `${name} reaches ${r(out)} m outside the ${r(L2 * 2)} x ${r(W2 * 2)} x ${r(H)} m car box (x ${r(bb.min.x)}..${r(bb.max.x)}, y ${r(bb.min.y)}..${r(bb.max.y)})` });
+        if (name === 'wheels') wheelMin = Math.min(wheelMin, bb.min.y);
+        if (isGlass) { glassTop = Math.max(glassTop, bb.max.y); if (!o.isInstancedMesh) glassMeshes.push([o, base]); }
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (!m || isGlass || m.blending === 2 /* additive light */) continue;
+          if (name === 'body') bodyTop = Math.max(bodyTop, bb.max.y);
+          opaqueParts++;
+          const fading = ud.fx || (ud.fadeNow != null && ud.fadeNow < 1);
+          if (!fading && (m.opacity < 0.95 || (m.transparent && m.opacity < 1)) && m.visible !== false) issues.push({ kind: 'see-through', part: name, detail: `${name} material ${m.name || m.type} is see-through (opacity ${r(m.opacity)}, transparent ${!!m.transparent})` });
+          if (m.wireframe) issues.push({ kind: 'see-through', part: name, detail: `${name} drawn as wireframe` });
+        }
+      });
+      if (wheelMin < 1e9 && (wheelMin > 0.2 || wheelMin < -0.35)) issues.push({ kind: 'wheels', part: 'wheels', detail: `wheel bottoms at ${Math.round(wheelMin * 100) / 100} m from the car's ground line` });
+      // Glass that faces up within 0.15 m of the roof line is a window in the roof
+      // (owner: "roofs look like transparent glass"); a sunroof is under 0.1 m2.
+      let roofGlass = 0;
+      for (const [o, m4] of glassMeshes) {
+        const pos = o.geometry.attributes.position, idx = o.geometry.index, nt = (idx ? idx.count : pos.count) / 3;
+        const A = grp.position.clone(), B = A.clone(), C = A.clone();
+        for (let t = 0; t < nt; t++) {
+          const i0 = idx ? idx.getX(3 * t) : 3 * t, i1 = idx ? idx.getX(3 * t + 1) : 3 * t + 1, i2 = idx ? idx.getX(3 * t + 2) : 3 * t + 2;
+          A.fromBufferAttribute(pos, i0).applyMatrix4(m4); B.fromBufferAttribute(pos, i1).applyMatrix4(m4); C.fromBufferAttribute(pos, i2).applyMatrix4(m4);
+          if (Math.min(A.y, B.y, C.y) < bodyTop - 0.15) continue;
+          B.sub(A); C.sub(A); B.cross(C);
+          const l = B.length();
+          if (l > 0 && Math.abs(B.y) / l > 0.85) roofGlass += l / 2;
+        }
+      }
+      roofGlass = Math.round(roofGlass * 100) / 100;
+      const glassRoof = roofGlass > 0.1 || (glassTop > -1e9 && bodyTop > -1e9 && glassTop > bodyTop + 0.05);
+      const lp = parts.find((x) => x.name === 'lamps');
+      // The body shader pulls the nose back by crushF and the tail forward by crushR (vehiclemats.js):
+      // the lamps must not stay out where the uncrushed nose was (owner: "headlights float ahead").
+      if (lp && (ud.crushF > 0.15 || ud.crushR > 0.15)) {
+        const ahead = Math.max(lp.max[0] - (L2 - (ud.crushF || 0)), (-L2 + (ud.crushR || 0)) - lp.min[0]);
+        if (ahead > 0.2) issues.push({ kind: 'detached', part: 'lamps', detail: `lamps ${Math.round(ahead * 100) / 100} m beyond the crushed body (crush front ${Math.round(ud.crushF * 100) / 100} m, rear ${Math.round(ud.crushR * 100) / 100} m)` });
+      }
+      return { crush: [Math.round((ud.crushF || 0) * 100) / 100, Math.round((ud.crushR || 0) * 100) / 100], lampsX: lp ? [lp.min[0], lp.max[0]] : null, noseX: Math.round(L2 * 100) / 100,
+        spec: v.spec.id, color: v.color, mesh: grp.uuid, level: ud.level ?? null, lodFar: !!ud.lodFar, fleet: !!ud.fleet, authored: !!ud.modelFamily, fallback: !!ud.fallbackShown,
+        bodyTop: Math.round(bodyTop * 100) / 100, glassTop: Math.round(glassTop * 100) / 100, roofGlass, glassRoof, opaqueParts, issues, parts };
+    },
+    // The other cars within r m of the player's car: their drawn detail level
+    // (0 full, 1 medium, 2 far) and whether a fade between levels is under way.
+    nearLevels(r = 9) {
+      const me = g.player.vehicle, out = [];
+      if (!me) return out;
+      for (const v of g.vehicles) {
+        if (v === me || v.removed || v.kind !== 'car' || !v.mesh || !v.mesh.userData) continue;
+        const d = Math.hypot(v.x - me.x, v.z - me.z);
+        if (d > r) continue;
+        const ud = v.mesh.userData;
+        out.push({ spec: v.spec.id, d: Math.round(d * 10) / 10, fleet: !!ud.fleet, level: ud.fleet ? ud.level : (ud.lodFar ? 2 : 0), fading: !!ud.fx, visible: v.mesh.visible });
+      }
+      return out.sort((a, b) => a.d - b.d);
+    },
+    // A close top-down picture of the player's car (nose up), as a JPEG data
+    // URL: rendered with a copy of the game camera, right after, so the
+    // picture is read before the next frame clears it. Roof evidence.
+    topView(height = 7, fov = 42) {
+      const v = g.player.vehicle;
+      if (!v || !g.renderer || !g.camera) return null;
+      const cam = g.camera.clone();
+      cam.fov = fov; cam.near = 0.5; cam.far = 60;
+      cam.position.set(v.x, height + (v.y || 0), v.z);
+      cam.up.set(Math.cos(v.heading), 0, Math.sin(v.heading));
+      cam.lookAt(v.x, v.y || 0, v.z);
+      cam.updateProjectionMatrix();
+      g.renderer.render(g.scene, cam);
+      return g.renderer.domElement.toDataURL('image/jpeg', 0.85);
+    },
+    // Cycle the camera view once (the game's own 'camera' input, the HUD camera button).
+    cameraCycle() {
+      g.input.press('camera'); step(2); g.input.release('camera'); step(30);
+      return { view: g.progress.settings.carView || null, firstPerson: g.progress.settings.firstPerson === true };
+    },
+    // Hold an input pattern for a while: drive, brake, reverse.
+    pedal(throttle, brake, steer, secs) {
+      src.throttle = throttle; src.brake = brake; src.steer = steer;
+      step(Math.round(secs * 60)); idle();
+      const v = g.player.vehicle;
+      return { speed: v ? Math.round(v.speed * 10) / 10 : null };
+    },
     // Every building box: is there collision at its middle and a meter inside each face? (whole map, P0 audit)
     buildingAudit(limit = 1e9) {
       const out = { boxes: 0, missingCenter: 0, missingEdge: 0, worst: [] };

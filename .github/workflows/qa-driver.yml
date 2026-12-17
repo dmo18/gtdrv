@@ -17,17 +17,17 @@ on:
         default: 'mixed,chaos,content'
         type: string
       seeds:
-        description: Seeds per shard, e.g. 1-2 (shard N adds 100 x (N - 1))
-        default: '1-2'
+        description: Seeds per shard, e.g. 1 (shard N adds 100 x (N - 1))
+        default: '1'
         type: string
       length:
         description: Actions per seed
         default: '12'
         type: string
       probes:
-        description: Fixed probes (all, none, or menu,switch,controls,region)
-        default: 'all'
-        type: string
+        description: Run the fixed probes (their own jobs, one per group)
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -45,12 +45,14 @@ jobs:
   run:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    # Four shards of one seed each: a job stays well inside the limit (two seeds
+    # per job with the probes ran past 80 minutes and was cancelled).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -63,15 +65,13 @@ jobs:
         run: node --test test/qa-driver.test.js
       - name: Drive
         env:
-          SEEDS: ${{ inputs.seeds || '1-2' }}
+          SEEDS: ${{ inputs.seeds || '1' }}
           LENGTH: ${{ inputs.length || '12' }}
           SHARD: ${{ matrix.shard }}
-          # The fixed probes run once, with the first suite's first shard.
-          PROBES: ${{ matrix.suite == fromJSON(needs.plan.outputs.suites)[0] && matrix.shard == 1 && (inputs.probes || 'all') || 'none' }}
         run: |
           off=$(( (SHARD - 1) * 100 ))
           seeds=$(echo "$SEEDS" | tr ',' '\n' | awk -F- -v o="$off" '{ if (NF == 2) printf "%s%d-%d", s, $1 + o, $2 + o; else printf "%s%d", s, $1 + o; s = "," }')
-          node scripts/qa-driver/run.mjs --suite=${{ matrix.suite }} --seeds="$seeds" --length="$LENGTH" --probes="$PROBES" --out=qa-results
+          node scripts/qa-driver/run.mjs --suite=${{ matrix.suite }} --seeds="$seeds" --length="$LENGTH" --probes=none --out=qa-results
       - name: Summary
         if: always()
         run: test -f qa-results/report.md && cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report" >> "$GITHUB_STEP_SUMMARY"
@@ -81,3 +81,48 @@ jobs:
           name: qa-driver-${{ matrix.suite }}-${{ matrix.shard }}
           path: qa-results/
           retention-days: 14
+  probes:
+    # The fixed probes, in groups that each fit one job: the first minute of a
+    # new player, the starting car's looks and the HUD at six phone sizes;
+    # building collision; controls, Android Back, menus, car switches, region guard.
+    if: ${{ github.event_name == 'push' || inputs.probes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ['first60,vehicle,hud', 'buildings', 'region,controls,back,menu,switch']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Probes
+        run: node scripts/qa-driver/run.mjs --seeds=none --probes="${{ matrix.group }}" --out=qa-results
+      - name: Summary
+        if: always()
+        run: test -f qa-results/report.md && cat qa-results/report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report" >> "$GITHUB_STEP_SUMMARY"
+      - id: name
+        if: always()
+        run: echo "n=$(echo '${{ matrix.group }}' | cut -d, -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-driver-probes-${{ steps.name.outputs.n }}
+          path: qa-results/
+          retention-days: 14
+  summary:
+    # One deduplicated failure table for the whole run (the page to read).
+    needs: [run, probes]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+          pattern: qa-driver-*
+      - run: node scripts/qa-driver/merge.mjs all >> "$GITHUB_STEP_SUMMARY"

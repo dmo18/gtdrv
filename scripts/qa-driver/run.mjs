@@ -10,7 +10,7 @@
 // it, the game state and one screenshot; findings are deduplicated by key.
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
-//          [--suite=mixed|chaos|content] [--probes=all|none|first60,buildings,menu,switch,controls,region,back]
+//          [--suite=mixed|chaos|content] [--probes=all|none|first60,vehicle,hud,buildings,menu,switch,controls,region,back]
 //          [--rams=24] [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
@@ -33,6 +33,7 @@ const opt = (n, d) => {
 };
 const flag = (n) => process.argv.includes('--' + n);
 const range = (s) => {
+  if (s === 'none') return [];
   const out = [];
   for (const part of String(s).split(',')) {
     const [a, b] = part.split('-').map(Number);
@@ -74,8 +75,8 @@ const DATE_SHIFT = `(() => { try {
   window.Date = QD;
 } catch {} })();`;
 
-async function newSession(br = browser) {
-  const context = await br.newContext({ viewport: { width: VW, height: VH }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+async function newSession(br = browser, size = [VW, VH]) {
+  const context = await br.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   await context.addInitScript(DATE_SHIFT);
   const page = await context.newPage();
   page.setDefaultTimeout(180000);
@@ -556,8 +557,144 @@ async function first60() {
   await sess.context.close().catch(() => {});
 }
 
+// Visible HUD widgets that overlap each other (owner playtest: points,
+// notifications and Skip over other controls). A widget is a control or an
+// element with its own text; full-screen layers and nested pairs are ignored.
+const OVERLAPS = () => {
+  const W = innerWidth, H = innerHeight, list = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('.rw-menu-open, #title, canvas')) continue;
+    const ctl = e.matches('button, [role=button], .rw-act, .rw-pri');
+    const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!ctl && !text) continue;
+    if (e.checkVisibility && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.width * r.height > W * H * 0.25) continue;
+    const name = (e.getAttribute('aria-label') || (text ? e.textContent.trim().slice(0, 24) : '') || String(e.className).slice(0, 30)) + ' (' + String(e.className || e.tagName).split(' ')[0] + ')';
+    list.push({ e, r, name, ctl });
+  }
+  const out = [];
+  for (const a of list) if (a.r.right > W + 1 || a.r.bottom > H + 1 || a.r.left < -1 || a.r.top < -1) out.push({ a: a.name, why: 'off screen' });
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (ox <= 2 || oy <= 2) continue;
+      const frac = (ox * oy) / Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
+      if (frac > 0.2) out.push({ a: a.name, b: b.name, why: `overlap ${Math.round(frac * 100)}%`, ctl: a.ctl || b.ctl });
+    }
+  }
+  return out.slice(0, 20);
+};
+
+// ---- HUD overlap at the six phone sizes (section 10) ----
+// The intro Skip while it shows, then every notice at once while driving.
+async function hudSizes() {
+  for (const size of ['568x320', '640x360', '740x360', '844x390', '915x412', '960x432']) {
+    const [w, h] = size.split('x').map(Number);
+    const sess = await newSession(browser, [w, h]);
+    const { page } = sess;
+    try {
+      await page.goto(base, { waitUntil: 'commit' });
+      await page.waitForFunction(() => { const b = document.getElementById('play'); return window.__rw && b && !b.disabled && b.offsetParent !== null; }, null, { timeout: 180000 });
+      await page.locator('#play').tap();
+      const skip = await page.waitForFunction(() => { const s = document.querySelector('.rw-reel-skip'); return s && s.offsetParent !== null; }, null, { timeout: 6000 }).then(() => true, () => false);
+      const atSkip = skip ? (await page.evaluate(OVERLAPS)).filter((o) => /skip/i.test(o.a + o.b)) : [];
+      const skipShot = skip ? await shot(page, `hud-skip-${size}`) : null;
+      await page.waitForFunction(() => { const g = window.__rw; return g && g.player && !g.titleCam.active && g.loop.running; }, null, { timeout: 120000 });
+      await page.evaluate(pageJs);
+      await page.evaluate((d) => window.__qa.init({ drawEvery: d }), DRAW);
+      await qa(page, 'pedal', 1, 0, 0, 2);
+      await page.evaluate(() => {
+        const hud = window.__rw.hud, t = (f) => { try { f(); } catch { /* a notice this build lacks */ } };
+        t(() => hud.toast('Getaway bonus +250 points', 5));
+        t(() => hud.setEvent('Near miss x3'));
+        t(() => hud.setAlert('Low fuel'));
+        t(() => hud.setPrompt('Enter the garage'));
+        t(() => hud.setObjective(true, 0.4, '350 m'));
+        t(() => hud.flowPop('drift', 2));
+      });
+      await step(page, 12);
+      const all = await page.evaluate(OVERLAPS);
+      const path = await shot(page, `hud-notices-${size}`);
+      const bad = [...atSkip.map((o) => ({ ...o, when: 'intro Skip' })), ...all.map((o) => ({ ...o, when: 'driving with notices' }))];
+      coverage.push({ seed: 0, kind: 'hud-overlap', id: size, reached: true, reacted: bad.length === 0, used: true, note: `Skip seen: ${skip}; ${bad.map((o) => `${o.when}: ${o.a}${o.b ? ' x ' + o.b : ''} ${o.why}`).join('; ')}; shots ${skipShot || '-'} ${path}` });
+      await record(page, 0, [{ id: 'hud ' + size }], 0, bad.map((o) => ({ kind: 'hud-overlap', owner: 5, detail: `${size} ${o.when}: ${o.a}${o.b ? ' overlaps ' + o.b : ''} (${o.why})`, key: `hud-overlap:${o.when}-${o.a}-${o.b || o.why}`.slice(0, 120) })), { size });
+    } catch (e) { notes.push(`hud ${size}: ${String(e).slice(0, 160)}`); }
+    await sess.context.close().catch(() => {});
+  }
+}
+
+// ---- vehicle visual regression (section 10) ----
+// The starting car audited (vehicleAudit in page.js) and photographed at rest,
+// driving, braking, reversing, turning, after a wall hit, in each camera view
+// and after getting out and back in: parts in place, opaque, the same model and paint.
+async function vehicleVisual() {
+  const sess = await newSession();
+  const { page } = sess;
+  try {
+    await enterGame(page, 'play');
+    await step(page, 240); // past the intro swoop, so the shots show the car
+    const a0 = await qa(page, 'vehicleAudit');
+    const top = await qa(page, 'topView');
+    if (top) await writeFile(join(OUT, 'shots', 'vehicle-top-view.jpg'), Buffer.from(top.split(',')[1], 'base64'));
+    const seq = [
+      ['rest', async () => {}],
+      ['drive', async () => qa(page, 'pedal', 1, 0, 0, 4)],
+      ['turn', async () => qa(page, 'pedal', 0.6, 0, 1, 1.5)],
+      ['brake', async () => qa(page, 'pedal', 0, 1, 0, 1.5)],
+      ['reverse', async () => { await qa(page, 'pedal', 0, 1, 0, 2); return qa(page, 'pedal', 0, 1, 0, 2); }],
+      ['camera-1', async () => qa(page, 'cameraCycle')],
+      ['camera-2', async () => qa(page, 'cameraCycle')],
+      ['camera-3', async () => qa(page, 'cameraCycle')],
+      ['camera-4', async () => qa(page, 'cameraCycle')],
+      ['camera-5', async () => qa(page, 'cameraCycle')],
+      ['camera-6', async () => qa(page, 'cameraCycle')],
+      ['camera-7', async () => qa(page, 'cameraCycle')],
+      ['exit-enter', async () => { const uid = (await snap(page)).veh.uid; await qa(page, 'onFoot'); await step(page, 30); return qa(page, 'walkInto', uid); }],
+      ['wall-hit', async () => qa(page, 'ramBuilding', 4242, 15)],
+      ['front-hit', async () => qa(page, 'ramBuilding', 9973, 26)],
+      ['front-hit-hard', async () => qa(page, 'ramBuilding', 9973, 44)],
+    ];
+    const finds = [];
+    const notesV = [];
+    for (const [label, act] of seq) {
+      const r = await act();
+      await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+      const a = await qa(page, 'vehicleAudit');
+      const p = await shot(page, `vehicle-${label}${r && r.view ? "-" + r.view : ""}`);
+      notesV.push(`${label}: ${a.skipped || `${a.spec} level ${a.level} issues ${a.issues.length} glass roof ${a.glassRoof} (${a.roofGlass} m2) crush ${a.crush} lamps x ${a.lampsX} nose ${a.noseX}`} ${r ? JSON.stringify(r).slice(0, 80) : ''} ${p || ''}`);
+      if (a.skipped) continue;
+      if (a.spec !== a0.spec || a.color !== a0.color) finds.push({ kind: 'model-substitution', owner: 3, detail: `${label}: the car changed from ${a0.spec}/${a0.color} to ${a.spec}/${a.color}`, key: 'model-substitution:vehicle-' + label });
+      for (const x of a.issues) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `${a.spec} ${label}: ${x.detail}`, key: `vehicle-visual:${a.spec}-${x.kind}-${x.part}` });
+    }
+    // Two other cars parked 5 and 7 m away, then a second of drawing: both at full detail (level 0, no fade under way).
+    await qa(page, 'stop');
+    await page.evaluate(() => {
+      const g = window.__rw, v = g.player.vehicle, h = v.heading;
+      for (const [spec, side, back] of [['sedan', 3.2, 3.8], ['suv', -3.4, -6.1]]) {
+        g.debug.spawnCar(spec, v.x + Math.cos(h) * back + Math.cos(h + Math.PI / 2) * side, v.z + Math.sin(h) * back + Math.sin(h + Math.PI / 2) * side, h);
+      }
+    });
+    for (let i = 0; i < 6; i++) { await step(page, 10); await page.evaluate(() => window.__rw.draw(1, 1 / 60)); }
+    const near = (await qa(page, 'nearLevels', 9)).slice(0, 2);
+    notesV.push(`near cars: ${JSON.stringify(near)}`);
+    for (const c of near) if (c.level !== 0 || c.fading) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `a ${c.spec} ${c.d} m from the player is drawn at level ${c.level}${c.fading ? ' (still fading)' : ''}, not full detail`, key: 'vehicle-visual:near-car-level' });
+    await shot(page, 'vehicle-near-cars');
+    if (a0.glassRoof) finds.push({ kind: 'vehicle-visual', owner: 3, detail: `${a0.spec}: ${a0.roofGlass} m2 of glass faces up within 0.15 m of the roof line (top ${a0.bodyTop} m, glass to ${a0.glassTop} m): a see-through roof`, key: `vehicle-visual:${a0.spec}-glass-roof` });
+    coverage.push({ seed: 0, kind: 'vehicle-visual', id: `${a0.spec} (${a0.fleet ? 'fleet' : 'classic'}${a0.authored ? ', authored' : ''})`, reached: !a0.skipped, reacted: finds.length === 0, used: true, note: notesV.join(' | ') + ' | parts ' + JSON.stringify((a0.parts || []).map((x) => x.name + ':' + x.out)) });
+    const seen = new Set();
+    await record(page, 0, [{ id: 'vehicle-visual' }], 0, finds.filter((x) => !seen.has(x.key) && seen.add(x.key)), a0);
+  } catch (e) { notes.push('vehicle visual: ' + String(e).slice(0, 200)); }
+  await sess.context.close().catch(() => {});
+}
+
 // ---- fixed probes ----
 async function probes() {
+  if (wantProbe('vehicle')) await vehicleVisual();
+  if (wantProbe('hud')) await hudSizes();
   if (wantProbe('region')) {
     // Production URL parameters must not open an unfinished region. A
     // player's address is not loopback (developer builds on 127.0.0.1 may

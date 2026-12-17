@@ -20,6 +20,8 @@ export const KINDS = {
   'inaccessible-control': 5, 'stale-ui': 5, 'harness': 7,
   // Owner playtest P0s (2026-12-16): through buildings, sparks and fire with nothing hit.
   'building-entered': 1, 'phantom-sparks': 1, 'unexpected-fire': 3,
+  // Overnight section 10: vehicle parts out of place or see-through, HUD widgets over each other.
+  'vehicle-visual': 3, 'hud-overlap': 5,
 };
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
