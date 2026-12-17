@@ -176,7 +176,7 @@ test('flight probe: the report names the slowest system call', () => {
   const slowOne = { name: 'peds', fixedUpdate() { clock += this.cost; }, cost: 2 };
   const quick = { name: 'traffic', always() { clock += 1; } };
   const game = { systems: [slowOne, quick], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [] };
-  const probe = createFlightProbe(game, { now: () => clock });
+  const probe = createFlightProbe(game, { now: () => clock, sampleEvery: 1 });
   for (let i = 0; i < 600; i++) {
     probe.frame(1 / 60); // wraps on the first frame
     slowOne.cost = i === 100 ? 1660.6 : 2;
@@ -225,7 +225,7 @@ test('flight probe: a slow call behind the title says so, and a frame carries it
   const slowOne = { name: 'police', fixedUpdate() { clock += this.cost; }, cost: 1, render() { clock += this.draw; }, draw: 0 };
   const title = { active: true };
   const game = { systems: [slowOne], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [], titleCam: title };
-  const probe = createFlightProbe(game, { now: () => clock });
+  const probe = createFlightProbe(game, { now: () => clock, sampleEvery: 1 });
   probe.frame(1 / 60); // wraps
   slowOne.cost = 92;
   slowOne.fixedUpdate(1 / 60);
@@ -267,4 +267,20 @@ test('flight recorder: each of the worst frames names its slowest part (0.54.2),
   const text = formatReport(rec, { version: 't' });
   assert.match(text, /worst frames \(s ago, ms, steps, step ms, mph, map x z, tags, slowest part\):\n -\d+\.\d 92 3 105 \d+ -?\d+ -?\d+ long craft steps 88\n/);
   assert.deepEqual(rec.names, ['', 'peds', 'craft steps']);
+});
+
+test('flight probe: by default the system timers run on one drawn frame in SAMPLE_EVERY', async () => {
+  const { SAMPLE_EVERY } = await import('../src/core/flightprobe.js');
+  let clock = 0, reads = 0;
+  const sys = { name: 'peds', fixedUpdate() { clock += 2; } };
+  const game = { systems: [sys], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [] };
+  const probe = createFlightProbe(game, { now: () => (reads++, clock) });
+  const N = 400;
+  for (let i = 0; i < N; i++) { probe.frame(1 / 60); sys.fixedUpdate(1 / 60); }
+  // Two clock reads a timed call, on about one frame in SAMPLE_EVERY.
+  assert.ok(reads <= (2 * N) / SAMPLE_EVERY + 4, String(reads));
+  assert.ok(reads >= (2 * N) / SAMPLE_EVERY - 4, String(reads));
+  // The parts average is still per frame: peds takes 2 ms on every frame.
+  const m = probe.report({ version: 't' }).match(/peds (\d+(\.\d+)?)/);
+  assert.ok(m && Math.abs(Number(m[1]) - 2) < 0.05, probe.report({ version: 't' }).split('\n').filter((l) => /peds/.test(l)).join(' | '));
 });
