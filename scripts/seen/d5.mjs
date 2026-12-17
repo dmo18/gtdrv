@@ -15,6 +15,8 @@ import { junction, drivePath, lanePoint, edgeBeside } from '../../src/world/sbjo
 import { JOB_PAY } from '../../src/core/wallet.js';
 
 export const item = 'd5';
+// The same play on any machine: the city stream's draw-time work counted, not timed (scripts/seen.mjs).
+export const fixedWork = true;
 const EAST = { x: 0.981, z: 0.194 }; // across Ocean Drive, from the hotels to the park
 const MAX_PROGRAMS = 60, MAX_TIME = 180;
 

@@ -569,6 +569,17 @@ export function createParkedCars(game) {
   }
   const lotView = lotField && game.scene ? createLotCarView(game, carField) : null;
   const lotCache = lotField ? lotDressCache(city) : null;
+  // Lots a bay of was picked (lot -> game time of the first pick); see drain.
+  const LOT_DRESS_WAIT_S = 1.5;
+  const lotAsked = new Map();
+  function lotDressDue(lot) {
+    const t = lotAsked.get(lot);
+    if (t === undefined) {
+      lotAsked.set(lot, game.time);
+      return false;
+    }
+    return game.time - t >= LOT_DRESS_WAIT_S;
+  }
   let lotTimer = 0;
   let warmAt = 0; // the next lot car model the view builds ahead
   // With a later queue (game.js: one job a drawn frame) the real bodies are
@@ -944,10 +955,14 @@ export function createParkedCars(game) {
       // on top of any vehicle (core/spawnclear.js).
       const ok = !s.vehicle && !s.used && d < SPAWN_R && (first || (d > MIN_R && !seen(s.x, s.z))) && !nearGarage(s.x, s.z) && !inClear(s.x, s.z) && !onRamp(s.x, s.z, s.heading) &&
         !carOnSpot(game, s.x, s.z, s.heading, SPOT_HL, SPOT_HW);
-      // A listed lot bay whose lot no tile has dressed yet waits (its
-      // blocked-bay test would dress the lot in this step); a later scan
-      // picks it again.
-      if (ok && s.lot && !s.lane && s.lotRef && tilesDress && !lotCache.has(s.lotRef)) {
+      // A listed lot bay waits LOT_DRESS_WAIT_S from the first time it is
+      // picked, so the tiles can dress its lot first (its blocked-bay test
+      // would dress the lot in this step); a later scan picks it again. The
+      // wait is game time, not "until a tile has dressed it": tiles are
+      // built in draws, as fast as the machine allows, and on identical
+      // inputs a car appeared a step apart (0.58 getaway chase). The start
+      // fill does not wait: a lot no tile has dressed yet is dressed then.
+      if (ok && s.lot && !s.lane && s.lotRef && tilesDress && !first && !lotDressDue(s.lotRef)) {
         pHead++;
         continue;
       }

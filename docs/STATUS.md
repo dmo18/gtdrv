@@ -1,7 +1,15 @@
+## v0.58 campaign 3: the getaway chase plays the same on any machine (2026-12-17; not released)
+
+Cause: game logic read caches that the city stream fills during draws, and the stream budgets that draw-time work by the wall clock (game.js streamBudget, render/realcity.js slices). On identical inputs a slow and a fast run then differed in where traffic, parked cars and people appeared, the shared random stream parted, and the chase ended differently (busted, out of time, busted at 38 s).
+Fixes in logic: traffic and parked-car sight looks (collision.lineClearTry) and warmLine go by the collision cells the simulation itself has used, not by what a draw filled (world/collision.js `known`, setDrawing around each draw; warm pieces counted from the layer's plan, `pieces`); a lot bay waits a fixed 1.5 s game time for its lot's dressing instead of "until a tile dressed it" (systems/parked.js; the start fill does not wait). (A fixed bench wait in peds.js was tried and dropped: it seated one or two people at boot and the Low boot view went over its budget, 102 of 130 calls and 120k of 120k triangles; bench reads still follow the later queue, one job a drawn frame, which is fixed in test runs.)
+Test runs: `?fixedwork` makes the stream's draw-time budget counted, not timed (game.js workNow). seen scripts opt in with `export const fixedWork = true` (d5 and chase-crimes do); scripts that time draws keep the page clock.
+Proof: scripts/chase-determinism.mjs plays the getaway three times in fresh pages (normal, CPU slowed 6x, normal) and hashes the world every second: identical in all three, job done in 61.97 s each. Before: runs parted at 12 s (a traffic bike spawned 90 m apart). test/collision-drawfill.test.js.
+Still open: with the real page clock (normal play), the people's sidewalk checks and bench seats (peds.js) and camera-based looks still follow draw timing, so live play on two phones can still differ.
 ## v0.58 campaign 3: audio lab in GitHub Actions; talk radio level; engine drift (2026-12-17; not released)
 - New workflow `.github/workflows/audio-lab.yml` (pull requests touching audio, and by hand): node bank and engine-sweep checks (scripts/audio-lab.mjs, 42 checks), browser soak (scripts/audio-soak.mjs: switching, hide and show, gameplay soak, leaks, radio levels, 18 checks) and the old harness (scripts/audio-test.mjs, 113 checks; 3 stale checks updated). Report in the job summary; WAV samples as an artifact. Details in docs/AUDIO.md, "Audio lab".
 - Fixed: talk station 5 dB too loud (radioplayer.js STATION_TRIM talk 2.3 to 1.3). Engine loops drift slightly so they never repeat exactly (src/audio/wander.js); downshift clunk and crackle (systems/audio.js).
 - Not heard by a person; numbers only.
+
 
 ## v0.58 campaign 3: brand paints; tuning screen with a story paint (2026-12-17; not released)
 
