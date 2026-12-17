@@ -1,0 +1,91 @@
+name: Vehicle acceptance sheet
+# Graphics acceptance gate (campaign 3 section 14): production vs a proposed
+# model in matched views (driving, first person, front and rear 3/4, side,
+# front, rear, medium distance, sunset, top down) with triangles, draws,
+# materials, size and frame cost on Low and Normal, plus the numeric vehicle
+# audit. Evidence for the owner's approval, never a promotion: the proposed
+# file is copied into this job's throwaway tree only.
+on:
+  push:
+    branches: ['claude/project-thread-p676hm']
+    paths:
+      - 'scripts/qa-driver/acceptance.json'
+      - '.github/workflows/vehicle-acceptance.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: vehicle-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.t.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        run: echo "list=$(jq -c '.candidates' scripts/qa-driver/acceptance.json)" >> "$GITHUB_OUTPUT"
+  sheet:
+    needs: list
+    if: ${{ needs.list.outputs.list != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        c: ${{ fromJSON(needs.list.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: driver
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.c.ref }}
+          path: game
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The candidate tree with this driver
+        working-directory: game
+        run: |
+          rm -rf scripts/qa-driver && cp -r ../driver/scripts/qa-driver scripts/
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Production gallery
+        working-directory: game
+        run: node scripts/qa-driver/run.mjs --seeds=none --probes=gallery --spec="${{ matrix.c.spec }}" --out=../prod
+      - name: Proposed model into the throwaway tree
+        working-directory: game
+        env:
+          BUILD: ${{ matrix.c.build }}
+          FROM: ${{ matrix.c.from }}
+          TO: ${{ matrix.c.to }}
+        run: |
+          bash -c "$BUILD"
+          test -f "$FROM"
+          cmp -s "$FROM" "$TO" && { echo "::error::the proposed file equals production"; exit 1; } || true
+          cp "$FROM" "$TO"
+      - name: Proposed gallery
+        working-directory: game
+        run: node scripts/qa-driver/run.mjs --seeds=none --probes=gallery --spec="${{ matrix.c.spec }}" --out=../prop
+      - name: Sheet
+        working-directory: game
+        run: |
+          mkdir -p ../sheet
+          node scripts/qa-driver/gallery-sheet.mjs ../prod ../prop ../sheet/${{ matrix.c.label }}.jpg Production "Proposed (${{ matrix.c.label }})"
+          (echo "## ${{ matrix.c.label }}"; cat ../sheet/${{ matrix.c.label }}.md) >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-${{ matrix.c.label }}
+          path: |
+            sheet/
+            prod/gallery.json
+            prop/gallery.json
+            prod/gallery/
+            prop/gallery/
+          retention-days: 30

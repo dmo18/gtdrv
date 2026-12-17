@@ -10,7 +10,7 @@
 // it, the game state and one screenshot; findings are deduplicated by key.
 //
 // usage: node scripts/qa-driver/run.mjs [--seeds=1-4] [--length=16]
-//          [--suite=mixed|chaos|content] [--probes=all|none|first60,vehicle,cockpit,hud,touch,buildings,menu,switch,controls,region,back]
+//          [--suite=mixed|chaos|content] [--probes=all|none|first60,vehicle,cockpit,gallery,hud,touch,buildings,menu,switch,controls,region,back]
 //          [--rams=24] [--draw=10] [--size=844x390] [--out=qa-results] [--no-build]
 // Writes <out>/report.json, <out>/report.md, <out>/shots/*.jpg. Exits 1 when
 // any defect is found (harness notes alone do not fail the run).
@@ -732,6 +732,54 @@ async function cockpit() {
   await sess.context.close().catch(() => {});
 }
 
+// ---- approval gallery (graphics acceptance gate, campaign 3 section 14) ----
+// One car (--spec, default the starter) photographed the same way in every
+// build: 13:00 front 3/4, rear 3/4, side, front, rear, medium distance, a
+// sunset 3/4, top down, normal third-person driving and the Cockpit view;
+// with its draw cost (triangles, meshes, materials; frame calls and
+// triangles on Low and Normal) and the numeric vehicle audit. Writes
+// <out>/gallery/*.jpg and gallery.json; gallery-sheet.mjs pairs two builds.
+async function gallery() {
+  const sess = await newSession();
+  const { page } = sess;
+  const dir = join(OUT, 'gallery');
+  await mkdir(dir, { recursive: true });
+  const out = { spec: null, shots: [], cost: null, frame: {}, audit: null };
+  try {
+    await enterGame(page, 'play');
+    await step(page, 240);
+    await qa(page, 'stop');
+    const want = opt('spec', '');
+    if (want) {
+      const b = await qa(page, 'board', want);
+      if (b.error || !b.entered) throw new Error(`could not board ${want}: ${b.error || b.mode}`);
+      await step(page, 30);
+    }
+    const save = async (name, url) => { const f = join(dir, name + '.jpg'); await writeFile(f, Buffer.from(url.split(',')[1], 'base64')); out.shots.push({ name, file: f }); };
+    for (const x of await qa(page, 'gallery')) await save(x.name, x.url);
+    const top = await qa(page, 'topView');
+    if (top) await save('top', top);
+    out.cost = await qa(page, 'carCost');
+    out.spec = out.cost && out.cost.spec;
+    out.audit = await qa(page, 'vehicleAudit');
+    delete out.audit.parts;
+    out.frame.low = await qa(page, 'drawCost', 0.75);
+    out.frame.normal = await qa(page, 'drawCost', 1);
+    // Normal third-person driving: 4 s of gas on the street, the game's own chase camera.
+    await qa(page, 'pedal', 1, 0, 0, 4);
+    const f1 = await shot(page, 'gallery-drive');
+    if (f1) out.shots.push({ name: 'drive', file: f1 });
+    await qa(page, 'stop');
+    let view = null;
+    for (let i = 0; i < 8 && view !== 'Cockpit'; i++) view = (await qa(page, 'cameraCycle')).view;
+    if (view === 'Cockpit') { const f2 = await shot(page, 'gallery-firstperson'); if (f2) out.shots.push({ name: 'firstperson', file: f2 }); }
+    coverage.push({ seed: 0, kind: 'gallery', id: out.spec, reached: true, reacted: !out.audit.issues || out.audit.issues.length === 0, used: true,
+      note: `${out.shots.length} pictures; car ${JSON.stringify(out.cost)}; frame Low ${JSON.stringify(out.frame.low)} Normal ${JSON.stringify(out.frame.normal)}; audit issues ${JSON.stringify(out.audit.issues || [])}` });
+  } catch (e) { notes.push('gallery: ' + String(e).slice(0, 200)); }
+  await writeFile(join(OUT, 'gallery.json'), JSON.stringify(out, null, 1) + '\n');
+  await sess.context.close().catch(() => {});
+}
+
 // ---- fixed probes ----
 let touch = null;
 async function probes() {
@@ -744,6 +792,7 @@ async function probes() {
   }
   if (wantProbe('vehicle')) await vehicleVisual();
   if (wantProbe('cockpit')) await cockpit();
+  if (PROBES.split(',').includes('gallery')) await gallery(); // on request only (not part of 'all')
   if (wantProbe('hud')) await hudSizes();
   if (wantProbe('region')) {
     // Production URL parameters must not open an unfinished region. A

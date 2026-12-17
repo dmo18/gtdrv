@@ -546,6 +546,57 @@
       const gr = g.graphics || {}, info = g.renderer && g.renderer.info && g.renderer.info.render;
       return { quality: g.quality, tier: gr.tierNow ? gr.tierNow().name : null, calls: gr.calls || (info && info.calls), triangles: gr.triangles || (info && info.triangles) };
     },
+    // Approval-gallery pictures of the player's car (graphics acceptance gate):
+    // a copy of the game camera at fixed spots around the parked car (the
+    // vehicle lab's presets), rendered and read back at once. 'sunset-*'
+    // views draw at 19:12. Returns [{ name, url }] (JPEG data URLs).
+    gallery(names = ['front3q', 'rear3q', 'side', 'front', 'rear', 'medium', 'sunset-front3q']) {
+      const v = g.player.vehicle;
+      if (!v || !g.renderer || !g.camera) return [];
+      const f = [Math.cos(v.heading), Math.sin(v.heading)], sd = [-f[1], f[0]];
+      const at = (a, b, y) => [v.x + f[0] * a + sd[0] * b, (v.y || 0) + y, v.z + f[1] * a + sd[1] * b];
+      const P = {
+        front3q: [at(4.6, 3.4, 1.5), at(0, 0, 0.7), 40], rear3q: [at(-4.6, 3.4, 1.6), at(0, 0, 0.7), 40],
+        side: [at(0, 7.5, 1.2), at(0, 0, 0.7), 40], front: [at(7, 0, 1.2), at(0, 0, 0.7), 40], rear: [at(-7, 0, 1.3), at(0, 0, 0.7), 40],
+        medium: [at(30, -1, 2.6), at(0, 0, 0.8), 16],
+      };
+      // The same light for both sides of a comparison: 13:00, sunset views 19:12 (lighting applies on a game draw).
+      const setHour = (h) => { if (g.daynight && g.daynight.setHour) { g.daynight.setHour(h); draw(); draw(); } };
+      setHour(13);
+      const out = [];
+      for (const name of names) {
+        const sunset = name.startsWith('sunset-');
+        const pr = P[sunset ? name.slice(7) : name];
+        if (!pr) continue;
+        if (sunset) setHour(19.2);
+        const cam = g.camera.clone();
+        cam.fov = pr[2]; cam.near = 0.1; cam.far = 2000;
+        cam.position.set(pr[0][0], pr[0][1], pr[0][2]);
+        cam.up.set(0, 1, 0);
+        cam.lookAt(pr[1][0], pr[1][1], pr[1][2]);
+        cam.updateProjectionMatrix();
+        g.renderer.render(g.scene, cam);
+        out.push({ name, url: g.renderer.domElement.toDataURL('image/jpeg', 0.88) });
+        if (sunset) setHour(13);
+      }
+      return out;
+    },
+    // What the player's car costs to draw: visible triangles, meshes and materials of its mesh now.
+    carCost() {
+      const v = g.player.vehicle, grp = v && v.mesh;
+      if (!grp) return null;
+      let tris = 0, meshes = 0;
+      const mats = new Set();
+      grp.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        for (let p = o; p && p !== grp.parent; p = p.parent) if (!p.visible) return;
+        const n = o.geometry.index ? o.geometry.index.count / 3 : (o.geometry.attributes.position ? o.geometry.attributes.position.count / 3 : 0);
+        tris += Math.round(n * (o.isInstancedMesh ? o.count : 1));
+        meshes++;
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) mats.add(m.uuid);
+      });
+      return { spec: v.spec.id, length: v.spec.length, width: v.spec.width, height: v.spec.height, triangles: tris, meshes, materials: mats.size, authored: !!(grp.userData && grp.userData.modelFamily) };
+    },
     // Cycle the camera view once (the game's own 'camera' input, the HUD camera button).
     cameraCycle() {
       g.input.press('camera'); step(2); g.input.release('camera'); step(30);

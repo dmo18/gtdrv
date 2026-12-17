@@ -1,0 +1,4 @@
+{
+  "_": "Graphics acceptance gate (campaign 3 section 14): each entry builds the approval sheet of one proposed model against production in GitHub Actions (vehicle-acceptance.yml). ref: full commit SHA of the candidate branch; build: command run in that tree that writes the proposed model file; from: that file; to: the production file it would replace (in a throwaway copy only, never committed); spec: the car photographed (empty: the starter).",
+  "candidates": []
+}
