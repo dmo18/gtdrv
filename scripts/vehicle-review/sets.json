@@ -2,14 +2,25 @@
  "_about": "Candidate sets the Vehicle review workflow packages, in render order (one job at a time). label: folder on the vehicle-review branch. branch: source branch; ref: the exact generator commit checked out (pin it; update when the owner of the branch pushes a new round). kind: car (V6 designs) or craft (Craft Lab V6 designs). ids: design ids; a prebuilt packed model is 'model@spec=path' (prebuild: command run first). baseline: what the left side shows. Keep older sets only under a 'history-' label so obsolete designs never read as current candidates.",
  "sets": [
   {
+   "label": "pr209-blender-kit",
+   "kind": "car",
+   "branch": "claude/project-thread-2b6qn4",
+   "ref": "2e3b34cb4634499142d8654772aa5ff570a25c8a",
+   "source": "PR 209, Blender construction kit (headless Blender, component-assembled; prebuilt packed models): the rebuilt box truck and van",
+   "baseline": "production models on that commit (Stockman truck, Cartway van)",
+   "ids": [
+    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec",
+    "cartway@van=scripts/blender-kit/out/cartway.gen.js#eeeeec"
+   ]
+  },
+  {
    "label": "pr206-commercial",
    "kind": "car",
    "branch": "claude/vehicle-v6-commercial-1797539158",
-   "ref": "dac4a7ac1248930ed8e28b8aa635ac1861e02b69",
-   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial)",
+   "ref": "ed7ac66afab3aee5c1849a705eab12e7694645a9",
+   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
-    "stockman",
     "fieldhand",
     "ironbark",
     "cartway"
@@ -59,14 +70,13 @@
    ]
   },
   {
-   "label": "alt-blender-kit",
+   "label": "alt-baywood-ao",
    "kind": "car",
    "branch": "claude/project-thread-2b6qn4",
-   "ref": "652ff6fb0c9c45190dedcff06c0050942609b0d1",
-   "source": "Alternative modeling prototype: headless Blender component kit (scripts/blender-kit), prebuilt packed models",
-   "baseline": "production models on that commit (Stockman truck, Baywood Grand V6)",
+   "ref": "2e3b34cb4634499142d8654772aa5ff570a25c8a",
+   "source": "Blender kit hybrid: approved Baywood Grand V6 surface with Blender-baked occlusion",
+   "baseline": "production Baywood Grand V6 (approved)",
    "ids": [
-    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec",
     "baywood-grand@baywood-grand=scripts/blender-kit/out/baywood-grand-hybrid-ao.gen.js"
    ]
   }
