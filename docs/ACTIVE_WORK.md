@@ -4,8 +4,8 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 23:10 UTC (end of the 19:10 to 23:10
-acceleration window: interim Codex handoff below). Updated by: integration
+**Last updated:** 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
 ## Live version
@@ -56,6 +56,29 @@ Available for Codex:
    cut the largest remaining contributor.
 4. Android 15 compact offline cold start and "Knocked out" after Play
    (diagnostics ff769a5), with the Android lab owner.
+
+## D's phone report on 0.58.32 (Low tier, 23:39 UTC)
+Thread "Fix stutters from phone feedback report", branch
+`claude/project-thread-7devic`, PR into the integration branch.
+- Cause of the 33 ms runs (10 in a row at 147 mph): the two-step lock. One
+  late frame owes two steps; two steps plus the draw (23 ms) miss 16.7 ms,
+  so every later frame owes two again, although one step fits (12 ms).
+  Also 48 of 1149 frames ran 0 or 2 steps on a steady 60 Hz screen
+  (refresh-time jitter at the accumulator's edge). Fix in `src/core/loop.js`
+  (refresh times snapped to whole steps with the drift kept; after 3 locked
+  frames one step's time is dropped once, backing off up to 480 frames if
+  the phone really is at 30). Tests: `test/loop-lock.test.js`.
+- For the streaming owner: stream-drive on rail at up to 63 m/s, Low, 4x
+  CPU: stream time per frame mean 2.9 ms, p95 8.7, over 8 ms in 170 of
+  2400 frames, against STREAM_MS 3 (slices overrun the budget). Step mean
+  3.7 ms; rare step spikes: stunts.fixedUpdate 12.3 ms, peds 9.4, parked 7.6.
+- For the rendering owner: the 67 to 125 ms frames came 1 to 2 s after a
+  "quality" event with only 10 to 16 ms of JavaScript (resolution or shed
+  changes: buffer reallocation on the GPU, not script). Final draw JS 5 to
+  6 ms a frame at 99k triangles, 102 calls.
+- Owner's flags, visual: flag 2 (83 mph) shows a dark car-sized patch about
+  a car length behind the car (detached shadow or road decal, unconfirmed);
+  flag 13 (on foot) the camera sits inside a white post and red umbrella.
 
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
