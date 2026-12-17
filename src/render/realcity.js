@@ -1040,9 +1040,16 @@ export function buildRealCity(city, collision, opts = {}) {
       if (over()) { yield 'edge'; ts = workNow(); }
     }
     // The narrow-gap net as asphalt, in boxes of NET_BOX m (a slice each).
+    // Its flood is most of a tile's time on a slow phone (Android matrix
+    // 0.58.14: about 90% of a tile ahead at 80 m/s, which arrived after the
+    // car). While the road under or just ahead of the car is not built
+    // (netLate), the tile goes without it and is drawn again, with it, once
+    // the streamer has nothing new to build: slivers of lot ground for a
+    // while instead of a hole in the street.
     if (city.roadGeo) {
-      for (let z = t.z0; z < t.z1; z += NET_BOX) {
+      nets: for (let z = t.z0; z < t.z1; z += NET_BOX) {
         for (let x = t.x0; x < t.x1; x += NET_BOX) {
+          if (sliced && netLate && !netCache.has(x + ',' + z + ',' + Math.min(t.x1, x + NET_BOX) + ',' + Math.min(t.z1, z + NET_BOX) + ',2')) { t.netLater = true; break nets; }
           // The flat and the raised net in slices of their own; the quads
           // are kept (netCache), so a tile drawn again does not flood again.
           for (let kind = 1; kind <= 2; kind++) {
@@ -1246,6 +1253,8 @@ export function buildRealCity(city, collision, opts = {}) {
   // Tiles to draw again (a street or lot prop broke or stood again; props.js
   // and lotmesh.js leave a broken one out), and the breaks not yet back.
   const stale = new Uint8Array(NT);
+  // The road under or just ahead of the car is not built yet (see tileJob).
+  let netLate = false;
   const brokenAt = [];
   // A shown tile stale from a break goes before every new tile (QA report
   // 0.48.2, PJ-REG-03): new tiles kept coming first while the street
@@ -1370,7 +1379,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // before each update; hold: new tiles are held back this frame.
   // frameSliceMs, frameSlice: the longest slice of the last update and its
   // kind (perf-phonecheck.mjs names the slow frames' tile work with it).
-  const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1 };
+  const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
   function inDetailRange(bb, x, z, r) {
@@ -1441,7 +1450,7 @@ export function buildRealCity(city, collision, opts = {}) {
     lastCam.x = x;
     lastCam.y = camera.position.y;
     lastCam.z = z;
-    let changed = false, best = null, bd = Infinity, near = 0, redo = null, urgent = null;
+    let changed = false, best = null, bd = Infinity, near = 0, redo = null, urgent = null, owed = null;
     // Broken props standing again: their tiles are drawn again with them.
     for (let i = brokenAt.length - 1; i >= 0; i--) {
       const p = brokenAt[i];
@@ -1508,6 +1517,7 @@ export function buildRealCity(city, collision, opts = {}) {
         if (show) {
           near++;
           if (stale[k] && !redo && t !== jobTile) redo = t;
+          if (stale[k] && t.netOwed && !owed && t !== jobTile) owed = t;
           if (stale[k] === URGENT && !urgent && t !== jobTile) urgent = t;
           const mid = approach > (t.mid ? midR - LOD.hyst / 2 : midR);
           if (mid !== t.mid) {
@@ -1545,6 +1555,7 @@ export function buildRealCity(city, collision, opts = {}) {
     }
     stats.near = near;
     stats.roadPending = !!driving && (!tiles[here].group || !tiles[next].group || !tiles[ahead].group);
+    netLate = !!driving && (!tiles[here].group || !tiles[next].group);
     if (farChanged) {
       farChanged = false;
       if (!changed) for (const m of farMeshes) compactFar(m, nearMask, farDetail, farLow);
@@ -1579,6 +1590,9 @@ export function buildRealCity(city, collision, opts = {}) {
       }
       if (!job) {
         jobUrgent = false;
+        // A shown tile still owed its net (netLate) goes first once the road
+        // under the car is built.
+        if (owed && !netLate) { best = owed; owed = null; }
         if (!best || (budgetMs === Infinity && bd >= reach)) {
           // Nothing new to build: a shown tile whose props changed.
           if (!redo) break;
@@ -1600,6 +1614,8 @@ export function buildRealCity(city, collision, opts = {}) {
         stats.built++;
         const t = jobTile;
         job = jobTile = null;
+        if (t.netLater) { t.netLater = false; t.netOwed = true; stale[t.k] = 1; stats.netLater++; }
+        else if (t.netOwed) { t.netOwed = false; stats.netRedone++; }
         const d = Math.min(dist(t, x, z, hy), dist(t, fx, fz, hy));
         if (d < nearR) {
           t.shown = true;
