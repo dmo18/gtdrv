@@ -4,16 +4,19 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 19:25 UTC (campaign 3, acceleration window
-19:10 to 23:10 UTC). Updated by: memory setup thread.
+**Last updated:** 2026-12-17 19:35 UTC (campaign 3, acceleration window
+19:10 to 23:10 UTC). Updated by: integration owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.24** (`242d135`), 17:18 UTC.
-- Publishing now: **0.58.25** (`ce4dfac`, traffic models unpack in the fleet
-  worker). Check and publish run 50136392552 queued at 19:20 UTC.
+- Last verified live: see GitHub (0.58.25 `ce4dfac` was publishing at 19:30).
+- Publishing now: **0.58.26** (shared memory PR 182, medal-repeat farming fix
+  and paying Daily Three PR 183). test:ci 2493 pass, smoke ok locally.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.26.
+  `v0.57.0`, `v0.58.x`. Next version: 0.58.27.
+- Queued for 0.58.27: PR 184 (V6 engine options, lab only). PR 138 (Android
+  Lab) after its confirming run. Codex offline-drive-reload not merged (its
+  run 50132068835 fails a 30 s page.goto timeout).
 
 ## Branches
 | Branch | Purpose | Who pushes |
@@ -26,7 +29,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.25 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.26 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
