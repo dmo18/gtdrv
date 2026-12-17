@@ -170,7 +170,7 @@ export function createWallet(game, uiRoot) {
       const text = state + (locked && price > b ? '!' : '');
       if (it.text !== text) {
         it.text = text;
-        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>BUY</u>' : '') + (WEAPONS[id].driveBy ? '<i>' + CAR_SVG + '</i>' : '');
+        it.sub.innerHTML = (locked ? LOCK_SVG : '') + '<span>' + state + '</span>' + (locked ? '<u>Buy</u>' : '') + (WEAPONS[id].driveBy ? '<i>' + CAR_SVG + '</i>' : '');
       }
     }
     const lockedPick = !!picked && weaponLocked(picked);
