@@ -189,7 +189,8 @@ try {
       const b = blocks.find((t) => /ABS_MT_POSITION_X/.test(t));
       const dev = b && (b.match(/(\/dev\/input\/event\d+)/) || [])[1];
       const maxX = b && +(b.match(/ABS_MT_POSITION_X[^\n]*max (\d+)/) || [])[1], maxY = b && +(b.match(/ABS_MT_POSITION_Y[^\n]*max (\d+)/) || [])[1];
-      const size = (adb('shell', 'wm', 'size').match(/Physical size: (\d+)x(\d+)/) || []).slice(1).map(Number);
+      const wm = adb('shell', 'wm', 'size'); // touch maps onto the logical display: the override when one is set
+      const size = (wm.match(/Override size: (\d+)x(\d+)/) || wm.match(/Physical size: (\d+)x(\d+)/) || []).slice(1).map(Number);
       const rot = +((adb('shell', 'dumpsys', 'input').match(/SurfaceOrientation: (\d)/) || [])[1] || 0);
       if (!dev || !(maxX > 0) || !(maxY > 0) || size.length !== 2) { report.kernelTouch = { ok: false, why: 'no multitouch device', dev, maxX, maxY, size }; return false; }
       kernel = { dev, maxX, maxY, natW: size[0], natH: size[1], rot, id: 100 };

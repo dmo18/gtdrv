@@ -61,6 +61,9 @@ if [[ "$ANDROID_API" == 30 ]]; then
   wait "$emulator_pid" || true
 fi
 boot_device "$ANDROID_API"
+# Root adbd before any port forward: the lab writes taps to the kernel touchscreen (sendevent).
+adb root || true
+adb wait-for-device
 if [[ "$ANDROID_API" == 30 ]]; then
   for pkg in com.google.android.trichromelibrary com.google.android.webview; do
     if compgen -G "$pkg/*.apk" >/dev/null; then
