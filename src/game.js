@@ -1478,13 +1478,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   if (portraitQuery && portraitQuery.addEventListener) portraitQuery.addEventListener('change', checkRotation);
   checkRotation();
 
-  // Pause automatically when the page is hidden.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !game.paused) {
+  // Pause automatically when the page is hidden. The Android WebView keeps
+  // document.hidden false on HOME and only sends pagehide (MainActivity).
+  const pauseHidden = () => {
+    if (!game.paused) {
       game.paused = true;
       events.emit('pause', true);
     }
-  });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseHidden(); });
+  window.addEventListener('pagehide', pauseHidden);
+  document.addEventListener('freeze', pauseHidden);
 
   // Pick up where the player left off on this map (a no-op on a new
   // game; a session saved on another map stays with that map).
