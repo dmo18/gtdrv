@@ -1,0 +1,91 @@
+# Alternative vehicle architecture: Blender construction kit (prototype)
+
+Owner directive 2026-12-17, section 7. Lab only: no production model, spec or
+runtime file changes. Branch `claude/project-thread-2b6qn4`.
+
+## Question
+V5 and V6 (and the older Blender models in `scripts/blender/`) all build a
+vehicle as one skin: a loft of cross sections along the car, with details
+projected onto it. That suits passenger cars and fails on commercial bodies:
+the Stockman box truck inherited an SUV nose, passenger wheels and a plain box.
+Is there a materially different construction that looks better within the
+mobile budget?
+
+## What was tried
+1. **Component assembly in headless Blender** (`scripts/blender-kit/kit.py`,
+   `boxtruck.py`). The vehicle is built the way a real one is assembled:
+   separate solids for cab, hood, fenders, grille, bumper, cargo box skin,
+   extrusions (rails, corner posts, seams), rear frame, swing doors, hinges,
+   lock rods, cams, chassis rails, crossmembers, leaf springs, axles, fuel
+   tank, tool box, exhaust, underride guard, lamps in housings, reflectors and
+   conspicuity tape. Blocks are side profiles extruded across the width with
+   tumblehome, then beveled with hardened normals (flat panels stay flat, every
+   edge catches a highlight). Shut lines, the grille recess, wheel arches and
+   window openings are exact boolean cuts. A commercial steel wheel (dish, hand
+   holes, hub dome, studs, grooved tire) and a static inner dual. Large panels
+   are diced before the bevel so baked occlusion stays local. Occlusion is
+   baked into vertex colors (Cycles, CPU) and exported through the existing
+   `kestrel.export` into the game's packed format.
+2. **Hybrid finishing** (`v6-dump.mjs`, `hybrid.py`). The approved Baywood
+   Grand V6 surface, unchanged, with Blender-baked occlusion (wheels, glass and
+   cabin in place).
+
+Tooling: Blender 5.3.1 as a Python module (`pip install bpy`, GPL tool; the
+output is our own data). Free, offline, no external API, no bought asset.
+Build time on a 4-core container: truck about 25 s with the bake.
+
+## Results (game renderer, identical cameras, see `review/blender-kit` branch)
+| Candidate | Triangles (model) | Bytes packed | Draw calls in game | Verdict |
+|---|---|---|---|---|
+| Stockman production (old Blender loft) | 35,655 | 365 KB | 5 | reference |
+| Stockman V6 (PR 185) | 28,132 | | 5 | withheld by D |
+| Stockman kit | 30,034 (body 25,390, wheel 3,232, lamps 1,404) | 404 KB | 5 | clear improvement; shortlist for Codex |
+| Baywood Grand hybrid (V6 + AO) | 15,166 (unchanged) | 329 KB | 5 | about even; stays in the lab |
+
+Auto LOD (Decimate, measured only): truck body 25.4k, 12.7k at 50 percent,
+6.1k at 25 percent. The game's worker reduction already makes the traffic
+levels from the hero model, and the kit truck's reduced level (about 8.9k
+triangles in the shots) keeps the chassis, box frame and wheels readable.
+
+Truck, preliminary verdict: the kit truck is the first candidate that reads as
+a real medium-duty box truck at every angle: conventional hood and lower
+fenders, cab behind the front wheel, exposed chassis and crossmembers, a framed
+box with rear doors and hardware, commercial wheels, proper lamps. Fewer
+triangles than production. Known deficiencies: plain cab sides (no
+character line), hood front slightly bulbous, no wipers, single side window
+per door, the static inner dual does not turn, mirror arms are thin at
+distance.
+
+Sedan, preliminary verdict: baked occlusion alone grounds the sills and wheel
+wells slightly but also adds faint streaks on the doors. Not a meaningful
+improvement on the approved V6 car; not escalated.
+
+## Recommendation
+Adopt one platform with category templates, split by what each method is good at:
+- **Commercial and utility families** (box trucks, vans, pickups' beds and
+  chassis, buses, service trucks, boats' fittings): the Blender construction
+  kit. These are assemblies of flat panels and hardware, which a single loft
+  cannot express and the kit expresses directly.
+- **Passenger families** (sedans, sports, muscle, SUVs' bodies): keep the V6
+  surface engine for the skin (approved quality), and add kit components where
+  a loft is weak (wheels, lamp housings, grilles, mirrors, chassis underside).
+- **Shared**: the kit's material classes, exporter, occlusion bake (diced
+  panels only), Decimate LOD report, the three-way game trial and the studio
+  sheets.
+
+Integration needed before any kit model is promoted (not done here):
+- The kit truck's cab is 0.3 m further back than the procedural truck
+  (`FLEET_STYLES.truck` in `src/render/carbody.js`). That style drives the
+  mid and far procedural levels, the cockpit eye and the seated driver, so it
+  must be moved to match, or the kit cab moved forward.
+- Promotion still needs D's approval of a matched gameplay comparison
+  (`docs/VEHICLE_REVIEW.md`, CLAUDE.md promotion rule).
+
+## Files
+- `scripts/blender-kit/kit.py` component library; `boxtruck.py` truck template;
+  `hybrid.py`, `v6-dump.mjs` hybrid pass; `pack.mjs` packer;
+  `trial.mjs`, `sheets.py` three-way game trial; `studio-dump.mjs`,
+  `studio.py` studio renders; `out/` prebuilt packed candidates.
+- Workflow `.github/workflows/blender-kit.yml` (push to the branch or
+  dispatch): builds, trials, uploads artifact `blender-kit-trial` and pushes
+  the sheets to branch `review/blender-kit`.
