@@ -4,6 +4,7 @@
 import { makeCar, design } from '../car.mjs';
 
 export const P = design({
+  fascia: { bumper: { width: 0.7 }, splitter: true }, liner: true,
   flare: 0.11, hipRise: 0.06,
   hw: 0.975, waist: 0.012, axle: 1.36, wr: 0.34, archR: 0.39, lip: 0.02, p: 2.5,
   xs: [-1.78, 1.75],

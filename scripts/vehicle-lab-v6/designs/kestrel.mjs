@@ -6,6 +6,7 @@ import { makeCar, design } from '../car.mjs';
 export const SPEC = 'sports';
 export const COLOR = 0xe8b60f;
 export const P = design({
+  fascia: { bumper: { width: 0.7 }, splitter: true }, liner: true,
   flare: 0.1, hipRise: 0.055,
   hw: 0.965, waist: 0.012, axle: 1.36, wr: 0.34, archR: 0.39, lip: 0.02, p: 2.7,
   xs: [-1.76, 1.72],
