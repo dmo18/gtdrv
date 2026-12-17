@@ -28,6 +28,11 @@ permissions:
 env:
   # Cars with full sheets: 'all' (every candidate, split over the sheets shards) or a list.
   FULL_IDS: all
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
 jobs:
   generate:
     runs-on: ubuntu-latest
