@@ -4,31 +4,58 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 21:50 UTC (campaign 3, acceleration window
-19:10 to 23:10 UTC). Updated by: integration owner.
+**Last updated:** 2026-12-17 23:10 UTC (end of the 19:10 to 23:10
+acceleration window: interim Codex handoff below). Updated by: integration
+owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.28** (`0cf654c`) at 21:23 UTC. release/last.json
-  recorded automatically (bot commit 30b0e6a): the record job works.
-- 0.58.29 (`dfeb7e2`) run 50153007147 stayed pending for 70 min; 0.58.30
-  supersedes it.
-- 0.58.29 (`dfeb7e2`) publishing at 22:00; 0.58.30 (`f1485e1`) was pending
-  behind it and is superseded by 0.58.31.
-- Publishing next: **0.58.31**: 0.58.29 and 0.58.30 content (instant control
-  highlight, invisible parked cars, render, craft physics and ground savings,
-  SWAT truck LODs baked) plus per-frame garbage 179 to 122 KB and far
-  collision shapes released (PR 212), pedestrians built ahead and far
-  walkers at half rate (PR 214), cheaper HUD and a glowing GAS button until
-  the first press (PR 189). test:ci 2521 pass, smoke ok.
-- Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.32.
-- PR 212 merged with one pair check (Agent 9); its 2 h soak is run
-  50162750073. PR 201 is
-  measurement only: do not merge. PR 138 (Android Lab) six-profile run
-  after 0.58.30 is live.
-- D 20:25 and 21:02: all candidates in PR 185, 186 and 194 withheld; old
-  box truck rejected. No generated model is promoted.
+- Last verified live: **0.58.31** (`6b4f833`) at 22:30 UTC. release/last.json
+  is written by the `record` job after each publish.
+- Publishing next: **0.58.32**: opening SKIP INTRO label and welcome gift
+  line waits for the car (PR 202), fares and service calls never drop across
+  the water (PR 191), steady side-jobs heap test, same 1.5 MB limit (PR 216).
+  test:ci 2523 pass, smoke ok (Low 101/130 calls, 117k/120k triangles).
+- Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
+  `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.33.
+
+## Interim Codex handoff (acceleration window, 23:10 UTC)
+Shipped this window (0.58.25 to 0.58.31, all verified live):
+- Responsiveness: no hit-stop freeze frames while driving, gear shifts in
+  half the time (PR 193); sound bank built on the title, engine follows gas
+  about 3x faster (PR 188); controls light up instantly (PR 189).
+- Frame cost at 4x CPU (feel bench, `scripts/feel-bench.mjs`): craft steps
+  5.1 to 2.4 ms and frame JS 33.3 to 28.2 ms (PR 211); pedestrians 4.61 to
+  3.53 ms mean, p95 9.4 to 6.8, frame 37.1 to 34.8 ms (PR 214); HUD 3.88 to
+  3.0 ms (PR 189); per-frame garbage 179 to 122 KB, physics p50 0.4 to 0.2
+  ms (PR 212). Still above the 33 ms (30 FPS) target at 4x CPU: next work.
+- Traffic: models prebuilt at build time and unpacked in the fleet worker
+  (Codex traffic-unpack); SWAT truck levels baked (PR 213).
+- Fixes: invisible parked cars (PR 196), medal-repeat farming and paying
+  Daily Three (PR 183), event spots (PR 187), ground checks halved (PR 210).
+- CI: superseded runs cancel themselves (15 workflows); P2 audits skip the
+  integration PR #127 unless labeled `audit`; Release stability runs after
+  a successful publish; release/last.json records itself.
+Vehicle review: pipeline merged (PR 200, `scripts/vehicle-review/`,
+`vehicle-review.yml`); sets repinned to PR 206 and the Blender-kit truck in
+PR 215 (open). Index: `docs/VEHICLE_REVIEW.md` on the review thread's branch
+`claude/project-thread-lylb80` until PR 215 merges. All candidates in PR
+185, 186, 194 withheld; none promoted.
+Open for review/merge: PR 215 (review sets), 209 (Blender construction kit
+prototype), 206 (V6 commercial construction), 203 (V6 passenger round 2),
+138 (Android Lab, six-profile run in progress), 186 (craft lab). PR 201 is
+measurement only: do not merge.
+Available for Codex:
+1. Independently review the box truck comparison (PR 206 vs PR 209 Blender
+   kit) once the vehicle-review run publishes its sheets.
+2. `codex/offline-drive-reload`: its run 50132068835 still fails a 30 s
+   page.goto timeout in scripts/offline-test.mjs.
+3. Frame time at 4x CPU is still about 35 ms: profile render submit and
+   traffic with `node scripts/feel-bench.mjs` (per-system breakdown) and
+   cut the largest remaining contributor.
+4. Android 15 compact offline cold start and "Knocked out" after Play
+   (diagnostics ff769a5), with the Android lab owner.
 
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
@@ -62,7 +89,7 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.31 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.32 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
