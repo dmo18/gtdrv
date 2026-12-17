@@ -82,6 +82,9 @@ function installHelpers() {
         const a = k * Math.PI / 8, dx = Math.cos(a), dz = Math.sin(a);
         if (W.raycast(x, z, dx, dz, r) < r - 1e-6) return 'ray ' + k;
       }
+      // A thin street prop (a 0.2 m bollard, a palm) can sit between the 16 rays: the game's own circle
+      // test over the whole reach, which also sees the lazy prop layers (Agent 5, Android run 50019197716).
+      if (W.resolveCircle && W.resolveCircle(x, z, r, 0.5).hit) return 'circle';
       return lab.nearSolid(x, z, r);
     },
     nearSolid(x, z, r) {
