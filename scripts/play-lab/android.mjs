@@ -130,7 +130,13 @@ try {
       const ins = await screenInset();
       const d = await page.evaluate(() => devicePixelRatio);
       const x = Math.round((p.x + ins.x) * d), y = Math.round((p.y + ins.y) * d);
-      execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
+      // Through the calibrated kernel touchscreen when it works (input swipe's position was off on Android 15
+      // compact: the hold pressed EXIT and left the player on foot, run 50132145915). Record what it pressed.
+      await installTapLog();
+      const n0 = await page.evaluate(() => (window.__tapLog || []).length).catch(() => 0);
+      if (await kernelReady()) { kernelDown(x, y); await sleep(hold); kernelUp(); } else execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
+      const hit = await page.evaluate((n) => ((window.__tapLog || []).slice(n).find((e) => e.type === 'pointerdown') || null), n0).catch(() => null);
+      (report.holds ||= []).push({ selector, how: kernel ? 'kernel' : 'swipe', page: [Math.round(p.x), Math.round(p.y)], hit: hit && { on: hit.on, x: hit.x, y: hit.y } });
       return;
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
@@ -172,6 +178,20 @@ try {
   // Android 11 that gap passed the long-press time: the WebView fired contextmenu and no click (run
   // 50073341404). Touches written to the kernel touchscreen carry their own timing, as a finger's do.
   let kernel;
+  function kernelAxes(x, y) {
+    const k = kernel, W = k.natW, H = k.natH;
+    let rx = x, ry = y;
+    if (k.rot === 1) { rx = W - 1 - y; ry = x; } else if (k.rot === 2) { rx = W - 1 - x; ry = H - 1 - y; } else if (k.rot === 3) { rx = y; ry = H - 1 - x; }
+    return [Math.min(k.maxX, Math.max(0, Math.round(rx * (k.maxX + 1) / W))), Math.min(k.maxY, Math.max(0, Math.round(ry * (k.maxY + 1) / H)))];
+  }
+  function kernelDown(x, y) {
+    const [ax, ay] = kernelAxes(x, y), d = kernel.dev;
+    adb('shell', [`sendevent ${d} 3 57 ${kernel.id++}`, `sendevent ${d} 3 53 ${ax}`, `sendevent ${d} 3 54 ${ay}`, `sendevent ${d} 3 58 50`, `sendevent ${d} 1 330 1`, `sendevent ${d} 0 0 0`].join('; '));
+  }
+  function kernelUp() {
+    const d = kernel.dev;
+    adb('shell', [`sendevent ${d} 3 57 4294967295`, `sendevent ${d} 1 330 0`, `sendevent ${d} 0 0 0`].join('; '));
+  }
   function kernelTap(x, y) {
     const k = kernel, W = k.natW, H = k.natH;
     let rx = x, ry = y;
