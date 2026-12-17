@@ -69,7 +69,7 @@ export const CAR_SHOTS = {
   // footsteps (0.58.18, owner: the old ones were clicks): a rubber sole, not
   // a tap. Every attack is a few milliseconds (a 1 ms edge reads as a click),
   // the energy sits low (a dull heel thump and the body's weight), then the
-  // toe rolls off a beat later. No bright band at all on pavement.
+  // toe rolls off a beat later. No bright band at all on the sidewalk.
   stepHard(rng) {
     const out = z(len(0.16));
     const t = z(out.length), u = z(out.length);
