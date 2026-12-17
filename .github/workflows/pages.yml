@@ -10,6 +10,9 @@ on:
   # run there checked the same commit twice.
   push:
     branches-ignore: ['claude/**']
+    # Markdown-only pushes (shared memory, docs) never rebuild or republish the
+    # game. A push that also changes any other file runs as usual.
+    paths-ignore: ['**/*.md']
   pull_request:
 permissions:
   contents: read
