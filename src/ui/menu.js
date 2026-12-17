@@ -299,7 +299,7 @@ const CSS = `
 .rw-menu.rw-menu-see .rw-menu-main { margin-left: auto; flex: 0 0 min(48%, 400px); }
 .rw-menu.rw-menu-see .rw-menu-points { display: none; }
 .rw-menu.rw-menu-see .rw-menu-head .rw-menu-btn { min-width: 84px; height: 48px; }
-.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; }
+.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 .rw-menu-steer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 10px; }
 .rw-menu-btn.rw-menu-choice {
   min-height: 72px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
