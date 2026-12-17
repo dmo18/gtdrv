@@ -22,8 +22,6 @@
 // --strict (a civilian carjack is pinned small, test/carjack.test.js).
 // --crimes=ram,ped,... picks some; --seconds=90.
 export const item = 'chase';
-// The same play on any machine: the city stream's draw-time work counted, not timed (scripts/seen.mjs).
-export const fixedWork = true;
 
 const STAR_MAX = 3, CONTACT_MAX = 25, SHARE_MIN = 0.4;
 const CRIMES = ['ram', 'ped', 'shoot', 'steal', 'speed', 'destroy', 'escape'];

@@ -45,29 +45,7 @@ export function createCollisionWorld() {
   // order added (addLayer). A null slot is skipped.
   const layers = [null];
   let NL = 1;
-  // The lazy cells the simulation has asked for, by layer slot. Drawing
-  // fills cells too (the chase camera's rays, the city stream's warm-up), at
-  // times that depend on the machine's speed, so a layer's own "filled"
-  // flag is not a game fact: lineClearTry and warmLine go by this record
-  // instead, which only steps write (0.58 getaway chase: a traffic spawn's
-  // look counted a cell the stream had filled during a draw, and two runs of
-  // the same inputs parted). setDrawing(true) while drawing.
-  const known = [];
-  // Pieces of warmLine work spent on a cell not known yet (layer slot, cell).
-  const warmSpent = [];
-  let drawing = false;
-  const lazyKey = (cx, cz) => cx * 100003 + cz;
-  function layerCell(li, cx, cz) {
-    const L = layers[li];
-    if (!L) return NO_ITEMS;
-    if (!drawing && L.has) (known[li] || (known[li] = new Set())).add(lazyKey(cx, cz));
-    return L.cell(cx, cz);
-  }
-  const isKnown = (li, cx, cz) => known[li] !== undefined && known[li].has(lazyKey(cx, cz));
-  function forget(li) {
-    known[li] = undefined;
-    warmSpent[li] = undefined;
-  }
+  const layerList = (L, cx, cz) => (L ? L.cell(cx, cz) : NO_ITEMS);
 
   function insert(item, x0, z0, x1, z1) {
     for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) {
@@ -204,7 +182,7 @@ export function createCollisionWorld() {
       for (let cz = cz0; cz <= cz1; cz++) {
         for (let pass = 0; pass <= NL; pass++) {
           if (only !== -1 && pass !== only) continue;
-          const list = pass ? layerCell(pass - 1, cx, cz) : cells.get(key(cx, cz));
+          const list = pass ? layerList(layers[pass - 1], cx, cz) : cells.get(key(cx, cz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const it = list[i];
@@ -386,7 +364,7 @@ export function createCollisionWorld() {
         }
         const c0 = cellOf(Math.min(za, zb) - 1e-3), c1 = cellOf(Math.max(za, zb) + 1e-3);
         for (let cz = Math.max(c0, cz0); cz <= Math.min(c1, cz1); cz++) {
-          const list = layerCell(li, cx, cz);
+          const list = L.cell(cx, cz);
           if (list.length) best = rayList(list, x, z, dx, dz, best);
         }
       }
@@ -405,10 +383,8 @@ export function createCollisionWorld() {
   // spawn's look from the player to a spot 90 to 220 m off crossed cells
   // nobody had touched, and filling them, lots dressed on the way, cost
   // 10 to 30 ms in one step). 1 clear, 0 blocked, -1 not known yet: the
-  // line is clear of everything made so far but crosses a lazy cell the
-  // simulation has not used yet (`known`: a cell a draw filled still counts
-  // as not known, so the answer does not depend on the machine's speed).
-  // Wherever it answers 0 or 1, lineClear gives the same answer.
+  // line is clear of everything made so far but crosses a lazy cell that is
+  // not filled. Wherever it answers 0 or 1, lineClear gives the same answer.
   // warmLine fills the cold cells of such a line, `budget` at most a call.
   function lineClearTry(x0, z0, x1, z1) {
     const d = Math.hypot(x1 - x0, z1 - z0);
@@ -460,31 +436,16 @@ export function createCollisionWorld() {
         }
         const c0 = cellOf(Math.min(za, zb) - 1e-3), c1 = cellOf(Math.max(za, zb) + 1e-3);
         for (let cz = Math.max(c0, cz0); cz <= Math.min(c1, cz1); cz++) {
-          const ready = !L.has || isKnown(li, cx, cz);
+          const ready = !L.has || L.has(cx, cz);
           if (mode === 1) {
             if (ready) continue;
-            // A piece at a time where the layer can (one lot's dressing),
-            // else the whole cell. The pieces a cell costs are counted from
-            // the layer's plan (L.pieces), not from what a draw did already,
-            // so the same steps warm the same cells on any machine.
-            const need = L.warm1 && L.pieces ? L.pieces(cx, cz) : 1;
-            const spent = warmSpent[li] || (warmSpent[li] = new Map());
-            const k = lazyKey(cx, cz);
-            let done = spent.get(k) || 0;
-            while (warmLeft > 0 && done < need) {
-              if (L.warm1) L.warm1(cx, cz); else L.cell(cx, cz);
-              done++;
-              warmLeft--;
-            }
-            if (done >= need) {
-              spent.delete(k);
-              layerCell(li, cx, cz);
-            } else spent.set(k, done);
+            // A piece at a time where the layer can (one lot's dressing), else the whole cell.
+            if (L.warm1) { while (warmLeft > 0 && L.warm1(cx, cz)) warmLeft--; } else { L.cell(cx, cz); warmLeft--; }
             if (warmLeft <= 0) return 0;
             continue;
           }
           if (!ready) { cold = true; continue; }
-          const list = layerCell(li, cx, cz);
+          const list = L.cell(cx, cz);
           if (list.length) best = rayList(list, x, z, dx, dz, best);
           if (best < maxDist - 1e-6) return 0;
         }
@@ -500,7 +461,7 @@ export function createCollisionWorld() {
   function heightAt(x, z, thin = 0) {
     let h = 0;
     for (let pass = 0; pass <= NL; pass++) {
-      const list = pass ? layerCell(pass - 1, cellOf(x), cellOf(z)) : cells.get(key(cellOf(x), cellOf(z)));
+      const list = pass ? layerList(layers[pass - 1], cellOf(x), cellOf(z)) : cells.get(key(cellOf(x), cellOf(z)));
       if (!list) continue;
       for (let i = 0; i < list.length; i++) {
         const it = list[i];
@@ -515,14 +476,9 @@ export function createCollisionWorld() {
     return h;
   }
 
-  // While on, lazy cells filled are not counted as known (see `known`).
-  function setDrawing(on) {
-    drawing = !!on;
-  }
   // The lazy lot layer (attachLotCollision), or null to drop it.
   function setLotLayer(layer) {
     layers[0] = layer;
-    forget(0);
     joined = null;
   }
   // The game clock (h) for the lot layer's bay cars (createLotLayer setHour).
@@ -535,7 +491,6 @@ export function createCollisionWorld() {
     for (let i = 1; i < layers.length; i++) {
       if (layers[i] && layers[i].name === layer.name) {
         layers[i] = layer;
-        forget(i);
         return layer;
       }
     }
@@ -633,7 +588,7 @@ export function createCollisionWorld() {
   }
 
   return {
-    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, setDrawing, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
+    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
     breakShape, stepBroken, isBroken, breaks,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
@@ -1472,15 +1427,6 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     fill(c, cx, cz);
     return 1;
   }
-  // The most warm1 pieces cell (cx, cz) can take (each lot's dressing, then
-  // the list): fixed by the map, whatever is made already (collision.js
-  // warmLine counts by it, so a draw's warm-up does not change the count).
-  function pieces(cx, cz) {
-    const i = cx - gx0, j = cz - gz0;
-    if (i < 0 || j < 0 || i >= W || j >= H) return 1;
-    const c = j * W + i;
-    return start[c + 1] - start[c] + 1;
-  }
   // New limits (render/realcity.js setCacheLimits, the Low tier): applied
   // when the next lot is made.
   function setKeep(shapes, r) {
@@ -1488,5 +1434,5 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     keepR = r > 0 ? r : LOT_KEEP_R;
     dropAt = Math.min(dropAt, keepShapes);
   }
-  return { cell, has, warm1, pieces, allShapes, prepare, count, shapesOf, stats, cache, setHour, setKeep };
+  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour, setKeep };
 }

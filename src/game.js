@@ -172,15 +172,7 @@ export function createGame(opts) {
   return r.value;
 }
 
-export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null, fixedWork = false }) {
-  // The clock the city stream budgets its draw-time work by. Normally the
-  // page's own; with fixedWork (test runs, ?fixedwork) a counter that moves
-  // a fixed 0.05 ms a reading, so a draw does the same work on any machine.
-  // Game logic still reads caches that draws fill (the dressed lots, the
-  // ground's net); on identical inputs a sim-locked test run on a slow and a
-  // fast machine then plays the same (0.58 getaway chase).
-  let workT = 0;
-  const workNow = fixedWork ? () => (workT += 0.05) : () => performance.now();
+export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null }) {
   yield { label: 'Preparing', pct: 2 };
   const rng = createRng(77123);
   const city = givenCity || generateCity();
@@ -236,7 +228,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // A real map: the far level and the whole map's collision here, then only
   // the street tiles the first view stands on, one stage each (the rest
   // stream in round the camera, behind the title on a phone).
-  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1, now: workNow }) : buildCityMesh(city, collision);
+  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1 }) : buildCityMesh(city, collision);
   const stream0 = cityMesh.userData.stream;
   if (stream0) {
     // The tiles the first view sees close: round the title shot's camera
@@ -1169,18 +1161,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     game.flight.frame(dt);
   }
 
-  // A draw: what it fills in the lazy collision cells (the camera's rays,
-  // the stream's warm-up) is not counted as known to the simulation
-  // (world/collision.js `known`): draws come as fast as the machine allows.
   function render(alpha, dt) {
-    collision.setDrawing(true);
-    try {
-      drawFrame(alpha, dt);
-    } finally {
-      collision.setDrawing(false);
-    }
-  }
-  function drawFrame(alpha, dt) {
     if (laterJobs.length && ++drawnFrames > 2) runLater();
     const p = game.player;
     const vs = game.vehicles;
@@ -1419,7 +1400,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     return lead;
   }
   function streamBudget() {
-    if (fixedWork || !(game.frameStartMs >= 0)) return STREAM_MS;
+    if (!(game.frameStartMs >= 0)) return STREAM_MS;
     const room = FRAME_MS - (performance.now() - game.frameStartMs) - drawEstMs - 1;
     return room < STREAM_MIN_MS ? STREAM_MIN_MS : room > STREAM_MS ? STREAM_MS : room;
   }
