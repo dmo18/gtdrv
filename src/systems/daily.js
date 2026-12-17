@@ -10,6 +10,10 @@ import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 
 const TIME_SLACK = 1.5; // hours either side of the twist's hour
+// Points for finishing all three of a day (docs/ECONOMY.md "Retention"), on
+// top of each daily run's full medal pay: about 7 minutes of typical play.
+// A missed day costs nothing.
+export const DAILY_ALL_BONUS = 2500;
 
 export function createDaily(game, opts = {}) {
   const now = typeof opts.now === 'function' ? opts.now : () => new Date();
@@ -64,7 +68,8 @@ export function createDaily(game, opts = {}) {
       const how = completeDaily(st, day, r.daily);
       if (!how) return;
       const n = st.done.filter(Boolean).length;
-      toast(how === 'all' ? 'Daily Three done!  Day ' + st.streak : 'Daily ' + n + ' of 3 done' + (how === 'first' ? '  Day ' + st.streak : ''), 3.5);
+      if (how === 'all' && game.wallet && game.wallet.pay) game.wallet.pay(DAILY_ALL_BONUS, 'Daily Three');
+      toast(how === 'all' ? 'Daily Three done!  +' + DAILY_ALL_BONUS + ' points  Day ' + st.streak : 'Daily ' + n + ' of 3 done' + (how === 'first' ? '  Day ' + st.streak : ''), 3.5);
       if (game.loopSave) game.loopSave(); else game.events.emit('progress');
     });
   }

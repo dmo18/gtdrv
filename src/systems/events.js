@@ -205,7 +205,7 @@ export function createStreetEvents(game, opts = {}) {
       const rec = recordEvent(L, ev, run.value, run.medal);
       r.newBest = rec.newBest;
       r.newMedal = rec.newMedal;
-      r.points = eventPoints(run.medal, rec.newBest);
+      r.points = eventPoints(run.medal, rec.newBest, rec.newMedal || (run.daily >= 0 && !!run.medal));
       if (ev.tpl === 'jump') noteBest(L, 'jumpFt', run.value);
       // Straight into the score, quietly: the result line says the medal.
       if (r.points > 0 && game.score && game.score.bankFlow) game.score.bankFlow(r.points, true);
