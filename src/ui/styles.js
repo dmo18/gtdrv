@@ -340,7 +340,7 @@ const CSS = `
 
 /* HORN and VIEW in a car or boat (Tier 2, one tap): the SIREN rect beside the steering slot and the rect
    64 px above it, mirrored with the slot. In a service vehicle SIREN and the moved SWAP hold those two,
-   so HORN and VIEW step one column further toward the centre. 8 px more keeps them off the drawn wheel. */
+   so HORN and VIEW step one column further toward the center. 8 px more keeps them off the drawn wheel. */
 .rw-btn.rw-slot-horn, .rw-btn.rw-slot-view { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); }
 .rw-btn.rw-slot-horn { bottom: calc(var(--rw-sb) + var(--sy)); }
 .rw-btn.rw-slot-view { bottom: calc(var(--rw-sb) + var(--sy) + 64px); }
