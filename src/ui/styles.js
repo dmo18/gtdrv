@@ -338,6 +338,15 @@ const CSS = `
   .rw-lefty.rw-extra-on .rw-slot-cswap { display: none; }
 }
 
+/* HORN and VIEW in a car or boat (Tier 2, one tap): the SIREN rect beside the steering slot and the rect
+   64 px above it, mirrored with the slot. In a service vehicle SIREN and the moved SWAP hold those two,
+   so HORN and VIEW step one column further toward the centre. 8 px more keeps them off the drawn wheel. */
+.rw-btn.rw-slot-horn, .rw-btn.rw-slot-view { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); }
+.rw-btn.rw-slot-horn { bottom: calc(var(--rw-sb) + var(--sy)); }
+.rw-btn.rw-slot-view { bottom: calc(var(--rw-sb) + var(--sy) + 64px); }
+.rw-lefty .rw-btn.rw-slot-horn, .rw-lefty .rw-btn.rw-slot-view { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); }
+.rw-extra-on { --hvx: 72px; }
+
 /* Button opacity (Settings > Controls): untouched faces and the steering widget; a held button shows in full. */
 .rw-touch .rw-btn:not(.rw-down) .rw-face, .rw-touch .rw-wheel-rot, .rw-touch .rw-stick, .rw-touch .rw-pad { filter: opacity(var(--rw-ctl-op, 1)); }
 

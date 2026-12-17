@@ -4,7 +4,7 @@
 // HUD modes (setHudMode, settings.hud): 'minimal' (default) keeps the
 // primary controls on screen (steering, pedals/thrust, FIRE, LOCK, ENTER,
 // EXIT, pause), draws them a little smaller and dimmer while untouched, and
-// folds the secondary ones (VIEW, HORN, SWAP, RELOAD, RUN, MAP) into
+// folds the secondary ones (VIEW on foot and flying, SWAP, RELOAD, RUN, MAP) into
 // one round "more" button that fans them out for a few seconds. 'full'
 // shows everything un-collapsed. docs/UI.md has the layout rules.
 //
@@ -51,6 +51,8 @@ const ICONS = {
   handbrake: '<path d="M5 19l9-11"/><circle cx="16" cy="6" r="2.5"/><path d="M4 21h9"/>',
   horn: '<path d="M4 9h4l6-4v14l-6-4H4z"/><path d="M17 9c1.6 1.6 1.6 4.4 0 6"/>',
   exit: '<path d="M10 4H5v16h5"/><path d="M9 12h11M16 8l4 4-4 4"/>',
+  // VIEW (cycle the camera): an eye, so it is not mistaken for the Photo mode camera.
+  view: '<path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/>',
   camera: '<rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M9 7l1.5-2h3L15 7"/>',
   enter: '<path d="M3 16v-4l2-5h12l3 5v4z"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="15.5" cy="17" r="1.6"/>',
   run: '<circle cx="14" cy="5" r="2"/><path d="M6 21l4-6 3 2 3-6-3-2-3 3-3-1M13 10l4 2 3-1"/>',
@@ -908,10 +910,14 @@ export function createTouchControls(root, input, opts = {}) {
   const extraCap = extraAct.el.querySelector('.rw-face span');
   const extraBar = el('i', 'rw-xbar', extraAct.el.querySelector('.rw-face'));
   extraBar.appendChild(document.createElement('i'));
-  addAction({ id: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
+  // Tier 2 while driving (owner controls brief, 2026-12-17): HORN and VIEW are one tap, beside the
+  // steering slot toward the screen centre (the SIREN rect and the one above it), not behind MORE.
+  // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
+  addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
+  addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
   // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
   // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
-  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
+  addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
   // SWAP while driving (car, boat): the LOCK rect, the free cell above the

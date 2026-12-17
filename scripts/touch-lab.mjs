@@ -345,6 +345,24 @@ async function craftScenarios(L) {
       const s = await L.state();
       check(idle(s), `${kind}: ${c.label} lets go on release`, `held ${fmt(held)} after ${fmt(s)}`);
     }
+    // On foot VIEW stays behind MORE: two taps, the second as soon as VIEW is under the finger (one page call
+    // between them: the fan folds on a 4 s wall clock that a slow CI runner could otherwise outrun).
+    if (kind === 'foot') {
+      const mb = cs.find((c) => /rw-more/.test(c.cls));
+      if (check(!!mb, `foot: MORE on screen`)) {
+        await L.down(4, mb.x, mb.y); await L.up(4);
+        const at = await L.page.waitForFunction(() => {
+          const b = document.querySelector('.rw-touch .rw-sec[aria-label="Change camera"]'); if (!b) return null;
+          const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const e = document.elementFromPoint(x, y); return e && e.closest && e.closest('[aria-label="Change camera"]') === b ? { x, y } : null;
+        }, null, { polling: 'raf', timeout: 3000 }).then((h) => h.jsonValue(), () => null);
+        if (check(!!at, `foot: VIEW reachable through MORE`)) {
+          await L.down(5, at.x, at.y); await L.up(5); await L.steps(3);
+          const toast = await L.page.evaluate(() => /Camera:/.test(document.querySelector('.rw-hud') ? document.querySelector('.rw-hud').textContent : ''));
+          check(toast, `foot: VIEW through MORE changes the camera`);
+        }
+      }
+    }
     // the throttle (or foot stick) held while steering
     const gas = cs.find((c) => /rw-gas/.test(c.cls));
     const st = steerAt(cs);
