@@ -23,7 +23,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // BEHIND_GLASS), so those seen through a window are tinted by it instead of
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
-import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow } from './authored.js';
+import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
@@ -246,6 +246,7 @@ export function heroEntry(spec) {
   if (h && (h.authored || !model)) return h;
   if (model) {
     const e = specEntry(spec);
+    crumpleLamps(model.lamps, spec.length / 2);
     h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: model.wheel, authored: true };
   } else {
     const { wr, tw } = wheelLayout(spec);
@@ -349,6 +350,7 @@ export function labEntry(spec, levels = null) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   if (!levels && streaming) return null;
   const e = specEntry(spec);
+  crumpleLamps(model.lamps, spec.length / 2);
   if (!levels) levels = reduceFleet(reductionInput(spec, model));
   const noGlass = new THREE.BufferGeometry();
   for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['aCls', 1], ['uv', 2]]) noGlass.setAttribute(n, new THREE.BufferAttribute(new Float32Array(0), s));
@@ -863,7 +865,14 @@ export function noteVehicleHit(mesh, lx, ly, lz, strength) {
 // Drop the car's private damage material (call when the car is removed).
 export function releaseVehicleMesh(mesh) {
   const ud = mesh && mesh.userData;
-  if (!ud || !ud.ownPaint) return;
+  if (!ud) return;
+  // The wheels' own instance matrix (one GPU buffer a car, shared by both
+  // wheel levels) was never freed when a car went (0.58 heap): dispose
+  // the instanced meshes (not their shared geometry or material).
+  const wl = ud.wheelLevels;
+  // (Drawn again later, three.js uploads it again.)
+  if (wl) for (let i = 0; i < wl.length; i++) if (wl[i] && wl[i].dispose) wl[i].dispose();
+  if (!ud.ownPaint) return;
   releaseMaterial(ud.ownPaint);
   ud.ownPaint = null;
 }

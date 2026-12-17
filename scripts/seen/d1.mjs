@@ -66,11 +66,11 @@ export async function run(h) {
     g.player.vehicle.steer = s;
     it.update(g.player.vehicle);
     it.mount.updateMatrixWorld(true);
-    // The left fist is the second box (vertices 24 to 47) of the merged hands mesh.
+    // The left hand's vertices (fphands.js `left`: first index, count; fist and thumb).
     const V = g.camera.position.constructor, mesh = it.hands.group.children[0], pa = mesh.geometry.attributes.position;
-    const p = new V();
-    for (let i = 24; i < 48; i++) p.add(new V().fromBufferAttribute(pa, i));
-    p.multiplyScalar(1 / 24).applyMatrix4(mesh.matrixWorld);
+    const p = new V(), [i0, nv] = it.hands.left;
+    for (let i = i0; i < i0 + nv; i++) p.add(new V().fromBufferAttribute(pa, i));
+    p.multiplyScalar(1 / nv).applyMatrix4(mesh.matrixWorld);
     const c = it.spinner.getWorldPosition(new g.camera.position.constructor());
     return { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z, deg: it.state.wheelDeg, tris: it.hands.tris };
   }, steer);

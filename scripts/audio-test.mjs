@@ -397,15 +397,16 @@ try {
     await run(80, () => {});
     check('unmuted audible', rmsMax > 0.003, `rms ${rmsMax.toFixed(4)}`);
 
-    // Pause suspends, unpause resumes.
+    // Pause silences through the master gain and keeps the context running
+    // (0.36.1: on Android a suspend and resume pair could leave the output
+    // silent; only a hidden page suspends now, scripts/audio-soak.mjs).
     game.paused = true;
-    audio.render(1, 1 / 60);
-    await sleep(200);
-    check('paused suspends', ctx.state === 'suspended', ctx.state);
+    await run(20, () => {}); // the fade to silence
+    await run(30, () => {});
+    check('paused is silent, context kept running', rmsMax < 0.0005 && ctx.state === 'running', `rms ${rmsMax.toExponential(1)}, ${ctx.state}`);
     game.paused = false;
-    audio.render(1, 1 / 60);
-    await sleep(200);
-    check('unpaused resumes', ctx.state === 'running', ctx.state);
+    await run(40, () => {});
+    check('unpaused sound returns', rmsMax > 0.003 && ctx.state === 'running', `rms ${rmsMax.toFixed(4)}, ${ctx.state}`);
 
     // On foot: engine stops, voices drain.
     game.player.vehicle = null;
@@ -451,7 +452,9 @@ try {
           sum2 += d[i] * d[i];
         }
         cbytes += d.length * 4;
-        if (bad || pk < 0.3 || Math.sqrt(sum2 / d.length) < 0.01) weak.push(`${n} pk ${pk.toFixed(2)}`);
+        // (the sticky charge's 2.35 kHz blink is normalized to 0.25 on purpose:
+        // a bright tone that repeats, kept down; banks.js beep)
+        if (bad || pk < (n === 'beep' ? 0.2 : 0.3) || Math.sqrt(sum2 / d.length) < 0.01) weak.push(`${n} pk ${pk.toFixed(2)}`);
       }
       check('combat buffers have signal and no clipping', weak.length === 0, weak.join('; '));
       check('combat buffer memory < 2.5 MB', cbytes < 2.5 * 1048576, `${(cbytes / 1048576).toFixed(2)} MB listed`);
@@ -732,8 +735,12 @@ try {
         check(`station ${id} plays`, r.station === id && m > 0.003 && peak <= 1.0,
           `rms max ${m.toFixed(4)} mean ${rmsOf[id].toFixed(4)}, bars ${r.stats.bars}, notes/bar max ${r.stats.maxNotes}, jump ${jumpMax.toFixed(3)}, master peak ${peak.toFixed(3)}`);
       }
-      const lv = Object.values(rmsOf);
-      check('stations are about equally loud (mean RMS within 6 dB)', Math.max(...lv) / Math.min(...lv) < 2, levels.join(', '));
+      // (a few seconds on air catch a station's quiet intro: the long-term
+      // level of every station is compared in scripts/audio-soak.mjs, 40 s
+      // offline renders with two seeds; here only the talk station, whose
+      // voices start at once, is kept from towering over music)
+      check('talk station not far louder than music on air (within 12 dB of the loudest music station)',
+        rmsOf.talk / Math.max(rmsOf.lounge, rmsOf.latin, rmsOf.wave) < 4, levels.join(', '));
       // the talk station: captions arrive on the audio clock
       check('talk station shows captions', caps.some((c) => c.text && /Gullspeak/.test(c.text)) && caps.every((c) => c.text === null || c.dur > 0),
         caps.map((c) => (c.text ? c.text.slice(0, 40) : 'dismissed')).join(' | '));

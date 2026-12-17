@@ -81,12 +81,18 @@ try {
   const cold = await page.evaluate(() => {
     const g = window.__rw, skip = document.querySelector('.rw-story-skip, [data-story-skip]');
     const v = g.player.vehicle;
-    return { active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [], car: v && v.spec ? v.spec.id : null };
+    const fire = [...document.querySelectorAll('.rw-cmb')].some((b) => b.offsetParent && getComputedStyle(b).visibility !== 'hidden');
+    return {
+      active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [], car: v && v.spec ? v.spec.id : null,
+      health: v ? v.health : 0, fullHealth: v && v.spec ? v.spec.health : -1, burning: !!(v && (v.onFire || v.burning || v.crashWreck)), fire,
+    };
   });
   result.coldOpen = cold;
   check(cold.car === STARTER_SPEC, 'the first car is the starter car', cold.car + ' (starter ' + STARTER_SPEC + ')');
   check(cold.active === 'A1', 'the cold open (A1) runs', cold.active);
   check(cold.jobs.length === 6, 'six South Beach jobs built', cold.jobs.join(','));
+  check(cold.health === cold.fullHealth && !cold.burning, 'the first car is undamaged and not burning after the first drive', `health ${cold.health} of ${cold.fullHealth}, burning ${cold.burning}`);
+  check(cold.fire, 'a FIRE control shows in the first car (drive-by from the start)', String(cold.fire));
 
   // Drive off to explore: the car is put at the race job's start (far from
   // every A1 place), the game steps on its own clock.

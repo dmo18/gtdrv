@@ -1,3 +1,39 @@
+## v0.58 campaign 3: audio lab in GitHub Actions; talk radio level; engine drift (2026-12-17; not released)
+- New workflow `.github/workflows/audio-lab.yml` (pull requests touching audio, and by hand): node bank and engine-sweep checks (scripts/audio-lab.mjs, 42 checks), browser soak (scripts/audio-soak.mjs: switching, hide and show, gameplay soak, leaks, radio levels, 18 checks) and the old harness (scripts/audio-test.mjs, 113 checks; 3 stale checks updated). Report in the job summary; WAV samples as an artifact. Details in docs/AUDIO.md, "Audio lab".
+- Fixed: talk station 5 dB too loud (radioplayer.js STATION_TRIM talk 2.3 to 1.3). Engine loops drift slightly so they never repeat exactly (src/audio/wander.js); downshift clunk and crackle (systems/audio.js).
+- Not heard by a person; numbers only.
+
+## v0.58 campaign 3: brand paints; tuning screen with a story paint (2026-12-17; not released)
+
+Paint (item 8, core/custom.js): five free paints in Palmjacked's own colors (Coral, Turquoise, Deep purple, Seafoam, Sunset gold, from the brand kit tokens) after the story paints (look index 18 to 22), so every saved look reads as before. The Customize menu and the Tune screen list them. Fixed on the way: the Tune screen named the paint with PAINTS[look.paint], so a car wearing a story paint (Varga Special, Tide gold; index 16 or 17) broke the screen; it now uses paintName, and the paint list there shows the story paints, locked until handed over. Finishes unchanged. Tests: test/rewards.test.js (the end of the paint range is now LOOK_SIZE.paint), test/tuning-system.test.js.
+Still open: not seen on a phone.
+
+## v0.58 campaign 3: oncoming headlights at night; tire contact checked (2026-12-17; not released)
+
+Night lighting (item 2): at night the effects drew tail, brake, reverse and police bar glows but no headlight glow, so oncoming traffic came at you with dark fronts. render/effects.js lampGlows now adds a warm glow on each headlamp of moving cars (parked cars stay dark, the player's own car is left to its beam): strong when the car faces the camera, faint from the side, none from behind, within 70 m. The glows sit on each model's lamps (render/vehiclemesh.js anchors.head; checked on the Baywood Grand, sedan, SUV, sports, police, compact, pickup and muscle in scripts/night-lamps.mjs). Cost: in the existing additive particle draw, 2 triangles a lamp; Low 89 calls before and after, 110,711 to 110,743 triangles with eight cars facing the camera. Picture docs/preview/night-headlights-before-after.jpg.
+Tire contact (item 3): no change. Near cars already press a darker patch under each tire into the road (carbody.js contactShadow), and on Low the sun-cast blob (castblob.js) grounds them; the round 1 pictures show the tires on the road. Model geometry not touched.
+Still open: not seen on a phone.
+
+## v0.58 campaign 3: camera transitions checked; success chime on every success (2026-12-17; not released)
+
+Camera (item 9): scripts/cam-transitions.mjs records the camera every drawn frame through each VIEW press (all seven car views) and getting out and back in, and reports the largest one-frame jump, the settle time and any frame with a third-person camera inside the car. Third-person changes glide (settle in 8 to 12 frames), first-person changes are deliberate cuts, getting out and in move at most 1.6 m in a frame, and no frame put the camera inside the car. Not changed.
+Notification sound (item 10): only street events, activities, flow tiers and one story line played the success chime; a paid job, a story result, a secret, a hidden spot, a garage found, an adventure done and a turf mark showed their toast in silence. systems/audio.js now chimes on each of them (story.js emits storyResult with the result card). test/success-chime.test.js pins the wiring and that each event is still emitted. The HUD's visual side is left to the HUD work (ui/hud.js not touched).
+Still open: not heard on a phone.
+
+## v0.58 campaign 3: loading feedback; storefront and beach look checked (2026-12-17; not released)
+
+Loading (src/index.html): measured headless at 844x390, the build reaches 'Starting 95 percent' about 3 s in, then the first draw holds the page 1.4 to 7 s (shader compile) with nothing moving but the Play spinner. The bar's fill now eases between steps (0.35 s) and carries a soft glow pulse (opacity only, on the compositor), so it keeps moving while a long step holds the page. Off with reduced motion or the calm setting.
+Storefronts and beach (items 5 and 6): scripts/spot-shots.mjs takes the chase camera at four headings at chosen spots from the start (Ocean Drive storefronts, Lummus Park, the park edge, the sand and the shoreline). At Normal, 16:00, nothing stood out as broken: fronts, awnings and signs are consistent along Ocean Drive, the park ends at its low wall and dune plants, the shore shows the turquoise shallows and foam line. Not changed; no further polish without a specific defect.
+Still open: none of it seen on a phone.
+
+## v0.58 campaign 3: Low-tier car grounding (2026-12-17; not released)
+
+What: on Low (no shadow map) a car had only its contact shadow and looked like it hovered. Each car within 110 m now also gets a soft blob where its sun shadow would fall (render/castblob.js, drawn by the existing contact-shadow instances in render/effects.js): pushed away from the sun by half the car's height times the sun's cotangent (capped at 1.6 heights), fading out below a 10 degree sun, at night and in rain or fog. Normal and High keep the shadow map and are unchanged.
+Proof: scripts/shadow-shots.mjs (chase camera, 844x390, Low at 12:30 and 17:12, Normal at 17:12, with calls and triangles): Low 81 calls before and after, Normal unchanged; test/castblob.test.js.
+Pedestrians (core/pedanim.js gaitOf, gaitLayer): every walker used the same walk cycle, so a crowd moved in identical copies. Each person now has their own gait from their seed: arm swing 0.72 to 1.32, hip sway (a third sway clearly), bounce, posture, elbow bend, head tilt, laid over the shared cycle and fading out into a run. Computed once per person; a dozen multiplies a frame per walker. The hero is unchanged. The 34 looks were left as they are (each look is its own cached body geometry, so more looks cost memory). Test: test/pedanim.test.js. Not looked at in motion.
+Garages (render/exploremesh.js): the stored cars were never seen in an open garage. A car mesh keeps no automatic matrix (vehiclemesh.js), so the cars placed in the shed stood at the world origin; setStored now updates each car's matrix (test/garagebay.test.js fails without it). The bay also looks lit now: light floor with paint lines between the four places, a light inner lining with a band of the garage's trim color, three more ceiling strips and two warm lamps beside the sign, all in the shed's existing two meshes (no new draw call, about 130 triangles a garage). scripts/garage-shots.mjs (an open garage with four cars from the chase camera, Low day, Normal day and night): calls 111, 110, 118 with the cars shown (95, 94, 102 before, when the cars were drawn at the origin, off screen). Picture docs/preview/garage-before-after.jpg.
+Still open: not seen on a phone. Stored-car meshes are removed from the bay without dispose (exploremesh clearBay); left for the memory work to judge.
+
 ## v0.58 campaign 2, Agent 2: South Beach jobs, opening and map lock (2026-12-16; not released)
 
 What:
@@ -7,6 +43,8 @@ What:
 - Tests: test/sbwalk.test.js (every garage, adventure and reward car, secret, hidden spot, job start; Daily Three for a year), new cases in jobs, storyslice and launch-region tests. scripts/sb-opening.mjs (first install: title, PLAY to driving, step aside, map lock in the browser). Workflow south-beach-content.yml (suites unit, opening, jobs).
 
 Proof: headless 844x390 first install: title in 4.4 to 5.7 s, moving under GAS 4.3 s after PLAY (launch to driving 8.7 to 9.2 s, not a phone figure); A1 steps aside off its route; ?map= follows only on the test server.
+
+Campaign 3, Agent 7 check (2026-12-17): starter Baywood Grand, A1 in it, six jobs, Daily Three, garages, secrets, reward-only cars, fuel, ammo refills and saves re-verified (25 suites, 298 pass). scripts/sb-opening.mjs now also fails if the first car is damaged or burning after the first drive, or shows no FIRE control (headless 844x390: launch to driving 10.3 s, health 900 of 900).
 
 Still open: not tried on a phone or by hand. The A1 lines and the step-aside line are not voiced.
 

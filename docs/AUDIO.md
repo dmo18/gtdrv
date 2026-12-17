@@ -494,6 +494,45 @@ clipped in any render, before or after. Unit tests: test/audio.test.js
 ("phone-check sounds", "master curves", "music composer stays in key").
 Still not heard by anyone: the next phone check is the judge.
 
+## Audio lab (0.58, .github/workflows/audio-lab.yml)
+
+Runs on every pull request that touches audio, and by hand (Actions,
+"Audio lab", with the soak length). Writes a compact report to the job
+summary and uploads `audio-lab` (report.md, JSON, logs, WAV samples).
+
+- `scripts/audio-lab.mjs` (node, deterministic, about 2 s): builds all
+  223 buffers; no silent, clipped, DC-offset or seamed buffer; every
+  sound name the code asks for (`bed`, `loopSrc`, `voices.raw`, `spot`)
+  exists; for each of the 8 engine characters a 6 s sweep rendered the
+  way the game plays it (idle, full throttle to redline, lift and coast),
+  pitch tracked by autocorrelation around the firing frequency: the pitch
+  ratio must match the rpm ratio within 25 % with no dips, full load
+  louder than idle and coast. Samples: `engine-<ch>-sweep.wav`,
+  `ambience-beach-day.wav`, `ambience-street-night.wav`, `events-sheet.wav`
+  (doors, starter, shifts, steps, impacts, chimes).
+- `scripts/audio-soak.mjs` (headless Chromium, real Web Audio): 40
+  vehicle switches across 8 crafts (each one audible, engine silent on
+  foot, looping sources flat: no leak); impact loudness grows with
+  strength; 10 hide and show cycles (suspends, resumes within about
+  20 ms, engine back); seeded gameplay soak (impacts, explosions, rewards,
+  horn, siren, craft changes): voice cap, no full-scale sample at the
+  output, live loops and JS heap flat, render cost; long-term level of
+  every radio station (40 s offline renders, two seeds) within 6 dB, and
+  a 12 s `radio-<station>.wav` each.
+- `scripts/audio-test.mjs`, the older 113-check harness, also runs here.
+  It had not run in CI and three checks had gone stale (pause no longer
+  suspends since 0.36.1; the sticky charge beep is quiet on purpose; a
+  few seconds on air caught station intros). Updated, 113 of 113 pass.
+- Found and fixed: the talk station sat 5 dB over the music stations
+  with peaks of 2.4 before the bus (trim 2.3, now 1.3: all seven stations
+  now -13.5 to -16 dB RMS).
+- Engine loops drift (src/audio/wander.js): about +-0.5 % pitch and
+  +-0.4 dB, smooth and seeded, so the 0.64 s loop never repeats exactly.
+  A downshift off throttle now has a softer, lower clunk and, on the
+  burble engines, a crackle.
+- The bank is 12.49 MB against the 12.5 MB limit: any new buffer needs a
+  saving elsewhere first.
+
 ## Still weak, honestly
 
 - Not heard. The phone bass helper and the overdrive could sound fizzy
@@ -502,8 +541,9 @@ Still not heard by anyone: the next phone check is the judge.
 - Engines are still one synthesis model with different parameters, not
   recordings; the V8 idle still has about 75 % of its power under
   100 Hz (by design, with harmonics added above).
-- No per-cylinder pitch wander inside a loop; loops still repeat every
-  0.64 s.
+- No per-cylinder pitch wander inside a loop; the 0.64 s loops now drift
+  slowly in pitch and level (0.58), which hides the repeat but does not
+  remove it.
 - Explosion body and tail are single samples pitch-shifted by size, so
   many explosions in a row sound related.
 - Music is a simple generated groove; it is original but plain.

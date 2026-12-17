@@ -440,6 +440,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     lastResult = { id: res.id, title, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards, rewardCardName) };
     openResult({ title, medal: res.medal, lines: lastResult.lines });
     nextAfterResult = true;
+    emit('storyResult', { id: res.id, medal: res.medal }); // the success chime (systems/audio.js)
     emit('progress'); // progress saves at each result card (2.1)
   }
 
