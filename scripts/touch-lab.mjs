@@ -179,7 +179,7 @@ async function carScenarios(L, tag) {
     if (!open) { await L.down(4, more.x, more.y); await L.up(4); }
     for (let k = 0; k < 10 && !view; k++) { await L.page.waitForTimeout(150); view = await L.find(/Change camera/); }
   }
-  if (check(!!view, `camera while driving: VIEW reachable with GAS held`, `MORE tapped ${tries} times, fan ${await L.page.evaluate(() => document.querySelector('.rw-touch').className)}`)) {
+  if (check(!!view, `camera while driving: VIEW reachable with GAS held`, `MORE tapped ${tries} times at ${more && more.x},${more && more.y}: ` + JSON.stringify(await L.page.evaluate((m) => { const e = m && document.elementFromPoint(m.x, m.y); const b = document.querySelector('.rw-more'); return { top: e ? (e.className && e.className.baseVal !== undefined ? e.tagName : e.className || e.tagName) : null, more: b.className, fan: document.querySelector('.rw-touch').className }; }, more)))) {
     await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
     check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
   }
