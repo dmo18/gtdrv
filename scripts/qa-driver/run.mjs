@@ -258,7 +258,8 @@ async function runAction(sess, a, seed) {
     case 'ramBuilding': {
       const speed = 20 + (a.pick % 3) * 12;
       const r = await qa(page, 'ramBuilding', a.pick * 7 + seed, speed);
-      ctx.steps += 330;
+      // A skipped run returns before any step: counting 330 then read as a frozen game (Agent 6, run 50065726667).
+      if (r && !r.skipped) ctx.steps += 330;
       if (r) coverage.push({ seed, kind: 'ram-building', id: (r.box || []).join(','), reached: !r.skipped, reacted: r.skipped ? false : !r.entered, used: true, note: r.skipped ? 'skipped: ' + r.skipped : `${speed} m/s, face ${r.face}, ${r.deepest} m past the face${r.entered ? ', INSIDE' : ''}` });
       break;
     }

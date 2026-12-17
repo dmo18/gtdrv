@@ -94,7 +94,10 @@ export function checkStep(a, b, ctx = {}) {
   if (fb) {
     if (fb.inside > fa.inside && b.insideLast) {
       const x = b.insideLast;
-      out.push(f('building-entered', `${x.spec} at ${x.speed} m/s is inside building box ${x.box.join(',')} (h ${x.h} m, ${x.kind}${x.osm ? ', ' + x.osm : ''}); collision ${x.collision}; at ${x.x},${x.z} during ${act}`, x.collision.split(' ')[0] + '@' + x.box.join(',')));
+      const find = f('building-entered', `${x.spec} at ${x.speed} m/s is inside building box ${x.box.join(',')} (h ${x.h} m, ${x.kind}${x.osm ? ', ' + x.osm : ''}); collision ${x.collision}; at ${x.x},${x.z} during ${act}`, x.collision.split(' ')[0] + '@' + x.box.join(','));
+      // The first sample of the run keeps the 6 s car trace and toasts (how it got in).
+      if (b.insideFirst) find.evidence = b.insideFirst;
+      out.push(find);
     }
     const sparks = fb.openScrapeSteps - fa.openScrapeSteps, hits = fb.openImpacts - fa.openImpacts;
     if (sparks >= 6 || hits > 0) {

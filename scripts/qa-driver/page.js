@@ -138,6 +138,7 @@
       map: g.city && g.city.mapId, harness: harness.length,
       fx: { shots: fx.shots || 0, impacts: fx.impacts, hardImpacts: fx.hardImpacts, openImpacts: fx.openImpacts, scrapeSteps: fx.scrapeSteps, openScrapeSteps: fx.openScrapeSteps, fireSteps: fx.fireSteps, landings: fx.landings, flatLandings: fx.flatLandings, inside: fx.inside.length, samples: fx.seen, last: fx.last },
       insideLast: fx.inside.length ? fx.inside[fx.inside.length - 1] : null,
+      insideFirst: fx.inside.length ? fx.inside[0] : null, // carries the 6 s trace and toasts
     };
   }
 
