@@ -24,6 +24,7 @@ import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, 
 // drawn over it; the sky's clouds go first of all (SKY_ORDER).
 export const GLASS_ORDER = 1;
 import { seatsBehindDriver } from './carinterior.js';
+import { decodeLevels } from './lodpack.js';
 import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
@@ -332,6 +333,20 @@ function reduceAsync(input, ms) {
     try { worker.postMessage(input); } catch { stop(); }
   });
 }
+// lod/<key>.js next to game.js (scripts/bakelods.mjs: a module of one
+// base64 string; the CSP allows no fetch); null in node, or when the file is
+// missing or unreadable.
+function bakedLevels(key) {
+  if (typeof document === 'undefined' || typeof atob !== 'function') return Promise.resolve(null);
+  const url = new URL(`./lod/${key}.js`, import.meta.url).href;
+  return import(/* @vite-ignore */ url)
+    .then((m) => {
+      const s = atob(m.default), u = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      return decodeLevels(u);
+    })
+    .catch(() => null);
+}
 function attemptModel(spec, key, n) {
   const run = tail.then(async () => {
     if (isFleetModel(spec) && typeof Worker === 'undefined') return;
@@ -339,6 +354,14 @@ function attemptModel(spec, key, n) {
     const model = authoredParts(key);
     if (!model) throw new Error('Vehicle model unavailable');
     if (!isFleetModel(spec)) return;
+    // Levels made at build time (render/lodpack.js) when the build has them:
+    // no reduction on the phone. Otherwise the worker makes them.
+    const baked = await bakedLevels(key);
+    if (baked) {
+      seatsBehindDriver(spec, model); // as reductionInput does
+      labEntry(spec, baked);
+      return;
+    }
     const levels = await reduceAsync(reductionInput(spec, model), STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
     labEntry(spec, levels);
   });
