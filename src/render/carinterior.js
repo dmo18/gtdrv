@@ -240,6 +240,41 @@ export function eyePoint(spec, cab) {
   return cab.eye;
 }
 
+// Generated models (scripts/vehicle-lab/families.py) draw their seats as
+// dark boxes in this color. On some the front pair stood ahead of the
+// seated driver, so from the front the seat backs and headrests read as a
+// solid block hiding the face (character QA 2026-12-17). Before a model
+// is first used, the front pair moves back until its front face is
+// SEAT_BEHIND_EYE behind the driver's eye (the figure's back is about
+// 0.14 m behind it). Once per model; returns the move (m, <= 0).
+export const SEAT_RGB = [0.02, 0.018, 0.017];
+export const SEAT_BEHIND_EYE = 0.24;
+export function seatsBehindDriver(spec, model) {
+  if (!model || !model.body || model.seatsChecked) return 0;
+  model.seatsChecked = true;
+  const g = model.body, a = g.attributes;
+  if (!a.color) return 0;
+  const p = a.position.array, c = a.color.array, n = a.position.count;
+  const isSeat = (i) => Math.abs(c[i * 3] - SEAT_RGB[0]) < 0.004 && Math.abs(c[i * 3 + 1] - SEAT_RGB[1]) < 0.004 && Math.abs(c[i * 3 + 2] - SEAT_RGB[2]) < 0.004;
+  let front = -Infinity;
+  for (let i = 0; i < n; i++) if (isSeat(i) && p[i * 3] > front) front = p[i * 3];
+  if (front === -Infinity) return 0;
+  const key = spec.id + ':' + g.uuid + ':' + (model.glass ? model.glass.uuid : '-');
+  const had = cabinCache.has(key);
+  const eye = eyePoint(spec, measureCabin(spec, g, model.glass || null));
+  // The measure saw the seats where they were: measure again when used.
+  if (!had) cabinCache.delete(key);
+  const shift = eye.x - SEAT_BEHIND_EYE - front;
+  if (!(shift < 0)) return 0;
+  // The front pair: seat boxes within 0.3 m of the frontmost seat face
+  // (the rear bench sits 0.85 m further back).
+  for (let i = 0; i < n; i++) if (isSeat(i) && p[i * 3] > front - 0.3) p[i * 3] += shift;
+  a.position.needsUpdate = true;
+  g.boundingBox = null;
+  g.boundingSphere = null;
+  return shift;
+}
+
 // Cockpit framing: the dash line (the body's cowl) at most LOOKS.dash
 // below the level line of sight, so the windshield fills the frame. The
 // eye moves forward a little, then up, staying in the cabin and clear of
