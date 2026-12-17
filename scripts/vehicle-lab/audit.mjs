@@ -121,22 +121,41 @@ export function checkModel(parts, specId) {
     for (const sx of [-1, 1]) if ((x - sx * ax) ** 2 + (y - wr) ** 2 < (wr * .85) ** 2) cut++;
   }
   if (cut > 150) add('warn', 'body-in-wheel', cut + ' body vertices inside a tyre');
+  // Front face: head lamp centre height (bright lamp vertices in the front 0.45 m)
+  // and nose top (body on the centre line in the front 0.15 m).
+  let maxX = -Infinity;
+  for (let i = 0; i < p.length; i += 3) maxX = Math.max(maxX, p[i]);
+  const lp = parts.lamps.attributes.position.array, lc = parts.lamps.attributes.color.array;
+  let ly = 0, ln = 0, nose = -Infinity;
+  for (let i = 0; i < lp.length; i += 3) if (lp[i] > maxX - .45 && lc[i] + lc[i + 1] + lc[i + 2] > 1.5) { ly += lp[i + 1]; ln++; }
+  for (let i = 0; i < p.length; i += 3) if (p[i] > maxX - .15 && Math.abs(p[i + 2]) < .3) nose = Math.max(nose, p[i + 1]);
+  // Glass lying flat at roof height (reads as a glass roof from raised cameras).
+  const gp = parts.glass.attributes.position.array, gn = parts.glass.attributes.normal.array;
+  let flat = 0;
+  for (let i = 0; i < gp.length; i += 3) if (gn[i + 1] > .85 && gp[i + 1] > m.height - .1) flat++;
+  const roofGlass = Math.round(flat / Math.max(1, gp.length / 3) * 1000) / 1000;
   const a = area(parts.body), total = Object.values(a).reduce((s, v) => s + v, 0);
   return {measure: {length: m.length, width: m.width, height: m.height, wheelRadius: Math.round(radius * 1000) / 1000, arch,
     paintShare: Math.round((a[0] || 0) / total * 1000) / 1000, glassArea: Math.round(area(parts.glass)[4] * 100) / 100 || 0,
-    equipment: m.equipment, triangles: Object.values(parts).reduce((s, g) => s + g.index.count / 3, 0)}, issues};
+    equipment: m.equipment, headLamp: ln ? Math.round(ly / ln * 1000) / 1000 : null, roofGlass, noseTop: Math.round(nose * 1000) / 1000, triangles: Object.values(parts).reduce((s, g) => s + g.index.count / 3, 0)}, issues};
 }
 
 /** Candidate against the production model it would replace. */
 export function compareCandidate(cand, prod, specId) {
   const issues = [], add = (level, code, detail) => issues.push({level, code, detail});
   const ce = cand.measure.equipment, pe = DRAWN_PROCEDURAL[specId] || prod?.measure?.equipment, runtime = runtimeEquipment(specId);
+  if (cand.measure.roofGlass > .2) add('warn', 'glass-roof', `${Math.round(cand.measure.roofGlass * 100)}% of the glass lies flat at roof height`);
   for (const [k, v] of Object.entries(runtime)) if (v && ce[k]) add('fail', 'duplicate-equipment', k + ' is attached by the game at runtime');
   if (pe) {
     if ((pe.box || null) !== (ce.box || null)) add('fail', 'model-substitution', `body type ${ce.box || 'car'} vs production ${pe.box || 'car'}`);
     if (pe.bed !== ce.bed) add('fail', 'model-substitution', `open bed ${ce.bed} vs production ${pe.bed}`);
     for (const k of ['roofRack', 'spare']) if (pe[k] && !ce[k]) add('fail', 'missing-equipment', k);
     if (DRAWN_PROCEDURAL[specId] || !prod?.measure) return issues;
+    // Front face against the production car (the bulbous-nose finding of rounds 1 to 3).
+    for (const k of ['headLamp', 'noseTop']) {
+      const c = cand.measure[k], q = prod.measure[k];
+      if (c != null && q != null && Math.abs(c - q) > .06) add('warn', 'front-' + k, `${c} m vs production ${q} m`);
+    }
     const d = cand.measure.paintShare - prod.measure.paintShare;
     if (Math.abs(d) > .25) add('warn', 'material-mismatch', `paint share ${cand.measure.paintShare} vs production ${prod.measure.paintShare}`);
     if (prod.measure.glassArea > .5 && cand.measure.glassArea < prod.measure.glassArea * .4) add('fail', 'material-mismatch', 'glass area ' + cand.measure.glassArea + ' m² vs ' + prod.measure.glassArea);

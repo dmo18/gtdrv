@@ -671,12 +671,16 @@ width=W*cfg['roofWidth']
 # Glass base width as a share of the body: a van's load sides stand nearly flush.
 glassBase=cfg.get('glassBase',.87)
 assert .8<=glassBase<=.98
-def canopy(t):
+def rise(t):
+    # 0 at the glass base, 1 at the roof.
     x=rear+(screen-rear)*t
     u=min(1,(x-rear)/(back-rear),(screen-x)/(screen-front))
-    f=math.sin(u*math.pi*.5) if not suv else 1-(1-u)**1.32
     if tuned:
-        f=u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
+        return u*(1.6-.6*u) if x>front else math.sin(u*math.pi*.5)
+    return math.sin(u*math.pi*.5) if not suv else 1-(1-u)**1.32
+def canopy(t):
+    x=rear+(screen-rear)*t
+    f=rise(t)
     height=hood(x,0)-.035
     # A load body's roof follows the body's plan at the tail instead of overhanging it.
     w=min(width,half(x)*glassBase) if blind is not None or cargo else width
@@ -696,7 +700,10 @@ for i,t in enumerate(times[1:]):
     t0=times[i]
     x,h,w=canopy((t+t0)/2)
     # A panel van's tail (behind blind) is closed sheet metal too.
-    roof=back<=x<=front or (blind is not None and x<blind)
+    # Where the windscreen or back light has flattened into the roof (rise over
+    # 0.97) it is the painted roof header, not glass: otherwise the roof read as a
+    # glass panel from every raised camera (owner playtest, v0.58).
+    roof=back<=x<=front or (blind is not None and x<blind) or rise((t+t0)/2)>.97
     mat=(trim if kit else paint) if roof else glass
     edgeWidth=.94 if tuned and not roof else 1
     grid([[top(q,a) for a in np.linspace(-edgeWidth,edgeWidth,17)] for q in [t0,t]],mat,False,'body' if roof else 'glass')
