@@ -1,3 +1,9 @@
+## v0.58 campaign 3: Low-tier car grounding (2026-12-17; not released)
+
+What: on Low (no shadow map) a car had only its contact shadow and looked like it hovered. Each car within 110 m now also gets a soft blob where its sun shadow would fall (render/castblob.js, drawn by the existing contact-shadow instances in render/effects.js): pushed away from the sun by half the car's height times the sun's cotangent (capped at 1.6 heights), fading out below a 10 degree sun, at night and in rain or fog. Normal and High keep the shadow map and are unchanged.
+Proof: scripts/shadow-shots.mjs (chase camera, 844x390, Low at 12:30 and 17:12, Normal at 17:12, with calls and triangles): Low 81 calls before and after, Normal unchanged; test/castblob.test.js.
+Still open: not seen on a phone.
+
 ## v0.58 campaign 2, Agent 2: South Beach jobs, opening and map lock (2026-12-16; not released)
 
 What:
