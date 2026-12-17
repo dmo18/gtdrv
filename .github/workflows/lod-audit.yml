@@ -21,12 +21,12 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
-# P2: skipped on the integration PR into the publishing branch (its code was
+# P2: skipped on the integration branch's own PR (its code was
 # already audited on the agent PR), unless that PR carries the 'audit' label,
 # so these runs never hold the runners a publish needs.
 jobs:
   levels:
-    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru' || contains(github.event.pull_request.labels.*.name, 'audit')
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

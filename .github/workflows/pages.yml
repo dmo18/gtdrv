@@ -58,8 +58,8 @@ jobs:
   # them (npm test) on a quiet machine and blocks on them.
   perf:
     # Non-blocking speed tests: on pushes and agent PRs, not on the integration
-    # PR into this branch (P2, its commits were measured on the agent PRs).
-    if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[wip]')) || (github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru')
+    # PR (P2, its commits were measured on the agent PRs).
+    if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[wip]')) || (github.event_name == 'pull_request' && github.head_ref != 'claude/project-thread-aw6maj')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
