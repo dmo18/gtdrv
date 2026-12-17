@@ -143,7 +143,13 @@ export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, c
     pts.push([[z1, b], [0, -1], [z0, b], [0, -1]]);
     return pts;
   };
-  const P3 = (x, p) => [x, p[1], p[0]], N3 = (n) => [0, n[1], n[0]];
+  // Normals lean with the top's slope (hoods, windshields) on the upper faces.
+  const P3 = (x, p) => [x, p[1], p[0]];
+  const N3 = (n, x) => {
+    if (n[1] <= 0) return [0, n[1], n[0]];
+    const e = 0.01, sl = (top(x + e) - top(x - e)) / (2 * e), v = [-sl * n[1], n[1], n[0]], l = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
   let S0 = sec(xs[0]);
   for (let i = 0; i < xs.length - 1; i++) {
     const S1 = sec(xs[i + 1]);
@@ -151,8 +157,9 @@ export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, c
       const [a, na, b, nb] = S0[k], [c, nc, d, nd] = S1[k];
       const col = k === S0.length - 1 ? under : color, cl = k === S0.length - 1 ? 2 : cls;
       const A = P3(xs[i], a), B = P3(xs[i], b), C = P3(xs[i + 1], d), D = P3(xs[i + 1], c);
-      tri(part, A, B, C, N3(na), N3(nb), N3(nd), cl, col);
-      tri(part, A, C, D, N3(na), N3(nd), N3(nc), cl, col);
+      const x0 = xs[i], x1 = xs[i + 1];
+      tri(part, A, B, C, N3(na, x0), N3(nb, x0), N3(nd, x1), cl, col);
+      tri(part, A, C, D, N3(na, x0), N3(nd, x1), N3(nc, x1), cl, col);
     }
     S0 = S1;
   }
