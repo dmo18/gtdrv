@@ -310,6 +310,8 @@ async function startUp() {
     city,
     // The title shows sooner: car bodies are built behind it (game.js).
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
+    // Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
+    fixedWork: new URLSearchParams(location.search).has('fixedwork'),
     baseTextures,
   });
   let sliceStart = performance.now();

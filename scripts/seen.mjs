@@ -80,7 +80,10 @@ export async function openGame(opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const map = opts.map || DEFAULT_MAP;
-  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=${map}`);
+  // fixedWork: the city stream's draw-time work is counted, not timed (game.js),
+  // so a run plays the same on a slow and a fast machine (a script that plays a
+  // game through, d5; not for one that times draws: the work per draw is fixed).
+  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${opts.fixedWork ? '&fixedwork' : ''}&map=${map}`);
   // Stop the game's own loop in the same animation frame it starts in (this
   // poll runs on requestAnimationFrame too, ahead of the loop's first frame),
   // so no wall clock steps happen before the script takes the clock: on a
@@ -276,7 +279,7 @@ export async function runSeen(item, flags = {}) {
   const file = item.endsWith('.mjs') ? resolve(ROOT, item) : join(ROOT, 'scripts/seen', `${item}.mjs`);
   const mod = await import(pathToFileURL(file).href);
   const size = flags.size ? String(flags.size).split('x').map(Number) : undefined;
-  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags });
+  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags, fixedWork: !!mod.fixedWork });
   let result = null, problems;
   try {
     result = await mod.run(h);
