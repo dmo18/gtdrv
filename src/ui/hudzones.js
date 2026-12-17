@@ -3,8 +3,8 @@
 // under the status stack (points pill, fuel gauge, the Flow meter's slot, and
 // the ammo panel in the full HUD) instead of at a fixed offset, so a new or
 // larger pill can never end up under them (the fuel gauge of 0.58 did: SKIP
-// sat on it). If that spot would touch a control, the piece goes left of the
-// stack on its top row. DOM only; reads layout a few times a second while a
+// sat on it). If that spot would touch a control, the piece steps down below
+// it (never left of the stack: the top-center stack and its distance pill live there). DOM only; reads layout a few times a second while a
 // piece is shown, never in the simulation.
 
 const GAP = 6;
@@ -25,13 +25,25 @@ export function statusSlot(doc, w, h) {
   if (visible(ammo)) bottom = Math.max(bottom, ammo.getBoundingClientRect().bottom);
   const right = W - t.right;
   const under = { left: W - right - w, right: W - right, top: bottom + GAP, bottom: bottom + GAP + h };
-  let clash = false;
+  // A control in the way (an offer button under the stack, say): step below it, a few times at most.
+  const ctl = [];
   for (const c of doc.querySelectorAll('.rw-touch .rw-btn, .rw-touch .rw-mark, .rw-hud .rw-snapcam')) {
-    if (!visible(c) || getComputedStyle(c).pointerEvents === 'none') continue;
-    if (hits(under, c.getBoundingClientRect())) { clash = true; break; }
+    if (visible(c) && getComputedStyle(c).pointerEvents !== 'none') ctl.push(c.getBoundingClientRect());
   }
-  if (!clash) return { top: Math.round(under.top), right: Math.round(right) };
-  return { top: Math.round(t.top), right: Math.round(W - t.left + GAP) };
+  // The stack's right edge can reach a few px past the right column's left edge (BOOST, MORE at 844x390):
+  // then the piece moves left to clear the column; a control mostly in the way steps it down instead.
+  for (let n = 0; n < 4; n++) {
+    const c = ctl.find((r) => hits(under, r));
+    if (!c) break;
+    if (c.left > under.left + w / 2) {
+      under.right = c.left - GAP;
+      under.left = under.right - w;
+    } else {
+      under.top = c.bottom + GAP;
+      under.bottom = under.top + h;
+    }
+  }
+  return { top: Math.round(under.top), right: Math.round(W - under.right) };
 }
 
 /**
