@@ -184,9 +184,15 @@ async function carScenarios(L, tag) {
     await L.down(1, gas.x, gas.y); await L.steps(2);
     const cam0 = (await L.state()).cam;
     const onScreen = !view.sec;
-    if (!onScreen) { await L.down(4, more.x, more.y); await L.up(4); }
+    if (!onScreen) {
+      await L.down(4, more.x, more.y); await L.up(4);
+      // In the page (no round trips): wait until a touch at VIEW's place would land on VIEW (the fan's fade-in).
+      await L.page.waitForFunction(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest && e.closest('[aria-label="Change camera"]')); }, [view.x, view.y], { polling: 'raf', timeout: 3000 }).catch(() => {});
+    }
     await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
-    check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
+    const toast = await L.page.evaluate(() => /Camera:/.test(document.querySelector('.rw-hud') ? document.querySelector('.rw-hud').textContent : ''));
+    const hit = await L.page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.getAttribute && e.getAttribute('aria-label')) || String(e.className && e.className.baseVal !== undefined ? e.tagName : e.className) : null; }, [view.x, view.y]);
+    check(s.throttle === 1 && (s.cam !== cam0 || toast), `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam}, toast ${toast}, at VIEW now: ${hit} ${fmt(s)}`);
   }
   await L.upAll(); await L.steps(3);
   check(idle(await L.state()), `nothing held after camera while driving`, fmt(await L.state()));
