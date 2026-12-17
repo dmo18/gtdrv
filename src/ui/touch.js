@@ -4,7 +4,7 @@
 // HUD modes (setHudMode, settings.hud): 'minimal' (default) keeps the
 // primary controls on screen (steering, pedals/thrust, FIRE, LOCK, ENTER,
 // EXIT, pause), draws them a little smaller and dimmer while untouched, and
-// folds the secondary ones (VIEW, HORN, HAND, SWAP, RELOAD, RUN, MAP) into
+// folds the secondary ones (VIEW, HORN, SWAP, RELOAD, RUN, MAP) into
 // one round "more" button that fans them out for a few seconds. 'full'
 // shows everything un-collapsed. docs/UI.md has the layout rules.
 //
@@ -883,10 +883,11 @@ export function createTouchControls(root, input, opts = {}) {
 
   // ----- secondary: folded into the fan -----
   const armed = () => shown.show !== false;
-  // Handbrake: above BRAKE at the Large HUD size; at Small and Medium the first cell of the fan (0.49.0,
-  // owner: the buttons took over the screen). Held, it keeps the fan open; HUD Full shows it with the rest.
-  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', fold: true, label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
-    press() { src.handbrake = true; }, release() { src.handbrake = false; }, keepFan: true });
+  // Handbrake: its own slot above BRAKE at every HUD size, in reach of the right thumb while it holds GAS
+  // (owner, overnight redesign P0: "essential driving controls, including the handbrake, have been moved out
+  // of immediate reach". 0.49.0 had folded it into the fan at Small and Medium).
+  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
+    press() { src.handbrake = true; }, release() { src.handbrake = false; } });
   // BOOST (turbo, planing surge, afterburner, heli surge): hold. Its own slot
   // above MORE (docs/REVAMP.md 6.12). GARAGE and TALK take this cell while they
   // are offered, so BOOST hides then.
@@ -1148,6 +1149,10 @@ export function createTouchControls(root, input, opts = {}) {
       }
       const weak = !!c.weak;
       if (weak !== extraWeak) { extraWeak = weak; extraAct.el.classList.toggle('rw-weak', weak); extraAct.el.setAttribute('aria-disabled', String(weak)); }
+    },
+    // Button opacity (Settings > Controls, 0.4 to 1): untouched controls are drawn this see-through.
+    setOpacity(v) {
+      layer.style.setProperty('--rw-ctl-op', String(Number.isFinite(v) ? Math.max(0.4, Math.min(1, v)) : 1));
     },
     setLeftHanded(v) {
       const next = !!v;

@@ -57,6 +57,7 @@ export function createEconomy(game, storage) {
     }
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
+    if (game.touch && game.touch.setOpacity) game.touch.setOpacity(Number.isFinite(s.controlOpacity) ? s.controlOpacity : 1);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     applyAccess(s, typeof document !== 'undefined' ? document.documentElement : null, game);
     if (game.radio && game.radio.sync) game.radio.sync();

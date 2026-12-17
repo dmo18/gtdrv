@@ -205,7 +205,7 @@ const CSS = `
 .rw-extra.rw-spare { display: none; }
 .rw-slot { width: var(--ew); height: var(--ew); }
 /* HAND (car, boat), SWAP (foot): above BRAKE. RUN (foot): the BRAKE rect. */
-.rw-slot-hand { --x: 100px; --y: 108px; width: var(--ew); height: var(--ew); }
+.rw-slot-hand { --hand-x: 100px; --y: 108px; width: var(--ew); height: var(--ew); }
 /* BOOST: the cell above MORE (915x412: 843, 116; 780x360: 716, 88) */
 .rw-slot-boost { --x: var(--mx); --y: calc(var(--my) + 64px); width: var(--ew); height: var(--ew); }
 .rw-slot-boost .rw-face { border-color: rgba(255, 190, 90, 0.9); color: #ffe1b8; }
@@ -226,7 +226,7 @@ const CSS = `
 .rw-slot svg { width: 24px; height: 24px; }
 .rw-slot-gun, .rw-slot-cannon { --x: 180px; --y: 8px; width: var(--fw); height: var(--fw); }
 .rw-slot-msl, .rw-slot-coax { --x: calc(184px + var(--ew) + 8px); --y: 84px; }
-.rw-slot-bomb { --x: 100px; --y: 108px; }
+.rw-slot-bomb { --hand-x: 100px; --y: 108px; }
 .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 184px; --y: 84px; }
 /* SWAP while driving (car, boat): the LOCK rect above the drive-by FIRE. In a service vehicle EXTRA keeps
    that rect and SWAP moves 8 px above SIREN (beside the steering slot, mirrored with it). */
@@ -278,7 +278,7 @@ const CSS = `
   .rw-touch { --slot: 140px; --sgap: 16px; --sbtn: 66px; --mx: 8px; --my: 152px; --pw: 64px; --ph: 72px; --wsize: 136px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 12px); }
   .rw-exit, .rw-enter, .rw-mode-tank .rw-exit { --x: 8px; --y: 88px; }
-  .rw-slot-hand, .rw-slot-bomb { --x: 88px; --y: 88px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 88px; --y: 88px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 156px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 160px; --y: 80px; }
   .rw-touch { --sx: 164px; --sy: 58px; }
@@ -300,7 +300,7 @@ const CSS = `
 @media (max-height: 380px) and (max-width: 779px) {
   .rw-touch { --pw: 56px; --mx: 8px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 8px); }
-  .rw-slot-hand, .rw-slot-bomb { --x: 72px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 72px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 136px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 144px; }
   .rw-slot-msl, .rw-slot-coax { --x: calc(144px + var(--ew) + 8px); }
@@ -323,7 +323,7 @@ const CSS = `
   .rw-stick .rw-knob { margin: -23px 0 0 -23px; width: 46px; height: 46px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 8px); }
   .rw-exit, .rw-enter, .rw-mode-tank .rw-exit { --x: 8px; --y: 72px; }
-  .rw-slot-hand, .rw-slot-bomb { --x: 72px; --y: 72px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 72px; --y: 72px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 136px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 136px; --y: 72px; }
   .rw-slot-msl, .rw-slot-coax { --x: 200px; --y: 8px; width: 48px; height: 48px; }
@@ -337,6 +337,17 @@ const CSS = `
   /* left-handed in a service vehicle the SWAP cell above SIREN would sit under that fan: SWAP waits */
   .rw-lefty.rw-extra-on .rw-slot-cswap { display: none; }
 }
+
+/* Button opacity (Settings > Controls): untouched faces and the steering widget; a held button shows in full. */
+.rw-touch .rw-btn:not(.rw-down) .rw-face, .rw-touch .rw-wheel-rot, .rw-touch .rw-stick, .rw-touch .rw-pad { filter: opacity(var(--rw-ctl-op, 1)); }
+
+/* EXIT and the HAND slot above the pedals keep 12 screen px from them, and HAND 12 px from EXIT, at every
+   size and HUD zoom (the touch lab, QA: 7 to 11 px, so a thumb slipping off GAS could land on EXIT).
+   12px / --rw-hk is 12 screen px inside the zoomed touch layer. */
+.rw-touch .rw-exit, .rw-touch .rw-enter, .rw-touch.rw-mode-tank .rw-exit, .rw-touch .rw-slot-hand, .rw-touch .rw-slot-bomb {
+  --y: calc(8px + var(--ph) + 12px / var(--rw-hk, 1));
+}
+.rw-touch .rw-slot-hand, .rw-touch .rw-slot-bomb { --x: max(var(--hand-x, 0px), calc(8px + var(--ew) + 12px / var(--rw-hk, 1))); }
 
 /* weapon wheel: hold SWAP, drag, lift. A 216 px ring placed at the SWAP
    button by touch.js (kept off FIRE and pause). Never takes touches. */
