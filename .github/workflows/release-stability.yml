@@ -1,11 +1,12 @@
 name: Release stability
+# Runs after a successful publish on the default branch (P2 after P0), so the
+# hour-long soak never holds a runner the publish run is waiting for.
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ['Check and publish']
+    types: [completed]
     branches: ['ccr-ab955321-f0bcru']
-    paths:
-      - android/native/version.properties
-      - .github/workflows/release-stability.yml
 permissions:
   contents: read
 # Superseded runs on the same branch or PR are cancelled to free runners;
@@ -15,6 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
 jobs:
   verify:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -23,6 +25,8 @@ jobs:
         suite: [offline, soak, dependencies]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
