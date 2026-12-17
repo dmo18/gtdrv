@@ -220,6 +220,8 @@ async function runAction(sess, a, seed) {
   const bearing = (a.pick % 360) * Math.PI / 180;
   const secs = a.secs;
   const stepN = async (n) => { ctx.steps += n; return step(page, n); };
+  // No key carried over from the last action (a held RESPAWN ignores the next press).
+  await page.evaluate(() => { const i = window.__rw && window.__rw.input; if (i && i.release) i.release('respawn'); }).catch(() => {});
   switch (a.id) {
     case 'drive': {
       await qa(page, 'ensureCar');
@@ -230,8 +232,11 @@ async function runAction(sess, a, seed) {
       // Stuck: held the throttle and did not move, even after the game's RESPAWN.
       const st = checkStuck(samples, 3);
       if (st) {
+        // Press and release, as a tap does: a held RESPAWN swallows every later press (Agent 6, run 50093797977).
         await page.evaluate(() => { window.__rw.input.press('respawn'); });
-        await stepN(30);
+        await stepN(2);
+        await page.evaluate(() => { window.__rw.input.release('respawn'); });
+        await stepN(28);
         await qa(page, 'hold', { throttle: 1 });
         const again = [];
         for (let s = 0; s < 3; s++) { const r = await stepN(60); if (r.veh) again.push({ x: r.veh.x, z: r.veh.z, throttle: 1 }); }
