@@ -766,13 +766,20 @@ async function gallery() {
     out.frame.low = await qa(page, 'drawCost', 0.75);
     out.frame.normal = await qa(page, 'drawCost', 1);
     // Normal third-person driving: 4 s of gas on the street, the game's own chase camera.
-    await qa(page, 'pedal', 1, 0, 0, 4);
-    const f1 = await shot(page, 'gallery-drive');
-    if (f1) out.shots.push({ name: 'drive', file: f1 });
-    await qa(page, 'stop');
-    let view = null;
-    for (let i = 0; i < 8 && view !== 'Cockpit'; i++) view = (await qa(page, 'cameraCycle')).view;
-    if (view === 'Cockpit') { const f2 = await shot(page, 'gallery-firstperson'); if (f2) out.shots.push({ name: 'firstperson', file: f2 }); }
+    // Each step notes its own failure in gallery.json so a missing view is explained.
+    out.errors = [];
+    try {
+      await qa(page, 'pedal', 1, 0, 0, 4);
+      const f1 = await qa(page, 'frameShot');
+      if (f1) await save('drive', f1); else out.errors.push('drive: no frame');
+      await qa(page, 'stop');
+    } catch (e) { out.errors.push('drive: ' + String(e).slice(0, 200)); }
+    try {
+      let view = null;
+      for (let i = 0; i < 8 && view !== 'Cockpit'; i++) view = (await qa(page, 'cameraCycle')).view;
+      const f2 = view === 'Cockpit' ? await qa(page, 'frameShot') : null;
+      if (f2) await save('firstperson', f2); else out.errors.push('firstperson: view ' + view);
+    } catch (e) { out.errors.push('firstperson: ' + String(e).slice(0, 200)); }
     coverage.push({ seed: 0, kind: 'gallery', id: out.spec, reached: true, reacted: !out.audit.issues || out.audit.issues.length === 0, used: true,
       note: `${out.shots.length} pictures; car ${JSON.stringify(out.cost)}; frame Low ${JSON.stringify(out.frame.low)} Normal ${JSON.stringify(out.frame.normal)}; audit issues ${JSON.stringify(out.audit.issues || [])}` });
   } catch (e) { notes.push('gallery: ' + String(e).slice(0, 200)); }

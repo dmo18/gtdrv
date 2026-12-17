@@ -447,6 +447,13 @@
     // A close top-down picture of the player's car (nose up), as a JPEG data
     // URL: rendered with a copy of the game camera, right after, so the
     // picture is read before the next frame clears it. Roof evidence.
+    // The game's own camera this frame, as a JPEG (no page screenshot: faster and steady on SwiftShader CI).
+    frameShot() {
+      if (!g.renderer || !g.camera) return null;
+      g.draw(1, 1 / 60);
+      g.renderer.render(g.scene, g.camera);
+      return g.renderer.domElement.toDataURL('image/jpeg', 0.88);
+    },
     topView(height = 7, fov = 42) {
       const v = g.player.vehicle;
       if (!v || !g.renderer || !g.camera) return null;
