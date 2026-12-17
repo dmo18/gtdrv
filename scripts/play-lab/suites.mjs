@@ -301,7 +301,13 @@ export const CHECKS = {
       // Arrive and settle at the start first: the run itself is what is measured.
       v.x = v.px = x0;
       v.z = v.pz = z;
+      const built0 = s.stats.built, ms0 = s.stats.buildMs || 0;
       for (let i = 0; i < 90; i++) g.draw(1, 1 / 30);
+      // Why a run fails on a slow emulator: the start tile's state after settling and the build effort.
+      const t0 = s.tiles[s.tileOf(v.x, v.z)];
+      const settle = { tile: t0 ? { group: !!t0.group, shown: !!t0.shown } : null, built: s.stats.built - built0,
+        buildMs: Math.round((s.stats.buildMs || 0) - ms0), worstSliceMs: +(s.stats.worstSliceMs || 0).toFixed(1), busy: !!s.stats.busy };
+      let atGap = null;
       for (let i = 0; i < 180; i++) {
         v.x = v.px = Math.min(b.x1 - 200, x0 + i * 80 / 30);
         v.z = v.pz = z;
@@ -312,10 +318,13 @@ export const CHECKS = {
         frames++;
         if (s.stats.hold) held++;
         const t = s.tiles[s.tileOf(v.x, v.z)];
-        if (!t || !t.group || !t.shown) { gaps++; if (firstGap < 0) firstGap = i; }
+        if (!t || !t.group || !t.shown) {
+          gaps++;
+          if (firstGap < 0) { firstGap = i; atGap = { x: Math.round(v.x), tile: t ? { group: !!t.group, shown: !!t.shown } : null, built: s.stats.built - built0 }; }
+        }
       }
       v.speed = 0;
-      return { ok: frames === 180 && held === 0 && gaps === 0, data: { frames, held, gaps, firstGap, speed: 80, from: Math.round(x0) } };
+      return { ok: frames === 180 && held === 0 && gaps === 0, data: { frames, held, gaps, firstGap, speed: 80, from: Math.round(x0), settle, atGap, builtRun: s.stats.built - built0 } };
     });
   },
 
