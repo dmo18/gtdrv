@@ -22,7 +22,7 @@ import { BOAT_SPECS } from '../src/entities/boat.js';
 import { AIRCRAFT_SPECS } from '../src/entities/aircraft.js';
 import { STORY_OUTFITS, OUTFITS, outfitOf, outfitLook, wornOutfit, panelView, carDeal, outfitDeal, nextOutfit, shopItems } from '../src/core/shopstock.js';
 import { GRANT_ONLY, PRICES, FREE, START_POINTS, defaultWallet, sanitizeWallet, balance, owns, grantOwned, ownable, buy, BUY_UNKNOWN, BUY_OWNED } from '../src/core/wallet.js';
-import { PAINTS, STORY_PAINTS, STORY_OPENS, FINISHES, WHEELS, unlocked, sanitizeLook, paintRgb, VARGA_CODE, BIGTIDE_CODE, codeRgb, codeFinish, codeDecal } from '../src/core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, LOOK_SIZE, STORY_OPENS, FINISHES, WHEELS, unlocked, sanitizeLook, paintRgb, VARGA_CODE, BIGTIDE_CODE, codeRgb, codeFinish, codeDecal } from '../src/core/custom.js';
 import { nextZoom, zoomRect, ZOOMS, ZOOM_TOP } from '../src/core/photo.js';
 import { HOUSES, HOUSE_BY_ID, housePlaces, houseLines, HIDEOUT_R } from '../src/world/safehouses.js';
 import { resolveLook } from '../src/render/personmesh.js';
@@ -173,13 +173,15 @@ test('looks: the two paint codes, story paints and opened options in Customize',
   const i = PAINTS.length;
   assert.ok(!unlocked('paint', i, 99, 99) && !unlocked('paint', i, 0, 0, none) && unlocked('paint', i, 0, 0, (id) => id === 'look-varga'));
   assert.ok(!unlocked('paint', i + 1, 0, 0, (id) => id === 'look-varga') && unlocked('paint', i + 1, 0, 0, (id) => id === 'car-bigtide'));
-  assert.ok(!unlocked('paint', i + 2, 0, 0, all));
+  // The brand paints follow the story paints and are open to everyone; nothing past them.
+  assert.ok(unlocked('paint', i + 2, 0, 0, none) && paintRgb(i + 2) === BRAND_PAINTS[0][1]);
+  assert.ok(!unlocked('paint', LOOK_SIZE.paint, 0, 0, all));
   assert.ok(!unlocked('finish', 5, 0, 0, none) && unlocked('finish', 5, 0, 0, (id) => id === 'look-chrome') && unlocked('finish', 5, 15, 0));
   assert.ok(!unlocked('wheels', 5, 0, 0, none) && unlocked('wheels', 5, 0, 0, (id) => id === 'look-goldwheels') && WHEELS[5][0] === 'Gold');
   assert.ok(!unlocked('finish', 6, 0, 0, all), 'Candy stays a medal unlock');
   assert.equal(sanitizeLook({ paint: i + 1 }).paint, i + 1, 'a saved story paint reads back');
-  assert.equal(sanitizeLook({ paint: i + 2 }).paint, -1);
-  assert.deepEqual([paintRgb(-1), paintRgb(0), paintRgb(i), paintRgb(i + 2)], [-1, PAINTS[0][1], STORY_PAINTS[0][1], -1]);
+  assert.equal(sanitizeLook({ paint: LOOK_SIZE.paint }).paint, -1);
+  assert.deepEqual([paintRgb(-1), paintRgb(0), paintRgb(i), paintRgb(LOOK_SIZE.paint)], [-1, PAINTS[0][1], STORY_PAINTS[0][1], -1]);
 });
 
 test('camera zoom: 3 steps, 5 with the D1 reward', () => {

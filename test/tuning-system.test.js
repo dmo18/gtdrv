@@ -3,6 +3,7 @@
 // fits parts through the wallet, previews a kit without fitting it, keeps
 // the pause, and the save keeps it.
 import test from 'node:test';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, BRAND_BASE, paintName } from '../src/core/custom.js';
 import assert from 'node:assert/strict';
 import { createTuning } from '../src/systems/tuning.js';
 import { createCustom } from '../src/systems/custom.js';
@@ -118,6 +119,14 @@ test('tuning system: buy a level, the physics and the save follow; the preview s
   game.tuning.setDraft(3);
   assert.equal(game.custom.lookFor('sedan').paint, 2);
   assert.equal(game.wallet.balance, b1);
+  // A brand paint is free and named; a story paint has a name too (the
+  // screen read PAINTS[i] and broke on one).
+  game.tuning.setDraft(BRAND_BASE + 1);
+  assert.equal(game.custom.lookFor('sedan').paint, BRAND_BASE);
+  assert.equal(game.tuning.view().detail.state, 'Fitted: ' + BRAND_PAINTS[0][0]);
+  assert.ok(game.tuning.view().detail.options[PAINTS.length + 1].locked, 'a story paint not handed over is locked');
+  assert.equal(paintName(PAINTS.length), STORY_PAINTS[0][0], 'a story paint has a name (the screen read PAINTS[16] and broke)');
+  game.tuning.setDraft(3);
   game.tuning.pick('wheels');
   assert.ok(game.tuning.view().detail.options.some((o) => o.locked), 'the medal wheel stays locked');
 });
