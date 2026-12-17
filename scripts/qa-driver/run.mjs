@@ -54,10 +54,12 @@ const t0 = Date.now();
 const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
 
 await mkdir(join(OUT, 'shots'), { recursive: true });
-if (!flag('no-build')) await buildGame({ minify: false, prod: true }); // production rules (map guard, service worker), readable stacks
-const server = await serve(0);
+// --url: drive a published build as players get it (the live site after each publish), no local build.
+const LIVE = opt('url', '');
+if (!LIVE && !flag('no-build')) await buildGame({ minify: false, prod: true }); // production rules (map guard, service worker), readable stacks
+const server = LIVE ? null : await serve(0);
 // ?pwa: the service worker registers under automation too (src/pwa.js), so offline reloads are real.
-const base = `http://127.0.0.1:${server.address().port}/?pwa`;
+const base = LIVE ? LIVE + (LIVE.includes('?') ? '&' : '?') + 'pwa' : `http://127.0.0.1:${server.address().port}/?pwa`;
 const pageJs = await readFile(new URL('./page.js', import.meta.url), 'utf8');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
@@ -812,7 +814,7 @@ async function probes() {
     // player's address is not loopback (developer builds on 127.0.0.1 may
     // open them), so this probe reaches the same server as qa-player.test.
     const remote = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--host-resolver-rules=MAP qa-player.test 127.0.0.1'] });
-    const far = `http://qa-player.test:${server.address().port}/`;
+    const far = LIVE ? LIVE.split('?')[0] : `http://qa-player.test:${server.address().port}/`;
     for (const q of ['?map=miami-downtown', '?map=miami-west', '?region=miami-north', '?map=island']) {
       const sess = await newSession(remote);
       try {
@@ -1013,7 +1015,7 @@ async function runSeed(seed) {
 if (PROBES !== 'none') await probes();
 for (const seed of SEEDS) await runSeed(seed);
 await browser.close();
-server.close();
+if (server) server.close();
 
 const defects = deduplicate(failures.filter((x) => !x.triage));
 const triage = deduplicate(failures.filter((x) => x.triage));
