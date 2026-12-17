@@ -281,7 +281,21 @@
     }
     // On foot: a car is put beside the player and entered with ENTER (the normal path).
     if (p.vehicle) { pressEnter(); step(30); }
-    const v = g.debug.spawnCar(spec || 'sedan', p.x + Math.cos(p.heading || 0) * 5, p.z + Math.sin(p.heading || 0) * 5, p.heading || 0);
+    // debug.spawnCar places exactly where told: pick a clear spot (ahead, behind, either side) so the lab
+    // never puts a car inside a building slot itself (Agent 6, run 50085863321), else a rescue spot.
+    const h0 = p.heading || 0;
+    let sx = NaN, sz = NaN;
+    for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      const x = p.x + Math.cos(h0 + a) * 5, z = p.z + Math.sin(h0 + a) * 5;
+      if (!buildingAt(x, z, 0) && !g.collision.resolveCircle(x, z, 1.2, 0).hit) { sx = x; sz = z; break; }
+    }
+    if (!Number.isFinite(sx)) {
+      const out = { x: p.x, z: p.z };
+      if (g.findRescueSpot) g.findRescueSpot(p.x, p.z, out);
+      sx = out.x; sz = out.z;
+      harness.push('no clear spot beside the player for a car; used a rescue spot');
+    }
+    const v = g.debug.spawnCar(spec || 'sedan', sx, sz, h0);
     v.home = null;
     step(5);
     walkInto(v);
