@@ -84,7 +84,13 @@ export async function gateDesign(id) {
     // glass against the cab roof over the side-glass x range.
     let gx0 = Infinity, gx1 = -Infinity, cabTop = 0;
     forTris(glass, (c, n) => { if (Math.abs(n[2]) > 0.6) { gLo = Math.min(gLo, c[1]); gx0 = Math.min(gx0, c[0]); gx1 = Math.max(gx1, c[0]); } });
-    forVerts(body.position, (x, y) => { if (x >= gx0 && x <= gx1 && y > cabTop) cabTop = y; });
+    // Highest body triangle overlapping that x range (a rounded cab may
+    // have vertices only near its ends).
+    const bp0 = body.position;
+    for (let o = 0; o < bp0.length; o += 9) {
+      const x0 = Math.min(bp0[o], bp0[o + 3], bp0[o + 6]), x1 = Math.max(bp0[o], bp0[o + 3], bp0[o + 6]);
+      if (x1 >= gx0 && x0 <= gx1) cabTop = Math.max(cabTop, bp0[o + 1], bp0[o + 4], bp0[o + 7]);
+    }
     M.gh_h = Number.isFinite(gLo) && cabTop > gLo ? r3((cabTop - gLo) / cabTop) : null;
   } else {
     forTris(glass, (c, n) => { if (Math.abs(n[2]) > 0.6 && Math.abs(c[0]) < L * 0.25 && c[1] < gLo) gLo = c[1]; });
@@ -122,7 +128,9 @@ export async function gateDesign(id) {
   M.floating = float.length;
   for (const f of float.slice(0, 5)) (typeof f.gap === 'number' && f.gap < 0.05 ? warn : fail)('attachment', `${f.what} ${f.gap} m from the body at x ${f.x}, y ${f.y}`);
   // Required features.
-  const claims = new Set(mod.FEATURES || []);
+  // FEATURES: an array of names or an object of flags ({ box: true }).
+  const F0 = mod.FEATURES || [];
+  const claims = new Set(Array.isArray(F0) ? F0 : Object.keys(F0).filter((k) => F0[k]));
   const have = {
     headLamps: lamps.position.some((v, i) => i % 3 === 0 && v > bb.mx[0] - 0.45),
     tailLamps: lamps.position.some((v, i) => i % 3 === 0 && v < bb.mn[0] + 0.45),
@@ -240,6 +248,17 @@ export function floating(body, lamps) {
         if (dd < best) best = dd;
       }
       if (best < 0.03) break;
+    }
+    if (best >= 0.03 && c.P === bp) {
+      // The other way round too: body vertices against this part's triangles
+      // (a sparse part resting on a dense body, e.g. a bumper on frame rails).
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const v of c.vs) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], bp[v * 3 + k] - 0.03); hi[k] = Math.max(hi[k], bp[v * 3 + k] + 0.03); }
+      for (let i = 0; i < bp.length / 3 && best >= 0.03; i++) {
+        const x = bp[i * 3], y = bp[i * 3 + 1], z = bp[i * 3 + 2];
+        if (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2] || owner.get(i) === ci) continue;
+        for (let k = 0; k < c.vs.length; k += 3) { const dd = pointTri(x, y, z, bp, c.vs[k] * 3); if (dd < best) best = dd; }
+      }
     }
     if (best >= 0.03) {
       const v = c.vs[0];
