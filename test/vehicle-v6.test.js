@@ -62,3 +62,25 @@ test('V6 Baywood Grand: lamps sit on the body ends (head at the front, tail at t
   for (let i = 0; i < P.length; i += 3) { if (P[i] > 1.8) head++; else if (P[i] < -1.8) tail++; else assert.fail('lamp vertex at x ' + P[i]); }
   assert.ok(head > 0 && tail > 0);
 });
+
+test('V6 gates: the approved Baywood Grand passes, borrowed construction is rejected', async () => {
+  const { gateDesign } = await import('../scripts/vehicle-lab-v6/gates.mjs');
+  const ok = await gateDesign('baywood-grand');
+  assert.deepEqual(ok.fails, []);
+  const box = await gateDesign('stockman');
+  assert.ok(box.fails.some((f) => f.startsWith('construction:')), box.fails.join('; '));
+});
+
+test('V6 parts: primitives and wheels wind outward', async () => {
+  const { newPart, bevelBox, tube, disc, makeWheel } = await import('../scripts/vehicle-lab-v6/parts.mjs');
+  const p = newPart();
+  bevelBox(p, [0, 0.5, 0], [0.4, 0.3, 0.5], 0.04, 2);
+  tube(p, [0, 0, 0], [1, 0, 0], 0.05, 8, 3, undefined, false, true);
+  disc(p, [0, 1, 0], [0, 1, 0], 0.2, 12, 5);
+  const parts = { body: p };
+  for (const kind of ['alloy', 'steel', 'commercial']) parts[kind] = makeWheel({ r: 0.4, width: 0.25, kind });
+  for (const [name, r] of Object.entries(checks(parts))) {
+    assert.equal(r.flipped, 0, name);
+    assert.equal(r.nan, 0, name);
+  }
+});

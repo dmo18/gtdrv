@@ -4,5 +4,6 @@
 // chrome-framed grille and a full-width tail lamp bar.
 import { makeCar, BAYWOOD } from '../car.mjs';
 
+export const CATEGORY = 'sedan';
 export const P = BAYWOOD;
 export function build() { return makeCar(P).parts; }
