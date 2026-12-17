@@ -100,7 +100,9 @@ try {
     const box = await element.boundingBox();
     if (hold) {
       const { x, y } = await element.evaluate((button, inset) => {
-        const rect = button.getBoundingClientRect();
+        // Screen px even on a WebView before Chrome 128, which reports CSS-zoomed rects unzoomed (suites.mjs screenRect).
+        const sr = (el) => { const r = el.getBoundingClientRect(); const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;left:100px;top:0;width:100px;height:4px;zoom:0.5;visibility:hidden'; document.body.appendChild(pr); const legacy = pr.getBoundingClientRect().left > 75; pr.remove(); if (!legacy) return r; let k = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) k *= parseFloat(getComputedStyle(e).zoom) || 1; return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k, x: r.left * k, y: r.top * k }; };
+        const rect = sr(button);
         for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
           const cx = Math.min(innerWidth - 5, rect.left + rect.width * fraction);
           const cy = Math.min(innerHeight - 5, rect.top + rect.height * fraction);
@@ -134,7 +136,8 @@ try {
   async function nativeTap(selector) {
     clearAnr();
     const at = await page.locator(selector).filter({ visible: true }).first().evaluate((el, inset) => {
-      const r = el.getBoundingClientRect();
+      const sr = (el) => { const r = el.getBoundingClientRect(); const pr = document.createElement('div'); pr.style.cssText = 'position:fixed;left:100px;top:0;width:100px;height:4px;zoom:0.5;visibility:hidden'; document.body.appendChild(pr); const legacy = pr.getBoundingClientRect().left > 75; pr.remove(); if (!legacy) return r; let k = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) k *= parseFloat(getComputedStyle(e).zoom) || 1; return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k, x: r.left * k, y: r.top * k }; };
+      const r = sr(el);
       return { x: Math.round((r.left + r.width / 2 + inset.x) * devicePixelRatio), y: Math.round((r.top + r.height / 2 + inset.y) * devicePixelRatio) };
     }, await screenInset());
     adb('shell', 'input', 'tap', at.x, at.y);

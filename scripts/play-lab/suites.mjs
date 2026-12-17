@@ -10,6 +10,7 @@
 // profile that is missing any check of a suite it selected.
 import { inflateRawSync, crc32 } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
+import { PAINT_COLORS } from '../../src/world/garages.js';
 
 const MANIFEST = JSON.parse(await readFile(new URL('./checks.json', import.meta.url), 'utf8'));
 export const SUITES = MANIFEST.suites;
@@ -30,7 +31,23 @@ export function selectSuites(spec) {
 function installHelpers() {
   if (window.__lab) return;
   const g = window.__rw;
+  // Android System WebView before Chrome 128 reports getBoundingClientRect of a CSS-zoomed element
+  // (the HUD size zoom, styles.js --rw-hk) in unzoomed px, so a control looked about 11 % further
+  // right and down than it is drawn. Probe once and convert those rects to screen px.
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:100px;top:0;width:100px;height:4px;zoom:0.5;visibility:hidden';
+  document.body.appendChild(probe);
+  const legacyZoom = probe.getBoundingClientRect().left > 75;
+  probe.remove();
   const lab = {
+    legacyZoom,
+    screenRect(el) {
+      const r = el.getBoundingClientRect();
+      if (!legacyZoom) return r;
+      let k = 1;
+      for (let e = el; e && e.nodeType === 1; e = e.parentElement) k *= parseFloat(getComputedStyle(e).zoom) || 1;
+      return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k, right: r.right * k, bottom: r.bottom * k };
+    },
     // Keys go through the game's own keyboard listener (core/input.js), as a player's would.
     key(code, down) {
       document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
@@ -352,7 +369,7 @@ export const CHECKS = {
   },
 
   async 'garage stores and returns the same car and paint'({ page }) {
-    return inPage(page, () => {
+    return inPage(page, (garagePaints) => {
       const g = window.__rw, L = window.__lab;
       g.loop.stop();
       const ga = g.garages.list.find((x) => g.garages.open && x) || g.garages.list[0];
@@ -364,7 +381,8 @@ export const CHECKS = {
       const opened = g.garages.open();
       const spec = v.spec.id;
       // Repaint through the garage (a paint the car does not wear now), then store and take out.
-      const paint = (v.spec.colors || []).find((c) => c !== v.color);
+      // (a car with no factory colour list, like the 0.58.4 starter, takes the garage palette)
+      const paint = [...(v.spec.colors || []), ...garagePaints].find((c) => c !== v.color);
       const repainted = g.garages.repaint('arrived', paint);
       const stored = g.garages.store();
       L.steps(10);
@@ -377,7 +395,7 @@ export const CHECKS = {
         back.spec.id === spec && back.color === paint && repainted && repainted.ok !== false;
       return { ok, data: { garage: ga.name, offered, opened, paint, repainted: repainted && (repainted.ok ?? repainted), stored: stored.ok || stored.reason, out: out.ok || out.reason,
         spec, backSpec: back && back.spec.id, backColor: back && back.color } };
-    });
+    }, PAINT_COLORS);
   },
 
   async 'Coral Motors sells, charges and delivers the chosen paint'({ page }) {
@@ -785,14 +803,14 @@ async function firstMinute() {
     const el = [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null);
     if (!el) { bad.push(name + ': missing'); continue; }
     found++;
-    const b = el.getBoundingClientRect();
+    const b = window.__lab.screenRect(el);
     if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.left), Math.round(b.top), Math.round(b.width), innerWidth, innerHeight]));
     if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
     const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
     if (top && !el.contains(top) && !top.contains(el) && !(name === 'steering' && top.classList.contains('rw-stickzone'))) bad.push(name + ': covered by ' + (top.className || top.tagName));
   }
-  out.controls = { found, bad, viewport: [innerWidth, innerHeight] };
+  out.controls = { found, bad, viewport: [innerWidth, innerHeight], legacyZoom: window.__lab.legacyZoom };
   // The drive.
   g.loop.stop();
   const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, moveX: 0, moveY: 0 });
