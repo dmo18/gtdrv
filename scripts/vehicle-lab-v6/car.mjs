@@ -109,7 +109,9 @@ export function makeCar(P) {
   const bPillar = (x) => P.pillars.some(([a, b]) => x > a && x < b);
   function classify(f) {
     const x = f.c[0], b = f.band;
-    const paint = { part: 'body', cls: C.PAINT, color: PAINT };
+    let paint = { part: 'body', cls: C.PAINT, color: PAINT };
+    // Patrol livery: black nose, hood, tail and lower flanks; white doors and roof.
+    if (P.livery === 'patrol' && b >= 2 && b <= 14 && !(b >= 8 && x > WS0 - 0.2 && x < BL0 + 0.2) && !(x < P.seams[0] && x > P.seams[P.seams.length - 1] && b >= 3)) paint = { part: 'body', cls: 1, color: [0.03, 0.03, 0.035] };
     const lining = f.lifted > 0.99 || (f.lifted > 0 && f.n[1] < -0.2);
     if (b <= 1) return { part: 'body', cls: C.TRIM, color: UNDER };
     if (b === 2) return { part: 'body', cls: C.TRIM, color: lining ? UNDER : CLAD };
@@ -155,11 +157,26 @@ export function makeCar(P) {
   const yfs = shoulder(P.front[5]), yff = floorY(P.front[3] - 0.05);
   const yrs = shoulder(P.rear[5]), yrf = floorY(P.rear[3] + 0.035);
   const W = P.hw;
-  // Front: slim lamps with a light blade, a chrome-framed grille.
-  B.patch({ s: [fs(W - 0.025), fs(W * 0.53)], y: [yfs - 0.134, yfs - 0.042], band, off: 0.003, cls: C.TRIM, color: BLACK, nu: 14, nv: 2 });
-  B.patch({ s: [fs(W - 0.04), fs(W * 0.546)], y: [yfs - 0.108, yfs - 0.062], band, off: 0.006, cls: C.GLOW, color: WHITE, part: 'lamps', nu: 14, nv: 2 });
-  B.patch({ s: [fs(W - 0.045), fs(W * 0.54)], y: [yfs - 0.126, yfs - 0.119], band, off: 0.006, cls: C.GLOW, color: WHITE, part: 'lamps', nu: 14, nv: 1 });
-  const g0 = yff + 0.065, g1 = yfs - 0.132, gz = W * P.grille.z;
+  // Front lamps by family: 'blade' (slim lamp over a light blade), 'quad'
+  // (two round lamps a side in black bezels), 'projector' (one oval lamp a
+  // side over a blade), 'stack' (a tall upright unit). P.lampH stretches blades.
+  const lampOn = (z, y) => { const s = fs(z); const l = B.levelAtY(s, y, band); return { p: B.at(l, s), n: B.normalAt(l, s) }; };
+  const round = (z, y, r, rx) => {
+    const { p, n } = lampOn(z, y);
+    B.blob([p[0] - n[0] * 0.004, p[1], p[2]], [0.022, r + 0.012, r + 0.012], 0.7, C.TRIM, BLACK);
+    B.blob([p[0] + 0.004, p[1], p[2]], [0.02, r, rx || r], 0.75, C.GLOW, WHITE, 'lamps', true, 14, 6);
+  };
+  const lh = P.lampH || 0;
+  if (P.lamps === 'quad') {
+    const y = yfs - 0.09;
+    round(W * 0.76, y, 0.052); round(W * 0.56, y, 0.046);
+  } else {
+    B.patch({ s: [fs(W - 0.025), fs(W * 0.53)], y: [yfs - 0.134 - lh, yfs - 0.042], band, off: 0.003, cls: C.TRIM, color: BLACK, nu: 14, nv: 2 });
+    if (P.lamps === 'projector') round(W * 0.7, yfs - 0.088 - lh / 2, 0.046, 0.12);
+    else B.patch({ s: [fs(W - 0.04), fs(W * 0.546)], y: [yfs - 0.108 - lh, yfs - 0.062], band, off: 0.006, cls: C.GLOW, color: WHITE, part: 'lamps', nu: 14, nv: 2 });
+    B.patch({ s: [fs(W - 0.045), fs(W * 0.54)], y: [yfs - 0.126 - lh, yfs - 0.119 - lh], band, off: 0.006, cls: C.GLOW, color: WHITE, part: 'lamps', nu: 14, nv: 1 });
+  }
+  const g0 = yff + 0.065, g1 = yfs - (P.grille.top ?? 0.132 + lh), gz = W * P.grille.z;
   if (g1 - g0 > 0.08) {
     const gm = P.grille.chrome ? { cls: C.CHROME, color: CHROME } : { cls: C.TRIM, color: CLAD };
     B.patch({ s: [fs(gz, 4), 3], y: [g0, g1], band, off: 0.004, ...gm, nu: 10, nv: 4 });
@@ -213,6 +230,16 @@ export function makeCar(P) {
   });
   const sy = (x) => belt(x) - 0.02;
   if (BL1 - BL0 > 0.3) B.quad([BL0, sy(BL0), -0.8], [BL0, sy(BL0), 0.8], [BL0 + 0.35, sy(BL0 + 0.35), 0.8], [BL0 + 0.35, sy(BL0 + 0.35), -0.8], C.TRIM, LINING, 'body', false);
+  if (P.scoop) { // hood scoop with a black intake
+    const x = P.scoop, y = belt(x) + P.deck[0];
+    B.blob([x, y, 0], [0.34, 0.045, 0.24], 0.35, C.PAINT, PAINT, 'body', false);
+    B.blob([x + 0.3, y + 0.012, 0], [0.04, 0.025, 0.18], 0.3, C.TRIM, BLACK, 'body', false);
+  }
+  if (P.pushBar) { // patrol push bar ahead of the grille
+    const x = P.front[3] + 0.04, y0 = yff + 0.06;
+    B.blob([x, y0 + 0.16, 0], [0.035, 0.18, 0.34], 0.25, C.TRIM, BLACK, 'body', false);
+    B.blob([x + 0.02, y0 + 0.31, 0], [0.03, 0.025, 0.36], 0.3, C.TRIM, BLACK, 'body', false);
+  }
   if (P.lightbar) { // patrol roof bar: black base, red left, blue right (lit at night)
     const x = P.lightbar, y = roofC(x) + 0.035;
     B.blob([x, y - 0.012, 0], [0.13, 0.03, 0.56], 0.3, C.TRIM, BLACK, 'body', false);

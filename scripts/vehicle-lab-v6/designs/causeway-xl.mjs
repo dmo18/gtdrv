@@ -14,6 +14,6 @@ export const P = design({
   deck: [0.03, 0.01],
   pillars: [[-0.08, 0.02], [-1.22, -1.12]], seams: [1.24, 0.0, -1.2], handles: [[0.3, 0.46], [-0.75, -0.59]],
   mirror: 1.08, seats: [[-0.1, -0.36, 1.0], [-1.1, -1.36, 0.98]], cabinFloor: 0.58,
-  grille: { z: 0.5, bars: 3 }, tailBar: false,
+  grille: { z: 0.56, bars: 4 }, lamps: 'stack', lampH: 0.05, tailBar: false,
 });
 export function build() { return makeCar(P).parts; }

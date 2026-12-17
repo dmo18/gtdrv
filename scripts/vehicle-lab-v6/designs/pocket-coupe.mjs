@@ -12,6 +12,6 @@ export const P = design({
   roof: { top: 1.42, crown: 0.06, peak: -0.55, len: 0.7, z: 0.62 },
   pillars: [[-0.6, -0.5]], seams: [0.96, -0.52], handles: [[-0.45, -0.3]],
   mirror: 0.82, seats: [[-0.35, -0.61, 0.84], [-1.25, -1.48, 0.8]],
-  grille: { z: 0.42, bars: 2, chrome: false }, chromeWindow: false, tailBar: false,
+  grille: { z: 0.42, bars: 2, chrome: false }, lamps: 'projector', chromeWindow: false, tailBar: false,
 });
 export function build() { return makeCar(P).parts; }
