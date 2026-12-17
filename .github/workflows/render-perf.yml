@@ -31,14 +31,19 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Base tree
         run: |
           git worktree add ../base "origin/${{ github.base_ref || 'claude/project-thread-aw6maj' }}"
           ln -s "$PWD/node_modules" ../base/node_modules
       - name: Base drive
-        run: node scripts/perf-phonecheck.mjs --root ../base --passes 3 --quiet --out base.json | tail -12
+        run: |
+          set -o pipefail
+          node scripts/perf-phonecheck.mjs --root ../base --passes 3 --quiet --out base.json | tail -12
       - name: This change
-        run: node scripts/perf-phonecheck.mjs --passes 3 --quiet --out head.json | tail -12
+        run: |
+          set -o pipefail
+          node scripts/perf-phonecheck.mjs --passes 3 --quiet --out head.json | tail -12
       - name: Table
         if: always()
         run: node scripts/render-perf/compare.mjs base.json head.json | tee -a "$GITHUB_STEP_SUMMARY"
