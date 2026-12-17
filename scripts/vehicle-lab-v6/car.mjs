@@ -31,6 +31,13 @@ export function design(over, base = BAYWOOD) {
 export function makeCar(P) {
   const [WS0, WS1] = P.ws, [BL1, BL0] = P.bl, XS = P.xs;
   const hw = (x) => P.hw - P.waist * Math.exp(-(((x + 0.1) / 0.8) ** 2));
+  // Stance (P.flare): the flanks between and beyond the wheels step in by
+  // flare while a flat-topped fender blister over each wheel keeps the full
+  // width, and the belt and greenhouse sit on the narrower body.
+  const FL = P.flare || 0;
+  const blister = (x) => Math.max(...[P.axle, -P.axle].map((ax) => Math.exp(-(((x - ax) / (P.archR * 1.5)) ** 2))));
+  const hwL = (x, k = 1) => hw(x) - FL * (1 - k * blister(x));
+  const hwU = (x) => hw(x) - FL;
   const xc = WS0 + 0.01, xt = BL0 - 0.05;
   function belt(x) {
     const b = P.belt;
@@ -38,13 +45,13 @@ export function makeCar(P) {
     if (x < xt) return b.cowl + b.rise - b.tail * smooth(xt, xt - b.tailLen, x);
     return b.cowl + b.rise * (xc - x) / (xc - xt);
   }
-  const shoulder = (x) => belt(x) - P.shoulderDrop;
+  const shoulder = (x) => belt(x) - P.shoulderDrop + (P.hipRise || 0) * blister(x);
   const F = P.floor;
   const floorY = (x) => F.y + F.front * smooth(F.frontAt[0], F.frontAt[1], x) + F.rear * smooth(F.rearAt[0], F.rearAt[1], x);
   const R = P.roof;
   const roofC = (x) => R.top - R.crown * ((x - R.peak) / R.len) ** 2;
   const yB = (x) => belt(x) + 0.006;
-  const zB = (x) => hw(x) - 0.09;
+  const zB = (x) => hwU(x) - 0.09;
   const deckTop = (x) => belt(x) + (x > 0 ? P.deck[0] : P.deck[1]);
   const roofZ = (x) => R.z - R.zTaper * smooth(BL1 + 0.75, BL1, x);
   function topC(x) {
@@ -79,13 +86,13 @@ export function makeCar(P) {
   const lv = (fn, ends, flags = {}) => ({ y: (x) => fn(x).y, z: (x) => fn(x).z, ...ends, ...flags });
   const LEVELS = [
     lv((x) => ({ y: floorY(x), z: 0 }), T(0, 2.2), { arch: true }),
-    lv((x) => ({ y: floorY(x), z: hw(x) - 0.16 }), T(0, 2.2), { arch: true }),
-    lv((x) => ({ y: floorY(x) + 0.03, z: hw(x) - 0.055 }), T(1, 2.3), { arch: true }),
-    lv((x) => ({ y: floorY(x) + P.rocker, z: hw(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
-    lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hw(x) - 0.003 }), T(3), { arch: true, lip: true }),
-    lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hw(x) + 0.004 }), T(4), { arch: true, lip: true }),
-    lv((x) => ({ y: shoulder(x), z: hw(x) + 0.006 }), T(5), { lip: true, hard: true }),
-    lv((x) => ({ y: belt(x) - 0.004, z: hw(x) - 0.048 }), T(6), { hard: true }),
+    lv((x) => ({ y: floorY(x), z: hwL(x, 0.6) - 0.16 }), T(0, 2.2), { arch: true }),
+    lv((x) => ({ y: floorY(x) + 0.03, z: hwL(x, 0.8) - 0.055 }), T(1, 2.3), { arch: true }),
+    lv((x) => ({ y: floorY(x) + P.rocker, z: hwL(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
+    lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hwL(x) - 0.003 }), T(3), { arch: true, lip: true }),
+    lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hwL(x) + 0.004 }), T(4), { arch: true, lip: true }),
+    lv((x) => ({ y: shoulder(x), z: hwL(x, 0.75) + 0.006 }), T(5), { lip: true, hard: true }),
+    lv((x) => ({ y: belt(x) - 0.004, z: hwU(x) - 0.048 }), T(6), { hard: true }),
     lv((x) => ({ y: yB(x), z: zB(x) }), T(7), { hard: true }),
     lv(glassLevel((h) => Math.min(0.022, 0.12 * h) / h), T(7), { hard: true }),
     lv(glassLevel(() => 0.5, true), T(7)),
@@ -104,6 +111,7 @@ export function makeCar(P) {
   const C = { PAINT: 0, TRIM: 2, CHROME: 3, GLASS: 4, PLATE: 7, GLOW: 8 };
   const frame = P.chromeWindow ? { cls: C.CHROME, color: CHROME } : { cls: C.TRIM, color: BLACK };
 
+  P = { ...P, axles: [P.axle, -P.axle] };
   const DLO = P.dlo || [BL1, WS0];
   const dlo = (x) => x > DLO[0] && x < DLO[1];
   const bPillar = (x) => P.pillars.some(([a, b]) => x > a && x < b);
@@ -114,6 +122,8 @@ export function makeCar(P) {
     if (P.livery === 'patrol' && b >= 2 && b <= 14 && !(b >= 8 && x > WS0 - 0.2 && x < BL0 + 0.2) && !(x < P.seams[0] && x > P.seams[P.seams.length - 1] && b >= 3)) paint = { part: 'body', cls: 1, color: [0.03, 0.03, 0.035] };
     const lining = f.lifted > 0.99 || (f.lifted > 0 && f.n[1] < -0.2);
     if (b <= 1) return { part: 'body', cls: C.TRIM, color: UNDER };
+    // Rugged arch cladding (SUVs): a black band round each arch on the flank.
+    if (P.archTrim && b >= 2 && b <= 6 && !lining && f.c[1] > P.wr * 0.45 && P.axles.some((ax) => { const d = Math.hypot(x - ax, f.c[1] - P.wr); return d < P.archR + 0.075; })) return { part: 'body', cls: C.TRIM, color: CLAD };
     if (b === 2) return { part: 'body', cls: C.TRIM, color: lining ? UNDER : CLAD };
     if (b <= 6) return lining ? { part: 'body', cls: C.TRIM, color: UNDER } : paint;
     if (b === 7 || b === 12) return paint;
@@ -156,7 +166,7 @@ export function makeCar(P) {
   const fs = (z, l = 5) => B.sAtZ(z, l, true), rs = (z, l = 6) => B.sAtZ(z, l, false);
   const yfs = shoulder(P.front[5]), yff = floorY(P.front[3] - 0.05);
   const yrs = shoulder(P.rear[5]), yrf = floorY(P.rear[3] + 0.035);
-  const W = P.hw;
+  const W = P.hw - FL;
   // Front lamps by family: 'blade' (slim lamp over a light blade), 'quad'
   // (two round lamps a side in black bezels), 'projector' (one oval lamp a
   // side over a blade), 'stack' (a tall upright unit). P.lampH stretches blades.
@@ -167,6 +177,7 @@ export function makeCar(P) {
     B.blob([p[0] + 0.004, p[1], p[2]], [0.02, r, rx || r], 0.75, C.GLOW, WHITE, 'lamps', true, 14, 6);
   };
   const lh = P.lampH || 0;
+  if (P.lampBar) B.patch({ s: [fs(W - 0.05), 3], y: [yfs - 0.05, yfs - 0.036], band, off: 0.007, cls: C.GLOW, color: WHITE, part: 'lamps', nu: 20, nv: 1 });
   if (P.lamps === 'quad') {
     const y = yfs - 0.09;
     round(W * 0.76, y, 0.052); round(W * 0.56, y, 0.046);
@@ -197,8 +208,11 @@ export function makeCar(P) {
     const s = B.sAtZ(W * 0.595, 2, false);
     const yx = yrf - 0.045;
     const p = B.at(B.levelAtY(s, yx + 0.01, [0, 4]), s);
-    B.blob([p[0] + 0.02, yx, W * 0.595], [0.05, 0.03, 0.075], 0.35, C.CHROME, CHROME);
-    B.blob([p[0] + 0.014, yx, W * 0.595], [0.05, 0.02, 0.06], 0.4, C.TRIM, BLACK);
+    for (let k = 0; k < (P.exhausts || 1); k++) { // twin tips step inward
+      const z = W * 0.595 - k * 0.15;
+      B.blob([p[0] + 0.02, yx, z], [0.05, 0.03, 0.06], 0.35, C.CHROME, CHROME);
+      B.blob([p[0] + 0.014, yx, z], [0.05, 0.02, 0.045], 0.4, C.TRIM, BLACK);
+    }
   }
   // Seams (doors stop at an arch), hood and deck shut lines, handles.
   for (const x of P.seams) {
@@ -230,15 +244,24 @@ export function makeCar(P) {
   });
   const sy = (x) => belt(x) - 0.02;
   if (BL1 - BL0 > 0.3) B.quad([BL0, sy(BL0), -0.8], [BL0, sy(BL0), 0.8], [BL0 + 0.35, sy(BL0 + 0.35), 0.8], [BL0 + 0.35, sy(BL0 + 0.35), -0.8], C.TRIM, LINING, 'body', false);
+  if (P.spoiler) { // 'lip': a ducktail on the deck edge; 'wing': a black wing on two stalks
+    const xe = P.rear[7], x = xe + (P.spoiler === 'wing' ? 0.28 : 0.1), y = belt(x) + P.deck[1];
+    if (P.spoiler === 'lip') B.blob([x, y + 0.012, 0], [0.09, 0.022, W * 0.82], 0.3, C.PAINT, PAINT, 'body', false);
+    else {
+      B.blob([x, y + 0.06, W * 0.55], [0.035, 0.06, 0.012], 0.4, C.TRIM, BLACK);
+      B.blob([x - 0.02, y + 0.125, 0], [0.13, 0.016, W * 0.88], 0.3, C.TRIM, BLACK, 'body', false);
+    }
+  }
   if (P.scoop) { // hood scoop with a black intake
     const x = P.scoop, y = belt(x) + P.deck[0];
     B.blob([x, y, 0], [0.34, 0.045, 0.24], 0.35, C.PAINT, PAINT, 'body', false);
     B.blob([x + 0.3, y + 0.012, 0], [0.04, 0.025, 0.18], 0.3, C.TRIM, BLACK, 'body', false);
   }
   if (P.pushBar) { // patrol push bar ahead of the grille
-    const x = P.front[3] + 0.04, y0 = yff + 0.06;
-    B.blob([x, y0 + 0.16, 0], [0.035, 0.18, 0.34], 0.25, C.TRIM, BLACK, 'body', false);
-    B.blob([x + 0.02, y0 + 0.31, 0], [0.03, 0.025, 0.36], 0.3, C.TRIM, BLACK, 'body', false);
+    const x = P.front[3] + 0.05, y0 = yff + 0.03;
+    B.blob([x, y0 + 0.17, 0.27], [0.03, 0.17, 0.03], 0.3, C.TRIM, BLACK);
+    B.blob([x + 0.012, y0 + 0.3, 0], [0.028, 0.022, 0.33], 0.3, C.TRIM, BLACK, 'body', false);
+    B.blob([x + 0.012, y0 + 0.08, 0], [0.028, 0.022, 0.33], 0.3, C.TRIM, BLACK, 'body', false);
   }
   if (P.lightbar) { // patrol roof bar: black base, red left, blue right (lit at night)
     const x = P.lightbar, y = roofC(x) + 0.035;
