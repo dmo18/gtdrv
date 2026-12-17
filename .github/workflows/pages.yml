@@ -124,3 +124,41 @@ jobs:
             git tag "v$v" "$GITHUB_SHA"
             git push origin "v$v"
           fi
+  # Records what was just published in release/last.json on the default branch,
+  # so the version check and `npm run release:check` compare against the real
+  # live release instead of a hand-run `npm run release:record`. The record is
+  # computed at the published commit and committed on top of the branch head.
+  # Pushes made with GITHUB_TOKEN start no workflow, so this never republishes.
+  record:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record the published release
+        run: |
+          node scripts/release-check.mjs --record
+          cp release/last.json "$RUNNER_TEMP/last.json"
+          v=$(node -p "require('./package.json').version")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            git checkout -q -B record FETCH_HEAD
+            cp "$RUNNER_TEMP/last.json" release/last.json
+            if git diff --quiet -- release/last.json; then echo "already recorded"; exit 0; fi
+            # A newer release already recorded on the branch wins.
+            newer=$(git show FETCH_HEAD:release/last.json | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));const r=require('$RUNNER_TEMP/last.json');console.log(l.code>r.code?1:0)")
+            if [ "$newer" = 1 ]; then echo "a newer release is already recorded"; exit 0; fi
+            git commit -q -m "Record published release v$v" -- release/last.json
+            if git push -q origin "HEAD:$GITHUB_REF_NAME"; then echo "recorded v$v"; exit 0; fi
+            sleep $((attempt * 10))
+          done
+          echo "::warning::could not record v$v; the next publish records itself"
