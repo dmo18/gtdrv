@@ -13,6 +13,11 @@ on:
     paths: ['scripts/vehicle-lab-v6/**', '.github/workflows/vehicle-v6.yml']
 permissions:
   contents: read
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
 jobs:
   trial:
     runs-on: ubuntu-latest
@@ -31,6 +36,8 @@ jobs:
           npx playwright install --with-deps chromium
       - run: |
           node --test test/vehicle-v6.test.js
+          node scripts/vehicle-lab-v6/gates.mjs
+          cat build/vehicle-gates/report.md >> "$GITHUB_STEP_SUMMARY"
           IDS="${{ github.event.inputs.ids }}"
           [ -n "$IDS" ] || IDS=$(ls scripts/vehicle-lab-v6/designs | sed 's/\.mjs$//' | paste -sd, -)
           node scripts/vehicle-lab-v6/trial.mjs "$IDS"
@@ -44,3 +51,4 @@ jobs:
             build/v6-trial/sheets/
             build/v6-trial/candidates.json
             build/v6-trial/models/
+            build/vehicle-gates/

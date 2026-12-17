@@ -17,3 +17,40 @@ Baseline shots of the starter Baywood Grand (V5, `scripts/vehicle-lab/families.p
 - Baywood Grand: **approved by D 2026-12-17** ("much more like a car"), promoted with `promote.mjs baywood-grand --approved docs/approvals/baywood-grand-v6.jpg`. 15.2k triangles (V5 17.6k at the hero level).
 - Lab trials (not promoted): harbor-patrol, pocket-coupe, keyrunner, ember-428, causeway-xl.
 - Next: one representative per family (sports, muscle, SUV, pickup, compact, police), sharing the engine with per-design curves.
+
+## Engine options added in the acceleration window (2026-12-17 evening)
+All off by default, so existing designs build byte-identical.
+- `fascia: { bumper: { width }, fog, splitter }`: lower intake under a painted bumper bar, round fog lamps in black pockets, black chin lip.
+- `liner: true`: dark wheelhouse liners over each tire (no see-through arch gap).
+- `bed: { cab, depth }`: open pickup bed behind the cab wall at x = cab (lined tub, floor ribs, tailgate cap). Use a near-vertical back glass (`bl: [cab + 0.08, cab + 0.02]`).
+- Production targets: name a design after the packed model file it replaces (`designs/brigham.mjs`) and `export const SPEC = 'sedan'`; trial.mjs parks that spec in both trees. Starters: `examples/brigham.mjs`, `examples/fieldhand.mjs`.
+- `box: { x, top, gap, width, color }`: a load box on the chassis behind the cab (box trucks). The box's front face sits at x - gap and its roof at y = top. Starter: `examples/stockman.mjs`.
+- `backGlass: { bottom, top }`: only that y band of the back glass is glass, and the rest is paint (panel vans).
+
+## Categories, part primitives and geometry gates
+
+One shared platform, category-specific construction:
+
+- `categories.mjs`: reference proportion ranges per category (sedan, sports,
+  muscle, compact, suv, crossover, minivan, pickup, crewcab, van, truck, bus)
+  and the features each must build. `SPEC_CATEGORIES` lists which categories a
+  production spec body admits.
+- `parts.mjs`: hard-surface primitives for builders that are not car.mjs
+  (`bevelBox`, `tube`, `disc`, `quad`, `tri`) and `makeWheel({ r, width, kind:
+  'alloy'|'steel'|'commercial' })`. A design that returns its own
+  `parts.wheel` keeps it (build.mjs); otherwise the production wheel is used.
+- A design exports `CATEGORY`. Builders outside car.mjs may export
+  `FEATURES` (e.g. `{ box: true, chassis: true, markers: true }`) and
+  `MEASURE` (e.g. `{ bedDepth, box_l }`) for the gates.
+- `gates.mjs [ids] [--out dir]` writes `build/vehicle-gates/report.json` and
+  `report.md`: classification, borrowed construction (importing another
+  category's `P`), normals, materials, dimensions vs spec, proportions vs
+  category, wheels and arches, floating parts, missing features. Verdict is
+  `reject` or `visual-review`; passing the gates never means approved.
+  The approved Baywood Grand is the calibration reference and must pass.
+  The Vehicle Lab V6 workflow runs the gates and uploads the report.
+
+### car.mjs options added for sedans, sports and muscle cars (all off by default)
+- `hoodBulge: { h, w, len }` raised center hood panel surfaced into the top levels.
+- `rear_: { lampH, wrap, trunkLine, bumper, diffuser }` taller lamp band, lamps wrapping onto the flank (m), lid shut line, dark lower valance with bright strip, black diffuser with fins.
+- `sideVent: { x, len }` fender vent behind the front arch; `skirt: true` dark rocker panel between the arches.

@@ -35,6 +35,15 @@ export const LOT_BAYS_MAX = 320; // bays a lot record holds (lots hold 256 at mo
 export const LOAD_BAYS_STEP = 240; // bays loaded in one step (at least one lot)
 export const DRESS_WAIT = 90; // steps a lot waits for the tiles to dress it
 const POOL0 = 64;
+// Every filled bay within MUST_R m of the player (update's px, pz) is drawn,
+// in view or not and past the cap: the collision world holds every filled
+// bay, so a car the cap or the view cone left out stood there solid and
+// unseen beside the player (campaign 3, Agent 8: with the far chase camera
+// and the cap at its floor of 8, 8 percent of the cars 3 m beside the
+// player). At most MUST_EXTRA of them on top of the cap (a full lot holds
+// about 25 within 14 m).
+export const MUST_R = 14;
+export const MUST_EXTRA = 24;
 
 function makeRecord() {
   const M = LOT_BAYS_MAX;
@@ -56,7 +65,7 @@ export function createParkedLotField(city, opts = {}) {
   const field = {
     n: 0, cap: opts.cap || LOT_CAR_CAP,
     x: new Float32Array(MAX), z: new Float32Array(MAX), yaw: new Float32Array(MAX), y: new Float32Array(MAX),
-    spec: new Uint8Array(MAX), color: new Uint32Array(MAX), dist: new Float32Array(MAX),
+    spec: new Uint8Array(MAX), color: new Uint32Array(MAX), dist: new Float32Array(MAX), key: new Float32Array(MAX),
     stats: { lots: 0, bays: 0, updates: 0, loaded: 0, loads: 0, released: 0, blocked: 0, reloads: 0 },
     update: null, step: null, pending: null, lotAt: null, lotCount: null,
   };
@@ -292,9 +301,13 @@ export function createParkedLotField(city, opts = {}) {
   // of the heading, half length, half width): a bay one of them overlaps
   // stays empty (a parked fire truck, a car the player left). Plans the
   // loads when the camera has moved 24 m (or on the first call); the lots
-  // not loaded yet show no car until a step loads them.
-  field.update = (cx, cz, fx, fz, hour, cap = field.cap, blk = null, nBlk = 0) => {
+  // not loaded yet show no car until a step loads them. (px, pz): the
+  // player; every filled bay within MUST_R of it is kept (see MUST_R).
+  field.update = (cx, cz, fx, fz, hour, cap = field.cap, blk = null, nBlk = 0, px = NaN, pz = NaN) => {
     const want = Math.min(MAX, Math.max(0, cap | 0));
+    const limit = Math.min(MAX, want + MUST_EXTRA);
+    const must2 = px === px ? MUST_R * MUST_R : -1;
+    let others = 0; // entries that are not must cars (all after the musts)
     field.stats.updates++;
     if (!(Math.abs(cx - lastCx) < 24 && Math.abs(cz - lastCz) < 24)) plan(cx, cz);
     const half = Math.floor((((hour % 24) + 24) % 24) * 2);
@@ -318,10 +331,19 @@ export function createParkedLotField(city, opts = {}) {
         const d2 = dx * dx + dz * dz;
         if (d2 > r2) continue;
         const d = Math.sqrt(d2);
+        const mx = X[s] - px, mz = Z[s] - pz;
+        const must = mx * mx + mz * mz < must2;
         // In view: ahead within about 57 degrees, or close by.
-        if (d > 14 && dx * fx + dz * fz < 0.54 * d) continue;
+        if (!must && d > 14 && dx * fx + dz * fz < 0.54 * d) continue;
         field.stats.bays++;
-        if (n >= want && d >= field.dist[n - 1]) continue;
+        // The sort key: must cars first (by their distance), then the rest.
+        const key = must ? d - 1e4 : d;
+        // Room: a must car takes a free slot, else the last other car's,
+        // else a farther must car's; another car a free slot while fewer
+        // than `want` others are kept, else a farther other car's.
+        const room = must ? n < limit || others > 0 || key < field.key[n - 1]
+          : others < want ? n < limit || key < field.key[n - 1] : others > 0 && key < field.key[n - 1];
+        if (!room) continue;
         let blocked = false;
         for (let k = 0; k < nBlk && !blocked; k++) {
           const o = k * 6, rx = X[s] - blk[o], rz = Z[s] - blk[o + 1];
@@ -329,16 +351,26 @@ export function createParkedLotField(city, opts = {}) {
           blocked = Math.abs(lx) < blk[o + 4] + 2.4 && Math.abs(lz) < blk[o + 5] + 1.0;
         }
         if (blocked) continue;
-        // Insert by distance (the arrays hold the nearest `want`).
-        let at = n < want ? n++ : want - 1;
-        while (at > 0 && field.dist[at - 1] > d) {
+        let at;
+        if (n < limit && (must || others < want)) {
+          at = n++;
+          if (!must) others++;
+        } else {
+          // The last entry goes (the farthest other car, or a must car).
+          at = n - 1;
+          const lastOther = field.key[at] > -5e3;
+          if (lastOther && must) others--;
+          else if (!lastOther && !must) others++;
+        }
+        // Insert by key (the musts, then the nearest `want` in view).
+        while (at > 0 && field.key[at - 1] > key) {
           const t = at - 1;
           field.x[at] = field.x[t]; field.z[at] = field.z[t]; field.yaw[at] = field.yaw[t];
-          field.spec[at] = field.spec[t]; field.color[at] = field.color[t]; field.dist[at] = field.dist[t]; field.y[at] = field.y[t];
+          field.spec[at] = field.spec[t]; field.color[at] = field.color[t]; field.dist[at] = field.dist[t]; field.y[at] = field.y[t]; field.key[at] = field.key[t];
           at--;
         }
         field.x[at] = X[s]; field.z[at] = Z[s]; field.yaw[at] = rec.yaw[s]; field.y[at] = rec.y;
-        field.spec[at] = rec.spec[s]; field.color[at] = rec.color[s]; field.dist[at] = d;
+        field.spec[at] = rec.spec[s]; field.color[at] = rec.color[s]; field.dist[at] = d; field.key[at] = key;
       }
     }
     field.n = n;

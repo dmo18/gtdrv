@@ -68,7 +68,8 @@ jobs:
           status=0
           name=audio-test; run node scripts/audio-test.mjs || status=1
           name=soak; run node scripts/audio-soak.mjs --out "$LAB" --seconds "$SOAK_S" || status=1
-          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" || true
+          name=latency; run node scripts/audio-latency.mjs --out "$LAB/latency.json" || status=1
+          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" || true
           exit $status
       - name: Report
         if: always()
@@ -88,6 +89,10 @@ jobs:
               echo
             fi
             [ -f "$LAB/soak.md" ] && cat "$LAB/soak.md"
+            echo
+            echo "## Audio latency (scripts/audio-latency.mjs, ms after the Start tap)"
+            echo
+            [ -f "$LAB/latency.json" ] && { echo '```'; cat "$LAB/latency.json"; echo '```'; }
             echo
             echo "Samples (artifact audio-lab): $(ls "$LAB/samples" 2>/dev/null | tr '\n' ' ')"
           } > "$LAB/report.md"

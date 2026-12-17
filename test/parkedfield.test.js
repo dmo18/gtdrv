@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld, bayLotU } from '../src/world/collision.js';
 import { lotDressCache, lotFill, blockedBays, eachBay, lotPull } from '../src/world/lots.js';
-import { createParkedLotField, LOT_BAYS_MAX, LOAD_BAYS_STEP } from '../src/render/parkedfield.js';
+import { createParkedLotField, LOT_BAYS_MAX, LOAD_BAYS_STEP, MUST_R, MUST_EXTRA } from '../src/render/parkedfield.js';
 import { createLotCarField } from '../src/render/lotmesh.js';
 import { createParkedCars, PARKED_CAP } from '../src/systems/parked.js';
 import { makeFightGame } from './fightgame.js';
@@ -60,6 +60,41 @@ test('lot field: a car only where the collision world has one, never two in a ba
       for (let i = 1; i < n; i++) assert.ok(f.dist[i] >= f.dist[i - 1], 'nearest first');
     }
   }
+});
+
+// Every filled bay collides (world/collision.js), so a car the cap or the view
+// cone leaves out stands there solid and unseen. Near the player none may be
+// left out: the far chase camera 11 m behind, the cap at its floor of 8
+// (systems/parked.js lotWant) left 8 percent of the cars 3 m beside the
+// player undrawn on South Beach (campaign 3, Agent 8).
+test('lot field: every car near the player is drawn, whatever the cap and the view', () => {
+  const hour = 13;
+  const f = createParkedLotField(city);
+  f.loadAll(cam.x, cam.z);
+  const cars = baysNear(cam.x, cam.z, 60, hour).filter((b) => b.car && b.lot === big);
+  assert.ok(cars.length > 30, `a full lot (${cars.length} cars)`);
+  let checked = 0, before = 0;
+  for (let c = 0; c < cars.length; c += 2) {
+    const { x, z } = cars[c];
+    for (const [fx, fz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const px = x + 3 * fz, pz = z - 3 * fx; // the player 3 m to one side
+      const camX = px - fx * 11, camZ = pz - fz * 11;
+      const drawn = (n) => { for (let i = 0; i < n; i++) if (Math.hypot(f.x[i] - x, f.z[i] - z) < 0.3) return true; return false; };
+      if (!drawn(f.update(camX, camZ, fx, fz, hour, 8))) before++;
+      const n = f.update(camX, camZ, fx, fz, hour, 8, null, 0, px, pz);
+      assert.ok(drawn(n), `car at ${x.toFixed(1)}, ${z.toFixed(1)} beside the player, camera looking ${fx}, ${fz}`);
+      assert.ok(n <= 8 + MUST_EXTRA);
+      // Every filled bay within MUST_R of the player is in, the nearest first.
+      let must = 0;
+      for (const b of cars) if (Math.hypot(b.x - px, b.z - pz) < MUST_R - 0.5) must++; // (a car stands up to 0.3 m off its bay)
+      let inMust = 0;
+      for (let i = 0; i < n; i++) if (Math.hypot(f.x[i] - px, f.z[i] - pz) < MUST_R + 0.5) inMust++;
+      assert.ok(inMust >= Math.min(must, 8 + MUST_EXTRA), `${inMust} of ${must} near cars`);
+      checked++;
+    }
+  }
+  assert.ok(before > 0, 'without the player point some were left out (the test still sees the old fault)');
+  assert.ok(checked > 40);
 });
 
 test('lot field: the same cars as the old field for the same bays, deterministic', () => {

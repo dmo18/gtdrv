@@ -1119,8 +1119,10 @@ export function buildRealCity(city, collision, opts = {}) {
     // Warm-up: the lazy lot collision cells under this tile's lots, filled
     // now from the features just dressed (cached), so a step seldom has to.
     // The simulation answers the same with or without it.
+    // (In pieces: one lot's shapes at a time, a big lot whole was a long slice.)
     for (const lot of lotsOf(t)) {
-      lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
+      if (lotLayer.prepareJob) for (const _ of lotLayer.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, over)) { yield 'lots'; ts = workNow(); }
+      else lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
       if (over()) { yield 'lots'; ts = workNow(); }
     }
     // Triangles the lots added, by builder (perf.mjs reports them).

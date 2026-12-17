@@ -62,3 +62,48 @@ test('V6 Baywood Grand: lamps sit on the body ends (head at the front, tail at t
   for (let i = 0; i < P.length; i += 3) { if (P[i] > 1.8) head++; else if (P[i] < -1.8) tail++; else assert.fail('lamp vertex at x ' + P[i]); }
   assert.ok(head > 0 && tail > 0);
 });
+
+test('V6 gates: the approved Baywood Grand passes, borrowed construction is rejected', async () => {
+  const { gateDesign } = await import('../scripts/vehicle-lab-v6/gates.mjs');
+  const ok = await gateDesign('baywood-grand');
+  assert.deepEqual(ok.fails, []);
+  const box = await gateDesign('stockman');
+  assert.ok(box.fails.some((f) => f.startsWith('construction:')), box.fails.join('; '));
+});
+
+test('V6 parts: primitives and wheels wind outward', async () => {
+  const { newPart, bevelBox, tube, disc, makeWheel } = await import('../scripts/vehicle-lab-v6/parts.mjs');
+  const p = newPart();
+  bevelBox(p, [0, 0.5, 0], [0.4, 0.3, 0.5], 0.04, 2);
+  tube(p, [0, 0, 0], [1, 0, 0], 0.05, 8, 3, undefined, false, true);
+  disc(p, [0, 1, 0], [0, 1, 0], 0.2, 12, 5);
+  const parts = { body: p };
+  for (const kind of ['alloy', 'steel', 'commercial']) parts[kind] = makeWheel({ r: 0.4, width: 0.25, kind });
+  for (const [name, r] of Object.entries(checks(parts))) {
+    assert.equal(r.flipped, 0, name);
+    assert.equal(r.nan, 0, name);
+  }
+});
+
+test('V6 car options: hood bulge, rear, side vent and skirt build clean and raise the hood', async () => {
+  const { makeCar, design, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const P = design({ hoodBulge: { h: 0.04, w: 0.3, len: 1.1 }, rear_: { lampH: 0.11, wrap: 0.18, trunkLine: true, bumper: true, diffuser: true }, sideVent: {}, skirt: true });
+  const r = makeCar(P).parts;
+  for (const [name, c] of Object.entries(checks(r))) { assert.equal(c.flipped, 0, name); assert.equal(c.nan, 0, name); }
+  const top = (pos) => { let m = -Infinity; for (let i = 0; i < pos.length; i += 3) if (pos[i] > 1.2 && pos[i] < 1.8 && Math.abs(pos[i + 2]) < 0.05) m = Math.max(m, pos[i + 1]); return m; };
+  assert.ok(top(r.body.position) - top(makeCar(BAYWOOD).parts.body.position) > 0.03);
+});
+
+test('V6 gates: floating parts are found by distance to triangles, not vertices', async () => {
+  const { makeCar, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const { floating } = await import('../scripts/vehicle-lab-v6/gates.mjs');
+  const { bevelBox } = await import('../scripts/vehicle-lab-v6/parts.mjs');
+  const p = makeCar(BAYWOOD).parts;
+  assert.equal(floating(p.body, p.lamps).length, 0);
+  // A badge lying on one big sparse quad is attached; a box above it is not.
+  const panel = { position: [-1, 0, -1, -1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0, -1], normal: [], color: [], cls: [0, 0, 0, 0, 0, 0] };
+  bevelBox(panel, [0.1, 0.012, 0.2], [0.05, 0.01, 0.05], 0.004, 3);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 0);
+  bevelBox(panel, [0, 0.3, 0], [0.05, 0.05, 0.05], 0.01, 0);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 1);
+});
