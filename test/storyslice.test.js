@@ -17,6 +17,7 @@ import { sliceLines, homePlace, rampPlace, A2_DROPS, CAKE_HITS, ODA } from '../s
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { createJobs } from '../src/systems/jobs.js';
+import { STARTER_SPEC } from '../src/core/wallet.js';
 import { regionFor } from '../src/world/regions.js';
 
 const DT = 1 / 60;
@@ -82,7 +83,7 @@ function fakeGame() {
     enterVehicle(v) { v.driver = 'player'; game.player.vehicle = v; game.player.mode = v.kind; return true; },
     setPlayerMode(m) { game.player.mode = m; },
   };
-  const car = { kind: 'car', spec: { id: 'sedan', health: 1000 }, x: sp.x, z: sp.z, heading: sp.heading, speed: 0, health: 1000, starter: true, driver: 'player' };
+  const car = { kind: 'car', spec: { id: STARTER_SPEC, health: 1000 }, x: sp.x, z: sp.z, heading: sp.heading, speed: 0, health: 1000, starter: true, driver: 'player' };
   game.vehicles.push(car);
   game.player = { mode: 'car', vehicle: car, walker: { x: sp.x, z: sp.z, heading: 0, speed: 0, life: 'ok', arms: { weapon: 'wrench' } }, x: sp.x, z: sp.z, heading: sp.heading, wanted: 0 };
   const story = createStorySystem(game, null);
@@ -118,7 +119,7 @@ test('slice: A1 to A3 register as playable content; A1 is the cold open, ready o
   assert.equal(f.story.pin.id, 'A1', 'the gold pin shows A1 at start');
   assert.ok(f.game.coldOpen.ready());
   f.game.coldOpen.prepare();
-  assert.equal(f.game.player.vehicle.spec.id, 'convertible', 'the borrowed convertible');
+  assert.equal(f.game.player.vehicle.spec.id, STARTER_SPEC, 'the cold open keeps the player\'s own starter car (no borrowed convertible)');
   assert.ok(f.game.coldOpen.begin());
   assert.equal(f.story.active, 'A1');
   assert.ok(f.toasts.some((t) => t.startsWith('Next: Oda')), 'the Next line names Oda: ' + f.toasts.join(' | '));
@@ -178,7 +179,9 @@ for (const kind of ['idle', 'erratic']) {
 test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in hand, Room 6 granted', () => {
   const f = fakeGame();
   const g = f.game;
+  assert.ok(!g.progress.story.granted.includes('weapon-rattler'), 'no gun before the first drive');
   assert.ok(g.coldOpen.begin());
+  assert.ok(g.progress.story.granted.includes('weapon-rattler'), 'the welcome gun comes with the first drive (FIRE works in the first car)');
   const home = f.slice.home, ramp = f.slice.rampSpot;
   const v = g.player.vehicle;
   place(g, v.x, v.z, 15); step(f, 40);
@@ -263,7 +266,7 @@ test('A1 stepping aside in the star stage takes back the star it raised', () => 
   const f = fakeGame();
   const g = f.game;
   assert.ok(g.coldOpen.begin());
-  const v = g.player.vehicle; // the borrowed convertible
+  const v = g.player.vehicle; // the player's own starter car
   place(g, v.x, v.z, 15); step(f, 40);
   g.flow.passes += 2; step(f, 2);
   v.air = { on: true, spot: f.slice.rampSpot }; step(f, 2);

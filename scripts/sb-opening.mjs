@@ -15,6 +15,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
+import { STARTER_SPEC } from '../src/core/wallet.js';
 
 let chromium;
 try {
@@ -79,9 +80,11 @@ try {
 
   const cold = await page.evaluate(() => {
     const g = window.__rw, skip = document.querySelector('.rw-story-skip, [data-story-skip]');
-    return { active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [] };
+    const v = g.player.vehicle;
+    return { active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [], car: v && v.spec ? v.spec.id : null };
   });
   result.coldOpen = cold;
+  check(cold.car === STARTER_SPEC, 'the first car is the starter car', cold.car + ' (starter ' + STARTER_SPEC + ')');
   check(cold.active === 'A1', 'the cold open (A1) runs', cold.active);
   check(cold.jobs.length === 6, 'six South Beach jobs built', cold.jobs.join(','));
 

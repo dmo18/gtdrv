@@ -139,12 +139,12 @@ try {
     }, await screenInset());
     adb('shell', 'input', 'tap', at.x, at.y);
   }
-  async function waitPlay(p) {
+  async function waitPlay(p, timeout = 120000) {
     await p.waitForFunction(() => {
       const ask = document.querySelector('.rw-menu-ask [aria-checked="true"], .rw-menu-ask button');
       if (ask) ask.click();
       return window.__rw && window.__rw.player.vehicle && !window.__rw.titleCam.active && !window.__rw.paused;
-    }, null, { timeout: 120000, polling: 1000 });
+    }, null, { timeout, polling: 1000 });
   }
   async function attach() {
     const old = webview;
@@ -163,8 +163,17 @@ try {
     adb('shell', 'am', 'start', '-W', '-n', activity);
     await attach();
     if (play) {
-      await nativeTap('#play');
-      await waitPlay(page);
+      // A tap that lands while the relaunched title is still settling can be lost
+      // (seen on Android 15 after HOME and a kill). Tap again, record each miss.
+      for (let tries = 1; ; tries++) {
+        await nativeTap('#play');
+        try { await waitPlay(page, tries < 3 ? 25000 : 120000); break; } catch (e) {
+          if (tries >= 3) throw e;
+          (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(() => ({ shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight })).catch(() => null), inset });
+          if (tries === 1) await writeFile(dir + '/relaunch-missed-tap.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
+          inset = undefined;
+        }
+      }
     }
     return page;
   }

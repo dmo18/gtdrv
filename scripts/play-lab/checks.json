@@ -17,6 +17,15 @@
     "reporting": [
       "Save ZIP is a valid archive with a real screenshot"
     ],
+    "first60": [
+      "first 60 s: a clean save starts driving within 30 s of Play",
+      "first 60 s: the starting car is a free modern starter",
+      "first 60 s: no fire, sparks or damage in ordinary driving",
+      "first 60 s: no invisible walls and never inside a building",
+      "first 60 s: every driving control is on screen and big enough",
+      "first 60 s: FIRE in the first car does something",
+      "first 60 s: world, camera and frames stay sound"
+    ],
     "drive": [
       "vehicle switching keeps one shared fuel reserve",
       "fuel burns with distance and every refill path works",
