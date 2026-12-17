@@ -888,7 +888,7 @@ const SHOT_VARIANTS = {
 
 // Stereo impulse response of a street: a few early wall reflections and
 // a short darkening tail. Built at the context's own rate.
-function impulse(ctx, rng) {
+export function impulse(ctx, rng) {
   const sr = ctx.sampleRate;
   const n = Math.round(1.1 * sr);
   const buf = ctx.createBuffer(2, n, sr);

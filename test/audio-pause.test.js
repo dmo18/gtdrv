@@ -134,3 +134,37 @@ test('the Cockpit view closes the cabin filter over engine, tires and world; out
     delete globalThis.document;
   }
 });
+
+test('the title screen builds the sound bank before Start, so play starts with sound (owner: delayed audio)', async () => {
+  const made = [];
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { AudioContext: class extends FakeCtx { constructor(o) { super(o); made.push(this); } }, addEventListener() {}, removeEventListener() {} };
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels = 1, length, sampleRate }) {
+      this.numberOfChannels = numberOfChannels; this.length = length; this.sampleRate = sampleRate; this.duration = length / sampleRate;
+      this.d = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+    }
+    getChannelData(i) { return this.d[i]; }
+  };
+  try {
+    const { createAudio, RPM_FOLLOW, ENGINE_TC } = await import('../src/systems/audio.js');
+    const game = { events: createEvents(), paused: false, player: { mode: 'foot', x: 0, z: 0, vehicle: null }, vehicles: [], seed: 1 };
+    const audio = createAudio(game);
+    assert.equal(audio.prewarm(), true);
+    assert.equal(made.length, 0, 'no audio context before a tap');
+    for (let i = 0; i < 4000 && !(audio.debug.genWallMs > 0); i++) await new Promise((r) => setTimeout(r, 2));
+    assert.ok(audio.debug.genWallMs > 0, 'the bank finished on the title screen');
+    assert.equal(audio.ready, false, 'nothing plays without a context');
+    audio.unlock();
+    assert.equal(audio.ready, true, 'ready on the Start tap itself');
+    assert.equal(made.length, 1);
+    assert.equal(audio.debug.reverb !== null, true);
+    assert.equal(audio.prewarm(), false, 'once only');
+    // The engine follows the gearbox rpm within about 50 ms (it was 100 ms + 40 ms ramps).
+    assert.ok(1 / RPM_FOLLOW + ENGINE_TC <= 0.05, `${1 / RPM_FOLLOW + ENGINE_TC}`);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.AudioBuffer;
+  }
+});
