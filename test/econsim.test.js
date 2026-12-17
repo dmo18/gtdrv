@@ -139,3 +139,13 @@ test('daily three: all three pay a bonus once a day; the date set back pays noth
   assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS * 2);
   assert.equal(loopOf(game.progress).daily.streak, 2);
 });
+
+test('customization: every medal-locked look is reachable on South Beach alone, and each one points can buy has a price', async () => {
+  const { FINISHES, WHEELS, LOOK_BUY, lookKey } = await import('../src/core/custom.js');
+  const { QUOTA } = await import('../src/world/eventspots.js');
+  const { PRICES } = await import('../src/core/wallet.js');
+  const events = Object.values(QUOTA).reduce((a, b) => a + b, 0); // one medal each at most counts
+  for (const f of FINISHES) assert.ok(f[5] <= events && f[6] <= events, `${f[0]} needs ${f[5]} medals, ${f[6]} gold; South Beach has ${events} events`);
+  for (const w of WHEELS) assert.ok(w[2] <= events, `${w[0]} wheels need ${w[2]} medals`);
+  for (const [key, list] of Object.entries(LOOK_BUY)) for (const i of list) assert.ok(PRICES[lookKey(key, i)] > 0, lookKey(key, i));
+});
