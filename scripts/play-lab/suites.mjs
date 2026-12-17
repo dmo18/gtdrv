@@ -667,6 +667,10 @@ export const CHECKS = {
 
   async 'Android Back keeps progress and does not crash'({ page, host }) {
     if (!host.back) return { skip: 'host has no Back key' };
+    // Start from driving: an earlier HOME (backgrounding check) now leaves the game paused on its pause menu
+    // (0.58.22), where Back rightly leaves the app.
+    await page.evaluate(() => { const g = window.__rw; if (g.menu.isOpen()) g.menu.close(); g.paused = false; });
+    await page.waitForTimeout(500);
     const before = await page.evaluate(() => { window.__rw.economy.save(); return { balance: window.__rw.wallet.balance, total: window.__rw.progress.score.total }; });
     // Back closes the innermost screen first; only Back on the top pause menu may leave the app.
     const steps = [];
