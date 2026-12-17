@@ -176,7 +176,7 @@ try {
     const k = kernel, W = k.natW, H = k.natH;
     let rx = x, ry = y;
     if (k.rot === 1) { rx = W - 1 - y; ry = x; } else if (k.rot === 2) { rx = W - 1 - x; ry = H - 1 - y; } else if (k.rot === 3) { rx = y; ry = H - 1 - x; }
-    const ax = Math.round(rx * (k.maxX + 1) / W), ay = Math.round(ry * (k.maxY + 1) / H), d = k.dev;
+    const ax = Math.min(k.maxX, Math.max(0, Math.round(rx * (k.maxX + 1) / W))), ay = Math.min(k.maxY, Math.max(0, Math.round(ry * (k.maxY + 1) / H))), d = k.dev;
     adb('shell', [`sendevent ${d} 3 57 ${k.id++}`, `sendevent ${d} 3 53 ${ax}`, `sendevent ${d} 3 54 ${ay}`, `sendevent ${d} 3 58 50`, `sendevent ${d} 1 330 1`, `sendevent ${d} 0 0 0`,
       `sendevent ${d} 3 57 4294967295`, `sendevent ${d} 1 330 0`, `sendevent ${d} 0 0 0`].join('; '));
   }
@@ -202,13 +202,21 @@ try {
       await installTapLog();
       const aim = await page.evaluate(() => ({ x: Math.round(innerWidth / 2), y: Math.round(innerHeight * 0.3) }));
       const sc = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), aim]);
-      const n0 = await page.evaluate(() => window.__tapLog.length);
-      kernelTap(sc.x, sc.y);
-      await sleep(2500);
-      const seen = await page.evaluate((n) => window.__tapLog.slice(n).filter((e) => e.type === 'pointerdown' || e.type === 'contextmenu' || e.type === 'click'), n0);
-      const down = seen.find((e) => e.type === 'pointerdown');
-      const ok = !!down && Math.abs(down.x - aim.x) < 24 && Math.abs(down.y - aim.y) < 24 && !seen.some((e) => e.type === 'contextmenu');
-      report.kernelTouch = { ok, dev, devices: pads.map((t) => (t.match(/name:\s+"([^"]+)"/) || [])[1]), maxX, maxY, size, rot, aim, seen };
+      // The settings' rotation need not be the display's (the activity sets its own): try each in turn.
+      const tries = [];
+      let ok = false;
+      for (const r of [rot, 1, 3, 0, 2].filter((x, i, a) => a.indexOf(x) === i)) {
+        kernel.rot = r;
+        const n0 = await page.evaluate(() => window.__tapLog.length);
+        kernelTap(sc.x, sc.y);
+        await sleep(2500);
+        const seen = await page.evaluate((n) => window.__tapLog.slice(n).filter((e) => e.type === 'pointerdown' || e.type === 'contextmenu' || e.type === 'click'), n0);
+        const down = seen.find((e) => e.type === 'pointerdown');
+        tries.push({ rot: r, seen });
+        if (down && Math.abs(down.x - aim.x) < 24 && Math.abs(down.y - aim.y) < 24 && !seen.some((e) => e.type === 'contextmenu')) { ok = true; break; }
+        if (down) break; // a touch landed elsewhere: stop before it presses something real
+      }
+      report.kernelTouch = { ok, dev, devices: pads.map((t) => (t.match(/name:\s+"([^"]+)"/) || [])[1]), maxX, maxY, size, settingsRot: rot, rot: kernel.rot, aim, tries };
       if (!ok) kernel = null;
       return ok;
     } catch (e) {
