@@ -119,9 +119,17 @@ export function valueText(tpl, v) {
 }
 // Score for a finished event: a medal's worth plus a bonus for a new best
 // value. No medal, no points (the try still counts).
+// `fresh`: the medal pays in full the first time it is won at this event (a
+// higher medal than before) and on a Daily Three run; a repeat of a medal
+// already held pays REPEAT_SHARE of it. Economy fix (docs/ECONOMY.md): with
+// RETRY at the gate, a speed trap gold takes about 16 s in the free starter
+// car, so full pay on every repeat was about 9000 points a minute, 24 times
+// typical play, and bought the dearest car in under 4 minutes.
 export const POINTS = { gold: 3000, silver: 2000, bronze: 1000, best: 500 };
-export function eventPoints(medal, newBest) {
-  return POINTS[medal] ? POINTS[medal] + (newBest ? POINTS.best : 0) : 0;
+export const REPEAT_SHARE = 0.1;
+export function eventPoints(medal, newBest, fresh = true) {
+  if (!POINTS[medal]) return 0;
+  return (fresh ? POINTS[medal] : Math.round(POINTS[medal] * REPEAT_SHARE)) + (newBest ? POINTS.best : 0);
 }
 
 // ---- One run ---------------------------------------------------------------

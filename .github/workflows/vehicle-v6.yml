@@ -31,6 +31,8 @@ jobs:
           npx playwright install --with-deps chromium
       - run: |
           node --test test/vehicle-v6.test.js
+          node scripts/vehicle-lab-v6/gates.mjs
+          cat build/vehicle-gates/report.md >> "$GITHUB_STEP_SUMMARY"
           IDS="${{ github.event.inputs.ids }}"
           [ -n "$IDS" ] || IDS=$(ls scripts/vehicle-lab-v6/designs | sed 's/\.mjs$//' | paste -sd, -)
           node scripts/vehicle-lab-v6/trial.mjs "$IDS"
@@ -44,3 +46,4 @@ jobs:
             build/v6-trial/sheets/
             build/v6-trial/candidates.json
             build/v6-trial/models/
+            build/vehicle-gates/

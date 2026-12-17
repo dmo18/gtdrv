@@ -1,0 +1,73 @@
+name: Feel bench
+# P0 "sluggish, choppy" (owner, 0.58.24): scripts/feel-bench.mjs on this
+# commit and on the pull request's base, side by side. The game in headless
+# Chromium at phone size, a virtual 60 or 120 Hz refresh, real touches on GAS
+# and the wheel: touch to input, to the simulation and to the drawn frame;
+# the car's response (1 and 10 m/s, half the turn rate); the drawn motion's
+# evenness, frames with no or several steps, collections; the audio setup.
+# Report only (no gate): the JSON and a step summary table.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/feel-bench.yml'
+      - 'scripts/feel-bench.mjs'
+      - 'src/core/loop.js'
+      - 'src/core/input.js'
+      - 'src/ui/touch.js'
+      - 'src/ui/wheel.js'
+      - 'src/entities/vehicle.js'
+      - 'src/render/chasecam.js'
+      - 'src/systems/cinematic.js'
+      - 'src/systems/flow.js'
+      - 'src/game.js'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        hz: [60, 120]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: This commit
+        run: node scripts/feel-bench.mjs --hz ${{ matrix.hz }} --label head --out build/feel-bench
+      - name: The base
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base ${{ github.event.pull_request.base.sha }}
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && node scripts/build.mjs)
+          node scripts/feel-bench.mjs --hz ${{ matrix.hz }} --label base --dist ../base/dist --out build/feel-bench
+      - name: Summary
+        if: always()
+        run: |
+          node -e "
+          const fs = require('fs'), d = 'build/feel-bench';
+          const rs = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(d + '/' + f))) : [];
+          const row = (r) => [r.label, r.throttle.toSim.p50, r.throttle.toMoved.p50, r.throttle.to10ms.p50, r.steering.toSim.p50, r.steering.toCarYaw.p50, r.steering.toHalfTurn.p50, r.steering.camLagDeg.p50, r.smooth.moveRatio.sd, r.smooth.stepsPerFrame.zero, r.smooth.camGapCm.p95, r.smooth.gcFrames, r.cost.drawMs.p50, r.cost.physMs.p50].join(' | ');
+          let s = '### Feel bench, ${{ matrix.hz }} Hz (ms unless noted)\n\n| build | GAS to sim | GAS to moved | GAS to 10 m/s | wheel to sim | wheel to car turn | half turn rate | camera lag deg | motion sd | frames with no step | car-camera wobble cm p95 | collections | draw JS ms | car steps ms |\n|' + '---|'.repeat(14) + '\n';
+          for (const r of rs) s += '| ' + row(r) + ' |\n';
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s);
+          console.log(s);
+          "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feel-bench-${{ matrix.hz }}hz
+          path: build/feel-bench
+          retention-days: 14

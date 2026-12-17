@@ -959,12 +959,15 @@ if bedFloor is not None:
     mask=np.repeat(tri,3)
     cls[mask]=2;C[mask]=trim[1]
     model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()
-# Box truck: under the load box the lower body reads as dark chassis and
-# fenders, not as painted body sides down to the sill.
+# Box truck: under the load box the underside reads as dark chassis. The
+# side panels round the wheels keep their paint, so the black tyres stand
+# out against them (owner 2026-12-17: "where are the wheels?" when the
+# whole lower body was dark).
 if cargo:
     P=np.array(model['body']['position']).reshape(-1,3)
+    N=np.array(model['body']['normal']).reshape(-1,3)
     cls=np.array(model['body']['cls']);C=np.array(model['body']['color'],float).reshape(-1,3)
-    tri=((P[:,0]<cargo['x']-.04)&(P[:,1]<cargo['floor']+.01)).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
+    tri=((P[:,0]<cargo['x']-.04)&(P[:,1]<cargo['floor']+.01)&(N[:,1]<-.5)).reshape(-1,3).all(1)&(cls.reshape(-1,3)==0).all(1)
     mask=np.repeat(tri,3)
     cls[mask]=2;C[mask]=trim[1]
     model['body']['cls']=cls.tolist();model['body']['color']=C.ravel().tolist()

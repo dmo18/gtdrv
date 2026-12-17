@@ -105,7 +105,9 @@ export async function run(h) {
       if (since > 0 && since % 60 === 0 && side <= 0) { side = 70; turn = -turn; }
       // The stick is relative to the camera (entities/onfoot.js): aim it at the target.
       const dir = Math.atan2(z - k.z, x - k.x) - w.camHeading + (side-- > 0 ? turn * 1.35 : 0);
-      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = true;
+      // RUN held; winded (entities/onfoot.js runs again only on a fresh ask), it is lifted for
+      // one step once the breath is back, as a player taps RUN again.
+      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = !(k.winded && k.stamina >= 0.25 && !k.letGo);
       w.__tick(1, n % 4 === 0 ? 1 : 0, true);
       n++;
       // No meter gained in 5 s: stuck on something, give up.
@@ -211,7 +213,8 @@ export async function run(h) {
   await h.at(valet.start.x, valet.start.z, valet.start.heading);
   await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('jobs'); });
   await tick(6);
-  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.length }));
+  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.filter((c) => !c.locked || (window.__rw.explore && window.__rw.explore.isDone(c.locked))).length }));
+  // (courses: the open ones; a record route stays off the list until its adventure is done, systems/phone.js courseOpen)
   await h.shot('phone-list');
   await closePhone();
   numbers.phoneRows = listed.rows; numbers.phoneShopRoutes = listed.shops; numbers.phoneJobs = listed.jobs; numbers.activities = listed.courses;

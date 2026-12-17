@@ -24,6 +24,10 @@ test('econ sim: 8 player types for 5 hours keep every invariant; videos speed pr
   // The optional videos help, but a player who never watches one gets the same cars in under twice the play.
   const no = at('noAds', 300), yes = at('adUser', 300);
   assert.ok(yes.cars >= no.cars && yes.cars <= no.cars * 2, `${no.cars} vs ${yes.cars}`);
+  // Repeating one speed trap gold with RETRY: no longer the fastest way to everything (it was 24 times typical play).
+  assert.ok(at('trapFarm', 60).earned < 4 * 374 * 60, 'trap farm ' + at('trapFarm', 60).earned);
+  // The Daily Three pays its bonus to a player who plays a short session a day.
+  assert.ok(r.types.daily.dailyAllShare > 0.1, 'daily bonus share ' + r.types.daily.dailyAllShare);
   // Nobody who pays for fuel is ever left crawling.
   for (const k of ['casual', 'mission', 'explorer', 'switcher', 'returning', 'noAds', 'adUser', 'completionist']) assert.equal(r.types[k].maxLimpRunS, 0, k);
 });
@@ -93,4 +97,75 @@ test('rewarded: offline, unavailable, throwing, canceled and never-answering pro
   assert.equal(got, 0);
   assert.equal(ads.used['fuel-refill'], 0, 'nothing counted, no cooldown');
   assert.equal(ads.cool['fuel-refill'], 0);
+});
+
+test('repeat pay: a medal pays in full the first time and on a daily run; repeats pay a share', async () => {
+  const { eventPoints, POINTS, REPEAT_SHARE } = await import('../src/core/streetevents.js');
+  const { racePoints, RACE_POINTS } = await import('../src/systems/score.js');
+  assert.equal(eventPoints('gold', false, true), POINTS.gold);
+  assert.equal(eventPoints('gold', false, false), Math.round(POINTS.gold * REPEAT_SHARE));
+  assert.equal(eventPoints('gold', true, false), Math.round(POINTS.gold * REPEAT_SHARE) + POINTS.best);
+  assert.equal(eventPoints(null, true, true), 0);
+  assert.equal(racePoints('gold', false, true), RACE_POINTS.gold);
+  assert.equal(racePoints('gold', false, false), RACE_POINTS.finished);
+  assert.equal(racePoints(null, false, true), RACE_POINTS.finished);
+  // The farm this closes: a speed trap gold every 20 s (16 s run in the free starter car, plus the retry).
+  const perMin = (fresh) => eventPoints('gold', false, fresh) * 3;
+  assert.ok(perMin(true) > 20 * 374, 'full pay was over 20 times typical play');
+  assert.ok(perMin(false) < 3 * 374, 'a repeat is now under 3 times typical play');
+});
+
+test('daily three: all three pay a bonus once a day; the date set back pays nothing again', async () => {
+  const { createDaily, DAILY_ALL_BONUS } = await import('../src/systems/daily.js');
+  const { loopOf } = await import('../src/core/records.js');
+  let date = new Date(2027, 0, 10);
+  const events = createEvents();
+  const game = { events, progress: defaultProgress(), hudState: { score: 0, pending: 0, combo: 1 }, hud: { toast() {} }, player: { vehicle: null, wanted: 0 }, vehicles: [] };
+  game.score = createScore(game);
+  createWallet(game, null);
+  const d = createDaily(game, { now: () => date });
+  const all = () => { for (let s = 0; s < 3; s++) events.emit('streetEventEnd', { daily: s, medal: 'bronze' }); };
+  const before = game.wallet.balance;
+  all();
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS);
+  all();
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS, 'once a day');
+  date = new Date(2027, 0, 9); d.refresh();
+  all();
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS, 'the date set back pays nothing');
+  assert.equal(loopOf(game.progress).daily.day, 20270110);
+  date = new Date(2027, 0, 12); d.refresh(); // two days later: a missed day costs nothing
+  all();
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS * 2);
+  assert.equal(loopOf(game.progress).daily.streak, 2);
+});
+
+test('customization: every medal-locked look is reachable on South Beach alone, and each one points can buy has a price', async () => {
+  const { FINISHES, WHEELS, LOOK_BUY, lookKey } = await import('../src/core/custom.js');
+  const { QUOTA } = await import('../src/world/eventspots.js');
+  const { PRICES } = await import('../src/core/wallet.js');
+  const events = Object.values(QUOTA).reduce((a, b) => a + b, 0); // one medal each at most counts
+  for (const f of FINISHES) assert.ok(f[5] <= events && f[6] <= events, `${f[0]} needs ${f[5]} medals, ${f[6]} gold; South Beach has ${events} events`);
+  for (const w of WHEELS) assert.ok(w[2] <= events, `${w[0]} wheels need ${w[2]} medals`);
+  for (const [key, list] of Object.entries(LOOK_BUY)) for (const i of list) assert.ok(PRICES[lookKey(key, i)] > 0, lookKey(key, i));
+});
+
+test('daily three bonus: the Bonus screen can double it once for one optional video', async () => {
+  const { createDaily, DAILY_ALL_BONUS } = await import('../src/systems/daily.js');
+  const { trackBonus, bonusOffered } = await import('../src/ui/offers.js');
+  const events = createEvents();
+  const game = { events, progress: defaultProgress(), hudState: { score: 0, pending: 0, combo: 1 }, hud: { toast() {} }, player: { vehicle: null, wanted: 0 }, vehicles: [], ads: createFakeAds([AD_REWARDED]), adDay: () => 20270110 };
+  game.score = createScore(game);
+  createWallet(game, null);
+  trackBonus(game);
+  createDaily(game, { now: () => new Date(2027, 0, 10) });
+  for (let s = 0; s < 3; s++) events.emit('streetEventEnd', { daily: s, medal: 'gold' });
+  assert.equal(game.bonus.claim, 'daily-20270110');
+  assert.equal(game.bonus.points, DAILY_ALL_BONUS);
+  assert.equal(bonusOffered(game), true);
+  const before = game.wallet.balance;
+  assert.equal(await game.wallet.doubleReward(game.bonus.claim, game.bonus.points), AD_REWARDED);
+  assert.equal(game.wallet.balance - before, DAILY_ALL_BONUS);
+  assert.equal(bonusOffered(game), false, 'once');
+  assert.equal(await game.wallet.doubleReward(game.bonus.claim, game.bonus.points), 'claimed');
 });
