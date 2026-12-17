@@ -4,6 +4,8 @@ name: Render perf A/B
 # on this change, one after the other on the same runner, and a table of
 # main-thread frame time, draw and step cost and bytes sent to the GPU.
 # Report only (runner speed varies; read the change, not the absolute ms).
+# A drive that fails its own checks (page errors) still writes its numbers,
+# so the other drive and the table run anyway.
 on:
   workflow_dispatch:
   pull_request:
@@ -41,6 +43,7 @@ jobs:
           set -o pipefail
           node scripts/perf-phonecheck.mjs --root ../base --passes 3 --quiet --out base.json | tail -12
       - name: This change
+        if: always()
         run: |
           set -o pipefail
           node scripts/perf-phonecheck.mjs --passes 3 --quiet --out head.json | tail -12
