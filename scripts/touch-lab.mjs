@@ -169,9 +169,18 @@ async function carScenarios(L, tag) {
   await L.down(1, gas.x, gas.y); await L.steps(2);
   const cam0 = (await L.state()).cam;
   let view = await L.find(/Change camera/);
-  if (!view) { const more = await L.find(/rw-more/); if (more) { await L.tap(more, 4); view = await L.find(/Change camera/); } }
+  // The fan folds 4 s (wall clock) after the last use and CI runs about 3 steps a second, so
+  // MORE and VIEW are tapped without waiting for steps in between.
+  if (!view) {
+    const more = await L.find(/rw-more/);
+    if (more) {
+      await L.down(4, more.x, more.y); await L.up(4);
+      await L.page.waitForFunction(() => { const b = document.querySelector('.rw-touch [aria-label="Change camera"]'); return !!b && b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden'; }, null, { timeout: 3000 }).catch(() => {});
+      view = await L.find(/Change camera/);
+    }
+  }
   if (check(!!view, `camera while driving: VIEW reachable with GAS held`)) {
-    await L.tap(view, 5); s = await L.state();
+    await L.down(5, view.x, view.y); await L.up(5); await L.steps(3); s = await L.state();
     check(s.throttle === 1 && s.cam !== cam0, `camera while driving: the view changes and GAS stays held`, `cam ${cam0} -> ${s.cam} ${fmt(s)}`);
   }
   await L.upAll(); await L.steps(3);
@@ -250,14 +259,16 @@ async function carScenarios(L, tag) {
     await L.page.waitForFunction(() => window.__rw.player.mode === 'foot', null, { timeout: 30000 }).catch(() => {});
     s = await L.state();
     check(s.mode === 'foot', `exit and enter: EXIT leaves the car`, fmt(s));
-    await L.steps(30);
-    const enter = await L.find(/rw-enter/);
+    // ENTER lights up once the walker stands clear of the door beside the car (it is dimmed and takes no taps until then).
+    let enter = null;
+    for (let k = 0; k < 8 && !enter; k++) { await L.steps(15); enter = await L.find(/rw-enter/); }
     if (check(!!enter, `exit and enter: ENTER shows beside the car`)) {
       await L.tap(enter);
       await L.page.waitForFunction(() => window.__rw.player.mode === 'car', null, { timeout: 30000 }).catch(() => {});
       s = await L.state();
       check(s.mode === 'car', `exit and enter: ENTER gets back in`, fmt(s));
     }
+    if ((await L.state()).mode !== 'car') await L.page.evaluate(board, 'car'); // the next scenarios start in the car
   }
 }
 
