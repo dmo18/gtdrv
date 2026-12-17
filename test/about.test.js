@@ -9,14 +9,16 @@ function fakeDoc() {
   return { createElement: (tag) => ({ tag, dataset: {}, children: [], appendChild(c) { this.children.push(c); }, textContent: '' }) };
 }
 
-test('About says original, offline, no ads, no purchases, and credits OpenStreetMap (ODbL)', () => {
+test('About says original, offline, no ads in this version, no real-money sales, and credits OpenStreetMap (ODbL)', () => {
   const root = fakeDoc().createElement('div');
   fillAbout(fakeDoc(), root, { version: '1.2.3' });
   const text = root.children.map((c) => c.textContent).join('\n');
   assert.match(text, /original game/);
   assert.match(text, /offline/);
   assert.match(text, /no ads/);
-  assert.match(text, /no purchases/);
+  assert.match(text, /sells nothing for real money/);
+  assert.match(text, /points you earn by playing/);
+  assert.doesNotMatch(text, /no purchases/, 'the shops sell for points, so "no purchases" was untrue');
   assert.match(text, /OpenStreetMap/);
   assert.match(text, /ODbL|Open Database License/);
   assert.match(MAP_CREDIT, /OpenStreetMap contributors, ODbL/);

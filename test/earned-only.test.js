@@ -63,3 +63,20 @@ test('earned-only cars: the game wallet refuses a points buy and a video unlock'
     assert.equal(gw.owns(key), false, key + ' unlocked without earning it');
   }
 });
+
+test('earned-only cars: a working video provider and a rich wallet still cannot open them', async () => {
+  const { createFakeAds } = await import('../src/core/rewarded.js');
+  const game = { events: createEvents(), progress: defaultProgress(), hudState: { score: 0, pending: 0, combo: 1 }, hud: { toast() {} }, player: { x: 0, z: 0, y: 0, vehicle: null, mode: 'foot' }, vehicles: [] };
+  game.ads = createFakeAds();
+  game.progress.wallet.grant = RICH;
+  game.score = createScore(game);
+  createWallet(game, null);
+  for (const id of EARNED) {
+    const key = W.carKey(id);
+    for (let i = 0; i < 10; i++) await game.wallet.videoUnlock(key);
+    assert.equal(game.wallet.buy(key), 'unknown', key);
+    assert.equal(W.grantOwned(game.progress.wallet, key), false, key + ' is not a wallet item');
+    assert.equal(game.wallet.owns(key), false, key + ' unlocked without earning it');
+  }
+  assert.deepEqual(game.ads.shown, [], 'no video was even offered');
+});
