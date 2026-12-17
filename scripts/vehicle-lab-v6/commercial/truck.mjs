@@ -35,7 +35,7 @@ export function makeTruck(T) {
   mirrorZ((s) => {
     rbox(B, [bx, box.top - 0.04, s * (bw - 0.005)], [bl, 0.045, 0.018], 0.01, CLS.CHROME, ALU, 1);
     rbox(B, [bx, box.floor + 0.07, s * (bw + 0.005)], [bl, 0.08, 0.025], 0.012, CLS.CHROME, ALU, 1);
-    for (let x = box.x0 + 0.55; x < box.x1 - 0.35; x += 0.55) rbox(B, [x, by, s * (bw + 0.002)], [0.018, bh - 0.12, 0.008], 0.005, CLS.CHROME, ALU, 1);
+    for (let x = box.x0 + 0.55; x < box.x1 - 0.35; x += 0.55) rbox(B, [x, by, s * (bw - 0.004)], [0.018, bh - 0.12, 0.012], 0.005, CLS.CHROME, ALU, 1);
     // Conspicuity tape: alternating red and white on the bottom rail.
     for (let x = box.x0 + 0.15, k = 0; x < box.x1 - 0.2; x += 0.3, k++) rbox(B, [x, box.floor + 0.07, s * (bw + 0.031)], [0.15, 0.022, 0.003], 0.001, k % 2 ? CLS.PLATE : CLS.TRIM, k % 2 ? WHITE : RED, 1);
     // Clearance lamps: amber at the front top corners, red at the rear.
@@ -114,21 +114,22 @@ export function makeTruck(T) {
     for (const x of [dx0 - 0.06, dx1 + 0.05]) rbox(B, [x, (cab.floor + w0) / 2 + 0.03, z + s * 0.002], [0.005, (w0 - cab.floor) / 2 - 0.02, 0.004], 0.002, CLS.TRIM, BLACK, 1);
     rbox(B, [dx0 + 0.12, w0 - 0.14, z + s * 0.012], [0.07, 0.018, 0.01], 0.008, CLS.CHROME, CHROME, 1);
     // West-coast mirror on two arms, with a round spot mirror under it.
-    const mx = cab.x1 - 0.1, mz = s * (hw + 0.24);
-    for (const y of [w0 + 0.05, w1 - 0.05]) cyl(B, [mx, y, s * (hw + 0.08)], 'z', 0.014, 0.34, CLS.CHROME, CHROME, 8);
-    rbox(B, [mx, (w0 + w1) / 2, mz], [0.035, (w1 - w0) / 2 + 0.06, 0.09], 0.025, CLS.TRIM, BLACK, 2);
-    rbox(B, [mx - 0.03, (w0 + w1) / 2, mz], [0.008, (w1 - w0) / 2 + 0.04, 0.075], 0.006, CLS.CHROME, CHROME, 1);
-    revolve(B, [mx - 0.02, w0 - 0.12, mz], 'x', [[0, -0.03], [0.07, -0.02], [0.07, 0.02], [0, 0.03]], CLS.TRIM, BLACK, 14);
+    const mx = cab.x1 - 0.1, mz = s * (hw + 0.1); // within spec width + 0.16
+    for (const y of [w0 + 0.05, w1 - 0.05]) cyl(B, [mx, y, s * (hw + 0.04)], 'z', 0.014, 0.12, CLS.CHROME, CHROME, 8);
+    rbox(B, [mx, (w0 + w1) / 2, mz], [0.035, (w1 - w0) / 2 + 0.06, 0.06], 0.025, CLS.TRIM, BLACK, 2);
+    rbox(B, [mx - 0.03, (w0 + w1) / 2, mz], [0.008, (w1 - w0) / 2 + 0.04, 0.05], 0.006, CLS.CHROME, CHROME, 1);
+    revolve(B, [mx - 0.02, w0 - 0.12, mz], 'x', [[0, -0.03], [0.055, -0.02], [0.055, 0.02], [0, 0.03]], CLS.TRIM, BLACK, 14);
     // Cab roof marker lamps (amber).
     for (const zz of s > 0 ? [0.12, hw - 0.25] : [-0.12, -(hw - 0.25)]) rbox(L, [cab.x1 - 0.18, cab.roof + 0.01, zz], [0.03, 0.02, 0.035], 0.01, CLS.GLOW, AMBER, 1);
   });
   rbox(L, [cab.x1 - 0.18, cab.roof + 0.01, 0], [0.03, 0.02, 0.035], 0.01, CLS.GLOW, AMBER, 1);
   // Fuel tank with two steps (left), battery box (right).
   const tx = cab.x0 - 0.45;
-  cyl(B, [tx, 0.78, -(hw - 0.3)], 'x', 0.24, 0.95, CLS.CHROME, CHROME, 18);
-  for (const y of [0.5, 0.85]) rbox(B, [cab.x0 + 0.08, y, -(hw - 0.12)], [0.14, 0.018, 0.12], 0.006, CLS.CHROME, ALU, 1);
-  rbox(B, [tx + 0.1, 0.76, hw - 0.3], [0.32, 0.22, 0.22], 0.03, CLS.TRIM, DARK, 1);
-  for (const y of [0.5, 0.85]) rbox(B, [cab.x0 + 0.08, y, hw - 0.12], [0.14, 0.018, 0.12], 0.006, CLS.CHROME, ALU, 1);
+  cyl(B, [tx, 0.62, -(hw - 0.3)], 'x', 0.24, 0.95, CLS.CHROME, CHROME, 18);
+  cyl(B, [(cab.x0 - ax) / 2, 0.52, 0], 'x', 0.05, cab.x0 + ax, CLS.TRIM, STEEL, 8); // driveshaft
+  for (const y of [0.42, 0.78]) rbox(B, [cab.x0 + 0.08, y, -(hw - 0.12)], [0.14, 0.018, 0.12], 0.006, CLS.CHROME, ALU, 1);
+  rbox(B, [tx + 0.1, 0.62, hw - 0.3], [0.32, 0.22, 0.22], 0.03, CLS.TRIM, DARK, 1);
+  for (const y of [0.42, 0.78]) rbox(B, [cab.x0 + 0.08, y, hw - 0.12], [0.14, 0.018, 0.12], 0.006, CLS.CHROME, ALU, 1);
   // Exhaust behind the cab.
   rbox(B, [cab.x0 - 0.1, cab.roof - 0.35, hw - 0.22], [0.055, 0.55, 0.055], 0.05, CLS.CHROME, CHROME, 2);
   // Cab interior seen through the glass: dash, wheel, seats.
@@ -149,5 +150,5 @@ export function makeTruck(T) {
     if (k % 2 === 0) revolve(W, [Math.cos(g + 0.31) * r * 0.42, Math.sin(g + 0.31) * r * 0.42, hwT * 0.36], 'z', [[0.05, 0], [0, 0.002]], CLS.TRIM, BLACK, 12);
   }
   revolve(W, [0, 0, hwT * 0.66], 'z', [[r * 0.12, 0], [r * 0.1, 0.05], [0, 0.06]], CLS.CHROME, CHROME, 16);
-  return { parts: P, measure: { box: box.x1 - box.x0, boxFloor: box.floor, cabRoof: cab.roof } };
+  return { parts: P, measure: { boxLength: box.x1 - box.x0, boxFloor: box.floor, cabRoof: cab.roof } };
 }

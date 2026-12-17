@@ -90,3 +90,84 @@ export function revolve(part, c, axis, profile, cls, color, n = 24, a0 = 0, a1 =
 export function cyl(part, c, axis, r, len, cls, color, n = 16) {
   revolve(part, c, axis, [[0, -len / 2], [r, -len / 2], [r, len / 2], [0, len / 2]], cls, color, n);
 }
+
+// Planar face from 4 corners (in order); the normal comes from the corners and
+// is flipped to agree with the outward hint.
+export function face(part, q, hint, cls, color) {
+  let n = cross(sub(q[1], q[0]), sub(q[2], q[0]));
+  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  n = [n[0] / l, n[1] / l, n[2] / l];
+  if (dot(n, hint) < 0) n = [-n[0], -n[1], -n[2]];
+  quad(part, q[0], q[1], q[2], q[3], n, cls, color);
+  return n;
+}
+
+// A patch of a planar face q (4 corners, bilinear u along q0->q1, v along
+// q0->q3), lifted off it by `off` along the normal: window frames, pillars.
+export function patch(part, q, hint, u0, u1, v0, v1, off, cls, color) {
+  const at = (u, v) => [0, 1, 2].map((k) => (1 - u) * (1 - v) * q[0][k] + u * (1 - v) * q[1][k] + u * v * q[2][k] + (1 - u) * v * q[3][k]);
+  let n = cross(sub(q[1], q[0]), sub(q[3], q[0]));
+  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  n = [n[0] / l, n[1] / l, n[2] / l];
+  if (dot(n, hint) < 0) n = [-n[0], -n[1], -n[2]];
+  const lift = (p) => [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
+  quad(part, lift(at(u0, v0)), lift(at(u1, v0)), lift(at(u1, v1)), lift(at(u0, v1)), n, cls, color);
+}
+
+// Wheel arch cut: the panel bottom follows the arch over a wheel at (ax, wr)
+// with radius R, else stays at `rocker`.
+export const archCut = (rocker, arches) => (x) => {
+  let y = rocker;
+  for (const [ax, cy, R] of arches) { const d = x - ax; if (Math.abs(d) < R) y = Math.max(y, cy + Math.sqrt(R * R - d * d)); }
+  return y;
+};
+
+// Side-profile slab: a panel swept along x between bot(x) and top(x), across
+// z0..z1, with rounded top edges (radius r). Bottom faces (wheel-arch tops,
+// sills) take `under`. caps: [rear, front] end faces.
+export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, caps = [true, true]) {
+  const sec = (x) => {
+    const b = bot(x), t = top(x), rr = Math.min(r, (t - b) / 2, (z1 - z0) / 2), pts = [];
+    pts.push([[z0, b], [-1, 0], [z0, t - rr], [-1, 0]]);
+    const A = 3;
+    for (let i = 0; i < A; i++) {
+      const a0 = Math.PI - (i / A) * Math.PI / 2, a1 = Math.PI - ((i + 1) / A) * Math.PI / 2;
+      pts.push([[z0 + rr + rr * Math.cos(a0), t - rr + rr * Math.sin(a0)], [Math.cos(a0), Math.sin(a0)], [z0 + rr + rr * Math.cos(a1), t - rr + rr * Math.sin(a1)], [Math.cos(a1), Math.sin(a1)]]);
+    }
+    pts.push([[z0 + rr, t], [0, 1], [z1 - rr, t], [0, 1]]);
+    for (let i = 0; i < A; i++) {
+      const a0 = Math.PI / 2 - (i / A) * Math.PI / 2, a1 = Math.PI / 2 - ((i + 1) / A) * Math.PI / 2;
+      pts.push([[z1 - rr + rr * Math.cos(a0), t - rr + rr * Math.sin(a0)], [Math.cos(a0), Math.sin(a0)], [z1 - rr + rr * Math.cos(a1), t - rr + rr * Math.sin(a1)], [Math.cos(a1), Math.sin(a1)]]);
+    }
+    pts.push([[z1, t - rr], [1, 0], [z1, b], [1, 0]]);
+    pts.push([[z1, b], [0, -1], [z0, b], [0, -1]]);
+    return pts;
+  };
+  const P3 = (x, p) => [x, p[1], p[0]], N3 = (n) => [0, n[1], n[0]];
+  let S0 = sec(xs[0]);
+  for (let i = 0; i < xs.length - 1; i++) {
+    const S1 = sec(xs[i + 1]);
+    for (let k = 0; k < S0.length; k++) {
+      const [a, na, b, nb] = S0[k], [c, nc, d, nd] = S1[k];
+      const col = k === S0.length - 1 ? under : color, cl = k === S0.length - 1 ? 2 : cls;
+      const A = P3(xs[i], a), B = P3(xs[i], b), C = P3(xs[i + 1], d), D = P3(xs[i + 1], c);
+      tri(part, A, B, C, N3(na), N3(nb), N3(nd), cl, col);
+      tri(part, A, C, D, N3(na), N3(nd), N3(nc), cl, col);
+    }
+    S0 = S1;
+  }
+  for (const [j, x, s] of [[0, xs[0], -1], [1, xs[xs.length - 1], 1]]) {
+    if (!caps[j]) continue;
+    const S = sec(x), b = bot(x), t = top(x), c = [x, (b + t) / 2, (z0 + z1) / 2], n = [s, 0, 0];
+    for (const [a, , bb] of S) tri(part, c, P3(x, a), P3(x, bb), n, n, n, cls, color);
+  }
+}
+
+// Sample positions along x: evenly spaced, plus extra points over the arches.
+export function samples(x0, x1, step, arches = []) {
+  const set = new Set();
+  for (let x = x0; x < x1; x += step) set.add(Math.round(x * 1e4) / 1e4);
+  set.add(x1);
+  for (const [ax, , R] of arches) for (let i = 0; i <= 12; i++) { const x = ax - R + (2 * R * i) / 12; if (x > x0 && x < x1) set.add(Math.round(x * 1e4) / 1e4); }
+  return [...set].sort((a, b) => a - b);
+}

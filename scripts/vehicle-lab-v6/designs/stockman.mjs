@@ -12,4 +12,7 @@ export const T = {
   cab: { x0: 1.62, x1: 3.12, floor: 1.02, roof: 2.62, glass: { y0: 1.72, y1: 2.45 }, hood: { x1: 3.68, top: 1.58, bottom: 0.62 } },
   box: { x0: -3.79, x1: 1.45, floor: 1.12, top: 3.3 },
 };
+const built = makeTruck(T);
+export const FEATURES = ['doors1', 'chassis', 'box', 'rearBumper', 'markers', 'commercialWheel'];
+export const MEASURE = built.measure;
 export function build() { return makeTruck(T).parts; }
