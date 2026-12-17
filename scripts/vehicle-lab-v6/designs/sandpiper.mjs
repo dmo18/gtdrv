@@ -4,6 +4,7 @@
 import { makeCar, design } from '../car.mjs';
 import { P as CAUSEWAY } from './causeway-xl.mjs';
 
+export const SPEC = 'crossover';
 export const P = design({
   flare: 0.05, hipRise: 0.02,
   hw: 0.94, waist: 0.008, axle: 1.375, wr: 0.37, archR: 0.415, lip: 0.022, p: 3.1,

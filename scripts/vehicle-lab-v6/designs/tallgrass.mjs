@@ -5,6 +5,7 @@ import { design } from '../car.mjs';
 import { P as CAUSEWAY } from './causeway-xl.mjs';
 import { makeCar } from '../car.mjs';
 
+export const SPEC = 'suv';
 export const P = design({
   belt: { cowl: 1.2, rise: 0.02, nose: 0.03 },
   roof: { top: 1.92, crown: 0.02, len: 1.8, edgeDrop: 0.04 },

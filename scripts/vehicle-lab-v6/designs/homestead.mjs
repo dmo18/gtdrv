@@ -4,6 +4,7 @@
 import { makeCar, design } from '../car.mjs';
 import { P as CAUSEWAY } from './causeway-xl.mjs';
 
+export const SPEC = 'minivan';
 export const P = design({
   flare: 0.04, hipRise: 0.015,
   hw: 0.995, waist: 0.006, axle: 1.515, wr: 0.36, archR: 0.405, lip: 0.018, p: 3.3, archTrim: false,
