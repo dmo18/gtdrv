@@ -41,6 +41,13 @@ for (const id of ids) {
   const base=process.env.PROMOTE_TRIAL&&TRIAL_BASE[cfg.chassis]||cfg.chassis;
   if(!['sports','muscle','suv','sedan','police','pickup','compact'].includes(base)) throw new Error(id+': chassis '+cfg.chassis+' needs game renderer support before promotion (src/render/carbody.js)');
   fleet[id] = {base,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
+  // A trial-mapped candidate keeps its own chassis geometry, so its wheels
+  // stand in its own arches (a box truck on the SUV's small, short-based
+  // wheels read as wheelless: owner 2026-12-17).
+  if(base!==cfg.chassis){
+    const s=VEHICLE_SPECS[cfg.chassis];
+    fleet[id].dims={wheelRadius:s.wheelRadius,wheelBase:s.wheelBase,length:s.length,width:s.width,height:s.height};
+  }
   if (!rows.includes('| '+target+' |')) {
     const anchor = rows.indexOf('| src/render/models/');
     assert.ok(anchor>=0,'Missing license table');
