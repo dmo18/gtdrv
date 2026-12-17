@@ -383,7 +383,7 @@ test('activities: start only via the offer in an allowed craft, never on foot', 
   assert.equal(sys.start(boatRace.id), true);
 });
 
-test('activities: medals, points every run, best score kept', () => {
+test('activities: medals, full pay for a new medal, repeats pay the finish, best score kept', () => {
   const game = fakeGame();
   const sys = createActivities(game);
   board(game, craftOf('car'));
@@ -411,12 +411,12 @@ test('activities: medals, points every run, best score kept', () => {
   put(game, sys, c.start.x, c.start.z, 0, secs(3));
   assert.equal(sys.active, null);
 
-  // Same medal, slower time: placement points only, best score kept.
+  // Same medal again, slower time: a repeat pays what finishing pays, best score kept.
   away();
   runCourse(game, sys, c, c.medalTimes.gold + 8);
   assert.equal(sys.lastResult.medal, 'silver');
-  assert.equal(sys.lastResult.points, 2000);
-  assert.equal(game.progress.score.total, 4500);
+  assert.equal(sys.lastResult.points, 500);
+  assert.equal(game.progress.score.total, 3000);
   assert.equal(game.progress.score.courses[c.id], 2500);
   assert.equal(game.progress.bestTimes[c.id], best1);
 
@@ -425,7 +425,7 @@ test('activities: medals, points every run, best score kept', () => {
   runCourse(game, sys, c, c.medalTimes.gold - 2);
   assert.equal(sys.lastResult.medal, 'gold');
   assert.equal(sys.lastResult.points, 3500);
-  assert.equal(game.progress.score.total, 8000);
+  assert.equal(game.progress.score.total, 6500);
   assert.equal(game.progress.score.courses[c.id], 3500);
   assert.equal(game.progress.medals[c.id], 'gold');
   assert.ok(game.progress.bestTimes[c.id] < best1);
@@ -437,7 +437,7 @@ test('activities: medals, points every run, best score kept', () => {
   assert.equal(sys.lastResult.medal, null);
   assert.equal(sys.lastResult.points, 500);
   assert.equal(game.progress.medals[c.id], 'gold');
-  assert.equal(game.progress.score.total, 8500);
+  assert.equal(game.progress.score.total, 7000);
 });
 
 test('activities: abort on leaving the craft, wrecking, straying, running late', () => {

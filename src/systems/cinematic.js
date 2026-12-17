@@ -143,6 +143,9 @@ export function isBigKill(kind, target, isCraftTarget, othersNear) {
   return (target.team === 'crew' || target.team === 'hostile') && othersNear === 0;
 }
 
+// A craft moving faster than this (m/s) is driving: no hit stop.
+export const HITSTOP_DRIVE_SPEED = 2;
+
 export function createCinematic(game, uiRoot) {
   const slow = createSlowMo();
   const pull = createPullback();
@@ -151,7 +154,15 @@ export function createCinematic(game, uiRoot) {
   game.slowmo = slow;
   game.hitStopper = stop;
   // Freeze the simulation for n drawn frames (the loop is made after the systems).
-  game.hitStop = (n) => (game.loop && game.loop.hold ? game.loop.hold(n) : 0);
+  // Never while the player drives (owner, 0.58.24 "choppy": a flow tier, a
+  // head-on miss or an escape froze the moving street for 2 or 3 frames,
+  // which looks exactly like a dropped frame). The camera kick, callout and
+  // sound still play; on foot (a kill) the freeze stays.
+  game.hitStop = (n) => {
+    const v = game.player && game.player.vehicle;
+    if (v && Math.abs(v.speed || 0) > HITSTOP_DRIVE_SPEED) return 0;
+    return game.loop && game.loop.hold ? game.loop.hold(n) : 0;
+  };
   let overlay = null;
   let lastOp = -1;
   const reduced = () => !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);

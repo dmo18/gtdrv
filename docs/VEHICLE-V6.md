@@ -17,3 +17,12 @@ Baseline shots of the starter Baywood Grand (V5, `scripts/vehicle-lab/families.p
 - Baywood Grand: **approved by D 2026-12-17** ("much more like a car"), promoted with `promote.mjs baywood-grand --approved docs/approvals/baywood-grand-v6.jpg`. 15.2k triangles (V5 17.6k at the hero level).
 - Lab trials (not promoted): harbor-patrol, pocket-coupe, keyrunner, ember-428, causeway-xl.
 - Next: one representative per family (sports, muscle, SUV, pickup, compact, police), sharing the engine with per-design curves.
+
+## Engine options added in the acceleration window (2026-12-17 evening)
+All off by default, so existing designs build byte-identical.
+- `fascia: { bumper: { width }, fog, splitter }`: lower intake under a painted bumper bar, round fog lamps in black pockets, black chin lip.
+- `liner: true`: dark wheelhouse liners over each tire (no see-through arch gap).
+- `bed: { cab, depth }`: open pickup bed behind the cab wall at x = cab (lined tub, floor ribs, tailgate cap). Use a near-vertical back glass (`bl: [cab + 0.08, cab + 0.02]`).
+- Production targets: name a design after the packed model file it replaces (`designs/brigham.mjs`) and `export const SPEC = 'sedan'`; trial.mjs parks that spec in both trees. Starters: `examples/brigham.mjs`, `examples/fieldhand.mjs`.
+- `box: { x, top, gap, width, color }`: a load box on the chassis behind the cab (box trucks). The box's front face sits at x - gap and its roof at y = top. Starter: `examples/stockman.mjs`.
+- `backGlass: { bottom, top }`: only that y band of the back glass is glass, and the rest is paint (panel vans).

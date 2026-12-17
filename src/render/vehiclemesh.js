@@ -339,12 +339,16 @@ function reduceAsync(input, ms) {
 function bakedLevels(key) {
   if (typeof document === 'undefined' || typeof atob !== 'function') return Promise.resolve(null);
   const url = new URL(`./lod/${key}.js`, import.meta.url).href;
-  return import(/* @vite-ignore */ url)
+  // Reuse the serialized fleet worker. Keep the original decode path for
+  // browsers where module imports inside workers are unavailable.
+  return reduceAsync({ packUrl: url }, STREAM.limit[0])
+    .catch(() => null)
+    .then((levels) => levels || import(/* @vite-ignore */ url)
     .then((m) => {
       const s = atob(m.default), u = new Uint8Array(s.length);
       for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
       return decodeLevels(u);
-    })
+    }))
     .catch(() => null);
 }
 function attemptModel(spec, key, n) {

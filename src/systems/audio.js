@@ -16,7 +16,7 @@
 import { createRng } from '../core/rng.js';
 import { inContact } from '../core/contact.js';
 import { windGain } from '../core/speedsense.js';
-import { createBank } from '../audio/banks.js';
+import { createBank, impulse } from '../audio/banks.js';
 import { WEAPONS } from '../core/weapons.js';
 import { ENGINES, engineFor, isJet, pitchFor, pointsFor } from '../audio/engines.js';
 import { categoryLevels, BUS_CATEGORY } from '../audio/levels.js';
@@ -33,9 +33,16 @@ const HEARING = 70; // meters for crash sounds
 const OTHER_RANGE = 70; // meters for other craft engines
 const OTHERS = 4;
 const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
+// Engine response (0.58.25, owner: delayed audio): how fast the sound
+// follows the gearbox rpm and the throttle (per second), and the time
+// constant of the pitch and level ramps on the audio thread (seconds).
+export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
 const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
 const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
 const SLICE_MS = 5; // generation budget per slice
+// Before the bank can play: bigger slices, because a slice waits for the
+// next frame, so their count (not their length) sets how long it takes.
+const FIRST_SLICE_MS = 12;
 
 // Default bus levels (the master is set separately). Engines sit under
 // the world so the city still reads.
@@ -225,7 +232,7 @@ export function createAudio(game) {
     }
     return { ch, pts, out, on, off };
   }
-  function setEngine(r, rpm, load, level, mul, now, tc = 0.04) {
+  function setEngine(r, rpm, load, level, mul, now, tc = ENGINE_TC) {
     const pts = r.pts;
     const n = pts.length;
     let i = 0;
@@ -300,7 +307,9 @@ export function createAudio(game) {
       }
       // the gearbox reports its own shift: cut the load layer meanwhile
       if (Number.isFinite(c.shiftT) && c.shiftT > 0 && st.shiftT <= 0) st.shiftT = Math.min(0.2, c.shiftT);
-      rate = 10;
+      // the gearbox rpm is already smoothed (entities/vehicle.js, 14/s): a
+      // second slow filter here made the engine answer the gas late
+      rate = RPM_FOLLOW;
     } else if (c.kind === 'car') {
       const G = e.gears || 5;
       const inGear = (g) => (ratio / (Math.pow(g / G, 0.85) * 1.02)) * 0.92 + idle * 0.4;
@@ -344,7 +353,7 @@ export function createAudio(game) {
       lt = 0;
     }
     const prev = st.load;
-    st.load += (lt - st.load) * Math.min(1, 12 * dt);
+    st.load += (lt - st.load) * Math.min(1, LOAD_FOLLOW * dt);
     if (prev > 0.45 && st.load <= 0.45) st.liftT = st.t;
     st.t += dt;
     return st.rpm;
@@ -466,6 +475,9 @@ export function createAudio(game) {
     const speed = c ? Math.abs(fin(c.speed)) : 0;
     const maxS = c && c.spec && c.spec.maxSpeed ? c.spec.maxSpeed : 40;
     const th = c ? clamp(fin(c.throttle), 0, 1) : 0;
+    // gas during the door-and-crank sequence: the engine catches at once
+    // instead of staying silent for the rest of the 1.55 s
+    if (!pv.started && th > 0.1 && now > enterT + 0.55 && pv.startT > now) pv.startT = now;
 
     // engine
     if (r && r.kind === 'engine') {
@@ -1607,15 +1619,45 @@ export function createAudio(game) {
     return false;
   }
 
+  function startBank(factory) {
+    const c = game.player && game.player.mode !== 'foot' ? game.player.vehicle : null;
+    try {
+      bank = createBank(factory, { first: engineFor(c) });
+    } catch {
+      bank = null;
+    }
+    gen.startMs = nowMs();
+  }
+  // The title screen starts the bank before the Start tap (no audio
+  // context yet: AudioBuffers need none), so sound is there the moment
+  // play starts instead of seconds later (owner, 0.58.24: delayed audio).
+  function prewarm() {
+    if (disposed || bank || ctx || !Ctor || typeof AudioBuffer === 'undefined') return false;
+    let made = false;
+    try {
+      new AudioBuffer({ length: 1, sampleRate: 22050 });
+      made = true;
+    } catch {
+      /* an old browser: the bank waits for the context */
+    }
+    if (!made) return false;
+    startBank({
+      sampleRate: 48000,
+      createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate }),
+    });
+    ensurePump();
+    return !!bank;
+  }
+
   function pump() {
-    if (disposed || !ctx || !bank) {
+    if (disposed || !bank) {
       pumping = false;
       return;
     }
     const t0 = nowMs();
     let r;
     try {
-      r = bank.step(SLICE_MS);
+      r = bank.step(ready ? SLICE_MS : FIRST_SLICE_MS);
     } catch {
       bank = null;
       return;
@@ -1632,8 +1674,8 @@ export function createAudio(game) {
     }
     try {
       if (!ready && bank.essential) {
-        gen.wallMs = nowMs() - gen.startMs;
-        onBankReady();
+        if (!gen.wallMs) gen.wallMs = nowMs() - gen.startMs;
+        if (ctx && master) onBankReady();
       }
       if (ready && !extrasBuilt && bank.extras) {
         extrasBuilt = true;
@@ -1652,6 +1694,9 @@ export function createAudio(game) {
   }
 
   function onBankReady() {
+    if (ready) return;
+    // a convolver needs its response at the context's own rate (a prewarmed bank guessed it)
+    if (bank.buffers.ir && bank.buffers.ir.sampleRate !== ctx.sampleRate) bank.buffers.ir = impulse(ctx, createRng(0x5a18));
     if (convolver && bank.buffers.ir) convolver.buffer = bank.buffers.ir;
     buildFx();
     buildSlots();
@@ -1767,14 +1812,10 @@ export function createAudio(game) {
     if (p && p.catch) p.catch(() => {});
     syncRunState();
 
-    // generate the sound bank a few milliseconds at a time
-    const c = game.player && game.player.mode !== 'foot' ? game.player.vehicle : null;
-    try {
-      bank = createBank(ctx, { first: engineFor(c) });
-    } catch {
-      bank = null;
-    }
-    gen.startMs = nowMs();
+    // generate the sound bank a few milliseconds at a time, unless the
+    // title screen already started it (prewarm): then it may be done
+    if (!bank) startBank(ctx);
+    else if (bank.essential) onBankReady();
     ensurePump();
 
     const ev = game.events;
@@ -1918,6 +1959,7 @@ export function createAudio(game) {
   const api = {
     name: 'audio',
     unlock,
+    prewarm,
     render,
     setStation,
     // Proof scripts: a station rendered offline with the bank's own samples

@@ -28,9 +28,11 @@ screenshot review views (PLAN_V1 2.6 item 8) to a scratch dir (default
 8. Push.
 9. Wait for the Pages deploy to finish.
 10. Open the live site and check the version string on the splash screen.
-11. `npm run release:record` writes `release/last.json` (version, code, HEAD
-    commit). Commit that file with the next change. Only run it after the
-    publish is confirmed live.
+11. Nothing to record by hand: after a successful deploy the workflow's
+    `record` job commits `release/last.json` (version, code, published commit)
+    on the default branch. Fetch and merge the default branch before your
+    next push there, or the push is rejected as non-fast-forward.
+    `npm run release:record` remains for a manual repair.
 
 `release/last.json` is the record of what is published. The next release must
 have a higher VERSION_CODE than the code stored there.
@@ -41,7 +43,9 @@ have a higher VERSION_CODE than the code stored there.
   version equals the version in `release/last.json` (run `npm run bump`).
   Commits with `[wip]` skip this and skip the deploy.
 - After a successful deploy the `tag` job creates the git tag `v<version>`
-  (the only job with `contents: write`). An existing tag is left alone.
+  (an existing tag is left alone) and the `record` job commits
+  `release/last.json`. Both need `contents: write`; no other job has it. A
+  GITHUB_TOKEN push starts no workflow, so recording never republishes.
 - Pinning every action to a full commit SHA (tag in a comment) is still open:
   SHAs could not be looked up from the machine that wrote this. Look each up
   with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (for an annotated tag
