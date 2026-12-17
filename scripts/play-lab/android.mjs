@@ -153,8 +153,19 @@ try {
     const el = page.locator(selector).filter({ visible: true }).first();
     const p = await touchPoint(el); // hit tested: right under CSS zoom on every WebView
     const at = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), p]);
-    (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y] });
+    // What the tap became in the page (a down with no click: a cancel, a long press or a context menu?).
+    await page.evaluate(() => {
+      if (window.__tapLog) return;
+      const log = window.__tapLog = [];
+      for (const type of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'contextmenu']) {
+        document.addEventListener(type, (e) => {
+          if (log.length < 40) log.push({ type, t: Math.round(e.timeStamp), on: (e.target && e.target.id) || (e.target && e.target.tagName) || '', prevented: e.defaultPrevented });
+        }, { capture: true, passive: true });
+      }
+    }).catch(() => {});
+    const t0 = Date.now();
     adb('shell', 'input', 'tap', at.x, at.y);
+    (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y], adbMs: Date.now() - t0 });
   }
   // The title as a missed Play tap leaves it: did a pointerdown reach #play (main.js counts them), is it enabled, on top?
   const titleState = () => {
@@ -162,7 +173,7 @@ try {
     const r = b && b.getBoundingClientRect();
     return { shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight, presses: si ? si.presses : null, firstPressMs: si ? si.firstPressMs : null,
       playMs: si ? si.playMs ?? null : null, titleCam: !!(window.__rw && window.__rw.titleCam && window.__rw.titleCam.active), label: b && b.textContent.trim(),
-      continueShown: !!document.querySelector('#continue:not([hidden])'), onTopAtMiddle: r ? (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) || {}).id || null : null };
+      continueShown: !!document.querySelector('#continue:not([hidden])'), events: (window.__tapLog || []).slice(-12), onTopAtMiddle: r ? (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) || {}).id || null : null };
   };
   async function waitPlay(p, timeout = 120000) {
     await p.waitForFunction(() => {
