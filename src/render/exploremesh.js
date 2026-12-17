@@ -101,7 +101,7 @@ function buildPad(s, k, g) {
 // Returns { root, setDoor(index, open 0..1), update(dt, talkers, time) }.
 // `makeCar(spec, color)` builds one car mesh (the public create function of
 // the car kind); without it no stored cars are drawn.
-export function createExploreMeshes(scene, { garages = [], adventures = [], makeCar = null }) {
+export function createExploreMeshes(scene, { garages = [], adventures = [], makeCar = null, releaseCar = null }) {
   const M = mats();
   const root = new THREE.Group();
   root.name = 'explore';
@@ -151,7 +151,9 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
   root.add(bay);
   const bayMeshes = [];
   const clearBay = () => {
-    for (const m of bayMeshes) bay.remove(m);
+    // Each stored car gives back what a removed vehicle does (its own paint):
+    // they were dropped without it on every garage visit (0.58 heap).
+    for (const m of bayMeshes) { bay.remove(m); if (releaseCar) releaseCar(m); }
     bayMeshes.length = 0;
     bay.visible = false;
   };

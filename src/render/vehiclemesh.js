@@ -863,7 +863,14 @@ export function noteVehicleHit(mesh, lx, ly, lz, strength) {
 // Drop the car's private damage material (call when the car is removed).
 export function releaseVehicleMesh(mesh) {
   const ud = mesh && mesh.userData;
-  if (!ud || !ud.ownPaint) return;
+  if (!ud) return;
+  // The wheels' own instance matrix (one GPU buffer a car, shared by both
+  // wheel levels) was never freed when a car went (0.58 heap): dispose
+  // the instanced meshes (not their shared geometry or material).
+  const wl = ud.wheelLevels;
+  // (Drawn again later, three.js uploads it again.)
+  if (wl) for (let i = 0; i < wl.length; i++) if (wl[i] && wl[i].dispose) wl[i].dispose();
+  if (!ud.ownPaint) return;
   releaseMaterial(ud.ownPaint);
   ud.ownPaint = null;
 }
