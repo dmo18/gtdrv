@@ -101,7 +101,7 @@ export function measureCabin(spec, body, glass) {
   if (gp) {
     for (let i = 0; i < gp.count; i++) {
       const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i);
-      if (Math.abs(z) > mid || y < minY) continue;
+      if (Math.abs(z) > mid || y < minY || x < -0.1 * L) continue;
       if (x > wsX + 1e-4 || (Math.abs(x - wsX) <= 1e-4 && y < wsY)) { wsX = x; wsY = y; }
     }
   }
@@ -126,6 +126,8 @@ export function measureCabin(spec, body, glass) {
     }
   }
   if (!Number.isFinite(rearX) || rearX > rfX - 0.4) rearX = rfX - 1.4;
+  // Keep the cabin inside the body even when the glass is odd (no windshield).
+  rearX = Math.max(rearX, -L / 2 + 0.2);
   c = { spec, W, H, L, wsX, wsY, rfX, rfY, rearX, body, glass, at: null };
   // Heights and widths at a station x (the eye's): roof skin, belt line,
   // glass half width at the belt and at the top.
