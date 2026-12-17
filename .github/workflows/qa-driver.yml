@@ -12,6 +12,7 @@ on:
       - 'scripts/qa-driver/**'
       - '!scripts/qa-driver/targets.json'
       - '!scripts/qa-driver/acceptance.json'
+      - '!scripts/qa-driver/live.json'
   workflow_dispatch:
     inputs:
       suites:

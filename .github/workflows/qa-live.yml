@@ -2,8 +2,13 @@ name: QA live publish
 # Agent 16: after each publish, play the live site as players get it
 # (no local build). Fixed probes plus a short adversarial seed run; the
 # report names any defect for the owning thread. Dispatched per publish,
-# never on a schedule.
+# never on a schedule. A new workflow can only be dispatched once it is on the
+# default branch, so a push that changes live.json (the URL and the version
+# played) starts it here.
 on:
+  push:
+    branches: ['claude/project-thread-p676hm']
+    paths: ['scripts/qa-driver/live.json']
   workflow_dispatch:
     inputs:
       url:
@@ -51,8 +56,10 @@ jobs:
           URL: ${{ inputs.url }}
           SEEDS: ${{ inputs.seeds }}
           LENGTH: ${{ inputs.length }}
+          LIVE_JSON: scripts/qa-driver/live.json
           ARGS: ${{ matrix.part.args }}
         run: |
+          if [ -z "$URL" ]; then URL=$(jq -r .url "$LIVE_JSON"); SEEDS=$(jq -r '.seeds // "1"' "$LIVE_JSON"); LENGTH=$(jq -r '.length // "10"' "$LIVE_JSON"); fi
           case "$ARGS" in *--seeds=none*) extra="" ;; *) extra="--seeds=$SEEDS --length=$LENGTH" ;; esac
           curl -s "$URL" | grep -oE 'v0\.[0-9]+\.[0-9]+[^"<]*' | head -1 > live-version.txt || true
           echo "live: $(cat live-version.txt)"
