@@ -397,7 +397,7 @@ export function createSideJobs(game, opts = {}) {
       held5 = 0;
       stats.wanted.push(+s.toFixed(1));
       if (game.progress && noteWanted(loopOf(game.progress), s)) {
-        toast('Most Wanted record: ' + wantedText(s), 3, 'score');
+        toast('Five-star record: ' + wantedText(s), 3, 'score');
         emit('progress');
       }
     }
