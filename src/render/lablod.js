@@ -275,8 +275,11 @@ function collapse(src, targets) {
   // Heap of candidate collapses (lazy: an entry is stale once either end changed).
   const ver = new Int32Array(nv), dead = new Uint8Array(nv);
   let hc = [], hu = [], hv = [], hx = [], hy = [], hz = [], hs = [], ht = [], heap = [];
-  const less = (i, j) => hc[heap[i]] < hc[heap[j]] || (hc[heap[i]] === hc[heap[j]] && heap[i] < heap[j]);
-  const swap = (i, j) => { const t = heap[i]; heap[i] = heap[j]; heap[j] = t; };
+  // hk[i]: the cost of heap[i], kept beside it (the compare was most of the
+  // time through hc[heap[i]]); the same order as before.
+  let hk = [];
+  const less = (i, j) => hk[i] < hk[j] || (hk[i] === hk[j] && heap[i] < heap[j]);
+  const swap = (i, j) => { const t = heap[i]; heap[i] = heap[j]; heap[j] = t; const c = hk[i]; hk[i] = hk[j]; hk[j] = c; };
   const push = (u, v) => {
     const a = u * 3, b = v * 3;
     let bx = P[a], by = P[a + 1], bz = P[a + 2], best = qErr(Q, u, v, bx, by, bz);
@@ -286,13 +289,15 @@ function collapse(src, targets) {
     const id = hc.length;
     hc.push(best); hu.push(u); hv.push(v); hx.push(bx); hy.push(by); hz.push(bz); hs.push(ver[u]); ht.push(ver[v]);
     heap.push(id);
+    hk.push(best);
     let i = heap.length - 1;
     while (i > 0) { const p = (i - 1) >> 1; if (!less(i, p)) break; swap(i, p); i = p; }
   };
   const pop = () => {
-    const top = heap[0], last = heap.pop();
+    const top = heap[0], last = heap.pop(), lastK = hk.pop();
     if (heap.length) {
       heap[0] = last;
+      hk[0] = lastK;
       let i = 0;
       for (;;) {
         const l = i * 2 + 1, r = l + 1;
@@ -373,8 +378,10 @@ function collapse(src, targets) {
       for (const i of ids) { nh.push(nc.length); nc.push(hc[i]); nu.push(hu[i]); nvv.push(hv[i]); nx.push(hx[i]); ny.push(hy[i]); nz.push(hz[i]); ns.push(hs[i]); ntt.push(ht[i]); }
       hc = nc; hu = nu; hv = nvv; hx = nx; hy = ny; hz = nz; hs = ns; ht = ntt;
       heap = [];
+      hk = [];
       for (const id of nh) {
         heap.push(id);
+        hk.push(hc[id]);
         let i = heap.length - 1;
         while (i > 0) { const p = (i - 1) >> 1; if (!less(i, p)) break; swap(i, p); i = p; }
       }
@@ -477,12 +484,12 @@ function lift(m, d) {
 }
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
-  const B = collapseLevels([body, glass], LEVELS.map((t, i) => t - lampN[i] - wheelN[i] * at.length));
-  const Lp = collapseLevels([lamps], lampN), W = collapseLevels([wheel], wheelN);
+  // One collapse per part for all its levels (each level continues the last,
+  // so the near level is the same as a pass of its own): 0.58.22 ran the body
+  // and the wheel down from full detail twice, most of a model's time.
+  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - wheelN[i] * at.length)]);
+  const Lp = collapseLevels([lamps], lampN);
+  const [wheelNear, ...W] = collapseLevels([wheel], [LAB_WHEEL_TRIS, ...wheelN]);
   const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
-  return {
-    near: collapseLod([body, glass], LAB_NEAR_TRIS),
-    wheel: collapseLod([wheel], LAB_WHEEL_TRIS),
-    mid, low, far,
-  };
+  return { near, wheel: wheelNear, mid, low, far };
 }
