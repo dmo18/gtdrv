@@ -341,3 +341,39 @@ test('system: the clean shop HUD is shown inside, told where the player stands, 
   assert.deepEqual(calls.at(-1), ['show', SHOPS.clothing.name, SHOPS.clothing.counter]);
   assert.equal(calls.filter((c) => c[0] === 'show').length, 2);
 });
+
+// QA driver, content seed 201: RESPAWN inside the clothing shop left the player in the room.
+// A spot search from inside a room can land within the room's reach (it does from the
+// showroom counter here), so the room stays. game.respawnPlayer now leaves the room first.
+test('system: a respawn from inside a shop ends outside it, with the room closed', async () => {
+  const { findRespawnSpot } = await import('../src/core/respawn.js');
+  const col = createCollisionWorld();
+  fillCollision(city, col);
+  const spot = { x: 0, z: 0, ok: false }, trapped = [];
+  for (const id of SHOP_IDS) {
+    const g = fake(), it = g.interiors, pl = it.places.find((x) => x.id === id);
+    put(g, pl.door.x + 0.5, pl.door.z);
+    it.fixedUpdate();
+    assert.equal(it.use(), true);
+    assert.equal(it.inside, id);
+    // What the game used to do: search from where the player stands in the room (at the counter).
+    const w = g.player.walker, c = roomLayout(id).customer, at = toWorld(pl.frame, c.u, c.v);
+    put(g, at.x, at.z);
+    findRespawnSpot(city, col, w.x, w.z, 'foot', spot);
+    const naive = { ...spot };
+    // What it does now: out of the door, then search from the street.
+    assert.equal(it.leave(true), true);
+    findRespawnSpot(city, col, g.player.x, g.player.z, 'foot', spot);
+    assert.ok(spot.ok, id + ': no spot from the door');
+    put(g, spot.x, spot.z);
+    it.fixedUpdate();
+    assert.equal(it.inside, '', id + ': the room stayed after the respawn');
+    assert.equal(it.world, null);
+    if (naive.ok) {
+      const l = toLocal(pl.frame, naive.x, naive.z);
+      trapped.push(id + ':' + inRoom(roomLayout(id), l.u, l.v, -2.5));
+    }
+  }
+  // The old order (search from inside the room) lands within a room's reach for some shop.
+  assert.ok(trapped.some((t) => t.endsWith(':true')), trapped.join(' '));
+});

@@ -827,6 +827,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const p = game.player;
     const w = p.walker;
     if (game.carjack && game.carjack.cancel) game.carjack.cancel();
+    // In a shop: out through the door first, so the spot search starts on the
+    // street. From inside, the nearest legal spot was the sidewalk in front of
+    // the shop, still within the room's reach, so the room stayed and its
+    // walls held the player (QA driver, content seed 201).
+    if (game.interiors && game.interiors.world && game.interiors.leave) game.interiors.leave(true);
     const v = p.vehicle;
     const combat = game.combat;
     const keepCraft = !!v && !v.wrecked && (v.kind === 'car' || v.kind === 'boat');
