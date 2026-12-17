@@ -82,3 +82,22 @@ test('feel bench: real-time rows give game time against wall time, allocation an
   assert.equal(r.gcPerSec, 2.5); // 3 drops in 1.2 s
   assert.ok(r.allocMBps > 4 && r.allocMBps < 5, String(r.allocMBps));
 });
+
+test('feel bench: frame parts group the timed systems and leave the rest as other', async () => {
+  const { partStats, partOf, gcFromTrace } = await import('../scripts/feel-bench.mjs');
+  assert.equal(partOf('step:traffic'), 'traffic');
+  assert.equal(partOf('draw:peds'), 'pedestrians');
+  assert.equal(partOf('draw:map'), 'ui');
+  assert.equal(partOf('step:jobs'), 'gameplay');
+  const labels = ['renderFrame', 'renderer', 'shadows', 'step:traffic'];
+  // total 10: craft 2, tiles 1, renderFrame 4 (renderer 3.9 inside it, shadows 1 inside that), traffic 1.5
+  const parts = partStats([[10, 2, 1, 4, 3.9, 1, 1.5]], labels);
+  const get = (k) => parts.find((q) => q.part === k).meanMs;
+  assert.equal(get('rendering (draw)'), 3);
+  assert.equal(get('shadows'), 1);
+  assert.equal(get('traffic'), 1.5);
+  assert.equal(get('other (loop, camera, scene)'), 1.5);
+  const ev = [{ name: 'thread_name', ph: 'M', pid: 1, tid: 2, args: { name: 'CrRendererMain' } },
+    { name: 'MinorGC', ph: 'X', pid: 1, tid: 2, dur: 2000 }, { name: 'MajorGC', ph: 'X', pid: 1, tid: 2, dur: 8000 }, { name: 'MinorGC', ph: 'X', pid: 1, tid: 9, dur: 5000 }];
+  assert.deepEqual(gcFromTrace(ev, 2), { perSec: 1, minorShare: 0.5, msPerSec: 5, worstMs: 8 });
+});
