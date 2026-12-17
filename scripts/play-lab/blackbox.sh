@@ -68,4 +68,6 @@ for line in filter(None, names.split("\n")):
 json.dump({"package": "$pkg", "apk": "$apk", "api": "${ANDROID_API}", "profile": "${PHONE_PROFILE}", "suites": ["phone-apk"],
            "checks": checks, "results": results, "failures": failures, "samples": []}, open(sys.argv[1], "w"), indent=2)
 PY
-[[ ${#ok[@]} -gt 0 ]] && ! grep -q '"failures": \[\s*"' "$out/report.json"
+# The job's exit status is the report's verdict (the earlier line-based grep
+# never matched the indented JSON, so failing reports exited 0).
+[[ ${#ok[@]} -gt 0 ]] && python3 -c 'import json,sys; sys.exit(1 if json.load(open(sys.argv[1]))["failures"] else 0)' "$out/report.json"
