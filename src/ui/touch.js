@@ -79,7 +79,7 @@ const ICONS = {
   extra: '<path d="M12 3c3 4 5 6.5 5 10a5 5 0 0 1-10 0c0-2 1-3.6 2-5 .6 1.2 1.2 1.8 2 2 .6-2.4 0-4.6 1-7z"/>',
   cannon: '<circle cx="8" cy="15" r="5"/><path d="M11 12l9-6M12 14l9-5"/>',
 };
-const FAN_MS = 4000; // the fan folds away this long after the last use
+const FAN_S = 4; // the fan folds away this long after the last use (simulation time, counted in update)
 const FAN_ROWS = 2; // fan items per column; at most 4 columns (8 items: HAND and the drive-by SWAP joined in 0.49.0)
 const LOW_AMMO = 0.25; // show the reload chip at or below this magazine fraction
 // Weapon icons (24x24, original line drawings).
@@ -515,7 +515,7 @@ export function createTouchControls(root, input, opts = {}) {
   // the fan items (--c column, --r row).
   const pri = (b) => { b.classList.add('rw-pri'); return b; };
   const actions = [];
-  let fanOpen = false, fanTimer = 0, fanHeld = 0, hudFull = false;
+  let fanOpen = false, fanLeft = 0, fanHeld = 0, hudFull = false;
   let fanDirty = true;
   const more = pri(makeButton('rw-more', 'More controls', 'more', '', () => {
     setFan(!fanOpen);
@@ -528,13 +528,13 @@ export function createTouchControls(root, input, opts = {}) {
     fanOpen = open;
     layer.classList.toggle('rw-fan-open', open);
     more.setAttribute('aria-expanded', String(open));
-    if (!open) { clearTimeout(fanTimer); fanTimer = 0; }
+    if (!open) fanLeft = 0;
   }
   // (Re)start the fold-away timer; it waits while a fan button is held.
   function armFan() {
-    clearTimeout(fanTimer);
-    fanTimer = 0;
-    if (fanOpen && !fanHeld) fanTimer = setTimeout(() => setFan(false), FAN_MS);
+    // Counted down in update() in simulation steps, not a wall-clock timer (CLAUDE.md: no wall clock in
+    // logic): a slow frame or a paused game never folds the fan under a thumb on its way to it.
+    fanLeft = fanOpen && !fanHeld ? FAN_S : 0;
   }
   // Keyboard users: Enter or Space on the focused more button.
   on(more, 'click', (e) => { if (e.detail === 0) { setFan(!fanOpen); armFan(); } });
@@ -1173,6 +1173,7 @@ export function createTouchControls(root, input, opts = {}) {
     // Once per simulation step: ramps the arrow buttons and smooths tilt.
     update(dt) {
       refreshActions();
+      if (fanLeft > 0 && dt > 0) { fanLeft -= dt; if (fanLeft <= 0) { fanLeft = 0; setFan(false); } }
       if (!(dt > 0) || !steerMode()) return;
       if (style === 'buttons') {
         setRaw(rampSteer(raw, btnTarget(), dt, sensitivity));
@@ -1190,7 +1191,6 @@ export function createTouchControls(root, input, opts = {}) {
     },
     dispose() {
       releaseAll();
-      clearTimeout(fanTimer);
       clearTimeout(swapTimer);
       stopTilt();
       for (const [t, type, fn, o] of listeners) t.removeEventListener(type, fn, o);
