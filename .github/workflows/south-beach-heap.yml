@@ -205,6 +205,7 @@ jobs:
           SOAK_HEAP_DIR: alloc-results
           SOAK_CHECKPOINTS: '99999'
           SOAK_ALLOC_FROM: '3000'
+          SOAK_GL_TRACE: '1'
         run: |
           mkdir -p alloc-results
           set -o pipefail

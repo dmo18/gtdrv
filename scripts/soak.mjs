@@ -31,6 +31,29 @@ page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
 const tLoad = Date.now();
+// SOAK_GL_TRACE=1: every three.js texture not disposed is kept with the
+// code that made it (three marks one with this.isTexture = true in its
+// constructor), for LAB_TEXTURES: counts by call site, and how many of
+// them the page no longer holds (a texture dropped without dispose()
+// keeps its GPU copy).
+if (process.env.SOAK_GL_TRACE) {
+  await page.addInitScript(() => {
+    const live = new Set();
+    window.__texLive = live;
+    Error.stackTraceLimit = 24;
+    Object.defineProperty(Object.prototype, 'isTexture', {
+      configurable: true,
+      set(v) {
+        Object.defineProperty(this, 'isTexture', { value: v, writable: true, configurable: true, enumerable: true });
+        const st = (new Error().stack || '').split('\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '').replace(/\)$/, ''));
+        const at = st.filter((l) => !/^(new _?\w*Texture|_?\w*Texture\.|Object\.defineProperty|new _?WebGL|_?PMREMGenerator|_?WebGLRenderTarget|new _?RenderTarget|_?RenderTarget)/.test(l)).slice(0, 3).join(' < ');
+        const e = { at, ref: new WeakRef(this) };
+        live.add(e);
+        if (this.addEventListener) this.addEventListener('dispose', () => live.delete(e));
+      },
+    });
+  });
+}
 await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 180000 });
 const startupMs = Date.now() - tLoad;
@@ -472,6 +495,21 @@ while (simDone < simSeconds) {
       return out;
     });
     log('LAB_FRAMES ' + JSON.stringify(gpu));
+    if (process.env.SOAK_GL_TRACE) {
+      const tex = await page.evaluate(() => {
+        const by = new Map();
+        let gone = 0;
+        for (const e of window.__texLive) {
+          const dead = !e.ref.deref();
+          if (dead) gone++;
+          const r = by.get(e.at) || by.set(e.at, [0, 0]).get(e.at);
+          r[0]++;
+          if (dead) r[1]++;
+        }
+        return { live: window.__texLive.size, goneUndisposed: gone, top: [...by].sort((a, b) => b[1][0] - a[1][0]).slice(0, 15) };
+      });
+      log('LAB_TEXTURES ' + JSON.stringify(tex));
+    }
     samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), caches, gpu });
     nextSample += 300;
   }
