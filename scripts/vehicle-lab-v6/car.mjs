@@ -31,6 +31,13 @@ export function design(over, base = BAYWOOD) {
 export function makeCar(P) {
   const [WS0, WS1] = P.ws, [BL1, BL0] = P.bl, XS = P.xs;
   const hw = (x) => P.hw - P.waist * Math.exp(-(((x + 0.1) / 0.8) ** 2));
+  // Stance (P.flare): the flanks between and beyond the wheels step in by
+  // flare while a flat-topped fender blister over each wheel keeps the full
+  // width, and the belt and greenhouse sit on the narrower body.
+  const FL = P.flare || 0;
+  const blister = (x) => Math.max(...[P.axle, -P.axle].map((ax) => Math.exp(-(((x - ax) / (P.archR * 1.5)) ** 2))));
+  const hwL = (x, k = 1) => hw(x) - FL * (1 - k * blister(x));
+  const hwU = (x) => hw(x) - FL;
   const xc = WS0 + 0.01, xt = BL0 - 0.05;
   function belt(x) {
     const b = P.belt;
@@ -38,13 +45,13 @@ export function makeCar(P) {
     if (x < xt) return b.cowl + b.rise - b.tail * smooth(xt, xt - b.tailLen, x);
     return b.cowl + b.rise * (xc - x) / (xc - xt);
   }
-  const shoulder = (x) => belt(x) - P.shoulderDrop;
+  const shoulder = (x) => belt(x) - P.shoulderDrop + (P.hipRise || 0) * blister(x);
   const F = P.floor;
   const floorY = (x) => F.y + F.front * smooth(F.frontAt[0], F.frontAt[1], x) + F.rear * smooth(F.rearAt[0], F.rearAt[1], x);
   const R = P.roof;
   const roofC = (x) => R.top - R.crown * ((x - R.peak) / R.len) ** 2;
   const yB = (x) => belt(x) + 0.006;
-  const zB = (x) => hw(x) - 0.09;
+  const zB = (x) => hwU(x) - 0.09;
   const deckTop = (x) => belt(x) + (x > 0 ? P.deck[0] : P.deck[1]);
   const roofZ = (x) => R.z - R.zTaper * smooth(BL1 + 0.75, BL1, x);
   function topC(x) {
@@ -79,13 +86,13 @@ export function makeCar(P) {
   const lv = (fn, ends, flags = {}) => ({ y: (x) => fn(x).y, z: (x) => fn(x).z, ...ends, ...flags });
   const LEVELS = [
     lv((x) => ({ y: floorY(x), z: 0 }), T(0, 2.2), { arch: true }),
-    lv((x) => ({ y: floorY(x), z: hw(x) - 0.16 }), T(0, 2.2), { arch: true }),
-    lv((x) => ({ y: floorY(x) + 0.03, z: hw(x) - 0.055 }), T(1, 2.3), { arch: true }),
-    lv((x) => ({ y: floorY(x) + P.rocker, z: hw(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
-    lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hw(x) - 0.003 }), T(3), { arch: true, lip: true }),
-    lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hw(x) + 0.004 }), T(4), { arch: true, lip: true }),
-    lv((x) => ({ y: shoulder(x), z: hw(x) + 0.006 }), T(5), { lip: true, hard: true }),
-    lv((x) => ({ y: belt(x) - 0.004, z: hw(x) - 0.048 }), T(6), { hard: true }),
+    lv((x) => ({ y: floorY(x), z: hwL(x, 0.6) - 0.16 }), T(0, 2.2), { arch: true }),
+    lv((x) => ({ y: floorY(x) + 0.03, z: hwL(x, 0.8) - 0.055 }), T(1, 2.3), { arch: true }),
+    lv((x) => ({ y: floorY(x) + P.rocker, z: hwL(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
+    lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hwL(x) - 0.003 }), T(3), { arch: true, lip: true }),
+    lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hwL(x) + 0.004 }), T(4), { arch: true, lip: true }),
+    lv((x) => ({ y: shoulder(x), z: hwL(x, 0.75) + 0.006 }), T(5), { lip: true, hard: true }),
+    lv((x) => ({ y: belt(x) - 0.004, z: hwU(x) - 0.048 }), T(6), { hard: true }),
     lv((x) => ({ y: yB(x), z: zB(x) }), T(7), { hard: true }),
     lv(glassLevel((h) => Math.min(0.022, 0.12 * h) / h), T(7), { hard: true }),
     lv(glassLevel(() => 0.5, true), T(7)),
@@ -159,7 +166,7 @@ export function makeCar(P) {
   const fs = (z, l = 5) => B.sAtZ(z, l, true), rs = (z, l = 6) => B.sAtZ(z, l, false);
   const yfs = shoulder(P.front[5]), yff = floorY(P.front[3] - 0.05);
   const yrs = shoulder(P.rear[5]), yrf = floorY(P.rear[3] + 0.035);
-  const W = P.hw;
+  const W = P.hw - FL;
   // Front lamps by family: 'blade' (slim lamp over a light blade), 'quad'
   // (two round lamps a side in black bezels), 'projector' (one oval lamp a
   // side over a blade), 'stack' (a tall upright unit). P.lampH stretches blades.

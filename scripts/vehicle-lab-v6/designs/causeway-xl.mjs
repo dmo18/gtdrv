@@ -3,6 +3,7 @@
 import { makeCar, design } from '../car.mjs';
 
 export const P = design({
+  flare: 0.06, hipRise: 0.02,
   hw: 1.03, waist: 0.006, axle: 1.535, wr: 0.41, archR: 0.455, lip: 0.024, p: 3.6, archTrim: true, lampBar: true,
   xs: [-2.42, 2.05],
   front: [2.55, 2.6, 2.65, 2.68, 2.68, 2.67, 2.63, 2.6], rear: [-2.58, -2.62, -2.66, -2.675, -2.675, -2.67, -2.66, -2.65],

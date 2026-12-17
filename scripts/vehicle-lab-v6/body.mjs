@@ -132,7 +132,8 @@ export function createBody(D) {
           const o = (kk * nl + (ii - a)) * 3;
           let n = norm([acc[o], acc[o + 1], acc[o + 2]]);
           if (Math.abs(p[2]) < 1e-6) n = norm([n[0], n[1], 0]);
-          if (m.flat) n = f.n;
+          // Flat where the smoothed normal turns away from the face (folds at arch tops).
+          if (m.flat || n[0] * f.n[0] + n[1] * f.n[1] + n[2] * f.n[2] < 0) n = f.n;
           pos.push([p[0], p[1], p[2]]); nor.push(n);
         }
         addTri(parts[m.part], pos, nor, m.cls, m.color, true);
