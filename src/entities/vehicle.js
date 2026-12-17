@@ -451,6 +451,21 @@ const USE_K = 0.95; // Arcade: v.slipF at full input (the front just under its p
 const COUNTER = 0.7; // Arcade: share of a slide the drawn front wheels steer into
 const ASK_V1 = 10, ASK_V2 = 20; // m/s: the full-input ask ramps in between
 const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arcade, at its limit)
+// Grip cornering (campaign 3, owner approved for evaluation, off by default):
+// the player's Arcade turn keeps its strength (TURN_G) but costs speed the
+// way tires do. Lateral acceleration over CORNER_FREE g drags the car back
+// by CORNER_DRAG of the excess, so a full-lock corner at 60 mph under full
+// power no longer gains speed (it did, 60 to 64 mph in 2 s), and the body
+// rolls CORNER_ROLL of the Arcade roll (8 deg was a 3 g turn's lean at
+// a road car's roll rate).
+const CORNER_FREE = 1.0, CORNER_DRAG = 0.10, CORNER_ROLL = 0.65;
+let gripCornering = false;
+/** Turns grip cornering on or off for the player's Arcade car; returns the setting. */
+export function setGripCornering(on) {
+  gripCornering = !!on;
+  return gripCornering;
+}
+export const gripCorneringOn = () => gripCornering;
 
 // Two handling modes, module-wide (every car at once), docs/REVAMP.md 6.3.
 // Both modes have the same straight line (power, gears, brakes with ABS,
@@ -1445,6 +1460,10 @@ export function stepVehicle(v, controls, dt, world) {
       if (handbrake) fx -= sgn * HB_K * muLat * fzR * Math.min(1, avf / 0.5); // locked rear wheels
       // Cornering scrub, and the drag of a slide (tires going sideways).
       fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + (psAsk !== 0 ? H.psDrag : H.hbDrag) * muLat * G * Math.abs(Math.sin(v.slide)));
+      if (gripCornering && turn) {
+        const over = (aLat < 0 ? -aLat : aLat) - CORNER_FREE * G;
+        if (over > 0) fx -= sgn * m * CORNER_DRAG * over;
+      }
       const ax = fx / m;
       sumAx += ax;
       sumAy += aLat;
@@ -1631,7 +1650,7 @@ export function stepVehicle(v, controls, dt, world) {
   // ARCADE_ROLL times the real car's roll at its own limit, not 1.6 times.
   // The player's harder turn (task GRIP) rolls ARCADE_ROLL times the table's roll at its own full input.
   const rollK = real ? REAL.rollK : !planted ? 1 : turn ? ARCADE_ROLL * s.grip * G / Math.max(aTurn, s.grip * G) : ARCADE_ROLL / (H.lat[0] + (H.lat[1] - H.lat[0]) * latRamp(vf));
-  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1), -ROLL_MAX, ROLL_MAX);
+  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1) * (gripCornering && turn ? CORNER_ROLL : 1), -ROLL_MAX, ROLL_MAX);
   // The drawn drift (core/feelprofile.js driftAsk): the body turns further
   // into a hard corner under power, never with the handbrake's real slide,
   // after a crash or in a wreck. The path above does not read it.
