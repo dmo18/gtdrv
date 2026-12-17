@@ -17,7 +17,7 @@ export function makeTruck(T) {
   const cab = T.cab; // { x0, x1, floor, roof, hood: { x1, top } , glass: { y0, y1 } }
   const box = T.box; // { x0, x1, floor, top }
   // ---- chassis: two rails, cross members, axle housings ----
-  mirrorZ((s) => rbox(B, [(xR + 0.15 + cab.hood.x1 - 0.1) / 2, T.rail.y, s * T.rail.z], [(cab.hood.x1 - 0.1 - xR - 0.15) / 2, 0.13, 0.04], 0.01, CLS.TRIM, DARK, 1));
+  mirrorZ((s) => rbox(B, [(xR + 0.15 + xF - 0.12) / 2, T.rail.y, s * T.rail.z], [(xF - 0.12 - xR - 0.15) / 2, 0.13, 0.04], 0.01, CLS.TRIM, DARK, 1)); // rails run to the bumper
   for (let x = box.x0 + 0.25; x < box.x1; x += 0.45) rbox(B, [x, box.floor - 0.06, 0], [0.035, 0.05, hw - 0.04], 0.01, CLS.TRIM, DARK, 1);
   cyl(B, [-ax, wr, 0], 'z', 0.09, 2 * az - 0.3, CLS.TRIM, STEEL, 12);
   rbox(B, [-ax, wr, 0], [0.2, 0.17, 0.2], 0.08, CLS.TRIM, STEEL, 2);
