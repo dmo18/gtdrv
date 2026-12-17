@@ -248,7 +248,7 @@ Five stars exist (`src/core/heat.js`: patrol, roadblocks, helicopter, SWAT, mili
 - **First escape at each level** gives a trophy vehicle in the safehouse bay: 2 stars a patrol car, 3 stars the Most Wanted shirt (an outfit), 4 stars the SWAT van, 5 stars the tank (parked on the lawn across from the hotel, because of course it is). One card, once each.
 - **Escapes feed turf** in the district where the stars were lost (2 per star, inside the encounter cap).
 - **Hideout cool-down.** Driving into any safehouse bay with stars and no unit in sight clears them at once ("Oda has never seen you before in her life"). A reason to learn where home is.
-- **Most Wanted run.** Records gains one line: longest time held at 5 stars. Pure bragging, saved.
+- **Longest 5-star run.** Records gains one line, "Longest at 5 stars": longest time held at 5 stars. Pure bragging, saved.
 
 ### 3.5 Street encounters, rival gangs, side jobs
 
