@@ -1,4 +1,13 @@
 {
-  "_": "Graphics acceptance gate (campaign 3 section 14): each entry builds the approval sheet of one proposed model against production in GitHub Actions (vehicle-acceptance.yml). ref: full commit SHA of the candidate branch; build: command run in that tree that writes the proposed model file; from: that file; to: the production file it would replace (in a throwaway copy only, never committed); spec: the car photographed (empty: the starter).",
-  "candidates": []
+ "_": "Graphics acceptance gate (campaign 3 section 14): each entry builds the approval sheet of one proposed model against production in GitHub Actions (vehicle-acceptance.yml). ref: full commit SHA of the candidate branch; build: command run in that tree that writes the proposed model file; from: that file; to: the production file it would replace (in a throwaway copy only, never committed); spec: the car photographed (empty: the starter).",
+ "candidates": [
+  {
+   "label": "v6-baywood-grand-66cc832",
+   "ref": "66cc832c32425b823f53346257c30a3170f0c3d4",
+   "spec": "",
+   "build": "node scripts/vehicle-lab-v6/build.mjs baywood-grand",
+   "from": "build/vehicle-lab-v6/baywood-grand.gen.js",
+   "to": "src/render/models/baywood-grand.gen.js"
+  }
+ ]
 }
