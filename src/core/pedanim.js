@@ -8,6 +8,8 @@
 // forward; a negative knee folds the shin back; a positive elbow lifts the
 // forearm forward; a negative lean tips the chest forward.
 
+import { createRng } from './rng.js';
+
 const TAU = Math.PI * 2;
 
 export const CLIPS = Object.freeze(['idle', 'walk', 'run', 'sit', 'chat', 'wait', 'getin']);
@@ -282,10 +284,44 @@ export function cycleLength(speed) {
   return 1.5 + 1.6 * sstep(2.2, 4.6, speed);
 }
 
+/**
+ * A person's own way of walking, from their seed (the same person always
+ * walks the same way): arm swing, hip sway, bounce, posture, elbow bend
+ * and a slight head tilt. Laid over the shared walk cycle (gaitLayer), so
+ * a crowd no longer marches in step-alike copies. No effect on the hero.
+ */
+export function gaitOf(seed) {
+  const r = createRng(Math.floor(seed * 4294967296) ^ 0x5bd1e995);
+  return {
+    swing: r.range(0.72, 1.32),
+    sway: r.next() < 0.3 ? r.range(1.6, 2.6) : r.range(0.6, 1.3),
+    bounce: r.range(0.6, 1.6),
+    slouch: r.range(-0.06, 0.035),
+    elbow: r.range(0, 0.28),
+    tilt: r.range(-0.05, 0.05),
+    out: r.range(0, 0.06),
+  };
+}
+
+// The gait over a walk pose `o` at `phase`.
+export function gaitLayer(g, phase, o) {
+  o.armL *= g.swing;
+  o.armR *= g.swing;
+  o.elbowL += g.elbow;
+  o.elbowR += g.elbow;
+  o.armOut += g.out;
+  o.roll *= g.sway;
+  o.shift += Math.sin(phase) * 0.012 * (g.sway - 1);
+  o.bob *= g.bounce;
+  o.lean += g.slouch;
+  o.head -= g.slouch * 0.6 - g.tilt;
+  return o;
+}
+
 /** Per-person animation state. `seed` in [0, 1) spreads the idle motion. */
 export function makeAnim(seed = 0) {
   return {
-    seed, t: seed * 40, phase: seed * TAU, last: -1, move: 0, run: 0, sit: 0, chat: 0, wait: 0, getin: 0,
+    seed, gait: gaitOf(seed), t: seed * 40, phase: seed * TAU, last: -1, move: 0, run: 0, sit: 0, chat: 0, wait: 0, getin: 0,
     // The hero layer (set hero true): eased turn and speeds, a landing, idle time.
     hero: false, turn: 0, fast: 0, slow: 0, landT: 9, landA: 0, lastY: 0, hasY: false, idleT: 0,
   };
@@ -398,6 +434,7 @@ export function poseOf(S, out) {
   if (S.wait > 0.01 && S.wait <= 0.5 && S.chat <= 0.5) blendPose(out, out, waitClip(S.t, S.seed, TMP), S.wait);
   if (S.move > 0.01) {
     walkClip(S.phase, TMP);
+    if (S.gait) gaitLayer(S.gait, S.phase, TMP);
     if (S.run > 0.01) {
       // Blend walk into run inside TMP without a third pose: run is written
       // into `RUN` and mixed key by key.
