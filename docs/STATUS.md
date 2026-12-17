@@ -2,6 +2,7 @@
 
 What: on Low (no shadow map) a car had only its contact shadow and looked like it hovered. Each car within 110 m now also gets a soft blob where its sun shadow would fall (render/castblob.js, drawn by the existing contact-shadow instances in render/effects.js): pushed away from the sun by half the car's height times the sun's cotangent (capped at 1.6 heights), fading out below a 10 degree sun, at night and in rain or fog. Normal and High keep the shadow map and are unchanged.
 Proof: scripts/shadow-shots.mjs (chase camera, 844x390, Low at 12:30 and 17:12, Normal at 17:12, with calls and triangles): Low 81 calls before and after, Normal unchanged; test/castblob.test.js.
+Pedestrians (core/pedanim.js gaitOf, gaitLayer): every walker used the same walk cycle, so a crowd moved in identical copies. Each person now has their own gait from their seed: arm swing 0.72 to 1.32, hip sway (a third sway clearly), bounce, posture, elbow bend, head tilt, laid over the shared cycle and fading out into a run. Computed once per person; a dozen multiplies a frame per walker. The hero is unchanged. The 34 looks were left as they are (each look is its own cached body geometry, so more looks cost memory). Test: test/pedanim.test.js. Not looked at in motion.
 Still open: not seen on a phone.
 
 ## v0.58 campaign 2, Agent 2: South Beach jobs, opening and map lock (2026-12-16; not released)
