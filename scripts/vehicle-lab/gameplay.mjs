@@ -40,7 +40,9 @@ let ids = list('ids', '');
 const tree = arg('tree') ? resolve(arg('tree')) : trialTree({ batch, ids: ids.length ? ids : null }).tree;
 if (!ids.length) ids = JSON.parse(readFileSync(join(batch, 'summary.json'))).map((r) => r.id);
 const { LAB_FLEET } = await import(pathToFileURL(join(tree, 'src/entities/labfleet.js')).href);
-for (const id of ids) if (!LAB_FLEET[id]) throw new Error(id + ' is not promoted in the trial copy');
+// Production specs (sedan, suv, ...) are allowed too: a V6 trial swaps their packed model file in the trial copy.
+const { VEHICLE_SPECS } = await import(pathToFileURL(join(tree, 'src/entities/vehicle.js')).href);
+for (const id of ids) if (!LAB_FLEET[id] && !VEHICLE_SPECS[id]) throw new Error(id + ' is neither promoted in the trial copy nor a vehicle spec');
 
 const { buildGame, serve } = await import(pathToFileURL(join(tree, 'scripts/build.mjs')).href);
 const dist = join(out, 'dist');
