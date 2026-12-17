@@ -3,7 +3,7 @@
 Shared, durable engineering memory for Claude, Codex and any other agent.
 Short-term coordination lives in `docs/ACTIVE_WORK.md`. Rules for code are in
 `CLAUDE.md`. The full owner instructions are the project instructions in the
-Claude project. Last reviewed 2026-12-17 (0.58.28).
+Claude project. Last reviewed 2026-12-17 (0.58.29).
 
 Labels: **[fact]** verified in the repo, **[decision]** approved by D (the
 owner), **[proposed]** not yet approved, **[open]** unresolved.
@@ -32,9 +32,8 @@ physical, or implemented with verified.
 - [decision] Polish before geographic expansion. Defer multiplayer, global
   leaderboards, subscriptions, in-app purchases, big map expansions.
 - [decision] Existing saves and ownership must survive every update.
-- [decision] Normal cornering is the default; grip mode stays behind
-  `?corner=grip`. Rewarded-video speed-up (about 1.85x) stays as is.
-  Seated driver hands removed, dashboard polished (0.58.23).
+- [decision] Normal cornering stays the default (grip only via
+  `?corner=grip`). Rewarded-video speed-up (about 1.85x) stays as is.
 - [decision] D gives direction, visual approval and subjective feedback only.
   Do not assign repetitive regression testing to D; automate it.
 - [decision] Owner headings: "# ACTION REQUIRED FROM D", "# READY FOR YOUR
@@ -75,18 +74,23 @@ physical, or implemented with verified.
 - [decision] 2026-12-17: all current vehicle and craft approvals withheld
   (PR 185 SUV, crossover, minivan, pickup, crew cab, panel van, box truck;
   PR 186 Surfline 24, Tern Roadster, Merlin RS, Wake Dart, Gator Copter).
-  Box truck rejected as is. Keep all code, generators and candidates.
+  Old box truck design rejected. None of PR 194 is approved either. Keep
+  all code, generators and candidates.
 - [decision] Review sequence: Claude engineers the generator; GitHub
   generates, validates and renders matched comparisons (gameplay plus a
   neutral studio shot, whole vehicle in frame); Claude rejects first; Codex
   reviews the shortlist; D sees only clearly better, commercial-quality cars
   in one "# READY FOR YOUR REVIEW" package. "About even" stays in the lab.
-  Index: `docs/VEHICLE_REVIEW.md` (owned by the review pipeline thread).
+  Index: `docs/VEHICLE_REVIEW.md` (`scripts/vehicle-review/`, workflow
+  `vehicle-review.yml`, sheets on the `vehicle-review` branch).
 - [decision] One shared platform with category-specific construction
   (sedan, sports, muscle, SUV, pickup, van, truck, bus, motorcycle, boat,
   watercraft, helicopter, plane); never derive one category from another
-  (the box truck inherited the SUV). An independent agent evaluates other
+  (the old box truck inherited the SUV). D authorized the dedicated
+  commercial architecture (PR 206) and independent research into other
   methods (e.g. headless Blender); keep whichever looks clearly better.
+  Comparisons record the candidate branch and generator commit; never show
+  an obsolete or rejected design as current.
 - Preserve identity, dimensions, paint and silhouette at every distance.
 - Past defects (several fixed; verify before reopening): peeling skins,
   see-through bodies, floating lamps, visible internals, wrong model or color,
@@ -153,7 +157,8 @@ physical, or implemented with verified.
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
   emulators (`play-lab-android.yml`, dispatch only).
 - [decision] Emulators never prove real-device thermals, GPU, battery or
-  touch latency; issue #121 tracks physical-device checks.
+  touch latency; issue #121 tracks physical-device checks. Optional phone
+  measurements by D are never blockers.
 
 ## 13. Performance budgets
 - [fact] Tiers in `src/core/tiers.js`: Low 130 calls, 120,000 triangles, 48
@@ -162,6 +167,9 @@ physical, or implemented with verified.
 - [decision] Never raise budgets or move baselines to pass a check.
 - [decision] Two-hour memory growth target +10% (original conditions).
   [open] Last +12.7% (bounded caches, no leak); needs distance eviction.
+  D authorized continued memory optimization and detailed investigation.
+- [decision] Target at least 30 FPS sustained on lower-end supported phones,
+  60 where practical.
 - [decision] Responsiveness first: measure frame pacing, input latency, sim
   slowdown, memory, draw calls, loading. Headless CI numbers are relative.
   Detail: `docs/PERF.md`.
@@ -183,7 +191,6 @@ physical, or implemented with verified.
 - Build-time traffic LOD packs removed on-phone model work (0.58.24); worker
   unpack moved the rest off the driving thread (0.58.25).
 - Android HOME pauses and saves on `pagehide`/`freeze` (0.58.22).
-- Play Lab taps use kernel-level touches (slow `input tap` was a long press).
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
@@ -194,9 +201,8 @@ physical, or implemented with verified.
 - [open] Title About text may still claim "no ads and no purchases"; verify.
 
 ## 17. Current priorities (owner order)
-1. Brand identity. 2. Driving, controls, opening. 3. Android performance.
-4. Fun sandbox gameplay. 5. Progression, rewarded ads, cloud saves.
-6. Sharing and repeatable challenges. 7. Store graphics and videos.
+Brand; driving, controls, opening; Android performance; fun sandbox;
+progression, ads, cloud saves; sharing; store graphics.
 Live priorities and owners: `docs/ACTIVE_WORK.md`.
 
 ## 18. Responsibilities

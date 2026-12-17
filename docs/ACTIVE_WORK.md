@@ -24,6 +24,15 @@ Verify everything below against GitHub before acting on it.
 - D 20:25: all candidates in PR 185 and 186 withheld (box truck rejected).
   No generated model is promoted. Lab source kept on integration.
 
+## Runner management (D 20:54)
+- 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
+  to the same branch or PR cancels the older run. Publishing-branch runs and
+  manual dispatches are never canceled.
+- 33 superseded runs canceled at 20:58 (older integration audits, checks
+  on already-merged PR branches). Active release validation kept.
+- Integration owner batches pushes to `claude/project-thread-aw6maj`: each
+  push there starts the integration PR's audit set.
+
 ## Short-lived lab and CI notes
 - Android emulator lab: Android 15 large ANR (software-rendered emulator,
   1.1 s frames) and Android 15 compact "Knocked out" after Play
