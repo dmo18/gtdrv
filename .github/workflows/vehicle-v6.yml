@@ -1,0 +1,44 @@
+name: Vehicle Lab V6 trial
+# Builds V6 candidates and shoots production vs candidate through the game
+# renderer (scripts/vehicle-lab-v6/trial.mjs). Evidence for D's review,
+# never a promotion. Sheets are uploaded as the v6-trial artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'Spec ids with a design in scripts/vehicle-lab-v6/designs (comma separated)'
+        default: 'baywood-grand'
+  push:
+    branches: ['claude/project-thread-cqkpjx', 'claude/vehicle-v6-*']
+    paths: ['scripts/vehicle-lab-v6/**', '.github/workflows/vehicle-v6.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install pillow
+          npx playwright install --with-deps chromium
+      - run: |
+          node --test test/vehicle-v6.test.js
+          node scripts/vehicle-lab-v6/trial.mjs "${{ github.event.inputs.ids || 'baywood-grand' }}"
+          cat build/v6-trial/sheets/index.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v6-trial
+          retention-days: 14
+          path: |
+            build/v6-trial/sheets/
+            build/v6-trial/candidates.json
+            build/v6-trial/models/
