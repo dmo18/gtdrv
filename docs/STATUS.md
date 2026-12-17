@@ -1,3 +1,8 @@
+## v0.58 campaign 3: audio lab in GitHub Actions; talk radio level; engine drift (2026-12-17; not released)
+- New workflow `.github/workflows/audio-lab.yml` (pull requests touching audio, and by hand): node bank and engine-sweep checks (scripts/audio-lab.mjs, 42 checks), browser soak (scripts/audio-soak.mjs: switching, hide and show, gameplay soak, leaks, radio levels, 18 checks) and the old harness (scripts/audio-test.mjs, 113 checks; 3 stale checks updated). Report in the job summary; WAV samples as an artifact. Details in docs/AUDIO.md, "Audio lab".
+- Fixed: talk station 5 dB too loud (radioplayer.js STATION_TRIM talk 2.3 to 1.3). Engine loops drift slightly so they never repeat exactly (src/audio/wander.js); downshift clunk and crackle (systems/audio.js).
+- Not heard by a person; numbers only.
+
 ## v0.58 campaign 3: brand paints; tuning screen with a story paint (2026-12-17; not released)
 
 Paint (item 8, core/custom.js): five free paints in Palmjacked's own colors (Coral, Turquoise, Deep purple, Seafoam, Sunset gold, from the brand kit tokens) after the story paints (look index 18 to 22), so every saved look reads as before. The Customize menu and the Tune screen list them. Fixed on the way: the Tune screen named the paint with PAINTS[look.paint], so a car wearing a story paint (Varga Special, Tide gold; index 16 or 17) broke the screen; it now uses paintName, and the paint list there shows the story paints, locked until handed over. Finishes unchanged. Tests: test/rewards.test.js (the end of the paint range is now LOOK_SIZE.paint), test/tuning-system.test.js.
