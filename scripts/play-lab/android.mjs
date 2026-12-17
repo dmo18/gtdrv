@@ -186,12 +186,16 @@ try {
     try {
       const ev = adb('shell', 'getevent', '-lp');
       const blocks = ev.split(/\nadd device \d+: /);
-      const b = blocks.find((t) => /ABS_MT_POSITION_X/.test(t));
+      // The emulator lists one multitouch device per possible display (multi_touch_1 .. _11): display 0's is _1.
+      const pads = blocks.filter((t) => /ABS_MT_POSITION_X/.test(t));
+      const num = (t) => +((t.match(/\/dev\/input\/event(\d+)/) || [])[1] ?? 1e9);
+      const b = pads.find((t) => /multi_touch_1"/.test(t)) || pads.sort((a, c) => num(a) - num(c))[0];
       const dev = b && (b.match(/(\/dev\/input\/event\d+)/) || [])[1];
       const maxX = b && +(b.match(/ABS_MT_POSITION_X[^\n]*max (\d+)/) || [])[1], maxY = b && +(b.match(/ABS_MT_POSITION_Y[^\n]*max (\d+)/) || [])[1];
       const wm = adb('shell', 'wm', 'size'); // touch maps onto the logical display: the override when one is set
       const size = (wm.match(/Override size: (\d+)x(\d+)/) || wm.match(/Physical size: (\d+)x(\d+)/) || []).slice(1).map(Number);
-      const rot = +((adb('shell', 'dumpsys', 'input').match(/SurfaceOrientation: (\d)/) || [])[1] || 0);
+      // The lab fixes the rotation itself (android.sh: user_rotation 1, accelerometer off).
+      const rot = +(adb('shell', 'settings', 'get', 'system', 'user_rotation').trim()) || 0;
       if (!dev || !(maxX > 0) || !(maxY > 0) || size.length !== 2) { report.kernelTouch = { ok: false, why: 'no multitouch device', dev, maxX, maxY, size }; return false; }
       kernel = { dev, maxX, maxY, natW: size[0], natH: size[1], rot, id: 100 };
       // Calibrate once on the title's open sky: the page must see the touch where it was aimed.
@@ -204,7 +208,7 @@ try {
       const seen = await page.evaluate((n) => window.__tapLog.slice(n).filter((e) => e.type === 'pointerdown' || e.type === 'contextmenu' || e.type === 'click'), n0);
       const down = seen.find((e) => e.type === 'pointerdown');
       const ok = !!down && Math.abs(down.x - aim.x) < 24 && Math.abs(down.y - aim.y) < 24 && !seen.some((e) => e.type === 'contextmenu');
-      report.kernelTouch = { ok, dev, maxX, maxY, size, rot, aim, seen };
+      report.kernelTouch = { ok, dev, devices: pads.map((t) => (t.match(/name:\s+"([^"]+)"/) || [])[1]), maxX, maxY, size, rot, aim, seen };
       if (!ok) kernel = null;
       return ok;
     } catch (e) {
