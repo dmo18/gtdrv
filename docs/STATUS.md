@@ -1,3 +1,11 @@
+## v0.58 campaign 4, Agent 14: fares and service calls across the water (2026-12-17; not released)
+
+Defect: Fare Streak (taxi) and the service calls pick their drop by straight-line distance and time the fare from that line, but South Beach is islands and canals. A 300 m line could be a 3.6 km drive on a 48 s clock, so a timed-out fare ended the streak through no fault of the player. Sampled over 500 fares from random curbs: 16.9% needed over 14 m/s (31 mph) average on the legal route and 7.6% over 20 m/s. Fire calls: a 576 m call from the Sunset islands was a 2.3 km drive on a 150 s clock.
+Fix (systems/sidejobs.js newDrop, systems/servicecalls.js pickPoint): a drop whose driving route is over 1.6 times the line plus 60 m is drawn again (up to 8 draws, then the shortest drive found stands). One route search a draw, only when a fare or call starts (median 0.34 ms, worst 2 ms in node). After: 3.4% over 14 m/s and 1.7% over 20 m/s (curbs on small islands where every drop in range is across water). Same seed, same fares.
+Tests: test/sidejobs.test.js and test/servicecalls.test.js start fares and fire calls from island and bay curbs and check the drive (both fail on the old code).
+Audited and fine: the six jobs, courses and adventures (no timed step longer than its clock; secrets, hidden spots and garages are covered by test/sbwalk.test.js).
+Still open: not played on a phone.
+
 ## v0.58 campaign 4, Agent 14: rush drops that could not be won (2026-12-17; not released)
 
 Defect: a rush drop's targets are timed from the street-block distance to the drop (|dx| + |dz|), but the drop was never checked against the drivable route. Across water the route can be three times longer: South Beach "Rush drop to Flamingo Dr" (ev_miami_dash_5) was 512 m of blocks and a 1,643 m drive (GPS 151 s) on a 70 s clock with gold at 36 s, so no medal was possible, and it could be dealt as the Daily Three skill pick. "Rush drop to N Michigan Ave" (dash_2) was 634 m of blocks and an 846 m drive. Miami Beach had one too (dash_4, 661 m, 2.5 km drive).

@@ -18,6 +18,7 @@ import { createRng } from '../core/rng.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { canDrive, lanesPerDirection } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
+import { createRouter, createRoute } from '../core/route.js';
 import { STORY_MAP } from '../world/storyplaces.js';
 import { inRegion } from '../world/regions.js';
 import { createEncounterMark } from '../render/encountermark.js';
@@ -28,6 +29,7 @@ export const STALLED_COLORS = [0x2a9df4, 0xff7a3d, 0xf2e6c8, 0x7a52c7];
 export const FIRE_HEALTH = 0.15; // share of full health a call's burning car starts at (under combat's BURN_BELOW)
 const EDGE_MIN = 30;
 const TRIES = 80;
+const PICKS = 8, DETOUR = 1.6, DETOUR_M = 60; // see pickPoint
 const span = (dx, dz) => Math.sqrt(dx * dx + dz * dz);
 
 export function createServiceCalls(game, opts = {}) {
@@ -64,7 +66,7 @@ export function createServiceCalls(game, opts = {}) {
     return true;
   }
   // A curb lane point `min` to `max` m (straight line) from the player, picked by the calls' own stream.
-  function pickPoint(min, max) {
+  function pickOnce(min, max) {
     const p = game.player;
     if (!p || !cand.length) return why('no streets');
     for (let k = 0; k < TRIES; k++) {
@@ -82,6 +84,28 @@ export function createServiceCalls(game, opts = {}) {
       return true;
     }
     return why('no place');
+  }
+
+  // A call across the water (a 500 m line, a 3 km drive round the bay) could not be made on its clock:
+  // a point whose driving route is over DETOUR times the line (plus DETOUR_M) is drawn again, and
+  // after PICKS draws the shortest drive found stands. One route search a draw, only when a call starts.
+  let router = null, route = null;
+  function pickPoint(min, max) {
+    const p = game.player;
+    let bx = 0, bz = 0, bh = 0, best = Infinity, found = false;
+    for (let k = 0; k < PICKS; k++) {
+      if (!pickOnce(min, max)) break;
+      found = true;
+      const line = span(LP.x - p.x, LP.z - p.z);
+      if (!router) { router = createRouter(city); route = createRoute(); }
+      const drive = router.search(p.x, p.z, p.heading, LP.x, LP.z, route) ? route.length : Infinity;
+      const over = drive - (line * DETOUR + DETOUR_M);
+      if (over < best) { best = over; bx = LP.x; bz = LP.z; bh = LP.heading; }
+      if (over <= 0) break;
+    }
+    if (!found) return false;
+    LP.x = bx; LP.z = bz; LP.heading = bh;
+    return true;
   }
 
   // ---- what the player sits in ----

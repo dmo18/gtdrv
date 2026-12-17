@@ -28,6 +28,7 @@ import { JOB_GROUPS, contactRows, contactLine } from '../src/core/phone.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { createSideJobs } from '../src/systems/sidejobs.js';
+import { createRouter, createRoute } from '../src/core/route.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { TANK_SPECS } from '../src/entities/tank.js';
 
@@ -310,6 +311,31 @@ test('the same seed picks the same fares', () => {
     return [Math.round(f.side.drop.x), Math.round(f.side.drop.z), f.side.fare.limit];
   };
   assert.deepEqual(pick(), pick());
+});
+
+test('a fare is never across the water from the taxi: its drive fits its clock', () => {
+  // Places round the bay islands and Indian Creek, where a 300 m line was a 3 km drive (up to 75 m/s to make the clock).
+  const router = createRouter(city), route = createRoute();
+  const spots = [[3484, -2188], [3570, -2116], [3651, -2506], [5379, -2470], [3344, -2499], [4300, -720], [4880, 300], [5300, -3600]];
+  let worst = 0, fares = 0;
+  for (const [x, z] of spots) {
+    const f = fakeGame();
+    const e = router.nearestEdge(x, z);
+    const a = city.nodes[city.edges[e.edge].a];
+    place(f.game, a.x, a.z);
+    for (let k = 0; k < 4; k++) {
+      if (!f.side.active && !f.side.start('fare').ok) break; // no curb in range here
+      const S = f.side, p = f.game.player;
+      fares++;
+      assert.ok(router.search(p.x, p.z, p.heading, S.drop.x, S.drop.z, route));
+      const need = route.length / S.fare.limit;
+      worst = Math.max(worst, need);
+      assert.ok(need <= 16, `fare from ${Math.round(p.x)},${Math.round(p.z)}: ${Math.round(route.length)} m in ${S.fare.limit} s`);
+      place(f.game, S.drop.x, S.drop.z, 0);
+      step(f, 90);
+    }
+  }
+  assert.ok(fares >= 8 && worst > 3, fares + ' fares, worst ' + worst.toFixed(1) + ' m/s');
 });
 
 test('wanted payoffs: turf where the stars were lost, a trophy once per level, the patrol car in the bay', () => {
