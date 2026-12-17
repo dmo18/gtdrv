@@ -1975,6 +1975,7 @@ export function createAudio(game) {
         buses: bus,
         reverb: ret,
         master,
+        cabin: cabinLp, // engine, tires and world reach the master through it (CABIN)
         comp,
         limiter,
         sirenOn,
