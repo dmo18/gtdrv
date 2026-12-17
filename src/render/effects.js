@@ -17,11 +17,12 @@ import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
+import { castBlob } from './castblob.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
 const MAX_SKID = 600;
-const MAX_SHADOW = 96;
+const MAX_SHADOW = 160; // contact blobs, then the Low tier's sun-cast blobs (castblob.js)
 const FX_RANGE = 95; // meters from the camera where craft emit effects
 
 function clamp(v, a, b) {
@@ -1492,10 +1493,17 @@ export function createEffects(game) {
     return m;
   }
 
+  const CAST = { x: 0, z: 0, op: 0 };
   function updateShadows() {
     let n = 0;
     if (fx.shadows) {
       const vs = game.vehicles;
+      // Low tier (no shadow map): each car also gets a soft blob where its
+      // sun shadow would fall (castblob.js). Same instanced draw call.
+      const sunL = game.lights && game.lights.sun;
+      const castOn = !!sunL && !sunL.castShadow;
+      const w = game.weather || {};
+      const dim = Math.max(w.rain || 0, w.fog || 0);
       const cx = camera.position.x, cz = camera.position.z;
       const M4 = shadows.instanceMatrix.array;
       for (let i = 0; i < vs.length && n < MAX_SHADOW; i++) {
@@ -1525,6 +1533,17 @@ export function createEffects(game) {
         M4[o + 12] = v.mesh.position.x; M4[o + 13] = 0.025; M4[o + 14] = v.mesh.position.z; M4[o + 15] = 1;
         shOp.array[n] = op;
         n++;
+        if (castOn && !air && n < MAX_SHADOW) {
+          const sp = sunL.position, tg = sunL.target.position;
+          castBlob(sp.x - tg.x, sp.y - tg.y, sp.z - tg.z, spec.height || 1.4, night, dim, CAST);
+          if (CAST.op > 0.005) {
+            const q = n * 16;
+            for (let k = 0; k < 16; k++) M4[q + k] = M4[o + k];
+            M4[q + 12] += CAST.x; M4[q + 13] = 0.024; M4[q + 14] += CAST.z;
+            shOp.array[n] = CAST.op * (1 - smooth(80 * 80, 110 * 110, d2));
+            n++;
+          }
+        }
       }
     }
     shadows.count = n;

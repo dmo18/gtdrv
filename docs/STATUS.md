@@ -1,3 +1,9 @@
+## v0.58 campaign 3: Low-tier car grounding (2026-12-17; not released)
+
+What: on Low (no shadow map) a car had only its contact shadow and looked like it hovered. Each car within 110 m now also gets a soft blob where its sun shadow would fall (render/castblob.js, drawn by the existing contact-shadow instances in render/effects.js): pushed away from the sun by half the car's height times the sun's cotangent (capped at 1.6 heights), fading out below a 10 degree sun, at night and in rain or fog. Normal and High keep the shadow map and are unchanged.
+Proof: scripts/shadow-shots.mjs (chase camera, 844x390, Low at 12:30 and 17:12, Normal at 17:12, with calls and triangles): Low 81 calls before and after, Normal unchanged; test/castblob.test.js.
+Still open: not seen on a phone.
+
 ## v0.58 campaign 2, Agent 2: South Beach jobs, opening and map lock (2026-12-16; not released)
 
 What:
@@ -7,6 +13,8 @@ What:
 - Tests: test/sbwalk.test.js (every garage, adventure and reward car, secret, hidden spot, job start; Daily Three for a year), new cases in jobs, storyslice and launch-region tests. scripts/sb-opening.mjs (first install: title, PLAY to driving, step aside, map lock in the browser). Workflow south-beach-content.yml (suites unit, opening, jobs).
 
 Proof: headless 844x390 first install: title in 4.4 to 5.7 s, moving under GAS 4.3 s after PLAY (launch to driving 8.7 to 9.2 s, not a phone figure); A1 steps aside off its route; ?map= follows only on the test server.
+
+Campaign 3, Agent 7 check (2026-12-17): starter Baywood Grand, A1 in it, six jobs, Daily Three, garages, secrets, reward-only cars, fuel, ammo refills and saves re-verified (25 suites, 298 pass). scripts/sb-opening.mjs now also fails if the first car is damaged or burning after the first drive, or shows no FIRE control (headless 844x390: launch to driving 10.3 s, health 900 of 900).
 
 Still open: not tried on a phone or by hand. The A1 lines and the step-aside line are not voiced.
 
