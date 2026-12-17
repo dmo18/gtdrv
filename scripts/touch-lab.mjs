@@ -275,6 +275,7 @@ const board = (kind) => {
 };
 
 async function craftScenarios(L) {
+  const anchors = {};
   for (const kind of CRAFTS) {
     const ok = await L.page.evaluate(board, kind);
     if (!check(ok, `${kind}: board`, 'no craft of this kind on the map')) continue;
@@ -288,6 +289,11 @@ async function craftScenarios(L) {
       await L.down(7, more.x, more.y); await L.up(7); await L.steps(3);
       fan = (await L.controls()).filter((c) => c.sec);
       await L.down(7, more.x, more.y); await L.up(7); await L.steps(3);
+    }
+    // Anchors (right and bottom edges: controls are placed from that corner) for the same-place check.
+    for (const [key, re] of [['Pause', /rw-pause/], ['MORE', /rw-more/], ['EXIT or ENTER', /rw-exit|rw-enter/], ['GAS', /rw-gas/], ['BRAKE', /rw-brake/]]) {
+      const c = cs.find((b) => re.test(b.cls) && !b.sec);
+      if (c) (anchors[key] ||= []).push({ kind, r: c.r, b: c.b });
     }
     report.matrix[size][kind] = cs.filter((c) => !c.sec).concat(fan).map((c) => ({ label: c.label, w: c.w, h: c.h, more: c.sec }));
     // EXIT keeps 12 px clear of the pedals and HAND, so a slipping thumb does not land on it.
@@ -320,6 +326,11 @@ async function craftScenarios(L) {
       await L.upAll(); await L.steps(3);
       check(idle(await L.state()), `${kind}: nothing held after both fingers lift`, fmt(await L.state()));
     } else check(false, `${kind}: a steering or stick widget on screen`, cs.map((c) => c.label).join(', '));
+  }
+  // Pause, MORE, EXIT, GAS and BRAKE sit in the same place in every craft that has them, so a thumb finds them blind.
+  for (const [key, list] of Object.entries(anchors)) {
+    const off = list.filter((a) => Math.abs(a.r - list[0].r) > 4 || Math.abs(a.b - list[0].b) > 4);
+    check(off.length === 0, `same place in every craft: ${key}`, `${list[0].kind} ${list[0].r},${list[0].b} vs ` + off.map((a) => `${a.kind} ${a.r},${a.b}`).join(', '));
   }
   await L.page.evaluate(board, 'car');
 }
