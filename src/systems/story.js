@@ -543,7 +543,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     } else if (ev === EV_NUDGE) {
       toast(objectiveText(run), 3, 'objective');
     }
-    if (card && run) card.skip(run.canSkip || !!(cont && cont.skipAlways));
+    // The cold open's SKIP says what it skips (QA 0.58.25: a bare SKIP beside "Hold GAS" read as unclear).
+    if (card && run) card.skip(run.canSkip || !!(cont && cont.skipAlways), cont && cont.skipAlways ? 'SKIP INTRO' : 'SKIP');
     paintLine();
   }
   function afterRetry() {
