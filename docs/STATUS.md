@@ -8,6 +8,8 @@ What:
 
 Proof: headless 844x390 first install: title in 4.4 to 5.7 s, moving under GAS 4.3 s after PLAY (launch to driving 8.7 to 9.2 s, not a phone figure); A1 steps aside off its route; ?map= follows only on the test server.
 
+Campaign 3, Agent 7 check (2026-12-17): starter Baywood Grand, A1 in it, six jobs, Daily Three, garages, secrets, reward-only cars, fuel, ammo refills and saves re-verified (25 suites, 298 pass). scripts/sb-opening.mjs now also fails if the first car is damaged or burning after the first drive, or shows no FIRE control (headless 844x390: launch to driving 10.3 s, health 900 of 900).
+
 Still open: not tried on a phone or by hand. The A1 lines and the step-aside line are not voiced.
 
 ## 3 things to try (package 14, the finale)
