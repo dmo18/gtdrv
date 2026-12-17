@@ -35,9 +35,12 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+# P2: skipped on the integration PR into the publishing branch (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
 jobs:
   unit:
-    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',unit,')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru' || contains(github.event.pull_request.labels.*.name, 'audit')) && (inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',unit,'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -61,7 +64,7 @@ jobs:
           path: sb-results/
           retention-days: 14
   opening:
-    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',opening,')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru' || contains(github.event.pull_request.labels.*.name, 'audit')) && (inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',opening,'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -85,7 +88,7 @@ jobs:
           path: dist/opening/
           retention-days: 14
   jobs:
-    if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',jobs,')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru' || contains(github.event.pull_request.labels.*.name, 'audit')) && (inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',jobs,'))
     runs-on: ubuntu-latest
     timeout-minutes: 60 # each draw is waited for (seen.mjs); the delivery leg ran 45 min on CI
     # One fresh browser page per job (Agent 6, PR 139): a long single session on a

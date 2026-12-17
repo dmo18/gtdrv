@@ -28,8 +28,12 @@ permissions:
 concurrency:
   group: audio-lab-${{ github.ref }}
   cancel-in-progress: true
+# P2: skipped on the integration PR into the publishing branch (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
 jobs:
   audio-lab:
+    if: github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'ccr-ab955321-f0bcru' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
