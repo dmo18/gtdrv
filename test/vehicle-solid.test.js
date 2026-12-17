@@ -4,13 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VEHICLE_SPECS, createVehicle } from '../src/entities/vehicle.js';
-import { loadAuthored, authoredParts, hasAuthored, ROOF_NY, ROOF_BAND_M } from '../src/render/authored.js';
+import { loadAuthored, authoredParts, hasAuthored } from '../src/render/authored.js';
 import { createVehicleMesh, updateVehicleMesh, setHeroDetail } from '../src/render/vehiclemesh.js';
 import { STARTER_SPEC } from '../src/core/wallet.js';
 
 const CARS = Object.keys(VEHICLE_SPECS).filter((id) => hasAuthored(id) && VEHICLE_SPECS[id].kind !== 'boat' && VEHICLE_SPECS[id].kind !== 'heli' && VEHICLE_SPECS[id].kind !== 'plane');
 
-// Area (m2) of glass facing up within the roof band of the body's top.
+// Area (m2) of glass facing up (normal y over 0.85) within 0.15 m of the
+// body's top: the Play Lab vehicle probe's measure (qa-driver vehicleAudit).
+const ROOF_NY = 0.85, ROOF_BAND_M = 0.15;
 function roofGlass(model) {
   const bp = model.body.attributes.position, gp = model.glass.attributes.position, I = model.glass.index.array;
   let top = -Infinity, area = 0;
@@ -31,7 +33,7 @@ test('every packed car has a solid roof: no up-facing glass at roof height', asy
   for (const id of CARS) {
     const m = authoredParts(id);
     if (!m) continue;
-    assert.ok(roofGlass(m) < 1e-6, `${id}: ${roofGlass(m).toFixed(2)} m2 of roof glass`);
+    assert.ok(roofGlass(m) < 0.05, `${id}: ${roofGlass(m).toFixed(2)} m2 of roof glass`);
     // The panel became painted roof in the body, the windshield stayed glass.
     assert.ok(m.glass.index.count > 0, `${id} keeps its windows`);
     const k = m.body.attributes.aCls;

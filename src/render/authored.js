@@ -158,30 +158,43 @@ function lampCells(g) {
 // panel on the roof (0.1 to 0.8 m2: every Asset Lab car, the starter
 // Baywood Grand, the patrol car) with nothing but the cabin 0.2 to 1.2 m
 // below it, so from any chase camera the roof read as a window onto the
-// seats. Glass triangles that face up (normal y over ROOF_NY) and lie
-// within ROOF_BAND_M of the body's top move into the body as paint: class 0
+// seats. The roof is cut in one straight strip across the car (QA 0.58.7:
+// a cut by triangle left notched paint patches and half the glass roof):
+// along the middle of the car (|z| < ROOF_MID_M) the glass that lies within
+// ROOF_BAND_M of the body's top gives the strip's front and back x; every
+// glass triangle whose middle lies in that strip and that faces up more
+// than sideways (normal y over ROOF_NY) moves into the body as paint: class 0
 // with the color of the nearest painted roof vertex (a two-tone roof or a
-// livery stays). Windshields and side glass stay glass. Cars only (the
-// craft canopies are glass on purpose; craftmodels.js decodes its own).
-// Returns the number of triangles moved.
-export const ROOF_NY = 0.85, ROOF_BAND_M = 0.08;
+// livery stays). The windshield and back glass past the strip and the side
+// windows stay glass. Cars only (the craft canopies are glass on purpose;
+// craftmodels.js decodes its own). Returns the number of triangles moved.
+export const ROOF_NY = 0.5, ROOF_BAND_M = 0.15, ROOF_MID_M = 0.25;
 export function opaqueRoof(model) {
   const body = model && model.body, glass = model && model.glass;
   if (!body || !glass || !glass.index || !body.index) return 0;
   const bp = body.attributes.position, bk = body.attributes.aCls, gp = glass.attributes.position;
   let top = -Infinity;
   for (let i = 0; i < bp.count; i++) if (bp.getY(i) > top) top = bp.getY(i);
-  const gi = glass.index.array, move = [], keep = [];
-  for (let t = 0; t < gi.length; t += 3) {
-    const a = gi[t], b = gi[t + 1], c = gi[t + 2];
+  const gi = glass.index.array, nt = gi.length / 3;
+  const cx = new Float32Array(nt), up = new Float32Array(nt);
+  let x0 = Infinity, x1 = -Infinity;
+  for (let t = 0; t < nt; t++) {
+    const a = gi[t * 3], b = gi[t * 3 + 1], c = gi[t * 3 + 2];
     const ax = gp.getX(a), ay = gp.getY(a), az = gp.getZ(a);
     const ux = gp.getX(b) - ax, uy = gp.getY(b) - ay, uz = gp.getZ(b) - az;
     const vx = gp.getX(c) - ax, vy = gp.getY(c) - ay, vz = gp.getZ(c) - az;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz);
-    const low = Math.min(ay, gp.getY(b), gp.getY(c));
-    (l > 0 && ny / l > ROOF_NY && low > top - ROOF_BAND_M ? move : keep).push(a, b, c);
+    cx[t] = (ax + gp.getX(b) + gp.getX(c)) / 3;
+    up[t] = l > 0 ? ny / l : 0;
+    const mz = (az + gp.getZ(b) + gp.getZ(c)) / 3, low = Math.min(ay, gp.getY(b), gp.getY(c));
+    if (up[t] > ROOF_NY && Math.abs(mz) < ROOF_MID_M && low > top - ROOF_BAND_M) {
+      x0 = Math.min(x0, cx[t]);
+      x1 = Math.max(x1, cx[t]);
+    }
   }
+  const move = [], keep = [];
+  for (let t = 0; t < nt; t++) (up[t] > ROOF_NY && cx[t] >= x0 && cx[t] <= x1 ? move : keep).push(gi[t * 3], gi[t * 3 + 1], gi[t * 3 + 2]);
   if (!move.length) return 0;
   // Painted vertices near the top: the roof skin around the panel.
   const near = [];
