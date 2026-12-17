@@ -26,6 +26,7 @@ import { createRadioPlayer, scheduleBar, renderStation } from '../audio/radiopla
 import { canListen, sanitizeStation } from '../core/radio.js';
 import { dopplerFactor, distanceLowpass, travelDelay } from '../audio/spatial.js';
 import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
+import { createWander } from '../audio/wander.js';
 import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 
 const HEARING = 70; // meters for crash sounds
@@ -347,7 +348,7 @@ export function createAudio(game) {
   const pv = {
     key: '', craft: null, rig: null, ch: null, sim: newSim(), startT: 0, started: true,
     spool: 0, prevY: 0, prevVy: 0, slapT: 0, popT: 0, offRoad: false, pending: false,
-    boost: 0, bovT: 0, lastGear: 0, prevLoad: 0,
+    boost: 0, bovT: 0, lastGear: 0, prevLoad: 0, wander: createWander(createRng(0x5eed58)),
   };
   let enterT = -9;
   let enterCrank = false;
@@ -466,7 +467,10 @@ export function createAudio(game) {
         }
         level = 0.75 * (0.5 + 0.5 * Math.min(1, pv.sim.rpm)) * (0.72 + 0.28 * pv.sim.load);
       }
-      setEngine(r, pv.sim.rpm, pv.sim.load, level, pitchFor(c), now);
+      // 0.58: a slow drift (about +-0.5 % pitch, +-0.4 dB) so the 0.64 s
+      // loop never repeats exactly (src/audio/wander.js)
+      const wd = pv.wander.step(dt);
+      setEngine(r, pv.sim.rpm, pv.sim.load, level * (1 + 0.045 * wd), pitchFor(c) * (1 + 0.005 * wd), now);
       const e = ENGINES[r.ch];
       // turbo: boost builds with load and revs; the valve dumps it on lift
       if (r.turboG) {
@@ -482,6 +486,15 @@ export function createAudio(game) {
       pv.prevLoad = pv.sim.load;
       // a clunk through the body on each upshift
       if (pv.sim.gear > pv.lastGear && pv.lastGear > 0 && level > 0) voices.raw('shift', bus.engine, 0.16, 0.9 + 0.2 * rng.next());
+      // 0.58: a softer, lower clunk on a downshift off throttle, and a
+      // crackle from the burble engines as the revs come up on the brake
+      else if (pv.sim.gear < pv.lastGear && pv.sim.gear > 0 && level > 0 && pv.sim.load < 0.3) {
+        voices.raw('shift', bus.engine, 0.1, 0.72 + 0.1 * rng.next());
+        if (e.burble >= 0.3 && now > pv.popT) {
+          pop(0.3 + 0.2 * rng.next());
+          pv.popT = now + 0.12;
+        }
+      }
       pv.lastGear = pv.sim.gear;
       // overrun burble on lift-off for the V8 and sports engines
       if (e.burble >= 0.3 && pv.sim.load < 0.12 && pv.sim.rpm > 0.42 && pv.sim.t - pv.sim.liftT < 1.6 && now > pv.popT) {

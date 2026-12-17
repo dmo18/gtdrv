@@ -45,7 +45,9 @@ export const INST = {
 export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:sub', 'r:clap', 'r:keys', 'r:dbass', 'r:brush', 'r:ride', 'r:feather', 'r:vocA', 'r:vocE', 'r:vocO', 'r:vocI', 'r:conga', 'r:clave', 'r:lead'];
 
 // Level of each station against the others (set from measurements).
-export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 2.3, latin: 1.1, wave: 0.9, lounge: 1.5 };
+// 0.58 audio lab (scripts/audio-soak.mjs, 40 s offline, two seeds): music
+// stations -13.5 to -16 dB RMS; talk was -9.6 with peaks of 2.4, so 5 dB down.
+export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 1.3, latin: 1.1, wave: 0.9, lounge: 1.5 };
 
 // Sources that may still be sounding or waiting: kept in a ring so they
 // can all be stopped when the radio goes off or the tab is hidden.
