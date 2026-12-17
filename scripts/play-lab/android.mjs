@@ -156,6 +156,14 @@ try {
     (report.nativeTaps ||= []).push({ selector, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y] });
     adb('shell', 'input', 'tap', at.x, at.y);
   }
+  // The title as a missed Play tap leaves it: did a pointerdown reach #play (main.js counts them), is it enabled, on top?
+  const titleState = () => {
+    const b = document.getElementById('play'), si = window.__rw && window.__rw.startInput;
+    const r = b && b.getBoundingClientRect();
+    return { shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight, presses: si ? si.presses : null, firstPressMs: si ? si.firstPressMs : null,
+      playMs: si ? si.playMs ?? null : null, titleCam: !!(window.__rw && window.__rw.titleCam && window.__rw.titleCam.active), label: b && b.textContent.trim(),
+      continueShown: !!document.querySelector('#continue:not([hidden])'), onTopAtMiddle: r ? (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) || {}).id || null : null };
+  };
   async function waitPlay(p, timeout = 120000) {
     await p.waitForFunction(() => {
       const ask = document.querySelector('.rw-menu-ask [aria-checked="true"], .rw-menu-ask button');
@@ -186,7 +194,7 @@ try {
         await nativeTap('#play');
         try { await waitPlay(page, tries < 3 ? 25000 : 120000); break; } catch (e) {
           if (tries >= 3) throw e;
-          (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(() => ({ shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight })).catch(() => null), inset });
+          (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(titleState).catch(() => null), inset });
           if (tries === 1) await writeFile(dir + '/relaunch-missed-tap.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
           inset = undefined;
         }
@@ -204,7 +212,12 @@ try {
       await attach();
       const titleMs = Date.now() - t0;
       await nativeTap('#play');
-      await waitPlay(page);
+      try { await waitPlay(page); } catch (e) {
+        // Which half failed: the touch never reached the button (no pointerdown), or it did and Play did not start.
+        report.coldStartMissedTap = await page.evaluate(titleState).catch((x) => 'page not reachable: ' + x.message);
+        await writeFile(dir + '/cold-start-missed-tap.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
+        throw new Error(e.message + ' ' + JSON.stringify(report.coldStartMissedTap), { cause: e });
+      }
       const playMs = Date.now() - t0;
       const x0 = await page.evaluate(() => [window.__rw.player.x, window.__rw.player.z]);
       let holds = 0, s;

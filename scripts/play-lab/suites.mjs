@@ -571,7 +571,10 @@ export const CHECKS = {
     const after = await p.evaluate(() => {
       const g = window.__rw, v = g.player.vehicle;
       return { x: v && v.x, z: v && v.z, spec: v && v.spec.id, color: v && v.color, balance: g.wallet.balance,
-        owned: g.progress.wallet.owned.slice().sort(), fuel: Math.round(g.fuel.level), total: g.progress.score.total };
+        owned: g.progress.wallet.owned.slice().sort(), fuel: Math.round(g.fuel.level), total: g.progress.score.total,
+        // Diagnosis of a lost place: what the save held and whether the title offered Continue.
+        savedPlace: g.progress.session ? { x: g.progress.session.x, z: g.progress.session.z, map: g.progress.session.map || g.progress.session.mapId || null } : null,
+        canContinue: g.session && g.session.canContinue ? g.session.canContinue() : null, title: document.getElementById('play') && document.getElementById('play').textContent.trim() };
     });
     const ok = Math.hypot(after.x - before.x, after.z - before.z) < 40 && after.spec === before.spec && after.balance === before.balance &&
       JSON.stringify(after.owned) === JSON.stringify(before.owned) && Math.abs(after.fuel - before.fuel) <= 1 && after.total === before.total;
