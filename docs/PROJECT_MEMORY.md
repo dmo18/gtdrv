@@ -72,8 +72,13 @@ physical, or implemented with verified.
   (`scripts/vehicle-lab/`) passed them, looked worse, got zero approvals.
 - [fact] V6 generator: `scripts/vehicle-lab-v6/`, `docs/VEHICLE-V6.md`;
   `trial.mjs` + `compare.py` render matched sheets.
-- [open] Harbor Patrol, Causeway XL, Ember 428, Pocket Coupe, Keyrunner and
-  the pickup are candidates only; none is a clear improvement yet.
+- [decision] Review sequence (D, 2026-12-17): generator, GitHub generation,
+  validation and matched comparisons, Claude's preliminary rejection, Codex
+  review, then D for exceptional replacements only. Never send D unreviewed
+  candidates. Index: `docs/VEHICLE_REVIEW.md` (`scripts/vehicle-review/`,
+  workflow `vehicle-review.yml`, sheets on the `vehicle-review` branch).
+- [decision] D withheld every PR 185 and PR 186 candidate (2026-12-17); the
+  Stockman box truck is rejected as is. None of PR 194 is approved either.
 - Preserve identity, dimensions, paint, attachments and silhouette at every
   distance. Improve the shared generator rather than hand-building one car.
 - Past defects (several fixed; verify before reopening): peeling skins,
