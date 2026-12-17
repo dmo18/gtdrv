@@ -87,6 +87,17 @@ function installHelpers() {
       if (W.resolveCircle && W.resolveCircle(x, z, r, 0.5).hit) return 'circle';
       return lab.nearSolid(x, z, r);
     },
+    // A moving body the player can touch: a vehicle by its body length (a 12 m bus whose centre is 9 m
+    // away still reaches the player), or a pedestrian within 3 m (Agent 6, Android run 50052238104).
+    nearDynamic(v) {
+      const own = (v.spec.length || 4.5) / 2;
+      for (const o of g.vehicles) {
+        if (o === v) continue;
+        if (Math.hypot(o.x - v.x, o.z - v.z) < own + ((o.spec && o.spec.length) || 4.5) / 2 + 2) return 'vehicle ' + ((o.spec && o.spec.id) || '');
+      }
+      for (const s of (g.peds && g.peds.slots) || []) if (s.ped && Math.hypot(s.ped.x - v.x, s.ped.z - v.z) < 3) return 'pedestrian';
+      return null;
+    },
     nearSolid(x, z, r) {
       const W = g.world.collision;
       for (const b of W.boxes || []) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return 'box';
@@ -333,8 +344,8 @@ export const CHECKS = {
           const sp = Math.abs(v.speed);
           if (prev > 8 && (prev - sp) / prev > 0.4) {
             const near = L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3);
-            const car = g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8);
-            if (!near && !car) flags.push({ road: e.name || e.cls, x: Math.round(v.x), z: Math.round(v.z), from: +prev.toFixed(1), to: +sp.toFixed(1) });
+            const car = L.nearDynamic(v);
+            if (!near && !car) flags.push({ road: e.name || e.cls, x: Math.round(v.x), z: Math.round(v.z), from: +prev.toFixed(1), to: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) });
             break;
           }
           prev = sp;
@@ -922,14 +933,14 @@ async function firstMinute() {
     const now = g.time || 0;
     if (sp > 4 && (now - v.touchT < 0.1 || now - v.rubT < 0.1) && !v.wrecked) {
       out.playerSparkSteps++;
-      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8) &&
+      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !L.nearDynamic(v) &&
         out.unexplainedSparks.length < 5) out.unexplainedSparks.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1) });
     }
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
     if (add > 0 && i - lastHit < 60) hitSparks = Math.max(hitSparks, add);
     else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
     if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
-      !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
+      !L.nearDynamic(v)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
     if (i % 4 === 0) {
       const s = g.cityMesh.userData.stream, t = s.tiles[s.tileOf(v.x, v.z)];
