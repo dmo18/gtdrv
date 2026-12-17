@@ -321,6 +321,21 @@ try {
       const totalTime = Number((am.match(/TotalTime: (\d+)/) || [])[1]) || null;
       await attach();
       const titleMs = Date.now() - t0;
+      // A person taps Play once the title answers. Right after a cold start the
+      // software-rendered emulator can stall the page for seconds (shader and model
+      // preparation); a tap landing in that stall was read as a long press in run
+      // 50173474943 (contextmenu, no click). Wait, at most 30 s, until two frames
+      // in a row arrive within 400 ms, and record the wait. The tap stays single.
+      report.coldStartSettleMs = await page.evaluate(() => new Promise(resolve => {
+        const t0 = performance.now();
+        let last = t0, good = 0;
+        const tick = now => {
+          good = now - last < 400 ? good + 1 : 0;
+          last = now;
+          if (good >= 2 || now - t0 > 30000) resolve(Math.round(now - t0)); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })).catch(() => null);
       await nativeTap('#play');
       try { await waitPlay(page); } catch (e) {
         // Which half failed: the touch never reached the button (no pointerdown), or it did and Play did not start.
