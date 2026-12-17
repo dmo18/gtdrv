@@ -2,7 +2,7 @@
 // Normal quality, midday and late afternoon, with the draw calls and
 // triangles of each frame. For before / after comparisons of contact
 // shadows: run once per build with a different --tag.
-// Usage: node scripts/shadow-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build]
+// Usage: node scripts/shadow-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build] [--hour=21]
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,10 @@ const SHOTS = [
   { name: 'low-late', q: 0.5, hour: 17.2 },
   { name: 'normal-late', q: 1, hour: 17.2 },
 ];
+// --hour=21 puts every shot at that hour (night lighting checks).
+if (opt('hour')) for (const s of SHOTS) { s.hour = +opt('hour'); s.name = s.name.split('-')[0] + '-h' + opt('hour'); }
+const uniq = new Set();
+for (let i = SHOTS.length - 1; i >= 0; i--) { if (uniq.has(SHOTS[i].name)) SHOTS.splice(i, 1); else uniq.add(SHOTS[i].name); }
 await mkdir(out, { recursive: true });
 
 const { buildGame, serve } = await import('./build.mjs');

@@ -1443,6 +1443,7 @@ export function createEffects(game) {
     const vs = game.vehicles;
     const cx = camera.position.x, cz = camera.position.z;
     const max = B.max;
+    const player = game.player && game.player.vehicle;
     for (let i = 0; i < vs.length && m < max - 4; i++) {
       const v = vs[i];
       if (v.kind !== 'car' || !v.mesh || v.wrecked) continue;
@@ -1468,6 +1469,29 @@ export function createEffects(game) {
           col[k] = 1; col[k + 1] = 0.12; col[k + 2] = 0.08;
           vel[k] = 0; vel[k + 1] = 0; vel[k + 2] = 0;
           m++;
+        }
+      }
+      // Headlight glows at night on moving traffic (a parked car's lamps are
+      // off): strong when the car faces the camera, faint from the side,
+      // none from behind. Never on the player's own car (its beam shows).
+      if (lit > 0.05 && !v.parked && v !== player && an.head && m < max - 6) {
+        const tx = cx - p.x, tz = cz - p.z, tl = Math.sqrt(tx * tx + tz * tz) || 1;
+        const face = (c * tx + s * tz) / tl;
+        if (face > -0.2) {
+          const f = face > 0 ? face : 0;
+          const ha = lit * (0.22 + 0.78 * f) * fade;
+          if (ha > 0.03) {
+            const hx = an.head[0] + (ud.head ? ud.head.position.x : 0) + 0.04;
+            for (let si = 0; si < 2; si++) {
+              const lz = an.head[2] * (si === 0 ? 1 : -1);
+              const k = m * 3, k4 = m * 4;
+              pos[k] = p.x + c * hx - s * lz; pos[k + 1] = an.head[1]; pos[k + 2] = p.z + s * hx + c * lz;
+              dat[k4] = 0.8 + 1.1 * f; dat[k4 + 1] = ha; dat[k4 + 2] = 0; dat[k4 + 3] = 3;
+              col[k] = 1; col[k + 1] = 0.94; col[k + 2] = 0.8;
+              vel[k] = 0; vel[k + 1] = 0; vel[k + 2] = 0;
+              m++;
+            }
+          }
         }
       }
       if (ud.reverseOn && fade > 0.05) {

@@ -1,3 +1,9 @@
+## v0.58 campaign 3: oncoming headlights at night; tire contact checked (2026-12-17; not released)
+
+Night lighting (item 2): at night the effects drew tail, brake, reverse and police bar glows but no headlight glow, so oncoming traffic came at you with dark fronts. render/effects.js lampGlows now adds a warm glow on each headlamp of moving cars (parked cars stay dark, the player's own car is left to its beam): strong when the car faces the camera, faint from the side, none from behind, within 70 m. The glows sit on each model's lamps (render/vehiclemesh.js anchors.head; checked on the Baywood Grand, sedan, SUV, sports, police, compact, pickup and muscle in scripts/night-lamps.mjs). Cost: in the existing additive particle draw, 2 triangles a lamp; Low 89 calls before and after, 110,711 to 110,743 triangles with eight cars facing the camera. Picture docs/preview/night-headlights-before-after.jpg.
+Tire contact (item 3): no change. Near cars already press a darker patch under each tire into the road (carbody.js contactShadow), and on Low the sun-cast blob (castblob.js) grounds them; the round 1 pictures show the tires on the road. Model geometry not touched.
+Still open: not seen on a phone.
+
 ## v0.58 campaign 3: camera transitions checked; success chime on every success (2026-12-17; not released)
 
 Camera (item 9): scripts/cam-transitions.mjs records the camera every drawn frame through each VIEW press (all seven car views) and getting out and back in, and reports the largest one-frame jump, the settle time and any frame with a third-person camera inside the car. Third-person changes glide (settle in 8 to 12 frames), first-person changes are deliberate cuts, getting out and in move at most 1.6 m in a frame, and no frame put the camera inside the car. Not changed.
