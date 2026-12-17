@@ -41,6 +41,8 @@ const tree = arg('tree') ? resolve(arg('tree')) : trialTree({ batch, ids: ids.le
 if (!ids.length) ids = JSON.parse(readFileSync(join(batch, 'summary.json'))).map((r) => r.id);
 const { LAB_FLEET } = await import(pathToFileURL(join(tree, 'src/entities/labfleet.js')).href);
 // Production specs (sedan, suv, ...) are allowed too: a V6 trial swaps their packed model file in the trial copy.
+// --colors sedan=4a8fd0,muscle=a31621: paint for production specs (both sides of a comparison).
+const PAINT = Object.fromEntries(list('colors', '').map((e) => e.split('=')).map(([k, v]) => [k, parseInt(v, 16)]));
 const { VEHICLE_SPECS } = await import(pathToFileURL(join(tree, 'src/entities/vehicle.js')).href);
 for (const id of ids) if (!LAB_FLEET[id] && !VEHICLE_SPECS[id]) throw new Error(id + ' is neither promoted in the trial copy nor a vehicle spec');
 
@@ -242,7 +244,7 @@ if (process.argv.includes('--mixed')) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
       // Both sides of a comparison in the candidate's paint, so only the shape differs.
-      const spot = { x: at.x, z: at.z, heading: at.heading, color: LAB_FLEET[c.gen ? c.id : c.of]?.color };
+      const spot = { x: at.x, z: at.z, heading: at.heading, color: PAINT[c.gen ? c.id : c.of] ?? LAB_FLEET[c.gen ? c.id : c.of]?.color };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
       // Models load asynchronously (a chunk and a worker reduction) and a car's
       // mesh takes its body when it is created, with the game loop stopped here:
