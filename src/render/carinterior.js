@@ -504,10 +504,10 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Interior colors (original, no brand marks): a two-tone cabin, charcoal
 // upper and warm gray lower.
 const COL = {
-  top: 0x26272a, upper: 0x2e2f33, lower: 0x9a9285, lowerDark: 0x7a7468, seam: 0x1c1c1e, stitch: 0xd8d2c4,
+  top: 0x2f3034, upper: 0x37383d, lower: 0x9a9285, lowerDark: 0x7a7468, seam: 0x1c1c1e, stitch: 0xd8d2c4,
   binnacle: 0x1d1e21, pillar: 0x4a4842, liner: 0xa8a399, door: 0x6f6a62, doorTop: 0x2c2d30, trim: 0x3d3e42,
   seat: 0x34312e, seatSide: 0x403c37, floor: 0x1e1e1e, console: 0x2b2c30, knob: 0x8d9095, chrome: 0xb9bcc0,
-  mirror: 0xa8b8c6, mirrorFrame: 0x18191b, rim: 0x232325, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
+  mirror: 0xa8b8c6, mirrorFrame: 0x18191b, rim: 0x4b4744, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
 };
 
 // Where the parts sit for one cabin and eye (car local). Exported for the
@@ -1015,9 +1015,10 @@ export function buildInterior(spec, cab, eye) {
   const wheelKit = buildWheel(lay);
   const wheel = new THREE.Mesh(wheelKit.geometry(), m.shell);
   spinner.add(wheel);
-  // Hands at 9 and 3 o'clock turn with the wheel (fphands.js).
-  const hands = buildHands(lay.wheelR, lay.rimR);
-  spinner.add(hands.group);
+  // Hands at 9 and 3 o'clock turn with the wheel, forearms bend to the
+  // elbows (fphands.js: in the mount's frame, moved by setWheel).
+  const hands = buildHands(lay.wheelR, lay.rimR, undefined, lay.tilt);
+  mount.add(hands.group);
   group.add(mount);
   // Dials, needles and the screen.
   const faceKit = buildFace(cab, eye, lay);
@@ -1037,6 +1038,7 @@ export function buildInterior(spec, cab, eye) {
       state.wheelDeg = steer * WHEEL_MAX_DEG;
       // Turning right is clockwise as the driver sees it (+z faces him).
       spinner.rotation.z = (-state.wheelDeg * Math.PI) / 180;
+      hands.setWheel(state.wheelDeg);
       const mph = Math.abs((v && v.speed) || 0) * 2.23694;
       state.mph = mph;
       state.rpm = Math.max(0, Math.min(1, (v && v.rpm) || 0));
