@@ -1,6 +1,6 @@
 ## v0.58 campaign 3: loading feedback; storefront and beach look checked (2026-12-17; not released)
 
-Loading (src/index.html): measured headless at 844x390, the build reaches 'Starting 95 percent' about 3 s in, then the first draw holds the page 1.4 to 7 s (shader compile) with nothing moving but the Play spinner. The bar's fill now eases between steps (0.35 s) and carries a light sweep that runs on the compositor, so it keeps moving while a long step holds the page. Off with reduced motion or the calm setting.
+Loading (src/index.html): measured headless at 844x390, the build reaches 'Starting 95 percent' about 3 s in, then the first draw holds the page 1.4 to 7 s (shader compile) with nothing moving but the Play spinner. The bar's fill now eases between steps (0.35 s) and carries a soft glow pulse (opacity only, on the compositor), so it keeps moving while a long step holds the page. Off with reduced motion or the calm setting.
 Storefronts and beach (items 5 and 6): scripts/spot-shots.mjs takes the chase camera at four headings at chosen spots from the start (Ocean Drive storefronts, Lummus Park, the park edge, the sand and the shoreline). At Normal, 16:00, nothing stood out as broken: fronts, awnings and signs are consistent along Ocean Drive, the park ends at its low wall and dune plants, the shore shows the turquoise shallows and foam line. Not changed; no further polish without a specific defect.
 Still open: none of it seen on a phone.
 
