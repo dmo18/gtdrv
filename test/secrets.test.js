@@ -207,6 +207,11 @@ import { regionFor, inRegion, PLACE_MARGIN } from '../src/world/regions.js';
 import { placeSecrets } from '../src/world/secrets.js';
 import { regionSecretSpec } from '../src/world/regioncontent.js';
 import { MIAMI_SPOTS } from '../src/world/miami-spots.js';
+import { SB_SECRET_SPEC, SB_SECRET_NOTES } from '../src/world/sbcontent.js';
+
+// South Beach (the launch map) hides the six in its own places, with its own notes.
+const specOf = (id) => (id === 'south-beach' ? SB_SECRET_SPEC : regionSecretSpec(regionFor(id)));
+const notesOf = (id) => (id === 'south-beach' ? SB_SECRET_NOTES : MIAMI_SPOTS.secretNotes);
 
 const SECRETS = {
   'miami-downtown': SECRET_IDS,
@@ -214,16 +219,16 @@ const SECRETS = {
   'miami-north': ['roof-garden', 'tag-alley', 'lone-ride'],
   'miami-west': [],
   'miami-south': [],
-  // A1c: no secret lies 40 m inside the South Beach slice.
-  'south-beach': [],
+  // v0.58: its own spec (world/sbcontent.js), all six and the Ghostwake garage.
+  'south-beach': SECRET_IDS,
 };
 
 test('regions: the partial spec holds the secrets 40 m inside; the six keep their ids and places in every region that holds them', () => {
   for (const [id, c] of allRegionCities()) {
-    const spec = regionSecretSpec(regionFor(id));
+    const spec = specOf(id);
     assert.deepEqual(Object.keys(spec).filter((k) => k !== 'garage').sort(), SECRETS[id].slice().sort(), id + ' spec');
     assert.deepEqual(c.secretSpots.map((s) => s.id), SECRET_IDS.filter((k) => SECRETS[id].includes(k)), id + ' built');
-    assert.equal(!!c.secretGarage, id === 'miami-downtown' || id === 'miami-west', id + ' Ghostwake garage');
+    assert.equal(!!c.secretGarage, id === 'miami-downtown' || id === 'miami-west' || id === 'south-beach', id + ' Ghostwake garage');
     for (const s of c.secretSpots) assert.ok(inRegion(regionFor(id), s.x, s.z, PLACE_MARGIN), `${id} ${s.id} inside`);
     for (const k of Object.keys(spec)) {
       const s = spec[k];
@@ -242,14 +247,14 @@ test('regions: the partial spec holds the secrets 40 m inside; the six keep thei
   }
 });
 
-test('regions: placed secrets are on open ground, apart, the roof and alley are real, notes are the Miami ones', () => {
+test('regions: placed secrets are on open ground, apart, the roof and alley are real, notes are the region\'s', () => {
   for (const [id, c] of allRegionCities()) {
     const list = c.secretSpots;
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) assert.ok(Math.hypot(list[i].x - list[j].x, list[i].z - list[j].z) > 3 * DISCOVER_R, `${id} ${list[i].id} / ${list[j].id}`);
     }
     for (const s of list) {
-      assert.equal(s.note || MIAMI_SPOTS.secretNotes[s.id], MIAMI_SPOTS.secretNotes[s.id], id + ' ' + s.id);
+      assert.equal(s.note || notesOf(id)[s.id], notesOf(id)[s.id], id + ' ' + s.id);
       if (s.kind === 'rooftop') {
         assert.ok(s.minY > 3 && s.minY < s.roofY);
         assert.ok(c.buildings.some((b) => b.h === s.roofY && s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1), id + ' roof');

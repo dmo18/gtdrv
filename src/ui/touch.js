@@ -4,7 +4,7 @@
 // HUD modes (setHudMode, settings.hud): 'minimal' (default) keeps the
 // primary controls on screen (steering, pedals/thrust, FIRE, LOCK, ENTER,
 // EXIT, pause), draws them a little smaller and dimmer while untouched, and
-// folds the secondary ones (VIEW, HORN, HAND, SWAP, RELOAD, RUN, MAP) into
+// folds the secondary ones (VIEW on foot and flying, SWAP, RELOAD, RUN, MAP) into
 // one round "more" button that fans them out for a few seconds. 'full'
 // shows everything un-collapsed. docs/UI.md has the layout rules.
 //
@@ -51,6 +51,8 @@ const ICONS = {
   handbrake: '<path d="M5 19l9-11"/><circle cx="16" cy="6" r="2.5"/><path d="M4 21h9"/>',
   horn: '<path d="M4 9h4l6-4v14l-6-4H4z"/><path d="M17 9c1.6 1.6 1.6 4.4 0 6"/>',
   exit: '<path d="M10 4H5v16h5"/><path d="M9 12h11M16 8l4 4-4 4"/>',
+  // VIEW (cycle the camera): an eye, so it is not mistaken for the Photo mode camera.
+  view: '<path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/>',
   camera: '<rect x="3" y="7" width="18" height="12" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M9 7l1.5-2h3L15 7"/>',
   enter: '<path d="M3 16v-4l2-5h12l3 5v4z"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="15.5" cy="17" r="1.6"/>',
   run: '<circle cx="14" cy="5" r="2"/><path d="M6 21l4-6 3 2 3-6-3-2-3 3-3-1M13 10l4 2 3-1"/>',
@@ -77,7 +79,7 @@ const ICONS = {
   extra: '<path d="M12 3c3 4 5 6.5 5 10a5 5 0 0 1-10 0c0-2 1-3.6 2-5 .6 1.2 1.2 1.8 2 2 .6-2.4 0-4.6 1-7z"/>',
   cannon: '<circle cx="8" cy="15" r="5"/><path d="M11 12l9-6M12 14l9-5"/>',
 };
-const FAN_MS = 4000; // the fan folds away this long after the last use
+const FAN_S = 4; // the fan folds away this long after the last use (simulation time, counted in update)
 const FAN_ROWS = 2; // fan items per column; at most 4 columns (8 items: HAND and the drive-by SWAP joined in 0.49.0)
 const LOW_AMMO = 0.25; // show the reload chip at or below this magazine fraction
 // Weapon icons (24x24, original line drawings).
@@ -513,8 +515,9 @@ export function createTouchControls(root, input, opts = {}) {
   // the fan items (--c column, --r row).
   const pri = (b) => { b.classList.add('rw-pri'); return b; };
   const actions = [];
-  let fanOpen = false, fanTimer = 0, fanHeld = 0, hudFull = false;
+  let fanOpen = false, fanLeft = 0, fanHeld = 0, hudFull = false;
   let fanDirty = true;
+  let compact = false; // setCompact: the reworked menu preview trims the fan
   const more = pri(makeButton('rw-more', 'More controls', 'more', '', () => {
     setFan(!fanOpen);
     armFan();
@@ -526,13 +529,13 @@ export function createTouchControls(root, input, opts = {}) {
     fanOpen = open;
     layer.classList.toggle('rw-fan-open', open);
     more.setAttribute('aria-expanded', String(open));
-    if (!open) { clearTimeout(fanTimer); fanTimer = 0; }
+    if (!open) fanLeft = 0;
   }
   // (Re)start the fold-away timer; it waits while a fan button is held.
   function armFan() {
-    clearTimeout(fanTimer);
-    fanTimer = 0;
-    if (fanOpen && !fanHeld) fanTimer = setTimeout(() => setFan(false), FAN_MS);
+    // Counted down in update() in simulation steps, not a wall-clock timer (CLAUDE.md: no wall clock in
+    // logic): a slow frame or a paused game never folds the fan under a thumb on its way to it.
+    fanLeft = fanOpen && !fanHeld ? FAN_S : 0;
   }
   // Keyboard users: Enter or Space on the focused more button.
   on(more, 'click', (e) => { if (e.detail === 0) { setFan(!fanOpen); armFan(); } });
@@ -662,9 +665,11 @@ export function createTouchControls(root, input, opts = {}) {
   const cb = (b) => gate(pri(b), 'car', 'boat');
   cb(makeButton('rw-pedal rw-brake', 'Brake / reverse', 'brake', 'BRAKE',
     () => { src.brake = 1; }, () => { src.brake = 0; }, false));
-  cb(makeButton('rw-pedal rw-gas', 'Gas', 'gas', 'GAS',
-    () => { src.throttle = 1; }, () => { src.throttle = 0; }, false));
-  cb(nameButton('rw-exit', 'Exit car', 'exit', 'EXIT', 'enter'));
+  // First drive: GAS glows until its first press (setGasHint; first-player QA: at rest it was the faintest control).
+  const gasBtn = cb(makeButton('rw-pedal rw-gas', 'Gas', 'gas', 'GAS',
+    () => { src.throttle = 1; gasBtn.classList.remove('rw-gas-hint'); }, () => { src.throttle = 0; }, false));
+  // One EXIT for car and boat; setMode names it for the craft (screen readers, the touch lab matrix).
+  const carExit = cb(nameButton('rw-exit', 'Exit car', 'exit', 'EXIT', 'enter'));
 
   // ----- primary: plane / heli buttons -----
   const pedals = (mode2, cls, label, icon, text, axis, value) => gate(pri(makeButton(
@@ -883,10 +888,11 @@ export function createTouchControls(root, input, opts = {}) {
 
   // ----- secondary: folded into the fan -----
   const armed = () => shown.show !== false;
-  // Handbrake: above BRAKE at the Large HUD size; at Small and Medium the first cell of the fan (0.49.0,
-  // owner: the buttons took over the screen). Held, it keeps the fan open; HUD Full shows it with the rest.
-  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', fold: true, label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
-    press() { src.handbrake = true; }, release() { src.handbrake = false; }, keepFan: true });
+  // Handbrake: its own slot above BRAKE at every HUD size, in reach of the right thumb while it holds GAS
+  // (owner, overnight redesign P0: "essential driving controls, including the handbrake, have been moved out
+  // of immediate reach". 0.49.0 had folded it into the fan at Small and Medium).
+  addAction({ id: 'handbrake', group: 'primary', slot: 'hand', label: 'Handbrake', icon: 'handbrake', text: 'HAND', modes: ['car'],
+    press() { src.handbrake = true; }, release() { src.handbrake = false; } });
   // BOOST (turbo, planing surge, afterburner, heli surge): hold. Its own slot
   // above MORE (docs/REVAMP.md 6.12). GARAGE and TALK take this cell while they
   // are offered, so BOOST hides then.
@@ -906,18 +912,25 @@ export function createTouchControls(root, input, opts = {}) {
   const extraCap = extraAct.el.querySelector('.rw-face span');
   const extraBar = el('i', 'rw-xbar', extraAct.el.querySelector('.rw-face'));
   extraBar.appendChild(document.createElement('i'));
-  addAction({ id: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
-  // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
-  // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
-  addAction({ id: 'view', label: 'Change camera', icon: 'camera', text: 'VIEW', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
+  // Tier 2 while driving (owner controls brief, 2026-12-17): HORN and VIEW are one tap, beside the
+  // steering slot toward the screen center (the SIREN rect and the one above it), not behind MORE.
+  // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
+  addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
+  addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
+  // RADIO (car, boat): one tap opens the station picker, with Radio off in it (systems/radio.js
+  // press, ui/radiopicker.js; D 2026-12-18). Owner 2026-12-18: picking a station had taken MORE,
+  // PHONE, Radio and a station (four taps); now MORE, RADIO and the station. The fan holds 6: in a car or boat at
+  // most SWAP, RELOAD, MAP, RADIO and RESPAWN show (VIEW has its own slot).
+  addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
   // SWAP while driving (car, boat): the LOCK rect, the free cell above the
   // drive-by FIRE (docs/REVAMP.md 6.12 row "SWAP (car, boat)"). In a service
   // vehicle EXTRA keeps that rect and SWAP sits 8 px above SIREN instead.
   // Hold for the wheel of the drive-by weapons, tap for the next one.
-  // 0.49.0: at Small and Medium it folds into the fan (hold it there for the wheel).
-  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', fold: true, label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
+  // 0.49.0 to 0.58.40 it folded into the fan at Small and Medium; owner 2026-12-18: weapon swap needs
+  // quick access while playing, so it keeps its own cell above FIRE at every HUD size.
+  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
     press() { const nx = nextInList(driveList, shown.weapon); if (nx && picker) picker(nx); },
     visible: () => armed() && shown.drive === true && driveList.length > 1,
     pointer: swapHooks(() => carSwapBtn) });
@@ -925,9 +938,13 @@ export function createTouchControls(root, input, opts = {}) {
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
-  addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
-  addAction({ id: 'phone', label: 'Phone', icon: 'phone', text: 'PHONE', input: 'phone' }); // SB:D4 (systems/phone.js)
-  addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
+  // Compact (the reworked menu, settings.newMenu, on unless switched off): MAP and RESPAWN leave the fan. The minimap
+  // opens the map (tap, tap again) and Respawn is in the pause menu's You column.
+  addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map', visible: () => !compact });
+  // RADIO takes the cell PHONE had (owner 2026-12-18: the phone is gone; its jobs are the pause
+  // menu's Jobs tile, its camera is photo mode), so MAP and RESPAWN keep their cells in a car or boat.
+  addAction({ id: 'radio', label: 'Radio: choose a station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
+  addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn', visible: () => !compact });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;
   cancelTargets.push(swapBtn, more);
@@ -1023,6 +1040,7 @@ export function createTouchControls(root, input, opts = {}) {
       releaseAll();
       mode = next;
       for (const k of MODES) layer.classList.toggle('rw-mode-' + k, k === mode);
+      carExit.setAttribute('aria-label', mode === 'boat' ? 'Exit boat' : 'Exit car');
       stick.classList.toggle('rw-flight', mode === 'plane' || mode === 'heli' || mode === 'tank');
       setFan(false);
       fanDirty = true;
@@ -1149,6 +1167,20 @@ export function createTouchControls(root, input, opts = {}) {
       const weak = !!c.weak;
       if (weak !== extraWeak) { extraWeak = weak; extraAct.el.classList.toggle('rw-weak', weak); extraAct.el.setAttribute('aria-disabled', String(weak)); }
     },
+    // Button opacity (Settings > Controls, 0.4 to 1): untouched controls are drawn this see-through.
+    setOpacity(v) {
+      layer.style.setProperty('--rw-ctl-op', String(Number.isFinite(v) ? Math.max(0.4, Math.min(1, v)) : 1));
+    },
+    // A save that has never driven: GAS glows until it is first pressed.
+    setGasHint(on) { gasBtn.classList.toggle('rw-gas-hint', !!on); },
+    // The reworked menu (settings.newMenu, default on): MAP and RESPAWN leave the MORE fan.
+    setCompact(v) {
+      const c = v === true;
+      if (c === compact) return compact;
+      compact = c;
+      refreshActions();
+      return compact;
+    },
     setLeftHanded(v) {
       const next = !!v;
       if (next === leftHanded) return;
@@ -1160,6 +1192,7 @@ export function createTouchControls(root, input, opts = {}) {
     // Once per simulation step: ramps the arrow buttons and smooths tilt.
     update(dt) {
       refreshActions();
+      if (fanLeft > 0 && dt > 0) { fanLeft -= dt; if (fanLeft <= 0) { fanLeft = 0; setFan(false); } }
       if (!(dt > 0) || !steerMode()) return;
       if (style === 'buttons') {
         setRaw(rampSteer(raw, btnTarget(), dt, sensitivity));
@@ -1177,7 +1210,6 @@ export function createTouchControls(root, input, opts = {}) {
     },
     dispose() {
       releaseAll();
-      clearTimeout(fanTimer);
       clearTimeout(swapTimer);
       stopTilt();
       for (const [t, type, fn, o] of listeners) t.removeEventListener(type, fn, o);

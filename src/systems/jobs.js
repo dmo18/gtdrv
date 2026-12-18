@@ -56,7 +56,7 @@ export function createJobs(game, uiRoot = null) {
     ? createPanel(uiRoot, { onStart: () => acceptOffer(), onQuit: () => abort(), onRetry: () => retry(), onClose: () => dismissResult() })
     : null;
 
-  // The list the phone shows: the shape of an activity course.
+  // The list the Jobs panel shows: the shape of an activity course.
   const list = defs.map((d) => ({ id: d.id, name: d.name, type: d.type, start: d.start, job: true, needs: d.needs, blurb: d.blurb }));
   const startMarks = defs.map((d) => ({ x: d.start.x, z: d.start.z, type: iconOf(d), color: MAP_COLOR[iconOf(d)], label: d.name }));
   const startShape = defs.map((d) => ({ type: iconOf(d), start: { x: d.start.x, z: d.start.z, y: 0 } }));
@@ -381,6 +381,8 @@ export function createJobs(game, uiRoot = null) {
       toast(msg, 3.5);
       return { ok: false, msg };
     }
+    // The cold open never holds the sandbox: taking a job steps A1 aside (systems/storyslice.js).
+    if (game.story && game.story.active && game.coldOpen && game.coldOpen.running) game.coldOpen.yieldTo();
     dismissResult();
     def = d;
     hideIdle();
@@ -499,7 +501,7 @@ export function createJobs(game, uiRoot = null) {
     });
   }
 
-  // ---- photos (the phone's camera calls these) ----
+  // ---- photos (photo mode calls these) ----
   function readCam(zoom) {
     const c = game.camera;
     if (!c || !c.matrixWorld) return false;
@@ -522,7 +524,7 @@ export function createJobs(game, uiRoot = null) {
   function viewHint(zoom = 1) {
     if (!photoStage()) return '';
     const m = inView(zoom);
-    if (m) return run.shots.includes(m.id) ? m.name + ': already taken' : 'In view: ' + m.name + '. Press the round button';
+    if (m) return run.shots.includes(m.id) ? m.name + ': already taken' : 'In view: ' + m.name + '. Press SNAP';
     if (!readCam(zoom)) return '';
     let why = '';
     for (const k of def.marks) {
@@ -533,7 +535,7 @@ export function createJobs(game, uiRoot = null) {
     }
     return why || 'No wanted hotel in view. Go to a ring and face the front';
   }
-  /** A photo was taken. Returns a line for the phone ('' when no hunt runs). */
+  /** A photo was taken. Returns a line for photo mode ('' when no hunt runs). */
   function onPhoto(zoom = 1) {
     if (!photoStage()) return '';
     const m = inView(zoom);
@@ -554,7 +556,8 @@ export function createJobs(game, uiRoot = null) {
     const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
     const speed = v ? Math.abs(v.speed || 0) : 0;
     const act = game.activities;
-    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || (game.story && game.story.active)) offered = -1; // a story mission holds the jobs shut
+    const held = !!(game.story && game.story.active) && !(game.coldOpen && game.coldOpen.running); // a story mission holds the jobs shut; the cold open offers them (START steps it aside)
+    if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || held) offered = -1;
     else if (speed < OFFER_SPEED) offered = here;
   }
 

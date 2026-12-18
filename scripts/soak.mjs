@@ -8,7 +8,7 @@
 // step or a draw (printed with its stack from an unminified build).
 // usage: node scripts/soak.mjs [simSeconds=600] [drawEvery=12]
 import { createRequire } from 'node:module';
-import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildGame, serve } from './build.mjs';
 
@@ -30,8 +30,45 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || String(e))))
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push('console: ' + m.text());
 });
+const tLoad = Date.now();
+// SOAK_GL_TRACE=1: every three.js texture not disposed is kept with the
+// code that made it (three marks one with this.isTexture = true in its
+// constructor), for LAB_TEXTURES: counts by call site, and how many of
+// them the page no longer holds (a texture dropped without dispose()
+// keeps its GPU copy).
+if (process.env.SOAK_GL_TRACE) {
+  await page.addInitScript(() => {
+    const live = new Set();
+    window.__texLive = live;
+    Error.stackTraceLimit = 24;
+    Object.defineProperty(Object.prototype, 'isTexture', {
+      configurable: true,
+      set(v) {
+        Object.defineProperty(this, 'isTexture', { value: v, writable: true, configurable: true, enumerable: true });
+        const st = (new Error().stack || '').split('\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '').replace(/\)$/, ''));
+        const at = st.filter((l) => !/^(new _?\w*Texture|_?\w*Texture\.|Object\.defineProperty|new _?WebGL|_?PMREMGenerator|_?WebGLRenderTarget|new _?RenderTarget|_?RenderTarget)/.test(l)).slice(0, 3).join(' < ');
+        const e = { at, ref: new WeakRef(this) };
+        live.add(e);
+        if (this.addEventListener) this.addEventListener('dispose', () => live.delete(e));
+      },
+    });
+  });
+}
 await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 180000 });
+const startupMs = Date.now() - tLoad;
+// Cache comparisons (south-beach-heap.yml, suite caches): SOAK_QUALITY sets
+// the graphics tier (0.75 Low, 1 Normal: the original baseline), and
+// SOAK_CACHE="dress,shapes[,keepR]" overrides the lot cache limits after it.
+const soakQuality = Number(process.env.SOAK_QUALITY) || 0;
+const soakCache = (process.env.SOAK_CACHE || '').split(',').map(Number).filter((n) => n > 0);
+const cacheConfig = await page.evaluate(([q, c]) => {
+  const g = window.__rw;
+  if (q > 0) { g.quality = q; if (g.graphics && 'adaptive' in g.graphics) g.graphics.adaptive = false; g.draw(1, 1 / 60); }
+  const st = g.cityMesh && g.cityMesh.userData.stream;
+  if (st && st.setCacheLimits && c.length >= 2) st.setCacheLimits({ dress: c[0], shapes: c[1], keepR: c[2] || 0 });
+  return { quality: g.quality, limits: st && st.cacheLimits ? { ...st.cacheLimits() } : null };
+}, [soakQuality, soakCache]);
 
 // The in-page driver: run(n) steps n times, drawing every `drawEvery`
 // steps; exceptions are kept with their stacks (and the step carries on so
@@ -63,13 +100,23 @@ await page.evaluate((drawEvery) => {
     for (const v of g.vehicles) if (v.soakSpawned && v !== g.player.vehicle && v.home && v.home.craft === v) v.home = null;
   };
   let k = 0;
+  // Step and draw times since the last heap sample (LAB_FRAMES): a frame is
+  // the steps between two draws plus the draw (software GPU: compare
+  // configurations, not against a phone budget).
+  const fr = (window.__soakFrames = { n: 0, sum: 0, worst: 0, over33: 0, stepSum: 0, steps: 0, stepWorst: 0, acc: 0 });
   window.__soakRun = (n) => {
     for (let i = 0; i < n; i++) {
       // Weave a little so the car does not just hit the first wall.
       src.steer = Math.sin(g.time * 0.7) * 0.35;
+      const t0 = performance.now();
       try { g.step(1 / 60); } catch (e) { keep('step', e); }
+      const t1 = performance.now(), sm = t1 - t0;
+      fr.steps++; fr.stepSum += sm; if (sm > fr.stepWorst) fr.stepWorst = sm;
+      fr.acc += sm;
       if (++k % drawEvery === 0) {
         try { g.draw(1, drawEvery / 60); } catch (e) { keep('draw', e); }
+        const f = fr.acc + performance.now() - t1;
+        fr.acc = 0; fr.n++; fr.sum += f; if (f > fr.worst) fr.worst = f; if (f > 33.3) fr.over33++;
       }
     }
     return { t: g.time, vehicles: g.vehicles.length, mode: g.player.mode };
@@ -80,6 +127,19 @@ await page.evaluate((drawEvery) => {
 }, drawEvery);
 
 const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
+// A progress line every 5 wall minutes, with the finish projected from the
+// pace so far, so a run heading past its job's time limit shows it early
+// (and the line goes to the job summary too when there is one).
+let beatAt = 0;
+function heartbeat(simT) {
+  const wall = (Date.now() - t0) / 1000;
+  if (wall < beatAt) return;
+  beatAt = wall + 300;
+  const eta = simT > 0 ? (wall * simSeconds) / simT : NaN;
+  const line = `soak heartbeat: sim ${simT.toFixed(0)} of ${simSeconds} s after ${(wall / 60).toFixed(0)} min wall, projected finish ${(eta / 60).toFixed(0)} min`;
+  log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) { try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`); } catch { /* summary is optional */ } }
+}
 const run = (n) => page.evaluate((n) => window.__soakRun(n), n);
 const act = (label, fn, arg) => page.evaluate(([label, fn, arg]) => window.__soakTry(label, () => new Function('g', 'arg', fn)(window.__rw, arg)), [label, `return (${fn.toString()})(g, arg);`, arg ?? null]);
 
@@ -218,10 +278,13 @@ const drive = await page.evaluate((drawEvery) => {
 }, drawEvery);
 log(`fast drive: ${JSON.stringify(drive)}`);
 
+log('LAB_STARTUP ' + JSON.stringify({ startupMs, ...cacheConfig }));
 const startT = await page.evaluate(() => window.__rw.time);
+const samples = [];
 const inspector = await page.context().newCDPSession(page);
 const heapDir = process.env.SOAK_HEAP_DIR;
-const checkpoints = [600, 3000];
+// Heap snapshot times in simulated s (SOAK_CHECKPOINTS="3000,7200" for the late window).
+const checkpoints = (process.env.SOAK_CHECKPOINTS || '600,3000').split(',').map(Number).filter((n) => n > 0);
 if (heapDir) mkdirSync(heapDir, { recursive: true });
 async function snapshotHeap(seconds) {
   const fd = openSync(join(heapDir, `heap-${seconds}.heapsnapshot`), 'w');
@@ -234,7 +297,77 @@ async function snapshotHeap(seconds) {
     closeSync(fd);
   }
 }
+// SOAK_ALLOC_FROM=3000: from that simulated s on, the sampling heap profiler
+// records where memory still alive at the end was allocated (objects the
+// collector freed drop out), written to alloc-live.json by call site.
+const allocFrom = Number(process.env.SOAK_ALLOC_FROM || 0);
+let allocOn = false;
+async function writeAllocProfile() {
+  await inspector.send('HeapProfiler.collectGarbage');
+  const { profile } = await inspector.send('HeapProfiler.getSamplingProfile');
+  await inspector.send('HeapProfiler.stopSampling');
+  const site = new Map(), stack = new Map();
+  let total = 0;
+  const name = (f) => `${f.functionName || '(anon)'} ${(f.url || '').split('/').pop()}:${f.lineNumber + 1}`;
+  (function walk(node, path) {
+    const p = path.concat(name(node.callFrame)).slice(-4);
+    if (node.selfSize) {
+      total += node.selfSize;
+      const top = p[p.length - 1];
+      site.set(top, (site.get(top) || 0) + node.selfSize);
+      const k = p.join(' < ');
+      stack.set(k, (stack.get(k) || 0) + node.selfSize);
+    }
+    for (const c of node.children) walk(c, p);
+  })(profile.head, []);
+  const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => ({ bytes: v, at: k }));
+  const fd = openSync(join(heapDir || '.', 'alloc-live.json'), 'w');
+  writeSync(fd, JSON.stringify({ from: allocFrom, to: Math.round(simDone), liveBytes: total, sites: top(site), stacks: top(stack) }, null, 1));
+  closeSync(fd);
+  log('LAB_ALLOC ' + JSON.stringify({ liveMB: +(total / 1048576).toFixed(1), top: top(site).slice(0, 5) }));
+}
 let baselineHeap = 0;
+// Diagnostic only (D, 2026-12-18): the heap without V8's compiled code
+// (its code and trusted spaces: bytecode and machine code, from a
+// memory-infra dump). The browser compiles
+// more of the game as play reaches more of it (about 8% of the baseline in
+// two hours, heap snapshots 300 to 6000 s), which the game cannot control;
+// this line shows what is left. The +10% target stays on usedSize above.
+let baselineNoCode = 0;
+const CODE_SPACES = /^v8\/main\/heap\/(code_space|code_large_object_space|trusted_space|trusted_large_object_space)$/;
+async function compiledCodeBytes() {
+  try {
+    const events = [];
+    const onData = (e) => events.push(...e.value);
+    inspector.on('Tracing.dataCollected', onData);
+    const done = new Promise((r) => inspector.once('Tracing.tracingComplete', r));
+    await inspector.send('Tracing.start', { traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } }, transferMode: 'ReportEvents' });
+    await inspector.send('Tracing.requestMemoryDump', { deterministic: false, levelOfDetail: 'detailed' });
+    await inspector.send('Tracing.end');
+    await done;
+    inspector.off('Tracing.dataCollected', onData);
+    // The renderer is the process with the largest old space.
+    const byPid = new Map();
+    for (const e of events) {
+      const al = e.args && e.args.dumps && e.args.dumps.allocators;
+      if (!al) continue;
+      const r = byPid.get(e.pid) || { old: 0, code: 0 };
+      for (const [k, v] of Object.entries(al)) {
+        const at = v.attrs && (v.attrs.allocated_objects_size || v.attrs.size);
+        if (!at) continue;
+        const n = parseInt(at.value, 16);
+        if (k === 'v8/main/heap/old_space') r.old = Math.max(r.old, n);
+        else if (CODE_SPACES.test(k)) r.code += n;
+      }
+      byPid.set(e.pid, r);
+    }
+    let best = null;
+    for (const r of byPid.values()) if (!best || r.old > best.old) best = r;
+    return best && best.old ? best.code : null;
+  } catch {
+    return null;
+  }
+}
 let nextSample = 300;
 let simDone = 0, leg = 0;
 const legSteps = 600; // 10 simulated seconds per leg
@@ -377,6 +510,12 @@ while (simDone < simSeconds) {
     s = await run(legSteps);
   }
   simDone = s.t - startT;
+  if (allocFrom && !allocOn && simDone >= allocFrom) {
+    await inspector.send('HeapProfiler.collectGarbage');
+    await inspector.send('HeapProfiler.startSampling', { samplingInterval: 16384 });
+    allocOn = true;
+    log('LAB_ALLOC_START ' + Math.round(simDone));
+  }
   if (heapDir && checkpoints.length && simDone >= checkpoints[0]) {
     await inspector.send('HeapProfiler.collectGarbage');
     const checkpoint = checkpoints.shift();
@@ -388,10 +527,48 @@ while (simDone < simSeconds) {
     const { usedSize } = await inspector.send('Runtime.getHeapUsage');
     if (!baselineHeap) baselineHeap = usedSize;
     const growth = 100 * (usedSize / baselineHeap - 1);
-    log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2) }));
+    const code = await compiledCodeBytes();
+    const noCode = code === null ? null : usedSize - code;
+    if (noCode !== null && !baselineNoCode) baselineNoCode = noCode;
+    const growthNoCode = noCode !== null && baselineNoCode ? +(100 * (noCode / baselineNoCode - 1)).toFixed(2) : null;
+    log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), codeBytes: code, growthNoCode }));
     // Bounded caches (dressed lots, lot shapes, vehicle materials): their fill shows
     // whether growth is a cache warming toward its cap or something unbounded.
-    log('LAB_CACHES ' + JSON.stringify(await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null))));
+    const caches = await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null));
+    log('LAB_CACHES ' + JSON.stringify(caches));
+    // Geometry and texture memory the renderer holds, and frame times since
+    // the last sample.
+    const gpu = await page.evaluate(() => {
+      const g = window.__rw, mem = g.renderer.info.memory, seen = new Set();
+      let bytes = 0;
+      g.scene.traverse((o) => {
+        const geo = o.geometry;
+        if (!geo || seen.has(geo)) return;
+        seen.add(geo);
+        for (const k in geo.attributes) { const a = geo.attributes[k].array; if (a) bytes += a.byteLength; }
+        if (geo.index && geo.index.array) bytes += geo.index.array.byteLength;
+      });
+      const fr = window.__soakFrames, out = { geometries: mem.geometries, textures: mem.textures, sceneGeoMB: +(bytes / 1048576).toFixed(1), frames: fr.n, frameMeanMs: +(fr.sum / Math.max(1, fr.n)).toFixed(1), frameWorstMs: +fr.worst.toFixed(1), framesOver33: fr.over33, stepMeanMs: +(fr.stepSum / Math.max(1, fr.steps)).toFixed(2), stepWorstMs: +fr.stepWorst.toFixed(1) };
+      Object.assign(fr, { n: 0, sum: 0, worst: 0, over33: 0, stepSum: 0, steps: 0, stepWorst: 0 });
+      return out;
+    });
+    log('LAB_FRAMES ' + JSON.stringify(gpu));
+    if (process.env.SOAK_GL_TRACE) {
+      const tex = await page.evaluate(() => {
+        const by = new Map();
+        let gone = 0;
+        for (const e of window.__texLive) {
+          const dead = !e.ref.deref();
+          if (dead) gone++;
+          const r = by.get(e.at) || by.set(e.at, [0, 0]).get(e.at);
+          r[0]++;
+          if (dead) r[1]++;
+        }
+        return { live: window.__texLive.size, goneUndisposed: gone, top: [...by].sort((a, b) => b[1][0] - a[1][0]).slice(0, 15) };
+      });
+      log('LAB_TEXTURES ' + JSON.stringify(tex));
+    }
+    samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), codeBytes: code, growthNoCode, caches, gpu });
     nextSample += 300;
   }
   // Every other leg, also flush the streamed tiles round the camera.
@@ -411,7 +588,14 @@ while (simDone < simSeconds) {
   if (bad.length) errors.push('meshes without a material: ' + bad.join(', '));
   const errs = await page.evaluate(() => window.__soakErr.length + window.__rw.errors.count);
   log(`leg ${leg} (${what}) sim ${s.t.toFixed(0)} s, ${s.vehicles} vehicles, ${s.mode}, ${errs} caught, ${errors.length} page errors`);
+  heartbeat(s.t);
   leg++;
+}
+if (allocOn) await writeAllocProfile();
+if (heapDir) {
+  const fd = openSync(join(heapDir, 'soak-result.json'), 'w');
+  writeSync(fd, JSON.stringify({ simSeconds, drawEvery, startupMs, config: cacheConfig, cacheEnv: process.env.SOAK_CACHE || '', baselineHeap, samples }, null, 1));
+  closeSync(fd);
 }
 const caught = await page.evaluate(() => window.__soakErr.concat(window.__rw.errors.list.map((e) => `${e.where} (${e.n}x): ${e.stack || e.message}`)));
 const simT = await page.evaluate(() => window.__rw.time);

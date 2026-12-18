@@ -19,15 +19,21 @@
 import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
-import { PROP_SOLIDS, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
-import { createEdgeLayer } from './edgelines.js';
-import { attachGround } from './ground.js';
+import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
+import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
+import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
-import { mkShape, shapeX, shapeZ } from './shape.js';
+import { mkShape, shapeX, shapeZ, shapeGroup } from './shape.js';
 
 export const BREAK_BACK_T = 120, BREAK_BACK_FAR = 150, BREAK_RING = 16;
 
 const CELL = 32;
+// The drawn shade of a walkable umbrella prop (render/beachmesh.js drawUmbrella:
+// R 1.3, rim 2.02 less a 0.16 valance, top 2.5), for canopyAt.
+export const UMBRELLA_CANOPY = { r: 1.3, y0: 1.86, y1: 2.5 };
+// A cafe table's umbrella (world/sbfronts.js: half side 1.25 at 0.16 + 2.15,
+// valance 0.2, peak 0.16 + 2.6); the circle reaches past the square's sides.
+export const CAFE_CANOPY = { r: 1.5, y0: 2.11, y1: 2.76 };
 const NO_ITEMS = [];
 // Margin (m) of the quick box rejects in front of the exact capsule tests:
 // far over the rounding of coordinates under 1e5 m (about 1e-11 m), so a
@@ -45,7 +51,29 @@ export function createCollisionWorld() {
   // order added (addLayer). A null slot is skipped.
   const layers = [null];
   let NL = 1;
-  const layerList = (L, cx, cz) => (L ? L.cell(cx, cz) : NO_ITEMS);
+  // The lazy cells the simulation has asked for, by layer slot. Drawing
+  // fills cells too (the chase camera's rays, the city stream's warm-up), at
+  // times that depend on the machine's speed, so a layer's own "filled"
+  // flag is not a game fact: lineClearTry and warmLine go by this record
+  // instead, which only steps write (0.58 getaway chase: a traffic spawn's
+  // look counted a cell the stream had filled during a draw, and two runs of
+  // the same inputs parted). setDrawing(true) while drawing.
+  const known = [];
+  // Pieces of warmLine work spent on a cell not known yet (layer slot, cell).
+  const warmSpent = [];
+  let drawing = false;
+  const lazyKey = (cx, cz) => cx * 100003 + cz;
+  function layerCell(li, cx, cz) {
+    const L = layers[li];
+    if (!L) return NO_ITEMS;
+    if (!drawing && L.has) (known[li] || (known[li] = new Set())).add(lazyKey(cx, cz));
+    return L.cell(cx, cz);
+  }
+  const isKnown = (li, cx, cz) => known[li] !== undefined && known[li].has(lazyKey(cx, cz));
+  function forget(li) {
+    known[li] = undefined;
+    warmSpent[li] = undefined;
+  }
 
   function insert(item, x0, z0, x1, z1) {
     for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) {
@@ -182,7 +210,7 @@ export function createCollisionWorld() {
       for (let cz = cz0; cz <= cz1; cz++) {
         for (let pass = 0; pass <= NL; pass++) {
           if (only !== -1 && pass !== only) continue;
-          const list = pass ? layerList(layers[pass - 1], cx, cz) : cells.get(key(cx, cz));
+          const list = pass ? layerCell(pass - 1, cx, cz) : cells.get(key(cx, cz));
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const it = list[i];
@@ -364,7 +392,7 @@ export function createCollisionWorld() {
         }
         const c0 = cellOf(Math.min(za, zb) - 1e-3), c1 = cellOf(Math.max(za, zb) + 1e-3);
         for (let cz = Math.max(c0, cz0); cz <= Math.min(c1, cz1); cz++) {
-          const list = L.cell(cx, cz);
+          const list = layerCell(li, cx, cz);
           if (list.length) best = rayList(list, x, z, dx, dz, best);
         }
       }
@@ -383,8 +411,10 @@ export function createCollisionWorld() {
   // spawn's look from the player to a spot 90 to 220 m off crossed cells
   // nobody had touched, and filling them, lots dressed on the way, cost
   // 10 to 30 ms in one step). 1 clear, 0 blocked, -1 not known yet: the
-  // line is clear of everything made so far but crosses a lazy cell that is
-  // not filled. Wherever it answers 0 or 1, lineClear gives the same answer.
+  // line is clear of everything made so far but crosses a lazy cell the
+  // simulation has not used yet (`known`: a cell a draw filled still counts
+  // as not known, so the answer does not depend on the machine's speed).
+  // Wherever it answers 0 or 1, lineClear gives the same answer.
   // warmLine fills the cold cells of such a line, `budget` at most a call.
   function lineClearTry(x0, z0, x1, z1) {
     const d = Math.hypot(x1 - x0, z1 - z0);
@@ -436,16 +466,31 @@ export function createCollisionWorld() {
         }
         const c0 = cellOf(Math.min(za, zb) - 1e-3), c1 = cellOf(Math.max(za, zb) + 1e-3);
         for (let cz = Math.max(c0, cz0); cz <= Math.min(c1, cz1); cz++) {
-          const ready = !L.has || L.has(cx, cz);
+          const ready = !L.has || isKnown(li, cx, cz);
           if (mode === 1) {
             if (ready) continue;
-            // A piece at a time where the layer can (one lot's dressing), else the whole cell.
-            if (L.warm1) { while (warmLeft > 0 && L.warm1(cx, cz)) warmLeft--; } else { L.cell(cx, cz); warmLeft--; }
+            // A piece at a time where the layer can (one lot's dressing),
+            // else the whole cell. The pieces a cell costs are counted from
+            // the layer's plan (L.pieces), not from what a draw did already,
+            // so the same steps warm the same cells on any machine.
+            const need = L.warm1 && L.pieces ? L.pieces(cx, cz) : 1;
+            const spent = warmSpent[li] || (warmSpent[li] = new Map());
+            const k = lazyKey(cx, cz);
+            let done = spent.get(k) || 0;
+            while (warmLeft > 0 && done < need) {
+              if (L.warm1) L.warm1(cx, cz); else L.cell(cx, cz);
+              done++;
+              warmLeft--;
+            }
+            if (done >= need) {
+              spent.delete(k);
+              layerCell(li, cx, cz);
+            } else spent.set(k, done);
             if (warmLeft <= 0) return 0;
             continue;
           }
           if (!ready) { cold = true; continue; }
-          const list = L.cell(cx, cz);
+          const list = layerCell(li, cx, cz);
           if (list.length) best = rayList(list, x, z, dx, dz, best);
           if (best < maxDist - 1e-6) return 0;
         }
@@ -461,7 +506,7 @@ export function createCollisionWorld() {
   function heightAt(x, z, thin = 0) {
     let h = 0;
     for (let pass = 0; pass <= NL; pass++) {
-      const list = pass ? layerList(layers[pass - 1], cellOf(x), cellOf(z)) : cells.get(key(cellOf(x), cellOf(z)));
+      const list = pass ? layerCell(pass - 1, cellOf(x), cellOf(z)) : cells.get(key(cellOf(x), cellOf(z)));
       if (!list) continue;
       for (let i = 0; i < list.length; i++) {
         const it = list[i];
@@ -476,9 +521,68 @@ export function createCollisionWorld() {
     return h;
   }
 
+  // Overhangs the chase camera keeps out of (camera only: no car, walker
+  // or aircraft meets them): cafe table and beach umbrella canopies, whose
+  // drawn shade reaches far past the pole that collides. A canopy is a
+  // circle of radius r over the band y0..y1; the walkable umbrella props
+  // (ptype 'umbrella', drawn at UMBRELLA_CANOPY) count without being added.
+  const canopyCells = new Map();
+  function addCanopy(x, z, r, y0, y1) {
+    const c = { x, z, r, y0, y1 };
+    for (let cx = cellOf(x - r); cx <= cellOf(x + r); cx++) {
+      for (let cz = cellOf(z - r); cz <= cellOf(z + r); cz++) {
+        const k = key(cx, cz);
+        let l = canopyCells.get(k);
+        if (!l) canopyCells.set(k, (l = []));
+        l.push(c);
+      }
+    }
+    return c;
+  }
+  const UR = UMBRELLA_CANOPY.r, UR2 = UR * UR;
+  const umbrellaIn = (list, x, z) => {
+    if (!list) return false;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (it.off || it.ptype !== 'umbrella' || it.kind !== 1) continue;
+      const dx = x - it.x, dz = z - it.z;
+      if (dx * dx + dz * dz <= UR2) return true;
+    }
+    return false;
+  };
+  // Is (x, y, z) inside a canopy, padded by `pad` m up and down? The
+  // lowest bottom (y0) of the canopies it is in, or 0 if none.
+  function canopyAt(x, z, y, pad = 0) {
+    let low = Infinity;
+    const list = canopyCells.get(key(cellOf(x), cellOf(z)));
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i], dx = x - c.x, dz = z - c.z;
+        if (y >= c.y0 - pad && y <= c.y1 + pad && dx * dx + dz * dz <= c.r * c.r && c.y0 < low) low = c.y0;
+      }
+    }
+    if (UMBRELLA_CANOPY.y0 < low && y >= UMBRELLA_CANOPY.y0 - pad && y <= UMBRELLA_CANOPY.y1 + pad) {
+      // An umbrella's shape sits in its pole's cells: look in the cells its canopy reaches too.
+      const x0 = cellOf(x - UR), x1 = cellOf(x + UR), z0 = cellOf(z - UR), z1 = cellOf(z + UR);
+      for (let a = x0; a <= x1 && low > UMBRELLA_CANOPY.y0; a++) {
+        for (let b = z0; b <= z1; b++) {
+          let hit = umbrellaIn(cells.get(key(a, b)), x, z);
+          for (let li = 0; li < NL && !hit; li++) hit = umbrellaIn(layerCell(li, a, b), x, z);
+          if (hit) { low = UMBRELLA_CANOPY.y0; break; }
+        }
+      }
+    }
+    return low === Infinity ? 0 : low;
+  }
+
+  // While on, lazy cells filled are not counted as known (see `known`).
+  function setDrawing(on) {
+    drawing = !!on;
+  }
   // The lazy lot layer (attachLotCollision), or null to drop it.
   function setLotLayer(layer) {
     layers[0] = layer;
+    forget(0);
     joined = null;
   }
   // The game clock (h) for the lot layer's bay cars (createLotLayer setHour).
@@ -491,6 +595,7 @@ export function createCollisionWorld() {
     for (let i = 1; i < layers.length; i++) {
       if (layers[i] && layers[i].name === layer.name) {
         layers[i] = layer;
+        forget(i);
         return layer;
       }
     }
@@ -527,7 +632,7 @@ export function createCollisionWorld() {
   // Breaks a breakable shape (and its group): off now, back later.
   function breakShape(shape, vx = 0, vz = 0, by = null) {
     if (!shape || !shape.brk || shape.off) return null;
-    const grp = shape.grp || null;
+    const grp = shapeGroup(shape);
     let cx = 0, cz = 0, n = 0;
     if (grp) {
       for (let i = 0; i < grp.length; i++) {
@@ -570,7 +675,8 @@ export function createCollisionWorld() {
       const s = broken[i];
       const sx = shapeX(s), sz = shapeZ(s);
       if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) < BREAK_BACK_FAR * BREAK_BACK_FAR) continue;
-      if (s.grp) for (let k = 0; k < s.grp.length; k++) s.grp[k].off = false;
+      const grp = shapeGroup(s);
+      if (grp) for (let k = 0; k < grp.length; k++) grp[k].off = false;
       else s.off = false;
       broken.splice(i, 1);
       brokenT.splice(i, 1);
@@ -588,7 +694,7 @@ export function createCollisionWorld() {
   }
 
   return {
-    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
+    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, setDrawing, heightAt, addCanopy, canopyAt, setLotLayer, setLotHour, addLayer, layerNamed,
     breakShape, stepBroken, isBroken, breaks,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
@@ -672,11 +778,42 @@ export function fillCollision(city, collision) {
   fillRoadEndCollision(city, collision);
   fillCropFence(city, collision);
   fillLandmarkCollision(city, collision);
+  fillFrontCollision(city, collision);
   fillPropCollision(city, collision);
   fillEdgeCollision(city, collision);
   attachGround(city);
   if (collision.isBroken) city.propBroken = (x, z) => collision.broken > 0 && collision.isBroken(x, z);
   return collision;
+}
+
+// The Ocean Drive street fronts (world/sbfronts.js, city.fronts, planned
+// before the tiles): each is a solid face laid up to a few meters in front
+// of its building's boxes, with returns back to them. Only the boxes
+// collided, so a car drove through the drawn face and its returns into the
+// room behind (0.58 playtest: "the player can drive through buildings").
+// The face's volume (t 0..w along it, n 0..-depth into it) is filled with
+// capsules parallel to the face, at most FRONT_STEP m apart, so no car fits
+// between them and none tunnels through at speed.
+const FRONT_R = 0.5, FRONT_STEP = 0.9;
+export function fillFrontCollision(city, collision) {
+  const F = city && city.fronts;
+  if (!F || !F.length || !collision.addSegment) return 0;
+  let n = 0;
+  for (const f of F) {
+    if (!(f.w > 0) || !(f.depth > 0)) continue;
+    const h = Math.max(3, f.h || 6);
+    const d = Math.max(f.depth, 2 * FRONT_R);
+    const k = Math.max(1, Math.ceil((d - 2 * FRONT_R) / FRONT_STEP) + 1);
+    for (let i = 0; i < k; i++) {
+      const o = -(FRONT_R + (k > 1 ? (i * (d - 2 * FRONT_R)) / (k - 1) : 0));
+      const x0 = f.ox + f.nx * o + f.tx * FRONT_R, z0 = f.oz + f.nz * o + f.tz * FRONT_R;
+      const x1 = f.ox + f.nx * o + f.tx * (f.w - FRONT_R), z1 = f.oz + f.nz * o + f.tz * (f.w - FRONT_R);
+      collision.addSegment(x0, z0, x1, z1, FRONT_R, h, 'building');
+      n++;
+    }
+    if (collision.addCanopy) for (const t of f.tables || []) collision.addCanopy(t.x, t.z, CAFE_CANOPY.r, CAFE_CANOPY.y0, CAFE_CANOPY.y1);
+  }
+  return n;
 }
 
 // The landmarks' solids (moved from render/props.js): four legs per dock
@@ -734,7 +871,7 @@ function createLandmarkLayer(city) {
 // The street props (lamps, signs, signal masts, furniture, trees, palms)
 // as the lazy 'props' layer (world/propsolid.js). Returns the layer.
 export function fillPropCollision(city, collision) {
-  const layer = createPropLayer(city);
+  const layer = createPropLayer(city, { keepShapes: PROP_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   return layer;
 }
@@ -742,7 +879,7 @@ export function fillPropCollision(city, collision) {
 // The sea walls and rails as the lazy 'edges' layer (world/edgelines.js).
 // Returns the layer (city.edgeLines points at it for the renderer).
 export function fillEdgeCollision(city, collision) {
-  const layer = createEdgeLayer(city);
+  const layer = createEdgeLayer(city, { keepShapes: EDGE_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   city.edgeLines = layer;
   return layer;
@@ -1034,6 +1171,13 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
   }
   const lotAt = lot && city && typeof city.lotAt === 'function' ? city.lotAt : null;
   const typeAt = lotAt ? null : city && typeof city.lotTypeAt === 'function' ? city.lotTypeAt : null;
+  // The street ground by the per-edge rules (ground.js baseAt: road, sidewalk, median; the
+  // same answer as surfaceAt at 908 of 909 lot edge points in South Beach, at a seventeenth of
+  // its cost on cold cells). Taken from the city's one ground (made here when nothing made it
+  // yet), so the bays' answer does not depend on which ran first: the drawn lot cars and the
+  // collision world's must agree.
+  const surfAt = city && city.edges && city.nodes ? groundOf(city).baseAt : null;
+  const edgesNear = city && typeof city.edgesNear === 'function' ? city.edgesNear : null;
   let k = 0;
   for (let q = 0; q < feats.length; q++) {
     const f = feats[q];
@@ -1049,6 +1193,14 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
       const bx = f.x + ca * o, bz = f.z + sa * o;
       ROOM.f = BAY_REACH;
       ROOM.b = BAY_REACH;
+      // A bay whose own strip lies on a street's sidewalk, median or road (a lot box that
+      // reaches over a slip road's island, South Beach (3969.7, 646.8)): no car. The ends
+      // below only look along the car's axis, so a car beside such a strip stood on it.
+      // Only the bays by the lot's box edge are asked (the street is outside the lot).
+      // (And only where a street's strip comes within STREET_NEAR, a grid query; a cold
+      // ground cell costs milliseconds.)
+      if (surfAt && lot && Math.min(bx - lot.x0, lot.x1 - bx, bz - lot.z0, lot.z1 - bz) < BAY_EDGE
+        && (!edgesNear || edgesNear(bx, bz, STREET_NEAR, NEAR_EDGES).length > 0) && bayOnStreet(surfAt, bx, bz, ax, az, ca, sa)) { fwd[k] = back[k] = 0; continue; }
       for (let m = 0; m < ROOM_SOL.length && ROOM.f > 0; m++) {
         const sh = ROOM_SOL[m];
         if (sh.kind === 0) roomBox(bx, bz, ax, az, ca, sa, (sh.x0 + sh.x1) / 2, (sh.z0 + sh.z1) / 2, (sh.x1 - sh.x0) / 2, (sh.z1 - sh.z0) / 2, 0, 1, BAY_SIDE);
@@ -1101,6 +1253,22 @@ export function bayRoomsInto(city, feats, blocked, fwd, back, lot = null) {
   ROOM_SOL.length = 0;
 }
 const ROOM = { f: 0, b: 0 };
+// The bay's car strip (its middle, and 0 and 2.2 m each way along the car's axis at
+// BAY_SIDE - 0.1 each side of its center line) touches street ground (ground.js baseAt: 1 road, 2 sidewalk, 3 median).
+const BAY_EDGE = 4; // m: a bay center this near the lot box's edge is checked
+// m from the bay center to a street's strip (edgesNear adds the half width): the car strip
+// (2.2 m), a sidewalk (1.8 m) and half of a wide median.
+const STREET_NEAR = 9;
+const NEAR_EDGES = [];
+function bayOnStreet(surfAt, bx, bz, ax, az, rx, rz) {
+  const sw = BAY_SIDE - 0.1;
+  for (let e = -2.2; e <= 2.2 + 1e-6; e += 2.2) {
+    for (let t = -1; t <= 1; t += 2) {
+      if (surfAt(bx + ax * e + rx * t * sw, bz + az * e + rz * t * sw) !== 0) return true;
+    }
+  }
+  return surfAt(bx, bz) !== 0;
+}
 const PAVE_PAD = 0.4;
 // A box (center cx, cz; half extents ex, ez along its axes (c, s) and
 // (-s, c): s = 0, c = 1 for a box along the world axes) against the bay at
@@ -1150,7 +1318,11 @@ export const LOT_SHAPE_REACH = 6;
 // a broken prop is kept (the break and its return belong to that shape).
 // Tools and tests that hold shapes across a whole sweep keep every lot
 // (the default).
-export const LOT_KEEP_SHAPES = 24000;
+// 10000 (campaign 3, Agent 9), with 1536 dressed lots (world/lots.js
+// DRESS_CACHE_MAX): the lowest two-hour growth of the cache soak's rows
+// (low-mid, at Low graphics: +12.67%, run 50196725050). Heap snapshots from
+// 300 to 6000 s show the caches filling for the first 20 minutes, then flat.
+export const LOT_KEEP_SHAPES = 10000;
 export const LOT_KEEP_R = 900;
 
 // The shape objects of the collision world, made without a grid: the
@@ -1177,7 +1349,8 @@ export function attachLotCollision(city, collision, dress = dressLot, opts = {})
 }
 
 export function createLotLayer(city, dress = dressLot, opts = {}) {
-  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  let keepR = opts.keepR > 0 ? opts.keepR : LOT_KEEP_R;
   const lots = city.lots || [];
   const cache = lotDressCache(city, dress);
   const cellOf = (v) => Math.floor(v / CELL);
@@ -1249,7 +1422,7 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   // Lets go of the lots far from lot `near` (see LOT_KEEP_SHAPES).
   function dropFar(near) {
     // (Box to box: a lot sharing a cell with it, however big, stays.)
-    const A = lots[near], R2 = LOT_KEEP_R * LOT_KEEP_R;
+    const A = lots[near], R2 = keepR * keepR;
     let w = 0, gone = 0;
     for (let r = 0; r < made.length; r++) {
       const k = made[r], lot = lots[k], list = lotShapes[k];
@@ -1342,6 +1515,17 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   function prepare(x0, z0, x1, z1) {
     for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) for (let cz = cellOf(z0); cz <= cellOf(z1); cz++) cell(cx, cz);
   }
+  // The same in pieces (warm1: one lot's shapes, or one cell's list), a
+  // stop whenever over() says the slice is used up (the city stream's
+  // warm-up: a whole lot at once was up to 6 ms here, 25 ms at a 4x
+  // throttle, campaign 3 Agent 8). The same cells filled, the same lists.
+  function* prepareJob(x0, z0, x1, z1, over) {
+    for (let cx = cellOf(x0); cx <= cellOf(x1); cx++) {
+      for (let cz = cellOf(z0); cz <= cellOf(z1); cz++) {
+        while (warm1(cx, cz)) if (over()) yield 'lots';
+      }
+    }
+  }
   function count() {
     let n = 0;
     allShapes(() => n++);
@@ -1365,5 +1549,21 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
     fill(c, cx, cz);
     return 1;
   }
-  return { cell, has, warm1, allShapes, prepare, count, shapesOf, stats, cache, setHour };
+  // The most warm1 pieces cell (cx, cz) can take (each lot's dressing, then
+  // the list): fixed by the map, whatever is made already (collision.js
+  // warmLine counts by it, so a draw's warm-up does not change the count).
+  function pieces(cx, cz) {
+    const i = cx - gx0, j = cz - gz0;
+    if (i < 0 || j < 0 || i >= W || j >= H) return 1;
+    const c = j * W + i;
+    return start[c + 1] - start[c] + 1;
+  }
+  // New limits (render/realcity.js setCacheLimits, the Low tier): applied
+  // when the next lot is made.
+  function setKeep(shapes, r) {
+    keepShapes = shapes > 0 ? shapes : Infinity;
+    keepR = r > 0 ? r : LOT_KEEP_R;
+    dropAt = Math.min(dropAt, keepShapes);
+  }
+  return { cell, has, warm1, pieces, allShapes, prepare, prepareJob, count, shapesOf, stats, cache, setHour, setKeep };
 }

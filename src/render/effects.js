@@ -12,16 +12,19 @@
 //
 // Usage: game.addSystem(createEffects(game));
 import * as THREE from 'three';
-import { noteVehicleHit } from './vehiclemesh.js';
+import { noteVehicleHit, contactClearance } from './vehiclemesh.js';
 import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
+import { castBlob, liftFade, liftGrow } from './castblob.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
 const MAX_SKID = 600;
-const MAX_SHADOW = 96;
+// Speed streaks start here (m/s, about 90 mph).
+export const STREAK_V = 40;
+const MAX_SHADOW = 160; // contact blobs, then the Low tier's sun-cast blobs (castblob.js)
 const FX_RANGE = 95; // meters from the camera where craft emit effects
 
 function clamp(v, a, b) {
@@ -163,7 +166,9 @@ varying vec2 vUv;
 varying vec4 vCol;
 varying float vA;
 varying float vE;
+varying vec2 vQ;
 void main() {
+  vQ = vec2(0.0);
   if (uSkid > 0.5) {
     float age = uTime - aBirth;
     vA = aEdge.y * (1.0 - smoothstep(uLife * 0.6, uLife, age));
@@ -196,6 +201,8 @@ void main() {
   } else {
     mv = viewMatrix * vec4(iPos, 1.0);
     mv.xy += r;
+    // The puff's corner, for its round shading (FRAG_POOL uSunV).
+    vQ = r / max(size, 1e-4) * 2.0;
   }
   gl_Position = projectionMatrix * mv;
   vUv = vec2(c.x + 0.5, 0.5 - c.y) * 0.5 + vec2(mod(cell, 2.0), floor(cell / 2.0)) * 0.5;
@@ -218,10 +225,12 @@ uniform float uLight;
 uniform float uAdd;
 uniform float uSkid;
 uniform vec3 uColor;
+uniform vec4 uSunV;
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vA;
 varying float vE;
+varying vec2 vQ;
 void main() {
   if (uSkid > 0.5) {
     // Tire mark: soft at both edges; too faint writes nothing.
@@ -233,9 +242,34 @@ void main() {
   vec4 t = texture2D(map, vUv);
   float a = t.a * vCol.a;
   if (uAdd > 0.5) gl_FragColor = vec4(vCol.rgb * a, 1.0);
-  else gl_FragColor = a < 0.004 ? vec4(0.0) : vec4(vCol.rgb * uLight, a);
+  else {
+    // Smoke lit as a soft ball (look pass 2026-12-18): bright on the sun's
+    // side, darker underneath and away from it. uSunV: the sun in view
+    // axes (xyz), w the strength (0 at night or with no sun).
+    vec3 n = vec3(vQ, sqrt(max(0.0, 1.0 - dot(vQ, vQ) * 0.8)));
+    float sh = mix(1.0, 0.66 + 0.62 * max(dot(n, uSunV.xyz), 0.0) + 0.1 * vQ.y, uSunV.w);
+    gl_FragColor = a < 0.004 ? vec4(0.0) : vec4(vCol.rgb * uLight * sh, a);
+  }
 }
 `;
+
+// The sun in the camera's view axes for the pool's round smoke shading
+// (FRAG_POOL): strength fades out toward night. No allocation.
+export function setSmokeLight(mat, camera, sun, night) {
+  const u = mat && mat.uniforms && mat.uniforms.uSunV;
+  if (!u) return;
+  const v = u.value;
+  if (!sun || !camera) { v.w = 0; return; }
+  let x = sun.position.x - (sun.target ? sun.target.position.x : 0);
+  let y = sun.position.y - (sun.target ? sun.target.position.y : 0);
+  let z = sun.position.z - (sun.target ? sun.target.position.z : 0);
+  const e = camera.matrixWorldInverse.elements;
+  const vx = e[0] * x + e[4] * y + e[8] * z, vy = e[1] * x + e[5] * y + e[9] * z, vz = e[2] * x + e[6] * y + e[10] * z;
+  const n = Math.hypot(vx, vy, vz);
+  if (!(n > 0)) { v.w = 0; return; }
+  v.x = vx / n; v.y = vy / n; v.z = vz / n;
+  v.w = 0.85 * (1 - Math.min(1, Math.max(0, night)));
+}
 
 export function createPool(max, additive, atlas, scene) {
   const geo = new THREE.InstancedBufferGeometry();
@@ -253,7 +287,7 @@ export function createPool(max, additive, atlas, scene) {
   geo.setAttribute('iVel', iVel);
   geo.instanceCount = 0;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: atlas }, uLight: { value: 1 }, uAdd: { value: additive ? 1 : 0 }, uSkid: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uColor: { value: new THREE.Color() } },
+    uniforms: { map: { value: atlas }, uLight: { value: 1 }, uSunV: { value: new THREE.Vector4() }, uAdd: { value: additive ? 1 : 0 }, uSkid: { value: 0 }, uTime: { value: 0 }, uLife: { value: 0 }, uColor: { value: new THREE.Color() } },
     vertexShader: VERT,
     fragmentShader: FRAG_POOL,
     transparent: true,
@@ -660,7 +694,7 @@ export function createEffects(game) {
     if (!s) {
       s = {
         pvx: v.vx || 0, pvz: v.vz || 0, pvy: v.vy || 0, ph: v.heading || 0, pp: v.pitch || 0,
-        hop: 0, hopV: 0, touch: !!v.touchdown, cx: 0, cz: 0, scrape: 0, wade: v.wade || 0, airOn: false, wet: 0, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0, steam: 0,
+        hop: 0, hopV: 0, touch: !!v.touchdown, cx: 0, cz: 0, scrape: 0, wade: v.wade || 0, airOn: false, wet: 0, acc: 0, ring: 0, smoke: 0, puff: 0, spray: 0, flame: 0, steam: 0, streak: 0,
         marks: [{ on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }, { on: false, x: 0, z: 0, lx: 0, lz: 0, rx: 0, rz: 0 }],
         g: 1,
       };
@@ -1053,7 +1087,10 @@ export function createEffects(game) {
     const braking = (v.brake || 0) > 0.6 && spd > 7;
     const sliding = slip > 0.28 && spd > 2.5;
     const hand = !!v.handbrake && spd > 3;
-    const mark = road && (sliding || braking || hand) && d2 < 80 * 80;
+    // Tracks in the sand (look pass 2026-12-18): any car rolling on the
+    // beach leaves a pair of soft ruts, deeper when it slides.
+    const sandy = !road && spd > 2 && d2 < 45 * 45 && !!(city && city.lotTypeAt) && dustTone(city.lotTypeAt(v.x, v.z))[0] > 0.7;
+    const mark = (road && (sliding || braking || hand) && d2 < 80 * 80) || sandy;
     const fwdx = Math.cos(v.heading), fwdz = Math.sin(v.heading);
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? 1 : -1;
@@ -1061,7 +1098,7 @@ export function createEffects(game) {
       const m = s.marks[k];
       // Skid marks under the rear wheels.
       if (mark) {
-        const strength = clamp(Math.max(slip, braking ? 0.55 : 0, hand ? 0.7 : 0), 0, 1);
+        const strength = sandy ? 0.25 + 0.35 * clamp(slip * 2, 0, 1) : clamp(Math.max(slip, braking ? 0.55 : 0, hand ? 0.7 : 0), 0, 1);
         if (!m.on) {
           m.on = true;
           m.x = p.x; m.z = p.z;
@@ -1070,7 +1107,7 @@ export function createEffects(game) {
           const dx = p.x - m.x, dz = p.z - m.z;
           const l2 = dx * dx + dz * dz;
           if (l2 > 0.16) {
-            addSkid(m, p.x, p.z, dx, dz, Math.sqrt(l2), (an ? 0.13 : 0.12) + (spec.body === 'truck' ? 0.08 : 0), 0.5 * strength + 0.12);
+            addSkid(m, p.x, p.z, dx, dz, Math.sqrt(l2), (an ? 0.13 : 0.12) + (spec.body === 'truck' ? 0.08 : 0) + (sandy ? 0.04 : 0), sandy ? strength : 0.5 * strength + 0.12);
           }
         }
       } else {
@@ -1103,7 +1140,7 @@ export function createEffects(game) {
           smoke(p.x + rs() * 0.3, 0.2, p.z + rs() * 0.3, -fwdx * spd * 0.2 + rs(), 0.6 + rnd() * 0.6, -fwdz * spd * 0.2 + rs(),
             1.4 + rnd() * 0.8, 0.6, grass ? 2.4 : 3.0, grass ? 0.2 : 0.3, tone[0] * kk * SUN.r, tone[1] * kk * SUN.g, tone[2] * kk * SUN.b, 0.15, 1.4);
           if (tone[0] > 0.7 || sliding) {
-            for (let gi = 0; gi < 2; gi++) {
+            for (let gi = 0, gn = sliding && tone[0] > 0.7 ? 4 : 2; gi < gn; gi++) {
               const j = emitP(A, p.x, 0.12, p.z, (v.vx || 0) * 0.3 - fwdx * spd * 0.25 + rs() * 1.5, 1.5 + rnd() * 2.5, (v.vz || 0) * 0.3 - fwdz * spd * 0.25 + rs() * 1.5,
                 0.45 + rnd() * 0.3, 0.13, 0.08, 0.9, tone[0] * 0.78, tone[1] * 0.76, tone[2] * 0.74, 0, 9.8, 0.4);
               if (j >= 0) {
@@ -1125,6 +1162,21 @@ export function createEffects(game) {
       }
     }
     if (d2 < FX_RANGE * FX_RANGE) carMoments(v, s, dt, qq, spd, fwdx, fwdz);
+    // Speed streaks (look pass 2026-12-18): above about 90 mph thin, faint
+    // lines rush past at the edges of the view. No full-screen blur.
+    if (spd > STREAK_V && game.player && v === game.player.vehicle) {
+      s.streak += dt * (spd - STREAK_V) * 1.4 * (0.5 + 0.5 * qq);
+      const dir = (v.speed || 0) >= 0 ? 1 : -1;
+      while (s.streak > 1) {
+        s.streak -= 1;
+        const ahead = 10 + rnd() * 14, top = rnd() < 0.25;
+        const lat = top ? rs() * 2.5 : (rnd() < 0.5 ? 1 : -1) * (2.4 + rnd() * 3);
+        const hy = top ? 3.6 + rnd() * 1.5 : 0.5 + rnd() * 3;
+        const x = v.x + fwdx * ahead * dir - fwdz * lat, z = v.z + fwdz * ahead * dir + fwdx * lat;
+        const j = emitP(B, x, hy, z, -(v.vx || 0) * 0.6, 0, -(v.vz || 0) * 0.6, 0.35 + rnd() * 0.2, 0.05, 0.035, 0.1 + 0.06 * Math.min(1, (spd - STREAK_V) / 20), 1, 0.97, 0.92, 2 + 8, 0, 0);
+        if (j >= 0) B.fadeIn[j] = 0.25;
+      }
+    } else s.streak = 0;
     if (d2 > FX_RANGE * FX_RANGE || !an) return;
     // Exhaust puffs on launch (and a little at idle when cold-ish).
     const launching = (v.throttle || 0) > 0.6 && spd < 8 && !v.wrecked;
@@ -1442,6 +1494,7 @@ export function createEffects(game) {
     const vs = game.vehicles;
     const cx = camera.position.x, cz = camera.position.z;
     const max = B.max;
+    const player = game.player && game.player.vehicle;
     for (let i = 0; i < vs.length && m < max - 4; i++) {
       const v = vs[i];
       if (v.kind !== 'car' || !v.mesh || v.wrecked) continue;
@@ -1469,6 +1522,29 @@ export function createEffects(game) {
           m++;
         }
       }
+      // Headlight glows at night on moving traffic (a parked car's lamps are
+      // off): strong when the car faces the camera, faint from the side,
+      // none from behind. Never on the player's own car (its beam shows).
+      if (lit > 0.05 && !v.parked && v !== player && an.head && m < max - 6) {
+        const tx = cx - p.x, tz = cz - p.z, tl = Math.sqrt(tx * tx + tz * tz) || 1;
+        const face = (c * tx + s * tz) / tl;
+        if (face > -0.2) {
+          const f = face > 0 ? face : 0;
+          const ha = lit * (0.22 + 0.78 * f) * fade;
+          if (ha > 0.03) {
+            const hx = an.head[0] + (ud.head ? ud.head.position.x : 0) + 0.04;
+            for (let si = 0; si < 2; si++) {
+              const lz = an.head[2] * (si === 0 ? 1 : -1);
+              const k = m * 3, k4 = m * 4;
+              pos[k] = p.x + c * hx - s * lz; pos[k + 1] = an.head[1]; pos[k + 2] = p.z + s * hx + c * lz;
+              dat[k4] = 0.8 + 1.1 * f; dat[k4 + 1] = ha; dat[k4 + 2] = 0; dat[k4 + 3] = 3;
+              col[k] = 1; col[k + 1] = 0.94; col[k + 2] = 0.8;
+              vel[k] = 0; vel[k + 1] = 0; vel[k + 2] = 0;
+              m++;
+            }
+          }
+        }
+      }
       if (ud.reverseOn && fade > 0.05) {
         const lx = an.tail[0] - 0.05, k = m * 3, k4 = m * 4;
         pos[k] = p.x + c * lx; pos[k + 1] = an.tail[1]; pos[k + 2] = p.z + s * lx;
@@ -1492,10 +1568,23 @@ export function createEffects(game) {
     return m;
   }
 
+  const CAST = { x: 0, z: 0, op: 0 };
+  // Where the player's car's ground blob was last put (x, z, 1 if drawn
+  // this frame), for the flag report (core/runreport.js).
+  const blobAt = new Float64Array(3);
+  let ownCar = null;
   function updateShadows() {
     let n = 0;
+    ownCar = game.player ? game.player.vehicle : null;
+    blobAt[2] = 0;
     if (fx.shadows) {
       const vs = game.vehicles;
+      // Low tier (no shadow map): each car also gets a soft blob where its
+      // sun shadow would fall (castblob.js). Same instanced draw call.
+      const sunL = game.lights && game.lights.sun;
+      const castOn = !!sunL && !sunL.castShadow;
+      const w = game.weather || {};
+      const dim = Math.max(w.rain || 0, w.fog || 0);
       const cx = camera.position.x, cz = camera.position.z;
       const M4 = shadows.instanceMatrix.array;
       for (let i = 0; i < vs.length && n < MAX_SHADOW; i++) {
@@ -1514,7 +1603,15 @@ export function createEffects(game) {
           L = spec.length * 0.9;
           Wd = v.kind === 'heli' ? spec.length * 0.35 : spec.width * 0.6;
         }
-        const op = (air ? 0.4 * (1 - y / 12) : 0.62) * (1 - smooth(80 * 80, 110 * 110, d2));
+        // A car in the air: its blobs stay on the road, fainter and wider (castblob.js liftFade).
+        const lift = air ? 0 : contactClearance(v, v.mesh.position.y);
+        if (lift > 0) {
+          const g = liftGrow(lift);
+          L *= g;
+          Wd *= g;
+        }
+        const fade = lift > 0 ? liftFade(lift) : 1;
+        const op = (air ? 0.4 * (1 - y / 12) : 0.62 * fade) * (1 - smooth(80 * 80, 110 * 110, d2));
         const h = v.mesh.rotation.y;
         const c = Math.cos(h), s = Math.sin(h);
         const o = n * 16;
@@ -1524,7 +1621,19 @@ export function createEffects(game) {
         M4[o + 8] = s * Wd; M4[o + 9] = 0; M4[o + 10] = c * Wd; M4[o + 11] = 0;
         M4[o + 12] = v.mesh.position.x; M4[o + 13] = 0.025; M4[o + 14] = v.mesh.position.z; M4[o + 15] = 1;
         shOp.array[n] = op;
+        if (v === ownCar) { blobAt[0] = M4[o + 12]; blobAt[1] = M4[o + 14]; blobAt[2] = 1; }
         n++;
+        if (castOn && !air && n < MAX_SHADOW) {
+          const sp = sunL.position, tg = sunL.target.position;
+          castBlob(sp.x - tg.x, sp.y - tg.y, sp.z - tg.z, (spec.height || 1.4) + 2 * lift, night, dim, CAST);
+          if (CAST.op > 0.005) {
+            const q = n * 16;
+            for (let k = 0; k < 16; k++) M4[q + k] = M4[o + k];
+            M4[q + 12] += CAST.x; M4[q + 13] = 0.024; M4[q + 14] += CAST.z;
+            shOp.array[n] = CAST.op * fade * (1 - smooth(80 * 80, 110 * 110, d2));
+            n++;
+          }
+        }
       }
     }
     shadows.count = n;
@@ -1583,6 +1692,8 @@ export function createEffects(game) {
       fx.shake = k;
       if (game.chase && game.chase.setShake) game.chase.setShake(k);
     },
+    /** The player's car's ground blob this frame: [x, z] or null. */
+    playerBlob() { return blobAt[2] ? [blobAt[0], blobAt[1]] : null; },
     counts() {
       let sh = 0;
       for (let i = 0; i < shards.max; i++) if (shards.age[i] >= 0) sh++;
@@ -1632,6 +1743,7 @@ export function createEffects(game) {
       if ((envTick++ & 15) === 0) updateEnv();
       camera.updateMatrixWorld();
       A.mesh.material.uniforms.uLight.value = 0.3 + 0.7 * (1 - night * 0.85);
+      setSmokeLight(A.mesh.material, camera, game.lights && game.lights.sun, night);
       // The sun's tint for smoke and dust (warm at golden hour), normalized
       // so a white noon sun leaves the colors as they are.
       const sun = game.lights && game.lights.sun;

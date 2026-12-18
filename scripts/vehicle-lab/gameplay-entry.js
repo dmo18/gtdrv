@@ -4,13 +4,16 @@
 // reports what is drawn. Built only by the lab into its own folder; never
 // part of the production bundle.
 import '../../src/main.js';
+import * as THREE from 'three';
 import { createVehicle } from '../../src/entities/vehicle.js';
 import { updateVehicleMesh, setVehicleNearLevel, setVehicleLod, labEntry, modelKey, LAB_STATS } from '../../src/render/vehiclemesh.js';
-import { authoredParts } from '../../src/render/authored.js';
+import { authoredParts, loadAuthored } from '../../src/render/authored.js';
+import { isFleetModel } from '../../src/render/carbody.js';
 import { createBoat } from '../../src/entities/boat.js';
 import { createAircraft } from '../../src/entities/aircraft.js';
 import { findRespawnSpot } from '../../src/core/respawn.js';
 import { LAB_CRAFT } from '../../src/render/labcraft.js';
+import { horizonLife } from '../../src/world/beachlife.js';
 import { loadCrafts, setCraftsOff } from '../../src/render/craftmodels.js';
 
 const G = () => window.__rw;
@@ -42,6 +45,9 @@ function applyForce() {
     if (force === 'auto') continue;
     ud.fadeOk = false;
     ud.heroNear = force === 'near' || heroAll;
+    // graphics.js keeps a parked reward car off the hero level unless it is the
+    // featured one; at the hero level every lab car counts as featured.
+    if (heroAll) v.parked = false;
     v.lodFar = force === 'distant';
     setVehicleLod(m, v.lodFar);
     setVehicleNearLevel(m, force === 'medium' ? 1 : 0);
@@ -68,6 +74,18 @@ function hookRender() {
   };
 }
 
+// Size of the body slot drawn at this level, in the car's own frame (x length,
+// roof top above the ground, z width), for the detail-transition check in audit.mjs
+// (the top, not the extent: some levels merge the wheels into the body).
+const extent = new THREE.Box3(), inverse = new THREE.Matrix4(), local = new THREE.Matrix4();
+function sizeOf(car, slot) {
+  if (!slot || !slot.geometry) return null;
+  car.updateMatrixWorld(true);
+  if (!slot.geometry.boundingBox) slot.geometry.computeBoundingBox();
+  extent.copy(slot.geometry.boundingBox).applyMatrix4(local.multiplyMatrices(inverse.copy(car.matrixWorld).invert(), slot.matrixWorld));
+  return [extent.max.x - extent.min.x, extent.max.y, extent.max.z - extent.min.z].map((v) => Math.round(v * 1000) / 1000);
+}
+
 function report() {
   const out = [];
   for (const v of cars) {
@@ -82,14 +100,16 @@ function report() {
     const parts = authoredParts(modelKey(v.spec));
     const lab = labEntry(v.spec);
     // Which geometry the body slot holds: the generated model (or its reduction) or the procedural donor.
-    const body = lvl === 'distant' ? ud.far.geometry : lvl === 'medium' ? ud.bodyMid.geometry : ud.body.geometry;
+    const slot = lvl === 'distant' ? ud.far : lvl === 'medium' ? ud.bodyMid : ud.body, body = slot.geometry;
     const source = parts && body === parts.body ? 'generated-full' : lab && (body === lab.near || body === lab.mid || body === lab.low || body === lab.far) ? 'generated-lod' : 'procedural';
-    out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, materials: [...new Set(shown.map((x) => x.mat))] });
+    out.push({ id: v.spec.id, level: lvl, source, heroOn: !!ud.heroOn, tris: shown.reduce((s, x) => s + x.tris, 0), draws: shown.length, size: sizeOf(v.mesh, slot), materials: [...new Set(shown.map((x) => x.mat))] });
   }
   return out;
 }
 
 window.__lab = {
+  // Horizon ships with the shore point in front of each (gameplay.mjs --horizon).
+  horizon: () => { const c = G().city, S = c && c.beachStrip; return S ? horizonLife(c).filter((it) => it.k === 'ship').map((it) => ({ ...it, shore: S.shoreX(Math.max(S.z0, Math.min(S.z1, it.z))) })) : []; },
   ready: () => !!(G() && G().loop && G().loop.running),
   start() {
     const g = G();
@@ -109,12 +129,17 @@ window.__lab = {
     g.daynight.setHour(h);
     for (let i = 0; i < 4; i++) { g.step(1 / 60); clearStreet(); }
   },
+  // True once a parked car's model and its reductions are ready (no drawing).
+  // A car outside the fleet kit (the reward cars) has no reductions: its hero model is enough.
+  modelReady(i = 0) { const v = cars[i]; return !!(v && (labEntry(v.spec) || (!isFleetModel(v.spec) && authoredParts(modelKey(v.spec))))); },
   // Park cars: [{ id, x, z, heading, color }]. Replaces the current set.
   place(list) {
     const g = G();
     for (const v of cars.splice(0)) g.removeVehicle(v);
     for (const it of list) {
       const v = createVehicle(it.id, it.x, it.z, it.heading || 0);
+      // Reward cars outside the fleet kit draw their hero model only once it is loaded.
+      if (!isFleetModel(v.spec)) loadAuthored(modelKey(v.spec));
       if (it.color != null) v.color = it.color;
       v.parked = true;
       cars.push(g.addVehicle(v));

@@ -3,6 +3,8 @@
 // more: everything is available from the start and the only progression
 // is score (src/systems/score.js).
 import { loadProgress, saveProgress, defaultProgress } from '../core/save.js';
+import { applyTestPrivileges } from '../core/testmode.js';
+import { applyRefunds } from '../core/wallet.js';
 import { setHandlingMode, setHandlingPreset } from '../entities/vehicle.js';
 import { volumeFromSettings } from '../audio/levels.js';
 import { RULES } from '../core/weapons.js';
@@ -56,6 +58,8 @@ export function createEconomy(game, storage) {
     }
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
+    if (game.touch && game.touch.setCompact) game.touch.setCompact(s.newMenu !== false);
+    if (game.touch && game.touch.setOpacity) game.touch.setOpacity(Number.isFinite(s.controlOpacity) ? s.controlOpacity : 1);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     applyAccess(s, typeof document !== 'undefined' ? document.documentElement : null, game);
     if (game.radio && game.radio.sync) game.radio.sync();
@@ -92,8 +96,18 @@ export function createEconomy(game, storage) {
     return g && g.dropOldest ? g.dropOldest() : dropOldestStored(storage);
   }
 
-  assignInPlace(progress, loadProgress(storage));
+  // The testing profile (core/testmode.js) gets its privileges on every load; its storage is its own.
+  const testing = !!(storage && storage.testProfile);
+  assignInPlace(progress, testing ? applyTestPrivileges(loadProgress(storage)) : loadProgress(storage));
   applySettings();
+  // Refunds for things sold before they became free (core/wallet.js REFUNDS),
+  // paid once and saved at once; the player hears about it in the first second.
+  let refundNote = '';
+  if (!testing) {
+    const paid = applyRefunds(progress.wallet);
+    for (const r of paid) refundNote += (refundNote ? '. ' : '') + r.label + ' is free now: ' + r.points.toLocaleString('en-US') + ' points refunded';
+    if (paid.length) save();
+  }
 
   events.on('progress', save);
   events.on('district', (name, k) => {
@@ -123,6 +137,7 @@ export function createEconomy(game, storage) {
       }
       lastX = p.x;
       lastZ = p.z;
+      if (refundNote && game.hud && game.hud.toast) { game.hud.toast(refundNote, 6); refundNote = ''; }
       // A save moved from Real to Arcade handling (core/save.js): say so once, in the first car.
       const st = progress.settings;
       if (st.handlingMoved && p.mode === 'car' && p.vehicle && game.hud && game.hud.toast) {
@@ -134,7 +149,7 @@ export function createEconomy(game, storage) {
     },
     save, applySettings,
     reset() {
-      assignInPlace(progress, defaultProgress());
+      assignInPlace(progress, testing ? applyTestPrivileges(defaultProgress()) : defaultProgress());
       applySettings();
       save();
       events.emit('progressReset');

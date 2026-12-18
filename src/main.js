@@ -1,10 +1,11 @@
 import { loadCrafts } from './render/craftmodels.js';
+import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
 import { startFleetStreaming } from './render/vehiclemesh.js';
-import { VEHICLE_SPECS } from './entities/vehicle.js';
+import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
-import { mapFromSearch, loadMapCity, MAP_CHOICE_KEY } from './world/maps.js';
+import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
@@ -138,9 +139,20 @@ function migrateStoredMap() {
   }
 }
 
+// A ?map= link opens an unfinished map only for testing (world/maps.js devMapAccess).
+function chosenMap() {
+  let flag = null;
+  try {
+    flag = localStorage.getItem(DEV_MAPS_KEY);
+  } catch {
+    // no storage: no flag
+  }
+  return pickMap(location.search, storedMap(), devMapAccess(location, flag, typeof __PREVIEW__ !== 'undefined' && __PREVIEW__));
+}
+
 async function loadCity() {
   migrateStoredMap();
-  const id = mapFromSearch(location.search, storedMap());
+  const id = chosenMap();
   if (id === 'island') return null;
   try {
     return await loadMapCity(id);
@@ -274,7 +286,7 @@ async function startUp() {
     /* blocked storage: the default */
   }
   startFleetStreaming(VEHICLE_SPECS.sedan);
-  const baseTextures = mapFromSearch(location.search, storedMap()) !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
+  const baseTextures = chosenMap() !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
   const city = await loadCity();
   const mapId = (city && city.mapId) || 'island';
@@ -291,6 +303,8 @@ async function startUp() {
   } catch {
     /* blocked storage: the default paint */
   }
+  // ?corner=grip: the grip cornering under evaluation (entities/vehicle.js setGripCornering).
+  setGripCornering(new URLSearchParams(location.search).get('corner') === 'grip');
   // The build runs in stages; between them the browser paints the bar.
   const steps = createGameSteps({
     canvas: document.getElementById('game'),
@@ -298,6 +312,8 @@ async function startUp() {
     city,
     // The title shows sooner: car bodies are built behind it (game.js).
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
+    // Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
+    fixedWork: new URLSearchParams(location.search).has('fixedwork'),
     baseTextures,
   });
   let sliceStart = performance.now();
@@ -357,6 +373,12 @@ async function startUp() {
     if (input.firstPressMs === null) input.firstPressMs = Math.round(performance.now() - readyAt);
   });
   title.setReady(true);
+  // The sound bank is built while the title shows, so play starts with sound.
+  try {
+    if (game.audio && game.audio.prewarm) game.audio.prewarm();
+  } catch (e) {
+    console.error(e);
+  }
   shellCall('__rwOk');
   if (!autostart) markRunning();
   title.setCanContinue(game.session.canContinue());
@@ -449,15 +471,11 @@ registerServiceWorker((apply) => {
 });
 
 // Called by the Android wrapper when the system Back button is pressed.
-// Returns 'paused' when it paused a running game, or 'leave' when the app
-// should go to the background (title screen, or game already paused).
+// Returns 'paused' when it closed what was on top (the map, a panel, a pause
+// sub-screen) or paused a running game, and 'leave' when the app should go to
+// the background (the title screen, or the top of the pause menu). ui/backnav.js.
 window.__rwBack = () => {
   const game = window.__rw;
   if (!game || title.isShown()) return 'leave';
-  if (!game.paused) {
-    game.paused = true;
-    game.events.emit('pause', true);
-    return 'paused';
-  }
-  return 'leave';
+  return backStep(game);
 };

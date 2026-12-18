@@ -1,0 +1,17 @@
+{
+ "id": "stockman",
+ "family": "commercial-truck",
+ "kit": "blender-kit v0",
+ "tris": {
+  "body": 24165,
+  "glass": 8,
+  "lamps": 1188,
+  "wheel": 2168,
+  "total": 27529
+ },
+ "lod": {
+  "lod0": 24165,
+  "lod_0.5": 12087,
+  "lod_0.25": 5818
+ }
+}

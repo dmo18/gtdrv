@@ -26,8 +26,11 @@
 // Version 4 adds `wallet` (core/wallet.js): points as currency. A save of
 // version 1 to 3 loads with a new wallet: the starting grant once, nothing
 // spent, nothing owned. Score, medals and everything else carry over.
+import { defaultFuel, sanitizeFuel } from './fuel.js';
+import { defaultAmmo, sanitizeAmmo, AMMO_IDS, AMMO_MAX } from './ammo.js';
+import { defaultAds, sanitizeAds } from './rewarded.js';
 import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
-import { defaultWallet, sanitizeWallet } from './wallet.js';
+import { defaultWallet, sanitizeWallet, VIDEO_KEYS } from './wallet.js';
 import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { HUD_SIZES, DEFAULT_HUD_SIZE } from './hudsize.js';
@@ -72,6 +75,12 @@ export function defaultProgress() {
       courses: {}, // id -> best points from one run
     },
     wallet: defaultWallet(), // { grant, spent, owned }: balance = grant + score.total - spent
+    // The shared fuel reserve (core/fuel.js). Added without a new version: saves that lack it load full.
+    fuel: defaultFuel(),
+    // Ammo reserves (core/ammo.js) and the rewarded video record (core/rewarded.js).
+    // Added without a new version: a save without them loads the starting reserve and no videos.
+    ammo: defaultAmmo(),
+    ads: defaultAds(),
     medals: {},
     bestTimes: {},
     stats: { distance: 0, flights: 0, races: 0 },
@@ -241,6 +250,12 @@ export function sanitizeProgress(raw) {
     if (own(raw, 'version') && Number.isInteger(raw.version) && raw.version >= WALLET_VERSION && own(raw, 'wallet')) {
       p.wallet = sanitizeWallet(raw.wallet, p.score.total);
     }
+    // Ammo (0.58): a save from before it gets a full reserve for every gun it
+    // owns, so nobody who bought a gun finds it empty after the update.
+    if (own(raw, 'ammo')) p.ammo = sanitizeAmmo(raw.ammo);
+    else for (const id of AMMO_IDS) if (p.wallet.owned.includes('weapon-' + id)) p.ammo[id] = AMMO_MAX[id];
+    if (own(raw, 'fuel')) p.fuel = sanitizeFuel(raw.fuel);
+    if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads, VIDEO_KEYS);
     if (own(raw, 'session')) p.session = sanitizeSession(raw.session);
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);
     if (own(raw, 'secrets')) p.secrets = sanitizeSecrets(raw.secrets);
@@ -266,7 +281,7 @@ export function sanitizeProgress(raw) {
       if (own(s, 'muteAll') && typeof s.muteAll === 'boolean') d.muteAll = s.muteAll;
       if (own(s, 'liveTime') && typeof s.liveTime === 'boolean') d.liveTime = s.liveTime;
       if (own(s, 'timeOfDay') && isNum(s.timeOfDay)) d.timeOfDay = Math.max(0, Math.min(23.5, s.timeOfDay));
-      for (const k of ['invertPitch', 'leftHanded', 'police', 'music', 'mortal', 'streetLabel', 'firstPerson']) {
+      for (const k of ['invertPitch', 'leftHanded', 'police', 'music', 'mortal', 'streetLabel', 'roadArrows', 'firstPerson', 'newMenu']) {
         if (own(s, k) && typeof s[k] === 'boolean') d[k] = s[k];
       }
       if (own(s, 'quality') && QUALITIES.includes(s.quality)) d.quality = s.quality;
@@ -302,6 +317,8 @@ export function sanitizeProgress(raw) {
       if (own(s, 'steerSensitivity') && isNum(s.steerSensitivity)) {
         d.steerSensitivity = Math.round(Math.max(0.5, Math.min(1.5, s.steerSensitivity)) * 100) / 100;
       }
+      // Button opacity (Settings > Controls): absent means 100 percent.
+      if (own(s, 'controlOpacity') && isNum(s.controlOpacity)) d.controlOpacity = Math.round(Math.max(0.4, Math.min(1, s.controlOpacity)) * 100) / 100;
     }
   } catch {
     return defaultProgress();

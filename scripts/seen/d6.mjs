@@ -1,4 +1,4 @@
-// D6 radio music, seen in the running game: picks, in the phone's Radio app,
+// D6 radio music, seen in the running game: picks, through game.radio,
 // the three music stations, the talk station and Radio off, and measures
 // each music station two ways. Live: an AnalyserNode on the station's own
 // bus (RMS and peak while it plays, RMS after Radio off). Offline: the same
@@ -147,20 +147,10 @@ export async function run(h) {
   need(s.mode === 'car' || s.mode === 'boat', 'starts in a car: ' + s.mode);
   need(!s.on && s.station === 'off', 'no strip while the radio is off: ' + JSON.stringify(s));
   await h.shot('strip-off');
-  // The phone's Radio app, with real key presses and taps: P opens the phone,
-  // a tap opens Radio, a tap picks the station, P puts the phone away.
-  const vis = (sel) => page.evaluate((sel) => {
-    const b = document.querySelector(sel);
-    return !!b && b.getBoundingClientRect().width > 0;
-  }, sel);
+  // The station, as RADIO in the MORE fan or the pause menu row would set it
+  // (the phone and its Radio app are gone since 2026-12-18).
   const tap = async (id) => {
-    const st = `.rw-ph-btn[data-station="${id}"]`;
-    await page.keyboard.press('KeyP');
-    await page.waitForFunction(() => window.__rw.phone.isOpen(), null, { timeout: 15000 });
-    if (!(await vis(st))) await page.click('.rw-ph-app[data-app="radio"]', { timeout: 15000 });
-    await page.click(st, { timeout: 15000 });
-    await page.keyboard.press('KeyP');
-    await page.waitForFunction(() => !window.__rw.phone.isOpen(), null, { timeout: 15000 });
+    await page.evaluate((id) => window.__rw.radio.setStation(id, true), id);
   };
 
   // the real loop from here: the audio clock runs in real time

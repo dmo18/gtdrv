@@ -28,7 +28,16 @@ const NO_ITEMS = [];
 export const EDGE_TAGS = ['seawall', 'rail', 'beach', 'gap'];
 export const isWallTag = (t) => t === 'seawall' || t === 'rail';
 
-export function createEdgeLayer(city) {
+// opts.keepShapes: past that many wall shapes held, the cells farther than
+// opts.keepCells cells from the one being filled let their lists and wall
+// shapes go (the raw lines stay: they are the costly part and the renderer
+// draws from them), as the prop layer does (propsolid.js PROP_KEEP_SHAPES).
+// Infinity (the default) keeps them all.
+export const EDGE_KEEP_SHAPES = 6000;
+export const EDGE_KEEP_CELLS = 20; // 640 m
+export function createEdgeLayer(city, opts = {}) {
+  const keepShapes = opts.keepShapes > 0 ? opts.keepShapes : Infinity;
+  const keepCells = opts.keepCells > 0 ? opts.keepCells : EDGE_KEEP_CELLS;
   const edges = city.edges || [], nodes = city.nodes || [];
   const land = typeof city.mainShore === 'function' ? city.mainShore : typeof city.shoreDist === 'function' ? city.shoreDist : () => 1;
   // The island's mainShore leaves out its islet and causeway rects; the
@@ -148,7 +157,9 @@ export function createEdgeLayer(city) {
   const raw = new Map();
   const EMPTY_RAW = Object.freeze({ segs: NO_ITEMS, tags: NO_ITEMS, shapes: NO_ITEMS });
   const vals = new Float64Array((N + 1) * (N + 1));
-  const stats = { cells: 0, segments: 0, walls: 0 };
+  // kept: wall shapes held now; dropped: raw cells whose shapes were let go.
+  const stats = { cells: 0, segments: 0, walls: 0, kept: 0, dropped: 0 };
+  let dropAt = keepShapes;
   function rawCell(cx, cz) {
     const key = cx * 100003 + cz;
     let r = raw.get(key);
@@ -186,7 +197,7 @@ export function createEdgeLayer(city) {
     for (let p = 0; p < piers.length; p++) pierRails(piers[p], cx, cz, segs, tags);
     // (A cell with no line, most of the map, shares one record: a long
     // drive keeps one per cell it passed.)
-    r = segs.length ? { segs, tags, shapes: null } : EMPTY_RAW;
+    r = segs.length ? { segs, tags, shapes: null, cx, cz } : EMPTY_RAW;
     raw.set(key, r);
     stats.cells++;
     stats.segments += tags.length;
@@ -269,8 +280,28 @@ export function createEdgeLayer(city) {
       list.push(mkShape(2, r.segs[s], r.segs[s + 1], r.segs[s + 2], r.segs[s + 3], 0, 0, WALL_R, WALL_H, r.tags[t]));
       stats.walls++;
     }
+    stats.kept += list.length;
     r.shapes = list.length ? list : NO_ITEMS;
     return r.shapes;
+  }
+  // Lets go of the cell lists more than keepCells cells (on x or z) from
+  // cell (ci, cj), and of the wall shapes of the raw cells no kept list can
+  // reach (a list takes its neighbors' walls too, hence keepCells + 1): no
+  // kept list holds a shape let go, so a refill makes one object per wall,
+  // as before. Walls do not break, and their shapes are pure.
+  function dropFar(ci, cj) {
+    const K = keepCells, K1 = K + 1;
+    for (const key of cells.keys()) {
+      const cx = Math.round(key / 100003), cz = key - cx * 100003;
+      if (cx - ci > K || ci - cx > K || cz - cj > K || cj - cz > K) cells.delete(key);
+    }
+    for (const r of raw.values()) {
+      if (!r.shapes || r.shapes === NO_ITEMS) continue;
+      if (!(r.cx - ci > K1 || ci - r.cx > K1 || r.cz - cj > K1 || cj - r.cz > K1)) continue;
+      stats.kept -= r.shapes.length;
+      stats.dropped++;
+      r.shapes = null;
+    }
   }
   // The collision list of cell (cx, cz): its own walls and the neighbors'
   // whose capsules reach into it.
@@ -292,6 +323,11 @@ export function createEdgeLayer(city) {
       }
     }
     list = list || NO_ITEMS;
+    if (stats.kept > dropAt) {
+      dropFar(cx, cz);
+      // Not again before another quarter of the limit is made.
+      dropAt = Math.max(keepShapes, stats.kept + keepShapes / 4);
+    }
     cells.set(key, list);
     return list;
   }
@@ -327,5 +363,7 @@ export function createEdgeLayer(city) {
     cell(cx, cz);
     return 1;
   }
-  return { name: 'edges', cell, has, warm1, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
+  // The most warm1 pieces a cell can take: its block of nine raw cells, then the list.
+  const pieces = () => 10;
+  return { name: 'edges', cell, has, warm1, pieces, eachLine, fieldAt, rawCell, hasCell, stats, allShapes: null };
 }

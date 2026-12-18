@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCollisionWorld } from '../src/world/collision.js';
+import { staticTouch } from '../src/core/contact.js';
 import { createVehicle, stepVehicle, poseClear, freePose, WEDGE_T, STUCK_ROAD_T } from '../src/entities/vehicle.js';
 
 const DT = 1 / 60;
@@ -58,4 +59,40 @@ test('a car held still against a wall with no pedal is left alone; stuck time ru
   for (let i = 0; i < 600; i++) stepVehicle(v, { steer: 0, throttle: 0, brake: 0, handbrake: false, steerShape: true }, DT, world);
   assert.equal(v.unwedges || 0, 0);
   assert.ok((v.stuckT || 0) < STUCK_ROAD_T);
+});
+
+// Owner playtest 0.58 (P0 "fire and sparks"): a fresh game's starter car drew a
+// stream of orange scrape sparks from its middle for the first 9 s of driving.
+// unwedge kept a seconds-since-touch counter in v.touchT, the field that holds
+// the game time of the last static touch (core/contact.js) and that the
+// scrape sparks read (render/effects.js: now - v.touchT < 0.1). At speed it
+// wrote 9 there, so a game under 9.1 s old looked like a car grinding a wall.
+test('driving in the open never reads as a touch: v.touchT is only ever a touch time', () => {
+  for (const spec of ['convertible', 'sedan', 'suv', 'pickup', 'compact', 'muscle', 'sports', 'van']) {
+    const col = createCollisionWorld();
+    const v = createVehicle(spec, 0, 0, 0);
+    const world = { collision: col, city: flatCity, time: 0 };
+    for (let i = 0; i < 60 * 15; i++) {
+      world.time = i * DT;
+      stepVehicle(v, { steer: i % 240 < 120 ? 0.3 : -0.3, throttle: 1, brake: 0, handbrake: false, steerShape: true }, DT, world);
+      const now = world.time;
+      assert.ok(!(now - v.touchT < 0.1) && !(now - v.rubT < 0.1), `${spec} at ${now.toFixed(2)} s: no touch, touchT ${v.touchT}`);
+    }
+    assert.ok(Math.hypot(v.x, v.z) > 50, spec + ' drove');
+  }
+});
+
+test('a real wall touch still stamps the touch time the sparks read', () => {
+  const col = createCollisionWorld();
+  col.addBox(8, -10, 12, 10, 6, 'building');
+  const v = createVehicle('sedan', 0, 0, 0);
+  const world = { collision: col, city: flatCity, time: 0 };
+  let touched = false;
+  for (let i = 0; i < 240 && !touched; i++) {
+    world.time = 20 + i * DT;
+    stepVehicle(v, { steer: 0, throttle: 1, brake: 0, handbrake: false, steerShape: true }, DT, world);
+    if (v.impact > 0) staticTouch(v, world.time, v.impact); // as game.js does after each step
+    if (world.time - v.touchT < 0.1) touched = true;
+  }
+  assert.ok(touched, 'the wall touch is seen');
 });

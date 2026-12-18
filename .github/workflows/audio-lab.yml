@@ -1,0 +1,116 @@
+name: Audio lab
+# Deterministic checks of the generated sound engine (docs/AUDIO.md, "Audio
+# lab"): the bank in node (silence, clipping, DC, loop seams, missing names,
+# engine pitch against rpm), the browser harness (scripts/audio-test.mjs)
+# and the long-running soak (switching, background and resume, leaks,
+# clipping at the output, render cost). Writes a compact report to the job
+# summary and uploads short WAV samples for listening. A browser that fails
+# to start or crashes is retried once; a failed check is not retried.
+on:
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: 'Seconds of simulated gameplay in the soak'
+        required: false
+        default: '90'
+  pull_request:
+    paths:
+      - 'src/audio/**'
+      - 'src/systems/audio.js'
+      - 'src/systems/radio.js'
+      - 'src/core/radio.js'
+      - 'src/core/radioseq.js'
+      - 'scripts/audio-*.mjs'
+      - 'test/audio*.test.js'
+      - '.github/workflows/audio-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: audio-lab-${{ github.ref }}
+  cancel-in-progress: true
+# P2: skipped on the integration branch's own PR (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
+jobs:
+  audio-lab:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LAB: dist/audio-lab
+      SOAK_S: ${{ inputs.soak_seconds || '90' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (audio)
+        run: node --test test/audio*.test.js test/levels.test.js test/lablevels.test.js test/radio*.test.js
+      - name: Node lab (bank, engines, samples)
+        id: node_lab
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/audio-lab.mjs --out "$LAB" 2>&1 | tail -n 60
+      - run: npx playwright install --with-deps chromium
+      - name: Browser harness and soak (one retry on browser failures only)
+        id: browser
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p "$LAB"
+          flaky='browserType.launch|Target page, context or browser has been closed|page crashed|ECONNRESET|Timeout .* exceeded'
+          run() {
+            for attempt in 1 2; do
+              if "$@" > "$LAB/$name.log" 2>&1; then return 0; fi
+              if [ "$attempt" = 1 ] && grep -Eq "$flaky" "$LAB/$name.log"; then echo "::warning::$name: browser failure, retrying once"; continue; fi
+              return 1
+            done
+          }
+          status=0
+          name=audio-test; run node scripts/audio-test.mjs || status=1
+          name=soak; run node scripts/audio-soak.mjs --out "$LAB" --seconds "$SOAK_S" || status=1
+          name=latency; run node scripts/audio-latency.mjs --out "$LAB/latency.json" || status=1
+          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" || true
+          exit $status
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "# Audio lab"
+            echo
+            echo "Node lab: ${{ steps.node_lab.outcome }}. Browser harness and soak: ${{ steps.browser.outcome }}."
+            echo
+            [ -f "$LAB/node-lab.md" ] && cat "$LAB/node-lab.md"
+            echo
+            if [ -f "$LAB/audio-test.log" ]; then
+              echo "## Browser harness (scripts/audio-test.mjs)"
+              echo
+              echo "$(grep -c '^ok' "$LAB/audio-test.log" || true) checks ok, $(grep -c '^FAIL' "$LAB/audio-test.log" || true) failed."
+              grep '^FAIL' "$LAB/audio-test.log" | sed 's/^/- /' || true
+              echo
+            fi
+            [ -f "$LAB/soak.md" ] && cat "$LAB/soak.md"
+            echo
+            echo "## Audio latency (scripts/audio-latency.mjs, ms after the Start tap)"
+            echo
+            [ -f "$LAB/latency.json" ] && { echo '```'; cat "$LAB/latency.json"; echo '```'; }
+            echo
+            echo "Samples (artifact audio-lab): $(ls "$LAB/samples" 2>/dev/null | tr '\n' ' ')"
+          } > "$LAB/report.md"
+          cat "$LAB/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audio-lab
+          path: |
+            ${{ env.LAB }}/report.md
+            ${{ env.LAB }}/*.json
+            ${{ env.LAB }}/*.log
+            ${{ env.LAB }}/samples/*.wav
+          retention-days: 14
+      - name: Fail on any failed check
+        if: steps.node_lab.outcome == 'failure' || steps.browser.outcome == 'failure'
+        run: exit 1

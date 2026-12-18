@@ -319,3 +319,11 @@ test('the Street names setting survives a load only as a real boolean', () => {
   p.settings.streetLabel = 'off';
   assert.equal(sanitizeProgress(JSON.parse(JSON.stringify(p))).settings.streetLabel, undefined);
 });
+
+test('button opacity loads clamped to 40..100 percent and stays absent on an old save', () => {
+  assert.equal(sanitizeProgress({ settings: { controlOpacity: 0.65 } }).settings.controlOpacity, 0.65);
+  assert.equal(sanitizeProgress({ settings: { controlOpacity: 0.1 } }).settings.controlOpacity, 0.4);
+  assert.equal(sanitizeProgress({ settings: { controlOpacity: 7 } }).settings.controlOpacity, 1);
+  assert.equal('controlOpacity' in sanitizeProgress({ settings: { controlOpacity: 'x' } }).settings, false);
+  assert.equal('controlOpacity' in sanitizeProgress({ settings: { master: 0.5 } }).settings, false);
+});

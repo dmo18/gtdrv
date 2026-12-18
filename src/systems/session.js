@@ -23,6 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
+import { STARTER_SPEC } from '../core/wallet.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
@@ -32,7 +33,7 @@ import {
 } from '../core/garage.js';
 import { placeValid, startSpot } from '../core/startplace.js';
 import {
-  padNear, padHint, travelRefusal, travelSave, TRAVEL_SAVE_FAILED, TRAVEL_NO_STORAGE, arrivalApprox, writeTravelNote, mapName, PAD_STOP,
+  padNear, padHint, travelRefusal, travelSave, TRAVEL_SAVE_FAILED, TRAVEL_NO_STORAGE, arrivalApprox, writeTravelNote, mapName, PAD_STOP, travelAllowed, canChooseMap,
 } from '../core/travel.js';
 import { regionFor, REGIONS } from '../world/regions.js';
 import { createTravelMarkers } from '../render/markers.js';
@@ -293,7 +294,7 @@ export function createSession(game, storage) {
       game.removeVehicle(old);
     }
     const favOk = !!(fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car');
-    const car = createVehicle(favOk ? fav.spec : 'sedan', city.spawn.x, city.spawn.z, city.spawn.heading, game.rng);
+    const car = createVehicle(favOk ? fav.spec : STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, game.rng);
     if (favOk && typeof fav.color === 'number') car.color = fav.color;
     game.addVehicle(car);
     const w = p.walker;
@@ -370,7 +371,7 @@ export function createSession(game, storage) {
       // The favorite car (docs/REVAMP.md 6.6), when the garage screen offers one.
       const fav = game.favoriteCar ? game.favoriteCar() : null;
       const favSpec = fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car' ? fav : null;
-      const car = createVehicle(favSpec ? favSpec.spec : 'sedan', at.x, at.z, at.heading, game.rng);
+      const car = createVehicle(favSpec ? favSpec.spec : STARTER_SPEC, at.x, at.z, at.heading, game.rng);
       if (favSpec) {
         if (typeof favSpec.color === 'number') car.color = favSpec.color;
       } else {
@@ -452,7 +453,7 @@ export function createSession(game, storage) {
   };
   let traveling = false;
   function travelTo(toId, linkId = null) {
-    if (traveling || !regionFor(toId) || toId === mapId) return '';
+    if (traveling || !regionFor(toId) || toId === mapId || !travelAllowed(mapId, toId)) return '';
     const p = game.player;
     const why = travelRefusal(p.wanted || 0);
     if (why) return why;
@@ -567,7 +568,7 @@ export function createSession(game, storage) {
     const out = Math.max(c.x0 - v.x, v.x - c.x1, c.z0 - v.z, v.z - c.z1, 0);
     if (out > 400 && clock - edgeAt > 10) {
       edgeAt = clock;
-      toast('Edge of this map. Open the map to travel.', 4);
+      toast(canChooseMap(mapId, true) ? 'Edge of this map. Open the map to travel.' : 'Edge of the map. Turn back to South Beach.', 4);
     }
   }
 
@@ -601,6 +602,7 @@ export function createSession(game, storage) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) save();
     });
+    document.addEventListener('freeze', save);
   }
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('pagehide', save);

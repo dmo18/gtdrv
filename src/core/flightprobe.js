@@ -8,6 +8,7 @@ import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.
 import { flagSnapshot, flagText, vehicleSnapshot } from './runreport.js';
 
 const SCAN_EVERY = 3; // frames between scans for the nearest car and person
+export const SAMPLE_EVERY = 4; // drawn frames between timed ones (the system timers)
 const TELEPORT_M = 30;
 
 export function createFlightProbe(game, opts = {}) {
@@ -38,6 +39,12 @@ export function createFlightProbe(game, opts = {}) {
   // the start, and within about the recorder's window. A diagnostic clock
   // only; the wrappers allocate nothing per call and never change a result.
   const now = opts.now || (typeof performance !== 'undefined' ? () => performance.now() : null);
+  // The system timers run on one drawn frame in SAMPLE_EVERY (opts.sampleEvery;
+  // 1 times every frame, as the benches may ask): always on, their clock
+  // reads were about 3.5% of the game's main-thread time (frame breakdown,
+  // scripts/feel-bench.mjs). The parts average counts only sampled frames.
+  const every = Math.max(1, (opts.sampleEvery | 0) || SAMPLE_EVERY);
+  let sampling = true;
   const slow = { name: '', ms: 0, at: 0, allName: '', allMs: 0, allAt: 0, allTitle: false };
   // The slowest call since the last recorded frame (goes with that frame).
   let frameName = '', frameMs = 0;
@@ -48,7 +55,7 @@ export function createFlightProbe(game, opts = {}) {
   // per frame; `cur` holds the frame in progress, kept only if it was played.
   const PARTS = 96;
   const partName = ['final draw'], partSum = new Float64Array(PARTS), cur = new Float64Array(PARTS);
-  const avg = { frames: 0, ms: 0, work: 0 };
+  const avg = { frames: 0, partFrames: 0, ms: 0, work: 0 };
   const partOf = (name) => {
     if (partName.length >= PARTS) return -1;
     partName.push(name);
@@ -75,6 +82,7 @@ export function createFlightProbe(game, opts = {}) {
         if (typeof f !== 'function') continue;
         const ix = partOf(sys.name);
         sys[key] = function timed(dt) {
+          if (!sampling) return f.call(sys, dt);
           const t = now();
           try { return f.call(sys, dt); } finally { note(sys.name, now() - t, ix); }
         };
@@ -85,6 +93,7 @@ export function createFlightProbe(game, opts = {}) {
         const label = sys.name + ' draw';
         const ix = partOf(label);
         sys.render = function timedRender(alpha, dt) {
+          if (!sampling) return r.call(sys, alpha, dt);
           const t = now();
           try { return r.call(sys, alpha, dt); } finally { note(label, now() - t, ix); }
         };
@@ -122,8 +131,8 @@ export function createFlightProbe(game, opts = {}) {
   // The report's "where a frame goes" numbers: frame and own work average,
   // the 6 largest parts (ms a played frame). Only when the report is made.
   function partsAverage() {
-    const n = avg.frames;
-    const top = partName.map((name, i) => [name, partSum[i] / n]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const n = avg.frames, pn = avg.partFrames || 1;
+    const top = partName.map((name, i) => [name, partSum[i] / pn]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
     return { frames: n, ms: avg.ms / n, work: avg.work / n, top };
   }
 
@@ -206,10 +215,12 @@ export function createFlightProbe(game, opts = {}) {
       avg.frames++;
       avg.ms += f.ms;
       avg.work += f.work;
-      for (let i = 0; i < partName.length; i++) {
-        partSum[i] += cur[i];
-        cur[i] = 0;
+      if (sampling) {
+        avg.partFrames++;
+        for (let i = 0; i < partName.length; i++) partSum[i] += cur[i];
       }
+      cur.fill(0);
+      sampling = frame % every === 0;
       frameName = '';
       frameMs = 0;
       rec.commit();
@@ -243,6 +254,7 @@ export function createFlightProbe(game, opts = {}) {
         mode: game.player ? game.player.mode : '',
         settings: game.progress ? game.progress.settings : null,
         errors: errs,
+        audio: game.audio && game.audio.health ? game.audio.health() : null,
         slowsys: slow.allMs > 0 ? slow : null,
         parts: avg.frames > 0 ? partsAverage() : null,
         load: {

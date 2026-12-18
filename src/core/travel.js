@@ -3,7 +3,7 @@
 // arrival pose from the link table, and the one save that writes the
 // target region's session and the map choice before the page reloads.
 // Pure: runs in node tests (no DOM, no three.js).
-import { REGIONS, regionFor, inRegion, regionsAt, DEFAULT_REGION, CORE_REGION } from '../world/regions.js';
+import { REGIONS, regionFor, inRegion, regionsAt, DEFAULT_REGION, CORE_REGION, isLaunchMap } from '../world/regions.js';
 import { ADVENTURE_DEFS } from '../world/adventures.js';
 import { GARAGE_DEFS } from '../world/garages.js';
 import { MIAMI_SPOTS } from '../world/miami-spots.js';
@@ -19,6 +19,26 @@ export const PICKER = [
   ...REGIONS.map((r) => ({ id: r.id, name: r.name })),
   { id: ISLAND, name: ISLAND_NAME },
 ];
+
+// The maps a picker offers while `current` is played: on a launch map
+// only the launch maps (docs/SOUTH_BEACH_LAUNCH.md 1); on a development
+// map (?map=) every map, as before.
+export function pickerFor(current) {
+  return isLaunchMap(current) ? PICKER.filter((p) => isLaunchMap(p.id)) : PICKER;
+}
+// Whether a Map choice or Travel list has anything to offer: more than one
+// map (regionsOnly: the classic island left out). At launch: false, so the
+// title's Map button, the Settings Map row and every Travel entry hide.
+export function canChooseMap(current, regionsOnly = false) {
+  let n = 0;
+  for (const p of pickerFor(current)) if (!(regionsOnly && p.id === ISLAND)) n++;
+  return n > 1;
+}
+// Whether travel from `from` to `to` is open: never from a launch map to a
+// map that is not open at launch.
+export function travelAllowed(from, to) {
+  return !(isLaunchMap(from) && !isLaunchMap(to));
+}
 
 // The picker's name for a map id ('' for anything else; the whole box shows as Miami).
 export function mapName(id) {

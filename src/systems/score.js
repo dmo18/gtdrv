@@ -47,9 +47,13 @@ export const STREAK_TIME = 3;
 export const RACE_POINTS = { gold: 3000, silver: 2000, bronze: 1000, finished: 500 };
 
 // Points for finishing a race or course: the placement plus a bonus for
-// a new best time.
-export function racePoints(medal, newBest) {
-  return (RACE_POINTS[medal] || RACE_POINTS.finished) + (newBest ? POINTS.raceBestTime : 0);
+// a new best time. `fresh`: a medal pays in full the first time it is won
+// on that course (a higher medal than before); a repeat of a medal already
+// held pays what finishing pays (docs/ECONOMY.md: the 39 s boat sprint paid
+// its 3000 gold every run, about 8 times typical play).
+export function racePoints(medal, newBest, fresh = true) {
+  const base = RACE_POINTS[medal] && fresh ? RACE_POINTS[medal] : RACE_POINTS.finished;
+  return base + (newBest ? POINTS.raceBestTime : 0);
 }
 
 const AIR_MIN = 0.5; // s of airtime before it scores

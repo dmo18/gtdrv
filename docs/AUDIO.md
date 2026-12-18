@@ -51,7 +51,8 @@ master -> phone bass helper: low-pass 140 Hz -> harmonic curve ->
           band 170..750 Hz -> 0.32 -> compressor
 ```
 
-- The context is created with `latencyHint: 'interactive'` at the
+- The context is created with `latencyHint` 'balanced' (0.05 s on
+  Android, see "Lock-ups" below) at the
   device's own rate (44.1 or 48 kHz; buffers are made at 12, 11.025 or
   22.05 kHz and resampled by the browser as they play; the impulse
   response is built at the context rate).
@@ -191,14 +192,44 @@ siren; a wall in between closes their low-pass.
 
 ## Radio (src/audio/radioplayer.js, radio.js, radiosounds.js, core/radio.js)
 
-In a car or boat the phone's Radio app or Settings, "Car radio", chooses
-between Off,
-**Brisa Caliente**, **Neon Causeway**, **Sandbar Lounge** and **Gullspeak**
-(station names are invented). On foot, or in a plane, tank or helicopter,
-the station stops and the background score returns. Everything is
-generated from the seeded rng; no audio files, no network.
+In a car or boat RADIO (in the MORE fan) opens a station picker
+(`src/ui/radiopicker.js`, D 2026-12-18): one tap on a station or on Radio
+off chooses and closes it; it closes by itself after 6 s and the game keeps
+running (proof: `npm run seen -- radiopick`). The phone's Radio app and
+Settings, "Car radio", also choose between Off, **Coral Steel 101.7**, **Brisa Caliente 94.3**, **Isla Riddim
+88.5**, **Neon Causeway 105.9**, **Sandbar Lounge 92.1** and **Gullspeak
+1340 AM** (names and frequencies are invented). On foot, or in a plane,
+tank or helicopter, the station stops and the background score returns.
+**In a car or boat the radio is the only music: with the radio off there is
+none** (since 0.58.40, D: "radio off still plays music"; before, the
+background score came back whenever the station was off). A save that never
+chose a station starts on Coral Steel (`FIRST_STATION`, `initialStation`
+in core/radio.js); a saved "off" stays off. Everything is generated from
+the seeded rng; no audio files, no network.
 
-Since D6 the three music stations are composed by `src/core/radioseq.js`
+**Florida and Caribbean set (after 0.58.40, D: "the radio should be Florida
+sounding and Caribbean sounding").** Coral Steel (calypso and soca, 112
+BPM: kick on every beat, cowbell on the off beats, strummed chords on a
+muted guitar chop, calypso bass, a steel pan lead), Isla Riddim (island
+reggae, 76 BPM: the one drop with kick and rim on three, the skank on two
+and four, an organ-like bubble on the keys, a deep bass), Brisa Caliente
+gains a cowbell, Sandbar Lounge's lead is now a steel pan. Five new
+samples (`r:pan`, `r:skank`, `r:bell`, `r:rim`, `r:static`); the dance pop
+and jazz composers (off the dial since D6) and their three samples were
+removed to make room, so the bank stays under 12.5 MB (12.49). Every track
+opens with its station ident (a four note figure on the station's own
+instrument and its slogan as a caption), and tuning in plays a 0.3 s burst
+of static. The talk station's lines are about Miami and the Florida
+weather.
+
+**Mix (levels.js `RADIO_MIX`).** While a station sounds in a car or boat
+the music bus steps up 5.1 dB (x1.8) and the ambience beds and their calls
+(birds, gulls, city, surf, wind) step back 6 dB (x0.5). In an approximate
+beach-road mix (bed gains of updateAmbience at 25 m/s, no engine) the radio
+went from 3 dB under the ambience to 8 dB over it. The soak runs the radio
+at full music volume: no clipping at the output.
+
+Since D6 the music stations are composed by `src/core/radioseq.js`
 (pure, tested in `test/radioseq.test.js`). Each station is a list of three
 named tracks; a track is composed once from its seed when its first bar is
 due and then played bar by bar, so it is the same music each time around.
@@ -494,6 +525,45 @@ clipped in any render, before or after. Unit tests: test/audio.test.js
 ("phone-check sounds", "master curves", "music composer stays in key").
 Still not heard by anyone: the next phone check is the judge.
 
+## Audio lab (0.58, .github/workflows/audio-lab.yml)
+
+Runs on every pull request that touches audio, and by hand (Actions,
+"Audio lab", with the soak length). Writes a compact report to the job
+summary and uploads `audio-lab` (report.md, JSON, logs, WAV samples).
+
+- `scripts/audio-lab.mjs` (node, deterministic, about 2 s): builds all
+  223 buffers; no silent, clipped, DC-offset or seamed buffer; every
+  sound name the code asks for (`bed`, `loopSrc`, `voices.raw`, `spot`)
+  exists; for each of the 8 engine characters a 6 s sweep rendered the
+  way the game plays it (idle, full throttle to redline, lift and coast),
+  pitch tracked by autocorrelation around the firing frequency: the pitch
+  ratio must match the rpm ratio within 25 % with no dips, full load
+  louder than idle and coast. Samples: `engine-<ch>-sweep.wav`,
+  `ambience-beach-day.wav`, `ambience-street-night.wav`, `events-sheet.wav`
+  (doors, starter, shifts, steps, impacts, chimes).
+- `scripts/audio-soak.mjs` (headless Chromium, real Web Audio): 40
+  vehicle switches across 8 crafts (each one audible, engine silent on
+  foot, looping sources flat: no leak); impact loudness grows with
+  strength; 10 hide and show cycles (suspends, resumes within about
+  20 ms, engine back); seeded gameplay soak (impacts, explosions, rewards,
+  horn, siren, craft changes): voice cap, no full-scale sample at the
+  output, live loops and JS heap flat, render cost; long-term level of
+  every radio station (40 s offline renders, two seeds) within 6 dB, and
+  a 12 s `radio-<station>.wav` each.
+- `scripts/audio-test.mjs`, the older 113-check harness, also runs here.
+  It had not run in CI and three checks had gone stale (pause no longer
+  suspends since 0.36.1; the sticky charge beep is quiet on purpose; a
+  few seconds on air caught station intros). Updated, 113 of 113 pass.
+- Found and fixed: the talk station sat 5 dB over the music stations
+  with peaks of 2.4 before the bus (trim 2.3, now 1.3: all seven stations
+  now -13.5 to -16 dB RMS).
+- Engine loops drift (src/audio/wander.js): about +-0.5 % pitch and
+  +-0.4 dB, smooth and seeded, so the 0.64 s loop never repeats exactly.
+  A downshift off throttle now has a softer, lower clunk and, on the
+  burble engines, a crackle.
+- The bank is 12.49 MB against the 12.5 MB limit: any new buffer needs a
+  saving elsewhere first.
+
 ## Still weak, honestly
 
 - Not heard. The phone bass helper and the overdrive could sound fizzy
@@ -502,8 +572,9 @@ Still not heard by anyone: the next phone check is the judge.
 - Engines are still one synthesis model with different parameters, not
   recordings; the V8 idle still has about 75 % of its power under
   100 Hz (by design, with harmonics added above).
-- No per-cylinder pitch wander inside a loop; loops still repeat every
-  0.64 s.
+- No per-cylinder pitch wander inside a loop; the 0.64 s loops now drift
+  slowly in pitch and level (0.58), which hides the repeat but does not
+  remove it.
 - Explosion body and tail are single samples pitch-shifted by size, so
   many explosions in a row sound related.
 - Music is a simple generated groove; it is original but plain.
@@ -512,3 +583,29 @@ Still not heard by anyone: the next phone check is the judge.
 - Occlusion is one ray per source, only for vehicle engines and the
   siren, not for gunshots or explosions.
 - Timing numbers come from a busy shared machine, not from the phone.
+
+## Lock-ups and chopping (0.58.45, D: "Sounds lock up and chop")
+
+Causes found in headless Chromium with an instrumented live build
+(sources, nodes and a webaudio trace while driving with Coral Steel on):
+- **Output buffer**: Chrome on Android makes `latencyHint: 'balanced'`
+  (and 'playback') a 20 ms buffer (`media/base/audio_latency.cc`), so a
+  game frame that squeezes the audio thread underruns it: stutter and
+  frozen sound on every bus. Android now asks for `ANDROID_LATENCY`
+  (0.05 s) in `systems/audio.js latencyHintFor`; `?audio=balanced` restores
+  the old buffer and `?audio=interactive` the smallest, for side-by-side
+  checks on a phone. Desktop keeps 'balanced'.
+- **Silent loops**: 36 looping sources ran while driving, about 16 of them
+  at zero gain (rain on a dry day, boat wash and buffet in a car, gravel,
+  squeal, scrape, cabin wind, crickets by day, the two siren loops with no
+  police near). Beds now go through `level(bed, v, now, tc)`, which parks
+  a bed's sources once it has wanted silence for 2 s (or 6 time constants)
+  and starts them again under the still-near-zero gain on the first wish
+  for sound. Driving: 36 to 20 loops; on foot: 6. Soak check 3b.
+- **Radio and score lookahead**: bars were scheduled 0.5 s ahead, so a
+  main-thread hold of half a second left the music silent and then
+  restarted the bar mid-phrase. `AHEAD` is now 1.5 s (at most two bars per
+  call); test: the same notes at the same times through a 1 s hold.
+- **Diagnostics**: `audio.health()` and the feedback report's `audio:` line
+  give the buffer asked for, base and output latency and, where Chrome
+  counts them (`AudioContext.playbackStats`), underrun events and time.

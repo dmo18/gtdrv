@@ -225,10 +225,10 @@ const FRAG_FLAKE = /* glsl */`
 #include <normal_fragment_maps>
 if (rwC < 1.5) {
   vec3 rwFc = floor(vObj * 360.0);
-  float rwK = 1.0 - smoothstep(3.0, 11.0, length(vViewPosition));
+  float rwK = 1.0 - smoothstep(2.0, 7.0, length(vViewPosition));
   if (rwK > 0.0) {
     vec3 rwJ = vec3(rwHash(rwFc), rwHash(rwFc + 7.31), rwHash(rwFc + 3.17)) - 0.5;
-    normal = normalize(normal + rwJ * 0.07 * rwK);
+    normal = normalize(normal + rwJ * 0.03 * rwK);
   }
 }
 `;
@@ -368,6 +368,7 @@ export function fadeMaterial(base, step) {
   const list = ud.rwFades || (ud.rwFades = new Array(FADE_STEPS).fill(null));
   const k = step < 1 ? 1 : step | 0;
   let m = list[k];
+  if (m) m.userData.rwUsed = fadeClock;
   if (!m) {
     const rw = ud.rw || {};
     // Material.clone copies userData through JSON: take it off for the copy.
@@ -375,12 +376,38 @@ export function fadeMaterial(base, step) {
     m = base.clone();
     base.userData = ud;
     m.userData = { rw: { ...rw, uFade: { value: k / FADE_STEPS } }, envScale: ud.envScale, rwFadeOf: base };
+    m.userData.rwUsed = fadeClock;
     patch(m, (ud.rwPatch & 1) !== 0, (ud.rwPatch & 2) !== 0);
     track(m);
     list[k] = m;
   }
   return m;
 }
+// Fade twins are only in use while a car fades (a level change, coming into
+// view, the hide distance), but each one stayed for good: after two hours
+// about 500 of the 1,000 vehicle materials were fade twins no mesh drew
+// (0.58 heap, debug.caches materialCensus). tickVehicleFades (graphics.js,
+// once a drawn frame with the frame's time) lets go of a twin not asked for
+// in FADE_KEEP s: asked for again, it is made again, the same.
+let fadeClock = 0, nextSweep = 0;
+export const FADE_KEEP = 10, FADE_SWEEP = 5;
+export function tickVehicleFades(dt = 1 / 60) {
+  fadeClock += dt > 0 && dt < 5 ? dt : 0;
+  if (fadeClock < nextSweep) return 0;
+  nextSweep = fadeClock + FADE_SWEEP;
+  let n = 0;
+  for (const m of envUsers) {
+    const ud = m.userData, base = ud.rwFadeOf;
+    if (!base || fadeClock - (ud.rwUsed || 0) < FADE_KEEP) continue;
+    const list = base.userData.rwFades;
+    if (list) { const i = list.indexOf(m); if (i >= 0) list[i] = null; }
+    envUsers.delete(m);
+    m.dispose();
+    n++;
+  }
+  return n;
+}
+
 // The material a mesh would have with no fade on it.
 export function fadeBase(mat) {
   return (mat && mat.userData.rwFadeOf) || mat;
@@ -412,6 +439,18 @@ function track(mat) {
 // Materials the registry holds (tests: a released car gives all of its back).
 export function trackedMaterialCount() {
   return envUsers.size;
+}
+
+// The registry by kind, and how many are on a mesh in `used` (a Set of the
+// materials the scene draws), for the soak's heap samples.
+export function materialCensus(used) {
+  const c = { total: envUsers.size, own: 0, fade: 0, shell: 0, other: 0, unused: 0, unusedOwn: 0, unusedFade: 0 };
+  for (const m of envUsers) {
+    const ud = m.userData;
+    if (ud.rwFadeOf) c.fade++; else if (ud.own) c.own++; else if (m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && ud.rw && !ud.rwFades) c.other++; else c.shell++;
+    if (used && !used.has(m)) { c.unused++; if (ud.own) c.unusedOwn++; if (ud.rwFadeOf) c.unusedFade++; }
+  }
+  return c;
 }
 
 // Use `tex` as the reflection map for all vehicle materials (null: fall

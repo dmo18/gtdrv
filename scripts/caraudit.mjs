@@ -25,7 +25,14 @@
 //
 //   node scripts/caraudit.mjs [--regions miami-beach,miami-downtown] [--km 10]
 //        [--every 150] [--json out.json] [--shots docs/preview/s2-before]
-//        [--spots spots.json] [--no-build]
+//        [--spots spots.json] [--no-build] [--collide]
+// --collide: the separate collision stress (0.58 second campaign). The audit
+// car is solid (no ghost), so its steady, never-braking drive rams the
+// traffic ahead, the way a careless player does. The normal audit keeps the
+// ghost car, so its counts stay the game's own placement; under --collide
+// sidewalk and curb cars are expected from the rams, and the result to read
+// is building, water and overlap (cars pushed through solid things), the
+// stars, a stalled clock and the step times.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,6 +47,7 @@ try {
 } catch {
   ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
 }
+const COLLIDE = process.argv.includes('--collide');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const REGIONS = arg('--regions', 'miami-beach,miami-downtown').split(',');
 const KM = +arg('--km', 10);
@@ -362,16 +370,22 @@ async function runRegion(page, base, region, spotsIn) {
   if (!specs) throw new Error('parked.carSpecs missing: the audit needs the lot car models by index');
   await page.evaluate(pageSetup);
   if (process.argv.includes('--probe')) await page.evaluate(() => { window.__caProbe = 1; });
+  if (process.argv.includes('--collide')) await page.evaluate(() => { window.__caCollide = 1; });
   await page.evaluate((path) => {
     const g = window.__rw, p = g.player;
     let v = p.vehicle;
     if (!v || v.kind !== 'car') { if (v) { v.driver = null; p.vehicle = null; g.setPlayerMode('foot'); } v = g.debug.spawnCar('sedan', path[0], path[1], 0); g.enterVehicle(v); }
+    // The audit car passes through the other cars (game.js pair loop): moved at a steady speed
+    // it never brakes, and its rams put traffic on the curb and set off police chases that the
+    // audit then counted as the game's own placement (Ocean Drive (4953,-117), (4943,-66)).
+    v.ghost = !window.__caCollide;
     window.__caPath = path;
     window.__caAt = { i: 0, f: 0 };
   }, path);
   const drive = (metres) => page.evaluate(([m, sp]) => {
     const g = window.__rw, v = g.player.vehicle, P = window.__caPath, A = window.__caAt, N = P.length / 2;
     let left = m, k = 0;
+    const W = (window.__caSteps = window.__caSteps || { n: 0, sum: 0, worst: 0, over16: 0, stalls: 0 });
     while (left > 0 && A.i < N - 1) {
       let step = sp / 60;
       left -= step;
@@ -384,7 +398,13 @@ async function runRegion(page, base, region, spotsIn) {
       const dx = P[2 * i + 2] - P[2 * i], dz = P[2 * i + 3] - P[2 * i + 1], h = Math.atan2(dz, dx);
       v.x = v.px = P[2 * i] + dx * A.f; v.z = v.pz = P[2 * i + 1] + dz * A.f;
       v.heading = v.pheading = h; v.vx = Math.cos(h) * sp; v.vz = Math.sin(h) * sp; v.speed = sp;
+      const t0 = performance.now(), gt = g.time;
       g.step(1 / 60);
+      const ms = performance.now() - t0;
+      W.n++; W.sum += ms; if (ms > W.worst) W.worst = ms; if (ms > 16) W.over16++;
+      if (!(g.time > gt)) W.stalls++;
+      const pol = g.police;
+      if (pol && pol.stars > (window.__caStars || 0)) window.__caStars = pol.stars;
       if (++k % 15 === 0) g.draw(1, 15 / 60);
     }
     return A.i >= N - 2;
@@ -411,6 +431,11 @@ async function runRegion(page, base, region, spotsIn) {
     if (++n % 10 === 0) log(`${region}: ${n} samples (s: drive ${T.drive / 1000 | 0}, settle ${T.settle / 1000 | 0}, sample ${T.sample / 1000 | 0})`);
   }
   const sum = await page.evaluate(() => window.__caSummary());
+  sum.maxStars = await page.evaluate(() => window.__caStars || 0);
+  sum.collide = process.argv.includes('--collide');
+  sum.steps = await page.evaluate(() => { const W = window.__caSteps || { n: 0, sum: 0, worst: 0, over16: 0, stalls: 0 }; return { n: W.n, meanMs: +(W.sum / Math.max(1, W.n)).toFixed(2), worstMs: +W.worst.toFixed(1), over16: W.over16, stalls: W.stalls, vehicles: window.__rw.vehicles.length }; });
+  log(`${region}: steps ${JSON.stringify(sum.steps)}`);
+  log(`${region}: most wanted stars during the drive: ${sum.maxStars}`);
   sum.km = +km.toFixed(2);
   // ---- pictures of the worst spots ----
   const shots = [];
@@ -466,12 +491,16 @@ for (const region of REGIONS) {
   const keys = Object.keys(r.bad).sort();
   if (!keys.length) console.log('  no car out of place');
   for (const k of keys) console.log(`  ${k.padEnd(22)} ${String(r.bad[k]).padStart(4)}  e.g. ${r.examples[k].slice(0, 3).map((e) => `(${e.x}, ${e.z}) ${e.spec} ${e.mid}`).join('; ')}`);
-  for (const k of keys) if (/^(sidewalk|median|building|water)\|/.test(k)) fail += r.bad[k];
+  // Under --collide the rams put cars on curbs and sidewalks by design: only
+  // cars pushed into buildings or the water, or a stalled clock, fail it.
+  const failCls = COLLIDE ? /^(building|water)\|/ : /^(sidewalk|median|building|water)\|/;
+  for (const k of keys) if (failCls.test(k)) fail += r.bad[k];
+  if (COLLIDE && r.steps && r.steps.stalls) fail += r.steps.stalls;
   for (const s of r.shots) console.log(`  shot ${s.file}: ${s.cls} ${s.src} (${s.x}, ${s.z})`);
 }
 if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out.map((r) => ({ ...r, worst: r.worst.slice(0, 40) })), null, 1));
 console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors');
-console.log(`cars on sidewalks, medians, in buildings or water: ${fail}`);
+console.log(COLLIDE ? `cars in buildings or water, stalled steps (solid audit car): ${fail}` : `cars on sidewalks, medians, in buildings or water: ${fail}`);
 await browser.close();
 server.close();
 process.exit(errors.length || fail ? 1 : 0);

@@ -11,18 +11,21 @@ import { volumeFromSettings } from '../audio/levels.js';
 import { nextStation, stationInfo } from '../core/radio.js';
 import { SECRET_DEFS, GARAGE_NAME } from '../world/secrets.js';
 import { fillMapPicker, switchMap } from './mappicker.js';
-import { mapName, pickerCurrent } from '../core/travel.js';
+import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
+import { isLaunchMap } from '../world/regions.js';
 import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, STORY_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
+import { ownedGuns, bonusOffered } from './offers.js';
+import { hubColumns } from '../core/menuhub.js';
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -84,7 +87,7 @@ const CSS = `
 }
 .rw-menu-btn.rw-menu-primary:active { background: var(--rw-accent-hi); }
 .rw-menu-btn.rw-menu-danger { background: var(--ui-bad); color: #fff; box-shadow: none; }
-.rw-menu-btn:disabled { opacity: 0.5; cursor: default; }
+.rw-menu-btn:disabled { opacity: 0.45; cursor: default; } /* the one disabled look, as .rw-ui-btn */
 .rw-menu button:focus-visible, .rw-menu input:focus-visible { outline: 1px solid rgba(255,210,181,0.85); outline-offset: 2px; }
 .rw-menu-main {
   flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -211,7 +214,7 @@ const CSS = `
 .rw-menu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .rw-menu-stat { padding: 5px 10px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); min-height: 56px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
 .rw-menu-stat b { display: block; font-size: 20px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-.rw-menu-stat span { font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-menu-stat span { display: block; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; } /* wraps: a cut label hid what the number counts (ui-sweep) */
 @media (max-width: 700px) { .rw-menu-stat { padding: 5px 8px; } .rw-menu-stat b { font-size: 18px; } }
 .rw-menu ul { margin: 0 0 10px; padding-left: 24px; }
 .rw-menu li { margin-bottom: 6px; font-size: 16px; line-height: 1.4; }
@@ -224,7 +227,7 @@ const CSS = `
 .rw-menu-hubrow > .rw-menu-cam { box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-menu-hubrow > .rw-menu-cam svg { width: 20px; height: 20px; stroke-width: 1.7; color: var(--ui-teal); }
 @media (max-width: 800px) { .rw-menu-hubrow > .rw-menu-cam { padding: 0 12px; } }
-.rw-menu-hub .rw-menu-primary { height: 52px; font-size: var(--ui-t-lead); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--ui-r-card);
+.rw-menu-hub .rw-menu-primary { height: 52px; font-size: var(--ui-t-lead); font-weight: 700; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--ui-r-card);
   box-shadow: 0 6px 18px rgba(255,110,80,0.22); }
 .rw-menu-hub .rw-menu-primary svg { width: 16px; height: 16px; fill: currentColor; stroke-width: 1.5; }
 .rw-menu-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -237,6 +240,8 @@ const CSS = `
 .rw-menu-tile svg { grid-row: 1; grid-column: 1; width: 20px; height: 20px; stroke-width: 1.7; align-self: center; color: var(--ui-teal); }
 .rw-menu-tile b { grid-row: 1; grid-column: 2; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rw-menu-tile span { grid-row: 2; grid-column: 1 / -1; font-size: 16px; font-weight: 500; color: var(--rw-dim); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* narrow phones (568 to 640 wide): three tiles a row leave about 110 px, so names and lines step down a size instead of being cut (ui-sweep) */
+@media (max-width: 640px) { .rw-menu-tile b, .rw-menu-tile span { font-size: 14px; letter-spacing: 0; } .rw-menu-see .rw-menu-title { white-space: normal; font-size: 17px; line-height: 1.1; } }
 .rw-menu-tile[data-new="true"]::after { content: ""; position: absolute; right: 10px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--rw-accent-hi); box-shadow: 0 0 8px rgba(255,166,92,0.8); }
 .rw-menu-tile[data-key="true"] { background: rgba(255,143,107,0.08); box-shadow: inset 0 0 0 1px rgba(255,143,107,0.32); }
 .rw-menu-tile[data-key="true"] svg { color: var(--rw-accent-hi); }
@@ -253,7 +258,7 @@ const CSS = `
   .rw-menu .rw-menu-sounds { margin-bottom: 8px; row-gap: 2px; }
   .rw-menu-sounds li > div { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
   .rw-menu-sounds b { flex: 0 0 auto; }
-  .rw-menu-sounds span.rw-menu-note { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rw-menu-sounds span.rw-menu-note { min-width: 0; overflow-wrap: anywhere; } /* wraps rather than cut (ui-sweep) */
   .rw-lp-card { min-height: 60px; padding-top: 6px; padding-bottom: 6px; }
 }
 .rw-menu-stores .rw-ui-btn { min-width: 104px; }
@@ -263,8 +268,8 @@ const CSS = `
 }
 .rw-menu-hint svg { width: 22px; height: 22px; color: var(--ui-teal); }
 .rw-lp-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 2px 6px 2px 14px; margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--rw-fill); }
-.rw-lp-row > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.rw-lp-row > i { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--rw-dim); }
+.rw-lp-row > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; font-weight: 600; }
+.rw-lp-row > i { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; text-align: right; font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--rw-dim); } /* event names and targets wrap, not cut (ui-sweep 568x320) */
 .rw-lp-row .rw-menu-btn { flex: 0 0 auto; min-width: 84px; min-height: 48px; }
 .rw-lp-medal { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; background: rgba(255,255,255,0.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
 .rw-lp-gold { background: #ffd34d; } .rw-lp-silver { background: #d4dbe2; } .rw-lp-bronze { background: #c98a52; }
@@ -295,7 +300,7 @@ const CSS = `
 .rw-menu.rw-menu-see .rw-menu-main { margin-left: auto; flex: 0 0 min(48%, 400px); }
 .rw-menu.rw-menu-see .rw-menu-points { display: none; }
 .rw-menu.rw-menu-see .rw-menu-head .rw-menu-btn { min-width: 84px; height: 48px; }
-.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; }
+.rw-menu.rw-menu-see .rw-menu-title { font-size: 18px; white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 .rw-menu-steer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 10px; }
 .rw-menu-btn.rw-menu-choice {
   min-height: 72px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
@@ -379,6 +384,33 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
   .rw-menu-hub .rw-menu-primary { height: 48px; }
   .rw-menu-tile { min-height: 60px; }
 }
+/* The reworked menu (settings.newMenu, the default since the owner approved it 2026-12-18; false = classic): no side rail; Back first in the head;
+   the hub is one top row and three labeled columns of one-line rows (core/menuhub.js). */
+.rw-menu-headback, .rw-menu-hubhead { display: none; }
+.rw-menu-v2 .rw-menu-side { display: none; }
+.rw-menu-v2 .rw-menu-head { padding-left: 8px; }
+.rw-menu-v2 .rw-menu-headback { display: flex; }
+.rw-menu-v2 .rw-menu-groups { margin-left: 0; }
+.rw-menu-v2 .rw-menu-hubhead { display: flex; gap: 4px; flex: 0 0 auto; }
+.rw-menu-headback, .rw-menu-headbtn { align-items: center; gap: 8px; padding: 0 14px; }
+.rw-menu-headbtn { display: flex; }
+.rw-menu-headback svg, .rw-menu-headbtn svg { width: 20px; height: 20px; stroke-width: 1.8; color: var(--ui-teal); }
+.rw-menu-v2 .rw-menu-head > .rw-menu-title { padding-left: 12px; }
+.rw-menu-v2 .rw-menu-headback + .rw-menu-title { padding-left: 0; }
+.rw-hub2.rw-menu-hub { gap: 10px; }
+.rw-hub2-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.rw-hub2-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rw-hub2-label { margin: 0 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-teal); }
+.rw-hub2 .rw-menu-tile, .rw-hub2 .rw-menu-tile:active { transform: none; }
+.rw-hub2 .rw-menu-tile { min-height: 48px; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 10px; align-items: center; padding: 0 12px; }
+.rw-hub2 .rw-menu-tile b { grid-column: 2; }
+.rw-hub2 .rw-menu-tile span { grid-row: 1; grid-column: 3; font-size: 15px; justify-self: end; }
+.rw-hub2 .rw-menu-tile span:empty { display: none; }
+.rw-hub2 .rw-menu-tile:active { background: rgba(255,255,255,0.12); }
+.rw-hub2 .rw-menu-tile[data-new="true"]::after { top: 6px; right: 6px; }
+.rw-hub2 .rw-menu-tile[data-role="quitmission"] { box-shadow: inset 0 0 0 1px rgba(255,107,107,0.5); }
+@media (max-width: 700px) { .rw-hub2 .rw-menu-tile { padding: 0 8px; column-gap: 8px; } .rw-hub2 .rw-menu-tile b { font-size: 15px; letter-spacing: 0; } .rw-hub2 .rw-menu-tile span { font-size: 14px; } .rw-menu-headbtn > span { display: none; } }
+@media (max-height: 380px) { .rw-hub2.rw-menu-hub { gap: 6px; padding-top: 8px; } .rw-hub2 .rw-menu-primary { height: 48px; } .rw-hub2-col { gap: 4px; } }
 `;
 
 const TABS = [['resume', 'Resume'], ['stats', 'Stats'], ['settings', 'Settings'], ['help', 'Help']];
@@ -391,6 +423,9 @@ const STEER_CHOICES = [
 ];
 // Small line icons (24 by 24, 2 px stroke), static markup only.
 const ICON = {
+  fuel: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 8h6"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  ammo: '<rect x="5" y="9" width="4" height="12" rx="1"/><rect x="15" y="9" width="4" height="12" rx="1"/><path d="M5 9l2-5 2 5M15 9l2-5 2 5M11 21V12h2v9"/>',
+  bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   resume: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stats: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -399,6 +434,7 @@ const ICON = {
   adventures: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>',
   garages: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  jobs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>',
   travel: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   shop: '<path d="M3 8h17v4h-7l-1 3H8l1-3H3zM7 15l-1 5"/>',
   stores: '<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',
@@ -409,6 +445,9 @@ const ICON = {
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   replay: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>',
+  respawn: '<circle cx="12" cy="6" r="2.5"/><path d="M12 9v5M8 21l4-7 4 7M6 13a6 6 0 0 0 12 0"/>',
+  quitmission: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
 };
 const icon = (name) => (ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>' : '');
 const h = (tag, cls, text) => {
@@ -485,7 +524,27 @@ export function createMenu(root, game, economy) {
   accessBtn.setAttribute('aria-label', 'Accessibility settings');
   accessBtn.dataset.role = 'access';
   accessBtn.addEventListener('click', () => go('access'));
-  head.append(title, groupBar, accessBtn, pointsEl);
+  // The reworked menu (settings.newMenu, default on, approved by the owner 2026-12-18): no side rail. Back sits
+  // first in the head on every screen but the hub; the hub's head holds Settings and Help instead.
+  const headBack = h('button', 'rw-menu-btn rw-menu-headback');
+  headBack.type = 'button';
+  headBack.dataset.role = 'head-back';
+  headBack.innerHTML = icon('back');
+  headBack.appendChild(h('span', '', 'Back'));
+  headBack.setAttribute('aria-label', 'Back');
+  headBack.addEventListener('click', () => goBack());
+  const hubHead = h('span', 'rw-menu-hubhead');
+  for (const [id, label] of [['feedback', 'Report'], ['settings', 'Settings'], ['help', 'Help']]) {
+    const b = h('button', 'rw-menu-btn rw-menu-headbtn');
+    b.type = 'button';
+    b.dataset.role = 'head-' + id;
+    b.innerHTML = icon(id);
+    b.appendChild(h('span', '', label));
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => go(id));
+    hubHead.appendChild(b);
+  }
+  head.append(headBack, title, groupBar, accessBtn, pointsEl, hubHead);
   const body = h('div', 'rw-menu-body');
   body.tabIndex = -1;
   main.append(head, body);
@@ -532,6 +591,15 @@ export function createMenu(root, game, economy) {
   const screens = new Map(); // registered screens: id -> { id, title, render }
 
   const settings = () => game.progress.settings;
+  // ?newmenu=0 in the address switches back to the classic menu, ?newmenu (or =1) to the reworked one.
+  try {
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('newmenu') : null;
+    if (q !== null && game.progress && game.progress.settings) {
+      if (q === '0') game.progress.settings.newMenu = false;
+      else delete game.progress.settings.newMenu;
+    }
+  } catch { /* no location (tests) */ }
+  if (game.touch && game.touch.setCompact && game.progress && game.progress.settings) game.touch.setCompact(game.progress.settings.newMenu !== false);
   function applySettings() {
     // Time of day: a fixed time locks the clock; live resumes the cycle.
     const st = settings();
@@ -553,6 +621,8 @@ export function createMenu(root, game, economy) {
     if (game.touch && game.touch.setSteering) game.touch.setSteering(s.steering, s.steerSensitivity);
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
+    if (game.touch && game.touch.setCompact) game.touch.setCompact(s.newMenu !== false);
+    if (game.touch && game.touch.setOpacity) game.touch.setOpacity(Number.isFinite(s.controlOpacity) ? s.controlOpacity : 1);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     if (game.hud && game.hud.setStreetLabel) game.hud.setStreetLabel(s.streetLabel !== false);
     if (game.quality !== s.quality) {
@@ -617,6 +687,12 @@ export function createMenu(root, game, economy) {
   };
 
   // ---------- Resume (the hub) ----------
+  const gunsTmp = [];
+  function ammoSub() {
+    let have = 0, max = 0;
+    for (const id of gunsTmp) { const v = game.ammo.view(id); have += v.rounds; max += v.max; }
+    return max > 0 && have >= max ? 'Full' : 'Refill';
+  }
   const storePins = () => (game.interiors && game.interiors.pins ? game.interiors.pins : []);
   const flagged = (k) => game.progress.medals['hint_' + k] === 'bronze';
   const flag = (k) => { if (!flagged(k)) { game.progress.medals['hint_' + k] = 'bronze'; game.events.emit('progress'); } };
@@ -625,8 +701,18 @@ export function createMenu(root, game, economy) {
     // The map system opens on the map button (systems/mapui.js).
     if (game.input && game.input.press) { game.input.press('map'); game.input.release('map'); }
   }
+  // The reworked hub (core/menuhub.js): the same entries, sorted into three labeled columns.
+  const hubOn = () => settings().newMenu !== false;
+  const hubTmp = new Map();
+  const hubCols = [];
+  function respawnNow() {
+    close();
+    if (game.input && game.input.press) { game.input.press('respawn'); game.input.release('respawn'); }
+  }
   function renderResume() {
-    const box = h('div', 'rw-menu-hub');
+    const v2 = hubOn();
+    hubTmp.clear();
+    const box = h('div', 'rw-menu-hub' + (v2 ? ' rw-hub2' : ''));
     const r = button('', 'rw-menu-primary', close, 'Resume game');
     r.innerHTML = icon('resume');
     r.appendChild(h('span', '', 'Resume'));
@@ -643,13 +729,25 @@ export function createMenu(root, game, economy) {
         row.appendChild(b);
         return b;
       };
+      if (v2) cam('map', 'Map', 'Map and GPS', openMap);
       if (game.photoMode) cam('photo', 'Photo', 'Photo mode', () => game.photoMode.open());
-      if (game.replay) {
+      // Reworked hub: Replay only once there is something to replay (no grayed-out button).
+      if (game.replay && !(v2 && !(game.replay.seconds >= 1))) {
         const rb = cam('replay', 'Replay', 'Replay the last 20 seconds', () => game.replay.open());
         if (!(game.replay.seconds >= 1)) { rb.disabled = true; rb.setAttribute('aria-label', 'Replay: nothing recorded yet'); }
       }
       box.appendChild(row);
     } else box.appendChild(r);
+    if (v2 && !(game.photoMode || game.replay)) {
+      const row = h('div', 'rw-menu-hubrow');
+      row.appendChild(r);
+      const b = button('', 'rw-menu-cam', openMap, 'Map and GPS');
+      b.dataset.role = 'map';
+      b.innerHTML = icon('map');
+      b.appendChild(h('span', '', 'Map'));
+      row.appendChild(b);
+      box.appendChild(row);
+    }
     const tiles = h('div', 'rw-menu-tiles');
     const ex = game.explore && game.explore.counts ? game.explore.counts() : null;
     const miami = !!(game.city && game.city.map);
@@ -658,12 +756,20 @@ export function createMenu(root, game, economy) {
       b.dataset.role = role;
       if (key) b.dataset.key = 'true';
       b.innerHTML = icon(role);
-      b.append(h('b', '', name), h('span', '', sub));
-      tiles.appendChild(b);
+      // Reworked hub: one-line rows, so a long status stays in the spoken label only.
+      b.append(h('b', '', name), h('span', '', v2 && sub && sub.length > 12 ? '' : sub));
+      if (v2) hubTmp.set(role, b);
+      else tiles.appendChild(b);
       return b;
     };
-    // Where to go first: the map and the stores, then the rest.
-    tile('map', 'Map', 'Set your GPS', openMap, true);
+    // Where to go first: the map and the stores, then the rest (the reworked hub has Map in its top row).
+    if (!v2) tile('map', 'Map', 'Set your GPS', openMap, true);
+    // Jobs (owner 2026-12-18: the phone is gone): contacts, odd jobs and stores, GPS or START each
+    // (systems/phone.js, the Jobs panel). The menu closes and the panel opens over the game.
+    if (game.phone && game.phone.open) {
+      const nj = game.phone.jobs ? game.phone.jobs().length : 0;
+      tile('jobs', 'Jobs', nj ? nj + ' nearby' : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
+    }
     // The last story result in full (QA report 0.48.2): while driving it was only the compact medal.
     const lr = game.story && game.story.lastResult;
     if (lr && lr.lines) {
@@ -674,32 +780,51 @@ export function createMenu(root, game, economy) {
     if (game.story && game.story.active) tile('quitmission', 'Quit mission', 'No result, play it later', () => { game.story.quit(); close(); });
     const pins = storePins();
     if (pins.length || (game.wallet && game.wallet.openShop)) {
-      const st = tile('stores', 'Stores', pins.length ? pins.length + ' on the map' : 'Weapons', () => go('stores'), true);
+      const st = tile('stores', 'Stores', pins.length ? pins.length + (v2 ? '' : ' on the map') : (v2 ? '' : 'Weapons'), () => go('stores'), true);
       if (!flagged('stores')) st.dataset.new = 'true';
     }
-    if (game.city && game.city.region && game.session && game.session.travelTo) tile('travel', 'Travel', 'Other areas', () => go('travel'));
+    if (game.city && game.city.region && game.session && game.session.travelTo && canChooseMap(currentMap(), true)) tile('travel', 'Travel', 'Other areas', () => go('travel'));
     // The first two belong to Miami (the classic island has no garages or adventures).
-    if (miami && ex && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
-    if (miami && ex && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
+    if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + (v2 ? '%' : ' percent'), () => go('fuel'));
+    // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
+    if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
+    if (screens.has('bonus') && bonusOffered(game)) tile('bonus', 'Bonus', '+' + num(game.bonus.points) + ' pts', () => go('bonus'));
+    if (miami && ex && ex.garagesTotal > 0 && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
+    if (miami && ex && ex.adventuresTotal > 0 && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
     // The buy panel opens over the paused menu (systems/wallet.js); CLOSE comes back here.
-    if (game.wallet && game.wallet.openShop) tile('shop', 'Weapons', game.wallet.ownedWeapons() + ' / ' + game.wallet.weaponCount + ' owned', () => game.wallet.openShop());
+    if (game.wallet && game.wallet.openShop) tile('shop', 'Weapons', game.wallet.ownedWeapons() + ' / ' + game.wallet.weaponCount + (v2 ? '' : ' owned'), () => game.wallet.openShop());
     // The loop (docs/LOOP.md): events and records, the Daily Three, the looks, the intro.
     const se = game.streetEvents;
     if (se && se.list.length) {
       const mc = medalCounts(loopOf(game.progress), se.slug);
-      tile('records', 'Records', mc.any + ' / ' + se.list.length + ' medals', () => go('records'));
+      tile('records', 'Records', mc.any + ' / ' + se.list.length + (v2 ? '' : ' medals'), () => go('records'));
     }
     if (game.daily && game.daily.refresh) game.daily.refresh();
-    if (game.daily && game.daily.picks.length) tile('daily', 'Daily Three', game.daily.doneCount + ' / 3 today', () => go('daily'));
+    if (game.daily && game.daily.picks.length) tile('daily', 'Daily Three', game.daily.doneCount + ' / 3' + (v2 ? '' : ' today'), () => go('daily'));
     if (game.custom) tile('customize', 'Customize', 'Paint and wheels', () => go('customize'));
     const tut = game.tutorial;
-    if (tut && se && se.list.length) {
+    // The reworked hub moves the intro to Settings > Game (rare) and adds Stats and Respawn (out of MORE).
+    if (v2) {
+      tile('stats', 'Stats', '', () => go('stats'));
+      tile('respawn', 'Respawn', '', respawnNow);
+    } else if (tut && se && se.list.length) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });
     }
     const count = game.flight?.flags?.length || 0;
-    tile('feedback', 'Report', count + (count === 1 ? ' flag' : ' flags') + ' this run', () => go('feedback'));
-    box.appendChild(tiles);
+    if (!v2) tile('feedback', 'Report', count + (count === 1 ? ' flag' : ' flags') + ' this run', () => go('feedback'));
+    if (v2) {
+      const cols = h('div', 'rw-hub2-cols');
+      for (const c of hubColumns(hubTmp.keys(), hubCols)) {
+        const col = h('section', 'rw-hub2-col');
+        col.dataset.col = c.id;
+        col.appendChild(h('h3', 'rw-hub2-label', c.label));
+        for (const id of c.ids) col.appendChild(hubTmp.get(id));
+        cols.appendChild(col);
+      }
+      box.appendChild(cols);
+      hubTmp.clear();
+    } else box.appendChild(tiles);
     body.appendChild(box);
   }
   const markBtn = createMarkButton(root, game);
@@ -734,7 +859,7 @@ export function createMenu(root, game, economy) {
       const b = h('button', 'rw-ui-btn rw-ui-primary');
       b.type = 'button';
       b.innerHTML = uiIcon('route');
-      b.appendChild(h('span', '', 'ROUTE'));
+      b.appendChild(h('span', '', 'Route'));
       b.setAttribute('aria-label', 'Route to ' + row.name + ', ' + row.distance);
       b.dataset.role = 'store-route';
       b.addEventListener('click', () => routeStore(row));
@@ -747,7 +872,7 @@ export function createMenu(root, game, economy) {
       dot.innerHTML = uiIcon('gun');
       const text = h('div');
       text.append(h('b', '', 'Weapons, right now'), h('small', '', game.wallet.ownedWeapons() + ' of ' + game.wallet.weaponCount + ' owned'));
-      const b = h('button', 'rw-ui-btn', 'BUY');
+      const b = h('button', 'rw-ui-btn', 'Buy');
       b.type = 'button';
       b.setAttribute('aria-label', 'Buy weapons now');
       b.dataset.role = 'stores-weapons';
@@ -793,10 +918,14 @@ export function createMenu(root, game, economy) {
     // Hidden spots: a found one shows its name.
     const foundIds = p.secrets && Array.isArray(p.secrets.found) ? p.secrets.found : [];
     const names = SECRET_DEFS.filter((d) => foundIds.includes(d.id)).map((d) => d.name);
-    const line = h('p', '', 'Secrets ' + foundIds.length + ' / ' + SECRET_DEFS.length + (names.length ? ': ' + names.join(', ') : ''));
+    // At launch (one map) the line counts only the secrets this map holds, and hides when it holds none.
+    const here = isLaunchMap(currentMap()) && game.city ? (game.city.secretSpots || []).map((s) => s.id) : null;
+    const secFound = here ? foundIds.filter((id) => here.includes(id)).length : foundIds.length;
+    const secTotal = here ? here.length : SECRET_DEFS.length;
+    const line = h('p', '', 'Secrets ' + secFound + ' / ' + secTotal + (names.length ? ': ' + names.join(', ') : ''));
     line.dataset.role = 'secrets';
-    body.appendChild(line);
-    if (foundIds.length >= SECRET_DEFS.length) body.appendChild(h('p', 'rw-menu-dim', GARAGE_NAME + ' unlocked: look for the lock-up garage on the map.'));
+    if (secTotal > 0) body.appendChild(line);
+    if (!here && foundIds.length >= SECRET_DEFS.length) body.appendChild(h('p', 'rw-menu-dim', GARAGE_NAME + ' unlocked: look for the lock-up garage on the map.'));
     // Hidden spots on the Miami maps (world/hiddenspots.js): listed only once one is found.
     const hs = game.hiddenSpots && game.hiddenSpots.names ? game.hiddenSpots.names() : [];
     if (hs.length) {
@@ -909,6 +1038,19 @@ export function createMenu(root, game, economy) {
       body.appendChild(goRow('Handling lab', PRESET_LABELS[validPreset(s.handlingPreset)], 'handlinglab', 'handlinglab'));
       body.appendChild(toggleRow('Left-handed', 'leftHanded'));
       body.appendChild(toggleRow('Invert flying stick', 'invertPitch'));
+      // Button opacity: how see-through the on-screen controls are while untouched (a held one shows in full).
+      body.appendChild(sliderRow('Button opacity', 'controlOpacity', {
+        min: 40, max: 100, step: 5, dflt: 1, toUi: (v) => Math.round(v * 100),
+        fromUi: (v) => Math.max(0.4, Math.min(1, v / 100)), text: (v) => v + '%',
+      }));
+      // Restore: steering, sensitivity, hands, stick, opacity and HUD size back to the defaults, with the
+      // menu's one confirm pattern (Restore, then a red "Yes, restore" beside Cancel).
+      body.appendChild(confirmRow('Restore', 'Yes, restore', () => {
+        const st = settings();
+        st.steering = 'wheel'; st.steerSensitivity = 1; st.leftHanded = false; st.invertPitch = false; st.hudSize = DEFAULT_HUD_SIZE; st.hud = 'minimal';
+        delete st.controlOpacity;
+        commit(); render();
+      }, { id: 'restoreControls', role: 'restoreControls', text: 'Control defaults' }));
     } else if (group === 'sound') {
       if (typeof s.muteAll !== 'boolean') s.muteAll = false;
       // The old music on/off switch is gone: the Music slider at 0 is off.
@@ -941,10 +1083,25 @@ export function createMenu(root, game, economy) {
       // Street names: the small label under the minimap (src/ui/hud.js), on unless switched off.
       if (typeof s.streetLabel !== 'boolean') delete s.streetLabel;
       body.appendChild(toggleRow('Street names', 'streetLabel', true));
-      body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
+      // GPS arrows on road (systems/roadroute.js): the route drawn on the street while driving, on unless switched off.
+      if (typeof s.roadArrows !== 'boolean') delete s.roadArrows;
+      body.appendChild(toggleRow('GPS arrows on road', 'roadArrows', true));
+      // The reworked menu moves the intro switch here from the hub (rarely used).
+      const tut = game.tutorial;
+      if (hubOn() && tut && game.streetEvents && game.streetEvents.list.length) {
+        const row = h('div', 'rw-menu-setting');
+        row.appendChild(h('span', '', 'Intro guide lines'));
+        const b = button(tut.introOn ? 'Skip' : 'Replay', 'rw-menu-go', () => { if (tut.introOn) { tut.skip(); render(); } else { tut.replay(); close(); } }, tut.introOn ? 'Skip the intro' : 'Replay the intro');
+        b.dataset.role = 'intro';
+        row.appendChild(b);
+        body.appendChild(row);
+      }
+      if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
+      // The reworked menu and slimmer MORE fan, on by default (owner 2026-12-18); Off brings back the classic menu.
+      body.appendChild(toggleRow('New menu layout', 'newMenu', true));
       // HUD size (core/hudsize.js, 0.49.0): how big the buttons, the wheel and the HUD pills are drawn.
       body.appendChild(segRow('HUD size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], s.hudSize || DEFAULT_HUD_SIZE, 'hudSize', (v) => { settings().hudSize = v; commit(); render(); }));
       const qRow = segRow('Graphics quality', [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']], s.quality, 'quality', (v) => { settings().quality = v; settings().qualityChosen = true; commit(); render(); });
@@ -1044,6 +1201,8 @@ export function createMenu(root, game, economy) {
       version: version || 'dev',
       // Hold the autosave so the page-hide save cannot write the old game back.
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
+      // The testing profile's Unlimited money option takes effect at once (never outside the profile).
+      onUnlimitedMoney: (on) => { game.unlimitedMoney = !!game.testMode && !!on; },
     });
     body.appendChild(box);
   }
@@ -1111,26 +1270,26 @@ export function createMenu(root, game, economy) {
       stats.appendChild(s);
     };
     const mc = medalCounts(L), mh = medalCounts(L, here);
-    add(num(L.flow[here] || 0), 'Best flow run here');
-    add(num(bestFlow(L)), 'Best flow run');
-    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Gold, silver, bronze here');
-    add(mc.any + '', 'Event medals');
-    add(num(L.totals.banked), 'Flow banked');
-    add(L.best.tier > 1 ? 'x' + Math.round(L.best.tier) : '-', 'Top multiplier');
+    add(num(L.flow[here] || 0), 'Best Flow run, this map');
+    add(num(bestFlow(L)), 'Best Flow run, all maps');
+    add(mh.gold + ' / ' + mh.silver + ' / ' + mh.bronze, 'Gold / silver / bronze, this map');
+    add(mc.any + '', 'Medals won');
+    add(num(L.totals.banked), 'Flow points banked');
+    add(L.best.tier > 1 ? 'x' + Math.round(L.best.tier) : '-', 'Best Flow multiplier');
     add(L.best.mph > 0 ? Math.round(L.best.mph) + ' mph' : '-', 'Top speed');
-    add(L.best.jumpFt > 0 ? Math.round(L.best.jumpFt) + ' ft' : '-', 'Longest event jump');
-    add(num(L.totals.nearMiss + L.totals.passes), 'Close passes');
+    add(L.best.jumpFt > 0 ? Math.round(L.best.jumpFt) + ' ft' : '-', 'Longest jump');
+    add(num(L.totals.nearMiss + L.totals.passes), 'Near misses');
     add(num(L.totals.smashes), 'Things smashed');
     add(L.driven.length + ' / ' + Object.keys(VEHICLE_SPECS).length, 'Vehicles driven');
-    add(formatMiles(L.dist[here] || 0), 'Distance here');
+    add(formatMiles(L.dist[here] || 0), 'Distance on this map');
     body.appendChild(stats);
-    // The Most Wanted run (DESIGN_PLAY.md 3.4): one line under the tiles, the longest time held at 5 stars.
-    const most = h('p', 'rw-menu-dim', 'Most Wanted run: ' + (L.wanted > 0 ? wantedText(L.wanted) + ' at 5 stars' : 'never held 5 stars yet'));
+    // The longest 5-star run (DESIGN_PLAY.md 3.4): one line under the tiles, the longest time held at 5 stars.
+    const most = h('p', 'rw-menu-dim', 'Longest at 5 stars: ' + (L.wanted > 0 ? wantedText(L.wanted) : 'never reached 5 stars yet'));
     most.dataset.role = 'records-wanted';
     body.appendChild(most);
     // The chase records (core/chasereport.js): the longest getaway, the most cops wiped out in one chase.
     const chase = h('p', 'rw-menu-dim', 'Longest getaway: ' + (L.getaway > 0 ? wantedText(L.getaway) : 'none yet') +
-      '  \u00b7  Most cops wiped out in a chase: ' + (L.chaseWipes > 0 ? L.chaseWipes : 0));
+      '  \u00b7  Most police cars stopped in one chase: ' + (L.chaseWipes > 0 ? L.chaseWipes : 0));
     chase.dataset.role = 'records-chase';
     body.appendChild(chase);
 
@@ -1265,8 +1424,8 @@ export function createMenu(root, game, economy) {
       });
       body.appendChild(row);
     };
-    // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones.
-    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null))), true);
+    // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones, then the brand paints.
+    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS), true);
     group('Finish', 'finish', FINISHES, false);
     group('Wheels', 'wheels', WHEELS, false);
     group('Window tint', 'tint', TINTS, false);
@@ -1344,16 +1503,22 @@ export function createMenu(root, game, economy) {
   const screenOf = (id) => BUILTIN[id] || screens.get(id) || null;
   const isTop = (id) => TABS.some(([t]) => t === id);
 
+  // The rail tab a screen sits under (its own when it is one).
+  const railOf = (id) => (isTop(id) ? id : (parents.get(id) && isTop(parents.get(id)) ? parents.get(id) : (id === 'newgame' || id === 'mapchoice' || id === 'soundtest' || id === 'handlinglab' || id === 'access' ? 'settings' : (id === 'about' ? 'help' : 'resume'))));
   function render() {
     const top = body.scrollTop;
     body.textContent = '';
     const sc = screenOf(active) || BUILTIN.resume;
-    const railId = isTop(active) ? active : (parents.get(active) && isTop(parents.get(active)) ? parents.get(active) : (active === 'newgame' || active === 'mapchoice' || active === 'soundtest' || active === 'handlinglab' || active === 'access' ? 'settings' : (active === 'about' ? 'help' : 'resume')));
+    const railId = railOf(active);
     for (const [id] of TABS) {
       tabButtons[id].setAttribute('aria-selected', String(id === railId));
       tabButtons[id].tabIndex = id === railId ? 0 : -1;
     }
     const inSettings = active === 'settings';
+    const v2 = hubOn();
+    el.classList.toggle('rw-menu-v2', v2);
+    headBack.style.display = v2 && active !== 'resume' ? '' : 'none';
+    hubHead.style.display = v2 && active === 'resume' ? '' : 'none';
     groupBar.style.display = inSettings ? '' : 'none';
     accessBtn.style.display = inSettings ? '' : 'none';
     title.style.display = inSettings ? 'none' : '';
@@ -1485,8 +1650,9 @@ export function createMenu(root, game, economy) {
     medals.hint_steer = 'bronze';
     commit();
     const id = settings().steering || 'wheel';
-    const name = id.charAt(0).toUpperCase() + id.slice(1);
-    if (game.hud && game.hud.toast) game.hud.toast(name + ' steering (see Settings)', 4, 'info');
+    // Plain words for a new player (first-player QA: "Wheel steering (see Settings)" was jargon).
+    const how = { wheel: 'Drag the wheel to steer', buttons: 'Hold the arrows to steer', tilt: 'Tilt your phone to steer', slider: 'Slide your thumb on the pad to steer' }[id] || 'Drag the wheel to steer';
+    if (game.hud && game.hud.toast) game.hud.toast(how + '. Other ways in Settings.', 4, 'info');
     return true;
   }
   function maybeAskSteering() {
@@ -1547,5 +1713,14 @@ export function createMenu(root, game, economy) {
       return () => { if (screens.get(s.id) === s) screens.delete(s.id); };
     },
     screen: () => active,
+    /** Android Back inside the menu: a sub-screen goes to its parent (else its rail tab), a top tab to the hub. False at the hub (the app may leave). */
+    back() {
+      if (!opened || active === 'resume') return false;
+      const p = parents.get(active);
+      const to = p && screenOf(p) ? p : (isTop(active) ? 'resume' : railOf(active));
+      parents.delete(active);
+      show(to);
+      return true;
+    },
   };
 }

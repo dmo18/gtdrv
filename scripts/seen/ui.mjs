@@ -152,7 +152,7 @@ export async function run(h) {
   const openMap = () => ev(() => { const g = window.__rw; g.input.press('map'); g.input.release('map'); g.__tick(2, 1); });
   const phoneApp = (id) => async () => {
     if (!has.phone) return null;
-    const ok = await ev((id) => { const g = window.__rw; g.phone.open(); if (id) g.phone.app(id); return g.phone.isOpen(); }, id);
+    const ok = await ev((id) => { const g = window.__rw; if (id === 'photos') g.phone.openPhotos(); else g.phone.open(); return g.phone.isOpen(); }, id);
     return ok ? '.rw-ph' : null;
   };
   const SCREENS = [
@@ -182,10 +182,8 @@ export async function run(h) {
     ['weapons-shop', async () => (has.wallet && await ev(() => { const g = window.__rw; g.wallet.openShop(); return !!g.wallet.open; })) ? '.rw-shop' : null],
     ['store-cars', async () => (has.interiors && await ev(() => { const g = window.__rw; if (g.player.mode !== 'foot') { g.input.press('enter'); g.__tick(60, 0); g.input.release('enter'); } return g.interiors.enter('showroom') && g.interiors.openPanel(); })) ? '.rw-store' : null],
     ['store-clothes', async () => (has.interiors && await ev(() => { const g = window.__rw; return g.interiors.enter('clothing') && g.interiors.openPanel(); })) ? '.rw-store' : null],
-    ['phone-home', phoneApp('')],
-    ['phone-jobs', phoneApp('jobs')],
-    ['phone-radio', phoneApp('radio')],
-    ['phone-settings', phoneApp('settings')],
+    ['jobs-panel', phoneApp('')],
+    ['photos', phoneApp('photos')],
     ['map', async () => { await openMap(); return '.rw-map-root'; }],
     ['map-route', async () => {
       await ev(() => { const g = window.__rw, pin = g.interiors && g.interiors.pins[0]; if (pin) g.map.setWaypoint({ x: pin.x, z: pin.z, label: pin.label }); });

@@ -21,6 +21,7 @@ import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { balance, spend } from '../src/core/wallet.js';
 import { createVehicle } from '../src/entities/vehicle.js';
+const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
 
 const DASH = /[–—]/;
 
@@ -132,6 +133,7 @@ test('upgrades: the bar before and after, for every tunable car and part, never 
 function tuningWorld() {
   const events = createEvents();
   const progress = defaultProgress();
+  progress.wallet.grant = FUND;
   const game = { events, progress, player: { vehicle: null }, paused: false };
   game.wallet = {
     get balance() { return balance(progress.wallet, 0); },
@@ -203,7 +205,7 @@ test('showroom system: a bought car comes with its card, the GPS on it, a pictur
   const events = createEvents();
   const waypoints = [], shown = [], drawn = [];
   const game = {
-    city, events, progress: defaultProgress(), clock: 12,
+    city, events, progress: (() => { const p = defaultProgress(); p.wallet.grant = FUND; return p; })(), clock: 12,
     hud: { toast() {} },
     map: { setWaypoint(p) { waypoints.push(p); } },
     player: { x: 0, z: 0, y: 0, heading: 0, vehicle: null, mode: 'foot', wanted: 0, walker: createWalker(0, 0, 0) },

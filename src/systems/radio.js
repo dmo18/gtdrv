@@ -1,5 +1,5 @@
-// The car radio: which station is chosen. The RADIO button, the station
-// strip, the pause menu setting and the in-game phone all go through
+// The car radio: which station is chosen. RADIO in the MORE fan, the station
+// strip and the pause menu setting all go through
 // here: `game.radio.stations`, `game.radio.station`, `game.radio.track`,
 // `game.radio.setStation(id)`, `game.radio.cycle()`. The strip
 // (ui/radiostrip.js) shows the station and the track on air while a
@@ -9,15 +9,25 @@
 // stylised vowel-blip texture plays. The audio side (generation and
 // playback) is audio/radioplayer.js with the composers of
 // core/radioseq.js. Logic here runs in node tests when `document` is missing.
-import { STATIONS, sanitizeStation, nextStation, stationInfo, canListen } from '../core/radio.js';
+import { STATIONS, sanitizeStation, initialStation, nextStation, stationInfo, canListen } from '../core/radio.js';
 import { createRadioStrip } from '../ui/radiostrip.js';
+import { createRadioPicker } from '../ui/radiopicker.js';
+
+// The station picker closes itself after this many seconds without a tap.
+export const PICK_IDLE = 6;
+
+// The strip's second line while the station's samples are still being made.
+export const TUNING = 'Tuning in…';
 
 export function createRadio(game, root) {
   const settings = () => (game.progress && game.progress.settings) || {};
-  let station = sanitizeStation(settings().station);
+  // a save that never chose a station starts on the first one (core/radio.js FIRST_STATION)
+  let station = initialStation(settings().station);
   let capLeft = 0; // seconds the shown caption still has
   let capText = '';
   let line = ''; // what the strip's second line says now
+  let pickOpen = false; // the station picker is showing
+  let pickLeft = 0; // seconds until it closes by itself
 
   function clearCap() {
     capLeft = 0;
@@ -68,14 +78,37 @@ export function createRadio(game, root) {
       if (announce) toastFor(next);
       return next;
     },
-    // The RADIO button: the next station, wrapping to off.
+    // The RADIO button (D, 2026-12-18): opens the station picker, or closes
+    // it when it is open. Car and boat only. Returns whether it is open.
+    press() {
+      if (pickOpen) sys.closePicker();
+      else if (listening()) {
+        pickOpen = true;
+        pickLeft = PICK_IDLE;
+      }
+      return pickOpen;
+    },
+    get pickerOpen() {
+      return pickOpen;
+    },
+    // A choice in the picker: tune in (or off), announce it, close.
+    pick(id) {
+      const next = sys.setStation(id, true);
+      sys.closePicker();
+      return next;
+    },
+    closePicker() {
+      pickOpen = false;
+      pickLeft = 0;
+    },
+    // The next station, wrapping to off (keyboard shortcut and tests).
     cycle(announce = true) {
       if (!listening()) return station;
       return sys.setStation(nextStation(station, 1), announce);
     },
     // Re-read the saved setting (after a reset or a loaded save).
     sync() {
-      const id = sanitizeStation(settings().station);
+      const id = initialStation(settings().station);
       if (id !== station) {
         station = id;
         push();
@@ -88,17 +121,25 @@ export function createRadio(game, root) {
         if (capLeft <= 0) clearCap();
       }
       const on = listening();
+      if (pickOpen) {
+        pickLeft -= dt;
+        if (pickLeft <= 0 || !on) sys.closePicker();
+      }
+      if (picker) picker.set(pickOpen, station);
       if (station === 'off') line = '';
       else if (settings().music === false) line = 'Music is off in settings';
+      else if (game.audio && game.audio.radioReady === false) line = TUNING;
       else line = capText || sys.track || stationInfo(station).tag;
       if (strip) strip.set(on && station !== 'off', stationInfo(station).name, line, false);
     },
     dispose() {
       if (strip) strip.dispose();
+      if (picker) picker.dispose();
       if (game.audio && game.audio.onCaption === onCaption) game.audio.onCaption = null;
     },
   };
   const strip = createRadioStrip(root);
+  const picker = createRadioPicker(root, STATIONS, (id) => sys.pick(id), () => sys.closePicker());
   function onCaption(text, dur) {
     if (!text) {
       clearCap();

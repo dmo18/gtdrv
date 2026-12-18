@@ -1,10 +1,12 @@
 // D5 South Beach jobs (docs/DESIGN_SB.md "D5"): the proof in the running game.
 // Run: npm run seen -- d5        (--quick plays the valet and the delivery, and only looks at the taxi fare and the race rival)
-//   - the phone's Jobs list holds the activities and the six jobs; START on
+//   - the Jobs panel's list (pause menu, Jobs) holds the activities and the six jobs; START on
 //     foot on a car job says why; every job is started from that list;
 //   - a scripted player plays each job from start to pay: the car follows
 //     lane points of the legal drive (no teleport inside a job), the walker
 //     walks; points before and after, time, pay, hits, best time saved;
+//     the race is driven with a player's traffic sense (scripts/seen/avoid.mjs:
+//     out a lane past slower cars, brakes behind a queue, backs off a wedge);
 //   - one job is failed (quit) and started again with RETRY;
 //   - a picture of each objective HUD; shader programs with a job running.
 // The police level is set to 0 before each job (the scripted driver bumps
@@ -13,8 +15,11 @@ import { readFileSync } from 'node:fs';
 import { createMiamiCity } from '../../src/world/miami.js';
 import { junction, drivePath, lanePoint, edgeBeside } from '../../src/world/sbjobs.js';
 import { JOB_PAY } from '../../src/core/wallet.js';
+import { pickLaneSource } from './avoid.mjs';
 
 export const item = 'd5';
+// The same play on any machine: the city stream's draw-time work counted, not timed (scripts/seen.mjs).
+export const fixedWork = true;
 const EAST = { x: 0.981, z: 0.194 }; // across Ocean Drive, from the hotels to the park
 const MAX_PROGRAMS = 60, MAX_TIME = 180;
 
@@ -103,7 +108,9 @@ export async function run(h) {
       if (since > 0 && since % 60 === 0 && side <= 0) { side = 70; turn = -turn; }
       // The stick is relative to the camera (entities/onfoot.js): aim it at the target.
       const dir = Math.atan2(z - k.z, x - k.x) - w.camHeading + (side-- > 0 ? turn * 1.35 : 0);
-      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = true;
+      // RUN held; winded (entities/onfoot.js runs again only on a fresh ask), it is lifted for
+      // one step once the breath is back, as a player taps RUN again.
+      src.moveY = Math.cos(dir); src.moveX = Math.sin(dir); src.sprint = !(k.winded && k.stamina >= 0.25 && !k.letGo);
       w.__tick(1, n % 4 === 0 ? 1 : 0, true);
       n++;
       // No meter gained in 5 s: stuck on something, give up.
@@ -115,6 +122,71 @@ export async function run(h) {
     w.__tick(20, 4);
     return !done && Math.hypot(x - k.x, z - k.z) > 1.2 ? -1 : n;
   }, [x, z, face, inJob]);
+  // The race is driven as a player races through live traffic (scripts/seen/avoid.mjs): out a
+  // lane past a slower or stopped car, braking behind it when no lane is free, and backing off
+  // when wedged against something. The route and the job are untouched; nothing is moved or
+  // removed, the police and the traffic run as they do for a player.
+  // Returns { reached, meters, steps, passes, backs }.
+  const raceDrive = (route, mph) => g(([route, mph, src0]) => {
+    const w = window.__rw, v = w.player.vehicle, city = w.city;
+    const pick = window.__pickLane || (window.__pickLane = new Function('return ' + src0)());
+    const target = mph * 0.44704;
+    const src = w.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false });
+    const onRoad = (x, z) => city.onRoad(x, z);
+    const col = w.collision, lineClear = col ? (x0, z0, x1, z1) => col.lineClear(x0, z0, x1, z1) : null;
+    const cars = [];
+    let markX = v.x, markZ = v.z, markT = 0;
+    let i = 0, steps = 0, dist = 0, px = v.x, pz = v.z, off = window.__raceOff || 0, back = 0, passes = 0, backs = 0, side = 1;
+    while (i < route.length && steps < 60 * 180 && w.jobs.active) {
+      const p = route[i], q = route[i + 1] || null, o = route[i - 1] || null;
+      let ux = q ? q.x - p.x : p.x - (o ? o.x : v.x), uz = q ? q.z - p.z : p.z - (o ? o.z : v.z);
+      const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+      const nx = -uz, nz = ux;
+      if (Math.hypot(p.x - v.x, p.z - v.z) < 6 + Math.abs(off) || (v.x - p.x) * ux + (v.z - p.z) * uz > 0) { i++; continue; }
+      const sp = Math.hypot(v.vx || 0, v.vz || 0) || Math.abs(v.speed || 0);
+      let want = target;
+      if (steps % 6 === 0) {
+        cars.length = 0;
+        for (const c of w.vehicles) {
+          if (c === v || c.removed || Math.hypot(c.x - v.x, c.z - v.z) > 70) continue;
+          const cs = c.speed || 0, sp2 = c.spec || {};
+          cars.push(c.x, c.z, Math.cos(c.heading) * cs, Math.sin(c.heading) * cs, (sp2.length || 4.6) / 2, (sp2.width || 1.9) / 2);
+        }
+        const r = pick({ x: v.x, z: v.z, speed: sp, ax: p.x, az: p.z, ux, uz, off, cars, onRoad, lineClear });
+        if (r.off !== off) { if (off === 0) passes++; off = r.off; }
+        window.__raceClear = r.clear;
+      }
+      const clear = window.__raceClear;
+      if (clear !== Infinity) want = Math.min(target, Math.max(0, Math.sqrt(Math.max(0, 2 * 5 * (clear - 7)))));
+      const tx = p.x + nx * off, tz = p.z + nz * off;
+      let d = Math.atan2(tz - v.z, tx - v.x) - v.heading;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      if (back > 0) {
+        // Backing off a wedge: reverse with the wheel turned away, as a player does, then
+        // take the route's own line again.
+        back--;
+        src.throttle = 0; src.brake = 1; src.steer = -side;
+        if (back === 0) { side = -side; off = 0; markX = v.x; markZ = v.z; markT = steps; }
+      } else {
+        src.steer = Math.max(-1, Math.min(1, d * 2));
+        src.throttle = sp < want ? 1 : 0;
+        src.brake = sp > want * 1.15 + 0.3 ? 1 : 0;
+        // Wanting to go and under 3 m made in 2 s: wedged on a car, a post or a curb.
+        if (want < 4) { markX = v.x; markZ = v.z; markT = steps; }
+        else if (steps - markT >= 120) {
+          if (Math.hypot(v.x - markX, v.z - markZ) < 3) { back = 60; backs++; }
+          markX = v.x; markZ = v.z; markT = steps;
+        }
+      }
+      w.__tick(1, steps % 8 === 0 ? 1 : 0, true);
+      dist += Math.hypot(v.x - px, v.z - pz); px = v.x; pz = v.z;
+      steps++;
+    }
+    window.__raceOff = off;
+    src.steer = src.throttle = src.brake = 0;
+    return { reached: i >= route.length, meters: Math.round(dist), steps, passes, backs };
+  }, [route, mph, pickLaneSource]);
   // A fresh sedan under the player at a point (between jobs only).
   const carAt = async (x, z, heading) => {
     await g(([x, z, hd]) => {
@@ -130,9 +202,9 @@ export async function run(h) {
     await g(() => { const w = window.__rw; if (w.player.mode !== 'foot') { w.input.press('enter'); w.__tick(60, 8); w.input.release('enter'); w.__tick(10, 8); } });
     await h.at(x, z, heading);
   };
-  // START from the phone's Jobs list with a real click.
+  // START from the Jobs panel's list with a real click.
   const phoneStart = async (id) => {
-    await g(() => { const w = window.__rw; if (!w.phone.isOpen()) w.phone.open(); w.phone.app('jobs'); });
+    await g(() => { const w = window.__rw; if (!w.phone.isOpen()) w.phone.open(); });
     await tick(4);
     await page.click(`.rw-ph-row[data-job="${id}"] .rw-ph-start`);
     await tick(6);
@@ -207,9 +279,10 @@ export async function run(h) {
   // 0. The phone list, and a car job asked for on foot.
   const valet = def('valet');
   await h.at(valet.start.x, valet.start.z, valet.start.heading);
-  await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('jobs'); });
+  await g(() => { const w = window.__rw; w.phone.open(); });
   await tick(6);
-  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.length }));
+  const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.filter((c) => !c.locked || (window.__rw.explore && window.__rw.explore.isDone(c.locked))).length }));
+  // (courses: the open ones; a record route stays off the list until its adventure is done, systems/phone.js courseOpen)
   await h.shot('phone-list');
   await closePhone();
   numbers.phoneRows = listed.rows; numbers.phoneShopRoutes = listed.shops; numbers.phoneJobs = listed.jobs; numbers.activities = listed.courses;
@@ -293,7 +366,9 @@ export async function run(h) {
       const path = drivePath(city, o14, o10).concat(drivePath(city, o10, c10).slice(1), drivePath(city, c10, c14).slice(1), drivePath(city, c14, c15).slice(1));
       const route = laneRoute(path);
       // In two parts, with a picture on the way.
-      await h.drive(route.slice(0, 30), 32);
+      const drives = [];
+      await g(() => { window.__raceOff = 0; });
+      drives.push(await raceDrive(route.slice(0, 30), 32));
       await h.shot('race-mid-hud');
       await g((r) => { window.__d5r = r; }, route.slice(30));
       for (let i = 0; i < 8 && (await info()).active; i++) {
@@ -301,8 +376,10 @@ export async function run(h) {
         const part = left.slice(0, 20);
         await g((n) => { window.__d5r = window.__d5r.slice(n); }, part.length);
         if (!part.length) break;
-        await h.drive(part, 32);
+        drives.push(await raceDrive(part, 32));
       }
+      numbers.racePasses = drives.reduce((n, d) => n + d.passes, 0);
+      numbers.raceBackOffs = drives.reduce((n, d) => n + d.backs, 0);
     });
 
     if (!wants('race')) {
@@ -444,7 +521,7 @@ export async function run(h) {
   await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
 
   if (wants('photo')) {
-    // 7. Photo hunt, on foot, with the phone's camera and its real shutter button.
+    // 7. Photo hunt, on foot, in photo mode with its real SNAP button.
     const photo = def('photo');
     await footAt(photo.start.x, photo.start.z);
     const firstRing = photo.marks[0].view;
@@ -456,18 +533,19 @@ export async function run(h) {
         const wk = await walkTo(m.view.x, m.view.z, { x: m.x, z: m.z });
         if (wk < 0) notes.push('photo: the walker did not reach the ring of ' + m.name);
         await h.steps(60, 6);
-        await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('camera'); });
+        // Photo mode (the camera button; the phone and its camera are gone since 2026-12-18).
+        await g(() => { window.__rw.photoMode.open(); });
         await h.steps(40, 4);
-        const seen = await g(() => { const v = window.__rw.jobs.inView(window.__rw.phone.zoom); return v ? v.name : ''; });
-        const hint = await g(() => (document.querySelector('.rw-ph-fmsg') || {}).textContent || window.__rw.jobs.viewHint(1));
-        console.log(`photo: at ${m.name}: in view "${seen}", finder says "${hint}"`);
+        const seen = await g(() => { const v = window.__rw.jobs.inView(1); return v ? v.name : ''; });
+        const hint = await g(() => window.__rw.jobs.viewHint(1));
+        console.log(`photo: at ${m.name}: in view "${seen}", photo mode says "${hint}"`);
         if (seen === m.name) numbers.photoSeenFromRing = (numbers.photoSeenFromRing || 0) + 1;
         if (k === 0) await h.shot('photo-finder');
-        const shut = await page.$('.rw-ph-shut');
-        if (shut) await shut.click(); else await g(() => window.__rw.phone.shoot());
+        const shut = await page.$('.rw-pm-snap');
+        if (shut) await shut.click(); else await g(() => window.__rw.photoMode.snap());
         await tick(6);
         if (k === 0) await h.shot('photo-taken');
-        await closePhone();
+        await g(() => { window.__rw.photoMode.close(); });
         await h.steps(20, 4);
         if (k === 0) await h.shot('photo-hud-1of3');
         k++;

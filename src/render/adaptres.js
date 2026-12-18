@@ -78,6 +78,19 @@ export const DEFAULTS = {
   // seconds averaging under budget * cpuCalmAt, and each time it has to go
   // again the wait doubles (to cpuCalmMax), so a phone that cannot hold it
   // does not swing back and forth.
+  // Resize hitches (owner phone report 0.58.32: 67 to 125 ms freezes 1 to
+  // 2 s after a change, with little JavaScript time: the GPU making the
+  // drawing buffer again). A frame of hitchAt s or more within hitchWindow
+  // s of a change, not the main thread's, is that hitch: it is not counted
+  // as load (it would push the average over and cause the next change),
+  // and the device turns resize-shy for the session: changes at least
+  // shyGap s apart, probes up no sooner than shyWait s (to shyWaitMax).
+  hitchAt: 0.05,
+  hitchCalm: 1.3, // ... in otherwise smooth play since the change (a slow phone's every frame is no hitch)
+  hitchWindow: 3,
+  shyGap: 15,
+  shyWait: 40,
+  shyWaitMax: 160,
   cpuShedAt: 2.4,
   cpuShedAfter: 3,
   cpuCalmAt: 1.3,
@@ -99,6 +112,9 @@ export function createAdaptiveRes(opts = {}) {
     // budget, so the probe wait alone let it try the same level every 10
     // to 20 s forever: a resize hitch each time and 5 s of 30 fps frames.
     ceil: Infinity, ceilT: 0, ceilFor: 0,
+    // Resize hitches seen (hitchAt), resize-shy since the first, and the
+    // caller's hold on steps up (holdUp: fast driving, where a hitch hurts).
+    hitches: 0, shy: false, holdUp: false,
   };
   const q = (x) => Math.round(x * 20) / 20; // keep to steps of 0.05
   const clampS = (x) => Math.min(o.max, Math.max(Math.min(o.min, o.max), x));
@@ -163,6 +179,11 @@ export function createAdaptiveRes(opts = {}) {
     get ceiling() { return st.ceilT < st.ceilFor ? st.ceil : Infinity; },
     // Detail to shed (0 none, 1, 2): set while the floor cannot hold.
     get shed() { return st.shed; },
+    /** Resize hitches seen, and whether the device turned resize-shy (hitchAt). */
+    get hitches() { return st.hitches; },
+    get shy() { return st.shy; },
+    /** Hold steps up (true) while a resize hitch would hurt most: fast driving. Steps down still happen. */
+    holdUp(on) { st.holdUp = !!on; },
     // Highest level that held for goodAfter seconds (0: none yet).
     get good() { return st.good; },
     get max() { return o.max; },
@@ -188,6 +209,20 @@ export function createAdaptiveRes(opts = {}) {
     update(dt, work) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
+      // The GPU's hitch after a resize: not load (see hitchAt).
+      if (st.sinceScale < o.hitchWindow && dt >= o.hitchAt && !(work >= dt * o.cpuShare) && st.samples >= 12 && st.avg <= o.budget * o.hitchCalm) {
+        st.hitches++;
+        if (!st.shy) {
+          st.shy = true;
+          o.minGap = Math.max(o.minGap, o.shyGap);
+          o.upWait = Math.max(o.upWait, o.shyWait);
+          o.upWaitMax = Math.max(o.upWaitMax, o.shyWaitMax);
+          st.wait = Math.max(st.wait, o.shyWait);
+        }
+        st.sinceScale += dt;
+        st.sinceChange += dt;
+        return st.scale;
+      }
       cpuWatch(dt);
       // Late because of its own JavaScript (a slow step, a tile build, a
       // collection): the pixels were not the cause.
@@ -263,6 +298,8 @@ export function createAdaptiveRes(opts = {}) {
         set(st.scale - (far ? o.stepDown * 2 : o.stepDown));
         // The level it had to leave is not good any more.
         if (st.good > st.scale) st.good = st.scale;
+      } else if (st.holdUp) {
+        // Steps up wait (holdUp): only a needed step down resizes now.
       } else if (st.avg < o.budget * o.roomAt && st.sinceChange >= o.settle * 2 && st.scale < o.max) {
         // Clear headroom (frames well under budget): climb faster.
         if (set(up(o.stepDown))) st.sinceUp = 0;

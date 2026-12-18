@@ -1,0 +1,69 @@
+name: QA driver verify
+# Fix verification without the full campaign: the QA driver (this branch)
+# run against the game commits in scripts/qa-driver/targets.json, e.g. a
+# candidate before and after a fix. Runs when that list changes.
+on:
+  push:
+    branches: ['qa-driver/**', 'claude/project-thread-p676hm']
+    paths:
+      - 'scripts/qa-driver/targets.json'
+      - '.github/workflows/qa-verify.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: qa-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.t.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        run: echo "list=$(jq -c '.targets' scripts/qa-driver/targets.json)" >> "$GITHUB_OUTPUT"
+  verify:
+    # Fix verification: this driver run against other game commits
+    # (scripts/qa-driver/targets.json), e.g. a candidate before and after a fix.
+    needs: targets
+    if: ${{ needs.targets.outputs.list != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: driver
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.target.ref }}
+          path: game
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The game at the target, with this driver
+        working-directory: game
+        run: |
+          rm -rf scripts/qa-driver && cp -r ../driver/scripts/qa-driver scripts/
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Probes
+        working-directory: game
+        run: node scripts/qa-driver/run.mjs --seeds=none --probes="${{ matrix.target.probes }}" --out=../qa-results
+      - name: Summary
+        if: always()
+        run: test -f qa-results/report.md && (echo "## ${{ matrix.target.label }} (${{ matrix.target.ref }})"; cat qa-results/report.md) >> "$GITHUB_STEP_SUMMARY" || echo "no report" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-driver-verify-${{ matrix.target.label }}
+          path: qa-results/
+          retention-days: 14

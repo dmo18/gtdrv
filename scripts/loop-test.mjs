@@ -379,7 +379,8 @@ try {
   await page.tap('#play');
   // The guided start (core/introreel.js) takes the first 20 s; the proof is about play, so tap its SKIP as a player would.
   await page.waitForFunction(() => !!window.__rw.introReel, null, { timeout: 5000 });
-  if (await page.evaluate(() => window.__rw.introReel.active)) await page.tap('[data-role="reel-skip"]');
+  // (The reel may be active without its SKIP showing; then it ends on its own.)
+  if (await page.evaluate(() => { const b = document.querySelector('[data-role="reel-skip"]'); return window.__rw.introReel.active && !!(b && b.offsetParent); })) await page.tap('[data-role="reel-skip"]');
   await page.waitForFunction(() => window.__rw.loop.running && !window.__rw.introReel.active && !(window.__rw.titleCam && window.__rw.titleCam.active), null, { timeout: 30000 });
   // First run: the steering question (take the wheel).
   await page.waitForTimeout(400);
@@ -811,7 +812,7 @@ try {
   const board = await page.evaluate(() => ({ title: document.querySelector('.rw-menu-title').textContent, stats: document.querySelectorAll('[data-role="records-stats"] .rw-menu-stat').length, rows: document.querySelectorAll('.rw-lp-row').length, regions: document.querySelectorAll('[data-role="records-regions"] tr').length }));
   check(board.title === 'Records' && board.stats >= 8 && board.rows >= 20 && board.regions >= 6, `Records: two taps from play (${JSON.stringify(board)})`);
   await snap('17-records');
-  await page.tap('[data-role="back"]');
+  await page.tap('[data-role="head-back"]'); // reworked menu (default): Back sits in the head
   await page.tap('[data-role="daily"]');
   await page.waitForTimeout(200);
   const dly = await page.evaluate(() => ({ cards: document.querySelectorAll('.rw-lp-card').length, text: document.querySelector('.rw-menu-body').innerText.slice(0, 300) }));

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allRegionCities } from './regionfixture.js';
-import { placeEvents, eventRamps, nearestEvent, regionSlug, QUOTA, GATE_APART, EDGE_MARGIN, INTRO_AHEAD, TRAP_RUN, DASH_RANGE } from '../src/world/eventspots.js';
+import { placeEvents, eventRamps, nearestEvent, regionSlug, QUOTA, GATE_APART, EDGE_MARGIN, INTRO_AHEAD, TRAP_RUN, DASH_RANGE, DASH_DETOUR } from '../src/world/eventspots.js';
+import { createRouter, createRoute } from '../src/core/route.js';
 import { TEMPLATES, medalFor } from '../src/core/streetevents.js';
 import { EVENT_ID, REGION_SLUGS } from '../src/core/records.js';
 import { generateCity } from '../src/world/citygen.js';
@@ -135,4 +136,15 @@ test('nearestEvent, and a city with no usable streets places nothing', () => {
   // the procedural island: whatever it gives is well formed
   const isl = placeEvents(generateCity());
   for (const x of isl) assert.ok(TEMPLATES.includes(x.tpl) && x.targets);
+});
+
+test('every rush drop can be driven inside its time: no long detour around water', () => {
+  for (const [id, city] of allRegionCities()) {
+    const router = createRouter(city), route = createRoute();
+    for (const e of placeEvents(city).filter((q) => q.tpl === 'dash')) {
+      assert.ok(router.search(e.x, e.z, e.heading, e.tx, e.tz, route), id + ' ' + e.id + ' has a route');
+      assert.ok(route.length <= e.run * DASH_DETOUR, `${id} ${e.id} (${e.name}): route ${Math.round(route.length)} m for ${e.run} m of blocks`);
+      assert.ok(e.targets.bronze < e.limit, e.id + ' bronze inside the limit');
+    }
+  }
 });

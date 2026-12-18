@@ -9,7 +9,7 @@ import {
   trapTargets, missTargets, jumpTargets, dashTargets, dashLimit, heatTargets, wreckTargets,
   TRAP_LIMIT, MISS_LIMIT, JUMP_LIMIT, HEAT_LIMIT, WRECK_LIMIT, TEMPLATE_INFO,
 } from '../core/streetevents.js';
-import { shortStreet } from '../core/route.js';
+import { shortStreet, createRouter, createRoute } from '../core/route.js';
 
 export const EVENT_SEED = 41077;
 // Gates per template in a region (30 in all; a region too small for a
@@ -23,6 +23,11 @@ export const TRAP_RUN = [260, 420]; // m from the gate to the trap line
 export const JUMP_RUN = 95; // m from the gate to the ramp
 export const JUMP_LAND = 70; // m of straight street past the ramp
 export const DASH_RANGE = [380, 760]; // m (street blocks: |dx| + |dz|) to the drop
+// The drivable route to a drop may be at most this many times its street-block
+// distance (the targets are timed from the block distance). Water and causeways
+// can turn a 512 m drop into a 1.6 km drive (South Beach, Flamingo Dr: GPS 151 s
+// on a 70 s clock, no medal possible).
+export const DASH_DETOUR = 1.3;
 const NO_CLASS = { motorway: 1, motorway_link: 1, trunk_link: 1, primary_link: 1, secondary_link: 1, tertiary_link: 1, pedestrian: 1, living_street: 1, causeway: 1 };
 const MAIN = { trunk: 1, primary: 1, secondary: 0.85, tertiary: 0.7 };
 const SLUGS = { 'miami-beach': 'beach', 'miami-downtown': 'downtown', 'miami-north': 'north', 'miami-west': 'west', 'miami-south': 'south', miami: 'miami', island: 'island' };
@@ -140,6 +145,7 @@ export function placeEvents(city, seed = EVENT_SEED) {
   const keep = []; // garages, travel pads, ramps the map already has
   for (const g of city.garages || []) keep.push({ x: g.x, z: g.z, r: 60 });
   for (const t of city.travelPads || []) keep.push({ x: t.x, z: t.z, r: 90 });
+  for (const t of city.lockedPads || []) keep.push({ x: t.x, z: t.z, r: 90 }); // closed at launch (maps.js lockTravel): same layout
   const oldRamps = Array.isArray(city.rampSpots) ? city.rampSpots.filter((r) => !r.event) : [];
   for (const r of oldRamps) keep.push({ x: r.x, z: r.z, r: 70 });
   const main = mainLegalEdges(city);
@@ -296,23 +302,37 @@ export function placeEvents(city, seed = EVENT_SEED) {
   // --- 4. Rush drops: a timed run to a point 380 to 760 m of street blocks away. ---
   {
     const rng = createRng((seed ^ hashOf(slug + ':drop')) >>> 0);
+    // The legal driving route from the gate (made only for the rush drops; a few ms a search).
+    let router = null, route = null;
+    const fair = (d) => {
+      if (!router) { router = createRouter(city); route = createRoute(); }
+      if (!router.search(P.x, P.z, Math.atan2(P.dz, P.dx), d.x, d.z, route)) return false;
+      return route.length <= d.m * DASH_DETOUR;
+    };
     const ends = city.edges.filter((e) => usable(e) && e.length >= 50);
     for (const c of order('dash', (e) => e.length >= 60)) {
       if ((counts.dash || 0) >= QUOTA.dash) break;
       if (walk(city, c.e, c.from, 200, S, main) < 80) continue;
       const g = gateOn();
       if (g < 0 || !free(P.x, P.z, 'dash')) continue;
-      let drop = null;
-      for (let tries = 0; tries < 40 && !drop; tries++) {
-        const e = ends[Math.floor(rng.next() * ends.length)];
-        const a = city.nodes[e.a], o = e.off || 0;
-        const x = a.x + e.ux * e.length / 2 - e.uz * o, z = a.z + e.uz * e.length / 2 + e.ux * o;
-        const m = Math.abs(x - P.x) + Math.abs(z - P.z);
-        if (m < DASH_RANGE[0] || m > DASH_RANGE[1] || !inside(x, z, 100) || !land(x, z) || e.name === c.e.name || !main[e.id]) continue;
-        // ahead of the gate, so the run does not open with a U-turn
-        if ((x - P.x) * P.dx + (z - P.z) * P.dz < 60) continue;
-        drop = { x: r1(x), z: r1(z), m, to: shortStreet(e.name) };
-      }
+      // A drop is tried with the placement's own draws first (so a drop that was fine keeps its place
+      // and every later draw is unchanged), then, if that one is a long detour, with draws of its own.
+      const pickDrop = (r, checkRoute) => {
+        for (let tries = 0, n = checkRoute ? 200 : 40; tries < n; tries++) {
+          const e = ends[Math.floor(r.next() * ends.length)];
+          const a = city.nodes[e.a], o = e.off || 0;
+          const x = a.x + e.ux * e.length / 2 - e.uz * o, z = a.z + e.uz * e.length / 2 + e.ux * o;
+          const m = Math.abs(x - P.x) + Math.abs(z - P.z);
+          if (m < DASH_RANGE[0] || m > DASH_RANGE[1] || !inside(x, z, 100) || !land(x, z) || e.name === c.e.name || !main[e.id]) continue;
+          // ahead of the gate, so the run does not open with a U-turn
+          if ((x - P.x) * P.dx + (z - P.z) * P.dz < 60) continue;
+          const d = { x: r1(x), z: r1(z), m, to: shortStreet(e.name) };
+          if (!checkRoute || fair(d)) return d;
+        }
+        return null;
+      };
+      let drop = pickDrop(rng, false);
+      if (drop && !fair(drop)) drop = pickDrop(createRng((seed ^ hashOf(slug + ':drop:' + (counts.dash || 0))) >>> 0), true);
       if (!drop) continue;
       const targets = dashTargets(drop.m);
       push('dash', P, { limit: dashLimit(targets), targets, tx: drop.x, tz: drop.z, run: Math.round(drop.m), to: drop.to, name: 'Rush drop to ' + drop.to });

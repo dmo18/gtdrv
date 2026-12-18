@@ -382,3 +382,47 @@ test('30 fps from JavaScript sheds nothing (the CPU shed is for far behind only)
   assert.equal(c.shed, 0);
   assert.equal(c.cpuShedCount, 0);
 });
+
+// Owner phone report 0.58.32: 67 to 125 ms freezes 1 to 2 s after an
+// automatic change, little JavaScript: the GPU remaking the drawing buffer.
+test('a GPU hitch after a resize is not load, and the device turns resize-shy', () => {
+  const c = createAdaptiveRes({ max: 2, start: 1.5 });
+  run(c, 1 / 60, 5.5); // calm at 1.5: a probe up comes after upWait
+  const probed = run(c, 1 / 60, 0.5);
+  assert.ok(probed > 1.5, `probed up to ${probed}`);
+  assert.equal(c.shy, false);
+  assert.equal(run(c, 1 / 60, 1.2), probed);
+  c.update(0.11, 0.004); // the hitch: 110 ms, 4 ms of it JavaScript
+  assert.equal(c.hitches, 1);
+  assert.equal(c.shy, true);
+  assert.equal(c.scale, probed, 'the hitch alone does not step down');
+  assert.ok(c.probeWait >= 40, `next probe waits ${c.probeWait} s`);
+  // Smooth play after it: no change for a long while (no hitch-step cycle).
+  const changes = c.changes;
+  run(c, 1 / 60, 30);
+  assert.equal(c.changes, changes);
+});
+
+test('a slow phone is not resize-shy: its every frame is slow, not a hitch', () => {
+  const c = createAdaptiveRes({ max: 2, start: 2 });
+  run(c, 1 / 15, 20);
+  assert.equal(c.shy, false);
+  assert.equal(c.hitches, 0);
+  assert.ok(c.scale < 1.5, `stepped down to ${c.scale}`);
+  // A main-thread frame (a tile build) is never a resize hitch either.
+  const d = createAdaptiveRes({ max: 2, start: 1.5 });
+  run(d, 1 / 60, 13);
+  d.update(0.1, 0.09);
+  assert.equal(d.hitches, 0);
+});
+
+test('holdUp keeps steps up for later; steps down still happen', () => {
+  const c = createAdaptiveRes({ max: 2, start: 1.5 });
+  c.holdUp(true);
+  assert.equal(run(c, 1 / 60, 40), 1.5, 'no probe up while held');
+  c.holdUp(false);
+  assert.ok(run(c, 1 / 60, 10) > 1.5, 'probes once let go');
+  const d = createAdaptiveRes({ max: 2, start: 1.5 });
+  d.holdUp(true);
+  assert.ok(run(d, 1 / 40, 2) < 1.5, 'a slow spell still steps down');
+});

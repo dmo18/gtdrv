@@ -1,0 +1,180 @@
+name: Fleet fit trials and side-by-side
+# v0.58 Agent 3. Evidence for D's review, never a promotion.
+# generate: every refresh candidate fitted to the production car it would
+# replace (scripts/vehicle-lab/profile.mjs).
+# compare: each candidate next to its production model through the game
+# renderer, same spot, camera, paint, hour and detail level (near, hero (the
+# player's-own-car model, production included), medium,
+# distant; 13h and 19.2h). Craft Lab (boats, aircraft, bike) runs in the
+# compare job: game craft vs generated craft in one sheet (crafts.jpg).
+# Sheets, summary.json and index.md are uploaded.
+# v0.58 campaign 2: audit.mjs checks every production model and candidate
+# (dimensions, wheels, equipment, substitution, materials) and every car's
+# detail levels in the game renderer. Full sheets only for the cars changed
+# this round (FULL_IDS); crafts and horizon ships reuse round 2's results
+# (their code is unchanged) unless run by hand with crafts: true.
+on:
+  workflow_dispatch:
+    inputs:
+      crafts:
+        description: 'Also run the Craft Lab and horizon ships'
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-rbft2h, claude/project-thread-nuha4l, 'claude/vehicle-gen-*']
+    paths: ['.github/workflows/fleet-fit.yml', 'src/render/lablod.js', 'scripts/fleet-refresh.mjs', 'scripts/vehicle-lab/**', 'scripts/asset-lab/**', 'scripts/craft-lab/**']
+permissions:
+  contents: read
+env:
+  # Cars with full sheets: 'all' (every candidate, split over the sheets shards) or a list.
+  FULL_IDS: all
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+      - run: |
+          node scripts/fleet-refresh.mjs
+          sh scripts/asset-lab/setup.sh --v3
+          node scripts/asset-lab/batch.mjs build/jobs.json
+          cat build/asset-lab-v5/summary.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/fleet-refresh.mjs --verify
+          node scripts/vehicle-lab/audit.mjs --batch build/asset-lab-v5 --out build/vehicle-audit || echo "AUDIT_FAILED=1" >> "$GITHUB_ENV"
+          cat build/vehicle-audit/audit.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fit-cars
+          retention-days: 7
+          path: |
+            build/fleet.md
+            build/jobs.json
+            build/asset-lab-v5/
+            build/vehicle-audit/
+  compare:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-cars
+          path: build
+      - name: Crafts
+        if: github.event_name == 'workflow_dispatch' && inputs.crafts
+        run: |
+          node scripts/craft-lab/craft.mjs
+          node --input-type=module -e "import {trialTree} from './scripts/asset-lab/trial.mjs'; trialTree({});"
+          node scripts/craft-lab/promote.mjs --trial build/trial/tree --all
+          first=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').find(r=>!r.error).id)")
+          node scripts/vehicle-lab/gameplay.mjs --tree build/trial/tree --ids "$first" --crafts
+          python scripts/craft-lab/craft-sheet.py build/gameplay-lab/shots build/craft-compare
+          cp build/craft-lab/summary.json build/craft-compare/crafts.json
+      - name: Horizon ships
+        if: github.event_name == 'workflow_dispatch' && inputs.crafts
+        run: |
+          first=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').find(r=>!r.error).id)")
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$first" --horizon
+          mkdir -p build/horizon && cp build/gameplay-lab/shots/horizon_*.jpg build/horizon/ && cp build/gameplay-lab/report.json build/horizon/report.json
+      - name: Detail levels, every car
+        run: |
+          ids=$(node -e "console.log(require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id).join(','))")
+          node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
+            --levels hero,medium,distant --views side --hours 13
+          rm -rf build/levels-lab && mv build/gameplay-lab build/levels-lab
+          node scripts/vehicle-lab/audit.mjs --batch build/asset-lab-v5 --gameplay build/levels-lab/report.json --out build/vehicle-audit || echo "AUDIT_FAILED=1" >> "$GITHUB_ENV"
+      - if: always()
+        run: cat build/vehicle-audit/audit.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fit-compare
+          retention-days: 7
+          path: |
+            build/fleet-compare/
+            build/craft-compare/
+            build/horizon/
+            build/gameplay-lab/report.json
+            build/levels-lab/report.json
+            build/vehicle-audit/
+      # The run fails when the audit found candidate or detail-level failures (after the sheets are uploaded).
+      - if: env.AUDIT_FAILED == '1'
+        run: |
+          echo "Vehicle audit failures: build/vehicle-audit/audit.md"
+          exit 1
+  # Full matched sheets (front and rear three-quarter, side, driving camera;
+  # near, hero, medium, distant; day 13h and sunset 19.2h), split in four shards
+  # so the whole fleet fits the job limit. Each shard uploads its own sheets.
+  sheets:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          python -m pip install numpy pillow
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: fit-cars
+          path: build
+      - name: Cars in this shard
+        run: |
+          ids=$(SHARD=${{ matrix.shard }} node -e "const all=require('./build/asset-lab-v5/summary.json').filter(r=>!r.error).map(r=>r.id);const f=process.env.FULL_IDS==='all'?all:process.env.FULL_IDS.split(',');console.log(f.filter((id,i)=>i%4===+process.env.SHARD).join(','))")
+          echo "ids: $ids"
+          if [ -n "$ids" ]; then
+            for attempt in 1 2; do
+              node scripts/vehicle-lab/gameplay.mjs --batch build/asset-lab-v5 --ids "$ids" --donors \
+                --levels near,hero,medium,distant --views front,side,rear,drive --hours 13,19.2 && break
+              echo "gameplay lab attempt $attempt failed"; [ $attempt = 2 ] && exit 1
+            done
+            python scripts/vehicle-lab/compare-sheet.py build/gameplay-lab build/fleet-compare
+            python scripts/vehicle-lab/overview-sheet.py build/fleet-compare/overview-${{ matrix.shard }}.jpg build/gameplay-lab
+            cat build/fleet-compare/index.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-sheets-${{ matrix.shard }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            build/fleet-compare/
+            build/gameplay-lab/report.json

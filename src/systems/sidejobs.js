@@ -10,7 +10,7 @@
 //                and with more escorts; ram each to a stop inside 60 s.
 // Both start by tapping the vehicle's EXTRA button (the context button a
 // service vehicle already has; offered only while stopped in the right car)
-// or START on the phone's Odd jobs rows. No menu, no new button. Each
+// or START on the Jobs panel's Odd jobs rows (pause menu, Jobs). No menu, no new button. Each
 // ladder's level best is saved in progress.story.side (core/story.js).
 // While one runs, the street encounters are held off (their `enabled`).
 //
@@ -41,6 +41,7 @@ import { grantOwned } from '../core/wallet.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { canDrive, lanesPerDirection } from '../world/citygen.js';
 import { drawnLanePoint } from '../world/junctions.js';
+import { createRouter, createRoute } from '../core/route.js';
 import { STORY_MAP, turfDistrictFn } from '../world/storyplaces.js';
 import { createEncounterMark } from '../render/encountermark.js';
 
@@ -52,6 +53,7 @@ export const ESCORT_BACK = 14; // m behind the getaway car, per escort
 export const SPAWN_CLEAR = 7; // m: no car this close to a getaway car's spawn point
 const EDGE_MIN = 30; // m: shorter edges are not used for drops and spawns
 const TRIES = 80;
+const FARE_PICKS = 8, FARE_DETOUR = 1.6, FARE_DETOUR_M = 60; // see newDrop
 const span = (dx, dz) => Math.sqrt(dx * dx + dz * dz);
 
 export function createSideJobs(game, opts = {}) {
@@ -183,8 +185,30 @@ export function createSideJobs(game, opts = {}) {
   }
 
   // ---- Fare Streak ----
+  // The fare's clock is timed from the straight line, so a drop across water
+  // (a 300 m line, a 3 km drive round the bay) could not be made and ended the
+  // streak. A drop whose driving route is longer than FARE_DETOUR times the line
+  // (plus FARE_DETOUR_M) is drawn again; after FARE_PICKS draws the shortest drive
+  // found stands. One route search a draw (well under 1 ms on a desktop), only when a fare starts.
+  let router = null, route = null;
+  function driveLength(x, z) {
+    const p = game.player;
+    if (!router) { router = createRouter(city); route = createRoute(); }
+    return router.search(p.x, p.z, p.heading, x, z, route) ? route.length : Infinity;
+  }
   function newDrop() {
-    if (!pickPoint(FARE_MIN_M, FARE_MAX_M, false, 0)) return false;
+    let bx = 0, bz = 0, best = Infinity, found = false;
+    for (let k = 0; k < FARE_PICKS; k++) {
+      if (!pickPoint(FARE_MIN_M, FARE_MAX_M, false, 0)) break;
+      found = true;
+      const line = span(LP.x - game.player.x, LP.z - game.player.z);
+      const drive = city.nodes ? driveLength(LP.x, LP.z) : line;
+      const over = drive - (line * FARE_DETOUR + FARE_DETOUR_M);
+      if (over < best) { best = over; bx = LP.x; bz = LP.z; }
+      if (over <= 0) break;
+    }
+    if (!found) return false;
+    LP.x = bx; LP.z = bz;
     drop.x = LP.x; drop.z = LP.z; drop.on = true;
     nextFare(fare, span(drop.x - game.player.x, drop.z - game.player.z));
     OBJ.x = drop.x; OBJ.z = drop.z; OBJ.label = 'Fare ' + (fare.n + 1);
@@ -397,7 +421,7 @@ export function createSideJobs(game, opts = {}) {
       held5 = 0;
       stats.wanted.push(+s.toFixed(1));
       if (game.progress && noteWanted(loopOf(game.progress), s)) {
-        toast('Most Wanted record: ' + wantedText(s), 3, 'score');
+        toast('Five-star record: ' + wantedText(s), 3, 'score');
         emit('progress');
       }
     }

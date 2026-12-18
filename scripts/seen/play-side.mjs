@@ -323,7 +323,6 @@ export async function run(h) {
     g.enterVehicle(car);
     g.__tick(20, 4);
     g.phone.open();
-    g.phone.app('jobs');
   });
   log.phone = await page.evaluate(() => ({
     heads: [...document.querySelectorAll('.rw-ph-body .rw-ph-h')].map((e) => e.textContent),

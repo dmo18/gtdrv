@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { makePose, makeAnim, stepAnim, poseOf } from '../core/pedanim.js';
 import { generateLooks } from './personlooks.js';
-import { buildPerson, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
+import { buildPerson, PERSON_COLOR_GAIN, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
 
 // Clothing color sets for the player and pedestrians. `outfit`: tee, tank
 // (bare arms), long (long sleeves), jacket (open jacket over a shirt), hoodie, dress
@@ -128,7 +128,10 @@ export function lookReady(palette) {
 
 let MAT = null;
 function sharedMaterial() {
-  if (!MAT) MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 });
+  if (!MAT) {
+    MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 });
+    MAT.color.setScalar(PERSON_COLOR_GAIN); // the bodies store colors at half value (render/personbody.js)
+  }
   return MAT;
 }
 
@@ -398,7 +401,7 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   P.elbowR.rotation.z = o.elbowR;
   // Arms hang slightly away from the body.
   P.armL.rotation.x = o.armOut;
-  P.armR.rotation.x = -o.armOut;
+  P.armR.rotation.x = -o.armOut + o.reachR;
   const lean = lying ? 0 : o.lean, twist = lying ? 0 : o.twist;
   P.body.position.y = lying ? 0 : o.bob;
   P.body.position.x = lying ? 0 : o.shift;

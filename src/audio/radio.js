@@ -10,7 +10,6 @@ import { createRng } from '../core/rng.js';
 import { createRadioSequencer } from '../core/radioseq.js';
 import { DJ_LINES, AD_LINES, createCaptionPicker, pickIndex, syllables, nextNews, HEADLINE_PREFIX } from '../core/radio.js';
 
-const MODES = { aeolian: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
 const pick = (rng, a) => a[Math.min(a.length - 1, Math.floor(rng.next() * a.length))];
 
 // ---- station 1: chill driving synth (the original composer, own seed and tempo) ----
@@ -18,125 +17,8 @@ export function createChillComposer(rng) {
   return createComposer(rng, { tempo: [82, 12] });
 }
 
-// ---- station 2: dance pop, 118 to 124 BPM ----
-const DANCE_PROGS = [[0, 5, 2, 6], [0, 3, 5, 4], [5, 3, 0, 6], [0, 6, 5, 6]];
-const STAB_PATTERNS = [[0.75, 1.5, 2.25, 3], [0.5, 1, 2.5, 3.5], [0.5, 1.5, 2.5, 3.5], [0.75, 1.75, 2.75]];
-
-export function createDanceComposer(rng) {
-  const mode = MODES[pick(rng, Object.keys(MODES))];
-  const root = Math.floor(rng.next() * 7) - 3;
-  const tempo = 118 + Math.floor(rng.next() * 7);
-  let prog = pick(rng, DANCE_PROGS);
-  let stabs = pick(rng, STAB_PATTERNS);
-  let arp = [];
-  const newArp = () => {
-    arp = [];
-    for (let k = 0; k < 16; k++) arp.push(rng.next() < 0.7 ? Math.floor(rng.next() * 6) : -1);
-  };
-  newArp();
-  const deg = (d) => mode[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
-  function bar(i) {
-    const sec = Math.floor(i / 8) % 4; // intro, full, breakdown, full with lead
-    const inSec = i % 8;
-    if (inSec === 0 && i > 0) {
-      if (rng.next() < 0.5) prog = pick(rng, DANCE_PROGS);
-      stabs = pick(rng, STAB_PATTERNS);
-      newArp();
-    }
-    const step = prog[inSec % 4];
-    const chord = [deg(step), deg(step + 2), deg(step + 4)];
-    const notes = [];
-    for (const c of chord) notes.push({ beat: 0, inst: 'pad', semi: root + c, vel: 0.35 });
-    if (sec !== 2) {
-      for (let b = 0; b < 4; b++) notes.push({ beat: b, inst: 'kick', semi: 0, vel: 0.9 });
-      for (let b = 0.5; b < 4; b += 1) notes.push({ beat: b, inst: 'hat', semi: 0, vel: 0.45 });
-      if (sec !== 0 || inSec > 3) for (const b of [1, 3]) notes.push({ beat: b, inst: 'clap', semi: 0, vel: 0.6 });
-      if (sec === 3) for (let b = 0.25; b < 4; b += 0.5) notes.push({ beat: b, inst: 'hat', semi: 0, vel: 0.18 });
-    } else if (inSec >= 6) {
-      // a build: the clap rolls into the next section
-      for (let b = 0; b < 4; b += inSec === 7 ? 0.25 : 0.5) notes.push({ beat: b, inst: 'clap', semi: 0, vel: 0.2 + 0.1 * (inSec - 5) + b * 0.05 });
-    }
-    if (sec !== 0 || inSec > 3) {
-      // rolling offbeat sub bass
-      for (let b = 0.5; b < 4; b += 1) {
-        notes.push({ beat: b, inst: 'sub', semi: root + chord[0] + (b === 2.5 && rng.next() < 0.4 ? 7 : 0), vel: 0.8 });
-      }
-    }
-    if (sec === 1 || sec === 3) {
-      for (const b of stabs) for (let k = 0; k < 3; k++) notes.push({ beat: b, inst: 'stab', semi: root + chord[k] + (k === 0 ? 12 : 0), vel: 0.4 });
-    }
-    if (sec === 3 || sec === 2) {
-      for (let k = 0; k < 16; k++) {
-        const a = arp[k];
-        if (a < 0) continue;
-        const tone = a < 3 ? chord[a] : chord[a - 3] + 12;
-        notes.push({ beat: k * 0.25, inst: 'pluck', semi: root + tone, vel: 0.3 + 0.2 * rng.next() });
-      }
-    }
-    return notes;
-  }
-  return { tempo, root, bar };
-}
-
-// ---- station 3: slow evening jazz: voiced chords, walking bass, brushes ----
-const QUALITY = { m7: [0, 3, 7, 10], dom7: [0, 4, 7, 10], M7: [0, 4, 7, 11], m7b5: [0, 3, 6, 10] };
-const JAZZ_PROGS = [
-  [[2, 'm7'], [7, 'dom7'], [0, 'M7'], [9, 'm7']],
-  [[4, 'm7'], [9, 'dom7'], [2, 'm7'], [7, 'dom7']],
-  [[0, 'M7'], [9, 'm7'], [2, 'm7'], [7, 'dom7']],
-  [[2, 'm7b5'], [7, 'dom7'], [0, 'm7'], [0, 'm7']],
-];
-const COMP = [[0, 1.667], [1, 2.667], [0.667, 2], [1.667, 3.667], [0, 2.667], [1]];
-const wrap = (x, lo) => ((((x - lo) % 12) + 12) % 12) + lo;
-
-// A chord voicing: third, fifth, seventh and the ninth, kept inside one
-// octave so the hand moves very little from chord to chord.
-export function jazzVoicing(rootSemi, quality) {
-  const q = QUALITY[quality] || QUALITY.m7;
-  return [q[1], q[2], q[3], 14].map((x) => wrap(rootSemi + x, -2));
-}
-
-export function createJazzComposer(rng) {
-  const tempo = 72 + Math.floor(rng.next() * 10);
-  const root = Math.floor(rng.next() * 7) - 3;
-  let prog = pick(rng, JAZZ_PROGS);
-  function bar(i) {
-    if (i % 8 === 0 && i > 0 && rng.next() < 0.5) prog = pick(rng, JAZZ_PROGS);
-    const [rs, ql] = prog[i % 4];
-    const next = prog[(i + 1) % 4][0];
-    const q = QUALITY[ql];
-    const base = root + rs;
-    const notes = [];
-    // keys: a syncopated comp in the swung eighths
-    const voice = jazzVoicing(base, ql);
-    const hits = pick(rng, COMP);
-    for (let h = 0; h < hits.length; h++) {
-      const b = hits[h];
-      if (h > 0 && rng.next() < 0.18) continue;
-      for (let k = 0; k < voice.length; k++) notes.push({ beat: b + k * 0.012, inst: 'keys', semi: voice[k], vel: 0.32 + 0.12 * rng.next() });
-    }
-    // a short melody from chord tones and the ninth, now and then
-    if (rng.next() < 0.65) {
-      const tones = [q[1], q[2], q[3], 14, 9];
-      const slots = [1.667, 2, 2.667, 3, 3.667];
-      const n = 2 + Math.floor(rng.next() * 3);
-      let s = Math.floor(rng.next() * 2);
-      for (let k = 0; k < n && s < slots.length; k++, s += 1 + Math.floor(rng.next() * 2)) {
-        notes.push({ beat: slots[s], inst: 'keys', semi: wrap(base + pick(rng, tones), 12), vel: 0.4 + 0.15 * rng.next() });
-      }
-    }
-    // walking bass: root, chord tone, chord tone, a half step into the next root
-    const bass = [base, base + q[1 + Math.floor(rng.next() * 2)], base + q[2], root + next + (rng.next() < 0.5 ? 1 : -1)];
-    for (let b = 0; b < 4; b++) notes.push({ beat: b, inst: 'dbass', semi: wrap(bass[b], -5), vel: b === 0 ? 0.85 : 0.65 });
-    // brushes and ride
-    for (let b = 0; b < 4; b++) notes.push({ beat: b, inst: 'brush', semi: 0, vel: b % 2 ? 0.55 : 0.33 });
-    for (const [b, v] of [[0, 0.3], [1, 0.22], [1.667, 0.18], [2, 0.3], [3, 0.22], [3.667, 0.18]]) notes.push({ beat: b, inst: 'ride', semi: 0, vel: v });
-    notes.push({ beat: 0, inst: 'feather', semi: 0, vel: 0.35 });
-    if (rng.next() < 0.7) notes.push({ beat: 2, inst: 'feather', semi: 0, vel: 0.25 });
-    return notes;
-  }
-  return { tempo, root, bar };
-}
+// (The dance pop and evening jazz composers of 0.58 were off the dial since
+// D6 and are gone: their samples made room for the Caribbean set.)
 
 // ---- station 4: talk. A jingle, vowel-blip "speech" under a caption, songs,
 // and an ad jingle after every third song. No words are ever spoken. ----
@@ -264,8 +146,6 @@ export function createTalkComposer(rng) {
 
 export function createStation(id, rng) {
   if (id === 'chill') return createChillComposer(rng);
-  if (id === 'dance') return createDanceComposer(rng);
-  if (id === 'jazz') return createJazzComposer(rng);
   if (id === 'talk') return createTalkComposer(rng);
   return createRadioSequencer(id, rng);
 }

@@ -1,5 +1,5 @@
-// Radio music: three generative stations for the beach (Latin dance,
-// night-drive synth, beach lounge). Pure logic, runs in node tests.
+// Radio music: five generative Florida and Caribbean stations (calypso and
+// steel pan, salsa, island reggae, Miami night synth, Keys beach lounge). Pure logic, runs in node tests.
 // A station is a playlist of tracks; a track is a fixed number of bars
 // composed once from a seed (drums, bass, chords, lead), so it loops the
 // same way every time it comes around. Every note choice comes from
@@ -11,6 +11,7 @@
 // Notes use the format of audio/radioplayer.js scheduleBar:
 //   { beat (0..4), inst, semi (from the sample's reference pitch), vel }
 import { createRng } from './rng.js';
+import { stationInfo } from './radio.js';
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -18,20 +19,34 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 // root: semitones from A (bass reference 55 Hz, folded into -5..+6).
 // bars: bars per track. prog: four bar chord moves (scale steps).
 export const RADIO_MUSIC = {
+  // calypso and soca: four on the floor, cowbell, strummed chords, a steel pan lead
+  steel: {
+    tempo: 112, root: 1, mode: MAJOR, bars: 56, keyName: 'B flat major', ident: 'pan',
+    tracks: ['Conch Shell Shuffle', 'Trade Wind Jump Up', 'Mangrove Carnival'],
+    shift: [0, -3, 2],
+    prog: [[0, 3, 4, 0], [0, 4, 0, 3], [0, 5, 3, 4], [3, 4, 0, 0]],
+  },
+  // island reggae: the one drop, the skank on two and four, a deep bass and a melodica-style lead
+  riddim: {
+    tempo: 76, root: -2, mode: MINOR, bars: 32, keyName: 'G minor', ident: 'skank',
+    tracks: ['Seven Mile Sunset', 'Hibiscus Steppers', 'No Rush on Duval'],
+    shift: [0, 2, -3],
+    prog: [[0, 3, 0, 3], [0, 6, 5, 6], [0, 3, 4, 3], [5, 6, 0, 0]],
+  },
   latin: {
-    tempo: 98, root: 5, mode: MINOR, bars: 48, keyName: 'D minor',
+    tempo: 98, root: 5, mode: MINOR, bars: 48, keyName: 'D minor', ident: 'keys',
     tracks: ['Espanola Way Sunrise', 'Mango Cart', 'Dominoes at Dusk'],
     shift: [0, -2, -3],
     prog: [[0, 3, 4, 0], [0, 5, 3, 4], [0, 6, 5, 4], [3, 0, 4, 0]],
   },
   wave: {
-    tempo: 108, root: 3, mode: MINOR, bars: 56, keyName: 'C minor',
+    tempo: 108, root: 3, mode: MINOR, bars: 56, keyName: 'C minor', ident: 'lead',
     tracks: ['Causeway After Midnight', 'Pink Neon Rain', 'Chrome Palms'],
     shift: [0, 2, -1],
     prog: [[0, 5, 2, 6], [0, 5, 3, 4], [5, 6, 0, 0], [0, 2, 5, 6]],
   },
   lounge: {
-    tempo: 82, root: 0, mode: MAJOR, bars: 40, keyName: 'A major',
+    tempo: 82, root: 0, mode: MAJOR, bars: 40, keyName: 'A major', ident: 'pan',
     tracks: ['Low Tide Hammock', 'Pastel Balcony', 'Slow Fan, Open Window'],
     shift: [0, -2, 3],
     prog: [[0, 3, 1, 4], [1, 4, 0, 5], [0, 5, 1, 4], [3, 2, 1, 4]],
@@ -90,12 +105,16 @@ export function composeTrack(id, seed, track = 0) {
   const progA = pickOf(rng, def.prog);
   let progB = pickOf(rng, def.prog);
   if (progB === progA) progB = def.prog[(def.prog.indexOf(progA) + 1) % def.prog.length];
-  const rest = id === 'lounge' ? 0.55 : id === 'wave' ? 0.45 : 0.35;
+  const rest = id === 'lounge' || id === 'riddim' ? 0.55 : id === 'wave' ? 0.45 : 0.35;
   const motifA = makeMotif(rng, rest);
   const motifB = makeMotif(rng, rest);
   // montuno / arpeggio shape: which chord tone each eighth plays (-1 rest)
   const shape = new Array(8);
   for (let k = 0; k < 8; k++) shape[k] = rng.next() < (id === 'wave' ? 0.1 : 0.3) ? -1 : Math.floor(rng.next() * 4);
+  // the station ident: a rising four note figure on the station's own
+  // instrument over the first bar, with the station's slogan as a caption
+  const identNotes = [0, 2, 4, 7].map((d, k) => ({ beat: k * 0.5 + (k === 3 ? 0.5 : 0), d }));
+  const slogan = (stationInfo(id) || {}).slogan || '';
   const sections = Math.ceil(def.bars / 8);
   const bars = [];
 
@@ -142,11 +161,61 @@ export function composeTrack(id, seed, track = 0) {
     const drums = !breakdown && (!intro || inSec >= 4);
     const fill = inSec === 7 && !last;
 
-    if (id === 'latin') {
+    if (id === 'steel') {
+      // soca pulse: kick on every beat, cowbell and hats on the off beats
+      if (drums) {
+        for (let b = 0; b < 4; b++) add(b, 'kick', 0, b % 2 ? 0.6 : 0.8);
+        for (let b = 0.5; b < 4; b += 1) add(b, 'bell', 0, 0.5);
+        for (const b of [1, 3]) add(b, 'snare', 0, 0.45);
+        for (let b = 0.5; b < 4; b += 1) add(b, 'hat', 0, 0.3);
+      } else for (let b = 0.5; b < 4; b += 1) add(b, 'shaker', 0, 0.4);
+      if (fill) for (const b of [3, 3.25, 3.5, 3.75]) add(b, 'conga', b >= 3.5 ? 7 : 5, 0.45 + (b - 3) * 0.3);
+      // calypso bass: root, the root again before two, the fifth, the next root early
+      if (!intro || inSec >= 4) {
+        add(0, 'bass', root + tones[0], 0.8);
+        add(1.5, 'bass', root + tones[0], 0.6);
+        add(2, 'bass', root + tones[2], 0.7);
+        chord(nextStep);
+        add(3.5, 'bass', root + tones[0], 0.65);
+        chord(step);
+      }
+      // strummed chords: down on the beat, chops on the off beats
+      if (!breakdown || inSec >= 4) {
+        for (const [b, v] of [[0, 0.45], [0.5, 0.3], [1.5, 0.4], [2, 0.3], [2.5, 0.42], [3.5, 0.35]]) {
+          for (let k = 0; k < 3; k++) add(b + k * 0.015, 'skank', root + tones[k], v);
+        }
+      }
+      // pans hold the chord as a soft roll in the intro and the breakdown
+      if (intro || breakdown) for (let k = 0; k < 3; k++) for (const b of [0, 1, 2, 3]) add(b, 'pan', root + tones[k] - 12, 0.18);
+    } else if (id === 'riddim') {
+      // one drop: kick and rim together on the third beat only
+      if (drums) {
+        add(2, 'kick', 0, 0.9);
+        add(2, 'rim', 0, 0.75);
+        for (let b = 0; b < 4; b += 0.5) add(b + (b % 1 ? 0.08 : 0), 'hat', 0, b % 1 ? 0.22 : 0.32);
+      }
+      if (fill) for (const b of [3, 3.33, 3.67]) add(b, 'rim', 0, 0.5);
+      // the skank on two and four, and an organ-like bubble on the keys
+      if (!breakdown || inSec >= 4) {
+        for (const b of [1, 3]) for (let k = 0; k < 3; k++) add(b + k * 0.01, 'skank', root + tones[k] + 12, 0.55);
+        if (!intro) for (const b of [0.5, 1.5, 2.5, 3.5]) add(b, 'keys', root + tones[(b * 2) % 3 | 0], 0.18);
+      } else for (let k = 0; k < 3; k++) add(0, 'pad', root + tones[k], 0.35);
+      // deep bass: root, a push before two, the fifth, a step toward the next root
+      if (!intro || inSec >= 4) {
+        add(0, 'bass', root + tones[0], 0.9);
+        add(0.75, 'bass', root + tones[0], 0.6);
+        add(1.5, 'bass', root + tones[2], 0.75);
+        add(2.5, 'bass', root + tones[1], 0.65);
+        chord(nextStep);
+        add(3.5, 'bass', root + tones[0], 0.6);
+        chord(step);
+      }
+    } else if (id === 'latin') {
       // clave: three hits then two, over two bars
       if (i % 2 === 0) for (const b of [0, 1.5, 3]) add(b, 'clave', 0, 0.55);
       else for (const b of [1, 2]) add(b, 'clave', 0, 0.55);
-      for (let b = 0; b < 4; b += 0.5) add(b, 'shaker', 0, b % 1 ? 0.3 : 0.45);
+      if (drums) for (let b = 0; b < 4; b++) add(b, 'bell', 0, b === 0 ? 0.5 : 0.36);
+      for (let b = drums ? 0.5 : 0; b < 4; b += drums ? 1 : 0.5) add(b, 'shaker', 0, b % 1 ? 0.3 : 0.45);
       // congas: ghost taps, a slap on two, two open tones into the next beat
       add(1, 'conga', 5, 0.6);
       add(3, 'conga', 0, 0.7);
@@ -226,14 +295,19 @@ export function composeTrack(id, seed, track = 0) {
     if (lead) {
       // phrase of eight bars: A A B A, two bars each
       const m = Math.floor(inSec / 2) === 2 ? motifB : motifA;
-      const inst = id === 'lounge' ? 'pluck' : 'lead';
-      const oct = id === 'lounge' ? -12 : 0;
+      const inst = id === 'lounge' || id === 'steel' ? 'pan' : 'lead';
+      const oct = id === 'wave' || id === 'latin' ? 0 : -12;
       for (let k = 0; k < 8; k++) {
         let d = m[(inSec % 2) * 8 + k];
         if (d < 0) continue;
         if (k % 4 === 0) d = snap(d, step);
         add(k * 0.5, inst, root + deg(d) + oct, k % 2 ? 0.5 : 0.62);
       }
+    }
+    // the ident opens every track
+    if (i === 0 && def.ident) {
+      for (const e of identNotes) add(e.beat, def.ident, root + deg(e.d) + (def.ident === 'skank' ? 12 : def.ident === 'pan' || def.ident === 'lead' ? -12 : 0), 0.6);
+      if (slogan) n.push({ beat: 0, inst: 'cap', text: slogan, dur: 4.5 });
     }
     if (n.length > MAX_NOTES_PER_BAR) n.length = MAX_NOTES_PER_BAR;
     bars.push(n);

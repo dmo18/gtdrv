@@ -5,18 +5,27 @@
 //
 //   balance = grant + lifetime score - spent
 //
-// No real money, no ads, nothing bought outside the game, nothing networked.
+// No real money and nothing networked. Rewarded videos (core/rewarded.js) are
+// optional shortcuts that a points price always matches.
 // Pure: runs in node tests.
 
-// A new game (and an older save, once) starts with this many points, so
-// everything can be bought. One constant, to lower later.
-export const START_POINTS = 1000000000;
+// A new game starts with no spendable points (docs/SOUTH_BEACH_LAUNCH.md 2):
+// points are earned by play. The three starter cars are owned from the start
+// (STARTER_CARS, in FREE). LEGACY_GRANT is the pre-release allowance every
+// wallet used to start with; sanitizeWallet takes it back once (see there).
+export const START_POINTS = 0;
+export const LEGACY_GRANT = 1000000000;
 export const MAX_GRANT = 2000000000;
 export const MAX_OWNED = 200;
 
-// Assumed earning rate of normal play, points per minute. NOT yet measured
-// by the scripted 10 minute drive the design asks for (docs/STATUS.md).
-export const POINTS_PER_MINUTE = 300;
+// Measured earning rates (docs/ECONOMY.md): scripts/earn-rate.mjs drives
+// the real game on South Beach (median of 8 runs: seeds 1 to 4 on two
+// machines, 10 simulated minutes each) and scripts/earn-model.mjs adds the jobs, fares and encounters from
+// their own pay tables. Points a minute, and meters driven a minute.
+export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, spiritedMetersPerMin: 727, casual: 113, relaxed: 159, typical: 374, typicalP10: 296 };
+// The rate prices are set against: what 9 in 10 typical 15 minute sessions
+// earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
+export const POINTS_PER_MINUTE = 250;
 const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
 
 // Rule: the cheapest item costs 5 minutes of normal play, the dearest car
@@ -45,6 +54,25 @@ export const PRICES = {
   'car-truck': minutes(70),
   'car-muscle': minutes(90),
   'car-sports': minutes(120),
+  // Newer models (the v5 fleet, entities/labfleet.js), priced by the class
+  // they match plus a small premium. Priced is not listed: whether the
+  // showroom offers one is the showroom's choice (and a lab model needs the
+  // owner's promotion approval first, CLAUDE.md).
+  'car-pocket-coupe': minutes(25),
+  'car-baywood-grand': minutes(35),
+  'car-tradewind': minutes(45),
+  'car-causeway-xl': minutes(60),
+  'car-solstice': minutes(70),
+  'car-harbor-patrol': minutes(80),
+  'car-ember-428': minutes(100),
+  'car-voltline-gt': minutes(100),
+  'car-outlaw': minutes(105),
+  'car-keyrunner': minutes(115),
+  'car-vesper': minutes(120),
+  // Customization that medals open can also be bought (core/custom.js LOOK_BUY).
+  'look-finish-4': minutes(15), // Pearl
+  'look-finish-5': minutes(35), // Chrome
+  'look-wheels-5': minutes(25), // Gold wheels
   'outfit-beach': minutes(5),
   'outfit-deco': minutes(6),
   'outfit-night': minutes(8),
@@ -52,10 +80,37 @@ export const PRICES = {
   'outfit-linen': minutes(10),
   'outfit-gala': minutes(15),
 };
-// What a job should pay (3 to 6 minutes of normal play); jobs (D5) read this.
-export const JOB_PAY = { min: minutes(3), max: minutes(6) };
+// Priced but not in the showroom's list (core/shopstock.js CAR_IDS): the v5
+// models the showroom does not sell yet (the 0.58 showroom sells seven).
+// Sunchaser, Tidewinder and Night Heron have no price at all: they are
+// achievement rewards only (core/rewardcars.js, owner decision 2026-12-16).
+export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] > 0 && [
+  'solstice', 'harbor-patrol', 'outlaw', 'vesper',
+].includes(k.slice(4)));
+// Optional video unlocks (owner decision 2026-12-16: advanced cars and
+// customization, never the three achievement cars): completed videos that
+// open each key, about 12 minutes of typical play per video, at most 5 a
+// day (core/rewarded.js LIMITS.unlock). The points price always works too.
+export const VIDEO_KEYS = [
+  'car-causeway-xl', 'car-ember-428', 'car-voltline-gt', 'car-keyrunner',
+  'look-finish-4', 'look-finish-5', 'look-wheels-5',
+];
+export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));
+// What a job pays (D5). Fixed numbers since 0.58 (they were 3 and 6 minutes
+// of the assumed rate, the same 900 and 1800): the measured rate depends on
+// them, so they must not move with it.
+export const JOB_PAY = { min: 900, max: 1800 };
+// The basic free vehicles (launch plan 2): sedan, SUV and pickup, and since
+// v0.58 the contemporary Baywood Grand (V5 model), which a new game starts in
+// (owner playtest 2026-12-16: the Brigham sedan looked dated as a first
+// impression). Ownership is derived (owns: free or owned), so every existing
+// save keeps what it had and gains it; nothing is taken away.
+// The showroom still lists them; taking delivery costs nothing.
+export const STARTER_CARS = ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup'];
+// The car a new game, and a fresh start without a favorite, puts the player in.
+export const STARTER_SPEC = 'baywood-grand';
 // Owned from the start and never sold: the player always has something in hand.
-export const FREE = ['weapon-wrench', 'outfit-street'];
+export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
 // Story things that no shop sells (docs/DESIGN_PLAY.md 3.3, owner decision 1):
 // the story hands them over (grantOwned), they are never priced or bought.
 // The outfits are core/shopstock.js STORY_OUTFITS (a test keeps the two lists one).
@@ -80,15 +135,26 @@ export const ownable = (key) => typeof key === 'string' && (own(PRICES, key) || 
 export function defaultWallet() {
   // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
   // outfit: the clothes worn ('' = the ones the game starts with).
-  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '' };
+  // refunded: the REFUNDS ids already settled for this wallet (each is paid at most once).
+  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '', refunded: [] };
 }
 
-/** Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet. */
+/**
+ * Only known keys, each once; `spent` never above grant + total. Hostile input reads as a new wallet.
+ * Save migration (launch plan 2): a wallet still holding the pre-release
+ * LEGACY_GRANT loses it once. What was granted on top of it (gifts, refunds)
+ * stays, everything owned stays, and `spent` restarts at 0, because what was
+ * bought was paid from the allowance: the balance becomes exactly the points
+ * the player earned (lifetime score plus gifts). Lifetime score, records and
+ * medals are untouched. A migrated wallet is below LEGACY_GRANT, so this runs once.
+ */
 export function sanitizeWallet(raw, total = 0) {
   const w = defaultWallet();
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return w;
   if (own(raw, 'grant') && isNum(raw.grant)) w.grant = whole(raw.grant, MAX_GRANT);
-  w.spent = Math.min(whole(raw.spent, MAX_GRANT * 2), w.grant + whole(total, MAX_GRANT));
+  const legacy = w.grant >= LEGACY_GRANT;
+  if (legacy) w.grant -= LEGACY_GRANT;
+  w.spent = legacy ? 0 : Math.min(whole(raw.spent, MAX_GRANT * 2), w.grant + whole(total, MAX_GRANT));
   if (Array.isArray(raw.owned)) {
     const n = Math.min(raw.owned.length, 2000);
     for (let i = 0; i < n && w.owned.length < MAX_OWNED; i++) {
@@ -101,9 +167,53 @@ export function sanitizeWallet(raw, total = 0) {
     const k = typeof raw[f] === 'string' ? weaponKey(raw[f]) : '';
     if (k && (isFree(k) || w.owned.includes(k))) w[f] = raw[f];
   }
+  // Settled refunds. A legacy wallet paid for everything from the allowance, so it has nothing to refund.
+  if (legacy) w.refunded = REFUNDS.map((r) => r.id);
+  else if (Array.isArray(raw.refunded)) for (const r of REFUNDS) if (raw.refunded.includes(r.id)) w.refunded.push(r.id);
   // The outfit worn is kept only while it is owned.
   if (typeof raw.outfit === 'string' && raw.outfit.length < 30 && w.owned.includes(outfitKey(raw.outfit))) w.outfit = raw.outfit;
   return w;
+}
+
+/**
+ * Refunds for things that were sold and later became free (owner approval
+ * 2026-12-17). Baywood Grand: the showroom sold it for 8800 points (35
+ * minutes at 250 a minute) in 0.58.1 and 0.58.2 only, the two builds published
+ * between it entering the showroom and becoming a free starter (0.58.3,
+ * 2026-12-16 22:43 UTC). Points were the only way to get it (never a video or
+ * a reward), and a wallet that still held the pre-release allowance loses it
+ * on load before anything can be bought, so a normal save that lists the car
+ * as owned paid exactly 8800 earned points. Builds before 0.58.1 never priced
+ * it. The amount is fixed here, not read from PRICES, so a later price change
+ * cannot change what was paid.
+ */
+export const REFUNDS = [
+  { id: 'baywood-grand-0.58.3', key: 'car-baywood-grand', points: 8800, label: 'Baywood Grand' },
+];
+
+/**
+ * Pays every refund this wallet has not settled yet, once. A wallet that owns
+ * the key (it was bought) gets the points and loses the now redundant owned
+ * entry (the key is free, so it stays usable). Every refund is then marked
+ * settled, owned or not, so it can never pay again; with the owned entry gone
+ * even an older build that drops the mark cannot pay it twice.
+ * Never call it on the testing profile (its privileges own everything free).
+ * Returns the refunds paid, as [{ label, points }] (empty when none).
+ */
+export function applyRefunds(w) {
+  const paid = [];
+  if (!w || !Array.isArray(w.owned)) return paid;
+  if (!Array.isArray(w.refunded)) w.refunded = [];
+  for (const r of REFUNDS) {
+    if (w.refunded.includes(r.id)) continue;
+    w.refunded.push(r.id);
+    const i = w.owned.indexOf(r.key);
+    if (i < 0) continue;
+    w.owned.splice(i, 1);
+    const got = earn(w, r.points);
+    if (got > 0) paid.push({ label: r.label, points: got });
+  }
+  return paid;
 }
 
 /** Points the player can spend now. `total` is the lifetime score. */

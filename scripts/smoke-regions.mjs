@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
-import { REGION_IDS } from '../src/world/regions.js';
+import { REGION_IDS, isLaunchMap } from '../src/world/regions.js';
 
 // A screenshot waits for the next drawn frame. A frame of the whole city
 // in software GL took about 3 s on a fast machine and has passed 30 s
@@ -82,7 +82,10 @@ try {
       check(view.land > 5 && view.onRoad && !view.inBuilding, `${id}: the start is on a road on land (${view.land.toFixed(0)} m inland)`);
       check(view.moving >= MIN_MOVING, `${id}: ${view.moving} moving cars in the start view (${view.cars} cars within ${VIEW_R} m; at least ${MIN_MOVING})`);
       check(!view.car || (Math.abs(view.car.y) < 1 && !view.car.inBuilding), `${id}: the start car stands on the street`);
-      check(view.pads > 0 && view.marks, `${id}: ${view.pads} travel pads, drawn`);
+      // A launch map is the only reachable map (docs/SOUTH_BEACH_LAUNCH.md 1):
+      // world/maps.js drops every pad that leads off it, so none may remain.
+      if (isLaunchMap(id)) check(view.pads === 0, `${id}: launch map, ${view.pads} travel pads (none may lead off it)`);
+      else check(view.pads > 0 && view.marks, `${id}: ${view.pads} travel pads, drawn`);
       // Start, then drive 300 steps with the throttle held.
       await page.locator('#play').click();
       // The camera blends to the chase view, then (first visit) the steering

@@ -17,6 +17,7 @@ import { SECRET_IDS, placeSecrets, openGroundNear } from './secrets.js';
 import { buildSpecCourses, roadPath, gateIsClear, waterLineClear } from './courses.js';
 import { generateRegionRamps } from './stunts.js';
 import { placeRegionCraft, seaplaneBerth } from './craftplaces.js';
+import { SB_REGION, SB_SECRET_SPEC, SB_SECRET_NOTES } from './sbcontent.js';
 
 export const REGION_RAMPS = 2; // the floor: stunt ramps in every region (3.3)
 
@@ -373,10 +374,12 @@ export function attachRegionContent(city) {
 
   // The secrets the region holds (Downtown's came with the build).
   if (!city.secretSpots.length && generated) {
-    const spec = regionSecretSpec(region);
+    // South Beach (the launch map) hides its own six (world/sbcontent.js).
+    const sb = region.id === SB_REGION;
+    const spec = sb ? SB_SECRET_SPEC : regionSecretSpec(region);
     if (Object.keys(spec).length) {
       const sec = placeSecrets(city, spec);
-      const notes = MIAMI_SPOTS.secretNotes || {};
+      const notes = sb ? SB_SECRET_NOTES : MIAMI_SPOTS.secretNotes || {};
       for (const sp of sec.spots) if (notes[sp.id]) sp.note = notes[sp.id];
       city.secretSpots = sec.spots;
       city.secretGarage = sec.garage;

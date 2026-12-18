@@ -1,0 +1,87 @@
+name: Blender construction kit trial
+# Alternative vehicle architecture (scripts/blender-kit/): builds the kit
+# candidates in headless Blender (pip bpy, CPU), packs them, and renders
+# production vs V6 vs kit through the game renderer (full-vehicle cameras,
+# day, sunset, night, medium distance) plus a neutral studio comparison.
+# Evidence for review, never a promotion. Sheets: artifact blender-kit-trial,
+# and a lightweight copy pushed to the review/blender-kit branch (not part of
+# the game bundle).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-2b6qn4']
+    paths: ['scripts/blender-kit/**', '.github/workflows/blender-kit.yml']
+permissions:
+  contents: write
+concurrency:
+  group: blender-kit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install bpy==5.3.1 pillow
+          npx playwright install --with-deps chromium
+      - name: Build kit candidates in Blender
+        run: |
+          python scripts/blender-kit/boxtruck.py --out build/blender-kit/stockman.json
+          node scripts/blender-kit/pack.mjs stockman
+          node scripts/blender-kit/v6-dump.mjs baywood-grand build/blender-kit/baywood-grand.v6.json
+          python scripts/blender-kit/hybrid.py build/blender-kit/baywood-grand.v6.json build/blender-kit/baywood-grand.json --track 0.805
+          node scripts/blender-kit/pack.mjs baywood-grand
+      - name: Game-renderer trial (production vs V6 vs kit)
+        run: |
+          node scripts/blender-kit/trial.mjs truck=stockman
+          mv build/kit-trial build/kit-trial-truck
+          node scripts/blender-kit/trial.mjs baywood-grand=baywood-grand
+          mv build/kit-trial build/kit-trial-sedan
+      - name: Studio comparison (neutral light, identical cameras)
+        run: |
+          mv build/kit-trial-truck build/kit-trial
+          node scripts/blender-kit/studio-dump.mjs stockman production=src/render/models/stockman.gen.js v6=build/kit-trial/v6-models/stockman.gen.js kit=build/blender-kit/stockman.gen.js
+          python scripts/blender-kit/studio.py stockman production,v6,kit
+          python scripts/blender-kit/sheets.py build/kit-trial
+          mv build/kit-trial build/kit-trial-truck
+          mv build/kit-trial-sedan build/kit-trial
+          node scripts/blender-kit/studio-dump.mjs baywood-grand production=src/render/models/baywood-grand.gen.js kit=build/blender-kit/baywood-grand.gen.js
+          python scripts/blender-kit/studio.py baywood-grand production,kit --axle 1.475 --track 0.805 --wr 0.35 --len 5.1 --height 1.47 --paint 0.04,0.022,0.13
+          python scripts/blender-kit/sheets.py build/kit-trial
+          mv build/kit-trial build/kit-trial-sedan
+          mkdir -p review
+          cp -r build/kit-trial-truck/sheets review/truck
+          cp -r build/kit-trial-sedan/sheets review/sedan
+          cp build/blender-kit/*.report.json build/blender-kit/*.gen.js review/ || true
+          { echo "## Truck"; cat review/truck/index.md; echo "## Sedan (hybrid)"; cat review/sedan/index.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-kit-trial
+          retention-days: 14
+          path: |
+            review/
+            build/kit-trial-truck/studio/*.png
+            build/kit-trial-sedan/studio/*.png
+      - name: Publish sheets to review/blender-kit
+        if: success() && github.event_name != 'pull_request'
+        run: |
+          cd review
+          # Lightweight review copy: sheets and studio JPEGs only (no full-resolution shots, no game build).
+          find . -name '*-full-*' -delete
+          git init -q -b review/blender-kit
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          printf '# Blender construction kit review\n\nSource: %s at %s, run %s/%s/actions/runs/%s\n' "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" > README.md
+          git add -A
+          git commit -q -m "Blender kit review sheets for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:review/blender-kit

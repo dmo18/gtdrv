@@ -15,8 +15,10 @@
 //   --batch build/asset-lab-v5   batch run to promote from
 //   --ids a,b                    car IDs (default: every batch winner)
 //   --donors                     also shoot each car's production chassis
+//                                (for refresh-<spec>: the production <spec> it would replace)
 //   --hours 13,19.2,22           clock hours
-//   --levels near,mid0,medium,distant,auto
+//   --levels near,hero,mid0,medium,distant,auto   (hero: every car at the
+//                                player's-own-car level, production included)
 //   --views front,rear,side,drive
 //   --perf 1,8,20,40             performance scenes (auto levels) instead of views
 //   --quality 0.75,1,1.25        tiers for --perf (Low, Normal, High)
@@ -38,7 +40,11 @@ let ids = list('ids', '');
 const tree = arg('tree') ? resolve(arg('tree')) : trialTree({ batch, ids: ids.length ? ids : null }).tree;
 if (!ids.length) ids = JSON.parse(readFileSync(join(batch, 'summary.json'))).map((r) => r.id);
 const { LAB_FLEET } = await import(pathToFileURL(join(tree, 'src/entities/labfleet.js')).href);
-for (const id of ids) if (!LAB_FLEET[id]) throw new Error(id + ' is not promoted in the trial copy');
+// Production specs (sedan, suv, ...) are allowed too: a V6 trial swaps their packed model file in the trial copy.
+// --colors sedan=4a8fd0,muscle=a31621: paint for production specs (both sides of a comparison).
+const PAINT = Object.fromEntries(list('colors', '').map((e) => e.split('=')).map(([k, v]) => [k, parseInt(v, 16)]));
+const { VEHICLE_SPECS } = await import(pathToFileURL(join(tree, 'src/entities/vehicle.js')).href);
+for (const id of ids) if (!LAB_FLEET[id] && !VEHICLE_SPECS[id]) throw new Error(id + ' is neither promoted in the trial copy nor a vehicle spec');
 
 const { buildGame, serve } = await import(pathToFileURL(join(tree, 'scripts/build.mjs')).href);
 const dist = join(out, 'dist');
@@ -105,6 +111,26 @@ if (process.argv.includes('--mixed')) {
     report.errors.push(...errors);
     await page.close();
   }
+} else if (process.argv.includes('--horizon')) {
+  // Horizon cruise ships as a player sees them: standing on the sand at the
+  // waterline (1.7 m) and from a chase camera on the beach road (4 m), each hour.
+  const { page, errors } = await open(1);
+  report.horizon = [];
+  const ships = await page.evaluate(() => window.__lab.horizon());
+  for (const hour of list('hours', '13,19.2').map(Number)) {
+    await page.evaluate((h) => window.__lab.hour(h), hour);
+    for (const [i, it] of ships.entries()) {
+      for (const [name, back, y, fov] of [['sand', 15, 1.7, 55], ['road', 140, 4, 60], ['zoom', 15, 1.7, 20]]) {
+        const v = { x: it.shore - back, y, z: it.z, tx: it.x, ty: 8, tz: it.z, fov };
+        await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); window.__lab.draw(); window.__lab.draw(); }, v);
+        const file = `horizon_${i}_${name}_${String(hour).replace('.', 'h')}.jpg`;
+        await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
+        report.horizon.push({ file, ship: i, view: name, hour, distance: Math.round(Math.hypot(it.x - v.x, it.z - v.z)) });
+      }
+    }
+  }
+  report.errors.push(...errors);
+  await page.close();
 } else if (process.argv.includes('--crafts')) {
   // Every promoted craft: the game's own and the generated one, same spot, camera and hour.
   const { page, errors, at } = await open(1);
@@ -121,7 +147,7 @@ if (process.argv.includes('--mixed')) {
       await page.evaluate((vv) => { window.__lab.level('auto'); window.__lab.camera(vv); }, v);
       await page.evaluate(() => { window.__lab.draw(); window.__lab.draw(); });
       const file = `craft_${c.spec}_${gen ? 'generated' : 'original'}.jpg`;
-      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+      await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
       report.crafts.push({ spec: c.spec, label: c.label, generated: gen, drawnGenerated: p.generated, onSpot: p });
       if (gen && !p.generated) fail.push(c.spec + ': generated craft not drawn');
     }
@@ -141,7 +167,7 @@ if (process.argv.includes('--mixed')) {
     await page.evaluate((v) => window.__lab.camera(v), { x: c.x, y: 3.1, z: c.z, tx: c.x + f[0] * 30, ty: 0.4, tz: c.z + f[1] * 30, fov: 55 });
     const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
     const file = `scene_${tag}_${String(hour).replace('.', 'h')}.jpg`;
-    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+    await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
     report.shots.push({ file, hour, scene: rep.map((r) => r.id + ':' + r.level + ':' + r.source) });
     if (tag === 'gen') for (const r of rep) if (r.source === 'procedural') fail.push(`${r.id} scene: procedural body drawn`);
   }
@@ -210,21 +236,32 @@ if (process.argv.includes('--mixed')) {
   }
 } else {
   const { page, errors, at } = await open(Number(arg('q', '1')));
-  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: LAB_FLEET[id].base, gen: false, of: id })) : [])];
+  // A fleet refresh candidate (refresh-<spec>) is compared with the production
+  // model it would replace (<spec>), not with its generator chassis.
+  const donorOf = (id) => (id.startsWith('refresh-') ? id.slice(8) : LAB_FLEET[id].base);
+  const cars = [...ids.map((id) => ({ id, gen: true })), ...(process.argv.includes('--donors') ? ids.map((id) => ({ id: donorOf(id), gen: false, of: id })) : [])];
   for (const hour of list('hours', '13').map(Number)) {
     await page.evaluate((h) => window.__lab.hour(h), hour);
     for (const c of cars) {
-      const spot = { x: at.x, z: at.z, heading: at.heading };
+      // Both sides of a comparison in the candidate's paint, so only the shape differs.
+      const spot = { x: at.x, z: at.z, heading: at.heading, color: PAINT[c.gen ? c.id : c.of] ?? LAB_FLEET[c.gen ? c.id : c.of]?.color };
       await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
+      // Models load asynchronously (a chunk and a worker reduction) and a car's
+      // mesh takes its body when it is created, with the game loop stopped here:
+      // wait (without drawing) until the model is ready, then park the car
+      // again, so neither side of a comparison is the procedural stand-in.
+      if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).then(() => true, () => false)) {
+        await page.evaluate((p) => window.__lab.place(p), [{ id: c.id, ...spot }]);
+      }
       for (const level of list('levels', 'near,medium,distant')) {
         const views = level === 'medium' || level === 'distant' ? [level] : list('views', 'front,rear,side,drive');
         for (const view of views) {
-          await page.evaluate(([lv, v]) => { window.__lab.level(lv === 'mid0' ? 'mid0' : lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
+          await page.evaluate(([lv, v]) => { if (lv === 'hero') window.__lab.level('near', true); else window.__lab.level(lv); window.__lab.camera(v); }, [level, camera(view, spot)]);
           const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
           const file = `${c.id}_${level}_${view}_${String(hour).replace('.', 'h')}.jpg`;
-          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88 });
+          await page.screenshot({ path: join(out, 'shots', file), type: 'jpeg', quality: 88, timeout: 90000 });
           const r = rep[0];
-          report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r });
+          report.shots.push({ file, car: c.id, generated: c.gen, of: c.of, hour, level, view, ...r, asked: level });
           if (c.gen && r.source === 'procedural') fail.push(`${c.id} ${level}: procedural body drawn`);
         }
       }

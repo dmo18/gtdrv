@@ -13,6 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// A screenshot waits for a drawn frame; on a 2-core runner a frame of the city has taken 30 s and more.
+const SHOT_WAIT = 120000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Flip to 'south-beach' once the A1 slice lands (docs/DESIGN_SB.md 2.4).
 export const DEFAULT_MAP = 'south-beach';
@@ -80,7 +82,12 @@ export async function openGame(opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const map = opts.map || DEFAULT_MAP;
-  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=${map}`);
+  // fixedWork: the city stream's draw-time work is counted, not timed (game.js),
+  // so a run plays the same on a slow and a fast machine (a script that plays a
+  // game through, d5; not for one that times draws: the work per draw is fixed).
+  // --people=v2: the People v2 lab style before the first figure is built (core/peoplestyle.js).
+  if (opts.flags && opts.flags.people === 'v2') await page.addInitScript(() => { globalThis.__pjPeopleV2 = true; });
+  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${opts.fixedWork ? '&fixedwork' : ''}&map=${map}`);
   // Stop the game's own loop in the same animation frame it starts in (this
   // poll runs on requestAnimationFrame too, ahead of the loop's first frame),
   // so no wall clock steps happen before the script takes the clock: on a
@@ -99,19 +106,30 @@ export async function openGame(opts = {}) {
     const times = (g.__stepMs = []);
     // One fixed step, timed; every `draw` steps also a draw. No per-frame
     // allocation beyond the timing list, which only grows when measuring.
+    // A draw only queues GL work; nothing here presents a frame, so on a
+    // 2-core software GPU queued draws piled up faster than they rendered and
+    // a later screenshot waited behind minutes of backlog (d5 on CI: a 1 px
+    // readPixels took over 20 s). Reading one pixel after each draw waits for
+    // that draw, so the queue never grows. Same draws, same total GPU work.
+    const px = new Uint8Array(4);
+    g.__sync = () => {
+      const c = g.renderer && g.renderer.getContext && g.renderer.getContext();
+      if (c) c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+    };
     g.__tick = (n, drawEvery, measure) => {
       for (let i = 0; i < n; i++) {
         const t = performance.now();
         g.step(1 / 60);
         if (measure) times.push(performance.now() - t);
-        if (drawEvery && i % drawEvery === 0) g.draw(1, 1 / 60);
+        if (drawEvery && i % drawEvery === 0) { g.draw(1, 1 / 60); g.__sync(); }
       }
     };
   });
 
   const pics = [];
+  let shotRetries = 0; // shots that needed a second try (reported in the result)
   const h = {
-    page, errors, map, size: [W, H], flags: opts.flags || {}, quick: !!opts.quick, item: opts.item || 'seen', pics,
+    page, errors, map, size: [W, H], flags: opts.flags || {}, quick: !!opts.quick, item: opts.item || 'seen', pics, get shotRetries() { return shotRetries; },
     /** n fixed steps (1/60 s each), drawing every `drawEvery`th. */
     steps: (n, drawEvery = 8, measure = false) => page.evaluate(([a, b, c]) => window.__rw.__tick(a, b, c), [n, drawEvery, measure]),
     /** Put the player (and the car, if driving) at x, z facing heading. */
@@ -221,9 +239,40 @@ export async function openGame(opts = {}) {
     /** Save the view to docs/preview/seen-<item>-<name>.png; returns the path. */
     async shot(name) {
       mkdirSync(join(ROOT, 'docs/preview'), { recursive: true });
-      await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+      await page.evaluate(() => { window.__rw.draw(1, 1 / 60); window.__rw.__sync(); });
       const p = join(ROOT, `docs/preview/seen-${h.item}-${name}.png`);
-      await page.screenshot({ path: p });
+      try {
+        await page.screenshot({ path: p, timeout: SHOT_WAIT });
+      } catch (first) {
+        // No frame in SHOT_WAIT: record what the page and its GL context look like, draw once
+        // more and try a second time; a second miss fails as before.
+        let gl = await page.evaluate(() => {
+          const g = window.__rw, r = g && g.renderer, c = r && r.getContext && r.getContext();
+          return { contextLost: !!(c && c.isContextLost && c.isContextLost()), memory: r ? r.info.memory : null,
+            heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
+        }).catch((e) => 'evaluate failed: ' + e.message);
+        if (!gl || typeof gl !== 'object') gl = { error: String(gl) };
+        // Does the page still get animation frames, and does a GL read finish (a stuck GPU process holds both)?
+        gl.raf = await page.evaluate(() => Promise.race([new Promise((r) => requestAnimationFrame(() => r('frame'))), new Promise((r) => setTimeout(() => r('no frame in 10 s'), 10000))])).catch((e) => 'failed: ' + e.message);
+        gl.readMs = await Promise.race([page.evaluate(() => { const c = window.__rw.renderer.getContext(), t = performance.now(), px = new Uint8Array(4); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); return Math.round(performance.now() - t); }), new Promise((r) => setTimeout(() => r('readPixels over 20 s'), 20000))]).catch((e) => 'failed: ' + e.message);
+        console.log('SEEN_SHOT_RETRY ' + name + ' ' + JSON.stringify(gl) + ' ' + first.message.split('\n')[0]);
+        shotRetries++;
+        try {
+          await page.evaluate(() => window.__rw.draw(1, 1 / 60));
+          await page.screenshot({ path: p, timeout: SHOT_WAIT });
+          pics.push(p);
+          return p;
+        } catch (error) {
+        // Diagnose a shot that never gets a frame (seen once on 2-core runners after d5's valet result):
+        // what holds the page, then fail as before.
+        const state = await page.evaluate(() => ({ hidden: document.hidden, fullscreen: !!document.fullscreenElement,
+          dialogs: [...document.querySelectorAll('dialog[open], [role="dialog"]')].map((d) => d.className).slice(0, 5),
+          loop: !!(window.__rw && window.__rw.loop.running), paused: !!(window.__rw && window.__rw.paused),
+          text: document.body.innerText.slice(0, 400) }), null).catch((e) => 'evaluate failed: ' + e.message);
+        console.log('SEEN_SHOT_STUCK ' + JSON.stringify(state));
+        throw error;
+        }
+      }
       pics.push(p);
       return p;
     },
@@ -265,7 +314,7 @@ export async function runSeen(item, flags = {}) {
   const file = item.endsWith('.mjs') ? resolve(ROOT, item) : join(ROOT, 'scripts/seen', `${item}.mjs`);
   const mod = await import(pathToFileURL(file).href);
   const size = flags.size ? String(flags.size).split('x').map(Number) : undefined;
-  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags });
+  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags, fixedWork: !!mod.fixedWork });
   let result = null, problems;
   try {
     result = await mod.run(h);
@@ -277,7 +326,7 @@ export async function runSeen(item, flags = {}) {
   await h.close();
   const ms = Date.now() - t0;
   const pass = !!result && problems.length === 0 && result.pass === true && errors.length === 0;
-  const out = { item: mod.item || item, pass, ms, map: h.map, size: h.size, quick: h.quick, numbers: result ? result.numbers : null, pictures: h.pics.map((p) => p.slice(ROOT.length + 1)), problems, pageErrors: errors };
+  const out = { item: mod.item || item, pass, ms, shotRetries: h.shotRetries || 0, map: h.map, size: h.size, quick: h.quick, numbers: result ? result.numbers : null, pictures: h.pics.map((p) => p.slice(ROOT.length + 1)), problems, pageErrors: errors };
   mkdirSync(join(ROOT, 'docs/seen'), { recursive: true });
   writeFileSync(join(ROOT, 'docs/seen', `${out.item}.json`), JSON.stringify(out, null, 2) + '\n');
   return out;

@@ -1,0 +1,96 @@
+name: Drive audit
+# v0.58 overnight campaign, Agent 5 (driving, physics and collisions):
+#   buildings  every South Beach building and landmark box driven at by the
+#              starter car (faces, corners, reversing; 30 and 100 mph), in 4
+#              shards (scripts/building-sweep.mjs);
+#   sparks     ordinary driving in the starter car, 5 seeds x 20 km: no
+#              phantom sparks, no fire, smoke or boost flame
+#              (scripts/spark-audit.mjs);
+#   feel       the handling bench of the starter car beside the sedan and the
+#              sports car, Arcade and Real (scripts/handling-bench.mjs), for the record.
+# Each job prints a one-line verdict and uploads JSON; failures only print examples.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/drive-audit.yml'
+      - 'scripts/building-sweep.mjs'
+      - 'scripts/spark-audit.mjs'
+      - 'scripts/handling-bench.mjs'
+      - 'scripts/collision-sweep.mjs'
+      - 'scripts/longdrive.mjs'
+      - 'src/entities/vehicle.js'
+      - 'src/world/collision.js'
+      - 'src/world/sbfronts.js'
+      - 'src/core/contact.js'
+      - 'src/core/realfeel.js'
+      - 'src/core/feelprofile.js'
+permissions:
+  contents: read
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
+# P2: skipped on the integration branch's own PR (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
+jobs:
+  buildings:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/building-sweep.mjs --shard ${{ matrix.shard }}/4 --json buildings-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-audit-buildings-${{ matrix.shard }}
+          path: buildings-${{ matrix.shard }}.json
+          retention-days: 14
+  sparks:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/spark-audit.mjs --km 20 --seeds 1,2,3,4,5 --json sparks.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-audit-sparks
+          path: sparks.json
+          retention-days: 14
+  feel:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/handling-bench.mjs baywood-grand sedan sports | tee feel.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-audit-feel
+          path: feel.txt
+          retention-days: 14

@@ -17,7 +17,8 @@ const beach = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/d
 
 test('hidden spots: Shaare Ezra stands on the Beach map, its door on open ground at the 41st Street face', () => {
   const spots = spotsIn(beach);
-  assert.deepEqual(spots.map((s) => s.def.id), ['shaare-ezra']);
+  // The Beach preview builds Shaare Ezra and the Deco Vault (the Grand Crescent is north of its crop).
+  assert.deepEqual(spots.map((s) => s.def.id), ['shaare-ezra', 'vault-stacks']);
   const s = spots[0], def = HIDDEN_SPOTS[0];
   assert.ok(!inside(def.poly, s.x, s.z), 'the door spot is outside the building');
   // In front of the street face: south of the building (41st Street runs below it), near 945 W 41st St.
@@ -28,6 +29,28 @@ test('hidden spots: Shaare Ezra stands on the Beach map, its door on open ground
   assert.equal(col.heightAt(s.x, s.z), 0, 'nothing built on the door spot');
   const r = col.resolveCircle(s.x, s.z, 0.35);
   assert.ok(Math.hypot(r.x - s.x, r.z - s.z) < 0.05, 'a walker stands there unpushed');
+});
+
+// South Beach (the launch map): all three doors, each on open ground a
+// walker reaches, outside its building, off the road.
+const sb = createMiamiCity(JSON.parse(fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
+
+test('hidden spots: South Beach holds all three, each door on open ground off the road', () => {
+  const spots = spotsIn(sb);
+  assert.deepEqual(spots.map((s) => s.def.id), ['shaare-ezra', 'vault-stacks', 'crescent-cellar']);
+  const col = fillCollision(sb, createCollisionWorld());
+  for (const s of spots) {
+    assert.ok(!inside(s.def.poly, s.x, s.z), s.def.id + ' door outside the building');
+    assert.ok(sb.isLand(s.x, s.z) && !sb.onRoad(s.x, s.z) && !sb.inBuilding(s.x, s.z, 0.3), s.def.id + ' open ground');
+    assert.equal(col.heightAt(s.x, s.z), 0, s.def.id + ' nothing built on the door spot');
+    const r = col.resolveCircle(s.x, s.z, 0.35);
+    assert.ok(Math.hypot(r.x - s.x, r.z - s.z) < 0.05, s.def.id + ' a walker stands there unpushed');
+    assert.ok(s.def.prompt && s.def.prompt.startsWith('Tap ENTER'), s.def.id);
+    assert.ok(s.def.page || (s.def.note && s.def.note.length < 140), s.def.id + ' a minigame or a discovery line');
+  }
+  for (let i = 0; i < spots.length; i++) {
+    for (let j = i + 1; j < spots.length; j++) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z) > 500, 'spread out');
+  }
 });
 
 test('hidden spots: none on the island, and the finder reaches only SPOT_R', () => {
@@ -47,11 +70,11 @@ test('hidden spots: the saved record keeps only known ids', () => {
   assert.deepEqual(loadSpots(storage), { found: [], plays: 0 });
 });
 
-function fakeGame() {
-  const d = doorOf(HIDDEN_SPOTS[0]);
+function fakeGame(def = HIDDEN_SPOTS[0], city = beach) {
+  const d = doorOf(def);
   const calls = [], points = [], toasts = [];
   const game = {
-    city: beach,
+    city,
     paused: false,
     player: { vehicle: null, walker: { x: d.x + 1, z: d.z, life: 'ok' }, wanted: 0 },
     police: { stars: 0 },
@@ -87,6 +110,27 @@ test('hidden spots: ENTER at the door plays the minigame, the first visit is a d
   sys.close();
   assert.deepEqual(points, [SPOT_BONUS]);
   assert.deepEqual(loadSpots(storage), { found: ['shaare-ezra'], plays: 2 });
+});
+
+test('hidden spots: a door with no minigame shows its discovery line once, play goes on', () => {
+  const mem = new Map(), storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const def = HIDDEN_SPOTS.find((q) => q.id === 'vault-stacks');
+  const { game, calls, points, toasts } = fakeGame(def, sb);
+  const sys = createHiddenSpots(game, storage);
+  steps(sys);
+  assert.equal(sys.prompt, def.prompt);
+  assert.equal(sys.use(), true);
+  assert.equal(sys.isOpen(), false, 'no frame');
+  assert.equal(game.paused, false, 'the game never stops');
+  assert.ok(!calls.some((c) => c[0] === 'stop' || c[0] === 'pause'));
+  assert.deepEqual(points, [SPOT_BONUS]);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /^Hidden spot found: The Vault Stacks/);
+  assert.ok(toasts[0].includes(def.note));
+  sys.use();
+  assert.deepEqual(points, [SPOT_BONUS], 'no second bonus');
+  assert.ok(toasts[1].startsWith('The Vault Stacks: '));
+  assert.deepEqual(loadSpots(storage), { found: ['vault-stacks'], plays: 2 });
 });
 
 test('hidden spots: no door in a car, with a wanted level or away from it', () => {

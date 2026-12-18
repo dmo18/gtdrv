@@ -4,7 +4,7 @@
 // node tests.
 /* global __PROD__ */
 import { DISTRICTS } from './citygen.js';
-import { REGION_IDS, regionFor, loadRegionData, WHOLE_BOX, DEFAULT_REGION } from './regions.js';
+import { REGION_IDS, regionFor, loadRegionData, WHOLE_BOX, DEFAULT_REGION, isLaunchMap } from './regions.js';
 
 // The island's name for its coast (the economy's 'shore' flag).
 export const SHORE_NAME = 'The Strand';
@@ -29,7 +29,34 @@ export function mapFromSearch(search = '', stored = null) {
     // unreadable search string: fall through to the stored choice
   }
   if (MAP_IDS.includes(v)) return v;
-  return MAP_IDS.includes(stored) ? stored : DEFAULT_MAP;
+  // A stored choice of a map that is not open at launch (picked before
+  // 0.58, or by a development link) plays the default: its session stays
+  // parked in the save (core/garage.js selectMapSession).
+  return isLaunchMap(stored) ? stored : DEFAULT_MAP;
+}
+
+// Development maps (docs/SOUTH_BEACH_LAUNCH.md 1): a ?map= link to a map
+// that is not open at launch works only for testing. Allowed on a local test
+// server (plain http on the loopback: the smoke, seen and Play Lab scripts
+// and `npm run dev`), in the web preview build, or with the storage flag
+// DEV_MAPS_KEY set to '1' by hand. The Android app (https://localhost) and
+// the published web game (https) never open one from a link.
+export const DEV_MAPS_KEY = 'rustwater.devMaps';
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+/** May a ?map= link open a map that is not open at launch? */
+export function devMapAccess(loc = null, flag = null, preview = false) {
+  if (preview === true || flag === '1') return true;
+  return !!loc && loc.protocol === 'http:' && LOOPBACK.has(loc.hostname);
+}
+/**
+ * The map to play, as mapFromSearch, but a link to a map that is not open
+ * at launch is followed only with development access (devMapAccess);
+ * otherwise the player's stored launch map or the default plays.
+ */
+export function pickMap(search = '', stored = null, dev = false) {
+  const id = mapFromSearch(search, stored);
+  if (dev || isLaunchMap(id)) return id;
+  return isLaunchMap(stored) ? stored : DEFAULT_MAP;
 }
 
 // The city of a map id, built from its own data chunk (the data is
@@ -42,7 +69,7 @@ export async function loadMapCity(id) {
   const region = regionFor(id);
   if (region) {
     const [{ createMiamiCity }, data] = await Promise.all([import('./miami.js'), loadRegionData(id)]);
-    return createMiamiCity(data, { region });
+    return lockTravel(id, createMiamiCity(data, { region }));
   }
   // The whole box is for tests, benches and a development build only: the
   // production bundle (define __PROD__) never imports its data file.
@@ -51,6 +78,19 @@ export async function loadMapCity(id) {
     return createMiamiCity(m.default || m);
   }
   throw new Error('maps: unknown map ' + String(id).slice(0, 40));
+}
+
+// A launch map keeps only the travel pads that lead to another launch map;
+// the others stay on `city.lockedPads` (their road ends keep the barrier,
+// and the event spots still keep clear of them, so the layout does not
+// move). A development map (?map=) keeps every pad. Returns the city.
+export function lockTravel(id, city) {
+  if (!city || !isLaunchMap(id) || !Array.isArray(city.travelPads)) return city;
+  const open = [], locked = [];
+  for (const p of city.travelPads) (isLaunchMap(p.to) ? open : locked).push(p);
+  city.travelPads = open;
+  city.lockedPads = locked;
+  return city;
 }
 
 // What the HUD shows for a point: `out.key` is the district key the

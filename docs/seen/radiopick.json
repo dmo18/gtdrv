@@ -1,0 +1,30 @@
+{
+  "item": "radiopick",
+  "pass": true,
+  "ms": 31030,
+  "shotRetries": 0,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "inCar": 1,
+    "opened": 1,
+    "buttons": 7,
+    "gameSecondsWhileOpen": 0.5,
+    "pickedRiddim": 1,
+    "closedAfterPick": 1,
+    "turnedOff": 1,
+    "minTarget": 44,
+    "inside": 1,
+    "overlap": 0
+  },
+  "pictures": [
+    "docs/preview/seen-radiopick-open.png",
+    "docs/preview/seen-radiopick-open-690x280.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

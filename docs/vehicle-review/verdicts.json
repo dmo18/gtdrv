@@ -1,0 +1,4 @@
+{
+ "_about": "Hand-written review state for docs/VEHICLE_REVIEW.md (scripts/vehicle-review/index.mjs). Key: <package label>/<design id>. claude: pending | reject | hold | shortlist. reasons: why Claude rejected or held it (visual). deficiencies: known visual deficiencies. codex: Codex review status. owner: D's approval status. next: the engineering it needs.",
+ "verdicts": {}
+}

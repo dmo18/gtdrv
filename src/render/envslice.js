@@ -32,6 +32,17 @@ export const PMREM_INTEGRATION_LEVELS = 3;
 const COPY_COST = 1 / 64, GGX_COST = 1, INTEGRATION_COST = 3;
 
 /**
+ * Whether a sky change of dc game hours (redraws due every stepH hours) is a
+ * jump in the clock (a new hour set, a save loaded, time skipped) that must
+ * be redrawn whole. Sliced, the half-updated map shows the old sky in some
+ * cube faces and the new in others: a hard straight seam on the sea along a
+ * face edge, out to the horizon (0.58 sea seam).
+ */
+export function envClockJump(dc, stepH) {
+  return dc >= Math.max(1, 4 * stepH);
+}
+
+/**
  * The slices of one redraw of a size x size map, in order.
  * Each slice: { source, lod, faces: [face...], y0, y1, cost }.
  * source: draw the sky into the source map first (the first slice only).

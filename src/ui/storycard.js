@@ -6,6 +6,8 @@
 // none of it is a touch control (the button caps of scripts/ui-test.mjs
 // count .rw-touch .rw-btn only). Returns null without a document.
 
+import { createZoneKeeper } from './hudzones.js';
+
 const CSS = `
 .rw-story-brief, .rw-story-result, .rw-story-skip {
   --rw-st: env(safe-area-inset-top, 0px);
@@ -44,7 +46,7 @@ const CSS = `
 /* Full HUD mode shows the ammo panel in that place: the medal goes under it. */
 .rw-touch.rw-full ~ .rw-story-result.rw-story-mini { top: calc(var(--rw-st) + 106px); }
 /* SKIP sits under the points pill, clear of the road ahead and of every control (docs/PLAYTEST.md 2). */
-.rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer;
+.rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer; white-space: nowrap;
   min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 12px; touch-action: manipulation;
   font: 800 13px/1 system-ui, sans-serif; letter-spacing: 0.06em; color: #f6efe6; background: rgba(24, 18, 15, 0.82); border: 1px solid rgba(246, 239, 230, 0.4); }
 /* The open More fan reaches up into this corner on small phones (568x320: SKIP sat on VIEW, so taps on
@@ -116,6 +118,9 @@ export function createStoryCard(uiRoot, handlers = {}) {
   press(skip, handlers.onSkip);
 
   const st = { brief: false, result: false, skip: false, mini: false };
+  // SKIP and the compact medal live under the top-right status stack, placed from its size (ui/hudzones.js).
+  const zone = createZoneKeeper(document, () => [skip, st.mini ? result : null]);
+  const placeLater = () => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => zone.place()); else zone.place(); };
   return {
     get briefOn() { return st.brief; },
     get resultOn() { return st.result; },
@@ -145,6 +150,7 @@ export function createStoryCard(uiRoot, handlers = {}) {
       rGot.textContent = info.lines[2];
       result.classList.remove('rw-story-off');
       st.result = true;
+      if (st.mini) placeLater();
     },
     hideResult() {
       if (!st.result) return;
@@ -157,14 +163,21 @@ export function createStoryCard(uiRoot, handlers = {}) {
       if (v === st.mini) return;
       st.mini = v;
       result.classList.toggle('rw-story-mini', v);
+      if (v) placeLater();
+      else { result.style.top = ''; result.style.right = ''; }
       result.setAttribute('aria-label', v ? 'Open the result' : 'Close the result');
     },
     get miniOn() { return st.mini; },
-    skip(on) {
+    skip(on, label = 'SKIP') {
       const v = !!on;
+      if (v && skip.textContent !== label) {
+        skip.textContent = label;
+        skip.setAttribute('aria-label', label === 'SKIP' ? 'Skip this part (bronze at best)' : 'Skip the intro');
+      }
       if (v === st.skip) return;
       st.skip = v;
       skip.classList.toggle('rw-story-off', !v);
+      if (v) placeLater();
     },
   };
 }

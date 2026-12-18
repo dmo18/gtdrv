@@ -111,7 +111,7 @@ test('startFresh: the starter car at the designed start, the old car left behind
   assert.deepEqual(startSpot(g.city, {}), { x: -1100, z: 780, heading: 0 });
   assert.equal(s.startFresh(), true);
   const v = g.player.vehicle;
-  assert.equal(v.spec.id, 'sedan');
+  assert.equal(v.spec.id, 'baywood-grand'); // the contemporary V5 starter (owner playtest 2026-12-16)
   assert.equal(v.x, -1100);
   assert.equal(v.z, 780);
   // Again: the unused starter car is removed, not left behind.
@@ -161,4 +161,34 @@ test('a region game: the session belongs to the region id, travelTo saves target
   // the leaving page may not overwrite what travel wrote
   assert.equal(g.saveSession(), false);
   assert.equal(loadProgress(store).session.map, 'miami-beach');
+});
+
+test('Android HOME: pagehide alone (document never hidden) saves the place; freeze saves too', () => {
+  const doc = {}, win = {};
+  for (const t of [doc, win]) {
+    t.h = {};
+    t.addEventListener = (k, f) => ((t.h[k] = t.h[k] || []).push(f));
+  }
+  doc.hidden = false;
+  const oldDoc = globalThis.document, oldWin = globalThis.window;
+  globalThis.document = doc;
+  globalThis.window = win;
+  try {
+    const store = memory();
+    const g = fakeGame(loadProgress(store));
+    createSession(g, store);
+    g.player.mode = 'foot';
+    g.player.walker = { x: 1500, z: -200, heading: 0 };
+    g.player.x = 1500;
+    g.player.z = -200;
+    for (const f of win.h.pagehide) f();
+    const saved = loadProgress(store).session;
+    assert.ok(saved, 'pagehide wrote a session');
+    assert.equal(saved.mode, 'foot');
+    assert.equal(Math.round(saved.x), 1500);
+    assert.ok(doc.h.freeze && doc.h.freeze.length, 'freeze also saves');
+  } finally {
+    globalThis.document = oldDoc;
+    globalThis.window = oldWin;
+  }
 });

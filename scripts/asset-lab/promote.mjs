@@ -14,7 +14,7 @@ import { displayName } from './common.mjs';
 const argv = process.argv.slice(2), ap = argv.indexOf('--approved');
 // trial.mjs promotes inside a throwaway copy and sets PROMOTE_TRIAL=1.
 if (!process.env.PROMOTE_TRIAL && (ap < 0 || !existsSync(argv[ap + 1]))) throw new Error('Production promotion needs --approved <comparison image showing a visible improvement>');
-const ids = argv.filter((a, i) => a !== '--approved' && i !== ap + 1);
+const ids = ap < 0 ? argv : argv.filter((_, i) => i !== ap && i !== ap + 1);
 assert.ok(ids.length && new Set(ids).size === ids.length, 'Specify approved IDs once each');
 const fleet = {...LAB_FLEET};
 const copies = [];
@@ -33,8 +33,21 @@ for (const id of ids) {
   assert.ok(info.status === 'REVIEW' && info.drawCalls<=(cfg.drawLimit??4) && info.gzipBytes<200000,'Over budget or not ready for review');
   copies.push([info.output,target]);
   // The game renderer (src/render/carbody.js LAB_FLEET loop) styles only these lab chassis.
-  if(!['sports','muscle','suv','sedan','police','pickup','compact'].includes(cfg.chassis)) throw new Error(id+': chassis '+cfg.chassis+' needs game renderer support before promotion (src/render/carbody.js)');
-  fleet[id] = {base:cfg.chassis,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
+  // Fitted candidates of other production chassis (midsize, crewcab, sunchaser,
+  // tidewinder, nightheron, crossover, minivan, van, truck) are drawn in a trial copy only, on the nearest lab
+  // chassis the game already styles (the mesh keeps its own fitted size).
+  // Promoting them into the game needs renderer, handling and sound support first.
+  const TRIAL_BASE={midsize:'sedan',nightheron:'sedan',crewcab:'pickup',tidewinder:'suv',sunchaser:'muscle',crossover:'suv',minivan:'suv',van:'suv',truck:'suv'};
+  const base=process.env.PROMOTE_TRIAL&&TRIAL_BASE[cfg.chassis]||cfg.chassis;
+  if(!['sports','muscle','suv','sedan','police','pickup','compact'].includes(base)) throw new Error(id+': chassis '+cfg.chassis+' needs game renderer support before promotion (src/render/carbody.js)');
+  fleet[id] = {base,label,factoryFinish:cfg.factoryFinish,color:parseInt(cfg.paint,16),district:cfg.district};
+  // A trial-mapped candidate keeps its own chassis geometry, so its wheels
+  // stand in its own arches (a box truck on the SUV's small, short-based
+  // wheels read as wheelless: owner 2026-12-17).
+  if(base!==cfg.chassis){
+    const s=VEHICLE_SPECS[cfg.chassis];
+    fleet[id].dims={wheelRadius:s.wheelRadius,wheelBase:s.wheelBase,length:s.length,width:s.width,height:s.height};
+  }
   if (!rows.includes('| '+target+' |')) {
     const anchor = rows.indexOf('| src/render/models/');
     assert.ok(anchor>=0,'Missing license table');

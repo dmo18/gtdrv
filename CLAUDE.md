@@ -29,3 +29,15 @@ Conventions:
 - Promotion rule: a generated asset replaces a production model only after a
   side-by-side gameplay comparison shows a visible improvement and D approves
   it. Automated geometry checks alone are not enough (`--approved <image>`).
+
+Shared memory (Claude, Codex and every agent):
+1. Read `docs/PROJECT_MEMORY.md` at the start of substantial work.
+2. Read `docs/ACTIVE_WORK.md` before starting parallel development.
+3. Verify versions, branches, PRs and CI status against GitHub, not memory.
+4. Respect the file ownership listed in `docs/ACTIVE_WORK.md`.
+5. Update `docs/PROJECT_MEMORY.md` when a durable decision or fact changes;
+   replace stale entries, keep it under about 12 KB, never store secrets.
+6. Update `docs/ACTIVE_WORK.md` at significant milestones and handoffs.
+7. Leave enough there for another agent to resume without redoing work.
+Markdown-only pushes do not run Check and publish, so memory edits never
+republish the game.

@@ -6,7 +6,7 @@ import {
   PICKER, mapName, pickerCurrent, travelRefusal, padNear, padHint, arrivalApprox, regionStart, travelSession, travelSave,
   writeTravelNote, takeTravelNote, TRAVEL_NOTE_KEY, REFUSED_WANTED, ARRIVE_IN, trackedElsewhere, adventureRegion,
 } from '../src/core/travel.js';
-import { REGIONS, REGION_IDS, inRegion, regionFor } from '../src/world/regions.js';
+import { REGIONS, REGION_IDS, inRegion, regionFor, isLaunchMap } from '../src/world/regions.js';
 import { loadProgress, defaultProgress, SAVE_KEY } from '../src/core/save.js';
 import { buildSession } from '../src/core/garage.js';
 import { MAP_CHOICE_KEY, MAP_IDS } from '../src/world/maps.js';
@@ -176,7 +176,7 @@ import { mapFromSearch, DEFAULT_MAP } from '../src/world/maps.js';
 test('mapFromSearch: every id by URL and by stored choice, unknown falls back to the Beach', () => {
   for (const id of MAP_IDS) {
     assert.equal(mapFromSearch('?map=' + id), id);
-    assert.equal(mapFromSearch('', id), id);
+    assert.equal(mapFromSearch('', id), isLaunchMap(id) ? id : 'south-beach'); // launch: a stored choice is a launch map
   }
   // 0.9.0 re-pin (deliberate): a new game starts in the Beach (DEFAULT_REGION);
   // Downtown stays CORE_REGION, the designed first view.

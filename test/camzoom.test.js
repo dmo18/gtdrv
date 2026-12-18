@@ -6,7 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zoomStep, zoomRoom, fanLimit, fanReach, leadLimit, swingStep, SWING, ZOOM, LEAD } from '../src/core/camfollow.js';
 import { CAM_JUMP_M } from '../src/core/flightrec.js';
-import { createCollisionWorld, fillPropCollision, fillEdgeCollision } from '../src/world/collision.js';
+import { createCollisionWorld, fillPropCollision, fillEdgeCollision, CAFE_CANOPY } from '../src/world/collision.js';
+import { createMiamiCity } from '../src/world/miami.js';
+import { attachExplore } from '../src/world/adventures.js';
+import { planFronts } from '../src/world/sbfronts.js';
 import { createChaseCamera } from '../src/render/chasecam.js';
 import { createRng } from '../src/core/rng.js';
 import { buildWorld } from '../scripts/collision-sweep.mjs';
@@ -426,4 +429,65 @@ test('leadLimit: the room a line that will be blocked leaves, by the time until 
   assert.ok(leadLimit(3, 0.25) - leadLimit(3, 0.25 - 1 / 60) < ZOOM.inMax / 60, 'it comes in slower than the ease can go');
   assert.equal(leadLimit(3, -1), 3);
   assert.ok(LEAD.t * ZOOM.inMax * 0.9 >= 5, 'far enough ahead for a full pull-in');
+});
+
+test('canopyAt: a cafe canopy and a walkable umbrella prop block their shade band only, the pole cells reach past their own cell', () => {
+  const col = createCollisionWorld();
+  col.addCanopy(10, 10, CAFE_CANOPY.r, CAFE_CANOPY.y0, CAFE_CANOPY.y1);
+  assert.ok(col.canopyAt(10.8, 10.8, 2.4), 'in the shade');
+  assert.equal(col.canopyAt(10.8, 10.8, 2.4), CAFE_CANOPY.y0, 'its bottom');
+  assert.ok(!col.canopyAt(10.8, 10.8, 1.2), 'under it (where the walker stands)');
+  assert.ok(col.canopyAt(10.8, 10.8, 1.9, 0.3), 'just under it, with the pad');
+  assert.ok(!col.canopyAt(12, 12, 2.4), 'beside it');
+  // A beach umbrella: its pole (walk: true, so a flat circle) in the cell west of x 32; its shade reaches over.
+  const s = col.addCircle(31.5, 5, 0.35, 0.01, 'prop');
+  s.ptype = 'umbrella';
+  assert.ok(col.canopyAt(32.5, 5, 2.2), 'the shade in the next cell');
+  assert.ok(!col.canopyAt(32.5, 5, 3.5), 'above it');
+  s.off = true;
+  assert.ok(!col.canopyAt(32.5, 5, 2.2), 'a smashed umbrella shades nothing');
+  // heightAt and the cars never meet a canopy.
+  assert.equal(col.heightAt(10.8, 10.8), 0);
+});
+
+test('South Beach, the Caribe Arms cafe tables at 4893, 158 (phone flag 13): the on-foot camera never sits in an umbrella, steps under 1 ft', () => {
+  const city = createMiamiCity(JSON.parse(readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
+  attachExplore(city);
+  city.fronts = planFronts(city);
+  const col = buildWorld('south-beach', city).collision;
+  const tables = [];
+  for (const f of city.fronts) for (const t of f.tables) if (Math.hypot(t.x - 4893, t.z - 158) < 14) tables.push(t);
+  assert.ok(tables.length >= 2, `the cafe tables are there (${tables.length})`);
+  let inside = 0, frames = 0, worst = 0, dipped = 0, rise = 0;
+  for (const t0 of tables) {
+    for (let k = 0; k < 8; k++) {
+      // Walk past the table at 1.4 m/s, turning slowly, the camera behind.
+      const cam = fakeCamera();
+      const chase = createChaseCamera(cam);
+      chase.setMode('foot');
+      chase.setShake(0);
+      const hd = k * Math.PI / 4;
+      const t = { x: t0.x - Math.cos(hd) * 3 + Math.sin(hd) * 2, z: t0.z - Math.sin(hd) * 3 - Math.cos(hd) * 2, y: 0, heading: hd, pitch: 0, roll: 0, speed: 1.4, height: 0 };
+      chase.update(t, DT, null, col);
+      chase.snap(t);
+      let g0 = -1, y0 = -1;
+      for (let s = 0; s < 60 * 6; s++) {
+        t.heading += 0.25 * DT;
+        t.x += Math.cos(t.heading) * 1.4 * DT; t.z += Math.sin(t.heading) * 1.4 * DT;
+        chase.update(t, DT, null, col);
+        const g = gapOf(cam, t);
+        if (g0 >= 0) worst = Math.max(worst, Math.abs(g - g0));
+        g0 = g;
+        if (y0 >= 0) rise = Math.max(rise, Math.abs(cam.position.y - y0));
+        y0 = cam.position.y;
+        frames++;
+        if (cam.position.y < 2.3) dipped++;
+        if (col.canopyAt(cam.position.x, cam.position.z, cam.position.y)) { inside++; }
+      }
+    }
+  }
+  console.log(`# cafe tables: ${frames} frames, camera in a canopy ${inside}, under one ${dipped}, largest step ${worst.toFixed(3)} m, largest rise or dip ${rise.toFixed(3)} m`);
+  assert.equal(inside, 0, 'never in the shade');
+  assert.ok(dipped > 0, 'the camera did dip under the canopies');
+  assert.ok(worst <= FOOT && rise <= FOOT, `largest camera step ${worst.toFixed(3)} m, rise or dip ${rise.toFixed(3)} m a frame`);
 });

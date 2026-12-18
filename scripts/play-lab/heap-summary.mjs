@@ -17,7 +17,7 @@ function totals(at) {
   }
   return classes;
 }
-const before = totals(600), after = totals(3000);
+const before = totals(process.argv[3] || 600), after = totals(process.argv[4] || 3000);
 const growth = [];
 for (const [name, row] of after) {
   const old = before.get(name) || { count: 0, bytes: 0 };

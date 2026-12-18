@@ -34,10 +34,10 @@ import {
   DOOR_HALF, WALL_T,
 } from '../world/interiors.js';
 import {
-  SHOPS, CAR_IDS, CAR_PAINTS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, BUY_OK,
+  SHOPS, CAR_IDS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, carColor, finishIndex, EARNED_CARS, BUY_OK,
 } from '../core/shopstock.js';
 import { SIGN_COLORS } from '../world/shopsigns.js';
-import { defaultWallet, carKey, outfitKey } from '../core/wallet.js';
+import { defaultWallet, carKey, outfitKey, owns } from '../core/wallet.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { howToUse, showColor } from '../core/carcard.js';
@@ -97,7 +97,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
 
   let inside = null, layout = null, world = null, mesh = null, floorY = 0;
   let prompt = null, doorNear = null, atCounter = false;
-  let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0;
+  let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0, finish = 0;
   let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0, hud = null;
   let thumbs = null, picsDone = null, bigKey = '', bigYaw = PIC_YAW, bigT = 0, lastHowTo = null, picsDrawn = 0;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
@@ -148,7 +148,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     sel = '';
     if (opts.createMesh && game.scene) {
       mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER, { night: nightNow() });
-      if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
+      if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], carColor(paint, finish));
     }
     if (pl.id === 'showroom') {
       if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(true);
@@ -275,9 +275,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
     lastCar = v;
     return v;
   }
-  function buyCar(specId, paintI) {
+  function buyCar(specId, paintI, finishI = finish) {
     const pl = inside || places.find((x) => x.id === 'showroom');
-    const r = carDeal(wal(), total(), specId, paintI);
+    const r = carDeal(wal(), total(), specId, paintI, finishI);
     if (r.result === BUY_OK) {
       purchases++;
       if (events) events.emit('bought', carKey(specId), r.charged);
@@ -314,23 +314,53 @@ export function createInteriors(game, uiRoot, opts = {}) {
   // ---- the panel -------------------------------------------------------------------
   const SWATCHES = {};
   for (const o of OUTFITS) SWATCHES[o.id] = [o.look.shirt, o.look.trousers].concat(o.look.hat != null ? [o.look.hat] : []);
+  // The color the showroom draws a car in: the picked paint and finish, but an
+  // earned car not yet earned is shown in its own stock color (a locked preview).
+  function showColorOf(id) {
+    if (id && EARNED_CARS.includes(id) && !owns(wal(), carKey(id))) return showColor(id);
+    return carColor(paint, finish);
+  }
+  const advState = () => (game.explore && game.explore.state) || null; // the explore state: adventure steps and done
   function paintPanel() {
     if (!panel || !panelOpen || !inside) return;
-    panel.show(panelView(inside.id, wal(), total(), sel, paint), inside.id === 'clothing' ? SWATCHES : null, { tune: inside.id === 'showroom' && !!game.tuning });
+    // The economy's own offer for each car when it has one (core/offers.js via game.wallet.offer).
+    const offer = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
+    panel.show(panelView(inside.id, wal(), total(), sel, paint, finish, offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: inside.id === 'showroom' && !!game.tuning });
+  }
+  function showPaint() {
+    if (inside && inside.id === 'showroom' && mesh) mesh.setCar(sel || CAR_IDS[CAR_IDS.length - 1], showColorOf(sel));
+    paintPanel();
   }
   const handlers = {
     onPick(id) {
       if (!inside) return;
       sel = id;
-      if (inside.id === 'showroom' && mesh) mesh.setCar(sel, CAR_PAINTS[paint][1]);
+      if (inside.id === 'showroom' && mesh) mesh.setCar(sel, showColorOf(sel));
       if (inside.id === 'clothing') dress(id); // tried on; kept only when bought
       paintPanel();
     },
     onPaint(i) {
       paint = paintIndex(i);
-      if (inside && inside.id === 'showroom' && mesh && sel) mesh.setCar(sel, CAR_PAINTS[paint][1]);
-      else if (inside && inside.id === 'showroom' && mesh) mesh.setCar(CAR_IDS[CAR_IDS.length - 1], CAR_PAINTS[paint][1]);
-      paintPanel();
+      showPaint();
+    },
+    // The finish (gloss, metallic, matte, satin): the car on show, the picture and the delivered car all wear it.
+    // An optional rewarded video toward a car on sale that videos can open (systems/wallet.js videoUnlock).
+    // Asked for by a tap in the showroom only; never offered while driving.
+    onVideo() {
+      if (!inside || inside.id !== 'showroom' || !sel || !game.wallet || typeof game.wallet.videoUnlock !== 'function') return;
+      const id = sel;
+      game.wallet.videoUnlock(carKey(id)).then((r) => {
+        if (r === 'rewarded' && owns(wal(), carKey(id))) toast(VEHICLE_SPECS[id].label + ' is yours: DELIVER it', 3);
+        else if (r === 'rewarded') toast('Thanks for watching: one more toward the ' + VEHICLE_SPECS[id].label, 2.5);
+        else if (r === 'canceled') toast('Video closed early: nothing counted', 2.5);
+        else if (r === 'limit') toast('That is all the videos for today. Points always work', 3);
+        else if (r !== 'busy' && r !== 'owned') toast('No video right now. Points always work', 2.5);
+        paintPanel();
+      });
+    },
+    onFinish(i) {
+      finish = finishIndex(i);
+      showPaint();
     },
     onAction() {
       if (!inside || !sel) return;
@@ -399,7 +429,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     const pics = panel && panel.pics ? panel.pics() : null;
     if (!pics) return;
     if (!picsDone || picsDone.thumbs !== pics.thumbs) picsDone = { thumbs: pics.thumbs, done: {} };
-    const color = CAR_PAINTS[paint][1];
+    const color = showColorOf(pics.card);
     if (pics.card) {
       const key = pics.card + ':' + color;
       if (key !== bigKey) {
@@ -512,6 +542,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
     buyOutfit,
     pick: handlers.onPick,
     pickPaint: handlers.onPaint,
+    pickFinish: handlers.onFinish,
+    video: () => handlers.onVideo(),
     /** ENTER was pressed: true when a door or a counter took it. */
     use() {
       if (panelOpen) return true;

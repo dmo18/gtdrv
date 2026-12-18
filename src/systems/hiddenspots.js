@@ -83,9 +83,16 @@ export function createHiddenSpots(game, storage) {
       saveSpots(storage, state);
       if (first) {
         const hud = game.hud;
-        if (hud && hud.toast) hud.toast('Hidden spot found: ' + s.def.name + '  +' + SPOT_BONUS, 3.2);
+        if (hud && hud.toast && s.def.page) hud.toast('Hidden spot found: ' + s.def.name + '  +' + SPOT_BONUS, 3.2);
         if (game.score && game.score.add) game.score.add(SPOT_BONUS, 'Hidden spot: ' + s.def.name, s.x, s.z, true);
         if (game.events && game.events.emit) { game.events.emit('hiddenSpot', s.def.id); game.events.emit('progress'); }
+      }
+      // A door with no minigame (world/hiddenspots.js `page` null): the
+      // discovery line shows and play goes on.
+      if (!s.def.page) {
+        const hud = game.hud;
+        if (hud && hud.toast) hud.toast((first ? 'Hidden spot found: ' + s.def.name + '  +' + SPOT_BONUS + '. ' : s.def.name + ': ') + s.def.note, first ? 6 : 4.5);
+        return;
       }
       visit = { spot: s, ui: null };
       prompt = null;

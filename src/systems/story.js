@@ -440,6 +440,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     lastResult = { id: res.id, title, medal: res.medal, first: res.first, time, rewards: res.rewards, lines: resultLines(res, time, res.rewards, rewardCardName) };
     openResult({ title, medal: res.medal, lines: lastResult.lines });
     nextAfterResult = true;
+    emit('storyResult', { id: res.id, medal: res.medal }); // the success chime (systems/audio.js)
     emit('progress'); // progress saves at each result card (2.1)
   }
 
@@ -542,7 +543,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     } else if (ev === EV_NUDGE) {
       toast(objectiveText(run), 3, 'objective');
     }
-    if (card && run) card.skip(run.canSkip || !!(cont && cont.skipAlways));
+    // The cold open's SKIP says what it skips (QA 0.58.25: a bare SKIP beside "Hold GAS" read as unclear).
+    if (card && run) card.skip(run.canSkip || !!(cont && cont.skipAlways), cont && cont.skipAlways ? 'SKIP INTRO' : 'SKIP');
     paintLine();
   }
   function afterRetry() {
@@ -661,7 +663,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       OBJ.label = s.text;
       return OBJ;
     },
-    /** Start an open mission now (a test, the phone, a replay). True when it started. */
+    /** Start an open mission now (a test, the Jobs panel, a replay). True when it started. */
     start(id) { return begin(id); },
     /** Can mission `id` be played now: '' or why not. */
     why: (id) => runDef(id).why,

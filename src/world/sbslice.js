@@ -27,6 +27,7 @@ export const ODA = {
   map: 'Tap the map twice. Top left.',
   door: 'In you come. Wipe your tires.',
   gift: 'Welcome gift: Pocket Rattler.',
+  later: 'Explore. Room 6 can wait.',
   van: 'Van out front. Cake on top.',
   slice: 'Slice delivered. Next door.',
   hit: 'Easy! That cake has feelings.',
@@ -49,6 +50,24 @@ export const MAP_GIVE_S = 8; // s of the map beat without opening it: it is give
 export const HIDEOUT_R = 12; // m from the bay that hide a guest from the police
 export const BAY_R = 5; // m: the park ring
 export const DOOR_R = 2.5; // m: the door ring (on foot)
+// The cold open never holds the sandbox: a player who drives off to explore
+// (farther than A1_WANDER_M from every A1 place, the start, the ramp and the
+// bay, for A1_WANDER_S) leaves A1 with no result. Jobs, street events and
+// encounters open at once; A1 waits at its start ring (the gold pin).
+export const A1_WANDER_M = 260; // m (the A1 places sit about 250 m apart along Ocean Drive)
+export const A1_WANDER_S = 5; // s
+
+/** True when (x, z) is farther than `r` from every place given (null places are left out; none given: false). */
+export function a1Away(x, z, places, r = A1_WANDER_M) {
+  let any = false;
+  for (let i = 0; i < places.length; i++) {
+    const q = places[i];
+    if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.z)) continue;
+    any = true;
+    if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) <= r * r) return false;
+  }
+  return any;
+}
 
 // The ramp truck on Ocean Drive, between 9th and 8th Street (the design's "ramp at 8th").
 export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street', t: 0.55, slope: 6, top: 4, height: 1.5, width: 4.2 };

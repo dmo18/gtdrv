@@ -15,7 +15,6 @@
 // texture needs a canvas and falls back to a plain face without one.
 import * as THREE from 'three';
 import { CLS } from './vehiclemats.js';
-import { buildHands } from './fphands.js';
 
 // Default eye per body kind when the spec has no `eye` ({x, y, z}, car
 // local, meters). back: meters behind the windshield base; below: meters
@@ -102,7 +101,7 @@ export function measureCabin(spec, body, glass) {
   if (gp) {
     for (let i = 0; i < gp.count; i++) {
       const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i);
-      if (Math.abs(z) > mid || y < minY) continue;
+      if (Math.abs(z) > mid || y < minY || x < -0.1 * L) continue;
       if (x > wsX + 1e-4 || (Math.abs(x - wsX) <= 1e-4 && y < wsY)) { wsX = x; wsY = y; }
     }
   }
@@ -127,6 +126,8 @@ export function measureCabin(spec, body, glass) {
     }
   }
   if (!Number.isFinite(rearX) || rearX > rfX - 0.4) rearX = rfX - 1.4;
+  // Keep the cabin inside the body even when the glass is odd (no windshield).
+  rearX = Math.max(rearX, -L / 2 + 0.2);
   c = { spec, W, H, L, wsX, wsY, rfX, rfY, rearX, body, glass, at: null };
   // Heights and widths at a station x (the eye's): roof skin, belt line,
   // glass half width at the belt and at the top.
@@ -238,6 +239,41 @@ export function eyePoint(spec, cab) {
   }
   cab.eye = frameEye(spec, cab, { x, y, z, fromSpec: false });
   return cab.eye;
+}
+
+// Generated models (scripts/vehicle-lab/families.py) draw their seats as
+// dark boxes in this color. On some the front pair stood ahead of the
+// seated driver, so from the front the seat backs and headrests read as a
+// solid block hiding the face (character QA 2026-12-17). Before a model
+// is first used, the front pair moves back until its front face is
+// SEAT_BEHIND_EYE behind the driver's eye (the figure's back is about
+// 0.14 m behind it). Once per model; returns the move (m, <= 0).
+export const SEAT_RGB = [0.02, 0.018, 0.017];
+export const SEAT_BEHIND_EYE = 0.24;
+export function seatsBehindDriver(spec, model) {
+  if (!model || !model.body || model.seatsChecked) return 0;
+  model.seatsChecked = true;
+  const g = model.body, a = g.attributes;
+  if (!a.color) return 0;
+  const p = a.position.array, c = a.color.array, n = a.position.count;
+  const isSeat = (i) => Math.abs(c[i * 3] - SEAT_RGB[0]) < 0.004 && Math.abs(c[i * 3 + 1] - SEAT_RGB[1]) < 0.004 && Math.abs(c[i * 3 + 2] - SEAT_RGB[2]) < 0.004;
+  let front = -Infinity;
+  for (let i = 0; i < n; i++) if (isSeat(i) && p[i * 3] > front) front = p[i * 3];
+  if (front === -Infinity) return 0;
+  const key = spec.id + ':' + g.uuid + ':' + (model.glass ? model.glass.uuid : '-');
+  const had = cabinCache.has(key);
+  const eye = eyePoint(spec, measureCabin(spec, g, model.glass || null));
+  // The measure saw the seats where they were: measure again when used.
+  if (!had) cabinCache.delete(key);
+  const shift = eye.x - SEAT_BEHIND_EYE - front;
+  if (!(shift < 0)) return 0;
+  // The front pair: seat boxes within 0.3 m of the frontmost seat face
+  // (the rear bench sits 0.85 m further back).
+  for (let i = 0; i < n; i++) if (isSeat(i) && p[i * 3] > front - 0.3) p[i * 3] += shift;
+  a.position.needsUpdate = true;
+  g.boundingBox = null;
+  g.boundingSphere = null;
+  return shift;
 }
 
 // Cockpit framing: the dash line (the body's cowl) at most LOOKS.dash
@@ -504,10 +540,10 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Interior colors (original, no brand marks): a two-tone cabin, charcoal
 // upper and warm gray lower.
 const COL = {
-  top: 0x26272a, upper: 0x2e2f33, lower: 0x9a9285, lowerDark: 0x7a7468, seam: 0x1c1c1e, stitch: 0xd8d2c4,
+  top: 0x2f3034, upper: 0x37383d, lower: 0x9a9285, lowerDark: 0x7a7468, seam: 0x1c1c1e, stitch: 0xd8d2c4,
   binnacle: 0x1d1e21, pillar: 0x4a4842, liner: 0xa8a399, door: 0x6f6a62, doorTop: 0x2c2d30, trim: 0x3d3e42,
   seat: 0x34312e, seatSide: 0x403c37, floor: 0x1e1e1e, console: 0x2b2c30, knob: 0x8d9095, chrome: 0xb9bcc0,
-  mirror: 0xa8b8c6, mirrorFrame: 0x18191b, rim: 0x232325, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
+  mirror: 0xa8b8c6, mirrorFrame: 0x18191b, trimBand: 0x8e9196, bezel: 0x141518, rim: 0x4b4744, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
 };
 
 // Where the parts sit for one cabin and eye (car local). Exported for the
@@ -598,7 +634,7 @@ function buildShell(cab, eye, lay) {
     k.quad(prev[0], cur[0], cur[1], prev[1], COL.top, 1.0, gu);
     k.quad(prev[1], cur[1], cur[2], prev[2], COL.top, 1.06, gu);
     k.quad(prev[2], cur[2], cur[3], prev[3], COL.upper, 1.2, gu);
-    k.quad(prev[3], cur[3], cur[4], prev[4], COL.upper, 1.0, gu);
+    k.quad(prev[3], cur[3], cur[4], prev[4], COL.trimBand, 1.1); // satin trim along the lip
     k.quad(prev[4], cur[4], cur[5], prev[5], 0xffffff, 0.85, UV.stitch);
     k.quad(prev[5], cur[5], cur[6], prev[6], COL.lower, 1.0, gu);
     k.quad(prev[6], cur[6], cur[7], prev[7], COL.lowerDark, 0.8, gu);
@@ -662,6 +698,16 @@ function buildShell(cab, eye, lay) {
   k.bar(hubBack, colEnd, [0, 1, 0], 0.085, 0.075, COL.seam, 0.11);
   // ---- center stack: panel, screen frame, climate knobs, console.
   k.begin('stack');
+  // The floating screen's bezel (a thin slab a hair behind the glass) and its foot.
+  {
+    const sc = centerScreen(eye, lay), b = 0.012;
+    const u = norm([sc.p[1][0] - sc.p[0][0], 0, sc.p[1][2] - sc.p[0][2]]);
+    const v = norm([sc.tip, sc.sh, 0]);
+    const w = cross(u, v);
+    const c = [(sc.p[0][0] + sc.p[2][0]) / 2 - w[0] * 0.008, (sc.p[0][1] + sc.p[2][1]) / 2 - w[1] * 0.008, (sc.p[0][2] + sc.p[2][2]) / 2 - w[2] * 0.008];
+    k.obox(c[0], c[1], c[2], u, v, w, sc.sw + 2 * b, Math.hypot(sc.tip, sc.sh) + 2 * b, 0.014, COL.bezel);
+    k.box(sc.x + 0.03, sc.y + 0.005, sc.z, 0.05, 0.03, 0.06, COL.bezel);
+  }
   const sx = ex + lay.lipD(0), sy = lay.lipY(0);
   k.box(sx + 0.03, sy - 0.2, 0, 0.06, 0.3, 0.3, COL.trim, 'u');
   for (const kz of [-0.075, 0, 0.075]) k.obox(sx - 0.005, sy - 0.31, kz, X, Y, Z, 0.03, 0.03, 0.04, kz === 0 ? COL.trim : COL.knob, 'u');
@@ -920,6 +966,24 @@ function materials() {
   return mats;
 }
 
+// The floating center screen's corners (bottom left, bottom right, top
+// right, top left as the driver sees them), car local: on the dash top
+// at the center line, turned toward the eye, tipped back.
+export function centerScreen(eye, lay) {
+  const sw = lay.look === LOOKS.big ? 0.2 : 0.22, sh = sw * 0.6;
+  // Just clear of the binnacle's passenger side, so the hood over the dials
+  // does not hide its near edge.
+  const z = Math.max(0, eye.z + lay.clusterW / 2 + 0.035 + sw / 2 + 0.04);
+  const x = eye.x + lay.lipD(z) + 0.05, y = lay.lipY(z) + 0.015;
+  const yaw = Math.atan2(z - eye.z, x - eye.x); // face the driver
+  const zx = Math.sin(yaw), zz = Math.cos(yaw), tip = 0.035;
+  const p = [
+    [x - zx * sw / 2, y, z - zz * sw / 2], [x + zx * sw / 2, y, z + zz * sw / 2],
+    [x + zx * sw / 2 + tip, y + sh, z + zz * sw / 2], [x - zx * sw / 2 + tip, y + sh, z - zz * sw / 2],
+  ];
+  return { p, x, y, z, sw, sh, yaw, tip };
+}
+
 // The glowing parts in one mesh, car local: the cluster face, the center
 // screen and the two needles (their 8 vertices move every frame).
 function buildFace(cab, eye, lay) {
@@ -937,11 +1001,11 @@ function buildFace(cab, eye, lay) {
   const at = (x, y, dz = 0) => [c[0] + cu[0] * x + cv[0] * y + f[0] * dz, c[1] + cu[1] * x + cv[1] * y + f[1] * dz, c[2] + cu[2] * x + cv[2] * y + f[2] * dz];
   const W = lay.clusterW, H = lay.clusterH;
   quad(at(-W / 2, -H / 2), at(W / 2, -H / 2), at(W / 2, H / 2), at(-W / 2, H / 2), UV.cluster);
-  // Center screen on the stack, tipped toward the driver.
-  const sx = eye.x + lay.lipD(0) - 0.004, sy = lay.lipY(0) - 0.11, sw = 0.24, sh = 0.15;
-  const yaw = Math.atan2(-eye.z, sx - eye.x) * 0.4;
-  const zx = Math.sin(yaw), zz = Math.cos(yaw);
-  quad([sx - zx * sw / 2, sy - sh, -zz * sw / 2], [sx + zx * sw / 2, sy - sh, zz * sw / 2], [sx + zx * sw / 2 - 0.02, sy, zz * sw / 2], [sx - zx * sw / 2 - 0.02, sy, -zz * sw / 2], UV.screen);
+  // Center screen: a tablet standing on the dash top at the center line,
+  // turned toward the driver and tipped back (it sat low on the stack,
+  // out of the view; campaign 2: "make sure the dashboard looks good").
+  const sc = centerScreen(eye, lay);
+  quad(sc.p[0], sc.p[1], sc.p[2], sc.p[3], UV.screen);
   // Needles: 4 vertices each, filled in by setNeedle.
   const n0 = P.length / 3;
   for (let k = 0; k < 2; k++) quad(at(0, 0), at(0, 0), at(0, 0), at(0, 0), UV.needle);
@@ -1015,9 +1079,8 @@ export function buildInterior(spec, cab, eye) {
   const wheelKit = buildWheel(lay);
   const wheel = new THREE.Mesh(wheelKit.geometry(), m.shell);
   spinner.add(wheel);
-  // Hands at 9 and 3 o'clock turn with the wheel (fphands.js).
-  const hands = buildHands(lay.wheelR, lay.rimR);
-  spinner.add(hands.group);
+  // No hands on the wheel (owner, campaign 2: "just lose the hands"): the
+  // rim, spokes and hub are the whole wheel; its triangles went to the dash.
   group.add(mount);
   // Dials, needles and the screen.
   const faceKit = buildFace(cab, eye, lay);
@@ -1025,10 +1088,10 @@ export function buildInterior(spec, cab, eye) {
   group.add(face);
   // The interior is opaque and near; keep it out of shadows (no flicker inside).
   group.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; });
-  const tris = shellKit.tris + wheelKit.tris + faceKit.tris + hands.tris;
+  const tris = shellKit.tris + wheelKit.tris + faceKit.tris;
   const state = { wheelDeg: 0, mph: 0, rpm: 0, speedAngle: 0, rpmAngle: 0, shown: -1 };
   const it = {
-    group, shell, wheel, spinner, mount, face, hands, layout: lay, tris, state,
+    group, shell, wheel, spinner, mount, face, layout: lay, tris, state,
     parts: shellKit.parts, wheelParts: wheelKit.parts, dialCenters: faceKit.dialCenters,
     readout: faceKit.readout, readoutH: faceKit.readoutH,
     textured: !!m.shell.map,

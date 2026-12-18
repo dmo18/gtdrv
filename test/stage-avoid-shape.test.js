@@ -3,7 +3,7 @@
 // parked cars that must stay, heat.ceiling, keepJoinedRamps (through Downtown).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkShape } from '../src/world/shape.js';
+import { mkShape, shapeGroup, setShapeGroup } from '../src/world/shape.js';
 import { deadEnds, DEAD_END_GAP } from '../src/world/deadends.js';
 import { createRouter, createRoute, AVOID_COST } from '../src/core/route.js';
 import { createTraffic } from '../src/systems/traffic.js';
@@ -20,10 +20,12 @@ test('mkShape: fixed field layout, hidden group, JSON without grp', () => {
   assert.equal(s.off, false);
   assert.equal(s.brk, null);
   assert.equal(s.ptype, '');
-  assert.equal(s.grp, null);
+  // The break group sits beside the shape (shapeGroup), not in its fields.
+  assert.equal(shapeGroup(s), null);
+  setShapeGroup(s, [1]);
+  assert.deepEqual(shapeGroup(s), [1], 'the group can be set');
   assert.ok(!JSON.stringify(s).includes('grp'));
-  s.grp = [1];
-  assert.deepEqual(s.grp, [1], 'grp is writable');
+  assert.deepEqual(Object.keys(s).length, 14, 'no field added');
   const t = mkShape('circle');
   assert.deepEqual(Object.keys(t), Object.keys(s), 'same layout with arguments missing');
   assert.equal(t.x0, undefined);

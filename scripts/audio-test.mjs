@@ -397,15 +397,16 @@ try {
     await run(80, () => {});
     check('unmuted audible', rmsMax > 0.003, `rms ${rmsMax.toFixed(4)}`);
 
-    // Pause suspends, unpause resumes.
+    // Pause silences through the master gain and keeps the context running
+    // (0.36.1: on Android a suspend and resume pair could leave the output
+    // silent; only a hidden page suspends now, scripts/audio-soak.mjs).
     game.paused = true;
-    audio.render(1, 1 / 60);
-    await sleep(200);
-    check('paused suspends', ctx.state === 'suspended', ctx.state);
+    await run(20, () => {}); // the fade to silence
+    await run(30, () => {});
+    check('paused is silent, context kept running', rmsMax < 0.0005 && ctx.state === 'running', `rms ${rmsMax.toExponential(1)}, ${ctx.state}`);
     game.paused = false;
-    audio.render(1, 1 / 60);
-    await sleep(200);
-    check('unpaused resumes', ctx.state === 'running', ctx.state);
+    await run(40, () => {});
+    check('unpaused sound returns', rmsMax > 0.003 && ctx.state === 'running', `rms ${rmsMax.toFixed(4)}, ${ctx.state}`);
 
     // On foot: engine stops, voices drain.
     game.player.vehicle = null;
@@ -451,7 +452,9 @@ try {
           sum2 += d[i] * d[i];
         }
         cbytes += d.length * 4;
-        if (bad || pk < 0.3 || Math.sqrt(sum2 / d.length) < 0.01) weak.push(`${n} pk ${pk.toFixed(2)}`);
+        // (the sticky charge's 2.35 kHz blink is normalized to 0.25 on purpose:
+        // a bright tone that repeats, kept down; banks.js beep)
+        if (bad || pk < (n === 'beep' ? 0.2 : 0.3) || Math.sqrt(sum2 / d.length) < 0.01) weak.push(`${n} pk ${pk.toFixed(2)}`);
       }
       check('combat buffers have signal and no clipping', weak.length === 0, weak.join('; '));
       check('combat buffer memory < 2.5 MB', cbytes < 2.5 * 1048576, `${(cbytes / 1048576).toFixed(2)} MB listed`);
@@ -557,11 +560,12 @@ try {
       // engine never goes silent and its level drifts, which swamped the
       // small left-right difference). Compared as RMS over a long window.
       const cut = ['engine', 'tires', 'world'].filter((k) => dbg.buses[k]);
-      for (const k of cut) dbg.buses[k].disconnect(dbg.master);
+      const via = dbg.cabin || dbg.master; // these buses feed the cabin filter, which feeds the master
+      for (const k of cut) dbg.buses[k].disconnect(via);
       const quiet = await measure(() => {}, true);
       const rightB = await measure(() => events.emit('shot', payload('scatter', 25, 0)), true);
       const leftB = await measure(() => events.emit('shot', payload('scatter', -25, 0)), true);
-      for (const k of cut) dbg.buses[k].connect(dbg.master);
+      for (const k of cut) dbg.buses[k].connect(via);
       // Balance index -1 (all left) .. +1 (all right), independent of loudness.
       const bal = (v) => (v[1] - v[0]) / (v[1] + v[0] + 1e-9);
       check('shot pans to its side', rightB[1] > rightB[0] && leftB[0] > leftB[1] && bal(rightB) - bal(leftB) > 0.12,
@@ -676,7 +680,11 @@ try {
     }
 
     // ---- Music: on by default, off when switched off ----
+    // (the background score plays on foot; in a car with the radio off there
+    // is no music at all after 0.58.40, D: "radio off still plays music")
     {
+      const modeWas = game.player.mode;
+      game.player.mode = 'foot';
       const a = ctx.createAnalyser();
       a.fftSize = 2048;
       fin.musicBus.connect(a);
@@ -696,6 +704,7 @@ try {
       check('music plays and switches off', mOn > 0.003 && mOff < 0.0005 && audio.debug.musicBar > 0,
         `on ${mOn.toFixed(4)} off ${mOff.toExponential(1)}, bars ${audio.debug.musicBar}`);
       fin.musicBus.disconnect(a);
+      game.player.mode = modeWas;
       audio.setVolume({ musicOn: true });
     }
 
@@ -732,8 +741,12 @@ try {
         check(`station ${id} plays`, r.station === id && m > 0.003 && peak <= 1.0,
           `rms max ${m.toFixed(4)} mean ${rmsOf[id].toFixed(4)}, bars ${r.stats.bars}, notes/bar max ${r.stats.maxNotes}, jump ${jumpMax.toFixed(3)}, master peak ${peak.toFixed(3)}`);
       }
-      const lv = Object.values(rmsOf);
-      check('stations are about equally loud (mean RMS within 6 dB)', Math.max(...lv) / Math.min(...lv) < 2, levels.join(', '));
+      // (a few seconds on air catch a station's quiet intro: the long-term
+      // level of every station is compared in scripts/audio-soak.mjs, 40 s
+      // offline renders with two seeds; here only the talk station, whose
+      // voices start at once, is kept from towering over music)
+      check('talk station not far louder than music on air (within 12 dB of the loudest music station)',
+        rmsOf.talk / Math.max(rmsOf.lounge, rmsOf.latin, rmsOf.wave) < 4, levels.join(', '));
       // the talk station: captions arrive on the audio clock
       check('talk station shows captions', caps.some((c) => c.text && /Gullspeak/.test(c.text)) && caps.every((c) => c.text === null || c.dur > 0),
         caps.map((c) => (c.text ? c.text.slice(0, 40) : 'dismissed')).join(' | '));

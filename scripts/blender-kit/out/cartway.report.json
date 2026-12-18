@@ -1,0 +1,17 @@
+{
+ "id": "cartway",
+ "family": "commercial-van",
+ "kit": "blender-kit v0",
+ "tris": {
+  "body": 11090,
+  "glass": 10,
+  "lamps": 972,
+  "wheel": 2976,
+  "total": 15048
+ },
+ "lod": {
+  "lod0": 11090,
+  "lod_0.5": 5544,
+  "lod_0.25": 2700
+ }
+}

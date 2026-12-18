@@ -51,8 +51,20 @@ function buildShed(g, k, idx) {
   k.box(0.1, -H, 0.16, H, DOOR_TOP + 0.05, DOOR_TOP + 0.3, trim, trim);
   k.box(0.12, -2.6, 0.22, 2.6, DOOR_TOP + 0.35, Y - 0.1, 0xf1ead8, 0xf1ead8);
   k.box(0.22, -2.3, 0.26, 2.3, DOOR_TOP + 0.5, Y - 0.25, trim, trim);
-  // Floor inside, the forecourt slab with two paint lines.
-  k.box(-D + T, -H + T, 0, H - T, 0.01, 0.04, 0x4d4c49, 0x4d4c49);
+  // Floor inside (light sealed concrete, so the bay reads lit from the
+  // street), with paint lines between the four stored-car places.
+  k.box(-D + T, -H + T, 0, H - T, 0.01, 0.04, 0x8d8a82, 0x8d8a82);
+  k.box(-D + 1, -0.06, -0.8, 0.06, 0.04, 0.05, 0xe8e2c8, 0xe8e2c8);
+  k.box(-7.8, -H + 0.8, -7.6, H - 0.8, 0.04, 0.05, 0xe8e2c8, 0xe8e2c8);
+  // Light inner lining on the back and side walls with a band of the
+  // garage's trim color: the open door shows a finished, lit room.
+  const lin = 0xd9d4c8, Ly = Y - 0.12;
+  k.box(-D + T, -H + T, -D + T + 0.03, H - T, 0.04, Ly, lin, lin);
+  k.box(-D + T, -H + T, -0.35, -H + T + 0.03, 0.04, Ly, lin, lin);
+  k.box(-D + T, H - T - 0.03, -0.35, H - T, 0.04, Ly, lin, lin);
+  k.box(-D + T + 0.03, -H + T + 0.03, -D + T + 0.05, H - T - 0.03, 0.9, 1.15, trim, trim);
+  k.box(-D + T + 0.03, -H + T + 0.03, -0.35, -H + T + 0.05, 0.9, 1.15, trim, trim);
+  k.box(-D + T + 0.03, H - T - 0.05, -0.35, H - T - 0.03, 0.9, 1.15, trim, trim);
   k.box(0, -8, 8, 8, 0.01, 0.035, 0x7a7872, 0x7a7872);
   for (const s of [-3.2, 3.2]) k.box(0.6, s - 0.08, 7.4, s + 0.08, 0.035, 0.05, 0xe8e2c8, 0xe8e2c8);
 }
@@ -101,7 +113,7 @@ function buildPad(s, k, g) {
 // Returns { root, setDoor(index, open 0..1), update(dt, talkers, time) }.
 // `makeCar(spec, color)` builds one car mesh (the public create function of
 // the car kind); without it no stored cars are drawn.
-export function createExploreMeshes(scene, { garages = [], adventures = [], makeCar = null }) {
+export function createExploreMeshes(scene, { garages = [], adventures = [], makeCar = null, releaseCar = null }) {
   const M = mats();
   const root = new THREE.Group();
   root.name = 'explore';
@@ -114,9 +126,13 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
     buildShed(g, k, i);
     const m = k.build(M.std);
     if (m) grp.add(m);
-    // A dim strip light inside so the open door shows a lit bay.
+    // Strip lights inside so the open door shows a lit bay: one along the
+    // middle and three across over the car places; two warm lamps beside
+    // the sign light the door at night. Part of the one glow mesh.
     const s = new MeshBuilder();
     s.box(-SHED_D + 2, -0.08, -1.5, 0.08, SHED_H - 0.05, SHED_H - 0.02, 0xfff2c8, 0xfff2c8);
+    for (const x of [-3.2, -7.7, -12.2]) s.box(x - 0.09, -SHED_W / 2 + 1.2, x + 0.09, SHED_W / 2 - 1.2, SHED_H - 0.06, SHED_H - 0.03, 0xfff2c8, 0xfff2c8);
+    for (const z of [-3, 3]) s.box(0.14, z - 0.22, 0.34, z + 0.22, DOOR_TOP + 0.55, DOOR_TOP + 0.75, 0xffd9a0, 0xffd9a0);
     const sm = s.build(M.glow);
     if (sm) grp.add(sm);
     const door = buildDoor(M);
@@ -151,7 +167,9 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
   root.add(bay);
   const bayMeshes = [];
   const clearBay = () => {
-    for (const m of bayMeshes) bay.remove(m);
+    // Each stored car gives back what a removed vehicle does (its own paint):
+    // they were dropped without it on every garage visit (0.58 heap).
+    for (const m of bayMeshes) { bay.remove(m); if (releaseCar) releaseCar(m); }
     bayMeshes.length = 0;
     bay.visible = false;
   };
@@ -176,6 +194,9 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
         const lx = slot[0], lz = slot[1];
         m.position.set(g.door.x + ux * lx + px * lz, 0, g.door.z + uz * lx + pz * lz);
         m.rotation.set(0, -(g.heading + slot[2]), 0);
+        // A car mesh keeps no automatic matrix (vehiclemesh.js): without
+        // this the stored cars stood at the world origin, not in the shed.
+        m.updateMatrix();
         bay.add(m);
         bayMeshes.push(m);
       }

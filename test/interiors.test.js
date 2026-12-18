@@ -15,8 +15,9 @@ import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 import { createWalker, stepWalker } from '../src/entities/onfoot.js';
 import { createInteriors } from '../src/systems/interiors.js';
 import { SHOPS, SHOP_IDS, CAR_PAINTS } from '../src/core/shopstock.js';
-import { PRICES, START_POINTS, balance, owns } from '../src/core/wallet.js';
+import { PRICES, balance, owns } from '../src/core/wallet.js';
 import { buildSession, garageAdd, GARAGE_MAX } from '../src/core/garage.js';
+const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
 
 const city = regionCity('south-beach');
 city.fronts = planFronts(city);
@@ -124,7 +125,7 @@ function fake() {
   const sp = places[0].door;
   const game = {
     city, events,
-    progress: defaultProgress(),
+    progress: (() => { const p = defaultProgress(); p.wallet.grant = FUND; return p; })(),
     hud: { toasts: [], toast(t) { this.toasts.push(t); } },
     player: { x: sp.x, z: sp.z, y: 0, heading: 0, vehicle: null, mode: 'foot', wanted: 0, walker: createWalker(sp.x + 30, sp.z, 0) },
     vehicles: [], garage: [],
@@ -175,7 +176,7 @@ test('system: door prompt, enter, counter prompt, buy a car, walk out', () => {
   // buy the cheapest car in a paint: exact price, a car at the curb, in the garage list
   const r = it.buyCar('compact', 5);
   assert.equal(r.result, 'ok');
-  assert.equal(balance(g.progress.wallet, 0), START_POINTS - PRICES['car-compact']);
+  assert.equal(balance(g.progress.wallet, 0), FUND - PRICES['car-compact']);
   assert.deepEqual(bought, [['car-compact', PRICES['car-compact']]]);
   assert.ok(saves >= 1);
   assert.equal(g.vehicles.length, 1);
@@ -191,7 +192,7 @@ test('system: door prompt, enter, counter prompt, buy a car, walk out', () => {
   assert.equal(g.vehicles.length, 1);
   assert.equal(g.vehicles[0].color, CAR_PAINTS[1][1]);
   assert.equal(g.garage.length, 1);
-  assert.equal(balance(g.progress.wallet, 0), START_POINTS - PRICES['car-compact']);
+  assert.equal(balance(g.progress.wallet, 0), FUND - PRICES['car-compact']);
   // the save keeps the purchase
   const back = sanitizeProgress(JSON.parse(JSON.stringify(g.progress)));
   assert.ok(owns(back.wallet, 'car-compact'));
@@ -283,11 +284,11 @@ test('system: no room at the curb: nothing is spawned, the old car stays and the
   assert.ok(!car.removed && g.garage[0] === rec && g.garage.length === 1);
   assert.match(g.hud.toasts.at(-1), /No room outside, try again/);
   // A first purchase with no room: paid, owned, and DELIVER is offered again.
-  const b = it.buyCar('sedan', 0);
+  const b = it.buyCar('midsize', 0);
   assert.equal(b.result, 'ok');
   assert.equal(b.vehicle, null);
   assert.match(g.hud.toasts.at(-1), /No room outside/);
-  assert.ok(owns(g.progress.wallet, 'car-sedan'));
+  assert.ok(owns(g.progress.wallet, 'car-midsize'));
 });
 
 test('system: the pause key closes an open shop panel instead of running the game behind it', () => {
@@ -339,4 +340,40 @@ test('system: the clean shop HUD is shown inside, told where the player stands, 
   it.enter('clothing');
   assert.deepEqual(calls.at(-1), ['show', SHOPS.clothing.name, SHOPS.clothing.counter]);
   assert.equal(calls.filter((c) => c[0] === 'show').length, 2);
+});
+
+// QA driver, content seed 201: RESPAWN inside the clothing shop left the player in the room.
+// A spot search from inside a room can land within the room's reach (it does from the
+// showroom counter here), so the room stays. game.respawnPlayer now leaves the room first.
+test('system: a respawn from inside a shop ends outside it, with the room closed', async () => {
+  const { findRespawnSpot } = await import('../src/core/respawn.js');
+  const col = createCollisionWorld();
+  fillCollision(city, col);
+  const spot = { x: 0, z: 0, ok: false }, trapped = [];
+  for (const id of SHOP_IDS) {
+    const g = fake(), it = g.interiors, pl = it.places.find((x) => x.id === id);
+    put(g, pl.door.x + 0.5, pl.door.z);
+    it.fixedUpdate();
+    assert.equal(it.use(), true);
+    assert.equal(it.inside, id);
+    // What the game used to do: search from where the player stands in the room (at the counter).
+    const w = g.player.walker, c = roomLayout(id).customer, at = toWorld(pl.frame, c.u, c.v);
+    put(g, at.x, at.z);
+    findRespawnSpot(city, col, w.x, w.z, 'foot', spot);
+    const naive = { ...spot };
+    // What it does now: out of the door, then search from the street.
+    assert.equal(it.leave(true), true);
+    findRespawnSpot(city, col, g.player.x, g.player.z, 'foot', spot);
+    assert.ok(spot.ok, id + ': no spot from the door');
+    put(g, spot.x, spot.z);
+    it.fixedUpdate();
+    assert.equal(it.inside, '', id + ': the room stayed after the respawn');
+    assert.equal(it.world, null);
+    if (naive.ok) {
+      const l = toLocal(pl.frame, naive.x, naive.z);
+      trapped.push(id + ':' + inRoom(roomLayout(id), l.u, l.v, -2.5));
+    }
+  }
+  // The old order (search from inside the room) lands within a room's reach for some shop.
+  assert.ok(trapped.some((t) => t.endsWith(':true')), trapped.join(' '));
 });

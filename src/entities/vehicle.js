@@ -12,6 +12,7 @@
 // - `pitch`/`roll` body motion from a damped spring (visual only),
 //   `suspension` 0..1 extra wheel travel after an impact (decays).
 // - `slip` 0..1 tire squeal / skid amount, `abs` true while ABS works.
+import { LIMP_SPEED } from '../core/fuel.js';
 import { clamp, angleDiff } from '../core/rng.js';
 import { stepBoost, CAR_BOOST } from './boost.js';
 import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, merged below the reward cars
@@ -248,7 +249,7 @@ const FLEET_EYES = {
   convertible: [-0.35, 1.12, -0.34],
   minivan: [0.05, 1.44, -0.38],
   van: [0.43, 1.62, -0.41],
-  truck: [1.45, 2.08, -0.48],
+  truck: [1.13, 2.08, -0.48],
   semi: [0.29, 2.56, -0.5],
   schoolbus: [4.47, 1.96, -0.53],
   citybus: [4.76, 2.12, -0.57],
@@ -310,7 +311,7 @@ export function createVehicle(specId, x, z, heading = 0, rng = null) {
     impact: 0,
     // Contact episodes (core/contact.js, set by the game loop): when the car
     // last touched static geometry / another craft and the hardest hit since.
-    touchT: undefined, touchPeak: undefined, rubT: undefined, rubPeak: undefined,
+    touchT: undefined, touchPeak: undefined, rubT: undefined, rubPeak: undefined, wedgeTouchT: 0,
     // Unsticking (stepVehicle): seconds spent pressed slowly against
     // something, and the pushes other cars gave it since its last step.
     grind: 0, pushX: 0, pushZ: 0, unsticks: 0,
@@ -426,6 +427,10 @@ function approach(v, target, step) {
 // ---------------------------------------------------------------------
 // Tuning constants.
 const IDLE = 0.14; // idle rpm as a fraction of the redline
+// The player's shifts: this share of the spec's shift time, and this share
+// of the drive kept while the clutch is out (traffic: 1 and 0.2), while the
+// car turns slower than QUICK_SHIFT_YAW rad/s.
+export const QUICK_SHIFT = 0.5, QUICK_SHIFT_DRIVE = 0.55, QUICK_SHIFT_YAW = 0.3;
 const RP = 0.75; // rpm fraction where the engine makes its rated power
 const NSUB = 3; // tire-dynamics sub-steps per simulation step
 const V0 = 4; // m/s: slip angles use at least this speed (low-speed sanity)
@@ -450,6 +455,21 @@ const USE_K = 0.95; // Arcade: v.slipF at full input (the front just under its p
 const COUNTER = 0.7; // Arcade: share of a slide the drawn front wheels steer into
 const ASK_V1 = 10, ASK_V2 = 20; // m/s: the full-input ask ramps in between
 const ROLL_MAX = 0.16; // rad: steady body roll limit (the heaviest roller, Arcade, at its limit)
+// Grip cornering (campaign 3, owner approved for evaluation, off by default):
+// the player's Arcade turn keeps its strength (TURN_G) but costs speed the
+// way tires do. Lateral acceleration over CORNER_FREE g drags the car back
+// by CORNER_DRAG of the excess, so a full-lock corner at 60 mph under full
+// power no longer gains speed (it did, 60 to 64 mph in 2 s), and the body
+// rolls CORNER_ROLL of the Arcade roll (8 deg was a 3 g turn's lean at
+// a road car's roll rate).
+const CORNER_FREE = 1.0, CORNER_DRAG = 0.10, CORNER_ROLL = 0.65;
+let gripCornering = false;
+/** Turns grip cornering on or off for the player's Arcade car; returns the setting. */
+export function setGripCornering(on) {
+  gripCornering = !!on;
+  return gripCornering;
+}
+export const gripCorneringOn = () => gripCornering;
 
 // Two handling modes, module-wide (every car at once), docs/REVAMP.md 6.3.
 // Both modes have the same straight line (power, gears, brakes with ABS,
@@ -1104,6 +1124,11 @@ export function stepVehicle(v, controls, dt, world) {
     wantBoost = !!controls.boost;
   }
   if (v.wrecked) throttle = 0;
+  // An empty shared reserve (systems/fuel.js): the car crawls, no boost.
+  if (v.fuelLimp) {
+    throttle = Math.abs(v.speed || 0) < LIMP_SPEED ? Math.min(throttle, 0.4) : 0;
+    wantBoost = false;
+  }
   v.throttle = throttle;
   v.brake = brake;
   v.handbrake = handbrake;
@@ -1179,11 +1204,18 @@ export function stepVehicle(v, controls, dt, world) {
   else if (brake <= 0.02) v.revHold = 0;
   else if (v.revHold > 0 && avf0 < 0.12) v.revHold = Math.max(0, v.revHold - dt);
   const wantReverse = brake > 0.02 && throttle <= 0.02 && vf0 < 0.8 && !v.wrecked && !(v.revHold > 0);
+  // The player's car shifts quicker and keeps more drive through a shift
+  // (owner, 0.58.24 "sluggish": a 0.22 s cut to a fifth of the drive at
+  // every upshift read as the car hesitating). Traffic keeps the spec's,
+  // and so does a car turning (a slide's recovery keeps its gentle shift,
+  // test/feel.test.js rear looseness: no snap back).
+  const quickShift = !!(controls && controls.steerShape) && Math.abs(v.yawRate || 0) < QUICK_SHIFT_YAW;
+  const shiftTime = quickShift ? d.shiftTime * QUICK_SHIFT : d.shiftTime;
   if (v.gear === 0) {
-    if (throttle > 0.02 && vf0 > -0.5) { v.gear = 1; v.shiftT = d.shiftTime; v.sinceShift = 0; }
+    if (throttle > 0.02 && vf0 > -0.5) { v.gear = 1; v.shiftT = shiftTime; v.sinceShift = 0; }
   } else if (wantReverse && vf0 < 0.3) {
     v.gear = 0;
-    v.shiftT = d.shiftTime;
+    v.shiftT = shiftTime;
     v.sinceShift = 0;
   }
   v.sinceShift += dt;
@@ -1197,11 +1229,11 @@ export function stepVehicle(v, controls, dt, world) {
     if (v.shiftT === 0) {
       if (v.gear < d.N && rw > rUp && v.sinceShift > 0.3) {
         v.gear++;
-        v.shiftT = d.shiftTime;
+        v.shiftT = shiftTime;
         v.sinceShift = 0;
       } else if (v.gear > 1 && rw < rDown && v.sinceShift > 0.6) {
         v.gear--;
-        v.shiftT = d.shiftTime * 0.6;
+        v.shiftT = shiftTime * 0.6;
         v.sinceShift = 0;
       }
     }
@@ -1221,7 +1253,7 @@ export function stepVehicle(v, controls, dt, world) {
     const limiter = clamp((1 - rWheel) / 0.035, 0, 1);
     driveF = pedal * torque(Math.min(rEng, 1)) * d.P * (1 + (CAR_BOOST.force - 1) * bLevel) / (RP * vRed) * limiter;
     if (reversing) driveF *= -0.8;
-    if (v.shiftT > 0) driveF *= 0.2; // torque dip while the clutch is out
+    if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
     // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).
     if (v.health < s.health * 0.3) driveF *= 0.85;
     // Wading: the water takes most of the drive away (followGround stops
@@ -1439,6 +1471,10 @@ export function stepVehicle(v, controls, dt, world) {
       if (handbrake) fx -= sgn * HB_K * muLat * fzR * Math.min(1, avf / 0.5); // locked rear wheels
       // Cornering scrub, and the drag of a slide (tires going sideways).
       fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + (psAsk !== 0 ? H.psDrag : H.hbDrag) * muLat * G * Math.abs(Math.sin(v.slide)));
+      if (gripCornering && turn) {
+        const over = (aLat < 0 ? -aLat : aLat) - CORNER_FREE * G;
+        if (over > 0) fx -= sgn * m * CORNER_DRAG * over;
+      }
       const ax = fx / m;
       sumAx += ax;
       sumAy += aLat;
@@ -1625,7 +1661,7 @@ export function stepVehicle(v, controls, dt, world) {
   // ARCADE_ROLL times the real car's roll at its own limit, not 1.6 times.
   // The player's harder turn (task GRIP) rolls ARCADE_ROLL times the table's roll at its own full input.
   const rollK = real ? REAL.rollK : !planted ? 1 : turn ? ARCADE_ROLL * s.grip * G / Math.max(aTurn, s.grip * G) : ARCADE_ROLL / (H.lat[0] + (H.lat[1] - H.lat[0]) * latRamp(vf));
-  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1), -ROLL_MAX, ROLL_MAX);
+  const rollEq = clamp(-ayAvg * d.rollPerA * pv.rollK * rollK * (F ? F.rollK : 1) * (gripCornering && turn ? CORNER_ROLL : 1), -ROLL_MAX, ROLL_MAX);
   // The drawn drift (core/feelprofile.js driftAsk): the body turns further
   // into a hard corner under power, never with the handbrake's real slide,
   // after a crash or in a wreck. The path above does not read it.
@@ -1774,11 +1810,14 @@ function unwedge(v, pressing, touched, dt, col) {
   if (sp2 > 4) {
     v.wedgeT = 0;
     v.stuckT = 0;
-    v.touchT = 9;
+    v.wedgeTouchT = 9;
     return;
   }
-  v.touchT = touched ? 0 : (v.touchT || 0) + dt;
-  if (sp2 < GRIND_V * GRIND_V && v.touchT < 0.6 && pressing) {
+  // Seconds since the last touch, its own field: v.touchT is the game time of the last
+  // static touch (core/contact.js), read by the scrape sparks and sounds. Sharing it put
+  // 9 there at speed, and a game under 9.1 s old drew a scrape stream from the car's middle.
+  v.wedgeTouchT = touched ? 0 : (v.wedgeTouchT || 0) + dt;
+  if (sp2 < GRIND_V * GRIND_V && v.wedgeTouchT < 0.6 && pressing) {
     v.wedgeT = (v.wedgeT || 0) + dt;
     v.stuckT = (v.stuckT || 0) + dt;
   } else if (!pressing) {
@@ -1795,7 +1834,7 @@ function unwedge(v, pressing, touched, dt, col) {
   v.vx = v.vz = v.yawRate = v.speed = 0;
   v.wedgeT = 0;
   v.stuckT = 0;
-  v.touchT = 9;
+  v.wedgeTouchT = 9;
   v.meshDirty = true;
   v.unwedges = (v.unwedges || 0) + 1;
 }

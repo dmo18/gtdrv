@@ -20,7 +20,7 @@ import {
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
-  RAMP_AIM_KEYS, RAMP_RING,
+  RAMP_AIM_KEYS, RAMP_RING, A1_WANDER_S, a1Away,
 } from '../world/sbslice.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
@@ -28,6 +28,8 @@ import { createVehicle } from '../entities/vehicle.js';
 import { makeCake, makeRampTrailer } from '../render/jobprops.js';
 import { createRewards } from './rewards.js';
 import { createSafehouses } from './safehouses.js';
+
+const GIFT_SPEED = 4, GIFT_WAIT = 12; // m/s, s: the welcome gift's line (stepGift)
 
 const STEP = 1 / 60;
 const TANGERINE = 0xff9a3c;
@@ -56,6 +58,8 @@ export function createStorySlice(game) {
   let stageKey = '', stageT = 0, driven = 0, lastX = 0, lastZ = 0, passes0 = 0;
   let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
   let hits = 0;
+  let wanderT = 0; // s the player has been away from every A1 place
+  const wanderAt = [null, null, null]; // A1's start, the ramp, the bay (filled per step, no allocation)
   // Step timers in a typed array: a number kept in a closure variable and
   // changed every step is boxed anew each time (16 bytes a step, the
   // rewards test's heap check). [0] cake hit gap, [1] sports car wait.
@@ -149,6 +153,10 @@ export function createStorySlice(game) {
     W.busted = false; // the cold open cannot be missed: a stop by the police only takes the star
     W.down = false;
     const k = s.key, p = game.player, v = p.vehicle, h = heatOf();
+    wanderAt[0] = story.placeOf ? story.placeOf('A1') : null;
+    wanderAt[1] = rampAt;
+    wanderAt[2] = home ? home.bay : null;
+    wanderT = a1Away(p.x, p.z, wanderAt) ? wanderT + STEP : 0;
     if (k === 'floor') W.holdOk = W.speed >= FLOOR_SPEED;
     else if (k === 'skim') W.holdOk = (game.flow ? (game.flow.passes || 0) - passes0 : 0) >= SKIM_NEED || driven >= SKIM_GIVE_M;
     else if (k === 'ramp') {
@@ -308,6 +316,7 @@ export function createStorySlice(game) {
       },
       enter(g, run, index, retry) {
         mine = id;
+        wanderT = 0;
         stageKey = ''; jumped = false;
         passes0 = game.flow ? game.flow.passes || 0 : 0;
         try {
@@ -350,6 +359,14 @@ export function createStorySlice(game) {
     if (sports) sports.asleep = true;
   }
 
+  // The player drove off to explore: A1 steps aside with no result (its start
+  // ring keeps it for later) and takes back the star it raised, if any.
+  function deferA1() {
+    wanderT = 0;
+    const s = story.stage;
+    if (s && s.key === 'star') clearHeat();
+    if (story.quit()) toast(ODA.later, 3);
+  }
   function endMine() {
     if (mine === 'A1') teardownA1();
     if (mine === 'A2') { if (van) van.home = null; van = null; if (cake) cake.visible = false; }
@@ -358,7 +375,16 @@ export function createStorySlice(game) {
   }
 
   // ---- grants: systems/rewards.js makes each real; Oda hands over the first gift ----
-  if (on) story.onGrant('weapon-rattler', () => toast(ODA.gift, 3));
+  // The gift's line waits until the car is moving (QA 0.58.25: it showed during the camera blend,
+  // with no car on screen to point at); at most GIFT_WAIT s of game time.
+  let giftT = -1;
+  if (on) story.onGrant('weapon-rattler', () => { giftT = 0; });
+  function stepGift(dt) {
+    if (giftT < 0) return;
+    giftT += dt;
+    const v = game.player && game.player.vehicle;
+    if ((v && Math.abs(v.speed || 0) > GIFT_SPEED) || giftT >= GIFT_WAIT) { giftT = -1; toast(ODA.gift, 3); }
+  }
 
   const events = game.events;
   if (on && events && events.on) {
@@ -380,21 +406,23 @@ export function createStorySlice(game) {
   game.coldOpen = {
     /** A new game on the story map with A1 not done: the cold open plays. */
     ready: () => on && !!S1 && !story.medal('A1') && story.ready('A1') && !story.active,
-    /** Before the opening shot: the borrowed convertible instead of the plain starter car. */
+    /**
+     * Before the opening shot. The cold open is played in the player's own
+     * starter car (core/wallet.js STARTER_SPEC): the first car seen is the
+     * one the player keeps (owner playtest 0.58; it used to swap in a
+     * borrowed 1950s-style convertible). Nothing is swapped; kept as a hook.
+     */
     prepare() {
       if (prepared || !on) return;
       prepared = true;
-      const p = game.player, v = p.vehicle;
-      if (!v || !v.starter || !game.addVehicle || !game.enterVehicle) return;
-      const nv = addCar('convertible', v.x, v.z, v.heading, TANGERINE);
-      if (!nv) return;
-      nv.home = null;
-      nv.starter = true;
-      v.driver = null;
-      p.vehicle = null;
-      if (game.removeVehicle) game.removeVehicle(v);
-      game.enterVehicle(nv);
-      if (game.snapCam) game.snapCam();
+    },
+    /** A1 (the cold open) is running. */
+    get running() { return on && mine === 'A1' && story.active === 'A1'; },
+    /** The player chose other play (a job's START): A1 steps aside with no result. True when it did. */
+    yieldTo() {
+      if (!game.coldOpen.running) return false;
+      deferA1();
+      return !story.active;
     },
     /** A1 starts now (as the camera blends back to the car). True when it did. */
     begin() {
@@ -403,7 +431,11 @@ export function createStorySlice(game) {
       if (story.showNext) story.showNext();
       // Oda's hello first: the stage's own line ("Floor it") waits behind it.
       toast(ODA.hello, 3);
-      return story.start('A1');
+      if (!story.start('A1')) return false;
+      // The welcome gift (A1's Pocket Rattler) comes at the first drive, not at the door:
+      // the first car can fire from the start (owner playtest 0.58). A1's reward then has it already.
+      story.grant('weapon-rattler');
+      return true;
     },
   };
 
@@ -428,7 +460,9 @@ export function createStorySlice(game) {
       if (T[0] > 0) T[0] -= dt;
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
       if (mine && story.active !== mine) endMine(); // a load or a reset dropped the run
+      if (mine === 'A1' && wanderT >= A1_WANDER_S) deferA1();
       waitSports(dt);
+      stepGift(dt);
       if (rewards) rewards.step();
       if (houses) houses.step();
     },

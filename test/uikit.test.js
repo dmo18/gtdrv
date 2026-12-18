@@ -120,7 +120,10 @@ test('region picker: the Preview tag leads the second line (never over the name)
     setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {},
   });
   const doc = { head: null, createElement: mk, createTextNode: (t) => ({ text: t }), getElementById: () => null };
-  const list = fillMapPicker(doc, mk('div'), { current: 'south-beach', onPick() {} });
+  // Launch (docs/SOUTH_BEACH_LAUNCH.md 1): on South Beach the picker holds South Beach only.
+  assert.equal(fillMapPicker(doc, mk('div'), { current: 'south-beach', onPick() {} }).children.length, 1);
+  // A development map (?map=) still lists every map, previews tagged.
+  const list = fillMapPicker(doc, mk('div'), { current: 'miami-downtown', onPick() {} });
   const cards = list.children;
   assert.equal(cards.length, pickerOrder().length);
   for (const c of cards) {
@@ -133,7 +136,7 @@ test('region picker: the Preview tag leads the second line (never over the name)
     const text = line.children.find((x) => x.text !== undefined).text;
     assert.ok(text.length > 0 && !/[–—]/.test(text));
   }
-  assert.equal(cards[0].dataset.current, 'true');
+  assert.equal(cards.find((c) => c.dataset.map === 'miami-downtown').dataset.current, 'true');
   const css = readFileSync(new URL('../src/ui/mappicker.js', import.meta.url), 'utf8');
   assert.match(css, /\.rw-mp-card span \{[^}]*font-size: 16px/);
   assert.match(css, /\.rw-mp-tag \{[^}]*font-size: 12px/);

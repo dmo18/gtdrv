@@ -285,10 +285,10 @@ test('people: near and far bodies, one skeleton, sensible triangle count', () =>
   assert.ok(P.skin.isSkinnedMesh && P.skin.boundingSphere.radius > 0.9);
 });
 
-test('people: triangle budget near (1.5k..2.5k) and far (coarse)', () => {
+test('people: triangle budget near (1.5k..5k, People v2 approved 2026-12-18) and far (coarse)', () => {
   for (const p of [...PERSON_PALETTES, { shirt: 0x26406b }, { shirt: 0x6e1f4f }]) {
     const near = tris(personGeometry(p, 0)), far = tris(personGeometry(p, 1));
-    assert.ok(near >= 1500 && near <= 2500, `near ${near}`);
+    assert.ok(near >= 1500 && near <= 5000, `near ${near}`);
     assert.ok(far >= 250 && far <= 800 && far < near * 0.35, `far ${far}`);
   }
   assert.ok(PERSON_LOD_M >= 30 && PERSON_LOD_M <= 50);

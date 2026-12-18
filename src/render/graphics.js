@@ -9,11 +9,14 @@
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
-import { setCarGloss, setVehicleEnvMap } from './vehiclemats.js';
+import { setCarGloss, setVehicleEnvMap, tickVehicleFades } from './vehiclemats.js';
 import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
+// Brightness (owner 2026-12-18, "feels very dark"): the daytime exposure
+// and how far the tone curve lifts shade and mid tones toward sqrt.
+export const DAY_EXPOSURE = 1.18, TONE_LIFT = 0.2;
 const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { SPECIALTY, parkedSpecialtyIndex } from '../entities/specialty.js';
@@ -28,10 +31,13 @@ import { SHADOW_LAYER } from './realcity.js';
 import { groundFn } from '../world/ground.js';
 import { groundUnder } from '../world/stunts.js';
 import { createShadowFrame, shadowFrame } from './shadowframe.js';
+import { updateShownOnly } from './markers.js';
 import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
-import { createEnvSlicer } from './envslice.js';
+import { createEnvSlicer, envClockJump } from './envslice.js';
+import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
+import { CAST, CAST_MATS, setCast } from './castshade.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -129,20 +135,34 @@ function patchShaderChunks() {
   const SC = THREE.ShaderChunk;
   SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
   SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;',
-    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );');
-  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
+    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );\n\tvFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;');
+  SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogH;', 'varying float vFogH;\n\tvarying vec3 vFogDir;');
+  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;\n\t' + HAZE_GLSL_PARS);
   SC.fog_fragment = SC.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
     'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n\t\tfogFactor *= mix( exp( - max( vFogH, 0.0 ) * 0.006 ), 1.0, fogFactor * fogFactor );');
+  // Sun-side haze glow (hazeglow.js): the haze toward the sun takes its light.
+  SC.fog_fragment = SC.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    HAZE_GLSL_COLOR + '\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, rwFogC, fogFactor );');
+  // Its two uniforms on every built-in material that takes fog (shared
+  // plain objects: three.js passes them through uncloned), and on the fog
+  // uniforms that custom shader materials merge in.
+  const hz = (u) => { if (u && u.fogColor && !u.rwHazeDir) { u.rwHazeDir = { value: HAZE_DIR }; u.rwHazeCol = { value: HAZE_COL }; } };
+  hz(THREE.UniformsLib.fog);
+  for (const k of Object.keys(THREE.ShaderLib)) hz(THREE.ShaderLib[k].uniforms);
   SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rwEdge = abs( shadowCoord.xy - 0.5 ) * 2.0;\n\t\t\treturn mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.75, 0.98, max( rwEdge.x, rwEdge.y ) ) ) );');
   // Color grade folded into the tone curve (no extra pass): ACES filmic,
   // more saturation, a gentle S-curve for contrast, teal-cool shadows and
   // warm highlights (the sun-drenched postcard look).
-  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `#define RW_LIFT ${TONE_LIFT.toFixed(3)}
+vec3 CustomToneMapping( vec3 color ) {
 	vec3 c = ACESFilmicToneMapping( color * 1.04 );
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = clamp( mix( vec3( l ), c, 1.18 ), 0.0, 1.0 );
 	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+	// Shadow lift (owner 2026-12-18: the street read too dark on a phone):
+	// opens the shade and mid tones, leaves whites where they were.
+	c = mix( c, sqrt( c ), RW_LIFT );
 	l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	vec3 tint = mix( vec3( 0.92, 0.99, 1.06 ), vec3( 1.0 ), smoothstep( 0.0, 0.18, l ) );
 	c *= mix( tint, vec3( 1.06, 1.01, 0.91 ), smoothstep( 0.1, 0.65, l ) );
@@ -174,6 +194,12 @@ function saveRes(v, max) {
 export function createGraphics(game) {
   if (game.graphics) return game.graphics;
   const { renderer, scene, camera } = game;
+  // World matrices of shown objects only (markers.js): three.js walks every
+  // node every frame, hidden or not, and most of the scene's nodes are kept
+  // hidden (pooled people with their bones, parked aircraft and boats out of
+  // view, marker slots). 0.58.24 phone check drive, CPU profile: 11 % of the
+  // main thread. A hidden subtree is brought up to date the frame it shows.
+  if (scene) scene.updateMatrixWorld = updateShownOnly;
   const ud = (game.cityMesh && game.cityMesh.userData) || {};
   const sun = game.lights.sun;
   const t0 = performance.now();
@@ -216,6 +242,7 @@ export function createGraphics(game) {
   let extent = 72, mapSize = 0;
   const dir = new THREE.Vector3(), focus = new THREE.Vector3(), view = new THREE.Vector3();
 
+  let castStencil = false;
   function updateShadow(sky) {
     const inten = sky ? sky.shadow : 1;
     // castShadow stays on: switching it would recompile every lit
@@ -227,7 +254,17 @@ export function createGraphics(game) {
     // shadowSettings: cars and people keep their contact blobs); the light
     // keeps castShadow, so no material is compiled again.
     // SB:D2 nor inside a walk-in room: nothing in it takes the street's shadows.
-    const on = inten > 0.03 && mapSize > 0 && !(game.interiors && game.interiors.inside);
+    const inside = !!(game.interiors && game.interiors.inside);
+    const on = inten > 0.03 && mapSize > 0 && !inside;
+    // No shadow map (the Low tier, or shed): buildings cast their shadows
+    // from the city's contact frames instead (castshade.js).
+    const sd = sky && sky.sunDir;
+    setCast(sd ? sd.x : 0, sd ? sd.y : 1, sd ? sd.z : 0, inten * (1 - (sky ? sky.night : 0)), mapSize === 0 && !inside && !!sd);
+    const castOn = CAST.y > 0.5;
+    if (castOn !== castStencil) {
+      castStencil = castOn;
+      for (const m of CAST_MATS) m.stencilWrite = castOn;
+    }
     sun.shadow.intensity = on ? Math.min(deep ? DEPTH.shadow : SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));
@@ -393,6 +430,16 @@ export function createGraphics(game) {
   // hysteresis), so 40 parked cars stay inside the tier's triangle budget.
   let l1Max = FLEET_L1_TIER_MAX[1], l1Min = FLEET_L1_MIN_M[1], l1Lim = Infinity;
   const l1D = new Float64Array(64);
+  // A car beside the camera is never drawn at L1 (owner playtest 0.58:
+  // "skins peel", "internal frames visible"). On Low the full body went to
+  // the player's car alone, so a car alongside, 2 or 3 m from the lens,
+  // showed its 1,300-triangle one-draw reduction with the wheels melted
+  // into it. The two nearest others within CLOSE_L0_M (3 m of hysteresis)
+  // take L0 as well: 3 more draws each, only while a car is that close.
+  // Low keeps its budget (TIERS.Low: 120k triangles at boot): one close car,
+  // and only when it is truly beside the lens (CLOSE_L0_LOW_M).
+  const CLOSE_L0_M = 9, CLOSE_L0_LOW_M = 4.5, closeCar = new Int32Array(2), closeD = new Float64Array(2);
+  let closeR = CLOSE_L0_M, closeMax = 2;
   function updateCarLod(dt) {
     const vs = game.vehicles, cx = camera.position.x, cz = camera.position.z;
     const own = game.player && game.player.vehicle;
@@ -445,6 +492,21 @@ export function createGraphics(game) {
       l1Lim = Math.max(l1Min, Math.sqrt(kth) + 0.5);
     }
     const featured = heroNearMax ? parkedSpecialtyIndex(vs, l0Car, l0D, nL0) : -1;
+    // The two nearest other cars inside CLOSE_L0_M of the lens.
+    closeCar[0] = closeCar[1] = -1; closeD[0] = closeD[1] = Infinity;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i], m = v.mesh;
+      if (v === own || !m || !m.userData.fleet || m.userData.lodDist === true) continue;
+      let sel = false;
+      for (let k = 0; k < nL0; k++) if (l0Car[k] === i) sel = true;
+      if (sel) continue;
+      const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      const r = m.userData.nearLevel === 0 ? closeR + 3 : closeR;
+      if (d2 >= r * r) continue;
+      if (d2 < closeD[0]) { closeD[1] = closeD[0]; closeCar[1] = closeCar[0]; closeD[0] = d2; closeCar[0] = i; }
+      else if (d2 < closeD[1]) { closeD[1] = d2; closeCar[1] = i; }
+    }
+    if (closeMax < 2) closeCar[1] = -1;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (!m || !m.userData.fleet) continue;
@@ -453,6 +515,8 @@ export function createGraphics(game) {
       if (lvl === 0 && key >= 0) for (let k = 0; k < nL0; k++) if (l0D[k] >= 0 && l0D[k] < key) rank++;
       // (a little hysteresis, so two cars at about the same distance do not swap models back and forth)
       const was = m.userData.heroNear === true, hr = was ? HERO_NEAR_M + 3 : HERO_NEAR_M;
+      // Close to the lens: full body (CLOSE_L0_M above).
+      if (lvl === 1 && (closeCar[0] === i || closeCar[1] === i)) lvl = 0;
       const hn = heroNearMax > 0 && lvl === 0 && key >= 0 && rank < heroNearMax + (was ? 1 : 0) && key < hr * hr &&
         (!v.parked || !SPECIALTY[v.spec?.id] || i === featured);
       // A parked (asleep) car skips its mesh update: mark it so the swap runs.
@@ -465,6 +529,7 @@ export function createGraphics(game) {
       const e = (carHideR - Math.sqrt(dx * dx + dz * dz)) / EDGE_BAND_M;
       stepVehicleFade(m, dt, e < 0 ? 0 : e > 1 ? 1 : e, m.visible);
     }
+    tickVehicleFades(dt);
   }
   // Vehicles deep in the fog are not drawn (the fleet keeps boats and
   // aircraft out to 1.2 km): past the fog's far end by view depth (all
@@ -614,7 +679,8 @@ export function createGraphics(game) {
     }
     // Lit windows in the reflected skyline after dark (frozen Low map: none).
     skyU.uGlowWin.value = lowEnv ? 0 : 0.35 * sky.night;
-    if (!force && !lowEnv && pmrem && envRT) {
+    // A jump in the clock is redrawn whole (envClockJump: the sea seam).
+    if (!force && !lowEnv && pmrem && envRT && !envClockJump(dc, stepH)) {
       if (!slicer) slicer = createEnvSlicer(renderer, pmrem, skyScene);
       if (slicer.ready(envRT)) {
         slicer.start(envRT);
@@ -912,10 +978,19 @@ export function createGraphics(game) {
       skyVersion = -1; // the sky reflection strength again
     }
     ud.tier = tier; // for tiles a streamed map builds later
+    // Smaller lot caches on Low by choice (or after a lost context), not
+    // when shedding for frame rate: a passing shed would empty them.
+    if (ud.stream && ud.stream.setCacheLimits) {
+      const row = q0 < 1 || safeLow ? TIERS.Low : q0 > 1 ? TIERS.High : TIERS.Normal;
+      const cur = ud.stream.cacheLimits();
+      if (cur.dress !== row.lotDress || cur.shapes !== row.lotShapes) ud.stream.setCacheLimits({ dress: row.lotDress, shapes: row.lotShapes });
+    }
     CAST_R = CAST_RS[tier];
     farR = FAR_RS[tier];
     l0Max = tier === 0 ? Math.min(FLEET_L0_TIER_MAX[0], TIERS.Low.carsLod0) : FLEET_L0_TIER_MAX[tier];
     l0R = FLEET_L0_TIER_M[tier];
+    closeR = tier === 0 ? CLOSE_L0_LOW_M : CLOSE_L0_M;
+    closeMax = tier === 0 ? 1 : 2;
     fleetFar = tier === 0 ? FAR_RS[0] : FLEET_L2_M;
     l1Max = FLEET_L1_TIER_MAX[tier];
     l1Min = FLEET_L1_MIN_M[tier];
@@ -1257,6 +1332,7 @@ export function createGraphics(game) {
   schedule();
 
   const HEAD_K = 0.5, TAIL_K = 0.75;
+  const HOLD_UP_MPS = 12; // about 27 mph: faster than this, no probe up (res.holdUp)
   let frame = 0, skyVersion = -1;
   const streamStats = ud.stream ? ud.stream.stats : null;
   const sys = {
@@ -1270,6 +1346,11 @@ export function createGraphics(game) {
       if (game.quality !== quality || res.shed !== shedApplied) applyQuality(game.quality);
       if (ctx.lost) return; // nothing is drawn; frame times mean nothing
       if (!warmed) warmUp();
+      // Probes up wait while driving fast (a resize can hitch the GPU for
+      // 70 to 120 ms on a phone; adaptres.js hitchAt): at a stop, on foot
+      // or slow, they go ahead. Steps down never wait.
+      const drv = game.player && game.player.vehicle;
+      res.holdUp(!!drv && Math.abs(drv.speed || 0) > HOLD_UP_MPS);
       if (sys.adaptive && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
@@ -1300,7 +1381,7 @@ export function createGraphics(game) {
         // Brighter eyes at night, as a camera would open up.
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
-        renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
+        renderer.toneMappingExposure = DAY_EXPOSURE + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
         scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky) * (deep ? 1 - (1 - DEPTH.env) * (1 - sky.night) : 1);
         seaTone(sky);
       }

@@ -144,9 +144,11 @@ const DEF_BY_ID = {};
 for (const d of ADVENTURE_DEFS) DEF_BY_ID[d.id] = d;
 const LOCK_OF = {};
 for (const g of GARAGE_DEFS) LOCK_OF[g.id] = g.locked;
-// Reward car spec id -> adventure id.
+// Reward car spec id -> the adventure ids that give it (South Beach has
+// its own adventure for each car; either one done gives the one copy).
 const REWARD_OF = {};
-for (const id of Object.keys(REWARD_CARS)) REWARD_OF[REWARD_CARS[id]] = id;
+for (const id of Object.keys(REWARD_CARS)) (REWARD_OF[REWARD_CARS[id]] ||= []).push(id);
+const rewardEarned = (done, spec) => REWARD_OF[spec].some((id) => done.includes(id));
 export const isRewardSpec = (spec) => typeof spec === 'string' && has(REWARD_OF, spec);
 
 // The colors a car may wear: the paint grid plus its model's own.
@@ -198,14 +200,13 @@ export function deriveExplore(ex) {
   const gotReward = {};
   for (const c of G.cars) {
     if (c.reward) {
-      const adv = REWARD_OF[c.spec];
-      if (!done.includes(adv) || gotReward[c.spec]) continue;
+      if (!rewardEarned(done, c.spec) || gotReward[c.spec]) continue;
       gotReward[c.spec] = true;
     }
     cars.push(c);
   }
   for (const spec of Object.keys(REWARD_OF)) {
-    if (done.includes(REWARD_OF[spec]) && !gotReward[spec]) {
+    if (rewardEarned(done, spec) && !gotReward[spec]) {
       const s = specOf(spec);
       if (s) cars.push({ spec, color: s.colors ? s.colors[0] : PAINT_COLORS[0], health: 1, fav: false, reward: true });
     }
@@ -346,7 +347,23 @@ export function unlocks(ex) {
 export const garageOpen = (ex, gid) => !LOCK_OF[gid] || ex.adventures.done.includes(LOCK_OF[gid]);
 export const routeOpen = (ex, advId) => !advId || ex.adventures.done.includes(advId);
 
-export function counts(ex, percent = 0) {
+// scope (launch, docs/SOUTH_BEACH_LAUNCH.md 1): { garages: [ids],
+// adventures: [ids] } of the map being played; the counts then cover only
+// what that map holds (the rest stay saved for later regions), and the
+// percent is NaN when the map has no exploration (the menu shows Areas seen).
+export function counts(ex, percent = 0, scope = null) {
+  if (scope) {
+    let gf = 0, ad = 0;
+    for (const id of ex.garages.found) if (scope.garages.includes(id)) gf++;
+    for (const id of ex.adventures.done) if (scope.adventures.includes(id)) ad++;
+    return {
+      garagesFound: gf,
+      garagesTotal: scope.garages.length,
+      adventuresDone: ad,
+      adventuresTotal: scope.adventures.length,
+      percent: scope.adventures.length && Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : NaN,
+    };
+  }
   return {
     garagesFound: ex.garages.found.length,
     garagesTotal: GARAGE_IDS.length,

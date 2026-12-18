@@ -127,7 +127,7 @@ export async function run(h) {
     const shop = !!g.wallet.open;
     if (g.wallet.closeShop) g.wallet.closeShop();
     const b0 = g.wallet.balance;
-    g.wallet.buy('weapon-sticky');
+    g.progress.wallet.grant += 100000; g.wallet.buy('weapon-sticky'); // no starting points since the launch plan
     return { before, picked, shop, price: b0 - g.wallet.balance, after: g.wallet.weaponLocked('sticky'), pickedAfter: g.combat.pickWeapon('sticky'), weapon: w.arms.weapon, mode: g.player.mode };
   });
   numbers.lockedBeforeBuying = lock.before ? 1 : 0;

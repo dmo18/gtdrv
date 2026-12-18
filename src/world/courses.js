@@ -1084,7 +1084,7 @@ export function buildRoutes(city, specs) {
     list.push(finish({ id: s.id, name: s.name, type: 'street', kinds: ['car'], start: c.start, checkpoints: cps, laps: s.laps, blurb: s.blurb, locked: s.locked }, lap * s.laps));
   }
   for (const b of specs.boats || []) {
-    if (!holds([b.start, b.gates], PLACE_MARGIN)) continue;
+    if (!holds([b.start, b.gates], PLACE_MARGIN) || leaves.includes(b.id)) continue;
     let start, pts;
     if (b.river) {
       const s0 = deepestNear(city, b.start, 16);

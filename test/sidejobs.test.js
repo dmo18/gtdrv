@@ -5,6 +5,8 @@
 // with a fake game (no document, no scene).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import { regionCity } from './regionfixture.js';
 import { planFronts } from '../src/world/sbfronts.js';
 import { createEvents } from '../src/core/events.js';
@@ -26,6 +28,7 @@ import { JOB_GROUPS, contactRows, contactLine } from '../src/core/phone.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { createSideJobs } from '../src/systems/sidejobs.js';
+import { createRouter, createRoute } from '../src/core/route.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { TANK_SPECS } from '../src/entities/tank.js';
 
@@ -310,6 +313,31 @@ test('the same seed picks the same fares', () => {
   assert.deepEqual(pick(), pick());
 });
 
+test('a fare is never across the water from the taxi: its drive fits its clock', () => {
+  // Places round the bay islands and Indian Creek, where a 300 m line was a 3 km drive (up to 75 m/s to make the clock).
+  const router = createRouter(city), route = createRoute();
+  const spots = [[3484, -2188], [3570, -2116], [3651, -2506], [5379, -2470], [3344, -2499], [4300, -720], [4880, 300], [5300, -3600]];
+  let worst = 0, fares = 0;
+  for (const [x, z] of spots) {
+    const f = fakeGame();
+    const e = router.nearestEdge(x, z);
+    const a = city.nodes[city.edges[e.edge].a];
+    place(f.game, a.x, a.z);
+    for (let k = 0; k < 4; k++) {
+      if (!f.side.active && !f.side.start('fare').ok) break; // no curb in range here
+      const S = f.side, p = f.game.player;
+      fares++;
+      assert.ok(router.search(p.x, p.z, p.heading, S.drop.x, S.drop.z, route));
+      const need = route.length / S.fare.limit;
+      worst = Math.max(worst, need);
+      assert.ok(need <= 16, `fare from ${Math.round(p.x)},${Math.round(p.z)}: ${Math.round(route.length)} m in ${S.fare.limit} s`);
+      place(f.game, S.drop.x, S.drop.z, 0);
+      step(f, 90);
+    }
+  }
+  assert.ok(fares >= 8 && worst > 3, fares + ' fares, worst ' + worst.toFixed(1) + ' m/s');
+});
+
 test('wanted payoffs: turf where the stars were lost, a trophy once per level, the patrol car in the bay', () => {
   const f = fakeGame();
   const g = f.game, S = f.side, H = f.houses;
@@ -385,7 +413,7 @@ test('the hideout counts as an escape at the stars it cleared; the Most Wanted r
   g.police.heat.level = 0;
   step(f, 1);
   assert.equal(g.progress.loop.wanted, 12);
-  assert.ok(f.toasts.includes('Most Wanted record: 0:12'));
+  assert.ok(f.toasts.includes('Five-star record: 0:12'));
   g.police.heat.level = 2;
   step(f, 3);
   g.police.heat.level = 0;
@@ -394,6 +422,10 @@ test('the hideout counts as an escape at the stars it cleared; the Most Wanted r
   assert.deepEqual(g.progress.story.trophies, [2]);
 });
 
+// A full collection between the counts (the flag set here, as the test runner gives none).
+v8.setFlagsFromString('--expose-gc');
+const gc = vm.runInNewContext('gc');
+
 test('side jobs hold off during a story mission and do not allocate a step', () => {
   const f = fakeGame();
   const g = f.game, S = f.side;
@@ -401,17 +433,36 @@ test('side jobs hold off during a story mission and do not allocate a step', () 
   S.start('fare');
   S.fare.limit = 1e9;
   for (let i = 0; i < 3000; i++) step(f, 1);
-  for (let i = 0; i < 60000; i++) S.fixedUpdate(DT); // warm (optimized code is made once)
-  if (global.gc) global.gc();
-  let before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 100000; i++) S.fixedUpdate(DT);
-  let grew = process.memoryUsage().heapUsed - before;
+  // Warm, collect, warm again, collect: the step code is optimized in the first warm-up, but
+  // it can depend on objects of the tests above (the games of "Fare Streak in a taxi"). A full
+  // collection that frees them throws that code away ("weak objects"); after one collection
+  // only, the count below then ran unoptimized until the code was made again and boxed every
+  // fraction (2 to 6 MB of short-lived garbage, PR #127). The second warm-up remakes it.
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 60000; i++) S.fixedUpdate(DT); // warm (optimized code is made once)
+    gc();
+  }
+  // Heap growth over n steps, the least of three counts, each after a short
+  // warm-up and a full collection. A step that allocates grows the heap in
+  // every count; a count run while the optimized code is still being made
+  // again (a busy machine compiles it later: 3 MB in one CI count of 0.58.31)
+  // does not repeat. The limit stays as it was.
+  const growth = (n) => {
+    let least = Infinity;
+    for (let k = 0; k < 3 && least >= 1.5e6; k++) {
+      for (let i = 0; i < 20000; i++) S.fixedUpdate(DT);
+      gc();
+      const before = process.memoryUsage().heapUsed;
+      for (let i = 0; i < n; i++) S.fixedUpdate(DT);
+      least = Math.min(least, process.memoryUsage().heapUsed - before);
+    }
+    return least;
+  };
+  let grew = growth(100000);
   assert.ok(grew < 1.5e6, 'running: heap grew ' + grew);
   S.quit();
-  if (global.gc) global.gc();
-  before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 200000; i++) S.fixedUpdate(DT);
-  grew = process.memoryUsage().heapUsed - before;
+  gc();
+  grew = growth(200000);
   assert.ok(grew < 1.5e6, 'idle: heap grew ' + grew);
   // A story mission running: no offer, and a running side job ends.
   S.start('fare');

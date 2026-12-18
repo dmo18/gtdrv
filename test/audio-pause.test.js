@@ -99,3 +99,94 @@ test('pause mutes through the master gain, keeps the context running, and resume
     delete globalThis.document;
   }
 });
+
+test('the Cockpit view closes the cabin filter over engine, tires and world; outside views open it', async () => {
+  const made = [];
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { AudioContext: class extends FakeCtx { constructor(o) { super(o); made.push(this); } }, addEventListener() {}, removeEventListener() {} };
+  try {
+    const { createAudio, CABIN } = await import('../src/systems/audio.js');
+    const { VEHICLE_SPECS } = await import('../src/entities/vehicle.js');
+    let view = 'Chase';
+    const car = { kind: 'car', id: 1, spec: VEHICLE_SPECS['baywood-grand'] || VEHICLE_SPECS.sedan, x: 0, y: 0, z: 0, heading: 0, speed: 10, throttle: 0.5, rpm: 2000, gear: 2 };
+    const game = { events: createEvents(), paused: false, player: { mode: 'car', x: 0, z: 0, vehicle: car }, vehicles: [car], seed: 1, chase: { getView: () => view } };
+    const audio = createAudio(game);
+    audio.unlock();
+    for (let i = 0; i < 2000 && !audio.ready; i++) await new Promise((r) => setTimeout(r, 2));
+    assert.ok(audio.ready, 'the sound bank was built');
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'chase view: outside');
+    view = 'Cockpit';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, true, 'cockpit: inside');
+    assert.ok(CABIN.closedHz < 4000 && CABIN.openHz >= 16000 && CABIN.worldIn < 1);
+    view = 'Hood';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'hood camera is outside the cabin');
+    view = 'Cockpit';
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    game.player.mode = 'foot';
+    game.player.vehicle = null;
+    for (let k = 0; k < 4; k++) audio.render(0, 1 / 60);
+    assert.equal(audio.inCabin, false, 'on foot: open again');
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});
+
+test('the title screen builds the sound bank before Start, so play starts with sound (owner: delayed audio)', async () => {
+  const made = [];
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { AudioContext: class extends FakeCtx { constructor(o) { super(o); made.push(this); } }, addEventListener() {}, removeEventListener() {} };
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels = 1, length, sampleRate }) {
+      this.numberOfChannels = numberOfChannels; this.length = length; this.sampleRate = sampleRate; this.duration = length / sampleRate;
+      this.d = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+    }
+    getChannelData(i) { return this.d[i]; }
+  };
+  try {
+    const { createAudio, RPM_FOLLOW, ENGINE_TC } = await import('../src/systems/audio.js');
+    const game = { events: createEvents(), paused: false, player: { mode: 'foot', x: 0, z: 0, vehicle: null }, vehicles: [], seed: 1 };
+    const audio = createAudio(game);
+    assert.equal(audio.prewarm(), true);
+    assert.equal(made.length, 0, 'no audio context before a tap');
+    for (let i = 0; i < 4000 && !(audio.debug.genWallMs > 0); i++) await new Promise((r) => setTimeout(r, 2));
+    assert.ok(audio.debug.genWallMs > 0, 'the bank finished on the title screen');
+    assert.equal(audio.ready, false, 'nothing plays without a context');
+    audio.unlock();
+    assert.equal(audio.ready, true, 'ready on the Start tap itself');
+    assert.equal(made.length, 1);
+    assert.equal(audio.debug.reverb !== null, true);
+    assert.equal(audio.prewarm(), false, 'once only');
+    // The engine follows the gearbox rpm within about 50 ms (it was 100 ms + 40 ms ramps).
+    assert.ok(1 / RPM_FOLLOW + ENGINE_TC <= 0.05, `${1 / RPM_FOLLOW + ENGINE_TC}`);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.AudioBuffer;
+  }
+});
+
+test('?audio=interactive asks for the smallest output buffer; balanced stays the default', async () => {
+  const { latencyHintFor } = await import('../src/systems/audio.js');
+  assert.equal(latencyHintFor(''), 'balanced');
+  assert.equal(latencyHintFor('?corner=grip'), 'balanced');
+  assert.equal(latencyHintFor('?audio=interactive'), 'interactive');
+  assert.equal(latencyHintFor('?corner=grip&audio=interactive'), 'interactive');
+  assert.equal(latencyHintFor('?audio=interactiveX'), 'balanced');
+});
+
+test('Android asks for a 50 ms output buffer (D: "sounds lock up and chop"); ?audio=balanced and interactive still override', async () => {
+  const { latencyHintFor, ANDROID_LATENCY } = await import('../src/systems/audio.js');
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const desktop = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+  // Chrome on Android makes 'balanced' a 20 ms buffer: ask for more than twice that
+  assert.ok(ANDROID_LATENCY >= 0.04 && ANDROID_LATENCY <= 0.08, String(ANDROID_LATENCY));
+  assert.equal(latencyHintFor('', android), ANDROID_LATENCY);
+  assert.equal(latencyHintFor('?audio=balanced', android), 'balanced');
+  assert.equal(latencyHintFor('?audio=interactive', android), 'interactive');
+  assert.equal(latencyHintFor('', desktop), 'balanced');
+  assert.equal(latencyHintFor('?audio=balanced'), 'balanced');
+});

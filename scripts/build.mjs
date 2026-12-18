@@ -2,6 +2,10 @@
 // also starts a small local web server for testing.
 import { build } from 'esbuild';
 import { cp, mkdir, rm, readdir, readFile as read, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -39,7 +43,9 @@ async function writeServiceWorker(dist) {
   const files = (await walk(join(root, 'public'))).filter((f) => f !== 'sw.js');
   // Lazily loaded chunks (the Miami map) are kept offline too.
   const chunks = (await readdir(dist)).filter((f) => /^chunk-[\w-]+\.js$/.test(f)).sort();
-  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', ...chunks, ...files];
+  // The baked car levels (lod/) are kept offline too.
+  const lods = (await readdir(join(dist, 'lod')).catch(() => [])).filter((f) => f.endsWith('.js')).sort().map((f) => 'lod/' + f);
+  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', ...chunks, ...lods, ...files];
   const entries = [];
   for (const f of all) entries.push([f, await read(join(dist, f))]);
   const list = ['./', ...all];
@@ -108,6 +114,11 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
   const html = (await read(join(root, 'src/index.html'), 'utf8')).replaceAll('{{VERSION}}', version);
   await writeFile(join(dist, 'index.html'), html);
   await cp(join(root, 'public'), dist, { recursive: true });
+  // The traffic cars' distance levels, made here and not on the phone
+  // (scripts/bakelods.mjs, render/lodpack.js). Its own process: it stands in
+  // for the model worker with a global.
+  await rm(join(dist, 'lod'), { recursive: true, force: true });
+  await run(process.execPath, [join(root, 'scripts/bakelods.mjs'), dist], { cwd: root });
   await writeServiceWorker(dist);
 }
 

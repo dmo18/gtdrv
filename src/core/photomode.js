@@ -40,8 +40,17 @@ export function setHeight(o, h) {
   return o;
 }
 
-export function setFov(o, f) {
-  if (Number.isFinite(f)) o.fov = clamp(f, ORBIT.fovMin, ORBIT.fovMax);
+/**
+ * The narrowest field of view for a camera zoom reward: the old phone camera
+ * reached 3x, or 5x with the D1 reward (core/story.js cameraZoom); photo mode
+ * keeps its own 20 degrees up to 3x and goes narrower in step above it.
+ */
+export function fovMinFor(zoom) {
+  return Number.isFinite(zoom) && zoom > 3 ? Math.round((ORBIT.fovMin * 3) / zoom) : ORBIT.fovMin;
+}
+
+export function setFov(o, f, min = ORBIT.fovMin) {
+  if (Number.isFinite(f)) o.fov = clamp(f, Math.min(min, ORBIT.fovMin), ORBIT.fovMax);
   return o;
 }
 

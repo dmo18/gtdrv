@@ -879,6 +879,12 @@ const EXTRA = new Set(['crickets', 'surf', 'lap', 'sirenWail', 'sirenYelp', 'gul
   'reloadA', 'reloadB', 'emptyClick', 'pin', 'tink', 'whistle', 'beep', 'lockSeek', 'lockOn',
   ...Object.keys(TURBINE_SHOTS), ...Object.keys(TANK_SHOTS), ...Object.keys(COMBAT_SHOTS).filter((k) => k !== 'thud'), ...Object.keys(MUSIC_SHOTS), ...Object.keys(RADIO_SHOTS), 'birds', 'stepHard', 'stepSoft']);
 
+// The background score's and the radio's samples, made right after the
+// playable set, in this order, from their own generator (createBank).
+export const TUNE_FIRST = [...Object.keys(MUSIC_SHOTS), ...Object.keys(RADIO_SHOTS)];
+const TUNE_SET = new Set(TUNE_FIRST);
+const TUNE_SEED = 0x7ad10;
+
 // variants: how many copies of each one-shot to make
 const SHOT_VARIANTS = {
   thud: 3, crunch: 2, glass: 2, pop: 3, slap: 3, whoosh: 2, gull: 3, clank: 2,
@@ -888,7 +894,7 @@ const SHOT_VARIANTS = {
 
 // Stereo impulse response of a street: a few early wall reflections and
 // a short darkening tail. Built at the context's own rate.
-function impulse(ctx, rng) {
+export function impulse(ctx, rng) {
   const sr = ctx.sampleRate;
   const n = Math.round(1.1 * sr);
   const buf = ctx.createBuffer(2, n, sr);
@@ -1131,13 +1137,13 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
       return { name, spec: r, done: (data) => put(name, data, true, sr) };
     };
   };
-  const shotJobs = (name) => {
+  const shotJobs = (name, r = rng) => {
     const v = SHOT_VARIANTS[name] || 1;
     const sr = LOW_SHOTS.has(name) ? SR / 2 : SR;
     for (let k = 0; k < v; k++) {
       jobs.push(label(name, () => {
         R.sr = sr;
-        const d = SHOTS[name](rng);
+        const d = SHOTS[name](r);
         R.sr = SR;
         put(v > 1 ? `${name}${k}` : name, d, LOOP_SHOTS.has(name), sr);
       }));
@@ -1156,8 +1162,15 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
   jobs.push(() => {
     flags.essential = true;
   });
+  // The radio and the background score come first among the extras: a
+  // station chosen right after Start waited until every siren, gun and
+  // turbine was made (40 s at 4x CPU) and stayed silent meanwhile. Their
+  // own generator keeps them the same whatever order they are made in;
+  // they were the last users of `rng`, so every other sound is unchanged.
+  const tuneRng = createRng(TUNE_SEED);
+  for (const name of TUNE_FIRST) shotJobs(name, tuneRng);
   const completeExtra = batch(Object.keys(LOOPS).filter((n) => EXTRA.has(n)).map(loopMaker));
-  for (const name of Object.keys(SHOTS)) if (EXTRA.has(name)) shotJobs(name);
+  for (const name of Object.keys(SHOTS)) if (EXTRA.has(name) && !TUNE_SET.has(name)) shotJobs(name);
   completeExtra();
   jobs.push(() => {
     flags.extras = true;

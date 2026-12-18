@@ -137,6 +137,8 @@ const CSS = `
   background: rgba(255, 138, 43, 0.82); border-color: rgba(255, 228, 205, 0.9);
   box-shadow: 0 0 14px rgba(255, 138, 43, 0.45);
 }
+/* Press feedback lands on the frame the finger does (no ease-in: a 0.1 s fade read as input lag); release still eases. */
+.rw-btn.rw-down .rw-face, .rw-wheel.rw-active, .rw-pad.rw-active, .rw-stick.rw-active { transition: none; }
 .rw-off { display: none !important; }
 
 /* idle: the face sits 7.5 percent in from the hit box (85 percent wide, the HUD cover budget) and dims; under a
@@ -148,7 +150,15 @@ const CSS = `
 .rw-pedal { width: var(--pw); height: var(--ph); border-radius: 16px; font-size: 11px; }
 .rw-pedal .rw-face { gap: 6px; }
 .rw-pedal svg { width: 24px; height: 24px; }
-.rw-pedal.rw-gas .rw-face { border-color: rgba(255, 138, 43, 0.75); background: rgba(255, 138, 43, 0.16); color: #FFE1C7; }
+/* GAS keeps the dark glass under its orange tint, so it reads over bright sidewalk like every other button (first-player QA). */
+.rw-pedal.rw-gas .rw-face { border-color: rgba(255, 138, 43, 0.9); background: linear-gradient(rgba(255, 138, 43, 0.3), rgba(255, 138, 43, 0.3)), var(--rw-panel); color: #FFE1C7; }
+/* First drive: GAS glows in its pressed orange until the first press (touch.setGasHint). */
+.rw-touch .rw-gas.rw-gas-hint:not(.rw-down) .rw-face { opacity: 1; animation: rw-gas-hint 1.2s ease-in-out infinite; }
+@keyframes rw-gas-hint {
+  0%, 100% { background: rgba(255, 138, 43, 0.5); box-shadow: 0 0 6px rgba(255, 138, 43, 0.35); }
+  50% { background: rgba(255, 138, 43, 0.88); box-shadow: 0 0 18px rgba(255, 150, 60, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) { .rw-touch .rw-gas.rw-gas-hint:not(.rw-down) .rw-face { animation: none; background: rgba(255, 138, 43, 0.8); } }
 .rw-pedal.rw-gas.rw-down .rw-face { background: rgba(255, 138, 43, 0.88); }
 
 /* per-mode groups: a gated element shows only in the modes it lists */
@@ -205,7 +215,7 @@ const CSS = `
 .rw-extra.rw-spare { display: none; }
 .rw-slot { width: var(--ew); height: var(--ew); }
 /* HAND (car, boat), SWAP (foot): above BRAKE. RUN (foot): the BRAKE rect. */
-.rw-slot-hand { --x: 100px; --y: 108px; width: var(--ew); height: var(--ew); }
+.rw-slot-hand { --hand-x: 100px; --y: 108px; width: var(--ew); height: var(--ew); }
 /* BOOST: the cell above MORE (915x412: 843, 116; 780x360: 716, 88) */
 .rw-slot-boost { --x: var(--mx); --y: calc(var(--my) + 64px); width: var(--ew); height: var(--ew); }
 .rw-slot-boost .rw-face { border-color: rgba(255, 190, 90, 0.9); color: #ffe1b8; }
@@ -226,7 +236,7 @@ const CSS = `
 .rw-slot svg { width: 24px; height: 24px; }
 .rw-slot-gun, .rw-slot-cannon { --x: 180px; --y: 8px; width: var(--fw); height: var(--fw); }
 .rw-slot-msl, .rw-slot-coax { --x: calc(184px + var(--ew) + 8px); --y: 84px; }
-.rw-slot-bomb { --x: 100px; --y: 108px; }
+.rw-slot-bomb { --hand-x: 100px; --y: 108px; }
 .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 184px; --y: 84px; }
 /* SWAP while driving (car, boat): the LOCK rect above the drive-by FIRE. In a service vehicle EXTRA keeps
    that rect and SWAP moves 8 px above SIREN (beside the steering slot, mirrored with it). */
@@ -278,7 +288,7 @@ const CSS = `
   .rw-touch { --slot: 140px; --sgap: 16px; --sbtn: 66px; --mx: 8px; --my: 152px; --pw: 64px; --ph: 72px; --wsize: 136px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 12px); }
   .rw-exit, .rw-enter, .rw-mode-tank .rw-exit { --x: 8px; --y: 88px; }
-  .rw-slot-hand, .rw-slot-bomb { --x: 88px; --y: 88px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 88px; --y: 88px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 156px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 160px; --y: 80px; }
   .rw-touch { --sx: 164px; --sy: 58px; }
@@ -300,7 +310,7 @@ const CSS = `
 @media (max-height: 380px) and (max-width: 779px) {
   .rw-touch { --pw: 56px; --mx: 8px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 8px); }
-  .rw-slot-hand, .rw-slot-bomb { --x: 72px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 72px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 136px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 144px; }
   .rw-slot-msl, .rw-slot-coax { --x: calc(144px + var(--ew) + 8px); }
@@ -323,7 +333,7 @@ const CSS = `
   .rw-stick .rw-knob { margin: -23px 0 0 -23px; width: 46px; height: 46px; }
   .rw-brake, .rw-slot-run { --x: calc(8px + var(--pw) + 8px); }
   .rw-exit, .rw-enter, .rw-mode-tank .rw-exit { --x: 8px; --y: 72px; }
-  .rw-slot-hand, .rw-slot-bomb { --x: 72px; --y: 72px; }
+  .rw-slot-hand, .rw-slot-bomb { --hand-x: 72px; --y: 72px; }
   .rw-dbfire, .rw-slot-gun, .rw-slot-cannon { --x: 136px; }
   .rw-lock, .rw-chipbtn, .rw-slot-alock, .rw-slot-tlock, .rw-slot-extra, .rw-slot-cswap { --x: 136px; --y: 72px; }
   .rw-slot-msl, .rw-slot-coax { --x: 200px; --y: 8px; width: 48px; height: 48px; }
@@ -337,6 +347,26 @@ const CSS = `
   /* left-handed in a service vehicle the SWAP cell above SIREN would sit under that fan: SWAP waits */
   .rw-lefty.rw-extra-on .rw-slot-cswap { display: none; }
 }
+
+/* HORN and VIEW in a car or boat (Tier 2, one tap): the SIREN rect beside the steering slot and the rect
+   64 px above it, mirrored with the slot. In a service vehicle SIREN and the moved SWAP hold those two,
+   so HORN and VIEW step one column further toward the center. 8 px more keeps them off the drawn wheel. */
+.rw-btn.rw-slot-horn, .rw-btn.rw-slot-view { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); }
+.rw-btn.rw-slot-horn { bottom: calc(var(--rw-sb) + var(--sy)); }
+.rw-btn.rw-slot-view { bottom: calc(var(--rw-sb) + var(--sy) + 64px); }
+.rw-lefty .rw-btn.rw-slot-horn, .rw-lefty .rw-btn.rw-slot-view { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); }
+.rw-extra-on { --hvx: 72px; }
+
+/* Button opacity (Settings > Controls): untouched faces and the steering widget; a held button shows in full. */
+.rw-touch .rw-btn:not(.rw-down) .rw-face, .rw-touch .rw-wheel-rot, .rw-touch .rw-stick, .rw-touch .rw-pad { filter: opacity(var(--rw-ctl-op, 1)); }
+
+/* EXIT and the HAND slot above the pedals keep 12 screen px from them, and HAND 12 px from EXIT, at every
+   size and HUD zoom (the touch lab, QA: 7 to 11 px, so a thumb slipping off GAS could land on EXIT).
+   12px / --rw-hk is 12 screen px inside the zoomed touch layer. */
+.rw-touch .rw-exit, .rw-touch .rw-enter, .rw-touch.rw-mode-tank .rw-exit, .rw-touch .rw-slot-hand, .rw-touch .rw-slot-bomb {
+  --y: calc(8px + var(--ph) + 12px / var(--rw-hk, 1));
+}
+.rw-touch .rw-slot-hand, .rw-touch .rw-slot-bomb { --x: max(var(--hand-x, 0px), calc(8px + var(--ew) + 12px / var(--rw-hk, 1))); }
 
 /* weapon wheel: hold SWAP, drag, lift. A 216 px ring placed at the SWAP
    button by touch.js (kept off FIRE and pause). Never takes touches. */
@@ -563,6 +593,12 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-msg[hidden] { display: none; }
 .rw-m1 { top: 32px; }
 .rw-m2 { top: 64px; }
+/* The full HUD on short screens: the always-open grid reaches up to about 92 px under the right half, so the
+   two rows tighten (26 and 24 high, 2 apart) to end above it (hud-sweep 568x320: the second row sat on RESPAWN). */
+@media (max-height: 380px) {
+  .rw-touch.rw-full ~ .rw-hud .rw-m1 { top: 30px; height: 26px; line-height: 26px; }
+  .rw-touch.rw-full ~ .rw-hud .rw-m2 { top: 58px; height: 24px; line-height: 24px; }
+}
 .rw-msg.rw-in { animation: rw-toast-in 0.2s ease-out; }
 .rw-msg.rw-out { opacity: 0; }
 .rw-k-police { border-left-color: #ff4a3a; }

@@ -5,6 +5,7 @@
 // render/exploremesh.js draws them. The island has none.
 //
 // Coordinates: x east, z south, meters. Heading 0 faces +x.
+import { SB_GARAGE_DEFS } from './sbcontent.js';
 import { createRng } from '../core/rng.js';
 import { inRegion, GARAGE_MARGIN } from './regions.js';
 
@@ -51,6 +52,9 @@ export const GARAGE_DEFS = [
   { id: 'g-design', name: 'Atelier Garage', hood: 'Design District', x: -1100, z: -3600, known: false, locked: null },
   { id: 'g-beach', name: 'Sandbar Garage', hood: 'Miami Beach', x: 3900, z: -1200, known: false, locked: 'a-sandbar' },
   { id: 'g-key', name: 'Key Point Shed', hood: 'Virginia Key', x: 2750, z: 3250, known: false, locked: 'a-far-key' },
+  // South Beach launch garages (world/sbcontent.js), after the twelve so
+  // their seeds (by index) stay put.
+  ...SB_GARAGE_DEFS,
 ];
 export const GARAGE_IDS = GARAGE_DEFS.map((d) => d.id);
 export const LOCKED_GARAGES = GARAGE_DEFS.filter((d) => d.locked).map((d) => d.id);

@@ -75,3 +75,39 @@ test('lot layer: tools and tests keep every lot by default', () => {
   assert.equal(layer.stats.dropped, 0);
   assert.equal(layer.stats.kept, layer.stats.shapes);
 });
+
+test('Low graphics lot limits: smaller dressing cache and shape limit, the same answers (0.58 heap)', async () => {
+  const { TIERS } = await import('../src/core/tiers.js');
+  const { lotDressCache, DRESS_CACHE_MAX } = await import('../src/world/lots.js');
+  const low = TIERS.Low;
+  assert.ok(low.lotDress < DRESS_CACHE_MAX && low.lotShapes < LOT_KEEP_SHAPES, 'Low keeps less');
+  assert.equal(TIERS.Normal.lotDress, DRESS_CACHE_MAX, 'Normal keeps the layer default (LOT_KEEP_SHAPES)');
+  assert.equal(TIERS.Normal.lotShapes, LOT_KEEP_SHAPES, 'Normal keeps the layer default (LOT_KEEP_SHAPES)');
+  // A reference layer with the default limits, and one switched to Low halfway.
+  const ref = createCollisionWorld();
+  fillCollision(city, ref);
+  attachLotCollision(city, ref, undefined, { keepShapes: LOT_KEEP_SHAPES });
+  const order = lotsOk.slice().sort((a, b) => a.x0 + a.x1 - b.x0 - b.x1);
+  const want = order.map((lot) => probes(lot).map(([x, z]) => ans(ref.resolveCircle(x, z, 0.6))).join('|'));
+  const col = createCollisionWorld();
+  fillCollision(city, col);
+  const layer = attachLotCollision(city, col, undefined, { keepShapes: LOT_KEEP_SHAPES });
+  const cache = lotDressCache(city);
+  let peak = 0;
+  for (let i = 0; i < order.length; i++) {
+    if (i === order.length >> 1) {
+      cache.setMax(low.lotDress);
+      layer.setKeep(low.lotShapes);
+      assert.ok(cache.size() <= low.lotDress, 'cache trimmed at once');
+      peak = 0;
+    }
+    const got = probes(order[i]).map(([x, z]) => ans(col.resolveCircle(x, z, 0.6))).join('|');
+    assert.equal(got, want[i], `lot ${order[i].id}`);
+    if (i > (order.length >> 1) + 50) peak = Math.max(peak, layer.stats.kept);
+  }
+  assert.ok(cache.size() <= low.lotDress, `${cache.size()} dressed lots kept`);
+  assert.ok(cache.stats.evicted > 0, 'oldest dressed lots let go');
+  assert.ok(peak <= low.lotShapes * 1.5, `peak ${peak} shapes kept on Low`);
+  cache.setMax(0);
+  assert.equal(cache.max(), DRESS_CACHE_MAX, 'back to the default');
+});

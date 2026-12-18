@@ -1,0 +1,76 @@
+{
+  "note": "Every check of every selected suite must report pass in each profile. A missing or skipped check fails the summary. core is the original eight-check drive; reporting and soak read its results, so selecting them also runs core. phone-apk is the black-box run of the exact phone APK (scripts/play-lab/blackbox.sh); it is never part of all.",
+  "suites": {
+    "core": [
+      "landscape mobile viewport",
+      "touch gas moves the car",
+      "startup avoids repeated tile eviction",
+      "live simulation continued drawing",
+      "Save ZIP includes report, flag data and screenshot",
+      "the title camera retains the distant saved street",
+      "traffic sedan keeps its model family across distance changes",
+      "80 m/s ground stream never holds or enters an unfinished tile"
+    ],
+    "soak": [
+      "extended session keeps drawing with no errors"
+    ],
+    "reporting": [
+      "Save ZIP is a valid archive with a real screenshot"
+    ],
+    "first60": [
+      "first 60 s: a clean save starts driving within 30 s of Play",
+      "first 60 s: the starting car is a free modern starter",
+      "first 60 s: no fire, sparks or damage in ordinary driving",
+      "first 60 s: no invisible walls and never inside a building",
+      "first 60 s: every driving control is on screen and big enough",
+      "first 60 s: FIRE in the first car does something",
+      "first 60 s: world, camera and frames stay sound"
+    ],
+    "drive": [
+      "vehicle switching keeps one shared fuel reserve",
+      "fuel burns with distance and every refill path works",
+      "collision keeps both cars and the player paint",
+      "every ownable car keeps its model across detail levels",
+      "driven 80 m/s run stays on finished, shown tiles"
+    ],
+    "world": [
+      "no invisible obstacles on South Beach roads",
+      "the launch build stays on South Beach"
+    ],
+    "garage": [
+      "garage stores and returns the same car and paint",
+      "Coral Motors sells, charges and delivers the chosen paint",
+      "achievement cars stay locked to points and videos until earned",
+      "finishing the adventure delivers the achievement car"
+    ],
+    "lifecycle": [
+      "cold start reaches first drive",
+      "first native touch registers",
+      "offline cold start loads every asset locally",
+      "save and restart restores place, points, cars and fuel",
+      "backgrounding and resuming keeps the same session",
+      "portrait rotation keeps the landscape game",
+      "Android Back keeps progress and does not crash",
+      "testing profile keeps its own storage and leaves the normal save intact",
+      "v0.57 save upgrades with score, cars and weapons kept"
+    ],
+    "phone-apk": [
+      "exact phone APK installs with its recorded identity",
+      "exact phone APK cold-starts offline and stays running",
+      "exact phone APK backgrounds and resumes in the same process",
+      "exact phone APK keeps landscape when the phone turns to portrait",
+      "exact phone APK Back key causes no crash and the app reopens"
+    ]
+  },
+  "needs": {
+    "reporting": [
+      "core"
+    ],
+    "soak": [
+      "core"
+    ]
+  },
+  "separate": [
+    "phone-apk"
+  ]
+}

@@ -1,0 +1,77 @@
+name: Touch lab
+# Multitouch interaction lab (scripts/touch-lab.mjs): real multi-finger touch on
+# the on-screen controls at six phone sizes, one job per size. Fails on stuck
+# input, lost multitouch, accidental exits, small targets and EXIT too close to
+# the pedals. report.json and the control-accessibility matrix are the artifact.
+on:
+  push:
+    branches: ['claude/project-thread-h7cpwu', 'touch-lab/**']
+    paths:
+      - '.github/workflows/touch-lab.yml'
+      - 'scripts/touch-lab.mjs'
+      - 'scripts/latency-lab.mjs'
+      - 'src/ui/**'
+      - 'src/core/input.js'
+      - 'src/game.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer commit on the same branch or PR supersedes an older run: the newest
+# commit is still fully checked, older queued work is dropped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['568x320', '640x360', '740x360', '844x390', '915x412', '960x432']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Touch lab
+        run: node scripts/touch-lab.mjs --sizes ${{ matrix.size }}
+      - name: Matrix in the job summary
+        if: always()
+        run: '[ -f build/touch-lab/matrix.md ] && cat build/touch-lab/matrix.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touch-lab-${{ matrix.size }}
+          path: build/touch-lab/
+          retention-days: 14
+  # Touch-to-action latency (scripts/latency-lab.mjs): input wait, simulation
+  # pickup, draw and car response per touch, plus frame pacing, at normal and
+  # 4x slower CPU (a mid-range phone stand-in). Timings are reported in the job
+  # summary; only the pickup and stuck-input checks fail the job.
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Latency lab
+        run: node scripts/latency-lab.mjs --size 915x412 --cpu 1,4 --trials 10
+      - name: Summary
+        if: always()
+        run: '[ -f build/latency-lab/summary.md ] && cat build/latency-lab/summary.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latency-lab
+          path: build/latency-lab/

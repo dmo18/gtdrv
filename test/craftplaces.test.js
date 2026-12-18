@@ -34,7 +34,7 @@ test('South Beach: a creek dock with jet skis and a film-set tank, each with its
   assert.equal(C.tankSpots.filter((t) => t.place === 'backlot').length, 1, 'a backlot tank');
   const types = new Set(C.pois.map((p) => p.type));
   for (const t of ['marina', 'seaplane', 'helipad', 'backlot']) assert.ok(types.has(t), `map icon ${t}`);
-  assert.equal(C.pois.filter((p) => p.type === 'marina').length, 4, 'Lummus Landing, Sunset Harbor, Indian Creek, the Seagrape Airstrip dock');
+  assert.equal(C.pois.filter((p) => p.type === 'marina').length, 5, 'Lummus Landing, Sunset Harbor, Pointe Marina, Indian Creek, the Seagrape Airstrip dock');
   for (const p of C.pois) assert.ok(!/[–—]/.test(p.label || ''), 'no long dashes in labels');
 });
 
