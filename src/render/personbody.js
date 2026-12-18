@@ -317,9 +317,9 @@ function shell(bd, col, front, side, back, thick, opt = {}) {
 // ---- the Blender head (lab, not promoted) -----------------------------------------
 // The hero's head modeled in Blender (scripts/blender/hero_head.py, packed by
 // scripts/pack-head.mjs): a sculpted skull and face with baked occlusion,
-// ears, eyes and brows. Only the hero's near mesh uses it, and only while
-// HEAD_STYLE.sculpt is on (owner approval pending).
-export const HEAD_STYLE = { sculpt: false };
+// ears, eyes and brows. Only the hero's near mesh uses it. D approved it on
+// 2026-12-18; HEAD_STYLE.sculpt = false brings back the old head.
+export const HEAD_STYLE = { sculpt: true };
 let heroHeadData = null;
 function decodeHead() {
   if (heroHeadData) return heroHeadData;

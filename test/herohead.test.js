@@ -1,5 +1,5 @@
-// The Blender hero head (scripts/blender/hero_head.py, lab only): it decodes,
-// sits on the head bone inside the skull's reach, and stays off by default.
+// The Blender hero head (scripts/blender/hero_head.py, approved by D): it
+// decodes, sits on the head bone inside the skull's reach, and is on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPerson, HEAD_STYLE } from '../src/render/personbody.js';
@@ -8,11 +8,12 @@ import { outfitLook } from '../src/core/shopstock.js';
 
 const look = resolveLook(outfitLook('street'));
 
-test('the Blender head is off by default', () => {
-  assert.equal(HEAD_STYLE.sculpt, false);
+test('the Blender head is on', () => {
+  assert.equal(HEAD_STYLE.sculpt, true);
 });
 
 test('the Blender head decodes onto the head bone within budget', () => {
+  HEAD_STYLE.sculpt = false;
   const plain = buildPerson(look, false).userData.triangles;
   HEAD_STYLE.sculpt = true;
   try {
@@ -30,6 +31,6 @@ test('the Blender head decodes onto the head bone within budget', () => {
     const idx = g.index.array;
     for (let i = 0; i < idx.length; i++) assert.ok(idx[i] < p.length / 3);
   } finally {
-    HEAD_STYLE.sculpt = false;
+    HEAD_STYLE.sculpt = true;
   }
 });
