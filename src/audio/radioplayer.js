@@ -47,6 +47,11 @@ export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:sub', 'r:clap', 'r:keys', '
 // Level of each station against the others (set from measurements).
 // 0.58 audio lab (scripts/audio-soak.mjs, 40 s offline, two seeds): music
 // stations -13.5 to -16 dB RMS; talk was -9.6 with peaks of 2.4, so 5 dB down.
+// Headroom: every note is scheduled 0.6x (-4.4 dB) so the summed station
+// stays under full scale wherever it is rendered (an offline render goes
+// straight to its destination; talk peaked at 1.34). The station bus makes
+// it up (1 / 0.6), so the level on air is unchanged.
+export const RADIO_HEADROOM = 0.6;
 export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 1.3, latin: 1.1, wave: 0.9, lounge: 1.5 };
 
 // Sources that may still be sounding or waiting: kept in a ring so they
@@ -118,7 +123,7 @@ export async function renderStation(Offline, getBuf, id, seed, seconds, startBar
   const bass = {};
   for (let k = 0; k * barS < seconds; k++) {
     const notes = comp.bar(startBar + k);
-    scheduleBar(ctx, getBuf, notes, k * barS, barS, st, null, STATION_TRIM[id] || 1);
+    scheduleBar(ctx, getBuf, notes, k * barS, barS, st, null, (STATION_TRIM[id] || 1) * RADIO_HEADROOM);
     for (const nt of notes) {
       const b = INST[nt.inst] && INST[nt.inst].b;
       if (b !== 'm:bass' && b !== 'r:dbass' && b !== 'r:sub') continue;
@@ -211,7 +216,7 @@ export function createRadioPlayer(o) {
     const bus = ctx.createGain();
     bus.gain.value = 0;
     bus.connect(out);
-    ramp(bus.gain, 1, now, FADE);
+    ramp(bus.gain, 1 / RADIO_HEADROOM, now, FADE);
     // every tune-in starts the station from its beginning, from its own seed
     const rng = stationRng(o.seed, id);
     const comp = createStation(id, rng);
@@ -220,7 +225,7 @@ export function createRadioPlayer(o) {
     tunedIn[id] = turn + 1;
     cur = {
       id, bus, panL: panner(bus, -0.35), panR: panner(bus, 0.35), comp,
-      bar: comp.barsPerTrack ? (turn % comp.tracks) * comp.barsPerTrack : 0, nextT: 0, flip: false, trim: STATION_TRIM[id] || 1,
+      bar: comp.barsPerTrack ? (turn % comp.tracks) * comp.barsPerTrack : 0, nextT: 0, flip: false, trim: (STATION_TRIM[id] || 1) * RADIO_HEADROOM,
       live: new Array(MAX_LIVE).fill(null), liveAt: 0, wasPlaying: false,
     };
   }

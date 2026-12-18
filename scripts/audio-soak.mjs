@@ -120,6 +120,7 @@ try {
         let p = 0;
         let pcm = null;
         let tempo = 0;
+        let full = 0;
         for (const seed of [1, 2]) {
           const r = await renderStation(OfflineAudioContext, getBuf, id, seed, 40, 0, 22050);
           if (!r) continue;
@@ -129,13 +130,17 @@ try {
           if (!pcm) pcm = new Array(Math.min(L.length, 12 * 22050));
           for (let i = 0; i < L.length; i++) {
             const v = 0.5 * (L[i] + Rr[i]);
-            if (seed === 1 && i < pcm.length) pcm[i] = Math.round(Math.max(-1, Math.min(1, v)) * 32767);
+            if (seed === 1 && i < pcm.length) {
+              // a sample at or over full scale would be clamped in the WAV: count it
+              if (Math.abs(v) >= 32767 / 32768) full++;
+              pcm[i] = Math.round(Math.max(-1, Math.min(1, v)) * 32767);
+            }
             p = Math.max(p, Math.abs(L[i]), Math.abs(Rr[i]));
             pow += v * v;
             n++;
           }
         }
-        if (n) out.push({ id, tempo, peak: +p.toFixed(3), rmsDb: +(10 * Math.log10(pow / n + 1e-12)).toFixed(1), trim: STATION_TRIM[id], pcm });
+        if (n) out.push({ id, tempo, peak: +p.toFixed(3), rmsDb: +(10 * Math.log10(pow / n + 1e-12)).toFixed(1), trim: STATION_TRIM[id], full, pcm });
       }
       return out;
     }
@@ -437,8 +442,10 @@ try {
     const radio = await radioLevels();
     const rl = radio.map((r) => r.rmsDb);
     check('radio stations about equally loud (long-term RMS within 6 dB)', Math.max(...rl) - Math.min(...rl) <= 6, radio.map((r) => `${r.id} ${r.rmsDb}`).join(', '));
-    check('radio station peaks leave headroom (peak within 18 dB of RMS and under 1.6 before the music bus)',
-      radio.length >= 3 && radio.every((r) => r.peak < 1.6 && 20 * Math.log10(r.peak) - r.rmsDb < 18), radio.map((r) => `${r.id} ${r.peak}`).join(', '));
+    // (0.58 Codex review: radio-talk.wav had 20 full-scale samples; every
+    // station render must now stay under full scale with 1 dB to spare)
+    check('radio stations never reach full scale (peak < 0.89, no full-scale sample in any sample WAV)',
+      radio.length >= 3 && radio.every((r) => r.peak < 0.89 && r.full === 0), radio.map((r) => `${r.id} ${r.peak}/${r.full}`).join(', '));
     audio.dispose && audio.dispose();
     return { res, info, radio };
   }, { soakS, radioOnly });
@@ -465,7 +472,7 @@ const md = [
   `- Switching: live sources after each round ${R.info.switching ? R.info.switching.liveAfter.join(', ') : '-'}.`,
   `- Impacts 3 / 10 / 30: effect bus peaks ${R.info.impacts ? R.info.impacts.map((v) => v.toFixed(3)).join(' / ') : '-'}.`,
   `- Soak ${s.seconds} s of game time (${s.wallS} s of real audio): peak ${s.peak}, ${s.clips} full-scale samples, voices max ${s.maxVoices} of ${s.cap}, render avg ${s.renderAvgMs} ms (${s.renderOver4} of ${s.renderN} over 4 ms), heap ${s.heapMB} MB, ${s.nodesPerSecond} nodes made per second.`,
-  `- Radio samples: ${R.radio.map((r) => `${r.id} (${r.tempo} BPM, peak ${r.peak}, ${r.rmsDb} dB)`).join(', ')}.`,
+  `- Radio samples: ${R.radio.map((r) => `${r.id} (${r.tempo} BPM, peak ${r.peak}, ${r.full} full-scale, ${r.rmsDb} dB)`).join(', ')}.`,
   '',
 ];
 await writeFile(path.join(out, 'soak.md'), md.join('\n'));
