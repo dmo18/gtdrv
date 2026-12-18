@@ -4,10 +4,10 @@
   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
   "ref": "claude/vehicle-v6-commercial-1797539158",
   "sha": "12cc97e215ddf51614bb6211f762d186fb1b6425",
-  "runId": "50186378155",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50186378155",
-  "artifactId": "17179317073",
+  "runId": "50205163192",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
+  "artifactId": "17186388571",
   "artifactName": "vehicle-review-pr206-commercial",
-  "pipelineSha": "769a113fcb27075266e74d493e5010b747fe7525",
-  "createdAt": "2026-12-18T00:18:12Z"
+  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
+  "createdAt": "2026-12-18T02:22:38Z"
 }

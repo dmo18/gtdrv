@@ -4,10 +4,10 @@
   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
   "ref": "claude/vehicle-v6-cars-ssm",
   "sha": "95137fa669c3c14536a750128364550208d9772e",
-  "runId": "50186378155",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50186378155",
-  "artifactId": "17183182617",
+  "runId": "50205163192",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
+  "artifactId": "17188999427",
   "artifactName": "vehicle-review-pr203-passenger",
-  "pipelineSha": "769a113fcb27075266e74d493e5010b747fe7525",
-  "createdAt": "2026-12-18T01:17:38Z"
+  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
+  "createdAt": "2026-12-18T03:10:01Z"
 }

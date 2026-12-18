@@ -1,7 +1,7 @@
 {
  "label": "pr206-commercial",
  "kind": "car",
- "createdAt": "2026-12-18T00:18:09.126Z",
+ "createdAt": "2026-12-18T02:22:33.408Z",
  "ref": "claude/vehicle-v6-commercial-1797539158",
  "sha": "12cc97e215ddf51614bb6211f762d186fb1b6425",
  "generator": "Vehicle Lab V6 (scripts/vehicle-lab-v6)",

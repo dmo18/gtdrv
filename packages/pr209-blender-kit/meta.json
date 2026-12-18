@@ -4,10 +4,10 @@
   "baseline": "production Stockman truck on that commit",
   "ref": "claude/project-thread-2b6qn4",
   "sha": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
-  "runId": "50186378155",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50186378155",
-  "artifactId": "17176773939",
+  "runId": "50205163192",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
+  "artifactId": "17186681182",
   "artifactName": "vehicle-review-pr209-blender-kit",
-  "pipelineSha": "769a113fcb27075266e74d493e5010b747fe7525",
-  "createdAt": "2026-12-17T23:54:19Z"
+  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
+  "createdAt": "2026-12-18T02:05:02Z"
 }
