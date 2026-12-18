@@ -257,6 +257,7 @@ function headDeform(pt, nx, ny) {
   if (ny < 0) {
     const t = -ny;
     pt.z *= 1 - 0.3 * Math.pow(t, 1.4);
+    pt.y *= 1 - 0.12 * t; // a shorter jaw: a long chin read as goofy up close
     if (nx < 0) pt.x *= 1 - 0.45 * t;
     else pt.x *= 1 - 0.08 * t;
   } else if (nx < 0) {
@@ -691,15 +692,15 @@ export function buildPerson(L, far = false) {
     // Nose, brows, eyes (or sunglasses), mouth, ears.
     const fx = (y, z) => headFront(y, z);
     // A smaller, flatter tip than before (campaign 2: a beak in profile).
-    blob(bd, fx(H.y - 0.01, 0) - 0.001, H.y - 0.012, 0, 0.019, 0.029, 0.014, mul(skin, 1.02), B.head, { seg: 6, rows: 4, deform: (pt, nx, ny) => { if (ny < 0) pt.x *= 1 + 0.22 * -ny; } });
+    blob(bd, fx(H.y - 0.01, 0) - 0.003, H.y - 0.012, 0, 0.014, 0.025, 0.012, mul(skin, 1.02), B.head, { seg: 6, rows: 4, deform: (pt, nx, ny) => { if (ny < 0) pt.x *= 1 + 0.22 * -ny; } });
     for (const s of [-1, 1]) {
-      const ez = s * 0.034;
+      const ez = s * 0.032;
       if (glassCol) {
         // A dark lens over each eye.
         blob(bd, fx(H.y + 0.014, ez) + 0.003, H.y + 0.013, ez * 1.04, 0.007, 0.018, 0.026, glassCol, B.head, { seg: 6, rows: 3, p: 2.6 });
       } else {
         // Eye white with a dark iris in front of it.
-        blob(bd, fx(H.y + 0.012, ez) - 0.005, H.y + 0.012, ez, 0.008, 0.009, 0.016, lin(0xd8d0c6), B.head, { seg: 6, rows: 3 });
+        blob(bd, fx(H.y + 0.012, ez) - 0.006, H.y + 0.012, ez, 0.008, 0.0085, 0.014, lin(0xc9beb2), B.head, { seg: 6, rows: 3 });
         blob(bd, fx(H.y + 0.012, ez) + 0.0015, H.y + 0.011, ez * 0.97, 0.005, 0.0075, 0.0075, lin(0x221a15), B.head, { seg: 5, rows: 2 });
       }
       if (hero) blob(bd, fx(H.y + 0.038, ez) - 0.001, H.y + 0.038, ez * 1.05, 0.007, 0.0055, 0.024, mul(hair, 0.8), B.head, { seg: 6, rows: 3, deform: (pt) => { pt.y += pt.z * s * 0.22; } });
@@ -721,8 +722,8 @@ export function buildPerson(L, far = false) {
   if (hs === 'quiff') {
     // Faded sides, a textured top swept up and back from the forehead.
     const hi = mix(hair, lin(0x8a5a36), 0.55);
-    shell(bd, (r, v, ca) => (r === 0 && ca < 0.55 ? mix(hair, skin, 0.3) : v > 0.55 && ca > 0.2 && (r & 1) ? hi : hair), 0.5, 0.14, -0.44, 0.06, { lift: 0.14, front: 0.16, rows: 6, bump: 0.012 });
-    blob(bd, H.x + 0.03, H.y + 0.1, 0, 0.07, 0.036, 0.068, (nx, ny) => (ny > 0.35 ? hi : hair), B.head, {
+    shell(bd, (r, v, ca) => (r === 0 && ca < 0.55 ? mix(hair, skin, 0.3) : v > 0.55 && ca > 0.2 && (r & 1) ? hi : hair), 0.5, 0.14, -0.44, 0.06, { lift: 0.08, front: 0.09, rows: 6, bump: 0.01 });
+    blob(bd, H.x + 0.03, H.y + 0.088, 0, 0.068, 0.026, 0.066, (nx, ny) => (ny > 0.35 ? hi : hair), B.head, {
       seg: 10, rows: 5, deform: turnZ(0.28, (pt, nx) => { if (nx < 0) pt.y *= 0.6; }),
     });
   } else if (hs === 'short') {
@@ -771,15 +772,13 @@ export function buildPerson(L, far = false) {
   }
 
   if (heroAny && L.shades != null) {
-    // Sunglasses pushed up on the hair: two tilted lenses, a bridge, the
-    // arms running back above the ears.
-    const lens = lin(L.shades), frame = lin(0x2b1550);
-    const lensCol = (nx, ny) => (ny > 0.3 ? mix(lens, lin(0xffd23f), 0.35) : nx > 0 ? lens : mul(lens, 0.7));
+    // Sunglasses pushed up on the hair: two lenses lying on the quiff (the
+    // frame arms and bridge stuck out of the hair like antennae).
+    const lens = lin(L.shades);
+    const lensCol = (nx, ny) => (ny > 0.5 ? mix(lens, lin(0xffd23f), 0.2) : nx > 0 ? mul(lens, 0.85) : mul(lens, 0.6));
     for (const s2 of [-1, 1]) {
-      blob(bd, H.x + 0.088, H.y + 0.133, s2 * 0.037, 0.006, 0.019, 0.028, lensCol, B.head, { seg: hero ? 8 : 5, rows: 3, p: 2.6, deform: turnZ(0.85) });
-      if (hero) blob(bd, H.x + 0.02, H.y + 0.098, s2 * 0.07, 0.062, 0.005, 0.0045, frame, B.head, { seg: 4, rows: 2, deform: (pt) => { pt.y += pt.x * 0.55; pt.z += s2 * Math.max(0, -pt.x) * 0.12; } });
+      blob(bd, H.x + 0.08, H.y + 0.114, s2 * 0.034, 0.006, 0.015, 0.022, lensCol, B.head, { seg: hero ? 8 : 5, rows: 3, p: 2.6, deform: turnZ(0.85) });
     }
-    if (hero) blob(bd, H.x + 0.095, H.y + 0.14, 0, 0.006, 0.006, 0.013, frame, B.head, { seg: 4, rows: 2 });
   }
 
   // -- arms: deltoid, sleeve, forearm, wrist, a closed hand ------------------------
@@ -854,8 +853,8 @@ export function buildPerson(L, far = false) {
       if (hero) {
         const knuck = mul(skin, 0.9);
         for (const [fx, fw] of [[0.022, 0.019], [-0.016, 0.018]]) {
-          blob(bd, fx, hy - 0.04, z + inw * 0.006, fw, 0.04, 0.017, (nx, ny) => (ny > 0.55 ? knuck : skin), elbow, {
-            seg: 6, rows: 4, p: 2.3, deform: (pt) => { const t = Math.max(0, -pt.y) / 0.04; pt.z += inw * t * t * 0.014; pt.x += t * t * 0.006; },
+          blob(bd, fx, hy - 0.034, z + inw * 0.006, fw, 0.034, 0.017, (nx, ny) => (ny > 0.55 ? knuck : skin), elbow, {
+            seg: 6, rows: 4, p: 2.3, deform: (pt) => { const t = Math.max(0, -pt.y) / 0.034; pt.z += inw * t * t * 0.026; pt.x += t * t * 0.004; },
           });
         }
         blob(bd, 0.05, hy + 0.0, z + inw * 0.012, 0.013, 0.03, 0.014, mul(skin, 0.97), elbow, { seg: 6, rows: 3, deform: turnZ(0.35) });
