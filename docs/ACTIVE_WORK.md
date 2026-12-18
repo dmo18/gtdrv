@@ -10,19 +10,19 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.34** (`9393ee0`) at 00:45 UTC. release/last.json
+- Last verified live: **0.58.35** (`22b0f2e`) at 01:13 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.35**: city streaming capped at high speed (PR
-  223), car height and drawn-offset diagnostics in run reports (PRs 224,
-  225), sculpted driver head lab-only and OFF (PR 226, needs D before the
-  flag turns on). test:ci 2542 pass, smoke ok.
+- Publishing next: **0.58.36**: Blender-modeled driver head ON, approved by
+  D 02:03 UTC ("Ship it"); hero per-figure cap 3.7k to 5.7k triangles for
+  it, Low boot unchanged. test:ci 2544 pass, smoke ok.
+- Held: PR 227 (memory round 2) until soak run 50196725050 reports.
 - Memory (Agent 9, 2 h soak run 50162750073): still above the 10% target:
   normal +16.4%, low tier +14.6%. Main grower: collision shapes (+2.6 MB);
   next lever: typed-array collision shapes (M, about -2 MB). Details:
   project file campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.36.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.37.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
@@ -116,7 +116,7 @@ Thread "Fix stutters from phone feedback report", branch
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.35 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.36 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
