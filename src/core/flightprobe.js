@@ -254,6 +254,7 @@ export function createFlightProbe(game, opts = {}) {
         mode: game.player ? game.player.mode : '',
         settings: game.progress ? game.progress.settings : null,
         errors: errs,
+        audio: game.audio && game.audio.health ? game.audio.health() : null,
         slowsys: slow.allMs > 0 ? slow : null,
         parts: avg.frames > 0 ? partsAverage() : null,
         load: {

@@ -319,6 +319,15 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     if (ld.programs > 0) line += `, ${ld.programs} programs`;
     L.push(line);
   }
+  if (info.audio) {
+    // the output buffer and the underruns heard as stutter (-1: the browser does not count them)
+    const a = info.audio;
+    const hint = typeof a.hint === 'number' ? `${r0(a.hint * 1000)} ms` : a.hint;
+    let line = `audio: ${a.state}, ${a.rate} Hz, asked ${hint}, base ${a.baseMs} ms, output ${a.outMs} ms`;
+    line += a.underruns >= 0 ? `, underruns ${a.underruns} (${a.underrunMs} ms)` : ', underruns not counted';
+    line += `, loops parked ${a.parked}, woken ${a.woken}`;
+    L.push(line);
+  }
   const top = rec.top;
   if (top && top.n) {
     L.push('longest frames since start (s played, ms, steps, step ms, mph, map x z, tags, slowest part):');

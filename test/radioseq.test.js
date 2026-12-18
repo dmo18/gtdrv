@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { RADIO_MUSIC, MUSIC_IDS, MAX_NOTES_PER_BAR, trackSeconds, homeBassHz, makeMotif, composeTrack, createRadioSequencer } from '../src/core/radioseq.js';
 import { STATIONS, stationInfo } from '../src/core/radio.js';
-import { INST, RADIO_BUFFERS, STATION_TRIM, createRadioPlayer, MAX_LIVE } from '../src/audio/radioplayer.js';
+import { INST, RADIO_BUFFERS, STATION_TRIM, createRadioPlayer, MAX_LIVE, AHEAD } from '../src/audio/radioplayer.js';
 import { RADIO_SHOTS } from '../src/audio/radiosounds.js';
 import { createRadio } from '../src/systems/radio.js';
 
@@ -283,4 +283,28 @@ test('Caribbean grooves: soca cowbell and steel pan lead, a reggae one drop and 
   }
   // latin gets its cowbell
   assert.ok(composeTrack('latin', 3, 0).bars.flat().some((n) => n.inst === 'bell'));
+});
+
+test('player: the station keeps playing through a one-second hold of the game (D: "sounds lock up and chop")', () => {
+  // every note's start time on the audio clock, with and without the hold
+  function play(holdAt) {
+    const ctx = fakeCtx();
+    const at = [];
+    const mk = ctx.createBufferSource;
+    ctx.createBufferSource = () => { const s = mk(); s.start = (t) => at.push(Math.round(t * 1e6) / 1e6); return s; };
+    const p = createRadioPlayer({ ctx, out: {}, bg: ctx.createGain(), getBuf: () => ({}), seed: 5 });
+    p.setStation('steel');
+    for (let t = 0; t < 12; t += 1 / 60) {
+      if (holdAt > 0 && t >= holdAt && t < holdAt + 1) continue; // the main thread holds: no ticks
+      p.tick(t, true, true);
+    }
+    // only what has started by 10 s (the hold changes nothing after that either)
+    return at.filter((x) => x < 10).sort((a, b) => a - b);
+  }
+  assert.ok(AHEAD >= 1.2, `scheduled ${AHEAD} s ahead`);
+  const smooth = play(0);
+  for (const hold of [1.3, 2.9, 4.4, 6.1]) {
+    // the same notes at the same times: no hole and no bar restarted mid-phrase
+    assert.deepEqual(play(hold), smooth, `hold at ${hold} s`);
+  }
 });
