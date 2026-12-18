@@ -188,6 +188,12 @@ physical, or implemented with verified.
   merge the default branch before the next push there.
 
 ## 15. Proven solutions
+- People geometry stored compact (normals and colors 16 bit, bone data in
+  bytes, colors at half value with the material color 2): 7.0 to 4.2 MB for
+  every look's two bodies, pixel-identical. People v2 (pedestrians on the
+  Blender head, social clips of chatting pairs) sits behind
+  `src/core/peoplestyle.js`; People Lab is `scripts/people-lab/run.mjs`,
+  in-game shots `npm run seen -- people [--people=v2]`.
 - Build-time traffic LOD packs removed on-phone model work (0.58.24); worker
   unpack moved the rest off the driving thread (0.58.25).
 - Android HOME pauses and saves on `pagehide`/`freeze` (0.58.22).
