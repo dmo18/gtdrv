@@ -5,7 +5,7 @@
 //   style 'cast': five split-spoke alloy, wide tyre, brake disc (sport bike)
 import { CLS, mat, revolve, lathe, slab } from './kit.mjs';
 
-const TYRE = mat(CLS.RUBBER, [0.035, 0.035, 0.04]), WALL = mat(CLS.RUBBER, [0.06, 0.06, 0.065]);
+const TYRE = mat(CLS.RUBBER, [0.035, 0.035, 0.04]);
 const CHROME = mat(CLS.CHROME, [0.82, 0.84, 0.88]), ALLOY = mat(CLS.ALLOY, [0.6, 0.62, 0.66]);
 const BLACK = mat(CLS.TRIM, [0.06, 0.065, 0.07]), DISC = mat(CLS.ALLOY, [0.7, 0.71, 0.73]), GOLD = mat(CLS.ALLOY, [0.85, 0.62, 0.2]);
 
