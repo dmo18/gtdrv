@@ -1296,6 +1296,94 @@ function fitText(g, text, w, h, family, weight = 'bold') {
   g.textBaseline = 'middle';
 }
 
+// ---- wall murals ----
+// Six original designs, flat paint with a worn edge: a sunset with palms,
+// rolling waves, a deco sunburst, big tropical leaves, a striped wave
+// band and a school of fish. Brand colors: turquoise, coral, sunset
+// orange, yellow, deep purple.
+export const MURALS = 6;
+const MP = { teal: '#27b5b0', coral: '#f0705a', orange: '#f49a3c', yellow: '#f7d046', purple: '#4a2a6e', cream: '#f6ecd8', deep: '#1e5e66', leaf: '#1f7a55' };
+function paintMural(g, i, w, h) {
+  const fillPath = (pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]); g.closePath(); g.fill(); };
+  if (i === 0) {
+    // Sunset: bands from purple to orange, a sun, two palms.
+    const bands = [MP.purple, '#7a3a7e', MP.coral, MP.orange, MP.yellow];
+    for (let k = 0; k < 5; k++) { g.fillStyle = bands[k]; g.fillRect(0, (k * h) / 5, w, h / 5 + 1); }
+    g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(w * 0.62, h * 0.72, h * 0.3, Math.PI, 0); g.fill();
+    for (let k = 0; k < 4; k++) { g.fillStyle = MP.purple; g.fillRect(w * 0.4, h * (0.74 + k * 0.06), w * 0.45, h * 0.025); }
+    for (const [x, t] of [[0.18, 0.12], [0.86, 0.2]]) {
+      g.strokeStyle = '#2a1840'; g.lineWidth = 5; g.beginPath(); g.moveTo(w * x, h); g.quadraticCurveTo(w * (x + 0.03), h * 0.6, w * (x - 0.02), h * t + 8); g.stroke();
+      for (let a = 0; a < 6; a++) {
+        const ang = -Math.PI + (a / 5) * Math.PI, cx = w * (x - 0.02), cy = h * t + 8;
+        fillPath([cx, cy, cx + Math.cos(ang - 0.15) * 30, cy + Math.sin(ang - 0.15) * 16 + 10, cx + Math.cos(ang) * 34, cy + Math.sin(ang) * 18 + 14], '#2a1840');
+      }
+    }
+  } else if (i === 1) {
+    // Waves: teal sea, rolling crests, a yellow sun.
+    g.fillStyle = MP.cream; g.fillRect(0, 0, w, h);
+    g.fillStyle = MP.yellow; g.beginPath(); g.arc(w * 0.82, h * 0.26, h * 0.16, 0, TAU); g.fill();
+    const rows = [[MP.teal, 0.42], [MP.deep, 0.6], [MP.teal, 0.78]];
+    for (const [col, y0] of rows) {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) g.lineTo(x, h * y0 + Math.sin(x * 0.07 + y0 * 9) * 9 - Math.max(0, Math.sin(x * 0.035 + y0 * 5)) * 10);
+      g.lineTo(w, h); g.closePath(); g.fill();
+      g.strokeStyle = MP.cream; g.lineWidth = 3; g.beginPath();
+      for (let x = 0; x <= w; x += 4) { const y = h * y0 + Math.sin(x * 0.07 + y0 * 9) * 9 - Math.max(0, Math.sin(x * 0.035 + y0 * 5)) * 10; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+    }
+  } else if (i === 2) {
+    // Deco sunburst from the bottom middle.
+    g.fillStyle = MP.cream; g.fillRect(0, 0, w, h);
+    const cols = [MP.coral, MP.yellow, MP.teal, MP.orange, MP.purple];
+    for (let k = 0; k < 15; k++) {
+      const a0 = Math.PI + (k / 15) * Math.PI, a1 = Math.PI + ((k + 0.55) / 15) * Math.PI;
+      fillPath([w / 2, h, w / 2 + Math.cos(a0) * w, h + Math.sin(a0) * w, w / 2 + Math.cos(a1) * w, h + Math.sin(a1) * w], cols[k % 5]);
+    }
+    g.fillStyle = MP.purple; g.beginPath(); g.arc(w / 2, h, h * 0.34, Math.PI, 0); g.fill();
+    g.fillStyle = MP.yellow; g.beginPath(); g.arc(w / 2, h, h * 0.24, Math.PI, 0); g.fill();
+  } else if (i === 3) {
+    // Big tropical leaves on coral.
+    g.fillStyle = MP.coral; g.fillRect(0, 0, w, h);
+    const leaf = (x, y, r, rot, col) => {
+      g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = col;
+      g.beginPath(); g.ellipse(0, 0, r, r * 0.55, 0, 0, TAU); g.fill();
+      g.strokeStyle = MP.coral; g.lineWidth = 2.5;
+      for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(r * Math.cos(k * 0.38), r * 0.55 * Math.sin(k * 0.38) * 1.6); g.stroke(); }
+      g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke();
+      g.restore();
+    };
+    leaf(40, 70, 44, -0.5, MP.leaf); leaf(120, 40, 40, 0.4, '#2a9a6a'); leaf(200, 80, 48, -0.2, MP.leaf); leaf(150, 110, 34, 0.9, '#2a9a6a'); leaf(240, 20, 30, 1.2, MP.leaf);
+    g.fillStyle = MP.yellow; for (const [x, y] of [[90, 100], [178, 30], [20, 20]]) { g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); }
+  } else if (i === 4) {
+    // A striped wave band.
+    g.fillStyle = MP.purple; g.fillRect(0, 0, w, h);
+    const cols = [MP.teal, MP.cream, MP.coral, MP.yellow, MP.orange];
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = cols[k]; g.beginPath(); g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.2 + k * 0.15) + Math.sin(x * 0.045 + k * 0.6) * 12);
+      g.lineTo(w, h); g.closePath(); g.fill();
+    }
+  } else {
+    // A school of fish on deep purple.
+    g.fillStyle = '#2c1c52'; g.fillRect(0, 0, w, h);
+    g.fillStyle = MP.deep; g.beginPath(); g.ellipse(w / 2, h * 1.05, w * 0.6, h * 0.35, 0, 0, TAU); g.fill();
+    const cols = [MP.yellow, MP.orange, MP.teal, MP.coral];
+    for (let k = 0; k < 16; k++) {
+      const x = 14 + ((k * 53) % 230), y = 16 + ((k * 37) % 92), s = 6 + (k % 4) * 2;
+      g.fillStyle = cols[k % 4];
+      g.beginPath(); g.ellipse(x, y, s * 1.5, s * 0.75, 0, 0, TAU); g.fill();
+      fillPath([x - s * 1.2, y, x - s * 2.4, y - s * 0.8, x - s * 2.4, y + s * 0.8], cols[k % 4]);
+      g.fillStyle = '#1a1030'; g.beginPath(); g.arc(x + s * 0.8, y - s * 0.15, 1.6, 0, TAU); g.fill();
+    }
+  }
+  // Weather: a soft worn edge and a few chips, so it reads as paint on a wall.
+  const vg = g.createLinearGradient(0, 0, 0, h);
+  vg.addColorStop(0, 'rgba(255,255,255,0.08)'); vg.addColorStop(0.85, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(40,30,20,0.18)');
+  g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(240,232,214,0.55)';
+  for (let k = 0; k < 14; k++) { const x = (k * 97) % w, y = (k * 61) % h; g.fillRect(x, y, 2 + (k % 3), 1 + (k % 2)); }
+}
+
 function makeDetails(rng, streetNames, layoutOnly = false) {
   // The sign atlas holds every street name of the region (docs/PLAN_V3.md
   // 2.1 item 11): past 32 names the atlas doubles in height and the
@@ -1743,6 +1831,9 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
       ge.fillRect(0, 0, w, h);
     });
   });
+  // Wall murals (look pass, owner 2026-12-18): original art in the brand
+  // palette for blank ground-floor walls (buildings.js mural). Never lit.
+  for (let i = 0; i < MURALS; i++) A.add('mural' + i, 256, 128, (g, ge, w, h) => { paintMural(g, i, w, h); ge.fillStyle = '#000'; ge.fillRect(0, 0, w, h); });
   // Every name of a Miami region: in the added rows below.
   if (many) addPlates();
   };

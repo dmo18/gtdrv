@@ -34,6 +34,7 @@ import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
 import { createEnvSlicer, envClockJump } from './envslice.js';
 import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
+import { CAST, CAST_MATS, setCast } from './castshade.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -234,6 +235,7 @@ export function createGraphics(game) {
   let extent = 72, mapSize = 0;
   const dir = new THREE.Vector3(), focus = new THREE.Vector3(), view = new THREE.Vector3();
 
+  let castStencil = false;
   function updateShadow(sky) {
     const inten = sky ? sky.shadow : 1;
     // castShadow stays on: switching it would recompile every lit
@@ -245,7 +247,17 @@ export function createGraphics(game) {
     // shadowSettings: cars and people keep their contact blobs); the light
     // keeps castShadow, so no material is compiled again.
     // SB:D2 nor inside a walk-in room: nothing in it takes the street's shadows.
-    const on = inten > 0.03 && mapSize > 0 && !(game.interiors && game.interiors.inside);
+    const inside = !!(game.interiors && game.interiors.inside);
+    const on = inten > 0.03 && mapSize > 0 && !inside;
+    // No shadow map (the Low tier, or shed): buildings cast their shadows
+    // from the city's contact frames instead (castshade.js).
+    const sd = sky && sky.sunDir;
+    setCast(sd ? sd.x : 0, sd ? sd.y : 1, sd ? sd.z : 0, inten * (1 - (sky ? sky.night : 0)), mapSize === 0 && !inside && !!sd);
+    const castOn = CAST.y > 0.5;
+    if (castOn !== castStencil) {
+      castStencil = castOn;
+      for (const m of CAST_MATS) m.stencilWrite = castOn;
+    }
     sun.shadow.intensity = on ? Math.min(deep ? DEPTH.shadow : SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));

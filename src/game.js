@@ -199,7 +199,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // --- Drawing setup. ---
   // Multisampling only where pixels are big (ratio <= 1.5); on denser
   // phone screens the adaptive resolution keeps edges clean instead.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: wantsAntialias(window.devicePixelRatio || 1), powerPreference: 'high-performance' });
+  // stencil: the Low tier's building shadows darken each pixel once (render/castshade.js).
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: wantsAntialias(window.devicePixelRatio || 1), powerPreference: 'high-performance', stencil: true });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color().setHex(SKY, THREE.SRGBColorSpace);
   scene.fog = new THREE.Fog(scene.background.getHex(), 220, 1050);

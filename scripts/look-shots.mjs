@@ -56,6 +56,9 @@ try {
     await page.addStyleTag({ content: '* { visibility: hidden !important; } canvas[data-main] { visibility: visible !important; }' });
     await page.evaluate(({ q, hour, weather }) => {
       const g = window.__rw;
+      // Hold the tier: headless software drawing is slow, and the adaptive
+      // resolution would shed detail (down to Low) at random times.
+      if (g.graphics) g.graphics.adaptive = false;
       g.quality = q;
       g.daynight.setHour(hour);
       g.daynight.setWeather(weather || 'clear', true);
@@ -82,8 +85,9 @@ try {
       }, [s.lift, !!s.sun]);
     }
     const st = await page.evaluate(() => {
-      const r = window.__rw.renderer.info.render;
-      return { calls: r.calls, tris: r.triangles };
+      const g = window.__rw, r = g.renderer.info.render;
+      const t = g.graphics && g.graphics.tierNow ? g.graphics.tierNow() : {};
+      return { calls: r.calls, tris: r.triangles, tier: t.name, shed: t.shed };
     });
     const file = join(out, `${s.name}-${tag}.jpg`);
     await page.screenshot({ path: file, type: 'jpeg', quality: 82 });

@@ -310,7 +310,9 @@ function tower(C, b) {
   // A part standing inside a lower part's box (b.foot): no ground floor,
   // its walls start on the lower part's roof.
   const foot = b.foot || 0;
+  let sideK = -1;
   if (!foot) for (const s of sidesOf(x0, z0, x1, z1)) {
+    sideK++;
     const shops = (b.street & s.m) && s.L >= 5 && b.block >= 0;
     if (!shops && (decoMask & s.m) && s.L >= 5) {
       const n = Math.max(1, Math.round(s.L / 4));
@@ -323,6 +325,9 @@ function tower(C, b) {
       shopRow(C, b, s, gf, rng);
     } else {
       span(P, s, 0, s.L, 0.16, gf, 0, L ? shade(tint, 0.86) : shade(trim, 0.72), 0, 0, 1, 1, 0.55, 0.92);
+      // A blank deco wall with open ground in front (no street, no
+      // neighbor): now and then a painted mural (look pass 2026-12-18).
+      if (((decoMask >> 8) & s.m) && !(decoMask & s.m)) mural(C, b, s, DECO_RUNS[2 * sideK], DECO_RUNS[2 * sideK + 1], gf, cx, cz);
     }
   }
   // The belt course over the ground floor: Normal and High detail (tier 1, see flatRoof).
@@ -1380,6 +1385,27 @@ function balconies(C, b, L, tiers, gf, h, floors, trim) {
   }
 }
 
+// A painted mural on a blank ground-floor wall (textures.js paintMural):
+// about one open wall in three, its design and place from the building's
+// own seed (the shared random stream is left alone), one or two panels
+// along the open run, as tall as the ground floor.
+export const MURAL_CHANCE = 0.34;
+function mural(C, b, s, r0, r1, gf, cx, cz) {
+  if (!C.R || !C.detail) return;
+  const run = r1 - r0, hgt = Math.min(gf - 0.55, 4.2);
+  if (run < 7 || hgt < 2.2) return;
+  let hs = (Math.imul((b.vseed | 0) ^ 0x6d75, 2654435761) + Math.imul(s.m, 40503)) >>> 0;
+  const next = () => { hs = (Math.imul(hs ^ (hs >>> 15), 2246822519) + 0x9e37) >>> 0; return hs / 4294967296; };
+  if (next() >= MURAL_CHANCE) return;
+  const w = hgt * 2, n = run >= 2 * w + 3 ? 2 : 1, D = C.detail.at(cx, cz);
+  const mid = (r0 + r1) / 2;
+  for (let i = 0; i < n; i++) {
+    const r = C.R['mural' + Math.floor(next() * 6)];
+    const a = n === 1 ? mid : mid + (i - 0.5) * (w + 1.2);
+    panel(D, s, a - w / 2, a + w / 2, 0.45, 0.45 + hgt, -0.04, WHITE, r, 0.9);
+  }
+}
+
 // A lit hoarding on posts at the roof edge.
 function billboard(C, b, y) {
   const s = sidesOf(b.x0, b.z0, b.x1, b.z1).find((q) => q.m === b.billboard.side);
@@ -1607,8 +1633,15 @@ export function addBuilding(C, b) {
   else if (b.style === 'shed' || b.style === 'hangar') shed(C, b);
   else if (b.kind === 'warehouse') brickWarehouse(C, b);
   else tower(C, b);
-  // Contact shadow on the ground all round the footprint.
-  if (b.foot) return; // (on a lower part's roof: no ground shadow)
-  if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52);
-  else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55);
+  // Contact shadow on the ground all round the footprint; on the Low tier
+  // the same frame becomes the building's sun-cast shadow (castshade.js).
+  const h = Math.max(0, b.h || 0);
+  if (b.foot) {
+    // On a lower part's roof: no contact shadow, but the tower part still
+    // throws its shadow on Low (an invisible frame: white, no width).
+    if (h > 0) C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0, 0.17, 1, h);
+    return;
+  }
+  if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
+  else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
 }

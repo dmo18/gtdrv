@@ -7,6 +7,7 @@ import { createRng, TAU } from '../core/rng.js';
 import { SIDEWALK } from '../world/citygen.js';
 import { createTextures } from './textures.js';
 import { addBuilding, shade } from './buildings.js';
+import { CAST, CAST_MATS, CAST_GLSL_VERT } from './castshade.js';
 import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
 import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T } from './lotmesh.js';
@@ -103,14 +104,15 @@ const PROFILE_AVENUE = [[-9, 0.66], [-8.6, 0.92], [-6.1, 0.86], [-4.35, 1], [-2.
 // Multiply-blended contact shadows: vertex color is the darkening
 // factor, faded out with the fog so distant ground is not smudged.
 function makeAoMaterial() {
-  return new THREE.ShaderMaterial({
+  const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uStrength: { value: 1 } }]),
     vertexShader: `
       varying vec3 vAo;
       varying float vDepth;
+      ${CAST_GLSL_VERT}
       void main() {
         vAo = color;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(castPos(position), 1.0);
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
@@ -118,11 +120,14 @@ function makeAoMaterial() {
       uniform float fogNear;
       uniform float fogFar;
       uniform float uStrength;
+      uniform vec4 uCast;
       varying vec3 vAo;
       varying float vDepth;
+      varying float vCast;
       void main() {
         float f = smoothstep(fogNear * 0.5, fogFar * 0.6, vDepth);
-        gl_FragColor = vec4(mix(vec3(1.0), vAo, uStrength * (1.0 - f)), 1.0);
+        vec3 c = vCast > 0.5 ? vec3(1.0 - uCast.w) : vAo;
+        gl_FragColor = vec4(mix(vec3(1.0), c, uStrength * (1.0 - f)), 1.0);
       }`,
     vertexColors: true,
     fog: true,
@@ -134,7 +139,16 @@ function makeAoMaterial() {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
+    // Low tier building shadows (castshade.js): each pixel darkened once.
+    // graphics.js turns stencilWrite on with the mode.
+    stencilRef: 1,
+    stencilFunc: THREE.NotEqualStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp,
   });
+  // The shared cast values (not cloned: a plain object).
+  mat.uniforms.uCast = { value: CAST };
+  CAST_MATS.add(mat);
+  return mat;
 }
 
 // 1 by 1 stand-in maps (docs/PERF.md, shader programs): a material given

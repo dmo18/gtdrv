@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
+import { CAST_REACH } from './castshade.js';
 import { landmarkShapesOf } from '../world/landmarkshapes.js';
 import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
@@ -1190,6 +1191,8 @@ export function buildRealCity(city, collision, opts = {}) {
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
+        // Low tier building shadows reach past the tile's own buildings (castshade.js).
+        if (key === 'ao' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
         put(holder[0], isSmall);
       }
       for (const k of [key, ...extra]) {
