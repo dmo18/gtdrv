@@ -47,7 +47,7 @@ export async function run(h) {
   const card = await page.evaluate(async () => {
     const g = window.__rw;
     g.menu.open('resume');
-    const tile = document.querySelector('.rw-menu-tile[data-role="feedback"]');
+    const tile = document.querySelector('[data-role="head-feedback"]') || document.querySelector('.rw-menu-tile[data-role="feedback"]');
     const tr = tile ? tile.getBoundingClientRect() : { height: 0 };
     if (tile) tile.click();
     const box = document.querySelector('[data-role="feedback"].rw-fb');

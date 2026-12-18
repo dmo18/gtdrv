@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { RADIO_MUSIC, MUSIC_IDS, MAX_NOTES_PER_BAR, trackSeconds, homeBassHz, makeMotif, composeTrack, createRadioSequencer } from '../src/core/radioseq.js';
 import { STATIONS, stationInfo } from '../src/core/radio.js';
-import { INST, RADIO_BUFFERS, STATION_TRIM, createRadioPlayer, MAX_LIVE } from '../src/audio/radioplayer.js';
+import { INST, RADIO_BUFFERS, STATION_TRIM, createRadioPlayer, MAX_LIVE, AHEAD } from '../src/audio/radioplayer.js';
 import { RADIO_SHOTS } from '../src/audio/radiosounds.js';
 import { createRadio } from '../src/systems/radio.js';
 
@@ -283,4 +283,55 @@ test('Caribbean grooves: soca cowbell and steel pan lead, a reggae one drop and 
   }
   // latin gets its cowbell
   assert.ok(composeTrack('latin', 3, 0).bars.flat().some((n) => n.inst === 'bell'));
+});
+
+test('RADIO opens a station picker with every station and Off; a pick tunes in and closes it', async () => {
+  const { PICK_IDLE } = await import('../src/systems/radio.js');
+  const calls = [];
+  const game = { progress: { settings: { station: 'steel' } }, player: { mode: 'car' }, audio: { setStation: (id) => calls.push(id) } };
+  const r = createRadio(game, null);
+  assert.equal(r.press(), true, 'opens');
+  assert.equal(r.station, 'steel', 'opening changes nothing');
+  assert.equal(r.pick('riddim'), 'riddim');
+  assert.equal(r.pickerOpen, false, 'a pick closes it');
+  assert.equal(game.progress.settings.station, 'riddim');
+  r.press();
+  assert.equal(r.pick('off'), 'off', 'Off is a choice');
+  assert.equal(game.progress.settings.station, 'off');
+  // a second press closes it; it closes by itself after PICK_IDLE s, and on foot
+  r.press();
+  assert.equal(r.press(), false);
+  r.press();
+  for (let i = 0; i < Math.ceil(PICK_IDLE * 60) + 1; i++) r.fixedUpdate(1 / 60);
+  assert.equal(r.pickerOpen, false, 'closes when idle');
+  r.press();
+  game.player.mode = 'foot';
+  r.fixedUpdate(1 / 60);
+  assert.equal(r.pickerOpen, false, 'closes on foot');
+  assert.equal(r.press(), false, 'does not open on foot');
+  assert.deepEqual(calls, ['steel', 'riddim', 'off']);
+});
+
+test('player: the station keeps playing through a one-second hold of the game (D: "sounds lock up and chop")', () => {
+  // every note's start time on the audio clock, with and without the hold
+  function play(holdAt) {
+    const ctx = fakeCtx();
+    const at = [];
+    const mk = ctx.createBufferSource;
+    ctx.createBufferSource = () => { const s = mk(); s.start = (t) => at.push(Math.round(t * 1e6) / 1e6); return s; };
+    const p = createRadioPlayer({ ctx, out: {}, bg: ctx.createGain(), getBuf: () => ({}), seed: 5 });
+    p.setStation('steel');
+    for (let t = 0; t < 12; t += 1 / 60) {
+      if (holdAt > 0 && t >= holdAt && t < holdAt + 1) continue; // the main thread holds: no ticks
+      p.tick(t, true, true);
+    }
+    // only what has started by 10 s (the hold changes nothing after that either)
+    return at.filter((x) => x < 10).sort((a, b) => a - b);
+  }
+  assert.ok(AHEAD >= 1.2, `scheduled ${AHEAD} s ahead`);
+  const smooth = play(0);
+  for (const hold of [1.3, 2.9, 4.4, 6.1]) {
+    // the same notes at the same times: no hole and no bar restarted mid-phrase
+    assert.deepEqual(play(hold), smooth, `hold at ${hold} s`);
+  }
 });

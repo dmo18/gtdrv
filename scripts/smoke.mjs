@@ -124,7 +124,7 @@ try {
       if (!i) await new Promise(resolve => requestAnimationFrame(() => resolve()));
     }
     g.menu.open();
-    document.querySelector('[data-role="feedback"]').click();
+    document.querySelector('[data-role="head-feedback"], [data-role="feedback"]').click(); // reworked menu: Report in the head
     return g.flight.rec.total.frames;
   });
   await page.waitForSelector('[data-role="feedback-save"]:enabled', { state: 'attached', timeout: 30000 });

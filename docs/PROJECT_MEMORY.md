@@ -108,6 +108,10 @@ physical, or implemented with verified.
 - [decision] Radio (D 2026-12-18): Florida/Caribbean stations; in a car or boat
   the radio is the only music (off means silence); new saves start on Coral
   Steel; radio mix lift and ambience duck in `levels.js` RADIO_MIX. docs/AUDIO.md.
+- [fact] Android Chrome 'balanced' = 20 ms buffer; Android asks 0.05 s
+  (`ANDROID_LATENCY`, ?audio=balanced to compare). Silent beds park via
+  `level()`; radio/score scheduled 1.5 s ahead. Feedback report `audio:`
+  line has underruns (playbackStats). docs/AUDIO.md "Lock-ups".
 
 ## 8. Gameplay and progression
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel

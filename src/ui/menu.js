@@ -384,7 +384,7 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
   .rw-menu-hub .rw-menu-primary { height: 48px; }
   .rw-menu-tile { min-height: 60px; }
 }
-/* The reworked menu (settings.newMenu, owner review 2026-12-18): no side rail; Back first in the head;
+/* The reworked menu (settings.newMenu, the default since the owner approved it 2026-12-18; false = classic): no side rail; Back first in the head;
    the hub is one top row and three labeled columns of one-line rows (core/menuhub.js). */
 .rw-menu-headback, .rw-menu-hubhead { display: none; }
 .rw-menu-v2 .rw-menu-side { display: none; }
@@ -524,7 +524,7 @@ export function createMenu(root, game, economy) {
   accessBtn.setAttribute('aria-label', 'Accessibility settings');
   accessBtn.dataset.role = 'access';
   accessBtn.addEventListener('click', () => go('access'));
-  // The reworked menu (settings.newMenu, preview until the owner approves it): no side rail. Back sits
+  // The reworked menu (settings.newMenu, default on, approved by the owner 2026-12-18): no side rail. Back sits
   // first in the head on every screen but the hub; the hub's head holds Settings and Help instead.
   const headBack = h('button', 'rw-menu-btn rw-menu-headback');
   headBack.type = 'button';
@@ -591,15 +591,15 @@ export function createMenu(root, game, economy) {
   const screens = new Map(); // registered screens: id -> { id, title, render }
 
   const settings = () => game.progress.settings;
-  // ?newmenu (or ?newmenu=1) in the address turns the reworked menu and HUD preview on, ?newmenu=0 off.
+  // ?newmenu=0 in the address switches back to the classic menu, ?newmenu (or =1) to the reworked one.
   try {
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('newmenu') : null;
     if (q !== null && game.progress && game.progress.settings) {
-      if (q === '0') delete game.progress.settings.newMenu;
-      else game.progress.settings.newMenu = true;
+      if (q === '0') game.progress.settings.newMenu = false;
+      else delete game.progress.settings.newMenu;
     }
   } catch { /* no location (tests) */ }
-  if (game.touch && game.touch.setCompact && game.progress && game.progress.settings) game.touch.setCompact(game.progress.settings.newMenu === true);
+  if (game.touch && game.touch.setCompact && game.progress && game.progress.settings) game.touch.setCompact(game.progress.settings.newMenu !== false);
   function applySettings() {
     // Time of day: a fixed time locks the clock; live resumes the cycle.
     const st = settings();
@@ -621,7 +621,7 @@ export function createMenu(root, game, economy) {
     if (game.touch && game.touch.setSteering) game.touch.setSteering(s.steering, s.steerSensitivity);
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
-    if (game.touch && game.touch.setCompact) game.touch.setCompact(s.newMenu === true);
+    if (game.touch && game.touch.setCompact) game.touch.setCompact(s.newMenu !== false);
     if (game.touch && game.touch.setOpacity) game.touch.setOpacity(Number.isFinite(s.controlOpacity) ? s.controlOpacity : 1);
     if (game.hud && game.hud.setHudMode) game.hud.setHudMode(s.hud);
     if (game.hud && game.hud.setStreetLabel) game.hud.setStreetLabel(s.streetLabel !== false);
@@ -702,7 +702,7 @@ export function createMenu(root, game, economy) {
     if (game.input && game.input.press) { game.input.press('map'); game.input.release('map'); }
   }
   // The reworked hub (core/menuhub.js): the same entries, sorted into three labeled columns.
-  const hubOn = () => settings().newMenu === true;
+  const hubOn = () => settings().newMenu !== false;
   const hubTmp = new Map();
   const hubCols = [];
   function respawnNow() {
@@ -1100,8 +1100,8 @@ export function createMenu(root, game, economy) {
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
-      // Preview of the reworked menu and HUD (owner review 2026-12-18); also ?newmenu in the address.
-      body.appendChild(toggleRow('New menu layout (preview)', 'newMenu'));
+      // The reworked menu and slimmer MORE fan, on by default (owner 2026-12-18); Off brings back the classic menu.
+      body.appendChild(toggleRow('New menu layout', 'newMenu', true));
       // HUD size (core/hudsize.js, 0.49.0): how big the buttons, the wheel and the HUD pills are drawn.
       body.appendChild(segRow('HUD size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], s.hudSize || DEFAULT_HUD_SIZE, 'hudSize', (v) => { settings().hudSize = v; commit(); render(); }));
       const qRow = segRow('Graphics quality', [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']], s.quality, 'quality', (v) => { settings().quality = v; settings().qualityChosen = true; commit(); render(); });

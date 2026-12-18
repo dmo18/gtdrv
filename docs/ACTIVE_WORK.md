@@ -10,13 +10,13 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.43** (`9267729`) at 19:46 UTC (People v2 on).
+- Last verified live: **0.58.44** (`b20f002`) at 20:13 UTC (SWAP on the HUD).
   release/last.json is written by the `record` job.
-- Publishing next: **0.58.44**: PR 240 SWAP button directly on the HUD (D
-  asked); new pause menu layout ships off by default (setting `newMenu`)
-  until D approves it. test:ci 2593 pass, smoke ok.
-- Open issue: South Beach content race job ends "Busted at 4892,-343"
-  (failed before People v2 too, PR 233 4fa1052); needs an owner.
+- Publishing next: **0.58.45**: PR 244 audio lock-up and chop fix on
+  Android, PR 242 radio station picker with Off, PR 243 reworked pause menu
+  on by default (D approved 21:12 UTC card), PR 241 race audit drives with
+  traffic sense (lab script). test:ci 2605 pass, smoke ok.
+- Open: PR 231 (radio headroom) not merged, not in this bundle.
 - Cleanup (D item 5): PRs 126, 128, 129, 130, 132 closed (all commits already
   on default). Branches claude/render-perf-ab and -base still need deleting by
   D (proxy refuses branch deletes); ab's commits are in docs/archive.
@@ -26,7 +26,7 @@ owner.
   in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.45.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.46.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
@@ -137,7 +137,7 @@ Thread "Fix stutters from phone feedback report", branch
 | Play Lab and Android lab (PR 138) | "Run independent Play Lab and visual QA" | review ready |
 | Offline test fix | Codex (`codex/offline-drive-reload`) | run failed, back to Codex |
 | Radio silent after Start, phone submenu rework (D, 2026-12-18) | "Fix radio and simplify phone submenu", branch `claude/project-thread-xljq00` | PR to integration open. Touches `src/audio/banks.js` (sample order only), `src/ui/touch.js` (RADIO fan button), `src/systems/phone.js`, `src/core/phone.js`: owners of audio and touch, rebase over it |
-| Radio fix, Florida and Caribbean stations (D, 2026-12-18) | "Fix radio and add Florida Caribbean music", branch `claude/project-thread-ldp4qp` | PR to integration open. Touches `src/audio/radio*.js`, `levels.js`, `src/systems/audio.js` (music and ambience duck lines only), `src/core/radio*.js`, `src/systems/radio.js`, `scripts/audio-soak.mjs`, `scripts/audio-test.mjs` |
+| Radio station picker (D, 2026-12-18) | "Fix radio and add Florida Caribbean music", branch `claude/project-thread-ldp4qp` | PR to integration open. New `src/ui/radiopicker.js`; `src/systems/radio.js`; one line each in `src/game.js` (RADIO input) and `src/ui/touch.js` (RADIO label) |
 | South Beach look pass (graphics batches 1 and 2, D approved 2026-12-18) | "Upgrade South Beach graphics look", branch `claude/project-thread-xgdjqi` | PR to integration; sheets in project files `look-pass/` |
 
 ## File ownership (one owner at a time)

@@ -64,6 +64,8 @@ await build({
         activities: { courses: [{ id: 'race_harbor', name: 'Harbor Dash', type: 'race' }] },
       };
       const economy = createEconomy(game, window.localStorage);
+      // This harness covers the classic menu (rail and tiles); the reworked default is swept by scripts/ui-sweep.mjs.
+      game.progress.settings.newMenu = false;
       game.score = createScore(game);
       // Twelve street events (two of each template), the daily picks of a fixed date, the looks, the intro.
       const T = { trap: trapTargets(400), miss: missTargets(45, 1), jump: jumpTargets(95, 0.245, 1.5), dash: dashTargets(600), heat: heatTargets(2), wreck: wreckTargets(40, 1) };
@@ -337,7 +339,8 @@ try {
   await grp('display');
   // 6 rows: the Phone check (docs/PLAN_V1.md 4.2) and the Sound test join HUD, graphics quality, live day and night and time of day (at most 6)
   // HUD size joined in 0.49.0 (the owner's smaller HUD and its setting); Phone check and Sound test share a row.
-  check('display: 6 rows (HUD, HUD size, quality, live time, time of day, Checks: Phone check and Sound test)', (await rowCount()) === 6 && (await page.locator('[data-role="phonecheck"]').count()) === 1 && (await page.locator('[data-role="soundtest"]').count()) === 1);
+  // 7 since 2026-12-18: the New menu layout switch (owner-approved default; Off brings back this classic menu).
+  check('display: 7 rows (HUD, New menu layout, HUD size, quality, live time, time of day, Checks: Phone check and Sound test)', (await rowCount()) === 7 && (await page.locator('[data-role="phonecheck"]').count()) === 1 && (await page.locator('[data-role="soundtest"]').count()) === 1);
   check('time of day grayed while live is on', await ev(() => document.querySelector('[data-setting="timeOfDay"]').disabled === true));
   // Sound test: the eight numbered sounds of the Phone check, reachable from Settings.
   await page.locator('[data-role="soundtest"]').tap();

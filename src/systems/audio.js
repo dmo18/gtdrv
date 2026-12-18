@@ -22,7 +22,7 @@ import { ENGINES, engineFor, isJet, pitchFor, pointsFor } from '../audio/engines
 import { categoryLevels, BUS_CATEGORY, radioMix } from '../audio/levels.js';
 import { createVoices, MAX_VOICES, MAX_RAW, MAX_SPOTS } from '../audio/voices.js';
 import { createComposer } from '../audio/music.js';
-import { createRadioPlayer, scheduleBar, renderStation } from '../audio/radioplayer.js';
+import { createRadioPlayer, scheduleBar, renderStation, AHEAD } from '../audio/radioplayer.js';
 import { canListen, sanitizeStation } from '../core/radio.js';
 import { dopplerFactor, distanceLowpass, travelDelay } from '../audio/spatial.js';
 import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
@@ -40,8 +40,18 @@ export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
 // The output buffer: 'balanced' by default (a smaller one crackled on
 // Android when a frame ran long). ?audio=interactive asks for the smallest
 // the device allows, so the owner can compare the two on a phone.
-export function latencyHintFor(search) {
-  return /(?:^|[?&])audio=interactive(?:&|$)/.test(String(search || '')) ? 'interactive' : 'balanced';
+// Android (0.58.45, D: "sounds lock up and chop"): Chrome makes 'balanced'
+// and 'playback' alike there a 20 ms buffer (media/base/audio_latency.cc),
+// so a game frame that squeezes the audio thread still underruns it,
+// heard as stutter and freezes on every sound. Android asks for
+// ANDROID_LATENCY seconds instead; ?audio=balanced restores the old buffer
+// for a side-by-side check.
+export const ANDROID_LATENCY = 0.05;
+export function latencyHintFor(search, ua = '') {
+  const q = String(search || '');
+  if (/(?:^|[?&])audio=interactive(?:&|$)/.test(q)) return 'interactive';
+  if (/(?:^|[?&])audio=balanced(?:&|$)/.test(q)) return 'balanced';
+  return /Android/i.test(String(ua || '')) ? ANDROID_LATENCY : 'balanced';
 }
 const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
 const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
@@ -172,15 +182,60 @@ export function createAudio(game) {
     const g = gainNode(0, dest);
     const f0 = filterType ? biq(filterType, f, q, g) : null;
     const into = f0 || g;
-    const srcs = [];
+    const outs = [];
     if (stereo) {
       const l = panNode(into, -0.65);
       const r = panNode(into, 0.65);
-      srcs.push(loopSrc(name, l || into), loopSrc(name, r || into));
+      outs.push(l || into, r || into);
     } else {
-      srcs.push(loopSrc(name, into));
+      outs.push(into);
     }
-    return { g, f: f0, srcs, s: srcs[0] };
+    const srcs = outs.map((d) => loopSrc(name, d));
+    return { name, g, f: f0, outs, srcs, s: srcs[0], quietAt: -1, parked: false };
+  }
+  // Silent loops are parked (0.58.45, D: "sounds lock up and chop"). A loop
+  // keeps the audio thread busy even at zero gain; on a phone about 16 of
+  // them (rain on a dry day, boat wash in a car, gravel on the road, the
+  // siren with no police near ...) ran all the time. Once a bed has wanted
+  // silence for PARK_AFTER seconds (and its gain ramp has settled) its
+  // sources stop; the first wish for sound starts them again under a gain
+  // that is still near zero, so it fades in as before.
+  const PARK_LEVEL = 1e-3;
+  const PARK_AFTER = 2;
+  const parkStats = { parked: 0, woken: 0 };
+  function gateLoops(b, v, now, tc) {
+    if (v > PARK_LEVEL) {
+      b.quietAt = -1;
+      if (b.parked) {
+        b.parked = false;
+        for (let i = 0; i < b.outs.length; i++) b.srcs[i] = loopSrc(b.name, b.outs[i]);
+        b.s = b.srcs[0];
+        parkStats.woken++;
+      }
+      return;
+    }
+    if (b.parked) return;
+    if (b.quietAt < 0) {
+      b.quietAt = now;
+      return;
+    }
+    if (now - b.quietAt < Math.max(PARK_AFTER, 6 * tc)) return;
+    for (let i = 0; i < b.srcs.length; i++) {
+      const x = b.srcs[i];
+      if (!x) continue;
+      try { x.stop(now); } catch { /* already stopped */ }
+      try { x.disconnect(); } catch { /* gone */ }
+      b.srcs[i] = null;
+    }
+    b.s = null;
+    b.parked = true;
+    parkStats.parked++;
+  }
+  // Set a bed's level (like set on its gain) and park it while silent.
+  function level(b, v, now, tc = 0.05) {
+    if (!Number.isFinite(v)) return;
+    set(b.g.gain, v, now, tc);
+    gateLoops(b, v, now, tc);
   }
 
   // Stereo pan and distance gain for a world position, from the player.
@@ -569,30 +624,30 @@ export function createAudio(game) {
     const sf = clamp(speed / 35, 0, 1.4);
     const rain = game.weather ? clamp(fin(game.weather.rain), 0, 1) : 0;
     const off = isCar && pv.offRoad;
-    set(fx.road.g.gain, isCar ? 0.55 * Math.pow(sf, 1.2) * (off ? 0.35 : 1) : 0, now);
+    level(fx.road, isCar ? 0.55 * Math.pow(sf, 1.2) * (off ? 0.35 : 1) : 0, now);
     if (fx.road.s) set(fx.road.s.playbackRate, 0.7 + 0.55 * sf, now);
-    set(fx.gravel.g.gain, off ? 0.6 * clamp(speed / 18, 0, 1) : 0, now);
+    level(fx.gravel, off ? 0.6 * clamp(speed / 18, 0, 1) : 0, now);
     if (fx.gravel.s) set(fx.gravel.s.playbackRate, 0.8 + 0.4 * sf, now);
     const slip = isCar ? fin(c.slip) : 0;
     const sq = clamp((slip - 0.22) / 0.6, 0, 1) * clamp(Math.max(speed, th * 8) / 5, 0, 1) * (off ? 0.15 : 1);
-    set(fx.squeal.g.gain, 0.42 * sq, now, 0.06);
+    level(fx.squeal, 0.42 * sq, now, 0.06);
     // pitch follows the slip (harder slide, higher, rawer note); smooth,
     // no per-update random jitter (that was a zipper-like warble)
     if (fx.squeal.s) set(fx.squeal.s.playbackRate, 0.86 + 0.2 * sq + 0.04 * sf, now, 0.12);
-    set(fx.wet.g.gain, isCar ? 0.5 * rain * clamp(speed / 22, 0, 1) : 0, now, 0.2);
+    level(fx.wet, isCar ? 0.5 * rain * clamp(speed / 22, 0, 1) : 0, now, 0.2);
     let rush = 0;
     // (0.13.7: heard from town speed on, 0.05 at 30 mph, was 0.027; 0.33 at 100 mph, was 0.30)
     // (Speed sense, docs/FEEL.md: core/speedsense.js windGain, 0.22 at 60 mph, was 0.14.)
     if (isCar) rush = windGain(speed);
     else if (isBoat) rush = 0.15 * Math.pow(sf, 2);
     else if (isAir) rush = 0.5 * Math.pow(clamp(speed / maxS, 0, 1.3), 2);
-    set(fx.rush.g.gain, rush, now, 0.1);
+    level(fx.rush, rush, now, 0.1);
     set(fx.rush.f.frequency, 380 + speed * (isAir ? 14 : 24), now, 0.1);
-    set(fx.wash.g.gain, isBoat ? 0.5 * clamp(fin(c.wake), 0, 1) + 0.25 * sf : 0, now, 0.1);
+    level(fx.wash, isBoat ? 0.5 * clamp(fin(c.wake), 0, 1) + 0.25 * sf : 0, now, 0.1);
     if (fx.wash.s) set(fx.wash.s.playbackRate, 0.8 + 0.4 * sf, now);
-    set(fx.buffet.g.gain, isAir && c.stalled ? 0.55 : 0, now, 0.08);
+    level(fx.buffet, isAir && c.stalled ? 0.55 : 0, now, 0.08);
     const alt = isAir ? clamp((fin(c.y) - 30) / 150, 0, 1) : 0;
-    set(fx.cabin.g.gain, alt * (0.12 + 0.2 * clamp(speed / maxS, 0, 1)), now, 0.4);
+    level(fx.cabin, alt * (0.12 + 0.2 * clamp(speed / maxS, 0, 1)), now, 0.4);
 
     // hull slaps from the boat's bounce
     if (isBoat && dt > 0) {
@@ -613,7 +668,7 @@ export function createAudio(game) {
     // against it: that was a scrape at 0 mph)
     if (isCar && speed > 1.5 && inContact(c, fin(game.time))) scrapeT = now;
     const scraping = now - scrapeT < 0.16;
-    set(fx.scrape.g.gain, scraping ? scrapeLevel * clamp(speed / 8, 0.25, 1) : 0, now, scraping ? 0.03 : 0.08);
+    level(fx.scrape, scraping ? scrapeLevel * clamp(speed / 8, 0.25, 1) : 0, now, scraping ? 0.03 : 0.08);
     if (fx.scrape.s) set(fx.scrape.s.playbackRate, 0.85 + 0.3 * sf, now);
   }
 
@@ -812,7 +867,9 @@ export function createAudio(game) {
       hilo.connect(gh);
       hilo.start();
     }
-    siren = { pan, out, lp, gw, gy, gh, sw, sy, hilo, phase: 0 };
+    // the two loops park like the beds while no siren is in earshot
+    const loopBed = (name, d, src) => ({ name, outs: [d], srcs: [src], s: src, quietAt: -1, parked: false });
+    siren = { pan, out, lp, gw, gy, gh, sw, sy, hilo, phase: 0, bw: loopBed('sirenWail', gw, sw), by: loopBed('sirenYelp', gy, sy) };
   }
   function updateSiren(now, dt) {
     if (!siren) return;
@@ -863,6 +920,10 @@ export function createAudio(game) {
     }
     // original pattern: long wail, then a burst of yelp (police); the fire
     // truck's deep wail is the wail slowed and lowered; the ambulance hi-lo
+    gateLoops(siren.bw, g, now, 0.1);
+    gateLoops(siren.by, g, now, 0.1);
+    siren.sw = siren.bw.s;
+    siren.sy = siren.by.s;
     if (!best) {
       sirenNear = false;
       set(siren.out.gain, 0, now, 0.06);
@@ -957,17 +1018,17 @@ export function createAudio(game) {
     const inCar = !!c && c.kind === 'car';
     const speed = c ? Math.abs(fin(c.speed)) : 0;
 
-    set(amb.city.g.gain, 0.3 * land * place.urban * (1 - 0.6 * night) * (1 - 0.8 * alt), now, 0.8);
+    level(amb.city, 0.3 * land * place.urban * (1 - 0.6 * night) * (1 - 0.8 * alt), now, 0.8);
     set(amb.city.f.frequency, 500 + 1400 * (1 - night), now, 1);
-    set(amb.birds.g.gain, 0.1 * (1 - night) * land * (1 - 0.6 * place.urban) * (1 - alt) * (1 - 0.9 * rain), now, 1.2);
-    set(amb.crickets.g.gain, 0.16 * night * land * place.cricket * (1 - alt) * (1 - 0.8 * rain), now, 1.2);
-    set(amb.surf.g.gain, 0.34 * nearShore * (place.district === 'beach' ? 1.3 : 1) * (1 - 0.8 * alt), now, 1);
+    level(amb.birds, 0.1 * (1 - night) * land * (1 - 0.6 * place.urban) * (1 - alt) * (1 - 0.9 * rain), now, 1.2);
+    level(amb.crickets, 0.16 * night * land * place.cricket * (1 - alt) * (1 - 0.8 * rain), now, 1.2);
+    level(amb.surf, 0.34 * nearShore * (place.district === 'beach' ? 1.3 : 1) * (1 - 0.8 * alt), now, 1);
     const harbor = place.district === 'docks' ? 0.22 : sd < -20 ? 0.14 * (1 - alt) : 0;
-    set(amb.lap.g.gain, harbor, now, 1);
+    level(amb.lap, harbor, now, 1);
     const wb = clamp((wind - 1) / 12, 0, 1);
-    set(amb.wind.g.gain, 0.04 + 0.26 * Math.pow(wb, 1.2) + 0.1 * alt, now, 1);
+    level(amb.wind, 0.04 + 0.26 * Math.pow(wb, 1.2) + 0.1 * alt, now, 1);
     set(amb.wind.f.frequency, 320 + 45 * wind, now, 1);
-    set(amb.rain.g.gain, 0.36 * rain, now, 0.8);
+    level(amb.rain, 0.36 * rain, now, 0.8);
     set(amb.rain.f.frequency, inCar ? 1800 : 8000, now, 0.3);
     // duck the ambience a little at speed
     // and further under a playing car radio (levels.js RADIO_MIX)
@@ -1523,8 +1584,8 @@ export function createAudio(game) {
     }
     const barS = 240 / mus.comp.tempo;
     if (mus.nextT < now + 0.05) mus.nextT = now + 0.15;
-    // schedule about half a second ahead: one bar per call at most
-    if (mus.nextT < now + 0.5) {
+    // schedule AHEAD seconds ahead, like the radio (rides out a held main thread)
+    for (let k = 0; k < 2 && mus.nextT < now + AHEAD; k++) {
       scheduleBar(ctx, buf, mus.comp.bar(mus.bar++), mus.nextT, barS, mus);
       mus.nextT += barS;
     }
@@ -1736,7 +1797,7 @@ export function createAudio(game) {
         // 'balanced', not 'interactive': Android Chrome then gives the
         // audio thread a larger buffer, so a busy frame does not underrun
         // it (underruns are heard as crackle on every sound)
-        ctx = new Ctor({ latencyHint: latencyHintFor(typeof location !== 'undefined' ? location.search : '') });
+        ctx = new Ctor({ latencyHint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : '') });
       } catch {
         ctx = new Ctor();
       }
@@ -1978,6 +2039,22 @@ export function createAudio(game) {
     prewarm,
     render,
     setStation,
+    // For the feedback report: the output buffer and, where the browser
+    // counts them (AudioContext.playbackStats), the underruns heard as
+    // stutter. null before the context exists. Allocates: not per frame.
+    health() {
+      if (!ctx) return null;
+      const ps = ctx.playbackStats || null;
+      const ms = (v) => (Number.isFinite(v) ? Math.round(v * 1000) : -1);
+      return {
+        hint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+        rate: ctx.sampleRate, state: ctx.state,
+        baseMs: ms(ctx.baseLatency), outMs: ms(ctx.outputLatency),
+        underruns: ps && Number.isFinite(ps.underrunEvents) ? ps.underrunEvents : -1,
+        underrunMs: ps ? ms(ps.underrunDuration) : -1,
+        parked: parkStats.parked, woken: parkStats.woken,
+      };
+    },
     // Proof scripts: a station rendered offline with the bank's own samples
     // (audio/radioplayer.js renderStation); null before the bank is ready.
     radioRender(id, seconds, startBar = 0) {

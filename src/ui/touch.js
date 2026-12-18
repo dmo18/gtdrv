@@ -917,9 +917,9 @@ export function createTouchControls(root, input, opts = {}) {
   // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
   addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
-  // RADIO (car, boat): one tap in the fan steps to the next station with a toast (systems/radio.js
-  // cycle); the fan stays open so a few taps reach any station. Owner 2026-12-18: picking a station
-  // had taken MORE, PHONE, Radio and a station (four taps). The fan holds 6: in a car or boat at
+  // RADIO (car, boat): one tap opens the station picker, with Radio off in it (systems/radio.js
+  // press, ui/radiopicker.js; D 2026-12-18). Owner 2026-12-18: picking a station had taken MORE,
+  // PHONE, Radio and a station (four taps); now MORE, RADIO and the station. The fan holds 6: in a car or boat at
   // most SWAP, RELOAD, MAP, RADIO and RESPAWN show (VIEW has its own slot).
   addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
@@ -938,12 +938,12 @@ export function createTouchControls(root, input, opts = {}) {
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
-  // Compact (the reworked menu preview, settings.newMenu): MAP and RESPAWN leave the fan. The minimap
+  // Compact (the reworked menu, settings.newMenu, on unless switched off): MAP and RESPAWN leave the fan. The minimap
   // opens the map (tap, tap again) and Respawn is in the pause menu's You column.
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map', visible: () => !compact });
   // RADIO takes the cell PHONE had (owner 2026-12-18: the phone is gone; its jobs are the pause
   // menu's Jobs tile, its camera is photo mode), so MAP and RESPAWN keep their cells in a car or boat.
-  addAction({ id: 'radio', label: 'Radio: next station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
+  addAction({ id: 'radio', label: 'Radio: choose a station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn', visible: () => !compact });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;
@@ -1173,7 +1173,7 @@ export function createTouchControls(root, input, opts = {}) {
     },
     // A save that has never driven: GAS glows until it is first pressed.
     setGasHint(on) { gasBtn.classList.toggle('rw-gas-hint', !!on); },
-    // The reworked menu preview (settings.newMenu): MAP and RESPAWN leave the MORE fan.
+    // The reworked menu (settings.newMenu, default on): MAP and RESPAWN leave the MORE fan.
     setCompact(v) {
       const c = v === true;
       if (c === compact) return compact;

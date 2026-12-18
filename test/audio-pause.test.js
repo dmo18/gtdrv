@@ -177,3 +177,16 @@ test('?audio=interactive asks for the smallest output buffer; balanced stays the
   assert.equal(latencyHintFor('?corner=grip&audio=interactive'), 'interactive');
   assert.equal(latencyHintFor('?audio=interactiveX'), 'balanced');
 });
+
+test('Android asks for a 50 ms output buffer (D: "sounds lock up and chop"); ?audio=balanced and interactive still override', async () => {
+  const { latencyHintFor, ANDROID_LATENCY } = await import('../src/systems/audio.js');
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const desktop = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+  // Chrome on Android makes 'balanced' a 20 ms buffer: ask for more than twice that
+  assert.ok(ANDROID_LATENCY >= 0.04 && ANDROID_LATENCY <= 0.08, String(ANDROID_LATENCY));
+  assert.equal(latencyHintFor('', android), ANDROID_LATENCY);
+  assert.equal(latencyHintFor('?audio=balanced', android), 'balanced');
+  assert.equal(latencyHintFor('?audio=interactive', android), 'interactive');
+  assert.equal(latencyHintFor('', desktop), 'balanced');
+  assert.equal(latencyHintFor('?audio=balanced'), 'balanced');
+});
