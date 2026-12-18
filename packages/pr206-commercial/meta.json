@@ -3,11 +3,11 @@
   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209)",
   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
   "ref": "claude/vehicle-v6-commercial-1797539158",
-  "sha": "12cc97e215ddf51614bb6211f762d186fb1b6425",
-  "runId": "50205163192",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
-  "artifactId": "17186388571",
+  "sha": "55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e",
+  "runId": "50319203996",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50319203996",
+  "artifactId": "17238046731",
   "artifactName": "vehicle-review-pr206-commercial",
-  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
-  "createdAt": "2026-12-18T02:22:38Z"
+  "pipelineSha": "f7cb41d8971f64845b45af0dc2710a597e5e1e09",
+  "createdAt": "2026-12-18T14:59:03Z"
 }

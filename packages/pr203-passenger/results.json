@@ -1,9 +1,9 @@
 {
  "label": "pr203-passenger",
  "kind": "car",
- "createdAt": "2026-12-18T03:09:54.381Z",
+ "createdAt": "2026-12-18T15:55:21.740Z",
  "ref": "claude/vehicle-v6-cars-ssm",
- "sha": "95137fa669c3c14536a750128364550208d9772e",
+ "sha": "f4fc5a97ea43b5cf97c4ae83b11a4edf6c5bc2cc",
  "generator": "Vehicle Lab V6 (scripts/vehicle-lab-v6)",
  "scenes": [
   "studio-fq",
@@ -37,15 +37,15 @@
    "about": "Brigham (the everyday full-size sedan, spec 'sedan'; the taxi and police share its body in production): a conservative three-box sedan on the Baywood Grand chassis. More upright glass, a squared roof, a notched trunk, a tall chrome grille b",
    "build": {
     "tris": {
-     "body": 13900,
+     "body": 13952,
      "glass": 124,
      "lamps": 616,
      "wheel": 3104
     },
-    "total": 17744,
+    "total": 17796,
     "checks": {
      "body": {
-      "tris": 13900,
+      "tris": 13952,
       "flipped": 0,
       "nan": 0
      },
@@ -68,7 +68,7 @@
    },
    "bytes": {
     "production": 303488,
-    "candidate": 146705
+    "candidate": 153754
    },
    "gates": {
     "verdict": "visual-review",
@@ -79,8 +79,8 @@
      "wheels: design keeps the production wheel"
     ],
     "metrics": {
-     "length": 5.161,
-     "width": 2.06,
+     "length": 5.16,
+     "width": 1.97,
      "height": 1.47,
      "spec": [
       5.1,
@@ -93,9 +93,9 @@
      "wr_h": 0.238,
      "clear": 0.195,
      "gh_h": 0.272,
-     "paint": 0.286,
-     "flat": 0.056,
-     "sideGlass_m2": 1.094,
+     "paint": 0.289,
+     "flat": 0.052,
+     "sideGlass_m2": 1.046,
      "archGap": 0.055,
      "floating": 0
     }
@@ -122,7 +122,7 @@
      ]
     },
     "candidate": {
-     "tris": 27662,
+     "tris": 27715,
      "draws": 5,
      "materials": [
       "MeshPhysicalMaterial",
@@ -134,17 +134,20 @@
      "size": [
       5.161,
       1.47,
-      2.06
+      1.97
      ]
     }
    },
+   "missing": [
+    "production:studio-fq"
+   ],
    "framing": {
     "production:studio-fq": {
      "ndc": [
-      -0.745,
-      0.749,
-      -0.894,
-      0.939
+      -0.749,
+      0.752,
+      -0.909,
+      0.94
      ],
      "aspect": 2.221,
      "fov": 30,
@@ -152,10 +155,10 @@
     },
     "production:studio-rq": {
      "ndc": [
-      -0.742,
-      0.746,
-      -0.885,
-      0.938
+      -0.744,
+      0.751,
+      -0.901,
+      0.939
      ],
      "aspect": 2.221,
      "fov": 30,
@@ -163,10 +166,10 @@
     },
     "production:studio-side": {
      "ndc": [
-      -0.921,
-      0.928,
-      -0.571,
-      0.576
+      -0.929,
+      0.936,
+      -0.577,
+      0.579
      ],
      "aspect": 2.221,
      "fov": 26,
@@ -196,10 +199,10 @@
     },
     "production:day-fq": {
      "ndc": [
-      -0.685,
-      0.687,
-      -0.822,
-      0.937
+      -0.69,
+      0.691,
+      -0.842,
+      0.939
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -207,10 +210,10 @@
     },
     "production:day-rq": {
      "ndc": [
-      -0.68,
-      0.686,
-      -0.814,
-      0.936
+      -0.683,
+      0.692,
+      -0.834,
+      0.938
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -218,10 +221,10 @@
     },
     "production:day-side": {
      "ndc": [
-      -0.919,
-      0.926,
-      -0.566,
-      0.573
+      -0.928,
+      0.935,
+      -0.574,
+      0.576
      ],
      "aspect": 2.221,
      "fov": 30,
@@ -273,10 +276,10 @@
     },
     "production:sunset-fq": {
      "ndc": [
-      -0.685,
-      0.687,
-      -0.822,
-      0.937
+      -0.69,
+      0.691,
+      -0.842,
+      0.939
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -284,10 +287,10 @@
     },
     "production:sunset-rq": {
      "ndc": [
-      -0.68,
-      0.686,
-      -0.814,
-      0.936
+      -0.683,
+      0.692,
+      -0.834,
+      0.938
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -306,10 +309,10 @@
     },
     "production:night-fq": {
      "ndc": [
-      -0.685,
-      0.687,
-      -0.822,
-      0.937
+      -0.69,
+      0.691,
+      -0.842,
+      0.939
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -317,10 +320,10 @@
     },
     "production:night-rq": {
      "ndc": [
-      -0.68,
-      0.686,
-      -0.814,
-      0.936
+      -0.683,
+      0.692,
+      -0.834,
+      0.938
      ],
      "aspect": 2.221,
      "fov": 34,
@@ -339,8 +342,8 @@
     },
     "candidate:studio-fq": {
      "ndc": [
-      -0.765,
-      0.763,
+      -0.757,
+      0.755,
       -0.916,
       0.935
      ],
@@ -350,8 +353,8 @@
     },
     "candidate:studio-rq": {
      "ndc": [
-      -0.765,
-      0.764,
+      -0.757,
+      0.757,
       -0.918,
       0.936
      ],
@@ -372,8 +375,8 @@
     },
     "candidate:studio-front": {
      "ndc": [
-      -0.582,
-      0.582,
+      -0.556,
+      0.556,
       -0.938,
       0.826
      ],
@@ -383,8 +386,8 @@
     },
     "candidate:studio-rear": {
      "ndc": [
-      -0.583,
-      0.583,
+      -0.557,
+      0.557,
       -0.94,
       0.826
      ],
@@ -394,9 +397,9 @@
     },
     "candidate:day-fq": {
      "ndc": [
-      -0.703,
-      0.7,
-      -0.844,
+      -0.698,
+      0.694,
+      -0.849,
       0.935
      ],
      "aspect": 2.221,
@@ -405,9 +408,9 @@
     },
     "candidate:day-rq": {
      "ndc": [
-      -0.701,
-      0.703,
-      -0.846,
+      -0.696,
+      0.697,
+      -0.851,
       0.936
      ],
      "aspect": 2.221,
@@ -427,8 +430,8 @@
     },
     "candidate:day-front": {
      "ndc": [
-      -0.568,
-      0.568,
+      -0.543,
+      0.543,
       -0.938,
       0.767
      ],
@@ -438,8 +441,8 @@
     },
     "candidate:day-rear": {
      "ndc": [
-      -0.569,
-      0.569,
+      -0.544,
+      0.544,
       -0.94,
       0.768
      ],
@@ -449,8 +452,8 @@
     },
     "candidate:day-drive": {
      "ndc": [
-      -0.145,
-      0.145,
+      -0.138,
+      0.138,
       -0.615,
       0.01
      ],
@@ -460,8 +463,8 @@
     },
     "candidate:day-medium": {
      "ndc": [
-      -0.187,
-      0.161,
+      -0.182,
+      0.156,
       -0.242,
       0.198
      ],
@@ -471,9 +474,9 @@
     },
     "candidate:sunset-fq": {
      "ndc": [
-      -0.703,
-      0.7,
-      -0.844,
+      -0.698,
+      0.694,
+      -0.849,
       0.935
      ],
      "aspect": 2.221,
@@ -482,9 +485,9 @@
     },
     "candidate:sunset-rq": {
      "ndc": [
-      -0.701,
-      0.703,
-      -0.846,
+      -0.696,
+      0.697,
+      -0.851,
       0.936
      ],
      "aspect": 2.221,
@@ -493,8 +496,8 @@
     },
     "candidate:sunset-drive": {
      "ndc": [
-      -0.145,
-      0.145,
+      -0.138,
+      0.138,
       -0.615,
       0.01
      ],
@@ -504,9 +507,9 @@
     },
     "candidate:night-fq": {
      "ndc": [
-      -0.703,
-      0.7,
-      -0.844,
+      -0.698,
+      0.694,
+      -0.849,
       0.935
      ],
      "aspect": 2.221,
@@ -515,9 +518,9 @@
     },
     "candidate:night-rq": {
      "ndc": [
-      -0.701,
-      0.703,
-      -0.846,
+      -0.696,
+      0.697,
+      -0.851,
       0.936
      ],
      "aspect": 2.221,
@@ -526,8 +529,8 @@
     },
     "candidate:night-drive": {
      "ndc": [
-      -0.145,
-      0.145,
+      -0.138,
+      0.138,
       -0.615,
       0.01
      ],
@@ -542,20 +545,20 @@
      "text": "category gate: wheels: design keeps the production wheel"
     },
     {
-     "level": "flag",
-     "text": "width 2.06 m against production 1.92 m (+7%): identity and the collision box follow production"
+     "level": "defect",
+     "text": "shots missing after a retry (renderer stall): production:studio-fq"
     }
    ],
    "box": {
     "min": [
      -2.5920000076293945,
      0.023015623912215233,
-     -1.0299999713897705
+     -0.9850000143051147
     ],
     "max": [
      2.573499917984009,
      1.4728749990463257,
-     1.0299999713897705
+     0.9850000143051147
     ],
     "m": [
      -0.19444155344934932,

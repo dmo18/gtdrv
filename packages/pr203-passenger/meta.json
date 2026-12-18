@@ -3,11 +3,11 @@
   "source": "PR 203, V6 round 2 passenger cars (supersedes PR 194)",
   "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
   "ref": "claude/vehicle-v6-cars-ssm",
-  "sha": "95137fa669c3c14536a750128364550208d9772e",
-  "runId": "50205163192",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
-  "artifactId": "17188999427",
+  "sha": "f4fc5a97ea43b5cf97c4ae83b11a4edf6c5bc2cc",
+  "runId": "50319203996",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50319203996",
+  "artifactId": "17240744451",
   "artifactName": "vehicle-review-pr203-passenger",
-  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
-  "createdAt": "2026-12-18T03:10:01Z"
+  "pipelineSha": "f7cb41d8971f64845b45af0dc2710a597e5e1e09",
+  "createdAt": "2026-12-18T15:55:30Z"
 }

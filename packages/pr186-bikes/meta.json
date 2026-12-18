@@ -3,11 +3,11 @@
   "source": "PR 186, Craft Lab V6 shortlisted motorcycles",
   "baseline": "the game's own code-built bikes (render/bikemesh.js)",
   "ref": "claude/project-thread-d3n5bw",
-  "sha": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
-  "runId": "50205163192",
-  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50205163192",
-  "artifactId": "17190569524",
+  "sha": "5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1",
+  "runId": "50319203996",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50319203996",
+  "artifactId": "17242323707",
   "artifactName": "vehicle-review-pr186-bikes",
-  "pipelineSha": "821005c35c3d815713def2c81dba8daaee48be00",
-  "createdAt": "2026-12-18T03:17:36Z"
+  "pipelineSha": "f7cb41d8971f64845b45af0dc2710a597e5e1e09",
+  "createdAt": "2026-12-18T16:06:24Z"
 }

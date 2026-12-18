@@ -1,9 +1,9 @@
 {
  "label": "pr186-bikes",
  "kind": "craft",
- "createdAt": "2026-12-18T03:17:34.419Z",
+ "createdAt": "2026-12-18T16:06:22.265Z",
  "ref": "claude/project-thread-d3n5bw",
- "sha": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
+ "sha": "5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1",
  "generator": "Craft Lab V6 (scripts/craft-lab-v6)",
  "scenes": [
   "studio-fq",
@@ -56,7 +56,7 @@
    },
    "bytes": {
     "production": null,
-    "candidate": 62002
+    "candidate": 72319
    },
    "drawn": {
     "production": {
@@ -76,7 +76,7 @@
      ]
     },
     "candidate": {
-     "tris": 10465,
+     "tris": 12505,
      "draws": 5,
      "materials": [
       "MeshPhysicalMaterial",
@@ -493,7 +493,7 @@
    "auto": [
     {
      "level": "flag",
-     "text": "draws 10465 triangles at the hero level, 4.14x production (2528)"
+     "text": "draws 12505 triangles at the hero level, 4.95x production (2528)"
     }
    ],
    "box": {
@@ -535,7 +535,7 @@
    "craftKind": "bike",
    "about": "",
    "build": {
-    "total": 5610,
+    "total": 5958,
     "fit": [
      1.024,
      0.995,
@@ -555,7 +555,7 @@
    },
    "bytes": {
     "production": null,
-    "candidate": 37986
+    "candidate": 51586
    },
    "drawn": {
     "production": {
@@ -575,7 +575,7 @@
      ]
     },
     "candidate": {
-     "tris": 6634,
+     "tris": 9458,
      "draws": 5,
      "materials": [
       "MeshPhysicalMaterial",
@@ -913,10 +913,10 @@
     },
     "candidate:day-medium": {
      "ndc": [
-      -0.057,
-      0.053,
-      -0.124,
-      0.113
+      -0.056,
+      0.05,
+      -0.129,
+      0.088
      ],
      "aspect": 2.221,
      "fov": 16,
@@ -992,7 +992,7 @@
    "auto": [
     {
      "level": "flag",
-     "text": "draws 6634 triangles at the hero level, 2.48x production (2672)"
+     "text": "draws 9458 triangles at the hero level, 3.54x production (2672)"
     }
    ],
    "box": {

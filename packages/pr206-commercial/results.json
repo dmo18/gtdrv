@@ -1,9 +1,9 @@
 {
  "label": "pr206-commercial",
  "kind": "car",
- "createdAt": "2026-12-18T02:22:33.408Z",
+ "createdAt": "2026-12-18T14:58:59.963Z",
  "ref": "claude/vehicle-v6-commercial-1797539158",
- "sha": "12cc97e215ddf51614bb6211f762d186fb1b6425",
+ "sha": "55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e",
  "generator": "Vehicle Lab V6 (scripts/vehicle-lab-v6)",
  "scenes": [
   "studio-fq",
@@ -68,7 +68,7 @@
    },
    "bytes": {
     "production": 203683,
-    "candidate": 55096
+    "candidate": 54555
    },
    "gates": {
     "verdict": "visual-review",
@@ -91,8 +91,8 @@
      "wr_h": 0.181,
      "clear": 0.2,
      "gh_h": 0.362,
-     "paint": 0.434,
-     "flat": 0.147,
+     "paint": 0.431,
+     "flat": 0.154,
      "sideGlass_m2": 0.496,
      "wheelR": 0.38,
      "floating": 0
