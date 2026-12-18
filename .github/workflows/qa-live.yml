@@ -40,7 +40,11 @@ jobs:
       matrix:
         part:
           - { name: probes, args: '--seeds=none --probes=first60,vehicle,cockpit,hud,region' }
-          - { name: touch, args: '--seeds=none --probes=touch' }
+          # The touch lab takes about 20 min per phone size on a runner, so
+          # the six sizes are split in three parts to fit the job limit.
+          - { name: touch-small, args: '--seeds=none --probes=touch --touch-sizes=568x320,640x360' }
+          - { name: touch-mid, args: '--seeds=none --probes=touch --touch-sizes=740x360,844x390' }
+          - { name: touch-large, args: '--seeds=none --probes=touch --touch-sizes=915x412,960x432' }
           - { name: mixed, args: '--suite=mixed --probes=none' }
           - { name: chaos, args: '--suite=chaos --probes=none' }
     steps:
