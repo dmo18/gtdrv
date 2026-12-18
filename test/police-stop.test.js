@@ -21,16 +21,22 @@ const OUT_S = 8; // s from getting out until officers are out of their car
 const SEEDS = [4, 5, 6];
 
 for (const mode of ['car', 'foot', 'run']) {
-  test(`stopped ${mode === 'car' ? 'at the wheel' : mode === 'foot' ? 'on foot' : 'on foot, running off'} at 1, 2 and 3 stars: the police close in and make the catch`, () => {
-    for (const level of [1, 2, 3]) {
+  test(`stopped ${mode === 'car' ? 'at the wheel' : mode === 'foot' ? 'on foot' : 'on foot, running off'} at 1, 2 and 4 stars the police close in and make the catch (none at 3)`, () => {
+    for (const level of [1, 2, 3, 4]) {
       let stops = 0;
       for (const seed of SEEDS) {
-        const r = runStop({ region: 'south-beach', level, seed, foot: mode !== 'car', run: mode === 'run' ? 4 : 0, reach: REACH, recheck: true });
+        // At 4 stars the pack rides close: a longer drive finds a stop with a unit 15 to 60 m off.
+        const r = runStop({ region: 'south-beach', level, seed, foot: mode !== 'car', run: mode === 'run' ? 4 : 0, reach: REACH, recheck: true, driveS: level >= 4 ? 40 : 20 });
         if (!r.stopped) continue;
         stops++;
         const tag = `${mode} L${level} seed ${seed} (stopped ${r.dStop} m from the nearest unit)`;
         assert.ok(!r.starsLost, `${tag}: the stars ran out with the police on the player`);
-        const want = level >= 3 ? 'Busted' : 'Pulled over';
+        if (level === 3) {
+          // 3 stars: no catch (owner 2026-12-18: busts only at a really high level).
+          assert.equal(r.caught, '', `${tag}: caught at 3 stars`);
+          continue;
+        }
+        const want = level >= 4 ? 'Busted' : 'Pulled over';
         assert.equal(r.caught, want, `${tag}: no catch in 40 s, stars ${r.starsEnd}, closest ${r.minD} m`);
         assert.ok(r.caughtT <= CATCH_S, `${tag}: caught after ${r.caughtT} s`);
         // Caught on the step of the stop (a car right beside): nothing more to see.

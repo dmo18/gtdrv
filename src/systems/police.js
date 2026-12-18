@@ -38,9 +38,10 @@ import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
-  createHeat, resetHeat, updateHeat, updateCatch, bustFine, escapeReward, HEAVY_SPEEDING,
-  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R,
+  createHeat, resetHeat, updateHeat, updateCatch, escapeReward, HEAVY_SPEEDING,
+  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R, BAIL_POINTS, REPRIEVE, canPayBail,
 } from '../core/heat.js';
+import { createBustPrompt } from '../ui/bustprompt.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
@@ -1486,12 +1487,18 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   };
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
-  // Busted (3 stars and up, core/heat.js updateCatch): the card's lines and where the player is let go.
-  const BUST_CARD = { title: 'The police got you', medal: 'bronze', lines: ['Busted!', '', ''] };
+  // Busted (4 stars and up, core/heat.js updateCatch): the jail card's lines and where the player is let go.
+  const BUST_CARD = { title: 'The police got you', medal: 'bronze', lines: ['Busted! A night in jail.', '', ''] };
   const bustHome = { x: 0, z: 0, heading: 0, sx: NaN, sz: NaN, sh: 0, house: '' };
   const bustSpot = { x: 0, z: 0, ok: false };
   const bustStreet = { edge: -1, name: '', cross: '', d: 0, side: 1 };
-  const lastBust = { level: 0, fine: 0, moved: false, home: false, card: false, time: -1 };
+  // choice: 'pay' | 'jail' | 'fight' (the player's pick on the Busted prompt); fine: points paid.
+  const lastBust = { level: 0, fine: 0, moved: false, home: false, card: false, time: -1, choice: '' };
+  // The Busted prompt: open while the player chooses (the game is paused).
+  // Without a document (node tests), or with `autoBust` set, the choice is
+  // made at once: automation would otherwise sit paused behind the panel.
+  let bustOpen = false, bustPaused = false;
+  const bustPrompt = typeof document !== 'undefined' ? createBustPrompt(document, (c) => chooseBust(c)) : null;
   const trafficCtx = { time: 0, vehicles: game.vehicles };
   const chaseCtx = { collision: game.collision, vehicles: game.vehicles, time: 0 };
   const footTarget = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, y: 0, spec: null };
@@ -2116,15 +2123,75 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     return true;
   }
 
-  // Busted: a small fine by the wallet's own rule (never more than the
-  // player has), the stars clear, a card (or a line when no card can show),
-  // and the player is let go. A mission in progress takes its retry path
-  // on the 'busted' event.
+  // Caught at 4 stars and up: the player chooses (core/heat.js BAIL_POINTS).
+  // With a panel, the game pauses until a button is pressed; else the
+  // automatic choice (sys.autoBust, 'jail' when unset) is taken now.
+  function caughtArrest() {
+    heat.bust = 0;
+    const auto = sys.autoBust;
+    if (!auto && bustPrompt) {
+      const wal = game.wallet;
+      bustPrompt.show(BAIL_POINTS, wal ? wal.balance : 0);
+      if (bustPrompt.isOpen()) {
+        bustOpen = true;
+        bustPaused = !game.paused;
+        game.paused = true;
+        if (ev && ev.emit) ev.emit('bustChoice', heat.level);
+        return;
+      }
+    }
+    bustOpen = true;
+    if (!chooseBust(auto || 'jail')) chooseBust('jail'); // can't pay: jail
+  }
+  // The player's pick. Returns true when it was taken.
+  function chooseBust(choice) {
+    if (!bustOpen) return false;
+    if (choice === 'pay' && !(game.wallet && canPayBail(game.wallet.balance))) return false;
+    if (choice !== 'pay' && choice !== 'jail' && choice !== 'fight') return false;
+    bustOpen = false;
+    if (bustPrompt && bustPrompt.isOpen()) bustPrompt.hide();
+    if (bustPaused) game.paused = false;
+    bustPaused = false;
+    if (choice === 'pay') payOff();
+    else if (choice === 'fight') fightOn();
+    else arrest(ev);
+    return true;
+  }
+  // Paid off: the points go, the stars clear, the player stays put with the
+  // car, and a mission in progress carries on (no 'busted' event).
+  function payOff() {
+    const level = heat.level;
+    if (!game.wallet.spendPoints(BAIL_POINTS, 'Police payoff')) { arrest(ev); return; }
+    resetHeat(heat, 6);
+    endChase();
+    if (game.hud && game.hud.toast) game.hud.toast('Paid ' + BAIL_POINTS + ' points. Stars cleared.', 3, 'police');
+    noteBust(level, BAIL_POINTS, false, false, 'pay');
+    if (ev && ev.emit) {
+      ev.emit('policePaid', BAIL_POINTS);
+      ev.emit('policeBusted', lastBust);
+      ev.emit('progress');
+    }
+  }
+  // Keep fighting: the stars stay and the meter cannot fill for REPRIEVE s.
+  function fightOn() {
+    heat.bust = 0;
+    heat.reprieve = REPRIEVE;
+    bustPeak = 0;
+    if (game.hud && game.hud.toast) game.hud.toast('Break free! Get moving!', 2.5, 'police');
+    noteBust(heat.level, 0, false, false, 'fight');
+    if (ev && ev.emit) ev.emit('policeBusted', lastBust);
+  }
+  function noteBust(level, fine, moved, card, choice) {
+    lastBust.level = level; lastBust.fine = fine; lastBust.moved = moved; lastBust.card = card;
+    lastBust.time = game.time || 0; lastBust.choice = choice;
+  }
+
+  // Jail: free, the old reset. The stars clear, a card (or a line when no
+  // card can show), and the player is let go nearby. A mission in progress
+  // takes its retry path on the 'busted' event.
   function arrest(ev) {
     const level = heat.level;
-    const wal = game.wallet;
-    let fine = wal && wal.spendPoints ? bustFine(level, wal.balance) : 0;
-    if (fine > 0 && !wal.spendPoints(fine, 'Fine')) fine = 0;
+    const fine = 0;
     resetHeat(heat, 6);
     if (ev && ev.emit) {
       ev.emit('fail', 'Busted');
@@ -2132,12 +2199,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     }
     endChase();
     const moved = releaseAfterBust();
-    const fineLine = fine > 0 ? 'Fine: ' + fine + ' points' : 'No fine this time';
-    BUST_CARD.lines[1] = fineLine;
-    BUST_CARD.lines[2] = moved ? (lastBust.home ? 'Stars cleared. Dropped off at home.' : 'Stars cleared. Dropped off down the road.') : 'Stars cleared.';
+    BUST_CARD.lines[1] = 'Stars cleared.';
+    BUST_CARD.lines[2] = moved ? (lastBust.home ? 'Let out at home.' : 'Let out down the road.') : '';
     const card = !!(game.story && game.story.showCard && game.story.showCard(BUST_CARD));
-    if (!card && game.hud && game.hud.toast) game.hud.toast('Busted! ' + fineLine + '.', 3, 'police');
-    lastBust.level = level; lastBust.fine = fine; lastBust.moved = moved; lastBust.card = card; lastBust.time = game.time || 0;
+    if (!card && game.hud && game.hud.toast) game.hud.toast('Busted! A night in jail.', 3, 'police');
+    noteBust(level, fine, moved, card, 'jail');
     if (ev && ev.emit) {
       ev.emit('policeBusted', lastBust);
       ev.emit('progress');
@@ -2548,7 +2614,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     pursuers: 0, // active pursuers last step (ground units, roadblock cars, helicopter, tank)
     violentAt: -1, // game.time of the last violence that raised heat (systems/tutorial.js never forgives it)
     hideout: null, // (x, z, speed) => line or '': a safehouse hides the player (systems/safehouses.js)
-    lastBust, // the last arrest: { level, fine, moved, home, card, time } (time -1: none yet)
+    lastBust, // the last arrest: { level, fine, moved, home, card, time, choice } (time -1: none yet)
+    // The Busted prompt: '' shows it; 'pay', 'jail' or 'fight' answers at once (automation).
+    autoBust: typeof navigator !== 'undefined' && navigator.webdriver ? 'jail' : '',
+    get bustOpen() { return bustOpen; },
+    chooseBust,
+    // While the prompt is open the game stays paused (the pause key cannot run it behind the panel).
+    always() {
+      if (bustOpen && bustPaused && !game.paused) game.paused = true;
+    },
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.police);
       warmer.step(game);
@@ -2764,7 +2838,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (ev && ev.emit) ev.emit('bustSlip', heat.level);
       }
       if (heat.bust <= 0 || caught) bustPeak = 0;
-      if (caught === BUST_ARREST) arrest(ev);
+      if (caught === BUST_ARREST) caughtArrest();
       else if (caught) {
         resetHeat(heat, 6);
         if (game.hud && game.hud.toast) game.hud.toast('Pulled over! Off with a warning.', 3);

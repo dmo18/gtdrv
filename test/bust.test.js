@@ -1,10 +1,11 @@
 // A chase that catches the player ends (docs/PLAYTEST.md 2): stopped beside
 // a police car, or cornered (stopped in a car with two police units within
-// CORNER_DIST m, holding fire), at any star level. 1 or 2 stars: pulled over
-// with a warning, as before. 3 stars and up: busted: a small fine by the
-// wallet's rule (never below zero), the stars clear, a card, the player is
-// let go nearby (home only when it is close, never back across the map), and a
-// story mission takes its retry path.
+// CORNER_DIST m, holding fire). 1 or 2 stars: pulled over with a warning, as
+// before. 3 stars: no catch. 4 stars and up: busted, and the player picks
+// (owner 2026-12-18): pay BAIL_POINTS (stars cleared, nothing else lost),
+// jail (free: the stars clear, a card, the player is let go nearby, home only
+// when it is close, never back across the map, and a story mission takes its
+// retry path), or keep fighting (REPRIEVE s before the meter can fill again).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateCity } from '../src/world/citygen.js';
@@ -17,7 +18,7 @@ import { defaultWallet, balance, spend } from '../src/core/wallet.js';
 import {
   createHeat, updateBust, updateCatch, bustFine, FINE_PER_LEVEL, MAX_HEAT,
   CORNER_TIME, CORNER_DIST, CORNER_UNITS, ARREST_FROM, BUST_NONE, BUST_WARNING, BUST_ARREST,
-  BUST_TIME, FOOT_BUST_TIME, BUST_DRAIN, CHASE_GRACE,
+  BUST_TIME, FOOT_BUST_TIME, BUST_DRAIN, CHASE_GRACE, WARN_UNTIL, BAIL_POINTS, REPRIEVE,
 } from '../src/core/heat.js';
 import { createPolice } from '../src/systems/police.js';
 import { HOME_NEAR } from '../src/core/respawn.js';
@@ -45,10 +46,20 @@ function catchTime(level, facts, seconds = 10) {
   return { t: Infinity, r: BUST_NONE };
 }
 
-test('catch rule: stopped beside a police car fills the bust meter in BUST_TIME s; a warning at 1 and 2 stars, an arrest from 3', () => {
-  assert.equal(ARREST_FROM, 3);
+// No catch between a warning and an arrest (3 stars).
+const noCatch = (level) => level > WARN_UNTIL && level < ARREST_FROM;
+
+test('catch rule: stopped beside a police car fills the bust meter in BUST_TIME s; a warning at 1 and 2 stars, nothing at 3, an arrest from 4', () => {
+  assert.equal(WARN_UNTIL, 2);
+  assert.equal(ARREST_FROM, 4);
   assert.ok(BUST_TIME >= 4, 'time to see the meter and get moving');
   for (let level = 1; level <= MAX_HEAT; level++) {
+    if (noCatch(level)) {
+      assert.equal(catchTime(level, { copDist: 4 }, 30).r, BUST_NONE, `level ${level}: no catch beside a car`);
+      assert.equal(catchTime(level, { copDist: 4, onFoot: true, inCar: false }, 30).r, BUST_NONE, `level ${level}: none on foot`);
+      assert.equal(catchTime(level, { copDist: 14, units: 4 }, 30).r, BUST_NONE, `level ${level}: none cornered`);
+      continue;
+    }
     const want = level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING;
     const close = catchTime(level, { copDist: 4 });
     assert.ok(Math.abs(close.t - BUST_TIME) < 0.05 && close.r === want, `level ${level}: ${close.t} ${close.r}`);
@@ -69,7 +80,7 @@ test('catch rule: stopped beside a police car fills the bust meter in BUST_TIME 
 test('catch rule: never in the first CHASE_GRACE s of a chase; the meter drains while the player gets free', () => {
   assert.ok(CHASE_GRACE >= 5);
   const heat = createHeat();
-  heat.level = 3;
+  heat.level = 4;
   const f = { playerSpeed: 0, copDist: 4, onFoot: false, inCar: true, units: 3, fighting: false };
   for (let k = 0; k < Math.round((CHASE_GRACE - 0.1) / DT); k++) {
     heat.chase += DT;
@@ -92,6 +103,7 @@ test('catch rule: cornered at every star level, after CORNER_TIME, only stopped,
   assert.ok(CORNER_DIST >= 15, 'officers stand 14 m off at 3 stars and up');
   assert.equal(CORNER_UNITS, 2);
   for (let level = 1; level <= MAX_HEAT; level++) {
+    if (noCatch(level)) continue;
     const c = catchTime(level, { copDist: 14, units: CORNER_UNITS });
     assert.ok(Math.abs(c.t - CORNER_TIME) < 0.05, `level ${level}: cornered after ${c.t} s`);
     assert.equal(c.r, level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING);
@@ -103,7 +115,7 @@ test('catch rule: cornered at every star level, after CORNER_TIME, only stopped,
   }
   // Moving off in time drains the meter rather than clearing it.
   const heat = createHeat();
-  heat.level = 3;
+  heat.level = 4;
   heat.chase = CHASE_GRACE;
   const f = { playerSpeed: 0, copDist: 14, onFoot: false, inCar: true, units: 3, fighting: false };
   for (let k = 0; k < Math.round((CORNER_TIME - 0.5) / DT); k++) assert.equal(updateCatch(heat, DT, f), BUST_NONE);
@@ -115,6 +127,19 @@ test('catch rule: cornered at every star level, after CORNER_TIME, only stopped,
   assert.equal(heat.bust, 0);
   f.playerSpeed = 0;
   for (let k = 0; k < Math.round((CORNER_TIME - 0.5) / DT); k++) assert.equal(updateCatch(heat, DT, f), BUST_NONE);
+});
+
+test('catch rule: no fill during a reprieve ("keep fighting"), then the meter works again', () => {
+  assert.ok(REPRIEVE >= 8, 'time to break free');
+  const heat = createHeat();
+  heat.level = 5;
+  heat.chase = CHASE_GRACE;
+  heat.reprieve = REPRIEVE;
+  const f = { playerSpeed: 0, copDist: 4, onFoot: false, inCar: true, units: 3, fighting: false };
+  let k = 1;
+  for (; k < 60 * 60; k++) if (updateCatch(heat, DT, f) !== BUST_NONE) break;
+  assert.ok(Math.abs(k * DT - (REPRIEVE + BUST_TIME)) < 0.1, String(k * DT));
+  assert.equal(heat.reprieve, 0);
 });
 
 test('fine: FINE_PER_LEVEL a star, never more than the balance', () => {
@@ -187,8 +212,8 @@ function corner(game, sys, level, dist, seconds, each) {
   return Infinity;
 }
 
-test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let go at home, the chase over', () => {
-  for (const level of [3, 4, 5]) {
+test('system: cornered at 4 and 5 stars, jail: free, stars cleared, let go at home, the chase over', () => {
+  for (const level of [4, 5]) {
     const game = fakeGame();
     const sys = createPolice(game);
     const got = { fail: [], busted: 0, policeBusted: [] };
@@ -206,17 +231,17 @@ test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let g
     const t = corner(game, sys, level, 12, CORNER_TIME + 1);
     assert.ok(Math.abs(t - CORNER_TIME) < 0.1, `level ${level}: busted after ${t} s`);
     assert.equal(game.player.wanted, 0);
-    assert.equal(before - game.wallet.balance, level * FINE_PER_LEVEL, 'the fine');
+    assert.equal(before - game.wallet.balance, 0, 'jail is free');
     assert.deepEqual(got.fail, ['Busted']);
     assert.equal(got.busted, 1);
     assert.equal(got.policeBusted.length, 1);
-    assert.deepEqual({ ...got.policeBusted[0], time: 0 }, { level, fine: level * FINE_PER_LEVEL, moved: true, home: true, card: true, time: 0 });
+    assert.deepEqual({ ...got.policeBusted[0], time: 0 }, { level, fine: 0, moved: true, home: true, card: true, time: 0, choice: 'jail' });
     assert.equal(sys.lastBust.level, level);
     // The card (the result card's look), no second line as a toast.
     assert.equal(cards.length, 1);
-    assert.equal(cards[0].lines[0], 'Busted!');
-    assert.equal(cards[0].lines[1], `Fine: ${level * FINE_PER_LEVEL} points`);
-    assert.equal(cards[0].lines[2], 'Stars cleared. Dropped off at home.');
+    assert.equal(cards[0].lines[0], 'Busted! A night in jail.');
+    assert.equal(cards[0].lines[1], 'Stars cleared.');
+    assert.equal(cards[0].lines[2], 'Let out at home.');
     for (const l of [cards[0].title, ...cards[0].lines]) assert.ok(!/[\u2013\u2014]/.test(l) && l.length <= 40, l);
     assert.ok(!game.toasts.some((x) => x.startsWith('Busted')), 'no toast under the card');
     // Let go at home, in the same car, standing still.
@@ -227,7 +252,7 @@ test('system: cornered at 3, 4 and 5 stars is Busted: fine, stars cleared, let g
     // Every police car leaves.
     for (let k = 0; k < 300; k++) { game.time += DT; sys.fixedUpdate(DT); }
     assert.equal(sys.heat.level, 0, 'the stars stay cleared');
-    // (The helicopter, called in 6 s into three stars, flies off on its own.)
+    // (The helicopter, called in 6 s into four stars, flies off on its own.)
     assert.ok(game.vehicles.filter((v) => v.police && v.kind !== 'heli').every((v) => v.role === 'leave' && !v.siren), JSON.stringify(game.vehicles.filter((v) => v.police).map((v) => [v.kind, v.role, v.siren])));
   }
 });
@@ -253,7 +278,7 @@ test('system: busted far from home is let go nearby, never sent back to the star
   assert.ok(far.x < 1e9, 'a road node far from the start');
   pv.x = pv.px = far.x; pv.z = pv.pz = far.z;
   game.player.x = far.x; game.player.z = far.z;
-  const t = corner(game, sys, 3, 12, CORNER_TIME + 1);
+  const t = corner(game, sys, 4, 12, CORNER_TIME + 1);
   assert.ok(t < Infinity, 'busted');
   assert.ok(asked >= 1, 'home was considered');
   assert.equal(sys.lastBust.home, false, 'not taken home');
@@ -265,22 +290,68 @@ test('system: busted far from home is let go nearby, never sent back to the star
   assert.ok(pv.driver === 'player', 'still at the wheel');
 });
 
-test('system: the fine never takes the balance below zero; with no card the line is a toast', () => {
-  const game = fakeGame(100);
+test('system: busted with the choice to pay: BAIL_POINTS, stars cleared, no move, no mission fail', () => {
+  assert.equal(BAIL_POINTS, 150);
+  const game = fakeGame(1000);
   const sys = createPolice(game);
-  assert.equal(game.wallet.balance, 100);
+  sys.autoBust = 'pay';
+  const got = { fail: [], busted: 0, paid: [] };
+  game.events.on('fail', (r) => got.fail.push(r));
+  game.events.on('busted', () => { got.busted++; });
+  game.events.on('policePaid', (n) => got.paid.push(n));
+  game.homeSpot = () => { throw new Error('paying moves nobody'); };
+  const x0 = game.player.vehicle.x;
   const t = corner(game, sys, 5, 12, CORNER_TIME + 1);
   assert.ok(t < Infinity);
-  assert.equal(game.wallet.balance, 0, '100 points, a 300 point fine: 100 taken');
-  assert.equal(sys.lastBust.fine, 100);
-  assert.ok(game.toasts.includes('Busted! Fine: 100 points.'), game.toasts.join('|'));
+  assert.equal(game.wallet.balance, 1000 - BAIL_POINTS);
+  assert.deepEqual(got.paid, [BAIL_POINTS]);
+  assert.deepEqual(got.fail, [], 'a mission goes on');
+  assert.equal(got.busted, 0);
+  assert.equal(game.player.vehicle.x, x0);
+  assert.equal(sys.lastBust.choice, 'pay');
+  assert.equal(sys.lastBust.fine, BAIL_POINTS);
+  assert.ok(game.toasts.some((x) => x.startsWith('Paid 150 points')), game.toasts.join('|'));
+});
+
+test('system: too poor to pay goes to jail; with no card the line is a toast', () => {
+  const game = fakeGame(100);
+  const sys = createPolice(game);
+  sys.autoBust = 'pay';
+  const t = corner(game, sys, 5, 12, CORNER_TIME + 1);
+  assert.ok(t < Infinity, 'pay refused: jail instead');
+  assert.equal(sys.bustOpen, false);
+  assert.equal(game.wallet.balance, 100, 'jail takes no points');
+  assert.equal(sys.lastBust.choice, 'jail');
+  assert.ok(game.toasts.includes('Busted! A night in jail.'), game.toasts.join('|'));
   assert.equal(sys.lastBust.moved, false, 'no home and no respawn rule in this fake: the player stays, the police leave');
-  // Broke: busted again, nothing to take.
-  const t2 = corner(game, sys, 3, 12, CORNER_TIME + 1);
-  assert.ok(t2 < Infinity);
-  assert.equal(game.wallet.balance, 0);
-  assert.equal(sys.lastBust.fine, 0);
-  assert.ok(game.toasts.includes('Busted! No fine this time.'));
+  assert.equal(sys.chooseBust('jail'), false, 'nothing open');
+});
+
+test('system: keep fighting keeps the stars and holds the meter off for REPRIEVE s', () => {
+  const game = fakeGame();
+  const sys = createPolice(game);
+  sys.autoBust = 'fight';
+  const fails = [];
+  game.events.on('fail', (r) => fails.push(r));
+  const before = game.wallet.balance;
+  let fought = 0, at = -1;
+  game.events.on('policeBusted', (e) => { if (e.choice === 'fight') { fought++; if (at < 0) at = game.time; } });
+  const t = corner(game, sys, 4, 12, CORNER_TIME + REPRIEVE + CORNER_TIME + 1);
+  assert.equal(t, Infinity, 'the stars stay');
+  assert.equal(sys.heat.level, 4);
+  assert.equal(fought, 2, 'caught again only after the reprieve and a fresh fill');
+  assert.equal(game.wallet.balance, before);
+  assert.deepEqual(fails, []);
+});
+
+test('system: 3 stars, stopped and cornered, is no catch at all', () => {
+  const game = fakeGame();
+  const sys = createPolice(game);
+  let caught = 0;
+  game.events.on('busted', () => { caught++; });
+  game.events.on('policeBusted', () => { caught++; });
+  assert.equal(corner(game, sys, 3, 12, CORNER_TIME * 3), Infinity);
+  assert.equal(caught, 0);
 });
 
 test('system: cornered at 1 or 2 stars is the old warning, with no fine and no move', () => {
@@ -306,15 +377,15 @@ test('system: not cornered while driving, while shooting, or with the police far
   // Police cars 40 m off: never.
   let game = fakeGame();
   let sys = createPolice(game);
-  assert.equal(corner(game, sys, 3, 40, CORNER_TIME + 4), Infinity);
+  assert.equal(corner(game, sys, 4, 40, CORNER_TIME + 4), Infinity);
   // Shooting on: never; holding fire for CORNER_TIME: busted.
   game = fakeGame();
   sys = createPolice(game);
-  assert.equal(corner(game, sys, 3, 12, CORNER_TIME + 4, () => { sys.violentAt = game.time; }), Infinity);
+  assert.equal(corner(game, sys, 4, 12, CORNER_TIME + 4, () => { sys.violentAt = game.time; }), Infinity);
   // Shooting for 3 s, then holding fire: the meter starts CORNER_TIME after the last shot.
   game = fakeGame();
   sys = createPolice(game);
-  const t = corner(game, sys, 3, 12, 3 + 2 * CORNER_TIME + 2, (k) => { if (k * DT <= 3) sys.violentAt = game.time; });
+  const t = corner(game, sys, 4, 12, 3 + 2 * CORNER_TIME + 2, (k) => { if (k * DT <= 3) sys.violentAt = game.time; });
   assert.ok(Math.abs(t - (3 + 2 * CORNER_TIME)) < 0.2, String(t));
   // Driving (8 m/s): never.
   game = fakeGame();
@@ -375,7 +446,7 @@ test('mission: busted during a story mission is a miss with the line "Busted" an
   let busted = 0;
   pg.events.on('busted', () => { busted++; });
   const x0 = pg.player.vehicle.x;
-  assert.ok(corner(pg, sys, 3, 12, CORNER_TIME + 1) < Infinity);
+  assert.ok(corner(pg, sys, 4, 12, CORNER_TIME + 1) < Infinity);
   assert.equal(busted, 1);
   assert.equal(pg.player.vehicle.x, x0);
   assert.equal(sys.lastBust.moved, false);

@@ -1022,7 +1022,8 @@ function pageInstall(cfg) {
     if (!heat) return { skipped: 'no police' };
     if (g.story && g.story.active) return { skipped: 'in a mission' };
     if (g.story && g.story.closeResult) g.story.closeResult();
-    heat.level = 3; heat.points = 0; heat.grace = 0; heat.unseen = 0;
+    // 4 stars: busts only happen from 4 (core/heat.js ARREST_FROM); automation takes jail (police autoBust).
+    heat.level = 4; heat.points = 0; heat.grace = 0; heat.unseen = 0;
     const b0 = B.busted || 0, bal0 = g.wallet ? g.wallet.balance : 0, t0 = B.steps;
     let pts = B.routeVia(v.x, v.z, [pick(SB), pick(SB)]);
     if (pts.length < 8) pts = B.routeAhead(700);

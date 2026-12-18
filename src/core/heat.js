@@ -24,7 +24,14 @@ import { clamp } from './rng.js';
 export const MAX_HEAT = 5;
 export const HEAVY_SPEEDING = 6; // m/s over the town limit that counts
 export const COOLDOWN = [0, 9, 13, 18, 23, 28]; // seconds out of sight to escape, per level
-export const FINE_PER_LEVEL = 60; // points per star an arrest costs (3 stars and up; a warning at 1 or 2 stars is free)
+export const FINE_PER_LEVEL = 60; // legacy per-star fine (bustFine); arrests now offer BAIL_POINTS or jail instead
+// Busted (4 stars and up, 2026-12-18, owner: "getting busted and the whole
+// game resetting you is very annoying"): the player picks one of three.
+//   pay:   BAIL_POINTS points, stars cleared, stay where you are, a mission goes on
+//   jail:  free, the old reset (stars cleared, dropped off, mission failed)
+//   fight: the stars stay, the meter empties and cannot fill for REPRIEVE s
+export const BAIL_POINTS = 150;
+export const REPRIEVE = 12;
 export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 
 // What each level brings.
@@ -120,6 +127,7 @@ export function createHeat() {
     speedTime: 0,
     bust: 0, // 0..1 bust meter (HUD); full: caught
     chase: 0, // seconds since the stars came on
+    reprieve: 0, // seconds left in which the bust meter cannot fill ("keep fighting")
     escapedLevel: 0, // level of the last escape (for the reward)
   };
 }
@@ -134,6 +142,7 @@ export function resetHeat(heat, grace = 0) {
   heat.speedTime = 0;
   heat.bust = 0;
   heat.chase = 0;
+  heat.reprieve = 0;
   return heat;
 }
 
@@ -227,10 +236,12 @@ export function updateBust(heat, dt, facts) {
 //   on foot within BUST_DIST_FOOT m of a police car or officer: full in FOOT_BUST_TIME s
 // Anything else (driving off, backing out, running clear) drains it at
 // BUST_DRAIN a second, so a scrape that gets free keeps the chase going.
-// It never fills in the first CHASE_GRACE s of a chase.
+// It never fills in the first CHASE_GRACE s of a chase, nor while
+// heat.reprieve runs (the player chose to keep fighting).
 //   1 or 2 stars: BUST_WARNING ("Pulled over! Off with a warning.")
-//   3 stars and up: BUST_ARREST ("Busted": a small fine, stars cleared,
-//   dropped off nearby)
+//   3 stars: no catch at all; outrun them or fight
+//   4 stars and up: BUST_ARREST (the player picks: pay BAIL_POINTS, jail,
+//   or keep fighting; systems/police.js)
 // Giving up means holding fire too: while `fighting` (the player did
 // violence in the last CORNER_TIME s) cornering does not count.
 // facts: { playerSpeed, copDist, onFoot, inCar, units (police units within
@@ -238,7 +249,8 @@ export function updateBust(heat, dt, facts) {
 export const CORNER_TIME = 6;
 export const CORNER_DIST = 20;
 export const CORNER_UNITS = 2;
-export const ARREST_FROM = 3; // stars
+export const WARN_UNTIL = 2; // stars: a pull-over warning at this level and below
+export const ARREST_FROM = 4; // stars: an arrest from here up (owner 2026-12-18: only at a really high level)
 export const BUST_NONE = 0, BUST_WARNING = 1, BUST_ARREST = 2;
 export function updateCatch(heat, dt, facts) {
   if (heat.level <= 0 || !facts) {
@@ -246,9 +258,12 @@ export function updateCatch(heat, dt, facts) {
     return BUST_NONE;
   }
   if (!(dt > 0)) return BUST_NONE;
+  if (heat.reprieve > 0) heat.reprieve = Math.max(0, heat.reprieve - dt);
   const kind = heat.level >= ARREST_FROM ? BUST_ARREST : BUST_WARNING;
   let fill = 0;
-  if (facts.onFoot) {
+  if (heat.reprieve > 0 || (heat.level > WARN_UNTIL && heat.level < ARREST_FROM)) {
+    // no catch
+  } else if (facts.onFoot) {
     if (facts.copDist < BUST_DIST_FOOT) fill = 1 / FOOT_BUST_TIME;
   } else if (facts.inCar && Math.abs(facts.playerSpeed) < BUST_SPEED) {
     if (facts.copDist < BUST_DIST_CAR) fill = 1 / BUST_TIME;
@@ -263,6 +278,9 @@ export function updateCatch(heat, dt, facts) {
   } else if (fill <= 0) heat.bust = Math.max(0, heat.bust - dt * BUST_DRAIN);
   return BUST_NONE;
 }
+
+// Can the player pay their way out of an arrest?
+export const canPayBail = (money) => Number.isFinite(money) && money >= BAIL_POINTS;
 
 // The fine of an arrest: FINE_PER_LEVEL a star, never more than the player has.
 export function bustFine(level, money) {
