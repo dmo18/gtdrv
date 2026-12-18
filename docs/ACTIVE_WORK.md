@@ -10,13 +10,14 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.44** (`b20f002`) at 20:13 UTC (SWAP on the HUD).
+- Last verified live: **0.58.45** (`08e6292`) at 22:32 UTC (audio lock-up
+  fix, radio station picker, reworked pause menu default).
   release/last.json is written by the `record` job.
-- Publishing next: **0.58.45**: PR 244 audio lock-up and chop fix on
-  Android, PR 242 radio station picker with Off, PR 243 reworked pause menu
-  on by default (D approved 21:12 UTC card), PR 241 race audit drives with
-  traffic sense (lab script). test:ci 2605 pass, smoke ok.
-- Open: PR 231 (radio headroom) not merged, not in this bundle.
+- Publishing next: **0.58.46**: PR 245 Busted choice panel (pay 150, jail,
+  or keep fighting; busts only at 4 and 5 stars). test:ci on CI green; local
+  full run had one load-sensitive allocation test fail (rewards A3 finish),
+  passed 3 of 3 alone and on CI. Smoke ok. H1 budget perf test still noisy.
+- Open: PR 231 (radio headroom) not merged.
 - Cleanup (D item 5): PRs 126, 128, 129, 130, 132 closed (all commits already
   on default). Branches claude/render-perf-ab and -base still need deleting by
   D (proxy refuses branch deletes); ab's commits are in docs/archive.
@@ -26,7 +27,7 @@ owner.
   in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.46.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
