@@ -155,8 +155,10 @@ jobs:
           path: pinned-results/
           retention-days: 14
   late:
-    # What the heap keeps between 3000 and 7200 simulated s (the slow ~1 MB per 15 min after
-    # the caches warm, run 49799751825). Only when asked for by name.
+    # What the heap keeps between 3000 and 6000 simulated s (the slow ~1 MB per 15 min after
+    # the caches warm, run 49799751825). 6000, not 7200: a 7200 s soak is about 211 min on the
+    # runner and ran out of the job's time before its last snapshot (50219216455). Only when
+    # asked for by name.
     if: contains(format(',{0},', inputs.suites), ',late,')
     runs-on: ubuntu-latest
     timeout-minutes: 210
@@ -168,24 +170,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Two hour South Beach soak, snapshots at 3000 and 7200 s
+      - name: 100 minute South Beach soak, snapshots at 3000 and 6000 s
         env:
           SOAK_HEAP_DIR: heap-results
-          SOAK_CHECKPOINTS: '3000,7200'
+          SOAK_CHECKPOINTS: '3000,6000'
         run: |
           mkdir -p heap-results
           set -o pipefail
-          node scripts/soak.mjs 7200 120 | tee heap-results/soak.log
-      - name: Classes, 3000 to 7200 s
+          node scripts/soak.mjs 6000 120 | tee heap-results/soak.log
+      - name: Classes, 3000 to 6000 s
         if: always()
-        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results 3000 7200
-      - name: Retainers, 3000 to 7200 s
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results 3000 6000
+      - name: Retainers, 3000 to 6000 s
         if: always()
-        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 3000 7200
-      - name: Net growth by object shape, 3000 to 7200 s
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 3000 6000
+      - name: Net growth by object shape, 3000 to 6000 s
         if: always()
         continue-on-error: true
-        run: node --max-old-space-size=12000 scripts/play-lab/heap-shapes.mjs heap-results 3000 7200
+        run: node --max-old-space-size=12000 scripts/play-lab/heap-shapes.mjs heap-results 3000 6000
       - uses: actions/upload-artifact@v4
         if: always()
         with:
