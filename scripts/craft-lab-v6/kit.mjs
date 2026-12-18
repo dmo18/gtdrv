@@ -125,8 +125,8 @@ export function lathe(part, a, b, prof, m, seg = 12, { sx = 1, sy = 1, caps = tr
 /** A round bar along a polyline (handlebars, rails, frame tubes). */
 export function pipe(part, path, r, m, seg = 8) {
   for (let i = 0; i < path.length - 1; i++) lathe(part, path[i], path[i + 1], [[0, r], [1, r]], m, seg, { caps: false });
-  // Round joints.
-  for (const p of path) blob(part, p, [r, r, r], m, seg, 2, 4);
+  // Round joints at the bends only (ends are hidden in the parts they meet).
+  for (let i = 1; i < path.length - 1; i++) blob(part, path[i], [r, r, r], m, Math.max(4, seg - 2), 2, 3);
 }
 
 /** A superellipsoid at c with radii r and squareness pw (2 round .. 6 boxy). */
