@@ -1,0 +1,4412 @@
+{
+ "label": "pr203-passenger",
+ "kind": "car",
+ "createdAt": "2026-12-18T01:17:31.074Z",
+ "ref": "claude/vehicle-v6-cars-ssm",
+ "sha": "95137fa669c3c14536a750128364550208d9772e",
+ "generator": "Vehicle Lab V6 (scripts/vehicle-lab-v6)",
+ "scenes": [
+  "studio-fq",
+  "studio-rq",
+  "studio-side",
+  "studio-front",
+  "studio-rear",
+  "day-fq",
+  "day-rq",
+  "day-side",
+  "day-front",
+  "day-rear",
+  "day-drive",
+  "day-medium",
+  "sunset-fq",
+  "sunset-rq",
+  "sunset-drive",
+  "night-fq",
+  "night-rq",
+  "night-drive"
+ ],
+ "renderer": "SwiftShader in headless Chromium, 915x412 (phone landscape); not an Android GPU",
+ "errors": [],
+ "subjects": [
+  {
+   "id": "brigham",
+   "spec": "sedan",
+   "name": "Brigham",
+   "category": "sedan",
+   "color": 4886480,
+   "about": "Brigham (the everyday full-size sedan, spec 'sedan'; the taxi and police share its body in production): a conservative three-box sedan on the Baywood Grand chassis. More upright glass, a squared roof, a notched trunk, a tall chrome grille b",
+   "build": {
+    "tris": {
+     "body": 13900,
+     "glass": 124,
+     "lamps": 616,
+     "wheel": 3104
+    },
+    "total": 17744,
+    "checks": {
+     "body": {
+      "tris": 13900,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 124,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 616,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 3104,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 303488,
+    "candidate": 146705
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "sedan",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 5.161,
+     "width": 2.06,
+     "height": 1.47,
+     "spec": [
+      5.1,
+      1.85,
+      1.47
+     ],
+     "h_l": 0.285,
+     "wb_l": 0.572,
+     "ovf_l": 0.212,
+     "wr_h": 0.238,
+     "clear": 0.195,
+     "gh_h": 0.272,
+     "paint": 0.286,
+     "flat": 0.056,
+     "sideGlass_m2": 1.094,
+     "archGap": 0.055,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 41216,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      5.147,
+      1.473,
+      1.92
+     ]
+    },
+    "candidate": {
+     "tris": 27662,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      5.161,
+      1.47,
+      2.06
+     ]
+    }
+   },
+   "missing": [
+    "production:studio-fq"
+   ],
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.745,
+      0.749,
+      -0.894,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.742,
+      0.746,
+      -0.885,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.921,
+      0.928,
+      -0.571,
+      0.576
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.543,
+      0.543,
+      -0.94,
+      0.83
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.54,
+      0.54,
+      -0.933,
+      0.828
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.685,
+      0.687,
+      -0.822,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.68,
+      0.686,
+      -0.814,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.919,
+      0.926,
+      -0.566,
+      0.573
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.531,
+      0.531,
+      -0.94,
+      0.772
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.527,
+      0.527,
+      -0.932,
+      0.77
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.612,
+      0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.178,
+      0.153,
+      -0.242,
+      0.198
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.685,
+      0.687,
+      -0.822,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.68,
+      0.686,
+      -0.814,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.612,
+      0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.685,
+      0.687,
+      -0.822,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.68,
+      0.686,
+      -0.814,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.612,
+      0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.765,
+      0.763,
+      -0.916,
+      0.935
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.765,
+      0.764,
+      -0.918,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.94,
+      0.938,
+      -0.581,
+      0.578
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.582,
+      0.582,
+      -0.938,
+      0.826
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.583,
+      0.583,
+      -0.94,
+      0.826
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.703,
+      0.7,
+      -0.844,
+      0.935
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.701,
+      0.703,
+      -0.846,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.94,
+      0.938,
+      -0.578,
+      0.576
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.568,
+      0.568,
+      -0.938,
+      0.767
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.569,
+      0.569,
+      -0.94,
+      0.768
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.615,
+      0.01
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.187,
+      0.161,
+      -0.242,
+      0.198
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.703,
+      0.7,
+      -0.844,
+      0.935
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.701,
+      0.703,
+      -0.846,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.615,
+      0.01
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.703,
+      0.7,
+      -0.844,
+      0.935
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.701,
+      0.703,
+      -0.846,
+      0.936
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.615,
+      0.01
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    },
+    {
+     "level": "flag",
+     "text": "width 2.06 m against production 1.92 m (+7%): identity and the collision box follow production"
+    },
+    {
+     "level": "defect",
+     "text": "shots missing after a retry (renderer stall): production:studio-fq"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.5920000076293945,
+     0.023015623912215233,
+     -1.0299999713897705
+    ],
+    "max": [
+     2.573499917984009,
+     1.4728749990463257,
+     1.0299999713897705
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "kestrel",
+   "spec": "sports",
+   "name": "Kestrel",
+   "category": "sports",
+   "color": 15250959,
+   "about": "Kestrel (the everyday sports car, spec 'sports'): a low wide coupe. Long raked windshield, cabin set back, wide haunches, a fastback into a short tail with a full-width lamp bar and a lip spoiler, oval projector lamps.",
+   "build": {
+    "tris": {
+     "body": 14044,
+     "glass": 84,
+     "lamps": 600,
+     "wheel": 2924
+    },
+    "total": 17652,
+    "checks": {
+     "body": {
+      "tris": 14044,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 84,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 600,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 2924,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 326734,
+    "candidate": 151131
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "sports",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.565,
+     "width": 2,
+     "height": 1.21,
+     "spec": [
+      4.55,
+      1.93,
+      1.23
+     ],
+     "h_l": 0.265,
+     "wb_l": 0.596,
+     "ovf_l": 0.201,
+     "wr_h": 0.281,
+     "clear": 0.14,
+     "gh_h": 0.288,
+     "paint": 0.253,
+     "flat": 0.062,
+     "sideGlass_m2": 0.804,
+     "archGap": 0.05,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 42522,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.616,
+      1.233,
+      1.9
+     ]
+    },
+    "candidate": {
+     "tris": 27059,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.565,
+      1.21,
+      2
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.806,
+      0.808,
+      -0.906,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.808,
+      0.806,
+      -0.906,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.934,
+      0.934,
+      -0.524,
+      0.527
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.657,
+      0.657,
+      -0.94,
+      0.795
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.657,
+      0.657,
+      -0.94,
+      0.795
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.725,
+      0.723,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.723,
+      0.725,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.933,
+      0.933,
+      -0.521,
+      0.525
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.636,
+      0.636,
+      -0.94,
+      0.722
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.636,
+      0.636,
+      -0.94,
+      0.722
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.609,
+      -0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.173,
+      0.151,
+      -0.206,
+      0.167
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.725,
+      0.723,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.723,
+      0.725,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.609,
+      -0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.725,
+      0.723,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.723,
+      0.725,
+      -0.768,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.609,
+      -0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.813,
+      0.793,
+      -0.896,
+      0.898
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.804,
+      0.812,
+      -0.908,
+      0.898
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.931,
+      0.922,
+      -0.529,
+      0.508
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.668,
+      0.668,
+      -0.92,
+      0.755
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.673,
+      0.673,
+      -0.93,
+      0.757
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.732,
+      0.71,
+      -0.759,
+      0.899
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.72,
+      0.731,
+      -0.77,
+      0.9
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.931,
+      0.922,
+      -0.527,
+      0.505
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.646,
+      0.646,
+      -0.918,
+      0.684
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.651,
+      0.651,
+      -0.929,
+      0.686
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.605,
+      -0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.173,
+      0.152,
+      -0.204,
+      0.162
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.732,
+      0.71,
+      -0.759,
+      0.899
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.72,
+      0.731,
+      -0.77,
+      0.9
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.605,
+      -0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.732,
+      0.71,
+      -0.759,
+      0.899
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.72,
+      0.731,
+      -0.77,
+      0.9
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.605,
+      -0.011
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.315000057220459,
+     0.04878124222159386,
+     -1
+    ],
+    "max": [
+     2.3213162422180176,
+     1.2332500219345093,
+     1
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "redtail",
+   "spec": "muscle",
+   "name": "Redtail",
+   "category": "muscle",
+   "color": 10688033,
+   "about": "Redtail (the everyday muscle car, spec 'muscle'): a classic notchback muscle coupe. Long flat hood with a scoop, quad lamps in a chrome-framed grille, chrome window frames, a short upright back glass over a long deck with a ducktail and a f",
+   "build": {
+    "tris": {
+     "body": 15204,
+     "glass": 108,
+     "lamps": 816,
+     "wheel": 2924
+    },
+    "total": 19052,
+    "checks": {
+     "body": {
+      "tris": 15204,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 108,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 816,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 2924,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 286996,
+    "candidate": 160473
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "muscle",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.817,
+     "width": 2,
+     "height": 1.37,
+     "spec": [
+      4.8,
+      1.92,
+      1.38
+     ],
+     "h_l": 0.284,
+     "wb_l": 0.565,
+     "ovf_l": 0.218,
+     "wr_h": 0.263,
+     "clear": 0.16,
+     "gh_h": 0.306,
+     "paint": 0.281,
+     "flat": 0.08,
+     "sideGlass_m2": 1.175,
+     "archGap": 0.055,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 39169,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.85,
+      1.362,
+      1.904
+     ]
+    },
+    "candidate": {
+     "tris": 28459,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.817,
+      1.37,
+      2
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.769,
+      0.772,
+      -0.9,
+      0.927
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.771,
+      0.769,
+      -0.9,
+      0.927
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.931,
+      0.931,
+      -0.555,
+      0.553
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.589,
+      0.589,
+      -0.94,
+      0.808
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.589,
+      0.589,
+      -0.94,
+      0.808
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.93,
+      0.93,
+      -0.551,
+      0.55
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.573,
+      0.573,
+      -0.94,
+      0.745
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.573,
+      0.573,
+      -0.94,
+      0.745
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.142,
+      0.142,
+      -0.617,
+      0.002
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.174,
+      0.151,
+      -0.228,
+      0.181
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.142,
+      0.142,
+      -0.617,
+      0.002
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.702,
+      0.702,
+      -0.807,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.142,
+      0.142,
+      -0.617,
+      0.002
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.783,
+      0.783,
+      -0.918,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.783,
+      0.783,
+      -0.918,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.94,
+      0.94,
+      -0.562,
+      0.562
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.618,
+      0.618,
+      -0.94,
+      0.819
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.619,
+      0.619,
+      -0.94,
+      0.819
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.715,
+      0.713,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.713,
+      0.715,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.94,
+      0.94,
+      -0.56,
+      0.56
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.602,
+      0.602,
+      -0.94,
+      0.755
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.603,
+      0.603,
+      -0.94,
+      0.756
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.149,
+      0.149,
+      -0.617,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.178,
+      0.155,
+      -0.228,
+      0.183
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.715,
+      0.713,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.713,
+      0.715,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.149,
+      0.149,
+      -0.617,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.715,
+      0.713,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.713,
+      0.715,
+      -0.825,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.149,
+      0.149,
+      -0.617,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    },
+    {
+     "level": "flag",
+     "text": "width 2.00 m against production 1.90 m (+5%): identity and the collision box follow production"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.4252288341522217,
+     0.052546873688697815,
+     -1
+    ],
+    "max": [
+     2.424999952316284,
+     1.3698749542236328,
+     1
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "avenel",
+   "spec": "midsize",
+   "name": "Avenel",
+   "category": "sedan",
+   "color": 2792074,
+   "about": "Avenel (the midsize sedan, spec 'midsize'): a modern four-door with a fastback roof that flows into a short deck, slim lamps over a black grille, a full-width tail lamp bar, blacked-out window frames.",
+   "build": {
+    "tris": {
+     "body": 13276,
+     "glass": 124,
+     "lamps": 664,
+     "wheel": 2984
+    },
+    "total": 17048,
+    "checks": {
+     "body": {
+      "tris": 13276,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 124,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 664,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 2984,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 257505,
+    "candidate": 145454
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "sedan",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.935,
+     "width": 2.01,
+     "height": 1.46,
+     "spec": [
+      4.9,
+      1.86,
+      1.45
+     ],
+     "h_l": 0.296,
+     "wb_l": 0.573,
+     "ovf_l": 0.212,
+     "wr_h": 0.236,
+     "clear": 0.18,
+     "gh_h": 0.334,
+     "paint": 0.261,
+     "flat": 0.056,
+     "sideGlass_m2": 1.449,
+     "archGap": 0.055,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 36466,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.95,
+      1.453,
+      1.776
+     ]
+    },
+    "candidate": {
+     "tris": 26634,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.935,
+      1.46,
+      2.01
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.734,
+      0.738,
+      -0.891,
+      0.929
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.736,
+      0.735,
+      -0.889,
+      0.928
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.925,
+      0.926,
+      -0.586,
+      0.586
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.532,
+      0.532,
+      -0.94,
+      0.83
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.532,
+      0.532,
+      -0.938,
+      0.83
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.678,
+      0.68,
+      -0.831,
+      0.927
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.679,
+      0.678,
+      -0.829,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.922,
+      0.924,
+      -0.581,
+      0.583
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.521,
+      0.521,
+      -0.94,
+      0.776
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.521,
+      0.521,
+      -0.938,
+      0.775
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.174,
+      0.15,
+      -0.235,
+      0.195
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.678,
+      0.68,
+      -0.831,
+      0.927
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.679,
+      0.678,
+      -0.829,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.678,
+      0.68,
+      -0.831,
+      0.927
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.679,
+      0.678,
+      -0.829,
+      0.926
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.756,
+      0.742,
+      -0.903,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.756,
+      0.753,
+      -0.918,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.94,
+      0.927,
+      -0.598,
+      0.598
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.571,
+      0.571,
+      -0.927,
+      0.836
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.576,
+      0.576,
+      -0.94,
+      0.839
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.698,
+      0.683,
+      -0.842,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.697,
+      0.696,
+      -0.857,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.94,
+      0.927,
+      -0.595,
+      0.595
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.558,
+      0.558,
+      -0.925,
+      0.781
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.564,
+      0.564,
+      -0.94,
+      0.785
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.18,
+      0.157,
+      -0.234,
+      0.196
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.698,
+      0.683,
+      -0.842,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.697,
+      0.696,
+      -0.857,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.698,
+      0.683,
+      -0.842,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.697,
+      0.696,
+      -0.857,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.633,
+      0.008
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    },
+    {
+     "level": "flag",
+     "text": "width 2.01 m against production 1.86 m (+8%): identity and the collision box follow production"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.4797585010528564,
+     0.022492172196507454,
+     -1.0049999952316284
+    ],
+    "max": [
+     2.4969732761383057,
+     1.4600000381469727,
+     1.0049999952316284
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "marlow",
+   "spec": "compact",
+   "name": "Marlow",
+   "category": "compact",
+   "color": 14705754,
+   "about": "Marlow (the compact sedan, spec 'compact'): a small four-door three-box. Short hood, tall glass, a rounded roof, a short notched trunk, slim lamps over a black grille, corner tail lamps, black window frames.",
+   "build": {
+    "tris": {
+     "body": 13098,
+     "glass": 124,
+     "lamps": 616,
+     "wheel": 2984
+    },
+    "total": 16822,
+    "checks": {
+     "body": {
+      "tris": 13098,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 124,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 616,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 2984,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 255993,
+    "candidate": 144411
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "compact",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.635,
+     "width": 1.92,
+     "height": 1.43,
+     "spec": [
+      4.63,
+      1.76,
+      1.43
+     ],
+     "h_l": 0.308,
+     "wb_l": 0.582,
+     "ovf_l": 0.208,
+     "wr_h": 0.224,
+     "clear": 0.18,
+     "gh_h": 0.33,
+     "paint": 0.256,
+     "flat": 0.056,
+     "sideGlass_m2": 1.301,
+     "archGap": 0.05,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 36394,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.681,
+      1.433,
+      1.776
+     ]
+    },
+    "candidate": {
+     "tris": 26409,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.635,
+      1.43,
+      1.92
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.722,
+      0.725,
+      -0.893,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.725,
+      0.722,
+      -0.893,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.926,
+      0.926,
+      -0.607,
+      0.614
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.519,
+      0.519,
+      -0.94,
+      0.852
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.519,
+      0.519,
+      -0.94,
+      0.852
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.67,
+      0.672,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.672,
+      0.67,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.924,
+      0.924,
+      -0.602,
+      0.61
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.509,
+      0.509,
+      -0.94,
+      0.8
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.509,
+      0.509,
+      -0.94,
+      0.8
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.657,
+      0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.164,
+      0.142,
+      -0.229,
+      0.194
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.67,
+      0.672,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.672,
+      0.67,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.657,
+      0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.67,
+      0.672,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.672,
+      0.67,
+      -0.846,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.135,
+      0.135,
+      -0.657,
+      0.006
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.738,
+      0.716,
+      -0.89,
+      0.934
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.72,
+      0.738,
+      -0.894,
+      0.934
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.919,
+      0.916,
+      -0.619,
+      0.616
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.551,
+      0.551,
+      -0.916,
+      0.841
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.552,
+      0.552,
+      -0.919,
+      0.842
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.685,
+      0.663,
+      -0.843,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.666,
+      0.685,
+      -0.847,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.919,
+      0.916,
+      -0.616,
+      0.613
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.539,
+      0.539,
+      -0.913,
+      0.789
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.54,
+      0.54,
+      -0.917,
+      0.79
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.649,
+      0.004
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.17,
+      0.149,
+      -0.227,
+      0.192
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.685,
+      0.663,
+      -0.843,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.666,
+      0.685,
+      -0.847,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.649,
+      0.004
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.685,
+      0.663,
+      -0.843,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.666,
+      0.685,
+      -0.847,
+      0.932
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.145,
+      0.145,
+      -0.649,
+      0.004
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    },
+    {
+     "level": "flag",
+     "text": "width 1.92 m against production 1.78 m (+8%): identity and the collision box follow production"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.3747498989105225,
+     0.011390633881092072,
+     -0.9599999785423279
+    ],
+    "max": [
+     2.3747498989105225,
+     1.4328750371932983,
+     0.9599999785423279
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "keyrunner",
+   "spec": "keyrunner",
+   "name": "Keyrunner",
+   "category": "sports",
+   "about": "Keyrunner: a low mid-size sports coupe. Long raked windshield, cabin set back, wide rounded haunches, fastback into a short tail with a full-width lamp bar and a lip spoiler, slim blade lamps, no B-pillar.",
+   "build": {
+    "tris": {
+     "body": 13984,
+     "glass": 68,
+     "lamps": 376,
+     "wheel": 1332
+    },
+    "total": 15760,
+    "checks": {
+     "body": {
+      "tris": 13984,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 68,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 376,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 1332,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 146080,
+    "candidate": 134135
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "sports",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.589,
+     "width": 1.983,
+     "height": 1.225,
+     "spec": [
+      4.55,
+      1.93,
+      1.23
+     ],
+     "h_l": 0.267,
+     "wb_l": 0.593,
+     "ovf_l": 0.203,
+     "wr_h": 0.278,
+     "clear": 0.15,
+     "gh_h": 0.247,
+     "paint": 0.274,
+     "flat": 0.062,
+     "sideGlass_m2": 0.592,
+     "archGap": 0.05,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 18992,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.616,
+      1.212,
+      1.93
+     ]
+    },
+    "candidate": {
+     "tris": 20392,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.589,
+      1.225,
+      1.983
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.808,
+      0.81,
+      -0.909,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.81,
+      0.808,
+      -0.909,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.935,
+      0.935,
+      -0.522,
+      0.513
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.66,
+      0.66,
+      -0.94,
+      0.773
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.66,
+      0.66,
+      -0.94,
+      0.773
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.727,
+      0.724,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.724,
+      0.727,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.934,
+      0.934,
+      -0.519,
+      0.51
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.638,
+      0.638,
+      -0.94,
+      0.7
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.638,
+      0.638,
+      -0.94,
+      0.7
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.607,
+      -0.009
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.172,
+      0.151,
+      -0.208,
+      0.163
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.727,
+      0.724,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.724,
+      0.727,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.607,
+      -0.009
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.727,
+      0.724,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.724,
+      0.727,
+      -0.767,
+      0.917
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.151,
+      0.151,
+      -0.607,
+      -0.009
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.817,
+      0.805,
+      -0.906,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.816,
+      0.815,
+      -0.919,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.939,
+      0.93,
+      -0.526,
+      0.526
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.672,
+      0.672,
+      -0.928,
+      0.79
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.678,
+      0.678,
+      -0.939,
+      0.793
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.734,
+      0.719,
+      -0.765,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.73,
+      0.733,
+      -0.776,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.939,
+      0.93,
+      -0.524,
+      0.523
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.65,
+      0.65,
+      -0.927,
+      0.716
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.656,
+      0.656,
+      -0.939,
+      0.719
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.607,
+      -0.007
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.173,
+      0.152,
+      -0.208,
+      0.166
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.734,
+      0.719,
+      -0.765,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.73,
+      0.733,
+      -0.776,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.607,
+      -0.007
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.734,
+      0.719,
+      -0.765,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.73,
+      0.733,
+      -0.776,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.155,
+      0.155,
+      -0.607,
+      -0.007
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.304518699645996,
+     0.0514843724668026,
+     -0.9913750290870667
+    ],
+    "max": [
+     2.3166251182556152,
+     1.225000023841858,
+     0.9913750290870667
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "ember-428",
+   "spec": "ember-428",
+   "name": "Ember 428",
+   "category": "muscle",
+   "about": "Ember 428: an American muscle coupe. Long flat hood with a scoop, upright nose with quad lamps in a wide black grille, a wedge belt kicking up over strong rear haunches, a long fastback C-pillar into a short ducktail deck.",
+   "build": {
+    "tris": {
+     "body": 16712,
+     "glass": 116,
+     "lamps": 816,
+     "wheel": 1788
+    },
+    "total": 19432,
+    "checks": {
+     "body": {
+      "tris": 16712,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 116,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 816,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 1788,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 168158,
+    "candidate": 163918
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "muscle",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.857,
+     "width": 1.976,
+     "height": 1.36,
+     "spec": [
+      4.8,
+      1.92,
+      1.38
+     ],
+     "h_l": 0.28,
+     "wb_l": 0.56,
+     "ovf_l": 0.222,
+     "wr_h": 0.265,
+     "clear": 0.16,
+     "gh_h": 0.277,
+     "paint": 0.274,
+     "flat": 0.09,
+     "sideGlass_m2": 1.052,
+     "archGap": 0.055,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 22447,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.869,
+      1.324,
+      1.92
+     ]
+    },
+    "candidate": {
+     "tris": 25432,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.857,
+      1.36,
+      1.976
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.77,
+      0.766,
+      -0.904,
+      0.884
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.77,
+      0.769,
+      -0.909,
+      0.884
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.935,
+      0.931,
+      -0.562,
+      0.533
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.587,
+      0.587,
+      -0.936,
+      0.771
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.589,
+      0.589,
+      -0.94,
+      0.772
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.704,
+      0.698,
+      -0.817,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.702,
+      0.703,
+      -0.821,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.934,
+      0.93,
+      -0.559,
+      0.53
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.571,
+      0.571,
+      -0.936,
+      0.709
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.573,
+      0.573,
+      -0.94,
+      0.71
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.143,
+      0.143,
+      -0.619,
+      -0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.176,
+      0.153,
+      -0.222,
+      0.177
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.704,
+      0.698,
+      -0.817,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.702,
+      0.703,
+      -0.821,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.143,
+      0.143,
+      -0.619,
+      -0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.704,
+      0.698,
+      -0.817,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.702,
+      0.703,
+      -0.821,
+      0.885
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.143,
+      0.143,
+      -0.619,
+      -0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.777,
+      0.778,
+      -0.918,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.775,
+      0.778,
+      -0.916,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.938,
+      0.94,
+      -0.566,
+      0.566
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.605,
+      0.605,
+      -0.94,
+      0.821
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.604,
+      0.604,
+      -0.938,
+      0.821
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.711,
+      0.709,
+      -0.831,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.707,
+      0.712,
+      -0.828,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.938,
+      0.94,
+      -0.563,
+      0.563
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.589,
+      0.589,
+      -0.94,
+      0.759
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.588,
+      0.588,
+      -0.937,
+      0.758
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.147,
+      0.147,
+      -0.618,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.178,
+      0.154,
+      -0.223,
+      0.185
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.711,
+      0.709,
+      -0.831,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.707,
+      0.712,
+      -0.828,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.147,
+      0.147,
+      -0.618,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.711,
+      0.709,
+      -0.831,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.707,
+      0.712,
+      -0.828,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.147,
+      0.147,
+      -0.618,
+      0.003
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.4326250553131104,
+     0.02675001323223114,
+     -0.9879999756813049
+    ],
+    "max": [
+     2.4461324214935303,
+     1.3600000143051147,
+     0.9879999756813049
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  },
+  {
+   "id": "voltline-gt",
+   "spec": "voltline-gt",
+   "name": "Voltline Gt",
+   "category": "muscle",
+   "about": "Voltline GT: a modern muscle grand tourer. Long hood with a power dome, projector lamps over a black grille, a long fastback greenhouse that runs to the ducktail, wide haunches, no B-pillar, twin exhausts.",
+   "build": {
+    "tris": {
+     "body": 16602,
+     "glass": 100,
+     "lamps": 888,
+     "wheel": 1788
+    },
+    "total": 19378,
+    "checks": {
+     "body": {
+      "tris": 16602,
+      "flipped": 0,
+      "nan": 0
+     },
+     "glass": {
+      "tris": 100,
+      "flipped": 0,
+      "nan": 0
+     },
+     "lamps": {
+      "tris": 888,
+      "flipped": 0,
+      "nan": 0
+     },
+     "wheel": {
+      "tris": 1788,
+      "flipped": 0,
+      "nan": 0
+     }
+    }
+   },
+   "bytes": {
+    "production": 165065,
+    "candidate": 161044
+   },
+   "gates": {
+    "verdict": "visual-review",
+    "category": "muscle",
+    "assumed": null,
+    "fails": [],
+    "warns": [
+     "wheels: design keeps the production wheel"
+    ],
+    "metrics": {
+     "length": 4.887,
+     "width": 1.976,
+     "height": 1.31,
+     "spec": [
+      4.8,
+      1.92,
+      1.38
+     ],
+     "h_l": 0.268,
+     "wb_l": 0.557,
+     "ovf_l": 0.223,
+     "wr_h": 0.275,
+     "clear": 0.17,
+     "gh_h": 0.268,
+     "paint": 0.273,
+     "flat": 0.076,
+     "sideGlass_m2": 1.023,
+     "archGap": 0.05,
+     "floating": 0
+    }
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 22239,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.855,
+      1.31,
+      1.92
+     ]
+    },
+    "candidate": {
+     "tris": 25377,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      4.887,
+      1.31,
+      1.976
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.785,
+      0.788,
+      -0.909,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.777,
+      0.787,
+      -0.897,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.927,
+      0.936,
+      -0.538,
+      0.54
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.606,
+      0.606,
+      -0.94,
+      0.805
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.601,
+      0.601,
+      -0.93,
+      0.802
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.713,
+      0.712,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.702,
+      0.714,
+      -0.787,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.926,
+      0.935,
+      -0.535,
+      0.537
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.588,
+      0.588,
+      -0.94,
+      0.736
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.583,
+      0.583,
+      -0.929,
+      0.733
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.141,
+      0.141,
+      -0.6,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.177,
+      0.153,
+      -0.217,
+      0.18
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.713,
+      0.712,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.702,
+      0.714,
+      -0.787,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.141,
+      0.141,
+      -0.6,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.713,
+      0.712,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.702,
+      0.714,
+      -0.787,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.141,
+      0.141,
+      -0.6,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.794,
+      0.785,
+      -0.909,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.794,
+      0.792,
+      -0.919,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.94,
+      0.933,
+      -0.542,
+      0.541
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.617,
+      0.617,
+      -0.932,
+      0.803
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.621,
+      0.621,
+      -0.94,
+      0.805
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.72,
+      0.709,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.717,
+      0.719,
+      -0.807,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.94,
+      0.933,
+      -0.539,
+      0.539
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.598,
+      0.598,
+      -0.931,
+      0.734
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.603,
+      0.603,
+      -0.94,
+      0.735
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.603,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.178,
+      0.155,
+      -0.217,
+      0.18
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.72,
+      0.709,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.717,
+      0.719,
+      -0.807,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.603,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.72,
+      0.709,
+      -0.798,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.717,
+      0.719,
+      -0.807,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.146,
+      0.146,
+      -0.603,
+      0.001
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [
+    {
+     "level": "flag",
+     "text": "category gate: wheels: design keeps the production wheel"
+    }
+   ],
+   "box": {
+    "min": [
+     -2.4498138427734375,
+     0.023937508463859558,
+     -0.9878749847412109
+    ],
+    "max": [
+     2.4686524868011475,
+     1.309999942779541,
+     0.9878749847412109
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  }
+ ]
+}

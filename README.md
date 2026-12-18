@@ -24,7 +24,7 @@ A candidate that is about equal to production stays in the lab. A marginal impro
 
 ## Summary
 
-1 candidates: 0 shortlisted for Codex, 0 held in the lab, 0 rejected, 1 not reviewed yet. None is approved for production.
+18 candidates: 0 shortlisted for Codex, 0 held in the lab, 0 rejected, 18 not reviewed yet. None is approved for production.
 
 ## Index
 
@@ -32,20 +32,254 @@ Triangles, draws and KB are production / candidate.
 
 | Vehicle | Spec | Category | Generator | Branch | Commit | Run | Artifact | Comparison | Validation | Triangles | Draws | KB gz | Claude | Codex | D |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| [Stockman (prebuilt)](#pr209-blender-kit-stockman) | `truck` | truck | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`1ba30ea`](https://github.com/dmo18/gtdrv/commit/1ba30eabd1218f25e373b21a35bec0e2f58de7a5) | [50183601075](https://github.com/dmo18/gtdrv/actions/runs/50183601075) | [17174859679](https://github.com/dmo18/gtdrv/actions/runs/50183601075/artifacts/17174859679) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/stockman.jpg) | not run; 0 defects, 1 flags | 8739 / 8918 | 5 / 5 | 225 / 221 | Not reviewed yet | Not sent | Not requested |
+| [Baywood Grand (prebuilt)](#alt-baywood-ao-baywood-grand) | `baywood-grand` | baywood-grand | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`1ba30ea`](https://github.com/dmo18/gtdrv/commit/1ba30eabd1218f25e373b21a35bec0e2f58de7a5) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185773202](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185773202) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/alt-baywood-ao/lite/baywood-grand.jpg) | not run; 0 defects, 0 flags | 21133 / 21133 | 5 / 5 | 129 / 172 | Not reviewed yet | Not sent | Not requested |
+| [Tern Roadster](#pr186-bikes-streetbike-tern) | `streetbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185580196](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185580196) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/streetbike-tern.jpg) | not run; 0 defects, 1 flags | 2528 / 10465 | 5 / 5 | - / 61 | Not reviewed yet | Not sent | Not requested |
+| [Merlin RS](#pr186-bikes-sportbike-merlin) | `sportbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185580196](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185580196) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/sportbike-merlin.jpg) | not run; 0 defects, 1 flags | 2672 / 6634 | 5 / 5 | - / 37 | Not reviewed yet | Not sent | Not requested |
+| [Surfline 24](#pr186-crafts-held-speedboat-surfline) | `speedboat` | boat | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185855868](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185855868) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/speedboat-surfline.jpg) | not run; 0 defects, 2 flags | 4989 / 8066 | 2 / 2 | - / 57 | Not reviewed yet | Not sent | Not requested |
+| [Wake Dart](#pr186-crafts-held-jetski-wakedart) | `jetski` | boat | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185855868](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185855868) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/jetski-wakedart.jpg) | not run; 0 defects, 3 flags | 2427 / 3532 | 2 / 2 | - / 26 | Not reviewed yet | Not sent | Not requested |
+| [Gator Copter](#pr186-crafts-held-heli-gator) | `heli` | heli | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17185855868](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17185855868) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/heli-gator.jpg) | not run; 0 defects, 1 flags | 4738 / 6664 | 2 / 2 | - / 42 | Not reviewed yet | Not sent | Not requested |
+| [Brigham](#pr203-passenger-brigham) | `sedan` | sedan | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/brigham.jpg) | visual-review; 1 defects, 2 flags | 41216 / 27662 | 5 / 5 | 296 / 143 | Not reviewed yet | Not sent | Not requested |
+| [Kestrel](#pr203-passenger-kestrel) | `sports` | sports | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/kestrel.jpg) | visual-review; 0 defects, 1 flags | 42522 / 27059 | 5 / 5 | 319 / 148 | Not reviewed yet | Not sent | Not requested |
+| [Redtail](#pr203-passenger-redtail) | `muscle` | muscle | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/redtail.jpg) | visual-review; 0 defects, 2 flags | 39169 / 28459 | 5 / 5 | 280 / 157 | Not reviewed yet | Not sent | Not requested |
+| [Avenel](#pr203-passenger-avenel) | `midsize` | sedan | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/avenel.jpg) | visual-review; 0 defects, 2 flags | 36466 / 26634 | 5 / 5 | 251 / 142 | Not reviewed yet | Not sent | Not requested |
+| [Marlow](#pr203-passenger-marlow) | `compact` | compact | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/marlow.jpg) | visual-review; 0 defects, 2 flags | 36394 / 26409 | 5 / 5 | 250 / 141 | Not reviewed yet | Not sent | Not requested |
+| [Keyrunner](#pr203-passenger-keyrunner) | `keyrunner` | sports | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/keyrunner.jpg) | visual-review; 0 defects, 1 flags | 18992 / 20392 | 5 / 5 | 143 / 131 | Not reviewed yet | Not sent | Not requested |
+| [Ember 428](#pr203-passenger-ember-428) | `ember-428` | muscle | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/ember-428.jpg) | visual-review; 0 defects, 1 flags | 22447 / 25432 | 5 / 5 | 164 / 160 | Not reviewed yet | Not sent | Not requested |
+| [Voltline Gt](#pr203-passenger-voltline-gt) | `voltline-gt` | muscle | Vehicle Lab V6 | `claude/vehicle-v6-cars-ssm` | [`95137fa`](https://github.com/dmo18/gtdrv/commit/95137fa669c3c14536a750128364550208d9772e) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17183182617](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17183182617) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/voltline-gt.jpg) | visual-review; 0 defects, 1 flags | 22239 / 25377 | 5 / 5 | 161 / 157 | Not reviewed yet | Not sent | Not requested |
+| [Cartway](#pr206-commercial-cartway) | `van` | van | Vehicle Lab V6 | `claude/vehicle-v6-commercial-1797539158` | [`12cc97e`](https://github.com/dmo18/gtdrv/commit/12cc97e215ddf51614bb6211f762d186fb1b6425) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17179317073](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17179317073) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/cartway.jpg) | visual-review; 0 defects, 1 flags | 31212 / 10220 | 5 / 5 | 199 / 54 | Not reviewed yet | Not sent | Not requested |
+| [Fieldhand](#pr206-commercial-fieldhand) | `pickup` | pickup | Vehicle Lab V6 | `claude/vehicle-v6-commercial-1797539158` | [`12cc97e`](https://github.com/dmo18/gtdrv/commit/12cc97e215ddf51614bb6211f762d186fb1b6425) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17179317073](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17179317073) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/fieldhand.jpg) | visual-review; 0 defects, 1 flags | 36704 / 21628 | 5 / 5 | 253 / 87 | Not reviewed yet | Not sent | Not requested |
+| [Ironbark](#pr206-commercial-ironbark) | `crewcab` | crewcab | Vehicle Lab V6 | `claude/vehicle-v6-commercial-1797539158` | [`12cc97e`](https://github.com/dmo18/gtdrv/commit/12cc97e215ddf51614bb6211f762d186fb1b6425) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17179317073](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17179317073) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/ironbark.jpg) | visual-review; 0 defects, 1 flags | 37331 / 22148 | 5 / 5 | 258 / 92 | Not reviewed yet | Not sent | Not requested |
+| [Stockman (prebuilt)](#pr209-blender-kit-stockman) | `truck` | truck | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`1ba30ea`](https://github.com/dmo18/gtdrv/commit/1ba30eabd1218f25e373b21a35bec0e2f58de7a5) | [50186378155](https://github.com/dmo18/gtdrv/actions/runs/50186378155) | [17176773939](https://github.com/dmo18/gtdrv/actions/runs/50186378155/artifacts/17176773939) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/stockman.jpg) | not run; 0 defects, 1 flags | 35655 / 40364 | 5 / 5 | 225 / 221 | Not reviewed yet | Not sent | Not requested |
 
 ## Master contact sheets
 
-- pr209-blender-kit: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50183601075)
+- alt-baywood-ao: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/alt-baywood-ao/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
+- pr186-bikes: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
+- pr186-crafts-held: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
+- pr203-passenger: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
+- pr206-commercial: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
+- pr209-blender-kit: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50186378155)
 
 ## Candidates
 
+### <a id="alt-baywood-ao-baywood-grand"></a>Baywood Grand (prebuilt) (`baywood-grand`, alt-baywood-ao)
+
+- Source: Blender kit hybrid: approved Baywood Grand V6 surface with Blender-baked occlusion; branch `claude/project-thread-2b6qn4`, generator commit `1ba30eabd1218f25e373b21a35bec0e2f58de7a5`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production Baywood Grand V6 (approved).
+- Sheet: [lite/baywood-grand.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/alt-baywood-ao/lite/baywood-grand.jpg); full-resolution pairs in the artifact: `full/baywood-grand/studio-fq.jpg`, `full/baywood-grand/studio-rq.jpg`, `full/baywood-grand/studio-side.jpg`, `full/baywood-grand/studio-front.jpg`, `full/baywood-grand/studio-rear.jpg`, `full/baywood-grand/day-fq.jpg`, `full/baywood-grand/day-rq.jpg`, `full/baywood-grand/day-side.jpg`, `full/baywood-grand/day-front.jpg`, `full/baywood-grand/day-rear.jpg`, `full/baywood-grand/day-drive.jpg`, `full/baywood-grand/day-medium.jpg`, `full/baywood-grand/sunset-fq.jpg`, `full/baywood-grand/sunset-rq.jpg`, `full/baywood-grand/sunset-drive.jpg`, `full/baywood-grand/night-fq.jpg`, `full/baywood-grand/night-rq.jpg`, `full/baywood-grand/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 21133 triangles in 5 draws, candidate 21133 in 5. Compressed model: production 129 KB, candidate 172 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- No automatic findings.
+
+### <a id="pr186-bikes-streetbike-tern"></a>Tern Roadster (`streetbike`, pr186-bikes)
+
+- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `185a2ecf4482968ced69db7d2e51dfd331aafd1b`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `769a113`.
+- Production baseline (left side): the game's own code-built bikes (render/bikemesh.js).
+- Sheet: [lite/streetbike-tern.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/streetbike-tern.jpg); full-resolution pairs in the artifact: `full/streetbike-tern/studio-fq.jpg`, `full/streetbike-tern/studio-rq.jpg`, `full/streetbike-tern/studio-side.jpg`, `full/streetbike-tern/studio-front.jpg`, `full/streetbike-tern/studio-rear.jpg`, `full/streetbike-tern/day-fq.jpg`, `full/streetbike-tern/day-rq.jpg`, `full/streetbike-tern/day-side.jpg`, `full/streetbike-tern/day-front.jpg`, `full/streetbike-tern/day-rear.jpg`, `full/streetbike-tern/day-drive.jpg`, `full/streetbike-tern/day-medium.jpg`, `full/streetbike-tern/sunset-fq.jpg`, `full/streetbike-tern/sunset-rq.jpg`, `full/streetbike-tern/sunset-drive.jpg`, `full/streetbike-tern/night-fq.jpg`, `full/streetbike-tern/night-rq.jpg`, `full/streetbike-tern/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 2528 triangles in 5 draws, candidate 10465 in 5. Compressed model: production - KB, candidate 61 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): draws 10465 triangles at the hero level, 4.14x production (2528)
+
+### <a id="pr186-bikes-sportbike-merlin"></a>Merlin RS (`sportbike`, pr186-bikes)
+
+- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `185a2ecf4482968ced69db7d2e51dfd331aafd1b`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `769a113`.
+- Production baseline (left side): the game's own code-built bikes (render/bikemesh.js).
+- Sheet: [lite/sportbike-merlin.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/sportbike-merlin.jpg); full-resolution pairs in the artifact: `full/sportbike-merlin/studio-fq.jpg`, `full/sportbike-merlin/studio-rq.jpg`, `full/sportbike-merlin/studio-side.jpg`, `full/sportbike-merlin/studio-front.jpg`, `full/sportbike-merlin/studio-rear.jpg`, `full/sportbike-merlin/day-fq.jpg`, `full/sportbike-merlin/day-rq.jpg`, `full/sportbike-merlin/day-side.jpg`, `full/sportbike-merlin/day-front.jpg`, `full/sportbike-merlin/day-rear.jpg`, `full/sportbike-merlin/day-drive.jpg`, `full/sportbike-merlin/day-medium.jpg`, `full/sportbike-merlin/sunset-fq.jpg`, `full/sportbike-merlin/sunset-rq.jpg`, `full/sportbike-merlin/sunset-drive.jpg`, `full/sportbike-merlin/night-fq.jpg`, `full/sportbike-merlin/night-rq.jpg`, `full/sportbike-merlin/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 2672 triangles in 5 draws, candidate 6634 in 5. Compressed model: production - KB, candidate 37 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): draws 6634 triangles at the hero level, 2.48x production (2672)
+
+### <a id="pr186-crafts-held-speedboat-surfline"></a>Surfline 24 (`speedboat`, pr186-crafts-held)
+
+- Source: PR 186, Craft Lab V6 boat, jet ski and helicopter (held by the craft thread: about equal); branch `claude/project-thread-d3n5bw`, generator commit `185a2ecf4482968ced69db7d2e51dfd331aafd1b`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `769a113`.
+- Production baseline (left side): the game's own boats and aircraft.
+- Sheet: [lite/speedboat-surfline.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/speedboat-surfline.jpg); full-resolution pairs in the artifact: `full/speedboat-surfline/studio-fq.jpg`, `full/speedboat-surfline/studio-rq.jpg`, `full/speedboat-surfline/studio-side.jpg`, `full/speedboat-surfline/studio-front.jpg`, `full/speedboat-surfline/studio-rear.jpg`, `full/speedboat-surfline/day-fq.jpg`, `full/speedboat-surfline/day-rq.jpg`, `full/speedboat-surfline/day-side.jpg`, `full/speedboat-surfline/day-front.jpg`, `full/speedboat-surfline/day-rear.jpg`, `full/speedboat-surfline/day-drive.jpg`, `full/speedboat-surfline/day-medium.jpg`, `full/speedboat-surfline/sunset-fq.jpg`, `full/speedboat-surfline/sunset-rq.jpg`, `full/speedboat-surfline/sunset-drive.jpg`, `full/speedboat-surfline/night-fq.jpg`, `full/speedboat-surfline/night-rq.jpg`, `full/speedboat-surfline/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 4989 triangles in 2 draws, candidate 8066 in 2. Compressed model: production - KB, candidate 57 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): draws 8066 triangles at the hero level, 1.62x production (4989)
+- Flag (automatic): height 1.19 m against production 1.68 m (-30%): identity and the collision box follow production
+
+### <a id="pr186-crafts-held-jetski-wakedart"></a>Wake Dart (`jetski`, pr186-crafts-held)
+
+- Source: PR 186, Craft Lab V6 boat, jet ski and helicopter (held by the craft thread: about equal); branch `claude/project-thread-d3n5bw`, generator commit `185a2ecf4482968ced69db7d2e51dfd331aafd1b`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `769a113`.
+- Production baseline (left side): the game's own boats and aircraft.
+- Sheet: [lite/jetski-wakedart.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/jetski-wakedart.jpg); full-resolution pairs in the artifact: `full/jetski-wakedart/studio-fq.jpg`, `full/jetski-wakedart/studio-rq.jpg`, `full/jetski-wakedart/studio-side.jpg`, `full/jetski-wakedart/studio-front.jpg`, `full/jetski-wakedart/studio-rear.jpg`, `full/jetski-wakedart/day-fq.jpg`, `full/jetski-wakedart/day-rq.jpg`, `full/jetski-wakedart/day-side.jpg`, `full/jetski-wakedart/day-front.jpg`, `full/jetski-wakedart/day-rear.jpg`, `full/jetski-wakedart/day-drive.jpg`, `full/jetski-wakedart/day-medium.jpg`, `full/jetski-wakedart/sunset-fq.jpg`, `full/jetski-wakedart/sunset-rq.jpg`, `full/jetski-wakedart/sunset-drive.jpg`, `full/jetski-wakedart/night-fq.jpg`, `full/jetski-wakedart/night-rq.jpg`, `full/jetski-wakedart/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 2427 triangles in 2 draws, candidate 3532 in 2. Compressed model: production - KB, candidate 26 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): draws 3532 triangles at the hero level, 1.46x production (2427)
+- Flag (automatic): height 0.94 m against production 0.99 m (-5%): identity and the collision box follow production
+- Flag (automatic): width 1.21 m against production 1.15 m (+5%): identity and the collision box follow production
+
+### <a id="pr186-crafts-held-heli-gator"></a>Gator Copter (`heli`, pr186-crafts-held)
+
+- Source: PR 186, Craft Lab V6 boat, jet ski and helicopter (held by the craft thread: about equal); branch `claude/project-thread-d3n5bw`, generator commit `185a2ecf4482968ced69db7d2e51dfd331aafd1b`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `769a113`.
+- Production baseline (left side): the game's own boats and aircraft.
+- Sheet: [lite/heli-gator.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/heli-gator.jpg); full-resolution pairs in the artifact: `full/heli-gator/studio-fq.jpg`, `full/heli-gator/studio-rq.jpg`, `full/heli-gator/studio-side.jpg`, `full/heli-gator/studio-front.jpg`, `full/heli-gator/studio-rear.jpg`, `full/heli-gator/day-fq.jpg`, `full/heli-gator/day-rq.jpg`, `full/heli-gator/day-side.jpg`, `full/heli-gator/day-front.jpg`, `full/heli-gator/day-rear.jpg`, `full/heli-gator/day-drive.jpg`, `full/heli-gator/day-medium.jpg`, `full/heli-gator/sunset-fq.jpg`, `full/heli-gator/sunset-rq.jpg`, `full/heli-gator/sunset-drive.jpg`, `full/heli-gator/night-fq.jpg`, `full/heli-gator/night-rq.jpg`, `full/heli-gator/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 4738 triangles in 2 draws, candidate 6664 in 2. Compressed model: production - KB, candidate 42 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): draws 6664 triangles at the hero level, 1.41x production (4738)
+
+### <a id="pr203-passenger-brigham"></a>Brigham (`sedan`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/brigham.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/brigham.jpg); full-resolution pairs in the artifact: `full/brigham/studio-fq.jpg`, `full/brigham/studio-rq.jpg`, `full/brigham/studio-side.jpg`, `full/brigham/studio-front.jpg`, `full/brigham/studio-rear.jpg`, `full/brigham/day-fq.jpg`, `full/brigham/day-rq.jpg`, `full/brigham/day-side.jpg`, `full/brigham/day-front.jpg`, `full/brigham/day-rear.jpg`, `full/brigham/day-drive.jpg`, `full/brigham/day-medium.jpg`, `full/brigham/sunset-fq.jpg`, `full/brigham/sunset-rq.jpg`, `full/brigham/sunset-drive.jpg`, `full/brigham/night-fq.jpg`, `full/brigham/night-rq.jpg`, `full/brigham/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 41216 triangles in 5 draws, candidate 27662 in 5. Compressed model: production 296 KB, candidate 143 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+- Flag (automatic): width 2.06 m against production 1.92 m (+7%): identity and the collision box follow production
+- Defect (automatic): shots missing after a retry (renderer stall): production:studio-fq
+
+### <a id="pr203-passenger-kestrel"></a>Kestrel (`sports`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/kestrel.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/kestrel.jpg); full-resolution pairs in the artifact: `full/kestrel/studio-fq.jpg`, `full/kestrel/studio-rq.jpg`, `full/kestrel/studio-side.jpg`, `full/kestrel/studio-front.jpg`, `full/kestrel/studio-rear.jpg`, `full/kestrel/day-fq.jpg`, `full/kestrel/day-rq.jpg`, `full/kestrel/day-side.jpg`, `full/kestrel/day-front.jpg`, `full/kestrel/day-rear.jpg`, `full/kestrel/day-drive.jpg`, `full/kestrel/day-medium.jpg`, `full/kestrel/sunset-fq.jpg`, `full/kestrel/sunset-rq.jpg`, `full/kestrel/sunset-drive.jpg`, `full/kestrel/night-fq.jpg`, `full/kestrel/night-rq.jpg`, `full/kestrel/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 42522 triangles in 5 draws, candidate 27059 in 5. Compressed model: production 319 KB, candidate 148 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+
+### <a id="pr203-passenger-redtail"></a>Redtail (`muscle`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/redtail.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/redtail.jpg); full-resolution pairs in the artifact: `full/redtail/studio-fq.jpg`, `full/redtail/studio-rq.jpg`, `full/redtail/studio-side.jpg`, `full/redtail/studio-front.jpg`, `full/redtail/studio-rear.jpg`, `full/redtail/day-fq.jpg`, `full/redtail/day-rq.jpg`, `full/redtail/day-side.jpg`, `full/redtail/day-front.jpg`, `full/redtail/day-rear.jpg`, `full/redtail/day-drive.jpg`, `full/redtail/day-medium.jpg`, `full/redtail/sunset-fq.jpg`, `full/redtail/sunset-rq.jpg`, `full/redtail/sunset-drive.jpg`, `full/redtail/night-fq.jpg`, `full/redtail/night-rq.jpg`, `full/redtail/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 39169 triangles in 5 draws, candidate 28459 in 5. Compressed model: production 280 KB, candidate 157 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+- Flag (automatic): width 2.00 m against production 1.90 m (+5%): identity and the collision box follow production
+
+### <a id="pr203-passenger-avenel"></a>Avenel (`midsize`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/avenel.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/avenel.jpg); full-resolution pairs in the artifact: `full/avenel/studio-fq.jpg`, `full/avenel/studio-rq.jpg`, `full/avenel/studio-side.jpg`, `full/avenel/studio-front.jpg`, `full/avenel/studio-rear.jpg`, `full/avenel/day-fq.jpg`, `full/avenel/day-rq.jpg`, `full/avenel/day-side.jpg`, `full/avenel/day-front.jpg`, `full/avenel/day-rear.jpg`, `full/avenel/day-drive.jpg`, `full/avenel/day-medium.jpg`, `full/avenel/sunset-fq.jpg`, `full/avenel/sunset-rq.jpg`, `full/avenel/sunset-drive.jpg`, `full/avenel/night-fq.jpg`, `full/avenel/night-rq.jpg`, `full/avenel/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 36466 triangles in 5 draws, candidate 26634 in 5. Compressed model: production 251 KB, candidate 142 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+- Flag (automatic): width 2.01 m against production 1.86 m (+8%): identity and the collision box follow production
+
+### <a id="pr203-passenger-marlow"></a>Marlow (`compact`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/marlow.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/marlow.jpg); full-resolution pairs in the artifact: `full/marlow/studio-fq.jpg`, `full/marlow/studio-rq.jpg`, `full/marlow/studio-side.jpg`, `full/marlow/studio-front.jpg`, `full/marlow/studio-rear.jpg`, `full/marlow/day-fq.jpg`, `full/marlow/day-rq.jpg`, `full/marlow/day-side.jpg`, `full/marlow/day-front.jpg`, `full/marlow/day-rear.jpg`, `full/marlow/day-drive.jpg`, `full/marlow/day-medium.jpg`, `full/marlow/sunset-fq.jpg`, `full/marlow/sunset-rq.jpg`, `full/marlow/sunset-drive.jpg`, `full/marlow/night-fq.jpg`, `full/marlow/night-rq.jpg`, `full/marlow/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 36394 triangles in 5 draws, candidate 26409 in 5. Compressed model: production 250 KB, candidate 141 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+- Flag (automatic): width 1.92 m against production 1.78 m (+8%): identity and the collision box follow production
+
+### <a id="pr203-passenger-keyrunner"></a>Keyrunner (`keyrunner`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/keyrunner.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/keyrunner.jpg); full-resolution pairs in the artifact: `full/keyrunner/studio-fq.jpg`, `full/keyrunner/studio-rq.jpg`, `full/keyrunner/studio-side.jpg`, `full/keyrunner/studio-front.jpg`, `full/keyrunner/studio-rear.jpg`, `full/keyrunner/day-fq.jpg`, `full/keyrunner/day-rq.jpg`, `full/keyrunner/day-side.jpg`, `full/keyrunner/day-front.jpg`, `full/keyrunner/day-rear.jpg`, `full/keyrunner/day-drive.jpg`, `full/keyrunner/day-medium.jpg`, `full/keyrunner/sunset-fq.jpg`, `full/keyrunner/sunset-rq.jpg`, `full/keyrunner/sunset-drive.jpg`, `full/keyrunner/night-fq.jpg`, `full/keyrunner/night-rq.jpg`, `full/keyrunner/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 18992 triangles in 5 draws, candidate 20392 in 5. Compressed model: production 143 KB, candidate 131 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+
+### <a id="pr203-passenger-ember-428"></a>Ember 428 (`ember-428`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/ember-428.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/ember-428.jpg); full-resolution pairs in the artifact: `full/ember-428/studio-fq.jpg`, `full/ember-428/studio-rq.jpg`, `full/ember-428/studio-side.jpg`, `full/ember-428/studio-front.jpg`, `full/ember-428/studio-rear.jpg`, `full/ember-428/day-fq.jpg`, `full/ember-428/day-rq.jpg`, `full/ember-428/day-side.jpg`, `full/ember-428/day-front.jpg`, `full/ember-428/day-rear.jpg`, `full/ember-428/day-drive.jpg`, `full/ember-428/day-medium.jpg`, `full/ember-428/sunset-fq.jpg`, `full/ember-428/sunset-rq.jpg`, `full/ember-428/sunset-drive.jpg`, `full/ember-428/night-fq.jpg`, `full/ember-428/night-rq.jpg`, `full/ember-428/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 22447 triangles in 5 draws, candidate 25432 in 5. Compressed model: production 164 KB, candidate 160 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+
+### <a id="pr203-passenger-voltline-gt"></a>Voltline Gt (`voltline-gt`, pr203-passenger)
+
+- Source: PR 203, V6 round 2 passenger cars (supersedes PR 194); branch `claude/vehicle-v6-cars-ssm`, generator commit `95137fa669c3c14536a750128364550208d9772e`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/voltline-gt.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/voltline-gt.jpg); full-resolution pairs in the artifact: `full/voltline-gt/studio-fq.jpg`, `full/voltline-gt/studio-rq.jpg`, `full/voltline-gt/studio-side.jpg`, `full/voltline-gt/studio-front.jpg`, `full/voltline-gt/studio-rear.jpg`, `full/voltline-gt/day-fq.jpg`, `full/voltline-gt/day-rq.jpg`, `full/voltline-gt/day-side.jpg`, `full/voltline-gt/day-front.jpg`, `full/voltline-gt/day-rear.jpg`, `full/voltline-gt/day-drive.jpg`, `full/voltline-gt/day-medium.jpg`, `full/voltline-gt/sunset-fq.jpg`, `full/voltline-gt/sunset-rq.jpg`, `full/voltline-gt/sunset-drive.jpg`, `full/voltline-gt/night-fq.jpg`, `full/voltline-gt/night-rq.jpg`, `full/voltline-gt/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 22239 triangles in 5 draws, candidate 25377 in 5. Compressed model: production 161 KB, candidate 157 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): category gate: wheels: design keeps the production wheel
+
+### <a id="pr206-commercial-cartway"></a>Cartway (`van`, pr206-commercial)
+
+- Source: PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209); branch `claude/vehicle-v6-commercial-1797539158`, generator commit `12cc97e215ddf51614bb6211f762d186fb1b6425`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/cartway.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/cartway.jpg); full-resolution pairs in the artifact: `full/cartway/studio-fq.jpg`, `full/cartway/studio-rq.jpg`, `full/cartway/studio-side.jpg`, `full/cartway/studio-front.jpg`, `full/cartway/studio-rear.jpg`, `full/cartway/day-fq.jpg`, `full/cartway/day-rq.jpg`, `full/cartway/day-side.jpg`, `full/cartway/day-front.jpg`, `full/cartway/day-rear.jpg`, `full/cartway/day-drive.jpg`, `full/cartway/day-medium.jpg`, `full/cartway/sunset-fq.jpg`, `full/cartway/sunset-rq.jpg`, `full/cartway/sunset-drive.jpg`, `full/cartway/night-fq.jpg`, `full/cartway/night-rq.jpg`, `full/cartway/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 31212 triangles in 5 draws, candidate 10220 in 5. Compressed model: production 199 KB, candidate 54 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): width 2.35 m against production 2.06 m (+14%): identity and the collision box follow production
+
+### <a id="pr206-commercial-fieldhand"></a>Fieldhand (`pickup`, pr206-commercial)
+
+- Source: PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209); branch `claude/vehicle-v6-commercial-1797539158`, generator commit `12cc97e215ddf51614bb6211f762d186fb1b6425`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/fieldhand.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/fieldhand.jpg); full-resolution pairs in the artifact: `full/fieldhand/studio-fq.jpg`, `full/fieldhand/studio-rq.jpg`, `full/fieldhand/studio-side.jpg`, `full/fieldhand/studio-front.jpg`, `full/fieldhand/studio-rear.jpg`, `full/fieldhand/day-fq.jpg`, `full/fieldhand/day-rq.jpg`, `full/fieldhand/day-side.jpg`, `full/fieldhand/day-front.jpg`, `full/fieldhand/day-rear.jpg`, `full/fieldhand/day-drive.jpg`, `full/fieldhand/day-medium.jpg`, `full/fieldhand/sunset-fq.jpg`, `full/fieldhand/sunset-rq.jpg`, `full/fieldhand/sunset-drive.jpg`, `full/fieldhand/night-fq.jpg`, `full/fieldhand/night-rq.jpg`, `full/fieldhand/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 36704 triangles in 5 draws, candidate 21628 in 5. Compressed model: production 253 KB, candidate 87 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): width 2.32 m against production 2.08 m (+12%): identity and the collision box follow production
+
+### <a id="pr206-commercial-ironbark"></a>Ironbark (`crewcab`, pr206-commercial)
+
+- Source: PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209); branch `claude/vehicle-v6-commercial-1797539158`, generator commit `12cc97e215ddf51614bb6211f762d186fb1b6425`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
+- Production baseline (left side): production models on that commit (src/render/models/<id>.gen.js).
+- Sheet: [lite/ironbark.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/ironbark.jpg); full-resolution pairs in the artifact: `full/ironbark/studio-fq.jpg`, `full/ironbark/studio-rq.jpg`, `full/ironbark/studio-side.jpg`, `full/ironbark/studio-front.jpg`, `full/ironbark/studio-rear.jpg`, `full/ironbark/day-fq.jpg`, `full/ironbark/day-rq.jpg`, `full/ironbark/day-side.jpg`, `full/ironbark/day-front.jpg`, `full/ironbark/day-rear.jpg`, `full/ironbark/day-drive.jpg`, `full/ironbark/day-medium.jpg`, `full/ironbark/sunset-fq.jpg`, `full/ironbark/sunset-rq.jpg`, `full/ironbark/sunset-drive.jpg`, `full/ironbark/night-fq.jpg`, `full/ironbark/night-rq.jpg`, `full/ironbark/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 37331 triangles in 5 draws, candidate 22148 in 5. Compressed model: production 258 KB, candidate 92 KB.
+- Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
+
+**Rejection report**
+
+- Flag (automatic): width 2.35 m against production 2.08 m (+13%): identity and the collision box follow production
+
 ### <a id="pr209-blender-kit-stockman"></a>Stockman (prebuilt) (`truck`, pr209-blender-kit)
 
-- Source: PR 209, Blender construction kit box truck (headless Blender, component-assembled; prebuilt packed model). The kit van is about even with the PR 206 van and stays out of the gallery.; branch `claude/project-thread-2b6qn4`, generator commit `1ba30eabd1218f25e373b21a35bec0e2f58de7a5`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `4b2f1c4`.
+- Source: PR 209, Blender construction kit box truck (headless Blender, component-assembled; prebuilt packed model). The kit van is about even with the PR 206 van and stays out of the gallery.; branch `claude/project-thread-2b6qn4`, generator commit `1ba30eabd1218f25e373b21a35bec0e2f58de7a5`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `769a113`.
 - Production baseline (left side): production Stockman truck on that commit.
 - Sheet: [lite/stockman.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/stockman.jpg); full-resolution pairs in the artifact: `full/stockman/studio-fq.jpg`, `full/stockman/studio-rq.jpg`, `full/stockman/studio-side.jpg`, `full/stockman/studio-front.jpg`, `full/stockman/studio-rear.jpg`, `full/stockman/day-fq.jpg`, `full/stockman/day-rq.jpg`, `full/stockman/day-side.jpg`, `full/stockman/day-front.jpg`, `full/stockman/day-rear.jpg`, `full/stockman/day-drive.jpg`, `full/stockman/day-medium.jpg`, `full/stockman/sunset-fq.jpg`, `full/stockman/sunset-rq.jpg`, `full/stockman/sunset-drive.jpg`, `full/stockman/night-fq.jpg`, `full/stockman/night-rq.jpg`, `full/stockman/night-drive.jpg`.
-- Hero level (day front three-quarter, game renderer): production 8739 triangles in 5 draws, candidate 8918 in 5. Compressed model: production 225 KB, candidate 221 KB.
+- Hero level (day front three-quarter, game renderer): production 35655 triangles in 5 draws, candidate 40364 in 5. Compressed model: production 225 KB, candidate 221 KB.
 - Claude's preliminary verdict: **Not reviewed yet**. Codex: Not sent. D: Not requested.
 
 **Rejection report**
