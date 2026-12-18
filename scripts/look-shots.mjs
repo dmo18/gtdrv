@@ -32,6 +32,7 @@ const SHOTS = [
   { name: 'normal-night', q: 1, hour: 22 },
   { name: 'normal-rain', q: 1, hour: 15, weather: 'rain' },
   { name: 'low-high-view', q: 0.75, hour: 17.4, lift: 40 },
+  { name: 'low-top', q: 0.75, hour: 16.8, lift: 70, down: true },
   { name: 'normal-sunward', q: 1, hour: 18.6, lift: 6, sun: true },
   { name: 'low-sunward', q: 0.75, hour: 7.4, lift: 6, sun: true },
 ];
@@ -69,20 +70,26 @@ try {
       await page.waitForTimeout(1500);
       await page.evaluate(() => { const g = window.__rw; g.daynight.setWeather('clear', true); g.weather.wet = 1; });
     }
-    await page.waitForTimeout(3500);
+    // The tier change rebuilds the lighting; set the hour again after it,
+    // so the sky and light are redone for the new tier.
+    await page.waitForTimeout(1500);
+    await page.evaluate((hour) => { const g = window.__rw; g.daynight.setHour(hour - 0.02); g.daynight.setHour(hour); }, s.hour);
+    await page.waitForTimeout(2500);
     if (s.lift) {
-      await page.evaluate(([lift, sun]) => {
+      await page.evaluate(([lift, sun, down]) => {
         const g = window.__rw;
         g.loop.stop();
         const v = g.player.vehicle, sd = g.daynight.sky && g.daynight.sky.sunDir;
         const h = sun && sd ? Math.atan2(sd.z, sd.x) : v.heading;
-        g.camera.position.set(v.x - Math.cos(h) * 30, lift, v.z - Math.sin(h) * 30);
-        g.camera.lookAt(v.x + Math.cos(h) * 60, sun ? lift * 0.7 : 0, v.z + Math.sin(h) * 60);
+        const back = down ? 10 : 30;
+        g.camera.position.set(v.x - Math.cos(h) * back, lift, v.z - Math.sin(h) * back);
+        const ahead = down ? 45 : 60;
+        g.camera.lookAt(v.x + Math.cos(h) * ahead, sun ? lift * 0.7 : 0, v.z + Math.sin(h) * ahead);
         g.camera.updateMatrixWorld();
         const st = g.cityMesh && g.cityMesh.userData.stream;
         for (let i = 0; i < 40; i++) if (st) st.flush(g.camera);
         if (g.renderFrame) g.renderFrame(1 / 60); else g.renderer.render(g.scene, g.camera);
-      }, [s.lift, !!s.sun]);
+      }, [s.lift, !!s.sun, !!s.down]);
     }
     const st = await page.evaluate(() => {
       const g = window.__rw, r = g.renderer.info.render;

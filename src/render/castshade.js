@@ -21,7 +21,7 @@ export const CAST_MATS = new Set();
 // Longest shadow, in building heights (a lower sun is clamped to this).
 export const CAST_MAX_RATIO = 2.6;
 // How dark the shade is under a full clear sun (the street keeps its sky light).
-export const CAST_DARK = 0.38;
+export const CAST_DARK = 0.5;
 // Below this strength (dawn, dusk, overcast, night) the mode is off and
 // the soft contact frames come back.
 export const CAST_MIN = 0.08;
