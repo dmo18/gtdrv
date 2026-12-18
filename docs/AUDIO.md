@@ -191,8 +191,11 @@ siren; a wall in between closes their low-pass.
 
 ## Radio (src/audio/radioplayer.js, radio.js, radiosounds.js, core/radio.js)
 
-In a car or boat the phone's Radio app or Settings, "Car radio", chooses
-between Off, **Coral Steel 101.7**, **Brisa Caliente 94.3**, **Isla Riddim
+In a car or boat RADIO (in the MORE fan) opens a station picker
+(`src/ui/radiopicker.js`, D 2026-12-18): one tap on a station or on Radio
+off chooses and closes it; it closes by itself after 6 s and the game keeps
+running (proof: `npm run seen -- radiopick`). The phone's Radio app and
+Settings, "Car radio", also choose between Off, **Coral Steel 101.7**, **Brisa Caliente 94.3**, **Isla Riddim
 88.5**, **Neon Causeway 105.9**, **Sandbar Lounge 92.1** and **Gullspeak
 1340 AM** (names and frequencies are invented). On foot, or in a plane,
 tank or helicopter, the station stops and the background score returns.

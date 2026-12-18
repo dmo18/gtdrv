@@ -1107,7 +1107,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     game.world.time = game.time;
     game.world.weather = game.weather || null;
     if (input.consume('respawn')) game.respawnPlayer();
-    if (input.consume('radio') && game.radio) game.radio.cycle();
+    if (input.consume('radio') && game.radio) game.radio.press(); // opens the station picker (systems/radio.js)
     if (input.consume('camera')) {
       const name = chase.cycleView(); // every view of the kind in turn (Chase, Far chase, Cinematic, Overhead, Bumper, Hood, Cockpit in a car)
       game.progress.settings.firstPerson = chase.getPreferFirst(); // saved with the other settings
