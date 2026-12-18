@@ -1,0 +1,81 @@
+name: QA live publish
+# Agent 16: after each publish, play the live site as players get it
+# (no local build). Fixed probes plus a short adversarial seed run; the
+# report names any defect for the owning thread. Dispatched per publish,
+# never on a schedule. A new workflow can only be dispatched once it is on the
+# default branch, so a push that changes live.json (the URL and the version
+# played) starts it here.
+on:
+  push:
+    branches: ['claude/project-thread-p676hm']
+    paths: ['scripts/qa-driver/live.json']
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Published build to play
+        default: 'https://dmo18.github.io/gtdrv/'
+        type: string
+      seeds:
+        description: Adversarial seeds (mixed and chaos suites)
+        default: '1'
+        type: string
+      length:
+        description: Actions per seed
+        default: '10'
+        type: string
+
+concurrency:
+  group: qa-live
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: probes, args: '--seeds=none --probes=first60,vehicle,cockpit,hud,region' }
+          # The touch lab takes about 20 min per phone size on a runner, so
+          # the six sizes are split in three parts to fit the job limit.
+          - { name: touch-small, args: '--seeds=none --probes=touch --touch-sizes=568x320,640x360' }
+          - { name: touch-mid, args: '--seeds=none --probes=touch --touch-sizes=740x360,844x390' }
+          - { name: touch-large, args: '--seeds=none --probes=touch --touch-sizes=915x412,960x432' }
+          - { name: mixed, args: '--suite=mixed --probes=none' }
+          - { name: chaos, args: '--suite=chaos --probes=none' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Play the live build
+        env:
+          URL: ${{ inputs.url }}
+          SEEDS: ${{ inputs.seeds }}
+          LENGTH: ${{ inputs.length }}
+          LIVE_JSON: scripts/qa-driver/live.json
+          ARGS: ${{ matrix.part.args }}
+        run: |
+          if [ -z "$URL" ]; then URL=$(jq -r .url "$LIVE_JSON"); SEEDS=$(jq -r '.seeds // "1"' "$LIVE_JSON"); LENGTH=$(jq -r '.length // "10"' "$LIVE_JSON"); fi
+          case "$ARGS" in *--seeds=none*) extra="" ;; *) extra="--seeds=$SEEDS --length=$LENGTH" ;; esac
+          curl -s "$URL" | grep -oE 'v0\.[0-9]+\.[0-9]+[^"<]*' | head -1 > live-version.txt || true
+          echo "live: $(cat live-version.txt)"
+          node scripts/qa-driver/run.mjs --url="$URL" $ARGS $extra --out=qa-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-live-${{ matrix.part.name }}
+          path: |
+            live-version.txt
+            qa-results/report.json
+            qa-results/report.md
+            qa-results/shots/
+            qa-results/*.jpg
+          if-no-files-found: ignore

@@ -61,6 +61,12 @@ if [[ "$ANDROID_API" == 30 ]]; then
   wait "$emulator_pid" || true
 fi
 boot_device "$ANDROID_API"
+# Root adbd before any port forward: the lab writes taps to the kernel touchscreen (sendevent).
+adb root || true
+# adbd restarts as root: wait until it is back and the system is still fully booted before any setting.
+sleep 3
+adb wait-for-device
+until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do sleep 2; done
 if [[ "$ANDROID_API" == 30 ]]; then
   for pkg in com.google.android.trichromelibrary com.google.android.webview; do
     if compgen -G "$pkg/*.apk" >/dev/null; then
@@ -76,9 +82,22 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
 adb shell settings put secure immersive_mode_confirmations confirmed
+# The software-rendered Android 15 launcher often hits an input ANR in the
+# background; its system dialog then takes focus from the game. Hide other
+# apps' error dialogs for every path (blackbox.sh fails on the game's own ANR
+# or crash from logcat, so nothing of the game's is hidden from the checks).
+adb shell settings put global hide_error_dialogs 1
 # Disable network in the guest before the app is installed and started: every run is offline.
-adb shell svc wifi disable
-adb shell svc data disable
+# svc alone is not always enough (Android 15 large kept a route to 8.8.8.8 in
+# run 50052238104): airplane mode too, then confirm the guest cannot reach out.
+for attempt in 1 2 3; do
+  adb shell svc wifi disable || true
+  adb shell svc data disable || true
+  adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 || true
+  sleep 3
+  if ! adb shell ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1; then echo "network off (attempt $attempt)"; break; fi
+  echo "network still up after attempt $attempt"
+done
 if [[ -n "${BLACKBOX_APK:-}" ]]; then
   bash scripts/play-lab/blackbox.sh
   exit $?
