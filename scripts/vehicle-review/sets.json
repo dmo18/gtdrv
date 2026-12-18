@@ -59,7 +59,7 @@
    "label": "pr186-bikes",
    "kind": "craft",
    "branch": "claude/project-thread-d3n5bw",
-   "ref": "5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1",
+   "ref": "bc48d70474b95c1a12f46caebfb318b4e4a3e030",
    "source": "PR 186, Craft Lab V6 shortlisted motorcycles",
    "baseline": "the game's own code-built bikes (render/bikemesh.js)",
    "ids": [
