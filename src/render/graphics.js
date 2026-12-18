@@ -14,6 +14,9 @@ import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepV
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
+// Brightness (owner 2026-12-18, "feels very dark"): the daytime exposure
+// and how far the tone curve lifts shade and mid tones toward sqrt.
+export const DAY_EXPOSURE = 1.18, TONE_LIFT = 0.2;
 const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { SPECIALTY, parkedSpecialtyIndex } from '../entities/specialty.js';
@@ -151,11 +154,15 @@ function patchShaderChunks() {
   // Color grade folded into the tone curve (no extra pass): ACES filmic,
   // more saturation, a gentle S-curve for contrast, teal-cool shadows and
   // warm highlights (the sun-drenched postcard look).
-  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `#define RW_LIFT ${TONE_LIFT.toFixed(3)}
+vec3 CustomToneMapping( vec3 color ) {
 	vec3 c = ACESFilmicToneMapping( color * 1.04 );
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = clamp( mix( vec3( l ), c, 1.18 ), 0.0, 1.0 );
 	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+	// Shadow lift (owner 2026-12-18: the street read too dark on a phone):
+	// opens the shade and mid tones, leaves whites where they were.
+	c = mix( c, sqrt( c ), RW_LIFT );
 	l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	vec3 tint = mix( vec3( 0.92, 0.99, 1.06 ), vec3( 1.0 ), smoothstep( 0.0, 0.18, l ) );
 	c *= mix( tint, vec3( 1.06, 1.01, 0.91 ), smoothstep( 0.1, 0.65, l ) );
@@ -1374,7 +1381,7 @@ export function createGraphics(game) {
         // Brighter eyes at night, as a camera would open up.
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
-        renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
+        renderer.toneMappingExposure = DAY_EXPOSURE + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
         scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky) * (deep ? 1 - (1 - DEPTH.env) * (1 - sky.night) : 1);
         seaTone(sky);
       }
