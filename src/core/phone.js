@@ -1,13 +1,15 @@
 // The in-game phone (docs/DESIGN_SB.md "D4"): the app list, the screen state
 // machine, the 12 hour clock and the rule for when the game waits behind the
 // phone. Pure logic, runs in node tests. No app opens a web address.
+//
+// Owner, 2026-12-18 ("the phone submenu seems redundant"): the phone keeps only
+// what nothing else does. Its home screen is the jobs list (contacts, odd
+// jobs, stores) with Camera and Photos on top. The Map, Radio and Settings
+// apps went: MAP and RADIO are one tap in the MORE fan, Settings is in the
+// pause menu.
 
 export const APPS = [
-  { id: 'map', name: 'Map' },
-  { id: 'jobs', name: 'Jobs' },
-  { id: 'radio', name: 'Radio' },
   { id: 'camera', name: 'Camera' },
-  { id: 'settings', name: 'Settings' },
 ];
 export const APP_IDS = APPS.map((a) => a.id);
 
@@ -34,10 +36,11 @@ export function clock12(hour) {
   return h12 + ':' + (mm < 10 ? '0' : '') + mm + (pm ? ' PM' : ' AM');
 }
 
-// Screens: 'off' (in the pocket), 'home', one per app, and inside Camera the
-// 'gallery' and the 'viewer' of one photo.
+// Screens: 'off' (in the pocket), 'home' (the jobs list), 'camera', and the
+// 'gallery' and the 'viewer' of one photo. `from` is where the gallery was
+// opened (home or the camera): back returns there.
 export function createPhoneState() {
-  return { screen: 'off', index: 0 };
+  return { screen: 'off', index: 0, from: 'camera' };
 }
 
 export const isOpen = (s) => s.screen !== 'off';
@@ -62,7 +65,8 @@ export function openApp(s, id) {
 }
 
 export function openGallery(s) {
-  if (s.screen !== 'camera' && s.screen !== 'viewer') return false;
+  if (s.screen !== 'camera' && s.screen !== 'viewer' && s.screen !== 'home') return false;
+  if (s.screen !== 'viewer') s.from = s.screen;
   s.screen = 'gallery';
   return true;
 }
@@ -75,10 +79,10 @@ export function openViewer(s, i, count) {
   return true;
 }
 
-/** One step back: viewer, gallery, camera, home, pocket. Returns the new screen. */
+/** One step back: viewer, gallery, camera (or home), home, pocket. Returns the new screen. */
 export function back(s) {
   if (s.screen === 'viewer') s.screen = 'gallery';
-  else if (s.screen === 'gallery') s.screen = 'camera';
+  else if (s.screen === 'gallery') s.screen = s.from === 'home' ? 'home' : 'camera';
   else if (s.screen === 'home') s.screen = 'off';
   else if (s.screen !== 'off') s.screen = 'home';
   return s.screen;
@@ -87,6 +91,7 @@ export function back(s) {
 /** The words in the phone's top bar. */
 export function titleOf(screen) {
   if (screen === 'gallery' || screen === 'viewer') return 'Photos';
+  if (screen === 'home') return 'Jobs';
   const a = APPS.find((x) => x.id === screen);
   return a ? a.name : 'Phone';
 }

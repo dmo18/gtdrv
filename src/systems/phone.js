@@ -1,8 +1,9 @@
 // The in-game phone (docs/DESIGN_SB.md "D4"): PHONE in the MORE fan or the P
-// key pulls it out. Apps: Map (the full map), Jobs (the activities that
-// exist, mark or start one), Radio (the stations), Camera (a photo of the
-// view without the HUD, the last 12 kept on this device, a viewer) and
-// Settings (graphics quality, a link to the pause menu Settings).
+// key pulls it out. It opens on the jobs list (contacts, odd jobs, stores:
+// GPS or START each) with CAMERA (a photo of the view without the HUD, for
+// the photo hunts) and PHOTOS (the last 12 kept on this device, a viewer) on
+// top. Owner, 2026-12-18: the Map, Radio and Settings apps only repeated MAP
+// and RADIO in the MORE fan and the pause menu Settings, and were removed.
 //
 // The game keeps running behind the phone only on foot or in a car, boat or
 // tank that stands still (core/phone.js keepsRunning). Moving or flying, it
@@ -19,7 +20,7 @@ import { CONTACTS, MISSION_BY_ID } from '../world/sbstory.js';
 import { createGallery, nextZoom, zoomRect, photoSize } from '../core/photo.js';
 import { formatDistance } from '../core/units.js';
 import { storeRows } from '../core/uikit.js';
-import { ensureUiTokens, uiIcon, STORE_ICON } from '../ui/tokens.js';
+import { ensureUiTokens, uiIcon } from '../ui/tokens.js';
 
 // Every touch target is at least 48 px, every text 16 px; the frame fits 640 x 360.
 // The look is the shared token set (ui/tokens.js).
@@ -43,11 +44,12 @@ const CSS = `
 .rw-ph-ib svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ph-ib:active, .rw-ph-btn:active, .rw-ph-app:active { background: var(--ui-raise-3); }
 .rw-ph-body { flex: 1; min-height: 0; padding: var(--ui-s2) var(--ui-s3); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.rw-ph-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--ui-s2); align-content: center; min-height: 100%; }
-.rw-ph-home .rw-ui-row { grid-column: 1 / -1; }
-.rw-ph-app { min-height: 96px; padding: 4px 2px; border: 0; border-radius: var(--ui-r-card); background: transparent; color: inherit; font: inherit; font-weight: 650; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
-.rw-ph-app i { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35); }
-.rw-ph-app svg { width: 32px; height: 32px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ph-quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ui-s2); margin-bottom: var(--ui-s2); }
+.rw-ph-app { min-height: 56px; padding: 4px 12px 4px 6px; border: 0; border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: inherit; font: inherit; font-weight: 700; display: flex; align-items: center; gap: 10px; touch-action: manipulation; }
+.rw-ph-app span { flex: 1; text-align: left; }
+.rw-ph-app small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
+.rw-ph-app i { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35); }
+.rw-ph-app svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ph-row { display: flex; align-items: center; gap: var(--ui-s2); min-height: 60px; padding: 6px 6px 6px var(--ui-s3); margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-ph-row div { flex: 1; min-width: 0; }
 .rw-ph-row div b, .rw-ph-row div small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -102,11 +104,8 @@ const CSS = `
 `;
 
 const APP_ART = {
-  map: ['#2f8f6b', '<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2z"/><path d="M9 5v12M15 7v12"/>'],
-  jobs: ['#c7782b', '<path d="M5 4v17"/><path d="M5 5h13l-3 4 3 4H5"/>'],
-  radio: ['#7d5cc4', '<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M7 9l9-5"/><circle cx="9" cy="14" r="2.2"/><path d="M14 13h3M14 16h3"/>'],
   camera: ['#3b6fb8', '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7l1.5-2.5h5L16 7"/><circle cx="12" cy="13" r="3.4"/>'],
-  settings: ['#5d6673', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
+  photos: ['#7d5cc4', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3 3 3-3 5 5"/>'],
 };
 
 export function createPhone(game, uiRoot = null, storage = null) {
@@ -118,7 +117,6 @@ export function createPhone(game, uiRoot = null, storage = null) {
   const menuOpen = () => !!(game.menu && game.menu.isOpen && game.menu.isOpen());
   const mapOpen = () => !!(game.map && game.map.fullMap && game.map.fullMap.isOpen());
   const toast = (text, s = 2.5) => { if (game.hud && game.hud.toast) game.hud.toast(text, s); };
-  const settings = () => (game.progress && game.progress.settings) || {};
   function speed() {
     const v = game.player && game.player.vehicle;
     if (!v) return 0;
@@ -182,14 +180,6 @@ export function createPhone(game, uiRoot = null, storage = null) {
     paint();
   }
   function app(id) {
-    if (id === 'map') {
-      // The full map as it is (systems/mapui.js): the phone goes away, the map opens and pauses.
-      if (!isOpen(state) || !game.map) return false;
-      close();
-      game.input.press('map');
-      game.input.release('map');
-      return true;
-    }
     if (!openApp(state, id)) return false;
     lastMsg = '';
     jobMsg = '';
@@ -255,33 +245,6 @@ export function createPhone(game, uiRoot = null, storage = null) {
     if (!ok) return markJob(id) && false; // wrong craft, on foot or busy: show the way instead
     close();
     return true;
-  }
-
-  // ---- Radio ----
-  function setStation(id) {
-    if (!game.radio) return;
-    game.radio.setStation(id, false);
-    dirty = true;
-    paint();
-  }
-
-  // ---- Settings ----
-  function setQuality(q) {
-    const s = settings();
-    s.quality = q;
-    s.qualityChosen = true;
-    if (game.economy && game.economy.applySettings) game.economy.applySettings();
-    else game.quality = q;
-    game.events.emit('progress');
-    dirty = true;
-    paint();
-  }
-  function allSettings() {
-    if (!game.menu) return;
-    const wasPaused = pausedHere;
-    close(true);
-    if (wasPaused) game.paused = false; // the menu pauses again and says so (pause event)
-    game.menu.open('settings');
   }
 
   // ---- Camera ----
@@ -392,29 +355,21 @@ export function createPhone(game, uiRoot = null, storage = null) {
     return true;
   }
   function paintHome() {
-    const g = mk('div', 'rw-ph-home', body);
-    for (const a of APPS) {
-      const b = btn('rw-ph-app', g, '', a.name, () => app(a.id));
-      b.dataset.app = a.id;
+    // CAMERA and PHOTOS on top, then the jobs list.
+    const q = mk('div', 'rw-ph-quick', body);
+    const tile = (id, name, sub, label, fn) => {
+      const b = btn('rw-ph-app', q, '', label, fn);
+      b.dataset.app = id;
       const i = mk('i', '', b);
-      i.style.background = APP_ART[a.id][0];
-      i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[a.id][1] + '</svg>';
-      mk('span', '', b, a.name);
-    }
-    // The nearest walk-in store, one tap from the GPS line.
-    const rows = storeRows(game.interiors && game.interiors.pins, game.player ? game.player.x : 0, game.player ? game.player.z : 0);
-    if (rows.length) storeRow(g, rows[0], 'Nearest store: ');
-  }
-  function storeRow(parent, row, lead) {
-    const el = mk('div', 'rw-ui-row rw-ph-store', parent);
-    el.dataset.shop = row.id;
-    const dot = mk('i', 'rw-ui-dot', el);
-    dot.innerHTML = uiIcon(STORE_ICON[row.id] || 'store');
-    dot.style.color = row.color;
-    const d = mk('div', '', el);
-    mk('b', '', d, lead + row.name);
-    mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
-    btn('rw-ph-btn rw-ph-route', el, 'Route', 'Route to ' + row.name + ', ' + row.distance, () => routeShop(row.id));
+      i.style.background = APP_ART[id][0];
+      i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[id][1] + '</svg>';
+      mk('span', '', b, name);
+      if (sub) mk('small', '', b, sub);
+      return b;
+    };
+    tile('camera', 'Camera', '', 'Camera', () => app('camera'));
+    tile('photos', 'Photos', String(gallery.count), 'Photos, ' + gallery.count, () => { if (openGallery(state)) { setZoom(1); dirty = true; paint(); } });
+    paintJobs();
   }
   function paintShops() {
     const pins = game.interiors && game.interiors.pins ? game.interiors.pins : [];
@@ -472,30 +427,8 @@ export function createPhone(game, uiRoot = null, storage = null) {
     paintShops();
     mk('p', 'rw-ph-note', body, 'GPS draws the route to a job. START works in the right kind of craft; a job leads you to its start first.');
   }
-  function paintRadio() {
-    const r = game.radio;
-    const g = mk('div', 'rw-ph-grid2', body);
-    for (const s of (r ? r.stations : [{ id: 'off', name: 'Radio off', tag: 'Off' }])) {
-      const b = btn('rw-ph-btn' + (r && r.station === s.id ? ' rw-ph-on' : ''), g, '', s.name, () => setStation(s.id));
-      b.dataset.station = s.id;
-      mk('span', '', b, s.name);
-      mk('small', '', b, s.tag);
-    }
-    mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat.');
-  }
-  function paintSettings() {
-    mk('p', 'rw-ph-h', body, 'Graphics quality');
-    const seg = mk('div', 'rw-ph-seg', body);
-    const q = settings().quality;
-    for (const [v, name] of [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']]) {
-      const b = btn('rw-ph-btn' + (q === v ? ' rw-ph-on' : ''), seg, name, 'Graphics quality ' + name, () => setQuality(v));
-      b.dataset.q = String(v);
-    }
-    mk('p', 'rw-ph-note', body, 'Steering, sound, display and the rest are in the pause menu.');
-    btn('rw-ph-btn rw-ph-all', body, 'ALL SETTINGS', 'Open the pause menu Settings', allSettings);
-  }
   function paintGallery() {
-    if (!gallery.count) { mk('p', 'rw-ph-note', body, 'No photos yet. Go back and press the round button.'); return; }
+    if (!gallery.count) { mk('p', 'rw-ph-note', body, 'No photos yet. Open Camera and press the round button.'); return; }
     const g = mk('div', 'rw-ph-thumbs', body);
     gallery.list().forEach((p, i) => {
       const b = btn('rw-ph-thumb', g, '', 'Photo ' + (i + 1), () => { if (openViewer(state, i, gallery.count)) { dirty = true; paint(); } });
@@ -544,9 +477,6 @@ export function createPhone(game, uiRoot = null, storage = null) {
     body.textContent = '';
     body.scrollTop = 0;
     if (s === 'home') paintHome();
-    else if (s === 'jobs') paintJobs();
-    else if (s === 'radio') paintRadio();
-    else if (s === 'settings') paintSettings();
     else if (s === 'gallery') paintGallery();
     else if (s === 'viewer') paintViewer();
   }

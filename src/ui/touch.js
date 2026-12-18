@@ -916,8 +916,10 @@ export function createTouchControls(root, input, opts = {}) {
   // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
   addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
-  // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
-  // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
+  // RADIO (car, boat): one tap in the fan steps to the next station with a toast (systems/radio.js
+  // cycle); the fan stays open so a few taps reach any station. Owner 2026-12-18: picking a station
+  // had taken MORE, PHONE, Radio and a station (four taps); the phone's Radio app is gone. The fan
+  // holds 6: in a car or boat at most SWAP, RELOAD, MAP, PHONE, RESPAWN and RADIO show (VIEW has its own slot).
   addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
@@ -937,6 +939,8 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
   addAction({ id: 'phone', label: 'Phone', icon: 'phone', text: 'PHONE', input: 'phone' }); // SB:D4 (systems/phone.js)
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
+  // Last, so every older fan button keeps its cell (muscle memory): RADIO takes the free one above RESPAWN.
+  addAction({ id: 'radio', label: 'Radio: next station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;
   cancelTargets.push(swapBtn, more);

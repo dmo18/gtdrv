@@ -1,5 +1,5 @@
-// The car radio: which station is chosen. The RADIO button, the station
-// strip, the pause menu setting and the in-game phone all go through
+// The car radio: which station is chosen. RADIO in the MORE fan, the station
+// strip and the pause menu setting all go through
 // here: `game.radio.stations`, `game.radio.station`, `game.radio.track`,
 // `game.radio.setStation(id)`, `game.radio.cycle()`. The strip
 // (ui/radiostrip.js) shows the station and the track on air while a

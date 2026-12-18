@@ -14,8 +14,9 @@ const memory = (limit = Infinity) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem(k, v) { if (String(v).length > limit) throw new Error('quota'); m.set(k, String(v)); } };
 };
 
-test('phone: five apps, no web app among them', () => {
-  assert.deepEqual(APP_IDS, ['map', 'jobs', 'radio', 'camera', 'settings']);
+test('phone: only the camera is an app (jobs are the home screen), no web app', () => {
+  // Owner 2026-12-18: Map, Radio and Settings only repeated MAP, RADIO and the pause menu.
+  assert.deepEqual(APP_IDS, ['camera']);
   for (const a of APPS) assert.ok(!/web|browser|http/i.test(a.id + a.name));
 });
 
@@ -43,11 +44,12 @@ test('phone: the clock shows game time in 12 hour form', () => {
 test('phone: screens open, step back and close in order', () => {
   const s = createPhoneState();
   assert.equal(isOpen(s), false);
-  assert.equal(openApp(s, 'jobs'), false, 'no app from the pocket');
+  assert.equal(openApp(s, 'camera'), false, 'no app from the pocket');
   assert.equal(openPhone(s), true);
   assert.equal(openPhone(s), false);
   assert.equal(s.screen, 'home');
-  assert.equal(openApp(s, 'browser'), false);
+  assert.equal(titleOf(s.screen), 'Jobs');
+  for (const gone of ['browser', 'map', 'radio', 'settings', 'jobs']) assert.equal(openApp(s, gone), false, gone);
   assert.equal(openApp(s, 'camera'), true);
   assert.equal(titleOf(s.screen), 'Camera');
   assert.equal(openViewer(s, 0, 0), false, 'no photo to view');
@@ -60,10 +62,14 @@ test('phone: screens open, step back and close in order', () => {
   assert.equal(back(s), 'home');
   assert.equal(back(s), 'off');
   assert.equal(closePhone(s), false);
+  // PHOTOS on the home screen: back returns home, not to the camera
   openPhone(s);
-  openApp(s, 'radio');
-  assert.equal(openGallery(s), false, 'the gallery belongs to the camera');
+  assert.equal(openGallery(s), true);
+  assert.equal(openViewer(s, 0, 1), true);
+  assert.equal(back(s), 'gallery');
+  assert.equal(back(s), 'home');
   assert.equal(closePhone(s), true);
+  assert.equal(openGallery(s), false, 'no gallery from the pocket');
 });
 
 test('phone: the jobs list is the open activities, nearest first', () => {
@@ -191,9 +197,9 @@ test('phone system: stopped car keeps running, a moving car waits, putting it aw
 test('phone system: apps, jobs and photos without a document', () => {
   const { game, started, marks } = world('car', 0);
   const ph = game.phone;
-  assert.equal(ph.app('jobs'), false, 'closed phone opens no app');
+  assert.equal(ph.app('camera'), false, 'closed phone opens no app');
   ph.open();
-  assert.equal(ph.app('jobs'), true);
+  assert.equal(ph.screen, 'home', 'the phone opens on the jobs list');
   assert.equal(ph.jobs()[0].id, 'a');
   assert.equal(ph.startJob('a'), true);
   assert.deepEqual(started, ['a']);
@@ -213,9 +219,9 @@ test('phone system: apps, jobs and photos without a document', () => {
   assert.equal(ph.screen, 'home');
   ph.back();
   assert.equal(ph.isOpen(), false);
-  // The Map app closes the phone and presses the map button.
+  // The Map, Radio and Settings apps are gone (MAP and RADIO are in the MORE fan).
   ph.open();
-  assert.equal(ph.app('map'), true);
-  assert.equal(ph.isOpen(), false);
-  assert.equal(game.input.consume('map'), true);
+  for (const gone of ['map', 'radio', 'settings']) assert.equal(ph.app(gone), false, gone);
+  assert.equal(ph.screen, 'home');
+  ph.close();
 });
