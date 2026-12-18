@@ -235,8 +235,8 @@
     "Lit box sides read as cool grey in day shade, same as production (game lighting, not the model)."
    ],
    "codex": "Codex 2026-12-18 (PR 215 comment): send to D (look). The integration is engineering-only.",
-   "owner": "D approved for production 2026-12-18 17:46 UTC (integrated sheet, 637ff98). Promotion via promote.mjs --approved on PR 209 pending.",
-   "next": "If D approves: save this sheet under docs/approvals/ and run promote.mjs stockman --approved on PR 209, then merge through the integration thread."
+   "owner": "D approved for production 2026-12-18 17:46 UTC (integrated sheet, 637ff98). Promoted on PR 209 (b228d75, approval image docs/approvals/stockman-integrated-637ff98.jpg); merged 2fc5e35, release 0.58.40 (live verification pending).",
+   "next": "Done once 0.58.40 is verified live."
   }
  }
 }
