@@ -46,10 +46,13 @@ published. Sheets: branch `vehicle-review`
 (https://github.com/dmo18/gtdrv/tree/vehicle-review), `packages/<set>/lite/`
 (`contact.jpg` per set); full-resolution pairs in that run's
 `vehicle-review-<set>` artifacts. Index and verdicts: `docs/VEHICLE_REVIEW.md`.
-Shortlisted for Codex: Blender-kit box truck (PR 209), Cartway van (PR 206),
-Tern Roadster and Merlin RS bikes (PR 186). Everything else held or rejected.
-Latest packages: run 50205163192 (clean studio views). D approves nothing
-until Codex has reviewed.
+Codex reviewed 2026-12-18 (PR 215 comment): only the Blender-kit Stockman
+box truck goes to D for visual approval (before promotion: align cab,
+stand-in levels and cockpit; check width, levels, paint, damage, budgets).
+Cartway, Tern Roadster and Brigham back to engineering; Merlin RS rejected;
+the other 13 stay held or rejected. Codex prefers the Blender component kit
+for commercial vehicles and V6 surfaces plus kit parts for passenger cars; no
+mass regeneration before a category prototype passes.
 Open for review/merge: PR 215 (review sets), 209 (Blender construction kit
 prototype), 206 (V6 commercial construction), 203 (V6 passenger round 2),
 138 (Android Lab, six-profile run in progress), 186 (craft lab). PR 201 is

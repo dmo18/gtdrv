@@ -13,12 +13,12 @@
     "2.59 m wide against production 2.42 m (+7%); the collision box follows production.",
     "40.4k triangles drawn at the hero level against 35.7k for production (+13%)."
    ],
-   "codex": "Pending: shortlisted for Codex",
-   "owner": "Withheld (D, 2026-12-17); not requested",
+   "codex": "Codex 2026-12-18 (PR 215 comment): send to D for visual approval. Before promotion: align cab, stand-in levels and cockpit; verify collision width (+7%), all levels, paint, damage, lighting and fleet budgets; hero +13% only for the player's own truck at Normal/High if integrated performance passes.",
+   "owner": "Awaiting D's visual approval (not yet requested)",
    "next": "Codex review. Before any promotion the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) must match the kit's cab position (PR 209 notes)."
   },
   "pr206-commercial/cartway": {
-   "claude": "shortlist",
+   "claude": "hold",
    "reasons": [
     "In gameplay it reads as a real full-size panel van: upright cab-forward nose, sliding side door with its track, twin rear doors with glass and hinges, tall pillar lamps and steel wheels. Production looks like a stretched rounded sedan with no doors or lamps worth the name.",
     "About a third of production's triangles at the hero level (10.2k against 31.2k)."
@@ -27,7 +27,7 @@
     "The grille and bumper are plain dark blocks.",
     "2.35 m wide against production 2.06 m (+14%); the collision box follows production."
    ],
-   "codex": "Pending: shortlisted for Codex",
+   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: opaque teal windshield, glass and body separation, flat side panels; reconcile +14% width with the collision envelope; keep the triangle saving.",
    "owner": "Withheld (D, 2026-12-17); not requested",
    "next": "Codex review; panel shading in the studio."
   },
@@ -40,7 +40,7 @@
     "Flat slab cab sides and a square greenhouse.",
     "Wider than production (about +12%); the collision box follows production."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Body styling round on the cab (commercial thread)."
   },
@@ -53,7 +53,7 @@
     "Flat slab cab sides and a square greenhouse.",
     "Wider than production (about +12%); the collision box follows production."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Body styling round on the cab (commercial thread)."
   },
@@ -67,7 +67,7 @@
     "Featureless door sides and a flat roof panel.",
     "Production wheel design kept."
    ],
-   "codex": "Not sent (Codex may still look: the passenger thread rated it shortlist)",
+   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: keep the cleaner fascia and rear and the triangle saving; shape shoulders and sides, separate windshield and hood, improve roof, pillars and material response.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Fascia and shoulder detail, then re-render."
   },
@@ -79,7 +79,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -91,7 +91,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -103,7 +103,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -115,7 +115,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -127,7 +127,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -139,7 +139,7 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
@@ -151,12 +151,12 @@
    "deficiencies": [
     "Category gates pass; the shortfall is styling, not geometry."
    ],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Passenger thread styling rounds."
   },
   "pr186-bikes/streetbike-tern": {
-   "claude": "shortlist",
+   "claude": "hold",
    "reasons": [
     "Reads as a real roadster: finned twin engine, round chrome headlamp, forks, twin shocks, tank and seat shapes. Production is a blob kit with a white slab where the engine should be."
    ],
@@ -165,12 +165,12 @@
     "About 4x production's near triangles (10.5k against 2.5k).",
     "In the driving view the bike is small; detail shows only up close."
    ],
-   "codex": "Pending: shortlisted for Codex",
+   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry, show a meaningful in-game improvement.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Codex review."
   },
   "pr186-bikes/sportbike-merlin": {
-   "claude": "shortlist",
+   "claude": "reject",
    "reasons": [
     "A full fairing and wedge tail make it read as a sport bike; production is a rounded blob kit."
    ],
@@ -179,7 +179,7 @@
     "The belly shows a little frame.",
     "6.6k triangles against 2.7k."
    ],
-   "codex": "Pending: shortlisted for Codex",
+   "codex": "Codex 2026-12-18 (PR 215 comment): reject: the tail appears suspended behind the seat; rear plate and hardware alignment and open gaps unfinished. Redesign before re-render.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Codex review."
   },
@@ -189,7 +189,7 @@
     "About equal to the game's own craft in the matched views (agrees with the craft thread)."
    ],
    "deficiencies": [],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Craft thread."
   },
@@ -199,7 +199,7 @@
     "About equal to the game's own craft in the matched views (agrees with the craft thread)."
    ],
    "deficiencies": [],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Craft thread."
   },
@@ -209,7 +209,7 @@
     "About equal to the game's own craft in the matched views (agrees with the craft thread)."
    ],
    "deficiencies": [],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Withheld (D, 2026-12-17)",
    "next": "Craft thread."
   },
@@ -219,7 +219,7 @@
     "Blender-baked occlusion on the approved Baywood Grand surface: about even with production in gameplay light; no clear gain."
    ],
    "deficiencies": [],
-   "codex": "Not sent",
+   "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Production model is already approved; hybrid not requested",
    "next": "Kept as research evidence for the alternative-architecture thread."
   }
