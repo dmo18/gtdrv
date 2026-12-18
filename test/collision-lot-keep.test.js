@@ -81,8 +81,8 @@ test('Low graphics lot limits: smaller dressing cache and shape limit, the same 
   const { lotDressCache, DRESS_CACHE_MAX } = await import('../src/world/lots.js');
   const low = TIERS.Low;
   assert.ok(low.lotDress < DRESS_CACHE_MAX && low.lotShapes < LOT_KEEP_SHAPES, 'Low keeps less');
-  assert.equal(TIERS.Normal.lotDress, DRESS_CACHE_MAX, 'Normal keeps the original limit');
-  assert.equal(TIERS.Normal.lotShapes, LOT_KEEP_SHAPES, 'Normal keeps the original limit');
+  assert.equal(TIERS.Normal.lotDress, DRESS_CACHE_MAX, 'Normal keeps the layer default (LOT_KEEP_SHAPES)');
+  assert.equal(TIERS.Normal.lotShapes, LOT_KEEP_SHAPES, 'Normal keeps the layer default (LOT_KEEP_SHAPES)');
   // A reference layer with the default limits, and one switched to Low halfway.
   const ref = createCollisionWorld();
   fillCollision(city, ref);

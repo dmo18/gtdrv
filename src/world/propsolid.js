@@ -1,4 +1,4 @@
-import { mkShape } from './shape.js';
+import { mkShape, setShapeGroup } from './shape.js';
 import { groundOf } from './ground.js';
 import { curbSpot, footClear } from './streetscape.js';
 import { beachLife, BK } from './beachlife.js';
@@ -226,7 +226,7 @@ export const BEACH_SMASH = { [BK.umbrella]: 'umbrella', [BK.lounger]: 'lounger',
 // an axis-aligned box, or a row of circles along an oblique box. Same
 // objects as the collision world's (kind 0 box, kind 1 circle), with
 // `brk` (the table entry of a breakable prop, else null), `ptype` and a
-// hidden `grp` (all shapes of the same prop: they break together).
+// group (shape.js shapeGroup: all shapes of the same prop break together).
 const TAGS = { tree: 'tree', palm: 'tree', streettree: 'tree', palmtree: 'tree' };
 function circle(x, z, r, h, tag) {
   return mkShape(1, 0, 0, 0, 0, x, z, r, h, tag);
@@ -238,7 +238,7 @@ function box(x0, z0, x1, z1, h, tag) {
 // shape's enumerable fields (shapes are compared and printed as JSON).
 export function setBreakGroup(shape, entry, grp) {
   shape.brk = entry;
-  Object.defineProperty(shape, 'grp', { value: grp, enumerable: false, writable: true, configurable: true });
+  setShapeGroup(shape, grp);
 }
 // Shapes for an oriented box of half length hl and half width hw.
 function orientedBox(list, x, z, heading, hl, hw, h, tag) {
