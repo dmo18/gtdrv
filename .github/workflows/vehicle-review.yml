@@ -32,7 +32,7 @@ jobs:
       - id: p
         run: |
           WANT="${{ github.event.inputs.sets }}"
-          echo "sets=$(jq -c --arg w "$WANT" '[.sets[] | select($w == "" or (($w | split(",")) | index(.label)))]' scripts/vehicle-review/sets.json)" >> "$GITHUB_OUTPUT"
+          echo "sets=$(jq -c --arg w "$WANT" '[.sets[] | . as $s | select($w == "" or (($w | split(",")) | index($s.label)))]' scripts/vehicle-review/sets.json)" >> "$GITHUB_OUTPUT"
   package:
     needs: plan
     runs-on: ubuntu-latest

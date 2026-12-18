@@ -29,7 +29,7 @@
    "label": "pr203-passenger",
    "kind": "car",
    "branch": "claude/vehicle-v6-cars-ssm",
-   "ref": "95137fa669c3c14536a750128364550208d9772e",
+   "ref": "f4fc5a97ea43b5cf97c4ae83b11a4edf6c5bc2cc",
    "source": "PR 203, V6 round 2 passenger cars (supersedes PR 194)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
