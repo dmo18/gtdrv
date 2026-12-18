@@ -1,0 +1,13 @@
+{
+  "label": "pr209-integrated",
+  "source": "PR 209, Blender kit Stockman integrated in the game tree (levels, cockpit eye, collision width, paint) for D's --approved sign-off",
+  "baseline": "production stockman at 0cf654c (merge base with the integration branch)",
+  "ref": "claude/project-thread-2b6qn4",
+  "sha": "637ff9866d4307fa0cf0dbf703cc9cf937a4f261",
+  "runId": "50337747422",
+  "runUrl": "https://github.com/dmo18/gtdrv/actions/runs/50337747422",
+  "artifactId": "17246275575",
+  "artifactName": "vehicle-review-pr209-integrated",
+  "pipelineSha": "7de7704954486d258759d3bef378a47032b4485d",
+  "createdAt": "2026-12-18T16:31:57Z"
+}

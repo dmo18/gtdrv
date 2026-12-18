@@ -1,0 +1,515 @@
+{
+ "label": "pr209-integrated",
+ "kind": "car",
+ "createdAt": "2026-12-18T16:31:54.550Z",
+ "ref": "claude/project-thread-2b6qn4",
+ "sha": "637ff9866d4307fa0cf0dbf703cc9cf937a4f261",
+ "productionRef": "0cf654c8e95a3efab4b1f61642ced906c0117ad3",
+ "generator": "Vehicle Lab V6 (scripts/vehicle-lab-v6)",
+ "scenes": [
+  "studio-fq",
+  "studio-rq",
+  "studio-side",
+  "studio-front",
+  "studio-rear",
+  "day-fq",
+  "day-rq",
+  "day-side",
+  "day-front",
+  "day-rear",
+  "day-drive",
+  "day-medium",
+  "sunset-fq",
+  "sunset-rq",
+  "sunset-drive",
+  "night-fq",
+  "night-rq",
+  "night-drive"
+ ],
+ "renderer": "SwiftShader in headless Chromium, 915x412 (phone landscape); not an Android GPU",
+ "errors": [],
+ "subjects": [
+  {
+   "id": "stockman",
+   "spec": "truck",
+   "name": "Stockman (prebuilt)",
+   "category": "truck",
+   "color": 15658732,
+   "about": "prebuilt src/render/models/stockman.gen.js",
+   "build": {
+    "file": "src/render/models/stockman.gen.js"
+   },
+   "bytes": {
+    "production": 229995,
+    "candidate": 203241
+   },
+   "hero": {
+    "production": true,
+    "candidate": true
+   },
+   "drawn": {
+    "production": {
+     "tris": 35655,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      7.714,
+      3.303,
+      2.42
+     ]
+    },
+    "candidate": {
+     "tris": 34667,
+     "draws": 5,
+     "materials": [
+      "MeshPhysicalMaterial",
+      "MeshStandardMaterial",
+      "MeshBasicMaterial"
+     ],
+     "source": "generated-full",
+     "level": "near-full",
+     "size": [
+      7.684,
+      3.3,
+      2.47
+     ]
+    }
+   },
+   "framing": {
+    "production:studio-fq": {
+     "ndc": [
+      -0.573,
+      0.574,
+      -0.905,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-rq": {
+     "ndc": [
+      -0.574,
+      0.573,
+      -0.905,
+      0.94
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:studio-side": {
+     "ndc": [
+      -0.937,
+      0.937,
+      -0.858,
+      0.878
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-front": {
+     "ndc": [
+      -0.316,
+      0.316,
+      -0.92,
+      0.92
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:studio-rear": {
+     "ndc": [
+      -0.316,
+      0.316,
+      -0.92,
+      0.92
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "production:day-fq": {
+     "ndc": [
+      -0.549,
+      0.55,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-rq": {
+     "ndc": [
+      -0.55,
+      0.549,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:day-side": {
+     "ndc": [
+      -0.937,
+      0.937,
+      -0.852,
+      0.872
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-front": {
+     "ndc": [
+      -0.316,
+      0.316,
+      -0.921,
+      0.902
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-rear": {
+     "ndc": [
+      -0.316,
+      0.316,
+      -0.921,
+      0.902
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "production:day-drive": {
+     "ndc": [
+      -0.114,
+      0.114,
+      -0.631,
+      0.149
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:day-medium": {
+     "ndc": [
+      -0.246,
+      0.197,
+      -0.507,
+      0.393
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "production:sunset-fq": {
+     "ndc": [
+      -0.549,
+      0.55,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-rq": {
+     "ndc": [
+      -0.55,
+      0.549,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:sunset-drive": {
+     "ndc": [
+      -0.114,
+      0.114,
+      -0.631,
+      0.149
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "production:night-fq": {
+     "ndc": [
+      -0.549,
+      0.55,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-rq": {
+     "ndc": [
+      -0.55,
+      0.549,
+      -0.917,
+      0.939
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "production:night-drive": {
+     "ndc": [
+      -0.114,
+      0.114,
+      -0.631,
+      0.149
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:studio-fq": {
+     "ndc": [
+      -0.576,
+      0.568,
+      -0.917,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-rq": {
+     "ndc": [
+      -0.575,
+      0.574,
+      -0.925,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:studio-side": {
+     "ndc": [
+      -0.938,
+      0.928,
+      -0.88,
+      0.878
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-front": {
+     "ndc": [
+      -0.32,
+      0.32,
+      -0.932,
+      0.915
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:studio-rear": {
+     "ndc": [
+      -0.322,
+      0.322,
+      -0.938,
+      0.918
+     ],
+     "aspect": 2.221,
+     "fov": 26,
+     "level": "near-full"
+    },
+    "candidate:day-fq": {
+     "ndc": [
+      -0.552,
+      0.543,
+      -0.93,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-rq": {
+     "ndc": [
+      -0.551,
+      0.551,
+      -0.938,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:day-side": {
+     "ndc": [
+      -0.938,
+      0.928,
+      -0.874,
+      0.872
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-front": {
+     "ndc": [
+      -0.32,
+      0.32,
+      -0.93,
+      0.897
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-rear": {
+     "ndc": [
+      -0.322,
+      0.322,
+      -0.938,
+      0.9
+     ],
+     "aspect": 2.221,
+     "fov": 30,
+     "level": "near-full"
+    },
+    "candidate:day-drive": {
+     "ndc": [
+      -0.116,
+      0.116,
+      -0.637,
+      0.148
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:day-medium": {
+     "ndc": [
+      -0.245,
+      0.199,
+      -0.505,
+      0.393
+     ],
+     "aspect": 2.221,
+     "fov": 16,
+     "level": "medium"
+    },
+    "candidate:sunset-fq": {
+     "ndc": [
+      -0.552,
+      0.543,
+      -0.93,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-rq": {
+     "ndc": [
+      -0.551,
+      0.551,
+      -0.938,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:sunset-drive": {
+     "ndc": [
+      -0.116,
+      0.116,
+      -0.637,
+      0.148
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    },
+    "candidate:night-fq": {
+     "ndc": [
+      -0.552,
+      0.543,
+      -0.93,
+      0.937
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-rq": {
+     "ndc": [
+      -0.551,
+      0.551,
+      -0.938,
+      0.938
+     ],
+     "aspect": 2.221,
+     "fov": 34,
+     "level": "near-full"
+    },
+    "candidate:night-drive": {
+     "ndc": [
+      -0.116,
+      0.116,
+      -0.637,
+      0.148
+     ],
+     "aspect": 2.221,
+     "fov": 60,
+     "level": "near-full"
+    }
+   },
+   "auto": [],
+   "box": {
+    "min": [
+     -3.8716914653778076,
+     0,
+     -1.2350000143051147
+    ],
+    "max": [
+     3.86899995803833,
+     3.3032500743865967,
+     1.2350000143051147
+    ],
+    "m": [
+     -0.19444155344934932,
+     0,
+     0.9809141054609235,
+     0,
+     0,
+     1,
+     0,
+     0,
+     -0.9809141054609235,
+     0,
+     -0.19444155344934932,
+     0,
+     4959.077253040288,
+     0,
+     -124.29730844097092,
+     1
+    ]
+   }
+  }
+ ]
+}
