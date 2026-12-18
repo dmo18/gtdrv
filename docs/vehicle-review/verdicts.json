@@ -14,8 +14,8 @@
     "40.4k triangles drawn at the hero level against 35.7k for production (+13%)."
    ],
    "codex": "Codex 2026-12-18 (PR 215 comment): send to D for visual approval. Before promotion: align cab, stand-in levels and cockpit; verify collision width (+7%), all levels, paint, damage, lighting and fleet budgets; hero +13% only for the player's own truck at Normal/High if integrated performance passes.",
-   "owner": "Awaiting D's visual approval (not yet requested)",
-   "next": "Codex review. Before any promotion the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) must match the kit's cab position (PR 209 notes)."
+   "owner": "D approved the look on 2026-12-18. Not promoted: production replacement still needs the integration items below and D's explicit --approved sign-off on the integrated comparison.",
+   "next": "Integration in the Blender kit thread (PR 209): match the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) to the kit's cab position, collision width, paint, damage, lights and performance budgets; then a matched integrated comparison for D's --approved sign-off."
   },
   "pr206-commercial/cartway": {
    "claude": "hold",
