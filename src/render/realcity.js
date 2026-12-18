@@ -101,6 +101,16 @@ export const FLY_HOLD = { height: 60, speed: 60 };
 // the near distance of the lead point, where the camera will be in a few
 // seconds) gets at least SOON_MS, so it is ready before it is near.
 export const CATCH_MS = 8, SOON_MS = 3;
+// Owner's phone, 2026-12-17: at about 140 mph (63 m/s) street streaming
+// averaged 2.9 ms a frame but passed 8 ms in 7 percent of frames: at that
+// speed a tile under or ahead of the car is nearly always pending, so the
+// CATCH_MS bursts ran back to back (from about 80 mph: scripts/
+// stream-drive.mjs --rail --fast 4 --cpu 4). A ground drive faster than
+// FAST_DRIVE.speed (m/s, about 67 mph) gets FAST_DRIVE.ms a frame at most,
+// bursts included, and starts no slice it could not finish inside that.
+// The far level keeps the street drawn meanwhile, and collision does not
+// depend on tiles, so the cost is coarser scenery for a moment, not holes.
+export const FAST_DRIVE = { speed: 30, ms: 3 };
 // Palm fronds and tree foliage of a near tile (the 'trees-detail' quarters)
 // are drawn out to this distance (m, by quality tier: Low, Normal, High);
 // past it the trunks and canopies in 'plain' carry the tree.
@@ -1568,8 +1578,12 @@ export function buildRealCity(city, collision, opts = {}) {
     // Reserve catch-up bursts for the actual route and broken props on
     // overloaded phones. Peripheral tiles can use the normal slice.
     const rush = urgent || (jobTile && jobUrgent) || (!hold && (stats.roadPending || (behind && !stats.busy)));
-    const budget = rush ? Math.max(budgetMs, CATCH_MS)
+    const fast = driving && stats.speed > FAST_DRIVE.speed;
+    stats.fast = fast;
+    let budget = rush ? Math.max(budgetMs, CATCH_MS)
       : !hold && (soon || behind) ? Math.max(budgetMs, SOON_MS) : budgetMs;
+    // (Fast: no slice starts within SLICE_MS of the cap.)
+    if (fast) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
     const t0 = workNow(), real0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
