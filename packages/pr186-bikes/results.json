@@ -1,9 +1,10 @@
 {
  "label": "pr186-bikes",
  "kind": "craft",
- "createdAt": "2026-12-18T16:06:22.265Z",
+ "createdAt": "2026-12-18T17:06:37.555Z",
  "ref": "claude/project-thread-d3n5bw",
- "sha": "5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1",
+ "sha": "bc48d70474b95c1a12f46caebfb318b4e4a3e030",
+ "productionRef": null,
  "generator": "Craft Lab V6 (scripts/craft-lab-v6)",
  "scenes": [
   "studio-fq",
@@ -36,16 +37,16 @@
    "craftKind": "bike",
    "about": "",
    "build": {
-    "total": 9408,
+    "total": 4164,
     "fit": [
-     1,
-     0.993,
-     1.011
+     1.002,
+     0.994,
+     1.031
     ],
     "size": [
-     2.194,
-     0.998,
-     0.815
+     2.191,
+     0.997,
+     0.799
     ],
     "donor": [
      2.195,
@@ -56,7 +57,7 @@
    },
    "bytes": {
     "production": null,
-    "candidate": 72319
+    "candidate": 34964
    },
    "drawn": {
     "production": {
@@ -76,7 +77,7 @@
      ]
     },
     "candidate": {
-     "tris": 12505,
+     "tris": 6024,
      "draws": 5,
      "materials": [
       "MeshPhysicalMaterial",
@@ -414,10 +415,10 @@
     },
     "candidate:day-medium": {
      "ndc": [
-      -0.056,
-      0.053,
-      -0.139,
-      0.089
+      -0.066,
+      0.062,
+      -0.14,
+      0.117
      ],
      "aspect": 2.221,
      "fov": 16,
@@ -493,7 +494,7 @@
    "auto": [
     {
      "level": "flag",
-     "text": "draws 12505 triangles at the hero level, 4.95x production (2528)"
+     "text": "draws 6024 triangles at the hero level, 2.38x production (2528)"
     }
    ],
    "box": {
@@ -535,16 +536,16 @@
    "craftKind": "bike",
    "about": "",
    "build": {
-    "total": 5958,
+    "total": 3486,
     "fit": [
      1.024,
      0.995,
-     1.009
+     1.024
     ],
     "size": [
      2.066,
      0.915,
-     0.559
+     0.551
     ],
     "donor": [
      2.115,
@@ -555,7 +556,7 @@
    },
    "bytes": {
     "production": null,
-    "candidate": 51586
+    "candidate": 31834
    },
    "drawn": {
     "production": {
@@ -575,7 +576,7 @@
      ]
     },
     "candidate": {
-     "tris": 9458,
+     "tris": 5700,
      "draws": 5,
      "materials": [
       "MeshPhysicalMaterial",
@@ -913,10 +914,10 @@
     },
     "candidate:day-medium": {
      "ndc": [
-      -0.056,
-      0.05,
-      -0.129,
-      0.088
+      -0.055,
+      0.051,
+      -0.125,
+      0.086
      ],
      "aspect": 2.221,
      "fov": 16,
@@ -992,7 +993,7 @@
    "auto": [
     {
      "level": "flag",
-     "text": "draws 9458 triangles at the hero level, 3.54x production (2672)"
+     "text": "draws 5700 triangles at the hero level, 2.13x production (2672)"
     }
    ],
    "box": {
