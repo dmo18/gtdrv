@@ -339,6 +339,38 @@ try {
     check(`visible page resumes audio (${cycles} cycles)`, resumeOk === cycles, `${resumeOk}/${cycles}, worst ${worstResumeMs.toFixed(0)} ms`);
     check('engine sound back after each resume', soundBack === cycles, `${soundBack}/${cycles}`);
 
+    // ---- 3b. silent loops park and wake (0.58.45, D: "sounds lock up and
+    // chop": loops at zero gain kept the audio thread busy) ----
+    const liveLoops = () => {
+      const names = new Map(Object.entries(audio.debug.buffers).map(([k, v]) => [v, k]));
+      const out = new Set();
+      for (const n of tally.live) if (n.loop && n.buffer) out.add(names.get(n.buffer));
+      return out;
+    };
+    ride(crafts[0]);
+    crafts[0].speed = 15;
+    crafts[0].throttle = 0.5;
+    npc.siren = false;
+    const loops0 = live();
+    const tPark = ctx.currentTime;
+    while (ctx.currentTime - tPark < 3.5) await run(10);
+    const inCar = liveLoops();
+    const loops1 = live();
+    const boat = crafts.find((c) => c.kind === 'boat');
+    ride(boat);
+    boat.speed = 10;
+    boat.throttle = 0.7;
+    boat.wake = 0.8;
+    await run(20);
+    const woke = liveLoops().has('wash');
+    let washRms = 0;
+    await run(30, () => { washRms = Math.max(washRms, rmsOf(ean)[0]); });
+    info.parking = { loopsBefore: loops0, loopsAfter: loops1, parkedInCar: ['wash', 'buffet', 'rain', 'sirenWail', 'sirenYelp', 'gravel'].filter((k) => !inCar.has(k)), health: audio.health && audio.health() };
+    check('silent loops park in a car on a dry day (wash, buffet, rain, siren)', ['wash', 'buffet', 'rain', 'sirenWail'].every((k) => !inCar.has(k)), `${loops1} loops playing in the car (${loops0} 3.5 s before)`);
+    check('a parked loop wakes when it is wanted (boat wash)', woke, woke ? 'wash playing' : 'wash still parked');
+    ride(crafts[0]);
+    await run(20);
+
     // ---- 4. extended seeded gameplay ----
     if (window.gc) window.gc();
     await sleep(200);

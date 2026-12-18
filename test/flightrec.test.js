@@ -284,3 +284,13 @@ test('flight probe: by default the system timers run on one drawn frame in SAMPL
   const m = probe.report({ version: 't' }).match(/peds (\d+(\.\d+)?)/);
   assert.ok(m && Math.abs(Number(m[1]) - 2) < 0.05, probe.report({ version: 't' }).split('\n').filter((l) => /peds/.test(l)).join(' | '));
 });
+
+test('the report names the audio output buffer and its underruns (D: "sounds lock up and chop")', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 60, 1000 / 60, 10);
+  const audio = { hint: 0.05, rate: 48000, state: 'running', baseMs: 20, outMs: 61, underruns: 3, underrunMs: 42, parked: 9, woken: 2 };
+  const text = formatReport(rec, { audio });
+  assert.match(text, /audio: running, 48000 Hz, asked 50 ms, base 20 ms, output 61 ms, underruns 3 \(42 ms\), loops parked 9, woken 2/);
+  assert.match(formatReport(rec, { audio: { ...audio, hint: 'balanced', underruns: -1 } }), /asked balanced, .*underruns not counted/);
+  assert.doesNotMatch(formatReport(rec, {}), /audio:/);
+});

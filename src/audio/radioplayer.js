@@ -12,8 +12,13 @@ import { sanitizeStation } from '../core/radio.js';
 import { createStation } from './radio.js';
 
 export const FADE = 0.6; // seconds of crossfade between stations
-const AHEAD = 0.5; // schedule the next bar when it is this close
-const CAP_RING = 8;
+// Schedule the next bar when it is this close (seconds of audio clock).
+// 0.58.45 (D: "sounds lock up and chop"): 0.5 s left the music silent
+// whenever the game held the main thread for half a second (a streaming
+// burst, a garbage collection on a phone), then restarted it mid-phrase.
+// 1.5 s rides out those holds; a bar is only a few dozen notes.
+export const AHEAD = 1.5;
+const CAP_RING = 16; // captions waiting (AHEAD holds up to two bars of talk)
 
 // How each instrument name maps to a bank buffer. p: pitched (playbackRate
 // from the semitone offset), w: fold the pitch into one octave (bass),
@@ -53,7 +58,7 @@ export const STATION_TRIM = { chill: 1, talk: 1.3, latin: 1.1, wave: 0.9, lounge
 
 // Sources that may still be sounding or waiting: kept in a ring so they
 // can all be stopped when the radio goes off or the tab is hidden.
-export const MAX_LIVE = 128;
+export const MAX_LIVE = 256; // two bars ahead of the busiest station (48 notes) with room to spare
 
 // Schedule one bar of notes. st: { bus, panL, panR, flip }. Used by the
 // background music (audio.js) and by every station. Captions go to
@@ -287,7 +292,8 @@ export function createRadioPlayer(o) {
     cur.wasPlaying = true;
     const barS = 240 / cur.comp.tempo;
     if (cur.nextT < now + 0.05) cur.nextT = now + 0.15;
-    if (cur.nextT < now + AHEAD) {
+    // (at most two bars per call: a long hold is caught up without a burst)
+    for (let k = 0; k < 2 && cur.nextT < now + AHEAD; k++) {
       const t0 = nowMs();
       const notes = cur.comp.bar(cur.bar++);
       const n = scheduleBar(ctx, getBuf, notes, cur.nextT, barS, cur, onCap, cur.trim);

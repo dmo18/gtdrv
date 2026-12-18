@@ -51,7 +51,8 @@ master -> phone bass helper: low-pass 140 Hz -> harmonic curve ->
           band 170..750 Hz -> 0.32 -> compressor
 ```
 
-- The context is created with `latencyHint: 'interactive'` at the
+- The context is created with `latencyHint` 'balanced' (0.05 s on
+  Android, see "Lock-ups" below) at the
   device's own rate (44.1 or 48 kHz; buffers are made at 12, 11.025 or
   22.05 kHz and resampled by the browser as they play; the impulse
   response is built at the context rate).
@@ -582,3 +583,29 @@ summary and uploads `audio-lab` (report.md, JSON, logs, WAV samples).
 - Occlusion is one ray per source, only for vehicle engines and the
   siren, not for gunshots or explosions.
 - Timing numbers come from a busy shared machine, not from the phone.
+
+## Lock-ups and chopping (0.58.45, D: "Sounds lock up and chop")
+
+Causes found in headless Chromium with an instrumented live build
+(sources, nodes and a webaudio trace while driving with Coral Steel on):
+- **Output buffer**: Chrome on Android makes `latencyHint: 'balanced'`
+  (and 'playback') a 20 ms buffer (`media/base/audio_latency.cc`), so a
+  game frame that squeezes the audio thread underruns it: stutter and
+  frozen sound on every bus. Android now asks for `ANDROID_LATENCY`
+  (0.05 s) in `systems/audio.js latencyHintFor`; `?audio=balanced` restores
+  the old buffer and `?audio=interactive` the smallest, for side-by-side
+  checks on a phone. Desktop keeps 'balanced'.
+- **Silent loops**: 36 looping sources ran while driving, about 16 of them
+  at zero gain (rain on a dry day, boat wash and buffet in a car, gravel,
+  squeal, scrape, cabin wind, crickets by day, the two siren loops with no
+  police near). Beds now go through `level(bed, v, now, tc)`, which parks
+  a bed's sources once it has wanted silence for 2 s (or 6 time constants)
+  and starts them again under the still-near-zero gain on the first wish
+  for sound. Driving: 36 to 20 loops; on foot: 6. Soak check 3b.
+- **Radio and score lookahead**: bars were scheduled 0.5 s ahead, so a
+  main-thread hold of half a second left the music silent and then
+  restarted the bar mid-phrase. `AHEAD` is now 1.5 s (at most two bars per
+  call); test: the same notes at the same times through a 1 s hold.
+- **Diagnostics**: `audio.health()` and the feedback report's `audio:` line
+  give the buffer asked for, base and output latency and, where Chrome
+  counts them (`AudioContext.playbackStats`), underrun events and time.
