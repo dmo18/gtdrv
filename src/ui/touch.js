@@ -938,7 +938,7 @@ export function createTouchControls(root, input, opts = {}) {
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
-  // Compact (the reworked menu preview, settings.newMenu): MAP and RESPAWN leave the fan. The minimap
+  // Compact (the reworked menu, settings.newMenu, on unless switched off): MAP and RESPAWN leave the fan. The minimap
   // opens the map (tap, tap again) and Respawn is in the pause menu's You column.
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map', visible: () => !compact });
   // RADIO takes the cell PHONE had (owner 2026-12-18: the phone is gone; its jobs are the pause
@@ -1173,7 +1173,7 @@ export function createTouchControls(root, input, opts = {}) {
     },
     // A save that has never driven: GAS glows until it is first pressed.
     setGasHint(on) { gasBtn.classList.toggle('rw-gas-hint', !!on); },
-    // The reworked menu preview (settings.newMenu): MAP and RESPAWN leave the MORE fan.
+    // The reworked menu (settings.newMenu, default on): MAP and RESPAWN leave the MORE fan.
     setCompact(v) {
       const c = v === true;
       if (c === compact) return compact;
