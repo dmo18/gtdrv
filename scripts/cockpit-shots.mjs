@@ -2,7 +2,7 @@
 // of the starting car's Cockpit view (straight and steering), and close
 // outside looks at the seated driver through the side window and the
 // windshield, plus a JSON report of draw calls and triangles per view.
-// node scripts/cockpit-shots.mjs [--out dir] [--no-build] [--size 844x390] [--cars id,id]
+// node scripts/cockpit-shots.mjs [--out dir] [--no-build] [--sculpt] [--size 844x390] [--cars id,id]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -28,6 +28,7 @@ const report = [];
 try {
   const ctx = await br.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   const pg = await ctx.newPage();
+  if (args.includes('--sculpt')) await pg.addInitScript(() => { globalThis.__pjSculptHead = true; }); // lab: the sculpted head
   pg.on('pageerror', (e) => { failed = true; console.log('pageerror', e.message); });
   await pg.goto(`${base}?map=south-beach`);
   await pg.waitForFunction(() => window.__rw && document.getElementById('play') && !document.getElementById('play').disabled, null, { timeout: 150000 });

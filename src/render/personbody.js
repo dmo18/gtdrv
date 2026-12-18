@@ -313,6 +313,105 @@ function shell(bd, col, front, side, back, thick, opt = {}) {
   surface(bd, rows, centers, 0.12);
 }
 
+// ---- the sculpted head (lab, not promoted) ------------------------------------------
+// A denser, smooth-shaded skull with the face modeled into the surface: a
+// brow ridge, eye sockets, cheekbones, a nose bridge and tip with wings, lips
+// and a chin, instead of separate blobs stuck on a ball. Brows, lips and the
+// lid shadow are painted into the vertex colors. Only the hero's near mesh
+// uses it, and only while HEAD_STYLE.sculpt is on (owner approval pending).
+export const HEAD_STYLE = { sculpt: false };
+const g2 = (y, z, cy, cz, sy, sz) => {
+  const a = (y - cy) / sy, b = (z - cz) / sz;
+  return Math.exp(-(a * a + b * b));
+};
+// Face relief (meters, toward +x) at face coordinates y (from the head
+// center, up) and z (side), mirrored left and right.
+function faceRelief(y, z) {
+  const az = Math.abs(z);
+  let d = 0;
+  d += 0.0045 * g2(y, az, 0.03, 0.03, 0.009, 0.02); // brow ridge
+  d -= 0.006 * g2(y, az, 0.012, 0.031, 0.011, 0.015); // eye sockets
+  d += 0.004 * g2(y, az, -0.012, 0.047, 0.014, 0.014); // cheekbones
+  // Nose: a bridge growing toward the tip, the tip, the wings.
+  const along = Math.max(0, Math.min(1, (0.02 - y) / 0.042));
+  d += (0.004 + 0.015 * along * along) * g2(y, az, -0.002, 0, 0.022, 0.0055 + 0.003 * along);
+  d += 0.008 * g2(y, az, -0.021, 0, 0.0065, 0.0075);
+  d += 0.0035 * g2(y, az, -0.026, 0.011, 0.005, 0.005);
+  d -= 0.002 * g2(y, az, -0.033, 0.011, 0.004, 0.005); // nostril crease
+  // Mouth: philtrum, lips, the dip under the lower lip, the chin.
+  d += 0.003 * g2(y, az, -0.043, 0, 0.007, 0.02);
+  d += 0.003 * g2(y, az, -0.049, 0, 0.004, 0.016);
+  d -= 0.0012 * g2(y, az, -0.0535, 0, 0.0014, 0.017);
+  d += 0.003 * g2(y, az, -0.058, 0, 0.0045, 0.014);
+  d -= 0.003 * g2(y, az, -0.068, 0, 0.005, 0.02);
+  d += 0.0035 * g2(y, az, -0.08, 0, 0.012, 0.018);
+  return d;
+}
+// Latitudes (radians), dense across the face and coarse at the poles.
+const HEAD_LATS = (() => {
+  const out = [];
+  const band = (a, b, n) => { for (let i = 0; i < n; i++) out.push(a + ((b - a) * i) / n); };
+  band(-Math.PI / 2, -1.05, 3);
+  band(-1.05, -0.95, 1);
+  band(-0.95, 0.4, 30);
+  band(0.4, Math.PI / 2, 4);
+  out.push(Math.PI / 2);
+  return out;
+})();
+function sculptHead(bd, skin, hairCol, lipCol) {
+  const S = 28;
+  const cols = [];
+  for (let s = 0; s < S; s++) {
+    const x = (s / S) * 2 - 1;
+    cols.push(Math.PI * Math.sign(x) * Math.pow(Math.abs(x), 2));
+  }
+  const brow = mul(hairCol, 0.8), cheek = mix(skin, lin(0xc86a5a), 0.1);
+  const rows = [], centers = [];
+  const pt = { x: 0, y: 0, z: 0 };
+  for (const th of HEAD_LATS) {
+    const cth = Math.cos(th), sth = Math.sin(th);
+    const row = [];
+    for (const a of cols) {
+      // Columns run from the back (a = -pi) through the face (a = 0, densest).
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = cth * ca, ny = sth, nz = cth * sa;
+      pt.x = nx * HEAD.rx;
+      pt.y = ny * HEAD.ry;
+      pt.z = nz * HEAD.rz;
+      headDeform(pt, nx, ny, nz);
+      const front = Math.max(0, Math.min(1, (nx - 0.25) / 0.35));
+      const y = pt.y, z = pt.z, az = Math.abs(z);
+      pt.x += faceRelief(y, z) * front;
+      let col = skin;
+      if (front > 0) {
+        const lip = Math.max(g2(y, az, -0.05, 0, 0.004, 0.016), g2(y, az, -0.058, 0, 0.0045, 0.014));
+        col = mix(mix(skin, cheek, g2(y, az, -0.025, 0.045, 0.016, 0.016) * front), lipCol, 0.7 * lip * front);
+        col = mul(col, 1 - 0.14 * g2(y, az, 0.016, 0.031, 0.008, 0.016) * front - 0.22 * g2(y, az, -0.0535, 0, 0.0012, 0.016) * front);
+      }
+      row.push({ x: HEAD.x + pt.x, y: HEAD.y + pt.y, z: pt.z, col, occ: 1, b0: B.head, b1: 0, w: 0 });
+    }
+    rows.push(row);
+    centers.push({ x: HEAD.x, y: HEAD.y, z: 0 });
+  }
+  surface(bd, rows, centers, 0.12);
+  // Eyes: a white ball in each socket, an iris and a pupil on its front.
+  for (const s of [-1, 1]) {
+    const ez = s * 0.031, ey = HEAD.y + 0.011;
+    const fx = headFront(ey, ez) + faceRelief(ey - HEAD.y, ez);
+    blob(bd, fx - 0.0055, ey, ez, 0.0095, 0.0085, 0.0135, lin(0xd9cfc4), B.head, { seg: 8, rows: 5 });
+    blob(bd, fx + 0.0037, ey - 0.0005, ez, 0.0016, 0.006, 0.006, lin(0x4a2e1a), B.head, { seg: 7, rows: 3 });
+    blob(bd, fx + 0.005, ey - 0.0005, ez, 0.0008, 0.0024, 0.0024, lin(0x0c0806), B.head, { seg: 5, rows: 2 });
+    if (s > 0) {
+      // The mouth line: a thin dark seam between the lips, corners turned up a touch.
+      const my = HEAD.y - 0.0535;
+      blob(bd, headFront(my, 0) + faceRelief(my - HEAD.y, 0) - 0.0015, my, 0, 0.0025, 0.0011, 0.019, mix(lipCol, lin(0x1a0c0a), 0.55), B.head, { seg: 8, rows: 3, deform: (q) => { const u = q.z / 0.019; q.y += u * u * 0.0025; q.x -= u * u * 0.004; } });
+    }
+    // A brow: a slim arch lying on the ridge.
+    const by = HEAD.y + 0.034, bz = s * 0.031;
+    blob(bd, headFront(by, bz) + faceRelief(by - HEAD.y, bz) - 0.002, by, bz, 0.0045, 0.0042, 0.022, brow, B.head, { seg: 6, rows: 3, deform: (q) => { q.y -= (q.z / 0.022) * (q.z / 0.022) * 0.004 - s * q.z * 0.05; } });
+  }
+}
+
 // ---- the whole figure -------------------------------------------------------------
 // A stable value 0..1 for a point on a garment (prints): a hash of its
 // place on the surface, not a random source, so a look always builds the same.
@@ -685,10 +784,14 @@ export function buildPerson(L, far = false) {
     if (nx > 0.55 && ny < -0.05 && ny > -0.45 && Math.abs(nz) > 0.3) return mix(skin, lin(0xc86a5a), 0.08);
     return skin;
   };
-  blob(bd, H.x, H.y, 0, H.rx, H.ry, H.rz, faceCol, B.head, { seg: 13, rows: 9, deform: headDeform, ao: 0.12 });
+  const sculpt = hero && !glassCol && !beard && (HEAD_STYLE.sculpt || globalThis.__pjSculptHead === true);
+  if (sculpt) sculptHead(bd, skin, hair, lin(0x8a3c36));
+  else blob(bd, H.x, H.y, 0, H.rx, H.ry, H.rz, faceCol, B.head, { seg: 13, rows: 9, deform: headDeform, ao: 0.12 });
   const hs = L.hairStyle;
   const longHair = hs === 'long' || (hs === 'sunhat' && L.hairLong);
-  if (!far) {
+  if (sculpt) {
+    for (const s of [-1, 1]) if (!longHair && hs !== 'afro') blob(bd, H.x - 0.012, H.y - 0.002, s * 0.079, 0.018, 0.03, 0.012, mul(skin, 0.95), B.head, { seg: 7, rows: 4 });
+  } else if (!far) {
     // Nose, brows, eyes (or sunglasses), mouth, ears.
     const fx = (y, z) => headFront(y, z);
     // A smaller, flatter tip than before (campaign 2: a beak in profile).
