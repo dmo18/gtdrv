@@ -38,7 +38,7 @@ import { createRadio } from './systems/radio.js';
 import { createPeds } from './systems/peds.js';
 import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
-import { testModeOn, profileStorage } from './core/testmode.js';
+import { testModeOn, profileStorage, unlimitedMoneyOn } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
@@ -660,6 +660,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // The testing profile (hidden About tools, core/testmode.js): its own keys, the normal save untouched.
   game.testMode = testModeOn(storage);
   if (game.testMode) storage = profileStorage(storage);
+  // Unlimited money: only ever on in the testing profile (its flag is under its own keys).
+  game.unlimitedMoney = game.testMode && unlimitedMoneyOn(storage);
   game.economy = game.addSystem(createEconomy(game, storage));
   game.session = game.addSystem(createSession(game, storage));
   // First drive: GAS glows until its first press on a save that has never driven (first-player QA, v0.58.25).

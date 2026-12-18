@@ -176,6 +176,12 @@ Thread "Fix stutters from phone feedback report", branch
 - Whether +12.7% two-hour memory growth is acceptable for now.
 - Any V6 candidate car, by name, once its comparison sheet is ready.
 
+- D (2026-12-18): keep the five-tap testing profile in all builds,
+  Android included, with Unlimited money inside it (branch
+  `claude/project-thread-ezqfnp`, PR into integration). Restricting it is
+  to be revisited before production distribution. Play Console account is
+  under Solutions Squad, Inc.; signing key and secrets on hold by D.
+
 ## Next engineering priorities
 1. Responsiveness (driving, rendering, audio, streaming threads).
 2. Green, trustworthy CI (offline, d5 screenshot, perf H1, audio pitch).

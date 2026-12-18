@@ -118,10 +118,13 @@ physical, or implemented with verified.
   locked previews and progress.
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
-- [fact] Testing profile: five taps on the About/version line
+- [decision] Testing profile: five taps on the About/version line
   (`src/ui/title.js`, `src/core/testmode.js`) give a separate save with
-  unlimited points and fuel. Isolated from saves, rewards, cloud sync,
-  progression and entitlements. [open] Restrict it before production.
+  unlimited points and fuel, plus an Unlimited money option (on by default,
+  flag under `rustwater.test:`; `test/unlimited-money.test.js`). Isolated
+  from saves, rewards, cloud sync, progression and entitlements. D
+  (2026-12-18) keeps it reachable in all builds, Android included.
+  [open] Revisit restricting it before production distribution.
 - Retention through fun; never punish missed days.
 
 ## 9. Monetization and cloud saves

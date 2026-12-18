@@ -20,7 +20,7 @@ import { ensureUiTokens } from './tokens.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
-import { testModeOn, setTestMode } from '../core/testmode.js';
+import { testModeOn, setTestMode, profileStorage, unlimitedMoneyOn, setUnlimitedMoney } from '../core/testmode.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
@@ -53,7 +53,7 @@ export function fillAbout(doc, parent, opts = {}) {
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
   a.rel = 'noopener';
-  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'));
+  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'), opts.onUnlimitedMoney);
 }
 
 // The hidden full reset: five taps on the version line reveal it at the
@@ -63,7 +63,7 @@ export const RESET_TAPS = 5;
 // The same five taps turn on the developer tools (core/devtools.js): the map's
 // TELEPORT button. They stay on across reloads (until a full reset or
 // "Turn off dev tools"), and so does this section of About.
-function addHiddenReset(doc, parent, add, ver, onReset, storage) {
+function addHiddenReset(doc, parent, add, ver, onReset, storage, onMoney) {
   if (!ver || typeof ver.addEventListener !== 'function') return;
   let taps = 0;
   let shown = false;
@@ -91,7 +91,7 @@ function addHiddenReset(doc, parent, add, ver, onReset, storage) {
     const testing = testModeOn(storage);
     add('div', 'rw-about-h', 'Testing profile', 'about-test-h');
     add('p', 'rw-about-p', testing
-      ? 'You are in the testing profile: unlimited points and fuel, every vehicle unlocked, no videos. Your normal save is put aside, untouched.'
+      ? 'You are in the testing profile: unlimited points and fuel, every vehicle unlocked, no videos. Your normal save is put aside, untouched. Unlimited money keeps your points full however much you buy.'
       : 'A separate save for testing: unlimited points and fuel, every vehicle, weapon and outfit unlocked, no videos. Your normal save is put aside, untouched.', 'about-test-text');
     const testRow = add('div', 'rw-about-resetrow', undefined, 'about-test-row');
     const tb = doc.createElement('button');
@@ -105,6 +105,25 @@ function addHiddenReset(doc, parent, add, ver, onReset, storage) {
       if (typeof location !== 'undefined' && location.reload) location.reload();
     });
     testRow.appendChild(tb);
+    // Unlimited money (D, 2026-12-18): only inside the testing profile, on by default.
+    // Its flag is stored under the profile's own keys (core/testmode.js MONEY_KEY).
+    if (testing) {
+      const prof = profileStorage(storage);
+      const moneyRow = add('div', 'rw-about-resetrow', undefined, 'about-money-row');
+      const mb = doc.createElement('button');
+      mb.type = 'button';
+      mb.className = 'rw-about-reset';
+      mb.dataset.role = 'about-money-toggle';
+      const label = () => { mb.textContent = 'Unlimited money: ' + (unlimitedMoneyOn(prof) ? 'On' : 'Off'); };
+      label();
+      mb.addEventListener('click', () => {
+        const on = !unlimitedMoneyOn(prof);
+        setUnlimitedMoney(prof, on);
+        label();
+        if (onMoney) onMoney(unlimitedMoneyOn(prof));
+      });
+      moneyRow.appendChild(mb);
+    }
     add('div', 'rw-about-h', 'Full reset', 'about-reset-h');
     add('p', 'rw-about-p', 'Erase all progress, points, cars, records, photos and settings on this phone and start fresh, as on a first install. This cannot be undone.', 'about-reset-text');
     const row = add('div', 'rw-about-resetrow', undefined, 'about-reset-row');
