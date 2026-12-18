@@ -9,7 +9,7 @@
 // stylised vowel-blip texture plays. The audio side (generation and
 // playback) is audio/radioplayer.js with the composers of
 // core/radioseq.js. Logic here runs in node tests when `document` is missing.
-import { STATIONS, sanitizeStation, nextStation, stationInfo, canListen } from '../core/radio.js';
+import { STATIONS, sanitizeStation, initialStation, nextStation, stationInfo, canListen } from '../core/radio.js';
 import { createRadioStrip } from '../ui/radiostrip.js';
 
 // The strip's second line while the station's samples are still being made.
@@ -17,7 +17,8 @@ export const TUNING = 'Tuning in…';
 
 export function createRadio(game, root) {
   const settings = () => (game.progress && game.progress.settings) || {};
-  let station = sanitizeStation(settings().station);
+  // a save that never chose a station starts on the first one (core/radio.js FIRST_STATION)
+  let station = initialStation(settings().station);
   let capLeft = 0; // seconds the shown caption still has
   let capText = '';
   let line = ''; // what the strip's second line says now
@@ -78,7 +79,7 @@ export function createRadio(game, root) {
     },
     // Re-read the saved setting (after a reset or a loaded save).
     sync() {
-      const id = sanitizeStation(settings().station);
+      const id = initialStation(settings().station);
       if (id !== station) {
         station = id;
         push();

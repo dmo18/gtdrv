@@ -353,6 +353,11 @@ try {
     const nodeTrace = [];
     let craft = crafts[0];
     ride(craft);
+    // the car radio on air at full music volume (its mix lift included,
+    // levels.js RADIO_MIX), so the clipping check covers the loudest radio
+    audio.setStation('steel');
+    audio.setVolume({ musicOn: true, music: 1 });
+    let radioLiveFrames = 0;
     let siren = false;
     const frames = Math.round(soakS * 60);
     const wall0 = performance.now();
@@ -392,6 +397,7 @@ try {
       }
       npc.x = 25 + 15 * Math.sin(i / 200);
       frame();
+      if (audio.debug.radio && audio.debug.radio.live) radioLiveFrames++;
       if (i % 3 === 0) sample();
       if (i % 300 === 0) {
         liveTrace.push(live());
@@ -414,6 +420,8 @@ try {
       renderAvgMs: +(renderMs / renderN).toFixed(3), renderOver4, renderN, liveTrace, heapMB: +((heap1 - heap0) / 1048576).toFixed(2),
       nodesPerSecond: +((nodeTrace[nodeTrace.length - 1] - nodeTrace[0]) / soakS).toFixed(1),
     };
+    info.soak.radioLiveShare = +(radioLiveFrames / frames).toFixed(2);
+    check(`soak ${soakS} s: the car radio was on air (with its mix lift) for part of it`, radioLiveFrames > frames * 0.2, `${(100 * radioLiveFrames / frames).toFixed(0)} % of frames`);
     check(`soak ${soakS} s: voices within the cap`, maxVoices <= caps.voices, `max ${maxVoices} of ${caps.voices}`);
     check(`soak ${soakS} s: no clipping at the output`, peak < 1 && clips === 0, `peak ${peak.toFixed(3)}, ${clips} samples at full scale`);
     check(`soak ${soakS} s: live loops do not grow`, liveLate <= liveEarly * 1.3 + 6, `${liveEarly.toFixed(0)} early, ${liveLate.toFixed(0)} late (${liveTrace.join(' ')})`);

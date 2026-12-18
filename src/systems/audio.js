@@ -19,7 +19,7 @@ import { windGain } from '../core/speedsense.js';
 import { createBank, impulse } from '../audio/banks.js';
 import { WEAPONS } from '../core/weapons.js';
 import { ENGINES, engineFor, isJet, pitchFor, pointsFor } from '../audio/engines.js';
-import { categoryLevels, BUS_CATEGORY } from '../audio/levels.js';
+import { categoryLevels, BUS_CATEGORY, radioMix } from '../audio/levels.js';
 import { createVoices, MAX_VOICES, MAX_RAW, MAX_SPOTS } from '../audio/voices.js';
 import { createComposer } from '../audio/music.js';
 import { createRadioPlayer, scheduleBar, renderStation } from '../audio/radioplayer.js';
@@ -107,6 +107,8 @@ export function createAudio(game) {
   let sirenDuck = null; // music steps back under a close siren (after the explosion duck)
   let bgBus = null; // the background score; the radio takes over from it
   let radioPlayer = null;
+  let radioLive = false; // a station is sounding in a car or boat: RADIO_MIX applies
+  const rmix = radioMix(false);
   let wantStation = 'off';
   let sirenDuckV = 1;
   let waveOn = false; // a flow Heat Wave (systems/flow.js): the music steps up
@@ -968,7 +970,8 @@ export function createAudio(game) {
     set(amb.rain.g.gain, 0.36 * rain, now, 0.8);
     set(amb.rain.f.frequency, inCar ? 1800 : 8000, now, 0.3);
     // duck the ambience a little at speed
-    set(duck.gain, 1 - 0.35 * clamp(speed / 40, 0, 1), now, 0.5);
+    // and further under a playing car radio (levels.js RADIO_MIX)
+    set(duck.gain, (1 - 0.35 * clamp(speed / 40, 0, 1)) * rmix.ambience, now, 0.5);
 
     // reverb sends follow the street's enclosure
     const enc = clamp(place.enclosure, 0, 1) * (1 - alt);
@@ -1506,8 +1509,9 @@ export function createAudio(game) {
     if (!musicBus || !buf('m:kick')) return;
     const play = vol.musicOn && vol.music > 0 && !muted && !vol.muteAll && vol.master > 0;
     updateRadio(now, play);
-    // a station on air replaces the background score (it fades out and back)
-    if (!play || (radioPlayer && radioPlayer.onAir)) {
+    // a station on air replaces the background score (it fades out and back);
+    // in a car or boat the score stays silent even with the radio off
+    if (!play || (radioPlayer && (radioPlayer.onAir || !radioPlayer.bgOn))) {
       mus.nextT = 0;
       return;
     }
@@ -1530,6 +1534,12 @@ export function createAudio(game) {
     if (!radioPlayer) return;
     const m = game.player ? game.player.mode : 'foot';
     radioPlayer.tick(now, canListen(m), play && !hidden);
+    const live = !!(radioPlayer.onAir && play && !hidden);
+    if (live !== radioLive) {
+      radioLive = live;
+      radioMix(live, rmix);
+      applyBus();
+    }
     // music steps back under a close siren, on its own gain after the explosion duck
     if (sirenDuck) {
       const want = (sirenNear ? 0.55 : 1) * (waveOn ? WAVE_MUSIC : 1);
@@ -1559,7 +1569,7 @@ export function createAudio(game) {
     master.gain.setTargetAtTime(L.master, now, L.master === 0 ? 0.012 : 0.03);
     for (const k of Object.keys(BUS)) {
       const cat = L[BUS_CATEGORY[k]];
-      const v = k === 'music' ? cat : cat * vol[k];
+      const v = k === 'music' ? cat * rmix.music : cat * vol[k];
       bus[k].gain.setTargetAtTime(BUS[k] * v * (k === 'world' && cabinOn ? CABIN.worldIn : 1), now, 0.04);
     }
   }
@@ -2038,7 +2048,7 @@ export function createAudio(game) {
         limiting: pv.sim.limiting,
         boost: pv.boost,
         musicBar: mus.bar,
-        radio: radioPlayer ? { station: radioPlayer.station, track: radioPlayer.track, trackIndex: radioPlayer.trackIndex, tempo: radioPlayer.tempo, stats: radioPlayer.stats, buses: radioPlayer.buses, bus: radioPlayer.currentBus, ready: radioPlayer.ready } : null,
+        radio: radioPlayer ? { live: radioLive, mix: { music: rmix.music, ambience: rmix.ambience }, bgOn: radioPlayer.bgOn, station: radioPlayer.station, track: radioPlayer.track, trackIndex: radioPlayer.trackIndex, tempo: radioPlayer.tempo, stats: radioPlayer.stats, buses: radioPlayer.buses, bus: radioPlayer.currentBus, ready: radioPlayer.ready } : null,
         bgBus,
         musicDucks: { siren: sirenDuck ? sirenDuck.gain.value : 1, boom: musicDuck ? musicDuck.gain.value : 1 },
         others: slots.map((q) => ({ v: q.v, dop: q.dop || 1 })),

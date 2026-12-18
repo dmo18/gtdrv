@@ -6,21 +6,23 @@ import {
   STATIONS, STATION_IDS, sanitizeStation, nextStation, canListen, DJ_LINES, AD_LINES,
   createCaptionPicker, pickIndex, syllables,
 } from '../src/core/radio.js';
-import { createStation, createDanceComposer, createJazzComposer, createTalkComposer, speechEvents, jazzVoicing } from '../src/audio/radio.js';
+import { createStation, createTalkComposer, speechEvents } from '../src/audio/radio.js';
 import { INST } from '../src/audio/radioplayer.js';
 import { sanitizeProgress, defaultProgress } from '../src/core/save.js';
 
-test('station list: off, three music stations and the talk station, ids unique', () => {
-  assert.deepEqual(STATION_IDS, ['off', 'latin', 'wave', 'lounge', 'talk']);
+test('station list: off, five Florida and Caribbean music stations and the talk station, ids unique', () => {
+  assert.deepEqual(STATION_IDS, ['off', 'steel', 'latin', 'riddim', 'wave', 'lounge', 'talk']);
   assert.equal(new Set(STATIONS.map((s) => s.name)).size, STATIONS.length);
   for (const s of STATIONS) assert.ok(s.name && s.tag);
   // cycling visits every station and wraps back to off
   let id = 'off';
   const seen = [];
-  for (let i = 0; i < 5; i++) { id = nextStation(id, 1); seen.push(id); }
-  assert.deepEqual(seen, ['latin', 'wave', 'lounge', 'talk', 'off']);
+  for (let i = 0; i < 7; i++) { id = nextStation(id, 1); seen.push(id); }
+  assert.deepEqual(seen, ['steel', 'latin', 'riddim', 'wave', 'lounge', 'talk', 'off']);
   assert.equal(nextStation('off', -1), 'talk');
-  assert.equal(nextStation('bogus', 1), 'latin');
+  assert.equal(nextStation('bogus', 1), 'steel');
+  // every music station has an ident slogan that fits a caption
+  for (const s of STATIONS.slice(1, -1)) assert.ok(s.slogan && s.slogan.startsWith(s.name) && s.slogan.length <= 100, s.id);
   assert.ok(canListen('car') && canListen('boat'));
   assert.ok(!canListen('foot') && !canListen('plane') && !canListen(undefined));
 });
@@ -95,7 +97,7 @@ function bars(id, seed, n) {
 }
 
 test('every station composer: seeded, notes inside the bar, known instruments', () => {
-  for (const id of ['chill', 'dance', 'jazz', 'talk', 'latin', 'wave', 'lounge']) {
+  for (const id of ['chill', 'talk', 'steel', 'latin', 'riddim', 'wave', 'lounge']) {
     const a = bars(id, 11, 60);
     const b = bars(id, 11, 60);
     const d = bars(id, 12, 60);
@@ -114,33 +116,12 @@ test('every station composer: seeded, notes inside the bar, known instruments', 
   assert.equal(createStation('off', createRng(1)), null);
 });
 
-test('station tempos: chill slow, dance 118 to 124, jazz slow, talk steady', () => {
+test('station tempos: chill slow, talk steady', () => {
   for (let s = 1; s < 60; s++) {
-    const d = createDanceComposer(createRng(s)).tempo;
-    assert.ok(d >= 118 && d <= 124, 'dance ' + d);
-    const j = createJazzComposer(createRng(s)).tempo;
-    assert.ok(j >= 70 && j <= 82, 'jazz ' + j);
     const c = createStation('chill', createRng(s)).tempo;
     assert.ok(c >= 80 && c <= 95, 'chill ' + c);
   }
   assert.equal(createTalkComposer(createRng(1)).tempo, 96);
-});
-
-test('dance has a four on the floor kick and claps; jazz has voiced chords and brushes', () => {
-  const { out } = bars('dance', 2, 24);
-  const full = out[10];
-  assert.equal(full.filter((n) => n.inst === 'kick').length, 4);
-  assert.ok(full.some((n) => n.inst === 'clap'));
-  const jz = bars('jazz', 2, 8).out;
-  for (const bar of jz) {
-    assert.ok(bar.filter((n) => n.inst === 'keys').length >= 4, 'chord notes');
-    assert.equal(bar.filter((n) => n.inst === 'dbass').length, 4, 'a walking bass note per beat');
-    assert.ok(bar.some((n) => n.inst === 'brush'));
-  }
-  const v = jazzVoicing(2, 'm7');
-  assert.equal(v.length, 4);
-  assert.ok(Math.max(...v) - Math.min(...v) < 12, 'voicing stays inside an octave');
-  assert.ok(!jz.flat().some((n) => n.inst === 'kick' || n.inst === 'snare'), 'no drum kit sounds in the jazz set');
 });
 
 test('talk: jingle first, captions are the DJ lines, an ad after every third song', () => {

@@ -192,13 +192,40 @@ siren; a wall in between closes their low-pass.
 ## Radio (src/audio/radioplayer.js, radio.js, radiosounds.js, core/radio.js)
 
 In a car or boat the phone's Radio app or Settings, "Car radio", chooses
-between Off,
-**Brisa Caliente**, **Neon Causeway**, **Sandbar Lounge** and **Gullspeak**
-(station names are invented). On foot, or in a plane, tank or helicopter,
-the station stops and the background score returns. Everything is
-generated from the seeded rng; no audio files, no network.
+between Off, **Coral Steel 101.7**, **Brisa Caliente 94.3**, **Isla Riddim
+88.5**, **Neon Causeway 105.9**, **Sandbar Lounge 92.1** and **Gullspeak
+1340 AM** (names and frequencies are invented). On foot, or in a plane,
+tank or helicopter, the station stops and the background score returns.
+**In a car or boat the radio is the only music: with the radio off there is
+none** (since 0.58.40, D: "radio off still plays music"; before, the
+background score came back whenever the station was off). A save that never
+chose a station starts on Coral Steel (`FIRST_STATION`, `initialStation`
+in core/radio.js); a saved "off" stays off. Everything is generated from
+the seeded rng; no audio files, no network.
 
-Since D6 the three music stations are composed by `src/core/radioseq.js`
+**Florida and Caribbean set (after 0.58.40, D: "the radio should be Florida
+sounding and Caribbean sounding").** Coral Steel (calypso and soca, 112
+BPM: kick on every beat, cowbell on the off beats, strummed chords on a
+muted guitar chop, calypso bass, a steel pan lead), Isla Riddim (island
+reggae, 76 BPM: the one drop with kick and rim on three, the skank on two
+and four, an organ-like bubble on the keys, a deep bass), Brisa Caliente
+gains a cowbell, Sandbar Lounge's lead is now a steel pan. Five new
+samples (`r:pan`, `r:skank`, `r:bell`, `r:rim`, `r:static`); the dance pop
+and jazz composers (off the dial since D6) and their three samples were
+removed to make room, so the bank stays under 12.5 MB (12.49). Every track
+opens with its station ident (a four note figure on the station's own
+instrument and its slogan as a caption), and tuning in plays a 0.3 s burst
+of static. The talk station's lines are about Miami and the Florida
+weather.
+
+**Mix (levels.js `RADIO_MIX`).** While a station sounds in a car or boat
+the music bus steps up 5.1 dB (x1.8) and the ambience beds and their calls
+(birds, gulls, city, surf, wind) step back 6 dB (x0.5). In an approximate
+beach-road mix (bed gains of updateAmbience at 25 m/s, no engine) the radio
+went from 3 dB under the ambience to 8 dB over it. The soak runs the radio
+at full music volume: no clipping at the output.
+
+Since D6 the music stations are composed by `src/core/radioseq.js`
 (pure, tested in `test/radioseq.test.js`). Each station is a list of three
 named tracks; a track is composed once from its seed when its first bar is
 due and then played bar by bar, so it is the same music each time around.

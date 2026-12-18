@@ -46,3 +46,16 @@ export function volumeFromSettings(s) {
     muteAll: s.muteAll === true,
   };
 }
+
+// The car radio against the world (D, 0.58.40: "the radio is not really
+// hearable with the birds and everything else"). While a station plays in
+// a car or boat the music bus steps up and the ambience beds and their
+// calls (birds, gulls, city, surf, wind) step back, the way a car stereo
+// sits over the street. music x1.8 is +5.1 dB, ambience x0.5 is -6 dB.
+export const RADIO_MIX = { music: 1.8, ambience: 0.5 };
+// Gains for the music bus and the ambience duck: { music, ambience }.
+export function radioMix(onAir, out = { music: 1, ambience: 1 }) {
+  out.music = onAir ? RADIO_MIX.music : 1;
+  out.ambience = onAir ? RADIO_MIX.ambience : 1;
+  return out;
+}
