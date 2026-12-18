@@ -24,7 +24,7 @@ A candidate that is about equal to production stays in the lab. A marginal impro
 
 ## Summary
 
-18 candidates: 4 shortlisted for Codex, 9 held in the lab, 5 rejected, 0 not reviewed yet. None is approved for production.
+19 candidates: 5 shortlisted for Codex, 9 held in the lab, 5 rejected, 0 not reviewed yet. None is approved for production.
 
 ## Index
 
@@ -50,6 +50,7 @@ Triangles, draws and KB are production / candidate.
 | [Fieldhand](#pr206-commercial-fieldhand) | `pickup` | pickup | Vehicle Lab V6 | `claude/vehicle-v6-commercial-1797539158` | [`55a0b5a`](https://github.com/dmo18/gtdrv/commit/55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e) | [50319203996](https://github.com/dmo18/gtdrv/actions/runs/50319203996) | [17238046731](https://github.com/dmo18/gtdrv/actions/runs/50319203996/artifacts/17238046731) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/fieldhand.jpg) | visual-review; 0 defects, 1 flags | 36704 / 21628 | 5 / 5 | 253 / 87 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Withheld (D, 2026-12-17) |
 | [Ironbark](#pr206-commercial-ironbark) | `crewcab` | crewcab | Vehicle Lab V6 | `claude/vehicle-v6-commercial-1797539158` | [`55a0b5a`](https://github.com/dmo18/gtdrv/commit/55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e) | [50319203996](https://github.com/dmo18/gtdrv/actions/runs/50319203996) | [17238046731](https://github.com/dmo18/gtdrv/actions/runs/50319203996/artifacts/17238046731) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/ironbark.jpg) | visual-review; 0 defects, 1 flags | 37331 / 22148 | 5 / 5 | 258 / 92 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Withheld (D, 2026-12-17) |
 | [Stockman (prebuilt)](#pr209-blender-kit-stockman) | `truck` | truck | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`1ba30ea`](https://github.com/dmo18/gtdrv/commit/1ba30eabd1218f25e373b21a35bec0e2f58de7a5) | [50205163192](https://github.com/dmo18/gtdrv/actions/runs/50205163192) | [17186681182](https://github.com/dmo18/gtdrv/actions/runs/50205163192/artifacts/17186681182) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/stockman.jpg) | not run; 0 defects, 1 flags | 35655 / 40364 | 5 / 5 | 225 / 221 | Shortlisted for Codex | Codex 2026-12-18 (PR 215 comment): send to D for visual approval. Before promotion: align cab, stand-in levels and cockpit; verify collision width (+7%), all levels, paint, damage, lighting and fleet budgets; hero +13% only for the player's own truck at Normal/High if integrated performance passes. | D approved the look on 2026-12-18. Not promoted: production replacement still needs the integration items below and D's explicit --approved sign-off on the integrated comparison. |
+| [Stockman (prebuilt)](#pr209-integrated-stockman) | `truck` | truck | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`637ff98`](https://github.com/dmo18/gtdrv/commit/637ff9866d4307fa0cf0dbf703cc9cf937a4f261) | [50337747422](https://github.com/dmo18/gtdrv/actions/runs/50337747422) | [17246275575](https://github.com/dmo18/gtdrv/actions/runs/50337747422/artifacts/17246275575) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-integrated/lite/stockman.jpg) | not run; 0 defects, 0 flags | 35655 / 34667 | 5 / 5 | 225 / 198 | Shortlisted for Codex | Codex 2026-12-18 (PR 215 comment): send to D (look). The integration is engineering-only. | D approved the look 2026-12-18 16:00 UTC. Final production sign-off requested on this integrated sheet. |
 
 ## Master contact sheets
 
@@ -59,6 +60,7 @@ Triangles, draws and KB are production / candidate.
 - pr203-passenger: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50319203996)
 - pr206-commercial: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50319203996)
 - pr209-blender-kit: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-blender-kit/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50205163192)
+- pr209-integrated: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-integrated/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50337747422)
 
 ## Candidates
 
@@ -367,4 +369,20 @@ Next: Body styling round on the cab (commercial thread).
 - Flag (automatic): width 2.59 m against production 2.42 m (+7%): identity and the collision box follow production
 
 Next: Integration in the Blender kit thread (PR 209): match the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) to the kit's cab position, collision width, paint, damage, lights and performance budgets; then a matched integrated comparison for D's --approved sign-off.
+
+### <a id="pr209-integrated-stockman"></a>Stockman (prebuilt) (`truck`, pr209-integrated)
+
+- Source: PR 209, Blender kit Stockman integrated in the game tree (levels, cockpit eye, collision width, paint) for D's --approved sign-off; branch `claude/project-thread-2b6qn4`, generator commit `637ff9866d4307fa0cf0dbf703cc9cf937a4f261`; Vehicle Lab V6 (scripts/vehicle-lab-v6); pipeline `7de7704`.
+- Production baseline (left side): production stockman at 0cf654c (merge base with the integration branch).
+- Sheet: [lite/stockman.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr209-integrated/lite/stockman.jpg); full-resolution pairs in the artifact: `full/stockman/studio-fq.jpg`, `full/stockman/studio-rq.jpg`, `full/stockman/studio-side.jpg`, `full/stockman/studio-front.jpg`, `full/stockman/studio-rear.jpg`, `full/stockman/day-fq.jpg`, `full/stockman/day-rq.jpg`, `full/stockman/day-side.jpg`, `full/stockman/day-front.jpg`, `full/stockman/day-rear.jpg`, `full/stockman/day-drive.jpg`, `full/stockman/day-medium.jpg`, `full/stockman/sunset-fq.jpg`, `full/stockman/sunset-rq.jpg`, `full/stockman/sunset-drive.jpg`, `full/stockman/night-fq.jpg`, `full/stockman/night-rq.jpg`, `full/stockman/night-drive.jpg`.
+- Hero level (day front three-quarter, game renderer): production 35655 triangles in 5 draws, candidate 34667 in 5. Compressed model: production 225 KB, candidate 198 KB.
+- Claude's preliminary verdict: **Shortlisted for Codex**. Codex: Codex 2026-12-18 (PR 215 comment): send to D (look). The integration is engineering-only.. D: D approved the look 2026-12-18 16:00 UTC. Final production sign-off requested on this integrated sheet..
+
+**Rejection report**
+
+- Visual: Integrated in the game tree (637ff98, run 50337747422) against production at 0cf654c: the kit truck shows in every view including the medium shot, so the levels follow the kit cab. The box is the same white paint as production (no navy shading), and it is clearly better built in every matched view: conventional hood and cab, commercial grille, ribbed box with rear doors, visible chassis and clearance lamps.
+- Visual: Slightly cheaper than production at the hero level: 34,667 triangles and 5 draws against 35,655 and 5; 203 KB against 230 KB.
+- Known deficiency: Lit box sides read as cool grey in day shade, same as production (game lighting, not the model).
+
+Next: If D approves: save this sheet under docs/approvals/ and run promote.mjs stockman --approved on PR 209, then merge through the integration thread.
 

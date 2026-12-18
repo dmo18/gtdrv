@@ -224,6 +224,19 @@
    "codex": "Codex 2026-12-18 (PR 215 comment): agrees with hold or reject.",
    "owner": "Production model is already approved; hybrid not requested",
    "next": "Kept as research evidence for the alternative-architecture thread."
+  },
+  "pr209-integrated/stockman": {
+   "claude": "shortlist",
+   "reasons": [
+    "Integrated in the game tree (637ff98, run 50337747422) against production at 0cf654c: the kit truck shows in every view including the medium shot, so the levels follow the kit cab. The box is the same white paint as production (no navy shading), and it is clearly better built in every matched view: conventional hood and cab, commercial grille, ribbed box with rear doors, visible chassis and clearance lamps.",
+    "Slightly cheaper than production at the hero level: 34,667 triangles and 5 draws against 35,655 and 5; 203 KB against 230 KB."
+   ],
+   "deficiencies": [
+    "Lit box sides read as cool grey in day shade, same as production (game lighting, not the model)."
+   ],
+   "codex": "Codex 2026-12-18 (PR 215 comment): send to D (look). The integration is engineering-only.",
+   "owner": "D approved the look 2026-12-18 16:00 UTC. Final production sign-off requested on this integrated sheet.",
+   "next": "If D approves: save this sheet under docs/approvals/ and run promote.mjs stockman --approved on PR 209, then merge through the integration thread."
   }
  }
 }
