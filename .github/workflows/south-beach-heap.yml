@@ -182,6 +182,10 @@ jobs:
       - name: Retainers, 3000 to 7200 s
         if: always()
         run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 3000 7200
+      - name: Net growth by object shape, 3000 to 7200 s
+        if: always()
+        continue-on-error: true
+        run: node --max-old-space-size=12000 scripts/play-lab/heap-shapes.mjs heap-results 3000 7200
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,6 +194,13 @@ jobs:
             heap-results/*.json
             heap-results/soak.log
           retention-days: 14
+      # The two snapshots, for retaining paths the summaries do not show.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: late-heap-snapshots
+          path: heap-results/*.heapsnapshot
+          retention-days: 7
   early:
     # What the heap keeps between the soak's 300 s baseline sample and 3000 s,
     # where most of the 2 h growth happens. Only when asked for by name.
