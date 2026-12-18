@@ -10,17 +10,17 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.36** (`5a2d4b1`) at 02:37 UTC. release/last.json
+- Last verified live: **0.58.37** (`3315b63`) at 04:05 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.37**: PR 227 (collision shape group in a WeakMap,
-  lot shapes 24000 to 12000), about 3 MB less heap on Normal at 2 h.
-  test:ci 2544 pass, smoke ok, Low boot unchanged.
+- Publishing next: **0.58.38**: PR 221 (foot camera dips under cafe tables
+  and beach umbrellas, phone flag 13) plus Agent 9's heap-shape workflow.
+  test:ci 2546 pass, smoke ok, Low boot unchanged.
 - Memory (Agent 9, soak run 50196725050 with PR 227): still above the 10%
   target: normal +15.67%, low tier +13.01%. Next lever: a 3000 to 7200 s
   heap snapshot diff. Details: project file campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.38.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.39.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
