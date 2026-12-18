@@ -1,12 +1,14 @@
-// The in-game phone (docs/DESIGN_SB.md "D4"): PHONE in the MORE fan or the P
-// key pulls it out. Apps: Map (the full map), Jobs (the activities that
-// exist, mark or start one), Radio (the stations), Camera (a photo of the
-// view without the HUD, the last 12 kept on this device, a viewer) and
-// Settings (graphics quality, a link to the pause menu Settings).
+// The Jobs panel (formerly the in-game phone, docs/DESIGN_SB.md "D4").
+// The pause menu's Jobs tile (or the P key) opens it on the jobs list:
+// contacts, odd jobs and stores, GPS or START each, and PHOTOS for the
+// saved pictures. Photo mode's PHOTOS opens the saved pictures straight
+// away. Owner, 2026-12-18: the phone was removed; its camera, photo hunts
+// included, is photo mode now, and its Map, Radio and Settings apps only
+// repeated MAP, RADIO and the pause menu.
 //
-// The game keeps running behind the phone only on foot or in a car, boat or
+// The game keeps running behind the panel only on foot or in a car, boat or
 // tank that stands still (core/phone.js keepsRunning). Moving or flying, it
-// waits until the phone is put away. The controls are hidden either way.
+// waits until the panel is closed. The controls are hidden either way.
 //
 // Nothing here opens a web address or sends anything: photos are text in the
 // page's own storage, and SAVE hands the picture to the browser's own
@@ -14,12 +16,12 @@
 //
 // The logic runs in node tests: the panel is built only when `document`
 // and a UI root exist.
-import { APPS, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord, JOB_GROUPS, NO_CONTACTS, contactRows, contactLine } from '../core/phone.js';
+import { createPhoneState, isOpen, openPhone, closePhone, openGallery, openViewer, back, titleOf, keepsRunning, clock12, jobList, jobTypeWord, JOB_GROUPS, NO_CONTACTS, contactRows, contactLine } from '../core/phone.js';
 import { CONTACTS, MISSION_BY_ID } from '../world/sbstory.js';
-import { createGallery, nextZoom, zoomRect, photoSize } from '../core/photo.js';
+import { createGallery } from '../core/photo.js';
 import { formatDistance } from '../core/units.js';
 import { storeRows } from '../core/uikit.js';
-import { ensureUiTokens, uiIcon, STORE_ICON } from '../ui/tokens.js';
+import { ensureUiTokens, uiIcon } from '../ui/tokens.js';
 
 // Every touch target is at least 48 px, every text 16 px; the frame fits 640 x 360.
 // The look is the shared token set (ui/tokens.js).
@@ -32,9 +34,8 @@ const CSS = `
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-ph.rw-ph-open > .rw-ph-frame { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
 .rw-ph *, .rw-ph *::before, .rw-ph *::after { box-sizing: border-box; }
 .rw-ph-frame { position: relative; width: min(680px, 100%); height: min(352px, 100%);
-  padding: 8px 10px 8px 26px; border-radius: 30px; background: linear-gradient(160deg, #2b2f38, #14161b 60%);
+  padding: 6px; border-radius: 26px; background: linear-gradient(160deg, #2b2f38, #14161b 60%);
   box-shadow: inset 0 0 0 1.5px #555b68, inset 0 0 0 4px #0a0b0e, var(--ui-shadow); }
-.rw-ph-frame::before { content: ""; position: absolute; left: 11px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #07080a; box-shadow: 0 -34px 0 -1px #1d2430, 0 -34px 0 0 #07080a; }
 .rw-ph-screen { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #15293b, #0e1722 70%); }
 .rw-ph-bar { display: flex; align-items: center; height: 48px; flex: none; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 -1px var(--ui-line); }
 .rw-ph-bar b { flex: 1; padding-left: 4px; font-size: 20px; font-weight: 750; letter-spacing: 0.01em; }
@@ -43,11 +44,12 @@ const CSS = `
 .rw-ph-ib svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ph-ib:active, .rw-ph-btn:active, .rw-ph-app:active { background: var(--ui-raise-3); }
 .rw-ph-body { flex: 1; min-height: 0; padding: var(--ui-s2) var(--ui-s3); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.rw-ph-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--ui-s2); align-content: center; min-height: 100%; }
-.rw-ph-home .rw-ui-row { grid-column: 1 / -1; }
-.rw-ph-app { min-height: 96px; padding: 4px 2px; border: 0; border-radius: var(--ui-r-card); background: transparent; color: inherit; font: inherit; font-weight: 650; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
-.rw-ph-app i { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35); }
-.rw-ph-app svg { width: 32px; height: 32px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ph-quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ui-s2); margin-bottom: var(--ui-s2); }
+.rw-ph-app { min-height: 56px; padding: 4px 12px 4px 6px; border: 0; border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: inherit; font: inherit; font-weight: 700; display: flex; align-items: center; gap: 10px; touch-action: manipulation; }
+.rw-ph-app span { flex: 1; text-align: left; }
+.rw-ph-app small { font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); }
+.rw-ph-app i { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35); }
+.rw-ph-app svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rw-ph-row { display: flex; align-items: center; gap: var(--ui-s2); min-height: 60px; padding: 6px 6px 6px var(--ui-s3); margin-bottom: 6px; border-radius: var(--ui-r-card); background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-ph-row div { flex: 1; min-width: 0; }
 .rw-ph-row div b, .rw-ph-row div small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -77,48 +79,20 @@ const CSS = `
 .rw-ph-view figcaption { height: 22px; font-size: var(--ui-t-body); font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ph-side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; width: 176px; flex: none; }
 .rw-ph-side .rw-ph-btn { min-width: 0; padding: 0 4px; }
-.rw-ph-finder { display: none; position: absolute; inset: 0; }
-.rw-ph.rw-ph-cam { background: transparent; }
-.rw-ph.rw-ph-cam .rw-ph-frame { display: none; }
-.rw-ph.rw-ph-cam .rw-ph-finder { display: block; }
-/* the finder shows what the photo will hold: the view, no HUD */
-.rw-ph-shooting > :not(.rw-ph) { opacity: 0 !important; pointer-events: none !important; }
-.rw-ph-finder em { position: absolute; width: 26px; height: 26px; border: 0 solid rgba(255, 255, 255, 0.85); }
-.rw-ph-finder em:nth-child(1) { left: 12px; top: 12px; border-width: 2px 0 0 2px; }
-.rw-ph-finder em:nth-child(2) { right: 12px; top: 12px; border-width: 2px 2px 0 0; }
-.rw-ph-finder em:nth-child(3) { left: 12px; bottom: 12px; border-width: 0 0 2px 2px; }
-.rw-ph-finder em:nth-child(4) { right: 12px; bottom: 12px; border-width: 0 2px 2px 0; }
-.rw-ph-fb { position: absolute; right: calc(var(--ui-sr) + 22px); min-width: 64px; height: 48px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.6);
-  background: rgba(10, 12, 16, 0.6); color: #fff; font: 700 16px/1 var(--ui-font); padding: 0 8px; white-space: nowrap; }
-.rw-ph-shut { top: 50%; margin-top: -32px; height: 64px; width: 64px; right: calc(var(--ui-sr) + 22px); border-radius: 50%; border: 4px solid #fff; background: rgba(255, 255, 255, 0.35); }
-.rw-ph-shut:active { background: #fff; }
-.rw-ph-zoom { top: calc(50% - 96px); }
-.rw-ph-gal { top: calc(50% + 48px); }
-.rw-ph-fback { left: calc(var(--ui-sl) + 22px); right: auto; top: 22px; }
-.rw-ph-fmsg { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; border-radius: 10px; background: rgba(10, 12, 16, 0.7); font-size: var(--ui-t-body); white-space: nowrap; }
-.rw-ph-fmsg:empty { display: none; }
-.rw-ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
-.rw-ph-flash.rw-ph-pop { opacity: 0.85; transition: none; }
 `;
 
 const APP_ART = {
-  map: ['#2f8f6b', '<path d="M4 7l5-2 6 2 5-2v12l-5 2-6-2-5 2z"/><path d="M9 5v12M15 7v12"/>'],
-  jobs: ['#c7782b', '<path d="M5 4v17"/><path d="M5 5h13l-3 4 3 4H5"/>'],
-  radio: ['#7d5cc4', '<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M7 9l9-5"/><circle cx="9" cy="14" r="2.2"/><path d="M14 13h3M14 16h3"/>'],
-  camera: ['#3b6fb8', '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 7l1.5-2.5h5L16 7"/><circle cx="12" cy="13" r="3.4"/>'],
-  settings: ['#5d6673', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
+  photos: ['#7d5cc4', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3 3 3-3 5 5"/>'],
 };
 
 export function createPhone(game, uiRoot = null, storage = null) {
   const state = createPhoneState();
   const gallery = createGallery(storage);
-  let pausedHere = false, zoom = 1, shownMinute = -1, dirty = true, lastMsg = '';
-  const rect = {}, size = {};
+  let pausedHere = false, shownMinute = -1, dirty = true;
 
   const menuOpen = () => !!(game.menu && game.menu.isOpen && game.menu.isOpen());
   const mapOpen = () => !!(game.map && game.map.fullMap && game.map.fullMap.isOpen());
   const toast = (text, s = 2.5) => { if (game.hud && game.hud.toast) game.hud.toast(text, s); };
-  const settings = () => (game.progress && game.progress.settings) || {};
   function speed() {
     const v = game.player && game.player.vehicle;
     if (!v) return 0;
@@ -146,16 +120,12 @@ export function createPhone(game, uiRoot = null, storage = null) {
     return contactRows(st.pins, NAMES, TITLES, game.player ? game.player.x : 0, game.player ? game.player.z : 0);
   };
 
-  function setZoom(z) {
-    zoom = z;
-    const cv = game.renderer && game.renderer.domElement;
-    if (cv && cv.style) cv.style.transform = z > 1 && state.screen === 'camera' ? 'scale(' + z + ')' : '';
-  }
-
-  function open() {
+  // photos: open straight on the saved pictures (photo mode's PHOTOS).
+  function open(photos = false) {
     if (isOpen(state) || menuOpen() || mapOpen() || game.paused) return false;
-    openPhone(state);
-    // Moving or flying: the game waits behind the phone. On foot or stopped it keeps running.
+    if (photos) openGallery(state);
+    else openPhone(state);
+    // Moving or flying: the game waits behind the panel. On foot or stopped it keeps running.
     if (!running()) { game.paused = true; pausedHere = true; }
     if (game.touch && game.touch.setVisible) game.touch.setVisible(false);
     dirty = true;
@@ -165,7 +135,6 @@ export function createPhone(game, uiRoot = null, storage = null) {
   // keepPause: the pause menu or the map takes over (they own the pause from here).
   function close(keepPause = false) {
     if (!closePhone(state)) return false;
-    setZoom(1);
     if (pausedHere && !keepPause && !menuOpen()) game.paused = false;
     pausedHere = false;
     if (!keepPause && !menuOpen() && !mapOpen() && game.touch && game.touch.setVisible) game.touch.setVisible(true);
@@ -175,30 +144,11 @@ export function createPhone(game, uiRoot = null, storage = null) {
   }
   function goBack() {
     if (!isOpen(state)) return;
-    if (state.screen === 'home') { close(); return; }
-    back(state);
-    setZoom(1);
+    const was = state.screen;
+    if (back(state) === 'off') { state.screen = was; close(); return; }
     dirty = true;
     paint();
   }
-  function app(id) {
-    if (id === 'map') {
-      // The full map as it is (systems/mapui.js): the phone goes away, the map opens and pauses.
-      if (!isOpen(state) || !game.map) return false;
-      close();
-      game.input.press('map');
-      game.input.release('map');
-      return true;
-    }
-    if (!openApp(state, id)) return false;
-    lastMsg = '';
-    jobMsg = '';
-    setZoom(1);
-    dirty = true;
-    paint();
-    return true;
-  }
-
   // ---- Jobs ----
   let jobMsg = ''; // why the last START did nothing
   function markJob(id) {
@@ -221,7 +171,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     close();
     return true;
   }
-  // START on a side job (systems/sidejobs.js): in the right vehicle it starts, else the phone says why.
+  // START on a side job (systems/sidejobs.js): in the right vehicle it starts, else the panel says why.
   function startSide(id) {
     const sj = game.sidejobs;
     if (!sj) return false;
@@ -257,78 +207,8 @@ export function createPhone(game, uiRoot = null, storage = null) {
     return true;
   }
 
-  // ---- Radio ----
-  function setStation(id) {
-    if (!game.radio) return;
-    game.radio.setStation(id, false);
-    dirty = true;
-    paint();
-  }
-
-  // ---- Settings ----
-  function setQuality(q) {
-    const s = settings();
-    s.quality = q;
-    s.qualityChosen = true;
-    if (game.economy && game.economy.applySettings) game.economy.applySettings();
-    else game.quality = q;
-    game.events.emit('progress');
-    dirty = true;
-    paint();
-  }
-  function allSettings() {
-    if (!game.menu) return;
-    const wasPaused = pausedHere;
-    close(true);
-    if (wasPaused) game.paused = false; // the menu pauses again and says so (pause event)
-    game.menu.open('settings');
-  }
-
-  // ---- Camera ----
-  let hintAge = 0; // calls until the finder line may be replaced by the photo hunt's hint
-  function label() {
-    let place = '';
-    const c = game.city, p = game.player;
-    if (c && c.streetAt && p) {
-      const at = c.streetAt(p.x, p.z);
-      const e = at && at.edge >= 0 && c.edges ? c.edges[at.edge] : null;
-      if (e && e.name) place = e.name + ', ';
-    }
-    return place + clock12(game.clock);
-  }
-  // The frame as drawn now, without the HUD (the HUD is not part of the canvas).
-  function capture() {
-    const cv = game.renderer && game.renderer.domElement;
-    if (!cv || typeof document === 'undefined' || !cv.width) return null;
-    if (game.draw) game.draw(1, 0); // a fresh frame: the buffer is only readable right after a draw
-    zoomRect(cv.width, cv.height, zoom, rect);
-    photoSize(rect.w, rect.h, size);
-    const out = document.createElement('canvas');
-    out.width = size.w;
-    out.height = size.h;
-    const ctx = out.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(cv, rect.x, rect.y, rect.w, rect.h, 0, 0, size.w, size.h);
-    return { data: out.toDataURL('image/jpeg', 0.82), w: size.w, h: size.h, label: label() };
-  }
-  function shoot(photo = null) {
-    if (state.screen !== 'camera') return false;
-    const p = photo || capture();
-    if (!p || !gallery.add(p)) { lastMsg = 'No photo: the camera could not read the view'; dirty = true; paint(); return false; }
-    lastMsg = 'Photo ' + gallery.count + ' of ' + gallery.cap + (gallery.saved ? ' saved on this device' : ' kept until the page closes (storage is off or full)');
-    // A photo hunt (systems/jobs.js) is told what the lens saw.
-    const hunt = game.jobs && game.jobs.onPhoto ? game.jobs.onPhoto(zoom) : '';
-    if (hunt) lastMsg = hunt;
-    if (game.story && game.story.onPhoto) game.story.onPhoto(); // a story photo stage counts it
-    hintAge = 90;
-    flash();
-    dirty = true;
-    paint();
-    return true;
-  }
-
   // ---- the panel (DOM, optional) ----
-  let panel = null, body = null, titleEl = null, clockEl = null, zoomBtn = null, galBtn = null, msgEl = null, flashEl = null;
+  let panel = null, body = null, titleEl = null, clockEl = null;
   const mk = (tag, cls, parent, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -359,62 +239,40 @@ export function createPhone(game, uiRoot = null, storage = null) {
       cv.dataset.ready = '1';
     }).catch(() => { cv.dataset.ready = '0'; });
   }
-  function flash() {
-    if (!flashEl) return;
-    flashEl.classList.add('rw-ph-pop');
-    setTimeout(() => flashEl.classList.remove('rw-ph-pop'), 60);
-  }
   function build() {
     if (panel || !uiRoot || typeof document === 'undefined') return !!panel;
     ensureUiTokens(document);
     mk('style', '', document.head).textContent = CSS;
     panel = mk('div', 'rw-ph', uiRoot);
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'Phone');
+    panel.setAttribute('aria-label', 'Jobs');
     const frame = mk('div', 'rw-ph-frame', panel);
     const screen = mk('div', 'rw-ph-screen', frame);
     const bar = mk('div', 'rw-ph-bar', screen);
     btn('rw-ph-ib rw-ph-back', bar, '', 'Back', goBack).innerHTML = uiIcon('back');
     titleEl = mk('b', '', bar);
     clockEl = mk('span', '', bar);
-    btn('rw-ph-ib rw-ph-x', bar, '', 'Put the phone away', () => close()).innerHTML = uiIcon('close');
+    btn('rw-ph-ib rw-ph-x', bar, '', 'Close', () => close()).innerHTML = uiIcon('close');
     body = mk('div', 'rw-ph-body', screen);
-    const finder = mk('div', 'rw-ph-finder', panel);
-    for (let i = 0; i < 4; i++) mk('em', '', finder);
-    btn('rw-ph-fb rw-ph-fback', finder, 'Back', 'Back to the phone', goBack);
-    zoomBtn = btn('rw-ph-fb rw-ph-zoom', finder, '1x', 'Zoom', () => { setZoom(nextZoom(zoom, game.rewards ? game.rewards.zoomMax() : undefined)); dirty = true; paint(); });
-    btn('rw-ph-fb rw-ph-shut', finder, '', 'Take photo', () => shoot());
-    galBtn = btn('rw-ph-fb rw-ph-gal', finder, 'PHOTOS', 'Photos', () => { if (openGallery(state)) { setZoom(1); dirty = true; paint(); } });
-    msgEl = mk('div', 'rw-ph-fmsg', finder);
-    flashEl = mk('div', 'rw-ph-flash', panel);
-    // Touches on the phone never reach the game controls under it.
+    // Touches on the panel never reach the game controls under it.
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) panel.addEventListener(t, (e) => e.stopPropagation());
     return true;
   }
   function paintHome() {
-    const g = mk('div', 'rw-ph-home', body);
-    for (const a of APPS) {
-      const b = btn('rw-ph-app', g, '', a.name, () => app(a.id));
-      b.dataset.app = a.id;
+    // PHOTOS on top, then the jobs list.
+    const q = mk('div', 'rw-ph-quick', body);
+    const tile = (id, name, sub, label, fn) => {
+      const b = btn('rw-ph-app', q, '', label, fn);
+      b.dataset.app = id;
       const i = mk('i', '', b);
-      i.style.background = APP_ART[a.id][0];
-      i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[a.id][1] + '</svg>';
-      mk('span', '', b, a.name);
-    }
-    // The nearest walk-in store, one tap from the GPS line.
-    const rows = storeRows(game.interiors && game.interiors.pins, game.player ? game.player.x : 0, game.player ? game.player.z : 0);
-    if (rows.length) storeRow(g, rows[0], 'Nearest store: ');
-  }
-  function storeRow(parent, row, lead) {
-    const el = mk('div', 'rw-ui-row rw-ph-store', parent);
-    el.dataset.shop = row.id;
-    const dot = mk('i', 'rw-ui-dot', el);
-    dot.innerHTML = uiIcon(STORE_ICON[row.id] || 'store');
-    dot.style.color = row.color;
-    const d = mk('div', '', el);
-    mk('b', '', d, lead + row.name);
-    mk('small', '', d, row.sells + ' \u00b7 ' + row.distance);
-    btn('rw-ph-btn rw-ph-route', el, 'Route', 'Route to ' + row.name + ', ' + row.distance, () => routeShop(row.id));
+      i.style.background = APP_ART[id][0];
+      i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + APP_ART[id][1] + '</svg>';
+      mk('span', '', b, name);
+      if (sub) mk('small', '', b, sub);
+      return b;
+    };
+    tile('photos', 'Photos', String(gallery.count), 'Photos, ' + gallery.count, () => { if (openGallery(state)) { dirty = true; paint(); } });
+    paintJobs();
   }
   function paintShops() {
     const pins = game.interiors && game.interiors.pins ? game.interiors.pins : [];
@@ -472,30 +330,8 @@ export function createPhone(game, uiRoot = null, storage = null) {
     paintShops();
     mk('p', 'rw-ph-note', body, 'GPS draws the route to a job. START works in the right kind of craft; a job leads you to its start first.');
   }
-  function paintRadio() {
-    const r = game.radio;
-    const g = mk('div', 'rw-ph-grid2', body);
-    for (const s of (r ? r.stations : [{ id: 'off', name: 'Radio off', tag: 'Off' }])) {
-      const b = btn('rw-ph-btn' + (r && r.station === s.id ? ' rw-ph-on' : ''), g, '', s.name, () => setStation(s.id));
-      b.dataset.station = s.id;
-      mk('span', '', b, s.name);
-      mk('small', '', b, s.tag);
-    }
-    mk('p', 'rw-ph-note', body, 'The radio plays in a car or a boat.');
-  }
-  function paintSettings() {
-    mk('p', 'rw-ph-h', body, 'Graphics quality');
-    const seg = mk('div', 'rw-ph-seg', body);
-    const q = settings().quality;
-    for (const [v, name] of [[0.75, 'Low'], [1, 'Normal'], [1.25, 'High']]) {
-      const b = btn('rw-ph-btn' + (q === v ? ' rw-ph-on' : ''), seg, name, 'Graphics quality ' + name, () => setQuality(v));
-      b.dataset.q = String(v);
-    }
-    mk('p', 'rw-ph-note', body, 'Steering, sound, display and the rest are in the pause menu.');
-    btn('rw-ph-btn rw-ph-all', body, 'ALL SETTINGS', 'Open the pause menu Settings', allSettings);
-  }
   function paintGallery() {
-    if (!gallery.count) { mk('p', 'rw-ph-note', body, 'No photos yet. Go back and press the round button.'); return; }
+    if (!gallery.count) { mk('p', 'rw-ph-note', body, 'No photos yet. Tap the camera button on the screen, then SNAP.'); return; }
     const g = mk('div', 'rw-ph-thumbs', body);
     gallery.list().forEach((p, i) => {
       const b = btn('rw-ph-thumb', g, '', 'Photo ' + (i + 1), () => { if (openViewer(state, i, gallery.count)) { dirty = true; paint(); } });
@@ -532,21 +368,13 @@ export function createPhone(game, uiRoot = null, storage = null) {
     dirty = false;
     const s = state.screen;
     panel.classList.toggle('rw-ph-open', s !== 'off');
-    panel.classList.toggle('rw-ph-cam', s === 'camera');
-    uiRoot.classList.toggle('rw-ph-shooting', s === 'camera');
     if (s === 'off') return;
     titleEl.textContent = titleOf(s);
     shownMinute = Math.floor((game.clock || 0) * 60);
     clockEl.textContent = clock12(game.clock);
-    zoomBtn.textContent = zoom + 'x';
-    galBtn.textContent = 'PHOTOS ' + gallery.count;
-    msgEl.textContent = s === 'camera' ? lastMsg : '';
     body.textContent = '';
     body.scrollTop = 0;
     if (s === 'home') paintHome();
-    else if (s === 'jobs') paintJobs();
-    else if (s === 'radio') paintRadio();
-    else if (s === 'settings') paintSettings();
     else if (s === 'gallery') paintGallery();
     else if (s === 'viewer') paintViewer();
   }
@@ -555,13 +383,11 @@ export function createPhone(game, uiRoot = null, storage = null) {
     name: 'phone',
     state,
     gallery,
-    apps: APPS,
     open,
     close,
     back: goBack,
-    app,
-    shoot,
-    capture,
+    /** Opens straight on the saved photos (photo mode's PHOTOS). */
+    openPhotos: () => open(true),
     markJob,
     markContact,
     startSide,
@@ -571,27 +397,19 @@ export function createPhone(game, uiRoot = null, storage = null) {
     contacts,
     isOpen: () => isOpen(state),
     get screen() { return state.screen; },
-    get zoom() { return zoom; },
-    setZoom(z) { setZoom(z); dirty = true; paint(); },
-    /** True while the phone itself holds the game paused. */
+    /** True while the panel itself holds the game paused. */
     get pausing() { return pausedHere; },
-    // Runs even while paused, so the phone can be put away.
+    // Runs even while paused, so the panel can be closed.
     always() {
       if (game.input.consume('phone')) {
         if (isOpen(state)) close();
         else open();
       }
       if (!isOpen(state)) return;
-      // The pause menu or the map came up over the phone: the phone goes away, they keep the pause.
+      // The pause menu or the map came up over the panel: it closes, they keep the pause.
       if (menuOpen() || mapOpen()) { close(true); return; }
-      // Rolling away with the phone out (a key held, a hill, a push): now the game waits.
+      // Rolling away with the panel open (a key held, a hill, a push): now the game waits.
       if (!game.paused && !running()) { game.paused = true; pausedHere = true; }
-      // A photo hunt says which wanted front the finder holds (a few times a second).
-      if (state.screen === 'camera' && msgEl && game.jobs && game.jobs.viewHint && --hintAge <= 0) {
-        hintAge = 15;
-        const hint = game.jobs.viewHint(zoom);
-        if (hint && hint !== lastMsg) { lastMsg = hint; msgEl.textContent = hint; }
-      }
       const minute = Math.floor((game.clock || 0) * 60);
       if (clockEl && minute !== shownMinute) {
         shownMinute = minute;

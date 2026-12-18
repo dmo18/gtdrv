@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createEvents } from '../src/core/events.js';
 import { createInput } from '../src/core/input.js';
 import {
-  APPS, APP_IDS, keepsRunning, clock12, createPhoneState, isOpen, openPhone, closePhone, openApp, openGallery, openViewer, back, titleOf, jobList, jobTypeWord, metersText,
+  keepsRunning, clock12, createPhoneState, isOpen, openPhone, closePhone, openGallery, openViewer, back, titleOf, jobList, jobTypeWord, metersText,
 } from '../src/core/phone.js';
 import { PHOTO_CAP, PHOTO_KEY, PHOTO_MAX_CHARS, validPhotoData, sanitizePhotos, nextZoom, zoomRect, photoSize, createGallery } from '../src/core/photo.js';
 import { createPhone } from '../src/systems/phone.js';
@@ -13,11 +13,6 @@ const memory = (limit = Infinity) => {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem(k, v) { if (String(v).length > limit) throw new Error('quota'); m.set(k, String(v)); } };
 };
-
-test('phone: five apps, no web app among them', () => {
-  assert.deepEqual(APP_IDS, ['map', 'jobs', 'radio', 'camera', 'settings']);
-  for (const a of APPS) assert.ok(!/web|browser|http/i.test(a.id + a.name));
-});
 
 test('phone: the game runs behind the phone only on foot or stopped', () => {
   assert.equal(keepsRunning('foot', 3), true);
@@ -40,30 +35,29 @@ test('phone: the clock shows game time in 12 hour form', () => {
   assert.equal(clock12(NaN), '12:00 AM');
 });
 
-test('phone: screens open, step back and close in order', () => {
+test('jobs panel: screens open, step back and close in order (the phone is gone)', () => {
   const s = createPhoneState();
   assert.equal(isOpen(s), false);
-  assert.equal(openApp(s, 'jobs'), false, 'no app from the pocket');
+  assert.equal(openViewer(s, 0, 1), false, 'no viewer from a closed panel');
   assert.equal(openPhone(s), true);
   assert.equal(openPhone(s), false);
   assert.equal(s.screen, 'home');
-  assert.equal(openApp(s, 'browser'), false);
-  assert.equal(openApp(s, 'camera'), true);
-  assert.equal(titleOf(s.screen), 'Camera');
+  assert.equal(titleOf(s.screen), 'Jobs');
   assert.equal(openViewer(s, 0, 0), false, 'no photo to view');
+  // PHOTOS on the jobs list: back returns to the list, then closes
   assert.equal(openGallery(s), true);
+  assert.equal(titleOf(s.screen), 'Photos');
   assert.equal(openViewer(s, 2, 3), true);
   assert.equal(s.index, 2);
-  assert.equal(titleOf(s.screen), 'Photos');
   assert.equal(back(s), 'gallery');
-  assert.equal(back(s), 'camera');
   assert.equal(back(s), 'home');
   assert.equal(back(s), 'off');
   assert.equal(closePhone(s), false);
-  openPhone(s);
-  openApp(s, 'radio');
-  assert.equal(openGallery(s), false, 'the gallery belongs to the camera');
-  assert.equal(closePhone(s), true);
+  // photo mode's PHOTOS: straight to the gallery from a closed panel; back closes it
+  assert.equal(openGallery(s), true);
+  assert.equal(openViewer(s, 0, 1), true);
+  assert.equal(back(s), 'gallery');
+  assert.equal(back(s), 'off');
 });
 
 test('phone: the jobs list is the open activities, nearest first', () => {
@@ -188,12 +182,13 @@ test('phone system: stopped car keeps running, a moving car waits, putting it aw
   assert.equal(foot.phone.open(), false, 'no phone over a paused game');
 });
 
-test('phone system: apps, jobs and photos without a document', () => {
+test('jobs panel system: jobs and photos without a document', () => {
   const { game, started, marks } = world('car', 0);
   const ph = game.phone;
-  assert.equal(ph.app('jobs'), false, 'closed phone opens no app');
+  assert.equal(ph.app, undefined, 'no apps: the camera is photo mode now');
+  assert.equal(ph.shoot, undefined);
   ph.open();
-  assert.equal(ph.app('jobs'), true);
+  assert.equal(ph.screen, 'home', 'the panel opens on the jobs list');
   assert.equal(ph.jobs()[0].id, 'a');
   assert.equal(ph.startJob('a'), true);
   assert.deepEqual(started, ['a']);
@@ -203,19 +198,15 @@ test('phone system: apps, jobs and photos without a document', () => {
   assert.equal(ph.startJob('a'), false, 'on foot the start is marked instead');
   assert.equal(marks.length, 1);
   assert.equal(marks[0].x, 100);
-  ph.open();
-  assert.equal(ph.shoot(pic(1)), false, 'the shutter only works in the camera');
-  ph.app('camera');
-  assert.equal(ph.capture(), null, 'no canvas in node');
-  assert.equal(ph.shoot(pic(1)), true);
-  assert.equal(ph.gallery.count, 1);
-  ph.back();
-  assert.equal(ph.screen, 'home');
+  // Photo mode's PHOTOS opens the saved photos straight away; back closes the panel.
+  ph.gallery.add(pic(1));
+  assert.equal(ph.openPhotos(), true);
+  assert.equal(ph.screen, 'gallery');
+  assert.equal(game.touch.visible, false);
   ph.back();
   assert.equal(ph.isOpen(), false);
-  // The Map app closes the phone and presses the map button.
+  assert.equal(game.touch.visible, true);
+  // From the jobs list, back from the photos returns to the list.
   ph.open();
-  assert.equal(ph.app('map'), true);
-  assert.equal(ph.isOpen(), false);
-  assert.equal(game.input.consume('map'), true);
+  ph.close();
 });

@@ -131,6 +131,7 @@ Thread "Fix stutters from phone feedback report", branch
 | Economy simulation | "Simulate economy across player types" | working |
 | Play Lab and Android lab (PR 138) | "Run independent Play Lab and visual QA" | review ready |
 | Offline test fix | Codex (`codex/offline-drive-reload`) | run failed, back to Codex |
+| Radio silent after Start, phone submenu rework (D, 2026-12-18) | "Fix radio and simplify phone submenu", branch `claude/project-thread-xljq00` | PR to integration open. Touches `src/audio/banks.js` (sample order only), `src/ui/touch.js` (RADIO fan button), `src/systems/phone.js`, `src/core/phone.js`: owners of audio and touch, rebase over it |
 
 ## File ownership (one owner at a time)
 | Files | Owner |

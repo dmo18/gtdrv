@@ -180,7 +180,7 @@ export function createMapUi(game, uiRoot) {
       game.waypoint = null;
       fullMap.setWaypoint(null);
     },
-    // Set the destination from outside the map (the phone's Jobs list): same as a tap on the map.
+    // Set the destination from outside the map (the Jobs panel): same as a tap on the map.
     setWaypoint(p) {
       const q = p ? { x: p.x, z: p.z, label: p.label } : null;
       fullMap.setWaypoint(q);

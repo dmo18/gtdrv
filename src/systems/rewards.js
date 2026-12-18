@@ -4,7 +4,7 @@
 // the wallet marks them owned and charges nothing (core/wallet.js
 // grantOwned). Cars, boats and the helicopter stand in the safehouses
 // (systems/safehouses.js reads the granted list); looks open in Customize
-// (systems/custom.js reads it); the zoom is read by the phone camera.
+// (systems/custom.js reads it); the zoom is read by photo mode.
 //
 // A save from before this package can hold granted ids the wallet never
 // marked (the bowling shirt of A1): they are marked on load, nothing is put
@@ -66,7 +66,7 @@ export function createRewards(game) {
       seen = st();
       reconcile();
     },
-    /** The phone camera's top zoom now (3, or 5 with the D1 reward). */
+    /** Photo mode's top zoom now (3, or 5 with the D1 reward). */
     zoomMax: () => cameraZoom(st()),
     /** True when reward `id` was handed over. */
     has: (id) => { const s = st(); return !!(s && Array.isArray(s.granted) && s.granted.includes(id)); },

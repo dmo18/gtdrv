@@ -1,6 +1,6 @@
 // D5 South Beach jobs (docs/DESIGN_SB.md "D5"): the proof in the running game.
 // Run: npm run seen -- d5        (--quick plays the valet and the delivery, and only looks at the taxi fare and the race rival)
-//   - the phone's Jobs list holds the activities and the six jobs; START on
+//   - the Jobs panel's list (pause menu, Jobs) holds the activities and the six jobs; START on
 //     foot on a car job says why; every job is started from that list;
 //   - a scripted player plays each job from start to pay: the car follows
 //     lane points of the legal drive (no teleport inside a job), the walker
@@ -134,9 +134,9 @@ export async function run(h) {
     await g(() => { const w = window.__rw; if (w.player.mode !== 'foot') { w.input.press('enter'); w.__tick(60, 8); w.input.release('enter'); w.__tick(10, 8); } });
     await h.at(x, z, heading);
   };
-  // START from the phone's Jobs list with a real click.
+  // START from the Jobs panel's list with a real click.
   const phoneStart = async (id) => {
-    await g(() => { const w = window.__rw; if (!w.phone.isOpen()) w.phone.open(); w.phone.app('jobs'); });
+    await g(() => { const w = window.__rw; if (!w.phone.isOpen()) w.phone.open(); });
     await tick(4);
     await page.click(`.rw-ph-row[data-job="${id}"] .rw-ph-start`);
     await tick(6);
@@ -211,7 +211,7 @@ export async function run(h) {
   // 0. The phone list, and a car job asked for on foot.
   const valet = def('valet');
   await h.at(valet.start.x, valet.start.z, valet.start.heading);
-  await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('jobs'); });
+  await g(() => { const w = window.__rw; w.phone.open(); });
   await tick(6);
   const listed = await g(() => ({ rows: document.querySelectorAll('.rw-ph-row[data-job]').length, shops: document.querySelectorAll('.rw-ph-row[data-shop] .rw-ph-route').length, jobs: [...document.querySelectorAll('.rw-ph-row')].filter((r) => window.__rw.jobs.defs.some((d) => d.id === r.dataset.job)).length, courses: window.__rw.activities.courses.filter((c) => !c.locked || (window.__rw.explore && window.__rw.explore.isDone(c.locked))).length }));
   // (courses: the open ones; a record route stays off the list until its adventure is done, systems/phone.js courseOpen)
@@ -449,7 +449,7 @@ export async function run(h) {
   await g(() => { window.__rw.jobs.abort(); window.__rw.jobs.dismissResult(); });
 
   if (wants('photo')) {
-    // 7. Photo hunt, on foot, with the phone's camera and its real shutter button.
+    // 7. Photo hunt, on foot, in photo mode with its real SNAP button.
     const photo = def('photo');
     await footAt(photo.start.x, photo.start.z);
     const firstRing = photo.marks[0].view;
@@ -461,18 +461,19 @@ export async function run(h) {
         const wk = await walkTo(m.view.x, m.view.z, { x: m.x, z: m.z });
         if (wk < 0) notes.push('photo: the walker did not reach the ring of ' + m.name);
         await h.steps(60, 6);
-        await g(() => { const w = window.__rw; w.phone.open(); w.phone.app('camera'); });
+        // Photo mode (the camera button; the phone and its camera are gone since 2026-12-18).
+        await g(() => { window.__rw.photoMode.open(); });
         await h.steps(40, 4);
-        const seen = await g(() => { const v = window.__rw.jobs.inView(window.__rw.phone.zoom); return v ? v.name : ''; });
-        const hint = await g(() => (document.querySelector('.rw-ph-fmsg') || {}).textContent || window.__rw.jobs.viewHint(1));
-        console.log(`photo: at ${m.name}: in view "${seen}", finder says "${hint}"`);
+        const seen = await g(() => { const v = window.__rw.jobs.inView(1); return v ? v.name : ''; });
+        const hint = await g(() => window.__rw.jobs.viewHint(1));
+        console.log(`photo: at ${m.name}: in view "${seen}", photo mode says "${hint}"`);
         if (seen === m.name) numbers.photoSeenFromRing = (numbers.photoSeenFromRing || 0) + 1;
         if (k === 0) await h.shot('photo-finder');
-        const shut = await page.$('.rw-ph-shut');
-        if (shut) await shut.click(); else await g(() => window.__rw.phone.shoot());
+        const shut = await page.$('.rw-pm-snap');
+        if (shut) await shut.click(); else await g(() => window.__rw.photoMode.snap());
         await tick(6);
         if (k === 0) await h.shot('photo-taken');
-        await closePhone();
+        await g(() => { window.__rw.photoMode.close(); });
         await h.steps(20, 4);
         if (k === 0) await h.shot('photo-hud-1of3');
         k++;

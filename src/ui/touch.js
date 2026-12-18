@@ -916,8 +916,10 @@ export function createTouchControls(root, input, opts = {}) {
   // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
   addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
   addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
-  // SB:D4: the fan holds 6. PHONE took the RADIO cell; the phone's Radio app picks the station
-  // (systems/phone.js). The 'radio' input still cycles for anything that presses it.
+  // RADIO (car, boat): one tap in the fan steps to the next station with a toast (systems/radio.js
+  // cycle); the fan stays open so a few taps reach any station. Owner 2026-12-18: picking a station
+  // had taken MORE, PHONE, Radio and a station (four taps). The fan holds 6: in a car or boat at
+  // most SWAP, RELOAD, MAP, RADIO and RESPAWN show (VIEW has its own slot).
   addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
@@ -935,7 +937,9 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
-  addAction({ id: 'phone', label: 'Phone', icon: 'phone', text: 'PHONE', input: 'phone' }); // SB:D4 (systems/phone.js)
+  // RADIO takes the cell PHONE had (owner 2026-12-18: the phone is gone; its jobs are the pause
+  // menu's Jobs tile, its camera is photo mode), so MAP and RESPAWN keep their cells in a car or boat.
+  addAction({ id: 'radio', label: 'Radio: next station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;

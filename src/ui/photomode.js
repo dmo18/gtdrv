@@ -40,7 +40,7 @@ const CSS = `
 .rw-pm-msg.rw-pm-msg-on { opacity: 1; }
 .rw-pm-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 /* hidden: only SHOW stays, small and dim, for a clean look at the view */
-.rw-pm.rw-pm-hidden .rw-pm-tr, .rw-pm.rw-pm-hidden .rw-pm-bl, .rw-pm.rw-pm-hidden .rw-pm-br, .rw-pm.rw-pm-hidden .rw-pm-exit { display: none; }
+.rw-pm.rw-pm-hidden .rw-pm-tr, .rw-pm.rw-pm-hidden .rw-pm-bl, .rw-pm.rw-pm-hidden .rw-pm-br, .rw-pm.rw-pm-hidden .rw-pm-exit, .rw-pm.rw-pm-hidden .rw-pm-photos { display: none; }
 .rw-pm.rw-pm-hidden .rw-pm-hide { opacity: 0.55; }
 @media (max-height: 300px) {
   .rw-pm-bl { padding: 0 12px; gap: 0; }
@@ -51,7 +51,7 @@ const CSS = `
 `;
 
 /**
- * h: { exit(), hide(on), filter(id), height(v), fov(v), hour(d), snap(), drag(dx, dy), pinch(ratio) }.
+ * h: { exit(), hide(on), filter(id), height(v), fov(v), hour(d), snap(), drag(dx, dy), pinch(ratio), photos() }.
  * Returns the panel's handle, or null without a document.
  */
 export function createPhotoUi(doc, h) {
@@ -128,6 +128,8 @@ export function createPhotoUi(doc, h) {
   const hide = button('rw-pm-hide', tl, 'HIDE', 'Hide the photo controls', () => h.hide(!hidden), 'pm-hide');
   hide.setAttribute('aria-pressed', 'false');
   let hidden = false;
+  // PHOTOS: the saved pictures (the Jobs panel's gallery, systems/phone.js). It leaves photo mode.
+  if (h.photos) button('rw-pm-photos', tl, 'PHOTOS', 'Saved photos', () => h.photos(), 'pm-photos');
 
   const tr = mk('div', 'rw-pm-bar rw-pm-tr rw-ui-sheet', root);
   const seg = mk('div', 'rw-pm-seg', tr);
@@ -222,6 +224,8 @@ export function createPhotoUi(doc, h) {
       if (fcm && matrix) fcm.setAttribute('values', matrixText(matrix));
     },
     filterCss: () => 'url(#' + PM_FILTER_ID + ')',
+    // The narrowest field of view the FOV slider reaches (the zoom reward lowers it).
+    setFovMin(min) { fovIn.min = String(min); },
     setSliders(height, fov) {
       heightIn.value = String(height);
       fovIn.value = String(fov);
