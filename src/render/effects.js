@@ -1518,8 +1518,14 @@ export function createEffects(game) {
   }
 
   const CAST = { x: 0, z: 0, op: 0 };
+  // Where the player's car's ground blob was last put (x, z, 1 if drawn
+  // this frame), for the flag report (core/runreport.js).
+  const blobAt = new Float64Array(3);
+  let ownCar = null;
   function updateShadows() {
     let n = 0;
+    ownCar = game.player ? game.player.vehicle : null;
+    blobAt[2] = 0;
     if (fx.shadows) {
       const vs = game.vehicles;
       // Low tier (no shadow map): each car also gets a soft blob where its
@@ -1564,6 +1570,7 @@ export function createEffects(game) {
         M4[o + 8] = s * Wd; M4[o + 9] = 0; M4[o + 10] = c * Wd; M4[o + 11] = 0;
         M4[o + 12] = v.mesh.position.x; M4[o + 13] = 0.025; M4[o + 14] = v.mesh.position.z; M4[o + 15] = 1;
         shOp.array[n] = op;
+        if (v === ownCar) { blobAt[0] = M4[o + 12]; blobAt[1] = M4[o + 14]; blobAt[2] = 1; }
         n++;
         if (castOn && !air && n < MAX_SHADOW) {
           const sp = sunL.position, tg = sunL.target.position;
@@ -1634,6 +1641,8 @@ export function createEffects(game) {
       fx.shake = k;
       if (game.chase && game.chase.setShake) game.chase.setShake(k);
     },
+    /** The player's car's ground blob this frame: [x, z] or null. */
+    playerBlob() { return blobAt[2] ? [blobAt[0], blobAt[1]] : null; },
     counts() {
       let sh = 0;
       for (let i = 0; i < shards.max; i++) if (shards.age[i] >= 0) sh++;
