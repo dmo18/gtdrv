@@ -4,21 +4,25 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 23:10 UTC (end of the 19:10 to 23:10
-acceleration window: interim Codex handoff below). Updated by: integration
+**Last updated:** 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.31** (`6b4f833`) at 22:30 UTC. release/last.json
+- Last verified live: **0.58.34** (`9393ee0`) at 00:45 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.32**: opening SKIP INTRO label and welcome gift
-  line waits for the car (PR 202), fares and service calls never drop across
-  the water (PR 191), steady side-jobs heap test, same 1.5 MB limit (PR 216).
-  test:ci 2523 pass, smoke ok (Low 101/130 calls, 117k/120k triangles).
+- Publishing next: **0.58.35**: city streaming capped at high speed (PR
+  223), car height and drawn-offset diagnostics in run reports (PRs 224,
+  225), sculpted driver head lab-only and OFF (PR 226, needs D before the
+  flag turns on). test:ci 2542 pass, smoke ok.
+- Memory (Agent 9, 2 h soak run 50162750073): still above the 10% target:
+  normal +16.4%, low tier +14.6%. Main grower: collision shapes (+2.6 MB);
+  next lever: typed-array collision shapes (M, about -2 MB). Details:
+  project file campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.33.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.36.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
@@ -57,6 +61,29 @@ Available for Codex:
 4. Android 15 compact offline cold start and "Knocked out" after Play
    (diagnostics ff769a5), with the Android lab owner.
 
+## D's phone report on 0.58.32 (Low tier, 23:39 UTC)
+Thread "Fix stutters from phone feedback report", branch
+`claude/project-thread-7devic`, PR into the integration branch.
+- Cause of the 33 ms runs (10 in a row at 147 mph): the two-step lock. One
+  late frame owes two steps; two steps plus the draw (23 ms) miss 16.7 ms,
+  so every later frame owes two again, although one step fits (12 ms).
+  Also 48 of 1149 frames ran 0 or 2 steps on a steady 60 Hz screen
+  (refresh-time jitter at the accumulator's edge). Fix in `src/core/loop.js`
+  (refresh times snapped to whole steps with the drift kept; after 3 locked
+  frames one step's time is dropped once, backing off up to 480 frames if
+  the phone really is at 30). Tests: `test/loop-lock.test.js`.
+- For the streaming owner: stream-drive on rail at up to 63 m/s, Low, 4x
+  CPU: stream time per frame mean 2.9 ms, p95 8.7, over 8 ms in 170 of
+  2400 frames, against STREAM_MS 3 (slices overrun the budget). Step mean
+  3.7 ms; rare step spikes: stunts.fixedUpdate 12.3 ms, peds 9.4, parked 7.6.
+- For the rendering owner: the 67 to 125 ms frames came 1 to 2 s after a
+  "quality" event with only 10 to 16 ms of JavaScript (resolution or shed
+  changes: buffer reallocation on the GPU, not script). Final draw JS 5 to
+  6 ms a frame at 99k triangles, 102 calls.
+- Owner's flags, visual: flag 2 (83 mph) shows a dark car-sized patch about
+  a car length behind the car (detached shadow or road decal, unconfirmed);
+  flag 13 (on foot) the camera sits inside a white post and red umbrella.
+
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
   to the same branch or PR cancels the older run. Publishing-branch runs and
@@ -89,11 +116,11 @@ Available for Codex:
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.32 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.35 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
-| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Branch claude/project-thread-5v474w: ground.js garbage and net work cut (net slices halved, same answers), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
+| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Ground checks halved (PR 210, merged). Branch claude/project-thread-5v474w: streaming capped at 3 ms a frame above 67 mph (frames over 8 ms at 140 mph, 4x CPU: 7.0 to 0.2 percent), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
 | Sedan, sports, muscle cars (V6) | "Generate sedan, sports and muscle cars" | working |
 | SUVs, pickups, trucks, vans (V6) | "Upgrade SUVs, pickups, trucks and vans on V6" | waiting on D |
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |
