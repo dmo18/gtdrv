@@ -53,14 +53,14 @@ const setup = await page.evaluate(() => {
   return { mode: g.player.mode, routing: g.objective.routing };
 });
 await page.waitForTimeout(1500);
-// Move the car along its route to 24 m before the route's first turn, so the bend is in view.
+// Move the car along its route to 30 m before the route's first turn, so the bend is in view.
 const atTurn = await page.evaluate(() => {
   const g = window.__rw, tr = g.objective.tracker, r = tr && tr.route, v = g.player.vehicle;
   if (!r || !r.ok || !v) return null;
   let t = null;
   for (let k = 0; k < r.turnCount; k++) if (r.turns[k].kind !== 'depart' && r.turns[k].at > 60) { t = r.turns[k]; break; }
   if (!t) return null;
-  const s = t.at - 24;
+  const s = t.at - 30;
   let i = 0;
   while (i < r.n - 2 && r.cum[i + 1] < s) i++;
   const f = (s - r.cum[i]) / Math.max(1e-6, r.cum[i + 1] - r.cum[i]);
@@ -82,7 +82,7 @@ const shot = async (name, on) => {
     const c = window.__rw.city;
     let onRoad = 0;
     for (let i = 0; i < L.count; i++) if (c.onRoad(L.x[i], L.z[i])) onRoad++;
-    return { onRoad, carOnRoad: c.onRoad(p.x, p.z), pos: [Math.round(p.x), Math.round(p.z)], shown: r.shown, dots: r.view ? r.view.stats.dots : 0, arrows: r.view ? r.view.stats.arrows : 0, deg: JSON.stringify(deg) };
+    return { onRoad, carOnRoad: c.onRoad(p.x, p.z), pos: [Math.round(p.x), Math.round(p.z)], shown: r.shown, dots: r.view ? r.view.stats.dots : 0, arrows: r.view ? r.view.stats.arrows : 0, turns: r.view ? r.view.stats.turns : 0, deg: JSON.stringify(deg) };
   });
 };
 const before = await shot('before', false);

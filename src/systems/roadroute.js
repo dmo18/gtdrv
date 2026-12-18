@@ -44,7 +44,7 @@ export function createRoadRoute(game) {
       }
       if (game.city !== groundCity) { groundCity = game.city; groundAt = groundCity ? groundFn(groundCity) : null; }
       const tr = game.objective.tracker;
-      const changed = layoutRoadRoute(tr.route, tr.along, tr.seg, layout, groundAt);
+      const changed = layoutRoadRoute(tr.route, tr.along, tr.seg, layout, groundAt, tr.turn);
       if (view && (changed || !shown)) view.apply(layout);
       if (!shown) { shown = true; if (view) view.setVisible(true); }
     },
