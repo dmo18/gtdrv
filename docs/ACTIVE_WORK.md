@@ -4,31 +4,85 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-17 21:50 UTC (campaign 3, acceleration window
-19:10 to 23:10 UTC). Updated by: integration owner.
+**Last updated:** 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+acceleration window: interim Codex handoff below)). Updated by: integration
+owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.28** (`0cf654c`) at 21:23 UTC. release/last.json
-  recorded automatically (bot commit 30b0e6a): the record job works.
-- 0.58.29 (`dfeb7e2`) run 50153007147 stayed pending for 70 min; 0.58.30
-  supersedes it.
-- 0.58.29 (`dfeb7e2`) publishing at 22:00; 0.58.30 (`f1485e1`) was pending
-  behind it and is superseded by 0.58.31.
-- Publishing next: **0.58.31**: 0.58.29 and 0.58.30 content (instant control
-  highlight, invisible parked cars, render, craft physics and ground savings,
-  SWAT truck LODs baked) plus per-frame garbage 179 to 122 KB and far
-  collision shapes released (PR 212), pedestrians built ahead and far
-  walkers at half rate (PR 214), cheaper HUD and a glowing GAS button until
-  the first press (PR 189). test:ci 2521 pass, smoke ok.
-- Default (publishing) branch: `ccr-ab955321-f0bcru`. Rollback: tags
-  `v0.57.0`, `v0.58.x`. Next version: 0.58.32.
-- PR 212 merged with one pair check (Agent 9); its 2 h soak is run
-  50162750073. PR 201 is
-  measurement only: do not merge. PR 138 (Android Lab) six-profile run
-  after 0.58.30 is live.
-- D 20:25 and 21:02: all candidates in PR 185, 186 and 194 withheld; old
-  box truck rejected. No generated model is promoted.
+- Last verified live: **0.58.34** (`9393ee0`) at 00:45 UTC. release/last.json
+  is written by the `record` job after each publish.
+- Publishing next: **0.58.35**: city streaming capped at high speed (PR
+  223), car height and drawn-offset diagnostics in run reports (PRs 224,
+  225), sculpted driver head lab-only and OFF (PR 226, needs D before the
+  flag turns on). test:ci 2542 pass, smoke ok.
+- Memory (Agent 9, 2 h soak run 50162750073): still above the 10% target:
+  normal +16.4%, low tier +14.6%. Main grower: collision shapes (+2.6 MB);
+  next lever: typed-array collision shapes (M, about -2 MB). Details:
+  project file campaign3/agent9-memory.md.
+- Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
+  `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.36.
+
+## Interim Codex handoff (acceleration window, 23:10 UTC)
+Shipped this window (0.58.25 to 0.58.31, all verified live):
+- Responsiveness: no hit-stop freeze frames while driving, gear shifts in
+  half the time (PR 193); sound bank built on the title, engine follows gas
+  about 3x faster (PR 188); controls light up instantly (PR 189).
+- Frame cost at 4x CPU (feel bench, `scripts/feel-bench.mjs`): craft steps
+  5.1 to 2.4 ms and frame JS 33.3 to 28.2 ms (PR 211); pedestrians 4.61 to
+  3.53 ms mean, p95 9.4 to 6.8, frame 37.1 to 34.8 ms (PR 214); HUD 3.88 to
+  3.0 ms (PR 189); per-frame garbage 179 to 122 KB, physics p50 0.4 to 0.2
+  ms (PR 212). Still above the 33 ms (30 FPS) target at 4x CPU: next work.
+- Traffic: models prebuilt at build time and unpacked in the fleet worker
+  (Codex traffic-unpack); SWAT truck levels baked (PR 213).
+- Fixes: invisible parked cars (PR 196), medal-repeat farming and paying
+  Daily Three (PR 183), event spots (PR 187), ground checks halved (PR 210).
+- CI: superseded runs cancel themselves (15 workflows); P2 audits skip the
+  integration PR #127 unless labeled `audit`; Release stability runs after
+  a successful publish; release/last.json records itself.
+Vehicle review: pipeline merged (PR 200, `scripts/vehicle-review/`,
+`vehicle-review.yml`); sets repinned to PR 206 and the Blender-kit truck in
+PR 215 (open). Index: `docs/VEHICLE_REVIEW.md` on the review thread's branch
+`claude/project-thread-lylb80` until PR 215 merges. All candidates in PR
+185, 186, 194 withheld; none promoted.
+Open for review/merge: PR 215 (review sets), 209 (Blender construction kit
+prototype), 206 (V6 commercial construction), 203 (V6 passenger round 2),
+138 (Android Lab, six-profile run in progress), 186 (craft lab). PR 201 is
+measurement only: do not merge.
+Available for Codex:
+1. Independently review the box truck comparison (PR 206 vs PR 209 Blender
+   kit) once the vehicle-review run publishes its sheets.
+2. `codex/offline-drive-reload`: its run 50132068835 still fails a 30 s
+   page.goto timeout in scripts/offline-test.mjs.
+3. Frame time at 4x CPU is still about 35 ms: profile render submit and
+   traffic with `node scripts/feel-bench.mjs` (per-system breakdown) and
+   cut the largest remaining contributor.
+4. Android 15 compact offline cold start and "Knocked out" after Play
+   (diagnostics ff769a5), with the Android lab owner.
+
+## D's phone report on 0.58.32 (Low tier, 23:39 UTC)
+Thread "Fix stutters from phone feedback report", branch
+`claude/project-thread-7devic`, PR into the integration branch.
+- Cause of the 33 ms runs (10 in a row at 147 mph): the two-step lock. One
+  late frame owes two steps; two steps plus the draw (23 ms) miss 16.7 ms,
+  so every later frame owes two again, although one step fits (12 ms).
+  Also 48 of 1149 frames ran 0 or 2 steps on a steady 60 Hz screen
+  (refresh-time jitter at the accumulator's edge). Fix in `src/core/loop.js`
+  (refresh times snapped to whole steps with the drift kept; after 3 locked
+  frames one step's time is dropped once, backing off up to 480 frames if
+  the phone really is at 30). Tests: `test/loop-lock.test.js`.
+- For the streaming owner: stream-drive on rail at up to 63 m/s, Low, 4x
+  CPU: stream time per frame mean 2.9 ms, p95 8.7, over 8 ms in 170 of
+  2400 frames, against STREAM_MS 3 (slices overrun the budget). Step mean
+  3.7 ms; rare step spikes: stunts.fixedUpdate 12.3 ms, peds 9.4, parked 7.6.
+- For the rendering owner: the 67 to 125 ms frames came 1 to 2 s after a
+  "quality" event with only 10 to 16 ms of JavaScript (resolution or shed
+  changes: buffer reallocation on the GPU, not script). Final draw JS 5 to
+  6 ms a frame at 99k triangles, 102 calls.
+- Owner's flags, visual: flag 2 (83 mph) shows a dark car-sized patch about
+  a car length behind the car (detached shadow or road decal, unconfirmed);
+  flag 13 (on foot) the camera sits inside a white post and red umbrella.
 
 ## Runner management (D 20:54)
 - 15 workflows now carry a concurrency group (commit 21ccc1a): a newer push
@@ -62,11 +116,11 @@ Verify everything below against GitHub before acting on it.
 ## Agent assignments (Claude threads unless marked)
 | Work | Owner | State |
 |---|---|---|
-| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.31 |
+| Integrate and publish, version, coordination | "Integrate and publish vehicle graphics campaign" | publishing 0.58.35 |
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
-| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Branch claude/project-thread-5v474w: ground.js garbage and net work cut (net slices halved, same answers), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
+| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Ground checks halved (PR 210, merged). Branch claude/project-thread-5v474w: streaming capped at 3 ms a frame above 67 mph (frames over 8 ms at 140 mph, 4x CPU: 7.0 to 0.2 percent), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
 | Sedan, sports, muscle cars (V6) | "Generate sedan, sports and muscle cars" | working |
 | SUVs, pickups, trucks, vans (V6) | "Upgrade SUVs, pickups, trucks and vans on V6" | waiting on D |
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |

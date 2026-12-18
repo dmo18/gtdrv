@@ -32,3 +32,24 @@ export function castBlob(lx, ly, lz, h, night, dim, out) {
   out.op = CAST_OPACITY * rise * Math.max(0, 1 - night) * Math.max(0, 1 - dim);
   return out;
 }
+
+// A car in the air (a jump, a launch off a curb at speed): its ground blobs
+// stay on the road under it, but fade and spread with the clearance, the
+// way its own contact shadow (carbody.js, SHADOW_FULL_M to SHADOW_GONE_M)
+// does. Full strength up to BLOB_FULL_M, BLOB_FAINT of it from BLOB_FAINT_M.
+// Owner phone report 0.58.32 flag 2: a car about 2 m up left a hard dark
+// car-sized slab on the road, read as a shadow lagging a length behind.
+export const BLOB_FULL_M = 0.3, BLOB_FAINT_M = 2.5, BLOB_FAINT = 0.2, BLOB_GROW = 0.12;
+
+/** Opacity factor (BLOB_FAINT..1) for a blob under a car c m above the ground. */
+export function liftFade(c) {
+  if (!(c > BLOB_FULL_M)) return 1;
+  const t = Math.min(1, (c - BLOB_FULL_M) / (BLOB_FAINT_M - BLOB_FULL_M));
+  return 1 - (1 - BLOB_FAINT) * t * t * (3 - 2 * t);
+}
+
+/** Size factor (1..1 + BLOB_GROW) for the blob's softer, wider spread. */
+export function liftGrow(c) {
+  if (!(c > 0)) return 1;
+  return 1 + BLOB_GROW * Math.min(1, c / BLOB_FAINT_M);
+}

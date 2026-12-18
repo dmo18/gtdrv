@@ -149,3 +149,26 @@ test('a garbage truck gets a trash run: bins, then the yard; nothing while a sto
   run(sys, game, 2);
   assert.deepEqual(sys.stats.done, ['trash']);
 });
+
+test('a fire call is never across the water from the truck: its drive fits its clock', async () => {
+  const { createRouter, createRoute } = await import('../src/core/route.js');
+  const router = createRouter(city), route = createRoute();
+  const spots = [[3484, -2188], [3570, -2116], [3651, -2506], [5379, -2470], [4300, -720], [4880, 300], [5300, -3600], [4100, -1500]];
+  let calls = 0, worst = 0;
+  for (const [x, z] of spots) {
+    const { game, v } = fakeGame('firetruck');
+    const e = router.nearestEdge(x, z);
+    const a = city.nodes[city.edges[e.edge].a];
+    v.x = game.player.x = a.x; v.z = game.player.z = a.z;
+    const sys = createServiceCalls(game);
+    run(sys, game, Math.ceil(CALL_WAIT / DT) + 2);
+    if (sys.active !== 'fire') continue; // no curb in range here
+    calls++;
+    const c = sys.target;
+    assert.ok(router.search(v.x, v.z, v.heading, c.x, c.z, route));
+    const line = Math.hypot(c.x - v.x, c.z - v.z);
+    worst = Math.max(worst, route.length / line);
+    assert.ok(route.length <= 1600, `fire ${Math.round(line)} m away from ${x},${z} is a ${Math.round(route.length)} m drive`);
+  }
+  assert.ok(calls >= 5, calls + ' calls, worst detour ' + worst.toFixed(2));
+});

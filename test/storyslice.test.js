@@ -123,6 +123,14 @@ test('slice: A1 to A3 register as playable content; A1 is the cold open, ready o
   assert.ok(f.game.coldOpen.begin());
   assert.equal(f.story.active, 'A1');
   assert.ok(f.toasts.some((t) => t.startsWith('Next: Oda')), 'the Next line names Oda: ' + f.toasts.join(' | '));
+  // The welcome gift's line waits for the car to move (not during the camera blend).
+  step(f, 30);
+  assert.ok(!f.toasts.includes(ODA.gift), 'no gift line while the car stands');
+  f.game.player.vehicle.speed = 6;
+  step(f, 1);
+  assert.equal(f.toasts.filter((t) => t === ODA.gift).length, 1, 'the gift line once the car moves');
+  step(f, 30);
+  assert.equal(f.toasts.filter((t) => t === ODA.gift).length, 1, 'once');
   assert.ok(f.slice.rampSpot && f.game.stunts.spots.includes(f.slice.rampSpot), 'the ramp is in the stunt spots while A1 runs');
   // Under ?autostart A1 has no start ring: standing in it offers nothing.
   const g = fakeGame();

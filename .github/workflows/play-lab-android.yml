@@ -148,6 +148,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
+      - name: Report verdict
+        # The job fails whenever its report lists a failure or has no checks.
+        if: always()
+        run: |
+          python3 -c 'import json,sys; r=json.load(open("play-lab-results/report.json")); print("failures:", r["failures"]); sys.exit(1 if r["failures"] or not r["checks"] else 0)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -228,6 +233,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
+      - name: Report verdict
+        # The job fails whenever its report lists a failure or has no checks.
+        if: always()
+        run: |
+          python3 -c 'import json,sys; r=json.load(open("play-lab-results/report.json")); print("failures:", r["failures"]); sys.exit(1 if r["failures"] or not r["checks"] else 0)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

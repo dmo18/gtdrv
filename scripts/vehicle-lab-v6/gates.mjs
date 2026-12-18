@@ -144,6 +144,13 @@ export async function gateDesign(id) {
     commercialWheel: claims.has('commercialWheel'),
   };
   if (cat) for (const f of cat.requires) if (!have[f]) fail('features', `missing ${f}`);
+  // Windshield: the cockpit view (src/render/carinterior.js measureCabin)
+  // finds the windshield as the frontmost glass near the center line; with
+  // none in the front half it takes rear glass and the cabin shell lands
+  // behind the vehicle.
+  let ws = false;
+  for (let i = 0; i < glass.position.length && !ws; i += 3) ws = glass.position[i] > 0 && Math.abs(glass.position[i + 2]) < 0.22 * spec.width && glass.position[i + 1] > 0.35 * spec.height;
+  if (!ws) fail('features', 'missing windshield glass near the center line in the front half (the cockpit view measures the cabin from it)');
   if (cat && cat.bedDepth) {
     const d = mod.MEASURE?.bedDepth ?? P?.bed?.depth, bl = mod.MEASURE?.bedLength ?? (P?.bed ? P.bed.cab - P.rear[7] : null);
     if (d != null && (d < cat.bedDepth[0] || d > cat.bedDepth[1])) fail('proportions', `bed depth ${d} outside ${cat.bedDepth.join('..')}`);

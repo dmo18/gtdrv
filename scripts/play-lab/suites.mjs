@@ -87,6 +87,17 @@ function installHelpers() {
       if (W.resolveCircle && W.resolveCircle(x, z, r, 0.5).hit) return 'circle';
       return lab.nearSolid(x, z, r);
     },
+    // A moving body the player can touch: a vehicle by its body length (a 12 m bus whose centre is 9 m
+    // away still reaches the player), or a pedestrian within 3 m (Agent 6, Android run 50052238104).
+    nearDynamic(v) {
+      const own = (v.spec.length || 4.5) / 2;
+      for (const o of g.vehicles) {
+        if (o === v) continue;
+        if (Math.hypot(o.x - v.x, o.z - v.z) < own + ((o.spec && o.spec.length) || 4.5) / 2 + 2) return 'vehicle ' + ((o.spec && o.spec.id) || '');
+      }
+      for (const s of (g.peds && g.peds.slots) || []) if (s.ped && Math.hypot(s.ped.x - v.x, s.ped.z - v.z) < 3) return 'pedestrian';
+      return null;
+    },
     nearSolid(x, z, r) {
       const W = g.world.collision;
       for (const b of W.boxes || []) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return 'box';
@@ -290,7 +301,15 @@ export const CHECKS = {
       // Arrive and settle at the start first: the run itself is what is measured.
       v.x = v.px = x0;
       v.z = v.pz = z;
+      const built0 = s.stats.built, ms0 = s.stats.buildMs || 0, drawn0 = g.drawn || 0;
       for (let i = 0; i < 90; i++) g.draw(1, 1 / 30);
+      // Why a run fails on a slow emulator: the start tile's state after settling and the build effort.
+      const t0 = s.tiles[s.tileOf(v.x, v.z)];
+      const settle = { tile: t0 ? { group: !!t0.group, shown: !!t0.shown } : null, built: s.stats.built - built0,
+        buildMs: Math.round((s.stats.buildMs || 0) - ms0), worstSliceMs: +(s.stats.worstSliceMs || 0).toFixed(1), busy: !!s.stats.busy,
+        drawn: (g.drawn || 0) - drawn0, paused: !!g.paused, titleCam: !!(g.titleCam && g.titleCam.active),
+        contextLost: !!(g.renderer && g.renderer.getContext && g.renderer.getContext().isContextLost()), hold: !!s.stats.hold, behind: !!s.stats.behind };
+      let atGap = null;
       for (let i = 0; i < 180; i++) {
         v.x = v.px = Math.min(b.x1 - 200, x0 + i * 80 / 30);
         v.z = v.pz = z;
@@ -301,10 +320,13 @@ export const CHECKS = {
         frames++;
         if (s.stats.hold) held++;
         const t = s.tiles[s.tileOf(v.x, v.z)];
-        if (!t || !t.group || !t.shown) { gaps++; if (firstGap < 0) firstGap = i; }
+        if (!t || !t.group || !t.shown) {
+          gaps++;
+          if (firstGap < 0) { firstGap = i; atGap = { x: Math.round(v.x), tile: t ? { group: !!t.group, shown: !!t.shown } : null, built: s.stats.built - built0 }; }
+        }
       }
       v.speed = 0;
-      return { ok: frames === 180 && held === 0 && gaps === 0, data: { frames, held, gaps, firstGap, speed: 80, from: Math.round(x0) } };
+      return { ok: frames === 180 && held === 0 && gaps === 0, data: { frames, held, gaps, firstGap, speed: 80, from: Math.round(x0), settle, atGap, builtRun: s.stats.built - built0 } };
     });
   },
 
@@ -333,8 +355,8 @@ export const CHECKS = {
           const sp = Math.abs(v.speed);
           if (prev > 8 && (prev - sp) / prev > 0.4) {
             const near = L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3);
-            const car = g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8);
-            if (!near && !car) flags.push({ road: e.name || e.cls, x: Math.round(v.x), z: Math.round(v.z), from: +prev.toFixed(1), to: +sp.toFixed(1) });
+            const car = L.nearDynamic(v);
+            if (!near && !car) flags.push({ road: e.name || e.cls, x: Math.round(v.x), z: Math.round(v.z), from: +prev.toFixed(1), to: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) });
             break;
           }
           prev = sp;
@@ -571,7 +593,10 @@ export const CHECKS = {
     const after = await p.evaluate(() => {
       const g = window.__rw, v = g.player.vehicle;
       return { x: v && v.x, z: v && v.z, spec: v && v.spec.id, color: v && v.color, balance: g.wallet.balance,
-        owned: g.progress.wallet.owned.slice().sort(), fuel: Math.round(g.fuel.level), total: g.progress.score.total };
+        owned: g.progress.wallet.owned.slice().sort(), fuel: Math.round(g.fuel.level), total: g.progress.score.total,
+        // Diagnosis of a lost place: what the save held and whether the title offered Continue.
+        savedPlace: g.progress.session ? { x: g.progress.session.x, z: g.progress.session.z, map: g.progress.session.map || g.progress.session.mapId || null } : null,
+        canContinue: g.session && g.session.canContinue ? g.session.canContinue() : null, title: document.getElementById('play') && document.getElementById('play').textContent.trim() };
     });
     const ok = Math.hypot(after.x - before.x, after.z - before.z) < 40 && after.spec === before.spec && after.balance === before.balance &&
       JSON.stringify(after.owned) === JSON.stringify(before.owned) && Math.abs(after.fuel - before.fuel) <= 1 && after.total === before.total;
@@ -619,7 +644,7 @@ export const CHECKS = {
     const p = r.page;
     await p.waitForTimeout(3000);
     const after = await p.evaluate(() => ({ frames: window.__rw.drawn, t: window.__rw.time, boot: window.__rwStartMs, x: window.__rw.player.x,
-      paused: !!window.__rw.paused, hidden: document.hidden }));
+      paused: !!window.__rw.paused, hidden: document.hidden, lifecycle: window.__visLog || null }));
     const ok = after.boot === before.boot && after.frames > before.frames && !after.hidden && r.samePid !== false;
     return { ok, data: { before, after, samePid: r.samePid, pausedOnReturn: after.paused } };
   },
@@ -642,6 +667,10 @@ export const CHECKS = {
 
   async 'Android Back keeps progress and does not crash'({ page, host }) {
     if (!host.back) return { skip: 'host has no Back key' };
+    // Start from driving: an earlier HOME (backgrounding check) now leaves the game paused on its pause menu
+    // (0.58.22), where Back rightly leaves the app.
+    await page.evaluate(() => { const g = window.__rw; if (g.menu.isOpen()) g.menu.close(); g.paused = false; });
+    await page.waitForTimeout(500);
     const before = await page.evaluate(() => { window.__rw.economy.save(); return { balance: window.__rw.wallet.balance, total: window.__rw.progress.score.total }; });
     // Back closes the innermost screen first; only Back on the top pause menu may leave the app.
     const steps = [];
@@ -766,28 +795,55 @@ export function readZip(buf) {
 // streets from the spawn (steering toward the lane 12 m ahead, turning at
 // each corner onto the straightest street), drawing every 4th step.
 // Records everything the first-60 checks read.
-// Controls a new player needs, on screen and at least 40 px, measured from the browser's layout box
-// (CDP). getBoundingClientRect is wrong for CSS-zoomed controls on WebViews before Chrome 128
-// (unzoomed rects; Android Play Lab runs 49993640251 and 50019197716).
-async function measureControls(p) {
-  const bad = [];
-  let found = 0;
-  const [vw, vh] = await p.evaluate(() => [innerWidth, innerHeight]);
-  for (const [sel, name] of [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']]) {
-    const loc = p.locator(sel).filter({ visible: true }).first();
-    const b = (await loc.count()) ? await loc.boundingBox() : null;
-    if (!b) { bad.push(name + ': missing'); continue; }
-    found++;
-    if (b.x < 0 || b.y < 0 || b.x + b.width > vw + 0.5 || b.y + b.height > vh + 0.5) bad.push(name + ': off screen ' + JSON.stringify([Math.round(b.x), Math.round(b.y), Math.round(b.width), vw, vh]));
-    if (Math.min(b.width, b.height) < 40) bad.push(name + ': ' + Math.round(Math.min(b.width, b.height)) + ' px');
-    const cover = await loc.evaluate((el, [x, y, nm]) => {
-      const top = document.elementFromPoint(x, y);
-      // The steering wheel sits inside its own touch zone, which takes the touch: that counts as reachable.
-      return top && !el.contains(top) && !top.contains(el) && !(nm === 'steering' && top.classList.contains('rw-stickzone')) ? (top.className || top.tagName) : null;
-    }, [b.x + b.width / 2, b.y + b.height / 2, name]);
-    if (cover) bad.push(name + ': covered by ' + cover);
-  }
-  return { found, bad, viewport: [vw, vh] };
+// Where each driving control can actually be touched, measured by hit
+// testing: elementFromPoint over a 4 px grid of the viewport. Viewport
+// points are the coordinates a finger lands on in every engine, whereas
+// rectangles of elements under CSS zoom (the HUD size zooms the controls)
+// come back in different spaces before Chromium 128's standardized zoom:
+// WebView 109 and 124 put GAS at x 817 of an 800 px screen while the
+// screenshot shows it on screen (runs 49993640251, 50019197716, 50033674289;
+// the DevTools layout box is off the same way). The rectangles stay in the data for
+// diagnosis; the verdict uses only the touchable region.
+export async function measureControls(p) {
+  return p.evaluate(() => {
+    const W = innerWidth, H = innerHeight, STEP = 4;
+    const want = [['.rw-btn.rw-gas', 'gas'], ['.rw-btn.rw-brake', 'brake'], ['.rw-wheel, .rw-st-wheel, .rw-stick', 'steering'], ['.rw-btn.rw-dbfire', 'fire'], ['.rw-btn.rw-pause', 'pause']];
+    const shown = (e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.rw-off');
+    const items = want.map(([sel, name]) => {
+      const el = [...document.querySelectorAll(sel)].find(shown) || null;
+      const r = el && el.getBoundingClientRect();
+      // The steering wheel is a drawing over its touch zone: the zone under it takes the touch.
+      const zone = name === 'steering' && el ? el.closest('.rw-stickzone') || document.querySelector('.rw-stickzone') : null;
+      return { name, el, zone, rect: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], x0: 1e9, y0: 1e9, x1: -1, y1: -1, n: 0 };
+    });
+    for (let y = STEP / 2; y < H; y += STEP) {
+      for (let x = STEP / 2; x < W; x += STEP) {
+        const top = document.elementFromPoint(x, y);
+        if (!top) continue;
+        for (const it of items) {
+          if (!it.el) continue;
+          const hit = it.el.contains(top) || (it.zone && top === it.zone);
+          if (!hit) continue;
+          it.n++;
+          if (x < it.x0) it.x0 = x; if (y < it.y0) it.y0 = y; if (x > it.x1) it.x1 = x; if (y > it.y1) it.y1 = y;
+        }
+      }
+    }
+    const bad = [];
+    let found = 0;
+    const out = {};
+    for (const it of items) {
+      if (!it.el) { bad.push(it.name + ': missing'); continue; }
+      found++;
+      if (!it.n) { bad.push(it.name + ': shown but no point of the screen reaches it (covered or off screen)'); out[it.name] = { rect: it.rect }; continue; }
+      const w = it.x1 - it.x0 + STEP, h = it.y1 - it.y0 + STEP;
+      out[it.name] = { touch: [it.x0 - STEP / 2, it.y0 - STEP / 2, w, h], points: it.n, rect: it.rect };
+      // The steering zone is a large area; the size rule is for buttons.
+      if (it.name !== 'steering' && Math.min(w, h) < 40) bad.push(it.name + ': touchable area ' + w + 'x' + h + ' px');
+    }
+    const zoom = getComputedStyle(document.documentElement).zoom;
+    return { found, bad, viewport: [W, H], method: 'hit test, 4 px grid', zoom, ua: (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || null, controls: out };
+  });
 }
 
 async function firstMinute() {
@@ -892,14 +948,14 @@ async function firstMinute() {
     const now = g.time || 0;
     if (sp > 4 && (now - v.touchT < 0.1 || now - v.rubT < 0.1) && !v.wrecked) {
       out.playerSparkSteps++;
-      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8) &&
+      if (!L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) && !L.nearDynamic(v) &&
         out.unexplainedSparks.length < 5) out.unexplainedSparks.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1) });
     }
     const add = g.effects && g.effects.counts ? g.effects.counts().additive : 0;
     if (add > 0 && i - lastHit < 60) hitSparks = Math.max(hitSparks, add);
     else if (add > out.additiveMax) { out.additiveMax = add; if (!out.sparkAt) out.sparkAt = { t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), speed: +sp.toFixed(1), impact: +(v.impact || 0).toFixed(2) }; }
     if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
-      !g.vehicles.some((o) => o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 8)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
+      !L.nearDynamic(v)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
     if (i % 4 === 0) {
       const s = g.cityMesh.userData.stream, t = s.tiles[s.tileOf(v.x, v.z)];

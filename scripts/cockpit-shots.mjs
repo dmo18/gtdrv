@@ -2,7 +2,7 @@
 // of the starting car's Cockpit view (straight and steering), and close
 // outside looks at the seated driver through the side window and the
 // windshield, plus a JSON report of draw calls and triangles per view.
-// node scripts/cockpit-shots.mjs [--out dir] [--no-build] [--size 844x390] [--cars id,id]
+// node scripts/cockpit-shots.mjs [--out dir] [--no-build] [--sculpt] [--size 844x390] [--cars id,id]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -28,6 +28,7 @@ const report = [];
 try {
   const ctx = await br.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   const pg = await ctx.newPage();
+  if (args.includes('--sculpt')) await pg.addInitScript(() => { globalThis.__pjSculptHead = true; }); // lab: the sculpted head
   pg.on('pageerror', (e) => { failed = true; console.log('pageerror', e.message); });
   await pg.goto(`${base}?map=south-beach`);
   await pg.waitForFunction(() => window.__rw && document.getElementById('play') && !document.getElementById('play').disabled, null, { timeout: 150000 });
@@ -92,7 +93,7 @@ try {
     }
     // The seated figure alone (the car hidden, the figure kept in its seat
     // and pose): side and front three-quarter, close.
-    for (const [tag, at, look] of [['driver-side', [0.1, 1.15, -2.2], [0.1, 0.95, -0.4]], ['driver-front34', [1.6, 1.4, -1.6], [0.05, 0.95, -0.4]]]) {
+    for (const [tag, at, look] of [['driver-side', [0.1, 1.15, -2.2], [0.1, 0.95, -0.4]], ['driver-front34', [1.6, 1.4, -1.6], [0.05, 0.95, -0.4]], ['driver-head', [1.1, 0.16, -0.5], null], ['driver-profile', [0, 0.1, -1.3], null]]) {
       await pg.evaluate(([a, l]) => {
         const g = window.__rw;
         const v = g.player.vehicle, m = v.mesh, sd = g.seatDriver;
@@ -100,7 +101,16 @@ try {
         const hidden = [];
         m.traverse((o) => { if (o.isMesh && o.visible) { let p = o, own = false; while (p) { if (p === sd.holder) own = true; p = p.parent; } if (!own) { o.visible = false; hidden.push(o); } } });
         const cam = g.camera, P = cam.position.constructor;
-        cam.position.copy(new P(a[0], a[1], a[2]).applyMatrix4(m.matrixWorld)); cam.lookAt(new P(l[0], l[1], l[2]).applyMatrix4(m.matrixWorld));
+        if (l) {
+          cam.position.copy(new P(a[0], a[1], a[2]).applyMatrix4(m.matrixWorld)); cam.lookAt(new P(l[0], l[1], l[2]).applyMatrix4(m.matrixWorld));
+        } else {
+          // Close on the face: offsets from the head bone in the car's frame.
+          let head = null;
+          sd.holder.traverse((o) => { if (!head && o.isSkinnedMesh) head = o.skeleton.bones[2]; });
+          const hp = new P(); head.getWorldPosition(hp);
+          const off = new P(a[0], a[1], a[2]).transformDirection(m.matrixWorld).multiplyScalar(Math.hypot(a[0], a[1], a[2]));
+          cam.position.copy(hp).add(off); cam.lookAt(hp.x, hp.y + 0.14, hp.z);
+        }
         cam.fov = 30; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
         g.renderer.render(g.scene, cam);
         g.__hidden = hidden;
