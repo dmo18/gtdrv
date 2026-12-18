@@ -10,15 +10,11 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.39** (`12c671f`) at 15:51 UTC. release/last.json
-  is written by the `record` job after each publish.
-- Publishing next: **0.58.40**: PR 209 Stockman box truck from the Blender
-  construction kit (approved by D 17:46 UTC 2026-12-18, item 4; approval image
-  docs/approvals/stockman-integrated-637ff98.jpg; only the Stockman is
-  approved, nothing else in the kit), PR 232 GPS route dots and arrows,
-  PR 233 radio soon after Start and phone removed, PR 234 soak diagnostic.
-  test:ci 2565 pass, smoke ok, Low boot unchanged.
-- Pending: unlimited-money testing profile (D 17:46 item 2) once its PR lands.
+- Last verified live: **0.58.40** (`3faa536`) at 18:20 UTC (Stockman,
+  GPS arrows, radio and phone removal). release/last.json is written by the
+  `record` job after each publish.
+- Publishing next: **0.58.41**: PR 235 unlimited money in the testing
+  profile only (D 17:46 item 2). test:ci 2572 pass, smoke ok.
 - Cleanup (D item 5): PRs 126, 128, 129, 130, 132 closed (all commits already
   on default). Branches claude/render-perf-ab and -base still need deleting by
   D (proxy refuses branch deletes); ab's commits are in docs/archive.
@@ -28,7 +24,7 @@ owner.
   in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.41.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.42.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
