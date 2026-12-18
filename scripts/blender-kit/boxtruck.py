@@ -38,9 +38,9 @@ def build_cab():
             (1.8, 2.55), (1.72, ROOF), (1.08, ROOF), (CAB_BACK, 2.56)]
     cab = prism('cab', 'paint', prof, -CAB_HW, CAB_HW, cab_taper, bev=0.045, seg=3, step=0.42)
     # windows go through: what the glass shows is the cab's own interior faces
-    win = prism('win', 'cabin', [(1.2, 1.84), (1.86, 1.84), (1.73, 2.46), (1.2, 2.46)], -2, 2, bev=0.04, seg=2)
+    win = prism('win', 'cabin', [(1.2, 1.84), (1.86, 1.84), (1.72, 2.51), (1.2, 2.51)], -2, 2, bev=0.04, seg=2)
     cut(cab, win)
-    ws = prism('ws', 'cabin', [(1.3, 1.9), (2.2, 1.9), (2.2, 2.46), (1.3, 2.46)], -0.96, 0.96, bev=0.05, seg=2)
+    ws = prism('ws', 'cabin', [(1.3, 1.9), (2.2, 1.9), (2.2, 2.51), (1.3, 2.51)], -0.96, 0.96, bev=0.05, seg=2)
     # the windshield cutter leans with the glass
     for v in ws.data.vertices:
         if v.co.x > 1.9:
@@ -55,7 +55,7 @@ def build_cab():
         groove(cab, 'seal', (1.885, y0, 1.19), (1.892, y1, 1.83))
         groove(cab, 'seal', (1.12, y0, 0.93), (1.127, y1, 2.5))
         groove(cab, 'seal', (1.12, y0, 0.93), (1.66, y1, 0.937))
-        groove(cab, 'seal', (1.12, y0, 2.495), (1.76, y1, 2.502))
+        groove(cab, 'seal', (1.12, y0, 2.545), (1.76, y1, 2.552))
     return cab
 
 
@@ -99,17 +99,13 @@ def build_front():
     out.append(block('bumper', 'alu', (3.58, -1.17, 0.56), (3.8, 1.17, 0.84), 0.04, 3))
     out.append(block('bump_ch', 'alu_dark', (3.79, -1.05, 0.64), (3.805, 1.05, 0.76), 0.01))
     for s in (1, -1):
-        out.append(tube('hook', 'black', [(3.6, s * 0.55, 0.6), (3.84, s * 0.55, 0.6), (3.84, s * 0.55, 0.52)], 0.022, 6))
+        out.append(tube('hook', 'black', [(3.6, s * 0.55, 0.6), (3.8, s * 0.55, 0.6), (3.8, s * 0.55, 0.52)], 0.022, 6))
     out.append(block('valance', 'black', (3.5, -0.75, 0.84), (3.66, 0.75, 1.16), 0.02))
     return out, lamps
 
 
 def build_cab_details():
     out, lamps = [], []
-    # five amber roof markers at the cab's front edge
-    for y in (-0.5, -0.25, 0.0, 0.25, 0.5):
-        out.append(block('mk_base', 'black', (1.62, y - 0.06, ROOF - 0.005), (1.74, y + 0.06, ROOF + 0.02), 0.01))
-        out.append(block('mk', 'amber', (1.64, y - 0.05, ROOF + 0.02), (1.72, y + 0.05, ROOF + 0.05), 0.012))
     for s in (1, -1):
         y = CAB_HW * s
         out += kit.west_coast_mirror(1.98, CAB_HW - 0.06, 2.02, s)
@@ -126,7 +122,7 @@ def build_cab_details():
     # glass: windshield (raked), side windows, back light; inset 12 mm from the skin
     glass = []
     me = bpy.data.meshes.new('wsg')
-    zb, zt = 1.86, 2.48
+    zb, zt = 1.86, 2.53
     xb, xt = 2.0 - (zb - 1.83) * (0.2 / 0.72) - 0.012, 2.0 - (zt - 1.83) * (0.2 / 0.72) - 0.012
     w = 0.97
     me.from_pydata([(xb, -w, zb), (xb, w, zb), (xt, w - 0.04, zt), (xt, -w + 0.04, zt)], [], [(0, 1, 2, 3)])
@@ -135,7 +131,7 @@ def build_cab_details():
         me = bpy.data.meshes.new('sg')
         def yy(z):
             return s * (CAB_HW - cab_taper(0, z) - 0.012)
-        pts = [(1.2, yy(1.85), 1.85), (1.86, yy(1.85), 1.85), (1.73, yy(2.46), 2.46), (1.2, yy(2.46), 2.46)]
+        pts = [(1.2, yy(1.85), 1.85), (1.86, yy(1.85), 1.85), (1.72, yy(2.51), 2.51), (1.2, yy(2.51), 2.51)]
         me.from_pydata(pts if s > 0 else pts[::-1], [], [(0, 1, 2, 3)])
         glass.append(kit._finish(kit.new_obj('sg', me), 'glass'))
     me = bpy.data.meshes.new('bg')
@@ -184,6 +180,11 @@ def build_box():
         out.append(h)
         lamps.append(l)
     out.append(block('rail_ft', 'alu', (x1 - 0.06, -hw, HT - 0.1), (x1, hw, HT), 0.012, 2))
+    # five amber clearance markers across the box's front header (over the
+    # cab roof, where the body probe reads the cab and box apart)
+    for y in (-0.8, -0.4, 0.0, 0.4, 0.8):
+        out.append(block('mk_base', 'black', (x1, y - 0.07, HT - 0.085), (x1 + 0.012, y + 0.07, HT - 0.015), 0.004))
+        out.append(block('mk', 'amber', (x1 + 0.012, y - 0.055, HT - 0.075), (x1 + 0.028, y + 0.055, HT - 0.025), 0.006))
     out.append(block('rail_fb', 'alu', (x1 - 0.06, -hw, BOX_FLOOR), (x1, hw, BOX_FLOOR + 0.12), 0.012, 2))
     # roof: a slightly lighter translucent-look panel line along the middle
     out.append(block('roof', 'alu', (x0 + 0.05, -hw + 0.04, HT - 0.02), (x1 - 0.05, hw - 0.04, HT - 0.005)))
@@ -286,7 +287,7 @@ def main():
     box, l3 = build_box()
     chassis, l4 = build_chassis()
     lamps = l1 + l2 + l3 + l4
-    wheel = kit.commercial_wheel(WR, TW, 0.29, seg=30)
+    wheel = kit.commercial_wheel(WR, TW, 0.29, dish=0.09, seg=30)  # hub dome inside the tire width
     body = [cab] + hood + front + cabd + box + chassis
     report = {'id': 'stockman', 'family': 'commercial-truck', 'kit': 'blender-kit v0',
               'tris': {'body': kit.tri_count(body + cabin), 'glass': kit.tri_count(glass), 'lamps': kit.tri_count(lamps), 'wheel': kit.tri_count([wheel])}}

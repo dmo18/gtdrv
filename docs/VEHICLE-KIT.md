@@ -101,6 +101,27 @@ Adopt one platform with category templates, split by what each method is good at
   without an existing approval image under `docs/approvals/`. Only after
   Codex review and D's approval.
 
+## Integrated candidate (look approved by D 2026-12-18, swap pending)
+The production files are swapped on this branch so the review thread can
+render the integrated, matched comparison. It is not promoted: the test
+`a kit Stockman in production carries D's approval image` stays red until
+`promote.mjs stockman --approved docs/approvals/<image>` rewrites the header,
+so the branch cannot merge without the sign-off.
+- Model: `src/render/models/stockman.gen.js` = kit build (27,529 tris,
+  372 KB packed). Box skin is PAINT (white truck paint, like production).
+- Fit fixes for the spec tests: tow hooks end at x 3.80 (length 7.68), cab
+  glass top 2.53 and the amber clearance markers on the box front header (the
+  body probe reads cab and box apart), steel wheel dish 0.09 so the hub stays
+  inside the 0.32 m tire width, mirrors inside the 2.44 m collision width.
+- Stand-in and eye: `FLEET_STYLES.truck` patched (roof ends at 1.66 m so the
+  loft passes the smooth-roof limit); spec eye moved to (1.13, 2.08, -0.48),
+  the measured eye of the patched cab, over the kit driver seat.
+- Checks: lint clean; `npm run test:ci` 2,505 pass, 0 fail (before the gate
+  test); level audit PASS (near 8,068, mid 2,600, low 1,000, far 498; holes
+  0.4, 1.2, 3.5, 6.7 percent). Game trial: player hero 34,667 tris, 5 draws
+  (production hero 35,655); near level 8,702 tris, 5 draws; cockpit 16,805
+  tris, 10 draws. Damage uses the generic shader crush and `crumpleLamps`.
+
 ## Files
 - `scripts/blender-kit/kit.py` component library; `boxtruck.py` truck template;
   `hybrid.py`, `v6-dump.mjs` hybrid pass; `pack.mjs` packer;

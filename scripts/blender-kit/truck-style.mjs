@@ -12,11 +12,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Kit positions (m) over the spec length 7.6 m: cab back 1.02, back glass
-// 1.05, roof 1.1 to 1.72, windshield base 2.0, hood seam 2.07, door seams
+// 1.05, roof 1.1 to 1.72 (the loft ends it at 1.66 so the bend into the
+// windshield stays within the carmesh smooth-loft limit), windshield base 2.0, hood seam 2.07, door seams
 // 1.12 and 1.89, box front 0.94.
 const L = 7.6, n = (x) => Math.round((x / L) * 1000) / 1000;
 export const KIT = {
-  range: n(1.02), xC: n(1.05), xR0: n(1.1), xR1: n(1.72), xA: n(2.0), hood: n(2.07), seams: [n(1.89), n(1.12)], box: n(0.94),
+  range: n(1.02), xC: n(1.05), xR0: n(1.1), xR1: n(1.66), xA: n(2.0), hood: n(2.07), seams: [n(1.89), n(1.12)], box: n(0.94),
 };
 
 const ORIGINAL = `FLEET_STYLES.truck = {
