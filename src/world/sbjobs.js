@@ -263,7 +263,7 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
     }
   }
 
-  // --- Photo hunt: three named hotels of Ocean Drive, any order, by the phone's camera. ---
+  // --- Photo hunt: three named hotels of Ocean Drive, any order, in photo mode. ---
   const wanted = ['PARKSIDE HOTEL', 'SEASHELL HOTEL', 'CORAL CROWN HOTEL'].map(mark).filter(Boolean);
   const from = mark('BEACHFRONT ARMS') || wanted[0];
   if (wanted.length === 3 && from) {
@@ -273,10 +273,10 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
     const s = across(from);
     jobs.push({
       id: 'photo', type: 'photo', name: 'Deco Snapshots', needs: 'any', limit: 175, par: 70, maxHits: -1,
-      blurb: 'From the park side of Ocean Drive, photograph the Parkside, the Seashell and the Coral Crown with the phone\'s camera.',
+      blurb: 'From the park side of Ocean Drive, photograph the Parkside, the Seashell and the Coral Crown in photo mode (the camera button).',
       start: { x: s.x, z: s.z, heading: -Math.PI / 2 }, startR: 8,
       marks: wanted.map((m) => ({ ...m, view: across(m) })),
-      stages: [{ kind: 'photo', text: 'Photograph the three hotels (phone, Camera):', targets: wanted.map((m) => m.id) }],
+      stages: [{ kind: 'photo', text: 'Photograph the three hotels (camera button, SNAP):', targets: wanted.map((m) => m.id) }],
     });
   }
 

@@ -663,7 +663,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       OBJ.label = s.text;
       return OBJ;
     },
-    /** Start an open mission now (a test, the phone, a replay). True when it started. */
+    /** Start an open mission now (a test, the Jobs panel, a replay). True when it started. */
     start(id) { return begin(id); },
     /** Can mission `id` be played now: '' or why not. */
     why: (id) => runDef(id).why,
