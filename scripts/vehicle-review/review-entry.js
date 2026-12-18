@@ -1,12 +1,14 @@
 // Vehicle review page (scripts/vehicle-review/shoot.mjs): the gameplay lab
 // page (real game plus window.__lab) and window.__review, which measures what
 // is parked and switches a neutral studio on and off. The studio draws only
-// the parked vehicles on a plain grey sweep with soft even light and the
-// game's own showroom reflections (Coral Motors), so modeling quality is judged apart from sky, fog and streets.
+// the parked vehicles on a plain grey sweep with soft even light and a dim
+// neutral room reflection, so modeling quality is judged apart from sky, fog
+// and streets.
 // Built only into the review folder; never part of the production bundle.
 import '../vehicle-lab/gameplay-entry.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { setVehicleEnvMap } from '../../src/render/vehiclemats.js';
 
 const G = () => window.__rw;
 const LAYER = 7;
@@ -100,17 +102,24 @@ window.__review = {
       studio.key.position.set(cx + 6, 10, cz + 8); studio.key.target.position.set(cx, 0, cz);
       studio.fill.position.set(cx - 8, 5, cz - 6); studio.fill.target.position.set(cx, 0, cz);
       cam.layers.set(LAYER);
-      // Reflections: the game's own showroom studio (Coral Motors), else a plain room.
-      const own = !!(g.graphics && g.graphics.setStudio && g.graphics.setStudio(true));
+      // Reflections: a soft neutral room at low strength. (The game's showroom
+      // softbox mirrored as large white patches on every glossy panel, which
+      // hid the modeling the studio is for.)
       scene.onBeforeRender = () => {
         scene.background = studio.bg; scene.fog = null;
-        if (!own) { scene.environment = studio.env; scene.environmentIntensity = 0.6; }
-        for (const v of g.vehicles) v.mesh.traverse((o) => o.layers.enable(LAYER));
+        scene.environment = studio.env; scene.environmentIntensity = 0.3;
+        // Vehicle paint also mirrors a cheap street skyline scaled by its own
+        // reflection strength: dim both, or the skyline blocks read as white
+        // patches on a plain grey stage.
+        setVehicleEnvMap(studio.env, 0.3);
+        // The game's own contact shadow draws as flat white patches without the
+        // street around it: the studio floor has its own soft shadow instead.
+        for (const v of g.vehicles) v.mesh.traverse((o) => { if (o.name === 'car-shadow') o.layers.disable(LAYER); else o.layers.enable(LAYER); });
       };
     } else if (saved) {
       if (studio) scene.remove(studio.group);
       scene.onBeforeRender = () => {};
-      if (g.graphics && g.graphics.setStudio) g.graphics.setStudio(false);
+      setVehicleEnvMap(null, 1); // the game's effects pass sets its own map back on its next update
       scene.background = saved.bg; scene.fog = saved.fog; scene.environment = saved.env; scene.environmentIntensity = saved.ei;
       cam.layers.mask = saved.mask;
       saved = null;
