@@ -42,14 +42,14 @@ Shipped this window (0.58.25 to 0.58.31, all verified live):
   integration PR #127 unless labeled `audit`; Release stability runs after
   a successful publish; release/last.json records itself.
 Vehicle review (2026-12-18 02:30 UTC): every current candidate rendered and
-published, run 50186378155. Sheets: branch `vehicle-review`
+published. Sheets: branch `vehicle-review`
 (https://github.com/dmo18/gtdrv/tree/vehicle-review), `packages/<set>/lite/`
 (`contact.jpg` per set); full-resolution pairs in that run's
 `vehicle-review-<set>` artifacts. Index and verdicts: `docs/VEHICLE_REVIEW.md`.
 Shortlisted for Codex: Blender-kit box truck (PR 209), Cartway van (PR 206),
 Tern Roadster and Merlin RS bikes (PR 186). Everything else held or rejected.
-A studio-only re-render (contact-shadow patches fixed) is running; D approves
-nothing until Codex has reviewed.
+Latest packages: run 50205163192 (clean studio views). D approves nothing
+until Codex has reviewed.
 Open for review/merge: PR 215 (review sets), 209 (Blender construction kit
 prototype), 206 (V6 commercial construction), 203 (V6 passenger round 2),
 138 (Android Lab, six-profile run in progress), 186 (craft lab). PR 201 is

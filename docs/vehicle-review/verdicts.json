@@ -24,7 +24,6 @@
     "About a third of production's triangles at the hero level (10.2k against 31.2k)."
    ],
    "deficiencies": [
-    "In the neutral studio the flat glossy side panels mirror the showroom softbox as large white streaks (production shows the same effect less strongly); check panel normals and gloss before promotion.",
     "The grille and bumper are plain dark blocks.",
     "2.35 m wide against production 2.06 m (+14%); the collision box follows production."
    ],
@@ -39,7 +38,6 @@
    ],
    "deficiencies": [
     "Flat slab cab sides and a square greenhouse.",
-    "Flat glossy panels mirror the showroom softbox as white patches in the studio.",
     "Wider than production (about +12%); the collision box follows production."
    ],
    "codex": "Not sent",
@@ -53,7 +51,6 @@
    ],
    "deficiencies": [
     "Flat slab cab sides and a square greenhouse.",
-    "Flat glossy panels mirror the showroom softbox as white patches in the studio.",
     "Wider than production (about +12%); the collision box follows production."
    ],
    "codex": "Not sent",
@@ -68,8 +65,7 @@
    "deficiencies": [
     "Flat slab hood and nose with a plain light bar and no grille detail.",
     "Featureless door sides and a flat roof panel.",
-    "Production wheel design kept.",
-    "One studio shot stalled on the runner (studio-fq production); re-rendered in the next run."
+    "Production wheel design kept."
    ],
    "codex": "Not sent (Codex may still look: the passenger thread rated it shortlist)",
    "owner": "Withheld (D, 2026-12-17)",
