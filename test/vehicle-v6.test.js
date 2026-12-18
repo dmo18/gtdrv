@@ -67,7 +67,7 @@ test('V6 gates: the approved Baywood Grand passes, borrowed construction is reje
   const { gateDesign } = await import('../scripts/vehicle-lab-v6/gates.mjs');
   const ok = await gateDesign('baywood-grand');
   assert.deepEqual(ok.fails, []);
-  const box = await gateDesign('stockman');
+  const box = await gateDesign('homestead'); // a minivan still on the SUV base (stockman now has its own truck builder)
   assert.ok(box.fails.some((f) => f.startsWith('construction:')), box.fails.join('; '));
 });
 

@@ -1,19 +1,18 @@
-// Fieldhand (production spec pickup): a full-size single-cab pickup. Tall
-// flat hood, black grille with a wide bumper and fogs, an open bed with a lined tub.
-import { makeCar, design } from '../car.mjs';
-import { P as SUV } from './causeway-xl.mjs';
+// Fieldhand (production spec pickup): a full-size regular-cab work pickup on
+// the commercial pickup builder. Tall flat hood, dark grille with two body
+// colour bars, C-shaped lamps, a deep lined bed with a tailgate, step bumper.
+import { makePickup } from '../commercial/pickup.mjs';
 export const SPEC = 'pickup';
-// 5.3 x 2.0 x 1.85, wheelbase 3.12, wheel 0.42
-export const P = design({
-  hw: 1.0, axle: 1.56, wr: 0.42, archR: 0.47, flare: 0.05, liner: true,
-  xs: [-2.45, 2.0],
-  front: [2.5, 2.55, 2.6, 2.63, 2.63, 2.62, 2.6, 2.58], rear: [-2.55, -2.58, -2.62, -2.64, -2.64, -2.64, -2.63, -2.62],
-  ws: [1.25, 0.5], bl: [-0.42, -0.48], dlo: [-0.4, 1.25], bed: { cab: -0.5, depth: 0.48 },
-  belt: { cowl: 1.22, rise: 0.0, nose: 0.03, noseEnd: 2.6, tail: 0.0, tailLen: 0.2 },
-  floor: { y: 0.4, front: 0.08, frontAt: [2.1, 2.55], rear: 0.04, rearAt: [-2.3, -2.6] },
-  roof: { top: 1.845, crown: 0.02, peak: 0.3, len: 1.2, z: 0.78, edgeDrop: 0.05 },
-  pillars: [[0.32, 0.42]], seams: [1.27, 0.37, -0.5], handles: [[0.7, 0.86], [-0.2, -0.05]],
-  mirror: 1.1, seats: [[0.05, -0.2, 1.05]], cabinFloor: 0.7,
-  grille: { z: 0.62, bars: 3, top: 0.1, chrome: false }, fascia: { bumper: { width: 0.62 }, fog: true },
-}, SUV);
-export function build() { return makeCar(P).parts; }
+export const CATEGORY = 'pickup';
+// 5.3 x 2.0 x 1.85, wheelbase 3.12, wheel 0.42 (wheelLayout az 0.87)
+export const K = {
+  len: 5.3, off: -0.04, hw: 1.0, ax: 1.56, wr: 0.42, archR: 0.5, az: 0.87,
+  rocker: 0.5, step: 0.37, frontSill: 0.55, bedSill: 0.58, belt: 1.12, hood: [1.23, 1.19],
+  cab: { x0: -0.48, x1: 1.12, roof: 1.85, roofZ: 0.8, wsTop: 0.3, cPillar: 0.16, bPillars: [], seams: [1.08, -0.36], handles: [-0.22], seats: [-0.3] },
+  bed: { x0: -2.67, x1: -0.53, rail: 1.21, floor: 0.75, tailBottom: 0.6 },
+  rearBumper: 0.52, bumperTop: 0.76, grilleZ: 0.9, lampW: 0.2, bars: 2, lampY: 1.03, grilleChrome: false,
+};
+const built = makePickup(K);
+export const FEATURES = ['doors1', 'chassis', 'bed', 'rearBumper'];
+export const MEASURE = built.measure;
+export function build() { return makePickup(K).parts; }
