@@ -12,12 +12,12 @@
 //
 // Usage: game.addSystem(createEffects(game));
 import * as THREE from 'three';
-import { noteVehicleHit } from './vehiclemesh.js';
+import { noteVehicleHit, contactClearance } from './vehiclemesh.js';
 import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
-import { castBlob } from './castblob.js';
+import { castBlob, liftFade, liftGrow } from './castblob.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -1546,7 +1546,15 @@ export function createEffects(game) {
           L = spec.length * 0.9;
           Wd = v.kind === 'heli' ? spec.length * 0.35 : spec.width * 0.6;
         }
-        const op = (air ? 0.4 * (1 - y / 12) : 0.62) * (1 - smooth(80 * 80, 110 * 110, d2));
+        // A car in the air: its blobs stay on the road, fainter and wider (castblob.js liftFade).
+        const lift = air ? 0 : contactClearance(v, v.mesh.position.y);
+        if (lift > 0) {
+          const g = liftGrow(lift);
+          L *= g;
+          Wd *= g;
+        }
+        const fade = lift > 0 ? liftFade(lift) : 1;
+        const op = (air ? 0.4 * (1 - y / 12) : 0.62 * fade) * (1 - smooth(80 * 80, 110 * 110, d2));
         const h = v.mesh.rotation.y;
         const c = Math.cos(h), s = Math.sin(h);
         const o = n * 16;
@@ -1559,12 +1567,12 @@ export function createEffects(game) {
         n++;
         if (castOn && !air && n < MAX_SHADOW) {
           const sp = sunL.position, tg = sunL.target.position;
-          castBlob(sp.x - tg.x, sp.y - tg.y, sp.z - tg.z, spec.height || 1.4, night, dim, CAST);
+          castBlob(sp.x - tg.x, sp.y - tg.y, sp.z - tg.z, (spec.height || 1.4) + 2 * lift, night, dim, CAST);
           if (CAST.op > 0.005) {
             const q = n * 16;
             for (let k = 0; k < 16; k++) M4[q + k] = M4[o + k];
             M4[q + 12] += CAST.x; M4[q + 13] = 0.024; M4[q + 14] += CAST.z;
-            shOp.array[n] = CAST.op * (1 - smooth(80 * 80, 110 * 110, d2));
+            shOp.array[n] = CAST.op * fade * (1 - smooth(80 * 80, 110 * 110, d2));
             n++;
           }
         }

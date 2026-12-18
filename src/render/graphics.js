@@ -1302,6 +1302,7 @@ export function createGraphics(game) {
   schedule();
 
   const HEAD_K = 0.5, TAIL_K = 0.75;
+  const HOLD_UP_MPS = 12; // about 27 mph: faster than this, no probe up (res.holdUp)
   let frame = 0, skyVersion = -1;
   const streamStats = ud.stream ? ud.stream.stats : null;
   const sys = {
@@ -1315,6 +1316,11 @@ export function createGraphics(game) {
       if (game.quality !== quality || res.shed !== shedApplied) applyQuality(game.quality);
       if (ctx.lost) return; // nothing is drawn; frame times mean nothing
       if (!warmed) warmUp();
+      // Probes up wait while driving fast (a resize can hitch the GPU for
+      // 70 to 120 ms on a phone; adaptres.js hitchAt): at a stop, on foot
+      // or slow, they go ahead. Steps down never wait.
+      const drv = game.player && game.player.vehicle;
+      res.holdUp(!!drv && Math.abs(drv.speed || 0) > HOLD_UP_MPS);
       if (sys.adaptive && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
