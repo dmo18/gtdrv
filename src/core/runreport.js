@@ -11,6 +11,10 @@ export function vehicleSnapshot(v) {
   return {
     id: v.id, model: v.spec?.id || v.kind, color: v.color, mph: mph(v),
     x: round(v.x), z: round(v.z), heading: round(v.heading), health: round(v.health),
+    // Height evidence (phone flag 2, 0.58.32: "about 2 m of air" was read off
+    // the camera's height alone): the body's height, the drawn mesh's, and
+    // whether a ramp or a flight holds it up.
+    y: round(v.y), meshY: round(v.mesh?.position?.y), ramp: !!v.stuntRamp, air: !!(v.air && v.air.on),
     visible: v.mesh?.visible, level: u?.level, hero: u?.heroOn,
     family: u?.modelFamily ? 'authored' : u?.fallbackShown ? 'fallback' : undefined,
     paint: [u?.body, u?.bodyMid, u?.far].map(m => m?.material?.color?.getHex?.()),
