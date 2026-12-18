@@ -10,17 +10,19 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.37** (`3315b63`) at 04:05 UTC. release/last.json
+- Last verified live: **0.58.38** (`65bdd98`) at 04:33 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.38**: PR 221 (foot camera dips under cafe tables
-  and beach umbrellas, phone flag 13) plus Agent 9's heap-shape workflow.
-  test:ci 2546 pass, smoke ok, Low boot unchanged.
-- Memory (Agent 9, soak run 50196725050 with PR 227): still above the 10%
-  target: normal +15.67%, low tier +13.01%. Next lever: a 3000 to 7200 s
-  heap snapshot diff. Details: project file campaign3/agent9-memory.md.
+- Publishing next: **0.58.39**: PR 229 (Normal/High lot caches 1536 dressed
+  lots and 10000 lot shapes; soak deadlines 180/300 min with heartbeat).
+  Also on integration: PR 230 (V6 side sculpting, lab only, off by default).
+  test:ci 2547 pass, smoke ok, Low boot unchanged.
+- Memory (Agent 9, PR 229 soak): normal +12.54% (98.7 to 90.9 MB at 2 h),
+  low tier +13.01%, both still above the 10% target. Snapshots 300 to 6000 s
+  show no leak; growth is V8 code warm-up (about 6.8 MB) plus caches filling
+  in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.39.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.40.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
