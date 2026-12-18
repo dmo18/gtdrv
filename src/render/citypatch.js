@@ -210,14 +210,14 @@ const GRASS_COLOR = `
 		float rwDry = smoothstep( 0.15, 0.85, rwA * 0.7 + rwB * 0.3 );
 		float rwLush = smoothstep( 0.25, 0.85, - rwA * 0.75 + rwC * 0.25 );
 		diffuseColor.rgb *= ( 0.82 + 0.24 * rwB ) * ( 1.0 + 0.1 * rwC );
-		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.16, 1.03, 0.62 ), rwDry * 0.85 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.2, 1.05, 0.6 ), rwDry * 0.95 );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.7, 0.85, 0.8 ), rwLush * 0.85 );
 		// (0.46.2) A little less saturated: Miami turf, not a lime carpet from the air.
 		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.86 );
 		// Mow stripes (plan 4.2: a lawn read as one flat green field): soft light and dark
 		// bands 3 m wide, slanted to the street grid, faded where the grass runs dry.
 		float rwS = smoothstep( 0.3, 0.7, abs( fract( ( rwG.x * 0.92 + rwG.y * 0.39 ) / 6.0 ) * 2.0 - 1.0 ) );
-		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.34 * ( 1.0 - 0.6 * rwDry );
+		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.42 * ( 1.0 - 0.6 * rwDry );
 	}`;
 
 // Ground detail (uRwGround, per material; docs in makeMaterials): world
@@ -357,9 +357,9 @@ const FACADE_COLOR = `
 		float rwCol = fract( sin( floor( rwAlong * 1.35 ) * 91.17 ) * 4375.85 );
 		float rwRun = 1.0 - fract( rwY / 3.4 + rwCol * 0.5 );
 		float rwFar = 1.0 - smoothstep( 60.0, 150.0, length( vRwWp - cameraPosition ) );
-		float rwStreak = step( 0.62, rwCol ) * rwRun * rwRun * 0.16 * rwFar;
+		float rwStreak = step( 0.6, rwCol ) * rwRun * rwRun * 0.2 * rwFar;
 		float rwPatch = sin( rwAlong * 0.21 + rwY * 0.13 ) * sin( rwAlong * 0.067 - rwY * 0.05 + 1.7 );
-		diffuseColor.rgb *= ( 1.0 - rwStreak ) * ( 1.0 + 0.045 * rwPatch ) * mix( 0.86, 1.0, smoothstep( 0.4, 3.2, rwY ) );
+		diffuseColor.rgb *= ( 1.0 - rwStreak ) * ( 1.0 + 0.06 * rwPatch ) * mix( 0.84, 1.0, smoothstep( 0.4, 3.2, rwY ) );
 	}`;
 
 // Wet roads: in the rain the asphalt goes dark and glossy, with standing

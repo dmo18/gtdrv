@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createEvents } from '../core/events.js';
-import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
+import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, setSmokeLight, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
 import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts, propPieceSize } from './carparts.js';
 import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
@@ -1381,6 +1381,7 @@ export function createCombatFx(game, opts = null) {
       const night = nightAt(h);
       S.mesh.material.uniforms.uLight.value = 0.3 + 0.7 * (1 - night * 0.85);
       camera.updateMatrixWorld();
+      setSmokeLight(S.mesh.material, camera, game.lights && game.lights.sun, night);
       writePool(S, camera, true, null);
       writePool(G, camera, false, null);
     },

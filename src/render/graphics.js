@@ -33,6 +33,7 @@ import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
 import { createEnvSlicer, envClockJump } from './envslice.js';
+import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -130,10 +131,20 @@ function patchShaderChunks() {
   const SC = THREE.ShaderChunk;
   SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
   SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;',
-    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );');
-  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
+    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );\n\tvFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;');
+  SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogH;', 'varying float vFogH;\n\tvarying vec3 vFogDir;');
+  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;\n\t' + HAZE_GLSL_PARS);
   SC.fog_fragment = SC.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
     'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n\t\tfogFactor *= mix( exp( - max( vFogH, 0.0 ) * 0.006 ), 1.0, fogFactor * fogFactor );');
+  // Sun-side haze glow (hazeglow.js): the haze toward the sun takes its light.
+  SC.fog_fragment = SC.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    HAZE_GLSL_COLOR + '\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, rwFogC, fogFactor );');
+  // Its two uniforms on every built-in material that takes fog (shared
+  // plain objects: three.js passes them through uncloned), and on the fog
+  // uniforms that custom shader materials merge in.
+  const hz = (u) => { if (u && u.fogColor && !u.rwHazeDir) { u.rwHazeDir = { value: HAZE_DIR }; u.rwHazeCol = { value: HAZE_COL }; } };
+  hz(THREE.UniformsLib.fog);
+  for (const k of Object.keys(THREE.ShaderLib)) hz(THREE.ShaderLib[k].uniforms);
   SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rwEdge = abs( shadowCoord.xy - 0.5 ) * 2.0;\n\t\t\treturn mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.75, 0.98, max( rwEdge.x, rwEdge.y ) ) ) );');
   // Color grade folded into the tone curve (no extra pass): ACES filmic,
