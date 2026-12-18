@@ -18,12 +18,12 @@ function run(on, seconds, chat0 = 80, role = 0, seed = 0.3) {
     }
     return poseOf(S, o);
   } finally {
-    PEOPLE_STYLE.v2 = false;
+    PEOPLE_STYLE.v2 = true;
   }
 }
 
-test('people v2 is off by default: a chat pose has no social layer', () => {
-  assert.equal(PEOPLE_STYLE.v2, false);
+test('people v2 is on (approved); switched off, a chat pose has no social layer', () => {
+  assert.equal(PEOPLE_STYLE.v2, true);
   const o = run(false, 1.5);
   assert.equal(o.reachR, 0);
 });
@@ -68,7 +68,7 @@ test('social poses stay finite and in range over a whole chat', () => {
       }
     }
   } finally {
-    PEOPLE_STYLE.v2 = false;
+    PEOPLE_STYLE.v2 = true;
   }
 });
 
@@ -94,6 +94,6 @@ test('people v2 near body: the Blender head, still within one draw call and 5k t
       assert.ok(far.userData.triangles < 800, `look ${i} far: ${far.userData.triangles}`);
     }
   } finally {
-    PEOPLE_STYLE.v2 = false;
+    PEOPLE_STYLE.v2 = true;
   }
 });

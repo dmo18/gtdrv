@@ -1,7 +1,6 @@
 // People v2 switch (characters workstream, 2026-12-18). Pure: no three.js,
-// no DOM. Off until D approves the People Lab sheet: the detailed
-// pedestrian body (render/personbody.js) and the social clips of chatting
-// pairs (core/pedanim.js). The lab turns it on with
-// globalThis.__pjPeopleV2 = true before the first figure is built.
-export const PEOPLE_STYLE = { v2: false };
+// no DOM. D approved it on 2026-12-18 (People Lab sheet, PR 236): the
+// detailed pedestrian body (render/personbody.js) and the social clips of
+// chatting pairs (core/pedanim.js). v2: false brings back the old people.
+export const PEOPLE_STYLE = { v2: true };
 export const peopleV2 = () => PEOPLE_STYLE.v2 || globalThis.__pjPeopleV2 === true;

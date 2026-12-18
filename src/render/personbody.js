@@ -375,7 +375,9 @@ function heroHead(bd, re = null) {
       re.shape(RE_PT);
     }
     bd.p.push(HEAD.x + RE_PT.x, HEAD.y + RE_PT.y, RE_PT.z);
-    bd.n.push(h.nor[k] / 127, h.nor[k + 1] / 127, h.nor[k + 2] / 127);
+    // The packed normals are bytes: normalized again here, so a 16 bit store keeps them unit length.
+    const nx = h.nor[k], ny = h.nor[k + 1], nz = h.nor[k + 2], nl = Math.hypot(nx, ny, nz) || 1;
+    bd.n.push(nx / nl, ny / nl, nz / nl);
     bd.c.push(RE_C[0], RE_C[1], RE_C[2]);
     bd.si.push(B.head, 0, 0, 0);
     bd.sw.push(1, 0, 0, 0);
