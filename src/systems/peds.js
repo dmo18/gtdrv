@@ -125,6 +125,7 @@ export function createPed(rng) {
     tx: 0, tz: 0,
     nextPause: rng.range(6, 22),
     timer: 0, // pause / chat time left
+    chat0: 0, chatRole: 0, chatMate: false, // a chat's starting time, which partner, a partner at all (core/pedanim.js social clips)
     fleeT: 0, fdx: 0, fdz: 0, fleeSpeed: FLEE_SPEED,
     stuckT: 0,
     panicT: 0, // running away from gunfire (seconds left)
@@ -218,7 +219,11 @@ export function placePed(ped, block, rng = ped.rng, kind = 'loop') {
   const q = pointAt(block, ped.s);
   setPos(ped, q.x, q.z);
   ped.state = kind === 'chat' ? 'chatting' : 'walking';
-  if (kind === 'chat') ped.timer = rng.range(45, 120);
+  if (kind === 'chat') {
+    ped.timer = ped.chat0 = rng.range(45, 120);
+    ped.chatRole = 0;
+    ped.chatMate = false;
+  }
   const a = pointAt(block, ped.s + ped.dir * 2);
   ped.heading = ped.pheading = Math.atan2(a.z - q.z, a.x - q.x);
   return ped;
@@ -233,7 +238,11 @@ export function pairWith(a, b) {
   const l = Math.hypot(dx, dz) || 1;
   const ux = dx / l, uz = dz / l; // along the sidewalk
   b.s = a.s;
-  b.timer = a.timer;
+  b.timer = b.chat0 = a.timer;
+  a.chat0 = a.timer;
+  a.chatRole = 0;
+  b.chatRole = 1;
+  a.chatMate = b.chatMate = true;
   setPos(b, a.x + ux * 0.9, a.z + uz * 0.9);
   a.heading = a.pheading = Math.atan2(uz, ux);
   b.heading = b.pheading = Math.atan2(-uz, -ux);
@@ -1390,7 +1399,7 @@ export function createPeds(game, { max = 30 } = {}) {
       const it = list[i], sp = it.speed || 0;
       const mesh = createPersonMesh(PERSON_PALETTES[(it.look === undefined ? i : it.look) % PERSON_PALETTES.length]);
       if (game.scene) game.scene.add(mesh);
-      staged.push({ mesh, ped: { active: true, x: it.x, z: it.z, px: it.x, pz: it.z, y: it.y || 0, heading: it.heading || 0, pheading: it.heading || 0, moving: sp > 0, speed: sp, stride: i * 1.3, act: it.act || (sp > 3 ? 'run' : sp > 0 ? 'walk' : 'idle'), life: 'ok', hitT: 0, fade: 0 } });
+      staged.push({ mesh, ped: { active: true, x: it.x, z: it.z, px: it.x, pz: it.z, y: it.y || 0, heading: it.heading || 0, pheading: it.heading || 0, moving: sp > 0, speed: sp, stride: i * 1.3, act: it.act || (sp > 3 ? 'run' : sp > 0 ? 'walk' : 'idle'), life: 'ok', hitT: 0, fade: 0, chat0: it.chat0 || 0, timer: it.timer || 0, chatRole: it.chatRole || 0, chatMate: !!it.chatMate } });
     }
     return staged.length;
   }

@@ -85,6 +85,8 @@ export async function openGame(opts = {}) {
   // fixedWork: the city stream's draw-time work is counted, not timed (game.js),
   // so a run plays the same on a slow and a fast machine (a script that plays a
   // game through, d5; not for one that times draws: the work per draw is fixed).
+  // --people=v2: the People v2 lab style before the first figure is built (core/peoplestyle.js).
+  if (opts.flags && opts.flags.people === 'v2') await page.addInitScript(() => { globalThis.__pjPeopleV2 = true; });
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${opts.fixedWork ? '&fixedwork' : ''}&map=${map}`);
   // Stop the game's own loop in the same animation frame it starts in (this
   // poll runs on requestAnimationFrame too, ahead of the loop's first frame),

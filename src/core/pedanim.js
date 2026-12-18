@@ -9,18 +9,21 @@
 // forearm forward; a negative lean tips the chest forward.
 
 import { createRng } from './rng.js';
+import { peopleV2 } from './peoplestyle.js';
 
 const TAU = Math.PI * 2;
 
 export const CLIPS = Object.freeze(['idle', 'walk', 'run', 'sit', 'chat', 'wait', 'getin']);
 
 // hipYaw (pelvis turn), bank (whole body tipped into a turn) and breath
-// (shoulders rising) are only moved by the hero layer; they stay 0 for everybody else.
-const KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'armOut', 'lean', 'twist', 'roll', 'head', 'headYaw', 'bob', 'shift', 'hipYaw', 'bank', 'breath'];
+// (shoulders rising) are only moved by the hero layer and the social clips;
+// they stay 0 for everybody else. reachR rolls the right arm in toward the
+// body's center line (a handshake) or out (a wave); the far crowd ignores it.
+const KEYS = ['legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR', 'armOut', 'lean', 'twist', 'roll', 'head', 'headYaw', 'bob', 'shift', 'hipYaw', 'bank', 'breath', 'reachR'];
 export const POSE_KEYS = Object.freeze(KEYS.slice());
 
 export function makePose() {
-  return { legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbowL: 0, elbowR: 0, armOut: 0.08, lean: 0, twist: 0, roll: 0, head: 0, headYaw: 0, bob: 0, shift: 0, hipYaw: 0, bank: 0, breath: 0 };
+  return { legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbowL: 0, elbowR: 0, armOut: 0.08, lean: 0, twist: 0, roll: 0, head: 0, headYaw: 0, bob: 0, shift: 0, hipYaw: 0, bank: 0, breath: 0, reachR: 0 };
 }
 
 const sstep = (a, b, x) => {
@@ -50,7 +53,7 @@ export function walkClip(phase, o) {
   o.headYaw = -s * 0.03;
   o.bob = 0.014 + 0.014 * Math.cos(phase * 2);
   o.shift = 0;
-  o.hipYaw = o.bank = o.breath = 0;
+  o.hipYaw = o.bank = o.breath = o.reachR = 0;
   return o;
 }
 
@@ -74,7 +77,7 @@ export function runClip(phase, o) {
   o.headYaw = -s * 0.08;
   o.bob = 0.02 + 0.045 * (0.5 - 0.5 * Math.cos(phase * 2));
   o.shift = 0;
-  o.hipYaw = o.bank = o.breath = 0;
+  o.hipYaw = o.bank = o.breath = o.reachR = 0;
   return o;
 }
 
@@ -99,7 +102,7 @@ export function idleClip(t, seed, o) {
   o.headYaw = Math.sin(t * 0.31 + k * 7) * Math.sin(t * 0.13 + k) * 0.4;
   o.bob = breath * 0.004 - Math.abs(shiftW) * 0.006;
   o.shift = 0;
-  o.hipYaw = o.bank = o.breath = 0;
+  o.hipYaw = o.bank = o.breath = o.reachR = 0;
   return o;
 }
 
@@ -144,7 +147,7 @@ export function sitClip(t, seed, o) {
   o.headYaw = Math.sin(t * 0.27 + k * 7) * Math.sin(t * 0.11 + k) * 0.6;
   o.bob = -0.35 + breath * 0.003; // hips 0.55 m up: thighs rest on a 0.47 m seat
   o.shift = -0.14;
-  o.hipYaw = o.bank = o.breath = 0;
+  o.hipYaw = o.bank = o.breath = o.reachR = 0;
   return o;
 }
 
@@ -166,7 +169,7 @@ export function getinClip(t, seed, o) {
   o.headYaw = 0;
   o.bob = -0.24;
   o.shift = 0;
-  o.hipYaw = o.bank = o.breath = 0;
+  o.hipYaw = o.bank = o.breath = o.reachR = 0;
   return o;
 }
 
@@ -201,7 +204,7 @@ export function heroWalkClip(phase, o) {
   o.bob = 0.015 + 0.015 * Math.cos(phase * 2);
   o.shift = 0;
   o.bank = 0;
-  o.breath = 0;
+  o.breath = o.reachR = 0;
   return o;
 }
 
@@ -228,7 +231,7 @@ export function heroRunClip(phase, o) {
   o.bob = 0.022 + 0.05 * (0.5 - 0.5 * Math.cos(phase * 2));
   o.shift = 0;
   o.bank = 0;
-  o.breath = 0;
+  o.breath = o.reachR = 0;
   return o;
 }
 
@@ -256,6 +259,7 @@ export function heroIdleClip(t, seed, o) {
   o.shift = 0;
   o.bank = -w * 0.012;
   o.breath = breath;
+  o.reachR = 0;
   return o;
 }
 
@@ -282,6 +286,7 @@ export function blendPose(out, a, b, k) {
   out.hipYaw = a.hipYaw + (b.hipYaw - a.hipYaw) * k;
   out.bank = a.bank + (b.bank - a.bank) * k;
   out.breath = a.breath + (b.breath - a.breath) * k;
+  out.reachR = a.reachR + (b.reachR - a.reachR) * k;
   return out;
 }
 
@@ -341,6 +346,8 @@ export function makeAnim(seed = 0) {
     seed, gait: gaitOf(seed), t: seed * 40, phase: seed * TAU, last: -1, move: 0, run: 0, sit: 0, chat: 0, wait: 0, getin: 0,
     // The hero layer (set hero true): eased turn and speeds, a landing, idle time.
     hero: false, turn: 0, fast: 0, slow: 0, landT: 9, landA: 0, lastY: 0, hasY: false, idleT: 0,
+    // Social clips (people v2): the pair's chat clock, copied each step.
+    social: false, chat0: 0, chatE: -1, chatRem: 0, chatRole: 0, chatMate: false,
   };
 }
 
@@ -370,6 +377,16 @@ export function stepAnim(S, w, dt) {
   S.chat = ease(S.chat, clip === 'chat' ? 1 : 0, k * 0.5);
   S.wait = ease(S.wait, clip === 'wait' ? 1 : 0, k * 0.5);
   S.getin = ease(S.getin, clip === 'getin' ? 1 : 0, k);
+  S.social = !S.hero && peopleV2() && w.chat0 > 0;
+  if (S.social) {
+    if (clip === 'chat') {
+      S.chat0 = w.chat0;
+      S.chatE = w.chat0 - (w.timer || 0);
+      S.chatRem = w.timer || 0;
+      S.chatRole = w.chatRole || 0;
+      S.chatMate = !!w.chatMate;
+    } else if (S.chat < 0.02) S.chatE = -1;
+  }
   if (S.hero) stepHero(S, w, dt, moving);
   return S;
 }
@@ -438,6 +455,129 @@ function heroLayer(S, o) {
   }
 }
 
+// ---- social clips of a chatting pair (people v2) ---------------------------
+// Both partners read the same clock: the chat's start (w.chat0, the chat
+// time it began with) and the time left (w.timer), both stepped by the
+// fixed-step logic, so a handshake meets in the middle. w.chatRole is 0 or
+// 1; w.chatMate false (a lone talker) keeps to gestures that need nobody.
+// Greeting (first 2.6 s): a handshake, a hug or a wave, picked by the pair.
+// Middle: 6 s turns; the talker gestures (a point, a shrug, the old talking
+// hand), the listener nods or laughs. Parting (last 2.4 s): a wave.
+export const GREET_S = 2.6, PART_S = 2.4, TURN_S = 6;
+const hash01 = (a, b) => {
+  const v = Math.sin(a * 91.17 + b * 47.53) * 43758.5453;
+  return v - Math.floor(v);
+};
+// An envelope 0..1..0 over [0, len]: up in `rise` s, down over the last `rise` s.
+const env = (x, len, rise) => sstep(0, rise, x) * (1 - sstep(len - rise, len, x));
+
+/** Which greeting a pair makes: 'shake', 'hug' or 'wave' (pure, the pair's own chat start). */
+export function greetingOf(chat0) {
+  const h = hash01(chat0, 3.7);
+  return h < 0.45 ? 'shake' : h < 0.72 ? 'hug' : 'wave';
+}
+
+/** The gesture at chat time `e` (s since the start) for role `role`, 'talk', 'point', 'shrug', 'nod' or 'laugh'. */
+export function turnGesture(chat0, e, role) {
+  const turn = Math.floor(e / TURN_S);
+  const talker = ((turn + role) & 1) === 0;
+  const h = hash01(chat0 + turn * 1.3, role + 0.5);
+  if (talker) return h < 0.45 ? 'talk' : h < 0.72 ? 'point' : 'shrug';
+  return h < 0.6 ? 'nod' : 'laugh';
+}
+
+function shakePose(o, k, t) {
+  // The right hand forward and in to the middle, pumping twice; a small step in.
+  o.armR += (0.3 - o.armR) * k;
+  o.elbowR += (0.85 - o.elbowR) * k;
+  o.reachR += (0.48 - o.reachR) * k;
+  o.shift += 0.06 * k;
+  o.lean += -0.05 * k;
+  o.elbowR += Math.sin(t * 11) * 0.12 * k * sstep(0.4, 0.9, k);
+  o.head += 0.06 * k;
+}
+function hugPose(o, k, t) {
+  // Step in, both arms forward and round the other's back, the head to one side.
+  o.shift += 0.29 * k;
+  o.armL += (1.1 - o.armL) * k;
+  o.armR += (1.1 - o.armR) * k;
+  o.armOut += (1.45 - o.armOut) * k;
+  o.elbowL += (1.55 - o.elbowL) * k;
+  o.elbowR += (1.55 - o.elbowR) * k;
+  o.headYaw += (0.55 - o.headYaw) * k;
+  o.head += 0.08 * k;
+  o.lean += -0.06 * k;
+  o.twist += Math.sin(t * 3.2) * 0.04 * k;
+}
+function wavePose(o, k, t) {
+  // The right hand up beside the head, the forearm swinging side to side.
+  o.armR += (2.2 - o.armR) * k;
+  o.elbowR += (1.0 - o.elbowR) * k;
+  o.reachR += (-0.55 + Math.sin(t * 9) * 0.4 - o.reachR) * k;
+  o.head += -0.05 * k;
+}
+function pointPose(o, k) {
+  // The right arm out toward something down the street, the head turned to it.
+  // (An arm held level along the view cannot roll aside, so it points a
+  // little down and rolls out: forward, out to the right, slightly down.)
+  o.armR += (1.0 - o.armR) * k;
+  o.elbowR += (0.1 - o.elbowR) * k;
+  o.reachR += (-1.0 - o.reachR) * k;
+  o.headYaw += (-0.55 - o.headYaw) * k;
+  o.twist += -0.12 * k;
+}
+function shrugPose(o, k) {
+  // Elbows in, forearms up and out, palms up; the shoulders rise.
+  o.armL += (0.12 - o.armL) * k;
+  o.armR += (0.12 - o.armR) * k;
+  o.elbowL += (1.35 - o.elbowL) * k;
+  o.elbowR += (1.35 - o.elbowR) * k;
+  o.armOut += (0.32 - o.armOut) * k;
+  o.reachR += -0.2 * k;
+  o.breath += 3.5 * k;
+  o.head += 0.06 * k;
+  o.roll += 0.05 * k;
+}
+function laughPose(o, k, t) {
+  // Lean back, the head up, a hand to the belly; the shoulders shake.
+  o.lean += 0.12 * k;
+  o.head += -0.22 * k;
+  o.armL += (0.45 - o.armL) * k;
+  o.elbowL += (1.5 - o.elbowL) * k;
+  o.bob += Math.abs(Math.sin(t * 14)) * 0.012 * k;
+  o.breath += Math.sin(t * 14) * 1.5 * k;
+}
+function nodPose(o, k, t) {
+  o.head += (0.08 + Math.max(0, Math.sin(t * 4.2)) * 0.14) * k;
+}
+
+/** Layer the pair's social gesture over a chat pose `o` (weight `w8`, the chat blend). */
+export function socialLayer(S, o, w8) {
+  const e = S.chatE, rem = S.chatRem;
+  if (!(e >= 0) || w8 <= 0) return o;
+  const t = S.t;
+  if (e < GREET_S) {
+    const k = env(e, GREET_S, 0.55) * w8;
+    const g = S.chatMate ? greetingOf(S.chat0) : 'wave';
+    if (g === 'shake') shakePose(o, k, t);
+    else if (g === 'hug') hugPose(o, k, t);
+    else wavePose(o, k, t);
+    return o;
+  }
+  if (rem < PART_S) {
+    wavePose(o, env(PART_S - rem, PART_S, 0.5) * w8, t);
+    return o;
+  }
+  const into = (e - GREET_S) % TURN_S;
+  const k = env(into, TURN_S, 0.7) * w8;
+  const g = turnGesture(S.chat0, e - GREET_S, S.chatRole);
+  if (g === 'point') pointPose(o, k);
+  else if (g === 'shrug') shrugPose(o, env(into, 2.2, 0.5) * w8);
+  else if (g === 'laugh') laughPose(o, env(into, 2.6, 0.5) * w8, t);
+  else if (g === 'nod') nodPose(o, k, t);
+  return o; // 'talk': the chat clip's own hand
+}
+
 const TMP = makePose();
 
 /** The blended pose of state `S`, written into `out`. */
@@ -448,6 +588,7 @@ export function poseOf(S, out) {
   else idleClip(S.t, S.seed, out);
   if (S.chat > 0.01 && S.chat <= 0.5) blendPose(out, out, chatClip(S.t, S.seed, TMP), S.chat);
   else if (S.chat > 0.5 && S.chat < 0.99) blendPose(out, idleClip(S.t, S.seed, TMP), out, S.chat);
+  if (S.social && S.chat > 0.01) socialLayer(S, out, S.chat);
   if (S.wait > 0.01 && S.wait <= 0.5 && S.chat <= 0.5) blendPose(out, out, waitClip(S.t, S.seed, TMP), S.wait);
   if (S.move > 0.01) {
     walkClip(S.phase, TMP);

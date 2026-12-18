@@ -131,7 +131,8 @@ Thread "Fix stutters from phone feedback report", branch
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |
 | Boats, aircraft, motorcycles | "Upgrade boats, aircraft and motorcycle graphics" | working |
 | Touch controls and HUD speed | "Speed up touch controls and HUD" | working |
-| Driver, hands, cockpit | "Improve driver, hands and cockpit view" | working |
+| Driver, hands, cockpit | "Improve driver, hands and cockpit view" | done (PR 226, 228 merged) |
+| Characters, clothing, social animations (People v2) | "Improve characters, clothing and animations" | lab only, off in game; sheet with D for approval. Branch `claude/project-thread-rr7qo3` |
 | South Beach activities | "Improve South Beach activities and replayability" | working |
 | Economy simulation | "Simulate economy across player types" | working |
 | Play Lab and Android lab (PR 138) | "Run independent Play Lab and visual QA" | review ready |
@@ -145,7 +146,8 @@ Thread "Fix stutters from phone feedback report", branch
 |---|---|
 | `src/render/carbody.js`, `scripts/vehicle-lab*/`, fleet workflows | vehicle engine and car generation threads |
 | `src/render/authored.js`, `vehiclemesh.js`, `graphics.js` | rendering speed thread |
-| `src/render/fphands.js`, `carinterior.js`, person meshes | cockpit thread |
+| `src/render/fphands.js`, `carinterior.js` | cockpit thread |
+| person meshes (`personbody.js`, `personmesh.js`, `personlooks.js`, `crowd.js`), `src/core/pedanim.js`, `peoplestyle.js`, `scripts/people-lab/` | characters thread |
 | `src/ui/touch.js`, `styles.js`, `menu.js`, `hudzones.js` | touch and HUD thread |
 | `src/world/collision.js`, `src/entities/vehicle.js` handling | sluggish driving thread |
 | `src/render/realcity.js` streaming and caches | world streaming thread |

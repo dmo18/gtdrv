@@ -1,0 +1,24 @@
+{
+  "item": "people",
+  "pass": true,
+  "ms": 30283,
+  "shotRetries": 0,
+  "map": "south-beach",
+  "size": [
+    1560,
+    720
+  ],
+  "quick": false,
+  "numbers": {
+    "closeCalls": 129,
+    "closeTriangles": 273620
+  },
+  "pictures": [
+    "docs/preview/seen-people-v2-close.png",
+    "docs/preview/seen-people-v2-faces.png",
+    "docs/preview/seen-people-v2-pairs.png",
+    "docs/preview/seen-people-v2-street.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

@@ -26,6 +26,7 @@
 //   --quality the saved graphics setting (0.75 Low, 1 Normal, 1.25 High)
 //   --realtime rates  the real-time pass's CPU throttle rates (default 1,4; none: '')
 //   --profile  a CPU profile of the real-time passes: the hottest functions
+//   --people v2  the People v2 lab style (pedestrian detail and social clips)
 //   --alloc sample the heap's allocations in the smoothness drive: the top
 //           allocating functions (an unminified build names them)
 import { createRequire } from 'node:module';
@@ -354,6 +355,8 @@ async function main() {
   await page.addInitScript(initScript);
   // --quality: the saved setting before the page loads (0.75 Low, 1 Normal, 1.25 High).
   const QUALITY = arg('quality', '');
+  // --people v2: the People v2 lab style (core/peoplestyle.js), for a before and after.
+  if (arg('people', '') === 'v2') await page.addInitScript(() => { globalThis.__pjPeopleV2 = true; });
   if (QUALITY) await page.addInitScript((q) => { try { localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })); } catch { /* none */ } }, Number(QUALITY));
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
