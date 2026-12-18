@@ -18,6 +18,11 @@ export function vehicleSnapshot(v) {
   };
 }
 
+function drawnOffsets(game, v) {
+  const m = v.mesh?.position, b = game.effects?.playerBlob?.();
+  return { mesh: m ? [round(m.x - v.x), round(m.z - v.z)] : null, blob: b ? [round(b[0] - v.x), round(b[1] - v.z)] : null };
+}
+
 function street(game, at) {
   const stream = game.cityMesh?.userData?.stream;
   if (!stream?.tileOf) return null;
@@ -46,7 +51,10 @@ export function flagSnapshot(game, rec, id) {
     x: round(at.x), z: round(at.z), mph: mph(at), tier: tier?.name, quality: game.quality,
     pixelRatio: game.renderer?.getPixelRatio?.(), shed: tier?.shed,
     camera: cam && [round(cam.x), round(cam.y), round(cam.z)],
-    vehicle: own && vehicleSnapshot(own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
+    vehicle: own && vehicleSnapshot(own),
+    // Drawn against simulated (phone flag 2, 0.58.32: a dark blob a few meters
+    // behind the car): the mesh's and its ground blob's offsets from the body (m).
+    drawn: own && drawnOffsets(game, own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
     nearby: (game.vehicles || []).filter(v => v !== own && distance(v) < 125)
       .sort((a, b) => distance(a) - distance(b)).slice(0, 8).map(vehicleSnapshot),
     parked: parked.sort((a, b) => distance(a) - distance(b)).slice(0, 6),
