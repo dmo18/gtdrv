@@ -18,18 +18,19 @@
    "next": "Integration in the Blender kit thread (PR 209): match the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) to the kit's cab position, collision width, paint, damage, lights and performance budgets; then a matched integrated comparison for D's --approved sign-off."
   },
   "pr206-commercial/cartway": {
-   "claude": "hold",
+   "claude": "shortlist",
    "reasons": [
-    "In gameplay it reads as a real full-size panel van: upright cab-forward nose, sliding side door with its track, twin rear doors with glass and hinges, tall pillar lamps and steel wheels. Production looks like a stretched rounded sedan with no doors or lamps worth the name.",
-    "About a third of production's triangles at the hero level (10.2k against 31.2k)."
+    "Round 2 (55a0b5a, run 50319203996): the windshield is now an opening with glass in it, so it reads as glass with the dash and wheel behind it instead of flat teal. Clearly better than production in every matched view: a real full-size panel van with sliding door, twin rear doors with glass and pillar lamps; production reads as a stretched rounded sedan.",
+    "About a third of production's hero triangles (10.2k against 31.2k)."
    ],
    "deficiencies": [
-    "The grille and bumper are plain dark blocks.",
-    "2.35 m wide against production 2.06 m (+14%); the collision box follows production."
+    "Side door windows still sit over paint and read as dark tint.",
+    "Plain grille and bumper blocks; flat side panels.",
+    "2.35 m wide against production 2.06 m; the collision box follows production."
    ],
-   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: opaque teal windshield, glass and body separation, flat side panels; reconcile +14% width with the collision envelope; keep the triangle saving.",
+   "codex": "Round 2 re-render for a second look (Codex 2026-12-18 had sent it back: opaque teal windshield, glass separation, flat sides, width).",
    "owner": "Withheld (D, 2026-12-17); not requested",
-   "next": "Codex review; panel shading in the studio."
+   "next": "Codex second look. Then side window openings, panel relief, width reconciled with collision."
   },
   "pr206-commercial/fieldhand": {
    "claude": "hold",
@@ -58,18 +59,19 @@
    "next": "Body styling round on the cab (commercial thread)."
   },
   "pr203-passenger/brigham": {
-   "claude": "hold",
+   "claude": "shortlist",
    "reasons": [
-    "Cleaner and more modern than production, which has a dated boxy grille and slab sides, and the wrapped tail lamp bar and rear bumper are a real gain. But the nose is a flat slab with a plain light bar, the sides have no shoulder or character line, and the front three-quarter still reads unpolished. Marginally better is not enough for owner review: it needs one more styling round. It is the closest of the passenger cars, and the passenger thread shortlisted it."
+    "Round 3 (f4fc5a9, run 50319203996): the sculpted sides (tucked rocker, door bulge, shoulder undercut, rising character line, fender shoulders) now break the light along the doors, clearest in the front three-quarter and at sunset. With the wrapped tail lamp bar and the slimmer nose it is now clearly better than production's boxy grille and slab sides.",
+    "Fewer hero triangles than production (27.7k against 41.2k)."
    ],
    "deficiencies": [
-    "Flat slab hood and nose with a plain light bar and no grille detail.",
-    "Featureless door sides and a flat roof panel.",
-    "Production wheel design kept."
+    "Flat roof panel.",
+    "Production wheel design kept.",
+    "Nose still plain: a light bar over a simple grille."
    ],
-   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: keep the cleaner fascia and rear and the triangle saving; shape shoulders and sides, separate windshield and hood, improve roof, pillars and material response.",
+   "codex": "Round 3 re-render for a second look (Codex 2026-12-18 had sent it back: sides still flat).",
    "owner": "Withheld (D, 2026-12-17)",
-   "next": "Fascia and shoulder detail, then re-render."
+   "next": "Codex second look. Then its own wheel and roof shaping."
   },
   "pr203-passenger/kestrel": {
    "claude": "reject",
@@ -158,30 +160,30 @@
   "pr186-bikes/streetbike-tern": {
    "claude": "hold",
    "reasons": [
-    "Reads as a real roadster: finned twin engine, round chrome headlamp, forks, twin shocks, tank and seat shapes. Production is a blob kit with a white slab where the engine should be."
+    "Round 2 (5beb76d, run 50319203996): its own laced wire-spoke wheels with chrome rims and drum hubs replace the thin toy wheels, and up close it reads as a real roadster against production's blob kit.",
+    "But Codex's cost objection is now larger: 12.5k hero triangles against production 2.5k (about 5x, was 4.1x), and in the driving view the bike is too small for the detail to show."
    ],
    "deficiencies": [
-    "Reuses the game's thin bike wheels.",
-    "About 4x production's near triangles (10.5k against 2.5k).",
-    "In the driving view the bike is small; detail shows only up close."
+    "About 5x production's hero triangles.",
+    "Little visible gain in the driving and medium views."
    ],
-   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry, show a meaningful in-game improvement.",
+   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry. Round 2 fixed the wheels only.",
    "owner": "Withheld (D, 2026-12-17)",
-   "next": "Codex review."
+   "next": "Cut hero triangles toward 2x production (wheel spokes and engine fins are the likely budget), then re-render."
   },
   "pr186-bikes/sportbike-merlin": {
-   "claude": "reject",
+   "claude": "shortlist",
    "reasons": [
-    "A full fairing and wedge tail make it read as a sport bike; production is a rounded blob kit."
+    "Round 2 (5beb76d, run 50319203996): the floating tail is gone. One seat unit runs from the tank to the tail tip over the subframe, and its own cast five split-spoke wheels with brake discs replace the thin toy wheels. It now reads as one sport bike against production's floating blob kit."
    ],
    "deficiencies": [
-    "Reuses the game's thin bike wheels.",
-    "The belly shows a little frame.",
-    "6.6k triangles against 2.7k."
+    "The seat unit is a long, flat-sided slab; the tail looks heavy in the side view.",
+    "About 3.5x production's hero triangles (9.5k against 2.7k).",
+    "Little visible gain in the driving view."
    ],
-   "codex": "Codex 2026-12-18 (PR 215 comment): reject: the tail appears suspended behind the seat; rear plate and hardware alignment and open gaps unfinished. Redesign before re-render.",
+   "codex": "Round 2 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment).",
    "owner": "Withheld (D, 2026-12-17)",
-   "next": "Codex review."
+   "next": "Codex second look. Then a slimmer tail and a triangle cut."
   },
   "pr186-crafts-held/speedboat-surfline": {
    "claude": "hold",
