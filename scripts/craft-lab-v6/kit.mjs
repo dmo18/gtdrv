@@ -177,7 +177,9 @@ export function triangles(model) {
 export function qa(model) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   let bad = 0, zsum = 0, n = 0;
-  for (const p of Object.values(model)) {
+  // The wheel part sits at the axle origin (one instance per wheel): not part of the shell box.
+  for (const [name, p] of Object.entries(model)) {
+    if (name === 'wheel') continue;
     for (let i = 0; i < p.position.length; i += 3) {
       for (let k = 0; k < 3; k++) { const v = p.position[i + k]; if (!Number.isFinite(v)) bad++; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }
       if (Math.abs(Math.hypot(p.normal[i], p.normal[i + 1], p.normal[i + 2]) - 1) > 0.02) bad++;
@@ -223,4 +225,16 @@ export function loftPatch(part, xs, sec, a0, a1, m, seg = 10, k = 1.004, out = n
     return row;
   });
   surface(part, rows, m, out || ((p) => { const s = sec(p[0]); return [0, p[1] - s.y, p[2] - (s.z || 0)]; }));
+}
+
+/** A closed section [[r, z], ...] revolved about the z axis through c (wheels, tires, discs). */
+export function revolve(part, c, section, m, seg = 24) {
+  const ring = [...section, section[0]];
+  const rows = [];
+  for (let j = 0; j <= seg; j++) {
+    const th = (j / seg) * Math.PI * 2, co = Math.cos(th), si = Math.sin(th);
+    rows.push(ring.map(([r, z]) => [c[0] + r * co, c[1] + r * si, c[2] + z]));
+  }
+  const rc = section.reduce((a, p) => a + p[0], 0) / section.length, zc = section.reduce((a, p) => a + p[1], 0) / section.length;
+  surface(part, rows, m, (p) => { const r = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1; const k = (r - rc) / r; return [(p[0] - c[0]) * k, (p[1] - c[1]) * k, p[2] - c[2] - zc]; }, { closedV: true });
 }

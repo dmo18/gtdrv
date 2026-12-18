@@ -4,6 +4,7 @@
 // glow, the screen glass, rider and shadow stay the game's own
 // (render/bikemesh.js buildBike), so mount points follow that layout.
 import { newModel, CLS, mat, lathe, blob, pipe, surface, mirrored, slab, loftX, smooth, lerp } from '../kit.mjs';
+import { bikeWheel } from '../bikewheel.mjs';
 
 const PAINT = mat(CLS.PAINT, [1, 1, 1]), BLACK = mat(CLS.TRIM, [0.04, 0.045, 0.05]), SEAT = mat(CLS.RUBBER, [0.05, 0.05, 0.055]);
 const CHROME = mat(CLS.CHROME, [0.8, 0.82, 0.86]), ALLOY = mat(CLS.ALLOY, [0.62, 0.64, 0.68]), GOLD = mat(CLS.ALLOY, [0.85, 0.62, 0.2]);
@@ -40,12 +41,22 @@ export default {
     const t0 = -0.12, t1 = 0.4;
     const txs = Array.from({ length: 15 }, (_, i) => lerp(t0, t1, i / 14));
     loftX(B, txs, (x) => { const u = (x - t0) / (t1 - t0), e = Math.sqrt(Math.max(0, 1 - ((u - 0.5) / 0.5) ** 6)); return { y: lerp(seatY + 0.03, hy - 0.04, u), w: (0.13 + 0.05 * Math.sin(Math.PI * u)) * e, up: (0.08 + 0.05 * Math.sin(Math.PI * u)) * e, down: 0.07 * e, p: 3 }; }, PAINT, 18);
-    const sxs = Array.from({ length: 11 }, (_, i) => lerp(-0.5, -0.08, i / 10));
-    loftX(B, sxs, (x) => { const e = Math.sqrt(Math.max(0, 1 - ((x + 0.29) / 0.21) ** 8)); return { y: seatY + 0.04 + 0.03 * smooth(-0.2, -0.45, x), w: 0.12 * e, up: 0.04 * e, down: 0.03 * e, p: 3.2 }; }, SEAT, 14);
-    const cxs = Array.from({ length: 13 }, (_, i) => lerp(-0.98, -0.35, i / 12));
-    const tail = (x) => { const u = (x + 0.98) / 0.63; return { y: lerp(seatY + 0.13, seatY + 0.0, u), w: 0.07 + 0.08 * u ** 0.7, up: 0.05 + 0.03 * u, down: 0.08 + 0.05 * u, p: 3.6 }; };
-    loftX(B, cxs, tail, PAINT, 14);
-    for (const sd of [1, -1]) surface(B, cxs.slice(1, 11).map((x) => { const s = tail(x); return [[x, s.y - s.down * 0.35, sd * (s.w + 0.004)], [x, s.y - s.down * 0.6, sd * (s.w + 0.004)]]; }), WHITE, [0, 0, sd]);
+    // Seat unit: one continuous body from the tank's rear to the tail tip,
+    // deep at the front (it hides the subframe and meets the tank) and
+    // rising to a slim pointed tail; the rider's pad sits on top of it.
+    const T0 = -0.98, T1 = -0.06;
+    const unit = (x) => {
+      const u = (x - T0) / (T1 - T0), tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (0.12 - u) / 0.12) ** 2));
+      return { y: lerp(seatY + 0.1, seatY - 0.03, u ** 0.8), w: lerp(0.07, 0.16, u ** 0.6) * tip, up: lerp(0.05, 0.06, u) * tip, down: lerp(0.06, 0.15, u ** 1.2) * tip, p: 3.4 };
+    };
+    const uxs = Array.from({ length: 19 }, (_, i) => lerp(T0, T1, (i / 18) ** 0.85));
+    loftX(B, uxs, unit, PAINT, 18);
+    for (const sd of [1, -1]) {
+      surface(B, uxs.slice(2, 17).map((x) => { const t = unit(x); return [[x, t.y - t.down * 0.25, sd * (t.w + 0.004)], [x, t.y - t.down * 0.45, sd * (t.w * 0.985 + 0.004)]]; }), WHITE, [0, 0, sd]);
+      surface(B, uxs.slice(1, 6).map((x) => { const t = unit(x); return [[x, t.y + t.up * 0.2, sd * (t.w + 0.005)], [x, t.y - t.down * 0.1, sd * (t.w + 0.005)]]; }), DARK, [0, 0, sd]);
+    }
+    const sxs = Array.from({ length: 11 }, (_, i) => lerp(-0.56, -0.06, i / 10));
+    loftX(B, sxs, (x) => { const t = unit(x), e = Math.sqrt(Math.max(0, 1 - ((x + 0.31) / 0.25) ** 8)); return { y: t.y + t.up * 0.75, w: t.w * 0.82 * e, up: 0.04 * e, down: 0.02 * e, p: 3.2 }; }, SEAT, 14);
     // Hugger and plate bracket.
     pipe(B, [[-0.8, seatY - 0.02, 0], [-0.96, seatY - 0.12, 0]], 0.018, BLACK, 6);
     slab(B, [[-0.94, seatY - 0.12, -0.09], [-0.92, seatY - 0.12, 0.09], [-0.97, seatY - 0.24, 0.09], [-0.99, seatY - 0.24, -0.09]], [1, 0, -0.3], 0.01, PLATE);
@@ -89,6 +100,9 @@ export default {
     }), PAINT, (p) => [p[0] - fx, p[1] - wr, p[2]]);
     // Rearsets.
     for (const sd of [1, -1]) lathe(B, [pv[0] + 0.02, wr + 0.12, sd * 0.13], [pv[0] + 0.02, wr + 0.12, sd * 0.24], [[0, 0.014], [1, 0.014]], ALLOY, 6);
+    // Own wheels (front and rear share one geometry).
+    M.wheel = { position: [], normal: [], color: [], cls: [] };
+    bikeWheel(M.wheel, wr, 'cast');
     return M;
   },
 };

@@ -429,7 +429,7 @@ function applyHero(ud, on) {
   const lab = ud.labSpec && !ud.svcNear ? labEntry(ud.spec) : null;
   const l0 = on ? h : lab;
   ud.body.geometry = l0 ? (on ? h.body : lab.near) : off.body;
-  ud.wheelLevels[0].geometry = l0 ? l0.wheel : e.wheel;
+  ud.wheelLevels[0].geometry = l0 ? l0.wheel : ud.craftWheel || e.wheel;
   ud.glassLevels[0].geometry = l0 ? l0.glass : e.glass;
   ud.lampLevels[0].geometry = l0 ? l0.lamps : off.lamps;
   if (ud.labSpec && ud.fleet) {
@@ -558,6 +558,11 @@ export function createVehicleMesh(spec, color) {
   const wmat = wheelMaterial();
   const wNear = new THREE.InstancedMesh(e.wheel, wmat, 4);
   const wMid = new THREE.InstancedMesh(e.wheelMid, wmat, 4);
+  // A generated motorcycle can bring its own wheel (near level only; the mid level keeps the light game wheel).
+  if (gm && gm.wheel) {
+    if (!gm.wheel.attributes.uv) gm.wheel.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(gm.wheel.attributes.position.count * 2), 2));
+    wNear.geometry = gm.wheel;
+  }
   wMid.instanceMatrix = wNear.instanceMatrix;
   if (e.bike) wNear.count = wMid.count = 2;
   wNear.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -585,7 +590,7 @@ export function createVehicleMesh(spec, color) {
     spec, color: col, rig, body, bodyMid, bodyLod, far, glass, glassLevels: [glassNear, glassMid],
     // head and tail are the one lamp mesh (game.js toggles both for LOD).
     head: lamps, tail: lamps, lamps, lampLevels: [lampNear, lampMid],
-    wheels: [wheelLod], wheelLevels: [wNear, wMid], wheelMatrix: wNear.instanceMatrix,
+    wheels: [wheelLod], wheelLevels: [wNear, wMid], craftWheel: gm && gm.wheel ? gm.wheel : null, wheelMatrix: wNear.instanceMatrix,
     bar, barRed: bar, barBlue: bar, glowMesh: glow,
     anchors: e.anchors,
     lodFar: false, own: false, bike: !!e.bike,

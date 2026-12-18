@@ -30,7 +30,8 @@ export async function buildCraft(id, out = resolve('build/craft-lab-v6/models'))
   if (q.bad) fail.push(q.bad + ' bad numbers or normals');
   if (Math.abs(q.zMean) > 0.02) fail.push('not symmetric (z mean ' + q.zMean + ')');
   if (fit.some((s) => s < 0.85 || s > 1.15)) fail.push('shell box differs from the donor box by more than 15% (scale ' + fit.join(' x ') + ')');
-  return { id, spec: d.spec, kind: d.kind, label: d.label, file, triangles: q.triangles, gzip: gzipSync(src).length, size: q.size, donor, fit, fail };
+  const wheel = model.wheel ? model.wheel.cls.length / 3 : 0;
+  return { id, spec: d.spec, kind: d.kind, label: d.label, file, triangles: q.triangles - wheel, wheelTriangles: wheel, gzip: gzipSync(src).length, size: q.size, donor, fit, fail };
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {
@@ -39,7 +40,7 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   for (const id of ids) {
     const r = await buildCraft(id);
     rows.push(r);
-    console.log(`${id} (${r.spec}): ${r.triangles} tris, ${(r.gzip / 1024).toFixed(1)} KB gzip, scale ${r.fit.join(' x ')}${r.fail.length ? ' FAIL: ' + r.fail.join('; ') : ''}`);
+    console.log(`${id} (${r.spec}): ${r.triangles} tris${r.wheelTriangles ? ' + wheel ' + r.wheelTriangles : ''}, ${(r.gzip / 1024).toFixed(1)} KB gzip, scale ${r.fit.join(' x ')}${r.fail.length ? ' FAIL: ' + r.fail.join('; ') : ''}`);
   }
   writeFileSync(resolve('build/craft-lab-v6/report.json'), JSON.stringify(rows, null, 1));
   process.exit(rows.every((r) => !r.fail.length) ? 0 : 1);

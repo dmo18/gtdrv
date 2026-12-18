@@ -3,6 +3,7 @@
 // game's own (render/bikemesh.js), so every mount point below follows
 // bikemesh.js buildBike: axles at x = +-wb/2, bars, seat and tank positions.
 import { newModel, CLS, mat, lathe, blob, pipe, surface, mirrored, slab, loftX, smooth, lerp } from '../kit.mjs';
+import { bikeWheel } from '../bikewheel.mjs';
 
 const PAINT = mat(CLS.PAINT, [1, 1, 1]), BLACK = mat(CLS.TRIM, [0.04, 0.045, 0.05]), SEAT = mat(CLS.RUBBER, [0.05, 0.05, 0.055]);
 const STITCH = mat(CLS.TRIM, [0.2, 0.2, 0.22]), CHROME = mat(CLS.CHROME, [0.8, 0.82, 0.86]), ALLOY = mat(CLS.ALLOY, [0.62, 0.64, 0.68]);
@@ -121,6 +122,9 @@ export default {
       lathe(B, [-0.5, wr + 0.08, sd * 0.12], [-0.5, wr + 0.08, sd * 0.22], [[0, 0.013], [1, 0.013]], ALLOY, 6);
     }
     pipe(B, [[pv[0] + 0.05, 0.28, -0.12], [pv[0] - 0.05, 0.26, -0.2]], 0.012, FRAME, 5);
+    // Own wheels (front and rear share one geometry).
+    M.wheel = { position: [], normal: [], color: [], cls: [] };
+    bikeWheel(M.wheel, wr, 'wire');
     return M;
   },
 };

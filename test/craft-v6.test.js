@@ -17,6 +17,7 @@ test('every V6 craft design passes QA and its budget', async () => {
     assert.deepEqual(r.fail, [], id);
     assert.ok(r.triangles <= BUDGET[r.kind], `${id}: ${r.triangles} triangles`);
     assert.ok(r.gzip < 80000, `${id}: ${r.gzip} bytes gzip`);
+    assert.ok(r.wheelTriangles <= 2000, `${id}: wheel ${r.wheelTriangles} triangles`);
   }
 });
 
