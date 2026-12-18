@@ -10,14 +10,16 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.41** (`9b9a96f`) at 19:08 UTC (unlimited money
-  in the testing profile). release/last.json is written by the `record` job.
-- Publishing next: **0.58.42**: PR 237 South Beach look pass and brightness
-  fix (D approved batches 1 and 2 at 17:23 UTC; D said the game felt too dark
-  at 18:32), PR 238 lane turn arrows, PR 239 radio fix with Florida and
-  Caribbean stations. test:ci 2581 pass, smoke ok (Low 118k of 120k tris).
-- Held: PR 236 People v2 (D chose "turn on everything"); race job ends
-  "Busted" with v2 on, reproduces locally, owner investigating.
+- Last verified live: **0.58.42** (`128be52`) at 19:33 UTC (look pass and
+  brightness fix, lane turn arrows, radio fix). release/last.json is written
+  by the `record` job.
+- Publishing next: **0.58.43**: PR 236 People v2 on (D chose "turn on
+  everything" on the characters card). Opening check: same machine, 3 runs
+  each, first drive 9.5 s without and 9.4 s with v2; CI's 34.7/37.7 s is
+  runner noise (PR 233 without v2 got 34.0 s and 17.0 s on CI). The
+  South Beach content race job ("Busted at 4892,-343") failed before v2 too
+  (PR 233, 4fa1052): pre-existing, unowned, needs an owner.
+  test:ci 2588 pass, smoke ok.
 - Cleanup (D item 5): PRs 126, 128, 129, 130, 132 closed (all commits already
   on default). Branches claude/render-perf-ab and -base still need deleting by
   D (proxy refuses branch deletes); ab's commits are in docs/archive.
@@ -27,7 +29,7 @@ owner.
   in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.43.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.44.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
