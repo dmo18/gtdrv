@@ -23,7 +23,7 @@ import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FEN
 import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
-import { mkShape, shapeX, shapeZ } from './shape.js';
+import { mkShape, shapeX, shapeZ, shapeGroup } from './shape.js';
 
 export const BREAK_BACK_T = 120, BREAK_BACK_FAR = 150, BREAK_RING = 16;
 
@@ -572,7 +572,7 @@ export function createCollisionWorld() {
   // Breaks a breakable shape (and its group): off now, back later.
   function breakShape(shape, vx = 0, vz = 0, by = null) {
     if (!shape || !shape.brk || shape.off) return null;
-    const grp = shape.grp || null;
+    const grp = shapeGroup(shape);
     let cx = 0, cz = 0, n = 0;
     if (grp) {
       for (let i = 0; i < grp.length; i++) {
@@ -615,7 +615,8 @@ export function createCollisionWorld() {
       const s = broken[i];
       const sx = shapeX(s), sz = shapeZ(s);
       if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) < BREAK_BACK_FAR * BREAK_BACK_FAR) continue;
-      if (s.grp) for (let k = 0; k < s.grp.length; k++) s.grp[k].off = false;
+      const grp = shapeGroup(s);
+      if (grp) for (let k = 0; k < grp.length; k++) grp[k].off = false;
       else s.off = false;
       broken.splice(i, 1);
       brokenT.splice(i, 1);
@@ -1256,7 +1257,7 @@ export const LOT_SHAPE_REACH = 6;
 // a broken prop is kept (the break and its return belong to that shape).
 // Tools and tests that hold shapes across a whole sweep keep every lot
 // (the default).
-export const LOT_KEEP_SHAPES = 24000;
+export const LOT_KEEP_SHAPES = 12000;
 export const LOT_KEEP_R = 900;
 
 // The shape objects of the collision world, made without a grid: the
