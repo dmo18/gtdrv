@@ -284,3 +284,30 @@ test('Caribbean grooves: soca cowbell and steel pan lead, a reggae one drop and 
   // latin gets its cowbell
   assert.ok(composeTrack('latin', 3, 0).bars.flat().some((n) => n.inst === 'bell'));
 });
+
+test('RADIO opens a station picker with every station and Off; a pick tunes in and closes it', async () => {
+  const { PICK_IDLE } = await import('../src/systems/radio.js');
+  const calls = [];
+  const game = { progress: { settings: { station: 'steel' } }, player: { mode: 'car' }, audio: { setStation: (id) => calls.push(id) } };
+  const r = createRadio(game, null);
+  assert.equal(r.press(), true, 'opens');
+  assert.equal(r.station, 'steel', 'opening changes nothing');
+  assert.equal(r.pick('riddim'), 'riddim');
+  assert.equal(r.pickerOpen, false, 'a pick closes it');
+  assert.equal(game.progress.settings.station, 'riddim');
+  r.press();
+  assert.equal(r.pick('off'), 'off', 'Off is a choice');
+  assert.equal(game.progress.settings.station, 'off');
+  // a second press closes it; it closes by itself after PICK_IDLE s, and on foot
+  r.press();
+  assert.equal(r.press(), false);
+  r.press();
+  for (let i = 0; i < Math.ceil(PICK_IDLE * 60) + 1; i++) r.fixedUpdate(1 / 60);
+  assert.equal(r.pickerOpen, false, 'closes when idle');
+  r.press();
+  game.player.mode = 'foot';
+  r.fixedUpdate(1 / 60);
+  assert.equal(r.pickerOpen, false, 'closes on foot');
+  assert.equal(r.press(), false, 'does not open on foot');
+  assert.deepEqual(calls, ['steel', 'riddim', 'off']);
+});
