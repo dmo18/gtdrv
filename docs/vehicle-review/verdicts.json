@@ -158,32 +158,32 @@
    "next": "Passenger thread styling rounds."
   },
   "pr186-bikes/streetbike-tern": {
-   "claude": "hold",
+   "claude": "shortlist",
    "reasons": [
-    "Round 2 (5beb76d, run 50319203996): its own laced wire-spoke wheels with chrome rims and drum hubs replace the thin toy wheels, and up close it reads as a real roadster against production's blob kit.",
-    "But Codex's cost objection is now larger: 12.5k hero triangles against production 2.5k (about 5x, was 4.1x), and in the driving view the bike is too small for the detail to show."
+    "Round 3 (bc48d70, run 50344205549): the triangle cut keeps the look. It has laced wire-spoke wheels with chrome rims and drum hubs, a finned engine and a round chrome headlamp, so it reads as a real roadster against production's blob kit with a white slab engine.",
+    "Hero cost is down to 6,024 triangles against production's 2,528 (2.4x; was about 5x)."
    ],
    "deficiencies": [
-    "About 5x production's hero triangles.",
-    "Little visible gain in the driving and medium views."
+    "Little visible gain in the driving and medium views, where the bike is small.",
+    "Still 2.4x production's hero triangles."
    ],
-   "codex": "Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry. Round 2 fixed the wheels only.",
+   "codex": "Round 3 re-render for a second look (Codex 2026-12-18 sent it back for 4.1x triangles and thin wheels; both addressed).",
    "owner": "Withheld (D, 2026-12-17)",
-   "next": "Cut hero triangles toward 2x production (wheel spokes and engine fins are the likely budget), then re-render."
+   "next": "Codex second look."
   },
   "pr186-bikes/sportbike-merlin": {
    "claude": "shortlist",
    "reasons": [
-    "Round 2 (5beb76d, run 50319203996): the floating tail is gone. One seat unit runs from the tank to the tail tip over the subframe, and its own cast five split-spoke wheels with brake discs replace the thin toy wheels. It now reads as one sport bike against production's floating blob kit."
+    "Round 3 (bc48d70, run 50344205549): one seat unit from the tank to the tail tip (no floating tail), cast five split-spoke wheels with brake discs. It reads as one sport bike against production's floating blob kit.",
+    "Hero cost is 5,700 triangles against production's 2,672 (2.1x; was 3.5x)."
    ],
    "deficiencies": [
-    "The seat unit is a long, flat-sided slab; the tail looks heavy in the side view.",
-    "About 3.5x production's hero triangles (9.5k against 2.7k).",
+    "The seat unit is still long and flat-sided in the side view, though shallower than round 2.",
     "Little visible gain in the driving view."
    ],
-   "codex": "Round 2 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment).",
+   "codex": "Round 3 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment).",
    "owner": "Withheld (D, 2026-12-17)",
-   "next": "Codex second look. Then a slimmer tail and a triangle cut."
+   "next": "Codex second look. A slimmer tail section is the remaining styling item."
   },
   "pr186-crafts-held/speedboat-surfline": {
    "claude": "hold",

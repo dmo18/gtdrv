@@ -24,7 +24,7 @@ A candidate that is about equal to production stays in the lab. A marginal impro
 
 ## Summary
 
-19 candidates: 5 shortlisted for Codex, 9 held in the lab, 5 rejected, 0 not reviewed yet. None is approved for production.
+19 candidates: 6 shortlisted for Codex, 8 held in the lab, 5 rejected, 0 not reviewed yet. None is approved for production.
 
 ## Index
 
@@ -33,8 +33,8 @@ Triangles, draws and KB are production / candidate.
 | Vehicle | Spec | Category | Generator | Branch | Commit | Run | Artifact | Comparison | Validation | Triangles | Draws | KB gz | Claude | Codex | D |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | [Baywood Grand (prebuilt)](#alt-baywood-ao-baywood-grand) | `baywood-grand` | baywood-grand | Vehicle Lab V6 | `claude/project-thread-2b6qn4` | [`1ba30ea`](https://github.com/dmo18/gtdrv/commit/1ba30eabd1218f25e373b21a35bec0e2f58de7a5) | [50205163192](https://github.com/dmo18/gtdrv/actions/runs/50205163192) | [17192186538](https://github.com/dmo18/gtdrv/actions/runs/50205163192/artifacts/17192186538) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/alt-baywood-ao/lite/baywood-grand.jpg) | not run; 0 defects, 0 flags | 21133 / 21133 | 5 / 5 | 129 / 172 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Production model is already approved; hybrid not requested |
-| [Tern Roadster](#pr186-bikes-streetbike-tern) | `streetbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`5beb76d`](https://github.com/dmo18/gtdrv/commit/5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1) | [50319203996](https://github.com/dmo18/gtdrv/actions/runs/50319203996) | [17242323707](https://github.com/dmo18/gtdrv/actions/runs/50319203996/artifacts/17242323707) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/streetbike-tern.jpg) | not run; 0 defects, 1 flags | 2528 / 12505 | 5 / 5 | - / 71 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry. Round 2 fixed the wheels only. | Withheld (D, 2026-12-17) |
-| [Merlin RS](#pr186-bikes-sportbike-merlin) | `sportbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`5beb76d`](https://github.com/dmo18/gtdrv/commit/5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1) | [50319203996](https://github.com/dmo18/gtdrv/actions/runs/50319203996) | [17242323707](https://github.com/dmo18/gtdrv/actions/runs/50319203996/artifacts/17242323707) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/sportbike-merlin.jpg) | not run; 0 defects, 1 flags | 2672 / 9458 | 5 / 5 | - / 50 | Shortlisted for Codex | Round 2 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment). | Withheld (D, 2026-12-17) |
+| [Tern Roadster](#pr186-bikes-streetbike-tern) | `streetbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`bc48d70`](https://github.com/dmo18/gtdrv/commit/bc48d70474b95c1a12f46caebfb318b4e4a3e030) | [50344205549](https://github.com/dmo18/gtdrv/actions/runs/50344205549) | [17247383978](https://github.com/dmo18/gtdrv/actions/runs/50344205549/artifacts/17247383978) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/streetbike-tern.jpg) | not run; 0 defects, 1 flags | 2528 / 6024 | 5 / 5 | - / 34 | Shortlisted for Codex | Round 3 re-render for a second look (Codex 2026-12-18 sent it back for 4.1x triangles and thin wheels; both addressed). | Withheld (D, 2026-12-17) |
+| [Merlin RS](#pr186-bikes-sportbike-merlin) | `sportbike` | bike | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`bc48d70`](https://github.com/dmo18/gtdrv/commit/bc48d70474b95c1a12f46caebfb318b4e4a3e030) | [50344205549](https://github.com/dmo18/gtdrv/actions/runs/50344205549) | [17247383978](https://github.com/dmo18/gtdrv/actions/runs/50344205549/artifacts/17247383978) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/sportbike-merlin.jpg) | not run; 0 defects, 1 flags | 2672 / 5700 | 5 / 5 | - / 31 | Shortlisted for Codex | Round 3 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment). | Withheld (D, 2026-12-17) |
 | [Surfline 24](#pr186-crafts-held-speedboat-surfline) | `speedboat` | boat | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50205163192](https://github.com/dmo18/gtdrv/actions/runs/50205163192) | [17191248910](https://github.com/dmo18/gtdrv/actions/runs/50205163192/artifacts/17191248910) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/speedboat-surfline.jpg) | not run; 0 defects, 2 flags | 4989 / 8066 | 2 / 2 | - / 57 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Withheld (D, 2026-12-17) |
 | [Wake Dart](#pr186-crafts-held-jetski-wakedart) | `jetski` | boat | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50205163192](https://github.com/dmo18/gtdrv/actions/runs/50205163192) | [17191248910](https://github.com/dmo18/gtdrv/actions/runs/50205163192/artifacts/17191248910) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/jetski-wakedart.jpg) | not run; 0 defects, 3 flags | 2427 / 3532 | 2 / 2 | - / 26 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Withheld (D, 2026-12-17) |
 | [Gator Copter](#pr186-crafts-held-heli-gator) | `heli` | heli | Craft Lab V6 | `claude/project-thread-d3n5bw` | [`185a2ec`](https://github.com/dmo18/gtdrv/commit/185a2ecf4482968ced69db7d2e51dfd331aafd1b) | [50205163192](https://github.com/dmo18/gtdrv/actions/runs/50205163192) | [17191248910](https://github.com/dmo18/gtdrv/actions/runs/50205163192/artifacts/17191248910) | [sheet](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/heli-gator.jpg) | not run; 0 defects, 1 flags | 4738 / 6664 | 2 / 2 | - / 42 | Held in the lab (about equal or marginal) | Codex 2026-12-18 (PR 215 comment): agrees with hold or reject. | Withheld (D, 2026-12-17) |
@@ -55,7 +55,7 @@ Triangles, draws and KB are production / candidate.
 ## Master contact sheets
 
 - alt-baywood-ao: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/alt-baywood-ao/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50205163192)
-- pr186-bikes: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50319203996)
+- pr186-bikes: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50344205549)
 - pr186-crafts-held: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-crafts-held/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50205163192)
 - pr203-passenger: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr203-passenger/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50319203996)
 - pr206-commercial: [lite/contact.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr206-commercial/lite/contact.jpg) (run https://github.com/dmo18/gtdrv/actions/runs/50319203996)
@@ -80,39 +80,39 @@ Next: Kept as research evidence for the alternative-architecture thread.
 
 ### <a id="pr186-bikes-streetbike-tern"></a>Tern Roadster (`streetbike`, pr186-bikes)
 
-- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `f7cb41d`.
+- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `bc48d70474b95c1a12f46caebfb318b4e4a3e030`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `9c04e8d`.
 - Production baseline (left side): the game's own code-built bikes (render/bikemesh.js).
 - Sheet: [lite/streetbike-tern.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/streetbike-tern.jpg); full-resolution pairs in the artifact: `full/streetbike-tern/studio-fq.jpg`, `full/streetbike-tern/studio-rq.jpg`, `full/streetbike-tern/studio-side.jpg`, `full/streetbike-tern/studio-front.jpg`, `full/streetbike-tern/studio-rear.jpg`, `full/streetbike-tern/day-fq.jpg`, `full/streetbike-tern/day-rq.jpg`, `full/streetbike-tern/day-side.jpg`, `full/streetbike-tern/day-front.jpg`, `full/streetbike-tern/day-rear.jpg`, `full/streetbike-tern/day-drive.jpg`, `full/streetbike-tern/day-medium.jpg`, `full/streetbike-tern/sunset-fq.jpg`, `full/streetbike-tern/sunset-rq.jpg`, `full/streetbike-tern/sunset-drive.jpg`, `full/streetbike-tern/night-fq.jpg`, `full/streetbike-tern/night-rq.jpg`, `full/streetbike-tern/night-drive.jpg`.
-- Hero level (day front three-quarter, game renderer): production 2528 triangles in 5 draws, candidate 12505 in 5. Compressed model: production - KB, candidate 71 KB.
-- Claude's preliminary verdict: **Held in the lab (about equal or marginal)**. Codex: Codex 2026-12-18 (PR 215 comment): back to engineering: about 4.1x hero triangles for little driving-view gain; fix thin wheels, optimize near geometry. Round 2 fixed the wheels only.. D: Withheld (D, 2026-12-17).
+- Hero level (day front three-quarter, game renderer): production 2528 triangles in 5 draws, candidate 6024 in 5. Compressed model: production - KB, candidate 34 KB.
+- Claude's preliminary verdict: **Shortlisted for Codex**. Codex: Round 3 re-render for a second look (Codex 2026-12-18 sent it back for 4.1x triangles and thin wheels; both addressed).. D: Withheld (D, 2026-12-17).
 
 **Rejection report**
 
-- Visual: Round 2 (5beb76d, run 50319203996): its own laced wire-spoke wheels with chrome rims and drum hubs replace the thin toy wheels, and up close it reads as a real roadster against production's blob kit.
-- Visual: But Codex's cost objection is now larger: 12.5k hero triangles against production 2.5k (about 5x, was 4.1x), and in the driving view the bike is too small for the detail to show.
-- Known deficiency: About 5x production's hero triangles.
-- Known deficiency: Little visible gain in the driving and medium views.
-- Flag (automatic): draws 12505 triangles at the hero level, 4.95x production (2528)
+- Visual: Round 3 (bc48d70, run 50344205549): the triangle cut keeps the look. It has laced wire-spoke wheels with chrome rims and drum hubs, a finned engine and a round chrome headlamp, so it reads as a real roadster against production's blob kit with a white slab engine.
+- Visual: Hero cost is down to 6,024 triangles against production's 2,528 (2.4x; was about 5x).
+- Known deficiency: Little visible gain in the driving and medium views, where the bike is small.
+- Known deficiency: Still 2.4x production's hero triangles.
+- Flag (automatic): draws 6024 triangles at the hero level, 2.38x production (2528)
 
-Next: Cut hero triangles toward 2x production (wheel spokes and engine fins are the likely budget), then re-render.
+Next: Codex second look.
 
 ### <a id="pr186-bikes-sportbike-merlin"></a>Merlin RS (`sportbike`, pr186-bikes)
 
-- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `f7cb41d`.
+- Source: PR 186, Craft Lab V6 shortlisted motorcycles; branch `claude/project-thread-d3n5bw`, generator commit `bc48d70474b95c1a12f46caebfb318b4e4a3e030`; Craft Lab V6 (scripts/craft-lab-v6); pipeline `9c04e8d`.
 - Production baseline (left side): the game's own code-built bikes (render/bikemesh.js).
 - Sheet: [lite/sportbike-merlin.jpg](https://github.com/dmo18/gtdrv/blob/vehicle-review/packages/pr186-bikes/lite/sportbike-merlin.jpg); full-resolution pairs in the artifact: `full/sportbike-merlin/studio-fq.jpg`, `full/sportbike-merlin/studio-rq.jpg`, `full/sportbike-merlin/studio-side.jpg`, `full/sportbike-merlin/studio-front.jpg`, `full/sportbike-merlin/studio-rear.jpg`, `full/sportbike-merlin/day-fq.jpg`, `full/sportbike-merlin/day-rq.jpg`, `full/sportbike-merlin/day-side.jpg`, `full/sportbike-merlin/day-front.jpg`, `full/sportbike-merlin/day-rear.jpg`, `full/sportbike-merlin/day-drive.jpg`, `full/sportbike-merlin/day-medium.jpg`, `full/sportbike-merlin/sunset-fq.jpg`, `full/sportbike-merlin/sunset-rq.jpg`, `full/sportbike-merlin/sunset-drive.jpg`, `full/sportbike-merlin/night-fq.jpg`, `full/sportbike-merlin/night-rq.jpg`, `full/sportbike-merlin/night-drive.jpg`.
-- Hero level (day front three-quarter, game renderer): production 2672 triangles in 5 draws, candidate 9458 in 5. Compressed model: production - KB, candidate 50 KB.
-- Claude's preliminary verdict: **Shortlisted for Codex**. Codex: Round 2 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment).. D: Withheld (D, 2026-12-17).
+- Hero level (day front three-quarter, game renderer): production 2672 triangles in 5 draws, candidate 5700 in 5. Compressed model: production - KB, candidate 31 KB.
+- Claude's preliminary verdict: **Shortlisted for Codex**. Codex: Round 3 re-render for a second look (Codex 2026-12-18 had rejected it: tail suspended behind the seat, plate and hardware alignment).. D: Withheld (D, 2026-12-17).
 
 **Rejection report**
 
-- Visual: Round 2 (5beb76d, run 50319203996): the floating tail is gone. One seat unit runs from the tank to the tail tip over the subframe, and its own cast five split-spoke wheels with brake discs replace the thin toy wheels. It now reads as one sport bike against production's floating blob kit.
-- Known deficiency: The seat unit is a long, flat-sided slab; the tail looks heavy in the side view.
-- Known deficiency: About 3.5x production's hero triangles (9.5k against 2.7k).
+- Visual: Round 3 (bc48d70, run 50344205549): one seat unit from the tank to the tail tip (no floating tail), cast five split-spoke wheels with brake discs. It reads as one sport bike against production's floating blob kit.
+- Visual: Hero cost is 5,700 triangles against production's 2,672 (2.1x; was 3.5x).
+- Known deficiency: The seat unit is still long and flat-sided in the side view, though shallower than round 2.
 - Known deficiency: Little visible gain in the driving view.
-- Flag (automatic): draws 9458 triangles at the hero level, 3.54x production (2672)
+- Flag (automatic): draws 5700 triangles at the hero level, 2.13x production (2672)
 
-Next: Codex second look. Then a slimmer tail and a triangle cut.
+Next: Codex second look. A slimmer tail section is the remaining styling item.
 
 ### <a id="pr186-crafts-held-speedboat-surfline"></a>Surfline 24 (`speedboat`, pr186-crafts-held)
 
