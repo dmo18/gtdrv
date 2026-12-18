@@ -16,7 +16,7 @@
    "label": "pr206-commercial",
    "kind": "car",
    "branch": "claude/vehicle-v6-commercial-1797539158",
-   "ref": "12cc97e215ddf51614bb6211f762d186fb1b6425",
+   "ref": "55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e",
    "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
@@ -47,7 +47,7 @@
    "label": "pr186-bikes",
    "kind": "craft",
    "branch": "claude/project-thread-d3n5bw",
-   "ref": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
+   "ref": "5beb76dd01eeb9ba315f0b7589bff5d43ed26cb1",
    "source": "PR 186, Craft Lab V6 shortlisted motorcycles",
    "baseline": "the game's own code-built bikes (render/bikemesh.js)",
    "ids": [
