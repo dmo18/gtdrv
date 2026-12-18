@@ -526,6 +526,12 @@ summary and uploads `audio-lab` (report.md, JSON, logs, WAV samples).
 - Found and fixed: the talk station sat 5 dB over the music stations
   with peaks of 2.4 before the bus (trim 2.3, now 1.3: all seven stations
   now -13.5 to -16 dB RMS).
+- Codex review (0.58): `radio-talk.wav` had 20 full-scale samples (the
+  talk station peaked at 1.34 when rendered straight to a destination).
+  Every note is now scheduled at 0.6x (`RADIO_HEADROOM`, radioplayer.js)
+  and the station bus makes it up, so the level on air is unchanged; all
+  seven station renders peak at 0.44 to 0.81, and the soak fails on any
+  station peak of 0.89 or more or any full-scale sample in a sample WAV.
 - Engine loops drift (src/audio/wander.js): about +-0.5 % pitch and
   +-0.4 dB, smooth and seeded, so the 0.64 s loop never repeats exactly.
   A downshift off throttle now has a softer, lower clunk and, on the
