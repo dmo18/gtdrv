@@ -9,7 +9,9 @@ import { regionCity } from './regionfixture.js';
 import { createRoute, createRouter, createTracker } from '../src/core/route.js';
 import {
   createRoadRouteLayout, layoutRoadRoute, STEP, AHEAD, START, CHEVRON_EVERY, LIFT, MAX_MARKS, KIND_ARROW, KIND_DOT,
+  TURN_BACK, TURN_CLEAR_BACK, TURN_CLEAR_AHEAD, TURN_SHAPES, turnShape,
 } from '../src/core/roadroute.js';
+import { turnArrowTris } from '../src/render/routearrows.js';
 import { createRoadRoute, roadArrowsOn } from '../src/systems/roadroute.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
 
@@ -24,6 +26,10 @@ function lRoute() {
   }
   r.length = r.cum[r.n - 1];
   r.ok = true; r.rev = 1;
+  // its turn list (core/route.js): the right turn at the corner, then the arrival
+  Object.assign(r.turns[0], { kind: 'right', angle: Math.PI / 2, at: 200 });
+  Object.assign(r.turns[1], { kind: 'arrive', angle: 0, at: 400 });
+  r.turnCount = 2;
   return r;
 }
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -45,6 +51,54 @@ test('marks lie on the line every STEP m from START to AHEAD ahead, arrows every
     if (i > 0) assert.ok(Math.abs(Math.hypot(L.x[i] - L.x[i - 1], L.z[i] - L.z[i - 1]) - STEP) < 0.01 || s > 198, 'even spacing');
   }
   assert.ok(L.kind.slice(0, L.count).includes(KIND_ARROW));
+});
+
+test('a turn arrow lies in the lane TURN_BACK m before the corner, facing the way in, with the dots clear of it', () => {
+  const r = lRoute(), L = createRoadRouteLayout();
+  layoutRoadRoute(r, 120, 0, L, null, 0);
+  assert.equal(L.turnCount, 1, 'the right turn (the arrival gets none)');
+  assert.ok(Math.abs(L.tx[0] - (200 - TURN_BACK)) < 1e-3 && Math.abs(L.tz[0]) < 1e-3);
+  assert.ok(angDiff(L.tyaw[0], 0) < 1e-3, 'heading east, the way the car comes in');
+  assert.equal(TURN_SHAPES[L.tshape[0]], 'right');
+  assert.equal(L.tscale[0], 1);
+  const s0 = 200 - TURN_BACK;
+  for (let i = 0; i < L.count; i++) {
+    const s = L.x[i] + L.z[i];
+    assert.ok(s < s0 - TURN_CLEAR_BACK - 1e-3 || s > s0 + TURN_CLEAR_AHEAD + 1e-3, 'a dot at ' + s + ' under the turn arrow');
+  }
+  // shown from far off (grown in), kept until the car is over it, gone once passed
+  layoutRoadRoute(r, s0 - AHEAD + 5, 0, L, null, 0);
+  assert.equal(L.turnCount, 1);
+  assert.ok(L.tscale[0] < 0.3);
+  layoutRoadRoute(r, s0 - 3, 0, L, null, 0);
+  assert.equal(L.turnCount, 1, 'still there 3 m ahead (under the hood is fine)');
+  layoutRoadRoute(r, s0 + 2, 0, L, null, 1);
+  assert.equal(L.turnCount, 0);
+});
+
+test('turn shapes: each kind has one, left mirrors right, every triangle faces up', () => {
+  assert.equal(TURN_SHAPES[turnShape('left', -1.5)], 'left');
+  assert.equal(TURN_SHAPES[turnShape('sharp-right', 2.3)], 'sharp-right');
+  assert.equal(TURN_SHAPES[turnShape('uturn', -3.1)], 'uturn-left');
+  assert.equal(TURN_SHAPES[turnShape('exit', 0.3)], 'slight-right');
+  assert.equal(TURN_SHAPES[turnShape('merge', -0.3)], 'slight-left');
+  assert.equal(turnShape('arrive', 0), -1);
+  assert.equal(turnShape('depart', 0), -1);
+  for (const name of TURN_SHAPES) {
+    const t = turnArrowTris(name);
+    assert.ok(t.length >= 27 && t.length % 9 === 0, name);
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let k = 0; k < t.length; k += 9) {
+      const ny = (t[k + 5] - t[k + 2]) * (t[k + 6] - t[k]) - (t[k + 3] - t[k]) * (t[k + 8] - t[k + 2]);
+      assert.ok(ny > 0, name + ' triangle ' + k / 9 + ' faces down');
+      for (const j of [2, 5, 8]) { minZ = Math.min(minZ, t[k + j]); maxZ = Math.max(maxZ, t[k + j]); }
+    }
+    const right = name.endsWith('right');
+    // the arm reaches out the turn's way (+z right), the stem stays narrow the other way
+    if (right) assert.ok(maxZ > 1.5 && minZ > -0.6, name + ' ' + minZ + ' ' + maxZ);
+    else assert.ok(minZ < -1.5 && maxZ < 0.6, name + ' ' + minZ + ' ' + maxZ);
+    if (!name.startsWith('uturn')) assert.ok(Math.max(Math.abs(minZ), Math.abs(maxZ)) < 2.4, name + ' stays near its lane');
+  }
 });
 
 test('arrows point along the route and turn with it (heading 0 is +x, the right turn is +z)', () => {
@@ -93,28 +147,57 @@ test('a re-route lays out again; no route clears it; the height comes from the g
   assert.equal(layoutRoadRoute(r, 0, 0, L, null), false, 'already empty');
 });
 
-test('laying out allocates nothing (phone garbage budget)', { skip: typeof global.gc !== 'function' && 'run node with --expose-gc for the heap check' }, () => {
-  const r = lRoute(), L = createRoadRouteLayout();
-  // The loop itself boxes its numbers: measured against the same loop calling a no-op.
+// Measured in a worker of its own: in this file the layout is also called with other routes and
+// ground functions, and a "wrong map" deopt there could leave it unoptimized during the measure
+// (boxed numbers), which the game, with one route and one ground, never sees.
+const HEAP_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+const v8 = require('node:v8');
+(async () => {
+  const { createRoadRouteLayout, layoutRoadRoute } = await import(workerData.core);
+  const { createRoute } = await import(workerData.route);
+  const r = createRoute(64, 4);
+  const pts = [[0, 0], [100, 0], [200, 0], [200, 100], [200, 200]];
+  r.n = pts.length;
+  for (let i = 0; i < r.n; i++) { r.x[i] = pts[i][0]; r.z[i] = pts[i][1]; r.cum[i] = i ? r.cum[i - 1] + 100 : 0; }
+  r.ok = true; r.rev = 1;
+  Object.assign(r.turns[0], { kind: 'right', angle: Math.PI / 2, at: 200 });
+  Object.assign(r.turns[1], { kind: 'arrive', angle: 0, at: 400 });
+  r.turnCount = 2;
+  const L = createRoadRouteLayout();
+  const ground = (x) => (x > 50 ? 0.15 : 0);
   const A = new Float64Array(200);
   for (let k = 0; k < 200; k++) A[k] = k * 1.7;
   const grew = (f) => {
     for (let k = 0; k < 30000; k++) f(A[k % 200]);
     global.gc();
-    const before = process.memoryUsage().heapUsed;
+    const before = v8.getHeapStatistics().used_heap_size;
     for (let k = 0; k < 100000; k++) f(A[k % 200]);
-    return process.memoryUsage().heapUsed - before;
+    return v8.getHeapStatistics().used_heap_size - before;
   };
-  // Under a loaded runner (the CI suite) the two loops differ by GC timing alone, up to about
-  // 600 KB; the smallest object kept per mark would be 16 bytes x 40 marks x 100,000 = 64 MB, and
-  // one per layout 1.6 MB. So: the best of three trials under 1 MB (under 10 bytes a layout).
-  let worst = Infinity, base = 0, lay = 0;
-  for (let t = 0; t < 3 && worst >= 1e6; t++) {
+  // The two loops differ by GC timing alone by up to a few hundred KB: the best of three trials.
+  let base = 0, lay = 0, best = Infinity;
+  for (let t = 0; t < 3 && best >= 1e6; t++) {
     base = grew((a) => a);
-    lay = grew((a) => layoutRoadRoute(r, a, 0, L, null));
-    worst = Math.min(worst, lay - base);
+    lay = grew((a) => layoutRoadRoute(r, a, 0, L, ground, 0));
+    best = Math.min(best, lay - base);
   }
-  assert.ok(worst < 1e6, 'heap grew ' + lay + ' over 100,000 layouts, a no-op loop ' + base);
+  parentPort.postMessage({ base, lay, best });
+})();
+`;
+
+test('laying out allocates nothing (phone garbage budget)', { skip: typeof global.gc !== 'function' && 'run node with --expose-gc for the heap check' }, async () => {
+  const { Worker } = await import('node:worker_threads');
+  const core = new URL('../src/core/roadroute.js', import.meta.url).href;
+  const route = new URL('../src/core/route.js', import.meta.url).href;
+  const res = await new Promise((resolve, reject) => {
+    const w = new Worker(HEAP_WORKER, { eval: true, workerData: { core, route } });
+    w.once('message', resolve);
+    w.once('error', reject);
+  });
+  // 100,000 layouts of about 40 marks: one object kept per mark would be 64 MB, one per layout 1.6 MB:
+  // under 1 MB (10 bytes a layout) is none, with room for GC timing on a loaded runner.
+  assert.ok(res.best < 1e6, 'heap grew ' + res.lay + ' over 100,000 layouts, a no-op loop ' + res.base);
 });
 
 test('the setting: on unless switched off, kept through a save only as a real boolean', () => {
@@ -162,6 +245,17 @@ test('on a real South Beach route: shown only in a car with a route and the sett
     assert.ok(best < 0.05, 'mark ' + i + ' is ' + best + ' m off the route');
     assert.ok(Lr.y[i] > -0.5 && Lr.y[i] < 20);
   }
+  // driving along the route: a turn arrow shows ahead of each turn, at the route's turn kinds
+  let sawTurn = 0;
+  for (let along = 0; along < R.cum[R.n - 1] - 30; along += 2) {
+    tracker.along = along;
+    while (tracker.turn < R.turnCount - 1 && R.turns[tracker.turn].at < along - 5) tracker.turn++;
+    sys.render();
+    if (sys.view.stats.turns > 0) sawTurn++;
+    assert.equal(sys.view.turns.visible, sys.view.stats.turns > 0);
+  }
+  const turnsOnRoute = R.turns.slice(0, R.turnCount).filter((t) => turnShape(t.kind, t.angle) >= 0).length;
+  assert.ok(turnsOnRoute === 0 || sawTurn > 0, turnsOnRoute + ' turns, arrows in ' + sawTurn + ' layouts');
   // on foot: hidden
   player.mode = 'foot';
   sys.render();
