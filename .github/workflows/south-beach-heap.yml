@@ -159,7 +159,7 @@ jobs:
     # the caches warm, run 49799751825). Only when asked for by name.
     if: contains(format(',{0},', inputs.suites), ',late,')
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 300 # a 7200 s soak is about 215 min on the runner (late run 50219216455 reached 6974 s at 210)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -229,6 +229,10 @@ jobs:
       - name: Retainers, 300 to 3000 s
         if: always()
         run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 300 3000
+      - name: Net growth by object shape, 300 to 3000 s
+        if: always()
+        continue-on-error: true
+        run: node --max-old-space-size=12000 scripts/play-lab/heap-shapes.mjs heap-results 300 3000
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -237,13 +241,20 @@ jobs:
             heap-results/*.json
             heap-results/soak.log
           retention-days: 14
+      # The two snapshots, for retaining paths the summaries do not show.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: early-heap-snapshots
+          path: heap-results/*.heapsnapshot
+          retention-days: 7
   alloc:
     # Where the memory alive at 7200 s that was allocated after 3000 s comes
     # from, by call site (sampling heap profiler; the GC'd heap growth is
     # logged as in the other soaks). Only when asked for by name.
     if: contains(format(',{0},', inputs.suites), ',alloc,')
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 300 # a 7200 s soak is about 215 min on the runner (late run 50219216455 reached 6974 s at 210)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -324,7 +335,7 @@ jobs:
     # limits (core/tiers.js) and two alternatives. Only when asked for by name.
     if: contains(format(',{0},', inputs.suites), ',caches,')
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300 # a 7200 s soak is about 215 min on the runner (late run 50219216455 reached 6974 s at 210)
     strategy:
       fail-fast: false
       matrix:

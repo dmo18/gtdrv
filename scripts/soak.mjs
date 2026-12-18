@@ -8,7 +8,7 @@
 // step or a draw (printed with its stack from an unminified build).
 // usage: node scripts/soak.mjs [simSeconds=600] [drawEvery=12]
 import { createRequire } from 'node:module';
-import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildGame, serve } from './build.mjs';
 
@@ -127,6 +127,19 @@ await page.evaluate((drawEvery) => {
 }, drawEvery);
 
 const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
+// A progress line every 5 wall minutes, with the finish projected from the
+// pace so far, so a run heading past its job's time limit shows it early
+// (and the line goes to the job summary too when there is one).
+let beatAt = 0;
+function heartbeat(simT) {
+  const wall = (Date.now() - t0) / 1000;
+  if (wall < beatAt) return;
+  beatAt = wall + 300;
+  const eta = simT > 0 ? (wall * simSeconds) / simT : NaN;
+  const line = `soak heartbeat: sim ${simT.toFixed(0)} of ${simSeconds} s after ${(wall / 60).toFixed(0)} min wall, projected finish ${(eta / 60).toFixed(0)} min`;
+  log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) { try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`); } catch { /* summary is optional */ } }
+}
 const run = (n) => page.evaluate((n) => window.__soakRun(n), n);
 const act = (label, fn, arg) => page.evaluate(([label, fn, arg]) => window.__soakTry(label, () => new Function('g', 'arg', fn)(window.__rw, arg)), [label, `return (${fn.toString()})(g, arg);`, arg ?? null]);
 
@@ -530,6 +543,7 @@ while (simDone < simSeconds) {
   if (bad.length) errors.push('meshes without a material: ' + bad.join(', '));
   const errs = await page.evaluate(() => window.__soakErr.length + window.__rw.errors.count);
   log(`leg ${leg} (${what}) sim ${s.t.toFixed(0)} s, ${s.vehicles} vehicles, ${s.mode}, ${errs} caught, ${errors.length} page errors`);
+  heartbeat(s.t);
   leg++;
 }
 if (allocOn) await writeAllocProfile();

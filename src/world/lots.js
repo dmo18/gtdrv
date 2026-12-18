@@ -2454,7 +2454,10 @@ export function bayAt(f, s, out) {
 // arrays, so a lot is dressed once whichever asks first. The arrays are
 // shared: callers must not change them. Emptied when the city's lot list
 // or garages are replaced (the dressing depends on both).
-export const DRESS_CACHE_MAX = 4096;
+// 1536 (4096 before, campaign 3 Agent 9): about 4.5 KB a dressed lot, and the
+// cache filled for the first 20 minutes of play (heap snapshots, 300 to
+// 6000 s); 1536 lots and 10000 lot shapes was the cache soak's lowest row.
+export const DRESS_CACHE_MAX = 1536;
 const dressCaches = new WeakMap();
 // Takes out of a dressed lot's features those in the ground a landmark
 // keeps clear for a walkable surface (world/landmarkshapes.js: a stair

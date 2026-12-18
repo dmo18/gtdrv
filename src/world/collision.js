@@ -1318,7 +1318,11 @@ export const LOT_SHAPE_REACH = 6;
 // a broken prop is kept (the break and its return belong to that shape).
 // Tools and tests that hold shapes across a whole sweep keep every lot
 // (the default).
-export const LOT_KEEP_SHAPES = 12000;
+// 10000 (campaign 3, Agent 9), with 1536 dressed lots (world/lots.js
+// DRESS_CACHE_MAX): the lowest two-hour growth of the cache soak's rows
+// (low-mid, at Low graphics: +12.67%, run 50196725050). Heap snapshots from
+// 300 to 6000 s show the caches filling for the first 20 minutes, then flat.
+export const LOT_KEEP_SHAPES = 10000;
 export const LOT_KEEP_R = 900;
 
 // The shape objects of the collision world, made without a grid: the
