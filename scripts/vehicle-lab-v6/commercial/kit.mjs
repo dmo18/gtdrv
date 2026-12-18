@@ -125,7 +125,8 @@ export const archCut = (rocker, arches) => (x) => {
 // Side-profile slab: a panel swept along x between bot(x) and top(x), across
 // z0..z1, with rounded top edges (radius r). Bottom faces (wheel-arch tops,
 // sills) take `under`. caps: [rear, front] end faces.
-export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, caps = [true, true]) {
+// open: x ranges where the flat top face is left out (a windshield opening, glass added by the caller).
+export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, caps = [true, true], open = []) {
   const sec = (x) => {
     const b = bot(x), t = top(x), rr = Math.min(r, (t - b) / 2, (z1 - z0) / 2), pts = [];
     pts.push([[z0, b], [-1, 0], [z0, t - rr], [-1, 0]]);
@@ -155,6 +156,7 @@ export function slab(part, xs, bot, top, z0, z1, r, cls, color, under = color, c
     const S1 = sec(xs[i + 1]);
     for (let k = 0; k < S0.length; k++) {
       const [a, na, b, nb] = S0[k], [c, nc, d, nd] = S1[k];
+      if (k === 4 && open.some(([o0, o1]) => xs[i] >= o0 - 1e-6 && xs[i + 1] <= o1 + 1e-6)) continue;
       const col = k === S0.length - 1 ? under : color, cl = k === S0.length - 1 ? 2 : cls;
       const A = P3(xs[i], a), B = P3(xs[i], b), C = P3(xs[i + 1], d), D = P3(xs[i + 1], c);
       const x0 = xs[i], x1 = xs[i + 1];

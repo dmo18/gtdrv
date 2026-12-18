@@ -37,22 +37,23 @@ export function makeVan(V) {
   for (let x = W.x1 - 0.3; x < W.x0 + 0.25; x += 0.06) xs.push(x);
   for (let x = W.x0 + 0.25; x < xn; x += 0.12) xs.push(x);
   const XS = [...new Set(xs.map((x) => Math.round(x * 1e4) / 1e4))].filter((x) => x >= xR && x <= xn).sort((a, b) => a - b);
-  slab(B, XS, archCut(rocker, arches), top, -hw, hw, r, CLS.PAINT, PAINT, LINER);
-  // ---- windshield: glass strip following the shell, black gasket under it ----
   const wsX = XS.filter((x) => top(x) < V.glassTop && top(x) > W.y0 + 0.05 && x < W.x0);
+  // The windshield is an opening in the shell, so the cab interior shows through the glass.
+  slab(B, XS, archCut(rocker, arches), top, -hw, hw, r, CLS.PAINT, PAINT, LINER, [true, true], [[wsX[0], wsX[wsX.length - 1]]]);
+  // ---- windshield: glass strip following the shell, black gasket under it ----
   const wz = hw - r - 0.03, lift = (x, d) => {
     const e = 0.01, sl = (top(x + e) - top(x - e)) / (2 * e), l = Math.hypot(sl, 1);
     return [x - (sl / l) * d, top(x) + d / l, sl];
   };
   for (let i = 0; i < wsX.length - 1; i++) {
-    const [xa, ya, sa] = lift(wsX[i], 0.006), [xb, yb] = lift(wsX[i + 1], 0.006), n = [-sa, 1, 0];
+    const [xa, ya, sa] = lift(wsX[i], 0.006), [xb, yb] = lift(wsX[i + 1], 0.006), ln = Math.hypot(sa, 1), n = [-sa / ln, 1 / ln, 0];
     // Split across z so the centre line has glass vertices (the cockpit finds the windshield there).
     for (let c = 0; c < 4; c++) {
       const z0 = -wz + (2 * wz * c) / 4, z1 = -wz + (2 * wz * (c + 1)) / 4;
       quad(G, [xa, ya, z0], [xa, ya, z1], [xb, yb, z1], [xb, yb, z0], n, CLS.GLASS, GLASS);
     }
     const [xc, yc] = lift(wsX[i], 0.003), [xd, yd] = lift(wsX[i + 1], 0.003);
-    quad(B, [xc, yc, -wz - 0.04], [xc, yc, wz + 0.04], [xd, yd, wz + 0.04], [xd, yd, -wz - 0.04], n, CLS.TRIM, BLACK);
+    for (const sz of [1, -1]) quad(B, [xc, yc, sz * (wz - 0.01)], [xc, yc, sz * (wz + 0.04)], [xd, yd, sz * (wz + 0.04)], [xd, yd, sz * (wz - 0.01)], n, CLS.TRIM, BLACK); // gasket edges
   }
   {
     const x0 = wsX[0] - 0.04, x1 = wsX[wsX.length - 1] + 0.05;
