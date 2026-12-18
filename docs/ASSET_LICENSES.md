@@ -30,6 +30,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/causeway-xl.gen.js | Causeway XL mesh | scripts/asset-lab/vehicles/causeway-xl.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/models/hero-head.gen.js | Hero head mesh (lab, off by default) | scripts/blender/hero_head.py | Palmjacked team | Original | 2026-12-18 |
 | src/render/models/tradewind.gen.js | Tradewind mesh | scripts/asset-lab/vehicles/tradewind.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/baywood-grand.gen.js | Baywood Grand mesh | scripts/asset-lab/vehicles/baywood-grand.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/keyrunner.gen.js | Keyrunner mesh | scripts/asset-lab/vehicles/keyrunner.json | Palmjacked team | Original | 2026-12-14 |
