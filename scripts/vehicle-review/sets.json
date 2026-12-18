@@ -2,6 +2,18 @@
  "_about": "Candidate sets the Vehicle review workflow packages, in render order (one job at a time). label: folder on the vehicle-review branch. branch: source branch; ref: the exact generator commit checked out (pin it; update when the owner of the branch pushes a new round). kind: car (V6 designs) or craft (Craft Lab V6 designs). ids: design ids; a prebuilt packed model is 'model@spec=path' (prebuild: command run first). baseline: what the left side shows. Keep older sets only under a 'history-' label so obsolete designs never read as current candidates.",
  "sets": [
   {
+   "label": "pr209-integrated",
+   "kind": "car",
+   "branch": "claude/project-thread-2b6qn4",
+   "ref": "637ff9866d4307fa0cf0dbf703cc9cf937a4f261",
+   "production": "0cf654c8e95a3efab4b1f61642ced906c0117ad3",
+   "source": "PR 209, Blender kit Stockman integrated in the game tree (levels, cockpit eye, collision width, paint) for D's --approved sign-off",
+   "baseline": "production stockman at 0cf654c (merge base with the integration branch)",
+   "ids": [
+    "stockman@truck=src/render/models/stockman.gen.js#eeeeec"
+   ]
+  },
+  {
    "label": "pr209-blender-kit",
    "kind": "car",
    "branch": "claude/project-thread-2b6qn4",

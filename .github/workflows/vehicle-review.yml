@@ -78,10 +78,13 @@ jobs:
         env:
           REVIEW_REF: ${{ matrix.set.branch || matrix.set.ref }}
           PREBUILD: ${{ matrix.set.prebuild }}
+          PRODUCTION: ${{ matrix.set.production }}
         run: |
           export REVIEW_SHA=$(git rev-parse HEAD)
           if [ -n "$PREBUILD" ]; then bash -c "$PREBUILD"; fi
-          node scripts/vehicle-review/package.mjs --kind "${{ matrix.set.kind }}" --ids "${{ join(matrix.set.ids, ',') }}" --label "${{ matrix.set.label }}"
+          EXTRA=()
+          if [ -n "$PRODUCTION" ]; then git fetch --depth 1 origin "$PRODUCTION" && EXTRA=(--production-ref "$PRODUCTION"); fi
+          node scripts/vehicle-review/package.mjs --kind "${{ matrix.set.kind }}" --ids "${{ join(matrix.set.ids, ',') }}" --label "${{ matrix.set.label }}" "${EXTRA[@]}"
       - id: full
         uses: actions/upload-artifact@v4
         with:
