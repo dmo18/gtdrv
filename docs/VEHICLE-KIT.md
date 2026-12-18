@@ -101,12 +101,16 @@ Adopt one platform with category templates, split by what each method is good at
   without an existing approval image under `docs/approvals/`. Only after
   Codex review and D's approval.
 
-## Integrated candidate (look approved by D 2026-12-18, swap pending)
+## Integrated and promoted (approved by D 2026-12-18)
 The production files are swapped on this branch so the review thread can
 render the integrated, matched comparison. It is not promoted: the test
 `a kit Stockman in production carries D's approval image` stays red until
 `promote.mjs stockman --approved docs/approvals/<image>` rewrites the header,
 so the branch cannot merge without the sign-off.
+D approved the matched sheet of 637ff98 for production on 2026-12-18; it is
+stored as `docs/approvals/stockman-integrated-637ff98.jpg` and promote.mjs
+ran with it (geometry unchanged from 637ff98). Only the Stockman is approved;
+the kit van and sedan hybrid stay in the lab.
 - Model: `src/render/models/stockman.gen.js` = kit build (27,529 tris,
   372 KB packed). Box skin is PAINT (white truck paint, like production).
 - Fit fixes for the spec tests: tow hooks end at x 3.80 (length 7.68), cab
