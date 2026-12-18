@@ -1,4 +1,231 @@
 {
  "_about": "Hand-written review state for docs/VEHICLE_REVIEW.md (scripts/vehicle-review/index.mjs). Key: <package label>/<design id>. claude: pending | reject | hold | shortlist. reasons: why Claude rejected or held it (visual). deficiencies: known visual deficiencies. codex: Codex review status. owner: D's approval status. next: the engineering it needs.",
- "verdicts": {}
+ "verdicts": {
+  "pr209-blender-kit/stockman": {
+   "claude": "shortlist",
+   "reasons": [
+    "Clearly better built than production in every matched view: a conventional hood and cab, a commercial grille and heavy bumper, visible chassis rails and fuel tank, a rear underride bumper with reflectors, hinged rear doors and real commercial wheels. Production reads as a rounded van cab glued to a plain box."
+   ],
+   "deficiencies": [
+    "The box sides are flat panels with plain posts; no side markers or logo panel.",
+    "The hood and fenders are faceted and blocky in the close three-quarter views.",
+    "White box paint reads dark navy on the shaded sides in day gameplay (production does the same: a game paint and reflection issue, not this model).",
+    "2.59 m wide against production 2.42 m (+7%); the collision box follows production.",
+    "40.4k triangles drawn at the hero level against 35.7k for production (+13%)."
+   ],
+   "codex": "Pending: shortlisted for Codex",
+   "owner": "Withheld (D, 2026-12-17); not requested",
+   "next": "Codex review. Before any promotion the procedural middle and far levels and the cockpit eye (FLEET_STYLES.truck) must match the kit's cab position (PR 209 notes)."
+  },
+  "pr206-commercial/cartway": {
+   "claude": "shortlist",
+   "reasons": [
+    "In gameplay it reads as a real full-size panel van: upright cab-forward nose, sliding side door with its track, twin rear doors with glass and hinges, tall pillar lamps and steel wheels. Production looks like a stretched rounded sedan with no doors or lamps worth the name.",
+    "About a third of production's triangles at the hero level (10.2k against 31.2k)."
+   ],
+   "deficiencies": [
+    "In the neutral studio the flat glossy side panels mirror the showroom softbox as large white streaks (production shows the same effect less strongly); check panel normals and gloss before promotion.",
+    "The grille and bumper are plain dark blocks.",
+    "2.35 m wide against production 2.06 m (+14%); the collision box follows production."
+   ],
+   "codex": "Pending: shortlisted for Codex",
+   "owner": "Withheld (D, 2026-12-17); not requested",
+   "next": "Codex review; panel shading in the studio."
+  },
+  "pr206-commercial/fieldhand": {
+   "claude": "hold",
+   "reasons": [
+    "Better built than production (real bed with inner walls, tailgate, steps, frame), but the cab and greenhouse still read boxy and dated, so overall the pickup is about even with production. Kept in the lab, agreeing with the commercial thread."
+   ],
+   "deficiencies": [
+    "Flat slab cab sides and a square greenhouse.",
+    "Flat glossy panels mirror the showroom softbox as white patches in the studio.",
+    "Wider than production (about +12%); the collision box follows production."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Body styling round on the cab (commercial thread)."
+  },
+  "pr206-commercial/ironbark": {
+   "claude": "hold",
+   "reasons": [
+    "Better built than production (real bed with inner walls, tailgate, steps, frame), but the cab and greenhouse still read boxy and dated, so overall the crew cab is about even with production. Kept in the lab, agreeing with the commercial thread."
+   ],
+   "deficiencies": [
+    "Flat slab cab sides and a square greenhouse.",
+    "Flat glossy panels mirror the showroom softbox as white patches in the studio.",
+    "Wider than production (about +12%); the collision box follows production."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Body styling round on the cab (commercial thread)."
+  },
+  "pr203-passenger/brigham": {
+   "claude": "hold",
+   "reasons": [
+    "Cleaner and more modern than production, which has a dated boxy grille and slab sides, and the wrapped tail lamp bar and rear bumper are a real gain. But the nose is a flat slab with a plain light bar, the sides have no shoulder or character line, and the front three-quarter still reads unpolished. Marginally better is not enough for owner review: it needs one more styling round. It is the closest of the passenger cars, and the passenger thread shortlisted it."
+   ],
+   "deficiencies": [
+    "Flat slab hood and nose with a plain light bar and no grille detail.",
+    "Featureless door sides and a flat roof panel.",
+    "Production wheel design kept.",
+    "One studio shot stalled on the runner (studio-fq production); re-rendered in the next run."
+   ],
+   "codex": "Not sent (Codex may still look: the passenger thread rated it shortlist)",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Fascia and shoulder detail, then re-render."
+  },
+  "pr203-passenger/kestrel": {
+   "claude": "reject",
+   "reasons": [
+    "Production has more character (shape, intakes, rear detail); the candidate reads as a generic wedge."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/redtail": {
+   "claude": "reject",
+   "reasons": [
+    "Production reads more like a muscle car; the candidate is a plainer wedge with small lamps."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/avenel": {
+   "claude": "hold",
+   "reasons": [
+    "Better than round 1, but the rear still reads coupe-like for a midsize sedan."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/marlow": {
+   "claude": "hold",
+   "reasons": [
+    "About equal to production."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/keyrunner": {
+   "claude": "reject",
+   "reasons": [
+    "The asset-lab production model is more detailed (lamps, intakes, diffuser)."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/ember-428": {
+   "claude": "reject",
+   "reasons": [
+    "The asset-lab production model is more detailed and more muscular."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr203-passenger/voltline-gt": {
+   "claude": "reject",
+   "reasons": [
+    "The asset-lab production model is more detailed (rear lamps, diffuser, haunches)."
+   ],
+   "deficiencies": [
+    "Category gates pass; the shortfall is styling, not geometry."
+   ],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Passenger thread styling rounds."
+  },
+  "pr186-bikes/streetbike-tern": {
+   "claude": "shortlist",
+   "reasons": [
+    "Reads as a real roadster: finned twin engine, round chrome headlamp, forks, twin shocks, tank and seat shapes. Production is a blob kit with a white slab where the engine should be."
+   ],
+   "deficiencies": [
+    "Reuses the game's thin bike wheels.",
+    "About 4x production's near triangles (10.5k against 2.5k).",
+    "In the driving view the bike is small; detail shows only up close."
+   ],
+   "codex": "Pending: shortlisted for Codex",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Codex review."
+  },
+  "pr186-bikes/sportbike-merlin": {
+   "claude": "shortlist",
+   "reasons": [
+    "A full fairing and wedge tail make it read as a sport bike; production is a rounded blob kit."
+   ],
+   "deficiencies": [
+    "Reuses the game's thin bike wheels.",
+    "The belly shows a little frame.",
+    "6.6k triangles against 2.7k."
+   ],
+   "codex": "Pending: shortlisted for Codex",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Codex review."
+  },
+  "pr186-crafts-held/speedboat-surfline": {
+   "claude": "hold",
+   "reasons": [
+    "About equal to the game's own craft in the matched views (agrees with the craft thread)."
+   ],
+   "deficiencies": [],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Craft thread."
+  },
+  "pr186-crafts-held/jetski-wakedart": {
+   "claude": "hold",
+   "reasons": [
+    "About equal to the game's own craft in the matched views (agrees with the craft thread)."
+   ],
+   "deficiencies": [],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Craft thread."
+  },
+  "pr186-crafts-held/heli-gator": {
+   "claude": "hold",
+   "reasons": [
+    "About equal to the game's own craft in the matched views (agrees with the craft thread)."
+   ],
+   "deficiencies": [],
+   "codex": "Not sent",
+   "owner": "Withheld (D, 2026-12-17)",
+   "next": "Craft thread."
+  },
+  "alt-baywood-ao/baywood-grand": {
+   "claude": "hold",
+   "reasons": [
+    "Blender-baked occlusion on the approved Baywood Grand surface: about even with production in gameplay light; no clear gain."
+   ],
+   "deficiencies": [],
+   "codex": "Not sent",
+   "owner": "Production model is already approved; hybrid not requested",
+   "next": "Kept as research evidence for the alternative-architecture thread."
+  }
+ }
 }
