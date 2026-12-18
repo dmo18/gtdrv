@@ -588,7 +588,7 @@ export function createEncounters(game, opts = {}) {
       else lateBad = true;
     });
   }
-  // Tip-Off: the phone's shutter reaches the story host (systems/phone.js); it is told here too.
+  // Tip-Off: photo mode's SNAP reaches the story host (systems/photomode.js); it is told here too.
   const storyHost = on ? game.story : null;
   if (storyHost && typeof storyHost.onPhoto === 'function') {
     const told = storyHost.onPhoto;
@@ -651,7 +651,7 @@ export function createEncounters(game, opts = {}) {
     offerNow() { director.wait = 0; },
     /** Drop the running encounter without a word. */
     cancel() { end('gone'); endLate('gone'); },
-    /** Tip-Off's photo, as the phone's shutter would (tests). */
+    /** Tip-Off's photo, as photo mode's SNAP would (tests). */
     photo() { onLatePhoto(); },
     fixedUpdate(dt) {
       if (!on || !sys.enabled || !game.player) return;

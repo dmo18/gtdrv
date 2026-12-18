@@ -89,6 +89,7 @@ import { createPhotoMode } from './systems/photomode.js';
 import { createReplaySystem } from './systems/replay.js';
 import { createHighlightSystem } from './systems/highlights.js';
 import { createObjective } from './systems/objective.js';
+import { createRoadRoute } from './systems/roadroute.js';
 import { createEffects } from './render/effects.js';
 import { createGraphics } from './render/graphics.js';
 import { wantsAntialias } from './render/adaptres.js';
@@ -942,6 +943,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createTutorial(game));
   game.addSystem(createIntroReelSystem(game, typeof document !== 'undefined' ? document : null)); // the guided start after Play (renders after the chase camera)
   game.objective = game.addSystem(createObjective(game, uiRoot));
+  game.roadRoute = game.addSystem(createRoadRoute(game)); // the GPS route drawn on the street (after the objective's tracker)
   yield { label: 'Lighting', pct: 90 };
   game.graphics = game.addSystem(createGraphics(game));
   game.effects = game.addSystem(createEffects(game));

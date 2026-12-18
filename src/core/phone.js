@@ -1,15 +1,13 @@
-// The in-game phone (docs/DESIGN_SB.md "D4"): the app list, the screen state
-// machine, the 12 hour clock and the rule for when the game waits behind the
-// phone. Pure logic, runs in node tests. No app opens a web address.
-
-export const APPS = [
-  { id: 'map', name: 'Map' },
-  { id: 'jobs', name: 'Jobs' },
-  { id: 'radio', name: 'Radio' },
-  { id: 'camera', name: 'Camera' },
-  { id: 'settings', name: 'Settings' },
-];
-export const APP_IDS = APPS.map((a) => a.id);
+// The Jobs panel (formerly the in-game phone, docs/DESIGN_SB.md "D4"): the
+// screen state machine, the 12 hour clock and the rule for when the game
+// waits behind the panel. Pure logic, runs in node tests. Nothing opens a
+// web address.
+//
+// Owner, 2026-12-18 ("why do you even need the phone menu"): the phone is
+// gone. Its jobs list (contacts, odd jobs, stores) opens from the pause
+// menu's Jobs tile; the saved photos open from PHOTOS in photo mode, which
+// also took over the photo hunts. Map, radio and settings live in MAP and
+// RADIO of the MORE fan and in the pause menu.
 
 // Slower than this (m/s) counts as stopped.
 export const STOP_SPEED = 0.5;
@@ -34,10 +32,11 @@ export function clock12(hour) {
   return h12 + ':' + (mm < 10 ? '0' : '') + mm + (pm ? ' PM' : ' AM');
 }
 
-// Screens: 'off' (in the pocket), 'home', one per app, and inside Camera the
-// 'gallery' and the 'viewer' of one photo.
+// Screens: 'off' (put away), 'home' (the jobs list), 'gallery' (the saved
+// photos) and 'viewer' (one photo). `from` is where the gallery was opened:
+// 'home', or 'off' (photo mode's PHOTOS), so back returns there.
 export function createPhoneState() {
-  return { screen: 'off', index: 0 };
+  return { screen: 'off', index: 0, from: 'off' };
 }
 
 export const isOpen = (s) => s.screen !== 'off';
@@ -54,41 +53,33 @@ export function closePhone(s) {
   return true;
 }
 
-/** From the home screen (or another app) into an app. False for an unknown id or a phone in the pocket. */
-export function openApp(s, id) {
-  if (s.screen === 'off' || !APP_IDS.includes(id)) return false;
-  s.screen = id;
-  return true;
-}
-
+/** The saved photos, from the jobs list or straight from photo mode (a closed panel). */
 export function openGallery(s) {
-  if (s.screen !== 'camera' && s.screen !== 'viewer') return false;
+  if (s.screen !== 'off' && s.screen !== 'home' && s.screen !== 'viewer') return false;
+  if (s.screen !== 'viewer') s.from = s.screen;
   s.screen = 'gallery';
   return true;
 }
 
 /** Shows photo `i` of `count`. */
 export function openViewer(s, i, count) {
-  if ((s.screen !== 'gallery' && s.screen !== 'viewer' && s.screen !== 'camera') || !(i >= 0 && i < count)) return false;
+  if ((s.screen !== 'gallery' && s.screen !== 'viewer') || !(i >= 0 && i < count)) return false;
   s.screen = 'viewer';
   s.index = i;
   return true;
 }
 
-/** One step back: viewer, gallery, camera, home, pocket. Returns the new screen. */
+/** One step back: viewer, gallery, where the gallery came from, put away. Returns the new screen. */
 export function back(s) {
   if (s.screen === 'viewer') s.screen = 'gallery';
-  else if (s.screen === 'gallery') s.screen = 'camera';
-  else if (s.screen === 'home') s.screen = 'off';
-  else if (s.screen !== 'off') s.screen = 'home';
+  else if (s.screen === 'gallery') s.screen = s.from === 'home' ? 'home' : 'off';
+  else s.screen = 'off';
   return s.screen;
 }
 
-/** The words in the phone's top bar. */
+/** The words in the panel's top bar. */
 export function titleOf(screen) {
-  if (screen === 'gallery' || screen === 'viewer') return 'Photos';
-  const a = APPS.find((x) => x.id === screen);
-  return a ? a.name : 'Phone';
+  return screen === 'gallery' || screen === 'viewer' ? 'Photos' : 'Jobs';
 }
 
 /**

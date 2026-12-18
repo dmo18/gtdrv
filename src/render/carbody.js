@@ -359,12 +359,13 @@ FLEET_STYLES.van = {
 // Box truck: a conventional medium-duty cab (range: the cab is lofted, the
 // box behind it is a rounded box), dual-look rear wheels under the box.
 FLEET_STYLES.truck = {
-  fleet: true, heavy: true, range: [0.095, 0.5], pF: 10, pR: 14, flare: 0.02, q: 5, lean: [0.08, 0.07, 0, 0],
-  top: [[0.095, 0.48], [0.29, 0.48], [0.36, 0.476], [0.43, 0.466], [0.47, 0.454], [0.49, 0.436], [0.5, 0.41]],
-  belt: [[0.095, 0.46], [0.29, 0.46], [0.36, 0.456], [0.43, 0.446], [0.47, 0.434], [0.49, 0.416], [0.5, 0.39]],
-  bottom: [[0.095, 0.2], [0.5, 0.19]],
-  gh: { xC: 0.1, xR0: 0.106, xR1: 0.248, xA: 0.305, roof: 0.78, base: 0.95, tumble: 0.05, crown: 0.012, rail: 0.2, hdr: 0.16, side: [0.13, 0.25], b: null, rear: true },
-  seams: [0.24, 0.1], hood: 0.31, boot: null, exhaust: null, box: { x0: -0.5, x1: 0.088, y0: 1.02, y1: 1 }, eyeDrop: 0.45, bumper: 'chrome',
+  // Cab layout of the construction-kit Stockman (scripts/blender-kit/truck-style.mjs).
+  fleet: true, heavy: true, range: [0.134, 0.5], pF: 10, pR: 14, flare: 0.02, q: 5, lean: [0.08, 0.07, 0, 0],
+  top: [[0.134, 0.48], [0.29, 0.48], [0.36, 0.476], [0.43, 0.466], [0.47, 0.454], [0.49, 0.436], [0.5, 0.41]],
+  belt: [[0.134, 0.46], [0.29, 0.46], [0.36, 0.456], [0.43, 0.446], [0.47, 0.434], [0.49, 0.416], [0.5, 0.39]],
+  bottom: [[0.134, 0.2], [0.5, 0.19]],
+  gh: { xC: 0.138, xR0: 0.145, xR1: 0.218, xA: 0.263, roof: 0.78, base: 0.95, tumble: 0.05, crown: 0.012, rail: 0.2, hdr: 0.16, side: [0.158, 0.245], b: null, rear: true },
+  seams: [0.249, 0.147], hood: 0.272, boot: null, exhaust: null, box: { x0: -0.5, x1: 0.124, y0: 1.02, y1: 1 }, eyeDrop: 0.45, bumper: 'chrome',
 };
 // Semi tractor: a long-nose day cab, chrome stacks, a fifth wheel on the
 // frame behind the cab, a tandem rear axle (the second one drawn only).

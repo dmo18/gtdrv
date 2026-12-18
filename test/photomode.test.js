@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ORBIT, FILTERS, createOrbit, dragOrbit, pinchOrbit, setHeight, setFov, orbitPose, filterById, matrixText, applyMatrix,
+  ORBIT, FILTERS, createOrbit, dragOrbit, pinchOrbit, setHeight, setFov, fovMinFor, orbitPose, filterById, matrixText, applyMatrix,
   nudgeHour, thumbSize, THUMB_W, THUMB_MAX_CHARS, pngName,
 } from '../src/core/photomode.js';
 import { createGallery, PHOTO_CAP, PHOTO_MAX_CHARS, PHOTO_BUDGET_CHARS, photoChars } from '../src/core/photo.js';
@@ -170,4 +170,35 @@ test('photo mode system: the pause key leaves it, a paused game stays paused, no
   assert.equal(pm.active, false, 'the menu coming up ends it');
   game.replay = { active: true };
   assert.equal(pm.open(), false);
+});
+
+// Owner 2026-12-18: the phone is gone. Photo mode took its camera: the zoom
+// reward, the photo hunt's hint and PHOTOS (the saved pictures).
+test('photo mode: the zoom reward narrows the field of view like the old 5x phone zoom', () => {
+  assert.equal(fovMinFor(3), ORBIT.fovMin);
+  assert.equal(fovMinFor(undefined), ORBIT.fovMin);
+  assert.equal(fovMinFor(5), 12);
+  const o = createOrbit(0);
+  setFov(o, 5);
+  assert.equal(o.fov, ORBIT.fovMin, 'without the reward: 20 degrees at the narrowest');
+  setFov(o, 5, fovMinFor(5));
+  assert.equal(o.fov, 12);
+  setFov(o, 5, 40);
+  assert.equal(o.fov, ORBIT.fovMin, 'a minimum never above the normal one');
+});
+
+test('photo mode system: a photo hunt hint while open, PHOTOS leaves for the saved pictures', () => {
+  const { game } = fakeGame();
+  let hintCalls = 0, opened = 0;
+  game.jobs = { viewHint: () => { hintCalls++; return 'Turn toward the Seashell'; }, onPhoto: () => '' };
+  game.phone = { gallery: createGallery(null), openPhotos: () => { opened++; return true; } };
+  const pm = createPhotoMode(game, null);
+  assert.equal(pm.photos(), false, 'only while open');
+  assert.ok(pm.open());
+  for (let i = 0; i < 30; i++) pm.always(1 / 60);
+  assert.equal(hintCalls, 0, 'no panel in node: nothing to say, no reading');
+  assert.equal(pm.photos(), true);
+  assert.equal(pm.active, false);
+  assert.equal(game.paused, false);
+  assert.equal(opened, 1);
 });

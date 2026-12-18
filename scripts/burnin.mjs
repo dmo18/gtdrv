@@ -1191,7 +1191,7 @@ function pageInstall(cfg) {
     if (!ph || !ph.open) return { skipped: 'no phone' };
     const ok = ph.open();
     B.pump(30);
-    try { if (ph.app) ph.app('radio'); } catch (e) { keep('phone', e); }
+    try { if (ph.app) ph.app('camera'); } catch (e) { keep('phone', e); }
     B.pump(40);
     ph.close();
     B.pump(20);

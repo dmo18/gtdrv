@@ -1,5 +1,5 @@
-// The car radio: which station is chosen. The RADIO button, the station
-// strip, the pause menu setting and the in-game phone all go through
+// The car radio: which station is chosen. RADIO in the MORE fan, the station
+// strip and the pause menu setting all go through
 // here: `game.radio.stations`, `game.radio.station`, `game.radio.track`,
 // `game.radio.setStation(id)`, `game.radio.cycle()`. The strip
 // (ui/radiostrip.js) shows the station and the track on air while a
@@ -11,6 +11,9 @@
 // core/radioseq.js. Logic here runs in node tests when `document` is missing.
 import { STATIONS, sanitizeStation, nextStation, stationInfo, canListen } from '../core/radio.js';
 import { createRadioStrip } from '../ui/radiostrip.js';
+
+// The strip's second line while the station's samples are still being made.
+export const TUNING = 'Tuning in…';
 
 export function createRadio(game, root) {
   const settings = () => (game.progress && game.progress.settings) || {};
@@ -90,6 +93,7 @@ export function createRadio(game, root) {
       const on = listening();
       if (station === 'off') line = '';
       else if (settings().music === false) line = 'Music is off in settings';
+      else if (game.audio && game.audio.radioReady === false) line = TUNING;
       else line = capText || sys.track || stationInfo(station).tag;
       if (strip) strip.set(on && station !== 'off', stationInfo(station).name, line, false);
     },

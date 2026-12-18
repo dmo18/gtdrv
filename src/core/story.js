@@ -412,7 +412,7 @@ export const propStands = (tier, turf) => turf < PROP_LEAVE[tier === 1 ? 1 : 0];
 //   look      { key, index? }   opens a paint, finish or wheel in Customize
 //   safehouse { house }         respawn, bays, wardrobe, hideout, map pin (world/safehouses.js)
 //   radio                       the talk station's headlines (owner decision 4)
-//   zoom      { zoom }          the phone camera zooms this far
+//   zoom      { zoom }          photo mode zooms this far (core/photomode.js fovMinFor)
 // `code` names a story paint code of core/custom.js ('varga', 'bigtide').
 export const REWARDS = {
   'safehouse-1': { kind: 'safehouse', house: 'room6' },
@@ -453,7 +453,7 @@ export const REWARDS = {
 // Where the result card says the thing is (3.3: "a car in the safehouse bay, a weapon in the hand").
 export const REWARD_WHERE = {
   weapon: 'in hand', car: 'in your bay', boat: 'at the pier', heli: 'on the pad', outfit: 'worn',
-  look: 'in Customize', safehouse: 'on the map', radio: 'on the radio', zoom: 'on the phone',
+  look: 'in Customize', safehouse: 'on the map', radio: 'on the radio', zoom: 'in photo mode',
 };
 // Safehouse 1 has one bay until A4 (Counting Night) is done; then three (3.3).
 export const ROOM6_BAYS = [1, 3];
@@ -490,5 +490,5 @@ export function grantedOfKind(st, kind, out = []) {
   return out;
 }
 
-/** The zoom the phone camera reaches: 5 with the reward, else 3. */
+/** The zoom photo mode reaches: 5 with the reward, else 3. */
 export const cameraZoom = (st) => (st && Array.isArray(st.granted) && st.granted.includes('camera-zoom') ? REWARDS['camera-zoom'].zoom : BASE_ZOOM);

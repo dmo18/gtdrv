@@ -15,7 +15,7 @@
 //   D4  five newsstand rings with Anchors in a car coming for you, then two
 //       stars to lose
 //
-// The phone's shutter reaches here through game.story.onPhoto (the content's
+// Photo mode's SNAP reaches here through game.story.onPhoto (the content's
 // photo hook) and the lens is the game camera, as for the photo hunt
 // (systems/jobs.js). The talk station's headlines (core/radio.js setNews)
 // are set from the story state here: after D2, every other DJ slot; after
@@ -162,9 +162,8 @@ export function createStoryChainD(game) {
     const fx = -e[8], fz = -e[10], len = Math.hypot(fx, fz);
     if (!(len > 1e-4)) return false;
     cam.x = e[12]; cam.z = e[14]; cam.fx = fx / len; cam.fz = fz / len;
-    const zoom = game.phone && game.phone.zoom > 0 ? game.phone.zoom : 1;
-    const half = Math.atan(Math.tan(((c.fov || 60) * Math.PI) / 360) * (c.aspect || 1.6));
-    cam.half = Math.atan(Math.tan(half) / Math.max(1, zoom));
+    // photo mode's field of view is the zoom (the phone camera's crop zoom is gone)
+    cam.half = Math.atan(Math.tan(((c.fov || 60) * Math.PI) / 360) * (c.aspect || 1.6));
     return true;
   }
   // The photo rule: in the frame of the lens and not behind a building, and

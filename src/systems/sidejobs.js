@@ -10,7 +10,7 @@
 //                and with more escorts; ram each to a stop inside 60 s.
 // Both start by tapping the vehicle's EXTRA button (the context button a
 // service vehicle already has; offered only while stopped in the right car)
-// or START on the phone's Odd jobs rows. No menu, no new button. Each
+// or START on the Jobs panel's Odd jobs rows (pause menu, Jobs). No menu, no new button. Each
 // ladder's level best is saved in progress.story.side (core/story.js).
 // While one runs, the street encounters are held off (their `enabled`).
 //

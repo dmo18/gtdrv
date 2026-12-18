@@ -1989,6 +1989,11 @@ export function createAudio(game) {
     get radioTrack() {
       return radioPlayer ? radioPlayer.track : '';
     },
+    // False while the station samples are still being made (a chosen
+    // station is silent until then): the radio strip says "Tuning in".
+    get radioReady() {
+      return !!(radioPlayer && radioPlayer.ready);
+    },
     // Phone check: play the police siren as if a car were 20 m away.
     testSiren(on) {
       sirenTest = !!on;

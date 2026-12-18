@@ -7,12 +7,13 @@
 // SNAP: the frame as drawn (no HUD), through the look, saved as a PNG file
 // (ui/fileout.js: the gallery in the app, downloads in a browser; nothing
 // leaves the device unless the player shares it) and a
-// small JPEG of it kept in the phone's gallery (core/photo.js, inside its
-// limits). Nothing here changes the game: the clock comes back, the world
+// small JPEG of it kept in PHOTOS (core/photo.js, inside its limits). The
+// photo hunts and story photo stages are shot here (the phone's camera, gone
+// since 2026-12-18): SNAP tells them what the lens saw. Nothing here changes the game: the clock comes back, the world
 // was never stepped. The panel is guarded: without a document or a renderer
 // the camera rules still run (node tests).
 import {
-  createOrbit, dragOrbit, pinchOrbit, setHeight, setFov, orbitPose, filterById, applyMatrix, nudgeHour,
+  createOrbit, dragOrbit, pinchOrbit, setHeight, setFov, fovMinFor, orbitPose, filterById, applyMatrix, nudgeHour,
   thumbSize, THUMB_QUALITY, THUMB_MAX_CHARS, pngName,
 } from '../core/photomode.js';
 import { createGallery } from '../core/photo.js';
@@ -36,7 +37,8 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
     hide: (on) => { if (ui) ui.setHidden(on); },
     filter: (id) => sys.setFilter(id),
     height: (v) => setHeight(orbit, v),
-    fov: (v) => setFov(orbit, v),
+    fov: (v) => setFov(orbit, v, fovMin()),
+    photos: () => sys.photos(),
     hour: (d) => sys.nudge(d),
     snap: () => sys.snap(),
     share: () => sys.share(),
@@ -47,6 +49,9 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
   createPhotoButton(doc, doc && doc.querySelector ? doc.querySelector('#ui .rw-hud') : null, () => {
     if (game.input && game.input.press) { game.input.press('photo'); setTimeout(() => game.input.release('photo'), 60); }
   });
+  const fovMin = () => fovMinFor(game.rewards && game.rewards.zoomMax ? game.rewards.zoomMax() : 3);
+  let hintAge = 0; // calls until a photo hunt's hint may be said again
+  let lastHint = '';
   const canvas = () => (game.renderer && game.renderer.domElement) || null;
   const uiLayer = () => (doc && doc.getElementById ? doc.getElementById('ui') : null);
   const galleryOf = () => {
@@ -105,6 +110,7 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       filterId = 'none';
       if (ui) {
         ui.setFilter('none', filterById('none').matrix);
+        ui.setFovMin(fovMin());
         ui.setSliders(orbit.height, orbit.fov);
         ui.setClock(clockText());
         ui.show(true);
@@ -196,9 +202,14 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       };
       if (full.toBlob) full.toBlob((b) => done(b), 'image/png');
       else done(null);
+      // A photo hunt (systems/jobs.js) and a story photo stage are told what the lens saw
+      // (the camera as drawn for this picture; its field of view is the zoom).
+      const hunt = game.jobs && game.jobs.onPhoto ? game.jobs.onPhoto(1) : '';
+      if (game.story && game.story.onPhoto) game.story.onPhoto();
+      hintAge = 150;
       if (ui) {
         ui.flash();
-        ui.say(kept ? 'Snap ' + snaps + '. Thumbnail ' + g.count + ' of ' + g.cap + ' in the in-game phone' : 'Snap ' + snaps + ' (no room for a thumbnail)');
+        ui.say(hunt || (kept ? 'Snap ' + snaps + '. ' + g.count + ' of ' + g.cap + ' in PHOTOS' : 'Snap ' + snaps + ' (no room for a thumbnail)'));
       }
       return { w, h, thumb: kept ? thumb : '' };
     },
@@ -231,6 +242,12 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       }
       return true;
     },
+    /** PHOTOS: leaves photo mode and opens the saved photos (systems/phone.js). */
+    photos() {
+      if (!active) return false;
+      sys.close();
+      return !!(game.phone && game.phone.openPhotos && game.phone.openPhotos());
+    },
     /** The pause key while open: leaves photo mode instead of opening the menu. */
     pauseKey() {
       if (!active) return false;
@@ -246,7 +263,14 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       }
       if (!active) return;
       if (!game.paused) game.paused = true; // something let go of the pause (a rotation back to landscape): the world stays held
-      if ((game.menu && game.menu.isOpen && game.menu.isOpen()) || (game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen())) sys.close();
+      if ((game.menu && game.menu.isOpen && game.menu.isOpen()) || (game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen())) { sys.close(); return; }
+      // A photo hunt says which wanted front the view holds (a few times a second).
+      if (ui && game.jobs && game.jobs.viewHint && --hintAge <= 0) {
+        hintAge = 20;
+        const hint = game.jobs.viewHint(1);
+        if (hint && hint !== lastHint) ui.say(hint, 4);
+        lastHint = hint;
+      }
     },
     // After the chase camera has placed the camera for the frame (systems render after it).
     render() {

@@ -406,6 +406,7 @@ const ICON = {
   adventures: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>',
   garages: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  jobs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>',
   travel: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   shop: '<path d="M3 8h17v4h-7l-1 3H8l1-3H3zM7 15l-1 5"/>',
   stores: '<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',
@@ -678,6 +679,12 @@ export function createMenu(root, game, economy) {
     };
     // Where to go first: the map and the stores, then the rest.
     tile('map', 'Map', 'Set your GPS', openMap, true);
+    // Jobs (owner 2026-12-18: the phone is gone): contacts, odd jobs and stores, GPS or START each
+    // (systems/phone.js, the Jobs panel). The menu closes and the panel opens over the game.
+    if (game.phone && game.phone.open) {
+      const nj = game.phone.jobs ? game.phone.jobs().length : 0;
+      tile('jobs', 'Jobs', nj ? nj + ' nearby' : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
+    }
     // The last story result in full (QA report 0.48.2): while driving it was only the compact medal.
     const lr = game.story && game.story.lastResult;
     if (lr && lr.lines) {
@@ -976,6 +983,9 @@ export function createMenu(root, game, economy) {
       // Street names: the small label under the minimap (src/ui/hud.js), on unless switched off.
       if (typeof s.streetLabel !== 'boolean') delete s.streetLabel;
       body.appendChild(toggleRow('Street names', 'streetLabel', true));
+      // GPS arrows on road (systems/roadroute.js): the route drawn on the street while driving, on unless switched off.
+      if (typeof s.roadArrows !== 'boolean') delete s.roadArrows;
+      body.appendChild(toggleRow('GPS arrows on road', 'roadArrows', true));
       if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {

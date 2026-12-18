@@ -2,7 +2,7 @@
 // radio station and the track on air while a station plays in a car or a
 // boat. It is display only and never takes a touch: it lies over the top
 // of the steering zone, so every touch must pass through to the wheel.
-// Stations are changed with the RADIO button or the phone's Radio app.
+// Stations are changed with RADIO in the MORE fan or the pause menu's Car radio row.
 // DOM only; systems/radio.js owns the logic and works without it.
 
 const CSS = `

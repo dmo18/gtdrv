@@ -10,19 +10,25 @@ owner.
 
 ## Live version
 - Live site: https://dmo18.github.io/gtdrv/
-- Last verified live: **0.58.38** (`65bdd98`) at 04:33 UTC. release/last.json
+- Last verified live: **0.58.39** (`12c671f`) at 15:51 UTC. release/last.json
   is written by the `record` job after each publish.
-- Publishing next: **0.58.39**: PR 229 (Normal/High lot caches 1536 dressed
-  lots and 10000 lot shapes; soak deadlines 180/300 min with heartbeat).
-  Also on integration: PR 230 (V6 side sculpting, lab only, off by default).
-  test:ci 2547 pass, smoke ok, Low boot unchanged.
+- Publishing next: **0.58.40**: PR 209 Stockman box truck from the Blender
+  construction kit (approved by D 17:46 UTC 2026-12-18, item 4; approval image
+  docs/approvals/stockman-integrated-637ff98.jpg; only the Stockman is
+  approved, nothing else in the kit), PR 232 GPS route dots and arrows,
+  PR 233 radio soon after Start and phone removed, PR 234 soak diagnostic.
+  test:ci 2565 pass, smoke ok, Low boot unchanged.
+- Pending: unlimited-money testing profile (D 17:46 item 2) once its PR lands.
+- Cleanup (D item 5): PRs 126, 128, 129, 130, 132 closed (all commits already
+  on default). Branches claude/render-perf-ab and -base still need deleting by
+  D (proxy refuses branch deletes); ab's commits are in docs/archive.
 - Memory (Agent 9, PR 229 soak): normal +12.54% (98.7 to 90.9 MB at 2 h),
   low tier +13.01%, both still above the 10% target. Snapshots 300 to 6000 s
   show no leak; growth is V8 code warm-up (about 6.8 MB) plus caches filling
   in the first 20 min. Details: PR 229 and campaign3/agent9-memory.md.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
-  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.40.
+  QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.41.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
@@ -131,6 +137,7 @@ Thread "Fix stutters from phone feedback report", branch
 | Economy simulation | "Simulate economy across player types" | working |
 | Play Lab and Android lab (PR 138) | "Run independent Play Lab and visual QA" | review ready |
 | Offline test fix | Codex (`codex/offline-drive-reload`) | run failed, back to Codex |
+| Radio silent after Start, phone submenu rework (D, 2026-12-18) | "Fix radio and simplify phone submenu", branch `claude/project-thread-xljq00` | PR to integration open. Touches `src/audio/banks.js` (sample order only), `src/ui/touch.js` (RADIO fan button), `src/systems/phone.js`, `src/core/phone.js`: owners of audio and touch, rebase over it |
 | South Beach look pass (graphics batches 1 and 2, D approved 2026-12-18) | "Upgrade South Beach graphics look", branch `claude/project-thread-xgdjqi` | PR to integration; sheets in project files `look-pass/` |
 
 ## File ownership (one owner at a time)
