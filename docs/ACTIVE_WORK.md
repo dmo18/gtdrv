@@ -93,7 +93,7 @@ Available for Codex:
 | Sluggish driving and input lag (P0) | "Fix sluggish driving and input lag" | working |
 | Rendering speed | "Speed up rendering for smoother play" | working |
 | Delayed audio | "Fix delayed game audio" | working |
-| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Branch claude/project-thread-5v474w: ground.js garbage and net work cut (net slices halved, same answers), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
+| World streaming, ground surface CPU (owns src/world/ground.js) | "Fix world streaming and invisible obstacles" | PR 196 merged (0.58.29). Ground checks halved (PR 210, merged). Branch claude/project-thread-5v474w: streaming capped at 3 ms a frame above 67 mph (frames over 8 ms at 140 mph, 4x CPU: 7.0 to 0.2 percent), PR to integration. Facade and ground texture array: design only, docs/TEXARRAY.md |
 | Sedan, sports, muscle cars (V6) | "Generate sedan, sports and muscle cars" | working |
 | SUVs, pickups, trucks, vans (V6) | "Upgrade SUVs, pickups, trucks and vans on V6" | waiting on D |
 | Vehicle graphics engine (V6 generator) | "Rebuild vehicle graphics engine" | working |
