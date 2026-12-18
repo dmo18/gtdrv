@@ -105,9 +105,16 @@ test('laying out allocates nothing (phone garbage budget)', { skip: typeof globa
     for (let k = 0; k < 100000; k++) f(A[k % 200]);
     return process.memoryUsage().heapUsed - before;
   };
-  const base = grew((a) => a);
-  const lay = grew((a) => layoutRoadRoute(r, a, 0, L, null));
-  assert.ok(lay - base < 300000, 'heap grew ' + lay + ' over 100,000 layouts, a no-op loop ' + base);
+  // Under a loaded runner (the CI suite) the two loops differ by GC timing alone, up to about
+  // 600 KB; the smallest object kept per mark would be 16 bytes x 40 marks x 100,000 = 64 MB, and
+  // one per layout 1.6 MB. So: the best of three trials under 1 MB (under 10 bytes a layout).
+  let worst = Infinity, base = 0, lay = 0;
+  for (let t = 0; t < 3 && worst >= 1e6; t++) {
+    base = grew((a) => a);
+    lay = grew((a) => layoutRoadRoute(r, a, 0, L, null));
+    worst = Math.min(worst, lay - base);
+  }
+  assert.ok(worst < 1e6, 'heap grew ' + lay + ' over 100,000 layouts, a no-op loop ' + base);
 });
 
 test('the setting: on unless switched off, kept through a save only as a real boolean', () => {
