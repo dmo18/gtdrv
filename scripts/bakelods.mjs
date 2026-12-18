@@ -8,6 +8,7 @@
 // usage: node scripts/bakelods.mjs <out dir>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { SWAT_SPEC } from '../src/systems/police.js';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { startFleetStreaming, requestVehicleModel, modelKey } from '../src/render/vehiclemesh.js';
 import { reduceFleet } from '../src/render/lablod.js';
@@ -25,7 +26,10 @@ globalThis.Worker = class {
 };
 const t0 = performance.now();
 let files = 0, bytes = 0;
-const specs = Object.values(VEHICLE_SPECS);
+// The police SWAT unit's armored truck (systems/police.js) is not in the
+// specs table but streams its own levels like traffic: without its file the
+// game asked for lod/swat.js (a 404) and reduced it on the phone in a chase.
+const specs = [...Object.values(VEHICLE_SPECS), SWAT_SPEC];
 startFleetStreaming(null);
 for (const spec of specs) {
   const key = modelKey(spec);

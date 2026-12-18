@@ -107,7 +107,7 @@ const busy = () => {
   h.toast('Fuel 8 percent. Refill in the pause menu (Fuel).', 6, 'warn');
   h.toast('New record: Pine Tree Dr speed trap', 6, 'info');
   h.toast('Stage 2 of 3: drive to Lummus Landing on Ocean Drive', 6, 'objective');
-  h.toast('Wheel steering (see Settings)', 6);
+  h.toast('Drag the wheel to steer. Other ways in Settings.', 6);
   if (h.flowPop) h.flowPop('wave', true);
   if (h.setObjective) h.setObjective(true, 0.6, '0.4 mi');
   return true;

@@ -51,6 +51,7 @@ for api in apis:
             "tilesBuilt": last.get("built"),
             "tilesDropped": last.get("dropped"),
             "graphics": g,
+            "frameTiming": r.get("frameTiming"),
             "consoleErrors": r.get("consoleErrors", []),
             "suites": r.get("suites"),
             "soak": r.get("soak"),
@@ -73,6 +74,15 @@ for c in EXPECTED:
         v = (r.get("checks") or {}).get(c)
         cells.append("pass" if v is True else "FAIL" if v is False else "missing")
     lines.append(f"| {c} | " + " | ".join(cells) + " |")
+# Frame timing while driving (emulator CPU rendering: compare rows and commits, not phones).
+lines += ["", "| Driving frames | Frames | Frame p50 ms | p95 | p99 | >33 ms % | Work p50 ms | p95 | p99 | >16 ms % |",
+          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+for r in rows:
+    t = r.get("frameTiming") or {}
+    f, w = t.get("frameMs") or {}, t.get("workMs") or {}
+    cell = lambda v: "" if v is None else v
+    lines.append(f"| {r['profile']} | {cell(t.get('frames'))} | {cell(f.get('p50'))} | {cell(f.get('p95'))} | {cell(f.get('p99'))} | "
+                 f"{cell(f.get('over33Pct'))} | {cell(w.get('p50'))} | {cell(w.get('p95'))} | {cell(w.get('p99'))} | {cell(w.get('over16Pct'))} |")
 text = "\n".join(lines) + "\n"
 (out / "summary.md").write_text(text)
 summary = os.environ.get("GITHUB_STEP_SUMMARY")

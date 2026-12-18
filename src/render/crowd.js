@@ -88,8 +88,13 @@ export function createCrowd(maxPeople = 48) {
   // One stretched sphere: center (x, y, z) in the person's frame (x forward,
   // y up, z right), turned by `a` about z, radii rx (forward), ry (along the
   // limb), rz (sideways); color index `ci`.
-  function part(x, y, z, a, rx, ry, rz, ci) {
+  // (A part's numbers arrive in P, not as arguments: a call the compiler does
+  // not inline boxes every number argument, and a person is 17 parts.)
+  const P = new Float64Array(7);
+  function part(ci) {
     if (n >= max) return;
+    let x = P[0], y = P[1], z = P[2], rx = P[4], rz = P[6];
+    const a = P[3], ry = P[5];
     const ca = Math.cos(a), sa = Math.sin(a);
     const ox = F[OX], oy = F[OY], oz = F[OZ], ch = F[CH], sh = F[SH], sy = F[SY], sg = F[SG];
     const o = n * 16;
@@ -108,12 +113,18 @@ export function createCrowd(maxPeople = 48) {
   }
 
   // A limb of two segments hanging from (jx, jy, jz): angle a1 at the root, a2 more at the joint.
-  function limb(jx, jy, jz, a1, a2, l1, l2, r1, r2, c1, c2) {
+  // (Its numbers arrive in Q, as part's do in P: root x, y, z, the two angles,
+  // the two lengths and the two radii.)
+  const Q = new Float64Array(9);
+  function limb(c1, c2) {
+    const jx = Q[0], jy = Q[1], jz = Q[2], a1 = Q[3], a2 = Q[4], l1 = Q[5], l2 = Q[6], r1 = Q[7], r2 = Q[8];
     const s1 = Math.sin(a1), c1a = Math.cos(a1);
-    part(jx + s1 * l1 * 0.5, jy - c1a * l1 * 0.5, jz, a1, r1, l1 * 0.56, r1, c1);
+    P[0] = jx + s1 * l1 * 0.5; P[1] = jy - c1a * l1 * 0.5; P[2] = jz; P[3] = a1; P[4] = r1; P[5] = l1 * 0.56; P[6] = r1;
+    part(c1);
     const kx = jx + s1 * l1, ky = jy - c1a * l1;
     const a = a1 + a2, s2 = Math.sin(a), c2a = Math.cos(a);
-    part(kx + s2 * l2 * 0.5, ky - c2a * l2 * 0.5, jz, a, r2, l2 * 0.58, r2, c2);
+    P[0] = kx + s2 * l2 * 0.5; P[1] = ky - c2a * l2 * 0.5; P[2] = jz; P[3] = a; P[4] = r2; P[5] = l2 * 0.58; P[6] = r2;
+    part(c2);
     F[LX] = kx + s2 * l2;
     F[LY] = ky - c2a * l2;
     F[LA] = a;
@@ -138,19 +149,28 @@ export function createCrowd(maxPeople = 48) {
       const hx = o.shift, hy = HIP_Y + o.bob;
       // Chest and hips as one shape leaning from the hips.
       const ls = -Math.sin(o.lean), lc = Math.cos(o.lean);
-      part(hx + ls * 0.3 + belly * 0.02, hy + lc * 0.3, 0, o.lean, 0.115 + belly * 0.05, 0.36, 0.165 * wide + belly * 0.02, 0);
+      P[0] = hx + ls * 0.3 + belly * 0.02; P[1] = hy + lc * 0.3; P[2] = 0; P[3] = o.lean; P[4] = 0.115 + belly * 0.05; P[5] = 0.36; P[6] = 0.165 * wide + belly * 0.02;
+      part(0);
       const nx = hx + ls * 0.62, ny = hy + lc * 0.62;
-      part(nx + 0.012, ny + 0.12, 0, o.lean + o.head, 0.098, 0.12, 0.082, 3);
-      part(nx - 0.004, ny + 0.15, 0, o.lean + o.head - 0.25, 0.102, 0.1, 0.088, 4);
+      P[0] = nx + 0.012; P[1] = ny + 0.12; P[2] = 0; P[3] = o.lean + o.head; P[4] = 0.098; P[5] = 0.12; P[6] = 0.082;
+      part(3);
+      P[0] = nx - 0.004; P[1] = ny + 0.15; P[2] = 0; P[3] = o.lean + o.head - 0.25; P[4] = 0.102; P[5] = 0.1; P[6] = 0.088;
+      part(4);
       // Legs, then a foot on the end of each shin.
-      limb(hx, hy, -LEG_Z, o.legL, o.kneeL, THIGH, SHIN, 0.082, 0.062, 1, 2);
-      part(F[LX] + 0.05 * Math.cos(F[LA]), F[LY] - 0.02, -LEG_Z, F[LA], 0.12, 0.045, 0.05, 5);
-      limb(hx, hy, LEG_Z, o.legR, o.kneeR, THIGH, SHIN, 0.082, 0.062, 1, 2);
-      part(F[LX] + 0.05 * Math.cos(F[LA]), F[LY] - 0.02, LEG_Z, F[LA], 0.12, 0.045, 0.05, 5);
+      Q[0] = hx; Q[1] = hy; Q[2] = -LEG_Z; Q[3] = o.legL; Q[4] = o.kneeL; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.082; Q[8] = 0.062;
+      limb(1, 2);
+      P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = -LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
+      part(5);
+      Q[0] = hx; Q[1] = hy; Q[2] = LEG_Z; Q[3] = o.legR; Q[4] = o.kneeR; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.082; Q[8] = 0.062;
+      limb(1, 2);
+      P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
+      part(5);
       // Arms from the shoulders, which ride on the leaning chest.
       const az = armZ(L.build) + 0.01, sx = hx + ls * TORSO_UP, sY = hy + lc * TORSO_UP;
-      limb(sx, sY, -az, o.armL, o.elbowL, UPPER, FORE, 0.052, 0.042, 6, 7);
-      limb(sx, sY, az, o.armR, o.elbowR, UPPER, FORE, 0.052, 0.042, 6, 7);
+      Q[0] = sx; Q[1] = sY; Q[2] = -az; Q[3] = o.armL; Q[4] = o.elbowL; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042;
+      limb(6, 7);
+      Q[0] = sx; Q[1] = sY; Q[2] = az; Q[3] = o.armR; Q[4] = o.elbowR; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042;
+      limb(6, 7);
       people++;
       return true;
     },

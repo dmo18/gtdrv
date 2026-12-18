@@ -366,3 +366,16 @@ test('cockpit FOV: 100 degrees across, the vertical one follows the screen; a di
   it.update({ speed: 60.1 / 2.23694, steer: 0 });
   assert.equal(uv.version, v0, 'no upload while the shown speed holds');
 });
+
+test('a van with only rear-door glass keeps its cabin inside the body', () => {
+  const spec = { id: 'test-van-rearglass', width: 2.0, height: 2.2, length: 5.95 };
+  const glass = new THREE.BufferGeometry();
+  // Rear-door glass only, near the tail and the center line: no windshield.
+  glass.setAttribute('position', new THREE.Float32BufferAttribute([
+    -3.12, 1.2, -0.3, -3.12, 1.9, -0.3, -3.12, 1.9, 0.3, -3.12, 1.2, 0.3,
+  ], 3));
+  const cab = measureCabin(spec, null, glass);
+  assert.ok(cab.wsX > -0.1 * spec.length, `windshield ${cab.wsX} is not at the tail`);
+  assert.ok(cab.rearX >= -spec.length / 2 + 0.2 - 1e-9, `cabin rear ${cab.rearX} stays inside the body`);
+  assert.ok(cab.rearX < cab.wsX, 'cabin rear is behind the windshield');
+});

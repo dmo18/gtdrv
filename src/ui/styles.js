@@ -150,7 +150,15 @@ const CSS = `
 .rw-pedal { width: var(--pw); height: var(--ph); border-radius: 16px; font-size: 11px; }
 .rw-pedal .rw-face { gap: 6px; }
 .rw-pedal svg { width: 24px; height: 24px; }
-.rw-pedal.rw-gas .rw-face { border-color: rgba(255, 138, 43, 0.75); background: rgba(255, 138, 43, 0.16); color: #FFE1C7; }
+/* GAS keeps the dark glass under its orange tint, so it reads over bright sidewalk like every other button (first-player QA). */
+.rw-pedal.rw-gas .rw-face { border-color: rgba(255, 138, 43, 0.9); background: linear-gradient(rgba(255, 138, 43, 0.3), rgba(255, 138, 43, 0.3)), var(--rw-panel); color: #FFE1C7; }
+/* First drive: GAS glows in its pressed orange until the first press (touch.setGasHint). */
+.rw-touch .rw-gas.rw-gas-hint:not(.rw-down) .rw-face { opacity: 1; animation: rw-gas-hint 1.2s ease-in-out infinite; }
+@keyframes rw-gas-hint {
+  0%, 100% { background: rgba(255, 138, 43, 0.5); box-shadow: 0 0 6px rgba(255, 138, 43, 0.35); }
+  50% { background: rgba(255, 138, 43, 0.88); box-shadow: 0 0 18px rgba(255, 150, 60, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) { .rw-touch .rw-gas.rw-gas-hint:not(.rw-down) .rw-face { animation: none; background: rgba(255, 138, 43, 0.8); } }
 .rw-pedal.rw-gas.rw-down .rw-face { background: rgba(255, 138, 43, 0.88); }
 
 /* per-mode groups: a gated element shows only in the modes it lists */

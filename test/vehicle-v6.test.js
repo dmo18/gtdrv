@@ -93,3 +93,27 @@ test('V6 car options: hood bulge, rear, side vent and skirt build clean and rais
   const top = (pos) => { let m = -Infinity; for (let i = 0; i < pos.length; i += 3) if (pos[i] > 1.2 && pos[i] < 1.8 && Math.abs(pos[i + 2]) < 0.05) m = Math.max(m, pos[i + 1]); return m; };
   assert.ok(top(r.body.position) - top(makeCar(BAYWOOD).parts.body.position) > 0.03);
 });
+
+test('V6 gates: floating parts are found by distance to triangles, not vertices', async () => {
+  const { makeCar, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const { floating } = await import('../scripts/vehicle-lab-v6/gates.mjs');
+  const { bevelBox } = await import('../scripts/vehicle-lab-v6/parts.mjs');
+  const p = makeCar(BAYWOOD).parts;
+  assert.equal(floating(p.body, p.lamps).length, 0);
+  // A badge lying on one big sparse quad is attached; a box above it is not.
+  const panel = { position: [-1, 0, -1, -1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0, -1], normal: [], color: [], cls: [0, 0, 0, 0, 0, 0] };
+  bevelBox(panel, [0.1, 0.012, 0.2], [0.05, 0.01, 0.05], 0.004, 3);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 0);
+  bevelBox(panel, [0, 0.3, 0], [0.05, 0.05, 0.05], 0.01, 0);
+  assert.equal(floating(panel, { position: [], cls: [] }).length, 1);
+});
+
+test('V6 car side sculpting: tuck, bulge, undercut and character line build clean and shape the door', async () => {
+  const { makeCar, design, BAYWOOD } = await import('../scripts/vehicle-lab-v6/car.mjs');
+  const side = { tuck: 0.04, bulge: 0.012, under: { h: 0.05, depth: 0.01 }, line: { y: 0.52, depth: 0.006, rise: 0.08 } };
+  const r = makeCar(design({ side })).parts;
+  for (const [name, c] of Object.entries(checks(r))) { assert.equal(c.flipped, 0, name); assert.equal(c.nan, 0, name); }
+  const zAt = (pos, y0, y1) => { let m = 0; for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]) < 0.05 && pos[i + 1] > y0 && pos[i + 1] < y1) m = Math.max(m, pos[i + 2]); return m; };
+  const base = makeCar(BAYWOOD).parts.body.position;
+  assert.ok(zAt(base, 0.3, 0.4) - zAt(r.body.position, 0.3, 0.4) > 0.015, 'rocker tucked in');
+});

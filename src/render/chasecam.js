@@ -89,6 +89,9 @@ const VIEWS = {
 
 const MIN_CLEAR = 0.6; // camera never gets closer than this to ground/sea
 const SAMPLES = 10;
+// Canopies (collision.canopyAt): m kept clear under one, and how far along the
+// view line beyond and short of the camera they are looked for.
+export const CANOPY_PAD = 0.3, CANOPY_LOOK = 0.7;
 // The fan of view lines (core/camfollow.js): cos and sin of each step.
 const FAN_C = [], FAN_S = [];
 for (let k = 1; k <= ZOOM.fanN; k++) { FAN_C.push(Math.cos(k * ZOOM.fanStep)); FAN_S.push(Math.sin(k * ZOOM.fanStep)); }
@@ -371,7 +374,23 @@ export function createChaseCamera(camera) {
 
     const tx = target.x + bx * curDist;
     const tz = target.z + bz * curDist;
-    const ty = baseY + rise - sp * curDist;
+    let ty = baseY + rise - sp * curDist;
+    // Duck under a canopy (cafe tables, beach umbrellas: collision.canopyAt):
+    // their shade overhangs far past the pole that collides, right at a
+    // walker's camera height (phone flag 13: the camera sat in a cafe
+    // umbrella). Looked for at the camera and CANOPY_LOOK m either side
+    // along its line, so the dip starts before the camera gets there and
+    // eases in with the follow below. The view stays at full distance.
+    if (collision && mode.dist > 0.5 && typeof collision.canopyAt === 'function') {
+      let low = 0;
+      for (let k = -1; k <= 1; k++) {
+        const d = curDist + k * CANOPY_LOOK;
+        if (d < 0.3) continue;
+        const c = collision.canopyAt(target.x + bx * d, target.z + bz * d, ty, CANOPY_PAD);
+        if (c && (!low || c < low)) low = c;
+      }
+      if (low && ty > low - CANOPY_PAD) ty = Math.max(baseY + mode.lookHeight, low - CANOPY_PAD);
+    }
     if (snap || !haveLast) {
       if (snap) { px = tx; py = ty; pz = tz; }
       ltx = tx; lty = ty; ltz = tz;
@@ -387,6 +406,11 @@ export function createChaseCamera(camera) {
       py = followStep(py, lty, ty, rate, fdt);
       pz = followStep(pz, ltz, tz, rate, fdt);
       ltx = tx; lty = ty; ltz = tz;
+    }
+    // A canopy reached faster than the dip eased in (a swing at its edge): never inside it.
+    if (collision && mode.dist > 0.5 && typeof collision.canopyAt === 'function') {
+      const c = collision.canopyAt(px, pz, py);
+      if (c && py > c - 0.05) py = Math.max(baseY + mode.lookHeight, c - 0.05);
     }
     // The last resort. The distance above is eased and the position lags
     // behind it again (a heli's follow rate 6 took 25 frames), and a snap

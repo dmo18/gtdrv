@@ -54,3 +54,4 @@ One shared platform, category-specific construction:
 - `hoodBulge: { h, w, len }` raised center hood panel surfaced into the top levels.
 - `rear_: { lampH, wrap, trunkLine, bumper, diffuser }` taller lamp band, lamps wrapping onto the flank (m), lid shut line, dark lower valance with bright strip, black diffuser with fins.
 - `sideVent: { x, len }` fender vent behind the front arch; `skirt: true` dark rocker panel between the arches.
+- `side: { tuck, bulge, under: { h, depth }, line: { y, depth, rise } }` door sculpting: rocker tuck (lower door by half), fuller door, concave undercut h below the shoulder crease (the bulge then moves to the lower door), and a hard lower character line rising toward the rear.

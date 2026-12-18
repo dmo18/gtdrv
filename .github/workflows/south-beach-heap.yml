@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,alloc,caches,crash-traffic,walls); empty runs all but late, alloc, caches, crash-traffic and walls'
+        description: 'Comma list of suites to run (profile,roads,traffic,first-drive,pinned,late,early,alloc,caches,crash-traffic,walls); empty runs all but late, early, alloc, caches, crash-traffic and walls'
         required: false
         default: ''
   push:
@@ -15,6 +15,11 @@ on:
       - 'scripts/play-lab/heap-retainers.mjs'
 permissions:
   contents: read
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
 jobs:
   profile:
     if: inputs.suites == '' || inputs.suites == null || contains(format(',{0},', inputs.suites), ',profile,')
@@ -177,10 +182,57 @@ jobs:
       - name: Retainers, 3000 to 7200 s
         if: always()
         run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 3000 7200
+      - name: Net growth by object shape, 3000 to 7200 s
+        if: always()
+        continue-on-error: true
+        run: node --max-old-space-size=12000 scripts/play-lab/heap-shapes.mjs heap-results 3000 7200
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: late-heap-summary
+          path: |
+            heap-results/*.json
+            heap-results/soak.log
+          retention-days: 14
+      # The two snapshots, for retaining paths the summaries do not show.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: late-heap-snapshots
+          path: heap-results/*.heapsnapshot
+          retention-days: 7
+  early:
+    # What the heap keeps between the soak's 300 s baseline sample and 3000 s,
+    # where most of the 2 h growth happens. Only when asked for by name.
+    if: contains(format(',{0},', inputs.suites), ',early,')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: South Beach soak, snapshots at 300 and 3000 s
+        env:
+          SOAK_HEAP_DIR: heap-results
+          SOAK_CHECKPOINTS: '300,3000'
+        run: |
+          mkdir -p heap-results
+          set -o pipefail
+          node scripts/soak.mjs 3000 120 | tee heap-results/soak.log
+      - name: Classes, 300 to 3000 s
+        if: always()
+        run: node --max-old-space-size=4096 scripts/play-lab/heap-summary.mjs heap-results 300 3000
+      - name: Retainers, 300 to 3000 s
+        if: always()
+        run: node --max-old-space-size=6144 scripts/play-lab/heap-retainers.mjs heap-results 300 3000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: early-heap-summary
           path: |
             heap-results/*.json
             heap-results/soak.log

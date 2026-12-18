@@ -213,8 +213,10 @@ test('hero: every outfit builds with the hero extras inside the budget, one draw
     const L = outfitLook(o.id);
     assert.equal(resolveLook(L).hero, true, o.id);
     const near = tris(personGeometry(L, 0)), far = tris(personGeometry(L, 1));
-    // One figure on screen: a little more than a pedestrian's 2.5k near.
-    assert.ok(near >= 1500 && near <= 3700, `${o.id} near ${near}`);
+    // One figure on screen: a pedestrian's 2.5k near plus the Blender head
+    // (about 1.9k, approved by D on 2026-12-18 knowing its cost; the Low
+    // boot budget is unchanged and still has to hold).
+    assert.ok(near >= 1500 && near <= 5700, `${o.id} near ${near}`);
     assert.ok(far >= 250 && far <= 900 && far < near * 0.3, `${o.id} far ${far}`);
   }
   const street = resolveLook(outfitLook('street'));

@@ -11,11 +11,20 @@ export function vehicleSnapshot(v) {
   return {
     id: v.id, model: v.spec?.id || v.kind, color: v.color, mph: mph(v),
     x: round(v.x), z: round(v.z), heading: round(v.heading), health: round(v.health),
+    // Height evidence (phone flag 2, 0.58.32: "about 2 m of air" was read off
+    // the camera's height alone): the body's height, the drawn mesh's, and
+    // whether a ramp or a flight holds it up.
+    y: round(v.y), meshY: round(v.mesh?.position?.y), ramp: !!v.stuntRamp, air: !!(v.air && v.air.on),
     visible: v.mesh?.visible, level: u?.level, hero: u?.heroOn,
     family: u?.modelFamily ? 'authored' : u?.fallbackShown ? 'fallback' : undefined,
     paint: [u?.body, u?.bodyMid, u?.far].map(m => m?.material?.color?.getHex?.()),
     body: [u?.body, u?.bodyMid, u?.far].map(m => !!m?.visible),
   };
+}
+
+function drawnOffsets(game, v) {
+  const m = v.mesh?.position, b = game.effects?.playerBlob?.();
+  return { mesh: m ? [round(m.x - v.x), round(m.z - v.z)] : null, blob: b ? [round(b[0] - v.x), round(b[1] - v.z)] : null };
 }
 
 function street(game, at) {
@@ -46,7 +55,10 @@ export function flagSnapshot(game, rec, id) {
     x: round(at.x), z: round(at.z), mph: mph(at), tier: tier?.name, quality: game.quality,
     pixelRatio: game.renderer?.getPixelRatio?.(), shed: tier?.shed,
     camera: cam && [round(cam.x), round(cam.y), round(cam.z)],
-    vehicle: own && vehicleSnapshot(own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
+    vehicle: own && vehicleSnapshot(own),
+    // Drawn against simulated (phone flag 2, 0.58.32: a dark blob a few meters
+    // behind the car): the mesh's and its ground blob's offsets from the body (m).
+    drawn: own && drawnOffsets(game, own), boost: !!own?.boostOn, brake: round(own?.brake), steer: round(own?.steer),
     nearby: (game.vehicles || []).filter(v => v !== own && distance(v) < 125)
       .sort((a, b) => distance(a) - distance(b)).slice(0, 8).map(vehicleSnapshot),
     parked: parked.sort((a, b) => distance(a) - distance(b)).slice(0, 6),

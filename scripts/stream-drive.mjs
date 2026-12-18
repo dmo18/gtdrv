@@ -125,7 +125,7 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
   const realRender = g.renderFrame ? g.renderFrame.bind(g) : null;
   let drawK = 0;
   if (realRender) g.renderFrame = (dt) => { if (drawK % GL_EVERY === 0) realRender(dt); };
-  const S = (window.__sd = { u: 0, i: 0, k: 0, km: 0, recovers: 0, streamMs: [], stepMs: [], bare: 0, bareAhead: 0, exposure: {}, hits: 0, hitsInvisible: [], hitsSeen: {}, slowStream: [], slowSteps: {}, slowList: [], maxSpeed: 0, sumSpeed: 0, done: false, lastX: v.x, lastZ: v.z });
+  const S = (window.__sd = { u: 0, i: 0, k: 0, km: 0, recovers: 0, streamMs: [], stepMs: [], bare: 0, bareAhead: 0, exposure: {}, hits: 0, hitsInvisible: [], hitsSeen: {}, slowStream: [], slowSteps: {}, slowList: [], frames8: {}, over8By: {}, maxSpeed: 0, sumSpeed: 0, done: false, lastX: v.x, lastZ: v.z });
   const nearest = (x, z) => {
     let bi = S.i, bd = Infinity;
     for (let j = Math.max(0, S.i - 5); j < Math.min(N, S.i + 40); j++) {
@@ -250,6 +250,13 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
       g.draw(1, 1 / 60);
       const sm = probe.tiles - before;
       S.streamMs.push(+sm.toFixed(2));
+      {
+        // Frames over 8 ms by cause: one long slice (over 5 ms), or many
+        // slices (the budget); and at a fast drive (stats.fast) or not.
+        const st = stream.stats, f = st.fast ? 'fast' : 'other';
+        S.frames8[f] = (S.frames8[f] || 0) + 1;
+        if (sm > 8) { const c = f + ((st.frameSliceMs || 0) > 5 ? 'LongSlice' : 'ManySlices'); S.over8By[c] = (S.over8By[c] || 0) + 1; }
+      }
       if (sm > 16 && S.slowStream.length < 40) {
         const st = stream.stats;
         S.slowStream.push({ t: +g.time.toFixed(2), ms: +sm.toFixed(1), slice: st.frameSlice, sliceMs: +(st.frameSliceMs || 0).toFixed(1), built: st.built, revealBytes: st.revealBytes, near: st.near, x: +v.x.toFixed(0), z: +v.z.toFixed(0) });
@@ -304,7 +311,7 @@ const sum = (a) => a.reduce((s, x) => s + x, 0);
 const frames = S.streamMs.length;
 const report = {
   seconds: +(S.k / 60).toFixed(1), km: +S.km.toFixed(2), fast: FAST, tier: TIER, meanSpeed: +(S.sumSpeed / Math.max(1, S.k)).toFixed(1), maxSpeed: +S.maxSpeed.toFixed(1), recovers: S.recovers,
-  stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, slowFrames: S.slowStream },
+  stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, frames: S.frames8, over8By: S.over8By, slowFrames: S.slowStream },
   step: { meanMs: +(sum(S.stepMs) / frames).toFixed(2), p95: pct(S.stepMs, 0.95), p99: pct(S.stepMs, 0.99), worst: Math.max(...S.stepMs), over8: S.stepMs.filter((x) => x > 8).length, over12BySystem: S.slowSteps, slowest: S.slowList.sort((a, b) => b.ms - a.ms).slice(0, 12) },
   rail: RAIL, cpu: CPU, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
   invisibleExposure: S.exposure, hits: S.hits, hitsByKind: S.hitsSeen, hitsInvisible: S.hitsInvisible.length, hitsInvisibleList: S.hitsInvisible.slice(0, 30), pageErrors: errors.slice(0, 20),

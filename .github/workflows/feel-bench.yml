@@ -21,13 +21,19 @@ on:
       - 'src/systems/cinematic.js'
       - 'src/systems/flow.js'
       - 'src/game.js'
+      - 'src/systems/traffic.js'
+      - 'src/systems/peds.js'
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+# P2: skipped on the integration branch's own PR (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
 jobs:
   bench:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -62,6 +68,10 @@ jobs:
           const row = (r) => [r.label, r.throttle.toSim.p50, (r.throttle.toEngineSound || {}).p50, r.throttle.toMoved.p50, r.throttle.to10ms.p50, r.steering.toSim.p50, r.steering.toCarYaw.p50, r.steering.toHalfTurn.p50, r.steering.camLagDeg.p50, r.smooth.moveRatio.sd, r.smooth.stepsPerFrame.zero, r.smooth.camGapCm.p95, r.smooth.gcFrames, r.cost.drawMs.p50, r.cost.physMs.p50, ...['x1', 'x4'].map((k) => r.realtime && r.realtime[k] ? r.realtime[k].callbackMs.p50 + ' / ' + r.realtime[k].callbackMs.p95 + ' / ' + r.realtime[k].allocMBps + ' MB/s / ' + r.realtime[k].gcPerSec + ' GC/s' : '')].join(' | ');
           let s = '### Feel bench, ${{ matrix.hz }} Hz (ms unless noted)\n\n| build | GAS to sim | GAS to engine sound | GAS to moved | GAS to 10 m/s | wheel to sim | wheel to car turn | half turn rate | camera lag deg | motion sd | frames with no step | car-camera wobble cm p95 | collections | draw JS ms | car steps ms | real time 1x: frame JS p50 / p95, alloc, GC | real time 4x CPU: same |\n|' + '---|'.repeat(17) + '\n';
           for (const r of rs) s += '| ' + row(r) + ' |\n';
+          for (const r of rs) for (const k of Object.keys(r.realtime || {})) {
+            const v = r.realtime[k];
+            s += '\n**' + r.label + ', CPU ' + k + '** frame parts, mean ms: ' + (v.parts || []).map((q) => q.part + ' ' + q.meanMs).join(', ') + '; GC ' + (v.gc ? v.gc.msPerSec + ' ms/s, worst ' + v.gc.worstMs + ' ms' : 'n/a') + '\n';
+          }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, s);
           console.log(s);
           "

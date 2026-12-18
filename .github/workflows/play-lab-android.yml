@@ -40,6 +40,11 @@ permissions:
   contents: read
   actions: read
 
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -143,6 +148,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
+      - name: Report verdict
+        # The job fails whenever its report lists a failure or has no checks.
+        if: always()
+        run: |
+          python3 -c 'import json,sys; r=json.load(open("play-lab-results/report.json")); print("failures:", r["failures"]); sys.exit(1 if r["failures"] or not r["checks"] else 0)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -223,6 +233,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
+      - name: Report verdict
+        # The job fails whenever its report lists a failure or has no checks.
+        if: always()
+        run: |
+          python3 -c 'import json,sys; r=json.load(open("play-lab-results/report.json")); print("failures:", r["failures"]); sys.exit(1 if r["failures"] or not r["checks"] else 0)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

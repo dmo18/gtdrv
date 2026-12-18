@@ -22,7 +22,7 @@ export const TIERS = Object.freeze({
     trafficAlive: 14, carsLod0: 3,
     peopleAlive: 28, peopleSkinned: 6,
     litNeonSigns: 40, textureCap: 1024,
-    lotDress: 4096, lotShapes: 24000,
+    lotDress: 4096, lotShapes: 12000,
   }),
   High: Object.freeze({
     calls: 300, triangles: 470000, programs: 64,
@@ -30,7 +30,7 @@ export const TIERS = Object.freeze({
     trafficAlive: 20, carsLod0: 5,
     peopleAlive: 40, peopleSkinned: 10,
     litNeonSigns: 80, textureCap: 1024,
-    lotDress: 4096, lotShapes: 24000,
+    lotDress: 4096, lotShapes: 12000,
   }),
 });
 

@@ -19,15 +19,21 @@
 import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
-import { PROP_SOLIDS, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
-import { createEdgeLayer } from './edgelines.js';
+import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
+import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
-import { mkShape, shapeX, shapeZ } from './shape.js';
+import { mkShape, shapeX, shapeZ, shapeGroup } from './shape.js';
 
 export const BREAK_BACK_T = 120, BREAK_BACK_FAR = 150, BREAK_RING = 16;
 
 const CELL = 32;
+// The drawn shade of a walkable umbrella prop (render/beachmesh.js drawUmbrella:
+// R 1.3, rim 2.02 less a 0.16 valance, top 2.5), for canopyAt.
+export const UMBRELLA_CANOPY = { r: 1.3, y0: 1.86, y1: 2.5 };
+// A cafe table's umbrella (world/sbfronts.js: half side 1.25 at 0.16 + 2.15,
+// valance 0.2, peak 0.16 + 2.6); the circle reaches past the square's sides.
+export const CAFE_CANOPY = { r: 1.5, y0: 2.11, y1: 2.76 };
 const NO_ITEMS = [];
 // Margin (m) of the quick box rejects in front of the exact capsule tests:
 // far over the rounding of coordinates under 1e5 m (about 1e-11 m), so a
@@ -515,6 +521,60 @@ export function createCollisionWorld() {
     return h;
   }
 
+  // Overhangs the chase camera keeps out of (camera only: no car, walker
+  // or aircraft meets them): cafe table and beach umbrella canopies, whose
+  // drawn shade reaches far past the pole that collides. A canopy is a
+  // circle of radius r over the band y0..y1; the walkable umbrella props
+  // (ptype 'umbrella', drawn at UMBRELLA_CANOPY) count without being added.
+  const canopyCells = new Map();
+  function addCanopy(x, z, r, y0, y1) {
+    const c = { x, z, r, y0, y1 };
+    for (let cx = cellOf(x - r); cx <= cellOf(x + r); cx++) {
+      for (let cz = cellOf(z - r); cz <= cellOf(z + r); cz++) {
+        const k = key(cx, cz);
+        let l = canopyCells.get(k);
+        if (!l) canopyCells.set(k, (l = []));
+        l.push(c);
+      }
+    }
+    return c;
+  }
+  const UR = UMBRELLA_CANOPY.r, UR2 = UR * UR;
+  const umbrellaIn = (list, x, z) => {
+    if (!list) return false;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (it.off || it.ptype !== 'umbrella' || it.kind !== 1) continue;
+      const dx = x - it.x, dz = z - it.z;
+      if (dx * dx + dz * dz <= UR2) return true;
+    }
+    return false;
+  };
+  // Is (x, y, z) inside a canopy, padded by `pad` m up and down? The
+  // lowest bottom (y0) of the canopies it is in, or 0 if none.
+  function canopyAt(x, z, y, pad = 0) {
+    let low = Infinity;
+    const list = canopyCells.get(key(cellOf(x), cellOf(z)));
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i], dx = x - c.x, dz = z - c.z;
+        if (y >= c.y0 - pad && y <= c.y1 + pad && dx * dx + dz * dz <= c.r * c.r && c.y0 < low) low = c.y0;
+      }
+    }
+    if (UMBRELLA_CANOPY.y0 < low && y >= UMBRELLA_CANOPY.y0 - pad && y <= UMBRELLA_CANOPY.y1 + pad) {
+      // An umbrella's shape sits in its pole's cells: look in the cells its canopy reaches too.
+      const x0 = cellOf(x - UR), x1 = cellOf(x + UR), z0 = cellOf(z - UR), z1 = cellOf(z + UR);
+      for (let a = x0; a <= x1 && low > UMBRELLA_CANOPY.y0; a++) {
+        for (let b = z0; b <= z1; b++) {
+          let hit = umbrellaIn(cells.get(key(a, b)), x, z);
+          for (let li = 0; li < NL && !hit; li++) hit = umbrellaIn(layerCell(li, a, b), x, z);
+          if (hit) { low = UMBRELLA_CANOPY.y0; break; }
+        }
+      }
+    }
+    return low === Infinity ? 0 : low;
+  }
+
   // While on, lazy cells filled are not counted as known (see `known`).
   function setDrawing(on) {
     drawing = !!on;
@@ -572,7 +632,7 @@ export function createCollisionWorld() {
   // Breaks a breakable shape (and its group): off now, back later.
   function breakShape(shape, vx = 0, vz = 0, by = null) {
     if (!shape || !shape.brk || shape.off) return null;
-    const grp = shape.grp || null;
+    const grp = shapeGroup(shape);
     let cx = 0, cz = 0, n = 0;
     if (grp) {
       for (let i = 0; i < grp.length; i++) {
@@ -615,7 +675,8 @@ export function createCollisionWorld() {
       const s = broken[i];
       const sx = shapeX(s), sz = shapeZ(s);
       if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) < BREAK_BACK_FAR * BREAK_BACK_FAR) continue;
-      if (s.grp) for (let k = 0; k < s.grp.length; k++) s.grp[k].off = false;
+      const grp = shapeGroup(s);
+      if (grp) for (let k = 0; k < grp.length; k++) grp[k].off = false;
       else s.off = false;
       broken.splice(i, 1);
       brokenT.splice(i, 1);
@@ -633,7 +694,7 @@ export function createCollisionWorld() {
   }
 
   return {
-    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, setDrawing, heightAt, setLotLayer, setLotHour, addLayer, layerNamed,
+    addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, setDrawing, heightAt, addCanopy, canopyAt, setLotLayer, setLotHour, addLayer, layerNamed,
     breakShape, stepBroken, isBroken, breaks,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
@@ -750,6 +811,7 @@ export function fillFrontCollision(city, collision) {
       collision.addSegment(x0, z0, x1, z1, FRONT_R, h, 'building');
       n++;
     }
+    if (collision.addCanopy) for (const t of f.tables || []) collision.addCanopy(t.x, t.z, CAFE_CANOPY.r, CAFE_CANOPY.y0, CAFE_CANOPY.y1);
   }
   return n;
 }
@@ -809,7 +871,7 @@ function createLandmarkLayer(city) {
 // The street props (lamps, signs, signal masts, furniture, trees, palms)
 // as the lazy 'props' layer (world/propsolid.js). Returns the layer.
 export function fillPropCollision(city, collision) {
-  const layer = createPropLayer(city);
+  const layer = createPropLayer(city, { keepShapes: PROP_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   return layer;
 }
@@ -817,7 +879,7 @@ export function fillPropCollision(city, collision) {
 // The sea walls and rails as the lazy 'edges' layer (world/edgelines.js).
 // Returns the layer (city.edgeLines points at it for the renderer).
 export function fillEdgeCollision(city, collision) {
-  const layer = createEdgeLayer(city);
+  const layer = createEdgeLayer(city, { keepShapes: EDGE_KEEP_SHAPES });
   if (collision.addLayer) collision.addLayer(layer);
   city.edgeLines = layer;
   return layer;
@@ -1256,7 +1318,7 @@ export const LOT_SHAPE_REACH = 6;
 // a broken prop is kept (the break and its return belong to that shape).
 // Tools and tests that hold shapes across a whole sweep keep every lot
 // (the default).
-export const LOT_KEEP_SHAPES = 24000;
+export const LOT_KEEP_SHAPES = 12000;
 export const LOT_KEEP_R = 900;
 
 // The shape objects of the collision world, made without a grid: the

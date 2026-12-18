@@ -175,6 +175,8 @@ export function scarePed(ped, x, z, time = PANIC_T) {
 }
 
 function setPos(ped, x, z) {
+  ped.glided = false;
+  ped.gx = ped.gz = ped.gs = 0;
   ped.x = ped.px = x;
   ped.z = ped.pz = z;
   ped.vx = ped.vz = ped.speed = 0;
@@ -622,6 +624,48 @@ function landCrossing(ped, ctx) {
 // ---------------------------------------------------------------------
 // Step
 // ---------------------------------------------------------------------
+// Far walkers at half rate (campaign 3 performance: the peds step was the
+// second-largest cost of a frame at a 4x throttle). Beyond HALF_RATE_R m
+// of the player a calm walker (up, not fleeing, not stepping aside, not
+// crossing a road) runs stepPed every other step with twice the dt; the
+// step between only glides it on its velocity for the draw.
+export const HALF_RATE_R = 45;
+const HALF_RATE_R2 = HALF_RATE_R * HALF_RATE_R;
+export function calmFar(ped) {
+  return (!ped.life || ped.life === 'ok') && !(ped.panicT > 0) && ped.state !== 'fleeing' && ped.state !== 'crossing' && !(ped.asideT > 0) && !(ped.fade > 0);
+}
+export function glide(ped, dt) {
+  ped.px = ped.x;
+  ped.pz = ped.z;
+  ped.pheading = ped.heading;
+  ped.startled = false;
+  const gx = (ped.vx || 0) * dt, gz = (ped.vz || 0) * dt;
+  ped.x += gx;
+  ped.z += gz;
+  ped.gx = (ped.glided ? ped.gx : 0) + gx;
+  ped.gz = (ped.glided ? ped.gz : 0) + gz;
+  // The legs keep walking too (taken back by catchUp's full step).
+  const ds = (Math.hypot(gx, gz) / STRIDE_LEN) * TAU;
+  ped.stride = (ped.stride + ds) % TAU;
+  ped.gs = (ped.glided ? ped.gs : 0) + ds;
+  ped.glided = true;
+}
+// The step after a glide: back to where the last full step left the
+// walker, one step of twice the dt from there, drawn from the glided place.
+export function catchUp(ped, dt, ctx) {
+  const x = ped.x, z = ped.z, h = ped.heading;
+  ped.x -= ped.gx;
+  ped.z -= ped.gz;
+  ped.stride = (ped.stride - ped.gs + TAU) % TAU;
+  ped.glided = false;
+  ped.gx = ped.gz = ped.gs = 0;
+  stepPed(ped, dt * 2, ctx);
+  ped.px = x;
+  ped.pz = z;
+  ped.pheading = h;
+  return ped;
+}
+
 export function stepPed(ped, dt, ctx) {
   ped.px = ped.x;
   ped.pz = ped.z;
@@ -1169,6 +1213,7 @@ function* lineJob(city, b) {
 export function createPeds(game, { max = 30 } = {}) {
   const city = game.city;
   const slots = []; // { ped, mesh }
+  const pool = []; // walker bodies built ahead by warm(), not yet in a slot
   const ctx = { city, collision: game.collision, vehicles: game.vehicles, player: game.player, sirens: [], vs: createVehicleSnap(), time: 0, findLine: null, moveBlock: null, stats: { started: 0, landed: 0, onRed: 0, atEnd: 0, noRoad: 0, noLine: 0, gaveUp: 0 } };
   const { areas: blocks, grid } = buildAreas(city);
   const onBlock = new Int16Array(blocks.length); // active peds per block or plaza
@@ -1377,7 +1422,13 @@ export function createPeds(game, { max = 30 } = {}) {
   function freeSlot() {
     for (let i = 0; i < slots.length; i++) if (!slots[i].ped.active) return slots[i];
     if (slots.length >= max) return null;
-    const mesh = createPersonMesh(game.rng.pick(PERSON_PALETTES));
+    // A body built ahead (warm) when there is one: building one here was up
+    // to 7.5 ms at a 4x throttle, two in one step at times (the 16 ms peds
+    // step of the fast-drive bench, campaign 3). The same palette pick
+    // either way, so the seeded run is unchanged.
+    const pal = game.rng.pick(PERSON_PALETTES);
+    const mesh = pool.length ? pool.pop() : createPersonMesh(pal);
+    if (mesh.userData.person.palette !== pal) dressPerson(mesh, pal);
     mesh.visible = false;
     if (mesh.rotation) mesh.rotation.order = 'YXZ'; // lets layDown tip it over
     if (game.scene) game.scene.add(mesh);
@@ -1872,12 +1923,16 @@ export function createPeds(game, { max = 30 } = {}) {
   return {
     name: 'peds',
     // Up to n look bodies built now (game.finishWarm); true while some are left.
+    // Every look's body geometry, then the walkers' bodies themselves (up
+    // to `max`, kept for freeSlot), n at a time; true while work is left.
     warm(n) {
-      for (let k = 0; k < n && game.scene && warmNext < PERSON_PALETTES.length * 2; k++) {
+      let k = 0;
+      for (; k < n && game.scene && warmNext < PERSON_PALETTES.length * 2; k++) {
         personGeometry(PERSON_PALETTES[warmNext >> 1], warmNext & 1);
         warmNext++;
       }
-      return !!game.scene && warmNext < PERSON_PALETTES.length * 2;
+      for (; k < n && game.scene && slots.length + pool.length < max; k++) pool.push(createPersonMesh(PERSON_PALETTES[pool.length % PERSON_PALETTES.length]));
+      return !!game.scene && (warmNext < PERSON_PALETTES.length * 2 || slots.length + pool.length < max);
     },
     get count() { return active; },
     slots,
@@ -1903,9 +1958,12 @@ export function createPeds(game, { max = 30 } = {}) {
       // in the first seconds, so a new face in the crowd later is no hitch.
       // (Behind the title one every step, and game.finishWarm builds what is left at Play:
       // in play they were 2 to 10 ms hitches for the first five seconds, plan 2.2.)
-      if (game.scene && warmNext < PERSON_PALETTES.length * 2 && (++warmTick % 3 === 0 || (game.titleCam && game.titleCam.active))) {
-        personGeometry(PERSON_PALETTES[warmNext >> 1], warmNext & 1);
-        warmNext++;
+      // Then the walkers' own bodies, the same way (freeSlot takes them).
+      if (game.scene && (++warmTick % 3 === 0 || (game.titleCam && game.titleCam.active))) {
+        if (warmNext < PERSON_PALETTES.length * 2) {
+          personGeometry(PERSON_PALETTES[warmNext >> 1], warmNext & 1);
+          warmNext++;
+        } else if (slots.length + pool.length < max) pool.push(createPersonMesh(PERSON_PALETTES[pool.length % PERSON_PALETTES.length]));
       }
       timer -= dt;
       if (timer <= 0) {
@@ -1922,10 +1980,20 @@ export function createPeds(game, { max = 30 } = {}) {
       ctx.player = p;
       collectSirens(game.vehicles, ctx.sirens);
       snapVehicles(game.vehicles, ctx.vs);
+      const px = p.x, pz = p.z, odd = ctx.stepNo & 1;
       for (let i = 0; i < slots.length; i++) {
         const ped = slots[i].ped;
         if (!ped.active) continue;
-        stepPed(ped, dt, ctx);
+        // Far, calm walkers think every other step (twice the dt) and glide
+        // on their velocity in between, so the drawn motion stays smooth;
+        // the full step starts from where the last one left them.
+        const fx = ped.x - px, fz = ped.z - pz;
+        if (fx * fx + fz * fz > HALF_RATE_R2 && calmFar(ped)) {
+          if (((i & 1) ^ odd) === 1) { glide(ped, dt); continue; }
+          if (ped.glided) catchUp(ped, dt, ctx);
+          else stepPed(ped, dt, ctx);
+        } else if (ped.glided) catchUp(ped, dt, ctx);
+        else stepPed(ped, dt, ctx);
         if (ped.startled) game.events.emit('pedStartled', ped);
         if (ped.vanish) { deactivate(slots[i]); continue; }
         // Faded out after a knock-out: free the slot (respawns out of view).

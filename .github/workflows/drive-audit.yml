@@ -27,8 +27,17 @@ on:
       - 'src/core/feelprofile.js'
 permissions:
   contents: read
+# Superseded runs on the same branch or PR are cancelled to free runners;
+# runs on the default (publishing) branch and manual dispatches never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/ccr-ab955321-f0bcru' }}
+# P2: skipped on the integration branch's own PR (its code was
+# already audited on the agent PR), unless that PR carries the 'audit' label,
+# so these runs never hold the runners a publish needs.
 jobs:
   buildings:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -50,6 +59,7 @@ jobs:
           path: buildings-${{ matrix.shard }}.json
           retention-days: 14
   sparks:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -67,6 +77,7 @@ jobs:
           path: sparks.json
           retention-days: 14
   feel:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

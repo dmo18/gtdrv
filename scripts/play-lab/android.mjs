@@ -94,30 +94,52 @@ try {
     report.touchInset = inset;
     return inset;
   };
+  // Where a finger lands on an element, in page (viewport) coordinates: the
+  // middle of the points of a 4 px grid where hit testing returns the element.
+  // Rectangles are no help here: under the HUD's CSS zoom both
+  // getBoundingClientRect and the DevTools box come back in unzoomed space on
+  // WebView 109 and 124 (GAS at x 937 of a 915 px screen, run 50033674289),
+  // while elementFromPoint takes the viewport point a touch arrives at.
+  const touchPoint = (element) => element.evaluate((el) => {
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 2; y < innerHeight; y += 4) {
+      for (let x = 2; x < innerWidth; x += 4) {
+        const top = document.elementFromPoint(x, y);
+        if (top && el.contains(top)) { sx += x; sy += y; n++; }
+      }
+    }
+    if (!n) throw new Error('No point of the screen reaches ' + (el.id ? '#' + el.id : el.className) + ' (' + innerWidth + 'x' + innerHeight + ')');
+    // The middle of the hit points, moved to the nearest hit point (a ring-shaped target has a hollow middle).
+    let cx = sx / n, cy = sy / n;
+    const top = document.elementFromPoint(cx, cy);
+    if (!top || !el.contains(top)) {
+      let best = null, bd = 1e18;
+      for (let y = 2; y < innerHeight; y += 4) for (let x = 2; x < innerWidth; x += 4) {
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d < bd) { const t = document.elementFromPoint(x, y); if (t && el.contains(t)) { bd = d; best = [x, y]; } }
+      }
+      [cx, cy] = best;
+    }
+    return { x: cx, y: cy, points: n };
+  });
   const touch = async (selector, hold = 0) => {
     const element = page.locator(selector).filter({ visible: true }).first();
     await element.waitFor({ state: 'visible', timeout: 30000 });
-    const box = await element.boundingBox();
+    const p = await touchPoint(element);
     if (hold) {
-      // The box comes from the browser's own layout (CDP), which old WebViews get right for CSS-zoomed
-      // controls; their getBoundingClientRect does not (unzoomed rects, run 49993640251).
-      const { x, y } = await element.evaluate((button, [inset, b]) => {
-        for (const fraction of [0.5, 0.25, 0.75, 0.1, 0.9]) {
-          const cx = Math.min(innerWidth - 5, b.x + b.width * fraction);
-          const cy = Math.min(innerHeight - 5, b.y + b.height * fraction);
-          if (button.contains(document.elementFromPoint(cx, cy))) {
-            return { x: Math.round((cx + inset.x) * devicePixelRatio), y: Math.round((cy + inset.y) * devicePixelRatio) };
-          }
-        }
-        throw new Error('No touch target for gas ' + JSON.stringify([b, innerWidth, innerHeight,
-          document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.outerHTML.slice(0, 150)]));
-      }, [await screenInset(), box]);
-      execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
+      const ins = await screenInset();
+      const d = await page.evaluate(() => devicePixelRatio);
+      const x = Math.round((p.x + ins.x) * d), y = Math.round((p.y + ins.y) * d);
+      // Through the calibrated kernel touchscreen when it works (input swipe's position was off on Android 15
+      // compact: the hold pressed EXIT and left the player on foot, run 50132145915). Record what it pressed.
+      await installTapLog();
+      const n0 = await page.evaluate(() => (window.__tapLog || []).length).catch(() => 0);
+      if (await kernelReady()) { kernelDown(x, y); await sleep(hold); kernelUp(); } else execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
+      const hit = await page.evaluate((n) => ((window.__tapLog || []).slice(n).find((e) => e.type === 'pointerdown') || null), n0).catch(() => null);
+      (report.holds ||= []).push({ selector, how: kernel ? 'kernel' : 'swipe', page: [Math.round(p.x), Math.round(p.y)], hit: hit && { on: hit.on, x: hit.x, y: hit.y } });
       return;
     }
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
@@ -135,10 +157,123 @@ try {
   async function nativeTap(selector) {
     clearAnr();
     const el = page.locator(selector).filter({ visible: true }).first();
-    const r = await el.boundingBox(); // browser layout box: right for CSS-zoomed controls on old WebViews too
-    const at = await page.evaluate(([inset, b]) => ({ x: Math.round((b.x + b.width / 2 + inset.x) * devicePixelRatio), y: Math.round((b.y + b.height / 2 + inset.y) * devicePixelRatio) }), [await screenInset(), r]);
-    adb('shell', 'input', 'tap', at.x, at.y);
+    // Hit tested (right under CSS zoom on every WebView), and only once the layout holds still: the title
+    // shows Continue a moment after Start enables, which moves Start right (run 50063590304 tapped the gap).
+    let p = await touchPoint(el);
+    for (let i = 0; i < 10; i++) {
+      await sleep(500);
+      const q = await touchPoint(el);
+      if (Math.abs(q.x - p.x) < 2 && Math.abs(q.y - p.y) < 2) break;
+      p = q;
+    }
+    const at = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), p]);
+    // What the tap became in the page (a down with no click: a cancel, a long press or a context menu?).
+    await installTapLog();
+    const t0 = Date.now();
+    const how = await kernelReady() ? 'kernel' : 'input';
+    if (how === 'kernel') kernelTap(at.x, at.y); else adb('shell', 'input', 'tap', at.x, at.y);
+    (report.nativeTaps ||= []).push({ selector, how, page: [Math.round(p.x), Math.round(p.y)], screen: [at.x, at.y], adbMs: Date.now() - t0 });
   }
+  // `input tap` on a slow emulator waits for the app to finish the DOWN before it injects the UP. On
+  // Android 11 that gap passed the long-press time: the WebView fired contextmenu and no click (run
+  // 50073341404). Touches written to the kernel touchscreen carry their own timing, as a finger's do.
+  let kernel;
+  function kernelAxes(x, y) {
+    const k = kernel, W = k.natW, H = k.natH;
+    let rx = x, ry = y;
+    if (k.rot === 1) { rx = W - 1 - y; ry = x; } else if (k.rot === 2) { rx = W - 1 - x; ry = H - 1 - y; } else if (k.rot === 3) { rx = y; ry = H - 1 - x; }
+    return [Math.min(k.maxX, Math.max(0, Math.round(rx * (k.maxX + 1) / W))), Math.min(k.maxY, Math.max(0, Math.round(ry * (k.maxY + 1) / H)))];
+  }
+  function kernelDown(x, y) {
+    const [ax, ay] = kernelAxes(x, y), d = kernel.dev;
+    adb('shell', [`sendevent ${d} 3 57 ${kernel.id++}`, `sendevent ${d} 3 53 ${ax}`, `sendevent ${d} 3 54 ${ay}`, `sendevent ${d} 3 58 50`, `sendevent ${d} 1 330 1`, `sendevent ${d} 0 0 0`].join('; '));
+  }
+  function kernelUp() {
+    const d = kernel.dev;
+    adb('shell', [`sendevent ${d} 3 57 4294967295`, `sendevent ${d} 1 330 0`, `sendevent ${d} 0 0 0`].join('; '));
+  }
+  function kernelTap(x, y) {
+    const k = kernel, W = k.natW, H = k.natH;
+    let rx = x, ry = y;
+    if (k.rot === 1) { rx = W - 1 - y; ry = x; } else if (k.rot === 2) { rx = W - 1 - x; ry = H - 1 - y; } else if (k.rot === 3) { rx = y; ry = H - 1 - x; }
+    const ax = Math.min(k.maxX, Math.max(0, Math.round(rx * (k.maxX + 1) / W))), ay = Math.min(k.maxY, Math.max(0, Math.round(ry * (k.maxY + 1) / H))), d = k.dev;
+    adb('shell', [`sendevent ${d} 3 57 ${k.id++}`, `sendevent ${d} 3 53 ${ax}`, `sendevent ${d} 3 54 ${ay}`, `sendevent ${d} 3 58 50`, `sendevent ${d} 1 330 1`, `sendevent ${d} 0 0 0`,
+      `sendevent ${d} 3 57 4294967295`, `sendevent ${d} 1 330 0`, `sendevent ${d} 0 0 0`].join('; '));
+  }
+  async function kernelReady() {
+    if (kernel !== undefined) return !!kernel;
+    kernel = null;
+    try {
+      const ev = adb('shell', 'getevent', '-lp');
+      const blocks = ev.split(/\nadd device \d+: /);
+      // The emulator lists one multitouch device per possible display (multi_touch_1 .. _11): display 0's is _1.
+      const pads = blocks.filter((t) => /ABS_MT_POSITION_X/.test(t));
+      const num = (t) => +((t.match(/\/dev\/input\/event(\d+)/) || [])[1] ?? 1e9);
+      const b = pads.find((t) => /multi_touch_1"/.test(t)) || pads.sort((a, c) => num(a) - num(c))[0];
+      const dev = b && (b.match(/(\/dev\/input\/event\d+)/) || [])[1];
+      const maxX = b && +(b.match(/ABS_MT_POSITION_X[^\n]*max (\d+)/) || [])[1], maxY = b && +(b.match(/ABS_MT_POSITION_Y[^\n]*max (\d+)/) || [])[1];
+      const wm = adb('shell', 'wm', 'size'); // touch maps onto the logical display: the override when one is set
+      const size = (wm.match(/Override size: (\d+)x(\d+)/) || wm.match(/Physical size: (\d+)x(\d+)/) || []).slice(1).map(Number);
+      // The lab fixes the rotation itself (android.sh: user_rotation 1, accelerometer off).
+      const rot = +(adb('shell', 'settings', 'get', 'system', 'user_rotation').trim()) || 0;
+      if (!dev || !(maxX > 0) || !(maxY > 0) || size.length !== 2) { report.kernelTouch = { ok: false, why: 'no multitouch device', dev, maxX, maxY, size }; return false; }
+      kernel = { dev, maxX, maxY, natW: size[0], natH: size[1], rot, id: 100 };
+      // Calibrate once on the title's open sky: the page must see the touch where it was aimed.
+      await installTapLog();
+      const aim = await page.evaluate(() => ({ x: Math.round(innerWidth / 2), y: Math.round(innerHeight * 0.3) }));
+      const sc = await page.evaluate(([inset, q]) => ({ x: Math.round((q.x + inset.x) * devicePixelRatio), y: Math.round((q.y + inset.y) * devicePixelRatio) }), [await screenInset(), aim]);
+      // The settings' rotation need not be the display's (the activity sets its own): try each in turn.
+      const tries = [];
+      let ok = false;
+      for (const r of [rot, 1, 3, 0, 2].filter((x, i, a) => a.indexOf(x) === i)) {
+        kernel.rot = r;
+        const n0 = await page.evaluate(() => window.__tapLog.length);
+        kernelTap(sc.x, sc.y);
+        await sleep(2500);
+        const seen = await page.evaluate((n) => window.__tapLog.slice(n).filter((e) => e.type === 'pointerdown' || e.type === 'contextmenu' || e.type === 'click'), n0);
+        const down = seen.find((e) => e.type === 'pointerdown');
+        tries.push({ rot: r, seen });
+        if (down && Math.abs(down.x - aim.x) < 24 && Math.abs(down.y - aim.y) < 24 && !seen.some((e) => e.type === 'contextmenu')) { ok = true; break; }
+        if (down) break; // a touch landed elsewhere: stop before it presses something real
+      }
+      report.kernelTouch = { ok, dev, devices: pads.map((t) => (t.match(/name:\s+"([^"]+)"/) || [])[1]), maxX, maxY, size, settingsRot: rot, rot: kernel.rot, aim, tries };
+      if (!ok) kernel = null;
+      return ok;
+    } catch (e) {
+      report.kernelTouch = { ok: false, why: String(e.message || e).slice(0, 200) };
+      kernel = null;
+      return false;
+    }
+  }
+  async function installTapLog() {
+    await page.evaluate(() => {
+      if (window.__tapLog) return;
+      const log = window.__tapLog = [];
+      for (const type of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'contextmenu']) {
+        document.addEventListener(type, (e) => {
+          if (log.length < 40) log.push({ type, t: Math.round(e.timeStamp), on: (e.target && e.target.id) || (e.target && e.target.tagName) || '', prevented: e.defaultPrevented, x: e.clientX != null ? Math.round(e.clientX) : undefined, y: e.clientY != null ? Math.round(e.clientY) : undefined });
+        }, { capture: true, passive: true });
+      }
+    }).catch(() => {});
+  }
+  // Which lifecycle events the page sees around HOME (a WebView that never reports hidden never saves on leave).
+  const watchLifecycle = (pg) => pg.evaluate(() => {
+    if (window.__visLog) return;
+    const log = window.__visLog = [];
+    for (const type of ['visibilitychange', 'pagehide', 'pageshow', 'freeze', 'resume', 'blur', 'focus']) {
+      (type === 'visibilitychange' || type === 'freeze' || type === 'resume' ? document : window).addEventListener(type, () => {
+        if (log.length < 30) log.push({ type, t: Math.round(performance.now()), hidden: document.hidden });
+      }, { capture: true });
+    }
+  }).catch(() => {});
+  // The title as a missed Play tap leaves it: did a pointerdown reach #play (main.js counts them), is it enabled, on top?
+  const titleState = () => {
+    const b = document.getElementById('play'), si = window.__rw && window.__rw.startInput;
+    const r = b && b.getBoundingClientRect();
+    return { shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight, presses: si ? si.presses : null, firstPressMs: si ? si.firstPressMs : null,
+      playMs: si ? si.playMs ?? null : null, titleCam: !!(window.__rw && window.__rw.titleCam && window.__rw.titleCam.active), label: b && b.textContent.trim(),
+      continueShown: !!document.querySelector('#continue:not([hidden])'), events: (window.__tapLog || []).slice(-12), onTopAtMiddle: r ? (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) || {}).id || null : null };
+  };
   async function waitPlay(p, timeout = 120000) {
     await p.waitForFunction(() => {
       const ask = document.querySelector('.rw-menu-ask [aria-checked="true"], .rw-menu-ask button');
@@ -169,7 +304,7 @@ try {
         await nativeTap('#play');
         try { await waitPlay(page, tries < 3 ? 25000 : 120000); break; } catch (e) {
           if (tries >= 3) throw e;
-          (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(() => ({ shown: !!document.querySelector('#play:not(:disabled)'), w: innerWidth, h: innerHeight })).catch(() => null), inset });
+          (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(titleState).catch(() => null), inset });
           if (tries === 1) await writeFile(dir + '/relaunch-missed-tap.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
           inset = undefined;
         }
@@ -186,8 +321,28 @@ try {
       const totalTime = Number((am.match(/TotalTime: (\d+)/) || [])[1]) || null;
       await attach();
       const titleMs = Date.now() - t0;
+      // A person taps Play once the title answers. Right after a cold start the
+      // software-rendered emulator can stall the page for seconds (shader and model
+      // preparation); a tap landing in that stall was read as a long press in run
+      // 50173474943 (contextmenu, no click). Wait, at most 30 s, until two frames
+      // in a row arrive within 400 ms, and record the wait. The tap stays single.
+      report.coldStartSettleMs = await page.evaluate(() => new Promise(resolve => {
+        const t0 = performance.now();
+        let last = t0, good = 0;
+        const tick = now => {
+          good = now - last < 400 ? good + 1 : 0;
+          last = now;
+          if (good >= 2 || now - t0 > 30000) resolve(Math.round(now - t0)); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })).catch(() => null);
       await nativeTap('#play');
-      await waitPlay(page);
+      try { await waitPlay(page); } catch (e) {
+        // Which half failed: the touch never reached the button (no pointerdown), or it did and Play did not start.
+        report.coldStartMissedTap = await page.evaluate(titleState).catch((x) => 'page not reachable: ' + x.message);
+        await writeFile(dir + '/cold-start-missed-tap.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
+        throw new Error(e.message + ' ' + JSON.stringify(report.coldStartMissedTap), { cause: e });
+      }
       const playMs = Date.now() - t0;
       const x0 = await page.evaluate(() => [window.__rw.player.x, window.__rw.player.z]);
       let holds = 0, s;
@@ -196,9 +351,10 @@ try {
         await touch('.rw-gas[aria-label="Gas"]', 9000);
         s = await page.evaluate(() => ({ x: window.__rw.player.x, z: window.__rw.player.z, ...window.__rw.startInput }));
       } while (Math.hypot(s.x - x0[0], s.z - x0[1]) <= 3 && holds < 3);
-      const moved = Math.round(Math.hypot(s.x - x0[0], s.z - x0[1]) * 10) / 10;
-      if (moved <= 3) await writeFile(dir + '/cold-start-no-drive.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
-      const why = moved > 3 ? null : await page.evaluate(() => {
+      // Judged on the raw distance, the same test that ends the loop (3.04 m rounded to 3.0 once read as no drive).
+      const dist = Math.hypot(s.x - x0[0], s.z - x0[1]), moved = Math.round(dist * 10) / 10;
+      if (dist <= 3) await writeFile(dir + '/cold-start-no-drive.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 16000000 }));
+      const why = dist > 3 ? null : await page.evaluate(() => {
         const g = window.__rw, v = g.player.vehicle, b = document.querySelector('.rw-gas[aria-label="Gas"]');
         const r = b && b.getBoundingClientRect();
         const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -206,11 +362,12 @@ try {
           frames: g.drawn, paused: !!g.paused, running: g.loop.running, mode: g.player.mode, speed: v && v.speed, held: v && v.asleep,
           gas: r && { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), visible: b.offsetParent !== null }, onTop: top && (top.className || top.tagName) };
       });
-      return { native: true, activityTotalMs: totalTime, titleMs, playMs, firstDriveMs: Date.now() - t0, holds, moved, drove: moved > 3,
+      return { native: true, activityTotalMs: totalTime, titleMs, playMs, firstDriveMs: Date.now() - t0, holds, moved, drove: dist > 3,
         presses: s.presses, firstPressMs: s.firstPressMs, why, note: 'software-rendered emulator: not a phone timing' };
     },
     async restart(opt = {}) {
       if (!opt.hardKill) {
+        await watchLifecycle(page);
         adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
         await sleep(4000);
         // What the page saw and saved while in the background (diagnoses lost progress).
@@ -218,7 +375,7 @@ try {
           const raw = localStorage.getItem('rustwater.save.v1');
           let fuel = null;
           try { fuel = JSON.parse(raw).fuel; } catch { /* unreadable */ }
-          return { hidden: document.hidden, visibility: document.visibilityState, savedFuel: fuel, liveFuel: window.__rw.progress.fuel };
+          return { hidden: document.hidden, visibility: document.visibilityState, events: window.__visLog || [], savedFuel: fuel, liveFuel: window.__rw.progress.fuel };
         }).catch(e => 'page not reachable: ' + e.message));
       }
       await sleep(3000); // let WebView commit local storage, as a phone does before the system reclaims a background app
@@ -226,6 +383,7 @@ try {
       return relaunch(true);
     },
     async background(ms) {
+      await watchLifecycle(page);
       const pid0 = pidof();
       adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
       await sleep(ms);
@@ -277,7 +435,16 @@ try {
     // 9 s holds) before judging; the 3 m threshold itself is unchanged.
     let moving;
     for (report.gasHolds = 1; ; report.gasHolds++) {
-      await touch('.rw-gas[aria-label="Gas"]', 9000);
+      try { await touch('.rw-gas[aria-label="Gas"]', 9000); } catch (e) {
+        // GAS gone mid-drive (seen on Android 15 compact: on foot, "Knocked out"): what put the player out of the car?
+        report.gasLost = await page.evaluate(() => {
+          const g = window.__rw, p = g.player, v = p.vehicle || p.lastVehicle;
+          return { mode: p.mode, health: p.health, ko: p.ko ?? p.knockedOut ?? null, wanted: g.wanted && (g.wanted.level ?? g.wanted.stars), time: g.time,
+            x: p.x, z: p.z, car: v ? { spec: v.spec && v.spec.id, x: v.x, z: v.z, speed: v.speed, health: v.health, wrecked: !!v.wrecked, onFire: !!v.onFire, driver: v.driver } : null,
+            text: document.body.innerText.slice(0, 300) };
+        }).catch((x) => 'page not reachable: ' + x.message);
+        throw e;
+      }
       moving = await snapshot();
       report.gasMeters = Math.round(Math.hypot(moving.x - report.play.x, moving.z - report.play.z) * 10) / 10;
       if (report.gasMeters > 3 || report.gasHolds >= 3) break;
@@ -292,10 +459,47 @@ try {
     // Keep the native simulation and WebView renderer running throughout the sample.
     console.log('Drive started', JSON.stringify(report.viewport));
     const end = Date.now() + seconds * 1000;
+    // Frame timing while driving, from the game's own flight recorder: each
+    // frame's interval (ms) and its own main-thread work (work). Read only the
+    // frames drawn since the last read, so the drive is covered once.
+    const frameMs = [], workMs = [];
+    let lastDrawn = (await snapshot()).frames;
+    const readFrames = async () => {
+      const got = await page.evaluate(since => {
+        const g = window.__rw, rec = g.flight.rec, n = rec.ms.length;
+        const k = Math.min(g.drawn - since, rec.count, n), ms = [], work = [];
+        for (let j = k - 1; j >= 0; j--) {
+          const i = (rec.head - 1 - j + n) % n;
+          ms.push(rec.ms[i]);
+          work.push(rec.work[i]);
+        }
+        return { drawn: g.drawn, ms, work };
+      }, lastDrawn).catch(() => null);
+      if (!got) return;
+      lastDrawn = got.drawn;
+      frameMs.push(...got.ms);
+      workMs.push(...got.work);
+    };
     while (Date.now() < end) {
       await touch('.rw-gas[aria-label="Gas"]', Math.min(5000, Math.max(0, end - Date.now())));
+      await readFrames();
       report.samples.push(await snapshot());
     }
+    const pct = (list, q) => {
+      if (!list.length) return null;
+      const sorted = Float64Array.from(list).sort();
+      return Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] * 10) / 10;
+    };
+    const share = (list, ms) => list.length ? Math.round(list.filter(x => x > ms).length / list.length * 1000) / 10 : null;
+    // Metrics, not a pass/fail check: the emulator renders on the CPU
+    // (llvmpipe), so absolute numbers compare profiles and commits, not phones.
+    report.frameTiming = {
+      frames: frameMs.length, seconds,
+      frameMs: { p50: pct(frameMs, 0.5), p95: pct(frameMs, 0.95), p99: pct(frameMs, 0.99), over33Pct: share(frameMs, 1000 / 30) },
+      workMs: { p50: pct(workMs, 0.5), p95: pct(workMs, 0.95), p99: pct(workMs, 0.99), over16Pct: share(workMs, 1000 / 60) },
+      note: 'frameMs is the recorded frame interval (the recorder caps it); workMs is the frame\'s own main-thread work',
+    };
+    console.log('PLAY_LAB_FRAMES ' + JSON.stringify(report.frameTiming));
     check(report.samples.at(-1).frames > moving.frames, 'live simulation continued drawing');
     if (suites.includes('soak')) {
       // Item 20: every sample of the long drive drew new frames and moved the simulation on, with no page error.
