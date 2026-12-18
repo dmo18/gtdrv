@@ -36,7 +36,8 @@ MATS.update({
     'reflector': ('TRIM', (0.4, 0.01, 0.01)),
     'tape_red': ('TRIM', (0.55, 0.02, 0.02)),
     'tape_white': ('TRIM', (0.8, 0.8, 0.78)),
-    'box_skin': ('TRIM', (0.9, 0.91, 0.9)),        # matte white FRP box, whatever the cab color (LIVERY's clear coat mirrored the sky)
+    'box_skin': ('PAINT', (1.0, 1.0, 1.0)),        # the cargo box takes the truck's paint, as production does (TRIM read dark navy in shade; LIVERY's clear coat mirrored the sky)
+    'reverse': ('TRIM', (0.55, 0.56, 0.58)),       # unlit clear reverse lens
     'mirror_glass': ('CHROME', (0.6, 0.62, 0.65)),
     'dash': ('CABIN', (0.035, 0.034, 0.036)),
 })
@@ -234,7 +235,7 @@ def join(objs, name):
 
 # ---- component library -------------------------------------------------------
 
-def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_wheel'):
+def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_wheel', seg=40):
     """A steel disc wheel on a tall commercial tire: square-shouldered tread with
     grooves, a deep dish, a ring of hand holes, a hub dome and lug nuts.
     At the origin, axle along Y, outer face toward -Y (the game mirrors it)."""
@@ -247,7 +248,7 @@ def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_whee
              (R, h * 0.24, 0), (R - 0.014, h * 0.28, 0), (R - 0.014, h * 0.36, 0), (R, h * 0.4, 0), (R, h - 0.02, 0)]
     back = [(rim_r + (R - rim_r) * t, h - 0.015, 0) for t in (0.97, 0.6, 0.2)] + [(rim_r + 0.01, h - 0.03, 0)]
     prof = tire + tread + back
-    t = lathe_obj('tire', ['tire', 'tire_hi'], prof, 40)
+    t = lathe_obj('tire', ['tire', 'tire_hi'], prof, seg)
     # raised sidewall band, slightly lighter (sidewall lettering zone)
     for p in t.data.polygons:
         c = p.center
@@ -259,13 +260,13 @@ def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_whee
     rim = lathe_obj('rim', ['steel_wheel', 'hub', 'chrome'], [
         (rim_r + 0.012, -h + 0.03, 0), (rim_r, -h + 0.045, 0), (rim_r - 0.015, -h + 0.06, 0),
         (rim_r - 0.03, d + 0.01, 0), (rim_r * 0.78, d + 0.02, 0), (rim_r * 0.55, d - 0.005, 0),
-        (rim_r * 0.42, d - 0.015, 1), (0.13, d - 0.02, 1), (0.11, d - 0.045, 2), (0.07, d - 0.075, 2), (0.0, d - 0.085, 2)], 32)
+        (rim_r * 0.42, d - 0.015, 1), (0.13, d - 0.02, 1), (0.11, d - 0.045, 2), (0.07, d - 0.075, 2), (0.0, d - 0.085, 2)], max(16, seg * 4 // 5))
     parts = [t, rim]
     # hand holes: dark slots in the dish
     for i in range(holes):
         a = 2 * math.pi * (i + 0.5) / holes
         r = rim_r * 0.66
-        hb = block('hole', 'hub', (-0.035, d + 0.005, -0.05), (0.035, d + 0.03, 0.05), 0.02, 2)
+        hb = block('hole', 'hub', (-0.035, d + 0.005, -0.05), (0.035, d + 0.03, 0.05), 0.02, 1)
         hb.rotation_euler = (0, -a, 0)
         hb.location = (r * math.cos(a), -0.012, r * math.sin(a))
         apply_xform(hb)

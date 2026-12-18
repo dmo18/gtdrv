@@ -36,7 +36,7 @@ def build_cab():
     """Cab shell: extruded side profile, tumblehome, beveled; arch, shut lines and window openings cut."""
     prof = [(CAB_BACK, 0.9), (1.66, 0.9), (1.7, 1.18), (CAB_FRONT, 1.18), (CAB_FRONT, 1.8), (2.0, 1.83),
             (1.8, 2.55), (1.72, ROOF), (1.08, ROOF), (CAB_BACK, 2.56)]
-    cab = prism('cab', 'paint', prof, -CAB_HW, CAB_HW, cab_taper, bev=0.045, seg=3, step=0.3)
+    cab = prism('cab', 'paint', prof, -CAB_HW, CAB_HW, cab_taper, bev=0.045, seg=3, step=0.42)
     # windows go through: what the glass shows is the cab's own interior faces
     win = prism('win', 'cabin', [(1.2, 1.84), (1.86, 1.84), (1.73, 2.46), (1.2, 2.46)], -2, 2, bev=0.04, seg=2)
     cut(cab, win)
@@ -61,7 +61,7 @@ def build_cab():
 
 def build_hood():
     hood = prism('hood', 'paint', [(1.98, 1.15), (3.68, 1.15), (3.72, 1.4), (3.68, 1.64), (3.5, 1.72), (1.98, 1.79)],
-                 -0.8, 0.8, lambda x, z: 0.05 * smooth(1.55, 1.79, z), bev=0.07, seg=4, step=0.3)
+                 -0.8, 0.8, lambda x, z: 0.05 * smooth(1.55, 1.79, z), bev=0.07, seg=4, step=0.42)
     # grille opening in the nose
     groove(hood, 'grille', (3.6, -0.62, 1.2), (3.9, 0.62, 1.58))
     # hood shut line where it meets the cowl
@@ -70,7 +70,7 @@ def build_hood():
     for s in (1, -1):
         y0, y1 = (0.8, 1.16) if s > 0 else (-1.16, -0.8)
         f = prism('fender', 'paint', [(1.98, 0.72), (3.6, 0.72), (3.68, 1.08), (3.6, 1.4), (3.2, 1.5), (2.2, 1.52), (1.98, 1.5)],
-                  y0, y1, None, bev=0.06, seg=4, step=0.3)
+                  y0, y1, None, bev=0.06, seg=4, step=0.42)
         cut(f, cylinder('arch', 'black', (AX, 0, WR), 0.59, 3.0, 'Y', 40))
         fenders.append(f)
     return [hood] + fenders
@@ -112,7 +112,7 @@ def build_cab_details():
         out.append(block('mk', 'amber', (1.64, y - 0.05, ROOF + 0.02), (1.72, y + 0.05, ROOF + 0.05), 0.012))
     for s in (1, -1):
         y = CAB_HW * s
-        out += kit.west_coast_mirror(1.98, CAB_HW, 2.02, s)
+        out += kit.west_coast_mirror(1.98, CAB_HW - 0.06, 2.02, s)
         # door handle, grab handle, steps
         out.append(block('handle', 'chrome', (1.2, y - 0.03, 1.66), (1.38, y + 0.03 * s + (0.01 if s > 0 else -0.01), 1.7), 0.012))
         out.append(tube('grab', 'chrome', [(1.06, s * (CAB_HW + 0.01), 1.1), (1.06, s * (CAB_HW + 0.06), 1.15),
@@ -158,7 +158,7 @@ def build_box():
     out, lamps = [], []
     x0, x1, hw = BOX_BACK, BOX_FRONT, BOX_HW
     # skin: white panels, inset between the extrusions
-    out.append(block('skin', 'box_skin', (x0 + 0.04, -hw + 0.012, BOX_FLOOR + 0.12), (x1 - 0.03, hw - 0.012, HT - 0.06), 0.01, 1, step=0.35))
+    out.append(block('skin', 'box_skin', (x0 + 0.04, -hw + 0.012, BOX_FLOOR + 0.12), (x1 - 0.03, hw - 0.012, HT - 0.06), 0.01, 1, step=0.45))
     # extrusions: top and bottom rails, corner posts
     for s in (1, -1):
         y0, y1 = (hw - 0.05, hw) if s > 0 else (-hw, -hw + 0.05)
@@ -196,7 +196,7 @@ def build_box():
     zd0, zd1 = BOX_FLOOR + 0.17, HT - 0.3
     for s in (1, -1):
         ya, yb = (0.008, hw - 0.12) if s > 0 else (-hw + 0.12, -0.008)
-        out.append(block('door', 'box_skin', (x0 - 0.035, ya, zd0 + 0.01), (x0 + 0.02, yb, zd1 - 0.01), 0.012, 2, step=0.35))
+        out.append(block('door', 'box_skin', (x0 - 0.035, ya, zd0 + 0.01), (x0 + 0.02, yb, zd1 - 0.01), 0.012, 2, step=0.45))
         for z in (zd0 + 0.25, zd0 + 0.75, zd1 - 0.75, zd1 - 0.25):
             out.append(block('hinge', 'chassis', (x0 - 0.06, s * (hw - 0.17) - 0.07, z - 0.05), (x0 - 0.02, s * (hw - 0.17) + 0.07, z + 0.05), 0.01))
             out.append(cylinder('pin', 'alu', (x0 - 0.055, s * (hw - 0.105), z), 0.016, 0.12, 'Z', 8))
@@ -267,10 +267,10 @@ def build_chassis():
     out.append(block('ur_bar', 'chassis', (BOX_BACK - 0.02, -1.12, 0.42), (BOX_BACK + 0.12, 1.12, 0.6), 0.02, 2))
     for s in (1, -1):
         out.append(block('ur_leg', 'chassis', (BOX_BACK + 0.06, s * 0.6 - 0.05, 0.55), (BOX_BACK + 0.2, s * 0.6 + 0.05, 0.9), 0.01))
-        for y, m in ((0.98, 'tail'), (0.78, 'amber'), (0.58, 'head')):
+        for y, m in ((0.98, 'tail'), (0.78, 'amber'), (0.58, 'reverse')):
             h, l = lamp('tl', m, (BOX_BACK - 0.03, s * y, 0.72), (0.16, 0.16), 'x-')
             out.append(h)
-            (lamps if m in ('tail', 'head') else out).append(l)
+            (lamps if m == 'tail' else out).append(l)
         out.append(block('tl_bar', 'chassis', (BOX_BACK - 0.03, s * 0.48, 0.62), (BOX_BACK + 0.1, s * 1.08, 0.64) if s > 0 else (BOX_BACK + 0.1, -0.48, 0.64)))
         out.append(block('refl', 'reflector', (BOX_BACK - 0.035, s * 0.5 - 0.04, 0.45), (BOX_BACK - 0.02, s * 0.5 + 0.04, 0.57), 0.005))
     out.append(block('ur_tape', 'tape_red', (BOX_BACK - 0.028, -0.4, 0.46), (BOX_BACK - 0.018, 0.4, 0.56)))
@@ -286,7 +286,7 @@ def main():
     box, l3 = build_box()
     chassis, l4 = build_chassis()
     lamps = l1 + l2 + l3 + l4
-    wheel = kit.commercial_wheel(WR, TW, 0.29)
+    wheel = kit.commercial_wheel(WR, TW, 0.29, seg=30)
     body = [cab] + hood + front + cabd + box + chassis
     report = {'id': 'stockman', 'family': 'commercial-truck', 'kit': 'blender-kit v0',
               'tris': {'body': kit.tri_count(body + cabin), 'glass': kit.tri_count(glass), 'lamps': kit.tri_count(lamps), 'wheel': kit.tri_count([wheel])}}
