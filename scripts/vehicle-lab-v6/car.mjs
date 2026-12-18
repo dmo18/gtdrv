@@ -89,15 +89,38 @@ export function makeCar(P) {
     const y = e.y + (topC(x) - e.y) * crown(z / e.z);
     return { y: HB ? y + bulge(x, z) : y, z };
   };
+  // Door sculpting (P.side), off by default. tuck pulls the rocker in (the
+  // lower door by half); bulge pushes the door's fullest level out; under
+  // { h, depth } turns the level below the shoulder crease into a concave
+  // undercut h below it (the bulge then moves down to the lower door);
+  // line { y, depth, rise } makes the lower door level a hard character
+  // line at height y over the front axle, rising by rise to the rear axle,
+  // standing depth proud.
+  const S = P.side;
+  function sideLevels() {
+    const tuck = S.tuck || 0, bulge = S.bulge || 0, U = S.under, Ln = S.line;
+    const lineY = (x) => Ln.y + (Ln.rise || 0) * Math.min(1, Math.max(0, (P.axle - x) / (2 * P.axle)));
+    return [
+      lv((x) => ({ y: floorY(x) + P.rocker, z: hwL(x) - 0.018 - tuck }), T(2), { arch: true, lip: true, hard: true }),
+      lv((x) => ({
+        y: Ln ? lineY(x) : (floorY(x) + P.rocker + shoulder(x) - (U ? U.h : P.bulgeDrop)) / 2,
+        z: hwL(x) - 0.003 - tuck / 2 + (U ? bulge : 0) + (Ln ? Ln.depth || 0 : 0),
+      }), T(3), { arch: true, lip: true, hard: !!Ln }),
+      U ? lv((x) => ({ y: shoulder(x) - U.h, z: hwL(x) - U.depth }), T(4), { arch: true, lip: true })
+        : lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hwL(x) + 0.004 + bulge }), T(4), { arch: true, lip: true }),
+    ];
+  }
   const T = (g, p = P.p) => ({ front: { tip: P.front[g], p }, rear: { tip: P.rear[g], p } });
   const lv = (fn, ends, flags = {}) => ({ y: (x) => fn(x).y, z: (x) => fn(x).z, ...ends, ...flags });
   const LEVELS = [
     lv((x) => ({ y: floorY(x), z: 0 }), T(0, 2.2), { arch: true }),
     lv((x) => ({ y: floorY(x), z: hwL(x, 0.6) - 0.16 }), T(0, 2.2), { arch: true }),
     lv((x) => ({ y: floorY(x) + 0.03, z: hwL(x, 0.8) - 0.055 }), T(1, 2.3), { arch: true }),
-    lv((x) => ({ y: floorY(x) + P.rocker, z: hwL(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
-    lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hwL(x) - 0.003 }), T(3), { arch: true, lip: true }),
-    lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hwL(x) + 0.004 }), T(4), { arch: true, lip: true }),
+    ...(S ? sideLevels() : [
+      lv((x) => ({ y: floorY(x) + P.rocker, z: hwL(x) - 0.018 }), T(2), { arch: true, lip: true, hard: true }),
+      lv((x) => ({ y: (floorY(x) + P.rocker + shoulder(x) - P.bulgeDrop) / 2, z: hwL(x) - 0.003 }), T(3), { arch: true, lip: true }),
+      lv((x) => ({ y: shoulder(x) - P.bulgeDrop, z: hwL(x) + 0.004 }), T(4), { arch: true, lip: true }),
+    ]),
     lv((x) => ({ y: shoulder(x), z: hwL(x, 0.75) + 0.006 }), T(5), { lip: true, hard: true }),
     lv((x) => ({ y: belt(x) - 0.004, z: hwU(x) - 0.048 }), T(6), { hard: true }),
     lv((x) => ({ y: yB(x), z: zB(x) }), T(7), { hard: true }),
