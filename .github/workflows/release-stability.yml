@@ -18,7 +18,9 @@ jobs:
   verify:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # The hour soak takes about 106 min on the runner (3600 simulated s;
+    # 50224149221 was cut off at 90): it gets its own longer limit.
+    timeout-minutes: ${{ matrix.suite == 'soak' && 180 || 90 }}
     strategy:
       fail-fast: false
       matrix:
