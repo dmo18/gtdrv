@@ -976,6 +976,9 @@ export function createMenu(root, game, economy) {
       // Street names: the small label under the minimap (src/ui/hud.js), on unless switched off.
       if (typeof s.streetLabel !== 'boolean') delete s.streetLabel;
       body.appendChild(toggleRow('Street names', 'streetLabel', true));
+      // GPS arrows on road (systems/roadroute.js): the route drawn on the street while driving, on unless switched off.
+      if (typeof s.roadArrows !== 'boolean') delete s.roadArrows;
+      body.appendChild(toggleRow('GPS arrows on road', 'roadArrows', true));
       if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
