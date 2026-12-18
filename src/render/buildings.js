@@ -1636,12 +1636,9 @@ export function addBuilding(C, b) {
   // Contact shadow on the ground all round the footprint; on the Low tier
   // the same frame becomes the building's sun-cast shadow (castshade.js).
   const h = Math.max(0, b.h || 0);
-  if (b.foot) {
-    // On a lower part's roof: no contact shadow, but the tower part still
-    // throws its shadow on Low (an invisible frame: white, no width).
-    if (h > 0) C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0, 0.17, 1, h);
-    return;
-  }
+  // (A part on a lower part's roof has no frame: its podium's shadow
+  // stands for it, and Low has no triangles to spare for more.)
+  if (b.foot) return;
   if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
   else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
 }

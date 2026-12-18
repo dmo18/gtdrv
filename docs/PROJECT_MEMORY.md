@@ -191,6 +191,13 @@ physical, or implemented with verified.
 - Build-time traffic LOD packs removed on-phone model work (0.58.24); worker
   unpack moved the rest off the driving thread (0.58.25).
 - Android HOME pauses and saves on `pagehide`/`freeze` (0.58.22).
+- Look pass (2026-12-18, D approved): Low tier building shadows come from
+  the AO contact frames swept along the sun in the vertex shader
+  (`src/render/castshade.js`, stencil on, no extra calls or triangles);
+  sun-side haze glow in the fog chunk (`hazeglow.js`); golden hour a third
+  longer with the same day length (`daynight.js clockRate`). Screenshot
+  harness: `scripts/look-shots.mjs` + `look-sheet.py` (hold the tier, set
+  the hour again after a tier change or the Low look is stale).
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque

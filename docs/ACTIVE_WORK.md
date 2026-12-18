@@ -131,6 +131,7 @@ Thread "Fix stutters from phone feedback report", branch
 | Economy simulation | "Simulate economy across player types" | working |
 | Play Lab and Android lab (PR 138) | "Run independent Play Lab and visual QA" | review ready |
 | Offline test fix | Codex (`codex/offline-drive-reload`) | run failed, back to Codex |
+| South Beach look pass (graphics batches 1 and 2, D approved 2026-12-18) | "Upgrade South Beach graphics look", branch `claude/project-thread-xgdjqi` | PR to integration; sheets in project files `look-pass/` |
 
 ## File ownership (one owner at a time)
 | Files | Owner |
