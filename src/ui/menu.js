@@ -1079,6 +1079,8 @@ export function createMenu(root, game, economy) {
       version: version || 'dev',
       // Hold the autosave so the page-hide save cannot write the old game back.
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
+      // The testing profile's Unlimited money option takes effect at once (never outside the profile).
+      onUnlimitedMoney: (on) => { game.unlimitedMoney = !!game.testMode && !!on; },
     });
     body.appendChild(box);
   }

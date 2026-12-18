@@ -1,7 +1,9 @@
 // The testing profile (docs/SOUTH_BEACH_LAUNCH.md 4): the hidden About
 // tools (five taps on the version line, core/devtools.js) can switch the
 // game to a separate testing profile with unlimited points and fuel, every
-// vehicle, weapon and outfit unlocked, and no harm to the player.
+// vehicle, weapon and outfit unlocked, and no harm to the player. Its
+// Unlimited money option (on by default) keeps the points at the most a
+// wallet holds however much is bought.
 //
 // Isolation: while the profile is on, the game's storage is a view that
 // puts every key under TEST_PREFIX, so the normal save, explore state,
@@ -65,4 +67,42 @@ export function applyTestPrivileges(progress) {
   if (progress.fuel) progress.fuel.level = FUEL_MAX;
   if (progress.ammo) for (const id of Object.keys(AMMO_MAX)) progress.ammo[id] = AMMO_MAX[id];
   return progress;
+}
+
+// Unlimited money (D, 2026-12-18): an option inside the testing profile, on
+// by default. Its flag lives in the profile's own storage view, so it is
+// stored under TEST_PREFIX and a normal save can never read it. While on, the
+// wallet is topped back up after every purchase (topUpWallet).
+export const MONEY_KEY = 'unlimitedMoney';
+
+/** True only for a testing profile's storage view whose option is not turned off. */
+export function unlimitedMoneyOn(storage) {
+  if (!storage || storage.testProfile !== true) return false;
+  try {
+    return storage.getItem(MONEY_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/** Never throws; refuses any storage that is not a testing profile's view. */
+export function setUnlimitedMoney(storage, on) {
+  if (!storage || storage.testProfile !== true) return;
+  try {
+    storage.setItem(MONEY_KEY, on ? '1' : '0');
+  } catch {
+    // storage blocked: stays as it was
+  }
+}
+
+/**
+ * The most points a wallet holds, again: nothing spent counts. Call it only
+ * on the testing profile's wallet. Returns true when the wallet changed.
+ */
+export function topUpWallet(w) {
+  if (!w || typeof w !== 'object') return false;
+  if (w.grant === MAX_GRANT && w.spent === 0) return false;
+  w.grant = MAX_GRANT;
+  w.spent = 0;
+  return true;
 }

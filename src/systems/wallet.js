@@ -12,6 +12,7 @@ import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
 import { ensureUiTokens, UI_ICON, backButton } from '../ui/tokens.js';
 import { defaultWallet, balance, buy, owns, priceOf, weaponKey, BUY_OK, BUY_POOR, earn, spend, grantOwned, VIDEO_UNLOCK } from '../core/wallet.js';
 import { offerFor } from '../core/offers.js';
+import { topUpWallet } from '../core/testmode.js';
 import { createRewardLedger, watchForReward, AD_OFF } from '../core/rewarded.js';
 import { adOpts, adsOf } from './adctx.js';
 
@@ -82,6 +83,10 @@ export function createWallet(game, uiRoot) {
     const p = game.progress;
     return p && p.score && p.score.total > 0 ? p.score.total : 0;
   };
+  // Unlimited money (core/testmode.js): the testing profile's wallet is topped back up
+  // after every purchase. Both flags are checked so a normal save is never touched.
+  const unlimited = () => !!game.testMode && !!game.unlimitedMoney;
+  const refill = () => { if (unlimited()) topUpWallet(wal()); };
   const bal = () => {
     const w = wal();
     return w ? balance(w, total()) : 0;
@@ -98,6 +103,7 @@ export function createWallet(game, uiRoot) {
     if (!w) return BUY_POOR;
     const r = buy(w, total(), key);
     if (r === BUY_OK) {
+      refill();
       if (game.events) {
         game.events.emit('bought', key, priceOf(key));
         game.events.emit('progress'); // saved now (systems/economy.js)
@@ -329,6 +335,7 @@ export function createWallet(game, uiRoot) {
     spendPoints(points, reason = 'Tuning') {
       const w = wal();
       if (!w || !spend(w, total(), points)) return false;
+      refill();
       if (game.events) {
         game.events.emit('bought', reason, points);
         game.events.emit('progress');
@@ -351,7 +358,9 @@ export function createWallet(game, uiRoot) {
     pickOnFootOnly,
     weaponCount: WEAPON_IDS.length,
     ownedWeapons() { let n = 0; for (const id of WEAPON_IDS) if (!weaponLocked(id)) n++; return n; },
+    get unlimited() { return unlimited(); },
     fixedUpdate() {
+      refill(); // shops that buy through core/shopstock.js are caught here
       const b = bal();
       const hs = game.hudState;
       if (hs) hs.points = b;
