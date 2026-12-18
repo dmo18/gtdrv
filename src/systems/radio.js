@@ -12,6 +12,9 @@
 import { STATIONS, sanitizeStation, nextStation, stationInfo, canListen } from '../core/radio.js';
 import { createRadioStrip } from '../ui/radiostrip.js';
 
+// The strip's second line while the station's samples are still being made.
+export const TUNING = 'Tuning in…';
+
 export function createRadio(game, root) {
   const settings = () => (game.progress && game.progress.settings) || {};
   let station = sanitizeStation(settings().station);
@@ -90,6 +93,7 @@ export function createRadio(game, root) {
       const on = listening();
       if (station === 'off') line = '';
       else if (settings().music === false) line = 'Music is off in settings';
+      else if (game.audio && game.audio.radioReady === false) line = TUNING;
       else line = capText || sys.track || stationInfo(station).tag;
       if (strip) strip.set(on && station !== 'off', stationInfo(station).name, line, false);
     },
