@@ -37,6 +37,9 @@ for (const name of readdirSync(root).sort()) {
     endMB: mb(last.usedSize),
     growthPct: last.growth,
     meetsTarget: last.growth <= TARGET,
+    // Diagnostic only, not the target: growth without V8's compiled code (soak.mjs).
+    growthNoCodePct: last.growthNoCode ?? null,
+    codeMB: last.codeBytes == null ? null : mb(last.codeBytes),
     lastHalfHourMBper15min: slope === null ? null : mb(slope),
     dressedLots: c.dressedLots, dressMax: c.dressMax, dressMade: c.dressMade, dressEvicted: c.dressEvicted,
     lotShapesKept: c.lotShapesKept, lotShapesMade: c.lotShapesMade, lotsDropped: c.lotsDropped,
@@ -52,12 +55,12 @@ for (const name of readdirSync(root).sort()) {
 }
 writeFileSync(join(root, 'cache-compare.json'), JSON.stringify({ target: TARGET, rows }, null, 1));
 const md = ['## Lot cache configurations (GC\'d heap against the 300 s sample, target +10%)', '',
-  '| Run | Quality | Dress / shapes limit | Start s | 300 s MB | 3000 s MB | End MB | Growth | Last 30 min MB/15 min | Dressed made / evicted | Shapes made / dropped lots | Frame mean / worst ms | Frames > 33 ms | Step mean / worst ms |',
-  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+  '| Run | Quality | Dress / shapes limit | Start s | 300 s MB | 3000 s MB | End MB | Growth | Without compiled code (diagnostic) | Last 30 min MB/15 min | Dressed made / evicted | Shapes made / dropped lots | Frame mean / worst ms | Frames > 33 ms | Step mean / worst ms |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
 for (const r of rows) {
   if (r.missing) { md.push(`| ${r.name} | no samples |`); continue; }
   const lim = r.limits ? `${r.limits.dress || 'default'} / ${r.limits.shapes || 'default'}` : '?';
-  md.push(`| ${r.name} | ${r.quality} | ${lim} | ${(r.startupMs / 1000).toFixed(1)} | ${r.baselineMB} | ${r.at3000MB} | ${r.endMB} | ${r.growthPct > 0 ? '+' : ''}${r.growthPct}% ${r.meetsTarget ? 'meets' : 'over'} | ${r.lastHalfHourMBper15min} | ${r.dressMade} / ${r.dressEvicted} | ${r.lotShapesMade} / ${r.lotsDropped} | ${r.frameMeanMs} / ${r.frameWorstMs} | ${r.framesOver33} | ${r.stepMeanMs} / ${r.stepWorstMs} |`);
+  md.push(`| ${r.name} | ${r.quality} | ${lim} | ${(r.startupMs / 1000).toFixed(1)} | ${r.baselineMB} | ${r.at3000MB} | ${r.endMB} | ${r.growthPct > 0 ? '+' : ''}${r.growthPct}% ${r.meetsTarget ? 'meets' : 'over'} | ${r.growthNoCodePct == null ? 'n/a' : (r.growthNoCodePct > 0 ? '+' : '') + r.growthNoCodePct + '%'} | ${r.lastHalfHourMBper15min} | ${r.dressMade} / ${r.dressEvicted} | ${r.lotShapesMade} / ${r.lotsDropped} | ${r.frameMeanMs} / ${r.frameWorstMs} | ${r.framesOver33} | ${r.stepMeanMs} / ${r.stepWorstMs} |`);
 }
 md.push('', 'Frame times are from the software GPU on a shared runner: compare the rows, not against a phone budget.');
 writeFileSync(join(root, 'cache-compare.md'), md.join('\n') + '\n');

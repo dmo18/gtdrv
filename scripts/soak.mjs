@@ -327,6 +327,47 @@ async function writeAllocProfile() {
   log('LAB_ALLOC ' + JSON.stringify({ liveMB: +(total / 1048576).toFixed(1), top: top(site).slice(0, 5) }));
 }
 let baselineHeap = 0;
+// Diagnostic only (D, 2026-12-18): the heap without V8's compiled code
+// (its code and trusted spaces: bytecode and machine code, from a
+// memory-infra dump). The browser compiles
+// more of the game as play reaches more of it (about 8% of the baseline in
+// two hours, heap snapshots 300 to 6000 s), which the game cannot control;
+// this line shows what is left. The +10% target stays on usedSize above.
+let baselineNoCode = 0;
+const CODE_SPACES = /^v8\/main\/heap\/(code_space|code_large_object_space|trusted_space|trusted_large_object_space)$/;
+async function compiledCodeBytes() {
+  try {
+    const events = [];
+    const onData = (e) => events.push(...e.value);
+    inspector.on('Tracing.dataCollected', onData);
+    const done = new Promise((r) => inspector.once('Tracing.tracingComplete', r));
+    await inspector.send('Tracing.start', { traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } }, transferMode: 'ReportEvents' });
+    await inspector.send('Tracing.requestMemoryDump', { deterministic: false, levelOfDetail: 'detailed' });
+    await inspector.send('Tracing.end');
+    await done;
+    inspector.off('Tracing.dataCollected', onData);
+    // The renderer is the process with the largest old space.
+    const byPid = new Map();
+    for (const e of events) {
+      const al = e.args && e.args.dumps && e.args.dumps.allocators;
+      if (!al) continue;
+      const r = byPid.get(e.pid) || { old: 0, code: 0 };
+      for (const [k, v] of Object.entries(al)) {
+        const at = v.attrs && (v.attrs.allocated_objects_size || v.attrs.size);
+        if (!at) continue;
+        const n = parseInt(at.value, 16);
+        if (k === 'v8/main/heap/old_space') r.old = Math.max(r.old, n);
+        else if (CODE_SPACES.test(k)) r.code += n;
+      }
+      byPid.set(e.pid, r);
+    }
+    let best = null;
+    for (const r of byPid.values()) if (!best || r.old > best.old) best = r;
+    return best && best.old ? best.code : null;
+  } catch {
+    return null;
+  }
+}
 let nextSample = 300;
 let simDone = 0, leg = 0;
 const legSteps = 600; // 10 simulated seconds per leg
@@ -486,7 +527,11 @@ while (simDone < simSeconds) {
     const { usedSize } = await inspector.send('Runtime.getHeapUsage');
     if (!baselineHeap) baselineHeap = usedSize;
     const growth = 100 * (usedSize / baselineHeap - 1);
-    log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2) }));
+    const code = await compiledCodeBytes();
+    const noCode = code === null ? null : usedSize - code;
+    if (noCode !== null && !baselineNoCode) baselineNoCode = noCode;
+    const growthNoCode = noCode !== null && baselineNoCode ? +(100 * (noCode / baselineNoCode - 1)).toFixed(2) : null;
+    log('LAB_HEAP ' + JSON.stringify({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), codeBytes: code, growthNoCode }));
     // Bounded caches (dressed lots, lot shapes, vehicle materials): their fill shows
     // whether growth is a cache warming toward its cap or something unbounded.
     const caches = await page.evaluate(() => (window.__rw.debug.caches ? window.__rw.debug.caches() : null));
@@ -523,7 +568,7 @@ while (simDone < simSeconds) {
       });
       log('LAB_TEXTURES ' + JSON.stringify(tex));
     }
-    samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), caches, gpu });
+    samples.push({ seconds: Math.round(simDone), usedSize, growth: +growth.toFixed(2), codeBytes: code, growthNoCode, caches, gpu });
     nextSample += 300;
   }
   // Every other leg, also flush the streamed tiles round the camera.
