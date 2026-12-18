@@ -26,28 +26,30 @@ export const INST = {
   snare: { b: 'm:snare', l: 0.32 },
   hat: { b: 'm:hat', l: 0.18, pan: 1 },
   stab: { b: 'r:stab', p: 1, l: 0.2, pan: 1 },
-  sub: { b: 'r:sub', p: 1, w: 1, l: 0.6 },
-  clap: { b: 'r:clap', l: 0.34, pan: 1 },
   keys: { b: 'r:keys', p: 1, l: 0.24, pan: 1 },
   dbass: { b: 'r:dbass', p: 1, w: 1, l: 0.62 },
   brush: { b: 'r:brush', l: 0.3, pan: 1 },
-  ride: { b: 'r:ride', l: 0.2, pan: 1 },
   feather: { b: 'r:feather', l: 0.5 },
   conga: { b: 'r:conga', p: 1, l: 0.42, pan: 1 },
   clave: { b: 'r:clave', l: 0.26, pan: 1 },
   shaker: { b: 'm:hat', l: 0.1, pan: 1 }, // the hat, played quietly
   lead: { b: 'r:lead', p: 1, l: 0.24 },
+  pan: { b: 'r:pan', p: 1, l: 0.3, pan: 1 },
+  skank: { b: 'r:skank', p: 1, l: 0.2, pan: 1 },
+  bell: { b: 'r:bell', l: 0.16, pan: 1 },
+  rim: { b: 'r:rim', l: 0.3 },
+  static: { b: 'r:static', l: 0.22 }, // between stations (createRadioPlayer tune)
   vocA: { b: 'r:vocA', p: 1, l: 0.5 },
   vocE: { b: 'r:vocE', p: 1, l: 0.5 },
   vocO: { b: 'r:vocO', p: 1, l: 0.5 },
   vocI: { b: 'r:vocI', p: 1, l: 0.5 },
 };
-export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:sub', 'r:clap', 'r:keys', 'r:dbass', 'r:brush', 'r:ride', 'r:feather', 'r:vocA', 'r:vocE', 'r:vocO', 'r:vocI', 'r:conga', 'r:clave', 'r:lead'];
+export const RADIO_BUFFERS = ['m:kick', 'r:stab', 'r:keys', 'r:dbass', 'r:brush', 'r:feather', 'r:vocA', 'r:vocE', 'r:vocO', 'r:vocI', 'r:conga', 'r:clave', 'r:lead', 'r:pan', 'r:skank', 'r:bell', 'r:rim', 'r:static'];
 
 // Level of each station against the others (set from measurements).
 // 0.58 audio lab (scripts/audio-soak.mjs, 40 s offline, two seeds): music
 // stations -13.5 to -16 dB RMS; talk was -9.6 with peaks of 2.4, so 5 dB down.
-export const STATION_TRIM = { chill: 1, dance: 1.45, jazz: 1.25, talk: 1.3, latin: 1.1, wave: 0.9, lounge: 1.5 };
+export const STATION_TRIM = { chill: 1, talk: 1.3, latin: 1.1, wave: 0.9, lounge: 1.5, steel: 1, riddim: 1.2 };
 
 // Sources that may still be sounding or waiting: kept in a ring so they
 // can all be stopped when the radio goes off or the tab is hidden.
@@ -121,7 +123,7 @@ export async function renderStation(Offline, getBuf, id, seed, seconds, startBar
     scheduleBar(ctx, getBuf, notes, k * barS, barS, st, null, STATION_TRIM[id] || 1);
     for (const nt of notes) {
       const b = INST[nt.inst] && INST[nt.inst].b;
-      if (b !== 'm:bass' && b !== 'r:dbass' && b !== 'r:sub') continue;
+      if (b !== 'm:bass' && b !== 'r:dbass') continue;
       const hz = (55 * Math.pow(2, (((((nt.semi + 5) % 12) + 12) % 12) - 5) / 12)).toFixed(2);
       bass[hz] = (bass[hz] || 0) + 1;
     }
@@ -139,13 +141,14 @@ export function createRadioPlayer(o) {
   let cur = null; // { id, bus, panL, panR, comp, bar, nextT, flip, trim }
   const retiring = [];
   let ready = false;
+  let bgOn = true;
   // captions waiting for their time on the audio clock
   const capT = new Float64Array(CAP_RING);
   const capDur = new Float64Array(CAP_RING);
   const capText = new Array(CAP_RING).fill('');
   let capHead = 0;
   let capN = 0;
-  const stats = { bars: 0, ms: 0, maxMs: 0, notes: 0, maxNotes: 0, tunes: 0, stopped: 0 };
+  const stats = { bars: 0, ms: 0, maxMs: 0, notes: 0, maxNotes: 0, tunes: 0, stopped: 0, statics: 0 };
   const tunedIn = {}; // times each station was tuned in: the next track starts each time
 
   const panner = (dest, v) => {
@@ -192,7 +195,34 @@ export function createRadioPlayer(o) {
     }
   }
 
-  function tune(id, now) {
+  // A burst of tuning static on the music bus, as a station comes in.
+  function crackle(now, st) {
+    const b = getBuf(INST.static.b);
+    if (!b) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = b;
+      const g = ctx.createGain();
+      g.gain.value = INST.static.l;
+      src.connect(g);
+      g.connect(out);
+      src.onended = () => g.disconnect();
+      src.start(now);
+      st.live[st.liveAt] = src; // stopped with the station's notes
+      st.liveAt = (st.liveAt + 1) % st.live.length;
+      stats.statics++;
+    } catch { /* never let the radio break the game */ }
+  }
+  // The background score plays on foot only (and in crafts without a
+  // radio). In a car or boat the radio is the only music: with the radio
+  // off there is none (D, 0.58.40: "radio off still plays music").
+  function setBg(on, now) {
+    if (on === bgOn) return;
+    bgOn = on;
+    ramp(bg.gain, on ? 1 : 0, now, FADE);
+  }
+
+  function tune(id, now, play) {
     // the old station fades out on its own bus; the bus is dropped later
     if (cur) {
       ramp(cur.bus.gain, 0, now, FADE);
@@ -203,11 +233,7 @@ export function createRadioPlayer(o) {
     clearCaps();
     if (o.caption) o.caption(null, 0);
     stats.tunes++;
-    if (id === 'off') {
-      ramp(bg.gain, 1, now, FADE);
-      return;
-    }
-    ramp(bg.gain, 0, now, FADE);
+    if (id === 'off') return;
     const bus = ctx.createGain();
     bus.gain.value = 0;
     bus.connect(out);
@@ -223,6 +249,7 @@ export function createRadioPlayer(o) {
       bar: comp.barsPerTrack ? (turn % comp.tracks) * comp.barsPerTrack : 0, nextT: 0, flip: false, trim: STATION_TRIM[id] || 1,
       live: new Array(MAX_LIVE).fill(null), liveAt: 0, wasPlaying: false,
     };
+    if (play) crackle(now, cur);
   }
 
   // Called every render. listen: the player is in a car or boat.
@@ -234,7 +261,8 @@ export function createRadioPlayer(o) {
       ready = ok;
     }
     const eff = listen && ready ? want : 'off';
-    if ((cur ? cur.id : 'off') !== eff) tune(eff, now);
+    setBg(!listen, now);
+    if ((cur ? cur.id : 'off') !== eff) tune(eff, now, play);
     for (let i = retiring.length - 1; i >= 0; i--) {
       if (now > retiring[i].killAt) {
         try { retiring[i].bus.disconnect(); } catch { /* already gone */ }
@@ -287,6 +315,8 @@ export function createRadioPlayer(o) {
     get want() { return want; },
     get station() { return cur ? cur.id : 'off'; },
     get onAir() { return !!cur; },
+    // The background score's gain is up (on foot) or down (in a car or boat).
+    get bgOn() { return bgOn; },
     get stats() { return stats; },
     get buses() { return (cur ? 1 : 0) + retiring.length; },
     get ready() { return ready; },

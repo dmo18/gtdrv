@@ -1,7 +1,8 @@
 // Instrument samples for the car radio stations (docs/AUDIO.md, "Radio").
 // Like every other sound they are rendered once from code: no audio files.
-// Dance: stab, sub bass, clap. Jazz: electric keys, upright-style bass,
-// brush swish, ride and a feathered kick. Talk: four vowel blips made
+// Stab (jingles), electric keys, upright-style bass, brush swish and a
+// feathered kick; the Florida and Caribbean set: steel pan, a muted guitar
+// chop, cowbell, rim click, and the tuning static heard between stations. Talk: four vowel blips made
 // with a glottal pulse train through formant filters. They are a stylised
 // texture, not speech: no words are ever spoken, the captions carry them.
 import { R, TAU, white, removeDC, normalize, fadeEdges, addBurst, biquad, filter, svf, warm, harmonize } from './dsp.js';
@@ -11,7 +12,7 @@ const len = (s) => Math.round(s * R.sr);
 const z = (n) => new Float32Array(n);
 
 // Reference pitches (playbackRate = f / ref).
-export const RADIO_REF = { stab: 220, sub: 55, keys: 220, dbass: 55, voc: 140, conga: 196, lead: 440 };
+export const RADIO_REF = { stab: 220, keys: 220, dbass: 55, voc: 140, conga: 196, lead: 440, pan: 440, skank: 220 };
 
 // Formants (F1, F2, F3 in Hz) of four vowels the blips cycle through.
 const VOWELS = {
@@ -70,31 +71,9 @@ export const RADIO_SHOTS = {
     }
     return fadeEdges(normalize(removeDC(f), 0.7), 4, 800);
   },
-  'r:sub'() {
-    const n = len(0.36);
-    const out = z(n);
-    let ph = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / R.sr;
-      ph += (TAU * (55 + 14 * Math.exp(-t / 0.02))) / R.sr;
-      out[i] = Math.sin(ph) * Math.min(1, t / 0.004) * Math.exp(-t / 0.14);
-    }
-    warm(out, 2.2, 0.3);
-    harmonize(out, 110, 1.0, { hi: 650 });
-    return fadeEdges(normalize(removeDC(out), 0.8), 4, 1200);
-  },
-  'r:clap'(rng) {
-    const n = len(0.22);
-    const b = z(n);
-    for (const at of [0, 0.011, 0.023]) addBurst(b, at, 0.012, 0.8, rng);
-    addBurst(b, 0.03, 0.07, 0.5, rng);
-    const out = z(n);
-    filter(b, out, biquad('bp', 1700, 0.7), { loop: false });
-    return fadeEdges(normalize(removeDC(out), 0.7), 2, 600);
-  },
   // ---- jazz ----
   'r:keys'() {
-    const n = len(1.3);
+    const n = len(1.1); // 1.3 s until the Caribbean set; at 1.1 s the note is 17 dB down and faded
     const out = z(n);
     let ph = 0;
     for (let i = 0; i < n; i++) {
@@ -133,21 +112,6 @@ export const RADIO_SHOTS = {
       out[i] *= Math.sin(Math.PI * Math.pow(u, 0.6)) * (0.6 + 0.4 * Math.sin(u * 14));
     }
     return fadeEdges(normalize(out, 0.5), 32, 400);
-  },
-  'r:ride'(rng) {
-    const n = len(0.45);
-    const out = z(n);
-    for (const [f, a] of [[3100, 0.5], [4350, 0.4], [5900, 0.3]]) {
-      for (let i = 0; i < n; i++) out[i] += Math.sin(TAU * f * (i / R.sr)) * a;
-    }
-    const w = white(n, rng);
-    const h = z(n);
-    filter(w, h, biquad('hp', 6500, 0.7), { loop: false });
-    for (let i = 0; i < n; i++) {
-      const t = i / R.sr;
-      out[i] = (out[i] * 0.4 + h[i] * 0.6) * Math.min(1, t / 0.001) * Math.exp(-t / 0.13);
-    }
-    return fadeEdges(normalize(out, 0.5), 1, 500);
   },
   'r:feather'() {
     const n = len(0.18);
@@ -199,6 +163,94 @@ export const RADIO_SHOTS = {
     }
     return fadeEdges(normalize(removeDC(f), 0.7), 8, 1200);
   },
+  // ---- Florida and Caribbean set (core/radioseq.js) ----
+  // steel pan: a tuned note with its octave and twelfth (how a pan is
+  // tuned), the fundamental beating a little against a twin, a soft
+  // mallet tick at the front; upper partials die first
+  'r:pan'(rng) {
+    const n = len(0.7);
+    const out = z(n);
+    const f0 = RADIO_REF.pan;
+    const parts = [[1, 1, 0.62], [1.0035, 0.45, 0.5], [2, 0.55, 0.3], [3, 0.28, 0.16], [4.07, 0.08, 0.06]];
+    for (const [m, a, tau] of parts) {
+      const w = TAU * f0 * m;
+      for (let i = 0; i < n; i++) {
+        const t = i / R.sr;
+        out[i] += Math.sin(w * t * (1 + 0.004 * Math.exp(-t / 0.02))) * a * Math.exp(-t / tau);
+      }
+    }
+    for (let i = 0; i < n; i++) out[i] *= Math.min(1, i / R.sr / 0.004);
+    const tick = z(n);
+    addBurst(tick, 0, 0.005, 0.25, rng, { attack: 0.0005 });
+    filter(tick, out, biquad('bp', 3000, 1.2), { add: true, loop: false });
+    return fadeEdges(normalize(removeDC(out), 0.7), 2, 1500);
+  },
+  // muted guitar chop (the reggae skank and the calypso strum): a plucked
+  // string, damped by the palm almost at once, thinned below 250 Hz
+  'r:skank'(rng) {
+    const n = len(0.16);
+    const out = z(n);
+    const N = Math.max(2, Math.round(R.sr / RADIO_REF.skank));
+    const line = white(N, rng);
+    let prev = 0;
+    for (let i = 0; i < n; i++) {
+      const j = i % N;
+      const v = line[j];
+      line[j] = 0.5 * (v + prev) * 0.994;
+      prev = v;
+      const t = i / R.sr;
+      out[i] = v * Math.min(1, t / 0.002) * Math.exp(-t / 0.045);
+    }
+    const f = z(n);
+    filter(out, f, biquad('hp', 250, 0.7), { loop: false });
+    return fadeEdges(normalize(removeDC(f), 0.7), 2, 400);
+  },
+  // cowbell: two square-ish tones a little under a sixth apart, bright and short
+  'r:bell'() {
+    const n = len(0.18);
+    const out = z(n);
+    for (const f of [562, 845]) {
+      for (const [k, a] of [[1, 1], [3, 0.3], [5, 0.12]]) {
+        for (let i = 0; i < n; i++) out[i] += Math.sin(TAU * f * k * (i / R.sr)) * a;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const t = i / R.sr;
+      out[i] *= Math.min(1, t / 0.0015) * (0.7 * Math.exp(-t / 0.018) + 0.3 * Math.exp(-t / 0.08));
+    }
+    return fadeEdges(normalize(removeDC(out), 0.5), 1, 300);
+  },
+  // rim click (the reggae one drop): a woody knock and a short crack
+  'r:rim'(rng) {
+    const n = len(0.08);
+    const out = z(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / R.sr;
+      out[i] = (Math.sin(TAU * 1650 * t) * Math.exp(-t / 0.008) + 0.6 * Math.sin(TAU * 420 * t) * Math.exp(-t / 0.02)) * Math.min(1, t / 0.0006);
+    }
+    const crack = z(n);
+    addBurst(crack, 0, 0.012, 0.6, rng, { attack: 0.0004 });
+    filter(crack, out, biquad('bp', 900, 0.8), { add: true, loop: false });
+    return fadeEdges(normalize(removeDC(out), 0.6), 1, 200);
+  },
+  // tuning static between stations: band-limited hiss with crackle and a
+  // falling heterodyne whistle, so a change of station sounds like a radio
+  'r:static'(rng) {
+    const n = len(0.3);
+    const w = white(n, rng);
+    const out = z(n);
+    filter(w, out, biquad('bp', 2200, 0.5), { loop: false });
+    let crackle = 0;
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      if (rng.next() < 0.004) crackle = 1;
+      crackle *= 0.995;
+      ph += (TAU * (2600 - 1700 * u)) / R.sr;
+      out[i] = (out[i] * (0.5 + 0.9 * crackle) + 0.12 * Math.sin(ph)) * Math.sin(Math.PI * Math.pow(u, 0.7));
+    }
+    return fadeEdges(normalize(removeDC(out), 0.6), 16, 400);
+  },
   // ---- talk ----
   'r:vocA'(rng) { return vocal('A', rng); },
   'r:vocE'(rng) { return vocal('E', rng); },
@@ -207,4 +259,5 @@ export const RADIO_SHOTS = {
 };
 
 // Samples that are low enough to be made at half rate.
-export const RADIO_LOW = ['r:sub', 'r:dbass', 'r:feather', 'r:conga', 'r:lead'];
+// (the steel pan's partials sit under 2 kHz: half rate holds it, 30 KB saved)
+export const RADIO_LOW = ['r:dbass', 'r:feather', 'r:conga', 'r:lead', 'r:pan'];

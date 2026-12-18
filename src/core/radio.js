@@ -4,15 +4,24 @@
 // stylised synthesised texture plays. Everything here is original; no
 // real station, song, brand or person is named.
 
+// Florida and Caribbean stations (D, 2026-12-18: "the radio should be
+// Florida sounding and Caribbean sounding"). Each name carries an invented
+// dial frequency; `slogan` is the station ident shown at the top of every
+// track while its jingle plays.
 export const STATIONS = [
   { id: 'off', name: 'Radio off', tag: 'Off' },
-  { id: 'latin', name: 'Brisa Caliente', tag: 'Latin dance' },
-  { id: 'wave', name: 'Neon Causeway', tag: 'Night drive synth' },
-  { id: 'lounge', name: 'Sandbar Lounge', tag: 'Beach lounge' },
-  { id: 'talk', name: 'Gullspeak', tag: 'Talk and jingles' },
+  { id: 'steel', name: 'Coral Steel 101.7', tag: 'Calypso and steel pan', slogan: 'Coral Steel 101.7. Steel pans and sunshine, all day long.' },
+  { id: 'latin', name: 'Brisa Caliente 94.3', tag: 'Salsa and Latin dance', slogan: 'Brisa Caliente 94.3. La musica de la playa.' },
+  { id: 'riddim', name: 'Isla Riddim 88.5', tag: 'Island reggae', slogan: 'Isla Riddim 88.5. Easy skanking from the Keys to the causeway.' },
+  { id: 'wave', name: 'Neon Causeway 105.9', tag: 'Miami night synth', slogan: 'Neon Causeway 105.9. Pink lights, warm nights.' },
+  { id: 'lounge', name: 'Sandbar Lounge 92.1', tag: 'Keys beach lounge', slogan: 'Sandbar Lounge 92.1. Slow down, it is island time.' },
+  { id: 'talk', name: 'Gullspeak 1340 AM', tag: 'Florida talk and jingles' },
 ];
 export const STATION_IDS = STATIONS.map((s) => s.id);
 export const DEFAULT_STATION = 'off';
+// The station a player who never touched the radio hears in a car or boat
+// (a save without a station setting): the radio is on from the first drive.
+export const FIRST_STATION = 'steel';
 
 // Stations of earlier versions, and the one each now tunes to.
 export const LEGACY_STATIONS = { chill: 'lounge', dance: 'latin', jazz: 'lounge' };
@@ -23,6 +32,11 @@ export function sanitizeStation(v) {
   if (typeof v !== 'string') return DEFAULT_STATION;
   if (STATION_IDS.includes(v)) return v;
   return Object.prototype.hasOwnProperty.call(LEGACY_STATIONS, v) ? LEGACY_STATIONS[v] : DEFAULT_STATION;
+}
+
+// The saved setting as the radio starts it: absent means the first station.
+export function initialStation(v) {
+  return v === undefined ? FIRST_STATION : sanitizeStation(v);
 }
 
 export function stationInfo(id) {
@@ -39,60 +53,60 @@ export function nextStation(id, dir = 1) {
 // The radio plays in a car or a boat only.
 export const canListen = (mode) => mode === 'car' || mode === 'boat';
 
-// DJ chatter for the talk station: funny, about the island and the people
-// who live on it. Short, so a caption fits a small strip.
+// DJ chatter for the talk station: funny, about Miami, the Florida weather
+// and the people who live here. Short, so a caption fits a small strip.
 export const DJ_LINES = [
   'Good evening, Miami. The gulls have voted and they want your fries.',
-  'Traffic on the Long Causeway is moving at the speed of a thoughtful snail.',
-  'Reminder: the lighthouse is not a drive-through, no matter what Big Hollis says.',
-  'That was a song. This is a pause. Both are free.',
-  'Doreen the dock cat has been elected harbor inspector again. No one ran against her.',
-  'If you can read this caption, you are driving too slowly, or I am typing too fast.',
-  'The ferry is late. The ferry has always been late. It is part of its charm.',
-  'Weather: sunny, with a forty percent chance of seagulls on your windshield.',
-  'Marla at the fish stand says today is the freshest fish of the week. She says that daily.',
-  'A pothole on Salt Street has been named Gerald. Please wave when you pass.',
-  'Tonight on Gullspeak: tide tables, bad poetry and one very long argument about bridges.',
-  'Remember, a handbrake turn is a hobby, not a commute.',
-  'The mayor of the old quarter has lost his hat. It is on his head. We checked.',
-  'Our traffic helicopter is a pigeon named Wendell. He is doing his best.',
-  'Harbor patrol reminds boaters that water is deeper in the middle. You are welcome.',
-  'Somebody has parked a boat on the traffic circle again. The traffic circle is fine, thank you.',
-  'This next tune is dedicated to everyone who has ever honked at a pelican.',
-  'Fun fact: the island has more lighthouses than lighthouse keepers. They are all on break.',
-  'The bakery on Cog Lane has sold out of rolls and is now selling rumours.',
-  'Seen a rusty van with a mattress on top? That is not a van, that is Tuesday.',
-  'A shout out to the night shift at the cannery. You smell wonderful, we mean heroic.',
-  'Old Tide Bridge will be closed for repairs. By repairs we mean a nap.',
-  'Listener Pip asks: is it legal to race a tractor? We asked the tractor. It declined.',
-  'Gullspeak: broadcasting from a shed with excellent acoustics and a leaky roof.',
-  'If your engine makes a strange noise, it is probably singing. Let it finish.',
-  'The beach café now serves soup in a hubcap. Reviews are mixed and warm.',
-  'Local inventor Ottoline has built a car that runs on optimism. It is parked a lot.',
-  'The tunnel under the hill is very long and very dark. Sing, it helps.',
-  'Please do not feed the sharks. They have a diet plan and it is going well.',
-  'Our sponsor tonight is the color orange. Thank you, orange.',
-  'In sports: the dock crane beat the lamppost in a staring contest. No winner was declared.',
-  'Today is national Honk Gently Day. We invented it just now. Join us.',
-  'The airfield wants you to know the runway is for planes. The cows have been told.',
-  'A fog is rolling in. It has no destination, it just likes the view.',
+  'It is ninety degrees with ninety percent humidity. Your hair has already given up.',
+  'Traffic on the causeway is moving at the speed of a sunbathing iguana.',
+  'The afternoon storm is right on schedule. Like every day at four. Bring a towel.',
+  'An iguana fell out of a palm tree on Collins this morning. He is fine. He is embarrassed.',
+  'Cafecito report: the window on Washington is open and the line is already six cousins long.',
+  'Weather: sunny, with a forty percent chance of a pelican stealing your sandwich.',
+  'A manatee has been spotted in the marina, moving slower than the bridge traffic. Respect.',
+  'Reminder: flip flops are not driving shoes. We have all learned this the hard way.',
+  'Hurricane season tip: if your patio chair can fly, bring it inside before it gets a pilot license.',
+  'The flamingos in the park are standing on one leg again. They say it is a protest.',
+  'That was a song. This is a pause. Both are free, unlike parking on Ocean Drive.',
+  'Somebody parked a jet ski in a hotel lobby. The hotel says it adds character.',
+  'A shout out to the night shift at the stone crab shack. You smell wonderful. We mean heroic.',
   'Your horoscope: a left turn will go better than expected. A right turn will also be fine.',
-  'The harbor master asks that boats stop waving at the bigger boats. It is unsettling.',
-  'Somewhere out there, a donkey on Ferry Road is having the best day of his life.',
-  'Back after this song, which has a trumpet. We were told there would be a trumpet.',
+  'Beach report: sand, still hot. Water, still wet. Tourists, still pink.',
+  'Our traffic helicopter is a pigeon named Wendell. Today he is stuck behind a parade.',
+  'The drawbridge is up. The drawbridge is always up when you are late. Science cannot explain it.',
+  'Please do not feed the alligators. They have a diet plan and it is going well.',
+  'If your air conditioning makes a strange noise, it is probably singing. Let it finish.',
+  'Fun fact: Florida has more lizards than people, and the lizards drive better.',
+  'Doreen the dock cat has been elected harbor inspector again. No one ran against her.',
+  'The key lime pie at the corner bakery is tart enough to fix your posture.',
+  'This next tune goes out to everyone who has ever honked at a pelican.',
+  'Mango season is here. Watch out for falling fruit and neighbors who want to share.',
+  'Remember, a handbrake turn is a hobby, not a commute.',
+  'Lifeguard tower seven reports one rogue beach ball and two very serious sandcastles.',
+  'Listener Pip asks: is it legal to race a golf cart? We asked the golf cart. It declined.',
+  'Gullspeak: broadcasting from a shed with excellent acoustics and a leaky roof.',
+  'A small boat with a big speaker is circling the bay. If it is your boat, we love the song.',
+  'The sunset tonight is rated five stars. Bring sunglasses and a friend.',
+  'Scooter riders, please stop racing the trolley. The trolley does not know it is a race.',
+  'Our sponsor tonight is the color coral. Thank you, coral.',
+  'Mosquito forecast: hungry. Wear the spray, not the cologne.',
+  'In sports: a parrot on Espanola Way beat the street magician at cards. Rematch Friday.',
+  'The ocean is warm, the breeze is warm, and the steering wheel is a griddle. Drive gently.',
+  'Somebody keeps teaching the hotel parrots to say honk. It is working.',
+  'Back after this song, which has a steel pan. We were told there would be a steel pan.',
   'Keep both hands on the wheel and one eye on the pelican. Two if the pelican is large.',
   'This is the only coast where the lighthouse has its own fan club. Hi, fan club.',
 ];
 
 // Short ad breaks (a jingle plays first). Invented products only.
 export const AD_LINES = [
-  'Brinebrite Soap: for sailors, for sinks, for the occasional sea monster.',
+  'Brinebrite Sunscreen: for tourists, for locals, for the occasional sunburned seagull.',
   'Wobble and Sons Tires: round, black and mostly legal.',
-  'Visit Salty Sal\'s Noodle Dock. Slurping is encouraged, splashing is tolerated.',
+  'Visit Salty Sal\'s Conch Shack. Fritters are encouraged, splashing is tolerated.',
   'Gullguard hats: because the sky is rude.',
-  'Cog Lane Bakery: now with rolls. We found some.',
+  'Palmetto Ice Cold Coconuts: we chop, you sip, nobody talks about the machete.',
   'Harbor Mutual Boat Insurance: we cover waves, but not feelings.',
-  'Dr. Kelp\'s Cough Syrup: tastes like the sea, works like a nap.',
+  'Breezeway Air Conditioning: because ninety degrees is a temperature, not a personality.',
   'Rattlebolt Garage: we fix it, or we politely hide it.',
 ];
 

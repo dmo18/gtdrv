@@ -680,7 +680,11 @@ try {
     }
 
     // ---- Music: on by default, off when switched off ----
+    // (the background score plays on foot; in a car with the radio off there
+    // is no music at all after 0.58.40, D: "radio off still plays music")
     {
+      const modeWas = game.player.mode;
+      game.player.mode = 'foot';
       const a = ctx.createAnalyser();
       a.fftSize = 2048;
       fin.musicBus.connect(a);
@@ -700,6 +704,7 @@ try {
       check('music plays and switches off', mOn > 0.003 && mOff < 0.0005 && audio.debug.musicBar > 0,
         `on ${mOn.toFixed(4)} off ${mOff.toExponential(1)}, bars ${audio.debug.musicBar}`);
       fin.musicBus.disconnect(a);
+      game.player.mode = modeWas;
       audio.setVolume({ musicOn: true });
     }
 

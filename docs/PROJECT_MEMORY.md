@@ -105,6 +105,9 @@ physical, or implemented with verified.
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
   samples. [open] Audio start and engine response latency (P0 with driving).
+- [decision] Radio (D 2026-12-18): Florida/Caribbean stations; in a car or boat
+  the radio is the only music (off means silence); new saves start on Coral
+  Steel; radio mix lift and ambience duck in `levels.js` RADIO_MIX. docs/AUDIO.md.
 
 ## 8. Gameplay and progression
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
