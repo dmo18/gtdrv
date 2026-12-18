@@ -517,6 +517,7 @@ export function createTouchControls(root, input, opts = {}) {
   const actions = [];
   let fanOpen = false, fanLeft = 0, fanHeld = 0, hudFull = false;
   let fanDirty = true;
+  let compact = false; // setCompact: the reworked menu preview trims the fan
   const more = pri(makeButton('rw-more', 'More controls', 'more', '', () => {
     setFan(!fanOpen);
     armFan();
@@ -927,8 +928,9 @@ export function createTouchControls(root, input, opts = {}) {
   // drive-by FIRE (docs/REVAMP.md 6.12 row "SWAP (car, boat)"). In a service
   // vehicle EXTRA keeps that rect and SWAP sits 8 px above SIREN instead.
   // Hold for the wheel of the drive-by weapons, tap for the next one.
-  // 0.49.0: at Small and Medium it folds into the fan (hold it there for the wheel).
-  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', fold: true, label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
+  // 0.49.0 to 0.58.40 it folded into the fan at Small and Medium; owner 2026-12-18: weapon swap needs
+  // quick access while playing, so it keeps its own cell above FIRE at every HUD size.
+  addAction({ id: 'carswap', group: 'primary', slot: 'cswap', label: 'Swap drive-by weapon', icon: 'swap', text: 'SWAP', modes: ['car', 'boat'],
     press() { const nx = nextInList(driveList, shown.weapon); if (nx && picker) picker(nx); },
     visible: () => armed() && shown.drive === true && driveList.length > 1,
     pointer: swapHooks(() => carSwapBtn) });
@@ -936,11 +938,13 @@ export function createTouchControls(root, input, opts = {}) {
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
     press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
-  addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map' });
+  // Compact (the reworked menu preview, settings.newMenu): MAP and RESPAWN leave the fan. The minimap
+  // opens the map (tap, tap again) and Respawn is in the pause menu's You column.
+  addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map', visible: () => !compact });
   // RADIO takes the cell PHONE had (owner 2026-12-18: the phone is gone; its jobs are the pause
   // menu's Jobs tile, its camera is photo mode), so MAP and RESPAWN keep their cells in a car or boat.
   addAction({ id: 'radio', label: 'Radio: next station', icon: 'radio', text: 'RADIO', modes: ['car', 'boat'], input: 'radio', keepFan: true });
-  addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn' });
+  addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn', visible: () => !compact });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;
   cancelTargets.push(swapBtn, more);
@@ -1169,6 +1173,14 @@ export function createTouchControls(root, input, opts = {}) {
     },
     // A save that has never driven: GAS glows until it is first pressed.
     setGasHint(on) { gasBtn.classList.toggle('rw-gas-hint', !!on); },
+    // The reworked menu preview (settings.newMenu): MAP and RESPAWN leave the MORE fan.
+    setCompact(v) {
+      const c = v === true;
+      if (c === compact) return compact;
+      compact = c;
+      refreshActions();
+      return compact;
+    },
     setLeftHanded(v) {
       const next = !!v;
       if (next === leftHanded) return;

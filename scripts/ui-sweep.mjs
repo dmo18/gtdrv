@@ -208,6 +208,20 @@ try {
       await view(page, w, h, 'menu-' + s, '.rw-menu', null);
     }
     await view(page, w, h, 'menu-customize', '.rw-menu', menuTo('customize'));
+    // The reworked menu preview (settings.newMenu, owner review 2026-12-18): no rail, three columns, Back in the head.
+    await page.evaluate(() => { const g = window.__rw; g.progress.settings.newMenu = true; g.menu.close(); });
+    await view(page, w, h, 'menu2-hub', '.rw-menu', menuTo('resume'));
+    const hub2 = await page.evaluate(() => ({
+      rail: !!document.querySelector('.rw-menu-side')?.offsetParent,
+      cols: [...document.querySelectorAll('.rw-hub2-col')].map((c) => c.dataset.col + ':' + c.querySelectorAll('.rw-menu-tile').length),
+      head: [...document.querySelectorAll('.rw-menu-hubhead button')].filter((b) => b.offsetParent).map((b) => b.dataset.role),
+      intro: !!document.querySelector('.rw-hub2 [data-role="intro"]'),
+    }));
+    check(!hub2.rail && hub2.cols.length === 3 && hub2.head.includes('head-settings') && !hub2.intro, `${w}x${h}: reworked hub has three columns, Settings in its head, no rail`, JSON.stringify(hub2));
+    await view(page, w, h, 'menu2-settings-game', '.rw-menu', { fn: () => { document.querySelector('[data-role="head-settings"]').click(); const b = [...document.querySelectorAll('.rw-menu-groups [role=tab]')].find((e) => e.textContent.trim() === 'Game'); b.click(); return !!document.querySelector('[data-role="head-back"]').offsetParent; } });
+    const back2 = await page.evaluate(() => { document.querySelector('[data-role="head-back"]').click(); return window.__rw.menu.screen(); });
+    check(back2 === 'resume', `${w}x${h}: reworked menu Back returns from Settings to the hub`, back2);
+    await page.evaluate(() => { const g = window.__rw; delete g.progress.settings.newMenu; g.menu.close(); });
     // Refill screens do what they say and the screen follows (no stale levels).
     const fuelFill = await page.evaluate(async () => {
       const g = window.__rw; g.menu.open('fuel');
