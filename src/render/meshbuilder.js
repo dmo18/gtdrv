@@ -390,8 +390,12 @@ export class MeshBuilder {
   }
 
   // Dark frame on the ground around a rectangle: `dark` at the wall,
-  // white `w` meters out.
-  aoSkirt(x0, z0, x1, z1, w, y, dark) {
+  // white `w` meters out. h > 0: a building that tall stands on it, and
+  // the frame doubles as its sun-cast shadow on the Low tier (castshade.js:
+  // the vertex shader turns the frame into the footprint swept along the
+  // sun). The normal carries what that needs: x the height (outer corners
+  // only), y 2 + the corner's side code (x+ 1, z+ 2), z the push w.
+  aoSkirt(x0, z0, x1, z1, w, y, dark, h = 0) {
     this.ensure(8, 24);
     const n0 = this.count, U = this.U, I = this.I;
     // Corners z1-side first (x0 z1, x1 z1, x1 z0, x0 z0), each pushed out
@@ -399,8 +403,9 @@ export class MeshBuilder {
     for (let i = 0; i < 4; i++) {
       const X = i === 0 || i === 3 ? x0 : x1, Z = i < 2 ? z1 : z0;
       const OX = i === 0 || i === 3 ? -1 : 1, OZ = i < 2 ? 1 : -1;
-      this._vert(n0 + i * 2, X, y, Z, dark, dark, dark, 0, 1, 0);
-      this._vert(n0 + i * 2 + 1, X + OX * w, y, Z + OZ * w, 1, 1, 1, 0, 1, 0);
+      const code = h > 0 ? 2 + (OX > 0 ? 1 : 0) + (OZ > 0 ? 2 : 0) : 1;
+      this._vert(n0 + i * 2, X, y, Z, dark, dark, dark, 0, code, h > 0 ? w : 0);
+      this._vert(n0 + i * 2 + 1, X + OX * w, y, Z + OZ * w, 1, 1, 1, h > 0 ? h : 0, code, h > 0 ? w : 0);
     }
     if (U) U.fill(0, n0 * 2, (n0 + 8) * 2);
     let k = this.ni;

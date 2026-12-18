@@ -14,6 +14,9 @@ import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepV
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
+// Brightness (owner 2026-12-18, "feels very dark"): the daytime exposure
+// and how far the tone curve lifts shade and mid tones toward sqrt.
+export const DAY_EXPOSURE = 1.18, TONE_LIFT = 0.2;
 const HERO_NEAR_TIER = [0, 1, 3], HERO_NEAR_M = 26;
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { SPECIALTY, parkedSpecialtyIndex } from '../entities/specialty.js';
@@ -33,6 +36,8 @@ import { skyAt } from '../systems/daynight.js';
 import { shadowSettings } from '../core/nightlook.js';
 import { tierName, TIERS } from '../core/tiers.js';
 import { createEnvSlicer, envClockJump } from './envslice.js';
+import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
+import { CAST, CAST_MATS, setCast } from './castshade.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -130,20 +135,34 @@ function patchShaderChunks() {
   const SC = THREE.ShaderChunk;
   SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
   SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;',
-    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );');
-  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
+    'vFogDepth = - mvPosition.z;\n\tvFogH = cameraPosition.y + 0.5 * dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );\n\tvFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;');
+  SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogH;', 'varying float vFogH;\n\tvarying vec3 vFogDir;');
+  SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;\n\t' + HAZE_GLSL_PARS);
   SC.fog_fragment = SC.fog_fragment.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
     'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n\t\tfogFactor *= mix( exp( - max( vFogH, 0.0 ) * 0.006 ), 1.0, fogFactor * fogFactor );');
+  // Sun-side haze glow (hazeglow.js): the haze toward the sun takes its light.
+  SC.fog_fragment = SC.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+    HAZE_GLSL_COLOR + '\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, rwFogC, fogFactor );');
+  // Its two uniforms on every built-in material that takes fog (shared
+  // plain objects: three.js passes them through uncloned), and on the fog
+  // uniforms that custom shader materials merge in.
+  const hz = (u) => { if (u && u.fogColor && !u.rwHazeDir) { u.rwHazeDir = { value: HAZE_DIR }; u.rwHazeCol = { value: HAZE_COL }; } };
+  hz(THREE.UniformsLib.fog);
+  for (const k of Object.keys(THREE.ShaderLib)) hz(THREE.ShaderLib[k].uniforms);
   SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
     'vec2 rwEdge = abs( shadowCoord.xy - 0.5 ) * 2.0;\n\t\t\treturn mix( 1.0, shadow, shadowIntensity * ( 1.0 - smoothstep( 0.75, 0.98, max( rwEdge.x, rwEdge.y ) ) ) );');
   // Color grade folded into the tone curve (no extra pass): ACES filmic,
   // more saturation, a gentle S-curve for contrast, teal-cool shadows and
   // warm highlights (the sun-drenched postcard look).
-  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  SC.tonemapping_pars_fragment = SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `#define RW_LIFT ${TONE_LIFT.toFixed(3)}
+vec3 CustomToneMapping( vec3 color ) {
 	vec3 c = ACESFilmicToneMapping( color * 1.04 );
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = clamp( mix( vec3( l ), c, 1.18 ), 0.0, 1.0 );
 	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
+	// Shadow lift (owner 2026-12-18: the street read too dark on a phone):
+	// opens the shade and mid tones, leaves whites where they were.
+	c = mix( c, sqrt( c ), RW_LIFT );
 	l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	vec3 tint = mix( vec3( 0.92, 0.99, 1.06 ), vec3( 1.0 ), smoothstep( 0.0, 0.18, l ) );
 	c *= mix( tint, vec3( 1.06, 1.01, 0.91 ), smoothstep( 0.1, 0.65, l ) );
@@ -223,6 +242,7 @@ export function createGraphics(game) {
   let extent = 72, mapSize = 0;
   const dir = new THREE.Vector3(), focus = new THREE.Vector3(), view = new THREE.Vector3();
 
+  let castStencil = false;
   function updateShadow(sky) {
     const inten = sky ? sky.shadow : 1;
     // castShadow stays on: switching it would recompile every lit
@@ -234,7 +254,17 @@ export function createGraphics(game) {
     // shadowSettings: cars and people keep their contact blobs); the light
     // keeps castShadow, so no material is compiled again.
     // SB:D2 nor inside a walk-in room: nothing in it takes the street's shadows.
-    const on = inten > 0.03 && mapSize > 0 && !(game.interiors && game.interiors.inside);
+    const inside = !!(game.interiors && game.interiors.inside);
+    const on = inten > 0.03 && mapSize > 0 && !inside;
+    // No shadow map (the Low tier, or shed): buildings cast their shadows
+    // from the city's contact frames instead (castshade.js).
+    const sd = sky && sky.sunDir;
+    setCast(sd ? sd.x : 0, sd ? sd.y : 1, sd ? sd.z : 0, inten * (1 - (sky ? sky.night : 0)), mapSize === 0 && !inside && !!sd);
+    const castOn = CAST.y > 0.5;
+    if (castOn !== castStencil) {
+      castStencil = castOn;
+      for (const m of CAST_MATS) m.stencilWrite = castOn;
+    }
     sun.shadow.intensity = on ? Math.min(deep ? DEPTH.shadow : SHADOW_MAX, inten) : 0;
     // Shedding its last step, the shadow map is redrawn every other frame.
     renderer.shadowMap.autoUpdate = on && !(shedApplied >= 2 && (frame & 1));
@@ -1351,7 +1381,7 @@ export function createGraphics(game) {
         // Brighter eyes at night, as a camera would open up.
         // A rain day reads as dull and dark, not as a sunny one under a gray
         // sky (0.13.5); wet streets mirror more of the sky.
-        renderer.toneMappingExposure = 1.1 + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
+        renderer.toneMappingExposure = DAY_EXPOSURE + 0.05 * sky.night - (0.1 * sky.overcast + 0.06 * sky.rain) * (1 - sky.night) + 0.3 * (sky.flash || 0);
         scene.environmentIntensity = studio ? STUDIO_EI : (0.42 + 0.48 * sky.night + 0.18 * sky.rain * (1 - sky.night)) * envGain(sky) * (deep ? 1 - (1 - DEPTH.env) * (1 - sky.night) : 1);
         seaTone(sky);
       }

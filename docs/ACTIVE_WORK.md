@@ -135,6 +135,7 @@ Thread "Fix stutters from phone feedback report", branch
 | Offline test fix | Codex (`codex/offline-drive-reload`) | run failed, back to Codex |
 | Radio silent after Start, phone submenu rework (D, 2026-12-18) | "Fix radio and simplify phone submenu", branch `claude/project-thread-xljq00` | PR to integration open. Touches `src/audio/banks.js` (sample order only), `src/ui/touch.js` (RADIO fan button), `src/systems/phone.js`, `src/core/phone.js`: owners of audio and touch, rebase over it |
 | Radio fix, Florida and Caribbean stations (D, 2026-12-18) | "Fix radio and add Florida Caribbean music", branch `claude/project-thread-ldp4qp` | PR to integration open. Touches `src/audio/radio*.js`, `levels.js`, `src/systems/audio.js` (music and ambience duck lines only), `src/core/radio*.js`, `src/systems/radio.js`, `scripts/audio-soak.mjs`, `scripts/audio-test.mjs` |
+| South Beach look pass (graphics batches 1 and 2, D approved 2026-12-18) | "Upgrade South Beach graphics look", branch `claude/project-thread-xgdjqi` | PR to integration; sheets in project files `look-pass/` |
 
 ## File ownership (one owner at a time)
 | Files | Owner |
