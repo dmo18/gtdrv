@@ -2,24 +2,46 @@
  "_about": "Candidate sets the Vehicle review workflow packages, in render order (one job at a time). label: folder on the vehicle-review branch. branch: source branch; ref: the exact generator commit checked out (pin it; update when the owner of the branch pushes a new round). kind: car (V6 designs) or craft (Craft Lab V6 designs). ids: design ids; a prebuilt packed model is 'model@spec=path' (prebuild: command run first). baseline: what the left side shows. Keep older sets only under a 'history-' label so obsolete designs never read as current candidates.",
  "sets": [
   {
+   "label": "pr209-integrated",
+   "kind": "car",
+   "branch": "claude/project-thread-2b6qn4",
+   "ref": "637ff9866d4307fa0cf0dbf703cc9cf937a4f261",
+   "production": "0cf654c8e95a3efab4b1f61642ced906c0117ad3",
+   "source": "PR 209, Blender kit Stockman integrated in the game tree (levels, cockpit eye, collision width, paint) for D's --approved sign-off",
+   "baseline": "production stockman at 0cf654c (merge base with the integration branch)",
+   "ids": [
+    "stockman@truck=src/render/models/stockman.gen.js#eeeeec"
+   ]
+  },
+  {
+   "label": "pr209-blender-kit",
+   "kind": "car",
+   "branch": "claude/project-thread-2b6qn4",
+   "ref": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
+   "source": "PR 209, Blender construction kit box truck (headless Blender, component-assembled; prebuilt packed model). The kit van is about even with the PR 206 van and stays out of the gallery.",
+   "baseline": "production Stockman truck on that commit",
+   "ids": [
+    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec"
+   ]
+  },
+  {
    "label": "pr206-commercial",
    "kind": "car",
    "branch": "claude/vehicle-v6-commercial-1797539158",
-   "ref": "dac4a7ac1248930ed8e28b8aa635ac1861e02b69",
-   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial)",
+   "ref": "55a0b5a9b103a50a42d5f41697c5e8d0a0d3df0e",
+   "source": "PR 206, dedicated commercial construction (scripts/vehicle-lab-v6/commercial); the box truck moved to the Blender kit (PR 209)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
-    "stockman",
+    "cartway",
     "fieldhand",
-    "ironbark",
-    "cartway"
+    "ironbark"
    ]
   },
   {
    "label": "pr203-passenger",
    "kind": "car",
    "branch": "claude/vehicle-v6-cars-ssm",
-   "ref": "95137fa669c3c14536a750128364550208d9772e",
+   "ref": "f4fc5a97ea43b5cf97c4ae83b11a4edf6c5bc2cc",
    "source": "PR 203, V6 round 2 passenger cars (supersedes PR 194)",
    "baseline": "production models on that commit (src/render/models/<id>.gen.js)",
    "ids": [
@@ -37,7 +59,7 @@
    "label": "pr186-bikes",
    "kind": "craft",
    "branch": "claude/project-thread-d3n5bw",
-   "ref": "185a2ecf4482968ced69db7d2e51dfd331aafd1b",
+   "ref": "bc48d70474b95c1a12f46caebfb318b4e4a3e030",
    "source": "PR 186, Craft Lab V6 shortlisted motorcycles",
    "baseline": "the game's own code-built bikes (render/bikemesh.js)",
    "ids": [
@@ -59,14 +81,13 @@
    ]
   },
   {
-   "label": "alt-blender-kit",
+   "label": "alt-baywood-ao",
    "kind": "car",
    "branch": "claude/project-thread-2b6qn4",
-   "ref": "652ff6fb0c9c45190dedcff06c0050942609b0d1",
-   "source": "Alternative modeling prototype: headless Blender component kit (scripts/blender-kit), prebuilt packed models",
-   "baseline": "production models on that commit (Stockman truck, Baywood Grand V6)",
+   "ref": "1ba30eabd1218f25e373b21a35bec0e2f58de7a5",
+   "source": "Blender kit hybrid: approved Baywood Grand V6 surface with Blender-baked occlusion",
+   "baseline": "production Baywood Grand V6 (approved)",
    "ids": [
-    "stockman@truck=scripts/blender-kit/out/stockman.gen.js#eeeeec",
     "baywood-grand@baywood-grand=scripts/blender-kit/out/baywood-grand-hybrid-ao.gen.js"
    ]
   }

@@ -28,6 +28,9 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 const kind = arg('kind', 'car');
 const label = arg('label', 'local');
 const root = resolve('.'), out = resolve('build/vehicle-review', label), tree = join(out, 'tree');
+// --production-ref <sha>: the candidate is already integrated in this tree
+// (model, levels, cockpit); production renders from that earlier commit instead.
+const prodRef = arg('production-ref', '');
 const only = (arg('scenes', '') || '').split(',').filter(Boolean);
 const scenes = only.length ? SCENES.filter((s) => only.includes(s.name)) : SCENES;
 rmSync(out, { recursive: true, force: true });
@@ -44,6 +47,16 @@ function copyTree() {
   symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
 }
 
+let prodRoot = root;
+if (prodRef) {
+  prodRoot = join(out, 'production');
+  mkdirSync(prodRoot, { recursive: true });
+  execFileSync('bash', ['-c', `git archive ${prodRef} | tar -x -C "${prodRoot}"`], { cwd: root });
+  rmSync(join(prodRoot, 'scripts/vehicle-review'), { recursive: true, force: true });
+  cpSync(join(root, 'scripts/vehicle-review'), join(prodRoot, 'scripts/vehicle-review'), { recursive: true });
+  symlinkSync(join(root, 'node_modules'), join(prodRoot, 'node_modules'));
+}
+
 const subjects = [];
 if (kind === 'car') {
   const { buildCandidate } = await import(pathToFileURL(resolve('scripts/vehicle-lab-v6/build.mjs')).href);
@@ -57,7 +70,7 @@ if (kind === 'car') {
       mkdirSync(join(out, 'models'), { recursive: true });
       cpSync(resolve(file), join(out, 'models', id + '.gen.js'));
       subjects.push({ id, spec, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') + ' (prebuilt)', category: spec, color: paint ? parseInt(paint, 16) : spec === id ? undefined : 0x3f6fae, about: 'prebuilt ' + file,
-        build: { file }, bytes: { production: gzipSync(readFileSync(resolve('src/render/models', id + '.gen.js'))).length, candidate: gzipSync(readFileSync(resolve(file))).length } });
+        build: { file }, bytes: { production: gzipSync(readFileSync(join(prodRoot, 'src/render/models', id + '.gen.js'))).length, candidate: gzipSync(readFileSync(resolve(file))).length } });
       continue;
     }
     const id = entry;
@@ -122,7 +135,12 @@ async function session(dir, name) {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(arg('dsf', '1')) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
-  await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1, qualityBenchmarked: true } })));
+  await page.addInitScript(() => {
+    localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1, qualityBenchmarked: true } }));
+    // A slow software renderer would make the adaptive controller shed to
+    // the Low tier, which turns the hero models off: hold Normal for the shots.
+    const hold = setInterval(() => { const g = window.__rw && window.__rw.graphics; if (g && 'adaptive' in g) { g.adaptive = false; clearInterval(hold); } }, 5);
+  });
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 120000 });
@@ -142,6 +160,14 @@ async function park(S, s, side) {
   if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).then(() => true, () => false)) {
     await page.evaluate((p) => window.__lab.place(p), spot);
   }
+  // The close views compare the full hero models (the player's own car level),
+  // which load after the reductions: wait until the hero model is drawn.
+  let hero = false;
+  for (let i = 0; i < 40 && !hero; i++) {
+    hero = await page.evaluate(() => { window.__lab.level('near', true); window.__lab.camera(null); const r = window.__lab.draw()[0]; return !!r && r.level === 'near-full'; });
+    if (!hero) await page.waitForTimeout(750);
+  }
+  (s.hero ||= {})[side] = hero;
   return { x: at.x, z: at.z, heading: at.heading };
 }
 
@@ -150,7 +176,7 @@ async function measure(S, s, side) {
   return S.page.evaluate((k) => { window.__lab.hour(13); window.__lab.level(k === 'craft' ? 'auto' : 'near', k !== 'craft'); window.__lab.camera(null); window.__lab.draw(); return window.__review.box(); }, kind);
 }
 
-const sides = kind === 'craft' ? { production: await session(tree, 'tree') } : { production: await session(root, 'root'), candidate: await session(tree, 'tree') };
+const sides = kind === 'craft' ? { production: await session(tree, 'tree') } : { production: await session(prodRoot, 'root'), candidate: await session(tree, 'tree') };
 sides.candidate ||= sides.production;
 
 // Local box (vehicle frame) covering both sides, so the cameras match.
@@ -182,9 +208,16 @@ for (const s of subjects) {
         window.__lab.draw();
         return { rep: window.__lab.draw(), framing: window.__review.framing(), aspect: window.__rw.camera.aspect, fov: window.__rw.camera.fov };
       }, [level, cam, !!sc.studio]);
-      await S.page.screenshot({ path: join(dir, sc.name + '.jpg'), type: 'jpeg', quality: 90, timeout: 90000 });
+      // SwiftShader can stall on one frame: retry once after another draw, then
+      // record the shot as missing instead of losing the whole package.
+      let shot = false;
+      for (let k = 0; k < 2 && !shot; k++) {
+        shot = await S.page.screenshot({ path: join(dir, sc.name + '.jpg'), type: 'jpeg', quality: 90, timeout: 90000 }).then(() => true, (e) => { console.log(`${s.id} ${side} ${sc.name}: ${String(e.message).split('\n')[0]}`); return false; });
+        if (!shot) await S.page.evaluate(() => window.__lab.draw()).catch(() => {});
+      }
+      if (!shot) (s.missing ||= []).push(side + ':' + sc.name);
       await S.page.evaluate(() => window.__review.studio(false));
-      (s.framing ||= {})[side + ':' + sc.name] = { ndc: rep.framing, aspect: +rep.aspect.toFixed(3), fov: rep.fov };
+      (s.framing ||= {})[side + ':' + sc.name] = { ndc: rep.framing, aspect: +rep.aspect.toFixed(3), fov: rep.fov, level: rep.rep[0] && rep.rep[0].level };
       const r0 = rep.rep[0];
       if (sc.name === 'day-fq') s.drawn[side] = r0 ? { tris: r0.tris, draws: r0.draws, materials: r0.materials, source: r0.source, level: r0.level, size: r0.size } : null;
     }
@@ -199,6 +232,7 @@ const results = {
   label, kind, createdAt: new Date().toISOString(),
   ref: process.env.REVIEW_REF || execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD']).toString().trim(),
   sha: process.env.REVIEW_SHA || execFileSync('git', ['rev-parse', 'HEAD']).toString().trim(),
+  productionRef: prodRef || null,
   generator: kind === 'craft' ? 'Craft Lab V6 (scripts/craft-lab-v6)' : 'Vehicle Lab V6 (scripts/vehicle-lab-v6)',
   scenes: scenes.map((s) => s.name), renderer: 'SwiftShader in headless Chromium, 915x412 (phone landscape); not an Android GPU',
   errors, subjects: subjects.map(({ box, ...r }) => ({ ...r, box: box.union })),

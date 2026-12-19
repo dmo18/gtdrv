@@ -100,6 +100,11 @@ export function findings(s, kind, errors = []) {
   const defect = (text) => out.push({ level: 'defect', text }), flag = (text) => out.push({ level: 'flag', text });
   const P = s.drawn && s.drawn.production, C = s.drawn && s.drawn.candidate;
   if (!s.box || !s.box.candidate) defect('candidate was not drawn (no visible geometry measured)');
+  if (kind === 'car' && s.hero) for (const side of ['production', 'candidate']) if (s.hero[side] === false) defect(`${side}: the full hero model never drew; its close shots show the near reduction instead`);
+  if (kind === 'car' && s.framing) {
+    const low = Object.entries(s.framing).filter(([k, f]) => /:(studio|day|sunset|night)-(fq|rq|side|front|rear)$/.test(k) && f.level && f.level !== 'near-full').map(([k]) => k);
+    if (low.length) defect(`close shots drawn without the full hero model: ${low.join(', ')}`);
+  }
   if (C && C.source === 'procedural' && kind === 'car') defect('the procedural stand-in was drawn instead of the candidate model');
   if (kind === 'car' && s.build && s.build.checks) {
     const flipped = Object.values(s.build.checks).reduce((a, v) => a + v.flipped, 0), nan = Object.values(s.build.checks).reduce((a, v) => a + v.nan, 0);
@@ -125,6 +130,7 @@ export function findings(s, kind, errors = []) {
       if (Math.abs(d) > 0.04) flag(`${names[i]} ${b[i].toFixed(2)} m against production ${a[i].toFixed(2)} m (${d > 0 ? '+' : ''}${(d * 100).toFixed(0)}%): identity and the collision box follow production`);
     }
   }
+  if (s.missing && s.missing.length) defect(`shots missing after a retry (renderer stall): ${s.missing.join(', ')}`);
   for (const e of errors) defect('page error during the shots: ' + e);
   return out;
 }

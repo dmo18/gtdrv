@@ -46,18 +46,25 @@ Shipped this window (0.58.25 to 0.58.31, all verified live):
 - CI: superseded runs cancel themselves (15 workflows); P2 audits skip the
   integration PR #127 unless labeled `audit`; Release stability runs after
   a successful publish; release/last.json records itself.
-Vehicle review: pipeline merged (PR 200, `scripts/vehicle-review/`,
-`vehicle-review.yml`); sets repinned to PR 206 and the Blender-kit truck in
-PR 215 (open). Index: `docs/VEHICLE_REVIEW.md` on the review thread's branch
-`claude/project-thread-lylb80` until PR 215 merges. All candidates in PR
-185, 186, 194 withheld; none promoted.
+Vehicle review (2026-12-18 02:30 UTC): every current candidate rendered and
+published. Sheets: branch `vehicle-review`
+(https://github.com/dmo18/gtdrv/tree/vehicle-review), `packages/<set>/lite/`
+(`contact.jpg` per set); full-resolution pairs in that run's
+`vehicle-review-<set>` artifacts. Index and verdicts: `docs/VEHICLE_REVIEW.md`.
+Codex reviewed 2026-12-18 (PR 215 comment): only the Blender-kit Stockman
+box truck goes to D for visual approval (before promotion: align cab,
+stand-in levels and cockpit; check width, levels, paint, damage, budgets).
+Cartway, Tern Roadster and Brigham back to engineering; Merlin RS rejected;
+the other 13 stay held or rejected. Codex prefers the Blender component kit
+for commercial vehicles and V6 surfaces plus kit parts for passenger cars; no
+mass regeneration before a category prototype passes.
 Open for review/merge: PR 215 (review sets), 209 (Blender construction kit
 prototype), 206 (V6 commercial construction), 203 (V6 passenger round 2),
 138 (Android Lab, six-profile run in progress), 186 (craft lab). PR 201 is
 measurement only: do not merge.
 Available for Codex:
-1. Independently review the box truck comparison (PR 206 vs PR 209 Blender
-   kit) once the vehicle-review run publishes its sheets.
+1. Independently review the four shortlisted vehicles in
+   `docs/VEHICLE_REVIEW.md` (sheets on the `vehicle-review` branch).
 2. `codex/offline-drive-reload`: its run 50132068835 still fails a 30 s
    page.goto timeout in scripts/offline-test.mjs.
 3. Frame time at 4x CPU is still about 35 ms: profile render submit and
