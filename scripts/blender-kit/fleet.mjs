@@ -20,7 +20,12 @@ for (const fam of families) {
   const entries = fleet[fam];
   const reports = [];
   for (const e of entries) {
-    run(py, [join('scripts/blender-kit', e.script), ...e.args, '--out', `build/blender-kit/${e.model}.json`]);
+    if (e.shell) {
+      run(process.execPath, ['scripts/blender-kit/shell-dump.mjs', e.model, `build/blender-kit/${e.model}.shell.json`, JSON.stringify(e.shell)]);
+      run(py, ['scripts/blender-kit/shellkit.py', `build/blender-kit/${e.model}.shell.json`, `build/blender-kit/${e.model}.json`, '--family', e.model]);
+    } else {
+      run(py, [join('scripts/blender-kit', e.script), ...e.args, '--out', `build/blender-kit/${e.model}.json`]);
+    }
     const rep = JSON.parse(execFileSync(process.execPath, ['scripts/blender-kit/pack.mjs', e.model]).toString());
     reports.push(rep);
   }

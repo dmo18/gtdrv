@@ -1,7 +1,45 @@
 {
-  "_doc": "Fleet rebuild on the construction kit, family by family (scripts/blender-kit/fleet.mjs). Each entry: the game spec it would replace, the production model id, and the family script with its arguments. Lab only: promotion needs D's approval (CLAUDE.md).",
-  "suv": [
-    { "spec": "suv", "model": "tallgrass", "script": "suv.py", "args": [], "studio": { "axle": 1.535, "track": 0.895, "wr": 0.41, "len": 5.35, "height": 1.92 } },
-    { "spec": "crossover", "model": "sandpiper", "script": "suv.py", "args": ["--family", "sandpiper"], "studio": { "axle": 1.385, "track": 0.83, "wr": 0.36, "len": 4.68, "height": 1.68 } }
-  ]
+ "_doc": "Fleet rebuild, family by family (scripts/blender-kit/fleet.mjs). Each entry: the game spec it would replace, the production model id, and how it is built. 'shell' (default since D's 2026-12-20 review): the V6 smooth body shell with the given design overrides (shell-dump.mjs) finished in Blender (shellkit.py). 'script': a panel-built kit family script. Lab only: promotion needs D's approval (CLAUDE.md).",
+ "suv": [
+  {
+   "spec": "suv",
+   "model": "tallgrass",
+   "studio": {
+    "axle": 1.535,
+    "track": 0.895,
+    "wr": 0.41,
+    "len": 5.35,
+    "height": 1.92
+   },
+   "shell": {
+    "lampBar": true,
+    "tailBar": true,
+    "archTrim": false,
+    "lamps": "projector",
+    "hoodBulge": {
+     "h": 0.03,
+     "w": 0.55,
+     "len": 1.1
+    }
+   }
+  },
+  {
+   "spec": "crossover",
+   "model": "sandpiper",
+   "studio": {
+    "axle": 1.385,
+    "track": 0.83,
+    "wr": 0.36,
+    "len": 4.68,
+    "height": 1.68
+   },
+   "shell": {
+    "hoodBulge": {
+     "h": 0.02,
+     "w": 0.45,
+     "len": 0.9
+    }
+   }
+  }
+ ]
 }
