@@ -425,6 +425,7 @@ const GLASS_LIGHT = `
 #ifdef USE_ENVMAP
 if ( rwGlass > 0.0 ) {
 	float rwPane = uRwGround < -0.5 ? 1.0 - smoothstep( 0.1, 0.3, roughnessFactor ) : rwGlass;
+	if ( rwPane > 0.001 ) {
 	float rwNdv = saturate( dot( nonPerturbedNormal, geometryViewDir ) );
 	float rwFr = ( 0.3 + 0.7 * pow( 1.0 - rwNdv, 3.0 ) ) * mix( 0.8, 1.2, smoothstep( 10.0, 170.0, vRwWp.y ) );
 	vec3 rwRef = getIBLRadiance( geometryViewDir, normalize( mix( nonPerturbedNormal, normal, 0.3 ) ), 0.03 );
@@ -433,6 +434,7 @@ if ( rwGlass > 0.0 ) {
 	float rwDim = 1.0 - 0.45 * rwPane;
 	reflectedLight.directDiffuse *= rwDim;
 	reflectedLight.indirectDiffuse *= rwDim;
+	}
 }
 #endif
 `;
@@ -619,7 +621,9 @@ export function patchCityMaterials(M) {
   for (const k in kinds) if (M[k]) cityFeature(M[k], 'ground', kinds[k]);
   for (const k of ['glass', 'brick', 'office', 'stucco', 'havana', 'siding', 'corrugated', 'roofing', 'shopfront']) if (M[k]) cityFeature(M[k], 'facade');
   // The facade glass is curtain-wall glass (GLASS_LIGHT): ground kind -1.
-  if (M.glass) cityFeature(M.glass, 'ground', -1);
+  // So are the painted facades' window panes (textures.js paneCanvas):
+  // their roughness map marks the panes, the walls stay matte.
+  for (const k of ['glass', 'brick', 'stucco', 'havana']) if (M[k]) cityFeature(M[k], 'ground', -1);
   // Normal-mapped ground: the asphalt's maps.
   for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'sandMat', 'lotSandMat']) {
     const m = M[k];

@@ -195,10 +195,10 @@ export function makeMaterials(T) {
     glass: std({ map: T.glass.map, emissiveMap: T.glass.emissiveMap, roughnessMap: T.glass.roughnessMap, metalnessMap: T.glass.metalnessMap, normalMap: T.glass.normalMap, normalScale: ns(0.6), roughness: 1, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: 1.7 }),
     // Brick, stucco and havana take neutral roughness and metalness maps:
     // one program with glass and office.
-    brick: std({ map: T.brick.map, emissiveMap: T.brick.emissiveMap, normalMap: T.brick.normalMap, normalScale: ns(0.5), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.9 }),
+    brick: std({ map: T.brick.map, emissiveMap: T.brick.emissiveMap, normalMap: T.brick.normalMap, normalScale: ns(0.5), roughnessMap: T.brick.roughnessMap || N.white, metalnessMap: T.brick.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
     office: std({ map: T.office.map, emissiveMap: T.office.emissiveMap, roughnessMap: T.office.roughnessMap, metalnessMap: T.office.metalnessMap, normalMap: T.office.normalMap, normalScale: ns(0.7), roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
-    stucco: std({ map: T.stucco.map, emissiveMap: T.stucco.emissiveMap, normalMap: T.stucco.normalMap, normalScale: ns(0.8), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.92 }),
-    havana: std({ map: T.havana.map, emissiveMap: T.havana.emissiveMap, normalMap: T.havana.normalMap, normalScale: ns(0.9), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.92 }),
+    stucco: std({ map: T.stucco.map, emissiveMap: T.stucco.emissiveMap, normalMap: T.stucco.normalMap, normalScale: ns(0.8), roughnessMap: T.stucco.roughnessMap || N.white, metalnessMap: T.stucco.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
+    havana: std({ map: T.havana.map, emissiveMap: T.havana.emissiveMap, normalMap: T.havana.normalMap, normalScale: ns(0.9), roughnessMap: T.havana.roughnessMap || N.white, metalnessMap: T.havana.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
     siding: std({ map: T.siding.map, roughness: 0.8 }),
     corrugated: std({ map: T.corrugated.map, roughness: 0.55, metalness: 0.35 }),
     roofing: std({ map: T.roofing.map, roughness: 0.9 }),
