@@ -4,6 +4,7 @@
 //   node scripts/blender-kit/trial.mjs <spec>=<model>[,...] [--hours 13,19.2,22] [--views f3q,r3q,side,front,rear,drive,medium]
 //   e.g. node scripts/blender-kit/trial.mjs truck=stockman,sedan=brigham
 //   [--v6 cartway=<gen.js>] a prebuilt V6 candidate (another branch) for the V6 column
+//   [--color 0xd9803a] paint both columns in one of the spec's colors;
 //   [--no-v6] production vs kit only; [--quality 0] Low graphics (default 1, Normal)
 //   Views medium and close use the level the game picks at that distance (traffic).
 //
@@ -106,7 +107,7 @@ for (const col of columns) {
   mkdirSync(join(out, 'shots', col.name), { recursive: true });
   for (const [spec] of pairs) {
     const S = VEHICLE_SPECS[spec] || VEHICLE_SPECS[LAB_FLEET[spec].base];
-    const color = LAB_FLEET[spec] ? LAB_FLEET[spec].color : S.colors ? S.colors[0] : undefined;
+    const color = arg('color') ? Number(arg('color')) : LAB_FLEET[spec] ? LAB_FLEET[spec].color : S.colors ? S.colors[0] : undefined;
     const spot = { x: at.x, z: at.z, heading: at.heading, color };
     for (const hour of hours) {
       await page.evaluate((h) => window.__lab.hour(h), hour);
@@ -128,7 +129,7 @@ for (const col of columns) {
   if (!process.argv.includes('--no-cockpit')) {
     for (const [spec] of pairs) {
       const S = VEHICLE_SPECS[spec] || VEHICLE_SPECS[LAB_FLEET[spec].base];
-      const color = LAB_FLEET[spec] ? LAB_FLEET[spec].color : S.colors ? S.colors[0] : undefined;
+      const color = arg('color') ? Number(arg('color')) : LAB_FLEET[spec] ? LAB_FLEET[spec].color : S.colors ? S.colors[0] : undefined;
       await page.evaluate((h) => window.__lab.hour(h), hours[0]);
       await page.evaluate((p) => window.__lab.place(p), [{ id: spec, x: at.x, z: at.z, heading: at.heading, color }]);
       await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 20000, polling: 250 }).catch(() => {});

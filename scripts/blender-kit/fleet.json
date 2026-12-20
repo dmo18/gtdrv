@@ -35,6 +35,14 @@
       "depth": 0.02,
       "rise": 0.03
      }
+    },
+    "grille": {
+     "z": 0.66,
+     "bars": 4,
+     "chrome": true,
+     "top": 0.04,
+     "frame": 0.035,
+     "barH": 0.012
     }
    },
    "kit": {
