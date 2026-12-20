@@ -27,6 +27,7 @@ export function objectiveAngle(px, pz, camHeading, tx, tz) {
 
 const ROAD_MODES = { car: true, tank: true, foot: true };
 const GOAL_MOVE_M = 25; // a goal that moves farther than this gets a new route
+export const NEW_GOAL_M = 150; // a mission goal that jumps farther than this is a new step (it takes the GPS back from a map pin)
 const PREP_M = 152; // 500 ft: the first chime before a turn
 const NOW_M = 18; // the chime at the turn
 const AIM_AHEAD_M = 45; // the arrow aims this far ahead on the route
@@ -136,6 +137,24 @@ export function createObjective(game) {
   let navB = -2, navTurn = -1, navRev = -1, navWalk = false;
   const arrivedAt = { x: NaN, z: NaN, gx: NaN, gz: NaN }; // where the player was told "arrived", and the goal then
 
+  // Which came last, the map pin or the mission goal (a goal is new when its label
+  // changes or it jumps NEW_GOAL_M at once; a goal that blinks out for a moment, a tracked
+  // gate near its line, is not new when it comes back).
+  let seq = 0, pinSeq = 0, goalSeq = 0, lastPin = null, lastLabel = '', lastGX = NaN, lastGZ = NaN;
+  function noteChoices(m) {
+    const w = game.waypoint || null;
+    if (w !== lastPin) { lastPin = w; if (w) pinSeq = ++seq; }
+    if (!m) return;
+    const label = m.label || '';
+    // A jump from where it was the last time (a goal that drives along, a car to follow, is the same goal).
+    if (label !== lastLabel || !(Math.hypot(m.x - lastGX, m.z - lastGZ) <= NEW_GOAL_M)) goalSeq = ++seq;
+    lastLabel = label; lastGX = m.x; lastGZ = m.z;
+  }
+  function dropPin() {
+    if (game.map && game.map.clearWaypoint) game.map.clearWaypoint();
+    else game.waypoint = null;
+    lastPin = null;
+  }
   function pickGoal() {
     goal.on = false;
     goal.h = NaN;
@@ -154,8 +173,15 @@ export function createObjective(game) {
       }
     }
     const m = game.missions && game.missions.objective;
-    // A gate straight ahead (direct, no route) yields to a destination the player set on the map.
-    if (m && Number.isFinite(m.x) && Number.isFinite(m.z) && !(m.direct === true && game.waypoint)) {
+    const mOk = !!m && Number.isFinite(m.x) && Number.isFinite(m.z);
+    // The latest choice leads (D, 0.58.46: "it doesn't actually update the target"): a
+    // destination tapped on the map wins over a mission goal or a tracked gate that was
+    // already there, and a mission step that starts after the tap wins over the pin
+    // (which is then taken off both maps, so they never show a pin the GPS ignores).
+    noteChoices(mOk ? m : null);
+    const pinLeads = !!game.waypoint && (!mOk || m.direct === true || pinSeq > goalSeq);
+    if (mOk && !pinLeads) {
+      if (game.waypoint && pinSeq < goalSeq) dropPin();
       goal.x = m.x;
       goal.z = m.z;
       goal.on = true;
@@ -276,7 +302,12 @@ export function createObjective(game) {
     tracker,
     get route() { return tracker ? tracker.route : null; },
     get visible() { return goal.on; },
+    // Where the GPS leads now, for the maps' destination mark (null: nowhere). The same object each call.
+    goalPos() { return goal.on && !goal.quiet ? goal : null; },
     goalLabel: () => (goal.on ? goal.text : ''),
+    // True while the turn pill guides along the route (a goal the player chose or accepted):
+    // the road arrows (systems/roadroute.js) show then and only then, so the two never disagree.
+    get guiding() { return this.routing && goal.on && wantsTurnByTurn(goal.src, !!game.phoneCheckRunning); },
     // True while a route is drawn and followed.
     get routing() { return !!(tracker && tracker.active && tracker.route.ok && !tracker.arrived); },
     // Pick the goal and search right away (the full map calls this after a tap, while paused).

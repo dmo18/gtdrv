@@ -78,8 +78,9 @@ export function createMapUi(game, uiRoot) {
   // route: the GPS route (src/core/route.js, followed by systems/objective.js) or null;
   // routeSeg its cursor. northUp: the minimap switch (heading-up by default).
   // turf: the story's district tint, numbers and line (systems/turf.js setTurf), or null.
-  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, northUp: false, legend: false, turf: null };
+  const state = { x: 0, z: 0, heading: 0, zoomMeters: 190, blips, blipCount: 0, waypoint: null, markers: all, route: null, routeSeg: 0, goal: null, northUp: false, legend: false, turf: null };
   const routeView = { route: null, seg: 0, remaining: 0, eta: 0, label: '' };
+  const goalMark = { x: 0, z: 0 };
   let waypointLabel = '';
   // The route the full map draws (and its summary), read when it redraws.
   function routeInfo() {
@@ -310,6 +311,9 @@ export function createMapUi(game, uiRoot) {
       // The GPS line and the north-up switch.
       const o = game.objective;
       if (o && o.routing && o.tracker) { state.route = o.tracker.route; state.routeSeg = o.tracker.seg; } else { state.route = null; state.routeSeg = 0; }
+      // Where the GPS leads (a mission step, a gate, the pin): marked on the rim when off the map.
+      const gp = o && o.goalPos ? o.goalPos() : null;
+      if (gp) { state.goal = goalMark; goalMark.x = gp.x; goalMark.z = gp.z; } else state.goal = null;
       state.northUp = settings().mapNorthUp === true;
       // Under the title the HUD is hidden: the map raster waits for play (or main.js's idle build).
       if (uiRoot && uiRoot.style && uiRoot.style.visibility === 'hidden' && !renderer.built) return;

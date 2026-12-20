@@ -1,7 +1,8 @@
 // On-road GPS guidance: while a GPS route is followed in a car or tank, the
 // route ahead is drawn on the street itself as blue dots with an arrow every
 // few meters (core/roadroute.js lays them out, render/routearrows.js draws
-// them), the same route as the minimap line (systems/objective.js), so it
+// them), the same route as the minimap line (systems/objective.js), shown
+// exactly while the turn pill guides (objective.guiding), so it
 // moves on as the car drives and follows every re-route. Settings, Game,
 // "GPS arrows on road" turns it off (progress.settings.roadArrows, on unless
 // false). Without a scene (node tests) the layout still runs; nothing is drawn.
@@ -32,7 +33,7 @@ export function createRoadRoute(game) {
     // Whether the marks should be up now.
     wanted() {
       const o = game.objective, p = game.player;
-      if (!o || !o.routing || !o.tracker || !p || !p.vehicle || DRIVE_MODES[p.mode] !== true) return false;
+      if (!o || !(o.guiding !== undefined ? o.guiding : o.routing) || !o.tracker || !p || !p.vehicle || DRIVE_MODES[p.mode] !== true) return false;
       return roadArrowsOn(game.progress && game.progress.settings);
     },
     render() {

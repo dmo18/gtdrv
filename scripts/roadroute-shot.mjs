@@ -50,7 +50,7 @@ const setup = await page.evaluate(() => {
   const dx = Math.cos(h), dz = Math.sin(h);
   g.waypoint = { x: g.player.x + dx * 150 - dz * 120, z: g.player.z + dz * 150 + dx * 120 };
   g.objective.refresh();
-  return { mode: g.player.mode, routing: g.objective.routing };
+  return { mode: g.player.mode, routing: g.objective.routing, goal: g.objective.goalLabel(), remaining: Math.round(g.objective.tracker.remaining) };
 });
 await page.waitForTimeout(1500);
 // Move the car along its route to 30 m before the route's first turn, so the bend is in view.
