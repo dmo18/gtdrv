@@ -57,8 +57,9 @@ const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
 const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
 const SLICE_MS = 5; // generation budget per slice
 // Before the bank can play: bigger slices, because a slice waits for the
-// next frame, so their count (not their length) sets how long it takes.
-const FIRST_SLICE_MS = 12;
+// next frame (schedule), so their count (not their length) sets how long
+// it takes.
+const FIRST_SLICE_MS = 8;
 
 // Default bus levels (the master is set separately). Engines sit under
 // the world so the city still reads.
@@ -1668,7 +1669,18 @@ export function createAudio(game) {
     syncRunState();
   }
 
+  // One slice a refresh at most, run just after the frame (owner
+  // 2026-12-20, "the opening screen is very very choppy"): a message
+  // posted from an animation frame callback runs once that frame is drawn.
+  // Messages alone ran slices back to back between frames, so the title's
+  // frames came late by a slice or two at random. A hidden page (no
+  // animation frames) keeps the old way.
+  const hasRaf = typeof requestAnimationFrame === 'function' && typeof document !== 'undefined';
   function schedule(fn) {
+    if (hasRaf && !document.hidden) requestAnimationFrame(() => post(fn));
+    else post(fn);
+  }
+  function post(fn) {
     if (typeof MessageChannel !== 'undefined') {
       const ch = new MessageChannel();
       ch.port1.onmessage = () => {
