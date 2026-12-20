@@ -161,7 +161,7 @@ export function rasterView(mesh, az, el, size = 3.2) {
 
 // ---- consistency between levels (owner directive, section 10) ----------------
 // Does a car stay the same car as it swaps level? For two meshes seen from
-// the same views (a level and the full model, or two neighbouring levels:
+// the same views (a level and the full model, or two neighboring levels:
 // the swap the player watches), per view and then the worst view:
 // - silhouette: 1 - intersection / union of the drawn pixels (outline change);
 // - shift:      distance (m) between the two outlines' centers (position jump);
