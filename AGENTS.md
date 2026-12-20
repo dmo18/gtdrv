@@ -18,3 +18,9 @@ Integration: send PRs to the integration branch named in
 `npm run test:ci` and `npm run smoke`. Only the integration owner pushes to
 the default (publishing) branch or changes the `package.json` version.
 Markdown-only pushes do not run Check and publish.
+
+Visual regression: before handing over a change that can alter what is drawn,
+check the `Visual regression` run on its PR (job summary; evidence sheets in
+the `vr-evidence` artifact) and act on failures as `docs/VISUAL_REGRESSION.md`
+says. Baselines change only through a reviewed `propose` run; never edit the
+`visual-baselines` branch or loosen a tolerance. A pass is not an approval.

@@ -26,6 +26,16 @@ Conventions:
 - No network requests at runtime. No secrets. Dependencies pinned exactly.
 - Avoid allocating objects inside per-frame loops (phone performance).
 - Plan and progress: `docs/PLAN.md`, `docs/STATUS.md`.
+- Visual regression (`docs/VISUAL_REGRESSION.md`): ImageMagick compares
+  deterministic pictures (`scripts/visual-regress/`, 19 scenes x Low, Normal,
+  High) with the approved baselines on the `visual-baselines` branch; the
+  `Visual regression` workflow runs the scenes a PR's files affect, all of
+  them for release PRs or the `visual-full` label. Read its job summary
+  first, then only the failed or ambiguous evidence sheets. Fix real
+  defects; an intended visual change needs a reviewed baseline proposal
+  (`mode: propose`, with a review link and a reason). Never overwrite a
+  baseline, edit `visual-baselines` directly or raise a tolerance to pass.
+  A passing comparison is never owner approval of a vehicle.
 - Promotion rule: a generated asset replaces a production model only after a
   side-by-side gameplay comparison shows a visible improvement and D approves
   it. Automated geometry checks alone are not enough (`--approved <image>`).

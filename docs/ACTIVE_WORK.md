@@ -29,6 +29,17 @@ owner.
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
   QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
 
+## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
+- Branch `claude/project-thread-umfplo`, own PR, no version claim (tooling
+  only, no game code). `scripts/visual-regress/`, `visual-regress.yml`,
+  `docs/VISUAL_REGRESSION.md`. Hand to the integration owner when CI is green.
+- After merge: no baselines exist yet. Seed them with a manual run
+  (`mode: propose`, `from_run` = a full run, review link, reason), then
+  create the `visual-baselines` branch from the proposal branch.
+- First finding for the wheels and levels owner (PR 252): starter car medium
+  to distant level at the medium camera changes 32.5 % of the car and mean
+  color by 14 (ambiguous, just under the limits); medium level glass reads teal.
+
 ## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
 - Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
   sound bank and map raster a slice a frame, Low car paint reflection fixed,

@@ -167,6 +167,16 @@ physical, or implemented with verified.
   car color across distance levels, road detail pop when far tiles switch.
   Built after D found these on 0.58.46 by hand; `--dist` checks old builds.
 
+- [fact] Visual regression (`scripts/visual-regress/`, `visual-regress.yml`,
+  `docs/VISUAL_REGRESSION.md`, 2026-12-20, D's spec 15A): ImageMagick (pinned
+  in `imagemagick.json`, runner ubuntu-24.04) compares 19 deterministic scenes
+  per tier (vehicles with wheel and body zones, detail levels, streets,
+  lighting, shadows, cockpit, on foot, HUD, pause menu) with baselines on the
+  `visual-baselines` branch (manifest with a review link per picture).
+  Targeted by changed paths; full on release PRs or label `visual-full`.
+  [decision] Baselines change only by a reviewed `propose` run, never
+  automatically; a pass never approves a vehicle.
+
 ## 12. Android emulator lab
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
   emulators (`play-lab-android.yml`, dispatch only).
