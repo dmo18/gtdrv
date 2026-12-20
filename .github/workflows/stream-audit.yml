@@ -48,27 +48,48 @@ jobs:
           path: solids.json
           retention-days: 14
   drive:
+    # Scenarios (all 4x CPU, 60 s): ordinary (the AI driver at each street's
+    # limit), rail40 (carried at 1.8x the limits, about 40 mph, under the
+    # 67 mph fast cap), turn (rail40 turning round every 6 s), camera
+    # (rail40 with the camera dragged round), max (2.5x, past 67 mph).
+    # On a pull request the base is driven too, with the same script.
     if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        tier: [0, 1]
+        include:
+          - { name: ordinary-low, args: '--fast 1.0 --tier 0' }
+          - { name: rail40-low, args: '--fast 1.8 --rail --tier 0' }
+          - { name: turn-low, args: '--fast 1.8 --rail --reverse-every 6 --tier 0' }
+          - { name: camera-low, args: '--fast 1.8 --rail --look-spin 40 --tier 0' }
+          - { name: max-low, args: '--fast 2.5 --rail --tier 0' }
+          - { name: max-normal, args: '--fast 2.5 --rail --tier 1' }
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: node scripts/stream-drive.mjs --seconds 60 --fast 2.5 --rail --cpu 4 --tier ${{ matrix.tier }} --json drive-${{ matrix.tier }}.json > drive.log
+      - name: This commit
+        run: DRIVE_BUILD=build/head node scripts/stream-drive.mjs --seconds 60 --cpu 4 ${{ matrix.args }} --json drive-${{ matrix.name }}.json > drive.log
+      - name: The base
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base ${{ github.event.pull_request.base.sha }}
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && node -e "import('./scripts/build.mjs').then((m) => m.buildGame({ minify: false, outDir: process.argv[1] }))" "$PWD/build/base")
+          DRIVE_BUILD=build/base node scripts/stream-drive.mjs --no-build --seconds 60 --cpu 4 ${{ matrix.args }} --json base-${{ matrix.name }}.json > base.log
       - if: always()
-        run: node -e "const d=require('./drive-${{ matrix.tier }}.json'); const f=String.fromCharCode(96).repeat(3); console.log('### Stream drive, tier ${{ matrix.tier }}'); console.log(f); console.log(JSON.stringify({stream:{...d.stream,slowFrames:undefined},step:{...d.step,slowest:undefined},bare:[d.bareUnderCar,d.bareAhead60m],invisible:d.invisibleExposure},null,1)); console.log(f)" >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/stream-compare.mjs "${{ matrix.name }}" drive-${{ matrix.name }}.json base-${{ matrix.name }}.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stream-audit-drive-${{ matrix.tier }}
-          path: drive-${{ matrix.tier }}.json
+          name: stream-audit-drive-${{ matrix.name }}
+          path: '*-${{ matrix.name }}.json'
           retention-days: 14

@@ -18,6 +18,11 @@
 //     every hit (v.impact > 0).
 //   node scripts/stream-drive.mjs [--seconds 180] [--fast 1.8] [--tier 1]
 //        [--gl-every 6] [--seed 1] [--rail] [--cpu 4] [--no-build] [--json out.json]
+//        [--reverse-every 8] [--look-spin 40]
+// --reverse-every s (with --rail): a sudden turn, the car turns round on
+// the way every s seconds, so the lead points at streets not built for it.
+// --look-spin px: rapid camera, a drag of px pixels a frame, its direction
+// changing every 2 s (the chase camera's orbit, the cockpit's look).
 import { createRequire } from 'node:module';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -38,6 +43,8 @@ const SEED = +arg('--seed', 1);
 const RAIL = process.argv.includes('--rail');
 // --cpu n: Chromium's CPU slowed n times (a mid-range phone is about 4).
 const CPU = +arg('--cpu', 1);
+const REVERSE = +arg('--reverse-every', 0);
+const SPIN = +arg('--look-spin', 0);
 const t0 = Date.now();
 const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
 
@@ -89,7 +96,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-
 await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 240000 });
 
 if (CPU > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); }
-await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
+await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]) => {
   const g = window.__rw;
   g.loop.stop();
   for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
@@ -231,21 +238,24 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
       const tf = performance.now();
       g.frameStartMs = tf;
       for (const key in T) T[key] = 0;
+      if (SPIN) g.input.lookX = (g.input.lookX || 0) + (Math.floor(S.k / 120) % 2 ? -SPIN : SPIN);
+      if (REVERSE && S.k > 0 && S.k % Math.round(REVERSE * 60) === 0) { S.dir = -(S.dir || 1); S.turns = (S.turns || 0) + 1; }
       g.step(1 / 60);
       if (RAIL) {
         // Along the way at its speed, from where the rail stood.
         const j = Math.min(N - 2, Math.floor(S.u));
         const sp = path[3 * j + 2] * FAST;
-        S.u = Math.min(N - 2, S.u + sp / 60 / 2);
+        const dir = S.dir || 1;
+        S.u = Math.max(0, Math.min(N - 2, S.u + (dir * sp) / 60 / 2));
         const a = Math.floor(S.u), f = S.u - a;
         const x = path[3 * a] + (path[3 * a + 3] - path[3 * a]) * f, z = path[3 * a + 1] + (path[3 * a + 4] - path[3 * a + 1]) * f;
-        const h = Math.atan2(path[3 * a + 4] - path[3 * a + 1], path[3 * a + 3] - path[3 * a]);
+        const h = Math.atan2(path[3 * a + 4] - path[3 * a + 1], path[3 * a + 3] - path[3 * a]) + (dir < 0 ? Math.PI : 0);
         v.x = x; v.z = z; v.heading = h; v.speed = sp; v.vx = Math.cos(h) * sp; v.vz = Math.sin(h) * sp; v.yawRate = 0;
         S.i = a;
       }
       const tStep = performance.now() - tf;
       S.k++;
-      const before = probe.tiles;
+      const before = probe.tiles, build0 = stream.stats.buildMs;
       drawK++;
       g.draw(1, 1 / 60);
       const sm = probe.tiles - before;
@@ -255,7 +265,14 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
         // slices (the budget); and at a fast drive (stats.fast) or not.
         const st = stream.stats, f = st.fast ? 'fast' : 'other';
         S.frames8[f] = (S.frames8[f] || 0) + 1;
-        if (sm > 8) { const c = f + ((st.frameSliceMs || 0) > 5 ? 'LongSlice' : 'ManySlices'); S.over8By[c] = (S.over8By[c] || 0) + 1; }
+        if (st.capped) S.capped = (S.capped || 0) + 1;
+        if (sm > 8) {
+          // Tile building (the budgeted loop) or the rest of the update
+          // (reveal, trees, far level, bulbs); capped or a burst, and why.
+          const bm = st.buildMs - build0;
+          const c = f + (bm < sm / 2 ? 'Outside' : (st.frameSliceMs || 0) > 5 ? 'LongSlice' : st.capped ? 'CappedSlices' : 'Burst:' + (st.why || '?'));
+          S.over8By[c] = (S.over8By[c] || 0) + 1;
+        }
       }
       if (sm > 16 && S.slowStream.length < 40) {
         const st = stream.stats;
@@ -295,7 +312,7 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL]) => {
     const pv = g.player.vehicle;
     return { k: S.k, done: S.done, sp: pv ? +pv.speed.toFixed(1) : 0, i: S.i, x: g.player.vehicle ? g.player.vehicle.x : 0, z: g.player.vehicle ? g.player.vehicle.z : 0 };
   };
-}, [path, FAST, TIER, GL_EVERY, RAIL]);
+}, [path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]);
 
 const total = Math.round(SECONDS * 60);
 let r = { k: 0 };
@@ -304,6 +321,7 @@ while (r.k < total && !r.done) {
   log(`sim ${(r.k / 60).toFixed(0)} s at (${r.x.toFixed(0)}, ${r.z.toFixed(0)}), ${r.sp} m/s`);
 }
 const S = await page.evaluate(() => window.__sd);
+const worstSlice = await page.evaluate(() => window.__rw.cityMesh.userData.stream.stats.worst);
 await browser.close();
 server.close();
 const pct = (a, q) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(q * b.length))] : 0; };
@@ -311,9 +329,9 @@ const sum = (a) => a.reduce((s, x) => s + x, 0);
 const frames = S.streamMs.length;
 const report = {
   seconds: +(S.k / 60).toFixed(1), km: +S.km.toFixed(2), fast: FAST, tier: TIER, meanSpeed: +(S.sumSpeed / Math.max(1, S.k)).toFixed(1), maxSpeed: +S.maxSpeed.toFixed(1), recovers: S.recovers,
-  stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, frames: S.frames8, over8By: S.over8By, slowFrames: S.slowStream },
+  stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, worstSliceByKind: worstSlice, frames: S.frames8, over8By: S.over8By, slowFrames: S.slowStream },
   step: { meanMs: +(sum(S.stepMs) / frames).toFixed(2), p95: pct(S.stepMs, 0.95), p99: pct(S.stepMs, 0.99), worst: Math.max(...S.stepMs), over8: S.stepMs.filter((x) => x > 8).length, over12BySystem: S.slowSteps, slowest: S.slowList.sort((a, b) => b.ms - a.ms).slice(0, 12) },
-  rail: RAIL, cpu: CPU, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
+  rail: RAIL, cpu: CPU, reverseEvery: REVERSE, turns: S.turns || 0, lookSpin: SPIN, capped: S.capped || 0, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
   invisibleExposure: S.exposure, hits: S.hits, hitsByKind: S.hitsSeen, hitsInvisible: S.hitsInvisible.length, hitsInvisibleList: S.hitsInvisible.slice(0, 30), pageErrors: errors.slice(0, 20),
 };
 const jo = arg('--json');
