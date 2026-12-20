@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
-kit.MATS['rim'] = ('ALLOY', (0.64, 0.65, 0.68))   # bright machined alloys
+kit.MATS['rim'] = ('ALLOY', (0.2, 0.205, 0.22))    # dark graphite performance alloys
 
 LEN, WID, HT = 5.35, 2.06, 1.92
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.37
@@ -40,7 +40,7 @@ def haunch(x):
 X_F, X_R = 2.62, -2.62
 WS_B, WS_T = 1.55, 0.3      # windshield base and top x
 BL_T, BL_B = -1.75, -2.5    # back glass top and base x
-ROOF = 1.76
+ROOF = 1.71
 def _kind(x):
     if x < BL_B:
         return 'deck'
@@ -88,7 +88,8 @@ def profile(x, zf, k, kind):
     p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.09, zf + 0.12), (hw + 0.02 + fl * 0.8, 0.64), (hw + fl, zs), (hw - 0.03, zb)]
     if kind == 'hood':
         zh = hood_z(x)
-        p += [(hw - 0.07, zb + 0.015), (hw - 0.22, zh), (hw - 0.5, zh + 0.012), (0.0, zh + 0.02)]
+        dome = 0.03 * sm(1.5, 1.9, x) * sm(2.55, 2.2, x)      # restrained central power dome
+        p += [(hw - 0.07, zb + 0.015), (hw - 0.22, zh), (hw - 0.48, zh + 0.012 + dome * 0.4), (0.0, zh + 0.02 + dome)]
     elif kind == 'deck':
         p += [(hw - 0.07, zb + 0.02), (hw - 0.22, zb + 0.05), (hw - 0.5, zb + 0.06), (0.0, zb + 0.065)]
     else:
@@ -224,21 +225,57 @@ def strip(name, mat, bvh, facing, zc, h, y0, y1, off=0.004, n=20, mirror=True):
     return kit._finish(kit.new_obj(name, me), mat, True)
 
 
+def panel(name, mat, bvh, facing, z0, z1, ya, yb, off=0.006, nu=16, nv=6, mirror=True):
+    """A shaped patch on the front (facing 1) or rear (-1) face: rows from z0
+    to z1, each spanning ya(t)..yb(t) across (t = 0 bottom .. 1 top), so
+    trapezoids, tapers and wedges follow the real surface. Every vertex is
+    ray cast and pushed off along the local surface normal; a miss is an
+    error, not a guess (Codex review section 5)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for sgn in ((1, -1) if mirror else (1,)):
+        grid = []
+        for r in range(nv + 1):
+            t = r / nv
+            z = z0 + (z1 - z0) * t
+            a, b = ya(t), yb(t)
+            row = []
+            for c in range(nu + 1):
+                y = sgn * (a + (b - a) * c / nu)
+                hit = bvh.ray_cast((facing * 6.0, y, z), (-facing, 0, 0))
+                if hit[0] is None:
+                    raise RuntimeError(f'{name}: ray missed the body at y={y:.3f} z={z:.3f}')
+                p = hit[0] + hit[1] * off
+                row.append(bm.verts.new(p))
+            grid.append(row)
+        for r in range(nv):
+            for c in range(nu):
+                q = (grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c])
+                bm.faces.new(q if facing * sgn > 0 else q[::-1])
+    bm.to_mesh(me)
+    bm.free()
+    return kit._finish(kit.new_obj(name, me), mat, True)
+
+
 def details(body):
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     out, glow = [], []
-    zn = hood_z(2.62) - 0.04
-    # front: a full-width light bar over slim lamp blades, a big dark grille,
-    # corner intakes and a splitter
-    out.append(strip('drl_h', 'gloss_black', bvh, 1, zn, 0.05, 0.0, 0.82, 0.003))
-    glow.append(strip('drl', 'head', bvh, 1, zn, 0.016, 0.0, 0.8, 0.006))
-    out.append(strip('lamp_h', 'gloss_black', bvh, 1, zn - 0.08, 0.11, 0.36, 0.8, 0.003))
-    glow.append(strip('lamp', 'head', bvh, 1, zn - 0.08, 0.04, 0.4, 0.78, 0.006))
-    out.append(strip('grille', 'gloss_black', bvh, 1, 0.68, 0.3, 0.0, 0.5, 0.004))
-    for k in range(4):
-        out.append(strip('gbar', 'alu_dark', bvh, 1, 0.58 + 0.065 * k, 0.014, 0.0, 0.47, 0.01))
-    out.append(strip('intake', 'gloss_black', bvh, 1, 0.5, 0.16, 0.56, 0.8, 0.004))
-    out.append(strip('chin', 'black', bvh, 1, 0.4, 0.06, 0.0, 0.78, 0.004))
+    zn = hood_z(2.62) - 0.05
+    # Front (Codex review section 5): thin tapered light signatures over
+    # recessed dark projector housings, a broad low trapezoid intake, outer
+    # air curtains and a splitter, all shaped on the real raked surface.
+    C = lambda v: (lambda t: v)
+    L = lambda a, b: (lambda t: a + (b - a) * t)
+    out.append(panel('proj_h', 'gloss_black', bvh, 1, zn - 0.075, zn - 0.005, L(0.5, 0.44), L(0.8, 0.84), 0.004, 14, 3))
+    glow.append(panel('sig', 'head', bvh, 1, zn - 0.006, zn + 0.012, L(0.2, 0.2), L(0.84, 0.86), 0.008, 24, 1))
+    glow.append(panel('proj', 'head', bvh, 1, zn - 0.055, zn - 0.03, C(0.56), C(0.66), 0.009, 4, 1))
+    glow.append(panel('proj2', 'head', bvh, 1, zn - 0.055, zn - 0.03, C(0.69), C(0.77), 0.009, 4, 1))
+    out.append(panel('intake', 'gloss_black', bvh, 1, 0.48, 0.68, L(0.0, 0.0), L(0.62, 0.5), 0.005, 16, 6))
+    for k in range(3):
+        zb = 0.53 + 0.05 * k
+        out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(0.0), C(0.6 - 0.06 * k), 0.011, 12, 1))
+    out.append(panel('curtain', 'gloss_black', bvh, 1, 0.48, 0.68, L(0.7, 0.72), L(0.79, 0.8), 0.005, 3, 6))
+    out.append(panel('splitter', 'black', bvh, 1, 0.43, 0.47, C(0.0), L(0.74, 0.78), 0.02, 16, 2))
     # rear: a full-width tail bar, a black diffuser, quad tips
     zt = belt_z(-2.6) - 0.06
     out.append(strip('tail_h', 'gloss_black', bvh, -1, zt, 0.07, 0.0, 0.84, 0.003))
@@ -250,6 +287,9 @@ def details(body):
             x = loc.x if loc else -2.65
             out.append(cylinder('tip', 'chrome', (x - 0.03, s * y, 0.44), 0.042, 0.1, 'X', 18))
             out.append(cylinder('tip_in', 'black', (x - 0.075, s * y, 0.44), 0.032, 0.02, 'X', 16))
+    # integrated roof spoiler over the back glass
+    zr = roof_z(BL_T)
+    out.append(block('spoiler', 'gloss_black', (BL_T - 0.16, -0.6, zr - 0.06), (BL_T + 0.02, 0.6, zr - 0.025), 0.012, 2))
     # mirrors and door handles
     for s in (1, -1):
         out.append(block('mirror', 'gloss_black', (1.08, s * (HW + 0.02) - 0.1, belt_z(1.1) + 0.06), (1.26, s * (HW + 0.02) + 0.1, belt_z(1.1) + 0.17), 0.03, 2))
@@ -317,7 +357,7 @@ def main():
     for x in (AX, -AX):
         for s in (1, -1):
             parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 40))
-    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=6, split=False, spoke_w=0.045)
+    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=5, split=True, spoke_w=0.026)
     corners = []
     for x in (AX, -AX):
         for s in (1, -1):
@@ -375,7 +415,27 @@ if __name__ == '__main__':
     if '--out' in sys.argv:
         for c in corners:
             c.hide_set(True)
-        kit.export({'body': rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]}, sys.argv[sys.argv.index('--out') + 1])
+        dst = sys.argv[sys.argv.index('--out') + 1]
+        kit.export({'body': rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]}, dst)
+        # assembled measurements, wheels included (Codex review sections 6 and 8)
+        pts = [o.matrix_world @ v.co for o in rest + [glass] + lamps + corners for v in o.data.vertices]
+        dg = bpy.context.evaluated_depsgraph_get()
+        tris = {}
+        for k, objs in (('body', rest), ('glass', [glass]), ('lamps', lamps), ('wheel', [wheel])):
+            n = 0
+            for o in objs:
+                me = o.evaluated_get(dg).to_mesh()
+                me.calc_loop_triangles()
+                n += len(me.loop_triangles)
+                o.evaluated_get(dg).to_mesh_clear()
+            tris[k] = n
+        rep = {'length': round(max(p.x for p in pts) - min(p.x for p in pts), 3),
+               'width': round(max(p.y for p in pts) - min(p.y for p in pts), 3),
+               'height': round(max(p.z for p in pts), 3), 'wheelbase': 2 * AX, 'wheelRadius': WR,
+               'triangles': tris, 'trianglesNearAssembled': tris['body'] + tris['glass'] + tris['lamps'] + 4 * tris['wheel']}
+        with open(os.path.splitext(dst)[0] + '.measure.json', 'w') as fh:
+            json.dump(rep, fh, indent=1)
+        print(json.dumps(rep))
         for c in corners:
             c.hide_set(False)
     if '--studio' in sys.argv:

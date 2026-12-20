@@ -1,0 +1,91 @@
+name: Tallgrass lab
+# Super-SUV body lab (Codex review of 2026-12-20): builds the cage body,
+# renders surface inspection (clay, glossy black, silver, orange under light
+# stripes), the shading stages A-D, the real game (production vs candidate,
+# Normal day/night and Low), measures triangles and dimensions, and diffs
+# every image against the previous run with ImageMagick. Evidence only:
+# nothing is promoted without D's approval (CLAUDE.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-5nund4']
+    paths: ['scripts/blender-kit/cage.py', 'scripts/blender-kit/cage_diag.py', '.github/workflows/tallgrass-lab.yml']
+permissions:
+  contents: write
+concurrency:
+  group: tallgrass-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.1
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install bpy==5.3.1 pillow
+          npx playwright install --with-deps chromium
+      - name: Build candidate and measure
+        run: |
+          python scripts/blender-kit/cage.py --out build/blender-kit/tallgrass.json
+          node scripts/blender-kit/pack.mjs tallgrass
+          mkdir -p lab && cp build/blender-kit/tallgrass.measure.json lab/measure.json
+      - name: Surface inspection and shading stages
+        run: |
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint clay
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint silver
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint orange
+          python scripts/blender-kit/cage_diag.py lab/stages --stages A,B,C,D --paint black
+      - name: Game renders (production vs candidate)
+        run: |
+          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --no-cockpit --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
+          mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
+          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium
+          mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
+          for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
+      - name: Contact sheets and image diffs (ImageMagick)
+        run: |
+          cd lab
+          montage surface/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-surface.jpg
+          montage stages/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-stages.jpg
+          montage game/production/*_13.jpg game/normal/*_13.jpg -tile 4x -geometry 480x216+2+2 -background '#202020' sheet-game-day.jpg
+          git -C .. fetch -q --depth 1 origin review/tallgrass-lab && git -C .. worktree add -q "$RUNNER_TEMP/prev" FETCH_HEAD || mkdir -p "$RUNNER_TEMP/prev"
+          echo '{' > diff.json; first=1
+          for f in surface/*.png stages/*.png; do
+            p="$RUNNER_TEMP/prev/$f"; [ -f "$p" ] || continue
+            n=$(compare -metric AE -fuzz 4% "$f" "$p" null: 2>&1 || true)
+            [ $first = 1 ] || echo ',' >> diff.json; first=0
+            printf '"%s": %s' "$f" "${n%% *}" >> diff.json
+          done
+          echo '}' >> diff.json
+          cat measure.json diff.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tallgrass-lab-${{ github.run_id }}
+          retention-days: 14
+          path: lab/
+      - name: Publish to review/tallgrass-lab
+        run: |
+          git worktree remove --force "$RUNNER_TEMP/prev" 2>/dev/null || true
+          git fetch -q origin review/tallgrass-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
+          rsync -a --delete --exclude .git lab/ pub/
+          printf '# Tallgrass lab\n\nRun %s/%s/actions/runs/%s at %s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > pub/README.md
+          cd pub
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && { echo 'unchanged'; exit 0; }
+          git commit -q -m "Tallgrass lab for ${GITHUB_SHA::7}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/tallgrass-lab
