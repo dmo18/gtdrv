@@ -16,10 +16,12 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
+kit.MATS['rim'] = ('ALLOY', (0.64, 0.65, 0.68))   # bright machined alloys
+
 LEN, WID, HT = 5.35, 2.06, 1.92
-AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.29, 0.345
-HW = 0.93            # body side half width between the haunches
-FLARE = 0.15         # haunch over each wheel (to WID/2 with the arch lip)
+AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.37
+HW = 0.87            # body side half width between the haunches
+FLARE = 0.2         # haunch over each wheel (to WID/2 with the arch lip)
 ARCH = 0.48
 
 
@@ -29,7 +31,7 @@ def sm(a, b, t):
 
 
 def haunch(x):
-    return max(math.exp(-((x - a) / 0.72) ** 6) for a in (AX, -AX))
+    return max(math.exp(-((x - a) / 0.6) ** 10) for a in (AX, -AX))
 
 
 # Stations: x, floor z, side scale (plan rounding at the ends), belt z,
@@ -37,19 +39,35 @@ def haunch(x):
 # and top z. Front is +x.
 X_F, X_R = 2.62, -2.62
 WS_B, WS_T = 1.58, 0.5      # windshield base and top x
-BL_T, BL_B = -1.2, -2.5    # back glass top and base x
+BL_T, BL_B = -1.75, -2.5    # back glass top and base x
 ROOF = 1.82
-STATIONS = [
-    (-2.64, 0.44, 0.95, 'deck'), (-2.6, 0.38, 0.985, 'deck'), (-2.5, 0.34, 1.0, 'bl'), (-2.0, 0.3, 1.0, 'bl'),
-    (-1.2, 0.29, 1.0, 'cabin'), (-0.5, 0.29, 1.0, 'cabin'), (0.1, 0.29, 1.0, 'cabin'), (0.5, 0.29, 1.0, 'cabin'),
-    (1.05, 0.29, 1.0, 'ws'), (1.58, 0.29, 1.0, 'hood'), (2.1, 0.3, 1.0, 'hood'), (2.45, 0.32, 1.0, 'hood'),
-    (2.6, 0.34, 0.99, 'hood'), (2.66, 0.38, 0.965, 'hood'),
-]
+def _kind(x):
+    if x < BL_B:
+        return 'deck'
+    if x < BL_T:
+        return 'bl'
+    if x < WS_T:
+        return 'cabin'
+    if x < WS_B:
+        return 'ws'
+    return 'hood'
+
+
+def _station(x):
+    zf = 0.29 + 0.15 * sm(2.3, 2.66, x) ** 1.5 + 0.17 * sm(-2.3, -2.64, x) ** 1.5
+    k = 1.0 - 0.035 * sm(2.5, 2.66, x) - 0.05 * sm(-2.5, -2.64, x)
+    return (x, zf, k, _kind(x))
+
+
+# dense stations at the haunch edges so each fender reads as its own volume
+XS = [-2.64, -2.6, -2.5, -2.3, -2.2, -2.1, -1.9, -1.535, -1.15, -0.98, -0.86, -0.5, 0.0, 0.5, 0.86, 0.98,
+      1.15, 1.535, 1.9, 2.1, 2.2, 2.35, 2.5, 2.6, 2.66]
+STATIONS = [_station(x) for x in XS]
 NP = 10   # profile points per side, bottom center (0) to top center (9)
 
 
 def belt_z(x):
-    return 1.03 + 0.1 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
+    return 1.13 + 0.08 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
 
 
 def hood_z(x):
@@ -57,7 +75,7 @@ def hood_z(x):
 
 
 def roof_z(x):
-    return ROOF - 0.1 * sm(-0.3, -1.3, x) - 0.03 * sm(0.3, 0.5, x)
+    return ROOF - 0.07 * sm(-0.6, -1.75, x) - 0.03 * sm(0.3, 0.5, x)
 
 
 def profile(x, zf, k, kind):
@@ -110,7 +128,7 @@ def build_cage():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
-    CR = {2: 0.75, 4: 0.9, 5: 1.0, 6: 0.85, 7: 0.7}
+    CR = {2: 0.9, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.85}
     # crease edges that run along the car at one profile index
     vid = {}
     for (left, right, kind, x) in rows:
@@ -158,7 +176,7 @@ def build_cage():
     for name in ('paint', 'black', 'glass', 'gloss_black'):
         ob.data.materials.append(kit.get_mat(name))
     sub = ob.modifiers.new('sub', 'SUBSURF')
-    sub.levels = sub.render_levels = 3
+    sub.levels = sub.render_levels = 2
     kit.apply_all(ob)
     for p in ob.data.polygons:
         p.use_smooth = True
@@ -200,11 +218,11 @@ def details(body):
     # corner intakes and a splitter
     out.append(strip('drl_h', 'gloss_black', bvh, 1, zn, 0.05, 0.0, 0.82, 0.003))
     glow.append(strip('drl', 'head', bvh, 1, zn, 0.016, 0.0, 0.8, 0.006))
-    out.append(strip('lamp_h', 'gloss_black', bvh, 1, zn - 0.07, 0.08, 0.5, 0.8, 0.003))
-    glow.append(strip('lamp', 'head', bvh, 1, zn - 0.07, 0.03, 0.53, 0.78, 0.006))
-    out.append(strip('grille', 'gloss_black', bvh, 1, 0.7, 0.3, 0.0, 0.52, 0.004))
+    out.append(strip('lamp_h', 'gloss_black', bvh, 1, zn - 0.08, 0.11, 0.36, 0.8, 0.003))
+    glow.append(strip('lamp', 'head', bvh, 1, zn - 0.08, 0.04, 0.4, 0.78, 0.006))
+    out.append(strip('grille', 'gloss_black', bvh, 1, 0.68, 0.3, 0.0, 0.5, 0.004))
     for k in range(4):
-        out.append(strip('gbar', 'alu_dark', bvh, 1, 0.6 + 0.065 * k, 0.012, 0.0, 0.5, 0.008))
+        out.append(strip('gbar', 'alu_dark', bvh, 1, 0.58 + 0.065 * k, 0.014, 0.0, 0.47, 0.01))
     out.append(strip('intake', 'gloss_black', bvh, 1, 0.5, 0.16, 0.56, 0.8, 0.004))
     out.append(strip('chin', 'black', bvh, 1, 0.4, 0.06, 0.0, 0.78, 0.004))
     # rear: a full-width tail bar, a black diffuser, quad tips
@@ -284,6 +302,24 @@ def main():
     return parts, wheel, corners
 
 
+def relax_ao(ob, passes=3):
+    me = ob.data
+    ao = me.color_attributes['ao'].data
+    val = [c.color[0] for c in ao]
+    for _ in range(passes):
+        acc, num = val[:], [1] * len(val)
+        for e in me.edges:
+            a, b = e.vertices
+            acc[a] += val[b]; num[a] += 1
+            acc[b] += val[a]; num[b] += 1
+        val = [x / n for x, n in zip(acc, num)]
+    # export shades by 0.4 + 0.6 * ao, far too dirty on big paint panels:
+    # store the value that gives a gentle 1 - 0.35 * (1 - ao) instead
+    for c, v in zip(ao, val):
+        t = (0.65 + 0.35 * v - 0.4) / 0.6
+        c.color = (t, t, t, 1)
+
+
 def split_glass(body):
     gi = [i for i, m in enumerate(body.data.materials) if m.name.split('.')[0] == 'glass']
     glass = body.copy()
@@ -306,6 +342,7 @@ if __name__ == '__main__':
     rest = [o for o in parts if o not in lamps]
     if '--fast' not in sys.argv:
         kit.bake_ao(rest + [wheel], samples=int(os.environ.get('AO_SAMPLES', '64')))
+        relax_ao(body)
     if '--out' in sys.argv:
         for c in corners:
             c.hide_set(True)
