@@ -1076,7 +1076,7 @@ export default async function extra(page, check) {
     return { mode: s.session.mode, after: s2.session, mode2: g.player.mode, spec: g.player.vehicle && g.player.vehicle.spec.id, score: s2.score.total, total };
   });
   check(foot.mode === 'foot', 'leaving the car saves "on foot"');
-  check(foot.after === null && foot.mode2 === 'car' && foot.spec === 'sedan' && foot.score === 4321, `New game resets the car and place but keeps scores (${JSON.stringify(foot)})`);
+  check(foot.after === null && foot.mode2 === 'car' && foot.spec === 'baywood-grand' && foot.score === 4321, `New game resets the car and place but keeps scores (${JSON.stringify(foot)})`);
 
   // Hard mode (settings.mortal): the player can die, a health meter shows,
   // and RESPAWN works from a craft and on foot.
