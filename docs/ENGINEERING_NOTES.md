@@ -111,6 +111,22 @@ near 12 KB. Facts here were verified when written; check the repo before relying
   compiles about 15 programs in one frame (0.5 s in headless); sound bank
   jobs up to 26 ms each on desktop.
 
+## Car shadows under vehicles (2026-12-20)
+
+Two layers ground a car, both cheap (no extra calls or programs):
+- Contact rings in the car's glass draw (`carbody.js` CONTACT_RINGS, class
+  SHADOW, also copied into Blender models by `authored.js` withShadow).
+- One instanced ground blob per car (`effects.js` fx-shadows, texture from
+  `castblob.js` blobAlpha), plus on Low the sun-cast blob in the same draw.
+Cause of the "dark rectangle under every car": the blob texture was a
+blurred canvas rounded rectangle read by its red channel; canvas pixels are
+unpremultiplied, so red stayed 255 wherever the blur left any alpha and the
+blob was a solid 62% box 1.08 car lengths by 1.2 widths. The rings were a
+near-square outline 0.56 dark at the body edge, cut 0.32 m past it. Fixed by
+a computed oblong texture (soft edge, round corners) and rounder rings with
+a long faint tail, same triangle count. Check with `scripts/shadow-shots.mjs`
+(`--close`: held camera, same car and paint in every build).
+
 ## Key directories
 
 - `src/game.js` wiring; `src/core/tiers.js` graphics tiers and budgets.

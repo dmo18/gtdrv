@@ -2,7 +2,7 @@
 // Normal quality, midday and late afternoon, with the draw calls and
 // triangles of each frame. For before / after comparisons of contact
 // shadows: run once per build with a different --tag.
-// Usage: node scripts/shadow-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build] [--hour=21]
+// Usage: node scripts/shadow-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build] [--hour=21] [--close]
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,14 @@ const SHOTS = [
   { name: 'low-noon', q: 0.5, hour: 12.5 },
   { name: 'low-late', q: 0.5, hour: 17.2 },
   { name: 'normal-late', q: 1, hour: 17.2 },
+  // Close three-quarter view of the oncoming sedan, camera held (same eye,
+  // same car and paint in every build): the footprint under the car.
+  { name: 'low-close', q: 0.5, hour: 12.5, close: true },
+  { name: 'normal-close', q: 1, hour: 12.5, close: true },
+  { name: 'low-close-late', q: 0.5, hour: 17.2, close: true },
 ];
+// --close: only the close views.
+if (process.argv.includes('--close')) for (let i = SHOTS.length - 1; i >= 0; i--) if (!SHOTS[i].close) SHOTS.splice(i, 1);
 // --hour=21 puts every shot at that hour (night lighting checks).
 if (opt('hour')) for (const s of SHOTS) { s.hour = +opt('hour'); s.name = s.name.split('-')[0] + '-h' + opt('hour'); }
 const uniq = new Set();
@@ -44,7 +51,7 @@ try {
     await page.waitForTimeout(4000);
     await page.evaluate(() => window.__rw.renderer.domElement.setAttribute('data-main', '1'));
     await page.addStyleTag({ content: '* { visibility: hidden !important; } canvas[data-main] { visibility: visible !important; }' });
-    await page.evaluate(({ q, hour }) => {
+    await page.evaluate(({ q, hour, close }) => {
       const g = window.__rw;
       g.quality = q;
       g.daynight.setHour(hour);
@@ -56,17 +63,43 @@ try {
         if (Math.hypot(v.x - x0, v.z - z0) < 90) g.removeVehicle(v);
       }
       const put = (id, d, side, hh) => {
-        const v = g.debug.spawnCar(id, x0 + fx * d + rx * side, z0 + fz * d + rz * side, hh);
+        let v = g.debug.spawnCar(id, x0 + fx * d + rx * side, z0 + fz * d + rz * side, hh);
+        // The same paint in every build (the spawn picks one from the
+        // game's rng): the lightest of the model's colors, where a shadow
+        // under it shows best. The player's own car keeps its paint.
+        const lum = (c) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+        const paint = v.spec.colors.slice().sort((a, b) => lum(b) - lum(a))[0];
+        if (d > 0 && v.color !== paint) {
+          v.parked = false; // (a parked car taken away is drawn back into the parked field)
+          g.removeVehicle(v);
+          v.color = paint;
+          v = g.addVehicle(v) || v;
+          v.parked = true;
+        }
         v.parked = true;
         (window.__mine = window.__mine || []).push(v);
         return v;
       };
       const old = g.player.vehicle;
-      const me = put(old.spec.id, 0, 0, h);
+      const me = put(old.spec.id, close ? -30 : 0, 0, h);
       g.removeVehicle(old);
       g.enterVehicle(me);
-      put('sedan', 9, 2.6, h + Math.PI + 0.4);
-      put('suv', 17, -2.4, h + 0.3);
+      const sed = put('sedan', 9, 2.6, h + Math.PI + 0.4);
+      if (!close) put('suv', 17, -2.4, h + 0.3);
+      if (close) {
+        // No curb car, live or drawn, beside it (one stood in the frame).
+        if (g.parkedCars && g.parkedCars.keepClear) g.parkedCars.keepClear(sed.x, sed.z, 15, 9999);
+        // Eye 6 m off the sedan's front quarter (the player's car 30 m further back, out of the frame), 1.7 m up, on its own
+        // heading: the same frame whatever the build.
+        const a = sed.heading + 0.75;
+        const ex = sed.x + Math.cos(a) * 6, ez = sed.z + Math.sin(a) * 6;
+        g.chase.update = () => {
+          g.camera.position.set(ex, 1.7, ez);
+          g.camera.lookAt(sed.x, 0.45, sed.z);
+          g.camera.updateMatrixWorld();
+        };
+        g.chase.snap = () => {};
+      }
     }, s);
     await page.waitForTimeout(2500);
     await page.evaluate(() => {
@@ -79,7 +112,7 @@ try {
     await page.waitForTimeout(800);
     const st = await page.evaluate(() => {
       const r = window.__rw.renderer.info.render;
-      return { calls: r.calls, tris: r.triangles, car: window.__rw.player.vehicle.spec.id };
+      return { calls: r.calls, tris: r.triangles, programs: (window.__rw.renderer.info.programs || []).length, car: window.__rw.player.vehicle.spec.id };
     });
     const file = join(out, `${s.name}-${CW}x${CH}-${tag}.jpg`);
     await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
