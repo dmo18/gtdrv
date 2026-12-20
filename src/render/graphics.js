@@ -1155,6 +1155,14 @@ export function createGraphics(game) {
     add('plane', AIRCRAFT_SPECS.fighter);
     add('heli', AIRCRAFT_SPECS.patrolheli);
     for (const id in TANK_SPECS) add('tank', TANK_SPECS[id]);
+    // Cars with a factory paint finish of their own (vehiclemats.js
+    // factoryDetail: a program each). Unwarmed, the first one met in
+    // traffic compiled mid-drive (stream-drive on Normal: vesperDetail at
+    // 8.7 s, outlawCherry at 10.2 s).
+    for (const id in VEHICLE_SPECS) {
+      const s = VEHICLE_SPECS[id];
+      if (s.factoryFinish || id === 'solstice') add('car', s);
+    }
     // A damaged, braking police car: its own paint, cracked glass and lamp
     // states (the first crash or chase would otherwise compile them).
     const pol = VEHICLE_SPECS.police;

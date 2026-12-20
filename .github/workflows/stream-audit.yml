@@ -81,9 +81,10 @@ jobs:
       - name: The base
         if: github.event_name == 'pull_request'
         run: |
+          HEAD_DIR="$PWD"
           git worktree add ../base ${{ github.event.pull_request.base.sha }}
-          ln -s "$PWD/node_modules" ../base/node_modules
-          (cd ../base && node -e "import('./scripts/build.mjs').then((m) => m.buildGame({ minify: false, outDir: process.argv[1] }))" "$PWD/build/base")
+          ln -s "$HEAD_DIR/node_modules" ../base/node_modules
+          (cd ../base && node -e "import('./scripts/build.mjs').then((m) => m.buildGame({ minify: false, outDir: process.argv[1] }))" "$HEAD_DIR/build/base")
           DRIVE_BUILD=build/base node scripts/stream-drive.mjs --no-build --seconds 60 --cpu 4 ${{ matrix.args }} --json base-${{ matrix.name }}.json > base.log
       - if: always()
         run: node scripts/stream-compare.mjs "${{ matrix.name }}" drive-${{ matrix.name }}.json base-${{ matrix.name }}.json >> "$GITHUB_STEP_SUMMARY"

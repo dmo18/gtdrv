@@ -45,6 +45,12 @@ const RAIL = process.argv.includes('--rail');
 const CPU = +arg('--cpu', 1);
 const REVERSE = +arg('--reverse-every', 0);
 const SPIN = +arg('--look-spin', 0);
+// --trace-gc: V8's collection pauses on the page's main thread (Chrome
+// tracing), so a slow step can be told from a collection landing in it.
+const TRACE_GC = process.argv.includes('--trace-gc');
+// --alloc: where the drive's garbage comes from (V8's sampling heap
+// profiler with collected objects kept): top sites by bytes per frame.
+const ALLOC = process.argv.includes('--alloc');
 const t0 = Date.now();
 const log = (s) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s] ${s}`);
 
@@ -279,6 +285,23 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]) => {
         S.slowStream.push({ t: +g.time.toFixed(2), ms: +sm.toFixed(1), slice: st.frameSlice, sliceMs: +(st.frameSliceMs || 0).toFixed(1), built: st.built, revealBytes: st.revealBytes, near: st.near, x: +v.x.toFixed(0), z: +v.z.toFixed(0) });
       }
       S.stepMs.push(+tStep.toFixed(2));
+      {
+        // Shader programs made and released during the drive (each one a
+        // compile on the phone): by name, with the time of the first few.
+        const pr = g.renderer && g.renderer.info.programs;
+        if (pr) {
+          const ids = S.progIds || (S.progIds = new Set(pr.map((x) => x.id)));
+          if (pr.length !== S.progN || S.k % 30 === 0) {
+            S.progN = pr.length;
+            const now = new Set();
+            for (const x of pr) {
+              now.add(x.id);
+              if (!ids.has(x.id)) { ids.add(x.id); const k = x.name || '?'; (S.progMade ||= {})[k] = (S.progMade[k] || 0) + 1; if ((S.progList ||= []).length < 40) S.progList.push({ t: +g.time.toFixed(2), name: k, key: S.k > 60 ? String(x.cacheKey || '').slice(0, 400) : undefined }); }
+            }
+            for (const id of ids) if (!now.has(id)) { ids.delete(id); S.progGone = (S.progGone || 0) + 1; }
+          }
+        }
+      }
       if (tStep > 12) {
         let top = '', tm = 0;
         for (const key in T) if (T[key] > tm) { tm = T[key]; top = key; }
@@ -314,6 +337,21 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]) => {
   };
 }, [path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]);
 
+let gcEvents = null, cdpGc = null;
+if (TRACE_GC) {
+  cdpGc = await page.context().newCDPSession(page);
+  gcEvents = [];
+  cdpGc.on('Tracing.dataCollected', (e) => {
+    for (const ev of e.value) if (ev.ph === 'X' && ev.dur > 1000 && /GC|Scavenge|MarkCompact/i.test(ev.name)) gcEvents.push({ name: ev.name, ms: +(ev.dur / 1000).toFixed(1) });
+  });
+  await cdpGc.send('Tracing.start', { traceConfig: { includedCategories: ['v8', 'disabled-by-default-v8.gc'] }, transferMode: 'ReportEvents' });
+}
+let cdpAlloc = null;
+if (ALLOC) {
+  cdpAlloc = await page.context().newCDPSession(page);
+  await cdpAlloc.send('HeapProfiler.enable');
+  await cdpAlloc.send('HeapProfiler.startSampling', { samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+}
 const total = Math.round(SECONDS * 60);
 let r = { k: 0 };
 while (r.k < total && !r.done) {
@@ -321,6 +359,38 @@ while (r.k < total && !r.done) {
   log(`sim ${(r.k / 60).toFixed(0)} s at (${r.x.toFixed(0)}, ${r.z.toFixed(0)}), ${r.sp} m/s`);
 }
 const S = await page.evaluate(() => window.__sd);
+let alloc = null;
+if (cdpAlloc) {
+  const { profile } = await cdpAlloc.send('HeapProfiler.getSamplingProfile');
+  await cdpAlloc.send('HeapProfiler.stopSampling');
+  // Self bytes by function and line, and by function's stack (two callers up).
+  const site = {}, stack = {};
+  let all = 0;
+  const walk = (n, path) => {
+    const f = n.callFrame, me = `${f.functionName || '(anon)'} ${(f.url || '').split('/').pop()}:${f.lineNumber + 1}`;
+    if (n.selfSize) {
+      all += n.selfSize;
+      site[me] = (site[me] || 0) + n.selfSize;
+      const k = [...path.slice(-2), me].join(' < ');
+      stack[k] = (stack[k] || 0) + n.selfSize;
+    }
+    for (const c of n.children || []) walk(c, [...path, f.functionName || '(anon)']);
+  };
+  walk(profile.head, []);
+  const frames = Math.max(1, Math.round(SECONDS * 60));
+  const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, +(v / frames / 1024).toFixed(1)]);
+  alloc = { kbPerFrame: +(all / frames / 1024).toFixed(1), sites: top(site), stacks: top(stack) };
+}
+let gc = null;
+if (cdpGc) {
+  const done = new Promise((r) => cdpGc.once('Tracing.tracingComplete', r));
+  await cdpGc.send('Tracing.end');
+  await done;
+  // Pauses by name: count, total and worst (ms), and the ten longest.
+  const by = {};
+  for (const e of gcEvents) { const b = (by[e.name] ||= { n: 0, ms: 0, worst: 0 }); b.n++; b.ms = +(b.ms + e.ms).toFixed(1); b.worst = Math.max(b.worst, e.ms); }
+  gc = { byName: by, longest: gcEvents.sort((a, b) => b.ms - a.ms).slice(0, 10) };
+}
 const worstSlice = await page.evaluate(() => window.__rw.cityMesh.userData.stream.stats.worst);
 await browser.close();
 server.close();
@@ -331,7 +401,7 @@ const report = {
   seconds: +(S.k / 60).toFixed(1), km: +S.km.toFixed(2), fast: FAST, tier: TIER, meanSpeed: +(S.sumSpeed / Math.max(1, S.k)).toFixed(1), maxSpeed: +S.maxSpeed.toFixed(1), recovers: S.recovers,
   stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, worstSliceByKind: worstSlice, frames: S.frames8, over8By: S.over8By, slowFrames: S.slowStream },
   step: { meanMs: +(sum(S.stepMs) / frames).toFixed(2), p95: pct(S.stepMs, 0.95), p99: pct(S.stepMs, 0.99), worst: Math.max(...S.stepMs), over8: S.stepMs.filter((x) => x > 8).length, over12BySystem: S.slowSteps, slowest: S.slowList.sort((a, b) => b.ms - a.ms).slice(0, 12) },
-  rail: RAIL, cpu: CPU, reverseEvery: REVERSE, turns: S.turns || 0, lookSpin: SPIN, capped: S.capped || 0, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
+  programs: { made: S.progMade || {}, released: S.progGone || 0, first: S.progList || [] }, gc, alloc, rail: RAIL, cpu: CPU, reverseEvery: REVERSE, turns: S.turns || 0, lookSpin: SPIN, capped: S.capped || 0, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
   invisibleExposure: S.exposure, hits: S.hits, hitsByKind: S.hitsSeen, hitsInvisible: S.hitsInvisible.length, hitsInvisibleList: S.hitsInvisible.slice(0, 30), pageErrors: errors.slice(0, 20),
 };
 const jo = arg('--json');
