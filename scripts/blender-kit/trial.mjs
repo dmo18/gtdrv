@@ -4,6 +4,8 @@
 //   node scripts/blender-kit/trial.mjs <spec>=<model>[,...] [--hours 13,19.2,22] [--views f3q,r3q,side,front,rear,drive,medium]
 //   e.g. node scripts/blender-kit/trial.mjs truck=stockman,sedan=brigham
 //   [--v6 cartway=<gen.js>] a prebuilt V6 candidate (another branch) for the V6 column
+//   [--no-v6] production vs kit only; [--quality 0] Low graphics (default 1, Normal)
+//   Views medium and close use the level the game picks at that distance (traffic).
 //
 // Needs build/blender-kit/<model>.gen.js (scripts/blender-kit/pack.mjs). The V6
 // column is built from scripts/vehicle-lab-v6/designs/<model>.mjs when that
@@ -48,7 +50,7 @@ for (const [, model] of pairs) {
   if (v6files[model]) v6swaps.push([model, resolve(v6files[model])]);
   // A lab-fleet car whose production model is already its V6 design (baywood-grand) has no separate V6 column.
   const promoted = existsSync(resolve('src/render/models', model + '.gen.js')) && /vehicle-lab-v6\/promote/.test(readFileSync(resolve('src/render/models', model + '.gen.js'), 'utf8').slice(0, 200));
-  if (!v6files[model] && !promoted && existsSync(resolve('scripts/vehicle-lab-v6/designs', model + '.mjs'))) {
+  if (!v6files[model] && !promoted && !process.argv.includes('--no-v6') && existsSync(resolve('scripts/vehicle-lab-v6/designs', model + '.mjs'))) {
     await buildCandidate(model, join(out, 'v6-models'));
     v6swaps.push([model, join(out, 'v6-models', model + '.gen.js')]);
   }
@@ -80,6 +82,7 @@ function camera(view, c, L, H) {
     rear: [p(-8.2 * k, 0, 1.3 + 0.2 * H), p(0, 0, mid), 40],
     drive: [p(-(L / 2 + 4.2 + 1.2 * k), 0, H + 1.0), p(L, 0, H * 0.45), 60],
     medium: [p(30, -1, 2.6), p(0, 0, mid), 18 * k],
+    close: [p(7.5 * k, 6 * k, 1.7), p(0, 0, mid), 50],
   }[view];
   return { x: V[0].x, y: V[0].y, z: V[0].z, tx: V[1].x, ty: V[1].y, tz: V[1].z, fov: V[2] };
 }
@@ -95,7 +98,7 @@ for (const col of columns) {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(arg('dsf', '2')) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
-  await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1, qualityBenchmarked: true } })));
+  await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })), Number(arg('quality', '1')));
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 120000 });
@@ -112,7 +115,7 @@ for (const col of columns) {
       await page.evaluate((p) => window.__lab.place(p), [{ id: spec, ...spot }]);
       for (const view of views) {
         if (hour !== hours[0] && !['f3q', 'r3q', 'drive'].includes(view)) continue; // sunset and night: the three that matter
-        await page.evaluate(([v, med]) => { window.__lab.level(med ? 'auto' : 'near', true); window.__lab.camera(v); }, [camera(view, spot, S.length, S.height), view === 'medium']);
+        await page.evaluate(([v, med]) => { window.__lab.level(med ? 'auto' : 'near', true); window.__lab.camera(v); }, [camera(view, spot, S.length, S.height), view === 'medium' || view === 'close']);
         const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
         const file = `${spec}_${view}_${String(hour).replace('.', 'h')}.jpg`;
         await page.screenshot({ path: join(out, 'shots', col.name, file), type: 'jpeg', quality: 88, timeout: 90000 });
