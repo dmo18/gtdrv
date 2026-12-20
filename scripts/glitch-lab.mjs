@@ -63,6 +63,7 @@ const W = 915, H = 412;
 const out = arg('out', 'build/glitch-lab');
 const only = arg('only', '') ? new Set(arg('only', '').split(',')) : null;
 const want = (k) => (only ? only.has(k) : true);
+const has = (k) => process.argv.includes('--' + k);
 const GPU = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 // ---------------------------------------------------------------------------
@@ -128,7 +129,11 @@ async function newPage(browser, url, vsync = false) {
 // ---------------------------------------------------------------------------
 // title
 // ---------------------------------------------------------------------------
-async function checkTitle(browser, base) {
+// With `profile` (a second pass, run only after a failure and never
+// part of the verdict): a sampling CPU profile of the same stretch, and
+// for each long task outside the frames its heaviest functions (name and
+// game.js line:column, to look up in a build of the same commit).
+async function checkTitle(browser, base, profile = false) {
   const { page, errors } = await newPage(browser, base + '/', true);
   await page.waitForFunction(() => { const b = document.getElementById('play'); return window.__rw && b && !b.disabled && getComputedStyle(b).display !== 'none'; }, null, { timeout: 300000 });
   const cdp = await page.context().newCDPSession(page);
@@ -138,6 +143,14 @@ async function checkTitle(browser, base) {
     const gl = window.__rw.renderer.getContext();
     for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) if (gl[k]) gl[k] = () => {};
   });
+  let mark = 0;
+  if (profile) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+    await cdp.send('Profiler.start');
+    // A 20 ms busy loop of a known name ties profile time to page time.
+    mark = await page.evaluate(() => { function glMarkFn() { const e = performance.now() + 20; while (performance.now() < e) { /* busy */ } } const a = performance.now(); glMarkFn(); return a; });
+  }
   await page.evaluate(() => { window.__gl.manual = true; window.__gl.t = performance.now(); window.__gl.long.length = 0; });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const N = 420;
@@ -156,6 +169,7 @@ async function checkTitle(browser, base) {
     rows.push(r);
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const prof = profile ? (await cdp.send('Profiler.stop')).profile : null;
   const long = await page.evaluate(() => window.__gl.long.slice());
   const native = await page.evaluate(() => window.__gl.frames.slice());
   const slowCbs = await page.evaluate(() => window.__gl.slow.slice());
@@ -184,6 +198,7 @@ async function checkTitle(browser, base) {
   // The callbacks inside the long tasks counted above (what ran them).
   const longOut = long.filter((l) => outside.includes(Math.round(l[1])));
   const culprits = slowCbs.filter((c) => longOut.some((l) => c[0] < l[0] + l[1] && c[0] + c[1] > l[0])).map((c) => `${Math.round(c[1])} ms: ${c[2]}`).slice(0, 8);
+  if (prof) return { profiled: profileTasks(prof, mark, longOut) };
   const res = {
     refreshes: t.length, pacedRefreshes: paced.length, picturesPerRefresh: +pictures.toFixed(3), maxSlicesPerRefresh: maxSlices,
     worstTaskMs: worst, longTasks: long.length, nativeFrames: native.length, tasksOver100: outside.filter((x) => x > 100).length,
@@ -196,6 +211,31 @@ async function checkTitle(browser, base) {
   if (worst > TITLE_TASK_MS) res.fails.push(`a ${worst} ms main-thread task behind the title at 4x CPU (at most ${TITLE_TASK_MS})${culprits.length ? `; it ran ${culprits[0]}` : ""}`);
   if (errors.length) res.fails.push('page errors: ' + errors.slice(0, 3).join(' | '));
   return res;
+}
+// Each long task's heaviest functions (inclusive samples, 1 ms apart).
+function profileTasks(prof, mark, tasks) {
+  const nodes = new Map(prof.nodes.map((n) => [n.id, n]));
+  const parent = new Map();
+  for (const n of prof.nodes) for (const c of n.children || []) parent.set(c, n.id);
+  const times = [];
+  let t = prof.startTime;
+  for (const d of prof.timeDeltas) { t += d; times.push(t / 1000); }
+  const k0 = prof.samples.findIndex((id) => nodes.get(id).callFrame.functionName === 'glMarkFn');
+  if (k0 < 0) return [];
+  const shift = times[k0] - mark;
+  const name = (id) => { const f = nodes.get(id).callFrame; return `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}:${f.columnNumber + 1}`; };
+  return tasks.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([s0, d]) => {
+    const incl = new Map();
+    let n = 0;
+    prof.samples.forEach((id, k) => {
+      const at = times[k] - shift;
+      if (at < s0 || at > s0 + d) return;
+      n++;
+      const seen = new Set();
+      for (let x = id; x != null; x = parent.get(x)) { const l = name(x); if (!seen.has(l)) { seen.add(l); incl.set(l, (incl.get(l) || 0) + 1); } }
+    });
+    return { ms: Math.round(d), samples: n, top: [...incl].filter(([l]) => !l.startsWith('(root)')).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([l, c]) => `${c} ${l}`) };
+  });
 }
 function pct(a, p) {
   if (!a.length) return null;
@@ -579,7 +619,11 @@ async function main() {
   const browser = await chromium.launch({ args: GPU });
   const report = { dist: dir, at: new Date().toISOString() };
   try {
-    if (want('title')) report.title = await checkTitle(browser, base);
+    if (want('title')) {
+      report.title = await checkTitle(browser, base);
+      // A diagnostic second pass with a profiler (not part of the verdict).
+      if (report.title.fails.length && !has('no-profile')) report.title.diagnosis = (await checkTitle(browser, base, true)).profiled;
+    }
     if (want('paint')) report.paint = await checkPaint(browser, base);
     if (want('glass')) report.glass = await checkGlass(browser, base);
     if (want('levels')) report.levels = await checkLevels(browser, base);
