@@ -1699,7 +1699,9 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
     g.clearRect(0, 0, w, h);
     let q = 4711;
     const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
-    const N = 54, cy = h / 2;
+    // (2026-12-20, D's reference videos: fine, dark feathery leaflets with
+    // sky between them, not broad lime fans.)
+    const N = 38, cy = h / 2;
     for (const sgn of [-1, 1]) {
       for (let i = 0; i < N; i++) {
         const t = (i + rnd() * 0.6) / N;
@@ -1711,10 +1713,10 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
         const sweep = 0.75 + t * 0.35 + (rnd() - 0.5) * 0.2;
         const ex = x0 + len * sweep, ey = cy + sgn * len;
         const mx = x0 + len * sweep * 0.35, my = cy + sgn * len * 0.62;
-        const bw = 3.4 + (1 - t) * 1.2;
+        const bw = 1.7 + (1 - t) * 0.8;
         const k = 0.85 + rnd() * 0.3;
         // Three pieces: rib green, leaf green, yellowed tip.
-        const cols = [[50 * k, 108 * k, 36 * k], [84 * k, 152 * k, 50 * k], [164 * k, 168 * k, 70 * k]];
+        const cols = [[26 * k, 62 * k, 26 * k], [44 * k, 90 * k, 36 * k], [104 * k, 112 * k, 56 * k]];
         const seg = [[0, 0.45], [0.45, 0.82], [0.82, 1]];
         for (let s = 0; s < 3; s++) {
           const [a, b] = seg[s];
@@ -1736,7 +1738,7 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
       }
     }
     // The rib: pale yellow-green, thinning toward the tip.
-    g.fillStyle = 'rgb(176,170,96)';
+    g.fillStyle = 'rgb(132,128,80)';
     g.beginPath();
     g.moveTo(0, cy - 2.2); g.lineTo(w, cy - 0.5); g.lineTo(w, cy + 0.5); g.lineTo(0, cy + 2.2);
     g.closePath();
@@ -1755,17 +1757,17 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
       const r = R * (0.84 + rnd() * 0.16) * (0.82 + 0.18 * Math.sin((i / (N - 1)) * Math.PI));
       const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
       const k = 0.85 + rnd() * 0.3;
-      const hw = 1.7;
+      const hw = 1.25;
       // Joined blade to 62 %, then a split, yellowed tip.
       const pt = (d, s) => [ox + ca * d + px * s, oy + sa * d + pz * s];
-      g.fillStyle = rgb(58 * k, 116 * k, 52 * k);
+      g.fillStyle = rgb(30 * k, 70 * k, 34 * k);
       g.beginPath();
       let p = pt(1, 0); g.moveTo(p[0], p[1]);
       p = pt(r * 0.62, hw); g.lineTo(p[0], p[1]);
       p = pt(r * 0.62, -hw); g.lineTo(p[0], p[1]);
       g.closePath(); g.fill();
       for (const s of [-1, 1]) {
-        g.fillStyle = rgb(96 * k, 146 * k, 58 * k);
+        g.fillStyle = rgb(52 * k, 88 * k, 40 * k);
         g.beginPath();
         p = pt(r * 0.6, s * hw); g.moveTo(p[0], p[1]);
         p = pt(r * 0.6, 0); g.lineTo(p[0], p[1]);
