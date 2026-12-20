@@ -21,7 +21,8 @@ import { TIERS } from '../src/core/tiers.js';
 export const DYNAMIC_RESERVE = 30000;
 export const CITY_SHARE = TIERS.Low.triangles * 0.9 - DYNAMIC_RESERVE;
 
-function cityView(region) {
+// eye, look: a camera of its own (default: the chase camera at the start).
+function cityView(region, eye = null, look = null) {
   const city = createMiamiCity(JSON.parse(fs.readFileSync(new URL(`../src/world/data/${region}.json`, import.meta.url), 'utf8')), { region });
   const rect = { u0: 0, u1: 1, v0: 0, v1: 1, w: 64, h: 64 };
   const rects = new Proxy({}, { get: (o, k) => (typeof k === 'string' ? rect : undefined) });
@@ -39,8 +40,13 @@ function cityView(region) {
   // The chase camera behind the start car (perf-views: fov 51 to 53, 915 x 412).
   const s = city.spawn, fx = Math.cos(s.heading), fz = Math.sin(s.heading);
   const cam = new THREE.PerspectiveCamera(52, 915 / 412, 0.5, 1800);
-  cam.position.set(s.x - fx * 6, 2.9, s.z - fz * 6);
-  cam.lookAt(s.x + fx * 20, 1.4, s.z + fz * 20);
+  if (eye) {
+    cam.position.set(eye[0], eye[1], eye[2]);
+    cam.lookAt(look[0], look[1], look[2]);
+  } else {
+    cam.position.set(s.x - fx * 6, 2.9, s.z - fz * 6);
+    cam.lookAt(s.x + fx * 20, 1.4, s.z + fz * 20);
+  }
   cam.updateMatrixWorld();
   const st = group.userData.stream;
   st.flush(cam);
@@ -83,3 +89,13 @@ for (const [region, name] of [['south-beach', 'South Beach start (Ocean Drive)']
     assert.ok(r.tris <= CITY_SHARE, `${name}: ${Math.round(r.tris / 1000)}k city triangles on Low (${top})`);
   });
 }
+
+// From a helicopter 65 m over the South Beach rooftops, looking down the
+// beach (scripts/perf-views.mjs 'roofs'): 132k of 120k on Low in Chromium
+// before the street props went by the camera's height (0.58.59).
+test(`Low budget: city triangles from 65 m over the South Beach rooftops keep within ${CITY_SHARE / 1000}k`, () => {
+  const r = cityView('south-beach', [4880, 65, -40], [4990, 0, -200]);
+  const top = Object.entries(r.by).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${Math.round(v / 1000)}k`).join(', ');
+  assert.ok(r.tris > 20000, `the view draws a city (${r.tris})`);
+  assert.ok(r.tris <= CITY_SHARE, `rooftops: ${Math.round(r.tris / 1000)}k city triangles on Low (${top})`);
+});

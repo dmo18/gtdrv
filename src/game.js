@@ -97,7 +97,7 @@ import { createMenu } from './ui/menu.js';
 import { createBoat, stepBoat, collideBoats } from './entities/boat.js';
 import { createBoatMesh, updateBoatMesh } from './render/boatmesh.js';
 import { createWater, createWakeTrail, setFoamLight } from './render/water.js';
-import { stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
+import { createAircraft, stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
 import { createAircraftMesh, updateAircraftMesh } from './render/aircraftmesh.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from './entities/onfoot.js';
 // Tank (task 32): tracked craft, its mesh and the armor system.
@@ -589,6 +589,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // A boat on the water (screenshots and tests).
     spawnBoat(specId, x, z, heading = 0) {
       const v = createBoat(specId, x, z, heading, rng);
+      v.home = { craft: v };
+      return game.addVehicle(v);
+    },
+    // An aircraft at x, z, y m up (scripts/perf-views.mjs: a helicopter over the rooftops).
+    spawnAircraft(specId, x, z, heading = 0, y = 0) {
+      const v = createAircraft(specId, x, z, heading, rng);
+      v.y = v.py = y;
+      v.onGround = y <= 0;
       v.home = { craft: v };
       return game.addVehicle(v);
     },

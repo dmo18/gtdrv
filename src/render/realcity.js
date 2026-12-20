@@ -1400,10 +1400,12 @@ export function buildRealCity(city, collision, opts = {}) {
   const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
-  function inDetailRange(bb, x, z, r) {
+  // hy: the camera's height over the detail, so detail seen from the air
+  // goes as it would that far off on the ground.
+  function inDetailRange(bb, x, z, r, hy = 0) {
     const dx = Math.max(0, bb.min.x - x, x - bb.max.x);
     const dz = Math.max(0, bb.min.z - z, z - bb.max.z);
-    return dx * dx + dz * dz < r * r;
+    return dx * dx + dz * dz + hy * hy < r * r;
   }
   function treeDetail(t, x, z, r, fx, fz) {
     const list = t.trees;
@@ -1420,8 +1422,10 @@ export function buildRealCity(city, collision, opts = {}) {
     }
   }
   // Props quarters by distance (PROPS_R): on within r of the camera, never
-  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet.
-  function propsDetail(t, x, z, r, fx, fz) {
+  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet. hy: the
+  // camera's height (m; props stand on the ground, so from a helicopter
+  // 60 m up the Low tier's 60 m range holds none of them).
+  function propsDetail(t, x, z, r, fx, fz, hy) {
     const list = t.props;
     if (!list || !list.length) return;
     if (!t.propsOn) t.propsOn = new Uint8Array(list.length).fill(2);
@@ -1430,7 +1434,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (!t.mid) {
         const bb = list[i].geometry.boundingBox;
         const rr = t.propsOn[i] === 1 ? r + PROPS_HYST : r;
-        on = inDetailRange(bb, x, z, rr) || inDetailRange(bb, fx, fz, rr) ? 1 : 0;
+        on = inDetailRange(bb, x, z, rr, hy) || inDetailRange(bb, fx, fz, rr, hy) ? 1 : 0;
       }
       if (on !== t.propsOn[i]) {
         t.propsOn[i] = on;
@@ -1557,7 +1561,7 @@ export function buildRealCity(city, collision, opts = {}) {
             bulbsStale = true;
           }
           treeDetail(t, x, z, treeR, fx, fz);
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else if (d > LOD.drop && t !== jobTile && (!lead || dist(t, lx, lz, 0) >= nearR + LOD.hyst)) {
           dropTile(t);
           stats.dropped++;
@@ -1670,7 +1674,7 @@ export function buildRealCity(city, collision, opts = {}) {
           t.treeOn = null;
           treeDetail(t, x, z, treeR, fx, fz);
           t.propsOn = null;
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else dropOld(t);
         if (budgetMs === Infinity) {
           if (one) { stats.lastOne = t.k; break; }
