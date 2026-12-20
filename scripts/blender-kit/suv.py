@@ -30,10 +30,10 @@ P = dict(
     TAIL_X=-2.6,       # x of the tailgate face at the belt
     G0=0.925,          # greenhouse half width at the belt
     TH=0.135,          # greenhouse tumblehome at the roof
-    SWEEP_F=0.1, SWEEP_R=0.07,   # plan-view corner sweep, nose and tail
+    SWEEP_F=0.14, SWEEP_R=0.09,   # plan-view corner sweep, nose and tail
     B=-0.16, C=-1.44,  # B and C pillar centers
     FACE=1.08,         # top of the upright nose face (the light bar sits just under it)
-    GRILLE=(0.55, 0.64, 1.01),   # grille half width, bottom, top
+    GRILLE=(0.55, 0.64, 0.99),   # grille half width, bottom, top
     ROOF_DROP=0.05,    # the roof falls this much toward the rear (a faster, lower look)
     rails=True, boards=True, rim=(0.62, 0.63, 0.66), two_tone=True, clad=True,
 )
@@ -59,6 +59,7 @@ def half_width(x, z):
     w = P['HW'] - 0.05 * smooth(zz(0.7), P['SILL'], z) ** 1.5 - 0.05 * smooth(zz(0.8), P['BELT'], z) ** 1.6
     w -= 0.014 * smooth(zz(0.93), zz(0.95), z)   # the lower character line: a small step catching light
     w -= 0.014 * smooth(zz(1.04), zz(1.07), z)   # the shoulder crease under the belt
+    w -= 0.03 * (x / P['L2']) ** 2   # the flank curves in plan, widest at the middle
     haunch = max(bump(x, P['AX'], 0.62), bump(x, -P['AX'], 0.62))
     return w + 0.016 * haunch * smooth(zz(0.55), zz(0.75), z) * smooth(zz(1.05), zz(0.9), z)
 
@@ -80,7 +81,7 @@ def gh_width(x, z):
 
 def sweep(x, y):
     """Plan-view sweep of the nose and tail corners (x shift for a point at |y|)."""
-    a = (abs(y) / P['HW']) ** 3
+    a = (abs(y) / P['HW']) ** 2.2
     if x > 0:
         return -P['SWEEP_F'] * a * smooth(1.9, P['L2'], x)
     return P['SWEEP_R'] * a * smooth(-1.9, -P['L2'], x)
@@ -165,6 +166,24 @@ def seam(target, pts, side, depth=0.03, w=0.0035, mat='seal'):
         cut(target, c)
 
 
+def light_strip(name, mat, xfn, zc, h, half, facing, off, n=24):
+    """A thin strip of light (or its housing) bent along the swept face x = xfn(|y|),
+    from -half to +half, facing +x (1) or -x (-1), standing off the face by off."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    cols = []
+    for i in range(n + 1):
+        y = -half + 2 * half * i / n
+        x = xfn(abs(y)) + facing * off
+        cols.append((bm.verts.new((x, y, zc - h / 2)), bm.verts.new((x, y, zc + h / 2))))
+    for i in range(n):
+        (a0, a1), (b0, b1) = cols[i], cols[i + 1]
+        bm.faces.new((a0, b0, b1, a1) if facing > 0 else (a0, a1, b1, b0))
+    bm.to_mesh(me)
+    bm.free()
+    return kit._finish(kit.new_obj(name, me), mat, True)
+
+
 def build_shell():
     L2, BELT, SILL, NOSE = P['L2'], P['BELT'], P['SILL'], P['NOSE']
     AX = P['AX']
@@ -178,7 +197,7 @@ def build_shell():
     for v in sh.data.vertices:
         if v.co.x > P['WS'][0] and v.co.z > NOSE - 0.06:
             v.co.z += 0.03 * max(0.0, 1 - (v.co.y / P['HW']) ** 2) * smooth(L2, L2 - 0.3, v.co.x)
-    kit.bevel(sh, 0.045, 3, 28)
+    kit.bevel(sh, 0.07, 4, 28)   # generous radii: finished, pressed-metal edges
     # the cabin tub: hollow under the greenhouse so the seats and dash show
     tub = block('tub', 'cabin', (P['TAIL_X'] + 0.12, -P['HW'] + 0.11, zz(0.72)), (P['WS'][0] - 0.02, P['HW'] - 0.11, BELT + 0.2))
     cut(sh, tub)
@@ -195,7 +214,7 @@ def build_greenhouse():
             (P['ROOF_R'] + 0.1, HT - 0.01), (P['ROOF_R'], top), (P['TAIL_X'], BELT), (P['TAIL_X'] + 0.02, BELT - 0.04)]
     zs = [BELT + 0.06, BELT + 0.2, 1.4, 1.55, 1.7, 1.8]
     g = solid('greenhouse', 'gloss_black', prof, P['G0'], [x * 0.3 for x in range(-9, 5)], zs, [-0.4, 0.4], gh_width)
-    kit.bevel(g, 0.035, 3, 30)
+    kit.bevel(g, 0.05, 3, 30)
     # hollow it: a slightly smaller copy of the same volume
     inner = solid('gh_in', 'cabin', [(x - 0.06 if x > 0 else x + 0.06, z + (0.0 if z < BELT else -0.045)) for x, z in
                                      [(P['WS'][0] - 0.02, BELT - 0.2), (P['WS'][0] - 0.02, BELT), (P['WS'][1], top), (P['ROOF_R'] + 0.02, top),
@@ -229,7 +248,11 @@ def build_roof():
     HT = P['HT']
     w = gh_width(0, HT - 0.045) + 0.012
     prof = [(P['WS'][1] + 0.04, HT - 0.05), (P['WS'][1] - 0.16, HT + 0.012), (P['ROOF_R'] + 0.12, HT + 0.012), (P['ROOF_R'] - 0.03, HT - 0.05)]
-    r = prism('roof', 'gloss_black' if P['two_tone'] else 'paint', prof, -w, w, bev=0.03, seg=3, step=0.35)
+    r = prism('roof', 'gloss_black' if P['two_tone'] else 'paint', prof, -w, w, step=0.25)
+    for v in r.data.vertices:   # a crowned roof, not a flat lid
+        if v.co.z > HT - 0.03:
+            v.co.z += 0.03 * max(0.0, 1 - (v.co.y / w) ** 2)
+    kit.bevel(r, 0.035, 3, 25)
     out = [r]
     if P['rails']:
         for s in (1, -1):
@@ -264,7 +287,8 @@ def build_details():
         out.append(block('rock', 'chrome', (-AX + 0.5, hw(0, 0.56) - 0.01, 0.54), (AX - 0.5, hw(0, 0.56) + 0.01, 0.575), 0.006, 2))
         # door handles
         for x in (P['B'] - 0.12, P['C'] + 0.35):
-            out.append(block('handle', 'chrome', (x - 0.12, hw(x, 1.08) - 0.015, 1.065), (x + 0.12, hw(x, 1.08) + 0.015, 1.095), 0.012, 2))
+            out.append(block('handle', 'chrome', (x - 0.12, hw(x, zz(1.08)) - 0.016, zz(1.065)), (x + 0.12, hw(x, zz(1.08)) + 0.016, zz(1.065) + 0.032), 0.0155, 4))
+            out.append(block('h_cup', 'seal', (x - 0.1, hw(x, zz(1.08)) - 0.006, zz(1.05)), (x + 0.1, hw(x, zz(1.08)) + 0.006, zz(1.05) + 0.06), 0.02, 3))
         # fender vent with a chrome bar behind the front wheel
         out.append(block('vent', 'chrome', (AX - 0.62, hw(AX - 0.55, zz(0.98)) - 0.008, zz(0.965)), (AX - 0.36, hw(AX - 0.55, zz(0.98)) + 0.008, zz(0.985)), 0.005, 2))
         # mirror on a stalk from the door
@@ -272,7 +296,10 @@ def build_details():
         y0 = s * (half_width(mx, BELT) - 0.01)
         out.append(block('m_arm', 'gloss_black', (mx - 0.05, min(y0, y0 + s * 0.1), mz - 0.025), (mx + 0.05, max(y0, y0 + s * 0.1), mz + 0.03), 0.012, 2))
         yc = y0 + s * 0.13
-        out.append(block('m_head', 'paint', (mx - 0.07, yc - 0.1, mz - 0.03), (mx + 0.05, yc + 0.1, mz + 0.14), 0.04, 3))
+        mh = block('m_head', 'gloss_black' if P['two_tone'] else 'paint', (mx - 0.07, yc - 0.11, mz - 0.03), (mx + 0.07, yc + 0.11, mz + 0.15), 0.06, 5)
+        for v in mh.data.vertices:   # teardrop in plan: thinner toward the door
+            v.co.x += -0.035 * max(0.0, (v.co.x - mx)) / 0.07 * (1 - min(1.0, abs(v.co.y - yc - s * 0.11) / 0.22))
+        out.append(mh)
         out.append(block('m_gl', 'mirror_glass', (mx - 0.078, yc - 0.085, mz - 0.015), (mx - 0.07, yc + 0.085, mz + 0.125), 0.005))
         out.append(block('m_turn', 'amber', (mx - 0.04, yc + s * 0.095 - 0.006, mz + 0.0), (mx + 0.03, yc + s * 0.095 + 0.006, mz + 0.02)))
         if P['boards']:
@@ -289,7 +316,14 @@ def build_details():
         lamps.append(l)
         yh = (gw + yb) / 2
         xh = nose_x(yh)
-        h, l = lamp('head', 'head', (xh + 0.004, s * yh, gt - 0.05), (yb - gw - 0.07, 0.06), 'x+', 'head_house', depth=0.05, bev=0.012)
+        pw = yb - gw - 0.07
+        h, l = lamp('head', 'glass', (xh + 0.004, s * yh, gt - 0.05), (pw, 0.07), 'x+', 'head_house', depth=0.05, bev=0.014)
+        out += [h, l]
+        for k in (-1, 1):
+            yp = s * (yh + k * pw / 4)
+            out.append(cylinder('proj_ring', 'chrome', (nose_x(abs(yp)) - 0.004, yp, gt - 0.05), 0.027, 0.012, 'X', 20))
+            lamps.append(cylinder('proj', 'head', (nose_x(abs(yp)) + 0.001, yp, gt - 0.05), 0.019, 0.008, 'X', 20))
+        h, l = lamp('drl', 'head', (xh + 0.006, s * yh, gt - 0.012), (pw, 0.012), 'x+', 'gloss_black', depth=0.02, bev=0.004)
         out.append(h)
         lamps.append(l)
         h, l = lamp('head_w', 'head', (nose_x(yy(0.95)) - 0.08, s * (half_width(L2 - 0.08, P['FACE'] - 0.03) + 0.001), P['FACE'] - 0.03), (0.16, 0.025),
@@ -300,7 +334,9 @@ def build_details():
         out.append(h)
         lamps.append(l)
         # tall tail lamps up the D pillars, and the lower tail lamp in the corner
-        for z0, z1, xa in ((zz(0.86), BELT - 0.02, None), (BELT + 0.04, P['HT'] - 0.16, 1)):
+        # a fast (raked) tailgate keeps the pillar lamp short so it stays on the glass face
+        z_top = P['HT'] - 0.16 if P['ROOF_R'] - P['TAIL_X'] < 0.3 else BELT + 0.2
+        for z0, z1, xa in ((zz(0.86), BELT - 0.02, None), (BELT + 0.04, z_top, 1)):
             zc = (z0 + z1) / 2
             yt = yy(0.86) if xa is None else gh_width(0, zc) - 0.07
             xt = tail_x(yt, zc) - 0.003
@@ -315,7 +351,7 @@ def build_details():
         seam_pts = {
             'front': [(x_fd, SILL + 0.06), (x_fd, BELT + 0.02)],
             'bpil': [(P['B'] - 0.004, SILL + 0.06), (P['B'] - 0.004, BELT + 0.02)],
-            'rear': [(-AX + 0.55, SILL + 0.06), (-AX + 0.55, zz(0.84)), (-AX + 0.33, zz(1.02)), (P['C'] + 0.03, BELT + 0.02)],
+            'rear': [(-AX + 0.55, SILL + 0.06), (-AX + 0.55, zz(0.84)), (P['C'] + 0.03, zz(0.98)), (P['C'] + 0.03, BELT + 0.02)],
             'sill': [(-AX + 0.55, SILL + 0.06), (x_fd, SILL + 0.06)],
         }
         sh = SHELL[0]
@@ -330,20 +366,12 @@ def build_details():
     for s in (1, -1):
         groove(sh, 'seal', (-L2 - 0.1, s * yy(0.8) - 0.0035, zz(0.64)), (-L2 + 0.04, s * yy(0.8) + 0.0035, BELT + 0.05))
     groove(sh, 'seal', (-L2 - 0.1, -yy(0.8), zz(0.64)), (-L2 + 0.04, yy(0.8), zz(0.64) + 0.007))
-    # full-width light bars: segments that follow the swept nose and tail
-    n = 12
-    for i in range(n):
-        ya, yb2 = -yy(0.9) + 2 * yy(0.9) * i / n, -yy(0.9) + 2 * yy(0.9) * (i + 1) / n
-        yc, w = (ya + yb2) / 2, (yb2 - ya) + 0.03
-        h, l = lamp('fbar', 'head', (nose_x(abs(yc)) + 0.004, yc, P['FACE'] - 0.035), (w, 0.03), 'x+', 'gloss_black', depth=0.03, bev=0.004)
-        out.append(h)
-        lamps.append(l)
-        yt0 = yy(0.86)
-        ya, yb2 = -yt0 + 2 * yt0 * i / n, -yt0 + 2 * yt0 * (i + 1) / n
-        yc, w = (ya + yb2) / 2, (yb2 - ya) + 0.03
-        h, l = lamp('rbar', 'tail', (tail_x(abs(yc), zz(1.0)) - 0.004, yc, zz(1.0) + 0.015), (w, 0.03), 'x-', 'gloss_black', depth=0.03, bev=0.004)
-        out.append(h)
-        lamps.append(l)
+    # full-width light bars: one continuous strip each, bent to the swept nose and tail
+    out.append(light_strip('fbar_h', 'gloss_black', nose_x, gt + 0.025, 0.05, yy(0.92), 1, 0.003))
+    lamps.append(light_strip('fbar', 'head', nose_x, gt + 0.025, 0.026, yy(0.9), 1, 0.007))
+    zr = zz(1.0) + 0.015
+    out.append(light_strip('rbar_h', 'gloss_black', lambda y: tail_x(y, zr), zr, 0.055, yy(0.88), -1, 0.003))
+    lamps.append(light_strip('rbar', 'tail', lambda y: tail_x(y, zr), zr, 0.032, yy(0.86), -1, 0.007))
     # grille: a deep recess, a chrome frame, chrome bars
     gx = nose_x(gw)
     groove(sh, 'grille', (gx - 0.06, -gw, gb), (L2 + 0.2, gw, gt))
@@ -355,7 +383,11 @@ def build_details():
     for i in range(n):
         z = gb + (gt - gb) * (i + 0.5) / n
         out.append(block('gbar', 'chrome', (L2 - 0.035, -gw + 0.01, z - 0.012), (L2 - 0.005, gw - 0.01, z + 0.012), 0.006, 2))
-    out.append(block('gvbar', 'chrome', (L2 - 0.04, -0.012, gb), (L2 - 0.0, 0.012, gt), 0.006, 2))
+    for i in range(1, 16):
+        y = -gw + 2 * gw * i / 16
+        out.append(block('gslat', 'gloss_black', (L2 - 0.06, y - 0.006, gb), (L2 - 0.03, y + 0.006, gt), 0.003, 1))
+    out.append(cylinder('emblem', 'chrome', (L2 + 0.002, 0, (gb + gt) / 2), 0.055, 0.025, 'X', 28, bev=0.006))
+    out.append(cylinder('emblem_c', 'gloss_black', (L2 + 0.012, 0, (gb + gt) / 2), 0.038, 0.012, 'X', 24))
     # lower bumper: black intake with a chrome skid plate, plate holder
     groove(sh, 'grille', (L2 - 0.08, -yy(0.62), zz(0.47)), (L2 + 0.2, yy(0.62), zz(0.58)))
     out.append(block('skid', 'alu', (L2 - 0.1, -yy(0.5), zz(0.43)), (L2 + 0.01, yy(0.5), zz(0.47)), 0.012, 2))
@@ -363,13 +395,18 @@ def build_details():
     # rear: chrome bar across the tailgate, plate recess, black lower valance
     groove(sh, 'gap', (-L2 - 0.1, -0.22, zz(0.73)), (-L2 + 0.015, 0.22, zz(0.73) + 0.14))
     out.append(block('rplate', 'livery', (-L2 + 0.01, -0.2, zz(0.73) + 0.01), (-L2 + 0.02, 0.2, zz(0.73) + 0.13)))
+    out.append(block('diffuser', 'alu', (-L2 + 0.0, -yy(0.6), zz(0.47) - 0.012), (-L2 + 0.16, yy(0.6), zz(0.47) + 0.006), 0.005, 2))
     out.append(block('valance', 'gloss_black', (-L2 - 0.012, -yy(0.78), zz(0.47)), (-L2 + 0.2, yy(0.78), zz(0.58)), 0.02, 2))
+    # wipers parked at the base of the windshield
+    zw = BELT + 0.03
+    for y0, y1 in ((-yy(0.78), -yy(0.05)), (yy(0.02), yy(0.7))):
+        out.append(tube('wiper', 'black', [(ws_x(zw) + 0.05, y0, zw), (ws_x(zw) + 0.03, y1, zw + 0.015)], 0.009, 6))
     # underbody: floor pan, axles, tank, exhaust
-    out.append(block('pan', 'chassis', (-L2 + 0.25, -0.85, 0.24), (L2 - 0.3, 0.85, SILL + 0.03), 0.02))
+    out.append(block('pan', 'chassis', (-AX - 0.3, -0.72, 0.3), (AX + 0.3, 0.72, SILL + 0.03), 0.02))
     for x in (AX, -AX):
         out.append(cylinder('axle', 'chassis', (x, 0, WR), 0.055, 1.5, 'Y', 12))
     out.append(block('tank', 'chassis', (-1.3, -0.7, 0.2), (-0.5, -0.1, 0.3), 0.04, 2))
-    out.append(tube('exh', 'alu_dark', [(0.8, 0.3, 0.22), (-L2 + 0.4, yy(0.42), 0.22), (-L2 + 0.05, yy(0.42), zz(0.5))], 0.03, 8))
+    out.append(tube('exh', 'alu_dark', [(0.8, 0.3, 0.3), (-L2 + 0.7, yy(0.42), 0.32)], 0.03, 8))
     return out, lamps
 
 
@@ -424,7 +461,7 @@ FAMILY = {
     # Sandpiper, the 'crossover' spec: 4.68 x 1.9 x 1.68 m, axles +-1.385, r 0.36.
     'sandpiper': dict(id='sandpiper', L2=2.34, HT=1.68, AX=1.385, WR=0.36, AZ=0.83, TW=0.25, RIM=0.285, SPOKES=5, HW=0.93,
                       SILL=0.4, BELT=1.06, NOSE=0.98, WS=(1.18, 0.12), ROOF_R=-1.8, TAIL_X=-2.22, G0=0.855, TH=0.13,
-                      B=-0.24, C=-1.3, FACE=0.92, GRILLE=(0.36, 0.58, 0.855), ROOF_DROP=0.09, rails=True, boards=False, clad=True,
+                      B=-0.24, C=-1.3, FACE=0.92, GRILLE=(0.36, 0.58, 0.845), ROOF_DROP=0.09, rails=True, boards=False, clad=True,
                       rim=(0.16, 0.165, 0.18), two_tone=True),
 }
 
