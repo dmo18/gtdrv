@@ -514,6 +514,28 @@ export function roundWheel(wheel, budget, { disc = true, sides: fixedSides = 0 }
   // The rim's side faces out (+z for a wheel as modeled).
   const out = rimN && rimZ / rimN < (z0 + z1) / 2 ? -1 : 1;
   const zo = out > 0 ? z1 : z0, zi = out > 0 ? z0 : z1;
+  // Colors as the wheel is seen from the side: the area-weighted mean of the
+  // faces looking out, inside the rim radius (spokes, hub, brake and the
+  // gaps between them) and outside it (the sidewall). A plain mean of the
+  // rim's vertices turned a dark wheel with red accents brown.
+  const I = wheel.index, seen = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  if (I) for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const area = Math.hypot(nx, ny, nz) / 2;
+    if (!(area > 0) || (nz * out) / (2 * area) < 0.3) continue;
+    const r = Math.hypot((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3);
+    const acc = seen[r > rimR ? 0 : 1];
+    for (let j = 0; j < 3; j++) acc[j] += (area * (C[a + j] + C[b + j] + C[c + j])) / 3;
+    acc[3] += area;
+  }
+  const side = seen[0][3] > 0 ? seen[0].map((x) => x / seen[0][3]) : tire;
+  // Spokes cover only part of the rim's disc: the rest shows the dark
+  // brake and the gaps behind them, taken here in the tire's color.
+  const discA = Math.PI * rimR * rimR, cover = Math.min(seen[1][3], discA);
+  if (cover > 0) for (let j = 0; j < 3; j++) rim[j] = (seen[1][j] * (cover / seen[1][3]) + (discA - cover) * tire[j]) / discA;
   // Three shapes by budget: from 60 triangles a sidewall ring in the tire's
   // color and a rim disc (5s - 2); from 30 a fan from a rim-colored hub to
   // tire-colored edges (3s: the tire reads as a dark rim round a lighter
@@ -531,12 +553,12 @@ export function roundWheel(wheel, budget, { disc = true, sides: fixedSides = 0 }
     pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c[0], c[1], c[2]); cls.push(k);
     return cls.length - 1;
   };
-  const tread = [], side = [], face = [];
+  const tread = [], wall = [], face = [];
   for (let j = 0; j < sides; j++) {
     const a = (2 * Math.PI * j) / sides, x = Math.cos(a), y = Math.sin(a);
     tread.push([vert(R * x, R * y, zi, x, y, 0, tire, TIRE), vert(R * x, R * y, zo, x, y, 0, tire, TIRE)]);
-    if (ring) side.push([vert(R * x, R * y, zo, 0, 0, out, tire, TIRE), vert(rimR * x, rimR * y, zo, 0, 0, out, tire, TIRE)]);
-    if (disc) face.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, fan ? tire : rim, fan ? TIRE : ALLOY));
+    if (ring) wall.push([vert(R * x, R * y, zo, 0, 0, out, side, TIRE), vert(rimR * x, rimR * y, zo, 0, 0, out, side, TIRE)]);
+    if (disc) face.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, fan ? side : rim, fan ? TIRE : ALLOY));
   }
   // Winding: faces point out (tread away from the axle, caps along `out`).
   const tri = (a, b, c) => (out > 0 ? idx.push(a, b, c) : idx.push(a, c, b));
@@ -544,7 +566,7 @@ export function roundWheel(wheel, budget, { disc = true, sides: fixedSides = 0 }
     const k = (j + 1) % sides;
     const [a0, a1] = tread[j], [b0, b1] = tread[k];
     if (out > 0) idx.push(a0, b0, b1, a0, b1, a1); else idx.push(a0, b1, b0, a0, a1, b1);
-    if (ring) { const [o0, i0] = side[j], [o1, i1] = side[k]; tri(o0, o1, i1); tri(o0, i1, i0); }
+    if (ring) { const [o0, i0] = wall[j], [o1, i1] = wall[k]; tri(o0, o1, i1); tri(o0, i1, i0); }
   }
   if (disc && fan) {
     const hub = vert(0, 0, zo, 0, 0, out, rim, ALLOY);
