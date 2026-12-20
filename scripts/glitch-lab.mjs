@@ -1,5 +1,5 @@
 // Glitch Lab (owner 2026-12-20, on 0.58.46: "me telling you this is a clear
-// indication that you and your Labs have failed"). Four checks for the
+// indication that you and your Labs have failed"). Five checks for the
 // glitches the owner saw on the phone and no lab caught, each on the built
 // game in headless Chromium at phone size, each with a pass line:
 //
@@ -13,11 +13,18 @@
 //            spot: its pixels' saturation on Low at least PAINT_SAT_K of
 //            Normal's and their brightness at most PAINT_LUM_K of it (Low
 //            mirrored the sky 2 to 3 times as strongly: a blue car read white).
-//   levels   (only with --only levels: not yet reliable, see want())
-//            a traffic car of each kind of body (fleet and plain) walked
-//            through its distance levels a metre at a time: the car's mean
-//            color either side of each level change differs by at most
-//            LEVEL_DELTA (0 to 255 RGB distance): no shade or skin change.
+//   glass    (0.58.51, owner: "it has no windshield and the window is just
+//            white") the player's car from the chase camera, a front quarter
+//            and the side, at 14 h and 18.9 h: its glass is at least
+//            GLASS_SHARE_MIN of the car's pixels (Low drew none: panes were
+//            baked opaque into the body), at most GLASS_LUM_MAX bright and
+//            at most GLASS_WHITE_MAX near-white.
+//   levels   (0.58.51; before, its test cars were parked 6 km off and gone)
+//            a traffic car of each kind of body (fleet and plain) walked in
+//            from 80 m; at each level change the car is drawn at one spot at
+//            the old level and the new (the switch's hysteresis): at most
+//            LEVEL_POP of its pixels change by over LEVEL_PX_DELTA and its
+//            mean color by at most LEVEL_DELTA (no shade or skin change).
 //   road     at the start street and along it, the detail a street tile
 //            shows only when near (road paint, decals, contact and Low
 //            building shadows) is switched on and off for every tile far
@@ -28,7 +35,7 @@
 // also on Normal. Headless software drawing is not a phone's GPU: these
 // check what is drawn and how work is spread, not milliseconds of the GPU.
 //
-// usage: node scripts/glitch-lab.mjs [--dist DIR] [--only title,paint,levels,road]
+// usage: node scripts/glitch-lab.mjs [--dist DIR] [--only title,paint,glass,levels,road]
 //          [--out build/glitch-lab]
 // --dist measures an existing build (e.g. the live release) instead of building.
 // Exit code 1 when a check fails. Writes report.json, summary.md and pictures.
