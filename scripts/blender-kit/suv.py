@@ -20,20 +20,22 @@ import kit
 from kit import block, prism, cylinder, tube, lamp, groove, cut
 
 P = dict(
-    id='tallgrass', L2=2.675, HT=1.92, AX=1.535, WR=0.41, AZ=0.895, TW=0.29, RIM=0.315, SPOKES=6,
+    id='tallgrass', L2=2.675, HT=1.92, AX=1.535, WR=0.41, AZ=0.895, TW=0.29, RIM=0.335, SPOKES=6,
     HW=1.0,            # body half width at the shoulder
     SILL=0.43,         # rocker bottom
     BELT=1.2,          # belt line (hood rear and window bottom)
-    NOSE=1.08,         # hood front edge height
-    WS=(1.2, 0.36),    # windshield base x, top x
+    NOSE=1.15,         # hood front edge height
+    WS=(1.24, 0.3),    # windshield base x, top x
     ROOF_R=-2.36,      # roof rear end x (top of the D pillar)
     TAIL_X=-2.6,       # x of the tailgate face at the belt
     G0=0.925,          # greenhouse half width at the belt
-    TH=0.125,          # greenhouse tumblehome at the roof
+    TH=0.135,          # greenhouse tumblehome at the roof
     SWEEP_F=0.1, SWEEP_R=0.07,   # plan-view corner sweep, nose and tail
     B=-0.16, C=-1.44,  # B and C pillar centers
-    GRILLE=(0.55, 0.64, 1.04),   # grille half width, bottom, top
-    rails=True, boards=True, rim=(0.62, 0.63, 0.66),
+    FACE=1.08,         # top of the upright nose face (the light bar sits just under it)
+    GRILLE=(0.55, 0.64, 1.01),   # grille half width, bottom, top
+    ROOF_DROP=0.05,    # the roof falls this much toward the rear (a faster, lower look)
+    rails=True, boards=True, rim=(0.62, 0.63, 0.66), two_tone=True, clad=True,
 )
 
 
@@ -55,8 +57,8 @@ def half_width(x, z):
     # a barrel side: widest at the haunch line, rolling in toward the belt so
     # the upper flank catches the sky instead of mirroring the road
     w = P['HW'] - 0.05 * smooth(zz(0.7), P['SILL'], z) ** 1.5 - 0.05 * smooth(zz(0.8), P['BELT'], z) ** 1.6
-    w -= 0.007 * smooth(zz(0.93), zz(0.95), z)   # the lower character line: a small step catching light
-    w -= 0.008 * smooth(zz(1.04), zz(1.08), z)   # the shoulder crease under the belt
+    w -= 0.014 * smooth(zz(0.93), zz(0.95), z)   # the lower character line: a small step catching light
+    w -= 0.014 * smooth(zz(1.04), zz(1.07), z)   # the shoulder crease under the belt
     haunch = max(bump(x, P['AX'], 0.62), bump(x, -P['AX'], 0.62))
     return w + 0.016 * haunch * smooth(zz(0.55), zz(0.75), z) * smooth(zz(1.05), zz(0.9), z)
 
@@ -167,7 +169,7 @@ def build_shell():
     L2, BELT, SILL, NOSE = P['L2'], P['BELT'], P['SILL'], P['NOSE']
     AX = P['AX']
     prof = [(-L2 + 0.05, 0.5), (-AX - 0.6, SILL), (AX + 0.6, SILL), (L2 - 0.06, 0.47), (L2, 0.6),
-            (L2 + 0.005, 0.98), (L2 - 0.03, NOSE - 0.03), (L2 - 0.1, NOSE), (P['WS'][0] + 0.05, BELT - 0.01),
+            (L2 + 0.005, P['FACE']), (L2 - 0.03, NOSE - 0.02), (L2 - 0.1, NOSE), (P['WS'][0] + 0.05, BELT - 0.01),
             (P['WS'][0], BELT), (P['TAIL_X'] + 0.02, BELT), (-L2 + 0.03, BELT - 0.05), (-L2, 0.98), (-L2, 0.6)]
     xs = [x * 0.25 for x in range(-11, 12)]
     zs = [zz(z) for z in (0.55, 0.64, 0.75, 0.86, 0.93, 0.95, 0.98, 1.04, 1.08, 1.12, 1.16)]
@@ -182,7 +184,7 @@ def build_shell():
     cut(sh, tub)
     # wheel arches (black liners from the cut) with painted lips
     for x in (AX, -AX):
-        cut(sh, cylinder('arch', 'arch', (x, 0, P['WR'] + 0.015), P['WR'] + 0.055, 3.0, 'Y', 48))
+        cut(sh, cylinder('arch', 'arch', (x, 0, P['WR'] + 0.01), P['WR'] + 0.045, 3.0, 'Y', 48))
     return sh
 
 
@@ -227,7 +229,7 @@ def build_roof():
     HT = P['HT']
     w = gh_width(0, HT - 0.045) + 0.012
     prof = [(P['WS'][1] + 0.04, HT - 0.05), (P['WS'][1] - 0.16, HT + 0.012), (P['ROOF_R'] + 0.12, HT + 0.012), (P['ROOF_R'] - 0.03, HT - 0.05)]
-    r = prism('roof', 'paint', prof, -w, w, bev=0.03, seg=3, step=0.35)
+    r = prism('roof', 'gloss_black' if P['two_tone'] else 'paint', prof, -w, w, bev=0.03, seg=3, step=0.35)
     out = [r]
     if P['rails']:
         for s in (1, -1):
@@ -248,8 +250,8 @@ def build_details():
         for s in (1, -1):
             y = s * half_width(x, zz(0.8))
             fm = 'gloss_black' if P.get('clad') else 'paint'
-            fl = cylinder('flare', fm, (x, y + s * 0.004, WR + 0.015), WR + 0.095, 0.045, 'Y', 48)
-            cut(fl, cylinder('fl_in', 'paint', (x, y, WR + 0.015), WR + 0.055, 0.3, 'Y', 48))
+            fl = cylinder('flare', fm, (x, y + s * 0.006, WR + 0.01), WR + 0.1, 0.05, 'Y', 48)
+            cut(fl, cylinder('fl_in', 'paint', (x, y, WR + 0.01), WR + 0.045, 0.3, 'Y', 48))
             cut(fl, block('fl_low', 'paint', (x - 0.8, y - 0.3, -0.5), (x + 0.8, y + 0.3, WR - 0.02)))
             kit.bevel(fl, 0.012, 2, 40)
             out.append(fl)
@@ -277,19 +279,21 @@ def build_details():
             y1 = s * (half_width(0, 0.5) + 0.03)
             out.append(block('board', 'black', (-AX + 0.48, min(y1, s * yy(0.82)), SILL - 0.07), (AX - 0.48, max(y1, s * yy(0.82)), SILL - 0.02), 0.02, 2))
             out.append(block('board_t', 'alu', (-AX + 0.5, min(y1, s * yy(0.82)) + 0.01, SILL - 0.02), (AX - 0.5, max(y1, s * yy(0.82)) - 0.01, SILL - 0.014), 0.004))
-        # front corner light blades (vertical), headlamp blades, side markers
+        # the light signature: a full-width bar across the top of the nose that
+        # wraps the swept corners, vertical blades down the corners (a C of light
+        # on each side), and slim projector pods under the bar
         yb = yy(0.9)
         xb = nose_x(yb)
-        h, l = lamp('blade', 'head', (xb + 0.002, s * yb, (gb + gt) / 2), (0.035, gt - gb - 0.06), 'x+', 'gloss_black', depth=0.04, bev=0.008)
+        h, l = lamp('blade', 'head', (xb + 0.002, s * yb, (gb + P['FACE'] - 0.02) / 2), (0.035, P['FACE'] - 0.02 - gb), 'x+', 'gloss_black', depth=0.04, bev=0.008)
         out.append(h)
         lamps.append(l)
-        yh = (gw + yy(0.88)) / 2
+        yh = (gw + yb) / 2
         xh = nose_x(yh)
-        h, l = lamp('head', 'head', (xh + 0.004, s * yh, gt - 0.04), (yy(0.82) - gw - 0.02, 0.1), 'x+', 'head_house', depth=0.04, bev=0.012)
+        h, l = lamp('head', 'head', (xh + 0.004, s * yh, gt - 0.05), (yb - gw - 0.07, 0.06), 'x+', 'head_house', depth=0.05, bev=0.012)
         out.append(h)
         lamps.append(l)
-        h, l = lamp('head_w', 'head', (nose_x(0.95) - 0.1, s * (half_width(L2 - 0.1, gt - 0.04) + 0.001), gt - 0.04), (0.12, 0.07),
-                    'y+' if s > 0 else 'y-', 'head_house', depth=0.03, bev=0.01)
+        h, l = lamp('head_w', 'head', (nose_x(yy(0.95)) - 0.08, s * (half_width(L2 - 0.08, P['FACE'] - 0.03) + 0.001), P['FACE'] - 0.03), (0.16, 0.025),
+                    'y+' if s > 0 else 'y-', 'gloss_black', depth=0.03, bev=0.006)
         out.append(h)
         lamps.append(l)
         h, l = lamp('fog', 'head', (nose_x(yy(0.72)) + 0.012, s * yy(0.72), zz(0.5)), (0.14, 0.035), 'x+', 'gloss_black')
@@ -326,6 +330,20 @@ def build_details():
     for s in (1, -1):
         groove(sh, 'seal', (-L2 - 0.1, s * yy(0.8) - 0.0035, zz(0.64)), (-L2 + 0.04, s * yy(0.8) + 0.0035, BELT + 0.05))
     groove(sh, 'seal', (-L2 - 0.1, -yy(0.8), zz(0.64)), (-L2 + 0.04, yy(0.8), zz(0.64) + 0.007))
+    # full-width light bars: segments that follow the swept nose and tail
+    n = 12
+    for i in range(n):
+        ya, yb2 = -yy(0.9) + 2 * yy(0.9) * i / n, -yy(0.9) + 2 * yy(0.9) * (i + 1) / n
+        yc, w = (ya + yb2) / 2, (yb2 - ya) + 0.03
+        h, l = lamp('fbar', 'head', (nose_x(abs(yc)) + 0.004, yc, P['FACE'] - 0.035), (w, 0.03), 'x+', 'gloss_black', depth=0.03, bev=0.004)
+        out.append(h)
+        lamps.append(l)
+        yt0 = yy(0.86)
+        ya, yb2 = -yt0 + 2 * yt0 * i / n, -yt0 + 2 * yt0 * (i + 1) / n
+        yc, w = (ya + yb2) / 2, (yb2 - ya) + 0.03
+        h, l = lamp('rbar', 'tail', (tail_x(abs(yc), zz(1.0)) - 0.004, yc, zz(1.0) + 0.015), (w, 0.03), 'x-', 'gloss_black', depth=0.03, bev=0.004)
+        out.append(h)
+        lamps.append(l)
     # grille: a deep recess, a chrome frame, chrome bars
     gx = nose_x(gw)
     groove(sh, 'grille', (gx - 0.06, -gw, gb), (L2 + 0.2, gw, gt))
@@ -343,7 +361,6 @@ def build_details():
     out.append(block('skid', 'alu', (L2 - 0.1, -yy(0.5), zz(0.43)), (L2 + 0.01, yy(0.5), zz(0.47)), 0.012, 2))
     out.append(block('plate', 'livery', (L2 + 0.003, -0.2, gb - 0.12), (L2 + 0.012, 0.2, gb - 0.03)))
     # rear: chrome bar across the tailgate, plate recess, black lower valance
-    out.append(block('tgbar', 'chrome', (-L2 - 0.014, -yy(0.62), zz(1.0)), (-L2 + 0.01, yy(0.62), zz(1.0) + 0.03), 0.008, 2))
     groove(sh, 'gap', (-L2 - 0.1, -0.22, zz(0.73)), (-L2 + 0.015, 0.22, zz(0.73) + 0.14))
     out.append(block('rplate', 'livery', (-L2 + 0.01, -0.2, zz(0.73) + 0.01), (-L2 + 0.02, 0.2, zz(0.73) + 0.13)))
     out.append(block('valance', 'gloss_black', (-L2 - 0.012, -yy(0.78), zz(0.47)), (-L2 + 0.2, yy(0.78), zz(0.58)), 0.02, 2))
@@ -405,9 +422,10 @@ SHELL = []
 FAMILY = {
     'tallgrass': {},
     # Sandpiper, the 'crossover' spec: 4.68 x 1.9 x 1.68 m, axles +-1.385, r 0.36.
-    'sandpiper': dict(id='sandpiper', L2=2.34, HT=1.68, AX=1.385, WR=0.36, AZ=0.83, TW=0.25, RIM=0.27, SPOKES=5, HW=0.93,
-                      SILL=0.4, BELT=1.06, NOSE=0.98, WS=(1.18, 0.12), ROOF_R=-1.86, TAIL_X=-2.24, G0=0.855, TH=0.13,
-                      B=-0.24, C=-1.3, GRILLE=(0.36, 0.6, 0.86), rails=True, boards=False, clad=True, rim=(0.42, 0.43, 0.45)),
+    'sandpiper': dict(id='sandpiper', L2=2.34, HT=1.68, AX=1.385, WR=0.36, AZ=0.83, TW=0.25, RIM=0.285, SPOKES=5, HW=0.93,
+                      SILL=0.4, BELT=1.06, NOSE=0.98, WS=(1.18, 0.12), ROOF_R=-1.8, TAIL_X=-2.22, G0=0.855, TH=0.13,
+                      B=-0.24, C=-1.3, FACE=0.92, GRILLE=(0.36, 0.58, 0.855), ROOF_DROP=0.09, rails=True, boards=False, clad=True,
+                      rim=(0.16, 0.165, 0.18), two_tone=True),
 }
 
 
@@ -423,6 +441,14 @@ def main():
     det, lamps = build_details()
     lamps += rlamps
     glass, cabin = build_glass_cabin(wins, zr)
+    # the roof falls toward the rear: everything above the belt, by how far back it sits
+    for ob in [gh] + roof + det + lamps + glass + cabin:
+        mw = ob.matrix_world
+        inv = mw.inverted()
+        for v in ob.data.vertices:
+            co = mw @ v.co
+            co.z -= P['ROOF_DROP'] * smooth(P['WS'][1], P['ROOF_R'], co.x) * smooth(P['BELT'] + 0.1, P['HT'], co.z)
+            v.co = inv @ co
     wheel = kit.passenger_wheel(P['WR'], P['TW'], P['RIM'], spokes=P['SPOKES'])
     body = [sh, gh] + roof + det
     report = {'id': P['id'], 'family': 'suv', 'kit': 'blender-kit v1 (suv template)',
