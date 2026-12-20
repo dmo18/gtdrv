@@ -164,7 +164,11 @@ if (rwC < 0.5) {
 } else if (rwC < 3.5) {
   roughnessFactor = 0.14; metalnessFactor = 1.0;
 } else if (rwC < 4.5) {
-  roughnessFactor = 0.04; metalnessFactor = 0.3; rwCC = 1.0;
+  // Glass baked into a one-draw level (L1, L2): lit as the see-through
+  // glass of the near level is (carGlassMaterial: no metal, no clear coat),
+  // or a car's windows flashed sky blue until it came near (0.58.51,
+  // scripts/glitch-lab.mjs levels).
+  roughnessFactor = 0.05; metalnessFactor = 0.0;
 } else if (rwC < 5.5) {
   roughnessFactor = 0.88; metalnessFactor = 0.0;
   rwCol = max(rwCol, vec3(0.035, 0.035, 0.038));
@@ -256,7 +260,7 @@ const FRAG_REFL = /* glsl */`
   float rwPaint = rwC < 1.5 ? 1.0 : 0.0;
   float rwGlass = (rwC > 3.5 && rwC < 4.5) ? 1.0 : 0.0;
   float rwMetal = ((rwC > 2.5 && rwC < 3.5) || (rwC > 5.5 && rwC < 6.5)) ? 1.0 : 0.0;
-  float rwW = rwPaint * 0.58 + rwGlass * 0.9 + rwMetal * 0.4;
+  float rwW = rwPaint * 0.58 + rwGlass * 0.25 + rwMetal * 0.4;
   if (rwW > 0.0) {
     vec3 rwRw = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
     float rwNv = clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0);
@@ -273,7 +277,9 @@ const FRAG_REFL = /* glsl */`
 }
 // Tier gloss: paint and glass take more of the sky in the clear coat and a
 // little more in the base; chrome and wheel rims more of everything.
-if (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5)) {
+// Glass here is only ever the glass baked into a one-draw level: it takes
+// neither, as the near level's own glass (carGlassMaterial) does not.
+if (rwC < 1.5) {
   radiance *= uGloss.y;
   #ifdef USE_CLEARCOAT
   clearcoatRadiance *= uGloss.x;
@@ -298,7 +304,7 @@ if (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5)) {
   float rwTop = 1.0 - 0.85 * smoothstep(0.6, 0.92, inverseTransformDirection(geometryNormal, viewMatrix).y);
   rwM *= rwTop;
   float rwSharp = 1.0 - smoothstep(0.2, 0.7, roughnessFactor);
-  radiance = mix(radiance, rwS, rwM * rwSharp * (rwC < 1.5 || (rwC > 3.5 && rwC < 4.5) ? 0.8 : 0.4));
+  radiance = mix(radiance, rwS, rwM * rwSharp * (rwC < 1.5 ? 0.8 : rwC > 3.5 && rwC < 4.5 ? 0.0 : 0.4));
   #ifdef USE_CLEARCOAT
   vec3 rwRc = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
   float rwMc;
@@ -960,6 +966,10 @@ export function carGlassMaterial(state = 'clean', tint = 0) {
   const uRwGlass = { value: new THREE.Vector3(state === 'crack' ? 1 : 0, state === 'gone' ? 1 : 0, gkey === state ? 0 : tint) };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uLamp = shared.uLamp;
+    // FRAG_REFL's sky sheen: unbound before 0.58.51 (0, no sheen at all)
+    // while the same glass baked into the one-draw levels took it in full,
+    // so windows went from pale sky blue to dark as a car came near.
+    shader.uniforms.uSkyRefl = shared.uSkyRefl;
     shader.uniforms.uRwGlass = uRwGlass;
     shader.vertexShader = def + VERT_HEAD + 'varying float vRwA;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', VERT_BODY)

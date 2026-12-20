@@ -25,7 +25,7 @@ export const LAB_FLEET = {
     "base": "sedan",
     "label": "Baywood Grand",
     "factoryFinish": 4,
-    "color": 3746149,
+    "color": 1920924,
     "district": "downtown"
   },
   "tradewind": {

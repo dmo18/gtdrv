@@ -31,5 +31,10 @@ for (const [id, cfg] of Object.entries(LAB_FLEET)) {
     updateVehicleMesh(mesh,v);
     // Without the hero level (Low) the car keeps a generated reduction, not its donor's body.
     assert.ok(light!==labEntry(v.spec).near && mesh.userData.body.geometry===labEntry(v.spec).near,id+': Low draws the generated reduction');
+    // ...with the model's own see-through glass, not panes baked into the body
+    // (0.58.51, owner: "it has no windshield and the window is just white").
+    const lab=labEntry(v.spec), cls=(g,k)=>{ const I=g.index.array, K=g.attributes.aCls.array; let n=0; for (let t=0;t<I.length;t+=3) if (K[I[t]]===k&&K[I[t+1]]===k&&K[I[t+2]]===k) n++; return n; };
+    assert.equal(cls(lab.near,4),0,id+': no opaque glass in the near body');
+    assert.ok(cls(mesh.userData.glassLevels[0].geometry,4)>=cls(authoredParts(id).glass,4)&&cls(authoredParts(id).glass,4)>0,id+': the near level draws the model glass');
   });
 }

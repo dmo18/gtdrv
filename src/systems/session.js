@@ -23,7 +23,7 @@
 //   newGame()        game.newSession()
 //   hold(on)         while on (the title is showing) nothing is autosaved,
 //                    so the saved place survives until play begins
-import { STARTER_SPEC } from '../core/wallet.js';
+import { STARTER_SPEC, starterPaint } from '../core/wallet.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
@@ -236,10 +236,10 @@ export function createSession(game, storage) {
           v.heading = v.pheading = POSE.heading;
         } else {
           v = FACTORY[kind](c.spec, POSE.x, POSE.z, POSE.heading, game.rng);
-          v.color = c.color;
+          v.color = starterPaint(c.spec, c.color);
           game.addVehicle(v);
         }
-        v.color = c.color;
+        v.color = starterPaint(c.spec, c.color);
         v.health = Math.max(1, c.health * spec.health);
         v.wrecked = false;
         v.asleep = false;
@@ -295,7 +295,7 @@ export function createSession(game, storage) {
     }
     const favOk = !!(fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car');
     const car = createVehicle(favOk ? fav.spec : STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, game.rng);
-    if (favOk && typeof fav.color === 'number') car.color = fav.color;
+    if (favOk && typeof fav.color === 'number') car.color = starterPaint(fav.spec, fav.color);
     game.addVehicle(car);
     const w = p.walker;
     w.x = w.px = car.x;
@@ -373,7 +373,7 @@ export function createSession(game, storage) {
       const favSpec = fav && specOf(fav.spec) && kindOfSpec(fav.spec) === 'car' ? fav : null;
       const car = createVehicle(favSpec ? favSpec.spec : STARTER_SPEC, at.x, at.z, at.heading, game.rng);
       if (favSpec) {
-        if (typeof favSpec.color === 'number') car.color = favSpec.color;
+        if (typeof favSpec.color === 'number') car.color = starterPaint(favSpec.spec, favSpec.color);
       } else {
         car.starter = true;
       }

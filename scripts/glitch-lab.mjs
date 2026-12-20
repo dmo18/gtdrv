@@ -49,14 +49,13 @@ const arg = (n, d) => {
 };
 export const TITLE_PICTURES_PER_REFRESH = 0.55, TITLE_SLICES_PER_REFRESH = 1, TITLE_TASK_MS = 150;
 export const PAINT_SAT_K = 0.8, PAINT_LUM_K = 1.2;
-export const LEVEL_DELTA = 24;
+export const LEVEL_DELTA = 24, LEVEL_PX_DELTA = 40, LEVEL_POP = 0.25;
 export const ROAD_PIXELS = 0.0005;
+export const GLASS_SHARE_MIN = 0.06, GLASS_LUM_MAX = 0.5, GLASS_WHITE_MAX = 0.1;
 const W = 915, H = 412;
 const out = arg('out', 'build/glitch-lab');
 const only = arg('only', '') ? new Set(arg('only', '').split(',')) : null;
-// The levels check is not yet reliable (0.58.47: its walk saw no level
-// change on the spawned cars): it runs only when asked for (--only levels).
-const want = (k) => (only ? only.has(k) : k !== 'levels');
+const want = (k) => (only ? only.has(k) : true);
 const GPU = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 // ---------------------------------------------------------------------------
@@ -231,6 +230,87 @@ async function checkPaint(browser, base) {
   return res;
 }
 
+// The player's car's windows, from the chase camera and from a front
+// quarter: A everything drawn, B without the glass mesh, C without the car.
+// The car's own pixels are B != C (body, cabin, wheels: not the contact
+// shadow on the ground, which the glass mesh also draws); its glass is the
+// part of them where A != B. Measured: the glass's share of the car, the
+// glass's mean brightness (0..1) and its share of near-white pixels.
+const GLASS_FN = `(async (view) => {
+  const g = window.__rw, c = g.renderer.domElement, v = g.player.vehicle, ud = v.mesh.userData;
+  for (let i = 0; i < 20; i++) { g.step(1 / 60); g.draw(1, 1 / 60); }
+  let cam = null;
+  if (view !== 'chase') {
+    cam = g.camera.clone();
+    const h = v.heading, fx = Math.cos(h), fz = Math.sin(h);
+    const [a, s, y] = view === 'front' ? [5.5, 2.5, 1.4] : [0.3, 5.5, 1.3];
+    cam.position.set(v.x + fx * a - fz * s, y, v.z + fz * a + fx * s);
+    cam.lookAt(v.x, 0.9, v.z);
+    cam.updateMatrixWorld();
+  }
+  const k = document.createElement('canvas'); k.width = c.width; k.height = c.height;
+  const x = k.getContext('2d', { willReadFrequently: true });
+  const grab = () => { g.draw(1, 0); if (cam) g.renderer.render(g.scene, cam); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+  const gl = ud.glassLevels || [];
+  const A = grab();
+  const was = gl.map((m) => m.visible);
+  for (const m of gl) m.visible = false;
+  const B = grab();
+  v.mesh.visible = false;
+  const C = grab();
+  v.mesh.visible = true;
+  gl.forEach((m, i) => { m.visible = was[i]; });
+  const diff = (P, Q, i) => Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2]);
+  let car = 0, glass = 0, lum = 0, white = 0;
+  for (let i = 0; i < A.length; i += 4) {
+    if (diff(B, C, i) <= 12) continue;
+    car++;
+    if (diff(A, B, i) <= 12) continue;
+    glass++;
+    const L = (0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]) / 255;
+    lum += L;
+    if (L > 0.75) white++;
+  }
+  if (view === 'chase' || view === 'front') { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const ox = o.getContext('2d'); const im = ox.createImageData(c.width, c.height); im.data.set(A); ox.putImageData(im, 0, 0); window.__glassShot = o.toDataURL('image/jpeg', 0.85); }
+  return { car, glass, share: car ? glass / car : 0, lum: glass ? lum / glass : 0, white: glass ? white / glass : 0 };
+})`;
+
+async function checkGlass(browser, base) {
+  const res = { fails: [] };
+  for (const [name, q] of [['low', 0.75], ['normal', 1]]) {
+    const { page, errors } = await drivePage(browser, base, q);
+    await page.evaluate(STREET_FN);
+    // Other cars out of the way (the front quarter camera stood in one).
+    await page.evaluate(() => {
+      const g = window.__rw, p = g.player.vehicle;
+      for (const u of g.vehicles) if (u !== p && Math.hypot(u.x - p.x, u.z - p.z) < 60) { u.x += 4000; u.px = u.x; }
+    });
+    res[name] = { errors };
+    for (const hour of [14, 18.9]) {
+      await page.evaluate((h) => { const g = window.__rw; g.daynight.setHour(h - 0.02); g.daynight.setHour(h); for (let i = 0; i < 30; i++) { g.step(1 / 60); g.draw(1, 1 / 60); } }, hour);
+      for (const view of ['chase', 'front', 'side']) {
+        const r = await page.evaluate(`(${GLASS_FN})('${view}')`);
+        if (view !== 'side') {
+          const shot = await page.evaluate(() => window.__glassShot);
+          await writeFile(join(out, `glass-${name}-${hour}-${view}.jpg`), Buffer.from(shot.split(',')[1], 'base64'));
+        }
+        const row = { car: r.car, glass: r.glass, share: +r.share.toFixed(3), lum: +r.lum.toFixed(3), white: +r.white.toFixed(3) };
+        res[name][`${hour}-${view}`] = row;
+        const at = `${name}, ${hour} h, ${view} view`;
+        if (r.car < 2000) res.fails.push(`${at}: the car was not found on screen`);
+        else if (r.share < GLASS_SHARE_MIN) res.fails.push(`${at}: no see-through windows: glass is ${(r.share * 100).toFixed(1)}% of the car (at least ${GLASS_SHARE_MIN * 100}%)`);
+        else {
+          if (r.lum > GLASS_LUM_MAX) res.fails.push(`${at}: windows too pale: brightness ${r.lum.toFixed(2)} (at most ${GLASS_LUM_MAX})`);
+          if (r.white > GLASS_WHITE_MAX) res.fails.push(`${at}: windows read white: ${(r.white * 100).toFixed(0)}% near-white (at most ${GLASS_WHITE_MAX * 100}%)`);
+        }
+      }
+    }
+    if (errors.length) res.fails.push(`${name}: page errors: ${errors[0]}`);
+    await page.close();
+  }
+  return res;
+}
+
 // A straight street near the start, the player's car on it, standing.
 const STREET_FN = `(() => {
   const g = window.__rw, c = g.city, v = g.player.vehicle;
@@ -251,68 +331,131 @@ const STREET_FN = `(() => {
   return window.__st;
 })()`;
 
+// A traffic car of each kind of body walked in from 80 m. At each level
+// change the car is drawn at the same spot twice: still at the old level
+// (walked in) and at the new one (walked back out, inside the switch's
+// hysteresis). The pictures differ only by the level: the share of the
+// car's pixels that change by more than LEVEL_PX_DELTA is the visible pop.
+const LEVEL_FN = `(async (d, keep) => {
+  const g = window.__rw, T = window.__st, p = g.player.vehicle, t = window.__car;
+  const place = (dd) => {
+    t.x = t.px = T.x + Math.cos(T.h) * dd; t.z = t.pz = T.z + Math.sin(T.h) * dd;
+    t.heading = t.pheading = T.h + 0.6; t.vx = t.vz = t.speed = 0; t.asleep = false;
+    p.x = p.px = T.x; p.z = p.pz = T.z; p.heading = p.pheading = T.h; p.vx = p.vz = p.speed = 0;
+  };
+  // Long enough for a level's cross-fade to finish; nothing drawn meanwhile
+  // (the levels and fades update all the same: the software GPU is slow).
+  const r = g.renderer, real = r.render;
+  r.render = () => {};
+  try { for (let i = 0; i < 36; i++) { place(d); g.step(1 / 60); g.draw(1, 1 / 60); } } finally { r.render = real; }
+  const ud = t.mesh.userData;
+  const lvl = (ud.lodFar ? 'far' : ud.fleet ? 'near' + ud.nearLevel : 'near') + (ud.heroNear ? '-hero' : '');
+  if (!keep) return { lvl };
+  const c = g.renderer.domElement, k = document.createElement('canvas'); k.width = c.width; k.height = c.height;
+  const x = k.getContext('2d', { willReadFrequently: true });
+  const grab = () => { g.draw(1, 0); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+  const A = grab(); t.mesh.visible = false; const B = grab(); t.mesh.visible = true;
+  window.__lv = window.__lv || {};
+  window.__lv[keep] = { A, B };
+  return { lvl };
+})`;
+const LEVEL_CMP = `(() => {
+  const P = window.__lv.a, Q = window.__lv.b;
+  const dd = (X, Y, i) => Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1]) + Math.abs(X[i + 2] - Y[i + 2]);
+  let n = 0, ch = 0, ra = 0, ga = 0, ba = 0, rb = 0, gb = 0, bb = 0, na = 0, nb = 0;
+  for (let i = 0; i < P.A.length; i += 4) {
+    const ina = dd(P.A, P.B, i) > 30, inb = dd(Q.A, Q.B, i) > 30;
+    if (ina) { na++; ra += P.A[i]; ga += P.A[i + 1]; ba += P.A[i + 2]; }
+    if (inb) { nb++; rb += Q.A[i]; gb += Q.A[i + 1]; bb += Q.A[i + 2]; }
+    if (!ina && !inb) continue;
+    n++;
+    if (dd(P.A, Q.A, i) / 3 > ${LEVEL_PX_DELTA}) ch++;
+  }
+  const delta = na && nb ? Math.hypot(ra / na - rb / nb, ga / na - gb / nb, ba / na - bb / nb) : 0;
+  // The two pictures side by side, cut to the car (evidence).
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  const W = window.__rw.renderer.domElement.width, H = window.__rw.renderer.domElement.height;
+  for (let i = 0; i < P.A.length; i += 4) {
+    if (dd(P.A, P.B, i) <= 30 && dd(Q.A, Q.B, i) <= 30) continue;
+    const px = (i / 4) % W, py = Math.floor(i / 4 / W);
+    if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+  }
+  let shot = null;
+  if (x1 >= 0) {
+    const m = 12; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, o = document.createElement('canvas'); o.width = w * 2; o.height = h;
+    const ox = o.getContext('2d');
+    for (const [k, X] of [[0, P.A], [1, Q.A]]) { const im = ox.createImageData(w, h); for (let yy = 0; yy < h; yy++) im.data.set(X.subarray(((y0 + yy) * W + x0) * 4, ((y0 + yy) * W + x0 + w) * 4), yy * w * 4); ox.putImageData(im, k * w, 0); }
+    shot = o.toDataURL('image/png');
+  }
+  return { n, pop: n ? ch / n : 0, delta, shot };
+})()`;
+
 async function checkLevels(browser, base) {
   const res = { fails: [] };
   for (const [name, q] of [['low', 0.75], ['normal', 1]]) {
     const { page, errors } = await drivePage(browser, base, q);
     const st = await page.evaluate(STREET_FN);
-    // Cars of their own (game.debug.spawnCar, held on the brake): a fleet
-    // sedan (most traffic) and a plain-bodied tow truck.
-    const kinds = await page.evaluate((specs) => {
-      const g = window.__rw, p = g.player.vehicle, T = window.__st, out = [];
+    await page.evaluate(() => {
+      const g = window.__rw, p = g.player.vehicle;
       for (const u of g.vehicles) if (u !== p && Math.hypot(u.x - p.x, u.z - p.z) < 300) { u.x += 4000; u.px = u.x; }
-      window.__cars = specs.map((id, k) => {
-        const v = g.debug.spawnCar(id, T.x + 6000 + k * 50, T.z, T.h);
+    });
+    const rows = [], cars = [];
+    // A fleet sedan (most traffic) and a plain-bodied tow truck, one at a time.
+    for (const spec of ['sedan', 'towtruck']) {
+      const fleet = await page.evaluate((id) => {
+        const g = window.__rw, T = window.__st;
+        const v = g.debug.spawnCar(id, T.x + Math.cos(T.h) * 80, T.z + Math.sin(T.h) * 80, T.h);
         v.controls = { steer: 0, throttle: 0, brake: 1, handbrake: true };
-        return v;
-      });
-      for (const u of window.__cars) out.push({ spec: u.spec.id, fleet: !!(u.mesh && u.mesh.userData.fleet) });
-      return out;
-    }, ['sedan', 'towtruck']);
-    const rows = [];
-    // The car at d m ahead: its level and mean color.
-    const at = (ci, d) => page.evaluate(`(async () => {
-      const g = window.__rw, T = window.__st, p = g.player.vehicle, t = window.__cars[${ci}];
-      if (!t || t.removed || !t.mesh) return { lvl: 'gone', n: 0 };
-      for (const [k, u] of window.__cars.entries()) if (k !== ${ci}) { u.x = u.px = T.x + 6000 + k * 50; }
-      const place = () => {
-        t.x = t.px = T.x + Math.cos(T.h) * ${d}; t.z = t.pz = T.z + Math.sin(T.h) * ${d};
-        t.heading = t.pheading = T.h + 0.6; t.vx = t.vz = t.speed = 0; t.asleep = false;
-        p.x = p.px = T.x; p.z = p.pz = T.z; p.heading = p.pheading = T.h; p.vx = p.vz = p.speed = 0;
-      };
-      // Long enough for a level's cross-fade to finish.
-      for (let i = 0; i < 40; i++) { place(); g.step(1 / 60); g.draw(1, 1 / 60); }
-      const ud = t.mesh.userData;
-      const lvl = (ud.lodFar ? 'far' : 'near' + ud.nearLevel) + (ud.heroNear ? '-hero' : '');
-      const c = await (${MASK_FN})((on) => { t.mesh.visible = on; });
-      return { lvl, ...c };
-    })()`);
-    for (let ci = 0; ci < kinds.length; ci++) {
-      // Levels on a coarse walk in, then each change found to a metre and
-      // the car's color taken a metre either side of it.
-      const D = [80, 60, 45, 34, 26, 20, 15, 11, 8];
-      let prev = { d: D[0], ...(await at(ci, D[0])) };
+        window.__car = v;
+        return !!(v.mesh && v.mesh.userData.fleet);
+      }, spec);
+      cars.push({ spec, fleet });
+      const at = (d, keep = '') => page.evaluate(`(${LEVEL_FN})(${d}, '${keep}')`);
+      const D = [80, 60, 45, 34, 26, 20, 15, 11, 8, 5];
+      let prev = { d: D[0], ...(await at(D[0])) };
       for (let i = 1; i < D.length; i++) {
-        const cur = { d: D[i], ...(await at(ci, D[i])) };
-        if (cur.lvl !== prev.lvl && cur.lvl !== 'gone' && prev.lvl !== 'gone') {
-          let hi = prev.d, lo = cur.d; // level of hi = prev.lvl
-          while (hi - lo > 1) {
-            const mid = Math.round((hi + lo) / 2);
-            const m = await at(ci, mid);
-            if (m.lvl === prev.lvl) hi = mid; else lo = mid;
+        const cur = { d: D[i], ...(await at(D[i])) };
+        if (cur.lvl !== prev.lvl) {
+          // Walk in a metre at a time to the switch: lo is the first
+          // distance at the new level.
+          let lo = prev.d;
+          let m = prev;
+          while (lo > cur.d) { lo--; m = await at(lo); if (m.lvl !== prev.lvl) break; }
+          // Old level one metre out (as walked in), then new level there
+          // (walked back out from lo); without hysteresis the two pictures
+          // are a metre apart instead.
+          await at(prev.d); const A = await at(lo + 1, 'a');
+          await at(lo); const B = await at(lo + 1, 'b');
+          // Without hysteresis the pictures are a metre apart: the change a
+          // metre makes at the old level is the baseline taken off.
+          const hyst = B.lvl !== A.lvl;
+          let base0 = 0;
+          if (!hyst) {
+            await at(prev.d); await at(lo + 2, 'b');
+            base0 = (await page.evaluate(LEVEL_CMP)).pop;
+            await at(prev.d); await at(lo + 1, 'a'); await at(lo, 'b');
           }
-          const A = await at(ci, hi), B = await at(ci, lo);
-          if (A.n > 30 && B.n > 30 && A.lvl !== B.lvl) {
-            const delta = Math.hypot(A.r - B.r, A.g - B.g, A.b - B.b);
-            rows.push({ car: kinds[ci].spec, fleet: kinds[ci].fleet, from: A.lvl, to: B.lvl, at: lo, delta: Math.round(delta) });
-            if (delta > LEVEL_DELTA) res.fails.push(`${name}: ${kinds[ci].spec} (${kinds[ci].fleet ? 'fleet' : 'plain'}) changes color by ${Math.round(delta)} going ${A.lvl} to ${B.lvl} at ${lo} m (at most ${LEVEL_DELTA})`);
+          const c = await page.evaluate(LEVEL_CMP);
+          c.pop = Math.max(0, c.pop - base0);
+          if (c.shot) await writeFile(join(out, `level-${name}-${spec}-${lo}m.png`), Buffer.from(c.shot.split(',')[1], 'base64'));
+          const row = { car: spec, fleet, from: A.lvl, to: m.lvl, at: lo, hysteresis: hyst, pixels: c.n, pop: +c.pop.toFixed(3), delta: Math.round(c.delta) };
+          rows.push(row);
+          const what = `${name}: ${spec} (${fleet ? 'fleet' : 'plain'}) ${A.lvl} to ${m.lvl} at ${lo} m`;
+          if (c.n < 150) res.fails.push(`${what}: the car was not found on screen`);
+          else {
+            if (c.pop > LEVEL_POP) res.fails.push(`${what}: ${(c.pop * 100).toFixed(0)}% of the car's pixels change (at most ${LEVEL_POP * 100}%)`);
+            if (c.delta > LEVEL_DELTA) res.fails.push(`${what}: color changes by ${Math.round(c.delta)} (at most ${LEVEL_DELTA})`);
           }
+          // Carry on inward from the new level.
+          await at(lo);
         }
         prev = cur;
       }
+      await page.evaluate(() => { window.__rw.removeVehicle(window.__car); window.__car = null; window.__lv = null; });
     }
     await page.close();
-    res[name] = { street: st.name, cars: kinds, changes: rows, errors };
+    res[name] = { street: st.name, cars, changes: rows, errors };
     if (!rows.length) res.fails.push(`${name}: no level change was seen (the walk found nothing to compare)`);
     if (errors.length) res.fails.push(`${name}: page errors: ${errors[0]}`);
   }
@@ -388,6 +531,7 @@ async function main() {
   try {
     if (want('title')) report.title = await checkTitle(browser, base);
     if (want('paint')) report.paint = await checkPaint(browser, base);
+    if (want('glass')) report.glass = await checkGlass(browser, base);
     if (want('levels')) report.levels = await checkLevels(browser, base);
     if (want('road')) report.road = await checkRoad(browser, base);
   } finally {
@@ -395,7 +539,7 @@ async function main() {
     server.close();
   }
   const fails = [];
-  for (const k of ['title', 'paint', 'levels', 'road']) if (report[k]) for (const f of report[k].fails) fails.push(`${k}: ${f}`);
+  for (const k of ['title', 'paint', 'glass', 'levels', 'road']) if (report[k]) for (const f of report[k].fails) fails.push(`${k}: ${f}`);
   report.pass = fails.length === 0;
   await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 1));
   const md = ['# Glitch Lab', '', `Build: ${dir}`, '', report.pass ? 'All checks passed.' : 'Failed:', '', ...fails.map((f) => '- ' + f), ''];
