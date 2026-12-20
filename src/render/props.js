@@ -547,7 +547,7 @@ export const SP_TREE = 0, SP_PALM = 6, SP_LOT_TREE = 10, SP_LOT_PALM = 14, SP_CO
 // Crown color over the trunk's, by kind (the builders' per-call tints).
 const LEAF_TINT = [0.96, 1, 0.92], FROND_TINT = [1, 1.02, 0.95];
 // The frond picture's mean color (linear), when the atlas cannot be read.
-const FROND_AVG = [0.16, 0.3, 0.07];
+const FROND_AVG = [0.08, 0.17, 0.05];
 function lotTemplates(city, R) {
   let MT = lotTemplateCache.get(city);
   if (!MT) lotTemplateCache.set(city, (MT = makeLotTemplates(createRng(city.seed + 7373), R)));
