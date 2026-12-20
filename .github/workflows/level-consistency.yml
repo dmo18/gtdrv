@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: This commit
-        run: node scripts/lod-audit/consistency.mjs --json build/consistency-head.json --md build/consistency-head.md > /dev/null
+        run: mkdir -p build && node scripts/lod-audit/consistency.mjs --json build/consistency-head.json --md build/consistency-head.md > /dev/null
       - name: Default branch (before)
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}"
