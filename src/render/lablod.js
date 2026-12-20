@@ -492,7 +492,7 @@ function lift(m, d) {
 // tire and rim colors, which side faces out). Triangles: 5s - 2, or 3s - 2
 // without the sidewall ring at the smallest budgets.
 const TIRE = 5, ALLOY = 6;
-export function roundWheel(wheel, budget) {
+export function roundWheel(wheel, budget, { disc = true, sides: fixedSides = 0 } = {}) {
   const P = wheel.position, C = wheel.color, K = wheel.cls, n = P.length / 3;
   let R = 0, z0 = Infinity, z1 = -Infinity, rimR = 0;
   const tire = [0, 0, 0, 0], rim = [0, 0, 0, 0];
@@ -514,24 +514,29 @@ export function roundWheel(wheel, budget) {
   // The rim's side faces out (+z for a wheel as modeled).
   const out = rimN && rimZ / rimN < (z0 + z1) / 2 ? -1 : 1;
   const zo = out > 0 ? z1 : z0, zi = out > 0 ? z0 : z1;
-  // A tire ring reads as a wheel; without it the disc reads as a hubcap.
-  // From 30 triangles up the ring is kept and the sides fit 1.1 times the
-  // budget: the caller hands the extra back from the body (same level total).
-  const ring = budget >= 30;
+  // Three shapes by budget: from 60 triangles a sidewall ring in the tire's
+  // color and a rim disc (5s - 2); from 30 a fan from a rim-colored hub to
+  // tire-colored edges (3s: the tire reads as a dark rim round a lighter
+  // center, with twice the sides of the ring shape); below that a plain
+  // disc (3s - 2). Sides fit the budget (the ring 1.1 times it: the caller
+  // hands the extra back from the body, the level total stays).
+  const ring = budget >= 60, fan = !ring && budget >= 30;
   const room = ring ? budget * 1.1 : budget;
+  const per = ring ? 5 : 3, fixed = ring || !fan ? 2 : 0;
   let sides = 5;
-  while ((ring ? 5 : 3) * (sides + 1) - 2 <= room) sides++;
+  while (per * (sides + 1) - fixed <= room) sides++;
+  if (fixedSides) sides = fixedSides;
   const pos = [], nor = [], col = [], cls = [], idx = [];
   const vert = (x, y, z, nx, ny, nz, c, k) => {
     pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c[0], c[1], c[2]); cls.push(k);
     return cls.length - 1;
   };
-  const tread = [], side = [], disc = [];
+  const tread = [], side = [], face = [];
   for (let j = 0; j < sides; j++) {
     const a = (2 * Math.PI * j) / sides, x = Math.cos(a), y = Math.sin(a);
     tread.push([vert(R * x, R * y, zi, x, y, 0, tire, TIRE), vert(R * x, R * y, zo, x, y, 0, tire, TIRE)]);
     if (ring) side.push([vert(R * x, R * y, zo, 0, 0, out, tire, TIRE), vert(rimR * x, rimR * y, zo, 0, 0, out, tire, TIRE)]);
-    disc.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, rim, ALLOY));
+    if (disc) face.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, fan ? tire : rim, fan ? TIRE : ALLOY));
   }
   // Winding: faces point out (tread away from the axle, caps along `out`).
   const tri = (a, b, c) => (out > 0 ? idx.push(a, b, c) : idx.push(a, c, b));
@@ -541,8 +546,25 @@ export function roundWheel(wheel, budget) {
     if (out > 0) idx.push(a0, b0, b1, a0, b1, a1); else idx.push(a0, b1, b0, a0, a1, b1);
     if (ring) { const [o0, i0] = side[j], [o1, i1] = side[k]; tri(o0, o1, i1); tri(o0, i1, i0); }
   }
-  for (let j = 1; j < sides - 1; j++) tri(disc[0], disc[j], disc[j + 1]);
+  if (disc && fan) {
+    const hub = vert(0, 0, zo, 0, 0, out, rim, ALLOY);
+    for (let j = 0; j < sides; j++) tri(hub, face[j], face[(j + 1) % sides]);
+  } else if (disc) for (let j = 1; j < sides - 1; j++) tri(face[0], face[j], face[j + 1]);
   return { position: Float32Array.from(pos), normal: Float32Array.from(nor), color: Float32Array.from(col), cls: Float32Array.from(cls), index: Uint16Array.from(idx) };
+}
+
+// The near wheel (Low's closest car, traffic inside the L0 range): the
+// tire is built round (NEAR_TIRE_SIDES, tread and sidewall ring) and only
+// the rim, spokes and hub are collapsed into what is left of the budget, so
+// the outline stays a circle while the spoke design is kept (collapsing
+// the whole wheel left a polygon outline).
+const NEAR_TIRE_SIDES = 24;
+export function nearWheel(wheel, budget) {
+  const tire = roundWheel(wheel, budget, { disc: false, sides: NEAR_TIRE_SIDES });
+  const K = wheel.cls, I = wheel.index, keep = [];
+  for (let t = 0; t < I.length; t += 3) if (!K || K[I[t]] !== TIRE) keep.push(I[t], I[t + 1], I[t + 2]);
+  const rim = collapseLod([{ ...wheel, index: Uint32Array.from(keep) }], budget - tire.index.length / 3);
+  return merged([rim, tire]);
 }
 
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
@@ -554,7 +576,7 @@ export function reduceFleet({ body, glass, lamps, wheel, at }) {
   // The body takes what the lamps and the round wheels leave of each level.
   const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - (W[i].index.length / 3) * at.length)]);
   const Lp = collapseLevels([lamps], lampN);
-  const [wheelNear] = collapseLevels([wheel], [LAB_WHEEL_TRIS]);
+  const wheelNear = nearWheel(wheel, LAB_WHEEL_TRIS);
   const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return { near, wheel: wheelNear, mid, low, far };
 }
