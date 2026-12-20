@@ -723,6 +723,18 @@ export function createGround(city) {
   // probes where nothing near is known yet (5 to 10 ms at 1x), so the
   // second round's probes are made one at a time, with a stop wherever
   // over() says so. The same answer (and the same cache) as netAt.
+  // nqIs when it is cheap (off the net's ground, or the cell already
+  // worked out): 1 or 0, else -1 (ask nqIsJob). The flood asks this first,
+  // so a known cell costs no generator (they were the larger part of the
+  // street stream's garbage: stream-drive --alloc).
+  function nqIsTry(qx, qz, kind) {
+    const x = qx * NET_STEP, z = qz * NET_STEP;
+    if (baseSurface(x, z) !== 0 || baseAt(x, z) !== 0) return 0;
+    if ((qx | 0) !== qx || (qz | 0) !== qz) return -1;
+    const c = netCache;
+    const slot = (Math.imul(qx, 0x9e3779b1) ^ Math.imul(qz, 0x7feb352d)) >>> (32 - NET_BITS);
+    return c.v[slot] >= 0 && c.qx[slot] === qx && c.qz[slot] === qz ? (c.v[slot] === kind ? 1 : 0) : -1;
+  }
   function* nqIsJob(qx, qz, kind, over) {
     const x = qx * NET_STEP, z = qz * NET_STEP;
     if (baseSurface(x, z) !== 0 || baseAt(x, z) !== 0) return false;
@@ -882,6 +894,9 @@ export function createGround(city) {
     yield* netFlood(x0, z0, x1, z1, kind, new Set(), cells, [], over);
     return netMerge(x0, z0, x1, z1, out, cells);
   }
+  // (nqIsTry's answer, kept for the generator fallback: -1 unknown.)
+  let nqT = 0;
+  const nqIsSliced = (qx, qz, kind) => (nqT = nqIsTry(qx, qz, kind)) === 1;
   function* netFlood(x0, z0, x1, z1, kind, seen, cells, stack, over) {
     const S = NET_STEP;
     const qx0 = Math.ceil(x0 / S - 1e-9), qx1 = Math.ceil(x1 / S - 1e-9), qz0 = Math.ceil(z0 / S - 1e-9), qz1 = Math.ceil(z1 / S - 1e-9);
@@ -904,7 +919,7 @@ export function createGround(city) {
             seen.add(key);
             if (over && ++asks >= NQ_ASK) { asks = 0; if (over()) yield 'net'; }
             if (!twoRoads(qx * S, qz * S, 0)) continue;
-            if (!(over ? (yield* nqIsJob(qx, qz, kind, over)) : nqIs(qx, qz, kind))) continue;
+            if (!(over ? nqIsSliced(qx, qz, kind) || (nqT < 0 && (yield* nqIsJob(qx, qz, kind, over))) : nqIs(qx, qz, kind))) continue;
             stack.length = 0;
             stack.push(qx, qz);
             while (stack.length) {
@@ -917,7 +932,7 @@ export function createGround(city) {
                 if (seen.has(k2)) continue;
                 seen.add(k2); // (tried: a miss is not tried again)
                 if (over && ++asks >= NQ_ASK) { asks = 0; if (over()) yield 'net'; }
-                if (over ? (yield* nqIsJob(ex, ez, kind, over)) : nqIs(ex, ez, kind)) stack.push(ex, ez);
+                if (over ? nqIsSliced(ex, ez, kind) || (nqT < 0 && (yield* nqIsJob(ex, ez, kind, over))) : nqIs(ex, ez, kind)) stack.push(ex, ez);
               }
             }
           }
