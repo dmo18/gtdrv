@@ -3,7 +3,9 @@
 // to the ducktail, wide haunches, no B-pillar, twin exhausts.
 import { makeCar, design } from '../car.mjs';
 
+export const CATEGORY = 'muscle';
 export const P = design({
+  rear_: { lampH: 0.11, wrap: 0.1, bumper: true, diffuser: true }, hoodBulge: { h: 0.035, w: 0.55, len: 1.0 }, sideVent: {},
   fascia: { bumper: { width: 0.66 }, fog: true, splitter: true }, liner: true,
   flare: 0.09, hipRise: 0.04,
   hw: 0.97, waist: 0.008, axle: 1.36, wr: 0.36, archR: 0.41, lip: 0.022, p: 3.0,
